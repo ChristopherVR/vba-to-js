@@ -185,7 +185,7 @@ export class ProcedureWriter {
 		});
 		for (const f of nested) {
 			st.lead(f);
-			w.line(`${f.id?.name ?? 'Label'}:`, true);
+			w.line(`${vbaIdentifier(f.id?.name ?? 'Label')}:`, true);
 			this.ctx.comments.reached(f.body.loc?.start.line ?? 0);
 			w.nested(() => {
 				st.list(f.body.body, false, f.body.loc?.end.line);

@@ -5,7 +5,7 @@
 // class of a class module, and functions. What the translator added for TypeScript's sake (a
 // record's `newX()` factory, a `let_X` setter, host type aliases) is left out.
 import type * as B from '@babel/types';
-import { PRAGMA } from '../bridge/names';
+import { PRAGMA, vbaIdentifier } from '../bridge/names';
 import { ClassWriter } from './classes';
 import { ProcedureContext, type ModuleContext, type ProcedureKind } from './context';
 import { declarationOf } from './program-info';
@@ -190,7 +190,7 @@ export class ModuleWriter {
 					kind: property
 						? (PROPERTY_KINDS[property[1] as string] as ProcedureKind)
 						: functionKind(d, this.ctx),
-					name: property ? (property[2] as string) : d.id.name,
+					name: vbaIdentifier(property ? (property[2] as string) : d.id.name),
 					visibility,
 					statics,
 				});
@@ -283,11 +283,11 @@ export class ModuleWriter {
 	private enumeration(s: B.Statement, d: B.TSEnumDeclaration, visibility: string): void {
 		this.st.lead(s);
 		const w = this.ctx.writer;
-		w.line(`${visibility} Enum ${d.id.name}`);
+		w.line(`${visibility} Enum ${vbaIdentifier(d.id.name)}`);
 		this.ctx.comments.reached(d.loc?.start.line ?? 0);
 		w.nested(() => {
 			for (const m of d.members) {
-				const name = m.id.type === 'Identifier' ? m.id.name : m.id.value;
+				const name = this.ctx.name(m.id.type === 'Identifier' ? m.id.name : m.id.value, m.id);
 				this.st.line(m, m.initializer ? `${name} = ${this.st.x.text(m.initializer)}` : name);
 			}
 		});

@@ -58,7 +58,7 @@ export class ClassWriter {
 		factory: B.ObjectExpression | null,
 	): void {
 		this.st.lead(s);
-		this.w.line(`${visibility} Type ${d.id.name}`);
+		this.w.line(`${visibility} Type ${vbaIdentifier(d.id.name)}`);
 		this.w.nested(() => {
 			for (const m of d.body.body) {
 				if (m.type !== 'TSPropertySignature' || m.key.type !== 'Identifier') {
@@ -137,7 +137,7 @@ export class ClassWriter {
 							this.eventParam(e, i),
 						)
 					: [];
-			this.st.line(m, `Public Event ${name}(${params.join(', ')})`);
+			this.st.line(m, `Public Event ${vbaIdentifier(name)}(${params.join(', ')})`);
 			return;
 		}
 		const t = this.ctx.program.typeOf(annotation(m)) ?? VARIANT;
@@ -167,7 +167,7 @@ export class ClassWriter {
 		const label = e.type === 'TSNamedTupleMember' ? e.label.name : `arg${i + 1}`;
 		const t =
 			this.ctx.program.typeOf(e.type === 'TSNamedTupleMember' ? e.elementType : e) ?? VARIANT;
-		return `${t.ref ? '' : 'ByVal '}${label} As ${t.name}`;
+		return `${t.ref ? '' : 'ByVal '}${vbaIdentifier(label)} As ${t.name}`;
 	}
 
 	private method(

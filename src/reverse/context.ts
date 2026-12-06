@@ -2,6 +2,8 @@
 // diagnostics, the output, the comment cursor, what the imports name, and the variables in scope
 // with their VBA types.
 import type * as B from '@babel/types';
+import { vbaIdentifier } from '../bridge/names';
+import { vbaNameProblem } from '../bridge/vba-names';
 import type { DiagnosticBag } from '../front/diagnostics';
 import { CommentCursor } from './comments';
 import type { ResolvedReverseOptions } from './options';
@@ -56,6 +58,17 @@ export class ModuleContext {
 	/** Reports TypeScript outside the subset the reverse translator reads. */
 	unsupported(node: { loc?: B.SourceLocation | null }, message: string): void {
 		this.bag.error('subset', message, spanOf(node));
+	}
+
+	/**
+	 * A name from a string key (`'a b' = 1` in an enum) as VBA: bracketed when it must be, and
+	 * reported when it holds characters VBA cannot (they are replaced).
+	 */
+	name(name: string, node: { loc?: B.SourceLocation | null }): string {
+		const problem = vbaNameProblem(name);
+		if (problem !== null)
+			this.bag.error('name', `${JSON.stringify(name)} is ${problem}`, spanOf(node));
+		return vbaIdentifier(name);
 	}
 
 	/** Reports a construct written as VBA that behaves differently in a corner. */

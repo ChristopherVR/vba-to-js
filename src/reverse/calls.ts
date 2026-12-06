@@ -10,6 +10,7 @@ import {
 	OPERATOR_OF_HELPER,
 	isImplicitConversion,
 	vbaIdentifier,
+	vbaMember,
 } from '../bridge/names';
 import type { ExpressionWriter } from './expressions';
 import { PREC, atom, binaryOut, dateOut, unaryOut, wrap, type Out } from './syntax';
@@ -81,7 +82,8 @@ export class CallWriter {
 					callee.object.type === 'ThisExpression'
 						? ''
 						: `${wrap(this.x.write(callee.object), PREC.atom)}.`;
-				return this.applied(`${object}${vbaIdentifier(accessor[1] as string)}`, e.arguments);
+				const property = (object === '' ? vbaIdentifier : vbaMember)(accessor[1] as string);
+				return this.applied(`${object}${property}`, e.arguments);
 			}
 		}
 		if (

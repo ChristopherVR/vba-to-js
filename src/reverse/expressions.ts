@@ -3,7 +3,7 @@
 // name), operators map to VBA's (`===` is `=` or `Is`, `+` on a string is `&`, `%` is `Mod`),
 // and calls go through `CallWriter`; `TypeInference` tells the types those choices depend on.
 import type * as B from '@babel/types';
-import { LIBRARY_OF_TS, vbaIdentifier } from '../bridge/names';
+import { LIBRARY_OF_TS, vbaIdentifier, vbaMember } from '../bridge/names';
 import { CallWriter } from './calls';
 import type { ProcedureContext, VarInfo } from './context';
 import { PREC, atom, binaryOut, numberOut, stringOut, unaryOut, wrap, type Out } from './syntax';
@@ -59,6 +59,8 @@ export class ExpressionWriter {
 	write(e: B.Node): Out {
 		switch (e.type) {
 			case 'NumericLiteral':
+				if (!Number.isFinite(e.value))
+					return this.unsupported(e, `${e.extra?.raw ?? e.value} is beyond the range of a Double`);
 				return numberOut(e.value, (e.extra?.raw as string | undefined) ?? undefined);
 			case 'StringLiteral':
 				return stringOut(e.value);
@@ -123,7 +125,7 @@ export class ExpressionWriter {
 			// Another module's name: qualified where this module declares the same name.
 			const clash =
 				this.ctx.globals.has(lower(from.name)) || this.ctx.info.functions.has(lower(from.name));
-			return clash ? `${from.module}.${from.name}` : vbaIdentifier(from.name);
+			return clash ? `${from.module}.${vbaMember(from.name)}` : vbaIdentifier(from.name);
 		}
 		const ns = this.ctx.namespaces.get(ts);
 		return ns ?? vbaIdentifier(ts);
@@ -159,24 +161,26 @@ export class ExpressionWriter {
 		if (o.type === 'Identifier') {
 			const v = this.proc.lookup(o.name);
 			if (v?.ref && prop === 'value') return atom(this.name(o.name));
-			if (this.proc.withs.at(-1) === o.name) return atom(`.${vbaIdentifier(prop)}`);
+			if (this.proc.withs.at(-1) === o.name) return atom(`.${vbaMember(prop)}`);
 			if (this.ctx.hosts.has(o.name)) return atom(vbaIdentifier(prop));
 			const ns = this.ctx.namespaces.get(o.name);
-			if (ns) return atom(`${ns}.${vbaIdentifier(prop)}`);
+			if (ns) return atom(`${ns}.${vbaMember(prop)}`);
 			const members = this.ctx.program.enums.get(lower(o.name));
 			if (members && !v) {
 				const ambiguous =
 					(this.ctx.program.enumMembers.get(lower(prop)) ?? 0) > 1 || this.proc.lookup(prop);
-				return atom(ambiguous ? `${o.name}.${prop}` : prop);
+				return atom(
+					ambiguous ? `${vbaIdentifier(o.name)}.${vbaMember(prop)}` : vbaIdentifier(prop),
+				);
 			}
 		}
 		if (o.type === 'ThisExpression') {
 			const local = this.proc.locals.get(lower(prop));
 			if (local?.isStatic) return atom(local.vbaName);
 			const shadowed = local !== undefined;
-			return atom(shadowed ? `Me.${vbaIdentifier(prop)}` : vbaIdentifier(prop));
+			return atom(shadowed ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
 		}
-		return atom(`${wrap(this.write(o), PREC.atom)}.${vbaIdentifier(prop)}`);
+		return atom(`${wrap(this.write(o), PREC.atom)}.${vbaMember(prop)}`);
 	}
 
 	/** `a[i][j]` is `a(i, j)`: nested indexes of a translated array are one multi-index. */

@@ -4,6 +4,7 @@
 // `break` is `Exit For` or `Exit Do`. A `for` that has no `For` form is written as a `Do While`
 // with its update at the end of the body.
 import type * as B from '@babel/types';
+import { vbaIdentifier } from '../bridge/names';
 import type { LoopFrame } from './context';
 import type { StatementWriter } from './statements';
 import { PREC, binaryOut, unaryOut, wrap, type Out } from './syntax';
@@ -168,9 +169,10 @@ export class LoopWriter {
 				(d.init?.type === 'NumericLiteral' && !Number.isInteger(d.init.value)
 					? { ...VARIANT, name: 'Double' }
 					: { ...VARIANT, name: 'Long' });
-			this.st.proc.declare(d.id.name, { vbaName: d.id.name, type, ref: false });
-			this.w.line(`Dim ${d.id.name} As ${type.name}`);
-			if (!declarationOnly && d.init) this.w.line(`${d.id.name} = ${this.x.text(d.init)}`);
+			const name = vbaIdentifier(d.id.name);
+			this.st.proc.declare(d.id.name, { vbaName: name, type, ref: false });
+			this.w.line(`Dim ${name} As ${type.name}`);
+			if (!declarationOnly && d.init) this.w.line(`${name} = ${this.x.text(d.init)}`);
 		}
 	}
 
@@ -260,8 +262,9 @@ export class LoopWriter {
 		let target: string;
 		if (s.left.type === 'VariableDeclaration') {
 			const d = s.left.declarations[0] as B.VariableDeclarator;
-			const name = d.id.type === 'Identifier' ? d.id.name : 'item';
-			this.st.proc.declare(name, { vbaName: name, type: VARIANT, ref: false });
+			const ts = d.id.type === 'Identifier' ? d.id.name : 'item';
+			const name = vbaIdentifier(ts);
+			this.st.proc.declare(ts, { vbaName: name, type: VARIANT, ref: false });
 			this.w.line(`Dim ${name} As Variant`);
 			target = name;
 		} else target = this.x.text(s.left as B.Expression);

@@ -3,6 +3,7 @@
 // interfaces (user-defined types) and enums of the program. The table of spellings is shared with
 // the translator (`bridge/types`).
 import type * as B from '@babel/types';
+import { vbaIdentifier } from '../bridge/names';
 import { VBA_TYPE_OF_TS } from '../bridge/types';
 
 /** A VBA type as the reverse translator tracks it. */
@@ -52,6 +53,9 @@ function typeName(n: B.TSEntityName): string {
 	return n.type === 'Identifier' ? n.name : n.right.name;
 }
 
+/** A program or host type name as VBA (`Range`, `[My Type]`); built-in names are plain. */
+const vbaTypeName = (name: string): string => vbaIdentifier(name);
+
 /**
  * The VBA type of a TypeScript type, or null for `void` (a Sub). Returns `unsupported` set when
  * the type has no VBA spelling (a union, a function type); the caller reports it.
@@ -98,9 +102,9 @@ export function vbaTypeOf(
 		}
 		const vba = VBA_TYPE_OF_TS[name];
 		if (vba) return { type: scalar(vba, vba === 'Object'), unsupported: false };
-		if (names.isRecordOrEnum(name)) return { type: scalar(name), unsupported: false };
+		if (names.isRecordOrEnum(name)) return { type: scalar(vbaTypeName(name)), unsupported: false };
 		// A class of the program, or a host class (`Range`, `Collection`, `Dictionary`).
-		return { type: scalar(name, true), unsupported: false };
+		return { type: scalar(vbaTypeName(name), true), unsupported: false };
 	}
 	return { type: VARIANT, unsupported: true };
 }

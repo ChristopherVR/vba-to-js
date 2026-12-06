@@ -3,7 +3,7 @@
 // statement helpers (`Debug.Print`, `ReDim`, `Erase`, `RaiseEvent`, property setters) and
 // `return` (`Exit Sub`, or `F = x` in a Function).
 import type * as B from '@babel/types';
-import { vbaIdentifier } from '../bridge/names';
+import { vbaIdentifier, vbaMember } from '../bridge/names';
 import type { StatementWriter } from './statements';
 import { PREC, wrap } from './syntax';
 import { VARIANT } from './types';
@@ -106,7 +106,7 @@ export class SimpleWriter {
 				return [this.statementCall(this.x.text(callee as B.Expression), args)];
 		}
 		if (callee.type === 'Identifier') {
-			if (this.st.proc.subroutines.has(callee.name)) return [`GoSub ${callee.name}`];
+			if (this.st.proc.subroutines.has(callee.name)) return [`GoSub ${vbaIdentifier(callee.name)}`];
 			const setter = /^(let|set)_(.+)$/.exec(callee.name);
 			if (setter && args.length >= 1) {
 				const from = this.ctx.imported.get(callee.name);
@@ -141,13 +141,15 @@ export class SimpleWriter {
 				o.property.type === 'Identifier'
 			) {
 				const list = this.x.calls.args(args);
-				return [`RaiseEvent ${o.property.name}${list ? `(${list})` : ''}`];
+				return [`RaiseEvent ${vbaIdentifier(o.property.name)}${list ? `(${list})` : ''}`];
 			}
 			const setter = /^(let|set)_(.+)$/.exec(prop);
 			if (setter && args.length >= 1) {
 				const owner = o.type === 'ThisExpression' ? '' : `${wrap(this.x.write(o), PREC.atom)}.`;
 				const index = this.x.calls.args(args.slice(0, -1));
-				const target = `${owner}${vbaIdentifier(setter[2] as string)}${index ? `(${index})` : ''}`;
+				const property =
+					owner === '' ? vbaIdentifier(setter[2] as string) : vbaMember(setter[2] as string);
+				const target = `${owner}${property}${index ? `(${index})` : ''}`;
 				return [
 					`${setter[1] === 'set' ? 'Set ' : ''}${target} = ${this.x.text(args.at(-1) as B.Expression)}`,
 				];
@@ -161,7 +163,7 @@ export class SimpleWriter {
 	private qualify(module: string, name: string): string {
 		const clash =
 			this.ctx.globals.has(name.toLowerCase()) || this.ctx.info.functions.has(name.toLowerCase());
-		return clash ? `${module}.${name}` : name;
+		return clash ? `${module}.${vbaMember(name)}` : vbaIdentifier(name);
 	}
 
 	/** `Foo a, b`: a call as a statement, without parentheses. */

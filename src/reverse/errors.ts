@@ -84,7 +84,8 @@ export class ErrorWriter {
 			this.st.w.line(`Exit ${proc.exitKeyword}`);
 			this.st.w.line(`${h.label}:`, true);
 			for (const c of this.pendingComments.get(h.label) ?? []) {
-				this.st.w.line(c.kind === 'pragma' ? c.text : `'${c.text}`);
+				if (c.kind === 'pragma') this.st.w.line(c.text);
+				else this.st.w.comment(c.text);
 			}
 			proc.inHandler = true;
 			try {

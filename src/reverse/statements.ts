@@ -47,7 +47,7 @@ export class StatementWriter {
 		if (c.kind === 'pragma') {
 			this.w.line(c.text, LABEL.test(c.text.trim()));
 			this.lastPragma = { text: c.text.trim(), line: c.endLine };
-		} else this.w.line(`'${c.text}`);
+		} else this.w.comment(c.text);
 		this.ctx.comments.reached(c.endLine);
 	}
 
@@ -74,7 +74,7 @@ export class StatementWriter {
 			this.lastPragma = { text: trailing.text.trim(), line: end };
 		} else {
 			for (const l of lines) this.w.line(l);
-			if (trailing) this.w.appendToLast(`'${trailing.text}`);
+			if (trailing) this.w.appendComment(trailing.text);
 		}
 		this.ctx.comments.reached(end);
 	}

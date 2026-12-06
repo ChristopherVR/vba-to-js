@@ -55,6 +55,9 @@ function header(source: TsSource): { name: string | null; isClass: boolean } {
 }
 
 export class ProgramInfo implements TypeNames {
+	/** Each file's module, in file order. */
+	readonly files: ModuleInfo[] = [];
+	/** The modules by lower-case name (the first file of a name, when two share one). */
 	readonly modules = new Map<string, ModuleInfo>();
 	readonly classes = new Map<string, ClassInfo>();
 	/** User-defined types (interfaces) and enums by lower-case name. */
@@ -86,6 +89,8 @@ export class ProgramInfo implements TypeNames {
 		// Pass 2: each module.
 		for (const f of files) {
 			const info = this.module(f.fileName, f.source);
+			this.files.push(info);
+			if (this.modules.has(lower(info.name))) continue;
 			this.modules.set(lower(info.name), info);
 			if (info.cls) this.classes.set(lower(info.cls.name), info.cls);
 		}
