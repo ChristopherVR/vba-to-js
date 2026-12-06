@@ -67,8 +67,8 @@ procedure cannot run because its module has a compile error), `runtime` (an untr
 `compileToModule(options)` writes the compiled program as one ES module (`program.js`) that
 imports nothing: it carries the part of the runtime it uses, and exports `createProgram` with
 the same host API as `vba-to-js/host`. Ship it to a browser, a Worker or a server and run it
-there without vba-to-js installed. The compiler reads the names of the host objects from
-`globals`; `createProgram` takes the objects the run uses:
+there without vba-to-js installed. `compileToModule` takes only the names of the host objects
+(`globals: ['Application']`, and `documentObjects` likewise); `createProgram` takes the objects:
 
 <<< @/examples/compile-to-module.ts
 
