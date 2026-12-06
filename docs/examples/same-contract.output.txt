@@ -1,0 +1,5 @@
+Alpha          6.25 
+Beta           11.25 
+Gamma          17.5 
+17.50         Currency       3            -1 
+same output: true

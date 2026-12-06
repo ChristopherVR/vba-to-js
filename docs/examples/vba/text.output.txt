@@ -1,0 +1,6 @@
+compile is medium
+vba is medium
+to is short
+javascript is long
+CVTJ          JTVC           5 
+1,234.50      a+b+c         compile_vba_to_javascript

@@ -37,6 +37,24 @@ jobs:
       - run: bun run build
       - run: bun run test:package
 
+  docs:
+    # Builds the documentation site: TypeDoc must accept the public API's comments and VitePress
+    # fails on dead links. The examples themselves run in the verify job's tests.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
+        working-directory: docs
+      - run: bun run docs:typecheck
+      - run: bun run docs:build
+
   # Optional: the same checks against an unreleased vba-interpreter, built from a checkout and
   # linked in place of the registry package (scripts/link-interpreter.mjs).
   unreleased-interpreter:

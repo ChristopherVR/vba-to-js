@@ -4,3 +4,8 @@ coverage/
 *.tgz
 scratch/
 src/standalone/*.generated.ts
+# Documentation site: generated pages, build output and cache.
+docs/api/
+docs/_generated/
+docs/.vitepress/dist/
+docs/.vitepress/cache/

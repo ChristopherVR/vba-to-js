@@ -1,0 +1,12 @@
+["Module1.Twice (Function, canRun true)"]
+0 diagnostics
+function p_module1_twice_function(a_n) {
+	const $g = $c.g;
+	$g.enter();
+	const $d = $g.depth;
+	$g.step();
+	let v_twice = 0;
+	(v_twice = $.ckLng((a_n * 2)));
+	($g.depth = ($d - 1));
+	return v_twice;
+}

@@ -1,0 +1,6 @@
+["Broken line 2: Block If without End If"]
+["Works: canRun true","Divide: canRun true","Quits: canRun true","Oops: canRun false"]
+Works -> completed (ok true)
+Divide -> runtime (ok false): error 11, Division by zero at Module1 line 6
+Quits -> end (ok true)
+Oops -> compile (ok false): error 0, Compile error: Block If without End If at Broken line 2

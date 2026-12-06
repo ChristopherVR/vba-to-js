@@ -1,0 +1,5 @@
+{
+	"extends": "../examples/tsconfig.json",
+	"compilerOptions": { "lib": ["ES2022", "DOM"] },
+	"include": ["./theme/**/*.ts"]
+}

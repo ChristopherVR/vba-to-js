@@ -1,0 +1,4 @@
+completed ["just a variable 42 TrueEmpty"]
+refused: Property fetch is not allowed (at offset 11)
+refused: Property constructor is not allowed (at offset 14)
+refused: Computed member access is not allowed (at offset 15)

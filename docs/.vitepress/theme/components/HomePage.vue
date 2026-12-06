@@ -1,0 +1,434 @@
+<script setup lang="ts">
+// The home page: the two jobs, shown with a real module next to the JavaScript the compiler
+// generates for it today (both from a tested example, built at site build time), then how it
+// fits with vba-interpreter and where to go next.
+import { withBase } from 'vitepress';
+import { data as hero } from '../hero.data';
+import { shareHash } from '../playground/share';
+import { data as status } from '../status.data';
+import PipelineDiagram from './PipelineDiagram.vue';
+
+/** The playground, opened on this page's module. */
+const tryHero = withBase(`/playground${shareHash(hero.source, 'Main')}`);
+
+const jobs = [
+	{
+		title: 'Compile: run VBA fast',
+		text: 'compileProgram turns modules into JavaScript functions that call the vba-interpreter runtime, audits the code and loads it in a sandbox. You get the same VbaProgram the interpreter returns, so a host swaps one for the other, and tight loops run several times faster.',
+		points: [
+			'Same results as the interpreter: the conformance corpus passes on both',
+			'Step, time and call-depth checks compiled into the code',
+			'Generated code reaches nothing but the runtime object',
+		],
+		link: '/guide/getting-started',
+		more: 'Compile and run a macro',
+	},
+	{
+		title: 'Translate: keep it as TypeScript',
+		text: 'The translator turns VBA into TypeScript a person can read, review and maintain, keeping the VBA names and types, with a small helpers module for VBA’s library and semantics. The reverse direction takes it back to VBA.',
+		points: [
+			'Readable output, not a runtime trace',
+			'vba-to-js/helpers: Len, Format, Err, Collection and the rest',
+			'Round trips checked on the parsed program',
+		],
+		link: '/api/helpers/',
+		more: 'The helpers (published)',
+	},
+];
+
+const path = [
+	{
+		title: 'What it is',
+		text: 'The two jobs and how they relate to vba-interpreter.',
+		link: '/guide/introduction',
+	},
+	{
+		title: 'Compile and run a macro',
+		text: 'Install, compile a module, read the result.',
+		link: '/guide/getting-started',
+	},
+	{
+		title: 'Interpreter or compiler?',
+		text: 'What each one is better at, measured.',
+		link: '/guide/choosing',
+	},
+	{
+		title: 'Sandbox and limits',
+		text: 'Why generated code cannot escape, and how runs are bounded.',
+		link: '/guide/sandbox',
+	},
+];
+</script>
+
+<template>
+	<div class="home">
+		<section class="home-hero">
+			<div class="home-intro">
+				<h1>VBA in, JavaScript out</h1>
+				<p class="home-lead">
+					vba-to-js compiles Visual Basic for Applications modules to sandboxed JavaScript that runs
+					on the vba-interpreter runtime, fast, against your own objects. It also translates VBA to
+					TypeScript you can read and keep.
+				</p>
+				<div class="home-actions">
+					<a class="home-button primary" :href="withBase('/guide/getting-started')"
+						>Compile your first macro</a
+					>
+					<a class="home-button" :href="tryHero">Try it in the browser</a>
+				</div>
+				<p class="home-install"><code>npm install vba-to-js vba-interpreter</code></p>
+			</div>
+			<div class="home-window">
+				<figure class="cw" aria-label="A VBA function and the JavaScript the compiler generates">
+					<div class="cw-title">
+						<span>Module1.bas</span>
+						<span class="cw-arrow" aria-hidden="true">compileProgram</span>
+						<span>JavaScript</span>
+					</div>
+					<div class="cw-panes">
+						<pre
+							class="cw-code"
+						><code><span v-for="(line, i) in hero.lines" :key="i" class="cw-line"><span v-for="(part, j) in line" :key="j" :class="`vba-${part.kind}`">{{ part.text }}</span></span></code></pre>
+						<div class="cw-js" v-html="hero.javascript" />
+					</div>
+					<div class="cw-pane-title">Immediate</div>
+					<pre
+						class="cw-immediate"
+					><code><span v-for="(line, i) in hero.output" :key="i" class="cw-line">{{ line }}</span></code></pre>
+				</figure>
+				<p class="home-window-note">
+					A tested example. The JavaScript is what the compiler generates for <code>Fib</code> when
+					this site is built (line tracking off); <code>$g</code> is the run's step and depth guard.
+				</p>
+			</div>
+		</section>
+
+		<section class="home-jobs" aria-labelledby="jobs-title">
+			<h2 id="jobs-title">Two jobs, one front end</h2>
+			<div class="home-jobs-grid">
+				<div v-for="job in jobs" :key="job.title" class="home-job">
+					<h3>{{ job.title }}</h3>
+					<p>{{ job.text }}</p>
+					<ul>
+						<li v-for="point in job.points" :key="point">{{ point }}</li>
+					</ul>
+					<a :href="withBase(job.link)">{{ job.more }}</a>
+				</div>
+			</div>
+		</section>
+
+		<section class="home-fit" aria-labelledby="fit-title">
+			<h2 id="fit-title">How it fits together</h2>
+			<p>
+				vba-to-js never parses VBA itself: vba-interpreter reads and checks the code, and its
+				runtime does the arithmetic, the string functions and the error handling. That is why
+				compiled code behaves like interpreted code.
+			</p>
+			<PipelineDiagram />
+		</section>
+
+		<section class="home-path" aria-labelledby="path-title">
+			<h2 id="path-title">Learn it in four steps</h2>
+			<ol>
+				<li v-for="step in path" :key="step.link">
+					<a :href="withBase(step.link)">{{ step.title }}</a>
+					<span>{{ step.text }}</span>
+				</li>
+			</ol>
+			<p class="home-status">
+				<template v-if="status.knownFailures.length === 0">
+					The compiler passes every case of the vba-interpreter conformance corpus, captured from
+					real Excel.
+				</template>
+				<template v-else>
+					The compiler fails {{ status.knownFailures.length }} cases of the vba-interpreter
+					conformance corpus.
+				</template>
+				<a :href="withBase('/guide/compatibility')">What is supported</a>
+			</p>
+		</section>
+	</div>
+</template>
+
+<style scoped>
+.home {
+	max-width: 1152px;
+	margin: 0 auto;
+	padding: 48px 24px 80px;
+}
+.home-hero {
+	display: grid;
+	grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.3fr);
+	gap: 40px;
+	align-items: center;
+}
+.home-intro h1 {
+	margin: 0;
+	color: var(--vj-ink);
+	font-size: clamp(2.1rem, 4.4vw, 3.15rem);
+	font-weight: 600;
+	line-height: 1.08;
+	letter-spacing: -0.02em;
+}
+.home-lead {
+	max-width: 34em;
+	margin: 20px 0 0;
+	color: var(--vj-ink-2);
+	font-size: 1.12rem;
+	line-height: 1.65;
+}
+.home-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 28px;
+}
+.home-button {
+	display: inline-block;
+	padding: 9px 18px;
+	border: 1px solid var(--vj-rule-strong);
+	border-radius: 4px;
+	background: var(--vj-paper);
+	color: var(--vj-ink);
+	font-weight: 500;
+	text-decoration: none;
+}
+.home-button:hover {
+	border-color: var(--vj-accent);
+}
+.home-button.primary {
+	border-color: var(--vj-accent);
+	background: var(--vj-accent);
+	color: var(--vj-on-accent);
+}
+.home-button.primary:hover {
+	background: var(--vj-accent-hover);
+}
+.home-button:focus-visible,
+.home a:focus-visible {
+	outline: 2px solid var(--vj-accent);
+	outline-offset: 2px;
+}
+.home-install {
+	margin: 18px 0 0;
+	color: var(--vj-ink-2);
+}
+.home-install code {
+	padding: 4px 8px;
+	border: 1px solid var(--vj-rule);
+	border-radius: 3px;
+	background: var(--vj-chrome);
+	color: var(--vj-ink);
+	font-family: var(--vp-font-family-mono);
+	font-size: 0.9em;
+}
+
+/* The compile window: VBA on the left, the generated JavaScript on the right. */
+.cw {
+	margin: 0;
+	border: 1px solid var(--vj-rule-strong);
+	border-radius: 6px;
+	background: var(--vj-chrome);
+	overflow: hidden;
+	box-shadow:
+		0 1px 0 var(--vj-rule),
+		0 18px 40px -24px rgba(11, 85, 96, 0.45);
+	font-size: 13px;
+}
+.cw-title {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 10px;
+	background: var(--vj-titlebar);
+	color: #fff;
+	font-size: 12.5px;
+	font-weight: 500;
+}
+.cw-title > span:last-child {
+	text-align: right;
+}
+.cw-arrow {
+	padding: 1px 8px;
+	border: 1px solid rgba(255, 255, 255, 0.5);
+	border-radius: 10px;
+	font-family: var(--vp-font-family-mono);
+	font-size: 11.5px;
+}
+.cw-panes {
+	display: grid;
+	grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+	background: var(--vj-paper);
+}
+.cw-code,
+.cw-immediate {
+	margin: 0;
+	padding: 10px 12px;
+	background: var(--vj-paper);
+	color: var(--vj-ink);
+	font-family: var(--vp-font-family-mono);
+	font-size: 12px;
+	line-height: 1.6;
+	overflow-x: auto;
+}
+.cw-js {
+	border-left: 1px solid var(--vj-rule-strong);
+	overflow-x: auto;
+}
+.cw-js :deep(pre) {
+	margin: 0;
+	padding: 10px 12px;
+	background: transparent !important;
+	font-family: var(--vp-font-family-mono);
+	font-size: 12px;
+	line-height: 1.6;
+	tab-size: 2;
+}
+.cw-js :deep(span) {
+	color: var(--shiki-light);
+}
+.dark .cw-js :deep(span) {
+	color: var(--shiki-dark);
+}
+.cw-line {
+	display: block;
+	min-height: 1.6em;
+	white-space: pre;
+}
+.cw-pane-title {
+	padding: 4px 10px;
+	border-top: 1px solid var(--vj-rule-strong);
+	background: var(--vj-chrome);
+	color: var(--vj-ink-2);
+	font-size: 12px;
+	font-weight: 500;
+}
+.cw-immediate {
+	border-top: 1px solid var(--vj-rule);
+}
+.home-window-note {
+	margin: 10px 2px 0;
+	color: var(--vj-ink-3);
+	font-size: 12.5px;
+	line-height: 1.5;
+}
+.home h2 {
+	margin: 0 0 8px;
+	color: var(--vj-ink);
+	font-size: 1.45rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+.home section + section {
+	margin-top: 64px;
+}
+.home-jobs-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 28px;
+	margin-top: 16px;
+}
+.home-job {
+	padding-top: 14px;
+	border-top: 2px solid var(--vj-accent);
+}
+.home-job h3 {
+	margin: 0 0 8px;
+	color: var(--vj-ink);
+	font-size: 1.1rem;
+	font-weight: 600;
+}
+.home-job p,
+.home-job li {
+	color: var(--vj-ink-2);
+	line-height: 1.6;
+}
+.home-job p {
+	margin: 0 0 8px;
+}
+.home-job ul {
+	margin: 0 0 10px;
+	padding-left: 18px;
+	list-style: disc;
+}
+.home a {
+	color: var(--vj-link);
+	font-weight: 500;
+}
+.home-fit > p {
+	max-width: 44em;
+	margin: 0;
+	color: var(--vj-ink-2);
+	line-height: 1.6;
+}
+.home-path ol {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 20px;
+	margin: 18px 0 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: step;
+}
+.home-path li {
+	counter-increment: step;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding-left: 40px;
+	position: relative;
+}
+.home-path li::before {
+	content: counter(step);
+	position: absolute;
+	left: 0;
+	top: -1px;
+	width: 28px;
+	height: 28px;
+	border: 1.5px solid var(--vj-accent);
+	border-radius: 50%;
+	color: var(--vj-accent);
+	font-weight: 600;
+	font-size: 14px;
+	line-height: 25px;
+	text-align: center;
+}
+.home-path li span {
+	color: var(--vj-ink-2);
+	font-size: 14px;
+	line-height: 1.5;
+}
+.home-status {
+	margin: 36px 0 0;
+	padding-top: 16px;
+	border-top: 1px solid var(--vj-rule);
+	color: var(--vj-ink-2);
+}
+.home-status a {
+	margin-left: 6px;
+}
+@media (max-width: 960px) {
+	.home-hero {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 32px;
+	}
+	.home-path ol {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (max-width: 640px) {
+	.home {
+		padding-top: 28px;
+	}
+	.home-jobs-grid,
+	.home-path ol,
+	.cw-panes {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.cw-js {
+		border-left: 0;
+		border-top: 1px solid var(--vj-rule-strong);
+	}
+}
+</style>

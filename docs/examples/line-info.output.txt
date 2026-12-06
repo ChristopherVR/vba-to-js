@@ -1,0 +1,2 @@
+lineInfo true: error 9, Subscript out of range, Module1 line 4
+lineInfo false: error 9, Subscript out of range, no line

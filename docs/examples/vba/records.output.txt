@@ -1,0 +1,4 @@
+ 1 pen
+ 2 notebook
+stapler 15 Currency
+10! = 3628800 

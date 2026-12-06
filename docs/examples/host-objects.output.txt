@@ -1,0 +1,2 @@
+completed ["Data          $B$6           100 "]
+A1=n B1=n cubed A2=1 B2=1 A3=2 B3=8 A4=3 B4=27 A5=4 B5=64 B6=100
