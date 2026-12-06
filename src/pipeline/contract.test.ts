@@ -100,4 +100,60 @@ describe('the executor contract', () => {
 		expect(r.ok).toBe(true);
 		expect(refs[0]?.get()).toEqual({ vt: 11, v: true });
 	});
+
+	it('keeps call depth exact across interleaved async runs', async () => {
+		let release: () => void = () => undefined;
+		const gate = new Promise<void>((r) => {
+			release = r;
+		});
+		const host = hostClass({
+			name: 'Host',
+			members: { Wait: { get: () => gate.then(() => vLng(1)) } },
+		})({});
+		const src = [
+			'Function Down(n As Long) As Long',
+			'If n > 0 Then Down = Down(n - 1) + Host.Wait Else Down = 0',
+			'End Function',
+			'Function Deep(n As Long) As Long',
+			'If n > 0 Then Deep = Deep(n - 1) + 1 Else Deep = 0',
+			'End Function',
+		].join('\n');
+		const p = compileProgram({
+			modules: [std('M', src)],
+			globals: { Host: host },
+			limits: { maxCallDepth: 30 },
+		});
+		// Two activations of Down wait on the host at depth 10 while Deep queues behind them.
+		const a = p.run('Down', [vLng(10)]);
+		const b = p.run('Down', [vLng(10)]);
+		const c = p.run('Deep', [vLng(25)]);
+		release();
+		expect((await a).value).toEqual(vLng(10));
+		expect((await b).value).toEqual(vLng(10));
+		expect((await c).value).toEqual(vLng(25));
+		// No depth leaked: 28 still comes at the configured depth, not earlier.
+		expect((await p.run('Deep', [vLng(28)])).value).toEqual(vLng(28));
+		expect(await p.run('Deep', [vLng(40)])).toMatchObject({
+			status: 'runtime',
+			error: { number: 28 },
+		});
+	});
+
+	it('charges big string operations against the time limit', async () => {
+		const src = [
+			'Sub Big()',
+			'Dim s As String, i As Long',
+			'For i = 1 To 1000000',
+			'  s = Replace(Space(2000000), " ", "ab")',
+			'Next',
+			'End Sub',
+		].join('\n');
+		const p = compileProgram({ modules: [std('M', src)], limits: { maxMillis: 100 } });
+		const t0 = Date.now();
+		const r = await p.run('Big');
+		expect(r).toMatchObject({ status: 'limit', ok: false });
+		// A handful of iterations at most: the clock is read after each charged operation.
+		expect(Date.now() - t0).toBeLessThan(2000);
+		expect(r.steps).toBeLessThan(1000);
+	});
 });
