@@ -7,6 +7,8 @@
 //   round-tripped VBA no longer behaves as Excel did, each with the reason; both lists may only
 //   shrink. See docs/translation.md for the definitions and the figures.
 import { createInterpreter } from 'vba-interpreter';
+import { browserPlatform, MemoryFileSystem } from 'vba-interpreter/browser';
+import type { CompileVba } from 'vba-interpreter/exec';
 import { describe, expect, it } from 'vitest';
 import { loadRunner, translateCase, corpusAvailable } from '../translate/test-support/corpus';
 import { reverseModules } from './index';
@@ -15,6 +17,24 @@ import { closeness } from './test-support/vba-compare';
 
 /** Modules the corpus harness supplies, not part of the programs under test. */
 const HARNESS = new Set(['harness', 'harnessoutput']);
+
+/**
+ * The installed interpreter. A file case gets a memory file system of the installed package: the
+ * runner's own comes from the checkout's source, whose errors (53, 76, ...) the installed runtime
+ * would not recognise as VBA errors.
+ */
+const interpreter: CompileVba = (options) =>
+	createInterpreter(
+		options.session?.platform
+			? {
+					...options,
+					session: {
+						...options.session,
+						platform: browserPlatform({ files: new MemoryFileSystem() }),
+					},
+				}
+			: options,
+	);
 
 describe.skipIf(!corpusAvailable)('corpus round trip', () => {
 	it('gives back equivalent VBA that behaves as Excel', { timeout: 600_000 }, async () => {
@@ -39,7 +59,7 @@ describe.skipIf(!corpusAvailable)('corpus round trip', () => {
 			});
 			if (!c.expected) continue;
 			const outcome = await runner
-				.runConformanceCase(createInterpreter, { ...c, modules })
+				.runConformanceCase(interpreter, { ...c, modules })
 				.catch(() => null);
 			if (!outcome || !runner.sameOutcome(c.expected, outcome)) misbehaving.push(c.name);
 		}

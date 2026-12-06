@@ -11,6 +11,23 @@ import { fromValue, toValue } from './values';
 
 type RuntimeFn = (...args: unknown[]) => unknown;
 
+const isPromise = (x: unknown): x is Promise<unknown> =>
+	typeof (x as { then?: unknown } | null)?.then === 'function';
+
+/**
+ * Translated code is synchronous, so a library function that waits (a file system such as Node's
+ * or OPFS, a dialog that answers later) cannot give it a value: the call fails, naming what to use
+ * instead, and the work in flight is left to finish on its own.
+ */
+function waited(entry: LibraryFunction, pending: Promise<unknown>): never {
+	pending.then(undefined, () => undefined);
+	throw new Error(
+		`vba-to-js/helpers: ${entry.name} waited on the host; translated code needs a synchronous ` +
+			'platform and dialogs (a MemoryFileSystem from vba-to-js/browser for files). ' +
+			'A compiled program (vba-to-js/compile) runs over any platform.',
+	);
+}
+
 const ENTRIES = new Map(LIBRARY_FUNCTIONS.map((e) => [e.name.toLowerCase(), e]));
 
 /** The catalogue entry of a library function (`Mid$`); throws for a name it does not have. */
@@ -70,6 +87,7 @@ function invoke(
 		default:
 			result = fn(...values);
 	}
+	if (isPromise(result)) return waited(entry, result);
 	return result === undefined ? undefined : fromValue(result as Value);
 }
 

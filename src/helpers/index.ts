@@ -5,7 +5,10 @@
  * ByRef parameters, VBA arrays, the library functions under their VBA names, the Variant
  * operators, `Err`, `Debug`, `Collection` and the built-in constants. Each helper is a thin
  * wrapper over `vba-interpreter/runtime`, so translated code computes what VBA computes.
- * `configureHelpers` sets the regional settings, the Debug.Print sink and the dialogs.
+ * `configureHelpers` sets the regional settings, the Debug.Print sink, the dialogs and the
+ * platform the file functions (`Dir`, `Kill`, `FileLen`, ...) work over, which must answer
+ * synchronously: a `MemoryFileSystem` (exported here too, so standalone helpers need nothing
+ * installed). File statements (`Open`, `Print #`, ...) are not translated.
  *
  * @module helpers
  */
@@ -45,6 +48,7 @@ export * from './library-text';
 export * from './library-other';
 export * from './operators';
 export * from './constants';
+export { MemoryFileSystem, browserPlatform } from '../browser/index';
 export {
 	Collection,
 	Debug,

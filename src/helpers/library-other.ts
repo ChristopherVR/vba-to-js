@@ -1,6 +1,7 @@
 // VBA's maths, date, information, interaction, financial and file functions under their VBA
 // names, each the runtime's implementation through `lib` (`library-adapter.ts`). `Date`, a
-// JavaScript global, is `CurrentDate`; `Error` is `ErrorText`.
+// JavaScript global, is `CurrentDate`; `Error` is `ErrorText`. The file functions work over the
+// platform given to `configureHelpers` (error 445 without one).
 import { lib } from './library-adapter';
 import type { Double, Integer, Long, Single } from './types';
 import type { VbDate, Variant } from './values';
@@ -99,6 +100,10 @@ export const SLN = lib<(...args: V[]) => Double>('SLN');
 export const SYD = lib<(...args: V[]) => Double>('SYD');
 export const DDB = lib<(...args: V[]) => Double>('DDB');
 
+export const CurDir = lib<(drive?: V) => V>('CurDir');
+export const CurDir$ = lib<(drive?: V) => string>('CurDir$');
+export const Dir = lib<(path?: V, attributes?: V) => V>('Dir');
+export const Dir$ = lib<(path?: V, attributes?: V) => string>('Dir$');
 export const EOF = lib<(n: V) => boolean>('EOF');
 export const FileAttr = lib<(n: V, type?: V) => V>('FileAttr');
 export const FileDateTime = lib<(path: V) => V>('FileDateTime');
@@ -108,6 +113,10 @@ export const Loc = lib<(n: V) => V>('Loc');
 export const LOF = lib<(n: V) => V>('LOF');
 export const Seek = lib<(n: V) => V>('Seek');
 export const GetAttr = lib<(path: V) => V>('GetAttr');
+/** `Input(count, n)`: the next `count` characters of open file `n`. */
+export const Input = lib<(count: V, n: V) => string>('Input');
+/** `Reset`: closes every open file. */
+export const Reset = lib<() => void>('Reset');
 export const ChDir = lib<(path: V) => void>('ChDir');
 export const ChDrive = lib<(drive: V) => void>('ChDrive');
 export const FileCopy = lib<(source: V, destination: V) => void>('FileCopy');

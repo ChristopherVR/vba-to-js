@@ -1,6 +1,9 @@
-import { LIBRARY_CONSTANTS } from 'vba-interpreter/semantic';
+import { browserPlatform } from 'vba-interpreter/browser';
+import { LIBRARY_CONSTANTS, LIBRARY_FUNCTIONS } from 'vba-interpreter/semantic';
 import { describe, expect, it } from 'vitest';
+import { libraryTsName } from '../bridge/names';
 import * as constants from './constants';
+import * as helpers from './index';
 import {
 	ArrayOf,
 	CInt,
@@ -37,6 +40,29 @@ describe('helpers', () => {
 	it('exports every library constant with its value', () => {
 		const exported = constants as Record<string, unknown>;
 		for (const c of LIBRARY_CONSTANTS) expect(exported[c.name], c.name).toBe(c.value);
+	});
+
+	it('exports a helper for every library function', () => {
+		const exported = helpers as Record<string, unknown>;
+		const missing = LIBRARY_FUNCTIONS.map((e) => libraryTsName(e.name)).filter(
+			(name) => typeof exported[name] !== 'function',
+		);
+		expect(missing).toEqual([]);
+	});
+
+	it('runs the file functions over the platform the helpers are configured with', () => {
+		const h = helpers;
+		expect(() => h.FileLen('a.txt')).toThrow(expect.objectContaining({ number: 445 }));
+		configureHelpers({ platform: browserPlatform({ files: { files: { 'a.txt': 'abc' } } }) });
+		try {
+			expect(h.FileLen('a.txt')).toBe(3);
+			expect(h.Dir('*.txt')).toBe('a.txt');
+			expect(h.CurDir()).toBe('C:\\');
+			h.Kill('a.txt');
+			expect(h.Dir('*.txt')).toBe('');
+		} finally {
+			configureHelpers();
+		}
 	});
 
 	it('converts as VBA does', () => {

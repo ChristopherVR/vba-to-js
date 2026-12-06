@@ -20,6 +20,7 @@ import {
 	type CorpusExpected,
 } from '../translate/test-support/corpus';
 import { OFFICE_HOST_GLOBALS, translateModules } from '../translate/index';
+import { standaloneHelpers } from './helpers';
 import { shake } from './shake';
 
 /** One case in this many of those the translator passes. */
@@ -126,6 +127,16 @@ describe.skipIf(!corpusAvailable)('standalone output', () => {
 		expect(shaken).not.toContain('unused');
 		expect(shaken).toContain('export { twice as double };');
 		expect(() => shake(source, ['missing'])).toThrow(/does not export missing/);
+	});
+
+	it('gives a project that uses files the browser platform to run them over', () => {
+		const exported = (names: string[]) => {
+			const js = standaloneHelpers(names).find((f) => f.fileName.endsWith('.js'))?.code ?? '';
+			return /^export \{([^}]*)\}/m.exec(js)?.[1] ?? '';
+		};
+		expect(exported(['Len'])).not.toContain('browserPlatform');
+		expect(exported(['Len', 'FileLen'])).toMatch(/browserPlatform/);
+		expect(exported(['Len', 'FileLen'])).toMatch(/MemoryFileSystem/);
 	});
 
 	it(

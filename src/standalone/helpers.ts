@@ -21,12 +21,44 @@ const NOTICE =
 /** Always included: what a host sets the locale, the Debug.Print sink and the dialogs with. */
 const ALWAYS = ['configureHelpers'];
 
+/** The helpers that work over the platform's files. */
+const FILE_HELPERS: ReadonlySet<string> = new Set([
+	'ChDir',
+	'ChDrive',
+	'CurDir',
+	'CurDir$',
+	'Dir',
+	'Dir$',
+	'EOF',
+	'FileAttr',
+	'FileCopy',
+	'FileDateTime',
+	'FileLen',
+	'FreeFile',
+	'GetAttr',
+	'Input',
+	'Kill',
+	'LOF',
+	'Loc',
+	'MkDir',
+	'Reset',
+	'RmDir',
+	'Seek',
+	'SetAttr',
+]);
+
+/** Included for a project that uses files: what a host gives it a file system with. */
+const PLATFORM = ['browserPlatform', 'MemoryFileSystem'];
+
 /**
- * `vba-helpers.js` with just `names` (exported names of the helpers) and `configureHelpers`, and
- * the declarations of the whole library.
+ * `vba-helpers.js` with just `names` (exported names of the helpers) and `configureHelpers` (and,
+ * when a file helper is among them, `browserPlatform` and `MemoryFileSystem`), and the
+ * declarations of the whole library.
  */
 export function standaloneHelpers(names: Iterable<string>): SupportFile[] {
-	const wanted = [...ALWAYS, ...names];
+	const used = [...names];
+	const files = used.some((n) => FILE_HELPERS.has(n)) ? PLATFORM : [];
+	const wanted = [...ALWAYS, ...files, ...used];
 	return [
 		{ fileName: `${STANDALONE_HELPERS}.js`, code: NOTICE + shake(HELPERS_JS, wanted) },
 		{ fileName: `${STANDALONE_HELPERS}.d.ts`, code: NOTICE + HELPERS_DTS },
