@@ -19,7 +19,10 @@ export const LIBRARY_RENAMES: Readonly<Record<string, string>> = {
 	String: 'StringOf',
 };
 
-/** The TypeScript name of a library function. */
+/**
+ * The TypeScript name of a library function: the VBA name, except the four that clash with
+ * JavaScript globals (`Array`, `Date`, `Error`, `String`). Their `$` forms keep their names.
+ */
 export const libraryTsName = (vba: string): string => LIBRARY_RENAMES[vba] ?? vba;
 
 /** The VBA name of a helpers export that stands for a library function, if it is renamed. */
@@ -42,6 +45,13 @@ export const CONVERSION_OF_TYPE: Readonly<Record<string, string>> = {
 	Date: 'CDate',
 	String: 'CStr',
 };
+
+/** The implicit conversion the translator writes for a store into a type (`asLong`). */
+export const implicitConversion = (type: string): string => `as${type}`;
+
+/** Whether a helpers name is an implicit conversion (`asLong`), which the way back drops. */
+export const isImplicitConversion = (name: string): boolean =>
+	/^as[A-Z]/.test(name) && name.slice(2) in CONVERSION_OF_TYPE;
 
 /**
  * VBA operators with Variant semantics (type of the result from the operands, Null propagation,

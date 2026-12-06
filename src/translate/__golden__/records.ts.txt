@@ -1,0 +1,45 @@
+import { type Double, type Long, Debug, Sqr } from 'vba-to-js/helpers';
+
+// @vba Attribute VB_Name = "Records"
+// @vba Option Explicit
+
+// A user-defined type and an enumeration.
+export enum Shape {
+	Round = 1,
+	Square,
+	Triangle = 10,
+}
+
+export interface Point {
+	X: Double;
+	Y: Double;
+}
+export function newPoint(): Point {
+	return { X: 0, Y: 0 };
+}
+
+export function Distance(a: Point, b: Point): Double {
+	return Sqr((a.X - b.X) ** 2 + (a.Y - b.Y) ** 2);
+}
+
+export function Corners(s: Shape): Long {
+	switch (s) {
+		case Shape.Round: {
+			return 0;
+		}
+		case Shape.Square: {
+			return 4;
+		}
+		default: {
+			return 3;
+		}
+	}
+}
+
+export function Demo() {
+	let p: Point = newPoint();
+	let q: Point = newPoint();
+	q.X = 3;
+	q.Y = 4;
+	Debug.Print(Distance(p, q), Debug.Zone, Corners(Shape.Square));
+}

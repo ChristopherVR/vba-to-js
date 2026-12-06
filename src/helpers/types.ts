@@ -33,6 +33,16 @@ export interface Ref<T> {
 /** A new reference cell holding `value` (a variable passed ByRef, or a temporary). */
 export const ref = <T>(value: T): Ref<T> => ({ value });
 
+/** A reference to a variable through a getter and a setter: `refTo(() => x, (v) => (x = v))`. */
+export const refTo = <T>(get: () => T, set: (value: T) => void): Ref<T> => ({
+	get value(): T {
+		return get();
+	},
+	set value(v: T) {
+		set(v);
+	},
+});
+
 /** A reference to an element of an array: `Foo a(i)` with a ByRef parameter. */
 export function refItem<T>(array: T[], ...indices: number[]): Ref<T> {
 	const last = indices.length - 1;

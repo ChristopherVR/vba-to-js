@@ -1,0 +1,284 @@
+// Control flow: If, Select Case, the loops, With and Exit, as the natural TypeScript statement
+// for each. A loop's end and step are evaluated once, as VBA does: a bound the body may change is
+// kept in a const first.
+import type {
+	DoLoopStatement,
+	ExitStatement,
+	Expression,
+	ForEachStatement,
+	ForStatement,
+	IfStatement,
+	SelectCaseStatement,
+	Statement,
+	WhileStatement,
+	WithStatement,
+} from 'vba-interpreter/lang';
+import { forEachChild } from 'vba-interpreter/lang';
+import { binary, call, id, lit, type Expr, type IfStmt, type Stmt } from '../ts/ast';
+import type { BodyTranslator } from './body';
+import { at, type LoopFrame } from './context';
+import { Selection } from './select';
+
+export class ControlTranslator {
+	private readonly select: Selection;
+
+	constructor(private readonly body: BodyTranslator) {
+		this.select = new Selection(body);
+	}
+
+	private get x() {
+		return this.body.x;
+	}
+
+	ifStatement(s: IfStatement): Stmt[] {
+		const header = this.body.ctx.comments.trailingOn(s.span.start.line);
+		const build = (i: number): IfStmt => {
+			const branch = s.branches[i];
+			if (!branch) throw new Error('if without branches');
+			const nextStart =
+				s.branches[i + 1]?.span.start.offset ??
+				s.elseBody?.[0]?.span.start.offset ??
+				s.span.end.offset;
+			const then = this.body.list(branch.body, nextStart, branch.span.start.line);
+			const rest =
+				i + 1 < s.branches.length
+					? build(i + 1)
+					: s.elseBody
+						? this.body.list(s.elseBody, s.span.end.offset, s.elseBody[0]?.span.start.line ?? 0)
+						: undefined;
+			return {
+				kind: 'if',
+				test: this.x.cond(branch.condition),
+				then,
+				else: rest,
+				at: at(branch.span),
+				trailing: i === 0 && header ? header.text : undefined,
+			};
+		};
+		return [build(0)];
+	}
+
+	selectCase(s: SelectCaseStatement): Stmt[] {
+		return this.select.translate(s);
+	}
+
+	/** Runs `translate` with a loop frame open, then labels the loop if a `break` needed it. */
+	private loop(kind: LoopFrame['kind'], translate: () => Stmt): Stmt[] {
+		const frame: LoopFrame = { kind, label: undefined };
+		this.body.proc.breakables.push(frame);
+		const stmt = translate();
+		this.body.proc.breakables.pop();
+		return [frame.label ? { kind: 'labeled', label: frame.label, body: stmt } : stmt];
+	}
+
+	forLoop(s: ForStatement): Stmt[] {
+		const pre: Stmt[] = [];
+		const counter = this.x.expr(s.counter);
+		const counterType = this.x.typeOf(s.counter);
+		let start = this.x.coerced(s.start, counterType);
+		const end = this.once(s.end, s.body, 'End', pre);
+		const stepValue0 = s.step ? literalNumber(s.step) : 1;
+		// VBA evaluates start, end and step in that order: hoisting end or step hoists start too.
+		if ((pre.length > 0 || stepValue0 === undefined) && !isStable(s.start, s.body, this.body)) {
+			const first = this.body.proc.fresh('first');
+			pre.unshift({
+				kind: 'var',
+				keyword: 'const',
+				name: first,
+				init: start,
+				at: at(s.start.span),
+			});
+			start = id(first);
+		}
+		const stepValue = stepValue0;
+		let test: Expr;
+		let update: Expr;
+		if (stepValue !== undefined) {
+			const up = stepValue >= 0;
+			test = binary(up ? '<=' : '>=', counter, end);
+			update =
+				Math.abs(stepValue) === 1
+					? { kind: 'postfix', op: up ? '++' : '--', operand: counter }
+					: {
+							kind: 'assign',
+							op: up ? '+=' : '-=',
+							target: counter,
+							value: lit(String(Math.abs(stepValue))),
+						};
+		} else {
+			const step = this.once(s.step as Expression, s.body, 'Step', pre, true);
+			test = {
+				kind: 'cond',
+				test: binary('>=', step, lit('0')),
+				then: binary('<=', counter, end),
+				else: binary('>=', counter, end),
+			};
+			update = { kind: 'assign', op: '+=', target: counter, value: step };
+		}
+		const loop = this.loop('For', () => ({
+			kind: 'for',
+			init: { kind: 'assign', op: '=', target: counter, value: start },
+			test,
+			update,
+			body: this.body.list(s.body, s.span.end.offset, s.span.start.line),
+			at: at(s.span),
+		}));
+		return [...pre, ...loop];
+	}
+
+	/**
+	 * A loop bound evaluated once: the expression itself when it is a literal, a constant or a
+	 * variable the body does not assign, else a const before the loop.
+	 */
+	private once(
+		e: Expression,
+		loopBody: readonly Statement[],
+		role: string,
+		pre: Stmt[],
+		force = false,
+	): Expr {
+		const value = this.x.expr(e);
+		if (!force && isStable(e, loopBody, this.body)) return value;
+		const counterName = role === 'End' ? 'last' : 'step';
+		const name = this.body.proc.fresh(counterName);
+		pre.push({ kind: 'var', keyword: 'const', name, init: value, at: at(e.span) });
+		return id(name);
+	}
+
+	forEach(s: ForEachStatement): Stmt[] {
+		const element = this.x.expr(s.element);
+		const t = this.x.typeOf(s.collection);
+		const source = this.x.expr(s.collection);
+		const iterable =
+			t.kind === 'array' || (t.kind === 'object' && t.className?.toLowerCase() === 'collection')
+				? source
+				: call(this.x.helper('each'), [source]);
+		return this.loop('For', () => ({
+			kind: 'forOf',
+			left: element,
+			right: iterable,
+			body: this.body.list(s.body, s.span.end.offset, s.span.start.line),
+			at: at(s.span),
+		}));
+	}
+
+	doLoop(s: DoLoopStatement): Stmt[] {
+		const c = s.condition;
+		const test = (): Expr => {
+			if (!c) return lit('true');
+			const t = this.x.cond(c.expression);
+			return c.mode === 'While' ? t : { kind: 'unary', op: '!', operand: t };
+		};
+		return this.loop('Do', () => {
+			const body = this.body.list(s.body, s.span.end.offset, s.span.start.line);
+			if (c?.position === 'post') return { kind: 'doWhile', body, test: test(), at: at(s.span) };
+			return { kind: 'while', test: test(), body, at: at(s.span) };
+		});
+	}
+
+	whileLoop(s: WhileStatement): Stmt[] {
+		return this.loop('While', () => ({
+			kind: 'while',
+			test: this.x.cond(s.condition),
+			body: this.body.list(s.body, s.span.end.offset, s.span.start.line),
+			at: at(s.span),
+		}));
+	}
+
+	/** `With subject`: a const in a block (or the variable itself when the subject is one). */
+	withBlock(s: WithStatement): Stmt[] {
+		const subject = this.x.expr(s.object);
+		// A variable the block does not assign is its own alias; anything else is evaluated once.
+		const simple =
+			s.object.kind === 'Name' &&
+			(subject.kind === 'id' || subject.kind === 'member') &&
+			// A record is reached through its variable in VBA, so the alias follows reassignment.
+			(this.x.typeOf(s.object).kind === 'udt' || isStable(s.object, s.body, this.body));
+		if (simple) {
+			this.body.proc.withs.set(s, printable(subject));
+			return this.body.list(s.body, s.span.end.offset, s.span.start.line);
+		}
+		const name = this.body.proc.fresh(withName(s.object));
+		this.body.proc.withs.set(s, name);
+		const inner = this.body.list(s.body, s.span.end.offset, s.span.start.line);
+		return [
+			{
+				kind: 'block',
+				body: [{ kind: 'var', keyword: 'const', name, init: subject, at: at(s.span) }, ...inner],
+				at: at(s.span),
+			},
+		];
+	}
+
+	/** `Exit For`, `Exit Do`, `Exit Sub`, `Exit Function`, `Exit Property`. */
+	exit(s: ExitStatement): Stmt[] {
+		if (s.target === 'Sub' || s.target === 'Function' || s.target === 'Property') {
+			return this.body.proc.exitStatement(s);
+		}
+		const kind = s.target === 'For' ? 'For' : 'Do';
+		const frames = this.body.proc.breakables;
+		for (let i = frames.length - 1; i >= 0; i--) {
+			const f = frames[i];
+			if (typeof f === 'object' && f.kind === kind) {
+				if (i === frames.length - 1) return [{ kind: 'break', at: at(s.span) }];
+				f.label ??= this.body.proc.label(kind === 'For' ? 'for' : 'do');
+				return [{ kind: 'break', label: f.label, at: at(s.span) }];
+			}
+		}
+		return this.body.untranslated(s, `Exit ${s.target} outside a ${s.target} loop`);
+	}
+}
+
+const literalNumber = (e: Expression): number | undefined => {
+	if (e.kind === 'NumberLiteral') return e.value;
+	if (e.kind === 'Unary' && e.operator === '-' && e.operand.kind === 'NumberLiteral')
+		return -e.operand.value;
+	return undefined;
+};
+
+/** A With subject's alias in the output: a `this.field` or a plain name. */
+const printable = (e: Expr): string =>
+	e.kind === 'id' ? e.name : e.kind === 'member' ? `${printable(e.object)}.${e.name}` : 'subject';
+
+/** A readable name for a With subject: its last name, lower camel case. */
+function withName(e: Expression): string {
+	let n: Expression = e;
+	for (;;) {
+		if (n.kind === 'CallOrIndex') n = n.target;
+		else if (n.kind === 'Paren') n = n.expression;
+		else break;
+	}
+	const name =
+		n.kind === 'MemberAccess'
+			? n.member.name
+			: n.kind === 'Name'
+				? n.name.name
+				: n.kind === 'New'
+					? (n.type.parts.at(-1)?.name ?? 'item')
+					: 'item';
+	return name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+/** Whether a loop bound can be read each pass: a literal, constant or a variable the body never assigns. */
+function isStable(e: Expression, loopBody: readonly Statement[], body: BodyTranslator): boolean {
+	if (e.kind === 'NumberLiteral' || e.kind === 'StringLiteral') return true;
+	if (e.kind === 'Unary' && e.operand.kind === 'NumberLiteral') return true;
+	if (e.kind !== 'Name') return false;
+	const b = body.ctx.bound.binding(e);
+	if (!b) return false;
+	if (b.kind === 'const' || b.kind === 'enumMember') return true;
+	if (b.kind !== 'variable' && b.kind !== 'param') return false;
+	const symbol = b.symbol;
+	let written = false;
+	const visit = (n: Statement | Expression): void => {
+		if (written) return;
+		if (n.kind === 'Assignment' && n.target.kind === 'Name') {
+			const t = body.ctx.bound.binding(n.target);
+			if (t && 'symbol' in t && t.symbol === symbol) written = true;
+		}
+		if ((n.kind === 'Call' || n.kind === 'CallOrIndex') && symbol.usage.passedByRef) written = true;
+		forEachChild(n as never, visit as never);
+	};
+	for (const s of loopBody) visit(s);
+	return !written;
+}

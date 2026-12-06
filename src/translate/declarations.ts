@@ -1,0 +1,181 @@
+// Module-level declarations other than procedures: constants, enums, user-defined types (an
+// interface and a `newX()` factory), variables (exported when Public, a `let_x` setter when
+// another module assigns them), events, Declare statements, and the lines with no TypeScript
+// meaning (Option, Attribute, DefType, the class header), kept as `// @vba` pragma comments.
+import type {
+	ConstDeclaration,
+	DeclareStatement,
+	EnumDeclaration,
+	EventDeclaration,
+	Parameter,
+	TypeDeclaration,
+	VariableDeclaration,
+} from 'vba-interpreter/lang';
+import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
+import { assign, call, id, str, type ClassMember, type Expr, type Stmt } from '../ts/ast';
+import { at, type ModuleContext } from './context';
+import type { ExpressionTranslator } from './expressions';
+import { pragma } from './jumps';
+import { declareVariable } from './locals';
+
+export class DeclarationTranslator {
+	constructor(
+		private readonly ctx: ModuleContext,
+		private readonly x: ExpressionTranslator,
+	) {}
+
+	constants(d: ConstDeclaration, exported: boolean): Stmt[] {
+		return d.declarators.map((c) => {
+			const sym = this.ctx.module.consts.find((s) => s.nameRef === c.name);
+			const type = c.asClause && sym?.type ? this.ctx.types.ts(sym.type) : undefined;
+			return {
+				kind: 'var',
+				keyword: 'const',
+				name: this.ctx.valueName(c.name.name),
+				type,
+				init: sym?.type ? this.x.coerced(c.value, sym.type) : this.x.expr(c.value),
+				exported: exported && d.scope !== 'Private',
+				at: at(c.span),
+			};
+		});
+	}
+
+	enumeration(d: EnumDeclaration, exported: boolean): Stmt {
+		return {
+			kind: 'enum',
+			name: d.name.name,
+			exported: exported && d.scope !== 'Private',
+			members: d.members.map((m) => ({
+				name: m.name.name,
+				value: m.value ? this.x.expr(m.value) : undefined,
+			})),
+			at: at(d.span),
+		};
+	}
+
+	/** `Type Point ... End Type`: `interface Point` and `function newPoint(): Point`. */
+	record(d: TypeDeclaration, exported: boolean): Stmt[] {
+		const udt = this.ctx.module.udts.find((u) => u.declaration === d);
+		if (!udt) return [];
+		const isExported = exported && d.scope !== 'Private';
+		const fields = udt.fields.map((f) => ({ name: f.name, type: this.ctx.types.ts(f.type) }));
+		const object: Expr = {
+			kind: 'object',
+			entries: udt.fields.map((f) => {
+				const bounds =
+					f.bounds && f.bounds.length > 0 ? this.x.bounds(f.bounds).map((b) => [b]) : null;
+				return {
+					name: f.name,
+					value: this.ctx.types.initial(f.type, bounds, false) ?? this.x.helper('Empty'),
+				};
+			}),
+		};
+		return [
+			{ kind: 'interface', name: d.name.name, exported: isExported, fields, at: at(d.span) },
+			{
+				kind: 'function',
+				name: `new${d.name.name}`,
+				params: [],
+				returnType: d.name.name,
+				body: [{ kind: 'return', value: object }],
+				exported: isExported,
+			},
+		];
+	}
+
+	/** Module variables: `let x: T = init` (standard module) or fields (class). */
+	variables(d: VariableDeclaration): { stmts: Stmt[]; fields: ClassMember[] } {
+		const stmts: Stmt[] = [];
+		const fields: ClassMember[] = [];
+		const isPublic = d.keyword === 'Public' || d.keyword === 'Global';
+		for (const declarator of d.declarators) {
+			const sym = this.ctx.module.variables.find((v) => v.declaration === declarator);
+			if (!sym) continue;
+			const name = this.ctx.valueName(sym.name);
+			const decl = declareVariable(this.x, sym, name, { exported: isPublic });
+			if (this.ctx.isClass && decl.kind === 'var') {
+				fields.push({
+					kind: 'field',
+					name,
+					type: decl.type,
+					init: decl.init,
+					access: isPublic ? undefined : 'private',
+					at: decl.at,
+				});
+				continue;
+			}
+			stmts.push(decl);
+			if (this.ctx.facts.sharedWrites.has(sym)) {
+				const type = this.ctx.types.ts(sym.type);
+				stmts.push({
+					kind: 'function',
+					name: `let_${name}`,
+					params: [{ name: 'value', type }],
+					body: [{ kind: 'expr', expr: assign(id(name), id('value')) }],
+					exported: true,
+				});
+			}
+		}
+		return { stmts, fields };
+	}
+
+	/** `Event Changed(ByVal x As Long)`: `readonly Changed = new VbEvent<[x: Long]>();`. */
+	event(d: EventDeclaration): ClassMember {
+		const event = this.ctx.facts.eventOf(this.ctx.module, d.name.name);
+		const refs = (event && this.ctx.facts.eventRefs.get(event)) ?? new Set<number>();
+		const params = d.parameters
+			.map((p, i) => {
+				const type = this.paramType(p);
+				return `${p.name.name}: ${refs.has(i) ? `${this.ctx.imports.type('Ref')}<${type}>` : type}`;
+			})
+			.join(', ');
+		return {
+			kind: 'field',
+			name: d.name.name,
+			readonly: true,
+			init: {
+				kind: 'new',
+				callee: { kind: 'id', name: `${nameOf(this.x.helper('VbEvent'))}<[${params}]>` },
+				args: [],
+			},
+			at: at(d.span),
+		};
+	}
+
+	/** `Declare Function ...`: kept as a pragma, with a stand-in that raises error 445. */
+	declare(d: DeclareStatement): Stmt[] {
+		this.ctx.bag.warning(
+			'unsupported',
+			`Declare ${d.name.name}: DLL calls cannot run in TypeScript; calling it raises error 445`,
+			d.span,
+		);
+		return [
+			pragma(this.x.sourceText(d).trim(), d),
+			{
+				kind: 'var',
+				keyword: 'const',
+				name: this.ctx.valueName(d.name.name),
+				init: call(this.x.helper('declared'), [str(d.name.name)]),
+				at: at(d.span),
+			},
+		];
+	}
+
+	/** The TypeScript type of a parameter written in a declaration with no bound symbol. */
+	private paramType(p: Parameter): string {
+		const t = p.asClause?.type;
+		if (!t) return this.ctx.imports.type('Variant');
+		const builtin = t.builtin as VbaTypeName | null;
+		const spelling = builtin ? TYPE_SPELLINGS[builtin] : undefined;
+		if (spelling) {
+			if (spelling.imports.includes(spelling.ts)) this.ctx.imports.type(spelling.ts);
+			return spelling.ts;
+		}
+		const module = this.ctx.bound.module(t.name);
+		if (module && this.ctx.isOther(module.name))
+			this.ctx.imports.fromModule(module.name, module.name);
+		return module ? module.name : this.ctx.imports.type('VbObject');
+	}
+}
+
+const nameOf = (e: Expr): string => (e.kind === 'id' ? e.name : 'VbEvent');

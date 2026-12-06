@@ -12,7 +12,9 @@ import {
 	toStr,
 	vArr,
 	vDate,
+	vDbl,
 	vErr,
+	vLng,
 	vObj,
 	type Value,
 	type VbaObject,
@@ -153,6 +155,10 @@ export function toValue(x: unknown): Value {
 		return vObj(adapt(x));
 	}
 	if (typeof x === 'function') return vObj(adapt(x));
+	// A whole number is a Long (the type most VBA code declares), anything else a Double.
+	if (typeof x === 'number') {
+		return Number.isInteger(x) && x >= -2147483648 && x <= 2147483647 ? vLng(x) : vDbl(x);
+	}
 	return fromJs(x);
 }
 

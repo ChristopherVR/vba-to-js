@@ -33,10 +33,13 @@ export {
 	UBound,
 	copy,
 	newArray,
+	redimmed,
 	type ArrayBound,
 	type ElementType,
 } from './arrays';
 export { isVbArray } from './array-store';
+export { Text } from './library-adapter';
+export * from './implicit';
 export * from './library-text';
 export * from './library-other';
 export * from './operators';
@@ -52,6 +55,7 @@ export {
 	isTrappable,
 	notTranslated,
 } from './objects';
-export { ErrorText, ErrorText$, Erl } from './errors';
+export { Erl, Error$, ErrorText } from './errors';
 export { VbEvent, hookEvents } from './events';
 export { dateLit } from './dates';
+export { LSet, MidSet, RSet, each, popReturn, vbCall, vbIndex, vbLetDefault } from './statements';

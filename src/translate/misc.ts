@@ -1,0 +1,151 @@
+// The remaining statements: calls, `Debug.Print`, `RaiseEvent`, and declarations inside a body
+// (`Dim`, `Const`).
+import type {
+	CallStatement,
+	ConstDeclaration,
+	PrintStatement,
+	RaiseEventStatement,
+	VariableDeclaration,
+} from 'vba-interpreter/lang';
+import { call, id, member, str, type Expr, type Stmt } from '../ts/ast';
+import type { BodyTranslator } from './body';
+import { at } from './context';
+import { declareVariable } from './locals';
+
+/** The parameters of `Collection.Add`, for named arguments. */
+const COLLECTION_ADD = ['item', 'key', 'before', 'after'];
+
+export class MiscTranslator {
+	constructor(private readonly body: BodyTranslator) {}
+
+	private get x() {
+		return this.body.x;
+	}
+
+	private get ctx() {
+		return this.body.ctx;
+	}
+
+	/** `Foo a, b`, `Call Foo(a, b)`, `obj.Method a`, `Err.Raise 5`. */
+	callStatement(s: CallStatement): Stmt[] {
+		const expr = this.callExpr(s);
+		return expr ? [{ kind: 'expr', expr, at: at(s.span) }] : [];
+	}
+
+	private callExpr(s: CallStatement): Expr | null {
+		const inv = this.ctx.bound.invocation(s);
+		const calls = this.x.calls;
+		const callee = s.callee;
+		switch (inv?.kind) {
+			case 'call': {
+				const b = this.ctx.bound.binding(callee);
+				const object = callee.kind === 'MemberAccess' ? calls.objectOf(callee) : null;
+				const receiver = calls.receiver(
+					inv.group,
+					b?.kind === 'procedure' ? b.receiver : 'none',
+					object,
+				);
+				const proc = inv.group.forAccess('call');
+				if (!proc) break;
+				const args = calls.args.forSite(inv.site, proc, s.args);
+				return calls.invoke(inv.group, 'call', receiver, args);
+			}
+			case 'library':
+				return calls.libraryCall(inv.entry.name, inv.site, s.args);
+			case 'declare':
+				return call(id(this.ctx.valueName(inv.symbol.name)), calls.args.written(s.args));
+			default:
+				break;
+		}
+		if (callee.kind === 'MemberAccess') {
+			const b = this.ctx.bound.binding(callee);
+			const object = calls.objectOf(callee) ?? id('undefined');
+			const name = b?.kind === 'member' ? b.name : callee.member.name;
+			const target = b?.kind === 'errMember' ? calls.member(callee) : member(object, name);
+			if (s.args.some((a) => a.name !== null)) return this.namedMemberCall(s, object, name);
+			return call(target, calls.args.written(s.args));
+		}
+		const target = this.x.expr(callee);
+		if (target.kind === 'call' && s.args.length === 0) return target;
+		return call(target, calls.args.written(s.args));
+	}
+
+	/** A late-bound call with named arguments: Collection.Add is known, others are reported. */
+	private namedMemberCall(s: CallStatement, object: Expr, name: string): Expr | null {
+		if (name.toLowerCase() === 'add') {
+			const args: Expr[] = [];
+			s.args.forEach((a, i) => {
+				const at = a.name ? COLLECTION_ADD.indexOf(a.name.name.toLowerCase()) : i;
+				if (at >= 0 && a.value) args[at] = this.x.expr(a.value);
+			});
+			const filled = Array.from({ length: args.length }, (_, i) => args[i] ?? id('undefined'));
+			return call(member(object, 'Add'), filled);
+		}
+		this.ctx.bag.warning(
+			'unsupported',
+			`Named arguments to the late-bound ${name} cannot be placed; the call raises error 445`,
+			s.span,
+		);
+		return call(this.x.helper('notTranslated'), [str(this.x.sourceText(s).trim())]);
+	}
+
+	/** `Debug.Print a; b, c;`: `Debug.Print(a, b, Debug.Zone, c, Debug.Keep)`. */
+	debugPrint(s: PrintStatement): Stmt[] {
+		const debug = this.x.helper('Debug');
+		const args: Expr[] = [];
+		for (const item of s.items) {
+			if (item.form === 'spc')
+				args.push(call(this.x.helper('Spc'), item.value ? [this.x.long(item.value)] : []));
+			else if (item.form === 'tab')
+				args.push(call(this.x.helper('Tab'), item.value ? [this.x.long(item.value)] : []));
+			else if (item.value) args.push(this.x.expr(item.value));
+			if (item.separator === ',') args.push(member(debug, 'Zone'));
+		}
+		const last = s.items.at(-1);
+		if (last?.separator === ';') args.push(member(debug, 'Keep'));
+		return [{ kind: 'expr', expr: call(member(debug, 'Print'), args), at: at(s.span) }];
+	}
+
+	/** `RaiseEvent Changed(x)`: `this.Changed.raise(x)`. */
+	raiseEvent(s: RaiseEventStatement): Stmt[] {
+		const event = this.ctx.facts.eventOf(this.ctx.module, s.name.name);
+		const name = event?.name ?? s.name.name;
+		const refs = (event && this.ctx.facts.eventRefs.get(event)) ?? new Set<number>();
+		const args = s.args.map((a, i) => {
+			if (!a.value) return id('undefined');
+			return refs.has(i) ? this.x.calls.args.reference(a.value) : this.x.expr(a.value);
+		});
+		return [
+			{ kind: 'expr', expr: call(member(member(id('this'), name), 'raise'), args), at: at(s.span) },
+		];
+	}
+
+	/** `Dim` in a body: declared here unless it was hoisted to the top of the procedure. */
+	declaration(s: VariableDeclaration): Stmt[] {
+		const out: Stmt[] = [];
+		const proc = this.body.proc;
+		for (const d of s.declarators) {
+			const sym = proc.procedure.locals.find((l) => l.declaration === d);
+			if (!sym || proc.hoisted.has(sym)) continue;
+			out.push(declareVariable(this.x, sym, this.ctx.valueName(sym.name)));
+		}
+		return out;
+	}
+
+	/** `Const` in a body. */
+	constants(s: ConstDeclaration): Stmt[] {
+		return s.declarators.map((d) => {
+			const sym = this.body.proc.procedure.consts.find((c) => c.nameRef === d.name);
+			const type = sym?.type ? this.ctx.types.ts(sym.type) : undefined;
+			const value = sym?.type ? this.x.coerced(d.value, sym.type) : this.x.expr(d.value);
+			return {
+				kind: 'var',
+				keyword: 'const',
+				name: this.ctx.valueName(d.name.name),
+				type: d.asClause ? type : undefined,
+				init: value,
+				at: at(d.span),
+			};
+		});
+	}
+}

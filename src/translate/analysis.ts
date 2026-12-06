@@ -1,0 +1,199 @@
+// Facts about the whole project the translation of one module needs:
+// - which ByRef parameters a procedure writes (they arrive as `Ref<T>`; the rest are values);
+// - which locals are passed to such a parameter (they become `Ref` cells, so the callee's writes
+//   reach them);
+// - which module variables another module assigns (their module adds a `let_` setter, since an
+//   imported binding cannot be assigned);
+// - which event parameters a handler writes (`Cancel = True`): every handler of the event then
+//   takes a `Ref`, and RaiseEvent passes one.
+import type { Expression, Statement } from 'vba-interpreter/lang';
+import { forEachChild } from 'vba-interpreter/lang';
+import {
+	forEachStatement,
+	type BoundModule,
+	type BoundProcedure,
+	type BoundProgram,
+	type EventSymbol,
+	type ParamSymbol,
+	type VariableSymbol,
+} from 'vba-interpreter/semantic';
+
+/**
+ * Whether a ByRef parameter is written in its own body in a way the caller must see: assigned,
+ * a For counter, the target of Mid/LSet/RSet, or (a Variant) given a new array by ReDim. Writing
+ * an element or a field needs no `Ref`: arrays and records are shared objects.
+ */
+function writesItself(p: ParamSymbol): boolean {
+	if (p.passing !== 'ByRef' || p.paramArray) return false;
+	const u = p.usage;
+	if (u.letWritten || u.setWritten) return true;
+	if (p.type.kind === 'array' || p.type.kind === 'udt') return false;
+	return u.forCounter || u.stringStatement || (u.redimmed && p.type.kind === 'variant');
+}
+
+export class ProgramFacts {
+	readonly refParams = new Set<ParamSymbol>();
+	readonly cells = new Set<VariableSymbol | ParamSymbol>();
+	readonly sharedWrites = new Set<VariableSymbol>();
+	/** The parameters of each event that are passed as a `Ref`, by index. */
+	readonly eventRefs = new Map<EventSymbol, Set<number>>();
+
+	/** ByRef parameters passed on to a ByRef parameter of another call: [outer, inner]. */
+	private readonly forwards: [ParamSymbol, ParamSymbol][] = [];
+
+	constructor(private readonly bound: BoundProgram) {
+		for (const proc of bound.procedures()) {
+			for (const p of proc.params) if (writesItself(p)) this.refParams.add(p);
+		}
+		for (const proc of bound.procedures()) this.scan(proc, true);
+		// A parameter passed on to a written ByRef parameter is written too (to a fixed point).
+		for (let changed = true; changed;) {
+			changed = false;
+			for (const [outer, inner] of this.forwards) {
+				if (
+					this.refParams.has(inner) &&
+					!this.refParams.has(outer) &&
+					outer.passing === 'ByRef' &&
+					!outer.paramArray
+				) {
+					this.refParams.add(outer);
+					changed = true;
+				}
+			}
+		}
+		this.events();
+		for (const proc of bound.procedures()) this.scan(proc, false);
+	}
+
+	/** The handlers of each event: `<variable>_<Event>` Subs of modules with a WithEvents variable. */
+	private handlers(): [EventSymbol, BoundProcedure][] {
+		const out: [EventSymbol, BoundProcedure][] = [];
+		for (const m of this.bound.modules) {
+			for (const [variable, handlers] of m.eventHandlers) {
+				const v = m.variables.find((x) => x.name.toLowerCase() === variable);
+				const source =
+					v?.type.kind === 'object' && v.type.classModule
+						? this.bound.module(v.type.classModule)
+						: undefined;
+				for (const [name, proc] of handlers) {
+					const event = (source as BoundModule | undefined)?.events.find(
+						(e) => e.name.toLowerCase() === name,
+					);
+					if (event) out.push([event, proc]);
+				}
+			}
+		}
+		return out;
+	}
+
+	/** An event parameter one handler writes is a `Ref` in every handler. */
+	private events(): void {
+		const handlers = this.handlers();
+		for (const [event, proc] of handlers) {
+			proc.params.forEach((p, i) => {
+				if (!this.refParams.has(p)) return;
+				let refs = this.eventRefs.get(event);
+				if (!refs) this.eventRefs.set(event, (refs = new Set()));
+				refs.add(i);
+			});
+		}
+		for (const [event, proc] of handlers) {
+			for (const i of this.eventRefs.get(event) ?? []) {
+				const p = proc.params[i];
+				if (p) this.refParams.add(p);
+			}
+		}
+	}
+
+	private members: Map<string, string> | undefined;
+
+	/**
+	 * The declared spelling of a member called late bound (VBA names are case-insensitive, object
+	 * members in JavaScript are not): the project's class members, else the name as written.
+	 */
+	memberName(name: string): string {
+		if (!this.members) {
+			this.members = new Map();
+			for (const m of this.bound.modules) {
+				if (!m.perInstance) continue;
+				for (const v of m.variables) this.members.set(v.name.toLowerCase(), v.name);
+				for (const e of m.events) this.members.set(e.name.toLowerCase(), e.name);
+				for (const g of m.groups.values()) {
+					const iface = m.implements.find((i) =>
+						g.name.toLowerCase().startsWith(`${i.name.toLowerCase()}_`),
+					);
+					const own = iface ? g.name.slice(iface.name.length + 1) : g.name;
+					this.members.set(own.toLowerCase(), own);
+				}
+			}
+		}
+		return this.members.get(name.toLowerCase()) ?? name;
+	}
+
+	/** The event a RaiseEvent statement raises. */
+	eventOf(module: BoundModule, name: string): EventSymbol | undefined {
+		return module.events.find((e) => e.name.toLowerCase() === name.toLowerCase());
+	}
+
+	/** First pass: records forwarded parameters; second pass: marks cells and shared writes. */
+	private scan(proc: BoundProcedure, first: boolean): void {
+		const visitExpr = (e: Expression): void => {
+			if (e.kind === 'CallOrIndex') this.site(e, first);
+			forEachChild(e, visitExpr as never);
+		};
+		forEachStatement(proc.declaration.body, (s: Statement) => {
+			if (s.kind === 'Call') this.site(s, first);
+			if (s.kind === 'RaiseEvent' && !first) this.raise(proc, s);
+			if (s.kind === 'Assignment' && !first) this.assignment(proc, s.target);
+			forEachChild(s, visitExpr as never);
+		});
+	}
+
+	/** Marks the locals a call passes to written ByRef parameters. */
+	private site(node: Expression | Statement, first: boolean): void {
+		const inv = this.bound.invocation(node);
+		if (inv?.kind !== 'call') return;
+		const callee = inv.group.forAccess('call') ?? inv.group.forAccess('get');
+		if (!callee) return;
+		inv.site.params.forEach((arg, i) => {
+			const param = callee.params[i];
+			if (!arg || !param || arg.passing !== 'ref' || !arg.expression) return;
+			if (first) {
+				const b = arg.expression.kind === 'Name' ? this.bound.binding(arg.expression) : undefined;
+				if (b?.kind === 'param') this.forwards.push([b.symbol, param]);
+			} else if (this.refParams.has(param)) this.passed(arg.expression);
+		});
+	}
+
+	/** Marks the locals RaiseEvent passes to a `Ref` parameter of the event. */
+	private raise(proc: BoundProcedure, s: Extract<Statement, { kind: 'RaiseEvent' }>): void {
+		const event = this.eventOf(proc.module, s.name.name);
+		for (const i of (event && this.eventRefs.get(event)) ?? []) {
+			const e = s.args[i]?.value;
+			if (e) this.passed(e);
+		}
+	}
+
+	/** A variable passed to a `Ref` parameter: a local becomes a cell. */
+	private passed(e: Expression): void {
+		if (e.kind !== 'Name') return;
+		const b = this.bound.binding(e);
+		if (b?.kind === 'variable' || b?.kind === 'implicit') {
+			if (b.symbol.scope === 'local' || b.symbol.scope === 'result') this.cells.add(b.symbol);
+		} else if (b?.kind === 'param' && !this.refParams.has(b.symbol)) {
+			this.cells.add(b.symbol);
+		}
+	}
+
+	private assignment(proc: BoundProcedure, target: Expression): void {
+		const b =
+			target.kind === 'Name' || target.kind === 'MemberAccess'
+				? this.bound.binding(target)
+				: undefined;
+		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
+			if (b.symbol.module.toLowerCase() !== proc.module.name.toLowerCase()) {
+				this.sharedWrites.add(b.symbol);
+			}
+		}
+	}
+}

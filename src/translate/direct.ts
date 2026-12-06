@@ -1,0 +1,127 @@
+// Direct returns. A Function whose result is never read and only assigned where the procedure
+// then leaves (an assignment followed by `Exit Function`, or in tail position: last in the body,
+// or last in a branch of an If or Select Case that is itself in tail position) translates
+// `F = x` as `return x`, with no result variable. Any other Function keeps a `result` variable
+// that `return result` gives back.
+import type { Expression, Statement } from 'vba-interpreter/lang';
+import { forEachChild } from 'vba-interpreter/lang';
+import type { BoundProcedure, BoundProgram } from 'vba-interpreter/semantic';
+import type { Stmt } from '../ts/ast';
+import type { BodyTranslator } from './body';
+import { at } from './context';
+
+type Assignment = Extract<Statement, { kind: 'Assignment' }>;
+
+/** Whether `s` assigns the procedure's result. */
+function assignsResult(bound: BoundProgram, s: Statement): s is Assignment {
+	if (s.kind !== 'Assignment' || s.target.kind !== 'Name') return false;
+	return bound.binding(s.target)?.kind === 'result';
+}
+
+const isExit = (s: Statement | undefined): boolean =>
+	s?.kind === 'Exit' && (s.target === 'Function' || s.target === 'Property');
+
+/** The branch bodies of an If or Select Case (where tail position carries on). */
+function branches(s: Statement): (readonly Statement[])[] {
+	if (s.kind === 'If')
+		return [...s.branches.map((b) => b.body), ...(s.elseBody ? [s.elseBody] : [])];
+	if (s.kind === 'SelectCase')
+		return [...s.cases.map((c) => c.body), ...(s.elseBody ? [s.elseBody] : [])];
+	return [];
+}
+
+/** The loop and With bodies of a statement (never tail position). */
+function loopBodies(s: Statement): (readonly Statement[])[] {
+	switch (s.kind) {
+		case 'For':
+		case 'ForEach':
+		case 'DoLoop':
+		case 'While':
+		case 'With':
+			return [s.body];
+		default:
+			return [];
+	}
+}
+
+export class DirectReturns {
+	private constructor(private readonly returnable: ReadonlySet<Statement>) {}
+
+	/** Direct returns for the procedure, or null when it needs a result variable. */
+	static for(bound: BoundProgram, proc: BoundProcedure): DirectReturns | null {
+		if (proc.kind !== 'Function' && proc.kind !== 'PropertyGet') return null;
+		const returnable = new Set<Statement>();
+		let ok = true;
+		const visit = (list: readonly Statement[], tail: boolean): void => {
+			list.forEach((s, i) => {
+				const last = i === list.length - 1;
+				if (assignsResult(bound, s)) {
+					if ((last && tail) || isExit(list[i + 1])) returnable.add(s);
+					else ok = false;
+				}
+				for (const b of branches(s)) visit(b, tail && last);
+				for (const b of loopBodies(s)) visit(b, false);
+			});
+		};
+		visit(proc.declaration.body, true);
+		if (!ok || readsResult(bound, proc.declaration.body)) return null;
+		return new DirectReturns(returnable);
+	}
+
+	/**
+	 * At statement `i` of a list: a returnable result assignment becomes `return value` (with the
+	 * `Exit Function` after it); returns how many statements it consumed (0 when it does not apply).
+	 */
+	returnAt(list: readonly Statement[], i: number, out: Stmt[], body: BodyTranslator): number {
+		const s = list[i] as Statement;
+		if (!this.returnable.has(s) || s.kind !== 'Assignment') return 0;
+		const result = body.proc.procedure.result;
+		const value = result ? body.x.coerced(s.value, result.type) : body.x.expr(s.value);
+		out.push({ kind: 'return', value, at: at(s.span) });
+		if (isExit(list[i + 1])) {
+			const trailing = body.ctx.comments.trailingOn(s.span.end.line);
+			if (trailing) out.push({ kind: 'comment', text: trailing.text, at: at(trailing.span) });
+			return 2;
+		}
+		return 1;
+	}
+}
+
+/** Whether the body reads the result variable anywhere but as the target of an assignment. */
+function readsResult(bound: BoundProgram, body: readonly Statement[]): boolean {
+	let found = false;
+	const visit = (n: Expression | Statement): void => {
+		if (found) return;
+		if (n.kind === 'Name' && 'name' in n && typeof n.name === 'object') {
+			if (bound.binding(n as Expression)?.kind === 'result') found = true;
+		}
+		if (n.kind === 'Assignment' && assignsResult(bound, n)) {
+			visit(n.value);
+			return;
+		}
+		forEachChild(n, visit as never);
+	};
+	for (const s of body) visit(s);
+	return found;
+}
+
+/** Whether a translated body returns on every path (so no default `return` follows it). */
+export function alwaysReturns(body: readonly Stmt[]): boolean {
+	for (let i = body.length - 1; i >= 0; i--) {
+		const s = body[i] as Stmt;
+		if (s.kind === 'comment' || s.kind === 'blank') continue;
+		if (s.kind === 'return' || s.kind === 'throw') return true;
+		if (s.kind === 'if') {
+			const e = s.else;
+			if (!alwaysReturns(s.then) || e === undefined) return false;
+			return Array.isArray(e) ? alwaysReturns(e as readonly Stmt[]) : alwaysReturns([e as Stmt]);
+		}
+		if (s.kind === 'switch') {
+			return (
+				s.cases.some((c) => c.tests.length === 0) && s.cases.every((c) => alwaysReturns(c.body))
+			);
+		}
+		return false;
+	}
+	return false;
+}

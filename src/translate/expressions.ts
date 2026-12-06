@@ -1,0 +1,267 @@
+// Translates VBA expressions to TypeScript expressions, by what the binder decided each name and
+// call is. Operators live in `operators.ts`, calls and member access in `calls.ts`, assignment
+// coercion in `coerce.ts`; this class dispatches and translates names and literals.
+import type { ArrayBound, Expression, NameExpression } from 'vba-interpreter/lang';
+import {
+	scalarType,
+	type Binding,
+	type ParamSymbol,
+	type StaticType,
+	type VariableSymbol,
+} from 'vba-interpreter/semantic';
+import { call, id, lit, member, str, type Expr } from '../ts/ast';
+import { CallTranslator } from './calls';
+import { coerce } from './coerce';
+import type { ModuleContext, ProcedureContext } from './context';
+import { OperatorTranslator } from './operators';
+import { refinedType } from './typing';
+import { categoryOf, type Category } from './types';
+
+/** A translated expression with its VBA type and category. */
+export interface TExpr {
+	readonly expr: Expr;
+	readonly type: StaticType;
+	readonly cat: Category;
+}
+
+export const texpr = (expr: Expr, type: StaticType): TExpr => ({
+	expr,
+	type,
+	cat: categoryOf(type),
+});
+
+export class ExpressionTranslator {
+	readonly ops: OperatorTranslator;
+	readonly calls: CallTranslator;
+
+	constructor(
+		readonly ctx: ModuleContext,
+		readonly proc: ProcedureContext | null,
+	) {
+		this.ops = new OperatorTranslator(this);
+		this.calls = new CallTranslator(this);
+	}
+
+	/** A helpers export, imported on first use. */
+	helper(name: string): Expr {
+		return this.ctx.imports.helper(name);
+	}
+
+	/** The static type of an expression, refined where the translator knows more than the binder. */
+	typeOf(e: Expression): StaticType {
+		return refinedType(this.ctx.bound, e);
+	}
+
+	/** The expression as a typed value. */
+	value(e: Expression): TExpr {
+		return texpr(this.translate(e), this.typeOf(e));
+	}
+
+	/** The expression's TypeScript. */
+	expr(e: Expression): Expr {
+		return this.translate(e);
+	}
+
+	/** The expression as a condition (`If`, `While`). */
+	cond(e: Expression): Expr {
+		const v = this.value(e);
+		switch (v.cat) {
+			case 'boolean':
+				return v.expr;
+			case 'int':
+			case 'float':
+				return { kind: 'binary', op: '!==', left: v.expr, right: lit('0') };
+			default:
+				return call(this.helper('isTrue'), [v.expr]);
+		}
+	}
+
+	/** The expression stored into a variable of type `target` (Let coercion). */
+	coerced(e: Expression, target: StaticType): Expr {
+		return coerce(this, this.value(e), target, e);
+	}
+
+	private translate(e: Expression): Expr {
+		switch (e.kind) {
+			case 'NumberLiteral':
+				return lit(numberText(e.value, e.radix));
+			case 'StringLiteral':
+				return str(e.value);
+			case 'BooleanLiteral':
+				return lit(e.value ? 'true' : 'false');
+			case 'DateLiteral': {
+				const p = e.parts;
+				const parts = [p.year, p.month, p.day, ...(p.hasTime ? [p.hour, p.minute, p.second] : [])];
+				return call(
+					this.helper('dateLit'),
+					parts.map((n) => lit(String(n))),
+				);
+			}
+			case 'NothingLiteral':
+				return this.helper('Nothing');
+			case 'EmptyLiteral':
+				return this.helper('Empty');
+			case 'NullLiteral':
+				return this.helper('Null');
+			case 'Paren':
+				return this.translate(e.expression);
+			case 'Unary':
+				return this.ops.unary(e);
+			case 'Binary':
+				return this.ops.binary(e);
+			case 'TypeOf':
+				return this.ops.typeOf(e);
+			case 'New':
+				return this.calls.newObject(e);
+			case 'Me':
+				return this.me();
+			case 'Name':
+				return this.name(e);
+			case 'MemberAccess':
+			case 'DictionaryAccess':
+				return this.calls.member(e);
+			case 'CallOrIndex':
+				return this.calls.callOrIndex(e);
+			case 'AddressOf':
+				this.ctx.bag.error(
+					'unsupported',
+					'AddressOf has no TypeScript translation; the procedure is passed as a function',
+					e.span,
+				);
+				return this.translate(e.procedure);
+			case 'FileNumber':
+				return this.translate(e.expression);
+			case 'InvalidExpression':
+				return call(this.helper('notTranslated'), [str(this.sourceText(e))]);
+		}
+	}
+
+	/** The source text of a node. */
+	sourceText(e: { readonly span: Expression['span'] }): string {
+		return this.ctx.project
+			.source(this.ctx.module.name)
+			.slice(e.span.start.offset, e.span.end.offset);
+	}
+
+	/** `Me`: `this` in a class, the host object of a document module. */
+	me(): Expr {
+		if (this.ctx.isClass) return id('this');
+		return member(this.ctx.imports.hostObject(), this.ctx.module.name);
+	}
+
+	/** A name, by its binding. */
+	name(e: NameExpression): Expr {
+		const b = this.ctx.bound.binding(e);
+		return b ? this.bound(b, e) : id(this.ctx.valueName(e.name.name));
+	}
+
+	/** The expression a binding stands for, read as a value. */
+	bound(b: Binding, e: Expression): Expr {
+		switch (b.kind) {
+			case 'variable':
+			case 'implicit':
+				return this.variable(b.symbol);
+			case 'param':
+				return this.param(b.symbol);
+			case 'result':
+				return id(this.proc?.resultName ?? this.ctx.valueName(b.procedure.name));
+			case 'const':
+				if (b.symbol.procedure === null && this.ctx.isOther(b.symbol.module)) {
+					return this.ctx.imports.fromModule(b.symbol.module, b.symbol.name);
+				}
+				return id(this.ctx.valueName(b.symbol.name));
+			case 'enumMember': {
+				const owner = this.enumOwner(b.symbol.enumName, b.symbol.module);
+				return member(owner, b.symbol.name);
+			}
+			case 'enum':
+				return this.enumOwner(b.symbol.name, b.symbol.module);
+			case 'libraryConstant':
+				return this.helper(b.entry.name);
+			case 'libraryObject':
+				return this.helper(b.entry.name === 'VBA' ? 'Err' : b.entry.name);
+			case 'module':
+				return this.ctx.imports.namespace(b.module.name);
+			case 'class':
+				return this.ctx.isOther(b.module.name)
+					? this.ctx.imports.fromModule(b.module.name, b.module.name)
+					: id(b.module.name);
+			case 'hostGlobal':
+				return member(this.ctx.imports.hostObject(), b.name);
+			case 'documentObject':
+				return member(this.ctx.imports.hostObject(), b.module.name);
+			case 'me':
+				return this.me();
+			case 'dynamic':
+				if (b.fallback && b.fallback.usage.written) return this.variable(b.fallback);
+				return member(this.ctx.imports.hostObject(), b.name);
+			case 'procedure':
+			case 'libraryFunction':
+			case 'declare':
+				return this.calls.callName(e, b);
+			case 'unresolved':
+				return id(this.ctx.valueName(b.name));
+			default:
+				return this.calls.member(e as Parameters<CallTranslator['member']>[0]);
+		}
+	}
+
+	private enumOwner(name: string, module: string): Expr {
+		return this.ctx.isOther(module) ? this.ctx.imports.fromModule(module, name) : id(name);
+	}
+
+	/** Where a variable lives, as an expression. */
+	variable(sym: VariableSymbol): Expr {
+		switch (sym.scope) {
+			case 'instance':
+				return member(id('this'), this.ctx.valueName(sym.name));
+			case 'module':
+				if (this.ctx.isOther(sym.module)) {
+					return this.ctx.imports.fromModule(sym.module, this.ctx.valueName(sym.name));
+				}
+				return id(this.ctx.valueName(sym.name));
+			case 'static': {
+				const name = this.staticName(sym);
+				return this.ctx.isClass ? member(id('this'), name) : id(name);
+			}
+			default: {
+				const local = id(this.ctx.valueName(sym.name));
+				return this.ctx.facts.cells.has(sym) ? member(local, 'value') : local;
+			}
+		}
+	}
+
+	/** The hoisted name of a Static local: `Procedure_name`. */
+	staticName(sym: VariableSymbol): string {
+		return `${this.proc?.procedure.name ?? 'static'}_${sym.name}`;
+	}
+
+	param(sym: ParamSymbol): Expr {
+		const local = id(this.ctx.valueName(sym.name));
+		const byRef = this.ctx.facts.refParams.has(sym) || this.ctx.facts.cells.has(sym);
+		return byRef ? member(local, 'value') : local;
+	}
+
+	/** Array bounds: `upper`, or `[lower, upper]` (Option Base 1 writes its lower bound). */
+	bounds(bounds: readonly ArrayBound[]): Expr[] {
+		return bounds.map((b) => {
+			const upper = this.long(b.upper);
+			if (b.lower) return { kind: 'array', items: [this.long(b.lower), upper] };
+			return this.ctx.module.options.base === 1
+				? { kind: 'array', items: [lit('1'), upper] }
+				: upper;
+		});
+	}
+
+	/** A Long expression, for bounds and counts. */
+	long(e: Expression): Expr {
+		return coerce(this, this.value(e), scalarType('Long'), e);
+	}
+}
+
+/** A number literal as JavaScript: hex and octal keep their base when positive. */
+function numberText(value: number, radix: 8 | 10 | 16): string {
+	if (radix === 16 && value >= 0) return `0x${value.toString(16).toUpperCase()}`;
+	if (radix === 8 && value >= 0) return `0o${value.toString(8)}`;
+	return String(value);
+}

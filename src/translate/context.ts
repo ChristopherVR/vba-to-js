@@ -1,0 +1,126 @@
+// What the translators of one module share (the module context) and what the statement and
+// expression translators of one procedure share (the procedure context).
+import type { Span, WithStatement } from 'vba-interpreter/lang';
+import type {
+	BoundModule,
+	BoundProcedure,
+	BoundProgram,
+	VariableSymbol,
+} from 'vba-interpreter/semantic';
+import { tsIdentifier } from '../bridge/names';
+import type { CommentIndex } from '../front/comments';
+import type { DiagnosticBag } from '../front/diagnostics';
+import type { VbaProject } from '../front/project';
+import type { Expr, SourceAt, Stmt } from '../ts/ast';
+import type { ProgramFacts } from './analysis';
+import type { DirectReturns } from './direct';
+import type { ImportSet } from './imports';
+import type { JumpTranslator } from './jumps';
+import type { ResolvedOptions } from './options';
+import type { TypeMapper } from './types';
+
+/** The module being translated and the services its translators share. */
+export class ModuleContext {
+	constructor(
+		readonly project: VbaProject,
+		readonly module: BoundModule,
+		readonly options: ResolvedOptions,
+		readonly imports: ImportSet,
+		readonly types: TypeMapper,
+		readonly bag: DiagnosticBag,
+		readonly comments: CommentIndex,
+		/** Project-wide facts: Ref parameters, Ref cells, variables other modules assign. */
+		readonly facts: ProgramFacts,
+	) {}
+
+	get bound(): BoundProgram {
+		return this.project.bound;
+	}
+
+	/** True in a class (or form) module: members live on `this`. */
+	get isClass(): boolean {
+		return this.module.perInstance;
+	}
+
+	/** Option Compare Text. */
+	get compareText(): boolean {
+		return this.module.options.compareText;
+	}
+
+	/** The TypeScript name of a variable, parameter or procedure. */
+	valueName(name: string): string {
+		const n =
+			this.options.naming === 'camelCase' ? name.charAt(0).toLowerCase() + name.slice(1) : name;
+		return tsIdentifier(n);
+	}
+
+	/** Whether a module or class belongs to another module than this one. */
+	isOther(module: string): boolean {
+		return module.toLowerCase() !== this.module.name.toLowerCase();
+	}
+}
+
+/** A loop a `break` may leave, and the label it needs when it is not the innermost. */
+export interface LoopFrame {
+	readonly kind: 'For' | 'Do' | 'While';
+	label: string | undefined;
+}
+
+/** The procedure being translated. */
+export class ProcedureContext {
+	/** The With blocks open, innermost last: the expression `.member` refers to. */
+	readonly withs = new Map<WithStatement, string>();
+	/** Breakable constructs open, innermost last (`switch` counts, as it captures `break`). */
+	readonly breakables: (LoopFrame | 'switch')[] = [];
+	/** The name of the result variable, or null when results are returned directly. */
+	resultName: string | null = null;
+	/** Names in use in the procedure (locals, parameters, generated names). */
+	readonly used = new Set<string>();
+	/** Locals declared at the top of the function rather than where their `Dim` is. */
+	readonly hoisted = new Set<VariableSymbol>();
+	/** Set when results are returned directly (`return x`) instead of through a result variable. */
+	direct: DirectReturns | null = null;
+	/** Labels, jumps and error handling. */
+	jumps!: JumpTranslator;
+	/** Statements written before each `return` (`Err.Clear()` while an error handler runs). */
+	exitPrefix: () => Stmt[] = () => [];
+	/** Statements written after the body's last statement (GoSub targets as nested functions). */
+	readonly trailer: Stmt[] = [];
+	/** What `Exit Function` returns: the result variable, or the default value. */
+	returnValue: () => Expr | undefined = () => undefined;
+
+	constructor(
+		readonly ctx: ModuleContext,
+		readonly procedure: BoundProcedure,
+	) {}
+
+	/** A fresh local name based on `base`. */
+	fresh(base: string): string {
+		let name = tsIdentifier(base);
+		for (
+			let i = 2;
+			this.used.has(name.toLowerCase()) ||
+			name.toLowerCase() === this.ctx.module.name.toLowerCase();
+			i++
+		) {
+			name = `${base}${i}`;
+		}
+		this.used.add(name.toLowerCase());
+		return name;
+	}
+
+	/** A fresh loop label. */
+	label(base: string): string {
+		return this.fresh(`${base}Loop`);
+	}
+
+	/** `Exit Sub`, `Exit Function`, `Exit Property`: a return (clearing Err in a handler). */
+	exitStatement(s: { readonly span: Span }): Stmt[] {
+		const out: Stmt[] = this.exitPrefix();
+		out.push({ kind: 'return', value: this.returnValue(), at: at(s.span) });
+		return out;
+	}
+}
+
+/** The VBA position of a span, for the source map. */
+export const at = (span: Span): SourceAt => ({ line: span.start.line, column: span.start.column });

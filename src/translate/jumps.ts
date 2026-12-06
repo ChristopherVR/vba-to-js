@@ -1,0 +1,211 @@
+// Labels, jumps and `On Error`, by the procedure's shape (see `shape.ts`). The body of a plain
+// procedure is a list of statements; the classic handler becomes `try`/`catch`; other jumps
+// between top-level labels use the state machine in `machine.ts`.
+import type { Statement } from 'vba-interpreter/lang';
+import { PRAGMA } from '../bridge/names';
+import { call, id, lit, member, type Stmt } from '../ts/ast';
+import type { BodyTranslator } from './body';
+import { at } from './context';
+import { StateMachine } from './machine';
+import type { Shape } from './shape';
+
+/** Statement kinds an `On Error Resume Next` wraps one by one. */
+const WRAPPED = new Set([
+	'Assignment',
+	'Call',
+	'ReDim',
+	'Erase',
+	'MidAssignment',
+	'LSet',
+	'RSet',
+	'RaiseEvent',
+	'Print',
+	'Error',
+]);
+
+/** A `// @vba ...` comment that carries VBA the translation keeps for the way back. */
+export const pragma = (text: string, s?: { readonly span: Statement['span'] }): Stmt => ({
+	kind: 'comment',
+	text: ` ${PRAGMA} ${text}`,
+	at: s ? at(s.span) : undefined,
+});
+
+export class JumpTranslator {
+	private machine: StateMachine | null = null;
+
+	constructor(
+		private readonly body: BodyTranslator,
+		readonly shape: Shape,
+	) {}
+
+	private get x() {
+		return this.body.x;
+	}
+
+	private errCall(name: string): Stmt {
+		return { kind: 'expr', expr: call(member(this.x.helper('Err'), name)) };
+	}
+
+	/** The procedure body, laid out for its shape. */
+	layout(statements: readonly Statement[], endOffset: number): Stmt[] {
+		switch (this.shape.kind) {
+			case 'handler':
+				return this.handler(statements, endOffset, this.shape);
+			case 'subroutines':
+				return this.subroutines(statements, endOffset, this.shape);
+			case 'machine':
+				this.machine = new StateMachine(this.body, this.shape.handlers);
+				return this.machine.layout(statements, endOffset);
+			case 'broken':
+				this.body.ctx.bag.error('unstructured', this.shape.reason, this.shape.span);
+				return this.body.list(statements, endOffset);
+			default:
+				return this.body.list(statements, endOffset);
+		}
+	}
+
+	/** `On Error GoTo H ... Exit Sub / H: ... [Resume L]` as try/catch. */
+	private handler(
+		statements: readonly Statement[],
+		endOffset: number,
+		shape: Extract<Shape, { kind: 'handler' }>,
+	): Stmt[] {
+		const { onError: k, handler: h, resume } = shape;
+		const onError = statements[k] as Extract<Statement, { kind: 'OnError' }>;
+		const exit = statements[h - 1] as Statement;
+		const label = statements[h] as Extract<Statement, { kind: 'Label' }>;
+		const regionEnd = resume >= 0 ? resume : h - 1;
+		const offsetOf = (i: number): number => (statements[i] as Statement).span.start.offset;
+		const out = this.body.list(statements.slice(0, k), offsetOf(k));
+		out.push(pragma(this.x.sourceText(onError).trim(), onError));
+		const region = this.body.list(
+			statements.slice(k + 1, regionEnd),
+			offsetOf(regionEnd),
+			onError.span.end.line,
+		);
+		const handlerBody = statements.slice(h + 1, resume >= 0 ? -1 : undefined);
+		const prefix = this.body.proc.exitPrefix;
+		this.body.proc.exitPrefix = () => [this.errCall('Clear')];
+		const handled = [
+			{ kind: 'expr', expr: call(member(this.x.helper('Err'), 'capture'), [id('e')]) } as Stmt,
+			...this.body.list(
+				handlerBody,
+				resume >= 0 ? (statements.at(-1) as Statement).span.start.offset : endOffset,
+				label.span.end.line,
+			),
+		];
+		this.body.proc.exitPrefix = prefix;
+		if (!endsAbruptly(handled)) handled.push(this.errCall('Clear'));
+		out.push({ kind: 'try', block: region, param: 'e', handler: handled, at: at(onError.span) });
+		if (resume >= 0) {
+			out.push(...this.body.list(statements.slice(resume, h - 1), exit.span.start.offset));
+		}
+		return out;
+	}
+
+	/**
+	 * GoSub targets as nested functions after the main code (as VBA writes them after `Exit Sub`):
+	 * `GoSub Mix` is `Mix()`, `Return` is `return`.
+	 */
+	private subroutines(
+		statements: readonly Statement[],
+		endOffset: number,
+		shape: Extract<Shape, { kind: 'subroutines' }>,
+	): Stmt[] {
+		this.subroutineNames = new Map();
+		for (const { label } of shape.sections) {
+			const l = statements[label] as Extract<Statement, { kind: 'Label' }>;
+			this.subroutineNames.set(l.label.name.toLowerCase(), this.body.proc.fresh(l.label.name));
+		}
+		for (const sym of this.body.proc.procedure.locals) this.body.proc.hoisted.add(sym);
+		const first = shape.sections[0]?.label ?? statements.length;
+		const offsetOf = (i: number): number => statements[i]?.span.start.offset ?? endOffset;
+		// The `Exit Sub` that keeps the main code out of the sections says nothing in TypeScript.
+		const mainEnd = statements[first - 1]?.kind === 'Exit' ? first - 1 : first;
+		const out = this.body.list(statements.slice(0, mainEnd), offsetOf(mainEnd));
+		for (const { label, end } of shape.sections) {
+			const l = statements[label] as Extract<Statement, { kind: 'Label' }>;
+			const name = this.subroutineNames.get(l.label.name.toLowerCase()) as string;
+			const prefix = this.body.proc.exitPrefix;
+			const value = this.body.proc.returnValue;
+			this.body.proc.returnValue = () => undefined;
+			const inner = this.body.list(
+				statements.slice(label + 1, end),
+				offsetOf(end),
+				l.span.end.line,
+			);
+			this.body.proc.returnValue = value;
+			this.body.proc.exitPrefix = prefix;
+			this.body.proc.trailer.push(
+				{ kind: 'blank' },
+				{ kind: 'function', name, params: [], body: inner, at: at(l.span) },
+			);
+		}
+		return out;
+	}
+
+	/** The nested function of each GoSub target, by label. */
+	private subroutineNames: Map<string, string> | null = null;
+
+	private gosub(label: string): Stmt {
+		const name = this.subroutineNames?.get(label.toLowerCase()) ?? label;
+		return { kind: 'expr', expr: call(id(name)) };
+	}
+
+	/** Wraps a statement in `try`/`catch` while `On Error Resume Next` is in effect. */
+	private readonly resumeNext = (s: Statement, out: Stmt[]): Stmt[] => {
+		if (!WRAPPED.has(s.kind) || out.length === 0) return out;
+		const capture: Stmt = {
+			kind: 'expr',
+			expr: call(member(this.x.helper('Err'), 'capture'), [id('e')]),
+		};
+		return [{ kind: 'try', block: out, param: 'e', handler: [capture], at: at(s.span) }];
+	};
+
+	/** A label, jump, `On Error` or `Resume` statement met inside a body. */
+	statement(s: Statement): Stmt[] {
+		const text = this.x.sourceText(s).trim();
+		if (s.kind === 'Label') return [pragma(`${s.label.name}${s.label.isLineNumber ? '' : ':'}`, s)];
+		if (s.kind === 'OnError') {
+			if (s.action === 'resumeNext') this.body.wrap = this.resumeNext;
+			if (s.action === 'disable') this.body.wrap = null;
+			const extra = this.machine?.onError(s) ?? [];
+			if (s.action === 'goto' && !this.machine)
+				return this.body.untranslated(s, 'On Error GoTo in this position cannot be structured');
+			return [
+				...extra,
+				{ ...this.errCall('Clear'), trailing: ` ${PRAGMA} ${text}`, at: at(s.span) } as Stmt,
+			];
+		}
+		if (this.machine) return this.machine.jump(s);
+		if (this.subroutineNames) {
+			if (s.kind === 'GoSub') return [{ ...this.gosub(s.label.name), at: at(s.span) } as Stmt];
+			if (s.kind === 'Return') return [{ kind: 'return', at: at(s.span) }];
+			if (s.kind === 'OnGoTo' && s.gosub) {
+				const cases = s.labels.map((l, i) => ({
+					tests: [lit(String(i + 1))],
+					body: [this.gosub(l.name), { kind: 'break' } as Stmt],
+				}));
+				return [
+					{
+						kind: 'switch',
+						subject: call(this.x.helper('CLng'), [this.x.expr(s.selector)]),
+						cases,
+						at: at(s.span),
+					},
+				];
+			}
+		}
+		return this.body.untranslated(s, `${text}: this jump cannot be structured`);
+	}
+}
+
+/** Whether a body's last statement leaves it. */
+export function endsAbruptly(body: readonly Stmt[]): boolean {
+	for (let i = body.length - 1; i >= 0; i--) {
+		const s = body[i] as Stmt;
+		if (s.kind === 'comment' || s.kind === 'blank') continue;
+		return s.kind === 'return' || s.kind === 'break' || s.kind === 'continue' || s.kind === 'throw';
+	}
+	return false;
+}

@@ -1,0 +1,200 @@
+// One VBA module as one TypeScript module. A standard module's members are top-level
+// declarations (Public ones exported); a class module is an exported class whose fields, events,
+// accessors and methods are its members, with its constants, enums and types beside it. The
+// output keeps the members' order, their comments and the blank lines between them.
+import type { ModuleMember, Span } from 'vba-interpreter/lang';
+import type { BoundProcedure } from 'vba-interpreter/semantic';
+import { PRAGMA } from '../bridge/names';
+import type { ClassMember, Stmt } from '../ts/ast';
+import { commentStmt } from './body';
+import { at, type ModuleContext } from './context';
+import { DeclarationTranslator } from './declarations';
+import { ExpressionTranslator } from './expressions';
+import { pragma } from './jumps';
+import { declareVariable } from './locals';
+import { accessorForm, implementedBy } from './members';
+import { ProcedureTranslator } from './procedure';
+
+type Item = Stmt | ClassMember;
+
+export class ModuleTranslator {
+	private readonly x: ExpressionTranslator;
+	private readonly decls: DeclarationTranslator;
+	/** Top-level statements (everything in a standard module; types and constants of a class). */
+	private readonly top: Stmt[] = [];
+	/** Class members, for a class module. */
+	private readonly members: ClassMember[] = [];
+	private lastLine = 0;
+
+	constructor(private readonly ctx: ModuleContext) {
+		this.x = new ExpressionTranslator(ctx, null);
+		this.decls = new DeclarationTranslator(ctx, this.x);
+	}
+
+	/** The module's statements, without its imports (they are known only once it is written). */
+	translate(): Stmt[] {
+		const module = this.ctx.module;
+		const ast = module.ast;
+		if (ast.header) this.push(pragmaLines(this.x.sourceText(ast.header)), ast.header.span, true);
+		for (const m of ast.members) this.member(m);
+		const rest = this.ctx.comments.rest().map(commentStmt);
+		if (!this.ctx.isClass) return [...this.top, ...rest];
+		const implemented = module.implements.map((i) => {
+			if (this.ctx.isOther(i.name)) this.ctx.imports.fromModule(i.name, i.name);
+			return i.name;
+		});
+		return [
+			...this.top,
+			...(this.top.length > 0 ? [{ kind: 'blank' } as Stmt] : []),
+			{
+				kind: 'class',
+				name: module.name,
+				exported: true,
+				implements: implemented.length > 0 ? implemented : undefined,
+				members: [...this.members, ...(rest as ClassMember[])],
+			},
+		];
+	}
+
+	/** Adds items with the comments before them; `topLevel` items stay outside a class. */
+	private push(
+		make: readonly Item[] | (() => readonly Item[]),
+		span: Span,
+		topLevel: boolean,
+	): void {
+		const into = (topLevel || !this.ctx.isClass ? this.top : this.members) as Item[];
+		const leading = this.ctx.comments.before(span.start.offset);
+		const items = typeof make === 'function' ? make() : make;
+		const firstLine = leading[0]?.span.start.line ?? span.start.line;
+		if (into.length > 0 && this.ctx.comments.blankBetween(this.lastLine, firstLine))
+			into.push({ kind: 'blank' });
+		let line = firstLine;
+		for (const c of leading) {
+			if (
+				this.ctx.comments.blankBetween(line, c.span.start.line) &&
+				into.length > 0 &&
+				c !== leading[0]
+			) {
+				into.push({ kind: 'blank' });
+			}
+			into.push(commentStmt(c));
+			line = c.span.end.line;
+		}
+		if (leading.length > 0 && this.ctx.comments.blankBetween(line, span.start.line))
+			into.push({ kind: 'blank' });
+		const trailing = this.ctx.comments.trailingOn(span.end.line);
+		const list = [...items];
+		const last = list.at(-1);
+		if (trailing && last && last.kind !== 'blank')
+			list[list.length - 1] = { ...last, trailing: trailing.text } as Item;
+		else if (trailing) list.push(commentStmt(trailing));
+		into.push(...list);
+		this.lastLine = span.end.line;
+	}
+
+	private member(m: ModuleMember): void {
+		const isClass = this.ctx.isClass;
+		switch (m.kind) {
+			case 'OptionExplicit':
+			case 'OptionBase':
+			case 'OptionCompare':
+			case 'OptionPrivateModule':
+			case 'AttributeStatement':
+			case 'DefTypeStatement':
+			case 'ImplementsStatement':
+				return this.push([pragma(this.x.sourceText(m).trim(), m)], m.span, true);
+			case 'ConstDeclaration':
+				return this.push(() => this.decls.constants(m, !isClass), m.span, true);
+			case 'EnumDeclaration':
+				return this.push(() => [this.decls.enumeration(m, !isClass)], m.span, true);
+			case 'TypeDeclaration':
+				return this.push(() => this.decls.record(m, !isClass), m.span, true);
+			case 'DeclareStatement':
+				return this.push(this.decls.declare(m), m.span, true);
+			case 'EventDeclaration':
+				return this.push([this.decls.event(m)], m.span, false);
+			case 'VariableDeclaration': {
+				const { stmts, fields } = this.decls.variables(m);
+				return this.push(isClass ? fields : stmts, m.span, false);
+			}
+			case 'ProcedureDeclaration': {
+				const proc = this.ctx.module.procedures.find((p) => p.declaration === m);
+				if (proc) this.push(() => this.procedure(proc), m.span, false);
+				return;
+			}
+		}
+	}
+
+	/** A procedure as a function (standard module) or a member (class), with its Static locals. */
+	private procedure(bp: BoundProcedure): Item[] {
+		const t = new ProcedureTranslator(this.ctx, bp).translate();
+		const group = this.ctx.module.groups.get(bp.name.toLowerCase());
+		const form = group
+			? accessorForm(group, bp, (n) => this.ctx.valueName(n))
+			: { style: 'method' as const, name: bp.name };
+		const where = at(bp.declaration.span);
+		const statics: Item[] = t.statics.map(({ symbol, name }) => {
+			const d = declareVariable(this.x, symbol, name);
+			if (!this.ctx.isClass || d.kind !== 'var') return d;
+			return {
+				kind: 'field',
+				name,
+				type: d.type,
+				init: d.init,
+				access: 'private',
+				at: d.at,
+			} as ClassMember;
+		});
+		const isPublic = bp.isPublic || implementedBy(bp.module, bp.name) !== undefined;
+		if (!this.ctx.isClass) {
+			return [
+				...statics,
+				{
+					kind: 'function',
+					name: form.name,
+					params: t.params,
+					returnType: t.returnType,
+					body: t.body,
+					exported: bp.isPublic,
+					at: where,
+				},
+			];
+		}
+		const access = isPublic ? undefined : ('private' as const);
+		const name = bp.name.toLowerCase();
+		if (name === 'class_initialize' && bp.params.length === 0) {
+			return [
+				...statics,
+				{ kind: 'constructor', name: 'constructor', params: [], body: t.body, at: where },
+			];
+		}
+		if (name === 'class_terminate') {
+			this.ctx.bag.info(
+				'semantics',
+				'Class_Terminate is kept as a method; JavaScript has no deterministic destructor, so call it yourself',
+				bp.declaration.name.span,
+			);
+		}
+		const kind = form.style === 'accessor' ? (bp.kind === 'PropertyGet' ? 'get' : 'set') : 'method';
+		return [
+			...statics,
+			{
+				kind,
+				name: form.name,
+				params: t.params,
+				returnType: kind === 'set' ? undefined : t.returnType,
+				body: t.body,
+				access,
+				at: where,
+			},
+		];
+	}
+}
+
+/** Header lines (`VERSION 1.0 CLASS`, `BEGIN ... END`) as pragma comments. */
+function pragmaLines(text: string): Stmt[] {
+	return text
+		.split(/\r?\n/)
+		.filter((l) => l.trim() !== '')
+		.map((l) => ({ kind: 'comment', text: ` ${PRAGMA} ${l.trimEnd()}` }));
+}

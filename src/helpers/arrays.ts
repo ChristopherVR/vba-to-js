@@ -111,3 +111,10 @@ export function copy<T>(value: T): T {
 	}
 	return value;
 }
+
+/** `ReDim v(bounds)` on a Variant: a new dynamic array of Variants (it can be resized again). */
+export function redimmed(type: ElementType, ...bounds: ArrayBound[]): Variant[] {
+	const array = newArray(type);
+	ReDim(array, ...bounds);
+	return array;
+}

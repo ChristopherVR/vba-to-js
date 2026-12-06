@@ -1,0 +1,128 @@
+// One Sub, Function or Property as a TypeScript function or class member: typed parameters
+// (`Ref<T>` for a ByRef parameter the procedure writes, a default for an Optional one, a rest
+// parameter for a ParamArray), the body laid out by its shape, and the result returned directly
+// or through a `result` variable. Static locals are hoisted next to the function by the module.
+import type { Statement } from 'vba-interpreter/lang';
+import type { BoundProcedure, ParamSymbol, VariableSymbol } from 'vba-interpreter/semantic';
+import { PRAGMA } from '../bridge/names';
+import { id, type Param, type Stmt } from '../ts/ast';
+import { BodyTranslator } from './body';
+import { at, ProcedureContext, type ModuleContext } from './context';
+import { alwaysReturns, DirectReturns } from './direct';
+import { ExpressionTranslator } from './expressions';
+import { JumpTranslator } from './jumps';
+import { declareVariable, initialValue } from './locals';
+import { shapeOf } from './shape';
+
+/** A translated procedure, before the module decides whether it is a function or a member. */
+export interface TranslatedProcedure {
+	readonly params: readonly Param[];
+	readonly returnType: string | undefined;
+	readonly body: readonly Stmt[];
+	/** Static locals, declared by the module next to the function (or as fields). */
+	readonly statics: readonly { readonly symbol: VariableSymbol; readonly name: string }[];
+}
+
+export class ProcedureTranslator {
+	private readonly proc: ProcedureContext;
+	private readonly x: ExpressionTranslator;
+	private readonly body: BodyTranslator;
+
+	constructor(
+		private readonly ctx: ModuleContext,
+		private readonly bp: BoundProcedure,
+	) {
+		this.proc = new ProcedureContext(ctx, bp);
+		this.x = new ExpressionTranslator(ctx, this.proc);
+		this.body = new BodyTranslator(this.x, this.proc);
+		const m = bp.module;
+		const names = [
+			...bp.params,
+			...bp.locals,
+			...bp.consts,
+			...m.variables,
+			...m.consts,
+			...m.enums,
+			...m.udts,
+		];
+		for (const n of [...names.map((s) => s.name), ...m.groups.keys()])
+			this.proc.used.add(ctx.valueName(n).toLowerCase());
+	}
+
+	translate(): TranslatedProcedure {
+		const bp = this.bp;
+		const decl = bp.declaration;
+		const shape = shapeOf(bp);
+		this.proc.jumps = new JumpTranslator(this.body, shape);
+		this.proc.direct = shape.kind === 'plain' ? DirectReturns.for(this.ctx.bound, bp) : null;
+		const returns = bp.kind === 'Function' || bp.kind === 'PropertyGet';
+		const resultType = bp.result?.type ?? bp.returnType;
+		const defaultValue = resultType && bp.result ? initialValue(this.x, bp.result) : undefined;
+		if (returns && !this.proc.direct) {
+			this.proc.resultName = this.proc.fresh('result');
+			this.proc.returnValue = () => id(this.proc.resultName as string);
+		} else if (returns) {
+			this.proc.returnValue = () => defaultValue;
+		}
+		if (shape.kind !== 'plain') for (const l of bp.locals) this.proc.hoisted.add(l);
+		this.hoistNested(decl.body);
+		const params = bp.params.map((p) => this.param(p));
+		const endOffset = decl.endSpan?.start.offset ?? decl.span.end.offset;
+		const main = this.proc.jumps.layout(decl.body, endOffset);
+		const out: Stmt[] = decl.attributes.map((a) => ({
+			kind: 'comment',
+			text: ` ${PRAGMA} ${this.x.sourceText(a).trim()}`,
+			at: at(a.span),
+		}));
+		if (this.proc.resultName && bp.result) {
+			out.push(declareVariable(this.x, bp.result, this.proc.resultName));
+		}
+		for (const l of bp.locals) {
+			if (this.proc.hoisted.has(l))
+				out.push(declareVariable(this.x, l, this.ctx.valueName(l.name)));
+		}
+		out.push(...main);
+		if (this.proc.resultName) out.push({ kind: 'return', value: id(this.proc.resultName) });
+		else if (this.proc.direct && !alwaysReturns(out) && defaultValue) {
+			out.push({ kind: 'return', value: defaultValue });
+		}
+		dropTrailingReturn(out);
+		out.push(...this.proc.trailer);
+		return {
+			params,
+			returnType: returns && resultType ? this.ctx.types.ts(resultType) : undefined,
+			body: out,
+			statics: bp.statics.map((s) => ({ symbol: s, name: this.x.staticName(s) })),
+		};
+	}
+
+	/** Locals declared inside a block (or not at all) are declared at the top of the function. */
+	private hoistNested(body: readonly Statement[]): void {
+		const top = new Set<unknown>();
+		for (const s of body)
+			if (s.kind === 'VariableDeclaration') for (const d of s.declarators) top.add(d);
+		for (const l of this.bp.locals)
+			if (!l.declaration || !top.has(l.declaration)) this.proc.hoisted.add(l);
+	}
+
+	private param(p: ParamSymbol): Param {
+		const name = this.ctx.valueName(p.name);
+		if (p.paramArray) return { name, type: `${this.ctx.imports.type('Variant')}[]`, rest: true };
+		const base = this.ctx.types.ts(p.type);
+		if (this.ctx.facts.refParams.has(p)) {
+			const type = `${this.ctx.imports.type('Ref')}<${base}>`;
+			return p.optional ? { name, type, optional: true } : { name, type };
+		}
+		if (!p.optional) return { name, type: base };
+		if (p.defaultValue) return { name, type: base, init: this.x.coerced(p.defaultValue, p.type) };
+		if (p.type.kind === 'variant') return { name, type: base, optional: true };
+		const init = this.ctx.types.initial(p.type, null, false);
+		return init ? { name, type: base, init } : { name, type: base, optional: true };
+	}
+}
+
+/** A bare `return;` closing a function body says nothing. */
+function dropTrailingReturn(out: Stmt[]): void {
+	const last = out.at(-1);
+	if (last?.kind === 'return' && last.value === undefined && !last.trailing) out.pop();
+}

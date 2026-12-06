@@ -1,0 +1,104 @@
+// Test helper: the vba-interpreter conformance corpus (VBA programs with the output Excel gave),
+// read from a checkout as the compiler's conformance suite does, and a runner that translates a
+// case to TypeScript, writes it to a temporary folder and runs it on the helpers.
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { VbaAbort, VbaRuntimeError } from 'vba-interpreter/runtime';
+import { configureHelpers } from '../../helpers/index';
+import { OFFICE_HOST_GLOBALS, translateModules, type TranslatedModule } from '../index';
+
+export interface CorpusExpected {
+	readonly output: readonly string[];
+	readonly result: string | null;
+	readonly error: { readonly number: number; readonly description: string } | null;
+	readonly ended: boolean;
+}
+
+export interface CorpusCase {
+	readonly name: string;
+	readonly modules: readonly { name: string; kind: 'standard' | 'class'; source: string }[];
+	readonly isFunction: boolean;
+	readonly expected: CorpusExpected | undefined;
+}
+
+interface Runner {
+	loadConformanceCases(): CorpusCase[];
+	sameOutcome(a: CorpusExpected, b: CorpusExpected): boolean;
+	CAPTURE_LOCALE: unknown;
+}
+
+const pkg = dirname(createRequire(import.meta.url).resolve('vba-interpreter/package.json'));
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+const runnerPath =
+	[process.env.VBA_INTERPRETER_DIR, join(root, '..', 'vba-to-js-deps', 'vba-interpreter'), pkg]
+		.filter((d): d is string => typeof d === 'string' && d !== '')
+		.map((d) => join(d, 'src', 'conformance', 'run.ts'))
+		.find((f) => existsSync(f)) ?? '';
+
+/** Whether a checkout with the corpus was found. */
+export const corpusAvailable = runnerPath !== '';
+
+export const loadRunner = async (): Promise<Runner> =>
+	(await import(/* @vite-ignore */ runnerPath)) as Runner;
+
+/** The helpers module the generated code imports (the source, so tests need no build). */
+const HELPERS = fileURLToPath(new URL('../../helpers/index.ts', import.meta.url)).replace(
+	/\\/g,
+	'/',
+);
+
+/** Options that let the corpus's sink module reach the test's host object. */
+export const corpusOptions = {
+	helpersImport: HELPERS,
+	hostGlobals: [...OFFICE_HOST_GLOBALS, 'ConformanceOutput'],
+};
+
+/** Translates a case's modules. */
+export const translateCase = (c: CorpusCase): readonly TranslatedModule[] =>
+	translateModules(c.modules, corpusOptions).modules;
+
+const HOST_SOURCE = `// The host object of the conformance runs: ConformanceOutput collects the lines.
+export const host: any = (globalThis as any).__vbaToJsHost;
+`;
+
+let folder: string | undefined;
+
+/** Runs a translated case and returns what it did, in the corpus's result shape. */
+export async function runTranslated(
+	c: CorpusCase,
+	modules: readonly TranslatedModule[],
+	locale: unknown,
+): Promise<CorpusExpected> {
+	folder ??= mkdtempSync(join(tmpdir(), 'vba-to-js-corpus-'));
+	const dir = join(folder, c.name);
+	mkdirSync(dir, { recursive: true });
+	for (const m of modules) writeFileSync(join(dir, m.fileName), m.code);
+	writeFileSync(join(dir, 'host.ts'), HOST_SOURCE);
+	const output: string[] = [];
+	(globalThis as Record<string, unknown>).__vbaToJsHost = {
+		ConformanceOutput: { Add: (s: unknown) => void output.push(String(s)) },
+	};
+	configureHelpers({ locale } as never);
+	const load = (name: string) =>
+		import(/* @vite-ignore */ pathToFileURL(join(dir, `${name}.ts`)).href);
+	let result: string | null = null;
+	let error: CorpusExpected['error'] = null;
+	let ended = false;
+	try {
+		const main = (await load('Conformance')) as { Main: () => unknown };
+		const value = main.Main();
+		if (c.isFunction) {
+			const harness = (await load('Harness')) as { Show: (v: unknown) => string };
+			result = harness.Show(value);
+		}
+	} catch (e) {
+		if (process.env.CORPUS_STACK) console.log((e as Error).stack);
+		if (e instanceof VbaAbort && e.reason === 'end') ended = true;
+		else if (e instanceof VbaRuntimeError) error = { number: e.number, description: e.description };
+		else error = { number: -1, description: String(e) };
+	}
+	return { output, result, error, ended };
+}

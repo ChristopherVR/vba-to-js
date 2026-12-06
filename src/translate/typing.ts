@@ -1,0 +1,94 @@
+// The static type of an expression, as the translator uses it: the binder's type, refined where
+// the binder says Variant but the translator knows better (a library function's result, a
+// comparison of typed values, arithmetic on them, `Err.Number`). A refined type lets the
+// operators use native JavaScript instead of the Variant helpers.
+import type { Expression } from 'vba-interpreter/lang';
+import {
+	VARIANT,
+	scalarType,
+	type BoundProgram,
+	type ScalarType,
+	type StaticType,
+} from 'vba-interpreter/semantic';
+import { libraryResultType } from './library-types';
+
+const RELATIONAL = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
+const ERR_TYPES: Readonly<Record<string, StaticType>> = {
+	number: scalarType('Long'),
+	description: scalarType('String'),
+	source: scalarType('String'),
+	helpfile: scalarType('String'),
+	helpcontext: scalarType('Long'),
+};
+
+/** Arithmetic result order: the wider of two operand types (Boolean counts as Integer). */
+const RANK = [
+	'Boolean',
+	'Byte',
+	'Integer',
+	'Long',
+	'LongLong',
+	'LongPtr',
+	'Single',
+	'Double',
+	'Currency',
+	'Decimal',
+];
+
+function wider(a: ScalarType, b: ScalarType): ScalarType {
+	const name = RANK.indexOf(a.name) >= RANK.indexOf(b.name) ? a.name : b.name;
+	return scalarType(name === 'Boolean' ? 'Integer' : name);
+}
+
+/** A Variant array (`Array(...)`) or a String array (`Split`). */
+const arrayOf = (element: StaticType): StaticType => ({
+	kind: 'array',
+	element,
+	rank: null,
+	fixed: false,
+});
+
+export function refinedType(bound: BoundProgram, e: Expression): StaticType {
+	const t = bound.typeOf(e);
+	if (t.kind !== 'variant') return t;
+	switch (e.kind) {
+		case 'Paren':
+			return refinedType(bound, e.expression);
+		case 'CallOrIndex': {
+			const inv = bound.invocation(e);
+			if (inv?.kind !== 'library') return t;
+			const name = inv.entry.name.toLowerCase();
+			if (name === 'array') return arrayOf(VARIANT);
+			if (name === 'split') return arrayOf(scalarType('String'));
+			const arg = inv.site.params[0]?.expression;
+			return libraryResultType(inv.entry.name, arg ? refinedType(bound, arg) : undefined) ?? t;
+		}
+		case 'MemberAccess': {
+			const b = bound.binding(e);
+			return b?.kind === 'errMember' ? (ERR_TYPES[b.name.toLowerCase()] ?? t) : t;
+		}
+		case 'Unary': {
+			const o = refinedType(bound, e.operand);
+			return o.kind === 'scalar' && o.name !== 'String' ? o : t;
+		}
+		case 'Binary': {
+			const l = refinedType(bound, e.left);
+			const r = refinedType(bound, e.right);
+			if (l.kind !== 'scalar' || r.kind !== 'scalar') return t;
+			if (RELATIONAL.has(e.operator)) return scalarType('Boolean');
+			if (e.operator === '&') return scalarType('String');
+			if (l.name === 'String' || r.name === 'String' || l.name === 'Date' || r.name === 'Date')
+				return t;
+			if (e.operator === '/' || e.operator === '^') return scalarType('Double');
+			const wide = wider(l, r);
+			if (e.operator === '\\' || e.operator === 'Mod') {
+				return ['Byte', 'Integer', 'Long', 'LongLong'].includes(wide.name)
+					? wide
+					: scalarType('Long');
+			}
+			return wide;
+		}
+		default:
+			return t;
+	}
+}

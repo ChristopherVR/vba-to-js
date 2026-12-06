@@ -1,0 +1,38 @@
+import { type Long, VbEvent } from 'vba-to-js/helpers';
+
+// @vba VERSION 1.0 CLASS
+// @vba BEGIN
+// @vba   MultiUse = -1  'True
+// @vba END
+// @vba Attribute VB_Name = "Counter"
+// @vba Option Explicit
+
+export class Counter {
+	// A class with a property pair, a read-only property and an event.
+	readonly Changed = new VbEvent<[value: Long]>();
+
+	private mCount: Long = 0;
+	private mName: string = '';
+
+	constructor() {
+		this.mName = 'counter';
+	}
+
+	get Count(): Long {
+		return this.mCount;
+	}
+
+	set Count(value: Long) {
+		this.mCount = value;
+		this.Changed.raise(value);
+	}
+
+	get Name(): string {
+		return this.mName;
+	}
+
+	Increment(by: Long = 1): Long {
+		this.Count = this.mCount + by;
+		return this.mCount;
+	}
+}

@@ -1,0 +1,204 @@
+// VBA operators as TypeScript. Operands of declared number, String and Boolean types use the
+// native operator (`+`, `===`, `&&`, a template literal for `&`); anything else goes through the
+// Variant helper of the same operator (`vbAdd`, `vbEq`, `Concat`), which has VBA's semantics.
+import type {
+	BinaryExpression,
+	Expression,
+	TypeOfExpression,
+	UnaryExpression,
+} from 'vba-interpreter/lang';
+import { forEachChild } from 'vba-interpreter/lang';
+import { VARIANT_OPERATORS } from '../bridge/names';
+import { binary, call, lit, str, type Expr } from '../ts/ast';
+import type { ExpressionTranslator, TExpr } from './expressions';
+import { isNumber } from './types';
+
+const RELATIONS: Readonly<Record<string, string>> = {
+	'=': '===',
+	'<>': '!==',
+	'<': '<',
+	'<=': '<=',
+	'>': '>',
+	'>=': '>=',
+};
+
+export class OperatorTranslator {
+	constructor(private readonly x: ExpressionTranslator) {}
+
+	private helperCall(op: string, args: Expr[]): Expr {
+		return call(this.x.helper(VARIANT_OPERATORS[op] as string), args);
+	}
+
+	/** `vbTextCompare` for string comparisons in an Option Compare Text module. */
+	private compareArgs(l: TExpr, r: TExpr): Expr[] {
+		return this.x.ctx.compareText &&
+			((l.cat !== 'int' && l.cat !== 'float') || (r.cat !== 'int' && r.cat !== 'float'))
+			? [l.expr, r.expr, this.x.helper('vbTextCompare')]
+			: [l.expr, r.expr];
+	}
+
+	unary(e: UnaryExpression): Expr {
+		const v = this.x.value(e.operand);
+		switch (e.operator) {
+			case '+':
+				return v.expr;
+			case '-':
+				return isNumber(v.cat)
+					? { kind: 'unary', op: '-', operand: v.expr }
+					: call(this.x.helper('vbNeg'), [v.expr]);
+			case 'Not':
+				if (v.cat === 'boolean') return { kind: 'unary', op: '!', operand: v.expr };
+				if (v.cat === 'int') return { kind: 'unary', op: '~', operand: v.expr };
+				return call(this.x.helper('vbNot'), [v.expr]);
+		}
+	}
+
+	binary(e: BinaryExpression): Expr {
+		if (e.operator === '&') return this.concat(e);
+		const l = this.x.value(e.left);
+		const r = this.x.value(e.right);
+		const numbers = isNumber(l.cat) && isNumber(r.cat);
+		switch (e.operator) {
+			case '+':
+				if (numbers || (l.cat === 'string' && r.cat === 'string'))
+					return binary('+', l.expr, r.expr);
+				return this.helperCall('+', [l.expr, r.expr]);
+			case '/':
+				// `/` by zero is error 11 in VBA (JavaScript gives Infinity): native only for a literal.
+				return numbers && nonZeroLiteral(e.right)
+					? binary('/', l.expr, r.expr)
+					: this.helperCall('/', [l.expr, r.expr]);
+			case '-':
+			case '*':
+				return numbers
+					? binary(e.operator, l.expr, r.expr)
+					: this.helperCall(e.operator, [l.expr, r.expr]);
+			case '^':
+				return numbers ? binary('**', l.expr, r.expr) : this.helperCall('^', [l.expr, r.expr]);
+			case '\\':
+				return this.helperCall('\\', [l.expr, r.expr]);
+			case 'Mod':
+				return l.cat === 'int' && r.cat === 'int' && nonZeroLiteral(e.right)
+					? binary('%', l.expr, r.expr)
+					: this.helperCall('Mod', [l.expr, r.expr]);
+			case '=':
+			case '<>':
+			case '<':
+			case '<=':
+			case '>':
+			case '>=':
+				return this.compare(e.operator, l, r);
+			case 'Is':
+				return binary(e.operator === 'Is' ? '===' : '!==', l.expr, r.expr);
+			case 'Like':
+				return this.helperCall('Like', this.compareArgs(l, r));
+			case 'And':
+			case 'Or':
+			case 'Xor':
+				return this.logical(e, l, r);
+			default:
+				return this.helperCall(e.operator, [l.expr, r.expr]);
+		}
+	}
+
+	/** A comparison of two typed values (`=`, `<>`, `<`, ...). */
+	compare(op: string, l: TExpr, r: TExpr): Expr {
+		const numbers = isNumber(l.cat) && isNumber(r.cat);
+		const strings = l.cat === 'string' && r.cat === 'string' && !this.x.ctx.compareText;
+		const booleans = l.cat === 'boolean' && r.cat === 'boolean' && (op === '=' || op === '<>');
+		if (numbers || strings || booleans) return binary(RELATIONS[op] as string, l.expr, r.expr);
+		return this.helperCall(op, this.compareArgs(l, r));
+	}
+
+	private logical(e: BinaryExpression, l: TExpr, r: TExpr): Expr {
+		if (l.cat === 'boolean' && r.cat === 'boolean') {
+			if (e.operator === 'Xor') return binary('!==', l.expr, r.expr);
+			// VBA evaluates both operands; `&&` and `||` skip the right one, which is the same
+			// unless it has side effects, so an operand that calls code keeps the helper.
+			if (this.pure(e.right)) return binary(e.operator === 'And' ? '&&' : '||', l.expr, r.expr);
+		}
+		if (l.cat === 'int' && r.cat === 'int') {
+			return binary(e.operator === 'And' ? '&' : e.operator === 'Or' ? '|' : '^', l.expr, r.expr);
+		}
+		return this.helperCall(e.operator, [l.expr, r.expr]);
+	}
+
+	/** Whether evaluating `e` can run code of the project or a host (not just library functions). */
+	private pure(e: Expression): boolean {
+		let pure = true;
+		const visit = (n: Expression): void => {
+			if (!pure) return;
+			if (n.kind === 'CallOrIndex' || n.kind === 'MemberAccess' || n.kind === 'Name') {
+				const inv = n.kind === 'CallOrIndex' ? this.x.ctx.bound.invocation(n) : undefined;
+				const b = this.x.ctx.bound.binding(n);
+				if (inv && inv.kind !== 'library' && inv.kind !== 'index') pure = false;
+				if (b && ['procedure', 'member', 'hostGlobal', 'dynamic', 'declare'].includes(b.kind))
+					pure = false;
+			}
+			forEachChild(n, visit as never);
+		};
+		visit(e);
+		return pure;
+	}
+
+	/** `a & b & c`: a template literal, or `Concat` when an operand may be Null. */
+	private concat(e: BinaryExpression): Expr {
+		const parts: Expression[] = [];
+		const flatten = (n: Expression): void => {
+			if (n.kind === 'Binary' && n.operator === '&') {
+				flatten(n.left);
+				flatten(n.right);
+			} else parts.push(n);
+		};
+		flatten(e);
+		const values = parts.map((p) => this.x.value(p));
+		if (values.some((v) => v.cat === 'variant' || v.cat === 'object' || v.cat === 'array')) {
+			return call(
+				this.x.helper('Concat'),
+				values.map((v) => v.expr),
+			);
+		}
+		const text = values.map((v) =>
+			v.cat === 'string' || v.cat === 'int' ? v.expr : call(this.x.helper('asString'), [v.expr]),
+		);
+		if (values.length === 2 && values[0]?.cat === 'string' && values[1]?.cat === 'string') {
+			return binary('+', text[0] as Expr, text[1] as Expr);
+		}
+		const template: (string | Expr)[] = [];
+		for (const t of text) {
+			if (t.kind === 'str') template.push(t.value);
+			else template.push(t);
+		}
+		return { kind: 'template', parts: mergeText(template) };
+	}
+
+	/** `TypeOf x Is T`: `instanceof` for a class of the project, `TypeName` for a host type. */
+	typeOf(e: TypeOfExpression): Expr {
+		const v = this.x.expr(e.expression);
+		const target = this.x.ctx.bound.module(e.type.name);
+		if (target && target.kind === 'class') {
+			const cls = this.x.ctx.isOther(target.name)
+				? this.x.ctx.imports.fromModule(target.name, target.name)
+				: lit(target.name);
+			return binary('instanceof', v, cls);
+		}
+		return binary(
+			'===',
+			call(this.x.helper('TypeName'), [v]),
+			str(e.type.parts.at(-1)?.name ?? e.type.name),
+		);
+	}
+}
+
+const nonZeroLiteral = (e: Expression): boolean => e.kind === 'NumberLiteral' && e.value !== 0;
+
+/** Joins adjacent text parts of a template. */
+function mergeText(parts: (string | Expr)[]): (string | Expr)[] {
+	const out: (string | Expr)[] = [];
+	for (const p of parts) {
+		const last = out[out.length - 1];
+		if (typeof p === 'string' && typeof last === 'string') out[out.length - 1] = last + p;
+		else out.push(p);
+	}
+	return out;
+}

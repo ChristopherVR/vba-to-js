@@ -1,0 +1,22 @@
+import { type Long, type VbObject, Nothing } from 'vba-to-js/helpers';
+import { host } from './host';
+type Range = VbObject;
+
+// @vba Attribute VB_Name = "HostCalls"
+// @vba Option Explicit
+
+// Host objects: Excel's Range and Worksheets reach the host object the caller supplies.
+export function FillSheet() {
+	let r: Range = Nothing;
+	let i: Long = 0;
+	r = host.Worksheets('Data').Range('A1:A10');
+	for (i = 1; i <= 10; i++) {
+		r.Cells(i, 1).Value = i * i;
+	}
+	{
+		const range = host.Range('B1');
+		range.Value = 'Total';
+		range.Font.Bold = true;
+	}
+	host.Application.StatusBar = 'filled';
+}

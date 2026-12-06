@@ -1,0 +1,164 @@
+// VBA static types (from the binder) as TypeScript: the type annotation, the value a variable
+// starts with, and the coarse category the operators choose by.
+import type { ArrayBound } from 'vba-interpreter/lang';
+import type { BoundProgram, StaticType } from 'vba-interpreter/semantic';
+import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
+import { call, id, lit, str, type Expr } from '../ts/ast';
+import type { ImportSet } from './imports';
+
+/** What the operators need to know about a value's type. */
+export type Category =
+	| 'int'
+	| 'float'
+	| 'string'
+	| 'boolean'
+	| 'date'
+	| 'variant'
+	| 'object'
+	| 'array'
+	| 'udt';
+
+const INT = new Set(['Byte', 'Integer', 'Long', 'LongLong', 'LongPtr']);
+
+export function categoryOf(t: StaticType): Category {
+	switch (t.kind) {
+		case 'scalar':
+			if (INT.has(t.name)) return 'int';
+			if (t.name === 'String') return 'string';
+			if (t.name === 'Boolean') return 'boolean';
+			if (t.name === 'Date') return 'date';
+			return 'float';
+		case 'object':
+			return 'object';
+		case 'array':
+			return 'array';
+		case 'udt':
+			return 'udt';
+		default:
+			return 'variant';
+	}
+}
+
+/** Whether the category is a number JavaScript arithmetic handles. */
+export const isNumber = (c: Category): boolean => c === 'int' || c === 'float';
+
+/** Translates the binder's types for one module, recording the imports they need. */
+export class TypeMapper {
+	/** Host classes named in `As` clauses (`Range`), declared as aliases of `VbObject`. */
+	readonly hostTypes = new Set<string>();
+
+	constructor(
+		private readonly bound: BoundProgram,
+		private readonly module: string,
+		private readonly imports: ImportSet,
+	) {}
+
+	/** A name another module declares, imported when it is not this module. */
+	private declared(name: string, owner: string): string {
+		if (owner.toLowerCase() !== this.module.toLowerCase()) this.imports.fromModule(owner, name);
+		return name;
+	}
+
+	private enumOwner(name: string): string | undefined {
+		for (const m of this.bound.modules) {
+			const e = m.enums.find((x) => x.name.toLowerCase() === name.toLowerCase());
+			if (e) return m.name;
+		}
+		return undefined;
+	}
+
+	/** The TypeScript type of a VBA type. */
+	ts(t: StaticType): string {
+		switch (t.kind) {
+			case 'variant':
+				return this.imports.type('Variant');
+			case 'scalar': {
+				if (t.enumName !== null) {
+					const owner = this.enumOwner(t.enumName);
+					return owner ? this.declared(t.enumName, owner) : this.imports.type('Long');
+				}
+				const spelling = TYPE_SPELLINGS[t.name as VbaTypeName];
+				for (const name of spelling.imports) if (name === spelling.ts) this.imports.type(name);
+				return spelling.ts;
+			}
+			case 'object':
+				return this.objectType(t.className, t.classModule);
+			case 'udt':
+				return this.declared(t.udt.name, t.udt.module);
+			case 'array': {
+				const element = this.ts(t.element);
+				const wrapped = element.includes('|') ? `(${element})` : element;
+				return `${wrapped}${'[]'.repeat(Math.max(1, t.rank ?? 1))}`;
+			}
+		}
+	}
+
+	private objectType(className: string | null, classModule: string | null): string {
+		if (className === null) return this.imports.type('VbObject');
+		if (classModule !== null) return this.declared(classModule, classModule);
+		if (className.toLowerCase() === 'collection') {
+			this.imports.helper('Collection');
+			return 'Collection';
+		}
+		const name = className.split('.').at(-1) as string;
+		this.imports.type('VbObject');
+		this.hostTypes.add(name);
+		return name;
+	}
+
+	/** The element type `newArray` takes: a VBA type name, or a UDT factory. */
+	elementSpec(t: StaticType): Expr {
+		switch (t.kind) {
+			case 'scalar':
+				return str(t.enumName !== null ? 'Long' : t.name);
+			case 'object':
+				return str('Object');
+			case 'udt':
+				return this.factory(t.udt.name, t.udt.module);
+			default:
+				return str('Variant');
+		}
+	}
+
+	/** The factory that makes a new value of a user-defined type (`newPoint`). */
+	factory(udt: string, owner: string): Expr {
+		return id(this.declared(`new${udt}`, owner));
+	}
+
+	/**
+	 * The value a variable of type `t` starts with; undefined for Variant (Empty). `bounds` are a
+	 * fixed array's declared bounds; `base` the module's Option Base.
+	 */
+	initial(t: StaticType, bounds: readonly Expr[][] | null, isNew: boolean): Expr | undefined {
+		switch (t.kind) {
+			case 'variant':
+				return undefined;
+			case 'scalar': {
+				if (t.enumName !== null) return lit('0');
+				const spelling = TYPE_SPELLINGS[t.name as VbaTypeName];
+				if (spelling.init === null) return undefined;
+				if (/^[A-Z]/.test(spelling.init)) return this.imports.helper(spelling.init);
+				return spelling.init.startsWith("'") ? str('') : lit(spelling.init);
+			}
+			case 'object':
+				if (isNew && t.classModule !== null) {
+					return { kind: 'new', callee: id(this.declared(t.classModule, t.classModule)), args: [] };
+				}
+				if (isNew && t.className?.toLowerCase() === 'collection') {
+					return { kind: 'new', callee: this.imports.helper('Collection'), args: [] };
+				}
+				return this.imports.helper('Nothing');
+			case 'udt':
+				return call(this.factory(t.udt.name, t.udt.module));
+			case 'array': {
+				const dims = (bounds ?? []).map((b) =>
+					b.length === 1 ? (b[0] as Expr) : ({ kind: 'array', items: b } as Expr),
+				);
+				return call(this.imports.helper('newArray'), [this.elementSpec(t.element), ...dims]);
+			}
+		}
+	}
+}
+
+/** Bounds as written, for `initial`: `[upper]` or `[lower, upper]` per dimension. */
+export type BoundExprs = (bounds: readonly ArrayBound[]) => Expr[][];

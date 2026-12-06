@@ -1,0 +1,100 @@
+// The imports a translated module needs, collected while its code is written: helpers (values
+// and types), names of other translated modules, and the host object. A helper whose name the
+// module declares itself is imported under an alias.
+import { id, type Expr, type Stmt } from '../ts/ast';
+
+export class ImportSet {
+	private readonly helpers = new Map<string, string>();
+	private readonly helperTypes = new Set<string>();
+	private readonly named = new Map<string, Set<string>>();
+	private readonly namespaces = new Set<string>();
+	private host = false;
+	/** Which module each named import comes from. */
+	private readonly owners = new Map<string, string>();
+
+	constructor(
+		private readonly helpersFrom: string,
+		private readonly hostFrom: string,
+		/** Names the module declares at top level, which helpers must not shadow. */
+		private readonly taken: ReadonlySet<string>,
+	) {}
+
+	/** A helpers value, as the identifier the module uses for it. */
+	helper(name: string): Expr {
+		let local = this.helpers.get(name);
+		if (local === undefined) {
+			local = this.taken.has(name.toLowerCase()) ? `vba_${name.replace('$', 'S')}` : name;
+			this.helpers.set(name, local);
+		}
+		return id(local);
+	}
+
+	/** A helpers type alias (`Long`, `Ref`); returns its name. */
+	type(name: string): string {
+		this.helperTypes.add(name);
+		return name;
+	}
+
+	/**
+	 * A name exported by another translated module (`import { Foo } from './Module2'`), or
+	 * `Module2.Foo` through a namespace import when this module (or another import) has the name.
+	 */
+	fromModule(module: string, name: string): Expr {
+		const key = name.toLowerCase();
+		const owner = this.owners.get(key);
+		if (this.taken.has(key) || (owner !== undefined && owner !== module)) {
+			return { kind: 'member', object: this.namespace(module), name };
+		}
+		this.owners.set(key, module);
+		let names = this.named.get(module);
+		if (!names) {
+			names = new Set();
+			this.named.set(module, names);
+		}
+		names.add(name);
+		return id(name);
+	}
+
+	/** Another module as a namespace (`import * as Module2 from './Module2'`). */
+	namespace(module: string): Expr {
+		this.namespaces.add(module);
+		return id(module);
+	}
+
+	/** The host object. */
+	hostObject(): Expr {
+		this.host = true;
+		return id('host');
+	}
+
+	/** The import declarations, helpers first. */
+	declarations(): Stmt[] {
+		const out: Stmt[] = [];
+		const helpers = [...this.helpers].sort(([a], [b]) => a.localeCompare(b));
+		const types = [...this.helperTypes].filter((t) => !this.helpers.has(t)).sort();
+		if (helpers.length > 0 || types.length > 0) {
+			out.push({
+				kind: 'import',
+				names: helpers.map(([name, local]) => ({
+					name,
+					alias: local === name ? undefined : local,
+				})),
+				types,
+				from: this.helpersFrom,
+			});
+		}
+		if (this.host) out.push({ kind: 'import', names: [{ name: 'host' }], from: this.hostFrom });
+		for (const module of [...this.namespaces].sort()) {
+			out.push({ kind: 'import', names: [], namespace: module, from: `./${module}` });
+		}
+		for (const [module, names] of [...this.named].sort(([a], [b]) => a.localeCompare(b))) {
+			if (this.namespaces.has(module) && names.size === 0) continue;
+			out.push({
+				kind: 'import',
+				names: [...names].sort().map((name) => ({ name })),
+				from: `./${module}`,
+			});
+		}
+		return out;
+	}
+}

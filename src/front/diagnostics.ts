@@ -1,0 +1,63 @@
+// The diagnostics the translator and the reverse translator report: every construct either
+// translates or gets one, with the source span it is about, so nothing is dropped silently.
+import type { Span } from 'vba-interpreter/lang';
+
+export type { Span };
+
+/** How serious a diagnostic is. */
+export type DiagnosticSeverity = 'error' | 'warning' | 'info';
+
+/**
+ * What a diagnostic is about:
+ * - `parse` and `semantic`: the source does not compile (from vba-interpreter or the TS parser);
+ * - `unsupported`: a construct with no translation; the output raises error 445 there;
+ * - `unstructured`: control flow (GoTo, GoSub, Resume) translated to a state machine or not at all;
+ * - `semantics`: translated, but TypeScript behaves differently in a corner VBA defines;
+ * - `subset`: TypeScript outside the subset the reverse translator reads.
+ */
+export type DiagnosticCode =
+	| 'parse'
+	| 'semantic'
+	| 'unsupported'
+	| 'unstructured'
+	| 'semantics'
+	| 'subset';
+
+/** A problem found in one module, at a span of its source. */
+export interface Diagnostic {
+	readonly severity: DiagnosticSeverity;
+	readonly code: DiagnosticCode;
+	readonly message: string;
+	/** The module (VBA module name, or TypeScript file name) the span belongs to. */
+	readonly module: string;
+	readonly span: Span;
+}
+
+/** Collects the diagnostics of one module. */
+export class DiagnosticBag {
+	readonly items: Diagnostic[] = [];
+
+	constructor(readonly module: string) {}
+
+	add(severity: DiagnosticSeverity, code: DiagnosticCode, message: string, span: Span): void {
+		this.items.push({ severity, code, message, module: this.module, span });
+	}
+
+	error(code: DiagnosticCode, message: string, span: Span): void {
+		this.add('error', code, message, span);
+	}
+
+	warning(code: DiagnosticCode, message: string, span: Span): void {
+		this.add('warning', code, message, span);
+	}
+
+	info(code: DiagnosticCode, message: string, span: Span): void {
+		this.add('info', code, message, span);
+	}
+}
+
+/** Builds a span from 1-based lines and columns and 0-based offsets. */
+export const spanOf = (
+	start: { line: number; column: number; offset: number },
+	end: { line: number; column: number; offset: number },
+): Span => ({ start, end });

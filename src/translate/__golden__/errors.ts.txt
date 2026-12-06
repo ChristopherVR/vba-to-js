@@ -1,0 +1,36 @@
+import { type Double, type Long, asLong, Debug, Err, vbDiv } from 'vba-to-js/helpers';
+
+// @vba Attribute VB_Name = "Errors"
+// @vba Option Explicit
+
+// Error handling: a handler with a cleanup label, and Resume Next.
+export function SafeDivide(a: Double, b: Double): Double {
+	let result: Double = 0;
+	// @vba On Error GoTo Failed
+	try {
+		result = vbDiv(a, b);
+	} catch (e) {
+		Err.capture(e);
+		Debug.Print('error', Err.Number, Err.Description);
+		Err.Clear();
+	}
+	// @vba Cleanup:
+	Debug.Print('done');
+	return result;
+}
+
+export function TryAll() {
+	let x: Long = 0;
+	Err.Clear(); // @vba On Error Resume Next
+	try {
+		x = asLong(vbDiv(1, 0));
+	} catch (e) {
+		Err.capture(e);
+	}
+	try {
+		Debug.Print('after', Debug.Zone, Err.Number);
+	} catch (e) {
+		Err.capture(e);
+	}
+	Err.Clear(); // @vba On Error GoTo 0
+}

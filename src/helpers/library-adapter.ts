@@ -33,7 +33,12 @@ function argValues(entry: LibraryFunction, args: readonly unknown[]): (Value | u
 }
 
 /** Calls the runtime export of `entry` with native arguments and returns a native result. */
-function invoke(entry: LibraryFunction, fn: RuntimeFn, given: readonly unknown[]): unknown {
+function invoke(
+	entry: LibraryFunction,
+	fn: RuntimeFn,
+	given: readonly unknown[],
+	mode: number,
+): unknown {
 	const s = session();
 	// `InStr(s, "x")`: the optional Start comes first, so a call with only the required arguments
 	// leaves it out.
@@ -46,9 +51,9 @@ function invoke(entry: LibraryFunction, fn: RuntimeFn, given: readonly unknown[]
 			result = fn(values[0] ?? EMPTY, s, false);
 			break;
 		case 'compare':
-			// The module's Option Compare is Binary here; translated Text modules pass Compare.
+			// The module's Option Compare: Binary (0), or Text (1) for the `Text` helpers.
 			while (values.length < entry.params.length) values.push(undefined);
-			result = fn(...values, 0, s);
+			result = fn(...values, mode, s);
 			break;
 		case 'list': {
 			const fixed = entry.params.length - 1;
@@ -68,13 +73,27 @@ function invoke(entry: LibraryFunction, fn: RuntimeFn, given: readonly unknown[]
 	return result === undefined ? undefined : fromValue(result as Value);
 }
 
-/** A library function as a helper, typed by the caller's declaration. */
-export function lib<F>(name: string): F {
+/**
+ * A library function as a helper, typed by the caller's declaration. `mode` is the Option Compare
+ * of the code calling it (0 Binary, 1 Text) for the functions that compare strings.
+ */
+export function lib<F>(name: string, mode = 0): F {
 	const entry = libraryEntry(name);
 	const exports = runtime as unknown as Readonly<Record<string, unknown>>;
 	const fn = entry.runtime === null ? undefined : exports[entry.runtime];
 	if (typeof fn !== 'function') throw new Error(`vba-to-js/helpers: ${name} has no runtime export`);
-	const helper = (...args: unknown[]): unknown => invoke(entry, fn as RuntimeFn, args);
+	const helper = (...args: unknown[]): unknown => invoke(entry, fn as RuntimeFn, args, mode);
 	Object.defineProperty(helper, 'name', { value: name.replace('$', 'S') });
 	return helper as F;
 }
+
+/**
+ * The string-comparing library functions (`InStr`, `Replace`, `StrComp`, `Filter`, ...) as an
+ * `Option Compare Text` module calls them: an omitted Compare argument means text comparison.
+ */
+export const Text: Readonly<Record<string, (...args: unknown[]) => any>> = Object.fromEntries(
+	LIBRARY_FUNCTIONS.filter((e) => e.convention === 'compare' && e.runtime !== null).map((e) => [
+		e.name,
+		lib<(...args: unknown[]) => unknown>(e.name, 1),
+	]),
+);

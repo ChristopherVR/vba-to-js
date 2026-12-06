@@ -1,0 +1,56 @@
+// Variable declarations, shared by locals, Static locals and module variables: `let x: T = init`,
+// or a `Ref` cell `const x = ref<T>(init)` for a local passed to a ByRef parameter that is
+// written. A fixed-length string (`String * 10`) becomes a plain string, with a warning.
+import type { VariableSymbol } from 'vba-interpreter/semantic';
+import type { Expr, Stmt } from '../ts/ast';
+import { at } from './context';
+import type { ExpressionTranslator } from './expressions';
+
+/** The value a variable starts with (undefined for a Variant, which starts Empty). */
+export function initialValue(x: ExpressionTranslator, sym: VariableSymbol): Expr | undefined {
+	const bounds = sym.bounds && sym.bounds.length > 0 ? x.bounds(sym.bounds).map((b) => [b]) : null;
+	return x.ctx.types.initial(sym.type, bounds, sym.isNew);
+}
+
+/** Warns once for a fixed-length string declaration. */
+function checkFixedLength(x: ExpressionTranslator, sym: VariableSymbol): void {
+	const length = sym.declaration?.asClause?.fixedLength;
+	if (length) {
+		x.ctx.bag.warning(
+			'semantics',
+			`${sym.name} is a fixed-length string in VBA; it is a plain string in TypeScript (not padded or cut)`,
+			length.span,
+		);
+	}
+}
+
+/** `let name: T = init;` for a variable, or a `Ref` cell when the variable is passed by reference. */
+export function declareVariable(
+	x: ExpressionTranslator,
+	sym: VariableSymbol,
+	name: string,
+	options: { exported?: boolean; keyword?: 'let' | 'const' } = {},
+): Stmt {
+	checkFixedLength(x, sym);
+	const type = x.ctx.types.ts(sym.type);
+	const init = initialValue(x, sym);
+	const where = sym.declaration ? at(sym.declaration.span) : undefined;
+	if (x.ctx.facts.cells.has(sym)) {
+		const cell: Expr = {
+			kind: 'call',
+			callee: x.helper('ref'),
+			args: [init ?? x.helper('Empty')],
+			typeArgs: [type],
+		};
+		return { kind: 'var', keyword: 'const', name, init: cell, at: where };
+	}
+	return {
+		kind: 'var',
+		keyword: options.keyword ?? 'let',
+		name,
+		type,
+		init,
+		exported: options.exported,
+		at: where,
+	};
+}

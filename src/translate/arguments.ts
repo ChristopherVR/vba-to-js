@@ -1,0 +1,98 @@
+// Call arguments: matched to the callee's parameters (named arguments placed, omitted ones
+// `undefined`), coerced to a typed ByVal parameter, and passed as a `Ref` to a ByRef parameter
+// the callee writes.
+import type { Argument, Expression } from 'vba-interpreter/lang';
+import type {
+	BoundArgument,
+	BoundProcedure,
+	CallSite,
+	ParamSymbol,
+} from 'vba-interpreter/semantic';
+import { call, id, str, type Expr } from '../ts/ast';
+import type { ExpressionTranslator } from './expressions';
+
+const UNDEFINED = id('undefined');
+
+/** Drops trailing omitted arguments. */
+function trim(args: Expr[]): Expr[] {
+	while (args.length > 0 && args[args.length - 1] === UNDEFINED) args.pop();
+	return args;
+}
+
+export class ArgumentTranslator {
+	constructor(private readonly x: ExpressionTranslator) {}
+
+	/** The arguments as written (names dropped), for calls the binder cannot match. */
+	written(args: readonly Argument[]): Expr[] {
+		return trim(args.map((a) => (a.value ? this.x.expr(a.value) : UNDEFINED)));
+	}
+
+	/** A library call's arguments in parameter order. */
+	libraryPositional(site: CallSite): Expr[] {
+		const fixed = site.params.map((a) => (a?.expression ? this.x.expr(a.expression) : UNDEFINED));
+		return trim([...fixed, ...site.rest.map((e) => (e ? this.x.expr(e) : UNDEFINED))]);
+	}
+
+	/** A procedure call's arguments, matched by the binder. */
+	forSite(site: CallSite, proc: BoundProcedure, _written: readonly Argument[]): Expr[] {
+		const out = site.params.map((arg, i) => {
+			const param = proc.params[i];
+			if (!arg || !arg.expression || !param) return UNDEFINED;
+			return this.argument(arg, param);
+		});
+		const rest = site.rest.map((e) => (e ? this.x.expr(e) : UNDEFINED));
+		return trim([...out, ...rest]);
+	}
+
+	private argument(arg: BoundArgument, param: ParamSymbol): Expr {
+		const e = arg.expression as Expression;
+		if (this.x.ctx.facts.refParams.has(param)) {
+			return arg.passing === 'ref'
+				? this.reference(e)
+				: call(this.x.helper('ref'), [this.x.expr(e)]);
+		}
+		return this.x.coerced(e, param.type);
+	}
+
+	/** A `Ref` to the variable, element or field `e` names. */
+	reference(e: Expression): Expr {
+		const ctx = this.x.ctx;
+		const b = e.kind === 'Name' || e.kind === 'MemberAccess' ? ctx.bound.binding(e) : undefined;
+		if (e.kind === 'Name' && b) {
+			if (
+				b.kind === 'param' &&
+				(ctx.facts.refParams.has(b.symbol) || ctx.facts.cells.has(b.symbol))
+			) {
+				return id(ctx.valueName(b.symbol.name));
+			}
+			if ((b.kind === 'variable' || b.kind === 'implicit') && ctx.facts.cells.has(b.symbol)) {
+				return id(ctx.valueName(b.symbol.name));
+			}
+			if (b.kind === 'variable' || b.kind === 'implicit')
+				return this.accessorRef(this.x.variable(b.symbol));
+		}
+		if (e.kind === 'MemberAccess' && b?.kind === 'udtField' && e.object) {
+			return call(this.x.helper('refProp'), [this.x.expr(e.object), str(b.field.name)]);
+		}
+		if (e.kind === 'CallOrIndex' && ctx.bound.invocation(e)?.kind === 'index') {
+			const indices = e.args.map((a) => (a.value ? this.x.long(a.value) : UNDEFINED));
+			return call(this.x.helper('refItem'), [this.x.expr(e.target), ...indices]);
+		}
+		return call(this.x.helper('ref'), [this.x.expr(e)]);
+	}
+
+	/** A `Ref` over a place: `refProp(this, 'x')` for a field, `refTo(...)` for a variable. */
+	private accessorRef(place: Expr): Expr {
+		if (place.kind === 'member')
+			return call(this.x.helper('refProp'), [place.object, str(place.name)]);
+		const v = id('v');
+		return call(this.x.helper('refTo'), [
+			{ kind: 'arrow', params: [], body: place },
+			{
+				kind: 'arrow',
+				params: [{ name: 'v' }],
+				body: { kind: 'assign', op: '=', target: place, value: v },
+			},
+		]);
+	}
+}

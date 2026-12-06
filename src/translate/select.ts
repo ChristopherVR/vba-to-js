@@ -1,0 +1,125 @@
+// `Select Case`: a `switch` when every test is a constant value of a Number or String subject
+// (`switch` compares with `===`, which is VBA's `=` for those), else an `if`/`else if` chain on
+// the subject, kept in a const when it is not a plain variable (VBA evaluates it once).
+import type { CaseTest, Expression, SelectCaseStatement } from 'vba-interpreter/lang';
+import { binary, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
+import type { BodyTranslator } from './body';
+import { at } from './context';
+import { endsAbruptly } from './jumps';
+import { texpr, type TExpr } from './expressions';
+import { isNumber } from './types';
+
+export class Selection {
+	constructor(private readonly body: BodyTranslator) {}
+
+	private get x() {
+		return this.body.x;
+	}
+
+	translate(s: SelectCaseStatement): Stmt[] {
+		const subject = this.x.value(s.subject);
+		if (this.switchable(s, subject)) return this.asSwitch(s, subject);
+		const pre: Stmt[] = [];
+		let value = subject;
+		if (!isPlain(s.subject)) {
+			const name = this.body.proc.fresh('selected');
+			pre.push({ kind: 'var', keyword: 'const', name, init: subject.expr, at: at(s.subject.span) });
+			value = texpr(id(name), subject.type);
+		}
+		const clauses = s.cases;
+		const build = (i: number): IfStmt | Stmt[] | undefined => {
+			const clause = clauses[i];
+			if (!clause) {
+				return s.elseBody
+					? this.body.list(s.elseBody, s.span.end.offset, s.elseBody[0]?.span.start.line ?? 0)
+					: undefined;
+			}
+			const end =
+				clauses[i + 1]?.span.start.offset ??
+				s.elseBody?.[0]?.span.start.offset ??
+				s.span.end.offset;
+			const tests = clause.tests.map((t) => this.test(value, t));
+			const test = tests.reduce((a, b) => binary('||', a, b));
+			return {
+				kind: 'if',
+				test,
+				then: this.body.list(clause.body, end, clause.span.start.line),
+				else: build(i + 1),
+				at: at(clause.span),
+			};
+		};
+		const chain = build(0);
+		if (chain === undefined) return pre;
+		return [...pre, ...(Array.isArray(chain) ? chain : [chain as IfStmt])];
+	}
+
+	/** One test of a Case clause, as a condition. */
+	private test(subject: TExpr, t: CaseTest): Expr {
+		const ops = this.x.ops;
+		switch (t.kind) {
+			case 'CaseValue':
+				return ops.compare('=', subject, this.x.value(t.value));
+			case 'CaseIs':
+				return ops.compare(t.operator, subject, this.x.value(t.value));
+			case 'CaseRange':
+				return binary(
+					'&&',
+					ops.compare('>=', subject, this.x.value(t.from)),
+					ops.compare('<=', subject, this.x.value(t.to)),
+				);
+		}
+	}
+
+	private switchable(s: SelectCaseStatement, subject: TExpr): boolean {
+		if (!(isNumber(subject.cat) || (subject.cat === 'string' && !this.x.ctx.compareText)))
+			return false;
+		if (s.cases.length < 2) return false;
+		return s.cases.every((c) =>
+			c.tests.every((t) => {
+				if (t.kind !== 'CaseValue' || !this.isConstant(t.value)) return false;
+				const v = this.x.value(t.value);
+				return subject.cat === 'string' ? v.cat === 'string' : isNumber(v.cat);
+			}),
+		);
+	}
+
+	private isConstant(e: Expression): boolean {
+		if (e.kind === 'NumberLiteral' || e.kind === 'StringLiteral') return true;
+		if (e.kind === 'Unary' && e.operator === '-' && e.operand.kind === 'NumberLiteral') return true;
+		const b =
+			e.kind === 'Name' || e.kind === 'MemberAccess' ? this.x.ctx.bound.binding(e) : undefined;
+		return b?.kind === 'const' || b?.kind === 'enumMember' || b?.kind === 'libraryConstant';
+	}
+
+	private asSwitch(s: SelectCaseStatement, subject: TExpr): Stmt[] {
+		this.body.proc.breakables.push('switch');
+		const cases = s.cases.map((c, i) => {
+			const end =
+				s.cases[i + 1]?.span.start.offset ??
+				s.elseBody?.[0]?.span.start.offset ??
+				s.span.end.offset;
+			const body = this.body.list(c.body, end, c.span.start.line);
+			return {
+				tests: c.tests.map((t) => this.x.expr((t as { value: Expression }).value)),
+				body: endsAbruptly(body) ? body : [...body, { kind: 'break' } as Stmt],
+			};
+		});
+		if (s.elseBody) {
+			const body = this.body.list(
+				s.elseBody,
+				s.span.end.offset,
+				s.elseBody[0]?.span.start.line ?? 0,
+			);
+			cases.push({
+				tests: [],
+				body: endsAbruptly(body) ? body : [...body, { kind: 'break' } as Stmt],
+			});
+		}
+		this.body.proc.breakables.pop();
+		return [{ kind: 'switch', subject: subject.expr, cases, at: at(s.span) }];
+	}
+}
+
+/** A subject read directly: a variable, parameter or literal. */
+const isPlain = (e: Expression): boolean =>
+	e.kind === 'Name' || e.kind === 'NumberLiteral' || e.kind === 'StringLiteral' || e.kind === 'Me';

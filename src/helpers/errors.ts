@@ -7,7 +7,7 @@ export const ErrorText = (n?: number): string =>
 	n === undefined ? session().err.description : n === 0 ? '' : errorMessage(n);
 
 /** `Error$(n)`. */
-export const ErrorText$ = ErrorText;
+export const Error$ = ErrorText;
 
 /** `Erl`: translated code has no line numbers, so it is always 0. */
 export const Erl = (): number => 0;
