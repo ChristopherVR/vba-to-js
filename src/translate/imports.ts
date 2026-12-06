@@ -15,6 +15,8 @@ export class ImportSet {
 	constructor(
 		private readonly helpersFrom: string,
 		private readonly hostFrom: string,
+		/** What a relative import of another module ends in (`.js` for standalone output). */
+		private readonly suffix: string,
 		/** Names the module declares at top level, which helpers must not shadow. */
 		private readonly taken: ReadonlySet<string>,
 	) {}
@@ -27,6 +29,11 @@ export class ImportSet {
 			this.helpers.set(name, local);
 		}
 		return id(local);
+	}
+
+	/** The helpers (exported names) the module uses as values. */
+	helperNames(): string[] {
+		return [...this.helpers.keys()];
 	}
 
 	/** A helpers type alias (`Long`, `Ref`); returns its name. */
@@ -85,14 +92,14 @@ export class ImportSet {
 		}
 		if (this.host) out.push({ kind: 'import', names: [{ name: 'host' }], from: this.hostFrom });
 		for (const module of [...this.namespaces].sort()) {
-			out.push({ kind: 'import', names: [], namespace: module, from: `./${module}` });
+			out.push({ kind: 'import', names: [], namespace: module, from: `./${module}${this.suffix}` });
 		}
 		for (const [module, names] of [...this.named].sort(([a], [b]) => a.localeCompare(b))) {
 			if (this.namespaces.has(module) && names.size === 0) continue;
 			out.push({
 				kind: 'import',
 				names: [...names].sort().map((name) => ({ name })),
-				from: `./${module}`,
+				from: `./${module}${this.suffix}`,
 			});
 		}
 		return out;

@@ -7,6 +7,8 @@ export {
 	type CompileOptions,
 	type CompiledSource,
 } from './pipeline/compile';
-export type { LineEntry } from './lower/context';
+export type { LineEntry } from './abi/line-table';
+export { compileToModule, type CompiledModule } from './pipeline/module';
+export type { RunOptions } from './run/instantiate';
 export { SandboxLoader } from './load/sandbox';
 export { SandboxValidator } from './load/validator';

@@ -1,4 +1,4 @@
-import { type Double, type Long, Debug, Sqr } from 'vba-to-js/helpers';
+import { type Double, type Long, Debug, Sqr } from './vba-helpers.js';
 
 // @vba Attribute VB_Name = "Records"
 // @vba Option Explicit

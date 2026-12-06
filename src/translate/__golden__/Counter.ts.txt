@@ -1,4 +1,4 @@
-import { type Long, VbEvent } from 'vba-to-js/helpers';
+import { type Long, VbEvent } from './vba-helpers.js';
 
 // @vba VERSION 1.0 CLASS
 // @vba BEGIN

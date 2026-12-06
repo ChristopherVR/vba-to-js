@@ -17,6 +17,9 @@ import { ProgramAnalysis } from './analysis';
 import { NameMangler } from './names';
 import { Signatures } from './signature';
 import type { Repr } from './repr';
+import type { LineEntry } from '../abi/line-table';
+
+export type { LineEntry };
 
 /** Where a WithEvents variable's event slot lives: an instance field or a program variable. */
 export interface EventSlotIds {
@@ -26,14 +29,6 @@ export interface EventSlotIds {
 }
 
 /** One entry per statement: where an error raised there is reported. */
-export interface LineEntry {
-	readonly module: string;
-	/** The procedure the statement is in ('' at module level). */
-	readonly procedure: string;
-	readonly line: number;
-	readonly column: number;
-}
-
 export interface LowerOptions {
 	/** Emit `$c.ln = n` before each statement so errors report their line (default true). */
 	readonly lineInfo: boolean;

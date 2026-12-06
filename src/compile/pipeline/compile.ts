@@ -3,23 +3,19 @@
 // executor contract's `VbaProgram`. `compileToSource` stops after the text.
 import {
 	CompileGate,
-	DEFAULT_EXEC_LIMITS,
-	type VbaExecLimits,
 	type VbaProcedure,
 	type VbaProgram,
 	type VbaProgramDiagnostic,
 	type VbaProgramOptions,
-	type VbaStackFrame,
 } from 'vba-interpreter/exec';
 import { listProcedures } from 'vba-interpreter/lang';
-import { toVbaError } from 'vba-interpreter/runtime';
 import { bindProgram, type BoundProgram } from 'vba-interpreter/semantic';
 import { JsEmitter } from '../emit/emitter';
-import { CompiledProgram } from '../load/program';
 import { SandboxLoader } from '../load/sandbox';
 import { Compiler, type LoweredProgram } from '../lower/compiler';
-import type { LineEntry } from '../lower/context';
-import { createFacade, RuntimeServices } from '../rt/runtime';
+import type { LineEntry } from '../abi/line-table';
+import { instantiate } from '../run/instantiate';
+import { procedureKey, type PreparedProgram } from '../run/prepared';
 
 export interface CompileOptions extends VbaProgramOptions {
 	/**
@@ -118,67 +114,42 @@ export function compileToSource(options: CompileOptions): CompiledSource {
 	return { source, diagnostics, lines: lowered.lines, procedures: procedures(bound, gate) };
 }
 
-/** Compiles VBA modules into a runnable program (the shared executor contract). */
-export function compileProgram(options: CompileOptions): VbaProgram {
+/**
+ * The run-time data of a compiled program (see `PreparedProgram`) and a function that emits its
+ * body (which can still fail, as a whole, while it is written).
+ */
+export function prepare(
+	options: CompileOptions,
+	headerLines: readonly string[] = header(options),
+): { prepared: PreparedProgram; emit: () => string } {
 	const { bound, lowered, diagnostics } = lower(options);
-	const limits: VbaExecLimits = { ...DEFAULT_EXEC_LIMITS, ...options.limits };
-	const services = new RuntimeServices({
-		session: { ...options.session, limits },
-		limits,
-		cancel: {
-			signal: options.signal,
-			isCancelled: options.isCancelled,
-			yieldMillis: options.yieldMillis ?? 100,
-		},
-		...(options.globals ? { globals: options.globals } : {}),
-		...(options.globalObject ? { globalObject: options.globalObject } : {}),
-		...(options.documentObjects ? { documentObjects: options.documentObjects } : {}),
-		lifetimes: lowered.lifetimes,
-	});
-	const lines = lowered.lines;
-	const locate = (): VbaStackFrame | undefined => {
-		const at = lines[services.guard.ln];
-		return at && { module: at.module, procedure: at.procedure, line: at.line, column: at.column };
-	};
-	// Modules with compile errors were emitted as stubs, so the program loads and every other
-	// procedure runs; only a failure of the whole text (emit, audit, initialisers) stops it all.
-	let loadError: VbaProgramDiagnostic | null = null;
-	try {
-		const source = new JsEmitter().emitProgram(lowered.program, header(options));
-		services.guard.begin();
-		new SandboxLoader().load(source, createFacade(services));
-	} catch (e) {
-		const err = toVbaError(e);
-		const at = locate();
-		loadError = {
-			code: 'compile',
-			message: `Module initialisation failed: ${'description' in err ? err.description : err.message}`,
-			severity: 'error',
-			span: at
-				? {
-						start: { offset: 0, line: at.line, column: at.column },
-						end: { offset: 0, line: at.line, column: at.column },
-					}
-				: NO_SPAN,
-			module: at?.module ?? options.modules[0]?.name ?? '',
-		};
-		diagnostics.push(loadError);
-	} finally {
-		services.guard.end();
-	}
+	const emit = (): string => new JsEmitter().emitProgram(lowered.program, headerLines);
 	const gate = new CompileGate(bound, diagnostics);
+	const moduleErrors: Record<string, VbaProgramDiagnostic> = {};
+	const blocking: Record<string, VbaProgramDiagnostic | null> = {};
 	for (const m of bound.modules) {
 		const d = gate.moduleError(m);
-		if (d) services.compileErrors.set(m.name.toLowerCase(), d);
+		if (d) moduleErrors[m.name.toLowerCase()] = d;
+		for (const p of m.procedures) blocking[procedureKey(m.name, p.name)] = gate.blocking(p);
 	}
-	const blocking = (module: string, procedure: string): VbaProgramDiagnostic | null =>
-		loadError ?? blockingOf(bound, gate, module, procedure);
-	return new CompiledProgram({
-		services,
+	const prepared: PreparedProgram = {
 		diagnostics,
-		procedures: procedures(bound, gate).map((p) => (loadError ? { ...p, canRun: false } : p)),
-		locate,
+		lines: lowered.lines,
+		procedures: procedures(bound, gate),
+		lifetimes: lowered.lifetimes,
+		moduleErrors,
 		blocking,
-		projectName: options.session?.projectName ?? 'VBAProject',
-	});
+	};
+	return { prepared, emit };
+}
+
+/** Compiles VBA modules into a runnable program (the shared executor contract). */
+export function compileProgram(options: CompileOptions): VbaProgram {
+	const { prepared, emit } = prepare(options);
+	return instantiate(
+		prepared,
+		(facade) => new SandboxLoader().load(emit(), facade),
+		options,
+		options.modules[0]?.name ?? '',
+	);
 }

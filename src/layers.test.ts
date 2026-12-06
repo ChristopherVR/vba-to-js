@@ -36,6 +36,11 @@ const RULES: Readonly<Record<string, LayerRule>> = {
 		layers: ['compile/abi', 'compile/ir', 'compile/emit', 'compile/rt'],
 		packages: COMPILE_PACKAGES,
 	},
+	// The run-time half: what a standalone module bundles (no compiler, parser or binder).
+	'compile/run': {
+		layers: ['compile/abi', 'compile/load', 'compile/rt', 'host'],
+		packages: COMPILE_PACKAGES,
+	},
 	'compile/pipeline': {
 		layers: [
 			'compile/abi',
@@ -44,23 +49,32 @@ const RULES: Readonly<Record<string, LayerRule>> = {
 			'compile/emit',
 			'compile/load',
 			'compile/rt',
+			'compile/run',
+			'standalone',
 		],
 		packages: COMPILE_PACKAGES,
 	},
-	compile: { layers: ['compile/lower', 'compile/load', 'compile/pipeline'], packages: NONE },
+	compile: {
+		layers: ['compile/abi', 'compile/lower', 'compile/load', 'compile/pipeline', 'compile/run'],
+		packages: NONE,
+	},
+	// The host API (hostClass, values, program types), re-exported from the runtime.
+	host: { layers: [], packages: /^vba-interpreter\/(?:runtime|exec)$/ },
+	// Standalone output: the bundles generated at build time and the tree-shaker over them.
+	standalone: { layers: [], packages: /^acorn$/ },
 	// The readable translator: VBA to TypeScript and back, and the helpers its output imports.
 	bridge: { layers: [], packages: NONE },
 	helpers: { layers: ['bridge'], packages: /^vba-interpreter\/(?:runtime|semantic)$/ },
 	front: { layers: ['bridge'], packages: FRONT_PACKAGES },
 	ts: { layers: [], packages: NONE },
-	translate: { layers: ['bridge', 'front', 'ts'], packages: FRONT_PACKAGES },
+	translate: { layers: ['bridge', 'front', 'ts', 'standalone'], packages: FRONT_PACKAGES },
 	// `@babel/types` only for types (checked below): it is the parser's AST, erased at build.
 	reverse: {
 		layers: ['bridge', 'front'],
 		packages: /^(?:@babel\/parser|@babel\/types|vba-interpreter\/lang)$/,
 	},
-	cli: { layers: ['translate', 'reverse'], packages: /^node:(?:fs|path|process|url)$/ },
-	'': { layers: ['compile', 'translate', 'reverse'], packages: NONE },
+	cli: { layers: ['compile', 'translate', 'reverse'], packages: /^node:(?:fs|path|process|url)$/ },
+	'': { layers: ['compile', 'translate', 'reverse', 'host'], packages: NONE },
 };
 
 function sources(dir: string): string[] {

@@ -1,12 +1,27 @@
 // The translator's options and their defaults.
+import { STANDALONE_HELPERS } from '../standalone/helpers';
 
 /** How the translator writes TypeScript. Every option has a default. */
 export interface TranslateOptions {
-	/** The module specifier of the helpers (default `vba-to-js/helpers`). */
+	/**
+	 * Where the helpers (VBA semantics JavaScript lacks) come from:
+	 * - `standalone` (the default): the translation includes `vba-helpers.js`, just the helpers
+	 *   the project uses, and `vba-helpers.d.ts`, to write next to the modules; they import
+	 *   nothing, so the project runs in any ES2022 engine with nothing installed. Relative imports
+	 *   end in `.js`, as ES modules need.
+	 * - `import`: modules import `vba-to-js/helpers` (or `helpersImport`), which the project then
+	 *   depends on; handy when many projects share one copy.
+	 */
+	readonly helpers?: 'standalone' | 'import';
+	/**
+	 * The module specifier of the helpers. Default `./vba-helpers.js` when standalone and
+	 * `vba-to-js/helpers` otherwise; giving one implies `helpers: 'import'`.
+	 */
 	readonly helpersImport?: string;
 	/**
 	 * The module specifier of the host object, a module the user supplies that exports `host` (an
-	 * object with `Application`, `Range`, `ActiveDocument`, ...). Default `./host`.
+	 * object with `Application`, `Range`, `ActiveDocument`, ...). Default `./host.js` when
+	 * standalone and `./host` otherwise.
 	 */
 	readonly hostImport?: string;
 	/**
@@ -63,6 +78,9 @@ export const OFFICE_HOST_GLOBALS: readonly string[] = [
 
 /** The options with every default filled in. */
 export interface ResolvedOptions {
+	readonly standalone: boolean;
+	/** What relative imports of other modules end in (`.js` when standalone). */
+	readonly importSuffix: string;
 	readonly helpersImport: string;
 	readonly hostImport: string;
 	readonly hostGlobals: readonly string[];
@@ -72,12 +90,19 @@ export interface ResolvedOptions {
 	readonly constants: Readonly<Record<string, number | string | boolean>> | undefined;
 }
 
-export const resolveOptions = (o: TranslateOptions = {}): ResolvedOptions => ({
-	helpersImport: o.helpersImport ?? 'vba-to-js/helpers',
-	hostImport: o.hostImport ?? './host',
-	hostGlobals: o.hostGlobals ?? OFFICE_HOST_GLOBALS,
-	naming: o.naming ?? 'keep',
-	overflowChecks: o.overflowChecks ?? false,
-	sourceMap: o.sourceMap ?? true,
-	constants: o.constants,
-});
+export function resolveOptions(o: TranslateOptions = {}): ResolvedOptions {
+	const standalone = (o.helpers ?? (o.helpersImport ? 'import' : 'standalone')) === 'standalone';
+	const importSuffix = standalone ? '.js' : '';
+	return {
+		standalone,
+		importSuffix,
+		helpersImport:
+			o.helpersImport ?? (standalone ? `./${STANDALONE_HELPERS}.js` : 'vba-to-js/helpers'),
+		hostImport: o.hostImport ?? `./host${importSuffix}`,
+		hostGlobals: o.hostGlobals ?? OFFICE_HOST_GLOBALS,
+		naming: o.naming ?? 'keep',
+		overflowChecks: o.overflowChecks ?? false,
+		sourceMap: o.sourceMap ?? true,
+		constants: o.constants,
+	};
+}

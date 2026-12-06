@@ -1,5 +1,5 @@
-import { type Long, type VbObject, Nothing } from 'vba-to-js/helpers';
-import { host } from './host';
+import { type Long, type VbObject, Nothing } from './vba-helpers.js';
+import { host } from './host.js';
 type Range = VbObject;
 
 // @vba Attribute VB_Name = "HostCalls"

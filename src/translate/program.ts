@@ -13,6 +13,7 @@ import { ImportSet } from './imports';
 import { ModuleTranslator } from './module';
 import { resolveOptions, type TranslateOptions } from './options';
 import { TypeMapper } from './types';
+import { standaloneHelpers, type SupportFile } from '../standalone/helpers';
 
 /** One translated module. */
 export interface TranslatedModule {
@@ -31,6 +32,11 @@ export interface TranslatedModule {
 /** The result of translating a project. */
 export interface TranslateResult {
 	readonly modules: readonly TranslatedModule[];
+	/**
+	 * Files to write next to the modules: `vba-helpers.js` and `vba-helpers.d.ts` when standalone
+	 * (see `TranslateOptions.helpers`), none otherwise.
+	 */
+	readonly support: readonly SupportFile[];
 	/** Every module's diagnostics, in module order. */
 	readonly diagnostics: readonly Diagnostic[];
 }
@@ -64,10 +70,12 @@ export function translateModules(
 		...(resolved.constants ? { constants: resolved.constants } : {}),
 	});
 	const facts = new ProgramFacts(project.bound);
+	const used = new Set<string>();
 	const modules = project.modules.map((module): TranslatedModule => {
 		const imports = new ImportSet(
 			resolved.helpersImport,
 			resolved.hostImport,
+			resolved.importSuffix,
 			declaredNames(module),
 		);
 		const types = new TypeMapper(project.bound, module.name, imports);
@@ -88,6 +96,7 @@ export function translateModules(
 			name,
 			type: imports.type('VbObject'),
 		}));
+		for (const name of imports.helperNames()) used.add(name);
 		const head = [...imports.declarations(), ...aliases];
 		const statements: Stmt[] = head.length > 0 ? [...head, { kind: 'blank' }, ...body] : body;
 		const fileName = `${module.name}.ts`;
@@ -104,13 +113,18 @@ export function translateModules(
 			diagnostics: bag.items,
 		};
 	});
-	return { modules, diagnostics: modules.flatMap((m) => m.diagnostics) };
+	const support = resolved.standalone ? standaloneHelpers(used) : [];
+	return { modules, support, diagnostics: modules.flatMap((m) => m.diagnostics) };
 }
 
-/** Translates one module on its own (calls to other modules are then unresolved). */
+/**
+ * Translates one module on its own (calls to other modules are then unresolved), with the
+ * support files it needs (see {@link TranslateResult.support}).
+ */
 export function translateModule(
 	input: VbaModuleInput,
 	options: TranslateOptions = {},
-): TranslatedModule {
-	return translateModules([input], options).modules[0] as TranslatedModule;
+): TranslatedModule & Pick<TranslateResult, 'support'> {
+	const result = translateModules([input], options);
+	return { ...(result.modules[0] as TranslatedModule), support: result.support };
 }

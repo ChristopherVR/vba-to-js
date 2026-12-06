@@ -71,7 +71,8 @@ export class ModuleWriter {
 				if (
 					source === this.ctx.options.helpersModule ||
 					source.endsWith('/helpers') ||
-					source.endsWith('/helpers/index.ts')
+					source.endsWith('/helpers/index.ts') ||
+					/(^|\/)vba-helpers(\.js)?$/.test(source)
 				)
 					this.ctx.helpers.set(
 						local,

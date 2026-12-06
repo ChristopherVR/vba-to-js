@@ -3,3 +3,4 @@ dist/
 coverage/
 *.tgz
 scratch/
+src/standalone/*.generated.ts

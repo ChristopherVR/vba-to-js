@@ -1,4 +1,4 @@
-import { type Double, type Long, asLong, Debug, Err, vbDiv } from 'vba-to-js/helpers';
+import { type Double, type Long, asLong, Debug, Err, vbDiv } from './vba-helpers.js';
 
 // @vba Attribute VB_Name = "Errors"
 // @vba Option Explicit

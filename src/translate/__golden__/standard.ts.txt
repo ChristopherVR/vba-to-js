@@ -1,4 +1,4 @@
-import { type Long, Debug, IntDiv } from 'vba-to-js/helpers';
+import { type Long, Debug, IntDiv } from './vba-helpers.js';
 
 // @vba Attribute VB_Name = "Standard"
 // @vba Option Explicit

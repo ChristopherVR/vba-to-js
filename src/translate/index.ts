@@ -10,6 +10,7 @@
 export type { Diagnostic, DiagnosticCode, DiagnosticSeverity } from '../front/diagnostics';
 export type { VbaModuleInput } from '../front/project';
 export type { SourceMapV3 } from '../ts/sourcemap';
+export type { SupportFile } from '../standalone/helpers';
 export { OFFICE_HOST_GLOBALS, type TranslateOptions } from './options';
 export {
 	translateModule,

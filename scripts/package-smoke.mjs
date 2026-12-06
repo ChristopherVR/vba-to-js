@@ -77,11 +77,37 @@ try {
 			`const vba = reverseModule({ fileName: 'Module1.ts', source: ts.code });\n` +
 			`if (!vba.code.includes('Public Function Main() As Long') || vba.diagnostics.length > 0)\n` +
 			`  throw new Error('reverse: ' + vba.code + JSON.stringify(vba.diagnostics));\n` +
+			`if (!ts.support.some((f) => f.fileName === 'vba-helpers.js' && !/^import /m.test(f.code)))\n` +
+			`  throw new Error('no standalone helpers');\n` +
+			`const { compileToModule } = await import('${pkg.name}/compile');\n` +
+			`const { writeFileSync } = await import('node:fs');\n` +
+			`writeFileSync(process.argv[2], (await compileToModule({ modules })).code);\n` +
 			`console.log('ok', ${JSON.stringify(subpaths)}.join(' '), out[0].trim());\n`,
 	);
-	console.log(
-		execFileSync(process.execPath, ['smoke.mjs'], { cwd: work, encoding: 'utf8' }).trim(),
-	);
+	// A standalone module runs from a folder with no node_modules anywhere above it.
+	const bare = await mkdtemp(join(tmpdir(), 'vba-to-js-bare-'));
+	try {
+		const program = join(bare, 'program.mjs');
+		console.log(
+			execFileSync(process.execPath, ['smoke.mjs', program], {
+				cwd: work,
+				encoding: 'utf8',
+			}).trim(),
+		);
+		await writeFile(
+			join(bare, 'run.mjs'),
+			`import { createProgram } from './program.mjs';\n` +
+				`const out = [];\n` +
+				`const r = await createProgram({ session: { debug: { print: (l) => out.push(l) } } }).run('Main');\n` +
+				`if (r.status !== 'completed' || out[0] !== 'sum 55 ') throw new Error(JSON.stringify(r));\n` +
+				`console.log('ok standalone module');\n`,
+		);
+		console.log(
+			execFileSync(process.execPath, ['run.mjs'], { cwd: bare, encoding: 'utf8' }).trim(),
+		);
+	} finally {
+		await rm(bare, { recursive: true, force: true });
+	}
 	// The `vba-to-js` command the package's `bin` installs.
 	const bin = join(work, 'node_modules', pkg.name, pkg.bin['vba-to-js']);
 	const usage = execFileSync(process.execPath, [bin, 'help'], { encoding: 'utf8' });

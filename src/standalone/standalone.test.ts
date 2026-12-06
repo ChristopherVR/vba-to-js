@@ -1,0 +1,174 @@
+// Standalone output runs with nothing installed. A sample of the vba-interpreter conformance
+// corpus is translated (`translateModules`, standalone by default) and compiled
+// (`compileToModule`), written to a temporary folder with no node_modules above it, and run in a
+// Worker; the output must match what Excel gave. The translated TypeScript is turned into
+// JavaScript file by file (types stripped, imports untouched), so the files that run are the
+// files the translator wrote. Neither may import anything but each other.
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { Worker } from 'node:worker_threads';
+import { build } from 'tsdown';
+import { afterAll, describe, expect, it } from 'vitest';
+import { compileToModule } from '../compile/index';
+import known from '../translate/semantic-known.json';
+import {
+	corpusAvailable,
+	loadRunner,
+	type CorpusCase,
+	type CorpusExpected,
+} from '../translate/test-support/corpus';
+import { OFFICE_HOST_GLOBALS, translateModules } from '../translate/index';
+import { shake } from './shake';
+
+/** One case in this many of those the translator passes. */
+const EVERY = 8;
+
+const root = mkdtempSync(join(tmpdir(), 'vba-to-js-standalone-'));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+/** A bare or absolute import specifier: something the folder does not hold. */
+const FOREIGN_IMPORT =
+	/(?:^|\n)\s*(?:import|export)[^'"]*from\s*['"](?!\.\/)[^'"]*['"]|\bimport\(\s*['"](?!\.\/)/;
+
+/** Runs `script` (an ES module file) in a Worker and gives back what it posts. */
+function inWorker(script: string, data: unknown): Promise<CorpusExpected> {
+	return new Promise((resolve, reject) => {
+		const worker = new Worker(pathToFileURL(script), { workerData: data });
+		worker.once('message', (m: CorpusExpected) => {
+			void worker.terminate();
+			resolve(m);
+		});
+		worker.once('error', reject);
+	});
+}
+
+/** The worker that runs a translated case: the host object is set before the modules load. */
+const TRANSLATED_WORKER = `import { parentPort, workerData } from 'node:worker_threads';
+const output = [];
+globalThis.__vbaToJsHost = { ConformanceOutput: { Add: (s) => void output.push(String(s)) } };
+const helpers = await import('./vba-helpers.js');
+helpers.configureHelpers({ locale: workerData.locale });
+let result = null, error = null, ended = false;
+try {
+	const value = (await import('./Conformance.js')).Main();
+	if (workerData.isFunction) result = (await import('./Harness.js')).Show(value);
+} catch (e) {
+	if (e && e.reason === 'end') ended = true;
+	else if (e && typeof e.number === 'number') error = { number: e.number, description: e.description };
+	else error = { number: -1, description: String(e) };
+}
+parentPort.postMessage({ output, result, error, ended });
+`;
+
+/** The worker that runs a compiled module, with a sink built from the module's own host API. */
+const COMPILED_WORKER = `import { parentPort, workerData } from 'node:worker_threads';
+import { createProgram, hostClass, toStr, EMPTY } from './program.js';
+const output = [];
+const sink = hostClass({ name: 'ConformanceOutput', members: { Add: { call: (_, [s]) => (output.push(toStr(s)), EMPTY) } } });
+const program = createProgram({ globals: { ConformanceOutput: sink(null) }, session: { locale: workerData.locale } });
+const run = await program.run('Conformance.Main');
+let result = null;
+if (run.status === 'completed' && workerData.isFunction) {
+	const shown = await program.run('Harness.Show', [run.value ?? EMPTY]);
+	result = shown.ok && shown.value ? toStr(shown.value) : '<Show failed>';
+}
+const error = run.status === 'runtime' && run.error
+	? { number: run.error.number, description: run.error.description }
+	: !run.ok ? { number: -1, description: run.status + ': ' + (run.error?.description ?? run.message ?? '') } : null;
+parentPort.postMessage({ output, result, error, ended: run.status === 'end' });
+`;
+
+const HOST_SOURCE = 'export const host: any = (globalThis as any).__vbaToJsHost;\n';
+
+/** Writes a translated case and its JavaScript; returns the folder that runs. */
+async function writeTranslated(c: CorpusCase): Promise<string> {
+	const result = translateModules(c.modules, {
+		hostGlobals: [...OFFICE_HOST_GLOBALS, 'ConformanceOutput'],
+		sourceMap: false,
+	});
+	const src = join(root, c.name, 'ts');
+	const out = join(root, c.name, 'js');
+	mkdirSync(src, { recursive: true });
+	for (const f of [...result.modules, ...result.support])
+		writeFileSync(join(src, f.fileName), f.code);
+	writeFileSync(join(src, 'host.ts'), HOST_SOURCE);
+	await build({
+		config: false,
+		logLevel: 'error',
+		cwd: src,
+		entry: readdirSync(src)
+			.filter((f) => /\.(ts|js)$/.test(f) && !f.endsWith('.d.ts'))
+			.map((f) => join(src, f)),
+		unbundle: true,
+		outDir: out,
+		format: ['esm'],
+		platform: 'neutral',
+		target: 'es2022',
+		dts: false,
+		sourcemap: false,
+		treeshake: false,
+		outExtensions: () => ({ js: '.js' }),
+	});
+	writeFileSync(join(out, 'run.mjs'), TRANSLATED_WORKER);
+	return out;
+}
+
+describe.skipIf(!corpusAvailable)('standalone output', () => {
+	it('tree-shakes to the names asked for and what they reach', () => {
+		const source =
+			'const TABLE = new Map();\nfunction add(k) { TABLE.set(k, k); }\nfor (const k of [1]) TABLE.set(k, 0);\n' +
+			'function unused() { return 1; }\nfunction twice(x) { return add(x), x * 2; }\n' +
+			'export { twice as double, unused };\n';
+		const shaken = shake(source, ['double']);
+		expect(shaken).toContain('TABLE.set(k, 0)');
+		expect(shaken).not.toContain('unused');
+		expect(shaken).toContain('export { twice as double };');
+		expect(() => shake(source, ['missing'])).toThrow(/does not export missing/);
+	});
+
+	it(
+		'translated and compiled programs run in a Worker with nothing installed',
+		{ timeout: 600_000 },
+		async () => {
+			const runner = await loadRunner();
+			const cases = runner
+				.loadConformanceCases()
+				.filter((c) => c.expected && !(c.name in known))
+				.filter((_, i) => i % EVERY === 0);
+			const failures: string[] = [];
+			for (const c of cases) {
+				const data = { locale: runner.CAPTURE_LOCALE, isFunction: c.isFunction };
+				const expected = c.expected as CorpusExpected;
+
+				const translated = await writeTranslated(c);
+				for (const f of readdirSync(translated)) {
+					const text = readFileSync(join(translated, f), 'utf8');
+					if (f !== 'run.mjs' && FOREIGN_IMPORT.test(text))
+						failures.push(`${c.name}: ${f} imports a package`);
+				}
+				if (!runner.sameOutcome(expected, await inWorker(join(translated, 'run.mjs'), data)))
+					failures.push(`${c.name}: translated output differs`);
+
+				const compiled = await compileToModule({
+					modules: c.modules,
+					globals: { ConformanceOutput: {} as never },
+				});
+				const dir = join(root, c.name, 'compiled');
+				mkdirSync(dir, { recursive: true });
+				writeFileSync(join(dir, 'program.js'), compiled.code);
+				writeFileSync(join(dir, 'run.mjs'), COMPILED_WORKER);
+				if (FOREIGN_IMPORT.test(compiled.code))
+					failures.push(`${c.name}: program.js imports a package`);
+				if (!runner.sameOutcome(expected, await inWorker(join(dir, 'run.mjs'), data)))
+					failures.push(`${c.name}: compiled output differs`);
+			}
+			console.log(
+				`standalone: ${cases.length} corpus cases run translated and compiled in a Worker`,
+			);
+			expect(cases.length).toBeGreaterThan(10);
+			expect(failures).toEqual([]);
+		},
+	);
+});

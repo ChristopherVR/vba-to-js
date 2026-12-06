@@ -54,6 +54,10 @@
 			"types": "./dist/reverse.d.ts",
 			"import": "./dist/reverse.js"
 		},
+		"./host": {
+			"types": "./dist/host.d.ts",
+			"import": "./dist/host.js"
+		},
 		"./helpers": {
 			"types": "./dist/helpers.d.ts",
 			"import": "./dist/helpers.js"
@@ -65,9 +69,10 @@
 		"registry": "https://registry.npmjs.org/"
 	},
 	"scripts": {
-		"build": "node scripts/clean.mjs && tsdown --config-loader native",
-		"typecheck": "tsc -p tsconfig.json --noEmit",
-		"test": "vitest run",
+		"build": "node scripts/clean.mjs && node scripts/build-standalone.mjs && tsdown --config-loader native",
+		"generate": "node scripts/build-standalone.mjs",
+		"typecheck": "node scripts/build-standalone.mjs && tsc -p tsconfig.json --noEmit",
+		"test": "node scripts/build-standalone.mjs && vitest run",
 		"test:package": "node scripts/package-smoke.mjs",
 		"bench": "bun run bench/run.ts",
 		"fmt": "oxfmt src scripts bench",

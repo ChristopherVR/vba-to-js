@@ -1,14 +1,10 @@
-// Runs a parsed command line: reads the files, calls `translateModules` or `reverseModules` (a
-// folder is one project, so calls and types across its modules are known), writes the results
-// and prints every diagnostic as `file:line:column: severity code: message`.
-import { extname } from 'node:path';
+// Runs a parsed command line: reads the files, calls `translateModules`, `reverseModules` or
+// `compileToModule` (a folder is one project, so calls and types across its modules are known),
+// writes the results and prints every diagnostic as `file:line:column: severity code: message`.
+import { basename, extname } from 'node:path';
+import { compileToModule } from '../compile/index';
 import { reverseModules, type ReverseOptions, type TsModuleInput } from '../reverse/index';
-import {
-	translateModules,
-	type Diagnostic,
-	type TranslateOptions,
-	type VbaModuleInput,
-} from '../translate/index';
+import { translateModules, type TranslateOptions, type VbaModuleInput } from '../translate/index';
 import { USAGE, UsageError, parseArgs, type CliCommand } from './args';
 import { collectFiles, readText, vbaModuleName, writeText } from './files';
 
@@ -18,17 +14,31 @@ export interface CliOutput {
 	readonly stderr: (text: string) => void;
 }
 
-/** One output file. */
-interface Written {
-	readonly fileName: string;
+/** What a diagnostic printed by the CLI has (both diagnostic shapes fit). */
+interface Reported {
+	readonly severity: string;
 	readonly code: string;
+	readonly message: string;
+	readonly module: string;
+	readonly span: { readonly start: { readonly line: number; readonly column: number } };
+}
+
+/** What a command produced. */
+interface Result {
+	/** The main outputs: one per module (or the one program). */
+	readonly files: readonly { readonly fileName: string; readonly code: string }[];
+	/** Files written beside them when there is a folder to write to (vba-helpers.js). */
+	readonly support: readonly { readonly fileName: string; readonly code: string }[];
+	readonly diagnostics: readonly Reported[];
+	/** Whether the files are VBA, written in the ANSI code page. */
+	readonly ansi: boolean;
 }
 
 /**
- * Runs the CLI on `argv` (the arguments after the program name). Returns the exit code: 0 when
- * everything translated, 1 when a module has an error diagnostic, 2 for a bad command line.
+ * Runs the CLI on `argv` (the arguments after the program name). Resolves to the exit code: 0
+ * when everything translated, 1 when a module has an error diagnostic, 2 for a bad command line.
  */
-export function runCli(argv: readonly string[], output: CliOutput): number {
+export async function runCli(argv: readonly string[], output: CliOutput): Promise<number> {
 	let cmd: CliCommand;
 	try {
 		cmd = parseArgs(argv);
@@ -41,55 +51,79 @@ export function runCli(argv: readonly string[], output: CliOutput): number {
 		output.stdout(USAGE);
 		return 0;
 	}
-	const { files, diagnostics, ansi } = cmd.command === 'translate' ? translate(cmd) : reverse(cmd);
-	if (cmd.out === null && files.length !== 1) {
-		output.stderr(`${files.length} modules: give --out <dir> to write them\n`);
+	const result =
+		cmd.command === 'translate'
+			? translate(cmd)
+			: cmd.command === 'reverse'
+				? reverse(cmd)
+				: await compile(cmd);
+	if (cmd.out === null && result.files.length !== 1) {
+		output.stderr(`${result.files.length} modules: give --out <dir> to write them\n`);
 		return 2;
 	}
-	for (const d of diagnostics) {
+	for (const d of result.diagnostics) {
 		output.stderr(
 			`${d.module}:${d.span.start.line}:${d.span.start.column}: ${d.severity} ${d.code}: ${d.message}\n`,
 		);
 	}
-	for (const f of files) {
-		if (cmd.out === null) output.stdout(f.code);
-		else if (!writeText(cmd.out, f.fileName, f.code, ansi)) {
-			output.stderr(`${f.fileName}: written as UTF-8; the VBA editor reads ANSI\n`);
+	const out = cmd.out;
+	if (out === null) output.stdout(result.files[0]?.code ?? '');
+	else {
+		for (const f of [...result.files, ...result.support]) {
+			if (!writeText(out, f.fileName, f.code, result.ansi)) {
+				output.stderr(`${f.fileName}: written as UTF-8; the VBA editor reads ANSI\n`);
+			}
 		}
 	}
-	return diagnostics.some((d) => d.severity === 'error') ? 1 : 0;
+	return result.diagnostics.some((d) => d.severity === 'error') ? 1 : 0;
 }
 
-interface Result {
-	readonly files: readonly Written[];
-	readonly diagnostics: readonly Diagnostic[];
-	/** Whether the files are VBA, written in the ANSI code page. */
-	readonly ansi: boolean;
-}
-
-function translate(cmd: CliCommand): Result {
-	const inputs = collectFiles(cmd.inputs, ['.bas', '.cls']).map((path): VbaModuleInput => {
+/** The VBA modules under the command's inputs. */
+function vbaInputs(cmd: CliCommand): VbaModuleInput[] {
+	return collectFiles(cmd.inputs, ['.bas', '.cls']).map((path): VbaModuleInput => {
 		const source = readText(path);
 		const isClass =
 			extname(path).toLowerCase() === '.cls' || /^VERSION\s+[\d.]+\s+CLASS/im.test(source);
 		return { name: vbaModuleName(path, source), kind: isClass ? 'class' : 'standard', source };
 	});
+}
+
+function translate(cmd: CliCommand): Result {
+	// Written into a folder, the project is standalone (vba-helpers.js beside it); printed, a
+	// module imports vba-to-js/helpers, as there is nowhere to put the helpers.
+	const standalone = cmd.out !== null && !cmd.importHelpers && !cmd.helpers;
 	const options: TranslateOptions = {
 		sourceMap: false,
+		helpers: standalone ? 'standalone' : 'import',
 		...(cmd.helpers ? { helpersImport: cmd.helpers } : {}),
 		...(cmd.host ? { hostImport: cmd.host } : {}),
 		...(cmd.camelCase ? { naming: 'camelCase' as const } : {}),
 	};
-	const result = translateModules(inputs, options);
-	return { files: result.modules, diagnostics: result.diagnostics, ansi: false };
+	const result = translateModules(vbaInputs(cmd), options);
+	return {
+		files: result.modules,
+		support: result.support,
+		diagnostics: result.diagnostics,
+		ansi: false,
+	};
 }
 
 function reverse(cmd: CliCommand): Result {
 	const inputs = collectFiles(cmd.inputs, ['.ts']).map((path): TsModuleInput => ({
-		fileName: path.replace(/^.*[\\/]/, ''),
+		fileName: basename(path),
 		source: readText(path),
 	}));
 	const options: ReverseOptions = cmd.helpers ? { helpersModule: cmd.helpers } : {};
 	const result = reverseModules(inputs, options);
-	return { files: result.modules, diagnostics: result.diagnostics, ansi: true };
+	return { files: result.modules, support: [], diagnostics: result.diagnostics, ansi: true };
+}
+
+async function compile(cmd: CliCommand): Promise<Result> {
+	const compiled = await compileToModule({ modules: vbaInputs(cmd) });
+	return {
+		files: [{ fileName: 'program.js', code: compiled.code }],
+		support: [],
+		diagnostics: compiled.diagnostics,
+		ansi: false,
+	};
 }

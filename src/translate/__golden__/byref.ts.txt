@@ -1,4 +1,4 @@
-import { type Long, type Ref, Debug, newArray, ref, refItem } from 'vba-to-js/helpers';
+import { type Long, type Ref, Debug, newArray, ref, refItem } from './vba-helpers.js';
 
 // @vba Attribute VB_Name = "ByRefs"
 // @vba Option Explicit
