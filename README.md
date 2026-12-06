@@ -196,6 +196,27 @@ const sheet = hostClass<Map<string, string>>({
 compileProgram({ modules, globals: { Sheet1: sheet(new Map()) } });
 ```
 
+A program reaches files, `Environ` and the clock only through the platform its session is
+given; without one, file statements raise error 445. `vba-to-js/node` and `vba-to-js/browser`
+build platforms that grant only what their options say:
+
+```ts
+import { nodePlatform } from 'vba-to-js/node';
+import { browserPlatform, MemoryFileSystem } from 'vba-to-js/browser';
+
+// Node: the program's files are one folder, read-only unless `write` is set.
+compileProgram({ modules, session: { platform: nodePlatform({ root: './data', write: true }) } });
+
+// Any engine: an in-memory file system the page can read back.
+const files = new MemoryFileSystem({ files: { 'in.csv': 'a,1\r\n' } });
+compileProgram({ modules, session: { platform: browserPlatform({ files }) } });
+```
+
+A written-out module exports `browserPlatform` and `MemoryFileSystem` too, so it runs files with
+nothing installed. Translated code calls the file functions (`Dir`, `Kill`, `FileLen`, ...) over
+the platform given to `configureHelpers`, which must answer synchronously (a `MemoryFileSystem`);
+file statements (`Open`, `Print #`, ...) are not translated.
+
 Generated code is audited and evaluated in one place only, with nothing but the runtime object in
 scope, and carries step, time and call-depth checks. It still runs in the host's realm: a host
 that runs untrusted documents should run the program in a Worker (see
@@ -208,9 +229,11 @@ that runs untrusted documents should run the program in a Worker (see
 | `vba-to-js/translate` | `translateModules`, `translateModule`: VBA to TypeScript                      |
 | `vba-to-js/reverse`   | `reverseModules`, `reverseModule`: TypeScript to VBA                          |
 | `vba-to-js/compile`   | `compileProgram`, `compileToModule`, `compileToSource`: run VBA               |
-| `vba-to-js/host`      | `hostClass`, value functions and the program and result types, for hosts      |
+| `vba-to-js/host`      | `hostClass`, value functions and the program, result and platform types       |
+| `vba-to-js/browser`   | `browserPlatform`, `MemoryFileSystem`, `OpfsFileSystem`: files in any engine  |
+| `vba-to-js/node`      | `nodePlatform`, `NodeFileSystem`: a folder of the machine, under Node         |
 | `vba-to-js/helpers`   | The helpers translated code imports, when translated with `helpers: 'import'` |
-| `vba-to-js`           | Everything but the helpers                                                    |
+| `vba-to-js`           | Everything but the helpers and the platforms                                  |
 
 The `vba-to-js` command (`translate`, `reverse`, `compile`; `vba-to-js help` for the options) is
 installed with the package.

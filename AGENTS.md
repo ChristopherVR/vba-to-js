@@ -13,7 +13,8 @@ Guidance for coding agents working in this repository. `CLAUDE.md` only imports 
   `src/helpers` the small library translated code uses.
 
 Users never install or import vba-interpreter: it is bundled into standalone output at build time
-(`scripts/build-standalone.mjs`), and the host API is re-exported from `vba-to-js/host`. Read
+(`scripts/build-standalone.mjs`), the host API is re-exported from `vba-to-js/host` and the
+platforms from `vba-to-js/browser` and `vba-to-js/node` (only the latter may touch `node:`). Read
 [docs/architecture.md](docs/architecture.md) before changing anything: it lists the layers, the
 main classes and where to add a statement; [docs/translation.md](docs/translation.md) covers the
 translator.
@@ -27,9 +28,11 @@ translator.
 - Layers depend one way only (`src/layers.test.ts` enforces it). In the compiler
   (`src/compile/`): `abi`, `ir` <- `rt`, `lower`, `emit` <- `load` <- `run` <- `pipeline` <-
   `index.ts`. The translator: `bridge` <- `front`, `helpers`; `ts`, `standalone` <- `translate`;
-  `bridge`, `front` <- `reverse`; `cli` on top. Value operations of `vba-interpreter/runtime` are
-  called only from the `rt` glue. Name resolution, typing and diagnostics come from
-  `vba-interpreter/semantic`; never build a parallel resolver here. Never import the interpreter.
+  `bridge`, `front` <- `reverse`; `cli` on top. `host`, `browser` and `node` re-export the
+  interpreter's host API and platforms; `run` and `helpers` may import `browser`, nothing
+  imports `node`. Value operations of `vba-interpreter/runtime` are called only from the `rt`
+  glue. Name resolution, typing and diagnostics come from `vba-interpreter/semantic`; never build
+  a parallel resolver here. Never import the interpreter.
 - Generated code is evaluated only by `SandboxLoader`, after `SandboxValidator` has checked that it
   references nothing but the injected runtime object and its own declared names. Never evaluate
   text any other way, never add a global identifier to the emitter, and never let a VBA name reach
@@ -54,7 +57,7 @@ bun run generate       # rebuild src/standalone/*.generated.ts (typecheck, test 
 # under Node: bun build bench/run.ts --target node --outfile scratch/bench.mjs, then node it
 ```
 
-The manifest depends on `vba-interpreter@^0.1.1` from npm. Never commit a `file:` or `link:`
+The manifest depends on `vba-interpreter@^0.2.0` from npm. Never commit a `file:` or `link:`
 range. To work against an unreleased interpreter, `node scripts/link-interpreter.mjs [dir]
 --build [--pull]` links a checkout (default `../vba-to-js-deps/vba-interpreter`) with one
 `bun install --no-save` and restores package.json; `bun install --force` goes back. Set

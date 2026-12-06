@@ -79,33 +79,38 @@ VBA text --lang--> AST --semantic--> BoundProgram --lower--> IR --emit--> JS tex
 One-way, enforced by `src/layers.test.ts` (which also rejects run-time import cycles and checks
 that `@babel/types` is imported for types only). The compiler lives in `src/compile/`:
 
-| Layer      | Imports                        | Holds                                                                                                                                                    |
-| ---------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `abi`      | -                              | What generated code and the runtime agree on: the facade member list (`RT_MEMBERS`), allowed properties, signature strings, library keys, the line table |
-| `ir`       | -                              | The IR node types and builders                                                                                                                           |
-| `rt`       | `abi`                          | The runtime facade `$`: thin glue over `vba-interpreter/runtime`                                                                                         |
-| `lower`    | `abi`, `ir`                    | Bound model to IR                                                                                                                                        |
-| `emit`     | `abi`, `ir`                    | IR to text, with the allow-lists                                                                                                                         |
-| `load`     | `abi`, `ir`, `emit`, `rt`      | Validation, evaluation, `CompiledProgram`                                                                                                                |
-| `run`      | `abi`, `load`, `rt`, `host`    | `instantiate`: a runnable program from prepared data and a body; the entry `RUNNER_JS` is bundled from                                                   |
-| `pipeline` | all of the above, `standalone` | `compileProgram`, `compileToModule`, `compileToSource`                                                                                                   |
+| Layer      | Imports                                | Holds                                                                                                                                                    |
+| ---------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `abi`      | -                                      | What generated code and the runtime agree on: the facade member list (`RT_MEMBERS`), allowed properties, signature strings, library keys, the line table |
+| `ir`       | -                                      | The IR node types and builders                                                                                                                           |
+| `rt`       | `abi`                                  | The runtime facade `$` (`facade.ts`) and the services behind it: thin glue over `vba-interpreter/runtime`                                                |
+| `lower`    | `abi`, `ir`                            | Bound model to IR                                                                                                                                        |
+| `emit`     | `abi`, `ir`                            | IR to text, with the allow-lists                                                                                                                         |
+| `load`     | `abi`, `ir`, `emit`, `rt`              | Validation, evaluation, `CompiledProgram`                                                                                                                |
+| `run`      | `abi`, `load`, `rt`, `host`, `browser` | `instantiate`: a runnable program from prepared data and a body; the entry `RUNNER_JS` is bundled from (with the host API and the browser platforms)     |
+| `pipeline` | all of the above, `standalone`         | `compileProgram`, `compileToModule`, `compileToSource`                                                                                                   |
 
 The translator and what the package shares, in `src/`:
 
-| Layer        | Imports                               | Holds                                                                                                    |
-| ------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `bridge`     | -                                     | The tables both directions read: VBA type spellings, helper and library names                            |
-| `helpers`    | `bridge`                              | `vba-to-js/helpers`: thin wrappers over `vba-interpreter/runtime` that translated code calls             |
-| `host`       | -                                     | `vba-to-js/host`: the host API re-exported from the runtime (`hostClass`, values, program types)         |
-| `front`      | `bridge`                              | The project: bound modules plus comments and blank lines, and the diagnostics type                       |
-| `ts`         | -                                     | A small TypeScript AST and its printer, with source maps                                                 |
-| `standalone` | -                                     | The generated bundles and the tree-shaker over them                                                      |
-| `translate`  | `bridge`, `front`, `ts`, `standalone` | VBA to TypeScript: `ModuleTranslator`, the statement and expression translators, the control-flow shapes |
-| `reverse`    | `bridge`, `front`                     | TypeScript to VBA: Babel AST to VBA text, with the type inference the choices need                       |
-| `cli`        | `compile`, `translate`, `reverse`     | The `vba-to-js` command                                                                                  |
+| Layer        | Imports                               | Holds                                                                                                         |
+| ------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `bridge`     | -                                     | The tables both directions read: VBA type spellings, helper and library names                                 |
+| `helpers`    | `bridge`, `browser`                   | `vba-to-js/helpers`: thin wrappers over `vba-interpreter/runtime` that translated code calls                  |
+| `host`       | -                                     | `vba-to-js/host`: the host API re-exported from the runtime (`hostClass`, values, program and platform types) |
+| `browser`    | -                                     | `vba-to-js/browser`: `browserPlatform`, `MemoryFileSystem`, `OpfsFileSystem` (any engine)                     |
+| `node`       | -                                     | `vba-to-js/node`: `nodePlatform`, `NodeFileSystem`; imports `node:fs`, so no other layer imports it           |
+| `front`      | `bridge`                              | The project: bound modules plus comments and blank lines, and the diagnostics type                            |
+| `ts`         | -                                     | A small TypeScript AST and its printer, with source maps                                                      |
+| `standalone` | -                                     | The generated bundles and the tree-shaker over them                                                           |
+| `translate`  | `bridge`, `front`, `ts`, `standalone` | VBA to TypeScript: `ModuleTranslator`, the statement and expression translators, the control-flow shapes      |
+| `reverse`    | `bridge`, `front`                     | TypeScript to VBA: Babel AST to VBA text, with the type inference the choices need                            |
+| `cli`        | `compile`, `translate`, `reverse`     | The `vba-to-js` command                                                                                       |
 
 `rt` and `helpers` are the only places that call `vba-interpreter/runtime` value operations. When
 the runtime's API changes, the glue changes and neither generated nor translated code does.
+`browser` and `node` only re-export the interpreter's platforms, so users never import
+vba-interpreter; nothing but the `node` entry reaches `node:fs`, so the other entries and every
+standalone bundle stay usable in a browser.
 
 ## The translator
 
@@ -148,11 +153,15 @@ plain store. `// @vba` comments (`CommentCursor`) come back as the VBA lines the
 - `lower/limits.ts` `LimitInstrumenter`: on entry `const $g = $c.g` (the run's guard) and
   `$g.enter()` (call depth); `$g.step()` at entry and every loop back-edge; depth restored at
   every exit.
-- `rt/runtime.ts` `RuntimeServices` and `createFacade`: the frozen `$` object; `rt/classes.ts`
-  `CompiledClass` and `ClassInstance` (a `VbaObject`), `rt/guard.ts` `RunSlot` (the current
-  run's shared `LimitGuard`, the line index, `park`), `rt/registry.ts` `ProgramRegistry`.
-- `load/program.ts` `CompiledProgram`: runs, events, `reset`, the run queue, and results through
-  the shared outcome mapping (`vba-interpreter/exec`).
+- `rt/runtime.ts` `RuntimeServices` and `rt/facade.ts` `createFacade`: the frozen `$` object;
+  `rt/classes.ts` `CompiledClass` and `ClassInstance` (a `VbaObject`), `rt/guard.ts` `RunSlot`
+  (the current run's shared `LimitGuard`, the line index, `park`; it is also the session's work
+  meter), `rt/registry.ts` `ProgramRegistry`, `rt/files.ts` `FileStatements` (the file
+  statements over the session's platform), `rt/platform.ts` `adoptPlatform`, `rt/entry.ts`
+  `CallEntry` (how a host's call into a program object reaches the scheduler).
+- `load/program.ts` `CompiledProgram`: runs, events, `reset` and `dispose`, over
+  `load/scheduler.ts` `RunScheduler` (the run queue, host callbacks, how a run ends), with
+  results through the shared outcome mapping (`vba-interpreter/exec`).
 
 ## Representations and calling convention
 
@@ -196,6 +205,31 @@ when the host answers synchronously. Members of class-typed variables bind early
 sync when the member is), except for classes used as interfaces. In the conformance corpus 1416
 of 1613 generated functions are async: the harness's `Out` takes a Variant and prints it, which
 may call a default member, so everything that prints is async.
+
+## Files and the platform
+
+What a program's file statements, file functions (`Dir`, `Kill`, `FileLen`, ...), `Environ`, the
+clock and `CreateObject` reach is the session's platform (`session.platform`, from
+`vba-to-js/browser` or `vba-to-js/node`, or the host's own); without one, file work raises 445,
+as in the interpreter. `lower/stmt/files.ts` `FileLowerer` lowers `Open`, `Close`, `Print #`,
+`Write #`, `Input #`, `Line Input #`, `Get`, `Put`, `Seek`, `Lock`, `Unlock`, `Width #` and `Name`
+to the `$.f*` glue (`rt/files.ts`), which calls the runtime's shared file functions; what a value
+cannot tell (a Variant target, a `String * n` length, how `Input #` types a field) comes from the
+declared type through `inputKindOf` and `recordShapeOf` of `vba-interpreter/exec`, as in the
+interpreter. The other file statements (`Kill`, `MkDir`, `FileCopy`, `Reset`, ...) are library
+functions with the `session` convention. `Open`, `Close` and `Name` may wait on the platform, so
+their procedures are async; `Input #`, `Line Input #` and `Get` write their targets, so a ByRef
+parameter they fill keeps its `Ref`.
+
+`RunScheduler` ends every run and every host callback as the interpreter does: objects due for
+Class_Terminate are collected, the files still open are written back (`files.flush()`), and file
+work the run left waiting stops (`files.endWork()`). A run ended by `End` closes every file
+(`reset`) and the result waits for that closing; a failed run's closing writes are settled, never
+reported. `dispose` stops file work and writes back what is open. The run slot is the session's
+work meter, so a long RegExp search or file operation sees the time limit and cancel.
+`adoptPlatform` wraps the platform's file system and `GetObject`, so a refusal raised by another
+copy of the runtime (a `vba-to-js/node` platform given to a standalone module, which carries its
+own) keeps its VBA number instead of becoming 51.
 
 ## Control flow
 
@@ -270,8 +304,12 @@ running 100k Class_Terminate calls.
   `maxMillis` and cancellation end the run with status `limit` or `cancel`, never trappable. An
   async procedure that has computed for `yieldMillis` yields once to the event loop. Allocations
   and string lengths go through the runtime's limits.
-- Runs are serialised: a call into the program made while a run computes (a host member calling
-  back synchronously) joins it; one made while the run waits on its host queues behind it.
+- Runs are serialised: a `run` made while a run computes (a host member calling back
+  synchronously) joins it; one made while the run waits on its host queues behind it. A host's
+  call into a program object (a class member, a WithEvents handler) joins any run in progress,
+  since a compiled run also awaits its own async procedures and the runtime calls back from those
+  continuations; outside a run it runs as a callback of its own, ended like a run, and a failure
+  reaches the host as a `VbaCallbackFailure`.
 
 ## Where to add things
 
@@ -287,8 +325,8 @@ running 100k Class_Terminate calls.
 
 ## Known gaps
 
-`src/compile/pipeline/conformance-known.json` lists the corpus cases that fail (none: 183 of 183 pass);
-the list may only shrink. File I/O statements raise 445.
+`src/compile/pipeline/conformance-known.json` lists the corpus cases that fail (none: 241 of 241
+pass, the corpus of vba-interpreter 0.2.0); the list may only shrink.
 
 Order of evaluation follows Office: a store into a declared array or an early-bound Property Let
 evaluates the right side before the indexes; a Variant holding an array and a late-bound Let
