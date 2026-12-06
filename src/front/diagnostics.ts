@@ -11,7 +11,8 @@ export type DiagnosticSeverity = 'error' | 'warning' | 'info';
  * What a diagnostic is about:
  * - `parse` and `semantic`: the source does not compile (from vba-interpreter or the TS parser);
  * - `unsupported`: a construct with no translation; the output raises error 445 there;
- * - `unstructured`: control flow (GoTo, GoSub, Resume) translated to a state machine or not at all;
+ * - `unstructured`: control flow (GoTo, GoSub, Resume) that no structured form or state machine
+ *   can express (a state machine itself is exact and gets none);
  * - `semantics`: translated, but TypeScript behaves differently in a corner VBA defines;
  * - `subset`: TypeScript outside the subset the reverse translator reads;
  * - `name`: a module or member name the output cannot hold as written (the module is skipped, or

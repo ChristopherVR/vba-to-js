@@ -94,14 +94,14 @@ The translator and what the package shares, in `src/`:
 
 | Layer        | Imports                               | Holds                                                                                                         |
 | ------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `bridge`     | -                                     | The tables both directions read: VBA type spellings, helper and library names                                 |
+| `bridge`     | -                                     | The tables both directions read: VBA type spellings, helper and library names, the name gates                 |
 | `helpers`    | `bridge`, `browser`                   | `vba-to-js/helpers`: thin wrappers over `vba-interpreter/runtime` that translated code calls                  |
 | `host`       | -                                     | `vba-to-js/host`: the host API re-exported from the runtime (`hostClass`, values, program and platform types) |
 | `browser`    | -                                     | `vba-to-js/browser`: `browserPlatform`, `MemoryFileSystem`, `OpfsFileSystem` (any engine)                     |
 | `node`       | -                                     | `vba-to-js/node`: `nodePlatform`, `NodeFileSystem`; imports `node:fs`, so no other layer imports it           |
 | `front`      | `bridge`                              | The project: bound modules plus comments and blank lines, and the diagnostics type                            |
-| `ts`         | -                                     | A small TypeScript AST and its printer, with source maps                                                      |
-| `standalone` | -                                     | The generated bundles and the tree-shaker over them                                                           |
+| `ts`         | `bridge`                              | A small TypeScript AST and its printer, with source maps and the output gate                                  |
+| `standalone` | -                                     | The generated bundles and the tree-shakers over them (JavaScript and declarations)                            |
 | `translate`  | `bridge`, `front`, `ts`, `standalone` | VBA to TypeScript: `ModuleTranslator`, the statement and expression translators, the control-flow shapes      |
 | `reverse`    | `bridge`, `front`                     | TypeScript to VBA: Babel AST to VBA text, with the type inference the choices need                            |
 | `cli`        | `compile`, `translate`, `reverse`     | The `vba-to-js` command                                                                                       |
@@ -122,6 +122,14 @@ which procedures need a state machine, which classes are interfaces. `ImportSet`
 helpers, other modules and the host object a module uses. Every construct either translates or
 adds a diagnostic with its VBA span (`front/diagnostics.ts`); see
 [translation.md](translation.md) for the shapes and the gaps.
+
+Nothing reaches the output unchecked. `TsPrinter` writes every name, type, literal and comment
+through `ts/gate.ts`: names through `tsBinding` (`bridge/identifiers.ts`, which escapes a name
+that is not an identifier reversibly), types through a small type grammar (`ts/type-text.ts`),
+comments one `//` per line; `CodeWriter` refuses a line holding a line break. The reverse writes
+every VBA name through `vbaName` (`bridge/vba-names.ts`). The gates are the one place to look
+when asking whether text from an input can become code in an output
+([translation.md](translation.md#safety)).
 
 `reverse/program.ts` parses every file with `@babel/parser` (TypeScript plugin, error recovery),
 builds `ProgramInfo` (modules, classes, records, enums and their member types), then writes each

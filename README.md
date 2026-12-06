@@ -18,6 +18,8 @@ or a Worker) with nothing installed.
 npx vba-to-js translate macros/ --out ts/       # one .ts per module, plus vba-helpers.js
 npx vba-to-js reverse ts/ --out vba/            # back to .bas and .cls
 npx vba-to-js compile macros/ --out build/      # build/program.js, standalone
+npx vba-to-js compile macros/ --out build/ --global Application --global Sheet1
+                                                # host objects the program names
 ```
 
 ## Translate: VBA to TypeScript and back
@@ -217,10 +219,22 @@ nothing installed. Translated code calls the file functions (`Dir`, `Kill`, `Fil
 the platform given to `configureHelpers`, which must answer synchronously (a `MemoryFileSystem`);
 file statements (`Open`, `Print #`, ...) are not translated.
 
-Generated code is audited and evaluated in one place only, with nothing but the runtime object in
-scope, and carries step, time and call-depth checks. It still runs in the host's realm: a host
-that runs untrusted documents should run the program in a Worker (see
+What the compiler checks, and what it does not: the generated JavaScript is parsed again (acorn)
+and accepted only when every node, identifier and property is one the emitter writes; it is
+evaluated in one place, with nothing but the runtime object in scope, and carries step, time and
+call-depth checks. That makes a macro unable to name a global or reach `Function` through the
+code it was compiled to. It is not an isolation boundary: the program runs in the host's realm,
+reaches whatever host objects you pass, and a defect in the compiler or the check would run with
+your page's or process's rights. A host that runs untrusted documents should run the program in a
+Worker or a separate process with only the host objects it needs (see
 [docs/architecture.md](docs/architecture.md)).
+
+Translated TypeScript has no such check at all. It is ordinary JavaScript that runs with the
+rights of whatever runs it: translating a macro you do not trust and running the result is
+running untrusted code. The translator makes sure the VBA's text cannot turn into code by itself
+(comments, names and strings only ever land as comments, escaped identifiers and quoted strings;
+see [docs/translation.md](docs/translation.md#safety)), but the program it writes does what the
+macro does. To run untrusted macros, compile them.
 
 ## Entry points
 

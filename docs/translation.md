@@ -12,7 +12,8 @@ Each module becomes one `.ts` file. VBA semantics JavaScript lacks (Variant arit
 the helpers, thin wrappers over the same runtime the compiler uses.
 
 - `helpers: 'standalone'` (the default): the result's `support` holds `vba-helpers.js`, the part
-  of the helpers the project uses (tree-shaken, with `configureHelpers`), and `vba-helpers.d.ts`.
+  of the helpers the project uses (tree-shaken, with `configureHelpers`), and `vba-helpers.d.ts`,
+  the declarations of that same part and the type aliases the project imports.
   Modules import `./vba-helpers.js`, `./host.js` and `./Other.js`, so the project runs in any
   ES2022 engine once compiled, with nothing installed. Regenerate the helpers with the project.
 - `helpers: 'import'` (or `helpersImport`): modules import `vba-to-js/helpers`; the project then
@@ -79,10 +80,12 @@ locals are hoisted next to their procedure as `Proc_name` (a module `let` or a c
   label it resumes to) becomes `try { ... } catch (e) { Err.capture(e); handler; Err.Clear(); }`.
 - `On Error Resume Next` wraps each following statement in its own `try`/`catch`.
 - `GoTo`, `GoSub`/`Return`, `On ... GoTo`, `Resume` and handlers that do not fit the `try` shape
-  become a readable state machine (`let state = 'start'; machine: for (;;) switch (state)`), with
-  a diagnostic. `Resume` and `Resume Next` that must return to the statement that failed have no
-  translation (the state machine does not track statements one by one): a diagnostic, and the
-  code raises error 445 there. Nothing is translated silently wrong.
+  become a readable state machine (`let state = 'start'; machine: for (;;) switch (state)`). That
+  is an exact translation, so it carries no diagnostic. A jump the state machine cannot express
+  (into a block, `GoSub` inside a block) and `Resume` or `Resume Next` that must return to the
+  statement that failed (the state machine does not track statements one by one) get an
+  `unstructured` error diagnostic, and the code raises error 445 there. Nothing is translated
+  silently wrong.
 
 ## What does not translate, and why
 
@@ -99,6 +102,49 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Integer overflow** without `overflowChecks`; Null propagating through `And` and `Or`;
   `Option Base 1` for `Array()`.
 - **Empty and Missing** are both `undefined`, so `IsMissing` of a passed Empty Variant is True.
+- **File statements** (`Open`, `Print #`, `Line Input #`, ...): a diagnostic. The file functions
+  (`Dir`, `Kill`, `FileLen`, ...) translate, over the platform given to `configureHelpers`, which
+  must answer synchronously (a `MemoryFileSystem`).
+
+Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that
+declares an `Enum` (TypeScript `enum` needs a transform): use `--experimental-transform-types`, a
+bundler or `tsc`.
+
+## Safety
+
+Translated code is ordinary JavaScript: it has no sandbox and no capability boundary, and runs
+with the rights of whatever runs it. Translating a macro you do not trust and running the result
+is running untrusted code; to run untrusted macros, use the compiler (`vba-to-js/compile`), and
+see the README for what even that does not isolate.
+
+What the translator guarantees is that text from the VBA source cannot become code on its own:
+
+- every comment is written one `//` per line (a VBA comment continued with ` _` spans several),
+  and U+2028 and U+2029 are written as `\u2028` and `\u2029`; `// @vba` kept lines likewise;
+- every name is an identifier: a reserved word gets a `_` suffix (`class_`), and a bracketed name
+  that is not an identifier is escaped reversibly, `[a b]` as `$$a$20$b` (each other character as
+  its code point in hex between dollars); the reverse decodes it. Property names that are not
+  identifiers are quoted (`'a b': Long`), and `__proto__` and `constructor` become computed keys;
+- types are checked against a small type grammar, literals against the literal forms, and import
+  paths are quoted; a line holding a line break is refused, and a module the printer refuses
+  becomes a file that says so, with a `name` error;
+- a module whose name is not a VBA identifier (a letter, then letters, digits or `_`), or repeats
+  another, is not translated (a `name` error), since the name becomes a file name and an import;
+- member names of JavaScript's own machinery (`constructor`, `__proto__`, `prototype`, `call`,
+  `toString`, ...) are read and written only through `vbMember` and `vbSetMember`, which allow an
+  own data property of the object and raise error 438 otherwise; the late-bound helpers never look
+  past an object's own class.
+
+The reverse applies the same rule to VBA: names are bracketed when VBA would read them as a
+keyword (`[End]`, `[Rem]`) or they hold other characters, characters a bracket cannot hold (`]`,
+line breaks) are replaced with a `name` error, a comment ending in ` _` is followed by a bare `'`
+line so it cannot swallow the next statement, and a module name must be a VBA identifier. Two
+things are written verbatim, by design: `// @vba` pragma lines and the text of `notTranslated(...)`
+calls are VBA the translator kept, and the reverse writes them back as they are. Reverse only
+TypeScript you would trust as VBA.
+
+The CLI writes only plain file names directly inside `--out` (never a path, `..` or a Windows
+device name such as `NUL`), and shows control characters in diagnostics as `?`.
 
 ## Reverse: TypeScript to VBA
 
