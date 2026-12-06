@@ -3,7 +3,7 @@
 // omitted, named arguments as a `NamedArgs` map).
 import type { Argument, Expression } from 'vba-interpreter/lang';
 import type { BoundArgument, BoundProcedure, CallSite, ParamSymbol } from 'vba-interpreter/semantic';
-import { array, lit, prop, rt, rtCall } from '../../ir/build';
+import { array, lit, prop, rt, rtCall, seq } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import type { Lowering } from '../lowering';
 
@@ -48,7 +48,9 @@ export class ArgumentLowerer {
 		if (e.kind === 'Name' || e.kind === 'MemberAccess') {
 			const b = this.L.ctx.bound.binding(e);
 			const isNew = (b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.isNew;
-			const place = b && !isNew ? names.place(b) : null;
+			const place = b ? names.place(b) : null;
+			// An `As New` variable gets its object before it is referenced.
+			if (place && isNew) return seq(this.L.value(e), place.ref());
 			if (place) return place.ref();
 			if (b?.kind === 'udtField' && e.kind === 'MemberAccess') {
 				return rtCall('fieldRef', prop(names.object(e), 'v'), lit(b.field.name));
@@ -65,8 +67,6 @@ export class ArgumentLowerer {
 		if (e.kind === 'Name' || e.kind === 'MemberAccess') {
 			const b = this.L.ctx.bound.binding(e);
 			if (!b) return false;
-			// An `As New` variable is read (creating its object), not referenced.
-			if ((b.kind === 'variable' || b.kind === 'implicit') && b.symbol.isNew) return false;
 			return b.kind === 'udtField' || this.L.exprs.names.place(b) !== null;
 		}
 		return e.kind === 'CallOrIndex' && this.L.ctx.bound.invocation(e)?.kind === 'index';

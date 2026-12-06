@@ -84,13 +84,15 @@ export class OperatorLowerer {
 
 	/** `a op b` for a comparison operator on already lowered operands (Select Case uses it). */
 	relation(op: '=' | '<>' | '<' | '>' | '<=' | '>=', a: Lowered, b: Lowered): Lowered {
-		return this.compare(COMPARE[op] as BinaryOp, a, b) ?? this.genericRelation(op, a, b);
+		return this.compare(COMPARE[op] as BinaryOp, a, b) ?? this.genericRelation(op, a, b, !isVariant(a.type));
 	}
 
-	private genericRelation(op: BinaryOperator, a: Lowered, b: Lowered): Lowered {
+	/** `typed`: compare as declared types (a Select Case on a Variant compares as Variants). */
+	private genericRelation(op: BinaryOperator, a: Lowered, b: Lowered, typed?: boolean): Lowered {
 		const text = this.L.ctx.module.options.compareText ? 1 : 0;
-		const typed = !isVariant(a.type) || !isVariant(b.type) ? 2 : 0;
-		const v = rtCall(GENERIC[op], this.L.coerce.toValue(a), this.L.coerce.toValue(b), lit(text | typed));
+		const isTyped = typed ?? (!isVariant(a.type) || !isVariant(b.type));
+		const typedBit = isTyped ? 2 : 0;
+		const v = rtCall(GENERIC[op], this.L.coerce.toValue(a), this.L.coerce.toValue(b), lit(text | typedBit));
 		return value(v, BOOLEAN);
 	}
 

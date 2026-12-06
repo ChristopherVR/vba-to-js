@@ -203,7 +203,7 @@ export function instanceOf(v: Value): ClassInstance {
  */
 export function typeIs(v: Value, name: string): boolean {
 	if (v.vt !== 9) throw new VbaRuntimeError(424);
-	if (v.v === null) return false;
+	if (v.v === null) throw new VbaRuntimeError(91);
 	const want = (name.split('.').pop() ?? name).toLowerCase();
 	if (want === 'object') return true;
 	const o = v.v;

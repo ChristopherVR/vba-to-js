@@ -244,6 +244,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		midSet: strs.midSet,
 		lset: strs.lset,
 		rset: strs.rset,
+		nuls: (n: number): Value => vStr(String.fromCharCode(0).repeat(Math.max(0, n))),
 		setv: (v: Value): Value => {
 			if (v.vt !== 9) throw new VbaRuntimeError(424);
 			return v;

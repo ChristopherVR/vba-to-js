@@ -143,7 +143,11 @@ export class CallLowerer {
 		const arg = (i: number): Expression | null => site.params[i]?.expression ?? null;
 		switch (entry.name.toLowerCase()) {
 			case 'array':
-				return rtCall('arrOf', array(site.rest.map((e) => this.L.value(e))), lit(0));
+				return rtCall(
+					'arrOf',
+					array(site.rest.map((e) => this.L.value(e))),
+					lit(this.L.ctx.module.options.base),
+				);
 			case 'lbound':
 			case 'ubound': {
 				const a = arg(0);

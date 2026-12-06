@@ -38,7 +38,7 @@ export class InitialValues {
 				return rtCall('vArr', this.array(t.element, null));
 			case 'scalar':
 				if (t.fixedLength) {
-					return rtCall('vStr', rtCall('fixLen', lit(''), this.L.raw(t.fixedLength, 3)));
+					return rtCall('nuls', this.L.raw(t.fixedLength, 3));
 				}
 				if (t.vt === 2 || t.vt === 3 || t.vt === 5) return rtCall(BOX[t.vt] as string, lit(0));
 				if (t.vt === 8) return rt('ES');

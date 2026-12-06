@@ -176,7 +176,8 @@ export class ControlFlowLowerer {
 	}
 
 	private resume(ins: Extract<Instr, { k: 'resume' }>, i: number): JsStmt[] {
-		const leave = [this.at(i), exprStmt(rtCall('resume', ON_ERROR))];
+		// Resuming clears Err and Erl.
+		const leave = [this.at(i), exprStmt(rtCall('resume', ON_ERROR)), exprStmt(assign(ERL, lit(0)))];
 		switch (ins.mode) {
 			case 'retry':
 				return [...leave, ...this.goto(FAILED)];
