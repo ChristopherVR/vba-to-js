@@ -6,6 +6,8 @@ export interface BenchCase {
 	readonly name: string;
 	readonly source: string;
 	readonly globals?: Record<string, VbaObject>;
+	/** Class modules compiled with `Module1`. */
+	readonly classes?: readonly { readonly name: string; readonly source: string }[];
 }
 
 const sync = hostClass<null>({ name: 'Host', members: { Id: { get: (_s, a) => a[0] as Value } } })(
@@ -42,4 +44,31 @@ export const CASES: readonly BenchCase[] = [
 	},
 	{ name: 'host member calls (sync host, 100k)', source: HOST_LOOP, globals: { Host: sync } },
 	{ name: 'host member calls (async host, 100k)', source: HOST_LOOP, globals: { Host: async } },
+];
+
+/** A class whose Terminate turns lifetimes on for the whole program (it never runs below). */
+const TERMINATOR = {
+	name: 'Tracked',
+	source: 'Public N As Long\nPrivate Sub Class_Terminate()\n  N = 0\nEnd Sub\n',
+};
+const PLAIN = { name: 'Tracked', source: 'Public N As Long\n' };
+
+const OBJECT_CHURN =
+	'Function Main() As Long\n  Dim i As Long, t As Long, o As Tracked\n  For i = 1 To 100000\n    Set o = New Tracked\n    o.N = i\n    t = t + o.N Mod 7\n  Next\n  Main = t\nEnd Function\n';
+
+const byName = (n: string): BenchCase => CASES.find((c) => c.name === n) as BenchCase;
+
+/**
+ * The cost of lifetimes: the same sources in a program with a Class_Terminate (reference counting
+ * on), and object churn with and without one.
+ */
+export const LIFETIME_CASES: readonly BenchCase[] = [
+	{ ...byName('recursive fib(24)'), name: 'fib(24), lifetimes on', classes: [TERMINATOR] },
+	{
+		...byName('bubble sort of 1500 Variants'),
+		name: 'bubble sort, lifetimes on',
+		classes: [TERMINATOR],
+	},
+	{ name: '100k objects, no Terminate', source: OBJECT_CHURN, classes: [PLAIN] },
+	{ name: '100k objects, with Terminate', source: OBJECT_CHURN, classes: [TERMINATOR] },
 ];
