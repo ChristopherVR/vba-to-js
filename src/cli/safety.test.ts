@@ -1,13 +1,22 @@
 // Regression tests for the CLI writing where a module name points: names from `Attribute VB_Name`
 // or a `// @vba` pragma never leave the output folder or reach a device, and `compile` can name
 // the host objects a program uses.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseArgs, UsageError } from './args';
-import { outputPath, UnsafePathError, vbaModuleName } from './files';
+import { outputPath, UnsafePathError, vbaModuleName, writeText } from './files';
 import { runCli } from './run';
 
 const dirs: string[] = [];
@@ -32,6 +41,24 @@ describe('output paths', () => {
 		expect(outputPath(dir, 'Module1.ts')).toBe(join(dir, 'Module1.ts'));
 		for (const name of ['../x.ts', '..\\x.ts', 'a/b.ts', 'NUL.ts', 'com1.bas', '..', '', 'a\nb.ts'])
 			expect(() => outputPath(dir, name)).toThrow(UnsafePathError);
+	});
+
+	it('never writes through a link in the output folder', () => {
+		const dir = tempDir();
+		const out = join(dir, 'out');
+		mkdirSync(out);
+		const victim = join(dir, 'victim.txt');
+		writeFileSync(victim, 'keep');
+		try {
+			symlinkSync(victim, join(out, 'M.ts'), 'file');
+		} catch {
+			return; // this machine may not create links (Windows without developer mode)
+		}
+		expect(() => writeText(out, 'M.ts', 'overwritten', false)).toThrow(UnsafePathError);
+		expect(readFileSync(victim, 'utf8')).toBe('keep');
+		writeText(out, 'N.ts', 'fresh', false);
+		expect(readFileSync(join(out, 'N.ts'), 'utf8')).toBe('fresh');
+		expect(readdirSync(out).sort()).toEqual(['M.ts', 'N.ts']);
 	});
 
 	it('reads Attribute VB_Name from one line only', () => {

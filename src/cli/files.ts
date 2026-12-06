@@ -1,7 +1,16 @@
 // Reading and writing the CLI's files. VBA editor exports are in the Windows ANSI code page, so a
 // file that is not valid UTF-8 is read as Latin-1, and VBA is written as Latin-1 when every
 // character fits (UTF-8 otherwise, which the VBA editor imports as mojibake: a warning says so).
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 
 /** At most this many files are read from the folders given. */
@@ -38,8 +47,8 @@ export function readText(path: string): string {
 
 /** An output file name that would land outside the output folder, or on a device. */
 export class UnsafePathError extends Error {
-	constructor(name: string) {
-		super(`${JSON.stringify(name)} is not a file name inside the output folder; not written`);
+	constructor(name: string, reason = 'is not a file name inside the output folder') {
+		super(`${JSON.stringify(name)} ${reason}; not written`);
 		this.name = 'UnsafePathError';
 	}
 }
@@ -67,9 +76,27 @@ export function outputPath(dir: string, name: string): string {
 export function writeText(dir: string, name: string, text: string, ansi: boolean): boolean {
 	const path = outputPath(dir, name);
 	mkdirSync(dir, { recursive: true });
+	// A link in the output folder would send the write to a file elsewhere: refuse it, and write
+	// through a fresh temporary file renamed into place, which replaces a name, never follows one.
+	if (isLink(path)) throw new UnsafePathError(name, 'is a link in the output folder');
 	const fits = ansi && [...text].every((c) => c.charCodeAt(0) < 256);
-	writeFileSync(path, text, fits ? 'latin1' : 'utf8');
+	const temporary = join(dirname(path), `.${name}.${process.pid}.tmp`);
+	try {
+		writeFileSync(temporary, text, { encoding: fits ? 'latin1' : 'utf8', flag: 'wx' });
+		renameSync(temporary, path);
+	} finally {
+		rmSync(temporary, { force: true });
+	}
 	return !ansi || fits;
+}
+
+/** Whether `path` is a symbolic link (or junction); false when nothing is there. */
+function isLink(path: string): boolean {
+	try {
+		return lstatSync(path).isSymbolicLink();
+	} catch {
+		return false;
+	}
 }
 
 /** The module name of a VBA file: its `Attribute VB_Name` (on one line), else the file name. */
