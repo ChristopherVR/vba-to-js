@@ -153,7 +153,7 @@ describe.skipIf(!corpusAvailable)('standalone output', () => {
 
 				const compiled = await compileToModule({
 					modules: c.modules,
-					globals: { ConformanceOutput: {} as never },
+					globals: ['ConformanceOutput'],
 				});
 				const dir = join(root, c.name, 'compiled');
 				mkdirSync(dir, { recursive: true });
