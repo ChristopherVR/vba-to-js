@@ -131,6 +131,8 @@ export const RT_MEMBER_LIST = [
 	// program structure
 	'defClass',
 	'defMember',
+	'defField',
+	'pre',
 	'defProc',
 	'defDoc',
 	'defInit',

@@ -10,7 +10,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { isRef, type LateProc } from './adapt';
 import type { ClassInstance } from './classes';
-import { isP } from './objects';
+import { isP } from './promise';
 
 /** `RaiseEvent Name(args)` from inside a class instance. */
 export function raiseEvent(self: ClassInstance, name: string, args: readonly Ref[]): Promise<void> {

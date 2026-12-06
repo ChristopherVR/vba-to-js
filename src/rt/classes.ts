@@ -14,8 +14,8 @@ import {
 	type VbaObject,
 	type VObj,
 } from 'vba-interpreter/runtime';
-import type { LateProc } from './adapt';
-import { isP } from './objects';
+import { isRef, LATE_TARGET, type LateArg, type LateProc, type LateTarget } from './adapt';
+import { isP } from './promise';
 
 /** One public member of a class: up to one procedure per access kind. */
 export interface ClassMember {
@@ -89,7 +89,8 @@ export class CompiledClass {
 	}
 }
 
-export class ClassInstance implements VbaObject {
+export class ClassInstance implements VbaObject, LateTarget {
+	readonly [LATE_TARGET] = true as const;
 	/** Fields by mangled name; a null prototype, so no inherited keys exist. */
 	readonly f: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
 	readonly events = new EventHub();
@@ -107,17 +108,34 @@ export class ClassInstance implements VbaObject {
 	}
 
 	get(name: string, args: readonly Value[], named?: NamedArgs): MaybePromise<Value> {
+		return this.invoke('get', name, args, named);
+	}
+
+	/**
+	 * Reads or calls a member with late-bound arguments: compiled callers pass `Ref`s for variable
+	 * arguments, so a ByRef parameter writes back to the caller's variable as in VBA.
+	 */
+	invoke(
+		kind: 'get' | 'call',
+		name: string,
+		args: readonly LateArg[],
+		named?: NamedArgs,
+	): MaybePromise<Value> {
 		const m = this.cls.lookup(name);
-		if (!m) return this.fallback().get(name, args, named);
-		const proc = m.get ?? m.call;
-		if (!proc) throw new VbaRuntimeError(m.let || m.set ? 394 : 438);
-		return proc(placeArgs(args, named, m.params), this);
+		if (!m) {
+			const values = args.map((a) => (isRef(a) ? a.get() : a));
+			const host = this.fallback();
+			return kind === 'get' ? host.get(name, values, named) : host.call(name, values, named);
+		}
+		const proc = kind === 'get' ? (m.get ?? m.call) : (m.call ?? m.get);
+		if (!proc) throw new VbaRuntimeError(kind === 'get' && (m.let || m.set) ? 394 : 438);
+		return proc(placeArgs(args as Value[], named, m.params), this);
 	}
 
 	let(name: string, args: readonly Value[], value: Value): MaybePromise<void> {
 		const m = this.cls.lookup(name);
 		if (!m) return this.fallback().let(name, args, value);
-		if (!m.let) throw new VbaRuntimeError(m.get ? 383 : 438);
+		if (!m.let) throw new VbaRuntimeError(m.get ? 451 : 438);
 		return done(m.let([...args, value], this));
 	}
 
@@ -129,11 +147,7 @@ export class ClassInstance implements VbaObject {
 	}
 
 	call(name: string, args: readonly Value[], named?: NamedArgs): MaybePromise<Value> {
-		const m = this.cls.lookup(name);
-		if (!m) return this.fallback().call(name, args, named);
-		const proc = m.call ?? m.get;
-		if (!proc) throw new VbaRuntimeError(438);
-		return proc(placeArgs(args, named, m.params), this);
+		return this.invoke('call', name, args, named);
 	}
 
 	enumerate(): Iterable<Value> | AsyncIterable<Value> {

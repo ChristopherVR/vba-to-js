@@ -13,12 +13,13 @@ import {
 	vLng,
 	vStr,
 	type MaybePromise,
+	type NamedArgs,
 	type Ref,
 	type Value,
 } from 'vba-interpreter/runtime';
 import type { ParamSig, ProcSig, ReturnSig } from '../abi/signature';
 import type { Conversions } from './convert';
-import { isP } from './objects';
+import { isP } from './promise';
 
 /** An argument from outside generated code: a value (passed ByVal) or a reference. */
 export type LateArg = Value | Ref;
@@ -30,6 +31,16 @@ export type NativeProc = (...args: unknown[]) => unknown;
 export type LateProc = (args: readonly LateArg[], self?: unknown) => MaybePromise<Value>;
 
 export const isRef = (a: LateArg): a is Ref => !('vt' in a);
+
+/** Marks objects that take late-bound arguments with references (compiled class instances). */
+export const LATE_TARGET: unique symbol = Symbol('vba-to-js.lateTarget');
+
+export interface LateTarget {
+	readonly [LATE_TARGET]: true;
+	invoke(kind: 'get' | 'call', name: string, args: readonly LateArg[], named?: NamedArgs): MaybePromise<Value>;
+}
+
+export const isLateTarget = (o: object): o is LateTarget => LATE_TARGET in o;
 
 const isMissing = (v: Value): boolean => v.vt === 10 && v.v === MISSING_CODE;
 
@@ -68,6 +79,13 @@ export class Adapter {
 				return c.toBool(v);
 		}
 	};
+
+	/** A Value stored into a Value-held variable of type `vt` (12: a copy). */
+	readonly store = (vt: number, v: Value): Value =>
+		vt === 12 || vt === 36 ? copyValue(v) : this.conv.letAs(vt, v);
+
+	/** An array index from a Value. */
+	readonly index = (v: Value): number => this.conv.toLng(v);
 
 	/** Wraps a native procedure; `withSelf` prepends the instance (class module members). */
 	lateBound(fn: NativeProc, sig: ProcSig, withSelf: boolean): LateProc {

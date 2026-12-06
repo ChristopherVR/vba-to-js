@@ -12,6 +12,8 @@ import {
 	type VbaObject,
 	type VObj,
 } from 'vba-interpreter/runtime';
+import { isLateTarget, isRef, type LateArg } from './adapt';
+import { isP } from './promise';
 
 /** The object a value refers to: error 424 for a non-object, 91 for Nothing. */
 export function objectOf(v: Value): VbaObject {
@@ -21,8 +23,7 @@ export function objectOf(v: Value): VbaObject {
 }
 
 /** True for a Promise (or any thenable), without naming a global. */
-export const isP = (x: unknown): x is Promise<unknown> =>
-	typeof x === 'object' && x !== null && typeof (x as { then?: unknown }).then === 'function';
+export { isP };
 
 /** Named arguments from parallel lists (names are lower-cased, as the protocol expects). */
 export function named(names: readonly string[], values: readonly Value[]): NamedArgs {
@@ -45,17 +46,31 @@ export class ObjectAccess {
 	readonly mget = (
 		o: Value,
 		name: string,
-		args: readonly Value[],
+		args: readonly LateArg[],
 		nm?: NamedArgs,
-	): MaybePromise<Value> => objectOf(o).get(name, args, nm);
+	): MaybePromise<Value> => this.invoke('get', o, name, args, nm);
 
 	/** `obj.name args` as a statement. */
 	readonly mcall = (
 		o: Value,
 		name: string,
-		args: readonly Value[],
+		args: readonly LateArg[],
 		nm?: NamedArgs,
-	): MaybePromise<Value> => objectOf(o).call(name, args, nm);
+	): MaybePromise<Value> => this.invoke('call', o, name, args, nm);
+
+	/** Compiled classes receive references (ByRef works); host objects receive values. */
+	private invoke(
+		kind: 'get' | 'call',
+		o: Value,
+		name: string,
+		args: readonly LateArg[],
+		nm?: NamedArgs,
+	): MaybePromise<Value> {
+		const target = objectOf(o);
+		if (isLateTarget(target)) return target.invoke(kind, name, args, nm);
+		const values = args.map((a) => (isRef(a) ? a.get() : a));
+		return kind === 'get' ? target.get(name, values, nm) : target.call(name, values, nm);
+	}
 
 	/** `obj.name(args) = value`. */
 	readonly mlet = (

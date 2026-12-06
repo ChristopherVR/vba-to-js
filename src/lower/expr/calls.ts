@@ -188,7 +188,7 @@ export class CallLowerer {
 					? this.L.exprs.names.object(target)
 					: null;
 		if (!object) return this.dynamic(target, args, use);
-		const { values, named } = this.args.late(args);
+		const { values, named } = this.args.late(args, true);
 		const fn = use === 'statement' ? 'mcall' : 'mget';
 		const callExpr = named ? rtCall(fn, object, lit(name), values, named) : rtCall(fn, object, lit(name), values);
 		return variant(b?.kind === 'errMember' ? callExpr : this.L.settle(callExpr));

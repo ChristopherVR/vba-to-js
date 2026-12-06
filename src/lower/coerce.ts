@@ -63,7 +63,7 @@ export class Coercer {
 	/** A Value Let-coerced to a declared storage VT (12 keeps the value, copying arrays and UDTs). */
 	toStoredValue(l: Lowered, vt: number): JsExpr {
 		const v = this.toValue(l);
-		if (vt === 12 || vt === 8192 || vt === 36) return l.repr.kind === 'value' ? rtCall('copy', v) : v;
+		if (vt === 12 || vt === 8192 || vt === 36) return l.repr.kind === 'raw' ? v : rtCall('copy', v);
 		if (l.repr.kind === 'raw' && l.repr.vt === vt) return v;
 		return rtCall('letAs', lit(vt), v);
 	}

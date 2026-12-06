@@ -2,12 +2,19 @@
 // late-bound calls), classes, document module instances and the module-state initialiser. The
 // loader reads it back to build the `CompiledProgram`.
 import {
+	assignArray,
+	EMPTY,
+	vArr,
+	VbaRuntimeError,
 	type MaybePromise,
+	type Value,
+	type VbaArray,
 	type VbaObject,
 	type VObj,
 } from 'vba-interpreter/runtime';
 import { decodeSig, type ProcSig } from '../abi/signature';
-import type { Adapter, LateProc, NativeProc } from './adapt';
+import { isRef, type Adapter, type LateArg, type LateProc, type NativeProc } from './adapt';
+import { isP } from './promise';
 import { ClassInstance, CompiledClass, type ClassMember } from './classes';
 
 export type MemberKind = keyof Omit<ClassMember, 'params'>;
@@ -84,8 +91,72 @@ export class ProgramRegistry {
 		cls.add(name, kind, late, params, isPublic);
 	};
 
+	/**
+	 * A public variable of a class module, reachable as `obj.Name` through the object protocol:
+	 * `repr` is how the instance field holds it (`raw` JS primitive of `vt`, a `value`, or an
+	 * `array`).
+	 */
+	readonly defField = (
+		cls: CompiledClass,
+		name: string,
+		key: string,
+		repr: 'raw' | 'value' | 'array',
+		vt: number,
+	): void => {
+		const a = this.adapter;
+		const fieldOf = (self: unknown): Record<string, unknown> => (self as ClassInstance).f;
+		const read = (self: unknown): Value => {
+			const x = fieldOf(self)[key];
+			if (repr === 'raw') return a.box(vt, x);
+			return repr === 'array' ? vArr(x as VbaArray) : (x as Value);
+		};
+		const write = (self: unknown, v: Value): void => {
+			const f = fieldOf(self);
+			if (repr === 'raw') f[key] = a.unbox(vt, v);
+			else if (repr === 'array') f[key] = assignArray(vt, v);
+			else f[key] = a.store(vt, v);
+		};
+		const valueOf = (x: LateArg | undefined): Value =>
+			x === undefined ? EMPTY : isRef(x) ? x.get() : x;
+		cls.add(name, 'get', (args, self) => {
+			const v = read(self);
+			if (args.length === 0) return v;
+			if (v.vt !== 8192) throw new VbaRuntimeError(450);
+			return v.v.get(args.map((x) => a.index(valueOf(x))));
+		}, [], true);
+		cls.add(name, 'let', (args, self) => {
+			const value = valueOf(args[args.length - 1]);
+			if (args.length > 1) {
+				const v = read(self);
+				if (v.vt !== 8192) throw new VbaRuntimeError(450);
+				v.v.set(args.slice(0, -1).map((x) => a.index(valueOf(x))), value);
+			} else write(self, value);
+			return EMPTY;
+		}, [], true);
+		cls.add(name, 'set', (args, self) => {
+			const value = valueOf(args[args.length - 1]);
+			if (value.vt !== 9) throw new VbaRuntimeError(424);
+			write(self, value);
+			return EMPTY;
+		}, [], true);
+	};
+
 	/** `New Class`. */
 	readonly newObj = (cls: CompiledClass): MaybePromise<VObj> => cls.create();
+
+	private readonly predeclared = new Map<CompiledClass, VObj>();
+
+	/** The default instance of a `VB_PredeclaredId` class, created on first use. */
+	readonly pre = (cls: CompiledClass): MaybePromise<VObj> => {
+		const known = this.predeclared.get(cls);
+		if (known) return known;
+		const r = cls.create();
+		const keep = (o: VObj): VObj => {
+			this.predeclared.set(cls, o);
+			return o;
+		};
+		return isP(r) ? r.then(keep) : keep(r);
+	};
 
 	/** The single instance of a document module, extending its host object. */
 	readonly defDoc = (name: string, cls: CompiledClass): ClassInstance => {
@@ -105,6 +176,7 @@ export class ProgramRegistry {
 
 	/** Resets module state, as VBA's `End` does. */
 	reset(): void {
+		this.predeclared.clear();
 		this.initializer?.();
 		for (const doc of this.documents.values()) doc.cls.options.init(doc);
 	}

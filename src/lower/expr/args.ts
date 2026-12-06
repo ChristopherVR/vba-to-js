@@ -59,6 +59,16 @@ export class ArgumentLowerer {
 		return rtCall('tmp', this.copy(e));
 	}
 
+	/** True for an expression `reference` can point at (a variable, element or field). */
+	private isReference(e: Expression): boolean {
+		if (e.kind === 'Name' || e.kind === 'MemberAccess') {
+			const b = this.L.ctx.bound.binding(e);
+			if (!b) return false;
+			return b.kind === 'udtField' || this.L.exprs.names.place(b) !== null;
+		}
+		return e.kind === 'CallOrIndex' && this.L.ctx.bound.invocation(e)?.kind === 'index';
+	}
+
 	/** Array indices as a JS array of raw Longs. */
 	indices(args: readonly Argument[]): JsExpr {
 		return array(args.map((a) => this.index(a.value)));
@@ -77,11 +87,25 @@ export class ArgumentLowerer {
 		return site.params.map((a) => (a?.expression ? this.L.value(a.expression) : lit(undefined)));
 	}
 
-	/** Late-bound arguments: positional Values and, when any argument is named, a NamedArgs map. */
-	late(args: readonly Argument[]): { readonly values: JsExpr; readonly named: JsExpr | null } {
+	/**
+	 * Late-bound arguments: positional Values and, when any argument is named, a NamedArgs map.
+	 * With `refs`, variables travel as references (a member call: a compiled class's ByRef
+	 * parameter then writes back; host objects receive the values).
+	 */
+	late(
+		args: readonly Argument[],
+		refs = false,
+	): { readonly values: JsExpr; readonly named: JsExpr | null } {
 		const positional = args.filter((a) => !a.name);
 		const named = args.filter((a) => a.name);
-		const values = array(positional.map((a) => (a.value ? this.L.value(a.value) : rt('MISSING'))));
+		// Variables travel as references, so a compiled class's ByRef parameter writes back.
+		const values = array(
+			positional.map((a) => {
+				if (!a.value) return rt('MISSING');
+				const ref = refs && !a.byVal && this.isReference(a.value);
+				return ref ? this.reference(a.value) : this.L.value(a.value);
+			}),
+		);
 		if (named.length === 0) return { values, named: null };
 		const map = rtCall(
 			'named',

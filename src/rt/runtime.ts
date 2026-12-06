@@ -228,6 +228,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		guard: s.guard,
 		defClass: reg.defClass,
 		defMember: reg.defMember,
+		defField: reg.defField,
+		pre: reg.pre,
 		defProc: reg.defProc,
 		defDoc: reg.defDoc,
 		defInit: reg.defInit,

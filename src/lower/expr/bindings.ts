@@ -108,6 +108,11 @@ export class NameLowerer {
 				return valueOf(prop(this.document(b.module), 'value'), 9);
 			case 'me':
 				return valueOf(prop(ME, 'value'), 9);
+			case 'class': {
+				const cls = this.L.ctx.program.classes.get(b.module);
+				if (!b.module.predeclared || !cls) throw new LowerError(`${b.module.name} is a class, not a value`, e.span);
+				return valueOf(this.L.ctx.isAsync ? this.L.settle(rtCall('pre', cls)) : rtCall('sy', rtCall('pre', cls)), 9);
+			}
 			case 'dynamic':
 				return valueOf(this.L.settle(this.dynamic(b, [], false)));
 			case 'unresolved':
@@ -157,12 +162,9 @@ export class NameLowerer {
 
 	/** `Dim x As New C`: reading `x` while it is Nothing creates the object first. */
 	private autoNew(place: Place, v: VariableSymbol): JsExpr {
-		const cls = v.type.kind === 'object' && v.type.classModule ? v.type.classModule : null;
-		const module = cls ? this.L.ctx.bound.module(cls) : null;
-		const clsId = module ? this.L.ctx.program.classes.get(module) : undefined;
-		if (!module || !clsId) return place.read();
+		if (v.type.kind !== 'object') return place.read();
+		const created = this.L.exprs.objects.newOf(v.type);
 		const isNothing = bin('===', prop(place.read(), 'v'), lit(null));
-		const created = this.L.exprs.objects.newInstance(clsId, module);
 		return cond(isNothing, place.assign(created), place.read());
 	}
 }

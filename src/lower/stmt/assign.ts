@@ -70,7 +70,7 @@ export class AssignmentLowerer {
 	private letValue(rhs: Lowered): JsExpr {
 		const l = this.simple(rhs);
 		const v = this.L.coerce.toValue(l);
-		return l.repr.kind === 'value' ? rtCall('copy', v) : v;
+		return l.repr.kind === 'raw' ? v : rtCall('copy', v);
 	}
 
 	/** An operand that may be an object read for its simple value (`$.dv`). */

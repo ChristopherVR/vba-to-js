@@ -9,6 +9,7 @@ import { ME, ProcContext, type ProgramContext } from './context';
 import { InitialValues } from './init';
 import { Lowering } from './lowering';
 import { ProcedureCompiler } from './procedure';
+import { reprOf } from './repr';
 
 /** The program's output, by section, in the order the program runs them. */
 export interface ProgramSections {
@@ -92,6 +93,16 @@ export class ModuleCompiler {
 				constStmt(cls, rtCall('defClass', lit(m.name), arrow([ME], []), lit(null), lit(null), array([]))),
 			);
 			out.classes.push(constStmt(doc, rtCall('defDoc', lit(m.name), cls)));
+		}
+		if (m.perInstance) {
+			const cls = this.program.classes.get(m) as JsId;
+			for (const v of m.variables) {
+				if (!v.isPublic) continue;
+				const r = reprOf(v.type);
+				const vt = r.kind === 'array' ? r.elemVt : r.vt;
+				const key = lit(this.program.fields.get(v) as string);
+				out.registrations.push(exprStmt(rtCall('defField', cls, lit(v.name), key, lit(r.kind), lit(vt))));
+			}
 		}
 		this.emitEvents(m, shared, out);
 		for (const proc of m.procedures) {

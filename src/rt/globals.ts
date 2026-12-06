@@ -9,7 +9,7 @@ import {
 	type Value,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
-import { isP } from './objects';
+import { isP } from './promise';
 
 /** Error 438 from the global object means the name is not one of its members. */
 const isMissingMember = (e: unknown): boolean => e instanceof VbaRuntimeError && e.number === 438;
