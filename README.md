@@ -32,7 +32,7 @@ See [docs/architecture.md](docs/architecture.md) for the layers and the pipeline
 (`/runtime`) and the executor contract (`/exec`). This package never imports the interpreter
 itself. A host passes host objects built with the same `vba-interpreter/runtime`.
 
-It depends on `vba-interpreter@^0.1.0` from npm. To work against an unreleased interpreter
+It depends on `vba-interpreter@^0.1.1` from npm. To work against an unreleased interpreter
 change, link a local checkout in its place (this changes no tracked file; `bun install --force`
 goes back to the registry package):
 

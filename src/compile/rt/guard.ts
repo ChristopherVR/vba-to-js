@@ -10,8 +10,6 @@ import { LimitGuard, type CancelSources, type VbaExecLimits } from 'vba-interpre
 import { TerminationQueue, type WorkMeter } from 'vba-interpreter/runtime';
 import { Pins, type Terminable } from './lifetime';
 
-const ignore = (): void => undefined;
-
 export class RunSlot implements WorkMeter {
 	/** The guard of the run in progress (or of the last one, closed). */
 	g: LimitGuard;
@@ -62,9 +60,6 @@ export class RunSlot implements WorkMeter {
 		this.computing = false;
 		try {
 			if (p !== undefined) {
-				// If the run is already over, `wait` throws before it races `p`; a rejection of `p`
-				// must then not surface as unhandled.
-				p.catch(ignore);
 				return await this.g.wait(p);
 			}
 			await this.g.pause();

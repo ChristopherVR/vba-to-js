@@ -154,7 +154,8 @@ object (or call one that does); every other procedure compiles exactly as withou
   With subjects and `Me` on every exit, and on an error exit collects at its own depth before
   rethrowing, so its objects terminate before a caller's handler runs.
 - Every statement of such a procedure ends with `if ($q.size > 0) $.gc($d, $m)`: it terminates
-  what its frame queued since entry. An error in Class_Terminate is dropped and Err restored.
+  what its frame queued since entry through the runtime's `collectTerminations`, the loop the
+  interpreter uses: an error in Class_Terminate is dropped and Err restored.
   A Class_Terminate that may wait on a host makes the procedures that collect async.
 - A With subject is held from `With` to `End With`; leaving the block by Exit or GoTo keeps it
   until the procedure leaves, and entering it again replaces it.

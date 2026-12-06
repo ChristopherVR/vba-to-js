@@ -11,6 +11,7 @@
 // held. They do not depend on lifetimes.
 import { isTrappable } from 'vba-interpreter/exec';
 import {
+	collectTerminations,
 	elemRef,
 	escape,
 	release,
@@ -80,12 +81,11 @@ export class Lifetimes {
 
 	/**
 	 * Runs Class_Terminate of the objects due at the end of a statement of a frame at `depth` that
-	 * began at queue position `since`.
+	 * began at queue position `since`: the runtime's shared loop, so errors in a Terminate are dropped
+	 * with Err restored, while Stop, End and aborts still end the run.
 	 */
-	readonly gc = (depth: number, since: number): MaybePromise<void> => {
-		const due = this.slot.q.take(depth, since);
-		return due.length === 0 ? undefined : this.terminate(due, 0);
-	};
+	readonly gc = (depth: number, since: number): MaybePromise<void> =>
+		collectTerminations(this.slot.q, depth, since, this.err, terminate, escapesTerminate);
 
 	/** On an error leaving a procedure: its locals terminate before a caller's handler runs. */
 	readonly gcErr = (e: unknown, depth: number, since: number): MaybePromise<void> =>
@@ -99,36 +99,11 @@ export class Lifetimes {
 			if (rounds > 1_000_000) break;
 		}
 	}
-
-	private terminate(due: readonly Terminable[], from: number): MaybePromise<void> {
-		for (let i = from; i < due.length; i++) {
-			const restore = this.err.save();
-			let r: MaybePromise<void>;
-			try {
-				r = (due[i] as Terminable).terminate();
-			} catch (e) {
-				swallow(restore, e);
-				continue;
-			}
-			if (isP(r)) {
-				return r.then(
-					() => this.terminate(due, i + 1),
-					(e: unknown) => {
-						swallow(restore, e);
-						return this.terminate(due, i + 1);
-					},
-				);
-			}
-		}
-		return undefined;
-	}
 }
 
-/** An error that leaves Class_Terminate is dropped; Stop, End and aborts still end the run. */
-function swallow(restore: () => void, e: unknown): void {
-	if (!isTrappable(e)) throw e;
-	restore();
-}
+const terminate = (o: Terminable): MaybePromise<void> => o.terminate();
+/** What leaves Class_Terminate instead of being dropped: Stop, End and aborts. */
+const escapesTerminate = (e: unknown): boolean => !isTrappable(e);
 
 /** The borrows of the statements in progress, innermost last. */
 export class Pins {

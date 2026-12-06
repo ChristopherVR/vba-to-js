@@ -42,7 +42,7 @@ bun run bench          # VBA_INTERP=<interpreter src/interp/index.ts> to compare
 # under Node: bun build bench/run.ts --target node --outfile scratch/bench.mjs, then node it
 ```
 
-The manifest depends on `vba-interpreter@^0.1.0` from npm. Never commit a `file:` or `link:`
+The manifest depends on `vba-interpreter@^0.1.1` from npm. Never commit a `file:` or `link:`
 range. To work against an unreleased interpreter, `node scripts/link-interpreter.mjs [dir]
 --build [--pull]` links a checkout (default `../vba-to-js-deps/vba-interpreter`) with one
 `bun install --no-save` and restores package.json; `bun install --force` goes back. Set
