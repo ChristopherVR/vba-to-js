@@ -35,10 +35,17 @@ export class ProgramRegistry {
 	readonly documents = new Map<string, ClassInstance>();
 	private initializer: (() => void) | undefined;
 
+	/** The host objects of document modules, by lower-cased module name. */
+	private readonly hosts: ReadonlyMap<string, VbaObject>;
+
 	constructor(
 		private readonly adapter: Adapter,
-		private readonly documentObjects: Readonly<Record<string, VbaObject>>,
-	) {}
+		documentObjects: Readonly<Record<string, VbaObject>>,
+	) {
+		// Own properties only, keyed case-insensitively: a module named `constructor` or `Sheet1`
+		// finds its host object (or none), never one inherited from Object.prototype.
+		this.hosts = new Map(Object.entries(documentObjects).map(([k, v]) => [k.toLowerCase(), v]));
+	}
 
 	/** A procedure of a standard module (or of a document module, with its instance). */
 	readonly defProc = (
@@ -200,7 +207,7 @@ export class ProgramRegistry {
 	readonly defDoc = (name: string, cls: CompiledClass): ClassInstance => {
 		// Without a host object the module's own procedures still run; anything else it reaches
 		// for on the host answers error 438 from the instance's fallback.
-		const inst = new ClassInstance(cls, this.documentObjects[name]);
+		const inst = new ClassInstance(cls, this.hosts.get(name.toLowerCase()));
 		cls.options.init(inst);
 		this.documents.set(name.toLowerCase(), inst);
 		return inst;

@@ -176,4 +176,32 @@ Debug.Print a.Items.Count; o.Items(2)
 End Sub`;
 		expect(await printed([mod(src), acc])).toEqual([' 2  6 ']);
 	});
+
+	it('binds a document module to its host object whatever the key case', async () => {
+		const sheet = hostClass({ name: 'Worksheet', members: { Name: { get: () => vStr('Data') } } })(
+			{},
+		);
+		const doc = {
+			name: 'Sheet1',
+			kind: 'document' as const,
+			source: `Sub Show()
+Debug.Print Me.Name
+End Sub`,
+		};
+		const r = await runVba([doc], 'Sheet1.Show', { documentObjects: { SHEET1: sheet } });
+		expect(r.output).toEqual(['Data']);
+	});
+
+	it('never takes a document host object from Object.prototype', async () => {
+		const doc = {
+			name: 'constructor',
+			kind: 'document' as const,
+			source: `Sub Show()
+Debug.Print Me.Name
+End Sub`,
+		};
+		const r = await runVba([doc], 'constructor.Show', { documentObjects: {} });
+		expect(r.result.ok).toBe(false);
+		expect(r.result.error?.number).toBe(438);
+	});
 });
