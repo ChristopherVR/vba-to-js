@@ -20,6 +20,7 @@ import {
 	type VbaObject,
 } from 'vba-interpreter/runtime';
 import { arrayStore, wrapArray, type ElementCodec } from './array-store';
+import { DEFAULT_MEMBER_NAMES, find, read } from './lookup';
 import { session } from './session';
 
 /** VBA's Variant: any value. Variant code is late bound, as it is in VBA. */
@@ -70,16 +71,6 @@ export class VbErrorValue {
 	}
 }
 
-/** Finds a member of a native object by VBA's case-insensitive name. */
-function memberName(target: object, name: string): string | undefined {
-	const lower = name.toLowerCase();
-	for (let o: object | null = target; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
-		const found = Object.getOwnPropertyNames(o).find((n) => n.toLowerCase() === lower);
-		if (found !== undefined) return found;
-	}
-	return undefined;
-}
-
 /** A native object (a translated class, a host object) as the runtime sees it. */
 class NativeObject implements VbaObject {
 	constructor(readonly target: object) {}
@@ -89,17 +80,13 @@ class NativeObject implements VbaObject {
 		return ctor && ctor !== Object && ctor.name ? ctor.name : 'Object';
 	}
 
+	/** The key of member `name` (`''`: the default member), found as `vbMember` finds it. */
 	private member(name: string): string {
-		const found =
-			name === ''
-				? (memberName(this.target, 'Item') ?? memberName(this.target, 'Value'))
-				: memberName(this.target, name);
-		return found ?? noMember(name);
+		return find(this.target, name === '' ? DEFAULT_MEMBER_NAMES : [name]) ?? noMember(name);
 	}
 
 	get(name: string, args: readonly Value[]): Value {
-		const record = this.target as Record<string, unknown>;
-		const value = record[this.member(name)];
+		const value = read(this.target, this.member(name));
 		if (typeof value === 'function') {
 			return toValue(
 				(value as (...a: unknown[]) => unknown).apply(this.target, args.map(fromValue)),
@@ -134,7 +121,7 @@ class NativeObject implements VbaObject {
 const adapters = new WeakMap<object, NativeObject>();
 
 /** The runtime object for a native object (the same adapter every time). */
-function adapt(target: object): VbaObject {
+function adapt(target: object): NativeObject {
 	let adapter = adapters.get(target);
 	if (!adapter) {
 		adapter = new NativeObject(target);
@@ -142,6 +129,12 @@ function adapt(target: object): VbaObject {
 	}
 	return adapter;
 }
+
+/**
+ * The default member of a native object, read once as a value (`_Default`, `Value` or `Item`, see
+ * `DEFAULT_MEMBER_NAMES`): error 438 when it has none.
+ */
+export const readDefault = (target: object): unknown => fromValue(adapt(target).get('', []));
 
 /** A native value as a runtime `Value`. Arrays are shared, not copied. */
 export function toValue(x: unknown): Value {

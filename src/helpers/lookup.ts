@@ -87,6 +87,12 @@ export function find(target: object, names: readonly string[]): string | undefin
 	return undefined;
 }
 
+/**
+ * The names an object's default member is looked up by when its class is not known (a host
+ * object, or a translated class reached through a Variant), in order.
+ */
+export const DEFAULT_MEMBER_NAMES: readonly string[] = ['_Default', 'Value', 'Item'];
+
 /** In this realm: the constructors that compile code and the functions that reach machinery. */
 const FORBIDDEN: ReadonlySet<unknown> = new Set<unknown>(
 	[

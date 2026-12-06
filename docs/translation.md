@@ -52,6 +52,15 @@ an overflow raises error 6), `sourceMap` (default true: a v3 map from the TypeSc
 Variables start at their type's initial value (`let n: Long = 0`). `Const` is `const`. `Static`
 locals are hoisted next to their procedure as `Proc_name` (a module `let` or a class field).
 
+A store converts as VBA does: `asLong(x)`, `asString(x)`, ... where the value may change. A Let
+of an object (`x = obj` without `Set`, into a variable, an array element, a property or a
+function's result) reads its default member, once, through `asVariant(obj, 'Value')`: error 91
+for Nothing and 438 for an object without one, as Excel raises. The way back drops these
+conversions. The translator names the default member when the object's class is in the project;
+an object reached through `Object` or a Variant is read through a member named `_Default`,
+`Value` or `Item`, so a project class whose default member has another name is read correctly
+only through a variable of its class. A Variant that holds an object is stored as it is.
+
 ## Procedures and classes
 
 - `Sub` and `Function` are functions with typed parameters; `Public` members are exported.
@@ -222,21 +231,21 @@ VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
 | **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 60      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 218     |
-| **different**                                                                      | 44      |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 219     |
+| **different**                                                                      | 43      |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-The 44 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
+The 43 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
 arguments become positional, fixed-length strings lose their length, module-qualified names lose
 their qualifier, type-declaration suffixes and `Def` statements become `As` clauses, the `Error`
 statement becomes `Err.Raise`, `#f` in a file function's argument comes back as `f`,
 `d.Items()(i)` comes back as `d.Items(i)`, and a few control shapes come back as their
 equivalents. 54 cases carry a diagnostic (translator or reverse). Run back through the
-interpreter, the round-tripped programs of 222 of 243 cases print what Excel printed.
+interpreter, the round-tripped programs of 223 of 243 cases print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
 Excel in 102 of 243 cases; most of the rest differ only in the numeric subtype of a Variant.

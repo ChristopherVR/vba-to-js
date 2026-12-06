@@ -8,9 +8,10 @@ import type {
 	MidAssignmentStatement,
 	ReDimStatement,
 } from 'vba-interpreter/lang';
-import type { StaticType } from 'vba-interpreter/semantic';
+import { VARIANT, type StaticType } from 'vba-interpreter/semantic';
 import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
+import { coerceLet } from './coerce';
 import { at } from './context';
 
 const stmt = (expr: Expr, s: { span: Expression['span'] }): Stmt => ({
@@ -33,7 +34,7 @@ export class AssignTranslator {
 	/** The value stored into a place of type `t`: coerced for Let, copied for records and arrays. */
 	private storedValue(s: AssignmentStatement, t: StaticType): Expr {
 		if (s.assignment === 'Set') return this.x.expr(s.value);
-		const v = this.x.coerced(s.value, t);
+		const v = coerceLet(this.x, s.value, t);
 		const isPlace = ['Name', 'MemberAccess', 'CallOrIndex'].includes(s.value.kind);
 		if (
 			(t.kind === 'udt' || t.kind === 'array') &&
@@ -56,9 +57,7 @@ export class AssignTranslator {
 			const object = target.kind === 'MemberAccess' ? this.x.calls.objectOf(target) : null;
 			const receiver = this.x.calls.receiver(b.group, b.receiver, object);
 			const proc = b.group.forAccess(s.assignment === 'Set' ? 'set' : 'let');
-			const value = proc?.params.at(-1)
-				? this.x.coerced(s.value, proc.params.at(-1)!.type)
-				: this.x.expr(s.value);
+			const value = coerceLet(this.x, s.value, proc?.params.at(-1)?.type ?? VARIANT);
 			const access = s.assignment === 'Set' ? 'set' : 'let';
 			return [
 				stmt(
@@ -97,7 +96,13 @@ export class AssignTranslator {
 		// `obj = v` (Let) on an object: stores through the default member.
 		if (s.assignment === 'Let' && t.kind === 'object') {
 			return [
-				stmt(call(this.x.helper('vbLetDefault'), [this.x.expr(target), this.x.expr(s.value)]), s),
+				stmt(
+					call(this.x.helper('vbLetDefault'), [
+						this.x.expr(target),
+						coerceLet(this.x, s.value, VARIANT),
+					]),
+					s,
+				),
 			];
 		}
 		return [stmt(store(this.x.expr(target), this.storedValue(s, t), this.x), s)];
@@ -120,7 +125,8 @@ export class AssignTranslator {
 				object,
 			);
 			const args = target.args.map((a) => (a.value ? this.x.expr(a.value) : id('undefined')));
-			return [stmt(this.x.calls.store(inv.group, access, receiver, args, this.x.expr(s.value)), s)];
+			const value = access === 'set' ? this.x.expr(s.value) : coerceLet(this.x, s.value, VARIANT);
+			return [stmt(this.x.calls.store(inv.group, access, receiver, args, value), s)];
 		}
 		const element = this.x.typeOf(target);
 		const place =

@@ -1,12 +1,15 @@
 // Let coercion: what VBA does to a value stored into a variable (or passed to a parameter) of a
 // declared type. The translator writes the implicit conversion (`asLong`, `asString`, ...) only where
 // it can change the value: a Double stored into a Long rounds half to even, a number stored into
-// a String formats, a Variant converts. Same-type stores stay plain.
+// a String formats, a Variant converts. Same-type stores stay plain. A Let of an object reads its
+// default member first (`asVariant`), which passing an object to a parameter does not.
 import type { Expression } from 'vba-interpreter/lang';
-import type { StaticType } from 'vba-interpreter/semantic';
-import { CONVERSION_OF_TYPE, implicitConversion } from '../bridge/names';
-import { call, type Expr } from '../ts/ast';
+import { VARIANT, type ObjectType, type StaticType } from 'vba-interpreter/semantic';
+import { CONVERSION_OF_TYPE, implicitConversion, LET_VARIANT } from '../bridge/names';
+import { call, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
+import { accessorForm } from './members';
+import { categoryOf } from './types';
 
 /** Width order of the whole-number types: storing into a narrower one may overflow. */
 const WIDTH: Readonly<Record<string, number>> = {
@@ -89,4 +92,31 @@ export function coerce(
 		default:
 			return convert();
 	}
+}
+
+/**
+ * The value a Let (`x = v`, `a(i) = v`, `obj.P = v`, `F = v`) stores into a place of type
+ * `target`. An object is read through its default member first, as VBA does (`asVariant`, error
+ * 438 when it has none); then the value is coerced like any other.
+ */
+export function coerceLet(x: ExpressionTranslator, e: Expression, target: StaticType): Expr {
+	const v = x.value(e);
+	if (v.type.kind !== 'object' || (target.kind !== 'variant' && target.kind !== 'scalar'))
+		return coerce(x, v, target, e);
+	const member = defaultMemberOf(x, v.type);
+	const read = call(x.helper(LET_VARIANT), member === undefined ? [v.expr] : [v.expr, str(member)]);
+	return coerce(x, { expr: read, type: VARIANT, cat: categoryOf(VARIANT) }, target);
+}
+
+/**
+ * The TypeScript name of the default member of a class of the project (`''` when it has none), or
+ * undefined for any other object type (`Object`, a host class), whose default is found at run time.
+ */
+function defaultMemberOf(x: ExpressionTranslator, t: ObjectType): string | undefined {
+	const module = t.classModule ? x.ctx.bound.module(t.classModule) : undefined;
+	if (!module?.perInstance) return undefined;
+	const group = module.defaultMember;
+	const proc = group?.forAccess('get');
+	if (!group || !proc) return '';
+	return accessorForm(group, proc, (n) => x.ctx.valueName(n), x.ctx.generated(module.name)).name;
 }

@@ -99,9 +99,15 @@ export const isJsMachinery = (name: string): boolean =>
 /** The implicit conversion the translator writes for a store into a type (`asLong`). */
 export const implicitConversion = (type: string): string => `as${type}`;
 
+/**
+ * The implicit read of an object stored by Let into a Variant (`asVariant`): its default member.
+ * VBA writes nothing for it, so the way back drops it like the other implicit conversions.
+ */
+export const LET_VARIANT = implicitConversion('Variant');
+
 /** Whether a helpers name is an implicit conversion (`asLong`), which the way back drops. */
 export const isImplicitConversion = (name: string): boolean =>
-	/^as[A-Z]/.test(name) && name.slice(2) in CONVERSION_OF_TYPE;
+	name === LET_VARIANT || (/^as[A-Z]/.test(name) && name.slice(2) in CONVERSION_OF_TYPE);
 
 /**
  * VBA operators with Variant semantics (type of the result from the operands, Null propagation,
