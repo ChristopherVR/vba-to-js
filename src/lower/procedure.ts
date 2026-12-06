@@ -16,7 +16,8 @@ import {
 } from '../ir/build';
 import type { JsExpr, JsFunction, JsId, JsStmt } from '../ir/nodes';
 import { ME, ProcContext, type ProgramContext } from './context';
-import { ControlFlowLowerer } from './flow/dispatch';
+import { locate, LowerError } from './errors';
+import { ControlFlowError, ControlFlowLowerer } from './flow/dispatch';
 import { InitialValues } from './init';
 import { AWAIT_SLOT } from './internal';
 import { LimitInstrumenter } from './limits';
@@ -31,6 +32,10 @@ export class ProcedureCompiler {
 	constructor(private readonly program: ProgramContext) {}
 
 	compile(proc: BoundProcedure, id: JsId): JsFunction {
+		return locate(proc.declaration.span, () => this.lower(proc, id));
+	}
+
+	private lower(proc: BoundProcedure, id: JsId): JsFunction {
 		const ctx = new ProcContext(this.program, proc.module, proc);
 		const L = new Lowering(ctx);
 		const init = new InitialValues(L);
@@ -80,7 +85,13 @@ export class ProcedureCompiler {
 		if (ctx.flat) {
 			const sink = new FlatSink(exitValue);
 			new StatementLowerer(L, sink).body(statements);
-			return new ControlFlowLowerer(sink.instructions).lower(exitValue());
+			try {
+				return new ControlFlowLowerer(sink.instructions).lower(exitValue());
+			} catch (e) {
+				// A missing or duplicate label: reported at the procedure.
+				if (e instanceof ControlFlowError) throw new LowerError(e.message, null);
+				throw e;
+			}
 		}
 		const sink = new StructuredSink(exitValue, () => ctx.temp('loop'));
 		new StatementLowerer(L, sink).body(statements);

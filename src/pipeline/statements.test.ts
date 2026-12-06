@@ -121,6 +121,16 @@ End Sub`;
 		expect(await printed(src)).toEqual([' 20 ']);
 	});
 
+	it('reports a construct the compiler cannot lower at its own line', async () => {
+		const src = main(`Dim x As Long
+If x = 0 Then
+Exit For
+End If`);
+		const r = await runVba(src);
+		expect(r.diagnostics).toContain('Module1 5: Exit For not within For');
+		expect(r.result.error).toMatchObject({ number: 0, line: 5 });
+	});
+
 	it('reports an untrapped error with its module and line', async () => {
 		const r = await runVba(main('Dim a(2) As Long\na(5) = 1'));
 		expect(r.result.ok).toBe(false);

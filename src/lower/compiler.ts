@@ -13,7 +13,7 @@ import type {
 import { array, arrow, bin, constStmt, exprStmt, lit, rt, rtCall } from '../ir/build';
 import type { JsExpr, JsId, JsProgram } from '../ir/nodes';
 import { ProcContext, ProgramContext, type LineEntry, type LowerOptions } from './context';
-import { LowerError } from './errors';
+import { locate, LowerError, spanOfConst } from './errors';
 import { GUARD } from './internal';
 import { InitialValues } from './init';
 import { Lowering } from './lowering';
@@ -61,9 +61,11 @@ export class Compiler {
 			}
 		};
 		const ordered = new ConstOrder(bound).order();
-		for (const [c, m] of ordered) guard(m, () => out.consts.push(this.constant(program, m, c)));
+		for (const [c, m] of ordered) {
+			guard(m, () => locate(spanOfConst(c), () => out.consts.push(this.constant(program, m, c))));
+		}
 		for (const [u, m] of new UdtOrder(bound).order())
-			guard(m, () => out.types.push(this.udt(program, m, u)));
+			guard(m, () => locate(u.declaration.span, () => out.types.push(this.udt(program, m, u))));
 		for (const m of bound.modules) guard(m, () => modules.emit(m, out));
 		const body = [
 			constStmt(GUARD, rt('guard')),
@@ -141,7 +143,8 @@ class ConstOrder {
 	private visit(c: ConstLike, depth: number): void {
 		if (this.done.has(c)) return;
 		this.done.add(c);
-		if (depth > 1000) throw new LowerError(`Constant ${c.name} is nested too deeply`, null);
+		if (depth > 1000)
+			throw new LowerError(`Constant ${c.name} is nested too deeply`, spanOfConst(c));
 		for (const dep of this.dependencies(c)) if (this.owner.has(dep)) this.visit(dep, depth + 1);
 		this.out.push([c, this.owner.get(c) as BoundModule]);
 	}
@@ -178,7 +181,8 @@ class UdtOrder {
 	private visit(u: UdtSymbol, depth: number): void {
 		if (this.done.has(u)) return;
 		this.done.add(u);
-		if (depth > 1000) throw new LowerError(`Type ${u.name} is nested too deeply`, null);
+		if (depth > 1000)
+			throw new LowerError(`Type ${u.name} is nested too deeply`, u.declaration.span);
 		for (const f of u.fields) {
 			const t = f.type.kind === 'array' ? f.type.element : f.type;
 			if (t.kind === 'udt') this.visit(t.udt, depth + 1);

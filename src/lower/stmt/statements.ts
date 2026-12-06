@@ -5,7 +5,7 @@
 import type { Statement } from 'vba-interpreter/lang';
 import { exprStmt, lit, rtCall } from '../../ir/build';
 import type { JsStmt } from '../../ir/nodes';
-import { LowerError } from '../errors';
+import { locate, LowerError } from '../errors';
 import type { Lowering } from '../lowering';
 import { AssignmentLowerer } from './assign';
 import { lineStmt, type StatementScope } from './context';
@@ -111,6 +111,10 @@ export class StatementLowerer implements StatementScope {
 	}
 
 	statement(s: Statement): void {
+		locate(s.span, () => this.lowerStatement(s));
+	}
+
+	private lowerStatement(s: Statement): void {
 		if (NO_LINE.has(s.kind)) {
 			(this.table[s.kind] as Handler<typeof s.kind>)(s as never);
 			return;

@@ -11,3 +11,25 @@ export class LowerError extends Error {
 		super(message);
 	}
 }
+
+/** The span of a const or enum member, for errors lowering it. */
+export const spanOfConst = (c: {
+	readonly kind: string;
+	readonly declaration?: { readonly span: Span };
+	readonly value: { readonly span: Span } | null;
+}): Span | null => c.declaration?.span ?? c.value?.span ?? null;
+
+/**
+ * Runs `fn`, giving a `LowerError` raised without a location the span of the construct being
+ * lowered (the innermost caller that knows one wins), so every diagnostic names its line.
+ */
+export function locate<T>(span: Span | null, fn: () => T): T {
+	try {
+		return fn();
+	} catch (e) {
+		if (e instanceof LowerError && e.span === null && span !== null) {
+			throw new LowerError(e.message, span);
+		}
+		throw e;
+	}
+}
