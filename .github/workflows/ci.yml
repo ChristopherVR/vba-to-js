@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+    branches: [main, compiler]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      # The vba-interpreter branch this package builds against until it is published to npm.
+      VBA_INTERPRETER_REF: main
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Build the vba-interpreter dependency
+        run: |
+          git clone --depth 1 --branch "$VBA_INTERPRETER_REF" https://github.com/ChristopherVR/vba-interpreter.git ../vba-to-js-deps/vba-interpreter
+          cd ../vba-to-js-deps/vba-interpreter
+          bun install --frozen-lockfile
+          bun run build
+      - run: bun install
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run build

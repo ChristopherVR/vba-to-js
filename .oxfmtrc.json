@@ -1,0 +1,6 @@
+{
+	"ignorePatterns": ["**/__fixtures__/**", "dist/**"],
+	"singleQuote": true,
+	"useTabs": true,
+	"printWidth": 100
+}

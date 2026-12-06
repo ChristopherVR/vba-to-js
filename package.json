@@ -1,0 +1,40 @@
+{
+	"name": "vba-to-js",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Compiles VBA modules to sandboxed JavaScript that runs on the vba-interpreter runtime",
+	"license": "UNLICENSED",
+	"author": "ChristopherVR",
+	"type": "module",
+	"sideEffects": false,
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"scripts": {
+		"build": "node scripts/clean.mjs && tsdown",
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"test": "vitest run",
+		"bench": "bun run bench/run.ts",
+		"test:package": "node scripts/package-smoke.mjs",
+		"fmt": "oxfmt src scripts bench"
+	},
+	"dependencies": {
+		"vba-interpreter": "file:../vba-to-js-deps/vba-interpreter"
+	},
+	"devDependencies": {
+		"@types/node": "^24.0.0",
+		"oxfmt": "^0.81.0",
+		"tsdown": "^0.23.7",
+		"typescript": "^7.0.2",
+		"vitest": "^5.1.2"
+	},
+	"engines": {
+		"node": ">=22"
+	}
+}
