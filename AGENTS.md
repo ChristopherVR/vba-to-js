@@ -33,15 +33,32 @@ before changing anything: it lists the layers, the main classes and where to add
 ## Commands
 
 ```bash
-bun install
+node scripts/link-interpreter.mjs --build   # install vba-interpreter from ../vba-to-js-deps (add --pull)
 bun run typecheck
 bun run test
 bun run build
-bun run bench                          # VBA_INTERP=<interpreter src/interp/index.ts> to compare
-node scripts/refresh-interpreter.mjs   # pull and rebuild the local vba-interpreter dependency
+bun run test:package                        # pack, install the tarball cleanly, run a macro
+bun run bench                               # VBA_INTERP=<interpreter src/interp/index.ts> to compare
 ```
+
+The manifest depends on `vba-interpreter@^0.1.0`. Never commit a `file:` or `link:` range:
+`link-interpreter.mjs` is the development override (one `bun install --no-save` against a
+checkout, package.json restored), and `release.mjs` and `package-smoke.mjs` refuse local ranges.
 
 ## Commits
 
-Conventional Commits, explicit paths, never push without the orchestrator's go during the VBA
-program. This package is private and has no release workflow yet.
+Conventional Commits, explicit paths. Keep `scratch/` untracked (it is ignored). Nothing in a
+tracked file may name another VBA implementation, hold a local absolute path or a secret.
+
+## Releasing
+
+Conventional Commits. A release bumps `package.json`, commits `chore(release): <version>`, and
+pushes the tag `v<version>`; `.github/workflows/release.yml` publishes with npm trusted publishing
+(OIDC, the GitHub environment `npm`) and provenance, then attaches the tarball to a GitHub release.
+Never publish by hand after the first release, and never publish fixtures.
+
+Before the first release vba-interpreter 0.1.0 must be on npm: then run `bun install` to refresh
+`bun.lock` from the registry (it records the local checkout until then), switch CI to
+`bun install --frozen-lockfile` with `VBA_INTERPRETER_FROM_REGISTRY=1` for `test:package`, and
+delete the interpreter checkout steps from `ci.yml`. The release workflow already installs from
+npm and fails closed until then.

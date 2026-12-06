@@ -13,8 +13,12 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     env:
-      # The vba-interpreter branch this package builds against until it is published to npm.
+      # Until vba-interpreter 0.1.0 is on npm, CI builds it from this branch of its repository and
+      # links it in place of the `^0.1.0` dependency (scripts/link-interpreter.mjs). When it is
+      # published: drop the two interpreter steps, use `bun install --frozen-lockfile`, and set
+      # VBA_INTERPRETER_FROM_REGISTRY for test:package (see AGENTS.md, Releasing).
       VBA_INTERPRETER_REF: main
+      VBA_INTERPRETER_DIR: ${{ github.workspace }}/../vba-to-js-deps/vba-interpreter
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -23,13 +27,11 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2
-      - name: Build the vba-interpreter dependency
-        run: |
-          git clone --depth 1 --branch "$VBA_INTERPRETER_REF" https://github.com/ChristopherVR/vba-interpreter.git ../vba-to-js-deps/vba-interpreter
-          cd ../vba-to-js-deps/vba-interpreter
-          bun install --frozen-lockfile
-          bun run build
-      - run: bun install
+      - name: Check out vba-interpreter
+        run: git clone --depth 1 --branch "$VBA_INTERPRETER_REF" https://github.com/ChristopherVR/vba-interpreter.git "$VBA_INTERPRETER_DIR"
+      - name: Build and link vba-interpreter
+        run: node scripts/link-interpreter.mjs "$VBA_INTERPRETER_DIR" --build
       - run: bun run typecheck
       - run: bun run test
       - run: bun run build
+      - run: bun run test:package
