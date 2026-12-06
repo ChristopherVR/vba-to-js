@@ -119,6 +119,6 @@ export class JsEmitter {
 const LINE_BREAKS = new RegExp('[\r\n\u2028\u2029]+', 'g');
 
 /** Comment text on one line, unable to end the comment or start a new line. */
-function commentText(text: string): string {
+export function commentText(text: string): string {
 	return text.replace(LINE_BREAKS, ' ').replace(/[^\x20-\x7e]/g, '?');
 }

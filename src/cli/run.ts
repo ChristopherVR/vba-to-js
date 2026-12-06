@@ -6,7 +6,7 @@ import { compileToModule } from '../compile/index';
 import { reverseModules, type ReverseOptions, type TsModuleInput } from '../reverse/index';
 import { translateModules, type TranslateOptions, type VbaModuleInput } from '../translate/index';
 import { USAGE, UsageError, parseArgs, type CliCommand } from './args';
-import { collectFiles, readText, vbaModuleName, writeText } from './files';
+import { collectFiles, readText, UnsafePathError, vbaModuleName, writeText } from './files';
 
 /** Where the CLI prints. */
 export interface CliOutput {
@@ -63,20 +63,32 @@ export async function runCli(argv: readonly string[], output: CliOutput): Promis
 	}
 	for (const d of result.diagnostics) {
 		output.stderr(
-			`${d.module}:${d.span.start.line}:${d.span.start.column}: ${d.severity} ${d.code}: ${d.message}\n`,
+			printable(
+				`${d.module}:${d.span.start.line}:${d.span.start.column}: ${d.severity} ${d.code}: ${d.message}`,
+			) + '\n',
 		);
 	}
+	let failed = result.diagnostics.some((d) => d.severity === 'error');
 	const out = cmd.out;
 	if (out === null) output.stdout(result.files[0]?.code ?? '');
 	else {
 		for (const f of [...result.files, ...result.support]) {
-			if (!writeText(out, f.fileName, f.code, result.ansi)) {
-				output.stderr(`${f.fileName}: written as UTF-8; the VBA editor reads ANSI\n`);
+			try {
+				if (!writeText(out, f.fileName, f.code, result.ansi)) {
+					output.stderr(`${f.fileName}: written as UTF-8; the VBA editor reads ANSI\n`);
+				}
+			} catch (e) {
+				if (!(e instanceof UnsafePathError)) throw e;
+				output.stderr(`${printable(e.message)}\n`);
+				failed = true;
 			}
 		}
 	}
-	return result.diagnostics.some((d) => d.severity === 'error') ? 1 : 0;
+	return failed ? 1 : 0;
 }
+
+/** Text for the terminal: control characters (escape sequences, line breaks) shown as `?`. */
+const printable = (text: string): string => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, '?');
 
 /** The VBA modules under the command's inputs. */
 function vbaInputs(cmd: CliCommand): VbaModuleInput[] {
@@ -119,7 +131,7 @@ function reverse(cmd: CliCommand): Result {
 }
 
 async function compile(cmd: CliCommand): Promise<Result> {
-	const compiled = await compileToModule({ modules: vbaInputs(cmd) });
+	const compiled = await compileToModule({ modules: vbaInputs(cmd), globals: cmd.globals });
 	return {
 		files: [{ fileName: 'program.js', code: compiled.code }],
 		support: [],

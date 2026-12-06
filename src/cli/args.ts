@@ -17,11 +17,13 @@ export interface CliCommand {
 	readonly camelCase: boolean;
 	/** `--import-helpers`: import `vba-to-js/helpers` instead of writing vba-helpers.js. */
 	readonly importHelpers: boolean;
+	/** `--global Name` (repeated): host objects the compiled program may name (compile only). */
+	readonly globals: readonly string[];
 }
 
 export const USAGE = `Usage:
   vba-to-js translate <file.bas|file.cls|dir>... [--out dir] [--import-helpers] [--helpers spec] [--host spec] [--camel-case]
-  vba-to-js compile <file.bas|file.cls|dir>... [--out dir]
+  vba-to-js compile <file.bas|file.cls|dir>... [--out dir] [--global Name]...
   vba-to-js reverse <file.ts|dir>... [--out dir] [--helpers spec]
 
 translate  VBA modules to readable TypeScript (one .ts per module).
@@ -36,6 +38,8 @@ compile    VBA modules to one fast, standalone JavaScript module (program.js) th
   --helpers spec    the module the helpers are imported from (implies --import-helpers)
   --host spec       the module that exports the host object (default ./host.js, or ./host)
   --camel-case      camel-case procedure and variable names (does not translate back to the same VBA)
+  --global Name     a host object the compiled program may name (Application, Sheet1); repeat it for
+                    each. The objects themselves are given to createProgram when the program runs
 `;
 
 /** A command line that cannot be run, with the reason. */
@@ -51,6 +55,7 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 		host: null,
 		camelCase: false,
 		importHelpers: false,
+		globals: [],
 	};
 	if (command === undefined || command === 'help' || command === '--help' || command === '-h') {
 		return { command: 'help', ...none };
@@ -64,8 +69,18 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 		host: null,
 	};
 	const flags = { camelCase: false, importHelpers: false };
+	const globals: string[] = [];
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i] as string;
+		const global = /^--global(?:=(.*))?$/.exec(arg);
+		if (global) {
+			if (command !== 'compile') throw new UsageError(`--global is not a ${command} option`);
+			const name = global[1] ?? rest[++i];
+			if (name === undefined || !/^[A-Za-z][A-Za-z0-9_]*$/.test(name))
+				throw new UsageError('--global needs a VBA name (Application, Sheet1)');
+			globals.push(name);
+			continue;
+		}
 		const option = /^--(out|helpers|host)(?:=(.*))?$/.exec(arg);
 		if (option) {
 			const name = option[1] as 'out' | 'helpers' | 'host';
@@ -84,5 +99,5 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 		else inputs.push(arg);
 	}
 	if (inputs.length === 0) throw new UsageError(`${command} needs a file or folder`);
-	return { command, inputs, ...values, ...flags };
+	return { command, inputs, ...values, ...flags, globals };
 }

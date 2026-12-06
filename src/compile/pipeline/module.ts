@@ -4,6 +4,7 @@
 // imports nothing, so it runs in any ES2022 engine (Node, Deno, Bun, a browser or a Worker)
 // without vba-to-js or anything else installed.
 import type { VbaProgramDiagnostic } from 'vba-interpreter/exec';
+import { commentText } from '../emit/emitter';
 import { SandboxValidator } from '../load/validator';
 import { prepare, type CompileOptions } from './compile';
 
@@ -33,13 +34,34 @@ function named<T>(names: readonly string[] | T | undefined): T | undefined {
 	return Object.fromEntries(names.map((n: string) => [n, {}])) as T;
 }
 
-/** Compiles VBA modules to a standalone ES module. */
+/** A module name the module's header and a host's file names can hold: a VBA identifier. */
+const MODULE_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
+
+/** The diagnostic for a module left out because of its name. */
+function badName(name: string): VbaProgramDiagnostic {
+	const at = { line: 1, column: 1, offset: 0 };
+	return {
+		code: 'module-name',
+		message: `Module ${JSON.stringify(name)} was not compiled: a module name must be a VBA identifier`,
+		severity: 'error',
+		span: { start: at, end: at },
+		module: name,
+	};
+}
+
+/**
+ * Compiles VBA modules to a standalone ES module. A module whose name is not a VBA identifier is
+ * left out, with an error diagnostic.
+ */
 export async function compileToModule(input: ModuleCompileOptions): Promise<CompiledModule> {
-	const { globals, documentObjects, ...rest } = input;
+	const { globals, documentObjects, modules: all, ...rest } = input;
+	const modules = all.filter((m) => MODULE_NAME.test(m.name));
+	const rejected = all.filter((m) => !MODULE_NAME.test(m.name)).map((m) => badName(m.name));
 	const g = named<CompileOptions['globals']>(globals);
 	const d = named<CompileOptions['documentObjects']>(documentObjects);
 	const options: CompileOptions = {
 		...rest,
+		modules,
 		...(g ? { globals: g } : {}),
 		...(d ? { documentObjects: d } : {}),
 	};
@@ -52,6 +74,10 @@ export async function compileToModule(input: ModuleCompileOptions): Promise<Comp
 	const body = emit();
 	new SandboxValidator().validate(body);
 	const { standaloneModule } = await import('../../standalone/runner');
-	const code = standaloneModule({ header, prepared: JSON.stringify(prepared), body });
-	return { code, diagnostics: prepared.diagnostics };
+	const code = standaloneModule({
+		header: header.map(commentText),
+		prepared: JSON.stringify(prepared),
+		body,
+	});
+	return { code, diagnostics: [...rejected, ...prepared.diagnostics] };
 }
