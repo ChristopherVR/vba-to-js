@@ -167,6 +167,38 @@ describe('host Promises and the run limits', () => {
 		expect(r.result).toMatchObject({ ok: false, status: 'cancel' });
 	});
 
+	it('leaves no unhandled rejection when a run is cancelled', async () => {
+		const unhandled: unknown[] = [];
+		const record = (e: unknown): void => {
+			unhandled.push(e);
+		};
+		process.on('unhandledRejection', record);
+		try {
+			const ac = new AbortController();
+			const host = hostClass({
+				name: 'Abort',
+				members: {
+					Now: {
+						call: () => {
+							ac.abort();
+							return EMPTY;
+						},
+					},
+					Later: { get: () => new Promise(() => undefined) },
+				},
+			})({});
+			// The run is cancelled at a sync host call, then its async procedure's Promise is waited on
+			// after the guard already knows: that Promise must not be dropped unhandled.
+			const src = 'Sub Main()\nHost.Now\nDebug.Print Host.Later\nEnd Sub';
+			const r = await runVba(src, 'Main', { globals: { Host: host }, signal: ac.signal });
+			expect(r.result).toMatchObject({ ok: false, status: 'cancel' });
+			await new Promise((resolve) => setTimeout(resolve, 10));
+			expect(unhandled).toEqual([]);
+		} finally {
+			process.off('unhandledRejection', record);
+		}
+	});
+
 	it('checks the signal on procedure entry', async () => {
 		const ac = new AbortController();
 		const host = hostClass({
