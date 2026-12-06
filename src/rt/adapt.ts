@@ -38,7 +38,12 @@ export const LATE_TARGET: unique symbol = Symbol('vba-to-js.lateTarget');
 
 export interface LateTarget {
 	readonly [LATE_TARGET]: true;
-	invoke(kind: 'get' | 'call', name: string, args: readonly LateArg[], named?: NamedArgs): MaybePromise<Value>;
+	invoke(
+		kind: 'get' | 'call',
+		name: string,
+		args: readonly LateArg[],
+		named?: NamedArgs,
+	): MaybePromise<Value>;
 }
 
 export const isLateTarget = (o: object): o is LateTarget => LATE_TARGET in o;

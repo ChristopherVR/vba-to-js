@@ -39,7 +39,9 @@ console.log(
 );
 for (const c of CASES) {
 	const t0 = performance.now();
-	const src = compileToSource({ modules: [{ name: 'Module1', kind: 'standard', source: c.source }] });
+	const src = compileToSource({
+		modules: [{ name: 'Module1', kind: 'standard', source: c.source }],
+	});
 	const compileMs = performance.now() - t0;
 	const compiled = await time(compileProgram, c);
 	const bare = await time(noLines, c);

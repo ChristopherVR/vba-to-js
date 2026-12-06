@@ -36,7 +36,9 @@ export class AssignmentLowerer {
 			if (place.type.kind === 'object') {
 				// `x = 5` on an object variable assigns the object's default member.
 				const obj = place.read();
-				return [exprStmt(this.L.settle(rtCall('mlet', obj, lit(''), array([]), this.letValue(rhs))))];
+				return [
+					exprStmt(this.L.settle(rtCall('mlet', obj, lit(''), array([]), this.letValue(rhs)))),
+				];
 			}
 			if (place.repr.kind === 'array') {
 				return [place.write(rtCall('assignArr', lit(place.repr.elemVt), this.letValue(rhs)))];
@@ -88,13 +90,22 @@ export class AssignmentLowerer {
 		return { ...rhs, expr: this.L.settle(rtCall('dv', rhs.expr)) };
 	}
 
-	private indexed(target: Extract<Expression, { kind: 'CallOrIndex' }>, value: JsExpr, set: boolean): JsStmt[] {
+	private indexed(
+		target: Extract<Expression, { kind: 'CallOrIndex' }>,
+		value: JsExpr,
+		set: boolean,
+	): JsStmt[] {
 		const inv = this.L.calls.invocation(target);
 		switch (inv.kind) {
 			case 'index':
 				return [
 					exprStmt(
-						method(this.L.calls.arrayOf(target.target), 'set', this.L.calls.args.indices(target.args), value),
+						method(
+							this.L.calls.arrayOf(target.target),
+							'set',
+							this.L.calls.args.indices(target.args),
+							value,
+						),
 					),
 				];
 			case 'call':
@@ -106,7 +117,19 @@ export class AssignmentLowerer {
 				}
 				const object = this.object(target.target);
 				const { values } = this.L.calls.args.late(target.args);
-				return [exprStmt(this.L.settle(rtCall(set ? 'mset' : 'mlet', object, lit(this.L.memberName(target.target, inv.name)), values, value)))];
+				return [
+					exprStmt(
+						this.L.settle(
+							rtCall(
+								set ? 'mset' : 'mlet',
+								object,
+								lit(this.L.memberName(target.target, inv.name)),
+								values,
+								value,
+							),
+						),
+					),
+				];
 			}
 			case 'dynamic': {
 				const b = this.L.ctx.bound.binding(target.target);
@@ -120,16 +143,31 @@ export class AssignmentLowerer {
 		}
 	}
 
-	private member(target: Extract<Expression, { kind: 'MemberAccess' }>, b: Binding | null, value: JsExpr, set: boolean): JsStmt[] {
+	private member(
+		target: Extract<Expression, { kind: 'MemberAccess' }>,
+		b: Binding | null,
+		value: JsExpr,
+		set: boolean,
+	): JsStmt[] {
 		switch (b?.kind) {
 			case 'udtField':
-				return [exprStmt(method(prop(this.L.exprs.names.object(target), 'v'), 'set', lit(b.field.name), value))];
+				return [
+					exprStmt(
+						method(prop(this.L.exprs.names.object(target), 'v'), 'set', lit(b.field.name), value),
+					),
+				];
 			case 'procedure':
 				return [this.property(target, b.group, EMPTY_SITE, value, set)];
 			case 'member':
 			case 'errMember': {
 				const object = b.kind === 'errMember' ? rt('errObj') : this.L.exprs.names.object(target);
-				const store = rtCall(set ? 'mset' : 'mlet', object, lit(this.L.memberName(target, b.name)), array([]), value);
+				const store = rtCall(
+					set ? 'mset' : 'mlet',
+					object,
+					lit(this.L.memberName(target, b.name)),
+					array([]),
+					value,
+				);
 				return [exprStmt(b.kind === 'errMember' ? store : this.L.settle(store))];
 			}
 			default:
@@ -149,16 +187,26 @@ export class AssignmentLowerer {
 		if (b.fallback) {
 			const place = this.L.places.variable(b.fallback);
 			const v = this.L.ctx.temp('v');
-			const stored = this.L.coerce.toRepr({ expr: v, repr: { kind: 'value', vt: 12 }, type: b.fallback.type }, place.repr);
+			const stored = this.L.coerce.toRepr(
+				{ expr: v, repr: { kind: 'value', vt: 12 }, type: b.fallback.type },
+				place.repr,
+			);
 			fallback = arrow([v], [place.write(stored)]);
 		}
 		return exprStmt(this.L.settle(rtCall('dynLet', me, lit(b.name), args, value, fallback)));
 	}
 
 	/** `Prop(args) = v` / `Set Prop = v`: the Property Let or Set procedure, called natively. */
-	private property(target: Expression, group: PropertyGroup, site: CallSite, value: JsExpr, set: boolean): JsStmt {
+	private property(
+		target: Expression,
+		group: PropertyGroup,
+		site: CallSite,
+		value: JsExpr,
+		set: boolean,
+	): JsStmt {
 		const proc = set ? group.set : group.let;
-		if (!proc) throw new LowerError(`${group.name} has no Property ${set ? 'Set' : 'Let'}`, target.span);
+		if (!proc)
+			throw new LowerError(`${group.name} has no Property ${set ? 'Set' : 'Let'}`, target.span);
 		if (target.kind === 'MemberAccess' && this.L.ctx.program.analysis.interfaces.has(proc.module)) {
 			// Through an interface the object's class decides the code: a late Let/Set of the
 			// interface-qualified member.
@@ -184,7 +232,10 @@ export class AssignmentLowerer {
 		if (!last) throw new LowerError(`${proc.name} has no value parameter`, null);
 		const sigs = this.L.ctx.program.sigs;
 		if (sigs.byRef(last)) return rtCall('tmp', value);
-		return this.L.coerce.toRepr({ expr: value, repr: { kind: 'value', vt: 12 }, type: last.type }, sigs.repr(last));
+		return this.L.coerce.toRepr(
+			{ expr: value, repr: { kind: 'value', vt: 12 }, type: last.type },
+			sigs.repr(last),
+		);
 	}
 
 	private receiver(target: Expression, proc: BoundProcedure): JsExpr | null {

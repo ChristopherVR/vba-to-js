@@ -44,7 +44,10 @@ export class ControlLowerer {
 		if (this.L.ctx.flat) {
 			// Under On Error Resume Next an error in the subject skips the whole Select: the subject
 			// temporary is cleared first, and an arm with no body catches the unset subject.
-			this.scope.sink.code([exprStmt(assign(temp, lit(undefined))), exprStmt(assign(temp, subject.expr))]);
+			this.scope.sink.code([
+				exprStmt(assign(temp, lit(undefined))),
+				exprStmt(assign(temp, subject.expr)),
+			]);
 			arms.unshift({ test: () => bin('===', temp, lit(undefined)), body: () => undefined });
 		} else {
 			this.scope.sink.code([exprStmt(assign(temp, subject.expr))]);

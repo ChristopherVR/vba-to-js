@@ -2,7 +2,12 @@
 // function (Values, `undefined` when omitted) and to a late-bound member (Values, Missing when
 // omitted, named arguments as a `NamedArgs` map).
 import type { Argument, Expression } from 'vba-interpreter/lang';
-import type { BoundArgument, BoundProcedure, CallSite, ParamSymbol } from 'vba-interpreter/semantic';
+import type {
+	BoundArgument,
+	BoundProcedure,
+	CallSite,
+	ParamSymbol,
+} from 'vba-interpreter/semantic';
 import { array, lit, prop, rt, rtCall, seq } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import type { Lowering } from '../lowering';
@@ -53,7 +58,8 @@ export class ArgumentLowerer {
 		}
 		if (e.kind === 'CallOrIndex') {
 			const inv = this.L.ctx.bound.invocation(e);
-			if (inv?.kind === 'index') return rtCall('elemRef', this.L.calls.arrayOf(e.target), this.indices(e.args));
+			if (inv?.kind === 'index')
+				return rtCall('elemRef', this.L.calls.arrayOf(e.target), this.indices(e.args));
 			// `v(i)` on a Variant: its element when it holds an array (decided at run time).
 			if (inv?.kind === 'dynamic' && this.L.ctx.bound.binding(e.target)?.kind !== 'dynamic') {
 				const values = this.late(e.args).values;

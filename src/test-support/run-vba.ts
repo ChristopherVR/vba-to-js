@@ -41,7 +41,10 @@ export async function runVba(
 }
 
 /** Runs `Main` and returns its Debug.Print lines, failing on any error. */
-export async function printed(modules: Modules, options: Parameters<typeof runVba>[2] = {}): Promise<string[]> {
+export async function printed(
+	modules: Modules,
+	options: Parameters<typeof runVba>[2] = {},
+): Promise<string[]> {
 	const r = await runVba(modules, 'Main', options);
 	if (!r.result.ok) {
 		throw new Error(`run failed: ${JSON.stringify(r.result.error)} ${r.diagnostics.join('; ')}`);

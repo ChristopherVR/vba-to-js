@@ -24,10 +24,24 @@ import { ArgumentLowerer } from './args';
 
 type Use = 'value' | 'statement';
 
-const variant = (expr: JsExpr): Lowered => ({ expr, repr: { kind: 'value', vt: 12 }, type: VARIANT });
+const variant = (expr: JsExpr): Lowered => ({
+	expr,
+	repr: { kind: 'value', vt: 12 },
+	type: VARIANT,
+});
 
 /** Bytes of the fixed-size scalar types (Integer, Long, Single, Double, Currency, Date, Boolean, Byte, LongLong). */
-const TYPE_SIZES: Readonly<Record<number, number>> = { 2: 2, 3: 4, 4: 4, 5: 8, 6: 8, 7: 8, 11: 2, 17: 1, 20: 8 };
+const TYPE_SIZES: Readonly<Record<number, number>> = {
+	2: 2,
+	3: 4,
+	4: 4,
+	5: 8,
+	6: 8,
+	7: 8,
+	11: 2,
+	17: 1,
+	20: 8,
+};
 
 /** The call site of a procedure invoked without arguments. */
 const NO_ARGS: CallSite = { params: [], rest: [] };
@@ -58,7 +72,10 @@ export class CallLowerer {
 		if (inv) return inv;
 		// A procedure used as a qualifier (`Items.Add x`, Items a Property Get) has no invocation of
 		// its own: its reader is called with no arguments.
-		const b = node.kind === 'Name' || node.kind === 'MemberAccess' ? this.L.ctx.bound.binding(node as Expression) : null;
+		const b =
+			node.kind === 'Name' || node.kind === 'MemberAccess'
+				? this.L.ctx.bound.binding(node as Expression)
+				: null;
 		if (b?.kind === 'procedure') return { kind: 'call', group: b.group, site: NO_ARGS };
 		throw new LowerError('Unbound call', node.span);
 	}
@@ -108,7 +125,11 @@ export class CallLowerer {
 	 * `Items(1)` where `Items` is a reader without parameters: call it, then index its result (an
 	 * array element or the default member) with the arguments.
 	 */
-	private indexResult(target: Expression, group: PropertyGroup, args: readonly Argument[]): Lowered {
+	private indexResult(
+		target: Expression,
+		group: PropertyGroup,
+		args: readonly Argument[],
+	): Lowered {
 		const v = this.L.coerce.toValue(this.procedure(target, group, NO_ARGS, 'value'));
 		const { values } = this.args.late(args);
 		const indexed = rtCall('idx', v, values, rt('ix'));
@@ -116,7 +137,11 @@ export class CallLowerer {
 	}
 
 	/** The instance argument a procedure needs: none, `$me`, an object's instance, or late. */
-	private receiver(target: Expression, b: Binding | null, proc: BoundProcedure): JsExpr | null | 'late' {
+	private receiver(
+		target: Expression,
+		b: Binding | null,
+		proc: BoundProcedure,
+	): JsExpr | null | 'late' {
 		const module = proc.module;
 		if (!module.hasMe) return null;
 		if (module.kind === 'document') {
@@ -130,8 +155,14 @@ export class CallLowerer {
 	}
 
 	/** A member of an interface class: whichever class the object is decides the code. */
-	private lateProcedure(target: Expression, proc: BoundProcedure, site: CallSite, use: Use): Lowered {
-		if (target.kind !== 'MemberAccess') throw new LowerError('Late call without object', target.span);
+	private lateProcedure(
+		target: Expression,
+		proc: BoundProcedure,
+		site: CallSite,
+		use: Use,
+	): Lowered {
+		if (target.kind !== 'MemberAccess')
+			throw new LowerError('Late call without object', target.span);
 		const object = this.L.exprs.names.object(target);
 		const values = proc.params.flatMap((p, i) => {
 			if (p.paramArray) return site.rest.map((e) => this.L.restValue(e));
@@ -139,12 +170,15 @@ export class CallLowerer {
 			return [a?.expression ? this.L.value(a.expression) : rt('MISSING')];
 		});
 		const fn = use === 'statement' ? 'mcall' : 'mget';
-		return variant(this.L.settle(rtCall(fn, object, lit(qualified(proc.module.name, proc.name)), array(values))));
+		return variant(
+			this.L.settle(rtCall(fn, object, lit(qualified(proc.module.name, proc.name)), array(values))),
+		);
 	}
 
 	private library(entry: LibraryFunction, site: CallSite, target: Expression): Lowered {
 		const size = this.typedLength(entry, site);
-		if (size !== null) return { expr: lit(size), repr: { kind: 'raw', vt: 3 }, type: scalarType('Long') };
+		if (size !== null)
+			return { expr: lit(size), repr: { kind: 'raw', vt: 3 }, type: scalarType('Long') };
 		const result = (expr: JsExpr): Lowered => ({
 			expr: entry.async ? this.L.settle(expr) : expr,
 			repr: { kind: 'value', vt: 12 },
@@ -213,7 +247,11 @@ export class CallLowerer {
 	}
 
 	/** `a(i, j)` on an array: the element Value (coerced to the element type when stored). */
-	private element(target: Expression, args: readonly Argument[], elementType: Lowered['type']): Lowered {
+	private element(
+		target: Expression,
+		args: readonly Argument[],
+		elementType: Lowered['type'],
+	): Lowered {
 		const arr = this.arrayOf(target);
 		const vt = elementType.kind === 'array' ? 12 : storageVtOf(elementType);
 		return {
@@ -236,7 +274,9 @@ export class CallLowerer {
 		const { values, named } = this.args.late(args, true);
 		const fn = use === 'statement' ? 'mcall' : 'mget';
 		const key = lit(this.L.memberName(target, name));
-		const callExpr = named ? rtCall(fn, object, key, values, named) : rtCall(fn, object, key, values);
+		const callExpr = named
+			? rtCall(fn, object, key, values, named)
+			: rtCall(fn, object, key, values);
 		return variant(b?.kind === 'errMember' ? callExpr : this.L.settle(callExpr));
 	}
 
@@ -251,7 +291,11 @@ export class CallLowerer {
 		const v = this.L.value(target);
 		const { values } = this.args.late(args);
 		if (args.length === 0) {
-			return variant(use === 'statement' ? this.L.settle(rtCall('mcall', v, lit(''), values)) : this.L.settle(rtCall('dv', v)));
+			return variant(
+				use === 'statement'
+					? this.L.settle(rtCall('mcall', v, lit(''), values))
+					: this.L.settle(rtCall('dv', v)),
+			);
 		}
 		return variant(this.L.settle(rtCall('idx', v, values, rt('ix'))));
 	}

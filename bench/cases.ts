@@ -8,7 +8,9 @@ export interface BenchCase {
 	readonly globals?: Record<string, VbaObject>;
 }
 
-const sync = hostClass<null>({ name: 'Host', members: { Id: { get: (_s, a) => a[0] as Value } } })(null);
+const sync = hostClass<null>({ name: 'Host', members: { Id: { get: (_s, a) => a[0] as Value } } })(
+	null,
+);
 const async = hostClass<null>({
 	name: 'Host',
 	members: { Id: { get: async (_s, a) => a[0] as Value } },

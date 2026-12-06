@@ -90,7 +90,13 @@ export class StructuredSink implements FlowSink {
 		this.loops.pop();
 		const loop = whileStmt(lit(true), body, label);
 		if (spec.cleanup && spec.cleanup.length > 0) {
-			this.top.push({ k: 'try', block: [loop], param: null, handler: null, finalizer: [...spec.cleanup] });
+			this.top.push({
+				k: 'try',
+				block: [loop],
+				param: null,
+				handler: null,
+				finalizer: [...spec.cleanup],
+			});
 		} else this.top.push(loop);
 	}
 

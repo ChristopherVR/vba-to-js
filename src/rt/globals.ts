@@ -44,7 +44,6 @@ export class GlobalScope {
 	readonly glet = (name: string, args: readonly Value[], value: Value): MaybePromise<void> =>
 		letMember(this.target(name), name, args, value);
 
-
 	/**
 	 * A name declared nowhere, read at run time: a member of the document module's host object
 	 * (`me`, in a document module), then of the global object; when both answer 438 the implicit
@@ -58,10 +57,7 @@ export class GlobalScope {
 		call: boolean,
 	): MaybePromise<Value> => {
 		const onGlobal = (): MaybePromise<Value> =>
-			this.orFallback(
-				() => (call ? this.gcall(name, args) : this.gget(name, args)),
-				fallback,
-			);
+			this.orFallback(() => (call ? this.gcall(name, args) : this.gget(name, args)), fallback);
 		if (!me) return onGlobal();
 		return this.orGlobal(() => (call ? me.call(name, args) : me.get(name, args)), onGlobal);
 	};
@@ -75,10 +71,7 @@ export class GlobalScope {
 		fallback: ((v: Value) => void) | null,
 	): MaybePromise<void> => {
 		const onGlobal = (): MaybePromise<void> =>
-			this.orFallback(
-				() => this.glet(name, args, value),
-				fallback ? () => fallback(value) : null,
-			);
+			this.orFallback(() => this.glet(name, args, value), fallback ? () => fallback(value) : null);
 		if (!me) return onGlobal();
 		return this.orGlobal(() => letMember(me, name, args, value), onGlobal);
 	};

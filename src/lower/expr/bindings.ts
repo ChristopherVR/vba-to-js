@@ -39,7 +39,9 @@ export class NameLowerer {
 				return this.udtField(e, b.field);
 			case 'member':
 				return valueOf(
-					this.L.settle(rtCall('mget', this.object(e), lit(this.L.memberName(e, b.name)), array([]))),
+					this.L.settle(
+						rtCall('mget', this.object(e), lit(this.L.memberName(e, b.name)), array([])),
+					),
 				);
 			case 'errMember':
 				return valueOf(rtCall('mget', rt('errObj'), lit(b.name), array([])));
@@ -110,8 +112,12 @@ export class NameLowerer {
 				return valueOf(prop(ME, 'value'), 9);
 			case 'class': {
 				const cls = this.L.ctx.program.classes.get(b.module);
-				if (!b.module.predeclared || !cls) throw new LowerError(`${b.module.name} is a class, not a value`, e.span);
-				return valueOf(this.L.ctx.isAsync ? this.L.settle(rtCall('pre', cls)) : rtCall('sy', rtCall('pre', cls)), 9);
+				if (!b.module.predeclared || !cls)
+					throw new LowerError(`${b.module.name} is a class, not a value`, e.span);
+				return valueOf(
+					this.L.ctx.isAsync ? this.L.settle(rtCall('pre', cls)) : rtCall('sy', rtCall('pre', cls)),
+					9,
+				);
 			}
 			case 'dynamic':
 				return valueOf(this.L.settle(this.dynamic(b, [], false)));
@@ -130,7 +136,11 @@ export class NameLowerer {
 	}
 
 	/** `$.dyn(me, name, args, fallback, call)` for a name declared nowhere. */
-	dynamic(b: Extract<Binding, { kind: 'dynamic' }>, args: readonly JsExpr[], call: boolean): JsExpr {
+	dynamic(
+		b: Extract<Binding, { kind: 'dynamic' }>,
+		args: readonly JsExpr[],
+		call: boolean,
+	): JsExpr {
 		const me = b.document && this.L.ctx.module.kind === 'document' ? ME : lit(null);
 		const fallback = b.fallback ? this.fallbackReader(b.fallback) : lit(null);
 		return rtCall('dyn', me, lit(b.name), array(args), fallback, lit(call));

@@ -56,7 +56,8 @@ export class LoopLowerer {
 		const c = counter.read();
 		const up = bin('<=', c, end);
 		const down = bin('>=', c, end);
-		const test = literal !== null ? (literal >= 0 ? up : down) : cond(bin('>=', step, lit(0)), up, down);
+		const test =
+			literal !== null ? (literal >= 0 ? up : down) : cond(bin('>=', step, lit(0)), up, down);
 		const next = bin('+', c, step);
 		const check = CHECK[vt];
 		this.scope.sink.loop({
@@ -108,15 +109,23 @@ export class LoopLowerer {
 		const holder = source.repr.kind === 'array' ? source.expr : this.L.coerce.toValue(source);
 		const start = exprStmt(assign(cursor, rtCall('each', holder)));
 		// Under On Error the cursor first holds a broken one, which a failed start leaves in place.
-		this.scope.sink.code(ctx.flat ? [exprStmt(assign(cursor, rtCall('eachBroken'))), start] : [start]);
+		this.scope.sink.code(
+			ctx.flat ? [exprStmt(assign(cursor, rtCall('eachBroken'))), start] : [start],
+		);
 		const next = method(cursor, 'next');
 		this.scope.sink.loop({
 			kind: 'For',
 			pre: () => (ctx.isAsync ? this.L.settle(next) : rtCall('sy', next)),
 			body: () => {
-				const cur = { expr: prop(cursor, 'cur'), repr: { kind: 'value', vt: 12 } as const, type: element.type };
+				const cur = {
+					expr: prop(cursor, 'cur'),
+					repr: { kind: 'value', vt: 12 } as const,
+					type: element.type,
+				};
 				const store = element.assign(this.L.coerce.toRepr(cur, element.repr));
-				this.scope.sink.code([exprStmt(ctx.flat ? bin('||', prop(cursor, 'broken'), store) : store)]);
+				this.scope.sink.code([
+					exprStmt(ctx.flat ? bin('||', prop(cursor, 'broken'), store) : store),
+				]);
 				this.scope.body(s.body);
 			},
 			cleanup: [exprStmt(method(cursor, 'close'))],

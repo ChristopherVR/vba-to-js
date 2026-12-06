@@ -2,7 +2,12 @@
 // result type, the operator is plain JavaScript arithmetic followed by the same overflow check the
 // runtime applies (`ckInt`, `ckLng`, `ckDbl`); otherwise it is the runtime operator on Values,
 // with the `strict` flag and comparison mode the declared types give.
-import type { BinaryExpression, BinaryOperator, Expression, UnaryExpression } from 'vba-interpreter/lang';
+import type {
+	BinaryExpression,
+	BinaryOperator,
+	Expression,
+	UnaryExpression,
+} from 'vba-interpreter/lang';
 import { isVariant, scalarType, type StaticType } from 'vba-interpreter/semantic';
 import { bin, lit, not, rtCall, unary } from '../../ir/build';
 import type { BinaryOp, JsExpr } from '../../ir/nodes';
@@ -33,7 +38,19 @@ const GENERIC: Readonly<Record<BinaryOperator, string>> = {
 	Imp: 'imp',
 };
 const ARITH = new Set<BinaryOperator>(['+', '-', '*', '/', '\\', 'Mod']);
-const STRICT = new Set<BinaryOperator>(['+', '-', '*', '/', '\\', 'Mod', 'And', 'Or', 'Xor', 'Eqv', 'Imp']);
+const STRICT = new Set<BinaryOperator>([
+	'+',
+	'-',
+	'*',
+	'/',
+	'\\',
+	'Mod',
+	'And',
+	'Or',
+	'Xor',
+	'Eqv',
+	'Imp',
+]);
 const COMPARE: Readonly<Partial<Record<BinaryOperator, BinaryOp>>> = {
 	'=': '===',
 	'<>': '!==',
@@ -72,18 +89,27 @@ export class OperatorLowerer {
 		if (e.operator === '+') return a;
 		const vt = rawVt(a);
 		if (e.operator === '-') {
-			if (vt === 2 || vt === 3) return raw(rtCall(CHECK[vt] as string, unary('-', a.expr)), vt, a.type);
+			if (vt === 2 || vt === 3)
+				return raw(rtCall(CHECK[vt] as string, unary('-', a.expr)), vt, a.type);
 			if (vt === 5) return raw(bin('-', lit(0), a.expr), 5, a.type);
 			const strict = !isVariant(a.type);
 			return value(rtCall('neg', this.L.coerce.toValue(a), lit(strict)), this.L.typeOf(e));
 		}
 		if (vt === 11) return raw(not(a.expr), 11, a.type);
 		if (vt === 2 || vt === 3) return raw(unary('~', a.expr), vt, a.type);
-		return value(rtCall('not', this.L.coerce.toValue(a), lit(!isVariant(a.type))), this.L.typeOf(e));
+		return value(
+			rtCall('not', this.L.coerce.toValue(a), lit(!isVariant(a.type))),
+			this.L.typeOf(e),
+		);
 	}
 
 	/** `a op b` for a comparison operator on already lowered operands (Select Case uses it). */
-	relation(op: '=' | '<>' | '<' | '>' | '<=' | '>=', a: Lowered, b: Lowered, typed: boolean): Lowered {
+	relation(
+		op: '=' | '<>' | '<' | '>' | '<=' | '>=',
+		a: Lowered,
+		b: Lowered,
+		typed: boolean,
+	): Lowered {
 		return this.compare(COMPARE[op] as BinaryOp, a, b) ?? this.genericRelation(op, a, b, typed);
 	}
 
@@ -119,7 +145,12 @@ export class OperatorLowerer {
 	private genericRelation(op: BinaryOperator, a: Lowered, b: Lowered, typed: boolean): Lowered {
 		const text = this.L.ctx.module.options.compareText ? 1 : 0;
 		const typedBit = typed ? 2 : 0;
-		const v = rtCall(GENERIC[op], this.L.coerce.toValue(a), this.L.coerce.toValue(b), lit(text | typedBit));
+		const v = rtCall(
+			GENERIC[op],
+			this.L.coerce.toValue(a),
+			this.L.coerce.toValue(b),
+			lit(text | typedBit),
+		);
 		return value(v, BOOLEAN);
 	}
 
@@ -139,7 +170,12 @@ export class OperatorLowerer {
 		return null;
 	}
 
-	private arithmetic(op: BinaryOperator, a: Lowered, b: Lowered, result: StaticType): Lowered | null {
+	private arithmetic(
+		op: BinaryOperator,
+		a: Lowered,
+		b: Lowered,
+		result: StaticType,
+	): Lowered | null {
 		if (op === '+' && rawVt(a) === 8 && rawVt(b) === 8) {
 			return raw(rtCall('catS', a.expr, b.expr), 8, STRING);
 		}
@@ -170,7 +206,11 @@ export class OperatorLowerer {
 		return null;
 	}
 
-	private logical(op: 'And' | 'Or' | 'Xor' | 'Eqv' | 'Imp', a: Lowered, b: Lowered): Lowered | null {
+	private logical(
+		op: 'And' | 'Or' | 'Xor' | 'Eqv' | 'Imp',
+		a: Lowered,
+		b: Lowered,
+	): Lowered | null {
 		const x = a.expr;
 		const y = b.expr;
 		if (rawVt(a) === 11 && rawVt(b) === 11) {
@@ -217,7 +257,12 @@ export class OperatorLowerer {
 			return value(rtCall(fn, va, vb, lit(strict)), result);
 		}
 		if (COMPARE[op]) {
-			return this.genericRelation(op, a, b, this.typedOperand(e.left) || this.typedOperand(e.right));
+			return this.genericRelation(
+				op,
+				a,
+				b,
+				this.typedOperand(e.left) || this.typedOperand(e.right),
+			);
 		}
 		if (op === 'Like') {
 			return value(rtCall('like', va, vb, lit(this.L.ctx.module.options.compareText)), result);

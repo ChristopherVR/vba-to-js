@@ -48,9 +48,13 @@ End Sub`;
 	});
 
 	it('runs a procedure with arguments through run()', async () => {
-		const r = await runVba('Function Twice(ByVal s As String) As String\nTwice = s & s\nEnd Function', 'Twice', {
-			args: [vStr('ab')],
-		});
+		const r = await runVba(
+			'Function Twice(ByVal s As String) As String\nTwice = s & s\nEnd Function',
+			'Twice',
+			{
+				args: [vStr('ab')],
+			},
+		);
 		expect(r.result.value).toEqual(vStr('abab'));
 	});
 });
@@ -79,17 +83,23 @@ End Sub`);
 	});
 
 	it('connects WithEvents handlers and passes ByRef event arguments', async () => {
-		const source = cls('CSource', `Public Event Changed(ByVal v As Long, Cancel As Boolean)
+		const source = cls(
+			'CSource',
+			`Public Event Changed(ByVal v As Long, Cancel As Boolean)
 Public Function SetValue(ByVal v As Long) As Boolean
   Dim c As Boolean
   RaiseEvent Changed(v, c)
   SetValue = Not c
-End Function`);
-		const sink = cls('CSink', `Private WithEvents src As CSource
+End Function`,
+		);
+		const sink = cls(
+			'CSink',
+			`Private WithEvents src As CSource
 Public Sub Attach(s As CSource): Set src = s: End Sub
 Private Sub src_Changed(ByVal v As Long, Cancel As Boolean)
   Cancel = v > 10
-End Sub`);
+End Sub`,
+		);
 		const main = mod(`Sub Main()
   Dim s As New CSource, k As New CSink
   k.Attach s

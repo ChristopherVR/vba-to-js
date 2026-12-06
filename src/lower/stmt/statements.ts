@@ -20,7 +20,15 @@ type Handler<K extends Statement['kind']> = (s: Extract<Statement, { kind: K }>)
 type HandlerTable = { readonly [K in Statement['kind']]: Handler<K> };
 
 /** Statements that write control flow to the sink (their line marker goes first, on its own). */
-const FLOW = new Set<Statement['kind']>(['If', 'SelectCase', 'With', 'For', 'ForEach', 'DoLoop', 'While']);
+const FLOW = new Set<Statement['kind']>([
+	'If',
+	'SelectCase',
+	'With',
+	'For',
+	'ForEach',
+	'DoLoop',
+	'While',
+]);
 /** Statements that cannot fail and need no line marker. */
 const NO_LINE = new Set<Statement['kind']>([
 	'Label',

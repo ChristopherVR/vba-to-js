@@ -31,7 +31,9 @@ describe.skipIf(!available)('conformance corpus', () => {
 		const gaps = new Set<string>(known);
 		const failing = outcomes.filter((o) => !o.pass && !gaps.has(o.name));
 		const fixed = outcomes.filter((o) => o.pass && gaps.has(o.name)).map((o) => o.name);
-		expect(failing.map((o) => ({ name: o.name, expected: o.expected, actual: o.actual }))).toEqual([]);
+		expect(failing.map((o) => ({ name: o.name, expected: o.expected, actual: o.actual }))).toEqual(
+			[],
+		);
 		expect(fixed, 'remove these from conformance-known.json').toEqual([]);
 		console.info(`conformance: ${outcomes.filter((o) => o.pass).length}/${outcomes.length} pass`);
 	}, 600_000);

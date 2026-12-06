@@ -4,7 +4,13 @@ import { bin, lit, rtCall } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
 import type { Lowered, Repr } from './repr';
 
-const BOX: Readonly<Record<number, string>> = { 2: 'vInt', 3: 'vLng', 5: 'vDbl', 8: 'vStr', 11: 'vBool' };
+const BOX: Readonly<Record<number, string>> = {
+	2: 'vInt',
+	3: 'vLng',
+	5: 'vDbl',
+	8: 'vStr',
+	11: 'vBool',
+};
 const UNBOX: Readonly<Record<number, string>> = {
 	2: 'toInt',
 	3: 'toLng',
@@ -67,7 +73,8 @@ export class Coercer {
 	/** A Value Let-coerced to a declared storage VT (12 keeps the value; `copy` copies arrays and UDTs). */
 	toStoredValue(l: Lowered, vt: number, copy = true): JsExpr {
 		const v = this.toValue(l);
-		if (vt === 12 || vt === 8192 || vt === 36) return l.repr.kind === 'raw' || !copy ? v : rtCall('copy', v);
+		if (vt === 12 || vt === 8192 || vt === 36)
+			return l.repr.kind === 'raw' || !copy ? v : rtCall('copy', v);
 		if (l.repr.kind === 'raw' && l.repr.vt === vt) return v;
 		return rtCall('letAs', lit(vt), v);
 	}

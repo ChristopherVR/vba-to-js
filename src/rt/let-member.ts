@@ -1,7 +1,12 @@
 // `obj.Prop(args) = v` on a host object. A read-only property (error 383) that returns an object
 // takes the value through that object's default member, as VBA does for `Range("A1") = 5` or
 // `ActiveCell = 5`: Excel's Range property has no Let, its result's Value is set.
-import { VbaRuntimeError, type MaybePromise, type Value, type VbaObject } from 'vba-interpreter/runtime';
+import {
+	VbaRuntimeError,
+	type MaybePromise,
+	type Value,
+	type VbaObject,
+} from 'vba-interpreter/runtime';
 import { isP } from './promise';
 
 export function letMember(

@@ -28,7 +28,8 @@ export class MiscLowerer {
 		if (s.channel === 'file') return [exprStmt(rtCall('raise', lit(445)))];
 		const parts: JsExpr[] = [];
 		for (const item of s.items) {
-			if (item.form === 'spc') parts.push(rtCall('pspc', item.value ? this.L.raw(item.value, 3) : lit(0)));
+			if (item.form === 'spc')
+				parts.push(rtCall('pspc', item.value ? this.L.raw(item.value, 3) : lit(0)));
 			else if (item.form === 'tab') {
 				parts.push(rtCall('ptab', item.value ? this.L.raw(item.value, 3) : lit(undefined)));
 			} else if (item.value) parts.push(rtCall('pv', this.L.value(item.value)));
@@ -38,7 +39,9 @@ export class MiscLowerer {
 	}
 
 	raiseEvent(s: RaiseEventStatement): JsStmt[] {
-		const refs = s.args.map((a) => (a.value ? this.L.calls.args.reference(a.value) : rtCall('tmp', lit(null))));
+		const refs = s.args.map((a) =>
+			a.value ? this.L.calls.args.reference(a.value) : rtCall('tmp', lit(null)),
+		);
 		return [exprStmt(this.L.settle(rtCall('raiseEvent', ME, lit(s.name.name), array(refs))))];
 	}
 
@@ -53,7 +56,10 @@ export class MiscLowerer {
 			const b = this.L.ctx.bound.binding(c.target);
 			const place = b ? this.L.exprs.names.place(b) : null;
 			const bounds = array(
-				c.bounds.flatMap((d) => [d.lower ? this.L.raw(d.lower, 3) : lit(base), this.L.raw(d.upper, 3)]),
+				c.bounds.flatMap((d) => [
+					d.lower ? this.L.raw(d.lower, 3) : lit(base),
+					this.L.raw(d.upper, 3),
+				]),
 			);
 			if (!place) {
 				if (b?.kind !== 'udtField' || c.target.kind !== 'MemberAccess') {
@@ -76,7 +82,14 @@ export class MiscLowerer {
 			const elemVt = declared.kind === 'array' ? storageVtOf(declared.element) : 12;
 			const v = this.L.coerce.toValue({ expr: place.read(), repr: place.repr, type: place.type });
 			const resized = rtCall('redimV', v, lit(elemVt), bounds, lit(s.preserve));
-			out.push(place.write(this.L.coerce.toRepr({ expr: resized, repr: { kind: 'value', vt: 8192 }, type: declared }, place.repr)));
+			out.push(
+				place.write(
+					this.L.coerce.toRepr(
+						{ expr: resized, repr: { kind: 'value', vt: 8192 }, type: declared },
+						place.repr,
+					),
+				),
+			);
 		}
 		return out;
 	}
@@ -99,13 +112,21 @@ export class MiscLowerer {
 	}
 
 	lset(s: LSetStatement): JsStmt[] {
+		if (this.L.typeOf(s.target).kind === 'udt') {
+			// LSet between records copies memory images; not in the shared runtime yet.
+			return [exprStmt(rtCall('raise', lit(445)))];
+		}
 		const target = this.L.coerce.toValue(this.L.expr(s.target));
 		const fn = s.kind === 'LSet' ? 'lset' : 'rset';
 		return this.storeString(s.target, rtCall(fn, target, this.L.value(s.value)));
 	}
 
 	private storeString(target: Expression, value: JsExpr): JsStmt[] {
-		const rhs = { expr: value, repr: { kind: 'value', vt: 8 } as const, type: this.L.typeOf(target) };
+		const rhs = {
+			expr: value,
+			repr: { kind: 'value', vt: 8 } as const,
+			type: this.L.typeOf(target),
+		};
 		return this.scope.assignments.store(target, rhs, null, false);
 	}
 }

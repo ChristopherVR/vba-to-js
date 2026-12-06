@@ -25,7 +25,11 @@ const coercer = new Coercer();
 
 /** `Ref` setter body: Let-coerces the incoming Value (the runtime's `refOf` already copied it). */
 function fromValue(v: JsExpr, repr: Repr): JsExpr {
-	return coercer.toRepr({ expr: v, repr: { kind: 'value', vt: 12 }, type: { kind: 'variant' } }, repr, false);
+	return coercer.toRepr(
+		{ expr: v, repr: { kind: 'value', vt: 12 }, type: { kind: 'variant' } },
+		repr,
+		false,
+	);
 }
 
 /** A JS variable or an instance field: anything assignable in place. */
@@ -52,7 +56,11 @@ class SlotPlace implements Place {
 	ref(): JsExpr {
 		const v = this.ctx.temp('v');
 		const asValue = coercer.toValue({ expr: this.target, repr: this.repr, type: this.type });
-		return rtCall('ref', arrow([], asValue), arrow([v], [exprStmt(assign(this.target, fromValue(v, this.repr)))]));
+		return rtCall(
+			'ref',
+			arrow([], asValue),
+			arrow([v], [exprStmt(assign(this.target, fromValue(v, this.repr)))]),
+		);
 	}
 }
 
@@ -66,7 +74,9 @@ class RefPlace implements Place {
 
 	read(): JsExpr {
 		const v = method(this.id, 'get');
-		return this.repr.kind === 'raw' ? coercer.toRaw({ expr: v, repr: { kind: 'value', vt: 12 }, type: this.type }, this.repr.vt) : v;
+		return this.repr.kind === 'raw'
+			? coercer.toRaw({ expr: v, repr: { kind: 'value', vt: 12 }, type: this.type }, this.repr.vt)
+			: v;
 	}
 
 	write(value: JsExpr): JsStmt {
@@ -75,7 +85,11 @@ class RefPlace implements Place {
 
 	/** Stores through the reference; the expression's value is the stored Value. */
 	assign(value: JsExpr): JsExpr {
-		return method(this.id, 'set', coercer.toValue({ expr: value, repr: this.repr, type: this.type }));
+		return method(
+			this.id,
+			'set',
+			coercer.toValue({ expr: value, repr: this.repr, type: this.type }),
+		);
 	}
 
 	ref(): JsExpr {
@@ -132,5 +146,6 @@ export class PlaceResolver {
 }
 
 /** `{ stmts }` as one statement. */
-export const blockOf = (stmts: readonly JsStmt[]): JsStmt => (stmts.length === 1 ? (stmts[0] as JsStmt) : block(stmts));
+export const blockOf = (stmts: readonly JsStmt[]): JsStmt =>
+	stmts.length === 1 ? (stmts[0] as JsStmt) : block(stmts);
 export { lit };

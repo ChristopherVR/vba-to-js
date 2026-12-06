@@ -35,7 +35,12 @@ describe('sandbox: hostile VBA names and text', () => {
 		const names = HOSTILE.filter((n) => !['this', 'import', 'undefined'].includes(n));
 		const decls = names.map((n) => `Dim [${n}] As Long`).join('\n');
 		const uses = names.map((n, i) => `[${n}] = ${i}: Debug.Print [${n}];`).join('\n');
-		const procs = names.map((n) => `Function [${n}_f](ByVal [${n}] As Long) As Long\n[${n}_f] = [${n}] + 1\nEnd Function`).join('\n');
+		const procs = names
+			.map(
+				(n) =>
+					`Function [${n}_f](ByVal [${n}] As Long) As Long\n[${n}_f] = [${n}] + 1\nEnd Function`,
+			)
+			.join('\n');
 		const src = `Type T\n  [constructor] As Long\n  [__proto__] As String\nEnd Type\n${procs}\nSub Main()\n${decls}\nDim t As T\nt.[constructor] = 7\nt.[__proto__] = "p"\n${uses}\nDebug.Print\nDebug.Print [constructor_f](41); t.[constructor]; t.[__proto__]\nEnd Sub`;
 		const out = compileToSource({ modules: [{ name: 'Module1', kind: 'standard', source: src }] });
 		expect(out.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);

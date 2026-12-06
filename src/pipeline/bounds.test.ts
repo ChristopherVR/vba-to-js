@@ -3,12 +3,16 @@ import { runVba } from '../test-support/run-vba';
 
 describe('execution bounds', () => {
 	it('stops an endless loop at maxSteps', async () => {
-		const r = await runVba('Sub Main()\nDo\nLoop\nEnd Sub', 'Main', { limits: { maxSteps: 100_000 } });
+		const r = await runVba('Sub Main()\nDo\nLoop\nEnd Sub', 'Main', {
+			limits: { maxSteps: 100_000 },
+		});
 		expect(r.result).toMatchObject({ ok: false, aborted: 'limit' });
 	});
 
 	it('stops an endless GoTo loop at maxSteps', async () => {
-		const r = await runVba('Sub Main()\nTop:\nGoTo Top\nEnd Sub', 'Main', { limits: { maxSteps: 100_000 } });
+		const r = await runVba('Sub Main()\nTop:\nGoTo Top\nEnd Sub', 'Main', {
+			limits: { maxSteps: 100_000 },
+		});
 		expect(r.result).toMatchObject({ ok: false, aborted: 'limit' });
 	});
 
@@ -21,7 +25,8 @@ describe('execution bounds', () => {
 	});
 
 	it('stops runaway recursion at maxCallDepth', async () => {
-		const src = 'Function F(n As Long) As Long\nF = F(n + 1)\nEnd Function\nSub Main()\nDebug.Print F(0)\nEnd Sub';
+		const src =
+			'Function F(n As Long) As Long\nF = F(n + 1)\nEnd Function\nSub Main()\nDebug.Print F(0)\nEnd Sub';
 		const r = await runVba(src, 'Main', { limits: { maxCallDepth: 200 } });
 		expect(r.result.ok).toBe(false);
 		expect(r.result.error?.number).toBe(28);
@@ -56,7 +61,11 @@ End Sub`;
 			inputBox: async () => null,
 		};
 		const src = 'Sub Main()\nDim i As Long\nMsgBox "x"\nDo\ni = i + 1\nLoop\nEnd Sub';
-		const r = await runVba(src, 'Main', { session: { ui }, signal: abort.signal, limits: { maxSteps: 1e12 } });
+		const r = await runVba(src, 'Main', {
+			session: { ui },
+			signal: abort.signal,
+			limits: { maxSteps: 1e12 },
+		});
 		expect(r.result).toMatchObject({ ok: false, aborted: 'cancel' });
 	});
 

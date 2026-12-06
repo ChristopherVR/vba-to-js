@@ -36,7 +36,10 @@ export interface CompiledSource {
 	readonly procedures: readonly VbaProcedure[];
 }
 
-const NO_SPAN = { start: { offset: 0, line: 1, column: 1 }, end: { offset: 0, line: 1, column: 1 } };
+const NO_SPAN = {
+	start: { offset: 0, line: 1, column: 1 },
+	end: { offset: 0, line: 1, column: 1 },
+};
 
 function bind(options: VbaProgramOptions): BoundProgram {
 	return bindProgram(options.modules, {
@@ -57,7 +60,11 @@ function procedures(bound: BoundProgram): VbaProcedure[] {
 	);
 }
 
-function lower(options: CompileOptions): { bound: BoundProgram; lowered: LoweredProgram; diagnostics: VbaProgramDiagnostic[] } {
+function lower(options: CompileOptions): {
+	bound: BoundProgram;
+	lowered: LoweredProgram;
+	diagnostics: VbaProgramDiagnostic[];
+} {
 	const bound = bind(options);
 	const diagnostics: VbaProgramDiagnostic[] = bound.diagnostics.map((d) => ({
 		code: d.code,
@@ -122,7 +129,12 @@ export function compileProgram(options: CompileOptions): VbaProgram {
 				code: 'compile',
 				message: `Module initialisation failed: ${'description' in err ? err.description : err.message}`,
 				severity: 'error',
-				span: at ? { start: { offset: 0, line: at.line, column: 1 }, end: { offset: 0, line: at.line, column: 1 } } : NO_SPAN,
+				span: at
+					? {
+							start: { offset: 0, line: at.line, column: 1 },
+							end: { offset: 0, line: at.line, column: 1 },
+						}
+					: NO_SPAN,
 				module: at?.module ?? options.modules[0]?.name ?? '',
 			});
 		}

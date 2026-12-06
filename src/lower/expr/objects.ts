@@ -6,7 +6,13 @@ import type {
 	NewExpression,
 	TypeOfExpression,
 } from 'vba-interpreter/lang';
-import { OBJECT, scalarType, VARIANT, type BoundModule, type StaticType } from 'vba-interpreter/semantic';
+import {
+	OBJECT,
+	scalarType,
+	VARIANT,
+	type BoundModule,
+	type StaticType,
+} from 'vba-interpreter/semantic';
 import { array, lit, prop, rtCall } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import { ME } from '../context';

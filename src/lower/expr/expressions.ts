@@ -6,7 +6,13 @@ import { LowerError } from '../errors';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
 import { NameLowerer } from './bindings';
-import { booleanLiteral, constantValue, dateLiteral, numberLiteral, stringLiteral } from './literals';
+import {
+	booleanLiteral,
+	constantValue,
+	dateLiteral,
+	numberLiteral,
+	stringLiteral,
+} from './literals';
 import { ObjectLowerer } from './objects';
 import { OperatorLowerer } from './operators';
 
