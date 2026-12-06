@@ -1,0 +1,91 @@
+// VBA's operators with Variant semantics, for operands the translator cannot type: the result
+// type follows the operands, Empty reads as 0 or "", a String operand converts, and overflow
+// raises error 6, all by calling the runtime's operator. Operands of a declared number, String or
+// Boolean type use the native JavaScript operator instead, so most translated code never calls
+// these.
+//
+// Comparisons return a boolean: a Null operand gives false (VBA gives Null, which a condition
+// reads as False; see docs/translation.md).
+import * as rt from 'vba-interpreter/runtime';
+import type { Value } from 'vba-interpreter/runtime';
+import { session } from './session';
+import { fromValue, toValue, type Variant } from './values';
+
+type Arith = (a: Value, b: Value, strict?: boolean, env?: rt.VbaEnv) => Value;
+type Relation = (
+	a: Value,
+	b: Value,
+	compare?: rt.CompareMode,
+	typed?: boolean,
+	env?: rt.VbaEnv,
+) => Value;
+
+const arith =
+	(op: Arith) =>
+	(a: Variant, b: Variant): Variant =>
+		fromValue(op(toValue(a), toValue(b), false, session()));
+
+const relation =
+	(op: Relation) =>
+	(a: Variant, b: Variant, compare: rt.CompareMode = 0): boolean => {
+		const r = op(toValue(a), toValue(b), compare, false, session());
+		return r.vt === 11 && r.v;
+	};
+
+/** `a + b`. */
+export const vbAdd = arith(rt.add);
+/** `a - b`. */
+export const vbSub = arith(rt.sub);
+/** `a * b`. */
+export const vbMul = arith(rt.mul);
+/** `a / b`. */
+export const vbDiv = arith(rt.div);
+/** `a \ b`: integer division of the operands rounded to whole numbers (error 11 for 0). */
+export const IntDiv = arith(rt.idiv);
+/** `a Mod b`: the remainder of the operands rounded to whole numbers (error 11 for 0). */
+export const Mod = arith(rt.mod);
+/** `a ^ b`. */
+export const vbPow = (a: Variant, b: Variant): Variant =>
+	fromValue(rt.pow(toValue(a), toValue(b), session()));
+/** `-a`. */
+export const vbNeg = (a: Variant): Variant => fromValue(rt.neg(toValue(a), false, session()));
+
+/** `a = b`; pass `vbTextCompare` for an Option Compare Text module. */
+export const vbEq = relation(rt.eq);
+/** `a <> b`. */
+export const vbNe = relation(rt.ne);
+/** `a < b`. */
+export const vbLt = relation(rt.lt);
+/** `a <= b`. */
+export const vbLe = relation(rt.le);
+/** `a > b`. */
+export const vbGt = relation(rt.gt);
+/** `a >= b`. */
+export const vbGe = relation(rt.ge);
+
+/** `a And b`: logical for Booleans, bitwise for numbers; both operands are evaluated. */
+export const vbAnd = arith(rt.and);
+/** `a Or b`. */
+export const vbOr = arith(rt.or);
+/** `a Xor b`. */
+export const vbXor = arith(rt.xor);
+/** `a Eqv b`. */
+export const Eqv = arith(rt.eqv);
+/** `a Imp b`. */
+export const Imp = arith(rt.imp);
+/** `Not a`. */
+export const vbNot = (a: Variant): Variant => fromValue(rt.not(toValue(a), false, session()));
+
+/** `a & b & ...`: the operands as Strings, joined (Null reads as ""; all Null gives Null). */
+export function Concat(...parts: Variant[]): Variant {
+	let acc: Value = toValue(parts[0]);
+	for (let i = 1; i < parts.length; i++) acc = rt.cat(acc, toValue(parts[i]), session());
+	return fromValue(acc);
+}
+
+/** `s Like pattern`; pass `vbTextCompare` for an Option Compare Text module. */
+export const Like = (s: Variant, pattern: Variant, compare: rt.CompareMode = 0): boolean =>
+	rt.cond(rt.like(toValue(s), toValue(pattern), compare, session()), session());
+
+/** A Variant as a condition (`If v Then`): Null is False, a String converts, error 13 otherwise. */
+export const isTrue = (v: Variant): boolean => rt.cond(toValue(v), session());

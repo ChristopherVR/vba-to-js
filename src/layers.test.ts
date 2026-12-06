@@ -50,7 +50,7 @@ const RULES: Readonly<Record<string, LayerRule>> = {
 	compile: { layers: ['compile/lower', 'compile/load', 'compile/pipeline'], packages: NONE },
 	// The readable translator: VBA to TypeScript and back, and the helpers its output imports.
 	bridge: { layers: [], packages: NONE },
-	helpers: { layers: ['bridge'], packages: /^vba-interpreter\/runtime$/ },
+	helpers: { layers: ['bridge'], packages: /^vba-interpreter\/(?:runtime|semantic)$/ },
 	front: { layers: ['bridge'], packages: FRONT_PACKAGES },
 	ts: { layers: [], packages: NONE },
 	translate: { layers: ['bridge', 'front', 'ts'], packages: FRONT_PACKAGES },

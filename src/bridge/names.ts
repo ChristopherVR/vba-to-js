@@ -1,0 +1,98 @@
+// The names translated TypeScript uses for VBA's library and operators. The helpers export them,
+// the translator writes them and the reverse translator reads them back, so this file is the one
+// list of the spellings both directions agree on.
+
+/** The module specifier translated code imports the helpers from, unless an option says another. */
+export const HELPERS_MODULE = 'vba-to-js/helpers';
+
+/** The comment prefix that carries a VBA line through TypeScript verbatim (`// @vba Option Explicit`). */
+export const PRAGMA = '@vba';
+
+/**
+ * Library functions whose VBA name would shadow a JavaScript global the output may need. Every
+ * other library function keeps its VBA name (`Len`, `Mid$`, `Format`).
+ */
+export const LIBRARY_RENAMES: Readonly<Record<string, string>> = {
+	Array: 'ArrayOf',
+	Date: 'CurrentDate',
+	Error: 'ErrorText',
+	String: 'StringOf',
+};
+
+/** The TypeScript name of a library function. */
+export const libraryTsName = (vba: string): string => LIBRARY_RENAMES[vba] ?? vba;
+
+/** The VBA name of a helpers export that stands for a library function, if it is renamed. */
+export const LIBRARY_OF_TS: Readonly<Record<string, string>> = Object.fromEntries(
+	Object.entries(LIBRARY_RENAMES).map(([vba, ts]) => [ts, vba]),
+);
+
+/** The conversion function that coerces a value to a VBA type, as an assignment does. */
+export const CONVERSION_OF_TYPE: Readonly<Record<string, string>> = {
+	Boolean: 'CBool',
+	Byte: 'CByte',
+	Integer: 'CInt',
+	Long: 'CLng',
+	LongLong: 'CLngLng',
+	LongPtr: 'CLngPtr',
+	Single: 'CSng',
+	Double: 'CDbl',
+	Currency: 'CCur',
+	Decimal: 'CDec',
+	Date: 'CDate',
+	String: 'CStr',
+};
+
+/**
+ * VBA operators with Variant semantics (type of the result from the operands, Null propagation,
+ * overflow) as helpers. Typed operands use the native JavaScript operator instead.
+ */
+export const VARIANT_OPERATORS: Readonly<Record<string, string>> = {
+	'+': 'vbAdd',
+	'-': 'vbSub',
+	'*': 'vbMul',
+	'/': 'vbDiv',
+	'^': 'vbPow',
+	'=': 'vbEq',
+	'<>': 'vbNe',
+	'<': 'vbLt',
+	'<=': 'vbLe',
+	'>': 'vbGt',
+	'>=': 'vbGe',
+	And: 'vbAnd',
+	Or: 'vbOr',
+	Xor: 'vbXor',
+	Eqv: 'Eqv',
+	Imp: 'Imp',
+	'&': 'Concat',
+	Like: 'Like',
+	'\\': 'IntDiv',
+	Mod: 'Mod',
+};
+
+/** The VBA operator each Variant helper stands for. */
+export const OPERATOR_OF_HELPER: Readonly<Record<string, string>> = Object.fromEntries(
+	Object.entries(VARIANT_OPERATORS).map(([op, fn]) => [fn, op]),
+);
+
+/** Words a VBA name may be but a TypeScript identifier may not; such names get a `_` suffix. */
+export const TS_RESERVED: ReadonlySet<string> = new Set(
+	(
+		'arguments await break case catch class const continue debugger default delete do else enum ' +
+		'eval export extends false finally for function if implements import in instanceof interface ' +
+		'let new null package private protected public return static super switch this throw true try ' +
+		'typeof undefined var void while with yield constructor host'
+	).split(' '),
+);
+
+/** A VBA name as a TypeScript identifier: reserved words get a `_` suffix. */
+export const tsIdentifier = (name: string): string => (TS_RESERVED.has(name) ? `${name}_` : name);
+
+/** The VBA name of a TypeScript identifier written by {@link tsIdentifier}. */
+export function vbaIdentifier(name: string): string {
+	if (name.endsWith('_')) {
+		const base = name.slice(0, -1);
+		if (TS_RESERVED.has(base)) return base;
+	}
+	return name;
+}

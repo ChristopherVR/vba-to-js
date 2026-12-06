@@ -1,0 +1,113 @@
+import { LIBRARY_CONSTANTS } from 'vba-interpreter/semantic';
+import { describe, expect, it } from 'vitest';
+import * as constants from './constants';
+import {
+	ArrayOf,
+	CInt,
+	CStr,
+	Collection,
+	Concat,
+	Debug,
+	Err,
+	Erase,
+	Format,
+	InStr,
+	IntDiv,
+	Join,
+	LBound,
+	Mid,
+	Null,
+	ReDim,
+	ReDimPreserve,
+	Split,
+	TypeName,
+	UBound,
+	configureHelpers,
+	copy,
+	dateLit,
+	newArray,
+	ref,
+	refItem,
+	vbAdd,
+	vbEq,
+	vbTextCompare,
+} from './index';
+
+describe('helpers', () => {
+	it('exports every library constant with its value', () => {
+		const exported = constants as Record<string, unknown>;
+		for (const c of LIBRARY_CONSTANTS) expect(exported[c.name], c.name).toBe(c.value);
+	});
+
+	it('converts as VBA does', () => {
+		expect(CInt(2.5)).toBe(2);
+		expect(CInt(3.5)).toBe(4);
+		expect(CStr(true)).toBe('True');
+		expect(Format(1234.5, '#,##0.00')).toBe('1,234.50');
+		expect(Mid('Hello', 2, 3)).toBe('ell');
+		expect(InStr('abc', 'c')).toBe(3);
+		expect(InStr(1, 'ABC', 'b', vbTextCompare)).toBe(2);
+		expect(IntDiv(7, 2)).toBe(3);
+		expect(vbAdd('1', 2)).toBe(3);
+		expect(vbEq('a', 'A', vbTextCompare)).toBe(true);
+		expect(vbEq(Null, 1)).toBe(false);
+		expect(Concat('a', 1, true)).toBe('a1True');
+		expect(String(dateLit(2003, 1, 2))).toBe('1/2/2003');
+	});
+
+	it('keeps VBA array bounds and resizes in place', () => {
+		const a = newArray('Long', [1, 3]);
+		a[1] = 2.5;
+		a[3] = 7;
+		expect(a[1]).toBe(2);
+		expect([LBound(a), UBound(a)]).toEqual([1, 3]);
+		expect(() => a[4]).toThrow(/Subscript out of range/);
+		const d = newArray('String');
+		ReDim(d, 2);
+		d[2] = 'x';
+		ReDimPreserve(d, 4);
+		expect([UBound(d), d[2]]).toEqual([4, 'x']);
+		Erase(d);
+		expect(() => UBound(d)).toThrow();
+		const m = newArray('Variant', [1, 2], [1, 2]);
+		m[2][1] = 'b';
+		expect(m[2][1]).toBe('b');
+		expect(UBound(m, 2)).toBe(2);
+		const c = copy(a);
+		c[1] = 9;
+		expect(a[1]).toBe(2);
+		expect([...ArrayOf(1, 'x')]).toEqual([1, 'x']);
+		expect(Join(Split('a,b,c', ','), '-')).toBe('a-b-c');
+	});
+
+	it('passes references', () => {
+		const r = ref(1);
+		r.value += 1;
+		expect(r.value).toBe(2);
+		const a = newArray('Long', 2);
+		const e = refItem(a, 1);
+		e.value = 5;
+		expect(a[1]).toBe(5);
+	});
+
+	it('runs Err, Debug and Collection on the session', () => {
+		const lines: string[] = [];
+		configureHelpers({ debug: { print: (l) => lines.push(l) } });
+		Debug.Print('a', 1, Debug.Zone, 'b');
+		expect(lines).toEqual([`a 1 ${' '.repeat(10)}b`]);
+		try {
+			Err.Raise(1000, 'Src', 'boom');
+		} catch (e) {
+			Err.capture(e);
+		}
+		expect([Err.Number, Err.Description, Err.Source]).toEqual([1000, 'boom', 'Src']);
+		Err.Clear();
+		expect(Err.Number).toBe(0);
+		const col = new Collection();
+		col.Add(10, 'ten');
+		col.Add(20);
+		expect([col.Count, col.Item('TEN'), col.Item(2), [...col]]).toEqual([2, 10, 20, [10, 20]]);
+		expect(TypeName(col)).toBe('Collection');
+		configureHelpers();
+	});
+});

@@ -1,0 +1,116 @@
+// VBA's maths, date, information, interaction, financial and file functions under their VBA
+// names, each the runtime's implementation through `lib` (`library-adapter.ts`). `Date`, a
+// JavaScript global, is `CurrentDate`; `Error` is `ErrorText`.
+import { lib } from './library-adapter';
+import type { Double, Integer, Long, Single } from './types';
+import type { VbDate, Variant } from './values';
+
+type V = Variant;
+type F1 = (x: V) => V;
+
+export const Abs = lib<F1>('Abs');
+export const Atn = lib<(x: V) => Double>('Atn');
+export const Cos = lib<(x: V) => Double>('Cos');
+export const Exp = lib<(x: V) => Double>('Exp');
+export const Fix = lib<F1>('Fix');
+export const Int = lib<F1>('Int');
+export const Log = lib<(x: V) => Double>('Log');
+export const Rnd = lib<(x?: V) => Single>('Rnd');
+export const Randomize = lib<(seed?: V) => void>('Randomize');
+export const Round = lib<(x: V, digits?: V) => V>('Round');
+export const Sgn = lib<(x: V) => Integer>('Sgn');
+export const Sin = lib<(x: V) => Double>('Sin');
+export const Sqr = lib<(x: V) => Double>('Sqr');
+export const Tan = lib<(x: V) => Double>('Tan');
+
+export const CurrentDate = lib<() => VbDate>('Date');
+export const Date$ = lib<() => string>('Date$');
+export const Now = lib<() => VbDate>('Now');
+export const Time = lib<() => VbDate>('Time');
+export const Time$ = lib<() => string>('Time$');
+export const Timer = lib<() => Single>('Timer');
+export const DateAdd = lib<(interval: V, n: V, date: V) => VbDate>('DateAdd');
+export const DateDiff =
+	lib<(interval: V, d1: V, d2: V, firstDay?: V, firstWeek?: V) => V>('DateDiff');
+export const DatePart = lib<(interval: V, date: V, firstDay?: V, firstWeek?: V) => V>('DatePart');
+export const DateSerial = lib<(year: V, month: V, day: V) => VbDate>('DateSerial');
+export const DateValue = lib<(date: V) => VbDate>('DateValue');
+export const TimeSerial = lib<(hour: V, minute: V, second: V) => VbDate>('TimeSerial');
+export const TimeValue = lib<(time: V) => VbDate>('TimeValue');
+export const Day = lib<F1>('Day');
+export const Month = lib<F1>('Month');
+export const Year = lib<F1>('Year');
+export const Hour = lib<F1>('Hour');
+export const Minute = lib<F1>('Minute');
+export const Second = lib<F1>('Second');
+export const Weekday = lib<(date: V, firstDay?: V) => V>('Weekday');
+export const WeekdayName = lib<(day: V, abbreviate?: V, firstDay?: V) => string>('WeekdayName');
+export const MonthName = lib<(month: V, abbreviate?: V) => string>('MonthName');
+
+export const IsArray = lib<(v: V) => boolean>('IsArray');
+export const IsDate = lib<(v: V) => boolean>('IsDate');
+export const IsEmpty = lib<(v: V) => boolean>('IsEmpty');
+export const IsError = lib<(v: V) => boolean>('IsError');
+export const IsNull = lib<(v: V) => boolean>('IsNull');
+export const IsNumeric = lib<(v: V) => boolean>('IsNumeric');
+export const IsObject = lib<(v: V) => boolean>('IsObject');
+export const TypeName = lib<(v: V) => string>('TypeName');
+export const VarType = lib<(v: V) => Integer>('VarType');
+export const QBColor = lib<(color: V) => Long>('QBColor');
+export const RGB = lib<(red: V, green: V, blue: V) => Long>('RGB');
+
+/** `IsMissing(x)`: an Optional parameter without a default that the caller left out. */
+export const IsMissing = (v: V): boolean => v === undefined;
+
+export const Choose = lib<(index: V, ...choices: V[]) => V>('Choose');
+export const Switch = lib<(...pairs: V[]) => V>('Switch');
+export const IIf = lib<(condition: V, whenTrue: V, whenFalse: V) => V>('IIf');
+export const Partition = lib<(n: V, start: V, stop: V, interval: V) => V>('Partition');
+export const Environ = lib<(e: V) => V>('Environ');
+export const Environ$ = lib<(e: V) => string>('Environ$');
+export const MsgBox =
+	lib<(prompt: V, buttons?: V, title?: V, helpFile?: V, context?: V) => V>('MsgBox');
+export const InputBox = lib<(prompt: V, title?: V, defaultText?: V, ...rest: V[]) => V>('InputBox');
+export const DoEvents = lib<() => Integer>('DoEvents');
+export const CallByName = lib<(object: V, name: V, callType: V, ...args: V[]) => V>('CallByName');
+export const Command = lib<() => V>('Command');
+export const Shell = lib<(path: V, style?: V) => V>('Shell');
+export const SendKeys = lib<(keys: V, wait?: V) => void>('SendKeys');
+export const AppActivate = lib<(title: V, wait?: V) => void>('AppActivate');
+export const CreateObject = lib<(className: V, server?: V) => V>('CreateObject');
+export const GetObject = lib<(path?: V, className?: V) => V>('GetObject');
+export const GetSetting = lib<(app: V, section: V, key: V, fallback?: V) => V>('GetSetting');
+export const SaveSetting = lib<(app: V, section: V, key: V, setting: V) => void>('SaveSetting');
+export const DeleteSetting = lib<(app: V, section?: V, key?: V) => void>('DeleteSetting');
+export const GetAllSettings = lib<(app: V, section: V) => V>('GetAllSettings');
+
+export const FV = lib<(...args: V[]) => Double>('FV');
+export const PV = lib<(...args: V[]) => Double>('PV');
+export const Pmt = lib<(...args: V[]) => Double>('Pmt');
+export const IPmt = lib<(...args: V[]) => Double>('IPmt');
+export const PPmt = lib<(...args: V[]) => Double>('PPmt');
+export const NPer = lib<(...args: V[]) => Double>('NPer');
+export const Rate = lib<(...args: V[]) => Double>('Rate');
+export const NPV = lib<(...args: V[]) => Double>('NPV');
+export const IRR = lib<(...args: V[]) => Double>('IRR');
+export const MIRR = lib<(...args: V[]) => Double>('MIRR');
+export const SLN = lib<(...args: V[]) => Double>('SLN');
+export const SYD = lib<(...args: V[]) => Double>('SYD');
+export const DDB = lib<(...args: V[]) => Double>('DDB');
+
+export const EOF = lib<(n: V) => boolean>('EOF');
+export const FileAttr = lib<(n: V, type?: V) => V>('FileAttr');
+export const FileDateTime = lib<(path: V) => V>('FileDateTime');
+export const FileLen = lib<(path: V) => V>('FileLen');
+export const FreeFile = lib<(range?: V) => Integer>('FreeFile');
+export const Loc = lib<(n: V) => V>('Loc');
+export const LOF = lib<(n: V) => V>('LOF');
+export const Seek = lib<(n: V) => V>('Seek');
+export const GetAttr = lib<(path: V) => V>('GetAttr');
+export const ChDir = lib<(path: V) => void>('ChDir');
+export const ChDrive = lib<(drive: V) => void>('ChDrive');
+export const FileCopy = lib<(source: V, destination: V) => void>('FileCopy');
+export const Kill = lib<(path: V) => void>('Kill');
+export const MkDir = lib<(path: V) => void>('MkDir');
+export const RmDir = lib<(path: V) => void>('RmDir');
+export const SetAttr = lib<(path: V, attributes: V) => void>('SetAttr');

@@ -2,7 +2,11 @@ import { defineConfig } from 'tsdown';
 
 // One entry per public subpath. Dependencies (vba-interpreter, acorn, @babel/parser) stay external.
 export default defineConfig({
-	entry: { index: 'src/index.ts', compile: 'src/compile/index.ts' },
+	entry: {
+		index: 'src/index.ts',
+		compile: 'src/compile/index.ts',
+		helpers: 'src/helpers/index.ts',
+	},
 	format: ['esm'],
 	dts: true,
 	platform: 'neutral',

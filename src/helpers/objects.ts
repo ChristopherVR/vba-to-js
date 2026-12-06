@@ -1,0 +1,154 @@
+// VBA's built-in objects for translated code: `Err` (over the session's Err object, so Raise and
+// the trapped-error bookkeeping are the runtime's), `Debug` (Print with VBA's print zones) and
+// `Collection` (over the runtime's CollectionState: 1-based, text-compare keys, VBA's errors).
+import {
+	CollectionState,
+	VbaAbort,
+	debugAssert,
+	debugPrint,
+	notSupported,
+	toVbaError,
+	type PrintPart,
+	type VbaRuntimeError,
+} from 'vba-interpreter/runtime';
+import { session } from './session';
+import { fromValue, toValue, type Variant } from './values';
+
+/** VBA's `Err` object. */
+export const Err = {
+	get Number(): number {
+		return session().err.number;
+	},
+	set Number(n: number) {
+		session().err.number = n;
+	},
+	get Description(): string {
+		return session().err.description;
+	},
+	set Description(text: string) {
+		session().err.description = text;
+	},
+	get Source(): string {
+		return session().err.source;
+	},
+	set Source(text: string) {
+		session().err.source = text;
+	},
+	get HelpFile(): string {
+		return session().err.helpFile;
+	},
+	get HelpContext(): number {
+		return session().err.helpContext;
+	},
+	get LastDllError(): number {
+		return session().err.lastDllError;
+	},
+	/** `Err.Raise number, [source], [description], [helpFile], [helpContext]`. */
+	Raise(
+		number: Variant,
+		source?: Variant,
+		description?: Variant,
+		helpFile?: Variant,
+		helpContext?: Variant,
+	): never {
+		const v = (x: Variant) => (x === undefined ? undefined : toValue(x));
+		const s = session();
+		return s.err.raise(toValue(number), v(source), v(description), v(helpFile), v(helpContext), s);
+	},
+	/** `Err.Clear`. */
+	Clear(): void {
+		session().err.clear();
+	},
+	/**
+	 * Records an error a `catch` block trapped, as an `On Error` handler does, and returns it. An
+	 * `End` or an abort is rethrown: no handler may trap it.
+	 */
+	capture(e: unknown): VbaRuntimeError {
+		return session().err.capture(e);
+	},
+};
+
+/** `Print` list separators and positions for `Debug.Print`. */
+const ZONE: PrintPart = { sep: ',' };
+const KEEP: PrintPart = { sep: ';' };
+
+/** `Spc(n)` in a `Debug.Print` list. */
+export const Spc = (n: number): PrintPart => ({ spc: n });
+/** `Tab(n)` (or `Tab` for the next print zone) in a `Debug.Print` list. */
+export const Tab = (n?: number): PrintPart => ({ tab: n });
+
+const isPart = (x: unknown): x is PrintPart =>
+	x === ZONE || x === KEEP || (typeof x === 'object' && x !== null && ('spc' in x || 'tab' in x));
+
+/** VBA's `Debug` object. */
+export const Debug = {
+	/** `,` in a Print list: move to the next 14-column print zone. */
+	Zone: ZONE,
+	/** A trailing `;` in a Print list. */
+	Keep: KEEP,
+	/**
+	 * `Debug.Print a; b`: the items with no space between (numbers carry their sign space), to the
+	 * session's debug sink. `Debug.Zone`, `Spc(n)` and `Tab(n)` position the text.
+	 */
+	Print(...items: Variant[]): void {
+		const parts: PrintPart[] = items.map((x) => (isPart(x) ? x : { value: toValue(x) }));
+		debugPrint(session(), parts);
+	},
+	/** `Debug.Assert condition`. */
+	Assert(condition: boolean): void {
+		debugAssert(session(), condition);
+	},
+};
+
+/** VBA's `Collection`: 1-based items with optional, case-insensitive string keys. */
+export class Collection implements Iterable<Variant> {
+	private readonly state = new CollectionState(session());
+
+	/** `c.Add item, [key], [before], [after]`. */
+	Add(item: Variant, key?: Variant, before?: Variant, after?: Variant): void {
+		const v = (x: Variant) => (x === undefined ? undefined : toValue(x));
+		this.state.add(toValue(item), v(key), v(before), v(after));
+	}
+
+	/** `c.Count`. */
+	get Count(): number {
+		return this.state.entries.length;
+	}
+
+	/** `c.Item(index)` or `c(index)`: by 1-based position or by key. */
+	Item(index: Variant): Variant {
+		return fromValue(this.state.item(toValue(index)));
+	}
+
+	/** `c.Remove index`. */
+	Remove(index: Variant): void {
+		this.state.remove(toValue(index));
+	}
+
+	/** `For Each x In c`: a snapshot, as VBA iterates. */
+	*[Symbol.iterator](): Iterator<Variant> {
+		for (const e of [...this.state.entries]) yield fromValue(e.value);
+	}
+}
+
+/** The `End` statement: stops the whole program; no error handler can trap it. */
+export function End(): never {
+	throw new VbaAbort('end');
+}
+
+/**
+ * A VBA statement the translator could not express in TypeScript. It raises error 445 when it
+ * runs, and the reverse translator writes `statement` back as VBA.
+ */
+export function notTranslated(statement: string): never {
+	return notSupported(`The VBA statement "${statement}"`);
+}
+
+/** A `Declare` (DLL) procedure: calling it raises error 445, as DLLs cannot be loaded here. */
+export const declared =
+	(name: string) =>
+	(..._args: Variant[]): never =>
+		notSupported(`Declare ${name}`);
+
+/** Whether `e` is an error VBA code may trap (an `End` or a host abort is not). */
+export const isTrappable = (e: unknown): boolean => !(toVbaError(e) instanceof VbaAbort);

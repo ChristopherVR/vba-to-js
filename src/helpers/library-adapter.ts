@@ -1,0 +1,80 @@
+// Turns an entry of VBA's library catalogue (`vba-interpreter/semantic`) into a function on
+// native values: the arguments go through `toValue`, the runtime export is called with the entry's
+// calling convention (the session, the Option Compare mode, the ParamArray list), and the result
+// comes back through `fromValue`. Every library helper is built here, so the helpers never
+// reimplement a library function the runtime has.
+import * as runtime from 'vba-interpreter/runtime';
+import { EMPTY, type Value } from 'vba-interpreter/runtime';
+import { LIBRARY_FUNCTIONS, type LibraryFunction } from 'vba-interpreter/semantic';
+import { session } from './session';
+import { fromValue, toValue } from './values';
+
+type RuntimeFn = (...args: unknown[]) => unknown;
+
+const ENTRIES = new Map(LIBRARY_FUNCTIONS.map((e) => [e.name.toLowerCase(), e]));
+
+/** The catalogue entry of a library function (`Mid$`); throws for a name it does not have. */
+export function libraryEntry(name: string): LibraryFunction {
+	const entry = ENTRIES.get(name.toLowerCase());
+	if (!entry) throw new Error(`vba-to-js/helpers: no library function ${name}`);
+	return entry;
+}
+
+/** Arguments as runtime values: an omitted optional one is `undefined`, a required Empty EMPTY. */
+function argValues(entry: LibraryFunction, args: readonly unknown[]): (Value | undefined)[] {
+	const required = (i: number): boolean =>
+		entry.leadingOptional ? i >= 1 && i <= entry.required : i < entry.required;
+	let count = args.length;
+	while (count > 0 && !required(count - 1) && args[count - 1] === undefined) count--;
+	return args.slice(0, count).map((a, i) => {
+		if (a !== undefined) return toValue(a);
+		return required(i) ? EMPTY : undefined;
+	});
+}
+
+/** Calls the runtime export of `entry` with native arguments and returns a native result. */
+function invoke(entry: LibraryFunction, fn: RuntimeFn, given: readonly unknown[]): unknown {
+	const s = session();
+	// `InStr(s, "x")`: the optional Start comes first, so a call with only the required arguments
+	// leaves it out.
+	const args =
+		entry.leadingOptional && given.length === entry.required ? [undefined, ...given] : given;
+	const values = argValues(entry, args);
+	let result: unknown;
+	switch (entry.convention) {
+		case 'conversion':
+			result = fn(values[0] ?? EMPTY, s, false);
+			break;
+		case 'compare':
+			// The module's Option Compare is Binary here; translated Text modules pass Compare.
+			while (values.length < entry.params.length) values.push(undefined);
+			result = fn(...values, 0, s);
+			break;
+		case 'list': {
+			const fixed = entry.params.length - 1;
+			result = fn(...values.slice(0, fixed), values.slice(fixed), s);
+			break;
+		}
+		case 'session':
+			result = fn(s, ...values);
+			break;
+		case 'env':
+			while (values.length < entry.params.length) values.push(undefined);
+			result = fn(...values, s);
+			break;
+		default:
+			result = fn(...values);
+	}
+	return result === undefined ? undefined : fromValue(result as Value);
+}
+
+/** A library function as a helper, typed by the caller's declaration. */
+export function lib<F>(name: string): F {
+	const entry = libraryEntry(name);
+	const exports = runtime as unknown as Readonly<Record<string, unknown>>;
+	const fn = entry.runtime === null ? undefined : exports[entry.runtime];
+	if (typeof fn !== 'function') throw new Error(`vba-to-js/helpers: ${name} has no runtime export`);
+	const helper = (...args: unknown[]): unknown => invoke(entry, fn as RuntimeFn, args);
+	Object.defineProperty(helper, 'name', { value: name.replace('$', 'S') });
+	return helper as F;
+}

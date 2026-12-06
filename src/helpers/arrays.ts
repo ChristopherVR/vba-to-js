@@ -1,0 +1,113 @@
+// VBA arrays in translated code: `newArray` creates one (any lower bounds, any rank), `a[i]` and
+// `a[i][j]` read and write elements, and `ReDim`, `ReDimPreserve`, `Erase`, `LBound` and `UBound`
+// work on it in place. The array is the runtime's `VbaArray` behind a Proxy (`array-store.ts`), so
+// bounds checks (error 9), resize rules (error 10) and element coercion are the runtime's.
+import { VT, VbaArray, VbaRuntimeError, arrayOf, type Bound } from 'vba-interpreter/runtime';
+import type { VbaTypeName } from '../bridge/types';
+import { arrayStore, wrapArray } from './array-store';
+import { session } from './session';
+import { codec, toValue, type Variant } from './values';
+
+/** One dimension: the upper bound (lower bound 0) or `[lower, upper]`. */
+export type ArrayBound = number | readonly [lower: number, upper: number];
+
+/** An element type: a VBA type name, or a factory for user-defined type elements. */
+export type ElementType = VbaTypeName | (() => object);
+
+const VTS: Readonly<Record<VbaTypeName, number>> = {
+	Boolean: VT.Boolean,
+	Byte: VT.Byte,
+	Integer: VT.Integer,
+	Long: VT.Long,
+	LongLong: VT.LongLong,
+	LongPtr: VT.LongLong,
+	Single: VT.Single,
+	Double: VT.Double,
+	Currency: VT.Currency,
+	Decimal: VT.Decimal,
+	Date: VT.Date,
+	String: VT.String,
+	Variant: VT.Variant,
+	Object: VT.Object,
+};
+
+const toBounds = (bounds: readonly ArrayBound[]): Bound[] =>
+	bounds.map((b) => (typeof b === 'number' ? { lo: 0, hi: b } : { lo: b[0], hi: b[1] }));
+
+/** The runtime array behind `array`; error 13 when it is not an array. */
+function storeOf(array: unknown): VbaArray {
+	const store = arrayStore(array);
+	if (!store) throw new VbaRuntimeError(13);
+	return store;
+}
+
+/**
+ * `Dim a(bounds) As type`: a new array. Without bounds it is a dynamic array that `ReDim`
+ * allocates. `fixed` arrays (declared with bounds) cannot be resized, as in VBA.
+ */
+export function newArray(type: ElementType, ...bounds: ArrayBound[]): Variant[] {
+	const options = { env: session(), fixed: bounds.length > 0 };
+	const dims = toBounds(bounds);
+	const store =
+		typeof type === 'function'
+			? new VbaArray(VT.Object, dims, { ...options, init: () => toValue(type()) })
+			: new VbaArray(VTS[type], dims, options);
+	return wrapArray(store, codec);
+}
+
+/** `ReDim a(bounds)`: reallocates the array in place; every element starts over. */
+export function ReDim(array: Variant[], ...bounds: ArrayBound[]): void {
+	storeOf(array).redim(toBounds(bounds));
+}
+
+/** `ReDim Preserve a(bounds)`: resizes the last dimension, keeping the elements. */
+export function ReDimPreserve(array: Variant[], ...bounds: ArrayBound[]): void {
+	storeOf(array).redim(toBounds(bounds), true);
+}
+
+/** `Erase a`: a dynamic array is deallocated, a fixed one reset to its initial values. */
+export function Erase(array: Variant[]): void {
+	storeOf(array).erase();
+}
+
+/** `LBound(a, dimension)`. A plain JavaScript array has lower bound 0. */
+export function LBound(array: Variant, dimension = 1): number {
+	if (Array.isArray(array) && !arrayStore(array)) return 0;
+	return storeOf(array).lbound(dimension);
+}
+
+/** `UBound(a, dimension)`. A plain JavaScript array has upper bound `length - 1`. */
+export function UBound(array: Variant, dimension = 1): number {
+	if (Array.isArray(array) && !arrayStore(array)) return (array as unknown[]).length - 1;
+	return storeOf(array).ubound(dimension);
+}
+
+/** VBA's `Array(a, b, c)`: a Variant array with lower bound 0. */
+export const ArrayOf = (...items: Variant[]): Variant[] =>
+	wrapArray(arrayOf(items.map(toValue), 0, session()), codec);
+
+/** Whether a value is a plain object (a user-defined type value), not a class instance. */
+const isRecord = (x: unknown): x is Record<string, unknown> =>
+	typeof x === 'object' && x !== null && Object.getPrototypeOf(x) === Object.prototype;
+
+/**
+ * The copy VBA makes when it assigns an array or a user-defined type (`a = b`): arrays and
+ * user-defined type values are copied, deeply; objects and other values are returned as they are.
+ */
+export function copy<T>(value: T): T {
+	const store = arrayStore(value);
+	if (store) {
+		const out = wrapArray(store.copy(true), codec);
+		for (let i = 0; i < store.data.length; i++) {
+			const v = store.data[i];
+			if (v?.vt === 9 && v.v && isRecord(codec.fromValue(v))) {
+				(arrayStore(out) as VbaArray).data[i] = toValue(copy(codec.fromValue(v)));
+			}
+		}
+		return out as T;
+	}
+	if (isRecord(value)) {
+		return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, copy(v)])) as T;
+	}
+	return value;
+}

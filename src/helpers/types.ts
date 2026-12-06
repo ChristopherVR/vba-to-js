@@ -1,0 +1,65 @@
+// The VBA number types as TypeScript aliases of `number`. They change nothing at run time; they
+// keep the declared VBA type readable in translated code (`let total: Long = 0`) and let the
+// reverse translator write `Dim total As Long` again. Currency, Decimal and LongLong are held as
+// JavaScript numbers, so they are exact only up to 2^53 (see docs/translation.md).
+
+/** VBA `Byte`: a whole number from 0 to 255. */
+export type Byte = number;
+/** VBA `Integer`: a 16-bit whole number. */
+export type Integer = number;
+/** VBA `Long`: a 32-bit whole number. */
+export type Long = number;
+/** VBA `LongLong`: a 64-bit whole number (exact to 2^53 here). */
+export type LongLong = number;
+/** VBA `LongPtr`: a pointer-sized whole number. */
+export type LongPtr = number;
+/** VBA `Single`: a 32-bit float. */
+export type Single = number;
+/** VBA `Double`: a 64-bit float. */
+export type Double = number;
+/** VBA `Currency`: a fixed-point number with four decimals (a float here). */
+export type Currency = number;
+/** VBA `Decimal`: a 96-bit decimal (a float here). */
+export type Decimal = number;
+
+/**
+ * A ByRef parameter the procedure writes: the caller passes a `Ref` and sees the writes. A
+ * ByRef parameter that is only read is translated as a plain value.
+ */
+export interface Ref<T> {
+	value: T;
+}
+
+/** A new reference cell holding `value` (a variable passed ByRef, or a temporary). */
+export const ref = <T>(value: T): Ref<T> => ({ value });
+
+/** A reference to an element of an array: `Foo a(i)` with a ByRef parameter. */
+export function refItem<T>(array: T[], ...indices: number[]): Ref<T> {
+	const last = indices.length - 1;
+	const row = (): Record<number, T> => {
+		let target: unknown = array;
+		for (let i = 0; i < last; i++) target = (target as unknown[])[indices[i] as number];
+		return target as Record<number, T>;
+	};
+	const at = indices[last] as number;
+	return {
+		get value(): T {
+			return row()[at] as T;
+		},
+		set value(v: T) {
+			row()[at] = v;
+		},
+	};
+}
+
+/** A reference to a property or field: `Foo p.X` with a ByRef parameter. */
+export function refProp<T extends object, K extends keyof T>(target: T, key: K): Ref<T[K]> {
+	return {
+		get value(): T[K] {
+			return target[key];
+		},
+		set value(v: T[K]) {
+			target[key] = v;
+		},
+	};
+}

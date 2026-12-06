@@ -43,6 +43,10 @@
 			"types": "./dist/compile.d.ts",
 			"import": "./dist/compile.js"
 		},
+		"./helpers": {
+			"types": "./dist/helpers.d.ts",
+			"import": "./dist/helpers.js"
+		},
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {
