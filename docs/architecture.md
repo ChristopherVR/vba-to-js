@@ -123,10 +123,15 @@ helpers, other modules and the host object a module uses. Every construct either
 adds a diagnostic with its VBA span (`front/diagnostics.ts`); see
 [translation.md](translation.md) for the shapes and the gaps.
 
-Nothing reaches the output unchecked. `TsPrinter` writes every name, type, literal and comment
-through `ts/gate.ts`: names through `tsBinding` (`bridge/identifiers.ts`, which escapes a name
-that is not an identifier reversibly), types through a small type grammar (`ts/type-text.ts`),
-comments one `//` per line; `CodeWriter` refuses a line holding a line break. The reverse writes
+Nothing reaches the output unchecked. The translator writes every VBA name with `tsName`
+(`bridge/identifiers.ts`, one to one: no two VBA names share an identifier), and `TsPrinter`
+writes every name, type, literal and comment through `ts/gate.ts`: names through `tsBinding`
+(which makes any text an identifier), types through a small type grammar (`ts/type-text.ts`),
+comments one `//` per line, and no member of JavaScript's own machinery written bare (those go
+through `CallTranslator.objectMember`, `objectCall` and `objectStore`, the one path for a member
+name from VBA, to the `vbMember`, `vbCall` and `vbSetMember` helpers); `CodeWriter` refuses a
+line holding a line break. Names the translator makes up come from `ProcedureContext.fresh` and
+`translate/generated.ts`, which avoid every VBA name of the procedure or module. The reverse writes
 every VBA name through `vbaName` (`bridge/vba-names.ts`). The gates are the one place to look
 when asking whether text from an input can become code in an output
 ([translation.md](translation.md#safety)).

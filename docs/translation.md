@@ -121,30 +121,54 @@ What the translator guarantees is that text from the VBA source cannot become co
 
 - every comment is written one `//` per line (a VBA comment continued with ` _` spans several),
   and U+2028 and U+2029 are written as `\u2028` and `\u2029`; `// @vba` kept lines likewise;
-- every name is an identifier: a reserved word gets a `_` suffix (`class_`), and a bracketed name
-  that is not an identifier is escaped reversibly, `[a b]` as `$$a$20$b` (each other character as
-  its code point in hex between dollars); the reverse decodes it. Property names that are not
-  identifiers are quoted (`'a b': Long`), and `__proto__` and `constructor` become computed keys;
+- every name is an identifier, and no two VBA names share one. A plain name stays as it is; a
+  name whose stem (without trailing underscores) is a reserved word gets one more `_` (`class` is
+  `class_`, `class_` is `class__`); any other name, which only a bracketed name can be, is
+  escaped: `$$`, then each character outside `[A-Za-z0-9_]` as its code point in hex between
+  dollars (`[a b]` is `$$a$20$b`, `[$$x]` is `$$$24$$24$x`). The reverse decodes exactly these
+  spellings. Property names that are not identifiers are quoted (`'a b': Long`), and `__proto__`
+  and `constructor` become computed keys;
+- names the translator makes up never take a VBA name's place: a `catch` parameter, the state
+  machine's `state`, `handler`, `handling` and `returns`, a `result` variable, a user type's
+  factory (`newPoint`), a setter (`let_Total`), a `get_`/`let_`/`set_` function and a hoisted
+  Static (`Tick_n`) get a number (`e2`, `state2`, `newPoint2`) when VBA code of the procedure or
+  module spells them; a helper or the host object is imported under an alias (`vba_vbAdd`,
+  `host as vba_host`) when a VBA name would shadow it;
 - types are checked against a small type grammar, literals against the literal forms, and import
   paths are quoted; a line holding a line break is refused, and a module the printer refuses
   becomes a file that says so, with a `name` error;
-- a module whose name is not a VBA identifier (a letter, then letters, digits or `_`), or repeats
-  another, is not translated (a `name` error), since the name becomes a file name and an import;
+- a module whose name is not a VBA identifier (a letter, then letters, digits or `_`), repeats
+  another, or is the name of one of the output's own files (`host`, from `hostImport`, and
+  `vba-helpers`, in any case) is not translated (a `name` error), since the name becomes a file
+  name and an import;
 - member names of JavaScript's own machinery (`constructor`, `__proto__`, `prototype`, `call`,
-  `toString`, ...) are read and written only through `vbMember` and `vbSetMember`, which allow an
-  own data property of the object and raise error 438 otherwise; the late-bound helpers never look
-  past an object's own class.
+  `apply`, `bind`, `__defineGetter__`, `toString`, ...) are read, written and called only through
+  `vbMember`, `vbSetMember` and `vbCall`, in every position (a read, a call statement, `Call`, a
+  `With` block, an assignment, an undeclared name read from the host object), in any case on a
+  host or late-bound object, spelled exactly on a member the project declares. The helpers answer
+  only for a member the object or its class defines: they stop before `Object.prototype` and
+  `Function.prototype`, never return the link a class's prototype keeps to the class, read
+  `__proto__` only as a field of the object itself, look nothing up on a function, and never
+  return `Function`, `AsyncFunction`, the generator constructors, `eval`, `Object`, `Reflect` or
+  the functions of `Object.prototype` and `call`/`apply`/`bind`, wherever they find them (error
+  438). The printer refuses a member of that list written bare, so a path the translator missed
+  fails loudly instead of printing.
 
 The reverse applies the same rule to VBA: names are bracketed when VBA would read them as a
 keyword (`[End]`, `[Rem]`) or they hold other characters, characters a bracket cannot hold (`]`,
 line breaks) are replaced with a `name` error, a comment ending in ` _` is followed by a bare `'`
-line so it cannot swallow the next statement, and a module name must be a VBA identifier. Two
+line so it cannot swallow the next statement, and a module name must be a VBA identifier. A
+variable whose TypeScript name is not one the translator writes (`$$x`, `_tmp`, `class`) gets a
+`name` warning, and two variables that become one VBA name in one scope (`x` and `$$x`, `Y` and
+`y`) a `name` error. Two
 things are written verbatim, by design: `// @vba` pragma lines and the text of `notTranslated(...)`
 calls are VBA the translator kept, and the reverse writes them back as they are. Reverse only
 TypeScript you would trust as VBA.
 
 The CLI writes only plain file names directly inside `--out` (never a path, `..` or a Windows
-device name such as `NUL`), and shows control characters in diagnostics as `?`.
+device name such as `NUL`), refuses to write through a link already in the folder, writes each
+file through a fresh temporary file renamed into place (which replaces a name and never follows
+one), and shows control characters in diagnostics as `?`.
 
 ## Reverse: TypeScript to VBA
 
