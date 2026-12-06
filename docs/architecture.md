@@ -128,8 +128,8 @@ Nothing reaches the output unchecked. The translator writes every VBA name with 
 writes every name, type, literal and comment through `ts/gate.ts`: names through `tsBinding`
 (which makes any text an identifier), types through a small type grammar (`ts/type-text.ts`),
 comments one `//` per line, and no member of JavaScript's own machinery written bare (those go
-through `CallTranslator.objectMember`, `objectCall` and `objectStore`, the one path for a member
-name from VBA, to the `vbMember`, `vbCall` and `vbSetMember` helpers); `CodeWriter` refuses a
+through `ObjectMembers` in `translate/object-members.ts`, the one path for a member name from
+VBA, to the `vbMember`, `vbCall` and `vbSetMember` helpers); `CodeWriter` refuses a
 line holding a line break. Names the translator makes up come from `ProcedureContext.fresh` and
 `translate/generated.ts`, which avoid every VBA name of the procedure or module. The reverse writes
 every VBA name through `vbaName` (`bridge/vba-names.ts`). The gates are the one place to look

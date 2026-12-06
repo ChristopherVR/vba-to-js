@@ -62,14 +62,14 @@ export class MiscTranslator {
 			const b = this.ctx.bound.binding(callee);
 			if (b?.kind === 'errMember') {
 				const err = this.x.helper('Err');
-				return calls.objectCall(err, canonicalErr(b.name), calls.args.written(s.args));
+				return calls.objects.call(err, canonicalErr(b.name), calls.args.written(s.args));
 			}
 			// `Debug.Foo`, `Module1.Missing`: the qualifier is not an object.
 			const object = calls.objectOf(callee);
 			if (!object) return this.x.notValue(callee, 'is not a procedure that can be called');
 			const name = b?.kind === 'member' ? b.name : callee.member.name;
 			if (s.args.some((a) => a.name !== null)) return this.namedMemberCall(s, object, name);
-			return calls.objectCall(object, name, calls.args.written(s.args));
+			return calls.objects.call(object, name, calls.args.written(s.args));
 		}
 		const target = this.x.expr(callee);
 		if (target.kind === 'call' && s.args.length === 0) return target;
@@ -124,7 +124,7 @@ export class MiscTranslator {
 		return [
 			{
 				kind: 'expr',
-				expr: call(member(this.x.calls.objectMember(id('this'), name, true), 'raise'), args),
+				expr: call(member(this.x.calls.objects.get(id('this'), name, true), 'raise'), args),
 				at: at(s.span),
 			},
 		];

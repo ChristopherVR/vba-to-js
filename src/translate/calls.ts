@@ -9,12 +9,12 @@ import type {
 	NewExpression,
 } from 'vba-interpreter/lang';
 import type { Binding, BoundProcedure, PropertyGroup } from 'vba-interpreter/semantic';
-import { isJsMachinery, isUnsafeMember } from '../bridge/names';
-import { assign, call, id, member, str, type Expr } from '../ts/ast';
+import { call, id, member, str, type Expr } from '../ts/ast';
 import { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
 import { LibraryCalls } from './library-calls';
 import { accessorForm, canonicalErr, isHostType } from './members';
+import { ObjectMembers } from './object-members';
 
 /** Why a member of a qualifier that is not an object (`Debug.Foo(1)`) is reported. */
 const NO_OBJECT = 'has no object to look the member up on';
@@ -22,10 +22,13 @@ const NO_OBJECT = 'has no object to look the member up on';
 export class CallTranslator {
 	readonly args: ArgumentTranslator;
 	readonly libraries: LibraryCalls;
+	/** Every member read, call and store whose name comes from VBA goes through here. */
+	readonly objects: ObjectMembers;
 
 	constructor(private readonly x: ExpressionTranslator) {
 		this.args = new ArgumentTranslator(x);
 		this.libraries = new LibraryCalls(x, this.args);
+		this.objects = new ObjectMembers((name) => x.helper(name));
 	}
 
 	private get ctx() {
@@ -57,8 +60,8 @@ export class CallTranslator {
 			const name = this.standardName(proc, form.name);
 			return call(name, args);
 		}
-		if (form.style === 'accessor') return this.objectMember(target, form.name, true);
-		return this.objectCall(target, form.name, args, true);
+		if (form.style === 'accessor') return this.objects.get(target, form.name, true);
+		return this.objects.call(target, form.name, args, true);
 	}
 
 	/** A standard module's procedure, imported when it is another module's. */
@@ -85,8 +88,8 @@ export class CallTranslator {
 			this.ctx.generated(proc.module.name),
 		);
 		if (target === null) return call(this.standardName(proc, form.name), [...args, value]);
-		if (form.style === 'accessor') return this.objectStore(target, form.name, value, true);
-		return this.objectCall(target, form.name, [...args, value], true);
+		if (form.style === 'accessor') return this.objects.set(target, form.name, value, true);
+		return this.objects.call(target, form.name, [...args, value], true);
 	}
 
 	/** A name used as a value that calls something: a Function, Property Get or library function. */
@@ -103,40 +106,6 @@ export class CallTranslator {
 		}
 	}
 
-	/**
-	 * Whether `obj.name` must go through the guarded helpers: a name of JavaScript's own machinery
-	 * (see `UNSAFE_MEMBERS`), in any case for an object known only at run time (a host object may
-	 * look names up without case), spelled exactly for a member the project declares (`known`).
-	 */
-	private guarded(name: string, known: boolean): boolean {
-		return known ? isJsMachinery(name) : isUnsafeMember(name);
-	}
-
-	/**
-	 * `obj.name` read, or `vbMember(obj, 'constructor')` for a name of JavaScript's own machinery,
-	 * which the helper answers only for a member the object or its class defines (else error 438).
-	 * Every member read whose name comes from VBA goes through here.
-	 */
-	objectMember(object: Expr, name: string, known = false): Expr {
-		return this.guarded(name, known)
-			? call(this.x.helper('vbMember'), [object, str(name)])
-			: member(object, name);
-	}
-
-	/** `obj.name(args)`, or `vbCall(obj, 'name', args)` for a guarded name. */
-	objectCall(object: Expr, name: string, args: readonly Expr[], known = false): Expr {
-		return this.guarded(name, known)
-			? call(this.x.helper('vbCall'), [object, str(name), ...args])
-			: call(member(object, name), [...args]);
-	}
-
-	/** `obj.name = value`, or `vbSetMember(obj, 'name', value)` for a guarded name. */
-	objectStore(object: Expr, name: string, value: Expr, known = false): Expr {
-		return this.guarded(name, known)
-			? call(this.x.helper('vbSetMember'), [object, str(name), value])
-			: assign(member(object, name), value);
-	}
-
 	/** `obj.member`, `Module.member`, `.member` in a With block, `obj!key`. */
 	member(e: MemberAccess | DictionaryAccess): Expr {
 		const object = this.objectOf(e);
@@ -145,23 +114,22 @@ export class CallTranslator {
 			if (!object) return this.x.notValue(e, NO_OBJECT);
 			return call(this.x.helper('vbIndex'), [object, str(e.key.name)]);
 		}
-		if (!b)
-			return object ? this.objectMember(object, e.member.name) : this.x.notValue(e, NO_OBJECT);
+		if (!b) return object ? this.objects.get(object, e.member.name) : this.x.notValue(e, NO_OBJECT);
 		switch (b.kind) {
 			case 'procedure':
 				return this.invoke(b.group, 'get', this.receiver(b.group, b.receiver, object), []);
 			case 'udtField':
-				return this.objectMember(object as Expr, b.field.name, true);
+				return this.objects.get(object as Expr, b.field.name, true);
 			case 'errMember':
-				return this.objectMember(this.x.helper('Err'), canonicalErr(b.name));
+				return this.objects.get(this.x.helper('Err'), canonicalErr(b.name));
 			case 'libraryFunction':
 				return this.libraries.value(b.entry.name, e);
 			case 'member':
 				if (!object) return this.x.notValue(e, NO_OBJECT);
-				return this.objectMember(object, this.ctx.facts.memberName(b.name));
+				return this.objects.get(object, this.ctx.facts.memberName(b.name));
 			case 'variable':
 				if (b.symbol.scope === 'instance' && object) {
-					return this.objectMember(object, this.ctx.valueName(b.symbol.name), true);
+					return this.objects.get(object, this.ctx.valueName(b.symbol.name), true);
 				}
 				return this.x.bound(b, e);
 			default:
@@ -252,7 +220,7 @@ export class CallTranslator {
 	private lateCall(object: Expr, name: string, e: CallOrIndex): Expr {
 		const canonical = this.ctx.facts.memberName(name);
 		if (this.fromHost(e.target))
-			return this.objectCall(object, canonical, this.args.written(e.args));
+			return this.objects.call(object, canonical, this.args.written(e.args));
 		return call(this.x.helper('vbCall'), [object, str(canonical), ...this.args.written(e.args)]);
 	}
 

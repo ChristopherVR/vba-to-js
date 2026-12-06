@@ -147,7 +147,7 @@ export class ExpressionTranslator {
 	/** `Me`: `this` in a class, the host object of a document module. */
 	me(): Expr {
 		if (this.ctx.isClass) return id('this');
-		return this.calls.objectMember(this.ctx.imports.hostObject(), this.ctx.module.name);
+		return this.calls.objects.get(this.ctx.imports.hostObject(), this.ctx.module.name);
 	}
 
 	/** A name, by its binding. */
@@ -173,7 +173,7 @@ export class ExpressionTranslator {
 				return id(this.ctx.valueName(b.symbol.name));
 			case 'enumMember': {
 				const owner = this.enumOwner(b.symbol.enumName, b.symbol.module);
-				return this.calls.objectMember(owner, b.symbol.name, true);
+				return this.calls.objects.get(owner, b.symbol.name, true);
 			}
 			case 'enum':
 				return this.enumOwner(b.symbol.name, b.symbol.module);
@@ -190,14 +190,14 @@ export class ExpressionTranslator {
 					? this.ctx.imports.fromModule(b.module.name, b.module.name)
 					: id(b.module.name);
 			case 'hostGlobal':
-				return this.calls.objectMember(this.ctx.imports.hostObject(), b.name);
+				return this.calls.objects.get(this.ctx.imports.hostObject(), b.name);
 			case 'documentObject':
-				return this.calls.objectMember(this.ctx.imports.hostObject(), b.module.name);
+				return this.calls.objects.get(this.ctx.imports.hostObject(), b.module.name);
 			case 'me':
 				return this.me();
 			case 'dynamic':
 				if (b.fallback && b.fallback.usage.written) return this.variable(b.fallback);
-				return this.calls.objectMember(this.ctx.imports.hostObject(), b.name);
+				return this.calls.objects.get(this.ctx.imports.hostObject(), b.name);
 			case 'procedure':
 			case 'libraryFunction':
 			case 'declare':
@@ -233,7 +233,7 @@ export class ExpressionTranslator {
 	variable(sym: VariableSymbol): Expr {
 		switch (sym.scope) {
 			case 'instance':
-				return this.calls.objectMember(id('this'), this.ctx.valueName(sym.name), true);
+				return this.calls.objects.get(id('this'), this.ctx.valueName(sym.name), true);
 			case 'module':
 				if (this.ctx.isOther(sym.module)) {
 					return this.ctx.imports.fromModule(sym.module, this.ctx.valueName(sym.name));
