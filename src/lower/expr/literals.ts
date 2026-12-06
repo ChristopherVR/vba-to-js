@@ -20,7 +20,8 @@ export function numberLiteral(e: NumberLiteral): Lowered {
 		case 'Single':
 			return value(rtCall('vSng', lit(e.value)), 4, 'Single');
 		case 'Currency':
-			return value(rtCall('vCur', lit(curFromNumber(e.value))), 6, 'Currency');
+			// From the exact digits: `value` (a double) loses the last places of large amounts.
+			return value(rtCall('vCur', lit(e.exact ? BigInt(e.exact.mantissa) : curFromNumber(e.value))), 6, 'Currency');
 		case 'LongLong':
 			return value(rtCall('vLLng', lit(BigInt(e.bigValue ?? Math.trunc(e.value)))), 20, 'LongLong');
 	}
