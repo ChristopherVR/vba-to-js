@@ -2,15 +2,15 @@
 // the expression and call lowerers. Statement lowerers receive this object instead of reaching
 // for each other, so each lowerer stays a small class with one job.
 import type { Expression } from 'vba-interpreter/lang';
-import type { StaticType } from 'vba-interpreter/semantic';
-import { assign, awaitExpr, cond, rt, rtCall, seq } from '../ir/build';
+import { isVariant, type StaticType } from 'vba-interpreter/semantic';
+import { assign, awaitExpr, call, cond, prop, rt, rtCall, seq } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
 import { interfaceMember as qualified } from '../abi/interface-member';
 import { Coercer } from './coerce';
 import type { ProcContext } from './context';
 import { CallLowerer } from './expr/calls';
 import { ExpressionLowerer } from './expr/expressions';
-import { AWAIT_SLOT } from './internal';
+import { AWAIT_SLOT, GUARD } from './internal';
 import { PlaceResolver } from './places';
 import { reprOf, type Lowered, type Repr } from './repr';
 
@@ -44,6 +44,28 @@ export class Lowering {
 		const module = this.ctx.bound.module(t.classModule);
 		if (!module || !this.ctx.program.analysis.interfaces.has(module)) return name;
 		return qualified(module.name, name);
+	}
+
+	/**
+	 * An operand read for its simple value: an object, or a Variant that may hold one, gives its
+	 * default member, which a host may answer asynchronously (settled here). Operators,
+	 * conditions, Print and stores use it; `Is`, `Set`, TypeName and arguments do not.
+	 */
+	scalar(l: Lowered): Lowered {
+		if (l.repr.kind !== 'value') return l;
+		if (l.repr.vt !== 9 && l.repr.vt !== 12) return l;
+		if (!isVariant(l.type) && l.type.kind !== 'object') return l;
+		return { ...l, expr: this.settle(rtCall('dv', l.expr)) };
+	}
+
+	/** `scalar` of an expression, as a Value. */
+	simpleValue(e: Expression): JsExpr {
+		return this.coerce.toValue(this.scalar(this.expr(e)));
+	}
+
+	/** The truth of an If/While/Until condition. */
+	condition(e: Expression): JsExpr {
+		return this.coerce.toCondition(this.scalar(this.expr(e)));
 	}
 
 	/** A ParamArray argument: an omitted slot (`F(1, , 3)`) passes Missing. */
@@ -81,7 +103,7 @@ export class Lowering {
 		if (!this.ctx.isAsync) return rtCall('sy', e);
 		return seq(
 			assign(AWAIT_SLOT, e),
-			cond(rtCall('isP', AWAIT_SLOT), awaitExpr(AWAIT_SLOT), AWAIT_SLOT),
+			cond(rtCall('isP', AWAIT_SLOT), awaitExpr(call(prop(GUARD, 'wait'), AWAIT_SLOT)), AWAIT_SLOT),
 		);
 	}
 

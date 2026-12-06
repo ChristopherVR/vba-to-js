@@ -24,7 +24,7 @@ export class ControlLowerer {
 
 	if(s: IfStatement): void {
 		const arms = s.branches.map((b) => ({
-			test: () => this.L.coerce.toCondition(this.L.expr(b.condition)),
+			test: () => this.L.condition(b.condition),
 			body: () => this.scope.body(b.body),
 		}));
 		const otherwise = s.elseBody;
@@ -32,7 +32,7 @@ export class ControlLowerer {
 	}
 
 	selectCase(s: SelectCaseStatement): void {
-		const subject = this.L.expr(s.subject);
+		const subject = this.L.scalar(this.L.expr(s.subject));
 		const temp = this.L.ctx.temp('sel');
 		this.L.ctx.declare(temp);
 		const held: Lowered = { ...subject, expr: temp };

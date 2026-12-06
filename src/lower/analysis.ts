@@ -16,11 +16,20 @@ import type {
 
 type AnyNode = Parameters<typeof forEachChild>[0];
 
+/** Expression kinds that read a stored or computed value (literals and operators derive theirs). */
+const VALUE_SOURCES: ReadonlySet<string> = new Set(['Name', 'MemberAccess', 'CallOrIndex']);
+
 interface ProcScan {
 	/** Touches a module, Static or instance variable that some code writes. */
 	sharedState: boolean;
 	/** Class modules this procedure instantiates (`New C`, `As New C` variables it touches). */
 	readonly creates: Set<BoundModule>;
+	/**
+	 * Reads a value that may be an object (a Variant or Object-typed name, member, element or call
+	 * result): its default member may be evaluated implicitly, and a host may answer that
+	 * asynchronously. Conservative until the semantic layer reports implicit default-member use.
+	 */
+	mayHoldObject: boolean;
 	/** Calls a member of a class that other classes implement. */
 	interfaceCall: boolean;
 }
@@ -40,7 +49,12 @@ export class ProgramAnalysis {
 	}
 
 	private scan(p: BoundProcedure): ProcScan {
-		const out: ProcScan = { creates: new Set(), sharedState: false, interfaceCall: false };
+		const out: ProcScan = {
+			creates: new Set(),
+			sharedState: false,
+			mayHoldObject: false,
+			interfaceCall: false,
+		};
 		const stack: AnyNode[] = [...p.declaration.body];
 		while (stack.length > 0) {
 			const node = stack.pop() as AnyNode;
@@ -56,6 +70,10 @@ export class ProgramAnalysis {
 			const cls = t.kind === 'object' && t.classModule ? this.bound.module(t.classModule) : null;
 			if (cls) out.creates.add(cls);
 			return;
+		}
+		if (VALUE_SOURCES.has(node.kind) && !out.mayHoldObject) {
+			const t = this.bound.typeOf(node as never);
+			if (t.kind === 'variant' || t.kind === 'object') out.mayHoldObject = true;
 		}
 		const b = this.bound.binding(node as never);
 		if (!b) return;
@@ -85,6 +103,7 @@ export class ProgramAnalysis {
 				f.dynamic ||
 				f.raisesEvents ||
 				scan.interfaceCall ||
+				scan.mayHoldObject ||
 				[...f.library].some((e) => e.async)
 			) {
 				this.asyncProcs.add(p);
@@ -111,7 +130,8 @@ export class ProgramAnalysis {
 
 	/**
 	 * ByRef parameters that can travel by value: only in a leaf procedure (no callees, no late or
-	 * dynamic access, no events, no `New`, no Static locals) that writes none of its ByRef
+	 * dynamic access, no events, no `New`, no Static locals, no value that may be an object, whose
+	 * implicit default member could run code) that writes none of its ByRef
 	 * parameters and touches no module or instance variable written anywhere. Then nothing can
 	 * write the caller's variable while the procedure runs, so a copy reads the same. This does not
 	 * use `facts.writesShared`, which misses writes through late calls, RaiseEvent arguments,
@@ -128,6 +148,7 @@ export class ProgramAnalysis {
 				!f.raisesEvents &&
 				scan.creates.size === 0 &&
 				!scan.sharedState &&
+				!scan.mayHoldObject &&
 				p.statics.length === 0 &&
 				!p.params.some((q) => q.passing === 'ByRef' && q.usage.written);
 			if (!leaf) continue;

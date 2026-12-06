@@ -3,7 +3,6 @@
 // natively), a late-bound member, or a name only the host knows.
 import type { AssignmentStatement, Expression } from 'vba-interpreter/lang';
 import type { Binding, BoundProcedure, CallSite, PropertyGroup } from 'vba-interpreter/semantic';
-import { isVariant } from 'vba-interpreter/semantic';
 import { interfaceMember as qualified } from '../../abi/interface-member';
 import {
 	array,
@@ -61,10 +60,10 @@ export class AssignmentLowerer {
 			const scalar = place.type.kind === 'scalar' ? place.type : null;
 			if (scalar?.fixedLength) {
 				const n = this.L.raw(scalar.fixedLength, 3);
-				const s = rtCall('fixLen', this.L.coerce.toRaw(this.simple(rhs), 8), n);
+				const s = rtCall('fixLen', this.L.coerce.toRaw(this.L.scalar(rhs), 8), n);
 				return [place.write(rtCall('vStr', s))];
 			}
-			return [place.write(this.L.coerce.toRepr(this.simple(rhs), place.repr))];
+			return [place.write(this.L.coerce.toRepr(this.L.scalar(rhs), place.repr))];
 		}
 		const value = setValue ?? this.letValue(rhs);
 		switch (target.kind) {
@@ -94,15 +93,7 @@ export class AssignmentLowerer {
 	 * a runtime store (element, field, member, `assignArr`), and runtime stores copy.
 	 */
 	private letValue(rhs: Lowered): JsExpr {
-		return this.L.coerce.toValue(this.simple(rhs));
-	}
-
-	/** An operand that may be an object read for its simple value (`$.dv`). */
-	private simple(rhs: Lowered): Lowered {
-		if (rhs.repr.kind !== 'value') return rhs;
-		if (rhs.repr.vt !== 9 && rhs.repr.vt !== 12) return rhs;
-		if (!isVariant(rhs.type) && rhs.type.kind !== 'object') return rhs;
-		return { ...rhs, expr: this.L.settle(rtCall('dv', rhs.expr)) };
+		return this.L.coerce.toValue(this.L.scalar(rhs));
 	}
 
 	private indexed(

@@ -199,6 +199,7 @@ export const VALUE_PROPERTIES: ReadonlySet<string> = new Set([
 	'ln',
 	'check',
 	'deep',
+	'wait',
 	'f',
 	'cur',
 	'next',

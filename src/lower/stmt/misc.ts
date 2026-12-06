@@ -32,7 +32,7 @@ export class MiscLowerer {
 				parts.push(rtCall('pspc', item.value ? this.L.raw(item.value, 3) : lit(0)));
 			else if (item.form === 'tab') {
 				parts.push(rtCall('ptab', item.value ? this.L.raw(item.value, 3) : lit(undefined)));
-			} else if (item.value) parts.push(rtCall('pv', this.L.value(item.value)));
+			} else if (item.value) parts.push(rtCall('pv', this.L.simpleValue(item.value)));
 			if (item.separator) parts.push(rtCall('psep', lit(item.separator === ';')));
 		}
 		return [exprStmt(rtCall('print', array(parts)))];
@@ -104,9 +104,9 @@ export class MiscLowerer {
 		const updated = rtCall(
 			'midSet',
 			this.L.coerce.toValue(target),
-			this.L.value(s.start),
-			s.length ? this.L.value(s.length) : lit(undefined),
-			this.L.value(s.value),
+			this.L.simpleValue(s.start),
+			s.length ? this.L.simpleValue(s.length) : lit(undefined),
+			this.L.simpleValue(s.value),
 		);
 		return this.storeString(s.target, updated);
 	}

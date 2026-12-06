@@ -136,7 +136,7 @@ export class LoopLowerer {
 		const c = s.condition;
 		const test = (): JsExpr => {
 			if (!c) return lit(true);
-			const t = this.L.coerce.toCondition(this.L.expr(c.expression));
+			const t = this.L.condition(c.expression);
 			return c.mode === 'While' ? t : not(t);
 		};
 		this.scope.sink.loop({
@@ -150,7 +150,7 @@ export class LoopLowerer {
 	while(s: WhileStatement): void {
 		this.scope.sink.loop({
 			kind: 'While',
-			pre: () => this.L.coerce.toCondition(this.L.expr(s.condition)),
+			pre: () => this.L.condition(s.condition),
 			body: () => this.scope.body(s.body),
 		});
 	}

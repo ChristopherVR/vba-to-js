@@ -85,7 +85,7 @@ export class OperatorLowerer {
 	}
 
 	unary(e: UnaryExpression): Lowered {
-		const a = this.L.expr(e.operand);
+		const a = this.L.scalar(this.L.expr(e.operand));
 		if (e.operator === '+') return a;
 		const vt = rawVt(a);
 		if (e.operator === '-') {
@@ -124,8 +124,8 @@ export class OperatorLowerer {
 		const typedBit = typed ? 2 : 0;
 		const v = rtCall(
 			GENERIC[op],
-			this.L.coerce.toValue(a),
-			this.L.coerce.toValue(b),
+			this.L.coerce.toValue(this.L.scalar(a)),
+			this.L.coerce.toValue(this.L.scalar(b)),
 			lit(text | typedBit),
 		);
 		return value(v, BOOLEAN);
@@ -223,8 +223,11 @@ export class OperatorLowerer {
 		}
 	}
 
-	private generic(e: BinaryExpression, a: Lowered, b: Lowered): Lowered {
+	private generic(e: BinaryExpression, left: Lowered, right: Lowered): Lowered {
 		const op = e.operator;
+		// Operands are read for their simple values, except the object references `Is` compares.
+		const a = op === 'Is' ? left : this.L.scalar(left);
+		const b = op === 'Is' ? right : this.L.scalar(right);
 		const fn = GENERIC[op];
 		const va = this.L.coerce.toValue(a);
 		const vb = this.L.coerce.toValue(b);

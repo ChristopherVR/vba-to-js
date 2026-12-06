@@ -115,7 +115,8 @@ export class CompiledProgram implements VbaProgram {
 		try {
 			const t = target();
 			if (!t) return { ok: true, steps: guard.n };
-			const value = await t.proc.late(t.args, t.proc.self);
+			const started = t.proc.late(t.args, t.proc.self);
+			const value = await (started instanceof Promise ? guard.wait(started) : started);
 			return t.proc.sig.returns
 				? { ok: true, value, steps: guard.n }
 				: { ok: true, steps: guard.n };
@@ -123,6 +124,7 @@ export class CompiledProgram implements VbaProgram {
 			return this.failure(e);
 		} finally {
 			this.active--;
+			if (this.active === 0) guard.end();
 		}
 	}
 
