@@ -25,6 +25,7 @@
 		"fmt": "oxfmt src scripts bench"
 	},
 	"dependencies": {
+		"acorn": "^8.19.0",
 		"vba-interpreter": "file:../vba-to-js-deps/vba-interpreter"
 	},
 	"devDependencies": {

@@ -45,6 +45,33 @@ describe('SandboxValidator', () => {
 		bad('/* c */');
 		bad('const v_é = 1;');
 		bad('const v_a = "unterminated;');
+		bad('var v_a = 1;');
+		bad('const v_a = {};');
+		bad('const v_a = typeof $;');
+	});
+
+	it('closes the bypasses the token audit missed', () => {
+		// Optional chaining hid a computed access behind `?.`.
+		bad('$?.["vInt"]?.["constructor"]?.("globalThis.x = 1")?.();');
+		bad('$?.guard;');
+		// A regular expression after a keyword swallowed a quote, hiding code from the tokens.
+		bad("void /'/; globalThis.x = 1; void /'[)]/;");
+		// Line comments end at CR, U+2028 and U+2029 too.
+		bad('// harmless\rglobalThis.x = 1\n');
+		bad('// harmless\u2028globalThis.x = 1\n');
+		bad('// harmless\u2029globalThis.x = 1\n');
+		// A name declared in an inner block is not in scope after it.
+		bad('{ let $w = 1; } $w;');
+		bad('function p_a(a_x) { return 1; } a_x;');
+		bad('try { } catch ($e) { } $e;');
+		// An escaped identifier is the name it spells.
+		bad('const v_a = \\u0065val;');
+	});
+
+	it('resolves names through enclosing scopes', () => {
+		ok('const v_a = 1; function p_b(a_x) { { return v_a + a_x; } }');
+		ok('switch (1) { case 1: let v_a = 2; break; default: v_a; }');
+		ok('function p_a() { return p_b(); } function p_b() { return 1; }');
 	});
 });
 

@@ -19,7 +19,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 	pipeline: ['abi', 'ir', 'lower', 'emit', 'load', 'rt'],
 	'': ['abi', 'ir', 'rt', 'lower', 'emit', 'load', 'pipeline'],
 };
-const ALLOWED_PACKAGES = /^vba-interpreter\/(lang|semantic|runtime|exec)$/;
+const ALLOWED_PACKAGES = /^(?:vba-interpreter\/(?:lang|semantic|runtime|exec)|acorn)$/;
 
 function sources(dir: string): string[] {
 	return readdirSync(dir).flatMap((name) => {
