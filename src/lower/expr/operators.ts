@@ -2,7 +2,7 @@
 // result type, the operator is plain JavaScript arithmetic followed by the same overflow check the
 // runtime applies (`ckInt`, `ckLng`, `ckDbl`); otherwise it is the runtime operator on Values,
 // with the `strict` flag and comparison mode the declared types give.
-import type { BinaryExpression, BinaryOperator, UnaryExpression } from 'vba-interpreter/lang';
+import type { BinaryExpression, BinaryOperator, Expression, UnaryExpression } from 'vba-interpreter/lang';
 import { isVariant, scalarType, type StaticType } from 'vba-interpreter/semantic';
 import { bin, lit, not, rtCall, unary } from '../../ir/build';
 import type { BinaryOp, JsExpr } from '../../ir/nodes';
@@ -83,15 +83,42 @@ export class OperatorLowerer {
 	}
 
 	/** `a op b` for a comparison operator on already lowered operands (Select Case uses it). */
-	relation(op: '=' | '<>' | '<' | '>' | '<=' | '>=', a: Lowered, b: Lowered): Lowered {
-		return this.compare(COMPARE[op] as BinaryOp, a, b) ?? this.genericRelation(op, a, b, !isVariant(a.type));
+	relation(op: '=' | '<>' | '<' | '>' | '<=' | '>=', a: Lowered, b: Lowered, typed: boolean): Lowered {
+		return this.compare(COMPARE[op] as BinaryOp, a, b) ?? this.genericRelation(op, a, b, typed);
 	}
 
-	/** `typed`: compare as declared types (a Select Case on a Variant compares as Variants). */
-	private genericRelation(op: BinaryOperator, a: Lowered, b: Lowered, typed?: boolean): Lowered {
+	/**
+	 * Is `e` a typed operand of a comparison ([MS-VBAL] 5.6.9.8.1, as Office applies it): a
+	 * declared non-Variant variable, parameter or function result, or a Boolean literal. Number,
+	 * String and Date literals and constants are untyped (`v < "9a"` with v = 9 is True).
+	 */
+	typedOperand(e: Expression): boolean {
+		switch (e.kind) {
+			case 'NumberLiteral':
+			case 'StringLiteral':
+			case 'DateLiteral':
+			case 'EmptyLiteral':
+			case 'NullLiteral':
+			case 'NothingLiteral':
+				return false;
+			case 'Paren':
+				return this.typedOperand(e.expression);
+			case 'Unary':
+				return this.typedOperand(e.operand);
+			case 'Name': {
+				const k = this.L.ctx.bound.binding(e)?.kind;
+				if (k === 'const' || k === 'enumMember' || k === 'libraryConstant') return false;
+				return !isVariant(this.L.typeOf(e));
+			}
+			default:
+				return !isVariant(this.L.typeOf(e));
+		}
+	}
+
+	/** `typed`: compare as declared types rather than as Variants. */
+	private genericRelation(op: BinaryOperator, a: Lowered, b: Lowered, typed: boolean): Lowered {
 		const text = this.L.ctx.module.options.compareText ? 1 : 0;
-		const isTyped = typed ?? (!isVariant(a.type) || !isVariant(b.type));
-		const typedBit = isTyped ? 2 : 0;
+		const typedBit = typed ? 2 : 0;
 		const v = rtCall(GENERIC[op], this.L.coerce.toValue(a), this.L.coerce.toValue(b), lit(text | typedBit));
 		return value(v, BOOLEAN);
 	}
@@ -189,7 +216,9 @@ export class OperatorLowerer {
 			const strict = !isVariant(a.type) && !isVariant(b.type);
 			return value(rtCall(fn, va, vb, lit(strict)), result);
 		}
-		if (COMPARE[op]) return this.genericRelation(op, a, b);
+		if (COMPARE[op]) {
+			return this.genericRelation(op, a, b, this.typedOperand(e.left) || this.typedOperand(e.right));
+		}
 		if (op === 'Like') {
 			return value(rtCall('like', va, vb, lit(this.L.ctx.module.options.compareText)), result);
 		}

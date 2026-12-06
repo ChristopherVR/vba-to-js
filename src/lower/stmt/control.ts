@@ -4,6 +4,7 @@
 import type {
 	CaseTest,
 	ExitStatement,
+	Expression,
 	IfStatement,
 	SelectCaseStatement,
 	WithStatement,
@@ -34,27 +35,38 @@ export class ControlLowerer {
 		const subject = this.L.expr(s.subject);
 		const temp = this.L.ctx.temp('sel');
 		this.L.ctx.declare(temp);
-		this.scope.sink.code([exprStmt(assign(temp, subject.expr))]);
 		const held: Lowered = { ...subject, expr: temp };
+		const typed = this.L.exprs.operators.typedOperand(s.subject);
 		const arms = s.cases.map((c) => ({
-			test: () => c.tests.map((t) => this.test(held, t)).reduce((a, b) => bin('||', a, b)),
+			test: () => c.tests.map((t) => this.test(held, typed, t)).reduce((a, b) => bin('||', a, b)),
 			body: () => this.scope.body(c.body),
 		}));
+		if (this.L.ctx.flat) {
+			// Under On Error Resume Next an error in the subject skips the whole Select: the subject
+			// temporary is cleared first, and an arm with no body catches the unset subject.
+			this.scope.sink.code([exprStmt(assign(temp, lit(undefined))), exprStmt(assign(temp, subject.expr))]);
+			arms.unshift({ test: () => bin('===', temp, lit(undefined)), body: () => undefined });
+		} else {
+			this.scope.sink.code([exprStmt(assign(temp, subject.expr))]);
+		}
 		const otherwise = s.elseBody;
 		this.scope.sink.ifElse(arms, otherwise ? () => this.scope.body(otherwise) : null);
 	}
 
-	private test(subject: Lowered, t: CaseTest): JsExpr {
+	/** One Case test; `typed` when the subject is a typed operand (each Case value may add it). */
+	private test(subject: Lowered, typed: boolean, t: CaseTest): JsExpr {
 		const ops = this.L.exprs.operators;
 		const cond = (l: Lowered): JsExpr => this.L.coerce.toCondition(l);
+		const rel = (op: '=' | '<>' | '<' | '>' | '<=' | '>=', e: Expression): JsExpr =>
+			cond(ops.relation(op, subject, this.L.expr(e), typed || ops.typedOperand(e)));
 		switch (t.kind) {
 			case 'CaseValue':
-				return cond(ops.relation('=', subject, this.L.expr(t.value)));
+				return rel('=', t.value);
 			case 'CaseIs':
-				return cond(ops.relation(t.operator, subject, this.L.expr(t.value)));
+				return rel(t.operator, t.value);
 			case 'CaseRange': {
-				const lo = cond(ops.relation('>=', subject, this.L.expr(t.from)));
-				const hi = cond(ops.relation('<=', subject, this.L.expr(t.to)));
+				const lo = rel('>=', t.from);
+				const hi = rel('<=', t.to);
 				return bin('&&', lo, hi);
 			}
 		}

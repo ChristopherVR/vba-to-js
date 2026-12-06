@@ -10,7 +10,7 @@ import type {
 	LibraryFunction,
 	PropertyGroup,
 } from 'vba-interpreter/semantic';
-import { VARIANT } from 'vba-interpreter/semantic';
+import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import { libraryKey } from '../../abi/library-key';
 import { array, call, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
@@ -24,6 +24,12 @@ import { ArgumentLowerer } from './args';
 type Use = 'value' | 'statement';
 
 const variant = (expr: JsExpr): Lowered => ({ expr, repr: { kind: 'value', vt: 12 }, type: VARIANT });
+
+/** Bytes of the fixed-size scalar types (Integer, Long, Single, Double, Currency, Date, Boolean, Byte, LongLong). */
+const TYPE_SIZES: Readonly<Record<number, number>> = { 2: 2, 3: 4, 4: 4, 5: 8, 6: 8, 7: 8, 11: 2, 17: 1, 20: 8 };
+
+/** The call site of a procedure invoked without arguments. */
+const NO_ARGS: CallSite = { params: [], rest: [] };
 
 export class CallLowerer {
 	readonly args: ArgumentLowerer;
@@ -48,8 +54,12 @@ export class CallLowerer {
 
 	invocation(node: Expression | Statement): Invocation {
 		const inv = this.L.ctx.bound.invocation(node);
-		if (!inv) throw new LowerError('Unbound call', node.span);
-		return inv;
+		if (inv) return inv;
+		// A procedure used as a qualifier (`Items.Add x`, Items a Property Get) has no invocation of
+		// its own: its reader is called with no arguments.
+		const b = node.kind === 'Name' || node.kind === 'MemberAccess' ? this.L.ctx.bound.binding(node as Expression) : null;
+		if (b?.kind === 'procedure') return { kind: 'call', group: b.group, site: NO_ARGS };
+		throw new LowerError('Unbound call', node.span);
 	}
 
 	private invoke(
@@ -61,6 +71,7 @@ export class CallLowerer {
 		const inv = this.invocation(node);
 		switch (inv.kind) {
 			case 'call':
+				if (inv.indexResult) return this.indexResult(target, inv.group, args);
 				return this.procedure(target, inv.group, inv.site, use);
 			case 'library':
 				return this.library(inv.entry, inv.site, target);
@@ -92,6 +103,17 @@ export class CallLowerer {
 		return { expr: settled, repr: ret, type: proc.returnType ?? VARIANT };
 	}
 
+	/**
+	 * `Items(1)` where `Items` is a reader without parameters: call it, then index its result (an
+	 * array element or the default member) with the arguments.
+	 */
+	private indexResult(target: Expression, group: PropertyGroup, args: readonly Argument[]): Lowered {
+		const v = this.L.coerce.toValue(this.procedure(target, group, NO_ARGS, 'value'));
+		const { values } = this.args.late(args);
+		const indexed = rtCall('idx', v, values, rt('ix'));
+		return variant(this.L.settle(indexed));
+	}
+
 	/** The instance argument a procedure needs: none, `$me`, an object's instance, or late. */
 	private receiver(target: Expression, b: Binding | null, proc: BoundProcedure): JsExpr | null | 'late' {
 		const module = proc.module;
@@ -120,6 +142,8 @@ export class CallLowerer {
 	}
 
 	private library(entry: LibraryFunction, site: CallSite, target: Expression): Lowered {
+		const size = this.typedLength(entry, site);
+		if (size !== null) return { expr: lit(size), repr: { kind: 'raw', vt: 3 }, type: scalarType('Long') };
 		const result = (expr: JsExpr): Lowered => ({
 			expr: entry.async ? this.L.settle(expr) : expr,
 			repr: { kind: 'value', vt: 12 },
@@ -137,6 +161,22 @@ export class CallLowerer {
 			args.unshift(lit(this.L.ctx.module.options.compareText));
 		}
 		return result(call(fn, ...args));
+	}
+
+	/**
+	 * `Len(v)` / `LenB(v)` of a variable declared numeric, Boolean or Date: the size of the type in
+	 * bytes, not the length of its text ([MS-VBAL] 6.1.2.11.1.15).
+	 */
+	private typedLength(entry: LibraryFunction, site: CallSite): number | null {
+		const name = entry.name.toLowerCase();
+		if (name !== 'len' && name !== 'lenb') return null;
+		const e = site.params[0]?.expression;
+		if (!e || e.kind !== 'Name') return null;
+		const k = this.L.ctx.bound.binding(e)?.kind;
+		if (k !== 'variable' && k !== 'param') return null;
+		const t = this.L.typeOf(e);
+		if (t.kind !== 'scalar') return null;
+		return TYPE_SIZES[t.vt] ?? null;
 	}
 
 	private special(entry: LibraryFunction, site: CallSite, target: Expression): JsExpr {
