@@ -51,10 +51,10 @@ export class ExecGuard {
 		this.arm();
 	};
 
-	/** Call depth exceeded: VBA's "Out of stack space" is error 28, but a limit is not trappable. */
+	/** Call depth exceeded: VBA's "Out of stack space", error 28, trappable as in VBA. */
 	readonly deep = (): never => {
 		this.d--;
-		throw new VbaAbort('limit', `${new VbaRuntimeError(28).description} (call depth limit)`);
+		throw new VbaRuntimeError(28);
 	};
 
 	private poll(): void {

@@ -25,10 +25,10 @@ describe('LimitInstrumenter', () => {
 		expect(r.services.guard.d).toBe(0);
 	});
 
-	it('stops deep recursion with a limit abort', () => {
+	it('stops deep recursion with error 28 (Out of stack space)', () => {
 		const r = runIr(recursive, { limits: { ...DEFAULT_EXEC_LIMITS, maxCallDepth: 20 } });
 		expect(r.call(10)).toBe(0);
-		expect(() => r.call(100)).toThrow(VbaAbort);
+		expect(() => r.call(100)).toThrow(expect.objectContaining({ number: 28 }));
 	});
 
 	it('counts loop iterations and stops an endless loop', () => {

@@ -98,6 +98,10 @@ export class AssignmentLowerer {
 			case 'call':
 				return [this.property(target.target, inv.group, inv.site, value, set)];
 			case 'member': {
+				const tb = this.L.ctx.bound.binding(target.target);
+				if (tb?.kind === 'dynamic') {
+					return [this.dynamic(tb, this.L.calls.args.late(target.args).values, value)];
+				}
 				const object = this.object(target.target);
 				const { values } = this.L.calls.args.late(target.args);
 				return [exprStmt(this.L.settle(rtCall(set ? 'mset' : 'mlet', object, lit(inv.name), values, value)))];

@@ -1,6 +1,6 @@
 // Enforces the one-way layering of docs/architecture.md: each layer may import only from itself,
 // the layers below it and vba-interpreter; tests and test support are exempt. Also rejects import
-// cycles between source files, and any import of the interpreter itself.
+// run-time import cycles between source files (type-only imports are erased), and any import of the interpreter itself.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,11 +34,12 @@ const layerOf = (file: string): string => {
 	return rel.length === 1 ? '' : (rel[0] as string);
 };
 
-function imports(file: string): string[] {
+/** Module specifiers a file imports; `runtime` leaves out `import type` (erased, so no cycle). */
+function imports(file: string, runtime = false): string[] {
 	const text = readFileSync(file, 'utf8');
-	return [...text.matchAll(/^(?:import|export)[^'"]*from\s+'([^']+)'/gm)].map(
-		(m) => m[1] as string,
-	);
+	return [...text.matchAll(/^(?:import|export)(\s+type)?[^'"]*from\s+'([^']+)'/gm)]
+		.filter((m) => !runtime || m[1] === undefined)
+		.map((m) => m[2] as string);
 }
 
 const resolveLocal = (from: string, spec: string): string => `${resolve(dirname(from), spec)}.ts`;
@@ -73,7 +74,7 @@ describe('layering', () => {
 		const graph = new Map(
 			files.map((f) => [
 				f,
-				imports(f)
+				imports(f, true)
 					.filter((s) => s.startsWith('.'))
 					.map((s) => resolveLocal(f, s)),
 			]),
