@@ -51,7 +51,7 @@ export class MiscTranslator {
 				return calls.invoke(inv.group, 'call', receiver, args);
 			}
 			case 'library':
-				return calls.libraryCall(inv.entry.name, inv.site, s.args);
+				return calls.libraries.call(inv.entry.name, inv.site, s.args, s);
 			case 'declare':
 				return call(id(this.ctx.valueName(inv.symbol.name)), calls.args.written(s.args));
 			default:

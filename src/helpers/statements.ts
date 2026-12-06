@@ -3,6 +3,7 @@
 // code cannot type: `v(i)` on a Variant (an array element or an object's default member),
 // `obj = v` through a default member, and `For Each` over anything enumerable.
 import { VbaRuntimeError, midAssign, noMember, toStr } from 'vba-interpreter/runtime';
+import { isUnsafeMember } from '../bridge/names';
 import { arrayStore } from './array-store';
 import { session } from './session';
 import { fromValue, toValue, type Variant } from './values';
@@ -31,11 +32,19 @@ export function RSet(target: string, value: Variant): string {
 	return text.length >= target.length ? text.slice(0, target.length) : text.padStart(target.length);
 }
 
-/** Finds a member of an object by VBA's case-insensitive name. */
+/**
+ * Finds a member of an object by VBA's case-insensitive name: one the object or its class has,
+ * never one of JavaScript's own (`constructor`, `__proto__`, what every object or function has).
+ */
 function find(target: object, names: readonly string[]): string | undefined {
-	for (let o: object | null = target; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
+	for (
+		let o: object | null = target;
+		o && o !== Object.prototype && o !== Function.prototype;
+		o = Object.getPrototypeOf(o)
+	) {
 		const own = Object.getOwnPropertyNames(o);
 		for (const name of names) {
+			if (isUnsafeMember(name)) return undefined;
 			const found = own.find((n) => n.toLowerCase() === name.toLowerCase());
 			if (found !== undefined) return found;
 		}
@@ -76,6 +85,27 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 	const m = (target as Record<string, unknown>)[found];
 	if (typeof m === 'function') return m.apply(target, args);
 	return args.length === 0 ? m : vbIndex(m, ...args);
+}
+
+/**
+ * `obj.constructor` and the other names of JavaScript's own machinery (see `UNSAFE_MEMBERS`):
+ * read only when the object has such a member of its own making, error 438 otherwise.
+ */
+export function vbMember(target: Variant, name: string): Variant {
+	if (typeof target !== 'object' || target === null) return noMember(name);
+	return (target as Record<string, unknown>)[own(target, name)] as Variant;
+}
+
+/** Stores into a member named like JavaScript's own machinery (see {@link vbMember}). */
+export function vbSetMember(target: Variant, name: string, value: Variant): void {
+	if (typeof target !== 'object' || target === null) noMember(name);
+	(target as Record<string, unknown>)[own(target as object, name)] = value;
+}
+
+/** `name` when `target` itself has it as an own data property, else error 438. */
+function own(target: object, name: string): string {
+	const d = Object.getOwnPropertyDescriptor(target, name);
+	return d !== undefined && 'value' in d && name !== '__proto__' ? name : noMember(name);
 }
 
 /** `obj = value` on an object variable: Let through its default member (`Value`). */

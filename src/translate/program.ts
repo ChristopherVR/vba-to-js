@@ -125,6 +125,7 @@ export function translateModules(
 	});
 	const facts = new ProgramFacts(project.bound);
 	const used = new Set<string>();
+	const usedTypes = new Set<string>();
 	const modules = project.modules.map((module): TranslatedModule => {
 		const imports = new ImportSet(
 			resolved.helpersImport,
@@ -151,6 +152,7 @@ export function translateModules(
 			type: imports.type('VbObject'),
 		}));
 		for (const name of imports.helperNames()) used.add(name);
+		for (const name of imports.helperTypeNames()) usedTypes.add(name);
 		const head = [...imports.declarations(), ...aliases];
 		const statements: Stmt[] = head.length > 0 ? [...head, { kind: 'blank' }, ...body] : body;
 		const fileName = `${module.name}.ts`;
@@ -163,7 +165,7 @@ export function translateModules(
 			diagnostics: bag.items,
 		};
 	});
-	const support = resolved.standalone ? standaloneHelpers(used) : [];
+	const support = resolved.standalone ? standaloneHelpers(used, usedTypes) : [];
 	return {
 		modules,
 		support,

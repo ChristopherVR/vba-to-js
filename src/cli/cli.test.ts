@@ -72,7 +72,10 @@ describe('runCli', () => {
 		expect(r.code).toBe(0);
 		expect(readFileSync(join(out, 'Sums.ts'), 'utf8')).toContain("from './vba-helpers.js'");
 		expect(readFileSync(join(out, 'vba-helpers.js'), 'utf8')).not.toMatch(/^import /m);
-		expect(readFileSync(join(out, 'vba-helpers.d.ts'), 'utf8')).toContain('IntDiv');
+		// The declarations cover what the project imports, not the whole library.
+		const dts = readFileSync(join(out, 'vba-helpers.d.ts'), 'utf8');
+		expect(dts).toMatch(/export \{[^}]*\bLong\b/);
+		expect(dts).not.toContain('function IntDiv');
 		expect(readFileSync(join(out, 'Counter.ts'), 'utf8')).toContain('export class Counter');
 		expect(readFileSync(join(out, 'Sums.ts'), 'utf8')).toContain('export function Add');
 		const back = await run('reverse', out, '--out', join(out, 'vba'));

@@ -1,9 +1,10 @@
 // The helpers a translated project uses, as files that sit next to it: `vba-helpers.js`, the
 // part of `vba-to-js/helpers` (with the VBA runtime it wraps) that the project imports, and
-// `vba-helpers.d.ts`, the declarations of the whole library. Neither imports anything, so the
+// `vba-helpers.d.ts`, the declarations of that same part. Neither imports anything, so the
 // project runs in any ES2022 engine with nothing installed.
 import { HELPERS_DTS, HELPERS_JS } from './helpers-bundle.generated';
-import { shake } from './shake';
+import { exportedNames, shake } from './shake';
+import { shakeDeclarations } from './shake-dts';
 
 /** A file written next to translated modules. */
 export interface SupportFile {
@@ -50,17 +51,26 @@ const FILE_HELPERS: ReadonlySet<string> = new Set([
 /** Included for a project that uses files: what a host gives it a file system with. */
 const PLATFORM = ['browserPlatform', 'MemoryFileSystem'];
 
+/** Whether `vba-to-js/helpers` exports a value named `name` (the translator checks before use). */
+export const isHelper = (name: string): boolean => exportedNames(HELPERS_JS).has(name);
+
 /**
- * `vba-helpers.js` with just `names` (exported names of the helpers) and `configureHelpers` (and,
- * when a file helper is among them, `browserPlatform` and `MemoryFileSystem`), and the
- * declarations of the whole library.
+ * `vba-helpers.js` with just `names` (values the helpers export) and `configureHelpers` (and,
+ * when a file helper is among them, `browserPlatform` and `MemoryFileSystem`), and
+ * `vba-helpers.d.ts` declaring those and `types` (the type aliases the project imports).
  */
-export function standaloneHelpers(names: Iterable<string>): SupportFile[] {
+export function standaloneHelpers(
+	names: Iterable<string>,
+	types: Iterable<string> = [],
+): SupportFile[] {
 	const used = [...names];
 	const files = used.some((n) => FILE_HELPERS.has(n)) ? PLATFORM : [];
-	const wanted = [...ALWAYS, ...files, ...used];
+	const values = [...ALWAYS, ...files, ...used].filter(isHelper);
 	return [
-		{ fileName: `${STANDALONE_HELPERS}.js`, code: NOTICE + shake(HELPERS_JS, wanted) },
-		{ fileName: `${STANDALONE_HELPERS}.d.ts`, code: NOTICE + HELPERS_DTS },
+		{ fileName: `${STANDALONE_HELPERS}.js`, code: NOTICE + shake(HELPERS_JS, values) },
+		{
+			fileName: `${STANDALONE_HELPERS}.d.ts`,
+			code: NOTICE + shakeDeclarations(HELPERS_DTS, [...values, ...types]),
+		},
 	];
 }

@@ -71,3 +71,16 @@ describe('module names', () => {
 		expect(r.diagnostics.map((d) => d.code)).toEqual(['name']);
 	});
 });
+
+describe('late-bound members written as VBA', () => {
+	it('gates the member names the helpers carry as strings', () => {
+		const r = reverse(
+			"import { vbCall, vbMember, vbSetMember } from './vba-helpers.js';\nexport function Main(o: VbObject) {\n\tvbCall(o, 'x\\r\\nShell 1');\n\tDebug.Print(vbMember(o, 'constructor'));\n\tvbSetMember(o, 'a b', 2);\n}\n",
+		);
+		const code = r.modules[0]?.code ?? '';
+		expect(code).not.toMatch(/^\s*Shell/m);
+		expect(code).toContain('Debug.Print o.constructor');
+		expect(code).toContain('o.[a b] = 2');
+		expect(r.diagnostics.map((d) => d.code)).toEqual(['name']);
+	});
+});

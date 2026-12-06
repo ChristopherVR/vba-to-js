@@ -100,7 +100,7 @@ export class AssignTranslator {
 				stmt(call(this.x.helper('vbLetDefault'), [this.x.expr(target), this.x.expr(s.value)]), s),
 			];
 		}
-		return [stmt(assign(this.x.expr(target), this.storedValue(s, t)), s)];
+		return [stmt(store(this.x.expr(target), this.storedValue(s, t), this.x), s)];
 	}
 
 	/** `a(i) = v`, `obj.Item(i) = v`, `Prop(i) = v`. */
@@ -176,4 +176,17 @@ export class AssignTranslator {
 		}
 		return [stmt(assign(target, call(this.x.helper(s.kind), [target, this.x.expr(s.value)])), s)];
 	}
+}
+
+/**
+ * `target = value`, or `vbSetMember(obj, 'name', value)` when the target is a member read through
+ * `vbMember` (a name of JavaScript's own machinery), which cannot be assigned to.
+ */
+function store(target: Expr, value: Expr, x: { helper(name: string): Expr }): Expr {
+	const guarded =
+		target.kind === 'call' &&
+		target.callee.kind === 'id' &&
+		/^(?:vba_)?vbMember$/.test(target.callee.name) &&
+		target.args.length === 2;
+	return guarded ? call(x.helper('vbSetMember'), [...target.args, value]) : assign(target, value);
 }

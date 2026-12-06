@@ -65,7 +65,7 @@ const RULES: Readonly<Record<string, LayerRule>> = {
 	browser: { layers: [], packages: /^vba-interpreter\/browser$/ },
 	node: { layers: [], packages: /^vba-interpreter\/node$/ },
 	// Standalone output: the bundles generated at build time and the tree-shaker over them.
-	standalone: { layers: [], packages: /^acorn$/ },
+	standalone: { layers: [], packages: /^(?:acorn|@babel\/parser|@babel\/types)$/ },
 	// The readable translator: VBA to TypeScript and back, and the helpers its output imports.
 	bridge: { layers: [], packages: NONE },
 	helpers: { layers: ['bridge', 'browser'], packages: /^vba-interpreter\/(?:runtime|semantic)$/ },

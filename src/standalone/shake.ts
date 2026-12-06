@@ -80,6 +80,19 @@ function exportsOf(program: Program): Map<string, string> {
 	return out;
 }
 
+const exportCache = new Map<string, ReadonlySet<string>>();
+
+/** The names an import-free module exports (computed once per module text). */
+export function exportedNames(source: string): ReadonlySet<string> {
+	let names = exportCache.get(source);
+	if (!names) {
+		const program = parse(source, { ecmaVersion: 'latest', sourceType: 'module' });
+		names = new Set(exportsOf(program).keys());
+		exportCache.set(source, names);
+	}
+	return names;
+}
+
 /**
  * The part of `source` that `wanted` exports need, as an ES module exporting just those names.
  * Throws for a name the module does not export.

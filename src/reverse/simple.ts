@@ -96,6 +96,17 @@ export class SimpleWriter {
 				return [`Erase ${this.x.calls.args(args)}`];
 			case 'notTranslated':
 				return [args[0]?.type === 'StringLiteral' ? args[0].value : "' (not translated)"];
+			case 'vbCall':
+				return [
+					this.statementCall(
+						`${wrap(this.x.write(args[0] as B.Expression), PREC.atom)}.${this.x.calls.memberName(e, args[1])}`,
+						args.slice(2),
+					),
+				];
+			case 'vbSetMember':
+				return [
+					`${wrap(this.x.write(args[0] as B.Expression), PREC.atom)}.${this.x.calls.memberName(e, args[1])} = ${this.x.text(args[2] as B.Expression)}`,
+				];
 			case 'vbLetDefault':
 				return [
 					`${this.x.text(args[0] as B.Expression)} = ${this.x.text(args[1] as B.Expression)}`,

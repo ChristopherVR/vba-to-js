@@ -115,18 +115,18 @@ export class CallWriter {
 			return name === 'hookEvents' ? arg(2) : arg(0);
 		}
 		switch (name) {
-			case 'vbCall': {
-				const member =
-					args[1]?.type === 'StringLiteral' ? args[1].value : this.x.text(args[1] as B.Expression);
-				return this.applied(`${wrap(arg(0), PREC.atom)}.${member}`, args.slice(2));
-			}
+			case 'vbCall':
+				return this.applied(
+					`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`,
+					args.slice(2),
+				);
+			case 'vbMember':
+				return atom(`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`);
 			case 'vbIndex':
 			case 'refItem':
 				return atom(`${wrap(arg(0), PREC.atom)}(${this.args(args.slice(1))})`);
-			case 'refProp': {
-				const member = args[1]?.type === 'StringLiteral' ? args[1].value : '';
-				return atom(`${wrap(arg(0), PREC.atom)}.${member}`);
-			}
+			case 'refProp':
+				return atom(`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`);
 			case 'refTo': {
 				const get = args[0];
 				if (get?.type === 'ArrowFunctionExpression' && get.body.type !== 'BlockStatement')
@@ -147,6 +147,15 @@ export class CallWriter {
 			default:
 				return this.applied(LIBRARY_OF_TS[name] ?? name, args);
 		}
+	}
+
+	/** The member a late-bound helper names (a string literal), as a VBA member name. */
+	memberName(e: B.Node, arg: B.Node | undefined): string {
+		if (arg?.type !== 'StringLiteral') {
+			this.x.unsupported(e, 'The member name must be a string literal');
+			return '[_]';
+		}
+		return this.x.ctx.member(arg.value, arg);
 	}
 
 	/** `new Collection()`: `New Collection`. */

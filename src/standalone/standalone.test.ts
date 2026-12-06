@@ -22,6 +22,7 @@ import {
 import { OFFICE_HOST_GLOBALS, translateModules } from '../translate/index';
 import { standaloneHelpers } from './helpers';
 import { shake } from './shake';
+import { shakeDeclarations } from './shake-dts';
 
 /** One case in this many of those the translator passes. */
 const EVERY = 8;
@@ -116,7 +117,7 @@ async function writeTranslated(c: CorpusCase): Promise<string> {
 	return out;
 }
 
-describe.skipIf(!corpusAvailable)('standalone output', () => {
+describe('the tree-shakers', () => {
 	it('tree-shakes to the names asked for and what they reach', () => {
 		const source =
 			'const TABLE = new Map();\nfunction add(k) { TABLE.set(k, k); }\nfor (const k of [1]) TABLE.set(k, 0);\n' +
@@ -139,6 +140,21 @@ describe.skipIf(!corpusAvailable)('standalone output', () => {
 		expect(exported(['Len', 'FileLen'])).toMatch(/MemoryFileSystem/);
 	});
 
+	it('shakes declarations to the same export list', () => {
+		const source =
+			'/** A. */\ntype A = number;\ninterface B { a: A }\ntype C = string;\n' +
+			'export declare function f(b: B): A;\nexport declare function g(): C;\nexport type { A, C };\n';
+		const shaken = shakeDeclarations(source, ['f', 'A', 'missing']);
+		expect(shaken).toContain('/** A. */\ntype A = number;');
+		expect(shaken).toContain('interface B');
+		expect(shaken).toContain('declare function f(b: B): A;');
+		expect(shaken).not.toContain('function g');
+		expect(shaken).not.toContain('type C');
+		expect(shaken).toContain('export { A, f };');
+	});
+});
+
+describe.skipIf(!corpusAvailable)('standalone output', () => {
 	it(
 		'translated and compiled programs run in a Worker with nothing installed',
 		{ timeout: 600_000 },

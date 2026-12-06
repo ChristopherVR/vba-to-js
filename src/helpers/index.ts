@@ -63,4 +63,15 @@ export {
 export { Erl, Error$, ErrorText } from './errors';
 export { VbEvent, hookEvents } from './events';
 export { dateLit } from './dates';
-export { LSet, MidSet, RSet, each, popReturn, vbCall, vbIndex, vbLetDefault } from './statements';
+export {
+	LSet,
+	MidSet,
+	RSet,
+	each,
+	popReturn,
+	vbCall,
+	vbIndex,
+	vbLetDefault,
+	vbMember,
+	vbSetMember,
+} from './statements';

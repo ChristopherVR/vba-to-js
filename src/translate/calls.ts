@@ -8,25 +8,21 @@ import type {
 	MemberAccess,
 	NewExpression,
 } from 'vba-interpreter/lang';
-import {
-	LIBRARY_FUNCTIONS,
-	type Binding,
-	type BoundProcedure,
-	type CallSite,
-	type PropertyGroup,
-	type StaticType,
-} from 'vba-interpreter/semantic';
-import { libraryTsName } from '../bridge/names';
+import type { Binding, BoundProcedure, PropertyGroup, StaticType } from 'vba-interpreter/semantic';
+import { isUnsafeMember } from '../bridge/names';
 import { call, id, member, str, type Expr } from '../ts/ast';
 import { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
+import { LibraryCalls } from './library-calls';
 import { accessorForm } from './members';
 
 export class CallTranslator {
 	readonly args: ArgumentTranslator;
+	readonly libraries: LibraryCalls;
 
 	constructor(private readonly x: ExpressionTranslator) {
 		this.args = new ArgumentTranslator(x);
+		this.libraries = new LibraryCalls(x, this.args);
 	}
 
 	private get ctx() {
@@ -87,7 +83,7 @@ export class CallTranslator {
 			case 'procedure':
 				return this.invoke(b.group, 'get', this.receiver(b.group, b.receiver, null), []);
 			case 'libraryFunction':
-				return this.library(b.entry.name, []);
+				return this.libraries.value(b.entry.name, e);
 			case 'declare':
 				return call(id(this.ctx.valueName(b.symbol.name)), []);
 			default:
@@ -95,9 +91,14 @@ export class CallTranslator {
 		}
 	}
 
-	/** A library function call with translated arguments. */
-	library(name: string, args: Expr[]): Expr {
-		return call(this.x.helper(libraryTsName(name)), args);
+	/**
+	 * A member of an object known only at run time: `obj.Name`, or `vbMember(obj, 'constructor')`
+	 * for a name of JavaScript's own machinery, which the helper refuses (error 438).
+	 */
+	objectMember(object: Expr, name: string): Expr {
+		return isUnsafeMember(name)
+			? call(this.x.helper('vbMember'), [object, str(name)])
+			: member(object, name);
 	}
 
 	/** `obj.member`, `Module.member`, `.member` in a With block, `obj!key`. */
@@ -107,7 +108,7 @@ export class CallTranslator {
 		if (e.kind === 'DictionaryAccess') {
 			return call(this.x.helper('vbIndex'), [object ?? id('undefined'), str(e.key.name)]);
 		}
-		if (!b) return member(object ?? id('undefined'), e.member.name);
+		if (!b) return this.objectMember(object ?? id('undefined'), e.member.name);
 		switch (b.kind) {
 			case 'procedure':
 				return this.invoke(b.group, 'get', this.receiver(b.group, b.receiver, object), []);
@@ -116,9 +117,9 @@ export class CallTranslator {
 			case 'errMember':
 				return member(this.x.helper('Err'), canonicalErr(b.name));
 			case 'libraryFunction':
-				return this.library(b.entry.name, []);
+				return this.libraries.value(b.entry.name, e);
 			case 'member':
-				return member(object ?? id('undefined'), this.ctx.facts.memberName(b.name));
+				return this.objectMember(object ?? id('undefined'), this.ctx.facts.memberName(b.name));
 			case 'variable':
 				if (b.symbol.scope === 'instance' && object) {
 					return member(object, this.ctx.valueName(b.symbol.name));
@@ -161,7 +162,7 @@ export class CallTranslator {
 				return this.invoke(inv.group, 'get', target, this.args.forSite(inv.site, proc, e.args));
 			}
 			case 'library':
-				return this.libraryCall(inv.entry.name, inv.site, e.args);
+				return this.libraries.call(inv.entry.name, inv.site, e.args, e);
 			case 'index':
 				return this.index(this.x.expr(e.target), e.args);
 			case 'declare':
@@ -174,19 +175,6 @@ export class CallTranslator {
 			default:
 				return this.dynamicIndex(e);
 		}
-	}
-
-	/** A library call: the written arguments, or the matched ones when some are named. */
-	libraryCall(name: string, site: CallSite, written: readonly Argument[]): Expr {
-		if (name === 'Array') return call(this.x.helper('ArrayOf'), this.args.written(written));
-		const args = written.some((a) => a.name !== null)
-			? this.args.libraryPositional(site)
-			: this.args.written(written);
-		const entry = LIBRARY_FUNCTIONS.find((f) => f.name === name);
-		if (this.ctx.compareText && entry?.convention === 'compare') {
-			return call(member(this.x.helper('Text'), libraryTsName(name)), args);
-		}
-		return call(this.x.helper(libraryTsName(name)), args);
 	}
 
 	/** `a(i, j)` on an array the binder knows: `a[i][j]`. */
@@ -223,7 +211,8 @@ export class CallTranslator {
 	 */
 	private lateCall(object: Expr, name: string, e: CallOrIndex): Expr {
 		const canonical = this.ctx.facts.memberName(name);
-		if (this.fromHost(e.target)) return call(member(object, canonical), this.args.written(e.args));
+		if (this.fromHost(e.target))
+			return call(this.objectMember(object, canonical), this.args.written(e.args));
 		return call(this.x.helper('vbCall'), [object, str(canonical), ...this.args.written(e.args)]);
 	}
 

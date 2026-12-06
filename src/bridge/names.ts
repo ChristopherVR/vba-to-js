@@ -48,6 +48,37 @@ export const CONVERSION_OF_TYPE: Readonly<Record<string, string>> = {
 	String: 'CStr',
 };
 
+/**
+ * Member names that reach JavaScript's own machinery rather than a member a VBA object has
+ * (`o.constructor.constructor` is `Function`). Translated code reads and writes them only through
+ * the `vbMember` and `vbSetMember` helpers, which refuse them with error 438. Compared without case.
+ */
+export const UNSAFE_MEMBERS: ReadonlySet<string> = new Set(
+	[
+		'constructor',
+		'__proto__',
+		'prototype',
+		'__defineGetter__',
+		'__defineSetter__',
+		'__lookupGetter__',
+		'__lookupSetter__',
+		'apply',
+		'bind',
+		'call',
+		'caller',
+		'arguments',
+		'hasOwnProperty',
+		'isPrototypeOf',
+		'propertyIsEnumerable',
+		'toLocaleString',
+		'toString',
+		'valueOf',
+	].map((n) => n.toLowerCase()),
+);
+
+/** Whether a member name must go through the guarded helpers (see {@link UNSAFE_MEMBERS}). */
+export const isUnsafeMember = (name: string): boolean => UNSAFE_MEMBERS.has(name.toLowerCase());
+
 /** The implicit conversion the translator writes for a store into a type (`asLong`). */
 export const implicitConversion = (type: string): string => `as${type}`;
 

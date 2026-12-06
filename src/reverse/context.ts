@@ -2,7 +2,7 @@
 // diagnostics, the output, the comment cursor, what the imports name, and the variables in scope
 // with their VBA types.
 import type * as B from '@babel/types';
-import { vbaIdentifier } from '../bridge/names';
+import { vbaIdentifier, vbaMember } from '../bridge/names';
 import { vbaNameProblem } from '../bridge/vba-names';
 import type { DiagnosticBag } from '../front/diagnostics';
 import { CommentCursor } from './comments';
@@ -69,6 +69,14 @@ export class ModuleContext {
 		if (problem !== null)
 			this.bag.error('name', `${JSON.stringify(name)} is ${problem}`, spanOf(node));
 		return vbaIdentifier(name);
+	}
+
+	/** The same for a member name after a dot (`obj.[a b]`, `obj.End`). */
+	member(name: string, node: { loc?: B.SourceLocation | null }): string {
+		const problem = vbaNameProblem(name);
+		if (problem !== null)
+			this.bag.error('name', `${JSON.stringify(name)} is ${problem}`, spanOf(node));
+		return vbaMember(name);
 	}
 
 	/** Reports a construct written as VBA that behaves differently in a corner. */

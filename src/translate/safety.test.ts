@@ -107,3 +107,46 @@ describe('names in the output', () => {
 		for (const m of r.modules) expect(m.code).not.toContain('data:');
 	});
 });
+
+describe('members of objects known at run time', () => {
+	it('reads and writes names of JavaScript machinery only through the guarded helpers', () => {
+		const code = inert(
+			'Sub Main()\r\n    Dim o As Object, v\r\n    Set o = Application\r\n    v = Application.constructor.constructor("return 2")\r\n    o.[__proto__].x = 1\r\n    o.prototype = 2\r\n    CallIt o.constructor\r\nEnd Sub\r\nSub CallIt(f)\r\nEnd Sub\r\n',
+		);
+		expect(code).toContain(
+			"vbMember(vbMember(host.Application, 'constructor'), 'constructor')('return 2')",
+		);
+		expect(code).toContain("vbMember(o, '__proto__').x = 1;");
+		expect(code).toContain("vbSetMember(o, 'prototype', 2);");
+		expect(code).toContain("CallIt(vbMember(o, 'constructor'));");
+		expect(code).not.toMatch(/\.(?:constructor|__proto__|prototype)\b/);
+	});
+});
+
+describe('library functions the helpers do not have', () => {
+	it('reports Dir and CurDir instead of failing or importing a missing name', () => {
+		const source =
+			'Sub Main()\r\n    Debug.Print Dir("*.txt"), Dir$(), CurDir, CurDir$("C")\r\nEnd Sub\r\n';
+		for (const helpers of ['standalone', 'import'] as const) {
+			const r = translateModules([{ name: 'M', kind: 'standard', source }], { helpers });
+			const code = r.modules[0]?.code ?? '';
+			expect(r.diagnostics.filter((d) => d.code === 'unsupported')).toHaveLength(4);
+			expect(code).toContain('notTranslated(\'Dir("*.txt")\')');
+			expect(code).not.toMatch(/import \{[^}]*\b(?:Dir|CurDir)\b/);
+		}
+	});
+
+	it('writes declarations for just what the project imports', () => {
+		const r = translateModules([
+			{
+				name: 'M',
+				kind: 'standard',
+				source: 'Function F(s As String) As Long\r\n    F = Len(s)\r\nEnd Function\r\n',
+			},
+		]);
+		const dts = r.support.find((f) => f.fileName === 'vba-helpers.d.ts')?.code ?? '';
+		expect(dts).toMatch(/export \{[^}]*\bLen\b/);
+		expect(dts).toMatch(/export \{[^}]*\bLong\b/);
+		expect(dts).not.toMatch(/\bdeclare function Mid\b/);
+	});
+});

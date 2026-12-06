@@ -36,6 +36,11 @@ export class ImportSet {
 		return [...this.helpers.keys()];
 	}
 
+	/** The helpers type aliases the module uses. */
+	helperTypeNames(): string[] {
+		return [...this.helperTypes];
+	}
+
 	/** A helpers type alias (`Long`, `Ref`); returns its name. */
 	type(name: string): string {
 		this.helperTypes.add(name);
