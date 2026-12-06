@@ -18,7 +18,7 @@ const tryHero = withBase(`/playground${shareHash(hero.source, 'Main')}`);
 const jobs = [
 	{
 		title: 'Translate: keep it as TypeScript',
-		text: 'The translator turns VBA into TypeScript a person can read, review and maintain, keeping the VBA names and types. The output is plain TypeScript: it can carry the few helpers it uses, so it runs in any JavaScript engine with no package. The reverse direction takes it back to VBA.',
+		text: 'The translator turns VBA into TypeScript a person can read, review and maintain, keeping the VBA names and types. The output is plain TypeScript: it comes with vba-helpers.js, just the few helpers it uses, so it runs in any JavaScript engine with nothing installed. The reverse direction takes it back to VBA.',
 		points: [
 			'Readable output, not a runtime trace',
 			'Helpers for Len, Format, Err, Collection and the rest',
@@ -29,7 +29,7 @@ const jobs = [
 	},
 	{
 		title: 'Compile: run VBA fast',
-		text: 'compileProgram turns modules into JavaScript functions, audits the code and loads it in a sandbox, then runs macros against your own objects. Loops and recursion run several times faster than interpreting the same macro.',
+		text: 'compileProgram turns modules into JavaScript functions, audits the code and loads it in a sandbox, then runs macros against your own objects; compileToModule writes the same program as one module that carries its runtime. Loops and recursion run several times faster than interpreting the same macro.',
 		points: [
 			'Behaves like VBA: a conformance corpus captured from Excel passes',
 			'Step, time and call-depth checks compiled into the code',
@@ -72,7 +72,7 @@ const path = [
 				<p class="home-lead">
 					vba-to-js translates Visual Basic for Applications to readable TypeScript you can keep,
 					and back again, and compiles VBA macros to fast, sandboxed JavaScript that runs against
-					your own objects. Translated code is plain TypeScript with no runtime dependency.
+					your own objects. The output is plain JavaScript or TypeScript with no runtime dependency.
 				</p>
 				<div class="home-actions">
 					<a class="home-button primary" :href="withBase('/guide/translate')">Translate a module</a>

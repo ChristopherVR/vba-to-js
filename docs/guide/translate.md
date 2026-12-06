@@ -35,11 +35,26 @@ What happened:
 4. `Currency` and `Double` became type aliases of `number`, and the store into a `Currency`
    result goes through `asCurrency`, because VBA rounds there and JavaScript would not.
 5. `Round`, `Format` and `Debug.Print` come from the [helpers](./helpers), which do what VBA's
-   library does: `Round` rounds half to even, `Format` follows VBA's format codes.
+   library does: `Round` rounds half to even, `Format` follows VBA's format codes. The module
+   imports them from `./vba-helpers.js`, which the result's `support` holds: just the helpers the
+   module uses, and a `.d.ts` for them.
 
 Where the types allow it the translator uses plain JavaScript operators; a Variant operand goes
 through a helper (`vbAdd`, `vbEq`, `Concat`) so that `"1" + 2` behaves as VBA defines it. The
 page [How VBA becomes TypeScript](./translation) shows every construct.
+
+## Run the translation
+
+Write the modules and the support files into one folder and the project runs as it is, in Node,
+Deno, Bun, a browser or a Worker, with nothing installed. `configureHelpers`, exported by
+`vba-helpers.js`, sets where `Debug.Print` writes, the dialogs and the regional settings:
+
+<<< @/examples/run-translated.ts
+
+<<< @/examples/run-translated.output.txt [output]
+
+A project that would rather share one copy of the helpers sets `helpers: 'import'`: its modules
+then import `vba-to-js/helpers`, and the project depends on the vba-to-js package.
 
 ## A whole project
 
@@ -76,15 +91,16 @@ error.
 
 `translateModule(input, options)` and `translateModules(inputs, options)` accept:
 
-| Option           | Default               | What it does                                                                                                                       |
-| ---------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `helpersImport`  | `'vba-to-js/helpers'` | The module the helpers are imported from.                                                                                          |
-| `hostImport`     | `'./host'`            | The module that exports `host`, the object that stands for Excel, Word or PowerPoint ([host objects](./translation#host-objects)). |
-| `hostGlobals`    | `OFFICE_HOST_GLOBALS` | The names read from `host` (`Application`, `Range`, `Worksheets`, ...).                                                            |
-| `naming`         | `'keep'`              | `'camelCase'` lower-cases the first letter of procedures, variables and parameters. Only `'keep'` translates back to the same VBA. |
-| `overflowChecks` | `false`               | Store whole-number arithmetic through `CLng` and `CInt`, so an overflow raises error 6 as in VBA.                                  |
-| `sourceMap`      | `true`                | Produce the source map.                                                                                                            |
-| `constants`      | none                  | `#Const` values for conditional compilation.                                                                                       |
+| Option           | Default                                   | What it does                                                                                                                       |
+| ---------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `helpers`        | `'standalone'`                            | `'standalone'` writes `vba-helpers.js` into `support`; `'import'` imports `vba-to-js/helpers` instead.                             |
+| `helpersImport`  | `'./vba-helpers.js'`                      | The module the helpers are imported from (`'vba-to-js/helpers'` in import mode); giving one implies `helpers: 'import'`.           |
+| `hostImport`     | `'./host.js'` (`'./host'` in import mode) | The module that exports `host`, the object that stands for Excel, Word or PowerPoint ([host objects](./translation#host-objects)). |
+| `hostGlobals`    | `OFFICE_HOST_GLOBALS`                     | The names read from `host` (`Application`, `Range`, `Worksheets`, ...).                                                            |
+| `naming`         | `'keep'`                                  | `'camelCase'` lower-cases the first letter of procedures, variables and parameters. Only `'keep'` translates back to the same VBA. |
+| `overflowChecks` | `false`                                   | Store whole-number arithmetic through `CLng` and `CInt`, so an overflow raises error 6 as in VBA.                                  |
+| `sourceMap`      | `true`                                    | Produce the source map.                                                                                                            |
+| `constants`      | none                                      | `#Const` values for conditional compilation.                                                                                       |
 
 ## Next
 

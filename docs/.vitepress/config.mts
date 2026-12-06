@@ -58,6 +58,7 @@ const guide: DefaultTheme.SidebarItem[] = [
 			{ text: 'The helpers', link: '/guide/helpers' },
 			{ text: 'Back to VBA', link: '/guide/reverse' },
 			{ text: 'The command line', link: '/guide/cli' },
+			{ text: 'Translation reference', link: '/translation' },
 		],
 	},
 	{

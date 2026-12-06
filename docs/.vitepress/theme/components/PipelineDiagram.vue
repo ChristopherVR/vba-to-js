@@ -30,7 +30,10 @@ import { withBase } from 'vitepress';
 					</li>
 					<li class="flow-box flow-out">
 						<strong>Plain TypeScript, no package</strong>
-						<span>The few helpers it uses (Format, Err, arrays) can be written into the file</span>
+						<span
+							>vba-helpers.js, just the helpers it uses (Format, Err, arrays), written beside
+							it</span
+						>
 						<a :href="withBase('/api/helpers/')"><code>vba-to-js/helpers</code></a>
 					</li>
 					<li class="flow-box">
@@ -53,7 +56,7 @@ import { withBase } from 'vitepress';
 					</li>
 					<li class="flow-box flow-out">
 						<strong>Run</strong>
-						<span>Against your objects, inside its limits</span>
+						<span>Against your objects, inside its limits; or one standalone program.js</span>
 						<a :href="withBase('/guide/getting-started')"><code>compileProgram</code></a>
 					</li>
 				</ol>

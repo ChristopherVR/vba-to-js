@@ -1,3 +1,8 @@
+---
+title: Translation reference
+description: The TypeScript each VBA construct becomes, the subset the reverse translator reads, what does not translate and why, and how close the round trip comes.
+---
+
 # Translation: VBA to TypeScript and back
 
 `vba-to-js/translate` writes VBA modules as TypeScript a person could have written;

@@ -1,19 +1,26 @@
 ---
 title: The command line
-description: Translate exported VBA modules to TypeScript, and TypeScript back to VBA, from a terminal.
+description: Translate exported VBA modules to TypeScript and back, or compile them to a standalone program, from a terminal.
 ---
 
 # The command line
 
-The package installs a `vba-to-js` command that runs the translator and the reverse translator on
-files and folders. Export the modules from the VBA editor (right-click a module, **Export File**),
-then:
+The package installs a `vba-to-js` command that runs the translator, the reverse translator and
+the compiler on files and folders. Export the modules from the VBA editor (right-click a module,
+**Export File**), then:
 
 ```sh
 npx vba-to-js translate Module1.bas                 # one module, printed
-npx vba-to-js translate exported/ --out src/macros  # a folder, one .ts per module
+npx vba-to-js translate exported/ --out src/macros  # a folder: one .ts per module, vba-helpers.js
 npx vba-to-js reverse src/macros --out vba/         # back to .bas and .cls files
+npx vba-to-js compile exported/ --out build/        # build/program.js, a standalone program
 ```
+
+`translate --out` writes `vba-helpers.js` and `vba-helpers.d.ts` next to the modules, so the
+folder runs with nothing installed ([run the translation](./translate#run-the-translation));
+`--import-helpers` imports `vba-to-js/helpers` instead. A module printed to standard output
+imports the package, since there is no folder to put the helpers in. `compile` writes the
+program [`compileToModule`](./running#a-standalone-program) produces.
 
 A folder is read as one project, so calls, types and ByRef arguments across its modules are known
 (as with [`translateModules`](./translate#a-whole-project)). Folders are searched recursively for

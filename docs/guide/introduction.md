@@ -19,7 +19,9 @@ on what a macro means and how it behaves.
 
 VBA in, readable TypeScript out, keeping the VBA names and types. The parts of VBA that
 JavaScript does not have, such as `Format`, `Err`, ByRef arguments and arrays with any lower
-bound, come from a small helpers library (`vba-to-js/helpers`). The reverse translator takes
+bound, come from a small helpers library, written next to the translation as `vba-helpers.js`
+(just the helpers it uses), so the project runs in any JavaScript engine with nothing installed.
+The reverse translator takes
 the TypeScript, or hand-written TypeScript in a documented subset, back to VBA.
 
 - **Readable.** Comments, names and the shape of each procedure are kept; plain JavaScript
@@ -44,8 +46,10 @@ than interpreting the same macro ([measured](./choosing)).
 - **Sandboxed.** The generated text is parsed and audited before it is loaded, and it can reach
   nothing but the runtime object it is given: not `globalThis`, `eval`, `fetch` or a prototype.
 
-`compileToSource(options)` stops before running and gives you the JavaScript text, for a "view
-generated code" feature or to inspect what the compiler did.
+`compileToModule(options)` writes the program as one ES module that carries the runtime it
+needs, to run anywhere with nothing installed. `compileToSource(options)` stops before running
+and gives you the JavaScript text, for a "view generated code" feature or to inspect what the
+compiler did.
 
 ## What it does not do
 

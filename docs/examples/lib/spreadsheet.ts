@@ -1,11 +1,11 @@
 // A miniature spreadsheet object model for the "Writing a host object model" guide: a workbook of
 // sheets, `Range` and `Cells` with `Value` as the default member, a `Worksheets` collection that
 // `For Each` can walk, and unqualified `Range("A1")` through the global object.
+import { scalar } from 'vba-interpreter/runtime';
 import {
 	EMPTY,
 	VbaRuntimeError,
 	hostClass,
-	scalar,
 	toLng,
 	toStr,
 	vLng,
@@ -13,7 +13,7 @@ import {
 	vStr,
 	type Value,
 	type VbaObject,
-} from 'vba-interpreter/runtime';
+} from 'vba-to-js/host';
 
 export interface Sheet {
 	readonly name: string;

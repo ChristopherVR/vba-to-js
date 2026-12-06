@@ -1,9 +1,9 @@
-import { toStr } from 'vba-interpreter/runtime';
-import { compileProgram } from 'vba-to-js';
+import { compileProgram } from 'vba-to-js/compile';
+import { toStr } from 'vba-to-js/host';
 import { createBook, makeGlobals } from './lib/spreadsheet';
 
-// The host object model of the vba-interpreter guide (a small spreadsheet) works unchanged: the
-// compiled program calls the same VbaObject protocol.
+// A small spreadsheet object model (lib/spreadsheet.ts): sheets, Range and Cells with Value as
+// the default member, and a Worksheets collection For Each can walk.
 const book = createBook(['Data']);
 const output: string[] = [];
 const program = compileProgram({

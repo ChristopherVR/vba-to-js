@@ -1,9 +1,10 @@
 // Builds, serves or previews the documentation site (docs/, VitePress):
 //   node scripts/docs.mjs build | dev | preview [vitepress options, e.g. --port 8293]
-// Before VitePress starts it generates what comes from the code:
+// Before VitePress starts it generates what comes from the code (after the standalone runtime
+// sources, scripts/build-standalone.mjs):
 // - docs/api/: the API reference, by TypeDoc from the TSDoc of every subpath in package.json
 //   `exports` (scripts/docs-entries.mjs);
-// - docs/_generated/: the conformance known-failures list.
+// - docs/_generated/: the known-failures lists of the suites and the CLI's help text.
 // Both are git-ignored. The docs tooling is its own package (docs/package.json, TypeDoc needs a
 // TypeScript the library does not use); it is installed here when missing. Every tool runs as
 // plain JavaScript under Node, so NODE_OPTIONS (for example --no-experimental-strip-types) does
@@ -36,6 +37,9 @@ const bin = (path) => join(docs, 'node_modules', path);
 if (!existsSync(bin('vitepress/package.json'))) run('bun', ['install', '--frozen-lockfile']);
 
 if (command !== 'preview') {
+	// The standalone runtime sources are generated (and git-ignored); the compiler and the
+	// translator import them, and so do the site's examples and playground.
+	run(process.execPath, [join(root, 'scripts/build-standalone.mjs')]);
 	const entries = publicEntries();
 	// Each entry names its section with an `@module` tag; without one TypeDoc would name it by
 	// its file path and the sidebar would lose it.

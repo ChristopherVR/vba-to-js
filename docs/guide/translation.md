@@ -7,7 +7,9 @@ description: Modules, classes, types, error handling, ByRef arguments and host o
 
 Each example on this page is a VBA module and the TypeScript the translator writes for it today
 (switch between them with the tabs). They are the translator's own test files (the `__golden__`
-folder of `src/translate`), so the page cannot drift from what the code does.
+folder of `src/translate`), so the page cannot drift from what the code does. They use the
+default, standalone output, so they import `./vba-helpers.js`, the helpers file written next to
+them.
 
 ## Modules, procedures and loops
 
@@ -106,5 +108,8 @@ something different today, with the reason; the list comes from the suite, which
 it:
 
 <!--@include: ../_generated/translate-known.md-->
+
+For the type mapping, every statement form and what does not translate and why, in one page,
+see the [translation reference](../translation).
 
 Next: [the helpers](./helpers) translated code imports.

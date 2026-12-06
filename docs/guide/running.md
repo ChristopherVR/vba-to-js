@@ -25,10 +25,8 @@ objects, results and errors.
 
 Host objects implement the `VbaObject` protocol, usually through `hostClass`: a name, members
 with getters, setters and methods, an optional default member and an enumerator for
-`For Each`. They come from the shared runtime, `vba-interpreter/runtime` (add `vba-interpreter`
-to your dependencies to import it), so the same objects also work with the interpreter. This
-example uses a small spreadsheet
-([how it is written](https://christophervr.github.io/vba-interpreter/guide/host-objects#a-worked-example-a-small-spreadsheet)):
+`For Each`. They come from `vba-to-js/host`, with the value functions (`vStr`, `toStr`, `EMPTY`)
+and the types of a program and its results. This example uses a small spreadsheet:
 
 <<< @/examples/host-objects.ts
 
@@ -63,5 +61,19 @@ procedure cannot run because its module has a compile error), `runtime` (an untr
 <<< @/examples/vba/errors.output.txt [what it prints]
 
 </div>
+
+## A standalone program
+
+`compileToModule(options)` writes the compiled program as one ES module (`program.js`) that
+imports nothing: it carries the part of the runtime it uses, and exports `createProgram` with
+the same host API as `vba-to-js/host`. Ship it to a browser, a Worker or a server and run it
+there without vba-to-js installed. The compiler reads the names of the host objects from
+`globals`; `createProgram` takes the objects the run uses:
+
+<<< @/examples/compile-to-module.ts
+
+<<< @/examples/compile-to-module.output.txt [output]
+
+The [command line](./cli) does the same with `vba-to-js compile`.
 
 Next: [the generated code](./generated-code).

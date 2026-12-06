@@ -1,5 +1,4 @@
-import type { VbaRunResult } from 'vba-interpreter';
-import { vLng } from 'vba-interpreter/runtime';
+import { vLng, type VbaRunResult } from 'vba-to-js/host';
 import { compileProgram } from 'vba-to-js';
 
 const source = [

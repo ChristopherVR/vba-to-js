@@ -4,8 +4,10 @@
 [![CI](https://github.com/ChristopherVR/vba-to-js/actions/workflows/ci.yml/badge.svg)](https://github.com/ChristopherVR/vba-to-js/actions/workflows/ci.yml)
 [![Docs](https://github.com/ChristopherVR/vba-to-js/actions/workflows/docs.yml/badge.svg)](https://christophervr.github.io/vba-to-js/)
 
-Turn VBA into JavaScript: translate macros to readable TypeScript you can keep, or compile them
-and run them fast in a sandbox.
+Turn VBA into JavaScript: translate macros to readable TypeScript you can keep (and back to VBA),
+or compile them and run them fast in a sandbox. The output is plain JavaScript or TypeScript with
+no runtime dependency: a translation comes with the few helpers it uses, and a compiled module
+carries the runtime it needs.
 
 **[Documentation](https://christophervr.github.io/vba-to-js/)** | [Translate a module](https://christophervr.github.io/vba-to-js/guide/translate) | [Compile a macro](https://christophervr.github.io/vba-to-js/guide/getting-started) |
 [Playground](https://christophervr.github.io/vba-to-js/playground) | [API reference](https://christophervr.github.io/vba-to-js/api/)
@@ -45,12 +47,14 @@ const result = translateModule({
 console.log(result.fileName);
 console.log(result.code);
 console.log(`${result.diagnostics.length} diagnostics`);
+// Written next to the module, so it runs with nothing installed.
+console.log(result.support.map((file) => file.fileName));
 ```
 
-It prints the TypeScript:
+It prints the TypeScript, then the two support files to write next to it:
 
 ```ts
-import { type Currency, type Double, asCurrency, Debug, Format, Round } from 'vba-to-js/helpers';
+import { type Currency, type Double, asCurrency, Debug, Format, Round } from './vba-helpers.js';
 
 // @vba Option Explicit
 
@@ -65,6 +69,10 @@ export function Report() {
 	Debug.Print('Price: ', Format(p, '0.00'));
 }
 ```
+
+`vba-helpers.js` holds just the helpers the module uses (`Round`, `Format`, `Debug` here), so the
+translated project runs in Node, Deno, Bun or a browser with nothing installed. With
+`helpers: 'import'` the modules import `vba-to-js/helpers` instead.
 
 ## Compile and run a macro
 
@@ -99,14 +107,26 @@ program.dispose();
 
 It prints `completed ["Fib(25) = 75025 "]`.
 
+`compileToModule` writes the same program as one ES module that imports nothing, and
+`vba-to-js/host` has `hostClass` and the value functions for the objects a macro talks to
+([running compiled programs](https://christophervr.github.io/vba-to-js/guide/running)).
+
+## From the command line
+
+```sh
+npx vba-to-js translate macros/ --out ts/    # one .ts per module, plus vba-helpers.js
+npx vba-to-js reverse ts/ --out vba/         # back to .bas and .cls
+npx vba-to-js compile macros/ --out build/   # build/program.js, standalone
+```
+
 ## What you get
 
-| Job                     | API                                       | What it is for                                                                                                                  |
-| ----------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Translate to TypeScript | `translateModule` (`vba-to-js/translate`) | Readable TypeScript that keeps the VBA names, comments and types; it can carry the helpers it uses, so it runs with no package. |
-| Compile and run         | `compileProgram` (`vba-to-js/compile`)    | Runs a macro at once, several times faster than interpreting it on loops and recursion.                                         |
-| See the generated code  | `compileToSource`                         | The JavaScript, diagnostics and procedure list, without running anything.                                                       |
-| Back to VBA             | `reverseModule` (`vba-to-js/reverse`)     | Translated or hand-written TypeScript back to `.bas` and `.cls` modules, and a `vba-to-js` command for folders.                 |
+| Job                        | API                                       | What it is for                                                                                                         |
+| -------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Translate to TypeScript    | `translateModule` (`vba-to-js/translate`) | Readable TypeScript that keeps the VBA names, comments and types, with a `vba-helpers.js` of just the helpers it uses. |
+| Compile and run            | `compileProgram` (`vba-to-js/compile`)    | Runs a macro at once, several times faster than interpreting it on loops and recursion.                                |
+| Write a standalone program | `compileToModule`                         | One ES module that runs the macros anywhere, with the runtime inside.                                                  |
+| Back to VBA                | `reverseModule` (`vba-to-js/reverse`)     | Translated or hand-written TypeScript back to `.bas` and `.cls` modules, and a `vba-to-js` command for folders.        |
 
 - **VBA's rules, checked against Excel.** vba-to-js is built on the same parser and VBA rules as
   [vba-interpreter](https://github.com/ChristopherVR/vba-interpreter), so both behave alike, and

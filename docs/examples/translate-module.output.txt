@@ -1,5 +1,5 @@
 Pricing.ts
-import { type Currency, type Double, asCurrency, Debug, Format, Round } from 'vba-to-js/helpers';
+import { type Currency, type Double, asCurrency, Debug, Format, Round } from './vba-helpers.js';
 
 // @vba Option Explicit
 
@@ -15,3 +15,4 @@ export function Report() {
 }
 
 0 diagnostics
+["vba-helpers.js","vba-helpers.d.ts"]

@@ -22,3 +22,5 @@ const result = translateModule({
 console.log(result.fileName);
 console.log(result.code);
 console.log(`${result.diagnostics.length} diagnostics`);
+// Written next to the module, so it runs with nothing installed.
+console.log(result.support.map((file) => file.fileName));
