@@ -12,6 +12,7 @@ import type {
 } from 'vba-interpreter/semantic';
 import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import { libraryKey } from '../../abi/library-key';
+import { interfaceMember as qualified } from '../../abi/interface-member';
 import { array, call, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import { ME } from '../context';
@@ -138,7 +139,7 @@ export class CallLowerer {
 			return [a?.expression ? this.L.value(a.expression) : rt('MISSING')];
 		});
 		const fn = use === 'statement' ? 'mcall' : 'mget';
-		return variant(this.L.settle(rtCall(fn, object, lit(proc.name), array(values))));
+		return variant(this.L.settle(rtCall(fn, object, lit(qualified(proc.module.name, proc.name)), array(values))));
 	}
 
 	private library(entry: LibraryFunction, site: CallSite, target: Expression): Lowered {
@@ -234,7 +235,8 @@ export class CallLowerer {
 		if (!object) return this.dynamic(target, args, use);
 		const { values, named } = this.args.late(args, true);
 		const fn = use === 'statement' ? 'mcall' : 'mget';
-		const callExpr = named ? rtCall(fn, object, lit(name), values, named) : rtCall(fn, object, lit(name), values);
+		const key = lit(this.L.memberName(target, name));
+		const callExpr = named ? rtCall(fn, object, key, values, named) : rtCall(fn, object, key, values);
 		return variant(b?.kind === 'errMember' ? callExpr : this.L.settle(callExpr));
 	}
 

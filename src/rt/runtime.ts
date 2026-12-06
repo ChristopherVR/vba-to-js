@@ -186,6 +186,12 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		mset: o.mset,
 		idx: (v: Parameters<ObjectAccess['idx']>[0], args: Parameters<ObjectAccess['idx']>[1]) =>
 			o.idx(v, args, st.ix),
+		/** `v(args)` passed ByRef: the element itself when `v` holds an array, else a copy. */
+		idxRef: (v: Value, args: readonly Value[]) => {
+			if (v.vt === 8192) return st.elemRef(v.v, args.map(st.ix));
+			const r = o.idx(v, args, st.ix);
+			return isP(r) ? r.then(st.tmp) : st.tmp(r);
+		},
 		idxLet: (
 			v: Parameters<ObjectAccess['idxLet']>[0],
 			args: Parameters<ObjectAccess['idxLet']>[1],
@@ -239,6 +245,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		eventSlot: () => new EventSlot(),
 		handlers: (entries: readonly unknown[]) => handlerMap(s.adapter, entries),
 		each: (v: ConstructorParameters<typeof ForEachCursor>[0]) => new ForEachCursor(v),
+		eachBroken: () => ForEachCursor.broken(),
 		forCont: (counter: Value, end: Value, step: Value) =>
 			forContinues(ops.cmp, counter, end, ops.cmp(step, ZERO, 2) ?? 0),
 		midSet: strs.midSet,

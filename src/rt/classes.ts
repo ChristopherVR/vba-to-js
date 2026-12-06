@@ -3,6 +3,7 @@
 // are just unknown members); each instance is a `ClassInstance` implementing the host object
 // protocol, so host code, CallByName and late-bound generated code all reach it the same way.
 // A document module is a single instance whose unknown members fall through to its host object.
+import { splitInterfaceMember } from '../abi/interface-member';
 import {
 	EventHub,
 	placeArgs,
@@ -65,16 +66,18 @@ export class CompiledClass {
 		table.set(key, m);
 	}
 
+	/** A member by name; `Interface.Member` reaches that interface's implementation. */
 	lookup(name: string): ClassMember | undefined {
-		const key = (name === '' ? (this.options.defaultMember ?? '') : name).toLowerCase();
+		const { iface, member } = splitInterfaceMember(name);
+		const key = (member === '' ? (this.options.defaultMember ?? '') : member).toLowerCase();
 		if (key === '') return undefined;
-		const own = this.members.get(key);
-		if (own) return own;
-		for (const iface of this.options.implementsList ?? []) {
-			const m = this.interfaceMembers.get(`${iface.toLowerCase()}_${key}`);
-			if (m) return m;
+		if (iface === null || iface.toLowerCase() === this.options.name.toLowerCase()) {
+			return this.members.get(key);
 		}
-		return undefined;
+		const implemented = (this.options.implementsList ?? []).some(
+			(i) => i.toLowerCase() === iface.toLowerCase(),
+		);
+		return implemented ? this.interfaceMembers.get(`${iface.toLowerCase()}_${key}`) : undefined;
 	}
 
 	/** `New Class`: fields, then Class_Initialize. */

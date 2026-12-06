@@ -86,6 +86,7 @@ export const RT_MEMBER_LIST = [
 	'mlet',
 	'mset',
 	'idx',
+	'idxRef',
 	'idxLet',
 	'dv',
 	'isP',
@@ -143,6 +144,7 @@ export const RT_MEMBER_LIST = [
 	'handlers',
 	// loops
 	'each',
+	'eachBroken',
 	'forCont',
 	// late-bound names
 	'global',
@@ -175,6 +177,7 @@ export const RT_MEMBERS: ReadonlySet<string> = new Set(RT_MEMBER_LIST);
  */
 export const VALUE_PROPERTIES: ReadonlySet<string> = new Set([
 	'v',
+	'broken',
 	'vt',
 	's',
 	'value',

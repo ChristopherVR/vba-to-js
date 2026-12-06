@@ -13,9 +13,22 @@ import { isP, objectOf } from './objects';
 export class ForEachCursor {
 	/** The current element, valid after `next()` answered true. */
 	cur: Value = { vt: 0 };
+	/**
+	 * A loop whose start failed under On Error Resume Next: Office resumes in the body once, without
+	 * assigning the element, and the loop ends at its Next. `broken()` builds one.
+	 */
+	broken = false;
 	private index = 0;
 	private iterator: Iterator<Value> | AsyncIterator<Value> | undefined;
 	private readonly array: VbaArray | undefined;
+
+	/** The cursor a failed For Each start leaves behind: one pass of the body, then the end. */
+	static broken(): ForEachCursor {
+		const c = new ForEachCursor(new VbaArray(12, [{ lo: 0, hi: 0 }]));
+		c.close();
+		c.broken = true;
+		return c;
+	}
 
 	constructor(source: Value | VbaArray) {
 		if (source instanceof VbaArray) this.array = source;
@@ -27,6 +40,8 @@ export class ForEachCursor {
 					? (items as AsyncIterable<Value>)[Symbol.asyncIterator]()
 					: (items as Iterable<Value>)[Symbol.iterator]();
 		} else throw new VbaRuntimeError(source.vt === 0 ? 424 : 13);
+		// For Each over an unallocated dynamic array: "For loop not initialized".
+		if (this.array?.rank === 0) throw new VbaRuntimeError(92);
 		if (this.array) this.array.locked++;
 	}
 

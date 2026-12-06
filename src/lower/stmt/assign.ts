@@ -4,6 +4,7 @@
 import type { AssignmentStatement, Expression } from 'vba-interpreter/lang';
 import type { Binding, BoundProcedure, CallSite, PropertyGroup } from 'vba-interpreter/semantic';
 import { isVariant } from 'vba-interpreter/semantic';
+import { interfaceMember as qualified } from '../../abi/interface-member';
 import { array, arrow, call, exprStmt, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
@@ -105,7 +106,7 @@ export class AssignmentLowerer {
 				}
 				const object = this.object(target.target);
 				const { values } = this.L.calls.args.late(target.args);
-				return [exprStmt(this.L.settle(rtCall(set ? 'mset' : 'mlet', object, lit(inv.name), values, value)))];
+				return [exprStmt(this.L.settle(rtCall(set ? 'mset' : 'mlet', object, lit(this.L.memberName(target.target, inv.name)), values, value)))];
 			}
 			case 'dynamic': {
 				const b = this.L.ctx.bound.binding(target.target);
@@ -128,7 +129,7 @@ export class AssignmentLowerer {
 			case 'member':
 			case 'errMember': {
 				const object = b.kind === 'errMember' ? rt('errObj') : this.L.exprs.names.object(target);
-				const store = rtCall(set ? 'mset' : 'mlet', object, lit(b.name), array([]), value);
+				const store = rtCall(set ? 'mset' : 'mlet', object, lit(this.L.memberName(target, b.name)), array([]), value);
 				return [exprStmt(b.kind === 'errMember' ? store : this.L.settle(store))];
 			}
 			default:
@@ -158,6 +159,17 @@ export class AssignmentLowerer {
 	private property(target: Expression, group: PropertyGroup, site: CallSite, value: JsExpr, set: boolean): JsStmt {
 		const proc = set ? group.set : group.let;
 		if (!proc) throw new LowerError(`${group.name} has no Property ${set ? 'Set' : 'Let'}`, target.span);
+		if (target.kind === 'MemberAccess' && this.L.ctx.program.analysis.interfaces.has(proc.module)) {
+			// Through an interface the object's class decides the code: a late Let/Set of the
+			// interface-qualified member.
+			const values = proc.params.slice(0, -1).map((_, i) => {
+				const a = site.params[i];
+				return a?.expression ? this.L.value(a.expression) : rt('MISSING');
+			});
+			const name = lit(qualified(proc.module.name, proc.name));
+			const store = rtCall(set ? 'mset' : 'mlet', this.object(target), name, array(values), value);
+			return exprStmt(this.L.settle(store));
+		}
 		const id = this.L.ctx.program.procs.get(proc);
 		if (!id) throw new LowerError(`No code for ${proc.qualifiedName}`, target.span);
 		const args = this.L.calls.args.native(proc, site).slice(0, proc.params.length - 1);

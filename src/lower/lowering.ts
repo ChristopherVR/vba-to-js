@@ -5,6 +5,7 @@ import type { Expression } from 'vba-interpreter/lang';
 import type { StaticType } from 'vba-interpreter/semantic';
 import { assign, awaitExpr, cond, rt, rtCall, seq } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
+import { interfaceMember as qualified } from '../abi/interface-member';
 import { Coercer } from './coerce';
 import type { ProcContext } from './context';
 import { CallLowerer } from './expr/calls';
@@ -31,6 +32,20 @@ export class Lowering {
 	}
 
 	/** An expression as a runtime Value. */
+	/**
+	 * The name a late member access uses: qualified with the interface (`IShape.Area`) when the
+	 * object is declared as a class that other classes implement, so the call reaches the
+	 * object's implementation of that interface rather than its own public members.
+	 */
+	memberName(target: Expression, name: string): string {
+		if (target.kind !== 'MemberAccess' || !target.object) return name;
+		const t = this.typeOf(target.object);
+		if (t.kind !== 'object' || t.classModule === null) return name;
+		const module = this.ctx.bound.module(t.classModule);
+		if (!module || !this.ctx.program.analysis.interfaces.has(module)) return name;
+		return qualified(module.name, name);
+	}
+
 	/** A ParamArray argument: an omitted slot (`F(1, , 3)`) passes Missing. */
 	restValue(e: Expression | null): JsExpr {
 		return e ? this.value(e) : rt('MISSING');

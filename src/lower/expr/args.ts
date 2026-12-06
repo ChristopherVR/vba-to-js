@@ -51,8 +51,14 @@ export class ArgumentLowerer {
 				return rtCall('fieldRef', prop(names.object(e), 'v'), lit(b.field.name));
 			}
 		}
-		if (e.kind === 'CallOrIndex' && this.L.ctx.bound.invocation(e)?.kind === 'index') {
-			return rtCall('elemRef', this.L.calls.arrayOf(e.target), this.indices(e.args));
+		if (e.kind === 'CallOrIndex') {
+			const inv = this.L.ctx.bound.invocation(e);
+			if (inv?.kind === 'index') return rtCall('elemRef', this.L.calls.arrayOf(e.target), this.indices(e.args));
+			// `v(i)` on a Variant: its element when it holds an array (decided at run time).
+			if (inv?.kind === 'dynamic' && this.L.ctx.bound.binding(e.target)?.kind !== 'dynamic') {
+				const values = this.late(e.args).values;
+				return this.L.settle(rtCall('idxRef', this.L.value(e.target), values));
+			}
 		}
 		return rtCall('tmp', this.L.coerce.toValue(this.L.expr(e)));
 	}

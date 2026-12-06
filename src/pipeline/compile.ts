@@ -9,7 +9,7 @@ import {
 	type VbaProgramDiagnostic,
 	type VbaProgramOptions,
 } from 'vba-interpreter/exec';
-import { listProcedures, type VbaDiagnostic } from 'vba-interpreter/lang';
+import { listProcedures } from 'vba-interpreter/lang';
 import { toVbaError } from 'vba-interpreter/runtime';
 import { bindProgram, type BoundProgram } from 'vba-interpreter/semantic';
 import { JsEmitter } from '../emit/emitter';
@@ -60,7 +60,7 @@ function procedures(bound: BoundProgram): VbaProcedure[] {
 function lower(options: CompileOptions): { bound: BoundProgram; lowered: LoweredProgram; diagnostics: VbaProgramDiagnostic[] } {
 	const bound = bind(options);
 	const diagnostics: VbaProgramDiagnostic[] = bound.diagnostics.map((d) => ({
-		code: d.code as VbaDiagnostic['code'],
+		code: d.code,
 		message: d.message,
 		severity: d.severity,
 		span: d.span,
@@ -69,7 +69,7 @@ function lower(options: CompileOptions): { bound: BoundProgram; lowered: Lowered
 	const lowered = new Compiler({ lineInfo: options.lineInfo ?? true }).compile(bound);
 	for (const d of lowered.diagnostics) {
 		diagnostics.push({
-			code: 'compile' as VbaDiagnostic['code'],
+			code: 'compile',
 			message: d.message,
 			severity: 'error',
 			span: d.span ?? NO_SPAN,
@@ -110,15 +110,16 @@ export function compileProgram(options: CompileOptions): VbaProgram {
 	const locate = (): { module: string; line: number } | undefined => lines[services.guard.ln];
 	const procs = procedures(bound);
 	if (!diagnostics.some((d) => d.severity === 'error')) {
-		const source = new JsEmitter().emitProgram(lowered.program, header(options));
 		try {
+			// The emitter refuses any name outside its allow-lists (EmitError): reported, never run.
+			const source = new JsEmitter().emitProgram(lowered.program, header(options));
 			services.guard.begin();
 			new SandboxLoader().load(source, createFacade(services));
 		} catch (e) {
 			const err = toVbaError(e);
 			const at = locate();
 			diagnostics.push({
-				code: 'compile' as VbaDiagnostic['code'],
+				code: 'compile',
 				message: `Module initialisation failed: ${'description' in err ? err.description : err.message}`,
 				severity: 'error',
 				span: at ? { start: { offset: 0, line: at.line, column: 1 }, end: { offset: 0, line: at.line, column: 1 } } : NO_SPAN,

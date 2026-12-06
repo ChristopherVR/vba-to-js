@@ -39,7 +39,7 @@ export class NameLowerer {
 				return this.udtField(e, b.field);
 			case 'member':
 				return valueOf(
-					this.L.settle(rtCall('mget', this.object(e), lit(b.name), array([]))),
+					this.L.settle(rtCall('mget', this.object(e), lit(this.L.memberName(e, b.name)), array([]))),
 				);
 			case 'errMember':
 				return valueOf(rtCall('mget', rt('errObj'), lit(b.name), array([])));
