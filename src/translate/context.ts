@@ -54,6 +54,23 @@ export class ModuleContext {
 		return tsIdentifier(n);
 	}
 
+	private names: ReadonlySet<string> | undefined;
+
+	/**
+	 * The lower-case TypeScript names the module declares (variables, constants, enums, types,
+	 * procedures), which a generated local must not take. Built once per module.
+	 */
+	get moduleNames(): ReadonlySet<string> {
+		if (this.names === undefined) {
+			const m = this.module;
+			const symbols = [...m.variables, ...m.consts, ...m.enums, ...m.udts].map((s) => s.name);
+			this.names = new Set(
+				[...symbols, ...m.groups.keys()].map((n) => this.valueName(n).toLowerCase()),
+			);
+		}
+		return this.names;
+	}
+
 	/** Whether a module or class belongs to another module than this one. */
 	isOther(module: string): boolean {
 		return module.toLowerCase() !== this.module.name.toLowerCase();
@@ -100,6 +117,7 @@ export class ProcedureContext {
 		for (
 			let i = 2;
 			this.used.has(name.toLowerCase()) ||
+			this.ctx.moduleNames.has(name.toLowerCase()) ||
 			name.toLowerCase() === this.ctx.module.name.toLowerCase();
 			i++
 		) {

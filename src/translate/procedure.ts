@@ -35,18 +35,9 @@ export class ProcedureTranslator {
 		this.proc = new ProcedureContext(ctx, bp);
 		this.x = new ExpressionTranslator(ctx, this.proc);
 		this.body = new BodyTranslator(this.x, this.proc);
-		const m = bp.module;
-		const names = [
-			...bp.params,
-			...bp.locals,
-			...bp.consts,
-			...m.variables,
-			...m.consts,
-			...m.enums,
-			...m.udts,
-		];
-		for (const n of [...names.map((s) => s.name), ...m.groups.keys()])
-			this.proc.used.add(ctx.valueName(n).toLowerCase());
+		// The module's names are shared (ModuleContext.moduleNames); only the procedure's own are added.
+		for (const s of [...bp.params, ...bp.locals, ...bp.consts])
+			this.proc.used.add(ctx.valueName(s.name).toLowerCase());
 	}
 
 	translate(): TranslatedProcedure {

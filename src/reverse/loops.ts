@@ -9,33 +9,7 @@ import type { LoopFrame } from './context';
 import type { StatementWriter } from './statements';
 import { PREC, binaryOut, unaryOut, wrap, type Out } from './syntax';
 import { VARIANT } from './types';
-
-/** Whether `node` mentions any of `names` as an identifier. */
-export function mentions(node: unknown, names: ReadonlySet<string>): boolean {
-	const stack: unknown[] = [node];
-	let budget = 1_000_000;
-	while (stack.length > 0 && budget-- > 0) {
-		const n = stack.pop();
-		if (!n || typeof n !== 'object') continue;
-		if (Array.isArray(n)) {
-			stack.push(...n);
-			continue;
-		}
-		const o = n as Record<string, unknown>;
-		if (o.type === 'Identifier' && names.has(o.name as string)) return true;
-		for (const [k, v] of Object.entries(o)) {
-			if (
-				k !== 'loc' &&
-				k !== 'leadingComments' &&
-				k !== 'trailingComments' &&
-				v &&
-				typeof v === 'object'
-			)
-				stack.push(v);
-		}
-	}
-	return false;
-}
+import { containsContinue, mentions } from './walk';
 
 const isNot = (e: B.Expression): e is B.UnaryExpression & { argument: B.Expression } =>
 	e.type === 'UnaryExpression' && e.operator === '!';
@@ -311,23 +285,4 @@ export class LoopWriter {
 		}
 		return `Exit ${frame.kind}`;
 	}
-}
-
-/** Whether a loop body has a `continue` for this loop (not a nested one). */
-function containsContinue(body: B.Statement): boolean {
-	let found = false;
-	const visit = (n: B.Node): void => {
-		if (found) return;
-		if (n.type === 'ContinueStatement' && !n.label) found = true;
-		if (/^(For|ForOf|ForIn|While|DoWhile)Statement$/.test(n.type) || n.type.includes('Function'))
-			return;
-		for (const v of Object.values(n)) {
-			if (Array.isArray(v))
-				v.forEach((c) => c && typeof c === 'object' && 'type' in c && visit(c as B.Node));
-			else if (v && typeof v === 'object' && 'type' in v && (v as { type: unknown }).type)
-				visit(v as B.Node);
-		}
-	};
-	visit(body);
-	return found;
 }
