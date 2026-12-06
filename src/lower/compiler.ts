@@ -42,15 +42,7 @@ export class Compiler {
 		const program = new ProgramContext(bound, this.options);
 		const modules = new ModuleCompiler(program);
 		const diagnostics: LowerDiagnostic[] = [];
-		const out: ProgramSections = {
-			types: [],
-			consts: [],
-			variables: [],
-			classes: [],
-			functions: [],
-			registrations: [],
-			init: [],
-		};
+		const out = emptySections();
 		for (const m of bound.modules) modules.declare(m);
 		const guard = (m: BoundModule, fn: () => void): void => {
 			try {
@@ -66,7 +58,24 @@ export class Compiler {
 		}
 		for (const [u, m] of new UdtOrder(bound).order())
 			guard(m, () => locate(u.declaration.span, () => out.types.push(this.udt(program, m, u))));
-		for (const m of bound.modules) guard(m, () => modules.emit(m, out));
+		// A module with compile errors (the binder's or the lowering's) is emitted as stubs that
+		// raise its error, so the rest of the program still runs.
+		const broken = new Set(diagnostics.map((d) => d.module));
+		for (const d of bound.diagnostics) if (d.severity === 'error') broken.add(d.module);
+		for (const m of bound.modules) {
+			if (!broken.has(m.name)) {
+				const own = emptySections();
+				try {
+					modules.emit(m, own);
+					mergeSections(out, own);
+					continue;
+				} catch (e) {
+					if (!(e instanceof LowerError)) throw e;
+					diagnostics.push({ module: m.name, message: e.message, span: e.span });
+				}
+			}
+			modules.emitBroken(m, out);
+		}
 		const body = [
 			constStmt(GUARD, rt('guard')),
 			...out.consts,
@@ -188,5 +197,23 @@ class UdtOrder {
 			if (t.kind === 'udt') this.visit(t.udt, depth + 1);
 		}
 		this.out.push([u, this.owner.get(u) as BoundModule]);
+	}
+}
+
+function emptySections(): ProgramSections {
+	return {
+		types: [],
+		consts: [],
+		variables: [],
+		classes: [],
+		functions: [],
+		registrations: [],
+		init: [],
+	};
+}
+
+function mergeSections(into: ProgramSections, from: ProgramSections): void {
+	for (const key of Object.keys(into) as (keyof ProgramSections)[]) {
+		(into[key] as unknown[]).push(...(from[key] as unknown[]));
 	}
 }

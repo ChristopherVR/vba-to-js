@@ -103,7 +103,7 @@ export class Lowering {
 		if (!this.ctx.isAsync) return rtCall('sy', e);
 		return seq(
 			assign(AWAIT_SLOT, e),
-			cond(rtCall('isP', AWAIT_SLOT), awaitExpr(call(prop(GUARD, 'wait'), AWAIT_SLOT)), AWAIT_SLOT),
+			cond(rtCall('isP', AWAIT_SLOT), awaitExpr(call(prop(GUARD, 'park'), AWAIT_SLOT)), AWAIT_SLOT),
 		);
 	}
 

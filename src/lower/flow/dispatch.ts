@@ -32,7 +32,7 @@ import {
 	ERL_AT_ERROR,
 	FAILED,
 	GOSUB,
-	GUARD,
+	RUN_GUARD,
 	HANDLER,
 	ON_ERROR,
 	PC,
@@ -204,7 +204,7 @@ export class ControlFlowLowerer {
 	private handler(): JsStmt[] {
 		const action = ACTION;
 		return [
-			exprStmt(assign(prop(GUARD, 'd'), DEPTH)),
+			exprStmt(assign(prop(RUN_GUARD, 'depth'), DEPTH)),
 			{ k: 'let', kind: 'const', id: action, init: rtCall('onError', ON_ERROR, CAUGHT) },
 			// Erl reports the line of this error, whatever lines the handler passes later.
 			exprStmt(assign(ERL_AT_ERROR, ERL)),

@@ -146,7 +146,7 @@ End If`);
 
 	it('halts at Stop', async () => {
 		const r = await runVba(main('Debug.Print "a"\nStop\nDebug.Print "b"'));
-		expect(r.result).toMatchObject({ ok: true, aborted: 'stop' });
+		expect(r.result).toMatchObject({ ok: true, status: 'stop' });
 		expect(r.output).toEqual(['a']);
 	});
 

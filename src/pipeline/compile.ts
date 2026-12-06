@@ -8,11 +8,13 @@ import {
 	type VbaProgram,
 	type VbaProgramDiagnostic,
 	type VbaProgramOptions,
+	type VbaStackFrame,
 } from 'vba-interpreter/exec';
 import { listProcedures } from 'vba-interpreter/lang';
 import { toVbaError } from 'vba-interpreter/runtime';
 import { bindProgram, type BoundProgram } from 'vba-interpreter/semantic';
 import { JsEmitter } from '../emit/emitter';
+import { CompileGate } from '../load/compile-gate';
 import { CompiledProgram } from '../load/program';
 import { SandboxLoader } from '../load/sandbox';
 import { Compiler, type LoweredProgram } from '../lower/compiler';
@@ -50,12 +52,13 @@ function bind(options: VbaProgramOptions): BoundProgram {
 	});
 }
 
-function procedures(bound: BoundProgram): VbaProcedure[] {
+function procedures(bound: BoundProgram, gate: CompileGate): VbaProcedure[] {
 	return bound.modules.flatMap((m) =>
 		listProcedures(m.ast, { moduleKind: m.kind, moduleName: m.name }).map((p) => ({
 			...p,
 			module: m.name,
 			moduleKind: m.kind,
+			canRun: gate.blockingByName(m.name, p.name) === null,
 		})),
 	);
 }
@@ -98,7 +101,8 @@ function header(options: VbaProgramOptions): string[] {
 export function compileToSource(options: CompileOptions): CompiledSource {
 	const { bound, lowered, diagnostics } = lower(options);
 	const source = new JsEmitter().emitProgram(lowered.program, header(options));
-	return { source, diagnostics, lines: lowered.lines, procedures: procedures(bound) };
+	const gate = new CompileGate(bound, diagnostics);
+	return { source, diagnostics, lines: lowered.lines, procedures: procedures(bound, gate) };
 }
 
 /** Compiles VBA modules into a runnable program (the shared executor contract). */
@@ -108,36 +112,56 @@ export function compileProgram(options: CompileOptions): VbaProgram {
 	const services = new RuntimeServices({
 		session: { ...options.session, limits },
 		limits,
+		cancel: {
+			signal: options.signal,
+			isCancelled: options.isCancelled,
+			yieldMillis: options.yieldMillis ?? 100,
+		},
 		...(options.globals ? { globals: options.globals } : {}),
 		...(options.globalObject ? { globalObject: options.globalObject } : {}),
 		...(options.documentObjects ? { documentObjects: options.documentObjects } : {}),
-		...(options.signal ? { signal: options.signal } : {}),
 	});
 	const lines = lowered.lines;
-	const locate = (): { module: string; line: number } | undefined => lines[services.guard.ln];
-	const procs = procedures(bound);
-	if (!diagnostics.some((d) => d.severity === 'error')) {
-		try {
-			// The emitter refuses any name outside its allow-lists (EmitError): reported, never run.
-			const source = new JsEmitter().emitProgram(lowered.program, header(options));
-			services.guard.begin();
-			new SandboxLoader().load(source, createFacade(services));
-		} catch (e) {
-			const err = toVbaError(e);
-			const at = locate();
-			diagnostics.push({
-				code: 'compile',
-				message: `Module initialisation failed: ${'description' in err ? err.description : err.message}`,
-				severity: 'error',
-				span: at
-					? {
-							start: { offset: 0, line: at.line, column: 1 },
-							end: { offset: 0, line: at.line, column: 1 },
-						}
-					: NO_SPAN,
-				module: at?.module ?? options.modules[0]?.name ?? '',
-			});
-		}
+	const locate = (): VbaStackFrame | undefined => {
+		const at = lines[services.guard.ln];
+		return at && { module: at.module, procedure: at.procedure, line: at.line, column: at.column };
+	};
+	// Modules with compile errors were emitted as stubs, so the program loads and every other
+	// procedure runs; only a failure of the whole text (emit, audit, initialisers) stops it all.
+	let loadError: VbaProgramDiagnostic | null = null;
+	try {
+		const source = new JsEmitter().emitProgram(lowered.program, header(options));
+		services.guard.begin();
+		new SandboxLoader().load(source, createFacade(services));
+	} catch (e) {
+		const err = toVbaError(e);
+		const at = locate();
+		loadError = {
+			code: 'compile',
+			message: `Module initialisation failed: ${'description' in err ? err.description : err.message}`,
+			severity: 'error',
+			span: at
+				? {
+						start: { offset: 0, line: at.line, column: at.column },
+						end: { offset: 0, line: at.line, column: at.column },
+					}
+				: NO_SPAN,
+			module: at?.module ?? options.modules[0]?.name ?? '',
+		};
+		diagnostics.push(loadError);
+	} finally {
+		services.guard.end();
 	}
-	return new CompiledProgram(services, diagnostics, procs, locate);
+	const gate = new CompileGate(bound, diagnostics);
+	for (const [name, d] of gate.moduleErrors()) services.compileErrors.set(name, d);
+	const blocking = (module: string, procedure: string): VbaProgramDiagnostic | null =>
+		loadError ?? gate.blockingByName(module, procedure);
+	return new CompiledProgram({
+		services,
+		diagnostics,
+		procedures: procedures(bound, gate).map((p) => (loadError ? { ...p, canRun: false } : p)),
+		locate,
+		blocking,
+		projectName: options.session?.projectName ?? 'VBAProject',
+	});
 }

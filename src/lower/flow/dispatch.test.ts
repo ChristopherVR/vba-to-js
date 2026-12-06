@@ -154,7 +154,7 @@ describe('ControlFlowLowerer', () => {
 			{ limits: { ...DEFAULT_EXEC_LIMITS, maxSteps: 1000 } },
 		);
 		expect(() => r.call()).toThrow(VbaAbort);
-		expect(r.services.guard.n).toBeGreaterThan(1000);
+		expect(r.services.guard.g.executed).toBeGreaterThan(1000);
 	});
 
 	it('reports Erl as the last line number passed', () => {

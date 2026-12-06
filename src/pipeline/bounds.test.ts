@@ -6,21 +6,21 @@ describe('execution bounds', () => {
 		const r = await runVba('Sub Main()\nDo\nLoop\nEnd Sub', 'Main', {
 			limits: { maxSteps: 100_000 },
 		});
-		expect(r.result).toMatchObject({ ok: false, aborted: 'limit' });
+		expect(r.result).toMatchObject({ ok: false, status: 'limit' });
 	});
 
 	it('stops an endless GoTo loop at maxSteps', async () => {
 		const r = await runVba('Sub Main()\nTop:\nGoTo Top\nEnd Sub', 'Main', {
 			limits: { maxSteps: 100_000 },
 		});
-		expect(r.result).toMatchObject({ ok: false, aborted: 'limit' });
+		expect(r.result).toMatchObject({ ok: false, status: 'limit' });
 	});
 
 	it('stops a long loop at maxMillis', async () => {
 		const src = 'Sub Main()\nDim i As Long\nDo\ni = (i + 1) Mod 1000\nLoop\nEnd Sub';
 		const t0 = Date.now();
 		const r = await runVba(src, 'Main', { limits: { maxSteps: 1e12, maxMillis: 50 } });
-		expect(r.result).toMatchObject({ ok: false, aborted: 'limit' });
+		expect(r.result).toMatchObject({ ok: false, status: 'limit' });
 		expect(Date.now() - t0).toBeLessThan(5_000);
 	});
 
@@ -66,7 +66,7 @@ End Sub`;
 			signal: abort.signal,
 			limits: { maxSteps: 1e12 },
 		});
-		expect(r.result).toMatchObject({ ok: false, aborted: 'cancel' });
+		expect(r.result).toMatchObject({ ok: false, status: 'cancel' });
 	});
 
 	it('refuses an allocation over the array limit', async () => {

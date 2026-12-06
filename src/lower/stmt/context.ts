@@ -19,6 +19,11 @@ export interface StatementScope {
 export function lineStmt(scope: StatementScope, s: Statement): JsStmt[] {
 	const ctx = scope.L.ctx;
 	if (!ctx.program.options.lineInfo) return [];
-	const n = ctx.program.line(ctx.module.name, s.span.start.line);
+	const n = ctx.program.line({
+		module: ctx.module.name,
+		procedure: ctx.procOrNull?.name ?? '',
+		line: s.span.start.line,
+		column: s.span.start.column,
+	});
 	return [exprStmt(assign(prop(GUARD, 'ln'), lit(n)))];
 }

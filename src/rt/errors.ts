@@ -1,6 +1,7 @@
 // The error model of generated code: `On Error` state per procedure activation (the runtime's own
 // transitions, so both executors trap identically), the `Err` object as a host object, and the
 // conversion of anything thrown into what `run` reports.
+import { isTrappable, VbaStop } from 'vba-interpreter/exec';
 import {
 	ErrObject,
 	hostClass,
@@ -22,13 +23,6 @@ import {
 	type VbaEnv,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
-
-/** A `Stop` statement: an abort (On Error cannot trap it) that keeps module state. */
-export class StopRequest extends VbaAbort {
-	constructor() {
-		super('end', 'Stop');
-	}
-}
 
 const opt = (v: Value | undefined): Value | undefined =>
 	v !== undefined && given(v) ? scalar(v) : undefined;
@@ -97,7 +91,7 @@ export class ErrorFlow {
 
 	/** What a trapped exception means here: `'next'`, `'handler'` or `'propagate'`. */
 	readonly onError = (state: OnErrorState, e: unknown): 'next' | 'handler' | 'propagate' =>
-		onError(state, this.err, e);
+		isTrappable(e) ? onError(state, this.err, e) : 'propagate';
 
 	/** `On Error GoTo label | Resume Next | GoTo 0`: sets the mode and clears Err. */
 	readonly onErrorSet = (
@@ -124,7 +118,7 @@ export class ErrorFlow {
 
 	/** `Stop`: there is no debugger, so the run halts here (never trapped). */
 	readonly stop = (): never => {
-		throw new StopRequest();
+		throw new VbaStop();
 	};
 
 	/**

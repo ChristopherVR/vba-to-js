@@ -3,8 +3,10 @@
 import { internal } from '../ir/build';
 
 export const RT = internal('$');
-/** The execution guard (`ExecGuard`): step and depth counters. */
+/** The program's run slot (`RunSlot`): the current run's guard, the line index, `park`. */
 export const GUARD = internal('$c');
+/** The current run's `LimitGuard`, read once on procedure entry. */
+export const RUN_GUARD = internal('$g');
 /** A procedure's call depth on entry, restored when a handler traps an error. */
 export const DEPTH = internal('$d');
 /** Scratch slot for conditional awaits. */

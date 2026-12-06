@@ -153,7 +153,7 @@ describe('host Promises and the run limits', () => {
 			globals: { Host: never() },
 			limits: { maxMillis: 100 },
 		});
-		expect(r.result).toMatchObject({ ok: false, aborted: 'limit' });
+		expect(r.result).toMatchObject({ ok: false, status: 'limit' });
 		expect(Date.now() - t0).toBeLessThan(2_000);
 	});
 
@@ -164,10 +164,10 @@ describe('host Promises and the run limits', () => {
 			globals: { Host: never() },
 			signal: ac.signal,
 		});
-		expect(r.result).toMatchObject({ ok: false, aborted: 'cancel' });
+		expect(r.result).toMatchObject({ ok: false, status: 'cancel' });
 	});
 
-	it('checks the signal on procedure entry', async () => {
+	it('stops a computing run soon after the signal aborts (at the next guard check)', async () => {
 		const ac = new AbortController();
 		const calls: string[] = [];
 		const host = hostClass({
@@ -183,16 +183,20 @@ describe('host Promises and the run limits', () => {
 			},
 		})({});
 		const src = `Sub Q()
-Debug.Print "entered"
+Do
+Loop
 End Sub
 Sub Main()
 Host.Now
 Q
 End Sub`;
-		const r = await runVba(src, 'Main', { globals: { Host: host }, signal: ac.signal });
+		const r = await runVba(src, 'Main', {
+			globals: { Host: host },
+			signal: ac.signal,
+			limits: { maxMillis: 10_000 },
+		});
 		expect(calls).toEqual(['abort']);
-		expect(r.result).toMatchObject({ ok: false, aborted: 'cancel' });
-		expect(r.output).toEqual([]);
+		expect(r.result).toMatchObject({ ok: false, status: 'cancel' });
 	});
 });
 

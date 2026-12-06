@@ -22,7 +22,7 @@ describe('LimitInstrumenter', () => {
 	it('restores the call depth on every return', () => {
 		const r = runIr(recursive);
 		expect(r.call(50)).toBe(0);
-		expect(r.services.guard.d).toBe(0);
+		expect(r.services.guard.g.depth).toBe(0);
 	});
 
 	it('stops deep recursion with error 28 (Out of stack space)', () => {
@@ -40,17 +40,16 @@ describe('LimitInstrumenter', () => {
 	});
 
 	it('stops at the time limit and on cancel', () => {
-		let t = 0;
 		const timed = runIr(
 			{ id: id('p_spin'), params: [], rest: null, async: false, body: [whileStmt(lit(true), [])] },
-			{ limits: { ...DEFAULT_EXEC_LIMITS, maxMillis: 50 }, now: () => (t += 1) },
+			{ limits: { ...DEFAULT_EXEC_LIMITS, maxMillis: 50 } },
 		);
 		expect(() => timed.call()).toThrow(/Time limit/);
 		const ac = new AbortController();
 		ac.abort();
 		const cancelled = runIr(
 			{ id: id('p_spin'), params: [], rest: null, async: false, body: [whileStmt(lit(true), [])] },
-			{ signal: ac.signal },
+			{ cancel: { signal: ac.signal } },
 		);
 		expect(() => cancelled.call()).toThrow(VbaAbort);
 	});

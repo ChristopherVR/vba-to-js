@@ -28,7 +28,10 @@ export interface EventSlotIds {
 /** One entry per statement: where an error raised there is reported. */
 export interface LineEntry {
 	readonly module: string;
+	/** The procedure the statement is in ('' at module level). */
+	readonly procedure: string;
 	readonly line: number;
+	readonly column: number;
 }
 
 export interface LowerOptions {
@@ -64,8 +67,8 @@ export class ProgramContext {
 	}
 
 	/** Records a statement position; returns its index for `$c.ln`. */
-	line(module: string, line: number): number {
-		this.lines.push({ module, line });
+	line(entry: LineEntry): number {
+		this.lines.push(entry);
 		return this.lines.length - 1;
 	}
 
@@ -98,6 +101,11 @@ export class ProcContext {
 		this.isAsync = procedure ? program.isAsync(procedure) : false;
 		const f = procedure?.facts;
 		this.flat = f ? f.hasGoTo || f.hasGoSub || f.hasOnGoTo || f.hasOnError || f.hasResume : false;
+	}
+
+	/** The procedure being lowered, or null at module level. */
+	get procOrNull(): BoundProcedure | null {
+		return this.procedure;
 	}
 
 	get proc(): BoundProcedure {

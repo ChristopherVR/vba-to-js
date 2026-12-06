@@ -1,28 +1,32 @@
-// Injects the execution bounds into lowered procedures: on entry the call depth is raised and
-// checked and a step is counted; every loop body (each back-edge, including the dispatch loop's
-// jumps) counts a step; every exit restores the depth. The checks themselves live in the
-// runtime's `ExecGuard`; the hot path here is an increment and a compare.
-import { assign, bin, exprStmt, ifStmt, method, prop, unary } from '../ir/build';
+// Injects the execution bounds into lowered procedures. On entry a procedure reads the current
+// run's guard (`const $g = $c.g`), enters a call level (error 28 past maxCallDepth) and counts a
+// step; every loop body (each back-edge, including the dispatch loop's jumps) counts a step; every
+// exit restores the depth. In an async procedure a step that asks to yield awaits `$c.park()`.
+// The checks themselves are the shared `LimitGuard`'s.
+import { assign, awaitExpr, bin, call, exprStmt, ifStmt, method, prop } from '../ir/build';
 import type { JsExpr, JsFunction, JsStmt } from '../ir/nodes';
-import { DEPTH, GUARD, RESULT } from './internal';
+import { DEPTH, GUARD, RESULT, RUN_GUARD } from './internal';
 
-/** `if (++$c.n >= $c.lim) $c.check();` */
-export function tickStmt(): JsStmt {
-	return ifStmt(bin('>=', unary('++', prop(GUARD, 'n')), prop(GUARD, 'lim')), [
-		exprStmt(method(GUARD, 'check')),
-	]);
+/** `$g.step();`, or in an async procedure `if ($g.step()) await $c.park();` */
+export function tickStmt(async: boolean): JsStmt {
+	const step = method(RUN_GUARD, 'step');
+	return async ? ifStmt(step, [exprStmt(awaitExpr(call(prop(GUARD, 'park'))))]) : exprStmt(step);
 }
 
 const restoreDepth = (): JsStmt =>
-	exprStmt(assign(prop(GUARD, 'd'), bin('-', DEPTH, { k: 'lit', value: 1 })));
+	exprStmt(assign(prop(RUN_GUARD, 'depth'), bin('-', DEPTH, { k: 'lit', value: 1 })));
 
 export class LimitInstrumenter {
+	private async = false;
+
 	/** Returns `fn` with depth and step checks added. */
 	instrument(fn: JsFunction): JsFunction {
+		this.async = fn.async;
 		const prologue: JsStmt[] = [
-			{ k: 'let', kind: 'const', id: DEPTH, init: unary('++', prop(GUARD, 'd')) },
-			ifStmt(bin('>', DEPTH, prop(GUARD, 'dmax')), [exprStmt(method(GUARD, 'deep'))]),
-			tickStmt(),
+			{ k: 'let', kind: 'const', id: RUN_GUARD, init: prop(GUARD, 'g') },
+			exprStmt(method(RUN_GUARD, 'enter')),
+			{ k: 'let', kind: 'const', id: DEPTH, init: prop(RUN_GUARD, 'depth') },
+			tickStmt(fn.async),
 		];
 		const body = this.block(fn.body);
 		const last = body[body.length - 1];
@@ -61,7 +65,7 @@ export class LimitInstrumenter {
 			case 'if':
 				return { ...s, then: this.block(s.then), else: s.else ? this.block(s.else) : null };
 			case 'while':
-				return { ...s, body: [tickStmt(), ...this.block(s.body)] };
+				return { ...s, body: [tickStmt(this.async), ...this.block(s.body)] };
 			case 'try':
 				return {
 					...s,

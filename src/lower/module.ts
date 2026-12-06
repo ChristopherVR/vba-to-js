@@ -3,9 +3,21 @@
 // program's sections: types, constants, variables, classes, functions, registrations and the
 // state initialiser that `End` re-runs.
 import type { BoundModule, BoundProcedure, VariableSymbol } from 'vba-interpreter/semantic';
-import { array, arrow, assign, constStmt, exprStmt, letStmt, lit, prop, rtCall } from '../ir/build';
+import {
+	array,
+	arrow,
+	assign,
+	constStmt,
+	exprStmt,
+	letStmt,
+	lit,
+	prop,
+	rt,
+	rtCall,
+} from '../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
 import { ME, ProcContext, type ProgramContext } from './context';
+import { LowerError } from './errors';
 import { InitialValues } from './init';
 import { Lowering } from './lowering';
 import { ProcedureCompiler } from './procedure';
@@ -120,6 +132,60 @@ export class ModuleCompiler {
 			const id = this.program.procs.get(proc) as JsId;
 			out.functions.push({ k: 'function', fn: this.procedures.compile(proc, id) });
 			out.registrations.push(this.register(m, proc, id));
+		}
+	}
+
+	/**
+	 * A module with compile errors: its names exist, so the rest of the program loads and runs, but
+	 * each of its procedures raises the module's compile error when reached (VBA compiles a module
+	 * when it is first used).
+	 */
+	emitBroken(m: BoundModule, out: ProgramSections): void {
+		const ctx = new ProcContext(this.program, m, null);
+		const init = new InitialValues(new Lowering(ctx));
+		const shared = [...m.variables, ...m.procedures.flatMap((x) => x.statics)];
+		if (m.perInstance || m.kind === 'document') {
+			const cls = this.program.classes.get(m) as JsId;
+			out.classes.push(
+				constStmt(
+					cls,
+					rtCall('defClass', lit(m.name), arrow([ME], []), lit(null), lit(null), array([])),
+				),
+			);
+			if (m.kind === 'document') {
+				const doc = this.program.documents.get(m) as JsId;
+				out.classes.push(constStmt(doc, rtCall('defDoc', lit(m.name), cls)));
+			}
+		}
+		if (!m.perInstance) {
+			for (const v of shared) {
+				const id = this.program.moduleVars.get(v) as JsId;
+				out.variables.push(letStmt(id));
+				out.init.push(exprStmt(assign(id, this.initialOrEmpty(init, v))));
+			}
+		}
+		this.emitEvents(m, shared, out);
+		for (const proc of m.procedures) {
+			const id = this.program.procs.get(proc) as JsId;
+			const fn = {
+				id,
+				params: [],
+				rest: null,
+				async: false,
+				body: [exprStmt(rtCall('broken', lit(m.name)))],
+			};
+			out.functions.push({ k: 'function', fn });
+			out.registrations.push(this.register(m, proc, id));
+		}
+	}
+
+	/** A variable's initial value, or Empty when its declaration cannot be lowered. */
+	private initialOrEmpty(init: InitialValues, v: VariableSymbol): JsExpr {
+		try {
+			return init.of(v.type, v.bounds);
+		} catch (e) {
+			if (e instanceof LowerError) return rt('E');
+			throw e;
 		}
 	}
 

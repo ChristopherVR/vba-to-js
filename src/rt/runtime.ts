@@ -30,10 +30,15 @@ import {
 	lsetRecord,
 	VbaRuntimeError,
 	type SessionOptions,
-	type VbaLimits,
 	type VbaObject,
 	type VbaSession,
 } from 'vba-interpreter/runtime';
+import {
+	VbaCompileError,
+	type CancelSources,
+	type VbaExecLimits,
+	type VbaProgramDiagnostic,
+} from 'vba-interpreter/exec';
 import type { RtMember } from '../abi/runtime-abi';
 import { decodeSig } from '../abi/signature';
 import { Adapter, type LateProc, type NativeProc } from './adapt';
@@ -43,7 +48,7 @@ import { DebugOutput } from './debug';
 import { errHostObject, ErrorFlow } from './errors';
 import { EventSlot, raiseEvent } from './events';
 import { GlobalScope } from './globals';
-import { ExecGuard, type GuardLimits } from './guard';
+import { RunSlot } from './guard';
 import { forContinues, ForEachCursor } from './loops';
 import { named, ObjectAccess, isP, objectOf, sy } from './objects';
 import { Operators } from './ops';
@@ -56,13 +61,12 @@ const ZERO = vInt(0);
 
 export interface RuntimeOptions {
 	readonly session?: SessionOptions;
-	readonly limits: VbaLimits & GuardLimits;
+	readonly limits: VbaExecLimits;
 	readonly globals?: Readonly<Record<string, VbaObject>>;
 	readonly globalObject?: VbaObject;
 	readonly documentObjects?: Readonly<Record<string, VbaObject>>;
-	readonly signal?: AbortSignal;
-	/** The monotonic clock the time limit reads (milliseconds). */
-	readonly now?: () => number;
+	/** How runs are cancelled from outside, and when a long computation yields. */
+	readonly cancel?: CancelSources;
 }
 
 /** The services behind the facade; the loader keeps them to drive runs. */
@@ -74,20 +78,26 @@ export class RuntimeServices {
 	readonly storage: Storage;
 	readonly errors: ErrorFlow;
 	readonly debug: DebugOutput;
-	readonly guard: ExecGuard;
+	readonly guard: RunSlot;
 	readonly adapter: Adapter;
 	readonly registry: ProgramRegistry;
 	readonly globals: GlobalScope;
+	/** The first compile error of each module that has one, by lower-cased module name. */
+	readonly compileErrors = new Map<string, VbaProgramDiagnostic>();
 
 	constructor(readonly options: RuntimeOptions) {
-		this.session = createSession({ ...options.session, limits: options.limits });
+		this.guard = new RunSlot(options.limits, options.cancel ?? {});
+		this.session = createSession({
+			...options.session,
+			limits: options.limits,
+			meter: this.guard,
+		});
 		const env = this.session;
 		this.conv = new Conversions(env);
 		this.ops = new Operators(env);
 		this.storage = new Storage(this.conv, env);
 		this.errors = new ErrorFlow(this.session.err);
 		this.debug = new DebugOutput(this.session);
-		this.guard = new ExecGuard(options.limits, options.signal, options.now ?? (() => Date.now()));
 		this.adapter = new Adapter(this.conv);
 		this.registry = new ProgramRegistry(this.adapter, options.documentObjects ?? {});
 		this.globals = new GlobalScope(options.globals ?? {}, options.globalObject);
@@ -225,6 +235,11 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		leaveFrame: er.leaveFrame,
 		raise: er.raise,
 		gosubDeep: er.gosubDeep,
+		broken: (module: string): never => {
+			const d = s.compileErrors.get(module.toLowerCase());
+			if (!d) throw new VbaRuntimeError(51, `Module ${module} cannot run`);
+			throw new VbaCompileError(d);
+		},
 		end: er.end,
 		stop: er.stop,
 		print: dbg.print,
