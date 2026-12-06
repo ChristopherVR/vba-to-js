@@ -1,0 +1,3 @@
+# Golden files compare raw text: keep them LF on every checkout.
+src/translate/__golden__/** text eol=lf
+src/reverse/__golden__/** text eol=lf

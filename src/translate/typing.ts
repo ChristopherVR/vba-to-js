@@ -13,6 +13,7 @@ import {
 import { libraryResultType } from './library-types';
 
 const RELATIONAL = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
+const LOGICAL = new Set(['And', 'Or', 'Xor', 'Eqv', 'Imp']);
 const ERR_TYPES: Readonly<Record<string, StaticType>> = {
 	number: scalarType('Long'),
 	description: scalarType('String'),
@@ -80,6 +81,9 @@ export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 			if (l.name === 'String' || r.name === 'String' || l.name === 'Date' || r.name === 'Date')
 				return t;
 			if (e.operator === '/' || e.operator === '^') return scalarType('Double');
+			// And, Or, Xor, Eqv and Imp of two Booleans are Boolean; of numbers, bitwise.
+			if (LOGICAL.has(e.operator) && l.name === 'Boolean' && r.name === 'Boolean')
+				return scalarType('Boolean');
 			const wide = wider(l, r);
 			if (e.operator === '\\' || e.operator === 'Mod') {
 				return ['Byte', 'Integer', 'Long', 'LongLong'].includes(wide.name)

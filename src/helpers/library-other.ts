@@ -6,7 +6,8 @@ import type { Double, Integer, Long, Single } from './types';
 import type { VbDate, Variant } from './values';
 
 type V = Variant;
-type F1 = (x: V) => V;
+/** A library function of one Variant argument. */
+export type F1 = (x: V) => V;
 
 export const Abs = lib<F1>('Abs');
 export const Atn = lib<(x: V) => Double>('Atn');

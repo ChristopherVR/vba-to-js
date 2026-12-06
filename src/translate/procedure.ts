@@ -5,7 +5,7 @@
 import type { Statement } from 'vba-interpreter/lang';
 import type { BoundProcedure, ParamSymbol, VariableSymbol } from 'vba-interpreter/semantic';
 import { PRAGMA } from '../bridge/names';
-import { id, type Param, type Stmt } from '../ts/ast';
+import { id, type Expr, type Param, type Stmt } from '../ts/ast';
 import { BodyTranslator } from './body';
 import { at, ProcedureContext, type ModuleContext } from './context';
 import { alwaysReturns, DirectReturns } from './direct';
@@ -111,7 +111,19 @@ export class ProcedureTranslator {
 		const base = this.ctx.types.ts(p.type);
 		if (this.ctx.facts.refParams.has(p)) {
 			const type = `${this.ctx.imports.type('Ref')}<${base}>`;
-			return p.optional ? { name, type, optional: true } : { name, type };
+			if (!p.optional) return { name, type };
+			// An omitted Optional ByRef parameter is a cell of its own, holding the default (or
+			// nothing: IsMissing is true until the procedure assigns it).
+			const value = p.defaultValue
+				? this.x.coerced(p.defaultValue, p.type)
+				: (this.ctx.types.initial(p.type, null, false) ?? id('undefined'));
+			const cell: Expr = {
+				kind: 'call',
+				callee: this.x.helper('ref'),
+				args: [value],
+				typeArgs: [base],
+			};
+			return { name, type, init: cell };
 		}
 		if (!p.optional) return { name, type: base };
 		if (p.defaultValue) return { name, type: base, init: this.x.coerced(p.defaultValue, p.type) };

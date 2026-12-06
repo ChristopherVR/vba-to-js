@@ -11,6 +11,7 @@
  */
 export { configureHelpers, session, type HelperOptions } from './session';
 export * from './types';
+export type { VbaTypeName } from '../bridge/types';
 export {
 	Empty,
 	Nothing,

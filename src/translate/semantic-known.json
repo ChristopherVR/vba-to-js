@@ -1,5 +1,5 @@
 {
-	"args_optional_byref": "run stops with -1: TypeError: undefined is not an object (evaluating 'remainder.value')",
+	"args_optional_byref": "Empty and a missing argument are both undefined in translated code, so IsMissing of a passed Empty Variant is True",
 	"args_optional_defaults": "line 7: Excel \"True False 7 False False 7 True False 2 False False 7\", translated \"True False 7 False False 7 True False 2 True False 7\"",
 	"args_paramarray": "line 3: Excel \"fwd:1:0:0 Variant()\", translated \"fwd:1:0:0 Array\"",
 	"array_assignment_copies": "line 2: Excel \"[1,2,3] [1,200,3] Long()\", translated \"[1,200,3] [1,200,3] Long()\"",
@@ -38,7 +38,6 @@
 	"err_retry_loop": "reported: Resume needs the statement that failed, which the translation does not track",
 	"flow_iif_choose_switch": "numeric Variant subtype: a JavaScript number is a Long or a Double",
 	"flow_property_module": "line 3: Excel \"after Set 1 z\", translated \"after Set 1 Empty\"",
-	"macro_tokenizer": "line 1: Excel \"11 kw:dim id:x1 op:= num:3.25 op:* op:( id:y_2 op:+ num:10 op:) eol:\", translated \"3 kw:dim id:x1 op:=\"",
 	"op_bitwise": "line 2: Excel \"Byte:8 Byte:250 Long:3 Long:2\", translated \"Long:8 Long:-6 Long:3 Long:2\"",
 	"op_boolean_arith": "line 2: Excel \"Integer:-2 Integer:0 Double:0.5 String:True\", translated \"Long:-2 Long:0 Double:0.5 String:True\"",
 	"op_compare_mixed": "line 4: Excel \"True True True\", translated \"True True False\"",
