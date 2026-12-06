@@ -9,6 +9,7 @@ import { ME, ProcContext, type ProgramContext } from './context';
 import { InitialValues } from './init';
 import { Lowering } from './lowering';
 import { ProcedureCompiler } from './procedure';
+import { createObject } from './expr/objects';
 import { reprOf } from './repr';
 
 /** The program's output, by section, in the order the program runs them. */
@@ -104,8 +105,13 @@ export class ModuleCompiler {
 				const r = reprOf(v.type);
 				const vt = r.kind === 'array' ? r.elemVt : r.vt;
 				const key = lit(this.program.fields.get(v) as string);
+				// `Public Items As New Collection`: created the first time it is read through the class.
+				const create =
+					v.isNew && v.type.kind === 'object'
+						? arrow([], createObject(this.program, v.type))
+						: lit(null);
 				out.registrations.push(
-					exprStmt(rtCall('defField', cls, lit(v.name), key, lit(r.kind), lit(vt))),
+					exprStmt(rtCall('defField', cls, lit(v.name), key, lit(r.kind), lit(vt), create)),
 				);
 			}
 		}

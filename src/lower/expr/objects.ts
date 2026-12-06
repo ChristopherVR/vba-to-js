@@ -15,7 +15,7 @@ import {
 } from 'vba-interpreter/semantic';
 import { array, lit, prop, rtCall } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
-import { ME } from '../context';
+import { ME, type ProgramContext } from '../context';
 import { LowerError } from '../errors';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
@@ -39,9 +39,9 @@ export class ObjectLowerer {
 		const module = t.classModule ? this.L.ctx.bound.module(t.classModule) : null;
 		const cls = module ? this.L.ctx.program.classes.get(module) : undefined;
 		if (module && cls) return this.newInstance(cls, module);
-		if (/^(vba\.)?collection$/i.test(t.className ?? '')) return rtCall('newColl');
-		// Any other class is the host's: its global object creates it, or error 438/35 says why.
-		return this.L.settle(rtCall('gcall', lit(t.className ?? ''), array([])));
+		const created = createObject(this.L.ctx.program, t);
+		// A Collection is created synchronously; a host class may answer with a Promise.
+		return isCollection(t) ? created : this.L.settle(created);
 	}
 
 	/** `New C` for a class module: awaited only when its Class_Initialize is asynchronous. */
@@ -70,4 +70,24 @@ export class ObjectLowerer {
 			type: VARIANT,
 		};
 	}
+}
+
+const isCollection = (t: Extract<StaticType, { kind: 'object' }>): boolean =>
+	/^(vba\.)?collection$/i.test(t.className ?? '');
+
+/**
+ * Creates an object of `t` without settling it (the result may be a Promise when a class's
+ * Class_Initialize or the host is asynchronous): a class module, VBA's Collection, or a class
+ * the host's global object creates.
+ */
+export function createObject(
+	program: ProgramContext,
+	t: Extract<StaticType, { kind: 'object' }>,
+): JsExpr {
+	const module = t.classModule ? program.bound.module(t.classModule) : null;
+	const cls = module ? program.classes.get(module) : undefined;
+	if (cls) return rtCall('newObj', cls);
+	if (isCollection(t)) return rtCall('newColl');
+	// Any other class is the host's: its global object creates it, or error 438/35 says why.
+	return rtCall('gcall', lit(t.className ?? ''), array([]));
 }

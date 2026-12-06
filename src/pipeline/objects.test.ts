@@ -163,4 +163,17 @@ End Sub`;
 		const src = 'Sub Main()\nActiveCell = 5\nDebug.Print ActiveCell + 1\nEnd Sub';
 		expect(await printed(src, { globalObject: app })).toEqual([' 6 ']);
 	});
+
+	it('creates a public As New field the first time it is read through the object', async () => {
+		const acc = cls('Acc', 'Public Items As New Collection');
+		const src = `Sub Main()
+Dim a As New Acc
+a.Items.Add 5
+Dim o As Object
+Set o = a
+o.Items.Add 6
+Debug.Print a.Items.Count; o.Items(2)
+End Sub`;
+		expect(await printed([mod(src), acc])).toEqual([' 2  6 ']);
+	});
 });

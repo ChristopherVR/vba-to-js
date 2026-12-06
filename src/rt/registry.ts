@@ -102,13 +102,25 @@ export class ProgramRegistry {
 		key: string,
 		repr: 'raw' | 'value' | 'array',
 		vt: number,
+		create: (() => MaybePromise<Value>) | null,
 	): void => {
 		const a = this.adapter;
 		const fieldOf = (self: unknown): Record<string, unknown> => (self as ClassInstance).f;
-		const read = (self: unknown): Value => {
+		const stored = (self: unknown): Value => {
 			const x = fieldOf(self)[key];
 			if (repr === 'raw') return a.box(vt, x);
 			return repr === 'array' ? vArr(x as VbaArray) : (x as Value);
+		};
+		/** The field; an `As New` field still Nothing is created first and kept. */
+		const read = (self: unknown): MaybePromise<Value> => {
+			const v = stored(self);
+			if (!create || v.vt !== 9 || v.v !== null) return v;
+			const keep = (o: Value): Value => {
+				fieldOf(self)[key] = o;
+				return o;
+			};
+			const made = create();
+			return isP(made) ? made.then(keep) : keep(made);
 		};
 		const write = (self: unknown, v: Value): void => {
 			const f = fieldOf(self);
@@ -118,16 +130,19 @@ export class ProgramRegistry {
 		};
 		const valueOf = (x: LateArg | undefined): Value =>
 			x === undefined ? EMPTY : isRef(x) ? x.get() : x;
+		const item = (v: Value, args: readonly LateArg[]): MaybePromise<Value> => {
+			if (args.length === 0) return v;
+			// `obj.Items(1)`: an element of an array field, or the default member of an object field.
+			if (v.vt === 9 && v.v) return v.v.get('', args.map(valueOf));
+			if (v.vt !== 8192) throw new VbaRuntimeError(450);
+			return v.v.get(args.map((x) => a.index(valueOf(x))));
+		};
 		cls.add(
 			name,
 			'get',
 			(args, self) => {
-				const v = read(self);
-				if (args.length === 0) return v;
-				// `obj.Items(1)`: an element of an array field, or the default member of an object field.
-				if (v.vt === 9 && v.v) return v.v.get('', args.map(valueOf));
-				if (v.vt !== 8192) throw new VbaRuntimeError(450);
-				return v.v.get(args.map((x) => a.index(valueOf(x))));
+				const field = read(self);
+				return isP(field) ? field.then((v) => item(v, args)) : item(field, args);
 			},
 			[],
 			true,
@@ -138,7 +153,7 @@ export class ProgramRegistry {
 			(args, self) => {
 				const value = valueOf(args[args.length - 1]);
 				if (args.length > 1) {
-					const v = read(self);
+					const v = stored(self);
 					if (v.vt !== 8192) throw new VbaRuntimeError(450);
 					v.v.set(
 						args.slice(0, -1).map((x) => a.index(valueOf(x))),
