@@ -17,6 +17,10 @@ import type { LineEntry } from '../abi/line-table';
 import { instantiate } from '../run/instantiate';
 import { procedureKey, type PreparedProgram } from '../run/prepared';
 
+/**
+ * What `compileProgram` and `compileToSource` accept: every option of the executor contract
+ * (modules, host objects, session, limits, cancellation), plus the compiler's own.
+ */
 export interface CompileOptions extends VbaProgramOptions {
 	/**
 	 * Track the line of each statement so run errors report `module` and `line` (default true).
@@ -25,12 +29,15 @@ export interface CompileOptions extends VbaProgramOptions {
 	readonly lineInfo?: boolean;
 }
 
+/** What `compileToSource` returns: the generated program and what the compiler found. */
 export interface CompiledSource {
 	/** The JavaScript body: it expects the runtime facade as `$` (see `SandboxLoader`). */
 	readonly source: string;
+	/** Problems found while binding and compiling, as `VbaProgram.diagnostics` reports them. */
 	readonly diagnostics: readonly VbaProgramDiagnostic[];
 	/** Line table: `$c.ln` indexes it. */
 	readonly lines: readonly LineEntry[];
+	/** The procedures of every module, with `canRun` false where a compile error blocks them. */
 	readonly procedures: readonly VbaProcedure[];
 }
 

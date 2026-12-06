@@ -70,6 +70,10 @@ class Scope {
 	}
 }
 
+/**
+ * Audits generated JavaScript before it is evaluated: parses it and accepts it only when every
+ * node kind, identifier and property is one the emitter writes (see the file comment).
+ */
 export class SandboxValidator {
 	/** Throws `AuditError` when `source` is not safe to evaluate. */
 	validate(source: string): void {

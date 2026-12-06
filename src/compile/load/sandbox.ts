@@ -10,6 +10,10 @@
 // program awaits.
 import { SandboxValidator } from './validator';
 
+/**
+ * Evaluates generated JavaScript: audits it with a `SandboxValidator`, then runs it as the body
+ * of a strict-mode function whose only parameter is the frozen runtime facade `$`.
+ */
 export class SandboxLoader {
 	constructor(private readonly validator = new SandboxValidator()) {}
 

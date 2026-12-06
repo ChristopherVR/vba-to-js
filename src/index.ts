@@ -1,3 +1,11 @@
+/**
+ * `import { compileProgram } from 'vba-to-js'`
+ *
+ * The package root: re-exports the execution compiler (`vba-to-js/compile`). The translator's
+ * helpers have their own subpath (`vba-to-js/helpers`).
+ *
+ * @module vba-to-js
+ */
 // vba-to-js: two back ends over vba-interpreter's front end (lang + semantic).
 // - `vba-to-js/compile`: VBA to sandboxed JavaScript that runs on the vba-interpreter runtime, as a
 //   `VbaProgram` of the shared executor contract (fast, not meant to be read).
