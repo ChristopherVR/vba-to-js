@@ -20,11 +20,13 @@ VBA text --lang--> AST --semantic--> BoundProgram --lower--> IR --emit--> JS tex
    `vba-interpreter/semantic`.
 2. **Lower** (`lower/`): `Compiler` walks the bound modules and produces IR (`ir/nodes.ts`), a
    small JavaScript-shaped tree. Unsupported constructs lower to code raising the VBA error a user
-   would recognise (445, 51), never to a silent no-op. A `LowerError` in one procedure becomes a
-   diagnostic.
+   would recognise (445, 51), never to a silent no-op. A `LowerError` becomes a diagnostic at the
+   span of the innermost statement, procedure, constant or type being lowered. A module with
+   compile errors (the binder's or the lowering's) is emitted as stubs that raise
+   `VbaCompileError`, so procedures that do not reach it still run (`canRun`, `load/compile-gate.ts`).
 3. **Emit** (`emit/`): `JsEmitter` prints the IR. It refuses any identifier, property or runtime
    member outside its allow-lists (`EmitError`, reported as a diagnostic, never run).
-4. **Load** (`load/`): `SandboxValidator` tokenises the text and checks it again; `SandboxLoader`
+4. **Load** (`load/`): `SandboxValidator` parses the text (acorn) and checks it again; `SandboxLoader`
    evaluates it with `new Function('$', ...)`, the only evaluation in the package. The body
    registers its procedures, classes and module initialiser on the facade; `CompiledProgram`
    implements the contract over that registry.
@@ -66,11 +68,14 @@ API changes, the glue changes and the generated code does not.
   field, ByRef `Ref`) and how to read, write and reference it.
 - `lower/names.ts` `NameMangler`: every VBA name becomes `v_x`, `p_module_proc_kind`, `f_...`;
   internal names start with `$` or `x_`. No VBA name reaches the output otherwise.
-- `lower/limits.ts` `LimitInstrumenter`: step checks at procedure entry and loop back-edges, the
-  call-depth check at entry.
+- `lower/limits.ts` `LimitInstrumenter`: on entry `const $g = $c.g` (the run's guard) and
+  `$g.enter()` (call depth); `$g.step()` at entry and every loop back-edge; depth restored at
+  every exit.
 - `rt/runtime.ts` `RuntimeServices` and `createFacade`: the frozen `$` object; `rt/classes.ts`
-  `CompiledClass` and `ClassInstance` (a `VbaObject`), `rt/guard.ts` `ExecGuard` (steps, clock,
-  depth, abort signal), `rt/registry.ts` `ProgramRegistry`.
+  `CompiledClass` and `ClassInstance` (a `VbaObject`), `rt/guard.ts` `RunSlot` (the current
+  run's shared `LimitGuard`, the line index, `park`), `rt/registry.ts` `ProgramRegistry`.
+- `load/program.ts` `CompiledProgram`: runs, events, `reset`, the run queue, and results through
+  the shared outcome mapping (`vba-interpreter/exec`).
 
 ## Representations and calling convention
 
@@ -96,21 +101,24 @@ slot it owns.
 
 ## Async
 
-Host calls (`MsgBox`, a host object member) may return a Promise. A procedure is `async` only if
-it can reach one: it has late-bound or dynamic member access, raises events, calls through an
-interface, calls an async library function, creates a class whose `Class_Initialize` is async, or
-calls such a procedure (a fixpoint in `ProgramAnalysis`). Results are settled with
-`($w = x, $.isP($w) ? await $w : $w)`, so a host that answers synchronously costs no microtask.
-A sync procedure that meets a Promise anyway raises error 51 through `$.sy` (a broken contract,
-never a hang).
+Host calls (`MsgBox`, a host object member, an implicit default member of a host object) may
+return a Promise. A procedure is `async` only if it can reach one: it has late-bound or dynamic
+member access, raises events, calls through an interface, calls an async library function,
+evaluates an implicit default member (the binder's `facts.implicitCalls`, plus a Let to an
+object-typed target), creates a class whose `Class_Initialize` is async, or calls such a
+procedure (a fixpoint in `ProgramAnalysis`). An operand that may call a default member
+(`mayCallDefault`) is read through `$.dv` (the runtime's `resolveDefaultMaybe`). Results are
+settled with `($w = x, $.isP($w) ? await $c.park($w) : $w)`, so a host that answers synchronously
+costs no microtask; `park` races the Promise against the run's deadline and cancel, so a host
+that never answers cannot hold a run. A sync procedure that meets a Promise anyway raises error
+51 through `$.sy` (a broken contract, never a hang).
 
 Trade-off, measured (`bun bench/run.ts`): pure numeric code compiles to sync functions and runs
-1.5 to 300 times faster than the interpreter; code that touches objects is async, and its awaits
-cost little when the host answers synchronously. Members of class-typed variables bind early
-(native calls, sync when the member is), except for classes used as interfaces. In the
-conformance corpus 1102 of 1513 generated functions are still async: the harness's `Out` writes
-to a host object, so everything that prints is async. Macros that print through a synchronous
-host pay one `isP` check per call, not a microtask.
+far faster than the interpreter; code that touches objects is async, and its awaits cost little
+when the host answers synchronously. Members of class-typed variables bind early (native calls,
+sync when the member is), except for classes used as interfaces. In the conformance corpus 1440
+of 1613 generated functions are async: the harness's `Out` takes a Variant and prints it, which
+may call a default member, and library results still count as possible objects in the binder.
 
 ## Control flow
 
@@ -120,18 +128,23 @@ plain JS `if`, labelled `while (true)` loops and `break`, `try/finally` only to 
 become numbered instructions in a `switch` inside a dispatch loop, with a `catch` that applies
 the runtime's `onError` (Resume Next continues at the next instruction, a handler label jumps).
 `On Error`, `Resume` and `Err` use the runtime's own state helpers (`setOnError`, `resume`,
-`onError`), so both executors trap identically. Each statement sets `$c.ln` to an index in the
+`onError`), so both executors trap identically (`Stop`, compile errors and aborts are never
+trapped). `Erl` is captured when the handler catches the error. A For loop's increment and test
+are one instruction, so an overflow at `Next` under Resume Next leaves the loop. Each statement
+sets `$c.ln` to an index in the
 line table (`lineInfo: false` drops it, about 8% smaller code and up to 30% faster loops), which
-is how an untrapped error reports its module and line.
+is how an untrapped error reports its module, procedure, line and column (the stack has that
+innermost frame only).
 
 ## The sandbox
 
 - Generated code references only `$` (the frozen facade), its own mangled names (`v_`, `p_`,
   `c_`, `m_`, `a_`, `f_`, `x_`, `$`-prefixed internals) and literals. The emitter refuses
-  anything else, and `SandboxValidator` re-checks the text token by token: no `this`, no
-  template literals, no regular expressions, no `new`, `import`, `eval`, `arguments`,
-  `typeof`, `with`, `class` or `in`, no computed member access, no property outside the
-  allow-list.
+  anything else, and `SandboxValidator` parses the text with acorn and walks the tree: only the
+  node kinds the emitter writes (no `this`, `new`, `class`, templates, regular expressions,
+  object literals, block comments, generators, `var`, `typeof`, `delete`, `in`, `instanceof`,
+  optional chaining or computed member access), every identifier resolved through its
+  enclosing scopes to a declaration in the text or `$`, every property in the allow-list.
 - VBA names are mangled and lower-cased (`[constructor]` becomes `v_constructor`), so
   `constructor`, `__proto__`, `eval`, `globalThis`, `Function`, `process` or `require` cannot be
   reached; undeclared names resolve through the bound model to Empty, a host global or 438,
@@ -141,10 +154,16 @@ is how an untrapped error reports its module and line.
 - `new Function` still runs in the host realm. A host that runs untrusted documents should load
   the generated code in a Worker (or a separate realm) with only the runtime and its host-object
   proxies, which this design allows: the program needs nothing but `$`.
-- Bounds: `ExecGuard` counts steps at procedure entry and loop back-edges (a counter compare on
-  the hot path, the clock and the `AbortSignal` read every 2048 steps), checks call depth on
-  entry (error 28, trappable as in VBA) and enforces `maxSteps`, `maxMillis` and cancellation as
-  untrappable aborts. Allocations and string lengths go through the runtime's limits.
+- Bounds: each run gets a fresh shared `LimitGuard` (`vba-interpreter/exec`), the same one the
+  interpreter uses. Steps are counted at procedure entry and loop back-edges; the clock,
+  `signal` and `isCancelled` are read at checks whose interval adapts to about every 4 ms (at
+  most every 2048 steps), and after every big string or array operation the runtime reports to
+  its work meter. Call depth is checked on entry (error 28, trappable as in VBA). `maxSteps`,
+  `maxMillis` and cancellation end the run with status `limit` or `cancel`, never trappable. An
+  async procedure that has computed for `yieldMillis` yields once to the event loop. Allocations
+  and string lengths go through the runtime's limits.
+- Runs are serialised: a call into the program made while a run computes (a host member calling
+  back synchronously) joins it; one made while the run waits on its host queues behind it.
 
 ## Where to add things
 
@@ -160,12 +179,13 @@ is how an untrapped error reports its module and line.
 
 ## Known gaps
 
-`src/pipeline/conformance-known.json` lists the corpus cases that fail (177 of 182 pass); the
+`src/pipeline/conformance-known.json` lists the corpus cases that fail (178 of 183 pass); the
 list may only shrink. Four need `Class_Terminate` at the moment the last reference goes (an object
-held in an array or collection, a With subject or a local at a scope exit), which needs
-reference counting neither executor has. `rv_byref_element_redim` needs an array element passed
-ByRef to lock its array for the duration of the call (ReDim in the callee raises 10). File I/O
-statements raise 445.
+held in an array or collection, a With subject or a local at a scope exit): the runtime now has
+reference counting (`retain`, `release`, `TerminationQueue`) and the interpreter uses it; this
+compiler does not yet, so `Class_Terminate` never runs here. `rv_byref_element_redim` needs an
+array element passed ByRef to lock its array for the duration of the call (ReDim in the callee
+raises 10). File I/O statements raise 445.
 
 Order of evaluation follows Office: a store into a declared array or an early-bound Property Let
 evaluates the right side before the indexes; a Variant holding an array and a late-bound Let
