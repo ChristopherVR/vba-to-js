@@ -1,10 +1,16 @@
 // TypeScript types as VBA types: the helpers' aliases (`Long`, `VbDate`, `Variant`), the native
 // types (`string`, `number`, `boolean`), arrays, `Ref<T>` (a ByRef parameter), and the classes,
 // interfaces (user-defined types) and enums of the program. The table of spellings is shared with
-// the translator (`bridge/types`).
+// the translator (`bridge/types`). A few TypeScript types have a substitute: `Map`, `Set`,
+// `Record` and object types are a `Scripting.Dictionary` (an `Object`), a function type is a
+// function object (`Object` with an `Invoke` method), `Promise<T>` is `T`, and a union of literal
+// types is their common type.
 import type * as B from '@babel/types';
 import { vbaIdentifier } from '../bridge/names';
 import { VBA_TYPE_OF_TS } from '../bridge/types';
+
+/** What a Dictionary stands for: a `Map`, a `Set` or an object with string keys. */
+export type DictKind = 'map' | 'set' | 'record';
 
 /** A VBA type as the reverse translator tracks it. */
 export interface VbaType {
@@ -18,6 +24,12 @@ export interface VbaType {
 	readonly object: boolean;
 	/** Whether the TypeScript type was `Ref<T>`: a ByRef parameter or a reference cell. */
 	readonly ref: boolean;
+	/** A Scripting.Dictionary standing for a Map, Set or object. */
+	readonly dict?: DictKind;
+	/** A TypeScript array held in a Variant (`Array(...)`), with its items' type when known. */
+	readonly list?: VbaType;
+	/** A function value: an object whose `Invoke` method calls the function. */
+	readonly callable?: boolean;
 }
 
 export const VARIANT: VbaType = {
@@ -30,12 +42,28 @@ export const VARIANT: VbaType = {
 
 const scalar = (name: string, object = false): VbaType => ({ ...VARIANT, name, object });
 
+/** A value type by its VBA name (`Long`, `String`). */
+export const typeNamed = (name: string): VbaType => scalar(name);
+
+/** A Dictionary-backed type. */
+export const dictType = (dict: DictKind): VbaType => ({ ...scalar('Object', true), dict });
+
+/** A function value. */
+export const CALLABLE: VbaType = { ...scalar('Object', true), callable: true };
+
+/** A TypeScript array held in a Variant, with the type of its items. */
+export const listType = (item: VbaType = VARIANT): VbaType => ({ ...VARIANT, list: item });
+
 /** What a name stands for, as far as the types go. */
 export interface TypeNames {
 	/** Whether `name` is a class of the program (or a host class such as `Range`). */
 	isClass(name: string): boolean;
 	/** Whether `name` is a user-defined type or an enum of the program. */
 	isRecordOrEnum(name: string): boolean;
+	/** Whether `name` is an enum of strings (its members are String constants). */
+	isStringEnum?(name: string): boolean;
+	/** The type a type alias stands for, when it is not a class or record name. */
+	alias?(name: string): B.TSType | null;
 }
 
 const KEYWORDS: Readonly<Record<string, string>> = {
@@ -48,6 +76,17 @@ const KEYWORDS: Readonly<Record<string, string>> = {
 	TSBigIntKeyword: 'bigint',
 };
 
+/** Generic types with a Dictionary substitute. */
+const DICTIONARIES: Readonly<Record<string, DictKind>> = {
+	Map: 'map',
+	WeakMap: 'map',
+	ReadonlyMap: 'map',
+	Set: 'set',
+	WeakSet: 'set',
+	ReadonlySet: 'set',
+	Record: 'record',
+};
+
 /** The last part of a type name (`Mod.Class` is `Class`). */
 function typeName(n: B.TSEntityName): string {
 	return n.type === 'Identifier' ? n.name : n.right.name;
@@ -56,15 +95,25 @@ function typeName(n: B.TSEntityName): string {
 /** A program or host type name as VBA (`Range`, `[My Type]`); built-in names are plain. */
 const vbaTypeName = (name: string): string => vbaIdentifier(name);
 
+type Result = { type: VbaType | null; unsupported: boolean };
+
+/** The type of a literal type (`'a'`, `1`, `true`). */
+function literalType(t: B.TSLiteralType): VbaType | null {
+	const l = t.literal;
+	if (l.type === 'StringLiteral' || l.type === 'TemplateLiteral') return scalar('String');
+	if (l.type === 'NumericLiteral' || l.type === 'UnaryExpression') return scalar('Double');
+	if (l.type === 'BooleanLiteral') return scalar('Boolean');
+	return null;
+}
+
 /**
  * The VBA type of a TypeScript type, or null for `void` (a Sub). Returns `unsupported` set when
- * the type has no VBA spelling (a union, a function type); the caller reports it.
+ * the type has no VBA spelling (a union of unrelated types); the caller reports it.
  */
-export function vbaTypeOf(
-	t: B.TSType | null | undefined,
-	names: TypeNames,
-): { type: VbaType | null; unsupported: boolean } {
+export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, depth = 0): Result {
 	if (!t) return { type: VARIANT, unsupported: false };
+	if (depth > 32) return { type: VARIANT, unsupported: true };
+	const inner = (x: B.TSType | null | undefined): Result => vbaTypeOf(x, names, depth + 1);
 	if (t.type === 'TSVoidKeyword' || t.type === 'TSUndefinedKeyword')
 		return { type: null, unsupported: false };
 	const keyword = KEYWORDS[t.type];
@@ -73,35 +122,56 @@ export function vbaTypeOf(
 		return { type: scalar(vba, vba === 'Object'), unsupported: false };
 	}
 	if (t.type === 'TSArrayType') {
-		const inner = vbaTypeOf(t.elementType, names);
-		const element = inner.type ?? VARIANT;
+		const element = inner(t.elementType);
+		const e = element.type ?? VARIANT;
 		return {
-			type: { ...element, array: true, rank: element.rank + 1, ref: false },
-			unsupported: inner.unsupported,
+			type: { ...e, array: true, rank: e.rank + 1, ref: false },
+			unsupported: element.unsupported,
 		};
 	}
-	if (t.type === 'TSParenthesizedType') return vbaTypeOf(t.typeAnnotation, names);
+	if (t.type === 'TSParenthesizedType' || t.type === 'TSTypeOperator')
+		return inner(t.typeAnnotation);
+	if (t.type === 'TSFunctionType' || t.type === 'TSConstructorType')
+		return { type: CALLABLE, unsupported: false };
+	if (t.type === 'TSTypeLiteral') return { type: dictType('record'), unsupported: false };
+	if (t.type === 'TSLiteralType') return { type: literalType(t) ?? VARIANT, unsupported: false };
 	if (t.type === 'TSUnionType') {
-		// `T | null` and `T | undefined` are T; other unions have no VBA spelling.
+		// `T | null` and `T | undefined` are T for an object type (Nothing is the missing value),
+		// else a Variant (Empty is); literals of one kind are that kind.
 		const rest = t.types.filter(
 			(x) => x.type !== 'TSNullKeyword' && x.type !== 'TSUndefinedKeyword',
 		);
-		if (rest.length === 1) return vbaTypeOf(rest[0], names);
+		if (rest.length === 1) {
+			const only = inner(rest[0]);
+			const nullable = rest.length < t.types.length;
+			if (!nullable || !only.type || only.type.object || only.type.array) return only;
+			return { type: VARIANT, unsupported: true };
+		}
+		const kinds = new Set(rest.map((x) => inner(x).type?.name ?? 'void'));
+		const only = kinds.size === 1 ? inner(rest[0]).type : null;
+		if (only && !only.array && only.name !== 'Variant') return { type: only, unsupported: false };
 		return { type: VARIANT, unsupported: true };
 	}
 	if (t.type === 'TSTypeReference') {
 		const name = typeName(t.typeName);
 		const params = t.typeParameters?.params ?? [];
 		if (name === 'Ref' && params.length === 1) {
-			const inner = vbaTypeOf(params[0], names);
-			return { type: { ...(inner.type ?? VARIANT), ref: true }, unsupported: inner.unsupported };
+			const r = inner(params[0]);
+			return { type: { ...(r.type ?? VARIANT), ref: true }, unsupported: r.unsupported };
 		}
-		if (name === 'Array' && params.length === 1) {
-			const inner = vbaTypeOf(params[0], names).type ?? VARIANT;
-			return { type: { ...inner, array: true, rank: inner.rank + 1 }, unsupported: false };
+		if ((name === 'Array' || name === 'ReadonlyArray') && params.length === 1) {
+			const e = inner(params[0]).type ?? VARIANT;
+			return { type: { ...e, array: true, rank: e.rank + 1 }, unsupported: false };
 		}
+		if (name === 'Promise' && params.length === 1) return inner(params[0]);
+		const dict = DICTIONARIES[name];
+		if (dict) return { type: dictType(dict), unsupported: false };
+		if (name === 'Function') return { type: CALLABLE, unsupported: false };
 		const vba = VBA_TYPE_OF_TS[name];
 		if (vba) return { type: scalar(vba, vba === 'Object'), unsupported: false };
+		const aliased = names.alias?.(name);
+		if (aliased) return inner(aliased);
+		if (names.isStringEnum?.(name)) return { type: scalar('String'), unsupported: false };
 		if (names.isRecordOrEnum(name)) return { type: scalar(vbaTypeName(name)), unsupported: false };
 		// A class of the program, or a host class (`Range`, `Collection`, `Dictionary`).
 		return { type: scalar(vbaTypeName(name), true), unsupported: false };
@@ -116,4 +186,15 @@ export function asClause(t: VbaType): string {
 
 /** Whether a type is a string type. */
 export const isString = (t: VbaType | null | undefined): boolean =>
-	!!t && !t.array && t.name === 'String';
+	!!t && !t.array && !t.list && t.name === 'String';
+
+/**
+ * A hand-written module's array type as the Variant that holds it (`Dim xs As Variant`,
+ * `xs = Array(1, 2)`): a TypeScript array literal is a Variant array, which a typed VBA array
+ * cannot take.
+ */
+export function heldArray(t: VbaType): VbaType {
+	if (!t.array || t.ref) return t;
+	const item: VbaType = t.rank > 1 ? { ...t, rank: t.rank - 1 } : { ...t, array: false, rank: 0 };
+	return listType(t.rank > 1 ? heldArray(item) : item);
+}

@@ -12,12 +12,13 @@ import {
 	vbaIdentifier,
 	vbaMember,
 } from '../bridge/names';
+import { declaredFunction, packedRests } from './function-shape';
 import type { ExpressionWriter } from './expressions';
+import { refusedGlobal } from './substitutes/refusals';
 import { PREC, atom, binaryOut, dateOut, unaryOut, wrap, type Out } from './syntax';
-import { VARIANT, type VbaType } from './types';
+import { typeNamed, type VbaType } from './types';
 
 const lower = (s: string): string => s.toLowerCase();
-const typeNamed = (name: string): VbaType => ({ ...VARIANT, name });
 
 /** Library functions whose result is a String (besides the `$` forms). */
 const STRING_FUNCTIONS = new Set(
@@ -44,21 +45,40 @@ export class CallWriter {
 		return callee.type === 'Identifier' ? (this.ctx.helpers.get(callee.name) ?? null) : null;
 	}
 
-	/** Arguments, with `undefined` as an empty slot and trailing empty slots dropped. */
-	args(list: readonly B.Node[]): string {
-		const texts = list.map((a) => {
-			if (a.type === 'Identifier' && a.name === 'undefined') return '';
-			if (a.type === 'SpreadElement')
-				return this.x.unsupported(a, 'A spread argument has no VBA equivalent').text;
-			return this.x.text(a as B.Expression);
+	/**
+	 * Arguments, with `undefined` as an empty slot and trailing empty slots dropped. In
+	 * hand-written TypeScript, `undefined` for a parameter of `callee` that is not optional is
+	 * passed as Empty (VBA cannot leave it out).
+	 */
+	args(list: readonly B.Node[], callee?: B.Node): string {
+		const fn =
+			callee?.type === 'Identifier' && this.ctx.handwritten
+				? declaredFunction(this.ctx.info.source.program?.body ?? [], callee.name)
+				: null;
+		const required = fn ? requiredParameters(fn) : [];
+		const rest = fn?.params.at(-1);
+		if (fn && rest && packedRests(this.ctx.info.source.program?.body ?? []).has(rest)) {
+			// The rest parameter is one array: the arguments from its position are packed into it.
+			const from = fn.params.length - 1;
+			const items = list.slice(from) as (B.Expression | B.SpreadElement)[];
+			const packed = this.x.sub.spread.array({
+				type: 'ArrayExpression',
+				elements: items,
+			} as B.ArrayExpression);
+			return [this.args(list.slice(0, from)), packed.text].filter((t) => t !== '').join(', ');
+		}
+		const texts = list.flatMap((a, i) => {
+			if (a.type === 'Identifier' && a.name === 'undefined') return [required[i] ? 'Empty' : ''];
+			if (a.type === 'SpreadElement') return this.x.sub.spread.argument(a);
+			return [this.x.text(a as B.Expression)];
 		});
 		while (texts.length > 0 && texts.at(-1) === '') texts.pop();
 		return texts.join(', ');
 	}
 
 	/** `name(args)`, or `name` alone when there are none. */
-	private applied(target: string, args: readonly B.Node[]): Out {
-		const list = this.args(args);
+	private applied(target: string, args: readonly B.Node[], callee?: B.Node): Out {
+		const list = this.args(args, callee);
 		// Inside a Function, its bare name is the result: a recursive call keeps its parentheses.
 		const recursive = lower(target) === lower(this.x.proc.name);
 		return atom(list === '' && !recursive ? target : `${target}(${list})`);
@@ -68,6 +88,8 @@ export class CallWriter {
 		const callee = e.callee;
 		const helper = this.helperName(callee);
 		if (helper) return this.helperCall(helper, e);
+		const substituted = this.x.sub.call(e);
+		if (substituted) return substituted;
 		if (
 			callee.type === 'MemberExpression' &&
 			!callee.computed &&
@@ -95,7 +117,7 @@ export class CallWriter {
 		}
 		if (callee.type === 'V8IntrinsicIdentifier')
 			return this.x.unsupported(e, 'Intrinsics have no VBA equivalent');
-		return this.applied(wrap(this.x.write(callee), PREC.atom), e.arguments);
+		return this.applied(wrap(this.x.write(callee), PREC.atom), e.arguments, callee);
 	}
 
 	private helperCall(name: string, e: B.CallExpression): Out {
@@ -160,7 +182,15 @@ export class CallWriter {
 
 	/** `new Collection()`: `New Collection`. */
 	newObject(e: B.NewExpression): Out {
-		if (e.arguments.length > 0) this.x.unsupported(e, 'VBA objects are created without arguments');
+		const refused = refusedGlobal(this.x, e.callee);
+		if (refused) return this.x.unsupported(e, refused);
+		const substituted = this.x.sub.collections.newObject(e);
+		if (substituted) return substituted;
+		if (e.arguments.length > 0)
+			this.x.unsupported(
+				e,
+				'VBA objects are created without arguments, and this class has no constructor that takes them: create it, then set its properties',
+			);
 		const name =
 			e.callee.type === 'Identifier'
 				? this.x.name(e.callee.name)
@@ -196,3 +226,12 @@ export class CallWriter {
 		return null;
 	}
 }
+
+/** Whether each parameter of a function must be given. */
+const requiredParameters = (fn: B.FunctionDeclaration): boolean[] =>
+	fn.params.map(
+		(p) =>
+			p.type !== 'AssignmentPattern' &&
+			p.type !== 'RestElement' &&
+			!(p.type === 'Identifier' && p.optional),
+	);

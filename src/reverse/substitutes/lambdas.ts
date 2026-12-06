@@ -1,0 +1,306 @@
+// Function values and closures (see lambda-site.ts for the dispatcher and capture.ts for the
+// analysis). For the procedure being written, `LambdaWriter`:
+// - writes a function expression as a function value, its body hoisted into a procedure of the
+//   module, and a call through a function value as `f.Invoke(...)`;
+// - keeps each captured variable in its environment (environments.ts);
+// - writes a nested function declaration as a function value made where its scope starts (as
+//   TypeScript hoists it), unless it is the translator's GoSub subroutine.
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import { functionKind, resultTypeOf } from '../procedure-spec';
+import { NameAllocator } from '../names-alloc';
+import type { StatementWriter } from '../statements';
+import { atom, type Out } from '../syntax';
+import { CALLABLE, type VbaType } from '../types';
+import type { CaptureAnalysis } from './capture';
+import { Environments } from './environments';
+import { patternIds } from './capture';
+import { immediateFunction } from './inline-callbacks';
+import { LambdaSite, type LambdaProcedure } from '../lambda-site';
+import type { FunctionLike } from '../function-shape';
+
+const isFunctionNode = (
+	n: B.Node,
+): n is B.ArrowFunctionExpression | B.FunctionExpression | B.FunctionDeclaration =>
+	n.type === 'ArrowFunctionExpression' ||
+	n.type === 'FunctionExpression' ||
+	n.type === 'FunctionDeclaration';
+
+export class LambdaWriter {
+	/** The environments of the procedure being written. */
+	readonly env: Environments;
+	/** Module function names written as callees (not values). */
+	private readonly callees = new WeakSet<B.Node>();
+	/** Nested function declarations already made into values. */
+	private readonly made = new WeakSet<B.Node>();
+
+	constructor(private readonly x: ExpressionWriter) {
+		this.env = new Environments(x, () => this.site);
+	}
+
+	private get analysis(): CaptureAnalysis | null {
+		return this.env.analysis;
+	}
+
+	private get ctx() {
+		return this.x.ctx;
+	}
+
+	private get site(): LambdaSite {
+		this.ctx.lambdas ??= new LambdaSite(this.ctx);
+		return this.ctx.lambdas;
+	}
+
+	/** At the start of a procedure's body: its environment, captured parameters, nested functions. */
+	procedureStart(node: FunctionLike, st: StatementWriter): void {
+		const hoisted = this.ctx.lambdas?.hoisted.get(node);
+		if (!hoisted && !needsAnalysis(node)) return;
+		this.env.begin(node, this.site.analysis(node), hoisted?.envParam ?? null);
+		this.env.startOwner(
+			node,
+			st,
+			node.params.flatMap((p) => patternIds(p)),
+		);
+		if (node.body.type === 'BlockStatement')
+			for (const s of node.body.body)
+				if (s.type === 'FunctionDeclaration' && this.isValueFunction(s))
+					this.makeLocalFunction(s, st);
+	}
+
+	/** An identifier that is a captured variable (its field) or a module function used as a value. */
+	functionValue(e: B.Identifier): Out | null {
+		const b = this.analysis?.references.get(e);
+		if (b) {
+			const p = this.env.path(b);
+			return p ? atom(p) : null;
+		}
+		if (this.callees.has(e) || this.x.proc.lookup(e.name)) return null;
+		return this.moduleFunctionValue(e);
+	}
+
+	/** `apply(double)`: a function of the module (or another) as a value. */
+	private moduleFunctionValue(e: B.Identifier): Out | null {
+		const fn = this.moduleFunction(e.name);
+		if (!fn) return null;
+		const name = this.x.name(e.name);
+		const target = this.ctx.imported.get(e.name);
+		const home = this.ctx.program.files.find(
+			(m) => m.file === this.ctx.info.file && m.kind !== 'class',
+		);
+		const procedure = `${target?.module ?? home?.name ?? this.ctx.info.name}.${name}`;
+		this.ctx.substitute(e, 'A function used as a value is an object whose Invoke method calls it');
+		const id = this.site.namedTarget(e.name, procedure, fn.params, fn.returns);
+		return atom(this.make(id, 'Nothing'));
+	}
+
+	/** A top-level function of this module (or an imported one) by name. */
+	private moduleFunction(name: string): { params: number; returns: boolean } | null {
+		for (const s of this.ctx.info.source.program?.body ?? []) {
+			const d = s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s;
+			if (d.type === 'FunctionDeclaration' && d.id?.name === name)
+				return { params: d.params.length, returns: functionKind(d, this.ctx) === 'Function' };
+		}
+		const from = this.ctx.imported.get(name);
+		if (from) {
+			const t = this.ctx.functionType(name);
+			if (t !== undefined) return { params: 3, returns: t !== null };
+		}
+		return null;
+	}
+
+	/** A module function passed as a callback (`xs.map(Double)`): called by name in the loop. */
+	moduleCallee(e: B.Identifier): { text: string; params: number } | null {
+		if (this.x.proc.lookup(e.name) || this.analysis?.references.get(e)) return null;
+		const fn = this.moduleFunction(e.name);
+		return fn ? { text: this.x.name(e.name), params: fn.params } : null;
+	}
+
+	/** Whether a name is a function of the module, which a value of it would be a function value. */
+	isFunctionName(name: string): boolean {
+		if (this.x.proc.lookup(name)) return false;
+		return this.moduleFunction(name) !== null;
+	}
+
+	/** `TsSupport.MakeFunction(New ModFn, id, env[, Me])`. */
+	private make(id: number, env: string): string {
+		const cls = this.site.className;
+		const self = this.ctx.isClass ? ', Me' : '';
+		return `${this.ctx.generated.support.call('MakeFunction')}(New ${cls}, ${id}, ${env}${self})`;
+	}
+
+	/** A function expression as a value. */
+	value(e: B.ArrowFunctionExpression | B.FunctionExpression): Out {
+		if (e.generator)
+			return this.x.unsupported(
+				e,
+				'A generator has no VBA form (VBA cannot suspend a procedure): return an array or Collection of the values instead',
+			);
+		const p = this.hoist(e);
+		const parent = this.analysis?.parent.get(e) ?? null;
+		const env = p.envParam && parent ? (this.env.envText(parent) ?? 'Nothing') : 'Nothing';
+		this.ctx.substitute(
+			e,
+			p.envParam
+				? 'A closure is an object whose Invoke method runs its body; the variables it shares live in an environment object'
+				: 'A function expression is an object whose Invoke method runs its body, hoisted into a procedure',
+		);
+		return atom(this.make(p.id, env));
+	}
+
+	/** Hoists a function's body into a procedure of the module (once). */
+	private hoist(
+		fn: B.ArrowFunctionExpression | B.FunctionExpression | B.FunctionDeclaration,
+	): LambdaProcedure {
+		const site = this.site;
+		const known = site.hoisted.get(fn);
+		if (known) return known;
+		const a = this.analysis ?? site.analysis(fn);
+		const needsEnv = a.needsEnv.has(fn) && !!a.parent.get(fn);
+		const envParam = needsEnv ? new NameAllocator([], this.ctx.names).fresh('env') : null;
+		const base =
+			fn.type === 'FunctionDeclaration' && fn.id
+				? fn.id.name
+				: (this.declaredName(fn, a) ?? 'Lambda');
+		const name = this.ctx.names.fresh(`${this.rootName()}_${base}`.replace(/[^A-Za-z0-9_]/g, ''));
+		const kind = functionKind(fn, this.ctx);
+		const procedure = this.ctx.isClass ? `Self.${name}` : `${this.ctx.info.name}.${name}`;
+		const id = site.addTarget(procedure, fn.params.length, kind === 'Function', needsEnv);
+		if (kind === 'Function') this.ctx.generated.support.call('LetAny');
+		const entry: LambdaProcedure = { name, id, envParam };
+		site.hoisted.set(fn, entry);
+		const parent = a.parent.get(fn);
+		const envClass = needsEnv && parent ? site.envClass(parent, a).name : '';
+		this.ctx.pending.push({
+			node: fn,
+			kind,
+			name,
+			visibility: this.ctx.isClass ? 'Friend' : 'Public',
+			statics: [],
+			leading: envParam ? [`ByVal ${envParam} As ${envClass}`] : [],
+			resultType: resultTypeOf(fn, this.ctx),
+		});
+		return entry;
+	}
+
+	/** The variable a function expression is stored in, named after it: `const add = ...` is `main_add`. */
+	private declaredName(fn: B.Node, a: CaptureAnalysis): string | null {
+		const local = a.names.get(fn);
+		if (local) return local;
+		for (const s of this.ctx.info.source.program?.body ?? []) {
+			const d = s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s;
+			if (d.type !== 'VariableDeclaration') continue;
+			for (const v of d.declarations)
+				if (v.init === fn && v.id.type === 'Identifier') return v.id.name;
+		}
+		return null;
+	}
+
+	/** The name hoisted procedures start with: the procedure they come from. */
+	private rootName(): string {
+		const own = this.env.fn ? this.ctx.lambdas?.hoisted.get(this.env.fn) : undefined;
+		if (own) return own.name.replace(/_[^_]*$/, '');
+		return this.x.proc.name.replace(/^Class_/, '');
+	}
+
+	/** Whether a nested function declaration is a function value (not a GoSub subroutine). */
+	private isValueFunction(f: B.FunctionDeclaration): boolean {
+		return !!f.id && !this.x.proc.subroutines.has(f.id.name);
+	}
+
+	/** `function helper() {}` inside a procedure: a function value made where its scope starts. */
+	localFunction(s: B.FunctionDeclaration): void {
+		const st = this.x.st;
+		st.lead(s);
+		if (!this.made.has(s)) this.makeLocalFunction(s, st);
+		this.ctx.comments.reached(s.loc?.end.line ?? 0);
+	}
+
+	private makeLocalFunction(s: B.FunctionDeclaration, st: StatementWriter): void {
+		if (!s.id) return;
+		this.made.add(s);
+		const value = this.value(s as unknown as B.FunctionExpression);
+		const b = this.analysis?.declared.get(s.id);
+		const p = b ? this.env.path(b) : null;
+		if (p) {
+			st.emit(`Set ${p} = ${value.text}`);
+			this.x.proc.bind(s.id.name, { vbaName: p, type: CALLABLE, ref: false });
+			return;
+		}
+		const { name, dim } = this.x.proc.localName(s.id.name, 'Object');
+		if (dim) st.emit(`Dim ${name} As Object`);
+		st.emit(`Set ${name} = ${value.text}`);
+		this.x.proc.bind(s.id.name, { vbaName: name, type: CALLABLE, ref: false });
+	}
+
+	/** A call with a substitute: through a function value, or of a function made in place. */
+	call(e: B.CallExpression): Out | null {
+		const inline = immediateFunction(e);
+		if (inline) return this.x.sub.callbacks.immediate(e, inline, true);
+		const target = this.invokeTarget(e);
+		if (!target) return null;
+		return atom(`${target}.Invoke(${this.x.calls.args(e.arguments)})`);
+	}
+
+	/** The same as a statement. */
+	callStatement(e: B.CallExpression): string[] | null {
+		const inline = immediateFunction(e);
+		if (inline) {
+			this.x.sub.callbacks.immediate(e, inline, false);
+			return [];
+		}
+		const target = this.invokeTarget(e);
+		if (!target) return null;
+		const list = this.x.calls.args(e.arguments);
+		return [`${target}.Invoke${list ? ` ${list}` : ''}`];
+	}
+
+	/** The function value a call goes through (`f` of `f(x)`), or null for an ordinary call. */
+	private invokeTarget(e: B.CallExpression): string | null {
+		const c = e.callee;
+		if (c.type === 'Identifier') {
+			if (this.x.proc.subroutines.has(c.name)) return null;
+			const b = this.analysis?.references.get(c);
+			const v = this.x.proc.lookup(c.name);
+			// TypeScript calls a variable only when it holds a function.
+			const variant = !v || v.type.name === 'Variant' || v.type.name === 'Object';
+			const value =
+				b?.callable || v?.type.callable || (this.ctx.handwritten && (b || v) && variant);
+			if (value) return this.x.text(c);
+			if (!b && !v) this.callees.add(c);
+			return null;
+		}
+		if (c.type === 'MemberExpression' || c.type === 'CallExpression') {
+			const t = this.x.kindOf(c);
+			if (t?.callable) return this.x.text(c);
+		}
+		return null;
+	}
+
+	/** The result type of a call of a function made in place. */
+	resultType(e: B.CallExpression): VbaType | null {
+		const inline = immediateFunction(e);
+		if (inline) return resultTypeOf(inline, this.ctx);
+		return null;
+	}
+}
+
+/** Whether a function has nested functions (only then do its names need resolving). */
+function needsAnalysis(node: FunctionLike): boolean {
+	let found = false;
+	const stack: unknown[] = [node.body];
+	let budget = 1_000_000;
+	while (stack.length > 0 && !found && budget-- > 0) {
+		const n = stack.pop();
+		if (!n || typeof n !== 'object') continue;
+		if (Array.isArray(n)) {
+			stack.push(...n);
+			continue;
+		}
+		const o = n as B.Node;
+		if (typeof (o as { type?: unknown }).type !== 'string') continue;
+		if (isFunctionNode(o) || o.type === 'ObjectMethod') found = true;
+		for (const [k, v] of Object.entries(o))
+			if (k !== 'loc' && v && typeof v === 'object') stack.push(v);
+	}
+	return found;
+}

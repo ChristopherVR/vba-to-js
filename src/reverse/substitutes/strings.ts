@@ -1,0 +1,180 @@
+// String methods as VBA's string functions. TypeScript counts from 0 and VBA from 1, so an index
+// gains 1 on the way in (`s.charAt(i)` is `Mid$(s, i + 1, 1)`) and loses it on the way out
+// (`s.indexOf(t)` is `InStr(1, s, t, vbBinaryCompare) - 1`). Comparisons are binary (case
+// sensitive), as in TypeScript. `trim` removes spaces only (TypeScript: any white space).
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import { atom, binaryOut, PREC, stringOut, wrap, type Out } from '../syntax';
+import { listType, typeNamed, type VbaType } from '../types';
+
+const STRING = typeNamed('String');
+const LONG = typeNamed('Long');
+const BOOLEAN = typeNamed('Boolean');
+
+/** The type each string method gives. */
+const RESULT: Readonly<Record<string, VbaType>> = {
+	toUpperCase: STRING,
+	toLowerCase: STRING,
+	trim: STRING,
+	trimStart: STRING,
+	trimEnd: STRING,
+	slice: STRING,
+	substring: STRING,
+	substr: STRING,
+	charAt: STRING,
+	replace: STRING,
+	replaceAll: STRING,
+	repeat: STRING,
+	padStart: STRING,
+	padEnd: STRING,
+	concat: STRING,
+	toString: STRING,
+	includes: BOOLEAN,
+	startsWith: BOOLEAN,
+	endsWith: BOOLEAN,
+	indexOf: LONG,
+	lastIndexOf: LONG,
+	charCodeAt: LONG,
+	codePointAt: LONG,
+	localeCompare: LONG,
+	split: listType(STRING),
+};
+
+const isPlain = (text: string): boolean =>
+	/^(?:[A-Za-z_][\w.]*|"(?:[^"]|"")*"|-?[\d.]+)$/.test(text);
+
+export class StringMethods {
+	constructor(private readonly x: ExpressionWriter) {}
+
+	private get support() {
+		return this.x.ctx.generated.support;
+	}
+
+	resultType(name: string): VbaType | null {
+		return RESULT[name] ?? null;
+	}
+
+	/** `s[i]`: the character at `i`. */
+	index(s: Out, i: B.Expression): Out {
+		return atom(`Mid$(${s.text}, ${this.plusOne(i)}, 1)`);
+	}
+
+	/** An index as VBA's position: `i + 1`, folded for a literal. */
+	private plusOne(i: B.Node): string {
+		if (i.type === 'NumericLiteral') return String(i.value + 1);
+		return binaryOut('+', this.x.write(i), atom('1')).text;
+	}
+
+	/** A string method call, or null when the name is not one. */
+	call(e: B.CallExpression, name: string, s: Out): Out | null {
+		const args = e.arguments as B.Expression[];
+		const a = (i: number): string => this.x.text(args[i] as B.Expression);
+		const has = (i: number): boolean => args.length > i;
+		const str = s.text;
+		switch (name) {
+			case 'toUpperCase':
+			case 'toLocaleUpperCase':
+				return atom(`UCase$(${str})`);
+			case 'toLowerCase':
+			case 'toLocaleLowerCase':
+				return atom(`LCase$(${str})`);
+			case 'trim':
+				return atom(`Trim$(${str})`);
+			case 'trimStart':
+				return atom(`LTrim$(${str})`);
+			case 'trimEnd':
+				return atom(`RTrim$(${str})`);
+			case 'includes':
+				return { text: `InStr(1, ${str}, ${a(0)}, vbBinaryCompare) > 0`, prec: PREC.compare };
+			case 'startsWith':
+				return { text: `InStr(1, ${str}, ${a(0)}, vbBinaryCompare) = 1`, prec: PREC.compare };
+			case 'endsWith': {
+				const t = a(0);
+				if (isPlain(t)) return { text: `Right$(${str}, Len(${t})) = ${t}`, prec: PREC.compare };
+				return atom(`${this.support.call('StrEndsWith')}(${str}, ${t})`);
+			}
+			case 'indexOf': {
+				const from = has(1) ? this.plusOne(args[1] as B.Expression) : '1';
+				return binaryOut('-', atom(`InStr(${from}, ${str}, ${a(0)}, vbBinaryCompare)`), atom('1'));
+			}
+			case 'lastIndexOf':
+				return binaryOut('-', atom(`InStrRev(${str}, ${a(0)}, -1, vbBinaryCompare)`), atom('1'));
+			case 'slice':
+				return atom(
+					`${this.support.call('StrSlice')}(${[str, ...args.map((_, i) => a(i))].join(', ')})`,
+				);
+			case 'substring':
+				return atom(
+					`${this.support.call('StrSubstring')}(${[str, ...args.map((_, i) => a(i))].join(', ')})`,
+				);
+			case 'substr':
+				return atom(
+					`Mid$(${str}, ${this.plusOne(args[0] as B.Expression)}${has(1) ? `, ${a(1)}` : ''})`,
+				);
+			case 'charAt':
+				return atom(`Mid$(${str}, ${has(0) ? this.plusOne(args[0] as B.Expression) : '1'}, 1)`);
+			case 'charCodeAt':
+			case 'codePointAt':
+				return atom(
+					`AscW(Mid$(${str}, ${has(0) ? this.plusOne(args[0] as B.Expression) : '1'}, 1))`,
+				);
+			case 'split': {
+				const sep = args[0];
+				if (sep?.type === 'StringLiteral' && sep.value !== '' && !has(1))
+					return atom(`Split(${str}, ${a(0)})`);
+				return atom(
+					`${this.support.call('StrSplit')}(${[str, ...args.map((_, i) => a(i))].join(', ')})`,
+				);
+			}
+			case 'replace':
+			case 'replaceAll': {
+				if (
+					args[0]?.type === 'RegExpLiteral' ||
+					args[1]?.type === 'ArrowFunctionExpression' ||
+					args[1]?.type === 'FunctionExpression'
+				)
+					return this.x.unsupported(
+						e,
+						'replace with a regular expression or a function has no VBA form: use Replace with a string, or VBScript.RegExp (Windows only)',
+					);
+				const count = name === 'replace' ? ', 1, 1' : '';
+				return atom(`Replace(${str}, ${a(0)}, ${a(1)}${count})`);
+			}
+			case 'repeat':
+				return atom(`Replace(Space$(${a(0)}), " ", ${str})`);
+			case 'padStart':
+			case 'padEnd': {
+				const proc = name === 'padStart' ? 'StrPadStart' : 'StrPadEnd';
+				return atom(`${this.support.call(proc)}(${[str, ...args.map((_, i) => a(i))].join(', ')})`);
+			}
+			case 'concat':
+				return args.reduce<Out>((acc, x) => binaryOut('&', acc, this.x.write(x)), s);
+			case 'toString':
+			case 'valueOf':
+				return s;
+			case 'localeCompare':
+				return atom(`StrComp(${str}, ${a(0)}, vbTextCompare)`);
+			default:
+				return null;
+		}
+	}
+
+	/** `String.fromCharCode(c)`, `String(x)`. */
+	staticCall(name: string, args: readonly B.Expression[]): Out | null {
+		if (name === 'fromCharCode' || name === 'fromCodePoint')
+			return args
+				.map((a) => atom(`ChrW(${this.x.text(a)})`))
+				.reduce((acc, c) => binaryOut('&', acc, c));
+		return null;
+	}
+
+	/** Whether a quoted VBA string literal is the empty string. */
+	static isEmptyLiteral(text: string): boolean {
+		return text === stringOut('').text;
+	}
+
+	/** Wraps text for use as a call's receiver. */
+	static receiver(o: Out): string {
+		return wrap(o, PREC.atom);
+	}
+}

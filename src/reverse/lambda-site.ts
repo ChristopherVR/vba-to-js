@@ -1,0 +1,144 @@
+// A module's function values. VBA has no function values, so each one is an object of one
+// generated class per module, `<Module>Fn`, that knows which procedure it stands for (`Id`), the
+// environment it was made in (`Env`, a closure's captured variables) and, in a class module, the
+// object it belongs to (`Self`). Its `Invoke` method calls the procedure:
+//
+//   Set f = TsSupport.MakeFunction(New Module1Fn, 2, env)   ' const f = (x) => x + n
+//   y = f.Invoke(1)                                          ' f(1)
+//
+// The procedures are the functions' bodies, hoisted into the module: `Public` in a standard
+// module (the dispatcher calls them), `Friend` in a class module (through its typed `Self`).
+// A closure's environment is a generated class too, `<Module>Env`, with a field per captured
+// variable and the enclosing environment as `Parent` (see substitutes/capture.ts).
+import type * as B from '@babel/types';
+import { vbaIdentifier } from '../bridge/names';
+import type { ModuleContext } from './context';
+import type { GeneratedClass } from './generated';
+import { NameAllocator } from './names-alloc';
+import {
+	analyseCaptures,
+	type Binding,
+	type CaptureAnalysis,
+	type Owner,
+} from './substitutes/capture';
+
+/** One `Case` of the dispatcher: the procedure a function value calls. */
+interface Target {
+	readonly id: number;
+	/** The qualified procedure name (`Module1.MainLambda`, `Self.MainLambda`). */
+	readonly procedure: string;
+	readonly params: number;
+	readonly returns: boolean;
+	readonly env: boolean;
+}
+
+/** What the lambdas of a module know about one function they write as a procedure. */
+export interface LambdaProcedure {
+	readonly name: string;
+	readonly id: number;
+	/** The name of the environment parameter, when the function needs one. */
+	readonly envParam: string | null;
+}
+
+export class LambdaSite {
+	private dispatcher: GeneratedClass | null = null;
+	private readonly targets: Target[] = [];
+	private readonly analyses = new Map<B.Node, CaptureAnalysis>();
+	/** The analysis each nested function belongs to. */
+	private readonly rootOf = new Map<B.Node, CaptureAnalysis>();
+	private readonly envClasses = new Map<Owner, { name: string; fields: Map<Binding, string> }>();
+	/** Function nodes already hoisted, with their procedure. */
+	readonly hoisted = new Map<B.Node, LambdaProcedure>();
+	/** Module-level functions referenced as values, by lower-case name, with their Id. */
+	private readonly named = new Map<string, number>();
+	private maxArgs = 3;
+
+	constructor(private readonly ctx: ModuleContext) {}
+
+	/** The capture analysis covering a function (its own, for a top-level one). */
+	analysis(fn: B.Node): CaptureAnalysis {
+		const known = this.rootOf.get(fn);
+		if (known) return known;
+		const a = analyseCaptures(fn);
+		this.analyses.set(fn, a);
+		for (const f of a.functions) this.rootOf.set(f, a);
+		return a;
+	}
+
+	/** The dispatcher class's name. */
+	get className(): string {
+		this.dispatcher ??= this.ctx.generated.addClass(`${this.ctx.info.name}Fn`, () => this.render());
+		return this.dispatcher.name;
+	}
+
+	/** Adds a procedure the dispatcher can call; returns its Id. */
+	addTarget(procedure: string, params: number, returns: boolean, env: boolean): number {
+		void this.className;
+		const id = this.targets.length + 1;
+		this.targets.push({ id, procedure, params, returns, env });
+		this.maxArgs = Math.max(this.maxArgs, params);
+		return id;
+	}
+
+	/** The Id of a module-level function used as a value (made on first use). */
+	namedTarget(name: string, procedure: string, params: number, returns: boolean): number {
+		const key = name.toLowerCase();
+		const known = this.named.get(key);
+		if (known !== undefined) return known;
+		const id = this.addTarget(procedure, params, returns, false);
+		this.named.set(key, id);
+		return id;
+	}
+
+	/** The environment class of an owner, and its field for each captured binding. */
+	envClass(owner: Owner, a: CaptureAnalysis): { name: string; fields: Map<Binding, string> } {
+		const known = this.envClasses.get(owner);
+		if (known) return known;
+		const names = new NameAllocator(['Parent']);
+		const fields = new Map<Binding, string>();
+		for (const b of a.fields.get(owner) ?? []) fields.set(b, names.fresh(vbaIdentifier(b.name)));
+		const cls = this.ctx.generated.addClass(`${this.ctx.info.name}Env`, () => [
+			'Option Explicit',
+			"' The variables a closure shares with the procedure that made it.",
+			'Public Parent As Object',
+			...[...fields.values()].map((f) => `Public ${f} As Variant`),
+		]);
+		const entry = { name: cls.name, fields };
+		this.envClasses.set(owner, entry);
+		return entry;
+	}
+
+	/** The dispatcher's lines. */
+	private render(): string[] {
+		const i = this.ctx.options.indent;
+		const support = this.ctx.generated.support.name;
+		const args = Array.from({ length: this.maxArgs }, (_, k) => `a${k + 1}`);
+		const out = [
+			'Option Explicit',
+			"' A function value: Invoke calls the procedure Id names, with the environment it was made in.",
+			'Public Id As Long',
+			'Public Env As Object',
+		];
+		if (this.ctx.isClass) out.push(`Public Self As ${this.ctx.info.name}`);
+		out.push(
+			`Public Function Invoke(${args.map((a) => `Optional ByVal ${a} As Variant`).join(', ')}) As Variant`,
+			`${i}Dim result As Variant`,
+			`${i}Select Case Id`,
+		);
+		for (const t of this.targets) {
+			const list = [...(t.env ? ['Env'] : []), ...args.slice(0, t.params)].join(', ');
+			out.push(`${i.repeat(2)}Case ${t.id}`);
+			out.push(
+				t.returns
+					? `${i.repeat(3)}${support}.LetAny result, ${t.procedure}(${list})`
+					: `${i.repeat(3)}${t.procedure}${list ? ` ${list}` : ''}`,
+			);
+		}
+		out.push(
+			`${i}End Select`,
+			`${i}If IsObject(result) Then Set Invoke = result Else Invoke = result`,
+			'End Function',
+		);
+		return out;
+	}
+}

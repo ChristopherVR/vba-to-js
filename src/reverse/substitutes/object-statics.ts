@@ -1,0 +1,39 @@
+// `Object.keys`, `Object.values`, `Object.entries`, `Object.assign`, `Object.freeze` and
+// `Object.seal` on an object literal (a Dictionary): its `Keys`, its `Items`, `TsSupport.Entries`,
+// `TsSupport.AssignObject`, and the Dictionary itself (it cannot be frozen).
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import { atom, PREC, wrap, type Out } from '../syntax';
+
+/** `Object.name(args)` with a VBA form, or null. */
+export function objectStatic(
+	x: ExpressionWriter,
+	e: B.CallExpression,
+	name: string,
+	args: readonly B.Expression[],
+): Out | null {
+	const first = args[0];
+	if (!first) return null;
+	if (x.classOf(first))
+		return x.unsupported(e, `Object.${name} of a class instance has no VBA form: name its members`);
+	const o = wrap(x.write(first), PREC.atom);
+	switch (name) {
+		case 'keys':
+			return atom(`${o}.Keys`);
+		case 'values':
+			return atom(`${o}.Items`);
+		case 'entries':
+			return atom(`${x.ctx.generated.support.call('Entries')}(${o})`);
+		case 'assign': {
+			x.ctx.substitute(e, 'Object.assign copies the items of each Dictionary into the first');
+			const rest = args.slice(1).map((a) => x.text(a));
+			return atom(`${x.ctx.generated.support.call('AssignObject')}(${[o, ...rest].join(', ')})`);
+		}
+		case 'freeze':
+		case 'seal':
+			x.ctx.substitute(e, `Object.${name} is left out: a Dictionary cannot be frozen`);
+			return atom(o);
+		default:
+			return null;
+	}
+}

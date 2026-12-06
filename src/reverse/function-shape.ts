@@ -1,0 +1,203 @@
+// Questions about a TypeScript function the procedure writers ask: its statements (an arrow
+// with an expression body is one `return`), whether it gives back a value (a VBA `Function`) or
+// not (a `Sub`), and whether a function nested in a procedure is the translator's GoSub target
+// (no parameters, called as a statement and nothing else) rather than a closure.
+import type * as B from '@babel/types';
+
+/** A function the reverse translator writes as a VBA procedure. */
+export type FunctionLike =
+	| B.FunctionDeclaration
+	| B.ClassMethod
+	| B.ArrowFunctionExpression
+	| B.FunctionExpression
+	| B.ObjectMethod;
+
+const BUDGET = 1_000_000;
+
+const isFunction = (n: { type: string }): boolean =>
+	n.type === 'FunctionDeclaration' ||
+	n.type === 'FunctionExpression' ||
+	n.type === 'ArrowFunctionExpression' ||
+	n.type === 'ClassMethod' ||
+	n.type === 'ObjectMethod' ||
+	n.type === 'ClassDeclaration' ||
+	n.type === 'ClassExpression';
+
+/** Visits the nodes of a function's own body (not nested functions or classes). */
+export function visitOwn(root: unknown, visit: (n: B.Node) => boolean | void): void {
+	const stack: unknown[] = [root];
+	let budget = BUDGET;
+	while (stack.length > 0 && budget-- > 0) {
+		const n = stack.pop();
+		if (!n || typeof n !== 'object') continue;
+		if (Array.isArray(n)) {
+			for (let i = n.length - 1; i >= 0; i--) stack.push(n[i]);
+			continue;
+		}
+		const o = n as B.Node;
+		if (typeof (o as { type?: unknown }).type !== 'string') continue;
+		if (o !== root && isFunction(o)) continue;
+		if (visit(o) === false) continue;
+		for (const [k, v] of Object.entries(o)) {
+			if (k === 'loc' || k.endsWith('Comments') || k === 'extra') continue;
+			if (k === 'typeAnnotation' || k === 'returnType' || k === 'typeParameters') continue;
+			if (v && typeof v === 'object') stack.push(v);
+		}
+	}
+}
+
+/** The statements of a function's body (an expression body is `return expression`). */
+export function bodyOf(fn: FunctionLike): B.Statement[] {
+	if (fn.body.type === 'BlockStatement') return fn.body.body;
+	const ret: B.ReturnStatement = {
+		type: 'ReturnStatement',
+		argument: fn.body,
+		loc: fn.body.loc ?? null,
+		start: fn.body.start ?? null,
+		end: fn.body.end ?? null,
+	} as B.ReturnStatement;
+	return [ret];
+}
+
+/** Whether a function gives back a value somewhere (a `return` with an argument). */
+export function returnsValue(fn: FunctionLike): boolean {
+	if (fn.body.type !== 'BlockStatement') return !isStatementLike(fn.body);
+	let found = false;
+	visitOwn(fn.body, (n) => {
+		if (n.type === 'ReturnStatement' && n.argument) found = true;
+		return !found;
+	});
+	return found;
+}
+
+/**
+ * An arrow's expression body that is there for its effect, not its value: an assignment, an
+ * update, `console.log(...)`, or a method that changes its object (`xs.push(x)`).
+ */
+function isStatementLike(e: B.Expression): boolean {
+	if (e.type === 'AssignmentExpression' || e.type === 'UpdateExpression') return true;
+	if (e.type === 'UnaryExpression' && e.operator === 'void') return true;
+	if (e.type !== 'CallExpression') return false;
+	const c = e.callee;
+	if (
+		c.type === 'MemberExpression' &&
+		c.object.type === 'Identifier' &&
+		c.object.name === 'console'
+	)
+		return true;
+	if (c.type === 'MemberExpression' && c.property.type === 'Identifier') {
+		const name = c.property.name;
+		if (c.object.type === 'Identifier' && c.object.name === 'Debug') return true;
+		return ['push', 'forEach', 'set', 'add', 'delete', 'clear', 'unshift', 'Print'].includes(name);
+	}
+	return false;
+}
+
+/** Whether a function body refers to `this` (outside nested non-arrow functions). */
+export function usesThis(fn: FunctionLike): boolean {
+	let found = false;
+	const stack: unknown[] = [fn.body];
+	let budget = BUDGET;
+	while (stack.length > 0 && budget-- > 0 && !found) {
+		const n = stack.pop();
+		if (!n || typeof n !== 'object') continue;
+		if (Array.isArray(n)) {
+			stack.push(...n);
+			continue;
+		}
+		const o = n as B.Node;
+		if (typeof (o as { type?: unknown }).type !== 'string') continue;
+		if (o.type === 'ThisExpression') found = true;
+		if (o.type === 'FunctionExpression' || o.type === 'FunctionDeclaration') continue;
+		if (o.type === 'ClassDeclaration' || o.type === 'ClassExpression') continue;
+		for (const [k, v] of Object.entries(o))
+			if (k !== 'loc' && v && typeof v === 'object') stack.push(v);
+	}
+	return found;
+}
+
+/**
+ * Whether a nested function is a GoSub target: no parameters, no `return` of a value, and every
+ * mention of its name in the procedure is a call statement `name()`.
+ */
+export function isGoSubTarget(f: B.FunctionDeclaration, body: readonly B.Statement[]): boolean {
+	if (!f.id || f.params.length > 0 || f.async || f.generator || returnsValue(f)) return false;
+	const name = f.id.name;
+	let ok = true;
+	const calls = new Set<B.Node>();
+	visitAll(body, (n) => {
+		if (
+			n.type === 'ExpressionStatement' &&
+			n.expression.type === 'CallExpression' &&
+			n.expression.callee.type === 'Identifier' &&
+			n.expression.callee.name === name &&
+			n.expression.arguments.length === 0
+		)
+			calls.add(n.expression.callee);
+	});
+	visitAll(body, (n) => {
+		if (n.type === 'Identifier' && n.name === name && !calls.has(n) && n !== f.id) ok = false;
+	});
+	// A GoSub target shares the procedure's variables but not a nested function's.
+	return ok;
+}
+
+function visitAll(root: unknown, visit: (n: B.Node) => void): void {
+	const stack: unknown[] = [root];
+	let budget = BUDGET;
+	while (stack.length > 0 && budget-- > 0) {
+		const n = stack.pop();
+		if (!n || typeof n !== 'object') continue;
+		if (Array.isArray(n)) {
+			stack.push(...n);
+			continue;
+		}
+		const o = n as B.Node;
+		if (typeof (o as { type?: unknown }).type !== 'string') continue;
+		visit(o);
+		for (const [k, v] of Object.entries(o))
+			if (k !== 'loc' && v && typeof v === 'object') stack.push(v);
+	}
+}
+
+/** A function declared at the top of a module, by name. */
+export function declaredFunction(
+	body: readonly B.Statement[],
+	name: string,
+): B.FunctionDeclaration | null {
+	for (const s of body) {
+		const d = s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s;
+		if (d.type === 'FunctionDeclaration' && d.id?.name === name) return d;
+	}
+	return null;
+}
+
+const packedCache = new WeakMap<readonly B.Statement[], Set<B.Node>>();
+
+/**
+ * Rest parameters of the module's functions that some call spreads an array into
+ * (`sum(...xs)`): VBA cannot spread, so such a parameter is one array argument that each call
+ * packs, rather than a ParamArray.
+ */
+export function packedRests(body: readonly B.Statement[]): Set<B.Node> {
+	const known = packedCache.get(body);
+	if (known) return known;
+	const out = new Set<B.Node>();
+	visitAll(body, (n) => {
+		if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier') return;
+		const fn = declaredFunction(body, n.callee.name);
+		const rest = fn?.params.at(-1);
+		if (rest?.type !== 'RestElement') return;
+		const from = (fn as B.FunctionDeclaration).params.length - 1;
+		if (n.arguments.some((a, i) => i >= from && a.type === 'SpreadElement')) out.add(rest);
+	});
+	packedCache.set(body, out);
+	return out;
+}
+
+/** The constructor of a class of the program, if it takes parameters. */
+export function parameterisedConstructor(d: B.ClassDeclaration): B.ClassMethod | null {
+	for (const m of d.body.body)
+		if (m.type === 'ClassMethod' && m.kind === 'constructor' && m.params.length > 0) return m;
+	return null;
+}

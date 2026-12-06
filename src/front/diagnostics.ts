@@ -14,7 +14,11 @@ export type DiagnosticSeverity = 'error' | 'warning' | 'info';
  * - `unstructured`: control flow (GoTo, GoSub, Resume) that no structured form or state machine
  *   can express (a state machine itself is exact and gets none);
  * - `semantics`: translated, but TypeScript behaves differently in a corner VBA defines;
- * - `subset`: TypeScript outside the subset the reverse translator reads;
+ * - `subset`: TypeScript the reverse translator has no VBA form for (the message says why and
+ *   what to write instead);
+ * - `substitute`: TypeScript the reverse translator wrote as VBA that does the same job in another
+ *   shape (a closure as a class, `for ... in` as `For Each` over the keys); the message names any
+ *   difference in behaviour;
  * - `name`: a module or member name the output cannot hold as written (the module is skipped, or
  *   the name escaped).
  */
@@ -25,6 +29,7 @@ export type DiagnosticCode =
 	| 'unstructured'
 	| 'semantics'
 	| 'subset'
+	| 'substitute'
 	| 'name';
 
 /** A problem found in one module, at a span of its source. */

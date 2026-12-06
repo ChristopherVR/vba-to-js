@@ -1,0 +1,66 @@
+// Names the reverse translator makes up (a temporary for `a ?? b`, a loop counter for
+// `xs.map(...)`, the class a closure becomes) must never take a name the TypeScript uses. A
+// `NameAllocator` knows every name already taken, in VBA's case-insensitive sense, and hands
+// out `base`, `base2`, `base3`, ... skipping those and VBA's keywords.
+import { isVbaKeyword } from '../bridge/vba-names';
+
+/** At most this many nodes are visited when collecting names. */
+const BUDGET = 2_000_000;
+
+/** Every identifier and name-like key in a subtree (names, labels, member and property keys). */
+export function identifiersIn(node: unknown, into: Set<string> = new Set()): Set<string> {
+	const stack: unknown[] = [node];
+	let budget = BUDGET;
+	while (stack.length > 0 && budget-- > 0) {
+		const n = stack.pop();
+		if (!n || typeof n !== 'object') continue;
+		if (Array.isArray(n)) {
+			for (const x of n) stack.push(x);
+			continue;
+		}
+		const o = n as Record<string, unknown>;
+		if (o.type === 'Identifier' && typeof o.name === 'string') into.add(o.name.toLowerCase());
+		for (const [k, v] of Object.entries(o)) {
+			if (k === 'loc' || k === 'leadingComments' || k === 'trailingComments') continue;
+			if (k === 'innerComments' || k === 'extra') continue;
+			if (v && typeof v === 'object') stack.push(v);
+		}
+	}
+	return into;
+}
+
+export class NameAllocator {
+	private readonly used = new Set<string>();
+
+	constructor(
+		seed: Iterable<string> = [],
+		private readonly parent: NameAllocator | null = null,
+	) {
+		for (const s of seed) this.used.add(s.toLowerCase());
+	}
+
+	/** Whether a name is taken here or by the enclosing allocator. */
+	has(name: string): boolean {
+		const key = name.toLowerCase();
+		return this.used.has(key) || (this.parent?.has(key) ?? false);
+	}
+
+	/** Marks a name as taken. */
+	reserve(name: string): void {
+		this.used.add(name.toLowerCase());
+	}
+
+	/** A name that starts with `base` (a VBA identifier) and is not taken; it is taken from now on. */
+	fresh(base: string): string {
+		// A bracketed or otherwise invalid base keeps its letters (`[Step]` is `Step2`).
+		const letters = base.replace(/[^A-Za-z0-9_]/g, '');
+		const stem = /^[A-Za-z]/.test(letters) ? letters : 'tmp';
+		for (let n = 1; ; n++) {
+			const candidate = n === 1 ? stem : `${stem}${n}`;
+			if (candidate.length > 255) return this.fresh('tmp');
+			if (this.has(candidate) || isVbaKeyword(candidate)) continue;
+			this.reserve(candidate);
+			return candidate;
+		}
+	}
+}

@@ -1,0 +1,126 @@
+' warning substitute 2:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 4:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 15:1 A string enum is one constant per member (Color.Red is Color_Red)
+' warning substitute 20:7 A const object of constants is one constant per property (Limits.max is Limits_max)
+' warning substitute 27:23 A Map is a Scripting.Dictionary: instanceof Map is TypeName(x) = "Dictionary", which an object literal (a Dictionary too) also passes
+' warning substitute 29:16 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)
+' warning substitute 34:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 35:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 40:23 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' ==== Types.bas
+Attribute VB_Name = "Types"
+' Interfaces and type aliases, enums, const objects, typeof and instanceof.
+
+Private Enum Direction
+    Up = 1
+    Down
+    Left
+End Enum
+
+Private Const Color_Red = "red"
+Private Const Color_Green = "green"
+
+Private Const Limits_max = 10
+Private Const Limits_min = 2
+
+Private Function describe(ByVal value As Variant) As String
+    If VarType(value) = vbString Then
+        describe = "string " & value
+        Exit Function
+    End If
+    If TsSupport.TypeOfValue(value) = "number" Then
+        describe = "number " & value
+        Exit Function
+    End If
+    If VarType(value) = vbBoolean Then
+        describe = "boolean"
+        Exit Function
+    End If
+    If IsEmpty(value) Then
+        describe = "undefined"
+        Exit Function
+    End If
+    If TypeName(value) = "Dictionary" Then
+        describe = "map"
+        Exit Function
+    End If
+    If IsArray(value) Then
+        describe = "array"
+        Exit Function
+    End If
+    describe = TsSupport.TypeOfValue(value)
+End Function
+
+Public Sub main()
+    Const id As Variant = 42
+    Dim s As Object
+    Set s = TsSupport.NewObject("kind", "square", "size", 3)
+    Debug.Print TsSupport.ToText(id) & " " & TsSupport.ToText(s("kind")) & " " & CStr(s("size"))
+    Debug.Print TsSupport.ToText(Up) & " " & TsSupport.ToText(Left)
+    Debug.Print Color_Green
+    Debug.Print TsSupport.ToText(Limits_max - Limits_min)
+    Debug.Print describe("a") & " " & describe(1) & " " & describe(True) & " " & describe(Empty)
+    Debug.Print describe(TsSupport.NewObject()) & " " & describe(Array(1))
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' What TypeScript's typeof gives for a value.
+Public Function TypeOfValue(ByVal value As Variant) As String
+    If IsObject(value) Then
+        TypeOfValue = "object"
+    ElseIf IsArray(value) Or IsNull(value) Then
+        TypeOfValue = "object"
+    Else
+        Select Case VarType(value)
+            Case vbEmpty
+                TypeOfValue = "undefined"
+            Case vbString
+                TypeOfValue = "string"
+            Case vbBoolean
+                TypeOfValue = "boolean"
+            Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency, vbDecimal
+                TypeOfValue = "number"
+            Case Else
+                TypeOfValue = "object"
+        End Select
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function

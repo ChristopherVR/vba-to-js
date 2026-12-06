@@ -1,14 +1,14 @@
 ---
 title: Back to VBA
-description: Turn translated or hand-written TypeScript back into VBA modules, what TypeScript the reverse translator reads, and how faithful the round trip is.
+description: Turn translated or hand-written TypeScript back into VBA modules, the substitutes the reverse translator writes for what VBA lacks, and how faithful the round trip is.
 ---
 
 # Back to VBA
 
 The reverse translator writes TypeScript back as VBA modules, in the format the VBA editor
 imports (`Attribute VB_Name` first, `.bas` for a module, `.cls` for a class). It reads two kinds of
-TypeScript: what the [translator](./translate) wrote, and hand-written TypeScript inside a
-documented subset. So a team can move a macro to TypeScript, keep working on it there, and still
+TypeScript: what the [translator](./translate) wrote, and hand-written TypeScript, where what VBA
+has no form for is written as a substitute that does the same job. So a team can move a macro to TypeScript, keep working on it there, and still
 hand a VBA module to the people who need one.
 
 ## Write TypeScript back as VBA
@@ -28,14 +28,21 @@ function's name. The module is named after the file, or after an `Attribute VB_N
 
 ## The TypeScript it reads
 
-Inside the subset are:
+The reverse reads two kinds of TypeScript. A file with a `// @vba` pragma, or one that imports
+the helpers, is the translator's: its types are VBA's (`Long`, `Currency`, `Variant`) and it
+comes back as the VBA it came from. Any other file is plain TypeScript, read with TypeScript's
+meaning: `number` is a `Double`, an array a Variant holding a VBA array, an object literal a
+`Scripting.Dictionary`.
 
-- functions, with typed parameters (`Ref<T>` for ByRef) and a return type, and `void` for a Sub;
-- `let` and `const` with a type, including the helpers' types (`Long`, `Currency`, `Variant`);
-- `if`, `switch` without fall-through, `for` over a counter, `while`, `do ... while`, `for ... of`
-  over a collection or array, `break` out of a loop;
+What VBA has a form for is written directly:
+
+- functions, with typed parameters (`Ref<T>` for ByRef), defaults (`Optional`), a rest parameter
+  (`ParamArray`) and a return type, and `void` for a Sub;
+- `let` and `const`, typed or with the type of their value;
+- `if`, `switch`, `for` over a counter, `while`, `do ... while`, `for ... of` over an array or
+  collection, `break` out of a loop;
 - enums, interfaces with only fields (a VBA `Type`), and classes with fields, a constructor,
-  getters, setters and methods;
+  getters and setters (`Property Get/Let/Set`) and methods; `x instanceof C` is `TypeOf x Is C`;
 - calls of the helpers, which become VBA's library calls (`Format`, `UCase`, `Err.Raise`);
 - `throw new Error(message)`, which becomes `Err.Raise`;
 - `// @vba` comments, which carry lines with no TypeScript form (`Option Explicit`, an
@@ -49,12 +56,31 @@ A variable whose TypeScript name is not one the translator writes (`$$x`, `_tmp`
 a `name` warning, and two variables that would become one VBA name in the same scope (`x` and
 `$$x`, `Y` and `y`) get a `name` error.
 
-Anything else is reported as a `subset` error with the TypeScript line and column, and the rest
-of the module is still written:
+## Substitutes
+
+TypeScript that VBA has no form for, but whose job VBA can do in another shape, is written as
+that substitute, with a `substitute` warning at its TypeScript line and column that names any
+difference in behaviour. A closure becomes an object with an `Invoke` method and an environment
+class for the variables it shares, `for ... in` a `For Each` over the keys, `xs.map(f)` a loop:
 
 <<< @/examples/reverse-outside.ts
 
 <<< @/examples/reverse-outside.output.txt [output]
+
+Procedures a substitute needs (`TsSupport.MakeFunction`, `TsSupport.ArrayPush`, ...) go into a
+`TsSupport` module written beside the program, with only the ones it uses, and a closure's
+classes into `<Module>Fn` and `<Module>Env` class modules. Every substitute is tested by running
+the VBA in vba-interpreter and comparing what it prints with what the TypeScript prints.
+
+<!--@include: ../translation.md#substitutes-->
+
+## What stays an error
+
+A construct with no meaningful VBA rendering is a `subset` error with the TypeScript line and
+column; it is written as a `' (not converted: ...)` comment and the rest of the module is still
+written. The message says why, and what to write instead (`eval` in the example above):
+
+<!--@include: ../translation.md#refusals-->
 
 A hand-written class, and the VBA class module it becomes:
 

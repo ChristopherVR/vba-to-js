@@ -1,0 +1,204 @@
+' warning substitute 17:3 This case falls through into the next: the statements of the cases it runs into are repeated in it
+' warning substitute 38:2 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
+' warning substitute 43:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 53:5 This break is a GoTo to a label after the block it leaves
+' warning substitute 65:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 66:3 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
+' warning substitute 86:20 continue is a GoTo to a label at the end of the loop body
+' ==== Control.bas
+Attribute VB_Name = "Control"
+' switch, try/catch/finally, throw, labelled loops.
+Private Function grade(ByVal score As Double) As String
+    Select Case True
+        Case score >= 90
+            grade = "A"
+        Case score >= 80
+            grade = "B"
+        Case Else
+            grade = "C"
+    End Select
+End Function
+
+Private Function kind(ByVal n As Double) As String
+    Dim out As String
+    Select Case n
+        Case 1
+            ' @ts-expect-error: case 1 falls through to case 2 on purpose
+            out = out & "one "
+            out = out & "small"
+        Case 2
+            out = out & "small"
+        Case 3, 4
+            out = "medium"
+        Case Else
+            out = "large"
+    End Select
+    kind = out
+End Function
+
+Private Function divide(ByVal a As Double, ByVal b As Double) As Double
+    If b = 0 Then
+        Err.Raise vbObjectError + 513, , "division by zero"
+    End If
+    divide = a / b
+End Function
+
+Private Function safeDivide(ByVal a As Double, ByVal b As Double) As String
+    Dim pending As Boolean
+    pending = False
+    Dim errNumber As Long
+    Dim errSource As String
+    Dim errDescription As String
+    On Error GoTo Catch
+    Dim returning As Boolean
+    returning = False
+    Dim returnValue As Variant
+    returnValue = "ok " & divide(a, b)
+    returning = True
+    GoTo Finally
+    On Error GoTo 0
+    GoTo Finally
+Catch:
+    Dim eMessage As String
+    Dim eNumber As Long
+    eMessage = Err.Description
+    eNumber = Err.Number
+    Resume Caught
+Caught:
+    On Error GoTo Rethrow
+    returnValue = "failed: " & eMessage
+    returning = True
+    GoTo Finally
+    On Error GoTo 0
+    GoTo Finally
+Rethrow:
+    errNumber = Err.Number
+    errSource = Err.Source
+    errDescription = Err.Description
+    pending = True
+    Resume Finally
+Finally:
+    On Error GoTo 0
+    Debug.Print "finally" & " " & CStr(a) & " " & CStr(b)
+    If pending Then Err.Raise errNumber, errSource, errDescription
+    If returning Then
+        safeDivide = returnValue
+        Exit Function
+    End If
+End Function
+
+Private Function find(ByRef grid As Variant, ByVal wanted As Double) As String
+    Dim found As String
+    found = "none"
+    Dim r As Long
+    For r = 0 To TsSupport.ArrayLength(grid) - 1
+        Dim c As Long
+        For c = 0 To TsSupport.Length(grid(r)) - 1
+            If grid(r)(c) = wanted Then
+                found = r & "," & c
+                GoTo Done
+            End If
+        Next
+    Next
+Done:
+    find = found
+End Function
+
+Public Sub main()
+    Debug.Print grade(95) & " " & grade(85) & " " & grade(10)
+    Debug.Print kind(1) & " " & kind(2) & " " & kind(3) & " " & kind(9)
+    Debug.Print safeDivide(6, 3)
+    Debug.Print safeDivide(1, 0)
+    On Error GoTo Catch
+    Dim pending As Boolean
+    pending = False
+    Dim errNumber As Long
+    Dim errSource As String
+    Dim errDescription As String
+    On Error GoTo Catch2
+    Err.Raise vbObjectError + 513, , "inner"
+    On Error GoTo Catch
+    GoTo Finally
+Catch2:
+    errNumber = Err.Number
+    errSource = Err.Source
+    errDescription = Err.Description
+    pending = True
+    Resume Finally
+Finally:
+    On Error GoTo Catch
+    Debug.Print "cleanup"
+    If pending Then Err.Raise errNumber, errSource, errDescription
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Dim eMessage As String
+    Dim eNumber As Long
+    eMessage = Err.Description
+    eNumber = Err.Number
+    Resume Caught
+Caught:
+    On Error GoTo 0
+    Debug.Print "outer caught" & " " & TsSupport.ToText(eMessage)
+Tried:
+    Debug.Print find(Array(Array(1, 2), Array(3, 4)), 3)
+    Dim i As Double
+    Do
+        i = i + 1
+        If i Mod 2 = 0 Then
+            GoTo Continue
+        End If
+        If i > 5 Then
+            Exit Do
+        End If
+        Debug.Print "odd" & " " & CStr(i)
+Continue:
+    Loop
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' The length of a string, or the number of items of an array, Collection or Dictionary.
+Public Function Length(ByRef value As Variant) As Long
+    If IsArray(value) Then
+        Length = ArrayLength(value)
+    ElseIf IsObject(value) Then
+        Length = value.Count
+    Else
+        Length = Len(value)
+    End If
+End Function

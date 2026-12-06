@@ -1,0 +1,311 @@
+// Array methods that take a callback, as loops: `xs.map(f)`, `filter`, `forEach`, `reduce`,
+// `some`, `every`, `find`, `findIndex` and `sort` walk the array with a `For` over
+// `LBound..UBound`, calling the callback in place (invoke.ts) for each item; the value is a
+// temporary the loop fills. A Map's or Set's `forEach` walks the Dictionary's keys. An
+// immediately invoked function is its body written in place once.
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import { atom, type Out } from '../syntax';
+import { listType, typeNamed, VARIANT, type VbaType } from '../types';
+import { CALLBACK_METHODS, type InlineFunction } from './inline-callbacks';
+import { callbackOf, InlineCallback, type Callback } from './invoke';
+
+const LONG = typeNamed('Long');
+const BOOLEAN = typeNamed('Boolean');
+
+export class CallbackWriter {
+	constructor(private readonly x: ExpressionWriter) {}
+
+	private get st() {
+		return this.x.st;
+	}
+
+	private get support() {
+		return this.x.ctx.generated.support;
+	}
+
+	/** The method a call names, when it is an array method with a callback this writer handles. */
+	private method(e: B.CallExpression): { name: string; subject: B.Expression; fn: B.Node } | null {
+		const c = e.callee;
+		if (c.type !== 'MemberExpression' || c.computed || c.property.type !== 'Identifier')
+			return null;
+		const name = c.property.name;
+		if (name === 'from' && isGlobalArray(c.object, this.x)) return this.arrayFrom(e);
+		const fn = e.arguments[0];
+		if (!CALLBACK_METHODS.has(name)) return null;
+		if (!fn && name !== 'sort') return null;
+		if (fn && fn.type === 'SpreadElement') return null;
+		const t = this.x.kindOf(c.object);
+		if (t?.dict) return name === 'forEach' ? { name, subject: c.object, fn: fn as B.Node } : null;
+		if (this.x.classOf(c.object)) return null;
+		if (!this.x.ctx.handwritten && !t?.list && !t?.array) return null;
+		return { name, subject: c.object, fn: fn as B.Node };
+	}
+
+	/** `Array.from(source, fn)`: the source as an array, mapped with `fn`. */
+	private arrayFrom(
+		e: B.CallExpression,
+	): { name: string; subject: B.Expression; fn: B.Node } | null {
+		const [source, fn] = e.arguments;
+		if (!source || !fn || source.type === 'SpreadElement' || fn.type === 'SpreadElement')
+			return null;
+		const array = this.x.sub.library.arrayFrom(source as B.Expression);
+		if (!array) return null;
+		return { name: 'map', subject: this.x.alias(array.text, listType(VARIANT)), fn };
+	}
+
+	call(e: B.CallExpression): Out | null {
+		const m = this.method(e);
+		if (!m) return null;
+		return this.write(e, m, true);
+	}
+
+	callStatement(e: B.CallExpression): string[] | null {
+		const m = this.method(e);
+		if (!m) return null;
+		this.write(e, m, false);
+		return [];
+	}
+
+	resultType(e: B.CallExpression): VbaType | null {
+		const m = this.method(e);
+		if (!m) return null;
+		const t = this.x.kindOf(m.subject);
+		switch (m.name) {
+			case 'map':
+				return listType(VARIANT);
+			case 'filter':
+			case 'sort':
+				return t ?? listType(VARIANT);
+			case 'some':
+			case 'every':
+				return BOOLEAN;
+			case 'findIndex':
+				return LONG;
+			case 'find':
+				return t?.list && t.list.name !== 'Variant' ? t.list : null;
+			default:
+				return null;
+		}
+	}
+
+	private write(
+		e: B.CallExpression,
+		m: { name: string; subject: B.Expression; fn: B.Node },
+		value: boolean,
+	): Out {
+		this.x.ctx.substitute(
+			e,
+			m.name === 'sort'
+				? 'sort is an insertion sort written in place (stable, as in TypeScript)'
+				: `${m.name} is a loop over the array, with the callback written in place`,
+		);
+		let out: Out = atom('Empty');
+		this.x.before(() => {
+			const t = this.x.kindOf(m.subject);
+			if (t?.dict) return this.dictionaryForEach(m.subject, m.fn, t.dict === 'set');
+			const callback = m.fn ? callbackOf(this.x, m.fn) : null;
+			const array = m.name === 'sort' ? this.writable(m.subject) : this.once(m.subject);
+			out = this.loop(m.name, array, callback, e.arguments[1] as B.Expression | undefined, value);
+		});
+		return out;
+	}
+
+	/** The array as a variable it can be read from (a temporary unless it is one). */
+	private once(e: B.Expression): string {
+		const text = this.x.text(e);
+		if (/^[A-Za-z_]\w*$/.test(text)) return text;
+		const t = this.x.temp('items', null);
+		this.st.emit(`${t} = ${text}`);
+		return t;
+	}
+
+	/** The array as a variable sort can write to: a field or item is copied out and back. */
+	private writable(e: B.Expression): string {
+		const text = this.x.text(e);
+		if (/^[A-Za-z_]\w*$/.test(text)) return text;
+		const t = this.x.temp('items', null);
+		this.st.emit(`${t} = ${text}`);
+		// Only what can be stored to gets the sorted array back; a computed array is the result.
+		if (e.type === 'MemberExpression' || e.type === 'OptionalMemberExpression')
+			this.after.push(`${text} = ${t}`);
+		return t;
+	}
+
+	private after: string[] = [];
+
+	/** The loop of one method; returns the value. */
+	private loop(
+		name: string,
+		a: string,
+		f: Callback | null,
+		init: B.Expression | undefined,
+		value: boolean,
+	): Out {
+		const st = this.st;
+		const i = this.x.temp('i', LONG);
+		const item = `${a}(${i})`;
+		const index = `${i} - LBound(${a})`;
+		const v = f && name !== 'forEach' ? this.x.temp('result', f.resultType) : null;
+		const each = (body: () => void, from = `LBound(${a})`): void => {
+			st.emit(`For ${i} = ${from} To UBound(${a})`);
+			st.nested(() => {
+				body();
+				st.flush();
+			});
+			st.w.line('Next');
+		};
+		const call = (fn: Callback, args: string[], into: string | null): void => fn.call(args, into);
+		let out: Out = atom('Empty');
+		switch (name) {
+			case 'forEach':
+				each(() => call(f as Callback, [item, index], null));
+				break;
+			case 'map': {
+				const r = this.x.temp('mapped', listType(VARIANT));
+				st.emit(
+					`${r} = ${this.support.call('NewArray')}(${this.support.call('ArrayLength')}(${a}))`,
+				);
+				each(() => {
+					call(f as Callback, [item, index], v);
+					st.emit(
+						this.x.store(`${r}(${index})`, ident(v as string), v as string, f?.resultType ?? null),
+					);
+				});
+				out = atom(r);
+				break;
+			}
+			case 'filter': {
+				const r = this.x.temp('kept', listType(VARIANT));
+				st.emit(`${r} = Array()`);
+				each(() => {
+					call(f as Callback, [item, index], v);
+					st.emit(
+						`If ${this.truthy(v as string, f)} Then ${this.support.call('ArrayPush')} ${r}, ${item}`,
+					);
+				});
+				out = atom(r);
+				break;
+			}
+			case 'reduce': {
+				const acc = v as string;
+				let from = `LBound(${a})`;
+				if (init) st.emit(this.x.store(acc, init, this.x.text(init)));
+				else {
+					st.emit(`${this.support.call('LetAny')} ${acc}, ${a}(LBound(${a}))`);
+					from = `LBound(${a}) + 1`;
+				}
+				each(() => call(f as Callback, [acc, item, index], acc), from);
+				out = atom(acc);
+				break;
+			}
+			case 'some':
+			case 'every': {
+				const r = this.x.temp(name === 'some' ? 'found' : 'all', BOOLEAN);
+				const some = name === 'some';
+				st.emit(`${r} = ${some ? 'False' : 'True'}`);
+				each(() => {
+					call(f as Callback, [item, index], v);
+					const test = this.truthy(v as string, f);
+					st.emit(`If ${some ? test : `Not ${test}`} Then`);
+					st.nested(() => {
+						st.emit(`${r} = ${some ? 'True' : 'False'}`);
+						st.emit('Exit For');
+					});
+					st.w.line('End If');
+				});
+				out = atom(r);
+				break;
+			}
+			case 'find':
+			case 'findIndex': {
+				const r = this.x.temp(
+					name === 'find' ? 'found' : 'position',
+					name === 'find' ? null : LONG,
+				);
+				st.emit(name === 'find' ? `${r} = Empty` : `${r} = -1`);
+				each(() => {
+					call(f as Callback, [item, index], v);
+					st.emit(`If ${this.truthy(v as string, f)} Then`);
+					st.nested(() => {
+						st.emit(
+							name === 'find' ? `${this.support.call('LetAny')} ${r}, ${item}` : `${r} = ${index}`,
+						);
+						st.emit('Exit For');
+					});
+					st.w.line('End If');
+				});
+				out = atom(r);
+				break;
+			}
+			case 'sort':
+				this.sort(a, f, v, i);
+				out = atom(a);
+				break;
+		}
+		for (const l of this.after) st.emit(l);
+		this.after = [];
+		void value;
+		return out;
+	}
+
+	/** `If` test of a callback's result: the Boolean itself, else TypeScript's truthiness. */
+	private truthy(v: string, f: Callback | null): string {
+		return f?.resultType?.name === 'Boolean' ? v : `${this.support.call('IsTruthy')}(${v})`;
+	}
+
+	/** A stable insertion sort; the comparator (or string order, as TypeScript's default) decides. */
+	private sort(a: string, f: Callback | null, v: string | null, i: string): void {
+		const st = this.st;
+		const j = this.x.temp('j', LONG);
+		const cur = this.x.temp('current', null);
+		const letAny = this.support.call('LetAny');
+		st.emit(`For ${i} = LBound(${a}) + 1 To UBound(${a})`);
+		st.nested(() => {
+			st.emit(`${letAny} ${cur}, ${a}(${i})`);
+			st.emit(`${j} = ${i} - 1`);
+			st.emit(`Do While ${j} >= LBound(${a})`);
+			st.nested(() => {
+				if (f && v) {
+					f.call([`${a}(${j})`, cur], v);
+					st.emit(`If ${v} <= 0 Then Exit Do`);
+				} else st.emit(`If CStr(${a}(${j})) <= CStr(${cur}) Then Exit Do`);
+				st.emit(`${letAny} ${a}(${j} + 1), ${a}(${j})`);
+				st.emit(`${j} = ${j} - 1`);
+			});
+			st.w.line('Loop');
+			st.emit(`${letAny} ${a}(${j} + 1), ${cur}`);
+		});
+		st.w.line('Next');
+	}
+
+	/** `m.forEach((v, k) => ...)` over a Map (value, key) or a Set (value, value). */
+	private dictionaryForEach(subject: B.Expression, fn: B.Node, isSet: boolean): void {
+		const st = this.st;
+		const d = this.once(subject);
+		const k = this.x.temp('key', null);
+		const f = callbackOf(this.x, fn);
+		st.emit(`For Each ${k} In ${d}.Keys`);
+		st.nested(() => {
+			f.call(isSet ? [k, k] : [`${d}(${k})`, k], null);
+			st.flush();
+		});
+		st.w.line('Next');
+	}
+
+	/** An immediately invoked function: its body written here once. */
+	immediate(e: B.CallExpression, fn: InlineFunction, value: boolean): Out {
+		this.x.ctx.substitute(e, 'A function called where it is made is its body, written in place');
+		const f = new InlineCallback(this.x, fn);
+		const args = e.arguments.map((a) => this.x.text(a as B.Expression));
+		const r = value ? this.x.temp('result', f.resultType) : null;
+		this.x.before(() => f.call(args, r));
+		return atom(r ?? 'Empty');
+	}
+}
+
+const ident = (name: string): B.Identifier => ({ type: 'Identifier', name }) as B.Identifier;
+
+/** Whether an expression is the global `Array` (not a variable of that name). */
+const isGlobalArray = (o: B.Node, x: ExpressionWriter): boolean =>
+	o.type === 'Identifier' && o.name === 'Array' && !x.proc.lookup('Array');

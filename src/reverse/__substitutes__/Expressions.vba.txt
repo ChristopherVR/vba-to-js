@@ -1,0 +1,338 @@
+' warning substitute 2:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 9:15 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 9:15 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 10:23 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 10:23 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 10:36 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 10:36 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 13:14 A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each call passes its items as an array
+' warning substitute 20:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 25:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 28:23 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 32:17 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 35:8 Destructuring is a temporary and one assignment per part
+' warning substitute 37:8 Destructuring is a temporary and one assignment per part
+' warning substitute 1:1 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 41:2 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 44:15 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 47:12 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 50:13 This type has no single VBA type; the variable is a Variant, which holds any of its values
+' warning substitute 51:2 ??= is an If around the assignment
+' warning substitute 52:2 ??= is an If around the assignment
+' warning substitute 55:2 ||= is an If around the assignment
+' ==== Expressions.bas
+Attribute VB_Name = "Expressions"
+' Template literals, the conditional operator, optional chaining, ??, destructuring and spread.
+
+Private Function describe(ByVal p As Object) As String
+    Dim value2 As Variant
+    Dim subject As Variant
+    Dim value As Variant
+    value2 = Empty
+    Dim part As Object
+    Set part = p
+    If Not TsSupport.IsNullish(part) Then
+        TsSupport.LetAny value2, part("label")
+    End If
+    TsSupport.LetAny subject, value2
+    If TsSupport.IsNullish(subject) Then
+        value = "unnamed"
+    Else
+        TsSupport.LetAny value, subject
+    End If
+    Dim name
+    TsSupport.LetAny name, value
+    Dim value6 As Variant
+    Dim subject3 As Variant
+    Dim value5 As Variant
+    Dim value4 As Variant
+    Dim subject2 As Variant
+    Dim value3 As Variant
+    value4 = Empty
+    Dim part2 As Object
+    Set part2 = p
+    If Not TsSupport.IsNullish(part2) Then
+        TsSupport.LetAny value4, part2("x")
+    End If
+    TsSupport.LetAny subject2, value4
+    If TsSupport.IsNullish(subject2) Then
+        value3 = 0
+    Else
+        TsSupport.LetAny value3, subject2
+    End If
+    value6 = Empty
+    Dim part3 As Object
+    Set part3 = p
+    If Not TsSupport.IsNullish(part3) Then
+        TsSupport.LetAny value6, part3("y")
+    End If
+    TsSupport.LetAny subject3, value6
+    If TsSupport.IsNullish(subject3) Then
+        value5 = 0
+    Else
+        TsSupport.LetAny value5, subject3
+    End If
+    describe = TsSupport.ToText(name) & " at " & TsSupport.ToText(value3) & "," & TsSupport.ToText(value5)
+End Function
+
+Private Function sum(ByVal values As Variant) As Double
+    Dim total As Double
+    Dim v As Variant
+    For Each v In values
+        total = total + v
+    Next
+    sum = total
+End Function
+
+Private Function noisy(ByVal n As Double) As Double
+    Debug.Print "evaluated" & " " & CStr(n)
+    noisy = n
+End Function
+
+Public Sub main()
+    Dim p As Object
+    Set p = TsSupport.NewObject("x", 2, "y", 3)
+    Debug.Print describe(p)
+    Debug.Print describe(Nothing)
+    Debug.Print describe(TsSupport.NewObject("x", 1, "y", 1, "label", "corner"))
+
+    Const n = 7
+    Debug.Print IIf(n Mod 2 = 0, "even", "odd")
+    Dim choice As Double
+    If n > 5 Then
+        choice = noisy(1)
+    Else
+        choice = noisy(2)
+    End If
+    Dim picked As Double
+    picked = choice
+    Debug.Print "picked" & " " & CStr(picked)
+
+    Dim x As Variant
+    TsSupport.LetAny x, p("x")
+    Dim y As Variant
+    TsSupport.LetAny y, p("y")
+    Debug.Print TsSupport.ToText(x + y)
+    Dim parts As Variant
+    parts = Array(1, 2, Empty, 4, 5)
+    Dim first As Variant
+    TsSupport.LetAny first, parts(0)
+    Dim subject As Variant
+    Dim value As Variant
+    TsSupport.LetAny subject, parts(2)
+    If TsSupport.IsNullish(subject) Then
+        value = 30
+    Else
+        TsSupport.LetAny value, subject
+    End If
+    Dim third As Variant
+    TsSupport.LetAny third, value
+    Dim rest As Variant
+    TsSupport.LetAny rest, TsSupport.ArraySlice(parts, 3)
+    Debug.Print TsSupport.ToText(first) & " " & TsSupport.ToText(third) & " " & TsSupport.ToText(Join(rest, "+"))
+    Dim a As Double
+    a = 1
+    Dim b As Double
+    b = 2
+    Dim parts2 As Variant
+    parts2 = Array(b, a)
+    a = parts2(0)
+    b = parts2(1)
+    Debug.Print CStr(a) & " " & CStr(b)
+
+    Dim more
+    more = TsSupport.ArrayConcat(rest, Array(6), Array(7, 8))
+    Debug.Print Join(more, ",")
+    Debug.Print CStr(sum(TsSupport.ArrayConcat(more))) & " " & CStr(sum(Array(1, 2, 3))) & " " & CStr(sum(Array()))
+    Dim q As Object
+    Set q = TsSupport.MergeObjects(p, TsSupport.NewObject("label", "copy"))
+    Debug.Print describe(q)
+
+    Dim cache As Variant
+    If TsSupport.IsNullish(cache) Then
+        TsSupport.LetAny cache, "filled"
+    End If
+    If TsSupport.IsNullish(cache) Then
+        TsSupport.LetAny cache, "ignored"
+    End If
+    Debug.Print TsSupport.ToText(cache)
+    Dim count As Double
+    If Not TsSupport.IsTruthy(count) Then
+        count = 5
+    End If
+    Debug.Print CStr(count) & " " & TsSupport.ToText(n > 3 And n < 10) & " " & TsSupport.ToText(n < 3 Or n = 7)
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A new Dictionary with the items of each given Dictionary in turn ({ ...a, ...b }).
+Public Function MergeObjects(ParamArray parts() As Variant) As Object
+    Dim out As Object, i As Long
+    Set out = CreateObject("Scripting.Dictionary")
+    For i = LBound(parts) To UBound(parts)
+        AssignObject out, parts(i)
+    Next
+    Set MergeObjects = out
+End Function
+
+' Copies the items of each source Dictionary into the target (Object.assign(target, ...sources)).
+Public Function AssignObject(ByVal target As Object, ParamArray sources() As Variant) As Object
+    Dim i As Long, key As Variant
+    For i = LBound(sources) To UBound(sources)
+        If IsObject(sources(i)) Then
+            If Not sources(i) Is Nothing Then
+                For Each key In sources(i).Keys
+                    If IsObject(sources(i)(key)) Then Set target(key) = sources(i)(key) Else target(key) = sources(i)(key)
+                Next
+            End If
+        End If
+    Next
+    Set AssignObject = target
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' A copy of part of an array (xs.slice(start, end)); a negative position counts from the end.
+Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+    Dim out As Variant, n As Long, s As Long, e As Long, i As Long
+    out = Array()
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    e = Position(endAt, n, n)
+    For i = s To e - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    ArraySlice = out
+End Function
+
+' A position given to slice: missing is the default, a negative one counts from the end, and
+' the result is between 0 and n.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long) As Long
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+    ElseIf value < 0 Then
+        Position = n + Fix(value)
+    Else
+        Position = Fix(value)
+    End If
+    If Position < 0 Then Position = 0
+    If Position > n Then Position = n
+End Function

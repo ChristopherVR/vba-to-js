@@ -1,0 +1,277 @@
+' warning substitute 2:15 A function expression is an object whose Invoke method runs its body, hoisted into a procedure
+' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 6:9 A closure is an object whose Invoke method runs its body; the variables it shares live in an environment object
+' warning substitute 37:2 A function expression is an object whose Invoke method runs its body, hoisted into a procedure
+' warning substitute 13:14 A function expression is an object whose Invoke method runs its body, hoisted into a procedure
+' warning substitute 14:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 17:14 A closure is an object whose Invoke method runs its body; the variables it shares live in an environment object
+' warning substitute 28:39 A closure is an object whose Invoke method runs its body; the variables it shares live in an environment object
+' warning substitute 29:14 map is a loop over the array, with the callback written in place
+' warning substitute 31:17 A function called where it is made is its body, written in place
+' warning substitute 2:15 A function expression is an object whose Invoke method runs its body, hoisted into a procedure
+' ==== Closures.bas
+Attribute VB_Name = "Closures"
+Private initialised As Boolean
+' Function values: a hoisted procedure when nothing is captured, a closure object when it is.
+Private twice As Object
+
+Public Function Closures_twice(ByVal f As Object, ByVal n As Double) As Double
+    If Not initialised Then Initialise
+    Closures_twice = f.Invoke(f.Invoke(n))
+End Function
+
+Private Function makeCounter() As Object
+    If Not initialised Then Initialise
+    Dim env As ClosuresEnv
+    Set env = New ClosuresEnv
+    env.count = 0
+    Set makeCounter = TsSupport.MakeFunction(New ClosuresFn, 2, env)
+End Function
+
+Public Function makeCounter_Lambda(ByVal env As ClosuresEnv) As Variant
+    If Not initialised Then Initialise
+    Dim value As Variant
+    TsSupport.LetAny value, env.count + 1
+    If IsObject(value) Then Set env.count = value Else env.count = value
+    If IsObject(env.count) Then Set makeCounter_Lambda = env.count Else makeCounter_Lambda = env.count
+End Function
+
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim env As ClosuresEnv2
+    Set env = New ClosuresEnv2
+    Dim shout As Object
+    Set shout = TsSupport.MakeFunction(New ClosuresFn, 3, Nothing)
+    Dim inc As Object
+    Set inc = TsSupport.MakeFunction(New ClosuresFn, 4, Nothing)
+    Debug.Print TsSupport.ToText(twice.Invoke(inc, 5))
+
+    env.step2 = 10
+    Dim add As Object
+    Set add = TsSupport.MakeFunction(New ClosuresFn, 5, env)
+    Debug.Print TsSupport.ToText(twice.Invoke(add, 1))
+    env.step2 = 100
+    Debug.Print TsSupport.ToText(add.Invoke(1))
+
+    Dim counter As Object
+    Set counter = makeCounter
+    counter.Invoke
+    counter.Invoke
+    Debug.Print "count" & " " & TsSupport.ToText(counter.Invoke())
+
+    Dim fns As Variant
+    fns = Array()
+    Dim i As Long
+    For i = 0 To 3 - 1
+        Dim env2 As ClosuresEnv3
+        Set env2 = New ClosuresEnv3
+        Set env2.Parent = env
+        env2.i = i
+        TsSupport.ArrayPush fns, TsSupport.MakeFunction(New ClosuresFn, 6, env2)
+        i = env2.i
+    Next
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(fns))
+    For i2 = LBound(fns) To UBound(fns)
+        Dim f As Variant
+        TsSupport.LetAny f, fns(i2)
+        TsSupport.LetAny result, f.Invoke()
+        If IsObject(result) Then Set mapped(i2 - LBound(fns)) = result Else mapped(i2 - LBound(fns)) = result
+    Next
+    Debug.Print Join(mapped, ",")
+    Dim result2 As Variant
+    Const a = 6
+    TsSupport.LetAny result2, a * 7
+    Dim answer
+    TsSupport.LetAny answer, result2
+    Debug.Print TsSupport.ToText(answer)
+
+    Dim say As Object
+    Set say = shout
+    Debug.Print TsSupport.ToText(say.Invoke("hi"))
+End Sub
+
+Public Function main_shout(ByVal s As String) As String
+    If Not initialised Then Initialise
+    main_shout = UCase$(s) & "!"
+End Function
+
+Public Function main_inc(ByVal n As Double) As Double
+    If Not initialised Then Initialise
+    main_inc = n + 1
+End Function
+
+Public Function main_add(ByVal env As ClosuresEnv2, ByVal n As Double) As Double
+    If Not initialised Then Initialise
+    main_add = n + env.step2
+End Function
+
+Public Function main_Lambda(ByVal env As ClosuresEnv3) As Variant
+    If Not initialised Then Initialise
+    Dim value As Variant
+    TsSupport.LetAny value, env.i * env.i
+    If IsObject(value) Then Set main_Lambda = value Else main_Lambda = value
+End Function
+
+Private Sub Initialise()
+    initialised = True
+    Set twice = TsSupport.MakeFunction(New ClosuresFn, 1, Nothing)
+End Sub
+' ==== ClosuresFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ClosuresFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Invoke calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Invoke(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, Closures.Closures_twice(a1, a2)
+        Case 2
+            TsSupport.LetAny result, Closures.makeCounter_Lambda(Env)
+        Case 3
+            TsSupport.LetAny result, Closures.main_shout(a1)
+        Case 4
+            TsSupport.LetAny result, Closures.main_inc(a1)
+        Case 5
+            TsSupport.LetAny result, Closures.main_add(Env, a1)
+        Case 6
+            TsSupport.LetAny result, Closures.main_Lambda(Env)
+    End Select
+    If IsObject(result) Then Set Invoke = result Else Invoke = result
+End Function
+' ==== ClosuresEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ClosuresEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public count As Variant
+' ==== ClosuresEnv2.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ClosuresEnv2"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public step2 As Variant
+' ==== ClosuresEnv3.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ClosuresEnv3"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public i As Variant
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function

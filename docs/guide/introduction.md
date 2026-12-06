@@ -22,7 +22,7 @@ JavaScript does not have, such as `Format`, `Err`, ByRef arguments and arrays wi
 bound, come from a small helpers library, written next to the translation as `vba-helpers.js`
 (just the helpers it uses), so the project runs in any JavaScript engine with nothing installed.
 The reverse translator takes
-the TypeScript, or hand-written TypeScript in a documented subset, back to VBA.
+the TypeScript, or hand-written TypeScript, back to VBA, with a VBA substitute for what VBA lacks.
 
 - **Readable.** Comments, names and the shape of each procedure are kept; plain JavaScript
   operators are used wherever the types allow.

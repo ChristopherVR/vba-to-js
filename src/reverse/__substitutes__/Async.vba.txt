@@ -1,0 +1,25 @@
+' warning substitute 2:1 An async function runs synchronously in VBA: each await waits for its value where it stands
+' warning substitute 6:1 An async function runs synchronously in VBA: each await waits for its value where it stands
+' warning substitute 7:12 await is written as the value itself: VBA runs the call synchronously
+' warning substitute 8:12 await is written as the value itself: VBA runs the call synchronously
+' warning substitute 12:8 An async function runs synchronously in VBA: each await waits for its value where it stands
+' warning substitute 13:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 13:23 await is written as the value itself: VBA runs the call synchronously
+' ==== Async.bas
+Attribute VB_Name = "Async"
+' async functions and await run synchronously.
+Private Function fetchValue(ByVal n As Double) As Double
+    fetchValue = n * 2
+End Function
+
+Private Function total() As Double
+    Dim a As Double
+    a = fetchValue(1)
+    Dim b As Double
+    b = fetchValue(2)
+    total = a + b
+End Function
+
+Public Sub main()
+    Debug.Print "total" & " " & CStr(total)
+End Sub

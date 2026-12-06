@@ -1,0 +1,172 @@
+// Numbers and `Math` as VBA's: `Math.floor` is `Int`, `Math.round(x)` is `Int(x + 0.5)` as
+// TypeScript rounds, `Math.max` is `TsSupport.MaxOf`; `parseInt`, `Number`, `isNaN` and the
+// `Number.` functions; `n.toFixed(d)` is `Format$`, `n.toString(radix)` is `CStr`, `Hex$` or `Oct$`.
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import { atom, binaryOut, PREC, unaryOut, wrap, type Out } from '../syntax';
+
+const NUMBERS = new Set([
+	'Byte',
+	'Integer',
+	'Long',
+	'LongLong',
+	'Single',
+	'Double',
+	'Currency',
+	'Decimal',
+]);
+
+/** Whether a type is one of VBA's numbers. */
+export const isNumber = (name: string): boolean => NUMBERS.has(name);
+
+/** `Math.f(x)` that is a VBA function of the same argument. */
+const MATH: Readonly<Record<string, string>> = {
+	abs: 'Abs',
+	floor: 'Int',
+	trunc: 'Fix',
+	sign: 'Sgn',
+	sqrt: 'Sqr',
+	log: 'Log',
+	exp: 'Exp',
+	sin: 'Sin',
+	cos: 'Cos',
+	tan: 'Tan',
+	atan: 'Atn',
+};
+
+export class NumberFunctions {
+	constructor(
+		private readonly x: ExpressionWriter,
+		/** A value as text, the way TypeScript converts it (`String(x)`). */
+		private readonly text: (e: B.Expression) => Out,
+	) {}
+
+	private get support() {
+		return this.x.ctx.generated.support;
+	}
+
+	/** A global function (`parseInt(s)`) with a VBA form, unless the program declares the name. */
+	global(e: B.CallExpression, name: string, args: readonly B.Expression[]): Out | null {
+		if (
+			this.x.proc.lookup(name) ||
+			this.x.ctx.imported.has(name) ||
+			this.x.ctx.info.functions.has(name.toLowerCase())
+		)
+			return null;
+		const a = (i: number): string => this.x.text(args[i] as B.Expression);
+		switch (name) {
+			case 'parseInt':
+				if (args[1]?.type === 'NumericLiteral' && args[1].value === 16)
+					return atom(`CLng("&H" & ${a(0)})`);
+				this.x.ctx.substitute(
+					e,
+					'parseInt is Fix(Val(s)): text that is not a number gives 0 (TypeScript: NaN)',
+				);
+				return atom(`Fix(Val(${a(0)}))`);
+			case 'parseFloat':
+				this.x.ctx.substitute(
+					e,
+					'parseFloat is Val: text that is not a number gives 0 (TypeScript: NaN)',
+				);
+				return atom(`Val(${a(0)})`);
+			case 'Number':
+				this.x.ctx.substitute(
+					e,
+					'Number(x) is CDbl(x), which fails on text that is not a number (TypeScript: NaN)',
+				);
+				return atom(`CDbl(${a(0)})`);
+			case 'String':
+				return this.text(args[0] as B.Expression);
+			case 'Boolean':
+				return atom(`${this.support.call('IsTruthy')}(${a(0)})`);
+			case 'isNaN':
+				return unaryOut('Not', atom(`IsNumeric(${a(0)})`));
+			case 'isFinite':
+				return atom(`IsNumeric(${a(0)})`);
+			default:
+				return null;
+		}
+	}
+
+	math(e: B.CallExpression, name: string, args: readonly B.Expression[]): Out {
+		const a = (i: number): Out => this.x.write(args[i] as B.Expression);
+		const fn = MATH[name];
+		if (fn) return atom(`${fn}(${a(0).text})`);
+		switch (name) {
+			case 'ceil':
+				return unaryOut('-', atom(`Int(${unaryOut('-', a(0)).text})`));
+			case 'round':
+				this.x.ctx.substitute(
+					e,
+					'Math.round(x) is Int(x + 0.5), which rounds halves up as TypeScript does (VBA Round rounds them to even)',
+				);
+				return atom(`Int(${binaryOut('+', a(0), atom('0.5')).text})`);
+			case 'pow':
+				return binaryOut('^', a(0), a(1));
+			case 'random':
+				this.x.ctx.substitute(
+					e,
+					'Math.random is Rnd: call Randomize once for a different sequence each run',
+				);
+				return atom('Rnd');
+			case 'max':
+			case 'min': {
+				// MaxOf and MinOf look inside arrays, so a spread array is passed whole.
+				for (const x of args as B.Node[])
+					if (x.type === 'SpreadElement') this.x.sub.spread.flattening.add(x);
+				const list = this.x.calls.args(args);
+				return atom(`${this.support.call(name === 'max' ? 'MaxOf' : 'MinOf')}(${list})`);
+			}
+			case 'hypot':
+				return atom(
+					`Sqr(${args.map((x) => `${wrap(this.x.write(x), PREC.atom + 1)} ^ 2`).join(' + ')})`,
+				);
+			default:
+				return this.x.unsupported(
+					e,
+					`Math.${name} has no VBA function: write it with the functions VBA has (Atn, Log, Exp, Sqr)`,
+				);
+		}
+	}
+
+	number(name: string, args: readonly B.Expression[]): Out | null {
+		const v = (): string => this.x.text(args[0] as B.Expression);
+		switch (name) {
+			case 'isInteger':
+				return atom(`${this.support.call('IsInteger')}(${v()})`);
+			case 'isFinite':
+			case 'isNaN':
+				return name === 'isNaN'
+					? unaryOut('Not', atom(`IsNumeric(${v()})`))
+					: atom(`IsNumeric(${v()})`);
+			case 'parseFloat':
+				return atom(`Val(${v()})`);
+			case 'parseInt':
+				return atom(`Fix(Val(${v()}))`);
+			default:
+				return null;
+		}
+	}
+
+	/** `n.toFixed(2)`, `n.toString()`. */
+	method(name: string, o: B.Expression, args: readonly B.Expression[]): Out | null {
+		if (name === 'toFixed') {
+			const digits = args[0]?.type === 'NumericLiteral' ? args[0].value : 0;
+			const pattern = digits > 0 ? `0.${'0'.repeat(digits)}` : '0';
+			return atom(`Format$(${this.x.text(o)}, "${pattern}")`);
+		}
+		if (name === 'toString') {
+			const radix =
+				args[0]?.type === 'NumericLiteral' ? args[0].value : args.length === 0 ? 10 : null;
+			if (radix === 10) return this.text(o);
+			// VBA writes whole numbers in base 16 and 8 only; TypeScript's digits are lower case.
+			if (radix === 16) return atom(`LCase$(Hex$(${this.x.text(o)}))`);
+			if (radix === 8) return atom(`Oct$(${this.x.text(o)})`);
+			return this.x.unsupported(
+				args[0] ?? o,
+				'VBA writes a number in base 8, 10 or 16 only (Oct$, CStr, Hex$): use one of those, or write the digits with a loop',
+			);
+		}
+		return null;
+	}
+}

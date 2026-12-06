@@ -3,23 +3,24 @@
 // `// @vba` pragmas the translator kept (or is made for a hand-written file); then each top-level
 // declaration in order: variables and constants, enums, interfaces (user-defined types), the
 // class of a class module, and functions. What the translator added for TypeScript's sake (a
-// record's `newX()` factory, a `let_X` setter, host type aliases) is left out.
+// record's `newX()` factory, a `let_X` setter, host type aliases) is left out. A class or method
+// interface split out of a file is a module of its own (`info.only`); a hand-written file's
+// declarations are put in VBA's order and initialised (module-init.ts). The procedures a
+// substitute adds (a closure's body) follow the declaration that needed them.
 import type * as B from '@babel/types';
-import { PRAGMA, vbaIdentifier } from '../bridge/names';
+import { vbaIdentifier } from '../bridge/names';
 import { ClassWriter } from './classes';
+import { ModuleInit } from './module-init';
 import { ProcedureContext, type ModuleContext, type ProcedureKind } from './context';
+import { readImports, writeHeader } from './module-header';
+import { isSynthetic, recordFactory, translatorStatics, valueNames } from './module-scan';
 import { declarationOf } from './program-info';
-import { functionKind, ProcedureWriter, type StaticLocal } from './procedures';
+import { functionKind, type ProcedureSpec, type StaticLocal } from './procedure-spec';
+import { ProcedureWriter } from './procedures';
 import { StatementWriter } from './statements';
-import { declare, isConstant } from './variables';
+import { declare, isConstant, declaredType } from './variables';
 
 const lower = (s: string): string => s.toLowerCase();
-
-/** The type annotation of a declared name, if any. */
-export const annotationOf = (n: B.Node): B.TSType | null =>
-	'typeAnnotation' in n && n.typeAnnotation?.type === 'TSTypeAnnotation'
-		? n.typeAnnotation.typeAnnotation
-		: null;
 
 /** The Property procedure each accessor prefix stands for. */
 const PROPERTY_KINDS: Readonly<Record<string, string>> = {
@@ -27,9 +28,6 @@ const PROPERTY_KINDS: Readonly<Record<string, string>> = {
 	let: 'Property Let',
 	set: 'Property Set',
 };
-
-/** The module name a relative import names (`./ModB` is `ModB`). */
-const moduleOf = (source: string): string => source.replace(/^.*\//, '').replace(/\.[jt]s$/, '');
 
 export class ModuleWriter {
 	/** The pseudo-procedure module-level expressions are written in. */
@@ -39,89 +37,69 @@ export class ModuleWriter {
 	constructor(private readonly ctx: ModuleContext) {
 		this.top = new ProcedureContext(ctx, 'Sub', ctx.info.name);
 		this.st = new StatementWriter(this.top);
+		this.init = new ModuleInit(ctx, this.st);
 	}
 
+	private readonly init: ModuleInit;
+
 	write(): void {
-		const body = this.ctx.info.source.program?.body ?? [];
-		this.imports(body);
-		this.header();
+		const info = this.ctx.info;
+		const body = info.source.program?.body ?? [];
+		readImports(this.ctx, body);
+		writeHeader(this.ctx);
+		if (info.only) {
+			const s = body.find((x) => declarationOf(x) === info.only) as B.Statement;
+			if (info.only.type === 'ClassDeclaration')
+				new ClassWriter(this.ctx, this.st).write(s, info.only);
+			else new ClassWriter(this.ctx, this.st).interfaceModule(s, info.only);
+			this.drain();
+			for (const c of this.ctx.comments.rest()) this.st.comment(c);
+			return;
+		}
 		this.globals(body);
-		const statics = this.statics(body);
+		this.init.prepare(body);
+		const statics = translatorStatics(body);
+		const own = body.filter((s) => !info.split.has(declarationOf(s)));
+		const early = this.init.early(own, (s, moved) => this.declaration(s, [], moved));
 		for (const s of body) {
-			if (s.type === 'ImportDeclaration' || statics.hidden.has(s)) {
+			if (s.type === 'ImportDeclaration' || statics.hidden.has(s) || early.has(s)) {
+				this.skip(s);
+				continue;
+			}
+			const d = declarationOf(s);
+			if (info.split.has(d)) {
+				if (d.type === 'ClassDeclaration')
+					this.ctx.substitute(
+						s,
+						`A VBA class is a module of its own: ${d.id?.name ?? 'the class'} is written as a class module beside this one`,
+					);
 				this.skip(s);
 				continue;
 			}
 			this.declaration(s, statics.of.get(s) ?? []);
+			this.drain();
 		}
+		this.init.finish();
+		this.drain();
 		for (const c of this.ctx.comments.rest()) this.st.comment(c);
+	}
+
+	/** Writes the procedures the substitutes asked for (and those they ask for in turn). */
+	private drain(): void {
+		let wrote = false;
+		for (let guard = 0; this.ctx.pending.length > 0 && guard < 100_000; guard++) {
+			const next = this.ctx.pending.shift() as ProcedureSpec;
+			this.ctx.writer.blank();
+			new ProcedureWriter(this.ctx).write(next);
+			wrote = true;
+		}
+		// The next declaration starts after a blank line, as the procedures above do.
+		if (wrote) this.ctx.writer.blank();
 	}
 
 	private skip(s: B.Node): void {
 		this.st.lead(s);
 		this.ctx.comments.reached(s.loc?.end.line ?? 0);
-	}
-
-	private imports(body: readonly B.Statement[]): void {
-		for (const s of body) {
-			if (s.type !== 'ImportDeclaration') continue;
-			const source = s.source.value;
-			for (const sp of s.specifiers) {
-				const local = sp.local.name;
-				if (
-					source === this.ctx.options.helpersModule ||
-					source.endsWith('/helpers') ||
-					source.endsWith('/helpers/index.ts') ||
-					/(^|\/)vba-helpers(\.js)?$/.test(source)
-				)
-					this.ctx.helpers.set(
-						local,
-						sp.type === 'ImportSpecifier'
-							? sp.imported.type === 'Identifier'
-								? sp.imported.name
-								: sp.imported.value
-							: local,
-					);
-				else if (/(^|\/)host(\.[jt]s)?$/.test(source)) this.ctx.hosts.add(local);
-				else if (source.startsWith('.')) {
-					if (sp.type === 'ImportNamespaceSpecifier')
-						this.ctx.namespaces.set(local, moduleOf(source));
-					else {
-						const imported =
-							sp.type === 'ImportSpecifier'
-								? sp.imported.type === 'Identifier'
-									? sp.imported.name
-									: sp.imported.value
-								: 'default';
-						this.ctx.imported.set(local, { module: moduleOf(source), name: imported });
-					}
-				} else this.ctx.unsupported(s, `Imports from ${source} have no VBA equivalent`);
-			}
-		}
-	}
-
-	/** The export header VBA needs when the file has no `Attribute VB_Name` pragma. */
-	private header(): void {
-		const comments = this.ctx.info.source.comments;
-		if (comments.some((c) => new RegExp(`^ ?${PRAGMA} Attribute VB_Name`, 'i').test(c.value)))
-			return;
-		const w = this.ctx.writer;
-		if (this.ctx.isClass) {
-			w.line('VERSION 1.0 CLASS');
-			w.line('BEGIN');
-			w.line("  MultiUse = -1  'True");
-			w.line('END');
-		}
-		w.line(`Attribute VB_Name = "${this.ctx.info.name}"`);
-		if (this.ctx.isClass) {
-			for (const a of [
-				'VB_GlobalNameSpace = False',
-				'VB_Creatable = False',
-				'VB_PredeclaredId = False',
-				'VB_Exposed = False',
-			])
-				w.line(`Attribute ${a}`);
-		}
 	}
 
 	/** Registers module-level variables first: functions above them may use them. */
@@ -131,7 +109,12 @@ export class ModuleWriter {
 			if (d.type !== 'VariableDeclaration') continue;
 			for (const v of d.declarations) {
 				if (v.id.type !== 'Identifier') continue;
-				const type = this.ctx.info.variables.get(lower(v.id.name));
+				// A hand-written variable without a type has the type of its value.
+				const inferred =
+					this.ctx.handwritten && !v.id.typeAnnotation && v.init
+						? declaredType(v, this.st.x)
+						: null;
+				const type = inferred ?? this.ctx.info.variables.get(lower(v.id.name));
 				if (type)
 					this.ctx.globals.set(lower(v.id.name), {
 						vbaName: vbaIdentifier(v.id.name),
@@ -143,45 +126,13 @@ export class ModuleWriter {
 		}
 	}
 
-	/** The translator's hoisted statics: `let F_x` right before `function F`. */
-	private statics(body: readonly B.Statement[]): {
-		hidden: Set<B.Statement>;
-		of: Map<B.Statement, StaticLocal[]>;
-	} {
-		const hidden = new Set<B.Statement>();
-		const of = new Map<B.Statement, StaticLocal[]>();
-		body.forEach((s, i) => {
-			const f = declarationOf(s);
-			if (f.type !== 'FunctionDeclaration' || !f.id) return;
-			const prefix = `${f.id.name}_`;
-			const found: StaticLocal[] = [];
-			for (let j = i - 1; j >= 0; j--) {
-				const v = body[j] as B.Statement;
-				if (
-					v.type !== 'VariableDeclaration' ||
-					v.kind !== 'let' ||
-					!v.declarations.every((d) => d.id.type === 'Identifier' && d.id.name.startsWith(prefix))
-				)
-					break;
-				const locals = v.declarations.map((d) => ({
-					name: (d.id as B.Identifier).name,
-					type: annotationOf(d.id),
-				}));
-				found.unshift(...locals);
-				hidden.add(v);
-			}
-			if (found.length > 0) of.set(s, found);
-		});
-		return { hidden, of };
-	}
-
-	private declaration(s: B.Statement, statics: readonly StaticLocal[]): void {
+	private declaration(s: B.Statement, statics: readonly StaticLocal[], moved = false): void {
 		const exported = s.type === 'ExportNamedDeclaration';
 		const d = declarationOf(s);
-		const visibility = exported ? 'Public' : 'Private';
+		const visibility = exported || this.publicFunction(d) ? 'Public' : 'Private';
 		switch (d.type) {
 			case 'FunctionDeclaration': {
-				if (!d.id || this.synthetic(d)) return this.skip(s);
+				if (!d.id || isSynthetic(d, this.ctx.program)) return this.skip(s);
 				this.st.lead(s);
 				// `get_X`/`let_X`/`set_X` functions are a standard module's Property procedures.
 				const property = /^(get|let|set)_(.+)$/.exec(d.id.name);
@@ -197,15 +148,17 @@ export class ModuleWriter {
 				return;
 			}
 			case 'VariableDeclaration':
-				return this.variables(s, d, visibility);
+				return this.variables(s, d, visibility, moved);
 			case 'TSEnumDeclaration':
+				if (this.init.stringEnum(s, d, visibility)) return;
 				return this.enumeration(s, d, visibility);
 			case 'TSInterfaceDeclaration':
+				if (this.ctx.handwritten) return this.dropType(s);
 				return new ClassWriter(this.ctx, this.st).record(
 					s,
 					d,
 					visibility,
-					this.factoryOf(d.id.name),
+					recordFactory(this.ctx.info.source.program?.body ?? [], d.id.name),
 				);
 			case 'ClassDeclaration':
 				if (this.ctx.info.kind === 'class') return new ClassWriter(this.ctx, this.st).write(s, d);
@@ -218,7 +171,10 @@ export class ModuleWriter {
 				this.ctx.comments.reached(s.loc?.end.line ?? 0);
 				return;
 			case 'TSTypeAliasDeclaration':
+				if (this.ctx.handwritten) return this.dropType(s);
+				return this.skip(s);
 			case 'EmptyStatement':
+			case 'TSDeclareFunction':
 				return this.skip(s);
 			default:
 				this.st.lead(s);
@@ -227,38 +183,48 @@ export class ModuleWriter {
 		}
 	}
 
-	/** A function the translator wrote for TypeScript's sake: a record factory or a setter. */
-	private synthetic(f: B.FunctionDeclaration): boolean {
-		const name = f.id?.name ?? '';
-		if (/^new[A-Z_]/.test(name) && this.ctx.program.records.has(lower(name.slice(3)))) return true;
-		const setter = /^let_(.+)$/.exec(name);
-		const only = f.body.body[0];
+	/** An interface of fields or a type alias in a hand-written file: only the types used it. */
+	/** Names of the file used other than as a callee, once asked for. */
+	private values: Set<string> | null = null;
+
+	private dropType(s: B.Statement): void {
+		this.ctx.substitute(
+			s,
+			'This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries',
+		);
+		this.skip(s);
+	}
+
+	/**
+	 * A hand-written function the module's own class modules or function values call: `Public`,
+	 * since a `Private` procedure is out of their reach.
+	 */
+	private publicFunction(d: B.Statement): boolean {
+		if (d.type !== 'FunctionDeclaration' || !d.id || !this.ctx.handwritten) return false;
 		return (
-			!!setter &&
-			f.body.body.length === 1 &&
-			only?.type === 'ExpressionStatement' &&
-			only.expression.type === 'AssignmentExpression' &&
-			only.expression.left.type === 'Identifier' &&
-			only.expression.left.name === setter[1]
+			this.ctx.info.split.size > 0 ||
+			(this.values ??= valueNames(this.ctx.info.source.program)).has(d.id.name)
 		);
 	}
 
-	/** The `newX()` factory of record `X`, which holds the bounds of its array fields. */
-	private factoryOf(name: string): B.ObjectExpression | null {
-		for (const s of this.ctx.info.source.program?.body ?? []) {
-			const f = declarationOf(s);
-			if (f.type !== 'FunctionDeclaration' || f.id?.name !== `new${name}`) continue;
-			const r = f.body.body.find((x): x is B.ReturnStatement => x.type === 'ReturnStatement');
-			if (r?.argument?.type === 'ObjectExpression') return r.argument;
-		}
-		return null;
-	}
-
-	private variables(s: B.Statement, d: B.VariableDeclaration, visibility: string): void {
+	private variables(
+		s: B.Statement,
+		d: B.VariableDeclaration,
+		visibility: string,
+		moved: boolean,
+	): void {
 		const lines: string[] = [];
 		for (const v of d.declarations) {
 			if (v.id.type !== 'Identifier') {
-				this.ctx.unsupported(v, 'Destructuring has no VBA equivalent');
+				this.ctx.unsupported(
+					v,
+					'Destructuring at module level has no VBA form (module variables have no initial values): declare each variable',
+				);
+				continue;
+			}
+			const constants = this.init.constants(v, visibility);
+			if (constants) {
+				lines.push(...constants);
 				continue;
 			}
 			// `const X = declared('X')`: the Declare line is the pragma before it.
@@ -270,14 +236,22 @@ export class ModuleWriter {
 			const isConst = d.kind === 'const' && !!v.init && isConstant(v.init, this.st.x);
 			const r = declare(visibility, v, isConst, this.st.x, this.top);
 			lines.push(r.text);
-			if (r.assign || r.redim) {
+			if ((r.assign || r.redim) && this.init.procedure && v.init) {
+				this.init.add(
+					this.st.x.name(v.id.name),
+					v.init,
+					this.top.lookup(v.id.name)?.type ?? null,
+					v,
+				);
+			} else if (r.assign || r.redim) {
 				this.ctx.unsupported(
 					v,
 					'A module variable cannot have an initial value in VBA; set it in a procedure',
 				);
 			}
 		}
-		this.st.line(s, ...lines);
+		if (moved) for (const l of lines) this.ctx.writer.line(l);
+		else this.st.line(s, ...lines);
 	}
 
 	private enumeration(s: B.Statement, d: B.TSEnumDeclaration, visibility: string): void {

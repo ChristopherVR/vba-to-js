@@ -1,0 +1,252 @@
+// TypeScript's standard library as VBA's: string methods (strings.ts), array methods
+// (arrays.ts), `Math` (`Math.floor` is `Int`, `Math.round(x)` is `Int(x + 0.5)` as TypeScript
+// rounds, `Math.max` is `TsSupport.MaxOf`) and numbers (`parseInt`, `toFixed`) in numbers.ts, the
+// conversions to text (`String(x)`, a template literal's values) and `console.log`, which is
+// `Debug.Print` with the values as TypeScript would print them (`true`, not `True`).
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import { atom, binaryOut, PREC, stringOut, wrap, type Out } from '../syntax';
+import { isString, typeNamed, type VbaType } from '../types';
+import { ARRAY_ONLY, ArrayMethods } from './arrays';
+import { isNumber, NumberFunctions } from './numbers';
+import { StringMethods } from './strings';
+
+const DOUBLE = typeNamed('Double');
+const LONG = typeNamed('Long');
+const STRING = typeNamed('String');
+const BOOLEAN = typeNamed('Boolean');
+
+const isGlobal = (x: ExpressionWriter, n: B.Node, name: string): boolean =>
+	n.type === 'Identifier' && n.name === name && !x.proc.lookup(name) && !x.ctx.imported.has(name);
+
+/** Methods only strings have, so a receiver of unknown type that calls one is a string. */
+const STRING_ONLY = new Set([
+	'toUpperCase',
+	'toLowerCase',
+	'trim',
+	'trimStart',
+	'trimEnd',
+	'startsWith',
+	'endsWith',
+	'padStart',
+	'padEnd',
+	'repeat',
+	'charAt',
+	'charCodeAt',
+	'split',
+	'replace',
+	'replaceAll',
+	'substring',
+	'localeCompare',
+]);
+
+export class LibraryWriter {
+	readonly strings: StringMethods;
+	readonly arrays: ArrayMethods;
+	readonly numbers: NumberFunctions;
+
+	constructor(private readonly x: ExpressionWriter) {
+		this.strings = new StringMethods(x);
+		this.arrays = new ArrayMethods(x);
+		this.numbers = new NumberFunctions(x, (e) => this.text(e));
+	}
+
+	private get support() {
+		return this.x.ctx.generated.support;
+	}
+
+	private get handwritten(): boolean {
+		return this.x.ctx.handwritten;
+	}
+
+	/** `xs.length`, `s.length`, `s[i]`, `Math.PI`. */
+	member(e: B.MemberExpression | B.OptionalMemberExpression): Out | null {
+		const o = e.object;
+		if (isGlobal(this.x, o, 'Math') && !e.computed && e.property.type === 'Identifier') {
+			if (e.property.name === 'PI') return atom('3.14159265358979');
+			if (e.property.name === 'E') return atom('Exp(1)');
+			return null;
+		}
+		const t = this.x.kindOf(o);
+		if (e.computed) {
+			if (isString(t) && !t?.array && this.handwritten)
+				return this.strings.index(this.x.write(o), e.property as B.Expression);
+			return null;
+		}
+		if (e.property.type !== 'Identifier' || e.property.name !== 'length') return null;
+		if (t?.list) return atom(`${this.support.call('ArrayLength')}(${this.x.text(o)})`);
+		if (isString(t)) return atom(`Len(${this.x.text(o)})`);
+		if (t?.array && this.handwritten)
+			return atom(`${this.support.call('ArrayLength')}(${this.x.text(o)})`);
+		if (!t && this.handwritten) return atom(`${this.support.call('Length')}(${this.x.text(o)})`);
+		return null;
+	}
+
+	/** A library call with a VBA form, or null. */
+	call(e: B.CallExpression): Out | null {
+		const c = e.callee;
+		const args = e.arguments as B.Expression[];
+		if (c.type === 'Identifier') return this.numbers.global(e, c.name, args);
+		if (c.type !== 'MemberExpression' || c.computed || c.property.type !== 'Identifier')
+			return null;
+		const name = c.property.name;
+		const o = c.object;
+		if (isGlobal(this.x, o, 'Math')) return this.numbers.math(e, name, args);
+		if (isGlobal(this.x, o, 'Number')) return this.numbers.number(name, args);
+		if (isGlobal(this.x, o, 'String')) return this.strings.staticCall(name, args);
+		if (isGlobal(this.x, o, 'Array')) return this.arrayStatic(name, args);
+		if (isGlobal(this.x, o, 'console') || isGlobal(this.x, o, 'JSON')) return null;
+		const t = this.x.kindOf(o);
+		if (t?.dict || this.x.classOf(o)) return null;
+		if (isString(t) && !t?.list) return this.strings.call(e, name, this.x.write(o));
+		if (t?.list || (t?.array && this.handwritten)) return this.arrays.call(e, name, o);
+		if (isNumber(t?.name ?? '') && !t?.array) return this.numbers.method(name, o, args);
+		const unknown = !t || (t.name === 'Variant' && !t.array && !t.list && !t.object);
+		if (!unknown || !this.handwritten) return null;
+		// A receiver of unknown type: an array for array-only methods, a string for string-only
+		// ones, else decided when it runs.
+		if (ARRAY_ONLY.has(name)) return this.arrays.call(e, name, o);
+		if (STRING_ONLY.has(name)) return this.strings.call(e, name, this.x.write(o));
+		return this.ambiguous(name, o, args);
+	}
+
+	/** A method that strings and arrays share, on a value of unknown type. */
+	private ambiguous(name: string, o: B.Expression, args: readonly B.Expression[]): Out | null {
+		const proc = { includes: 'Includes', indexOf: 'IndexOf', slice: 'Slice', concat: 'Concat' }[
+			name
+		];
+		if (!proc) return null;
+		const list = [this.x.text(o), ...args.map((a) => this.x.text(a))].join(', ');
+		const out = atom(`${this.support.call(proc)}(${list})`);
+		return out;
+	}
+
+	callStatement(e: B.CallExpression): string[] | null {
+		const c = e.callee;
+		if (c.type !== 'MemberExpression' || c.computed || c.property.type !== 'Identifier')
+			return null;
+		const o = c.object;
+		if (isGlobal(this.x, o, 'console')) return this.console(e, c.property.name);
+		const t = this.x.kindOf(o);
+		if (t?.dict || this.x.classOf(o) || isString(t)) return null;
+		const unknown = !t || (t.name === 'Variant' && !t.array && !t.list && !t.object);
+		if (
+			t?.list ||
+			(t?.array && this.handwritten) ||
+			(unknown && this.handwritten && ARRAY_ONLY.has(c.property.name))
+		)
+			return this.arrays.callStatement(e, c.property.name, o);
+		return null;
+	}
+
+	resultType(e: B.CallExpression): VbaType | null {
+		const c = e.callee;
+		if (c.type === 'Identifier') {
+			if (['parseInt', 'parseFloat', 'Number'].includes(c.name)) return DOUBLE;
+			if (c.name === 'String') return STRING;
+			if (c.name === 'isNaN' || c.name === 'isFinite' || c.name === 'Boolean') return BOOLEAN;
+			return null;
+		}
+		if (c.type !== 'MemberExpression' || c.computed || c.property.type !== 'Identifier')
+			return null;
+		const name = c.property.name;
+		if (isGlobal(this.x, c.object, 'Math'))
+			return name === 'random' ? DOUBLE : name === 'max' || name === 'min' ? null : DOUBLE;
+		if (isGlobal(this.x, c.object, 'Number')) return name.startsWith('is') ? BOOLEAN : DOUBLE;
+		if (isGlobal(this.x, c.object, 'String')) return STRING;
+		if (isGlobal(this.x, c.object, 'Array')) return name === 'isArray' ? BOOLEAN : null;
+		const t = this.x.kindOf(c.object);
+		if (isString(t) && !t?.list) return this.strings.resultType(name);
+		if (t?.list || (!t && this.handwritten && ARRAY_ONLY.has(name)))
+			return this.arrays.resultType(name, t);
+		if (isNumber(t?.name ?? '') && (name === 'toFixed' || name === 'toString')) return STRING;
+		if (!t && this.handwritten && name === 'includes') return BOOLEAN;
+		if (!t && this.handwritten && name === 'indexOf') return LONG;
+		return null;
+	}
+
+	private arrayStatic(name: string, args: readonly B.Expression[]): Out | null {
+		const a = args[0];
+		if (name === 'isArray' && a) return atom(`IsArray(${this.x.text(a)})`);
+		if (name === 'of') return atom(`Array(${this.x.calls.args(args)})`);
+		if (name === 'from' && a) return this.arrayFrom(a);
+		return null;
+	}
+
+	/**
+	 * `Array.from(source)`: a Dictionary's keys (a Set's items), a string's characters, `n` Empty
+	 * items for `{ length: n }`, else a copy of the array.
+	 */
+	arrayFrom(a: B.Expression): Out | null {
+		if (a.type === 'ObjectExpression') {
+			const length = a.properties.find(
+				(p): p is B.ObjectProperty =>
+					p.type === 'ObjectProperty' &&
+					!p.computed &&
+					p.key.type === 'Identifier' &&
+					p.key.name === 'length',
+			);
+			if (!length || a.properties.length !== 1) return null;
+			return atom(`${this.support.call('NewArray')}(${this.x.text(length.value as B.Expression)})`);
+		}
+		const t = this.x.kindOf(a);
+		if (t?.dict) return atom(`${wrap(this.x.write(a), PREC.atom)}.Keys`);
+		if (isString(t)) return atom(`${this.support.call('StrSplit')}(${this.x.text(a)}, "")`);
+		return atom(`${this.support.call('ArraySlice')}(${this.x.text(a)})`);
+	}
+
+	/** A value as text, as TypeScript writes it (`true`, `undefined`, `1,2`). */
+	text(e: B.Expression): Out {
+		const t = this.x.kindOf(e);
+		const o = this.x.write(e);
+		if (isString(t) && !t?.list) return o;
+		if (t && isNumber(t.name) && !t.array && !t.list) return atom(`CStr(${o.text})`);
+		return atom(`${this.support.call('ToText')}(${o.text})`);
+	}
+
+	/** A value inside a template literal: itself when it is text or a number, else `ToText`. */
+	templatePart(e: B.Expression): Out {
+		const t = this.x.kindOf(e);
+		if (!this.handwritten || (t && (isNumber(t.name) || isString(t)) && !t.list && !t.array))
+			return this.x.write(e);
+		return this.text(e);
+	}
+
+	/** `console.log(a, b)`: `Debug.Print` of the values joined by spaces. */
+	private console(e: B.CallExpression, name: string): string[] | null {
+		if (!['log', 'info', 'warn', 'error', 'debug'].includes(name)) return null;
+		this.x.ctx.substituteOnce(
+			e,
+			`console.${name} is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator)`,
+		);
+		const parts = (e.arguments as B.Node[]).map((a) =>
+			a.type === 'SpreadElement'
+				? atom(`Join(${this.x.text(a.argument)}, " ")`)
+				: this.text(a as B.Expression),
+		);
+		if (parts.length === 0) return ['Debug.Print'];
+		const joined = parts
+			.slice(1)
+			.reduce((acc, p) => binaryOut('&', binaryOut('&', acc, stringOut(' ')), p), parts[0] as Out);
+		return [`Debug.Print ${joined.text}`];
+	}
+
+	/** `a << b`, `a >> b`, `a >>> b`: multiplication and division by powers of 2. */
+	shift(e: B.BinaryExpression | B.LogicalExpression, l: Out, r: Out): Out {
+		const pow = binaryOut('^', atom('2'), r);
+		switch (e.operator) {
+			case '<<':
+				this.x.ctx.substitute(e, '<< is a multiplication by a power of 2 (no 32-bit wrap-around)');
+				return binaryOut('*', l, pow);
+			case '>>':
+			case '>>>':
+				this.x.ctx.substitute(
+					e,
+					`${e.operator} is Int of a division by a power of 2 (no 32-bit wrap-around)`,
+				);
+				return atom(`Int(${binaryOut('/', l, pow).text})`);
+			default:
+				return this.x.unsupported(e, `The ${e.operator} operator has no VBA form`);
+		}
+	}
+}

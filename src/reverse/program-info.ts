@@ -2,29 +2,36 @@
 // file's module name and kind, and the names and types it declares (functions, variables,
 // classes and their members, user-defined types, enums). Writing one module needs the others'
 // (a call's result type, whether a name is a class, which members an interface has).
+//
+// A VBA class is a module of its own, so a class that shares its file with other declarations
+// becomes a class module beside the file's standard module, and so does an interface with
+// methods (VBA's interfaces are classes whose procedures are empty). Each such module reads only
+// the comments in its own lines.
 import type * as B from '@babel/types';
-import { PRAGMA } from '../bridge/names';
+import { classInfoOf, isMethodInterface, type ClassInfo } from './class-info';
 import type { ReversedModuleKind } from './options';
+import { declarationOf, fileHeader } from './file-header';
 import type { TsSource } from './source';
+
+export { declarationOf, isHelpersSource } from './file-header';
 import { VARIANT, vbaTypeOf, type TypeNames, type VbaType } from './types';
 
-export interface MemberInfo {
-	readonly name: string;
-	readonly kind: 'field' | 'method' | 'property' | 'event';
-	readonly type: VbaType | null;
-}
-
-export interface ClassInfo {
-	readonly name: string;
-	/** Members by lower-case name; `get_X`/`let_X`/`set_X` methods are listed as property `X`. */
-	readonly members: Map<string, MemberInfo>;
-	readonly implements: readonly string[];
-}
+export type { ClassInfo, MemberInfo } from './class-info';
 
 export interface ModuleInfo {
 	readonly name: string;
 	readonly kind: ReversedModuleKind;
 	readonly source: TsSource;
+	/** The index of the file the module comes from. */
+	readonly file: number;
+	/** The comments the module writes (all of the file's, or those in its own lines). */
+	readonly comments: readonly B.Comment[];
+	/** Plain TypeScript: no `// @vba` pragma and no import of the helpers (see file-header.ts). */
+	readonly handwritten: boolean;
+	/** For a module split out of a file: the class or interface it holds. */
+	readonly only: B.ClassDeclaration | B.TSInterfaceDeclaration | null;
+	/** The classes and interfaces the file's other modules hold (this module skips them). */
+	readonly split: ReadonlySet<B.Node>;
 	/** Top-level functions and variables by lower-case name, with their (result) types. */
 	readonly functions: Map<string, VbaType | null>;
 	readonly variables: Map<string, VbaType>;
@@ -33,67 +40,98 @@ export interface ModuleInfo {
 
 const lower = (s: string): string => s.toLowerCase();
 
-/** The declaration a top-level statement holds (`export function f` is `function f`). */
-export function declarationOf(s: B.Statement): B.Statement {
-	if (s.type === 'ExportNamedDeclaration' && s.declaration) return s.declaration;
-	return s;
-}
-
-/** The `Attribute VB_Name` and class header pragmas of a file. */
-function header(source: TsSource): { name: string | null; isClass: boolean } {
-	let name: string | null = null;
-	let isClass = false;
-	for (const c of source.comments) {
-		const m = new RegExp(`^ ?${PRAGMA} (.*)$`).exec(c.value);
-		if (!m) continue;
-		const text = m[1] as string;
-		const vbName = /^Attribute\s+VB_Name\s*=\s*"([^"]+)"/i.exec(text);
-		if (vbName) name = vbName[1] as string;
-		if (/^VERSION\s+[\d.]+\s+CLASS/i.test(text)) isClass = true;
-	}
-	return { name, isClass };
-}
+/** A type alias VBA reads as a user-defined type: an object type of fields only. */
+const isRecordAlias = (d: B.TSTypeAliasDeclaration): boolean =>
+	d.typeAnnotation.type === 'TSTypeLiteral' &&
+	d.typeAnnotation.members.length > 0 &&
+	d.typeAnnotation.members.every((m) => m.type === 'TSPropertySignature');
 
 export class ProgramInfo implements TypeNames {
-	/** Each file's module, in file order. */
+	/** Each module, in file order (a file's split classes after its own module). */
 	readonly files: ModuleInfo[] = [];
 	/** The modules by lower-case name (the first file of a name, when two share one). */
 	readonly modules = new Map<string, ModuleInfo>();
 	readonly classes = new Map<string, ClassInfo>();
-	/** User-defined types (interfaces) and enums by lower-case name. */
+	/** User-defined types (interfaces and object type aliases) and enums by lower-case name. */
 	readonly records = new Set<string>();
 	readonly enums = new Map<string, readonly string[]>();
+	/** Enums of strings, written as one constant per member: enum -> member -> constant name. */
+	readonly stringEnums = new Map<string, Map<string, string>>();
 	/** How many enums declare each member name (a bare member is ambiguous past one). */
 	readonly enumMembers = new Map<string, number>();
+	/** Type aliases that stand for another type (`type Id = number`), by lower-case name. */
+	private readonly aliases = new Map<string, B.TSType>();
 	private readonly classNames = new Set<string>();
 
-	constructor(files: readonly { readonly fileName: string; readonly source: TsSource }[]) {
+	constructor(
+		files: readonly { readonly fileName: string; readonly source: TsSource }[],
+		private readonly helpersModule: string,
+	) {
 		// Pass 1: the names of classes, records and enums, which the types below depend on.
 		for (const f of files) {
-			for (const s of f.source.program?.body ?? []) {
-				const d = declarationOf(s);
-				if (d.type === 'ClassDeclaration' && d.id) this.classNames.add(lower(d.id.name));
-				if (d.type === 'TSInterfaceDeclaration') this.records.add(lower(d.id.name));
-				if (d.type === 'TSTypeAliasDeclaration') this.classNames.add(lower(d.id.name));
-				if (d.type === 'TSEnumDeclaration') {
-					this.records.add(lower(d.id.name));
-					const members = d.members.map((m) =>
-						m.id.type === 'Identifier' ? m.id.name : m.id.value,
-					);
-					this.enums.set(lower(d.id.name), members);
-					for (const m of members)
-						this.enumMembers.set(lower(m), (this.enumMembers.get(lower(m)) ?? 0) + 1);
-				}
-			}
+			const handwritten = !fileHeader(f.source, helpersModule).translated;
+			for (const s of f.source.program?.body ?? []) this.name(s, handwritten);
 		}
 		// Pass 2: each module.
-		for (const f of files) {
-			const info = this.module(f.fileName, f.source);
-			this.files.push(info);
-			if (this.modules.has(lower(info.name))) continue;
-			this.modules.set(lower(info.name), info);
-			if (info.cls) this.classes.set(lower(info.cls.name), info.cls);
+		files.forEach((f, i) => {
+			for (const info of this.module(f.fileName, f.source, i)) {
+				this.files.push(info);
+				if (this.modules.has(lower(info.name))) continue;
+				this.modules.set(lower(info.name), info);
+				if (info.cls) this.classes.set(lower(info.cls.name), info.cls);
+			}
+		});
+	}
+
+	/**
+	 * Registers what a top-level declaration names. In a hand-written file an object type (an
+	 * interface of fields, an object type alias) is the Dictionary its object literals become, not
+	 * a user-defined type: a `Type` cannot go in a Variant array or be built from a literal.
+	 */
+	private name(s: B.Statement, handwritten: boolean): void {
+		const d = declarationOf(s);
+		if (d.type === 'ClassDeclaration' && d.id) this.classNames.add(lower(d.id.name));
+		if (d.type === 'TSInterfaceDeclaration') {
+			if (isMethodInterface(d)) this.classNames.add(lower(d.id.name));
+			else if (handwritten)
+				this.aliases.set(lower(d.id.name), {
+					type: 'TSTypeLiteral',
+					members: d.body.body,
+				} as B.TSTypeLiteral);
+			else this.records.add(lower(d.id.name));
 		}
+		if (d.type === 'TSTypeAliasDeclaration') {
+			const t = d.typeAnnotation;
+			if (handwritten) this.aliases.set(lower(d.id.name), t);
+			else if (isRecordAlias(d)) this.records.add(lower(d.id.name));
+			// `type Range = VbObject`: the translator's host classes keep their own name.
+			else if (t.type === 'TSTypeReference') this.classNames.add(lower(d.id.name));
+			else this.aliases.set(lower(d.id.name), t);
+		}
+		if (d.type === 'TSEnumDeclaration') {
+			const members = d.members.map((m) => (m.id.type === 'Identifier' ? m.id.name : m.id.value));
+			if (d.members.some((m) => m.initializer?.type === 'StringLiteral')) {
+				const constants = new Map<string, string>();
+				for (const m of members) constants.set(m, `${d.id.name}_${m}`);
+				this.stringEnums.set(lower(d.id.name), constants);
+				return;
+			}
+			this.records.add(lower(d.id.name));
+			this.enums.set(lower(d.id.name), members);
+			for (const m of members)
+				this.enumMembers.set(lower(m), (this.enumMembers.get(lower(m)) ?? 0) + 1);
+		}
+	}
+
+	/** The declaration of a class of the program, by name. */
+	classDeclaration(name: string): B.ClassDeclaration | null {
+		for (const m of this.files) {
+			for (const st of m.source.program?.body ?? []) {
+				const d = declarationOf(st);
+				if (d.type === 'ClassDeclaration' && d.id && lower(d.id.name) === lower(name)) return d;
+			}
+		}
+		return null;
 	}
 
 	isClass(name: string): boolean {
@@ -104,20 +142,30 @@ export class ProgramInfo implements TypeNames {
 		return this.records.has(lower(name));
 	}
 
+	isStringEnum(name: string): boolean {
+		return this.stringEnums.has(lower(name));
+	}
+
+	alias(name: string): B.TSType | null {
+		return this.aliases.get(lower(name)) ?? null;
+	}
+
 	/** The type of a TypeScript annotation (Variant when absent or unsupported). */
 	typeOf(t: B.TSType | null | undefined): VbaType | null {
 		return vbaTypeOf(t, this).type;
 	}
 
-	private module(fileName: string, source: TsSource): ModuleInfo {
-		const head = header(source);
+	private module(fileName: string, source: TsSource, file: number): ModuleInfo[] {
+		const head = fileHeader(source, this.helpersModule);
 		const base = fileName.replace(/^.*[\\/]/, '').replace(/\.[^.]*$/, '');
 		const name = head.name ?? base;
 		const functions = new Map<string, VbaType | null>();
 		const variables = new Map<string, VbaType>();
-		let cls: ClassInfo | null = null;
+		const classes: B.ClassDeclaration[] = [];
+		const interfaces: B.TSInterfaceDeclaration[] = [];
 		let others = false;
-		for (const s of source.program?.body ?? []) {
+		const body = source.program?.body ?? [];
+		for (const s of body) {
 			const d = declarationOf(s);
 			if (d.type === 'FunctionDeclaration' && d.id) {
 				functions.set(lower(d.id.name), this.returnType(d.returnType));
@@ -132,66 +180,103 @@ export class ProgramInfo implements TypeNames {
 					variables.set(lower(v.id.name), this.typeOf(t) ?? VARIANT);
 				}
 				others = true;
-			} else if (
-				d.type === 'ClassDeclaration' &&
-				d.id &&
-				(!cls || lower(d.id.name) === lower(name))
-			) {
-				cls = this.classInfo(d);
-			}
+			} else if (d.type === 'ClassDeclaration' && d.id) classes.push(d);
+			else if (d.type === 'TSInterfaceDeclaration' && isMethodInterface(d)) interfaces.push(d);
 		}
+		// The translator marks its output with `// @vba` lines (Option Explicit, the module's
+		// attributes); a file without one is hand-written TypeScript.
+		const handwritten = !head.translated;
+		const common = { source, file, handwritten };
 		// A file that holds one class and nothing else is that class's module.
-		const lone = cls !== null && !others && (head.name === null || lower(cls.name) === lower(name));
-		const isClass = head.isClass || lone;
-		const moduleName = lone && head.name === null ? (cls?.name ?? name) : name;
-		return {
-			name: moduleName,
-			kind: isClass ? 'class' : 'standard',
-			source,
+		const lone =
+			classes.length === 1 &&
+			interfaces.length === 0 &&
+			!others &&
+			(head.name === null || lower(classes[0]?.id?.name ?? '') === lower(name));
+		if (head.isClass || lone) {
+			const cls = classes.find((c) => lower(c.id?.name ?? '') === lower(name)) ?? classes[0];
+			const rest = new Set<B.Node>(classes.filter((c) => c !== cls));
+			const own: ModuleInfo = {
+				...common,
+				name: lone && head.name === null ? (cls?.id?.name ?? name) : name,
+				kind: 'class',
+				comments: this.outside(source, rest),
+				only: null,
+				split: rest,
+				functions,
+				variables,
+				cls: cls ? classInfoOf(cls, this, handwritten) : null,
+			};
+			return [own, ...this.splits(source, [...rest] as B.ClassDeclaration[], [], common)];
+		}
+		const split = new Set<B.Node>([...classes, ...interfaces]);
+		const own: ModuleInfo = {
+			...common,
+			name,
+			kind: 'standard',
+			comments: this.outside(source, split),
+			only: null,
+			split,
 			functions,
 			variables,
-			cls: isClass ? cls : null,
+			cls: null,
 		};
+		const splits = this.splits(source, classes, interfaces, common);
+		// A file of classes alone gives only their modules.
+		const hasOwn = body.some((s) => {
+			const d = declarationOf(s);
+			return d.type !== 'ImportDeclaration' && d.type !== 'EmptyStatement' && !split.has(d);
+		});
+		return hasOwn || splits.length === 0 ? [own, ...splits] : splits;
+	}
+
+	/** The class modules split out of a file. */
+	private splits(
+		source: TsSource,
+		classes: readonly B.ClassDeclaration[],
+		interfaces: readonly B.TSInterfaceDeclaration[],
+		common: { source: TsSource; file: number; handwritten: boolean },
+	): ModuleInfo[] {
+		return [...classes, ...interfaces].map((d) => ({
+			...common,
+			name: d.id?.name ?? 'Class',
+			kind: 'class' as const,
+			comments: this.inside(source, d),
+			only: d,
+			split: new Set<B.Node>(),
+			functions: new Map(),
+			variables: new Map(),
+			cls: classInfoOf(d, this, common.handwritten),
+		}));
+	}
+
+	/** The span of lines a split declaration owns: from after the statement before it. */
+	private lines(source: TsSource, d: B.Node): { start: number; end: number } {
+		const body = source.program?.body ?? [];
+		const i = body.findIndex((s) => s === d || declarationOf(s) === d);
+		const prev = i > 0 ? body[i - 1] : undefined;
+		return { start: (prev?.loc?.end.line ?? 0) + 1, end: d.loc?.end.line ?? 0 };
+	}
+
+	private inside(source: TsSource, d: B.Node): B.Comment[] {
+		const { start, end } = this.lines(source, d);
+		return source.comments.filter((c) => {
+			const line = c.loc?.start.line ?? 0;
+			return line >= start && line <= end;
+		});
+	}
+
+	private outside(source: TsSource, split: ReadonlySet<B.Node>): B.Comment[] {
+		const ranges = [...split].map((d) => this.lines(source, d));
+		return source.comments.filter((c) => {
+			const line = c.loc?.start.line ?? 0;
+			return !ranges.some((r) => line >= r.start && line <= r.end);
+		});
 	}
 
 	private returnType(
 		t: B.TSTypeAnnotation | B.TypeAnnotation | B.Noop | null | undefined,
 	): VbaType | null {
 		return t?.type === 'TSTypeAnnotation' ? this.typeOf(t.typeAnnotation) : null;
-	}
-
-	private classInfo(d: B.ClassDeclaration): ClassInfo {
-		const members = new Map<string, MemberInfo>();
-		const add = (name: string, kind: MemberInfo['kind'], type: VbaType | null): void => {
-			if (!members.has(lower(name))) members.set(lower(name), { name, kind, type });
-		};
-		for (const m of d.body.body) {
-			if (m.type === 'ClassProperty' && m.key.type === 'Identifier') {
-				const isEvent =
-					m.value?.type === 'NewExpression' &&
-					m.value.callee.type === 'Identifier' &&
-					m.value.callee.name === 'VbEvent';
-				const t =
-					m.typeAnnotation?.type === 'TSTypeAnnotation' ? m.typeAnnotation.typeAnnotation : null;
-				add(m.key.name, isEvent ? 'event' : 'field', isEvent ? null : (this.typeOf(t) ?? VARIANT));
-			} else if (
-				m.type === 'ClassMethod' &&
-				m.key.type === 'Identifier' &&
-				m.kind !== 'constructor'
-			) {
-				const accessor = /^(get|let|set)_(.+)$/.exec(m.key.name);
-				const type = this.returnType(m.returnType);
-				if (m.kind === 'get' || m.kind === 'set') add(m.key.name, 'property', type);
-				else if (accessor)
-					add(accessor[2] as string, 'property', accessor[1] === 'get' ? type : null);
-				else add(m.key.name, 'method', type);
-			}
-		}
-		const implementsList = (d.implements ?? []).flatMap((i) =>
-			i.type === 'TSExpressionWithTypeArguments' && i.expression.type === 'Identifier'
-				? [i.expression.name]
-				: [],
-		);
-		return { name: d.id?.name ?? '', members, implements: implementsList };
 	}
 }

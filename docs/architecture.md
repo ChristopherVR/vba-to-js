@@ -11,7 +11,7 @@ ends do two different jobs:
   `createInterpreter`), and `compileToModule(options)` writes the same program as one standalone
   ES module. Its output is not meant to be read.
 - the **translator** turns the bound program into readable TypeScript (`translateModules`) and
-  reads that TypeScript, or a documented hand-written subset, back as VBA (`reverseModules`).
+  reads that TypeScript, or hand-written TypeScript, back as VBA (`reverseModules`).
 
 ## The two pipelines
 
@@ -142,6 +142,16 @@ module with `ModuleWriter`: `StatementWriter` dispatches to the loop, select, er
 state-machine writers, `ExpressionWriter` and `CallWriter` turn expressions and helper calls back
 into VBA, with `TypeInference` deciding `&` against `+`, `Is` against `=` and `Set` against a
 plain store. `// @vba` comments (`CommentCursor`) come back as the VBA lines they hold.
+
+What VBA has no form for goes through `Substitutes` (`reverse/substitutes/`), one small class per
+construct family, each reporting a `substitute` warning: `IterationWriter` (`for ... in`, `for ...
+of`), `LambdaWriter` and `Environments` (function values and closures, with `capture.ts`
+resolving which variables a closure shares and `lambda-site.ts` writing the `<Module>Fn` dispatcher
+and `<Module>Env` classes), `CallbackWriter` (array methods as loops), `ConditionalWriter`,
+`DestructureWriter`, `SpreadWriter`, `ErrorSubstitutes` (`try`, `throw`), `CollectionWriter`
+(Dictionaries), `LibraryWriter` (strings, arrays, numbers, `console`), `TypeTests`, and
+`refusals.ts`, which gives each construct with no VBA form its reason. The procedures they need are
+collected by `SupportLibrary` (`reverse/support*.ts`) and written as one `TsSupport` module.
 
 ## Main classes of the compiler (under src/compile)
 

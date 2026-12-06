@@ -1,0 +1,175 @@
+// Destructuring as a temporary and one assignment per part. `const { a, b: c = 1 } = o` keeps `o`
+// in a temporary (unless it is a variable), then `a = t("a")` and `c` is `t("c")`, or 1 when that
+// is Empty or Null; `const [x, ...rest] = xs` is `x = t(0)` and `rest = TsSupport.ArraySlice(t, 1)`;
+// `[a, b] = [b, a]` builds the right side first, so a swap works. A part of an object whose type
+// is not known is read with `TsSupport.Prop`, which reads a Dictionary's item or an object's
+// property by name. Everything is written before the statement, in order.
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import { stringOut } from '../syntax';
+import { VARIANT, type VbaType } from '../types';
+
+const ident = (name: string): B.Identifier => ({ type: 'Identifier', name }) as B.Identifier;
+
+export class DestructureWriter {
+	constructor(private readonly x: ExpressionWriter) {}
+
+	private get st() {
+		return this.x.st;
+	}
+
+	private get support() {
+		return this.x.ctx.generated.support;
+	}
+
+	/** `const { a, b } = value` in a body. */
+	declaration(_s: B.VariableDeclaration, d: B.VariableDeclarator, _lines: string[]): void {
+		if (!d.init) {
+			this.x.ctx.unsupported(d, 'A destructuring declaration needs a value');
+			return;
+		}
+		this.x.ctx.substitute(d.id, 'Destructuring is a temporary and one assignment per part');
+		const init = d.init;
+		this.x.before(() => {
+			const source = this.hold(init);
+			this.unpack(d.id as B.ObjectPattern | B.ArrayPattern, source.text, source.type, true);
+		});
+	}
+
+	/** `[a, b] = [b, a]`: the right side first, then each part. */
+	assignment(e: B.AssignmentExpression): string[] {
+		const pattern = e.left;
+		if (pattern.type !== 'ObjectPattern' && pattern.type !== 'ArrayPattern') {
+			this.x.ctx.unsupported(e, `An assignment to a ${pattern.type} has no VBA form`);
+			return [];
+		}
+		this.x.ctx.substitute(
+			e,
+			'A destructuring assignment is a temporary and one assignment per part',
+		);
+		this.x.before(() => {
+			const source = this.hold(e.right, true);
+			this.unpack(pattern, source.text, source.type, false);
+		});
+		return [];
+	}
+
+	/** A value read more than once: a variable as it is, else a temporary holding it. */
+	private hold(e: B.Expression, always = false): { text: string; type: VbaType | null } {
+		const type = this.x.kindOf(e);
+		const text = this.x.text(e);
+		if (!always && /^[A-Za-z_]\w*$/.test(text)) return { text, type };
+		const t = this.x.temp('parts', type?.object && !type.list ? type : null);
+		this.st.emit(this.x.store(t, e, text, type));
+		this.x.proc.bind(t, { vbaName: t, type: type ?? VARIANT, ref: false });
+		return { text: t, type };
+	}
+
+	/**
+	 * Writes the parts of a pattern from `source` (VBA text): declared as new locals, or stored
+	 * into existing targets.
+	 */
+	unpack(
+		pattern: B.ObjectPattern | B.ArrayPattern,
+		source: string,
+		type: VbaType | null,
+		declared = true,
+	): void {
+		const holder = this.x.alias(source, type);
+		if (pattern.type === 'ArrayPattern') {
+			pattern.elements.forEach((el, i) => {
+				if (!el) return;
+				if (el.type === 'RestElement') {
+					const rest = `${this.support.call('ArraySlice')}(${source}, ${i})`;
+					this.target(el.argument, this.x.alias(rest, null), rest, declared);
+					return;
+				}
+				const read: B.Expression = {
+					type: 'MemberExpression',
+					object: holder,
+					property: { type: 'NumericLiteral', value: i } as B.NumericLiteral,
+					computed: true,
+				} as B.MemberExpression;
+				this.part(el, read, declared);
+			});
+			return;
+		}
+		const taken: string[] = [];
+		for (const p of pattern.properties) {
+			if (p.type === 'RestElement') {
+				const keys = taken.map((k) => stringOut(k).text);
+				const rest = `${this.support.call('ObjectWithout')}(${[source, ...keys].join(', ')})`;
+				this.target(p.argument, this.x.alias(rest, null), rest, declared);
+				continue;
+			}
+			const key =
+				p.key.type === 'Identifier' && !p.computed
+					? p.key.name
+					: p.key.type === 'StringLiteral'
+						? p.key.value
+						: null;
+			if (key === null) {
+				this.x.ctx.unsupported(
+					p,
+					'A computed key in a destructuring pattern has no VBA form: read the property itself',
+				);
+				continue;
+			}
+			taken.push(key);
+			const known = type?.dict || this.x.classOf(holder);
+			const read: B.Expression = known
+				? ({
+						type: 'MemberExpression',
+						object: holder,
+						property: ident(key),
+						computed: false,
+					} as B.MemberExpression)
+				: this.x.alias(`${this.support.call('Prop')}(${source}, ${stringOut(key).text})`, null);
+			this.part(p.value as B.LVal, read, declared);
+		}
+	}
+
+	/** One part: a default when it is missing, a nested pattern, or a target. */
+	private part(el: B.LVal | B.Node, read: B.Expression, declared: boolean): void {
+		let value = read;
+		let target = el;
+		if (target.type === 'AssignmentPattern') {
+			value = {
+				type: 'LogicalExpression',
+				operator: '??',
+				left: read,
+				right: target.right,
+			} as B.LogicalExpression;
+			target = target.left;
+		}
+		if (target.type === 'ObjectPattern' || target.type === 'ArrayPattern') {
+			const t = this.x.temp('parts', null);
+			this.st.emit(this.x.store(t, value, this.x.text(value), null));
+			this.unpack(target, t, this.x.kindOf(value), declared);
+			return;
+		}
+		this.target(target as B.LVal, value, this.x.text(value), declared);
+	}
+
+	/** Stores a part into a new local (or a closure's field) or an existing target. */
+	private target(target: B.LVal, value: B.Expression, text: string, declared: boolean): void {
+		if (target.type !== 'Identifier') {
+			this.st.emit(this.x.store(this.x.text(target as B.Expression), value, text, null));
+			return;
+		}
+		if (!declared) {
+			this.st.emit(this.x.store(this.x.text(target), value, text, this.x.kindOf(target)));
+			return;
+		}
+		const captured = this.x.sub.lambdas.env.capturedField(target);
+		if (captured) {
+			this.x.proc.bind(target.name, { vbaName: captured, type: VARIANT, ref: false });
+			this.st.emit(this.x.store(captured, value, text, null));
+			return;
+		}
+		const { name, dim } = this.x.proc.localName(target.name, 'Variant');
+		if (dim) this.st.emit(`Dim ${name} As Variant`);
+		this.x.proc.bind(target.name, { vbaName: name, type: VARIANT, ref: false });
+		this.st.emit(this.x.store(name, value, text, null));
+	}
+}

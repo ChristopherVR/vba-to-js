@@ -2,49 +2,43 @@
 // variable, `this.x` is `x`, `host.Range` is `Range`, a renamed library function gets its VBA
 // name), operators map to VBA's (`===` is `=` or `Is`, `+` on a string is `&`, `%` is `Mod`),
 // and calls go through `CallWriter`; `TypeInference` tells the types those choices depend on.
+//
+// An expression VBA has no operator for (`a ?? b`, `c ? x : y` with side effects, `xs.map(f)`, a
+// closure) is a substitute: it writes the statements it needs before the statement being
+// written (`before`), into the procedure's prelude, and stands for a temporary.
 import type * as B from '@babel/types';
 import { LIBRARY_OF_TS, vbaIdentifier, vbaMember } from '../bridge/names';
 import { CallWriter } from './calls';
-import type { ProcedureContext, VarInfo } from './context';
-import { PREC, atom, binaryOut, numberOut, stringOut, unaryOut, wrap, type Out } from './syntax';
+import type { ProcedureContext } from './context';
 import { TypeInference } from './inference';
+import { MemberWriter } from './members';
+import { OperatorWriter } from './operators';
 import type { ClassInfo } from './program-info';
-import type { VbaType } from './types';
+import type { StatementWriter } from './statements';
+import { Substitutes } from './substitutes/index';
+import { atom, numberOut, stringOut, type Out } from './syntax';
+import { VARIANT, type VbaType } from './types';
 
 const lower = (s: string): string => s.toLowerCase();
-
-/** What `TypeName` gives for values that are not objects: not a `TypeOf` test. */
-const NOT_CLASSES = new Set(
-	'Empty Null Nothing Error Unknown Object Variant Boolean Byte Integer Long LongLong LongPtr Single Double Currency Decimal Date String'.split(
-		' ',
-	),
-);
-
-/** JavaScript binary operators and their VBA spelling (`===` and `+` are decided per use). */
-const BINARY: Readonly<Record<string, string>> = {
-	'-': '-',
-	'*': '*',
-	'/': '/',
-	'%': 'Mod',
-	'**': '^',
-	'<': '<',
-	'<=': '<=',
-	'>': '>',
-	'>=': '>=',
-	'&': 'And',
-	'|': 'Or',
-	'^': 'Xor',
-	'&&': 'And',
-	'||': 'Or',
-};
 
 export class ExpressionWriter {
 	readonly calls: CallWriter;
 	readonly types: TypeInference;
+	readonly members: MemberWriter;
+	readonly operators: OperatorWriter;
+	readonly sub: Substitutes;
+	/** Set while an expression is written only to learn its text (nothing it needs is kept). */
+	probing = false;
 
-	constructor(readonly proc: ProcedureContext) {
+	constructor(
+		readonly proc: ProcedureContext,
+		readonly st: StatementWriter,
+	) {
 		this.calls = new CallWriter(this);
 		this.types = new TypeInference(this);
+		this.members = new MemberWriter(this);
+		this.operators = new OperatorWriter(this);
+		this.sub = new Substitutes(this);
 	}
 
 	get ctx() {
@@ -69,40 +63,33 @@ export class ExpressionWriter {
 			case 'NullLiteral':
 				return atom('Nothing');
 			case 'TemplateLiteral':
-				return this.template(e);
+				return this.operators.template(e);
 			case 'Identifier':
-				return atom(this.name(e.name));
+				return this.identifier(e);
 			case 'ThisExpression':
 				return atom('Me');
 			case 'MemberExpression':
-				return this.member(e);
+				return this.members.member(e);
 			case 'CallExpression':
 				return this.calls.call(e);
 			case 'NewExpression':
 				return this.calls.newObject(e);
 			case 'UnaryExpression':
-				return this.unary(e);
+				return this.operators.unary(e);
 			case 'BinaryExpression':
 			case 'LogicalExpression':
-				return this.binary(e);
+				return this.operators.binary(e);
 			case 'ParenthesizedExpression':
 			case 'TSAsExpression':
 			case 'TSNonNullExpression':
 			case 'TSSatisfiesExpression':
 			case 'TSTypeAssertion':
+			case 'TSInstantiationExpression':
 				return this.write(e.expression);
-			case 'ConditionalExpression':
-				this.ctx.semantics(
-					e,
-					'A conditional expression is written as IIf, which evaluates both branches',
-				);
-				return atom(
-					`IIf(${this.text(e.test)}, ${this.text(e.consequent)}, ${this.text(e.alternate)})`,
-				);
 			case 'ArrayExpression':
-				return atom(`Array(${e.elements.map((x) => (x ? this.text(x) : '')).join(', ')})`);
+				return this.sub.spread.array(e);
 			default:
-				return this.unsupported(e, `A ${e.type} has no VBA equivalent`);
+				return this.sub.expression(e);
 		}
 	}
 
@@ -112,11 +99,15 @@ export class ExpressionWriter {
 		return atom(`[${e.type}]`);
 	}
 
+	private identifier(e: B.Identifier): Out {
+		return this.sub.lambdas.functionValue(e) ?? atom(this.name(e.name));
+	}
+
 	/** A name in an expression. */
 	name(ts: string): string {
 		const v = this.proc.lookup(ts);
 		if (this.proc.resultVar === ts) return this.proc.name;
-		if (v) return this.qualified(v, ts);
+		if (v) return v.vbaName || vbaIdentifier(ts);
 		if (ts === 'undefined') return 'Empty';
 		const helper = this.ctx.helpers.get(ts);
 		if (helper) return LIBRARY_OF_TS[helper] ?? helper;
@@ -131,135 +122,81 @@ export class ExpressionWriter {
 		return ns ?? vbaIdentifier(ts);
 	}
 
-	/** A variable's VBA name; a field shadowed by a local is `Me.field`. */
-	private qualified(v: VarInfo, ts: string): string {
-		return v.vbaName || vbaIdentifier(ts);
-	}
-
-	private template(e: B.TemplateLiteral): Out {
-		const parts: Out[] = [];
-		e.quasis.forEach((q, i) => {
-			const text = q.value.cooked ?? q.value.raw;
-			if (text) parts.push(stringOut(text));
-			const x = e.expressions[i];
-			if (x) parts.push(this.write(x));
+	/**
+	 * Writes statements a substitute needs before the statement being written: `body` writes
+	 * them with the ordinary writers, and they go into the procedure's prelude.
+	 */
+	before(body: () => void): void {
+		const lines = this.st.w.capture(() => {
+			body();
+			this.st.flush();
 		});
-		if (parts.length === 0) return atom('""');
-		if (parts.length === 1) {
-			const only = parts[0] as Out;
-			return e.expressions.length === 1 && e.quasis.every((q) => !q.value.raw)
-				? atom(`CStr(${only.text})`)
-				: only;
-		}
-		return parts.slice(1).reduce((acc, p) => binaryOut('&', acc, p), parts[0] as Out);
+		if (!this.probing) this.proc.prelude.push(...lines);
 	}
 
-	private member(e: B.MemberExpression | B.OptionalMemberExpression): Out {
-		if (e.computed) return this.index(e);
-		const prop = e.property.type === 'Identifier' ? e.property.name : this.text(e.property);
-		const o = e.object;
-		if (o.type === 'Identifier') {
-			const v = this.proc.lookup(o.name);
-			if (v?.ref && prop === 'value') return atom(this.name(o.name));
-			if (this.proc.withs.at(-1) === o.name) return atom(`.${vbaMember(prop)}`);
-			if (this.ctx.hosts.has(o.name)) return atom(vbaIdentifier(prop));
-			const ns = this.ctx.namespaces.get(o.name);
-			if (ns) return atom(`${ns}.${vbaMember(prop)}`);
-			const members = this.ctx.program.enums.get(lower(o.name));
-			if (members && !v) {
-				const ambiguous =
-					(this.ctx.program.enumMembers.get(lower(prop)) ?? 0) > 1 || this.proc.lookup(prop);
-				return atom(
-					ambiguous ? `${vbaIdentifier(o.name)}.${vbaMember(prop)}` : vbaIdentifier(prop),
-				);
-			}
+	/** An expression's text, without keeping anything it needs written (for comparisons). */
+	probe(e: B.Node): string {
+		const prelude = this.proc.prelude.length;
+		const reported = this.ctx.bag.items.length;
+		const was = this.probing;
+		this.probing = true;
+		let text = '';
+		try {
+			this.st.w.capture(() => {
+				text = this.write(e).text;
+			});
+		} finally {
+			this.probing = was;
+			this.proc.prelude.length = prelude;
+			this.ctx.bag.items.length = reported;
 		}
-		if (o.type === 'ThisExpression') {
-			const local = this.proc.locals.get(lower(prop));
-			if (local?.isStatic) return atom(local.vbaName);
-			const shadowed = local !== undefined;
-			return atom(shadowed ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
-		}
-		return atom(`${wrap(this.write(o), PREC.atom)}.${vbaMember(prop)}`);
+		return text;
 	}
 
-	/** `a[i][j]` is `a(i, j)`: nested indexes of a translated array are one multi-index. */
-	private index(e: B.MemberExpression | B.OptionalMemberExpression): Out {
-		const indices: string[] = [];
-		let base: B.Expression = e;
-		while (
-			(base.type === 'MemberExpression' || base.type === 'OptionalMemberExpression') &&
-			base.computed
-		) {
-			indices.unshift(this.text(base.property));
-			base = base.object;
-		}
-		return atom(`${wrap(this.write(base), PREC.atom)}(${indices.join(', ')})`);
+	/**
+	 * A TypeScript identifier that stands for VBA text (a temporary), for building the nodes a
+	 * substitute writes with the ordinary writers (`v.b` of `a?.b` once `a` is in `v`).
+	 */
+	alias(vbaName: string, type: VbaType | null): B.Identifier {
+		const name = ` alias${++this.aliases}`;
+		this.proc.bind(name, { vbaName, type: type ?? VARIANT, ref: false });
+		return { type: 'Identifier', name } as B.Identifier;
 	}
 
-	private unary(e: B.UnaryExpression): Out {
-		switch (e.operator) {
-			case '-':
-				return unaryOut('-', this.write(e.argument));
-			case '+':
-				return this.write(e.argument);
-			case '!':
-			case '~':
-				return unaryOut('Not', this.write(e.argument));
-			case 'void':
-				return atom('Empty');
-			default:
-				return this.unsupported(e, `The ${e.operator} operator has no VBA equivalent`);
-		}
+	private aliases = 0;
+
+	/** A temporary variable of a type (Variant when unknown), declared in the prelude. */
+	temp(base: string, type: VbaType | null): string {
+		const t = type && !type.array && !type.list && !type.dict && !type.callable ? type.name : null;
+		const as = t ?? (type?.object ? 'Object' : 'Variant');
+		const name = this.proc.temp(base, as);
+		this.before(() => this.st.w.line(`Dim ${name} As ${as}`));
+		return name;
 	}
 
-	private binary(e: B.BinaryExpression | B.LogicalExpression): Out {
-		if (e.left.type === 'PrivateName')
-			return this.unsupported(e, 'Private names have no VBA equivalent');
-		const l = this.write(e.left);
-		const r = this.write(e.right);
-		switch (e.operator) {
-			case '+':
-				return binaryOut(this.isString(e.left) || this.isString(e.right) ? '&' : '+', l, r);
-			case '===':
-			case '==':
-			case '!==':
-			case '!=': {
-				const negated = e.operator.startsWith('!');
-				const bool = (n: B.Node): boolean => this.kindOf(n)?.name === 'Boolean';
-				if (negated && bool(e.left) && bool(e.right)) return binaryOut('Xor', l, r);
-				const typeOf = this.typeNameTest(e.left, e.right);
-				if (typeOf) return negated ? unaryOut('Not', typeOf) : typeOf;
-				if (this.isObject(e.left) || this.isObject(e.right)) {
-					const is = binaryOut('Is', l, r);
-					return negated ? unaryOut('Not', is) : is;
-				}
-				return binaryOut(negated ? '<>' : '=', l, r);
-			}
-			case 'instanceof':
-				return { text: `TypeOf ${wrap(l, PREC.compare + 1)} Is ${r.text}`, prec: PREC.compare };
-			default: {
-				const op = BINARY[e.operator];
-				if (!op) return this.unsupported(e, `The ${e.operator} operator has no VBA equivalent`);
-				return binaryOut(op, l, r);
-			}
+	/**
+	 * A statement that stores `value` in `target`: `Set` for an object, a plain store for a value,
+	 * and the support module's `LetAny` when the type does not tell which.
+	 */
+	store(target: string, value: B.Node, text: string, type: VbaType | null = null): string {
+		const t = type ?? this.kindOf(value);
+		if (value.type === 'NullLiteral' || (t?.object && !t.array && !t.list))
+			return `Set ${target} = ${text}`;
+		if (t && (t.name !== 'Variant' || t.list || t.array)) return `${target} = ${text}`;
+		// A local declared with a type of its own takes a plain store (LetAny needs a Variant).
+		const as = /^[A-Za-z_]\w*$/.test(target) ? this.proc.declaredAs(target) : undefined;
+		if (as === 'Object' || (as !== undefined && this.ctx.program.classes.has(as.toLowerCase())))
+			return `Set ${target} = ${text}`;
+		if (as && as !== 'Variant') return `${target} = ${text}`;
+		if (/^[A-Za-z_]\w*$/.test(target))
+			return `${this.ctx.generated.support.call('LetAny')} ${target}, ${text}`;
+		// A field or a Dictionary item: passed ByRef it would be a copy, so the test is written here.
+		let v = text;
+		if (!/^[A-Za-z_][\w.]*$/.test(text) && !/^"[^"]*"$/.test(text) && !/^-?[\d.]+$/.test(text)) {
+			v = this.temp('value', null);
+			this.before(() => this.st.emit(`${this.ctx.generated.support.call('LetAny')} ${v}, ${text}`));
 		}
-	}
-
-	/** `TypeName(x) === 'Range'` for a class name: the translator's `TypeOf x Is Range`. */
-	private typeNameTest(l: B.Node, r: B.Node): Out | null {
-		if (
-			l.type !== 'CallExpression' ||
-			this.calls.helperName(l.callee) !== 'TypeName' ||
-			r.type !== 'StringLiteral'
-		)
-			return null;
-		const arg = l.arguments[0];
-		if (!arg || !/^[A-Za-z]\w*$/.test(r.value) || NOT_CLASSES.has(r.value)) return null;
-		return {
-			text: `TypeOf ${wrap(this.write(arg), PREC.compare + 1)} Is ${r.value}`,
-			prec: PREC.compare,
-		};
+		return `If IsObject(${v}) Then Set ${target} = ${v} Else ${target} = ${v}`;
 	}
 
 	/** Whether an expression is a string, as far as the types tell. */

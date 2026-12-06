@@ -1,17 +1,23 @@
 // The state of writing one module (`ModuleContext`) and one procedure (`ProcedureContext`): the
-// diagnostics, the output, the comment cursor, what the imports name, and the variables in scope
-// with their VBA types.
+// diagnostics, the output, the comment cursor, what the imports name, the variables in scope
+// with their VBA types, the names already taken, and the lines a substitute needs written before
+// the statement being written (`prelude`).
 import type * as B from '@babel/types';
 import { vbaNameOf } from '../bridge/identifiers';
 import { vbaIdentifier, vbaMember } from '../bridge/names';
 import { vbaNameProblem } from '../bridge/vba-names';
 import type { DiagnosticBag } from '../front/diagnostics';
 import { CommentCursor } from './comments';
+import { LoopFrame, type ExitFrame, type LoopKind } from './frames';
+import type { GeneratedModules } from './generated';
+import type { LambdaSite } from './lambda-site';
+import { NameAllocator } from './names-alloc';
 import type { ResolvedReverseOptions } from './options';
+import type { ProcedureSpec } from './procedure-spec';
 import type { ModuleInfo, ProgramInfo } from './program-info';
 import { spanOf } from './source';
 import type { VbaType } from './types';
-import { VbaWriter } from './writer';
+import { VbaWriter, type CapturedLine } from './writer';
 
 /** A variable in scope. */
 export interface VarInfo {
@@ -27,6 +33,7 @@ export interface VarInfo {
 }
 
 const lower = (s: string): string => s.toLowerCase();
+type Located = { loc?: B.SourceLocation | null };
 
 export class ModuleContext {
 	readonly writer: VbaWriter;
@@ -41,31 +48,74 @@ export class ModuleContext {
 	readonly hosts = new Set<string>();
 	/** Module-level variables (and, in a class, fields) by lower-case TypeScript name. */
 	readonly globals = new Map<string, VarInfo>();
+	/** Module-level `const` objects of constants written as one constant per property. */
+	readonly constObjects = new Map<string, Map<string, string>>();
+	/** Procedures a substitute needs (a closure's body), written after the current declaration. */
+	readonly pending: ProcedureSpec[] = [];
+	/** The module's function values (lambdas and function references), once one is made. */
+	lambdas: LambdaSite | null = null;
+	/** A hand-written module's initialiser: the flag and the procedure each procedure calls first. */
+	moduleInit: { readonly flag: string; readonly sub: string } | null = null;
+	/** Field values a hand-written class sets in Class_Initialize. */
+	readonly fieldInits: {
+		readonly target: string;
+		readonly value: B.Expression;
+		readonly type: VbaType | null;
+	}[] = [];
 
 	constructor(
 		readonly info: ModuleInfo,
 		readonly program: ProgramInfo,
 		readonly bag: DiagnosticBag,
 		readonly options: ResolvedReverseOptions,
+		/** The modules the substitutes add (support code, closure classes), and the names taken. */
+		readonly generated: GeneratedModules,
 	) {
 		this.writer = new VbaWriter(options.indent, options.newline);
-		this.comments = new CommentCursor(info.source.comments, info.source.lines);
+		this.comments = new CommentCursor(info.comments, info.source.lines);
 	}
 
 	get isClass(): boolean {
 		return this.info.kind === 'class';
 	}
 
-	/** Reports TypeScript outside the subset the reverse translator reads. */
-	unsupported(node: { loc?: B.SourceLocation | null }, message: string): void {
+	/** Whether the file is hand-written TypeScript (the translator's own output names its module). */
+	get handwritten(): boolean {
+		return this.info.handwritten;
+	}
+
+	/** Every name the program uses (and the generated ones); module-level names come from here. */
+	get names(): NameAllocator {
+		return this.generated.names;
+	}
+
+	/**
+	 * Reports TypeScript the reverse translator has no VBA form for. The message says why, and
+	 * what to write instead.
+	 */
+	unsupported(node: Located, message: string): void {
 		this.bag.error('subset', message, spanOf(node));
+	}
+
+	/** Reports TypeScript written as a VBA substitute; the message names what behaves differently. */
+	substitute(node: Located, message: string): void {
+		this.bag.warning('substitute', message, spanOf(node));
+	}
+
+	private readonly noted = new Set<string>();
+
+	/** A substitute reported at its first use in the module only (console.log, ...). */
+	substituteOnce(node: Located, message: string): void {
+		if (this.noted.has(message)) return;
+		this.noted.add(message);
+		this.substitute(node, `${message} (reported at its first use in the module)`);
 	}
 
 	/**
 	 * A name from a string key (`'a b' = 1` in an enum) as VBA: bracketed when it must be, and
 	 * reported when it holds characters VBA cannot (they are replaced).
 	 */
-	name(name: string, node: { loc?: B.SourceLocation | null }): string {
+	name(name: string, node: Located): string {
 		const problem = vbaNameProblem(name);
 		if (problem !== null)
 			this.bag.error('name', `${JSON.stringify(name)} is ${problem}`, spanOf(node));
@@ -73,7 +123,7 @@ export class ModuleContext {
 	}
 
 	/** The same for a member name after a dot (`obj.[a b]`, `obj.End`). */
-	member(name: string, node: { loc?: B.SourceLocation | null }): string {
+	member(name: string, node: Located): string {
 		const problem = vbaNameProblem(name);
 		if (problem !== null)
 			this.bag.error('name', `${JSON.stringify(name)} is ${problem}`, spanOf(node));
@@ -81,7 +131,7 @@ export class ModuleContext {
 	}
 
 	/** Reports a construct written as VBA that behaves differently in a corner. */
-	semantics(node: { loc?: B.SourceLocation | null }, message: string): void {
+	semantics(node: Located, message: string): void {
 		this.bag.warning('semantics', message, spanOf(node));
 	}
 
@@ -99,17 +149,12 @@ export class ModuleContext {
 /** The kind of VBA procedure being written. */
 export type ProcedureKind = 'Sub' | 'Function' | 'Property Get' | 'Property Let' | 'Property Set';
 
-/** What a labelled loop (or the innermost loop) is in VBA, for `Exit For` / `Exit Do`. */
-export interface LoopFrame {
-	/** `Select` is a `switch` case, where a bare `break` leaves the case. */
-	readonly kind: 'For' | 'Do' | 'Select';
-	readonly label: string | null;
-}
-
 export class ProcedureContext {
 	/** Variables by lower-case TypeScript name (parameters, locals, statics). */
 	readonly locals = new Map<string, VarInfo>();
 	readonly loops: LoopFrame[] = [];
+	/** What a `return` leaves through, innermost last. */
+	readonly exits: ExitFrame[] = [];
 	/** `With` aliases, innermost last: a member of the alias is written `.Member`. */
 	readonly withs: string[] = [];
 	/** The variable the translator keeps the result in (`let result`), if any. */
@@ -122,13 +167,25 @@ export class ProcedureContext {
 	inHandler = false;
 	/** `On Error GoTo` handlers whose code follows the procedure's own statements. */
 	readonly handlers: { label: string; body: readonly B.Statement[]; resume: string | null }[] = [];
+	/** Names taken in the procedure (labels and temporaries the substitutes make). */
+	readonly names: NameAllocator;
+	/** Lines a substitute needs before the statement being written. */
+	prelude: CapturedLine[] = [];
+	/** The `On Error GoTo` target of each enclosing hand-written `try`, innermost last. */
+	readonly traps: string[] = [];
+	/** Block scopes: what each declaration in them replaced, to put back when the block ends. */
+	private readonly scopes: Map<string, VarInfo | undefined>[] = [];
+	/** VBA names declared with `Dim` in the procedure, with the type they were declared as. */
+	private readonly dims = new Map<string, string>();
 
 	constructor(
 		readonly module: ModuleContext,
 		readonly kind: ProcedureKind,
 		/** The VBA procedure name (what `F = x` assigns in a Function). */
 		readonly name: string,
-	) {}
+	) {
+		this.names = new NameAllocator([name], module.names);
+	}
 
 	/** `Sub`, `Function` or `Property`, as `Exit` and `End` write it. */
 	get exitKeyword(): string {
@@ -140,9 +197,90 @@ export class ProcedureContext {
 		return this.kind === 'Function' || this.kind === 'Property Get';
 	}
 
+	/** A new loop (or `Select Case`) frame. */
+	loop(kind: LoopKind, label: string | null): LoopFrame {
+		return new LoopFrame(kind, label, this.names);
+	}
+
 	/** A variable in scope: a local, else a module variable or field. */
 	lookup(name: string): VarInfo | undefined {
 		return this.locals.get(lower(name)) ?? this.module.globals.get(lower(name));
+	}
+
+	/** Runs `body` in a block scope: declarations in it are forgotten when it ends. */
+	scoped<T>(body: () => T): T {
+		this.scopes.push(new Map());
+		try {
+			return body();
+		} finally {
+			const frame = this.scopes.pop() as Map<string, VarInfo | undefined>;
+			for (const [k, v] of frame) {
+				if (v) this.locals.set(k, v);
+				else this.locals.delete(k);
+			}
+		}
+	}
+
+	/** Binds a TypeScript name in the current scope without the checks of `declare`. */
+	bind(tsName: string, info: VarInfo): void {
+		const key = lower(tsName);
+		const frame = this.scopes.at(-1);
+		if (frame && !frame.has(key)) frame.set(key, this.locals.get(key));
+		this.locals.set(key, info);
+	}
+
+	/**
+	 * The VBA name a local declared as `tsName` with type `asType` gets, and whether it needs a
+	 * `Dim`: VBA declares a name once per procedure, so a second TypeScript declaration of the
+	 * same name and type (in another block) reuses it, and one of another type gets a new name.
+	 */
+	dimName(tsName: string, asType: string): { name: string; dim: boolean } {
+		const base = vbaIdentifier(tsName);
+		const prior = this.dims.get(lower(base));
+		// A local cannot take the procedure's own name (`let total` in `Total`): VBA has one.
+		if (prior === undefined && lower(base) === lower(this.name)) {
+			const fresh = this.names.fresh(/^[A-Za-z]\w*$/.test(base) ? `${base}Value` : 'v');
+			this.dims.set(lower(fresh), asType);
+			return { name: fresh, dim: true };
+		}
+		if (prior === undefined) {
+			this.dims.set(lower(base), asType);
+			this.names.reserve(base);
+			return { name: base, dim: true };
+		}
+		if (prior === asType) return { name: base, dim: false };
+		const fresh = this.names.fresh(/^[A-Za-z]\w*$/.test(base) ? base : 'v');
+		this.dims.set(lower(fresh), asType);
+		return { name: fresh, dim: true };
+	}
+
+	/**
+	 * The VBA name of a local the TypeScript declares: a new name when it shadows a variable in
+	 * scope (VBA has no block scope), else `dimName`.
+	 */
+	localName(tsName: string, asType: string): { name: string; dim: boolean } {
+		const shadowed = this.locals.get(lower(tsName));
+		// Only the same TypeScript name shadows; `Y` beside `y` is one VBA name, which declare reports.
+		const same = shadowed && (this.vbaNames.get(lower(shadowed.vbaName)) ?? tsName) === tsName;
+		if (same) {
+			const base = vbaIdentifier(tsName);
+			const name = this.names.fresh(/^[A-Za-z]\w*$/.test(base) ? base : 'v');
+			this.dims.set(lower(name), asType);
+			return { name, dim: true };
+		}
+		return this.dimName(tsName, asType);
+	}
+
+	/** A temporary variable: a fresh name, declared by the caller (as `asType`, when given). */
+	temp(base: string, asType = ''): string {
+		const name = this.names.fresh(base);
+		this.dims.set(lower(name), asType);
+		return name;
+	}
+
+	/** The type a local was declared with (`Long`, `Variant`, `Long()`), when known. */
+	declaredAs(vbaName: string): string | undefined {
+		return this.dims.get(lower(vbaName)) || undefined;
 	}
 
 	/** The TypeScript name each VBA name declared here came from, by lower-case VBA name. */
@@ -153,8 +291,8 @@ export class ProcedureContext {
 	 * not write for any VBA name (`$$x`, `_tmp`), a VBA name it cannot hold, and two TypeScript
 	 * names that are one VBA name (`x` and `$$x`, `a` and `A`), which VBA would read as one variable.
 	 */
-	declare(tsName: string, info: VarInfo, node?: { loc?: B.SourceLocation | null }): void {
-		this.locals.set(lower(tsName), info);
+	declare(tsName: string, info: VarInfo, node?: Located): void {
+		this.bind(tsName, info);
 		if (!node) return;
 		const bag = this.module.bag;
 		const decoded = vbaNameOf(tsName);

@@ -1,0 +1,301 @@
+// The support module's array and string procedures (see support.ts). A hand-written TypeScript
+// array is a Variant holding a 0-based array; these procedures grow, shrink and copy one as
+// TypeScript's array methods do, and give string positions from 0 as TypeScript does.
+import { P, type SupportProcedure } from './support-procedure';
+
+export const ARRAY_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
+	ArrayLength: P(
+		[],
+		`' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+	If Not IsArray(arr) Then Exit Function
+	On Error GoTo NoBounds
+	ArrayLength = UBound(arr) - LBound(arr) + 1
+	Exit Function
+NoBounds:
+	ArrayLength = 0
+End Function`,
+	),
+	Length: P(
+		['ArrayLength'],
+		`' The length of a string, or the number of items of an array, Collection or Dictionary.
+Public Function Length(ByRef value As Variant) As Long
+	If IsArray(value) Then
+		Length = ArrayLength(value)
+	ElseIf IsObject(value) Then
+		Length = value.Count
+	Else
+		Length = Len(value)
+	End If
+End Function`,
+	),
+	NewArray: P(
+		[],
+		`' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+	Dim out As Variant
+	out = Array()
+	If n > 0 Then ReDim out(0 To n - 1)
+	NewArray = out
+End Function`,
+	),
+	ArrayPush: P(
+		['ArrayLength'],
+		`' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+	Dim n As Long, i As Long
+	If Not IsArray(arr) Then arr = Array()
+	n = ArrayLength(arr)
+	For i = LBound(items) To UBound(items)
+		If n = 0 Then
+			ReDim arr(0 To 0)
+		Else
+			ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+		End If
+		n = n + 1
+		If IsObject(items(i)) Then
+			Set arr(UBound(arr)) = items(i)
+		Else
+			arr(UBound(arr)) = items(i)
+		End If
+	Next
+	ArrayPush = n
+End Function`,
+	),
+	ArrayPop: P(
+		['ArrayLength'],
+		`' Removes the last item of an array (xs.pop()) and gives it back (Empty when there is none).
+Public Function ArrayPop(ByRef arr As Variant) As Variant
+	Dim n As Long
+	n = ArrayLength(arr)
+	If n = 0 Then Exit Function
+	If IsObject(arr(UBound(arr))) Then
+		Set ArrayPop = arr(UBound(arr))
+	Else
+		ArrayPop = arr(UBound(arr))
+	End If
+	If n = 1 Then
+		arr = Array()
+	Else
+		ReDim Preserve arr(LBound(arr) To UBound(arr) - 1)
+	End If
+End Function`,
+	),
+	ArrayShift: P(
+		['ArrayLength'],
+		`' Removes the first item of an array (xs.shift()) and gives it back (Empty when there is none).
+Public Function ArrayShift(ByRef arr As Variant) As Variant
+	Dim n As Long, i As Long
+	n = ArrayLength(arr)
+	If n = 0 Then Exit Function
+	If IsObject(arr(LBound(arr))) Then Set ArrayShift = arr(LBound(arr)) Else ArrayShift = arr(LBound(arr))
+	For i = LBound(arr) To UBound(arr) - 1
+		If IsObject(arr(i + 1)) Then Set arr(i) = arr(i + 1) Else arr(i) = arr(i + 1)
+	Next
+	If n = 1 Then
+		arr = Array()
+	Else
+		ReDim Preserve arr(LBound(arr) To UBound(arr) - 1)
+	End If
+End Function`,
+	),
+	ArrayUnshift: P(
+		['ArrayConcat', 'ArrayLength'],
+		`' Puts items at the start of an array (xs.unshift(a, b)) and gives back its new length.
+Public Function ArrayUnshift(ByRef arr As Variant, ParamArray items() As Variant) As Long
+	Dim front As Variant
+	front = items
+	arr = ArrayConcat(front, arr)
+	ArrayUnshift = ArrayLength(arr)
+End Function`,
+	),
+	ArraySplice: P(
+		['ArrayLength', 'ArrayPush', 'Position'],
+		`' Removes count items from position start of an array, puts items there (xs.splice(start,
+' count, ...items)), and gives back the removed items.
+Public Function ArraySplice(ByRef arr As Variant, ByVal startAt As Long, Optional ByVal count As Variant, ParamArray items() As Variant) As Variant
+	Dim n As Long, s As Long, c As Long, i As Long, removed As Variant, out As Variant
+	n = ArrayLength(arr)
+	s = Position(startAt, n, 0)
+	If IsMissing(count) Then c = n - s Else c = count
+	If c < 0 Then c = 0
+	If c > n - s Then c = n - s
+	removed = Array()
+	out = Array()
+	For i = 0 To s - 1
+		ArrayPush out, arr(LBound(arr) + i)
+	Next
+	For i = s To s + c - 1
+		ArrayPush removed, arr(LBound(arr) + i)
+	Next
+	For i = LBound(items) To UBound(items)
+		ArrayPush out, items(i)
+	Next
+	For i = s + c To n - 1
+		ArrayPush out, arr(LBound(arr) + i)
+	Next
+	arr = out
+	ArraySplice = removed
+End Function`,
+	),
+	ArrayFill: P(
+		['ArrayLength', 'Position'],
+		`' Sets the items from start to end of an array to a value (xs.fill(value, start, end)).
+Public Function ArrayFill(ByRef arr As Variant, ByVal value As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+	Dim n As Long, i As Long
+	n = ArrayLength(arr)
+	For i = Position(startAt, n, 0) To Position(endAt, n, n) - 1
+		If IsObject(value) Then Set arr(LBound(arr) + i) = value Else arr(LBound(arr) + i) = value
+	Next
+	ArrayFill = arr
+End Function`,
+	),
+	ArrayConcat: P(
+		['ArrayPush'],
+		`' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+	Dim out As Variant, i As Long, item As Variant
+	out = Array()
+	For i = LBound(parts) To UBound(parts)
+		If IsArray(parts(i)) Or IsObject(parts(i)) Then
+			For Each item In parts(i)
+				ArrayPush out, item
+			Next
+		Else
+			ArrayPush out, parts(i)
+		End If
+	Next
+	ArrayConcat = out
+End Function`,
+	),
+	ArraySlice: P(
+		['ArrayLength', 'ArrayPush', 'Position'],
+		`' A copy of part of an array (xs.slice(start, end)); a negative position counts from the end.
+Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+	Dim out As Variant, n As Long, s As Long, e As Long, i As Long
+	out = Array()
+	n = ArrayLength(arr)
+	s = Position(startAt, n, 0)
+	e = Position(endAt, n, n)
+	For i = s To e - 1
+		ArrayPush out, arr(LBound(arr) + i)
+	Next
+	ArraySlice = out
+End Function`,
+	),
+	ArrayIndexOf: P(
+		['ArrayLength', 'SameValue'],
+		`' The position of the first item equal to a value (xs.indexOf(x)), or -1.
+Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant) As Long
+	Dim i As Long
+	ArrayIndexOf = -1
+	For i = 0 To ArrayLength(arr) - 1
+		If SameValue(arr(LBound(arr) + i), value) Then
+			ArrayIndexOf = i
+			Exit Function
+		End If
+	Next
+End Function`,
+	),
+	ArrayLastIndexOf: P(
+		['ArrayLength', 'SameValue'],
+		`' The position of the last item equal to a value (xs.lastIndexOf(x)), or -1.
+Public Function ArrayLastIndexOf(ByRef arr As Variant, ByVal value As Variant) As Long
+	Dim i As Long
+	ArrayLastIndexOf = -1
+	For i = ArrayLength(arr) - 1 To 0 Step -1
+		If SameValue(arr(LBound(arr) + i), value) Then
+			ArrayLastIndexOf = i
+			Exit Function
+		End If
+	Next
+End Function`,
+	),
+	ArrayAt: P(
+		['ArrayLength'],
+		`' The item at a position of an array, counting from the end when it is negative (xs.at(i)).
+Public Function ArrayAt(ByRef arr As Variant, ByVal i As Long) As Variant
+	Dim n As Long
+	n = ArrayLength(arr)
+	If i < 0 Then i = n + i
+	If i < 0 Or i >= n Then Exit Function
+	If IsObject(arr(LBound(arr) + i)) Then Set ArrayAt = arr(LBound(arr) + i) Else ArrayAt = arr(LBound(arr) + i)
+End Function`,
+	),
+	SameValue: P(
+		[],
+		`' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+	If IsObject(a) Or IsObject(b) Then
+		If IsObject(a) And IsObject(b) Then SameValue = a Is b
+	ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+		SameValue = False
+	ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+		SameValue = (a = b)
+	End If
+End Function`,
+	),
+	ArrayReverse: P(
+		['ArrayLength', 'ArrayPush'],
+		`' Reverses the items of an array in place (xs.reverse()) and gives the array back.
+Public Function ArrayReverse(ByRef arr As Variant) As Variant
+	Dim out As Variant, i As Long
+	out = Array()
+	For i = ArrayLength(arr) - 1 To 0 Step -1
+		ArrayPush out, arr(LBound(arr) + i)
+	Next
+	arr = out
+	ArrayReverse = out
+End Function`,
+	),
+	Position: P(
+		[],
+		`' A position given to slice: missing is the default, a negative one counts from the end, and
+' the result is between 0 and n.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long) As Long
+	If IsMissing(value) Or IsEmpty(value) Then
+		Position = fallback
+	ElseIf value < 0 Then
+		Position = n + Fix(value)
+	Else
+		Position = Fix(value)
+	End If
+	If Position < 0 Then Position = 0
+	If Position > n Then Position = n
+End Function`,
+	),
+	MaxOf: P(
+		[],
+		`' The largest of the values (Math.max), looking inside arrays; Empty when there are none.
+Public Function MaxOf(ParamArray values() As Variant) As Variant
+	Dim v As Variant, item As Variant, started As Boolean
+	For Each v In values
+		If IsArray(v) Then
+			For Each item In v
+				If Not started Or item > MaxOf Then MaxOf = item: started = True
+			Next
+		ElseIf Not started Or v > MaxOf Then
+			MaxOf = v: started = True
+		End If
+	Next
+End Function`,
+	),
+	MinOf: P(
+		[],
+		`' The smallest of the values (Math.min), looking inside arrays; Empty when there are none.
+Public Function MinOf(ParamArray values() As Variant) As Variant
+	Dim v As Variant, item As Variant, started As Boolean
+	For Each v In values
+		If IsArray(v) Then
+			For Each item In v
+				If Not started Or item < MinOf Then MinOf = item: started = True
+			Next
+		ElseIf Not started Or v < MinOf Then
+			MinOf = v: started = True
+		End If
+	Next
+End Function`,
+	),
+};

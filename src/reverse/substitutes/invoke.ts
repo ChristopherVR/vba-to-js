@@ -1,0 +1,140 @@
+// One call of a callback, written in place: the callback's parameters become locals given the
+// arguments, its body is written where the call is, and a `return` stores the result and jumps
+// to a label after the body (`GoTo Returned`). A callback that is not a function expression (a
+// function value, a module function) is called: `f.Invoke(x)` or `Double(x)`.
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import type { ExitFrame } from '../frames';
+import { bodyOf } from '../function-shape';
+import { annotated } from '../params';
+import { VARIANT, type VbaType } from '../types';
+import type { InlineFunction } from './inline-callbacks';
+
+/** A callback: called with argument texts, its result (if wanted) stored in a variable. */
+export interface Callback {
+	/** Writes one call; `result` is the variable its value goes to (null: dropped). */
+	call(args: readonly string[], result: string | null): void;
+	/** The type of what it returns, when known. */
+	readonly resultType: VbaType | null;
+}
+
+/** A function expression written in place. */
+export class InlineCallback implements Callback {
+	readonly resultType: VbaType | null;
+
+	constructor(
+		private readonly x: ExpressionWriter,
+		private readonly fn: InlineFunction,
+	) {
+		const t = fn.returnType?.type === 'TSTypeAnnotation' ? fn.returnType.typeAnnotation : null;
+		this.resultType = t
+			? x.ctx.program.typeOf(t)
+			: fn.body.type !== 'BlockStatement'
+				? x.kindOf(fn.body)
+				: null;
+	}
+
+	call(args: readonly string[], result: string | null): void {
+		const { x, fn } = this;
+		const st = x.st;
+		const proc = x.proc;
+		proc.scoped(() => {
+			const params = fn.params as B.Identifier[];
+			params.forEach((p, i) => {
+				const t = annotated(p, x.ctx);
+				const asType = t.name === 'Variant' || t.list ? 'Variant' : t.name;
+				const { name, dim } = proc.localName(p.name, asType);
+				if (dim) st.emit(`Dim ${name} As ${asType}`);
+				const arg = args[i] ?? 'Empty';
+				const value = { type: 'Identifier', name: arg } as B.Identifier;
+				st.emit(
+					asType === 'Variant'
+						? `${x.ctx.generated.support.call('LetAny')} ${name}, ${arg}`
+						: x.store(name, value, arg, t),
+				);
+				proc.bind(p.name, { vbaName: name, type: asType === 'Variant' ? VARIANT : t, ref: false });
+			});
+			x.sub.lambdas.env.inlineStart(fn, params);
+			if (fn.body.type !== 'BlockStatement') {
+				const body = fn.body;
+				if (result) st.emit(x.store(result, body, x.text(body), this.resultType));
+				else for (const l of x.sub.expressionStatement(body, body)) st.emit(l);
+				st.flush();
+				return;
+			}
+			this.block(fn.body, result);
+		});
+	}
+
+	/** A block body: `return` stores the result and leaves through a label after the body. */
+	private block(body: B.BlockStatement, result: string | null): void {
+		const { x } = this;
+		const st = x.st;
+		const proc = x.proc;
+		const statements = bodyOf(this.fn);
+		const last = statements.at(-1);
+		let label: string | null = null;
+		const depth = proc.loops.length;
+		const frame: ExitFrame = {
+			depth,
+			jumpOut: () => null,
+			writeReturn: (s, value) => {
+				const lines: string[] = [];
+				if (value && result) lines.push(x.store(result, value, x.text(value), this.resultType));
+				else if (value) lines.push(...x.sub.expressionStatement(value, value));
+				if (s !== last || proc.exits.at(-1) !== frame || proc.loops.length !== depth) {
+					label ??= proc.names.fresh('Returned');
+					lines.push(`GoTo ${label}`);
+				}
+				st.line(s, ...lines);
+			},
+		};
+		proc.exits.push(frame);
+		try {
+			st.list(body.body, false, body.loc?.end.line);
+		} finally {
+			proc.exits.pop();
+		}
+		if (label) st.label(label);
+	}
+}
+
+/** A callback that is a value: a module function called by name, or a function value. */
+export class ValueCallback implements Callback {
+	readonly resultType: VbaType | null = null;
+
+	constructor(
+		private readonly x: ExpressionWriter,
+		/** The procedure to call (`Double`) or the function value (`f`), and how many it takes. */
+		private readonly target: {
+			readonly text: string;
+			readonly params: number | null;
+			readonly direct: boolean;
+		},
+	) {}
+
+	call(args: readonly string[], result: string | null): void {
+		const used = this.target.params === null ? args : args.slice(0, this.target.params);
+		const callee = this.target.direct ? this.target.text : `${this.target.text}.Invoke`;
+		const list = used.join(', ');
+		const st = this.x.st;
+		if (result)
+			st.emit(`${this.x.ctx.generated.support.call('LetAny')} ${result}, ${callee}(${list})`);
+		else st.emit(list ? `${callee} ${list}` : callee);
+	}
+}
+
+/** The callback an argument stands for. */
+export function callbackOf(x: ExpressionWriter, arg: B.Node): Callback {
+	if (
+		(arg.type === 'ArrowFunctionExpression' || arg.type === 'FunctionExpression') &&
+		arg.params.every((p) => p.type === 'Identifier')
+	)
+		return new InlineCallback(x, arg);
+	if (arg.type === 'Identifier') {
+		const direct = x.sub.lambdas.moduleCallee(arg);
+		if (direct) return new ValueCallback(x, { ...direct, direct: true });
+	}
+	const text = x.text(arg as B.Expression);
+	return new ValueCallback(x, { text, params: null, direct: false });
+}

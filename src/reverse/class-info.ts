@@ -1,0 +1,121 @@
+// The members of a class (or of an interface with methods, which VBA writes as a class module of
+// empty procedures that other classes `Implements`), with their types.
+import type * as B from '@babel/types';
+import type { VbaType } from './types';
+import { dictType, heldArray, listType, typeNamed, VARIANT } from './types';
+
+/** The type a hand-written field without an annotation has from its initial value. */
+export function initialType(v: B.Expression | null | undefined): VbaType | null {
+	switch (v?.type) {
+		case 'NewExpression': {
+			const name = v.callee.type === 'Identifier' ? v.callee.name : '';
+			if (name === 'Map' || name === 'WeakMap') return dictType('map');
+			if (name === 'Set' || name === 'WeakSet') return dictType('set');
+			if (name === 'Object') return dictType('record');
+			return name === 'Array' ? listType(VARIANT) : null;
+		}
+		case 'ObjectExpression':
+			return dictType('record');
+		case 'ArrayExpression':
+			return listType(VARIANT);
+		case 'StringLiteral':
+		case 'TemplateLiteral':
+			return typeNamed('String');
+		case 'NumericLiteral':
+			return typeNamed('Double');
+		case 'BooleanLiteral':
+			return typeNamed('Boolean');
+		default:
+			return null;
+	}
+}
+
+export interface MemberInfo {
+	readonly name: string;
+	readonly kind: 'field' | 'method' | 'property' | 'event';
+	readonly type: VbaType | null;
+}
+
+export interface ClassInfo {
+	readonly name: string;
+	/** Members by lower-case name; `get_X`/`let_X`/`set_X` methods are listed as property `X`. */
+	readonly members: Map<string, MemberInfo>;
+	readonly implements: readonly string[];
+}
+
+/** What the class reader needs of the program. */
+export interface TypeReader {
+	typeOf(t: B.TSType | null | undefined): VbaType | null;
+}
+
+const lower = (s: string): string => s.toLowerCase();
+
+/** Whether an interface declares methods (a VBA interface class), not only fields (a `Type`). */
+export const isMethodInterface = (d: B.TSInterfaceDeclaration): boolean =>
+	d.body.body.some((m) => m.type === 'TSMethodSignature');
+
+const returnType = (
+	t: B.TSTypeAnnotation | B.TypeAnnotation | B.Noop | null | undefined,
+	types: TypeReader,
+): VbaType | null => (t?.type === 'TSTypeAnnotation' ? types.typeOf(t.typeAnnotation) : null);
+
+/** The members of a class or a method interface. */
+export function classInfoOf(
+	d: B.ClassDeclaration | B.TSInterfaceDeclaration,
+	types: TypeReader,
+	handwritten = false,
+): ClassInfo {
+	const members = new Map<string, MemberInfo>();
+	const add = (name: string, kind: MemberInfo['kind'], type: VbaType | null): void => {
+		if (!members.has(lower(name))) members.set(lower(name), { name, kind, type });
+	};
+	if (d.type === 'TSInterfaceDeclaration') {
+		for (const m of d.body.body) {
+			if (m.type !== 'TSMethodSignature' && m.type !== 'TSPropertySignature') continue;
+			if (m.key.type !== 'Identifier') continue;
+			if (m.type === 'TSMethodSignature')
+				add(m.key.name, 'method', returnType(m.typeAnnotation, types));
+			else if (m.type === 'TSPropertySignature') {
+				const t = m.typeAnnotation?.typeAnnotation;
+				add(m.key.name, 'property', types.typeOf(t) ?? VARIANT);
+			}
+		}
+		const ext = (d.extends ?? []).flatMap((i) =>
+			i.expression.type === 'Identifier' ? [i.expression.name] : [],
+		);
+		return { name: d.id.name, members, implements: ext };
+	}
+	for (const m of d.body.body) {
+		if (m.type === 'ClassProperty' && m.key.type === 'Identifier') {
+			const isEvent =
+				m.value?.type === 'NewExpression' &&
+				m.value.callee.type === 'Identifier' &&
+				m.value.callee.name === 'VbEvent';
+			const t =
+				m.typeAnnotation?.type === 'TSTypeAnnotation' ? m.typeAnnotation.typeAnnotation : null;
+			const declared = (t ? types.typeOf(t) : handwritten ? initialType(m.value) : null) ?? VARIANT;
+			add(
+				m.key.name,
+				isEvent ? 'event' : 'field',
+				isEvent ? null : handwritten ? heldArray(declared) : declared,
+			);
+		} else if (
+			m.type === 'ClassMethod' &&
+			m.key.type === 'Identifier' &&
+			m.kind !== 'constructor'
+		) {
+			const accessor = /^(get|let|set)_(.+)$/.exec(m.key.name);
+			const type = returnType(m.returnType, types);
+			if (m.kind === 'get' || m.kind === 'set') add(m.key.name, 'property', type);
+			else if (accessor)
+				add(accessor[2] as string, 'property', accessor[1] === 'get' ? type : null);
+			else add(m.key.name, 'method', type);
+		}
+	}
+	const implementsList = (d.implements ?? []).flatMap((i) =>
+		i.type === 'TSExpressionWithTypeArguments' && i.expression.type === 'Identifier'
+			? [i.expression.name]
+			: [],
+	);
+	return { name: d.id?.name ?? '', members, implements: implementsList };
+}

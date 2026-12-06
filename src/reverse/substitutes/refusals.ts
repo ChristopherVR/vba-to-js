@@ -1,0 +1,130 @@
+// What has no meaningful VBA rendering. Each refusal is a `subset` error that says why and what
+// to write instead, and the output keeps a placeholder (an expression) or a `' (not converted)`
+// comment (a statement), so the module is still written and the gap is visible.
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import { atom, type Out } from '../syntax';
+
+/** Why an expression of each kind has no VBA form, and what to write instead. */
+const EXPRESSIONS: Readonly<Record<string, string>> = {
+	YieldExpression:
+		'yield has no VBA form (VBA cannot suspend a procedure): collect the values in an array or Collection and return it',
+	TaggedTemplateExpression:
+		'A tagged template has no VBA form: call the tag function with the strings and the values',
+	Import:
+		'A dynamic import has no VBA form (all modules of a VBA project are loaded together): call the module directly',
+	ImportExpression:
+		'A dynamic import has no VBA form (all modules of a VBA project are loaded together): call the module directly',
+	MetaProperty: 'import.meta and new.target have no VBA form: pass what you need as an argument',
+	ClassExpression:
+		'A class expression has no VBA form: declare the class at the top level (it becomes a class module)',
+	RegExpLiteral:
+		'A regular expression has no VBA literal: use Like or InStr, or CreateObject("VBScript.RegExp") with its Pattern (Windows only)',
+	BigIntLiteral: 'BigInt has no VBA type: use a Double, or a Decimal through CDec',
+	Super:
+		'VBA classes have no inheritance, so super has no VBA form: implement an interface (Implements) and delegate to a contained object',
+	DoExpression: 'A do expression has no VBA form: move its statements before this one',
+	RecordExpression: 'A record literal has no VBA form: use an object literal (a Dictionary)',
+	TupleExpression: 'A tuple literal has no VBA form: use an array literal',
+	PrivateName: 'A #private name has no VBA form: use a Private field of the class',
+};
+
+/** Reports an expression with no VBA form and writes a placeholder. */
+export function refuseExpression(x: ExpressionWriter, e: B.Node): Out {
+	const message =
+		EXPRESSIONS[e.type] ??
+		`A ${e.type} has no VBA form: rewrite it with the constructs listed in docs/translation.md`;
+	x.ctx.unsupported(e, message);
+	return atom(`[${e.type}]`);
+}
+
+/** Why a statement of each kind has no VBA form. */
+const STATEMENTS: Readonly<Record<string, string>> = {
+	ClassDeclaration:
+		'A class declared inside a function has no VBA form: declare it at the top level (it becomes a class module)',
+	WithStatement: "JavaScript's with has no VBA form: name the object's members in full",
+	ImportDeclaration: 'An import inside a function has no VBA form',
+	ExportNamedDeclaration: 'An export inside a function has no VBA form',
+};
+
+/** Reports a statement with no VBA form (or writes a statement substitute for it). */
+export function refuseStatement(x: ExpressionWriter, s: B.Statement): void {
+	const st = x.st;
+	st.lead(s);
+	if (s.type === 'DebuggerStatement') {
+		x.ctx.substitute(s, 'debugger is Stop, which breaks into the VBA debugger');
+		st.line(s, 'Stop');
+		return;
+	}
+	if (
+		s.type === 'TSTypeAliasDeclaration' ||
+		s.type === 'TSInterfaceDeclaration' ||
+		s.type === 'TSDeclareFunction' ||
+		s.type === 'TSModuleDeclaration'
+	) {
+		x.ctx.substitute(
+			s,
+			'A type declared inside a function is dropped: VBA has no local types, and the variables using it are typed by what it stands for',
+		);
+		x.ctx.comments.reached(s.loc?.end.line ?? 0);
+		return;
+	}
+	if (s.type === 'TSEnumDeclaration') {
+		x.ctx.unsupported(
+			s,
+			'An enum declared inside a function has no VBA form: declare it at the top level',
+		);
+		x.ctx.comments.reached(s.loc?.end.line ?? 0);
+		return;
+	}
+	const message =
+		STATEMENTS[s.type] ??
+		`A ${s.type} has no VBA form: rewrite it with the constructs listed in docs/translation.md`;
+	x.ctx.unsupported(s, message);
+	st.w.line(`' (not converted: ${s.type})`);
+	x.ctx.comments.reached(s.loc?.end.line ?? 0);
+}
+
+/** Global names whose use has no VBA form, with why. */
+export const REFUSED_GLOBALS: Readonly<Record<string, string>> = {
+	eval: 'eval has no VBA form (VBA cannot run code made at run time): write the code itself, or Application.Run a procedure by name',
+	Function:
+		'new Function has no VBA form (VBA cannot run code made at run time): write the function itself',
+	Symbol: 'Symbol has no VBA form: use a String key or a constant',
+	Proxy:
+		'Proxy has no VBA form (VBA cannot intercept member access): write a class whose Property procedures do the work',
+	Reflect:
+		'Reflect has no VBA form: use CallByName to reach a member by name, or the member itself',
+	WeakRef: 'WeakRef has no VBA form: VBA objects live while something references them',
+	FinalizationRegistry: 'FinalizationRegistry has no VBA form: use Class_Terminate',
+	Atomics: 'Atomics has no VBA form: VBA runs one thread',
+	SharedArrayBuffer: 'SharedArrayBuffer has no VBA form: VBA runs one thread',
+	globalThis: 'globalThis has no VBA form: use the module or host object by name',
+	require: 'require has no VBA form: all modules of a VBA project are loaded together',
+	JSON: 'JSON has no VBA form: build the text with & from the Dictionary, or add a JSON parser module to the project',
+	Promise: 'Promise has no VBA form (VBA runs one thread): call the function and use its value',
+	setTimeout: 'setTimeout has no VBA form: in Excel, Application.OnTime runs a procedure later',
+	setInterval:
+		'setInterval has no VBA form: in Excel, Application.OnTime runs a procedure later (schedule it again each time)',
+	fetch: 'fetch has no VBA form: use CreateObject("MSXML2.XMLHTTP") (Windows only)',
+	Intl: 'Intl has no VBA form: use Format with a pattern',
+};
+
+/** The reason a use of a global with no VBA form is refused, when `e` is one (and not a name of the program). */
+export function refusedGlobal(x: ExpressionWriter, e: B.Node): string | null {
+	let root: B.Node = e;
+	while (
+		root.type === 'MemberExpression' ||
+		root.type === 'OptionalMemberExpression' ||
+		root.type === 'CallExpression'
+	)
+		root = root.type === 'CallExpression' ? root.callee : root.object;
+	if (root.type !== 'Identifier' || !Object.hasOwn(REFUSED_GLOBALS, root.name)) return null;
+	if (
+		x.proc.lookup(root.name) ||
+		x.ctx.imported.has(root.name) ||
+		x.ctx.info.functions.has(root.name.toLowerCase())
+	)
+		return null;
+	return REFUSED_GLOBALS[root.name] ?? null;
+}

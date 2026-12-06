@@ -7,7 +7,31 @@ import type * as B from '@babel/types';
 import { OPERATOR_OF_HELPER, isImplicitConversion } from '../bridge/names';
 import type { ProcedureContext } from './context';
 import type { ExpressionWriter } from './expressions';
-import { VARIANT, type VbaType } from './types';
+import { VARIANT, heldArray, typeNamed, type VbaType } from './types';
+
+/** A statement that gives a variable the value a new one of its type has (in a loop). */
+export function defaultStore(name: string, t: VbaType | null): string {
+	if (t?.array) return `Erase ${name}`;
+	if (t?.object && !t.list) return `Set ${name} = Nothing`;
+	switch (t?.name) {
+		case 'String':
+			return `${name} = ""`;
+		case 'Boolean':
+			return `${name} = False`;
+		case 'Byte':
+		case 'Integer':
+		case 'Long':
+		case 'LongLong':
+		case 'Single':
+		case 'Double':
+		case 'Currency':
+		case 'Decimal':
+		case 'Date':
+			return `${name} = 0`;
+		default:
+			return `${name} = Empty`;
+	}
+}
 
 /** One declared variable or constant, ready to write. */
 export interface Declared {
@@ -96,17 +120,27 @@ export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaT
 	const id = d.id as B.Identifier;
 	const annotation =
 		id.typeAnnotation?.type === 'TSTypeAnnotation' ? id.typeAnnotation.typeAnnotation : null;
+	const init = d.init;
+	const typed = (t: VbaType): VbaType => {
+		const helper = init?.type === 'CallExpression' ? x.calls.helperName(init.callee) : null;
+		return x.ctx.handwritten && helper !== 'newArray' && helper !== 'redimmed' ? heldArray(t) : t;
+	};
 	if (annotation) {
 		const t = x.ctx.program.typeOf(annotation) ?? VARIANT;
 		if (
 			t.name === 'Variant' &&
+			!t.list &&
+			!t.array &&
 			annotation.type !== 'TSTypeReference' &&
-			annotation.type !== 'TSAnyKeyword'
+			annotation.type !== 'TSAnyKeyword' &&
+			annotation.type !== 'TSUnknownKeyword'
 		)
-			x.ctx.unsupported(annotation, 'This type has no VBA spelling; the variable is a Variant');
-		return t;
+			x.ctx.substitute(
+				annotation,
+				'This type has no single VBA type; the variable is a Variant, which holds any of its values',
+			);
+		return typed(t);
 	}
-	const init = d.init;
 	if (init?.type === 'CallExpression' && init.callee.type === 'Identifier') {
 		const name = init.callee.name;
 		if (name === 'ref' && init.typeParameters?.params[0])
@@ -120,7 +154,11 @@ export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaT
 			return { ...VARIANT, name: element, array: true, rank };
 		}
 	}
-	return (init ? x.kindOf(init) : null) ?? VARIANT;
+	const t = (init ? x.kindOf(init) : null) ?? VARIANT;
+	// A TypeScript number is a Double: `let total = 0` may hold 2.5 later.
+	if (x.ctx.handwritten && init?.type === 'NumericLiteral' && t.name === 'Long')
+		return typeNamed('Double');
+	return t;
 }
 
 /** A declarator as VBA: the declaration and what its initial value needs. */
@@ -133,8 +171,12 @@ export function declare(
 	vbaName?: string,
 ): Declared {
 	const id = d.id as B.Identifier;
-	const name = vbaName ?? x.name(id.name);
 	const type = declaredType(d, x);
+	// A local takes a name of its own: VBA declares a name once per procedure.
+	const key = `${type.name}${type.array ? '()' : ''}${type.list ? '[]' : ''}`;
+	const local = vbaName === undefined && keyword === 'Dim' ? proc.localName(id.name, key) : null;
+	const name = vbaName ?? local?.name ?? x.name(id.name);
+	const dimmed = (text: string): string => (local && !local.dim ? '' : text);
 	const init = d.init ?? null;
 	const isRef =
 		init?.type === 'CallExpression' &&
@@ -174,11 +216,12 @@ export function declare(
 		init.arguments.length === 0 &&
 		init.callee.type === 'Identifier' &&
 		init.callee.name === type.name &&
-		!type.array
+		!type.array &&
+		!x.ctx.handwritten
 	) {
-		return { text: `${keyword} ${name} As New ${type.name}`, assign: null, redim: null };
+		return { text: dimmed(`${keyword} ${name} As New ${type.name}`), assign: null, redim: null };
 	}
-	const text = `${keyword} ${name}${dims}${asType}`;
+	const text = dimmed(`${keyword} ${name}${dims}${asType}`);
 	if (
 		isDefault(init, type, x) ||
 		dims !== '' ||
@@ -196,6 +239,10 @@ export function declare(
 	}
 	const valueNode = isRef ? (init as B.CallExpression).arguments[0] : init;
 	const value = valueNode ? x.text(valueNode as B.Expression) : 'Empty';
+	if (x.ctx.handwritten && valueNode) {
+		const known = type.name === 'Variant' && !type.list ? null : type;
+		return { text, assign: x.store(name, valueNode, value, known), redim: null };
+	}
 	const set = (type.object && !type.array) || (valueNode ? x.isObject(valueNode) : false);
 	return { text, assign: `${set ? 'Set ' : ''}${name} = ${value}`, redim: null };
 }

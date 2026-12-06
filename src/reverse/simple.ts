@@ -34,25 +34,27 @@ export class SimpleWriter {
 	private text(e: B.Expression, s: B.Node): string[] | null {
 		switch (e.type) {
 			case 'AssignmentExpression':
-				return [this.assignment(e)];
+				return this.assignment(e).split('\n');
 			case 'UpdateExpression': {
 				const target = this.x.text(e.argument);
 				return [`${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`];
 			}
 			case 'CallExpression':
-				return this.call(e);
+				return this.x.sub.callStatement(e) ?? this.call(e);
 			default:
-				this.x.unsupported(s, `A ${e.type} is not a statement in VBA`);
-				return [`' (not converted: ${e.type})`];
+				return this.x.sub.expressionStatement(e, s);
 		}
 	}
 
-	private assignment(e: B.AssignmentExpression): string {
+	/** An assignment as a VBA statement (`x = 1`, `Set o = New C`, `o("key") = v`). */
+	assignment(e: B.AssignmentExpression): string {
 		const target = e.left;
 		if (target.type !== 'Identifier' && target.type !== 'MemberExpression') {
-			return this.x.unsupported(e, 'Only a variable, element or property can be assigned in VBA')
-				.text;
+			const lines = this.x.sub.destructure.assignment(e);
+			return lines.join('\n');
 		}
+		const substituted = this.x.sub.assignment(e);
+		if (substituted !== null) return substituted;
 		const value = e.right;
 		const lhs = this.x.text(target);
 		if (e.operator !== '=') {
@@ -77,6 +79,10 @@ export class SimpleWriter {
 			if (helper === 'hookEvents') return `Set ${lhs} = ${this.x.text(args[2] as B.Expression)}`;
 			if (helper === 'redimmed' || helper === 'newArray')
 				return `ReDim ${lhs}(${boundsText(this.x, args.slice(1))})`;
+		}
+		if (this.ctx.handwritten) {
+			const t = this.x.kindOf(target);
+			return this.x.store(lhs, value, this.x.text(value), t && t.name !== 'Variant' ? t : null);
 		}
 		const set = this.x.isObject(target) || this.x.isObject(value);
 		return `${set ? 'Set ' : ''}${lhs} = ${this.x.text(value)}`;
@@ -167,7 +173,7 @@ export class SimpleWriter {
 			}
 		}
 		const target = wrap(this.x.write(callee as B.Expression), PREC.atom);
-		return [this.statementCall(target, args)];
+		return [this.statementCall(target, args, callee)];
 	}
 
 	/** A module variable of another module: `ModB.Counter` when this module has the name too. */
@@ -178,8 +184,8 @@ export class SimpleWriter {
 	}
 
 	/** `Foo a, b`: a call as a statement, without parentheses. */
-	private statementCall(target: string, args: readonly B.Node[]): string {
-		const list = this.x.calls.args(args);
+	private statementCall(target: string, args: readonly B.Node[], callee?: B.Node): string {
+		const list = this.x.calls.args(args, callee);
 		return list ? `${target} ${list}` : target;
 	}
 
@@ -208,6 +214,11 @@ export class SimpleWriter {
 	/** `return`: `Exit Sub`, or `F = x` and `Exit Function` (not where the procedure ends). */
 	returnStatement(s: B.ReturnStatement, tail: boolean): void {
 		const proc = this.st.proc;
+		const frame = proc.exits.at(-1);
+		if (frame) {
+			frame.writeReturn(s, s.argument ?? null);
+			return;
+		}
 		const exit = `Exit ${proc.exitKeyword}`;
 		const arg = s.argument;
 		const atEnd = tail && this.st.atTopLevelEnd;
@@ -231,9 +242,27 @@ export class SimpleWriter {
 			this.st.line(s, exit);
 			return;
 		}
-		const set = this.x.isObject(arg) || !!proc.resultType?.object;
-		const assign = `${set ? 'Set ' : ''}${proc.name} = ${this.x.text(arg)}`;
-		if (tail) this.st.line(s, assign);
-		else this.st.line(s, assign, exit);
+		const assign = this.resultStore(proc.name, arg);
+		if (tail) this.st.line(s, ...assign);
+		else this.st.line(s, ...assign, exit);
+	}
+
+	/**
+	 * `F = value` (or `Set F = value`). A hand-written Variant function returning a value whose
+	 * kind is not known tests it, since `F` cannot be handed to a procedure to store into.
+	 */
+	resultStore(target: string, arg: B.Expression): string[] {
+		const proc = this.st.proc;
+		const t = this.x.kindOf(arg);
+		const known = !!t || (proc.resultType !== null && proc.resultType.name !== 'Variant');
+		const set = this.x.isObject(arg) || (!!proc.resultType?.object && !proc.resultType.list);
+		const text = this.x.text(arg);
+		if (known || !this.ctx.handwritten || set) return [`${set ? 'Set ' : ''}${target} = ${text}`];
+		let v = text;
+		if (!/^[A-Za-z_][\w.]*$/.test(text)) {
+			v = this.x.temp('value', null);
+			this.x.before(() => this.st.emit(this.x.store(v, arg, text)));
+		}
+		return [`If IsObject(${v}) Then Set ${target} = ${v} Else ${target} = ${v}`];
 	}
 }
