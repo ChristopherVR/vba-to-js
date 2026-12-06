@@ -1,10 +1,35 @@
 {
 	"name": "vba-to-js",
-	"version": "0.0.0",
-	"private": true,
+	"version": "0.1.0-alpha.0",
 	"description": "Compiles VBA modules to sandboxed JavaScript that runs on the vba-interpreter runtime",
-	"license": "UNLICENSED",
+	"keywords": [
+		"compiler",
+		"excel",
+		"javascript",
+		"macro",
+		"ms-vbal",
+		"office",
+		"sandbox",
+		"transpiler",
+		"typescript",
+		"vba",
+		"visual-basic"
+	],
+	"homepage": "https://github.com/ChristopherVR/vba-to-js#readme",
+	"bugs": {
+		"url": "https://github.com/ChristopherVR/vba-to-js/issues"
+	},
+	"license": "Apache-2.0",
 	"author": "ChristopherVR",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/ChristopherVR/vba-to-js.git"
+	},
+	"files": [
+		"dist",
+		"LICENSE",
+		"README.md"
+	],
 	"type": "module",
 	"sideEffects": false,
 	"main": "./dist/index.js",
@@ -16,17 +41,25 @@
 		},
 		"./package.json": "./package.json"
 	},
+	"publishConfig": {
+		"access": "public",
+		"registry": "https://registry.npmjs.org/"
+	},
 	"scripts": {
-		"build": "node scripts/clean.mjs && tsdown",
+		"build": "node scripts/clean.mjs && tsdown --config-loader native",
 		"typecheck": "tsc -p tsconfig.json --noEmit",
 		"test": "vitest run",
-		"bench": "bun run bench/run.ts",
 		"test:package": "node scripts/package-smoke.mjs",
-		"fmt": "oxfmt src scripts bench"
+		"bench": "bun run bench/run.ts",
+		"fmt": "oxfmt src scripts bench",
+		"link:interpreter": "node scripts/link-interpreter.mjs",
+		"prepack": "bun run build",
+		"release:check": "node scripts/release.mjs --check",
+		"release:publish": "node scripts/release.mjs"
 	},
 	"dependencies": {
 		"acorn": "^8.19.0",
-		"vba-interpreter": "file:../vba-to-js-deps/vba-interpreter"
+		"vba-interpreter": "^0.1.0"
 	},
 	"devDependencies": {
 		"@types/node": "^24.0.0",
