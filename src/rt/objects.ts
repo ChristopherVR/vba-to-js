@@ -3,7 +3,8 @@
 // Worker); asynchronous generated code awaits them with `isP`, synchronous code never reaches
 // here (lowering keeps object access out of procedures it compiles as synchronous).
 import {
-	defaultValue,
+	letMember,
+	resolveDefaultMaybe,
 	MISSING,
 	VbaRuntimeError,
 	type MaybePromise,
@@ -13,7 +14,6 @@ import {
 	type VObj,
 } from 'vba-interpreter/runtime';
 import { isLateTarget, isRef, type LateArg } from './adapt';
-import { letMember } from './let-member';
 import { isP } from './promise';
 
 /** The object a value refers to: error 424 for a non-object, 91 for Nothing. */
@@ -136,16 +136,5 @@ export class ObjectAccess {
 	};
 
 	/** The simple value of an operand: an object's default member (possibly asynchronous). */
-	readonly dv = (v: Value): MaybePromise<Value> => {
-		if (v.vt !== 9) return v;
-		return this.resolve(v, 0);
-	};
-
-	private resolve(v: Value, depth: number): MaybePromise<Value> {
-		if (v.vt !== 9) return v;
-		if (v.v === null) throw new VbaRuntimeError(91);
-		if (depth > 16) throw new VbaRuntimeError(443);
-		const r = defaultValue(v.v);
-		return isP(r) ? r.then((x) => this.resolve(x, depth + 1)) : this.resolve(r, depth + 1);
-	}
+	readonly dv = (v: Value): MaybePromise<Value> => (v.vt === 9 ? resolveDefaultMaybe(v) : v);
 }

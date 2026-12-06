@@ -1,6 +1,7 @@
 // The VBA library as generated code calls it: one function per catalogue entry, keyed by
 // `libraryKey`, with the entry's calling convention applied here so generated code passes only the
-// VBA arguments (and, for `compare` functions, the module's Option Compare Text flag first).
+// VBA arguments (for `compare` functions the module's Option Compare Text flag first, for the C*
+// `conversion` functions a trailing typed flag).
 import * as runtime from 'vba-interpreter/runtime';
 import type { Value, VbaSession } from 'vba-interpreter/runtime';
 import { LIBRARY_FUNCTIONS } from 'vba-interpreter/semantic';
@@ -17,12 +18,11 @@ export function createLibrary(session: VbaSession): Readonly<Record<string, Fn>>
 		if (typeof fn !== 'function') continue;
 		const f = fn as Fn;
 		const key = libraryKey(entry.runtime);
-		if (runtime.TYPED_CONVERSIONS.has(entry.runtime)) {
-			// Generated code adds `true` after the argument when it is typed.
-			table[key] = (v, typed) => f(v, session, typed === true);
-			continue;
-		}
 		switch (entry.convention) {
+			case 'conversion':
+				// Generated code adds `true` after the argument when it is typed.
+				table[key] = (v, typed) => f(v, session, typed === true);
+				break;
 			case 'env':
 			case 'list':
 				table[key] = (...a) => f(...a, session);

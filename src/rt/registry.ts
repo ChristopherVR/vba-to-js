@@ -1,6 +1,7 @@
 // What generated code registers while the program body runs: procedures (for `run`, events and
 // late-bound calls), classes, document module instances and the module-state initialiser. The
 // loader reads it back to build the `CompiledProgram`.
+import { normalizeDocumentObjects } from 'vba-interpreter/exec';
 import {
 	assignArray,
 	EMPTY,
@@ -42,9 +43,9 @@ export class ProgramRegistry {
 		private readonly adapter: Adapter,
 		documentObjects: Readonly<Record<string, VbaObject>>,
 	) {
-		// Own properties only, keyed case-insensitively: a module named `constructor` or `Sheet1`
-		// finds its host object (or none), never one inherited from Object.prototype.
-		this.hosts = new Map(Object.entries(documentObjects).map(([k, v]) => [k.toLowerCase(), v]));
+		// Own entries only, keyed case-insensitively: a module named `constructor` or `Sheet1` finds
+		// its host object (or none), never one inherited from Object.prototype.
+		this.hosts = normalizeDocumentObjects(documentObjects);
 	}
 
 	/** A procedure of a standard module (or of a document module, with its instance). */

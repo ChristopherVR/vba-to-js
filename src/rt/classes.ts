@@ -10,6 +10,7 @@ import {
 	VbaRuntimeError,
 	type EventSink,
 	type MaybePromise,
+	type ClassFacts,
 	type NamedArgs,
 	type Value,
 	type VbaObject,
@@ -200,20 +201,9 @@ export function instanceOf(v: Value): ClassInstance {
 	return v.v;
 }
 
-/**
- * `TypeOf v Is name`: true for a class instance of that class or of a class implementing it, or
- * for a host object whose type name matches; `Object` matches any object. Nothing is false.
- */
-export function typeIs(v: Value, name: string): boolean {
-	if (v.vt !== 9) throw new VbaRuntimeError(424);
-	if (v.v === null) throw new VbaRuntimeError(91);
-	const want = (name.split('.').pop() ?? name).toLowerCase();
-	if (want === 'object') return true;
-	const o = v.v;
-	if (o instanceof ClassInstance) {
-		const opts = o.cls.options;
-		if (opts.name.toLowerCase() === want) return true;
-		if ((opts.implementsList ?? []).some((i) => i.toLowerCase() === want)) return true;
-	}
-	return o.typeName().toLowerCase() === want;
+/** What `TypeOf` needs to know of a compiled class instance (null for a host object). */
+export function classFacts(o: VbaObject): ClassFacts | null {
+	if (!(o instanceof ClassInstance)) return null;
+	const opts = o.cls.options;
+	return { name: opts.name, implements: opts.implementsList ?? [] };
 }

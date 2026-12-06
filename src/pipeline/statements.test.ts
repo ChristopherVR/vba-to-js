@@ -122,12 +122,13 @@ End Sub`;
 	});
 
 	it('reports a construct the compiler cannot lower at its own line', async () => {
-		const src = main(`Dim x As Long
-If x = 0 Then
-Exit For
+		const src = main(`Dim a(2) As Long
+If 1 Then
+For a(1) = 1 To 2
+Next
 End If`);
 		const r = await runVba(src);
-		expect(r.diagnostics).toContain('Module1 5: Exit For not within For');
+		expect(r.diagnostics).toContain('Module1 5: A For counter must be a variable');
 		expect(r.result.error).toMatchObject({ number: 0, line: 5 });
 	});
 

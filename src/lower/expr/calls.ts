@@ -10,7 +10,7 @@ import type {
 	LibraryFunction,
 	PropertyGroup,
 } from 'vba-interpreter/semantic';
-import { lenOfType, TYPED_CONVERSIONS } from 'vba-interpreter/runtime';
+import { lenOfType } from 'vba-interpreter/runtime';
 import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import { libraryKey } from '../../abi/library-key';
 import { interfaceMember as qualified } from '../../abi/interface-member';
@@ -19,7 +19,6 @@ import type { JsExpr } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import { ERL_AT_ERROR } from '../internal';
-import { mayReturnObject } from '../object-results';
 import type { Lowering } from '../lowering';
 import { storageVtOf, type Lowered } from '../repr';
 import { ArgumentLowerer } from './args';
@@ -81,7 +80,7 @@ export class CallLowerer {
 				if (inv.indexResult) return this.indexResult(target, inv.group, args);
 				return this.procedure(target, inv.group, inv.site, use);
 			case 'library':
-				return this.library(inv.entry, inv.site, target, inv.typedLength);
+				return this.library(inv.entry, inv.site, target, inv);
 			case 'declare':
 				return variant(rtCall('raise', lit(445)));
 			case 'index':
@@ -168,8 +167,9 @@ export class CallLowerer {
 		entry: LibraryFunction,
 		site: CallSite,
 		target: Expression,
-		typedLength?: number,
+		facts: { readonly typedLength?: number; readonly typedArgument?: boolean },
 	): Lowered {
+		const typedLength = facts.typedLength;
 		if (typedLength !== undefined) {
 			// `Len(v)` of a variable declared numeric, Boolean or Date: the byte size of its type.
 			return {
@@ -182,7 +182,7 @@ export class CallLowerer {
 			expr: entry.async ? this.L.settle(expr) : expr,
 			repr: { kind: 'value', vt: 12 },
 			type: entry.returns,
-			...(mayReturnObject(entry) ? {} : { simple: true as const }),
+			...(entry.mayReturnObject ? {} : { simple: true as const }),
 		});
 		if (entry.convention === 'special') return result(this.special(entry, site, target));
 		const args = this.args.library(site);
@@ -192,10 +192,8 @@ export class CallLowerer {
 			args.push(...fixed, array(site.rest.map((e) => this.L.restValue(e))));
 		}
 		const fn = prop(rt('B'), libraryKey(entry.runtime ?? ''));
-		if (TYPED_CONVERSIONS.has(entry.runtime ?? '')) {
-			const arg = site.params[0]?.expression;
-			if (arg && this.L.typeOf(arg).kind !== 'variant') args.push(lit(true));
-		}
+		// CDate(3000000) raises 6 from a literal or typed operand, 13 from a Variant.
+		if (entry.convention === 'conversion' && facts.typedArgument) args.push(lit(true));
 		if (entry.convention === 'compare') {
 			args.unshift(lit(this.L.ctx.module.options.compareText));
 		}

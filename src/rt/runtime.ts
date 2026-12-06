@@ -4,6 +4,8 @@
 // place generated code meets `vba-interpreter/runtime`, so a runtime API change lands here.
 import {
 	createSession,
+	ForEachCursor,
+	typeIs,
 	newCollection,
 	EMPTY,
 	EMPTY_STR,
@@ -42,14 +44,14 @@ import {
 import type { RtMember } from '../abi/runtime-abi';
 import { decodeSig } from '../abi/signature';
 import { Adapter, type LateProc, type NativeProc } from './adapt';
-import { instanceOf, typeIs, type ClassInstance } from './classes';
+import { classFacts, instanceOf, type ClassInstance } from './classes';
 import { Conversions } from './convert';
 import { DebugOutput } from './debug';
 import { errHostObject, ErrorFlow } from './errors';
 import { EventSlot, raiseEvent } from './events';
 import { GlobalScope } from './globals';
 import { RunSlot } from './guard';
-import { forContinues, ForEachCursor } from './loops';
+import { forContinues } from './loops';
 import { named, ObjectAccess, isP, objectOf, sy } from './objects';
 import { Operators } from './ops';
 import { ProgramRegistry } from './registry';
@@ -285,7 +287,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		glet: g.glet,
 		dyn: g.dyn,
 		dynLet: g.dynLet,
-		typeIs,
+		typeIs: (v: Value, name: string) => typeIs(v, name, classFacts),
 		B: createLibrary(s.session),
 		lb: st.lb,
 		ub: st.ub,

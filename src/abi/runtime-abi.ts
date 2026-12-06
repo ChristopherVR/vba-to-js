@@ -200,7 +200,7 @@ export const VALUE_PROPERTIES: ReadonlySet<string> = new Set([
 	'depth',
 	'park',
 	'f',
-	'cur',
+	'current',
 	'next',
 	'close',
 	'bind',

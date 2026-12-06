@@ -2,6 +2,7 @@
 // `ThisWorkbook`), members of the `globalObject` used as unqualified names (`Range("A1")`), and
 // unqualified names inside a document module, which resolve on the host object it extends first.
 import {
+	letMember,
 	VbaRuntimeError,
 	vObj,
 	type MaybePromise,
@@ -9,7 +10,6 @@ import {
 	type Value,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
-import { letMember } from './let-member';
 import { isP } from './promise';
 
 /** Error 438 from the global object means the name is not one of its members. */

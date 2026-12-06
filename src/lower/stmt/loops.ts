@@ -118,7 +118,7 @@ export class LoopLowerer {
 			pre: () => (ctx.isAsync ? this.L.settle(next) : rtCall('sy', next)),
 			body: () => {
 				const cur = {
-					expr: prop(cursor, 'cur'),
+					expr: prop(cursor, 'current'),
 					repr: { kind: 'value', vt: 12 } as const,
 					type: element.type,
 				};
