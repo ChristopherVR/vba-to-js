@@ -29,6 +29,7 @@ import {
 	DEPTH,
 	DISPATCH,
 	ERL,
+	ERL_AT_ERROR,
 	FAILED,
 	GOSUB,
 	GUARD,
@@ -82,6 +83,7 @@ export class ControlFlowLowerer {
 			letStmt(FAILED, lit(0)),
 			letStmt(HANDLER, lit(-1)),
 			letStmt(ERL, lit(0)),
+			letStmt(ERL_AT_ERROR, lit(0)),
 			letStmt(GOSUB, array([])),
 			letStmt(ON_ERROR, rtCall('oeState')),
 			whileStmt(lit(true), loopBody, DISPATCH),
@@ -179,7 +181,11 @@ export class ControlFlowLowerer {
 
 	private resume(ins: Extract<Instr, { k: 'resume' }>, i: number): JsStmt[] {
 		// Resuming clears Err and Erl.
-		const leave = [this.at(i), exprStmt(rtCall('resume', ON_ERROR)), exprStmt(assign(ERL, lit(0)))];
+		const leave = [
+			this.at(i),
+			exprStmt(rtCall('resume', ON_ERROR)),
+			exprStmt(assign(ERL_AT_ERROR, lit(0))),
+		];
 		switch (ins.mode) {
 			case 'retry':
 				return [...leave, ...this.goto(FAILED)];
@@ -200,6 +206,8 @@ export class ControlFlowLowerer {
 		return [
 			exprStmt(assign(prop(GUARD, 'd'), DEPTH)),
 			{ k: 'let', kind: 'const', id: action, init: rtCall('onError', ON_ERROR, CAUGHT) },
+			// Erl reports the line of this error, whatever lines the handler passes later.
+			exprStmt(assign(ERL_AT_ERROR, ERL)),
 			ifStmt(bin('===', action, lit('next')), [
 				exprStmt(assign(PC, bin('+', AT, lit(1)))),
 				continueStmt(DISPATCH),

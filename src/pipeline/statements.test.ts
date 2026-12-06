@@ -109,6 +109,18 @@ Debug.Print i; Err.Number`);
 		expect(r.output).toEqual([' 32767  6 ']);
 	});
 
+	it('reports the line of the error in Erl, not the last line the handler passed', async () => {
+		const src = `Sub Main()
+10 On Error GoTo h
+20 Debug.Print 1 / 0
+30 Exit Sub
+h:
+40 Debug.Print Erl
+50 Resume Next
+End Sub`;
+		expect(await printed(src)).toEqual([' 20 ']);
+	});
+
 	it('reports an untrapped error with its module and line', async () => {
 		const r = await runVba(main('Dim a(2) As Long\na(5) = 1'));
 		expect(r.result.ok).toBe(false);

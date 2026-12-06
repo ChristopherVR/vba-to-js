@@ -18,7 +18,7 @@ import { array, call, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
-import { ERL } from '../internal';
+import { ERL_AT_ERROR } from '../internal';
 import type { Lowering } from '../lowering';
 import { storageVtOf, type Lowered } from '../repr';
 import { ArgumentLowerer } from './args';
@@ -220,7 +220,7 @@ export class CallLowerer {
 				return dim ? rtCall(fn, holder, this.L.value(dim)) : rtCall(fn, holder);
 			}
 			case 'erl':
-				return rtCall('vLng', this.L.ctx.flat ? ERL : lit(0));
+				return rtCall('vLng', this.L.ctx.flat ? ERL_AT_ERROR : lit(0));
 			case 'error':
 			case 'error$': {
 				const n = arg(0);

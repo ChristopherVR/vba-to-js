@@ -21,8 +21,10 @@ export const ON_ERROR = internal('$st');
 export const CAUGHT = internal('$e');
 /** The GoSub return stack. */
 export const GOSUB = internal('$gs');
-/** The last line number passed (`Erl`). */
+/** The last line number passed. */
 export const ERL = internal('$erl');
+/** The line number of the most recent trapped error (`Erl`), captured when it is caught. */
+export const ERL_AT_ERROR = internal('$erx');
 /** The label of the dispatch loop. */
 export const DISPATCH = internal('$loop');
 /** The `On Error` action a trapped exception takes. */
