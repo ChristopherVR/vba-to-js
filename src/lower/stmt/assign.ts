@@ -1,0 +1,182 @@
+// Let and Set assignments ([MS-VBAL] 5.4.3.8, 5.4.3.9): to a variable's place, an array element,
+// a UDT field, a property of a compiled class or module (its Property Let/Set procedure, called
+// natively), a late-bound member, or a name only the host knows.
+import type { AssignmentStatement, Expression } from 'vba-interpreter/lang';
+import type { Binding, BoundProcedure, CallSite, PropertyGroup } from 'vba-interpreter/semantic';
+import { isVariant } from 'vba-interpreter/semantic';
+import { array, arrow, call, exprStmt, lit, method, prop, rt, rtCall } from '../../ir/build';
+import type { JsExpr, JsStmt } from '../../ir/nodes';
+import { ME } from '../context';
+import { LowerError } from '../errors';
+import type { Lowering } from '../lowering';
+import type { Lowered } from '../repr';
+
+const EMPTY_SITE: CallSite = { params: [], rest: [] };
+
+export class AssignmentLowerer {
+	constructor(private readonly L: Lowering) {}
+
+	lower(s: AssignmentStatement): JsStmt[] {
+		const set = s.assignment === 'Set';
+		const rhs = this.L.expr(s.value);
+		const value = set ? rtCall('setv', this.L.coerce.toValue(rhs)) : null;
+		return this.store(s.target, rhs, value, set);
+	}
+
+	/**
+	 * Stores into `target`. `setValue` is the checked object Value of a Set; for a Let, `rhs` is
+	 * coerced to what the target holds (an object on the right of a Let gives its default value).
+	 */
+	store(target: Expression, rhs: Lowered, setValue: JsExpr | null, set: boolean): JsStmt[] {
+		const b = this.L.ctx.bound.binding(target) ?? null;
+		const place = b ? this.L.exprs.names.place(b) : null;
+		if (place && (target.kind === 'Name' || target.kind === 'MemberAccess')) {
+			if (set) return [place.write(setValue as JsExpr), ...this.connect(b, place.read())];
+			if (place.repr.kind === 'array') {
+				return [place.write(rtCall('assignArr', lit(place.repr.elemVt), this.letValue(rhs)))];
+			}
+			const scalar = place.type.kind === 'scalar' ? place.type : null;
+			if (scalar?.fixedLength) {
+				const n = this.L.raw(scalar.fixedLength, 3);
+				const s = rtCall('fixLen', this.L.coerce.toRaw(this.simple(rhs), 8), n);
+				return [place.write(rtCall('vStr', s))];
+			}
+			return [place.write(this.L.coerce.toRepr(this.simple(rhs), place.repr))];
+		}
+		const value = setValue ?? this.letValue(rhs);
+		switch (target.kind) {
+			case 'CallOrIndex':
+				return this.indexed(target, value, set);
+			case 'MemberAccess':
+				return this.member(target, b, value, set);
+			case 'Name':
+				return this.named(target, b, value, set);
+			default:
+				throw new LowerError('This expression cannot be assigned to', target.span);
+		}
+	}
+
+	/** After `Set x = obj` on a WithEvents variable: connect obj's events to x's handlers. */
+	private connect(b: Binding | null, value: JsExpr): JsStmt[] {
+		if (b?.kind !== 'variable' || !b.symbol.withEvents) return [];
+		const slot = this.L.ctx.program.eventSlots.get(b.symbol);
+		if (!slot) return [];
+		const target = slot.field ? prop(prop(ME, 'f'), slot.field) : (slot.id as JsExpr);
+		const self = this.L.ctx.module.hasMe ? ME : lit(null);
+		return [exprStmt(method(target, 'bind', value, slot.handlers, self))];
+	}
+
+	/** A Let's right side as a Value, objects replaced by their default value. */
+	private letValue(rhs: Lowered): JsExpr {
+		const l = this.simple(rhs);
+		const v = this.L.coerce.toValue(l);
+		return l.repr.kind === 'value' ? rtCall('copy', v) : v;
+	}
+
+	/** An operand that may be an object read for its simple value (`$.dv`). */
+	private simple(rhs: Lowered): Lowered {
+		if (rhs.repr.kind !== 'value') return rhs;
+		if (rhs.repr.vt !== 9 && rhs.repr.vt !== 12) return rhs;
+		if (!isVariant(rhs.type) && rhs.type.kind !== 'object') return rhs;
+		return { ...rhs, expr: this.L.settle(rtCall('dv', rhs.expr)) };
+	}
+
+	private indexed(target: Extract<Expression, { kind: 'CallOrIndex' }>, value: JsExpr, set: boolean): JsStmt[] {
+		const inv = this.L.calls.invocation(target);
+		switch (inv.kind) {
+			case 'index':
+				return [
+					exprStmt(
+						method(this.L.calls.arrayOf(target.target), 'set', this.L.calls.args.indices(target.args), value),
+					),
+				];
+			case 'call':
+				return [this.property(target.target, inv.group, inv.site, value, set)];
+			case 'member': {
+				const object = this.object(target.target);
+				const { values } = this.L.calls.args.late(target.args);
+				return [exprStmt(this.L.settle(rtCall(set ? 'mset' : 'mlet', object, lit(inv.name), values, value)))];
+			}
+			case 'dynamic': {
+				const b = this.L.ctx.bound.binding(target.target);
+				const { values } = this.L.calls.args.late(target.args);
+				if (b?.kind === 'dynamic') return [this.dynamic(b, values, value)];
+				const v = this.L.value(target.target);
+				return [exprStmt(this.L.settle(rtCall('idxLet', v, values, value, rt('ix'))))];
+			}
+			default:
+				throw new LowerError('This call cannot be assigned to', target.span);
+		}
+	}
+
+	private member(target: Extract<Expression, { kind: 'MemberAccess' }>, b: Binding | null, value: JsExpr, set: boolean): JsStmt[] {
+		switch (b?.kind) {
+			case 'udtField':
+				return [exprStmt(method(prop(this.L.exprs.names.object(target), 'v'), 'set', lit(b.field.name), value))];
+			case 'procedure':
+				return [this.property(target, b.group, EMPTY_SITE, value, set)];
+			case 'member':
+			case 'errMember': {
+				const object = b.kind === 'errMember' ? rt('errObj') : this.L.exprs.names.object(target);
+				const store = rtCall(set ? 'mset' : 'mlet', object, lit(b.name), array([]), value);
+				return [exprStmt(b.kind === 'errMember' ? store : this.L.settle(store))];
+			}
+			default:
+				return this.named(target, b, value, set);
+		}
+	}
+
+	private named(target: Expression, b: Binding | null, value: JsExpr, set: boolean): JsStmt[] {
+		if (b?.kind === 'procedure') return [this.property(target, b.group, EMPTY_SITE, value, set)];
+		if (b?.kind === 'dynamic') return [this.dynamic(b, array([]), value)];
+		throw new LowerError(`Cannot assign to ${b?.kind ?? 'this name'}`, target.span);
+	}
+
+	private dynamic(b: Extract<Binding, { kind: 'dynamic' }>, args: JsExpr, value: JsExpr): JsStmt {
+		const me = b.document && this.L.ctx.module.kind === 'document' ? ME : lit(null);
+		let fallback: JsExpr = lit(null);
+		if (b.fallback) {
+			const place = this.L.places.variable(b.fallback);
+			const v = this.L.ctx.temp('v');
+			const stored = this.L.coerce.toRepr({ expr: v, repr: { kind: 'value', vt: 12 }, type: b.fallback.type }, place.repr);
+			fallback = arrow([v], [place.write(stored)]);
+		}
+		return exprStmt(this.L.settle(rtCall('dynLet', me, lit(b.name), args, value, fallback)));
+	}
+
+	/** `Prop(args) = v` / `Set Prop = v`: the Property Let or Set procedure, called natively. */
+	private property(target: Expression, group: PropertyGroup, site: CallSite, value: JsExpr, set: boolean): JsStmt {
+		const proc = set ? group.set : group.let;
+		if (!proc) throw new LowerError(`${group.name} has no Property ${set ? 'Set' : 'Let'}`, target.span);
+		const id = this.L.ctx.program.procs.get(proc);
+		if (!id) throw new LowerError(`No code for ${proc.qualifiedName}`, target.span);
+		const args = this.L.calls.args.native(proc, site).slice(0, proc.params.length - 1);
+		args.push(this.valueArg(proc, value));
+		const receiver = this.receiver(target, proc);
+		const callExpr = call(id, ...(receiver ? [receiver] : []), ...args);
+		return exprStmt(this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc)));
+	}
+
+	private valueArg(proc: BoundProcedure, value: JsExpr): JsExpr {
+		const last = proc.params[proc.params.length - 1];
+		if (!last) throw new LowerError(`${proc.name} has no value parameter`, null);
+		const sigs = this.L.ctx.program.sigs;
+		if (sigs.byRef(last)) return rtCall('tmp', value);
+		return this.L.coerce.toRepr({ expr: value, repr: { kind: 'value', vt: 12 }, type: last.type }, sigs.repr(last));
+	}
+
+	private receiver(target: Expression, proc: BoundProcedure): JsExpr | null {
+		const module = proc.module;
+		if (!module.hasMe) return null;
+		if (module.kind === 'document' && module !== this.L.ctx.module) {
+			return this.L.exprs.names.document(module);
+		}
+		if (target.kind === 'MemberAccess') return rtCall('self', this.object(target));
+		return ME;
+	}
+
+	private object(target: Expression): JsExpr {
+		if (target.kind === 'MemberAccess') return this.L.exprs.names.object(target);
+		return this.L.value(target);
+	}
+}

@@ -26,6 +26,8 @@ import {
 	vSng,
 	vStr,
 	type Ref,
+	type Value,
+	VbaRuntimeError,
 	type SessionOptions,
 	type VbaLimits,
 	type VbaObject,
@@ -47,6 +49,9 @@ import { Operators } from './ops';
 import { ProgramRegistry } from './registry';
 import { createLibrary } from './library';
 import { Storage } from './storage';
+import { StringStatements } from './strings';
+
+const ZERO = vInt(0);
 
 export interface RuntimeOptions {
 	readonly session?: SessionOptions;
@@ -100,6 +105,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		registry: reg,
 		globals: g,
 	} = s;
+	const strs = new StringStatements(s.session, conv);
 	const errObj = vObj(errHostObject(s.session.err, s.session.locale));
 	const facade: Record<RtMember, unknown> = {
 		E: EMPTY,
@@ -231,11 +237,15 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		eventSlot: () => new EventSlot(),
 		handlers: (entries: readonly unknown[]) => handlerMap(s.adapter, entries),
 		each: (v: ConstructorParameters<typeof ForEachCursor>[0]) => new ForEachCursor(v),
-		forCont: (
-			counter: Parameters<typeof forContinues>[1],
-			end: Parameters<typeof forContinues>[2],
-			sign: number,
-		) => forContinues(ops.cmp, counter, end, sign),
+		forCont: (counter: Value, end: Value, step: Value) =>
+			forContinues(ops.cmp, counter, end, ops.cmp(step, ZERO, 2) ?? 0),
+		midSet: strs.midSet,
+		lset: strs.lset,
+		rset: strs.rset,
+		setv: (v: Value): Value => {
+			if (v.vt !== 9) throw new VbaRuntimeError(424);
+			return v;
+		},
 		global: g.global,
 		gget: g.gget,
 		gcall: g.gcall,

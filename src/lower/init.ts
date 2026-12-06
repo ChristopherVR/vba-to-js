@@ -1,0 +1,78 @@
+// Initial values ([MS-VBAL] 5.2.3.1.3): what a variable holds before its first assignment, in the
+// representation lowering stores it in: 0, "" and False raw; Empty, Nothing, typed zeros and
+// fixed-length strings as Values; arrays allocated with their declared bounds; UDTs as fresh
+// values of their type.
+import type { ArrayBound } from 'vba-interpreter/lang';
+import type { StaticType, UdtSymbol } from 'vba-interpreter/semantic';
+import { array, arrow, lit, rt, rtCall } from '../ir/build';
+import type { JsExpr } from '../ir/nodes';
+import { LowerError } from './errors';
+import type { Lowering } from './lowering';
+import { reprOf, storageVtOf } from './repr';
+
+export class InitialValues {
+	constructor(private readonly L: Lowering) {}
+
+	/** The initial value of a variable of type `t` with bounds `bounds` (null: not an array). */
+	of(t: StaticType, bounds: readonly ArrayBound[] | null): JsExpr {
+		if (t.kind === 'array') return this.array(t.element, bounds);
+		const r = reprOf(t);
+		if (r.kind === 'raw') {
+			if (r.vt === 8) return lit('');
+			if (r.vt === 11) return lit(false);
+			return lit(0);
+		}
+		return this.scalarValue(t);
+	}
+
+	/** The initial Value of a non-array type. */
+	scalarValue(t: StaticType): JsExpr {
+		switch (t.kind) {
+			case 'variant':
+				return rt('E');
+			case 'object':
+				return rt('NOTHING');
+			case 'udt':
+				return rtCall('newUdt', this.udt(t.udt));
+			case 'array':
+				return rtCall('vArr', this.array(t.element, null));
+			case 'scalar':
+				if (t.fixedLength) {
+					return rtCall('vStr', rtCall('fixLen', lit(''), this.L.raw(t.fixedLength, 3)));
+				}
+				if (t.vt === 2 || t.vt === 3 || t.vt === 5) return rtCall(BOX[t.vt] as string, lit(0));
+				if (t.vt === 8) return rt('ES');
+				if (t.vt === 11) return rt('FALSE');
+				return rtCall('letAs', lit(t.vt), rt('E'));
+		}
+	}
+
+	/** `$.arr(elemVt, bounds | null, fixed, init?)`. */
+	array(element: StaticType, bounds: readonly ArrayBound[] | null): JsExpr {
+		const elemVt = storageVtOf(element);
+		const base = this.L.ctx.module.options.base;
+		const flat =
+			bounds && bounds.length > 0
+				? array(
+						bounds.flatMap((b) => [
+							b.lower ? this.L.raw(b.lower, 3) : lit(base),
+							this.L.raw(b.upper, 3),
+						]),
+					)
+				: lit(null);
+		const fixed = lit(bounds !== null && bounds.length > 0);
+		if (element.kind === 'udt') {
+			const init = arrow([], rtCall('newUdt', this.udt(element.udt)));
+			return rtCall('arr', lit(elemVt), flat, fixed, init);
+		}
+		return rtCall('arr', lit(elemVt), flat, fixed);
+	}
+
+	private udt(symbol: UdtSymbol): JsExpr {
+		const id = this.L.ctx.program.udts.get(symbol);
+		if (!id) throw new LowerError(`Unknown user-defined type ${symbol.name}`, null);
+		return id;
+	}
+}
+
+const BOX: Readonly<Record<number, string>> = { 2: 'vInt', 3: 'vLng', 5: 'vDbl' };

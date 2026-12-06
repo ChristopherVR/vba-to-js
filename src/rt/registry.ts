@@ -2,7 +2,6 @@
 // late-bound calls), classes, document module instances and the module-state initialiser. The
 // loader reads it back to build the `CompiledProgram`.
 import {
-	VbaRuntimeError,
 	type MaybePromise,
 	type VbaObject,
 	type VObj,
@@ -90,9 +89,9 @@ export class ProgramRegistry {
 
 	/** The single instance of a document module, extending its host object. */
 	readonly defDoc = (name: string, cls: CompiledClass): ClassInstance => {
-		const host = this.documentObjects[name];
-		if (!host) throw new VbaRuntimeError(424, `No host object for document module ${name}`);
-		const inst = new ClassInstance(cls, host);
+		// Without a host object the module's own procedures still run; anything else it reaches
+		// for on the host answers error 438 from the instance's fallback.
+		const inst = new ClassInstance(cls, this.documentObjects[name]);
 		cls.options.init(inst);
 		this.documents.set(name.toLowerCase(), inst);
 		return inst;

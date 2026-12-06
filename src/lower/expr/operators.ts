@@ -82,6 +82,18 @@ export class OperatorLowerer {
 		return value(rtCall('not', this.L.coerce.toValue(a)), this.L.typeOf(e));
 	}
 
+	/** `a op b` for a comparison operator on already lowered operands (Select Case uses it). */
+	relation(op: '=' | '<>' | '<' | '>' | '<=' | '>=', a: Lowered, b: Lowered): Lowered {
+		return this.compare(COMPARE[op] as BinaryOp, a, b) ?? this.genericRelation(op, a, b);
+	}
+
+	private genericRelation(op: BinaryOperator, a: Lowered, b: Lowered): Lowered {
+		const text = this.L.ctx.module.options.compareText ? 1 : 0;
+		const typed = !isVariant(a.type) || !isVariant(b.type) ? 2 : 0;
+		const v = rtCall(GENERIC[op], this.L.coerce.toValue(a), this.L.coerce.toValue(b), lit(text | typed));
+		return value(v, BOOLEAN);
+	}
+
 	private fast(e: BinaryExpression, a: Lowered, b: Lowered): Lowered | null {
 		const op = e.operator;
 		const result = this.L.typeOf(e);
@@ -175,11 +187,7 @@ export class OperatorLowerer {
 			const strict = !isVariant(a.type) && !isVariant(b.type);
 			return value(rtCall(fn, va, vb, lit(strict)), result);
 		}
-		if (COMPARE[op]) {
-			const text = this.L.ctx.module.options.compareText ? 1 : 0;
-			const typed = !isVariant(a.type) || !isVariant(b.type) ? 2 : 0;
-			return value(rtCall(fn, va, vb, lit(text | typed)), result);
-		}
+		if (COMPARE[op]) return this.genericRelation(op, a, b);
 		if (op === 'Like') {
 			return value(rtCall('like', va, vb, lit(this.L.ctx.module.options.compareText)), result);
 		}

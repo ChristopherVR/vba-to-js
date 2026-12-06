@@ -151,8 +151,9 @@ export class ClassInstance implements VbaObject {
 		return this.events.connect(sink);
 	}
 
+	/** A document module's instance is its host object (`Me Is ThisWorkbook`). */
 	identity(): unknown {
-		return this;
+		return this.host?.identity?.() ?? this.host ?? this;
 	}
 
 	private fallback(): VbaObject {

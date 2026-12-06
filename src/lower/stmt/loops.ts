@@ -1,0 +1,145 @@
+// Loops: For ([MS-VBAL] 5.4.2.3), For Each (5.4.2.4), Do ... Loop (5.4.2.1) and While ... Wend
+// (5.4.2.2). A For loop over a raw Integer, Long or Double counter is a JavaScript loop with the
+// runtime's overflow check on the step; any other counter goes through the runtime's Variant
+// comparison and addition.
+import type {
+	DoLoopStatement,
+	Expression,
+	ForEachStatement,
+	ForStatement,
+	WhileStatement,
+} from 'vba-interpreter/lang';
+import { isVariant } from 'vba-interpreter/semantic';
+import { assign, bin, cond, exprStmt, lit, method, not, prop, rtCall } from '../../ir/build';
+import type { JsExpr, JsStmt } from '../../ir/nodes';
+import { LowerError } from '../errors';
+import type { Place } from '../places';
+import type { StatementScope } from './context';
+
+const CHECK: Readonly<Record<number, string>> = { 2: 'ckInt', 3: 'ckLng' };
+
+export class LoopLowerer {
+	constructor(private readonly scope: StatementScope) {}
+
+	private get L() {
+		return this.scope.L;
+	}
+
+	private counterPlace(e: Expression): Place {
+		const b = this.L.ctx.bound.binding(e);
+		const place = b ? this.L.exprs.names.place(b) : null;
+		if (!place) throw new LowerError('A For counter must be a variable', e.span);
+		return place;
+	}
+
+	for(s: ForStatement): void {
+		const counter = this.counterPlace(s.counter);
+		const repr = counter.repr;
+		if (repr.kind === 'raw' && (repr.vt === 2 || repr.vt === 3 || repr.vt === 5)) {
+			this.rawFor(s, counter, repr.vt);
+		} else this.valueFor(s, counter);
+	}
+
+	private rawFor(s: ForStatement, counter: Place, vt: number): void {
+		const ctx = this.L.ctx;
+		const start = this.L.raw(s.start, vt);
+		const end = ctx.declare(ctx.temp('end'));
+		const init: JsStmt[] = [counter.write(start), exprStmt(assign(end, this.L.raw(s.end, vt)))];
+		const literal = s.step === null ? 1 : this.literalNumber(s.step);
+		let step: JsExpr;
+		if (literal !== null) step = lit(literal);
+		else {
+			step = ctx.declare(ctx.temp('step'));
+			init.push(exprStmt(assign(step as never, this.L.raw(s.step as Expression, vt))));
+		}
+		this.scope.sink.code(init);
+		const c = counter.read();
+		const up = bin('<=', c, end);
+		const down = bin('>=', c, end);
+		const test = literal !== null ? (literal >= 0 ? up : down) : cond(bin('>=', step, lit(0)), up, down);
+		const next = bin('+', c, step);
+		const check = CHECK[vt];
+		this.scope.sink.loop({
+			kind: 'For',
+			pre: () => test,
+			body: () => this.scope.body(s.body),
+			update: () => [counter.write(check ? rtCall(check, next) : next)],
+		});
+	}
+
+	/** A constant step (`Step -1`, `Step 2`), or null when it is computed. */
+	private literalNumber(e: Expression): number | null {
+		if (e.kind === 'NumberLiteral') return e.value;
+		if (e.kind === 'Unary' && e.operator === '-' && e.operand.kind === 'NumberLiteral') {
+			return -e.operand.value;
+		}
+		return null;
+	}
+
+	private valueFor(s: ForStatement, counter: Place): void {
+		const ctx = this.L.ctx;
+		const end = ctx.declare(ctx.temp('end'));
+		const step = ctx.declare(ctx.temp('step'));
+		const asValue = (): JsExpr =>
+			this.L.coerce.toValue({ expr: counter.read(), repr: counter.repr, type: counter.type });
+		this.scope.sink.code([
+			counter.write(this.L.stored(s.start, counter.repr)),
+			exprStmt(assign(end, this.L.value(s.end))),
+			exprStmt(assign(step, s.step ? this.L.value(s.step) : rtCall('vInt', lit(1)))),
+		]);
+		const strict = !isVariant(counter.type);
+		this.scope.sink.loop({
+			kind: 'For',
+			pre: () => rtCall('forCont', asValue(), end, step),
+			body: () => this.scope.body(s.body),
+			update: () => {
+				const sum = rtCall('add', asValue(), step, lit(strict));
+				const l = { expr: sum, repr: { kind: 'value', vt: 12 } as const, type: counter.type };
+				return [counter.write(this.L.coerce.toRepr(l, counter.repr))];
+			},
+		});
+	}
+
+	forEach(s: ForEachStatement): void {
+		const ctx = this.L.ctx;
+		const element = this.counterPlace(s.element);
+		const cursor = ctx.declare(ctx.temp('each'));
+		const source = this.L.expr(s.collection);
+		const holder = source.repr.kind === 'array' ? source.expr : this.L.coerce.toValue(source);
+		this.scope.sink.code([exprStmt(assign(cursor, rtCall('each', holder)))]);
+		const next = method(cursor, 'next');
+		this.scope.sink.loop({
+			kind: 'For',
+			pre: () => (ctx.isAsync ? this.L.settle(next) : rtCall('sy', next)),
+			body: () => {
+				const cur = { expr: prop(cursor, 'cur'), repr: { kind: 'value', vt: 12 } as const, type: element.type };
+				this.scope.sink.code([element.write(this.L.coerce.toRepr(cur, element.repr))]);
+				this.scope.body(s.body);
+			},
+			cleanup: [exprStmt(method(cursor, 'close'))],
+		});
+	}
+
+	doLoop(s: DoLoopStatement): void {
+		const c = s.condition;
+		const test = (): JsExpr => {
+			if (!c) return lit(true);
+			const t = this.L.coerce.toCondition(this.L.expr(c.expression));
+			return c.mode === 'While' ? t : not(t);
+		};
+		this.scope.sink.loop({
+			kind: 'Do',
+			...(c?.position === 'pre' ? { pre: test } : {}),
+			...(c?.position === 'post' ? { post: test } : {}),
+			body: () => this.scope.body(s.body),
+		});
+	}
+
+	while(s: WhileStatement): void {
+		this.scope.sink.loop({
+			kind: 'While',
+			pre: () => this.L.coerce.toCondition(this.L.expr(s.condition)),
+			body: () => this.scope.body(s.body),
+		});
+	}
+}

@@ -152,6 +152,10 @@ export const RT_MEMBER_LIST = [
 	'typeIs',
 	// the VBA library, and the class instance behind an object value
 	'self',
+	'setv',
+	'midSet',
+	'lset',
+	'rset',
 	'newColl',
 	'sy',
 	'B',

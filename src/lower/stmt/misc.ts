@@ -1,0 +1,99 @@
+// The remaining executable statements: Debug.Print, RaiseEvent, Error, ReDim, Erase, Mid/LSet/RSet,
+// Stop and End. File I/O and Name have no file system here, so they raise error 445 when reached.
+import type {
+	EraseStatement,
+	ErrorStatement,
+	Expression,
+	LSetStatement,
+	MidAssignmentStatement,
+	PrintStatement,
+	RaiseEventStatement,
+	ReDimStatement,
+} from 'vba-interpreter/lang';
+import { storageVtOf } from '../repr';
+import { array, exprStmt, lit, method, rtCall } from '../../ir/build';
+import type { JsExpr, JsStmt } from '../../ir/nodes';
+import { ME } from '../context';
+import { LowerError } from '../errors';
+import type { StatementScope } from './context';
+
+export class MiscLowerer {
+	constructor(private readonly scope: StatementScope) {}
+
+	private get L() {
+		return this.scope.L;
+	}
+
+	print(s: PrintStatement): JsStmt[] {
+		if (s.channel === 'file') return [exprStmt(rtCall('raise', lit(445)))];
+		const parts: JsExpr[] = [];
+		for (const item of s.items) {
+			if (item.form === 'spc') parts.push(rtCall('pspc', item.value ? this.L.raw(item.value, 3) : lit(0)));
+			else if (item.form === 'tab') {
+				parts.push(rtCall('ptab', item.value ? this.L.raw(item.value, 3) : lit(undefined)));
+			} else if (item.value) parts.push(rtCall('pv', this.L.value(item.value)));
+			if (item.separator) parts.push(rtCall('psep', lit(item.separator === ';')));
+		}
+		return [exprStmt(rtCall('print', array(parts)))];
+	}
+
+	raiseEvent(s: RaiseEventStatement): JsStmt[] {
+		const refs = s.args.map((a) => (a.value ? this.L.calls.args.reference(a.value) : rtCall('tmp', lit(null))));
+		return [exprStmt(this.L.settle(rtCall('raiseEvent', ME, lit(s.name.name), array(refs))))];
+	}
+
+	error(s: ErrorStatement): JsStmt[] {
+		return [exprStmt(rtCall('raise', this.L.raw(s.number, 3)))];
+	}
+
+	reDim(s: ReDimStatement): JsStmt[] {
+		const out: JsStmt[] = [];
+		const base = this.L.ctx.module.options.base;
+		for (const c of s.clauses) {
+			const b = this.L.ctx.bound.binding(c.target);
+			const place = b ? this.L.exprs.names.place(b) : null;
+			if (!place) throw new LowerError('ReDim needs an array variable', c.span);
+			const bounds = array(
+				c.bounds.flatMap((d) => [d.lower ? this.L.raw(d.lower, 3) : lit(base), this.L.raw(d.upper, 3)]),
+			);
+			if (place.repr.kind === 'array') {
+				out.push(exprStmt(rtCall('redim', place.read(), bounds, lit(s.preserve))));
+				continue;
+			}
+			const declared = this.L.typeOf(c.target);
+			const elemVt = declared.kind === 'array' ? storageVtOf(declared.element) : 12;
+			const v = this.L.coerce.toValue({ expr: place.read(), repr: place.repr, type: place.type });
+			const resized = rtCall('redimV', v, lit(elemVt), bounds, lit(s.preserve));
+			out.push(place.write(this.L.coerce.toRepr({ expr: resized, repr: { kind: 'value', vt: 8192 }, type: declared }, place.repr)));
+		}
+		return out;
+	}
+
+	erase(s: EraseStatement): JsStmt[] {
+		return s.targets.map((t) => exprStmt(method(this.L.calls.arrayOf(t), 'erase')));
+	}
+
+	midAssignment(s: MidAssignmentStatement): JsStmt[] {
+		if (s.function === 'MidB') return [exprStmt(rtCall('raise', lit(445)))];
+		const target = this.L.expr(s.target);
+		const updated = rtCall(
+			'midSet',
+			this.L.coerce.toValue(target),
+			this.L.value(s.start),
+			s.length ? this.L.value(s.length) : lit(undefined),
+			this.L.value(s.value),
+		);
+		return this.storeString(s.target, updated);
+	}
+
+	lset(s: LSetStatement): JsStmt[] {
+		const target = this.L.coerce.toValue(this.L.expr(s.target));
+		const fn = s.kind === 'LSet' ? 'lset' : 'rset';
+		return this.storeString(s.target, rtCall(fn, target, this.L.value(s.value)));
+	}
+
+	private storeString(target: Expression, value: JsExpr): JsStmt[] {
+		const rhs = { expr: value, repr: { kind: 'value', vt: 8 } as const, type: this.L.typeOf(target) };
+		return this.scope.assignments.store(target, rhs, null, false);
+	}
+}

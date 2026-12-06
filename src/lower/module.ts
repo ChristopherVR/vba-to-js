@@ -1,0 +1,156 @@
+// Compiles one module. `declare` gives every module-level entity its identifier before any code
+// is lowered (procedures call each other in any order); `emit` lowers the module into the
+// program's sections: types, constants, variables, classes, functions, registrations and the
+// state initialiser that `End` re-runs.
+import type { BoundModule, BoundProcedure, VariableSymbol } from 'vba-interpreter/semantic';
+import { array, arrow, assign, constStmt, exprStmt, letStmt, lit, prop, rtCall } from '../ir/build';
+import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
+import { ME, ProcContext, type ProgramContext } from './context';
+import { InitialValues } from './init';
+import { Lowering } from './lowering';
+import { ProcedureCompiler } from './procedure';
+
+/** The program's output, by section, in the order the program runs them. */
+export interface ProgramSections {
+	readonly types: JsStmt[];
+	readonly consts: JsStmt[];
+	readonly variables: JsStmt[];
+	readonly classes: JsStmt[];
+	readonly functions: JsStmt[];
+	readonly registrations: JsStmt[];
+	/** Statements of the state initialiser (`$.defInit`). */
+	readonly init: JsStmt[];
+}
+
+const KIND: Readonly<Record<string, string>> = {
+	Sub: 'call',
+	Function: 'call',
+	PropertyGet: 'get',
+	PropertyLet: 'let',
+	PropertySet: 'set',
+};
+
+export class ModuleCompiler {
+	private readonly procedures: ProcedureCompiler;
+
+	constructor(private readonly program: ProgramContext) {
+		this.procedures = new ProcedureCompiler(program);
+	}
+
+	declare(m: BoundModule): void {
+		const p = this.program;
+		const q = m.name;
+		if (m.perInstance) p.classes.set(m, p.names.mint('class', m.name));
+		if (m.kind === 'document') {
+			p.classes.set(m, p.names.mint('class', m.name));
+			p.documents.set(m, p.names.mint('module', `${m.name}_doc`));
+		}
+		for (const proc of m.procedures) {
+			p.procs.set(proc, p.names.mint('proc', `${proc.name}_${proc.kind}`, q));
+		}
+		const shared = [...m.variables, ...m.procedures.flatMap((x) => x.statics)];
+		for (const v of shared) {
+			if (m.perInstance) p.fields.set(v, p.names.mint('field', v.name, q).name);
+			else p.moduleVars.set(v, p.names.mint(v.scope === 'static' ? 'static' : 'module', v.name, q));
+			if (v.withEvents) this.declareEvents(m, v);
+		}
+		for (const u of m.udts) p.udts.set(u, p.names.mint('udt', u.name, q));
+		for (const c of m.consts) p.consts.set(c, p.names.mint('const', c.name, q));
+		for (const e of m.enums) {
+			for (const member of e.members) {
+				p.consts.set(member, p.names.mint('const', `${e.name}_${member.name}`, q));
+			}
+		}
+	}
+
+	private declareEvents(m: BoundModule, v: VariableSymbol): void {
+		const p = this.program;
+		const handlers = p.names.mint('module', `${v.name}_handlers`, m.name);
+		const slot = m.perInstance
+			? { field: p.names.mint('field', `${v.name}_events`, m.name).name, id: null }
+			: { field: null, id: p.names.mint('module', `${v.name}_events`, m.name) };
+		p.eventSlots.set(v, { ...slot, handlers });
+	}
+
+	emit(m: BoundModule, out: ProgramSections): void {
+		const ctx = new ProcContext(this.program, m, null);
+		const L = new Lowering(ctx);
+		const init = new InitialValues(L);
+		const shared = [...m.variables, ...m.procedures.flatMap((x) => x.statics)];
+		if (m.perInstance) out.classes.push(this.defineClass(m, shared, init));
+		else {
+			for (const v of shared) {
+				const id = this.program.moduleVars.get(v) as JsId;
+				out.variables.push(letStmt(id));
+				out.init.push(exprStmt(assign(id, init.of(v.type, v.bounds))));
+			}
+		}
+		if (m.kind === 'document') {
+			const cls = this.program.classes.get(m) as JsId;
+			const doc = this.program.documents.get(m) as JsId;
+			out.classes.push(
+				constStmt(cls, rtCall('defClass', lit(m.name), arrow([ME], []), lit(null), lit(null), array([]))),
+			);
+			out.classes.push(constStmt(doc, rtCall('defDoc', lit(m.name), cls)));
+		}
+		this.emitEvents(m, shared, out);
+		for (const proc of m.procedures) {
+			const id = this.program.procs.get(proc) as JsId;
+			out.functions.push({ k: 'function', fn: this.procedures.compile(proc, id) });
+			out.registrations.push(this.register(m, proc, id));
+		}
+	}
+
+	private defineClass(m: BoundModule, fields: readonly VariableSymbol[], init: InitialValues): JsStmt {
+		const body: JsStmt[] = [];
+		for (const v of fields) {
+			const key = this.program.fields.get(v) as string;
+			body.push(exprStmt(assign(prop(prop(ME, 'f'), key), init.of(v.type, v.bounds))));
+		}
+		for (const v of fields) {
+			const slot = this.program.eventSlots.get(v);
+			if (slot?.field) body.push(exprStmt(assign(prop(prop(ME, 'f'), slot.field), rtCall('eventSlot'))));
+		}
+		const id = this.program.classes.get(m) as JsId;
+		return constStmt(
+			id,
+			rtCall(
+				'defClass',
+				lit(m.name),
+				arrow([ME], body),
+				lit(m.defaultMember?.name ?? null),
+				lit(m.newEnum?.name ?? null),
+				array(m.implements.map((i) => lit(i.name))),
+			),
+		);
+	}
+
+	/** Handler maps and slots of the module's WithEvents variables. */
+	private emitEvents(m: BoundModule, vars: readonly VariableSymbol[], out: ProgramSections): void {
+		for (const v of vars) {
+			const slot = this.program.eventSlots.get(v);
+			if (!slot) continue;
+			const entries: JsExpr[] = [];
+			for (const [event, proc] of m.eventHandlers.get(v.name.toLowerCase()) ?? []) {
+				entries.push(lit(event), this.program.procs.get(proc) as JsId, lit(this.program.sigs.encode(proc)));
+			}
+			out.registrations.push(constStmt(slot.handlers, rtCall('handlers', array(entries))));
+			if (slot.id) {
+				out.variables.push(letStmt(slot.id));
+				out.init.push(exprStmt(assign(slot.id, rtCall('eventSlot'))));
+			}
+		}
+	}
+
+	private register(m: BoundModule, proc: BoundProcedure, id: JsId): JsStmt {
+		const kind = lit(KIND[proc.kind] ?? 'call');
+		const sig = lit(this.program.sigs.encode(proc));
+		if (m.perInstance) {
+			const cls = this.program.classes.get(m) as JsId;
+			const params = array(proc.params.map((x) => lit(x.name)));
+			return exprStmt(rtCall('defMember', cls, lit(proc.name), kind, id, sig, params, lit(proc.isPublic)));
+		}
+		const self = m.kind === 'document' ? [this.program.documents.get(m) as JsId] : [];
+		return exprStmt(rtCall('defProc', lit(m.name), lit(proc.name), kind, id, sig, ...self));
+	}
+}

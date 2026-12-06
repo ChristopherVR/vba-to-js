@@ -1,0 +1,81 @@
+// Labels and jumps: GoTo, GoSub/Return, On ... GoTo/GoSub, On Error and Resume. They only exist
+// in flat procedures (the semantic facts send any procedure using them down the dispatch path);
+// in a structured procedure a label is just a position and lowers to nothing.
+import type {
+	GoToStatement,
+	LabelRef,
+	LabelStatement,
+	OnErrorStatement,
+	OnGoToStatement,
+	ResumeStatement,
+	SimpleStatement,
+} from 'vba-interpreter/lang';
+import { LowerError } from '../errors';
+import type { InstrBuilder } from '../flow/instructions';
+import type { StatementScope } from './context';
+
+/** The instruction label of a VBA label or line number (labels are case-insensitive). */
+export const labelName = (l: LabelRef): string => l.name.toLowerCase();
+
+export class JumpLowerer {
+	constructor(private readonly scope: StatementScope) {}
+
+	private flat(span: { readonly span: LabelStatement['span'] }): InstrBuilder {
+		const f = this.scope.sink.flat;
+		if (!f) throw new LowerError('Jump outside a flat procedure', span.span);
+		return f;
+	}
+
+	label(s: LabelStatement): void {
+		const f = this.scope.sink.flat;
+		if (!f) return;
+		const n = s.label.isLineNumber ? Number(s.label.name) : undefined;
+		f.label(labelName(s.label), n !== undefined && Number.isFinite(n) ? n : undefined);
+	}
+
+	goTo(s: GoToStatement): void {
+		const f = this.flat(s);
+		if (s.kind === 'GoTo') f.jump(labelName(s.label));
+		else f.push({ k: 'gosub', target: labelName(s.label), line: -1 });
+	}
+
+	ret(s: SimpleStatement): void {
+		this.flat(s).push({ k: 'return', line: -1 });
+	}
+
+	onGoTo(s: OnGoToStatement): void {
+		this.flat(s).push({
+			k: 'ongoto',
+			selector: this.scope.L.raw(s.selector, 3),
+			targets: s.labels.map(labelName),
+			gosub: s.gosub,
+			line: -1,
+		});
+	}
+
+	onError(s: OnErrorStatement): void {
+		const f = this.flat(s);
+		switch (s.action) {
+			case 'goto':
+				if (!s.label) throw new LowerError('On Error GoTo without a label', s.span);
+				f.push({ k: 'onerror', mode: 'goto', target: labelName(s.label), line: -1 });
+				return;
+			case 'resumeNext':
+				f.push({ k: 'onerror', mode: 'next', line: -1 });
+				return;
+			case 'disable':
+				f.push({ k: 'onerror', mode: 'goto0', line: -1 });
+				return;
+			case 'clear':
+				f.push({ k: 'onerror', mode: 'clear', line: -1 });
+		}
+	}
+
+	resume(s: ResumeStatement): void {
+		const f = this.flat(s);
+		if (s.action === 'label') {
+			if (!s.label) throw new LowerError('Resume without a label', s.span);
+			f.push({ k: 'resume', mode: 'label', target: labelName(s.label), line: -1 });
+		} else f.push({ k: 'resume', mode: s.action, line: -1 });
+	}
+}

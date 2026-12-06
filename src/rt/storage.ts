@@ -121,7 +121,26 @@ export class Storage {
 	}
 
 	/** Declares a user-defined type. */
-	readonly udt = (name: string, fields: readonly UdtField[]): UdtType => defineUdt(name, fields);
+	/**
+	 * Declares a user-defined type from flat field entries: name, VT, fixed length (or null), the
+	 * nested type (or null), the factory of an array field (or null), then the next field.
+	 */
+	readonly udt = (name: string, flat: readonly unknown[]): UdtType => {
+		const fields: UdtField[] = [];
+		for (let i = 0; i + 4 < flat.length; i += 5) {
+			const fixedLength = flat[i + 2] as number | null;
+			const type = flat[i + 3] as UdtType | null;
+			const array = flat[i + 4] as (() => VbaArray) | null;
+			fields.push({
+				name: String(flat[i]),
+				vt: flat[i + 1] as number,
+				...(fixedLength !== null ? { fixedLength } : {}),
+				...(type ? { type } : {}),
+				...(array ? { array } : {}),
+			});
+		}
+		return defineUdt(name, fields);
+	};
 	/** A new value of a user-defined type. */
 	readonly newUdt = (t: UdtType): Value => vUdt(t.create());
 }

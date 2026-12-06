@@ -18,6 +18,13 @@ import { NameMangler } from './names';
 import { Signatures } from './signature';
 import type { Repr } from './repr';
 
+/** Where a WithEvents variable's event slot lives: an instance field or a program variable. */
+export interface EventSlotIds {
+	readonly field: string | null;
+	readonly id: JsId | null;
+	readonly handlers: JsId;
+}
+
 /** One entry per statement: where an error raised there is reported. */
 export interface LineEntry {
 	readonly module: string;
@@ -41,6 +48,8 @@ export class ProgramContext {
 	readonly documents = new Map<BoundModule, JsId>();
 	readonly udts = new Map<UdtSymbol, JsId>();
 	readonly consts = new Map<ConstSymbol | EnumMemberSymbol, JsId>();
+	/** `WithEvents` variables: the instance field of their event slot and their handler map. */
+	readonly eventSlots = new Map<VariableSymbol, EventSlotIds>();
 	/** Module and local constants: their identifier and representation. */
 	readonly constReprs = new Map<ConstSymbol | EnumMemberSymbol, Repr>();
 	readonly analysis: ProgramAnalysis;
@@ -81,24 +90,36 @@ export class ProcContext {
 
 	constructor(
 		readonly program: ProgramContext,
-		readonly proc: BoundProcedure,
+		readonly module: BoundModule,
+		/** Null while lowering module-level expressions (constants, array bounds, initialisers). */
+		private readonly procedure: BoundProcedure | null,
 	) {
 		this.names = program.names.child();
-		this.isAsync = program.isAsync(proc);
-		const f = proc.facts;
-		this.flat = f.hasGoTo || f.hasGoSub || f.hasOnGoTo || f.hasOnError || f.hasResume;
+		this.isAsync = procedure ? program.isAsync(procedure) : false;
+		const f = procedure?.facts;
+		this.flat = f ? f.hasGoTo || f.hasGoSub || f.hasOnGoTo || f.hasOnError || f.hasResume : false;
 	}
 
-	get module(): BoundModule {
-		return this.proc.module;
+	get proc(): BoundProcedure {
+		if (!this.procedure) throw new Error('No procedure in a module-level context');
+		return this.procedure;
 	}
 
 	get bound(): BoundProgram {
 		return this.program.bound;
 	}
 
+	/** Temporaries declared at the top of the procedure (With subjects, loop bounds, cursors). */
+	readonly temps: JsId[] = [];
+
 	/** A fresh temporary. */
 	temp(hint: string): JsId {
 		return this.names.mint('temp', hint);
+	}
+
+	/** Declares a temporary with the procedure's other variables. */
+	declare(id: JsId): JsId {
+		this.temps.push(id);
+		return id;
 	}
 }
