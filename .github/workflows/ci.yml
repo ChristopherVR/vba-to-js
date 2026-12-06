@@ -27,7 +27,7 @@ jobs:
           bun-version: 1.4.2
       - run: bun install --frozen-lockfile
       # The conformance corpus and its runner ship in vba-interpreter's source tree, not its
-      # package (src/pipeline/conformance.test.ts reads them from this checkout).
+      # package (src/compile/pipeline/conformance.test.ts reads them from this checkout).
       - name: Check out the conformance corpus of the installed vba-interpreter
         run: |
           VERSION=$(node -p "require('./node_modules/vba-interpreter/package.json').version")

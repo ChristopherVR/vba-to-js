@@ -13,7 +13,7 @@ import known from './conformance-known.json';
 import { compileProgram } from './compile';
 
 const pkg = dirname(createRequire(import.meta.url).resolve('vba-interpreter/package.json'));
-const root = fileURLToPath(new URL('../../', import.meta.url));
+const root = fileURLToPath(new URL('../../../', import.meta.url));
 const checkouts = [
 	process.env.VBA_INTERPRETER_DIR,
 	join(root, '..', 'vba-to-js-deps', 'vba-interpreter'),

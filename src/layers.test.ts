@@ -1,6 +1,11 @@
 // Enforces the one-way layering of docs/architecture.md: each layer may import only from itself,
-// the layers below it and vba-interpreter; tests and test support are exempt. Also rejects import
-// run-time import cycles between source files (type-only imports are erased), and any import of the interpreter itself.
+// the layers listed for it and the packages listed for it; tests and test support are exempt.
+// Also rejects run-time import cycles between source files (type-only imports are erased), and
+// any import of the interpreter itself.
+//
+// A layer is a top-level folder of src (`translate`, `helpers`, ...) or, inside the compiler
+// family, a folder of src/compile (`compile/lower`). The family entry files (`compile/index.ts`,
+// `index.ts`) are layers of their own.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,18 +13,54 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = dirname(fileURLToPath(import.meta.url));
 
-/** Layer -> layers it may import (besides itself). */
-const ALLOWED: Readonly<Record<string, readonly string[]>> = {
-	abi: [],
-	ir: [],
-	rt: ['abi'],
-	lower: ['abi', 'ir'],
-	emit: ['abi', 'ir'],
-	load: ['abi', 'ir', 'emit', 'rt'],
-	pipeline: ['abi', 'ir', 'lower', 'emit', 'load', 'rt'],
-	'': ['abi', 'ir', 'rt', 'lower', 'emit', 'load', 'pipeline'],
+const COMPILE_PACKAGES = /^(?:vba-interpreter\/(?:lang|semantic|runtime|exec)|acorn)$/;
+const FRONT_PACKAGES = /^vba-interpreter\/(?:lang|semantic)$/;
+const NONE = /^$/;
+
+interface LayerRule {
+	/** Layers it may import (besides itself). */
+	readonly layers: readonly string[];
+	/** Packages it may import. */
+	readonly packages: RegExp;
+}
+
+/** Layer -> what it may import. */
+const RULES: Readonly<Record<string, LayerRule>> = {
+	// The execution compiler: VBA to sandboxed JavaScript on the runtime.
+	'compile/abi': { layers: [], packages: NONE },
+	'compile/ir': { layers: [], packages: NONE },
+	'compile/rt': { layers: ['compile/abi'], packages: COMPILE_PACKAGES },
+	'compile/lower': { layers: ['compile/abi', 'compile/ir'], packages: COMPILE_PACKAGES },
+	'compile/emit': { layers: ['compile/abi', 'compile/ir'], packages: COMPILE_PACKAGES },
+	'compile/load': {
+		layers: ['compile/abi', 'compile/ir', 'compile/emit', 'compile/rt'],
+		packages: COMPILE_PACKAGES,
+	},
+	'compile/pipeline': {
+		layers: [
+			'compile/abi',
+			'compile/ir',
+			'compile/lower',
+			'compile/emit',
+			'compile/load',
+			'compile/rt',
+		],
+		packages: COMPILE_PACKAGES,
+	},
+	compile: { layers: ['compile/lower', 'compile/load', 'compile/pipeline'], packages: NONE },
+	// The readable translator: VBA to TypeScript and back, and the helpers its output imports.
+	bridge: { layers: [], packages: NONE },
+	helpers: { layers: ['bridge'], packages: /^vba-interpreter\/runtime$/ },
+	front: { layers: ['bridge'], packages: FRONT_PACKAGES },
+	ts: { layers: [], packages: NONE },
+	translate: { layers: ['bridge', 'front', 'ts'], packages: FRONT_PACKAGES },
+	reverse: {
+		layers: ['bridge', 'front'],
+		packages: /^(?:@babel\/parser|vba-interpreter\/lang)$/,
+	},
+	cli: { layers: ['translate', 'reverse'], packages: /^node:(?:fs|path|process|url)$/ },
+	'': { layers: ['compile', 'translate', 'reverse'], packages: NONE },
 };
-const ALLOWED_PACKAGES = /^(?:vba-interpreter\/(?:lang|semantic|runtime|exec)|acorn)$/;
 
 function sources(dir: string): string[] {
 	return readdirSync(dir).flatMap((name) => {
@@ -30,8 +71,10 @@ function sources(dir: string): string[] {
 }
 
 const layerOf = (file: string): string => {
-	const rel = relative(SRC, file).split(/[\/]/);
-	return rel.length === 1 ? '' : (rel[0] as string);
+	const rel = relative(SRC, file).split(/[\\/]/);
+	if (rel.length === 1) return '';
+	if (rel[0] === 'compile') return rel.length === 2 ? 'compile' : `compile/${rel[1]}`;
+	return rel[0] as string;
 };
 
 /** Module specifiers a file imports; `runtime` leaves out `import type` (erased, so no cycle). */
@@ -42,7 +85,16 @@ function imports(file: string, runtime = false): string[] {
 		.map((m) => m[2] as string);
 }
 
-const resolveLocal = (from: string, spec: string): string => `${resolve(dirname(from), spec)}.ts`;
+/** The file a relative specifier names: `x.ts`, else `x/index.ts`. */
+function resolveLocal(from: string, spec: string): string {
+	const base = resolve(dirname(from), spec);
+	try {
+		statSync(`${base}.ts`);
+		return `${base}.ts`;
+	} catch {
+		return join(base, 'index.ts');
+	}
+}
 
 describe('layering', () => {
 	const files = sources(SRC);
@@ -51,18 +103,18 @@ describe('layering', () => {
 		const problems: string[] = [];
 		for (const file of files) {
 			const layer = layerOf(file);
-			const allowed = ALLOWED[layer];
-			if (!allowed) {
+			const rule = RULES[layer];
+			if (!rule) {
 				problems.push(`${relative(SRC, file)}: unknown layer ${layer}`);
 				continue;
 			}
 			for (const spec of imports(file)) {
 				if (spec.startsWith('.')) {
 					const target = layerOf(resolveLocal(file, spec));
-					if (target !== layer && !allowed.includes(target)) {
+					if (target !== layer && !rule.layers.includes(target)) {
 						problems.push(`${relative(SRC, file)} imports ${spec} (${layer} -> ${target})`);
 					}
-				} else if (!ALLOWED_PACKAGES.test(spec)) {
+				} else if (!rule.packages.test(spec)) {
 					problems.push(`${relative(SRC, file)} imports package ${spec}`);
 				}
 			}

@@ -39,6 +39,10 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.js"
 		},
+		"./compile": {
+			"types": "./dist/compile.d.ts",
+			"import": "./dist/compile.js"
+		},
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {

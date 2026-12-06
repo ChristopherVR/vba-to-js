@@ -1,0 +1,12 @@
+// vba-to-js/compile: compiles VBA modules to JavaScript that runs on the vba-interpreter runtime, as a
+// `VbaProgram` of the shared executor contract (`vba-interpreter/exec`), so a host can swap it for
+// the interpreter. See docs/architecture.md for the layers and the pipeline.
+export {
+	compileProgram,
+	compileToSource,
+	type CompileOptions,
+	type CompiledSource,
+} from './pipeline/compile';
+export type { LineEntry } from './lower/context';
+export { SandboxLoader } from './load/sandbox';
+export { SandboxValidator } from './load/validator';

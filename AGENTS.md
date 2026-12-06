@@ -15,7 +15,7 @@ before changing anything: it lists the layers, the main classes and where to add
   observable output of real Office through its documented COM automation. Never disassemble,
   decompile, debug or hook Office or VBE binaries, never decode p-code, never copy code from other
   VBA implementations or name them.
-- Layers depend one way only (`src/layers.test.ts` enforces it): `abi`, `ir` <- `rt`, `lower`,
+- Layers depend one way only (`src/layers.test.ts` enforces it). In the compiler (`src/compile/`): `abi`, `ir` <- `rt`, `lower`,
   `emit` <- `load` <- `pipeline` <- `index.ts`. Value operations of `vba-interpreter/runtime` are
   called only from the `rt` glue. Name resolution, typing and diagnostics come from
   `vba-interpreter/semantic`; never build a parallel resolver here. Never import the interpreter.

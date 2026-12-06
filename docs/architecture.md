@@ -34,7 +34,7 @@ VBA text --lang--> AST --semantic--> BoundProgram --lower--> IR --emit--> JS tex
 
 ## Layers
 
-One-way, enforced by `src/layers.test.ts` (which also rejects run-time import cycles):
+The compiler lives in `src/compile/`. One-way, enforced by `src/layers.test.ts` (which also rejects run-time import cycles):
 
 | Layer      | Imports                   | Holds                                                                                                                                                            |
 | ---------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -210,7 +210,7 @@ running 100k Class_Terminate calls.
 
 ## Known gaps
 
-`src/pipeline/conformance-known.json` lists the corpus cases that fail (none: 183 of 183 pass);
+`src/compile/pipeline/conformance-known.json` lists the corpus cases that fail (none: 183 of 183 pass);
 the list may only shrink. File I/O statements raise 445.
 
 Order of evaluation follows Office: a store into a declared array or an early-bound Property Let
