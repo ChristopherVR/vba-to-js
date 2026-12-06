@@ -102,4 +102,21 @@ Sub Main()
 End Sub`);
 		expect(await printed([main])).toEqual([' 7 ']);
 	});
+
+	it('keeps the length of a fixed-length string written through ByRef (Excel: [abc] 3)', async () => {
+		const src = `Sub P(s As String)
+s = "abcdef"
+End Sub
+Sub Q(s As String)
+s = "x"
+End Sub
+Sub Main()
+Dim f As String * 3
+P f
+Debug.Print "["; f; "]"; Len(f)
+Q f
+Debug.Print "["; f; "]"; Len(f)
+End Sub`;
+		expect(await printed(src)).toEqual(['[abc] 3 ', '[x  ] 3 ']);
+	});
 });

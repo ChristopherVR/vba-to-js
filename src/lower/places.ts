@@ -59,8 +59,21 @@ class SlotPlace implements Place {
 		return rtCall(
 			'ref',
 			arrow([], asValue),
-			arrow([v], [exprStmt(assign(this.target, fromValue(v, this.repr)))]),
+			arrow([v], [exprStmt(assign(this.target, this.incoming(v)))]),
 		);
+	}
+
+	/**
+	 * A value written back through the reference. A fixed-length string keeps its length (it
+	 * always holds exactly that many characters), so the callee's longer or shorter string is
+	 * padded or cut as a direct assignment would be.
+	 */
+	private incoming(v: JsExpr): JsExpr {
+		if (this.type.kind !== 'scalar' || this.type.fixedLength === null)
+			return fromValue(v, this.repr);
+		const text = coercer.toRaw({ expr: v, repr: { kind: 'value', vt: 12 }, type: this.type }, 8);
+		const length = prop(prop(this.target, 'v'), 'length');
+		return rtCall('vStr', rtCall('fixLen', text, length));
 	}
 }
 
