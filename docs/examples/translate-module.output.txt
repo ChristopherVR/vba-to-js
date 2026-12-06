@@ -1,0 +1,17 @@
+Pricing.ts
+import { type Currency, type Double, asCurrency, Debug, Format, Round } from 'vba-to-js/helpers';
+
+// @vba Option Explicit
+
+// The price after a discount, rounded to cents.
+export function Discounted(price: Currency, pct: Double): Currency {
+	return asCurrency(Round(price * (1 - pct / 100), 2));
+}
+
+export function Report() {
+	let p: Currency = 0;
+	p = Discounted(80, 15);
+	Debug.Print('Price: ', Format(p, '0.00'));
+}
+
+0 diagnostics

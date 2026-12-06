@@ -7,7 +7,7 @@
 Turn VBA into JavaScript: translate macros to readable TypeScript you can keep, or compile them
 and run them fast in a sandbox.
 
-**[Documentation](https://christophervr.github.io/vba-to-js/)** | [Compile a macro](https://christophervr.github.io/vba-to-js/guide/getting-started) |
+**[Documentation](https://christophervr.github.io/vba-to-js/)** | [Translate a module](https://christophervr.github.io/vba-to-js/guide/translate) | [Compile a macro](https://christophervr.github.io/vba-to-js/guide/getting-started) |
 [Playground](https://christophervr.github.io/vba-to-js/playground) | [API reference](https://christophervr.github.io/vba-to-js/api/)
 
 ## Install
@@ -18,7 +18,55 @@ npm install vba-to-js
 
 Node 22 or later, Bun and modern browsers. ESM, TypeScript types included.
 
-## 30-second example
+## Translate a module
+
+```ts
+import { translateModule } from 'vba-to-js/translate';
+
+const result = translateModule({
+	name: 'Pricing',
+	kind: 'standard',
+	source: [
+		'Option Explicit',
+		'',
+		"' The price after a discount, rounded to cents.",
+		'Public Function Discounted(ByVal price As Currency, ByVal pct As Double) As Currency',
+		'    Discounted = Round(price * (1 - pct / 100), 2)',
+		'End Function',
+		'',
+		'Public Sub Report()',
+		'    Dim p As Currency',
+		'    p = Discounted(80, 15)',
+		'    Debug.Print "Price: "; Format(p, "0.00")',
+		'End Sub',
+	].join('\r\n'),
+});
+
+console.log(result.fileName);
+console.log(result.code);
+console.log(`${result.diagnostics.length} diagnostics`);
+```
+
+It prints the TypeScript:
+
+```ts
+import { type Currency, type Double, asCurrency, Debug, Format, Round } from 'vba-to-js/helpers';
+
+// @vba Option Explicit
+
+// The price after a discount, rounded to cents.
+export function Discounted(price: Currency, pct: Double): Currency {
+	return asCurrency(Round(price * (1 - pct / 100), 2));
+}
+
+export function Report() {
+	let p: Currency = 0;
+	p = Discounted(80, 15);
+	Debug.Print('Price: ', Format(p, '0.00'));
+}
+```
+
+## Compile and run a macro
 
 ```ts
 import { compileProgram } from 'vba-to-js';
@@ -53,11 +101,12 @@ It prints `completed ["Fib(25) = 75025 "]`.
 
 ## What you get
 
-| Job                     | API                                          | What it is for                                                                                                        |
-| ----------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Translate to TypeScript | `vba-to-js/helpers` (translator being built) | Readable TypeScript that keeps the VBA names and types; it can carry the helpers it uses, so it runs with no package. |
-| Compile and run         | `compileProgram` (`vba-to-js/compile`)       | Runs a macro at once, several times faster than interpreting it on loops and recursion.                               |
-| See the generated code  | `compileToSource`                            | The JavaScript, diagnostics and procedure list, without running anything.                                             |
+| Job                     | API                                       | What it is for                                                                                                                  |
+| ----------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Translate to TypeScript | `translateModule` (`vba-to-js/translate`) | Readable TypeScript that keeps the VBA names, comments and types; it can carry the helpers it uses, so it runs with no package. |
+| Compile and run         | `compileProgram` (`vba-to-js/compile`)    | Runs a macro at once, several times faster than interpreting it on loops and recursion.                                         |
+| See the generated code  | `compileToSource`                         | The JavaScript, diagnostics and procedure list, without running anything.                                                       |
+| Back to VBA             | `reverseModule` (`vba-to-js/reverse`)     | Translated or hand-written TypeScript back to `.bas` and `.cls` modules, and a `vba-to-js` command for folders.                 |
 
 - **VBA's rules, checked against Excel.** vba-to-js is built on the same parser and VBA rules as
   [vba-interpreter](https://github.com/ChristopherVR/vba-interpreter), so both behave alike, and

@@ -3,8 +3,6 @@
 // it into TypeScript to read and keep, and the compiler into audited JavaScript that runs at
 // once. Plain HTML, so it reflows on a phone and follows the colour scheme.
 import { withBase } from 'vitepress';
-
-defineProps<{ translatorReady?: boolean }>();
 </script>
 
 <template>
@@ -27,7 +25,8 @@ defineProps<{ translatorReady?: boolean }>();
 				<ol>
 					<li class="flow-box">
 						<strong>TypeScript</strong>
-						<span>Readable code that keeps the VBA names and types</span>
+						<span>Readable code that keeps the VBA names, comments and types</span>
+						<a :href="withBase('/guide/translate')"><code>translateModule</code></a>
 					</li>
 					<li class="flow-box flow-out">
 						<strong>Plain TypeScript, no package</strong>
@@ -36,12 +35,10 @@ defineProps<{ translatorReady?: boolean }>();
 					</li>
 					<li class="flow-box">
 						<strong>Back to VBA</strong>
-						<span>The reverse direction, for a round trip</span>
+						<span>Translated or hand-written TypeScript, as .bas and .cls modules</span>
+						<a :href="withBase('/guide/reverse')"><code>reverseModule</code></a>
 					</li>
 				</ol>
-				<p v-if="!translatorReady" class="flow-note">
-					The translator is being built: today the helpers are published.
-				</p>
 			</section>
 			<section class="flow-lane">
 				<h4>Compile: run it</h4>
@@ -163,12 +160,6 @@ defineProps<{ translatorReady?: boolean }>();
 	top: -9px;
 	height: 8px;
 	border-left: 2px solid var(--vj-rule-strong);
-}
-.flow-note {
-	margin: 8px 0 0 !important;
-	color: var(--vj-ink-3);
-	font-size: 12.5px;
-	line-height: 1.5 !important;
 }
 @container (max-width: 620px) {
 	.flow-front {

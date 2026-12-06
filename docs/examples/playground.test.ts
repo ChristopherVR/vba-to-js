@@ -30,6 +30,14 @@ describe('playground', () => {
 			expect(analysis.javascript).toContain('function p_module1_main_sub');
 		});
 
+		it(`translates ${file} to TypeScript and back with no problems`, () => {
+			const { typescript, reversed } = analyze(source);
+			expect(typescript.problems).toEqual([]);
+			expect(typescript.code).toContain('export function Main()');
+			expect(reversed.problems).toEqual([]);
+			expect(reversed.code).toContain('Sub Main()');
+		});
+
 		for (const executor of ['compiled', 'interpreted'] as const) {
 			it(`runs ${file} ${executor} to its recorded output`, async () => {
 				const outcome = await runMacro(source, 'Main', executor);

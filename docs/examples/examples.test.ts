@@ -36,7 +36,8 @@ describe('documentation examples', () => {
 				lines.push(args.map(show).join(' '));
 			});
 			await import(pathToFileURL(join(here, file)).href);
-			expect(lines.join('\n')).toBe(
+			// VBA modules use CRLF line breaks; the output files are stored with LF.
+			expect(lines.join('\n').replace(/\r\n/g, '\n')).toBe(
 				expectedOutput(join(here, file.replace(/\.ts$/, '.output.txt'))),
 			);
 		});

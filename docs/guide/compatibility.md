@@ -20,6 +20,9 @@ suite's list (which may only shrink):
 
 <!--@include: ../_generated/known-failures.md-->
 
+The translator runs the same corpus through TypeScript; its list is on
+[How VBA becomes TypeScript](./translation#how-faithful-it-is).
+
 The corpus and how its expected values are captured are described on the
 [conformance page](https://christophervr.github.io/vba-interpreter/guide/conformance) of
 vba-interpreter, which shares it.

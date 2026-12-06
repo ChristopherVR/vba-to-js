@@ -15,6 +15,13 @@ export interface Problem {
 	readonly severity: 'error' | 'warning';
 }
 
+/** Code written from the source: its text and what did not translate exactly. */
+export interface Written {
+	readonly code: string;
+	readonly problems: readonly Problem[];
+	readonly ms: number;
+}
+
 /** What the page shows about the source before anything runs. */
 export interface Analysis {
 	readonly macros: readonly { readonly name: string; readonly canRun: boolean }[];
@@ -23,6 +30,10 @@ export interface Analysis {
 	/** The JavaScript `compileToSource` generates (line tracking on, as `compileProgram` runs it). */
 	readonly javascript: string;
 	readonly compileMs: number;
+	/** The TypeScript `translateModule` writes. */
+	readonly typescript: Written;
+	/** That TypeScript written back as VBA by `reverseModule`, with its highlighting. */
+	readonly reversed: Written & { readonly tokens: readonly Token[] };
 }
 
 /** How one executor's run ended, what it printed and what it cost. */

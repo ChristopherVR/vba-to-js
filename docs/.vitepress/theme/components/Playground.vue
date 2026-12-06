@@ -1,13 +1,14 @@
 <script setup lang="ts">
-// The playground: the visitor's module is compiled in a Worker, the generated JavaScript is shown
-// next to it, and Run and compare executes the macro compiled and then, as a benchmark,
-// interpreted, so the output and the timings can be compared. The engine (playground/engine.ts) is tested on every
-// sample; this component only shows what the Worker reports. The code lives in the link's hash.
+// The playground: the visitor's module is translated to TypeScript (and back to VBA) and compiled
+// to JavaScript in a Worker, with each shown next to it, and Run and compare executes the macro
+// compiled and then, as a benchmark, interpreted, so the output and the timings can be compared.
+// The engine (playground/engine.ts) is tested on every sample; this component only shows what
+// the Worker reports. The code lives in the link's hash.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { PlaygroundClient } from '../playground/client';
 import { highlightJs } from '../playground/js-highlight';
 import { PLAYGROUND_LIMITS } from '../playground/limits';
-import type { Analysis, Executor, Outcome } from '../playground/protocol';
+import type { Analysis, Executor, Outcome, Token } from '../playground/protocol';
 import { SAMPLES } from '../playground/samples';
 import { readShareHash, shareHash } from '../playground/share';
 
@@ -23,6 +24,13 @@ const results = ref<Partial<Record<Executor, Outcome>>>({});
 const copied = ref(false);
 const editor = ref<HTMLTextAreaElement | null>(null);
 const highlight = ref<HTMLElement | null>(null);
+/** What the right-hand pane shows. */
+const output = ref<'ts' | 'vba' | 'js'>('ts');
+const OUTPUTS = [
+	['ts', 'TypeScript'],
+	['vba', 'Back to VBA'],
+	['js', 'JavaScript'],
+] as const;
 
 let analyzeTimer: ReturnType<typeof setTimeout> | undefined;
 let latest = 0;
@@ -96,21 +104,44 @@ function loadFromHash(): boolean {
 const escapeHtml = (text: string) =>
 	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** The source coloured by vba-interpreter's highlighter, drawn under the textarea. */
-const highlighted = computed(() => {
-	const text = source.value;
+/** VBA as HTML, coloured with the tokens of vba-interpreter's highlighter. */
+function colourVba(text: string, tokens: readonly Token[]): string {
 	let html = '';
 	let at = 0;
-	for (const t of analysis.value?.tokens ?? []) {
+	for (const t of tokens) {
 		if (t.start < at || t.end > text.length) continue;
 		html += escapeHtml(text.slice(at, t.start));
 		html += `<span class="vba-${t.kind}">${escapeHtml(text.slice(t.start, t.end))}</span>`;
 		at = t.end;
 	}
-	return `${html}${escapeHtml(text.slice(at))}\n`;
-});
+	return `${html}${escapeHtml(text.slice(at))}`;
+}
 
-const javascript = computed(() => highlightJs(analysis.value?.javascript ?? ''));
+/** The source coloured by vba-interpreter's highlighter, drawn under the textarea. */
+const highlighted = computed(() => `${colourVba(source.value, analysis.value?.tokens ?? [])}\n`);
+
+/** The right-hand pane: its HTML, a line about it, and the problems found writing it. */
+const shown = computed(() => {
+	const a = analysis.value;
+	if (!a) return { html: '', meta: '', problems: [] };
+	if (output.value === 'ts')
+		return {
+			html: highlightJs(a.typescript.code),
+			meta: `translated in ${ms(a.typescript.ms)}`,
+			problems: a.typescript.problems,
+		};
+	if (output.value === 'vba')
+		return {
+			html: colourVba(a.reversed.code, a.reversed.tokens),
+			meta: `written back in ${ms(a.reversed.ms)}`,
+			problems: a.reversed.problems,
+		};
+	return {
+		html: highlightJs(a.javascript),
+		meta: `${a.javascript.length.toLocaleString('en-US')} chars, compiled in ${ms(a.compileMs)}`,
+		problems: [],
+	};
+});
 
 function syncScroll() {
 	if (editor.value && highlight.value) {
@@ -242,14 +273,26 @@ onBeforeUnmount(() => {
 				</ul>
 			</div>
 			<div class="pg-pane pg-pane-js">
-				<div class="pg-pane-title">
-					Generated JavaScript
-					<span v-if="analysis" class="pg-pane-meta">
-						{{ analysis.javascript.length.toLocaleString('en-US') }} characters, compiled in
-						{{ ms(analysis.compileMs) }}
+				<div class="pg-pane-title pg-pane-tabs">
+					<span role="group" aria-label="Output" class="pg-tabs">
+						<button
+							v-for="[key, label] in OUTPUTS"
+							:key="key"
+							type="button"
+							:aria-pressed="output === key"
+							@click="output = key"
+						>
+							{{ label }}
+						</button>
 					</span>
+					<span v-if="analysis" class="pg-pane-meta">{{ shown.meta }}</span>
 				</div>
-				<pre class="pg-js" v-html="javascript" />
+				<pre class="pg-js" :class="{ 'pg-vba': output === 'vba' }" v-html="shown.html" />
+				<ul v-if="shown.problems.length" class="pg-problems">
+					<li v-for="(p, i) in shown.problems" :key="i" :class="p.severity">
+						Line {{ p.line }}: {{ p.message }}
+					</li>
+				</ul>
 			</div>
 		</div>
 
@@ -372,7 +415,9 @@ onBeforeUnmount(() => {
 .pg-pane-title {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	justify-content: space-between;
+	min-height: 31px;
 	gap: 2px 10px;
 	padding: 4px 10px;
 	border-bottom: 1px solid var(--vj-rule);
@@ -380,6 +425,34 @@ onBeforeUnmount(() => {
 	color: var(--vj-ink-2);
 	font-size: 12.5px;
 	font-weight: 500;
+}
+.pg-pane-tabs {
+	align-items: center;
+	padding-top: 3px;
+	padding-bottom: 3px;
+}
+.pg-tabs {
+	display: inline-flex;
+	border: 1px solid var(--vj-rule-strong);
+	border-radius: 4px;
+	overflow: hidden;
+}
+.pg-tabs button {
+	padding: 1px 9px;
+	color: var(--vj-ink-2);
+	font-size: 12.5px;
+	cursor: pointer;
+}
+.pg-tabs button + button {
+	border-left: 1px solid var(--vj-rule-strong);
+}
+.pg-tabs button[aria-pressed='true'] {
+	background: var(--vj-accent);
+	color: var(--vj-on-accent);
+}
+.pg-tabs button:focus-visible {
+	outline: 2px solid var(--vj-accent);
+	outline-offset: -2px;
 }
 .pg-pane-meta {
 	color: var(--vj-ink-3);
@@ -439,6 +512,10 @@ onBeforeUnmount(() => {
 }
 .pg-js :deep(.js-comment) {
 	color: var(--vj-comment);
+}
+.pg-js.pg-vba {
+	font-size: 13px;
+	tab-size: 4;
 }
 .pg-problems {
 	margin: 0 !important;

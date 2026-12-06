@@ -1,0 +1,4 @@
+Account.ts 17 lines
+Module1.ts 14 lines
+Module1:6:26 warning semantics
+  code is a fixed-length string in VBA; it is a plain string in TypeScript (not padded or cut)

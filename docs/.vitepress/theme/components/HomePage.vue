@@ -1,12 +1,16 @@
 <script setup lang="ts">
-// The home page: the two jobs, shown with a real module next to the JavaScript the compiler
-// generates for it today (both from a tested example, built at site build time), then how the
-// pieces fit and where to go next.
+// The home page: the two jobs, shown with a real module next to the TypeScript the translator
+// writes and the JavaScript the compiler generates for it today (from a tested example, built at
+// site build time), then how the pieces fit and where to go next.
 import { withBase } from 'vitepress';
+import { ref } from 'vue';
 import { data as hero } from '../hero.data';
 import { shareHash } from '../playground/share';
 import { data as status } from '../status.data';
 import PipelineDiagram from './PipelineDiagram.vue';
+
+/** Which output the window shows: the translator's or the compiler's. */
+const view = ref<'ts' | 'js'>('ts');
 
 /** The playground, opened on this page's module. */
 const tryHero = withBase(`/playground${shareHash(hero.source, 'Main')}`);
@@ -20,8 +24,8 @@ const jobs = [
 			'Helpers for Len, Format, Err, Collection and the rest',
 			'Round trips checked on the parsed program',
 		],
-		link: '/api/helpers/',
-		more: 'The helpers (published; the translator is being built)',
+		link: '/guide/translate',
+		more: 'Translate a module',
 	},
 	{
 		title: 'Compile: run VBA fast',
@@ -43,19 +47,19 @@ const path = [
 		link: '/guide/introduction',
 	},
 	{
+		title: 'Translate to TypeScript',
+		text: 'Translate a module and read what did not translate exactly.',
+		link: '/guide/translate',
+	},
+	{
 		title: 'Compile and run a macro',
-		text: 'Install, compile a module, read the result.',
+		text: 'Compile a module, run a macro, read the result.',
 		link: '/guide/getting-started',
 	},
 	{
-		title: 'Sandbox and limits',
-		text: 'Why generated code cannot escape, and how runs are bounded.',
-		link: '/guide/sandbox',
-	},
-	{
-		title: 'Compiled or interpreted?',
-		text: 'When compiling pays off, measured.',
-		link: '/guide/choosing',
+		title: 'Try it in the browser',
+		text: 'Translate, compile and run your own VBA.',
+		link: '/playground',
 	},
 ];
 </script>
@@ -71,25 +75,34 @@ const path = [
 					your own objects. Translated code is plain TypeScript with no runtime dependency.
 				</p>
 				<div class="home-actions">
-					<a class="home-button primary" :href="withBase('/guide/getting-started')"
-						>Compile your first macro</a
-					>
+					<a class="home-button primary" :href="withBase('/guide/translate')">Translate a module</a>
+					<a class="home-button" :href="withBase('/guide/getting-started')">Compile a macro</a>
 					<a class="home-button" :href="tryHero">Try it in the browser</a>
 				</div>
 				<p class="home-install"><code>npm install vba-to-js</code></p>
 			</div>
 			<div class="home-window">
-				<figure class="cw" aria-label="A VBA function and the JavaScript the compiler generates">
+				<figure
+					class="cw"
+					aria-label="A VBA module, its TypeScript translation and the compiled JavaScript"
+				>
 					<div class="cw-title">
 						<span>Module1.bas</span>
-						<span class="cw-arrow" aria-hidden="true">compileProgram</span>
-						<span>JavaScript</span>
+						<span class="cw-tabs" role="group" aria-label="Output">
+							<button type="button" :aria-pressed="view === 'ts'" @click="view = 'ts'">
+								translateModule
+							</button>
+							<button type="button" :aria-pressed="view === 'js'" @click="view = 'js'">
+								compileProgram
+							</button>
+						</span>
+						<span>{{ view === 'ts' ? 'Module1.ts' : 'JavaScript' }}</span>
 					</div>
 					<div class="cw-panes">
 						<pre
 							class="cw-code"
 						><code><span v-for="(line, i) in hero.lines" :key="i" class="cw-line"><span v-for="(part, j) in line" :key="j" :class="`vba-${part.kind}`">{{ part.text }}</span></span></code></pre>
-						<div class="cw-js" v-html="hero.javascript" />
+						<div class="cw-js" v-html="view === 'ts' ? hero.typescript : hero.javascript" />
 					</div>
 					<div class="cw-pane-title">Immediate</div>
 					<pre
@@ -97,8 +110,14 @@ const path = [
 					><code><span v-for="(line, i) in hero.output" :key="i" class="cw-line">{{ line }}</span></code></pre>
 				</figure>
 				<p class="home-window-note">
-					A tested example. The JavaScript is what the compiler generates for <code>Fib</code> when
-					this site is built (line tracking off); <code>$g</code> is the run's step and depth guard.
+					<template v-if="view === 'ts'">
+						A tested example. The TypeScript is what the translator writes for this module when this
+						site is built.
+					</template>
+					<template v-else>
+						The JavaScript the compiler generates for <code>Fib</code> when this site is built (line
+						tracking off); <code>$g</code> is the run's step and depth guard.
+					</template>
 				</p>
 			</div>
 		</section>
@@ -223,7 +242,7 @@ const path = [
 	font-size: 0.9em;
 }
 
-/* The compile window: VBA on the left, the generated JavaScript on the right. */
+/* The window: VBA on the left, the translated TypeScript or the generated JavaScript on the right. */
 .cw {
 	margin: 0;
 	border: 1px solid var(--vj-rule-strong);
@@ -249,12 +268,29 @@ const path = [
 .cw-title > span:last-child {
 	text-align: right;
 }
-.cw-arrow {
-	padding: 1px 8px;
-	border: 1px solid rgba(255, 255, 255, 0.5);
-	border-radius: 10px;
+.cw-tabs {
+	display: inline-flex;
+	border: 1px solid rgba(255, 255, 255, 0.55);
+	border-radius: 11px;
+	overflow: hidden;
+}
+.cw-tabs button {
+	padding: 1px 9px;
+	color: #fff;
 	font-family: var(--vp-font-family-mono);
 	font-size: 11.5px;
+	cursor: pointer;
+}
+.cw-tabs button + button {
+	border-left: 1px solid rgba(255, 255, 255, 0.55);
+}
+.cw-tabs button[aria-pressed='true'] {
+	background: #fff;
+	color: var(--vj-titlebar);
+}
+.cw-tabs button:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: -3px;
 }
 .cw-panes {
 	display: grid;

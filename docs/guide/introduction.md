@@ -19,14 +19,16 @@ on what a macro means and how it behaves.
 
 VBA in, readable TypeScript out, keeping the VBA names and types. The parts of VBA that
 JavaScript does not have, such as `Format`, `Err`, ByRef arguments and arrays with any lower
-bound, come from a small helpers library (`vba-to-js/helpers`). The translated file can carry
-the helpers it uses, so it is plain TypeScript that runs in any JavaScript engine with no
-package. A reverse direction takes the TypeScript back to VBA.
+bound, come from a small helpers library (`vba-to-js/helpers`). The reverse translator takes
+the TypeScript, or hand-written TypeScript in a documented subset, back to VBA.
 
-::: info Being built
-The helpers are published and documented in the [API reference](/api/helpers/); the translator
-and the reverse translator are being finished. This guide gains their pages when they land.
-:::
+- **Readable.** Comments, names and the shape of each procedure are kept; plain JavaScript
+  operators are used wherever the types allow.
+- **Honest.** Every construct either translates or is reported with its VBA line and column.
+- **Checked.** The conformance corpus is translated, run and compared with Excel's output, and
+  translated back to VBA and compared with the original program.
+
+Start with [Translate to TypeScript](./translate).
 
 ## The compiler: run VBA fast
 

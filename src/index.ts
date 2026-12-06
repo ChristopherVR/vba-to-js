@@ -1,8 +1,9 @@
 /**
- * `import { compileProgram } from 'vba-to-js'`
+ * `import { compileProgram, translateModule, reverseModule } from 'vba-to-js'`
  *
- * The package root: re-exports the execution compiler (`vba-to-js/compile`). The translator's
- * helpers have their own subpath (`vba-to-js/helpers`).
+ * The package root: re-exports the compiler (`vba-to-js/compile`), the translator
+ * (`vba-to-js/translate`) and the reverse translator (`vba-to-js/reverse`). The helpers
+ * translated code imports have their own subpath (`vba-to-js/helpers`).
  *
  * @module vba-to-js
  */

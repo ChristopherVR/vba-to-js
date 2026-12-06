@@ -80,4 +80,46 @@ function writeGenerated() {
 			? `${note}None today: the compiler passes every case of the corpus.\n`
 			: `${note}${known.map((name) => `- \`${name}\``).join('\n')}\n`,
 	);
+	// The corpus cases whose translated TypeScript does not print what Excel printed, and why.
+	const translated = readJson('src/translate/semantic-known.json');
+	writeFileSync(
+		join(dir, 'translate-known.md'),
+		`${note}${table(['Case', 'What differs'], Object.entries(translated))}`,
+	);
+	// The round trip's two lists: modules that come back as a different program, and cases whose
+	// round-tripped VBA no longer behaves as Excel did.
+	const roundTrip = readJson('src/reverse/roundtrip-known.json');
+	const caseName = ([name, why]) => [name.replace(/\/Conformance$/, ''), why];
+	writeFileSync(
+		join(dir, 'roundtrip-different.md'),
+		`${note}${table(['Case', 'What comes back'], Object.entries(roundTrip.different).map(caseName))}`,
+	);
+	writeFileSync(
+		join(dir, 'roundtrip-behaviour.md'),
+		`${note}${table(['Case', 'What changes'], Object.entries(roundTrip.behaviour).map(caseName))}`,
+	);
+	// The command line's help text, as `vba-to-js help` prints it.
+	const args = readFileSync(join(root, 'src/cli/args.ts'), 'utf8');
+	const usage = /export const USAGE = `([^`]*)`/.exec(args);
+	if (!usage) throw new Error('src/cli/args.ts: the USAGE text is missing');
+	writeFileSync(join(dir, 'cli-usage.txt'), usage[1]);
+}
+
+/** Reads a JSON file of the repository. */
+function readJson(path) {
+	return JSON.parse(readFileSync(join(root, path), 'utf8'));
+}
+
+/** A Markdown table of [case, text] rows, the text escaped for a table cell. */
+function table(head, rows) {
+	// `<` and `{` would start HTML or a Vue interpolation in VitePress Markdown.
+	const cell = (text) =>
+		String(text)
+			.replace(/\|/g, '\\|')
+			.replace(/\r?\n/g, ' ')
+			.replace(/</g, '&lt;')
+			.replace(/\{/g, '&#123;');
+	const line = (cells) => `| ${cells.map(cell).join(' | ')} |`;
+	const body = rows.map(([name, text]) => line([`\`${name}\``, text]));
+	return `${[line(head), line(head.map(() => '---')), ...body].join('\n')}\n`;
 }

@@ -1,0 +1,4 @@
+Odd.ts:2:2 error subset
+  A ForInStatement has no VBA equivalent
+Odd.ts:5:16 error subset
+  A ArrowFunctionExpression has no VBA equivalent

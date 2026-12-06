@@ -2,7 +2,7 @@
 // - pages show code only through snippet imports of tested examples (no TypeScript or VBA code
 //   typed into a page, where it could silently go stale), and every import points at a file;
 // - every example is shown somewhere;
-// - the README's code blocks are copies of tested examples.
+// - the README's code blocks are whole examples, or part of what one prints.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,7 +45,9 @@ describe('documentation pages', () => {
 		});
 
 		it(`${name} imports only existing snippets`, () => {
-			for (const m of text.matchAll(/^<<< @\/(\S+?)(?:#\S+)?(?:\s|$)/gm)) {
+			for (const m of text.matchAll(/^<<< @\/(\S+?)(?:#\S+)?(?:\{[^}]*\})?(?:\s|$)/gm)) {
+				// _generated/ is written by the docs build (scripts/docs.mjs), which fails without it.
+				if (m[1]!.startsWith('_generated/')) continue;
 				expect(existsSync(join(docs, m[1]!)), m[1]).toBe(true);
 			}
 		});
@@ -76,11 +78,15 @@ describe('README', () => {
 	it('shows only tested examples', () => {
 		const blocks = [...readme.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((m) => m[1]!);
 		expect(blocks.length).toBeGreaterThan(0);
+		const files = readdirSync(join(docs, 'examples'));
+		const texts = (suffix: string): string[] =>
+			files.filter((f) => f.endsWith(suffix)).map((f) => read(join(docs, 'examples', f)));
+		const scripts = texts('.ts');
+		const outputs = texts('.output.txt');
 		for (const block of blocks) {
-			const source = readdirSync(join(docs, 'examples'))
-				.filter((f) => f.endsWith('.ts'))
-				.map((f) => read(join(docs, 'examples', f)));
-			expect(source, `README block is not a copy of an example:\n${block}`).toContain(block);
+			// A block is a whole example, or part of what one prints.
+			const tested = scripts.includes(block) || outputs.some((o) => o.includes(block));
+			expect(tested, `README block is not a copy of an example:\n${block}`).toBe(true);
 		}
 	});
 });

@@ -1,9 +1,9 @@
-// A small highlighter for the generated JavaScript the playground shows: comments, strings and
-// keywords, in the site's code colours. The generated code uses a narrow subset of JavaScript (the
-// sandbox audit enforces it), so this is enough, and it keeps Shiki out of the page.
+// A small highlighter for the code the playground writes (the compiler's JavaScript and the
+// translator's TypeScript): comments, strings and keywords, in the site's code colours. Both use
+// a narrow subset of the language, so this is enough, and it keeps Shiki out of the page.
 
 const PATTERN =
-	/(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|\b(function|async|await|const|let|return|if|else|while|for|of|break|continue|switch|case|default|try|catch|finally|throw|true|false|null|undefined)\b/g;
+	/(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|\b(function|async|await|const|let|return|if|else|while|for|of|in|do|break|continue|switch|case|default|try|catch|finally|throw|new|true|false|null|undefined|import|export|from|type|interface|enum|class|constructor|extends|implements|private|readonly|get|set|this|void)\b/g;
 
 const escapeHtml = (text: string): string =>
 	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

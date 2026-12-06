@@ -1,17 +1,59 @@
-// What the playground's Worker does with a visitor's module: compile it, list its macros, and
-// run a macro with the compiler or the interpreter. Plain TypeScript with no Worker API, so the
+// What the playground's Worker does with a visitor's module: compile it, translate it to
+// TypeScript and back, list its macros, and run a macro with the compiler or the interpreter. Plain TypeScript with no Worker API, so the
 // documentation tests run it directly, on every sample the playground offers.
 import { createInterpreter, type VbaProgram, type VbaProgramOptions } from 'vba-interpreter';
 import { tokenizeForHighlight } from 'vba-interpreter/lang';
-import { compileProgram, compileToSource } from 'vba-to-js';
+import { compileProgram, compileToSource } from 'vba-to-js/compile';
+import { reverseModule } from 'vba-to-js/reverse';
+import { translateModule, type Diagnostic } from 'vba-to-js/translate';
 import { PLAYGROUND_LIMITS } from './limits';
-import type { Analysis, Executor, Outcome } from './protocol';
+import type { Analysis, Executor, Outcome, Problem, Token } from './protocol';
 
 const modulesOf = (source: string): VbaProgramOptions['modules'] => [
 	{ name: 'Module1', kind: 'standard', source: source.replace(/\r?\n/g, '\r\n') },
 ];
 
-/** Compiles the source to JavaScript and lists its macros and problems, without running it. */
+const problemsOf = (diagnostics: readonly Diagnostic[]): Problem[] =>
+	diagnostics.map((d) => ({
+		line: d.span.start.line,
+		message: d.message,
+		severity: d.severity === 'error' ? 'error' : 'warning',
+	}));
+
+const tokensOf = (source: string): Token[] =>
+	tokenizeForHighlight(source).map((t) => ({
+		kind: t.kind,
+		start: t.span.start.offset,
+		end: t.span.end.offset,
+	}));
+
+/** Translates the module to TypeScript, then writes that TypeScript back as VBA. */
+function translateBothWays(source: string): Pick<Analysis, 'typescript' | 'reversed'> {
+	const t0 = performance.now();
+	const vba = source.replace(/\r?\n/g, '\r\n');
+	const ts = translateModule(
+		{ name: 'Module1', kind: 'standard', source: vba },
+		{ sourceMap: false },
+	);
+	const t1 = performance.now();
+	// LF line breaks, as the page's editor uses.
+	const back = reverseModule({ fileName: ts.fileName, source: ts.code }, { newline: '\n' });
+	const t2 = performance.now();
+	return {
+		typescript: { code: ts.code, problems: problemsOf(ts.diagnostics), ms: t1 - t0 },
+		reversed: {
+			code: back.code,
+			problems: problemsOf(back.diagnostics),
+			ms: t2 - t1,
+			tokens: tokensOf(back.code),
+		},
+	};
+}
+
+/**
+ * Compiles the source to JavaScript, translates it to TypeScript and back, and lists its macros
+ * and problems, without running it.
+ */
 export function analyze(source: string): Analysis {
 	const started = performance.now();
 	const compiled = compileToSource({ modules: modulesOf(source) });
@@ -25,13 +67,10 @@ export function analyze(source: string): Analysis {
 			message: d.message,
 			severity: d.severity === 'error' ? 'error' : 'warning',
 		})),
-		tokens: tokenizeForHighlight(source).map((t) => ({
-			kind: t.kind,
-			start: t.span.start.offset,
-			end: t.span.end.offset,
-		})),
+		tokens: tokensOf(source),
 		javascript: compiled.source,
 		compileMs,
+		...translateBothWays(source),
 	};
 }
 

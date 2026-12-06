@@ -1,10 +1,12 @@
 // Build-time data for the home page: a tested example module (docs/examples/vba/hero.bas, run by
 // the documentation tests with both executors), coloured by vba-interpreter's highlighter, the
-// JavaScript the compiler generates for its function today, and what the module prints.
+// TypeScript the translator writes for it and the JavaScript the compiler generates for its
+// function today, and what the module prints.
 import { readFileSync } from 'node:fs';
 import { codeToHtml } from 'shiki';
 import { tokenizeForHighlight } from 'vba-interpreter/lang';
 import { compileToSource } from '../../../src/compile/index';
+import { translateModule } from '../../../src/translate/index';
 import { vbeDark, vbeLight } from '../vbe-themes';
 
 /** A run of one line of source and how to colour it. */
@@ -16,6 +18,8 @@ export interface HeroSegment {
 export interface HeroData {
 	readonly source: string;
 	readonly lines: readonly (readonly HeroSegment[])[];
+	/** The translated module, as highlighted HTML (both colour schemes). */
+	readonly typescript: string;
 	/** The generated `Fib`, as highlighted HTML (both colour schemes). */
 	readonly javascript: string;
 	readonly output: readonly string[];
@@ -67,14 +71,19 @@ export default {
 		const source = example('hero.bas');
 		// The first line is the sample's title in the playground; the window shows the code.
 		const code = source.replace(/^'.*\n/, '');
+		const html = (text: string, lang: 'js' | 'ts') =>
+			codeToHtml(text, { lang, themes: { light: vbeLight, dark: vbeDark }, defaultColor: false });
+		const translated = translateModule(
+			{ name: 'Module1', kind: 'standard', source: code.replace(/\n/g, '\r\n') },
+			{ sourceMap: false },
+		);
+		if (translated.diagnostics.length > 0)
+			throw new Error('hero.data.ts: the example module does not translate cleanly');
 		return {
 			source,
 			lines: segment(code),
-			javascript: await codeToHtml(generatedFib(source), {
-				lang: 'js',
-				themes: { light: vbeLight, dark: vbeDark },
-				defaultColor: false,
-			}),
+			typescript: await html(translated.code.replace(/\r\n/g, '\n').trimEnd(), 'ts'),
+			javascript: await html(generatedFib(source), 'js'),
 			output: example('hero.output.txt').replace(/\n$/, '').split('\n'),
 		};
 	},

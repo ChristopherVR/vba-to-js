@@ -1,0 +1,24 @@
+import { type Long } from 'vba-to-js/helpers';
+
+// @vba Attribute VB_Name = "Loops"
+// @vba Option Explicit
+
+export function SumTo(n: Long): Long {
+	let result: Long = 0;
+	let i: Long = 0;
+	for (i = 1; i <= n; i++) {
+		result = result + i;
+	}
+	return result;
+}
+
+Attribute VB_Name = "Loops"
+Option Explicit
+
+Public Function SumTo(ByVal n As Long) As Long
+    Dim i As Long
+    For i = 1 To n
+        SumTo = SumTo + i
+    Next
+End Function
+

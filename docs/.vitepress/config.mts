@@ -46,8 +46,18 @@ const guide: DefaultTheme.SidebarItem[] = [
 		text: 'Start here',
 		items: [
 			{ text: 'What it is', link: '/guide/introduction' },
+			{ text: 'Translate to TypeScript', link: '/guide/translate' },
 			{ text: 'Compile and run a macro', link: '/guide/getting-started' },
 			{ text: 'Try it in the browser', link: '/playground' },
+		],
+	},
+	{
+		text: 'The translator',
+		items: [
+			{ text: 'How VBA becomes TypeScript', link: '/guide/translation' },
+			{ text: 'The helpers', link: '/guide/helpers' },
+			{ text: 'Back to VBA', link: '/guide/reverse' },
+			{ text: 'The command line', link: '/guide/cli' },
 		],
 	},
 	{

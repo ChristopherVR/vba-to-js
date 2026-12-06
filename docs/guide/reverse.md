@@ -1,0 +1,90 @@
+---
+title: Back to VBA
+description: Turn translated or hand-written TypeScript back into VBA modules, what TypeScript the reverse translator reads, and how faithful the round trip is.
+---
+
+# Back to VBA
+
+The reverse translator writes TypeScript back as VBA modules, in the format the VBA editor
+imports (`Attribute VB_Name` first, `.bas` for a module, `.cls` for a class). It reads two kinds of
+TypeScript: what the [translator](./translate) wrote, and hand-written TypeScript inside a
+documented subset. So a team can move a macro to TypeScript, keep working on it there, and still
+hand a VBA module to the people who need one.
+
+## Write TypeScript back as VBA
+
+<<< @/examples/reverse-module.ts
+
+<<< @/examples/reverse-module.output.txt [output]
+
+The types come from the declarations: `Long` and `Double` are the helpers' type aliases, a
+parameter typed `Ref<T>` becomes `ByRef` and any other becomes `ByVal`, a `for` loop over a
+counter becomes `For ... Next`, and `return` in a function becomes an assignment to the
+function's name. The module is named after the file, or after an `Attribute VB_Name` pragma.
+
+`reverseModules(inputs, options)` takes several files at once. The options are `helpersModule`
+(the specifier translated code imports the helpers from, `vba-to-js/helpers` by default),
+`indent` (four spaces, as the VBA editor uses) and `newline` (`\r\n`, as VBA exports modules).
+
+## The TypeScript it reads
+
+Inside the subset are:
+
+- functions, with typed parameters (`Ref<T>` for ByRef) and a return type, and `void` for a Sub;
+- `let` and `const` with a type, including the helpers' types (`Long`, `Currency`, `Variant`);
+- `if`, `switch` without fall-through, `for` over a counter, `while`, `do ... while`, `for ... of`
+  over a collection or array, `break` out of a loop;
+- enums, interfaces with only fields (a VBA `Type`), and classes with fields, a constructor,
+  getters, setters and methods;
+- calls of the helpers, which become VBA's library calls (`Format`, `UCase`, `Err.Raise`);
+- `throw new Error(message)`, which becomes `Err.Raise`;
+- `// @vba` comments, which carry lines with no TypeScript form (`Option Explicit`, an
+  `On Error` statement, a label) through the translation and back.
+
+Anything else is reported as a `subset` error with the TypeScript line and column, and the rest
+of the module is still written:
+
+<<< @/examples/reverse-outside.ts
+
+<<< @/examples/reverse-outside.output.txt [output]
+
+A hand-written class, and the VBA class module it becomes:
+
+::: code-group
+
+<<< @/../src/reverse/__golden__/Account.ts.txt{ts} [Account.ts]
+
+<<< @/../src/reverse/__golden__/Account.cls.txt{vb} [Account.cls]
+
+:::
+
+## The round trip
+
+VBA translated to TypeScript and back comes back as the same program. The text can differ in
+ways VBA does not care about, such as `Next i` written as `Next`:
+
+<<< @/examples/round-trip.ts
+
+<<< @/examples/round-trip.output.txt [output]
+
+The test suite checks this on every module of the conformance corpus, comparing the parsed
+programs rather than the text. A module comes back
+
+- **exact**: the same tokens and comments, apart from keyword case, spacing and blank lines;
+- **equivalent**: the same program once forms VBA treats alike are normalised (`Dim a, b` and two
+  `Dim` statements, `x.Item(k)` and `x(k)`, a one-line and a block `If`);
+- **different**: anything else.
+
+These modules come back different today, with what changes; the list comes from the suite,
+which may only shrink it:
+
+<!--@include: ../_generated/roundtrip-different.md-->
+
+And these cases come back as VBA that no longer prints what Excel printed:
+
+<!--@include: ../_generated/roundtrip-behaviour.md-->
+
+Use `naming: 'keep'` (the default) when you translate code you mean to bring back: camel-cased
+names are not changed back.
+
+Next: [the command line](./cli).

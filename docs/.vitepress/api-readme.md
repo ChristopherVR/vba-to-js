@@ -4,6 +4,6 @@ Generated from the TSDoc comments of the source: one section for each subpath th
 exports (pick one in the sidebar). The [guide](/guide/introduction) explains how the pieces are
 used together, with tested examples.
 
-Types such as `VbaProgramOptions`, `VbaProgram`, `VbaRunResult` and the host object protocol
-come from `vba-interpreter`; see the
-[vba-interpreter API reference](https://christophervr.github.io/vba-interpreter/api/).
+The compiler's program types (`VbaProgramOptions`, `VbaProgram`, `VbaRunResult`) and the host
+object protocol are shared with vba-interpreter and documented in its
+[API reference](https://christophervr.github.io/vba-interpreter/api/).
