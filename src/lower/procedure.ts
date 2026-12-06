@@ -2,7 +2,18 @@
 // locals and local constants; a prologue that fills omitted Optional parameters and initialises
 // the frame; the body through the structured or the flat sink; then the execution limits.
 import type { BoundProcedure, ParamSymbol } from 'vba-interpreter/semantic';
-import { assign, bin, constStmt, exprStmt, ifStmt, letStmt, lit, returnStmt, rt, rtCall } from '../ir/build';
+import {
+	assign,
+	bin,
+	constStmt,
+	exprStmt,
+	ifStmt,
+	letStmt,
+	lit,
+	returnStmt,
+	rt,
+	rtCall,
+} from '../ir/build';
 import type { JsExpr, JsFunction, JsId, JsStmt } from '../ir/nodes';
 import { ME, ProcContext, type ProgramContext } from './context';
 import { ControlFlowLowerer } from './flow/dispatch';
@@ -97,7 +108,8 @@ export class ProcedureCompiler {
 		const sigs = this.program.sigs;
 		const repr = sigs.repr(p);
 		let value: JsExpr;
-		if (p.defaultValue) value = L.stored(p.defaultValue, repr.kind === 'array' ? { kind: 'value', vt: 12 } : repr);
+		if (p.defaultValue)
+			value = L.stored(p.defaultValue, repr.kind === 'array' ? { kind: 'value', vt: 12 } : repr);
 		else if (p.type.kind === 'variant') value = rt('MISSING');
 		else value = new InitialValues(L).of(p.type, null);
 		if (sigs.byRef(p)) value = rtCall('tmp', L.coerce.toValue({ expr: value, repr, type: p.type }));

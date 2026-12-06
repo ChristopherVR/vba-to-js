@@ -62,7 +62,8 @@ export class Compiler {
 		};
 		const ordered = new ConstOrder(bound).order();
 		for (const [c, m] of ordered) guard(m, () => out.consts.push(this.constant(program, m, c)));
-		for (const [u, m] of new UdtOrder(bound).order()) guard(m, () => out.types.push(this.udt(program, m, u)));
+		for (const [u, m] of new UdtOrder(bound).order())
+			guard(m, () => out.types.push(this.udt(program, m, u)));
 		for (const m of bound.modules) guard(m, () => modules.emit(m, out));
 		const body = [
 			constStmt(GUARD, rt('guard')),
@@ -77,13 +78,18 @@ export class Compiler {
 		return { program: { body }, lines: program.lines, diagnostics };
 	}
 
-	private constant(program: ProgramContext, m: BoundModule, c: ConstLike): ReturnType<typeof constStmt> {
+	private constant(
+		program: ProgramContext,
+		m: BoundModule,
+		c: ConstLike,
+	): ReturnType<typeof constStmt> {
 		const L = new Lowering(new ProcContext(program, m, null));
 		const id = program.consts.get(c) as JsId;
 		if (c.kind === 'enumMember') {
 			let value: JsExpr;
 			if (c.value) value = L.raw(c.value, 3);
-			else if (c.previous) value = rtCall('ckLng', bin('+', program.consts.get(c.previous) as JsId, lit(1)));
+			else if (c.previous)
+				value = rtCall('ckLng', bin('+', program.consts.get(c.previous) as JsId, lit(1)));
 			else value = lit(0);
 			program.constReprs.set(c, { kind: 'raw', vt: 3 });
 			return constStmt(id, value);
@@ -101,8 +107,12 @@ export class Compiler {
 		for (const f of u.fields) {
 			const element = f.type.kind === 'array' ? f.type.element : f.type;
 			const isArray = f.bounds !== null || f.type.kind === 'array';
-			const nested = element.kind === 'udt' && !isArray ? (program.udts.get(element.udt) as JsId) : lit(null);
-			const fixed = element.kind === 'scalar' && element.fixedLength ? L.raw(element.fixedLength, 3) : lit(null);
+			const nested =
+				element.kind === 'udt' && !isArray ? (program.udts.get(element.udt) as JsId) : lit(null);
+			const fixed =
+				element.kind === 'scalar' && element.fixedLength
+					? L.raw(element.fixedLength, 3)
+					: lit(null);
 			const factory = isArray ? arrow([], init.array(element, f.bounds)) : lit(null);
 			flat.push(lit(f.name), lit(isArray ? 8192 : storageVtOf(element)), fixed, nested, factory);
 		}

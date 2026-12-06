@@ -118,29 +118,50 @@ export class ProgramRegistry {
 		};
 		const valueOf = (x: LateArg | undefined): Value =>
 			x === undefined ? EMPTY : isRef(x) ? x.get() : x;
-		cls.add(name, 'get', (args, self) => {
-			const v = read(self);
-			if (args.length === 0) return v;
-			// `obj.Items(1)`: an element of an array field, or the default member of an object field.
-			if (v.vt === 9 && v.v) return v.v.get('', args.map(valueOf));
-			if (v.vt !== 8192) throw new VbaRuntimeError(450);
-			return v.v.get(args.map((x) => a.index(valueOf(x))));
-		}, [], true);
-		cls.add(name, 'let', (args, self) => {
-			const value = valueOf(args[args.length - 1]);
-			if (args.length > 1) {
+		cls.add(
+			name,
+			'get',
+			(args, self) => {
 				const v = read(self);
+				if (args.length === 0) return v;
+				// `obj.Items(1)`: an element of an array field, or the default member of an object field.
+				if (v.vt === 9 && v.v) return v.v.get('', args.map(valueOf));
 				if (v.vt !== 8192) throw new VbaRuntimeError(450);
-				v.v.set(args.slice(0, -1).map((x) => a.index(valueOf(x))), value);
-			} else write(self, value);
-			return EMPTY;
-		}, [], true);
-		cls.add(name, 'set', (args, self) => {
-			const value = valueOf(args[args.length - 1]);
-			if (value.vt !== 9) throw new VbaRuntimeError(424);
-			write(self, value);
-			return EMPTY;
-		}, [], true);
+				return v.v.get(args.map((x) => a.index(valueOf(x))));
+			},
+			[],
+			true,
+		);
+		cls.add(
+			name,
+			'let',
+			(args, self) => {
+				const value = valueOf(args[args.length - 1]);
+				if (args.length > 1) {
+					const v = read(self);
+					if (v.vt !== 8192) throw new VbaRuntimeError(450);
+					v.v.set(
+						args.slice(0, -1).map((x) => a.index(valueOf(x))),
+						value,
+					);
+				} else write(self, value);
+				return EMPTY;
+			},
+			[],
+			true,
+		);
+		cls.add(
+			name,
+			'set',
+			(args, self) => {
+				const value = valueOf(args[args.length - 1]);
+				if (value.vt !== 9) throw new VbaRuntimeError(424);
+				write(self, value);
+				return EMPTY;
+			},
+			[],
+			true,
+		);
 	};
 
 	/** `New Class`. */

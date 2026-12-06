@@ -56,4 +56,5 @@ export function boundaryReprOf(t: StaticType): Repr {
 
 export const isRaw = (r: Repr): r is Extract<Repr, { kind: 'raw' }> => r.kind === 'raw';
 export const isIntRaw = (r: Repr): boolean => r.kind === 'raw' && (r.vt === 2 || r.vt === 3);
-export const isNumRaw = (r: Repr): boolean => r.kind === 'raw' && (r.vt === 2 || r.vt === 3 || r.vt === 5);
+export const isNumRaw = (r: Repr): boolean =>
+	r.kind === 'raw' && (r.vt === 2 || r.vt === 3 || r.vt === 5);
