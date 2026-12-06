@@ -16,6 +16,9 @@ import type { ExpressionTranslator } from './expressions';
 import { LibraryCalls } from './library-calls';
 import { accessorForm, canonicalErr, isHostType } from './members';
 
+/** Why a member of a qualifier that is not an object (`Debug.Foo(1)`) is reported. */
+const NO_OBJECT = 'has no object to look the member up on';
+
 export class CallTranslator {
 	readonly args: ArgumentTranslator;
 	readonly libraries: LibraryCalls;
@@ -139,10 +142,11 @@ export class CallTranslator {
 		const object = this.objectOf(e);
 		const b = this.ctx.bound.binding(e);
 		if (e.kind === 'DictionaryAccess') {
-			if (!object) return this.x.notValue(e);
+			if (!object) return this.x.notValue(e, NO_OBJECT);
 			return call(this.x.helper('vbIndex'), [object, str(e.key.name)]);
 		}
-		if (!b) return object ? this.objectMember(object, e.member.name) : this.x.notValue(e);
+		if (!b)
+			return object ? this.objectMember(object, e.member.name) : this.x.notValue(e, NO_OBJECT);
 		switch (b.kind) {
 			case 'procedure':
 				return this.invoke(b.group, 'get', this.receiver(b.group, b.receiver, object), []);
@@ -153,7 +157,7 @@ export class CallTranslator {
 			case 'libraryFunction':
 				return this.libraries.value(b.entry.name, e);
 			case 'member':
-				if (!object) return this.x.notValue(e);
+				if (!object) return this.x.notValue(e, NO_OBJECT);
 				return this.objectMember(object, this.ctx.facts.memberName(b.name));
 			case 'variable':
 				if (b.symbol.scope === 'instance' && object) {
@@ -205,7 +209,7 @@ export class CallTranslator {
 			case 'member': {
 				const target = e.target;
 				const object = target.kind === 'MemberAccess' ? this.objectOf(target) : null;
-				return object ? this.lateCall(object, inv.name, e) : this.x.notValue(e);
+				return object ? this.lateCall(object, inv.name, e) : this.x.notValue(e, NO_OBJECT);
 			}
 			default:
 				return this.dynamicIndex(e);
@@ -232,7 +236,7 @@ export class CallTranslator {
 		const b = this.ctx.bound.binding(e.target);
 		if (b?.kind === 'member' && e.target.kind === 'MemberAccess') {
 			const object = this.objectOf(e.target);
-			return object ? this.lateCall(object, b.name, e) : this.x.notValue(e);
+			return object ? this.lateCall(object, b.name, e) : this.x.notValue(e, NO_OBJECT);
 		}
 		if (b && ['hostGlobal', 'dynamic', 'documentObject'].includes(b.kind)) {
 			if (b.kind !== 'dynamic' || !b.fallback?.usage.written)

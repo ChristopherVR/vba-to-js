@@ -24,7 +24,7 @@ describe('names that have no value', () => {
 		['v = Debug.Foo', 'Debug.Foo cannot be read as a value'],
 		['Debug.Foo', 'Debug.Foo is not a procedure that can be called'],
 		['Debug.Foo = 1', 'Debug.Foo cannot be read as a value'],
-		['v = Debug.Foo(1)', 'cannot be read as a value'],
+		['v = Debug.Foo(1)', 'Debug.Foo(1) '],
 		['v = Debug', 'Debug is not a value'],
 	])('%s is reported, not written as undefined.Foo', (line, message) => {
 		const r = one(line);
