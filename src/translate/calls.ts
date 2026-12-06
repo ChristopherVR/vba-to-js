@@ -139,20 +139,22 @@ export class CallTranslator {
 		const object = this.objectOf(e);
 		const b = this.ctx.bound.binding(e);
 		if (e.kind === 'DictionaryAccess') {
-			return call(this.x.helper('vbIndex'), [object ?? id('undefined'), str(e.key.name)]);
+			if (!object) return this.x.notValue(e);
+			return call(this.x.helper('vbIndex'), [object, str(e.key.name)]);
 		}
-		if (!b) return this.objectMember(object ?? id('undefined'), e.member.name);
+		if (!b) return object ? this.objectMember(object, e.member.name) : this.x.notValue(e);
 		switch (b.kind) {
 			case 'procedure':
 				return this.invoke(b.group, 'get', this.receiver(b.group, b.receiver, object), []);
 			case 'udtField':
 				return this.objectMember(object as Expr, b.field.name, true);
 			case 'errMember':
-				return member(this.x.helper('Err'), canonicalErr(b.name));
+				return this.objectMember(this.x.helper('Err'), canonicalErr(b.name));
 			case 'libraryFunction':
 				return this.libraries.value(b.entry.name, e);
 			case 'member':
-				return this.objectMember(object ?? id('undefined'), this.ctx.facts.memberName(b.name));
+				if (!object) return this.x.notValue(e);
+				return this.objectMember(object, this.ctx.facts.memberName(b.name));
 			case 'variable':
 				if (b.symbol.scope === 'instance' && object) {
 					return this.objectMember(object, this.ctx.valueName(b.symbol.name), true);
@@ -203,7 +205,7 @@ export class CallTranslator {
 			case 'member': {
 				const target = e.target;
 				const object = target.kind === 'MemberAccess' ? this.objectOf(target) : null;
-				return this.lateCall(object ?? id('undefined'), inv.name, e);
+				return object ? this.lateCall(object, inv.name, e) : this.x.notValue(e);
 			}
 			default:
 				return this.dynamicIndex(e);
@@ -229,7 +231,8 @@ export class CallTranslator {
 		// A member of a host object called with arguments: `host.Range('A1')`.
 		const b = this.ctx.bound.binding(e.target);
 		if (b?.kind === 'member' && e.target.kind === 'MemberAccess') {
-			return this.lateCall(this.objectOf(e.target) ?? id('undefined'), b.name, e);
+			const object = this.objectOf(e.target);
+			return object ? this.lateCall(object, b.name, e) : this.x.notValue(e);
 		}
 		if (b && ['hostGlobal', 'dynamic', 'documentObject'].includes(b.kind)) {
 			if (b.kind !== 'dynamic' || !b.fallback?.usage.written)

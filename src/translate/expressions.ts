@@ -180,6 +180,8 @@ export class ExpressionTranslator {
 			case 'libraryConstant':
 				return this.helper(b.entry.name);
 			case 'libraryObject':
+				// `Err` is an object VBA code can hold; `Debug` is not a value at all.
+				if (b.entry.name === 'Debug') return this.notValue(e, 'is not a value');
 				return this.helper(b.entry.name === 'VBA' ? 'Err' : b.entry.name);
 			case 'module':
 				return this.ctx.imports.namespace(b.module.name);
@@ -202,9 +204,24 @@ export class ExpressionTranslator {
 				return this.calls.callName(e, b);
 			case 'unresolved':
 				return id(this.ctx.valueName(b.name));
+			case 'member':
+			case 'udtField':
+			case 'errMember':
+				if (e.kind === 'MemberAccess' || e.kind === 'DictionaryAccess') return this.calls.member(e);
+				return this.notValue(e);
 			default:
-				return this.calls.member(e as Parameters<CallTranslator['member']>[0]);
+				return this.notValue(e);
 		}
+	}
+
+	/**
+	 * A name that has no value (`Debug.Print` read as one, `Debug.Foo`): a diagnostic, and a
+	 * `notTranslated(...)` call that raises error 445 when it runs.
+	 */
+	notValue(e: Expression, why = 'cannot be read as a value'): Expr {
+		const text = this.sourceText(e);
+		this.ctx.bag.error('unsupported', `${text} ${why}`, e.span);
+		return call(this.helper('notTranslated'), [str(text)]);
 	}
 
 	private enumOwner(vbaName: string, module: string): Expr {

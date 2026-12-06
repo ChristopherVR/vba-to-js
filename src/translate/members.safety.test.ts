@@ -43,6 +43,9 @@ const POSITIONS: readonly ((m: string) => string)[] = [
 		`With Application\r\n        v = .${m}\r\n        .${m} "x"\r\n        .${m} = 2\r\n    End With`,
 	(m) => `Debug.Print ${m}`,
 	(m) => `Debug.Print TypeName(${m})`,
+	(m) => `v = Err.${m}`,
+	(m) => `Err.${m} 1`,
+	(m) => `v = Err.${m}(1)`,
 ];
 
 /** The spellings tried for each name: as JavaScript spells it, lower and upper case. */

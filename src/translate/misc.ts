@@ -11,6 +11,7 @@ import { call, id, member, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
 import { declareVariable } from './locals';
+import { canonicalErr } from './members';
 
 /** The parameters of `Collection.Add`, for named arguments. */
 const COLLECTION_ADD = ['item', 'key', 'before', 'after'];
@@ -59,10 +60,15 @@ export class MiscTranslator {
 		}
 		if (callee.kind === 'MemberAccess') {
 			const b = this.ctx.bound.binding(callee);
-			const object = calls.objectOf(callee) ?? id('undefined');
+			if (b?.kind === 'errMember') {
+				const err = this.x.helper('Err');
+				return calls.objectCall(err, canonicalErr(b.name), calls.args.written(s.args));
+			}
+			// `Debug.Foo`, `Module1.Missing`: the qualifier is not an object.
+			const object = calls.objectOf(callee);
+			if (!object) return this.x.notValue(callee, 'is not a procedure that can be called');
 			const name = b?.kind === 'member' ? b.name : callee.member.name;
 			if (s.args.some((a) => a.name !== null)) return this.namedMemberCall(s, object, name);
-			if (b?.kind === 'errMember') return call(calls.member(callee), calls.args.written(s.args));
 			return calls.objectCall(object, name, calls.args.written(s.args));
 		}
 		const target = this.x.expr(callee);

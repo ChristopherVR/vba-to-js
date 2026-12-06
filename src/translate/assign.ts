@@ -180,13 +180,16 @@ export class AssignTranslator {
 
 /**
  * `target = value`, or `vbSetMember(obj, 'name', value)` when the target is a member read through
- * `vbMember` (a name of JavaScript's own machinery), which cannot be assigned to.
+ * `vbMember` (a name of JavaScript's own machinery), which cannot be assigned to. A target already
+ * reported as untranslatable stays the `notTranslated(...)` call it became.
  */
 function store(target: Expr, value: Expr, x: { helper(name: string): Expr }): Expr {
-	const guarded =
-		target.kind === 'call' &&
-		target.callee.kind === 'id' &&
-		/^(?:vba_)?vbMember$/.test(target.callee.name) &&
-		target.args.length === 2;
-	return guarded ? call(x.helper('vbSetMember'), [...target.args, value]) : assign(target, value);
+	if (target.kind !== 'call' || target.callee.kind !== 'id') return assign(target, value);
+	const helper = /^(?:vba\d*_)?(vbMember|notTranslated)$/.exec(target.callee.name)?.[1];
+	if (helper === 'vbMember' && target.args.length === 2) {
+		return call(x.helper('vbSetMember'), [...target.args, value]);
+	}
+	// A target that has no value (`Debug.Foo = 1`), already reported: raises error 445 when run.
+	if (helper === 'notTranslated') return target;
+	return assign(target, value);
 }

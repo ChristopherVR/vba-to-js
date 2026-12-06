@@ -147,12 +147,25 @@ What the translator guarantees is that text from the VBA source cannot become co
   `With` block, an assignment, an undeclared name read from the host object), in any case on a
   host or late-bound object, spelled exactly on a member the project declares. The helpers answer
   only for a member the object or its class defines: they stop before `Object.prototype` and
-  `Function.prototype`, never return the link a class's prototype keeps to the class, read
-  `__proto__` only as a field of the object itself, look nothing up on a function, and never
-  return `Function`, `AsyncFunction`, the generator constructors, `eval`, `Object`, `Reflect` or
-  the functions of `Object.prototype` and `call`/`apply`/`bind`, wherever they find them (error
-  438). The printer refuses a member of that list written bare, so a path the translator missed
-  fails loudly instead of printing.
+  `Function.prototype` of any realm (an iframe's or a `vm` context's objects too, told by shape
+  rather than identity), take such a name only from the object itself or from the prototype of a
+  class written in script (never `Array.prototype`, the iterator prototypes or a native
+  prototype), never return the link a class's prototype keeps to the class or an accessor
+  `constructor`, read `__proto__` only as a field of the object itself, look nothing up on a
+  function, and never return `Function`, `AsyncFunction`, the generator constructors, `eval`,
+  `Object`, `Reflect` or the functions of `Object.prototype` and `call`/`apply`/`bind`, of this
+  realm or another, wherever they find them (error 438). Among names that differ only in case the
+  exact spelling is tried first, so a class's `Property Get Constructor` is found before the
+  class link, and a method read without parentheses is called, as VBA does. The printer refuses
+  a member of that list written bare, so a path the translator missed fails loudly instead of
+  printing;
+- the guard covers lookups, not the values the host chooses to give: a host object whose property,
+  getter or `Proxy` returns `Function` (or an object that reaches it) hands that value to the
+  macro, under any member name. Give translated code only host objects whose members return
+  what VBA code may hold;
+- a name that has no value (`Debug` read as one, `Debug.Foo`, a member of a module that has
+  none) is reported, never written as `undefined.Foo`, and the translator never throws on
+  source it cannot read: what it cannot translate becomes a diagnostic with its span.
 
 The reverse applies the same rule to VBA: names are bracketed when VBA would read them as a
 keyword (`[End]`, `[Rem]`) or they hold other characters, characters a bracket cannot hold (`]`,
