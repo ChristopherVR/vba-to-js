@@ -1,0 +1,173 @@
+// Class modules and document modules at run time. A compiled class is a `CompiledClass` holding a
+// member table (lower-cased names, never plain-object lookups, so `constructor` or `__proto__`
+// are just unknown members); each instance is a `ClassInstance` implementing the host object
+// protocol, so host code, CallByName and late-bound generated code all reach it the same way.
+// A document module is a single instance whose unknown members fall through to its host object.
+import {
+	EventHub,
+	placeArgs,
+	VbaRuntimeError,
+	type EventSink,
+	type MaybePromise,
+	type NamedArgs,
+	type Value,
+	type VbaObject,
+	type VObj,
+} from 'vba-interpreter/runtime';
+import type { LateProc } from './adapt';
+import { isP } from './objects';
+
+/** One public member of a class: up to one procedure per access kind. */
+export interface ClassMember {
+	get?: LateProc;
+	let?: LateProc;
+	set?: LateProc;
+	/** A Sub or Function called as a method. */
+	call?: LateProc;
+	/** Parameter names, to place named arguments. */
+	params?: readonly string[];
+}
+
+export interface ClassOptions {
+	readonly name: string;
+	/** Fills a new instance's fields (module-level variables of the class). */
+	readonly init: (self: ClassInstance) => void;
+	/** The member `VB_UserMemId = 0` names, if any. */
+	readonly defaultMember?: string;
+	/** The member `VB_UserMemId = -4` names (For Each support), if any. */
+	readonly newEnum?: string;
+	/** Interfaces the class `Implements`, for `IFace_Member` fallback. */
+	readonly implementsList?: readonly string[];
+}
+
+export class CompiledClass {
+	readonly members = new Map<string, ClassMember>();
+	/** Private procedures reachable only as `Interface_Member` implementations. */
+	readonly interfaceMembers = new Map<string, ClassMember>();
+	/** `Class_Initialize`, if declared (may be asynchronous). */
+	initialize: LateProc | undefined;
+
+	constructor(readonly options: ClassOptions) {}
+
+	/** Adds a member accessor; `kind` is the procedure kind it implements. */
+	add(
+		name: string,
+		kind: keyof Omit<ClassMember, 'params'>,
+		proc: LateProc,
+		params: readonly string[],
+		isPublic: boolean,
+	): void {
+		const table = isPublic ? this.members : this.interfaceMembers;
+		const key = name.toLowerCase();
+		const m = table.get(key) ?? {};
+		m[kind] = proc;
+		if (!m.params || params.length > m.params.length) m.params = params;
+		table.set(key, m);
+	}
+
+	lookup(name: string): ClassMember | undefined {
+		const key = (name === '' ? (this.options.defaultMember ?? '') : name).toLowerCase();
+		if (key === '') return undefined;
+		const own = this.members.get(key);
+		if (own) return own;
+		for (const iface of this.options.implementsList ?? []) {
+			const m = this.interfaceMembers.get(`${iface.toLowerCase()}_${key}`);
+			if (m) return m;
+		}
+		return undefined;
+	}
+
+	/** `New Class`: fields, then Class_Initialize. */
+	create(): MaybePromise<VObj> {
+		const inst = new ClassInstance(this, undefined);
+		this.options.init(inst);
+		const obj: VObj = { vt: 9, v: inst };
+		const init = this.initialize;
+		if (!init) return obj;
+		const r = init([], inst);
+		return isP(r) ? r.then(() => obj) : obj;
+	}
+}
+
+export class ClassInstance implements VbaObject {
+	/** Fields by mangled name; a null prototype, so no inherited keys exist. */
+	readonly f: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+	readonly events = new EventHub();
+
+	constructor(
+		readonly cls: CompiledClass,
+		/** The host object a document module extends. */
+		readonly host: VbaObject | undefined,
+	) {}
+
+	typeName(): string {
+		return this.host ? this.host.typeName() : this.cls.options.name;
+	}
+
+	get(name: string, args: readonly Value[], named?: NamedArgs): MaybePromise<Value> {
+		const m = this.cls.lookup(name);
+		if (!m) return this.fallback().get(name, args, named);
+		const proc = m.get ?? m.call;
+		if (!proc) throw new VbaRuntimeError(m.let || m.set ? 394 : 438);
+		return proc(placeArgs(args, named, m.params), this);
+	}
+
+	let(name: string, args: readonly Value[], value: Value): MaybePromise<void> {
+		const m = this.cls.lookup(name);
+		if (!m) return this.fallback().let(name, args, value);
+		if (!m.let) throw new VbaRuntimeError(m.get ? 383 : 438);
+		return done(m.let([...args, value], this));
+	}
+
+	set(name: string, args: readonly Value[], value: VObj): MaybePromise<void> {
+		const m = this.cls.lookup(name);
+		if (!m) return this.fallback().set(name, args, value);
+		if (!m.set) throw new VbaRuntimeError(m.get || m.let ? 383 : 438);
+		return done(m.set([...args, value], this));
+	}
+
+	call(name: string, args: readonly Value[], named?: NamedArgs): MaybePromise<Value> {
+		const m = this.cls.lookup(name);
+		if (!m) return this.fallback().call(name, args, named);
+		const proc = m.call ?? m.get;
+		if (!proc) throw new VbaRuntimeError(438);
+		return proc(placeArgs(args, named, m.params), this);
+	}
+
+	enumerate(): Iterable<Value> | AsyncIterable<Value> {
+		const name = this.cls.options.newEnum;
+		if (!name) {
+			if (this.host?.enumerate) return this.host.enumerate();
+			throw new VbaRuntimeError(438);
+		}
+		const r = this.get(name, []);
+		if (isP(r)) return asyncEnum(r);
+		return enumOf(r);
+	}
+
+	connect(sink: EventSink): () => void {
+		return this.events.connect(sink);
+	}
+
+	identity(): unknown {
+		return this;
+	}
+
+	private fallback(): VbaObject {
+		if (this.host) return this.host;
+		throw new VbaRuntimeError(438);
+	}
+}
+
+const done = (r: MaybePromise<Value>): MaybePromise<void> =>
+	isP(r) ? r.then(() => undefined) : undefined;
+
+function enumOf(v: Value): Iterable<Value> | AsyncIterable<Value> {
+	if (v.vt !== 9 || v.v === null || !v.v.enumerate) throw new VbaRuntimeError(438);
+	return v.v.enumerate();
+}
+
+async function* asyncEnum(p: Promise<Value>): AsyncIterable<Value> {
+	const source = enumOf(await p);
+	for await (const item of source) yield item;
+}

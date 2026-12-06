@@ -1,0 +1,109 @@
+// Member access on objects for generated code: `obj.Name`, `obj.Method args`, `obj(args)` and
+// default members, through the host object protocol. Results may be Promises (a host behind a
+// Worker); asynchronous generated code awaits them with `isP`, synchronous code never reaches
+// here (lowering keeps object access out of procedures it compiles as synchronous).
+import {
+	defaultValue,
+	MISSING,
+	VbaRuntimeError,
+	type MaybePromise,
+	type NamedArgs,
+	type Value,
+	type VbaObject,
+	type VObj,
+} from 'vba-interpreter/runtime';
+
+/** The object a value refers to: error 424 for a non-object, 91 for Nothing. */
+export function objectOf(v: Value): VbaObject {
+	if (v.vt !== 9) throw new VbaRuntimeError(424);
+	if (v.v === null) throw new VbaRuntimeError(91);
+	return v.v;
+}
+
+/** True for a Promise (or any thenable), without naming a global. */
+export const isP = (x: unknown): x is Promise<unknown> =>
+	typeof x === 'object' && x !== null && typeof (x as { then?: unknown }).then === 'function';
+
+/** Named arguments from parallel lists (names are lower-cased, as the protocol expects). */
+export function named(names: readonly string[], values: readonly Value[]): NamedArgs {
+	const map = new Map<string, Value>();
+	names.forEach((n, i) => map.set(n.toLowerCase(), values[i] ?? MISSING));
+	return map;
+}
+
+export class ObjectAccess {
+	/** `obj.name(args)` read as a value. */
+	readonly mget = (
+		o: Value,
+		name: string,
+		args: readonly Value[],
+		nm?: NamedArgs,
+	): MaybePromise<Value> => objectOf(o).get(name, args, nm);
+
+	/** `obj.name args` as a statement. */
+	readonly mcall = (
+		o: Value,
+		name: string,
+		args: readonly Value[],
+		nm?: NamedArgs,
+	): MaybePromise<Value> => objectOf(o).call(name, args, nm);
+
+	/** `obj.name(args) = value`. */
+	readonly mlet = (
+		o: Value,
+		name: string,
+		args: readonly Value[],
+		value: Value,
+	): MaybePromise<void> => objectOf(o).let(name, args, value);
+
+	/** `Set obj.name(args) = value`. */
+	readonly mset = (
+		o: Value,
+		name: string,
+		args: readonly Value[],
+		value: Value,
+	): MaybePromise<void> => {
+		if (value.vt !== 9) throw new VbaRuntimeError(424);
+		return objectOf(o).set(name, args, value as VObj);
+	};
+
+	/**
+	 * `v(args)` where `v` is a Variant: an array element, or the default member of an object.
+	 * Anything else is a type mismatch.
+	 */
+	readonly idx = (
+		v: Value,
+		args: readonly Value[],
+		ix: (a: Value) => number,
+	): MaybePromise<Value> => {
+		if (v.vt === 8192) return v.v.get(args.map(ix));
+		if (v.vt === 9) return objectOf(v).get('', args);
+		throw new VbaRuntimeError(13);
+	};
+
+	/** `v(args) = value` for a Variant: an array element store or the default member's Let. */
+	readonly idxLet = (
+		v: Value,
+		args: readonly Value[],
+		value: Value,
+		ix: (a: Value) => number,
+	): MaybePromise<void> => {
+		if (v.vt === 8192) return v.v.set(args.map(ix), value);
+		if (v.vt === 9) return objectOf(v).let('', args, value);
+		throw new VbaRuntimeError(13);
+	};
+
+	/** The simple value of an operand: an object's default member (possibly asynchronous). */
+	readonly dv = (v: Value): MaybePromise<Value> => {
+		if (v.vt !== 9) return v;
+		return this.resolve(v, 0);
+	};
+
+	private resolve(v: Value, depth: number): MaybePromise<Value> {
+		if (v.vt !== 9) return v;
+		if (v.v === null) throw new VbaRuntimeError(91);
+		if (depth > 16) throw new VbaRuntimeError(443);
+		const r = defaultValue(v.v);
+		return isP(r) ? r.then((x) => this.resolve(x, depth + 1)) : this.resolve(r, depth + 1);
+	}
+}

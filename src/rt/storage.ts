@@ -1,0 +1,115 @@
+// Storage for generated code: ByRef reference cells, arrays, ReDim, user-defined types and value
+// copies. Arrays and UDTs are the runtime's own `VbaArray` and `Udt`, so values cross freely
+// between generated code, the library and host objects.
+import {
+	arrayOf,
+	assignArray,
+	copyValue,
+	defineUdt,
+	elemRef,
+	fieldRef,
+	refOf,
+	tempRef,
+	VbaArray,
+	VbaRuntimeError,
+	vArr,
+	vUdt,
+	type Bound,
+	type Ref,
+	type Udt,
+	type UdtField,
+	type UdtType,
+	type Value,
+	type VbaLimits,
+	type VbaLocale,
+} from 'vba-interpreter/runtime';
+import type { Conversions } from './convert';
+
+/** Pairs `[lo1, hi1, lo2, hi2, ...]` as runtime bounds. */
+function boundsOf(flat: readonly number[]): Bound[] {
+	if (flat.length % 2 !== 0) throw new VbaRuntimeError(9);
+	const out: Bound[] = [];
+	for (let i = 0; i < flat.length; i += 2)
+		out.push({ lo: flat[i] as number, hi: flat[i + 1] as number });
+	return out;
+}
+
+export class Storage {
+	constructor(
+		private readonly conv: Conversions,
+		private readonly limits: VbaLimits,
+		private readonly loc: VbaLocale,
+	) {}
+
+	/** A reference over a getter and setter (a variable passed ByRef). */
+	readonly ref = (get: () => Value, set: (v: Value) => void): Ref => refOf(get, set);
+	/** A temporary reference for an expression passed ByRef. */
+	readonly tmp = (v: Value): Ref => tempRef(v);
+	readonly elemRef = (a: VbaArray, indices: readonly number[]): Ref => elemRef(a, indices);
+	readonly fieldRef = (u: Udt, field: string): Ref => fieldRef(u, field);
+	/** The value an assignment stores (arrays and UDTs copied). */
+	readonly copy = (v: Value): Value => copyValue(v);
+
+	/** An array index from a Value (rounded to Long, error 13 or 6 as VBA raises). */
+	readonly ix = (v: Value): number => this.conv.toLng(v);
+	/** An array index from a raw Double. */
+	readonly ixD = (x: number): number => this.conv.dToLng(x);
+
+	/**
+	 * A new array: `bounds` as flat lo/hi pairs (null for a dynamic array), `init` builds an
+	 * element of a UDT array.
+	 */
+	readonly arr = (
+		elemVt: number,
+		bounds: readonly number[] | null,
+		fixed: boolean,
+		init?: () => Value,
+	): VbaArray =>
+		new VbaArray(elemVt, bounds ? boundsOf(bounds) : [], {
+			fixed,
+			limits: this.limits,
+			locale: this.loc,
+			...(init ? { init } : {}),
+		});
+
+	/** `Array(...)` and ParamArray: a Variant array with lower bound `lo`. */
+	readonly arrOf = (values: readonly Value[], lo: number): Value =>
+		vArr(arrayOf(values, lo, this.limits));
+
+	/** Wraps an array variable as a Value (to pass it on or read it as a Variant). */
+	readonly vArr = (a: VbaArray): Value => vArr(a);
+
+	/** The array a Value holds: error 13 when it holds none. */
+	readonly arrayOf = (v: Value): VbaArray => {
+		if (v.vt !== 8192) throw new VbaRuntimeError(13);
+		return v.v;
+	};
+
+	/** `ReDim [Preserve] a(...)` of an array variable. */
+	readonly redim = (a: VbaArray, bounds: readonly number[], preserve: boolean): VbaArray => {
+		a.redim(boundsOf(bounds), preserve);
+		return a;
+	};
+
+	/** `ReDim` of a Variant: resizes the array it holds, or stores a new Variant array. */
+	readonly redimV = (
+		v: Value,
+		elemVt: number,
+		bounds: readonly number[],
+		preserve: boolean,
+	): Value => {
+		if (v.vt === 8192 && (preserve || !v.v.fixed)) {
+			v.v.redim(boundsOf(bounds), preserve);
+			return v;
+		}
+		return vArr(this.arr(elemVt, bounds, false));
+	};
+
+	/** Whole-array assignment to an array variable (`a = b`). */
+	readonly assignArr = (elemVt: number, v: Value): VbaArray => assignArray(elemVt, v, this.limits);
+
+	/** Declares a user-defined type. */
+	readonly udt = (name: string, fields: readonly UdtField[]): UdtType => defineUdt(name, fields);
+	/** A new value of a user-defined type. */
+	readonly newUdt = (t: UdtType): Value => vUdt(t.create());
+}
