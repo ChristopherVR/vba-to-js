@@ -108,7 +108,13 @@ Members whose names mean something to JavaScript (`constructor`, `__proto__`, `p
 `call`, `apply`, `bind`, `toString` and the like) are read, written and called only through the
 `vbMember`, `vbSetMember` and `vbCall` helpers. These answer only for a member the object or its
 class defines, never reach `Function`, `eval`, `Object` or the like, and raise error 438
-otherwise. The [translation reference](../translation#safety) lists the rules exactly.
+otherwise. This holds for objects made in another realm too (an iframe's, a `vm` context's). A
+method read without parentheses is called, as VBA does. The [translation
+reference](../translation#safety) lists the rules exactly.
+
+The guard covers lookups, not the values your host chooses to return: a host object whose
+property, getter or `Proxy` hands out `Function` (or an object that reaches it) gives that value
+to the macro. Give translated code only host objects whose members return what VBA code may hold.
 
 ## Host objects
 
