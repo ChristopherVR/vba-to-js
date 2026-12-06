@@ -9,6 +9,8 @@
 import { LimitGuard, type CancelSources, type VbaExecLimits } from 'vba-interpreter/exec';
 import type { WorkMeter } from 'vba-interpreter/runtime';
 
+const ignore = (): void => undefined;
+
 export class RunSlot implements WorkMeter {
 	/** The guard of the run in progress (or of the last one, closed). */
 	g: LimitGuard;
@@ -52,7 +54,12 @@ export class RunSlot implements WorkMeter {
 	readonly park = async <T>(p?: Promise<T>): Promise<T | undefined> => {
 		this.computing = false;
 		try {
-			if (p !== undefined) return await this.g.wait(p);
+			if (p !== undefined) {
+				// If the run is already over, `wait` throws before it races `p`; a rejection of `p`
+				// must then not surface as unhandled.
+				p.catch(ignore);
+				return await this.g.wait(p);
+			}
 			await this.g.pause();
 			return undefined;
 		} finally {
