@@ -38,7 +38,7 @@ const RULES: Readonly<Record<string, LayerRule>> = {
 	},
 	// The run-time half: what a standalone module bundles (no compiler, parser or binder).
 	'compile/run': {
-		layers: ['compile/abi', 'compile/load', 'compile/rt', 'host'],
+		layers: ['compile/abi', 'compile/load', 'compile/rt', 'host', 'browser'],
 		packages: COMPILE_PACKAGES,
 	},
 	'compile/pipeline': {
@@ -60,11 +60,15 @@ const RULES: Readonly<Record<string, LayerRule>> = {
 	},
 	// The host API (hostClass, values, program types), re-exported from the runtime.
 	host: { layers: [], packages: /^vba-interpreter\/(?:runtime|exec)$/ },
+	// The platforms: `browser` runs in any engine (a standalone module carries it); `node` reads
+	// the machine's files, so no other layer may import it and it never reaches a bundle.
+	browser: { layers: [], packages: /^vba-interpreter\/browser$/ },
+	node: { layers: [], packages: /^vba-interpreter\/node$/ },
 	// Standalone output: the bundles generated at build time and the tree-shaker over them.
 	standalone: { layers: [], packages: /^acorn$/ },
 	// The readable translator: VBA to TypeScript and back, and the helpers its output imports.
 	bridge: { layers: [], packages: NONE },
-	helpers: { layers: ['bridge'], packages: /^vba-interpreter\/(?:runtime|semantic)$/ },
+	helpers: { layers: ['bridge', 'browser'], packages: /^vba-interpreter\/(?:runtime|semantic)$/ },
 	front: { layers: ['bridge'], packages: FRONT_PACKAGES },
 	ts: { layers: [], packages: NONE },
 	translate: { layers: ['bridge', 'front', 'ts', 'standalone'], packages: FRONT_PACKAGES },

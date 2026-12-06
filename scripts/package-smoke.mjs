@@ -1,7 +1,9 @@
 // Packs the package, installs the tarball into a clean folder and imports every public subpath,
-// then compiles and runs a small macro, translates it to TypeScript and back and runs the
-// command, so a missing file, a broken export map or a dependency the build forgot fails here
-// instead of for a user.
+// then compiles and runs a small macro, runs a file macro over `vba-to-js/node`, translates the
+// first to TypeScript and back, runs two standalone modules from a folder with nothing installed
+// (one keeps a Scripting.Dictionary and writes files to the memory file system of the browser
+// platform the module carries) and runs the command, so a missing file, a broken export map or a
+// dependency the build forgot fails here instead of for a user.
 //
 // The smoke project installs vba-interpreter from npm, as a user would. To smoke-test against an
 // unreleased interpreter, set VBA_INTERPRETER_DIR to a built checkout: its tarball is installed
@@ -54,6 +56,32 @@ try {
 	}
 	await writeFile(join(work, 'package.json'), JSON.stringify(smokePkg));
 	run(['install', '--no-audit', '--no-fund', join(work, packed.filename)], work);
+	// Writes a Dictionary's entries to a file and reads them back; `Leave` ends with a file open,
+	// which the run writes back.
+	const fileMacro = [
+		'Function Main() As String',
+		'  Dim d As Object, k As Variant, s As String, line As String',
+		'  Set d = CreateObject("Scripting.Dictionary")',
+		'  d.Add "a", 1: d.Add "b", 2',
+		'  Open "out.txt" For Output As #1',
+		'  For Each k In d.Keys',
+		'    Print #1, k; "="; d(k)',
+		'  Next',
+		'  Close #1',
+		'  Open "out.txt" For Input As #1',
+		'  Do Until EOF(1)',
+		'    Line Input #1, line',
+		'    s = s & line & ";"',
+		'  Loop',
+		'  Close #1',
+		'  Main = s',
+		'End Function',
+		'Sub Leave()',
+		'  Open "left.txt" For Output As #2',
+		'  Print #2, "kept"',
+		'End Sub',
+		'',
+	].join('\r\n');
 	const subpaths = Object.keys(pkg.exports).filter((key) => !key.endsWith('.json'));
 	const checks = subpaths.map((key) => `import('${pkg.name}${key.slice(1)}')`).join(', ');
 	const macro =
@@ -80,16 +108,30 @@ try {
 			`if (!ts.support.some((f) => f.fileName === 'vba-helpers.js' && !/^import /m.test(f.code)))\n` +
 			`  throw new Error('no standalone helpers');\n` +
 			`const { compileToModule } = await import('${pkg.name}/compile');\n` +
-			`const { writeFileSync } = await import('node:fs');\n` +
+			`const { mkdtempSync, readFileSync, writeFileSync } = await import('node:fs');\n` +
 			`writeFileSync(process.argv[2], (await compileToModule({ modules })).code);\n` +
+			`const fileModules = [{ name: 'Module1', kind: 'standard', source: ${JSON.stringify(fileMacro)} }];\n` +
+			`writeFileSync(process.argv[3], (await compileToModule({ modules: fileModules })).code);\n` +
+			`const { nodePlatform } = await import('${pkg.name}/node');\n` +
+			`const root = mkdtempSync(process.argv[4]);\n` +
+			`const platform = nodePlatform({ root, write: true });\n` +
+			`const np = compileProgram({ modules: fileModules, session: { platform } });\n` +
+			`const nr = await np.run('Main');\n` +
+			`const written = readFileSync(root + '/out.txt', 'latin1');\n` +
+			`if (nr.status !== 'completed' || nr.value?.v !== 'a= 1 ;b= 2 ;' || written !== 'a= 1 \\r\\nb= 2 \\r\\n')\n` +
+			`  throw new Error('node platform: ' + JSON.stringify({ nr, written }));\n` +
+			`await np.run('Leave');\n` +
+			`if (readFileSync(root + '/left.txt', 'latin1') !== 'kept\\r\\n')\n` +
+			`  throw new Error('node platform: an open file was not written back');\n` +
 			`console.log('ok', ${JSON.stringify(subpaths)}.join(' '), out[0].trim());\n`,
 	);
 	// A standalone module runs from a folder with no node_modules anywhere above it.
 	const bare = await mkdtemp(join(tmpdir(), 'vba-to-js-bare-'));
 	try {
 		const program = join(bare, 'program.mjs');
+		const files = join(bare, 'files.mjs');
 		console.log(
-			execFileSync(process.execPath, ['smoke.mjs', program], {
+			execFileSync(process.execPath, ['smoke.mjs', program, files, join(work, 'data-')], {
 				cwd: work,
 				encoding: 'utf8',
 			}).trim(),
@@ -104,6 +146,22 @@ try {
 		);
 		console.log(
 			execFileSync(process.execPath, ['run.mjs'], { cwd: bare, encoding: 'utf8' }).trim(),
+		);
+		// The browser platform comes from the module itself: the page needs nothing installed.
+		await writeFile(
+			join(bare, 'files-run.mjs'),
+			`import { MemoryFileSystem, browserPlatform, createProgram } from './files.mjs';\n` +
+				`const fs = new MemoryFileSystem();\n` +
+				`const p = createProgram({ session: { platform: browserPlatform({ files: fs }) } });\n` +
+				`const r = await p.run('Main');\n` +
+				`if (r.status !== 'completed' || r.value?.v !== 'a= 1 ;b= 2 ;') throw new Error(JSON.stringify(r));\n` +
+				`await p.run('Leave');\n` +
+				`const text = new TextDecoder().decode(fs.read(fs.parse('left.txt')));\n` +
+				`if (text !== 'kept\\r\\n') throw new Error('not written back: ' + JSON.stringify(text));\n` +
+				`console.log('ok standalone module with a Dictionary and a memory file system');\n`,
+		);
+		console.log(
+			execFileSync(process.execPath, ['files-run.mjs'], { cwd: bare, encoding: 'utf8' }).trim(),
 		);
 	} finally {
 		await rm(bare, { recursive: true, force: true });

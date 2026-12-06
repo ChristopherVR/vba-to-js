@@ -9,6 +9,8 @@ export default defineConfig({
 		reverse: 'src/reverse/index.ts',
 		host: 'src/host/index.ts',
 		helpers: 'src/helpers/index.ts',
+		browser: 'src/browser/index.ts',
+		node: 'src/node/index.ts',
 		// The `vba-to-js` command (package.json `bin`), not an import subpath.
 		cli: 'src/cli/main.ts',
 	},
