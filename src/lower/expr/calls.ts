@@ -10,10 +10,9 @@ import type {
 	LibraryFunction,
 	PropertyGroup,
 } from 'vba-interpreter/semantic';
-import { lenOfType } from 'vba-interpreter/runtime';
+import { lenOfType, TYPED_CONVERSIONS } from 'vba-interpreter/runtime';
 import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import { libraryKey } from '../../abi/library-key';
-import { TYPED_CONVERSIONS } from '../../abi/typed-conversions';
 import { interfaceMember as qualified } from '../../abi/interface-member';
 import { array, call, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
