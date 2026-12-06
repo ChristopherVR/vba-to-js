@@ -5,6 +5,9 @@ description: What changed in each release of vba-to-js.
 
 # Release notes
 
-vba-to-js has not had its first stable release yet: the package is at `0.1.0-alpha.0`, and the
-API described in this guide is the one on the `main` branch. Each release adds its notes here
-and on the [GitHub releases page](https://github.com/ChristopherVR/vba-to-js/releases).
+| Version          | Date       | Highlights                                                            |
+| ---------------- | ---------- | --------------------------------------------------------------------- |
+| [0.1.0](./0.1.0) | 2026-12-06 | First release: VBA to TypeScript and back, sandboxed compile and run. |
+
+Each release adds its notes here and on the
+[GitHub releases page](https://github.com/ChristopherVR/vba-to-js/releases).

@@ -1,6 +1,6 @@
 {
 	"name": "vba-to-js",
-	"version": "0.1.0-alpha.0",
+	"version": "0.1.0",
 	"description": "Compiles VBA to sandboxed JavaScript for running macros, and translates VBA to readable TypeScript and back",
 	"keywords": [
 		"compiler",
