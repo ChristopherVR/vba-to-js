@@ -25,6 +25,9 @@
 		"type": "git",
 		"url": "git+https://github.com/ChristopherVR/vba-to-js.git"
 	},
+	"bin": {
+		"vba-to-js": "./dist/cli.js"
+	},
 	"files": [
 		"dist",
 		"LICENSE",

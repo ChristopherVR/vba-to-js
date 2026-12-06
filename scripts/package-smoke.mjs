@@ -1,6 +1,7 @@
 // Packs the package, installs the tarball into a clean folder and imports every public subpath,
-// then compiles and runs a small macro, so a missing file, a broken export map or a dependency the
-// build forgot fails here instead of for a user.
+// then compiles and runs a small macro, translates it to TypeScript and back and runs the
+// command, so a missing file, a broken export map or a dependency the build forgot fails here
+// instead of for a user.
 //
 // The smoke project installs vba-interpreter from npm, as a user would. To smoke-test against an
 // unreleased interpreter, set VBA_INTERPRETER_DIR to a built checkout: its tarball is installed
@@ -69,11 +70,23 @@ try {
 			`const r = await p.run('Main');\n` +
 			`if (r.status !== 'completed' || r.value?.v !== 55 || out[0] !== 'sum 55 ')\n` +
 			`  throw new Error('run failed: ' + JSON.stringify({ r, out }));\n` +
+			`const { translateModule } = await import('${pkg.name}/translate');\n` +
+			`const { reverseModule } = await import('${pkg.name}/reverse');\n` +
+			`const ts = translateModule(modules[0]);\n` +
+			`if (!ts.code.includes('export function Main(): Long')) throw new Error('translate: ' + ts.code);\n` +
+			`const vba = reverseModule({ fileName: 'Module1.ts', source: ts.code });\n` +
+			`if (!vba.code.includes('Public Function Main() As Long') || vba.diagnostics.length > 0)\n` +
+			`  throw new Error('reverse: ' + vba.code + JSON.stringify(vba.diagnostics));\n` +
 			`console.log('ok', ${JSON.stringify(subpaths)}.join(' '), out[0].trim());\n`,
 	);
 	console.log(
 		execFileSync(process.execPath, ['smoke.mjs'], { cwd: work, encoding: 'utf8' }).trim(),
 	);
+	// The `vba-to-js` command the package's `bin` installs.
+	const bin = join(work, 'node_modules', pkg.name, pkg.bin['vba-to-js']);
+	const usage = execFileSync(process.execPath, [bin, 'help'], { encoding: 'utf8' });
+	assert(usage.includes('vba-to-js translate'), `bin: ${usage}`);
+	console.log('ok bin');
 } finally {
 	await rm(work, { recursive: true, force: true });
 }

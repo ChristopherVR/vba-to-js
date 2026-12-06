@@ -8,6 +8,8 @@ export default defineConfig({
 		translate: 'src/translate/index.ts',
 		reverse: 'src/reverse/index.ts',
 		helpers: 'src/helpers/index.ts',
+		// The `vba-to-js` command (package.json `bin`), not an import subpath.
+		cli: 'src/cli/main.ts',
 	},
 	format: ['esm'],
 	dts: true,
