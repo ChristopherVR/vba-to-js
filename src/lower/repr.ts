@@ -21,6 +21,8 @@ export interface Lowered {
 	readonly repr: Repr;
 	/** The static type the semantic layer gave the expression (for strict and typed-compare flags). */
 	readonly type: StaticType;
+	/** Known never to be an object, so reading its simple value needs no default member. */
+	readonly simple?: true;
 }
 
 export const VALUE: Repr = { kind: 'value', vt: 12 };

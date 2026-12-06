@@ -52,7 +52,7 @@ export class Lowering {
 	 * conditions, Print and stores use it; `Is`, `Set`, TypeName and arguments do not.
 	 */
 	scalar(l: Lowered): Lowered {
-		if (l.repr.kind !== 'value') return l;
+		if (l.repr.kind !== 'value' || l.simple) return l;
 		if (l.repr.vt !== 9 && l.repr.vt !== 12) return l;
 		if (!isVariant(l.type) && l.type.kind !== 'object') return l;
 		return { ...l, expr: this.settle(rtCall('dv', l.expr)) };

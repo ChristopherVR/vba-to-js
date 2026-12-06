@@ -19,6 +19,7 @@ import type { JsExpr } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import { ERL_AT_ERROR } from '../internal';
+import { mayReturnObject } from '../object-results';
 import type { Lowering } from '../lowering';
 import { storageVtOf, type Lowered } from '../repr';
 import { ArgumentLowerer } from './args';
@@ -181,6 +182,7 @@ export class CallLowerer {
 			expr: entry.async ? this.L.settle(expr) : expr,
 			repr: { kind: 'value', vt: 12 },
 			type: entry.returns,
+			...(mayReturnObject(entry) ? {} : { simple: true as const }),
 		});
 		if (entry.convention === 'special') return result(this.special(entry, site, target));
 		const args = this.args.library(site);

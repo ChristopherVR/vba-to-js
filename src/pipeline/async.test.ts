@@ -195,3 +195,13 @@ End Sub`;
 		expect(r.output).toEqual([]);
 	});
 });
+
+describe('library results', () => {
+	it('reads a library result without making the procedure async', async () => {
+		const { compileToSource } = await import('../pipeline/compile');
+		const src = 'Function F(s As String) As Boolean\nF = Len(s) > 3\nEnd Function\n';
+		const out = compileToSource({ modules: [{ name: 'Module1', kind: 'standard', source: src }] });
+		expect(out.source).not.toMatch(/async function/);
+		expect(out.source).not.toMatch(/\$\.dv\(/);
+	});
+});

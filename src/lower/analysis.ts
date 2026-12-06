@@ -6,6 +6,7 @@
 // - which class modules are implemented by others (calls through them stay late-bound).
 // Every fact is a fixpoint over `facts.callees`, so the cost is linear in calls times rounds.
 import { forEachChild } from 'vba-interpreter/lang';
+import { mayReturnObject } from './object-results';
 import type {
 	BoundModule,
 	BoundProcedure,
@@ -73,7 +74,15 @@ export class ProgramAnalysis {
 		}
 		if (VALUE_SOURCES.has(node.kind) && !out.mayHoldObject) {
 			const t = this.bound.typeOf(node as never);
-			if (t.kind === 'variant' || t.kind === 'object') out.mayHoldObject = true;
+			const inv = this.bound.invocation(node as never);
+			const b = this.bound.binding(node as never);
+			// A library function's own name (the callee of `Len(s)`) is not a value read.
+			const simple =
+				(inv?.kind === 'library' && !mayReturnObject(inv.entry)) ||
+				(b?.kind === 'libraryFunction' && !mayReturnObject(b.entry)) ||
+				b?.kind === 'libraryConstant' ||
+				b?.kind === 'libraryObject';
+			if (!simple && (t.kind === 'variant' || t.kind === 'object')) out.mayHoldObject = true;
 		}
 		const b = this.bound.binding(node as never);
 		if (!b) return;
