@@ -1,4 +1,33 @@
-Odd.ts:2:2 error subset
-  A ForInStatement has no VBA equivalent
-Odd.ts:5:16 error subset
-  A ArrowFunctionExpression has no VBA equivalent
+Odd.ts:3:2 warning substitute
+  for ... in over an object or Map is For Each over the Dictionary's Keys
+Odd.ts:4:21 warning substitute
+  continue is a GoTo to a label at the end of the loop body
+Odd.ts:7:16 warning substitute
+  A function expression is an object whose Invoke method runs its body, hoisted into a procedure
+Odd.ts:11:2 error subset
+  eval has no VBA form (VBA cannot run code made at run time): write the code itself, or Application.Run a procedure by name
+Attribute VB_Name = "Odd"
+Public Function Total(ByVal o As Object) As Double
+    Dim totalValue As Double
+    Dim k As Variant
+    For Each k In o.Keys
+        If k = "skip" Then
+            GoTo Continue
+        End If
+        totalValue = totalValue + TsSupport.DictGet(o, k)
+Continue:
+    Next
+    Dim twice As Object
+    Set twice = TsSupport.MakeFunction(New OddFn, 1, Nothing)
+    Total = twice.Invoke(totalValue)
+End Function
+
+Public Function Total_twice(ByVal n As Double) As Variant
+    Dim value As Variant
+    TsSupport.LetAny value, n * 2
+    If IsObject(value) Then Set Total_twice = value Else Total_twice = value
+End Function
+
+Public Sub Later()
+End Sub
+

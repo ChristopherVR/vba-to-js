@@ -1,6 +1,6 @@
 ---
 title: Translation reference
-description: The TypeScript each VBA construct becomes, the subset the reverse translator reads, what does not translate and why, and how close the round trip comes.
+description: The TypeScript each VBA construct becomes, what the reverse translator reads and the substitutes it writes, what does not translate and why, and how close the round trip comes.
 ---
 
 # Translation: VBA to TypeScript and back
@@ -197,22 +197,102 @@ The reverse reads every TypeScript file with `@babel/parser` and writes `.bas` (
 `.cls` (a file whose only declaration is a class, or that keeps a `VERSION ... CLASS` pragma)
 modules in the export format, with `Attribute VB_Name`.
 
-The subset it reads, besides the translator's own output:
+It reads two dialects. A file with a `// @vba` pragma, or one that imports the helpers, is the
+translator's own: its types are the helpers' VBA types and it comes back as the VBA it came from.
+Any other file is plain TypeScript, read with TypeScript's semantics: `number` is a Double, an
+array is a Variant holding a VBA array, an object literal is a Dictionary.
+
+What has a VBA form is written directly:
 
 - `function` declarations (exported is `Public`) with typed parameters (`Ref<T>` is ByRef, others
   ByVal, a default value makes them `Optional`, a rest parameter `ParamArray`) and return types;
 - `let`/`const` with the helper type aliases, `string`, `boolean`, `number` (Double), classes,
   interfaces (user types), enums and arrays;
 - `if`/`else`, `switch` (cases ending in `break` or `return`), `for (let i = a; i <= b; i++)`,
-  `for ... of`, `while`, `do ... while`, `break`, `return`;
-- classes with fields, a constructor (`Class_Initialize`), `get`/`set` accessors and methods;
+  `for ... of` over an array or collection, `while`, `do ... while`, `break`, `return`;
+- classes with fields, a constructor (`Class_Initialize`), `get`/`set` accessors (`Property
+  Get/Let/Set`) and methods; `x instanceof C` is `TypeOf x Is C`;
 - calls of the helpers (operators, library functions under their VBA names, `Debug.Print`,
   `Err`), template literals (`&`), `throw new Error(message)` (`Err.Raise vbObjectError + 513`).
 
-Anything else (closures, `for ... in`, spread, destructuring, `async`, optional chaining, a class
-beside other declarations in one file) is reported with its TypeScript line and column as a
-`subset` error and written as a `' (not converted: ...)` comment. VBA is case-insensitive:
-names that differ only in case in TypeScript collide in VBA, which the reverse does not check.
+A construct VBA has no form for, but which VBA can do the same job in another shape, is written
+as that substitute and reported as a `substitute` warning at its TypeScript line and column; the
+message names any difference in behaviour. Each substitute is checked by running the VBA in
+vba-interpreter and comparing what it prints with what the TypeScript prints
+(`src/reverse/substitutes.test.ts`, one program per family in `src/reverse/__substitutes__`).
+Helpers a substitute needs are written to a `TsSupport` module beside the program, and only the
+procedures it uses.
+
+<!-- #region substitutes -->
+
+| TypeScript                                                    | VBA                                                                                                            | Difference                                                                                                   |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `for (k in o)` over an object or Map                          | `For Each k In o.Keys`                                                                                         | none                                                                                                         |
+| `for (k in xs)` over an array or string                       | `For i = LBound To UBound`, `k` the index as text                                                              | none                                                                                                         |
+| `for (k in o)` over a class instance                          | `For Each` over its field names, written out                                                                   | read the values with `CallByName`                                                                            |
+| `for (x of m)` over a Map; over a string                      | `For Each` over the keys, each item `Array(key, value)`; `For` over `Mid$`                                     | none                                                                                                         |
+| arrow function or function expression, no captured variables  | hoisted `Public Function <Proc>_<name>`; the value is `TsSupport.MakeFunction(New <Module>Fn, id, env)`        | a function value is an object: call it with `.Invoke(...)` (up to the parameters it declares)               |
+| closure (captures variables)                                  | the same, with the shared variables in a generated environment class (`<Module>Env`), one per loop turn        | none: writes through the closure are seen by the enclosing function, and each loop turn has its own `let`    |
+| function used as a value (`apply(double)`)                    | a function value whose `Invoke` calls it                                                                       | as above                                                                                                     |
+| nested `function` declaration                                 | a function value made where its scope starts                                                                   | as above                                                                                                     |
+| immediately invoked function                                  | its body, written in place                                                                                     | none                                                                                                         |
+| `map`, `filter`, `forEach`, `reduce`, `some`, `every`, `find`, `findIndex`, `sort((a, b) => ...)`, `Array.from(xs, f)` with a function literal or a module function | a loop over the array, with the callback written in place (`sort` is a stable insertion sort) | none; a callback held in a variable goes through `.Invoke` |
+| template literal                                              | `&` with each value converted as TypeScript converts it                                                         | numbers as VBA writes them                                                                                   |
+| `c ? a : b`                                                   | a temporary set by `If ... Else` (`IIf` only when both sides are literals or variables)                       | none (only the branch taken runs)                                                                            |
+| `a?.b`, `a?.(x)`, `a ?? b`, `??=`, `\|\|=`, `&&=`             | temporaries and `If` tests: `IsEmpty`, `IsNull`, `Is Nothing`                                                  | `undefined` and `null` are `Empty`, `Null` and `Nothing`                                                     |
+| destructuring (declarations, assignments, parameters, `for ... of`) | a temporary and one assignment per part                                                                   | none                                                                                                         |
+| spread in an array literal or a call                          | `TsSupport.ArrayConcat` of the parts; the items as arguments; a packed array for a rest parameter             | a rest parameter that a call spreads into is one array argument                                              |
+| default parameter VBA cannot hold as a constant               | `Optional ... As Variant`, set when `IsMissing`                                                                | none                                                                                                         |
+| `switch` with a case that falls through                       | `Select Case`, the cases it runs into repeated                                                                 | none                                                                                                         |
+| `continue`, labelled `break`/`continue`, `break` in a block   | `GoTo` a label where the jump lands                                                                            | none                                                                                                         |
+| `try`/`catch`/`finally`                                       | `On Error GoTo` with labels; `finally` runs after the try, the catch, a `return` or an unhandled error          | the catch variable holds the error's `Description`; `e.message` reads it                                     |
+| `throw value`                                                 | `Err.Raise vbObjectError + 513, , text`                                                                        | what is thrown is kept as text                                                                               |
+| a class beside other declarations                             | a class module of its own                                                                                      | none                                                                                                         |
+| `new C(args)` with a parameterised constructor                | `TsSupport.NewC(args)`, which makes the object and calls its `Init`                                            | none                                                                                                         |
+| parameter properties (`constructor(private n: number)`)       | a field set by `Init`                                                                                          | none                                                                                                         |
+| field and module variable initial values                      | `Class_Initialize`; an `Initialise` procedure each procedure of the module calls first                         | none                                                                                                         |
+| interfaces and type aliases                                   | a `Type` for a plain record shape; otherwise left out with a note                                              | object values are Dictionaries                                                                               |
+| interface with methods                                        | a class module for `Implements`                                                                                | none                                                                                                         |
+| string enum; `const` object of constants                      | one constant per member (`Color_Red`); an object used as a value is a Dictionary                               | none                                                                                                         |
+| object literal, `Map`, `Set`                                  | `Scripting.Dictionary` (`o.a` is `o("a")`, `k in o` is `Exists`, `delete o.a` is `TsSupport.DictDelete`, a Set's values are its keys) | Windows only (on a Mac add a Dictionary class); Map keys compare as VBA values                              |
+| `Object.keys`, `values`, `entries`, `assign`, `freeze`        | `Keys`, `Items`, `TsSupport.Entries`, `TsSupport.AssignObject`, left out                                       | a Dictionary cannot be frozen                                                                                |
+| string methods                                                | `Mid$`, `InStr`, `Replace`, `Split`, `UCase$`, `Trim$`, `TsSupport.StrPadStart` and the like                   | none                                                                                                         |
+| array methods (`push`, `pop`, `slice`, `splice`, `indexOf`, `concat`, `join`, `reverse`, ...) | `TsSupport.ArrayPush` and the like on the Variant array, `Join`, `UBound`                    | none                                                                                                         |
+| `Math.*`                                                      | `Abs`, `Int`, `Fix`, `Sqr`, `Sgn`, `Log`, `Exp`, `^`; `Math.round(x)` is `Int(x + 0.5)`; `max`/`min` are `TsSupport.MaxOf`/`MinOf` | `Math.random` is `Rnd` (call `Randomize` for a new sequence)                      |
+| `parseInt`, `parseFloat`, `Number(x)`                         | `Fix(Val(s))`, `Val(s)`, `CDbl(x)`                                                                             | text that is not a number gives 0 or an error (TypeScript: `NaN`)                                            |
+| `n.toFixed(d)`, `n.toString(16)`                              | `Format$(n, "0.00")`, `LCase$(Hex$(n))`                                                                        | bases other than 8, 10 and 16 are refused                                                                    |
+| `console.log`                                                 | `Debug.Print`, values written as TypeScript writes them (`true`, not `True`)                                   | numbers as VBA writes them (15 significant digits, the system's decimal separator)                           |
+| `typeof x`                                                    | `TsSupport.TypeOfValue(x)`: `"string"`, `"number"`, `"boolean"`, `"undefined"`, `"object"`                     | a function value is an `"object"`                                                                            |
+| `x instanceof Map` or `Set`                                   | `TypeName(x) = "Dictionary"`                                                                                   | an object literal passes too                                                                                 |
+| `async` functions and `await`                                 | ordinary procedures; `await f()` is the call                                                                   | VBA runs them synchronously                                                                                  |
+| `x << n`, `x >> n`                                            | a multiplication or `\` by a power of 2                                                                        | no 32-bit wrap-around                                                                                        |
+| `debugger`                                                    | `Stop`                                                                                                         | none                                                                                                         |
+
+<!-- #endregion substitutes -->
+
+A construct with no meaningful VBA rendering is a `subset` error at its TypeScript line and column,
+written as a `' (not converted: ...)` comment, and the rest of the module is still written. Each
+message says why and what to write instead:
+
+<!-- #region refusals -->
+
+| TypeScript                                       | Why it has no VBA form                                    | Write instead                                                       |
+| ------------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------- |
+| generators, `yield`                              | VBA cannot suspend a procedure                            | return an array or Collection of the values                         |
+| `eval`, `new Function`                           | VBA cannot run code made at run time                      | the code itself, or `Application.Run` a procedure by name           |
+| `Symbol`, `Proxy`, `Reflect`, `WeakRef`, `globalThis`, `require` | VBA has no such objects                   | a String key; a class with Property procedures; `CallByName`        |
+| `JSON`, `Promise`, `setTimeout`, `fetch`, `Intl` | no VBA library for them                                   | `&` from the Dictionary; the call itself; `Application.OnTime`; `MSXML2.XMLHTTP`; `Format` |
+| dynamic `import()`                               | all modules of a VBA project are loaded together          | call the module directly                                            |
+| decorators                                       | VBA runs no code when a class is declared                 | call the function on the object after it is created                 |
+| getters, setters and methods in object literals  | a Dictionary item cannot run code                         | a class with Property procedures and methods                        |
+| `class B extends A`                              | VBA classes have no inheritance                           | `implements` an interface and delegate to a field                   |
+| static members, `#private`, static blocks        | a class module has no shared state or private names       | module variables and procedures; `private x`                        |
+| `BigInt`, regular expression literals, tagged templates, `new.target` | no VBA type or syntax for them       | `CDec`; `Like`, `InStr` or `VBScript.RegExp`; a call; an argument   |
+
+<!-- #endregion refusals -->
+
+VBA is case-insensitive: two names that differ only in case in one scope are one VBA name, which
+the reverse reports as a `name` error.
 
 ## How close the round trip comes
 

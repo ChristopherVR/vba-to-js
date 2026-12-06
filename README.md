@@ -144,6 +144,12 @@ npx vba-to-js compile macros/ --out build/   # build/program.js, standalone
   [Security](#security) for what that does not isolate.
 - **Measured.** [Compiled or interpreted](https://christophervr.github.io/vba-to-js/guide/choosing) has benchmark figures, and the
   [playground](https://christophervr.github.io/vba-to-js/playground) compares both on your own code.
+- **Back to VBA from any TypeScript.** What VBA has no form for is written as VBA that does the
+  same job, with a `substitute` warning naming any difference: a closure becomes a class with an
+  `Invoke` method, `for ... in` a `For Each` over the keys, `xs.map(f)` a loop, `try`/`finally`
+  `On Error GoTo` with labels. What has no meaningful VBA form (generators, `eval`, `Proxy`) is an
+  error saying what to write instead
+  ([back to VBA](https://christophervr.github.io/vba-to-js/guide/reverse)).
 
 ## Security
 
