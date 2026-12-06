@@ -40,11 +40,15 @@ describe('LimitInstrumenter', () => {
 	});
 
 	it('stops at the time limit and on cancel', () => {
+		// A clock that moves 1 ms each time it is read: the time limit is reached after about 50
+		// clock checks, far below the step limit, however fast or loaded the machine is.
+		let t = 0;
 		const timed = runIr(
 			{ id: id('p_spin'), params: [], rest: null, async: false, body: [whileStmt(lit(true), [])] },
-			{ limits: { ...DEFAULT_EXEC_LIMITS, maxMillis: 50 } },
+			{ limits: { ...DEFAULT_EXEC_LIMITS, maxMillis: 50, maxSteps: 1e12 }, now: () => t++ },
 		);
 		expect(() => timed.call()).toThrow(/Time limit/);
+		expect(timed.services.guard.g.executed).toBeLessThan(1e7);
 		const ac = new AbortController();
 		ac.abort();
 		const cancelled = runIr(
