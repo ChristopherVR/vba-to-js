@@ -46,6 +46,20 @@ describe('names that have no value', () => {
 	});
 });
 
+describe('statements that stay untranslated', () => {
+	it.each([
+		'Seek #1, 3',
+		'Line Input #1, v',
+		'Width #1, 5',
+		'Print #1, v; 2',
+		'Get #1, 2, v',
+		'Close #1',
+	])('%s keeps its whole text, last operand included', (line) => {
+		const code = one(line).modules[0]?.code ?? '';
+		expect(code).toContain(`notTranslated('${line}')`);
+	});
+});
+
 /** A small deterministic generator (xorshift32), so a failure can be replayed. */
 function random(seed: number): (n: number) => number {
 	let x = seed >>> 0 || 1;
