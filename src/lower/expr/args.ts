@@ -15,7 +15,7 @@ export class ArgumentLowerer {
 		const out: JsExpr[] = [];
 		proc.params.forEach((p, i) => {
 			if (p.paramArray) {
-				out.push(rtCall('arrOf', array(site.rest.map((e) => this.L.value(e))), lit(0)));
+				out.push(rtCall('arrOf', array(site.rest.map((e) => this.L.restValue(e))), lit(0)));
 				return;
 			}
 			out.push(this.nativeArg(p, site.params[i] ?? null));
@@ -28,15 +28,10 @@ export class ArgumentLowerer {
 		const sigs = this.L.ctx.program.sigs;
 		if (sigs.byRef(p)) {
 			if (arg.passing === 'ref') return this.reference(arg.expression);
-			return rtCall('tmp', this.copy(arg.expression));
+			// The temporary cell copies arrays and UDTs itself.
+			return rtCall('tmp', this.L.coerce.toValue(this.L.expr(arg.expression)));
 		}
 		return this.L.stored(arg.expression, sigs.repr(p));
-	}
-
-	/** A Value copy of an expression (what a temporary ByRef argument holds). */
-	private copy(e: Expression): JsExpr {
-		const l = this.L.expr(e);
-		return l.repr.kind === 'value' ? rtCall('copy', l.expr) : this.L.coerce.toValue(l);
 	}
 
 	/**
@@ -59,7 +54,7 @@ export class ArgumentLowerer {
 		if (e.kind === 'CallOrIndex' && this.L.ctx.bound.invocation(e)?.kind === 'index') {
 			return rtCall('elemRef', this.L.calls.arrayOf(e.target), this.indices(e.args));
 		}
-		return rtCall('tmp', this.copy(e));
+		return rtCall('tmp', this.L.coerce.toValue(this.L.expr(e)));
 	}
 
 	/** True for an expression `reference` can point at (a variable, element or field). */

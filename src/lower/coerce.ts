@@ -48,22 +48,26 @@ export class Coercer {
 		return rtCall(UNBOX[vt] as string, this.toValue(l));
 	}
 
-	/** A lowered value Let-coerced into storage of representation `to`. */
-	toRepr(l: Lowered, to: Repr): JsExpr {
+	/**
+	 * A lowered value Let-coerced into storage of representation `to`. `copy` is false when the
+	 * store is the runtime's (a `Ref` setter, an element, a field): runtime stores copy arrays and
+	 * UDTs themselves, so only a store into a JS slot copies here.
+	 */
+	toRepr(l: Lowered, to: Repr, copy = true): JsExpr {
 		switch (to.kind) {
 			case 'raw':
 				return this.toRaw(l, to.vt);
 			case 'array':
 				return rtCall('assignArr', lit(to.elemVt), this.toValue(l));
 			default:
-				return this.toStoredValue(l, to.vt);
+				return this.toStoredValue(l, to.vt, copy);
 		}
 	}
 
-	/** A Value Let-coerced to a declared storage VT (12 keeps the value, copying arrays and UDTs). */
-	toStoredValue(l: Lowered, vt: number): JsExpr {
+	/** A Value Let-coerced to a declared storage VT (12 keeps the value; `copy` copies arrays and UDTs). */
+	toStoredValue(l: Lowered, vt: number, copy = true): JsExpr {
 		const v = this.toValue(l);
-		if (vt === 12 || vt === 8192 || vt === 36) return l.repr.kind === 'raw' ? v : rtCall('copy', v);
+		if (vt === 12 || vt === 8192 || vt === 36) return l.repr.kind === 'raw' || !copy ? v : rtCall('copy', v);
 		if (l.repr.kind === 'raw' && l.repr.vt === vt) return v;
 		return rtCall('letAs', lit(vt), v);
 	}

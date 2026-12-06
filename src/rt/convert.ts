@@ -16,7 +16,7 @@ import {
 	VbaRuntimeError,
 	vDbl,
 	type Value,
-	type VbaLocale,
+	type VbaEnv,
 } from 'vba-interpreter/runtime';
 
 const INT_MIN = -32_768;
@@ -28,9 +28,9 @@ const overflow = (): never => {
 	throw new VbaRuntimeError(6);
 };
 
-/** Raw conversions bound to one locale. */
+/** Raw conversions bound to one environment (the session: locale, limits and clock). */
 export class Conversions {
-	constructor(private readonly loc: VbaLocale) {}
+	constructor(private readonly loc: VbaEnv) {}
 
 	/** Value -> Integer. */
 	readonly toInt = (v: Value): number =>

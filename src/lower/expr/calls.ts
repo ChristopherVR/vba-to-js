@@ -111,7 +111,7 @@ export class CallLowerer {
 		if (target.kind !== 'MemberAccess') throw new LowerError('Late call without object', target.span);
 		const object = this.L.exprs.names.object(target);
 		const values = proc.params.flatMap((p, i) => {
-			if (p.paramArray) return site.rest.map((e) => this.L.value(e));
+			if (p.paramArray) return site.rest.map((e) => this.L.restValue(e));
 			const a = site.params[i];
 			return [a?.expression ? this.L.value(a.expression) : rt('MISSING')];
 		});
@@ -130,7 +130,7 @@ export class CallLowerer {
 		if (entry.paramArray) {
 			const fixed = args.slice(0, entry.params.length - 1);
 			args.length = 0;
-			args.push(...fixed, array(site.rest.map((e) => this.L.value(e))));
+			args.push(...fixed, array(site.rest.map((e) => this.L.restValue(e))));
 		}
 		const fn = prop(rt('B'), libraryKey(entry.runtime ?? ''));
 		if (entry.convention === 'compare') {
@@ -145,7 +145,7 @@ export class CallLowerer {
 			case 'array':
 				return rtCall(
 					'arrOf',
-					array(site.rest.map((e) => this.L.value(e))),
+					array(site.rest.map((e) => this.L.restValue(e))),
 					lit(this.L.ctx.module.options.base),
 				);
 			case 'lbound':

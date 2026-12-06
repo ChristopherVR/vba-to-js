@@ -33,7 +33,7 @@ const GENERIC: Readonly<Record<BinaryOperator, string>> = {
 	Imp: 'imp',
 };
 const ARITH = new Set<BinaryOperator>(['+', '-', '*', '/', '\\', 'Mod']);
-const STRICT = new Set<BinaryOperator>(['+', '-', '*', '/', '\\', 'Mod']);
+const STRICT = new Set<BinaryOperator>(['+', '-', '*', '/', '\\', 'Mod', 'And', 'Or', 'Xor', 'Eqv', 'Imp']);
 const COMPARE: Readonly<Partial<Record<BinaryOperator, BinaryOp>>> = {
 	'=': '===',
 	'<>': '!==',
@@ -79,7 +79,7 @@ export class OperatorLowerer {
 		}
 		if (vt === 11) return raw(not(a.expr), 11, a.type);
 		if (vt === 2 || vt === 3) return raw(unary('~', a.expr), vt, a.type);
-		return value(rtCall('not', this.L.coerce.toValue(a)), this.L.typeOf(e));
+		return value(rtCall('not', this.L.coerce.toValue(a), lit(!isVariant(a.type))), this.L.typeOf(e));
 	}
 
 	/** `a op b` for a comparison operator on already lowered operands (Select Case uses it). */

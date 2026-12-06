@@ -135,6 +135,10 @@ export class CompiledProgram implements VbaProgram {
 				this.services.registry.reset();
 				return { ok: true, aborted: 'end', steps };
 			}
+			// A broken executor contract (an asynchronous host reached a synchronous path): error 51.
+			if (error.reason === 'internal') {
+				return { ok: false, error: { number: 51, description: error.message }, steps };
+			}
 			return {
 				ok: false,
 				aborted: error.reason,

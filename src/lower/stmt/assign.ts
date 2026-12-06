@@ -71,11 +71,12 @@ export class AssignmentLowerer {
 		return [exprStmt(method(target, 'bind', value, slot.handlers, self))];
 	}
 
-	/** A Let's right side as a Value, objects replaced by their default value. */
+	/**
+	 * A Let's right side as a Value, objects replaced by their default value. Not copied: it goes to
+	 * a runtime store (element, field, member, `assignArr`), and runtime stores copy.
+	 */
 	private letValue(rhs: Lowered): JsExpr {
-		const l = this.simple(rhs);
-		const v = this.L.coerce.toValue(l);
-		return l.repr.kind === 'raw' ? v : rtCall('copy', v);
+		return this.L.coerce.toValue(this.simple(rhs));
 	}
 
 	/** An operand that may be an object read for its simple value (`$.dv`). */

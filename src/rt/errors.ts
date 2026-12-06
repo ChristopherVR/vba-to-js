@@ -7,6 +7,7 @@ import {
 	onError,
 	onErrorState,
 	resume,
+	setOnError,
 	scalar,
 	toLng,
 	toStr,
@@ -18,7 +19,7 @@ import {
 	given,
 	type OnErrorState,
 	type Value,
-	type VbaLocale,
+	type VbaEnv,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
 
@@ -33,15 +34,7 @@ const opt = (v: Value | undefined): Value | undefined =>
 	v !== undefined && given(v) ? scalar(v) : undefined;
 
 /** The `Err` object exposed to VBA code, over the session's `ErrObject`. */
-export function errHostObject(err: ErrObject, loc: VbaLocale): VbaObject {
-	const num = (v: Value | undefined): number | undefined => {
-		const s = opt(v);
-		return s === undefined ? undefined : toLng(s, loc);
-	};
-	const text = (v: Value | undefined): string | undefined => {
-		const s = opt(v);
-		return s === undefined ? undefined : toStr(s, loc);
-	};
+export function errHostObject(err: ErrObject, loc: VbaEnv): VbaObject {
 	return hostClass<ErrObject>({
 		name: 'ErrObject',
 		defaultMember: 'Number',
@@ -86,9 +79,9 @@ export function errHostObject(err: ErrObject, loc: VbaLocale): VbaObject {
 			Raise: {
 				params: ['Number', 'Source', 'Description', 'HelpFile', 'HelpContext'],
 				call: (e, a) => {
-					const n = num(a[0]);
+					const n = opt(a[0]);
 					if (n === undefined) throw new VbaRuntimeError(449);
-					return e.raise(n, text(a[1]), text(a[2]), text(a[3]), num(a[4]));
+					return e.raise(n, opt(a[1]), opt(a[2]), opt(a[3]), opt(a[4]), loc);
 				},
 			},
 		},
@@ -111,17 +104,10 @@ export class ErrorFlow {
 		state: OnErrorState,
 		mode: 'goto0' | 'next' | 'label',
 		label?: string,
-	): void => {
-		state.mode = mode;
-		state.label = label;
-		this.err.clear();
-	};
+	): void => setOnError(state, this.err, mode, label);
 
 	/** `On Error GoTo -1`: leaves the current handler without resuming and clears Err. */
-	readonly onErrorClear = (state: OnErrorState): void => {
-		state.handling = false;
-		this.err.clear();
-	};
+	readonly onErrorClear = (state: OnErrorState): void => setOnError(state, this.err, 'reset');
 
 	/** `Resume`, `Resume Next`, `Resume label`: error 20 outside a handler; clears Err. */
 	readonly resume = (state: OnErrorState): void => resume(state, this.err);

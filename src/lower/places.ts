@@ -23,9 +23,9 @@ export interface Place {
 
 const coercer = new Coercer();
 
-/** `Ref` setter body: Let-coerces the incoming Value into the place's representation. */
+/** `Ref` setter body: Let-coerces the incoming Value (the runtime's `refOf` already copied it). */
 function fromValue(v: JsExpr, repr: Repr): JsExpr {
-	return coercer.toRepr({ expr: v, repr: { kind: 'value', vt: 12 }, type: { kind: 'variant' } }, repr);
+	return coercer.toRepr({ expr: v, repr: { kind: 'value', vt: 12 }, type: { kind: 'variant' } }, repr, false);
 }
 
 /** A JS variable or an instance field: anything assignable in place. */

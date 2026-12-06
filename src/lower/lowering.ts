@@ -3,7 +3,7 @@
 // for each other, so each lowerer stays a small class with one job.
 import type { Expression } from 'vba-interpreter/lang';
 import type { StaticType } from 'vba-interpreter/semantic';
-import { assign, awaitExpr, cond, rtCall, seq } from '../ir/build';
+import { assign, awaitExpr, cond, rt, rtCall, seq } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
 import { Coercer } from './coerce';
 import type { ProcContext } from './context';
@@ -31,6 +31,11 @@ export class Lowering {
 	}
 
 	/** An expression as a runtime Value. */
+	/** A ParamArray argument: an omitted slot (`F(1, , 3)`) passes Missing. */
+	restValue(e: Expression | null): JsExpr {
+		return e ? this.value(e) : rt('MISSING');
+	}
+
 	value(e: Expression): JsExpr {
 		return this.coerce.toValue(this.expr(e));
 	}

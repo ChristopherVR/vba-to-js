@@ -21,8 +21,7 @@ import {
 	type UdtField,
 	type UdtType,
 	type Value,
-	type VbaLimits,
-	type VbaLocale,
+	type VbaEnv,
 } from 'vba-interpreter/runtime';
 import type { Conversions } from './convert';
 
@@ -38,8 +37,8 @@ function boundsOf(flat: readonly number[]): Bound[] {
 export class Storage {
 	constructor(
 		private readonly conv: Conversions,
-		private readonly limits: VbaLimits,
-		private readonly loc: VbaLocale,
+		/** The session: locale and limits of element coercion and allocation. */
+		private readonly env: VbaEnv,
 	) {}
 
 	/** A reference over a getter and setter (a variable passed ByRef). */
@@ -68,14 +67,13 @@ export class Storage {
 	): VbaArray =>
 		new VbaArray(elemVt, bounds ? boundsOf(bounds) : [], {
 			fixed,
-			limits: this.limits,
-			locale: this.loc,
+			env: this.env,
 			...(init ? { init } : {}),
 		});
 
 	/** `Array(...)` and ParamArray: a Variant array with lower bound `lo`. */
 	readonly arrOf = (values: readonly Value[], lo: number): Value =>
-		vArr(arrayOf(values, lo, this.limits));
+		vArr(arrayOf(values, lo, this.env));
 
 	/** Wraps an array variable as a Value (to pass it on or read it as a Variant). */
 	readonly vArr = (a: VbaArray): Value => vArr(a);
@@ -107,7 +105,7 @@ export class Storage {
 	};
 
 	/** Whole-array assignment to an array variable (`a = b`). */
-	readonly assignArr = (elemVt: number, v: Value): VbaArray => assignArray(elemVt, v, this.limits);
+	readonly assignArr = (elemVt: number, v: Value): VbaArray => assignArray(elemVt, v, this.env);
 
 	/** `LBound(a[, dim])` of an array variable or a Value holding an array (13 otherwise). */
 	readonly lb = (a: VbaArray | Value, dim?: Value): Value =>
@@ -139,7 +137,7 @@ export class Storage {
 				...(array ? { array } : {}),
 			});
 		}
-		return defineUdt(name, fields);
+		return defineUdt(name, fields, this.env);
 	};
 	/** A new value of a user-defined type. */
 	readonly newUdt = (t: UdtType): Value => vUdt(t.create());

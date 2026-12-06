@@ -23,7 +23,7 @@ export function createLibrary(session: VbaSession): Readonly<Record<string, Fn>>
 				table[key] = (...a) => f(...a, session);
 				break;
 			case 'compare':
-				table[key] = (text, ...a) => f(...a, text, session);
+				table[key] = (text, ...a) => f(...a, text ? 1 : 0, session);
 				break;
 			case 'session':
 				table[key] = (...a) => f(session, ...a);

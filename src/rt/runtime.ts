@@ -80,10 +80,10 @@ export class RuntimeServices {
 
 	constructor(readonly options: RuntimeOptions) {
 		this.session = createSession({ ...options.session, limits: options.limits });
-		const loc = this.session.locale;
-		this.conv = new Conversions(loc);
-		this.ops = new Operators(loc, options.limits);
-		this.storage = new Storage(this.conv, options.limits, loc);
+		const env = this.session;
+		this.conv = new Conversions(env);
+		this.ops = new Operators(env);
+		this.storage = new Storage(this.conv, env);
 		this.errors = new ErrorFlow(this.session.err);
 		this.debug = new DebugOutput(this.session);
 		this.guard = new ExecGuard(options.limits, options.signal, options.now ?? (() => Date.now()));
@@ -106,7 +106,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		globals: g,
 	} = s;
 	const strs = new StringStatements(s.session, conv);
-	const errObj = vObj(errHostObject(s.session.err, s.session.locale));
+	const errObj = vObj(errHostObject(s.session.err, s.session));
 	const facade: Record<RtMember, unknown> = {
 		E: EMPTY,
 		NUL: NULL,
@@ -260,7 +260,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		lb: st.lb,
 		ub: st.ub,
 		self: instanceOf,
-		newColl: () => newCollection(s.options.limits, s.session.locale),
+		newColl: () => newCollection(s.session),
 		sy,
 	};
 	return Object.freeze(facade);
