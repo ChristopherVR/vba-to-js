@@ -106,9 +106,11 @@ never a hang).
 
 Trade-off, measured (`bun bench/run.ts`): pure numeric code compiles to sync functions and runs
 1.5 to 300 times faster than the interpreter; code that touches objects is async, and its awaits
-cost little when the host answers synchronously. In the conformance corpus 1113 of 1513
-generated functions are async, because the semantic layer binds members of class-typed variables
-late; early binding of class members in `vba-interpreter/semantic` would make most of them sync.
+cost little when the host answers synchronously. Members of class-typed variables bind early
+(native calls, sync when the member is), except for classes used as interfaces. In the
+conformance corpus 1102 of 1513 generated functions are still async: the harness's `Out` writes
+to a host object, so everything that prints is async. Macros that print through a synchronous
+host pay one `isP` check per call, not a microtask.
 
 ## Control flow
 
