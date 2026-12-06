@@ -115,6 +115,8 @@ export const RT_MEMBER_LIST = [
 	'resume',
 	'leaveFrame',
 	'raise',
+	'end',
+	'stop',
 	// Debug
 	'print',
 	'dassert',

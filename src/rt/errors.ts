@@ -10,6 +10,7 @@ import {
 	scalar,
 	toLng,
 	toStr,
+	VbaAbort,
 	VbaRuntimeError,
 	vLng,
 	vStr,
@@ -20,6 +21,13 @@ import {
 	type VbaLocale,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
+
+/** A `Stop` statement: an abort (On Error cannot trap it) that keeps module state. */
+export class StopRequest extends VbaAbort {
+	constructor() {
+		super('end', 'Stop');
+	}
+}
 
 const opt = (v: Value | undefined): Value | undefined =>
 	v !== undefined && given(v) ? scalar(v) : undefined;
@@ -121,6 +129,16 @@ export class ErrorFlow {
 	/** Leaving a procedure while its handler runs (Exit Sub, End Sub) clears Err. */
 	readonly leaveFrame = (state: OnErrorState): void => {
 		if (state.handling) this.err.clear();
+	};
+
+	/** `End`: stops the program and resets module state (never trapped). */
+	readonly end = (): never => {
+		throw new VbaAbort('end', 'End');
+	};
+
+	/** `Stop`: there is no debugger, so the run halts here (never trapped). */
+	readonly stop = (): never => {
+		throw new StopRequest();
 	};
 
 	/** `Error n` and internal raises: a trappable runtime error with the standard message. */

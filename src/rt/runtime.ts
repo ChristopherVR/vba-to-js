@@ -211,6 +211,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		resume: er.resume,
 		leaveFrame: er.leaveFrame,
 		raise: er.raise,
+		end: er.end,
+		stop: er.stop,
 		print: dbg.print,
 		dassert: dbg.assert,
 		pv: dbg.pv,
