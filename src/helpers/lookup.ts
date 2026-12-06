@@ -1,0 +1,144 @@
+// How translated code finds a member of an object it cannot type: by VBA's case-insensitive name,
+// among the members the object or its class defines, never among JavaScript's own. The tests are
+// by shape, not by identity, so an object made in another realm (an iframe, a worker's structured
+// clone, a `vm` context) stops at its own realm's prototypes too.
+import { noMember } from 'vba-interpreter/runtime';
+import { isUnsafeMember } from '../bridge/names';
+
+const protoOf = (o: object): object | null => Object.getPrototypeOf(o) as object | null;
+const own = Object.getOwnPropertyDescriptor;
+
+/** Whether `f` is a function the engine provides (its source reads `[native code]`). */
+function isNative(f: unknown): boolean {
+	try {
+		return (
+			typeof f === 'function' &&
+			/\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(f))
+		);
+	} catch {
+		return true;
+	}
+}
+
+/**
+ * Whether `o`, met while looking up a member of `target`, is one of JavaScript's own prototypes in
+ * any realm, where a lookup stops: `Object.prototype` (no prototype of its own; an object of the
+ * target's own made without one is a dictionary, not this), `Function.prototype` (callable,
+ * inheriting from `Object.prototype`) and the prototypes of async and generator functions
+ * (inheriting from `Function.prototype` without being callable).
+ */
+function isBuiltinPrototype(target: object, o: object): boolean {
+	const up = protoOf(o);
+	if (up === null) return o !== target || own(o, 'isPrototypeOf') !== undefined;
+	if (typeof o === 'function') return protoOf(up) === null;
+	return typeof up === 'function';
+}
+
+/**
+ * Whether `holder` is the prototype of a class written in script (the translated project's, or
+ * the host's): its `constructor` is a data property holding a function that is not the engine's
+ * own (the link back to the class, or a method the class defines under that name).
+ * `Array.prototype`, the iterator prototypes and the host's native prototypes are not.
+ */
+function isScriptClassPrototype(holder: object): boolean {
+	const d = own(holder, 'constructor');
+	return d !== undefined && 'value' in d && typeof d.value === 'function' && !isNative(d.value);
+}
+
+/**
+ * Whether `key`, found on `holder` while looking up a member of `target`, is the object's own
+ * making rather than JavaScript's. A name of JavaScript's machinery (`constructor`, `toString`,
+ * in any case) counts only on the object itself or on a script class's prototype; `__proto__` only
+ * as a data property of the object itself, and `constructor` only as a data property that is not
+ * the link a prototype keeps to its class (an accessor `constructor`, as the iterator prototype
+ * has, never counts).
+ */
+function isUserMember(target: object, holder: object, key: string): boolean {
+	if (!isUnsafeMember(key)) return true;
+	const d = own(holder, key);
+	if (d === undefined) return false;
+	if (holder !== target && !isScriptClassPrototype(holder)) return false;
+	if (key === '__proto__') return holder === target && 'value' in d;
+	if (key === 'constructor') {
+		if (!('value' in d)) return false;
+		const v: unknown = d.value;
+		return !(typeof v === 'function' && (v as { prototype?: unknown }).prototype === holder);
+	}
+	return true;
+}
+
+/**
+ * Finds a member of an object by VBA's case-insensitive names, tried in order: one the object or
+ * its class defines, the exact spelling first among names differing only in case (a class's
+ * `Constructor` property beside its `constructor` link). Returns the property key, or undefined.
+ */
+export function find(target: object, names: readonly string[]): string | undefined {
+	for (let o: object | null = target; o && !isBuiltinPrototype(target, o); o = protoOf(o)) {
+		const keys = Object.getOwnPropertyNames(o);
+		for (const name of names) {
+			const lower = name.toLowerCase();
+			const candidates = keys
+				.filter((k) => k.toLowerCase() === lower)
+				.sort((a, b) => Number(b === name) - Number(a === name));
+			const found = candidates.find((k) => isUserMember(target, o as object, k));
+			if (found !== undefined) return found;
+		}
+	}
+	return undefined;
+}
+
+/** In this realm: the constructors that compile code and the functions that reach machinery. */
+const FORBIDDEN: ReadonlySet<unknown> = new Set<unknown>(
+	[
+		Function,
+		Object.getPrototypeOf(async () => {}).constructor,
+		Object.getPrototypeOf(function* () {}).constructor,
+		Object.getPrototypeOf(async function* () {}).constructor,
+		eval,
+		Object,
+		Reflect,
+		...Object.getOwnPropertyNames(Object.prototype).map(
+			(n) => own(Object.prototype, n)?.value as unknown,
+		),
+		Function.prototype.call,
+		Function.prototype.apply,
+		Function.prototype.bind,
+	].filter((v) => typeof v === 'function' || (typeof v === 'object' && v !== null)),
+);
+
+/** The names of the engine's functions in {@link FORBIDDEN}, to know them in another realm. */
+const FORBIDDEN_NAMES: ReadonlySet<string> = new Set([
+	'Function',
+	'AsyncFunction',
+	'GeneratorFunction',
+	'AsyncGeneratorFunction',
+	'eval',
+	'Object',
+	'__defineGetter__',
+	'__defineSetter__',
+	'__lookupGetter__',
+	'__lookupSetter__',
+	'call',
+	'apply',
+	'bind',
+]);
+
+/** Whether `value` is one of {@link FORBIDDEN}, from this realm or another. */
+function isForbidden(value: unknown): boolean {
+	if (FORBIDDEN.has(value)) return true;
+	if (typeof value === 'function') {
+		const name = own(value, 'name')?.value as unknown;
+		return typeof name === 'string' && FORBIDDEN_NAMES.has(name) && isNative(value);
+	}
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		own(value, Symbol.toStringTag)?.value === 'Reflect'
+	);
+}
+
+/** Reads member `key` of `target` (through its getter): error 438 for a forbidden value. */
+export function read(target: object, key: string): unknown {
+	const value: unknown = Reflect.get(target, key);
+	return isForbidden(value) ? noMember(key) : value;
+}
