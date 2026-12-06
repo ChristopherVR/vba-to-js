@@ -13,7 +13,9 @@ export type DiagnosticSeverity = 'error' | 'warning' | 'info';
  * - `unsupported`: a construct with no translation; the output raises error 445 there;
  * - `unstructured`: control flow (GoTo, GoSub, Resume) translated to a state machine or not at all;
  * - `semantics`: translated, but TypeScript behaves differently in a corner VBA defines;
- * - `subset`: TypeScript outside the subset the reverse translator reads.
+ * - `subset`: TypeScript outside the subset the reverse translator reads;
+ * - `name`: a module or member name the output cannot hold as written (the module is skipped, or
+ *   the name escaped).
  */
 export type DiagnosticCode =
 	| 'parse'
@@ -21,7 +23,8 @@ export type DiagnosticCode =
 	| 'unsupported'
 	| 'unstructured'
 	| 'semantics'
-	| 'subset';
+	| 'subset'
+	| 'name';
 
 /** A problem found in one module, at a span of its source. */
 export interface Diagnostic {
@@ -55,6 +58,12 @@ export class DiagnosticBag {
 		this.add('info', code, message, span);
 	}
 }
+
+/** The span of a whole input, for a diagnostic about the module rather than a place in it. */
+export const START: Span = {
+	start: { line: 1, column: 1, offset: 0 },
+	end: { line: 1, column: 1, offset: 0 },
+};
 
 /** Builds a span from 1-based lines and columns and 0-based offsets. */
 export const spanOf = (

@@ -70,7 +70,7 @@ const RULES: Readonly<Record<string, LayerRule>> = {
 	bridge: { layers: [], packages: NONE },
 	helpers: { layers: ['bridge', 'browser'], packages: /^vba-interpreter\/(?:runtime|semantic)$/ },
 	front: { layers: ['bridge'], packages: FRONT_PACKAGES },
-	ts: { layers: [], packages: NONE },
+	ts: { layers: ['bridge'], packages: NONE },
 	translate: { layers: ['bridge', 'front', 'ts', 'standalone'], packages: FRONT_PACKAGES },
 	// `@babel/types` only for types (checked below): it is the parser's AST, erased at build.
 	reverse: {

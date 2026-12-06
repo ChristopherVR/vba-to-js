@@ -34,7 +34,12 @@ export type Expr =
 			readonly args: readonly Expr[];
 			readonly typeArgs?: readonly string[] | undefined;
 	  }
-	| { readonly kind: 'new'; readonly callee: Expr; readonly args: readonly Expr[] }
+	| {
+			readonly kind: 'new';
+			readonly callee: Expr;
+			readonly args: readonly Expr[];
+			readonly typeArgs?: readonly string[] | undefined;
+	  }
 	| { readonly kind: 'member'; readonly object: Expr; readonly name: string }
 	| { readonly kind: 'index'; readonly object: Expr; readonly index: Expr }
 	| { readonly kind: 'assign'; readonly op: string; readonly target: Expr; readonly value: Expr }

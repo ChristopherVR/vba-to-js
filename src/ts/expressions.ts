@@ -1,5 +1,8 @@
 // Prints expressions on one line with the fewest parentheses JavaScript's precedence allows.
 import type { Expr, Param } from './ast';
+import { isPlainProperty } from '../bridge/identifiers';
+import { binding, literal, propertyKey, reference, typeText } from './gate';
+import { quote, templateText } from './strings';
 
 /** Binding strength of binary operators (higher binds tighter). */
 const BINARY: Readonly<Record<string, number>> = {
@@ -63,40 +66,6 @@ export function precedence(e: Expr): number {
 	}
 }
 
-/** A string literal with single quotes. */
-export function quote(value: string): string {
-	let out = "'";
-	for (const ch of value) {
-		const code = ch.codePointAt(0) as number;
-		if (ch === "'" || ch === '\\') out += `\\${ch}`;
-		else if (ch === '\n') out += '\\n';
-		else if (ch === '\r') out += '\\r';
-		else if (ch === '\t') out += '\\t';
-		else if (code < 0x20 || code === 0x2028 || code === 0x2029 || (code >= 0x7f && code < 0xa0))
-			out += `\\u${code.toString(16).padStart(4, '0')}`;
-		else out += ch;
-	}
-	return `${out}'`;
-}
-
-const IDENT = /^[A-Za-z_$][\w$]*$/;
-
-/** The text of a template literal part, escaped. */
-function templateText(text: string): string {
-	let out = '';
-	for (const ch of text) {
-		const code = ch.codePointAt(0) as number;
-		if (ch === '`' || ch === '\\' || ch === '$') out += `\\${ch}`;
-		else if (ch === '\n') out += '\\n';
-		else if (ch === '\r') out += '\\r';
-		else if (ch === '\t') out += '\\t';
-		else if (code < 0x20 || code === 0x2028 || code === 0x2029)
-			out += `\\u${code.toString(16).padStart(4, '0')}`;
-		else out += ch;
-	}
-	return out;
-}
-
 /** Prints `e`, wrapping it in parentheses when its precedence is below `min`. */
 export function printExpr(e: Expr, min = 0): string {
 	const text = printBare(e);
@@ -106,22 +75,26 @@ export function printExpr(e: Expr, min = 0): string {
 export function printParams(params: readonly Param[]): string {
 	return params
 		.map((p) => {
-			let s = p.rest ? `...${p.name}` : p.name;
+			let s = p.rest ? `...${binding(p.name)}` : binding(p.name);
 			if (p.optional && !p.init) s += '?';
-			if (p.type) s += `: ${p.type}`;
+			if (p.type) s += `: ${typeText(p.type)}`;
 			if (p.init) s += ` = ${printExpr(p.init, ASSIGN + 1)}`;
 			return s;
 		})
 		.join(', ');
 }
 
+const typeArgs = (list: readonly string[] | undefined): string =>
+	list?.length ? `<${list.map(typeText).join(', ')}>` : '';
+
 const args = (list: readonly Expr[]): string => list.map((a) => printExpr(a, ASSIGN)).join(', ');
 
 function printBare(e: Expr): string {
 	switch (e.kind) {
 		case 'id':
+			return reference(e.name);
 		case 'lit':
-			return e.kind === 'id' ? e.name : e.text;
+			return literal(e.text);
 		case 'str':
 			return quote(e.value);
 		case 'binary': {
@@ -144,13 +117,12 @@ function printBare(e: Expr): string {
 		case 'postfix':
 			return `${printExpr(e.operand, POSTFIX)}${e.op}`;
 		case 'call': {
-			const types = e.typeArgs?.length ? `<${e.typeArgs.join(', ')}>` : '';
-			return `${printExpr(e.callee, CALL)}${types}(${args(e.args)})`;
+			return `${printExpr(e.callee, CALL)}${typeArgs(e.typeArgs)}(${args(e.args)})`;
 		}
 		case 'new':
-			return `new ${printExpr(e.callee, CALL + 1)}(${args(e.args)})`;
+			return `new ${printExpr(e.callee, CALL + 1)}${typeArgs(e.typeArgs)}(${args(e.args)})`;
 		case 'member':
-			return IDENT.test(e.name)
+			return isPlainProperty(e.name)
 				? `${printExpr(e.object, CALL)}.${e.name}`
 				: `${printExpr(e.object, CALL)}[${quote(e.name)}]`;
 		case 'index':
@@ -164,7 +136,7 @@ function printBare(e: Expr): string {
 		case 'object':
 			return e.entries.length === 0
 				? '{}'
-				: `{ ${e.entries.map((x) => `${x.name}: ${printExpr(x.value, ASSIGN)}`).join(', ')} }`;
+				: `{ ${e.entries.map((x) => `${propertyKey(x.name, 'object')}: ${printExpr(x.value, ASSIGN)}`).join(', ')} }`;
 		case 'template':
 			return `\`${e.parts.map((p) => (typeof p === 'string' ? templateText(p) : `\${${printExpr(p)}}`)).join('')}\``;
 		case 'arrow': {

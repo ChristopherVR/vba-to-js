@@ -1,6 +1,8 @@
 // The names translated TypeScript uses for VBA's library and operators. The helpers export them,
 // the translator writes them and the reverse translator reads them back, so this file is the one
 // list of the spellings both directions agree on.
+import { decodeBinding, JS_RESERVED, tsBinding } from './identifiers';
+import { vbaName } from './vba-names';
 
 /** The module specifier translated code imports the helpers from, unless an option says another. */
 export const HELPERS_MODULE = 'vba-to-js/helpers';
@@ -85,27 +87,36 @@ export const OPERATOR_OF_HELPER: Readonly<Record<string, string>> = Object.fromE
 	Object.entries(VARIANT_OPERATORS).map(([op, fn]) => [fn, op]),
 );
 
-/** Words a VBA name may be but a TypeScript identifier may not; such names get a `_` suffix. */
-export const TS_RESERVED: ReadonlySet<string> = new Set(
-	(
-		'arguments await break case catch class const continue debugger default delete do else enum ' +
-		'eval export extends false finally for function if implements import in instanceof interface ' +
-		'let new null package private protected public return static super switch this throw true try ' +
-		'typeof undefined var void while with yield constructor host'
-	).split(' '),
-);
-
-/** A VBA name as a TypeScript identifier: reserved words get a `_` suffix. */
-export const tsIdentifier = (name: string): string => (TS_RESERVED.has(name) ? `${name}_` : name);
+/**
+ * Words a VBA name may be but a TypeScript binding may not (or should not shadow): the JavaScript
+ * reserved words, plus `constructor` and `host`. Such names get a `_` suffix.
+ */
+export const TS_RESERVED: ReadonlySet<string> = new Set([...JS_RESERVED, 'constructor', 'host']);
 
 /**
- * The VBA name of a TypeScript identifier written by {@link tsIdentifier}; a name VBA cannot
- * write bare (`_NewEnum`) is bracketed.
+ * A VBA name as a TypeScript identifier: reserved words get a `_` suffix, a name that is not an
+ * identifier is escaped (`[a b]` becomes `$$a$20$b`, see {@link tsBinding}).
  */
-export function vbaIdentifier(name: string): string {
+export const tsIdentifier = (name: string): string =>
+	TS_RESERVED.has(name) ? `${name}_` : tsBinding(name);
+
+/**
+ * The VBA name of a TypeScript identifier written by {@link tsIdentifier}: escaped names are
+ * decoded and reserved-word suffixes dropped. The result is not yet safe to write; pass it to
+ * {@link vbaName}.
+ */
+export function vbaNameOf(name: string): string {
+	const decoded = decodeBinding(name);
+	if (decoded !== null) return decoded;
 	if (name.endsWith('_')) {
 		const base = name.slice(0, -1);
 		if (TS_RESERVED.has(base)) return base;
 	}
-	return /^[A-Za-z][A-Za-z0-9_]*$/.test(name) ? name : `[${name}]`;
+	return name;
 }
+
+/** The VBA name of a TypeScript identifier or property name, as VBA text (see {@link vbaName}). */
+export const vbaIdentifier = (name: string): string => vbaName(vbaNameOf(name));
+
+/** The same for a member after a dot, where VBA keywords are names (`.End`). */
+export const vbaMember = (name: string): string => vbaName(vbaNameOf(name), true);

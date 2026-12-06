@@ -9,7 +9,7 @@ import type {
 } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import { VARIANT_OPERATORS } from '../bridge/names';
-import { binary, call, lit, str, type Expr } from '../ts/ast';
+import { binary, call, id, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { isNumber } from './types';
 
@@ -179,7 +179,7 @@ export class OperatorTranslator {
 		if (target && target.kind === 'class') {
 			const cls = this.x.ctx.isOther(target.name)
 				? this.x.ctx.imports.fromModule(target.name, target.name)
-				: lit(target.name);
+				: id(target.name);
 			return binary('instanceof', v, cls);
 		}
 		return binary(

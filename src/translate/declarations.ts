@@ -11,6 +11,8 @@ import type {
 	TypeDeclaration,
 	VariableDeclaration,
 } from 'vba-interpreter/lang';
+import { tsBinding } from '../bridge/identifiers';
+import { tsIdentifier } from '../bridge/names';
 import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
 import { assign, call, id, str, type ClassMember, type Expr, type Stmt } from '../ts/ast';
 import { at, type ModuleContext } from './context';
@@ -76,7 +78,7 @@ export class DeclarationTranslator {
 				kind: 'function',
 				name: `new${d.name.name}`,
 				params: [],
-				returnType: d.name.name,
+				returnType: tsBinding(d.name.name),
 				body: [{ kind: 'return', value: object }],
 				exported: isExported,
 			},
@@ -126,7 +128,7 @@ export class DeclarationTranslator {
 		const params = d.parameters
 			.map((p, i) => {
 				const type = this.paramType(p);
-				return `${p.name.name}: ${refs.has(i) ? `${this.ctx.imports.type('Ref')}<${type}>` : type}`;
+				return `${tsIdentifier(p.name.name)}: ${refs.has(i) ? `${this.ctx.imports.type('Ref')}<${type}>` : type}`;
 			})
 			.join(', ');
 		return {
@@ -135,7 +137,8 @@ export class DeclarationTranslator {
 			readonly: true,
 			init: {
 				kind: 'new',
-				callee: { kind: 'id', name: `${nameOf(this.x.helper('VbEvent'))}<[${params}]>` },
+				callee: this.x.helper('VbEvent'),
+				typeArgs: [`[${params}]`],
 				args: [],
 			},
 			at: at(d.span),
@@ -177,5 +180,3 @@ export class DeclarationTranslator {
 		return module ? module.name : this.ctx.imports.type('VbObject');
 	}
 }
-
-const nameOf = (e: Expr): string => (e.kind === 'id' ? e.name : 'VbEvent');

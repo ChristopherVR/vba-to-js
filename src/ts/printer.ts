@@ -3,6 +3,7 @@
 // tree carries. Statements with a VBA position are recorded for the source map.
 import type { ClassMember, IfStmt, Param, SourceAt, Stmt } from './ast';
 import { printExpr, printParams } from './expressions';
+import { binding, commentLines, modulePath, propertyKey, typeText } from './gate';
 import { encodeSourceMap, type SourceMapV3 } from './sourcemap';
 import { CodeWriter } from './writer';
 
@@ -11,8 +12,11 @@ export interface PrintResult {
 	readonly map: SourceMapV3;
 }
 
-const end = (s: { readonly trailing?: string | undefined }): string =>
-	s.trailing !== undefined ? ` //${s.trailing}` : '';
+interface Trailed {
+	readonly trailing?: string | undefined;
+}
+
+const typed = (type: string | undefined): string => (type ? `: ${typeText(type)}` : '');
 
 const exported = (s: { readonly exported?: boolean | undefined }): string =>
 	s.exported ? 'export ' : '';
@@ -24,6 +28,22 @@ export class TsPrinter {
 	print(statements: readonly Stmt[], file: string, source: string): PrintResult {
 		this.statements(statements);
 		return { code: this.w.text(), map: encodeSourceMap(this.w.mappings, file, source) };
+	}
+
+	/** A line, then the comment trailing it: its first line at the end, the rest below. */
+	private line(text: string, s: Trailed, at?: SourceAt): void {
+		if (s.trailing === undefined) {
+			this.w.line(text, at);
+			return;
+		}
+		const [first, ...rest] = commentLines(s.trailing);
+		this.w.line(`${text} //${first}`, at);
+		for (const more of rest) this.w.line(`//${more}`);
+	}
+
+	/** A comment, one `//` line per line of its text. */
+	private comment(text: string, at?: SourceAt): void {
+		for (const line of commentLines(text)) this.w.line(`//${line}`, at);
 	}
 
 	private statements(list: readonly Stmt[]): void {
@@ -44,12 +64,11 @@ export class TsPrinter {
 		const at = 'at' in s ? s.at : undefined;
 		switch (s.kind) {
 			case 'expr':
-				this.w.line(`${printExpr(s.expr)};${end(s)}`, at);
+				this.line(`${printExpr(s.expr)};`, s, at);
 				return;
 			case 'var': {
-				const type = s.type ? `: ${s.type}` : '';
 				const init = s.init ? ` = ${printExpr(s.init, 2)}` : '';
-				this.w.line(`${exported(s)}${s.keyword} ${s.name}${type}${init};${end(s)}`, at);
+				this.line(`${exported(s)}${s.keyword} ${binding(s.name)}${typed(s.type)}${init};`, s, at);
 				return;
 			}
 			case 'if':
@@ -77,14 +96,14 @@ export class TsPrinter {
 				this.switchStatement(s);
 				return;
 			case 'return':
-				this.w.line(`return${s.value ? ` ${printExpr(s.value)}` : ''};${end(s)}`, at);
+				this.line(`return${s.value ? ` ${printExpr(s.value)}` : ''};`, s, at);
 				return;
 			case 'break':
 			case 'continue':
-				this.w.line(`${s.kind}${s.label ? ` ${s.label}` : ''};${end(s)}`, at);
+				this.line(`${s.kind}${s.label ? ` ${binding(s.label)}` : ''};`, s, at);
 				return;
 			case 'throw':
-				this.w.line(`throw ${printExpr(s.value)};${end(s)}`, at);
+				this.line(`throw ${printExpr(s.value)};`, s, at);
 				return;
 			case 'try':
 				this.tryStatement(s);
@@ -93,18 +112,18 @@ export class TsPrinter {
 				this.block('', s.body, at);
 				return;
 			case 'labeled':
-				this.w.line(`${s.label}:`, at);
+				this.w.line(`${binding(s.label)}:`, at);
 				this.statement(s.body);
 				return;
 			case 'comment':
-				this.w.line(`//${s.text}`, at);
+				this.comment(s.text, at);
 				return;
 			case 'blank':
 				this.w.line('');
 				return;
 			case 'function':
 				this.block(
-					`${exported(s)}function ${s.name}(${printParams(s.params)})${s.returnType ? `: ${s.returnType}` : ''}`,
+					`${exported(s)}function ${binding(s.name)}(${printParams(s.params)})${typed(s.returnType)}`,
 					s.body,
 					at,
 				);
@@ -113,20 +132,20 @@ export class TsPrinter {
 				this.classDeclaration(s);
 				return;
 			case 'typeAlias':
-				this.w.line(`${exported(s)}type ${s.name} = ${s.type};${end(s)}`, at);
+				this.line(`${exported(s)}type ${binding(s.name)} = ${typeText(s.type)};`, s, at);
 				return;
 			case 'interface':
-				this.w.line(`${exported(s)}interface ${s.name} {`, at);
+				this.w.line(`${exported(s)}interface ${binding(s.name)} {`, at);
 				this.w.indent();
-				for (const f of s.fields) this.w.line(`${f.name}: ${f.type};`);
+				for (const f of s.fields) this.w.line(`${propertyKey(f.name)}${typed(f.type)};`);
 				this.w.dedent();
 				this.w.line('}');
 				return;
 			case 'enum':
-				this.w.line(`${exported(s)}enum ${s.name} {`, at);
+				this.w.line(`${exported(s)}enum ${binding(s.name)} {`, at);
 				this.w.indent();
 				for (const m of s.members)
-					this.w.line(`${m.name}${m.value ? ` = ${printExpr(m.value, 2)}` : ''},`);
+					this.w.line(`${propertyKey(m.name)}${m.value ? ` = ${printExpr(m.value, 2)}` : ''},`);
 				this.w.dedent();
 				this.w.line('}');
 				return;
@@ -137,10 +156,7 @@ export class TsPrinter {
 	}
 
 	private ifStatement(s: IfStmt, keyword: string): void {
-		this.w.line(
-			`${keyword} (${printExpr(s.test)}) {${s.trailing !== undefined ? ` //${s.trailing}` : ''}`,
-			s.at,
-		);
+		this.line(`${keyword} (${printExpr(s.test)}) {`, s, s.at);
 		this.w.indent();
 		this.statements(s.then);
 		this.w.trimBlank();
@@ -187,7 +203,7 @@ export class TsPrinter {
 		this.w.trimBlank();
 		this.w.dedent();
 		if (s.handler) {
-			this.w.line(`} catch${s.param ? ` (${s.param})` : ''} {`);
+			this.w.line(`} catch${s.param ? ` (${binding(s.param)})` : ''} {`);
 			this.w.indent();
 			this.statements(s.handler);
 			this.w.trimBlank();
@@ -204,8 +220,8 @@ export class TsPrinter {
 	}
 
 	private classDeclaration(s: Extract<Stmt, { kind: 'class' }>): void {
-		const impl = s.implements?.length ? ` implements ${s.implements.join(', ')}` : '';
-		this.w.line(`${exported(s)}class ${s.name}${impl} {`, s.at);
+		const impl = s.implements?.length ? ` implements ${s.implements.map(typeText).join(', ')}` : '';
+		this.w.line(`${exported(s)}class ${binding(s.name)}${impl} {`, s.at);
 		this.w.indent();
 		for (const m of s.members) this.classMember(m);
 		this.w.trimBlank();
@@ -219,13 +235,12 @@ export class TsPrinter {
 				this.w.line('');
 				return;
 			case 'comment':
-				this.w.line(`//${m.text}`, m.at);
+				this.comment(m.text, m.at);
 				return;
 			case 'field': {
 				const mods = `${m.access ? `${m.access} ` : ''}${m.readonly ? 'readonly ' : ''}`;
-				const type = m.type ? `: ${m.type}` : '';
 				const init = m.init ? ` = ${printExpr(m.init, 2)}` : '';
-				this.w.line(`${mods}${m.name}${type}${init};${end(m)}`, m.at);
+				this.line(`${mods}${propertyKey(m.name, 'class')}${typed(m.type)}${init};`, m, m.at);
 				return;
 			}
 			default: {
@@ -233,24 +248,29 @@ export class TsPrinter {
 				const head =
 					m.kind === 'constructor'
 						? 'constructor'
-						: `${access}${m.kind === 'method' ? '' : `${m.kind} `}${m.name}`;
-				const ret = m.returnType ? `: ${m.returnType}` : '';
-				this.block(`${head}(${printParams(m.params as readonly Param[])})${ret}`, m.body, m.at);
+						: `${access}${m.kind === 'method' ? '' : `${m.kind} `}${propertyKey(m.name, 'class')}`;
+				this.block(
+					`${head}(${printParams(m.params as readonly Param[])})${typed(m.returnType)}`,
+					m.body,
+					m.at,
+				);
 			}
 		}
 	}
 
 	private importDeclaration(s: Extract<Stmt, { kind: 'import' }>): void {
 		if (s.namespace) {
-			this.w.line(`import * as ${s.namespace} from '${s.from}';`);
+			this.w.line(`import * as ${binding(s.namespace)} from ${modulePath(s.from)};`);
 			return;
 		}
 		const names = [
-			...(s.types ?? []).map((t) => `type ${t}`),
-			...s.names.map((n) => (n.alias ? `${n.name} as ${n.alias}` : n.name)),
+			...(s.types ?? []).map((t) => `type ${binding(t)}`),
+			...s.names.map((n) =>
+				n.alias ? `${binding(n.name)} as ${binding(n.alias)}` : binding(n.name),
+			),
 		];
 		if (names.length === 0) return;
-		const one = `import { ${names.join(', ')} } from '${s.from}';`;
+		const one = `import { ${names.join(', ')} } from ${modulePath(s.from)};`;
 		if (one.length <= 100) {
 			this.w.line(one);
 			return;
@@ -259,6 +279,6 @@ export class TsPrinter {
 		this.w.indent();
 		for (const n of names) this.w.line(`${n},`);
 		this.w.dedent();
-		this.w.line(`} from '${s.from}';`);
+		this.w.line(`} from ${modulePath(s.from)};`);
 	}
 }

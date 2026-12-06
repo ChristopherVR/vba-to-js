@@ -2,9 +2,11 @@
 // are known) or one module, each module written as a TypeScript file with a source map and the
 // diagnostics of every construct that did not translate exactly.
 import type { BoundModule } from 'vba-interpreter/semantic';
-import type { Diagnostic } from '../front/diagnostics';
+import { moduleNameProblem } from '../bridge/vba-names';
+import { DiagnosticBag, START, type Diagnostic } from '../front/diagnostics';
 import { VbaProject, type VbaModuleInput } from '../front/project';
 import type { Stmt } from '../ts/ast';
+import { UnsafeOutputError } from '../ts/gate';
 import { TsPrinter } from '../ts/printer';
 import type { SourceMapV3 } from '../ts/sourcemap';
 import { ProgramFacts } from './analysis';
@@ -59,13 +61,65 @@ function declaredNames(module: BoundModule): Set<string> {
 	return new Set(names.map((n) => n.toLowerCase()));
 }
 
+/**
+ * The modules whose names can be file names and import paths, and a diagnostic for each other one
+ * (a bad name, or a second module of the same name): those are not translated.
+ */
+function acceptModules(inputs: readonly VbaModuleInput[]): {
+	accepted: VbaModuleInput[];
+	rejected: Diagnostic[];
+} {
+	const accepted: VbaModuleInput[] = [];
+	const rejected: Diagnostic[] = [];
+	const seen = new Set<string>();
+	for (const input of inputs) {
+		const problem =
+			moduleNameProblem(input.name) ??
+			(seen.has(input.name.toLowerCase()) ? 'another module has the same name' : null);
+		if (problem === null) {
+			seen.add(input.name.toLowerCase());
+			accepted.push(input);
+			continue;
+		}
+		const bag = new DiagnosticBag(JSON.stringify(input.name));
+		bag.error('name', `Module ${JSON.stringify(input.name)} was not translated: ${problem}`, START);
+		rejected.push(...bag.items);
+	}
+	return { accepted, rejected };
+}
+
+/**
+ * Prints a module. The printer refuses text that is not safe to write (see `UnsafeOutputError`);
+ * the module then becomes a file that says so, with an error diagnostic.
+ */
+function print(
+	statements: readonly Stmt[],
+	fileName: string,
+	module: BoundModule,
+	bag: DiagnosticBag,
+): { code: string; map: SourceMapV3 } {
+	const source = `${module.name}.${module.kind === 'class' ? 'cls' : 'bas'}`;
+	try {
+		return new TsPrinter().print(statements, fileName, source);
+	} catch (e) {
+		if (!(e instanceof UnsafeOutputError)) throw e;
+		bag.error('name', `The module was not translated: ${e.message}`, START);
+		return new TsPrinter().print(
+			[{ kind: 'comment', text: ' This module was not translated: see the diagnostics.' }],
+			fileName,
+			source,
+		);
+	}
+}
+
 /** Translates every module of a VBA project to TypeScript. */
 export function translateModules(
 	inputs: readonly VbaModuleInput[],
 	options: TranslateOptions = {},
 ): TranslateResult {
 	const resolved = resolveOptions(options);
-	const project = new VbaProject(inputs, {
+	const { accepted, rejected } = acceptModules(inputs);
+	const project = new VbaProject(accepted, {
 		hostGlobals: resolved.hostGlobals,
 		...(resolved.constants ? { constants: resolved.constants } : {}),
 	});
@@ -100,11 +154,7 @@ export function translateModules(
 		const head = [...imports.declarations(), ...aliases];
 		const statements: Stmt[] = head.length > 0 ? [...head, { kind: 'blank' }, ...body] : body;
 		const fileName = `${module.name}.ts`;
-		const printed = new TsPrinter().print(
-			statements,
-			fileName,
-			`${module.name}.${module.kind === 'class' ? 'cls' : 'bas'}`,
-		);
+		const printed = print(statements, fileName, module, bag);
 		return {
 			name: module.name,
 			fileName,
@@ -114,17 +164,30 @@ export function translateModules(
 		};
 	});
 	const support = resolved.standalone ? standaloneHelpers(used) : [];
-	return { modules, support, diagnostics: modules.flatMap((m) => m.diagnostics) };
+	return {
+		modules,
+		support,
+		diagnostics: [...rejected, ...modules.flatMap((m) => m.diagnostics)],
+	};
 }
 
 /**
  * Translates one module on its own (calls to other modules are then unresolved), with the
- * support files it needs (see {@link TranslateResult.support}).
+ * support files it needs (see {@link TranslateResult.support}). When the module cannot be
+ * translated (its name is not a VBA identifier), `fileName` and `code` are empty and the
+ * diagnostics say why.
  */
 export function translateModule(
 	input: VbaModuleInput,
 	options: TranslateOptions = {},
 ): TranslatedModule & Pick<TranslateResult, 'support'> {
 	const result = translateModules([input], options);
-	return { ...(result.modules[0] as TranslatedModule), support: result.support };
+	const module = result.modules[0] ?? {
+		name: input.name,
+		fileName: '',
+		code: '',
+		map: null,
+		diagnostics: result.diagnostics,
+	};
+	return { ...module, support: result.support };
 }

@@ -2,6 +2,7 @@
 // starts with, and the coarse category the operators choose by.
 import type { ArrayBound } from 'vba-interpreter/lang';
 import type { BoundProgram, StaticType } from 'vba-interpreter/semantic';
+import { tsBinding } from '../bridge/identifiers';
 import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
 import { call, id, lit, str, type Expr } from '../ts/ast';
 import type { ImportSet } from './imports';
@@ -56,7 +57,7 @@ export class TypeMapper {
 	/** A name another module declares, imported when it is not this module. */
 	private declared(name: string, owner: string): string {
 		if (owner.toLowerCase() !== this.module.toLowerCase()) this.imports.fromModule(owner, name);
-		return name;
+		return tsBinding(name);
 	}
 
 	private enumOwner(name: string): string | undefined {
@@ -103,7 +104,7 @@ export class TypeMapper {
 		const name = className.split('.').at(-1) as string;
 		this.imports.type('VbObject');
 		this.hostTypes.add(name);
-		return name;
+		return tsBinding(name);
 	}
 
 	/** The element type `newArray` takes: a VBA type name, or a UDT factory. */
