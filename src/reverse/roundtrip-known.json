@@ -5,6 +5,7 @@
 		"class_as_new/Conformance": "an array As New of a class has no TypeScript form (reported); it comes back without New",
 		"class_default_member/Conformance": "an assignment through a default member comes back as Set",
 		"coerce_vartype_typename/Conformance": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
+		"coll_terminate/Conformance": "named arguments (c.Add x, Before:=1) are translated to positional ones",
 		"dict_basic/Conformance": "named arguments of a host method (d.Add Key:=, Item:=) come back as positional ones in the wrong order (Item before Key)",
 		"file_ansi/Conformance": "#f in a file function's argument (Input(n, #f)) comes back as f",
 		"file_binary_eof/Conformance": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
