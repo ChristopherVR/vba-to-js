@@ -113,32 +113,9 @@ export class OperatorLowerer {
 		return this.compare(COMPARE[op] as BinaryOp, a, b) ?? this.genericRelation(op, a, b, typed);
 	}
 
-	/**
-	 * Is `e` a typed operand of a comparison ([MS-VBAL] 5.6.9.8.1, as Office applies it): a
-	 * declared non-Variant variable, parameter or function result, or a Boolean literal. Number,
-	 * String and Date literals and constants are untyped (`v < "9a"` with v = 9 is True).
-	 */
+	/** Is `e` a typed operand of a comparison (the semantic layer's rule, shared with the interpreter). */
 	typedOperand(e: Expression): boolean {
-		switch (e.kind) {
-			case 'NumberLiteral':
-			case 'StringLiteral':
-			case 'DateLiteral':
-			case 'EmptyLiteral':
-			case 'NullLiteral':
-			case 'NothingLiteral':
-				return false;
-			case 'Paren':
-				return this.typedOperand(e.expression);
-			case 'Unary':
-				return this.typedOperand(e.operand);
-			case 'Name': {
-				const k = this.L.ctx.bound.binding(e)?.kind;
-				if (k === 'const' || k === 'enumMember' || k === 'libraryConstant') return false;
-				return !isVariant(this.L.typeOf(e));
-			}
-			default:
-				return !isVariant(this.L.typeOf(e));
-		}
+		return this.L.ctx.bound.isTypedOperand(e);
 	}
 
 	/** `typed`: compare as declared types rather than as Variants. */

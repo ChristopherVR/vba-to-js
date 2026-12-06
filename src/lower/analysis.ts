@@ -19,8 +19,6 @@ type AnyNode = Parameters<typeof forEachChild>[0];
 interface ProcScan {
 	/** Class modules this procedure instantiates (`New C`, `As New C` variables it touches). */
 	readonly creates: Set<BoundModule>;
-	/** Touches a module, Static or instance variable that some code writes. */
-	sharedState: boolean;
 	/** Calls a member of a class that other classes implement. */
 	interfaceCall: boolean;
 }
@@ -40,7 +38,7 @@ export class ProgramAnalysis {
 	}
 
 	private scan(p: BoundProcedure): ProcScan {
-		const out: ProcScan = { creates: new Set(), sharedState: false, interfaceCall: false };
+		const out: ProcScan = { creates: new Set(), interfaceCall: false };
 		const stack: AnyNode[] = [...p.declaration.body];
 		while (stack.length > 0) {
 			const node = stack.pop() as AnyNode;
@@ -66,7 +64,6 @@ export class ProgramAnalysis {
 	}
 
 	private variable(v: VariableSymbol, out: ProcScan): void {
-		if (v.scope !== 'local' && v.scope !== 'result' && v.usage.written) out.sharedState = true;
 		if (v.isNew && v.type.kind === 'object' && v.type.classModule) {
 			const cls = this.bound.module(v.type.classModule);
 			if (cls) out.creates.add(cls);
@@ -109,12 +106,21 @@ export class ProgramAnalysis {
 		}
 	}
 
-	/** A procedure that may write shared state (directly, through a host, or through a callee). */
+	/**
+	 * A procedure that may write shared state: `facts.writesShared` (module and instance fields,
+	 * ByRef parameters, object members, host names), events and late calls whose handlers may
+	 * write, classes it creates (their Class_Initialize), or any callee that does.
+	 */
 	private solveByValue(procs: readonly BoundProcedure[]): void {
 		const shared = new Set<BoundProcedure>();
 		for (const p of procs) {
 			const scan = this.scans.get(p) as ProcScan;
-			if (scan.sharedState || p.facts.dynamic || p.facts.raisesEvents || scan.creates.size > 0) {
+			if (
+				p.facts.writesShared ||
+				p.facts.dynamic ||
+				p.facts.raisesEvents ||
+				scan.creates.size > 0
+			) {
 				shared.add(p);
 			}
 		}

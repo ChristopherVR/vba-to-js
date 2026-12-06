@@ -10,6 +10,7 @@ import type {
 	LibraryFunction,
 	PropertyGroup,
 } from 'vba-interpreter/semantic';
+import { lenOfType } from 'vba-interpreter/runtime';
 import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import { libraryKey } from '../../abi/library-key';
 import { interfaceMember as qualified } from '../../abi/interface-member';
@@ -29,19 +30,6 @@ const variant = (expr: JsExpr): Lowered => ({
 	repr: { kind: 'value', vt: 12 },
 	type: VARIANT,
 });
-
-/** Bytes of the fixed-size scalar types (Integer, Long, Single, Double, Currency, Date, Boolean, Byte, LongLong). */
-const TYPE_SIZES: Readonly<Record<number, number>> = {
-	2: 2,
-	3: 4,
-	4: 4,
-	5: 8,
-	6: 8,
-	7: 8,
-	11: 2,
-	17: 1,
-	20: 8,
-};
 
 /** The call site of a procedure invoked without arguments. */
 const NO_ARGS: CallSite = { params: [], rest: [] };
@@ -92,7 +80,7 @@ export class CallLowerer {
 				if (inv.indexResult) return this.indexResult(target, inv.group, args);
 				return this.procedure(target, inv.group, inv.site, use);
 			case 'library':
-				return this.library(inv.entry, inv.site, target);
+				return this.library(inv.entry, inv.site, target, inv.typedLength);
 			case 'declare':
 				return variant(rtCall('raise', lit(445)));
 			case 'index':
@@ -175,10 +163,20 @@ export class CallLowerer {
 		);
 	}
 
-	private library(entry: LibraryFunction, site: CallSite, target: Expression): Lowered {
-		const size = this.typedLength(entry, site);
-		if (size !== null)
-			return { expr: lit(size), repr: { kind: 'raw', vt: 3 }, type: scalarType('Long') };
+	private library(
+		entry: LibraryFunction,
+		site: CallSite,
+		target: Expression,
+		typedLength?: number,
+	): Lowered {
+		if (typedLength !== undefined) {
+			// `Len(v)` of a variable declared numeric, Boolean or Date: the byte size of its type.
+			return {
+				expr: lit((lenOfType(typedLength) as { v: number }).v),
+				repr: { kind: 'raw', vt: 3 },
+				type: scalarType('Long'),
+			};
+		}
 		const result = (expr: JsExpr): Lowered => ({
 			expr: entry.async ? this.L.settle(expr) : expr,
 			repr: { kind: 'value', vt: 12 },
@@ -196,22 +194,6 @@ export class CallLowerer {
 			args.unshift(lit(this.L.ctx.module.options.compareText));
 		}
 		return result(call(fn, ...args));
-	}
-
-	/**
-	 * `Len(v)` / `LenB(v)` of a variable declared numeric, Boolean or Date: the size of the type in
-	 * bytes, not the length of its text ([MS-VBAL] 6.1.2.11.1.15).
-	 */
-	private typedLength(entry: LibraryFunction, site: CallSite): number | null {
-		const name = entry.name.toLowerCase();
-		if (name !== 'len' && name !== 'lenb') return null;
-		const e = site.params[0]?.expression;
-		if (!e || e.kind !== 'Name') return null;
-		const k = this.L.ctx.bound.binding(e)?.kind;
-		if (k !== 'variable' && k !== 'param') return null;
-		const t = this.L.typeOf(e);
-		if (t.kind !== 'scalar') return null;
-		return TYPE_SIZES[t.vt] ?? null;
 	}
 
 	private special(entry: LibraryFunction, site: CallSite, target: Expression): JsExpr {
