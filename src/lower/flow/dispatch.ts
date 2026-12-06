@@ -113,6 +113,8 @@ export class ControlFlowLowerer {
 				return this.goto(lit(this.pc(ins.target)));
 			case 'branch':
 				return [this.at(i), ifStmt(not(ins.test), this.goto(lit(this.pc(ins.whenFalse))))];
+			case 'next':
+				return [this.at(i), ...ins.update, ifStmt(ins.test, this.goto(lit(this.pc(ins.top))))];
 			case 'gosub':
 				return [
 					this.at(i),

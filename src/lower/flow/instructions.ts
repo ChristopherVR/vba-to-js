@@ -19,6 +19,17 @@ export type Instr =
 			readonly whenFalse: LabelName;
 			readonly line: number;
 	  }
+	/**
+	 * A For loop's `Next`: `update`, then `if (test) goto top`. One instruction, so an error in the
+	 * increment or the test (an overflow) under Resume Next resumes after the loop, as in VBA.
+	 */
+	| {
+			readonly k: 'next';
+			readonly update: readonly JsStmt[];
+			readonly test: JsExpr;
+			readonly top: LabelName;
+			readonly line: number;
+	  }
 	| { readonly k: 'gosub'; readonly target: LabelName; readonly line: number }
 	/** VBA `Return` (from GoSub). */
 	| { readonly k: 'return'; readonly line: number }

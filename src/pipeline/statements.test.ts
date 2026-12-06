@@ -98,6 +98,17 @@ Handler:
 		expect(await printed(src)).toEqual([' 11 ', ' 1001 custom', 'after']);
 	});
 
+	it('leaves a For loop whose Next overflows under Resume Next (Excel: 32767 6)', async () => {
+		const src = main(`On Error Resume Next
+Dim i As Integer
+For i = 32760 To 32767
+Next
+Debug.Print i; Err.Number`);
+		const r = await runVba(src, 'Main', { limits: { maxSteps: 1e6 } });
+		expect(r.result.ok).toBe(true);
+		expect(r.output).toEqual([' 32767  6 ']);
+	});
+
 	it('reports an untrapped error with its module and line', async () => {
 		const r = await runVba(main('Dim a(2) As Long\na(5) = 1'));
 		expect(r.result.ok).toBe(false);

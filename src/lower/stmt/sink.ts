@@ -148,12 +148,19 @@ export class FlatSink implements FlowSink {
 		const end = this.flat.fresh('endloop');
 		const cleanup = spec.cleanup ?? [];
 		this.loops.push({ kind: spec.kind, end, cleanup });
-		this.flat.label(top);
-		if (spec.pre) this.flat.branch(spec.pre(), end, -1);
-		spec.body();
-		if (spec.update) this.flat.code(spec.update(), -1);
-		if (spec.post) this.flat.branch(spec.post(), end, -1);
-		this.flat.jump(top);
+		if (spec.pre && spec.update) {
+			// A For loop: the increment and the test are one instruction (see `next`).
+			this.flat.branch(spec.pre(), end, -1);
+			this.flat.label(top);
+			spec.body();
+			this.flat.push({ k: 'next', update: spec.update(), test: spec.pre(), top, line: -1 });
+		} else {
+			this.flat.label(top);
+			if (spec.pre) this.flat.branch(spec.pre(), end, -1);
+			spec.body();
+			if (spec.post) this.flat.branch(spec.post(), end, -1);
+			this.flat.jump(top);
+		}
 		this.loops.pop();
 		this.flat.label(end);
 		if (cleanup.length > 0) this.flat.code(cleanup, -1);
