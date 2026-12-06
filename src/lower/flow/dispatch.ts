@@ -1,0 +1,212 @@
+// Turns a flat instruction list into a dispatch loop: one `case` per instruction inside
+// `for (;;) { try { switch ($pc) { ... } } catch ($e) { ... } }`. Fallthrough runs consecutive
+// instructions; a jump sets `$pc` and continues the loop (a back-edge, where the limit check
+// sits). The catch block applies the runtime's `On Error` transitions: Resume Next continues at
+// the instruction after the failing one, a handler label jumps to the handler, otherwise the
+// error propagates. Only procedures that use labels, jumps or On Error pay for this shape.
+import {
+	array,
+	assign,
+	bin,
+	continueStmt,
+	exprStmt,
+	ifStmt,
+	letStmt,
+	lit,
+	method,
+	not,
+	prop,
+	returnStmt,
+	rtCall,
+	throwStmt,
+	whileStmt,
+} from '../../ir/build';
+import type { JsExpr, JsStmt, JsSwitchCase } from '../../ir/nodes';
+import {
+	ACTION,
+	AT,
+	CAUGHT,
+	DEPTH,
+	DISPATCH,
+	ERL,
+	FAILED,
+	GOSUB,
+	GUARD,
+	HANDLER,
+	ON_ERROR,
+	PC,
+} from '../internal';
+import type { Instr, LabelName } from './instructions';
+
+/** The deepest GoSub nesting allowed before error 28 (Out of stack space). */
+export const MAX_GOSUB_DEPTH = 1024;
+
+export class ControlFlowError extends Error {
+	override readonly name = 'ControlFlowError';
+}
+
+export class ControlFlowLowerer {
+	private readonly pcOf = new Map<LabelName, number>();
+
+	constructor(private readonly instrs: readonly Instr[]) {
+		instrs.forEach((ins, i) => {
+			if (ins.k === 'label') {
+				if (this.pcOf.has(ins.name)) throw new ControlFlowError(`Duplicate label ${ins.name}`);
+				this.pcOf.set(ins.name, i);
+			}
+		});
+	}
+
+	/**
+	 * The procedure body: frame variables, then the dispatch loop. `exitValue` is what falling off
+	 * the end returns (the Function's result variable, or nothing for a Sub).
+	 */
+	lower(exitValue: JsExpr | null): JsStmt[] {
+		const cases: JsSwitchCase[] = this.instrs.map((ins, i) => ({
+			test: lit(i),
+			body: this.instr(ins, i),
+		}));
+		cases.push({ test: null, body: this.exit(exitValue) });
+		const loopBody: JsStmt[] = [
+			{
+				k: 'try',
+				block: [{ k: 'switch', discriminant: PC, cases }],
+				param: CAUGHT,
+				handler: this.handler(),
+				finalizer: null,
+			},
+		];
+		return [
+			letStmt(PC, lit(0)),
+			letStmt(AT, lit(0)),
+			letStmt(FAILED, lit(0)),
+			letStmt(HANDLER, lit(-1)),
+			letStmt(ERL, lit(0)),
+			letStmt(GOSUB, array([])),
+			letStmt(ON_ERROR, rtCall('oeState')),
+			whileStmt(lit(true), loopBody, DISPATCH),
+		];
+	}
+
+	private pc(label: LabelName): number {
+		const pc = this.pcOf.get(label);
+		if (pc === undefined) throw new ControlFlowError(`Label not defined: ${label}`);
+		return pc;
+	}
+
+	/** `$pc = target; continue $loop;` */
+	private goto(target: JsExpr): JsStmt[] {
+		return [exprStmt(assign(PC, target)), continueStmt(DISPATCH)];
+	}
+
+	private at(i: number): JsStmt {
+		return exprStmt(assign(AT, lit(i)));
+	}
+
+	private instr(ins: Instr, i: number): JsStmt[] {
+		switch (ins.k) {
+			case 'code':
+				return [this.at(i), ...ins.body];
+			case 'label':
+				return ins.lineNumber === undefined ? [] : [exprStmt(assign(ERL, lit(ins.lineNumber)))];
+			case 'jump':
+				return this.goto(lit(this.pc(ins.target)));
+			case 'branch':
+				return [this.at(i), ifStmt(not(ins.test), this.goto(lit(this.pc(ins.whenFalse))))];
+			case 'gosub':
+				return [
+					this.at(i),
+					ifStmt(bin('>=', prop(GOSUB, 'length'), lit(MAX_GOSUB_DEPTH)), [
+						exprStmt(rtCall('raise', lit(28))),
+					]),
+					exprStmt(method(GOSUB, 'push', lit(i + 1))),
+					...this.goto(lit(this.pc(ins.target))),
+				];
+			case 'return':
+				return [
+					this.at(i),
+					ifStmt(bin('===', prop(GOSUB, 'length'), lit(0)), [exprStmt(rtCall('raise', lit(3)))]),
+					...this.goto(method(GOSUB, 'pop')),
+				];
+			case 'ongoto':
+				return this.onGoTo(ins, i);
+			case 'onerror':
+				return this.onError(ins, i);
+			case 'resume':
+				return this.resume(ins, i);
+			case 'exit':
+				return this.exit(ins.value);
+		}
+	}
+
+	private onGoTo(ins: Extract<Instr, { k: 'ongoto' }>, i: number): JsStmt[] {
+		const out: JsStmt[] = [this.at(i)];
+		// VBA: 0 or more than the list falls through; negative or above 255 is error 5.
+		out.push(
+			ifStmt(bin('||', bin('<', ins.selector, lit(0)), bin('>', ins.selector, lit(255))), [
+				exprStmt(rtCall('raise', lit(5))),
+			]),
+		);
+		ins.targets.forEach((t, n) => {
+			const jump = ins.gosub
+				? [exprStmt(method(GOSUB, 'push', lit(i + 1))), ...this.goto(lit(this.pc(t)))]
+				: this.goto(lit(this.pc(t)));
+			out.push(ifStmt(bin('===', ins.selector, lit(n + 1)), jump));
+		});
+		return out;
+	}
+
+	private onError(ins: Extract<Instr, { k: 'onerror' }>, i: number): JsStmt[] {
+		switch (ins.mode) {
+			case 'goto': {
+				const target = ins.target ?? '';
+				return [
+					this.at(i),
+					exprStmt(assign(HANDLER, lit(this.pc(target)))),
+					exprStmt(rtCall('onErrorSet', ON_ERROR, lit('label'), lit(target))),
+				];
+			}
+			case 'next':
+				return [this.at(i), exprStmt(rtCall('onErrorSet', ON_ERROR, lit('next')))];
+			case 'goto0':
+				return [this.at(i), exprStmt(rtCall('onErrorSet', ON_ERROR, lit('goto0')))];
+			case 'clear':
+				return [this.at(i), exprStmt(rtCall('onErrorClear', ON_ERROR))];
+		}
+	}
+
+	private resume(ins: Extract<Instr, { k: 'resume' }>, i: number): JsStmt[] {
+		const leave = [this.at(i), exprStmt(rtCall('resume', ON_ERROR))];
+		switch (ins.mode) {
+			case 'retry':
+				return [...leave, ...this.goto(FAILED)];
+			case 'next':
+				return [...leave, ...this.goto(bin('+', FAILED, lit(1)))];
+			case 'label':
+				return [...leave, ...this.goto(lit(this.pc(ins.target ?? '')))];
+		}
+	}
+
+	private exit(value: JsExpr | null): JsStmt[] {
+		return [exprStmt(rtCall('leaveFrame', ON_ERROR)), returnStmt(value)];
+	}
+
+	/** The catch block: restore the call depth, then apply On Error. */
+	private handler(): JsStmt[] {
+		const action = ACTION;
+		return [
+			exprStmt(assign(prop(GUARD, 'd'), DEPTH)),
+			{ k: 'let', kind: 'const', id: action, init: rtCall('onError', ON_ERROR, CAUGHT) },
+			ifStmt(bin('===', action, lit('next')), [
+				exprStmt(assign(PC, bin('+', AT, lit(1)))),
+				continueStmt(DISPATCH),
+			]),
+			ifStmt(bin('===', action, lit('handler')), [
+				exprStmt(assign(FAILED, AT)),
+				exprStmt(assign(PC, HANDLER)),
+				continueStmt(DISPATCH),
+			]),
+			throwStmt(CAUGHT),
+		];
+	}
+}
