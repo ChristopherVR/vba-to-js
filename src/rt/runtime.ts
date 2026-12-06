@@ -33,7 +33,7 @@ import {
 import type { RtMember } from '../abi/runtime-abi';
 import { decodeSig } from '../abi/signature';
 import { Adapter, type LateProc, type NativeProc } from './adapt';
-import type { ClassInstance } from './classes';
+import { instanceOf, type ClassInstance } from './classes';
 import { Conversions } from './convert';
 import { DebugOutput } from './debug';
 import { errHostObject, ErrorFlow } from './errors';
@@ -56,7 +56,7 @@ export interface RuntimeOptions {
 	/** The monotonic clock the time limit reads (milliseconds). */
 	readonly now?: () => number;
 	/** The bound VBA library, binary-compare and text-compare variants (supplied by the loader). */
-	readonly library?: { readonly binary: object; readonly text: object };
+	readonly library?: object;
 }
 
 /** The services behind the facade; the loader keeps them to drive runs. */
@@ -240,10 +240,11 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		gget: g.gget,
 		gcall: g.gcall,
 		glet: g.glet,
-		dget: g.dget,
-		dcall: g.dcall,
-		B: s.options.library?.binary ?? Object.freeze(Object.create(null) as object),
-		BT: s.options.library?.text ?? Object.freeze(Object.create(null) as object),
+		dyn: g.dyn,
+		dynLet: g.dynLet,
+		typeIs: g.typeIs,
+		B: s.options.library ?? Object.freeze(Object.create(null) as object),
+		self: instanceOf,
 	};
 	return Object.freeze(facade);
 }

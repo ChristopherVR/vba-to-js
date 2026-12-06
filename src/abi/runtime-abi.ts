@@ -145,11 +145,12 @@ export const RT_MEMBER_LIST = [
 	'gget',
 	'gcall',
 	'glet',
-	'dget',
-	'dcall',
-	// the VBA library (binary and text comparison variants)
+	'dyn',
+	'dynLet',
+	'typeIs',
+	// the VBA library, and the class instance behind an object value
+	'self',
 	'B',
-	'BT',
 ] as const;
 
 export type RtMember = (typeof RT_MEMBER_LIST)[number];
@@ -178,6 +179,7 @@ export const VALUE_PROPERTIES: ReadonlySet<string> = new Set([
 	'lim',
 	'd',
 	'dmax',
+	'ln',
 	'check',
 	'deep',
 	'f',

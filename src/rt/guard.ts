@@ -22,6 +22,8 @@ export class ExecGuard {
 	d = 0;
 	/** Deepest call allowed. */
 	dmax: number;
+	/** The line-table index of the statement running (for error locations); -1 when unknown. */
+	ln = -1;
 	private deadline = Number.POSITIVE_INFINITY;
 
 	constructor(
@@ -36,6 +38,7 @@ export class ExecGuard {
 	begin(): void {
 		this.n = 0;
 		this.d = 0;
+		this.ln = -1;
 		this.deadline = this.now() + this.limits.maxMillis;
 		this.arm();
 		this.poll();

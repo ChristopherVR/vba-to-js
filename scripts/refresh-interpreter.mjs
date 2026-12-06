@@ -13,5 +13,6 @@ const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: 'inherit',
 
 run('git', ['pull', '--ff-only'], dep);
 run('bun', ['install'], dep);
-run('bun', ['run', 'build'], dep);
+run('node', ['scripts/clean.mjs'], dep);
+run('bun', ['--bun', 'x', 'tsdown'], dep);
 run('bun', ['install', '--force'], root);

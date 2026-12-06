@@ -171,3 +171,11 @@ async function* asyncEnum(p: Promise<Value>): AsyncIterable<Value> {
 	const source = enumOf(await p);
 	for await (const item of source) yield item;
 }
+
+/** The compiled class instance an object value holds (424 for a non-object, 91 for Nothing). */
+export function instanceOf(v: Value): ClassInstance {
+	if (v.vt !== 9) throw new VbaRuntimeError(424);
+	if (v.v === null) throw new VbaRuntimeError(91);
+	if (!(v.v instanceof ClassInstance)) throw new VbaRuntimeError(430);
+	return v.v;
+}
