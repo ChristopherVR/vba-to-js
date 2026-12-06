@@ -155,4 +155,16 @@ RSet s = "ab"
 Debug.Print "[" & s & "]"`);
 		expect(await printed(src)).toEqual(['aXYdef', '[ab   ]', '[   ab]']);
 	});
+
+	it('raises 6 for an out-of-range typed conversion and 13 from a Variant', async () => {
+		const src = main(`Dim x, d As Date
+On Error Resume Next
+d = CDate(3000000)
+Debug.Print Err.Number
+Err.Clear
+x = 3000000
+d = CDate(x)
+Debug.Print Err.Number`);
+		expect(await printed(src)).toEqual([' 6 ', ' 13 ']);
+	});
 });

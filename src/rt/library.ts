@@ -5,6 +5,7 @@ import * as runtime from 'vba-interpreter/runtime';
 import type { Value, VbaSession } from 'vba-interpreter/runtime';
 import { LIBRARY_FUNCTIONS } from 'vba-interpreter/semantic';
 import { libraryKey } from '../abi/library-key';
+import { TYPED_CONVERSIONS } from '../abi/typed-conversions';
 
 type Fn = (...args: unknown[]) => unknown;
 
@@ -17,6 +18,11 @@ export function createLibrary(session: VbaSession): Readonly<Record<string, Fn>>
 		if (typeof fn !== 'function') continue;
 		const f = fn as Fn;
 		const key = libraryKey(entry.runtime);
+		if (TYPED_CONVERSIONS.has(entry.runtime)) {
+			// Generated code adds `true` after the argument when it is typed.
+			table[key] = (v, typed) => f(v, session, typed === true);
+			continue;
+		}
 		switch (entry.convention) {
 			case 'env':
 			case 'list':

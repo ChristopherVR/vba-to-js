@@ -13,6 +13,7 @@ import type {
 import { lenOfType } from 'vba-interpreter/runtime';
 import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import { libraryKey } from '../../abi/library-key';
+import { TYPED_CONVERSIONS } from '../../abi/typed-conversions';
 import { interfaceMember as qualified } from '../../abi/interface-member';
 import { array, call, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
@@ -190,6 +191,10 @@ export class CallLowerer {
 			args.push(...fixed, array(site.rest.map((e) => this.L.restValue(e))));
 		}
 		const fn = prop(rt('B'), libraryKey(entry.runtime ?? ''));
+		if (TYPED_CONVERSIONS.has(entry.runtime ?? '')) {
+			const arg = site.params[0]?.expression;
+			if (arg && this.L.typeOf(arg).kind !== 'variant') args.push(lit(true));
+		}
 		if (entry.convention === 'compare') {
 			args.unshift(lit(this.L.ctx.module.options.compareText));
 		}
