@@ -4,13 +4,17 @@
 // `state = 'L'; continue machine;` is `GoTo L`, with `returns.push('returnN')` first it is
 // `GoSub L` (the `returnN` cases are the points after a GoSub, not labels), `popReturn(returns)`
 // is `Return`, and `handling = false; Err.Clear(); state = 'L'` is `Resume L`. The machine's own
-// variables (`state`, `handler`, `handling`, `returns`) and the trap around the switch go away.
+// variables (`state`, `handler`, `handling`, `returns`, or `state2` and so on where a VBA name took
+// the plain one) and the trap around the switch go away.
 import type * as B from '@babel/types';
 import { isErrCall } from './errors';
 import type { StatementWriter } from './statements';
 
 const MACHINE = 'machine';
-const VARIABLES = new Set(['state', 'handler', 'handling', 'returns']);
+/** A machine variable: its role, and a number when the translator had to add one. */
+const VARIABLE = /^(state|handler|handling|returns)\d*$/;
+
+type Role = 'state' | 'handler' | 'handling' | 'returns';
 
 /** Whether a statement list holds the translator's state machine. */
 export function hasMachine(body: readonly B.Statement[]): boolean {
@@ -42,6 +46,13 @@ const isContinue = (s: B.Statement | undefined): boolean =>
 export class MachineWriter {
 	/** The states that are points after a GoSub, not labels of the procedure. */
 	private readonly synthetic = new Set<string>();
+	/** The name each machine variable has in this procedure, read from its declaration. */
+	private readonly names: Record<Role, string> = {
+		state: 'state',
+		handler: 'handler',
+		handling: 'handling',
+		returns: 'returns',
+	};
 
 	constructor(private readonly st: StatementWriter) {}
 
@@ -55,17 +66,23 @@ export class MachineWriter {
 		// The machine's variables and the `if (handling) Err.Clear()` after it.
 		if (
 			s.type === 'VariableDeclaration' &&
-			s.declarations.every((d) => d.id.type === 'Identifier' && VARIABLES.has(d.id.name))
-		)
+			s.declarations.every((d) => d.id.type === 'Identifier' && VARIABLE.test(d.id.name))
+		) {
+			for (const d of s.declarations) {
+				const name = (d.id as B.Identifier).name;
+				this.names[VARIABLE.exec(name)?.[1] as Role] = name;
+			}
 			return this.skip(s);
-		if (s.type === 'IfStatement' && s.test.type === 'Identifier' && s.test.name === 'handling')
+		}
+		const n = this.names;
+		if (s.type === 'IfStatement' && s.test.type === 'Identifier' && s.test.name === n.handling)
 			return this.skip(s);
-		if (assigns(s, 'handler')) return this.skip(s);
-		const target = assigns(list[i + 1], 'state');
-		if (assigns(s, 'handling')) {
+		if (assigns(s, n.handler)) return this.skip(s);
+		const target = assigns(list[i + 1], n.state);
+		if (assigns(s, n.handling)) {
 			// `handling = false; Err.Clear(); state = 'L'; continue machine` is `Resume L`.
 			const clear = list[i + 1];
-			const go = assigns(list[i + 2], 'state');
+			const go = assigns(list[i + 2], n.state);
 			const pragma = clear && this.st.ctx.comments.peekTrailing(clear.loc?.end.line ?? 0);
 			if (
 				isErrCall(clear, 'Clear', this.st) &&
@@ -86,7 +103,7 @@ export class MachineWriter {
 			this.st.ctx.comments.reached(list[i + 2]?.loc?.end.line ?? 0);
 			return 3;
 		}
-		const go = assigns(s, 'state');
+		const go = assigns(s, n.state);
 		if (go && isContinue(list[i + 1])) {
 			if (go.type === 'StringLiteral') this.st.line(s, `GoTo ${go.value}`);
 			else this.st.line(s, 'Return');
@@ -111,7 +128,7 @@ export class MachineWriter {
 		if (
 			c.type === 'MemberExpression' &&
 			c.object.type === 'Identifier' &&
-			c.object.name === 'returns' &&
+			c.object.name === this.names.returns &&
 			arg?.type === 'StringLiteral'
 		)
 			return arg.value;
@@ -136,7 +153,7 @@ export class MachineWriter {
 					: c.consequent;
 			const offset = this.pushed(body[0] as B.Statement) ? 1 : 0;
 			gosub ||= offset === 1;
-			const go = assigns(body[offset], 'state');
+			const go = assigns(body[offset], this.names.state);
 			if (go?.type !== 'StringLiteral' || !isContinue(body[offset + 1])) return 0;
 			labels.push(go.value);
 		}

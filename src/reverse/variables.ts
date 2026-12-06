@@ -144,10 +144,10 @@ export function declare(
 		type.name === 'Variant' && !type.array && !id.typeAnnotation ? '' : ` As ${type.name}`;
 	if (isConst && init) {
 		const text = `${keyword === 'Dim' ? '' : `${keyword} `}Const ${name}${id.typeAnnotation ? asType : ''} = ${x.text(init)}`;
-		proc.declare(id.name, { vbaName: name, type, ref: false, constant: true });
+		proc.declare(id.name, { vbaName: name, type, ref: false, constant: true }, id);
 		return { text, assign: null, redim: null };
 	}
-	proc.declare(id.name, { vbaName: name, type, ref: isRef });
+	proc.declare(id.name, { vbaName: name, type, ref: isRef }, id);
 	let dims = '';
 	let redim: string | null = null;
 	if (

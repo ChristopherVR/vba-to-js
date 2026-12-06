@@ -9,6 +9,7 @@ import {
 	type StaticType,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
+import { tsIdentifier } from '../bridge/names';
 import { call, id, lit, member, str, type Expr } from '../ts/ast';
 import { CallTranslator } from './calls';
 import { coerce } from './coerce';
@@ -146,7 +147,7 @@ export class ExpressionTranslator {
 	/** `Me`: `this` in a class, the host object of a document module. */
 	me(): Expr {
 		if (this.ctx.isClass) return id('this');
-		return member(this.ctx.imports.hostObject(), this.ctx.module.name);
+		return this.calls.objectMember(this.ctx.imports.hostObject(), this.ctx.module.name);
 	}
 
 	/** A name, by its binding. */
@@ -167,12 +168,12 @@ export class ExpressionTranslator {
 				return id(this.proc?.resultName ?? this.ctx.valueName(b.procedure.name));
 			case 'const':
 				if (b.symbol.procedure === null && this.ctx.isOther(b.symbol.module)) {
-					return this.ctx.imports.fromModule(b.symbol.module, b.symbol.name);
+					return this.ctx.imports.fromModule(b.symbol.module, this.ctx.valueName(b.symbol.name));
 				}
 				return id(this.ctx.valueName(b.symbol.name));
 			case 'enumMember': {
 				const owner = this.enumOwner(b.symbol.enumName, b.symbol.module);
-				return member(owner, b.symbol.name);
+				return this.calls.objectMember(owner, b.symbol.name, true);
 			}
 			case 'enum':
 				return this.enumOwner(b.symbol.name, b.symbol.module);
@@ -187,14 +188,14 @@ export class ExpressionTranslator {
 					? this.ctx.imports.fromModule(b.module.name, b.module.name)
 					: id(b.module.name);
 			case 'hostGlobal':
-				return member(this.ctx.imports.hostObject(), b.name);
+				return this.calls.objectMember(this.ctx.imports.hostObject(), b.name);
 			case 'documentObject':
-				return member(this.ctx.imports.hostObject(), b.module.name);
+				return this.calls.objectMember(this.ctx.imports.hostObject(), b.module.name);
 			case 'me':
 				return this.me();
 			case 'dynamic':
 				if (b.fallback && b.fallback.usage.written) return this.variable(b.fallback);
-				return member(this.ctx.imports.hostObject(), b.name);
+				return this.calls.objectMember(this.ctx.imports.hostObject(), b.name);
 			case 'procedure':
 			case 'libraryFunction':
 			case 'declare':
@@ -206,7 +207,8 @@ export class ExpressionTranslator {
 		}
 	}
 
-	private enumOwner(name: string, module: string): Expr {
+	private enumOwner(vbaName: string, module: string): Expr {
+		const name = tsIdentifier(vbaName);
 		return this.ctx.isOther(module) ? this.ctx.imports.fromModule(module, name) : id(name);
 	}
 
@@ -214,7 +216,7 @@ export class ExpressionTranslator {
 	variable(sym: VariableSymbol): Expr {
 		switch (sym.scope) {
 			case 'instance':
-				return member(id('this'), this.ctx.valueName(sym.name));
+				return this.calls.objectMember(id('this'), this.ctx.valueName(sym.name), true);
 			case 'module':
 				if (this.ctx.isOther(sym.module)) {
 					return this.ctx.imports.fromModule(sym.module, this.ctx.valueName(sym.name));
@@ -225,6 +227,7 @@ export class ExpressionTranslator {
 				return this.ctx.isClass ? member(id('this'), name) : id(name);
 			}
 			default: {
+				this.proc?.referenced.add(sym);
 				const local = id(this.ctx.valueName(sym.name));
 				return this.ctx.facts.cells.has(sym) ? member(local, 'value') : local;
 			}
@@ -233,7 +236,8 @@ export class ExpressionTranslator {
 
 	/** The hoisted name of a Static local: `Procedure_name`. */
 	staticName(sym: VariableSymbol): string {
-		return `${this.proc?.procedure.name ?? 'static'}_${sym.name}`;
+		const procedure = this.ctx.valueName(this.proc?.procedure.name ?? 'static');
+		return this.ctx.generated().hoisted(procedure, this.ctx.valueName(sym.name));
 	}
 
 	param(sym: ParamSymbol): Expr {

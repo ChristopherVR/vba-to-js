@@ -2,6 +2,7 @@
 // diagnostics, the output, the comment cursor, what the imports name, and the variables in scope
 // with their VBA types.
 import type * as B from '@babel/types';
+import { vbaNameOf } from '../bridge/identifiers';
 import { vbaIdentifier, vbaMember } from '../bridge/names';
 import { vbaNameProblem } from '../bridge/vba-names';
 import type { DiagnosticBag } from '../front/diagnostics';
@@ -144,7 +145,36 @@ export class ProcedureContext {
 		return this.locals.get(lower(name)) ?? this.module.globals.get(lower(name));
 	}
 
-	declare(tsName: string, info: VarInfo): void {
+	/** The TypeScript name each VBA name declared here came from, by lower-case VBA name. */
+	private readonly vbaNames = new Map<string, string>();
+
+	/**
+	 * Declares a variable. With the declaring node, reports a TypeScript name the translator does
+	 * not write for any VBA name (`$$x`, `_tmp`), a VBA name it cannot hold, and two TypeScript
+	 * names that are one VBA name (`x` and `$$x`, `a` and `A`), which VBA would read as one variable.
+	 */
+	declare(tsName: string, info: VarInfo, node?: { loc?: B.SourceLocation | null }): void {
 		this.locals.set(lower(tsName), info);
+		if (!node) return;
+		const bag = this.module.bag;
+		const decoded = vbaNameOf(tsName);
+		const problem = vbaNameProblem(decoded.name);
+		if (problem !== null)
+			bag.error('name', `${JSON.stringify(decoded.name)} is ${problem}`, spanOf(node));
+		else if (!decoded.canonical)
+			bag.warning(
+				'name',
+				`${tsName} is not a name the translator writes; it becomes the VBA name ${info.vbaName}`,
+				spanOf(node),
+			);
+		const key = lower(info.vbaName);
+		const prior = this.vbaNames.get(key);
+		if (prior !== undefined && prior !== tsName)
+			bag.error(
+				'name',
+				`${prior} and ${tsName} are both the VBA name ${info.vbaName}, which VBA reads as one variable`,
+				spanOf(node),
+			);
+		else this.vbaNames.set(key, tsName);
 	}
 }

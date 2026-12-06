@@ -11,7 +11,7 @@ import type {
 	TypeDeclaration,
 	VariableDeclaration,
 } from 'vba-interpreter/lang';
-import { tsBinding } from '../bridge/identifiers';
+import { tsName } from '../bridge/identifiers';
 import { tsIdentifier } from '../bridge/names';
 import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
 import { assign, call, id, str, type ClassMember, type Expr, type Stmt } from '../ts/ast';
@@ -45,7 +45,7 @@ export class DeclarationTranslator {
 	enumeration(d: EnumDeclaration, exported: boolean): Stmt {
 		return {
 			kind: 'enum',
-			name: d.name.name,
+			name: tsName(d.name.name),
 			exported: exported && d.scope !== 'Private',
 			members: d.members.map((m) => ({
 				name: m.name.name,
@@ -73,12 +73,18 @@ export class DeclarationTranslator {
 			}),
 		};
 		return [
-			{ kind: 'interface', name: d.name.name, exported: isExported, fields, at: at(d.span) },
+			{
+				kind: 'interface',
+				name: tsName(d.name.name),
+				exported: isExported,
+				fields,
+				at: at(d.span),
+			},
 			{
 				kind: 'function',
-				name: `new${d.name.name}`,
+				name: this.ctx.generated().factory(tsName(d.name.name)),
 				params: [],
-				returnType: tsBinding(d.name.name),
+				returnType: tsName(d.name.name),
 				body: [{ kind: 'return', value: object }],
 				exported: isExported,
 			},
@@ -109,11 +115,12 @@ export class DeclarationTranslator {
 			stmts.push(decl);
 			if (this.ctx.facts.sharedWrites.has(sym)) {
 				const type = this.ctx.types.ts(sym.type);
+				const value = name.toLowerCase() === 'value' ? 'newValue' : 'value';
 				stmts.push({
 					kind: 'function',
-					name: `let_${name}`,
-					params: [{ name: 'value', type }],
-					body: [{ kind: 'expr', expr: assign(id(name), id('value')) }],
+					name: this.ctx.generated().setter(name),
+					params: [{ name: value, type }],
+					body: [{ kind: 'expr', expr: assign(id(name), id(value)) }],
 					exported: true,
 				});
 			}

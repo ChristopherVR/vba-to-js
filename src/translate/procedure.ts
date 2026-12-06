@@ -69,7 +69,9 @@ export class ProcedureTranslator {
 			out.push(declareVariable(this.x, bp.result, this.proc.resultName));
 		}
 		for (const l of bp.locals) {
-			if (this.proc.hoisted.has(l))
+			// An undeclared name the code only reads from the host object needs no variable.
+			const unused = l.implicit && !this.proc.referenced.has(l) && !this.ctx.facts.cells.has(l);
+			if (this.proc.hoisted.has(l) && !unused)
 				out.push(declareVariable(this.x, l, this.ctx.valueName(l.name)));
 		}
 		out.push(...main);

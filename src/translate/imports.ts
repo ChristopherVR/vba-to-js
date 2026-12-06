@@ -1,14 +1,16 @@
 // The imports a translated module needs, collected while its code is written: helpers (values
 // and types), names of other translated modules, and the host object. A helper whose name the
 // module declares itself is imported under an alias.
-import { id, type Expr, type Stmt } from '../ts/ast';
+import { isJsMachinery } from '../bridge/names';
+import { call, id, str, type Expr, type Stmt } from '../ts/ast';
 
 export class ImportSet {
 	private readonly helpers = new Map<string, string>();
 	private readonly helperTypes = new Set<string>();
 	private readonly named = new Map<string, Set<string>>();
 	private readonly namespaces = new Set<string>();
-	private host = false;
+	/** The local name of the host object, once the module uses it. */
+	private host: string | undefined;
 	/** Which module each named import comes from. */
 	private readonly owners = new Map<string, string>();
 
@@ -25,10 +27,19 @@ export class ImportSet {
 	helper(name: string): Expr {
 		let local = this.helpers.get(name);
 		if (local === undefined) {
-			local = this.taken.has(name.toLowerCase()) ? `vba_${name.replace('$', 'S')}` : name;
+			local = this.taken.has(name.toLowerCase()) ? this.alias(name.replace('$', 'S')) : name;
 			this.helpers.set(name, local);
 		}
 		return id(local);
+	}
+
+	/** `vba_name`, else `vba2_name`, ...: a local name for an import no VBA name takes. */
+	private alias(name: string): string {
+		const inUse = new Set([...this.helpers.values()].map((n) => n.toLowerCase()));
+		let local = `vba_${name}`;
+		for (let i = 2; this.taken.has(local.toLowerCase()) || inUse.has(local.toLowerCase()); i++)
+			local = `vba${i}_${name}`;
+		return local;
 	}
 
 	/** The helpers (exported names) the module uses as values. */
@@ -55,7 +66,11 @@ export class ImportSet {
 		const key = name.toLowerCase();
 		const owner = this.owners.get(key);
 		if (this.taken.has(key) || (owner !== undefined && owner !== module)) {
-			return { kind: 'member', object: this.namespace(module), name };
+			// `Module2.prototype` reaches nothing on a module namespace, but the printer writes no
+			// member of JavaScript's own machinery bare.
+			return isJsMachinery(name)
+				? call(this.helper('vbMember'), [this.namespace(module), str(name)])
+				: { kind: 'member', object: this.namespace(module), name };
 		}
 		this.owners.set(key, module);
 		let names = this.named.get(module);
@@ -75,8 +90,8 @@ export class ImportSet {
 
 	/** The host object. */
 	hostObject(): Expr {
-		this.host = true;
-		return id('host');
+		this.host ??= this.taken.has('host') ? this.alias('host') : 'host';
+		return id(this.host);
 	}
 
 	/** The import declarations, helpers first. */
@@ -95,7 +110,10 @@ export class ImportSet {
 				from: this.helpersFrom,
 			});
 		}
-		if (this.host) out.push({ kind: 'import', names: [{ name: 'host' }], from: this.hostFrom });
+		if (this.host !== undefined) {
+			const alias = this.host === 'host' ? undefined : this.host;
+			out.push({ kind: 'import', names: [{ name: 'host', alias }], from: this.hostFrom });
+		}
 		for (const module of [...this.namespaces].sort()) {
 			out.push({ kind: 'import', names: [], namespace: module, from: `./${module}${this.suffix}` });
 		}

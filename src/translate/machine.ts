@@ -30,20 +30,44 @@ import type { BodyTranslator } from './body';
 import { at } from './context';
 
 const MACHINE = 'machine';
-const go = (state: Expr): Stmt[] => [
-	{ kind: 'expr', expr: assign(id('state'), state) },
-	{ kind: 'continue', label: MACHINE },
-];
+
+/** The machine's own variables, named so no VBA name of the procedure is spelled the same. */
+interface MachineNames {
+	readonly state: string;
+	readonly returns: string;
+	readonly handler: string;
+	readonly handling: string;
+	readonly error: string;
+}
 
 export class StateMachine {
 	/** The case each `GoSub` returns to. */
 	private readonly returnCase = new Map<Statement, string>();
 	private gosubs = false;
 
+	private readonly n: MachineNames;
+
 	constructor(
 		private readonly body: BodyTranslator,
 		private readonly handlers: boolean,
-	) {}
+	) {
+		const fresh = (base: string): string => body.proc.fresh(base);
+		this.n = {
+			state: fresh('state'),
+			returns: fresh('returns'),
+			handler: fresh('handler'),
+			handling: fresh('handling'),
+			error: fresh('e'),
+		};
+	}
+
+	/** `state = to; continue machine;`. */
+	private go(to: Expr): Stmt[] {
+		return [
+			{ kind: 'expr', expr: assign(id(this.n.state), to) },
+			{ kind: 'continue', label: MACHINE },
+		];
+	}
 
 	private get x() {
 		return this.body.x;
@@ -81,45 +105,48 @@ export class StateMachine {
 		});
 		const first = segments[0]?.name ?? 'start';
 		const decls: Stmt[] = [
-			{ kind: 'var', keyword: 'let', name: 'state', type: 'string', init: str(first) },
+			{ kind: 'var', keyword: 'let', name: this.n.state, type: 'string', init: str(first) },
 		];
 		if (this.gosubs)
 			decls.push({
 				kind: 'var',
 				keyword: 'const',
-				name: 'returns',
+				name: this.n.returns,
 				type: 'string[]',
 				init: { kind: 'array', items: [] },
 			});
-		const machine: Stmt[] = [{ kind: 'switch', subject: id('state'), cases }, { kind: 'break' }];
+		const machine: Stmt[] = [
+			{ kind: 'switch', subject: id(this.n.state), cases },
+			{ kind: 'break' },
+		];
 		if (!this.handlers) {
 			return [...decls, { kind: 'labeled', label: MACHINE, body: { kind: 'for', body: machine } }];
 		}
 		decls.push(
-			{ kind: 'var', keyword: 'let', name: 'handler', type: 'string', init: str('') },
-			{ kind: 'var', keyword: 'let', name: 'handling', init: lit('false') },
+			{ kind: 'var', keyword: 'let', name: this.n.handler, type: 'string', init: str('') },
+			{ kind: 'var', keyword: 'let', name: this.n.handling, init: lit('false') },
 		);
 		this.body.proc.exitPrefix = () => [this.clearIfHandling()];
 		const trap: Stmt[] = [
 			{
 				kind: 'if',
-				test: binary('||', binary('===', id('handler'), str('')), id('handling')),
-				then: [{ kind: 'throw', value: id('e') }],
+				test: binary('||', binary('===', id(this.n.handler), str('')), id(this.n.handling)),
+				then: [{ kind: 'throw', value: id(this.n.error) }],
 			},
-			this.err('capture', [id('e')]),
-			{ kind: 'expr', expr: assign(id('handling'), lit('true')) },
-			{ kind: 'expr', expr: assign(id('state'), id('handler')) },
+			this.err('capture', [id(this.n.error)]),
+			{ kind: 'expr', expr: assign(id(this.n.handling), lit('true')) },
+			{ kind: 'expr', expr: assign(id(this.n.state), id(this.n.handler)) },
 		];
 		const loop: Stmt = {
 			kind: 'for',
-			body: [{ kind: 'try', block: machine, param: 'e', handler: trap }],
+			body: [{ kind: 'try', block: machine, param: this.n.error, handler: trap }],
 		};
 		return [...decls, { kind: 'labeled', label: MACHINE, body: loop }, this.clearIfHandling()];
 	}
 
 	/** Err is cleared when a procedure leaves while its handler runs. */
 	private clearIfHandling(): Stmt {
-		return { kind: 'if', test: id('handling'), then: [this.err('Clear')] };
+		return { kind: 'if', test: id(this.n.handling), then: [this.err('Clear')] };
 	}
 
 	/** The state changes of an `On Error` statement. */
@@ -127,11 +154,11 @@ export class StateMachine {
 		if (!this.handlers) return [];
 		switch (s.action) {
 			case 'goto':
-				return [{ kind: 'expr', expr: assign(id('handler'), str(s.label?.name ?? '')) }];
+				return [{ kind: 'expr', expr: assign(id(this.n.handler), str(s.label?.name ?? '')) }];
 			case 'clear':
-				return [{ kind: 'expr', expr: assign(id('handling'), lit('false')) }];
+				return [{ kind: 'expr', expr: assign(id(this.n.handling), lit('false')) }];
 			default:
-				return [{ kind: 'expr', expr: assign(id('handler'), str('')) }];
+				return [{ kind: 'expr', expr: assign(id(this.n.handler), str('')) }];
 		}
 	}
 
@@ -140,18 +167,18 @@ export class StateMachine {
 		const where = at(s.span);
 		switch (s.kind) {
 			case 'GoTo':
-				return located(go(str(s.label.name)), where);
+				return located(this.go(str(s.label.name)), where);
 			case 'GoSub':
-				return located([this.push(s), ...go(str(s.label.name))], where);
+				return located([this.push(s), ...this.go(str(s.label.name))], where);
 			case 'Return':
-				return located(go(call(this.x.helper('popReturn'), [id('returns')])), where);
+				return located(this.go(call(this.x.helper('popReturn'), [id(this.n.returns)])), where);
 			case 'Resume':
 				if (s.action === 'label' && s.label) {
 					return located(
 						[
-							{ kind: 'expr', expr: assign(id('handling'), lit('false')) },
+							{ kind: 'expr', expr: assign(id(this.n.handling), lit('false')) },
 							this.err('Clear'),
-							...go(str(s.label.name)),
+							...this.go(str(s.label.name)),
 						],
 						where,
 					);
@@ -160,7 +187,7 @@ export class StateMachine {
 			case 'OnGoTo': {
 				const cases: SwitchCase[] = s.labels.map((l, i) => ({
 					tests: [lit(String(i + 1))],
-					body: [...(s.gosub ? [this.push(s)] : []), ...go(str(l.name))],
+					body: [...(s.gosub ? [this.push(s)] : []), ...this.go(str(l.name))],
 				}));
 				return [
 					{
@@ -179,7 +206,7 @@ export class StateMachine {
 
 	private push(s: Statement): Stmt {
 		const to = this.returnCase.get(s) ?? 'start';
-		return { kind: 'expr', expr: call(member(id('returns'), 'push'), [str(to)]) };
+		return { kind: 'expr', expr: call(member(id(this.n.returns), 'push'), [str(to)]) };
 	}
 }
 

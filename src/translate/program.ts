@@ -10,12 +10,13 @@ import { UnsafeOutputError } from '../ts/gate';
 import { TsPrinter } from '../ts/printer';
 import type { SourceMapV3 } from '../ts/sourcemap';
 import { ProgramFacts } from './analysis';
-import { ModuleContext } from './context';
+import { ModuleContext, valueName } from './context';
+import { ProgramNames } from './generated';
 import { ImportSet } from './imports';
 import { ModuleTranslator } from './module';
 import { resolveOptions, type TranslateOptions } from './options';
 import { TypeMapper } from './types';
-import { standaloneHelpers, type SupportFile } from '../standalone/helpers';
+import { STANDALONE_HELPERS, standaloneHelpers, type SupportFile } from '../standalone/helpers';
 
 /** One translated module. */
 export interface TranslatedModule {
@@ -65,7 +66,10 @@ function declaredNames(module: BoundModule): Set<string> {
  * The modules whose names can be file names and import paths, and a diagnostic for each other one
  * (a bad name, or a second module of the same name): those are not translated.
  */
-function acceptModules(inputs: readonly VbaModuleInput[]): {
+function acceptModules(
+	inputs: readonly VbaModuleInput[],
+	reserved: ReadonlySet<string>,
+): {
 	accepted: VbaModuleInput[];
 	rejected: Diagnostic[];
 } {
@@ -73,11 +77,15 @@ function acceptModules(inputs: readonly VbaModuleInput[]): {
 	const rejected: Diagnostic[] = [];
 	const seen = new Set<string>();
 	for (const input of inputs) {
+		const lower = input.name.toLowerCase();
 		const problem =
 			moduleNameProblem(input.name) ??
-			(seen.has(input.name.toLowerCase()) ? 'another module has the same name' : null);
+			(reserved.has(lower)
+				? `the file ${lower}.ts is the translation's own (the host object or the helpers)`
+				: null) ??
+			(seen.has(lower) ? 'another module has the same name' : null);
 		if (problem === null) {
-			seen.add(input.name.toLowerCase());
+			seen.add(lower);
 			accepted.push(input);
 			continue;
 		}
@@ -86,6 +94,18 @@ function acceptModules(inputs: readonly VbaModuleInput[]): {
 		rejected.push(...bag.items);
 	}
 	return { accepted, rejected };
+}
+
+/**
+ * Module names the output's own files take, lower-case: the helpers file and a relative host
+ * import (`./host.js`). A module of that name would overwrite it, on a case-insensitive file
+ * system whatever its case.
+ */
+function reservedModuleNames(hostImport: string): ReadonlySet<string> {
+	const names = new Set([STANDALONE_HELPERS.toLowerCase()]);
+	const host = /^\.\/([^/]+?)(?:\.[cm]?[jt]s)?$/.exec(hostImport)?.[1];
+	if (host) names.add(host.toLowerCase());
+	return names;
 }
 
 /**
@@ -118,12 +138,13 @@ export function translateModules(
 	options: TranslateOptions = {},
 ): TranslateResult {
 	const resolved = resolveOptions(options);
-	const { accepted, rejected } = acceptModules(inputs);
+	const { accepted, rejected } = acceptModules(inputs, reservedModuleNames(resolved.hostImport));
 	const project = new VbaProject(accepted, {
 		hostGlobals: resolved.hostGlobals,
 		...(resolved.constants ? { constants: resolved.constants } : {}),
 	});
 	const facts = new ProgramFacts(project.bound);
+	const programNames = new ProgramNames(project.bound, (n) => valueName(n, resolved.naming));
 	const used = new Set<string>();
 	const usedTypes = new Set<string>();
 	const modules = project.modules.map((module): TranslatedModule => {
@@ -133,7 +154,7 @@ export function translateModules(
 			resolved.importSuffix,
 			declaredNames(module),
 		);
-		const types = new TypeMapper(project.bound, module.name, imports);
+		const types = new TypeMapper(project.bound, module.name, imports, programNames);
 		const bag = project.diagnostics(module.name);
 		const ctx = new ModuleContext(
 			project,
@@ -144,6 +165,7 @@ export function translateModules(
 			bag,
 			project.commentsOf(module),
 			facts,
+			programNames,
 		);
 		const body = new ModuleTranslator(ctx).translate();
 		const aliases: Stmt[] = [...types.hostTypes].sort().map((name) => ({

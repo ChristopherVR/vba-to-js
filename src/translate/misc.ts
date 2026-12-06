@@ -61,9 +61,9 @@ export class MiscTranslator {
 			const b = this.ctx.bound.binding(callee);
 			const object = calls.objectOf(callee) ?? id('undefined');
 			const name = b?.kind === 'member' ? b.name : callee.member.name;
-			const target = b?.kind === 'errMember' ? calls.member(callee) : member(object, name);
 			if (s.args.some((a) => a.name !== null)) return this.namedMemberCall(s, object, name);
-			return call(target, calls.args.written(s.args));
+			if (b?.kind === 'errMember') return call(calls.member(callee), calls.args.written(s.args));
+			return calls.objectCall(object, name, calls.args.written(s.args));
 		}
 		const target = this.x.expr(callee);
 		if (target.kind === 'call' && s.args.length === 0) return target;
@@ -116,7 +116,11 @@ export class MiscTranslator {
 			return refs.has(i) ? this.x.calls.args.reference(a.value) : this.x.expr(a.value);
 		});
 		return [
-			{ kind: 'expr', expr: call(member(member(id('this'), name), 'raise'), args), at: at(s.span) },
+			{
+				kind: 'expr',
+				expr: call(member(this.x.calls.objectMember(id('this'), name, true), 'raise'), args),
+				at: at(s.span),
+			},
 		];
 	}
 

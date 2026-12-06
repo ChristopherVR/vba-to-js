@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeBinding, tsBinding } from '../bridge/identifiers';
+import { tsBinding, tsName, vbaNameOf } from '../bridge/identifiers';
 import { commentLines, literal, propertyKey, typeText, UnsafeOutputError } from './gate';
 import { TsPrinter } from './printer';
 import { CodeWriter } from './writer';
@@ -11,25 +11,36 @@ describe('the identifier gate', () => {
 			'ℵ',
 			'_NewEnum',
 			'class',
+			'class_',
 			'eval',
 			'a b',
 			'a=1;b',
 			'$$x',
 			'1st',
 			'x$y',
-			'',
 		];
 		for (const name of names) {
-			const ts = tsBinding(name);
+			const ts = tsName(name);
 			expect(ts).toMatch(/^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u);
 			expect(tsBinding(ts)).toBe(ts);
-			if (ts.startsWith('$$')) expect(decodeBinding(ts)).toBe(name);
+			expect(vbaNameOf(ts)).toEqual({ name, canonical: true });
 		}
-		expect(tsBinding('Total')).toBe('Total');
+		expect(tsName('Total')).toBe('Total');
+		expect(tsName('class')).toBe('class_');
+		expect(tsName('class_')).toBe('class__');
+		expect(tsName('a b')).toBe('$$a$20$b');
+		// A name that only looks escaped is escaped itself.
+		expect(tsName('$$x')).toBe('$$$24$$24$x');
+		// The printer's gate makes any text an identifier, and leaves identifiers alone.
 		expect(tsBinding('class')).toBe('class_');
+		expect(tsBinding('vba_vbAdd')).toBe('vba_vbAdd');
 		expect(tsBinding('a b')).toBe('$$a$20$b');
-		// A name that looks escaped but is not the canonical escape of anything is escaped itself.
-		expect(decodeBinding(tsBinding('$$x'))).toBe('$$x');
+	});
+
+	it('reports spellings no VBA name is written as', () => {
+		for (const ts of ['$$x', '$$a$02$', '$$a$G$', 'class', 'host_x$', '_x', '$$']) {
+			expect(vbaNameOf(ts).canonical).toBe(false);
+		}
 	});
 
 	it('quotes property names that are not identifiers, and computes the special ones', () => {

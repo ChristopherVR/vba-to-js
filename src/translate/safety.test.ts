@@ -114,7 +114,7 @@ describe('members of objects known at run time', () => {
 			'Sub Main()\r\n    Dim o As Object, v\r\n    Set o = Application\r\n    v = Application.constructor.constructor("return 2")\r\n    o.[__proto__].x = 1\r\n    o.prototype = 2\r\n    CallIt o.constructor\r\nEnd Sub\r\nSub CallIt(f)\r\nEnd Sub\r\n',
 		);
 		expect(code).toContain(
-			"vbMember(vbMember(host.Application, 'constructor'), 'constructor')('return 2')",
+			"vbCall(vbMember(host.Application, 'constructor'), 'constructor', 'return 2')",
 		);
 		expect(code).toContain("vbMember(o, '__proto__').x = 1;");
 		expect(code).toContain("vbSetMember(o, 'prototype', 2);");

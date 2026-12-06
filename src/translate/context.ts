@@ -14,10 +14,16 @@ import type { VbaProject } from '../front/project';
 import type { Expr, SourceAt, Stmt } from '../ts/ast';
 import type { ProgramFacts } from './analysis';
 import type { DirectReturns } from './direct';
+import type { GeneratedNames, ProgramNames } from './generated';
 import type { ImportSet } from './imports';
 import type { JumpTranslator } from './jumps';
 import type { ResolvedOptions } from './options';
 import type { TypeMapper } from './types';
+
+/** A VBA variable, parameter or procedure name as TypeScript: the naming option, then the encoding. */
+export function valueName(name: string, naming: 'keep' | 'camelCase'): string {
+	return tsIdentifier(naming === 'camelCase' ? name.charAt(0).toLowerCase() + name.slice(1) : name);
+}
 
 /** The module being translated and the services its translators share. */
 export class ModuleContext {
@@ -31,7 +37,14 @@ export class ModuleContext {
 		readonly comments: CommentIndex,
 		/** Project-wide facts: Ref parameters, Ref cells, variables other modules assign. */
 		readonly facts: ProgramFacts,
+		/** The names the translator makes up, per module. */
+		readonly programNames: ProgramNames,
 	) {}
+
+	/** The made-up module-level names of this module (or of `module`, which owns them). */
+	generated(module: string = this.module.name): GeneratedNames {
+		return this.programNames.of(module);
+	}
 
 	get bound(): BoundProgram {
 		return this.project.bound;
@@ -49,24 +62,27 @@ export class ModuleContext {
 
 	/** The TypeScript name of a variable, parameter or procedure. */
 	valueName(name: string): string {
-		const n =
-			this.options.naming === 'camelCase' ? name.charAt(0).toLowerCase() + name.slice(1) : name;
-		return tsIdentifier(n);
+		return valueName(name, this.options.naming);
 	}
 
 	private names: ReadonlySet<string> | undefined;
 
 	/**
 	 * The lower-case TypeScript names the module declares (variables, constants, enums, types,
-	 * procedures), which a generated local must not take. Built once per module.
+	 * procedures, declares), the program's modules and `host`, which a generated local must not
+	 * take. Built once per module.
 	 */
 	get moduleNames(): ReadonlySet<string> {
 		if (this.names === undefined) {
 			const m = this.module;
-			const symbols = [...m.variables, ...m.consts, ...m.enums, ...m.udts].map((s) => s.name);
-			this.names = new Set(
-				[...symbols, ...m.groups.keys()].map((n) => this.valueName(n).toLowerCase()),
-			);
+			const symbols = [...m.variables, ...m.consts, ...m.enums, ...m.udts, ...m.declares];
+			const names = [...symbols.map((s) => s.name), ...m.groups.keys()];
+			this.names = new Set([
+				...names.map((n) => this.valueName(n).toLowerCase()),
+				// Other modules (namespace imports) and the host object are names in scope too.
+				...this.bound.modules.map((o) => o.name.toLowerCase()),
+				'host',
+			]);
 		}
 		return this.names;
 	}
@@ -95,6 +111,8 @@ export class ProcedureContext {
 	readonly used = new Set<string>();
 	/** Locals declared at the top of the function rather than where their `Dim` is. */
 	readonly hoisted = new Set<VariableSymbol>();
+	/** Locals the translated code names (an undeclared name read from the host object is not). */
+	readonly referenced = new Set<VariableSymbol>();
 	/** Set when results are returned directly (`return x`) instead of through a result variable. */
 	direct: DirectReturns | null = null;
 	/** Labels, jumps and error handling. */
@@ -111,7 +129,10 @@ export class ProcedureContext {
 		readonly procedure: BoundProcedure,
 	) {}
 
-	/** A fresh local name based on `base`. */
+	/**
+	 * A fresh local name based on `base` (a VBA name or a made-up one): `base`, else `base2`, ...,
+	 * never a name a variable, parameter or module-level name of the procedure is written as.
+	 */
 	fresh(base: string): string {
 		let name = tsIdentifier(base);
 		for (
@@ -121,7 +142,7 @@ export class ProcedureContext {
 			name.toLowerCase() === this.ctx.module.name.toLowerCase();
 			i++
 		) {
-			name = `${base}${i}`;
+			name = tsIdentifier(`${base}${i}`);
 		}
 		this.used.add(name.toLowerCase());
 		return name;

@@ -114,7 +114,7 @@ export class ProcedureWriter {
 			paramArray = true;
 			const t = annotated(node, this.ctx);
 			const id = node.argument.type === 'Identifier' ? node.argument.name : 'args';
-			proc.declare(id, { vbaName: id, type: t, ref: false });
+			proc.declare(id, { vbaName: vbaIdentifier(id), type: t, ref: false }, node.argument);
 			return `ParamArray ${vbaIdentifier(id)}() As Variant`;
 		}
 		if (node.type !== 'Identifier') {
@@ -123,7 +123,7 @@ export class ProcedureWriter {
 		}
 		const t = annotated(node, this.ctx);
 		if (node.optional) optional = true;
-		proc.declare(node.name, { vbaName: vbaIdentifier(node.name), type: t, ref: t.ref });
+		proc.declare(node.name, { vbaName: vbaIdentifier(node.name), type: t, ref: t.ref }, node);
 		// Arrays and user-defined types are always passed ByRef in VBA.
 		const named = t.name.toLowerCase();
 		const byRefOnly =

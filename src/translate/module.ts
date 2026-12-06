@@ -130,7 +130,7 @@ export class ModuleTranslator {
 		const t = new ProcedureTranslator(this.ctx, bp).translate();
 		const group = this.ctx.module.groups.get(bp.name.toLowerCase());
 		const form = group
-			? accessorForm(group, bp, (n) => this.ctx.valueName(n))
+			? accessorForm(group, bp, (n) => this.ctx.valueName(n), this.ctx.generated(bp.module.name))
 			: { style: 'method' as const, name: bp.name };
 		const where = at(bp.declaration.span);
 		const statics: Item[] = t.statics.map(({ symbol, name }) => {

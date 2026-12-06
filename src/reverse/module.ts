@@ -134,7 +134,7 @@ export class ModuleWriter {
 				const type = this.ctx.info.variables.get(lower(v.id.name));
 				if (type)
 					this.ctx.globals.set(lower(v.id.name), {
-						vbaName: v.id.name,
+						vbaName: vbaIdentifier(v.id.name),
 						type,
 						ref: false,
 						constant: d.kind === 'const',

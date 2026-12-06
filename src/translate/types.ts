@@ -2,9 +2,10 @@
 // starts with, and the coarse category the operators choose by.
 import type { ArrayBound } from 'vba-interpreter/lang';
 import type { BoundProgram, StaticType } from 'vba-interpreter/semantic';
-import { tsBinding } from '../bridge/identifiers';
+import { tsName } from '../bridge/identifiers';
 import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
 import { call, id, lit, str, type Expr } from '../ts/ast';
+import type { ProgramNames } from './generated';
 import type { ImportSet } from './imports';
 
 /** What the operators need to know about a value's type. */
@@ -52,12 +53,18 @@ export class TypeMapper {
 		private readonly bound: BoundProgram,
 		private readonly module: string,
 		private readonly imports: ImportSet,
+		private readonly names: ProgramNames,
 	) {}
 
-	/** A name another module declares, imported when it is not this module. */
+	/** A name another module declares (a VBA name), imported when it is not this module. */
 	private declared(name: string, owner: string): string {
-		if (owner.toLowerCase() !== this.module.toLowerCase()) this.imports.fromModule(owner, name);
-		return tsBinding(name);
+		return this.declaredTs(tsName(name), owner);
+	}
+
+	/** The same for a TypeScript name as the owner writes it. */
+	private declaredTs(ts: string, owner: string): string {
+		if (owner.toLowerCase() !== this.module.toLowerCase()) this.imports.fromModule(owner, ts);
+		return ts;
 	}
 
 	private enumOwner(name: string): string | undefined {
@@ -104,7 +111,7 @@ export class TypeMapper {
 		const name = className.split('.').at(-1) as string;
 		this.imports.type('VbObject');
 		this.hostTypes.add(name);
-		return tsBinding(name);
+		return tsName(name);
 	}
 
 	/** The element type `newArray` takes: a VBA type name, or a UDT factory. */
@@ -123,7 +130,7 @@ export class TypeMapper {
 
 	/** The factory that makes a new value of a user-defined type (`newPoint`). */
 	factory(udt: string, owner: string): Expr {
-		return id(this.declared(`new${udt}`, owner));
+		return id(this.declaredTs(this.names.of(owner).factory(tsName(udt)), owner));
 	}
 
 	/**

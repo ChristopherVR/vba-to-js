@@ -2,7 +2,13 @@
 // parameterless Property become methods and `get`/`set` accessors; a Property with parameters, a
 // Property of a standard module and a Property Set beside a Property Let become functions named
 // `get_X`, `let_X` and `set_X`. A class implementing an interface names `IShape_Area` as `Area`.
-import type { BoundModule, BoundProcedure, PropertyGroup } from 'vba-interpreter/semantic';
+import type {
+	BoundModule,
+	BoundProcedure,
+	PropertyGroup,
+	StaticType,
+} from 'vba-interpreter/semantic';
+import type { GeneratedNames } from './generated';
 
 /** How one accessor of a group is written. */
 export type AccessorForm =
@@ -34,14 +40,38 @@ export function accessorForm(
 	group: PropertyGroup,
 	proc: BoundProcedure,
 	valueName: (n: string) => string,
+	generated: GeneratedNames,
 ): AccessorForm {
 	const name = memberName(proc, valueName);
 	if (proc.kind === 'Sub' || proc.kind === 'Function') return { style: 'method', name };
 	if (usesAccessors(group)) {
 		// A Property Set beside a Property Let: the Let is the setter, the Set a method.
-		if (proc.kind === 'PropertySet' && group.let) return { style: 'method', name: `set_${name}` };
+		if (proc.kind === 'PropertySet' && group.let)
+			return { style: 'method', name: generated.accessor('set', name) };
 		return { style: 'accessor', name };
 	}
 	const prefix = proc.kind === 'PropertyGet' ? 'get' : proc.kind === 'PropertyLet' ? 'let' : 'set';
-	return { style: 'method', name: `${prefix}_${name}` };
+	return { style: 'method', name: generated.accessor(prefix, name) };
 }
+
+/** The canonical spelling of an Err member. */
+export function canonicalErr(name: string): string {
+	const known = [
+		'Number',
+		'Description',
+		'Source',
+		'HelpFile',
+		'HelpContext',
+		'LastDllError',
+		'Raise',
+		'Clear',
+	];
+	return known.find((k) => k.toLowerCase() === name.toLowerCase()) ?? name;
+}
+
+/** A type naming a host class (`Dim r As Range`): its members are the host's. */
+export const isHostType = (t: StaticType): boolean =>
+	t.kind === 'object' &&
+	t.classModule === null &&
+	t.className !== null &&
+	t.className.toLowerCase() !== 'collection';

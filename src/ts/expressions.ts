@@ -1,6 +1,8 @@
 // Prints expressions on one line with the fewest parentheses JavaScript's precedence allows.
 import type { Expr, Param } from './ast';
 import { isPlainProperty } from '../bridge/identifiers';
+import { isJsMachinery } from '../bridge/names';
+import { UnsafeOutputError } from './type-text';
 import { binding, literal, propertyKey, reference, typeText } from './gate';
 import { quote, templateText } from './strings';
 
@@ -122,6 +124,9 @@ function printBare(e: Expr): string {
 		case 'new':
 			return `new ${printExpr(e.callee, CALL + 1)}${typeArgs(e.typeArgs)}(${args(e.args)})`;
 		case 'member':
+			// The translator reaches these through vbMember, vbSetMember and vbCall; one written as a
+			// plain member is a path it missed, refused rather than printed.
+			if (isJsMachinery(e.name)) throw new UnsafeOutputError('the member name', e.name);
 			return isPlainProperty(e.name)
 				? `${printExpr(e.object, CALL)}.${e.name}`
 				: `${printExpr(e.object, CALL)}[${quote(e.name)}]`;

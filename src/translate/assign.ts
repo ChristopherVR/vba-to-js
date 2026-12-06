@@ -80,7 +80,7 @@ export class AssignTranslator {
 		) {
 			const setter = this.ctx.imports.fromModule(
 				b.symbol.module,
-				`let_${this.ctx.valueName(b.symbol.name)}`,
+				this.ctx.generated(b.symbol.module).setter(this.ctx.valueName(b.symbol.name)),
 			);
 			return [stmt(call(setter, [this.storedValue(s, b.symbol.type)]), s)];
 		}

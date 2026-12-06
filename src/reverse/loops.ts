@@ -144,7 +144,7 @@ export class LoopWriter {
 					? { ...VARIANT, name: 'Double' }
 					: { ...VARIANT, name: 'Long' });
 			const name = vbaIdentifier(d.id.name);
-			this.st.proc.declare(d.id.name, { vbaName: name, type, ref: false });
+			this.st.proc.declare(d.id.name, { vbaName: name, type, ref: false }, d.id);
 			this.w.line(`Dim ${name} As ${type.name}`);
 			if (!declarationOnly && d.init) this.w.line(`${name} = ${this.x.text(d.init)}`);
 		}
@@ -238,7 +238,7 @@ export class LoopWriter {
 			const d = s.left.declarations[0] as B.VariableDeclarator;
 			const ts = d.id.type === 'Identifier' ? d.id.name : 'item';
 			const name = vbaIdentifier(ts);
-			this.st.proc.declare(ts, { vbaName: name, type: VARIANT, ref: false });
+			this.st.proc.declare(ts, { vbaName: name, type: VARIANT, ref: false }, d.id);
 			this.w.line(`Dim ${name} As Variant`);
 			target = name;
 		} else target = this.x.text(s.left as B.Expression);

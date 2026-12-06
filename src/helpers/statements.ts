@@ -32,24 +32,85 @@ export function RSet(target: string, value: Variant): string {
 	return text.length >= target.length ? text.slice(0, target.length) : text.padStart(target.length);
 }
 
+/** Prototypes whose members are JavaScript's own: a lookup stops before them. */
+const BUILTIN_PROTOTYPES: ReadonlySet<object> = new Set(
+	[
+		Object.prototype,
+		Function.prototype,
+		Object.getPrototypeOf(async () => {}),
+		Object.getPrototypeOf(function* () {}),
+		Object.getPrototypeOf(async function* () {}),
+	].filter((p): p is object => p !== null),
+);
+
 /**
- * Finds a member of an object by VBA's case-insensitive name: one the object or its class has,
- * never one of JavaScript's own (`constructor`, `__proto__`, what every object or function has).
+ * Values no lookup returns, wherever they are found: the constructors that compile code, and the
+ * functions that reach or redefine an object's machinery.
+ */
+const FORBIDDEN: ReadonlySet<unknown> = new Set<unknown>(
+	[
+		Function,
+		Object.getPrototypeOf(async () => {}).constructor,
+		Object.getPrototypeOf(function* () {}).constructor,
+		Object.getPrototypeOf(async function* () {}).constructor,
+		eval,
+		Object,
+		Reflect,
+		...Object.getOwnPropertyNames(Object.prototype).map(
+			(n) => Object.getOwnPropertyDescriptor(Object.prototype, n)?.value as unknown,
+		),
+		Function.prototype.call,
+		Function.prototype.apply,
+		Function.prototype.bind,
+	].filter((v) => typeof v === 'function' || (typeof v === 'object' && v !== null)),
+);
+
+/** Error 438 when `value` is one of {@link FORBIDDEN}, else the value. */
+function allowed<T>(value: T, name: string): T {
+	return FORBIDDEN.has(value) ? noMember(name) : value;
+}
+
+/**
+ * Whether `key`, found on `holder` while looking up a member of `target`, is the object's own
+ * making rather than JavaScript's: `__proto__` only as a data property of the object itself, and
+ * `constructor` not as the link a class's prototype keeps to the class.
+ */
+function isUserMember(target: object, holder: object, key: string): boolean {
+	if (!isUnsafeMember(key)) return true;
+	const d = Object.getOwnPropertyDescriptor(holder, key);
+	if (d === undefined) return false;
+	if (key === '__proto__') return holder === target && 'value' in d;
+	if (key === 'constructor' && 'value' in d) {
+		const v: unknown = d.value;
+		return !(typeof v === 'function' && (v as { prototype?: unknown }).prototype === holder);
+	}
+	return true;
+}
+
+/**
+ * Finds a member of an object by VBA's case-insensitive name: one the object or its class
+ * defines, never one of JavaScript's own (`constructor`, `__proto__`, what every object or
+ * function has). Returns the property key, or undefined.
  */
 function find(target: object, names: readonly string[]): string | undefined {
 	for (
 		let o: object | null = target;
-		o && o !== Object.prototype && o !== Function.prototype;
+		o && !BUILTIN_PROTOTYPES.has(o);
 		o = Object.getPrototypeOf(o)
 	) {
 		const own = Object.getOwnPropertyNames(o);
 		for (const name of names) {
-			if (isUnsafeMember(name)) return undefined;
-			const found = own.find((n) => n.toLowerCase() === name.toLowerCase());
-			if (found !== undefined) return found;
+			const lower = name.toLowerCase();
+			const found = own.find((n) => n.toLowerCase() === lower);
+			if (found !== undefined && isUserMember(target, o, found)) return found;
 		}
 	}
 	return undefined;
+}
+
+/** Reads member `key` of `target` (through its getter), refusing a forbidden value. */
+function read(target: object, key: string): unknown {
+	return allowed(Reflect.get(target, key), key);
 }
 
 /**
@@ -64,12 +125,12 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 	}
 	if (typeof target === 'object' && target !== null) {
 		const name = find(target, ['Item', 'Value', '_Default']) ?? noMember('');
-		const m = (target as Record<string, unknown>)[name];
+		const m = read(target, name);
 		return typeof m === 'function'
-			? m.apply(target, indices)
+			? (Reflect.apply(m, target, indices) as Variant)
 			: indices.length === 0
-				? m
-				: vbIndex(m, ...indices);
+				? (m as Variant)
+				: vbIndex(m as Variant, ...indices);
 	}
 	return noMember('');
 }
@@ -82,37 +143,32 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 export function vbCall(target: Variant, name: string, ...args: Variant[]): Variant {
 	if (typeof target !== 'object' || target === null) return noMember(name);
 	const found = find(target, [name]) ?? noMember(name);
-	const m = (target as Record<string, unknown>)[found];
-	if (typeof m === 'function') return m.apply(target, args);
-	return args.length === 0 ? m : vbIndex(m, ...args);
+	const m = read(target, found);
+	if (typeof m === 'function') return Reflect.apply(m, target, args) as Variant;
+	return args.length === 0 ? (m as Variant) : vbIndex(m as Variant, ...args);
 }
 
 /**
  * `obj.constructor` and the other names of JavaScript's own machinery (see `UNSAFE_MEMBERS`):
- * read only when the object has such a member of its own making, error 438 otherwise.
+ * read only when the object or its class defines such a member, never JavaScript's own and never a
+ * function that compiles code (error 438 otherwise).
  */
 export function vbMember(target: Variant, name: string): Variant {
 	if (typeof target !== 'object' || target === null) return noMember(name);
-	return (target as Record<string, unknown>)[own(target, name)] as Variant;
+	return read(target, find(target, [name]) ?? noMember(name)) as Variant;
 }
 
 /** Stores into a member named like JavaScript's own machinery (see {@link vbMember}). */
 export function vbSetMember(target: Variant, name: string, value: Variant): void {
-	if (typeof target !== 'object' || target === null) noMember(name);
-	(target as Record<string, unknown>)[own(target as object, name)] = value;
-}
-
-/** `name` when `target` itself has it as an own data property, else error 438. */
-function own(target: object, name: string): string {
-	const d = Object.getOwnPropertyDescriptor(target, name);
-	return d !== undefined && 'value' in d && name !== '__proto__' ? name : noMember(name);
+	if (typeof target !== 'object' || target === null) return void noMember(name);
+	Reflect.set(target, find(target, [name]) ?? noMember(name), value);
 }
 
 /** `obj = value` on an object variable: Let through its default member (`Value`). */
 export function vbLetDefault(target: Variant, value: Variant): void {
 	if (typeof target !== 'object' || target === null) noMember('');
 	const name = find(target, ['Value', '_Default']) ?? noMember('');
-	(target as Record<string, unknown>)[name] = value;
+	Reflect.set(target, name, value);
 }
 
 /** `For Each x In obj`: arrays and iterables as they are, error 438 otherwise. */

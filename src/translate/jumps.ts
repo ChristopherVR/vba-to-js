@@ -42,6 +42,14 @@ export class JumpTranslator {
 		return this.body.x;
 	}
 
+	private error: string | undefined;
+
+	/** The `catch` parameter: `e`, unless a VBA name of the procedure is written that way. */
+	private get errorName(): string {
+		this.error ??= this.body.proc.fresh('e');
+		return this.error;
+	}
+
 	private errCall(name: string): Stmt {
 		return { kind: 'expr', expr: call(member(this.x.helper('Err'), name)) };
 	}
@@ -87,7 +95,10 @@ export class JumpTranslator {
 		const prefix = this.body.proc.exitPrefix;
 		this.body.proc.exitPrefix = () => [this.errCall('Clear')];
 		const handled = [
-			{ kind: 'expr', expr: call(member(this.x.helper('Err'), 'capture'), [id('e')]) } as Stmt,
+			{
+				kind: 'expr',
+				expr: call(member(this.x.helper('Err'), 'capture'), [id(this.errorName)]),
+			} as Stmt,
 			...this.body.list(
 				handlerBody,
 				resume >= 0 ? (statements.at(-1) as Statement).span.start.offset : endOffset,
@@ -96,7 +107,13 @@ export class JumpTranslator {
 		];
 		this.body.proc.exitPrefix = prefix;
 		if (!endsAbruptly(handled)) handled.push(this.errCall('Clear'));
-		out.push({ kind: 'try', block: region, param: 'e', handler: handled, at: at(onError.span) });
+		out.push({
+			kind: 'try',
+			block: region,
+			param: this.errorName,
+			handler: handled,
+			at: at(onError.span),
+		});
 		if (resume >= 0) {
 			out.push(...this.body.list(statements.slice(resume, h - 1), exit.span.start.offset));
 		}
@@ -157,9 +174,9 @@ export class JumpTranslator {
 		if (!WRAPPED.has(s.kind) || out.length === 0) return out;
 		const capture: Stmt = {
 			kind: 'expr',
-			expr: call(member(this.x.helper('Err'), 'capture'), [id('e')]),
+			expr: call(member(this.x.helper('Err'), 'capture'), [id(this.errorName)]),
 		};
-		return [{ kind: 'try', block: out, param: 'e', handler: [capture], at: at(s.span) }];
+		return [{ kind: 'try', block: out, param: this.errorName, handler: [capture], at: at(s.span) }];
 	};
 
 	/** A label, jump, `On Error` or `Resume` statement met inside a body. */

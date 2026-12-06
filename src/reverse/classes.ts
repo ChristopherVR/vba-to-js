@@ -95,7 +95,11 @@ export class ClassWriter {
 		for (const m of d.body.body) {
 			if (m.type === 'ClassProperty' && m.key.type === 'Identifier') {
 				const t = this.ctx.program.typeOf(annotation(m)) ?? VARIANT;
-				this.ctx.globals.set(lower(m.key.name), { vbaName: m.key.name, type: t, ref: false });
+				this.ctx.globals.set(lower(m.key.name), {
+					vbaName: vbaIdentifier(m.key.name),
+					type: t,
+					ref: false,
+				});
 			}
 		}
 		const statics = staticFields(d);
