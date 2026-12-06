@@ -4,6 +4,7 @@
 // place generated code meets `vba-interpreter/runtime`, so a runtime API change lands here.
 import {
 	createSession,
+	newCollection,
 	EMPTY,
 	EMPTY_STR,
 	FALSE,
@@ -33,7 +34,7 @@ import {
 import type { RtMember } from '../abi/runtime-abi';
 import { decodeSig } from '../abi/signature';
 import { Adapter, type LateProc, type NativeProc } from './adapt';
-import { instanceOf, type ClassInstance } from './classes';
+import { instanceOf, typeIs, type ClassInstance } from './classes';
 import { Conversions } from './convert';
 import { DebugOutput } from './debug';
 import { errHostObject, ErrorFlow } from './errors';
@@ -41,9 +42,10 @@ import { EventSlot, raiseEvent } from './events';
 import { GlobalScope } from './globals';
 import { ExecGuard, type GuardLimits } from './guard';
 import { forContinues, ForEachCursor } from './loops';
-import { named, ObjectAccess, isP, objectOf } from './objects';
+import { named, ObjectAccess, isP, objectOf, sy } from './objects';
 import { Operators } from './ops';
 import { ProgramRegistry } from './registry';
+import { createLibrary } from './library';
 import { Storage } from './storage';
 
 export interface RuntimeOptions {
@@ -55,8 +57,6 @@ export interface RuntimeOptions {
 	readonly signal?: AbortSignal;
 	/** The monotonic clock the time limit reads (milliseconds). */
 	readonly now?: () => number;
-	/** The bound VBA library, binary-compare and text-compare variants (supplied by the loader). */
-	readonly library?: object;
 }
 
 /** The services behind the facade; the loader keeps them to drive runs. */
@@ -242,9 +242,13 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		glet: g.glet,
 		dyn: g.dyn,
 		dynLet: g.dynLet,
-		typeIs: g.typeIs,
-		B: s.options.library ?? Object.freeze(Object.create(null) as object),
+		typeIs,
+		B: createLibrary(s.session),
+		lb: st.lb,
+		ub: st.ub,
 		self: instanceOf,
+		newColl: () => newCollection(s.options.limits, s.session.locale),
+		sy,
 	};
 	return Object.freeze(facade);
 }

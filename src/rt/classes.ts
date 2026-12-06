@@ -93,6 +93,8 @@ export class ClassInstance implements VbaObject {
 	/** Fields by mangled name; a null prototype, so no inherited keys exist. */
 	readonly f: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
 	readonly events = new EventHub();
+	/** The instance as an object Value (`Me`). */
+	readonly value: VObj = { vt: 9, v: this };
 
 	constructor(
 		readonly cls: CompiledClass,
@@ -178,4 +180,22 @@ export function instanceOf(v: Value): ClassInstance {
 	if (v.v === null) throw new VbaRuntimeError(91);
 	if (!(v.v instanceof ClassInstance)) throw new VbaRuntimeError(430);
 	return v.v;
+}
+
+/**
+ * `TypeOf v Is name`: true for a class instance of that class or of a class implementing it, or
+ * for a host object whose type name matches; `Object` matches any object. Nothing is false.
+ */
+export function typeIs(v: Value, name: string): boolean {
+	if (v.vt !== 9) throw new VbaRuntimeError(424);
+	if (v.v === null) return false;
+	const want = (name.split('.').pop() ?? name).toLowerCase();
+	if (want === 'object') return true;
+	const o = v.v;
+	if (o instanceof ClassInstance) {
+		const opts = o.cls.options;
+		if (opts.name.toLowerCase() === want) return true;
+		if ((opts.implementsList ?? []).some((i) => i.toLowerCase() === want)) return true;
+	}
+	return o.typeName().toLowerCase() === want;
 }

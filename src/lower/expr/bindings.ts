@@ -1,0 +1,168 @@
+// Names and member accesses read for their value, lowered from their semantic binding: a
+// variable's place, a constant's identifier, a library constant's literal, a host global, a
+// document module's instance, a UDT field or a late-bound member of an object.
+import type { Expression, MemberAccess, NameExpression } from 'vba-interpreter/lang';
+import type {
+	Binding,
+	BoundModule,
+	ConstSymbol,
+	EnumMemberSymbol,
+	UdtFieldSymbol,
+	VariableSymbol,
+} from 'vba-interpreter/semantic';
+import { OBJECT, VARIANT } from 'vba-interpreter/semantic';
+import { array, arrow, bin, cond, lit, method, prop, rt, rtCall } from '../../ir/build';
+import type { JsExpr } from '../../ir/nodes';
+import { ME } from '../context';
+import { LowerError } from '../errors';
+import type { Lowering } from '../lowering';
+import type { Place } from '../places';
+import { storageVtOf, type Lowered } from '../repr';
+
+const valueOf = (expr: JsExpr, vt = 12): Lowered => ({
+	expr,
+	repr: { kind: 'value', vt },
+	type: vt === 9 ? OBJECT : VARIANT,
+});
+
+export class NameLowerer {
+	constructor(private readonly L: Lowering) {}
+
+	name(e: NameExpression): Lowered {
+		return this.bound(e, this.binding(e));
+	}
+
+	member(e: MemberAccess): Lowered {
+		const b = this.binding(e);
+		switch (b.kind) {
+			case 'udtField':
+				return this.udtField(e, b.field);
+			case 'member':
+				return valueOf(
+					this.L.settle(rtCall('mget', this.object(e), lit(b.name), array([]))),
+				);
+			case 'errMember':
+				return valueOf(rtCall('mget', rt('errObj'), lit(b.name), array([])));
+			default:
+				return this.bound(e, b);
+		}
+	}
+
+	/** The object a member access applies to: its qualifier, or the innermost With subject. */
+	object(e: MemberAccess | Extract<Expression, { kind: 'DictionaryAccess' }>): JsExpr {
+		if (e.object) return this.L.value(e.object);
+		const block = this.L.ctx.bound.withBlock(e);
+		const temp = block ? this.L.ctx.withTemps.get(block.id) : undefined;
+		if (!temp) throw new LowerError('A .member outside a With block', e.span);
+		return temp;
+	}
+
+	binding(e: Expression): Binding {
+		const b = this.L.ctx.bound.binding(e);
+		if (!b) throw new LowerError('Unbound name', e.span);
+		return b;
+	}
+
+	/** The place a binding names (variables, parameters, results), or null. */
+	place(b: Binding): Place | null {
+		switch (b.kind) {
+			case 'variable':
+			case 'implicit':
+			case 'result':
+				return this.L.places.variable(b.symbol);
+			case 'param':
+				return this.L.places.param(b.symbol);
+			default:
+				return null;
+		}
+	}
+
+	private bound(e: Expression, b: Binding): Lowered {
+		const place = this.place(b);
+		if (place) {
+			const symbol = b.kind === 'param' ? null : (b as { symbol: VariableSymbol }).symbol;
+			const read = symbol?.isNew ? this.autoNew(place, symbol) : place.read();
+			return { expr: read, repr: place.repr, type: place.type };
+		}
+		switch (b.kind) {
+			case 'const':
+			case 'enumMember':
+				return this.constant(e, b.symbol);
+			case 'libraryConstant': {
+				const v = b.entry.value;
+				return typeof v === 'number'
+					? { expr: lit(v), repr: { kind: 'raw', vt: 3 }, type: b.entry.type }
+					: { expr: lit(v), repr: { kind: 'raw', vt: 8 }, type: b.entry.type };
+			}
+			case 'libraryObject':
+				if (b.entry.name === 'Err') return valueOf(rt('errObj'), 9);
+				throw new LowerError(`${b.entry.name} is not a value`, e.span);
+			case 'procedure':
+			case 'libraryFunction':
+				return this.L.calls.value(e, e, []);
+			case 'declare':
+				return valueOf(rtCall('raise', lit(445)));
+			case 'hostGlobal':
+				return valueOf(rtCall('global', lit(b.name)), 9);
+			case 'documentObject':
+				return valueOf(prop(this.document(b.module), 'value'), 9);
+			case 'me':
+				return valueOf(prop(ME, 'value'), 9);
+			case 'dynamic':
+				return valueOf(this.L.settle(this.dynamic(b, [], false)));
+			case 'unresolved':
+				return valueOf(rtCall('raise', lit(b.number)));
+			default:
+				throw new LowerError(`${b.kind} cannot be read as a value`, e.span);
+		}
+	}
+
+	/** A document module's instance identifier. */
+	document(module: BoundModule): JsExpr {
+		const id = this.L.ctx.program.documents.get(module);
+		if (!id) throw new LowerError(`No document instance for ${module.name}`, null);
+		return id;
+	}
+
+	/** `$.dyn(me, name, args, fallback, call)` for a name declared nowhere. */
+	dynamic(b: Extract<Binding, { kind: 'dynamic' }>, args: readonly JsExpr[], call: boolean): JsExpr {
+		const me = b.document && this.L.ctx.module.kind === 'document' ? ME : lit(null);
+		const fallback = b.fallback ? this.fallbackReader(b.fallback) : lit(null);
+		return rtCall('dyn', me, lit(b.name), array(args), fallback, lit(call));
+	}
+
+	private fallbackReader(v: VariableSymbol): JsExpr {
+		const place = this.L.places.variable(v);
+		return arrow([], this.L.coerce.toValue({ expr: place.read(), repr: place.repr, type: v.type }));
+	}
+
+	private constant(e: Expression, symbol: ConstSymbol | EnumMemberSymbol): Lowered {
+		const local = symbol.kind === 'const' ? this.L.ctx.frame.get(symbol) : undefined;
+		const id = local ?? this.L.ctx.program.consts.get(symbol);
+		const repr = this.L.ctx.program.constReprs.get(symbol);
+		if (!id || !repr) throw new LowerError('Constant used before its declaration', e.span);
+		return { expr: id, repr, type: this.L.typeOf(e) };
+	}
+
+	/** `u.field`: the runtime `Udt` keeps fields coerced to their declared type. */
+	private udtField(e: MemberAccess, field: UdtFieldSymbol): Lowered {
+		const holder = prop(this.object(e), 'v');
+		const vt = field.bounds ? 8192 : storageVtOf(field.type);
+		return {
+			expr: method(holder, 'get', lit(field.name)),
+			repr: { kind: 'value', vt },
+			type: field.bounds ? VARIANT : field.type,
+		};
+	}
+
+	/** `Dim x As New C`: reading `x` while it is Nothing creates the object first. */
+	private autoNew(place: Place, v: VariableSymbol): JsExpr {
+		const cls = v.type.kind === 'object' && v.type.classModule ? v.type.classModule : null;
+		const module = cls ? this.L.ctx.bound.module(cls) : null;
+		const clsId = module ? this.L.ctx.program.classes.get(module) : undefined;
+		if (!module || !clsId) return place.read();
+		const isNothing = bin('===', prop(place.read(), 'v'), lit(null));
+		const created = this.L.exprs.objects.newInstance(clsId, module);
+		return cond(isNothing, place.assign(created), place.read());
+	}
+}

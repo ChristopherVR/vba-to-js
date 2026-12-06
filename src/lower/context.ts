@@ -13,7 +13,10 @@ import type {
 } from 'vba-interpreter/semantic';
 import { internal } from '../ir/build';
 import type { JsId } from '../ir/nodes';
+import { ProgramAnalysis } from './analysis';
 import { NameMangler } from './names';
+import { Signatures } from './signature';
+import type { Repr } from './repr';
 
 /** One entry per statement: where an error raised there is reported. */
 export interface LineEntry {
@@ -38,15 +41,18 @@ export class ProgramContext {
 	readonly documents = new Map<BoundModule, JsId>();
 	readonly udts = new Map<UdtSymbol, JsId>();
 	readonly consts = new Map<ConstSymbol | EnumMemberSymbol, JsId>();
-	/** Procedures compiled as `async` functions. */
-	readonly asyncProcs = new Set<BoundProcedure>();
-	/** Class modules some other class implements (calls through them stay late-bound). */
-	readonly interfaces = new Set<BoundModule>();
+	/** Module and local constants: their identifier and representation. */
+	readonly constReprs = new Map<ConstSymbol | EnumMemberSymbol, Repr>();
+	readonly analysis: ProgramAnalysis;
+	readonly sigs: Signatures;
 
 	constructor(
 		readonly bound: BoundProgram,
 		readonly options: LowerOptions,
-	) {}
+	) {
+		this.analysis = new ProgramAnalysis(bound);
+		this.sigs = new Signatures(this);
+	}
 
 	/** Records a statement position; returns its index for `$c.ln`. */
 	line(module: string, line: number): number {
@@ -55,7 +61,7 @@ export class ProgramContext {
 	}
 
 	isAsync(p: BoundProcedure): boolean {
-		return this.asyncProcs.has(p);
+		return this.analysis.asyncProcs.has(p);
 	}
 }
 

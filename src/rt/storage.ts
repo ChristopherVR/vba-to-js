@@ -13,6 +13,7 @@ import {
 	VbaArray,
 	VbaRuntimeError,
 	vArr,
+	vLng,
 	vUdt,
 	type Bound,
 	type Ref,
@@ -107,6 +108,17 @@ export class Storage {
 
 	/** Whole-array assignment to an array variable (`a = b`). */
 	readonly assignArr = (elemVt: number, v: Value): VbaArray => assignArray(elemVt, v, this.limits);
+
+	/** `LBound(a[, dim])` of an array variable or a Value holding an array (13 otherwise). */
+	readonly lb = (a: VbaArray | Value, dim?: Value): Value =>
+		vLng(this.arrayIn(a).lbound(dim === undefined ? 1 : this.conv.toLng(dim)));
+
+	readonly ub = (a: VbaArray | Value, dim?: Value): Value =>
+		vLng(this.arrayIn(a).ubound(dim === undefined ? 1 : this.conv.toLng(dim)));
+
+	private arrayIn(a: VbaArray | Value): VbaArray {
+		return a instanceof VbaArray ? a : this.arrayOf(a);
+	}
 
 	/** Declares a user-defined type. */
 	readonly udt = (name: string, fields: readonly UdtField[]): UdtType => defineUdt(name, fields);

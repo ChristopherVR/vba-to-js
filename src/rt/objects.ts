@@ -31,6 +31,15 @@ export function named(names: readonly string[], values: readonly Value[]): Named
 	return map;
 }
 
+/** A result a synchronous procedure needs now: a Promise means a host answered late (error 51). */
+export function sy<T>(x: MaybePromise<T>): T {
+	if (isP(x)) {
+		x.catch(() => undefined);
+		throw new VbaRuntimeError(51, 'A host object answered asynchronously in synchronous code');
+	}
+	return x;
+}
+
 export class ObjectAccess {
 	/** `obj.name(args)` read as a value. */
 	readonly mget = (

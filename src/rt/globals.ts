@@ -43,13 +43,6 @@ export class GlobalScope {
 	readonly glet = (name: string, args: readonly Value[], value: Value): MaybePromise<void> =>
 		this.target(name).let(name, args, value);
 
-	/** `TypeOf v Is name`: a project class (or an interface it implements) or a host type name. */
-	readonly typeIs = (v: Value, name: string, isClass: (o: VbaObject, name: string) => boolean): boolean => {
-		if (v.vt !== 9) throw new VbaRuntimeError(424);
-		if (v.v === null) return false;
-		if (name.toLowerCase() === 'object') return true;
-		return isClass(v.v, name) || v.v.typeName().toLowerCase() === name.split('.').pop()?.toLowerCase();
-	};
 
 	/**
 	 * A name declared nowhere, read at run time: a member of the document module's host object

@@ -15,6 +15,8 @@ export interface Place {
 	read(): JsExpr;
 	/** Stores `value`, which is already in `repr` (Let-coerced by the caller). */
 	write(value: JsExpr): JsStmt;
+	/** `write` as an expression whose value is the stored value. */
+	assign(value: JsExpr): JsExpr;
 	/** A runtime `Ref` to the place, for a ByRef argument. */
 	ref(): JsExpr;
 }
@@ -40,7 +42,11 @@ class SlotPlace implements Place {
 	}
 
 	write(value: JsExpr): JsStmt {
-		return exprStmt(assign(this.target, value));
+		return exprStmt(this.assign(value));
+	}
+
+	assign(value: JsExpr): JsExpr {
+		return assign(this.target, value);
 	}
 
 	ref(): JsExpr {
@@ -64,7 +70,12 @@ class RefPlace implements Place {
 	}
 
 	write(value: JsExpr): JsStmt {
-		return exprStmt(method(this.id, 'set', coercer.toValue({ expr: value, repr: this.repr, type: this.type })));
+		return exprStmt(this.assign(value));
+	}
+
+	/** Stores through the reference; the expression's value is the stored Value. */
+	assign(value: JsExpr): JsExpr {
+		return method(this.id, 'set', coercer.toValue({ expr: value, repr: this.repr, type: this.type }));
 	}
 
 	ref(): JsExpr {
@@ -78,13 +89,9 @@ export class PlaceResolver {
 	/** The place of a parameter of the procedure being lowered. */
 	param(p: ParamSymbol): Place {
 		const id = this.frameId(p);
-		if (this.isRefParam(p)) return new RefPlace(id, boundaryReprOf(p.type), p.type);
-		return new SlotPlace(id, boundaryReprOf(p.type), p.type, this.ctx);
-	}
-
-	/** True when parameter `p` is received as a `Ref` (ByRef, and not a ParamArray). */
-	isRefParam(p: ParamSymbol): boolean {
-		return p.passing === 'ByRef' && !p.paramArray;
+		const sigs = this.ctx.program.sigs;
+		if (sigs.byRef(p)) return new RefPlace(id, boundaryReprOf(p.type), p.type);
+		return new SlotPlace(id, sigs.repr(p), p.type, this.ctx);
 	}
 
 	/** The place of a variable (local, Static, module, instance or function result). */

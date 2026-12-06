@@ -1,0 +1,72 @@
+// The services one procedure's lowering shares: its context, the place resolver, the coercer and
+// the expression and call lowerers. Statement lowerers receive this object instead of reaching
+// for each other, so each lowerer stays a small class with one job.
+import type { Expression } from 'vba-interpreter/lang';
+import type { StaticType } from 'vba-interpreter/semantic';
+import { assign, awaitExpr, cond, rtCall, seq } from '../ir/build';
+import type { JsExpr } from '../ir/nodes';
+import { Coercer } from './coerce';
+import type { ProcContext } from './context';
+import { CallLowerer } from './expr/calls';
+import { ExpressionLowerer } from './expr/expressions';
+import { AWAIT_SLOT } from './internal';
+import { PlaceResolver } from './places';
+import { reprOf, type Lowered, type Repr } from './repr';
+
+export class Lowering {
+	readonly places: PlaceResolver;
+	readonly coerce = new Coercer();
+	readonly exprs: ExpressionLowerer;
+	readonly calls: CallLowerer;
+
+	constructor(readonly ctx: ProcContext) {
+		this.places = new PlaceResolver(ctx);
+		this.exprs = new ExpressionLowerer(this);
+		this.calls = new CallLowerer(this);
+	}
+
+	/** Lowers an expression read for its value. */
+	expr(e: Expression): Lowered {
+		return this.exprs.lower(e);
+	}
+
+	/** An expression as a runtime Value. */
+	value(e: Expression): JsExpr {
+		return this.coerce.toValue(this.expr(e));
+	}
+
+	/** An expression converted to the raw form of `vt` (2, 3, 5, 8 or 11). */
+	raw(e: Expression, vt: number): JsExpr {
+		return this.coerce.toRaw(this.expr(e), vt);
+	}
+
+	/** An expression Let-coerced into storage of representation `to`. */
+	stored(e: Expression, to: Repr): JsExpr {
+		return this.coerce.toRepr(this.expr(e), to);
+	}
+
+	typeOf(e: Expression): StaticType {
+		return this.ctx.bound.typeOf(e);
+	}
+
+	reprOfType(t: StaticType): Repr {
+		return reprOf(t);
+	}
+
+	/**
+	 * A runtime result that may be a Promise (a host call, an async procedure): awaited in an
+	 * async procedure (only when it is one), refused with error 51 in a synchronous one.
+	 */
+	settle(e: JsExpr): JsExpr {
+		if (!this.ctx.isAsync) return rtCall('sy', e);
+		return seq(
+			assign(AWAIT_SLOT, e),
+			cond(rtCall('isP', AWAIT_SLOT), awaitExpr(AWAIT_SLOT), AWAIT_SLOT),
+		);
+	}
+
+	/** The result of calling a compiled procedure: awaited only when the callee is async. */
+	settleProc(e: JsExpr, calleeAsync: boolean): JsExpr {
+		return calleeAsync ? this.settle(e) : e;
+	}
+}

@@ -103,6 +103,8 @@ export const RT_MEMBER_LIST = [
 	'arrayOf',
 	'redim',
 	'redimV',
+	'lb',
+	'ub',
 	'assignArr',
 	'udt',
 	'newUdt',
@@ -150,6 +152,8 @@ export const RT_MEMBER_LIST = [
 	'typeIs',
 	// the VBA library, and the class instance behind an object value
 	'self',
+	'newColl',
+	'sy',
 	'B',
 ] as const;
 
