@@ -63,24 +63,10 @@ export class BodyTranslator {
 		return [
 			{
 				kind: 'expr',
-				expr: call(this.x.helper('notTranslated'), [str(this.wholeText(s))]),
+				expr: call(this.x.helper('notTranslated'), [str(this.x.sourceText(s).trim())]),
 				at: at(s.span),
 			},
 		];
-	}
-
-	/**
-	 * A statement's source text. The parser ends the span of some statements (`Seek #1, 3`,
-	 * `Line Input #1, s`, `Width #1, 5`) before their last operand, so the text runs to the end of
-	 * the furthest operand the statement holds.
-	 */
-	private wholeText(s: Statement): string {
-		let end = s.span.end;
-		for (const v of Object.values(s)) {
-			const span = (v as { readonly span?: Statement['span'] } | null)?.span;
-			if (span && span.end.offset > end.offset) end = span.end;
-		}
-		return this.x.sourceText({ span: { ...s.span, end } }).trim();
 	}
 
 	/** The comments that lead a statement starting at `offset`, with a blank line where one was. */

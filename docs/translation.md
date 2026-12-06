@@ -216,29 +216,29 @@ names that differ only in case in TypeScript collide in VBA, which the reverse d
 
 ## How close the round trip comes
 
-Over the vba-interpreter conformance corpus (241 cases, 318 program modules besides the harness),
+Over the vba-interpreter conformance corpus (243 cases, 322 program modules besides the harness),
 VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
-| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 58      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 217     |
-| **different**                                                                      | 43      |
+| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 60      |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 218     |
+| **different**                                                                      | 44      |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-The 43 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
+The 44 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
 arguments become positional, fixed-length strings lose their length, module-qualified names lose
 their qualifier, type-declaration suffixes and `Def` statements become `As` clauses, the `Error`
 statement becomes `Err.Raise`, `#f` in a file function's argument comes back as `f`,
 `d.Items()(i)` comes back as `d.Items(i)`, and a few control shapes come back as their
 equivalents. 54 cases carry a diagnostic (translator or reverse). Run back through the
-interpreter, the round-tripped programs of 220 of 241 cases print what Excel printed.
+interpreter, the round-tripped programs of 222 of 243 cases print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
-Excel in 102 of 241 cases; most of the rest differ only in the numeric subtype of a Variant.
+Excel in 102 of 243 cases; most of the rest differ only in the numeric subtype of a Variant.
 `src/translate/semantic-known.json` lists each remaining case with the reason. Both lists may only
 shrink.

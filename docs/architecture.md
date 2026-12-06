@@ -338,8 +338,8 @@ running 100k Class_Terminate calls.
 
 ## Known gaps
 
-`src/compile/pipeline/conformance-known.json` lists the corpus cases that fail (none: 241 of 241
-pass, the corpus of vba-interpreter 0.2.0); the list may only shrink.
+`src/compile/pipeline/conformance-known.json` lists the corpus cases that fail (none: 243 of 243
+pass, the corpus of vba-interpreter 0.2.1); the list may only shrink.
 
 Order of evaluation follows Office: a store into a declared array or an early-bound Property Let
 evaluates the right side before the indexes; a Variant holding an array and a late-bound Let
