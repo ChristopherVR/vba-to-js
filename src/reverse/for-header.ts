@@ -1,0 +1,200 @@
+// The parts of a `for` statement: its `init` and `update` written as statements, and its header
+// as a VBA `For` (the counter, its start and end, and the step) when the statement has that shape
+// (`for (i = a; i <= b; i++)`, `i--`, `i += k`, a `<` one short) and the body leaves the counter
+// alone. The bounds the translator hoisted into constants before the loop are put back meanwhile.
+import type * as B from '@babel/types';
+import type { StatementWriter } from './statements';
+import { PREC, binaryOut, unaryOut, wrap, type Out } from './syntax';
+import { VARIANT } from './types';
+
+/** A `For` header's parts, as VBA text. */
+export interface ForShape {
+	readonly counter: string;
+	readonly start: string;
+	readonly end: string;
+	readonly step: string | null;
+}
+
+export class ForHeader {
+	/** Bound constants put back into the `For` that uses them. */
+	private bounds = new Map<string, B.Expression>();
+
+	constructor(private readonly st: StatementWriter) {}
+
+	private get x() {
+		return this.st.x;
+	}
+
+	/** Runs `body` with the hoisted bound constants `consts` put back. */
+	withBounds(consts: Map<string, B.Expression>, body: () => void): void {
+		this.bounds = consts;
+		try {
+			body();
+		} finally {
+			this.bounds = new Map();
+		}
+	}
+
+	/** `let i = 0` before a loop: `Dim i As Long` (and the assignment when it is not a For). */
+	init(init: B.VariableDeclaration | B.Expression, declarationOnly = false): void {
+		if (init.type !== 'VariableDeclaration') {
+			this.update(init);
+			return;
+		}
+		for (const d of init.declarations) {
+			if (d.id.type !== 'Identifier') continue;
+			const t = d.id.typeAnnotation
+				? this.st.ctx.program.typeOf((d.id.typeAnnotation as B.TSTypeAnnotation).typeAnnotation)
+				: null;
+			const type =
+				t ??
+				(d.init?.type === 'NumericLiteral' && !Number.isInteger(d.init.value)
+					? { ...VARIANT, name: 'Double' }
+					: { ...VARIANT, name: 'Long' });
+			const local = this.st.proc.localName(d.id.name, type.name);
+			this.st.proc.declare(d.id.name, { vbaName: local.name, type, ref: false }, d.id);
+			if (local.dim) this.st.w.line(`Dim ${local.name} As ${type.name}`);
+			if (!declarationOnly && d.init) this.st.emit(`${local.name} = ${this.x.text(d.init)}`);
+		}
+	}
+
+	/** An update expression as a statement (`i++` is `i = i + 1`). */
+	update(e: B.Expression): void {
+		this.st.emit(this.updateText(e));
+	}
+
+	private updateText(e: B.Expression): string {
+		if (e.type === 'UpdateExpression') {
+			const t = this.x.text(e.argument);
+			return `${t} = ${t} ${e.operator === '++' ? '+' : '-'} 1`;
+		}
+		if (e.type === 'AssignmentExpression') {
+			const t = this.x.text(e.left as B.Expression);
+			if (e.operator === '=') return `${t} = ${this.x.text(e.right)}`;
+			return `${t} = ${t} ${e.operator === '+=' ? '+' : '-'} ${wrap(this.x.write(e.right), PREC.add + 1)}`;
+		}
+		if (e.type === 'SequenceExpression') {
+			const parts = e.expressions.map((p) => this.updateText(p));
+			return parts.join(': ');
+		}
+		this.st.ctx.unsupported(
+			e,
+			`A ${e.type} is not a statement in VBA: write it as an assignment or a call`,
+		);
+		return `' (not converted: ${e.type})`;
+	}
+
+	/** An expression, with a hoisted bound constant replaced by its value. */
+	private bound(e: B.Expression): Out {
+		if (e.type === 'Identifier') {
+			const v = this.bounds.get(e.name);
+			if (v) return this.x.write(v);
+		}
+		return this.x.write(e);
+	}
+
+	/** The `For` form of a `for` statement, if it has one. */
+	shape(s: B.ForStatement): ForShape | null {
+		const init = s.init;
+		let counterNode: B.Expression | null = null;
+		let startNode: B.Expression | null = null;
+		if (
+			init?.type === 'AssignmentExpression' &&
+			init.operator === '=' &&
+			init.left.type !== 'ObjectPattern' &&
+			init.left.type !== 'ArrayPattern'
+		) {
+			counterNode = init.left as B.Expression;
+			startNode = init.right;
+		} else if (init?.type === 'VariableDeclaration' && init.declarations.length === 1) {
+			const d = init.declarations[0] as B.VariableDeclarator;
+			if (d.id.type === 'Identifier' && d.init) {
+				counterNode = { type: 'Identifier', name: d.id.name } as B.Identifier;
+				startNode = d.init;
+			}
+		}
+		if (!counterNode || !startNode || !s.test || !s.update) return null;
+		const counterNodeText = this.x.probe(counterNode);
+		const counter = counterNode.type === 'Identifier' ? counterNode.name : counterNodeText;
+		const same = (e: B.Node): boolean =>
+			counterNode?.type === 'Identifier'
+				? e.type === 'Identifier' && e.name === counter
+				: this.x.probe(e) === counterNodeText;
+		// Step: `i++`, `i--`, `i += k`, `i -= k`.
+		const u = s.update;
+		let step: Out | null = null;
+		let up = true;
+		if (u.type === 'UpdateExpression' && same(u.argument)) up = u.operator === '++';
+		else if (
+			u.type === 'AssignmentExpression' &&
+			(u.operator === '+=' || u.operator === '-=') &&
+			same(u.left)
+		) {
+			const k = this.bound(u.right);
+			step = u.operator === '+=' ? k : unaryOut('-', k);
+			up =
+				u.operator === '+='
+					? !(u.right.type === 'UnaryExpression' && u.right.operator === '-')
+					: false;
+		} else return null;
+		if (!step && !up) step = { text: '-1', prec: PREC.atom };
+		// The body must not change the counter: VBA's For keeps its own count.
+		if (this.st.ctx.handwritten && assigns(s.body, counter)) return null;
+		// End: `i <= b` (up), `i >= b` (down), `<`/`>` one short, or the variable-step conditional.
+		const t = s.test;
+		let end: Out;
+		if (t.type === 'ConditionalExpression' && t.consequent.type === 'BinaryExpression') {
+			end = this.bound(t.consequent.right as B.Expression);
+		} else if (t.type === 'BinaryExpression' && same(t.left)) {
+			const literal =
+				u.type === 'UpdateExpression' ||
+				u.right.type === 'NumericLiteral' ||
+				u.right.type === 'UnaryExpression';
+			if (!literal && t.operator !== '<=' && t.operator !== '>=') return null;
+			const fits =
+				(t.operator === '<=' && up) ||
+				(t.operator === '>=' && !up) ||
+				(t.operator === '<' && up && u.type === 'UpdateExpression') ||
+				(t.operator === '>' && !up && u.type === 'UpdateExpression');
+			if (!fits) return null;
+			const r = this.bound(t.right as B.Expression);
+			if (t.operator === '<') end = binaryOut('-', r, { text: '1', prec: PREC.atom });
+			else if (t.operator === '>') end = binaryOut('+', r, { text: '1', prec: PREC.atom });
+			else end = r;
+		} else return null;
+		const counterText = this.x.text(counterNode);
+		return {
+			counter: counterText,
+			start: this.bound(startNode).text,
+			end: end.text,
+			step: step?.text ?? null,
+		};
+	}
+}
+
+/** Whether a statement assigns to a name (outside nested functions). */
+function assigns(node: B.Node, name: string): boolean {
+	const stack: unknown[] = [node];
+	let budget = 1_000_000;
+	while (stack.length > 0 && budget-- > 0) {
+		const n = stack.pop();
+		if (!n || typeof n !== 'object') continue;
+		if (Array.isArray(n)) {
+			stack.push(...n);
+			continue;
+		}
+		const o = n as B.Node;
+		if (!('type' in o)) continue;
+		if (o.type === 'AssignmentExpression' && o.left.type === 'Identifier' && o.left.name === name)
+			return true;
+		if (
+			o.type === 'UpdateExpression' &&
+			o.argument.type === 'Identifier' &&
+			o.argument.name === name
+		)
+			return true;
+		for (const [k, v] of Object.entries(o))
+			if (k !== 'loc' && v && typeof v === 'object') stack.push(v);
+	}
+	return false;
+}

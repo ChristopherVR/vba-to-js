@@ -1,0 +1,297 @@
+// Conditional values. VBA's `IIf` evaluates both branches and `And`/`Or` both operands, so where
+// that would run code TypeScript skips (a call, a member of what may be Nothing), the value is a
+// temporary set by `If ... Else`:
+// - `c ? a : b` is `IIf(c, a, b)` when both branches are literals or variables, else a temporary;
+// - `a ?? b` tests `TsSupport.IsNullish(a)` (Empty, Null or Nothing) and runs `b` only then;
+// - `a && f()` and `a || f()` run `f()` only when TypeScript would;
+// - `a?.b`, `a?.[i]` and `a?.f()` give Empty when `a` is nullish, without touching `a.b`;
+// - `a ??= b`, `a ||= b` and `a &&= b` are an `If` around the assignment.
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import { atom, PREC, wrap, type Out } from '../syntax';
+import { VARIANT } from '../types';
+
+/** A literal or a variable: evaluating it twice, or when not needed, does nothing. */
+const isPlain = (e: B.Node): boolean =>
+	e.type === 'StringLiteral' ||
+	e.type === 'NumericLiteral' ||
+	e.type === 'BooleanLiteral' ||
+	e.type === 'NullLiteral' ||
+	(e.type === 'TemplateLiteral' && e.expressions.length === 0) ||
+	(e.type === 'Identifier' && e.name !== 'undefined') ||
+	(e.type === 'UnaryExpression' && e.operator === '-' && e.argument.type === 'NumericLiteral');
+
+/** Whether evaluating an expression can run code or fail on Nothing (calls, members, new). */
+function isSafe(e: B.Node): boolean {
+	switch (e.type) {
+		case 'UnaryExpression':
+			return e.operator !== 'delete' && isSafe(e.argument);
+		case 'BinaryExpression':
+			return e.left.type !== 'PrivateName' && isSafe(e.left) && isSafe(e.right);
+		case 'LogicalExpression':
+			return isSafe(e.left) && isSafe(e.right);
+		case 'ParenthesizedExpression':
+		case 'TSAsExpression':
+		case 'TSNonNullExpression':
+			return isSafe(e.expression);
+		case 'TemplateLiteral':
+			return e.expressions.every(isSafe);
+		default:
+			return isPlain(e) || e.type === 'ThisExpression';
+	}
+}
+
+/** One link of an optional chain: `.b`, `[i]` or `(args)`, and whether it starts with `?.`. */
+interface Link {
+	readonly node:
+		| B.MemberExpression
+		| B.OptionalMemberExpression
+		| B.CallExpression
+		| B.OptionalCallExpression;
+	readonly optional: boolean;
+}
+
+export class ConditionalWriter {
+	constructor(private readonly x: ExpressionWriter) {}
+
+	private get st() {
+		return this.x.st;
+	}
+
+	private get support() {
+		return this.x.ctx.generated.support;
+	}
+
+	/** `c ? a : b`. */
+	ternary(e: B.ConditionalExpression): Out {
+		if (!this.x.ctx.handwritten) {
+			this.x.ctx.semantics(
+				e,
+				'A conditional expression is written as IIf, which evaluates both branches',
+			);
+			return this.iif(e);
+		}
+		if (isPlain(e.consequent) && isPlain(e.alternate)) return this.iif(e);
+		this.x.ctx.substitute(
+			e,
+			'A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)',
+		);
+		const type = this.x.kindOf(e);
+		const t = this.x.temp('choice', type);
+		this.x.before(() => {
+			this.st.emit(`If ${this.x.text(e.test)} Then`);
+			this.st.nested(() =>
+				this.st.emit(this.x.store(t, e.consequent, this.x.text(e.consequent), type)),
+			);
+			this.st.w.line('Else');
+			this.st.nested(() =>
+				this.st.emit(this.x.store(t, e.alternate, this.x.text(e.alternate), type)),
+			);
+			this.st.w.line('End If');
+		});
+		return atom(t);
+	}
+
+	private iif(e: B.ConditionalExpression): Out {
+		return atom(
+			`IIf(${this.x.text(e.test)}, ${this.x.text(e.consequent)}, ${this.x.text(e.alternate)})`,
+		);
+	}
+
+	/** `a ?? b`. */
+	coalesce(e: B.LogicalExpression): Out {
+		this.x.ctx.substitute(
+			e,
+			'a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)',
+		);
+		const type = this.x.kindOf(e);
+		const t = this.x.temp('value', type);
+		const left = this.once(e.left);
+		this.x.before(() => {
+			this.st.emit(`If ${this.support.call('IsNullish')}(${left.text}) Then`);
+			this.st.nested(() => this.st.emit(this.x.store(t, e.right, this.x.text(e.right), type)));
+			this.st.w.line('Else');
+			this.st.nested(() => this.st.emit(this.x.store(t, left.node, left.text, type)));
+			this.st.w.line('End If');
+		});
+		return atom(t);
+	}
+
+	/** An expression evaluated once: itself when plain, else a temporary holding it. */
+	private once(e: B.Expression): { text: string; node: B.Expression } {
+		if (isPlain(e)) return { text: this.x.text(e), node: e };
+		const type = this.x.kindOf(e);
+		const v = this.x.temp('subject', type);
+		const text = this.x.text(e);
+		this.x.before(() => this.st.emit(this.x.store(v, e, text, type)));
+		return { text: v, node: this.x.alias(v, type) };
+	}
+
+	/** `a && b`, `a || b` whose right side must run only when TypeScript runs it. */
+	shortCircuit(e: B.LogicalExpression): Out | null {
+		if (!this.x.ctx.handwritten || isSafe(e.right)) return null;
+		this.x.ctx.substitute(
+			e,
+			`The right side of ${e.operator} runs only when needed, as in TypeScript, through an If (VBA's ${e.operator === '&&' ? 'And' : 'Or'} evaluates both)`,
+		);
+		const isAnd = e.operator === '&&';
+		const boolean = (n: B.Node): boolean => {
+			const k = this.x.kindOf(n);
+			return !k || k.name === 'Boolean';
+		};
+		if (boolean(e.left) && boolean(e.right)) {
+			const t = this.x.temp('test', { ...VARIANT, name: 'Boolean' });
+			const left = this.x.write(e.left);
+			this.x.before(() => {
+				this.st.emit(`${t} = ${isAnd ? 'False' : 'True'}`);
+				this.st.emit(`If ${isAnd ? left.text : `Not ${wrap(left, PREC.not)}`} Then`);
+				this.st.nested(() => this.st.emit(`${t} = ${this.x.text(e.right)}`));
+				this.st.w.line('End If');
+			});
+			return atom(t);
+		}
+		// A value (`name || 'none'`): the left value, or the right one when it is falsy (truthy for &&).
+		const type = this.x.kindOf(e);
+		const t = this.x.temp('value', type);
+		const leftText = this.x.text(e.left);
+		this.x.before(() => {
+			this.st.emit(this.x.store(t, e.left, leftText, type));
+			const truthy = `${this.support.call('IsTruthy')}(${t})`;
+			this.st.emit(`If ${isAnd ? truthy : `Not ${truthy}`} Then`);
+			this.st.nested(() => this.st.emit(this.x.store(t, e.right, this.x.text(e.right), type)));
+			this.st.w.line('End If');
+		});
+		return atom(t);
+	}
+
+	/** `a && f();`, `c ? f() : g();` as statements: an `If` around what runs. */
+	statement(e: B.LogicalExpression | B.ConditionalExpression): string[] {
+		this.x.ctx.substitute(e, 'A conditional used as a statement is an If around what it runs');
+		this.x.before(() => {
+			if (e.type === 'ConditionalExpression') {
+				this.st.emit(`If ${this.x.text(e.test)} Then`);
+				this.branch(e.consequent);
+				this.st.w.line('Else');
+				this.branch(e.alternate);
+			} else {
+				const left = this.x.write(e.left);
+				const test =
+					e.operator === '&&'
+						? left.text
+						: e.operator === '||'
+							? `Not ${wrap(left, PREC.not)}`
+							: `${this.support.call('IsNullish')}(${left.text})`;
+				this.st.emit(`If ${test} Then`);
+				this.branch(e.right);
+			}
+			this.st.w.line('End If');
+		});
+		return [];
+	}
+
+	/** One branch of a conditional statement, one level deeper. */
+	private branch(e: B.Expression): void {
+		this.st.nested(() => {
+			for (const l of this.x.sub.expressionStatement(e, e)) this.st.emit(l);
+			this.st.flush();
+		});
+	}
+
+	/** `a ??= b`, `a ||= b`, `a &&= b`. */
+	assignment(e: B.AssignmentExpression): string | null {
+		if (e.operator !== '??=' && e.operator !== '||=' && e.operator !== '&&=') return null;
+		const target = e.left as B.Expression;
+		const lhs = this.x.text(target);
+		const test =
+			e.operator === '??='
+				? `${this.support.call('IsNullish')}(${lhs})`
+				: e.operator === '||='
+					? `Not ${this.support.call('IsTruthy')}(${lhs})`
+					: `${this.support.call('IsTruthy')}(${lhs})`;
+		this.x.ctx.substitute(e, `${e.operator} is an If around the assignment`);
+		this.x.before(() => {
+			this.st.emit(`If ${test} Then`);
+			this.st.nested(() =>
+				this.st.emit(this.x.store(lhs, e.right, this.x.text(e.right), this.x.kindOf(target))),
+			);
+			this.st.w.line('End If');
+		});
+		return '';
+	}
+
+	/** An optional chain as a value: Empty when a `?.` link meets a nullish value. */
+	optional(e: B.OptionalMemberExpression | B.OptionalCallExpression): Out {
+		this.x.ctx.substitute(
+			e,
+			'An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing',
+		);
+		const type = this.x.kindOf(e);
+		const t = this.x.temp('value', type);
+		this.x.before(() => {
+			this.st.emit(`${t} = Empty`);
+			this.chain(e, (node) => this.st.emit(this.x.store(t, node, this.x.text(node), type)));
+		});
+		return atom(t);
+	}
+
+	/** `a?.f();` as a statement: the call when `a` is not nullish. */
+	optionalStatement(e: B.OptionalMemberExpression | B.OptionalCallExpression): string[] {
+		this.x.ctx.substitute(
+			e,
+			'An optional call is an If that makes the call only when the value before ?. is not Empty, Null or Nothing',
+		);
+		this.x.before(() =>
+			this.chain(e, (node) => {
+				for (const l of this.x.sub.expressionStatement(node, node)) this.st.emit(l);
+			}),
+		);
+		return [];
+	}
+
+	/** Writes the tests of a chain's `?.` links, and `last` with the full expression inside them. */
+	private chain(e: B.Node, last: (node: B.Expression) => void): void {
+		const links: Link[] = [];
+		let base: B.Node = e;
+		for (let guard = 0; guard < 10_000; guard++) {
+			if (base.type === 'OptionalMemberExpression' || base.type === 'MemberExpression') {
+				links.unshift({
+					node: base,
+					optional: base.type === 'OptionalMemberExpression' && base.optional,
+				});
+				base = base.object;
+			} else if (base.type === 'OptionalCallExpression' || base.type === 'CallExpression') {
+				links.unshift({
+					node: base,
+					optional: base.type === 'OptionalCallExpression' && base.optional,
+				});
+				base = base.callee;
+			} else break;
+		}
+		let current = base as B.Expression;
+		let depth = 0;
+		links.forEach((link, i) => {
+			if (link.optional) {
+				const v = this.x.temp('part', this.x.kindOf(current));
+				this.st.emit(this.x.store(v, current, this.x.text(current)));
+				this.st.emit(`If Not ${this.support.call('IsNullish')}(${v}) Then`);
+				this.st.w.indent();
+				depth++;
+				current = this.x.alias(v, this.x.kindOf(current));
+			}
+			current = rebuild(link.node, current);
+			if (i === links.length - 1) last(current);
+		});
+		this.st.flush();
+		for (let d = 0; d < depth; d++) {
+			this.st.w.dedent();
+			this.st.w.line('End If');
+		}
+	}
+}
+
+/** A link of a chain applied to a new object (or callee), as an ordinary member or call. */
+function rebuild(link: Link['node'], object: B.Expression): B.Expression {
+	if (link.type === 'OptionalMemberExpression' || link.type === 'MemberExpression')
+		return { ...link, type: 'MemberExpression', object, optional: null } as B.MemberExpression;
+	return { ...link, type: 'CallExpression', callee: object, optional: null } as B.CallExpression;
+}

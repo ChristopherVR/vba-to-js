@@ -1,0 +1,176 @@
+// Array methods (without callbacks; see callbacks.ts) as the support module's array procedures.
+// A hand-written TypeScript array is a Variant holding a 0-based array (`Array(1, 2)`), so
+// `xs.push(x)` is `TsSupport.ArrayPush xs, x`, which grows it with `ReDim Preserve`. A procedure
+// that changes the array takes it ByRef; an array in a field or a Dictionary item cannot be
+// passed ByRef (VBA would pass a copy), so it is copied to a temporary and stored back.
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import { atom, PREC, type Out } from '../syntax';
+import { listType, typeNamed, VARIANT, type VbaType } from '../types';
+
+const LONG = typeNamed('Long');
+const BOOLEAN = typeNamed('Boolean');
+const STRING = typeNamed('String');
+
+/** Methods that change the array they are called on. */
+const MUTATING = new Set(['push', 'pop', 'shift', 'unshift', 'reverse', 'splice', 'fill']);
+
+/** Method names only arrays have (a receiver of unknown type with one is taken as an array). */
+export const ARRAY_ONLY = new Set([...MUTATING, 'join']);
+
+/** The support procedure of each mutating method: it changes the array (ByRef) and gives the value. */
+const PROCEDURE_OF: Readonly<Record<string, string>> = {
+	push: 'ArrayPush',
+	pop: 'ArrayPop',
+	shift: 'ArrayShift',
+	unshift: 'ArrayUnshift',
+	splice: 'ArraySplice',
+	fill: 'ArrayFill',
+	reverse: 'ArrayReverse',
+};
+
+export class ArrayMethods {
+	constructor(private readonly x: ExpressionWriter) {}
+
+	private get support() {
+		return this.x.ctx.generated.support;
+	}
+
+	resultType(name: string, receiver: VbaType | null): VbaType | null {
+		switch (name) {
+			case 'push':
+			case 'unshift':
+			case 'indexOf':
+			case 'lastIndexOf':
+				return LONG;
+			case 'includes':
+				return BOOLEAN;
+			case 'join':
+				return STRING;
+			case 'slice':
+			case 'concat':
+			case 'reverse':
+			case 'splice':
+			case 'fill':
+				return receiver?.list ? receiver : listType();
+			case 'pop':
+			case 'shift':
+				return receiver?.list && receiver.list.name !== 'Variant' ? receiver.list : null;
+			default:
+				return null;
+		}
+	}
+
+	/** An array method as a value, or null when the name is not one. */
+	call(e: B.CallExpression, name: string, subject: B.Expression): Out | null {
+		const args = e.arguments;
+		if (MUTATING.has(name)) {
+			let out: Out = atom('Empty');
+			this.x.before(() => {
+				out = this.mutate(name, subject, args, true) ?? out;
+			});
+			return out;
+		}
+		const xs = this.x.text(subject);
+		const list = (): string => this.x.calls.args(args);
+		switch (name) {
+			case 'join':
+				return atom(`Join(${xs}, ${args[0] ? this.x.text(args[0] as B.Expression) : '","'})`);
+			case 'indexOf':
+				return atom(`${this.support.call('ArrayIndexOf')}(${xs}, ${list()})`);
+			case 'lastIndexOf':
+				return atom(`${this.support.call('ArrayLastIndexOf')}(${xs}, ${list()})`);
+			case 'includes':
+				return {
+					text: `${this.support.call('ArrayIndexOf')}(${xs}, ${list()}) >= 0`,
+					prec: PREC.compare,
+				};
+			case 'slice':
+				return atom(
+					`${this.support.call('ArraySlice')}(${[xs, list()].filter(Boolean).join(', ')})`,
+				);
+			case 'concat':
+				return atom(
+					`${this.support.call('ArrayConcat')}(${[xs, list()].filter(Boolean).join(', ')})`,
+				);
+			case 'at':
+				return atom(`${this.support.call('ArrayAt')}(${xs}, ${list()})`);
+			case 'toString':
+				return atom(`Join(${xs}, ",")`);
+			default:
+				return null;
+		}
+	}
+
+	/** An array method as a statement, or null. */
+	callStatement(e: B.CallExpression, name: string, subject: B.Expression): string[] | null {
+		if (!MUTATING.has(name)) return null;
+		this.x.before(() => this.mutate(name, subject, e.arguments, false));
+		return [];
+	}
+
+	/** A method that changes the array; writes it (with a copy and store back for a field). */
+	private mutate(
+		name: string,
+		subject: B.Expression,
+		args: readonly B.Node[],
+		value: boolean,
+	): Out | null {
+		const st = this.x.st;
+		const target = this.x.text(subject);
+		const plain = /^[A-Za-z_]\w*$/.test(target);
+		let xs = target;
+		if (!plain) {
+			xs = this.x.temp('items', listType());
+			st.emit(`${xs} = ${target}`);
+		}
+		const spread = name === 'push' && args.some((a) => a.type === 'SpreadElement');
+		const list = spread ? '' : this.x.calls.args(args);
+		const proc = PROCEDURE_OF[name];
+		if (plain && value && !spread && proc) {
+			// A variable: the support procedure changes it and gives the value, in place, so what
+			// the expression reads before it sees the array as it was (as TypeScript does).
+			return atom(`${this.support.call(proc)}(${[xs, list].filter(Boolean).join(', ')})`);
+		}
+		const result = value
+			? this.x.temp('result', this.resultType(name, this.x.kindOf(subject)))
+			: null;
+		const call = (proc: string, extra = list): void => {
+			const full = [xs, extra].filter(Boolean).join(', ');
+			const callee = this.support.call(proc);
+			if (result) st.emit(this.x.store(result, subject, `${callee}(${full})`, VARIANT));
+			else st.emit(`${callee} ${full}`);
+		};
+		switch (name) {
+			case 'push':
+				if (args.some((a) => a.type === 'SpreadElement')) {
+					const items = { type: 'ArrayExpression', elements: args } as B.ArrayExpression;
+					st.emit(`${xs} = ${this.support.call('ArrayConcat')}(${xs}, ${this.x.text(items)})`);
+					if (result) st.emit(`${result} = ${this.support.call('ArrayLength')}(${xs})`);
+					break;
+				}
+				call('ArrayPush');
+				break;
+			case 'pop':
+				call('ArrayPop');
+				break;
+			case 'shift':
+				call('ArrayShift');
+				break;
+			case 'unshift':
+				call('ArrayUnshift');
+				break;
+			case 'splice':
+				call('ArraySplice');
+				break;
+			case 'fill':
+				call('ArrayFill');
+				break;
+			case 'reverse':
+				call('ArrayReverse');
+				break;
+		}
+		if (!plain) st.emit(`${target} = ${xs}`);
+		return result ? atom(result) : null;
+	}
+}

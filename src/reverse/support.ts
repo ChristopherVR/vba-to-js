@@ -1,0 +1,93 @@
+// The support module: small VBA procedures several substitutes call, so the code they write
+// stays one readable line (`TsSupport.ArrayPush xs, x` rather than six lines of `ReDim
+// Preserve`). Only the procedures a project uses are written, with those they call. Each is plain
+// VBA that runs in any host (the Dictionary ones need the Scripting runtime, which Windows has);
+// the module's name comes from the program's names, so it never takes one the TypeScript uses.
+// The procedures are in support-values.ts, support-arrays.ts and support-strings.ts; the
+// factories of classes whose constructor takes arguments are made here, per class.
+import type { NameAllocator } from './names-alloc';
+import { ARRAY_PROCEDURES } from './support-arrays';
+import type { SupportProcedure } from './support-procedure';
+import { STRING_PROCEDURES } from './support-strings';
+import { VALUE_PROCEDURES } from './support-values';
+
+/** The procedures, in the order they are written. */
+const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
+	...VALUE_PROCEDURES,
+	...ARRAY_PROCEDURES,
+	...STRING_PROCEDURES,
+};
+
+export class SupportLibrary {
+	private moduleName: string | null = null;
+	private readonly used = new Set<string>();
+	/** Factories made for this program's classes: class (lower case) to procedure. */
+	private readonly factories = new Map<string, { name: string; procedure: SupportProcedure }>();
+
+	constructor(private readonly names: NameAllocator) {}
+
+	/** The support module's name (taken on first use). */
+	get name(): string {
+		this.moduleName ??= this.names.fresh('TsSupport');
+		return this.moduleName;
+	}
+
+	/** The qualified name of a support procedure (`TsSupport.ArrayPush`); marks it used. */
+	call(procedure: string): string {
+		this.use(procedure);
+		return `${this.name}.${procedure}`;
+	}
+
+	private use(procedure: string): void {
+		if (this.used.has(procedure)) return;
+		const p = PROCEDURES[procedure];
+		if (!p) throw new Error(`No support procedure ${procedure}`);
+		this.used.add(procedure);
+		for (const u of p.uses) this.use(u);
+	}
+
+	/**
+	 * The factory of a class whose constructor takes arguments: `NewC(a, b)` makes a `C` and
+	 * calls its `init` procedure with them. The last `optional` of them may be left out.
+	 */
+	factory(cls: string, init: string, params: number, optional: number): string {
+		const key = cls.toLowerCase();
+		const known = this.factories.get(key);
+		if (known) return `${this.name}.${known.name}`;
+		const name = this.names.fresh(`New${cls}`);
+		const args = Array.from({ length: params }, (_, i) => `a${i + 1}`);
+		const list = args
+			.map((a, i) => `${i >= params - optional ? 'Optional ' : ''}ByVal ${a} As Variant`)
+			.join(', ');
+		const lines = [
+			`' A new ${cls}, made with the arguments of its TypeScript constructor (new ${cls}(...)).`,
+			`Public Function ${name}(${list}) As ${cls}`,
+			`\tSet ${name} = New ${cls}`,
+			`\t${name}.${init} ${args.join(', ')}`,
+			'End Function',
+		];
+		this.factories.set(key, { name, procedure: { uses: [], lines } });
+		return `${this.name}.${name}`;
+	}
+
+	/** The module's lines, or null when nothing used it. */
+	render(indent: string): string[] | null {
+		if (this.used.size === 0 && this.factories.size === 0) return null;
+		const out = [
+			`Attribute VB_Name = "${this.name}"`,
+			"' Procedures the reverse translator's substitutes call (vba-to-js).",
+			'Option Explicit',
+		];
+		const procedures = [
+			...Object.entries(PROCEDURES)
+				.filter(([name]) => this.used.has(name))
+				.map(([, p]) => p),
+			...[...this.factories.values()].map((f) => f.procedure),
+		];
+		for (const p of procedures) {
+			out.push('');
+			for (const l of p.lines) out.push(l.replace(/^\t+/, (t) => indent.repeat(t.length)));
+		}
+		return out;
+	}
+}

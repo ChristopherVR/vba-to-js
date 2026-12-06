@@ -1,0 +1,90 @@
+' warning substitute 3:35 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 6:32 A default VBA cannot hold as a constant: the parameter is an Optional Variant, given its default when IsMissing
+' warning substitute 14:15 A destructured parameter is one argument whose parts are copied to locals at the start
+' warning substitute 18:15 A destructured parameter is one argument whose parts are copied to locals at the start
+' warning substitute 23:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 28:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' ==== Parameters.bas
+Attribute VB_Name = "Parameters"
+' Default, optional, rest and destructured parameters.
+Private Function greet(ByVal name As String, Optional ByVal greeting As Variant = "Hello", Optional ByVal punctuation As Variant) As String
+    If IsMissing(punctuation) Then punctuation = Empty
+    Dim value2 As Variant
+    If TsSupport.IsNullish(punctuation) Then
+        TsSupport.LetAny value2, "."
+    Else
+        TsSupport.LetAny value2, punctuation
+    End If
+    greet = greeting & ", " & name & value2
+End Function
+
+Private Function scaled(ByVal value As Double, Optional ByVal factor As Variant) As Double
+    If IsMissing(factor) Then TsSupport.LetAny factor, value * 2
+    scaled = value * factor
+End Function
+
+Private Function joinAll(ByVal sep As String, ParamArray parts() As Variant) As String
+    joinAll = Join(parts, sep)
+End Function
+
+Private Function area(ByVal arg As Object) As Double
+    Dim w As Variant
+    TsSupport.LetAny w, arg("w")
+    Dim h As Variant
+    TsSupport.LetAny h, arg("h")
+    area = w * h
+End Function
+
+Private Function head(ByVal arg As Variant) As Double
+    Dim first As Variant
+    TsSupport.LetAny first, arg(0)
+    Dim second As Variant
+    TsSupport.LetAny second, arg(1)
+    head = first * 10 + second
+End Function
+
+Public Sub main()
+    Debug.Print greet("Ann")
+    Debug.Print greet("Bob", "Hi")
+    Debug.Print greet("Cy", "Hey", "!")
+    Debug.Print CStr(scaled(3)) & " " & CStr(scaled(3, 1))
+    Debug.Print joinAll("-", "a", "b", "c") & " " & joinAll("-")
+    Debug.Print CStr(area(TsSupport.NewObject("w", 4, "h", 5)))
+    Debug.Print CStr(head(Array(7, 8, 9)))
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function

@@ -65,12 +65,14 @@ describe('hand-written TypeScript', () => {
 		golden('Account.cls.txt', lf(module.code));
 	});
 
-	it('asks for a file of its own for a class beside other declarations', () => {
-		const module = reverseModule({
-			fileName: 'Mixed.ts',
-			source: 'export function f(): void {}\nexport class C {}\n',
-		});
-		expect(module.diagnostics.map((d) => `${d.code} ${d.span.start.line}`)).toEqual(['subset 2']);
+	it('writes a class beside other declarations as a class module of its own', () => {
+		const result = reverseModules([
+			{ fileName: 'Mixed.ts', source: 'export function f(): void {}\nexport class C {}\n' },
+		]);
+		expect(result.modules.map((m) => m.fileName)).toEqual(['Mixed.bas', 'C.cls']);
+		expect(result.diagnostics.map((d) => `${d.severity} ${d.code} ${d.span.start.line}`)).toEqual([
+			'warning substitute 2',
+		]);
 	});
 
 	it('names a lone class module after the class', () => {
@@ -82,7 +84,7 @@ describe('hand-written TypeScript', () => {
 		expect(module.code).toContain('Public X As Double');
 	});
 
-	it('reports what is outside the subset with its TypeScript span', () => {
+	it('writes a substitute, with a warning at its TypeScript span, where VBA has no form', () => {
 		const source = [
 			'export function f(o: object): void {',
 			'\tfor (const k in o) {',
@@ -94,13 +96,37 @@ describe('hand-written TypeScript', () => {
 		].join('\n');
 		const module = reverseModule({ fileName: 'Odd.ts', source });
 		const found = module.diagnostics.map(
-			(d) => `${d.code} ${d.span.start.line}:${d.span.start.column}`,
+			(d) => `${d.severity} ${d.code} ${d.span.start.line}:${d.span.start.column}`,
 		);
-		expect(found).toContain('subset 2:2');
-		expect(found.some((d) => d.startsWith('subset 5:'))).toBe(true);
-		expect(module.diagnostics.every((d) => d.module === 'Odd.ts' && d.severity === 'error')).toBe(
+		expect(found).toContain('warning substitute 2:2');
+		expect(found).toContain('warning substitute 5:12');
+		expect(module.diagnostics.every((d) => d.module === 'Odd.ts' && d.severity === 'warning')).toBe(
 			true,
 		);
+		expect(module.code).toContain('For Each k In TsSupport.KeysOf(o)');
+	});
+
+	it('refuses what has no VBA form, saying why and what to write instead', () => {
+		const cases: [string, RegExp][] = [
+			['export function* g(): Generator<number> {\n\tyield 1;\n}\n', /generator has no VBA form/],
+			["export function f(): void {\n\teval('1');\n}\n", /eval has no VBA form/],
+			["export function f(): void {\n\tconst s = Symbol('x');\n}\n", /Symbol has no VBA form/],
+			['export function f(o: object): void {\n\tconst p = new Proxy(o, {});\n}\n', /Proxy has no/],
+			["export function f(o: object): void {\n\tReflect.get(o, 'a');\n}\n", /Reflect has no/],
+			["export async function f(): Promise<void> {\n\tawait import('./x');\n}\n", /dynamic import/],
+			['function d(t: unknown): void {}\n@d\nexport class C {}\n', /decorator has no VBA form/],
+			[
+				'export function f(): void {\n\tconst o = { get a() { return 1; } };\n}\n',
+				/getter or setter/,
+			],
+		];
+		for (const [source, reason] of cases) {
+			const result = reverseModules([{ fileName: 'Refused.ts', source }]);
+			const errors = result.diagnostics.filter((d) => d.severity === 'error');
+			expect(errors.map((d) => d.message).join('\n')).toMatch(reason);
+			// Each reason says what to write instead, after a colon.
+			for (const e of errors) expect(e.message).toMatch(/: \S/);
+		}
 	});
 
 	it('reports a TypeScript syntax error instead of writing VBA for it', () => {

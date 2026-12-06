@@ -1,0 +1,198 @@
+// `for ... of` and `for ... in` as VBA loops.
+// - `for (const x of xs)` is `For Each x In xs` over an array, Collection or Set (a Set's keys);
+//   over a Map, each item is `Array(key, value)` (`for (const [k, v] of m)` unpacks it); over a
+//   string, a `For` over its characters.
+// - `for (const k in o)` is `For Each k In o.Keys` over an object literal or Map (a Dictionary),
+//   the public field names of a class instance (read with `CallByName`), or the indexes of an
+//   array or string as text ("0", "1", ...), as TypeScript gives them.
+// The loop variable is a Variant (`For Each` needs one), declared in the procedure.
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import type { TurnHooks } from '../loops';
+import { isString, VARIANT, type VbaType } from '../types';
+
+/** How a loop gets each item: the VBA loop header, and the item's text for the loop variable. */
+interface Walk {
+	readonly header: string;
+	readonly item: string | null;
+	readonly kind: 'For' | 'Do';
+}
+
+export class IterationWriter {
+	constructor(private readonly x: ExpressionWriter) {}
+
+	private get st() {
+		return this.x.st;
+	}
+
+	private get support() {
+		return this.x.ctx.generated.support;
+	}
+
+	forOf(s: B.ForOfStatement, label: string | null): void {
+		if (s.await)
+			this.x.ctx.substitute(s, 'for await is a plain For Each: VBA runs each step synchronously');
+		this.loop(s, label, (element) => this.ofWalk(s.right, element));
+	}
+
+	forIn(s: B.ForInStatement, label: string | null): void {
+		this.loop(s, label, (element) => this.inWalk(s, element));
+	}
+
+	/** Writes the loop: the variable, the header, the body with the variable bound. */
+	private loop(
+		s: B.ForOfStatement | B.ForInStatement,
+		label: string | null,
+		walk: (element: string) => Walk,
+	): void {
+		const st = this.st;
+		const proc = this.x.proc;
+		st.lead(s);
+		proc.scoped(() => {
+			const left = s.left;
+			const pattern =
+				left.type === 'VariableDeclaration' ? (left.declarations[0]?.id as B.LVal) : left;
+			const id = pattern.type === 'Identifier' ? pattern : null;
+			const known = id && left.type !== 'VariableDeclaration' ? proc.lookup(id.name) : undefined;
+			let element: string;
+			// An existing variable of the procedure is the loop's own (`For Each x In xs`).
+			const direct = known && id && /^[A-Za-z]\w*$/.test(this.x.text(id)) ? this.x.text(id) : null;
+			if (direct) element = direct;
+			else if (id && (left.type === 'VariableDeclaration' || !known)) {
+				const { name, dim } = proc.localName(id.name, 'Variant');
+				if (dim) st.emit(`Dim ${name} As Variant`);
+				element = name;
+				if (left.type === 'VariableDeclaration')
+					proc.bind(id.name, { vbaName: name, type: VARIANT, ref: false });
+			} else {
+				element = proc.temp('item');
+				st.emit(`Dim ${element} As Variant`);
+			}
+			const w = walk(element);
+			const frame = proc.loop(w.kind, label);
+			const turn = this.x.sub.lambdas.env.loopTurn(s);
+			const start = (): void => {
+				if (w.item !== null) st.emit(`${this.support.call('LetAny')} ${element}, ${w.item}`);
+				if (!direct && (!id || (known && left.type !== 'VariableDeclaration')))
+					this.assignTo(pattern, element, left.type === 'VariableDeclaration');
+				turn.start?.();
+			};
+			st.flush();
+			st.w.line(w.header);
+			this.x.ctx.comments.reached(s.loc?.start.line ?? 0);
+			const hooks: TurnHooks = { start, ...(turn.end ? { end: turn.end } : {}) };
+			st.loops.inside(frame, s.body, undefined, hooks);
+			st.w.line(w.kind === 'For' ? 'Next' : 'Loop');
+			st.loops.ended(frame);
+		});
+	}
+
+	/** Stores the item in the loop's target: a pattern to unpack, or an existing variable. */
+	private assignTo(pattern: B.LVal, element: string, declared: boolean): void {
+		if (pattern.type === 'Identifier') {
+			const target = this.x.text(pattern);
+			this.st.emit(
+				this.x.store(target, { type: 'Identifier', name: element } as B.Identifier, element, null),
+			);
+			return;
+		}
+		if (pattern.type === 'ObjectPattern' || pattern.type === 'ArrayPattern') {
+			this.x.sub.destructure.unpack(pattern, element, VARIANT, declared);
+			return;
+		}
+		this.st.emit(this.x.store(this.x.text(pattern as B.Expression), pattern, element, null));
+	}
+
+	/** How `for ... of` walks a value. */
+	private ofWalk(right: B.Expression, element: string): Walk {
+		// The translator's `for (x of each(c))`: For Each over the collection itself.
+		if (right.type === 'CallExpression' && this.x.calls.helperName(right.callee) === 'each')
+			right = right.arguments[0] as B.Expression;
+		const t = this.x.kindOf(right);
+		const value = this.x.text(right);
+		if (t?.dict === 'map') {
+			this.x.ctx.substitute(right, 'A Map is walked by its keys; each item is Array(key, value)');
+			const k = this.keyTemp();
+			const m = this.once(value, t);
+			return { header: `For Each ${k} In ${m}.Keys`, item: `Array(${k}, ${m}(${k}))`, kind: 'For' };
+		}
+		if (t?.dict) return { header: `For Each ${element} In ${value}.Keys`, item: null, kind: 'For' };
+		if (isString(t) && !t?.list && !t?.array) {
+			const i = this.counter();
+			const s = this.once(value, t);
+			return { header: `For ${i} = 1 To Len(${s})`, item: `Mid$(${s}, ${i}, 1)`, kind: 'For' };
+		}
+		return { header: `For Each ${element} In ${value}`, item: null, kind: 'For' };
+	}
+
+	/** How `for ... in` walks a value's keys. */
+	private inWalk(s: B.ForInStatement, element: string): Walk {
+		const right = s.right;
+		const t = this.x.kindOf(right);
+		const value = this.x.text(right);
+		const cls = this.x.classOf(right);
+		if (t?.dict) {
+			this.x.ctx.substitute(
+				s,
+				"for ... in over an object or Map is For Each over the Dictionary's Keys",
+			);
+			return { header: `For Each ${element} In ${value}.Keys`, item: null, kind: 'For' };
+		}
+		if (cls) {
+			const fields = [...cls.members.values()]
+				.filter((m) => m.kind === 'field')
+				.map((m) => `"${m.name}"`);
+			this.x.ctx.substitute(
+				s,
+				'for ... in over a class instance walks the names of its fields, written out (read them with CallByName)',
+			);
+			return {
+				header: `For Each ${element} In Array(${fields.join(', ')})`,
+				item: null,
+				kind: 'For',
+			};
+		}
+		if (t?.list || t?.array || (isString(t) && !t?.list)) {
+			const i = this.counter();
+			const a = this.once(value, t);
+			this.x.ctx.substitute(
+				s,
+				'for ... in over an array or string is a For over its indexes, given as text as TypeScript gives them',
+			);
+			const [lo, hi] = isString(t) ? ['0', `Len(${a}) - 1`] : [`LBound(${a})`, `UBound(${a})`];
+			return { header: `For ${i} = ${lo} To ${hi}`, item: `CStr(${i})`, kind: 'For' };
+		}
+		this.x.ctx.substitute(
+			s,
+			"for ... in over a value of unknown type walks TsSupport.KeysOf: a Dictionary's keys or an array's indexes",
+		);
+		return {
+			header: `For Each ${element} In ${this.support.call('KeysOf')}(${value})`,
+			item: null,
+			kind: 'For',
+		};
+	}
+
+	private counter(): string {
+		const i = this.x.proc.temp('i');
+		this.st.emit(`Dim ${i} As Long`);
+		return i;
+	}
+
+	private keyTemp(): string {
+		const k = this.x.proc.temp('key');
+		this.st.emit(`Dim ${k} As Variant`);
+		return k;
+	}
+
+	/** A value walked more than once: a variable as it is, else a temporary holding it. */
+	private once(value: string, t: VbaType | null): string {
+		if (/^[A-Za-z_]\w*$/.test(value)) return value;
+		const v = this.x.proc.temp('items');
+		this.st.emit(
+			`Dim ${v} As ${t?.dict ? 'Object' : isString(t) && !t?.list ? 'String' : 'Variant'}`,
+		);
+		this.st.emit(`${t?.dict ? 'Set ' : ''}${v} = ${value}`);
+		return v;
+	}
+}

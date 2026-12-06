@@ -1,0 +1,71 @@
+// Member and index expressions on the way back: `x.value` of a `Ref` cell is `x`, a member of a
+// `With` alias is `.Member`, `host.Range` is `Range`, `Mod.Name` and enum members keep their
+// qualifier only where VBA needs one, `this.x` is `x` (or `Me.x` where a local shadows it), and
+// `a[i][j]` is `a(i, j)`. Members with a substitute (`xs.length`, `Math.PI`, `obj.key` of a
+// Dictionary, `s[i]` of a string) are asked of the substitutes first.
+import type * as B from '@babel/types';
+import { vbaIdentifier, vbaMember } from '../bridge/names';
+import type { ExpressionWriter } from './expressions';
+import { PREC, atom, wrap, type Out } from './syntax';
+
+const lower = (s: string): string => s.toLowerCase();
+
+export class MemberWriter {
+	constructor(private readonly x: ExpressionWriter) {}
+
+	private get proc() {
+		return this.x.proc;
+	}
+
+	private get ctx() {
+		return this.x.ctx;
+	}
+
+	member(e: B.MemberExpression | B.OptionalMemberExpression): Out {
+		const substituted = this.x.sub.member(e);
+		if (substituted) return substituted;
+		if (e.computed) return this.index(e);
+		const prop = e.property.type === 'Identifier' ? e.property.name : this.x.text(e.property);
+		const o = e.object;
+		if (o.type === 'Identifier') {
+			const v = this.proc.lookup(o.name);
+			if (v?.ref && prop === 'value') return atom(this.x.name(o.name));
+			if (this.proc.withs.at(-1) === o.name) return atom(`.${vbaMember(prop)}`);
+			if (this.ctx.hosts.has(o.name)) return atom(vbaIdentifier(prop));
+			const ns = this.ctx.namespaces.get(o.name);
+			if (ns) return atom(`${ns}.${vbaMember(prop)}`);
+			const members = this.ctx.program.enums.get(lower(o.name));
+			if (members && !v) {
+				const ambiguous =
+					(this.ctx.program.enumMembers.get(lower(prop)) ?? 0) > 1 || this.proc.lookup(prop);
+				return atom(
+					ambiguous ? `${vbaIdentifier(o.name)}.${vbaMember(prop)}` : vbaIdentifier(prop),
+				);
+			}
+		}
+		if (o.type === 'ThisExpression') {
+			const local = this.proc.locals.get(lower(prop));
+			if (local?.isStatic) return atom(local.vbaName);
+			// A local of the same VBA name hides the field (a renamed one does not).
+			const shadowed = local !== undefined && lower(local.vbaName) === lower(vbaIdentifier(prop));
+			return atom(shadowed ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
+		}
+		return atom(`${wrap(this.x.write(o), PREC.atom)}.${vbaMember(prop)}`);
+	}
+
+	/** `a[i][j]` is `a(i, j)`: nested indexes of a translated array are one multi-index. */
+	private index(e: B.MemberExpression | B.OptionalMemberExpression): Out {
+		const indices: string[] = [];
+		let base: B.Expression = e;
+		while (
+			(base.type === 'MemberExpression' || base.type === 'OptionalMemberExpression') &&
+			base.computed &&
+			// A hand-written array of arrays is a Variant array whose items are arrays: `a(i)(j)`.
+			!(base !== e && this.ctx.handwritten)
+		) {
+			indices.unshift(this.x.text(base.property));
+			base = base.object;
+		}
+		return atom(`${wrap(this.x.write(base), PREC.atom)}(${indices.join(', ')})`);
+	}
+}

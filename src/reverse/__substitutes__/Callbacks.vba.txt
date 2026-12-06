@@ -1,0 +1,256 @@
+' warning substitute 4:18 map is a loop over the array, with the callback written in place
+' warning substitute 5:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 6:14 filter is a loop over the array, with the callback written in place
+' warning substitute 8:14 reduce is a loop over the array, with the callback written in place
+' warning substitute 10:2 forEach is a loop over the array, with the callback written in place
+' warning substitute 14:3 some is a loop over the array, with the callback written in place
+' warning substitute 15:3 every is a loop over the array, with the callback written in place
+' warning substitute 18:3 find is a loop over the array, with the callback written in place
+' warning substitute 19:3 findIndex is a loop over the array, with the callback written in place
+' warning substitute 21:17 sort is an insertion sort written in place (stable, as in TypeScript)
+' warning substitute 21:17 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 24:2 sort is an insertion sort written in place (stable, as in TypeScript)
+' warning substitute 27:14 map is a loop over the array, with the callback written in place
+' ==== Callbacks.bas
+Attribute VB_Name = "Callbacks"
+' Arrow functions passed to array methods: each call is a loop around the arrow's body.
+Public Sub main()
+    Dim xs
+    xs = Array(5, 3, 8, 1)
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
+    For i2 = LBound(xs) To UBound(xs)
+        Dim x As Variant
+        TsSupport.LetAny x, xs(i2)
+        TsSupport.LetAny result, x * 2
+        If IsObject(result) Then Set mapped(i2 - LBound(xs)) = result Else mapped(i2 - LBound(xs)) = result
+    Next
+    Dim doubled
+    doubled = mapped
+    Debug.Print Join(doubled, ",")
+    Dim kept As Variant
+    Dim result2 As Boolean
+    Dim i3 As Long
+    kept = Array()
+    For i3 = LBound(xs) To UBound(xs)
+        TsSupport.LetAny x, xs(i3)
+        result2 = x > 2
+        If result2 Then TsSupport.ArrayPush kept, xs(i3)
+    Next
+    Dim big
+    big = kept
+    Debug.Print Join(big, ",")
+    Dim result3 As Variant
+    Dim i4 As Long
+    result3 = 0
+    For i4 = LBound(xs) To UBound(xs)
+        Dim acc As Variant
+        TsSupport.LetAny acc, result3
+        TsSupport.LetAny x, xs(i4)
+        TsSupport.LetAny result3, acc + x
+    Next
+    Dim sum
+    TsSupport.LetAny sum, result3
+    Debug.Print "sum" & " " & TsSupport.ToText(sum)
+    Dim i5 As Long
+    For i5 = LBound(xs) To UBound(xs)
+        TsSupport.LetAny x, xs(i5)
+        Dim i As Variant
+        TsSupport.LetAny i, i5 - LBound(xs)
+        Debug.Print TsSupport.ToText(i) & " " & TsSupport.ToText(x)
+    Next
+    Dim all As Boolean
+    Dim result5 As Boolean
+    Dim i7 As Long
+    Dim found As Boolean
+    Dim result4 As Boolean
+    Dim i6 As Long
+    found = False
+    For i6 = LBound(xs) To UBound(xs)
+        TsSupport.LetAny x, xs(i6)
+        result4 = x > 7
+        If result4 Then
+            found = True
+            Exit For
+        End If
+    Next
+    all = True
+    For i7 = LBound(xs) To UBound(xs)
+        TsSupport.LetAny x, xs(i7)
+        result5 = x > 0
+        If Not result5 Then
+            all = False
+            Exit For
+        End If
+    Next
+    Debug.Print TsSupport.ToText(found) & " " & TsSupport.ToText(all)
+    Dim position As Long
+    Dim result7 As Boolean
+    Dim i9 As Long
+    Dim found2 As Variant
+    Dim result6 As Boolean
+    Dim i8 As Long
+    found2 = Empty
+    For i8 = LBound(xs) To UBound(xs)
+        TsSupport.LetAny x, xs(i8)
+        result6 = x < 4
+        If result6 Then
+            TsSupport.LetAny found2, xs(i8)
+            Exit For
+        End If
+    Next
+    position = -1
+    For i9 = LBound(xs) To UBound(xs)
+        TsSupport.LetAny x, xs(i9)
+        result7 = x = 8
+        If result7 Then
+            position = i9 - LBound(xs)
+            Exit For
+        End If
+    Next
+    Debug.Print CStr(found2) & " " & CStr(position)
+    Dim items As Variant
+    items = TsSupport.ArrayConcat(xs)
+    Dim current As Variant
+    Dim j As Long
+    Dim result8 As Variant
+    Dim i10 As Long
+    For i10 = LBound(items) + 1 To UBound(items)
+        TsSupport.LetAny current, items(i10)
+        j = i10 - 1
+        Do While j >= LBound(items)
+            Dim a As Variant
+            TsSupport.LetAny a, items(j)
+            Dim b As Variant
+            TsSupport.LetAny b, current
+            TsSupport.LetAny result8, a - b
+            If result8 <= 0 Then Exit Do
+            TsSupport.LetAny items(j + 1), items(j)
+            j = j - 1
+        Loop
+        TsSupport.LetAny items(j + 1), current
+    Next
+    Dim sorted
+    sorted = items
+    Debug.Print Join(sorted, " ")
+    Dim words
+    words = Array("pear", "fig", "apple")
+    Dim current2 As Variant
+    Dim j2 As Long
+    Dim i11 As Long
+    For i11 = LBound(words) + 1 To UBound(words)
+        TsSupport.LetAny current2, words(i11)
+        j2 = i11 - 1
+        Do While j2 >= LBound(words)
+            If CStr(words(j2)) <= CStr(current2) Then Exit Do
+            TsSupport.LetAny words(j2 + 1), words(j2)
+            j2 = j2 - 1
+        Loop
+        TsSupport.LetAny words(j2 + 1), current2
+    Next
+    Debug.Print Join(words, " ")
+    Const offset = 100
+    Dim mapped2 As Variant
+    Dim result9 As Variant
+    Dim i12 As Long
+    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(xs))
+    For i12 = LBound(xs) To UBound(xs)
+        TsSupport.LetAny x, xs(i12)
+        TsSupport.LetAny result9, x + offset
+        If IsObject(result9) Then Set mapped2(i12 - LBound(xs)) = result9 Else mapped2(i12 - LBound(xs)) = result9
+    Next
+    Debug.Print Join(mapped2, ",")
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function

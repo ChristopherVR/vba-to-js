@@ -1,0 +1,238 @@
+' warning substitute 3:12 VBA's New takes no arguments: TsSupport.NewAccount makes the Account and calls its Init
+' warning substitute 6:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 7:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 24:1 A VBA class is a module of its own: Account is written as a class module beside this one
+' warning substitute 54:1 A VBA class is a module of its own: Tally is written as a class module beside this one
+' warning substitute 30:3 A parameter property is a field, set by the constructor
+' warning substitute 25:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 28:2 VBA's New takes no arguments: the constructor is Init, and new Account(...) is a support function that makes the object and calls it
+' warning substitute 55:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 58:25 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 62:10 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 55:19 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' ==== Classes.bas
+Attribute VB_Name = "Classes"
+' A class beside other declarations, with a constructor, field values, accessors and a Map.
+Public Sub main()
+    Dim a As Account
+    Set a = TsSupport.NewAccount("Ann", 10)
+    a.deposit 5
+    a.owner = "Anna"
+    Debug.Print a.owner & " " & CStr(a.balance)
+    On Error GoTo Catch
+    a.deposit -1
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Dim eMessage As String
+    Dim eNumber As Long
+    eMessage = Err.Description
+    eNumber = Err.Number
+    Resume Caught
+Caught:
+    On Error GoTo 0
+    Debug.Print "refused:" & " " & TsSupport.ToText(eMessage)
+Tried:
+    Dim t As Tally
+    Set t = New Tally
+    t.add "x"
+    t.add "y"
+    t.add "x"
+    Debug.Print CStr(t.count("x")) & " " & CStr(t.count("y")) & " " & CStr(t.count("z")) & " " & CStr(t.size)
+    Debug.Print TsSupport.ToText(TypeOf a Is Account) & " " & describe(a)
+End Sub
+
+Public Function describe(ByVal a As Account) As String
+    describe = a.owner & " has " & a.balance
+End Function
+' ==== Account.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Account"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private amount As Double
+Private history As Variant
+Private name As String
+
+Private Sub Class_Initialize()
+    history = Array()
+End Sub
+Public Sub Init(ByVal owner As String, ByVal amountValue As Double)
+    amount = amountValue
+    name = owner
+End Sub
+
+Public Property Get owner() As String
+    owner = name
+End Property
+
+Public Property Let owner(ByVal value As String)
+    name = value
+End Property
+
+Public Property Get balance() As Double
+    balance = amount
+End Property
+
+Public Sub deposit(ByVal n As Double)
+    If n <= 0 Then
+        Err.Raise vbObjectError + 513, , "amount must be positive"
+    End If
+    amount = amount + n
+    TsSupport.ArrayPush history, n
+End Sub
+' ==== Tally.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Tally"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private counts As Object
+
+Public Sub add(ByVal key As String)
+    Dim value3 As Variant
+    Dim subject As Variant
+    Dim value2 As Variant
+    TsSupport.LetAny subject, TsSupport.DictGet(counts, key)
+    If TsSupport.IsNullish(subject) Then
+        value2 = 0
+    Else
+        TsSupport.LetAny value2, subject
+    End If
+    TsSupport.LetAny value3, value2 + 1
+    If IsObject(value3) Then Set counts(key) = value3 Else counts(key) = value3
+End Sub
+
+Public Function count(ByVal key As String) As Double
+    Dim subject As Variant
+    Dim value2 As Variant
+    TsSupport.LetAny subject, TsSupport.DictGet(counts, key)
+    If TsSupport.IsNullish(subject) Then
+        value2 = 0
+    Else
+        TsSupport.LetAny value2, subject
+    End If
+    count = value2
+End Function
+
+Public Property Get size() As Double
+    size = counts.Count
+End Property
+
+Private Sub Class_Initialize()
+    Set counts = TsSupport.NewObject()
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new Account, made with the arguments of its TypeScript constructor (new Account(...)).
+Public Function NewAccount(ByVal a1 As Variant, ByVal a2 As Variant) As Account
+    Set NewAccount = New Account
+    NewAccount.Init a1, a2
+End Function

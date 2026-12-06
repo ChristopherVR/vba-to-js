@@ -1,0 +1,352 @@
+' warning substitute 5:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 31:25 map is a loop over the array, with the callback written in place
+' warning substitute 34:14 Math.round(x) is Int(x + 0.5), which rounds halves up as TypeScript does (VBA Round rounds them to even)
+' warning substitute 34:31 Math.round(x) is Int(x + 0.5), which rounds halves up as TypeScript does (VBA Round rounds them to even)
+' warning substitute 36:3 Number(x) is CDbl(x), which fails on text that is not a number (TypeScript: NaN)
+' warning substitute 37:3 parseInt is Fix(Val(s)): text that is not a number gives 0 (TypeScript: NaN)
+' warning substitute 38:3 parseFloat is Val: text that is not a number gives 0 (TypeScript: NaN)
+' ==== Library.bas
+Attribute VB_Name = "Library"
+' String, array, Math and Number methods.
+Public Sub main()
+    Const s = "  Hello, World  "
+    Dim t As String
+    t = Trim$(s)
+    Debug.Print UCase$(t) & " " & LCase$(t) & " " & CStr(Len(t))
+    Debug.Print CStr(InStr(1, t, "o", vbBinaryCompare) - 1) & " " & CStr(InStrRev(t, "o", -1, vbBinaryCompare) - 1) & " " & TsSupport.ToText(InStr(1, t, "World", vbBinaryCompare) > 0) & " " & TsSupport.ToText(InStr(1, t, "Hell", vbBinaryCompare) = 1) & " " & TsSupport.ToText(Right$(t, Len("!")) = "!")
+    Debug.Print TsSupport.StrSlice(t, 0, 5) & " " & TsSupport.StrSlice(t, -5) & " " & TsSupport.StrSubstring(t, 7) & " " & Mid$(t, 2, 1) & " " & Mid$(t, 5, 1)
+    Debug.Print Replace(t, "World", "There", 1, 1) & " " & Join(Split(t, ", "), "|") & " " & Replace(Space$(3), " ", "ab")
+    Debug.Print TsSupport.StrPadStart("7", 3, "0") & " " & (TsSupport.StrPadEnd("x", 3, "-") & "|") & " " & CStr(AscW(Mid$(t, 1, 1))) & " " & ChrW(65)
+
+    Dim xs
+    xs = Array(3, 1, 2)
+    TsSupport.ArrayPush xs, 4, 5
+    Dim last As Long
+    last = TsSupport.ArrayPop(xs)
+    Dim firstItem As Long
+    firstItem = TsSupport.ArrayShift(xs)
+    TsSupport.ArrayUnshift xs, 0
+    Debug.Print Join(xs, ",") & " " & CStr(last) & " " & CStr(firstItem) & " " & CStr(TsSupport.ArrayLength(xs))
+    Debug.Print CStr(TsSupport.ArrayIndexOf(xs, 2)) & " " & TsSupport.ToText(TsSupport.ArrayIndexOf(xs, 9) >= 0) & " " & Join(TsSupport.ArraySlice(xs, 1, 3), ",") & " " & Join(TsSupport.ArrayConcat(xs, Array(9, 9)), ",")
+    Dim removed
+    removed = TsSupport.ArraySplice(xs, 1, 1, 7, 8)
+    Debug.Print Join(xs, ",") & " " & Join(removed, ",") & " " & Join(TsSupport.ArrayReverse(xs), ",")
+    Dim items As Variant
+    items = TsSupport.NewArray(3)
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
+    For i2 = LBound(items) To UBound(items)
+        Dim [_] As Variant
+        TsSupport.LetAny [_], items(i2)
+        Dim i As Variant
+        TsSupport.LetAny i, i2 - LBound(items)
+        TsSupport.LetAny result, i * i
+        If IsObject(result) Then Set mapped(i2 - LBound(items)) = result Else mapped(i2 - LBound(items)) = result
+    Next
+    Debug.Print TsSupport.ToText(TsSupport.ArrayAt(xs, -1)) & " " & Join(mapped, ",")
+
+    Debug.Print TsSupport.ToText(TsSupport.MaxOf(1, 5, 3)) & " " & TsSupport.ToText(TsSupport.MinOf(4, 2)) & " " & CStr(Abs(-3)) & " " & CStr(Int(2.7)) & " " & CStr(-Int(-2.1))
+    Debug.Print CStr(Int(2.5 + 0.5)) & " " & CStr(Int(3.5 + 0.5)) & " " & CStr(Sqr(16)) & " " & CStr(2 ^ 10) & " " & TsSupport.ToText(2 ^ 3)
+    Debug.Print TsSupport.ToText(CDbl("12") + 1) & " " & CStr(Fix(Val("42px"))) & " " & CStr(Val("2.5")) & " " & TsSupport.ToText(TsSupport.IsInteger(4)) & " " & Format$(3.14159, "0.00")
+    Debug.Print CStr(12) & "!" & " " & LCase$(Hex$(255)) & " " & CStr(Fix(-2.5)) & " " & CStr(Sgn(-4))
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' Whether a value is a whole number (Number.isInteger(x)).
+Public Function IsInteger(ByVal value As Variant) As Boolean
+    If IsNumeric(value) And VarType(value) <> vbString And VarType(value) <> vbBoolean Then IsInteger = (value = Int(value))
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Removes the last item of an array (xs.pop()) and gives it back (Empty when there is none).
+Public Function ArrayPop(ByRef arr As Variant) As Variant
+    Dim n As Long
+    n = ArrayLength(arr)
+    If n = 0 Then Exit Function
+    If IsObject(arr(UBound(arr))) Then
+        Set ArrayPop = arr(UBound(arr))
+    Else
+        ArrayPop = arr(UBound(arr))
+    End If
+    If n = 1 Then
+        arr = Array()
+    Else
+        ReDim Preserve arr(LBound(arr) To UBound(arr) - 1)
+    End If
+End Function
+
+' Removes the first item of an array (xs.shift()) and gives it back (Empty when there is none).
+Public Function ArrayShift(ByRef arr As Variant) As Variant
+    Dim n As Long, i As Long
+    n = ArrayLength(arr)
+    If n = 0 Then Exit Function
+    If IsObject(arr(LBound(arr))) Then Set ArrayShift = arr(LBound(arr)) Else ArrayShift = arr(LBound(arr))
+    For i = LBound(arr) To UBound(arr) - 1
+        If IsObject(arr(i + 1)) Then Set arr(i) = arr(i + 1) Else arr(i) = arr(i + 1)
+    Next
+    If n = 1 Then
+        arr = Array()
+    Else
+        ReDim Preserve arr(LBound(arr) To UBound(arr) - 1)
+    End If
+End Function
+
+' Puts items at the start of an array (xs.unshift(a, b)) and gives back its new length.
+Public Function ArrayUnshift(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim front As Variant
+    front = items
+    arr = ArrayConcat(front, arr)
+    ArrayUnshift = ArrayLength(arr)
+End Function
+
+' Removes count items from position start of an array, puts items there (xs.splice(start,
+' count, ...items)), and gives back the removed items.
+Public Function ArraySplice(ByRef arr As Variant, ByVal startAt As Long, Optional ByVal count As Variant, ParamArray items() As Variant) As Variant
+    Dim n As Long, s As Long, c As Long, i As Long, removed As Variant, out As Variant
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    If IsMissing(count) Then c = n - s Else c = count
+    If c < 0 Then c = 0
+    If c > n - s Then c = n - s
+    removed = Array()
+    out = Array()
+    For i = 0 To s - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    For i = s To s + c - 1
+        ArrayPush removed, arr(LBound(arr) + i)
+    Next
+    For i = LBound(items) To UBound(items)
+        ArrayPush out, items(i)
+    Next
+    For i = s + c To n - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    arr = out
+    ArraySplice = removed
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' A copy of part of an array (xs.slice(start, end)); a negative position counts from the end.
+Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+    Dim out As Variant, n As Long, s As Long, e As Long, i As Long
+    out = Array()
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    e = Position(endAt, n, n)
+    For i = s To e - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    ArraySlice = out
+End Function
+
+' The position of the first item equal to a value (xs.indexOf(x)), or -1.
+Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant) As Long
+    Dim i As Long
+    ArrayIndexOf = -1
+    For i = 0 To ArrayLength(arr) - 1
+        If SameValue(arr(LBound(arr) + i), value) Then
+            ArrayIndexOf = i
+            Exit Function
+        End If
+    Next
+End Function
+
+' The item at a position of an array, counting from the end when it is negative (xs.at(i)).
+Public Function ArrayAt(ByRef arr As Variant, ByVal i As Long) As Variant
+    Dim n As Long
+    n = ArrayLength(arr)
+    If i < 0 Then i = n + i
+    If i < 0 Or i >= n Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayAt = arr(LBound(arr) + i) Else ArrayAt = arr(LBound(arr) + i)
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
+End Function
+
+' Reverses the items of an array in place (xs.reverse()) and gives the array back.
+Public Function ArrayReverse(ByRef arr As Variant) As Variant
+    Dim out As Variant, i As Long
+    out = Array()
+    For i = ArrayLength(arr) - 1 To 0 Step -1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    arr = out
+    ArrayReverse = out
+End Function
+
+' A position given to slice: missing is the default, a negative one counts from the end, and
+' the result is between 0 and n.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long) As Long
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+    ElseIf value < 0 Then
+        Position = n + Fix(value)
+    Else
+        Position = Fix(value)
+    End If
+    If Position < 0 Then Position = 0
+    If Position > n Then Position = n
+End Function
+
+' The largest of the values (Math.max), looking inside arrays; Empty when there are none.
+Public Function MaxOf(ParamArray values() As Variant) As Variant
+    Dim v As Variant, item As Variant, started As Boolean
+    For Each v In values
+        If IsArray(v) Then
+            For Each item In v
+                If Not started Or item > MaxOf Then MaxOf = item: started = True
+            Next
+        ElseIf Not started Or v > MaxOf Then
+            MaxOf = v: started = True
+        End If
+    Next
+End Function
+
+' The smallest of the values (Math.min), looking inside arrays; Empty when there are none.
+Public Function MinOf(ParamArray values() As Variant) As Variant
+    Dim v As Variant, item As Variant, started As Boolean
+    For Each v In values
+        If IsArray(v) Then
+            For Each item In v
+                If Not started Or item < MinOf Then MinOf = item: started = True
+            Next
+        ElseIf Not started Or v < MinOf Then
+            MinOf = v: started = True
+        End If
+    Next
+End Function
+
+' Part of a string (s.slice(start, end)); a negative position counts from the end.
+Public Function StrSlice(ByVal s As String, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As String
+    Dim a As Long, b As Long
+    a = Position(startAt, Len(s), 0)
+    b = Position(endAt, Len(s), Len(s))
+    If b > a Then StrSlice = Mid$(s, a + 1, b - a)
+End Function
+
+' Part of a string (s.substring(start, end)): positions are clamped to the string and swapped
+' when the end comes first.
+Public Function StrSubstring(ByVal s As String, ByVal startAt As Long, Optional ByVal endAt As Variant) As String
+    Dim b As Long, t As Long
+    If IsMissing(endAt) Then b = Len(s) Else b = endAt
+    If startAt < 0 Then startAt = 0
+    If b < 0 Then b = 0
+    If startAt > Len(s) Then startAt = Len(s)
+    If b > Len(s) Then b = Len(s)
+    If b < startAt Then t = b: b = startAt: startAt = t
+    StrSubstring = Mid$(s, startAt + 1, b - startAt)
+End Function
+
+' A string padded at the start to a length (s.padStart(n, fill)).
+Public Function StrPadStart(ByVal s As String, ByVal n As Long, Optional ByVal fill As String = " ") As String
+    StrPadStart = s
+    If Len(s) >= n Or Len(fill) = 0 Then Exit Function
+    StrPadStart = Left$(Replace(Space$(n), " ", fill), n - Len(s)) & s
+End Function
+
+' A string padded at the end to a length (s.padEnd(n, fill)).
+Public Function StrPadEnd(ByVal s As String, ByVal n As Long, Optional ByVal fill As String = " ") As String
+    StrPadEnd = s
+    If Len(s) >= n Or Len(fill) = 0 Then Exit Function
+    StrPadEnd = s & Left$(Replace(Space$(n), " ", fill), n - Len(s))
+End Function

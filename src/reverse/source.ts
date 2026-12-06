@@ -39,7 +39,8 @@ export function parseTs(source: string, bag: DiagnosticBag): TsSource {
 	try {
 		const file = parse(source, {
 			sourceType: 'module',
-			plugins: ['typescript'],
+			// Decorators are parsed so that the reverse translator can refuse them with a reason.
+			plugins: ['typescript', 'decorators-legacy'],
 			errorRecovery: true,
 		});
 		for (const e of file.errors ?? []) {

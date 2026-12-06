@@ -53,31 +53,59 @@ export class SelectWriter {
 		return this.st.w;
 	}
 
-	switchStatement(s: B.SwitchStatement, tail: boolean): void {
+	/**
+	 * A `switch`. A case that falls through into the next has the next cases' statements
+	 * written after its own (up to one that ends), and `default` is `Case Else`, written last
+	 * wherever it stands, since VBA tries the cases in order and has no fall through.
+	 */
+	switchStatement(s: B.SwitchStatement, tail: boolean, label: string | null = null): void {
 		this.st.lead(s);
-		this.w.line(`Select Case ${this.x.text(s.discriminant)}`);
+		this.st.emit(`Select Case ${this.x.text(s.discriminant)}`);
 		this.st.ctx.comments.reached(s.loc?.start.line ?? 0);
+		const groups: { tests: string[] | null; body: B.Statement[]; end: number | undefined }[] = [];
 		let tests: string[] = [];
 		let isElse = false;
 		s.cases.forEach((c, i) => {
 			if (c.test) tests.push(this.x.text(c.test));
 			else isElse = true;
 			if (c.consequent.length === 0) return;
-			if (i < s.cases.length - 1 && !ends(c.consequent))
-				this.st.ctx.unsupported(c, 'A case that falls through into the next has no VBA equivalent');
-			this.st.nested(() => {
-				this.w.line(isElse ? 'Case Else' : `Case ${tests.join(', ')}`);
-				this.inCase(caseBody(c.consequent), tail, c.loc?.end.line);
-			});
+			let body = caseBody(c.consequent);
+			if (i < s.cases.length - 1 && !ends(c.consequent)) {
+				this.st.ctx.substitute(
+					c,
+					'This case falls through into the next: the statements of the cases it runs into are repeated in it',
+				);
+				for (let j = i + 1; j < s.cases.length; j++) {
+					const next = s.cases[j] as B.SwitchCase;
+					body = [...body, ...caseBody(next.consequent)];
+					if (ends(next.consequent)) break;
+				}
+			}
+			groups.push({ tests: isElse ? null : tests, body, end: c.loc?.end.line });
 			tests = [];
 			isElse = false;
 		});
+		const elseAt = groups.findIndex((g) => g.tests === null);
+		if (elseAt >= 0 && elseAt < groups.length - 1) groups.push(...groups.splice(elseAt, 1));
+		const frame = this.st.proc.loop('Select', label);
+		this.st.proc.loops.push(frame);
+		try {
+			for (const g of groups) {
+				this.st.nested(() => {
+					this.w.line(g.tests ? `Case ${g.tests.join(', ')}` : 'Case Else');
+					this.st.nested(() => this.st.proc.scoped(() => this.st.list(g.body, tail, g.end)));
+				});
+			}
+		} finally {
+			this.st.proc.loops.pop();
+		}
 		this.w.line('End Select');
+		this.st.loops.ended(frame);
 		this.st.ctx.comments.reached(s.loc?.end.line ?? 0);
 	}
 
 	private inCase(body: readonly B.Statement[], tail: boolean, end: number | undefined): void {
-		this.st.proc.loops.push({ kind: 'Select', label: null });
+		this.st.proc.loops.push(this.st.proc.loop('Select', null));
 		try {
 			this.st.nested(() => this.st.list(body, tail, end));
 		} finally {

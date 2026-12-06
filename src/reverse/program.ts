@@ -4,7 +4,9 @@ import { HELPERS_MODULE } from '../bridge/names';
 import { moduleNameProblem } from '../bridge/vba-names';
 import { DiagnosticBag, START, type Diagnostic } from '../front/diagnostics';
 import { ModuleContext } from './context';
+import { GeneratedModules } from './generated';
 import { ModuleWriter } from './module';
+import { identifiersIn, NameAllocator } from './names-alloc';
 import type {
 	ResolvedReverseOptions,
 	ReversedModule,
@@ -38,36 +40,56 @@ export function reverseModules(
 	if (inputs.length > MAX_FILES)
 		throw new RangeError(`At most ${MAX_FILES} files can be reversed at once`);
 	const resolved = resolve(options);
+	// Parse errors are the file's; each module (a file can give several) has its own bag besides.
 	const bags = inputs.map((i) => new DiagnosticBag(i.fileName));
 	const files = inputs.map((i, k) => ({
 		fileName: i.fileName,
 		source: parseTs(i.source, bags[k] as DiagnosticBag),
 	}));
-	const program = new ProgramInfo(files);
+	const program = new ProgramInfo(files, resolved.helpersModule);
+	// Names a substitute makes up must not be any name the program uses.
+	const used = new Set<string>();
+	for (const f of files) identifiersIn(f.source.program, used);
+	for (const m of program.files) used.add(m.name.toLowerCase());
+	const generated = new GeneratedModules(new NameAllocator(used), resolved);
 	const seen = new Set<string>();
 	const modules: ReversedModule[] = [];
-	program.files.forEach((info, k) => {
-		const bag = bags[k] as DiagnosticBag;
+	const written = new Set<number>();
+	const byFile: Diagnostic[][] = inputs.map(() => []);
+	for (const info of program.files) {
+		const fileBag = bags[info.file] as DiagnosticBag;
+		const bag = new DiagnosticBag(fileBag.module);
+		// The file's parse errors go with its first module.
+		const parse = written.has(info.file) ? [] : fileBag.items;
+		written.add(info.file);
+		const report = byFile[info.file] as Diagnostic[];
 		// The module name becomes a file name: a bad one, or one another file has, is not written.
 		const problem =
 			moduleNameProblem(info.name) ??
 			(seen.has(info.name.toLowerCase()) ? 'another file gives the same module name' : null);
 		if (problem !== null) {
 			bag.error('name', `Module ${JSON.stringify(info.name)} was not written: ${problem}`, START);
-			return;
+			report.push(...parse, ...bag.items);
+			continue;
 		}
 		seen.add(info.name.toLowerCase());
-		const ctx = new ModuleContext(info, program, bag, resolved);
+		const ctx = new ModuleContext(info, program, bag, resolved, generated);
 		new ModuleWriter(ctx).write();
 		modules.push({
 			name: info.name,
 			fileName: `${info.name}.${info.kind === 'class' ? 'cls' : 'bas'}`,
 			kind: info.kind,
 			code: ctx.writer.text(),
-			diagnostics: bag.items,
+			diagnostics: [...parse, ...bag.items],
 		});
+		report.push(...parse, ...bag.items);
+	}
+	// A file that gave no module still reports its parse errors.
+	inputs.forEach((_, k) => {
+		if (!written.has(k)) (byFile[k] as Diagnostic[]).push(...(bags[k] as DiagnosticBag).items);
 	});
-	const diagnostics: Diagnostic[] = bags.flatMap((b) => b.items);
+	modules.push(...generated.modules());
+	const diagnostics: Diagnostic[] = byFile.flat();
 	return { modules, diagnostics };
 }
 

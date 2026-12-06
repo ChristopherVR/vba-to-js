@@ -1,0 +1,130 @@
+// Parameters on the way back: a `Ref<T>` parameter is ByRef, any other ByVal (arrays and user
+// types, which VBA only passes ByRef, have neither), a default value makes it Optional, a rest
+// parameter is a ParamArray. Substitutes: a default VBA cannot hold as a constant (`b = a * 2`,
+// `o = new C()`) is an Optional Variant given its value when `IsMissing`; a destructured
+// parameter is one argument unpacked at the start of the body; a hand-written array parameter
+// is a ByRef Variant (the array literal it gets is a Variant array, and TypeScript callers see
+// what the callee does to it); a function parameter is an Object (a function value).
+import type * as B from '@babel/types';
+import { vbaIdentifier } from '../bridge/names';
+import type { ModuleContext, ProcedureContext } from './context';
+import { packedRests } from './function-shape';
+import type { StatementWriter } from './statements';
+import { VARIANT, heldArray, type VbaType } from './types';
+import { isConstant, isDefault } from './variables';
+
+/** The type a TypeScript parameter or return annotation declares. */
+export function annotated(
+	n: { typeAnnotation?: B.TSTypeAnnotation | B.TypeAnnotation | B.Noop | null },
+	ctx: ModuleContext,
+): VbaType {
+	const t = n.typeAnnotation;
+	if (t?.type !== 'TSTypeAnnotation') return VARIANT;
+	const v = ctx.program.typeOf(t.typeAnnotation) ?? VARIANT;
+	return ctx.handwritten ? heldArray(v) : v;
+}
+
+export const arraySuffix = (t: VbaType): string => (t.array ? '()' : '');
+
+export class ParameterWriter {
+	/** Statements the body starts with (defaults of missing arguments, unpacked parameters). */
+	readonly setup: ((st: StatementWriter) => void)[] = [];
+
+	constructor(
+		private readonly ctx: ModuleContext,
+		private readonly proc: ProcedureContext,
+		private readonly st: StatementWriter,
+	) {}
+
+	/** A parameter as VBA. */
+	param(p: B.Node): string {
+		let optional = false;
+		let def = '';
+		let node = p;
+		// A parameter property: the class writer declares the field; the parameter has its own name.
+		const property = node.type === 'TSParameterProperty';
+		if (node.type === 'TSParameterProperty') node = node.parameter;
+		if (node.type === 'AssignmentPattern') {
+			optional = true;
+			const right = node.right;
+			const left = node.left;
+			const t = left.type === 'Identifier' ? annotated(left, this.ctx) : VARIANT;
+			const constant = isConstant(right, this.st.x) && !t.object && !t.list;
+			if (this.ctx.handwritten && left.type === 'Identifier' && !constant) {
+				return this.missingDefault(left, right, t);
+			}
+			// A default that is the type's own initial value is VBA's default anyway.
+			if (!isDefault(right, t, this.st.x)) def = ` = ${this.st.x.text(right)}`;
+			node = left;
+		}
+		if (node.type === 'RestElement') {
+			const t = annotated(node, this.ctx);
+			const id = node.argument.type === 'Identifier' ? node.argument.name : 'args';
+			const type: VbaType = t.list ? t : { ...VARIANT, array: true, rank: 1 };
+			this.proc.declare(id, { vbaName: vbaIdentifier(id), type, ref: false }, node.argument);
+			if (this.ctx.handwritten && packedRests(this.ctx.info.source.program?.body ?? []).has(node)) {
+				this.ctx.substitute(
+					node,
+					'A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each call passes its items as an array',
+				);
+				return `ByVal ${vbaIdentifier(id)} As Variant`;
+			}
+			return `ParamArray ${vbaIdentifier(id)}() As Variant`;
+		}
+		if (node.type === 'ObjectPattern' || node.type === 'ArrayPattern') return this.unpacked(node);
+		if (node.type !== 'Identifier') {
+			this.ctx.unsupported(node, `A ${node.type} parameter has no VBA form: name the parameter`);
+			return 'arg';
+		}
+		let t = annotated(node, this.ctx);
+		const name = property
+			? this.proc.names.fresh(`${vbaIdentifier(node.name)}Value`)
+			: vbaIdentifier(node.name);
+		if (node.optional) {
+			optional = true;
+			// `x?: T` is undefined when left out: a Variant that is Empty then, as IsNullish expects.
+			if (this.ctx.handwritten && !t.array) {
+				t = { ...VARIANT, ...(t.list ? { list: t.list } : {}) };
+				this.setup.push((st) => st.emit(`If IsMissing(${name}) Then ${name} = Empty`));
+			}
+		}
+		this.proc.declare(node.name, { vbaName: name, type: t, ref: t.ref }, node);
+		// Arrays and user-defined types are always passed ByRef in VBA.
+		const named = t.name.toLowerCase();
+		const byRefOnly =
+			t.array || (this.ctx.program.records.has(named) && !this.ctx.program.enums.has(named));
+		const passing = byRefOnly ? '' : t.ref || t.list ? 'ByRef ' : 'ByVal ';
+		return `${optional ? 'Optional ' : ''}${passing}${name}${arraySuffix(t)} As ${t.name}${def}`;
+	}
+
+	/** `b = a * 2`: `Optional ByVal b As Variant`, and `If IsMissing(b) Then b = a * 2` first. */
+	private missingDefault(left: B.Identifier, right: B.Expression, t: VbaType): string {
+		const name = vbaIdentifier(left.name);
+		const type: VbaType = t.object || t.list ? t : VARIANT;
+		this.proc.declare(left.name, { vbaName: name, type, ref: false }, left);
+		this.ctx.substitute(
+			left,
+			'A default VBA cannot hold as a constant: the parameter is an Optional Variant, given its default when IsMissing',
+		);
+		this.setup.push((st) => {
+			const value = st.x.text(right);
+			st.emit(`If IsMissing(${name}) Then ${st.x.store(name, right, value, t.object ? t : null)}`);
+		});
+		return `Optional ByVal ${name} As Variant`;
+	}
+
+	/** `{ a, b }: Point`: one parameter, unpacked into locals at the start of the body. */
+	private unpacked(node: B.ObjectPattern | B.ArrayPattern): string {
+		const name = this.proc.temp('arg');
+		const t = annotated(node, this.ctx);
+		this.proc.declare(name, { vbaName: name, type: t, ref: false });
+		this.ctx.substitute(
+			node,
+			'A destructured parameter is one argument whose parts are copied to locals at the start',
+		);
+		this.setup.push((st) => st.x.sub.destructure.unpack(node, name, t));
+		const named = t.name.toLowerCase();
+		const byRefOnly = this.ctx.program.records.has(named) && !this.ctx.program.enums.has(named);
+		return `${byRefOnly ? '' : 'ByVal '}${name} As ${t.name}`;
+	}
+}

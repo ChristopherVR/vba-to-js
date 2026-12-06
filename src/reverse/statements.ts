@@ -3,6 +3,9 @@
 // bound constants before a `for`), and the comment trailing on its line. A `// @vba` pragma
 // trailing on a statement replaces it (`Err.Clear(); // @vba On Error Resume Next` is the
 // `On Error` line). Loops, `switch`, `try` and the simple statements have their own writers.
+//
+// A substitute may need statements before the one being written (its prelude): every line a
+// statement writes from an expression goes through `emit`, which puts the prelude out first.
 import type * as B from '@babel/types';
 import type { VbaComment } from './comments';
 import type { ProcedureContext } from './context';
@@ -12,7 +15,7 @@ import { LoopWriter } from './loops';
 import type { MachineWriter } from './machine';
 import { SelectWriter } from './select';
 import { SimpleWriter } from './simple';
-import { declare, isConstant } from './variables';
+import { declare, defaultStore, isConstant } from './variables';
 
 const LABEL = /^(?:[A-Za-z][A-Za-z0-9_]*|\d+):$/;
 
@@ -30,7 +33,7 @@ export class StatementWriter {
 	private depth = 0;
 
 	constructor(readonly proc: ProcedureContext) {
-		this.x = new ExpressionWriter(proc);
+		this.x = new ExpressionWriter(proc, this);
 	}
 
 	get ctx() {
@@ -39,6 +42,25 @@ export class StatementWriter {
 
 	get w() {
 		return this.ctx.writer;
+	}
+
+	/** Writes the prelude the substitutes left for the statement being written. */
+	flush(): void {
+		if (this.proc.prelude.length === 0) return;
+		const lines = this.proc.prelude;
+		this.proc.prelude = [];
+		this.w.replay(lines);
+	}
+
+	/** Writes a line whose text came from expressions: their prelude first. */
+	emit(text: string, atColumnOne = false): void {
+		this.flush();
+		this.w.line(text, atColumnOne);
+	}
+
+	/** Writes a label line (`Name:`) at column 1. */
+	label(name: string): void {
+		this.emit(`${name}:`, true);
 	}
 
 	/** Writes a comment or pragma line. */
@@ -69,11 +91,12 @@ export class StatementWriter {
 		this.lead(n);
 		const end = n.loc?.end.line ?? 0;
 		const trailing = this.ctx.comments.trailing(end);
+		this.flush();
 		if (trailing?.kind === 'pragma') {
 			this.w.line(trailing.text);
 			this.lastPragma = { text: trailing.text.trim(), line: end };
 		} else {
-			for (const l of lines) this.w.line(l);
+			for (const l of lines) if (l !== '') this.w.line(l);
 			if (trailing) this.w.appendComment(trailing.text);
 		}
 		this.ctx.comments.reached(end);
@@ -93,12 +116,20 @@ export class StatementWriter {
 		return this.depth === 0;
 	}
 
-	/** A statement body (a block or a single statement) one level deeper. */
-	body(s: B.Statement, tail: boolean): void {
-		this.nested(() => {
-			if (s.type === 'BlockStatement') this.list(s.body, tail, s.loc?.end.line);
-			else this.list([s], tail);
-		});
+	/** Whether the statement being written is inside a loop body (VBA keeps locals across turns). */
+	get inLoop(): boolean {
+		return this.proc.loops.some((f) => f.kind !== 'Select');
+	}
+
+	/** A statement body (a block or a single statement) one level deeper, in its own scope. */
+	body(s: B.Statement, tail: boolean, start?: () => void): void {
+		this.nested(() =>
+			this.proc.scoped(() => {
+				start?.();
+				if (s.type === 'BlockStatement') this.list(s.body, tail, s.loc?.end.line);
+				else this.list([s], tail);
+			}),
+		);
 	}
 
 	/** Writes `inner` one indentation level and one block deeper. */
@@ -137,7 +168,9 @@ export class StatementWriter {
 				this.simple.expression(s);
 				return 1;
 			case 'IfStatement':
+				this.lead(s);
 				this.ifStatement(s, tail);
+				this.ctx.comments.reached(s.loc?.end.line ?? 0);
 				return 1;
 			case 'BlockStatement':
 				this.block(s, tail);
@@ -146,10 +179,12 @@ export class StatementWriter {
 				this.simple.returnStatement(s, tail);
 				return 1;
 			case 'BreakStatement':
-				this.line(s, this.loops.exitFor(s));
+			case 'ContinueStatement':
+				this.line(s, ...this.loops.jump(s));
 				return 1;
 			case 'ForStatement':
 			case 'ForOfStatement':
+			case 'ForInStatement':
 			case 'WhileStatement':
 			case 'DoWhileStatement':
 			case 'LabeledStatement':
@@ -162,15 +197,12 @@ export class StatementWriter {
 				this.errors.tryStatement(s, tail);
 				return 1;
 			case 'ThrowStatement':
-				this.throwStatement(s);
+				this.x.sub.errors.throwStatement(s);
 				return 1;
 			case 'EmptyStatement':
 				return 1;
 			default:
-				this.lead(s);
-				this.ctx.unsupported(s, `A ${s.type} has no VBA equivalent`);
-				this.w.line(`' (not converted: ${s.type})`);
-				this.ctx.comments.reached(s.loc?.end.line ?? 0);
+				this.x.sub.statement(s);
 				return 1;
 		}
 	}
@@ -180,27 +212,38 @@ export class StatementWriter {
 		const lines: string[] = [];
 		for (const d of s.declarations) {
 			if (d.id.type !== 'Identifier') {
-				this.ctx.unsupported(d, 'Destructuring has no VBA equivalent');
+				this.x.sub.destructure.declaration(s, d, lines);
 				continue;
 			}
+			if (this.x.sub.lambdas.env.declaration(s, d, lines)) continue;
 			const isConst = s.kind === 'const' && !!d.init && isConstant(d.init, this.x);
 			const r = declare('Dim', d, isConst, this.x, this.proc);
 			lines.push(r.text);
 			if (r.redim) lines.push(r.redim);
 			if (r.assign) lines.push(r.assign);
+			// VBA keeps a local's value from one turn of a loop to the next; TypeScript starts over.
+			else if (!r.redim && !isConst && this.inLoop && this.ctx.handwritten)
+				lines.push(defaultStore(this.x.name(d.id.name), this.x.kindOf(d.id)));
 		}
 		this.line(s, ...lines);
 	}
 
-	private ifStatement(s: B.IfStatement, tail: boolean): void {
-		this.lead(s);
-		this.w.line(`If ${this.x.text(s.test)} Then`);
+	/** `If ... ElseIf ... Else ... End If`; a test that needs a prelude nests in the `Else`. */
+	private ifStatement(s: B.IfStatement, tail: boolean, test?: string): void {
+		this.emit(`If ${test ?? this.x.text(s.test)} Then`);
 		this.ctx.comments.reached(s.loc?.start.line ?? 0);
 		this.body(s.consequent, tail);
 		let alt = s.alternate;
 		while (alt) {
 			if (alt.type === 'IfStatement') {
-				this.w.line(`ElseIf ${this.x.text(alt.test)} Then`);
+				const test = this.x.text(alt.test);
+				if (this.proc.prelude.length > 0) {
+					this.w.line('Else');
+					const nested = alt;
+					this.nested(() => this.ifStatement(nested, tail, test));
+					break;
+				}
+				this.w.line(`ElseIf ${test} Then`);
 				this.body(alt.consequent, tail);
 				alt = alt.alternate;
 			} else {
@@ -210,7 +253,6 @@ export class StatementWriter {
 			}
 		}
 		this.w.line('End If');
-		this.ctx.comments.reached(s.loc?.end.line ?? 0);
 	}
 
 	/**
@@ -224,17 +266,18 @@ export class StatementWriter {
 				? first.declarations[0]
 				: undefined;
 		if (
+			this.ctx.handwritten ||
 			!d ||
 			d.id.type !== 'Identifier' ||
 			!d.init ||
 			first?.type !== 'VariableDeclaration' ||
 			first.declarations.length !== 1
 		) {
-			this.list(s.body, tail, s.loc?.end.line);
+			this.proc.scoped(() => this.list(s.body, tail, s.loc?.end.line));
 			return;
 		}
 		this.lead(s);
-		this.w.line(`With ${this.x.text(d.init)}`);
+		this.emit(`With ${this.x.text(d.init)}`);
 		this.ctx.comments.reached(first.loc?.end.line ?? 0);
 		this.proc.withs.push(d.id.name);
 		try {
@@ -243,27 +286,5 @@ export class StatementWriter {
 			this.proc.withs.pop();
 		}
 		this.w.line('End With');
-	}
-
-	/**
-	 * `throw new Error(message)` in hand-written code: `Err.Raise vbObjectError + 513, , message`,
-	 * the number range VBA sets aside for an application's own errors.
-	 */
-	private throwStatement(s: B.ThrowStatement): void {
-		const e = s.argument;
-		if (
-			e.type === 'NewExpression' &&
-			e.callee.type === 'Identifier' &&
-			e.callee.name === 'Error' &&
-			e.arguments.length <= 1
-		) {
-			const message = e.arguments[0] ? `, , ${this.x.text(e.arguments[0] as B.Expression)}` : '';
-			this.line(s, `Err.Raise vbObjectError + 513${message}`);
-			return;
-		}
-		this.lead(s);
-		this.ctx.unsupported(s, 'Only `throw new Error(message)` has a VBA equivalent (Err.Raise)');
-		this.w.line(`' (not converted: throw)`);
-		this.ctx.comments.reached(s.loc?.end.line ?? 0);
 	}
 }

@@ -1,0 +1,165 @@
+' warning substitute 2:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 6:2 for ... in over an object or Map is For Each over the Dictionary's Keys
+' warning substitute 7:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 13:2 for ... in over an array or string is a For over its indexes, given as text as TypeScript gives them
+' warning substitute 16:15 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 19:28 A Map is walked by its keys; each item is Array(key, value)
+' warning substitute 21:15 A Set is a Scripting.Dictionary whose keys are its values (Windows only)
+' warning substitute 30:17 continue is a GoTo to a label at the end of the loop body
+' warning substitute 31:17 This break is a GoTo to a label after the block it leaves
+' warning substitute 2:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' ==== Iteration.bas
+Attribute VB_Name = "Iteration"
+Private initialised As Boolean
+' for ... in and for ... of over objects, arrays, Maps, Sets and strings.
+Private prices As Object
+
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim total As Double
+    Dim k As Variant
+    For Each k In prices.Keys
+        Debug.Print TsSupport.ToText(k)
+        total = total + TsSupport.DictGet(prices, k)
+    Next
+    Debug.Print "total" & " " & CStr(total)
+
+    Dim xs
+    xs = Array(10, 20, 30)
+    Dim i As Variant
+    Dim i2 As Long
+    For i2 = LBound(xs) To UBound(xs)
+        TsSupport.LetAny i, CStr(i2)
+        Debug.Print "index" & " " & TsSupport.ToText(i)
+    Next
+    Dim x As Variant
+    For Each x In xs
+        Debug.Print "item" & " " & TsSupport.ToText(x)
+    Next
+
+    Dim ages As Object
+    Set ages = TsSupport.NewObject()
+    ages("ann") = 31
+    ages("bob") = 42
+    Dim item As Variant
+    Dim key As Variant
+    For Each key In ages.Keys
+        TsSupport.LetAny item, Array(key, ages(key))
+        Dim name As Variant
+        TsSupport.LetAny name, item(0)
+        Dim age As Variant
+        TsSupport.LetAny age, item(1)
+        Debug.Print TsSupport.ToText(name) & " " & TsSupport.ToText(age)
+    Next
+
+    Dim seen As Object
+    Set seen = TsSupport.NewSet(Array("a", "b", "a"))
+    Dim s As Variant
+    For Each s In seen.Keys
+        Debug.Print "seen" & " " & TsSupport.ToText(s)
+    Next
+
+    Dim letters As String
+    Dim c As Variant
+    Dim i3 As Long
+    Dim items As String
+    items = "abc"
+    For i3 = 1 To Len(items)
+        TsSupport.LetAny c, Mid$(items, i3, 1)
+        letters = letters & c & "."
+    Next
+    Debug.Print letters
+
+    Dim a As Variant
+    For Each a In Array(1, 2, 3)
+        Dim b As Variant
+        For Each b In Array(1, 2, 3)
+            If b = 2 Then
+                GoTo Continue
+            End If
+            If a = 3 Then
+                GoTo Done
+            End If
+            Debug.Print "pair" & " " & TsSupport.ToText(a) & " " & TsSupport.ToText(b)
+        Next
+Continue:
+    Next
+Done:
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    Set prices = TsSupport.NewObject("apple", 3, "pear", 5, "plum", 2)
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A Scripting.Dictionary whose keys are the items given (new Set(items)).
+Public Function NewSet(Optional ByVal items As Variant) As Object
+    Dim d As Object, item As Variant
+    Set d = CreateObject("Scripting.Dictionary")
+    If Not IsMissing(items) Then
+        For Each item In items
+            d(item) = Empty
+        Next
+    End If
+    Set NewSet = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function

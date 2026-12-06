@@ -5,7 +5,7 @@
 //   `try` body is written in place, and the handler after the procedure's own statements, as
 //   VBA has it: `Exit Sub`, `Handler:`, its statements, and `Resume Cleanup` when the handler
 //   resumed at the label that follows the `try`.
-// Any other `try` has no VBA form; its body is written and the `catch` reported.
+// Any other `try` is written by the substitutes (substitutes/try.ts).
 import type * as B from '@babel/types';
 import type { VbaComment } from './comments';
 import type { StatementWriter } from './statements';
@@ -47,12 +47,7 @@ export class ErrorWriter {
 			this.st.ctx.comments.reached(s.loc?.end.line ?? 0);
 			return;
 		}
-		this.st.ctx.unsupported(
-			s,
-			'try/catch has no VBA form beyond the On Error shapes the translator writes',
-		);
-		this.st.list(s.block.body, false, s.block.loc?.end.line);
-		this.st.ctx.comments.reached(s.loc?.end.line ?? 0);
+		this.st.x.sub.errors.tryStatement(s, tail);
 	}
 
 	private handlerTry(s: B.TryStatement, label: string): void {

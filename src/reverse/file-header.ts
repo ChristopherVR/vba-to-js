@@ -1,0 +1,45 @@
+// What a file says about itself before its declarations are read: the module name and kind its
+// `// @vba` pragmas give, and whether it is in the translator's dialect (pragmas, or an import of
+// the helpers module) or plain TypeScript.
+import type * as B from '@babel/types';
+import { PRAGMA } from '../bridge/names';
+import type { TsSource } from './source';
+
+/** The declaration a top-level statement holds (`export function f` is `function f`). */
+export function declarationOf(s: B.Statement): B.Statement {
+	if (s.type === 'ExportNamedDeclaration' && s.declaration) return s.declaration;
+	return s;
+}
+
+/** Whether an import is of the helpers module (the translator's runtime). */
+export const isHelpersSource = (source: string, helpersModule: string): boolean =>
+	source === helpersModule ||
+	source.endsWith('/helpers') ||
+	source.endsWith('/helpers/index.ts') ||
+	/(^|\/)vba-helpers(\.js)?$/.test(source);
+
+/**
+ * The module's header pragmas, and whether the file is in the translator's dialect: it has a
+ * `// @vba` line or imports the helpers (VBA types and functions). Any other file is plain
+ * TypeScript, which the substitutes translate with TypeScript's semantics.
+ */
+export function fileHeader(
+	source: TsSource,
+	helpersModule: string,
+): { name: string | null; isClass: boolean; translated: boolean } {
+	let name: string | null = null;
+	let isClass = false;
+	let translated = (source.program?.body ?? []).some(
+		(s) => s.type === 'ImportDeclaration' && isHelpersSource(s.source.value, helpersModule),
+	);
+	for (const c of source.comments) {
+		const m = new RegExp(`^ ?${PRAGMA} (.*)$`).exec(c.value);
+		if (!m) continue;
+		translated = true;
+		const text = m[1] as string;
+		const vbName = /^Attribute\s+VB_Name\s*=\s*"([^"]+)"/i.exec(text);
+		if (vbName) name = vbName[1] as string;
+		if (/^VERSION\s+[\d.]+\s+CLASS/i.test(text)) isClass = true;
+	}
+	return { name, isClass, translated };
+}

@@ -1,0 +1,122 @@
+// The support module's string procedures (see support.ts), with positions from 0 as TypeScript
+// gives them, and the methods strings and arrays share (`includes`, `indexOf`, `slice`,
+// `concat`) for a value whose type is only known when it runs.
+import { P, type SupportProcedure } from './support-procedure';
+
+export const STRING_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
+	StrSlice: P(
+		['Position'],
+		`' Part of a string (s.slice(start, end)); a negative position counts from the end.
+Public Function StrSlice(ByVal s As String, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As String
+	Dim a As Long, b As Long
+	a = Position(startAt, Len(s), 0)
+	b = Position(endAt, Len(s), Len(s))
+	If b > a Then StrSlice = Mid$(s, a + 1, b - a)
+End Function`,
+	),
+	StrSubstring: P(
+		[],
+		`' Part of a string (s.substring(start, end)): positions are clamped to the string and swapped
+' when the end comes first.
+Public Function StrSubstring(ByVal s As String, ByVal startAt As Long, Optional ByVal endAt As Variant) As String
+	Dim b As Long, t As Long
+	If IsMissing(endAt) Then b = Len(s) Else b = endAt
+	If startAt < 0 Then startAt = 0
+	If b < 0 Then b = 0
+	If startAt > Len(s) Then startAt = Len(s)
+	If b > Len(s) Then b = Len(s)
+	If b < startAt Then t = b: b = startAt: startAt = t
+	StrSubstring = Mid$(s, startAt + 1, b - startAt)
+End Function`,
+	),
+	StrPadStart: P(
+		[],
+		`' A string padded at the start to a length (s.padStart(n, fill)).
+Public Function StrPadStart(ByVal s As String, ByVal n As Long, Optional ByVal fill As String = " ") As String
+	StrPadStart = s
+	If Len(s) >= n Or Len(fill) = 0 Then Exit Function
+	StrPadStart = Left$(Replace(Space$(n), " ", fill), n - Len(s)) & s
+End Function`,
+	),
+	StrPadEnd: P(
+		[],
+		`' A string padded at the end to a length (s.padEnd(n, fill)).
+Public Function StrPadEnd(ByVal s As String, ByVal n As Long, Optional ByVal fill As String = " ") As String
+	StrPadEnd = s
+	If Len(s) >= n Or Len(fill) = 0 Then Exit Function
+	StrPadEnd = s & Left$(Replace(Space$(n), " ", fill), n - Len(s))
+End Function`,
+	),
+	StrEndsWith: P(
+		[],
+		`' Whether a string ends with another (s.endsWith(t)).
+Public Function StrEndsWith(ByVal s As String, ByVal t As String) As Boolean
+	StrEndsWith = Right$(s, Len(t)) = t
+End Function`,
+	),
+	StrSplit: P(
+		[],
+		`' A string split at a separator (s.split(sep)); an empty separator gives each character.
+Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
+	Dim out As Variant, i As Long
+	If IsMissing(sep) Then
+		out = Array(s)
+	ElseIf Len(sep) = 0 Then
+		out = Array()
+		If Len(s) > 0 Then
+			ReDim out(0 To Len(s) - 1)
+			For i = 1 To Len(s)
+				out(i - 1) = Mid$(s, i, 1)
+			Next
+		End If
+	Else
+		out = Split(s, sep)
+	End If
+	If Not IsMissing(limit) Then
+		If UBound(out) - LBound(out) + 1 > limit Then
+			If limit <= 0 Then out = Array() Else ReDim Preserve out(LBound(out) To LBound(out) + limit - 1)
+		End If
+	End If
+	StrSplit = out
+End Function`,
+	),
+	Includes: P(
+		['ArrayIndexOf'],
+		`' Whether a string holds another, or an array holds a value (x.includes(v)).
+Public Function Includes(ByRef x As Variant, ByVal v As Variant) As Boolean
+	If IsArray(x) Then Includes = ArrayIndexOf(x, v) >= 0 Else Includes = InStr(1, x, v, vbBinaryCompare) > 0
+End Function`,
+	),
+	IndexOf: P(
+		['ArrayIndexOf'],
+		`' The position of a value in an array, or of a string in another (x.indexOf(v)), or -1.
+Public Function IndexOf(ByRef x As Variant, ByVal v As Variant) As Long
+	If IsArray(x) Then IndexOf = ArrayIndexOf(x, v) Else IndexOf = InStr(1, x, v, vbBinaryCompare) - 1
+End Function`,
+	),
+	Slice: P(
+		['ArraySlice', 'StrSlice'],
+		`' Part of an array or a string (x.slice(start, end)).
+Public Function Slice(ByRef x As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+	If IsArray(x) Then Slice = ArraySlice(x, startAt, endAt) Else Slice = StrSlice(x, startAt, endAt)
+End Function`,
+	),
+	Concat: P(
+		['ArrayConcat'],
+		`' Arrays joined (xs.concat(ys)) or strings joined (s.concat(t)).
+Public Function Concat(ByRef x As Variant, ParamArray parts() As Variant) As Variant
+	Dim i As Long
+	If IsArray(x) Then
+		Concat = ArrayConcat(x)
+		For i = LBound(parts) To UBound(parts)
+			Concat = ArrayConcat(Concat, parts(i))
+		Next
+	Else
+		Concat = x
+		For i = LBound(parts) To UBound(parts)
+			Concat = Concat & parts(i)
+		Next
+	End If
+End Function`,
+	),
+};

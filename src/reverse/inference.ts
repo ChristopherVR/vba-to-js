@@ -1,15 +1,18 @@
 // The little type inference the reverse translator needs: the VBA type of a TypeScript
 // expression, from literals, the declarations in scope, class members and call results. It
-// decides `&` against `+`, `Is` against `=` and `Set` against a plain store.
+// decides `&` against `+`, `Is` against `=` and `Set` against a plain store, and which substitute
+// a member or method stands for (`xs.length` of an array, `m.get(k)` of a Map).
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from './expressions';
 import type { ClassInfo } from './program-info';
-import { VARIANT, type VbaType } from './types';
+import { CALLABLE, VARIANT, dictType, listType, type VbaType } from './types';
 
 const lower = (s: string): string => s.toLowerCase();
 const typeNamed = (name: string, object = false): VbaType => ({ ...VARIANT, name, object });
 const STRING = typeNamed('String');
 const BOOLEAN = typeNamed('Boolean');
+const COMPARISONS = ['===', '!==', '==', '!=', '<', '<=', '>', '>=', 'instanceof', 'in'];
+const NUMBERS = ['Long', 'Double', 'Integer', 'Single', 'Currency', 'Byte'];
 
 export class TypeInference {
 	constructor(private readonly x: ExpressionWriter) {}
@@ -22,20 +25,22 @@ export class TypeInference {
 		return this.x.ctx;
 	}
 
-	private get calls() {
-		return this.x.calls;
-	}
-
 	/** Whether an expression is a string, as far as the types tell. */
 	isString(e: B.Node): boolean {
 		const t = this.kindOf(e);
-		return !!t && !t.array && t.name === 'String';
+		return !!t && !t.array && !t.list && t.name === 'String';
 	}
 
 	/** Whether an expression is an object reference (so `=` is `Is` and a store is `Set`). */
 	isObject(e: B.Node): boolean {
 		const t = this.kindOf(e);
-		return !!t && !t.array && t.object;
+		return !!t && !t.array && !t.list && t.object;
+	}
+
+	/** Whether an expression is an array (a VBA array, or a TypeScript array in a Variant). */
+	isArray(e: B.Node): boolean {
+		const t = this.kindOf(e);
+		return !!t && (t.array || !!t.list);
 	}
 
 	/** The VBA type of an expression, when the declarations tell it; null when unknown. */
@@ -51,45 +56,105 @@ export class TypeInference {
 			case 'NullLiteral':
 			case 'ThisExpression':
 				return typeNamed('Object', true);
-			case 'NewExpression':
-				return typeNamed(e.callee.type === 'Identifier' ? e.callee.name : 'Object', true);
+			case 'ObjectExpression':
+				return dictType('record');
+			case 'ArrayExpression':
+				return this.ctx.handwritten ? listType(this.common(e.elements)) : null;
+			case 'ArrowFunctionExpression':
+			case 'FunctionExpression':
+				return CALLABLE;
+			case 'NewExpression': {
+				const name = e.callee.type === 'Identifier' ? e.callee.name : 'Object';
+				if (name === 'Map' || name === 'WeakMap') return dictType('map');
+				if (name === 'Set' || name === 'WeakSet') return dictType('set');
+				if (name === 'Array') return listType();
+				return typeNamed(name, true);
+			}
 			case 'Identifier': {
 				if (e.name === 'Nothing') return typeNamed('Object', true);
-				return this.proc.lookup(e.name)?.type ?? null;
+				if (e.name === 'undefined') return null;
+				const v = this.proc.lookup(e.name);
+				if (v) return v.type;
+				if (this.x.sub.lambdas.isFunctionName(e.name)) return CALLABLE;
+				return null;
 			}
-			case 'MemberExpression': {
-				if (e.computed) {
-					const t = this.kindOf(e.object);
-					return t?.array
-						? t.rank > 1
-							? { ...t, rank: t.rank - 1 }
-							: { ...t, array: false, rank: 0 }
-						: null;
-				}
-				const prop = e.property.type === 'Identifier' ? e.property.name : '';
-				if (e.object.type === 'Identifier' && prop === 'value') {
-					const v = this.proc.lookup(e.object.name);
-					if (v?.ref) return v.type;
-				}
-				const owner =
-					e.object.type === 'ThisExpression' ? this.ctx.info.cls : this.classOf(e.object);
-				return owner?.members.get(lower(prop))?.type ?? null;
-			}
+			case 'MemberExpression':
+			case 'OptionalMemberExpression':
+				return this.member(e);
 			case 'CallExpression':
-				return this.calls.resultType(e);
+			case 'OptionalCallExpression':
+				return this.x.sub.resultType(e) ?? this.x.calls.resultType(e as B.CallExpression);
+			case 'UnaryExpression':
+				if (e.operator === 'typeof') return STRING;
+				if (e.operator === '!' || e.operator === 'delete') return BOOLEAN;
+				if (e.operator === '-' || e.operator === '+') return this.kindOf(e.argument);
+				return null;
 			case 'BinaryExpression':
 				if (e.operator === '+')
 					return this.isString(e.left) || this.isString(e.right) ? STRING : null;
-				if (['===', '!==', '==', '!=', '<', '<=', '>', '>=', 'instanceof'].includes(e.operator))
-					return BOOLEAN;
+				if (COMPARISONS.includes(e.operator)) return BOOLEAN;
 				return null;
+			case 'LogicalExpression':
+				return e.operator === '??' ? this.kindOf(e.left) : this.same(e.left, e.right);
+			case 'ConditionalExpression':
+				return this.same(e.consequent, e.alternate);
+			case 'AwaitExpression':
+				return this.kindOf(e.argument);
 			case 'TSAsExpression':
 			case 'TSNonNullExpression':
+			case 'TSSatisfiesExpression':
 			case 'ParenthesizedExpression':
 				return this.kindOf(e.expression);
 			default:
 				return null;
 		}
+	}
+
+	private member(e: B.MemberExpression | B.OptionalMemberExpression): VbaType | null {
+		const object = this.kindOf(e.object);
+		if (e.computed) {
+			if (object?.list) return object.list.name === 'Variant' ? null : object.list;
+			if (object?.name === 'String' && !object.array) return STRING;
+			return object?.array
+				? object.rank > 1
+					? { ...object, rank: object.rank - 1 }
+					: { ...object, array: false, rank: 0 }
+				: null;
+		}
+		const prop = e.property.type === 'Identifier' ? e.property.name : '';
+		if (prop === 'length' && (object?.array || object?.list || object?.name === 'String'))
+			return typeNamed('Long');
+		if (prop === 'size' && object?.dict) return typeNamed('Long');
+		if (e.object.type === 'Identifier' && prop === 'value') {
+			const v = this.proc.lookup(e.object.name);
+			if (v?.ref) return v.type;
+		}
+		const constant = this.x.sub.constantType(e);
+		if (constant) return constant;
+		const owner = e.object.type === 'ThisExpression' ? this.ctx.info.cls : this.classOf(e.object);
+		return owner?.members.get(lower(prop))?.type ?? null;
+	}
+
+	/** The type two branches share, if they share one. */
+	private same(a: B.Node, b: B.Node): VbaType | null {
+		const ta = this.kindOf(a);
+		const tb = this.kindOf(b);
+		if (!ta || !tb) return ta?.object && b.type === 'NullLiteral' ? ta : null;
+		if (ta.name === tb.name && !!ta.list === !!tb.list && ta.array === tb.array) return ta;
+		if (NUMBERS.includes(ta.name) && NUMBERS.includes(tb.name)) return typeNamed('Double');
+		return null;
+	}
+
+	/** The type every item of an array literal has, or Variant. */
+	private common(items: readonly (B.Node | null)[]): VbaType {
+		let t: VbaType | null = null;
+		for (const i of items) {
+			if (!i || i.type === 'SpreadElement') return VARIANT;
+			const k = this.kindOf(i);
+			if (!k || (t && k.name !== t.name)) return VARIANT;
+			t = k;
+		}
+		return t ?? VARIANT;
 	}
 
 	/** The class of an object expression, when its type names one of the program. */

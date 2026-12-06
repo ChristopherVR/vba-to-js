@@ -1,0 +1,273 @@
+// The support module's value procedures (see support.ts): TypeScript's view of a value
+// (nullish, truthy, typeof, as text), objects and Maps as Scripting.Dictionary objects, and
+// function values.
+import { P, type SupportProcedure } from './support-procedure';
+
+export const VALUE_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
+	IsNullish: P(
+		[],
+		`' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+	If IsObject(value) Then
+		IsNullish = value Is Nothing
+	Else
+		IsNullish = IsEmpty(value) Or IsNull(value)
+	End If
+End Function`,
+	),
+	IsTruthy: P(
+		[],
+		`' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+	If IsObject(value) Then
+		IsTruthy = Not value Is Nothing
+	ElseIf IsArray(value) Then
+		IsTruthy = True
+	ElseIf IsEmpty(value) Or IsNull(value) Then
+		IsTruthy = False
+	ElseIf VarType(value) = vbString Then
+		IsTruthy = Len(value) > 0
+	Else
+		IsTruthy = value <> 0
+	End If
+End Function`,
+	),
+	LetAny: P(
+		[],
+		`' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+	If IsObject(value) Then
+		Set target = value
+	Else
+		target = value
+	End If
+End Sub`,
+	),
+	NewObject: P(
+		[],
+		`' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+	Dim d As Object, i As Long
+	Set d = CreateObject("Scripting.Dictionary")
+	For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+		If IsObject(pairs(i + 1)) Then
+			Set d(pairs(i)) = pairs(i + 1)
+		Else
+			d(pairs(i)) = pairs(i + 1)
+		End If
+	Next
+	Set NewObject = d
+End Function`,
+	),
+	NewSet: P(
+		[],
+		`' A Scripting.Dictionary whose keys are the items given (new Set(items)).
+Public Function NewSet(Optional ByVal items As Variant) As Object
+	Dim d As Object, item As Variant
+	Set d = CreateObject("Scripting.Dictionary")
+	If Not IsMissing(items) Then
+		For Each item In items
+			d(item) = Empty
+		Next
+	End If
+	Set NewSet = d
+End Function`,
+	),
+	DictGet: P(
+		[],
+		`' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+	If Not d.Exists(key) Then Exit Function
+	If IsObject(d(key)) Then
+		Set DictGet = d(key)
+	Else
+		DictGet = d(key)
+	End If
+End Function`,
+	),
+	DictDelete: P(
+		[],
+		`' Removes a key of a Dictionary (m.delete(k)); whether it was there.
+Public Function DictDelete(ByVal d As Object, ByVal key As Variant) As Boolean
+	If Not d.Exists(key) Then Exit Function
+	d.Remove key
+	DictDelete = True
+End Function`,
+	),
+	TypeOfValue: P(
+		[],
+		`' What TypeScript's typeof gives for a value.
+Public Function TypeOfValue(ByVal value As Variant) As String
+	If IsObject(value) Then
+		TypeOfValue = "object"
+	ElseIf IsArray(value) Or IsNull(value) Then
+		TypeOfValue = "object"
+	Else
+		Select Case VarType(value)
+			Case vbEmpty
+				TypeOfValue = "undefined"
+			Case vbString
+				TypeOfValue = "string"
+			Case vbBoolean
+				TypeOfValue = "boolean"
+			Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency, vbDecimal
+				TypeOfValue = "number"
+			Case Else
+				TypeOfValue = "object"
+		End Select
+	End If
+End Function`,
+	),
+	ToText: P(
+		[],
+		`' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+	Dim i As Long
+	If IsObject(value) Then
+		If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+	ElseIf IsArray(value) Then
+		For i = LBound(value) To UBound(value)
+			If i > LBound(value) Then ToText = ToText & ","
+			If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+		Next
+	ElseIf IsEmpty(value) Then
+		ToText = "undefined"
+	ElseIf IsNull(value) Then
+		ToText = "null"
+	ElseIf VarType(value) = vbBoolean Then
+		If value Then ToText = "true" Else ToText = "false"
+	Else
+		ToText = CStr(value)
+	End If
+End Function`,
+	),
+	IsInteger: P(
+		[],
+		`' Whether a value is a whole number (Number.isInteger(x)).
+Public Function IsInteger(ByVal value As Variant) As Boolean
+	If IsNumeric(value) And VarType(value) <> vbString And VarType(value) <> vbBoolean Then IsInteger = (value = Int(value))
+End Function`,
+	),
+	MakeFunction: P(
+		[],
+		`' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+	fn.Id = id
+	Set fn.Env = env
+	If Not self Is Nothing Then Set fn.Self = self
+	Set MakeFunction = fn
+End Function`,
+	),
+	Prop: P(
+		[],
+		`' A property of an object read by name: a Dictionary's item, or an object's property.
+Public Function Prop(ByVal o As Object, ByVal name As String) As Variant
+	If TypeName(o) = "Dictionary" Then
+		If o.Exists(name) Then
+			If IsObject(o(name)) Then Set Prop = o(name) Else Prop = o(name)
+		End If
+	ElseIf IsObject(CallByName(o, name, VbGet)) Then
+		Set Prop = CallByName(o, name, VbGet)
+	Else
+		Prop = CallByName(o, name, VbGet)
+	End If
+End Function`,
+	),
+	KeysOf: P(
+		['ArrayLength'],
+		`' The keys for ... in walks: a Dictionary's keys, or an array's indexes as text.
+Public Function KeysOf(ByVal value As Variant) As Variant
+	Dim out As Variant, i As Long
+	If IsObject(value) Then
+		KeysOf = value.Keys
+	ElseIf IsArray(value) Then
+		out = Array()
+		If ArrayLength(value) > 0 Then
+			ReDim out(0 To ArrayLength(value) - 1)
+			For i = 0 To UBound(out)
+				out(i) = CStr(i)
+			Next
+		End If
+		KeysOf = out
+	Else
+		KeysOf = Array()
+	End If
+End Function`,
+	),
+	MergeObjects: P(
+		['AssignObject'],
+		`' A new Dictionary with the items of each given Dictionary in turn ({ ...a, ...b }).
+Public Function MergeObjects(ParamArray parts() As Variant) As Object
+	Dim out As Object, i As Long
+	Set out = CreateObject("Scripting.Dictionary")
+	For i = LBound(parts) To UBound(parts)
+		AssignObject out, parts(i)
+	Next
+	Set MergeObjects = out
+End Function`,
+	),
+	AssignObject: P(
+		[],
+		`' Copies the items of each source Dictionary into the target (Object.assign(target, ...sources)).
+Public Function AssignObject(ByVal target As Object, ParamArray sources() As Variant) As Object
+	Dim i As Long, key As Variant
+	For i = LBound(sources) To UBound(sources)
+		If IsObject(sources(i)) Then
+			If Not sources(i) Is Nothing Then
+				For Each key In sources(i).Keys
+					If IsObject(sources(i)(key)) Then Set target(key) = sources(i)(key) Else target(key) = sources(i)(key)
+				Next
+			End If
+		End If
+	Next
+	Set AssignObject = target
+End Function`,
+	),
+	ObjectWithout: P(
+		[],
+		`' A copy of a Dictionary without the keys given (const { a, ...rest } = o).
+Public Function ObjectWithout(ByVal o As Object, ParamArray keys() As Variant) As Object
+	Dim out As Object, key As Variant, i As Long, skip As Boolean
+	Set out = CreateObject("Scripting.Dictionary")
+	For Each key In o.Keys
+		skip = False
+		For i = LBound(keys) To UBound(keys)
+			If key = keys(i) Then skip = True
+		Next
+		If Not skip Then
+			If IsObject(o(key)) Then Set out(key) = o(key) Else out(key) = o(key)
+		End If
+	Next
+	Set ObjectWithout = out
+End Function`,
+	),
+	MapFromEntries: P(
+		[],
+		`' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).
+Public Function MapFromEntries(ByVal entries As Variant) As Object
+	Dim out As Object, pair As Variant
+	Set out = CreateObject("Scripting.Dictionary")
+	For Each pair In entries
+		If IsObject(pair(LBound(pair) + 1)) Then
+			Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+		Else
+			out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+		End If
+	Next
+	Set MapFromEntries = out
+End Function`,
+	),
+	Entries: P(
+		['ArrayPush'],
+		`' A Dictionary's items as an array of Array(key, value) pairs (Object.entries(o), m.entries()).
+Public Function Entries(ByVal d As Object) As Variant
+	Dim out As Variant, key As Variant
+	out = Array()
+	For Each key In d.Keys
+		ArrayPush out, Array(key, d(key))
+	Next
+	Entries = out
+End Function`,
+	),
+};

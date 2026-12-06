@@ -1,15 +1,28 @@
 // The VBA text being written: lines at an indentation depth, at most one blank line in a row.
 // A VBA comment that ends in ` _` continues onto the next line, so after one the writer puts a
 // bare `'` line before any code: the comment swallows that line instead of the code.
+//
+// Lines can also be captured instead of written (`capture`): a substitute that needs statements
+// before the one being written (a temporary for `a ?? b`, the loop of `xs.map(...)`) writes them
+// with the same writers, and the statement writer puts them out, at its own depth, first.
 
 /** A comment ending in a line continuation (` _`). */
 const CONTINUES = /[ \t]_[ \t]*$/;
+
+/** A line kept for later: its depth relative to where the capture began. */
+export interface CapturedLine {
+	readonly depth: number;
+	readonly text: string;
+	readonly atColumnOne: boolean;
+}
 
 export class VbaWriter {
 	private readonly out: string[] = [];
 	private depth = 0;
 	/** Set after a comment that continues onto the next line. */
 	private open = false;
+	/** The captures in progress, innermost last. */
+	private readonly captures: { lines: CapturedLine[]; base: number }[] = [];
 
 	constructor(
 		private readonly unit: string,
@@ -18,6 +31,11 @@ export class VbaWriter {
 
 	/** Writes one line at the current depth (a label or pragma line can ask for column 1). */
 	line(text: string, atColumnOne = false): void {
+		const capture = this.captures.at(-1);
+		if (capture) {
+			capture.lines.push({ depth: this.depth - capture.base, text, atColumnOne });
+			return;
+		}
 		if (this.open && !text.trimStart().startsWith("'"))
 			this.out.push(`${this.unit.repeat(this.depth)}'`);
 		this.open = false;
@@ -26,6 +44,7 @@ export class VbaWriter {
 
 	/** Writes a blank line, unless the last line is blank or nothing was written yet. */
 	blank(): void {
+		if (this.captures.length > 0) return;
 		const last = this.out.at(-1);
 		if (last === undefined || last === '') return;
 		// A continued comment takes the blank line in, and ends there.
@@ -36,11 +55,20 @@ export class VbaWriter {
 	/** Writes a `'` comment line. */
 	comment(text: string): void {
 		this.line(`'${text}`);
-		this.open = CONTINUES.test(text);
+		if (this.captures.length === 0) this.open = CONTINUES.test(text);
 	}
 
 	/** Appends a `'` comment to the last line written. */
 	appendComment(text: string): void {
+		const capture = this.captures.at(-1);
+		if (capture) {
+			capture.lines.push({
+				depth: this.depth - capture.base,
+				text: `'${text}`,
+				atColumnOne: false,
+			});
+			return;
+		}
 		const i = this.out.length - 1;
 		if (i >= 0) this.out[i] = `${this.out[i]} '${text}`;
 		else this.out.push(`'${text}`);
@@ -62,6 +90,31 @@ export class VbaWriter {
 			body();
 		} finally {
 			this.dedent();
+		}
+	}
+
+	/** Runs `body` and gives back the lines it wrote instead of writing them. */
+	capture(body: () => void): CapturedLine[] {
+		const frame = { lines: [] as CapturedLine[], base: this.depth };
+		this.captures.push(frame);
+		try {
+			body();
+		} finally {
+			this.captures.pop();
+		}
+		return frame.lines;
+	}
+
+	/** Writes captured lines at the current depth. */
+	replay(lines: readonly CapturedLine[]): void {
+		const base = this.depth;
+		try {
+			for (const l of lines) {
+				this.depth = base + l.depth;
+				this.line(l.text, l.atColumnOne);
+			}
+		} finally {
+			this.depth = base;
 		}
 	}
 

@@ -1,0 +1,245 @@
+// The substitutes: TypeScript VBA has no direct form for, written as VBA that does the same job.
+// Each family is a small class; `Substitutes` routes a node to the one that knows it, and the
+// writers ask it before falling back to their own forms. Each substitute reports a `substitute`
+// warning at its TypeScript span saying how its VBA behaves differently, if at all; what has no
+// meaningful VBA form is a `subset` error saying why and what to write instead (refusals.ts).
+import type * as B from '@babel/types';
+import type { ExpressionWriter } from '../expressions';
+import { atom, type Out } from '../syntax';
+import type { VbaType } from '../types';
+import { CallbackWriter } from './callbacks';
+import { CollectionWriter } from './collections';
+import { ConditionalWriter } from './conditional';
+import { DestructureWriter } from './destructure';
+import { IterationWriter } from './iteration';
+import { LambdaWriter } from './lambdas';
+import { LibraryWriter } from './library';
+import { ModuleConstants } from './constants';
+import { refuseExpression, refusedGlobal, refuseStatement } from './refusals';
+import { SpreadWriter } from './spread';
+import { ErrorSubstitutes } from './try';
+import { TypeTests } from './type-tests';
+
+export class Substitutes {
+	readonly conditional: ConditionalWriter;
+	readonly collections: CollectionWriter;
+	readonly library: LibraryWriter;
+	readonly callbacks: CallbackWriter;
+	readonly lambdas: LambdaWriter;
+	readonly iteration: IterationWriter;
+	readonly errors: ErrorSubstitutes;
+	readonly destructure: DestructureWriter;
+	readonly spread: SpreadWriter;
+	readonly types: TypeTests;
+	readonly constants: ModuleConstants;
+
+	constructor(private readonly x: ExpressionWriter) {
+		this.conditional = new ConditionalWriter(x);
+		this.collections = new CollectionWriter(x);
+		this.library = new LibraryWriter(x);
+		this.callbacks = new CallbackWriter(x);
+		this.lambdas = new LambdaWriter(x);
+		this.iteration = new IterationWriter(x);
+		this.errors = new ErrorSubstitutes(x);
+		this.destructure = new DestructureWriter(x);
+		this.spread = new SpreadWriter(x);
+		this.types = new TypeTests(x);
+		this.constants = new ModuleConstants(x);
+	}
+
+	private get ctx() {
+		return this.x.ctx;
+	}
+
+	/** An expression the ordinary writer has no case for. */
+	expression(e: B.Node): Out {
+		switch (e.type) {
+			case 'ConditionalExpression':
+				return this.conditional.ternary(e);
+			case 'OptionalMemberExpression':
+			case 'OptionalCallExpression':
+				return this.conditional.optional(e);
+			case 'ArrowFunctionExpression':
+			case 'FunctionExpression':
+				return this.lambdas.value(e);
+			case 'ObjectExpression':
+				return this.collections.object(e);
+			case 'AwaitExpression':
+				this.ctx.substitute(
+					e,
+					'await is written as the value itself: VBA runs the call synchronously',
+				);
+				return this.x.write(e.argument);
+			case 'SequenceExpression': {
+				const last = e.expressions.at(-1) as B.Expression;
+				for (const p of e.expressions.slice(0, -1)) this.x.before(() => this.effect(p, p));
+				return this.x.write(last);
+			}
+			case 'AssignmentExpression': {
+				// `a = b = 0`: the assignment first, then its target as the value.
+				this.ctx.substitute(
+					e,
+					'An assignment used as a value is written as a statement before this one',
+				);
+				this.x.before(() => this.x.st.emit(this.x.st.simple.assignment(e)));
+				return this.x.write(e.left);
+			}
+			case 'UpdateExpression':
+				return this.update(e);
+			default:
+				return refuseExpression(this.x, e);
+		}
+	}
+
+	/** `i++` as a value: the old value in a temporary (`++i`: the new value), then the update. */
+	private update(e: B.UpdateExpression): Out {
+		this.ctx.substitute(
+			e,
+			'An increment used as a value is written as a statement before this one',
+		);
+		const target = this.x.text(e.argument);
+		const op = e.operator === '++' ? '+' : '-';
+		if (e.prefix) {
+			this.x.before(() => this.x.st.emit(`${target} = ${target} ${op} 1`));
+			return atom(target);
+		}
+		const t = this.x.temp('old', this.x.kindOf(e.argument));
+		this.x.before(() => {
+			this.x.st.emit(`${t} = ${target}`);
+			this.x.st.emit(`${target} = ${target} ${op} 1`);
+		});
+		return atom(t);
+	}
+
+	/** A member with a substitute (`xs.length`, `o.key` of a Dictionary, `Math.PI`), or null. */
+	member(e: B.MemberExpression | B.OptionalMemberExpression): Out | null {
+		const refused = refusedGlobal(this.x, e);
+		if (refused) return this.x.unsupported(e, refused);
+		return (
+			this.constants.member(e) ??
+			this.errors.member(e) ??
+			this.collections.member(e) ??
+			this.library.member(e)
+		);
+	}
+
+	/** A unary operator VBA lacks (`typeof`, `delete`). */
+	unary(e: B.UnaryExpression): Out {
+		if (e.operator === 'typeof') return this.types.typeOf(e.argument);
+		if (e.operator === 'delete') return this.collections.deleteValue(e);
+		return this.x.unsupported(e, `The ${e.operator} operator has no VBA form`);
+	}
+
+	/** A binary or logical operator written another way, or null for the ordinary form. */
+	binary(e: B.BinaryExpression | B.LogicalExpression): Out | null {
+		if (e.type === 'LogicalExpression') {
+			if (e.operator === '??') return this.conditional.coalesce(e);
+			return this.conditional.shortCircuit(e);
+		}
+		if (e.operator === 'in') return this.collections.has(e);
+		return this.types.binary(e);
+	}
+
+	/** A binary operator with no VBA spelling (shifts, `>>>`). */
+	operator(e: B.BinaryExpression | B.LogicalExpression, l: Out, r: Out): Out {
+		return this.library.shift(e, l, r);
+	}
+
+	/** A call with a substitute, or null. */
+	call(e: B.CallExpression): Out | null {
+		const refused = refusedGlobal(this.x, e.callee);
+		if (refused) return this.x.unsupported(e, refused);
+		return (
+			this.lambdas.call(e) ??
+			this.callbacks.call(e) ??
+			this.collections.call(e) ??
+			this.library.call(e)
+		);
+	}
+
+	/** A call written as a statement with a substitute's statement form, or null. */
+	callStatement(e: B.CallExpression): string[] | null {
+		const refused = refusedGlobal(this.x, e.callee);
+		if (refused) return this.discard(this.x.unsupported(e, refused));
+		const lines =
+			this.lambdas.callStatement(e) ??
+			this.callbacks.callStatement(e) ??
+			this.collections.callStatement(e) ??
+			this.library.callStatement(e);
+		if (lines) return lines;
+		const out = this.call(e);
+		return out ? this.discard(out) : null;
+	}
+
+	/** An expression statement other than an assignment or call. */
+	expressionStatement(e: B.Expression, s: B.Node): string[] {
+		return this.effect(e, s);
+	}
+
+	/** Writes an expression for what it does, dropping its value. */
+	private effect(e: B.Expression, s: B.Node): string[] {
+		switch (e.type) {
+			case 'LogicalExpression':
+			case 'ConditionalExpression':
+				return this.conditional.statement(e);
+			case 'OptionalCallExpression':
+			case 'OptionalMemberExpression':
+				return this.conditional.optionalStatement(e);
+			case 'AwaitExpression':
+				this.ctx.substitute(e, 'await is written as the call itself: VBA runs it synchronously');
+				return this.effect(e.argument, s);
+			case 'SequenceExpression':
+				return e.expressions.flatMap((p) => this.effect(p, p));
+			case 'AssignmentExpression':
+				return this.x.st.simple.assignment(e).split('\n');
+			case 'CallExpression':
+				return this.callStatement(e) ?? [this.x.text(e)];
+			case 'UpdateExpression': {
+				const target = this.x.text(e.argument);
+				return [`${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`];
+			}
+			case 'UnaryExpression':
+				if (e.operator === 'delete') return this.collections.deleteStatement(e);
+				if (e.operator === 'void') return this.effect(e.argument, s);
+				break;
+			default:
+				break;
+		}
+		const out = this.x.write(e);
+		return this.discard(out);
+	}
+
+	/** A value computed for its effects: a call kept with `Call`, anything else dropped. */
+	private discard(out: Out): string[] {
+		if (/^[A-Za-z_][\w.]*$/.test(out.text) || out.text.startsWith('[')) return [];
+		if (/^[A-Za-z_][\w.$]*\(.*\)$/s.test(out.text)) return [`Call ${out.text}`];
+		return [];
+	}
+
+	/** An assignment with a substitute form (`a ??= b`, `xs.length = 0`), or null. */
+	assignment(e: B.AssignmentExpression): string | null {
+		return this.conditional.assignment(e) ?? this.collections.assignment(e);
+	}
+
+	/** A statement the ordinary writer has no case for. */
+	statement(s: B.Statement): void {
+		if (s.type === 'FunctionDeclaration') return this.lambdas.localFunction(s);
+		refuseStatement(this.x, s);
+	}
+
+	/** The type a substituted call gives, when known. */
+	resultType(e: B.CallExpression | B.OptionalCallExpression): VbaType | null {
+		if (e.type === 'OptionalCallExpression') return null;
+		return (
+			this.lambdas.resultType(e) ??
+			this.callbacks.resultType(e) ??
+			this.collections.resultType(e) ??
+			this.library.resultType(e)
+		);
+	}
+
+	/** The type of a member that is a constant (a `const` object's property, a string enum's). */
+	constantType(e: B.MemberExpression | B.OptionalMemberExpression): VbaType | null {
+		return this.constants.constantType(e);
+	}
+}

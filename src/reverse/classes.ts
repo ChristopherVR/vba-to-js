@@ -6,8 +6,11 @@
 // the record's factory.
 import type * as B from '@babel/types';
 import { PRAGMA, vbaIdentifier } from '../bridge/names';
+import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';
-import { functionKind, ProcedureWriter, type StaticLocal } from './procedures';
+import { hookedFields, staticFields } from './module-scan';
+import { functionKind, type StaticLocal } from './procedure-spec';
+import { ProcedureWriter } from './procedures';
 import type { StatementWriter } from './statements';
 import { VARIANT, type VbaType } from './types';
 import { boundsText, isConstant } from './variables';
@@ -48,6 +51,18 @@ export class ClassWriter {
 
 	private get w() {
 		return this.ctx.writer;
+	}
+
+	private subs: ClassSubstitutes | null = null;
+
+	private get sub(): ClassSubstitutes {
+		this.subs ??= new ClassSubstitutes(this.ctx, this.st);
+		return this.subs;
+	}
+
+	/** An interface with methods, as a class module of its own. */
+	interfaceModule(s: B.Statement, d: B.TSInterfaceDeclaration): void {
+		this.sub.interfaceModule(s, d);
 	}
 
 	/** An interface as a user-defined `Type`. */
@@ -91,6 +106,20 @@ export class ClassWriter {
 			for (const m of this.ctx.program.classes.get(lower(i))?.members.keys() ?? [])
 				interfaces.set(m, i);
 		}
+		if (d.superClass)
+			this.ctx.unsupported(
+				d.superClass,
+				'VBA classes have no inheritance: implement an interface (implements) and keep the base class in a field to delegate to',
+			);
+		for (const dec of [
+			...(d.decorators ?? []),
+			...d.body.body.flatMap((m) => ('decorators' in m ? (m.decorators ?? []) : [])),
+		])
+			this.ctx.unsupported(
+				dec,
+				'A decorator has no VBA form (VBA runs no code when a class is declared): call the function on the object after it is created',
+			);
+		this.sub.parameterFields(d);
 		const hooked = hookedFields(d);
 		for (const m of d.body.body) {
 			if (m.type === 'ClassProperty' && m.key.type === 'Identifier') {
@@ -113,16 +142,27 @@ export class ClassWriter {
 			if (m.type === 'ClassProperty') this.property(m, hooked);
 			else if (m.type === 'ClassMethod') this.method(m, interfaces, statics.of.get(m) ?? []);
 			else {
-				this.ctx.unsupported(m, `A class ${m.type} has no VBA equivalent`);
+				this.ctx.unsupported(
+					m,
+					m.type === 'ClassPrivateProperty' || m.type === 'ClassPrivateMethod'
+						? 'A #private member has no VBA form: use a private member (private x) instead'
+						: m.type === 'StaticBlock'
+							? 'A static block has no VBA form: move its statements to a module procedure'
+							: `A class ${m.type} has no VBA form`,
+				);
 				this.ctx.comments.reached(m.loc?.end.line ?? 0);
 			}
 		}
+		this.sub.initialize();
 		this.st.close(d.loc?.end.line ?? 0);
 	}
 
 	private property(m: B.ClassProperty, hooked: ReadonlySet<string>): void {
 		if (m.key.type !== 'Identifier' || m.static) {
-			this.ctx.unsupported(m, 'Only instance fields have a VBA equivalent');
+			this.ctx.unsupported(
+				m,
+				'A static field has no VBA form (a class module has no shared state): use a module variable',
+			);
 			return;
 		}
 		const name = m.key.name;
@@ -144,9 +184,13 @@ export class ClassWriter {
 			this.st.line(m, `Public Event ${vbaIdentifier(name)}(${params.join(', ')})`);
 			return;
 		}
-		const t = this.ctx.program.typeOf(annotation(m)) ?? VARIANT;
+		const t = this.ctx.handwritten
+			? (this.ctx.info.cls?.members.get(name.toLowerCase())?.type ?? VARIANT)
+			: (this.ctx.program.typeOf(annotation(m)) ?? VARIANT);
 		const withEvents = hooked.has(name) ? 'WithEvents ' : '';
-		const isNew = v?.type === 'NewExpression' ? 'New ' : '';
+		// `As New C` for a class of the program; a Map, Set or array is set in Class_Initialize.
+		const isNew =
+			v?.type === 'NewExpression' && !(this.ctx.handwritten && (t.dict || t.list)) ? 'New ' : '';
 		const defaults =
 			!v ||
 			isNew ||
@@ -155,7 +199,10 @@ export class ClassWriter {
 			(v.type === 'StringLiteral' && v.value === '') ||
 			(v.type === 'BooleanLiteral' && !v.value) ||
 			v.type === 'CallExpression';
-		if (!defaults)
+		if (
+			(!defaults || (v && !isNew && this.ctx.handwritten && v.type === 'NewExpression')) &&
+			!this.sub.fieldValue(m, name, t)
+		)
 			this.ctx.unsupported(
 				m,
 				'A field cannot have an initial value in VBA; set it in Class_Initialize',
@@ -180,11 +227,15 @@ export class ClassWriter {
 		statics: readonly StaticLocal[],
 	): void {
 		if (m.key.type !== 'Identifier' || m.static) {
-			this.ctx.unsupported(m, 'Only instance methods have a VBA equivalent');
+			this.ctx.unsupported(
+				m,
+				'A static method has no VBA form (a class module has no shared procedures): use a module function',
+			);
 			return;
 		}
 		const writer = new ProcedureWriter(this.ctx);
 		if (m.kind === 'constructor') {
+			if (this.ctx.handwritten) return this.sub.constructorMethod(m, this.ctx.info.name);
 			writer.write({
 				node: m,
 				kind: 'Sub',
@@ -220,54 +271,4 @@ export class ClassWriter {
 		}
 		writer.write({ node: m, kind, name: vbaIdentifier(name), visibility, statics });
 	}
-}
-
-/** The fields a class hooks events of (`this.f = hookEvents(this, 'f', v)`): `WithEvents`. */
-function hookedFields(d: B.ClassDeclaration): Set<string> {
-	const out = new Set<string>();
-	const visit = (n: unknown): void => {
-		if (!n || typeof n !== 'object') return;
-		if (Array.isArray(n)) return n.forEach(visit);
-		const node = n as B.Node;
-		if (
-			'type' in node &&
-			node.type === 'CallExpression' &&
-			node.callee.type === 'Identifier' &&
-			node.callee.name === 'hookEvents'
-		) {
-			const name = node.arguments[1];
-			if (name?.type === 'StringLiteral') out.add(name.value);
-		}
-		for (const [k, v] of Object.entries(node)) if (k !== 'loc') visit(v);
-	};
-	visit(d.body);
-	return out;
-}
-
-/** The translator's hoisted statics of methods: `private Tick_n` fields right before `Tick()`. */
-function staticFields(d: B.ClassDeclaration): {
-	hidden: Set<B.Node>;
-	of: Map<B.Node, StaticLocal[]>;
-} {
-	const hidden = new Set<B.Node>();
-	const of = new Map<B.Node, StaticLocal[]>();
-	const members = d.body.body;
-	members.forEach((m, i) => {
-		if (m.type !== 'ClassMethod' || m.key.type !== 'Identifier') return;
-		const prefix = `${m.key.name}_`;
-		const found: StaticLocal[] = [];
-		for (let j = i - 1; j >= 0; j--) {
-			const f = members[j];
-			if (
-				f?.type !== 'ClassProperty' ||
-				f.key.type !== 'Identifier' ||
-				!f.key.name.startsWith(prefix)
-			)
-				break;
-			found.unshift({ name: f.key.name, type: annotation(f) });
-			hidden.add(f);
-		}
-		if (found.length > 0) of.set(m, found);
-	});
-	return { hidden, of };
 }
