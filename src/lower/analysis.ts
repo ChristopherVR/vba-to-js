@@ -5,7 +5,7 @@
 //   cannot reach shared state that could alias the argument);
 // - which class modules are implemented by others (calls through them stay late-bound).
 // Every fact is a fixpoint over `facts.callees`, so the cost is linear in calls times rounds.
-import { forEachChild, type AssignmentStatement } from 'vba-interpreter/lang';
+import { forEachChild } from 'vba-interpreter/lang';
 import type {
 	BoundModule,
 	BoundProcedure,
@@ -21,11 +21,6 @@ interface ProcScan {
 	sharedState: boolean;
 	/** Class modules this procedure instantiates (`New C`, `As New C` variables it touches). */
 	readonly creates: Set<BoundModule>;
-	/**
-	 * Lets a value to an object-typed target (`o = 3`): the object's default member Let, which a
-	 * host may answer asynchronously. Not yet in the binder's `implicitCalls` (reported).
-	 */
-	defaultLet: boolean;
 	/** Calls a member of a class that other classes implement. */
 	interfaceCall: boolean;
 }
@@ -49,7 +44,6 @@ export class ProgramAnalysis {
 			creates: new Set(),
 			sharedState: false,
 			interfaceCall: false,
-			defaultLet: false,
 		};
 		const stack: AnyNode[] = [...p.declaration.body];
 		while (stack.length > 0) {
@@ -66,12 +60,6 @@ export class ProgramAnalysis {
 			const cls = t.kind === 'object' && t.classModule ? this.bound.module(t.classModule) : null;
 			if (cls) out.creates.add(cls);
 			return;
-		}
-		if (node.kind === 'Assignment') {
-			const a = node as AssignmentStatement;
-			if (a.assignment === 'Let' && this.bound.typeOf(a.target).kind === 'object') {
-				out.defaultLet = true;
-			}
 		}
 		const b = this.bound.binding(node as never);
 		if (!b) return;
@@ -102,7 +90,6 @@ export class ProgramAnalysis {
 				f.raisesEvents ||
 				scan.interfaceCall ||
 				f.implicitCalls ||
-				scan.defaultLet ||
 				[...f.library].some((e) => e.async)
 			) {
 				this.asyncProcs.add(p);
@@ -148,7 +135,6 @@ export class ProgramAnalysis {
 				scan.creates.size === 0 &&
 				!scan.sharedState &&
 				!f.implicitCalls &&
-				!scan.defaultLet &&
 				p.statics.length === 0 &&
 				!p.params.some((q) => q.passing === 'ByRef' && q.usage.written);
 			if (!leaf) continue;

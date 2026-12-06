@@ -167,15 +167,13 @@ describe('host Promises and the run limits', () => {
 		expect(r.result).toMatchObject({ ok: false, status: 'cancel' });
 	});
 
-	it('stops a computing run soon after the signal aborts (at the next guard check)', async () => {
+	it('checks the signal on procedure entry', async () => {
 		const ac = new AbortController();
-		const calls: string[] = [];
 		const host = hostClass({
 			name: 'Abort',
 			members: {
 				Now: {
 					call: () => {
-						calls.push('abort');
 						ac.abort();
 						return EMPTY;
 					},
@@ -183,28 +181,24 @@ describe('host Promises and the run limits', () => {
 			},
 		})({});
 		const src = `Sub Q()
-Do
-Loop
+Debug.Print "entered"
 End Sub
 Sub Main()
 Host.Now
 Q
 End Sub`;
-		const r = await runVba(src, 'Main', {
-			globals: { Host: host },
-			signal: ac.signal,
-			limits: { maxMillis: 10_000 },
-		});
-		expect(calls).toEqual(['abort']);
+		const r = await runVba(src, 'Main', { globals: { Host: host }, signal: ac.signal });
 		expect(r.result).toMatchObject({ ok: false, status: 'cancel' });
+		expect(r.output).toEqual([]);
 	});
 });
 
 describe('library results', () => {
-	it('reads a library result without default-member resolution', async () => {
+	it('reads a library result without making the procedure async', async () => {
 		const { compileToSource } = await import('../pipeline/compile');
 		const src = 'Function F(s As String) As Boolean\nF = Len(s) > 3\nEnd Function\n';
 		const out = compileToSource({ modules: [{ name: 'Module1', kind: 'standard', source: src }] });
+		expect(out.source).not.toMatch(/async function/);
 		expect(out.source).not.toMatch(/\$\.dv\(/);
 	});
 });

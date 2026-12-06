@@ -23,7 +23,8 @@ VBA text --lang--> AST --semantic--> BoundProgram --lower--> IR --emit--> JS tex
    would recognise (445, 51), never to a silent no-op. A `LowerError` becomes a diagnostic at the
    span of the innermost statement, procedure, constant or type being lowered. A module with
    compile errors (the binder's or the lowering's) is emitted as stubs that raise
-   `VbaCompileError`, so procedures that do not reach it still run (`canRun`, `load/compile-gate.ts`).
+   `VbaCompileError`, so procedures that do not reach it still run (`canRun`, the shared
+   `CompileGate` of `vba-interpreter/exec`).
 3. **Emit** (`emit/`): `JsEmitter` prints the IR. It refuses any identifier, property or runtime
    member outside its allow-lists (`EmitError`, reported as a diagnostic, never run).
 4. **Load** (`load/`): `SandboxValidator` parses the text (acorn) and checks it again; `SandboxLoader`
@@ -104,8 +105,8 @@ slot it owns.
 Host calls (`MsgBox`, a host object member, an implicit default member of a host object) may
 return a Promise. A procedure is `async` only if it can reach one: it has late-bound or dynamic
 member access, raises events, calls through an interface, calls an async library function,
-evaluates an implicit default member (the binder's `facts.implicitCalls`, plus a Let to an
-object-typed target), creates a class whose `Class_Initialize` is async, or calls such a
+evaluates an implicit default member or a default-member Let (the binder's
+`facts.implicitCalls`), creates a class whose `Class_Initialize` is async, or calls such a
 procedure (a fixpoint in `ProgramAnalysis`). An operand that may call a default member
 (`mayCallDefault`) is read through `$.dv` (the runtime's `resolveDefaultMaybe`). Results are
 settled with `($w = x, $.isP($w) ? await $c.park($w) : $w)`, so a host that answers synchronously
@@ -116,9 +117,9 @@ that never answers cannot hold a run. A sync procedure that meets a Promise anyw
 Trade-off, measured (`bun bench/run.ts`): pure numeric code compiles to sync functions and runs
 far faster than the interpreter; code that touches objects is async, and its awaits cost little
 when the host answers synchronously. Members of class-typed variables bind early (native calls,
-sync when the member is), except for classes used as interfaces. In the conformance corpus 1440
+sync when the member is), except for classes used as interfaces. In the conformance corpus 1416
 of 1613 generated functions are async: the harness's `Out` takes a Variant and prints it, which
-may call a default member, and library results still count as possible objects in the binder.
+may call a default member, so everything that prints is async.
 
 ## Control flow
 
@@ -158,7 +159,7 @@ innermost frame only).
   interpreter uses. Steps are counted at procedure entry and loop back-edges; the clock,
   `signal` and `isCancelled` are read at checks whose interval adapts to about every 4 ms (at
   most every 2048 steps), and after every big string or array operation the runtime reports to
-  its work meter. Call depth is checked on entry (error 28, trappable as in VBA). `maxSteps`,
+  its work meter. Call depth and the signal are checked on entry (error 28, trappable as in VBA). `maxSteps`,
   `maxMillis` and cancellation end the run with status `limit` or `cancel`, never trappable. An
   async procedure that has computed for `yieldMillis` yields once to the event loop. Allocations
   and string lengths go through the runtime's limits.

@@ -2,6 +2,7 @@
 // -> JavaScript text (emit) -> audited, sandboxed function (load) -> `CompiledProgram`, the
 // executor contract's `VbaProgram`. `compileToSource` stops after the text.
 import {
+	CompileGate,
 	DEFAULT_EXEC_LIMITS,
 	type VbaExecLimits,
 	type VbaProcedure,
@@ -14,7 +15,6 @@ import { listProcedures } from 'vba-interpreter/lang';
 import { toVbaError } from 'vba-interpreter/runtime';
 import { bindProgram, type BoundProgram } from 'vba-interpreter/semantic';
 import { JsEmitter } from '../emit/emitter';
-import { CompileGate } from '../load/compile-gate';
 import { CompiledProgram } from '../load/program';
 import { SandboxLoader } from '../load/sandbox';
 import { Compiler, type LoweredProgram } from '../lower/compiler';
@@ -52,13 +52,26 @@ function bind(options: VbaProgramOptions): BoundProgram {
 	});
 }
 
+/** The compile error that keeps a procedure (by module and name) from running, if any. */
+function blockingOf(
+	bound: BoundProgram,
+	gate: CompileGate,
+	module: string,
+	procedure: string,
+): VbaProgramDiagnostic | null {
+	const m = bound.module(module);
+	if (!m) return null;
+	const p = m.procedures.find((x) => x.name.toLowerCase() === procedure.toLowerCase());
+	return p ? gate.blocking(p) : gate.moduleError(m);
+}
+
 function procedures(bound: BoundProgram, gate: CompileGate): VbaProcedure[] {
 	return bound.modules.flatMap((m) =>
 		listProcedures(m.ast, { moduleKind: m.kind, moduleName: m.name }).map((p) => ({
 			...p,
 			module: m.name,
 			moduleKind: m.kind,
-			canRun: gate.blockingByName(m.name, p.name) === null,
+			canRun: blockingOf(bound, gate, m.name, p.name) === null,
 		})),
 	);
 }
@@ -153,9 +166,12 @@ export function compileProgram(options: CompileOptions): VbaProgram {
 		services.guard.end();
 	}
 	const gate = new CompileGate(bound, diagnostics);
-	for (const [name, d] of gate.moduleErrors()) services.compileErrors.set(name, d);
+	for (const m of bound.modules) {
+		const d = gate.moduleError(m);
+		if (d) services.compileErrors.set(m.name.toLowerCase(), d);
+	}
 	const blocking = (module: string, procedure: string): VbaProgramDiagnostic | null =>
-		loadError ?? gate.blockingByName(module, procedure);
+		loadError ?? blockingOf(bound, gate, module, procedure);
 	return new CompiledProgram({
 		services,
 		diagnostics,
