@@ -27,6 +27,8 @@ export interface CorpusCase {
 interface Runner {
 	loadConformanceCases(): CorpusCase[];
 	sameOutcome(a: CorpusExpected, b: CorpusExpected): boolean;
+	/** Runs a case on an executor (`createInterpreter`) and gives its outcome. */
+	runConformanceCase(compile: (options: never) => unknown, c: CorpusCase): Promise<CorpusExpected>;
 	CAPTURE_LOCALE: unknown;
 }
 

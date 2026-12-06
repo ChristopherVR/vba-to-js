@@ -1,7 +1,7 @@
 {
 	"name": "vba-to-js",
 	"version": "0.1.0-alpha.0",
-	"description": "Compiles VBA modules to sandboxed JavaScript that runs on the vba-interpreter runtime",
+	"description": "Compiles VBA to sandboxed JavaScript for running macros, and translates VBA to readable TypeScript and back",
 	"keywords": [
 		"compiler",
 		"excel",
@@ -43,6 +43,14 @@
 			"types": "./dist/compile.d.ts",
 			"import": "./dist/compile.js"
 		},
+		"./translate": {
+			"types": "./dist/translate.d.ts",
+			"import": "./dist/translate.js"
+		},
+		"./reverse": {
+			"types": "./dist/reverse.d.ts",
+			"import": "./dist/reverse.js"
+		},
 		"./helpers": {
 			"types": "./dist/helpers.d.ts",
 			"import": "./dist/helpers.js"
@@ -66,10 +74,12 @@
 		"release:publish": "node scripts/release.mjs"
 	},
 	"dependencies": {
+		"@babel/parser": "^7.29.0",
 		"acorn": "^8.19.0",
 		"vba-interpreter": "^0.1.1"
 	},
 	"devDependencies": {
+		"@babel/types": "^7.29.0",
 		"@types/node": "^24.0.0",
 		"oxfmt": "^0.81.0",
 		"tsdown": "^0.23.7",

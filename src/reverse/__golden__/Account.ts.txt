@@ -1,0 +1,28 @@
+// A class module: fields, a read-only property, a property with a setter, a method and errors.
+export class Account {
+	private mBalance: number = 0;
+	private mOwner: string = '';
+
+	constructor() {
+		this.mOwner = 'nobody';
+	}
+
+	get Balance(): number {
+		return this.mBalance;
+	}
+
+	get Owner(): string {
+		return this.mOwner;
+	}
+
+	set Owner(value: string) {
+		this.mOwner = value;
+	}
+
+	Deposit(amount: number): void {
+		if (amount <= 0) {
+			throw new Error('amount must be positive');
+		}
+		this.mBalance = this.mBalance + amount;
+	}
+}

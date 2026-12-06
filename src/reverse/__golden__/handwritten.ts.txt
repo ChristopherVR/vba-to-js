@@ -1,0 +1,37 @@
+// Hand-written TypeScript in the subset the reverse translator reads.
+import { type Long, type Ref, Format, UCase } from 'vba-to-js/helpers';
+
+export enum Shape {
+	Square = 1,
+	Circle = 2,
+}
+
+let calls: Long = 0;
+
+/** Sums the whole numbers from 1 to n. */
+export function SumTo(n: Long): Long {
+	let total: Long = 0;
+	for (let i: Long = 1; i <= n; i++) {
+		total += i;
+	}
+	calls++;
+	return total;
+}
+
+export function Describe(kind: Shape, size: number): string {
+	switch (kind) {
+		case Shape.Square:
+			return `square of ${Format(size * size, '0.00')}`;
+		case Shape.Circle:
+			return 'circle';
+		default:
+			return UCase('unknown');
+	}
+}
+
+export function Grow(size: Ref<Long>, by: Long): void {
+	while (size.value < 100) {
+		size.value = size.value + by;
+		if (size.value > 50) break;
+	}
+}

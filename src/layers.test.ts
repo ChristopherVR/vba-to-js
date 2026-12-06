@@ -54,9 +54,10 @@ const RULES: Readonly<Record<string, LayerRule>> = {
 	front: { layers: ['bridge'], packages: FRONT_PACKAGES },
 	ts: { layers: [], packages: NONE },
 	translate: { layers: ['bridge', 'front', 'ts'], packages: FRONT_PACKAGES },
+	// `@babel/types` only for types (checked below): it is the parser's AST, erased at build.
 	reverse: {
 		layers: ['bridge', 'front'],
-		packages: /^(?:@babel\/parser|vba-interpreter\/lang)$/,
+		packages: /^(?:@babel\/parser|@babel\/types|vba-interpreter\/lang)$/,
 	},
 	cli: { layers: ['translate', 'reverse'], packages: /^node:(?:fs|path|process|url)$/ },
 	'': { layers: ['compile', 'translate', 'reverse'], packages: NONE },
@@ -120,6 +121,11 @@ describe('layering', () => {
 			}
 		}
 		expect(problems).toEqual([]);
+	});
+
+	it('imports @babel/types for types only', () => {
+		const runtime = files.filter((f) => imports(f, true).includes('@babel/types'));
+		expect(runtime.map((f) => relative(SRC, f))).toEqual([]);
 	});
 
 	it('has no import cycles', () => {

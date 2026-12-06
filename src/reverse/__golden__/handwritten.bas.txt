@@ -1,0 +1,40 @@
+Attribute VB_Name = "Shapes"
+' Hand-written TypeScript in the subset the reverse translator reads.
+
+Public Enum Shape
+    Square = 1
+    Circle = 2
+End Enum
+
+Private calls As Long
+
+' Sums the whole numbers from 1 to n.
+Public Function SumTo(ByVal n As Long) As Long
+    Dim total As Long
+    Dim i As Long
+    For i = 1 To n
+        total = total + i
+    Next
+    calls = calls + 1
+    SumTo = total
+End Function
+
+Public Function Describe(ByVal kind As Shape, ByVal size As Double) As String
+    Select Case kind
+        Case Square
+            Describe = "square of " & Format(size * size, "0.00")
+        Case Circle
+            Describe = "circle"
+        Case Else
+            Describe = UCase("unknown")
+    End Select
+End Function
+
+Public Sub Grow(ByRef size As Long, ByVal by As Long)
+    Do While size < 100
+        size = size + by
+        If size > 50 Then
+            Exit Do
+        End If
+    Loop
+End Sub

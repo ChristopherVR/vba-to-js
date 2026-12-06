@@ -5,6 +5,8 @@ export default defineConfig({
 	entry: {
 		index: 'src/index.ts',
 		compile: 'src/compile/index.ts',
+		translate: 'src/translate/index.ts',
+		reverse: 'src/reverse/index.ts',
 		helpers: 'src/helpers/index.ts',
 	},
 	format: ['esm'],
@@ -13,5 +15,5 @@ export default defineConfig({
 	target: 'es2022',
 	sourcemap: true,
 	clean: false,
-	external: [/^vba-interpreter(\/.*)?$/, /^acorn$/, /^@babel\/parser$/, /^node:/],
+	external: [/^vba-interpreter(\/.*)?$/, /^acorn$/, /^@babel\/(parser|types)$/, /^node:/],
 });

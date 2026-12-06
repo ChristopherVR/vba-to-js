@@ -1,0 +1,98 @@
+// Error handling on the way back. The translator writes two `try` shapes:
+// - `On Error Resume Next` wraps each statement it covers in `try { s } catch (e) { Err.capture(e); }`;
+//   the statement is written alone (the `On Error` line itself is the pragma before it).
+// - `On Error GoTo Handler` is the pragma before a `try` whose `catch` holds the handler. The
+//   `try` body is written in place, and the handler after the procedure's own statements, as
+//   VBA has it: `Exit Sub`, `Handler:`, its statements, and `Resume Cleanup` when the handler
+//   resumed at the label that follows the `try`.
+// Any other `try` has no VBA form; its body is written and the `catch` reported.
+import type * as B from '@babel/types';
+import type { VbaComment } from './comments';
+import type { StatementWriter } from './statements';
+
+/** `Err.<name>(...)` as a statement. */
+export function isErrCall(s: B.Statement | undefined, name: string, st: StatementWriter): boolean {
+	if (s?.type !== 'ExpressionStatement' || s.expression.type !== 'CallExpression') return false;
+	const callee = s.expression.callee;
+	return (
+		callee.type === 'MemberExpression' &&
+		callee.object.type === 'Identifier' &&
+		st.x.calls.helperName(callee.object) === 'Err' &&
+		callee.property.type === 'Identifier' &&
+		callee.property.name === name
+	);
+}
+
+const LABEL = /^([A-Za-z][A-Za-z0-9_]*|\d+):?$/;
+
+export class ErrorWriter {
+	constructor(private readonly st: StatementWriter) {}
+
+	tryStatement(s: B.TryStatement, tail: boolean): void {
+		// The comments before it first: an `On Error GoTo` pragma there names the handler.
+		this.st.lead(s);
+		const handler = s.handler;
+		const catchBody = handler?.body.body ?? [];
+		const capturesOnly = catchBody.length === 1 && isErrCall(catchBody[0], 'capture', this.st);
+		const pragma = this.st.lastPragma;
+		const goTo = pragma && /^On Error GoTo (\S+)$/i.exec(pragma.text);
+		const start = s.loc?.start.line ?? 0;
+		if (handler && !s.finalizer && goTo && pragma && pragma.line >= start - 1 && !capturesOnly) {
+			this.handlerTry(s, goTo[1] as string);
+			return;
+		}
+		if (handler && !s.finalizer && capturesOnly) {
+			// A statement under `On Error Resume Next`.
+			this.st.list(s.block.body, tail, s.block.loc?.end.line);
+			this.st.ctx.comments.reached(s.loc?.end.line ?? 0);
+			return;
+		}
+		this.st.ctx.unsupported(
+			s,
+			'try/catch has no VBA form beyond the On Error shapes the translator writes',
+		);
+		this.st.list(s.block.body, false, s.block.loc?.end.line);
+		this.st.ctx.comments.reached(s.loc?.end.line ?? 0);
+	}
+
+	private handlerTry(s: B.TryStatement, label: string): void {
+		this.st.list(s.block.body, false, s.block.loc?.end.line);
+		const end = s.loc?.end.line ?? 0;
+		// Comments inside the catch belong to the handler: take them now, write them there.
+		const inCatch = this.st.ctx.comments.within(end);
+		this.st.ctx.comments.reached(end);
+		const next = this.st.ctx.comments.peek();
+		const resume =
+			next?.kind === 'pragma' && LABEL.test(next.text.trim()) && next.line === end + 1
+				? next.text.trim().replace(/:$/, '')
+				: null;
+		let body = (s.handler?.body.body ?? []).filter(
+			(x, i) => !(i === 0 && isErrCall(x, 'capture', this.st)),
+		);
+		if (isErrCall(body.at(-1), 'Clear', this.st)) body = body.slice(0, -1);
+		this.st.proc.handlers.push({ label, body, resume });
+		this.pendingComments.set(label, inCatch);
+	}
+
+	/** Comments that were inside each handler's `catch`. */
+	private readonly pendingComments = new Map<string, VbaComment[]>();
+
+	/** Writes the handlers after the procedure's statements. */
+	writeHandlers(): void {
+		const proc = this.st.proc;
+		for (const h of proc.handlers) {
+			this.st.w.line(`Exit ${proc.exitKeyword}`);
+			this.st.w.line(`${h.label}:`, true);
+			for (const c of this.pendingComments.get(h.label) ?? []) {
+				this.st.w.line(c.kind === 'pragma' ? c.text : `'${c.text}`);
+			}
+			proc.inHandler = true;
+			try {
+				this.st.list(h.body, !h.resume);
+			} finally {
+				proc.inHandler = false;
+			}
+			if (h.resume) this.st.w.line(`Resume ${h.resume}`);
+		}
+	}
+}

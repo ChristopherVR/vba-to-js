@@ -1,0 +1,187 @@
+// Calls on the way back. A call of a helper is the VBA it stands for: an operator helper is the
+// operator (`vbAdd(a, b)` is `a + b`, `Concat(a, b, c)` is `a & b & c`), a late-bound helper the
+// member access (`vbCall(o, 'Area')` is `o.Area`), an implicit conversion (`asLong(x)`) or a
+// value-semantics `copy(x)` is just `x`, `dateLit(2024, 1, 2)` is `#1/2/2024#`. Other calls keep
+// their shape, with VBA's empty argument slots for `undefined`.
+import type * as B from '@babel/types';
+import {
+	CONVERSION_OF_TYPE,
+	LIBRARY_OF_TS,
+	OPERATOR_OF_HELPER,
+	isImplicitConversion,
+	vbaIdentifier,
+} from '../bridge/names';
+import type { ExpressionWriter } from './expressions';
+import { PREC, atom, binaryOut, dateOut, unaryOut, wrap, type Out } from './syntax';
+import { VARIANT, type VbaType } from './types';
+
+const lower = (s: string): string => s.toLowerCase();
+const typeNamed = (name: string): VbaType => ({ ...VARIANT, name });
+
+/** Library functions whose result is a String (besides the `$` forms). */
+const STRING_FUNCTIONS = new Set(
+	(
+		'Left Right Mid UCase LCase Trim LTrim RTrim Format FormatNumber FormatCurrency FormatPercent ' +
+		'FormatDateTime CStr Chr ChrW Space StringOf Replace Join Hex Oct Str StrConv StrReverse ' +
+		'MonthName WeekdayName TypeName ErrorText Concat'
+	).split(' '),
+);
+const CONVERSION_RESULT = new Map(Object.entries(CONVERSION_OF_TYPE).map(([t, f]) => [f, t]));
+const COMPARISONS = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like']);
+/** Helpers that stand for their first argument. */
+const TRANSPARENT = new Set(['copy', 'isTrue', 'each', 'hookEvents']);
+
+export class CallWriter {
+	constructor(private readonly x: ExpressionWriter) {}
+
+	private get ctx() {
+		return this.x.ctx;
+	}
+
+	/** The helper a callee names (`vbAdd`), or null when it is not a helpers import. */
+	helperName(callee: B.Node): string | null {
+		return callee.type === 'Identifier' ? (this.ctx.helpers.get(callee.name) ?? null) : null;
+	}
+
+	/** Arguments, with `undefined` as an empty slot and trailing empty slots dropped. */
+	args(list: readonly B.Node[]): string {
+		const texts = list.map((a) => {
+			if (a.type === 'Identifier' && a.name === 'undefined') return '';
+			if (a.type === 'SpreadElement')
+				return this.x.unsupported(a, 'A spread argument has no VBA equivalent').text;
+			return this.x.text(a as B.Expression);
+		});
+		while (texts.length > 0 && texts.at(-1) === '') texts.pop();
+		return texts.join(', ');
+	}
+
+	/** `name(args)`, or `name` alone when there are none. */
+	private applied(target: string, args: readonly B.Node[]): Out {
+		const list = this.args(args);
+		// Inside a Function, its bare name is the result: a recursive call keeps its parentheses.
+		const recursive = lower(target) === lower(this.x.proc.name);
+		return atom(list === '' && !recursive ? target : `${target}(${list})`);
+	}
+
+	call(e: B.CallExpression): Out {
+		const callee = e.callee;
+		const helper = this.helperName(callee);
+		if (helper) return this.helperCall(helper, e);
+		if (
+			callee.type === 'MemberExpression' &&
+			!callee.computed &&
+			callee.property.type === 'Identifier'
+		) {
+			const prop = callee.property.name;
+			if (callee.object.type === 'Identifier' && this.helperName(callee.object) === 'Text')
+				return this.applied(prop, e.arguments);
+			const accessor = /^get_(.+)$/.exec(prop);
+			if (accessor) {
+				const object =
+					callee.object.type === 'ThisExpression'
+						? ''
+						: `${wrap(this.x.write(callee.object), PREC.atom)}.`;
+				return this.applied(`${object}${vbaIdentifier(accessor[1] as string)}`, e.arguments);
+			}
+		}
+		if (
+			callee.type === 'Identifier' &&
+			/^get_./.test(callee.name) &&
+			!this.ctx.helpers.has(callee.name)
+		) {
+			return this.applied(this.x.name(callee.name.slice(4)), e.arguments);
+		}
+		if (callee.type === 'V8IntrinsicIdentifier')
+			return this.x.unsupported(e, 'Intrinsics have no VBA equivalent');
+		return this.applied(wrap(this.x.write(callee), PREC.atom), e.arguments);
+	}
+
+	private helperCall(name: string, e: B.CallExpression): Out {
+		const args = e.arguments as B.Expression[];
+		const arg = (i: number): Out =>
+			args[i] ? this.x.write(args[i] as B.Expression) : atom('Empty');
+		const op = OPERATOR_OF_HELPER[name];
+		if (op) {
+			if (args.length < 2) return arg(0);
+			// A comparison's third argument is the module's `Option Compare` mode.
+			const operands = COMPARISONS.has(op) ? args.slice(0, 2) : args;
+			return operands.slice(1).reduce((acc, _, i) => binaryOut(op, acc, arg(i + 1)), arg(0));
+		}
+		if (name === 'vbNeg') return unaryOut('-', arg(0));
+		if (name === 'vbNot') return unaryOut('Not', arg(0));
+		if (isImplicitConversion(name) || TRANSPARENT.has(name)) {
+			return name === 'hookEvents' ? arg(2) : arg(0);
+		}
+		switch (name) {
+			case 'vbCall': {
+				const member =
+					args[1]?.type === 'StringLiteral' ? args[1].value : this.x.text(args[1] as B.Expression);
+				return this.applied(`${wrap(arg(0), PREC.atom)}.${member}`, args.slice(2));
+			}
+			case 'vbIndex':
+			case 'refItem':
+				return atom(`${wrap(arg(0), PREC.atom)}(${this.args(args.slice(1))})`);
+			case 'refProp': {
+				const member = args[1]?.type === 'StringLiteral' ? args[1].value : '';
+				return atom(`${wrap(arg(0), PREC.atom)}.${member}`);
+			}
+			case 'refTo': {
+				const get = args[0];
+				if (get?.type === 'ArrowFunctionExpression' && get.body.type !== 'BlockStatement')
+					return this.x.write(get.body);
+				return this.x.unsupported(e, 'refTo needs a getter arrow function');
+			}
+			case 'ref':
+				return arg(0);
+			case 'dateLit': {
+				const parts = args.map((a) => (a.type === 'NumericLiteral' ? a.value : Number.NaN));
+				if (parts.some(Number.isNaN)) return this.x.unsupported(e, 'dateLit takes number literals');
+				return dateOut(parts);
+			}
+			case 'notTranslated':
+			case 'newArray':
+			case 'redimmed':
+				return this.x.unsupported(e, `${name} is only read as a statement or declaration`);
+			default:
+				return this.applied(LIBRARY_OF_TS[name] ?? name, args);
+		}
+	}
+
+	/** `new Collection()`: `New Collection`. */
+	newObject(e: B.NewExpression): Out {
+		if (e.arguments.length > 0) this.x.unsupported(e, 'VBA objects are created without arguments');
+		const name =
+			e.callee.type === 'Identifier'
+				? this.x.name(e.callee.name)
+				: this.x.text(e.callee as B.Expression);
+		return { text: `New ${name}`, prec: PREC.atom };
+	}
+
+	/** The VBA type a call returns, when known. */
+	resultType(e: B.CallExpression): VbaType | null {
+		const callee = e.callee;
+		const helper = this.helperName(callee);
+		if (helper) {
+			const op = OPERATOR_OF_HELPER[helper];
+			if (op === '&') return typeNamed('String');
+			if (op && COMPARISONS.has(op)) return typeNamed('Boolean');
+			if (isImplicitConversion(helper)) return typeNamed(helper.slice(2));
+			const converted = CONVERSION_RESULT.get(helper);
+			if (converted) return typeNamed(converted);
+			if (helper.endsWith('$') || STRING_FUNCTIONS.has(helper)) return typeNamed('String');
+			if (helper === 'copy' && e.arguments[0]) return this.x.kindOf(e.arguments[0]);
+			return null;
+		}
+		if (callee.type === 'Identifier') {
+			const v = this.ctx.functionType(callee.name);
+			return v ?? null;
+		}
+		if (callee.type === 'MemberExpression' && callee.property.type === 'Identifier') {
+			const owner =
+				callee.object.type === 'ThisExpression' ? this.ctx.info.cls : this.x.classOf(callee.object);
+			const prop = callee.property.name.replace(/^get_/, '');
+			return owner?.members.get(lower(prop))?.type ?? null;
+		}
+		return null;
+	}
+}

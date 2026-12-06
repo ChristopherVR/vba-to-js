@@ -1,0 +1,196 @@
+// `Select Case` on the way back. A `switch` is one (cases without a body share the next one's,
+// the final `break` of each is dropped). The translator writes a Select Case whose tests are not
+// all constants as an `if` chain on the subject (held in a `const selected` when it is not a
+// plain variable). Such a chain behind a `selected` constant is written back as `Select Case`;
+// a chain on a plain variable stays an `If`, which VBA evaluates the same way.
+import type * as B from '@babel/types';
+import { OPERATOR_OF_HELPER } from '../bridge/names';
+import type { StatementWriter } from './statements';
+
+const JS_COMPARE: Readonly<Record<string, string>> = {
+	'===': '=',
+	'==': '=',
+	'!==': '<>',
+	'!=': '<>',
+	'<': '<',
+	'<=': '<=',
+	'>': '>',
+	'>=': '>=',
+};
+
+/** A comparison of the subject: the VBA operator and the other operand. */
+interface Comparison {
+	readonly op: string;
+	readonly value: B.Expression;
+}
+
+const isBreak = (s: B.Statement | undefined): boolean => s?.type === 'BreakStatement' && !s.label;
+
+/** Whether a case body ends without falling into the next case. */
+function ends(body: readonly B.Statement[]): boolean {
+	const last = body.at(-1);
+	if (!last) return false;
+	if (last.type === 'BlockStatement') return ends(last.body);
+	return ['BreakStatement', 'ReturnStatement', 'ContinueStatement', 'ThrowStatement'].includes(
+		last.type,
+	);
+}
+
+/** A case body without its final `break` (and without the block braces around it). */
+function caseBody(body: readonly B.Statement[]): B.Statement[] {
+	const flat = body.length === 1 && body[0]?.type === 'BlockStatement' ? body[0].body : body;
+	return isBreak(flat.at(-1)) ? flat.slice(0, -1) : [...flat];
+}
+
+export class SelectWriter {
+	constructor(private readonly st: StatementWriter) {}
+
+	private get x() {
+		return this.st.x;
+	}
+
+	private get w() {
+		return this.st.w;
+	}
+
+	switchStatement(s: B.SwitchStatement, tail: boolean): void {
+		this.st.lead(s);
+		this.w.line(`Select Case ${this.x.text(s.discriminant)}`);
+		this.st.ctx.comments.reached(s.loc?.start.line ?? 0);
+		let tests: string[] = [];
+		let isElse = false;
+		s.cases.forEach((c, i) => {
+			if (c.test) tests.push(this.x.text(c.test));
+			else isElse = true;
+			if (c.consequent.length === 0) return;
+			if (i < s.cases.length - 1 && !ends(c.consequent))
+				this.st.ctx.unsupported(c, 'A case that falls through into the next has no VBA equivalent');
+			this.st.nested(() => {
+				this.w.line(isElse ? 'Case Else' : `Case ${tests.join(', ')}`);
+				this.inCase(caseBody(c.consequent), tail, c.loc?.end.line);
+			});
+			tests = [];
+			isElse = false;
+		});
+		this.w.line('End Select');
+		this.st.ctx.comments.reached(s.loc?.end.line ?? 0);
+	}
+
+	private inCase(body: readonly B.Statement[], tail: boolean, end: number | undefined): void {
+		this.st.proc.loops.push({ kind: 'Select', label: null });
+		try {
+			this.st.nested(() => this.st.list(body, tail, end));
+		} finally {
+			this.st.proc.loops.pop();
+		}
+	}
+
+	/**
+	 * `const selected = e; if (...)`, the translator's Select Case on an expression, as
+	 * `Select Case`. Returns how many statements it took (0: not this pattern).
+	 */
+	selected(list: readonly B.Statement[], i: number, tail: boolean): number {
+		const s = list[i] as B.Statement;
+		let subject: B.Expression;
+		let chain: B.Statement | undefined;
+		let taken: number;
+		if (s.type === 'VariableDeclaration' && s.kind === 'const' && s.declarations.length === 1) {
+			const d = s.declarations[0] as B.VariableDeclarator;
+			if (d.id.type !== 'Identifier' || !/^selected\d*$/.test(d.id.name) || !d.init) return 0;
+			subject = d.init;
+			chain = list[i + 1];
+			taken = 2;
+			if (chain?.type !== 'IfStatement' || !this.branches(chain, d.id.name)) return 0;
+			return this.write(s, subject, chain, this.branches(chain, d.id.name) ?? [], tail) ? taken : 0;
+		}
+		return 0;
+	}
+
+	/** Each branch's `Case` tests and body, or null when a test is not on the subject. */
+	private branches(
+		s: B.IfStatement,
+		subject: string,
+	): { tests: string[] | null; body: B.Statement }[] | null {
+		const out: { tests: string[] | null; body: B.Statement }[] = [];
+		let node: B.Statement | null | undefined = s;
+		while (node) {
+			if (node.type !== 'IfStatement') {
+				out.push({ tests: null, body: node });
+				break;
+			}
+			const tests = this.tests(node.test, subject);
+			if (!tests) return null;
+			out.push({ tests, body: node.consequent });
+			node = node.alternate;
+		}
+		return out;
+	}
+
+	private write(
+		start: B.Node,
+		subject: B.Expression,
+		end: B.Node,
+		branches: { tests: string[] | null; body: B.Statement }[],
+		tail: boolean,
+	): boolean {
+		this.st.lead(start);
+		this.w.line(`Select Case ${this.x.text(subject)}`);
+		this.st.ctx.comments.reached(end.loc?.start.line ?? 0);
+		for (const b of branches) {
+			this.st.nested(() => {
+				this.w.line(b.tests ? `Case ${b.tests.join(', ')}` : 'Case Else');
+				const body = b.body.type === 'BlockStatement' ? b.body.body : [b.body];
+				this.inCase(body, tail, b.body.loc?.end.line);
+			});
+		}
+		this.w.line('End Select');
+		this.st.ctx.comments.reached(end.loc?.end.line ?? 0);
+		return true;
+	}
+
+	/** A test as `Case` tests: `x = 1 Or x = 2` is `1, 2`, `x >= 3 And x <= 5` is `3 To 5`. */
+	private tests(test: B.Expression, subject: string): string[] | null {
+		if (test.type === 'LogicalExpression' && test.operator === '||') {
+			const l = this.tests(test.left, subject);
+			const r = this.tests(test.right, subject);
+			return l && r ? [...l, ...r] : null;
+		}
+		if (test.type === 'LogicalExpression' && test.operator === '&&') {
+			const l = this.comparison(test.left, subject);
+			const r = this.comparison(test.right, subject);
+			if (l?.op === '>=' && r?.op === '<=')
+				return [`${this.x.text(l.value)} To ${this.x.text(r.value)}`];
+			return null;
+		}
+		const c = this.comparison(test, subject);
+		if (!c) return null;
+		return [c.op === '=' ? this.x.text(c.value) : `Is ${c.op} ${this.x.text(c.value)}`];
+	}
+
+	/** `subject op value` (native or a Variant helper such as `vbEq(subject, value)`). */
+	private comparison(e: B.Expression, subject: string): Comparison | null {
+		const parts = this.comparisonParts(e);
+		if (!parts || this.x.text(parts.subject) !== subject) return null;
+		return { op: parts.op, value: parts.value };
+	}
+
+	private comparisonParts(
+		e: B.Expression,
+	): { subject: B.Expression; op: string; value: B.Expression } | null {
+		if (e.type === 'BinaryExpression' && JS_COMPARE[e.operator] && e.left.type !== 'PrivateName') {
+			return { subject: e.left, op: JS_COMPARE[e.operator] as string, value: e.right };
+		}
+		if (e.type === 'CallExpression' && e.arguments.length === 2) {
+			const helper = this.x.calls.helperName(e.callee);
+			const op = helper ? OPERATOR_OF_HELPER[helper] : undefined;
+			if (op && ['=', '<>', '<', '<=', '>', '>='].includes(op)) {
+				return {
+					subject: e.arguments[0] as B.Expression,
+					op,
+					value: e.arguments[1] as B.Expression,
+				};
+			}
+		}
+		return null;
+	}
+}

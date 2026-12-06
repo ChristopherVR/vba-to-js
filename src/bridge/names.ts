@@ -98,11 +98,14 @@ export const TS_RESERVED: ReadonlySet<string> = new Set(
 /** A VBA name as a TypeScript identifier: reserved words get a `_` suffix. */
 export const tsIdentifier = (name: string): string => (TS_RESERVED.has(name) ? `${name}_` : name);
 
-/** The VBA name of a TypeScript identifier written by {@link tsIdentifier}. */
+/**
+ * The VBA name of a TypeScript identifier written by {@link tsIdentifier}; a name VBA cannot
+ * write bare (`_NewEnum`) is bracketed.
+ */
 export function vbaIdentifier(name: string): string {
 	if (name.endsWith('_')) {
 		const base = name.slice(0, -1);
 		if (TS_RESERVED.has(base)) return base;
 	}
-	return name;
+	return /^[A-Za-z][A-Za-z0-9_]*$/.test(name) ? name : `[${name}]`;
 }

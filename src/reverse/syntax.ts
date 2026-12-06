@@ -1,0 +1,130 @@
+// VBA expression text: operator precedence, parentheses and literals. Every expression the
+// reverse translator writes is an `Out`, its text with the precedence of its outermost operator,
+// so a parent adds parentheses only where VBA needs them.
+
+/** VBA operator precedence ([MS-VBAL] 5.6.9), higher binds tighter. */
+export const PREC = {
+	imp: 1,
+	eqv: 2,
+	xor: 3,
+	or: 4,
+	and: 5,
+	not: 6,
+	compare: 7,
+	concat: 8,
+	add: 9,
+	mod: 10,
+	intDiv: 11,
+	mul: 12,
+	neg: 13,
+	pow: 14,
+	atom: 20,
+} as const;
+
+/** A written expression and the precedence of its outermost operator. */
+export interface Out {
+	readonly text: string;
+	readonly prec: number;
+}
+
+export const atom = (text: string): Out => ({ text, prec: PREC.atom });
+
+/** The text of `e`, in parentheses when it binds looser than `min`. */
+export const wrap = (e: Out, min: number): string => (e.prec < min ? `(${e.text})` : e.text);
+
+/** The VBA operators and their precedence. */
+export const BINARY_PREC: Readonly<Record<string, number>> = {
+	'^': PREC.pow,
+	'*': PREC.mul,
+	'/': PREC.mul,
+	'\\': PREC.intDiv,
+	Mod: PREC.mod,
+	'+': PREC.add,
+	'-': PREC.add,
+	'&': PREC.concat,
+	'=': PREC.compare,
+	'<>': PREC.compare,
+	'<': PREC.compare,
+	'<=': PREC.compare,
+	'>': PREC.compare,
+	'>=': PREC.compare,
+	Like: PREC.compare,
+	Is: PREC.compare,
+	And: PREC.and,
+	Or: PREC.or,
+	Xor: PREC.xor,
+	Eqv: PREC.eqv,
+	Imp: PREC.imp,
+};
+
+/** `l op r`, left-associative as every VBA binary operator is. */
+export function binaryOut(op: string, l: Out, r: Out): Out {
+	const p = BINARY_PREC[op] ?? PREC.compare;
+	return { text: `${wrap(l, p)} ${op} ${wrap(r, p + 1)}`, prec: p };
+}
+
+/** `-x` and `Not x`. */
+export function unaryOut(op: '-' | 'Not', operand: Out): Out {
+	if (op === 'Not') return { text: `Not ${wrap(operand, PREC.compare)}`, prec: PREC.not };
+	const inner = wrap(operand, PREC.neg);
+	return { text: inner.startsWith('-') ? `- ${inner}` : `-${inner}`, prec: PREC.neg };
+}
+
+/** The VBA constants for control characters a string literal cannot hold. */
+const CONTROL: Readonly<Record<string, string>> = {
+	'\r\n': 'vbCrLf',
+	'\r': 'vbCr',
+	'\n': 'vbLf',
+	'\t': 'vbTab',
+	'\0': 'vbNullChar',
+};
+
+/** A string as a VBA expression: `"a""b"`, with control characters joined in (`"a" & vbLf`). */
+export function stringOut(value: string): Out {
+	const parts: string[] = [];
+	let text = '';
+	for (let i = 0; i < value.length; i++) {
+		const pair = value.slice(i, i + 2);
+		const ch = value[i] as string;
+		const named = CONTROL[pair] ?? CONTROL[ch];
+		const code = ch.charCodeAt(0);
+		if (named || code < 32) {
+			if (text) parts.push(`"${text}"`);
+			text = '';
+			parts.push(named ?? `Chr(${code})`);
+			if (CONTROL[pair]) i++;
+		} else text += ch === '"' ? '""' : ch;
+	}
+	if (text || parts.length === 0) parts.push(`"${text}"`);
+	return parts.length === 1
+		? atom(parts[0] as string)
+		: { text: parts.join(' & '), prec: PREC.concat };
+}
+
+/** A number literal as VBA writes it (`&HFF`, `1E+21`, `0.5`). */
+export function numberOut(value: number, raw: string | undefined): Out {
+	const text = raw?.replace(/_/g, '') ?? String(value);
+	let out: string;
+	// VBA reads `&H8000` to `&HFFFF` as negative Integers: a larger value takes the Long suffix
+	// `&`, and one past Long's range is written in decimal.
+	const radix = /^0[xX]/.test(text) ? 'H' : /^0[oO]/.test(text) ? 'O' : null;
+	if (radix && value >= 0x8000 && value <= 0x7fffffff)
+		out = `&${radix}${text.slice(2).toUpperCase()}&`;
+	else if (radix && value > 0x7fffffff) out = String(value);
+	else if (radix) out = `&${radix}${text.slice(2).toUpperCase()}`;
+	else if (/^0[bB]/.test(text) || !Number.isFinite(value)) out = String(value);
+	else if (/[eE]/.test(text)) out = text.toUpperCase().replace(/E(\d)/, 'E+$1');
+	else out = text.startsWith('.') ? `0${text}` : text;
+	return atom(out);
+}
+
+/** A date as a VBA date literal: `#1/2/2024#`, `#3/20/2024 6:00:00 PM#`, `#10:30:00 AM#`. */
+export function dateOut(parts: readonly number[]): Out {
+	const [y = 1899, m = 12, d = 30, h = 0, mi = 0, s = 0] = parts;
+	const date = `${m}/${d}/${y}`;
+	const hasTime = h !== 0 || mi !== 0 || s !== 0;
+	const time = `${h % 12 === 0 ? 12 : h % 12}:${String(mi).padStart(2, '0')}:${String(s).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+	// Day zero (12/30/1899) is how VBA holds a time alone: `#12:00:00 AM#` is midnight.
+	if (y === 1899 && m === 12 && d === 30) return atom(`#${time}#`);
+	return atom(hasTime ? `#${date} ${time}#` : `#${date}#`);
+}

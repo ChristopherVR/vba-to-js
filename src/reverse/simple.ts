@@ -1,0 +1,226 @@
+// Simple statements on the way back: assignments (`Let`, `Set`, the string statements `Mid`,
+// `LSet` and `RSet`, `ReDim` of a Variant), calls (with VBA's statement form `Foo a, b`), the
+// statement helpers (`Debug.Print`, `ReDim`, `Erase`, `RaiseEvent`, property setters) and
+// `return` (`Exit Sub`, or `F = x` in a Function).
+import type * as B from '@babel/types';
+import { vbaIdentifier } from '../bridge/names';
+import type { StatementWriter } from './statements';
+import { PREC, wrap } from './syntax';
+import { VARIANT } from './types';
+import { boundsText, isDefault } from './variables';
+
+/** Assignment-like helpers whose result is stored back into their first argument. */
+const STRING_STATEMENTS = new Set(['MidSet', 'LSet', 'RSet']);
+
+export class SimpleWriter {
+	constructor(private readonly st: StatementWriter) {}
+
+	private get x() {
+		return this.st.x;
+	}
+
+	private get ctx() {
+		return this.st.ctx;
+	}
+
+	expression(s: B.ExpressionStatement): void {
+		const e = s.expression;
+		const text = this.text(e, s);
+		if (text !== null) this.st.line(s, ...text);
+		else this.st.line(s);
+	}
+
+	/** The VBA lines of an expression statement; null writes nothing (the trailing pragma, if any). */
+	private text(e: B.Expression, s: B.Node): string[] | null {
+		switch (e.type) {
+			case 'AssignmentExpression':
+				return [this.assignment(e)];
+			case 'UpdateExpression': {
+				const target = this.x.text(e.argument);
+				return [`${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`];
+			}
+			case 'CallExpression':
+				return this.call(e);
+			default:
+				this.x.unsupported(s, `A ${e.type} is not a statement in VBA`);
+				return [`' (not converted: ${e.type})`];
+		}
+	}
+
+	private assignment(e: B.AssignmentExpression): string {
+		const target = e.left;
+		if (target.type !== 'Identifier' && target.type !== 'MemberExpression') {
+			return this.x.unsupported(e, 'Only a variable, element or property can be assigned in VBA')
+				.text;
+		}
+		const value = e.right;
+		const lhs = this.x.text(target);
+		if (e.operator !== '=') {
+			const op = e.operator.slice(0, -1);
+			const fake = {
+				type: 'BinaryExpression',
+				operator: op,
+				left: target,
+				right: value,
+				loc: e.loc,
+			} as B.BinaryExpression;
+			return `${lhs} = ${this.x.text(fake)}`;
+		}
+		if (value.type === 'CallExpression') {
+			const helper = this.x.calls.helperName(value.callee);
+			const args = value.arguments as B.Expression[];
+			if (helper && STRING_STATEMENTS.has(helper)) {
+				const v = args.at(-1) as B.Expression;
+				if (helper !== 'MidSet') return `${helper} ${lhs} = ${this.x.text(v)}`;
+				return `Mid(${lhs}, ${this.x.calls.args(args.slice(1, -1))}) = ${this.x.text(v)}`;
+			}
+			if (helper === 'hookEvents') return `Set ${lhs} = ${this.x.text(args[2] as B.Expression)}`;
+			if (helper === 'redimmed' || helper === 'newArray')
+				return `ReDim ${lhs}(${boundsText(this.x, args.slice(1))})`;
+		}
+		const set = this.x.isObject(target) || this.x.isObject(value);
+		return `${set ? 'Set ' : ''}${lhs} = ${this.x.text(value)}`;
+	}
+
+	private call(e: B.CallExpression): string[] | null {
+		const callee = e.callee;
+		const args = e.arguments as B.Expression[];
+		const helper = this.x.calls.helperName(callee);
+		switch (helper) {
+			case 'ReDim':
+			case 'ReDimPreserve':
+				return [
+					`ReDim ${helper === 'ReDim' ? '' : 'Preserve '}${this.x.text(args[0] as B.Expression)}(${boundsText(this.x, args.slice(1))})`,
+				];
+			case 'Erase':
+				return [`Erase ${this.x.calls.args(args)}`];
+			case 'notTranslated':
+				return [args[0]?.type === 'StringLiteral' ? args[0].value : "' (not translated)"];
+			case 'vbLetDefault':
+				return [
+					`${this.x.text(args[0] as B.Expression)} = ${this.x.text(args[1] as B.Expression)}`,
+				];
+			case null:
+				break;
+			default:
+				return [this.statementCall(this.x.text(callee as B.Expression), args)];
+		}
+		if (callee.type === 'Identifier') {
+			if (this.st.proc.subroutines.has(callee.name)) return [`GoSub ${callee.name}`];
+			const setter = /^(let|set)_(.+)$/.exec(callee.name);
+			if (setter && args.length >= 1) {
+				const from = this.ctx.imported.get(callee.name);
+				const name = from ? this.x.name(setter[2] as string) : (setter[2] as string);
+				const qualified =
+					from && !this.ctx.imported.has(setter[2] as string)
+						? this.qualify(from.module, setter[2] as string)
+						: name;
+				const index = this.x.calls.args(args.slice(0, -1));
+				return [
+					`${setter[1] === 'set' ? 'Set ' : ''}${qualified}${index ? `(${index})` : ''} = ${this.x.text(args.at(-1) as B.Expression)}`,
+				];
+			}
+		}
+		if (
+			callee.type === 'MemberExpression' &&
+			!callee.computed &&
+			callee.property.type === 'Identifier'
+		) {
+			const prop = callee.property.name;
+			const o = callee.object;
+			// `Debug.Print(a, Debug.Zone, b, Debug.Keep)`: `Debug.Print a, b;`.
+			if (o.type === 'Identifier' && this.x.calls.helperName(o) === 'Debug' && prop === 'Print')
+				return [this.print(args)];
+			if (o.type === 'Identifier' && this.x.calls.helperName(o) === 'Err' && prop === 'capture')
+				return null;
+			// `this.Changed.raise(x)`: `RaiseEvent Changed(x)`.
+			if (
+				prop === 'raise' &&
+				o.type === 'MemberExpression' &&
+				o.object.type === 'ThisExpression' &&
+				o.property.type === 'Identifier'
+			) {
+				const list = this.x.calls.args(args);
+				return [`RaiseEvent ${o.property.name}${list ? `(${list})` : ''}`];
+			}
+			const setter = /^(let|set)_(.+)$/.exec(prop);
+			if (setter && args.length >= 1) {
+				const owner = o.type === 'ThisExpression' ? '' : `${wrap(this.x.write(o), PREC.atom)}.`;
+				const index = this.x.calls.args(args.slice(0, -1));
+				const target = `${owner}${vbaIdentifier(setter[2] as string)}${index ? `(${index})` : ''}`;
+				return [
+					`${setter[1] === 'set' ? 'Set ' : ''}${target} = ${this.x.text(args.at(-1) as B.Expression)}`,
+				];
+			}
+		}
+		const target = wrap(this.x.write(callee as B.Expression), PREC.atom);
+		return [this.statementCall(target, args)];
+	}
+
+	/** A module variable of another module: `ModB.Counter` when this module has the name too. */
+	private qualify(module: string, name: string): string {
+		const clash =
+			this.ctx.globals.has(name.toLowerCase()) || this.ctx.info.functions.has(name.toLowerCase());
+		return clash ? `${module}.${name}` : name;
+	}
+
+	/** `Foo a, b`: a call as a statement, without parentheses. */
+	private statementCall(target: string, args: readonly B.Node[]): string {
+		const list = this.x.calls.args(args);
+		return list ? `${target} ${list}` : target;
+	}
+
+	/** `Debug.Print` items: `Debug.Zone` is `,`, `Debug.Keep` a final `;`, others `;`. */
+	private print(args: readonly B.Expression[]): string {
+		let text = '';
+		let pending = '';
+		for (const a of args) {
+			if (
+				a.type === 'MemberExpression' &&
+				a.object.type === 'Identifier' &&
+				this.x.calls.helperName(a.object) === 'Debug' &&
+				a.property.type === 'Identifier'
+			) {
+				pending = a.property.name === 'Zone' ? ',' : ';';
+				text += pending;
+				continue;
+			}
+			if (text !== '' && pending === '') text += ';';
+			text += `${text === '' ? '' : ' '}${this.x.text(a)}`;
+			pending = '';
+		}
+		return text === '' ? 'Debug.Print' : `Debug.Print ${text}`;
+	}
+
+	/** `return`: `Exit Sub`, or `F = x` and `Exit Function` (not where the procedure ends). */
+	returnStatement(s: B.ReturnStatement, tail: boolean): void {
+		const proc = this.st.proc;
+		const exit = `Exit ${proc.exitKeyword}`;
+		const arg = s.argument;
+		const atEnd = tail && this.st.atTopLevelEnd;
+		// `return 0` where a Function ends: the result's initial value, which VBA returns anyway.
+		if (arg && atEnd && proc.returnsValue && isDefault(arg, proc.resultType ?? VARIANT, this.x)) {
+			this.st.line(s);
+			return;
+		}
+		if (!arg || (arg.type === 'Identifier' && arg.name === proc.resultVar)) {
+			if (!(tail && this.st.atTopLevelEnd)) this.st.line(s, exit);
+			else this.st.line(s);
+			return;
+		}
+		if (!proc.returnsValue) {
+			this.x.unsupported(s, 'A Sub cannot return a value');
+			this.st.line(s, exit);
+			return;
+		}
+		// `return 0` before the end: VBA's `Exit Function` with the result still at its initial value.
+		if (!tail && proc.resultVar === null && isDefault(arg, proc.resultType ?? VARIANT, this.x)) {
+			this.st.line(s, exit);
+			return;
+		}
+		const set = this.x.isObject(arg) || !!proc.resultType?.object;
+		const assign = `${set ? 'Set ' : ''}${proc.name} = ${this.x.text(arg)}`;
+		if (tail) this.st.line(s, assign);
+		else this.st.line(s, assign, exit);
+	}
+}
