@@ -121,6 +121,8 @@ export class ProgramRegistry {
 		cls.add(name, 'get', (args, self) => {
 			const v = read(self);
 			if (args.length === 0) return v;
+			// `obj.Items(1)`: an element of an array field, or the default member of an object field.
+			if (v.vt === 9 && v.v) return v.v.get('', args.map(valueOf));
 			if (v.vt !== 8192) throw new VbaRuntimeError(450);
 			return v.v.get(args.map((x) => a.index(valueOf(x))));
 		}, [], true);

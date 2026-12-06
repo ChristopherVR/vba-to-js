@@ -47,7 +47,8 @@ export class ArgumentLowerer {
 		const names = this.L.exprs.names;
 		if (e.kind === 'Name' || e.kind === 'MemberAccess') {
 			const b = this.L.ctx.bound.binding(e);
-			const place = b ? names.place(b) : null;
+			const isNew = (b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.isNew;
+			const place = b && !isNew ? names.place(b) : null;
 			if (place) return place.ref();
 			if (b?.kind === 'udtField' && e.kind === 'MemberAccess') {
 				return rtCall('fieldRef', prop(names.object(e), 'v'), lit(b.field.name));
@@ -64,6 +65,8 @@ export class ArgumentLowerer {
 		if (e.kind === 'Name' || e.kind === 'MemberAccess') {
 			const b = this.L.ctx.bound.binding(e);
 			if (!b) return false;
+			// An `As New` variable is read (creating its object), not referenced.
+			if ((b.kind === 'variable' || b.kind === 'implicit') && b.symbol.isNew) return false;
 			return b.kind === 'udtField' || this.L.exprs.names.place(b) !== null;
 		}
 		return e.kind === 'CallOrIndex' && this.L.ctx.bound.invocation(e)?.kind === 'index';

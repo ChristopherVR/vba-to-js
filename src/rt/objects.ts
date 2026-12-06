@@ -41,6 +41,22 @@ export function sy<T>(x: MaybePromise<T>): T {
 	return x;
 }
 
+/** `obj.[_NewEnum]` on an enumerable host object (a Collection): an object that enumerates it. */
+function enumerator(source: VbaObject): Value {
+	const fail = (): never => {
+		throw new VbaRuntimeError(438);
+	};
+	const e: VbaObject = {
+		typeName: () => 'Unknown',
+		get: fail,
+		let: fail,
+		set: fail,
+		call: fail,
+		enumerate: () => (source.enumerate as () => Iterable<Value> | AsyncIterable<Value>)(),
+	};
+	return { vt: 9, v: e };
+}
+
 export class ObjectAccess {
 	/** `obj.name(args)` read as a value. */
 	readonly mget = (
@@ -68,6 +84,7 @@ export class ObjectAccess {
 	): MaybePromise<Value> {
 		const target = objectOf(o);
 		if (isLateTarget(target)) return target.invoke(kind, name, args, nm);
+		if (name.toLowerCase() === '_newenum' && target.enumerate) return enumerator(target);
 		const values = args.map((a) => (isRef(a) ? a.get() : a));
 		return kind === 'get' ? target.get(name, values, nm) : target.call(name, values, nm);
 	}

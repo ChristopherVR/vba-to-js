@@ -32,6 +32,11 @@ export class AssignmentLowerer {
 		const place = b ? this.L.exprs.names.place(b) : null;
 		if (place && (target.kind === 'Name' || target.kind === 'MemberAccess')) {
 			if (set) return [place.write(setValue as JsExpr), ...this.connect(b, place.read())];
+			if (place.type.kind === 'object') {
+				// `x = 5` on an object variable assigns the object's default member.
+				const obj = place.read();
+				return [exprStmt(this.L.settle(rtCall('mlet', obj, lit(''), array([]), this.letValue(rhs))))];
+			}
 			if (place.repr.kind === 'array') {
 				return [place.write(rtCall('assignArr', lit(place.repr.elemVt), this.letValue(rhs)))];
 			}
