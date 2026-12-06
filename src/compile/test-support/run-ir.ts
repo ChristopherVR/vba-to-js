@@ -7,7 +7,8 @@ import { JsEmitter } from '../emit/emitter';
 import { SandboxLoader } from '../load/sandbox';
 import { GUARD, RT } from '../lower/internal';
 import { LimitInstrumenter } from '../lower/limits';
-import { createFacade, RuntimeServices, type RuntimeOptions } from '../rt/runtime';
+import { createFacade } from '../rt/facade';
+import { RuntimeServices, type RuntimeOptions } from '../rt/runtime';
 
 export interface IrRun {
 	readonly source: string;

@@ -25,14 +25,16 @@ export class RunSlot implements WorkMeter {
 	constructor(
 		private readonly limits: VbaExecLimits,
 		private readonly cancel: CancelSources,
+		/** The clock the limits are read against (tests pass a fake one). */
+		private readonly now: () => number = Date.now,
 	) {
-		this.g = new LimitGuard(limits, cancel);
+		this.g = new LimitGuard(limits, cancel, now);
 	}
 
 	/** Starts a run: a fresh guard, armed now. */
 	begin(): LimitGuard {
 		this.g.close();
-		this.g = new LimitGuard(this.limits, this.cancel);
+		this.g = new LimitGuard(this.limits, this.cancel, this.now);
 		this.ln = -1;
 		this.q = new TerminationQueue<Terminable>();
 		this.computing = true;
@@ -50,6 +52,14 @@ export class RunSlot implements WorkMeter {
 	/** The runtime's work meter: big string and array operations charge the current run. */
 	charge(work: number): void {
 		this.g.charge(work);
+	}
+
+	/**
+	 * Called inside one long runtime operation (a RegExp search, a file copy): ends the run when it
+	 * is out of time or cancelled.
+	 */
+	poll(): void {
+		this.g.poll();
 	}
 
 	/**

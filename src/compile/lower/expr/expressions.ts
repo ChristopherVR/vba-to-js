@@ -48,7 +48,8 @@ export class ExpressionLowerer {
 			TypeOf: (e) => this.objects.typeOf(e),
 			New: (e) => this.objects.create(e),
 			AddressOf: unsupported,
-			FileNumber: unsupported,
+			// `#n` where a file number is expected: the number's simple value.
+			FileNumber: (e) => this.L.scalar(this.L.expr(e.expression)),
 			InvalidExpression: (e) => {
 				throw new LowerError('Invalid expression', e.span);
 			},
@@ -60,7 +61,7 @@ export class ExpressionLowerer {
 	}
 }
 
-/** A construct with no meaning outside Office (AddressOf, file numbers): error 445 when reached. */
+/** A construct with no meaning outside Office (AddressOf): error 445 when reached. */
 export function unsupported(): Lowered {
 	return {
 		expr: rtCall('raise', lit(445)),

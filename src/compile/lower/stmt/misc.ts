@@ -1,5 +1,5 @@
 // The remaining executable statements: Debug.Print, RaiseEvent, Error, ReDim, Erase, Mid/LSet/RSet,
-// Stop and End. File I/O and Name have no file system here, so they raise error 445 when reached.
+// Stop and End. The file statements (Print # among them) are in files.ts.
 import type {
 	EraseStatement,
 	ErrorStatement,
@@ -16,6 +16,7 @@ import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import type { StatementScope } from './context';
+import { outputParts } from './output';
 
 export class MiscLowerer {
 	constructor(private readonly scope: StatementScope) {}
@@ -25,17 +26,7 @@ export class MiscLowerer {
 	}
 
 	print(s: PrintStatement): JsStmt[] {
-		if (s.channel === 'file') return [exprStmt(rtCall('raise', lit(445)))];
-		const parts: JsExpr[] = [];
-		for (const item of s.items) {
-			if (item.form === 'spc')
-				parts.push(rtCall('pspc', item.value ? this.L.raw(item.value, 3) : lit(0)));
-			else if (item.form === 'tab') {
-				parts.push(rtCall('ptab', item.value ? this.L.raw(item.value, 3) : lit(undefined)));
-			} else if (item.value) parts.push(rtCall('pv', this.L.simpleValue(item.value)));
-			if (item.separator) parts.push(rtCall('psep', lit(item.separator === ';')));
-		}
-		return [exprStmt(rtCall('print', array(parts)))];
+		return [exprStmt(rtCall('print', array(outputParts(this.L, s.items))))];
 	}
 
 	raiseEvent(s: RaiseEventStatement): JsStmt[] {

@@ -4,5 +4,3 @@ export { instantiate, type BodyLoader, type RunOptions } from './instantiate';
 export type { PreparedProgram } from './prepared';
 // What a host of a standalone module builds its objects with, from the runtime the module carries.
 export * from '../../host/index';
-// What a host of a standalone module builds its objects with, from the runtime the module carries.
-export * from '../../host/index';

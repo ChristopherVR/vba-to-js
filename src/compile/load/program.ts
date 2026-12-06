@@ -1,25 +1,23 @@
 // `CompiledProgram`: the executor contract's `VbaProgram` over a loaded, compiled program. It
-// resolves procedure names, adapts arguments, starts each run on a fresh guard, serialises runs
-// (the contract's re-entry rule), and maps what generated code throws to a `VbaRunResult` with the
-// shared outcome mapping.
+// resolves procedure names and refuses procedures a compile error blocks; `RunScheduler` runs
+// them one at a time (the contract's re-entry rule), each on a fresh guard, and maps how each run
+// ended to a `VbaRunResult` with the shared outcome mapping.
 import {
 	completed,
 	compileFailure,
 	notRun,
-	outcomeOf,
 	type VbaProcedure,
 	type VbaProgram,
 	type VbaProgramDiagnostic,
 	type VbaRunResult,
-	type VbaStackFrame,
 } from 'vba-interpreter/exec';
-import { escape, VbaAbort, VbaRuntimeError, type Ref, type Value } from 'vba-interpreter/runtime';
+import { VbaRuntimeError, type Ref, type Value } from 'vba-interpreter/runtime';
 import type { LateArg } from '../rt/adapt';
 import type { RegisteredProc } from '../rt/registry';
 import type { RuntimeServices } from '../rt/runtime';
+import { RunScheduler, type ErrorLocator } from './scheduler';
 
-/** Where the statement running is, when generated code tracked it. */
-export type ErrorLocator = () => VbaStackFrame | undefined;
+export type { ErrorLocator } from './scheduler';
 
 /** Why a procedure cannot run: its module's (or a callee module's) first compile error. */
 export type BlockingError = (module: string, procedure: string) => VbaProgramDiagnostic | null;
@@ -40,18 +38,15 @@ interface Target {
 
 export class CompiledProgram implements VbaProgram {
 	readonly diagnostics: readonly VbaProgramDiagnostic[];
-	private disposed = false;
-	/** Runs in progress: more than one only when a host re-entered a computing run. */
-	private active = 0;
-	/** Settles when the run in progress ends; later runs queue on it. */
-	private idle: Promise<void> = Promise.resolve();
+	private readonly scheduler: RunScheduler;
 
 	constructor(private readonly parts: ProgramParts) {
 		this.diagnostics = parts.diagnostics;
+		this.scheduler = new RunScheduler(parts.services, parts.locate, parts.projectName);
 	}
 
 	get isRunning(): boolean {
-		return this.active > 0;
+		return this.scheduler.isRunning;
 	}
 
 	procedures(): VbaProcedure[] {
@@ -59,11 +54,11 @@ export class CompiledProgram implements VbaProgram {
 	}
 
 	run(name: string, args: readonly Value[] = []): Promise<VbaRunResult> {
-		return this.execute(() => ({ proc: this.find(name), args }));
+		return this.start(() => ({ proc: this.find(name), args }));
 	}
 
 	fireEvent(objectName: string, event: string, args: readonly Ref[]): Promise<VbaRunResult> {
-		return this.execute(() => {
+		return this.start(() => {
 			const registry = this.parts.services.registry;
 			const doc = registry.documents.get(objectName.toLowerCase());
 			if (!doc) return undefined;
@@ -76,14 +71,12 @@ export class CompiledProgram implements VbaProgram {
 		});
 	}
 
-	async reset(): Promise<void> {
-		while (this.active > 0) await this.idle;
-		this.parts.services.registry.reset();
+	reset(): Promise<void> {
+		return this.scheduler.reset();
 	}
 
 	dispose(): void {
-		this.disposed = true;
-		this.parts.services.registry.reset();
+		this.scheduler.dispose();
 	}
 
 	private find(name: string): RegisteredProc {
@@ -107,61 +100,19 @@ export class CompiledProgram implements VbaProgram {
 		return matches[0] as RegisteredProc;
 	}
 
-	/**
-	 * Runs `target`: inside the run in progress when a host calls back while it computes, after it
-	 * when that run is waiting on its host, else as a run of its own.
-	 */
-	private async execute(target: () => Target | undefined): Promise<VbaRunResult> {
-		if (this.disposed) return notRun(51, 'The program has been disposed');
-		if (this.active > 0 && this.parts.services.guard.computing) return this.invoke(target, true);
-		while (this.active > 0) await this.idle;
-		let done: () => void = () => undefined;
-		this.idle = new Promise((resolve) => {
-			done = resolve;
-		});
-		try {
-			return await this.invoke(target, false);
-		} finally {
-			done();
-		}
-	}
-
-	private async invoke(target: () => Target | undefined, nested: boolean): Promise<VbaRunResult> {
-		const slot = this.parts.services.guard;
+	/** Resolves the target, refuses it when a compile error blocks it, else schedules its run. */
+	private start(target: () => Target | undefined): Promise<VbaRunResult> {
 		let t: Target | undefined;
 		try {
 			t = target();
 		} catch (e) {
 			if (!(e instanceof VbaRuntimeError)) throw e;
-			return notRun(e.number, e.description);
+			return Promise.resolve(notRun(e.number, e.description));
 		}
-		if (!t) return completed(undefined, 0);
+		if (!t) return Promise.resolve(completed(undefined, 0));
 		const blocked = this.parts.blocking(t.proc.module, t.proc.name);
-		if (blocked) return compileFailure(blocked);
-		this.active++;
-		try {
-			if (!nested) slot.begin();
-			const started = t.proc.late(t.args, t.proc.self);
-			const value = started instanceof Promise ? await slot.park(started) : started;
-			// The host holds what it receives: it never terminates behind the host's back.
-			if (t.proc.sig.returns && value) escape(value);
-			if (!nested) await this.parts.services.life.drain();
-			return completed(t.proc.sig.returns ? value : undefined, slot.g.executed);
-		} catch (e) {
-			return this.failure(e);
-		} finally {
-			this.active--;
-			if (!nested) slot.end();
-		}
-	}
-
-	private failure(e: unknown): VbaRunResult {
-		if (e instanceof VbaAbort && e.reason === 'end') this.parts.services.registry.reset();
-		const at = this.parts.locate();
-		return outcomeOf(e, {
-			steps: this.parts.services.guard.g.executed,
-			projectName: this.parts.projectName,
-			stack: at ? [at] : [],
-		});
+		if (blocked) return Promise.resolve(compileFailure(blocked));
+		const { proc, args } = t;
+		return this.scheduler.run(() => proc.late(args, proc.self), proc.sig.returns !== null);
 	}
 }

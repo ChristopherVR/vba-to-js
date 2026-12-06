@@ -18,6 +18,7 @@ import { decodeSig, type ProcSig } from '../abi/signature';
 import { isRef, type Adapter, type LateArg, type LateProc, type NativeProc } from './adapt';
 import { isP } from './promise';
 import { ClassInstance, CompiledClass, type ClassMember } from './classes';
+import type { RunEntry } from './entry';
 import type { Lifetimes } from './lifetime';
 
 export type MemberKind = keyof Omit<ClassMember, 'params'>;
@@ -45,6 +46,8 @@ export class ProgramRegistry {
 		private readonly adapter: Adapter,
 		documentObjects: Readonly<Record<string, VbaObject>>,
 		private readonly life: Lifetimes,
+		/** How a host's call into an instance gets a run. */
+		private readonly entry: RunEntry,
 	) {
 		// Own entries only, keyed case-insensitively: a module named `constructor` or `Sheet1` finds
 		// its host object (or none), never one inherited from Object.prototype.
@@ -81,6 +84,7 @@ export class ProgramRegistry {
 			...(newEnum ? { newEnum } : {}),
 			implementsList,
 			life: this.life,
+			entry: this.entry,
 		});
 		this.classes.set(name.toLowerCase(), cls);
 		return cls;

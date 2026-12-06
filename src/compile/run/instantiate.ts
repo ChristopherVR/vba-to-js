@@ -12,7 +12,8 @@ import {
 } from 'vba-interpreter/exec';
 import { toVbaError } from 'vba-interpreter/runtime';
 import { CompiledProgram } from '../load/program';
-import { createFacade, RuntimeServices } from '../rt/runtime';
+import { createFacade } from '../rt/facade';
+import { RuntimeServices } from '../rt/runtime';
 import { procedureKey, type PreparedProgram } from './prepared';
 
 /** How a compiled program runs: the executor options that are not the source. */

@@ -8,6 +8,7 @@
 import { splitInterfaceMember } from '../abi/interface-member';
 import {
 	counted,
+	EMPTY,
 	EventHub,
 	placeArgs,
 	VbaRuntimeError,
@@ -20,6 +21,7 @@ import {
 	type VObj,
 } from 'vba-interpreter/runtime';
 import { isRef, LATE_TARGET, type LateArg, type LateProc, type LateTarget } from './adapt';
+import type { RunEntry } from './entry';
 import { releaseFields, type Lifetimes, type Terminable } from './lifetime';
 import { isP } from './promise';
 
@@ -46,6 +48,8 @@ export interface ClassOptions {
 	readonly implementsList?: readonly string[];
 	/** Reference counting, when some class of the program has a Class_Terminate. */
 	readonly life?: Lifetimes;
+	/** How a host's call into an instance gets a run (joins the run in progress, or a callback). */
+	readonly entry?: RunEntry;
 }
 
 export class CompiledClass {
@@ -128,7 +132,7 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 	}
 
 	get(name: string, args: readonly Value[], named?: NamedArgs): MaybePromise<Value> {
-		return this.invoke('get', name, args, named);
+		return this.external(() => this.invoke('get', name, args, named), EMPTY);
 	}
 
 	/**
@@ -153,21 +157,25 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 	}
 
 	let(name: string, args: readonly Value[], value: Value): MaybePromise<void> {
-		const m = this.cls.lookup(name);
-		if (!m) return this.fallback().let(name, args, value);
-		if (!m.let) throw new VbaRuntimeError(m.get ? 451 : 438);
-		return done(m.let([...args, value], this));
+		return this.external(() => {
+			const m = this.cls.lookup(name);
+			if (!m) return this.fallback().let(name, args, value);
+			if (!m.let) throw new VbaRuntimeError(m.get ? 451 : 438);
+			return done(m.let([...args, value], this));
+		}, undefined);
 	}
 
 	set(name: string, args: readonly Value[], value: VObj): MaybePromise<void> {
-		const m = this.cls.lookup(name);
-		if (!m) return this.fallback().set(name, args, value);
-		if (!m.set) throw new VbaRuntimeError(m.get || m.let ? 383 : 438);
-		return done(m.set([...args, value], this));
+		return this.external(() => {
+			const m = this.cls.lookup(name);
+			if (!m) return this.fallback().set(name, args, value);
+			if (!m.set) throw new VbaRuntimeError(m.get || m.let ? 383 : 438);
+			return done(m.set([...args, value], this));
+		}, undefined);
 	}
 
 	call(name: string, args: readonly Value[], named?: NamedArgs): MaybePromise<Value> {
-		return this.invoke('call', name, args, named);
+		return this.external(() => this.invoke('call', name, args, named), EMPTY);
 	}
 
 	enumerate(): Iterable<Value> | AsyncIterable<Value> {
@@ -216,6 +224,15 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		if (!t) return done();
 		const r = t([], this);
 		return isP(r) ? r.then(done) : done();
+	}
+
+	/**
+	 * A call through the host object protocol: inside the run in progress when it computes (a
+	 * runtime operation, the host calling back), else a callback with a run of its own.
+	 */
+	private external<T>(work: () => MaybePromise<T>, halted: T): MaybePromise<T> {
+		const entry = this.cls.options.entry;
+		return entry ? entry.enter(work, halted) : work();
 	}
 
 	private fallback(): VbaObject {

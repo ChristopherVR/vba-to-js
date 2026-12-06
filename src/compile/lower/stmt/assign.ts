@@ -147,7 +147,8 @@ export class AssignmentLowerer {
 				const { values } = this.L.calls.args.late(target.args);
 				if (b?.kind === 'dynamic') return [this.dynamic(b, values, value)];
 				const v = this.L.value(target.target);
-				return [exprStmt(this.L.settle(rtCall('idxLet', v, values, value, rt('ix'))))];
+				const store = set ? 'idxSet' : 'idxLet';
+				return [exprStmt(this.L.settle(rtCall(store, v, values, value, rt('ix'))))];
 			}
 			default:
 				throw new LowerError('This call cannot be assigned to', target.span);

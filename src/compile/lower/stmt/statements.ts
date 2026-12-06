@@ -3,13 +3,14 @@
 // marker) or writes control flow to the sink itself. To add a statement, add its entry here and
 // a method in the class it belongs to (see docs/architecture.md).
 import type { Statement } from 'vba-interpreter/lang';
-import { exprStmt, lit, rtCall } from '../../ir/build';
+import { exprStmt, rtCall } from '../../ir/build';
 import type { JsStmt } from '../../ir/nodes';
 import { locate, LowerError } from '../errors';
 import type { Lowering } from '../lowering';
 import { AssignmentLowerer } from './assign';
 import { endStatement, lineStmt, type StatementScope } from './context';
 import { ControlLowerer } from './control';
+import { FileLowerer } from './files';
 import { JumpLowerer } from './jumps';
 import { LoopLowerer } from './loops';
 import { MiscLowerer } from './misc';
@@ -40,7 +41,6 @@ const NO_LINE = new Set<Statement['kind']>([
 	'AttributeStatement',
 ]);
 
-const raise445 = (): JsStmt[] => [exprStmt(rtCall('raise', lit(445)))];
 const nothing = (): JsStmt[] => [];
 
 export class StatementLowerer implements StatementScope {
@@ -56,6 +56,7 @@ export class StatementLowerer implements StatementScope {
 		const loops = new LoopLowerer(this);
 		const jumps = new JumpLowerer(this);
 		const misc = new MiscLowerer(this);
+		const files = new FileLowerer(this);
 		this.table = {
 			Assignment: (s) => this.assignments.lower(s),
 			Call: (s) => [exprStmt(L.calls.statement(s, s.callee, s.args))],
@@ -83,19 +84,19 @@ export class StatementLowerer implements StatementScope {
 			LSet: (s) => misc.lset(s),
 			RSet: (s) => misc.lset(s),
 			Error: (s) => misc.error(s),
-			Print: (s) => misc.print(s),
-			Name: raise445,
-			Open: raise445,
-			Close: raise445,
-			Input: raise445,
-			LineInput: raise445,
-			Write: raise445,
-			Get: raise445,
-			Put: raise445,
-			Seek: raise445,
-			Lock: raise445,
-			Unlock: raise445,
-			Width: raise445,
+			Print: (s) => (s.channel === 'file' ? files.print(s) : misc.print(s)),
+			Name: (s) => files.name(s),
+			Open: (s) => files.open(s),
+			Close: (s) => files.close(s),
+			Input: (s) => files.input(s),
+			LineInput: (s) => files.lineInput(s),
+			Write: (s) => files.write(s),
+			Get: (s) => files.get(s),
+			Put: (s) => files.put(s),
+			Seek: (s) => files.seek(s),
+			Lock: (s) => files.lock(s),
+			Unlock: (s) => files.lock(s),
+			Width: (s) => files.width(s),
 			// Declarations take effect at procedure entry (locals are initialised in the prologue).
 			VariableDeclaration: nothing,
 			ConstDeclaration: nothing,

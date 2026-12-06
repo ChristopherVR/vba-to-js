@@ -116,7 +116,8 @@ export class ObjectAccess {
 	): MaybePromise<void> => {
 		if (value.vt !== 9) throw new VbaRuntimeError(424);
 		const target = objectOf(o);
-		if (!isLateTarget(target)) escape(value);
+		// A store that counts its references (a Dictionary) holds the object counted.
+		if (!isLateTarget(target) && !isCountingStore(target)) escape(value);
 		return target.set(name, args, value as VObj);
 	};
 
@@ -149,6 +150,26 @@ export class ObjectAccess {
 			const target = objectOf(v);
 			if (!isLateTarget(target)) escape(value);
 			return target.let('', args, value);
+		}
+		throw new VbaRuntimeError(13);
+	};
+
+	/**
+	 * `Set v(args) = value` for a Variant: an array element store, or the default member's Set (a
+	 * Dictionary's `Item`). A store that counts its references holds the object counted.
+	 */
+	readonly idxSet = (
+		v: Value,
+		args: readonly Value[],
+		value: Value,
+		ix: (a: Value) => number,
+	): MaybePromise<void> => {
+		if (value.vt !== 9) throw new VbaRuntimeError(424);
+		if (v.vt === 8192) return this.idxLet(v, args, value, ix);
+		if (v.vt === 9) {
+			const target = objectOf(v);
+			if (!isLateTarget(target) && !isCountingStore(target)) escape(value);
+			return target.set('', args, value as VObj);
 		}
 		throw new VbaRuntimeError(13);
 	};

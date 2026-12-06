@@ -91,13 +91,13 @@ export class Lifetimes {
 	readonly gcErr = (e: unknown, depth: number, since: number): MaybePromise<void> =>
 		isTrappable(e) ? this.gc(depth, since) : undefined;
 
-	/** Everything still queued when a run ends. */
-	async drain(): Promise<void> {
-		for (let rounds = 0; this.slot.q.size > 0; rounds++) {
+	/** Everything still queued when a run ends (synchronous unless a Class_Terminate waits). */
+	drain(rounds = 0): MaybePromise<void> {
+		for (; this.slot.q.size > 0 && rounds <= 1_000_000; rounds++) {
 			const r = this.gc(0, 0);
-			if (isP(r)) await this.slot.park(r);
-			if (rounds > 1_000_000) break;
+			if (isP(r)) return this.slot.park(r).then(() => this.drain(rounds + 1));
 		}
+		return undefined;
 	}
 }
 

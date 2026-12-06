@@ -1,6 +1,7 @@
 // Whole-program facts lowering needs beyond the semantic layer's per-procedure facts:
 // - which procedures must be `async` (they can reach a host call, an asynchronous library
-//   function, an event, a late-bound interface call or a class whose Class_Initialize is async);
+//   function, an event, a late-bound interface call, a file statement that may wait on the
+//   platform or a class whose Class_Initialize is async);
 // - which ByRef parameters can travel by value (never written in the callee, and the callee
 //   cannot reach shared state that could alias the argument);
 // - which class modules are implemented by others (calls through them stay late-bound);
@@ -26,6 +27,15 @@ export function holdsObjects(t: StaticType): boolean {
 
 type AnyNode = Parameters<typeof forEachChild>[0];
 
+/**
+ * File statements that may wait on the platform: they open, close or rename (`Name` is also the
+ * kind of a name expression; the statement is the node with an `oldPath`).
+ */
+const waitsOnPlatform = (node: AnyNode): boolean =>
+	node.kind === 'Open' || node.kind === 'Close' || (node.kind === 'Name' && 'oldPath' in node);
+/** File statements that store into their variables (the binder records no write for them). */
+const FILLING_FILE_STATEMENTS = new Set<string>(['Input', 'LineInput', 'Get']);
+
 interface ProcScan {
 	/** Touches a module, Static or instance variable that some code writes. */
 	sharedState: boolean;
@@ -35,6 +45,10 @@ interface ProcScan {
 	interfaceCall: boolean;
 	/** Reads, stores or creates something that can hold an object. */
 	touchesObjects: boolean;
+	/** Has a file statement that may wait on the platform. */
+	waitsOnFiles: boolean;
+	/** Has a file statement that stores into variables (Input #, Line Input #, Get). */
+	fillsFromFiles: boolean;
 }
 
 export class ProgramAnalysis {
@@ -67,6 +81,8 @@ export class ProgramAnalysis {
 			creates: new Set(),
 			sharedState: false,
 			interfaceCall: false,
+			waitsOnFiles: false,
+			fillsFromFiles: false,
 			touchesObjects:
 				p.module.kind === 'class' ||
 				p.params.some((q) => holdsObjects(q.type)) ||
@@ -85,6 +101,8 @@ export class ProgramAnalysis {
 	}
 
 	private visit(node: AnyNode, out: ProcScan): void {
+		if (waitsOnPlatform(node)) out.waitsOnFiles = true;
+		if (FILLING_FILE_STATEMENTS.has(node.kind)) out.fillsFromFiles = true;
 		if (node.kind === 'New') {
 			const t = this.bound.typeOf(node as never);
 			const cls = t.kind === 'object' && t.classModule ? this.bound.module(t.classModule) : null;
@@ -155,6 +173,7 @@ export class ProgramAnalysis {
 				f.dynamic ||
 				f.raisesEvents ||
 				scan.interfaceCall ||
+				scan.waitsOnFiles ||
 				f.implicitCalls ||
 				[...f.library].some((e) => e.async)
 			) {
@@ -202,6 +221,7 @@ export class ProgramAnalysis {
 				scan.creates.size === 0 &&
 				!scan.sharedState &&
 				!f.implicitCalls &&
+				!scan.fillsFromFiles &&
 				p.statics.length === 0 &&
 				!p.params.some((q) => q.passing === 'ByRef' && q.usage.written);
 			if (!leaf) continue;

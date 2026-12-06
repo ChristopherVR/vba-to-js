@@ -10,6 +10,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { isRef, type LateProc } from './adapt';
 import type { ClassInstance } from './classes';
+import type { RunEntry } from './entry';
 import { isP } from './promise';
 
 /** `RaiseEvent Name(args)` from inside a class instance. */
@@ -20,6 +21,9 @@ export function raiseEvent(self: ClassInstance, name: string, args: readonly Ref
 /** The connection of one `WithEvents` variable: re-pointed on every `Set`. */
 export class EventSlot {
 	private disconnect: (() => void) | undefined;
+
+	/** `entry` gives a handler fired by a host outside a run a run of its own. */
+	constructor(private readonly entry: RunEntry) {}
 
 	/**
 	 * Connects `obj`'s events to `handlers` (lower-case event name -> handler), dropping the
@@ -35,8 +39,10 @@ export class EventSlot {
 			fire: (_source, event, args): MaybePromise<void> => {
 				const handler = handlers.get(event.toLowerCase());
 				if (!handler) return undefined;
-				const r = handler(args.filter(isRef), self);
-				return isP(r) ? r.then(() => undefined) : undefined;
+				return this.entry.enter(() => {
+					const r = handler(args.filter(isRef), self);
+					return isP(r) ? r.then(() => undefined) : undefined;
+				}, undefined);
 			},
 		};
 		this.disconnect = target.connect(sink);
