@@ -28,7 +28,9 @@ export class Lowering {
 
 	/** Lowers an expression read for its value. */
 	expr(e: Expression): Lowered {
-		return this.exprs.lower(e);
+		const l = this.exprs.lower(e);
+		// Read for its value here, it cannot reach a default member (the binder's fact).
+		return l.simple || this.ctx.bound.mayCallDefault(e) ? l : { ...l, simple: true };
 	}
 
 	/** An expression as a runtime Value. */
@@ -49,7 +51,8 @@ export class Lowering {
 	/**
 	 * An operand read for its simple value: an object, or a Variant that may hold one, gives its
 	 * default member, which a host may answer asynchronously (settled here). Operators,
-	 * conditions, Print and stores use it; `Is`, `Set`, TypeName and arguments do not.
+	 * conditions, Print and stores use it; `Is`, `Set`, TypeName and arguments do not. Operands the
+	 * binder knows cannot call a default member (`mayCallDefault`) are marked `simple` by `expr`.
 	 */
 	scalar(l: Lowered): Lowered {
 		if (l.repr.kind !== 'value' || l.simple) return l;

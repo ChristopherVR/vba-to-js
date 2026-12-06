@@ -5,7 +5,7 @@
 //   cannot reach shared state that could alias the argument);
 // - which class modules are implemented by others (calls through them stay late-bound).
 // Every fact is a fixpoint over `facts.callees`, so the cost is linear in calls times rounds.
-import { forEachChild } from 'vba-interpreter/lang';
+import { forEachChild, type AssignmentStatement } from 'vba-interpreter/lang';
 import type {
 	BoundModule,
 	BoundProcedure,
@@ -16,20 +16,16 @@ import type {
 
 type AnyNode = Parameters<typeof forEachChild>[0];
 
-/** Expression kinds that read a stored or computed value (literals and operators derive theirs). */
-const VALUE_SOURCES: ReadonlySet<string> = new Set(['Name', 'MemberAccess', 'CallOrIndex']);
-
 interface ProcScan {
 	/** Touches a module, Static or instance variable that some code writes. */
 	sharedState: boolean;
 	/** Class modules this procedure instantiates (`New C`, `As New C` variables it touches). */
 	readonly creates: Set<BoundModule>;
 	/**
-	 * Reads a value that may be an object (a Variant or Object-typed name, member, element or call
-	 * result): its default member may be evaluated implicitly, and a host may answer that
-	 * asynchronously. Conservative until the semantic layer reports implicit default-member use.
+	 * Lets a value to an object-typed target (`o = 3`): the object's default member Let, which a
+	 * host may answer asynchronously. Not yet in the binder's `implicitCalls` (reported).
 	 */
-	mayHoldObject: boolean;
+	defaultLet: boolean;
 	/** Calls a member of a class that other classes implement. */
 	interfaceCall: boolean;
 }
@@ -52,8 +48,8 @@ export class ProgramAnalysis {
 		const out: ProcScan = {
 			creates: new Set(),
 			sharedState: false,
-			mayHoldObject: false,
 			interfaceCall: false,
+			defaultLet: false,
 		};
 		const stack: AnyNode[] = [...p.declaration.body];
 		while (stack.length > 0) {
@@ -71,17 +67,11 @@ export class ProgramAnalysis {
 			if (cls) out.creates.add(cls);
 			return;
 		}
-		if (VALUE_SOURCES.has(node.kind) && !out.mayHoldObject) {
-			const t = this.bound.typeOf(node as never);
-			const inv = this.bound.invocation(node as never);
-			const b = this.bound.binding(node as never);
-			// A library function's own name (the callee of `Len(s)`) is not a value read.
-			const simple =
-				(inv?.kind === 'library' && !inv.entry.mayReturnObject) ||
-				(b?.kind === 'libraryFunction' && !b.entry.mayReturnObject) ||
-				b?.kind === 'libraryConstant' ||
-				b?.kind === 'libraryObject';
-			if (!simple && (t.kind === 'variant' || t.kind === 'object')) out.mayHoldObject = true;
+		if (node.kind === 'Assignment') {
+			const a = node as AssignmentStatement;
+			if (a.assignment === 'Let' && this.bound.typeOf(a.target).kind === 'object') {
+				out.defaultLet = true;
+			}
 		}
 		const b = this.bound.binding(node as never);
 		if (!b) return;
@@ -111,7 +101,8 @@ export class ProgramAnalysis {
 				f.dynamic ||
 				f.raisesEvents ||
 				scan.interfaceCall ||
-				scan.mayHoldObject ||
+				f.implicitCalls ||
+				scan.defaultLet ||
 				[...f.library].some((e) => e.async)
 			) {
 				this.asyncProcs.add(p);
@@ -138,8 +129,8 @@ export class ProgramAnalysis {
 
 	/**
 	 * ByRef parameters that can travel by value: only in a leaf procedure (no callees, no late or
-	 * dynamic access, no events, no `New`, no Static locals, no value that may be an object, whose
-	 * implicit default member could run code) that writes none of its ByRef
+	 * dynamic access, no events, no `New`, no Static locals, no implicit default-member call, which
+	 * could run code) that writes none of its ByRef
 	 * parameters and touches no module or instance variable written anywhere. Then nothing can
 	 * write the caller's variable while the procedure runs, so a copy reads the same. This does not
 	 * use `facts.writesShared`, which misses writes through late calls, RaiseEvent arguments,
@@ -156,7 +147,8 @@ export class ProgramAnalysis {
 				!f.raisesEvents &&
 				scan.creates.size === 0 &&
 				!scan.sharedState &&
-				!scan.mayHoldObject &&
+				!f.implicitCalls &&
+				!scan.defaultLet &&
 				p.statics.length === 0 &&
 				!p.params.some((q) => q.passing === 'ByRef' && q.usage.written);
 			if (!leaf) continue;
