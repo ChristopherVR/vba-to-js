@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The two jobs over one front end: vba-interpreter parses and binds the VBA, then the compiler
-// turns it into audited JavaScript that runs at once, and the translator into TypeScript to
-// read and keep. Plain HTML, so it reflows on a phone and follows the colour scheme.
+// The two jobs over one front end: the VBA is parsed and checked once, then the translator turns
+// it into TypeScript to read and keep, and the compiler into audited JavaScript that runs at
+// once. Plain HTML, so it reflows on a phone and follows the colour scheme.
 import { withBase } from 'vitepress';
 
 defineProps<{ translatorReady?: boolean }>();
@@ -16,32 +16,12 @@ defineProps<{ translatorReady?: boolean }>();
 			</div>
 			<div class="flow-arrow" aria-hidden="true" />
 			<div class="flow-box">
-				<strong>Parse and bind</strong>
-				<span>Names, types and compile errors, from vba-interpreter</span>
-				<a href="https://christophervr.github.io/vba-interpreter/guide/semantic"
-					><code>vba-interpreter/semantic</code></a
-				>
+				<strong>Read and check</strong>
+				<span>Names, types and compile errors</span>
+				<span class="flow-source">Same parser and VBA rules as vba-interpreter</span>
 			</div>
 		</div>
 		<div class="flow-lanes">
-			<section class="flow-lane">
-				<h4>Compile: run it</h4>
-				<ol>
-					<li class="flow-box">
-						<strong>Lower and emit</strong>
-						<span>Plain JavaScript functions with step, time and depth checks</span>
-					</li>
-					<li class="flow-box">
-						<strong>Audit and load</strong>
-						<span>Parsed again and checked; sees only the runtime object <code>$</code></span>
-					</li>
-					<li class="flow-box flow-run">
-						<strong>Run</strong>
-						<span>A <code>VbaProgram</code>, against your objects, inside its limits</span>
-						<a :href="withBase('/guide/getting-started')"><code>compileProgram</code></a>
-					</li>
-				</ol>
-			</section>
 			<section class="flow-lane">
 				<h4>Translate: read and keep it</h4>
 				<ol>
@@ -49,9 +29,9 @@ defineProps<{ translatorReady?: boolean }>();
 						<strong>TypeScript</strong>
 						<span>Readable code that keeps the VBA names and types</span>
 					</li>
-					<li class="flow-box">
-						<strong>Helpers</strong>
-						<span>VBA's library and semantics, imported from a small module</span>
+					<li class="flow-box flow-out">
+						<strong>Plain TypeScript, no package</strong>
+						<span>The few helpers it uses (Format, Err, arrays) can be written into the file</span>
 						<a :href="withBase('/api/helpers/')"><code>vba-to-js/helpers</code></a>
 					</li>
 					<li class="flow-box">
@@ -62,6 +42,24 @@ defineProps<{ translatorReady?: boolean }>();
 				<p v-if="!translatorReady" class="flow-note">
 					The translator is being built: today the helpers are published.
 				</p>
+			</section>
+			<section class="flow-lane">
+				<h4>Compile: run it</h4>
+				<ol>
+					<li class="flow-box">
+						<strong>Lower and emit</strong>
+						<span>Plain JavaScript functions with step, time and depth checks</span>
+					</li>
+					<li class="flow-box">
+						<strong>Audit and load</strong>
+						<span>Parsed again and checked; sees only its runtime object <code>$</code></span>
+					</li>
+					<li class="flow-box flow-out">
+						<strong>Run</strong>
+						<span>Against your objects, inside its limits</span>
+						<a :href="withBase('/guide/getting-started')"><code>compileProgram</code></a>
+					</li>
+				</ol>
 			</section>
 		</div>
 	</figure>
@@ -104,9 +102,14 @@ defineProps<{ translatorReady?: boolean }>();
 	border-color: var(--vj-green);
 	border-width: 1.5px;
 }
-.flow-run {
+.flow-out {
 	border-color: var(--vj-accent);
 	border-width: 1.5px;
+}
+.flow-box .flow-source {
+	color: var(--vj-ink-3);
+	font-size: 12.5px;
+	font-style: italic;
 }
 .flow-arrow {
 	position: relative;

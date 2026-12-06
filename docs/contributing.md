@@ -21,9 +21,21 @@ bun run test:package    # pack, install the tarball in a clean folder, run a mac
 bun run bench           # VBA_INTERP=<path to vba-interpreter's src/interp/index.ts> to compare
 ```
 
-The conformance suite reads the corpus from a vba-interpreter checkout (by default
-`../vba-to-js-deps/vba-interpreter`, or `VBA_INTERPRETER_DIR`), since the corpus is not in the
-interpreter's package; without one it is skipped.
+## Development setup
+
+vba-to-js uses vba-interpreter's parser and VBA rules, and its conformance corpus (VBA cases with
+output captured from real Excel). The package depends on the released vba-interpreter from npm.
+
+- The conformance suite reads the corpus from a vba-interpreter checkout (by default
+  `../vba-to-js-deps/vba-interpreter`, or `VBA_INTERPRETER_DIR`), since the corpus is not in the
+  interpreter's package; without one it is skipped.
+- To work against an unreleased vba-interpreter change, link a checkout in its place (this
+  changes no tracked file; `bun install --force` goes back to the registry package):
+
+```sh
+git clone https://github.com/ChristopherVR/vba-interpreter.git ../vba-to-js-deps/vba-interpreter
+node scripts/link-interpreter.mjs --build
+```
 
 ## The documentation site
 

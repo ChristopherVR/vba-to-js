@@ -6,7 +6,7 @@ description: Why generated code cannot reach your globals, how runs are bounded,
 # Sandbox and limits
 
 A compiler that evaluates code must make sure the code it evaluates is the code it meant to
-write. vba-to-js does that twice, then bounds every run the way vba-interpreter does.
+write. vba-to-js does that twice, then bounds every run.
 
 ## Two independent checks
 
@@ -32,9 +32,8 @@ hand-written attempts never reach evaluation.
 
 ## Limits and cancellation
 
-Each run gets a fresh limit guard from vba-interpreter's executor contract, the same one the
-interpreter uses, with the same defaults (`DEFAULT_EXEC_LIMITS`): steps, wall-clock time, call
-depth, string length, array size and collection size.
+Each run gets a fresh limit guard with defaults for steps, wall-clock time, call depth, string
+length, array size and collection size; `limits` overrides any of them.
 
 <<< @/examples/limits.ts
 
@@ -44,8 +43,8 @@ depth, string length, array size and collection size.
   never trappable: `On Error Resume Next` cannot keep a runaway macro alive.
 - Recursion past `maxCallDepth` raises VBA's error 28, which a macro can trap, as in VBA.
 - Steps are counted at procedure entries and loop back-edges, so the same macro counts fewer
-  steps compiled than interpreted (the interpreter counts statements). Set `maxSteps` with that
-  in mind, or bound runs by `maxMillis`.
+  steps than there are statements. Set `maxSteps` with that in mind, or bound runs by
+  `maxMillis`.
 - The clock, `signal` and `isCancelled` are read at those same checks, at least every few
   milliseconds.
 
@@ -62,8 +61,7 @@ but two things still argue for a Worker when the macros come from documents you 
 
 The program needs nothing but the runtime and your host objects, so the whole thing (compiler,
 loader and host model) can live in the Worker and talk to the page with plain messages. The
-[playground](../playground) works this way, and vba-interpreter's guide has a
-[complete Worker protocol](https://christophervr.github.io/vba-interpreter/guide/security#running-in-a-worker)
-that works unchanged with `compileProgram`.
+[playground](../playground) works this way: the page sends the module text, the Worker compiles
+and runs it and posts back what it printed, and Stop terminates the Worker.
 
 Next: [what is supported](./compatibility).

@@ -5,27 +5,26 @@ description: The VBA the compiler runs, how that is checked against Excel, and w
 
 # What is supported
 
-The compiler supports the VBA that vba-interpreter supports: it uses vba-interpreter's parser,
-binder and runtime library, and adds only the translation of statements and expressions to
-JavaScript. Standard, class and document modules, user-defined types, `With`, `For Each`,
+The compiler reads VBA with the same parser and VBA rules as vba-interpreter, so the two support
+the same language. Standard, class and document modules, user-defined types, `With`, `For Each`,
 `Select Case`, `GoTo` and `GoSub`, `On Error` with `Resume`, events with `WithEvents` and
 `RaiseEvent`, `Implements`, `Static` variables, optional and ParamArray arguments, ByRef
 arguments of every kind, and `Class_Terminate` on the last reference all compile.
 
 ## Checked against Excel
 
-vba-interpreter keeps a conformance corpus: macros whose output was captured from real Excel
-through its documented automation, with the expected output, result and final error of each.
-The compiler runs every case of that corpus in its test suite. The cases it fails are listed
-here, generated from the suite's list (which may only shrink):
+A conformance corpus holds macros whose output was captured from real Excel through its
+documented automation, with the expected output, result and final error of each. The compiler
+runs every case in its test suite. The cases it fails are listed here, generated from the
+suite's list (which may only shrink):
 
 <!--@include: ../_generated/known-failures.md-->
 
-See vba-interpreter's
-[conformance page](https://christophervr.github.io/vba-interpreter/guide/conformance) for the
-corpus itself and how the expected values are captured.
+The corpus and how its expected values are captured are described on the
+[conformance page](https://christophervr.github.io/vba-interpreter/guide/conformance) of
+vba-interpreter, which shares it.
 
-These samples print the same with both executors (the documentation tests check it):
+These samples print the same compiled and interpreted (the documentation tests check it):
 
 <div class="pair">
 

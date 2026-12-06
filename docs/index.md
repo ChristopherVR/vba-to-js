@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 title: Compile and translate VBA
-description: vba-to-js compiles VBA modules to sandboxed JavaScript on the vba-interpreter runtime, and translates VBA to readable TypeScript.
+description: vba-to-js translates VBA to readable TypeScript and compiles VBA macros to fast, sandboxed JavaScript.
 ---
 
 <HomePage />

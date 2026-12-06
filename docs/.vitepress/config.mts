@@ -47,7 +47,6 @@ const guide: DefaultTheme.SidebarItem[] = [
 		items: [
 			{ text: 'What it is', link: '/guide/introduction' },
 			{ text: 'Compile and run a macro', link: '/guide/getting-started' },
-			{ text: 'Interpreter or compiler?', link: '/guide/choosing' },
 			{ text: 'Try it in the browser', link: '/playground' },
 		],
 	},
@@ -57,6 +56,7 @@ const guide: DefaultTheme.SidebarItem[] = [
 			{ text: 'Running compiled programs', link: '/guide/running' },
 			{ text: 'The generated code', link: '/guide/generated-code' },
 			{ text: 'Sandbox and limits', link: '/guide/sandbox' },
+			{ text: 'Compiled or interpreted?', link: '/guide/choosing' },
 			{ text: 'What is supported', link: '/guide/compatibility' },
 		],
 	},
@@ -80,7 +80,7 @@ const aliases = entries.map((e) => ({
 export default defineConfig({
 	title: 'vba-to-js',
 	description:
-		'Compile VBA to sandboxed JavaScript that runs fast on the vba-interpreter runtime, and translate VBA to readable TypeScript.',
+		'Translate VBA to readable TypeScript, and compile VBA macros to fast, sandboxed JavaScript.',
 	base: '/vba-to-js/',
 	cleanUrls: true,
 	lastUpdated: true,
@@ -121,7 +121,6 @@ export default defineConfig({
 			{ text: 'Playground', link: '/playground' },
 			{ text: 'API', link: '/api/', activeMatch: '/api/' },
 			{ text: 'Releases', link: '/releases/' },
-			{ text: 'vba-interpreter', link: 'https://christophervr.github.io/vba-interpreter/' },
 		],
 		// One sidebar per subpath: a single sidebar of every symbol would be rendered into each
 		// API page.

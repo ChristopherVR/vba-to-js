@@ -1,9 +1,9 @@
 ---
-title: Interpreter or compiler?
-description: What vba-interpreter and vba-to-js are each better at, with measured figures.
+title: Compiled or interpreted?
+description: When compiling a macro pays off compared with interpreting it, with measured figures.
 ---
 
-# Interpreter or compiler?
+# Compiled or interpreted?
 
 vba-interpreter and vba-to-js run the same VBA with the same results, behind the same
 `VbaProgram` contract. The difference is where the time goes: the interpreter starts at once and
@@ -20,15 +20,15 @@ The benchmark in the repository (`bench/`) runs the same macros through both. Wa
 five after a first run), in milliseconds, measured on 2026-12-06 with Bun 1.4.2 on Windows; your
 figures will differ, the proportions much less:
 
-| Macro                                   | Compiled | Interpreted | Ratio |
-| --------------------------------------- | -------: | ----------: | ----: |
-| Recursive `fib(24)`                     |      0.9 |        93.8 | ~100x |
-| Bubble sort of 1,500 Variants           |     79.2 |       454.8 |  5.7x |
-| Nested loops over a 300 x 300 array     |     13.0 |        46.4 |  3.6x |
-| String concatenation loop (100k)        |     18.5 |        56.1 |  3.0x |
-| Creating 100k objects                   |     32.5 |        78.4 |  2.4x |
-| Host member calls, synchronous (100k)   |     14.1 |        20.8 |  1.5x |
-| Host member calls, async host (100k)    |     64.9 |       106.5 |  1.6x |
+| Macro                                 | Compiled | Interpreted | Ratio |
+| ------------------------------------- | -------: | ----------: | ----: |
+| Recursive `fib(24)`                   |      0.9 |        93.8 | ~100x |
+| Bubble sort of 1,500 Variants         |     79.2 |       454.8 |  5.7x |
+| Nested loops over a 300 x 300 array   |     13.0 |        46.4 |  3.6x |
+| String concatenation loop (100k)      |     18.5 |        56.1 |  3.0x |
+| Creating 100k objects                 |     32.5 |        78.4 |  2.4x |
+| Host member calls, synchronous (100k) |     14.1 |        20.8 |  1.5x |
+| Host member calls, async host (100k)  |     64.9 |       106.5 |  1.6x |
 
 Compiling those modules took 1 to 16 ms each. Run `VBA_INTERP=<path to vba-interpreter's
 src/interp/index.ts> bun run bench` to measure on your machine, or compare both on your own code
@@ -58,14 +58,14 @@ event loop per call.
 
 ## Which one to use
 
-| You want to...                                        | Use                                                    |
-| ----------------------------------------------------- | ------------------------------------------------------ |
-| Run a macro once, or many small macros, as they arrive | The interpreter: nothing to generate, smallest start.  |
-| Run the same program many times, or heavy loops        | The compiler.                                          |
-| Show users what their macro does as code              | The compiler's `compileToSource`.                      |
-| Keep the code as maintainable TypeScript              | The translator (being built; see [What it is](./introduction#the-translator-keep-it-as-typescript)). |
-| Step through a macro, or inspect its tree at run time | The interpreter.                                       |
-| The smallest dependency                               | The interpreter: the compiler needs it plus a JavaScript parser for the audit. |
+| You want to...                                         | Use                                                                                                  |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Run a macro once, or many small macros, as they arrive | The interpreter: nothing to generate, smallest start.                                                |
+| Run the same program many times, or heavy loops        | The compiler.                                                                                        |
+| Show users what their macro does as code               | The compiler's `compileToSource`.                                                                    |
+| Keep the code as maintainable TypeScript               | The translator (being built; see [What it is](./introduction#the-translator-keep-it-as-typescript)). |
+| Step through a macro, or inspect its tree at run time  | The interpreter.                                                                                     |
+| The smallest dependency                                | The interpreter: the compiler needs it plus a JavaScript parser for the audit.                       |
 
 Because both implement the same contract, you can also decide per document: interpret first,
 and compile the programs that turn out to run often.

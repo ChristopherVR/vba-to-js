@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The playground: the visitor's module is compiled in a Worker, the generated JavaScript is shown
-// next to it, and Run executes the macro with the compiler and then with the interpreter, so the
-// output and the timings can be compared. The engine (playground/engine.ts) is tested on every
+// next to it, and Run and compare executes the macro compiled and then, as a benchmark,
+// interpreted, so the output and the timings can be compared. The engine (playground/engine.ts) is tested on every
 // sample; this component only shows what the Worker reports. The code lives in the link's hash.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { PlaygroundClient } from '../playground/client';
@@ -150,7 +150,7 @@ const lanes = computed(() =>
 	(
 		[
 			['compiled', 'Compiled', 'vba-to-js'],
-			['interpreted', 'Interpreted', 'vba-interpreter'],
+			['interpreted', 'Interpreted (comparison)', 'vba-interpreter'],
 		] as const
 	).map(([key, title, library]) => ({ key, title, library, outcome: results.value[key] })),
 );
@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
 				</select>
 			</label>
 			<button class="pg-run" type="button" :disabled="!!running || !macro" @click="run">
-				Run both
+				Run and compare
 			</button>
 			<button type="button" :disabled="!running" @click="stop">Stop</button>
 			<span class="pg-spacer" />
@@ -286,17 +286,18 @@ onBeforeUnmount(() => {
 						class="pg-immediate"
 					><span v-for="(line, i) in lane.outcome.printed" :key="i" class="pg-line">{{ line }}</span><span v-if="!lane.outcome.printed.length" class="pg-empty">Nothing printed.</span></pre>
 				</template>
-				<p v-else class="pg-state pg-empty">Press Run both.</p>
+				<p v-else class="pg-state pg-empty">Press Run and compare.</p>
 			</section>
 		</div>
 		<p v-if="verdict" class="pg-verdict">{{ verdict }}</p>
 
 		<p class="pg-note">
-			Each run gets at most {{ limitsText }}. <b>Prepare</b> is parsing and binding, plus generating
-			and loading the JavaScript for the compiler; the two count steps differently (the compiler at
-			procedure entries and loop back-edges). First runs include the JavaScript engine warming up:
-			run again for steadier figures. MsgBox prints its prompt and answers OK, so both runs see the
-			same answers. Nothing leaves your browser.
+			The interpreted run is a comparison: the same macro run by vba-interpreter, which shares the
+			compiler's parser and VBA rules. Each run gets at most {{ limitsText }}. <b>Prepare</b> is
+			parsing and binding, plus generating and loading the JavaScript for the compiler; the two
+			count steps differently (the compiler at procedure entries and loop back-edges). First runs
+			include the JavaScript engine warming up: run again for steadier figures. MsgBox prints its
+			prompt and answers OK, so both runs see the same answers. Nothing leaves your browser.
 		</p>
 	</div>
 </template>

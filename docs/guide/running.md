@@ -5,29 +5,30 @@ description: Give a compiled program your objects, run macros, read results and 
 
 # Running compiled programs
 
-A compiled program is a `VbaProgram`, the contract vba-interpreter defines for every executor.
-This page shows the parts you use most: your objects, results and errors. The contract itself is
-documented in the
-[vba-interpreter guide](https://christophervr.github.io/vba-interpreter/guide/running).
+A compiled program is a `VbaProgram`: list its procedures, `run` one, `fireEvent` an event
+procedure, read its `diagnostics`, `dispose` it. This page shows the parts you use most: your
+objects, results and errors.
 
 ## Options
 
-`compileProgram(options)` accepts every option of `createInterpreter`, plus one of its own:
+`compileProgram(options)` accepts:
 
-| Option                                      | What it does                                                                                                                                             |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `modules`                                   | The module texts: `standard`, `class` and `document` modules, by name.                                                                                   |
+| Option                                       | What it does                                                                                                                                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `modules`                                    | The module texts: `standard`, `class` and `document` modules, by name.                                                                                 |
 | `globals`, `globalObject`, `documentObjects` | Your objects: names the code can use directly, an object whose members are global (as Excel's `Application`), and the objects behind document modules. |
-| `session`                                   | `Debug.Print`, `MsgBox` and `InputBox`, the locale, the clock and `Environ`.                                                                              |
-| `limits`, `signal`, `isCancelled`           | The bounds of each run, and two ways to cancel one ([Sandbox and limits](./sandbox)).                                                                     |
-| `lineInfo`                                  | Compiler only: track the line of each statement so errors report where they happened (default `true`, see [The generated code](./generated-code#line-tracking)). |
+| `session`                                    | `Debug.Print`, `MsgBox` and `InputBox`, the locale, the clock and `Environ`.                                                                           |
+| `limits`, `signal`, `isCancelled`            | The bounds of each run, and two ways to cancel one ([Sandbox and limits](./sandbox)).                                                                  |
+| `lineInfo`                                   | Track the line of each statement so errors report where they happened (default `true`, see [The generated code](./generated-code#line-tracking)).      |
 
 ## Your objects
 
-Host objects are written with vba-interpreter's runtime (`hostClass`, or the `VbaObject`
-protocol directly), and the compiled program calls them exactly as the interpreter does. This
-example uses the small spreadsheet built in vba-interpreter's
-[host objects guide](https://christophervr.github.io/vba-interpreter/guide/host-objects#a-worked-example-a-small-spreadsheet):
+Host objects implement the `VbaObject` protocol, usually through `hostClass`: a name, members
+with getters, setters and methods, an optional default member and an enumerator for
+`For Each`. They come from the shared runtime, `vba-interpreter/runtime` (add `vba-interpreter`
+to your dependencies to import it), so the same objects also work with the interpreter. This
+example uses a small spreadsheet
+([how it is written](https://christophervr.github.io/vba-interpreter/guide/host-objects#a-worked-example-a-small-spreadsheet)):
 
 <<< @/examples/host-objects.ts
 
@@ -35,7 +36,7 @@ example uses the small spreadsheet built in vba-interpreter's
 
 A host member may return a Promise (to ask a server, or show a real dialog). Compiled code only
 awaits where a procedure can reach such a call, so purely numeric procedures stay synchronous
-and fast; see [Interpreter or compiler?](./choosing#host-calls-and-async).
+and fast; see [Compiled or interpreted?](./choosing#host-calls-and-async).
 
 ## Results and errors
 

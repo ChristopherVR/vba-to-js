@@ -1,6 +1,6 @@
 ---
 title: Playground
-description: Compile VBA to JavaScript in the browser, see the generated code, and time it against the interpreter.
+description: Compile VBA to JavaScript in the browser, see the generated code, run it and compare it with interpreting the same macro.
 outline: false
 aside: false
 editLink: false
@@ -8,8 +8,8 @@ editLink: false
 
 # Playground
 
-Type VBA (or pick an example) and watch the compiler's JavaScript appear beside it. **Run both**
-runs the macro twice in your browser, inside a Web Worker: compiled by vba-to-js, then
+Type VBA (or pick an example) and watch the compiler's JavaScript appear beside it. **Run and
+compare** runs the macro in your browser, inside a Web Worker: compiled, then, as a benchmark,
 interpreted by vba-interpreter, so you can compare the output and the time each took.
 
 <ClientOnly>
@@ -19,9 +19,9 @@ interpreted by vba-interpreter, so you can compare the output and the time each 
 ## What is going on
 
 - The page sends your module to a Worker, which compiles it with `compileToSource` and colours
-  the VBA with vba-interpreter's own highlighter. Problems are listed under the editor.
-- **Run both** creates a fresh program with `compileProgram` and runs the macro, then does the
-  same with `createInterpreter`. Both get the same options, the same limits and the same answers
+  the VBA. Problems are listed under the editor.
+- **Run and compare** creates a fresh program with `compileProgram` and runs the macro, then,
+  for the comparison, does the same with vba-interpreter's `createInterpreter`. Both get the same options, the same limits and the same answers
   to `MsgBox` and `InputBox`.
 - **Stop** terminates the Worker. That always works, even for a synchronous loop the page could
   not otherwise interrupt (see [Sandbox and limits](./guide/sandbox#run-untrusted-code-in-a-worker)).

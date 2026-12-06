@@ -1,2 +1,1 @@
 completed ["Fib(25) = 75025 "]
-completed {"vt":3,"v":832040}

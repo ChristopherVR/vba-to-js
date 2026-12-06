@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The home page: the two jobs, shown with a real module next to the JavaScript the compiler
-// generates for it today (both from a tested example, built at site build time), then how it
-// fits with vba-interpreter and where to go next.
+// generates for it today (both from a tested example, built at site build time), then how the
+// pieces fit and where to go next.
 import { withBase } from 'vitepress';
 import { data as hero } from '../hero.data';
 import { shareHash } from '../playground/share';
@@ -13,33 +13,33 @@ const tryHero = withBase(`/playground${shareHash(hero.source, 'Main')}`);
 
 const jobs = [
 	{
-		title: 'Compile: run VBA fast',
-		text: 'compileProgram turns modules into JavaScript functions that call the vba-interpreter runtime, audits the code and loads it in a sandbox. You get the same VbaProgram the interpreter returns, so a host swaps one for the other, and tight loops run several times faster.',
-		points: [
-			'Same results as the interpreter: the conformance corpus passes on both',
-			'Step, time and call-depth checks compiled into the code',
-			'Generated code reaches nothing but the runtime object',
-		],
-		link: '/guide/getting-started',
-		more: 'Compile and run a macro',
-	},
-	{
 		title: 'Translate: keep it as TypeScript',
-		text: 'The translator turns VBA into TypeScript a person can read, review and maintain, keeping the VBA names and types, with a small helpers module for VBA’s library and semantics. The reverse direction takes it back to VBA.',
+		text: 'The translator turns VBA into TypeScript a person can read, review and maintain, keeping the VBA names and types. The output is plain TypeScript: it can carry the few helpers it uses, so it runs in any JavaScript engine with no package. The reverse direction takes it back to VBA.',
 		points: [
 			'Readable output, not a runtime trace',
-			'vba-to-js/helpers: Len, Format, Err, Collection and the rest',
+			'Helpers for Len, Format, Err, Collection and the rest',
 			'Round trips checked on the parsed program',
 		],
 		link: '/api/helpers/',
-		more: 'The helpers (published)',
+		more: 'The helpers (published; the translator is being built)',
+	},
+	{
+		title: 'Compile: run VBA fast',
+		text: 'compileProgram turns modules into JavaScript functions, audits the code and loads it in a sandbox, then runs macros against your own objects. Loops and recursion run several times faster than interpreting the same macro.',
+		points: [
+			'Behaves like VBA: a conformance corpus captured from Excel passes',
+			'Step, time and call-depth checks compiled into the code',
+			'Generated code reaches nothing but its runtime object',
+		],
+		link: '/guide/getting-started',
+		more: 'Compile and run a macro',
 	},
 ];
 
 const path = [
 	{
 		title: 'What it is',
-		text: 'The two jobs and how they relate to vba-interpreter.',
+		text: 'The two jobs, and what each is for.',
 		link: '/guide/introduction',
 	},
 	{
@@ -48,14 +48,14 @@ const path = [
 		link: '/guide/getting-started',
 	},
 	{
-		title: 'Interpreter or compiler?',
-		text: 'What each one is better at, measured.',
-		link: '/guide/choosing',
-	},
-	{
 		title: 'Sandbox and limits',
 		text: 'Why generated code cannot escape, and how runs are bounded.',
 		link: '/guide/sandbox',
+	},
+	{
+		title: 'Compiled or interpreted?',
+		text: 'When compiling pays off, measured.',
+		link: '/guide/choosing',
 	},
 ];
 </script>
@@ -66,9 +66,9 @@ const path = [
 			<div class="home-intro">
 				<h1>VBA in, JavaScript out</h1>
 				<p class="home-lead">
-					vba-to-js compiles Visual Basic for Applications modules to sandboxed JavaScript that runs
-					on the vba-interpreter runtime, fast, against your own objects. It also translates VBA to
-					TypeScript you can read and keep.
+					vba-to-js translates Visual Basic for Applications to readable TypeScript you can keep,
+					and back again, and compiles VBA macros to fast, sandboxed JavaScript that runs against
+					your own objects. Translated code is plain TypeScript with no runtime dependency.
 				</p>
 				<div class="home-actions">
 					<a class="home-button primary" :href="withBase('/guide/getting-started')"
@@ -76,7 +76,7 @@ const path = [
 					>
 					<a class="home-button" :href="tryHero">Try it in the browser</a>
 				</div>
-				<p class="home-install"><code>npm install vba-to-js vba-interpreter</code></p>
+				<p class="home-install"><code>npm install vba-to-js</code></p>
 			</div>
 			<div class="home-window">
 				<figure class="cw" aria-label="A VBA function and the JavaScript the compiler generates">
@@ -120,9 +120,10 @@ const path = [
 		<section class="home-fit" aria-labelledby="fit-title">
 			<h2 id="fit-title">How it fits together</h2>
 			<p>
-				vba-to-js never parses VBA itself: vba-interpreter reads and checks the code, and its
-				runtime does the arithmetic, the string functions and the error handling. That is why
-				compiled code behaves like interpreted code.
+				One front end reads and checks the VBA; the translator and the compiler both start from that
+				checked program. It is built on the same parser and VBA rules as
+				<a href="https://christophervr.github.io/vba-interpreter/">vba-interpreter</a>, so both
+				behave alike.
 			</p>
 			<PipelineDiagram />
 		</section>
@@ -137,12 +138,11 @@ const path = [
 			</ol>
 			<p class="home-status">
 				<template v-if="status.knownFailures.length === 0">
-					The compiler passes every case of the vba-interpreter conformance corpus, captured from
-					real Excel.
+					The compiler passes every case of the conformance corpus, captured from real Excel.
 				</template>
 				<template v-else>
-					The compiler fails {{ status.knownFailures.length }} cases of the vba-interpreter
-					conformance corpus.
+					The compiler fails {{ status.knownFailures.length }} cases of the conformance corpus,
+					captured from real Excel.
 				</template>
 				<a :href="withBase('/guide/compatibility')">What is supported</a>
 			</p>

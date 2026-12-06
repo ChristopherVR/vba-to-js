@@ -1,4 +1,3 @@
-import { vLng } from 'vba-interpreter/runtime';
 import { compileProgram } from 'vba-to-js';
 
 const output: string[] = [];
@@ -24,7 +23,4 @@ const program = compileProgram({
 
 const result = await program.run('Main');
 console.log(result.status, output);
-// A Function's result comes back as a runtime Value.
-const fib = await program.run('Fib', [vLng(30)]);
-console.log(fib.status, fib.value);
 program.dispose();
