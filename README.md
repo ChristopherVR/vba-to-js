@@ -1,13 +1,170 @@
 # vba-to-js
 
-Compiles VBA modules to JavaScript that runs on the `vba-interpreter` runtime. It is the second
-executor behind the shared executor contract (`vba-interpreter/exec`): `compileProgram(options)`
-returns a `VbaProgram` exactly like the interpreter's `createInterpreter`, so a host can swap them.
-`compileToSource(options)` returns the generated JavaScript (for a "view generated code" feature
-or to run VBA logic outside Office).
+Turns VBA into JavaScript, two ways:
+
+- **Translate**: VBA modules to readable TypeScript, as if a person had written it (names,
+  comments and structure kept, declared VBA types as TypeScript types), and that TypeScript back
+  to VBA. Use it to move macros out of Office, to review them, or to edit them in TypeScript and
+  take them back.
+- **Compile**: VBA modules to fast JavaScript that runs them, in-process or as one module you
+  write out and run anywhere. It is not meant to be read: it is the engine for running macros.
+
+The output is plain JavaScript or TypeScript with no runtime dependency: a translated project
+comes with `vba-helpers.js`, the few VBA semantics it uses that JavaScript lacks, and a compiled
+module carries the runtime it needs. Either runs in any ES2022 engine (Node, Deno, Bun, a browser
+or a Worker) with nothing installed.
+
+```bash
+npx vba-to-js translate macros/ --out ts/       # one .ts per module, plus vba-helpers.js
+npx vba-to-js reverse ts/ --out vba/            # back to .bas and .cls
+npx vba-to-js compile macros/ --out build/      # build/program.js, standalone
+```
+
+## Translate: VBA to TypeScript and back
+
+<table>
+<tr><th>VBA</th><th>TypeScript</th></tr>
+<tr><td>
+
+```vb
+' ByRef parameters the procedure
+' writes arrive as Ref<T>.
+Public Sub Swap(a As Long, b As Long)
+    Dim t As Long
+    t = a
+    a = b
+    b = t
+End Sub
+
+Public Function Twice(n As Long) As Long
+    Twice = n * 2
+End Function
+```
+
+</td><td>
 
 ```ts
-import { compileProgram } from 'vba-to-js';
+// ByRef parameters the procedure
+// writes arrive as Ref<T>.
+export function Swap(a: Ref<Long>, b: Ref<Long>) {
+	let t: Long = 0;
+	t = a.value;
+	a.value = b.value;
+	b.value = t;
+}
+
+export function Twice(n: Long): Long {
+	return n * 2;
+}
+```
+
+</td></tr>
+<tr><td>
+
+```vb
+' Counter.cls
+Private mCount As Long
+
+Private Sub Class_Initialize()
+    mCount = 1
+End Sub
+
+Public Property Get Count() As Long
+    Count = mCount
+End Property
+
+Public Property Let Count(ByVal v As Long)
+    mCount = v
+End Property
+```
+
+</td><td>
+
+```ts
+export class Counter {
+	private mCount: Long = 0;
+
+	constructor() {
+		this.mCount = 1;
+	}
+
+	get Count(): Long {
+		return this.mCount;
+	}
+
+	set Count(v: Long) {
+		this.mCount = v;
+	}
+}
+```
+
+</td></tr>
+<tr><td>
+
+```vb
+Public Function SafeDivide(ByVal a As Double, _
+        ByVal b As Double) As Double
+    On Error GoTo Failed
+    SafeDivide = a / b
+    Exit Function
+Failed:
+    Debug.Print "error"; Err.Number
+End Function
+```
+
+</td><td>
+
+```ts
+export function SafeDivide(a: Double, b: Double): Double {
+	let result: Double = 0;
+	// @vba On Error GoTo Failed
+	try {
+		result = vbDiv(a, b);
+	} catch (e) {
+		Err.capture(e);
+		Debug.Print('error', Err.Number);
+		Err.Clear();
+	}
+	return result;
+}
+```
+
+</td></tr>
+</table>
+
+`Long`, `Double` and the other numeric types are aliases of `number`; `Ref<T>` is a cell for a
+ByRef parameter the procedure writes; `vbDiv` is VBA's `/` (division by zero raises error 11);
+`Err` and `Debug` behave as in VBA. Host objects (`Range`, `Worksheets`, `ActiveDocument`) are
+reached through a `host` object you supply. Every construct either translates or is reported
+with its VBA line and column; nothing is dropped silently. `// @vba` comments keep what
+TypeScript has no place for (`Option Explicit`, labels), so the way back is faithful.
+
+```ts
+import { translateModules } from 'vba-to-js/translate';
+import { reverseModules } from 'vba-to-js/reverse';
+
+const { modules, support, diagnostics } = translateModules([
+	{ name: 'Module1', kind: 'standard', source: vbaText },
+]);
+// modules: [{ fileName: 'Module1.ts', code, map, diagnostics }]
+// support: vba-helpers.js and vba-helpers.d.ts, to write next to them
+
+const back = reverseModules(modules.map((m) => ({ fileName: m.fileName, source: m.code })));
+// back.modules: [{ fileName: 'Module1.bas', code, diagnostics }]
+```
+
+With `helpers: 'import'`, translated modules import `vba-to-js/helpers` instead of a
+`vba-helpers.js` of their own, for projects that would rather share one copy.
+
+`reverse` also reads hand-written TypeScript in a documented subset (functions, typed variables,
+loops, `if` and `switch`, classes with accessors, `Ref<T>`, the helpers). See
+[docs/translation.md](docs/translation.md) for the type mapping, the shapes control flow and
+error handling take, what does not translate and why, and how close the round trip comes.
+
+## Compile: run VBA
+
+```ts
+import { compileProgram } from 'vba-to-js/compile';
 
 const program = compileProgram({
 	modules: [
@@ -19,41 +176,48 @@ const program = compileProgram({
 const result = await program.run('Hello'); // { status: 'completed', ok: true, ... }
 ```
 
+`compileToModule(options)` writes the same program as one ES module that exports
+`createProgram(options)` and imports nothing. Host objects are built with `hostClass` from
+`vba-to-js/host` (or, for a written-out module, from the module itself, which exports the same
+names):
+
+```ts
+import { hostClass, toStr, vStr } from 'vba-to-js/host';
+
+const sheet = hostClass<Map<string, string>>({
+	name: 'Worksheet',
+	members: {
+		Cell: {
+			get: (cells, [a]) => vStr(cells.get(toStr(a)) ?? ''),
+			let: (cells, [a], v) => void cells.set(toStr(a), toStr(v)),
+		},
+	},
+});
+compileProgram({ modules, globals: { Sheet1: sheet(new Map()) } });
+```
+
 Generated code is audited and evaluated in one place only, with nothing but the runtime object in
 scope, and carries step, time and call-depth checks. It still runs in the host's realm: a host
-that runs untrusted documents should run the program in a Worker (see the sandbox section of the
-architecture notes).
+that runs untrusted documents should run the program in a Worker (see
+[docs/architecture.md](docs/architecture.md)).
 
-See [docs/architecture.md](docs/architecture.md) for the layers and the pipeline.
+## Entry points
 
-## Dependency on vba-interpreter
+| Import                | For                                                                           |
+| --------------------- | ----------------------------------------------------------------------------- |
+| `vba-to-js/translate` | `translateModules`, `translateModule`: VBA to TypeScript                      |
+| `vba-to-js/reverse`   | `reverseModules`, `reverseModule`: TypeScript to VBA                          |
+| `vba-to-js/compile`   | `compileProgram`, `compileToModule`, `compileToSource`: run VBA               |
+| `vba-to-js/host`      | `hostClass`, value functions and the program and result types, for hosts      |
+| `vba-to-js/helpers`   | The helpers translated code imports, when translated with `helpers: 'import'` |
+| `vba-to-js`           | Everything but the helpers                                                    |
 
-`vba-interpreter` supplies the parser (`/lang`), the semantic model (`/semantic`), the runtime
-(`/runtime`) and the executor contract (`/exec`). This package never imports the interpreter
-itself. A host passes host objects built with the same `vba-interpreter/runtime`.
+The `vba-to-js` command (`translate`, `reverse`, `compile`; `vba-to-js help` for the options) is
+installed with the package.
 
-It depends on `vba-interpreter@^0.1.1` from npm. To work against an unreleased interpreter
-change, link a local checkout in its place (this changes no tracked file; `bun install --force`
-goes back to the registry package):
-
-```bash
-git clone https://github.com/ChristopherVR/vba-interpreter.git ../vba-to-js-deps/vba-interpreter
-node scripts/link-interpreter.mjs --build   # builds the checkout, installs it, restores package.json
-```
-
-The conformance suite reads the corpus (cases captured from real Excel) from that checkout, since
-the corpus is not in the interpreter's package; without a checkout it is skipped.
-
-## Commands
-
-```bash
-bun install
-bun run typecheck
-bun run test
-bun run build
-bun run test:package   # pack, install in a clean folder, run a macro
-bun run bench
-```
+vba-to-js is built on the same parser and VBA rules as
+[vba-interpreter](https://github.com/ChristopherVR/vba-interpreter), so both behave alike.
+Working on this repository: see [AGENTS.md](AGENTS.md).
 
 ## License
 

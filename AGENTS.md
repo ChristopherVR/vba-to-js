@@ -4,10 +4,19 @@ Guidance for coding agents working in this repository. `CLAUDE.md` only imports 
 
 ## What this package is
 
-`vba-to-js` compiles VBA source to JavaScript that calls the `vba-interpreter` runtime and the
-same host objects, and runs it in a sandbox. It implements the executor contract
-(`vba-interpreter/exec`) as `compileProgram`. Read [docs/architecture.md](docs/architecture.md)
-before changing anything: it lists the layers, the main classes and where to add a statement.
+`vba-to-js` has two back ends over one front end (vba-interpreter's parser and binder):
+
+- the **compiler** (`src/compile`): VBA to fast, sandboxed JavaScript that runs on the VBA
+  runtime, implementing the executor contract (`vba-interpreter/exec`) as `compileProgram`, or
+  written out as one standalone module (`compileToModule`);
+- the **translator** (`src/translate`, `src/reverse`): VBA to readable TypeScript and back, with
+  `src/helpers` the small library translated code uses.
+
+Users never install or import vba-interpreter: it is bundled into standalone output at build time
+(`scripts/build-standalone.mjs`), and the host API is re-exported from `vba-to-js/host`. Read
+[docs/architecture.md](docs/architecture.md) before changing anything: it lists the layers, the
+main classes and where to add a statement; [docs/translation.md](docs/translation.md) covers the
+translator.
 
 ## Rules
 
@@ -15,8 +24,10 @@ before changing anything: it lists the layers, the main classes and where to add
   observable output of real Office through its documented COM automation. Never disassemble,
   decompile, debug or hook Office or VBE binaries, never decode p-code, never copy code from other
   VBA implementations or name them.
-- Layers depend one way only (`src/layers.test.ts` enforces it). In the compiler (`src/compile/`): `abi`, `ir` <- `rt`, `lower`,
-  `emit` <- `load` <- `pipeline` <- `index.ts`. Value operations of `vba-interpreter/runtime` are
+- Layers depend one way only (`src/layers.test.ts` enforces it). In the compiler
+  (`src/compile/`): `abi`, `ir` <- `rt`, `lower`, `emit` <- `load` <- `run` <- `pipeline` <-
+  `index.ts`. The translator: `bridge` <- `front`, `helpers`; `ts`, `standalone` <- `translate`;
+  `bridge`, `front` <- `reverse`; `cli` on top. Value operations of `vba-interpreter/runtime` are
   called only from the `rt` glue. Name resolution, typing and diagnostics come from
   `vba-interpreter/semantic`; never build a parallel resolver here. Never import the interpreter.
 - Generated code is evaluated only by `SandboxLoader`, after `SandboxValidator` has checked that it
@@ -39,6 +50,7 @@ bun run test
 bun run build
 bun run test:package   # pack, install the tarball cleanly, run a macro
 bun run bench          # VBA_INTERP=<interpreter src/interp/index.ts> to compare
+bun run generate       # rebuild src/standalone/*.generated.ts (typecheck, test and build do it)
 # under Node: bun build bench/run.ts --target node --outfile scratch/bench.mjs, then node it
 ```
 
@@ -50,9 +62,18 @@ range. To work against an unreleased interpreter, `node scripts/link-interpreter
 the workflow by hand with `interpreter_ref` (for example `main`) for the same checks. Anything
 newer than the released interpreter waits for its next release before it can land here.
 
-The conformance corpus ships in vba-interpreter's source tree, not its package: the suite reads it
-from `VBA_INTERPRETER_DIR` or `../vba-to-js-deps/vba-interpreter` and is skipped without one. CI
-checks out the tag of the installed version for it.
+The conformance corpus ships in vba-interpreter's source tree, not its package: the suites read it
+from `VBA_INTERPRETER_DIR` or `../vba-to-js-deps/vba-interpreter` and are skipped without one. CI
+checks out the tag of the installed version for it:
+
+```bash
+git clone https://github.com/ChristopherVR/vba-interpreter.git ../vba-to-js-deps/vba-interpreter
+```
+
+Known gaps are listed with their reasons and may only shrink: `src/compile/pipeline/
+conformance-known.json` (compiler), `src/translate/semantic-known.json` (translated TypeScript
+against Excel) and `src/reverse/roundtrip-known.json` (VBA to TypeScript to VBA). Fix a new
+failure rather than recording it; delete the entry in the commit that closes a gap.
 
 ## Commits
 

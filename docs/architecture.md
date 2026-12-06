@@ -1,13 +1,50 @@
 # Architecture
 
-`vba-to-js` turns VBA modules into one JavaScript program that calls the `vba-interpreter`
-runtime, then runs it in a sandbox. It is the second executor behind the shared contract
-(`vba-interpreter/exec`): `compileProgram(options)` returns a `VbaProgram` with the same
-`procedures()`, `run()`, `fireEvent()`, `diagnostics` and `dispose()` as the interpreter's
-`createInterpreter`, so a host swaps one for the other. `compileToSource(options)` returns the
-JavaScript text instead.
+`vba-to-js` has one front end and two back ends. The front end is vba-interpreter's parser
+(`vba-interpreter/lang`) and binder (`vba-interpreter/semantic`): every name, call, type and
+`With` block is resolved there, once, and this package never resolves a name itself. The back
+ends do two different jobs:
 
-## Pipeline: from source to running code
+- the **compiler** turns the bound program into fast JavaScript that runs it on the VBA runtime,
+  sandboxed: `compileProgram(options)` returns the executor contract's `VbaProgram` (the same
+  `procedures()`, `run()`, `fireEvent()`, `diagnostics` and `dispose()` as the interpreter's
+  `createInterpreter`), and `compileToModule(options)` writes the same program as one standalone
+  ES module. Its output is not meant to be read.
+- the **translator** turns the bound program into readable TypeScript (`translateModules`) and
+  reads that TypeScript, or a documented hand-written subset, back as VBA (`reverseModules`).
+
+## The two pipelines
+
+```
+                       +--------------------- vba-interpreter (build-time) ---------------------+
+ VBA modules --------> | lang: parse  -->  semantic: bind (names, calls, types, With, errors)   |
+                       +-------------------------------------+----------------------------------+
+                                                             | BoundProgram
+                  +------------------------------------------+------------------------------+
+                  |  compile (fast, sandboxed)                |  translate (readable)        |
+                  v                                           v                              |
+   lower --> IR --> emit --> JS body                 front: comments, blank lines          |
+                               |                              |                              |
+        +----------------------+------------+        ModuleTranslator --> TS AST --> printer |
+        v                                   v                 |                              |
+  load: SandboxValidator,          compileToModule:           v                              |
+  new Function('$', body)          body + prepared data   Module1.ts ... + vba-helpers.js ----+
+  + run: instantiate               + run (bundled)              |        (tree-shaken helpers)
+        |                                   |                   | reverse: @babel/parser
+        v                                   v                   v
+  VbaProgram (in process)          program.js (standalone)   Module1.bas / Class1.cls
+```
+
+Standalone output imports nothing. `scripts/build-standalone.mjs` bundles, at build time, the
+helpers with the VBA runtime they wrap (`HELPERS_JS`, `HELPERS_DTS`) and the compiler's run-time
+half with the runtime (`RUNNER_JS`) into git-ignored `src/standalone/*.generated.ts` string
+modules. The translator tree-shakes `HELPERS_JS` to the helpers a project uses
+(`standalone/shake.ts`, top-level declarations reached from the requested exports) and writes it
+as `vba-helpers.js` beside the modules; `compileToModule` appends `RUNNER_JS` to the generated
+body. So vba-interpreter is needed to build vba-to-js and to translate or compile, never to run
+the output.
+
+## Compiler pipeline: from source to running code
 
 ```
 VBA text --lang--> AST --semantic--> BoundProgram --lower--> IR --emit--> JS text
@@ -27,29 +64,68 @@ VBA text --lang--> AST --semantic--> BoundProgram --lower--> IR --emit--> JS tex
    `CompileGate` of `vba-interpreter/exec`).
 3. **Emit** (`emit/`): `JsEmitter` prints the IR. It refuses any identifier, property or runtime
    member outside its allow-lists (`EmitError`, reported as a diagnostic, never run).
-4. **Load** (`load/`): `SandboxValidator` parses the text (acorn) and checks it again; `SandboxLoader`
-   evaluates it with `new Function('$', ...)`, the only evaluation in the package. The body
-   registers its procedures, classes and module initialiser on the facade; `CompiledProgram`
-   implements the contract over that registry.
+4. **Prepare** (`pipeline/compile.ts` `prepare`): what the program needs at run time as plain data
+   (`run/prepared.ts`: diagnostics, the line table, procedures, which procedure each compile error
+   blocks).
+5. **Load and instantiate** (`load/`, `run/`): `SandboxValidator` parses the text (acorn) and
+   checks it again; `SandboxLoader` evaluates it with `new Function('$', ...)`, the only
+   evaluation in the package. `instantiate` builds the runtime services and the frozen facade,
+   loads the body (which registers its procedures, classes and module initialiser) and returns
+   `CompiledProgram`, the contract over that registry. A standalone module calls the same
+   `instantiate` on its inlined body, audited when the module was written.
 
 ## Layers
 
-The compiler lives in `src/compile/`. One-way, enforced by `src/layers.test.ts` (which also rejects run-time import cycles):
+One-way, enforced by `src/layers.test.ts` (which also rejects run-time import cycles and checks
+that `@babel/types` is imported for types only). The compiler lives in `src/compile/`:
 
-| Layer      | Imports                   | Holds                                                                                                                                                            |
-| ---------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `abi`      | -                         | What generated code and the runtime agree on: the facade member list (`RT_MEMBERS`), allowed properties, signature strings, library keys, interface-member names |
-| `ir`       | -                         | The IR node types and builders                                                                                                                                   |
-| `rt`       | `abi`                     | The runtime facade `$`: thin glue over `vba-interpreter/runtime`                                                                                                 |
-| `lower`    | `abi`, `ir`               | Bound model to IR                                                                                                                                                |
-| `emit`     | `abi`, `ir`               | IR to text, with the allow-lists                                                                                                                                 |
-| `load`     | `abi`, `ir`, `emit`, `rt` | Validation, evaluation, `CompiledProgram`                                                                                                                        |
-| `pipeline` | all of the above          | `compileProgram`, `compileToSource`                                                                                                                              |
+| Layer      | Imports                        | Holds                                                                                                                                                    |
+| ---------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `abi`      | -                              | What generated code and the runtime agree on: the facade member list (`RT_MEMBERS`), allowed properties, signature strings, library keys, the line table |
+| `ir`       | -                              | The IR node types and builders                                                                                                                           |
+| `rt`       | `abi`                          | The runtime facade `$`: thin glue over `vba-interpreter/runtime`                                                                                         |
+| `lower`    | `abi`, `ir`                    | Bound model to IR                                                                                                                                        |
+| `emit`     | `abi`, `ir`                    | IR to text, with the allow-lists                                                                                                                         |
+| `load`     | `abi`, `ir`, `emit`, `rt`      | Validation, evaluation, `CompiledProgram`                                                                                                                |
+| `run`      | `abi`, `load`, `rt`, `host`    | `instantiate`: a runnable program from prepared data and a body; the entry `RUNNER_JS` is bundled from                                                   |
+| `pipeline` | all of the above, `standalone` | `compileProgram`, `compileToModule`, `compileToSource`                                                                                                   |
 
-`rt` is the only place that calls `vba-interpreter/runtime` value operations. When the runtime's
-API changes, the glue changes and the generated code does not.
+The translator and what the package shares, in `src/`:
 
-## Main classes
+| Layer        | Imports                               | Holds                                                                                                    |
+| ------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `bridge`     | -                                     | The tables both directions read: VBA type spellings, helper and library names                            |
+| `helpers`    | `bridge`                              | `vba-to-js/helpers`: thin wrappers over `vba-interpreter/runtime` that translated code calls             |
+| `host`       | -                                     | `vba-to-js/host`: the host API re-exported from the runtime (`hostClass`, values, program types)         |
+| `front`      | `bridge`                              | The project: bound modules plus comments and blank lines, and the diagnostics type                       |
+| `ts`         | -                                     | A small TypeScript AST and its printer, with source maps                                                 |
+| `standalone` | -                                     | The generated bundles and the tree-shaker over them                                                      |
+| `translate`  | `bridge`, `front`, `ts`, `standalone` | VBA to TypeScript: `ModuleTranslator`, the statement and expression translators, the control-flow shapes |
+| `reverse`    | `bridge`, `front`                     | TypeScript to VBA: Babel AST to VBA text, with the type inference the choices need                       |
+| `cli`        | `compile`, `translate`, `reverse`     | The `vba-to-js` command                                                                                  |
+
+`rt` and `helpers` are the only places that call `vba-interpreter/runtime` value operations. When
+the runtime's API changes, the glue changes and neither generated nor translated code does.
+
+## The translator
+
+`translate/program.ts` binds the project once (`front/project.ts` `VbaProject`), then writes each
+module with `ModuleTranslator` into the TypeScript AST of `ts/ast.ts`, which `TsPrinter` prints
+with a source map back to the VBA. `ProgramFacts` (`translate/analysis.ts`) answers the
+whole-program questions: which ByRef parameters a procedure writes (those become `Ref<T>`),
+which procedures need a state machine, which classes are interfaces. `ImportSet` collects the
+helpers, other modules and the host object a module uses. Every construct either translates or
+adds a diagnostic with its VBA span (`front/diagnostics.ts`); see
+[translation.md](translation.md) for the shapes and the gaps.
+
+`reverse/program.ts` parses every file with `@babel/parser` (TypeScript plugin, error recovery),
+builds `ProgramInfo` (modules, classes, records, enums and their member types), then writes each
+module with `ModuleWriter`: `StatementWriter` dispatches to the loop, select, error-handler and
+state-machine writers, `ExpressionWriter` and `CallWriter` turn expressions and helper calls back
+into VBA, with `TypeInference` deciding `&` against `+`, `Is` against `=` and `Set` against a
+plain store. `// @vba` comments (`CommentCursor`) come back as the VBA lines they hold.
+
+## Main classes of the compiler (under src/compile)
 
 - `lower/compiler.ts` `Compiler`: orders constants and UDTs, compiles each module
   (`ModuleCompiler`) and procedure (`ProcedureCompiler`).
