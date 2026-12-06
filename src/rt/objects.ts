@@ -13,6 +13,7 @@ import {
 	type VObj,
 } from 'vba-interpreter/runtime';
 import { isLateTarget, isRef, type LateArg } from './adapt';
+import { letMember } from './let-member';
 import { isP } from './promise';
 
 /** The object a value refers to: error 424 for a non-object, 91 for Nothing. */
@@ -95,7 +96,7 @@ export class ObjectAccess {
 		name: string,
 		args: readonly Value[],
 		value: Value,
-	): MaybePromise<void> => objectOf(o).let(name, args, value);
+	): MaybePromise<void> => letMember(objectOf(o), name, args, value);
 
 	/** `Set obj.name(args) = value`. */
 	readonly mset = (

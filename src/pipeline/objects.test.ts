@@ -131,4 +131,26 @@ End Sub`;
 		const src = 'Sub Main()\nRange("A1") = 41\nDebug.Print Range("A1") + 1\nEnd Sub';
 		expect(await printed(src, { globalObject: app })).toEqual([' 42 ']);
 	});
+
+	it('lets a read-only host property through the default member of its result', async () => {
+		const cell = { value: { vt: 0 } as Value };
+		const range = hostClass<typeof cell>({
+			name: 'Range',
+			defaultMember: 'Value',
+			members: {
+				Value: {
+					get: (c) => c.value,
+					let: (c, _a, v) => {
+						c.value = v;
+					},
+				},
+			},
+		})(cell);
+		const app = hostClass<null>({
+			name: 'Application',
+			members: { ActiveCell: { get: () => ({ vt: 9, v: range }) } },
+		})(null);
+		const src = 'Sub Main()\nActiveCell = 5\nDebug.Print ActiveCell + 1\nEnd Sub';
+		expect(await printed(src, { globalObject: app })).toEqual([' 6 ']);
+	});
 });

@@ -30,7 +30,8 @@ export type NativeProc = (...args: unknown[]) => unknown;
 /** A procedure callable with `LateArg`s, answering a `Value` (Empty for a Sub). */
 export type LateProc = (args: readonly LateArg[], self?: unknown) => MaybePromise<Value>;
 
-export const isRef = (a: LateArg): a is Ref => !('vt' in a);
+/** A reference has `get`; a Value never does (a runtime `Cell` also carries a declared `vt`). */
+export const isRef = (a: LateArg): a is Ref => typeof (a as Partial<Ref>).get === 'function';
 
 /** Marks objects that take late-bound arguments with references (compiled class instances). */
 export const LATE_TARGET: unique symbol = Symbol('vba-to-js.lateTarget');

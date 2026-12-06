@@ -9,6 +9,7 @@ import {
 	type Value,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
+import { letMember } from './let-member';
 import { isP } from './promise';
 
 /** Error 438 from the global object means the name is not one of its members. */
@@ -41,7 +42,7 @@ export class GlobalScope {
 		this.target(name).call(name, args, named);
 
 	readonly glet = (name: string, args: readonly Value[], value: Value): MaybePromise<void> =>
-		this.target(name).let(name, args, value);
+		letMember(this.target(name), name, args, value);
 
 
 	/**
@@ -79,7 +80,7 @@ export class GlobalScope {
 				fallback ? () => fallback(value) : null,
 			);
 		if (!me) return onGlobal();
-		return this.orGlobal(() => me.let(name, args, value), onGlobal);
+		return this.orGlobal(() => letMember(me, name, args, value), onGlobal);
 	};
 
 	private orFallback<T>(first: () => MaybePromise<T>, fallback: (() => T) | null): MaybePromise<T> {
