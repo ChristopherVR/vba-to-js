@@ -1,14 +1,7 @@
 [
-	"array_redim_preserve_rules",
 	"class_as_new",
 	"class_init_terminate",
-	"coerce_currency",
-	"coerce_overflow_errors",
-	"coerce_string_to_number",
-	"coll_remove_errors",
-	"err_error_function_cverr",
-	"err_numbers_catalog",
-	"fmt_number_patterns",
-	"stmt_lset_rset",
-	"udt_nested_copy"
+	"rv_byref_element_redim",
+	"rv_scope_exit_error",
+	"rv_with_exit"
 ]

@@ -1,0 +1,105 @@
+// ByRef arguments must see every write to the caller's variable while the callee runs. These pin
+// the cases the semantic layer's write facts miss today (writes through late calls, RaiseEvent
+// arguments, Static locals, default-member Lets), so a by-value optimisation that trusts those
+// facts fails here.
+import { describe, expect, it } from 'vitest';
+import { printed } from '../test-support/run-vba';
+
+const cls = (name: string, source: string) => ({ name, kind: 'class' as const, source });
+const mod = (source: string) => ({ name: 'Module1', kind: 'standard' as const, source });
+
+describe('ByRef aliasing', () => {
+	it('sees a write made by a late-bound member the variable was passed to', async () => {
+		const bumper = cls('CBump', 'Public Sub Bump(v As Long)\n  v = v + 10\nEnd Sub');
+		const main = mod(`Sub Show(x As Long, o As Object)
+  o.Bump x
+  Debug.Print x
+End Sub
+Sub Main()
+  Dim n As Long, o As Object
+  n = 1
+  Set o = New CBump
+  Show n, o
+  Debug.Print n
+End Sub`);
+		expect(await printed([main, bumper])).toEqual([' 11 ', ' 11 ']);
+	});
+
+	it('sees a write a handler makes through a RaiseEvent argument', async () => {
+		const source = cls(
+			'CSource',
+			`Public Event Ask(Cancel As Boolean)
+Public Sub Fire(c As Boolean)
+  RaiseEvent Ask(c)
+  Debug.Print c
+End Sub`,
+		);
+		const sink = cls(
+			'CSink',
+			`Private WithEvents s As CSource
+Public Sub Attach(x As CSource): Set s = x: End Sub
+Private Sub s_Ask(Cancel As Boolean): Cancel = True: End Sub`,
+		);
+		const main = mod(`Sub Main()
+  Dim s As New CSource, k As New CSink, c As Boolean
+  k.Attach s
+  s.Fire c
+  Debug.Print c
+End Sub`);
+		expect(await printed([main, source, sink])).toEqual(['True', 'True']);
+	});
+
+	it('sees a Static local written by a recursive activation', async () => {
+		const main = mod(`Sub P(x As Long, n As Long)
+  Static s As Long
+  If n = 1 Then
+    s = 5
+    Debug.Print x
+    Exit Sub
+  End If
+  s = 1
+  P s, 1
+End Sub
+Sub Main()
+  P 0, 0
+End Sub`);
+		expect(await printed([main])).toEqual([' 5 ']);
+	});
+
+	it('sees a module variable written by a default-member Let', async () => {
+		const box = cls(
+			'CBox',
+			`Public Property Let Item(ByVal i As Long, ByVal v As Long)
+Attribute Item.VB_UserMemId = 0
+  Module1.m = v
+End Property
+Public Property Get Item(ByVal i As Long) As Long
+Attribute Item.VB_UserMemId = 0
+  Item = m
+End Property`,
+		);
+		const main = mod(`Public m As Long
+Sub P(x As Long)
+  Dim v As Variant
+  Set v = New CBox
+  v(1) = 5
+  Debug.Print x
+End Sub
+Sub Main()
+  P m
+End Sub`);
+		expect(await printed([main, box])).toEqual([' 5 ']);
+	});
+
+	it('sees a write through another ByRef parameter aliasing the same variable', async () => {
+		const main = mod(`Sub P(x As Long, y As Long)
+  y = 7
+  Debug.Print x
+End Sub
+Sub Main()
+  Dim m As Long
+  P m, m
+End Sub`);
+		expect(await printed([main])).toEqual([' 7 ']);
+	});
+});

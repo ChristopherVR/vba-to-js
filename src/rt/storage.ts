@@ -98,7 +98,8 @@ export class Storage {
 		preserve: boolean,
 	): Value => {
 		if (v.vt === 8192 && (preserve || !v.v.fixed)) {
-			v.v.redim(boundsOf(bounds), preserve);
+			// In a Variant, ReDim Preserve may also change the last lower bound.
+			v.v.redim(boundsOf(bounds), preserve, true);
 			return v;
 		}
 		return vArr(this.arr(elemVt, bounds, false));
@@ -139,6 +140,18 @@ export class Storage {
 		}
 		return defineUdt(name, fields, this.env);
 	};
+	/**
+	 * `a = b` on a UDT variable: b's fields copied into a's storage, which keeps its identity (a
+	 * With block or a reference over `a` sees the new fields, as in VBA). 13 for another type.
+	 */
+	readonly udtInto = (target: Value, source: Value): void => {
+		if (target.vt !== 36 || source.vt !== 36 || target.v.type !== source.v.type) {
+			throw new VbaRuntimeError(13);
+		}
+		const copy = copyValue(source) as typeof source;
+		target.v.values.splice(0, target.v.values.length, ...copy.v.values);
+	};
+
 	/** A new value of a user-defined type. */
 	readonly newUdt = (t: UdtType): Value => vUdt(t.create());
 }

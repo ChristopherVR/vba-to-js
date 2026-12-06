@@ -118,6 +118,7 @@ export const RT_MEMBER_LIST = [
 	'resume',
 	'leaveFrame',
 	'raise',
+	'gosubDeep',
 	'end',
 	'stop',
 	// Debug
@@ -160,6 +161,8 @@ export const RT_MEMBER_LIST = [
 	'nuls',
 	'midSet',
 	'lset',
+	'lsetRec',
+	'udtInto',
 	'rset',
 	'newColl',
 	'sy',

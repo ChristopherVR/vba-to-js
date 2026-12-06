@@ -48,7 +48,8 @@ export class Conversions {
 	readonly toBool = (v: Value): boolean =>
 		v.vt === 11 ? v.v : toBool(v.vt === 9 ? scalar(v) : v, this.loc);
 	/** Let-coercion to a declared type (`VT.*`). */
-	readonly letAs = (vt: number, v: Value): Value => letAs(vt, v, this.loc);
+	/** `typed`: the source is a literal or declared non-Variant (only changes Date range errors). */
+	readonly letAs = (vt: number, v: Value, typed = false): Value => letAs(vt, v, this.loc, typed);
 
 	/** A JS double stored into an Integer: rounded half to even, error 6 out of range. */
 	readonly dToInt = (x: number): number => {

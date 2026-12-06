@@ -27,6 +27,7 @@ import {
 	vStr,
 	type Ref,
 	type Value,
+	lsetRecord,
 	VbaRuntimeError,
 	type SessionOptions,
 	type VbaLimits,
@@ -223,6 +224,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		resume: er.resume,
 		leaveFrame: er.leaveFrame,
 		raise: er.raise,
+		gosubDeep: er.gosubDeep,
 		end: er.end,
 		stop: er.stop,
 		print: dbg.print,
@@ -250,6 +252,12 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			forContinues(ops.cmp, counter, end, ops.cmp(step, ZERO, 2) ?? 0),
 		midSet: strs.midSet,
 		lset: strs.lset,
+		/** `LSet a = b` between records: copies b's memory image into a (the runtime's rule). */
+		udtInto: st.udtInto,
+		lsetRec: (target: Value, source: Value): void => {
+			if (target.vt !== 36) throw new VbaRuntimeError(13);
+			lsetRecord(target.v, source);
+		},
 		rset: strs.rset,
 		nuls: (n: number): Value => vStr(String.fromCharCode(0).repeat(Math.max(0, n))),
 		setv: (v: Value): Value => {

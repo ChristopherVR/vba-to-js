@@ -160,9 +160,14 @@ is how an untrapped error reports its module and line.
 
 ## Known gaps
 
-`src/pipeline/conformance-known.json` lists the corpus cases that fail (160 of 172 pass); the
-list may only shrink. Eleven are shared with the interpreter (runtime behaviour, and
-`Class_Terminate` of objects held in arrays and collections, which needs reference counting
-neither executor has). `stmt_lset_rset` fails only here: `LSet` between records is implemented in
-the interpreter rather than the runtime, so it raises 445 here until it moves to the runtime.
-File I/O statements raise 445.
+`src/pipeline/conformance-known.json` lists the corpus cases that fail (177 of 182 pass); the
+list may only shrink. Four need `Class_Terminate` at the moment the last reference goes (an object
+held in an array or collection, a With subject or a local at a scope exit), which needs
+reference counting neither executor has. `rv_byref_element_redim` needs an array element passed
+ByRef to lock its array for the duration of the call (ReDim in the callee raises 10). File I/O
+statements raise 445.
+
+Order of evaluation follows Office: a store into a declared array or an early-bound Property Let
+evaluates the right side before the indexes; a Variant holding an array and a late-bound Let
+evaluate the indexes first. A UDT variable is storage: `a = b` copies b's fields into a's record,
+so a With block or a reference over `a` sees them.

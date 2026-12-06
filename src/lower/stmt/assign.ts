@@ -5,7 +5,18 @@ import type { AssignmentStatement, Expression } from 'vba-interpreter/lang';
 import type { Binding, BoundProcedure, CallSite, PropertyGroup } from 'vba-interpreter/semantic';
 import { isVariant } from 'vba-interpreter/semantic';
 import { interfaceMember as qualified } from '../../abi/interface-member';
-import { array, arrow, call, exprStmt, lit, method, prop, rt, rtCall } from '../../ir/build';
+import {
+	array,
+	arrow,
+	assign,
+	call,
+	exprStmt,
+	lit,
+	method,
+	prop,
+	rt,
+	rtCall,
+} from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
@@ -39,6 +50,10 @@ export class AssignmentLowerer {
 				return [
 					exprStmt(this.L.settle(rtCall('mlet', obj, lit(''), array([]), this.letValue(rhs)))),
 				];
+			}
+			if (place.type.kind === 'udt') {
+				// A UDT variable is storage: the fields are copied in, the record keeps its identity.
+				return [exprStmt(rtCall('udtInto', place.read(), this.letValue(rhs)))];
 			}
 			if (place.repr.kind === 'array') {
 				return [place.write(rtCall('assignArr', lit(place.repr.elemVt), this.letValue(rhs)))];
@@ -97,19 +112,20 @@ export class AssignmentLowerer {
 	): JsStmt[] {
 		const inv = this.L.calls.invocation(target);
 		switch (inv.kind) {
-			case 'index':
-				return [
-					exprStmt(
-						method(
-							this.L.calls.arrayOf(target.target),
-							'set',
-							this.L.calls.args.indices(target.args),
-							value,
-						),
-					),
-				];
+			case 'index': {
+				// A declared array evaluates the right side before the indexes (a Variant holding an
+				// array, the `dynamic` case, evaluates the indexes first).
+				const t = this.hoist(value);
+				const store = method(
+					this.L.calls.arrayOf(target.target),
+					'set',
+					this.L.calls.args.indices(target.args),
+					t.ref,
+				);
+				return [...t.pre, exprStmt(store)];
+			}
 			case 'call':
-				return [this.property(target.target, inv.group, inv.site, value, set)];
+				return this.property(target.target, inv.group, inv.site, value, set);
 			case 'member': {
 				const tb = this.L.ctx.bound.binding(target.target);
 				if (tb?.kind === 'dynamic') {
@@ -157,7 +173,7 @@ export class AssignmentLowerer {
 					),
 				];
 			case 'procedure':
-				return [this.property(target, b.group, EMPTY_SITE, value, set)];
+				return this.property(target, b.group, EMPTY_SITE, value, set);
 			case 'member':
 			case 'errMember': {
 				const object = b.kind === 'errMember' ? rt('errObj') : this.L.exprs.names.object(target);
@@ -176,7 +192,7 @@ export class AssignmentLowerer {
 	}
 
 	private named(target: Expression, b: Binding | null, value: JsExpr, set: boolean): JsStmt[] {
-		if (b?.kind === 'procedure') return [this.property(target, b.group, EMPTY_SITE, value, set)];
+		if (b?.kind === 'procedure') return this.property(target, b.group, EMPTY_SITE, value, set);
 		if (b?.kind === 'dynamic') return [this.dynamic(b, array([]), value)];
 		throw new LowerError(`Cannot assign to ${b?.kind ?? 'this name'}`, target.span);
 	}
@@ -203,7 +219,7 @@ export class AssignmentLowerer {
 		site: CallSite,
 		value: JsExpr,
 		set: boolean,
-	): JsStmt {
+	): JsStmt[] {
 		const proc = set ? group.set : group.let;
 		if (!proc)
 			throw new LowerError(`${group.name} has no Property ${set ? 'Set' : 'Let'}`, target.span);
@@ -216,15 +232,29 @@ export class AssignmentLowerer {
 			});
 			const name = lit(qualified(proc.module.name, proc.name));
 			const store = rtCall(set ? 'mset' : 'mlet', this.object(target), name, array(values), value);
-			return exprStmt(this.L.settle(store));
+			return [exprStmt(this.L.settle(store))];
 		}
 		const id = this.L.ctx.program.procs.get(proc);
 		if (!id) throw new LowerError(`No code for ${proc.qualifiedName}`, target.span);
-		const args = this.L.calls.args.native(proc, site).slice(0, proc.params.length - 1);
-		args.push(this.valueArg(proc, value));
+		// Early bound, Office evaluates the object, then the right side, then the arguments.
 		const receiver = this.receiver(target, proc);
-		const callExpr = call(id, ...(receiver ? [receiver] : []), ...args);
-		return exprStmt(this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc)));
+		const r = receiver && receiver !== ME ? this.hoist(receiver) : { pre: [], ref: receiver };
+		const t = this.hoist(value);
+		const args = this.L.calls.args.native(proc, site).slice(0, proc.params.length - 1);
+		args.push(this.valueArg(proc, t.ref));
+		const callExpr = call(id, ...(r.ref ? [r.ref] : []), ...args);
+		return [
+			...r.pre,
+			...t.pre,
+			exprStmt(this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc))),
+		];
+	}
+
+	/** Evaluates `e` now into a temporary, so what follows is evaluated after it. */
+	private hoist(e: JsExpr): { pre: JsStmt[]; ref: JsExpr } {
+		if (e.k === 'lit') return { pre: [], ref: e };
+		const t = this.L.ctx.declare(this.L.ctx.temp('rhs'));
+		return { pre: [exprStmt(assign(t, e))], ref: t };
 	}
 
 	private valueArg(proc: BoundProcedure, value: JsExpr): JsExpr {

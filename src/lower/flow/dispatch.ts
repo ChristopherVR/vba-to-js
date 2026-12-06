@@ -117,7 +117,7 @@ export class ControlFlowLowerer {
 				return [
 					this.at(i),
 					ifStmt(bin('>=', prop(GOSUB, 'length'), lit(MAX_GOSUB_DEPTH)), [
-						exprStmt(rtCall('raise', lit(28))),
+						exprStmt(rtCall('gosubDeep', ON_ERROR)),
 					]),
 					exprStmt(method(GOSUB, 'push', lit(i + 1))),
 					...this.goto(lit(this.pc(ins.target))),

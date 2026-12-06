@@ -127,6 +127,15 @@ export class ErrorFlow {
 		throw new StopRequest();
 	};
 
+	/**
+	 * GoSub nested past the limit: error 28 (Out of stack space), which Office does not trap in the
+	 * procedure that overflowed (its own On Error is bypassed); a caller may still trap it.
+	 */
+	readonly gosubDeep = (state: OnErrorState): never => {
+		state.handling = true;
+		throw new VbaRuntimeError(28);
+	};
+
 	/** `Error n` and internal raises: a trappable runtime error with the standard message. */
 	readonly raise = (n: number): never => {
 		throw new VbaRuntimeError(n);

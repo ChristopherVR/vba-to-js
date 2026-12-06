@@ -76,6 +76,8 @@ export class Coercer {
 		if (vt === 12 || vt === 8192 || vt === 36)
 			return l.repr.kind === 'raw' || !copy ? v : rtCall('copy', v);
 		if (l.repr.kind === 'raw' && l.repr.vt === vt) return v;
+		// A number out of the Date range raises 6 from a typed source, 13 from a Variant.
+		if (vt === 7 && l.type.kind !== 'variant') return rtCall('letAs', lit(vt), v, lit(true));
 		return rtCall('letAs', lit(vt), v);
 	}
 

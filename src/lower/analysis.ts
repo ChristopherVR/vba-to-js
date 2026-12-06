@@ -17,6 +17,8 @@ import type {
 type AnyNode = Parameters<typeof forEachChild>[0];
 
 interface ProcScan {
+	/** Touches a module, Static or instance variable that some code writes. */
+	sharedState: boolean;
 	/** Class modules this procedure instantiates (`New C`, `As New C` variables it touches). */
 	readonly creates: Set<BoundModule>;
 	/** Calls a member of a class that other classes implement. */
@@ -38,7 +40,7 @@ export class ProgramAnalysis {
 	}
 
 	private scan(p: BoundProcedure): ProcScan {
-		const out: ProcScan = { creates: new Set(), interfaceCall: false };
+		const out: ProcScan = { creates: new Set(), sharedState: false, interfaceCall: false };
 		const stack: AnyNode[] = [...p.declaration.body];
 		while (stack.length > 0) {
 			const node = stack.pop() as AnyNode;
@@ -64,6 +66,7 @@ export class ProgramAnalysis {
 	}
 
 	private variable(v: VariableSymbol, out: ProcScan): void {
+		if (v.scope !== 'local' && v.scope !== 'result' && v.usage.written) out.sharedState = true;
 		if (v.isNew && v.type.kind === 'object' && v.type.classModule) {
 			const cls = this.bound.module(v.type.classModule);
 			if (cls) out.creates.add(cls);
@@ -107,40 +110,29 @@ export class ProgramAnalysis {
 	}
 
 	/**
-	 * A procedure that may write shared state: `facts.writesShared` (module and instance fields,
-	 * ByRef parameters, object members, host names), events and late calls whose handlers may
-	 * write, classes it creates (their Class_Initialize), or any callee that does.
+	 * ByRef parameters that can travel by value: only in a leaf procedure (no callees, no late or
+	 * dynamic access, no events, no `New`, no Static locals) that writes none of its ByRef
+	 * parameters and touches no module or instance variable written anywhere. Then nothing can
+	 * write the caller's variable while the procedure runs, so a copy reads the same. This does not
+	 * use `facts.writesShared`, which misses writes through late calls, RaiseEvent arguments,
+	 * Static locals and default-member Lets (pending in the semantic layer); the tests in
+	 * `pipeline/byref.test.ts` pin those cases.
 	 */
 	private solveByValue(procs: readonly BoundProcedure[]): void {
-		const shared = new Set<BoundProcedure>();
 		for (const p of procs) {
+			const f = p.facts;
 			const scan = this.scans.get(p) as ProcScan;
-			if (
-				p.facts.writesShared ||
-				p.facts.dynamic ||
-				p.facts.raisesEvents ||
-				scan.creates.size > 0
-			) {
-				shared.add(p);
-			}
-		}
-		let changed = true;
-		while (changed) {
-			changed = false;
-			for (const p of procs) {
-				if (shared.has(p)) continue;
-				if ([...p.facts.callees].some((c) => shared.has(c))) {
-					shared.add(p);
-					changed = true;
-				}
-			}
-		}
-		for (const p of procs) {
-			if (shared.has(p)) continue;
+			const leaf =
+				f.callees.size === 0 &&
+				!f.dynamic &&
+				!f.raisesEvents &&
+				scan.creates.size === 0 &&
+				!scan.sharedState &&
+				p.statics.length === 0 &&
+				!p.params.some((q) => q.passing === 'ByRef' && q.usage.written);
+			if (!leaf) continue;
 			for (const param of p.params) {
-				if (param.passing === 'ByRef' && !param.paramArray && !param.usage.written) {
-					this.byValueParams.add(param);
-				}
+				if (param.passing === 'ByRef' && !param.paramArray) this.byValueParams.add(param);
 			}
 		}
 	}

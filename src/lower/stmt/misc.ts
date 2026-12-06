@@ -113,8 +113,8 @@ export class MiscLowerer {
 
 	lset(s: LSetStatement): JsStmt[] {
 		if (this.L.typeOf(s.target).kind === 'udt') {
-			// LSet between records copies memory images; not in the shared runtime yet.
-			return [exprStmt(rtCall('raise', lit(445)))];
+			// Between records: the runtime copies the source's image into the target in place.
+			return [exprStmt(rtCall('lsetRec', this.L.value(s.target), this.L.value(s.value)))];
 		}
 		const target = this.L.coerce.toValue(this.L.expr(s.target));
 		const fn = s.kind === 'LSet' ? 'lset' : 'rset';

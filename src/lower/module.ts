@@ -90,7 +90,10 @@ export class ModuleCompiler {
 			const cls = this.program.classes.get(m) as JsId;
 			const doc = this.program.documents.get(m) as JsId;
 			out.classes.push(
-				constStmt(cls, rtCall('defClass', lit(m.name), arrow([ME], []), lit(null), lit(null), array([]))),
+				constStmt(
+					cls,
+					rtCall('defClass', lit(m.name), arrow([ME], []), lit(null), lit(null), array([])),
+				),
 			);
 			out.classes.push(constStmt(doc, rtCall('defDoc', lit(m.name), cls)));
 		}
@@ -101,7 +104,9 @@ export class ModuleCompiler {
 				const r = reprOf(v.type);
 				const vt = r.kind === 'array' ? r.elemVt : r.vt;
 				const key = lit(this.program.fields.get(v) as string);
-				out.registrations.push(exprStmt(rtCall('defField', cls, lit(v.name), key, lit(r.kind), lit(vt))));
+				out.registrations.push(
+					exprStmt(rtCall('defField', cls, lit(v.name), key, lit(r.kind), lit(vt))),
+				);
 			}
 		}
 		this.emitEvents(m, shared, out);
@@ -112,7 +117,11 @@ export class ModuleCompiler {
 		}
 	}
 
-	private defineClass(m: BoundModule, fields: readonly VariableSymbol[], init: InitialValues): JsStmt {
+	private defineClass(
+		m: BoundModule,
+		fields: readonly VariableSymbol[],
+		init: InitialValues,
+	): JsStmt {
 		const body: JsStmt[] = [];
 		for (const v of fields) {
 			const key = this.program.fields.get(v) as string;
@@ -120,7 +129,8 @@ export class ModuleCompiler {
 		}
 		for (const v of fields) {
 			const slot = this.program.eventSlots.get(v);
-			if (slot?.field) body.push(exprStmt(assign(prop(prop(ME, 'f'), slot.field), rtCall('eventSlot'))));
+			if (slot?.field)
+				body.push(exprStmt(assign(prop(prop(ME, 'f'), slot.field), rtCall('eventSlot'))));
 		}
 		const id = this.program.classes.get(m) as JsId;
 		return constStmt(
@@ -143,7 +153,11 @@ export class ModuleCompiler {
 			if (!slot) continue;
 			const entries: JsExpr[] = [];
 			for (const [event, proc] of m.eventHandlers.get(v.name.toLowerCase()) ?? []) {
-				entries.push(lit(event), this.program.procs.get(proc) as JsId, lit(this.program.sigs.encode(proc)));
+				entries.push(
+					lit(event),
+					this.program.procs.get(proc) as JsId,
+					lit(this.program.sigs.encode(proc)),
+				);
 			}
 			out.registrations.push(constStmt(slot.handlers, rtCall('handlers', array(entries))));
 			if (slot.id) {
@@ -159,7 +173,9 @@ export class ModuleCompiler {
 		if (m.perInstance) {
 			const cls = this.program.classes.get(m) as JsId;
 			const params = array(proc.params.map((x) => lit(x.name)));
-			return exprStmt(rtCall('defMember', cls, lit(proc.name), kind, id, sig, params, lit(proc.isPublic)));
+			// Friend members are callable early-bound only: late binding never reaches them (438).
+			const late = proc.isPublic && proc.declaration.scope !== 'Friend';
+			return exprStmt(rtCall('defMember', cls, lit(proc.name), kind, id, sig, params, lit(late)));
 		}
 		const self = m.kind === 'document' ? [this.program.documents.get(m) as JsId] : [];
 		return exprStmt(rtCall('defProc', lit(m.name), lit(proc.name), kind, id, sig, ...self));
