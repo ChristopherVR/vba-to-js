@@ -2,9 +2,9 @@
 // then compiles and runs a small macro, so a missing file, a broken export map or a dependency the
 // build forgot fails here instead of for a user.
 //
-// Until vba-interpreter is on npm, the smoke project installs it from a local checkout's tarball
-// (VBA_INTERPRETER_DIR, default ../vba-to-js-deps/vba-interpreter, built) through an npm
-// override. Set VBA_INTERPRETER_FROM_REGISTRY=1 to install it from npm instead.
+// The smoke project installs vba-interpreter from npm, as a user would. To smoke-test against an
+// unreleased interpreter, set VBA_INTERPRETER_DIR to a built checkout: its tarball is installed
+// through an npm override instead.
 import { execFileSync } from 'node:child_process';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -43,11 +43,8 @@ try {
 		);
 	}
 	const smokePkg = { name: 'smoke', private: true, type: 'module' };
-	if (!process.env.VBA_INTERPRETER_FROM_REGISTRY) {
-		const dep = resolve(
-			rootDir,
-			process.env.VBA_INTERPRETER_DIR ?? '../vba-to-js-deps/vba-interpreter',
-		);
+	if (process.env.VBA_INTERPRETER_DIR) {
+		const dep = resolve(rootDir, process.env.VBA_INTERPRETER_DIR);
 		await access(join(dep, 'dist')).catch(() => {
 			throw new Error(`${dep} is not built; run \`node scripts/link-interpreter.mjs --build\`.`);
 		});

@@ -33,17 +33,26 @@ before changing anything: it lists the layers, the main classes and where to add
 ## Commands
 
 ```bash
-node scripts/link-interpreter.mjs --build   # install vba-interpreter from ../vba-to-js-deps (add --pull)
+bun install
 bun run typecheck
 bun run test
 bun run build
-bun run test:package                        # pack, install the tarball cleanly, run a macro
-bun run bench                               # VBA_INTERP=<interpreter src/interp/index.ts> to compare
+bun run test:package   # pack, install the tarball cleanly, run a macro
+bun run bench          # VBA_INTERP=<interpreter src/interp/index.ts> to compare
+# under Node: bun build bench/run.ts --target node --outfile scratch/bench.mjs, then node it
 ```
 
-The manifest depends on `vba-interpreter@^0.1.0`. Never commit a `file:` or `link:` range:
-`link-interpreter.mjs` is the development override (one `bun install --no-save` against a
-checkout, package.json restored), and `release.mjs` and `package-smoke.mjs` refuse local ranges.
+The manifest depends on `vba-interpreter@^0.1.0` from npm. Never commit a `file:` or `link:`
+range. To work against an unreleased interpreter, `node scripts/link-interpreter.mjs [dir]
+--build [--pull]` links a checkout (default `../vba-to-js-deps/vba-interpreter`) with one
+`bun install --no-save` and restores package.json; `bun install --force` goes back. Set
+`VBA_INTERPRETER_DIR` to that checkout for `test:package` to install its tarball too. In CI, run
+the workflow by hand with `interpreter_ref` (for example `main`) for the same checks. Anything
+newer than the released interpreter waits for its next release before it can land here.
+
+The conformance corpus ships in vba-interpreter's source tree, not its package: the suite reads it
+from `VBA_INTERPRETER_DIR` or `../vba-to-js-deps/vba-interpreter` and is skipped without one. CI
+checks out the tag of the installed version for it.
 
 ## Commits
 
@@ -56,9 +65,3 @@ Conventional Commits. A release bumps `package.json`, commits `chore(release): <
 pushes the tag `v<version>`; `.github/workflows/release.yml` publishes with npm trusted publishing
 (OIDC, the GitHub environment `npm`) and provenance, then attaches the tarball to a GitHub release.
 Never publish by hand after the first release, and never publish fixtures.
-
-Before the first release vba-interpreter 0.1.0 must be on npm: then run `bun install` to refresh
-`bun.lock` from the registry (it records the local checkout until then), switch CI to
-`bun install --frozen-lockfile` with `VBA_INTERPRETER_FROM_REGISTRY=1` for `test:package`, and
-delete the interpreter checkout steps from `ci.yml`. The release workflow already installs from
-npm and fails closed until then.

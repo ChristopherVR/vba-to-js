@@ -36,13 +36,14 @@ jobs:
       - name: Install npm with trusted publishing support
         run: npm install --global npm@11
       - run: bun install --frozen-lockfile
+      - name: Check out the conformance corpus of the installed vba-interpreter
+        run: |
+          VERSION=$(node -p "require('./node_modules/vba-interpreter/package.json').version")
+          git clone --depth 1 --branch "v$VERSION" https://github.com/ChristopherVR/vba-interpreter.git "$GITHUB_WORKSPACE/../vba-to-js-deps/vba-interpreter"
       - run: bun run typecheck
       - run: bun run test
       - run: bun run build
       - run: bun run test:package
-        env:
-          # A release installs vba-interpreter from npm, as a user would.
-          VBA_INTERPRETER_FROM_REGISTRY: '1'
       - name: Verify tag and publish with provenance
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}

@@ -4,6 +4,11 @@ on:
     branches: [main, compiler]
   pull_request:
   workflow_dispatch:
+    inputs:
+      interpreter_ref:
+        description: 'Also test against this unreleased vba-interpreter branch or commit (for example main)'
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -12,13 +17,6 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    env:
-      # Until vba-interpreter 0.1.0 is on npm, CI builds it from this branch of its repository and
-      # links it in place of the `^0.1.0` dependency (scripts/link-interpreter.mjs). When it is
-      # published: drop the two interpreter steps, use `bun install --frozen-lockfile`, and set
-      # VBA_INTERPRETER_FROM_REGISTRY for test:package (see AGENTS.md, Releasing).
-      VBA_INTERPRETER_REF: main
-      VBA_INTERPRETER_DIR: ${{ github.workspace }}/../vba-to-js-deps/vba-interpreter
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -27,10 +25,41 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2
-      - name: Check out vba-interpreter
-        run: git clone --depth 1 --branch "$VBA_INTERPRETER_REF" https://github.com/ChristopherVR/vba-interpreter.git "$VBA_INTERPRETER_DIR"
-      - name: Build and link vba-interpreter
-        run: node scripts/link-interpreter.mjs "$VBA_INTERPRETER_DIR" --build
+      - run: bun install --frozen-lockfile
+      # The conformance corpus and its runner ship in vba-interpreter's source tree, not its
+      # package (src/pipeline/conformance.test.ts reads them from this checkout).
+      - name: Check out the conformance corpus of the installed vba-interpreter
+        run: |
+          VERSION=$(node -p "require('./node_modules/vba-interpreter/package.json').version")
+          git clone --depth 1 --branch "v$VERSION" https://github.com/ChristopherVR/vba-interpreter.git "$GITHUB_WORKSPACE/../vba-to-js-deps/vba-interpreter"
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run build
+      - run: bun run test:package
+
+  # Optional: the same checks against an unreleased vba-interpreter, built from a checkout and
+  # linked in place of the registry package (scripts/link-interpreter.mjs).
+  unreleased-interpreter:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.interpreter_ref != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - name: Check out and build vba-interpreter
+        env:
+          REF: ${{ inputs.interpreter_ref }}
+        run: |
+          DIR="$GITHUB_WORKSPACE/../vba-to-js-deps/vba-interpreter"
+          git clone https://github.com/ChristopherVR/vba-interpreter.git "$DIR"
+          git -C "$DIR" checkout "$REF"
+          echo "VBA_INTERPRETER_DIR=$DIR" >> "$GITHUB_ENV"
+          node scripts/link-interpreter.mjs "$DIR" --build
       - run: bun run typecheck
       - run: bun run test
       - run: bun run build

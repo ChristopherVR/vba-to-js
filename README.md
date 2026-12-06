@@ -32,25 +32,26 @@ See [docs/architecture.md](docs/architecture.md) for the layers and the pipeline
 (`/runtime`) and the executor contract (`/exec`). This package never imports the interpreter
 itself. A host passes host objects built with the same `vba-interpreter/runtime`.
 
-`package.json` depends on `vba-interpreter@^0.1.0`, the version it will be released with. Until
-that is on npm, install it from a local checkout with the development override:
+It depends on `vba-interpreter@^0.1.0` from npm. To work against an unreleased interpreter
+change, link a local checkout in its place (this changes no tracked file; `bun install --force`
+goes back to the registry package):
 
 ```bash
 git clone https://github.com/ChristopherVR/vba-interpreter.git ../vba-to-js-deps/vba-interpreter
 node scripts/link-interpreter.mjs --build   # builds the checkout, installs it, restores package.json
 ```
 
-The script points one `bun install --no-save` at the checkout and changes no tracked file; CI does
-the same with a fresh clone. Once vba-interpreter is published, a plain `bun install` is enough.
+The conformance suite reads the corpus (cases captured from real Excel) from that checkout, since
+the corpus is not in the interpreter's package; without a checkout it is skipped.
 
 ## Commands
 
 ```bash
-node scripts/link-interpreter.mjs --build   # until vba-interpreter is on npm; then bun install
+bun install
 bun run typecheck
 bun run test
 bun run build
-bun run test:package                        # pack, install in a clean folder, run a macro
+bun run test:package   # pack, install in a clean folder, run a macro
 bun run bench
 ```
 

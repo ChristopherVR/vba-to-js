@@ -1,9 +1,10 @@
-// Development override: installs vba-interpreter from a local checkout instead of npm.
+// Development override: installs vba-interpreter from a local checkout instead of npm, to work
+// against an unreleased interpreter change.
 //
-// package.json depends on the released range (`^0.1.0`), which is what the published package
-// carries. Until that version is on npm (and whenever you work against an unreleased interpreter
-// change), this script points the install at a checkout for one `bun install --no-save`, then
-// restores package.json byte for byte, so nothing tracked changes. The lockfile is not rewritten.
+// package.json depends on the released range, which is what the published package carries. This
+// script points the install at a checkout for one `bun install --no-save`, then restores
+// package.json byte for byte, so nothing tracked changes and the lockfile is not rewritten.
+// `bun install --force` goes back to the registry package.
 //
 // Usage: node scripts/link-interpreter.mjs [path-to-checkout] [--pull] [--build]
 //   path   defaults to ../vba-to-js-deps/vba-interpreter (VBA_INTERPRETER_DIR overrides it)

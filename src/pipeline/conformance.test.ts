@@ -1,18 +1,27 @@
 // The shared conformance corpus (cases captured from real Excel) through `compileProgram`. The
-// corpus and its runner ship in vba-interpreter's source tree, not its package, so this suite runs
-// only while vba-interpreter is linked from a checkout. `conformance-known.json` lists the cases
+// corpus and its runner ship in vba-interpreter's source tree, not its package: the suite reads them
+// from a checkout (VBA_INTERPRETER_DIR, else ../vba-to-js-deps/vba-interpreter, else a linked
+// package) and is skipped when there is none. CI checks out the released tag for it. `conformance-known.json` lists the cases
 // that still fail (each with the reason in docs/architecture.md); it may only shrink: a listed case
 // that passes fails this suite until it is removed from the list.
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import known from './conformance-known.json';
 import { compileProgram } from './compile';
 
 const pkg = dirname(createRequire(import.meta.url).resolve('vba-interpreter/package.json'));
-const runner = join(pkg, 'src', 'conformance', 'run.ts');
-const available = existsSync(runner);
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const checkouts = [
+	process.env.VBA_INTERPRETER_DIR,
+	join(root, '..', 'vba-to-js-deps', 'vba-interpreter'),
+	pkg,
+].filter((d): d is string => typeof d === 'string' && d !== '');
+const runner =
+	checkouts.map((d) => join(d, 'src', 'conformance', 'run.ts')).find((f) => existsSync(f)) ?? '';
+const available = runner !== '';
 
 interface Outcome {
 	readonly name: string;
