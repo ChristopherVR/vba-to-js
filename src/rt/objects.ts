@@ -3,6 +3,8 @@
 // Worker); asynchronous generated code awaits them with `isP`, synchronous code never reaches
 // here (lowering keeps object access out of procedures it compiles as synchronous).
 import {
+	escape,
+	isCountingStore,
 	letMember,
 	resolveDefaultMaybe,
 	MISSING,
@@ -87,6 +89,9 @@ export class ObjectAccess {
 		if (isLateTarget(target)) return target.invoke(kind, name, args, nm);
 		if (name.toLowerCase() === '_newenum' && target.enumerate) return enumerator(target);
 		const values = args.map((a) => (isRef(a) ? a.get() : a));
+		// A host keeps what it is given: those objects are never terminated behind its back, unless
+		// it counts its references itself (a Collection).
+		if (!isCountingStore(target)) for (const v of values) escape(v);
 		return kind === 'get' ? target.get(name, values, nm) : target.call(name, values, nm);
 	}
 
@@ -96,7 +101,11 @@ export class ObjectAccess {
 		name: string,
 		args: readonly Value[],
 		value: Value,
-	): MaybePromise<void> => letMember(objectOf(o), name, args, value);
+	): MaybePromise<void> => {
+		const target = objectOf(o);
+		if (!isLateTarget(target)) escape(value);
+		return letMember(target, name, args, value);
+	};
 
 	/** `Set obj.name(args) = value`. */
 	readonly mset = (
@@ -106,7 +115,9 @@ export class ObjectAccess {
 		value: Value,
 	): MaybePromise<void> => {
 		if (value.vt !== 9) throw new VbaRuntimeError(424);
-		return objectOf(o).set(name, args, value as VObj);
+		const target = objectOf(o);
+		if (!isLateTarget(target)) escape(value);
+		return target.set(name, args, value as VObj);
 	};
 
 	/**
@@ -130,8 +141,15 @@ export class ObjectAccess {
 		value: Value,
 		ix: (a: Value) => number,
 	): MaybePromise<void> => {
-		if (v.vt === 8192) return v.v.set(args.map(ix), value);
-		if (v.vt === 9) return objectOf(v).let('', args, value);
+		if (v.vt === 8192) {
+			if (!v.v.counting) escape(value);
+			return v.v.set(args.map(ix), value);
+		}
+		if (v.vt === 9) {
+			const target = objectOf(v);
+			if (!isLateTarget(target)) escape(value);
+			return target.let('', args, value);
+		}
 		throw new VbaRuntimeError(13);
 	};
 

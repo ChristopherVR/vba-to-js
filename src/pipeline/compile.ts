@@ -133,6 +133,7 @@ export function compileProgram(options: CompileOptions): VbaProgram {
 		...(options.globals ? { globals: options.globals } : {}),
 		...(options.globalObject ? { globalObject: options.globalObject } : {}),
 		...(options.documentObjects ? { documentObjects: options.documentObjects } : {}),
+		lifetimes: lowered.lifetimes,
 	});
 	const lines = lowered.lines;
 	const locate = (): VbaStackFrame | undefined => {

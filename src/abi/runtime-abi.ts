@@ -168,6 +168,17 @@ export const RT_MEMBER_LIST = [
 	'newColl',
 	'sy',
 	'B',
+	// object lifetimes and borrows
+	'sw',
+	'ws',
+	'hd',
+	'rl',
+	'esc',
+	'gc',
+	'gcErr',
+	'pinE',
+	'pinT',
+	'autoEl',
 ] as const;
 
 export type RtMember = (typeof RT_MEMBER_LIST)[number];
@@ -210,4 +221,9 @@ export const VALUE_PROPERTIES: ReadonlySet<string> = new Set([
 	'mode',
 	'handling',
 	'label',
+	'q',
+	'size',
+	'mark',
+	'pins',
+	'unpin',
 ]);

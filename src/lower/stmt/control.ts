@@ -9,7 +9,8 @@ import type {
 	SelectCaseStatement,
 	WithStatement,
 } from 'vba-interpreter/lang';
-import { assign, bin, exprStmt, lit } from '../../ir/build';
+import { assign, bin, exprStmt, lit, rtCall } from '../../ir/build';
+import { holdsObjects } from '../analysis';
 import type { JsExpr } from '../../ir/nodes';
 import { LowerError } from '../errors';
 import type { Lowered } from '../repr';
@@ -81,6 +82,15 @@ export class ControlLowerer {
 		const temp = this.L.ctx.temp('with');
 		this.L.ctx.declare(temp);
 		this.L.ctx.withTemps.set(block.id, temp);
+		if (this.L.ctx.lifetime && holdsObjects(block.subjectType)) {
+			// The block holds its subject: entering it again (GoTo) replaces it, End With releases
+			// it, and leaving by Exit or GoTo keeps it until the procedure leaves.
+			this.L.ctx.heldWith.push(temp);
+			this.scope.sink.code([exprStmt(assign(temp, rtCall('ws', this.L.value(s.object), temp)))]);
+			this.scope.body(s.body);
+			this.scope.sink.code([exprStmt(assign(temp, rtCall('rl', temp)))]);
+			return;
+		}
 		this.scope.sink.code([exprStmt(assign(temp, this.L.value(s.object)))]);
 		this.scope.body(s.body);
 		this.scope.sink.code([exprStmt(assign(temp, lit(null)))]);

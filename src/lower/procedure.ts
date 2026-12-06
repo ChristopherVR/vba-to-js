@@ -20,6 +20,7 @@ import { locate, LowerError } from './errors';
 import { ControlFlowError, ControlFlowLowerer } from './flow/dispatch';
 import { InitialValues } from './init';
 import { AWAIT_SLOT } from './internal';
+import { LifetimeInstrumenter } from './lifetime';
 import { LimitInstrumenter } from './limits';
 import { Lowering } from './lowering';
 import { reprOf } from './repr';
@@ -70,12 +71,13 @@ export class ProcedureCompiler {
 		const body = this.body(ctx, L, exitValue);
 		const temps = ctx.temps.map((t) => letStmt(t));
 		if (ctx.isAsync) temps.push(letStmt(AWAIT_SLOT));
+		const life = new LifetimeInstrumenter(ctx, L);
 		const fn: JsFunction = {
 			id,
 			params: [...(proc.module.hasMe ? [ME] : []), ...params],
 			rest: null,
 			async: ctx.isAsync,
-			body: [...frame, ...temps, ...body],
+			body: [...frame, ...temps, ...life.prologue(), ...life.wrap(body)],
 		};
 		return this.limits.instrument(fn);
 	}

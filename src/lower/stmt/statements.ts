@@ -8,7 +8,7 @@ import type { JsStmt } from '../../ir/nodes';
 import { locate, LowerError } from '../errors';
 import type { Lowering } from '../lowering';
 import { AssignmentLowerer } from './assign';
-import { lineStmt, type StatementScope } from './context';
+import { endStatement, lineStmt, type StatementScope } from './context';
 import { ControlLowerer } from './control';
 import { JumpLowerer } from './jumps';
 import { LoopLowerer } from './loops';
@@ -120,12 +120,16 @@ export class StatementLowerer implements StatementScope {
 			return;
 		}
 		const line = lineStmt(this, s);
+		const pins = this.L.ctx.pins;
 		if (FLOW.has(s.kind)) {
 			if (line.length > 0) this.sink.code(line);
 			(this.table[s.kind] as Handler<typeof s.kind>)(s as never);
+			const end = endStatement(this, pins);
+			if (end.length > 0) this.sink.code(end);
 			return;
 		}
 		const code = (this.table[s.kind] as Handler<typeof s.kind>)(s as never) ?? [];
-		if (code.length > 0) this.sink.code([...line, ...code]);
+		const end = endStatement(this, pins);
+		if (code.length > 0 || end.length > 0) this.sink.code([...line, ...code, ...end]);
 	}
 }

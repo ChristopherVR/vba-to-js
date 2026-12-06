@@ -33,6 +33,8 @@ export interface LoweredProgram {
 	readonly program: JsProgram;
 	readonly lines: readonly LineEntry[];
 	readonly diagnostics: readonly LowerDiagnostic[];
+	/** Object references are counted (some class has a Class_Terminate). */
+	readonly lifetimes: boolean;
 }
 
 export class Compiler {
@@ -86,7 +88,7 @@ export class Compiler {
 			...out.registrations,
 			exprStmt(rtCall('defInit', arrow([], out.init))),
 		];
-		return { program: { body }, lines: program.lines, diagnostics };
+		return { program: { body }, lines: program.lines, diagnostics, lifetimes: program.lifetimes };
 	}
 
 	private constant(

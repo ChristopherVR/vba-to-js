@@ -7,7 +7,8 @@
 // and cancel and records that the run is waiting, so a call into the program made meanwhile
 // queues behind the run instead of interleaving with it (the contract's re-entry rule).
 import { LimitGuard, type CancelSources, type VbaExecLimits } from 'vba-interpreter/exec';
-import type { WorkMeter } from 'vba-interpreter/runtime';
+import { TerminationQueue, type WorkMeter } from 'vba-interpreter/runtime';
+import { Pins, type Terminable } from './lifetime';
 
 const ignore = (): void => undefined;
 
@@ -18,6 +19,10 @@ export class RunSlot implements WorkMeter {
 	ln = -1;
 	/** True while a run executes JavaScript; false while it waits on its host or yields. */
 	computing = false;
+	/** Objects whose Class_Terminate may be due, collected at the end of statements. */
+	q = new TerminationQueue<Terminable>();
+	/** Arrays and temporaries borrowed by the calls of the statements in progress. */
+	readonly pins = new Pins();
 
 	constructor(
 		private readonly limits: VbaExecLimits,
@@ -31,6 +36,7 @@ export class RunSlot implements WorkMeter {
 		this.g.close();
 		this.g = new LimitGuard(this.limits, this.cancel);
 		this.ln = -1;
+		this.q = new TerminationQueue<Terminable>();
 		this.computing = true;
 		this.g.checkCancel();
 		return this.g;
@@ -39,6 +45,7 @@ export class RunSlot implements WorkMeter {
 	/** Ends a run: releases the guard's timer and abort listener. */
 	end(): void {
 		this.computing = false;
+		this.pins.unpin(0);
 		this.g.close();
 	}
 

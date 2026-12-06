@@ -50,6 +50,7 @@ import { DebugOutput } from './debug';
 import { errHostObject, ErrorFlow } from './errors';
 import { EventSlot, raiseEvent } from './events';
 import { GlobalScope } from './globals';
+import { Lifetimes } from './lifetime';
 import { RunSlot } from './guard';
 import { forContinues } from './loops';
 import { named, ObjectAccess, isP, objectOf, sy } from './objects';
@@ -69,6 +70,8 @@ export interface RuntimeOptions {
 	readonly documentObjects?: Readonly<Record<string, VbaObject>>;
 	/** How runs are cancelled from outside, and when a long computation yields. */
 	readonly cancel?: CancelSources;
+	/** Count object references for Class_Terminate (some class declares one). */
+	readonly lifetimes?: boolean;
 }
 
 /** The services behind the facade; the loader keeps them to drive runs. */
@@ -84,6 +87,7 @@ export class RuntimeServices {
 	readonly adapter: Adapter;
 	readonly registry: ProgramRegistry;
 	readonly globals: GlobalScope;
+	readonly life: Lifetimes;
 	/** The first compile error of each module that has one, by lower-cased module name. */
 	readonly compileErrors = new Map<string, VbaProgramDiagnostic>();
 
@@ -97,11 +101,12 @@ export class RuntimeServices {
 		const env = this.session;
 		this.conv = new Conversions(env);
 		this.ops = new Operators(env);
-		this.storage = new Storage(this.conv, env);
+		this.life = new Lifetimes(options.lifetimes ?? false, this.guard, this.session.err);
+		this.storage = new Storage(this.conv, env, this.life.on);
 		this.errors = new ErrorFlow(this.session.err);
 		this.debug = new DebugOutput(this.session);
 		this.adapter = new Adapter(this.conv);
-		this.registry = new ProgramRegistry(this.adapter, options.documentObjects ?? {});
+		this.registry = new ProgramRegistry(this.adapter, options.documentObjects ?? {}, this.life);
 		this.globals = new GlobalScope(options.globals ?? {}, options.globalObject);
 	}
 }
@@ -294,6 +299,16 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		self: instanceOf,
 		newColl: () => newCollection(s.session),
 		sy,
+		sw: s.life.sw,
+		ws: s.life.ws,
+		hd: s.life.hd,
+		rl: s.life.rl,
+		esc: s.life.esc,
+		gc: s.life.gc,
+		gcErr: s.life.gcErr,
+		pinE: s.guard.pins.elem,
+		pinT: s.guard.pins.temp,
+		autoEl: st.autoEl,
 	};
 	return Object.freeze(facade);
 }

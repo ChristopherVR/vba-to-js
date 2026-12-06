@@ -10,6 +10,7 @@ import type {
 } from 'vba-interpreter/semantic';
 import { array, lit, prop, rt, rtCall, seq } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
+import { holdsObjects } from '../analysis';
 import type { Lowering } from '../lowering';
 
 export class ArgumentLowerer {
@@ -33,8 +34,7 @@ export class ArgumentLowerer {
 		const sigs = this.L.ctx.program.sigs;
 		if (sigs.byRef(p)) {
 			if (arg.passing === 'ref') return this.reference(arg.expression);
-			// The temporary cell copies arrays and UDTs itself.
-			return rtCall('tmp', this.L.coerce.toValue(this.L.expr(arg.expression)));
+			return this.temporary(arg.expression);
 		}
 		return this.L.stored(arg.expression, sigs.repr(p));
 	}
@@ -58,15 +58,30 @@ export class ArgumentLowerer {
 		}
 		if (e.kind === 'CallOrIndex') {
 			const inv = this.L.ctx.bound.invocation(e);
-			if (inv?.kind === 'index')
-				return rtCall('elemRef', this.L.calls.arrayOf(e.target), this.indices(e.args));
+			if (inv?.kind === 'index') {
+				// The callee borrows the element: its array is locked until the statement ends.
+				this.L.ctx.pins++;
+				return rtCall('pinE', this.L.calls.arrayOf(e.target), this.indices(e.args));
+			}
 			// `v(i)` on a Variant: its element when it holds an array (decided at run time).
 			if (inv?.kind === 'dynamic' && this.L.ctx.bound.binding(e.target)?.kind !== 'dynamic') {
 				const values = this.late(e.args).values;
 				return this.L.settle(rtCall('idxRef', this.L.value(e.target), values));
 			}
 		}
-		return rtCall('tmp', this.L.coerce.toValue(this.L.expr(e)));
+		return this.temporary(e);
+	}
+
+	/**
+	 * An expression passed ByRef: a temporary cell (it copies arrays and UDTs itself). A temporary
+	 * object is held until the statement ends when objects are counted, so the callee cannot
+	 * drop its last reference.
+	 */
+	private temporary(e: Expression): JsExpr {
+		const value = this.L.coerce.toValue(this.L.expr(e));
+		if (!this.L.ctx.lifetime || !holdsObjects(this.L.typeOf(e))) return rtCall('tmp', value);
+		this.L.ctx.pins++;
+		return rtCall('pinT', value);
 	}
 
 	/** True for an expression `reference` can point at (a variable, element or field). */

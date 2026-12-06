@@ -137,6 +137,36 @@ line table (`lineInfo: false` drops it, about 8% smaller code and up to 30% fast
 is how an untrapped error reports its module, procedure, line and column (the stack has that
 innermost frame only).
 
+## Object lifetimes
+
+Class_Terminate runs when an object's last reference goes, at the end of the statement that
+dropped it, on the runtime's reference counting (`retain`, `release`, `escape`,
+`TerminationQueue`; `rt/lifetime.ts`). `ProgramAnalysis` turns it on only when some class
+declares a Class_Terminate, and then only for the procedures that can hold, create or drop an
+object (or call one that does); every other procedure compiles exactly as without it.
+
+- Stores into a variable that can hold an object (Object, a class, a Variant) are counted:
+  `x = $.sw(next, x)` retains the new value and releases the old one. Arrays that can hold objects
+  count their elements; a UDT field, a host member argument, a value returned to the host and a
+  default instance escape (they are never terminated).
+- `LifetimeInstrumenter` (`lower/lifetime.ts`) holds a procedure's ByVal object parameters and
+  `Me` on entry, releases its locals in reverse order of declaration, then its result, parameters,
+  With subjects and `Me` on every exit, and on an error exit collects at its own depth before
+  rethrowing, so its objects terminate before a caller's handler runs.
+- Every statement of such a procedure ends with `if ($q.size > 0) $.gc($d, $m)`: it terminates
+  what its frame queued since entry. An error in Class_Terminate is dropped and Err restored.
+  A Class_Terminate that may wait on a host makes the procedures that collect async.
+- A With subject is held from `With` to `End With`; leaving the block by Exit or GoTo keeps it
+  until the procedure leaves, and entering it again replaces it.
+- Borrows (`Pins`): an array element passed ByRef locks its array (ReDim raises 10) and a
+  temporary object passed ByRef is held, until the calling statement ends or a handler traps.
+  These apply with or without lifetimes.
+
+Cost (`bun bench/run.ts`, best of 5, Node 24): code that never touches objects is unchanged
+(fib(24) 0.6 ms either way); Variant-heavy code pays about 10 to 15% (bubble sort of 1500
+Variants 55 to 62 ms); creating and dropping 100k objects goes from 18 ms to 58 ms, most of it
+running 100k Class_Terminate calls.
+
 ## The sandbox
 
 - Generated code references only `$` (the frozen facade), its own mangled names (`v_`, `p_`,
@@ -180,13 +210,8 @@ innermost frame only).
 
 ## Known gaps
 
-`src/pipeline/conformance-known.json` lists the corpus cases that fail (178 of 183 pass); the
-list may only shrink. Four need `Class_Terminate` at the moment the last reference goes (an object
-held in an array or collection, a With subject or a local at a scope exit): the runtime now has
-reference counting (`retain`, `release`, `TerminationQueue`) and the interpreter uses it; this
-compiler does not yet, so `Class_Terminate` never runs here. `rv_byref_element_redim` needs an
-array element passed ByRef to lock its array for the duration of the call (ReDim in the callee
-raises 10). File I/O statements raise 445.
+`src/pipeline/conformance-known.json` lists the corpus cases that fail (none: 183 of 183 pass);
+the list may only shrink. File I/O statements raise 445.
 
 Order of evaluation follows Office: a store into a declared array or an early-bound Property Let
 evaluates the right side before the indexes; a Variant holding an array and a late-bound Let

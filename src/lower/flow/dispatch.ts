@@ -32,6 +32,8 @@ import {
 	ERL_AT_ERROR,
 	FAILED,
 	GOSUB,
+	GUARD,
+	PIN_MARK,
 	RUN_GUARD,
 	HANDLER,
 	ON_ERROR,
@@ -86,6 +88,7 @@ export class ControlFlowLowerer {
 			letStmt(ERL_AT_ERROR, lit(0)),
 			letStmt(GOSUB, array([])),
 			letStmt(ON_ERROR, rtCall('oeState')),
+			{ k: 'let', kind: 'const', id: PIN_MARK, init: prop(prop(GUARD, 'pins'), 'size') },
 			whileStmt(lit(true), loopBody, DISPATCH),
 		];
 	}
@@ -205,6 +208,8 @@ export class ControlFlowLowerer {
 		const action = ACTION;
 		return [
 			exprStmt(assign(prop(RUN_GUARD, 'depth'), DEPTH)),
+			// What the failed statement (and the frames it left) borrowed is given back.
+			exprStmt(method(prop(GUARD, 'pins'), 'unpin', PIN_MARK)),
 			{ k: 'let', kind: 'const', id: action, init: rtCall('onError', ON_ERROR, CAUGHT) },
 			// Erl reports the line of this error, whatever lines the handler passes later.
 			exprStmt(assign(ERL_AT_ERROR, ERL)),

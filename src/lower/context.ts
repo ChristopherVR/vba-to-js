@@ -75,6 +75,11 @@ export class ProgramContext {
 	isAsync(p: BoundProcedure): boolean {
 		return this.analysis.asyncProcs.has(p);
 	}
+
+	/** Object references are counted (some class has a Class_Terminate). */
+	get lifetimes(): boolean {
+		return this.analysis.lifetimes;
+	}
 }
 
 /** The instance a class or document module procedure runs on. */
@@ -90,6 +95,12 @@ export class ProcContext {
 	readonly isAsync: boolean;
 	/** True when the body is lowered to the dispatch loop (labels, GoTo, On Error). */
 	readonly flat: boolean;
+	/** Counts references, releases its locals on exit and collects at the end of statements. */
+	readonly lifetime: boolean;
+	/** With temporaries holding a counted subject, released when the procedure leaves. */
+	readonly heldWith: JsId[] = [];
+	/** Borrows (`$.pinE`, `$.pinT`) lowered so far: a statement that adds some gives them back. */
+	pins = 0;
 
 	constructor(
 		readonly program: ProgramContext,
@@ -101,6 +112,7 @@ export class ProcContext {
 		this.isAsync = procedure ? program.isAsync(procedure) : false;
 		const f = procedure?.facts;
 		this.flat = f ? f.hasGoTo || f.hasGoSub || f.hasOnGoTo || f.hasOnError || f.hasResume : false;
+		this.lifetime = procedure ? program.analysis.lifetimeProcs.has(procedure) : false;
 	}
 
 	/** The procedure being lowered, or null at module level. */

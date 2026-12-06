@@ -7,6 +7,7 @@ import {
 	copyValue,
 	defineUdt,
 	elemRef,
+	escape,
 	fieldRef,
 	refOf,
 	tempRef,
@@ -16,6 +17,7 @@ import {
 	vLng,
 	vUdt,
 	type Bound,
+	type MaybePromise,
 	type Ref,
 	type Udt,
 	type UdtField,
@@ -24,6 +26,7 @@ import {
 	type VbaEnv,
 } from 'vba-interpreter/runtime';
 import type { Conversions } from './convert';
+import { isP } from './promise';
 
 /** Pairs `[lo1, hi1, lo2, hi2, ...]` as runtime bounds. */
 function boundsOf(flat: readonly number[]): Bound[] {
@@ -39,6 +42,8 @@ export class Storage {
 		private readonly conv: Conversions,
 		/** The session: locale and limits of element coercion and allocation. */
 		private readonly env: VbaEnv,
+		/** Arrays that can hold objects count their references (lifetimes on). */
+		private readonly counting = false,
 	) {}
 
 	/** A reference over a getter and setter (a variable passed ByRef). */
@@ -68,8 +73,29 @@ export class Storage {
 		new VbaArray(elemVt, bounds ? boundsOf(bounds) : [], {
 			fixed,
 			env: this.env,
+			counting: this.counting && (elemVt === 9 || elemVt === 12),
 			...(init ? { init } : {}),
 		});
+
+	/**
+	 * An element of a `Dim a(n) As New C` array: read while Nothing, it gets a new object first
+	 * (`create` may wait on an asynchronous Class_Initialize).
+	 */
+	readonly autoEl = (
+		a: VbaArray,
+		indices: readonly number[],
+		create: () => MaybePromise<Value>,
+	): MaybePromise<Value> => {
+		const v = a.get(indices);
+		if (v.vt !== 9 || v.v !== null) return v;
+		const store = (o: Value): Value => {
+			if (!a.counting) escape(o);
+			a.set(indices, o);
+			return o;
+		};
+		const o = create();
+		return isP(o) ? o.then(store) : store(o);
+	};
 
 	/** `Array(...)` and ParamArray: a Variant array with lower bound `lo`. */
 	readonly arrOf = (values: readonly Value[], lo: number): Value =>
@@ -105,8 +131,12 @@ export class Storage {
 		return vArr(this.arr(elemVt, bounds, false));
 	};
 
-	/** Whole-array assignment to an array variable (`a = b`). */
-	readonly assignArr = (elemVt: number, v: Value): VbaArray => assignArray(elemVt, v, this.env);
+	/** Whole-array assignment to an array variable (`a = b`); the old array's objects go. */
+	readonly assignArr = (elemVt: number, v: Value, old?: VbaArray): VbaArray => {
+		const next = assignArray(elemVt, v, this.env);
+		old?.releaseAll();
+		return next;
+	};
 
 	/** `LBound(a[, dim])` of an array variable or a Value holding an array (13 otherwise). */
 	readonly lb = (a: VbaArray | Value, dim?: Value): Value =>

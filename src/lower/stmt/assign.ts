@@ -19,6 +19,7 @@ import {
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
+import { holdsObjects } from '../analysis';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
 
@@ -55,7 +56,10 @@ export class AssignmentLowerer {
 				return [exprStmt(rtCall('udtInto', place.read(), this.letValue(rhs)))];
 			}
 			if (place.repr.kind === 'array') {
-				return [place.write(rtCall('assignArr', lit(place.repr.elemVt), this.letValue(rhs)))];
+				const vt = lit(place.repr.elemVt);
+				// The old array's objects are released when objects are counted.
+				const old = this.L.ctx.program.lifetimes ? [place.read()] : [];
+				return [place.write(rtCall('assignArr', vt, this.letValue(rhs), ...old))];
 			}
 			const scalar = place.type.kind === 'scalar' ? place.type : null;
 			if (scalar?.fixedLength) {
@@ -157,12 +161,13 @@ export class AssignmentLowerer {
 		set: boolean,
 	): JsStmt[] {
 		switch (b?.kind) {
-			case 'udtField':
-				return [
-					exprStmt(
-						method(prop(this.L.exprs.names.object(target), 'v'), 'set', lit(b.field.name), value),
-					),
-				];
+			case 'udtField': {
+				// A UDT field does not count references: an object stored there is never terminated.
+				const stored =
+					this.L.ctx.program.lifetimes && holdsObjects(b.field.type) ? rtCall('esc', value) : value;
+				const udt = prop(this.L.exprs.names.object(target), 'v');
+				return [exprStmt(method(udt, 'set', lit(b.field.name), stored))];
+			}
 			case 'procedure':
 				return this.property(target, b.group, EMPTY_SITE, value, set);
 			case 'member':

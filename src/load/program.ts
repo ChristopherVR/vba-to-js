@@ -13,7 +13,7 @@ import {
 	type VbaRunResult,
 	type VbaStackFrame,
 } from 'vba-interpreter/exec';
-import { VbaAbort, VbaRuntimeError, type Ref, type Value } from 'vba-interpreter/runtime';
+import { escape, VbaAbort, VbaRuntimeError, type Ref, type Value } from 'vba-interpreter/runtime';
 import type { LateArg } from '../rt/adapt';
 import type { RegisteredProc } from '../rt/registry';
 import type { RuntimeServices } from '../rt/runtime';
@@ -143,6 +143,9 @@ export class CompiledProgram implements VbaProgram {
 			if (!nested) slot.begin();
 			const started = t.proc.late(t.args, t.proc.self);
 			const value = started instanceof Promise ? await slot.park(started) : started;
+			// The host holds what it receives: it never terminates behind the host's back.
+			if (t.proc.sig.returns && value) escape(value);
+			if (!nested) await this.parts.services.life.drain();
 			return completed(t.proc.sig.returns ? value : undefined, slot.g.executed);
 		} catch (e) {
 			return this.failure(e);

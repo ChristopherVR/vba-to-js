@@ -1,9 +1,9 @@
 // What every statement lowerer receives: the procedure's lowering services, the sink it writes
 // to, and a way to lower nested bodies (so If, loops and With recurse through the dispatcher).
 import type { Statement } from 'vba-interpreter/lang';
-import { assign, exprStmt, lit, prop } from '../../ir/build';
+import { assign, bin, exprStmt, ifStmt, lit, method, prop, rtCall } from '../../ir/build';
 import type { JsStmt } from '../../ir/nodes';
-import { GUARD } from '../internal';
+import { DEPTH, GUARD, PIN_MARK, QUEUE, QUEUE_MARK } from '../internal';
 import type { Lowering } from '../lowering';
 import type { AssignmentLowerer } from './assign';
 import type { FlowSink } from './sink';
@@ -26,4 +26,22 @@ export function lineStmt(scope: StatementScope, s: Statement): JsStmt[] {
 		column: s.span.start.column,
 	});
 	return [exprStmt(assign(prop(GUARD, 'ln'), lit(n)))];
+}
+
+/**
+ * What ends a statement: the borrows it made are given back (an array locked for a ByRef element,
+ * a held temporary), and in a procedure that counts objects, the objects its frame dropped are
+ * terminated (`if ($q.size > 0) $.gc($d, $m)`, awaited when Class_Terminate may wait).
+ */
+export function endStatement(scope: StatementScope, pinsBefore: number): JsStmt[] {
+	const ctx = scope.L.ctx;
+	const out: JsStmt[] = [];
+	if (ctx.pins > pinsBefore) {
+		out.push(exprStmt(method(prop(GUARD, 'pins'), 'unpin', PIN_MARK)));
+	}
+	if (ctx.lifetime) {
+		const collect = scope.L.settle(rtCall('gc', DEPTH, QUEUE_MARK));
+		out.push(ifStmt(bin('>', prop(QUEUE, 'size'), lit(0)), [exprStmt(collect)]));
+	}
+	return out;
 }

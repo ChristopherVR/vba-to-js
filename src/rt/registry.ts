@@ -5,6 +5,7 @@ import { normalizeDocumentObjects } from 'vba-interpreter/exec';
 import {
 	assignArray,
 	EMPTY,
+	escape,
 	vArr,
 	VbaRuntimeError,
 	type MaybePromise,
@@ -17,6 +18,7 @@ import { decodeSig, type ProcSig } from '../abi/signature';
 import { isRef, type Adapter, type LateArg, type LateProc, type NativeProc } from './adapt';
 import { isP } from './promise';
 import { ClassInstance, CompiledClass, type ClassMember } from './classes';
+import type { Lifetimes } from './lifetime';
 
 export type MemberKind = keyof Omit<ClassMember, 'params'>;
 
@@ -42,6 +44,7 @@ export class ProgramRegistry {
 	constructor(
 		private readonly adapter: Adapter,
 		documentObjects: Readonly<Record<string, VbaObject>>,
+		private readonly life: Lifetimes,
 	) {
 		// Own entries only, keyed case-insensitively: a module named `constructor` or `Sheet1` finds
 		// its host object (or none), never one inherited from Object.prototype.
@@ -77,6 +80,7 @@ export class ProgramRegistry {
 			...(defaultMember ? { defaultMember } : {}),
 			...(newEnum ? { newEnum } : {}),
 			implementsList,
+			life: this.life,
 		});
 		this.classes.set(name.toLowerCase(), cls);
 		return cls;
@@ -93,9 +97,8 @@ export class ProgramRegistry {
 		isPublic: boolean,
 	): void => {
 		const late = this.adapter.lateBound(fn, decodeSig(sig), true);
-		if (name.toLowerCase() === 'class_initialize' && kind === 'call') {
-			cls.initialize = late;
-		}
+		if (kind === 'call' && name.toLowerCase() === 'class_initialize') cls.initialize = late;
+		if (kind === 'call' && name.toLowerCase() === 'class_terminate') cls.terminator = late;
 		cls.add(name, kind, late, params, isPublic);
 	};
 
@@ -124,7 +127,8 @@ export class ProgramRegistry {
 			const v = stored(self);
 			if (!create || v.vt !== 9 || v.v !== null) return v;
 			const keep = (o: Value): Value => {
-				fieldOf(self)[key] = o;
+				const f = fieldOf(self);
+				f[key] = this.life.sw(o, f[key] as Value);
 				return o;
 			};
 			const made = create();
@@ -133,8 +137,11 @@ export class ProgramRegistry {
 		const write = (self: unknown, v: Value): void => {
 			const f = fieldOf(self);
 			if (repr === 'raw') f[key] = a.unbox(vt, v);
-			else if (repr === 'array') f[key] = assignArray(vt, v);
-			else f[key] = a.store(vt, v);
+			else if (repr === 'array') {
+				const next = assignArray(vt, v);
+				(f[key] as VbaArray).releaseAll();
+				f[key] = next;
+			} else f[key] = this.life.on ? this.life.sw(a.store(vt, v), f[key] as Value) : a.store(vt, v);
 		};
 		const valueOf = (x: LateArg | undefined): Value =>
 			x === undefined ? EMPTY : isRef(x) ? x.get() : x;
@@ -198,6 +205,8 @@ export class ProgramRegistry {
 		if (known) return known;
 		const r = cls.create();
 		const keep = (o: VObj): VObj => {
+			// The default instance lives as long as the program: never terminated.
+			escape(o);
 			this.predeclared.set(cls, o);
 			return o;
 		};

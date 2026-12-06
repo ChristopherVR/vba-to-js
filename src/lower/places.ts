@@ -50,7 +50,7 @@ class SlotPlace implements Place {
 	}
 
 	assign(value: JsExpr): JsExpr {
-		return assign(this.target, value);
+		return assign(this.target, this.counted(value));
 	}
 
 	ref(): JsExpr {
@@ -59,8 +59,17 @@ class SlotPlace implements Place {
 		return rtCall(
 			'ref',
 			arrow([], asValue),
-			arrow([v], [exprStmt(assign(this.target, this.incoming(v)))]),
+			arrow([v], [exprStmt(assign(this.target, this.counted(this.incoming(v))))]),
 		);
+	}
+
+	/**
+	 * With lifetimes on, a store of something that can be an object retains it and releases what
+	 * it replaces (`$.sw(next, old)`: the new value is evaluated before the old one is read).
+	 */
+	private counted(value: JsExpr): JsExpr {
+		if (!this.ctx.program.lifetimes || !countsObjects(this.repr)) return value;
+		return rtCall('sw', value, this.target);
 	}
 
 	/**
@@ -109,6 +118,10 @@ class RefPlace implements Place {
 		return this.id;
 	}
 }
+
+/** A Value slot that can hold an object: an Object, a class or a Variant. */
+export const countsObjects = (r: Repr): boolean =>
+	r.kind === 'value' && (r.vt === 9 || r.vt === 12);
 
 export class PlaceResolver {
 	constructor(private readonly ctx: ProcContext) {}

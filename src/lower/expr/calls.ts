@@ -14,7 +14,7 @@ import { lenOfType } from 'vba-interpreter/runtime';
 import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import { libraryKey } from '../../abi/library-key';
 import { interfaceMember as qualified } from '../../abi/interface-member';
-import { array, call, lit, method, prop, rt, rtCall } from '../../ir/build';
+import { array, arrow, call, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
@@ -22,6 +22,7 @@ import { ERL_AT_ERROR } from '../internal';
 import type { Lowering } from '../lowering';
 import { storageVtOf, type Lowered } from '../repr';
 import { ArgumentLowerer } from './args';
+import { createObject } from './objects';
 
 type Use = 'value' | 'statement';
 
@@ -240,6 +241,14 @@ export class CallLowerer {
 	): Lowered {
 		const arr = this.arrayOf(target);
 		const vt = elementType.kind === 'array' ? 12 : storageVtOf(elementType);
+		const b = this.L.ctx.bound.binding(target);
+		const isNew = (b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.isNew;
+		if (isNew && elementType.kind === 'object') {
+			// `Dim a(n) As New C`: an element read while Nothing gets a new object first.
+			const create = arrow([], createObject(this.L.ctx.program, elementType));
+			const read = rtCall('autoEl', arr, this.args.indices(args), create);
+			return { expr: this.L.settle(read), repr: { kind: 'value', vt }, type: elementType };
+		}
 		return {
 			expr: method(arr, 'get', this.args.indices(args)),
 			repr: { kind: 'value', vt },

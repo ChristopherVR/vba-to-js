@@ -3,8 +3,11 @@
 // are just unknown members); each instance is a `ClassInstance` implementing the host object
 // protocol, so host code, CallByName and late-bound generated code all reach it the same way.
 // A document module is a single instance whose unknown members fall through to its host object.
+// With lifetimes on, a class instance counts its references and runs Class_Terminate when the
+// last one goes (lifetime.ts); a document module's instance never terminates.
 import { splitInterfaceMember } from '../abi/interface-member';
 import {
+	counted,
 	EventHub,
 	placeArgs,
 	VbaRuntimeError,
@@ -17,6 +20,7 @@ import {
 	type VObj,
 } from 'vba-interpreter/runtime';
 import { isRef, LATE_TARGET, type LateArg, type LateProc, type LateTarget } from './adapt';
+import { releaseFields, type Lifetimes, type Terminable } from './lifetime';
 import { isP } from './promise';
 
 /** One public member of a class: up to one procedure per access kind. */
@@ -40,6 +44,8 @@ export interface ClassOptions {
 	readonly newEnum?: string;
 	/** Interfaces the class `Implements`, for `IFace_Member` fallback. */
 	readonly implementsList?: readonly string[];
+	/** Reference counting, when some class of the program has a Class_Terminate. */
+	readonly life?: Lifetimes;
 }
 
 export class CompiledClass {
@@ -48,6 +54,8 @@ export class CompiledClass {
 	readonly interfaceMembers = new Map<string, ClassMember>();
 	/** `Class_Initialize`, if declared (may be asynchronous). */
 	initialize: LateProc | undefined;
+	/** `Class_Terminate`, if declared (may be asynchronous). */
+	terminator: LateProc | undefined;
 
 	constructor(readonly options: ClassOptions) {}
 
@@ -84,6 +92,11 @@ export class CompiledClass {
 	/** `New Class`: fields, then Class_Initialize. */
 	create(): MaybePromise<VObj> {
 		const inst = new ClassInstance(this, undefined);
+		const life = this.options.life;
+		if (life?.on) {
+			counted(inst);
+			life.queue(inst);
+		}
 		this.options.init(inst);
 		const obj: VObj = { vt: 9, v: inst };
 		const init = this.initialize;
@@ -93,13 +106,16 @@ export class CompiledClass {
 	}
 }
 
-export class ClassInstance implements VbaObject, LateTarget {
+export class ClassInstance implements VbaObject, LateTarget, Terminable {
 	readonly [LATE_TARGET] = true as const;
 	/** Fields by mangled name; a null prototype, so no inherited keys exist. */
 	readonly f: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
 	readonly events = new EventHub();
 	/** The instance as an object Value (`Me`). */
 	readonly value: VObj = { vt: 9, v: this };
+	private refs = 0;
+	private escaped = false;
+	private terminated = false;
 
 	constructor(
 		readonly cls: CompiledClass,
@@ -172,6 +188,34 @@ export class ClassInstance implements VbaObject, LateTarget {
 	/** A document module's instance is its host object (`Me Is ThisWorkbook`). */
 	identity(): unknown {
 		return this.host?.identity?.() ?? this.host ?? this;
+	}
+
+	retain(): void {
+		this.refs++;
+	}
+
+	release(): void {
+		if (--this.refs > 0 || this.escaped || this.terminated) return;
+		this.cls.options.life?.queue(this);
+	}
+
+	/** Now held where references are not counted: never terminated. */
+	escape(): void {
+		this.escaped = true;
+	}
+
+	/** Runs Class_Terminate if no counted reference is left, then releases what its fields hold. */
+	terminate(): MaybePromise<void> {
+		if (this.terminated || this.escaped || this.refs > 0) return undefined;
+		this.terminated = true;
+		const done = (): undefined => {
+			releaseFields(this.f);
+			return undefined;
+		};
+		const t = this.cls.terminator;
+		if (!t) return done();
+		const r = t([], this);
+		return isP(r) ? r.then(done) : done();
 	}
 
 	private fallback(): VbaObject {

@@ -33,3 +33,13 @@ export const DISPATCH = internal('$loop');
 export const ACTION = internal('$act');
 /** A return value computed before the call depth is restored. */
 export const RESULT = internal('$r');
+/** The run's borrow count on entry: a trapped error gives back what the failed statement borrowed. */
+export const PIN_MARK = internal('$pm');
+/** The run's termination queue (`$c.q`), read once on entry of a procedure that counts objects. */
+export const QUEUE = internal('$q');
+/** The queue position on entry: a statement collects only what its frame queued since. */
+export const QUEUE_MARK = internal('$m');
+/** A return value computed before the locals are released. */
+export const RETURNED = internal('$rv');
+/** The exception leaving a procedure that counts objects. */
+export const THROWN = internal('$x');

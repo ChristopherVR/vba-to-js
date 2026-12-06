@@ -3,7 +3,10 @@
 //   function, an event, a late-bound interface call or a class whose Class_Initialize is async);
 // - which ByRef parameters can travel by value (never written in the callee, and the callee
 //   cannot reach shared state that could alias the argument);
-// - which class modules are implemented by others (calls through them stay late-bound).
+// - which class modules are implemented by others (calls through them stay late-bound);
+// - whether object lifetimes are tracked at all (only when some class has a Class_Terminate) and
+//   which procedures take part: those that can hold, create or drop an object, or call one that
+//   does. Code that never touches objects is compiled exactly as without lifetimes.
 // Every fact is a fixpoint over `facts.callees`, so the cost is linear in calls times rounds.
 import { forEachChild } from 'vba-interpreter/lang';
 import type {
@@ -11,8 +14,15 @@ import type {
 	BoundProcedure,
 	BoundProgram,
 	ParamSymbol,
+	StaticType,
 	VariableSymbol,
 } from 'vba-interpreter/semantic';
+
+/** A type whose values can hold an object reference (an object, a Variant, an array of them). */
+export function holdsObjects(t: StaticType): boolean {
+	if (t.kind === 'array') return holdsObjects(t.element);
+	return t.kind === 'object' || t.kind === 'variant';
+}
 
 type AnyNode = Parameters<typeof forEachChild>[0];
 
@@ -23,18 +33,31 @@ interface ProcScan {
 	readonly creates: Set<BoundModule>;
 	/** Calls a member of a class that other classes implement. */
 	interfaceCall: boolean;
+	/** Reads, stores or creates something that can hold an object. */
+	touchesObjects: boolean;
 }
 
 export class ProgramAnalysis {
 	readonly asyncProcs = new Set<BoundProcedure>();
 	readonly byValueParams = new Set<ParamSymbol>();
 	readonly interfaces = new Set<BoundModule>();
+	/** Some class declares Class_Terminate: object references are counted. */
+	readonly lifetimes: boolean;
+	/** Procedures that count references, release their locals and collect terminated objects. */
+	readonly lifetimeProcs = new Set<BoundProcedure>();
+	private readonly terminators: BoundProcedure[] = [];
 	private readonly scans = new Map<BoundProcedure, ProcScan>();
 
 	constructor(private readonly bound: BoundProgram) {
 		for (const m of bound.modules) for (const i of m.implements) this.interfaces.add(i);
 		const procs = bound.modules.flatMap((m) => m.procedures);
 		for (const p of procs) this.scans.set(p, this.scan(p));
+		for (const m of bound.modules) {
+			const t = m.kind === 'class' ? m.handler('Class', 'Terminate') : null;
+			if (t) this.terminators.push(t);
+		}
+		this.lifetimes = this.terminators.length > 0;
+		if (this.lifetimes) this.solveLifetimes(procs);
 		this.solveAsync(procs);
 		this.solveByValue(procs);
 	}
@@ -44,6 +67,13 @@ export class ProgramAnalysis {
 			creates: new Set(),
 			sharedState: false,
 			interfaceCall: false,
+			touchesObjects:
+				p.module.kind === 'class' ||
+				p.params.some((q) => holdsObjects(q.type)) ||
+				p.locals.some((v) => holdsObjects(v.type)) ||
+				(p.result !== null && holdsObjects(p.result.type)) ||
+				p.withBlocks.some((w) => holdsObjects(w.subjectType)) ||
+				[...p.facts.library].some((e) => e.mayReturnObject),
 		};
 		const stack: AnyNode[] = [...p.declaration.body];
 		while (stack.length > 0) {
@@ -59,11 +89,15 @@ export class ProgramAnalysis {
 			const t = this.bound.typeOf(node as never);
 			const cls = t.kind === 'object' && t.classModule ? this.bound.module(t.classModule) : null;
 			if (cls) out.creates.add(cls);
+			out.touchesObjects = true;
 			return;
 		}
 		const b = this.bound.binding(node as never);
 		if (!b) return;
-		if (b.kind === 'variable' || b.kind === 'implicit') this.variable(b.symbol, out);
+		if (b.kind === 'variable' || b.kind === 'implicit') {
+			this.variable(b.symbol, out);
+			if (holdsObjects(b.symbol.type)) out.touchesObjects = true;
+		}
 		if (b.kind === 'procedure' && b.receiver === 'object' && this.interfaces.has(b.group.module)) {
 			out.interfaceCall = true;
 		}
@@ -71,14 +105,46 @@ export class ProgramAnalysis {
 
 	private variable(v: VariableSymbol, out: ProcScan): void {
 		if (v.scope !== 'local' && v.scope !== 'result' && v.usage.written) out.sharedState = true;
-		if (v.isNew && v.type.kind === 'object' && v.type.classModule) {
-			const cls = this.bound.module(v.type.classModule);
+		const t = v.type.kind === 'array' ? v.type.element : v.type;
+		if (v.isNew && t.kind === 'object' && t.classModule) {
+			const cls = this.bound.module(t.classModule);
 			if (cls) out.creates.add(cls);
 		}
 	}
 
 	private initializer(cls: BoundModule): BoundProcedure | null {
 		return cls.handler('Class', 'Initialize');
+	}
+
+	/**
+	 * Procedures that take part in lifetimes: they touch objects (hold, create, read late-bound
+	 * members, which may drop objects in a Collection or a class), or call one that does, since a
+	 * callee's released locals are collected at the end of the caller's statement.
+	 */
+	private solveLifetimes(procs: readonly BoundProcedure[]): void {
+		for (const p of procs) {
+			const scan = this.scans.get(p) as ProcScan;
+			const f = p.facts;
+			if (scan.touchesObjects || scan.creates.size > 0 || f.dynamic || f.implicitCalls) {
+				this.lifetimeProcs.add(p);
+			}
+		}
+		let changed = true;
+		while (changed) {
+			changed = false;
+			for (const p of procs) {
+				if (this.lifetimeProcs.has(p)) continue;
+				if ([...p.facts.callees].some((c) => this.lifetimeProcs.has(c))) {
+					this.lifetimeProcs.add(p);
+					changed = true;
+				}
+			}
+		}
+	}
+
+	/** A Class_Terminate can wait on a host, so collecting terminated objects can too. */
+	private terminateMayWait(): boolean {
+		return this.terminators.some((t) => this.asyncProcs.has(t));
 	}
 
 	private solveAsync(procs: readonly BoundProcedure[]): void {
@@ -106,7 +172,8 @@ export class ProgramAnalysis {
 					const init = this.initializer(c);
 					return init !== null && this.asyncProcs.has(init);
 				});
-				if (viaCall || viaNew) {
+				const viaTerminate = this.lifetimeProcs.has(p) && this.terminateMayWait();
+				if (viaCall || viaNew || viaTerminate) {
 					this.asyncProcs.add(p);
 					changed = true;
 				}
