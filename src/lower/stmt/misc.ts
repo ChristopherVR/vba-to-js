@@ -11,7 +11,7 @@ import type {
 	ReDimStatement,
 } from 'vba-interpreter/lang';
 import { storageVtOf } from '../repr';
-import { array, exprStmt, lit, method, rtCall } from '../../ir/build';
+import { array, exprStmt, lit, method, prop, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
@@ -52,10 +52,22 @@ export class MiscLowerer {
 		for (const c of s.clauses) {
 			const b = this.L.ctx.bound.binding(c.target);
 			const place = b ? this.L.exprs.names.place(b) : null;
-			if (!place) throw new LowerError('ReDim needs an array variable', c.span);
 			const bounds = array(
 				c.bounds.flatMap((d) => [d.lower ? this.L.raw(d.lower, 3) : lit(base), this.L.raw(d.upper, 3)]),
 			);
+			if (!place) {
+				if (b?.kind !== 'udtField' || c.target.kind !== 'MemberAccess') {
+					throw new LowerError('ReDim needs an array variable', c.span);
+				}
+				// `ReDim u.items(n)`: resize the field's array and store it back.
+				const holder = prop(this.L.exprs.names.object(c.target), 'v');
+				const t = b.field.type;
+				const elemVt = storageVtOf(t.kind === 'array' ? t.element : t);
+				const current = method(holder, 'get', lit(b.field.name));
+				const resized = rtCall('redimV', current, lit(elemVt), bounds, lit(s.preserve));
+				out.push(exprStmt(method(holder, 'set', lit(b.field.name), resized)));
+				continue;
+			}
 			if (place.repr.kind === 'array') {
 				out.push(exprStmt(rtCall('redim', place.read(), bounds, lit(s.preserve))));
 				continue;
