@@ -111,6 +111,12 @@ It prints `completed ["Fib(25) = 75025 "]`.
 `vba-to-js/host` has `hostClass` and the value functions for the objects a macro talks to
 ([running compiled programs](https://christophervr.github.io/vba-to-js/guide/running)).
 
+A program reaches files, `Environ` and the clock only through the platform its session is given;
+without one, file statements raise error 445. `nodePlatform` from `vba-to-js/node` gives it one
+folder, read-only unless `write` is set, and `browserPlatform` with a `MemoryFileSystem` from
+`vba-to-js/browser` gives it files in memory in any engine
+([files and the platform](https://christophervr.github.io/vba-to-js/guide/files)).
+
 ## From the command line
 
 ```sh
@@ -132,11 +138,31 @@ npx vba-to-js compile macros/ --out build/   # build/program.js, standalone
   [vba-interpreter](https://github.com/ChristopherVR/vba-interpreter), so both behave alike, and
   the compiler passes a conformance corpus captured from real Excel
   ([what is supported](https://christophervr.github.io/vba-to-js/guide/compatibility)).
-- **Sandboxed and bounded.** Generated code is audited before it is loaded and can reach nothing
+- **Checked and bounded.** Generated code is audited before it is loaded and can reach nothing
   but the runtime object it is given; every run has step, time and call-depth limits
-  ([sandbox and limits](https://christophervr.github.io/vba-to-js/guide/sandbox)).
+  ([sandbox and limits](https://christophervr.github.io/vba-to-js/guide/sandbox)). See
+  [Security](#security) for what that does not isolate.
 - **Measured.** [Compiled or interpreted](https://christophervr.github.io/vba-to-js/guide/choosing) has benchmark figures, and the
   [playground](https://christophervr.github.io/vba-to-js/playground) compares both on your own code.
+
+## Security
+
+What the compiler checks, and what it does not: the generated JavaScript is parsed again (acorn)
+and accepted only when every node, identifier and property is one the emitter writes; it is
+evaluated in one place, with nothing but the runtime object in scope, and carries step, time and
+call-depth checks. That makes a macro unable to name a global or reach `Function` through the
+code it was compiled to. It is not an isolation boundary: the program runs in the host's realm,
+reaches whatever host objects you pass, and a defect in the compiler or the check would run with
+your page's or process's rights. A host that runs untrusted documents should run the program in a
+Worker or a separate process with only the host objects it needs.
+
+Translated code is ordinary JavaScript: it has no sandbox and no capability boundary, and runs
+with the rights of whatever runs it. Translating a macro you do not trust and running the result
+is running untrusted code; to run untrusted macros, use the compiler (`vba-to-js/compile`).
+
+Two things are written verbatim, by design: `// @vba` pragma lines and the text of
+`notTranslated(...)` calls are VBA the translator kept, and the reverse writes them back as they
+are. Reverse only TypeScript you would trust as VBA.
 
 ## Contributing
 

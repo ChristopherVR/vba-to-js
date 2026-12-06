@@ -107,9 +107,12 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Integer overflow** without `overflowChecks`; Null propagating through `And` and `Or`;
   `Option Base 1` for `Array()`.
 - **Empty and Missing** are both `undefined`, so `IsMissing` of a passed Empty Variant is True.
-- **File statements** (`Open`, `Print #`, `Line Input #`, ...): a diagnostic. The file functions
-  (`Dir`, `Kill`, `FileLen`, ...) translate, over the platform given to `configureHelpers`, which
-  must answer synchronously (a `MemoryFileSystem`).
+- **File statements** (`Open`, `Print #`, `Input #`, `Get`, ...) need the program's file table
+  and may wait on the file system, so they raise error 445; a compiled program runs them over a
+  platform. The file functions (`Dir`, `Kill`, `FileLen`, ...) translate, over the platform given
+  to `configureHelpers`, which must answer synchronously (a `MemoryFileSystem`).
+- **Members of objects from `CreateObject`** (`Scripting.Dictionary`, `VBScript.RegExp`,
+  `Scripting.FileSystemObject`) are not reachable as JavaScript members.
 
 Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that
 declares an `Enum` (TypeScript `enum` needs a transform): use `--experimental-transform-types`, a
@@ -213,28 +216,29 @@ names that differ only in case in TypeScript collide in VBA, which the reverse d
 
 ## How close the round trip comes
 
-Over the vba-interpreter conformance corpus (184 cases, 228 program modules besides the harness),
+Over the vba-interpreter conformance corpus (241 cases, 318 program modules besides the harness),
 VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
-| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 25      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 174     |
-| **different**                                                                      | 29      |
+| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 58      |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 217     |
+| **different**                                                                      | 43      |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-The 29 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
+The 43 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
 arguments become positional, fixed-length strings lose their length, module-qualified names lose
 their qualifier, type-declaration suffixes and `Def` statements become `As` clauses, the `Error`
-statement becomes `Err.Raise`, and a few control shapes come back as their equivalents. 16 cases
-carry a diagnostic (translator or reverse). Run back through the interpreter, the round-tripped
-programs of 171 of 184 cases print what Excel printed.
+statement becomes `Err.Raise`, `#f` in a file function's argument comes back as `f`,
+`d.Items()(i)` comes back as `d.Items(i)`, and a few control shapes come back as their
+equivalents. 54 cases carry a diagnostic (translator or reverse). Run back through the
+interpreter, the round-tripped programs of 220 of 241 cases print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
-Excel in 102 of 184 cases; most of the rest differ only in the numeric subtype of a Variant.
+Excel in 102 of 241 cases; most of the rest differ only in the numeric subtype of a Variant.
 `src/translate/semantic-known.json` lists each remaining case with the reason. Both lists may only
 shrink.
