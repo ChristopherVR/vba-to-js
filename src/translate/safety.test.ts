@@ -123,16 +123,20 @@ describe('members of objects known at run time', () => {
 	});
 });
 
-describe('library functions the helpers do not have', () => {
-	it('reports Dir and CurDir instead of failing or importing a missing name', () => {
+describe('library functions over the platform', () => {
+	it('translates Dir and CurDir in both helper modes, declared and bundled', () => {
 		const source =
 			'Sub Main()\r\n    Debug.Print Dir("*.txt"), Dir$(), CurDir, CurDir$("C")\r\nEnd Sub\r\n';
 		for (const helpers of ['standalone', 'import'] as const) {
 			const r = translateModules([{ name: 'M', kind: 'standard', source }], { helpers });
 			const code = r.modules[0]?.code ?? '';
-			expect(r.diagnostics.filter((d) => d.code === 'unsupported')).toHaveLength(4);
-			expect(code).toContain('notTranslated(\'Dir("*.txt")\')');
-			expect(code).not.toMatch(/import \{[^}]*\b(?:Dir|CurDir)\b/);
+			expect(r.diagnostics).toEqual([]);
+			expect(code).toMatch(/import \{[^}]*\bDir\b/);
+			expect(code).toMatch(/import \{[^}]*\bCurDir\b/);
+			if (helpers === 'standalone') {
+				const dts = r.support.find((f) => f.fileName === 'vba-helpers.d.ts')?.code ?? '';
+				expect(dts).toMatch(/export \{[^}]*\bDir\b/);
+			}
 		}
 	});
 
