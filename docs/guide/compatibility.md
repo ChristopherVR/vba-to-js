@@ -47,16 +47,19 @@ These samples print the same compiled and interpreted (the documentation tests c
 
 ## What is refused
 
-Statements and functions that would reach the machine raise the error a VBA user would
-recognise, at run time, so the rest of the module still runs:
+Without a [platform](./files), statements and functions that would reach the machine raise the
+error a VBA user would recognise, at run time, so the rest of the module still runs:
 
 <<< @/examples/refused.ts
 
 <<< @/examples/refused.output.txt [output]
 
-A `Declare` statement is reported as a diagnostic ("Declare statements are not supported in this
-environment") and calling the procedure raises error 445. `CreateObject` and `GetObject` always
-raise error 429: a host offers its objects through `globals` or its global object instead.
+Given a platform, the file statements and functions run over the files it grants. A `Declare`
+statement is reported as a diagnostic ("Declare statements are not supported in this
+environment") and calling the procedure raises error 445, as does `Shell`. `CreateObject` makes
+the built-in `Scripting.Dictionary`, `VBScript.RegExp` and `Scripting.FileSystemObject` (whose
+file members use the platform) and objects the platform's `objects` option adds; any other class
+raises error 429, and a host offers its own objects through `globals` instead.
 
 ## Order of evaluation
 

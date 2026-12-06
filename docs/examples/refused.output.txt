@@ -1,4 +1,4 @@
-FileIO: runtime: error 445, Object doesn't support this action
+FileIO: runtime: error 445, Open is not supported in this environment
 Shell: runtime: error 445, Shell is not supported in this environment
-CreateObject: runtime: error 429, ActiveX component can't create object (Scripting.FileSystemObject)
+CreateObject: runtime: error 429, ActiveX component can't create object (WScript.Shell)
 Kill: runtime: error 445, Kill is not supported in this environment

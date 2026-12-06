@@ -65,6 +65,7 @@ const guide: DefaultTheme.SidebarItem[] = [
 		text: 'The compiler',
 		items: [
 			{ text: 'Running compiled programs', link: '/guide/running' },
+			{ text: 'Files and the platform', link: '/guide/files' },
 			{ text: 'The generated code', link: '/guide/generated-code' },
 			{ text: 'Sandbox and limits', link: '/guide/sandbox' },
 			{ text: 'Compiled or interpreted?', link: '/guide/choosing' },

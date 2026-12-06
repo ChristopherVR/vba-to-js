@@ -53,12 +53,17 @@ compiler did.
 
 ## What it does not do
 
-- It does not touch files, the network or the registry. Statements that would (file I/O,
-  `Declare`, `Shell`, `CreateObject`) raise the VBA error a user would recognise.
+- It touches files only through a [platform](./files) you give it: a folder on disk, an
+  in-memory file system or the browser's private storage, granting only what you choose. Without
+  one, file statements raise error 445. It never reaches the network or the registry, and
+  `Declare`, `Shell` and unknown `CreateObject` classes raise the VBA error a user would
+  recognise.
 - It does not run outside VBA's rules: a construct the shared parser does not support is a
   compile error in both libraries.
 - Compiled code runs in your realm. The audit keeps it away from your globals, but a host that
   runs untrusted documents should still run programs in a Worker; see
   [Sandbox and limits](./sandbox).
+- Translated code has no sandbox at all: it is ordinary JavaScript that runs with the rights of
+  whatever runs it. To run macros you do not trust, compile them.
 
 Next: [compile and run a macro](./getting-started).

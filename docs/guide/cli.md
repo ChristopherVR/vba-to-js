@@ -16,7 +16,8 @@ npx vba-to-js reverse src/macros --out vba/         # back to .bas and .cls file
 npx vba-to-js compile exported/ --out build/        # build/program.js, a standalone program
 ```
 
-`translate --out` writes `vba-helpers.js` and `vba-helpers.d.ts` next to the modules, so the
+`translate --out` writes `vba-helpers.js` and `vba-helpers.d.ts` (both holding only what the
+project uses) next to the modules, so the
 folder runs with nothing installed ([run the translation](./translate#run-the-translation));
 `--import-helpers` imports `vba-to-js/helpers` instead. A module printed to standard output
 imports the package, since there is no folder to put the helpers in. `compile` writes the

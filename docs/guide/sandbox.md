@@ -48,6 +48,28 @@ length, array size and collection size; `limits` overrides any of them.
 - The clock, `signal` and `isCancelled` are read at those same checks, at least every few
   milliseconds.
 
+## What this does not isolate
+
+The checks make a macro unable to name a global or reach `Function` through the code it was
+compiled to. They are not an isolation boundary: the program runs in the host's realm, reaches
+whatever host objects you pass, and a defect in the compiler or the check would run with your
+page's or process's rights. A host that runs untrusted documents should run the program in a
+Worker or a separate process with only the host objects it needs.
+
+Translated code is ordinary JavaScript: it has no sandbox and no capability boundary, and runs
+with the rights of whatever runs it. Translating a macro you do not trust and running the result
+is running untrusted code; to run untrusted macros, use the compiler (`vba-to-js/compile`), and
+keep the points above in mind.
+
+## What a macro can reach
+
+Only what you hand it: the host objects in `globals`, `globalObject` and `documentObjects`, and
+the session. Files, `Environ` and the clock come from the session's
+[platform](./files), which grants one folder or one in-memory file system and the variables you
+list; without one, file work raises error 445. `Declare`, `Shell`, `SendKeys` and unknown
+`CreateObject` classes are refused with the error VBA would give, and nothing in the runtime
+opens a network connection.
+
 ## Run untrusted code in a Worker
 
 Compiled code runs in your realm, on your thread. The audit keeps it away from your globals,

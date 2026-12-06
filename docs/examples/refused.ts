@@ -5,7 +5,7 @@ import { compileProgram } from 'vba-to-js';
 const attempts: Record<string, string> = {
 	FileIO: 'Open "C:\\data.txt" For Output As #1',
 	Shell: 'Shell "notepad.exe"',
-	CreateObject: 'Set fso = CreateObject("Scripting.FileSystemObject")',
+	CreateObject: 'Set fso = CreateObject("WScript.Shell")',
 	Kill: 'Kill "C:\\data.txt"',
 };
 

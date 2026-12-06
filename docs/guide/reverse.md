@@ -41,6 +41,10 @@ Inside the subset are:
 - `// @vba` comments, which carry lines with no TypeScript form (`Option Explicit`, an
   `On Error` statement, a label) through the translation and back.
 
+Two things are written verbatim, by design: `// @vba` pragma lines and the text of
+`notTranslated(...)` calls are VBA the translator kept, and the reverse writes them back as they
+are. Reverse only TypeScript you would trust as VBA.
+
 Anything else is reported as a `subset` error with the TypeScript line and column, and the rest
 of the module is still written:
 

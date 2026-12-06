@@ -57,15 +57,39 @@ if (command !== 'preview') {
 		bin('typedoc/bin/typedoc'),
 		'--logLevel',
 		'Warn',
-		// The root entry last: it re-exports the subpaths, and TypeDoc documents a symbol under the
-		// first entry point that exports it, so each symbol's page sits under its own subpath.
+		// TypeDoc documents a symbol under the first entry point that exports it. The entries that
+		// own re-exported names (the platforms and the host API, which `helpers` and others repeat)
+		// go first and the root entry last, so each symbol's page sits under its own subpath.
 		...[...entries]
-			.sort((a, b) => Number(a.specifier === a.module) - Number(b.specifier === b.module))
+			.sort((a, b) => rank(a) - rank(b))
 			.flatMap(({ source }) => ['--entryPoints', `../${source}`]),
 	]);
+	unlinkExternalSources();
 	writeGenerated();
 }
 run(process.execPath, [bin('vitepress/bin/vitepress.js'), command, '.', ...rest]);
+
+/** Where an entry goes in TypeDoc's list: owners of re-exported names first, the root last. */
+function rank({ specifier, module }) {
+	if (specifier === module) return 2;
+	return ['browser', 'node', 'host'].includes(module) ? 0 : 1;
+}
+
+/**
+ * Re-exported declarations come from the installed runtime, whose files are not in this
+ * repository: their "Defined in" links would point at GitHub paths that do not exist, so they
+ * name the package instead.
+ */
+function unlinkExternalSources() {
+	const external = /\[(?:[^\]]*\/)?node\\_modules\/((?:@[^/\]]+\/)?[^/\]]+)\/[^\]]*\]\([^)]*\)/g;
+	for (const file of readdirSync(join(docs, 'api'), { recursive: true })) {
+		if (!String(file).endsWith('.md')) continue;
+		const path = join(docs, 'api', String(file));
+		const text = readFileSync(path, 'utf8');
+		const fixed = text.replace(external, (_, name) => `\`${name.replace(/\\_/g, '_')}\``);
+		if (fixed !== text) writeFileSync(path, fixed);
+	}
+}
 
 /** The generated Markdown the pages include. */
 function writeGenerated() {

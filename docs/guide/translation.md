@@ -73,8 +73,9 @@ their declared bounds (`newArray('Long', [1, 3])`).
 
 `On Error GoTo` with an `Exit` before its handler becomes `try` and `catch`, and the `Err` helper
 holds the error as VBA's `Err` object does. `On Error Resume Next` wraps each statement it covers.
-Jumps the translator cannot turn into blocks become a labelled state machine, with an
-`unstructured` diagnostic; what it cannot translate at all is reported and raises error 445.
+Jumps the translator cannot turn into blocks become a labelled state machine that does exactly
+what the jumps did, with no diagnostic; only a jump the state machine cannot express gets an
+`unstructured` diagnostic, and what it cannot translate at all is reported and raises error 445.
 
 ::: code-group
 
@@ -83,6 +84,18 @@ Jumps the translator cannot turn into blocks become a labelled state machine, wi
 <<< @/../src/translate/__golden__/errors.ts.txt{ts} [Errors.ts]
 
 :::
+
+## Names
+
+A VBA name that is a valid JavaScript identifier is kept as it is. A reserved word gets `_`
+(`class` becomes `class_`), and a bracketed name that is not an identifier is escaped so the
+reverse translator can restore it (`[a b]` becomes `$$a$20$b`). A module name that is not a VBA
+identifier, or that repeats another module's name, is reported with a `name` error and that
+module is not translated.
+
+Late-bound members whose names mean something to JavaScript (`constructor`, `__proto__`,
+`prototype`, `call`, `toString` and the like) are read and written through the `vbMember` and
+`vbSetMember` helpers, which raise error 438 unless the member is the object's own data property.
 
 ## Host objects
 

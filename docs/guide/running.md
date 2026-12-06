@@ -17,7 +17,7 @@ objects, results and errors.
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `modules`                                    | The module texts: `standard`, `class` and `document` modules, by name.                                                                                 |
 | `globals`, `globalObject`, `documentObjects` | Your objects: names the code can use directly, an object whose members are global (as Excel's `Application`), and the objects behind document modules. |
-| `session`                                    | `Debug.Print`, `MsgBox` and `InputBox`, the locale, the clock and `Environ`.                                                                           |
+| `session`                                    | `Debug.Print`, `MsgBox` and `InputBox`, the locale, and the `platform`: files, the clock and `Environ` ([Files and the platform](./files)).            |
 | `limits`, `signal`, `isCancelled`            | The bounds of each run, and two ways to cancel one ([Sandbox and limits](./sandbox)).                                                                  |
 | `lineInfo`                                   | Track the line of each statement so errors report where they happened (default `true`, see [The generated code](./generated-code#line-tracking)).      |
 
@@ -76,4 +76,4 @@ there without vba-to-js installed. `compileToModule` takes only the names of the
 
 The [command line](./cli) does the same with `vba-to-js compile`.
 
-Next: [the generated code](./generated-code).
+Next: [files and the platform](./files).
