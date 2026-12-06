@@ -85,6 +85,8 @@
 	"file_write_quotes": "file statements (Open, Print #, Input #, ...) are not translated; they raise 445 (run stops with 445: The VBA statement \"Open \"q.txt\" For Output As #1\" is not supported in this environment)",
 	"flow_iif_choose_switch": "numeric Variant subtype: a JavaScript number is a Long or a Double",
 	"flow_property_module": "line 3: Excel \"after Set 1 z\", translated \"after Set 1 Empty\"",
+	"let_as_new": "Dim As New creates the object where it is declared, and an array As New of a class has no TypeScript form (reported); line 1: Excel \"declared\", translated \"  init leaf\"",
+	"let_default_member": "numeric Variant subtype: a JavaScript number is a Long or a Double; and a late-bound Let of a class whose default member is not _Default, Value or Item raises 438 (line 5)",
 	"op_bitwise": "line 2: Excel \"Byte:8 Byte:250 Long:3 Long:2\", translated \"Long:8 Long:-6 Long:3 Long:2\"",
 	"op_boolean_arith": "line 2: Excel \"Integer:-2 Integer:0 Double:0.5 String:True\", translated \"Long:-2 Long:0 Double:0.5 String:True\"",
 	"op_compare_mixed": "line 4: Excel \"True True True\", translated \"True True False\"",

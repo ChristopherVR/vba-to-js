@@ -84,6 +84,8 @@ export const RT_MEMBER_LIST = [
 	'mget',
 	'mcall',
 	'mlet',
+	'lv',
+	'ldef',
 	'mset',
 	'idx',
 	'idxRef',

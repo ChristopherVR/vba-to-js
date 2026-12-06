@@ -3,9 +3,12 @@
 // Worker); asynchronous generated code awaits them with `isP`, synchronous code never reaches
 // here (lowering keeps object access out of procedures it compiles as synchronous).
 import {
+	elemRef,
 	escape,
 	isCountingStore,
+	letInto,
 	letMember,
+	letPlaceOf,
 	resolveDefaultMaybe,
 	MISSING,
 	VbaRuntimeError,
@@ -16,6 +19,7 @@ import {
 	type VObj,
 } from 'vba-interpreter/runtime';
 import { isLateTarget, isRef, type LateArg } from './adapt';
+import { letPort } from './let';
 import { isP } from './promise';
 
 /** The object a value refers to: error 424 for a non-object, 91 for Nothing. */
@@ -23,6 +27,12 @@ export function objectOf(v: Value): VbaObject {
 	if (v.vt !== 9) throw new VbaRuntimeError(424);
 	if (v.v === null) throw new VbaRuntimeError(91);
 	return v.v;
+}
+
+/** An object stored where references are not counted: never terminated behind the holder. */
+function kept(v: Value): Value {
+	escape(v);
+	return v;
 }
 
 /** True for a Promise (or any thenable), without naming a global. */
@@ -95,17 +105,13 @@ export class ObjectAccess {
 		return kind === 'get' ? target.get(name, values, nm) : target.call(name, values, nm);
 	}
 
-	/** `obj.name(args) = value`. */
+	/** `obj.name(args) = value`: a compiled class takes the value as it is, a host its Let value. */
 	readonly mlet = (
 		o: Value,
 		name: string,
 		args: readonly Value[],
 		value: Value,
-	): MaybePromise<void> => {
-		const target = objectOf(o);
-		if (!isLateTarget(target)) escape(value);
-		return letMember(target, name, args, value);
-	};
+	): MaybePromise<void> => letMember(objectOf(o), name, args, value, letPort);
 
 	/** `Set obj.name(args) = value`. */
 	readonly mset = (
@@ -135,7 +141,7 @@ export class ObjectAccess {
 		throw new VbaRuntimeError(13);
 	};
 
-	/** `v(args) = value` for a Variant: an array element store or the default member's Let. */
+	/** `v(args) = value` for a Variant: an array element's Let or the default member's Let. */
 	readonly idxLet = (
 		v: Value,
 		args: readonly Value[],
@@ -143,14 +149,13 @@ export class ObjectAccess {
 		ix: (a: Value) => number,
 	): MaybePromise<void> => {
 		if (v.vt === 8192) {
-			if (!v.v.counting) escape(value);
-			return v.v.set(args.map(ix), value);
+			const a = v.v;
+			const at = elemRef(a, args.map(ix));
+			// An array that does not count its references keeps what it is given.
+			const place = a.counting ? at : { get: at.get, set: (x: Value) => at.set(kept(x)) };
+			return letInto(place, letPlaceOf(a.elemVt), value, letPort);
 		}
-		if (v.vt === 9) {
-			const target = objectOf(v);
-			if (!isLateTarget(target)) escape(value);
-			return target.let('', args, value);
-		}
+		if (v.vt === 9) return letMember(objectOf(v), '', args, value, letPort);
 		throw new VbaRuntimeError(13);
 	};
 
@@ -165,7 +170,10 @@ export class ObjectAccess {
 		ix: (a: Value) => number,
 	): MaybePromise<void> => {
 		if (value.vt !== 9) throw new VbaRuntimeError(424);
-		if (v.vt === 8192) return this.idxLet(v, args, value, ix);
+		if (v.vt === 8192) {
+			if (!v.v.counting) escape(value);
+			return v.v.set(args.map(ix), value);
+		}
 		if (v.vt === 9) {
 			const target = objectOf(v);
 			if (!isLateTarget(target) && !isCountingStore(target)) escape(value);

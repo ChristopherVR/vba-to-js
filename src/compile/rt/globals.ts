@@ -3,6 +3,7 @@
 // unqualified names inside a document module, which resolve on the host object it extends first.
 import {
 	letMember,
+	letValue,
 	VbaRuntimeError,
 	vObj,
 	type MaybePromise,
@@ -10,6 +11,7 @@ import {
 	type Value,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
+import { letPort } from './let';
 import { isP } from './promise';
 
 /** Error 438 from the global object means the name is not one of its members. */
@@ -42,7 +44,7 @@ export class GlobalScope {
 		this.target(name).call(name, args, named);
 
 	readonly glet = (name: string, args: readonly Value[], value: Value): MaybePromise<void> =>
-		letMember(this.target(name), name, args, value);
+		letMember(this.target(name), name, args, value, letPort);
 
 	/**
 	 * A name declared nowhere, read at run time: a member of the document module's host object
@@ -62,7 +64,10 @@ export class GlobalScope {
 		return this.orGlobal(() => (call ? me.call(name, args) : me.get(name, args)), onGlobal);
 	};
 
-	/** A dynamic name assigned: the host members first, then the implicit local `fallback`. */
+	/**
+	 * A dynamic name assigned: the host members first, then the implicit local `fallback` (a
+	 * Variant, which stores an object's default member read once).
+	 */
 	readonly dynLet = (
 		me: VbaObject | null,
 		name: string,
@@ -70,13 +75,22 @@ export class GlobalScope {
 		value: Value,
 		fallback: ((v: Value) => void) | null,
 	): MaybePromise<void> => {
+		const local = fallback
+			? (): MaybePromise<void> => {
+					const v = letValue(value);
+					return isP(v) ? v.then(fallback) : fallback(v);
+				}
+			: null;
 		const onGlobal = (): MaybePromise<void> =>
-			this.orFallback(() => this.glet(name, args, value), fallback ? () => fallback(value) : null);
+			this.orFallback(() => this.glet(name, args, value), local);
 		if (!me) return onGlobal();
-		return this.orGlobal(() => letMember(me, name, args, value), onGlobal);
+		return this.orGlobal(() => letMember(me, name, args, value, letPort), onGlobal);
 	};
 
-	private orFallback<T>(first: () => MaybePromise<T>, fallback: (() => T) | null): MaybePromise<T> {
+	private orFallback<T>(
+		first: () => MaybePromise<T>,
+		fallback: (() => MaybePromise<T>) | null,
+	): MaybePromise<T> {
 		if (!this.globalObject) {
 			if (fallback) return fallback();
 			throw new VbaRuntimeError(438);

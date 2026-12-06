@@ -154,8 +154,9 @@ plain store. `// @vba` comments (`CommentCursor`) come back as the VBA lines the
   `raw`, `settle`, `memberName`).
 - `lower/expr/*`: `ExpressionLowerer` dispatches by node kind to `NameLowerer` (bindings),
   `OperatorLowerer`, `CallLowerer` (+ `ArgumentLowerer`) and the object helpers.
-- `lower/stmt/*`: `StatementLowerer` dispatches to `AssignmentLowerer`, the control, loop, jump
-  and misc lowerers, which write into a `FlowSink`.
+- `lower/stmt/*`: `StatementLowerer` dispatches to `AssignmentLowerer` (with
+  `PropertyStoreLowerer` for Property Let and Set), the control, loop, jump and misc lowerers,
+  which write into a `FlowSink`.
 - `lower/stmt/sink.ts`: `StructuredSink` (plain `if`/`while`/`break`) and `FlatSink` (labelled
   instructions, see below); `lower/flow/dispatch.ts` `ControlFlowLowerer` turns flat
   instructions into a dispatch loop.
@@ -345,3 +346,11 @@ Order of evaluation follows Office: a store into a declared array or an early-bo
 evaluates the right side before the indexes; a Variant holding an array and a late-bound Let
 evaluate the indexes first. A UDT variable is storage: `a = b` copies b's fields into a's record,
 so a With block or a reference over `a` sees them.
+
+A Let follows the place it stores to, on the runtime's shared rules (vba-interpreter's
+`letValue`, `letDefault`, `letMember`): a Variant keeps an object's default member read once
+(`$.lv`), a typed place converts to its simple value, and a place declared as an object assigns
+its object's default member with the right side as it is (`$.ldef`; an As New variable or element
+is created first). A compiled class's Property Let receives the right side as it is, its field
+what a variable would store, and a host object's Let what a variable would store (`letPort` in
+`rt/let.ts`).

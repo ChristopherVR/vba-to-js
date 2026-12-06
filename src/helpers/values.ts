@@ -11,6 +11,7 @@ import {
 	noMember,
 	toStr,
 	vArr,
+	VbaRuntimeError,
 	vDate,
 	vDbl,
 	vErr,
@@ -99,6 +100,16 @@ class NativeObject implements VbaObject {
 		return this.get(name, args);
 	}
 
+	/**
+	 * The default member read with no arguments, as a Let reads it: error 450 when it is a method
+	 * that needs arguments (a Collection's `Item`), as in Office.
+	 */
+	getDefault(): Value {
+		const value = read(this.target, this.member(''));
+		if (typeof value === 'function' && value.length > 0) throw new VbaRuntimeError(450);
+		return this.get('', []);
+	}
+
 	let(name: string, _args: readonly Value[], value: Value): void {
 		(this.target as Record<string, unknown>)[this.member(name)] = fromValue(value);
 	}
@@ -132,9 +143,10 @@ function adapt(target: object): NativeObject {
 
 /**
  * The default member of a native object, read once as a value (`_Default`, `Value` or `Item`, see
- * `DEFAULT_MEMBER_NAMES`): error 438 when it has none.
+ * `DEFAULT_MEMBER_NAMES`): error 438 when it has none, 450 when it is a method that needs
+ * arguments.
  */
-export const readDefault = (target: object): unknown => fromValue(adapt(target).get('', []));
+export const readDefault = (target: object): unknown => fromValue(adapt(target).getDefault());
 
 /** A native value as a runtime `Value`. Arrays are shared, not copied. */
 export function toValue(x: unknown): Value {

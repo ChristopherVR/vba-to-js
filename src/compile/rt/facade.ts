@@ -37,6 +37,7 @@ import { Adapter, type LateProc, type NativeProc } from './adapt';
 import { classFacts, instanceOf, type ClassInstance } from './classes';
 import { errHostObject } from './errors';
 import { EventSlot, raiseEvent } from './events';
+import { ldef, lv } from './let';
 import { forContinues } from './loops';
 import { named, ObjectAccess, isP, objectOf, sy } from './objects';
 import { createLibrary } from './library';
@@ -135,6 +136,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		mget: o.mget,
 		mcall: o.mcall,
 		mlet: o.mlet,
+		lv,
+		ldef,
 		mset: o.mset,
 		idx: (v: Parameters<ObjectAccess['idx']>[0], args: Parameters<ObjectAccess['idx']>[1]) =>
 			o.idx(v, args, st.ix),

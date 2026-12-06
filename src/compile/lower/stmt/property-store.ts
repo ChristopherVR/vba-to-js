@@ -1,0 +1,98 @@
+// Stores through a property ([MS-VBAL] 5.4.3.8, 5.4.3.9): `Prop(args) = v` and `Set Prop = v`
+// call the Property Let or Set procedure natively (through an interface, a late Let or Set of the
+// interface-qualified member). The value parameter receives a Let's right side as it is; a typed
+// one converts it to its simple value.
+import type { Expression } from 'vba-interpreter/lang';
+import {
+	isVariant,
+	VARIANT,
+	type BoundProcedure,
+	type CallSite,
+	type PropertyGroup,
+} from 'vba-interpreter/semantic';
+import { interfaceMember as qualified } from '../../abi/interface-member';
+import { array, assign, call, exprStmt, lit, rt, rtCall } from '../../ir/build';
+import type { JsExpr, JsStmt } from '../../ir/nodes';
+import { ME } from '../context';
+import { LowerError } from '../errors';
+import type { Lowering } from '../lowering';
+import type { Lowered } from '../repr';
+
+export class PropertyStoreLowerer {
+	constructor(private readonly L: Lowering) {}
+
+	/** `Prop(args) = v` / `Set Prop = v`: the Property Let or Set procedure, called natively. */
+	store(
+		target: Expression,
+		group: PropertyGroup,
+		site: CallSite,
+		value: JsExpr,
+		set: boolean,
+	): JsStmt[] {
+		const proc = set ? group.set : group.let;
+		if (!proc)
+			throw new LowerError(`${group.name} has no Property ${set ? 'Set' : 'Let'}`, target.span);
+		if (target.kind === 'MemberAccess' && this.L.ctx.program.analysis.interfaces.has(proc.module)) {
+			// Through an interface the object's class decides the code: a late Let/Set of the
+			// interface-qualified member.
+			const values = proc.params.slice(0, -1).map((_, i) => {
+				const a = site.params[i];
+				return a?.expression ? this.L.value(a.expression) : rt('MISSING');
+			});
+			const name = lit(qualified(proc.module.name, proc.name));
+			const store = rtCall(set ? 'mset' : 'mlet', this.object(target), name, array(values), value);
+			return [exprStmt(this.L.settle(store))];
+		}
+		const id = this.L.ctx.program.procs.get(proc);
+		if (!id) throw new LowerError(`No code for ${proc.qualifiedName}`, target.span);
+		// Early bound, Office evaluates the object, then the right side, then the arguments.
+		const receiver = this.receiver(target, proc);
+		const r = receiver && receiver !== ME ? this.hoist(receiver) : { pre: [], ref: receiver };
+		const t = this.hoist(value);
+		const args = this.L.calls.args.native(proc, site).slice(0, proc.params.length - 1);
+		args.push(this.valueArg(proc, t.ref));
+		const callExpr = call(id, ...(r.ref ? [r.ref] : []), ...args);
+		return [
+			...r.pre,
+			...t.pre,
+			exprStmt(this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc))),
+		];
+	}
+
+	/** Evaluates `e` now into a temporary, so what follows is evaluated after it. */
+	hoist(e: JsExpr): { pre: JsStmt[]; ref: JsExpr } {
+		if (e.k === 'lit') return { pre: [], ref: e };
+		const t = this.L.ctx.declare(this.L.ctx.temp('rhs'));
+		return { pre: [exprStmt(assign(t, e))], ref: t };
+	}
+
+	private valueArg(proc: BoundProcedure, value: JsExpr): JsExpr {
+		const last = proc.params[proc.params.length - 1];
+		if (!last) throw new LowerError(`${proc.name} has no value parameter`, null);
+		const sigs = this.L.ctx.program.sigs;
+		if (sigs.byRef(last)) return rtCall('tmp', value);
+		// A typed parameter converts an object to its simple value (read here, awaited when a
+		// default member answers later); a Variant or object parameter takes it as it is.
+		const given: Lowered = { expr: value, repr: { kind: 'value', vt: 12 }, type: VARIANT };
+		const typed = !isVariant(last.type) && last.type.kind !== 'object';
+		return this.L.coerce.toRepr(
+			{ ...(typed ? this.L.scalar(given) : given), type: last.type },
+			sigs.repr(last),
+		);
+	}
+
+	private receiver(target: Expression, proc: BoundProcedure): JsExpr | null {
+		const module = proc.module;
+		if (!module.hasMe) return null;
+		if (module.kind === 'document' && module !== this.L.ctx.module) {
+			return this.L.exprs.names.document(module);
+		}
+		if (target.kind === 'MemberAccess') return rtCall('self', this.object(target));
+		return ME;
+	}
+
+	object(target: Expression): JsExpr {
+		if (target.kind === 'MemberAccess') return this.L.exprs.names.object(target);
+		return this.L.value(target);
+	}
+}

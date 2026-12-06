@@ -4,8 +4,13 @@
 import { normalizeDocumentObjects } from 'vba-interpreter/exec';
 import {
 	assignArray,
+	elemRef,
 	EMPTY,
 	escape,
+	letDefault,
+	letInto,
+	letPlaceOf,
+	letValue,
 	vArr,
 	VbaRuntimeError,
 	type MaybePromise,
@@ -16,12 +21,16 @@ import {
 } from 'vba-interpreter/runtime';
 import { decodeSig, type ProcSig } from '../abi/signature';
 import { isRef, type Adapter, type LateArg, type LateProc, type NativeProc } from './adapt';
+import { letPort } from './let';
 import { isP } from './promise';
 import { ClassInstance, CompiledClass, type ClassMember } from './classes';
 import type { RunEntry } from './entry';
 import type { Lifetimes } from './lifetime';
 
 export type MemberKind = keyof Omit<ClassMember, 'params'>;
+
+/** A member's Empty result once a Let has finished. */
+const done = (r: MaybePromise<void>): MaybePromise<Value> => (isP(r) ? r.then(() => EMPTY) : EMPTY);
 
 export interface RegisteredProc {
 	readonly module: string;
@@ -120,6 +129,8 @@ export class ProgramRegistry {
 		create: (() => MaybePromise<Value>) | null,
 	): void => {
 		const a = this.adapter;
+		// How the field takes a Let: an array field is assigned whole, like a typed one.
+		const kind = repr === 'value' ? letPlaceOf(vt) : 'typed';
 		const fieldOf = (self: unknown): Record<string, unknown> => (self as ClassInstance).f;
 		const stored = (self: unknown): Value => {
 			const x = fieldOf(self)[key];
@@ -174,12 +185,29 @@ export class ProgramRegistry {
 				if (args.length > 1) {
 					const v = stored(self);
 					if (v.vt !== 8192) throw new VbaRuntimeError(450);
-					v.v.set(
+					const at = elemRef(
+						v.v,
 						args.slice(0, -1).map((x) => a.index(valueOf(x))),
-						value,
 					);
-				} else write(self, value);
-				return EMPTY;
+					return done(letInto(at, letPlaceOf(v.v.elemVt), value, letPort));
+				}
+				// The field takes the value as a variable would, except that an object field passes
+				// the value's default member read once on to its own object's default member (Office
+				// calls the field's Let with that value).
+				if (kind !== 'object')
+					return done(
+						letInto({ get: () => stored(self), set: (x) => write(self, x) }, kind, value),
+					);
+				const toObject = (x: Value): MaybePromise<Value> => {
+					const target = read(self);
+					return done(
+						isP(target)
+							? target.then((t) => letDefault(t, x, letPort))
+							: letDefault(target, x, letPort),
+					);
+				};
+				const once = letValue(value);
+				return isP(once) ? once.then(toObject) : toObject(once);
 			},
 			[],
 			true,

@@ -55,7 +55,8 @@ locals are hoisted next to their procedure as `Proc_name` (a module `let` or a c
 A store converts as VBA does: `asLong(x)`, `asString(x)`, ... where the value may change. A Let
 of an object (`x = obj` without `Set`, into a variable, an array element, a property or a
 function's result) reads its default member, once, through `asVariant(obj, 'Value')`: error 91
-for Nothing and 438 for an object without one, as Excel raises. The way back drops these
+for Nothing, 438 for an object without one and 450 for one whose default member needs arguments
+(a Collection's `Item`), as Excel raises. The way back drops these
 conversions. The translator names the default member when the object's class is in the project;
 an object reached through `Object` or a Variant is read through a member named `_Default`,
 `Value` or `Item`, so a project class whose default member has another name is read correctly

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { asVariant } from './implicit';
 import { newArray } from './arrays';
+import { Collection } from './objects';
 import { Null, toValue, VbDate } from './values';
 
 class Cell {
@@ -30,6 +31,11 @@ describe('asVariant: the value a Let of an object stores', () => {
 		expect(() => asVariant({ Name: 'x' })).toThrow(refused(438));
 		expect(() => asVariant(Object.create(null))).toThrow(refused(438));
 		expect(() => asVariant(new Cell(), '')).toThrow(refused(438));
+	});
+
+	it('raises 450 for a default member that needs arguments, as a Collection has', () => {
+		expect(() => asVariant(new Collection())).toThrow(refused(450));
+		expect(() => asVariant({ Item: (i: number) => i })).toThrow(refused(450));
 	});
 
 	it('reads the default member the translator names, else _Default, Value or Item', () => {

@@ -2,7 +2,7 @@
 // the expression and call lowerers. Statement lowerers receive this object instead of reaching
 // for each other, so each lowerer stays a small class with one job.
 import type { Expression } from 'vba-interpreter/lang';
-import { isVariant, type StaticType } from 'vba-interpreter/semantic';
+import { isVariant, VARIANT, type StaticType } from 'vba-interpreter/semantic';
 import { assign, awaitExpr, call, cond, prop, rt, rtCall, seq } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
 import { interfaceMember as qualified } from '../abi/interface-member';
@@ -59,6 +59,21 @@ export class Lowering {
 		if (l.repr.vt !== 9 && l.repr.vt !== 12) return l;
 		if (!isVariant(l.type) && l.type.kind !== 'object') return l;
 		return { ...l, expr: this.settle(rtCall('dv', l.expr)) };
+	}
+
+	/**
+	 * What a Let stores in a Variant place: an object's default member read once, which may be an
+	 * object itself (`scalar` reads on to a simple value, which a typed place gets anyway).
+	 */
+	letOnce(l: Lowered): Lowered {
+		if (l.repr.kind !== 'value' || l.simple) return l;
+		if (l.repr.vt !== 9 && l.repr.vt !== 12) return l;
+		if (!isVariant(l.type) && l.type.kind !== 'object') return l;
+		return {
+			expr: this.settle(rtCall('lv', l.expr)),
+			repr: { kind: 'value', vt: 12 },
+			type: VARIANT,
+		};
 	}
 
 	/** `scalar` of an expression, as a Value. */

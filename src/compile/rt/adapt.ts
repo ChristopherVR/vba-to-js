@@ -5,6 +5,7 @@ import {
 	copyValue,
 	EMPTY,
 	MISSING_CODE,
+	resolveDefaultMaybe,
 	tempRef,
 	VbaRuntimeError,
 	vBool,
@@ -49,6 +50,25 @@ export interface LateTarget {
 export const isLateTarget = (o: object): o is LateTarget => LATE_TARGET in o;
 
 const isMissing = (v: Value): boolean => v.vt === 10 && v.v === MISSING_CODE;
+
+/**
+ * The arguments, where an object given to a typed ByVal parameter (a Let's right side through a
+ * late-bound Property Let, say) is read to its simple value first, so a default member that
+ * answers later is awaited before the parameter's conversion.
+ */
+function simpleArgs(sig: ProcSig, args: readonly LateArg[]): MaybePromise<readonly LateArg[]> {
+	let out: MaybePromise<LateArg>[] | null = null;
+	args.forEach((a, i) => {
+		const p = sig.params[i];
+		if (!p || p.byRef || p.paramArray || isRef(a) || a.vt !== 9) return;
+		if (p.vt === 9 || p.vt === 12 || p.vt === 8192) return;
+		out ??= [...args];
+		out[i] = resolveDefaultMaybe(a);
+	});
+	if (!out) return args;
+	const list: MaybePromise<LateArg>[] = out;
+	return list.some(isP) ? Promise.all(list) : (list as LateArg[]);
+}
 
 export class Adapter {
 	constructor(private readonly conv: Conversions) {}
@@ -95,11 +115,15 @@ export class Adapter {
 
 	/** Wraps a native procedure; `withSelf` prepends the instance (class module members). */
 	lateBound(fn: NativeProc, sig: ProcSig, withSelf: boolean): LateProc {
-		return (args, self) => {
+		const run = (args: readonly LateArg[], self: unknown): MaybePromise<Value> => {
 			const native = this.nativeArgs(sig, args);
 			if (withSelf) native.unshift(self);
 			const r = fn(...native);
 			return isP(r) ? r.then((x) => this.result(sig.returns, x)) : this.result(sig.returns, r);
+		};
+		return (args, self) => {
+			const settled = simpleArgs(sig, args);
+			return isP(settled) ? settled.then((a) => run(a, self)) : run(settled, self);
 		};
 	}
 

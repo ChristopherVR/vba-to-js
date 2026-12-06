@@ -82,6 +82,33 @@ End Sub`;
 		expect(await withHost(src)).toEqual([' 10  6  6 ']);
 	});
 
+	it('settles a Let of the host into typed elements, fields and Property Let parameters', async () => {
+		const cls = {
+			name: 'C',
+			kind: 'class' as const,
+			source: `Public F As Long
+Private mP As Long
+Public Property Let P(ByVal x As Long)
+mP = x
+End Property
+Public Property Get P() As Long
+P = mP
+End Property`,
+		};
+		const main = `Sub Main()
+Dim a(0) As Long, v(0) As Variant, c As New C, o As Object
+a(0) = Host
+v(0) = Host
+c.F = Host
+c.P = Host
+Set o = c
+o.P = Host
+Debug.Print a(0); v(0); c.F; c.P
+End Sub`;
+		const modules = [{ name: 'Module1', kind: 'standard' as const, source: main }, cls];
+		expect(await printed(modules, { globals: { Host: asyncCell() } })).toEqual([' 5  5  5  5 ']);
+	});
+
 	it('enumerates an asynchronous host through a Variant', async () => {
 		const src = `Function F(v As Variant) As Long
 Dim x
