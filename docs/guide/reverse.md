@@ -45,6 +45,10 @@ Two things are written verbatim, by design: `// @vba` pragma lines and the text 
 `notTranslated(...)` calls are VBA the translator kept, and the reverse writes them back as they
 are. Reverse only TypeScript you would trust as VBA.
 
+A variable whose TypeScript name is not one the translator writes (`$$x`, `_tmp`, `class`) gets
+a `name` warning, and two variables that would become one VBA name in the same scope (`x` and
+`$$x`, `Y` and `y`) get a `name` error.
+
 Anything else is reported as a `subset` error with the TypeScript line and column, and the rest
 of the module is still written:
 

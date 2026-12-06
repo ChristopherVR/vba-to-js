@@ -43,6 +43,12 @@ editors and CI logs can link to it. The exit code is
 - `2` for a command line that cannot be run, such as an unknown option or several modules
   without `--out`.
 
+## Writing files
+
+`--out` is created when it does not exist. The command refuses to write through a link that is
+already in the folder, and writes each file to a fresh temporary file that is then renamed into
+place, so a failed run never leaves half a file.
+
 ## Character sets
 
 The VBA editor exports and imports modules in the Windows ANSI code page, not UTF-8. The command

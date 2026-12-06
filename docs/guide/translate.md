@@ -74,14 +74,14 @@ Each `TranslatedModule` has the `name`, the `fileName` to write (`Module1.ts`, `
 Nothing is dropped silently: every construct either translates exactly or gets a diagnostic with
 the VBA line and column it is about.
 
-| Code           | Meaning                                                                                         |
-| -------------- | ----------------------------------------------------------------------------------------------- |
-| `parse`        | The VBA does not parse.                                                                         |
-| `semantic`     | It parses but does not compile (an undeclared name, a wrong call).                              |
-| `unsupported`  | A construct with no TypeScript form. The output raises error 445 at that point.                 |
-| `unstructured` | A `GoTo`, `GoSub` or `Resume` jump the state machine cannot express.                            |
-| `name`         | A module name that is not a VBA identifier, or repeats another's; the module is not translated. |
-| `semantics`    | Translated, but TypeScript behaves differently in a corner VBA defines (the message says how).  |
+| Code           | Meaning                                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| `parse`        | The VBA does not parse.                                                                             |
+| `semantic`     | It parses but does not compile (an undeclared name, a wrong call).                                  |
+| `unsupported`  | A construct with no TypeScript form. The output raises error 445 at that point.                     |
+| `unstructured` | A `GoTo`, `GoSub` or `Resume` jump the state machine cannot express.                                |
+| `name`         | A module name that is not an identifier, repeats another's or names an output file; not translated. |
+| `semantics`    | Translated, but TypeScript behaves differently in a corner VBA defines (the message says how).      |
 
 Each diagnostic also has a severity. An `error` means the TypeScript does not do what the VBA
 did (it does not compile, or a jump could not be structured); a `warning` or `info` marks code

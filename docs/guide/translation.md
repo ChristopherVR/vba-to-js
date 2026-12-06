@@ -87,15 +87,28 @@ what the jumps did, with no diagnostic; only a jump the state machine cannot exp
 
 ## Names
 
-A VBA name that is a valid JavaScript identifier is kept as it is. A reserved word gets `_`
-(`class` becomes `class_`), and a bracketed name that is not an identifier is escaped so the
-reverse translator can restore it (`[a b]` becomes `$$a$20$b`). A module name that is not a VBA
-identifier, or that repeats another module's name, is reported with a `name` error and that
-module is not translated.
+Names translate one to one, so the reverse can restore each of them. A plain name stays as it
+is; a name whose stem (without trailing underscores) is a reserved word gets one more `_`
+(`class` is `class_`, `class_` is `class__`); any other name, which only a bracketed name can be,
+is escaped: `$$`, then each character outside `[A-Za-z0-9_]` as its code point in hex between
+dollars (`[a b]` is `$$a$20$b`, `[$$x]` is `$$$24$$24$x`).
 
-Late-bound members whose names mean something to JavaScript (`constructor`, `__proto__`,
-`prototype`, `call`, `toString` and the like) are read and written through the `vbMember` and
-`vbSetMember` helpers, which raise error 438 unless the member is the object's own data property.
+Names the translator makes up step aside for the program's own: the `catch` parameter, the state
+machine's `state`, `handler`, `handling` and `returns`, `result`, class factories (`newPoint`),
+setters (`let_Total`), `get_`, `let_` and `set_` functions and hoisted `Static` variables
+(`Tick_n`). When the VBA spells one of them, the made-up name gets a number (`e2`, `state2`,
+`newPoint2`). Helpers and the host object are imported under an alias (`vba_vbAdd`,
+`host as vba_host`).
+
+A module is not translated, with a `name` error, when its name is not a VBA identifier, repeats
+another module's name, or is named like one of the output's own files (`host`, or whatever
+`hostImport` names, and `vba-helpers`, in any case).
+
+Members whose names mean something to JavaScript (`constructor`, `__proto__`, `prototype`,
+`call`, `apply`, `bind`, `toString` and the like) are read, written and called only through the
+`vbMember`, `vbSetMember` and `vbCall` helpers. These answer only for a member the object or its
+class defines, never reach `Function`, `eval`, `Object` or the like, and raise error 438
+otherwise. The [translation reference](../translation#safety) lists the rules exactly.
 
 ## Host objects
 
