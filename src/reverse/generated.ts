@@ -4,11 +4,13 @@
 // TypeScript uses, and they are written after every file's own module.
 import type { ResolvedReverseOptions, ReversedModule } from './options';
 import type { NameAllocator } from './names-alloc';
+import { verifyVbaOutput, type PlannedProcedure } from './output';
 import { SupportLibrary } from './support';
 
 /** A class module a substitute adds; its lines are asked for once every file is written. */
 export interface GeneratedClass {
 	readonly name: string;
+	readonly procedures: readonly PlannedProcedure[];
 	/** The members of the class (after the header), one line each, already indented. */
 	render(): readonly string[];
 }
@@ -54,8 +56,12 @@ export class GeneratedModules {
 	}
 
 	/** Adds a class module; `preferred` is the name it gets unless that name is taken. */
-	addClass(preferred: string, render: () => readonly string[]): GeneratedClass {
-		const cls: GeneratedClass = { name: this.names.fresh(preferred), render };
+	addClass(
+		preferred: string,
+		render: () => readonly string[],
+		procedures: readonly PlannedProcedure[] = [],
+	): GeneratedClass {
+		const cls: GeneratedClass = { name: this.names.fresh(preferred), render, procedures };
 		this.classes.push(cls);
 		return cls;
 	}
@@ -65,22 +71,25 @@ export class GeneratedModules {
 		const nl = this.options.newline;
 		const out: ReversedModule[] = [];
 		for (const c of this.classes) {
-			const lines = [...classHeader(c.name), ...c.render()];
+			const code = [...classHeader(c.name), ...c.render()].join(nl) + nl;
+			verifyVbaOutput(code, 'class', c.procedures);
 			out.push({
 				name: c.name,
 				fileName: `${c.name}.cls`,
 				kind: 'class',
-				code: lines.join(nl) + nl,
+				code,
 				diagnostics: [],
 			});
 		}
 		const support = this.support.render(this.options.indent);
 		if (support) {
+			const code = support.join(nl) + nl;
+			verifyVbaOutput(code, 'standard', this.support.procedures());
 			out.push({
 				name: this.support.name,
 				fileName: `${this.support.name}.bas`,
 				kind: 'standard',
-				code: support.join(nl) + nl,
+				code,
 				diagnostics: [],
 			});
 		}

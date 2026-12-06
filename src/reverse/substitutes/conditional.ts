@@ -129,16 +129,14 @@ export class ConditionalWriter {
 
 	/** `a && b`, `a || b` whose right side must run only when TypeScript runs it. */
 	shortCircuit(e: B.LogicalExpression): Out | null {
-		if (!this.x.ctx.handwritten || isSafe(e.right)) return null;
+		if (!this.x.ctx.handwritten) return null;
+		const boolean = (n: B.Node): boolean => this.x.kindOf(n)?.name === 'Boolean';
+		if (boolean(e.left) && boolean(e.right) && isSafe(e.right)) return null;
 		this.x.ctx.substitute(
 			e,
 			`The right side of ${e.operator} runs only when needed, as in TypeScript, through an If (VBA's ${e.operator === '&&' ? 'And' : 'Or'} evaluates both)`,
 		);
 		const isAnd = e.operator === '&&';
-		const boolean = (n: B.Node): boolean => {
-			const k = this.x.kindOf(n);
-			return !k || k.name === 'Boolean';
-		};
 		if (boolean(e.left) && boolean(e.right)) {
 			const t = this.x.temp('test', { ...VARIANT, name: 'Boolean' });
 			const left = this.x.write(e.left);
@@ -151,7 +149,8 @@ export class ConditionalWriter {
 			return atom(t);
 		}
 		// A value (`name || 'none'`): the left value, or the right one when it is falsy (truthy for &&).
-		const type = this.x.kindOf(e);
+		const inferred = this.x.kindOf(e);
+		const type = inferred?.object && e.left.type === 'NullLiteral' ? null : inferred;
 		const t = this.x.temp('value', type);
 		const leftText = this.x.text(e.left);
 		this.x.before(() => {
@@ -164,6 +163,12 @@ export class ConditionalWriter {
 		return atom(t);
 	}
 
+	truthy(e: B.Expression): Out {
+		const value = this.x.write(e);
+		if (!this.x.ctx.handwritten || this.x.kindOf(e)?.name === 'Boolean') return value;
+		return atom(`${this.support.call('IsTruthy')}(${value.text})`);
+	}
+
 	/** `a && f();`, `c ? f() : g();` as statements: an `If` around what runs. */
 	statement(e: B.LogicalExpression | B.ConditionalExpression): string[] {
 		this.x.ctx.substitute(e, 'A conditional used as a statement is an If around what it runs');
@@ -174,7 +179,7 @@ export class ConditionalWriter {
 				this.st.w.line('Else');
 				this.branch(e.alternate);
 			} else {
-				const left = this.x.write(e.left);
+				const left = e.operator === '??' ? this.x.write(e.left) : this.truthy(e.left);
 				const test =
 					e.operator === '&&'
 						? left.text

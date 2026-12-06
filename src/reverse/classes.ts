@@ -9,7 +9,7 @@ import { PRAGMA, vbaIdentifier } from '../bridge/names';
 import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';
 import { hookedFields, staticFields } from './module-scan';
-import { functionKind, type StaticLocal } from './procedure-spec';
+import { functionKind, type ProcedureSpec, type StaticLocal } from './procedure-spec';
 import { ProcedureWriter } from './procedures';
 import type { StatementWriter } from './statements';
 import { VARIANT, type VbaType } from './types';
@@ -263,7 +263,7 @@ export class ClassWriter {
 			name = prefixed[2] as string;
 		} else kind = functionKind(m, this.ctx);
 		const iface = interfaces.get(lower(name));
-		let visibility =
+		let visibility: ProcedureSpec['visibility'] =
 			m.accessibility === 'private' || m.accessibility === 'protected' ? 'Private' : 'Public';
 		if (iface) {
 			name = `${iface}_${name}`;

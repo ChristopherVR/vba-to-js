@@ -199,6 +199,7 @@ export class ModuleInit {
 		const w = this.ctx.writer;
 		const st = this.st;
 		w.blank();
+		this.ctx.procedures.push({ name: this.names.sub, kind: 'Sub', scope: 'Private' });
 		w.line(`Private Sub ${this.names.sub}()`);
 		w.nested(() => {
 			st.emit(`${this.names?.flag} = True`);

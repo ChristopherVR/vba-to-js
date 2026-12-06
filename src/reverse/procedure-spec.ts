@@ -20,7 +20,7 @@ export interface ProcedureSpec {
 	readonly kind: ProcedureKind;
 	readonly name: string;
 	/** `Public`, `Private`, `Friend`, or '' for none. */
-	readonly visibility: string;
+	readonly visibility: 'Public' | 'Private' | 'Friend' | '';
 	/** Hoisted static locals: `let Proc_x` before a function, or a `Proc_x` field before a method. */
 	readonly statics: readonly StaticLocal[];
 	/** Parameters before the function's own (a closure's environment). */

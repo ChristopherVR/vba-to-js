@@ -7,6 +7,7 @@ import { ModuleContext } from './context';
 import { GeneratedModules } from './generated';
 import { ModuleWriter } from './module';
 import { identifiersIn, NameAllocator } from './names-alloc';
+import { verifyVbaOutput } from './output';
 import type {
 	ResolvedReverseOptions,
 	ReversedModule,
@@ -16,11 +17,16 @@ import type {
 } from './options';
 import { ProgramInfo } from './program-info';
 import { parseTs } from './source';
+import { InvalidVbaOutput } from './writer';
 
 /** At most this many files in one call. */
 export const MAX_FILES = 10_000;
 
 function resolve(options: ReverseOptions): ResolvedReverseOptions {
+	if (options.indent !== undefined && !/^[ \t]*$/.test(options.indent))
+		throw new RangeError('Indentation must contain only spaces and tabs');
+	if (options.newline !== undefined && !['\r\n', '\n', '\r'].includes(options.newline))
+		throw new RangeError('The line separator must be CRLF, LF, or CR');
 	return {
 		helpersModule: options.helpersModule ?? HELPERS_MODULE,
 		indent: options.indent ?? '    ',
@@ -74,22 +80,36 @@ export function reverseModules(
 		}
 		seen.add(info.name.toLowerCase());
 		const ctx = new ModuleContext(info, program, bag, resolved, generated);
-		new ModuleWriter(ctx).write();
-		modules.push({
-			name: info.name,
-			fileName: `${info.name}.${info.kind === 'class' ? 'cls' : 'bas'}`,
-			kind: info.kind,
-			code: ctx.writer.text(),
-			diagnostics: [...parse, ...bag.items],
-		});
+		try {
+			new ModuleWriter(ctx).write();
+			const code = ctx.writer.text();
+			verifyVbaOutput(code, info.kind, ctx.procedures);
+			modules.push({
+				name: info.name,
+				fileName: `${info.name}.${info.kind === 'class' ? 'cls' : 'bas'}`,
+				kind: info.kind,
+				code,
+				diagnostics: [...parse, ...bag.items],
+			});
+		} catch (error) {
+			if (!(error instanceof InvalidVbaOutput)) throw error;
+			bag.error('subset', `Module ${info.name} was not written: ${error.message}`, START);
+		}
 		report.push(...parse, ...bag.items);
 	}
 	// A file that gave no module still reports its parse errors.
 	inputs.forEach((_, k) => {
 		if (!written.has(k)) (byFile[k] as Diagnostic[]).push(...(bags[k] as DiagnosticBag).items);
 	});
-	modules.push(...generated.modules());
 	const diagnostics: Diagnostic[] = byFile.flat();
+	try {
+		modules.push(...generated.modules());
+	} catch (error) {
+		if (!(error instanceof InvalidVbaOutput)) throw error;
+		const bag = new DiagnosticBag('Generated VBA');
+		bag.error('subset', `The project was not written: ${error.message}`, START);
+		return { modules: [], diagnostics: [...diagnostics, ...bag.items] };
+	}
 	return { modules, diagnostics };
 }
 

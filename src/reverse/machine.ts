@@ -7,10 +7,13 @@
 // variables (`state`, `handler`, `handling`, `returns`, or `state2` and so on where a VBA name took
 // the plain one) and the trap around the switch go away.
 import type * as B from '@babel/types';
+import { isVbaKeyword } from '../bridge/vba-names';
 import { isErrCall } from './errors';
 import type { StatementWriter } from './statements';
 
 const MACHINE = 'machine';
+/** A VBA label name (a line number is digits). The states are written as labels. */
+const LABEL = /^[A-Za-z][A-Za-z0-9_]*$/;
 /** A machine variable: its role, and a number when the translator had to add one. */
 const VARIABLE = /^(state|handler|handling|returns)\d*$/;
 
@@ -90,7 +93,7 @@ export class MachineWriter {
 				go?.type === 'StringLiteral' &&
 				isContinue(list[i + 3])
 			) {
-				this.st.line(s, `Resume ${go.value}`);
+				this.jump(s, 'Resume', go);
 				for (let k = 1; k <= 3; k++) this.st.ctx.comments.reached(list[i + k]?.loc?.end.line ?? 0);
 				return 4;
 			}
@@ -99,19 +102,39 @@ export class MachineWriter {
 		// `returns.push('returnN'); state = 'L'; continue machine` is `GoSub L`.
 		const pushed = this.pushed(s);
 		if (pushed && target?.type === 'StringLiteral' && isContinue(list[i + 2])) {
-			this.st.line(s, `GoSub ${target.value}`);
+			this.jump(s, 'GoSub', target);
 			this.st.ctx.comments.reached(list[i + 2]?.loc?.end.line ?? 0);
 			return 3;
 		}
 		const go = assigns(s, n.state);
 		if (go && isContinue(list[i + 1])) {
-			if (go.type === 'StringLiteral') this.st.line(s, `GoTo ${go.value}`);
+			if (go.type === 'StringLiteral') this.jump(s, 'GoTo', go);
 			else this.st.line(s, 'Return');
 			this.st.ctx.comments.reached(list[i + 1]?.loc?.end.line ?? 0);
 			return 2;
 		}
 		if (s.type === 'SwitchStatement') return this.onGoTo(s);
 		return 0;
+	}
+
+	/** `GoTo L`, `GoSub L` or `Resume L`, when L is a label VBA can hold. */
+	private jump(s: B.Statement, keyword: string, target: B.StringLiteral): void {
+		const label = this.label(target);
+		this.st.line(s, label ? `${keyword} ${label}` : `' (not converted: ${keyword})`);
+	}
+
+	/**
+	 * A state as a VBA label: a name (letters, digits and `_`, from a letter, not a keyword) or a
+	 * line number. Anything else is refused, since the label is written as code.
+	 */
+	private label(state: B.StringLiteral): string | null {
+		const name = state.value;
+		if ((LABEL.test(name) && !isVbaKeyword(name)) || /^\d{1,9}$/.test(name)) return name;
+		this.st.ctx.unsupported(
+			state,
+			'This state is not a VBA label (a name of letters, digits and _, or a line number): name the state like a VBA label',
+		);
+		return null;
 	}
 
 	private skip(s: B.Statement): number {
@@ -155,7 +178,9 @@ export class MachineWriter {
 			gosub ||= offset === 1;
 			const go = assigns(body[offset], this.names.state);
 			if (go?.type !== 'StringLiteral' || !isContinue(body[offset + 1])) return 0;
-			labels.push(go.value);
+			const label = this.label(go);
+			if (!label) return this.skip(s);
+			labels.push(label);
 		}
 		this.st.line(
 			s,
@@ -180,9 +205,13 @@ export class MachineWriter {
 		this.collectSynthetic(sw);
 		this.st.ctx.comments.reached(sw.loc?.start.line ?? 0);
 		for (const c of sw.cases) {
-			const name = c.test?.type === 'StringLiteral' ? c.test.value : null;
-			if (name && name !== 'start' && !this.synthetic.has(name)) {
-				this.st.w.line(/^\d+$/.test(name) ? name : `${name}:`, true);
+			if (
+				c.test?.type === 'StringLiteral' &&
+				c.test.value !== 'start' &&
+				!this.synthetic.has(c.test.value)
+			) {
+				const label = this.label(c.test);
+				if (label) this.st.w.line(/^\d+$/.test(label) ? label : `${label}:`, true);
 			}
 			const body =
 				c.consequent.length === 1 && c.consequent[0]?.type === 'BlockStatement'

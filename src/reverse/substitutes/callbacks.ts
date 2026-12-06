@@ -6,7 +6,7 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, type Out } from '../syntax';
-import { listType, typeNamed, VARIANT, type VbaType } from '../types';
+import { arrayElement, listType, typeNamed, VARIANT, type VbaType } from '../types';
 import { CALLBACK_METHODS, type InlineFunction } from './inline-callbacks';
 import { callbackOf, InlineCallback, type Callback } from './invoke';
 
@@ -82,8 +82,6 @@ export class CallbackWriter {
 				return BOOLEAN;
 			case 'findIndex':
 				return LONG;
-			case 'find':
-				return t?.list && t.list.name !== 'Variant' ? t.list : null;
 			default:
 				return null;
 		}
@@ -104,7 +102,14 @@ export class CallbackWriter {
 		this.x.before(() => {
 			const t = this.x.kindOf(m.subject);
 			if (t?.dict) return this.dictionaryForEach(m.subject, m.fn, t.dict === 'set');
-			const callback = m.fn ? callbackOf(this.x, m.fn) : null;
+			const item = arrayElement(t);
+			const parameters =
+				m.name === 'sort'
+					? [item, item]
+					: m.name === 'reduce' || m.name === 'reduceRight'
+						? [null, item, LONG, t]
+						: [item, LONG, t];
+			const callback = m.fn ? callbackOf(this.x, m.fn, parameters) : null;
 			const array = m.name === 'sort' ? this.writable(m.subject) : this.once(m.subject);
 			out = this.loop(m.name, array, callback, e.arguments[1] as B.Expression | undefined, value);
 		});
@@ -296,7 +301,7 @@ export class CallbackWriter {
 	/** An immediately invoked function: its body written here once. */
 	immediate(e: B.CallExpression, fn: InlineFunction, value: boolean): Out {
 		this.x.ctx.substitute(e, 'A function called where it is made is its body, written in place');
-		const f = new InlineCallback(this.x, fn);
+		const f = new InlineCallback(this.x, fn, []);
 		const args = e.arguments.map((a) => this.x.text(a as B.Expression));
 		const r = value ? this.x.temp('result', f.resultType) : null;
 		this.x.before(() => f.call(args, r));

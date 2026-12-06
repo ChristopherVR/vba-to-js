@@ -151,7 +151,13 @@ export class NumberFunctions {
 	/** `n.toFixed(2)`, `n.toString()`. */
 	method(name: string, o: B.Expression, args: readonly B.Expression[]): Out | null {
 		if (name === 'toFixed') {
-			const digits = args[0]?.type === 'NumericLiteral' ? args[0].value : 0;
+			const argument = args[0];
+			const digits = argument?.type === 'NumericLiteral' ? Math.trunc(argument.value) : 0;
+			if ((argument && argument.type !== 'NumericLiteral') || !(digits >= 0 && digits <= 100))
+				return this.x.unsupported(
+					argument ?? o,
+					'toFixed needs a constant digit count from 0 to 100',
+				);
 			const pattern = digits > 0 ? `0.${'0'.repeat(digits)}` : '0';
 			return atom(`Format$(${this.x.text(o)}, "${pattern}")`);
 		}

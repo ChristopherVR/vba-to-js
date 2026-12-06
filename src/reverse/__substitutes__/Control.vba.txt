@@ -1,9 +1,12 @@
-' warning substitute 17:3 This case falls through into the next: the statements of the cases it runs into are repeated in it
+' warning substitute 15:2 Switch fall-through uses labels so each case can run into the next
+' warning substitute 21:4 This break is a GoTo to a label after the block it leaves
+' warning substitute 25:4 This break is a GoTo to a label after the block it leaves
 ' warning substitute 38:2 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
 ' warning substitute 43:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 53:5 This break is a GoTo to a label after the block it leaves
 ' warning substitute 65:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
 ' warning substitute 66:3 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
+' warning substitute 86:7 Remainder uses Double arithmetic. A zero divisor raises a VBA error
 ' warning substitute 86:20 continue is a GoTo to a label at the end of the loop body
 ' ==== Control.bas
 Attribute VB_Name = "Control"
@@ -21,18 +24,26 @@ End Function
 
 Private Function kind(ByVal n As Double) As String
     Dim out As String
-    Select Case n
-        Case 1
-            ' @ts-expect-error: case 1 falls through to case 2 on purpose
-            out = out & "one "
-            out = out & "small"
-        Case 2
-            out = out & "small"
-        Case 3, 4
-            out = "medium"
-        Case Else
-            out = "large"
-    End Select
+    Dim selected As Double
+    selected = n
+    If selected = 1 Then GoTo SwitchCase
+    If selected = 2 Then GoTo SwitchCase2
+    If selected = 3 Then GoTo SwitchCase3
+    If selected = 4 Then GoTo SwitchCase4
+    GoTo SwitchCase5
+SwitchCase:
+        ' @ts-expect-error: case 1 falls through to case 2 on purpose
+        out = out & "one "
+SwitchCase2:
+        out = out & "small"
+        GoTo Done
+SwitchCase3:
+SwitchCase4:
+        out = "medium"
+        GoTo Done
+SwitchCase5:
+        out = "large"
+Done:
     kind = out
 End Function
 
@@ -145,7 +156,7 @@ Tried:
     Dim i As Double
     Do
         i = i + 1
-        If i Mod 2 = 0 Then
+        If TsSupport.JsRemainder(i, 2) = 0 Then
             GoTo Continue
         End If
         If i > 5 Then
@@ -159,6 +170,10 @@ End Sub
 Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
 Option Explicit
+
+Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
+    JsRemainder = a - Fix(a / b) * b
+End Function
 
 ' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
 ' joined by commas, [object Object] for an object.

@@ -9,6 +9,7 @@
 ' warning substitute 20:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 25:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 28:23 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 31:14 Remainder uses Double arithmetic. A zero divisor raises a VBA error
 ' warning substitute 32:17 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 35:8 Destructuring is a temporary and one assignment per part
 ' warning substitute 37:8 Destructuring is a temporary and one assignment per part
@@ -98,7 +99,7 @@ Public Sub main()
     Debug.Print describe(TsSupport.NewObject("x", 1, "y", 1, "label", "corner"))
 
     Const n = 7
-    Debug.Print IIf(n Mod 2 = 0, "even", "odd")
+    Debug.Print IIf(TsSupport.JsRemainder(n, 2) = 0, "even", "odd")
     Dim choice As Double
     If n > 5 Then
         choice = noisy(1)
@@ -167,6 +168,10 @@ End Sub
 Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
 Option Explicit
+
+Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
+    JsRemainder = a - Fix(a / b) * b
+End Function
 
 ' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
 Public Function IsNullish(ByVal value As Variant) As Boolean

@@ -31,11 +31,11 @@ export function spanOf(n: { readonly loc?: B.SourceLocation | null | undefined }
 
 /** Parses a TypeScript module; syntax errors become `parse` diagnostics. */
 export function parseTs(source: string, bag: DiagnosticBag): TsSource {
-	const lines = source.split(/\r\n|\r|\n/);
 	if (source.length > MAX_SOURCE_LENGTH) {
 		bag.error('parse', `The file is larger than ${MAX_SOURCE_LENGTH} characters`, spanOf({}));
-		return { program: null, comments: [], lines };
+		return { program: null, comments: [], lines: [] };
 	}
+	const lines = source.split(/\r\n|\r|\n|\u2028|\u2029/);
 	try {
 		const file = parse(source, {
 			sourceType: 'module',

@@ -161,7 +161,7 @@ export class LambdaWriter {
 			fn.type === 'FunctionDeclaration' && fn.id
 				? fn.id.name
 				: (this.declaredName(fn, a) ?? 'Lambda');
-		const name = this.ctx.names.fresh(`${this.rootName()}_${base}`.replace(/[^A-Za-z0-9_]/g, ''));
+		const name = this.ctx.names.fresh(`TsLambda${this.rootName()}${base}`.replace(/_/g, ''));
 		const kind = functionKind(fn, this.ctx);
 		const procedure = this.ctx.isClass ? `Self.${name}` : `${this.ctx.info.name}.${name}`;
 		const id = site.addTarget(procedure, fn.params.length, kind === 'Function', needsEnv);

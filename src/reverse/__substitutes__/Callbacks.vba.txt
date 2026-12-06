@@ -22,8 +22,8 @@ Public Sub main()
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
     For i2 = LBound(xs) To UBound(xs)
-        Dim x As Variant
-        TsSupport.LetAny x, xs(i2)
+        Dim x As Long
+        x = xs(i2)
         TsSupport.LetAny result, x * 2
         If IsObject(result) Then Set mapped(i2 - LBound(xs)) = result Else mapped(i2 - LBound(xs)) = result
     Next
@@ -35,7 +35,7 @@ Public Sub main()
     Dim i3 As Long
     kept = Array()
     For i3 = LBound(xs) To UBound(xs)
-        TsSupport.LetAny x, xs(i3)
+        x = xs(i3)
         result2 = x > 2
         If result2 Then TsSupport.ArrayPush kept, xs(i3)
     Next
@@ -48,7 +48,7 @@ Public Sub main()
     For i4 = LBound(xs) To UBound(xs)
         Dim acc As Variant
         TsSupport.LetAny acc, result3
-        TsSupport.LetAny x, xs(i4)
+        x = xs(i4)
         TsSupport.LetAny result3, acc + x
     Next
     Dim sum
@@ -56,10 +56,10 @@ Public Sub main()
     Debug.Print "sum" & " " & TsSupport.ToText(sum)
     Dim i5 As Long
     For i5 = LBound(xs) To UBound(xs)
-        TsSupport.LetAny x, xs(i5)
-        Dim i As Variant
-        TsSupport.LetAny i, i5 - LBound(xs)
-        Debug.Print TsSupport.ToText(i) & " " & TsSupport.ToText(x)
+        x = xs(i5)
+        Dim i As Long
+        i = i5 - LBound(xs)
+        Debug.Print CStr(i) & " " & CStr(x)
     Next
     Dim all As Boolean
     Dim result5 As Boolean
@@ -69,7 +69,7 @@ Public Sub main()
     Dim i6 As Long
     found = False
     For i6 = LBound(xs) To UBound(xs)
-        TsSupport.LetAny x, xs(i6)
+        x = xs(i6)
         result4 = x > 7
         If result4 Then
             found = True
@@ -78,7 +78,7 @@ Public Sub main()
     Next
     all = True
     For i7 = LBound(xs) To UBound(xs)
-        TsSupport.LetAny x, xs(i7)
+        x = xs(i7)
         result5 = x > 0
         If Not result5 Then
             all = False
@@ -94,7 +94,7 @@ Public Sub main()
     Dim i8 As Long
     found2 = Empty
     For i8 = LBound(xs) To UBound(xs)
-        TsSupport.LetAny x, xs(i8)
+        x = xs(i8)
         result6 = x < 4
         If result6 Then
             TsSupport.LetAny found2, xs(i8)
@@ -103,14 +103,14 @@ Public Sub main()
     Next
     position = -1
     For i9 = LBound(xs) To UBound(xs)
-        TsSupport.LetAny x, xs(i9)
+        x = xs(i9)
         result7 = x = 8
         If result7 Then
             position = i9 - LBound(xs)
             Exit For
         End If
     Next
-    Debug.Print CStr(found2) & " " & CStr(position)
+    Debug.Print TsSupport.ToText(found2) & " " & CStr(position)
     Dim items As Variant
     items = TsSupport.ArrayConcat(xs)
     Dim current As Variant
@@ -157,7 +157,7 @@ Public Sub main()
     Dim i12 As Long
     mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(xs))
     For i12 = LBound(xs) To UBound(xs)
-        TsSupport.LetAny x, xs(i12)
+        x = xs(i12)
         TsSupport.LetAny result9, x + offset
         If IsObject(result9) Then Set mapped2(i12 - LBound(xs)) = result9 Else mapped2(i12 - LBound(xs)) = result9
     Next

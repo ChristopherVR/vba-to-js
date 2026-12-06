@@ -40,8 +40,8 @@ Public Sub main()
     For i2 = LBound(items) To UBound(items)
         Dim [_] As Variant
         TsSupport.LetAny [_], items(i2)
-        Dim i As Variant
-        TsSupport.LetAny i, i2 - LBound(items)
+        Dim i As Long
+        i = i2 - LBound(items)
         TsSupport.LetAny result, i * i
         If IsObject(result) Then Set mapped(i2 - LBound(items)) = result Else mapped(i2 - LBound(items)) = result
     Next

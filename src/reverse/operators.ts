@@ -59,6 +59,7 @@ export class OperatorWriter {
 			case '+':
 				return this.x.write(e.argument);
 			case '!':
+				return unaryOut('Not', this.x.sub.conditional.truthy(e.argument));
 			case '~':
 				return unaryOut('Not', this.x.write(e.argument));
 			case 'void':
@@ -78,6 +79,14 @@ export class OperatorWriter {
 		if (substituted) return substituted;
 		const l = this.x.write(e.left);
 		const r = this.x.write(e.right);
+		if (e.operator === '%' && this.x.ctx.handwritten) {
+			this.x.ctx.substitute(
+				e,
+				'Remainder uses Double arithmetic. A zero divisor raises a VBA error',
+			);
+			const fn = this.x.ctx.generated.support.call('JsRemainder');
+			return atom(`${fn}(${l.text}, ${r.text})`);
+		}
 		switch (e.operator) {
 			case '+':
 				return binaryOut(this.x.isString(e.left) || this.x.isString(e.right) ? '&' : '+', l, r);

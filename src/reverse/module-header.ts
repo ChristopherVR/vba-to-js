@@ -3,6 +3,7 @@
 // file keeps none.
 import type * as B from '@babel/types';
 import { PRAGMA } from '../bridge/names';
+import { moduleNameProblem } from '../bridge/vba-names';
 import type { ModuleContext } from './context';
 import { isHelpersSource } from './program-info';
 
@@ -16,18 +17,26 @@ export function readImports(ctx: ModuleContext, body: readonly B.Statement[]): v
 		const source = s.source.value;
 		for (const sp of s.specifiers) {
 			const local = sp.local.name;
-			if (isHelpersSource(source, ctx.options.helpersModule))
-				ctx.helpers.set(
-					local,
+			if (isHelpersSource(source, ctx.options.helpersModule)) {
+				const name =
 					sp.type === 'ImportSpecifier'
 						? sp.imported.type === 'Identifier'
 							? sp.imported.name
 							: sp.imported.value
-						: local,
-				);
-			else if (/(^|\/)host(\.[jt]s)?$/.test(source)) ctx.hosts.add(local);
+						: local;
+				if (!/^[A-Za-z_$][\w$]*$/.test(name)) {
+					ctx.unsupported(s, 'A helper import must have a VBA-compatible name');
+					continue;
+				}
+				ctx.helpers.set(local, name);
+			} else if (/(^|\/)host(\.[jt]s)?$/.test(source)) ctx.hosts.add(local);
 			else if (source.startsWith('.')) {
-				if (sp.type === 'ImportNamespaceSpecifier') ctx.namespaces.set(local, moduleOf(source));
+				const module = moduleOf(source);
+				if (moduleNameProblem(module)) {
+					ctx.unsupported(s, 'A relative import must name a VBA module');
+					continue;
+				}
+				if (sp.type === 'ImportNamespaceSpecifier') ctx.namespaces.set(local, module);
 				else {
 					const imported =
 						sp.type === 'ImportSpecifier'
@@ -35,7 +44,7 @@ export function readImports(ctx: ModuleContext, body: readonly B.Statement[]): v
 								? sp.imported.name
 								: sp.imported.value
 							: 'default';
-					ctx.imported.set(local, { module: moduleOf(source), name: imported });
+					ctx.imported.set(local, { module, name: imported });
 				}
 			} else ctx.unsupported(s, `Imports from ${source} have no VBA equivalent`);
 		}

@@ -54,6 +54,13 @@ export const CALLABLE: VbaType = { ...scalar('Object', true), callable: true };
 /** A TypeScript array held in a Variant, with the type of its items. */
 export const listType = (item: VbaType = VARIANT): VbaType => ({ ...VARIANT, list: item });
 
+export function arrayElement(type: VbaType | null): VbaType | null {
+	if (!type) return null;
+	if (type.list) return type.list;
+	if (!type.array) return null;
+	return { ...type, array: type.rank > 1, rank: type.rank - 1 };
+}
+
 /** What a name stands for, as far as the types go. */
 export interface TypeNames {
 	/** Whether `name` is a class of the program (or a host class such as `Range`). */

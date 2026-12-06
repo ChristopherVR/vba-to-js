@@ -71,11 +71,9 @@ export function returnsValue(fn: FunctionLike): boolean {
 }
 
 /**
- * An arrow's expression body that is there for its effect, not its value: an assignment, an
- * update, `console.log(...)`, or a method that changes its object (`xs.push(x)`).
+ * An arrow expression whose value is deliberately discarded or is normally unused.
  */
 function isStatementLike(e: B.Expression): boolean {
-	if (e.type === 'AssignmentExpression' || e.type === 'UpdateExpression') return true;
 	if (e.type === 'UnaryExpression' && e.operator === 'void') return true;
 	if (e.type !== 'CallExpression') return false;
 	const c = e.callee;

@@ -9,7 +9,8 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import type { TurnHooks } from '../loops';
-import { isString, VARIANT, type VbaType } from '../types';
+import { stringOut } from '../syntax';
+import { arrayElement, isString, typeNamed, VARIANT, type VbaType } from '../types';
 
 /** How a loop gets each item: the VBA loop header, and the item's text for the loop variable. */
 interface Walk {
@@ -63,7 +64,14 @@ export class IterationWriter {
 				if (dim) st.emit(`Dim ${name} As Variant`);
 				element = name;
 				if (left.type === 'VariableDeclaration')
-					proc.bind(id.name, { vbaName: name, type: VARIANT, ref: false });
+					proc.bind(id.name, {
+						vbaName: name,
+						type:
+							s.type === 'ForInStatement'
+								? typeNamed('String')
+								: (arrayElement(this.x.kindOf(s.right)) ?? VARIANT),
+						ref: false,
+					});
 			} else {
 				element = proc.temp('item');
 				st.emit(`Dim ${element} As Variant`);
@@ -141,7 +149,7 @@ export class IterationWriter {
 		if (cls) {
 			const fields = [...cls.members.values()]
 				.filter((m) => m.kind === 'field')
-				.map((m) => `"${m.name}"`);
+				.map((m) => stringOut(m.name).text);
 			this.x.ctx.substitute(
 				s,
 				'for ... in over a class instance walks the names of its fields, written out (read them with CallByName)',

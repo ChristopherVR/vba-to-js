@@ -103,6 +103,7 @@ export class Environments {
 			},
 			end: () => {
 				if (s.type === 'ForStatement') end?.();
+				this.envLocals.delete(s);
 			},
 		};
 	}

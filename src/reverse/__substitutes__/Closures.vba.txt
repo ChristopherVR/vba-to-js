@@ -15,9 +15,9 @@ Private initialised As Boolean
 ' Function values: a hoisted procedure when nothing is captured, a closure object when it is.
 Private twice As Object
 
-Public Function Closures_twice(ByVal f As Object, ByVal n As Double) As Double
+Public Function TsLambdaClosurestwice(ByVal f As Object, ByVal n As Double) As Double
     If Not initialised Then Initialise
-    Closures_twice = f.Invoke(f.Invoke(n))
+    TsLambdaClosurestwice = f.Invoke(f.Invoke(n))
 End Function
 
 Private Function makeCounter() As Object
@@ -28,12 +28,12 @@ Private Function makeCounter() As Object
     Set makeCounter = TsSupport.MakeFunction(New ClosuresFn, 2, env)
 End Function
 
-Public Function makeCounter_Lambda(ByVal env As ClosuresEnv) As Variant
+Public Function TsLambdamakeCounterLambda(ByVal env As ClosuresEnv) As Variant
     If Not initialised Then Initialise
     Dim value As Variant
     TsSupport.LetAny value, env.count + 1
     If IsObject(value) Then Set env.count = value Else env.count = value
-    If IsObject(env.count) Then Set makeCounter_Lambda = env.count Else makeCounter_Lambda = env.count
+    If IsObject(env.count) Then Set TsLambdamakeCounterLambda = env.count Else TsLambdamakeCounterLambda = env.count
 End Function
 
 Public Sub main()
@@ -75,8 +75,8 @@ Public Sub main()
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(fns))
     For i2 = LBound(fns) To UBound(fns)
-        Dim f As Variant
-        TsSupport.LetAny f, fns(i2)
+        Dim f As Object
+        Set f = fns(i2)
         TsSupport.LetAny result, f.Invoke()
         If IsObject(result) Then Set mapped(i2 - LBound(fns)) = result Else mapped(i2 - LBound(fns)) = result
     Next
@@ -93,26 +93,26 @@ Public Sub main()
     Debug.Print TsSupport.ToText(say.Invoke("hi"))
 End Sub
 
-Public Function main_shout(ByVal s As String) As String
+Public Function TsLambdamainshout(ByVal s As String) As String
     If Not initialised Then Initialise
-    main_shout = UCase$(s) & "!"
+    TsLambdamainshout = UCase$(s) & "!"
 End Function
 
-Public Function main_inc(ByVal n As Double) As Double
+Public Function TsLambdamaininc(ByVal n As Double) As Double
     If Not initialised Then Initialise
-    main_inc = n + 1
+    TsLambdamaininc = n + 1
 End Function
 
-Public Function main_add(ByVal env As ClosuresEnv2, ByVal n As Double) As Double
+Public Function TsLambdamainadd(ByVal env As ClosuresEnv2, ByVal n As Double) As Double
     If Not initialised Then Initialise
-    main_add = n + env.step2
+    TsLambdamainadd = n + env.step2
 End Function
 
-Public Function main_Lambda(ByVal env As ClosuresEnv3) As Variant
+Public Function TsLambdamainLambda(ByVal env As ClosuresEnv3) As Variant
     If Not initialised Then Initialise
     Dim value As Variant
     TsSupport.LetAny value, env.i * env.i
-    If IsObject(value) Then Set main_Lambda = value Else main_Lambda = value
+    If IsObject(value) Then Set TsLambdamainLambda = value Else TsLambdamainLambda = value
 End Function
 
 Private Sub Initialise()
@@ -137,17 +137,17 @@ Public Function Invoke(Optional ByVal a1 As Variant, Optional ByVal a2 As Varian
     Dim result As Variant
     Select Case Id
         Case 1
-            TsSupport.LetAny result, Closures.Closures_twice(a1, a2)
+            TsSupport.LetAny result, Closures.TsLambdaClosurestwice(a1, a2)
         Case 2
-            TsSupport.LetAny result, Closures.makeCounter_Lambda(Env)
+            TsSupport.LetAny result, Closures.TsLambdamakeCounterLambda(Env)
         Case 3
-            TsSupport.LetAny result, Closures.main_shout(a1)
+            TsSupport.LetAny result, Closures.TsLambdamainshout(a1)
         Case 4
-            TsSupport.LetAny result, Closures.main_inc(a1)
+            TsSupport.LetAny result, Closures.TsLambdamaininc(a1)
         Case 5
-            TsSupport.LetAny result, Closures.main_add(Env, a1)
+            TsSupport.LetAny result, Closures.TsLambdamainadd(Env, a1)
         Case 6
-            TsSupport.LetAny result, Closures.main_Lambda(Env)
+            TsSupport.LetAny result, Closures.TsLambdamainLambda(Env)
     End Select
     If IsObject(result) Then Set Invoke = result Else Invoke = result
 End Function

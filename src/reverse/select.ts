@@ -59,29 +59,25 @@ export class SelectWriter {
 	 * wherever it stands, since VBA tries the cases in order and has no fall through.
 	 */
 	switchStatement(s: B.SwitchStatement, tail: boolean, label: string | null = null): void {
+		if (s.cases.slice(0, -1).some((c) => c.consequent.length > 0 && !ends(c.consequent))) {
+			this.fallThrough(s, label);
+			return;
+		}
 		this.st.lead(s);
 		this.st.emit(`Select Case ${this.x.text(s.discriminant)}`);
 		this.st.ctx.comments.reached(s.loc?.start.line ?? 0);
 		const groups: { tests: string[] | null; body: B.Statement[]; end: number | undefined }[] = [];
 		let tests: string[] = [];
 		let isElse = false;
-		s.cases.forEach((c, i) => {
+		s.cases.forEach((c) => {
 			if (c.test) tests.push(this.x.text(c.test));
 			else isElse = true;
 			if (c.consequent.length === 0) return;
-			let body = caseBody(c.consequent);
-			if (i < s.cases.length - 1 && !ends(c.consequent)) {
-				this.st.ctx.substitute(
-					c,
-					'This case falls through into the next: the statements of the cases it runs into are repeated in it',
-				);
-				for (let j = i + 1; j < s.cases.length; j++) {
-					const next = s.cases[j] as B.SwitchCase;
-					body = [...body, ...caseBody(next.consequent)];
-					if (ends(next.consequent)) break;
-				}
-			}
-			groups.push({ tests: isElse ? null : tests, body, end: c.loc?.end.line });
+			groups.push({
+				tests: isElse ? null : tests,
+				body: caseBody(c.consequent),
+				end: c.loc?.end.line,
+			});
 			tests = [];
 			isElse = false;
 		});
@@ -100,6 +96,46 @@ export class SelectWriter {
 			this.st.proc.loops.pop();
 		}
 		this.w.line('End Select');
+		this.st.loops.ended(frame);
+		this.st.ctx.comments.reached(s.loc?.end.line ?? 0);
+	}
+
+	/** Dispatch to a label, then write each case body once, in source order. */
+	private fallThrough(s: B.SwitchStatement, label: string | null): void {
+		this.st.ctx.substitute(s, 'Switch fall-through uses labels so each case can run into the next');
+		this.st.lead(s);
+		const proc = this.st.proc;
+		const frame = proc.loop('Select', label);
+		const done = frame.breakTo();
+		const cases = s.cases.map((node) => ({ node, target: proc.names.fresh('SwitchCase') }));
+		const subject = this.x.temp('selected', this.x.kindOf(s.discriminant));
+		this.st.emit(
+			this.x.store(
+				subject,
+				s.discriminant,
+				this.x.text(s.discriminant),
+				this.x.kindOf(s.discriminant),
+			),
+		);
+		let fallback = done;
+		for (const { node, target } of cases) {
+			if (node.test) {
+				const test = this.x.text(node.test);
+				this.st.emit(`If ${subject} = ${test} Then GoTo ${target}`);
+			} else fallback = target;
+		}
+		this.st.emit(`GoTo ${fallback}`);
+		proc.loops.push(frame);
+		try {
+			for (const { node, target } of cases) {
+				this.st.label(target);
+				this.st.nested(() =>
+					proc.scoped(() => this.st.list(node.consequent, false, node.loc?.end.line)),
+				);
+			}
+		} finally {
+			proc.loops.pop();
+		}
 		this.st.loops.ended(frame);
 		this.st.ctx.comments.reached(s.loc?.end.line ?? 0);
 	}

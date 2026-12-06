@@ -4,27 +4,15 @@
 // `vbaNameProblem` says so for a diagnostic. Nothing from a TypeScript name reaches VBA unbracketed
 // unless it is a plain identifier.
 
-/**
- * Words that start a statement or act as an operator, so a variable spelled the same is misread
- * (`Rem = 5` is a comment, `End = 4` ends the program). Library functions are not listed: their
- * names are written bare where they are called.
- */
-const VBA_KEYWORDS: ReadonlySet<string> = new Set(
-	(
-		'addressof and as attribute byref byval call case close const declare defbool defbyte defcur ' +
-		'defdate defdbl defdec defint deflng deflnglng deflngptr defobj defsng defstr defvar dim do each ' +
-		'else elseif empty end endif enum eqv erase event exit false for friend function get global ' +
-		'gosub goto if imp implements in is let lib like lock loop lset me mod new next not nothing ' +
-		'null on open option optional or paramarray preserve print private property ptrsafe public put ' +
-		'raiseevent redim rem resume return rset select set static step stop sub then to true type ' +
-		'typeof unlock until wend while with withevents write xor'
-	).split(' '),
-);
+import { tokenize } from 'vba-interpreter/lang';
+
+const CONTEXTUAL_WORDS = new Set(['lib', 'property', 'ptrsafe', 'rem', 'step']);
+const keywordCache = new Map<string, boolean>();
 
 const PLAIN = /^[A-Za-z][A-Za-z0-9_]*$/;
 
 /** Characters a bracketed name cannot hold: `]`, line breaks and other control characters. */
-const UNBRACKETABLE = /[\]\u0000-\u001f\u007f\u2028\u2029]/gu;
+const UNBRACKETABLE = /[\]\u0000-\u001f\u007f\u0085\u2028\u2029]/gu;
 
 /** Why `name` cannot be written as VBA as it is, or null when it can (bracketed or not). */
 export function vbaNameProblem(name: string): string | null {
@@ -35,7 +23,17 @@ export function vbaNameProblem(name: string): string | null {
 }
 
 /** Whether VBA reads `name` as a keyword rather than a name. */
-export const isVbaKeyword = (name: string): boolean => VBA_KEYWORDS.has(name.toLowerCase());
+export function isVbaKeyword(name: string): boolean {
+	if (name.length > 24 || !PLAIN.test(name)) return false;
+	const key = name.toLowerCase();
+	const known = keywordCache.get(key);
+	if (known !== undefined) return known;
+	const token = tokenize(key).tokens[0];
+	const keyword = CONTEXTUAL_WORDS.has(key) || (token?.kind === 'word' && token.keyword !== null);
+	if (keywordCache.size >= 4096) keywordCache.clear();
+	keywordCache.set(key, keyword);
+	return keyword;
+}
 
 /**
  * A name as VBA text: plain names as they are, keywords and other characters bracketed, and
@@ -56,5 +54,6 @@ export function moduleNameProblem(name: string): string | null {
 	if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name) || name.length > 255) {
 		return 'a module name must be a VBA identifier (a letter, then letters, digits or _)';
 	}
+	if (isVbaKeyword(name)) return 'a module name must not be a VBA keyword';
 	return null;
 }

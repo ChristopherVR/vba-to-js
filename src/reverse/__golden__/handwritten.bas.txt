@@ -3,7 +3,7 @@ Attribute VB_Name = "Shapes"
 
 Public Enum Shape
     Square = 1
-    Circle = 2
+    [Circle] = 2
 End Enum
 
 Private calls As Long
@@ -23,7 +23,7 @@ Public Function Describe(ByVal kind As Shape, ByVal size As Double) As String
     Select Case kind
         Case Square
             Describe = "square of " & Format(size * size, "0.00")
-        Case Circle
+        Case [Circle]
             Describe = "circle"
         Case Else
             Describe = UCase("unknown")

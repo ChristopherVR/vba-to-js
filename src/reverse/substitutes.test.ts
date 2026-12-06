@@ -2,7 +2,7 @@
 // - golden: the VBA written for it, with the diagnostics (`__substitutes__/<name>.vba.txt`);
 // - behaviour: the VBA, run in vba-interpreter, prints what the TypeScript printed.
 // Each program exports `main`, which prints with console.log.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -32,7 +32,7 @@ describe('substitutes', () => {
 		it(`${name}: writes the expected VBA`, () => {
 			const path = join(DIR, `${name}.vba.txt`);
 			const text = written(result);
-			if (process.env.UPDATE_GOLDEN || !existsSync(path)) writeFileSync(path, text);
+			if (process.env.UPDATE_GOLDEN) writeFileSync(path, text);
 			expect(text).toBe(lf(readFileSync(path, 'utf8')));
 			expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
 		});

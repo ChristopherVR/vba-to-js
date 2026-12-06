@@ -50,7 +50,8 @@ What VBA has a form for is written directly:
 
 Two things are written verbatim, by design: `// @vba` pragma lines and the text of
 `notTranslated(...)` calls are VBA the translator kept, and the reverse writes them back as they
-are. Reverse only TypeScript you would trust as VBA.
+are. Reverse only TypeScript you would trust as VBA. Each generated module is parsed again
+before it is returned. Its procedure names, kinds and visibility must match the translation plan.
 
 A variable whose TypeScript name is not one the translator writes (`$$x`, `_tmp`, `class`) gets
 a `name` warning, and two variables that would become one VBA name in the same scope (`x` and

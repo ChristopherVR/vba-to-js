@@ -25,6 +25,7 @@ export class InlineCallback implements Callback {
 	constructor(
 		private readonly x: ExpressionWriter,
 		private readonly fn: InlineFunction,
+		private readonly parameterTypes: readonly (VbaType | null)[],
 	) {
 		const t = fn.returnType?.type === 'TSTypeAnnotation' ? fn.returnType.typeAnnotation : null;
 		this.resultType = t
@@ -41,7 +42,7 @@ export class InlineCallback implements Callback {
 		proc.scoped(() => {
 			const params = fn.params as B.Identifier[];
 			params.forEach((p, i) => {
-				const t = annotated(p, x.ctx);
+				const t = p.typeAnnotation ? annotated(p, x.ctx) : (this.parameterTypes[i] ?? VARIANT);
 				const asType = t.name === 'Variant' || t.list ? 'Variant' : t.name;
 				const { name, dim } = proc.localName(p.name, asType);
 				if (dim) st.emit(`Dim ${name} As ${asType}`);
@@ -52,7 +53,7 @@ export class InlineCallback implements Callback {
 						? `${x.ctx.generated.support.call('LetAny')} ${name}, ${arg}`
 						: x.store(name, value, arg, t),
 				);
-				proc.bind(p.name, { vbaName: name, type: asType === 'Variant' ? VARIANT : t, ref: false });
+				proc.bind(p.name, { vbaName: name, type: t, ref: false });
 			});
 			x.sub.lambdas.env.inlineStart(fn, params);
 			if (fn.body.type !== 'BlockStatement') {
@@ -125,12 +126,16 @@ export class ValueCallback implements Callback {
 }
 
 /** The callback an argument stands for. */
-export function callbackOf(x: ExpressionWriter, arg: B.Node): Callback {
+export function callbackOf(
+	x: ExpressionWriter,
+	arg: B.Node,
+	parameterTypes: readonly (VbaType | null)[] = [],
+): Callback {
 	if (
 		(arg.type === 'ArrowFunctionExpression' || arg.type === 'FunctionExpression') &&
 		arg.params.every((p) => p.type === 'Identifier')
 	)
-		return new InlineCallback(x, arg);
+		return new InlineCallback(x, arg, parameterTypes);
 	if (arg.type === 'Identifier') {
 		const direct = x.sub.lambdas.moduleCallee(arg);
 		if (direct) return new ValueCallback(x, { ...direct, direct: true });

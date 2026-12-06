@@ -42,6 +42,7 @@ export class ProcedureWriter {
 			? ` As ${(ret ?? VARIANT).name}${arraySuffix(ret ?? VARIANT)}`
 			: '';
 		const w = this.ctx.writer;
+		this.ctx.procedures.push({ name: spec.name, kind, scope: spec.visibility || 'Public' });
 		w.line(
 			`${spec.visibility ? `${spec.visibility} ` : ''}${kind} ${spec.name}(${list})${returns}`,
 		);

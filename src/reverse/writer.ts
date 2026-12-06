@@ -8,6 +8,9 @@
 
 /** A comment ending in a line continuation (` _`). */
 const CONTINUES = /[ \t]_[ \t]*$/;
+const LINE_BREAK = /[\r\n\u0085\u2028\u2029]/;
+
+export class InvalidVbaOutput extends Error {}
 
 /** A line kept for later: its depth relative to where the capture began. */
 export interface CapturedLine {
@@ -31,6 +34,7 @@ export class VbaWriter {
 
 	/** Writes one line at the current depth (a label or pragma line can ask for column 1). */
 	line(text: string, atColumnOne = false): void {
+		if (LINE_BREAK.test(text)) throw new InvalidVbaOutput('a generated line contains a line break');
 		const capture = this.captures.at(-1);
 		if (capture) {
 			capture.lines.push({ depth: this.depth - capture.base, text, atColumnOne });
@@ -38,7 +42,7 @@ export class VbaWriter {
 		}
 		if (this.open && !text.trimStart().startsWith("'"))
 			this.out.push(`${this.unit.repeat(this.depth)}'`);
-		this.open = false;
+		this.open = text.trimStart().startsWith("'") && CONTINUES.test(text);
 		this.out.push(text === '' ? '' : (atColumnOne ? '' : this.unit.repeat(this.depth)) + text);
 	}
 
@@ -54,12 +58,12 @@ export class VbaWriter {
 
 	/** Writes a `'` comment line. */
 	comment(text: string): void {
-		this.line(`'${text}`);
-		if (this.captures.length === 0) this.open = CONTINUES.test(text);
+		this.line(`'${text.replace(/[\r\n\u0085\u2028\u2029]/g, ' ')}`);
 	}
 
 	/** Appends a `'` comment to the last line written. */
 	appendComment(text: string): void {
+		text = text.replace(/[\r\n\u0085\u2028\u2029]/g, ' ');
 		const capture = this.captures.at(-1);
 		if (capture) {
 			capture.lines.push({

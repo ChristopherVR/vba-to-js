@@ -4,7 +4,9 @@
 import { listProcedures } from 'vba-interpreter/lang';
 import { describe, expect, it } from 'vitest';
 import { compileProgram } from '../compile/index';
+import { verifyVbaOutput } from './output';
 import { reverseModules } from './program';
+import { runVba } from './test-support/execute';
 
 const reverse = (source: string, fileName = 'M.ts') => reverseModules([{ fileName, source }]);
 
@@ -40,6 +42,16 @@ describe('names written as VBA', () => {
 });
 
 describe('comments written as VBA', () => {
+	it('keeps the callback body after a continued comment', async () => {
+		const r = reverse(`export function Main() {
+			const values = [1, 2].map((n) => {
+				// keep this _
+				return n * 2;
+			});
+			console.log(values.join(","));
+		}`);
+		expect(await runVba(r.modules, 'Main')).toEqual({ lines: ['2,4'], error: null });
+	});
 	it('keeps a comment that ends in a continuation from swallowing the next statement', async () => {
 		const ts =
 			'export function Main() {\n\tlet x: Long = 1; // keep the old value _\n\tx = 5;\n\t// lead _\n\tDebug.Print(x);\n}\n';
@@ -52,6 +64,85 @@ describe('comments written as VBA', () => {
 		expect(p.diagnostics).toEqual([]);
 		await p.run('Main');
 		expect(printed.map((l) => l.trim())).toEqual(['5']);
+	});
+});
+
+describe('generated module validation', () => {
+	it('checks a parsed procedure against its planned name, kind, and visibility', () => {
+		const code = 'Private Sub Work()\r\nEnd Sub\r\n';
+		expect(() => verifyVbaOutput(code, 'standard', [])).toThrow('different procedures');
+		expect(() =>
+			verifyVbaOutput(code, 'standard', [{ name: 'Work', kind: 'Sub', scope: 'Public' }]),
+		).toThrow('different procedures');
+		expect(() =>
+			verifyVbaOutput(code, 'standard', [{ name: 'Work', kind: 'Sub', scope: 'Private' }]),
+		).not.toThrow();
+	});
+
+	it('writes a typeof test with a multiline string on one VBA line', () => {
+		const r = reverse(
+			'export function Main(v: unknown) { return typeof v === "first\\r\\nsecond"; }',
+		);
+		const code = r.modules[0]?.code ?? '';
+		expect(procedures(code)).toEqual(['Main']);
+		expect(code).toContain('"first" & vbCrLf & "second"');
+	});
+
+	it('rejects a state name that is not a VBA label', () => {
+		const r = reverse(`export function Main() {
+			let state = "start";
+			machine: for (;;) switch (state) {
+				case "start": state = "next step"; continue machine;
+				case "next step": return;
+			}
+		}`);
+		expect(r.diagnostics.some((d) => d.message.includes('is not a VBA label'))).toBe(true);
+		expect(r.modules[0]?.code).not.toContain('next step:');
+	});
+
+	it('keeps repeated fall-through linear and bounds generated number formats', () => {
+		const cases = Array.from({ length: 1000 }, (_, i) => `case ${i}: x++;`).join('\n');
+		const r = reverse(`export function Main(x: number) { switch (x) { ${cases} } }`);
+		expect(r.modules[0]?.code.length).toBeLessThan(100_000);
+		const format = reverse('export function Main(n: number) { return n.toFixed(1e300); }');
+		expect(format.diagnostics.some((d) => d.message.includes('digit count from 0 to 100'))).toBe(
+			true,
+		);
+	});
+
+	it('runs truthiness, fractional remainder, and array callbacks with TypeScript values', async () => {
+		const r = reverse(`type Item = { n: number };
+		export function Main() {
+			const n = 5;
+			const items: Item[] = [{ n: 2 }, { n: 3 }];
+			console.log(3 || n, 3 && n, !n, 5.5 % 2);
+			console.log(items.map(p => p.n).join(","));
+			for (const p of items) console.log(p.n);
+			for (const k in items) console.log(k + 1);
+			console.log([1].find(n => n === 2) === undefined);
+		}`);
+		expect(await runVba(r.modules, 'Main')).toEqual({
+			lines: ['3 5 false 1.5', '2,3', '2', '3', '01', '11', 'true'],
+			error: null,
+		});
+	});
+
+	it('runs a returned closure and keeps a mutated loop counter separate from captured values', async () => {
+		const r = reverse(`function counter(): () => number {
+			let n = 0;
+			return () => ++n;
+		}
+		export function Main() {
+			const next = counter();
+			console.log(next(), next());
+			const calls: (() => number)[] = [];
+			for (let i = 0; i < 4; i++) {
+				calls.push(() => i);
+				i++;
+			}
+			for (const call of calls) console.log(call());
+		}`);
+		expect(await runVba(r.modules, 'Main')).toEqual({ lines: ['1 2', '1', '3'], error: null });
 	});
 });
 

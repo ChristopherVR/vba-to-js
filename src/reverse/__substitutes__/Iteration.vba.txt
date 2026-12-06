@@ -20,7 +20,7 @@ Public Sub main()
     Dim total As Double
     Dim k As Variant
     For Each k In prices.Keys
-        Debug.Print TsSupport.ToText(k)
+        Debug.Print k
         total = total + TsSupport.DictGet(prices, k)
     Next
     Debug.Print "total" & " " & CStr(total)
@@ -31,11 +31,11 @@ Public Sub main()
     Dim i2 As Long
     For i2 = LBound(xs) To UBound(xs)
         TsSupport.LetAny i, CStr(i2)
-        Debug.Print "index" & " " & TsSupport.ToText(i)
+        Debug.Print "index" & " " & i
     Next
     Dim x As Variant
     For Each x In xs
-        Debug.Print "item" & " " & TsSupport.ToText(x)
+        Debug.Print "item" & " " & CStr(x)
     Next
 
     Dim ages As Object
@@ -81,7 +81,7 @@ Public Sub main()
             If a = 3 Then
                 GoTo Done
             End If
-            Debug.Print "pair" & " " & TsSupport.ToText(a) & " " & TsSupport.ToText(b)
+            Debug.Print "pair" & " " & CStr(a) & " " & CStr(b)
         Next
 Continue:
     Next

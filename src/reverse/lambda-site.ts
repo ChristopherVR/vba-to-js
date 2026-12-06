@@ -67,7 +67,11 @@ export class LambdaSite {
 
 	/** The dispatcher class's name. */
 	get className(): string {
-		this.dispatcher ??= this.ctx.generated.addClass(`${this.ctx.info.name}Fn`, () => this.render());
+		this.dispatcher ??= this.ctx.generated.addClass(
+			`${this.ctx.info.name}Fn`,
+			() => this.render(),
+			[{ name: 'Invoke', kind: 'Function', scope: 'Public' }],
+		);
 		return this.dispatcher.name;
 	}
 

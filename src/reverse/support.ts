@@ -6,6 +6,7 @@
 // The procedures are in support-values.ts, support-arrays.ts and support-strings.ts; the
 // factories of classes whose constructor takes arguments are made here, per class.
 import type { NameAllocator } from './names-alloc';
+import type { PlannedProcedure } from './output';
 import { ARRAY_PROCEDURES } from './support-arrays';
 import type { SupportProcedure } from './support-procedure';
 import { STRING_PROCEDURES } from './support-strings';
@@ -89,5 +90,12 @@ export class SupportLibrary {
 			for (const l of p.lines) out.push(l.replace(/^\t+/, (t) => indent.repeat(t.length)));
 		}
 		return out;
+	}
+
+	procedures(): PlannedProcedure[] {
+		return [
+			...Object.keys(PROCEDURES).filter((name) => this.used.has(name)),
+			...[...this.factories.values()].map(({ name }) => name),
+		].map((name) => ({ name, kind: name === 'LetAny' ? 'Sub' : 'Function', scope: 'Public' }));
 	}
 }

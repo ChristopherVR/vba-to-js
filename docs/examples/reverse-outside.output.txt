@@ -22,10 +22,10 @@ Continue:
     Total = twice.Invoke(totalValue)
 End Function
 
-Public Function Total_twice(ByVal n As Double) As Variant
+Public Function TsLambdaTotaltwice(ByVal n As Double) As Variant
     Dim value As Variant
     TsSupport.LetAny value, n * 2
-    If IsObject(value) Then Set Total_twice = value Else Total_twice = value
+    If IsObject(value) Then Set TsLambdaTotaltwice = value Else TsLambdaTotaltwice = value
 End Function
 
 Public Sub Later()

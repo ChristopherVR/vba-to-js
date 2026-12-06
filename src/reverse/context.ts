@@ -12,6 +12,7 @@ import { LoopFrame, type ExitFrame, type LoopKind } from './frames';
 import type { GeneratedModules } from './generated';
 import type { LambdaSite } from './lambda-site';
 import { NameAllocator } from './names-alloc';
+import type { PlannedProcedure } from './output';
 import type { ResolvedReverseOptions } from './options';
 import type { ProcedureSpec } from './procedure-spec';
 import type { ModuleInfo, ProgramInfo } from './program-info';
@@ -36,6 +37,7 @@ const lower = (s: string): string => s.toLowerCase();
 type Located = { loc?: B.SourceLocation | null };
 
 export class ModuleContext {
+	readonly procedures: PlannedProcedure[] = [];
 	readonly writer: VbaWriter;
 	readonly comments: CommentCursor;
 	/** Names imported from the helpers module (VBA's library): local name -> exported name. */

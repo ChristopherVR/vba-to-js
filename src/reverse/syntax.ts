@@ -88,10 +88,10 @@ export function stringOut(value: string): Out {
 		const ch = value[i] as string;
 		const named = CONTROL[pair] ?? CONTROL[ch];
 		const code = ch.charCodeAt(0);
-		if (named || code < 32) {
+		if (named || code < 32 || code === 0x85 || code === 0x2028 || code === 0x2029) {
 			if (text) parts.push(`"${text}"`);
 			text = '';
-			parts.push(named ?? `Chr(${code})`);
+			parts.push(named ?? `${code < 32 ? 'Chr' : 'ChrW'}(${code})`);
 			if (CONTROL[pair]) i++;
 		} else text += ch === '"' ? '""' : ch;
 	}

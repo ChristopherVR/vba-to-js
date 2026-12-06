@@ -4,6 +4,12 @@
 import { P, type SupportProcedure } from './support-procedure';
 
 export const VALUE_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
+	JsRemainder: P(
+		[],
+		`Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
+	JsRemainder = a - Fix(a / b) * b
+End Function`,
+	),
 	IsNullish: P(
 		[],
 		`' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.

@@ -6,7 +6,7 @@
 // `Array` is `IsArray`, `Map` and `Set` are a Dictionary, `Date` is `VarType(x) = vbDate`.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
-import { atom, PREC, unaryOut, wrap, type Out } from '../syntax';
+import { atom, PREC, stringOut, unaryOut, wrap, type Out } from '../syntax';
 
 const isUndefined = (n: B.Node): boolean => n.type === 'Identifier' && n.name === 'undefined';
 const isNull = (n: B.Node): boolean => n.type === 'NullLiteral';
@@ -77,7 +77,7 @@ export class TypeTests {
 				return atom(`IsObject(${v})`);
 			default:
 				return {
-					text: `${this.support.call('TypeOfValue')}(${v}) = "${kind.replace(/"/g, '""')}"`,
+					text: `${this.support.call('TypeOfValue')}(${v}) = ${stringOut(kind).text}`,
 					prec: PREC.compare,
 				};
 		}

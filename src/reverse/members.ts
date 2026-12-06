@@ -29,6 +29,8 @@ export class MemberWriter {
 		const o = e.object;
 		if (o.type === 'Identifier') {
 			const v = this.proc.lookup(o.name);
+			if (!v && lower(o.name) === 'debug' && ['print', 'assert'].includes(lower(prop)))
+				return atom(`Debug.${prop}`);
 			if (v?.ref && prop === 'value') return atom(this.x.name(o.name));
 			if (this.proc.withs.at(-1) === o.name) return atom(`.${vbaMember(prop)}`);
 			if (this.ctx.hosts.has(o.name)) return atom(vbaIdentifier(prop));

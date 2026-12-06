@@ -94,7 +94,7 @@ The translator and what the package shares, in `src/`:
 
 | Layer        | Imports                               | Holds                                                                                                         |
 | ------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `bridge`     | -                                     | The tables both directions read: VBA type spellings, helper and library names, the name gates                 |
+| `bridge`     | `vba-interpreter/lang`                | VBA type spellings, helper and library names, and identifier validation using the VBA lexer                     |
 | `helpers`    | `bridge`, `browser`                   | `vba-to-js/helpers`: thin wrappers over `vba-interpreter/runtime` that translated code calls                  |
 | `host`       | -                                     | `vba-to-js/host`: the host API re-exported from the runtime (`hostClass`, values, program and platform types) |
 | `browser`    | -                                     | `vba-to-js/browser`: `browserPlatform`, `MemoryFileSystem`, `OpfsFileSystem` (any engine)                     |

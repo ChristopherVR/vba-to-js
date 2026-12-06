@@ -31,6 +31,7 @@ export function identifiersIn(node: unknown, into: Set<string> = new Set()): Set
 
 export class NameAllocator {
 	private readonly used = new Set<string>();
+	private readonly next = new Map<string, number>();
 
 	constructor(
 		seed: Iterable<string> = [],
@@ -54,11 +55,13 @@ export class NameAllocator {
 	fresh(base: string): string {
 		// A bracketed or otherwise invalid base keeps its letters (`[Step]` is `Step2`).
 		const letters = base.replace(/[^A-Za-z0-9_]/g, '');
-		const stem = /^[A-Za-z]/.test(letters) ? letters : 'tmp';
-		for (let n = 1; ; n++) {
+		const stem = /^[A-Za-z]/.test(letters) ? letters.slice(0, 240) : 'tmp';
+		const key = stem.toLowerCase();
+		for (let n = this.next.get(key) ?? 1; ; n++) {
 			const candidate = n === 1 ? stem : `${stem}${n}`;
 			if (candidate.length > 255) return this.fresh('tmp');
 			if (this.has(candidate) || isVbaKeyword(candidate)) continue;
+			this.next.set(key, n + 1);
 			this.reserve(candidate);
 			return candidate;
 		}
