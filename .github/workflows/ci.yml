@@ -32,7 +32,7 @@ jobs:
         run: |
           VERSION=$(node -p "require('./node_modules/vba-interpreter/package.json').version")
           git clone --depth 1 --branch "v$VERSION" https://github.com/ChristopherVR/vba-interpreter.git "$GITHUB_WORKSPACE/../vba-to-js-deps/vba-interpreter"
-      - run: node --test scripts/release-plan.test.mjs scripts/release-notes.test.mjs
+      - run: node --test scripts/release-plan.test.mjs scripts/release-notes.test.mjs scripts/queue-release.test.mjs
       - run: bun run typecheck
       - run: bun run test
       - run: bun run build
@@ -96,10 +96,15 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
       - name: Tag tested source and queue the npm release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          CI_RUN_ID: ${{ github.run_id }}
+          SOURCE_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -109,4 +114,4 @@ jobs:
             gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
           fi
           test "$(gh api "$ENDPOINT" --jq '.object.sha')" = "$GITHUB_SHA"
-          gh workflow run release.yml --ref "$TAG" -f tag="$TAG" -f ci_run_id="$GITHUB_RUN_ID"
+          node scripts/queue-release.mjs "$TAG"
