@@ -10,6 +10,9 @@ export const HELPERS_MODULE = 'vba-to-js/helpers';
 /** The comment prefix that carries a VBA line through TypeScript verbatim (`// @vba Option Explicit`). */
 export const PRAGMA = '@vba';
 
+/** Method-body metadata for a VBA Friend member, which TypeScript cannot declare. */
+export const FRIEND_MARKER = '@vba-friend';
+
 /**
  * Library functions whose VBA name would shadow a JavaScript global the output may need. Every
  * other library function keeps its VBA name (`Len`, `Mid$`, `Format`).

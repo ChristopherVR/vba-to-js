@@ -314,8 +314,8 @@ VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
-| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 64      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 233     |
+| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 65      |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 232     |
 | **different**                                                                      | 36      |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
@@ -328,7 +328,7 @@ arguments become positional, fixed-length strings lose their length, module-qual
 their qualifier, type-declaration suffixes and `Def` statements become `As` clauses, the `Error`
 statement becomes `Err.Raise`, `#f` in a file function's argument comes back as `f`,
 and a few control shapes come back as their equivalents. 51 cases carry a diagnostic (translator
-or reverse). Run back through the interpreter, the round-tripped programs of 232 of 248 cases
+or reverse). Run back through the interpreter, the round-tripped programs of 233 of 248 cases
 print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches

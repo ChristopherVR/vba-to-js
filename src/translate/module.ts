@@ -4,7 +4,7 @@
 // output keeps the members' order, their comments and the blank lines between them.
 import type { ModuleMember, Span } from 'vba-interpreter/lang';
 import type { BoundProcedure } from 'vba-interpreter/semantic';
-import { PRAGMA } from '../bridge/names';
+import { FRIEND_MARKER, PRAGMA } from '../bridge/names';
 import type { ClassMember, Stmt } from '../ts/ast';
 import { commentStmt } from './body';
 import { at, type ModuleContext } from './context';
@@ -183,7 +183,10 @@ export class ModuleTranslator {
 				name: form.name,
 				params: t.params,
 				returnType: kind === 'set' ? undefined : t.returnType,
-				body: t.body,
+				body:
+					bp.declaration.scope === 'Friend'
+						? [{ kind: 'comment', text: ` ${FRIEND_MARKER}` }, ...t.body]
+						: t.body,
 				access,
 				at: where,
 			},

@@ -48,7 +48,6 @@
 		"let_as_new": "an array As New of a class comes back without New and the Let to its element as a Set (error 424)",
 		"let_default_member": "Set of an object into a Variant comes back as a Let, so the class stores the default member of the object it is given",
 		"op_typeof": "TypeOf x Is Object and interface tests translate to TypeName comparisons",
-		"rv_class_member_binding": "a Friend member comes back Public, so late binding finds it",
 		"scope_shadowing": "a module-qualified name (Module1.x) comes back unqualified, which a shadowing local then captures",
 		"stmt_dim_defaults": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
 		"stmt_lset_rset": "fixed-length String * n comes back as a plain String (the translator keeps no length)",

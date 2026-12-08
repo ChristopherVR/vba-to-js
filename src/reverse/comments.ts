@@ -3,7 +3,7 @@
 // pragma carries) and for the comment trailing on the node's last line. Blank lines between
 // nodes are kept, one per run.
 import type * as B from '@babel/types';
-import { PRAGMA } from '../bridge/names';
+import { FRIEND_MARKER, PRAGMA } from '../bridge/names';
 
 /** A comment as VBA: a `'` comment, or a pragma's verbatim VBA line. */
 export interface VbaComment {
@@ -22,6 +22,7 @@ export function vbaComments(c: B.Comment): VbaComment[] {
 	const line = c.loc?.start.line ?? 0;
 	const endLine = c.loc?.end.line ?? line;
 	if (c.type === 'CommentLine') {
+		if (c.value.trim() === FRIEND_MARKER) return [];
 		if (PRAGMA_PREFIX.test(c.value)) {
 			return [{ kind: 'pragma', text: c.value.replace(PRAGMA_PREFIX, ''), line, endLine }];
 		}

@@ -5,7 +5,7 @@
 // `Private ... Interface_Member` again. An interface is a `Type`, its array fields sized from
 // the record's factory.
 import type * as B from '@babel/types';
-import { PRAGMA, vbaIdentifier } from '../bridge/names';
+import { FRIEND_MARKER, PRAGMA, vbaIdentifier } from '../bridge/names';
 import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';
 import { hookedFields, staticFields } from './module-scan';
@@ -54,6 +54,7 @@ export class ClassWriter {
 	}
 
 	private subs: ClassSubstitutes | null = null;
+	private friendLines: Set<number> | undefined;
 
 	private get sub(): ClassSubstitutes {
 		this.subs ??= new ClassSubstitutes(this.ctx, this.st);
@@ -265,10 +266,26 @@ export class ClassWriter {
 		const iface = interfaces.get(lower(name));
 		let visibility: ProcedureSpec['visibility'] =
 			m.accessibility === 'private' || m.accessibility === 'protected' ? 'Private' : 'Public';
+		if (visibility === 'Public' && this.friendMarker(m)) visibility = 'Friend';
 		if (iface) {
 			name = `${iface}_${name}`;
 			visibility = 'Private';
 		}
 		writer.write({ node: m, kind, name: vbaIdentifier(name), visibility, statics });
+	}
+
+	/** A leading marker inside this method only; never infer a scope from arbitrary comments. */
+	private friendMarker(method: B.ClassMethod): boolean {
+		const start = method.body.loc?.start.line;
+		if (start === undefined) return false;
+		const firstCode = method.body.body[0]?.loc?.start.line ?? method.body.loc?.end.line ?? start;
+		this.friendLines ??= new Set(
+			this.ctx.info.source.comments.flatMap((c) =>
+				c.type === 'CommentLine' && c.loc && c.value.trim() === FRIEND_MARKER
+					? [c.loc.start.line]
+					: [],
+			),
+		);
+		return start + 1 < firstCode && this.friendLines.has(start + 1);
 	}
 }
