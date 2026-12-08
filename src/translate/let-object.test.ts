@@ -160,14 +160,14 @@ describe('a Let of an object reads its default member', () => {
 		expect(errorNumber(refused.error)).toBe(438);
 	});
 
-	it('writes one implicit conversion the way back drops, naming a known default member', async () => {
+	it('names a known default member and copies any array it returns to a Variant', async () => {
 		const { result } = await run('x = o: x = d: s = f: x = n');
 		const code = result.modules.find((m) => m.fileName === 'M.ts')?.code ?? '';
-		expect(code).toContain(`x = asVariant(o, '');`);
-		expect(code).toContain(`x = asVariant(d, 'Value');`);
+		expect(code).toContain(`x = copyArray(asVariant(o, ''));`);
+		expect(code).toContain(`x = copyArray(asVariant(d, 'Value'));`);
 		expect(code).toContain(`s = asString(asVariant(f, 'Total'));`);
-		expect(code).toContain('x = asVariant(n);');
-		expect(code).toContain('return asVariant(o);');
+		expect(code).toContain('x = copyArray(asVariant(n));');
+		expect(code).toContain('return copyArray(asVariant(o));');
 		expect(code).toContain('return o;');
 	});
 });

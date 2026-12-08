@@ -38,6 +38,7 @@ export {
 	ReDimPreserve,
 	UBound,
 	copy,
+	copyArray,
 	newArray,
 	redimmed,
 	type ArrayBound,

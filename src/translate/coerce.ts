@@ -101,11 +101,21 @@ export function coerce(
  */
 export function coerceLet(x: ExpressionTranslator, e: Expression, target: StaticType): Expr {
 	const v = x.value(e);
-	if (v.type.kind !== 'object' || (target.kind !== 'variant' && target.kind !== 'scalar'))
-		return coerce(x, v, target, e);
-	const member = defaultMemberOf(x, v.type);
+	const letValue =
+		v.type.kind === 'object' && (target.kind === 'variant' || target.kind === 'scalar')
+			? readDefaultMember(x, v, v.type)
+			: v;
+	const value = coerce(x, letValue, target, e);
+	return target.kind === 'variant' &&
+		(letValue.type.kind === 'array' || letValue.type.kind === 'variant')
+		? call(x.helper('copyArray'), [value])
+		: value;
+}
+
+function readDefaultMember(x: ExpressionTranslator, v: TExpr, type: ObjectType): TExpr {
+	const member = defaultMemberOf(x, type);
 	const read = call(x.helper(LET_VARIANT), member === undefined ? [v.expr] : [v.expr, str(member)]);
-	return coerce(x, { expr: read, type: VARIANT, cat: categoryOf(VARIANT) }, target);
+	return { expr: read, type: VARIANT, cat: categoryOf(VARIANT) };
 }
 
 /**

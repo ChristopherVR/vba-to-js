@@ -31,7 +31,7 @@ const STRING_FUNCTIONS = new Set(
 const CONVERSION_RESULT = new Map(Object.entries(CONVERSION_OF_TYPE).map(([t, f]) => [f, t]));
 const COMPARISONS = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like']);
 /** Helpers that stand for their first argument. */
-const TRANSPARENT = new Set(['copy', 'isTrue', 'each', 'hookEvents']);
+const TRANSPARENT = new Set(['copy', 'copyArray', 'isTrue', 'each', 'hookEvents']);
 
 export class CallWriter {
 	constructor(private readonly x: ExpressionWriter) {}

@@ -119,6 +119,11 @@ export function copy<T>(value: T): T {
 	return value;
 }
 
+/** Value assignment into a Variant copies VBA arrays but retains object references. */
+export function copyArray<T>(value: T): T {
+	return arrayStore(value) ? copy(value) : value;
+}
+
 /** `ReDim v(bounds)` on a Variant: a new dynamic array of Variants (it can be resized again). */
 export function redimmed(type: ElementType, ...bounds: ArrayBound[]): Variant[] {
 	const array = newArray(type);
