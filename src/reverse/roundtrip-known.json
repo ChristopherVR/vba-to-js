@@ -40,10 +40,7 @@
 	"behaviour": {
 		"class_as_new": "an array As New of a class has no TypeScript form (reported); it comes back without New",
 		"coerce_vartype_typename": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
-		"dict_basic": "d.Items()(i) (an element of the array a method returns) comes back as d.Items(i), which passes i to the method (451); named arguments come back positional in the wrong order",
-		"dict_for_each": "d.Items()(i) (an element of the array a method returns) comes back as d.Items(i), which passes i to the method (451)",
-		"dict_missing_read": "d.Items()(i) (an element of the array a method returns) comes back as d.Items(i), which passes i to the method (451)",
-		"dict_rename_remove": "d.Items()(i) (an element of the array a method returns) comes back as d.Items(i), which passes i to the method (451)",
+		"dict_basic": "named arguments come back positional in the wrong order",
 		"file_binary_eof": "fixed-length String * n comes back as a plain String (the translator keeps no length), so Get reads a different length",
 		"file_binary_scalars": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
 		"file_random": "fixed-length String * n comes back as a plain String (the translator keeps no length), so the record length no longer fits (59)",

@@ -139,15 +139,12 @@ export class CallWriter {
 		}
 		switch (name) {
 			case 'vbCall':
-				return this.applied(
-					`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`,
-					args.slice(2),
-				);
+				return this.lateBoundCall(e);
 			case 'vbMember':
 				return atom(`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`);
 			case 'vbIndex':
 			case 'refItem':
-				return atom(`${wrap(arg(0), PREC.atom)}(${this.args(args.slice(1))})`);
+				return this.indexed(args);
 			case 'refProp':
 				return atom(`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`);
 			case 'refTo': {
@@ -203,6 +200,24 @@ export class CallWriter {
 			default:
 				return this.applied(LIBRARY_OF_TS[name] ?? name, args);
 		}
+	}
+
+	private lateBoundCall(e: B.CallExpression, indexed = false): Out {
+		const [receiver, method, ...args] = e.arguments;
+		const target = `${wrap(receiver ? this.x.write(receiver) : atom('Empty'), PREC.atom)}.${this.memberName(e, method)}`;
+		return indexed ? atom(`${target}(${this.args(args)})`) : this.applied(target, args);
+	}
+
+	private indexed(args: readonly B.Node[]): Out {
+		const [source, ...indices] = args;
+		// VBA reads o.Items(i) as one method call, not an index of the returned array.
+		const target =
+			source?.type === 'CallExpression' && this.helperName(source.callee) === 'vbCall'
+				? this.lateBoundCall(source, true)
+				: source
+					? this.x.write(source)
+					: atom('Empty');
+		return atom(`${wrap(target, PREC.atom)}(${this.args(indices)})`);
 	}
 
 	/** The member a late-bound helper names (a string literal), as a VBA member name. */
