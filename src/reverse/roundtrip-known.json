@@ -19,7 +19,6 @@
 		"macro_matrix/Conformance": "an explicit assignment of the default result before Exit Function is dropped (same behaviour)",
 		"macro_serializer/Conformance": "TypeName(x) = \"Collection\" and TypeOf x Is Collection translate to the same TypeScript",
 		"op_typeof/Conformance": "TypeOf x Is Object and interface tests translate to TypeName comparisons",
-		"rv_conversion_typed/Conformance": "a module-level Const without a scope is exported, so it comes back Public",
 		"scope_consts/Conformance": "a module-qualified name (Module1.x) comes back unqualified, which a shadowing local then captures",
 		"scope_modules/Conformance": "a module-qualified name (Module1.x) comes back unqualified, which a shadowing local then captures",
 		"scope_shadowing/Conformance": "a module-qualified name (Module1.x) comes back unqualified, which a shadowing local then captures",

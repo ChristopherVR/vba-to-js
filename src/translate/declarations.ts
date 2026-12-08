@@ -36,7 +36,7 @@ export class DeclarationTranslator {
 				name: this.ctx.valueName(c.name.name),
 				type,
 				init: sym?.type ? this.x.coerced(c.value, sym.type) : this.x.expr(c.value),
-				exported: exported && d.scope !== 'Private',
+				exported: exported && sym?.isPublic === true,
 				at: at(c.span),
 			};
 		});
