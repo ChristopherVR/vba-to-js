@@ -329,7 +329,7 @@ their qualifier, type-declaration suffixes and `Def` statements become `As` clau
 statement becomes `Err.Raise`, `#f` in a file function's argument comes back as `f`,
 `d.Items()(i)` comes back as `d.Items(i)`, and a few control shapes come back as their
 equivalents. 51 cases carry a diagnostic (translator or reverse). Run back through the
-interpreter, the round-tripped programs of 225 of 245 cases print what Excel printed.
+interpreter, the round-tripped programs of 226 of 245 cases print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
 Excel in 102 of 243 cases; most of the rest differ only in the numeric subtype of a Variant.

@@ -66,6 +66,7 @@ export {
 export { Erl, Error$, ErrorText } from './errors';
 export { VbEvent, hookEvents } from './events';
 export { dateLit } from './dates';
+export { numericLiteral } from './numbers';
 export {
 	LSet,
 	MidSet,

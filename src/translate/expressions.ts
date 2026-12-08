@@ -84,8 +84,16 @@ export class ExpressionTranslator {
 
 	private translate(e: Expression): Expr {
 		switch (e.kind) {
-			case 'NumberLiteral':
-				return lit(numberText(e.value, e.radix));
+			case 'NumberLiteral': {
+				const spelling = numberText(e.value, e.radix);
+				const roundTripSpelling = spelling.replace(/^0x/, '&H').replace(/^0o/, '&O');
+				const native = lit(spelling);
+				// JavaScript numbers do not carry VBA suffixes or signed radix widths.
+				return e.text.toUpperCase() === roundTripSpelling.toUpperCase() &&
+					(e.radix === 10 || e.value < 0x8000)
+					? native
+					: call(this.helper('numericLiteral'), [native, str(e.text)]);
+			}
 			case 'StringLiteral':
 				return str(e.value);
 			case 'BooleanLiteral':

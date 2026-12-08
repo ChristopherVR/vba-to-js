@@ -4,6 +4,7 @@
 // value-semantics `copy(x)` is just `x`, `dateLit(2024, 1, 2)` is `#1/2/2024#`. Other calls keep
 // their shape, with VBA's empty argument slots for `undefined`.
 import type * as B from '@babel/types';
+import { parseExpression } from 'vba-interpreter/lang';
 import {
 	CONVERSION_OF_TYPE,
 	LIBRARY_OF_TS,
@@ -163,6 +164,29 @@ export class CallWriter {
 				return atom(`#${arg(0).text}`);
 			case 'refCopy':
 				return atom(`(${arg(0).text})`);
+			case 'numericLiteral': {
+				const [value, spelling] = args;
+				if (args.length !== 2 || spelling?.type !== 'StringLiteral')
+					return this.x.unsupported(e, 'numericLiteral takes a number and its VBA spelling');
+				const parsed = parseExpression(spelling.value);
+				const literal = parsed.expression;
+				if (
+					parsed.diagnostics.length !== 0 ||
+					literal.kind !== 'NumberLiteral' ||
+					literal.text !== spelling.value
+				)
+					return this.x.unsupported(e, 'numericLiteral spelling must be a single valid VBA number');
+				const actual =
+					value?.type === 'NumericLiteral'
+						? value.value
+						: value?.type === 'UnaryExpression' &&
+							  value.operator === '-' &&
+							  value.argument.type === 'NumericLiteral'
+							? -value.argument.value
+							: undefined;
+				// A user can edit generated TypeScript: do not restore a stale value.
+				return Object.is(literal.value, actual) ? atom(literal.text) : arg(0);
+			}
 			case 'dateLit': {
 				const parts = args.map((a) => (a.type === 'NumericLiteral' ? a.value : Number.NaN));
 				if (parts.some(Number.isNaN)) return this.x.unsupported(e, 'dateLit takes number literals');
