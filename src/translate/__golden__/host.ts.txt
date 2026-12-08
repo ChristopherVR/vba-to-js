@@ -1,3 +1,4 @@
+'@vba:module:HostCalls:standard:-:-';
 import { type Long, type VbObject, Nothing } from './vba-helpers.js';
 import { host } from './host.js';
 type Range = VbObject;

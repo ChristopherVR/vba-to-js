@@ -1,3 +1,4 @@
+'@vba:module:Standard:standard:-:-';
 import { type Long, Debug, IntDiv } from './vba-helpers.js';
 
 // @vba Attribute VB_Name = "Standard"

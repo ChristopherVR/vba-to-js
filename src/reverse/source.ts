@@ -4,6 +4,7 @@
 import { parse } from '@babel/parser';
 import type * as B from '@babel/types';
 import type { DiagnosticBag, Span } from '../front/diagnostics';
+import { restoreModuleOptions } from './module-metadata';
 
 /** Source text larger than this is refused rather than parsed. */
 export const MAX_SOURCE_LENGTH = 8 * 1024 * 1024;
@@ -48,7 +49,11 @@ export function parseTs(source: string, bag: DiagnosticBag): TsSource {
 			const at = loc ? { line: loc.line, column: loc.column + 1, offset: loc.index } : ORIGIN;
 			bag.error('parse', e.reasonCode ?? String(e), { start: at, end: at });
 		}
-		return { program: file.program, comments: file.comments ?? [], lines };
+		return {
+			program: file.program,
+			comments: restoreModuleOptions(file.program, file.comments ?? []),
+			lines,
+		};
 	} catch (e) {
 		const loc = (e as { loc?: { line: number; column: number; index?: number } }).loc;
 		const at = loc ? { line: loc.line, column: loc.column + 1, offset: loc.index ?? 0 } : ORIGIN;

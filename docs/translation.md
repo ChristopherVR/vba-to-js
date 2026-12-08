@@ -43,6 +43,14 @@ static `'@vba:friend'` field recording their VBA scope. The field has no decorat
 dependency and survives stripping comments. Reverse translation also accepts older files with
 the Friend comment marker. TypeScript itself does not enforce VBA project visibility.
 
+For modules with an explicit module name or either option, the translator records the module
+name, kind, and explicit `Option Base` and `Option Compare` values in a reserved JavaScript
+directive at the top of the file. It has no
+runtime dependency and ordinary TypeScript comment removal preserves it. Reverse translation
+continues reading the original pragmas when present and restores missing options from the
+directive. Other comment-carried information still requires preserving those comments; this
+does not imply reversal of general emitted JavaScript or minified bundles.
+
 ## Types
 
 | VBA                                                                              | TypeScript                                                    |
@@ -220,7 +228,7 @@ The reverse reads every TypeScript file with `@babel/parser` and writes `.bas` (
 `.cls` (a file whose only declaration is a class, or that keeps a `VERSION ... CLASS` pragma)
 modules in the export format, with `Attribute VB_Name`.
 
-It reads two dialects. A file with a `// @vba` pragma, or one that imports the helpers, is the
+It reads two dialects. A file with VBA metadata, a `// @vba` pragma, or helper imports is the
 translator's own: its types are the helpers' VBA types and it comes back as the VBA it came from.
 Any other file is plain TypeScript, read with TypeScript's semantics: `number` is a Double, an
 array is a Variant holding a VBA array, an object literal is a Dictionary.

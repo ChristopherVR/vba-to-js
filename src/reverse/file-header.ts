@@ -5,6 +5,7 @@ import type * as B from '@babel/types';
 import { PRAGMA } from '../bridge/names';
 import { isFriendMetadata } from './friend-metadata';
 import type { TsSource } from './source';
+import { moduleMetadata } from './module-metadata';
 
 /** The declaration a top-level statement holds (`export function f` is `function f`). */
 export function declarationOf(s: B.Statement): B.Statement {
@@ -28,15 +29,18 @@ export function fileHeader(
 	source: TsSource,
 	helpersModule: string,
 ): { name: string | null; isClass: boolean; translated: boolean } {
-	let name: string | null = null;
-	let isClass = false;
-	let translated = (source.program?.body ?? []).some((s) => {
-		const d = declarationOf(s);
-		return (
-			(d.type === 'ImportDeclaration' && isHelpersSource(d.source.value, helpersModule)) ||
-			(d.type === 'ClassDeclaration' && d.body.body.some(isFriendMetadata))
-		);
-	});
+	const marker = moduleMetadata(source.program);
+	let name: string | null = marker?.name ?? null;
+	let isClass = marker?.isClass ?? false;
+	let translated =
+		marker !== null ||
+		(source.program?.body ?? []).some((s) => {
+			const d = declarationOf(s);
+			return (
+				(d.type === 'ImportDeclaration' && isHelpersSource(d.source.value, helpersModule)) ||
+				(d.type === 'ClassDeclaration' && d.body.body.some(isFriendMetadata))
+			);
+		});
 	for (const c of source.comments) {
 		const m = new RegExp(`^ ?${PRAGMA} (.*)$`).exec(c.value);
 		if (!m) continue;

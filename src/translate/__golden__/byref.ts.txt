@@ -1,3 +1,4 @@
+'@vba:module:ByRefs:standard:-:-';
 import { type Long, type Ref, Debug, newArray, ref, refItem } from './vba-helpers.js';
 
 // @vba Attribute VB_Name = "ByRefs"

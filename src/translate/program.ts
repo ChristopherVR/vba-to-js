@@ -2,10 +2,11 @@
 // are known) or one module, each module written as a TypeScript file with a source map and the
 // diagnostics of every construct that did not translate exactly.
 import type { BoundModule } from 'vba-interpreter/semantic';
+import { MODULE_METADATA } from '../bridge/names';
 import { moduleNameProblem } from '../bridge/vba-names';
 import { DiagnosticBag, START, type Diagnostic } from '../front/diagnostics';
 import { VbaProject, type VbaModuleInput } from '../front/project';
-import type { Stmt } from '../ts/ast';
+import { exprStmt, str, type Stmt } from '../ts/ast';
 import { UnsafeOutputError } from '../ts/gate';
 import { TsPrinter } from '../ts/printer';
 import type { SourceMapV3 } from '../ts/sourcemap';
@@ -177,6 +178,26 @@ export function translateModules(
 		for (const name of imports.helperTypeNames()) usedTypes.add(name);
 		const head = [...imports.declarations(), ...aliases];
 		const statements: Stmt[] = head.length > 0 ? [...head, { kind: 'blank' }, ...body] : body;
+		const base = module.ast.members.find((m) => m.kind === 'OptionBase');
+		const compare = module.ast.members.find((m) => m.kind === 'OptionCompare');
+		const nameAttribute = module.ast.members.find(
+			(m) => m.kind === 'AttributeStatement' && m.name.toLowerCase() === 'vb_name',
+		);
+		if (nameAttribute || base || compare) {
+			const value = nameAttribute?.kind === 'AttributeStatement' ? nameAttribute.values[0] : null;
+			const markerName =
+				value?.kind === 'StringLiteral' && !moduleNameProblem(value.value)
+					? value.value
+					: module.name;
+			const kind = ctx.isClass ? 'class' : 'standard';
+			statements.unshift(
+				exprStmt(
+					str(
+						`${MODULE_METADATA}${markerName}:${kind}:${base?.base ?? '-'}:${compare?.mode ?? '-'}`,
+					),
+				),
+			);
+		}
 		const fileName = `${module.name}.ts`;
 		const printed = print(statements, fileName, module, bag);
 		return {

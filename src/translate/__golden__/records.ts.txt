@@ -1,3 +1,4 @@
+'@vba:module:Records:standard:-:-';
 import { type Double, type Long, Debug, Sqr } from './vba-helpers.js';
 
 // @vba Attribute VB_Name = "Records"

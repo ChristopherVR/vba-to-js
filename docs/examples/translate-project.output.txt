@@ -1,4 +1,4 @@
-Account.ts 17 lines
-Module1.ts 14 lines
+Account.ts 18 lines
+Module1.ts 15 lines
 Module1:6:26 warning semantics
   code is a fixed-length string in VBA; it is a plain string in TypeScript (not padded or cut)

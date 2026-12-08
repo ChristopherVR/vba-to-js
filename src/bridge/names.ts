@@ -167,3 +167,5 @@ export function vbaMember(name: string): string {
 
 /** Whether `name` is an identifier the translator writes for a VBA name (see {@link vbaNameOf}). */
 export const isCanonicalName = (name: string): boolean => vbaNameOf(name).canonical;
+/** A directive prologue string retained by TypeScript when comments are erased. */
+export const MODULE_METADATA = '@vba:module:';
