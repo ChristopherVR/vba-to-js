@@ -29,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     steps:
@@ -49,6 +50,25 @@ jobs:
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: docs/.vitepress/dist
+      - name: Wait for the Pages artifact to appear in the Actions API
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
+        run: |
+          # Upload can finish before the run's artifact listing is updated.
+          for delay in 0 1 2 4 8 16 30; do
+            sleep "$delay"
+            count="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              -f "name=$PAGES_ARTIFACT" --jq '[.artifacts[] | select(.expired == false)] | length')" || count=0
+            if [[ "$count" == 1 ]]; then
+              exit 0
+            fi
+          done
+          echo "::error::Pages artifact $PAGES_ARTIFACT is not visible after upload."
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
