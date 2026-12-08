@@ -68,6 +68,8 @@ Unqualified `Array()` uses the module's `Option Base`, while `VBA.Array()` alway
 
 - `Sub` and `Function` are functions with typed parameters; `Public` members are exported.
   `Optional` parameters take their default (`by: Long = 1`); `ParamArray` is a rest parameter.
+  An explicitly parenthesized ByRef argument uses a temporary copy and keeps its parentheses
+  when translated back to VBA.
   A function's result is `result` (returned at the end), or a direct `return` when the body
   allows it.
 - A class module is a class: fields, `Property Get/Let/Set` as `get`/`set` accessors (methods

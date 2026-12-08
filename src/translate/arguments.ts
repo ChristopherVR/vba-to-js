@@ -49,7 +49,7 @@ export class ArgumentTranslator {
 		if (this.x.ctx.facts.refParams.has(param)) {
 			return arg.passing === 'ref'
 				? this.reference(e)
-				: call(this.x.helper('ref'), [this.x.expr(e)]);
+				: call(this.x.helper(e.kind === 'Paren' ? 'refCopy' : 'ref'), [this.x.expr(e)]);
 		}
 		return this.x.coerced(e, param.type);
 	}

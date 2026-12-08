@@ -157,6 +157,8 @@ export class CallWriter {
 			}
 			case 'ref':
 				return arg(0);
+			case 'refCopy':
+				return atom(`(${arg(0).text})`);
 			case 'dateLit': {
 				const parts = args.map((a) => (a.type === 'NumericLiteral' ? a.value : Number.NaN));
 				if (parts.some(Number.isNaN)) return this.x.unsupported(e, 'dateLit takes number literals');
