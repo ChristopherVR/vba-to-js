@@ -33,7 +33,7 @@ export function Main() {
 	}
 
 	if (total === 30) {
-		Debug.Print(Greeting + ', thirty');
+		Debug.Print(`${Greeting}, thirty`);
 	} else {
 		Debug.Print('total', total);
 	}

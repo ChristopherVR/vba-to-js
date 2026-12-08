@@ -1,6 +1,6 @@
-// VBA operators as TypeScript. Operands of declared number, String and Boolean types use the
-// native operator (`+`, `===`, `&&`, a template literal for `&`); anything else goes through the
-// Variant helper of the same operator (`vbAdd`, `vbEq`, `Concat`), which has VBA's semantics.
+// VBA operators as TypeScript. Use native operators where the operand types allow it.
+// Keep string + on vbAdd to distinguish it from & during a round trip; use Variant
+// helpers for operands that need VBA coercion.
 import type {
 	BinaryExpression,
 	Expression,
@@ -60,8 +60,7 @@ export class OperatorTranslator {
 		const numbers = isNumber(l.cat) && isNumber(r.cat);
 		switch (e.operator) {
 			case '+':
-				if (numbers || (l.cat === 'string' && r.cat === 'string'))
-					return binary('+', l.expr, r.expr);
+				if (numbers) return binary('+', l.expr, r.expr);
 				return this.helperCall('+', [l.expr, r.expr]);
 			case '/':
 				// `/` by zero is error 11 in VBA (JavaScript gives Infinity): native only for a literal.
@@ -161,8 +160,17 @@ export class OperatorTranslator {
 		const text = values.map((v) =>
 			v.cat === 'string' || v.cat === 'int' ? v.expr : call(this.x.helper('asString'), [v.expr]),
 		);
-		if (values.length === 2 && values[0]?.cat === 'string' && values[1]?.cat === 'string') {
-			return binary('+', text[0] as Expr, text[1] as Expr);
+		const [left, right] = text;
+		// Plain template text would merge two literals or drop an empty operand.
+		// Keep those operands explicit so reversing the result can reconstruct the &.
+		if (
+			left &&
+			right &&
+			text.length === 2 &&
+			((left.kind === 'str' && (left.value === '' || right.kind === 'str')) ||
+				(right.kind === 'str' && right.value === ''))
+		) {
+			return { kind: 'template', parts: [left, right] };
 		}
 		const template: (string | Expr)[] = [];
 		for (const t of text) {
