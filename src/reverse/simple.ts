@@ -81,12 +81,19 @@ export class SimpleWriter {
 			if (helper === 'redimmed' || helper === 'newArray')
 				return `ReDim ${lhs}(${boundsText(this.x, args.slice(1))})`;
 		}
+		if (this.isSetReference(value)) return `Set ${lhs} = ${this.x.text(value)}`;
 		if (this.ctx.handwritten) {
 			const t = this.x.kindOf(target);
 			return this.x.store(lhs, value, this.x.text(value), t && t.name !== 'Variant' ? t : null);
 		}
 		const set = this.x.isObject(target) || this.x.isObject(value);
 		return `${set ? 'Set ' : ''}${lhs} = ${this.x.text(value)}`;
+	}
+
+	private isSetReference(value: B.Expression): boolean {
+		return (
+			value.type === 'CallExpression' && this.x.calls.helperName(value.callee) === 'setReference'
+		);
 	}
 
 	private call(e: B.CallExpression): string[] | null {
@@ -135,7 +142,7 @@ export class SimpleWriter {
 						: name;
 				const index = this.x.calls.args(args.slice(0, -1));
 				return [
-					`${setter[1] === 'set' ? 'Set ' : ''}${qualified}${index ? `(${index})` : ''} = ${this.x.text(args.at(-1) as B.Expression)}`,
+					`${setter[1] === 'set' || this.isSetReference(args.at(-1) as B.Expression) ? 'Set ' : ''}${qualified}${index ? `(${index})` : ''} = ${this.x.text(args.at(-1) as B.Expression)}`,
 				];
 			}
 		}
@@ -169,7 +176,7 @@ export class SimpleWriter {
 					owner === '' ? vbaIdentifier(setter[2] as string) : vbaMember(setter[2] as string);
 				const target = `${owner}${property}${index ? `(${index})` : ''}`;
 				return [
-					`${setter[1] === 'set' ? 'Set ' : ''}${target} = ${this.x.text(args.at(-1) as B.Expression)}`,
+					`${setter[1] === 'set' || this.isSetReference(args.at(-1) as B.Expression) ? 'Set ' : ''}${target} = ${this.x.text(args.at(-1) as B.Expression)}`,
 				];
 			}
 		}
@@ -256,7 +263,10 @@ export class SimpleWriter {
 		const proc = this.st.proc;
 		const t = this.x.kindOf(arg);
 		const known = !!t || (proc.resultType !== null && proc.resultType.name !== 'Variant');
-		const set = this.x.isObject(arg) || (!!proc.resultType?.object && !proc.resultType.list);
+		const set =
+			this.isSetReference(arg) ||
+			this.x.isObject(arg) ||
+			(!!proc.resultType?.object && !proc.resultType.list);
 		const text = this.x.text(arg);
 		if (known || !this.ctx.handwritten || set) return [`${set ? 'Set ' : ''}${target} = ${text}`];
 		let v = text;

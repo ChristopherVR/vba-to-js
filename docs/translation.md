@@ -79,6 +79,8 @@ conversions. The translator names the default member when the object's class is 
 an object reached through `Object` or a Variant is read through a member named `_Default`,
 `Value` or `Item`, so a project class whose default member has another name is read correctly
 only through a variable of its class. A Variant that holds an object is stored as it is.
+A `Set` from one Variant to another emits `setReference(value)`. The helper returns the same
+reference, and the reverse translator restores `Set` even when comments are stripped.
 
 Unqualified `Array()` uses the module's `Option Base`, while `VBA.Array()` always starts at zero.
 
@@ -333,15 +335,15 @@ VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
 | **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 65      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 232     |
-| **different**                                                                      | 36      |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 236     |
+| **different**                                                                      | 32      |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-The 36 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
+The 32 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
 arguments become positional, fixed-length strings lose their length, module-qualified names lose
 their qualifier, type-declaration suffixes and `Def` statements become `As` clauses, the `Error`
 statement becomes `Err.Raise`, `#f` in a file function's argument comes back as `f`,

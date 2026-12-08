@@ -8,7 +8,7 @@ import { forEachChild } from 'vba-interpreter/lang';
 import type { BoundProcedure, BoundProgram } from 'vba-interpreter/semantic';
 import type { Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
-import { coerceLet } from './coerce';
+import { coerceLet, storeReference } from './coerce';
 import { at } from './context';
 
 type Assignment = Extract<Statement, { kind: 'Assignment' }>;
@@ -80,12 +80,17 @@ export class DirectReturns {
 		const value = !result
 			? body.x.expr(s.value)
 			: s.assignment === 'Set'
-				? body.x.coerced(s.value, result.type)
+				? storeReference(body.x, s.value, result.type, body.x.coerced(s.value, result.type))
 				: coerceLet(body.x, s.value, result.type);
 		out.push({ kind: 'return', value, at: at(s.span) });
 		if (isExit(list[i + 1])) {
 			const trailing = body.ctx.comments.trailingOn(s.span.end.line);
-			if (trailing) out.push({ kind: 'comment', text: trailing.text, at: at(trailing.span) });
+			if (trailing)
+				out.push({
+					kind: 'comment',
+					text: trailing.text,
+					at: at(trailing.span),
+				});
 			return 2;
 		}
 		return 1;

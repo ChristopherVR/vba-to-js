@@ -130,3 +130,15 @@ function defaultMemberOf(x: ExpressionTranslator, t: ObjectType): string | undef
 	if (!group || !proc) return '';
 	return accessorForm(group, proc, (n) => x.ctx.valueName(n), x.ctx.generated(module.name)).name;
 }
+
+/** Preserve Set explicitly when the emitted types cannot distinguish it from a Let. */
+export function storeReference(
+	x: ExpressionTranslator,
+	source: Expression,
+	target: StaticType,
+	value: Expr,
+): Expr {
+	return target.kind === 'variant' && x.typeOf(source).kind === 'variant'
+		? call(x.helper('setReference'), [value])
+		: value;
+}

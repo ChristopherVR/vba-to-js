@@ -61,3 +61,8 @@ export function asVariant(value: Variant, member?: string): Variant {
 	if (member === undefined) return readDefault(value as object);
 	return member === '' ? noMember('') : vbCall(value, member);
 }
+
+/** Keep the original reference and distinguish a Variant Set from Let when translating back. */
+export function setReference<T>(value: T): T {
+	return value;
+}

@@ -11,7 +11,7 @@ import type {
 import { VARIANT, type StaticType } from 'vba-interpreter/semantic';
 import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
-import { coerceLet } from './coerce';
+import { coerceLet, storeReference } from './coerce';
 import { at } from './context';
 
 const stmt = (expr: Expr, s: { span: Expression['span'] }): Stmt => ({
@@ -33,7 +33,7 @@ export class AssignTranslator {
 
 	/** The value stored into a place of type `t`: coerced for Let, copied for records and arrays. */
 	private storedValue(s: AssignmentStatement, t: StaticType): Expr {
-		if (s.assignment === 'Set') return this.x.expr(s.value);
+		if (s.assignment === 'Set') return storeReference(this.x, s.value, t, this.x.expr(s.value));
 		const v = coerceLet(this.x, s.value, t);
 		const isPlace = ['Name', 'MemberAccess', 'CallOrIndex'].includes(s.value.kind);
 		if (
