@@ -1,6 +1,7 @@
-import { readFile } from 'node:fs/promises';
+import { appendFile, readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { channelFor } from './release-plan.mjs';
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const tag = process.env.RELEASE_TAG;
 assert(
@@ -20,10 +21,30 @@ if (process.argv.includes('--check')) {
 	console.log(`Validated ${pkg.name}@${pkg.version} from ${tag}`);
 	process.exit(0);
 }
-const response = await fetch(
-	`https://registry.npmjs.org/${encodeURIComponent(pkg.name)}/${pkg.version}`,
+
+const registry = `https://registry.npmjs.org/${encodeURIComponent(pkg.name)}`;
+const [response, latest] = await Promise.all([
+	fetch(`${registry}/${pkg.version}`, { cache: 'no-store' }),
+	fetch(`${registry}/latest`, { cache: 'no-store' }),
+]);
+assert(
+	latest.ok || latest.status === 404,
+	`Latest lookup failed (${latest.status}); refusing to publish`,
 );
+const latestVersion = latest.ok ? (await latest.json()).version : undefined;
+const channel = channelFor(pkg.version, latestVersion);
+if (process.env.GITHUB_OUTPUT) {
+	await appendFile(process.env.GITHUB_OUTPUT, `latest=${channel === 'latest'}\n`);
+}
 if (response.ok) {
+	const published = await response.json();
+	if (process.env.AUTOMATIC_RELEASE === 'true') {
+		assert.equal(
+			published.gitHead,
+			head.stdout.trim(),
+			'Published version belongs to a different commit',
+		);
+	}
 	console.log(`${pkg.name}@${pkg.version} is already published; nothing to do.`);
 	process.exit(0);
 }
@@ -32,8 +53,15 @@ assert.equal(
 	404,
 	`Registry lookup failed (${response.status}); refusing to guess publication state`,
 );
-const args = ['publish', '--access', 'public', '--provenance'];
-if (pkg.version.includes('-')) args.push('--tag', 'next');
+const args = [
+	'publish',
+	'--access',
+	'public',
+	'--provenance',
+	'--ignore-scripts',
+	'--tag',
+	channel,
+];
 // The CI runner is Linux; token auth can bootstrap, then npm uses the configured OIDC publisher.
 const publish = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, {
 	stdio: 'inherit',

@@ -178,3 +178,10 @@ See [Contributing](https://christophervr.github.io/vba-to-js/contributing) for t
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+## Releases
+
+A push to `main` queues an npm release only after the verification and documentation CI jobs pass.
+The release workflow independently checks that exact push result, builds the tagged commit, and publishes with provenance. GitHub generates release notes and attaches the published npm archive.
+
+Automatic versions follow the first-parent commit distance from `v0.1.0`. The source manifest stays unchanged on `main`; the release build stamps the package manifest from the tag before building. Versions can have gaps when a push contains several commits or fails CI. Rerun the same workflow to retry the same version, rather than making another tag. A release that finishes behind a newer version is published under the npm `backfill` tag without moving `latest` backward.
