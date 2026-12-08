@@ -192,7 +192,7 @@ export class StateMachine {
 				return [
 					{
 						kind: 'switch',
-						subject: call(this.x.helper('CLng'), [this.x.expr(s.selector)]),
+						subject: call(this.x.helper('onBranch'), [this.x.expr(s.selector)]),
 						cases,
 						at: where,
 					},

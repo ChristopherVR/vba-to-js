@@ -71,6 +71,7 @@ export {
 	MidSet,
 	RSet,
 	each,
+	onBranch,
 	popReturn,
 	vbCall,
 	vbIndex,

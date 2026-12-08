@@ -4,6 +4,7 @@
 // `obj = v` through a default member, and `For Each` over anything enumerable.
 import { VbaRuntimeError, midAssign, noMember, toStr } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
+import { CLng } from './library-text';
 import { find, read } from './lookup';
 import { session } from './session';
 import { fromValue, toValue, type Variant } from './values';
@@ -93,6 +94,13 @@ export function each(target: Variant): Iterable<Variant> {
 	if (Array.isArray(target) || arrayStore(target)) return target as Iterable<Variant>;
 	if (target !== null && typeof target === 'object' && Symbol.iterator in target) return target;
 	return noMember('_NewEnum');
+}
+
+/** Round the selector once, then validate the range for computed jumps. */
+export function onBranch(value: Variant): number {
+	const index = CLng(value);
+	if (index < 0 || index > 255) throw new VbaRuntimeError(5);
+	return index;
 }
 
 /** `Return` after `GoSub`: the place to continue at; error 3 when no GoSub is pending. */

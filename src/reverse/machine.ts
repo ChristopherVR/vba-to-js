@@ -158,15 +158,12 @@ export class MachineWriter {
 		return null;
 	}
 
-	/** `switch (CLng(x)) { case 1: state = 'A'; continue machine; ... }` is `On x GoTo A, ...`. */
+	/** A computed jump dispatch, including the CLng form used by older translations. */
 	private onGoTo(s: B.SwitchStatement): number {
 		const d = s.discriminant;
-		if (
-			d.type !== 'CallExpression' ||
-			this.st.x.calls.helperName(d.callee) !== 'CLng' ||
-			!d.arguments[0]
-		)
-			return 0;
+		if (d.type !== 'CallExpression' || !d.arguments[0]) return 0;
+		const helper = this.st.x.calls.helperName(d.callee);
+		if (helper !== 'onBranch' && helper !== 'CLng') return 0;
 		const labels: string[] = [];
 		let gosub = false;
 		for (const c of s.cases) {
