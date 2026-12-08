@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -46,10 +47,13 @@ describe('parseArgs', () => {
 });
 
 describe('runCli', () => {
-	it('translates a module to standard output and back', async () => {
+	it('requires an explicit helper import to translate a module to standard output and back', async () => {
 		const dir = tempDir();
 		writeFileSync(join(dir, 'Sums.bas'), MODULE);
-		const ts = await run('translate', join(dir, 'Sums.bas'));
+		const standalone = await run('translate', join(dir, 'Sums.bas'));
+		expect(standalone).toMatchObject({ code: 2, out: '' });
+		expect(standalone.err).toContain('--out <dir>');
+		const ts = await run('translate', join(dir, 'Sums.bas'), '--import-helpers');
 		expect(ts.code).toBe(0);
 		expect(ts.out).toContain('export function Add(a: Long, b: Long): Long {');
 		expect(ts.out).toContain("from 'vba-to-js/helpers'");
@@ -98,10 +102,46 @@ describe('runCli', () => {
 		expect(code).not.toMatch(/^import /m);
 	});
 
+	it('runs emitted TypeScript and compiled JavaScript without a package installation', async () => {
+		const inputs = tempDir();
+		const output = tempDir();
+		const program = join(inputs, 'Strings.bas');
+		writeFileSync(
+			program,
+			`Attribute VB_Name = "Strings"
+Public Function Label() As String
+    Label = UCase("inlined")
+End Function
+`,
+		);
+		expect((await run('translate', program, '--out', output)).code).toBe(0);
+		expect((await run('compile', program, '--out', output)).code).toBe(0);
+		const translated = readFileSync(join(output, 'Strings.ts'), 'utf8');
+		expect(translated).toContain("from './vba-helpers.js'");
+		expect(readFileSync(join(output, 'vba-helpers.js'), 'utf8')).not.toMatch(/^import /m);
+		expect(readFileSync(join(output, 'program.js'), 'utf8')).not.toMatch(/^import /m);
+		const entry = join(output, 'verify.mjs');
+		writeFileSync(
+			entry,
+			`import { Label } from './Strings.ts';
+import { createProgram, toStr } from './program.js';
+const result = await createProgram().run('Strings.Label');
+if (!result.ok || !result.value) throw new Error(JSON.stringify(result));
+console.log(Label(), toStr(result.value));
+`,
+		);
+		expect(
+			execFileSync(process.execPath, ['--experimental-strip-types', entry], {
+				cwd: output,
+				encoding: 'utf8',
+			}).trim(),
+		).toBe('INLINED INLINED');
+	});
+
 	it('needs --out for more than one module', async () => {
 		const src = tempDir();
 		writeFileSync(join(src, 'A.bas'), MODULE);
 		writeFileSync(join(src, 'B.bas'), MODULE.replace('Sums', 'B'));
-		expect((await run('translate', src)).code).toBe(2);
+		expect((await run('translate', src, '--import-helpers')).code).toBe(2);
 	});
 });

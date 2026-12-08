@@ -3,6 +3,7 @@
 // the helpers module) or plain TypeScript.
 import type * as B from '@babel/types';
 import { PRAGMA } from '../bridge/names';
+import { isFriendMetadata } from './friend-metadata';
 import type { TsSource } from './source';
 
 /** The declaration a top-level statement holds (`export function f` is `function f`). */
@@ -29,9 +30,13 @@ export function fileHeader(
 ): { name: string | null; isClass: boolean; translated: boolean } {
 	let name: string | null = null;
 	let isClass = false;
-	let translated = (source.program?.body ?? []).some(
-		(s) => s.type === 'ImportDeclaration' && isHelpersSource(s.source.value, helpersModule),
-	);
+	let translated = (source.program?.body ?? []).some((s) => {
+		const d = declarationOf(s);
+		return (
+			(d.type === 'ImportDeclaration' && isHelpersSource(d.source.value, helpersModule)) ||
+			(d.type === 'ClassDeclaration' && d.body.body.some(isFriendMetadata))
+		);
+	});
 	for (const c of source.comments) {
 		const m = new RegExp(`^ ?${PRAGMA} (.*)$`).exec(c.value);
 		if (!m) continue;

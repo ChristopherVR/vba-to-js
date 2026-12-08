@@ -8,6 +8,7 @@ import type * as B from '@babel/types';
 import { FRIEND_MARKER, PRAGMA, vbaIdentifier } from '../bridge/names';
 import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';
+import { isFriendMetadata } from './friend-metadata';
 import { hookedFields, staticFields } from './module-scan';
 import { functionKind, type ProcedureSpec, type StaticLocal } from './procedure-spec';
 import { ProcedureWriter } from './procedures';
@@ -55,6 +56,7 @@ export class ClassWriter {
 
 	private subs: ClassSubstitutes | null = null;
 	private friendLines: Set<number> | undefined;
+	private readonly friendMembers = new Set<string>();
 
 	private get sub(): ClassSubstitutes {
 		this.subs ??= new ClassSubstitutes(this.ctx, this.st);
@@ -132,9 +134,15 @@ export class ClassWriter {
 				});
 			}
 		}
+		this.friendMembers.clear();
+		for (const m of d.body.body.filter(isFriendMetadata)) {
+			for (const e of m.value.elements) {
+				if (e?.type === 'StringLiteral') this.friendMembers.add(e.value);
+			}
+		}
 		const statics = staticFields(d);
 		for (const m of d.body.body) {
-			if (statics.hidden.has(m)) {
+			if (isFriendMetadata(m) || statics.hidden.has(m)) {
 				this.st.lead(m);
 				this.ctx.comments.reached(m.loc?.end.line ?? 0);
 				continue;
@@ -266,7 +274,11 @@ export class ClassWriter {
 		const iface = interfaces.get(lower(name));
 		let visibility: ProcedureSpec['visibility'] =
 			m.accessibility === 'private' || m.accessibility === 'protected' ? 'Private' : 'Public';
-		if (visibility === 'Public' && this.friendMarker(m)) visibility = 'Friend';
+		if (
+			visibility === 'Public' &&
+			(this.friendMembers.has(`${m.kind}:${m.key.name}`) || this.friendMarker(m))
+		)
+			visibility = 'Friend';
 		if (iface) {
 			name = `${iface}_${name}`;
 			visibility = 'Private';

@@ -180,6 +180,7 @@ export type ClassMember =
 			readonly init?: Expr | undefined;
 			readonly access?: 'private' | 'public' | undefined;
 			readonly readonly?: boolean | undefined;
+			readonly static?: boolean | undefined;
 	  })
 	| (Located & {
 			readonly kind: 'method' | 'get' | 'set' | 'constructor';

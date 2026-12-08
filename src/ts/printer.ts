@@ -238,7 +238,7 @@ export class TsPrinter {
 				this.comment(m.text, m.at);
 				return;
 			case 'field': {
-				const mods = `${m.access ? `${m.access} ` : ''}${m.readonly ? 'readonly ' : ''}`;
+				const mods = `${m.access ? `${m.access} ` : ''}${m.static ? 'static ' : ''}${m.readonly ? 'readonly ' : ''}`;
 				const init = m.init ? ` = ${printExpr(m.init, 2)}` : '';
 				this.line(`${mods}${propertyKey(m.name, 'class')}${typed(m.type)}${init};`, m, m.at);
 				return;

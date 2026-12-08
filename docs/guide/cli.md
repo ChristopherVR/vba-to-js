@@ -10,7 +10,7 @@ the compiler on files and folders. Export the modules from the VBA editor (right
 **Export File**), then:
 
 ```sh
-npx vba-to-js translate Module1.bas                 # one module, printed
+npx vba-to-js translate Module1.bas --out macros/   # one module and generated support files
 npx vba-to-js translate exported/ --out src/macros  # a folder: one .ts per module, vba-helpers.js
 npx vba-to-js reverse src/macros --out vba/         # back to .bas and .cls files
 npx vba-to-js compile exported/ --out build/        # build/program.js, a standalone program
@@ -19,8 +19,8 @@ npx vba-to-js compile exported/ --out build/        # build/program.js, a standa
 `translate --out` writes `vba-helpers.js` and `vba-helpers.d.ts` (both holding only what the
 project uses) next to the modules, so the
 folder runs with nothing installed ([run the translation](./translate#run-the-translation));
-`--import-helpers` imports `vba-to-js/helpers` instead. A module printed to standard output
-imports the package, since there is no folder to put the helpers in. `compile` writes the
+`--out` is required for standalone TypeScript. To print one translated module to standard output,
+explicitly opt into importing the package with `--import-helpers`. `compile` writes the
 program [`compileToModule`](./running#a-standalone-program) produces.
 
 A folder is read as one project, so calls, types and ByRef arguments across its modules are known

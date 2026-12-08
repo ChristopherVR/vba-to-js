@@ -4,8 +4,8 @@
 // output keeps the members' order, their comments and the blank lines between them.
 import type { ModuleMember, Span } from 'vba-interpreter/lang';
 import type { BoundProcedure } from 'vba-interpreter/semantic';
-import { FRIEND_MARKER, PRAGMA } from '../bridge/names';
-import type { ClassMember, Stmt } from '../ts/ast';
+import { FRIEND_METADATA, PRAGMA } from '../bridge/names';
+import { str, type ClassMember, type Stmt } from '../ts/ast';
 import { commentStmt } from './body';
 import { at, type ModuleContext } from './context';
 import { DeclarationTranslator } from './declarations';
@@ -24,6 +24,7 @@ export class ModuleTranslator {
 	private readonly top: Stmt[] = [];
 	/** Class members, for a class module. */
 	private readonly members: ClassMember[] = [];
+	private readonly friendMembers: string[] = [];
 	private lastLine = 0;
 
 	constructor(private readonly ctx: ModuleContext) {
@@ -51,7 +52,21 @@ export class ModuleTranslator {
 				name: module.name,
 				exported: true,
 				implements: implemented.length > 0 ? implemented : undefined,
-				members: [...this.members, ...(rest as ClassMember[])],
+				members: [
+					...this.members,
+					...(this.friendMembers.length > 0
+						? [
+								{
+									kind: 'field',
+									name: FRIEND_METADATA,
+									static: true,
+									readonly: true,
+									init: { kind: 'array', items: this.friendMembers.map(str) },
+								} as const,
+							]
+						: []),
+					...(rest as ClassMember[]),
+				],
 			},
 		];
 	}
@@ -176,6 +191,7 @@ export class ModuleTranslator {
 			);
 		}
 		const kind = form.style === 'accessor' ? (bp.kind === 'PropertyGet' ? 'get' : 'set') : 'method';
+		if (bp.declaration.scope === 'Friend') this.friendMembers.push(`${kind}:${form.name}`);
 		return [
 			...statics,
 			{
@@ -183,10 +199,7 @@ export class ModuleTranslator {
 				name: form.name,
 				params: t.params,
 				returnType: kind === 'set' ? undefined : t.returnType,
-				body:
-					bp.declaration.scope === 'Friend'
-						? [{ kind: 'comment', text: ` ${FRIEND_MARKER}` }, ...t.body]
-						: t.body,
+				body: t.body,
 				access,
 				at: where,
 			},

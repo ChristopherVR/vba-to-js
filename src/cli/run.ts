@@ -51,6 +51,12 @@ export async function runCli(argv: readonly string[], output: CliOutput): Promis
 		output.stdout(USAGE);
 		return 0;
 	}
+	if (cmd.command === 'translate' && cmd.out === null && !cmd.importHelpers && !cmd.helpers) {
+		output.stderr(
+			'translate: give --out <dir> for standalone TypeScript and its generated support files\n',
+		);
+		return 2;
+	}
 	const result =
 		cmd.command === 'translate'
 			? translate(cmd)
@@ -101,9 +107,7 @@ function vbaInputs(cmd: CliCommand): VbaModuleInput[] {
 }
 
 function translate(cmd: CliCommand): Result {
-	// Written into a folder, the project is standalone (vba-helpers.js beside it); printed, a
-	// module imports vba-to-js/helpers, as there is nowhere to put the helpers.
-	const standalone = cmd.out !== null && !cmd.importHelpers && !cmd.helpers;
+	const standalone = !cmd.importHelpers && !cmd.helpers;
 	const options: TranslateOptions = {
 		sourceMap: false,
 		helpers: standalone ? 'standalone' : 'import',

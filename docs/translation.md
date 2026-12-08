@@ -33,6 +33,16 @@ to the same VBA), `overflowChecks` (stores of whole-number arithmetic go through
 an overflow raises error 6), `sourceMap` (default true: a v3 map from the TypeScript to the VBA),
 `constants` (`#Const` values).
 
+The CLI uses the standalone layout with `translate --out <dir>`. It does not silently add
+a package dependency when printing to stdout; use `--import-helpers` only if that dependency is
+intentional. Neither the generated helper files nor compiled `program.js` need the converter
+installed. Macros that use Office objects still need a host to provide them.
+
+VBA `Friend` methods and accessors are ordinary callable TypeScript class members with a reserved
+static `'@vba:friend'` field recording their VBA scope. The field has no decorator or package
+dependency and survives stripping comments. Reverse translation also accepts older files with
+the Friend comment marker. TypeScript itself does not enforce VBA project visibility.
+
 ## Types
 
 | VBA                                                                              | TypeScript                                                    |
