@@ -53,6 +53,17 @@ assert.equal(
 	404,
 	`Registry lookup failed (${response.status}); refusing to guess publication state`,
 );
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const npmOptions = { stdio: 'inherit', shell: process.platform === 'win32' };
+const staging = process.env.NPM_RELEASE_STAGING;
+if (staging) {
+	const candidate = spawnSync(
+		npm,
+		['pack', '.', '--ignore-scripts', '--pack-destination', staging],
+		npmOptions,
+	);
+	assert.equal(candidate.status, 0, 'Could not pack a local release candidate');
+}
 const args = [
 	'publish',
 	'--access',
@@ -63,8 +74,5 @@ const args = [
 	channel,
 ];
 // The CI runner is Linux; token auth can bootstrap, then npm uses the configured OIDC publisher.
-const publish = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, {
-	stdio: 'inherit',
-	shell: process.platform === 'win32',
-});
+const publish = spawnSync(npm, args, npmOptions);
 process.exit(publish.status ?? 1);
