@@ -159,6 +159,8 @@ export class CallWriter {
 				return arg(0);
 			case 'onBranch':
 				return this.applied('CLng', args);
+			case 'fileNumber':
+				return atom(`#${arg(0).text}`);
 			case 'refCopy':
 				return atom(`(${arg(0).text})`);
 			case 'dateLit': {

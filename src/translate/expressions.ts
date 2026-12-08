@@ -131,7 +131,7 @@ export class ExpressionTranslator {
 				);
 				return this.translate(e.procedure);
 			case 'FileNumber':
-				return this.translate(e.expression);
+				return call(this.helper('fileNumber'), [this.translate(e.expression)]);
 			case 'InvalidExpression':
 				return call(this.helper('notTranslated'), [str(this.sourceText(e))]);
 		}

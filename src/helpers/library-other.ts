@@ -115,6 +115,10 @@ export const Seek = lib<(n: V) => V>('Seek');
 export const GetAttr = lib<(path: V) => V>('GetAttr');
 /** `Input(count, n)`: the next `count` characters of open file `n`. */
 export const Input = lib<(count: V, n: V) => string>('Input');
+/** Marks an explicit VBA file-number prefix for reverse translation. */
+export function fileNumber<T>(value: T): T {
+	return value;
+}
 /** `Reset`: closes every open file. */
 export const Reset = lib<() => void>('Reset');
 export const ChDir = lib<(path: V) => void>('ChDir');
