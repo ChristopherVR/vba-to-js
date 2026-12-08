@@ -90,6 +90,8 @@ jobs:
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             FLAGS=()
             [[ "$VERSION" != *-* ]] || FLAGS+=(--prerelease)
-            gh release create "$RELEASE_TAG" --verify-tag --title "vba-to-js $VERSION" --generate-notes --latest="$RELEASE_LATEST" "${FLAGS[@]}"
+            NOTES="$RUNNER_TEMP/npm-release-notes.md"
+            node scripts/release-notes.mjs "$RELEASE_TAG" "$NOTES"
+            gh release create "$RELEASE_TAG" --verify-tag --title "vba-to-js $VERSION" --notes-file "$NOTES" --latest="$RELEASE_LATEST" "${FLAGS[@]}"
           fi
           gh release upload "$RELEASE_TAG" "$ARTIFACT_DIR"/*.tgz --clobber
