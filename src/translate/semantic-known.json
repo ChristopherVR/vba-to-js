@@ -1,7 +1,6 @@
 {
 	"args_optional_byref": "Empty and a missing argument are both undefined in translated code, so IsMissing of a passed Empty Variant is True",
 	"args_optional_defaults": "line 7: Excel \"True False 7 False False 7 True False 2 False False 7\", translated \"True False 7 False False 7 True False 2 True False 7\"",
-	"args_paramarray": "line 3: Excel \"fwd:1:0:0 Variant()\", translated \"fwd:1:0:0 Array\"",
 	"array_bounds_multi": "line 8: Excel \"wrong number of indexes 9\", translated \"<Object>\"",
 	"array_redim_preserve_rules": "line 7: Excel \"variant lower bound 0\", translated \"variant lower bound 9\"",
 	"array_uninitialised": "line 6: Excel \"For Each over unallocated 92 1\", translated \"For Each over unallocated 0 0\"",

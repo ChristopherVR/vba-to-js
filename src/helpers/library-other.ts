@@ -2,6 +2,7 @@
 // names, each the runtime's implementation through `lib` (`library-adapter.ts`). `Date`, a
 // JavaScript global, is `CurrentDate`; `Error` is `ErrorText`. The file functions work over the
 // platform given to `configureHelpers` (error 445 without one).
+import { isVbArray } from './array-store';
 import { lib } from './library-adapter';
 import type { Double, Integer, Long, Single } from './types';
 import type { VbDate, Variant } from './values';
@@ -56,7 +57,10 @@ export const IsError = lib<(v: V) => boolean>('IsError');
 export const IsNull = lib<(v: V) => boolean>('IsNull');
 export const IsNumeric = lib<(v: V) => boolean>('IsNumeric');
 export const IsObject = lib<(v: V) => boolean>('IsObject');
-export const TypeName = lib<(v: V) => string>('TypeName');
+const runtimeTypeName = lib<(v: V) => string>('TypeName');
+/** A native rest array represents VBA's zero-based ParamArray of Variant. */
+export const TypeName = (v: V): string =>
+	Array.isArray(v) && !isVbArray(v) ? 'Variant()' : runtimeTypeName(v);
 export const VarType = lib<(v: V) => Integer>('VarType');
 export const QBColor = lib<(color: V) => Long>('QBColor');
 export const RGB = lib<(red: V, green: V, blue: V) => Long>('RGB');

@@ -65,6 +65,14 @@ describe('helpers', () => {
 		}
 	});
 
+	it('names native arrays from ParamArray separately from typed VBA arrays and objects', () => {
+		const nameRest = (...values: unknown[]) => TypeName(values);
+		expect(nameRest()).toBe('Variant()');
+		expect(nameRest('first', 2)).toBe('Variant()');
+		expect(TypeName(newArray('Long', [0, 1]))).toBe('Long()');
+		expect(TypeName(new Collection())).toBe('Collection');
+	});
+
 	it('converts as VBA does', () => {
 		expect(CInt(2.5)).toBe(2);
 		expect(CInt(3.5)).toBe(4);

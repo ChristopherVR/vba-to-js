@@ -163,7 +163,7 @@ describe.skipIf(!corpusAvailable)('standalone output', () => {
 			const cases = runner
 				.loadConformanceCases()
 				.filter((c) => c.expected && !(c.name in known))
-				.filter((_, i) => i % EVERY === 0);
+				.filter((c, i) => c.name === 'args_paramarray' || i % EVERY === 0);
 			const failures: string[] = [];
 			for (const c of cases) {
 				const data = { locale: runner.CAPTURE_LOCALE, isFunction: c.isFunction };
