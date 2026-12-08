@@ -10,7 +10,7 @@ import { VARIANT } from './types';
 import { boundsText, isDefault } from './variables';
 
 /** Assignment-like helpers whose result is stored back into their first argument. */
-const STRING_STATEMENTS = new Set(['MidSet', 'LSet', 'RSet']);
+const STRING_STATEMENTS = new Set(['MidSet', 'MidBSet', 'LSet', 'RSet']);
 
 export class SimpleWriter {
 	constructor(private readonly st: StatementWriter) {}
@@ -73,8 +73,9 @@ export class SimpleWriter {
 			const args = value.arguments as B.Expression[];
 			if (helper && STRING_STATEMENTS.has(helper)) {
 				const v = args.at(-1) as B.Expression;
-				if (helper !== 'MidSet') return `${helper} ${lhs} = ${this.x.text(v)}`;
-				return `Mid(${lhs}, ${this.x.calls.args(args.slice(1, -1))}) = ${this.x.text(v)}`;
+				if (helper === 'LSet' || helper === 'RSet') return `${helper} ${lhs} = ${this.x.text(v)}`;
+				const name = helper === 'MidBSet' ? 'MidB' : 'Mid';
+				return `${name}(${lhs}, ${this.x.calls.args(args.slice(1, -1))}) = ${this.x.text(v)}`;
 			}
 			if (helper === 'hookEvents') return `Set ${lhs} = ${this.x.text(args[2] as B.Expression)}`;
 			if (helper === 'redimmed' || helper === 'newArray')

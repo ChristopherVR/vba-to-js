@@ -82,10 +82,42 @@ try {
 		'End Sub',
 		'',
 	].join('\r\n');
+	const checkRuntime = `
+const dateBoundary = await p.run('DateBoundary');
+if (dateBoundary.status !== 'completed' || dateBoundary.value?.v !== '0100-01-01 12:00:00|6')
+  throw new Error('Date boundary: ' + JSON.stringify(dateBoundary));
+const byteAssignment = await p.run('ByteAssignment');
+if (byteAssignment.status !== 'completed' || byteAssignment.value?.v !== 'aXc')
+  throw new Error('MidB byte assignment: ' + JSON.stringify(byteAssignment));
+`;
 	const subpaths = Object.keys(pkg.exports).filter((key) => !key.endsWith('.json'));
 	const checks = subpaths.map((key) => `import('${pkg.name}${key.slice(1)}')`).join(', ');
-	const macro =
-		'Function Main() As Long\r\n  Dim i As Long, t As Long\r\n  For i = 1 To 10\r\n    t = t + i\r\n  Next\r\n  Debug.Print "sum"; t\r\n  Main = t\r\nEnd Function\r\n';
+	const macro = [
+		'Function Main() As Long',
+		'  Dim i As Long, t As Long',
+		'  For i = 1 To 10',
+		'    t = t + i',
+		'  Next',
+		'  Debug.Print "sum"; t',
+		'  Main = t',
+		'End Function',
+		'Function DateBoundary() As String',
+		'  Dim earliest As Date, earlier As Date, number As Long',
+		'  earliest = CDate("1/1/100 12:00:00 PM")',
+		'  On Error Resume Next',
+		'  earlier = CDate(-657435#)',
+		'  number = Err.Number',
+		'  On Error GoTo 0',
+		'  DateBoundary = Format(earliest, "yyyy-mm-dd hh:nn:ss") & "|" & CStr(number)',
+		'End Function',
+		'Function ByteAssignment() As String',
+		'  Dim text As String',
+		'  text = "abc"',
+		'  MidB(text, 3, 2) = "X"',
+		'  ByteAssignment = text',
+		'End Function',
+		'',
+	].join('\r\n');
 	await writeFile(
 		join(work, 'smoke.mjs'),
 		`const mods = await Promise.all([${checks}]);\n` +
@@ -98,6 +130,7 @@ try {
 			`const r = await p.run('Main');\n` +
 			`if (r.status !== 'completed' || r.value?.v !== 55 || out[0] !== 'sum 55 ')\n` +
 			`  throw new Error('run failed: ' + JSON.stringify({ r, out }));\n` +
+			checkRuntime +
 			`const { translateModule } = await import('${pkg.name}/translate');\n` +
 			`const { reverseModule } = await import('${pkg.name}/reverse');\n` +
 			`const ts = translateModule(modules[0]);\n` +
@@ -140,8 +173,10 @@ try {
 			join(bare, 'run.mjs'),
 			`import { createProgram } from './program.mjs';\n` +
 				`const out = [];\n` +
-				`const r = await createProgram({ session: { debug: { print: (l) => out.push(l) } } }).run('Main');\n` +
+				`const p = createProgram({ session: { debug: { print: (l) => out.push(l) } } });\n` +
+				`const r = await p.run('Main');\n` +
 				`if (r.status !== 'completed' || out[0] !== 'sum 55 ') throw new Error(JSON.stringify(r));\n` +
+				checkRuntime +
 				`console.log('ok standalone module');\n`,
 		);
 		console.log(

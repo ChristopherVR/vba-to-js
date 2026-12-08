@@ -69,6 +69,7 @@ export { dateLit } from './dates';
 export { numericLiteral } from './numbers';
 export {
 	LSet,
+	MidBSet,
 	MidSet,
 	RSet,
 	each,

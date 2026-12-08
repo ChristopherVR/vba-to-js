@@ -90,10 +90,9 @@ export class MiscLowerer {
 	}
 
 	midAssignment(s: MidAssignmentStatement): JsStmt[] {
-		if (s.function === 'MidB') return [exprStmt(rtCall('raise', lit(445)))];
 		const target = this.L.expr(s.target);
 		const updated = rtCall(
-			'midSet',
+			s.function === 'MidB' ? 'midBSet' : 'midSet',
 			this.L.coerce.toValue(target),
 			this.L.simpleValue(s.start),
 			s.length ? this.L.simpleValue(s.length) : lit(undefined),

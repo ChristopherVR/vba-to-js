@@ -309,13 +309,13 @@ the reverse reports as a `name` error.
 
 ## How close the round trip comes
 
-Over the vba-interpreter conformance corpus (245 cases, 330 program modules besides the harness),
+Over the vba-interpreter conformance corpus (248 cases, 333 program modules besides the harness),
 VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
-| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 63      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 231     |
+| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 64      |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 233     |
 | **different**                                                                      | 36      |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
@@ -328,10 +328,10 @@ arguments become positional, fixed-length strings lose their length, module-qual
 their qualifier, type-declaration suffixes and `Def` statements become `As` clauses, the `Error`
 statement becomes `Err.Raise`, `#f` in a file function's argument comes back as `f`,
 and a few control shapes come back as their equivalents. 51 cases carry a diagnostic (translator
-or reverse). Run back through the interpreter, the round-tripped programs of 229 of 245 cases
+or reverse). Run back through the interpreter, the round-tripped programs of 232 of 248 cases
 print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
-Excel in 102 of 243 cases; most of the rest differ only in the numeric subtype of a Variant.
+Excel in 109 of 248 cases, or 120 of 248 when numeric Variant subtypes are ignored.
 `src/translate/semantic-known.json` lists each remaining case with the reason. Both lists may only
 shrink.

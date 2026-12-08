@@ -167,15 +167,18 @@ export class AssignTranslator {
 	stringStatement(s: MidAssignmentStatement | LSetStatement): Stmt[] {
 		const target = this.x.expr(s.target);
 		if (s.kind === 'MidAssignment') {
-			if (s.function === 'MidB')
-				return this.body.untranslated(s, 'The MidB statement is not supported');
 			const args = [
 				target,
 				this.x.expr(s.start),
 				s.length ? this.x.expr(s.length) : id('undefined'),
 				this.x.expr(s.value),
 			];
-			return [stmt(assign(target, call(this.x.helper('MidSet'), args)), s)];
+			return [
+				stmt(
+					assign(target, call(this.x.helper(s.function === 'MidB' ? 'MidBSet' : 'MidSet'), args)),
+					s,
+				),
+			];
 		}
 		if (this.x.typeOf(s.target).kind === 'udt') {
 			return this.body.untranslated(s, `${s.kind} between user-defined types is not supported`);

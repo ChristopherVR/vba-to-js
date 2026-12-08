@@ -164,6 +164,7 @@ export const RT_MEMBER_LIST = [
 	'setv',
 	'nuls',
 	'midSet',
+	'midBSet',
 	'lset',
 	'lsetRec',
 	'udtInto',

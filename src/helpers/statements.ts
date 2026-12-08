@@ -2,24 +2,31 @@
 // `RSet s = x`) as functions returning the new string, and the late-bound accesses translated
 // code cannot type: `v(i)` on a Variant (an array element or an object's default member),
 // `obj = v` through a default member, and `For Each` over anything enumerable.
-import { VbaRuntimeError, midAssign, noMember, toStr } from 'vba-interpreter/runtime';
+import { VbaRuntimeError, midAssign, midBAssign, noMember, toStr } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
 import { CLng } from './library-text';
 import { find, read } from './lookup';
 import { session } from './session';
 import { fromValue, toValue, type Variant } from './values';
 
-/** `Mid(target, start[, length]) = value`: returns the new target (its length never changes). */
-export const MidSet = (target: Variant, start: Variant, length: Variant, value: Variant): string =>
-	fromValue(
-		midAssign(
-			toValue(target),
-			toValue(start),
-			length === undefined ? undefined : toValue(length),
-			toValue(value),
-			session(),
-		),
-	) as string;
+const midSetter =
+	(replace: typeof midAssign) =>
+	(target: Variant, start: Variant, length: Variant, value: Variant): string =>
+		fromValue(
+			replace(
+				toValue(target),
+				toValue(start),
+				length === undefined ? undefined : toValue(length),
+				toValue(value),
+				session(),
+			),
+		) as string;
+
+/** `Mid(target, start[, length]) = value`: returns the new target. */
+export const MidSet = midSetter(midAssign);
+
+/** `MidB(target, start[, length]) = value`: uses one-based byte offsets. */
+export const MidBSet = midSetter(midBAssign);
 
 /** `LSet target = value`: the value left-aligned in the target's length (cut or space-padded). */
 export function LSet(target: string, value: Variant): string {

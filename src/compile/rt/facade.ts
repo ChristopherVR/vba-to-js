@@ -215,6 +215,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		forCont: (counter: Value, end: Value, step: Value) =>
 			forContinues(ops.cmp, counter, end, ops.cmp(step, ZERO, 2) ?? 0),
 		midSet: strs.midSet,
+		midBSet: strs.midBSet,
 		lset: strs.lset,
 		/** `LSet a = b` between records: copies b's memory image into a (the runtime's rule). */
 		udtInto: st.udtInto,
