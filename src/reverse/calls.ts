@@ -13,6 +13,7 @@ import {
 	vbaIdentifier,
 	vbaMember,
 } from '../bridge/names';
+import { isLibraryProcedure } from '../front/library';
 import { declaredFunction, packedRests } from './function-shape';
 import type { ExpressionWriter } from './expressions';
 import { refusedGlobal } from './substitutes/refusals';
@@ -44,6 +45,12 @@ export class CallWriter {
 	/** The helper a callee names (`vbAdd`), or null when it is not a helpers import. */
 	helperName(callee: B.Node): string | null {
 		return callee.type === 'Identifier' ? (this.ctx.helpers.get(callee.name) ?? null) : null;
+	}
+
+	/** Aliased VBA library calls must not rebind to the project name that caused the alias. */
+	helperTarget(local: string, helper: string): string {
+		const name = LIBRARY_OF_TS[helper] ?? helper;
+		return local !== helper && isLibraryProcedure(name) ? 'VBA.' + name : name;
 	}
 
 	/**
@@ -198,7 +205,10 @@ export class CallWriter {
 			case 'redimmed':
 				return this.x.unsupported(e, `${name} is only read as a statement or declaration`);
 			default:
-				return this.applied(LIBRARY_OF_TS[name] ?? name, args);
+				return this.applied(
+					this.helperTarget(e.callee.type === 'Identifier' ? e.callee.name : name, name),
+					args,
+				);
 		}
 	}
 

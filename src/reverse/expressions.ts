@@ -7,7 +7,7 @@
 // closure) is a substitute: it writes the statements it needs before the statement being
 // written (`before`), into the procedure's prelude, and stands for a temporary.
 import type * as B from '@babel/types';
-import { LIBRARY_OF_TS, vbaIdentifier, vbaMember } from '../bridge/names';
+import { vbaIdentifier, vbaMember } from '../bridge/names';
 import { CallWriter } from './calls';
 import type { ProcedureContext } from './context';
 import { TypeInference } from './inference';
@@ -110,7 +110,7 @@ export class ExpressionWriter {
 		if (v) return v.vbaName || vbaIdentifier(ts);
 		if (ts === 'undefined') return 'Empty';
 		const helper = this.ctx.helpers.get(ts);
-		if (helper) return LIBRARY_OF_TS[helper] ?? helper;
+		if (helper) return this.calls.helperTarget(ts, helper);
 		const from = this.ctx.imported.get(ts);
 		if (from) {
 			// Another module's name: qualified where this module declares the same name.
