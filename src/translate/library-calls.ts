@@ -1,7 +1,7 @@
 // Calls of VBA library functions (`Len`, `Format`, `Mid$`): the helper of the same name with the
 // written arguments, the `Text` form under Option Compare Text, and a diagnostic for a function
 // the helpers do not provide.
-import type { Argument, Span } from 'vba-interpreter/lang';
+import type { Argument, CallOrIndex, CallStatement, Span } from 'vba-interpreter/lang';
 import { LIBRARY_FUNCTIONS, type CallSite } from 'vba-interpreter/semantic';
 import { libraryTsName } from '../bridge/names';
 import { isHelper } from '../standalone/helpers';
@@ -25,11 +25,20 @@ export class LibraryCalls {
 		name: string,
 		site: CallSite,
 		written: readonly Argument[],
-		node: { readonly span: Span },
+		node: CallOrIndex | CallStatement,
 	): Expr {
 		const missing = this.unavailable(name, node);
 		if (missing) return missing;
-		if (name === 'Array') return call(this.x.helper('ArrayOf'), this.args.written(written));
+		if (name === 'Array') {
+			const target = node.kind === 'CallOrIndex' ? node.target : node.callee;
+			const helper =
+				target.kind === 'MemberAccess'
+					? 'VbaArrayOf'
+					: this.x.ctx.module.options.base === 1
+						? 'ArrayOfBaseOne'
+						: 'ArrayOf';
+			return call(this.x.helper(helper), this.args.written(written));
+		}
 		const args = written.some((a) => a.name !== null)
 			? this.args.libraryPositional(site)
 			: this.args.written(written);

@@ -62,6 +62,8 @@ an object reached through `Object` or a Variant is read through a member named `
 `Value` or `Item`, so a project class whose default member has another name is read correctly
 only through a variable of its class. A Variant that holds an object is stored as it is.
 
+Unqualified `Array()` uses the module's `Option Base`, while `VBA.Array()` always starts at zero.
+
 ## Procedures and classes
 
 - `Sub` and `Function` are functions with typed parameters; `Public` members are exported.
@@ -114,8 +116,7 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Default members with arguments**, predeclared class instances (`VB_PredeclaredId`) and
   `NewEnum` enumerators of user classes.
 - **`Resume` to the failing statement**, `Erl`, and `Resume Next` into a caller's statement.
-- **Integer overflow** without `overflowChecks`; Null propagating through `And` and `Or`;
-  `Option Base 1` for `Array()`.
+- **Integer overflow** without `overflowChecks`; Null propagating through `And` and `Or`.
 - **Empty and Missing** are both `undefined`, so `IsMissing` of a passed Empty Variant is True.
 - **File statements** (`Open`, `Print #`, `Input #`, `Get`, ...) need the program's file table
   and may wait on the file system, so they raise error 445; a compiled program runs them over a

@@ -208,7 +208,7 @@ export class CallLowerer {
 				return rtCall(
 					'arrOf',
 					array(site.rest.map((e) => this.L.restValue(e))),
-					lit(this.L.ctx.module.options.base),
+					lit(target.kind === 'MemberAccess' ? 0 : this.L.ctx.module.options.base),
 				);
 			case 'lbound':
 			case 'ubound': {

@@ -82,9 +82,16 @@ export function UBound(array: Variant, dimension = 1): number {
 	return storeOf(array).ubound(dimension);
 }
 
-/** VBA's `Array(a, b, c)`: a Variant array with lower bound 0. */
+/** VBA's `Array(a, b, c)` under the default Option Base 0. */
 export const ArrayOf = (...items: Variant[]): Variant[] =>
 	wrapArray(arrayOf(items.map(toValue), 0, session()), codec);
+
+/** Unqualified `Array` in a module that declares Option Base 1. */
+export const ArrayOfBaseOne = (...items: Variant[]): Variant[] =>
+	wrapArray(arrayOf(items.map(toValue), 1, session()), codec);
+
+/** Explicit VBA.Array ignores Option Base; retain the spelling for reverse translation. */
+export const VbaArrayOf = ArrayOf;
 
 /** Whether a value is a plain object (a user-defined type value), not a class instance. */
 const isRecord = (x: unknown): x is Record<string, unknown> =>

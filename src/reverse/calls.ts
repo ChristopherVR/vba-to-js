@@ -162,6 +162,10 @@ export class CallWriter {
 				if (parts.some(Number.isNaN)) return this.x.unsupported(e, 'dateLit takes number literals');
 				return dateOut(parts);
 			}
+			case 'ArrayOfBaseOne':
+				return this.applied('Array', args);
+			case 'VbaArrayOf':
+				return this.applied('VBA.Array', args);
 			case 'notTranslated':
 			case 'newArray':
 			case 'redimmed':

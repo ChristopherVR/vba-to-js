@@ -137,7 +137,6 @@
 	"stmt_line_numbers_erl": "line 2: Excel \"error 11 at erl 30\", translated \"error 11 at erl 0\"",
 	"stmt_lset_rset": "reported: f is a fixed-length string in VBA; it is a plain string in TypeScript (not padded or cut)",
 	"stmt_on_goto": "line 4: Excel null, translated \"fell through\"",
-	"stmt_option_base": "line 2: Excel \"Array 1 3\", translated \"Array 0 2\"",
 	"stmt_select_case_types": "line 1: Excel \"nothing nothing whole fraction fraction text date flag array\", translated \"nothing nothing whole fraction whole text date flag array\"",
 	"str_left_right_mid": "line 3: Excel \"0 5 2 4 8 5 Null:Null\", translated \"0 5 1 1 1 5 Null:Null\"",
 	"udt_fixed_strings": "reported: s is a fixed-length string in VBA; it is a plain string in TypeScript (not padded or cut)",

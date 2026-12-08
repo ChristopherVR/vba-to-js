@@ -30,6 +30,8 @@ export {
 } from './values';
 export {
 	ArrayOf,
+	ArrayOfBaseOne,
+	VbaArrayOf,
 	Erase,
 	LBound,
 	ReDim,
