@@ -30,7 +30,7 @@ translate  VBA modules to readable TypeScript (one .ts per module).
 reverse    TypeScript written by translate, or the documented subset, back to VBA (.bas/.cls).
 compile    VBA modules to one fast, standalone JavaScript module (program.js) that runs them.
 
-  --out dir         write the files into dir (required for standalone TypeScript or multiple modules).
+  --out dir         write the files into dir (required for multiple modules or TypeScript that imports support files).
                     translate writes vba-helpers.js and vba-helpers.d.ts alongside the source;
                     no converter package is needed to run the resulting JavaScript
   --import-helpers  explicitly opt into a dependency on vba-to-js/helpers; permits standard output

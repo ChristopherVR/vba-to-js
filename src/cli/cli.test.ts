@@ -47,6 +47,16 @@ describe('parseArgs', () => {
 });
 
 describe('runCli', () => {
+	it('prints a dependency-free module without requiring --out', async () => {
+		const dir = tempDir();
+		const module = join(dir, 'Simple.bas');
+		writeFileSync(module, 'Public Sub Main()\nEnd Sub\n');
+		const ts = await run('translate', module);
+		expect(ts.code).toBe(0);
+		expect(ts.out).toContain('export function Main()');
+		expect(ts.out).not.toMatch(/^import /m);
+	});
+
 	it('requires an explicit helper import to translate a module to standard output and back', async () => {
 		const dir = tempDir();
 		writeFileSync(join(dir, 'Sums.bas'), MODULE);

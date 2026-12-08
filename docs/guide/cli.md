@@ -19,8 +19,9 @@ npx vba-to-js compile exported/ --out build/        # build/program.js, a standa
 `translate --out` writes `vba-helpers.js` and `vba-helpers.d.ts` (both holding only what the
 project uses) next to the modules, so the
 folder runs with nothing installed ([run the translation](./translate#run-the-translation));
-`--out` is required for standalone TypeScript. To print one translated module to standard output,
-explicitly opt into importing the package with `--import-helpers`. `compile` writes the
+A standalone module with no imports can also be printed to standard output. When the translation
+needs support files, use `--out`. To print one module that intentionally depends on the installed
+package, opt into `--import-helpers`. `compile` writes the
 program [`compileToModule`](./running#a-standalone-program) produces.
 
 A folder is read as one project, so calls, types and ByRef arguments across its modules are known

@@ -51,12 +51,6 @@ export async function runCli(argv: readonly string[], output: CliOutput): Promis
 		output.stdout(USAGE);
 		return 0;
 	}
-	if (cmd.command === 'translate' && cmd.out === null && !cmd.importHelpers && !cmd.helpers) {
-		output.stderr(
-			'translate: give --out <dir> for standalone TypeScript and its generated support files\n',
-		);
-		return 2;
-	}
 	const result =
 		cmd.command === 'translate'
 			? translate(cmd)
@@ -65,6 +59,18 @@ export async function runCli(argv: readonly string[], output: CliOutput): Promis
 				: await compile(cmd);
 	if (cmd.out === null && result.files.length !== 1) {
 		output.stderr(`${result.files.length} modules: give --out <dir> to write them\n`);
+		return 2;
+	}
+	if (
+		cmd.command === 'translate' &&
+		cmd.out === null &&
+		!cmd.importHelpers &&
+		!cmd.helpers &&
+		/^import /m.test(result.files[0]?.code ?? '')
+	) {
+		output.stderr(
+			'translate: give --out <dir> to write standalone TypeScript and its support files\n',
+		);
 		return 2;
 	}
 	for (const d of result.diagnostics) {
