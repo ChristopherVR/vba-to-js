@@ -45,7 +45,14 @@ export function RSet(target: string, value: Variant): string {
  * `Value`) of an object called with the arguments. Error 438 when the object has neither.
  */
 export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
-	if (Array.isArray(target) || arrayStore(target)) {
+	const array = arrayStore(target);
+	if (array) {
+		// JS's chained brackets can produce a partial row or walk into a nested array.
+		// One VBA argument list must address a single element of the current array.
+		if (indices.length === 0) throw new VbaRuntimeError(9);
+		return fromValue(array.get(indices.map((index) => CLng(index))));
+	}
+	if (Array.isArray(target)) {
 		let out = target;
 		for (const i of indices) out = out[i];
 		return out;

@@ -1,5 +1,4 @@
 {
-	"array_bounds_multi": "line 8: Excel \"wrong number of indexes 9\", translated \"<Object>\"",
 	"array_uninitialised": "line 6: Excel \"For Each over unallocated 92 1\", translated \"For Each over unallocated 0 0\"",
 	"byref_array_element_udt_field": "line 4: Excel \"variant array elements [10,20,30]\", translated \"variant array elements [1,2,3]\"",
 	"byref_arrays_objects": "line 5: Excel \"ByVal Variant array copied orig\", translated \"ByVal Variant array copied changed\"",
