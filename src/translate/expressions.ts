@@ -13,7 +13,7 @@ import { tsIdentifier } from '../bridge/names';
 import { call, id, lit, member, str, type Expr } from '../ts/ast';
 import { CallTranslator } from './calls';
 import { coerce } from './coerce';
-import type { ModuleContext, ProcedureContext } from './context';
+import type { LocalBinding, ModuleContext, ProcedureContext } from './context';
 import { OperatorTranslator } from './operators';
 import { refinedType } from './typing';
 import { categoryOf, type Category } from './types';
@@ -178,7 +178,7 @@ export class ExpressionTranslator {
 				if (b.symbol.procedure === null && this.ctx.isOther(b.symbol.module)) {
 					return this.ctx.imports.fromModule(b.symbol.module, this.ctx.valueName(b.symbol.name));
 				}
-				return id(this.ctx.valueName(b.symbol.name));
+				return id(this.localName(b.symbol));
 			case 'enumMember': {
 				const owner = this.enumOwner(b.symbol.enumName, b.symbol.module);
 				return this.calls.objects.get(owner, b.symbol.name, true);
@@ -253,7 +253,7 @@ export class ExpressionTranslator {
 			}
 			default: {
 				this.proc?.referenced.add(sym);
-				const local = id(this.ctx.valueName(sym.name));
+				const local = id(this.localName(sym));
 				return this.ctx.facts.cells.has(sym) ? member(local, 'value') : local;
 			}
 		}
@@ -265,8 +265,12 @@ export class ExpressionTranslator {
 		return this.ctx.generated().hoisted(procedure, this.ctx.valueName(sym.name));
 	}
 
+	localName(symbol: LocalBinding): string {
+		return this.proc?.localName(symbol) ?? this.ctx.valueName(symbol.name);
+	}
+
 	param(sym: ParamSymbol): Expr {
-		const local = id(this.ctx.valueName(sym.name));
+		const local = id(this.localName(sym));
 		const byRef = this.ctx.facts.refParams.has(sym) || this.ctx.facts.cells.has(sym);
 		return byRef ? member(local, 'value') : local;
 	}

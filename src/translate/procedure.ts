@@ -35,9 +35,6 @@ export class ProcedureTranslator {
 		this.proc = new ProcedureContext(ctx, bp);
 		this.x = new ExpressionTranslator(ctx, this.proc);
 		this.body = new BodyTranslator(this.x, this.proc);
-		// The module's names are shared (ModuleContext.moduleNames); only the procedure's own are added.
-		for (const s of [...bp.params, ...bp.locals, ...bp.consts])
-			this.proc.used.add(ctx.valueName(s.name).toLowerCase());
 	}
 
 	translate(): TranslatedProcedure {
@@ -67,7 +64,7 @@ export class ProcedureTranslator {
 		}));
 		for (const p of bp.params) {
 			if (p.optional && p.type.kind === 'variant' && !this.ctx.facts.refParams.has(p)) {
-				const target = id(this.ctx.valueName(p.name));
+				const target = id(this.proc.localName(p));
 				out.push(exprStmt(assign(target, call(this.x.helper('unwrapOptionalValue'), [target]))));
 			}
 		}
@@ -78,7 +75,7 @@ export class ProcedureTranslator {
 			// An undeclared name the code only reads from the host object needs no variable.
 			const unused = l.implicit && !this.proc.referenced.has(l) && !this.ctx.facts.cells.has(l);
 			if (this.proc.hoisted.has(l) && !unused)
-				out.push(declareVariable(this.x, l, this.ctx.valueName(l.name)));
+				out.push(declareVariable(this.x, l, this.proc.localName(l)));
 		}
 		out.push(...main);
 		if (this.proc.resultName) out.push({ kind: 'return', value: id(this.proc.resultName) });
@@ -105,7 +102,7 @@ export class ProcedureTranslator {
 	}
 
 	private param(p: ParamSymbol): Param {
-		const name = this.ctx.valueName(p.name);
+		const name = this.proc.localName(p);
 		if (p.paramArray) return { name, type: `${this.ctx.imports.type('Variant')}[]`, rest: true };
 		const base = this.ctx.types.ts(p.type);
 		if (this.ctx.facts.refParams.has(p)) {

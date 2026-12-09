@@ -118,7 +118,6 @@
 	"rv_scope_exit_error": "line 2: Excel \"  terminate local of Fails\", translated \"handler 5\"",
 	"rv_with_exit": "line 6: Excel \"  terminate exit sub\", translated \"after ExitSubInWith\"",
 	"scope_consts": "numeric Variant subtype: a JavaScript number is a Long or a Double",
-	"scope_shadowing": "line 1: Excel \"local total 1 module total 5\", translated \"local total 1 module total 1\"",
 	"smoke_out": "numeric Variant subtype: a JavaScript number is a Long or a Double",
 	"stmt_continuation_comments": "line 2: Excel \"Long Integer Double String Single Currency\", translated \"Long Long Double String Double Double\"",
 	"stmt_deftype": "line 1: Excel \"Integer:2 Integer:4 String:12 Double:1 Empty:Empty\", translated \"Long:2 Long:4 Long:12 Long:1 Empty:Empty\"",

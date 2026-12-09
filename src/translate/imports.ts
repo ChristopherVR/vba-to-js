@@ -13,6 +13,7 @@ export class ImportSet {
 	private host: string | undefined;
 	/** Which module each named import comes from. */
 	private readonly owners = new Map<string, string>();
+	private readonly reservedLocals = new Set<string>();
 
 	constructor(
 		private readonly helpersFrom: string,
@@ -23,11 +24,32 @@ export class ImportSet {
 		private readonly taken: ReadonlySet<string>,
 	) {}
 
+	/** Prevent an import allocated later from shadowing a translated local alias. */
+	reserveLocal(name: string): void {
+		this.reservedLocals.add(name.toLowerCase());
+	}
+
+	private unavailable(name: string): boolean {
+		const key = name.toLowerCase();
+		return this.taken.has(key) || this.reservedLocals.has(key);
+	}
+
+	/** Whether a new local alias would capture a module's existing value import. */
+	isTaken(name: string): boolean {
+		const key = name.toLowerCase();
+		return (
+			this.unavailable(key) ||
+			this.owners.has(key) ||
+			[...this.helpers.values()].some((local) => local.toLowerCase() === key) ||
+			this.host?.toLowerCase() === key
+		);
+	}
+
 	/** A helpers value, as the identifier the module uses for it. */
 	helper(name: string): Expr {
 		let local = this.helpers.get(name);
 		if (local === undefined) {
-			local = this.taken.has(name.toLowerCase()) ? this.alias(name.replace('$', 'S')) : name;
+			local = this.unavailable(name) ? this.alias(name.replace('$', 'S')) : name;
 			this.helpers.set(name, local);
 		}
 		return id(local);
@@ -37,7 +59,7 @@ export class ImportSet {
 	private alias(name: string): string {
 		const inUse = new Set([...this.helpers.values()].map((n) => n.toLowerCase()));
 		let local = `vba_${name}`;
-		for (let i = 2; this.taken.has(local.toLowerCase()) || inUse.has(local.toLowerCase()); i++)
+		for (let i = 2; this.unavailable(local) || inUse.has(local.toLowerCase()); i++)
 			local = `vba${i}_${name}`;
 		return local;
 	}
@@ -65,7 +87,7 @@ export class ImportSet {
 	fromModule(module: string, name: string): Expr {
 		const key = name.toLowerCase();
 		const owner = this.owners.get(key);
-		if (this.taken.has(key) || (owner !== undefined && owner !== module)) {
+		if (this.unavailable(key) || (owner !== undefined && owner !== module)) {
 			// `Module2.prototype` reaches nothing on a module namespace, but the printer writes no
 			// member of JavaScript's own machinery bare.
 			return isJsMachinery(name)
@@ -90,7 +112,7 @@ export class ImportSet {
 
 	/** The host object. */
 	hostObject(): Expr {
-		this.host ??= this.taken.has('host') ? this.alias('host') : 'host';
+		this.host ??= this.unavailable('host') ? this.alias('host') : 'host';
 		return id(this.host);
 	}
 

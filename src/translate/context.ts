@@ -5,6 +5,8 @@ import type {
 	BoundModule,
 	BoundProcedure,
 	BoundProgram,
+	ConstSymbol,
+	ParamSymbol,
 	VariableSymbol,
 } from 'vba-interpreter/semantic';
 import { tsIdentifier } from '../bridge/names';
@@ -87,6 +89,18 @@ export class ModuleContext {
 		return this.names;
 	}
 
+	private values: ReadonlySet<string> | undefined;
+
+	/** A module variable or constant can be qualified even when a procedure shadows it. */
+	hasModuleValue(tsName: string): boolean {
+		this.values ??= new Set(
+			[...this.module.variables, ...this.module.consts].map((symbol) =>
+				this.valueName(symbol.name).toLowerCase(),
+			),
+		);
+		return this.values.has(tsName.toLowerCase());
+	}
+
 	/** Whether a module or class belongs to another module than this one. */
 	isOther(module: string): boolean {
 		return module.toLowerCase() !== this.module.name.toLowerCase();
@@ -99,6 +113,8 @@ export interface LoopFrame {
 	label: string | undefined;
 }
 
+export type LocalBinding = ConstSymbol | ParamSymbol | VariableSymbol;
+
 /** The procedure being translated. */
 export class ProcedureContext {
 	/** The With blocks open, innermost last: the expression `.member` refers to. */
@@ -109,6 +125,7 @@ export class ProcedureContext {
 	resultName: string | null = null;
 	/** Names in use in the procedure (locals, parameters, generated names). */
 	readonly used = new Set<string>();
+	private readonly localNames = new Map<LocalBinding, string>();
 	/** Locals declared at the top of the function rather than where their `Dim` is. */
 	readonly hoisted = new Set<VariableSymbol>();
 	/** Locals the translated code names (an undeclared name read from the host object is not). */
@@ -127,22 +144,40 @@ export class ProcedureContext {
 	constructor(
 		readonly ctx: ModuleContext,
 		readonly procedure: BoundProcedure,
-	) {}
+	) {
+		const locals = [...procedure.params, ...procedure.locals, ...procedure.consts];
+		for (const local of locals) this.used.add(ctx.valueName(local.name).toLowerCase());
+		if (ctx.isClass) return; // A class reads its fields through this, not a lexical name.
+		for (const local of locals) {
+			if (!ctx.hasModuleValue(ctx.valueName(local.name))) continue;
+			// A VBA qualifier can still reach the module value. In TypeScript its name is lexical,
+			// so give the inner binding a different name, including all declarations and uses.
+			const name = this.fresh(`${local.name}Local`, true);
+			ctx.imports.reserveLocal(name);
+			this.localNames.set(local, name);
+		}
+	}
+
+	localName(symbol: LocalBinding): string {
+		return this.localNames.get(symbol) ?? this.ctx.valueName(symbol.name);
+	}
 
 	/**
 	 * A fresh local name based on `base` (a VBA name or a made-up one): `base`, else `base2`, ...,
 	 * never a name a variable, parameter or module-level name of the procedure is written as.
 	 */
-	fresh(base: string): string {
-		let name = tsIdentifier(base);
+	fresh(base: string, avoidImports = false): string {
+		const encode = avoidImports ? (name: string) => this.ctx.valueName(name) : tsIdentifier;
+		let name = encode(base);
 		for (
 			let i = 2;
 			this.used.has(name.toLowerCase()) ||
 			this.ctx.moduleNames.has(name.toLowerCase()) ||
+			(avoidImports && this.ctx.imports.isTaken(name)) ||
 			name.toLowerCase() === this.ctx.module.name.toLowerCase();
 			i++
 		) {
-			name = tsIdentifier(`${base}${i}`);
+			name = encode(`${base}${i}`);
 		}
 		this.used.add(name.toLowerCase());
 		return name;

@@ -66,10 +66,10 @@ export class ArgumentTranslator {
 				b.kind === 'param' &&
 				(ctx.facts.refParams.has(b.symbol) || ctx.facts.cells.has(b.symbol))
 			) {
-				return id(ctx.valueName(b.symbol.name));
+				return id(this.x.localName(b.symbol));
 			}
 			if ((b.kind === 'variable' || b.kind === 'implicit') && ctx.facts.cells.has(b.symbol)) {
-				return id(ctx.valueName(b.symbol.name));
+				return id(this.x.localName(b.symbol));
 			}
 			if (b.kind === 'variable' || b.kind === 'implicit')
 				return this.accessorRef(this.x.variable(b.symbol));

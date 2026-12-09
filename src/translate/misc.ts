@@ -137,7 +137,7 @@ export class MiscTranslator {
 		for (const d of s.declarators) {
 			const sym = proc.procedure.locals.find((l) => l.declaration === d);
 			if (!sym || proc.hoisted.has(sym)) continue;
-			out.push(declareVariable(this.x, sym, this.ctx.valueName(sym.name)));
+			out.push(declareVariable(this.x, sym, proc.localName(sym)));
 		}
 		return out;
 	}
@@ -151,7 +151,7 @@ export class MiscTranslator {
 			return {
 				kind: 'var',
 				keyword: 'const',
-				name: this.ctx.valueName(d.name.name),
+				name: sym ? this.body.proc.localName(sym) : this.ctx.valueName(d.name.name),
 				type: d.asClause ? type : undefined,
 				init: value,
 				at: at(d.span),

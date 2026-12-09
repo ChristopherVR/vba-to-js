@@ -232,6 +232,11 @@ one), and shows control characters in diagnostics as `?`.
 
 ## Reverse: TypeScript to VBA
 
+A standard-module variable or constant can share a VBA name with a local, parameter or
+procedure constant. The forward translation generates a distinct local name (for example,
+`totalLocal`) so explicitly qualified module access still reads or writes the global.
+The return trip preserves which value is used, but may retain that generated local name.
+
 The reverse reads every TypeScript file with `@babel/parser` and writes `.bas` (standard) or
 `.cls` (a file whose only declaration is a class, or that keeps a `VERSION ... CLASS` pragma)
 modules in the export format, with `Attribute VB_Name`.
