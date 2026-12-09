@@ -127,13 +127,19 @@ list. A nested array element can then be indexed with a separate list, as in `v(
 
 - `If`, `Select Case` (a `switch` when every test is a constant, else an `if` chain on a `const
   selected`), `For` (a `for` with the bounds held in constants when they are not plain),
-  `For Each` (`for ... of`, through `each()` for VBA collections), `Do`/`While` loops,
+  `For Each` (`for ... of`, through `each()` for arrays or late-bound values), `Do`/`While` loops,
   `Exit For`/`Exit Do` (`break`), `Exit Sub`/`Exit Function` (`return`).
 - `With x` is a block with a local constant (`const range = host.Range('B1')`).
 - Host objects named in `hostGlobals` (`Application`, `Range`, `ActiveDocument`, ...) and names
   the project does not declare are read from `host`, imported from the module you supply.
 - `ReDim`, `ReDim Preserve`, `Erase`, `Mid$ =`, `LSet`/`RSet`, `Debug.Print`, `RaiseEvent` have
   helpers of the same meaning. Comments and blank lines are kept where they were.
+
+`For Each` over an unallocated VBA array raises error 92. For a simple loop
+variable under inline `On Error Resume Next`, the translated loop enters
+its body once, keeps the previous value of that variable, and leaves
+`Err.Number` available. Allocated arrays, including empty ones, retain their
+normal enumeration behavior.
 
 ## Errors and jumps
 

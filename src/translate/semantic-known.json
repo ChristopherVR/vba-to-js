@@ -1,5 +1,4 @@
 {
-	"array_uninitialised": "line 6: Excel \"For Each over unallocated 92 1\", translated \"For Each over unallocated 0 0\"",
 	"class_as_new": "run stops with -1: TypeError: null is not an object (evaluating 't.Tag')",
 	"class_default_member": "numeric Variant subtype: a JavaScript number is a Long or a Double",
 	"class_errors": "line 3: Excel \"method on Nothing 91\", translated \"method on Nothing 51\"",

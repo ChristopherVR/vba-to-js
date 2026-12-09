@@ -119,9 +119,20 @@ export function vbLetDefault(target: Variant, value: Variant): void {
 	Reflect.set(target, name, value);
 }
 
-/** `For Each x In obj`: arrays and iterables as they are, error 438 otherwise. */
-export function each(target: Variant): Iterable<Variant> {
-	if (Array.isArray(target) || arrayStore(target)) return target as Iterable<Variant>;
+/**
+ * `For Each x In obj`: arrays and iterables as they are, error 438 otherwise.
+ * An unallocated managed array raises 92. With inline Resume Next, a simple
+ * control variable retains its value and the body runs once on the broken loop.
+ */
+export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable<Variant> {
+	const store = arrayStore(target);
+	if (store?.rank === 0) {
+		const error = new VbaRuntimeError(92);
+		if (!resumeItem) throw error;
+		session().err.capture(error);
+		return resumeItem;
+	}
+	if (Array.isArray(target) || store) return target as Iterable<Variant>;
 	if (target !== null && typeof target === 'object' && Symbol.iterator in target) return target;
 	return noMember('_NewEnum');
 }

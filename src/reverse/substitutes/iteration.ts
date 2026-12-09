@@ -113,7 +113,7 @@ export class IterationWriter {
 
 	/** How `for ... of` walks a value. */
 	private ofWalk(right: B.Expression, element: string): Walk {
-		// The translator's `for (x of each(c))`: For Each over the collection itself.
+		// `each(c)` and `each(c, [x])`: the optional previous item is not VBA syntax.
 		if (right.type === 'CallExpression' && this.x.calls.helperName(right.callee) === 'each')
 			right = right.arguments[0] as B.Expression;
 		const t = this.x.kindOf(right);

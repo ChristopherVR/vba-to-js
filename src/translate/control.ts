@@ -149,10 +149,12 @@ export class ControlTranslator {
 		const element = this.x.expr(s.element);
 		const t = this.x.typeOf(s.collection);
 		const source = this.x.expr(s.collection);
+		const resumeItem: Expr[] =
+			this.body.wrap && element.kind === 'id' ? [{ kind: 'array', items: [element] }] : [];
 		const iterable =
-			t.kind === 'array' || (t.kind === 'object' && t.className?.toLowerCase() === 'collection')
+			t.kind === 'object' && t.className?.toLowerCase() === 'collection'
 				? source
-				: call(this.x.helper('each'), [source]);
+				: call(this.x.helper('each'), [source, ...resumeItem]);
 		return this.loop('For', () => ({
 			kind: 'forOf',
 			left: element,
