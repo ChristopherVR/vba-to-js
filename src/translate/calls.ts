@@ -169,7 +169,7 @@ export class CallTranslator {
 				return this.invoke(inv.group, 'get', target, this.args.forSite(inv.site, proc, e.args));
 			}
 			case 'library':
-				return this.libraries.call(inv.entry.name, inv.site, e.args, e);
+				return this.libraries.call(inv, e.args, e);
 			case 'index':
 				return this.index(this.x.expr(e.target), e.args);
 			case 'declare':

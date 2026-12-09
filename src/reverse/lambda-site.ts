@@ -59,7 +59,7 @@ export class LambdaSite {
 	analysis(fn: B.Node): CaptureAnalysis {
 		const known = this.rootOf.get(fn);
 		if (known) return known;
-		const a = analyseCaptures(fn);
+		const a = analyseCaptures(fn, this.ctx.helpers);
 		this.analyses.set(fn, a);
 		for (const f of a.functions) this.rootOf.set(f, a);
 		return a;

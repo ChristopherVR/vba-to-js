@@ -15,6 +15,7 @@
 // inline-callbacks.ts) is part of the function around it, and owns an environment the way a loop
 // does: each call of it has its own parameters.
 import type * as B from '@babel/types';
+import { declaredLengthCall } from '../declared-length';
 import { isGoSubTarget } from '../function-shape';
 import { inlinedFunction } from './inline-callbacks';
 import {
@@ -32,6 +33,8 @@ import {
 export { patternIds, type Binding, type CaptureAnalysis, type Owner };
 
 class Analyser {
+	constructor(private readonly helpers: ReadonlyMap<string, string>) {}
+
 	readonly result: CaptureAnalysis = {
 		declared: new Map(),
 		references: new Map(),
@@ -186,6 +189,15 @@ class Analyser {
 		}
 		if (LOOPS.has(node.type)) return this.loop(node, scope, fnScope);
 		if (node.type === 'CallExpression') {
+			const callee = node.callee;
+			if (
+				callee.type === 'Identifier' &&
+				this.helpers.get(callee.name) === 'declaredLength' &&
+				!scope.find(callee.name)
+			) {
+				const declared = declaredLengthCall(node);
+				if (declared) return this.visit(declared.operand, scope, fnScope);
+			}
 			const inline = inlinedFunction(node);
 			if (inline) {
 				if (inline === node.callee) this.inline(inline, scope, fnScope);
@@ -283,8 +295,11 @@ class Analyser {
 }
 
 /** Resolves the names of a top-level function and its nested functions. */
-export function analyseCaptures(root: B.Node): CaptureAnalysis {
-	const a = new Analyser();
+export function analyseCaptures(
+	root: B.Node,
+	helpers: ReadonlyMap<string, string>,
+): CaptureAnalysis {
+	const a = new Analyser(helpers);
 	a.fn(root, null);
 	a.finish(root);
 	return a.result;

@@ -1,13 +1,21 @@
 // Calls of VBA library functions (`Len`, `Format`, `Mid$`): the helper of the same name with the
 // written arguments, the `Text` form under Option Compare Text, and a diagnostic for a function
 // the helpers do not provide.
-import type { Argument, CallOrIndex, CallStatement, Span } from 'vba-interpreter/lang';
-import { LIBRARY_FUNCTIONS, type CallSite } from 'vba-interpreter/semantic';
+import type { Argument, CallOrIndex, CallStatement, Expression, Span } from 'vba-interpreter/lang';
+import type { Invocation } from 'vba-interpreter/semantic';
 import { libraryTsName } from '../bridge/names';
 import { isHelper } from '../standalone/helpers';
-import { call, member, str, type Expr } from '../ts/ast';
+import { call, lit, member, str, type Expr } from '../ts/ast';
 import type { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
+
+function declaredLengthQualifier(target: Expression): string {
+	if (target.kind !== 'MemberAccess') return '';
+	const owner = target.object;
+	if (owner?.kind === 'MemberAccess') return 'VBA.Strings.';
+	if (owner?.kind === 'Name' && owner.name.name.toLowerCase() === 'strings') return 'Strings.';
+	return 'VBA.';
+}
 
 export class LibraryCalls {
 	constructor(
@@ -22,15 +30,27 @@ export class LibraryCalls {
 
 	/** A library call: the written arguments, or the matched ones when some are named. */
 	call(
-		name: string,
-		site: CallSite,
+		invocation: Extract<Invocation, { kind: 'library' }>,
 		written: readonly Argument[],
 		node: CallOrIndex | CallStatement,
 	): Expr {
+		const { entry, site, typedLength } = invocation;
+		const { name } = entry;
 		const missing = this.unavailable(name, node);
 		if (missing) return missing;
+		const target = node.kind === 'CallOrIndex' ? node.target : node.callee;
+		const operand = site.params[0]?.expression;
+		if (typedLength !== undefined && operand) {
+			// VBA only asks for the declared size. Keep the source operand for reverse translation
+			// without evaluating the variable or parameter.
+			const spelling = declaredLengthQualifier(target) + name;
+			return call(this.x.helper('declaredLength'), [
+				str(spelling),
+				lit(String(typedLength)),
+				{ kind: 'arrow', params: [], body: this.x.expr(operand) },
+			]);
+		}
 		if (name === 'Array') {
-			const target = node.kind === 'CallOrIndex' ? node.target : node.callee;
 			const helper =
 				target.kind === 'MemberAccess'
 					? 'VbaArrayOf'
@@ -42,8 +62,7 @@ export class LibraryCalls {
 		const args = written.some((a) => a.name !== null)
 			? this.args.libraryPositional(site)
 			: this.args.written(written);
-		const entry = LIBRARY_FUNCTIONS.find((f) => f.name === name);
-		if (this.x.ctx.compareText && entry?.convention === 'compare') {
+		if (this.x.ctx.compareText && entry.convention === 'compare') {
 			return call(member(this.x.helper('Text'), libraryTsName(name)), args);
 		}
 		return call(this.x.helper(libraryTsName(name)), args);

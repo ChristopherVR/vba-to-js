@@ -1,8 +1,9 @@
 // VBA's string and conversion functions under their VBA names, each the runtime's implementation
 // through `lib` (`library-adapter.ts`). `String`, a JavaScript global, is `StringOf`.
+import { lenOfType } from 'vba-interpreter/runtime';
 import type { Byte, Currency, Double, Integer, Long, Single } from './types';
 import { lib } from './library-adapter';
-import type { VbDate, Variant } from './values';
+import { fromValue, type VbDate, type Variant } from './values';
 
 type V = Variant;
 
@@ -46,6 +47,18 @@ export const MidB = lib<(s: V, start: V, length?: V) => V>('MidB');
 export const MidB$ = lib<(s: V, start: V, length?: V) => string>('MidB$');
 export const Len = lib<(e: V) => V>('Len');
 export const LenB = lib<(e: V) => V>('LenB');
+/**
+ * `Len`/`LenB` on a declared non-String scalar returns the size of its type. The qualified name
+ * and uncalled operand are carried for reversal; the value of the variable is not needed.
+ */
+export function declaredLength(
+	_form: `${'' | 'VBA.' | 'Strings.' | 'VBA.Strings.'}${'Len' | 'LenB'}`,
+	vt: number,
+	_operand: () => unknown,
+): Long {
+	return fromValue(lenOfType(vt)) as Long;
+}
+
 export const LTrim = lib<(s: V) => V>('LTrim');
 export const LTrim$ = lib<(s: V) => string>('LTrim$');
 export const RTrim = lib<(s: V) => V>('RTrim');

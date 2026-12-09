@@ -15,6 +15,7 @@ import {
 } from '../bridge/names';
 import { vbaName, vbaNameProblem } from '../bridge/vba-names';
 import { isLibraryProcedure } from '../front/library';
+import { declaredLengthCall } from './declared-length';
 import { declaredFunction, packedRests } from './function-shape';
 import type { ExpressionWriter } from './expressions';
 import { refusedGlobal } from './substitutes/refusals';
@@ -162,6 +163,12 @@ export class CallWriter {
 				const type = name.map((part, i) => vbaName(part, i > 0)).join('.');
 				return { text: `TypeOf ${wrap(arg(0), PREC.compare + 1)} Is ${type}`, prec: PREC.compare };
 			}
+			case 'declaredLength': {
+				const shape = declaredLengthCall(e);
+				return shape
+					? this.applied(shape.form, [shape.operand])
+					: this.x.unsupported(e, 'declaredLength needs a Len form, type code and operand');
+			}
 			case 'vbCall':
 				return this.lateBoundCall(e);
 			case 'vbMember':
@@ -284,6 +291,7 @@ export class CallWriter {
 			if (op === '&') return typeNamed('String');
 			if (helper === 'vbTypeOfObject' || helper === 'vbTypeOfNamed' || (op && COMPARISONS.has(op)))
 				return typeNamed('Boolean');
+			if (helper === 'declaredLength') return typeNamed('Long');
 			if (isImplicitConversion(helper)) return typeNamed(helper.slice(2));
 			const converted = CONVERSION_RESULT.get(helper);
 			if (converted) return typeNamed(converted);

@@ -397,3 +397,28 @@ Public Sub Main()
 End Sub`;
 	await expectStandaloneOutput('translated_typeof_named', source, ['False', 'True', 'False', '91']);
 });
+
+it('preserves declared Len and LenB widths in dependency-free output', async () => {
+	const source = `Option Explicit
+Private Function Width(ByRef value As Long) As String
+    Width = CStr(Len(value)) & ":" & CStr(LenB(value))
+End Function
+Public Sub Main()
+    Dim small As Integer, whole As Long, real As Double, flag As Boolean, octet As Byte
+    Dim boxed As Variant, text As String, absent As Variant
+    small = 7: whole = 40000: real = 1.25: flag = True: octet = 9
+    boxed = whole
+    text = "ab"
+    absent = Null
+    ConformanceOutput.Add CStr(Len(small)) & ":" & CStr(VBA.LenB(small)) & ":" & Width(whole)
+    ConformanceOutput.Add CStr(Len(real)) & ":" & CStr(Len(flag)) & ":" & CStr(LenB(octet))
+    ConformanceOutput.Add CStr(Len(boxed)) & ":" & CStr(Len(40000))
+    ConformanceOutput.Add CStr(Len(text)) & ":" & CStr(LenB(text)) & ":" & CStr(IsNull(Len(absent)))
+End Sub`;
+	await expectStandaloneOutput('translated_declared_len', source, [
+		'2:2:4:4',
+		'8:2:1',
+		'5:5',
+		'2:4:True',
+	]);
+});
