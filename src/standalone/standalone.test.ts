@@ -154,6 +154,30 @@ describe('the tree-shakers', () => {
 	});
 });
 
+async function expectStandaloneOutput(name: string, source: string, output: string[]) {
+	const c: CorpusCase = {
+		name,
+		modules: [{ kind: 'standard', name: 'Conformance', source }],
+		isFunction: false,
+		expected: undefined,
+	};
+	const expected: CorpusExpected = { output, result: null, error: null, ended: false };
+	const data = { isFunction: false };
+	const translated = await writeTranslated(c);
+	for (const file of readdirSync(translated))
+		if (file !== 'run.mjs')
+			expect(readFileSync(join(translated, file), 'utf8')).not.toMatch(FOREIGN_IMPORT);
+
+	const compiled = await compileToModule({ modules: c.modules, globals: ['ConformanceOutput'] });
+	expect(compiled.code).not.toMatch(FOREIGN_IMPORT);
+	const dir = join(root, c.name, 'compiled');
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(join(dir, 'program.js'), compiled.code);
+	writeFileSync(join(dir, 'run.mjs'), COMPILED_WORKER);
+	expect(await inWorker(join(dir, 'run.mjs'), data)).toEqual(expected);
+	expect(await inWorker(join(translated, 'run.mjs'), data)).toEqual(expected);
+}
+
 it('returns Null for a missing Like operand in dependency-free output', async () => {
 	const source = `Option Explicit
 Option Compare Text
@@ -170,32 +194,48 @@ Public Sub Main()
     ConformanceOutput.Add CStr("abc" Like "A*")
     ConformanceOutput.Add CStr("abc" Like "Z*")
 End Sub`;
-	const c: CorpusCase = {
-		name: 'like-null-local',
-		modules: [{ kind: 'standard', name: 'Conformance', source }],
-		isFunction: false,
-		expected: undefined,
-	};
-	const expected: CorpusExpected = {
-		output: ['Null', 'Null', 'False branch', 'True', 'False'],
-		result: null,
-		error: null,
-		ended: false,
-	};
-	const data = { isFunction: false };
-	const translated = await writeTranslated(c);
-	for (const file of readdirSync(translated))
-		if (file !== 'run.mjs')
-			expect(readFileSync(join(translated, file), 'utf8')).not.toMatch(FOREIGN_IMPORT);
+	await expectStandaloneOutput('like-null-local', source, [
+		'Null',
+		'Null',
+		'False branch',
+		'True',
+		'False',
+	]);
+});
 
-	const compiled = await compileToModule({ modules: c.modules, globals: ['ConformanceOutput'] });
-	expect(compiled.code).not.toMatch(FOREIGN_IMPORT);
-	const dir = join(root, c.name, 'compiled');
-	mkdirSync(dir, { recursive: true });
-	writeFileSync(join(dir, 'program.js'), compiled.code);
-	writeFileSync(join(dir, 'run.mjs'), COMPILED_WORKER);
-	expect(await inWorker(join(dir, 'run.mjs'), data)).toEqual(expected);
-	expect(await inWorker(join(translated, 'run.mjs'), data)).toEqual(expected);
+it('reproduces the captured VBA byte conversion and Err values without runtime imports', async () => {
+	const source = `Option Explicit
+Public Sub Main()
+    ConformanceOutput.Add "first byte " & CStr(AscB(ChrB(0))) & " " & CStr(AscB(ChrB$(255)))
+    ConformanceOutput.Add "rounded in range " & CStr(AscB(ChrB(-0.5))) & " " & CStr(AscB(ChrB$(254.5)))
+
+    On Error Resume Next
+    Dim result As Variant
+    result = ChrB(-1)
+    ConformanceOutput.Add "negative byte " & CStr(Err.Number)
+    Err.Clear
+    result = ChrB$(256)
+    ConformanceOutput.Add "byte overflow " & CStr(Err.Number)
+    Err.Clear
+    result = ChrB(255.5)
+    ConformanceOutput.Add "rounds out of range " & CStr(Err.Number)
+    Err.Clear
+    result = ChrB(Null)
+    ConformanceOutput.Add "null " & CStr(Err.Number)
+    Err.Clear
+    result = ChrB("not a number")
+    ConformanceOutput.Add "type mismatch " & CStr(Err.Number)
+End Sub`;
+	// Same Err values and successful bytes as the captured strings_chrb_coercion VBA fixture.
+	await expectStandaloneOutput('chr-b-coercion-local', source, [
+		'first byte 0 255',
+		'rounded in range 0 254',
+		'negative byte 6',
+		'byte overflow 6',
+		'rounds out of range 6',
+		'null 94',
+		'type mismatch 13',
+	]);
 });
 
 describe.skipIf(!corpusAvailable)('standalone output', () => {
