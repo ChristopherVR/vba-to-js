@@ -199,7 +199,7 @@ export class OperatorTranslator {
 		return { kind: 'template', parts: mergeText(template) };
 	}
 
-	/** `TypeOf x Is T`: `instanceof` for a class of the project, `TypeName` for a host type. */
+	/** `TypeOf x Is T`: `instanceof` for a project class, an object test for a named host type. */
 	typeOf(e: TypeOfExpression): Expr {
 		const v = this.x.expr(e.expression);
 		if (e.type.name.toLowerCase() === 'object') {
@@ -214,11 +214,10 @@ export class OperatorTranslator {
 				: id(target.name);
 			return binary('instanceof', v, cls);
 		}
-		return binary(
-			'===',
-			call(this.x.helper('TypeName'), [v]),
-			str(e.type.parts.at(-1)?.name ?? e.type.name),
-		);
+		return call(this.x.helper('vbTypeOfNamed'), [
+			v,
+			str(e.type.parts.map((part) => part.name).join('.') || e.type.name),
+		]);
 	}
 }
 

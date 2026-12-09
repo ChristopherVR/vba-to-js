@@ -13,6 +13,7 @@ import {
 	vbaIdentifier,
 	vbaMember,
 } from '../bridge/names';
+import { vbaName, vbaNameProblem } from '../bridge/vba-names';
 import { isLibraryProcedure } from '../front/library';
 import { declaredFunction, packedRests } from './function-shape';
 import type { ExpressionWriter } from './expressions';
@@ -154,6 +155,13 @@ export class CallWriter {
 				if (args.length !== 1 && (args.length !== 2 || args[1]?.type !== 'BooleanLiteral'))
 					return this.x.unsupported(e, 'vbTypeOfObject needs a value and an optional record flag');
 				return { text: `TypeOf ${wrap(arg(0), PREC.compare + 1)} Is Object`, prec: PREC.compare };
+			case 'vbTypeOfNamed': {
+				const name = args[1]?.type === 'StringLiteral' ? args[1].value.split('.') : [];
+				if (args.length !== 2 || !name.length || name.some(vbaNameProblem))
+					return this.x.unsupported(e, 'vbTypeOfNamed needs a value and a literal VBA type name');
+				const type = name.map((part, i) => vbaName(part, i > 0)).join('.');
+				return { text: `TypeOf ${wrap(arg(0), PREC.compare + 1)} Is ${type}`, prec: PREC.compare };
+			}
 			case 'vbCall':
 				return this.lateBoundCall(e);
 			case 'vbMember':
@@ -274,7 +282,8 @@ export class CallWriter {
 		if (helper) {
 			const op = OPERATOR_OF_HELPER[helper];
 			if (op === '&') return typeNamed('String');
-			if (helper === 'vbTypeOfObject' || (op && COMPARISONS.has(op))) return typeNamed('Boolean');
+			if (helper === 'vbTypeOfObject' || helper === 'vbTypeOfNamed' || (op && COMPARISONS.has(op)))
+				return typeNamed('Boolean');
 			if (isImplicitConversion(helper)) return typeNamed(helper.slice(2));
 			const converted = CONVERSION_RESULT.get(helper);
 			if (converted) return typeNamed(converted);

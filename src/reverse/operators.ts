@@ -6,13 +6,6 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from './expressions';
 import { PREC, atom, binaryOut, stringOut, unaryOut, wrap, type Out } from './syntax';
 
-/** What `TypeName` gives for values that are not objects: not a `TypeOf` test. */
-const NOT_CLASSES = new Set(
-	'Empty Null Nothing Error Unknown Object Variant Boolean Byte Integer Long LongLong LongPtr Single Double Currency Decimal Date String'.split(
-		' ',
-	),
-);
-
 /** JavaScript binary operators and their VBA spelling (`===` and `+` are decided per use). */
 const BINARY: Readonly<Record<string, string>> = {
 	'-': '-',
@@ -97,8 +90,6 @@ export class OperatorWriter {
 				const negated = e.operator.startsWith('!');
 				const bool = (n: B.Node): boolean => this.x.kindOf(n)?.name === 'Boolean';
 				if (negated && bool(e.left) && bool(e.right)) return binaryOut('Xor', l, r);
-				const typeOf = this.typeNameTest(e.left, e.right);
-				if (typeOf) return negated ? unaryOut('Not', typeOf) : typeOf;
 				if (this.x.isObject(e.left) || this.x.isObject(e.right)) {
 					const is = binaryOut('Is', l, r);
 					return negated ? unaryOut('Not', is) : is;
@@ -113,21 +104,5 @@ export class OperatorWriter {
 				return binaryOut(op, l, r);
 			}
 		}
-	}
-
-	/** `TypeName(x) === 'Range'` for a class name: the translator's `TypeOf x Is Range`. */
-	private typeNameTest(l: B.Node, r: B.Node): Out | null {
-		if (
-			l.type !== 'CallExpression' ||
-			this.x.calls.helperName(l.callee) !== 'TypeName' ||
-			r.type !== 'StringLiteral'
-		)
-			return null;
-		const arg = l.arguments[0];
-		if (!arg || !/^[A-Za-z]\w*$/.test(r.value) || NOT_CLASSES.has(r.value)) return null;
-		return {
-			text: `TypeOf ${wrap(this.x.write(arg), PREC.compare + 1)} Is ${r.value}`,
-			prec: PREC.compare,
-		};
 	}
 }

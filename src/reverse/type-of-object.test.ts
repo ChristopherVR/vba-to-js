@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { translateModules } from '../translate/index';
 import { reverseModules } from './index';
+import { runVba } from './test-support/execute';
 
 it('keeps TypeOf Object distinct from a TypeName string comparison', () => {
 	const source = `Option Explicit
@@ -27,4 +28,43 @@ End Function`;
 	expect(vba).toContain('Check = Not TypeOf value Is Object');
 	expect(vba).toContain('CheckRecord = TypeOf value Is Object');
 	expect(vba).toContain('LabelIsObject = TypeName(value) = "Object"');
+});
+
+it('keeps named TypeOf tests distinct from case-sensitive TypeName text and Nothing', async () => {
+	const source = `Option Explicit
+Option Compare Binary
+Public Sub Main()
+    Dim value As Collection, missing As Object
+    Set value = New Collection
+    Debug.Print CStr(TypeName(value) = "Collection")
+    Debug.Print CStr(TypeName(value) = "COLLECTION")
+    Debug.Print CStr(TypeOf value Is Collection)
+    Debug.Print CStr(TypeName(missing) = "Collection")
+    On Error Resume Next
+    Debug.Print CStr(TypeOf missing Is Collection)
+    Debug.Print CStr(Err.Number)
+End Sub`;
+	const modules = [{ name: 'Kinds', kind: 'standard', source }] as const;
+	const expected = { lines: ['True', 'False', 'True', 'False', '91'], error: null };
+	expect(
+		await runVba(
+			modules.map((m) => ({
+				name: m.name,
+				kind: m.kind,
+				fileName: 'Kinds.bas',
+				code: m.source,
+				diagnostics: [],
+			})),
+			'Main',
+		),
+	).toEqual(expected);
+	const translated = translateModules(modules);
+	expect(translated.diagnostics).toEqual([]);
+	const reversed = reverseModules(
+		translated.modules.map((m) => ({ fileName: m.fileName, source: m.code })),
+	);
+	expect(reversed.diagnostics).toEqual([]);
+	expect(await runVba(reversed.modules, 'Main')).toEqual(expected);
+	expect(reversed.modules[0]?.code).toContain('TypeName(value) = "COLLECTION"');
+	expect(reversed.modules[0]?.code).toContain('TypeOf value Is Collection');
 });

@@ -14,7 +14,6 @@
 		"let_as_new/Conformance": "an array As New of a class has no TypeScript form (reported); it comes back without New, and the Let to its element as a Set",
 		"let_default_member/Conformance": "a Let to an object field or element (h.Obj = w, la(0) = w) is translated as a plain assignment, so it comes back as a Set",
 		"macro_matrix/Conformance": "an explicit assignment of the default result before Exit Function is dropped (same behaviour)",
-		"macro_serializer/Conformance": "TypeName(x) = \"Collection\" and TypeOf x Is Collection translate to the same TypeScript",
 		"scope_consts/Conformance": "a module-qualified name (Module1.x) comes back unqualified, which a shadowing local then captures",
 		"scope_modules/Conformance": "a module-qualified name (Module1.x) comes back unqualified, which a shadowing local then captures",
 		"scope_shadowing/Conformance": "shadowing locals and parameters are renamed so the module value remains accessible; redundant module qualifiers may be omitted",

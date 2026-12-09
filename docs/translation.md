@@ -40,8 +40,11 @@ installed. Macros that use Office objects still need a host to provide them.
 
 In readable TypeScript output, `TypeOf value Is Object` checks the value instead of
 comparing `TypeName` to a string. It matches class instances, not declared records
-or non-object Variants, and raises error 91 for `Nothing`. Reverse translation
-restores the operator.
+or non-object Variants, and raises error 91 for `Nothing`. For a named type outside
+the project (for example, `Collection`), the emitted call preserves the case-insensitive
+type test and restores `TypeOf` on reversal. A genuine `TypeName(value) = "Collection"`
+keeps its text-comparison semantics instead. Older TypeScript output used the same
+comparison for both forms; regenerate it from VBA to recover that distinction.
 
 VBA `Friend` methods and accessors are ordinary callable TypeScript class members with a reserved
 static `'@vba:friend'` field recording their VBA scope. The field has no decorator or package

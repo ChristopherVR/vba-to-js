@@ -381,3 +381,19 @@ End Sub`;
 	expect(await inWorker(join(dir, 'run.mjs'), data)).toEqual(expected);
 	expect(await inWorker(join(translated, 'run.mjs'), data)).toEqual(expected);
 });
+
+it('keeps named TypeOf distinct from TypeName in dependency-free output', async () => {
+	const source = `Option Explicit
+Option Compare Binary
+Public Sub Main()
+    Dim value As Collection, missing As Object
+    Set value = New Collection
+    ConformanceOutput.Add CStr(TypeName(value) = "COLLECTION")
+    ConformanceOutput.Add CStr(TypeOf value Is cOlLeCtIoN)
+    ConformanceOutput.Add CStr(TypeName(missing) = "Collection")
+    On Error Resume Next
+    ConformanceOutput.Add CStr(TypeOf missing Is Collection)
+    ConformanceOutput.Add CStr(Err.Number)
+End Sub`;
+	await expectStandaloneOutput('translated_typeof_named', source, ['False', 'True', 'False', '91']);
+});
