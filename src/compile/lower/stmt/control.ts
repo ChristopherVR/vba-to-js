@@ -71,7 +71,8 @@ export class ControlLowerer {
 			case 'CaseRange': {
 				const lo = rel('>=', t.from);
 				const hi = rel('<=', t.to);
-				return bin('&&', lo, hi);
+				// A VBA Case range combines both comparisons with eager And (MS-VBAL 5.4.2.10).
+				return bin('!==', bin('&', lo, hi), lit(0));
 			}
 		}
 	}

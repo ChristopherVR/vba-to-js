@@ -60,6 +60,11 @@ export const vbGt = relation(rt.gt);
 /** `a >= b`. */
 export const vbGe = relation(rt.ge);
 
+/** Whether both Case range comparisons passed; the call evaluates both bounds in order. */
+export function caseRangeMatches(lower: boolean, upper: boolean): boolean {
+	return lower && upper;
+}
+
 /** VBA object identity. A ParamArray is also an array, not an object reference. */
 export function vbIs(a: Variant, b: Variant): boolean {
 	if (Array.isArray(a) || Array.isArray(b)) throw new rt.VbaRuntimeError(424);

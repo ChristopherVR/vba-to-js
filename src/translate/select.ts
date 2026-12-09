@@ -1,8 +1,8 @@
 // `Select Case`: a `switch` when every test is a constant value of a Number or String subject
 // (`switch` compares with `===`, which is VBA's `=` for those), else an `if`/`else if` chain on
-// the subject, kept in a const when it is not a plain variable (VBA evaluates it once).
+// the subject, kept in a const for a Case range or an expression (VBA evaluates it once).
 import type { CaseTest, Expression, SelectCaseStatement } from 'vba-interpreter/lang';
-import { binary, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
+import { binary, call, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
 import { endsAbruptly } from './jumps';
@@ -22,7 +22,12 @@ export class Selection {
 		if (this.switchable(s, subject)) return this.asSwitch(s, subject);
 		const pre: Stmt[] = [];
 		let value = subject;
-		if (!isPlain(s.subject)) {
+		// A range needs the saved selector even for a variable: its bounds can call
+		// code, and the reverse translator needs this shape to recover Case alternatives.
+		const hasRange = s.cases.some((clause) =>
+			clause.tests.some((test) => test.kind === 'CaseRange'),
+		);
+		if (hasRange || !isPlain(s.subject)) {
 			const name = this.body.proc.fresh('selected');
 			pre.push({ kind: 'var', keyword: 'const', name, init: subject.expr, at: at(s.subject.span) });
 			value = { ...subject, expr: id(name) };
@@ -63,11 +68,10 @@ export class Selection {
 			case 'CaseIs':
 				return ops.compareCondition(t.operator, subject, this.x.value(t.value));
 			case 'CaseRange':
-				return binary(
-					'&&',
+				return call(this.x.helper('caseRangeMatches'), [
 					ops.compareCondition('>=', subject, this.x.value(t.from)),
 					ops.compareCondition('<=', subject, this.x.value(t.to)),
-				);
+				]);
 		}
 	}
 

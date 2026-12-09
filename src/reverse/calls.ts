@@ -146,6 +146,10 @@ export class CallWriter {
 			return name === 'hookEvents' ? arg(2) : arg(0);
 		}
 		switch (name) {
+			case 'caseRangeMatches':
+				if (args.length !== 2)
+					return this.x.unsupported(e, 'caseRangeMatches needs both range comparisons');
+				return binaryOut('And', arg(0), arg(1));
 			case 'vbTypeOfObject':
 				if (args.length !== 1 && (args.length !== 2 || args[1]?.type !== 'BooleanLiteral'))
 					return this.x.unsupported(e, 'vbTypeOfObject needs a value and an optional record flag');

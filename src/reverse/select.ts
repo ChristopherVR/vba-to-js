@@ -219,9 +219,10 @@ export class SelectWriter {
 			const r = this.tests(test.right, subject);
 			return l && r ? [...l, ...r] : null;
 		}
-		if (test.type === 'LogicalExpression' && test.operator === '&&') {
-			const l = this.comparison(test.left, subject);
-			const r = this.comparison(test.right, subject);
+		const range = this.rangeParts(test);
+		if (range) {
+			const l = this.comparison(range[0], subject);
+			const r = this.comparison(range[1], subject);
 			if (l?.op === '>=' && r?.op === '<=')
 				return [`${this.x.text(l.value)} To ${this.x.text(r.value)}`];
 			return null;
@@ -229,6 +230,26 @@ export class SelectWriter {
 		const c = this.comparison(test, subject);
 		if (!c) return null;
 		return [c.op === '=' ? this.x.text(c.value) : `Is ${c.op} ${this.x.text(c.value)}`];
+	}
+
+	/** Eager bounds in current output; retain recognition of older `&&` output. */
+	private rangeParts(test: B.Expression): [B.Expression, B.Expression] | null {
+		if (test.type === 'LogicalExpression' && test.operator === '&&') return [test.left, test.right];
+		if (
+			test.type !== 'CallExpression' ||
+			this.x.calls.helperName(test.callee) !== 'caseRangeMatches' ||
+			test.arguments.length !== 2
+		)
+			return null;
+		const [lower, upper] = test.arguments;
+		return lower &&
+			upper &&
+			lower.type !== 'SpreadElement' &&
+			upper.type !== 'SpreadElement' &&
+			lower.type !== 'ArgumentPlaceholder' &&
+			upper.type !== 'ArgumentPlaceholder'
+			? [lower, upper]
+			: null;
 	}
 
 	/** `subject op value` (native or a Variant helper such as `vbEq(subject, value)`). */
