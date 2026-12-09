@@ -23,12 +23,14 @@ export interface TExpr {
 	readonly expr: Expr;
 	readonly type: StaticType;
 	readonly cat: Category;
+	readonly typedOperand: boolean;
 }
 
-export const texpr = (expr: Expr, type: StaticType): TExpr => ({
+export const texpr = (expr: Expr, type: StaticType, typedOperand: boolean): TExpr => ({
 	expr,
 	type,
 	cat: categoryOf(type),
+	typedOperand,
 });
 
 export class ExpressionTranslator {
@@ -55,7 +57,7 @@ export class ExpressionTranslator {
 
 	/** The expression as a typed value. */
 	value(e: Expression): TExpr {
-		return texpr(this.translate(e), this.typeOf(e));
+		return texpr(this.translate(e), this.typeOf(e), this.ctx.bound.isTypedOperand(e));
 	}
 
 	/** The expression's TypeScript. */

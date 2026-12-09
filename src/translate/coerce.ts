@@ -115,7 +115,7 @@ export function coerceLet(x: ExpressionTranslator, e: Expression, target: Static
 function readDefaultMember(x: ExpressionTranslator, v: TExpr, type: ObjectType): TExpr {
 	const member = defaultMemberOf(x, type);
 	const read = call(x.helper(LET_VARIANT), member === undefined ? [v.expr] : [v.expr, str(member)]);
-	return { expr: read, type: VARIANT, cat: categoryOf(VARIANT) };
+	return { expr: read, type: VARIANT, cat: categoryOf(VARIANT), typedOperand: false };
 }
 
 /**

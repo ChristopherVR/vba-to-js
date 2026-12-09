@@ -106,7 +106,14 @@ export class OperatorTranslator {
 		const strings = l.cat === 'string' && r.cat === 'string' && !this.x.ctx.compareText;
 		const booleans = l.cat === 'boolean' && r.cat === 'boolean' && (op === '=' || op === '<>');
 		if (numbers || strings || booleans) return binary(RELATIONS[op] as string, l.expr, r.expr);
-		return this.helperCall(op, this.compareArgs(l, r));
+		const args = this.compareArgs(l, r);
+		// The shared binder knows when VBA coerces a String using the other operand's
+		// type. The category may instead have been inferred only to optimize JS.
+		if ((l.typedOperand || r.typedOperand) && canMixString(l, r)) {
+			if (args.length === 2) args.push(this.x.helper('vbBinaryCompare'));
+			args.push(lit('true'));
+		}
+		return this.helperCall(op, args);
 	}
 
 	/** A Case comparison uses the branch truth value, not its nullable Variant result. */
@@ -207,6 +214,14 @@ export class OperatorTranslator {
 			str(e.type.parts.at(-1)?.name ?? e.type.name),
 		);
 	}
+}
+
+/** Can different runtime String/numeric operand types reach the runtime comparison? */
+function canMixString(a: TExpr, b: TExpr): boolean {
+	const mayBeString = ({ cat }: TExpr) => cat === 'string' || cat === 'variant';
+	const mayBeNumeric = ({ cat }: TExpr) =>
+		isNumber(cat) || cat === 'boolean' || cat === 'date' || cat === 'variant';
+	return (mayBeString(a) && mayBeNumeric(b)) || (mayBeString(b) && mayBeNumeric(a));
 }
 
 const nonZeroLiteral = (e: Expression): boolean => e.kind === 'NumberLiteral' && e.value !== 0;

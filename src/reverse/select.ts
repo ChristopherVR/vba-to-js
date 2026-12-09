@@ -251,7 +251,11 @@ export class SelectWriter {
 			e.arguments[0]?.type === 'CallExpression'
 				? e.arguments[0]
 				: e;
-		if (comparison.type === 'CallExpression' && comparison.arguments.length === 2) {
+		if (
+			comparison.type === 'CallExpression' &&
+			comparison.arguments.length >= 2 &&
+			comparison.arguments.length <= 4
+		) {
 			const [subject, value] = comparison.arguments;
 			const helper = this.x.calls.helperName(comparison.callee);
 			const op = helper ? OPERATOR_OF_HELPER[helper] : undefined;

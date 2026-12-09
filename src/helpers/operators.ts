@@ -26,8 +26,8 @@ const arith =
 
 const relation =
 	(op: Relation) =>
-	(a: Variant, b: Variant, compare: rt.CompareMode = 0): Variant =>
-		fromValue(op(toValue(a), toValue(b), compare, false, session()));
+	(a: Variant, b: Variant, compare: rt.CompareMode = 0, typed = false): Variant =>
+		fromValue(op(toValue(a), toValue(b), compare, typed, session()));
 
 /** `a + b`. */
 export const vbAdd = arith(rt.add);

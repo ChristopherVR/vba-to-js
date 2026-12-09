@@ -6,7 +6,7 @@ import { binary, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
 import { endsAbruptly } from './jumps';
-import { texpr, type TExpr } from './expressions';
+import type { TExpr } from './expressions';
 import { isNumber } from './types';
 
 export class Selection {
@@ -24,7 +24,7 @@ export class Selection {
 		if (!isPlain(s.subject)) {
 			const name = this.body.proc.fresh('selected');
 			pre.push({ kind: 'var', keyword: 'const', name, init: subject.expr, at: at(s.subject.span) });
-			value = texpr(id(name), subject.type);
+			value = { ...subject, expr: id(name) };
 		}
 		const clauses = s.cases;
 		const build = (i: number): IfStmt | Stmt[] | undefined => {

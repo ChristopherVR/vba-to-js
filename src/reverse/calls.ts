@@ -136,7 +136,7 @@ export class CallWriter {
 		const op = OPERATOR_OF_HELPER[name];
 		if (op) {
 			if (args.length < 2) return arg(0);
-			// A comparison's third argument is the module's `Option Compare` mode.
+			// Recover operand types and comparison mode from the VBA declarations and module.
 			const operands = COMPARISONS.has(op) ? args.slice(0, 2) : args;
 			return operands.slice(1).reduce((acc, _, i) => binaryOut(op, acc, arg(i + 1)), arg(0));
 		}
