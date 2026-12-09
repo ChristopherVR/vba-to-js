@@ -51,7 +51,13 @@ export class ArgumentTranslator {
 				? this.reference(e)
 				: call(this.x.helper(e.kind === 'Paren' ? 'refCopy' : 'ref'), [this.x.expr(e)]);
 		}
-		const value = this.x.coerced(e, param.type);
+		let value = this.x.coerced(e, param.type);
+		if (param.passing === 'ByVal' && param.type.kind === 'variant') {
+			const source = this.x.typeOf(e);
+			// A ByVal Variant owns its array value. Keep object references and scalars as-is.
+			if (source.kind === 'array' || source.kind === 'variant')
+				value = call(this.x.helper('copyArray'), [value]);
+		}
 		return param.optional && param.type.kind === 'variant'
 			? call(this.x.helper('optionalValue'), [value])
 			: value;
