@@ -213,6 +213,7 @@ describe.skipIf(!corpusAvailable)('standalone output', () => {
 							'args_optional_byref',
 							'args_optional_defaults',
 							'args_paramarray',
+							'op_is_nothing',
 							'op_null_propagation',
 						].includes(c.name) || i % EVERY === 0,
 				);

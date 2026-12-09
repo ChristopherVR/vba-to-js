@@ -140,6 +140,7 @@ export const VARIANT_OPERATORS: Readonly<Record<string, string>> = {
 	Imp: 'Imp',
 	'&': 'Concat',
 	Like: 'Like',
+	Is: 'vbIs',
 	'\\': 'IntDiv',
 	Mod: 'Mod',
 };

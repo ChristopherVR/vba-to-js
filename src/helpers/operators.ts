@@ -60,6 +60,12 @@ export const vbGt = relation(rt.gt);
 /** `a >= b`. */
 export const vbGe = relation(rt.ge);
 
+/** VBA object identity. A ParamArray is also an array, not an object reference. */
+export function vbIs(a: Variant, b: Variant): boolean {
+	if (Array.isArray(a) || Array.isArray(b)) throw new rt.VbaRuntimeError(424);
+	return rt.sameObject(toValue(a), toValue(b));
+}
+
 /** `a And b`: logical for Booleans, bitwise for numbers; both operands are evaluated. */
 export const vbAnd = arith(rt.and);
 /** `a Or b`. */

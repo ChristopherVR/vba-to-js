@@ -33,6 +33,7 @@ import {
 	refItem,
 	vbAdd,
 	vbEq,
+	vbIs,
 	vbTextCompare,
 } from './index';
 
@@ -71,6 +72,18 @@ describe('helpers', () => {
 		expect(nameRest('first', 2)).toBe('Variant()');
 		expect(TypeName(newArray('Long', [0, 1]))).toBe('Long()');
 		expect(TypeName(new Collection())).toBe('Collection');
+	});
+
+	it('compares object identity and raises 424 for non-object values on either side', () => {
+		const a = new Collection();
+		expect(vbIs(a, a)).toBe(true);
+		expect(vbIs(a, new Collection())).toBe(false);
+		expect(vbIs(null, null)).toBe(true);
+		expect(vbIs(a, null)).toBe(false);
+		for (const value of [5, undefined, Null, [], newArray('Long', [0, 1])]) {
+			expect(() => vbIs(value, a)).toThrow(expect.objectContaining({ number: 424 }));
+			expect(() => vbIs(a, value)).toThrow(expect.objectContaining({ number: 424 }));
+		}
 	});
 
 	it('converts as VBA does', () => {

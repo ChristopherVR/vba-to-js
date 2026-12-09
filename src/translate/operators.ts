@@ -88,7 +88,7 @@ export class OperatorTranslator {
 			case '>=':
 				return this.compare(e.operator, l, r);
 			case 'Is':
-				return binary(e.operator === 'Is' ? '===' : '!==', l.expr, r.expr);
+				return this.helperCall('Is', [l.expr, r.expr]);
 			case 'Like':
 				return this.helperCall('Like', this.compareArgs(l, r));
 			case 'And':

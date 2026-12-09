@@ -31,7 +31,7 @@ const STRING_FUNCTIONS = new Set(
 	).split(' '),
 );
 const CONVERSION_RESULT = new Map(Object.entries(CONVERSION_OF_TYPE).map(([t, f]) => [f, t]));
-const COMPARISONS = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like']);
+const COMPARISONS = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
 /** Helpers that stand for their first argument. */
 const TRANSPARENT = new Set(['copy', 'copyArray', 'isTrue', 'each', 'hookEvents', 'setReference']);
 

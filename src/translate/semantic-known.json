@@ -90,7 +90,6 @@
 	"op_eqv_imp": "line 3: Excel \"-7 -5 Byte:249\", translated \"-7 -5 Long:-7\"",
 	"op_intdiv_mod": "numeric Variant subtype: a JavaScript number is a Long or a Double",
 	"op_integer_overflow": "line 1: Excel \"Integer + 1 6 32767\", translated \"Integer + 1 0 32768\"",
-	"op_is_nothing": "line 6: Excel \"Is on a non-object Variant 424\", translated \"Is on a non-object Variant 0\"",
 	"op_math_functions": "line 1: Excel \"3 -4 3 -3 -1 -0\", translated \"3 -4 3 -3 -1 0\"",
 	"op_plus_strings_numbers": "numeric Variant subtype: a JavaScript number is a Long or a Double",
 	"op_power_precedence": "line 2: Excel \"Double:4 Double:9 Double:2 Double:1\", translated \"Long:4 Long:9 Long:2 Long:1\"",
