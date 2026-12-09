@@ -47,19 +47,26 @@ export class ArgumentTranslator {
 	private argument(arg: BoundArgument, param: ParamSymbol): Expr {
 		const e = arg.expression as Expression;
 		if (this.x.ctx.facts.refParams.has(param)) {
-			return arg.passing === 'ref'
-				? this.reference(e)
-				: call(this.x.helper(e.kind === 'Paren' ? 'refCopy' : 'ref'), [this.x.expr(e)]);
+			if (arg.passing === 'ref') return this.reference(e);
+			const expr = this.x.expr(e);
+			const value = this.x.ctx.facts.indexedVariantRefs.has(param)
+				? this.copyVariantArray(e, param, expr)
+				: expr;
+			return call(this.x.helper(e.kind === 'Paren' ? 'refCopy' : 'ref'), [value]);
 		}
-		let value = this.x.coerced(e, param.type);
-		if (param.passing === 'ByVal' && param.type.kind === 'variant') {
-			const source = this.x.typeOf(e);
-			// A ByVal Variant owns its array value. Keep object references and scalars as-is.
-			if (source.kind === 'array' || source.kind === 'variant')
-				value = call(this.x.helper('copyArray'), [value]);
-		}
+		const coerced = this.x.coerced(e, param.type);
+		const value = param.passing === 'ByVal' ? this.copyVariantArray(e, param, coerced) : coerced;
 		return param.optional && param.type.kind === 'variant'
 			? call(this.x.helper('optionalValue'), [value])
+			: value;
+	}
+
+	/** A by-value Variant owns its array value; object references and scalars stay as-is. */
+	private copyVariantArray(e: Expression, param: ParamSymbol, value: Expr): Expr {
+		if (param.type.kind !== 'variant') return value;
+		const source = this.x.typeOf(e);
+		return source.kind === 'array' || source.kind === 'variant'
+			? call(this.x.helper('copyArray'), [value])
 			: value;
 	}
 

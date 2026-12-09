@@ -33,6 +33,8 @@ function writesItself(p: ParamSymbol): boolean {
 
 export class ProgramFacts {
 	readonly refParams = new Set<ParamSymbol>();
+	/** References to Variant storage whose indexed elements are explicitly assigned. */
+	readonly indexedVariantRefs = new Set<ParamSymbol>();
 	readonly cells = new Set<VariableSymbol | ParamSymbol>();
 	readonly sharedWrites = new Set<VariableSymbol>();
 	/** The parameters of each event that are passed as a `Ref`, by index. */
@@ -144,7 +146,10 @@ export class ProgramFacts {
 		forEachStatement(proc.declaration.body, (s: Statement) => {
 			if (s.kind === 'Call') this.site(s, first);
 			if (s.kind === 'RaiseEvent' && !first) this.raise(proc, s);
-			if (s.kind === 'Assignment' && !first) this.assignment(proc, s.target);
+			if (s.kind === 'Assignment') {
+				if (first) this.indexedVariantAssignment(s.target);
+				else this.assignment(proc, s.target);
+			}
 			forEachChild(s, visitExpr as never);
 		});
 	}
@@ -183,6 +188,16 @@ export class ProgramFacts {
 		} else if (b?.kind === 'param' && !this.refParams.has(b.symbol)) {
 			this.cells.add(b.symbol);
 		}
+	}
+
+	/** A Variant's indexed write must keep the distinction between sharing and copying an array. */
+	private indexedVariantAssignment(target: Expression): void {
+		if (target.kind !== 'CallOrIndex' || target.target.kind !== 'Name') return;
+		const b = this.bound.binding(target.target);
+		if (b?.kind !== 'param' || b.symbol.passing !== 'ByRef' || b.symbol.type.kind !== 'variant')
+			return;
+		this.indexedVariantRefs.add(b.symbol);
+		this.refParams.add(b.symbol);
 	}
 
 	private assignment(proc: BoundProcedure, target: Expression): void {
