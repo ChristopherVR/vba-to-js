@@ -9,7 +9,7 @@ import type {
 } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import { VARIANT_OPERATORS } from '../bridge/names';
-import { binary, call, id, str, type Expr } from '../ts/ast';
+import { binary, call, id, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { isNumber } from './types';
 
@@ -189,6 +189,11 @@ export class OperatorTranslator {
 	/** `TypeOf x Is T`: `instanceof` for a class of the project, `TypeName` for a host type. */
 	typeOf(e: TypeOfExpression): Expr {
 		const v = this.x.expr(e.expression);
+		if (e.type.name.toLowerCase() === 'object') {
+			// Translated user-defined records are plain objects, not VBA class instances.
+			const args = this.x.typeOf(e.expression).kind === 'udt' ? [v, lit('true')] : [v];
+			return call(this.x.helper('vbTypeOfObject'), args);
+		}
 		const target = this.x.ctx.bound.module(e.type.name);
 		if (target && target.kind === 'class') {
 			const cls = this.x.ctx.isOther(target.name)

@@ -38,6 +38,11 @@ a package dependency when printing to stdout; use `--import-helpers` only if tha
 intentional. Neither the generated helper files nor compiled `program.js` need the converter
 installed. Macros that use Office objects still need a host to provide them.
 
+In readable TypeScript output, `TypeOf value Is Object` checks the value instead of
+comparing `TypeName` to a string. It matches class instances, not declared records
+or non-object Variants, and raises error 91 for `Nothing`. Reverse translation
+restores the operator.
+
 VBA `Friend` methods and accessors are ordinary callable TypeScript class members with a reserved
 static `'@vba:friend'` field recording their VBA scope. The field has no decorator or package
 dependency and survives stripping comments. Reverse translation also accepts older files with

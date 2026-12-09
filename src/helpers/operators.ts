@@ -66,6 +66,15 @@ export function vbIs(a: Variant, b: Variant): boolean {
 	return rt.sameObject(toValue(a), toValue(b));
 }
 
+/** `TypeOf value Is Object` as in MS-VBAL 5.6.7, not a `TypeName` equality. */
+export function vbTypeOfObject(value: unknown, isRecord = false): boolean {
+	// A translated record and a ParamArray are JavaScript objects but not VBA instances.
+	if (isRecord || Array.isArray(value)) return false;
+	const boxed = toValue(value);
+	// Non-object Variants do not match. For an unassigned object, typeIs raises 91.
+	return boxed.vt === 9 && rt.typeIs(boxed, 'Object');
+}
+
 /** `a And b`: logical for Booleans, bitwise for numbers; both operands are evaluated. */
 export const vbAnd = arith(rt.and);
 /** `a Or b`. */

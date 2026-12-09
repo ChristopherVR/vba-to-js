@@ -253,6 +253,52 @@ describe.skipIf(!corpusAvailable)('standalone output', () => {
 	);
 });
 
+it('matches Excel TypeOf Object outcomes in standalone translated output', async () => {
+	const source = `Option Explicit
+Private Type Sample
+    Count As Long
+End Type
+Public Sub Main()
+    Dim live As Collection, absent As Object, value As Variant
+    Dim result As Boolean, sampleValue As Sample
+    Set live = New Collection
+    Set value = live
+    ConformanceOutput.Add CStr(TypeOf live Is Object)
+    ConformanceOutput.Add CStr(TypeOf value Is oBjEcT)
+    ConformanceOutput.Add CStr(TypeName(live) = "Object")
+    ConformanceOutput.Add CStr(TypeOf sampleValue Is Object)
+    On Error Resume Next
+    result = TypeOf absent Is Object
+    ConformanceOutput.Add CStr(Err.Number)
+    Err.Clear
+    value = 42
+    ConformanceOutput.Add CStr(TypeOf value Is Object)
+    value = Empty
+    ConformanceOutput.Add CStr(TypeOf value Is Object)
+    value = Null
+    ConformanceOutput.Add CStr(TypeOf value Is Object)
+    value = VBA.Array(1)
+    ConformanceOutput.Add CStr(TypeOf value Is Object)
+    ConformanceOutput.Add CStr(Err.Number)
+End Sub`;
+	const c: CorpusCase = {
+		name: 'type-of-object-local',
+		modules: [{ kind: 'standard', name: 'Conformance', source }],
+		isFunction: false,
+		expected: undefined,
+	};
+	const translated = await writeTranslated(c);
+	for (const file of readdirSync(translated))
+		if (file !== 'run.mjs')
+			expect(readFileSync(join(translated, file), 'utf8')).not.toMatch(FOREIGN_IMPORT);
+	expect(await inWorker(join(translated, 'run.mjs'), { isFunction: false })).toEqual({
+		output: ['True', 'True', 'False', 'False', '91', 'False', 'False', 'False', 'False', '0'],
+		result: null,
+		error: null,
+		ended: false,
+	});
+});
+
 it('runs Optional Variant defaults and ParamArray holes without installed packages', async () => {
 	const source = `Option Explicit
 Private Function WithDefault(Optional ByVal v As Variant = 7) As String

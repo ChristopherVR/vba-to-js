@@ -146,6 +146,10 @@ export class CallWriter {
 			return name === 'hookEvents' ? arg(2) : arg(0);
 		}
 		switch (name) {
+			case 'vbTypeOfObject':
+				if (args.length !== 1 && (args.length !== 2 || args[1]?.type !== 'BooleanLiteral'))
+					return this.x.unsupported(e, 'vbTypeOfObject needs a value and an optional record flag');
+				return { text: `TypeOf ${wrap(arg(0), PREC.compare + 1)} Is Object`, prec: PREC.compare };
 			case 'vbCall':
 				return this.lateBoundCall(e);
 			case 'vbMember':
@@ -265,7 +269,7 @@ export class CallWriter {
 		if (helper) {
 			const op = OPERATOR_OF_HELPER[helper];
 			if (op === '&') return typeNamed('String');
-			if (op && COMPARISONS.has(op)) return typeNamed('Boolean');
+			if (helper === 'vbTypeOfObject' || (op && COMPARISONS.has(op))) return typeNamed('Boolean');
 			if (isImplicitConversion(helper)) return typeNamed(helper.slice(2));
 			const converted = CONVERSION_RESULT.get(helper);
 			if (converted) return typeNamed(converted);
