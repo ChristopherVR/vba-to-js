@@ -20,6 +20,13 @@ Public Function Classify(ByVal subject As Variant) As String
 End Function
 Public Function Equality(ByVal left As Variant, ByVal right As Variant) As Variant
     Equality = left = right
+End Function
+Public Function Matches(ByVal subject As Variant, ByVal pattern As Variant) As Variant
+    If subject Like pattern Then
+        Matches = True
+        Exit Function
+    End If
+    Matches = subject Like pattern
 End Function`;
 	const translated = translateModules([{ name: 'Compare', kind: 'standard', source }]);
 	expect(translated.diagnostics).toEqual([]);
@@ -28,6 +35,7 @@ End Function`;
 	expect(file.code).toContain('isTrue(vbEq(subject, 1))');
 	expect(file.code).toContain('isTrue(vbGe(selected, 4))');
 	expect(file.code).not.toContain('isTrue(vbEq(left, right))');
+	expect(file.code).toContain('isTrue(Like(subject, pattern))');
 
 	const reversed = reverseModules([{ fileName: file.fileName, source: file.code }]);
 	expect(reversed.diagnostics).toEqual([]);
@@ -37,4 +45,6 @@ End Function`;
 	expect(vba).toContain('Case 2, 4 To 6');
 	expect(vba).toContain('Case Is > 10');
 	expect(vba).toContain('Equality = left = right');
+	expect(vba).toContain('If subject Like pattern Then');
+	expect(vba).toContain('Matches = subject Like pattern');
 });

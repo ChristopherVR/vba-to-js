@@ -154,6 +154,50 @@ describe('the tree-shakers', () => {
 	});
 });
 
+it('returns Null for a missing Like operand in dependency-free output', async () => {
+	const source = `Option Explicit
+Option Compare Text
+Public Sub Main()
+    Dim missing As Variant
+    missing = Null
+    ConformanceOutput.Add TypeName(missing Like "*")
+    ConformanceOutput.Add TypeName("abc" Like missing)
+    If missing Like "*" Then
+        ConformanceOutput.Add "True branch"
+    Else
+        ConformanceOutput.Add "False branch"
+    End If
+    ConformanceOutput.Add CStr("abc" Like "A*")
+    ConformanceOutput.Add CStr("abc" Like "Z*")
+End Sub`;
+	const c: CorpusCase = {
+		name: 'like-null-local',
+		modules: [{ kind: 'standard', name: 'Conformance', source }],
+		isFunction: false,
+		expected: undefined,
+	};
+	const expected: CorpusExpected = {
+		output: ['Null', 'Null', 'False branch', 'True', 'False'],
+		result: null,
+		error: null,
+		ended: false,
+	};
+	const data = { isFunction: false };
+	const translated = await writeTranslated(c);
+	for (const file of readdirSync(translated))
+		if (file !== 'run.mjs')
+			expect(readFileSync(join(translated, file), 'utf8')).not.toMatch(FOREIGN_IMPORT);
+
+	const compiled = await compileToModule({ modules: c.modules, globals: ['ConformanceOutput'] });
+	expect(compiled.code).not.toMatch(FOREIGN_IMPORT);
+	const dir = join(root, c.name, 'compiled');
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(join(dir, 'program.js'), compiled.code);
+	writeFileSync(join(dir, 'run.mjs'), COMPILED_WORKER);
+	expect(await inWorker(join(dir, 'run.mjs'), data)).toEqual(expected);
+	expect(await inWorker(join(translated, 'run.mjs'), data)).toEqual(expected);
+});
+
 describe.skipIf(!corpusAvailable)('standalone output', () => {
 	it(
 		'translated and compiled programs run in a Worker with nothing installed',

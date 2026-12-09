@@ -80,9 +80,9 @@ export function Concat(...parts: Variant[]): Variant {
 	return fromValue(acc);
 }
 
-/** `s Like pattern`; pass `vbTextCompare` for an Option Compare Text module. */
-export const Like = (s: Variant, pattern: Variant, compare: rt.CompareMode = 0): boolean =>
-	rt.cond(rt.like(toValue(s), toValue(pattern), compare, session()), session());
+/** `s Like pattern`; Null propagates. Pass `vbTextCompare` for Option Compare Text. */
+export const Like = (s: Variant, pattern: Variant, compare: rt.CompareMode = 0): Variant =>
+	fromValue(rt.like(toValue(s), toValue(pattern), compare, session()));
 
 /** A Variant as a condition (`If v Then`): Null is False, a String converts, error 13 otherwise. */
 export const isTrue = (v: Variant): boolean => rt.cond(toValue(v), session());
