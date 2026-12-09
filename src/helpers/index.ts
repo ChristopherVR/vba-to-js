@@ -39,6 +39,7 @@ export {
 	LBound,
 	ReDim,
 	ReDimPreserve,
+	ReDimPreserveVariant,
 	UBound,
 	copy,
 	copyArray,

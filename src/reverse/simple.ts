@@ -103,6 +103,7 @@ export class SimpleWriter {
 		switch (helper) {
 			case 'ReDim':
 			case 'ReDimPreserve':
+			case 'ReDimPreserveVariant':
 				return [
 					`ReDim ${helper === 'ReDim' ? '' : 'Preserve '}${this.x.text(args[0] as B.Expression)}(${boundsText(this.x, args.slice(1))})`,
 				];

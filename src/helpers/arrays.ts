@@ -65,6 +65,11 @@ export function ReDimPreserve(array: Variant[], ...bounds: ArrayBound[]): void {
 	storeOf(array).redim(toBounds(bounds), true);
 }
 
+/** Excel allows a Variant-held array's last lower bound to move; storage order is retained. */
+export function ReDimPreserveVariant(array: Variant, ...bounds: ArrayBound[]): void {
+	storeOf(array).redim(toBounds(bounds), true, true);
+}
+
 /** `Erase a`: a dynamic array is deallocated, a fixed one reset to its initial values. */
 export function Erase(array: Variant[]): void {
 	storeOf(array).erase();

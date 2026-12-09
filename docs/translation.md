@@ -94,6 +94,8 @@ These rules also apply to `Select Case` comparisons. A `Case lower To upper` alw
 comparisons in order; later alternatives are still skipped once a case matches.
 
 Unqualified `Array()` uses the module's `Option Base`, while `VBA.Array()` always starts at zero.
+`ReDim Preserve` keeps values in storage order. A Variant-held array can also change the
+last dimension's lower bound as in Excel; a declared array, including `Variant()`, cannot.
 
 ## Procedures and classes
 

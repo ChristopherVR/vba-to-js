@@ -147,13 +147,11 @@ export class AssignTranslator {
 			const t = this.x.typeOf(c.target);
 			const target = this.x.expr(c.target);
 			const dims = this.x.bounds(c.bounds);
-			if (t.kind === 'array') {
-				return stmt(
-					call(this.x.helper(s.preserve ? 'ReDimPreserve' : 'ReDim'), [target, ...dims]),
-					c,
-				);
+			if (s.preserve) {
+				const helper = t.kind === 'variant' ? 'ReDimPreserveVariant' : 'ReDimPreserve';
+				return stmt(call(this.x.helper(helper), [target, ...dims]), c);
 			}
-			if (s.preserve) return stmt(call(this.x.helper('ReDimPreserve'), [target, ...dims]), c);
+			if (t.kind === 'array') return stmt(call(this.x.helper('ReDim'), [target, ...dims]), c);
 			const element = c.asClause ? str(c.asClause.type.name) : str('Variant');
 			return stmt(assign(target, call(this.x.helper('redimmed'), [element, ...dims])), c);
 		});
