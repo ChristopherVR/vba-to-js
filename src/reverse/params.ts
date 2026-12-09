@@ -26,9 +26,23 @@ export function annotated(
 
 export const arraySuffix = (t: VbaType): string => (t.array ? '()' : '');
 
+/** The translator keeps an omitted Variant distinct from explicitly supplied Empty. */
+function missingInitializer(node: B.Node | undefined, ctx: ModuleContext): boolean {
+	if (node?.type === 'Identifier') return ctx.helpers.get(node.name) === 'Missing';
+	return (
+		node?.type === 'CallExpression' &&
+		node.callee.type === 'Identifier' &&
+		ctx.helpers.get(node.callee.name) === 'ref' &&
+		node.arguments.length === 1 &&
+		node.arguments[0]?.type === 'Identifier' &&
+		ctx.helpers.get(node.arguments[0].name) === 'Missing'
+	);
+}
+
 export class ParameterWriter {
 	/** Statements the body starts with (defaults of missing arguments, unpacked parameters). */
 	readonly setup: ((st: StatementWriter) => void)[] = [];
+	private readonly unwrapped = new Set<string>();
 
 	constructor(
 		private readonly ctx: ModuleContext,
@@ -54,7 +68,10 @@ export class ParameterWriter {
 				return this.missingDefault(left, right, t);
 			}
 			// A default that is the type's own initial value is VBA's default anyway.
-			if (!isDefault(right, t, this.st.x)) def = ` = ${this.st.x.text(right)}`;
+			const missing = missingInitializer(right, this.ctx);
+			if (!this.ctx.handwritten && left.type === 'Identifier' && t.name === 'Variant' && !t.ref)
+				this.unwrapped.add(left.name);
+			if (!missing && !isDefault(right, t, this.st.x)) def = ` = ${this.st.x.text(right)}`;
 			node = left;
 		}
 		if (node.type === 'RestElement') {
@@ -95,6 +112,31 @@ export class ParameterWriter {
 			t.array || (this.ctx.program.records.has(named) && !this.ctx.program.enums.has(named));
 		const passing = byRefOnly ? '' : t.ref || t.list ? 'ByRef ' : 'ByVal ';
 		return `${optional ? 'Optional ' : ''}${passing}${name}${arraySuffix(t)} As ${t.name}${def}`;
+	}
+
+	/** Drop only the translator's leading normalization of a matching parameter. */
+	dropOptionalSetup(body: B.Statement[]): B.Statement[] {
+		if (this.ctx.handwritten) return body;
+		let first = 0;
+		for (const stmt of body) {
+			if (stmt.type !== 'ExpressionStatement') break;
+			const e = stmt.expression;
+			if (e.type !== 'AssignmentExpression' || e.operator !== '=' || e.left.type !== 'Identifier')
+				break;
+			const right = e.right;
+			if (
+				right.type !== 'CallExpression' ||
+				right.callee.type !== 'Identifier' ||
+				this.ctx.helpers.get(right.callee.name) !== 'unwrapOptionalValue' ||
+				right.arguments.length !== 1 ||
+				right.arguments[0]?.type !== 'Identifier' ||
+				right.arguments[0].name !== e.left.name ||
+				!this.unwrapped.delete(e.left.name)
+			)
+				break;
+			first++;
+		}
+		return body.slice(first);
 	}
 
 	/** `b = a * 2`: `Optional ByVal b As Variant`, and `If IsMissing(b) Then b = a * 2` first. */

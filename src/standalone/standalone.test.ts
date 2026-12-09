@@ -208,7 +208,13 @@ describe.skipIf(!corpusAvailable)('standalone output', () => {
 				.loadConformanceCases()
 				.filter((c) => c.expected && !(c.name in known))
 				.filter(
-					(c, i) => ['args_paramarray', 'op_null_propagation'].includes(c.name) || i % EVERY === 0,
+					(c, i) =>
+						[
+							'args_optional_byref',
+							'args_optional_defaults',
+							'args_paramarray',
+							'op_null_propagation',
+						].includes(c.name) || i % EVERY === 0,
 				);
 			const failures: string[] = [];
 			for (const c of cases) {
@@ -244,4 +250,47 @@ describe.skipIf(!corpusAvailable)('standalone output', () => {
 			expect(failures).toEqual([]);
 		},
 	);
+});
+
+it('runs Optional Variant defaults and ParamArray holes without installed packages', async () => {
+	const source = `Option Explicit
+Private Function WithDefault(Optional ByVal v As Variant = 7) As String
+    WithDefault = CStr(IsMissing(v)) & "|" & CStr(IsEmpty(v)) & "|" & CStr(v)
+End Function
+Private Function Presence(ParamArray v() As Variant) As String
+    Presence = CStr(IsMissing(v(0))) & "|" & CStr(IsEmpty(v(1))) & "|" & CStr(IsMissing(v(1)))
+End Function
+Public Sub Main()
+    Dim v As Variant
+    ConformanceOutput.Add WithDefault()
+    ConformanceOutput.Add WithDefault(v)
+    ConformanceOutput.Add WithDefault(Empty)
+    ConformanceOutput.Add Presence(, Empty)
+End Sub`;
+	const c: CorpusCase = {
+		name: 'optional-variant-local',
+		modules: [{ kind: 'standard', name: 'Conformance', source }],
+		isFunction: false,
+		expected: undefined,
+	};
+	const expected: CorpusExpected = {
+		output: ['False|False|7', 'False|True|', 'False|True|', 'True|True|False'],
+		result: null,
+		error: null,
+		ended: false,
+	};
+	const data = { isFunction: false };
+	const translated = await writeTranslated(c);
+	for (const file of readdirSync(translated))
+		if (file !== 'run.mjs')
+			expect(readFileSync(join(translated, file), 'utf8')).not.toMatch(FOREIGN_IMPORT);
+
+	const compiled = await compileToModule({ modules: c.modules, globals: ['ConformanceOutput'] });
+	expect(compiled.code).not.toMatch(FOREIGN_IMPORT);
+	const dir = join(root, c.name, 'compiled');
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(join(dir, 'program.js'), compiled.code);
+	writeFileSync(join(dir, 'run.mjs'), COMPILED_WORKER);
+	expect(await inWorker(join(dir, 'run.mjs'), data)).toEqual(expected);
+	expect(await inWorker(join(translated, 'run.mjs'), data)).toEqual(expected);
 });

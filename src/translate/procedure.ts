@@ -5,7 +5,7 @@
 import type { Statement } from 'vba-interpreter/lang';
 import type { BoundProcedure, ParamSymbol, VariableSymbol } from 'vba-interpreter/semantic';
 import { PRAGMA } from '../bridge/names';
-import { id, type Expr, type Param, type Stmt } from '../ts/ast';
+import { assign, call, exprStmt, id, type Expr, type Param, type Stmt } from '../ts/ast';
 import { BodyTranslator } from './body';
 import { at, ProcedureContext, type ModuleContext } from './context';
 import { alwaysReturns, DirectReturns } from './direct';
@@ -65,6 +65,12 @@ export class ProcedureTranslator {
 			text: ` ${PRAGMA} ${this.x.sourceText(a).trim()}`,
 			at: at(a.span),
 		}));
+		for (const p of bp.params) {
+			if (p.optional && p.type.kind === 'variant' && !this.ctx.facts.refParams.has(p)) {
+				const target = id(this.ctx.valueName(p.name));
+				out.push(exprStmt(assign(target, call(this.x.helper('unwrapOptionalValue'), [target]))));
+			}
+		}
 		if (this.proc.resultName && bp.result) {
 			out.push(declareVariable(this.x, bp.result, this.proc.resultName));
 		}
@@ -105,11 +111,12 @@ export class ProcedureTranslator {
 		if (this.ctx.facts.refParams.has(p)) {
 			const type = `${this.ctx.imports.type('Ref')}<${base}>`;
 			if (!p.optional) return { name, type };
-			// An omitted Optional ByRef parameter is a cell of its own, holding the default (or
-			// nothing: IsMissing is true until the procedure assigns it).
+			// An omitted Optional ByRef parameter has its own cell.
 			const value = p.defaultValue
 				? this.x.coerced(p.defaultValue, p.type)
-				: (this.ctx.types.initial(p.type, null, false) ?? id('undefined'));
+				: p.type.kind === 'variant'
+					? this.x.helper('Missing')
+					: (this.ctx.types.initial(p.type, null, false) ?? id('undefined'));
 			const cell: Expr = {
 				kind: 'call',
 				callee: this.x.helper('ref'),
@@ -120,7 +127,7 @@ export class ProcedureTranslator {
 		}
 		if (!p.optional) return { name, type: base };
 		if (p.defaultValue) return { name, type: base, init: this.x.coerced(p.defaultValue, p.type) };
-		if (p.type.kind === 'variant') return { name, type: base, optional: true };
+		if (p.type.kind === 'variant') return { name, type: base, init: this.x.helper('Missing') };
 		const init = this.ctx.types.initial(p.type, null, false);
 		return init ? { name, type: base, init } : { name, type: base, optional: true };
 	}

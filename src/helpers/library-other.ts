@@ -2,10 +2,11 @@
 // names, each the runtime's implementation through `lib` (`library-adapter.ts`). `Date`, a
 // JavaScript global, is `CurrentDate`; `Error` is `ErrorText`. The file functions work over the
 // platform given to `configureHelpers` (error 445 without one).
+import { MISSING_CODE } from 'vba-interpreter/runtime';
 import { isVbArray } from './array-store';
 import { lib } from './library-adapter';
 import type { Double, Integer, Long, Single } from './types';
-import type { VbDate, Variant } from './values';
+import { VbErrorValue, type VbDate, type Variant } from './values';
 
 type V = Variant;
 /** A library function of one Variant argument. */
@@ -66,7 +67,7 @@ export const QBColor = lib<(color: V) => Long>('QBColor');
 export const RGB = lib<(red: V, green: V, blue: V) => Long>('RGB');
 
 /** `IsMissing(x)`: an Optional parameter without a default that the caller left out. */
-export const IsMissing = (v: V): boolean => v === undefined;
+export const IsMissing = (v: V): boolean => v instanceof VbErrorValue && v.code === MISSING_CODE;
 
 export const Choose = lib<(index: V, ...choices: V[]) => V>('Choose');
 export const Switch = lib<(...pairs: V[]) => V>('Switch');

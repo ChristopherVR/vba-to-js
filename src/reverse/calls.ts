@@ -77,6 +77,7 @@ export class CallWriter {
 		}
 		const texts = list.flatMap((a, i) => {
 			if (a.type === 'Identifier' && a.name === 'undefined') return [required[i] ? 'Empty' : ''];
+			if (a.type === 'Identifier' && this.ctx.helpers.get(a.name) === 'Missing') return [''];
 			if (a.type === 'SpreadElement') return this.x.sub.spread.argument(a);
 			return [this.x.text(a as B.Expression)];
 		});

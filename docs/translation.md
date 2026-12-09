@@ -87,7 +87,9 @@ Unqualified `Array()` uses the module's `Option Base`, while `VBA.Array()` alway
 ## Procedures and classes
 
 - `Sub` and `Function` are functions with typed parameters; `Public` members are exported.
-  `Optional` parameters take their default (`by: Long = 1`); `ParamArray` is a rest parameter.
+  `Optional` parameters take their default (`by: Long = 1`); an omitted Variant without a default
+  stays distinct from a supplied `Empty`, including when it is passed on. `ParamArray` is a rest
+  parameter; an omitted slot stays distinct from an `Empty` element.
   An explicitly parenthesized ByRef argument uses a temporary copy and keeps its parentheses
   when translated back to VBA.
   A function's result is `result` (returned at the end), or a direct `return` when the body
@@ -139,7 +141,6 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   `NewEnum` enumerators of user classes.
 - **`Resume` to the failing statement**, `Erl`, and `Resume Next` into a caller's statement.
 - **Integer overflow** without `overflowChecks`.
-- **Empty and Missing** are both `undefined`, so `IsMissing` of a passed Empty Variant is True.
 - **File statements** (`Open`, `Print #`, `Input #`, `Get`, ...) need the program's file table
   and may wait on the file system, so they raise error 445; a compiled program runs them over a
   platform. The file functions (`Dir`, `Kill`, `FileLen`, ...) translate, over the platform given

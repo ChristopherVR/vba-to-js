@@ -50,7 +50,7 @@ export class ProcedureWriter {
 			node.body.type === 'BlockStatement' ? (node.body.loc?.start.line ?? 0) : 0,
 		);
 
-		let body = bodyOf(node);
+		let body = params.dropOptionalSetup(bodyOf(node));
 		const nested = body.filter(
 			(s): s is B.FunctionDeclaration => s.type === 'FunctionDeclaration' && isGoSubTarget(s, body),
 		);

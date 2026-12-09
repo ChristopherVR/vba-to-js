@@ -40,7 +40,7 @@ export class ArgumentTranslator {
 			if (!arg || !arg.expression || !param) return UNDEFINED;
 			return this.argument(arg, param);
 		});
-		const rest = site.rest.map((e) => (e ? this.x.expr(e) : UNDEFINED));
+		const rest = site.rest.map((e) => (e ? this.x.expr(e) : this.x.helper('Missing')));
 		return trim([...out, ...rest]);
 	}
 
@@ -51,7 +51,10 @@ export class ArgumentTranslator {
 				? this.reference(e)
 				: call(this.x.helper(e.kind === 'Paren' ? 'refCopy' : 'ref'), [this.x.expr(e)]);
 		}
-		return this.x.coerced(e, param.type);
+		const value = this.x.coerced(e, param.type);
+		return param.optional && param.type.kind === 'variant'
+			? call(this.x.helper('optionalValue'), [value])
+			: value;
 	}
 
 	/** A `Ref` to the variable, element or field `e` names. */

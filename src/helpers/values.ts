@@ -3,6 +3,7 @@
 // `Null` marker, `VbDate`, arrays from `newArray`, objects); a helper that calls the runtime
 // converts its arguments with `toValue` and its result with `fromValue`.
 import {
+	MISSING_CODE,
 	NULL,
 	NOTHING,
 	curToNumber,
@@ -71,6 +72,19 @@ export class VbErrorValue {
 		return `Error ${this.code}`;
 	}
 }
+
+/** The default of an omitted Optional Variant with no explicit default. */
+export const Missing = Object.freeze(new VbErrorValue(MISSING_CODE));
+
+const passedEmpty = Symbol('VBA supplied Empty');
+
+/** Keep an explicitly passed Empty from taking a JavaScript default parameter. */
+export const optionalValue = (value: Variant): Variant =>
+	value === undefined ? passedEmpty : value;
+
+/** Restore the ordinary representation of Empty after parameter defaults have run. */
+export const unwrapOptionalValue = (value: Variant): Variant =>
+	value === passedEmpty ? undefined : value;
 
 /** A native object (a translated class, a host object) as the runtime sees it. */
 class NativeObject implements VbaObject {

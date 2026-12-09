@@ -113,7 +113,9 @@ export const LET_VARIANT = implicitConversion('Variant');
 
 /** Whether a helpers name is an implicit conversion (`asLong`), which the way back drops. */
 export const isImplicitConversion = (name: string): boolean =>
-	name === LET_VARIANT || (/^as[A-Z]/.test(name) && name.slice(2) in CONVERSION_OF_TYPE);
+	name === LET_VARIANT ||
+	name === 'optionalValue' ||
+	(/^as[A-Z]/.test(name) && name.slice(2) in CONVERSION_OF_TYPE);
 
 /**
  * VBA operators with Variant semantics (type of the result from the operands, Null propagation,

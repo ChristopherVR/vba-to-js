@@ -17,6 +17,7 @@ export * from './types';
 export type { VbaTypeName } from '../bridge/types';
 export {
 	Empty,
+	Missing,
 	Nothing,
 	Null,
 	VbDate,
@@ -24,7 +25,9 @@ export {
 	VbNull,
 	ZeroDate,
 	fromValue,
+	optionalValue,
 	toValue,
+	unwrapOptionalValue,
 	type Variant,
 	type VbObject,
 } from './values';
