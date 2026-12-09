@@ -84,9 +84,21 @@ describe('helpers', () => {
 		expect(IntDiv(7, 2)).toBe(3);
 		expect(vbAdd('1', 2)).toBe(3);
 		expect(vbEq('a', 'A', vbTextCompare)).toBe(true);
-		expect(vbEq(Null, 1)).toBe(false);
+		expect(vbEq(1, 2)).toBe(false);
 		expect(Concat('a', 1, true)).toBe('a1True');
 		expect(String(dateLit(2003, 1, 2))).toBe('1/2/2003');
+	});
+
+	it('preserves Null in all relational results but never treats it as a true condition', () => {
+		const { vbEq, vbNe, vbLt, vbLe, vbGt, vbGe, isTrue } = helpers;
+		for (const compare of [vbEq, vbNe, vbLt, vbLe, vbGt, vbGe]) {
+			expect(compare(Null, 1)).toBe(Null);
+			expect(compare(1, Null)).toBe(Null);
+			expect(isTrue(compare(Null, Null))).toBe(false);
+		}
+		expect(vbLt(1, 2)).toBe(true);
+		expect(vbLt(2, 1)).toBe(false);
+		expect(isTrue(vbEq(1, 1))).toBe(true);
 	});
 
 	it('keeps VBA array bounds and resizes in place', () => {

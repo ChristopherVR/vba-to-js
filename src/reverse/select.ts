@@ -244,15 +244,19 @@ export class SelectWriter {
 		if (e.type === 'BinaryExpression' && JS_COMPARE[e.operator] && e.left.type !== 'PrivateName') {
 			return { subject: e.left, op: JS_COMPARE[e.operator] as string, value: e.right };
 		}
-		if (e.type === 'CallExpression' && e.arguments.length === 2) {
-			const helper = this.x.calls.helperName(e.callee);
+		const comparison =
+			e.type === 'CallExpression' &&
+			this.x.calls.helperName(e.callee) === 'isTrue' &&
+			e.arguments.length === 1 &&
+			e.arguments[0]?.type === 'CallExpression'
+				? e.arguments[0]
+				: e;
+		if (comparison.type === 'CallExpression' && comparison.arguments.length === 2) {
+			const [subject, value] = comparison.arguments;
+			const helper = this.x.calls.helperName(comparison.callee);
 			const op = helper ? OPERATOR_OF_HELPER[helper] : undefined;
 			if (op && ['=', '<>', '<', '<=', '>', '>='].includes(op)) {
-				return {
-					subject: e.arguments[0] as B.Expression,
-					op,
-					value: e.arguments[1] as B.Expression,
-				};
+				return { subject: subject as B.Expression, op, value: value as B.Expression };
 			}
 		}
 		return null;

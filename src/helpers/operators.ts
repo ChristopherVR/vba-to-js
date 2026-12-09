@@ -4,8 +4,7 @@
 // Boolean type use the native JavaScript operator instead, so most translated code never calls
 // these.
 //
-// Comparisons return a boolean: a Null operand gives false (VBA gives Null, which a condition
-// reads as False; see docs/translation.md).
+// Comparisons preserve Null as a value; only a condition reads Null as False.
 import * as rt from 'vba-interpreter/runtime';
 import type { Value } from 'vba-interpreter/runtime';
 import { session } from './session';
@@ -27,10 +26,8 @@ const arith =
 
 const relation =
 	(op: Relation) =>
-	(a: Variant, b: Variant, compare: rt.CompareMode = 0): boolean => {
-		const r = op(toValue(a), toValue(b), compare, false, session());
-		return r.vt === 11 && r.v;
-	};
+	(a: Variant, b: Variant, compare: rt.CompareMode = 0): Variant =>
+		fromValue(op(toValue(a), toValue(b), compare, false, session()));
 
 /** `a + b`. */
 export const vbAdd = arith(rt.add);

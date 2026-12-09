@@ -58,14 +58,14 @@ export class Selection {
 		const ops = this.x.ops;
 		switch (t.kind) {
 			case 'CaseValue':
-				return ops.compare('=', subject, this.x.value(t.value));
+				return ops.compareCondition('=', subject, this.x.value(t.value));
 			case 'CaseIs':
-				return ops.compare(t.operator, subject, this.x.value(t.value));
+				return ops.compareCondition(t.operator, subject, this.x.value(t.value));
 			case 'CaseRange':
 				return binary(
 					'&&',
-					ops.compare('>=', subject, this.x.value(t.from)),
-					ops.compare('<=', subject, this.x.value(t.to)),
+					ops.compareCondition('>=', subject, this.x.value(t.from)),
+					ops.compareCondition('<=', subject, this.x.value(t.to)),
 				);
 		}
 	}

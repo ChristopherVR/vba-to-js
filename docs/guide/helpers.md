@@ -36,6 +36,10 @@ Both have the same names and behaviour. The example below uses the package.
 | Constants           | `vbCrLf`, `vbTab`, `vbYesNo` and VBA's other built-in constants                                                                     |
 | Option Compare Text | `Text`: the string functions and comparisons with VBA's text comparison                                                             |
 
+Relational helpers such as `vbEq` and `vbLt` return `Null` if either operand is `Null`, not
+`false`. Use `isTrue(result)` for a branch check so that it treats `Null` as false, as VBA does.
+The translator adds that check where it generates a branch from a nullable comparison.
+
 The [API reference](/api/helpers/) lists every helper with its signature.
 
 ## Configuring them

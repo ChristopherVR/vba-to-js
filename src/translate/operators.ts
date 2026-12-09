@@ -109,6 +109,12 @@ export class OperatorTranslator {
 		return this.helperCall(op, this.compareArgs(l, r));
 	}
 
+	/** A Case comparison uses the branch truth value, not its nullable Variant result. */
+	compareCondition(op: string, l: TExpr, r: TExpr): Expr {
+		const result = this.compare(op, l, r);
+		return result.kind === 'binary' ? result : call(this.x.helper('isTrue'), [result]);
+	}
+
 	private logical(e: BinaryExpression, l: TExpr, r: TExpr): Expr {
 		if (l.cat === 'boolean' && r.cat === 'boolean') {
 			if (e.operator === 'Xor') return binary('!==', l.expr, r.expr);

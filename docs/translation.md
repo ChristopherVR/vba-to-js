@@ -138,7 +138,7 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Default members with arguments**, predeclared class instances (`VB_PredeclaredId`) and
   `NewEnum` enumerators of user classes.
 - **`Resume` to the failing statement**, `Erl`, and `Resume Next` into a caller's statement.
-- **Integer overflow** without `overflowChecks`; Null propagating through `And` and `Or`.
+- **Integer overflow** without `overflowChecks`.
 - **Empty and Missing** are both `undefined`, so `IsMissing` of a passed Empty Variant is True.
 - **File statements** (`Open`, `Print #`, `Input #`, `Get`, ...) need the program's file table
   and may wait on the file system, so they raise error 445; a compiled program runs them over a
