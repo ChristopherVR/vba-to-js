@@ -84,7 +84,6 @@
 	"let_default_member": "numeric Variant subtype: a JavaScript number is a Long or a Double; and a late-bound Let of a class whose default member is not _Default, Value or Item raises 438 (line 5)",
 	"op_bitwise": "line 2: Excel \"Byte:8 Byte:250 Long:3 Long:2\", translated \"Long:8 Long:-6 Long:3 Long:2\"",
 	"op_boolean_arith": "line 2: Excel \"Integer:-2 Integer:0 Double:0.5 String:True\", translated \"Long:-2 Long:0 Double:0.5 String:True\"",
-	"op_compare_mixed": "line 4: Excel \"True True True\", translated \"True True False\"",
 	"op_division_double": "line 1: Excel \"Double:2 Double:3.5 Double:0.333333333333333\", translated \"Long:2 Double:3.5 Double:0.333333333333333\"",
 	"op_empty_arith": "numeric Variant subtype: a JavaScript number is a Long or a Double",
 	"op_eqv_imp": "line 3: Excel \"-7 -5 Byte:249\", translated \"-7 -5 Long:-7\"",

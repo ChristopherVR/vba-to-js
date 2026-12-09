@@ -89,7 +89,8 @@ reference, and the reverse translator restores `Set` even when comments are stri
 
 Mixed String/number comparisons keep the binder's declared-operand rule: a typed operand
 can trigger VBA coercion (and error 13 for an invalid string), while two Variants retain
-VBA's type ordering. This also applies to `Select Case` comparisons.
+VBA's type ordering. A statically known Single/Double pair compares at Single precision.
+These rules also apply to `Select Case` comparisons.
 
 Unqualified `Array()` uses the module's `Option Base`, while `VBA.Array()` always starts at zero.
 

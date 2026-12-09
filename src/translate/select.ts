@@ -6,6 +6,7 @@ import { binary, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
 import { endsAbruptly } from './jumps';
+import { comparesAtSinglePrecision } from './operators';
 import type { TExpr } from './expressions';
 import { isNumber } from './types';
 
@@ -78,7 +79,9 @@ export class Selection {
 			c.tests.every((t) => {
 				if (t.kind !== 'CaseValue' || !this.isConstant(t.value)) return false;
 				const v = this.x.value(t.value);
-				return subject.cat === 'string' ? v.cat === 'string' : isNumber(v.cat);
+				return subject.cat === 'string'
+					? v.cat === 'string'
+					: isNumber(v.cat) && !comparesAtSinglePrecision(subject, v);
 			}),
 		);
 	}

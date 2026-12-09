@@ -105,7 +105,13 @@ export class OperatorTranslator {
 		const numbers = isNumber(l.cat) && isNumber(r.cat);
 		const strings = l.cat === 'string' && r.cat === 'string' && !this.x.ctx.compareText;
 		const booleans = l.cat === 'boolean' && r.cat === 'boolean' && (op === '=' || op === '<>');
-		if (numbers || strings || booleans) return binary(RELATIONS[op] as string, l.expr, r.expr);
+		const native = RELATIONS[op] as string;
+		// MS-VBAL 5.6.9.5 compares a Single/Double pair as Single, not as JS doubles.
+		if (comparesAtSinglePrecision(l, r)) {
+			const asSingle = this.x.helper('asSingle');
+			return binary(native, call(asSingle, [l.expr]), call(asSingle, [r.expr]));
+		}
+		if (numbers || strings || booleans) return binary(native, l.expr, r.expr);
 		const args = this.compareArgs(l, r);
 		// The shared binder knows when VBA coerces a String using the other operand's
 		// type. The category may instead have been inferred only to optimize JS.
@@ -214,6 +220,15 @@ export class OperatorTranslator {
 			str(e.type.parts.at(-1)?.name ?? e.type.name),
 		);
 	}
+}
+
+/** Whether this comparison must narrow both JavaScript numbers to VBA Single precision. */
+export function comparesAtSinglePrecision(a: TExpr, b: TExpr): boolean {
+	if (a.type.kind !== 'scalar' || b.type.kind !== 'scalar') return false;
+	return (
+		(a.type.name === 'Single' && b.type.name === 'Double') ||
+		(a.type.name === 'Double' && b.type.name === 'Single')
+	);
 }
 
 /** Can different runtime String/numeric operand types reach the runtime comparison? */
