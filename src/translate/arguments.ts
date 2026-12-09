@@ -90,9 +90,15 @@ export class ArgumentTranslator {
 		if (e.kind === 'MemberAccess' && b?.kind === 'udtField' && e.object) {
 			return call(this.x.helper('refProp'), [this.x.expr(e.object), str(b.field.name)]);
 		}
-		if (e.kind === 'CallOrIndex' && ctx.bound.invocation(e)?.kind === 'index') {
-			const indices = e.args.map((a) => (a.value ? this.x.long(a.value) : UNDEFINED));
-			return call(this.x.helper('refItem'), [this.x.expr(e.target), ...indices]);
+		if (e.kind === 'CallOrIndex') {
+			const kind = ctx.bound.invocation(e)?.kind;
+			if (kind === 'index') {
+				const indices = e.args.map((a) => (a.value ? this.x.long(a.value) : UNDEFINED));
+				return call(this.x.helper('refItem'), [this.x.expr(e.target), ...indices]);
+			}
+			if (kind === 'dynamic' && this.x.typeOf(e.target).kind === 'variant') {
+				return call(this.x.helper('refIndex'), [this.x.expr(e.target), ...this.written(e.args)]);
+			}
 		}
 		return call(this.x.helper('ref'), [this.x.expr(e)]);
 	}

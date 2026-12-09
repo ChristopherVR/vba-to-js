@@ -7,6 +7,7 @@ import { arrayStore } from './array-store';
 import { CLng } from './library-text';
 import { find, read } from './lookup';
 import { session } from './session';
+import { ref, refItem, type Ref } from './types';
 import { fromValue, toValue, type Variant } from './values';
 
 const midSetter =
@@ -49,8 +50,7 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 	if (array) {
 		// JS's chained brackets can produce a partial row or walk into a nested array.
 		// One VBA argument list must address a single element of the current array.
-		if (indices.length === 0) throw new VbaRuntimeError(9);
-		return fromValue(array.get(indices.map((index) => CLng(index))));
+		return fromValue(array.get(indexTuple(indices)));
 	}
 	if (Array.isArray(target)) {
 		let out = target;
@@ -67,6 +67,22 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 				: vbIndex(m as Variant, ...indices);
 	}
 	return noMember('');
+}
+
+/** VBA uses a single tuple of Long subscripts to access one array element. */
+function indexTuple(indices: readonly Variant[]): number[] {
+	if (indices.length === 0) throw new VbaRuntimeError(9);
+	return indices.map((index) => CLng(index));
+}
+
+/** A late-bound index is a ByRef place only when it addresses one of our VBA arrays. */
+export function refIndex(target: Variant, ...indices: Variant[]): Ref<Variant> {
+	const array = arrayStore(target);
+	if (!array) return ref(vbIndex(target, ...indices));
+	const tuple = indexTuple(indices);
+	// Validate before entering the callee, even if it never reads or writes the argument.
+	array.offset(tuple);
+	return refItem(target, ...tuple);
 }
 
 /**

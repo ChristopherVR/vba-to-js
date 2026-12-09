@@ -108,6 +108,8 @@ list. A nested array element can then be indexed with a separate list, as in `v(
   Passing an array to a ByVal Variant parameter copies the array. Objects passed ByVal retain
   their identity. A ByRef Variant whose elements are written uses a reference cell even if
   the whole variable is never reassigned, so round-tripping still updates the original array.
+  A single element of a Variant-held VBA array can also be passed ByRef; a late-bound
+  object default member still passes its value in a temporary.
   An explicitly parenthesized ByRef argument uses a temporary copy and keeps its parentheses
   when translated back to VBA.
   A function's result is `result` (returned at the end), or a direct `return` when the body

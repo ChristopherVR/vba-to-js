@@ -159,6 +159,7 @@ export class CallWriter {
 			case 'vbMember':
 				return atom(`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`);
 			case 'vbIndex':
+			case 'refIndex':
 			case 'refItem':
 				return this.indexed(args);
 			case 'refProp':
