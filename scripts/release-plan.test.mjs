@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { automaticTag, channelFor, mainRunStatus } from './release-plan.mjs';
 
-const anchor = '902413773db6e1021817909461140c4488652fe6';
+const anchor = '3daf4739b1e9e5cf453aa4e867237f30b01fabd6';
 const source = 'a'.repeat(40);
 const previous = 'b'.repeat(40);
 const repo = { full_name: 'ChristopherVR/vba-to-js' };

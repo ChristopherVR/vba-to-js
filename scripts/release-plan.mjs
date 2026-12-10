@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
 
-const releaseBase = '902413773db6e1021817909461140c4488652fe6';
+const releaseBase = '3daf4739b1e9e5cf453aa4e867237f30b01fabd6';
 const repository = 'ChristopherVR/vba-to-js';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 
