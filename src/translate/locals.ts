@@ -1,6 +1,6 @@
 // Variable declarations, shared by locals, Static locals and module variables: `let x: T = init`,
 // or a `Ref` cell `const x = ref<T>(init)` for a local passed to a ByRef parameter that is
-// written. A fixed-length string (`String * 10`) becomes a plain string, with a warning.
+// written. Fixed-width types are preserved by the module's type-only aliases.
 import type { VariableSymbol } from 'vba-interpreter/semantic';
 import type { Expr, Stmt } from '../ts/ast';
 import { at } from './context';
@@ -18,7 +18,7 @@ function checkFixedLength(x: ExpressionTranslator, sym: VariableSymbol): void {
 	if (length) {
 		x.ctx.bag.warning(
 			'semantics',
-			`${sym.name} is a fixed-length string in VBA; it is a plain string in TypeScript (not padded or cut)`,
+			`${sym.name} is a fixed-length string in VBA; TypeScript runtime initialization, padding and truncation are not preserved`,
 			length.span,
 		);
 	}

@@ -7,7 +7,7 @@ import type * as B from '@babel/types';
 import { OPERATOR_OF_HELPER, isImplicitConversion } from '../bridge/names';
 import type { ProcedureContext } from './context';
 import type { ExpressionWriter } from './expressions';
-import { VARIANT, heldArray, typeNamed, type VbaType } from './types';
+import { VARIANT, asClause, heldArray, typeNamed, type VbaType } from './types';
 
 /** A statement that gives a variable the value a new one of its type has (in a loop). */
 export function defaultStore(name: string, t: VbaType | null): string {
@@ -182,8 +182,7 @@ export function declare(
 		init?.type === 'CallExpression' &&
 		init.callee.type === 'Identifier' &&
 		init.callee.name === 'ref';
-	const asType =
-		type.name === 'Variant' && !type.array && !id.typeAnnotation ? '' : ` As ${type.name}`;
+	const asType = type.name === 'Variant' && !type.array && !id.typeAnnotation ? '' : asClause(type);
 	if (isConst && init) {
 		const text = `${keyword === 'Dim' ? '' : `${keyword} `}Const ${name}${id.typeAnnotation ? asType : ''} = ${x.text(init)}`;
 		proc.declare(id.name, { vbaName: name, type, ref: false, constant: true }, id);

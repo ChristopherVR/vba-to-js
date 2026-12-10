@@ -2,6 +2,7 @@
 // starts with, and the coarse category the operators choose by.
 import type { ArrayBound } from 'vba-interpreter/lang';
 import type { BoundProgram, StaticType } from 'vba-interpreter/semantic';
+import { fixedStringAlias, validFixedStringWidth } from '../bridge/fixed-string';
 import { tsName } from '../bridge/identifiers';
 import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
 import { call, id, lit, str, type Expr } from '../ts/ast';
@@ -48,6 +49,7 @@ export const isNumber = (c: Category): boolean => c === 'int' || c === 'float';
 export class TypeMapper {
 	/** Host classes named in `As` clauses (`Range`), declared as aliases of `VbObject`. */
 	readonly hostTypes = new Set<string>();
+	readonly fixedStringAliases = new Set<string>();
 
 	constructor(
 		private readonly bound: BoundProgram,
@@ -84,6 +86,17 @@ export class TypeMapper {
 				if (t.enumName !== null) {
 					const owner = this.enumOwner(t.enumName);
 					return owner ? this.declared(t.enumName, owner) : this.imports.type('Long');
+				}
+				const length = t.fixedLength;
+				if (
+					t.name === 'String' &&
+					length?.kind === 'NumberLiteral' &&
+					/^[1-9]\d*$/.test(length.text) &&
+					validFixedStringWidth(length.value)
+				) {
+					const alias = fixedStringAlias(length.value);
+					this.fixedStringAliases.add(alias);
+					return alias;
 				}
 				const spelling = TYPE_SPELLINGS[t.name as VbaTypeName];
 				for (const name of spelling.imports) if (name === spelling.ts) this.imports.type(name);

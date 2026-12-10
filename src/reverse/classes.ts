@@ -13,7 +13,7 @@ import { hookedFields, staticFields } from './module-scan';
 import { functionKind, type ProcedureSpec, type StaticLocal } from './procedure-spec';
 import { ProcedureWriter } from './procedures';
 import type { StatementWriter } from './statements';
-import { VARIANT, type VbaType } from './types';
+import { VARIANT, asClause, type VbaType } from './types';
 import { boundsText, isConstant } from './variables';
 
 const lower = (s: string): string => s.toLowerCase();
@@ -89,7 +89,7 @@ export class ClassWriter {
 					(p): p is B.ObjectProperty =>
 						p.type === 'ObjectProperty' && p.key.type === 'Identifier' && p.key.name === name,
 				)?.value;
-				this.st.line(m, `${vbaIdentifier(name)}${dimsOf(init, t, this.st)} As ${t.name}`);
+				this.st.line(m, `${vbaIdentifier(name)}${dimsOf(init, t, this.st)}${asClause(t)}`);
 			}
 		});
 		this.st.close(d.loc?.end.line ?? 0);
@@ -218,7 +218,7 @@ export class ClassWriter {
 			);
 		this.st.line(
 			m,
-			`${visibility} ${withEvents}${vbaIdentifier(name)}${dimsOf(v, t, this.st)} As ${isNew}${t.name}`,
+			`${visibility} ${withEvents}${vbaIdentifier(name)}${dimsOf(v, t, this.st)}${isNew ? ` As ${isNew}${t.name}` : asClause(t)}`,
 		);
 	}
 

@@ -2,6 +2,7 @@
 // `// @vba` pragmas give, and whether it is in the translator's dialect (pragmas, or an import of
 // the helpers module) or plain TypeScript.
 import type * as B from '@babel/types';
+import { fixedStringAliasWidth } from '../bridge/fixed-string';
 import { PRAGMA } from '../bridge/names';
 import { isFriendMetadata } from './friend-metadata';
 import type { TsSource } from './source';
@@ -38,7 +39,11 @@ export function fileHeader(
 			const d = declarationOf(s);
 			return (
 				(d.type === 'ImportDeclaration' && isHelpersSource(d.source.value, helpersModule)) ||
-				(d.type === 'ClassDeclaration' && d.body.body.some(isFriendMetadata))
+				(d.type === 'ClassDeclaration' && d.body.body.some(isFriendMetadata)) ||
+				(d.type === 'TSTypeAliasDeclaration' &&
+					!d.typeParameters &&
+					d.typeAnnotation.type === 'TSStringKeyword' &&
+					fixedStringAliasWidth(d.id.name) !== undefined)
 			);
 		});
 	for (const c of source.comments) {

@@ -3,13 +3,8 @@
 		"args_named/Conformance": "named arguments (f(w:=3)) are translated to positional ones",
 		"byref_arrays_objects/Conformance": "Dim c As New Collection comes back as Dim plus Set c = New Collection",
 		"class_as_new/Conformance": "an array As New of a class has no TypeScript form (reported); it comes back without New",
-		"coerce_vartype_typename/Conformance": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
 		"coll_terminate/Conformance": "named arguments (c.Add x, Before:=1) are translated to positional ones",
 		"dict_basic/Conformance": "named arguments of a host method (d.Add Key:=, Item:=) come back as positional ones in the wrong order (Item before Key)",
-		"file_binary_eof/Conformance": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
-		"file_binary_scalars/Conformance": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
-		"file_random/Conformance": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
-		"file_seek_loc/Conformance": "#f in a file function's argument (Input(n, #f)) comes back as f",
 		"flow_gosub_loops/Conformance": "a single-line If with GoSub comes back as a block, and the GoSub state machine moves Exit Function before the labels",
 		"let_as_new/Conformance": "an array As New of a class has no TypeScript form (reported); it comes back without New, and the Let to its element as a Set",
 		"let_default_member/Conformance": "a Let to an object field or element (h.Obj = w, la(0) = w) is translated as a plain assignment, so it comes back as a Set",
@@ -19,31 +14,17 @@
 		"scope_shadowing/Conformance": "shadowing locals and parameters are renamed so the module value remains accessible; redundant module qualifiers may be omitted",
 		"stmt_continuation_comments/Conformance": "a type-declaration suffix (total&) comes back as an As clause",
 		"stmt_deftype/Conformance": "DefStr and other Def statements come back as explicit As clauses",
-		"stmt_dim_defaults/Conformance": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
 		"stmt_error_statement/Conformance": "the Error statement comes back as Err.Raise",
 		"stmt_if/Conformance": "a numeric If condition comes back as an explicit <> 0 test",
-		"stmt_lset_rset/Conformance": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
-		"stmt_mid_statement/Conformance": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
 		"stmt_on_goto/Conformance": "On x GoTo inside a state machine comes back as Select Case",
 		"stmt_select_case_eval/Conformance": "Select Case on an expression evaluated once comes back as an If chain on a temporary",
 		"stmt_select_case_types/Conformance": "a case ending in return comes back with Exit Function",
-		"stmt_static/Conformance": "a Static procedure comes back as a procedure with Static locals",
-		"udt_fixed_strings/Conformance": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
-		"udt_nested_copy/Conformance": "fixed-length String * n comes back as a plain String (the translator keeps no length)"
+		"stmt_static/Conformance": "a Static procedure comes back as a procedure with Static locals"
 	},
 	"behaviour": {
 		"class_as_new": "an array As New of a class has no TypeScript form (reported); it comes back without New",
-		"coerce_vartype_typename": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
 		"dict_basic": "named arguments come back positional in the wrong order",
-		"file_binary_eof": "fixed-length String * n comes back as a plain String (the translator keeps no length), so Get reads a different length",
-		"file_binary_scalars": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
-		"file_random": "fixed-length String * n comes back as a plain String (the translator keeps no length), so the record length no longer fits (59)",
-		"file_seek_loc": "fixed-length String * n comes back as a plain String (the translator keeps no length), so Get reads a different length",
 		"let_as_new": "an array As New of a class comes back without New and the Let to its element as a Set (error 424)",
-		"let_default_member": "Let to an object field or array element comes back as Set, so the default member is not assigned",
-		"stmt_dim_defaults": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
-		"stmt_lset_rset": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
-		"udt_fixed_strings": "fixed-length String * n comes back as a plain String (the translator keeps no length)",
-		"udt_nested_copy": "fixed-length String * n comes back as a plain String (the translator keeps no length)"
+		"let_default_member": "Let to an object field or array element comes back as Set, so the default member is not assigned"
 	}
 }

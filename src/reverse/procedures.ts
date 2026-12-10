@@ -14,7 +14,7 @@ import { hasMachine, MachineWriter } from './machine';
 import { annotated, arraySuffix, ParameterWriter } from './params';
 import { resultTypeOf, type ProcedureSpec, type StaticLocal } from './procedure-spec';
 import { StatementWriter } from './statements';
-import { VARIANT } from './types';
+import { VARIANT, asClause } from './types';
 
 export class ProcedureWriter {
 	constructor(private readonly ctx: ModuleContext) {}
@@ -119,7 +119,7 @@ export class ProcedureWriter {
 		const vbaName = local.name.slice(own.length + 1);
 		const t = this.ctx.program.typeOf(local.type) ?? VARIANT;
 		proc.declare(local.name, { vbaName, type: t, ref: false, isStatic: true });
-		this.ctx.writer.line(`Static ${vbaName}${arraySuffix(t)} As ${t.name}`);
+		this.ctx.writer.line(`Static ${vbaName}${arraySuffix(t)}${asClause(t)}`);
 	}
 
 	/** GoSub targets: `Exit Sub`, then each nested function as `Label:` ... `Return`. */

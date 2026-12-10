@@ -171,7 +171,10 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Numeric Variant subtypes.** A translated number is a JavaScript number: `TypeName` of a whole
   number is `Long`, of a fraction `Double`; Byte, Integer, Single, Currency and Decimal subtypes
   of a Variant are not kept. Declared variables keep their type; only Variants lose it.
-- **Fixed-length strings** (`String * 10`) are plain strings, not padded or cut.
+- **Fixed-length strings** (`String * 10`) run as plain strings in readable TypeScript. Their
+  VBA initialization, assignment padding and truncation are not replicated. Plain decimal
+  literal widths are retained in type-only aliases for reversing back to VBA, even if comments
+  are removed. Constant expressions used as widths are not retained.
 - **Object lifetimes**: `Class_Terminate` does not run when the last reference goes.
 - **Default members with arguments**, predeclared class instances (`VB_PredeclaredId`) and
   `NewEnum` enumerators of user classes.
@@ -376,21 +379,20 @@ VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
-| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 65      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 236     |
-| **different**                                                                      | 32      |
+| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 66      |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 248     |
+| **different**                                                                      | 20      |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-The 32 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
-arguments become positional, fixed-length strings lose their length, module-qualified names lose
+The 20 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
+arguments become positional, module-qualified names lose
 their qualifier, type-declaration suffixes and `Def` statements become `As` clauses, the `Error`
-statement becomes `Err.Raise`, `#f` in a file function's argument comes back as `f`,
-and a few control shapes come back as their equivalents. 51 cases carry a diagnostic (translator
-or reverse). Run back through the interpreter, the round-tripped programs of 233 of 248 cases
+statement becomes `Err.Raise`, and a few control shapes come back as their equivalents. 51 cases carry a diagnostic (translator
+or reverse). Run back through the interpreter, the round-tripped programs of 245 of 249 cases
 print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches

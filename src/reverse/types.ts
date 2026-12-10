@@ -6,6 +6,7 @@
 // function object (`Object` with an `Invoke` method), `Promise<T>` is `T`, and a union of literal
 // types is their common type.
 import type * as B from '@babel/types';
+import { fixedStringAliasWidth } from '../bridge/fixed-string';
 import { vbaIdentifier } from '../bridge/names';
 import { VBA_TYPE_OF_TS } from '../bridge/types';
 
@@ -16,6 +17,7 @@ export type DictKind = 'map' | 'set' | 'record';
 export interface VbaType {
 	/** `Long`, `String`, `Variant`, `Object`, a class, a user-defined type or an enum. */
 	readonly name: string;
+	readonly fixedStringWidth?: number;
 	/** Whether it is an array of `name` (`Dim a() As Long`). */
 	readonly array: boolean;
 	/** The rank of an array (`T[][]` is 2), 0 when not an array. */
@@ -177,6 +179,14 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		const vba = VBA_TYPE_OF_TS[name];
 		if (vba) return { type: scalar(vba, vba === 'Object'), unsupported: false };
 		const aliased = names.alias?.(name);
+		const width = fixedStringAliasWidth(name);
+		if (
+			t.typeName.type === 'Identifier' &&
+			width !== undefined &&
+			params.length === 0 &&
+			aliased?.type === 'TSStringKeyword'
+		)
+			return { type: { ...scalar('String'), fixedStringWidth: width }, unsupported: false };
 		if (aliased) return inner(aliased);
 		if (names.isStringEnum?.(name)) return { type: scalar('String'), unsupported: false };
 		if (names.isRecordOrEnum(name)) return { type: scalar(vbaTypeName(name)), unsupported: false };
@@ -188,7 +198,7 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 
 /** The `As` clause of a type (` As Long`), without the array parentheses. */
 export function asClause(t: VbaType): string {
-	return ` As ${t.name}`;
+	return ` As ${t.name}${t.fixedStringWidth === undefined ? '' : ` * ${t.fixedStringWidth}`}`;
 }
 
 /** Whether a type is a string type. */

@@ -176,6 +176,8 @@ export function translateModules(
 		}));
 		for (const name of imports.helperNames()) used.add(name);
 		for (const name of imports.helperTypeNames()) usedTypes.add(name);
+		for (const name of [...types.fixedStringAliases].sort())
+			aliases.push({ kind: 'typeAlias', name, type: 'string', exported: true });
 		const head = [...imports.declarations(), ...aliases];
 		const statements: Stmt[] = head.length > 0 ? [...head, { kind: 'blank' }, ...body] : body;
 		const base = module.ast.members.find((m) => m.kind === 'OptionBase');
