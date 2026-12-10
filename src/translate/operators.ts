@@ -7,7 +7,6 @@ import type {
 	TypeOfExpression,
 	UnaryExpression,
 } from 'vba-interpreter/lang';
-import { forEachChild } from 'vba-interpreter/lang';
 import { VARIANT_OPERATORS } from '../bridge/names';
 import { binary, call, id, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
@@ -129,34 +128,14 @@ export class OperatorTranslator {
 	}
 
 	private logical(e: BinaryExpression, l: TExpr, r: TExpr): Expr {
-		if (l.cat === 'boolean' && r.cat === 'boolean') {
-			if (e.operator === 'Xor') return binary('!==', l.expr, r.expr);
-			// VBA evaluates both operands; `&&` and `||` skip the right one, which is the same
-			// unless it has side effects, so an operand that calls code keeps the helper.
-			if (this.pure(e.right)) return binary(e.operator === 'And' ? '&&' : '||', l.expr, r.expr);
-		}
+		// A comparison or library call on the right can raise even when the left
+		// already determines the Boolean result. VBA evaluates both operands.
+		if (l.cat === 'boolean' && r.cat === 'boolean' && e.operator === 'Xor')
+			return binary('!==', l.expr, r.expr);
 		if (l.cat === 'int' && r.cat === 'int') {
 			return binary(e.operator === 'And' ? '&' : e.operator === 'Or' ? '|' : '^', l.expr, r.expr);
 		}
 		return this.helperCall(e.operator, [l.expr, r.expr]);
-	}
-
-	/** Whether evaluating `e` can run code of the project or a host (not just library functions). */
-	private pure(e: Expression): boolean {
-		let pure = true;
-		const visit = (n: Expression): void => {
-			if (!pure) return;
-			if (n.kind === 'CallOrIndex' || n.kind === 'MemberAccess' || n.kind === 'Name') {
-				const inv = n.kind === 'CallOrIndex' ? this.x.ctx.bound.invocation(n) : undefined;
-				const b = this.x.ctx.bound.binding(n);
-				if (inv && inv.kind !== 'library' && inv.kind !== 'index') pure = false;
-				if (b && ['procedure', 'member', 'hostGlobal', 'dynamic', 'declare'].includes(b.kind))
-					pure = false;
-			}
-			forEachChild(n, visit as never);
-		};
-		visit(e);
-		return pure;
 	}
 
 	/** `a & b & c`: a template literal, or `Concat` when an operand may be Null. */
