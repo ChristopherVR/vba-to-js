@@ -113,12 +113,13 @@ export class ExpressionWriter {
 		if (helper) return this.calls.helperTarget(ts, helper);
 		const from = this.ctx.imported.get(ts);
 		if (from) {
-			// An import alias is distinct in TypeScript, but can collide with a VBA declaration.
-			const clash =
+			// In VBA, even a local declared later can capture an unqualified imported name.
+			const needsQualifier =
+				this.ctx.handwritten ||
 				from.name !== ts ||
 				this.ctx.globals.has(lower(from.name)) ||
 				this.ctx.info.functions.has(lower(from.name));
-			return clash ? `${from.module}.${vbaMember(from.name)}` : vbaIdentifier(from.name);
+			return needsQualifier ? `${from.module}.${vbaMember(from.name)}` : vbaIdentifier(from.name);
 		}
 		const ns = this.ctx.namespaces.get(ts);
 		return ns ?? vbaIdentifier(ts);

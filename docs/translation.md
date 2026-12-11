@@ -280,9 +280,10 @@ translator's own: its types are the helpers' VBA types and it comes back as the 
 Any other file is plain TypeScript, read with TypeScript's semantics: `number` is a Double, an
 array is a Variant holding a VBA array, an object literal is a Dictionary.
 
-An aliased named import such as `import { rate as configuredRate } from './Config'` is written as
-`Config.rate`. Keeping the module qualifier prevents a VBA local or another module's export
-named `rate` from taking the place of the original value or procedure.
+Plain TypeScript named imports such as `import { rate } from './Config'` are written as
+`Config.rate`, with or without an import alias. VBA ignores case, so the qualifier keeps a local
+like `RATE` from capturing the imported reference, even if the local is declared later. A
+TypeScript local spelled exactly `rate` still shadows the imported `rate` within its own scope.
 
 What has a VBA form is written directly:
 

@@ -49,3 +49,26 @@ export function Main(): void {
 	]);
 	expect(await runVba(result.modules, 'Main')).toEqual({ lines: ['3:77'], error: null });
 });
+
+it('keeps an unaliased import distinct from case-different VBA locals and parameters', async () => {
+	const result = reverseModules([
+		{ fileName: 'Config.ts', source: 'export const amount = 77;' },
+		{
+			fileName: 'Consumer.ts',
+			source: `import { amount } from './Config';
+export function compute(AMOUNT: number): number { return AMOUNT * 100 + amount; }
+export function earlier(): number {
+	const saved = amount;
+	let AMOUNT: number = 8;
+	return saved + AMOUNT;
+}
+export function shadow(amount: number): number { return amount + 1; }
+export function Main(): void {
+	console.log(String(compute(3)) + ':' + String(earlier()) + ':' + String(shadow(9)));
+}
+`,
+		},
+	]);
+	expect(result.diagnostics.filter((entry) => entry.severity === 'error')).toEqual([]);
+	expect(await runVba(result.modules, 'Main')).toEqual({ lines: ['377:85:10'], error: null });
+});

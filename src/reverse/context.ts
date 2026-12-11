@@ -154,6 +154,7 @@ export type ProcedureKind = 'Sub' | 'Function' | 'Property Get' | 'Property Let'
 export class ProcedureContext {
 	/** Variables by lower-case TypeScript name (parameters, locals, statics). */
 	readonly locals = new Map<string, VarInfo>();
+	private readonly localSpellings = new WeakMap<VarInfo, string>();
 	readonly loops: LoopFrame[] = [];
 	/** What a `return` leaves through, innermost last. */
 	readonly exits: ExitFrame[] = [];
@@ -206,7 +207,13 @@ export class ProcedureContext {
 
 	/** A variable in scope: a local, else a module variable or field. */
 	lookup(name: string): VarInfo | undefined {
-		return this.locals.get(lower(name)) ?? this.module.globals.get(lower(name));
+		const key = lower(name);
+		const local = this.locals.get(key);
+		// TypeScript uses the exact spelling to resolve a local shadow of an import.
+		if (this.module.handwritten && this.module.imported.has(name)) {
+			return local && this.localSpellings.get(local) === name ? local : undefined;
+		}
+		return local ?? this.module.globals.get(key);
 	}
 
 	/** Runs `body` in a block scope: declarations in it are forgotten when it ends. */
@@ -228,6 +235,7 @@ export class ProcedureContext {
 		const key = lower(tsName);
 		const frame = this.scopes.at(-1);
 		if (frame && !frame.has(key)) frame.set(key, this.locals.get(key));
+		this.localSpellings.set(info, tsName);
 		this.locals.set(key, info);
 	}
 
