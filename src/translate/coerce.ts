@@ -37,8 +37,7 @@ function fitsLiteral(source: Expression | undefined, target: string): boolean {
 	if (e?.kind !== 'NumberLiteral') return false;
 	const v = sign * e.value;
 	const range = RANGE[target];
-	if (range) return Number.isInteger(v) && v >= range[0] && v <= range[1];
-	return true;
+	return Number.isInteger(v) && (!range || (v >= range[0] && v <= range[1]));
 }
 
 /** Whether the expression is arithmetic whose result may overflow a whole-number type. */
