@@ -94,6 +94,27 @@ export class AssignTranslator {
 		}
 		if (target.kind === 'CallOrIndex') return this.indexed(s, target);
 		const t = this.x.typeOf(target);
+		// Late-bound scalar writes on a named object must preserve VBA property errors.
+		if (
+			s.assignment === 'Let' &&
+			t.kind === 'variant' &&
+			this.x.typeOf(s.value).kind === 'scalar' &&
+			target.kind === 'MemberAccess' &&
+			target.object?.kind === 'Name' &&
+			b?.kind === 'member' &&
+			!this.x.calls.fromHost(target)
+		) {
+			const object = this.x.calls.objectOf(target);
+			if (object) {
+				const name = this.ctx.facts.memberName(b.name);
+				return [
+					stmt(
+						call(this.x.helper('vbSetMember'), [object, str(name), this.storedValue(s, t)]),
+						s,
+					),
+				];
+			}
+		}
 		// `obj = v` (Let) on an object: stores through the default member.
 		if (s.assignment === 'Let' && t.kind === 'object') {
 			return this.letDefault(s, this.x.expr(target), t);
