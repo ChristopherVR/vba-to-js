@@ -255,6 +255,7 @@ describe.skipIf(!corpusAvailable)('standalone output', () => {
 							'args_paramarray',
 							'op_is_nothing',
 							'op_null_propagation',
+							'op_typeof',
 						].includes(c.name) || i % EVERY === 0,
 				);
 			const failures: string[] = [];

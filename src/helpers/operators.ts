@@ -80,6 +80,18 @@ export function vbTypeOfObject(value: unknown, isRecord = false): boolean {
 	return boxed.vt === 9 && rt.typeIs(boxed, 'Object');
 }
 
+/** A TypeOf test against a project class, including its declared implementers. */
+export function vbTypeOfProject(
+	value: unknown,
+	_name: string,
+	classes: readonly (abstract new (...args: never[]) => object)[],
+): boolean {
+	const boxed = toValue(value);
+	if (boxed.vt !== 9) throw new rt.VbaRuntimeError(424);
+	if (boxed.v === null) throw new rt.VbaRuntimeError(91);
+	return classes.some((constructor) => value instanceof constructor);
+}
+
 /** `TypeOf value Is Name` for a named class outside the project. */
 export const vbTypeOfNamed = (value: unknown, name: string): boolean =>
 	rt.typeIs(toValue(value), name);

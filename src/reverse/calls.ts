@@ -156,11 +156,18 @@ export class CallWriter {
 				if (args.length !== 1 && (args.length !== 2 || args[1]?.type !== 'BooleanLiteral'))
 					return this.x.unsupported(e, 'vbTypeOfObject needs a value and an optional record flag');
 				return { text: `TypeOf ${wrap(arg(0), PREC.compare + 1)} Is Object`, prec: PREC.compare };
-			case 'vbTypeOfNamed': {
-				const name = args[1]?.type === 'StringLiteral' ? args[1].value.split('.') : [];
-				if (args.length !== 2 || !name.length || name.some(vbaNameProblem))
-					return this.x.unsupported(e, 'vbTypeOfNamed needs a value and a literal VBA type name');
-				const type = name.map((part, i) => vbaName(part, i > 0)).join('.');
+			case 'vbTypeOfNamed':
+			case 'vbTypeOfProject': {
+				const typeName = args[1]?.type === 'StringLiteral' ? args[1].value.split('.') : [];
+				const project = name === 'vbTypeOfProject';
+				if (
+					args.length !== (project ? 3 : 2) ||
+					(project && args[2]?.type !== 'ArrayExpression') ||
+					!typeName.length ||
+					typeName.some(vbaNameProblem)
+				)
+					return this.x.unsupported(e, `${name} needs a value and a literal VBA type name`);
+				const type = typeName.map((part, i) => vbaName(part, i > 0)).join('.');
 				return { text: `TypeOf ${wrap(arg(0), PREC.compare + 1)} Is ${type}`, prec: PREC.compare };
 			}
 			case 'declaredLength': {
@@ -289,7 +296,12 @@ export class CallWriter {
 		if (helper) {
 			const op = OPERATOR_OF_HELPER[helper];
 			if (op === '&') return typeNamed('String');
-			if (helper === 'vbTypeOfObject' || helper === 'vbTypeOfNamed' || (op && COMPARISONS.has(op)))
+			if (
+				helper === 'vbTypeOfObject' ||
+				helper === 'vbTypeOfNamed' ||
+				helper === 'vbTypeOfProject' ||
+				(op && COMPARISONS.has(op))
+			)
 				return typeNamed('Boolean');
 			if (helper === 'declaredLength') return typeNamed('Long');
 			if (isImplicitConversion(helper)) return typeNamed(helper.slice(2));

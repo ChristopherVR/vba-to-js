@@ -43,8 +43,10 @@ comparing `TypeName` to a string. It matches class instances, not declared recor
 or non-object Variants, and raises error 91 for `Nothing`. For a named type outside
 the project (for example, `Collection`), the emitted call preserves the case-insensitive
 type test and restores `TypeOf` on reversal. A genuine `TypeName(value) = "Collection"`
-keeps its text-comparison semantics instead. Older TypeScript output used the same
-comparison for both forms; regenerate it from VBA to recover that distinction.
+keeps its text-comparison semantics instead. For a project class, the test checks the
+class and its declared implementers, including through an Object or interface variable.
+An unassigned object raises error 91 instead of returning False. Regenerate older
+TypeScript output to pick up these distinctions.
 
 `Len` and `LenB` of a variable or parameter declared with a non-String scalar type
 return the storage width of that declaration, not the length of its text value.

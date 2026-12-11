@@ -88,7 +88,6 @@
 	"op_plus_strings_numbers": "numeric Variant subtype: a JavaScript number is a Long or a Double",
 	"op_power_precedence": "line 2: Excel \"Double:4 Double:9 Double:2 Double:1\", translated \"Long:4 Long:9 Long:2 Long:1\"",
 	"op_rnd_seeded": "line 7: Excel \"Single True True\", translated \"Double True True\"",
-	"op_typeof": "line 1: Excel \"True True True True\", translated \"True False True False\"",
 	"op_unary_and_types": "line 1: Excel \"Byte:2 Integer:2 Long:2 Double:2\", translated \"Long:2 Long:2 Long:2 Long:2\"",
 	"regexp_basic": "the object CreateObject gives (Scripting.Dictionary, VBScript.RegExp, Scripting.FileSystemObject) is the runtime's, and translated code reaches its members as JavaScript ones (d.Add 1, 2 as d.Add(1, 2); re.Pattern = \"a\" as a property write), which it does not have (run stops with 438: Object doesn't support this property or method (line 1 differs))",
 	"regexp_classes": "the object CreateObject gives (Scripting.Dictionary, VBScript.RegExp, Scripting.FileSystemObject) is the runtime's, and translated code reaches its members as JavaScript ones (d.Add 1, 2 as d.Add(1, 2); re.Pattern = \"a\" as a property write), which it does not have (run stops with 438: Object doesn't support this property or method)",

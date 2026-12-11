@@ -178,7 +178,7 @@ export class OperatorTranslator {
 		return { kind: 'template', parts: mergeText(template) };
 	}
 
-	/** `TypeOf x Is T`: `instanceof` for a project class, an object test for a named host type. */
+	/** `TypeOf x Is T`: test project classes and their implementers, or a named host type. */
 	typeOf(e: TypeOfExpression): Expr {
 		const v = this.x.expr(e.expression);
 		if (e.type.name.toLowerCase() === 'object') {
@@ -186,16 +186,22 @@ export class OperatorTranslator {
 			const args = this.x.typeOf(e.expression).kind === 'udt' ? [v, lit('true')] : [v];
 			return call(this.x.helper('vbTypeOfObject'), args);
 		}
-		const target = this.x.ctx.bound.module(e.type.name);
-		if (target && target.kind === 'class') {
-			const cls = this.x.ctx.isOther(target.name)
-				? this.x.ctx.imports.fromModule(target.name, target.name)
-				: id(target.name);
-			return binary('instanceof', v, cls);
-		}
-		return call(this.x.helper('vbTypeOfNamed'), [
+		const ctx = this.x.ctx;
+		const name = str(e.type.parts.map((part) => part.name).join('.') || e.type.name);
+		const target = ctx.bound.module(e.type.name);
+		if (!target || target.kind !== 'class') return call(this.x.helper('vbTypeOfNamed'), [v, name]);
+		const classes = ctx.bound.modules.filter(
+			(module) => module === target || module.implements.includes(target),
+		);
+		return call(this.x.helper('vbTypeOfProject'), [
 			v,
-			str(e.type.parts.map((part) => part.name).join('.') || e.type.name),
+			name,
+			{
+				kind: 'array',
+				items: classes.map(({ name }) =>
+					ctx.isOther(name) ? ctx.imports.fromModule(name, name) : id(name),
+				),
+			},
 		]);
 	}
 }
