@@ -41,6 +41,18 @@ describe('late-bound members', () => {
 		expect(bag.constructor).toBe(6);
 	});
 
+	it('raises VBA error 451 when a visible property has no setter', () => {
+		const record = {
+			get Total() {
+				return 7;
+			},
+		};
+		expect(() => vbSetMember(record, 'total', 8)).toThrow(
+			expect.objectContaining({ number: 451 }),
+		);
+		expect(vbMember(record, 'Total')).toBe(7);
+	});
+
 	it('answer for members a class defines under those names, never the class link', () => {
 		class Shape {
 			prototype = 1;
