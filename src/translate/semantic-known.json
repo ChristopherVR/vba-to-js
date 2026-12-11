@@ -6,7 +6,7 @@
 	"class_init_terminate": "line 5: Excel \"  terminate a\", translated \"reassigning\"",
 	"class_new_enum": "run stops with 438: Object doesn't support this property or method",
 	"class_predeclared": "run stops with 438: Object doesn't support this property or method",
-	"coerce_assign_types": "line 3: Excel \"String:3.5\", translated \"Double:3.5\"",
+	"coerce_assign_types": "the remaining differences are numeric Variant subtype names and Single display precision: line 6 Excel \"Single:0.3333333\", translated \"Double:0.333333343267441\"",
 	"coerce_banker_rounding": "numeric Variant subtype: a JavaScript number is a Long or a Double",
 	"coerce_cdec": "line 1: Excel \"Decimal:1 True\", translated \"Double:1 False\"",
 	"coerce_cstr_doubles": "line 3: Excel \"0.3333333 1.677722E+07 1.234568E+08 0.1\", translated \"0.333333333333333 16777216 123456792 0.100000001490116\"",

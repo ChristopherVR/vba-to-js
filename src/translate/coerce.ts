@@ -26,7 +26,7 @@ const RANGE: Readonly<Record<string, readonly [number, number]>> = {
 	Long: [-2147483648, 2147483647],
 };
 
-/** A literal number that fits the target without conversion. */
+/** A literal number that needs no whole-number rounding or narrowing. */
 function fitsLiteral(source: Expression | undefined, target: string): boolean {
 	let e = source;
 	let sign = 1;
@@ -60,7 +60,7 @@ export function coerce(
 			? convert()
 			: v.expr;
 	}
-	if (fitsLiteral(source, name)) return v.expr;
+	if (name in WIDTH && fitsLiteral(source, name)) return v.expr;
 	switch (name) {
 		case 'Byte':
 		case 'Integer':
