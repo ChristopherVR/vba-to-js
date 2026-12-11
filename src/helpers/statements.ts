@@ -91,7 +91,8 @@ export function refIndex(target: Variant, ...indices: Variant[]): Ref<Variant> {
  * object has no such member.
  */
 export function vbCall(target: Variant, name: string, ...args: Variant[]): Variant {
-	if (typeof target !== 'object' || target === null) return noMember(name);
+	if (target === null) throw new VbaRuntimeError(91);
+	if (typeof target !== 'object') return noMember(name);
 	const found = find(target, [name]) ?? noMember(name);
 	const m = read(target, found);
 	if (typeof m === 'function') return Reflect.apply(m, target, args) as Variant;

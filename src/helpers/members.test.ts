@@ -41,15 +41,18 @@ describe('late-bound members', () => {
 		expect(bag.constructor).toBe(6);
 	});
 
+	it('reports an unset object on late-bound reads and calls', () => {
+		expect(() => vbMember(null, 'Name')).toThrow(expect.objectContaining({ number: 91 }));
+		expect(() => vbCall(null, 'Cells', 3)).toThrow(expect.objectContaining({ number: 91 }));
+	});
+
 	it('raises VBA error 451 when a visible property has no setter', () => {
 		const record = {
 			get Total() {
 				return 7;
 			},
 		};
-		expect(() => vbSetMember(record, 'total', 8)).toThrow(
-			expect.objectContaining({ number: 451 }),
-		);
+		expect(() => vbSetMember(record, 'total', 8)).toThrow(expect.objectContaining({ number: 451 }));
 		expect(vbMember(record, 'Total')).toBe(7);
 	});
 
