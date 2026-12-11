@@ -14,7 +14,6 @@
 		"scope_shadowing/Conformance": "shadowing locals and parameters are renamed so the module value remains accessible; redundant module qualifiers may be omitted",
 		"stmt_continuation_comments/Conformance": "a type-declaration suffix (total&) comes back as an As clause",
 		"stmt_deftype/Conformance": "DefStr and other Def statements come back as explicit As clauses",
-		"stmt_error_statement/Conformance": "the Error statement comes back as Err.Raise",
 		"stmt_if/Conformance": "a numeric If condition comes back as an explicit <> 0 test",
 		"stmt_on_goto/Conformance": "On x GoTo inside a state machine comes back as Select Case",
 		"stmt_select_case_eval/Conformance": "Select Case on an expression evaluated once comes back as an If chain on a temporary",

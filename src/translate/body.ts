@@ -180,7 +180,7 @@ export class BodyTranslator {
 				return [
 					{
 						kind: 'expr',
-						expr: call({ kind: 'member', object: this.x.helper('Err'), name: 'Raise' }, [
+						expr: call({ kind: 'member', object: this.x.helper('Err'), name: 'raiseStatement' }, [
 							this.x.long(s.number),
 						]),
 						at: at(s.span),

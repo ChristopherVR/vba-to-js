@@ -159,6 +159,13 @@ export class SimpleWriter {
 				return [this.print(args)];
 			if (o.type === 'Identifier' && this.x.calls.helperName(o) === 'Err' && prop === 'capture')
 				return null;
+			if (
+				o.type === 'Identifier' &&
+				this.x.calls.helperName(o) === 'Err' &&
+				prop === 'raiseStatement' &&
+				args.length === 1
+			)
+				return [`Error ${this.x.calls.args(args)}`];
 			// `this.Changed.raise(x)`: `RaiseEvent Changed(x)`.
 			if (
 				prop === 'raise' &&
