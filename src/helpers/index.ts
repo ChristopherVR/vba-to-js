@@ -84,5 +84,6 @@ export {
 	vbIndex,
 	vbLetDefault,
 	vbMember,
+	vbRequireObject,
 	vbSetMember,
 } from './statements';

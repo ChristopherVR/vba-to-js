@@ -69,6 +69,12 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 	return noMember('');
 }
 
+/** A statically bound VBA member still requires an assigned object receiver. */
+export function vbRequireObject<T>(target: T): NonNullable<T> {
+	if (target == null) throw new VbaRuntimeError(91);
+	return target;
+}
+
 /** VBA uses a single tuple of Long subscripts to access one array element. */
 function indexTuple(indices: readonly Variant[]): number[] {
 	if (indices.length === 0) throw new VbaRuntimeError(9);

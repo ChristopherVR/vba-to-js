@@ -176,6 +176,10 @@ export class CallWriter {
 					? this.applied(shape.form, [shape.operand])
 					: this.x.unsupported(e, 'declaredLength needs a Len form, type code and operand');
 			}
+			case 'vbRequireObject':
+				return args.length === 1
+					? arg(0)
+					: this.x.unsupported(e, 'vbRequireObject needs one object receiver');
 			case 'vbCall':
 				return this.lateBoundCall(e);
 			case 'vbMember':

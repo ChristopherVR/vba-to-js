@@ -61,7 +61,11 @@ export class CallTranslator {
 			return call(name, args);
 		}
 		if (form.style === 'accessor') return this.objects.get(target, form.name, true);
-		return this.objects.call(target, form.name, args, true);
+		const receiver =
+			access === 'call' && !(target.kind === 'id' && target.name === 'this')
+				? call(this.x.helper('vbRequireObject'), [target])
+				: target;
+		return this.objects.call(receiver, form.name, args, true);
 	}
 
 	/** A standard module's procedure, imported when it is another module's. */

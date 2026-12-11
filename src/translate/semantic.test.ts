@@ -23,6 +23,14 @@ const loosely = (o: CorpusExpected): string =>
 	});
 
 describe.skipIf(!corpusAvailable)('translated corpus', () => {
+	it('reports error 91 when a typed VBA class receiver is Nothing', async () => {
+		const runner = await loadRunner();
+		const testCase = runner.loadConformanceCases().find((entry) => entry.name === 'class_errors');
+		if (!testCase?.expected) throw new Error('Missing VBA class error reference case');
+		const actual = await runTranslated(testCase, translateCase(testCase), runner.CAPTURE_LOCALE);
+		expect(actual.output[2]).toBe(testCase.expected.output[2]);
+	});
+
 	it('matches Excel outside the known gaps', { timeout: 300_000 }, async () => {
 		const runner = await loadRunner();
 		const cases = runner.loadConformanceCases().filter((c) => c.expected !== undefined);

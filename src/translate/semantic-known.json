@@ -1,7 +1,7 @@
 {
 	"class_as_new": "run stops with -1: TypeError: null is not an object (evaluating 't.Tag')",
 	"class_default_member": "numeric Variant subtype: a JavaScript number is a Long or a Double",
-	"class_errors": "line 3: Excel \"method on Nothing 91\", translated \"method on Nothing 51\"",
+	"class_errors": "late-bound missing method and read-only property assignment return 51 instead of Excel 438 and 451",
 	"class_implements": "line 6: Excel \"interface member late bound on class 438\", translated \"24\"",
 	"class_init_terminate": "line 5: Excel \"  terminate a\", translated \"reassigning\"",
 	"class_new_enum": "run stops with 438: Object doesn't support this property or method",
