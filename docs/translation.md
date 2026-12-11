@@ -280,6 +280,10 @@ translator's own: its types are the helpers' VBA types and it comes back as the 
 Any other file is plain TypeScript, read with TypeScript's semantics: `number` is a Double, an
 array is a Variant holding a VBA array, an object literal is a Dictionary.
 
+An aliased named import such as `import { rate as configuredRate } from './Config'` is written as
+`Config.rate`. Keeping the module qualifier prevents a VBA local or another module's export
+named `rate` from taking the place of the original value or procedure.
+
 What has a VBA form is written directly:
 
 - `function` declarations (exported is `Public`) with typed parameters (`Ref<T>` is ByRef, others
