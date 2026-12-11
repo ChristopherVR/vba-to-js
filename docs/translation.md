@@ -284,6 +284,8 @@ Plain TypeScript named imports such as `import { rate } from './Config'` are wri
 `Config.rate`, with or without an import alias. VBA ignores case, so the qualifier keeps a local
 like `RATE` from capturing the imported reference, even if the local is declared later. A
 TypeScript local spelled exactly `rate` still shadows the imported `rate` within its own scope.
+The same rule applies to namespace imports: if `settings` is an in-scope local,
+`settings.rate` reads the local object, not the imported module.
 
 What has a VBA form is written directly:
 

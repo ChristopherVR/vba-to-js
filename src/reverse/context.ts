@@ -210,7 +210,10 @@ export class ProcedureContext {
 		const key = lower(name);
 		const local = this.locals.get(key);
 		// TypeScript uses the exact spelling to resolve a local shadow of an import.
-		if (this.module.handwritten && this.module.imported.has(name)) {
+		if (
+			this.module.handwritten &&
+			(this.module.imported.has(name) || this.module.namespaces.has(name))
+		) {
 			return local && this.localSpellings.get(local) === name ? local : undefined;
 		}
 		return local ?? this.module.globals.get(key);

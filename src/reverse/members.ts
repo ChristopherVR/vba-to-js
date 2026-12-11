@@ -35,7 +35,7 @@ export class MemberWriter {
 			if (this.proc.withs.at(-1) === o.name) return atom(`.${vbaMember(prop)}`);
 			if (this.ctx.hosts.has(o.name)) return atom(vbaIdentifier(prop));
 			const ns = this.ctx.namespaces.get(o.name);
-			if (ns) return atom(`${ns}.${vbaMember(prop)}`);
+			if (ns && (!this.ctx.handwritten || !v)) return atom(`${ns}.${vbaMember(prop)}`);
 			const members = this.ctx.program.enums.get(lower(o.name));
 			if (members && !v) {
 				const ambiguous =

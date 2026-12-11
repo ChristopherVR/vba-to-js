@@ -72,3 +72,23 @@ export function Main(): void {
 	expect(result.diagnostics.filter((entry) => entry.severity === 'error')).toEqual([]);
 	expect(await runVba(result.modules, 'Main')).toEqual({ lines: ['377:85:10'], error: null });
 });
+
+it('resolves namespace members through a matching local shadow, not the import', async () => {
+	const result = reverseModules([
+		{ fileName: 'Config.ts', source: 'export const amount = 77;' },
+		{
+			fileName: 'Consumer.ts',
+			source: `import * as settings from './Config';
+class LocalConfig { amount: number = 9; }
+function shadow(settings: LocalConfig): number { return settings.amount; }
+function different(SETTINGS: LocalConfig): number { return SETTINGS.amount + settings.amount; }
+export function Main(): void {
+	const local = new LocalConfig();
+	console.log(String(shadow(local)) + ':' + String(different(local)) + ':' + String(settings.amount));
+}
+`,
+		},
+	]);
+	expect(result.diagnostics.filter((entry) => entry.severity === 'error')).toEqual([]);
+	expect(await runVba(result.modules, 'Main')).toEqual({ lines: ['9:86:77'], error: null });
+});
