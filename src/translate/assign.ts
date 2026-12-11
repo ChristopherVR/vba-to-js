@@ -95,15 +95,7 @@ export class AssignTranslator {
 		const t = this.x.typeOf(target);
 		// `obj = v` (Let) on an object: stores through the default member.
 		if (s.assignment === 'Let' && t.kind === 'object') {
-			return [
-				stmt(
-					call(this.x.helper('vbLetDefault'), [
-						this.x.expr(target),
-						coerceLet(this.x, s.value, VARIANT),
-					]),
-					s,
-				),
-			];
+			return this.letDefault(s, this.x.expr(target));
 		}
 		return [stmt(store(this.x.expr(target), this.storedValue(s, t), this.x), s)];
 	}
@@ -139,7 +131,16 @@ export class AssignTranslator {
 				'An assignment through a default member with arguments is not supported',
 			);
 		}
+		if (inv?.kind === 'index' && s.assignment === 'Let' && element.kind === 'object') {
+			return this.letDefault(s, place);
+		}
 		return [stmt(assign(place, this.storedValue(s, element)), s)];
+	}
+
+	private letDefault(s: AssignmentStatement, target: Expr): Stmt[] {
+		return [
+			stmt(call(this.x.helper('vbLetDefault'), [target, coerceLet(this.x, s.value, VARIANT)]), s),
+		];
 	}
 
 	redim(s: ReDimStatement): Stmt[] {

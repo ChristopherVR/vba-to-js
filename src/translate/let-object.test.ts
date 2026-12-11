@@ -4,9 +4,14 @@
 // numbers are plain JavaScript numbers).
 import { describe, expect, it } from 'vitest';
 import type { VbaModuleInput } from '../front/project';
+import { reverseModules } from '../reverse/index';
+import { runVba } from '../reverse/test-support/execute';
+import { translateModules } from './index';
 import { translateAndRun } from './test-support/run';
 
-const CLASSES: readonly VbaModuleInput[] = [
+type TestModule = VbaModuleInput & { readonly kind: 'standard' | 'class' };
+
+const CLASSES: readonly TestModule[] = [
 	{
 		name: 'CK',
 		kind: 'class',
@@ -85,20 +90,17 @@ const DIMS =
 	'Dim o As New CK, n As Object, x, s As String, a(1), h As New CH, t As T, l As Long, f As New CF\r\n' +
 	'    Dim d As CD, d2 As CD\r\n    Set d = New CD: Set d2 = New CD\r\n';
 
+const inputs = (body: string): readonly TestModule[] => [
+	{
+		name: 'M',
+		kind: 'standard',
+		source: `${HEAD}Sub Main()\r\n    ${DIMS}    ${body}\r\nEnd Sub\r\n`,
+	},
+	...CLASSES,
+];
+
 const run = (body: string, host: Record<string, unknown> = {}) =>
-	translateAndRun(
-		[
-			{
-				name: 'M',
-				kind: 'standard',
-				source: `${HEAD}Sub Main()\r\n    ${DIMS}    ${body}\r\nEnd Sub\r\n`,
-			},
-			...CLASSES,
-		],
-		'M',
-		'Main',
-		host,
-	);
+	translateAndRun(inputs(body), 'M', 'Main', host);
 
 const errorNumber = (e: unknown): unknown => (e as { number?: unknown } | null)?.number;
 
@@ -170,4 +172,46 @@ describe('a Let of an object reads its default member', () => {
 		expect(code).toContain('return copyArray(asVariant(o));');
 		expect(code).toContain('return o;');
 	});
+});
+
+it('writes a typed object array element through its default property without replacing it', async () => {
+	const body = `Dim objects(1) As CD
+    Set objects(0) = d
+    objects(0) = 23
+    Debug.Print d.Value
+    Set objects(0) = d2
+    objects(0) = 41
+    Debug.Print (d.Value & ":" & d2.Value)`;
+	const source = inputs(body);
+	const expected = [' 23 ', '23:41'];
+	expect(
+		await runVba(
+			source.map((m) => ({
+				name: m.name,
+				kind: m.kind,
+				code: m.source,
+				fileName: m.name,
+				diagnostics: [],
+			})),
+			'Main',
+		),
+	).toEqual({ lines: expected, error: null });
+	const r = await run(body);
+	expect(r.result.diagnostics).toEqual([]);
+	expect(r.error).toBeNull();
+	expect(r.printed).toEqual(expected);
+	const restored = reverseModules(
+		r.result.modules.map((m) => ({ fileName: m.fileName, source: m.code })),
+	);
+	expect(restored.diagnostics).toEqual([]);
+	expect(await runVba(restored.modules, 'Main')).toEqual({ lines: expected, error: null });
+	const standalone = translateModules(source, { helpers: 'standalone' });
+	const main = standalone.modules.find((m) => m.fileName === 'M.ts')?.code ?? '';
+	expect(standalone.diagnostics).toEqual([]);
+	expect(main).toContain("from './vba-helpers.js'");
+	expect(main).toContain('vbLetDefault(objects[0], 23)');
+	expect(main).not.toContain('vba-to-js/helpers');
+	expect(standalone.support.find((f) => f.fileName === 'vba-helpers.d.ts')?.code).toMatch(
+		/export \{[^}]*\bvbLetDefault\b/,
+	);
 });

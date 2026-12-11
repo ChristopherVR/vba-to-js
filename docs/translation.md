@@ -94,6 +94,9 @@ conversions. The translator names the default member when the object's class is 
 an object reached through `Object` or a Variant is read through a member named `_Default`,
 `Value` or `Item`, so a project class whose default member has another name is read correctly
 only through a variable of its class. A Variant that holds an object is stored as it is.
+An implicit Let into an existing object in a typed array writes through the object's
+default property (using the same rule as an object variable). An explicit Set still replaces
+the reference held in the array slot.
 A `Set` from one Variant to another emits `setReference(value)`. The helper returns the same
 reference, and the reverse translator restores `Set` even when comments are stripped.
 
