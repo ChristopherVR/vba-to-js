@@ -46,6 +46,15 @@ describe('late-bound members', () => {
 		expect(() => vbCall(null, 'Cells', 3)).toThrow(expect.objectContaining({ number: 91 }));
 	});
 
+	it('reports an unset object on a late-bound write', () => {
+		expect(() => vbSetMember(null, 'Name', 'New name')).toThrow(
+			expect.objectContaining({ number: 91 }),
+		);
+		expect(() => vbSetMember(3, 'Name', 'New name')).toThrow(
+			expect.objectContaining({ number: 438 }),
+		);
+	});
+
 	it('raises VBA error 451 when a visible property has no setter', () => {
 		const record = {
 			get Total() {

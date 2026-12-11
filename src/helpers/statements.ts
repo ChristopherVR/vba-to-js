@@ -109,7 +109,8 @@ export const vbMember = (target: Variant, name: string): Variant => vbCall(targe
 
 /** Stores into a member named like JavaScript's own machinery (see {@link vbMember}). */
 export function vbSetMember(target: Variant, name: string, value: Variant): void {
-	if (typeof target !== 'object' || target === null) return void noMember(name);
+	if (target === null) throw new VbaRuntimeError(91);
+	if (typeof target !== 'object') return void noMember(name);
 	if (!Reflect.set(target, find(target, [name]) ?? noMember(name), value))
 		throw new VbaRuntimeError(451);
 }
