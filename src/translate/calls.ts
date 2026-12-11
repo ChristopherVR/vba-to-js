@@ -181,7 +181,7 @@ export class CallTranslator {
 			case 'member': {
 				const target = e.target;
 				const object = target.kind === 'MemberAccess' ? this.objectOf(target) : null;
-				return object ? this.lateCall(object, inv.name, e) : this.x.notValue(e, NO_OBJECT);
+				return object ? this.lateCall(object, inv.name, target, this.args.written(e.args)) : this.x.notValue(e, NO_OBJECT);
 			}
 			default:
 				return this.dynamicIndex(e);
@@ -208,7 +208,7 @@ export class CallTranslator {
 		const b = this.ctx.bound.binding(e.target);
 		if (b?.kind === 'member' && e.target.kind === 'MemberAccess') {
 			const object = this.objectOf(e.target);
-			return object ? this.lateCall(object, b.name, e) : this.x.notValue(e, NO_OBJECT);
+			return object ? this.lateCall(object, b.name, e.target, this.args.written(e.args)) : this.x.notValue(e, NO_OBJECT);
 		}
 		if (b && ['hostGlobal', 'dynamic', 'documentObject'].includes(b.kind)) {
 			if (b.kind !== 'dynamic' || !b.fallback?.usage.written)
@@ -221,11 +221,10 @@ export class CallTranslator {
 	 * `obj.Name(args)` on an object known only at run time: a direct call on a host object (whose
 	 * interface the user supplies), else `vbCall`, which calls a method or indexes a property.
 	 */
-	private lateCall(object: Expr, name: string, e: CallOrIndex): Expr {
+	lateCall(object: Expr, name: string, callee: Expression, args: Expr[]): Expr {
 		const canonical = this.ctx.facts.memberName(name);
-		if (this.fromHost(e.target))
-			return this.objects.call(object, canonical, this.args.written(e.args));
-		return call(this.x.helper('vbCall'), [object, str(canonical), ...this.args.written(e.args)]);
+		if (this.fromHost(callee)) return this.objects.call(object, canonical, args);
+		return call(this.x.helper('vbCall'), [object, str(canonical), ...args]);
 	}
 
 	/** Whether an expression is reached from a host object (`Range("A1").Font`, `.Cells` in a With). */

@@ -1,7 +1,7 @@
 // Test helper: the vba-interpreter conformance corpus (VBA programs with the output Excel gave),
 // read from a checkout as the compiler's conformance suite does, and a runner that translates a
 // case to TypeScript, writes it to a temporary folder and runs it on the helpers.
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -75,8 +75,8 @@ export async function runTranslated(
 	locale: unknown,
 ): Promise<CorpusExpected> {
 	folder ??= mkdtempSync(join(tmpdir(), 'vba-to-js-corpus-'));
-	const dir = join(folder, c.name);
-	mkdirSync(dir, { recursive: true });
+	// A fresh module URL keeps repeated executions from sharing an earlier run's host.
+	const dir = mkdtempSync(join(folder, c.name + '-'));
 	for (const m of modules) writeFileSync(join(dir, m.fileName), m.code);
 	writeFileSync(join(dir, 'host.ts'), HOST_SOURCE);
 	const output: string[] = [];

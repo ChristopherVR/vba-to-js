@@ -31,6 +31,14 @@ describe.skipIf(!corpusAvailable)('translated corpus', () => {
 		expect(actual.output[2]).toBe(testCase.expected.output[2]);
 	});
 
+	it('reports error 438 for a missing late-bound VBA method called as a statement', async () => {
+		const runner = await loadRunner();
+		const testCase = runner.loadConformanceCases().find((entry) => entry.name === 'class_errors');
+		if (!testCase?.expected) throw new Error('Missing VBA class error reference case');
+		const actual = await runTranslated(testCase, translateCase(testCase), runner.CAPTURE_LOCALE);
+		expect(actual.output[3]).toBe(testCase.expected.output[3]);
+	});
+
 	it('matches Excel outside the known gaps', { timeout: 300_000 }, async () => {
 		const runner = await loadRunner();
 		const cases = runner.loadConformanceCases().filter((c) => c.expected !== undefined);
