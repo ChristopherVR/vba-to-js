@@ -8,11 +8,12 @@ import type {
 	MidAssignmentStatement,
 	ReDimStatement,
 } from 'vba-interpreter/lang';
-import { VARIANT, type StaticType } from 'vba-interpreter/semantic';
+import { VARIANT, type ObjectType, type StaticType } from 'vba-interpreter/semantic';
 import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { coerceLet, storeReference } from './coerce';
 import { at } from './context';
+import { accessorForm } from './members';
 
 const stmt = (expr: Expr, s: { span: Expression['span'] }): Stmt => ({
 	kind: 'expr',
@@ -95,7 +96,7 @@ export class AssignTranslator {
 		const t = this.x.typeOf(target);
 		// `obj = v` (Let) on an object: stores through the default member.
 		if (s.assignment === 'Let' && t.kind === 'object') {
-			return this.letDefault(s, this.x.expr(target));
+			return this.letDefault(s, this.x.expr(target), t);
 		}
 		return [stmt(store(this.x.expr(target), this.storedValue(s, t), this.x), s)];
 	}
@@ -132,15 +133,26 @@ export class AssignTranslator {
 			);
 		}
 		if (inv?.kind === 'index' && s.assignment === 'Let' && element.kind === 'object') {
-			return this.letDefault(s, place);
+			return this.letDefault(s, place, element);
 		}
 		return [stmt(assign(place, this.storedValue(s, element)), s)];
 	}
 
-	private letDefault(s: AssignmentStatement, target: Expr): Stmt[] {
-		return [
-			stmt(call(this.x.helper('vbLetDefault'), [target, coerceLet(this.x, s.value, VARIANT)]), s),
-		];
+	private letDefault(s: AssignmentStatement, target: Expr, type: ObjectType): Stmt[] {
+		const module = type.classModule ? this.ctx.bound.module(type.classModule) : undefined;
+		const group = module?.defaultMember;
+		const setter = group?.forAccess('let');
+		const args = [target, coerceLet(this.x, s.value, VARIANT)];
+		if (module && group && setter) {
+			const form = accessorForm(
+				group,
+				setter,
+				(n) => this.ctx.valueName(n),
+				this.ctx.generated(module.name),
+			);
+			if (form.style === 'accessor') args.push(str(form.name));
+		}
+		return [stmt(call(this.x.helper('vbLetDefault'), args), s)];
 	}
 
 	redim(s: ReDimStatement): Stmt[] {

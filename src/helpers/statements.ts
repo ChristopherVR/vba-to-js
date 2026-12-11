@@ -112,10 +112,11 @@ export function vbSetMember(target: Variant, name: string, value: Variant): void
 	Reflect.set(target, find(target, [name]) ?? noMember(name), value);
 }
 
-/** `obj = value` on an object variable: Let through its default member (`Value`). */
-export function vbLetDefault(target: Variant, value: Variant): void {
+/** `obj = value`: Let through the declared default setter or the host's conventional name. */
+export function vbLetDefault(target: Variant, value: Variant, member?: string): void {
 	if (typeof target !== 'object' || target === null) noMember('');
-	const name = find(target, ['Value', '_Default']) ?? noMember('');
+	const name = find(target, member === undefined ? ['Value', '_Default'] : [member]);
+	if (name === undefined) noMember(member ?? '');
 	Reflect.set(target, name, value);
 }
 

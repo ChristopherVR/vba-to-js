@@ -209,9 +209,69 @@ it('writes a typed object array element through its default property without rep
 	const main = standalone.modules.find((m) => m.fileName === 'M.ts')?.code ?? '';
 	expect(standalone.diagnostics).toEqual([]);
 	expect(main).toContain("from './vba-helpers.js'");
-	expect(main).toContain('vbLetDefault(objects[0], 23)');
+	expect(main).toContain(`vbLetDefault(objects[0], 23, 'Value')`);
 	expect(main).not.toContain('vba-to-js/helpers');
 	expect(standalone.support.find((f) => f.fileName === 'vba-helpers.d.ts')?.code).toMatch(
 		/export \{[^}]*\bvbLetDefault\b/,
 	);
+});
+it('writes the declared default Let rather than a different Value property', async () => {
+	const source = [
+		{
+			name: 'M',
+			kind: 'standard' as const,
+			source: `Sub Main()
+    Dim cell As CScore, cells(1) As CScore
+    Set cell = New CScore
+    cell.Value = 99
+    Set cells(0) = cell
+    cells(0) = 23
+    Debug.Print (cell.Score & ":" & cell.Value)
+    cell = 41
+    Debug.Print (cell.Score & ":" & cell.Value)
+End Sub
+`,
+		},
+		{
+			name: 'CScore',
+			kind: 'class' as const,
+			source: `Public Value As Long
+Private stored As Long
+Public Property Get Score() As Long
+Attribute Score.VB_UserMemId = 0
+    Score = stored
+End Property
+Public Property Let Score(ByVal amount As Long)
+    stored = amount
+End Property
+`,
+		},
+	];
+	const expected = { lines: ['23:99', '41:99'], error: null };
+	expect(
+		await runVba(
+			source.map((m) => ({
+				name: m.name,
+				kind: m.kind,
+				code: m.source,
+				fileName: m.name,
+				diagnostics: [],
+			})),
+			'Main',
+		),
+	).toEqual(expected);
+	const translated = await translateAndRun(source, 'M', 'Main');
+	expect(translated.result.diagnostics).toEqual([]);
+	expect(translated.result.modules.find((m) => m.fileName === 'M.ts')?.code).toContain(
+		`vbLetDefault(cells[0], 23, 'Score')`,
+	);
+	expect({ lines: translated.printed, error: translated.error }).toEqual(expected);
+	const restored = reverseModules(
+		translated.result.modules.map((m) => ({
+			fileName: m.fileName,
+			source: m.code,
+		})),
+	);
+	expect(restored.diagnostics).toEqual([]);
+	expect(await runVba(restored.modules, 'Main')).toEqual(expected);
 });
