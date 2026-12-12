@@ -370,7 +370,9 @@ procedures it uses.
 
 For finite numeric arguments and representable results, `Math.hypot` uses a generated VBA
 helper that scales before squaring, avoiding intermediate overflow or underflow. VBA has no
-equivalent for JavaScript infinity or NaN results.
+equivalent for JavaScript infinity or NaN results. `Math.atan2(y, x)` also uses a generated
+helper, preserving quadrants and axes for finite numeric arguments without dividing by zero or
+overflowing the intermediate ratio. It does not preserve JavaScript signed zero.
 
 A construct with no meaningful VBA rendering is a `subset` error at its TypeScript line and column,
 written as a `' (not converted: ...)` comment, and the rest of the module is still written. Each

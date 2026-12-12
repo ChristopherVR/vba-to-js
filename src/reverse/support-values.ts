@@ -14,6 +14,27 @@ Public Function JsRound(ByVal value As Double) As Double
 	If value - lower >= 0.5 Then JsRound = lower + 1
 End Function`,
 	),
+	JsAtan2: P(
+		[],
+		`' Compute a finite vector angle with ratios that cannot overflow.
+Public Function JsAtan2(ByVal y As Double, ByVal x As Double) As Double
+	Dim halfPi As Double, angle As Double
+	halfPi = Atn(1#) * 2#
+	If x = 0 Then
+		If y > 0 Then JsAtan2 = halfPi
+		If y < 0 Then JsAtan2 = -halfPi
+		Exit Function
+	End If
+	If Abs(y) > Abs(x) Then
+		angle = halfPi - Atn(Abs(x) / Abs(y))
+	Else
+		angle = Atn(Abs(y) / Abs(x))
+	End If
+	If x < 0 Then angle = 2# * halfPi - angle
+	If y < 0 Then angle = -angle
+	JsAtan2 = angle
+End Function`,
+	),
 	JsHypot: P(
 		[],
 		`' Scale before squaring so intermediate powers stay in range for finite doubles.

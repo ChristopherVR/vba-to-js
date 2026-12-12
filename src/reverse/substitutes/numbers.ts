@@ -101,6 +101,14 @@ export class NumberFunctions {
 					'Math.round uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved',
 				);
 				return atom(`${this.support.call('JsRound')}(${a(0).text})`);
+			case 'atan2':
+				if (args.length !== 2 || e.arguments.some((arg) => arg.type === 'SpreadElement'))
+					return this.x.unsupported(e, 'Math.atan2 needs two scalar numeric arguments');
+				this.x.ctx.substitute(
+					e,
+					'Math.atan2 uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved',
+				);
+				return atom(`${this.support.call('JsAtan2')}(${a(0).text}, ${a(1).text})`);
 			case 'pow':
 				return binaryOut('^', a(0), a(1));
 			case 'random':
