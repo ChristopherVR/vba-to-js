@@ -375,6 +375,8 @@ helper, preserving quadrants and axes for finite numeric arguments without divid
 overflowing the intermediate ratio. It does not preserve JavaScript signed zero.
 `Math.log1p(x)` preserves tiny finite inputs that would round to zero with `Log(1 + x)`;
 it requires `x > -1` and does not preserve signed zero.
+`Math.expm1(x)` also preserves small values near zero, for finite inputs and results VBA can
+represent. It does not preserve signed zero or JavaScript infinity or NaN.
 
 A construct with no meaningful VBA rendering is a `subset` error at its TypeScript line and column,
 written as a `' (not converted: ...)` comment, and the rest of the module is still written. Each

@@ -48,6 +48,29 @@ Public Function JsLog1p(ByVal x As Double) As Double
 	End If
 End Function`,
 	),
+	JsExpm1: P(
+		[],
+		`' Avoid cancellation near zero and underflow at large negative inputs.
+Public Function JsExpm1(ByVal x As Double) As Double
+	Dim total As Double, term As Double, power As Long
+	If x < -40# Then
+		JsExpm1 = -1#
+	ElseIf Abs(x) > 0.5 Then
+		JsExpm1 = Exp(x) - 1#
+	ElseIf Abs(x) < 1E-16 Then
+		JsExpm1 = x
+	Else
+		total = x
+		term = x
+		' At Abs(x) <= 0.5, the terms after degree 18 are below double precision.
+		For power = 2 To 18
+			term = term * x / power
+			total = total + term
+		Next
+		JsExpm1 = total
+	End If
+End Function`,
+	),
 	JsHypot: P(
 		[],
 		`' Scale before squaring so intermediate powers stay in range for finite doubles.
