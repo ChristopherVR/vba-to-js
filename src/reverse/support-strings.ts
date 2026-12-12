@@ -82,6 +82,35 @@ Public Function StrEndsWith(ByVal s As String, ByVal t As String, Optional ByVal
 	StrEndsWith = StrComp(Mid$(s, limit - width + 1, width), t, vbBinaryCompare) = 0
 End Function`,
 	),
+	StrLastIndexOf: P(
+		[],
+		`' Limit the match start, not its end, and keep an empty needle at that position.
+Public Function StrLastIndexOf(ByVal s As String, ByVal t As String, Optional ByVal position As Variant) As Long
+	Dim offset As Long, width As Long, size As Long
+	size = Len(s)
+	offset = size
+	If Not IsMissing(position) Then
+		If IsNull(position) Then
+			offset = 0
+		ElseIf Not IsEmpty(position) Then
+			If position <= 0 Then
+				offset = 0
+			ElseIf position < size Then
+				offset = Fix(position)
+			End If
+		End If
+	End If
+	width = Len(t)
+	If width = 0 Then
+		StrLastIndexOf = offset
+	ElseIf width > size Then
+		StrLastIndexOf = -1
+	Else
+		If offset > size - width Then offset = size - width
+		StrLastIndexOf = InStrRev(s, t, offset + width, vbBinaryCompare) - 1
+	End If
+End Function`,
+	),
 	StrSplit: P(
 		[],
 		`' A string split at a separator (s.split(sep)); an empty separator gives each character.

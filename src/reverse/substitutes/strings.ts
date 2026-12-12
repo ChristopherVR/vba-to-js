@@ -96,7 +96,9 @@ export class StringMethods {
 				return binaryOut('-', atom(`InStr(${from}, ${str}, ${a(0)}, vbBinaryCompare)`), atom('1'));
 			}
 			case 'lastIndexOf':
-				return binaryOut('-', atom(`InStrRev(${str}, ${a(0)}, -1, vbBinaryCompare)`), atom('1'));
+				return atom(
+					`${this.support.call('StrLastIndexOf')}(${str}, ${a(0)}${has(1) ? `, ${a(1)}` : ''})`,
+				);
 			case 'slice':
 				return atom(
 					`${this.support.call('StrSlice')}(${[str, ...args.map((_, i) => a(i))].join(', ')})`,
