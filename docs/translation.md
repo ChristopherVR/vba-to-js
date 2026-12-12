@@ -368,6 +368,10 @@ procedures it uses.
 
 <!-- #endregion substitutes -->
 
+For finite numeric arguments and representable results, `Math.hypot` uses a generated VBA
+helper that scales before squaring, avoiding intermediate overflow or underflow. VBA has no
+equivalent for JavaScript infinity or NaN results.
+
 A construct with no meaningful VBA rendering is a `subset` error at its TypeScript line and column,
 written as a `' (not converted: ...)` comment, and the rest of the module is still written. Each
 message says why and what to write instead:

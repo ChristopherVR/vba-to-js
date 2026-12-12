@@ -3,7 +3,7 @@
 // `Number.` functions; `n.toFixed(d)` is `Format$`, `n.toString(radix)` is `CStr`, `Hex$` or `Oct$`.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
-import { atom, binaryOut, PREC, unaryOut, wrap, type Out } from '../syntax';
+import { atom, binaryOut, unaryOut, type Out } from '../syntax';
 
 const NUMBERS = new Set([
 	'Byte',
@@ -118,9 +118,11 @@ export class NumberFunctions {
 				return atom(`${this.support.call(name === 'max' ? 'MaxOf' : 'MinOf')}(${list})`);
 			}
 			case 'hypot':
-				return atom(
-					`Sqr(${args.map((x) => `${wrap(this.x.write(x), PREC.atom + 1)} ^ 2`).join(' + ')})`,
+				this.x.ctx.substitute(
+					e,
+					'Math.hypot uses a generated VBA helper for finite numeric operands and results',
 				);
+				return atom(`${this.support.call('JsHypot')}(${this.x.calls.args(args)})`);
 			default:
 				return this.x.unsupported(
 					e,

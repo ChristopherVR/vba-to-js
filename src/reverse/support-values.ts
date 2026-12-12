@@ -14,6 +14,23 @@ Public Function JsRound(ByVal value As Double) As Double
 	If value - lower >= 0.5 Then JsRound = lower + 1
 End Function`,
 	),
+	JsHypot: P(
+		[],
+		`' Scale before squaring so intermediate powers stay in range for finite doubles.
+Public Function JsHypot(ParamArray values() As Variant) As Double
+	Dim entry As Variant, largest As Double, magnitude As Double, ratio As Double, total As Double
+	For Each entry In values
+		magnitude = Abs(CDbl(entry))
+		If magnitude > largest Then largest = magnitude
+	Next
+	If largest = 0 Then Exit Function
+	For Each entry In values
+		ratio = CDbl(entry) / largest
+		total = total + ratio * ratio
+	Next
+	JsHypot = largest * Sqr(total)
+End Function`,
+	),
 	JsRemainder: P(
 		[],
 		`Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
