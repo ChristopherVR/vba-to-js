@@ -47,6 +47,21 @@ Public Function StrPadEnd(ByVal s As String, ByVal n As Long, Optional ByVal fil
 	StrPadEnd = s & Left$(Replace(Space$(n), " ", fill), n - Len(s))
 End Function`,
 	),
+	StrStartsWith: P(
+		[],
+		`' Whether a string starts with another at a zero-based, clamped position.
+Public Function StrStartsWith(ByVal s As String, ByVal t As String, Optional ByVal position As Double = 0) As Boolean
+	Dim offset As Long
+	If Len(t) = 0 Then
+		StrStartsWith = True
+		Exit Function
+	End If
+	If position >= Len(s) Then Exit Function
+	If position > 0 Then offset = Fix(position)
+	If Len(t) > Len(s) - offset Then Exit Function
+	StrStartsWith = StrComp(Mid$(s, offset + 1, Len(t)), t, vbBinaryCompare) = 0
+End Function`,
+	),
 	StrEndsWith: P(
 		[],
 		`' Whether a string ends with another (s.endsWith(t)).

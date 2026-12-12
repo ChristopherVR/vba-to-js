@@ -87,7 +87,9 @@ export class StringMethods {
 			case 'includes':
 				return { text: `InStr(1, ${str}, ${a(0)}, vbBinaryCompare) > 0`, prec: PREC.compare };
 			case 'startsWith':
-				return { text: `InStr(1, ${str}, ${a(0)}, vbBinaryCompare) = 1`, prec: PREC.compare };
+				return atom(
+					`${this.support.call('StrStartsWith')}(${str}, ${a(0)}${has(1) ? `, ${a(1)}` : ''})`,
+				);
 			case 'endsWith': {
 				const t = a(0);
 				if (isPlain(t)) return { text: `Right$(${str}, Len(${t})) = ${t}`, prec: PREC.compare };

@@ -13,7 +13,7 @@ Public Sub main()
     Dim t As String
     t = Trim$(s)
     Debug.Print UCase$(t) & " " & LCase$(t) & " " & CStr(Len(t))
-    Debug.Print CStr(InStr(1, t, "o", vbBinaryCompare) - 1) & " " & CStr(InStrRev(t, "o", -1, vbBinaryCompare) - 1) & " " & TsSupport.ToText(InStr(1, t, "World", vbBinaryCompare) > 0) & " " & TsSupport.ToText(InStr(1, t, "Hell", vbBinaryCompare) = 1) & " " & TsSupport.ToText(Right$(t, Len("!")) = "!")
+    Debug.Print CStr(InStr(1, t, "o", vbBinaryCompare) - 1) & " " & CStr(InStrRev(t, "o", -1, vbBinaryCompare) - 1) & " " & TsSupport.ToText(InStr(1, t, "World", vbBinaryCompare) > 0) & " " & TsSupport.ToText(TsSupport.StrStartsWith(t, "Hell")) & " " & TsSupport.ToText(Right$(t, Len("!")) = "!")
     Debug.Print TsSupport.StrSlice(t, 0, 5) & " " & TsSupport.StrSlice(t, -5) & " " & TsSupport.StrSubstring(t, 7) & " " & Mid$(t, 2, 1) & " " & Mid$(t, 5, 1)
     Debug.Print Replace(t, "World", "There", 1, 1) & " " & Join(Split(t, ", "), "|") & " " & Replace(Space$(3), " ", "ab")
     Debug.Print TsSupport.StrPadStart("7", 3, "0") & " " & (TsSupport.StrPadEnd("x", 3, "-") & "|") & " " & CStr(AscW(Mid$(t, 1, 1))) & " " & ChrW(65)
@@ -349,4 +349,17 @@ Public Function StrPadEnd(ByVal s As String, ByVal n As Long, Optional ByVal fil
     StrPadEnd = s
     If Len(s) >= n Or Len(fill) = 0 Then Exit Function
     StrPadEnd = s & Left$(Replace(Space$(n), " ", fill), n - Len(s))
+End Function
+
+' Whether a string starts with another at a zero-based, clamped position.
+Public Function StrStartsWith(ByVal s As String, ByVal t As String, Optional ByVal position As Double = 0) As Boolean
+    Dim offset As Long
+    If Len(t) = 0 Then
+        StrStartsWith = True
+        Exit Function
+    End If
+    If position >= Len(s) Then Exit Function
+    If position > 0 Then offset = Fix(position)
+    If Len(t) > Len(s) - offset Then Exit Function
+    StrStartsWith = StrComp(Mid$(s, offset + 1, Len(t)), t, vbBinaryCompare) = 0
 End Function
