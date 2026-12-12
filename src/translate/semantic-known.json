@@ -104,7 +104,6 @@
 	"rv_class_member_binding": "run stops with -1: TypeError: undefined is not an object (evaluating 'o.V[L(\"index\")] = L(\"rhs\")')",
 	"rv_err_in_handler_modes": "line 1: Excel \"1: 1002\", translated \" after second raise 1002\"",
 	"rv_err_resume_next_into_caller": "reported: Resume Next needs the statement that failed, which the translation does not track",
-	"rv_eval_order": "line 2: Excel \" eval rhs\", translated \" eval index\"",
 	"rv_gosub_depth": "line 1: Excel null, translated \"no limit up to 2000001\"",
 	"rv_scope_exit_error": "line 2: Excel \"  terminate local of Fails\", translated \"handler 5\"",
 	"rv_with_exit": "line 6: Excel \"  terminate exit sub\", translated \"after ExitSubInWith\"",

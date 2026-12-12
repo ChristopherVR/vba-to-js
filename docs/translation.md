@@ -117,6 +117,8 @@ comparisons in order; later alternatives are still skipped once a case matches.
 Unqualified `Array()` uses the module's `Option Base`, while `VBA.Array()` always starts at zero.
 `ReDim Preserve` keeps values in storage order. A Variant-held array can also change the
 last dimension's lower bound as in Excel; a declared array, including `Variant()`, cannot.
+An indexed Let into a value element of a statically typed array evaluates and coerces its
+value before its subscripts. A Variant-held array keeps its subscript-first order.
 Reading an array through a Variant requires one subscript per dimension in a single index
 list. A nested array element can then be indexed with a separate list, as in `v(i)(j)`.
 

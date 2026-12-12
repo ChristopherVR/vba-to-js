@@ -86,4 +86,5 @@ export {
 	vbMember,
 	vbRequireObject,
 	vbSetMember,
+	vbStoreArray,
 } from './statements';

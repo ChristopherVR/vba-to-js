@@ -108,10 +108,7 @@ export class AssignTranslator {
 			if (object) {
 				const name = this.ctx.facts.memberName(b.name);
 				return [
-					stmt(
-						call(this.x.helper('vbSetMember'), [object, str(name), this.storedValue(s, t)]),
-						s,
-					),
+					stmt(call(this.x.helper('vbSetMember'), [object, str(name), this.storedValue(s, t)]), s),
 				];
 			}
 		}
@@ -143,6 +140,28 @@ export class AssignTranslator {
 			return [stmt(this.x.calls.store(inv.group, access, receiver, args, value), s)];
 		}
 		const element = this.x.typeOf(target);
+		const subscripts = target.args.map((arg) => arg.value);
+		if (
+			inv?.kind === 'index' &&
+			this.x.typeOf(target.target).kind === 'array' &&
+			s.assignment === 'Let' &&
+			element.kind !== 'object' &&
+			subscripts.length > 0 &&
+			subscripts.every((index) => index != null)
+		) {
+			// An early-bound array Let evaluates and coerces its value before any subscript.
+			const indices = subscripts.map((index) => this.x.long(index));
+			return [
+				stmt(
+					call(this.x.helper('vbStoreArray'), [
+						this.storedValue(s, element),
+						this.x.expr(target.target),
+						...indices,
+					]),
+					s,
+				),
+			];
+		}
 		const place =
 			inv?.kind === 'index' || this.x.typeOf(target.target).kind !== 'object'
 				? this.x.calls.index(this.x.expr(target.target), target.args)

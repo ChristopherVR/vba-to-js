@@ -122,6 +122,13 @@ export class SimpleWriter {
 				return [
 					`${wrap(this.x.write(args[0] as B.Expression), PREC.atom)}.${this.x.calls.memberName(e, args[1])} = ${this.x.text(args[2] as B.Expression)}`,
 				];
+			case 'vbStoreArray': {
+				const [value, target, ...indices] = args;
+				if (!value || !target || !indices.length) return null;
+				return [
+					`${wrap(this.x.write(target), PREC.atom)}(${this.x.calls.args(indices)}) = ${this.x.text(value)}`,
+				];
+			}
 			case 'vbLetDefault':
 				return [
 					`${this.x.text(args[0] as B.Expression)} = ${this.x.text(args[1] as B.Expression)}`,

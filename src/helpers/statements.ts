@@ -69,6 +69,11 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 	return noMember('');
 }
 
+/** Stores an already evaluated Let value in a statically bound array. */
+export function vbStoreArray(value: unknown, target: unknown[], ...indices: number[]): void {
+	refItem(target, ...indices).value = value;
+}
+
 /** A statically bound VBA member still requires an assigned object receiver. */
 export function vbRequireObject<T>(target: T): NonNullable<T> {
 	if (target == null) throw new VbaRuntimeError(91);

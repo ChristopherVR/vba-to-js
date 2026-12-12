@@ -124,6 +124,15 @@ if (byteAssignment.status !== 'completed' || byteAssignment.value?.v !== 'aXc')
 		'  value = CDate(boxed)',
 		'  CDateErrors = CStr(typedError) & "|" & CStr(Err.Number)',
 		'End Function',
+		'Private Function StoreStep(ByRef trace As String, ByVal label As String) As Long',
+		'  trace = trace & label & ";"',
+		'  StoreStep = 1',
+		'End Function',
+		'Function ArrayStoreOrder() As String',
+		'  Dim trace As String, items(0 To 1) As Long',
+		'  items(StoreStep(trace, "index")) = StoreStep(trace, "rhs")',
+		'  ArrayStoreOrder = trace & CStr(items(1))',
+		'End Function',
 		'Function DateAddError() As Date',
 		'  DateAddError = DateAdd(Null, "abc", #1/1/2024#)',
 		'End Function',
@@ -206,10 +215,11 @@ if (byteAssignment.status !== 'completed' || byteAssignment.value?.v !== 'aXc')
 		// Readable TypeScript and its companion helpers also need no installed dependencies.
 		await writeFile(
 			join(bare, 'translated-run.mjs'),
-			`import { CDateErrors } from './Module1.ts';\n` +
+			`import { ArrayStoreOrder, CDateErrors } from './Module1.ts';\n` +
 				`const errors = CDateErrors();\n` +
 				`if (errors !== '6|13') throw new Error('Translated CDate: ' + errors);\n` +
-				`console.log('ok standalone translated CDate');\n`,
+				`if (ArrayStoreOrder() !== 'rhs;index;1') throw new Error('Translated typed array assignment');\n` +
+				`console.log('ok standalone translated CDate and typed array assignment');\n`,
 		);
 		console.log(
 			execFileSync(process.execPath, ['translated-run.mjs'], {
