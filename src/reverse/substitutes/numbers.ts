@@ -109,6 +109,14 @@ export class NumberFunctions {
 					'Math.atan2 uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved',
 				);
 				return atom(`${this.support.call('JsAtan2')}(${a(0).text}, ${a(1).text})`);
+			case 'log1p':
+				if (args.length !== 1 || e.arguments.some((arg) => arg.type === 'SpreadElement'))
+					return this.x.unsupported(e, 'Math.log1p needs one scalar numeric argument');
+				this.x.ctx.substitute(
+					e,
+					'Math.log1p uses a generated VBA helper for finite numbers greater than -1; JavaScript signed zero is not preserved',
+				);
+				return atom(`${this.support.call('JsLog1p')}(${a(0).text})`);
 			case 'pow':
 				return binaryOut('^', a(0), a(1));
 			case 'random':

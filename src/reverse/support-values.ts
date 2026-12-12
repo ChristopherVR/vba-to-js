@@ -35,6 +35,19 @@ Public Function JsAtan2(ByVal y As Double, ByVal x As Double) As Double
 	JsAtan2 = angle
 End Function`,
 	),
+	JsLog1p: P(
+		[],
+		`' Compensate for rounding in 1 + x before taking the logarithm.
+Public Function JsLog1p(ByVal x As Double) As Double
+	Dim shifted As Double
+	shifted = 1# + x
+	If shifted = 1# Then
+		JsLog1p = x
+	Else
+		JsLog1p = Log(shifted) * (x / (shifted - 1#))
+	End If
+End Function`,
+	),
 	JsHypot: P(
 		[],
 		`' Scale before squaring so intermediate powers stay in range for finite doubles.
