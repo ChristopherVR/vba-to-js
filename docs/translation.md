@@ -394,28 +394,28 @@ the reverse reports as a `name` error.
 
 ## How close the round trip comes
 
-Over the vba-interpreter conformance corpus (248 cases, 333 program modules besides the harness),
+Over the vba-interpreter conformance corpus (254 cases, 339 program modules besides the harness),
 VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
-| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 66      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 248     |
-| **different**                                                                      | 20      |
+| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 68      |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 252     |
+| **different**                                                                      | 19      |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-The 20 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
+The 19 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
 arguments become positional, module-qualified names lose
 their qualifier, type-declaration suffixes and `Def` statements become `As` clauses, the `Error`
 statement becomes `Err.Raise`, and a few control shapes come back as their equivalents. 51 cases carry a diagnostic (translator
-or reverse). Run back through the interpreter, the round-tripped programs of 245 of 249 cases
+or reverse). Run back through the interpreter, the round-tripped programs of 250 of 254 cases
 print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
-Excel in 109 of 248 cases, or 120 of 248 when numeric Variant subtypes are ignored.
+Excel in 132 of 254 cases, or 146 of 254 when numeric Variant subtypes are ignored.
 `src/translate/semantic-known.json` lists each remaining case with the reason. Both lists may only
 shrink.

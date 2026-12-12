@@ -89,6 +89,9 @@ if (dateBoundary.status !== 'completed' || dateBoundary.value?.v !== '0100-01-01
 const dateAddError = await p.run('DateAddError');
 if (dateAddError.status !== 'runtime' || dateAddError.error?.number !== 13)
   throw new Error('DateAdd precedence: ' + JSON.stringify(dateAddError));
+const weekNumber = await p.run('WeekNumber');
+if (weekNumber.status !== 'completed' || weekNumber.value?.v !== '1|54|1')
+  throw new Error('DatePart week rounding: ' + JSON.stringify(weekNumber));
 const byteAssignment = await p.run('ByteAssignment');
 if (byteAssignment.status !== 'completed' || byteAssignment.value?.v !== 'aXc')
   throw new Error('MidB byte assignment: ' + JSON.stringify(byteAssignment));
@@ -135,6 +138,13 @@ if (byteAssignment.status !== 'completed' || byteAssignment.value?.v !== 'aXc')
 		'End Function',
 		'Function DateAddError() As Date',
 		'  DateAddError = DateAdd(Null, "abc", #1/1/2024#)',
+		'End Function',
+		'Function WeekNumber() As String',
+		'  Dim rollover As Date, week54 As Date, beforeEpoch As Date',
+		'  rollover = CDate(CDbl(DateSerial(2023, 12, 31)) + 0.999999999)',
+		'  week54 = CDate(CDbl(DateSerial(2024, 12, 30)) + 0.999999999)',
+		'  beforeEpoch = CDate(CDbl(DateSerial(1898, 12, 31)) - 0.999999999)',
+		'  WeekNumber = CStr(DatePart("ww", rollover)) & "|" & CStr(DatePart("ww", week54, 3, 1)) & "|" & CStr(DatePart("ww", beforeEpoch))',
 		'End Function',
 		'Function ByteAssignment() As String',
 		'  Dim text As String',
@@ -215,11 +225,12 @@ if (byteAssignment.status !== 'completed' || byteAssignment.value?.v !== 'aXc')
 		// Readable TypeScript and its companion helpers also need no installed dependencies.
 		await writeFile(
 			join(bare, 'translated-run.mjs'),
-			`import { ArrayStoreOrder, CDateErrors } from './Module1.ts';\n` +
+			`import { ArrayStoreOrder, CDateErrors, WeekNumber } from './Module1.ts';\n` +
 				`const errors = CDateErrors();\n` +
 				`if (errors !== '6|13') throw new Error('Translated CDate: ' + errors);\n` +
 				`if (ArrayStoreOrder() !== 'rhs;index;1') throw new Error('Translated typed array assignment');\n` +
-				`console.log('ok standalone translated CDate and typed array assignment');\n`,
+				`if (WeekNumber() !== '1|54|1') throw new Error('Translated DatePart week rounding');\n` +
+				`console.log('ok standalone translated dates and typed array assignment');\n`,
 		);
 		console.log(
 			execFileSync(process.execPath, ['translated-run.mjs'], {
