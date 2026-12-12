@@ -357,7 +357,7 @@ onBeforeUnmount(() => {
 	padding: 8px 10px;
 	border: 1px solid var(--vj-rule-strong);
 	border-bottom: 0;
-	border-radius: 6px 6px 0 0;
+	border-radius: 12px 12px 0 0;
 	background: var(--vj-chrome);
 }
 .pg-field {
@@ -370,7 +370,7 @@ onBeforeUnmount(() => {
 	min-width: 120px;
 	padding: 4px 8px;
 	border: 1px solid var(--vj-rule-strong);
-	border-radius: 3px;
+	border-radius: 6px;
 	background: var(--vj-paper);
 	color: var(--vj-ink);
 	font: inherit;
@@ -378,16 +378,34 @@ onBeforeUnmount(() => {
 .pg-bar button {
 	padding: 5px 14px;
 	border: 1px solid var(--vj-rule-strong);
-	border-radius: 3px;
+	border-radius: 6px;
 	background: var(--vj-paper);
 	color: var(--vj-ink);
 	font-size: 14px;
 	font-weight: 500;
 }
+.pg-bar .pg-run::before {
+	content: '';
+	display: inline-block;
+	margin-right: 8px;
+	border: 5px solid transparent;
+	border-right: 0;
+	border-left: 8px solid currentColor;
+}
 .pg-bar .pg-run {
 	border-color: var(--vj-accent);
 	background: var(--vj-accent);
 	color: var(--vj-on-accent);
+}
+.pg-bar button:enabled:hover {
+	border-color: var(--vp-c-brand-1);
+}
+.pg-bar .pg-run:enabled:hover {
+	background: var(--vp-c-brand-2);
+}
+.pg-bar button:focus-visible {
+	outline: 2px solid var(--vp-c-brand-1);
+	outline-offset: 2px;
 }
 .pg-bar button:disabled {
 	opacity: 0.5;
@@ -400,7 +418,7 @@ onBeforeUnmount(() => {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	border: 1px solid var(--vj-rule-strong);
-	border-radius: 0 0 6px 6px;
+	border-radius: 0 0 12px 12px;
 	overflow: hidden;
 }
 .pg-pane {
@@ -590,7 +608,7 @@ onBeforeUnmount(() => {
 	margin: 0;
 	padding: 8px 10px;
 	border: 1px solid var(--vj-rule);
-	border-radius: 3px;
+	border-radius: 6px;
 	background: var(--vj-chrome);
 	color: var(--vj-ink);
 	font-family: var(--vp-font-family-mono);

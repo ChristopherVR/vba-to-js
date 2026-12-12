@@ -4,10 +4,14 @@
 [![CI](https://github.com/ChristopherVR/vba-to-js/actions/workflows/ci.yml/badge.svg)](https://github.com/ChristopherVR/vba-to-js/actions/workflows/ci.yml)
 [![Docs](https://github.com/ChristopherVR/vba-to-js/actions/workflows/docs.yml/badge.svg)](https://christophervr.github.io/vba-to-js/)
 
-Turn VBA into JavaScript: translate macros to readable TypeScript you can keep (and back to VBA),
-or compile them and run them fast in a sandbox. The output is plain JavaScript or TypeScript with
-no runtime dependency: a translation comes with the few helpers it uses, and a compiled module
-carries the runtime it needs.
+[![Turn VBA into JavaScript](https://raw.githubusercontent.com/ChristopherVR/vba-to-js/main/.github/assets/home.png)](https://christophervr.github.io/vba-to-js/)
+
+Compile VBA macros to standalone JavaScript, or translate them to readable TypeScript and back
+to VBA. Compiled modules include the runtime. Translated projects include the helpers they use.
+
+[Compare the outputs](https://christophervr.github.io/vba-to-js/) for a Fibonacci macro.
+Switch between TypeScript and JavaScript, then choose **Compile and run** to see what
+`Fib(20)` prints.
 
 **[Documentation](https://christophervr.github.io/vba-to-js/)** | [Translate a module](https://christophervr.github.io/vba-to-js/guide/translate) | [Compile a macro](https://christophervr.github.io/vba-to-js/guide/getting-started) |
 [Playground](https://christophervr.github.io/vba-to-js/playground) | [API reference](https://christophervr.github.io/vba-to-js/api/)

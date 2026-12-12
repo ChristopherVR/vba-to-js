@@ -1,27 +1,19 @@
-/*
- * vba-to-js documentation theme.
- *
- * A sibling of the vba-interpreter site's theme (github.com/ChristopherVR/vba-interpreter,
- * docs/.vitepress/theme/style.css), which this file copies: the same VBA-editor look (a white code
- * window on cool grey chrome, keywords in blue and comments in green, IBM Plex bundled with the
- * site, so pages make no font requests), with a deep teal accent instead of the editor's navy so
- * the two sites read as a pair and are never confused.
- */
+/* The site's daytime and night palettes. IBM Plex is served locally. */
 
 :root {
-	--vj-paper: #ffffff;
-	--vj-chrome: #eef1f6;
-	--vj-rule: #dde2ea;
-	--vj-rule-strong: #c3cbd8;
-	--vj-ink: #1b2333;
-	--vj-ink-2: #4a5468;
-	--vj-ink-3: #6b7486;
-	--vj-accent: #0b5560;
-	--vj-accent-hover: #117080;
-	--vj-accent-soft: rgba(11, 85, 96, 0.05);
+	--vj-paper: #fffdfb;
+	--vj-chrome: #fbefe9;
+	--vj-rule: #ecdcd7;
+	--vj-rule-strong: #d6bbb6;
+	--vj-ink: #301e39;
+	--vj-ink-2: #594459;
+	--vj-ink-3: #795f70;
+	--vj-accent: #912b4f;
+	--vj-accent-hover: #712042;
+	--vj-accent-soft: rgba(145, 43, 79, 0.05);
 	--vj-on-accent: #ffffff;
 	--vj-titlebar: #1b7684;
-	--vj-link: #0a6878;
+	--vj-link: #843254;
 	--vj-green: #2f8a3c;
 	--vj-red: #b3261e;
 
@@ -33,19 +25,19 @@
 }
 
 .dark {
-	--vj-paper: #1a1f29;
-	--vj-chrome: #222835;
-	--vj-rule: #2e3545;
-	--vj-rule-strong: #404a5e;
-	--vj-ink: #dfe4ee;
-	--vj-ink-2: #a9b2c4;
-	--vj-ink-3: #8790a3;
-	--vj-accent: #6fd0d0;
-	--vj-accent-hover: #94dede;
-	--vj-accent-soft: rgba(111, 208, 208, 0.06);
-	--vj-on-accent: #062a2e;
+	--vj-paper: #201829;
+	--vj-chrome: #302236;
+	--vj-rule: #58394f;
+	--vj-rule-strong: #78536a;
+	--vj-ink: #ffece3;
+	--vj-ink-2: #d7bdcc;
+	--vj-ink-3: #c19fb3;
+	--vj-accent: #ffb693;
+	--vj-accent-hover: #ffcfb0;
+	--vj-accent-soft: rgba(255, 182, 147, 0.06);
+	--vj-on-accent: #271735;
 	--vj-titlebar: #1d4d55;
-	--vj-link: #7fd8d6;
+	--vj-link: #ffc099;
 	--vj-green: #63b56f;
 	--vj-red: #ff8a80;
 
@@ -64,10 +56,10 @@
 	--vp-c-brand-1: var(--vj-link);
 	--vp-c-brand-2: var(--vj-accent-hover);
 	--vp-c-brand-3: var(--vj-accent);
-	--vp-c-brand-soft: rgba(11, 85, 96, 0.1);
+	--vp-c-brand-soft: rgba(145, 43, 79, 0.1);
 
 	--vp-c-bg: var(--vj-paper);
-	--vp-c-bg-alt: #f6f8fb;
+	--vp-c-bg-alt: #fcf5f1;
 	--vp-c-bg-soft: var(--vj-chrome);
 	--vp-c-bg-elv: var(--vj-paper);
 	--vp-c-text-1: var(--vj-ink);
@@ -108,11 +100,11 @@
 }
 
 .dark {
-	--vp-c-bg-alt: #161b24;
-	--vp-c-brand-soft: rgba(111, 208, 208, 0.14);
+	--vp-c-bg-alt: #191320;
+	--vp-c-brand-soft: rgba(255, 182, 147, 0.14);
 	--vp-c-tip-soft: rgba(99, 181, 111, 0.1);
-	--vp-code-color: #a6e3e1;
-	--vp-local-search-highlight-text: #062a2e;
+	--vp-code-color: #ffc099;
+	--vp-local-search-highlight-text: #271735;
 }
 
 /* The VBA editor selects in navy. */
@@ -134,10 +126,11 @@ body {
 .vp-doc h2,
 .vp-doc h3 {
 	font-weight: 600;
-	letter-spacing: -0.012em;
+	letter-spacing: -0.032em;
 }
 .vp-doc h1 {
-	font-size: 2.05rem;
+	font-weight: 700;
+	font-size: clamp(2rem, 3.4vw, 2.65rem);
 	line-height: 1.2;
 }
 .vp-doc h2 {
@@ -171,7 +164,7 @@ body {
 /* Code blocks: a white editor window with a hairline frame. */
 .vp-doc div[class*='language-'] {
 	border: 1px solid var(--vj-rule-strong);
-	border-radius: 5px;
+	border-radius: 10px;
 }
 .vp-doc div[class*='language-'] > span.lang {
 	color: var(--vj-ink-3);
@@ -180,7 +173,7 @@ body {
 .vp-doc .vp-code-group .tabs {
 	border: 1px solid var(--vj-rule-strong);
 	border-bottom: 0;
-	border-radius: 5px 5px 0 0;
+	border-radius: 10px 10px 0 0;
 	box-shadow: none;
 }
 .vp-doc .vp-code-group div[class*='language-'] {
@@ -244,10 +237,10 @@ body {
 
 /* The navigation bar: a quiet rule under it, the logo a little smaller than the default. */
 .VPNavBar .logo {
-	height: 26px;
+	height: 32px;
 }
 .VPNavBarTitle .title {
-	font-weight: 600;
+	font: 500 17px var(--vp-font-family-mono);
 	letter-spacing: -0.01em;
 }
 .VPSidebarItem.level-0 > .item > .text {
