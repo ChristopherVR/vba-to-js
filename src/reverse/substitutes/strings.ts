@@ -40,9 +40,6 @@ const RESULT: Readonly<Record<string, VbaType>> = {
 	split: listType(STRING),
 };
 
-const isPlain = (text: string): boolean =>
-	/^(?:[A-Za-z_][\w.]*|"(?:[^"]|"")*"|-?[\d.]+)$/.test(text);
-
 export class StringMethods {
 	constructor(private readonly x: ExpressionWriter) {}
 
@@ -90,11 +87,10 @@ export class StringMethods {
 				return atom(
 					`${this.support.call('StrStartsWith')}(${str}, ${a(0)}${has(1) ? `, ${a(1)}` : ''})`,
 				);
-			case 'endsWith': {
-				const t = a(0);
-				if (isPlain(t)) return { text: `Right$(${str}, Len(${t})) = ${t}`, prec: PREC.compare };
-				return atom(`${this.support.call('StrEndsWith')}(${str}, ${t})`);
-			}
+			case 'endsWith':
+				return atom(
+					`${this.support.call('StrEndsWith')}(${str}, ${a(0)}${has(1) ? `, ${a(1)}` : ''})`,
+				);
 			case 'indexOf': {
 				const from = has(1) ? this.plusOne(args[1] as B.Expression) : '1';
 				return binaryOut('-', atom(`InStr(${from}, ${str}, ${a(0)}, vbBinaryCompare)`), atom('1'));

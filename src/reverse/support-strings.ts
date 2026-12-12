@@ -64,9 +64,22 @@ End Function`,
 	),
 	StrEndsWith: P(
 		[],
-		`' Whether a string ends with another (s.endsWith(t)).
-Public Function StrEndsWith(ByVal s As String, ByVal t As String) As Boolean
-	StrEndsWith = Right$(s, Len(t)) = t
+		`' Whether a string prefix ending at a zero-based, clamped position has this suffix.
+Public Function StrEndsWith(ByVal s As String, ByVal t As String, Optional ByVal endPosition As Variant) As Boolean
+	Dim limit As Long, width As Long
+	width = Len(t)
+	If width = 0 Then
+		StrEndsWith = True
+		Exit Function
+	End If
+	limit = Len(s)
+	If IsMissing(endPosition) Then endPosition = limit
+	If IsEmpty(endPosition) Then endPosition = limit
+	If IsNull(endPosition) Then Exit Function
+	If endPosition <= 0 Then Exit Function
+	If endPosition < limit Then limit = Fix(endPosition)
+	If width > limit Then Exit Function
+	StrEndsWith = StrComp(Mid$(s, limit - width + 1, width), t, vbBinaryCompare) = 0
 End Function`,
 	),
 	StrSplit: P(
