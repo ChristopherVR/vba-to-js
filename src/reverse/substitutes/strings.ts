@@ -62,6 +62,10 @@ export class StringMethods {
 		return binaryOut('+', this.x.write(i), atom('1')).text;
 	}
 
+	private indexOf(receiver: string, needle: string, position?: string): string {
+		return `${this.support.call('StrIndexOf')}(${receiver}, ${needle}${position === undefined ? '' : `, ${position}`})`;
+	}
+
 	/** A string method call, or null when the name is not one. */
 	call(e: B.CallExpression, name: string, s: Out): Out | null {
 		const args = e.arguments as B.Expression[];
@@ -82,7 +86,10 @@ export class StringMethods {
 			case 'trimEnd':
 				return atom(`RTrim$(${str})`);
 			case 'includes':
-				return { text: `InStr(1, ${str}, ${a(0)}, vbBinaryCompare) > 0`, prec: PREC.compare };
+				return {
+					text: `${this.indexOf(str, a(0), has(1) ? a(1) : undefined)} >= 0`,
+					prec: PREC.compare,
+				};
 			case 'startsWith':
 				return atom(
 					`${this.support.call('StrStartsWith')}(${str}, ${a(0)}${has(1) ? `, ${a(1)}` : ''})`,
@@ -92,9 +99,7 @@ export class StringMethods {
 					`${this.support.call('StrEndsWith')}(${str}, ${a(0)}${has(1) ? `, ${a(1)}` : ''})`,
 				);
 			case 'indexOf':
-				return atom(
-					`${this.support.call('StrIndexOf')}(${str}, ${a(0)}${has(1) ? `, ${a(1)}` : ''})`,
-				);
+				return atom(this.indexOf(str, a(0), has(1) ? a(1) : undefined));
 			case 'lastIndexOf':
 				return atom(
 					`${this.support.call('StrLastIndexOf')}(${str}, ${a(0)}${has(1) ? `, ${a(1)}` : ''})`,

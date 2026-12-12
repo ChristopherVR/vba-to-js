@@ -13,7 +13,7 @@ Public Sub main()
     Dim t As String
     t = Trim$(s)
     Debug.Print UCase$(t) & " " & LCase$(t) & " " & CStr(Len(t))
-    Debug.Print CStr(TsSupport.StrIndexOf(t, "o")) & " " & CStr(TsSupport.StrLastIndexOf(t, "o")) & " " & TsSupport.ToText(InStr(1, t, "World", vbBinaryCompare) > 0) & " " & TsSupport.ToText(TsSupport.StrStartsWith(t, "Hell")) & " " & TsSupport.ToText(TsSupport.StrEndsWith(t, "!"))
+    Debug.Print CStr(TsSupport.StrIndexOf(t, "o")) & " " & CStr(TsSupport.StrLastIndexOf(t, "o")) & " " & TsSupport.ToText(TsSupport.StrIndexOf(t, "World") >= 0) & " " & TsSupport.ToText(TsSupport.StrStartsWith(t, "Hell")) & " " & TsSupport.ToText(TsSupport.StrEndsWith(t, "!"))
     Debug.Print TsSupport.StrSlice(t, 0, 5) & " " & TsSupport.StrSlice(t, -5) & " " & TsSupport.StrSubstring(t, 7) & " " & Mid$(t, 2, 1) & " " & Mid$(t, 5, 1)
     Debug.Print Replace(t, "World", "There", 1, 1) & " " & Join(Split(t, ", "), "|") & " " & Replace(Space$(3), " ", "ab")
     Debug.Print TsSupport.StrPadStart("7", 3, "0") & " " & (TsSupport.StrPadEnd("x", 3, "-") & "|") & " " & CStr(AscW(Mid$(t, 1, 1))) & " " & ChrW(65)
