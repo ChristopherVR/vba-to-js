@@ -91,10 +91,10 @@ export class StringMethods {
 				return atom(
 					`${this.support.call('StrEndsWith')}(${str}, ${a(0)}${has(1) ? `, ${a(1)}` : ''})`,
 				);
-			case 'indexOf': {
-				const from = has(1) ? this.plusOne(args[1] as B.Expression) : '1';
-				return binaryOut('-', atom(`InStr(${from}, ${str}, ${a(0)}, vbBinaryCompare)`), atom('1'));
-			}
+			case 'indexOf':
+				return atom(
+					`${this.support.call('StrIndexOf')}(${str}, ${a(0)}${has(1) ? `, ${a(1)}` : ''})`,
+				);
 			case 'lastIndexOf':
 				return atom(
 					`${this.support.call('StrLastIndexOf')}(${str}, ${a(0)}${has(1) ? `, ${a(1)}` : ''})`,

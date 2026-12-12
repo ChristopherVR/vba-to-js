@@ -82,6 +82,26 @@ Public Function StrEndsWith(ByVal s As String, ByVal t As String, Optional ByVal
 	StrEndsWith = StrComp(Mid$(s, limit - width + 1, width), t, vbBinaryCompare) = 0
 End Function`,
 	),
+	StrIndexOf: P(
+		[],
+		`' Match from a clamped, zero-based UTF-16 position.
+Public Function StrIndexOf(ByVal s As String, ByVal t As String, Optional ByVal position As Double = 0) As Long
+	Dim offset As Long, size As Long
+	size = Len(s)
+	If position >= size Then
+		offset = size
+	ElseIf position > 0 Then
+		offset = Fix(position)
+	End If
+	If Len(t) = 0 Then
+		StrIndexOf = offset
+	ElseIf Len(t) > size - offset Then
+		StrIndexOf = -1
+	Else
+		StrIndexOf = InStr(offset + 1, s, t, vbBinaryCompare) - 1
+	End If
+End Function`,
+	),
 	StrLastIndexOf: P(
 		[],
 		`' Limit the match start, not its end, and keep an empty needle at that position.

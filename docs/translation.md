@@ -378,9 +378,10 @@ it requires `x > -1` and does not preserve signed zero.
 `Math.expm1(x)` also preserves small values near zero, for finite inputs and results VBA can
 represent. It does not preserve signed zero or JavaScript infinity or NaN.
 
-For string `lastIndexOf`, the VBA output preserves an optional numeric starting position, with
-the same truncation and clamping as TypeScript. An omitted or undefined position searches from
-the end. Empty search strings return the clamped position.
+For string `indexOf` and `lastIndexOf`, the VBA output preserves an optional numeric starting
+position with TypeScript's truncation and clamping. An omitted or undefined position searches
+from the beginning for `indexOf` and from the end for `lastIndexOf`. Empty search strings return
+the clamped position. Positions count UTF-16 code units.
 
 A construct with no meaningful VBA rendering is a `subset` error at its TypeScript line and column,
 written as a `' (not converted: ...)` comment, and the rest of the module is still written. Each
