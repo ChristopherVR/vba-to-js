@@ -1,5 +1,5 @@
-// Numbers and `Math` as VBA's: `Math.floor` is `Int`, `Math.round(x)` is `Int(x + 0.5)` as
-// TypeScript rounds, `Math.max` is `TsSupport.MaxOf`; `parseInt`, `Number`, `isNaN` and the
+// Numbers and `Math` as VBA's: `Math.floor` is `Int`, `Math.round` is `TsSupport.JsRound` and
+// `Math.max` is `TsSupport.MaxOf`; `parseInt`, `Number`, `isNaN` and the
 // `Number.` functions; `n.toFixed(d)` is `Format$`, `n.toString(radix)` is `CStr`, `Hex$` or `Oct$`.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
@@ -98,9 +98,9 @@ export class NumberFunctions {
 			case 'round':
 				this.x.ctx.substitute(
 					e,
-					'Math.round(x) is Int(x + 0.5), which rounds halves up as TypeScript does (VBA Round rounds them to even)',
+					'Math.round uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved',
 				);
-				return atom(`Int(${binaryOut('+', a(0), atom('0.5')).text})`);
+				return atom(`${this.support.call('JsRound')}(${a(0).text})`);
 			case 'pow':
 				return binaryOut('^', a(0), a(1));
 			case 'random':

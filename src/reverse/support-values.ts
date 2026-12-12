@@ -4,6 +4,16 @@
 import { P, type SupportProcedure } from './support-procedure';
 
 export const VALUE_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
+	JsRound: P(
+		[],
+		`' Round finite doubles toward the nearest integer, with ties toward positive infinity.
+Public Function JsRound(ByVal value As Double) As Double
+	Dim lower As Double
+	lower = Int(value)
+	JsRound = lower
+	If value - lower >= 0.5 Then JsRound = lower + 1
+End Function`,
+	),
 	JsRemainder: P(
 		[],
 		`Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double

@@ -1,7 +1,7 @@
 ' warning substitute 5:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 31:25 map is a loop over the array, with the callback written in place
-' warning substitute 34:14 Math.round(x) is Int(x + 0.5), which rounds halves up as TypeScript does (VBA Round rounds them to even)
-' warning substitute 34:31 Math.round(x) is Int(x + 0.5), which rounds halves up as TypeScript does (VBA Round rounds them to even)
+' warning substitute 34:14 Math.round uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved
+' warning substitute 34:31 Math.round uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved
 ' warning substitute 36:3 Number(x) is CDbl(x), which fails on text that is not a number (TypeScript: NaN)
 ' warning substitute 37:3 parseInt is Fix(Val(s)): text that is not a number gives 0 (TypeScript: NaN)
 ' warning substitute 38:3 parseFloat is Val: text that is not a number gives 0 (TypeScript: NaN)
@@ -48,7 +48,7 @@ Public Sub main()
     Debug.Print TsSupport.ToText(TsSupport.ArrayAt(xs, -1)) & " " & Join(mapped, ",")
 
     Debug.Print TsSupport.ToText(TsSupport.MaxOf(1, 5, 3)) & " " & TsSupport.ToText(TsSupport.MinOf(4, 2)) & " " & CStr(Abs(-3)) & " " & CStr(Int(2.7)) & " " & CStr(-Int(-2.1))
-    Debug.Print CStr(Int(2.5 + 0.5)) & " " & CStr(Int(3.5 + 0.5)) & " " & CStr(Sqr(16)) & " " & CStr(2 ^ 10) & " " & TsSupport.ToText(2 ^ 3)
+    Debug.Print CStr(TsSupport.JsRound(2.5)) & " " & CStr(TsSupport.JsRound(3.5)) & " " & CStr(Sqr(16)) & " " & CStr(2 ^ 10) & " " & TsSupport.ToText(2 ^ 3)
     Debug.Print TsSupport.ToText(CDbl("12") + 1) & " " & CStr(Fix(Val("42px"))) & " " & CStr(Val("2.5")) & " " & TsSupport.ToText(TsSupport.IsInteger(4)) & " " & Format$(3.14159, "0.00")
     Debug.Print CStr(12) & "!" & " " & LCase$(Hex$(255)) & " " & CStr(Fix(-2.5)) & " " & CStr(Sgn(-4))
 End Sub
@@ -56,6 +56,14 @@ End Sub
 Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
 Option Explicit
+
+' Round finite doubles toward the nearest integer, with ties toward positive infinity.
+Public Function JsRound(ByVal value As Double) As Double
+    Dim lower As Double
+    lower = Int(value)
+    JsRound = lower
+    If value - lower >= 0.5 Then JsRound = lower + 1
+End Function
 
 ' Stores a value of any kind: with Set when it is an object.
 Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)

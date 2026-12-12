@@ -1,6 +1,6 @@
 // TypeScript's standard library as VBA's: string methods (strings.ts), array methods
-// (arrays.ts), `Math` (`Math.floor` is `Int`, `Math.round(x)` is `Int(x + 0.5)` as TypeScript
-// rounds, `Math.max` is `TsSupport.MaxOf`) and numbers (`parseInt`, `toFixed`) in numbers.ts, the
+// (arrays.ts), `Math` (`Math.floor` is `Int`, `Math.round` is `TsSupport.JsRound` and
+// `Math.max` is `TsSupport.MaxOf`) and numbers (`parseInt`, `toFixed`) in numbers.ts, the
 // conversions to text (`String(x)`, a template literal's values) and `console.log`, which is
 // `Debug.Print` with the values as TypeScript would print them (`true`, not `True`).
 import type * as B from '@babel/types';
