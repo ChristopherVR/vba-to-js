@@ -86,6 +86,9 @@ try {
 const dateBoundary = await p.run('DateBoundary');
 if (dateBoundary.status !== 'completed' || dateBoundary.value?.v !== '0100-01-01 12:00:00|6')
   throw new Error('Date boundary: ' + JSON.stringify(dateBoundary));
+const dateAddError = await p.run('DateAddError');
+if (dateAddError.status !== 'runtime' || dateAddError.error?.number !== 13)
+  throw new Error('DateAdd precedence: ' + JSON.stringify(dateAddError));
 const byteAssignment = await p.run('ByteAssignment');
 if (byteAssignment.status !== 'completed' || byteAssignment.value?.v !== 'aXc')
   throw new Error('MidB byte assignment: ' + JSON.stringify(byteAssignment));
@@ -109,6 +112,9 @@ if (byteAssignment.status !== 'completed' || byteAssignment.value?.v !== 'aXc')
 		'  number = Err.Number',
 		'  On Error GoTo 0',
 		'  DateBoundary = Format(earliest, "yyyy-mm-dd hh:nn:ss") & "|" & CStr(number)',
+		'End Function',
+		'Function DateAddError() As Date',
+		'  DateAddError = DateAdd(Null, "abc", #1/1/2024#)',
 		'End Function',
 		'Function ByteAssignment() As String',
 		'  Dim text As String',
