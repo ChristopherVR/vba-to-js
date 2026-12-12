@@ -170,6 +170,10 @@ export class CallWriter {
 				const type = typeName.map((part, i) => vbaName(part, i > 0)).join('.');
 				return { text: `TypeOf ${wrap(arg(0), PREC.compare + 1)} Is ${type}`, prec: PREC.compare };
 			}
+			case 'typedCDate':
+				return args.length === 1
+					? this.applied('CDate', args)
+					: this.x.unsupported(e, 'typedCDate needs one VBA operand');
 			case 'declaredLength': {
 				const shape = declaredLengthCall(e);
 				return shape
@@ -309,7 +313,7 @@ export class CallWriter {
 				return typeNamed('Boolean');
 			if (helper === 'declaredLength') return typeNamed('Long');
 			if (isImplicitConversion(helper)) return typeNamed(helper.slice(2));
-			const converted = CONVERSION_RESULT.get(helper);
+			const converted = CONVERSION_RESULT.get(helper === 'typedCDate' ? 'CDate' : helper);
 			if (converted) return typeNamed(converted);
 			if (helper.endsWith('$') || STRING_FUNCTIONS.has(helper)) return typeNamed('String');
 			if (helper === 'copy' && e.arguments[0]) return this.x.kindOf(e.arguments[0]);

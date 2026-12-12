@@ -113,6 +113,17 @@ if (byteAssignment.status !== 'completed' || byteAssignment.value?.v !== 'aXc')
 		'  On Error GoTo 0',
 		'  DateBoundary = Format(earliest, "yyyy-mm-dd hh:nn:ss") & "|" & CStr(number)',
 		'End Function',
+		'Function CDateErrors() As String',
+		'  Dim typed As Double, boxed As Variant, value As Date, typedError As Long',
+		'  typed = 3000000',
+		'  boxed = typed',
+		'  On Error Resume Next',
+		'  value = CDate(typed)',
+		'  typedError = Err.Number',
+		'  Err.Clear',
+		'  value = CDate(boxed)',
+		'  CDateErrors = CStr(typedError) & "|" & CStr(Err.Number)',
+		'End Function',
 		'Function DateAddError() As Date',
 		'  DateAddError = DateAdd(Null, "abc", #1/1/2024#)',
 		'End Function',
@@ -148,6 +159,10 @@ if (byteAssignment.status !== 'completed' || byteAssignment.value?.v !== 'aXc')
 			`  throw new Error('no standalone helpers');\n` +
 			`const { compileToModule } = await import('${pkg.name}/compile');\n` +
 			`const { mkdtempSync, readFileSync, writeFileSync } = await import('node:fs');\n` +
+			`const { dirname, join } = await import('node:path');\n` +
+			`const bareDir = dirname(process.argv[2]);\n` +
+			`writeFileSync(join(bareDir, ts.fileName), ts.code);\n` +
+			`for (const file of ts.support) writeFileSync(join(bareDir, file.fileName), file.code);\n` +
 			`writeFileSync(process.argv[2], (await compileToModule({ modules })).code);\n` +
 			`const fileModules = [{ name: 'Module1', kind: 'standard', source: ${JSON.stringify(fileMacro)} }];\n` +
 			`writeFileSync(process.argv[3], (await compileToModule({ modules: fileModules })).code);\n` +
@@ -187,6 +202,20 @@ if (byteAssignment.status !== 'completed' || byteAssignment.value?.v !== 'aXc')
 		);
 		console.log(
 			execFileSync(process.execPath, ['run.mjs'], { cwd: bare, encoding: 'utf8' }).trim(),
+		);
+		// Readable TypeScript and its companion helpers also need no installed dependencies.
+		await writeFile(
+			join(bare, 'translated-run.mjs'),
+			`import { CDateErrors } from './Module1.ts';\n` +
+				`const errors = CDateErrors();\n` +
+				`if (errors !== '6|13') throw new Error('Translated CDate: ' + errors);\n` +
+				`console.log('ok standalone translated CDate');\n`,
+		);
+		console.log(
+			execFileSync(process.execPath, ['translated-run.mjs'], {
+				cwd: bare,
+				encoding: 'utf8',
+			}).trim(),
 		);
 		// The browser platform comes from the module itself: the page needs nothing installed.
 		await writeFile(

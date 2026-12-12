@@ -38,6 +38,10 @@ a package dependency when printing to stdout; use `--import-helpers` only if tha
 intentional. Neither the generated helper files nor compiled `program.js` need the converter
 installed. Macros that use Office objects still need a host to provide them.
 
+In readable TypeScript output, `CDate` preserves the difference between a statically
+typed numeric operand (error 6 for overflow) and a Variant holding the same
+out-of-range value (error 13). Reversing the generated code restores a VBA `CDate` call.
+
 In readable TypeScript output, `TypeOf value Is Object` checks the value instead of
 comparing `TypeName` to a string. It matches class instances, not declared records
 or non-object Variants, and raises error 91 for `Nothing`. For a named type outside

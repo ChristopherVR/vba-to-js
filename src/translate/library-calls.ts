@@ -62,6 +62,8 @@ export class LibraryCalls {
 		const args = written.some((a) => a.name !== null)
 			? this.args.libraryPositional(site)
 			: this.args.written(written);
+		if (name === 'CDate' && invocation.typedArgument)
+			return call(this.x.helper('typedCDate'), args);
 		if (this.x.ctx.compareText && entry.convention === 'compare') {
 			return call(member(this.x.helper('Text'), libraryTsName(name)), args);
 		}

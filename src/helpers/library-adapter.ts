@@ -55,6 +55,7 @@ function invoke(
 	fn: RuntimeFn,
 	given: readonly unknown[],
 	mode: number,
+	typedConversion: boolean,
 ): unknown {
 	const s = session();
 	// `InStr(s, "x")`: the optional Start comes first, so a call with only the required arguments
@@ -65,7 +66,7 @@ function invoke(
 	let result: unknown;
 	switch (entry.convention) {
 		case 'conversion':
-			result = fn(values[0] ?? EMPTY, s, false);
+			result = fn(values[0] ?? EMPTY, s, typedConversion);
 			break;
 		case 'compare':
 			// The module's Option Compare: Binary (0), or Text (1) for the `Text` helpers.
@@ -95,12 +96,13 @@ function invoke(
  * A library function as a helper, typed by the caller's declaration. `mode` is the Option Compare
  * of the code calling it (0 Binary, 1 Text) for the functions that compare strings.
  */
-export function lib<F>(name: string, mode = 0): F {
+export function lib<F>(name: string, mode = 0, typedConversion = false): F {
 	const entry = libraryEntry(name);
 	const exports = runtime as unknown as Readonly<Record<string, unknown>>;
 	const fn = entry.runtime === null ? undefined : exports[entry.runtime];
 	if (typeof fn !== 'function') throw new Error(`vba-to-js/helpers: ${name} has no runtime export`);
-	const helper = (...args: unknown[]): unknown => invoke(entry, fn as RuntimeFn, args, mode);
+	const helper = (...args: unknown[]): unknown =>
+		invoke(entry, fn as RuntimeFn, args, mode, typedConversion);
 	Object.defineProperty(helper, 'name', { value: name.replace('$', 'S') });
 	return helper as F;
 }

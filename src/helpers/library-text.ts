@@ -88,6 +88,8 @@ export const CBool = lib<(v: V) => boolean>('CBool');
 export const CByte = lib<(v: V) => Byte>('CByte');
 export const CCur = lib<(v: V) => Currency>('CCur');
 export const CDate = lib<(v: V) => VbDate>('CDate');
+/** CDate when the VBA binder knows the operand is not a Variant. */
+export const typedCDate = lib<(v: V) => VbDate>('CDate', 0, true);
 export const CVDate = lib<(v: V) => V>('CVDate');
 export const CDbl = lib<(v: V) => Double>('CDbl');
 export const CDec = lib<(v: V) => V>('CDec');
