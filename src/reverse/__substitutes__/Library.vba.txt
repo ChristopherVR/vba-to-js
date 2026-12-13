@@ -282,18 +282,22 @@ Public Function ArrayReverse(ByRef arr As Variant) As Variant
     ArrayReverse = out
 End Function
 
-' A position given to slice: missing is the default, a negative one counts from the end, and
-' the result is between 0 and n.
-Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long) As Long
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
     If IsMissing(value) Or IsEmpty(value) Then
         Position = fallback
-    ElseIf value < 0 Then
-        Position = n + Fix(value)
-    Else
-        Position = Fix(value)
+        Exit Function
     End If
-    If Position < 0 Then Position = 0
-    If Position > n Then Position = n
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
 End Function
 
 ' The largest of the values (Math.max), looking inside arrays; Empty when there are none.
@@ -332,17 +336,17 @@ Public Function StrSlice(ByVal s As String, Optional ByVal startAt As Variant, O
     If b > a Then StrSlice = Mid$(s, a + 1, b - a)
 End Function
 
-' Part of a string (s.substring(start, end)): positions are clamped to the string and swapped
-' when the end comes first.
-Public Function StrSubstring(ByVal s As String, ByVal startAt As Long, Optional ByVal endAt As Variant) As String
-    Dim b As Long, t As Long
-    If IsMissing(endAt) Then b = Len(s) Else b = endAt
-    If startAt < 0 Then startAt = 0
-    If b < 0 Then b = 0
-    If startAt > Len(s) Then startAt = Len(s)
-    If b > Len(s) Then b = Len(s)
-    If b < startAt Then t = b: b = startAt: startAt = t
-    StrSubstring = Mid$(s, startAt + 1, b - startAt)
+' Part of a string (s.substring(start, end)): clamp both positions and swap reversed bounds.
+Public Function StrSubstring(ByVal s As String, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As String
+    Dim a As Long, b As Long, size As Long
+    size = Len(s)
+    a = Position(startAt, size, 0, False)
+    b = Position(endAt, size, size, False)
+    If a < b Then
+        StrSubstring = Mid$(s, a + 1, b - a)
+    ElseIf b < a Then
+        StrSubstring = Mid$(s, b + 1, a - b)
+    End If
 End Function
 
 ' A string padded at the start to a length (s.padStart(n, fill)).

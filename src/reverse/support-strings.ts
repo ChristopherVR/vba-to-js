@@ -15,18 +15,18 @@ Public Function StrSlice(ByVal s As String, Optional ByVal startAt As Variant, O
 End Function`,
 	),
 	StrSubstring: P(
-		[],
-		`' Part of a string (s.substring(start, end)): positions are clamped to the string and swapped
-' when the end comes first.
-Public Function StrSubstring(ByVal s As String, ByVal startAt As Long, Optional ByVal endAt As Variant) As String
-	Dim b As Long, t As Long
-	If IsMissing(endAt) Then b = Len(s) Else b = endAt
-	If startAt < 0 Then startAt = 0
-	If b < 0 Then b = 0
-	If startAt > Len(s) Then startAt = Len(s)
-	If b > Len(s) Then b = Len(s)
-	If b < startAt Then t = b: b = startAt: startAt = t
-	StrSubstring = Mid$(s, startAt + 1, b - startAt)
+		['Position'],
+		`' Part of a string (s.substring(start, end)): clamp both positions and swap reversed bounds.
+Public Function StrSubstring(ByVal s As String, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As String
+	Dim a As Long, b As Long, size As Long
+	size = Len(s)
+	a = Position(startAt, size, 0, False)
+	b = Position(endAt, size, size, False)
+	If a < b Then
+		StrSubstring = Mid$(s, a + 1, b - a)
+	ElseIf b < a Then
+		StrSubstring = Mid$(s, b + 1, a - b)
+	End If
 End Function`,
 	),
 	StrPadStart: P(

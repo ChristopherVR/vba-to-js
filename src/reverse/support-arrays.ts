@@ -252,18 +252,22 @@ End Function`,
 	),
 	Position: P(
 		[],
-		`' A position given to slice: missing is the default, a negative one counts from the end, and
-' the result is between 0 and n.
-Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long) As Long
+		`' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+	Dim offset As Double
 	If IsMissing(value) Or IsEmpty(value) Then
 		Position = fallback
-	ElseIf value < 0 Then
-		Position = n + Fix(value)
-	Else
-		Position = Fix(value)
+		Exit Function
 	End If
-	If Position < 0 Then Position = 0
-	If Position > n Then Position = n
+	If IsNull(value) Then Exit Function
+	offset = Fix(CDbl(value))
+	If countFromEnd And offset < 0 Then offset = n + offset
+	If offset >= n Then
+		Position = n
+	ElseIf offset > 0 Then
+		Position = offset
+	End If
 End Function`,
 	),
 	MaxOf: P(
