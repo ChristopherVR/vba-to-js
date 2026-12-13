@@ -33,6 +33,7 @@ const STRING_ONLY = new Set([
 	'repeat',
 	'charAt',
 	'charCodeAt',
+	'codePointAt',
 	'split',
 	'replace',
 	'replaceAll',

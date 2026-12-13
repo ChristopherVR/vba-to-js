@@ -383,6 +383,11 @@ position with TypeScript's truncation and clamping. An omitted or undefined posi
 from the beginning for `indexOf` and from the end for `lastIndexOf`. Empty search strings return
 the clamped position. Positions count UTF-16 code units.
 
+String `codePointAt` also counts UTF-16 code units. At the start of a valid surrogate pair it
+returns the full Unicode code point; at an unpaired surrogate, or at the second unit of a pair,
+it returns that code unit. The generated VBA returns `Empty` for an out-of-range index, representing
+TypeScript's `undefined`.
+
 A construct with no meaningful VBA rendering is a `subset` error at its TypeScript line and column,
 written as a `' (not converted: ...)` comment, and the rest of the module is still written. Each
 message says why and what to write instead:

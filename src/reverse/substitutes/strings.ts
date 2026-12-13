@@ -36,7 +36,7 @@ const RESULT: Readonly<Record<string, VbaType>> = {
 	indexOf: LONG,
 	lastIndexOf: LONG,
 	charCodeAt: LONG,
-	codePointAt: LONG,
+	codePointAt: VARIANT,
 	localeCompare: LONG,
 	split: listType(STRING),
 };
@@ -118,12 +118,12 @@ export class StringMethods {
 					`Mid$(${str}, ${this.plusOne(args[0] as B.Expression)}${has(1) ? `, ${a(1)}` : ''})`,
 				);
 			case 'at':
-			case 'charAt': {
-				const helper = name === 'at' ? 'StrAt' : 'StrCharAt';
+			case 'charAt':
+			case 'codePointAt': {
+				const helper = name === 'at' ? 'StrAt' : name === 'charAt' ? 'StrCharAt' : 'StrCodePointAt';
 				return atom(`${this.support.call(helper)}(${str}${has(0) ? `, ${a(0)}` : ''})`);
 			}
 			case 'charCodeAt':
-			case 'codePointAt':
 				return atom(
 					`AscW(Mid$(${str}, ${has(0) ? this.plusOne(args[0] as B.Expression) : '1'}, 1))`,
 				);

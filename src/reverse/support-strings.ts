@@ -22,6 +22,24 @@ Public Function StrCharAt(ByVal s As String, Optional ByVal index As Variant) As
 	If i >= 0 Then StrCharAt = Mid$(s, i + 1, 1)
 End Function`,
 	),
+	StrCodePointAt: P(
+		['ElementIndex'],
+		`' Read one Unicode code point at a UTF-16 position, or Empty when out of range.
+Public Function StrCodePointAt(ByVal s As String, Optional ByVal index As Variant) As Variant
+	Dim i As Long, size As Long, firstUnit As Long, secondUnit As Long
+	size = Len(s)
+	i = ElementIndex(index, size, False)
+	If i < 0 Then Exit Function
+	firstUnit = CLng(AscW(Mid$(s, i + 1, 1))) And 65535
+	StrCodePointAt = firstUnit
+	If firstUnit >= 55296 And firstUnit <= 56319 And i < size - 1 Then
+		secondUnit = CLng(AscW(Mid$(s, i + 2, 1))) And 65535
+		If secondUnit >= 56320 And secondUnit <= 57343 Then
+			StrCodePointAt = 65536 + (firstUnit - 55296) * 1024 + (secondUnit - 56320)
+		End If
+	End If
+End Function`,
+	),
 	StrSlice: P(
 		['Position'],
 		`' Part of a string (s.slice(start, end)); a negative position counts from the end.
