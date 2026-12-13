@@ -388,6 +388,11 @@ returns the full Unicode code point; at an unpaired surrogate, or at the second 
 it returns that code unit. The generated VBA returns `Empty` for an out-of-range index, representing
 TypeScript's `undefined`.
 
+For finite numeric arguments, `String.fromCodePoint` emits ordinary VBA that builds the UTF-16
+string, including surrogate pairs for supplementary code points. With no arguments it returns an
+empty string. Negative, fractional and out-of-range numbers raise VBA error 5 instead of
+JavaScript's `RangeError`.
+
 A construct with no meaningful VBA rendering is a `subset` error at its TypeScript line and column,
 written as a `' (not converted: ...)` comment, and the rest of the module is still written. Each
 message says why and what to write instead:

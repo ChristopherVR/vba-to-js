@@ -40,6 +40,27 @@ Public Function StrCodePointAt(ByVal s As String, Optional ByVal index As Varian
 	End If
 End Function`,
 	),
+	StrFromCodePoints: P(
+		[],
+		`' Build a UTF-16 string from individual code points, rejecting invalid numbers.
+Public Function StrFromCodePoints(ParamArray points() As Variant) As String
+	Dim part As Variant, point As Double, code As Long, text As String
+	For Each part In points
+		If IsEmpty(part) Then Err.Raise 5
+		point = CDbl(part)
+		If point < 0 Or point > 1114111 Then Err.Raise 5
+		If point <> Fix(point) Then Err.Raise 5
+		code = CLng(point)
+		If code < 65536 Then
+			text = text & ChrW(code)
+		Else
+			code = code - 65536
+			text = text & ChrW(55296 + code \\ 1024) & ChrW(56320 + code Mod 1024)
+		End If
+	Next
+	StrFromCodePoints = text
+End Function`,
+	),
 	StrSlice: P(
 		['Position'],
 		`' Part of a string (s.slice(start, end)); a negative position counts from the end.

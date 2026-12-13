@@ -168,9 +168,13 @@ export class StringMethods {
 		}
 	}
 
-	/** `String.fromCharCode(c)`, `String(x)`. */
+	/** The static Unicode string constructors. */
 	staticCall(name: string, args: readonly B.Expression[]): Out | null {
-		if (name === 'fromCharCode' || name === 'fromCodePoint')
+		if (name === 'fromCodePoint')
+			return atom(
+				`${this.support.call('StrFromCodePoints')}(${this.x.calls.args(args, undefined, true)})`,
+			);
+		if (name === 'fromCharCode')
 			return args
 				.map((a) => atom(`ChrW(${this.x.text(a)})`))
 				.reduce((acc, c) => binaryOut('&', acc, c));
