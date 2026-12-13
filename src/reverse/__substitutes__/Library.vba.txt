@@ -238,11 +238,13 @@ Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Varia
     ArraySlice = out
 End Function
 
-' The position of the first item equal to a value (xs.indexOf(x)), or -1.
-Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant) As Long
-    Dim i As Long
+' The position of the first match at or after fromIndex, or -1.
+Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant, Optional ByVal fromIndex As Variant) As Long
+    Dim i As Long, size As Long
     ArrayIndexOf = -1
-    For i = 0 To ArrayLength(arr) - 1
+    size = ArrayLength(arr)
+    If size = 0 Then Exit Function
+    For i = Position(fromIndex, size, 0) To size - 1
         If SameValue(arr(LBound(arr) + i), value) Then
             ArrayIndexOf = i
             Exit Function

@@ -73,16 +73,18 @@ export class ArrayMethods {
 		}
 		const xs = this.x.text(subject);
 		const list = (): string => this.x.calls.args(args);
+		// An explicit undefined is not an omitted lastIndexOf position.
+		const searchArgs = (): string => this.x.calls.args(args, undefined, true);
 		switch (name) {
 			case 'join':
 				return atom(`Join(${xs}, ${args[0] ? this.x.text(args[0] as B.Expression) : '","'})`);
 			case 'indexOf':
-				return atom(`${this.support.call('ArrayIndexOf')}(${xs}, ${list()})`);
+				return atom(`${this.support.call('ArrayIndexOf')}(${xs}, ${searchArgs()})`);
 			case 'lastIndexOf':
-				return atom(`${this.support.call('ArrayLastIndexOf')}(${xs}, ${list()})`);
+				return atom(`${this.support.call('ArrayLastIndexOf')}(${xs}, ${searchArgs()})`);
 			case 'includes':
 				return {
-					text: `${this.support.call('ArrayIndexOf')}(${xs}, ${list()}) >= 0`,
+					text: `${this.support.call('ArrayIndexOf')}(${xs}, ${searchArgs()}) >= 0`,
 					prec: PREC.compare,
 				};
 			case 'slice':

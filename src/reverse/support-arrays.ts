@@ -185,12 +185,14 @@ Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Varia
 End Function`,
 	),
 	ArrayIndexOf: P(
-		['ArrayLength', 'SameValue'],
-		`' The position of the first item equal to a value (xs.indexOf(x)), or -1.
-Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant) As Long
-	Dim i As Long
+		['ArrayLength', 'Position', 'SameValue'],
+		`' The position of the first match at or after fromIndex, or -1.
+Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant, Optional ByVal fromIndex As Variant) As Long
+	Dim i As Long, size As Long
 	ArrayIndexOf = -1
-	For i = 0 To ArrayLength(arr) - 1
+	size = ArrayLength(arr)
+	If size = 0 Then Exit Function
+	For i = Position(fromIndex, size, 0) To size - 1
 		If SameValue(arr(LBound(arr) + i), value) Then
 			ArrayIndexOf = i
 			Exit Function
@@ -200,11 +202,21 @@ End Function`,
 	),
 	ArrayLastIndexOf: P(
 		['ArrayLength', 'SameValue'],
-		`' The position of the last item equal to a value (xs.lastIndexOf(x)), or -1.
-Public Function ArrayLastIndexOf(ByRef arr As Variant, ByVal value As Variant) As Long
-	Dim i As Long
+		`' The position of the last match at or before fromIndex, or -1.
+Public Function ArrayLastIndexOf(ByRef arr As Variant, ByVal value As Variant, Optional ByVal fromIndex As Variant) As Long
+	Dim i As Long, size As Long, offset As Double
 	ArrayLastIndexOf = -1
-	For i = ArrayLength(arr) - 1 To 0 Step -1
+	size = ArrayLength(arr)
+	If size = 0 Then Exit Function
+	If IsMissing(fromIndex) Then
+		offset = size - 1
+	Else
+		If Not IsEmpty(fromIndex) And Not IsNull(fromIndex) Then offset = Fix(CDbl(fromIndex))
+		If offset < 0 Then offset = size + offset
+		If offset < 0 Then Exit Function
+		If offset >= size Then offset = size - 1
+	End If
+	For i = offset To 0 Step -1
 		If SameValue(arr(LBound(arr) + i), value) Then
 			ArrayLastIndexOf = i
 			Exit Function

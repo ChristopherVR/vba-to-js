@@ -60,7 +60,7 @@ export class CallWriter {
 	 * hand-written TypeScript, `undefined` for a parameter of `callee` that is not optional is
 	 * passed as Empty (VBA cannot leave it out).
 	 */
-	args(list: readonly B.Node[], callee?: B.Node): string {
+	args(list: readonly B.Node[], callee?: B.Node, preserveUndefined = false): string {
 		const fn =
 			callee?.type === 'Identifier' && this.ctx.handwritten
 				? declaredFunction(this.ctx.info.source.program?.body ?? [], callee.name)
@@ -78,7 +78,8 @@ export class CallWriter {
 			return [this.args(list.slice(0, from)), packed.text].filter((t) => t !== '').join(', ');
 		}
 		const texts = list.flatMap((a, i) => {
-			if (a.type === 'Identifier' && a.name === 'undefined') return [required[i] ? 'Empty' : ''];
+			if (a.type === 'Identifier' && a.name === 'undefined' && !preserveUndefined)
+				return [required[i] ? 'Empty' : ''];
 			if (a.type === 'Identifier' && this.ctx.helpers.get(a.name) === 'Missing') return [''];
 			if (a.type === 'SpreadElement') return this.x.sub.spread.argument(a);
 			return [this.x.text(a as B.Expression)];

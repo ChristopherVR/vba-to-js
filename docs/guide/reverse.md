@@ -73,6 +73,11 @@ Procedures a substitute needs (`TsSupport.MakeFunction`, `TsSupport.ArrayPush`, 
 classes into `<Module>Fn` and `<Module>Env` class modules. Every substitute is tested by running
 the VBA in vba-interpreter and comparing what it prints with what the TypeScript prints.
 
+For dense typed arrays, `indexOf`, `includes` and `lastIndexOf` accept a finite numeric
+starting index. Negative positions count from the end, and fractions truncate toward zero.
+An omitted `lastIndexOf` start searches from the end; explicitly passing `undefined`
+starts at index zero.
+
 <!--@include: ../translation.md#substitutes-->
 
 ## What stays an error
