@@ -385,6 +385,11 @@ position with TypeScript's truncation and clamping. An omitted or undefined posi
 from the beginning for `indexOf` and from the end for `lastIndexOf`. Empty search strings return
 the clamped position. Positions count UTF-16 code units.
 
+A dynamic `lastIndexOf` selects string or dense-array search at runtime. An omitted position
+searches both from the end; an explicit `undefined` searches arrays from index zero but still
+searches strings from the end. The generated VBA accepts finite numeric and Boolean positions,
+as well as `null` and `undefined`; sparse arrays and object-valued string needles are not supported.
+
 When the receiver type is only known at runtime, `indexOf` and `includes` use the same finite
 starting-position rules for strings and dense arrays: a negative array offset counts from the
 end, while a negative string offset clamps to zero.

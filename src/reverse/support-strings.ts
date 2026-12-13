@@ -245,6 +245,31 @@ Public Function IndexOf(ByRef x As Variant, ByVal v As Variant, Optional ByVal f
 	End If
 End Function`,
 	),
+	LastIndexOf: P(
+		['ArrayLastIndexOf', 'StrLastIndexOf', 'ToText'],
+		`' A reverse search on a dynamic string or dense array, preserving a missing offset.
+Public Function LastIndexOf(ByRef x As Variant, Optional ByVal v As Variant, Optional ByVal fromIndex As Variant) As Long
+	If IsObject(x) Then Err.Raise 13
+	If IsMissing(v) Then v = Empty
+	If IsObject(fromIndex) Then
+		If Not fromIndex Is Nothing Then Err.Raise 13
+		fromIndex = 0
+	ElseIf VarType(fromIndex) = vbBoolean Then
+		If fromIndex Then fromIndex = 1 Else fromIndex = 0
+	End If
+	If IsArray(x) Then
+		LastIndexOf = ArrayLastIndexOf(x, v, fromIndex)
+	ElseIf VarType(x) = vbString Then
+		If IsArray(v) Then Err.Raise 13
+		If IsObject(v) Then
+			If Not v Is Nothing Then Err.Raise 13
+		End If
+		LastIndexOf = StrLastIndexOf(x, ToText(v), fromIndex)
+	Else
+		Err.Raise 13
+	End If
+End Function`,
+	),
 	Slice: P(
 		['ArraySlice', 'StrSlice'],
 		`' Part of an array or a string (x.slice(start, end)).

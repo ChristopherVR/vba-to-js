@@ -218,7 +218,8 @@ Public Function ArrayLastIndexOf(ByRef arr As Variant, ByVal value As Variant, O
 	End If
 	For i = offset To 0 Step -1
 		If SameValue(arr(LBound(arr) + i), value) Then
-			ArrayLastIndexOf = i
+			' An index at zero is never negative zero, including after truncating a fraction.
+			ArrayLastIndexOf = i + 0
 			Exit Function
 		End If
 	Next

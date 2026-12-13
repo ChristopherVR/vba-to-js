@@ -19,6 +19,9 @@ const BOOLEAN = typeNamed('Boolean');
 const isGlobal = (x: ExpressionWriter, n: B.Node, name: string): boolean =>
 	n.type === 'Identifier' && n.name === name && !x.proc.lookup(name) && !x.ctx.imported.has(name);
 
+const isDynamicReceiver = (type: VbaType | null): boolean =>
+	!type || (type.name === 'Variant' && !type.array && !type.list && !type.object);
+
 /** Methods only strings have, so a receiver of unknown type that calls one is a string. */
 const STRING_ONLY = new Set([
 	'toUpperCase',
@@ -102,12 +105,19 @@ export class LibraryWriter {
 		if (isString(t) && !t?.list) return this.strings.call(e, name, this.x.write(o));
 		if (t?.list || (t?.array && this.handwritten)) return this.arrays.call(e, name, o);
 		if (isNumber(t?.name ?? '') && !t?.array) return this.numbers.method(name, o, args);
-		const unknown = !t || (t.name === 'Variant' && !t.array && !t.list && !t.object);
-		if (!unknown || !this.handwritten) return null;
+		if (!isDynamicReceiver(t) || !this.handwritten) return null;
 		// A receiver of unknown type: an array for array-only methods, a string for string-only
 		// ones, else decided when it runs.
 		if (ARRAY_ONLY.has(name)) return this.arrays.call(e, name, o);
 		if (STRING_ONLY.has(name)) return this.strings.call(e, name, this.x.write(o));
+		if (name === 'lastIndexOf') {
+			if (e.arguments.length > 2 || e.arguments.some((arg) => arg.type === 'SpreadElement'))
+				return this.x.unsupported(e, 'Dynamic lastIndexOf accepts at most two scalar arguments');
+			const subject = this.x.text(o);
+			const list = this.x.calls.args(e.arguments, undefined, true);
+			const args = list === '' ? subject : `${subject}, ${list}`;
+			return atom(`${this.support.call('LastIndexOf')}(${args})`);
+		}
 		return this.ambiguous(name, o, args);
 	}
 
@@ -130,11 +140,10 @@ export class LibraryWriter {
 		if (isGlobal(this.x, o, 'console')) return this.console(e, c.property.name);
 		const t = this.x.kindOf(o);
 		if (t?.dict || this.x.classOf(o) || isString(t)) return null;
-		const unknown = !t || (t.name === 'Variant' && !t.array && !t.list && !t.object);
 		if (
 			t?.list ||
 			(t?.array && this.handwritten) ||
-			(unknown && this.handwritten && ARRAY_ONLY.has(c.property.name))
+			(isDynamicReceiver(t) && this.handwritten && ARRAY_ONLY.has(c.property.name))
 		)
 			return this.arrays.callStatement(e, c.property.name, o);
 		return null;
@@ -163,6 +172,7 @@ export class LibraryWriter {
 		if (isNumber(t?.name ?? '') && (name === 'toFixed' || name === 'toString')) return STRING;
 		if (!t && this.handwritten && name === 'includes') return BOOLEAN;
 		if (!t && this.handwritten && name === 'indexOf') return LONG;
+		if (this.handwritten && name === 'lastIndexOf' && isDynamicReceiver(t)) return LONG;
 		return null;
 	}
 
