@@ -14,7 +14,7 @@ Public Sub main()
     t = Trim$(s)
     Debug.Print UCase$(t) & " " & LCase$(t) & " " & CStr(Len(t))
     Debug.Print CStr(TsSupport.StrIndexOf(t, "o")) & " " & CStr(TsSupport.StrLastIndexOf(t, "o")) & " " & TsSupport.ToText(TsSupport.StrIndexOf(t, "World") >= 0) & " " & TsSupport.ToText(TsSupport.StrStartsWith(t, "Hell")) & " " & TsSupport.ToText(TsSupport.StrEndsWith(t, "!"))
-    Debug.Print TsSupport.StrSlice(t, 0, 5) & " " & TsSupport.StrSlice(t, -5) & " " & TsSupport.StrSubstring(t, 7) & " " & Mid$(t, 2, 1) & " " & Mid$(t, 5, 1)
+    Debug.Print TsSupport.StrSlice(t, 0, 5) & " " & TsSupport.StrSlice(t, -5) & " " & TsSupport.StrSubstring(t, 7) & " " & TsSupport.StrCharAt(t, 1) & " " & Mid$(t, 5, 1)
     Debug.Print Replace(t, "World", "There", 1, 1) & " " & Join(Split(t, ", "), "|") & " " & Replace(Space$(3), " ", "ab")
     Debug.Print TsSupport.StrPadStart("7", 3, "0") & " " & (TsSupport.StrPadEnd("x", 3, "-") & "|") & " " & CStr(AscW(Mid$(t, 1, 1))) & " " & ChrW(65)
 
@@ -252,13 +252,21 @@ Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant, Optio
     Next
 End Function
 
-' The item at a position of an array, counting from the end when it is negative (xs.at(i)).
-Public Function ArrayAt(ByRef arr As Variant, ByVal i As Long) As Variant
-    Dim n As Long
-    n = ArrayLength(arr)
-    If i < 0 Then i = n + i
-    If i < 0 Or i >= n Then Exit Function
+' The item at a position of an array (xs.at(i)); Empty when out of range.
+Public Function ArrayAt(ByRef arr As Variant, Optional ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), True)
+    If i < 0 Then Exit Function
     If IsObject(arr(LBound(arr) + i)) Then Set ArrayAt = arr(LBound(arr) + i) Else ArrayAt = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
 End Function
 
 ' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
@@ -328,6 +336,13 @@ Public Function MinOf(ParamArray values() As Variant) As Variant
             MinOf = v: started = True
         End If
     Next
+End Function
+
+' One UTF-16 code unit at a position (s.charAt(i)); an empty String when out of range.
+Public Function StrCharAt(ByVal s As String, Optional ByVal index As Variant) As String
+    Dim i As Long
+    i = ElementIndex(index, Len(s), False)
+    If i >= 0 Then StrCharAt = Mid$(s, i + 1, 1)
 End Function
 
 ' Part of a string (s.slice(start, end)); a negative position counts from the end.

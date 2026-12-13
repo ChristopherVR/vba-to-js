@@ -4,6 +4,24 @@
 import { P, type SupportProcedure } from './support-procedure';
 
 export const STRING_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
+	StrAt: P(
+		['ElementIndex'],
+		`' One UTF-16 code unit at a position (s.at(i)); Empty when out of range.
+Public Function StrAt(ByVal s As String, Optional ByVal index As Variant) As Variant
+	Dim i As Long
+	i = ElementIndex(index, Len(s), True)
+	If i >= 0 Then StrAt = Mid$(s, i + 1, 1)
+End Function`,
+	),
+	StrCharAt: P(
+		['ElementIndex'],
+		`' One UTF-16 code unit at a position (s.charAt(i)); an empty String when out of range.
+Public Function StrCharAt(ByVal s As String, Optional ByVal index As Variant) As String
+	Dim i As Long
+	i = ElementIndex(index, Len(s), False)
+	If i >= 0 Then StrCharAt = Mid$(s, i + 1, 1)
+End Function`,
+	),
 	StrSlice: P(
 		['Position'],
 		`' Part of a string (s.slice(start, end)); a negative position counts from the end.

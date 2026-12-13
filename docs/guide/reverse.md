@@ -78,6 +78,11 @@ starting index. Negative positions count from the end, and fractions truncate to
 An omitted `lastIndexOf` start searches from the end; explicitly passing `undefined`
 starts at index zero.
 
+For typed strings and dense typed arrays, `at` accepts finite numeric positions. A negative
+position counts from the end after truncation toward zero. Strings return one UTF-16 code
+unit; either receiver returns Empty (TypeScript `undefined`) outside its bounds. String
+`charAt` does not count from the end and returns an empty string out of bounds.
+
 <!--@include: ../translation.md#substitutes-->
 
 ## What stays an error

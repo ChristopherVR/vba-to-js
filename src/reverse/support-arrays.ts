@@ -225,14 +225,24 @@ Public Function ArrayLastIndexOf(ByRef arr As Variant, ByVal value As Variant, O
 End Function`,
 	),
 	ArrayAt: P(
-		['ArrayLength'],
-		`' The item at a position of an array, counting from the end when it is negative (xs.at(i)).
-Public Function ArrayAt(ByRef arr As Variant, ByVal i As Long) As Variant
-	Dim n As Long
-	n = ArrayLength(arr)
-	If i < 0 Then i = n + i
-	If i < 0 Or i >= n Then Exit Function
+		['ArrayLength', 'ElementIndex'],
+		`' The item at a position of an array (xs.at(i)); Empty when out of range.
+Public Function ArrayAt(ByRef arr As Variant, Optional ByVal index As Variant) As Variant
+	Dim i As Long
+	i = ElementIndex(index, ArrayLength(arr), True)
+	If i < 0 Then Exit Function
 	If IsObject(arr(LBound(arr) + i)) Then Set ArrayAt = arr(LBound(arr) + i) Else ArrayAt = arr(LBound(arr) + i)
+End Function`,
+	),
+	ElementIndex: P(
+		[],
+		`' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+	Dim position As Double
+	If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+	If fromEnd And position < 0 Then position = size + position
+	ElementIndex = -1
+	If position >= 0 And position < size Then ElementIndex = position
 End Function`,
 	),
 	SameValue: P(

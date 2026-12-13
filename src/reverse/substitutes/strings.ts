@@ -1,11 +1,11 @@
 // String methods as VBA's string functions. TypeScript counts from 0 and VBA from 1, so an index
-// gains 1 on the way in (`s.charAt(i)` is `Mid$(s, i + 1, 1)`) and loses it on the way out
+// gains 1 on the way in and loses it on the way out
 // (`s.indexOf(t)` is `InStr(1, s, t, vbBinaryCompare) - 1`). Comparisons are binary (case
 // sensitive), as in TypeScript. `trim` removes spaces only (TypeScript: any white space).
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, binaryOut, PREC, stringOut, wrap, type Out } from '../syntax';
-import { listType, typeNamed, type VbaType } from '../types';
+import { listType, typeNamed, VARIANT, type VbaType } from '../types';
 
 const STRING = typeNamed('String');
 const LONG = typeNamed('Long');
@@ -21,6 +21,7 @@ const RESULT: Readonly<Record<string, VbaType>> = {
 	slice: STRING,
 	substring: STRING,
 	substr: STRING,
+	at: VARIANT,
 	charAt: STRING,
 	replace: STRING,
 	replaceAll: STRING,
@@ -116,8 +117,11 @@ export class StringMethods {
 				return atom(
 					`Mid$(${str}, ${this.plusOne(args[0] as B.Expression)}${has(1) ? `, ${a(1)}` : ''})`,
 				);
-			case 'charAt':
-				return atom(`Mid$(${str}, ${has(0) ? this.plusOne(args[0] as B.Expression) : '1'}, 1)`);
+			case 'at':
+			case 'charAt': {
+				const helper = name === 'at' ? 'StrAt' : 'StrCharAt';
+				return atom(`${this.support.call(helper)}(${str}${has(0) ? `, ${a(0)}` : ''})`);
+			}
 			case 'charCodeAt':
 			case 'codePointAt':
 				return atom(

@@ -95,8 +95,10 @@ export class ArrayMethods {
 				return atom(
 					`${this.support.call('ArrayConcat')}(${[xs, list()].filter(Boolean).join(', ')})`,
 				);
-			case 'at':
-				return atom(`${this.support.call('ArrayAt')}(${xs}, ${list()})`);
+			case 'at': {
+				const params = list();
+				return atom(`${this.support.call('ArrayAt')}(${xs}${params ? `, ${params}` : ''})`);
+			}
 			case 'toString':
 				return atom(`Join(${xs}, ",")`);
 			default:
