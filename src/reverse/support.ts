@@ -3,17 +3,19 @@
 // Preserve`). Only the procedures a project uses are written, with those they call. Each is plain
 // VBA that runs in any host (the Dictionary ones need the Scripting runtime, which Windows has);
 // the module's name comes from the program's names, so it never takes one the TypeScript uses.
-// The procedures are in support-values.ts, support-arrays.ts and support-strings.ts; the
-// factories of classes whose constructor takes arguments are made here, per class.
+// Procedures are grouped by value, array, string and number. Factories for classes whose
+// constructor takes arguments are made here, per class.
 import type { NameAllocator } from './names-alloc';
 import type { PlannedProcedure } from './output';
 import { ARRAY_PROCEDURES } from './support-arrays';
+import { MATH_PROCEDURES } from './support-math';
 import type { SupportProcedure } from './support-procedure';
 import { STRING_PROCEDURES } from './support-strings';
 import { VALUE_PROCEDURES } from './support-values';
 
 /** The procedures, in the order they are written. */
 const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
+	...MATH_PROCEDURES,
 	...VALUE_PROCEDURES,
 	...ARRAY_PROCEDURES,
 	...STRING_PROCEDURES,

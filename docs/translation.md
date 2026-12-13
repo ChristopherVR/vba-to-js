@@ -377,6 +377,8 @@ overflowing the intermediate ratio. It does not preserve JavaScript signed zero.
 it requires `x > -1` and does not preserve signed zero.
 `Math.expm1(x)` also preserves small values near zero, for finite inputs and results VBA can
 represent. It does not preserve signed zero or JavaScript infinity or NaN.
+`Math.cbrt(x)` computes the real cube root of a finite number, including negative inputs, using
+a generated VBA helper. It does not preserve signed zero or JavaScript infinity or NaN.
 
 For string `indexOf` and `lastIndexOf`, the VBA output preserves an optional numeric starting
 position with TypeScript's truncation and clamping. An omitted or undefined position searches

@@ -125,6 +125,14 @@ export class NumberFunctions {
 					'Math.expm1 uses a generated VBA helper for finite numbers and representable results; JavaScript signed zero is not preserved',
 				);
 				return atom(`${this.support.call('JsExpm1')}(${a(0).text})`);
+			case 'cbrt':
+				if (args.length !== 1 || e.arguments.some((arg) => arg.type === 'SpreadElement'))
+					return this.x.unsupported(e, 'Math.cbrt needs one scalar numeric argument');
+				this.x.ctx.substitute(
+					e,
+					'Math.cbrt uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved',
+				);
+				return atom(`${this.support.call('JsCbrt')}(${a(0).text})`);
 			case 'pow':
 				return binaryOut('^', a(0), a(1));
 			case 'random':
