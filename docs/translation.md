@@ -393,6 +393,10 @@ string, including surrogate pairs for supplementary code points. With no argumen
 empty string. Negative, fractional and out-of-range numbers raise VBA error 5 instead of
 JavaScript's `RangeError`.
 
+`String.fromCharCode` treats each finite numeric argument as one UTF-16 code unit: it truncates
+fractions toward zero and wraps to the unsigned 16-bit range before constructing the character.
+With no arguments it returns an empty string.
+
 A construct with no meaningful VBA rendering is a `subset` error at its TypeScript line and column,
 written as a `' (not converted: ...)` comment, and the rest of the module is still written. Each
 message says why and what to write instead:

@@ -61,6 +61,18 @@ Public Function StrFromCodePoints(ParamArray points() As Variant) As String
 	StrFromCodePoints = text
 End Function`,
 	),
+	StrFromCharCodes: P(
+		[],
+		`' Truncate each finite number and keep its unsigned 16 bits without narrowing first.
+Public Function StrFromCharCodes(ParamArray units() As Variant) As String
+	Dim part As Variant, whole As Double, text As String
+	For Each part In units
+		whole = Fix(CDbl(part))
+		text = text & ChrW(whole - 65536# * Int(whole / 65536#))
+	Next
+	StrFromCharCodes = text
+End Function`,
+	),
 	StrSlice: P(
 		['Position'],
 		`' Part of a string (s.slice(start, end)); a negative position counts from the end.

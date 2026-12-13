@@ -170,15 +170,30 @@ export class StringMethods {
 
 	/** The static Unicode string constructors. */
 	staticCall(name: string, args: readonly B.Expression[]): Out | null {
-		if (name === 'fromCodePoint')
-			return atom(
-				`${this.support.call('StrFromCodePoints')}(${this.x.calls.args(args, undefined, true)})`,
-			);
-		if (name === 'fromCharCode')
-			return args
-				.map((a) => atom(`ChrW(${this.x.text(a)})`))
-				.reduce((acc, c) => binaryOut('&', acc, c));
-		return null;
+		if (name === 'fromCharCode') {
+			if (args.length === 0) return stringOut('');
+			if (
+				args.every(
+					(a) =>
+						a.type === 'NumericLiteral' &&
+						Number.isInteger(a.value) &&
+						a.value >= 0 &&
+						a.value <= 0xffff,
+				)
+			)
+				return args
+					.map((a) => atom(`ChrW(${this.x.text(a)})`))
+					.reduce((acc, c) => binaryOut('&', acc, c));
+		}
+		const helper =
+			name === 'fromCharCode'
+				? 'StrFromCharCodes'
+				: name === 'fromCodePoint'
+					? 'StrFromCodePoints'
+					: null;
+		return helper
+			? atom(`${this.support.call(helper)}(${this.x.calls.args(args, undefined, true)})`)
+			: null;
 	}
 
 	/** Whether a quoted VBA string literal is the empty string. */
