@@ -383,6 +383,10 @@ position with TypeScript's truncation and clamping. An omitted or undefined posi
 from the beginning for `indexOf` and from the end for `lastIndexOf`. Empty search strings return
 the clamped position. Positions count UTF-16 code units.
 
+When the receiver type is only known at runtime, `indexOf` and `includes` use the same finite
+starting-position rules for strings and dense arrays: a negative array offset counts from the
+end, while a negative string offset clamps to zero.
+
 String `codePointAt` also counts UTF-16 code units. At the start of a valid surrogate pair it
 returns the full Unicode code point; at an unpaired surrogate, or at the second unit of a pair,
 it returns that code unit. The generated VBA returns `Empty` for an out-of-range index, representing

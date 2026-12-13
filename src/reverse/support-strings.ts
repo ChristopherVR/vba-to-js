@@ -227,17 +227,22 @@ Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optio
 End Function`,
 	),
 	Includes: P(
-		['ArrayIndexOf'],
+		['IndexOf'],
 		`' Whether a string holds another, or an array holds a value (x.includes(v)).
-Public Function Includes(ByRef x As Variant, ByVal v As Variant) As Boolean
-	If IsArray(x) Then Includes = ArrayIndexOf(x, v) >= 0 Else Includes = InStr(1, x, v, vbBinaryCompare) > 0
+Public Function Includes(ByRef x As Variant, ByVal v As Variant, Optional ByVal fromIndex As Variant) As Boolean
+	Includes = IndexOf(x, v, fromIndex) >= 0
 End Function`,
 	),
 	IndexOf: P(
-		['ArrayIndexOf'],
+		['ArrayIndexOf', 'StrIndexOf'],
 		`' The position of a value in an array, or of a string in another (x.indexOf(v)), or -1.
-Public Function IndexOf(ByRef x As Variant, ByVal v As Variant) As Long
-	If IsArray(x) Then IndexOf = ArrayIndexOf(x, v) Else IndexOf = InStr(1, x, v, vbBinaryCompare) - 1
+Public Function IndexOf(ByRef x As Variant, ByVal v As Variant, Optional ByVal fromIndex As Variant) As Long
+	If IsMissing(fromIndex) Then fromIndex = 0
+	If IsArray(x) Then
+		IndexOf = ArrayIndexOf(x, v, fromIndex)
+	Else
+		IndexOf = StrIndexOf(x, v, fromIndex)
+	End If
 End Function`,
 	),
 	Slice: P(
