@@ -124,7 +124,11 @@ export class OperatorTranslator {
 	/** A comparison of two typed values (`=`, `<>`, `<`, ...). */
 	compare(op: string, l: TExpr, r: TExpr): Expr {
 		const numbers = isNumber(l.cat) && isNumber(r.cat);
-		const strings = l.cat === 'string' && r.cat === 'string' && !this.x.ctx.compareText;
+		const strings =
+			l.cat === 'string' &&
+			r.cat === 'string' &&
+			!this.x.ctx.compareText &&
+			!this.x.ctx.facts.usesByteStrings;
 		const booleans = l.cat === 'boolean' && r.cat === 'boolean' && (op === '=' || op === '<>');
 		const native = RELATIONS[op] as string;
 		// MS-VBAL 5.6.9.5 compares a Single/Double pair as Single, not as JS doubles.
@@ -160,7 +164,7 @@ export class OperatorTranslator {
 		return this.helperCall(e.operator, [l.expr, r.expr]);
 	}
 
-	/** `a & b & c`: a template literal, or `Concat` when an operand may be Null. */
+	/** `a & b & c`: keep Null and binary strings out of JS template literals. */
 	private concat(e: BinaryExpression): Expr {
 		const parts: Expression[] = [];
 		const flatten = (n: Expression): void => {
@@ -171,7 +175,10 @@ export class OperatorTranslator {
 		};
 		flatten(e);
 		const values = parts.map((p) => this.x.value(p));
-		if (values.some((v) => v.cat === 'variant' || v.cat === 'object' || v.cat === 'array')) {
+		if (
+			this.x.ctx.facts.usesByteStrings ||
+			values.some((v) => v.cat === 'variant' || v.cat === 'object' || v.cat === 'array')
+		) {
 			return call(
 				this.x.helper('Concat'),
 				values.map((v) => v.expr),

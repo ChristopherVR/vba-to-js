@@ -32,6 +32,8 @@ function writesItself(p: ParamSymbol): boolean {
 }
 
 export class ProgramFacts {
+	/** A binary string can cross procedure and module boundaries as a String. */
+	usesByteStrings = false;
 	readonly refParams = new Set<ParamSymbol>();
 	/** References to Variant storage whose indexed elements are explicitly assigned. */
 	readonly indexedVariantRefs = new Set<ParamSymbol>();
@@ -157,6 +159,12 @@ export class ProgramFacts {
 	/** Marks the locals a call passes to written ByRef parameters. */
 	private site(node: Expression | Statement, first: boolean): void {
 		const inv = this.bound.invocation(node);
+		if (
+			first &&
+			inv?.kind === 'library' &&
+			/^(ChrB|LeftB|MidB|RightB|StrConv)\$?$/i.test(inv.entry.name)
+		)
+			this.usesByteStrings = true;
 		if (inv?.kind !== 'call') return;
 		const callee = inv.group.forAccess('call') ?? inv.group.forAccess('get');
 		if (!callee) return;

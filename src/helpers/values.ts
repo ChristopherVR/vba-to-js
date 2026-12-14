@@ -7,6 +7,7 @@ import {
 	VT,
 	letAs,
 	type VNum,
+	type VStr,
 	NULL,
 	NOTHING,
 	curToNumber,
@@ -71,6 +72,14 @@ class NumericVariant {
 	}
 	toString(): string {
 		return toStr(this.#value, session());
+	}
+}
+
+/** JS strings have no room for the final byte of an odd-length VBA string. */
+class ByteString {
+	constructor(readonly source: VStr) {}
+	toString(): string {
+		return this.source.v;
 	}
 }
 
@@ -258,6 +267,7 @@ export function readDefault(target: object): unknown {
 export function toValue(x: unknown): Value {
 	if (x === null) return NOTHING;
 	if (x instanceof NumericVariant) return NumericVariant.unwrap(x);
+	if (x instanceof ByteString) return x.source;
 	if (x === Null) return NULL;
 	if (x instanceof VbDate) return vDate(x.serial);
 	if (x instanceof VbErrorValue) return vErr(x.code);
@@ -285,6 +295,8 @@ export function fromValue(v: Value): unknown {
 			return curToNumber(v.v);
 		case 7:
 			return new VbDate(v.v);
+		case VT.String:
+			return v.tailByte === undefined ? v.v : new ByteString(v);
 		case 9:
 			return v.v instanceof NativeObject ? v.v.target : v.v && runtimeView(v.v);
 		case 10:
