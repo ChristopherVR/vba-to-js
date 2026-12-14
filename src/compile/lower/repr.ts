@@ -5,8 +5,9 @@
 import type { StaticType } from 'vba-interpreter/semantic';
 import type { JsExpr } from '../ir/nodes';
 
-/** The scalar VTs held raw: Integer, Long, Double, String, Boolean. */
-const RAW = new Set([2, 3, 5, 8, 11]);
+/** String storage needs the runtime's full value for odd byte counts. Only complete
+ * strings constructed directly by the compiler (literals, raw concatenation) stay raw. */
+const RAW = new Set([2, 3, 5, 11]);
 
 export type Repr =
 	/** A JS number (Integer 2, Long 3, Double 5), string (8) or boolean (11). */

@@ -14,6 +14,7 @@ import type { BodyTranslator } from './body';
 import { coerceLet, storeReference } from './coerce';
 import { at } from './context';
 import { accessorForm } from './members';
+import { autoInstance } from './locals';
 
 const stmt = (expr: Expr, s: { span: Expression['span'] }): Stmt => ({
 	kind: 'expr',
@@ -35,6 +36,26 @@ export class AssignTranslator {
 	/** The value stored into a place of type `t`: coerced for Let, copied for records and arrays. */
 	private storedValue(s: AssignmentStatement, t: StaticType): Expr {
 		if (s.assignment === 'Set') return storeReference(this.x, s.value, t, this.x.expr(s.value));
+		// A native host property receives an ordinary JavaScript number. An untyped
+		// late-bound property may also be implemented by the host.
+		if (t.kind === 'variant' && s.target.kind === 'MemberAccess') {
+			const source = this.x.typeOf(s.value);
+			const receiver = s.target.object && this.x.typeOf(s.target.object);
+			if (
+				source.kind === 'scalar' &&
+				receiver?.kind !== 'udt' &&
+				!(receiver?.kind === 'object' && receiver.classModule)
+			)
+				return this.x.expr(s.value);
+			if (source.kind === 'variant' && this.x.calls.fromHost(s.target))
+				return call(this.x.helper('nativeVariant'), [coerceLet(this.x, s.value, t)]);
+		}
+		// Even a Variant-to-Variant Let reads a contained object's default member once.
+		if (t.kind === 'variant' && this.x.typeOf(s.value).kind === 'variant') {
+			return call(this.x.helper('copyArray'), [
+				call(this.x.helper('asVariant'), [this.x.coerced(s.value, t)]),
+			]);
+		}
 		const v = coerceLet(this.x, s.value, t);
 		const isPlace = ['Name', 'MemberAccess', 'CallOrIndex'].includes(s.value.kind);
 		if (
@@ -58,7 +79,12 @@ export class AssignTranslator {
 			const object = target.kind === 'MemberAccess' ? this.x.calls.objectOf(target) : null;
 			const receiver = this.x.calls.receiver(b.group, b.receiver, object);
 			const proc = b.group.forAccess(s.assignment === 'Set' ? 'set' : 'let');
-			const value = coerceLet(this.x, s.value, proc?.params.at(-1)?.type ?? VARIANT);
+			const param = proc?.params.at(-1)?.type ?? VARIANT;
+			// A Property Let taking a Variant receives the right side itself.
+			const value =
+				param.kind === 'variant' && this.x.typeOf(s.value).kind === 'object'
+					? call(this.x.helper('copyArray'), [this.x.expr(s.value)])
+					: coerceLet(this.x, s.value, param);
 			const access = s.assignment === 'Set' ? 'set' : 'let';
 			return [
 				stmt(
@@ -76,6 +102,7 @@ export class AssignTranslator {
 		if (
 			b?.kind === 'variable' &&
 			b.symbol.scope === 'module' &&
+			!autoInstance(b.symbol) &&
 			this.ctx.isOther(b.symbol.module)
 		) {
 			const setter = this.ctx.imports.fromModule(
@@ -94,6 +121,20 @@ export class AssignTranslator {
 		}
 		if (target.kind === 'CallOrIndex') return this.indexed(s, target);
 		const t = this.x.typeOf(target);
+		// A public field is bound as a member. Recover its declared storage from the
+		// bound class, so Let writes the referenced object's default property.
+		if (s.assignment === 'Let' && b?.kind === 'member' && target.kind === 'MemberAccess') {
+			const receiver = target.object ?? this.ctx.bound.withBlock(target)?.statement.object;
+			const type = receiver && this.x.typeOf(receiver);
+			if (type?.kind === 'object' && type.classModule) {
+				const field = this.ctx.bound.module(type.classModule)?.members.get(b.name.toLowerCase());
+				if (field && 'kind' in field && field.kind === 'variable' && field.isPublic) {
+					if (field.type.kind === 'object')
+						return this.letDefault(s, this.x.expr(target), field.type, true);
+					return [stmt(store(this.x.expr(target), this.storedValue(s, field.type), this.x), s)];
+				}
+			}
+		}
 		// Late-bound scalar writes on a named object must preserve VBA property errors.
 		if (
 			s.assignment === 'Let' &&
@@ -140,6 +181,35 @@ export class AssignTranslator {
 			return [stmt(this.x.calls.store(inv.group, access, receiver, args, value), s)];
 		}
 		const element = this.x.typeOf(target);
+		const base = target.target;
+		const type = this.x.typeOf(base);
+		if (
+			inv?.kind !== 'index' &&
+			(type.kind === 'object' || type.kind === 'variant') &&
+			!this.x.calls.fromHost(base)
+		) {
+			const member =
+				base.kind === 'MemberAccess' && this.ctx.bound.binding(base)?.kind === 'member'
+					? base
+					: null;
+			const receiver = member ? this.x.calls.objectOf(member) : this.x.expr(base);
+			if (receiver) {
+				const access = s.assignment === 'Set' ? 'set' : 'let';
+				const value = access === 'set' ? this.x.expr(s.value) : coerceLet(this.x, s.value, VARIANT);
+				return [
+					stmt(
+						call(this.x.helper('vbStoreIndex'), [
+							receiver,
+							str(member?.member.name ?? ''),
+							str(access),
+							...this.x.calls.args.written(target.args),
+							value,
+						]),
+						s,
+					),
+				];
+			}
+		}
 		const subscripts = target.args.map((arg) => arg.value);
 		if (
 			inv?.kind === 'index' &&
@@ -178,11 +248,22 @@ export class AssignTranslator {
 		return [stmt(assign(place, this.storedValue(s, element)), s)];
 	}
 
-	private letDefault(s: AssignmentStatement, target: Expr, type: ObjectType): Stmt[] {
+	private letDefault(
+		s: AssignmentStatement,
+		target: Expr,
+		type: ObjectType,
+		publicField = false,
+	): Stmt[] {
 		const module = type.classModule ? this.ctx.bound.module(type.classModule) : undefined;
 		const group = module?.defaultMember;
 		const setter = group?.forAccess('let');
-		const args = [target, coerceLet(this.x, s.value, VARIANT)];
+		// A default Property Let accepting a Variant receives the actual argument.
+		// A public field store goes through the field's Let conversion first.
+		const passObject =
+			setter?.params.at(-1)?.type.kind === 'variant' &&
+			this.x.typeOf(s.value).kind === 'object' &&
+			!publicField;
+		const args = [target, passObject ? this.x.expr(s.value) : coerceLet(this.x, s.value, VARIANT)];
 		if (module && group && setter) {
 			const form = accessorForm(
 				group,

@@ -8,10 +8,23 @@ import { VT, VbaRuntimeError, type Value, type VbaArray } from 'vba-interpreter/
 export interface ElementCodec {
 	toValue(value: unknown): Value;
 	fromValue(value: Value): unknown;
+	fromVariant(value: Value): unknown;
 }
 
 const stores = new WeakMap<object, VbaArray>();
 const proxies = new WeakMap<VbaArray, unknown[]>();
+const autoNew = new WeakMap<VbaArray, () => Value>();
+
+/** An As New element is created on read only, including the first read after Set Nothing. */
+export function readElement(store: VbaArray, indices: number[]): Value {
+	const value = store.get(indices);
+	if (value.vt !== VT.Object || value.v !== null) return value;
+	const create = autoNew.get(store);
+	if (!create) return value;
+	const next = create();
+	store.set(indices, next);
+	return next;
+}
 
 /** The runtime array behind a translated array, or undefined for anything else. */
 export const arrayStore = (value: unknown): VbaArray | undefined =>
@@ -31,18 +44,19 @@ const indexOf = (key: string | symbol): number | undefined => {
  */
 function view(store: VbaArray, codec: ElementCodec, fixed: readonly number[]): unknown[] {
 	const target: unknown[] = [];
+	const decode = store.elemVt === VT.Variant ? codec.fromVariant : codec.fromValue;
 	const complete = (): boolean => fixed.length + 1 >= store.rank;
 	const proxy = new Proxy(target, {
 		get(_t, key) {
 			const i = indexOf(key);
 			if (i !== undefined) {
-				if (complete()) return codec.fromValue(store.get([...fixed, i]));
+				if (complete()) return decode(readElement(store, [...fixed, i]));
 				return view(store, codec, [...fixed, i]);
 			}
 			if (key === 'length') return fixed.length === 0 ? store.count : 0;
 			if (key === Symbol.iterator && fixed.length === 0) {
 				return function* elements() {
-					for (const v of store.values()) yield codec.fromValue(v);
+					for (const v of store.values()) yield decode(v);
 				};
 			}
 			return undefined;
@@ -66,7 +80,8 @@ function view(store: VbaArray, codec: ElementCodec, fixed: readonly number[]): u
 }
 
 /** The translated array over a runtime array (the same array, not a copy). */
-export function wrapArray(store: VbaArray, codec: ElementCodec): unknown[] {
+export function wrapArray(store: VbaArray, codec: ElementCodec, create?: () => Value): unknown[] {
+	if (create) autoNew.set(store, create);
 	let proxy = proxies.get(store);
 	if (!proxy) {
 		proxy = view(store, codec, []);

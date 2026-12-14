@@ -4,7 +4,7 @@
 // output keeps the members' order, their comments and the blank lines between them.
 import type { ModuleMember, Span } from 'vba-interpreter/lang';
 import type { BoundProcedure } from 'vba-interpreter/semantic';
-import { FRIEND_METADATA, PRAGMA } from '../bridge/names';
+import { DEFAULT_GET, DEFAULT_LET, FRIEND_METADATA, NEW_ENUM, PRAGMA } from '../bridge/names';
 import { str, type ClassMember, type Stmt } from '../ts/ast';
 import { commentStmt } from './body';
 import { at, type ModuleContext } from './context';
@@ -54,6 +54,7 @@ export class ModuleTranslator {
 				implements: implemented.length > 0 ? implemented : undefined,
 				members: [
 					...this.members,
+					...this.dispatchMembers(),
 					...(this.friendMembers.length > 0
 						? [
 								{
@@ -69,6 +70,23 @@ export class ModuleTranslator {
 				],
 			},
 		];
+	}
+
+	/** Keep the declared member names available through a Variant or Object reference. */
+	private dispatchMembers(): ClassMember[] {
+		const { defaultMember, newEnum } = this.ctx.module;
+		const fields: ClassMember[] = [];
+		for (const [name, group, access] of [
+			[DEFAULT_GET, defaultMember, 'get'],
+			[DEFAULT_LET, defaultMember, 'let'],
+			[NEW_ENUM, newEnum, 'get'],
+		] as const) {
+			const proc = group?.forAccess(access);
+			if (!group || !proc) continue;
+			const form = accessorForm(group, proc, (n) => this.ctx.valueName(n), this.ctx.generated());
+			fields.push({ kind: 'field', name, static: true, readonly: true, init: str(form.name) });
+		}
+		return fields;
 	}
 
 	/** Adds items with the comments before them; `topLevel` items stay outside a class. */

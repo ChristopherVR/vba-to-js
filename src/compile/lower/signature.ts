@@ -1,7 +1,7 @@
 // The native calling convention of a compiled procedure, decided once per parameter so the
 // procedure's prologue, its callers and its late-bound adapter (`abi/signature.ts`) agree:
 // ByRef parameters travel as runtime `Ref`s unless the analysis proved them read-only; ByVal
-// Integer, Long, Double, String and Boolean parameters travel raw; everything else as a Value.
+// Integer, Long, Double and Boolean parameters travel raw; everything else as a Value.
 import type { BoundProcedure, ParamSymbol } from 'vba-interpreter/semantic';
 import { encodeSig, type ParamSig, type ReturnSig } from '../abi/signature';
 import type { ProgramContext } from './context';

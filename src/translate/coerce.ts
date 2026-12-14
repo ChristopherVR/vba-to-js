@@ -9,6 +9,7 @@ import { CONVERSION_OF_TYPE, implicitConversion, LET_VARIANT } from '../bridge/n
 import { call, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { accessorForm } from './members';
+import { variantExpr } from './numeric-variant';
 import { categoryOf } from './types';
 
 /** Width order of the whole-number types: storing into a narrower one may overflow. */
@@ -99,6 +100,13 @@ export function coerce(
  * 438 when it has none); then the value is coerced like any other.
  */
 export function coerceLet(x: ExpressionTranslator, e: Expression, target: StaticType): Expr {
+	const source = x.typeOf(e);
+	if (target.kind === 'variant' && source.kind !== 'object') {
+		const result = variantExpr(x, e);
+		return source.kind === 'array' || source.kind === 'variant'
+			? call(x.helper('copyArray'), [result])
+			: result;
+	}
 	const v = x.value(e);
 	const letValue =
 		v.type.kind === 'object' && (target.kind === 'variant' || target.kind === 'scalar')
@@ -137,7 +145,8 @@ export function storeReference(
 	target: StaticType,
 	value: Expr,
 ): Expr {
-	return target.kind === 'variant' && x.typeOf(source).kind === 'variant'
+	return (target.kind === 'variant' || (target.kind === 'object' && !x.calls.fromHost(source))) &&
+		x.typeOf(source).kind === 'variant'
 		? call(x.helper('setReference'), [value])
 		: value;
 }

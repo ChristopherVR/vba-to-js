@@ -24,6 +24,10 @@ export {
 	VbErrorValue,
 	VbNull,
 	ZeroDate,
+	asNumericVariant,
+	nativeVariant,
+	variantCall,
+	variantResult,
 	fromValue,
 	optionalValue,
 	toValue,
@@ -44,12 +48,13 @@ export {
 	copy,
 	copyArray,
 	newArray,
+	newObjectArray,
 	redimmed,
 	type ArrayBound,
 	type ElementType,
 } from './arrays';
 export { isVbArray } from './array-store';
-export { Text } from './library-adapter';
+export { Text, VariantMath } from './library-adapter';
 export * from './implicit';
 export * from './library-text';
 export * from './library-other';
@@ -63,6 +68,7 @@ export {
 	Err,
 	Spc,
 	Tab,
+	autoNew,
 	declared,
 	isTrappable,
 	notTranslated,
@@ -71,6 +77,7 @@ export { Erl, Error$, ErrorText } from './errors';
 export { VbEvent, hookEvents } from './events';
 export { dateLit } from './dates';
 export { numericLiteral } from './numbers';
+export { namedArg } from './runtime-object';
 export {
 	LSet,
 	MidBSet,
@@ -82,9 +89,11 @@ export {
 	refIndex,
 	vbCall,
 	vbIndex,
+	vbInvoke,
 	vbLetDefault,
 	vbMember,
 	vbRequireObject,
 	vbSetMember,
 	vbStoreArray,
+	vbStoreIndex,
 } from './statements';

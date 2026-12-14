@@ -119,7 +119,7 @@ export class ModuleWriter {
 					this.ctx.globals.set(lower(v.id.name), {
 						vbaName: vbaIdentifier(v.id.name),
 						type,
-						ref: false,
+						ref: type.ref,
 						constant: d.kind === 'const',
 					});
 			}

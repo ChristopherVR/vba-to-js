@@ -58,13 +58,24 @@ console.log(result.support.map((file) => file.fileName));
 It prints the TypeScript, then the two support files to write next to it:
 
 ```ts
-import { type Currency, type Double, asCurrency, Debug, Format, Round } from './vba-helpers.js';
+import {
+	type Currency,
+	type Double,
+	asCurrency,
+	asNumericVariant,
+	Debug,
+	Format,
+	Round,
+	vbDiv,
+	vbMul,
+	vbSub,
+} from './vba-helpers.js';
 
 // @vba Option Explicit
 
 // The price after a discount, rounded to cents.
 export function Discounted(price: Currency, pct: Double): Currency {
-	return asCurrency(Round(price * (1 - pct / 100), 2));
+	return asCurrency(Round(vbMul(asNumericVariant(price, 'Currency'), vbSub(asNumericVariant(1, 'Integer'), vbDiv(asNumericVariant(pct, 'Double'), asNumericVariant(100, 'Integer'), 'typed'), 'typed'), 'typed'), asNumericVariant(2, 'Integer')));
 }
 
 export function Report() {

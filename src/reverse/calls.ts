@@ -16,7 +16,7 @@ import {
 import { vbaName, vbaNameProblem } from '../bridge/vba-names';
 import { isLibraryProcedure } from '../front/library';
 import { declaredLengthCall } from './declared-length';
-import { declaredFunction, packedRests } from './function-shape';
+import { declaredFunction, packedRests, variantInvocation } from './function-shape';
 import type { ExpressionWriter } from './expressions';
 import { refusedGlobal } from './substitutes/refusals';
 import { PREC, atom, binaryOut, dateOut, unaryOut, wrap, type Out } from './syntax';
@@ -35,7 +35,17 @@ const STRING_FUNCTIONS = new Set(
 const CONVERSION_RESULT = new Map(Object.entries(CONVERSION_OF_TYPE).map(([t, f]) => [f, t]));
 const COMPARISONS = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
 /** Helpers that stand for their first argument. */
-const TRANSPARENT = new Set(['copy', 'copyArray', 'isTrue', 'each', 'hookEvents', 'setReference']);
+const TRANSPARENT = new Set([
+	'copy',
+	'copyArray',
+	'isTrue',
+	'each',
+	'hookEvents',
+	'setReference',
+	'asNumericVariant',
+	'nativeVariant',
+	'variantResult',
+]);
 
 export class CallWriter {
 	constructor(private readonly x: ExpressionWriter) {}
@@ -78,6 +88,17 @@ export class CallWriter {
 			return [this.args(list.slice(0, from)), packed.text].filter((t) => t !== '').join(', ');
 		}
 		const texts = list.flatMap((a, i) => {
+			if (a.type === 'CallExpression' && this.helperName(a.callee) === 'namedArg') {
+				const [name, value] = a.arguments;
+				if (
+					a.arguments.length !== 2 ||
+					!value ||
+					value.type === 'SpreadElement' ||
+					value.type === 'ArgumentPlaceholder'
+				)
+					return [this.x.unsupported(a, 'namedArg needs a name and a value').text];
+				return [`${this.memberName(a, name)}:=${this.x.text(value)}`];
+			}
 			if (a.type === 'Identifier' && a.name === 'undefined' && !preserveUndefined)
 				return [required[i] ? 'Empty' : ''];
 			if (a.type === 'Identifier' && this.ctx.helpers.get(a.name) === 'Missing') return [''];
@@ -108,8 +129,10 @@ export class CallWriter {
 			callee.property.type === 'Identifier'
 		) {
 			const prop = callee.property.name;
-			if (callee.object.type === 'Identifier' && this.helperName(callee.object) === 'Text')
-				return this.applied(prop, e.arguments);
+			if (callee.object.type === 'Identifier') {
+				const library = this.helperName(callee.object);
+				if (library === 'Text' || library === 'VariantMath') return this.applied(prop, e.arguments);
+			}
 			const accessor = /^get_(.+)$/.exec(prop);
 			if (accessor) {
 				const object =
@@ -140,7 +163,13 @@ export class CallWriter {
 		if (op) {
 			if (args.length < 2) return arg(0);
 			// Recover operand types and comparison mode from the VBA declarations and module.
-			const operands = COMPARISONS.has(op) ? args.slice(0, 2) : args;
+			const mode = args[2];
+			const numericMode =
+				op !== '&' &&
+				args.length === 3 &&
+				mode?.type === 'StringLiteral' &&
+				(mode.value === 'variant' || mode.value === 'typed');
+			const operands = COMPARISONS.has(op) || numericMode ? args.slice(0, 2) : args;
 			return operands.slice(1).reduce((acc, _, i) => binaryOut(op, acc, arg(i + 1)), arg(0));
 		}
 		if (name === 'vbNeg') return unaryOut('-', arg(0));
@@ -149,6 +178,11 @@ export class CallWriter {
 			return name === 'hookEvents' ? arg(2) : arg(0);
 		}
 		switch (name) {
+			case 'variantCall': {
+				const invoke = variantInvocation(e);
+				if (invoke) return this.x.write(invoke);
+				return this.x.unsupported(e, 'variantCall needs a parameterless call wrapper');
+			}
 			case 'caseRangeMatches':
 				if (args.length !== 2)
 					return this.x.unsupported(e, 'caseRangeMatches needs both range comparisons');
@@ -188,7 +222,7 @@ export class CallWriter {
 			case 'vbCall':
 				return this.lateBoundCall(e);
 			case 'vbMember':
-				return atom(`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`);
+				return atom(this.lateMember(e));
 			case 'vbIndex':
 			case 'refIndex':
 			case 'refItem':
@@ -253,9 +287,19 @@ export class CallWriter {
 		}
 	}
 
+	/** A helper's explicit receiver may be the temporary introduced for a With block. */
+	lateMember(e: B.CallExpression): string {
+		const [receiver, method] = e.arguments;
+		const implicit = receiver?.type === 'Identifier' && receiver.name === this.x.proc.withs.at(-1);
+		const prefix = implicit
+			? ''
+			: wrap(receiver ? this.x.write(receiver) : atom('Empty'), PREC.atom);
+		return `${prefix}.${this.memberName(e, method)}`;
+	}
+
 	private lateBoundCall(e: B.CallExpression, indexed = false): Out {
-		const [receiver, method, ...args] = e.arguments;
-		const target = `${wrap(receiver ? this.x.write(receiver) : atom('Empty'), PREC.atom)}.${this.memberName(e, method)}`;
+		const args = e.arguments.slice(2);
+		const target = this.lateMember(e);
 		return indexed ? atom(`${target}(${this.args(args)})`) : this.applied(target, args);
 	}
 
@@ -313,6 +357,8 @@ export class CallWriter {
 			)
 				return typeNamed('Boolean');
 			if (helper === 'declaredLength') return typeNamed('Long');
+			if (helper === 'asNumericVariant' || helper === 'variantCall' || helper === 'variantResult')
+				return typeNamed('Variant');
 			if (isImplicitConversion(helper)) return typeNamed(helper.slice(2));
 			const converted = CONVERSION_RESULT.get(helper === 'typedCDate' ? 'CDate' : helper);
 			if (converted) return typeNamed(converted);

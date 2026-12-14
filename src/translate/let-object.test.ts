@@ -165,9 +165,9 @@ describe('a Let of an object reads its default member', () => {
 	it('names a known default member and copies any array it returns to a Variant', async () => {
 		const { result } = await run('x = o: x = d: s = f: x = n');
 		const code = result.modules.find((m) => m.fileName === 'M.ts')?.code ?? '';
-		expect(code).toContain(`x = copyArray(asVariant(o, ''));`);
+		expect(code).toContain(`x = copyArray(asVariant(o.value, ''));`);
 		expect(code).toContain(`x = copyArray(asVariant(d, 'Value'));`);
-		expect(code).toContain(`s = asString(asVariant(f, 'Total'));`);
+		expect(code).toContain(`s = asString(asVariant(f.value, 'Total'));`);
 		expect(code).toContain('x = copyArray(asVariant(n));');
 		expect(code).toContain('return copyArray(asVariant(o));');
 		expect(code).toContain('return o;');
@@ -209,7 +209,7 @@ it('writes a typed object array element through its default property without rep
 	const main = standalone.modules.find((m) => m.fileName === 'M.ts')?.code ?? '';
 	expect(standalone.diagnostics).toEqual([]);
 	expect(main).toContain("from './vba-helpers.js'");
-	expect(main).toContain(`vbLetDefault(objects[0], 23, 'Value')`);
+	expect(main).toContain(`vbLetDefault(objects[0], asNumericVariant(23, 'Integer'), 'Value')`);
 	expect(main).not.toContain('vba-to-js/helpers');
 	expect(standalone.support.find((f) => f.fileName === 'vba-helpers.d.ts')?.code).toMatch(
 		/export \{[^}]*\bvbLetDefault\b/,
@@ -263,7 +263,7 @@ End Property
 	const translated = await translateAndRun(source, 'M', 'Main');
 	expect(translated.result.diagnostics).toEqual([]);
 	expect(translated.result.modules.find((m) => m.fileName === 'M.ts')?.code).toContain(
-		`vbLetDefault(cells[0], 23, 'Score')`,
+		`vbLetDefault(cells[0], asNumericVariant(23, 'Integer'), 'Score')`,
 	);
 	expect({ lines: translated.printed, error: translated.error }).toEqual(expected);
 	const restored = reverseModules(

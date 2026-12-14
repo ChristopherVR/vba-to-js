@@ -7,6 +7,21 @@ import { returnsValue, type FunctionLike } from './function-shape';
 import type { StatementWriter } from './statements';
 import { VARIANT, heldArray, type VbaType } from './types';
 
+/** A public Variant result is unboxed for JavaScript only at the function boundary. */
+export function returnedValue(s: B.ReturnStatement, ctx: ModuleContext): B.Expression | null {
+	const e = s.argument;
+	if (
+		e?.type === 'CallExpression' &&
+		e.callee.type === 'Identifier' &&
+		ctx.helpers.get(e.callee.name) === 'variantResult' &&
+		e.arguments.length === 1
+	) {
+		const arg = e.arguments[0];
+		if (arg && arg.type !== 'SpreadElement' && arg.type !== 'ArgumentPlaceholder') return arg;
+	}
+	return e ?? null;
+}
+
 /** A static local the translator hoisted out of its procedure (`Proc_x`). */
 export interface StaticLocal {
 	/** The hoisted TypeScript name (`Tick_n`). */

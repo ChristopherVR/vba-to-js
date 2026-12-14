@@ -2,13 +2,26 @@
 // `RSet s = x`) as functions returning the new string, and the late-bound accesses translated
 // code cannot type: `v(i)` on a Variant (an array element or an object's default member),
 // `obj = v` through a default member, and `For Each` over anything enumerable.
-import { VbaRuntimeError, midAssign, midBAssign, noMember, toStr } from 'vba-interpreter/runtime';
-import { arrayStore } from './array-store';
+import {
+	VbaRuntimeError,
+	given,
+	letDefault,
+	midAssign,
+	midBAssign,
+	noMember,
+	notSupported,
+	placeArgs,
+	toStr,
+} from 'vba-interpreter/runtime';
+import { DEFAULT_GET, NEW_ENUM } from '../bridge/names';
+import { arrayStore, readElement } from './array-store';
 import { CLng } from './library-text';
-import { find, read } from './lookup';
+import { dispatchName, find, read } from './lookup';
+import { Collection } from './objects';
+import { NamedArgument, runtimeObject, splitArguments } from './runtime-object';
 import { session } from './session';
 import { ref, refItem, type Ref } from './types';
-import { fromValue, toValue, type Variant } from './values';
+import { codec, fromValue, fromVariant, toValue, type Variant } from './values';
 
 const midSetter =
 	(replace: typeof midAssign) =>
@@ -46,11 +59,13 @@ export function RSet(target: string, value: Variant): string {
  * `Value`) of an object called with the arguments. Error 438 when the object has neither.
  */
 export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
+	const bridge = runtimeObject(target);
+	if (bridge) return bridge.invoke('get', '', indices);
 	const array = arrayStore(target);
 	if (array) {
 		// JS's chained brackets can produce a partial row or walk into a nested array.
 		// One VBA argument list must address a single element of the current array.
-		return fromValue(array.get(indexTuple(indices)));
+		return fromVariant(readElement(array, indexTuple(indices)));
 	}
 	if (Array.isArray(target)) {
 		let out = target;
@@ -58,7 +73,8 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 		return out;
 	}
 	if (typeof target === 'object' && target !== null) {
-		const name = find(target, ['Item', 'Value', '_Default']) ?? noMember('');
+		const key = dispatchName(target, DEFAULT_GET);
+		const name = find(target, key ? [key] : ['Item', 'Value', '_Default']) ?? noMember('');
 		const m = read(target, name);
 		return typeof m === 'function'
 			? (Reflect.apply(m, target, indices) as Variant)
@@ -102,12 +118,52 @@ export function refIndex(target: Variant, ...indices: Variant[]): Ref<Variant> {
  * object has no such member.
  */
 export function vbCall(target: Variant, name: string, ...args: Variant[]): Variant {
+	const bridge = runtimeObject(target);
+	if (bridge) return bridge.invoke('get', name, args);
 	if (target === null) throw new VbaRuntimeError(91);
 	if (typeof target !== 'object') return noMember(name);
+	if (args.some((arg) => arg instanceof NamedArgument)) {
+		if (!(target instanceof Collection)) return notSupported('Named arguments on a native object');
+		const { positional, named } = splitArguments(args, codec);
+		const method = name.toLowerCase();
+		const params =
+			method === 'add'
+				? ['item', 'key', 'before', 'after']
+				: method === 'item' || method === 'remove'
+					? ['index']
+					: undefined;
+		args = placeArgs(positional, named, params).map((v) => (given(v) ? fromVariant(v) : undefined));
+	}
 	const found = find(target, [name]) ?? noMember(name);
 	const m = read(target, found);
 	if (typeof m === 'function') return Reflect.apply(m, target, args) as Variant;
 	return args.length === 0 ? (m as Variant) : vbIndex(m as Variant, ...args);
+}
+
+/** A late-bound call as a statement uses the object's Sub/Function dispatch. */
+export function vbInvoke(target: Variant, name: string, ...args: Variant[]): void {
+	const bridge = runtimeObject(target);
+	if (bridge) bridge.invoke('call', name, args);
+	else vbCall(target, name, ...args);
+}
+
+/** A default or named indexed property. Evaluate its arguments before the right side. */
+export function vbStoreIndex(
+	target: Variant,
+	name: string,
+	access: 'let' | 'set',
+	...args: Variant[]
+): void {
+	const value = args.pop();
+	const bridge = runtimeObject(target);
+	if (bridge) return bridge.store(access, name, args, value);
+	if (target === null) throw new VbaRuntimeError(91);
+	const array = name === '' ? target : vbMember(target, name);
+	if (arrayStore(array)) {
+		refItem(array, ...indexTuple(args)).value = value;
+		return;
+	}
+	notSupported('Assignment through an indexed property');
 }
 
 /**
@@ -120,6 +176,8 @@ export const vbMember = (target: Variant, name: string): Variant => vbCall(targe
 
 /** Stores into a member named like JavaScript's own machinery (see {@link vbMember}). */
 export function vbSetMember(target: Variant, name: string, value: Variant): void {
+	const bridge = runtimeObject(target);
+	if (bridge) return bridge.store('let', name, [], value);
 	if (target === null) throw new VbaRuntimeError(91);
 	if (typeof target !== 'object') return void noMember(name);
 	if (!Reflect.set(target, find(target, [name]) ?? noMember(name), value))
@@ -128,10 +186,15 @@ export function vbSetMember(target: Variant, name: string, value: Variant): void
 
 /** `obj = value`: Let through the declared default setter or the host's conventional name. */
 export function vbLetDefault(target: Variant, value: Variant, member?: string): void {
-	if (typeof target !== 'object' || target === null) noMember('');
-	const name = find(target, member === undefined ? ['Value', '_Default'] : [member]);
-	if (name === undefined) noMember(member ?? '');
-	Reflect.set(target, name, value);
+	if (target === null) throw new VbaRuntimeError(91);
+	const bridge = runtimeObject(target);
+	if (bridge) return bridge.store('let', member ?? '', [], value);
+	if (member === undefined) {
+		const result = letDefault(toValue(target), toValue(value));
+		if (result instanceof Promise) notSupported('Asynchronous default property');
+		return;
+	}
+	vbSetMember(target, member, value);
 }
 
 /**
@@ -140,6 +203,8 @@ export function vbLetDefault(target: Variant, value: Variant, member?: string): 
  * control variable retains its value and the body runs once on the broken loop.
  */
 export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable<Variant> {
+	const bridge = runtimeObject(target);
+	if (bridge) return bridge.each();
 	const store = arrayStore(target);
 	if (store?.rank === 0) {
 		const error = new VbaRuntimeError(92);
@@ -148,6 +213,15 @@ export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable
 		return resumeItem;
 	}
 	if (Array.isArray(target) || store) return target as Iterable<Variant>;
+	if (target !== null && typeof target === 'object') {
+		const name = dispatchName(target, NEW_ENUM);
+		if (name) {
+			const values = vbMember(target, name);
+			if (values !== null && typeof values === 'object' && Symbol.iterator in values)
+				return values as Iterable<Variant>;
+			return noMember('_NewEnum');
+		}
+	}
 	if (target !== null && typeof target === 'object' && Symbol.iterator in target) return target;
 	return noMember('_NewEnum');
 }

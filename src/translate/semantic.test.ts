@@ -2,8 +2,7 @@
 // TypeScript, run on the helpers and compared with the output Excel gave. `semantic-known.json`
 // lists the cases that still differ, each with the reason (see docs/translation.md); it may only
 // shrink: a listed case that passes fails this suite until it is removed from the list. A second
-// figure counts the cases that pass when numeric Variant subtypes are not compared (translated
-// code holds plain JavaScript numbers, so `TypeName` of a whole number is Long).
+// figure counts the cases that pass when numeric Variant subtypes are not compared.
 import { describe, expect, it } from 'vitest';
 import known from './semantic-known.json';
 import {

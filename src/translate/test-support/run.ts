@@ -24,7 +24,7 @@ export async function translateAndRun(
 	main: string,
 	entry: string,
 	host: Record<string, unknown> = {},
-): Promise<{ result: TranslateResult; printed: string[]; error: unknown }> {
+): Promise<{ result: TranslateResult; printed: string[]; error: unknown; value: unknown }> {
 	const result = translateModules(modules, { helpersImport: HELPERS, sourceMap: false });
 	folder ??= mkdtempSync(join(tmpdir(), 'vba-to-js-run-'));
 	const dir = join(folder, String(++runs));
@@ -38,16 +38,17 @@ export async function translateAndRun(
 	const printed: string[] = [];
 	configureHelpers({ debug: { print: (line: string) => void printed.push(line) } } as never);
 	let error: unknown = null;
+	let value: unknown;
 	try {
 		const module = (await import(
 			/* @vite-ignore */ pathToFileURL(join(dir, `${main}.ts`)).href
 		)) as Record<string, () => unknown>;
-		await (module[entry] as () => unknown)();
+		value = await (module[entry] as () => unknown)();
 	} catch (e) {
 		error = e;
 	} finally {
 		delete (globalThis as Record<string, unknown>).__vbaToJsRunHost;
 		configureHelpers({} as never);
 	}
-	return { result, printed, error };
+	return { result, printed, error, value };
 }

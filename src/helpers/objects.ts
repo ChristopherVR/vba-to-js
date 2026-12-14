@@ -9,10 +9,33 @@ import {
 	notSupported,
 	toVbaError,
 	type PrintPart,
-	type VbaRuntimeError,
+	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
+import type { Ref } from './types';
 import { session } from './session';
-import { fromValue, toValue, type Variant } from './values';
+import { fromVariant, toValue, type Variant } from './values';
+
+/** A variable declared As New starts empty. Set replaces the reference without reading it. */
+export function autoNew<T extends object>(create: () => T): Ref<T> {
+	let current: T | null = null;
+	let creating = false;
+	return {
+		get value(): T {
+			if (current !== null) return current;
+			if (creating) throw new VbaRuntimeError(28);
+			creating = true;
+			try {
+				current = create();
+				return current;
+			} finally {
+				creating = false;
+			}
+		},
+		set value(next: T) {
+			current = next;
+		},
+	};
+}
 
 /** VBA's `Err` object. */
 export const Err = {
@@ -121,7 +144,7 @@ export class Collection implements Iterable<Variant> {
 
 	/** `c.Item(index)` or `c(index)`: by 1-based position or by key. */
 	Item(index: Variant): Variant {
-		return fromValue(this.state.item(toValue(index)));
+		return fromVariant(this.state.item(toValue(index)));
 	}
 
 	/** `c.Remove index`. */
@@ -130,8 +153,13 @@ export class Collection implements Iterable<Variant> {
 	}
 
 	/** `For Each x In c`: a snapshot, as VBA iterates. */
-	*[Symbol.iterator](): Iterator<Variant> {
-		for (const e of [...this.state.entries]) yield fromValue(e.value);
+	get _NewEnum(): Iterable<Variant> {
+		return this[Symbol.iterator]();
+	}
+
+	/** Snapshot the collection when enumeration begins. */
+	*[Symbol.iterator](): IterableIterator<Variant> {
+		for (const e of [...this.state.entries]) yield fromVariant(e.value);
 	}
 }
 

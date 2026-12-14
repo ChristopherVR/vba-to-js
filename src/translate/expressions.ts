@@ -14,6 +14,8 @@ import { call, id, lit, member, str, type Expr } from '../ts/ast';
 import { CallTranslator } from './calls';
 import { coerce } from './coerce';
 import type { LocalBinding, ModuleContext, ProcedureContext } from './context';
+import { autoInstance } from './locals';
+import { variantExpr } from './numeric-variant';
 import { OperatorTranslator } from './operators';
 import { refinedType } from './typing';
 import { categoryOf, type Category } from './types';
@@ -81,7 +83,9 @@ export class ExpressionTranslator {
 
 	/** The expression stored into a variable of type `target` (Let coercion). */
 	coerced(e: Expression, target: StaticType): Expr {
-		return coerce(this, this.value(e), target, e);
+		return target.kind === 'variant'
+			? variantExpr(this, e)
+			: coerce(this, this.value(e), target, e);
 	}
 
 	private translate(e: Expression): Expr {
@@ -244,11 +248,13 @@ export class ExpressionTranslator {
 		switch (sym.scope) {
 			case 'instance':
 				return this.calls.objects.get(id('this'), this.ctx.valueName(sym.name), true);
-			case 'module':
-				if (this.ctx.isOther(sym.module)) {
-					return this.ctx.imports.fromModule(sym.module, this.ctx.valueName(sym.name));
-				}
-				return id(this.ctx.valueName(sym.name));
+			case 'module': {
+				const name = this.ctx.valueName(sym.name);
+				const place = this.ctx.isOther(sym.module)
+					? this.ctx.imports.fromModule(sym.module, name)
+					: id(name);
+				return autoInstance(sym) ? member(place, 'value') : place;
+			}
 			case 'static': {
 				const name = this.staticName(sym);
 				return this.ctx.isClass ? member(id('this'), name) : id(name);
@@ -256,7 +262,7 @@ export class ExpressionTranslator {
 			default: {
 				this.proc?.referenced.add(sym);
 				const local = id(this.localName(sym));
-				return this.ctx.facts.cells.has(sym) ? member(local, 'value') : local;
+				return this.ctx.facts.cells.has(sym) || autoInstance(sym) ? member(local, 'value') : local;
 			}
 		}
 	}

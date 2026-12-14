@@ -68,13 +68,16 @@ export class MiscTranslator {
 			const object = calls.objectOf(callee);
 			if (!object) return this.x.notValue(callee, 'is not a procedure that can be called');
 			const name = b?.kind === 'member' ? b.name : callee.member.name;
-			if (s.args.some((a) => a.name !== null)) return this.namedMemberCall(s, object, name);
-			const args = calls.args.written(s.args);
-			return callee.object ? calls.lateCall(object, name, callee, args) : calls.objects.call(object, name, args);
+			if (s.args.some((a) => a.name !== null) && calls.fromHost(callee))
+				return this.namedMemberCall(s, object, name);
+			return calls.lateCall(object, name, callee, s.args, true);
 		}
 		const target = this.x.expr(callee);
 		if (target.kind === 'call' && s.args.length === 0) return target;
-		return call(target, calls.args.written(s.args));
+		return call(
+			target,
+			calls.fromHost(callee) ? calls.args.host(s.args) : calls.args.written(s.args),
+		);
 	}
 
 	/** A late-bound call with named arguments: Collection.Add is known, others are reported. */

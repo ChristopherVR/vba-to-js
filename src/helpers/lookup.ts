@@ -93,6 +93,16 @@ export function find(target: object, names: readonly string[]): string | undefin
  */
 export const DEFAULT_MEMBER_NAMES: readonly string[] = ['_Default', 'Value', 'Item'];
 
+/** Read only a translated class's own metadata, never an instance's constructor property. */
+export function dispatchName(target: object, field: string): string | undefined {
+	const prototype = protoOf(target);
+	if (!prototype) return undefined;
+	const ctor: unknown = own(prototype, 'constructor')?.value;
+	if (typeof ctor !== 'function' || own(ctor, 'prototype')?.value !== prototype) return undefined;
+	const key: unknown = own(ctor, field)?.value;
+	return typeof key === 'string' ? key : undefined;
+}
+
 /** In this realm: the constructors that compile code and the functions that reach machinery. */
 const FORBIDDEN: ReadonlySet<unknown> = new Set<unknown>(
 	[

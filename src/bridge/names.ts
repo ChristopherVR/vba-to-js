@@ -13,6 +13,11 @@ export const PRAGMA = '@vba';
 /** A reserved static class field for VBA project visibility, which TypeScript cannot declare. */
 export const FRIEND_METADATA = '@vba:friend';
 
+/** Names of late-bound class members chosen by VB_UserMemId. */
+export const DEFAULT_GET = '@vba:defaultGet';
+export const DEFAULT_LET = '@vba:defaultLet';
+export const NEW_ENUM = '@vba:newEnum';
+
 /** Read-only compatibility with older translated files. */
 export const FRIEND_MARKER = '@vba-friend';
 

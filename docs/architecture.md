@@ -189,9 +189,11 @@ collected by `SupportLibrary` (`reverse/support*.ts`) and written as one `TsSupp
 
 ## Representations and calling convention
 
-A value lives in one of three representations (`lower/repr.ts`): **raw** (a JS number, string or
-boolean for Integer, Long, Double, String and Boolean variables), **value** (a runtime `Value`)
-or **array** (a `VbaArray` for an array variable). Raw arithmetic uses the runtime's overflow
+A value lives in one of three representations (`lower/repr.ts`): **raw** (a JS number or boolean
+for Integer, Long, Double and Boolean variables, or a complete string literal), **value** (a
+runtime `Value`) or **array** (a `VbaArray` for an array variable). String variables, parameters
+and return values keep the runtime representation so a trailing byte produced by `ChrB` or
+`MidB` survives a store or procedure call. Raw arithmetic uses the runtime's overflow
 rules through `$.ckInt`, `$.ckLng`, `$.ckDbl`, `$.divN`; every other operation goes through the
 runtime operator with the `strict` (no Variant operand) and comparison flags fixed at compile
 time. Comparisons are typed only when an operand is a declared non-Variant variable, parameter or
@@ -349,8 +351,8 @@ running 100k Class_Terminate calls.
 
 ## Known gaps
 
-`src/compile/pipeline/conformance-known.json` lists the corpus cases that fail (none: 248 of 248
-pass, the corpus of vba-interpreter 0.2.14); the list may only shrink.
+`src/compile/pipeline/conformance-known.json` lists the corpus cases that fail. All 254 cases
+in the sibling vba-interpreter corpus pass. The list may only shrink.
 
 Order of evaluation follows Office: a store into a declared array or an early-bound Property Let
 evaluates the right side before the indexes; a Variant holding an array and a late-bound Let

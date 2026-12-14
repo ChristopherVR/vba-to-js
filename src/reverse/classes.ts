@@ -5,7 +5,14 @@
 // `Private ... Interface_Member` again. An interface is a `Type`, its array fields sized from
 // the record's factory.
 import type * as B from '@babel/types';
-import { FRIEND_MARKER, PRAGMA, vbaIdentifier } from '../bridge/names';
+import {
+	DEFAULT_GET,
+	DEFAULT_LET,
+	FRIEND_MARKER,
+	NEW_ENUM,
+	PRAGMA,
+	vbaIdentifier,
+} from '../bridge/names';
 import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';
 import { isFriendMetadata } from './friend-metadata';
@@ -18,6 +25,18 @@ import { boundsText, isConstant } from './variables';
 
 const lower = (s: string): string => s.toLowerCase();
 
+function isDispatchMetadata(m: B.Node): boolean {
+	return (
+		m.type === 'ClassProperty' &&
+		!!m.static &&
+		!!m.readonly &&
+		!m.computed &&
+		m.key.type === 'StringLiteral' &&
+		[DEFAULT_GET, DEFAULT_LET, NEW_ENUM].includes(m.key.value) &&
+		m.value?.type === 'StringLiteral'
+	);
+}
+
 const annotation = (n: {
 	typeAnnotation?: B.TSTypeAnnotation | B.TypeAnnotation | B.Noop | null;
 }): B.TSType | null =>
@@ -27,8 +46,7 @@ const annotation = (n: {
 function dimsOf(init: B.Node | null | undefined, t: VbaType, st: StatementWriter): string {
 	if (
 		init?.type === 'CallExpression' &&
-		init.callee.type === 'Identifier' &&
-		init.callee.name === 'newArray' &&
+		['newArray', 'newObjectArray'].includes(st.x.calls.helperName(init.callee) ?? '') &&
 		init.arguments.length > 1
 	) {
 		const bounds = init.arguments.slice(1);
@@ -142,7 +160,7 @@ export class ClassWriter {
 		}
 		const statics = staticFields(d);
 		for (const m of d.body.body) {
-			if (isFriendMetadata(m) || statics.hidden.has(m)) {
+			if (isFriendMetadata(m) || isDispatchMetadata(m) || statics.hidden.has(m)) {
 				this.st.lead(m);
 				this.ctx.comments.reached(m.loc?.end.line ?? 0);
 				continue;
@@ -198,8 +216,15 @@ export class ClassWriter {
 			: (this.ctx.program.typeOf(annotation(m)) ?? VARIANT);
 		const withEvents = hooked.has(name) ? 'WithEvents ' : '';
 		// `As New C` for a class of the program; a Map, Set or array is set in Class_Initialize.
+		const autoArray =
+			v?.type === 'CallExpression' &&
+			t.object &&
+			t.array &&
+			this.st.x.calls.helperName(v.callee) === 'newObjectArray';
 		const isNew =
-			v?.type === 'NewExpression' && !(this.ctx.handwritten && (t.dict || t.list)) ? 'New ' : '';
+			autoArray || (v?.type === 'NewExpression' && !(this.ctx.handwritten && (t.dict || t.list)))
+				? 'New '
+				: '';
 		const defaults =
 			!v ||
 			isNew ||

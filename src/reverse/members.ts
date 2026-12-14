@@ -32,6 +32,15 @@ export class MemberWriter {
 			if (!v && lower(o.name) === 'debug' && ['print', 'assert'].includes(lower(prop)))
 				return atom(`Debug.${prop}`);
 			if (v?.ref && prop === 'value') return atom(this.x.name(o.name));
+			const imported = this.ctx.imported.get(o.name);
+			if (
+				!v &&
+				imported &&
+				prop === 'value' &&
+				this.ctx.program.modules.get(lower(imported.module))?.variables.get(lower(imported.name))
+					?.ref
+			)
+				return atom(this.x.name(o.name));
 			if (this.proc.withs.at(-1) === o.name) return atom(`.${vbaMember(prop)}`);
 			if (this.ctx.hosts.has(o.name)) return atom(vbaIdentifier(prop));
 			const ns = this.ctx.namespaces.get(o.name);

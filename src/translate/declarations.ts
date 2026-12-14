@@ -18,7 +18,7 @@ import { assign, call, id, str, type ClassMember, type Expr, type Stmt } from '.
 import { at, type ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
 import { pragma } from './jumps';
-import { declareVariable } from './locals';
+import { autoInstance, declareVariable } from './locals';
 
 export class DeclarationTranslator {
 	constructor(
@@ -113,7 +113,7 @@ export class DeclarationTranslator {
 				continue;
 			}
 			stmts.push(decl);
-			if (this.ctx.facts.sharedWrites.has(sym)) {
+			if (this.ctx.facts.sharedWrites.has(sym) && !autoInstance(sym)) {
 				const type = this.ctx.types.ts(sym.type);
 				const value = name.toLowerCase() === 'value' ? 'newValue' : 'value';
 				stmts.push({

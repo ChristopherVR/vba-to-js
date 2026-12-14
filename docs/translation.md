@@ -96,17 +96,23 @@ of an object (`x = obj` without `Set`, into a variable, an array element, a prop
 function's result) reads its default member, once, through `asVariant(obj, 'Value')`: error 91
 for Nothing, 438 for an object without one and 450 for one whose default member needs arguments
 (a Collection's `Item`), as Excel raises. The way back drops these
-conversions. The translator names the default member when the object's class is in the project;
-an object reached through `Object` or a Variant is read through a member named `_Default`,
-`Value` or `Item`, so a project class whose default member has another name is read correctly
-only through a variable of its class. A Variant that holds an object is stored as it is.
-An implicit Let into an existing object in a typed array writes through the object's
-default property (using the same rule as an object variable). When the target's class defines a
+conversions. Project classes retain their declared default getters and setters in static
+metadata, so `Object` and Variant references can use the same members. A native host object
+uses `_Default`, `Value` or `Item`. A Let from a Variant holding an object also reads its
+default member once. A class Property Let taking a Variant receives the actual object.
+An implicit Let into an existing object in a typed array or a public class field writes through
+the object's default property (using the same rule as an object variable). When the target's class defines a
 parameterless default property with a Let setter, the translator uses its declared name rather
 than guessing `Value` or `_Default`. The reverse translator restores the implicit Let. An
 explicit Set still replaces the reference held in the array slot.
 A `Set` from one Variant to another emits `setReference(value)`. The helper returns the same
 reference, and the reverse translator restores `Set` even when comments are stripped.
+
+When a number enters a Variant, `asNumericVariant` preserves a VBA subtype that a plain
+JavaScript number would lose. Variant arithmetic uses the runtime's operators, including
+typed overflow checks when both operands have declared types. Variant arrays and collections
+also keep numeric subtypes. A public standard-module function returning a Variant exposes
+a native number to JavaScript callers. Known host calls also receive native numbers.
 
 Mixed String/number comparisons keep the binder's declared-operand rule: a typed operand
 can trigger VBA coercion (and error 13 for an invalid string), while two Variants retain
@@ -143,7 +149,15 @@ list. A nested array element can then be indexed with a separate list, as in `v(
   deterministic destruction, and a diagnostic says so. `Implements IShape` becomes
   `implements IShape`, and `IShape_Area` the member `Area`. Events are `VbEvent` fields (`Changed.raise(v)`);
   `WithEvents` fields are hooked with `hookEvents`.
-- Module variables another module writes get a setter (`let_Total(v)`), since ES module bindings
+- A class member with `VB_UserMemId = -4` provides the enumerator for `For Each`.
+  For example, a class can return a Collection's `[_NewEnum]` for each new loop.
+- `Dim score As New Score` in a procedure or standard module becomes a reference cell from
+  `autoNew(() => new Score())`. The first read creates the instance. A `Set` can supply a
+  reference without running the constructor, and `Set score = Nothing` resets the cell.
+  A dimensioned `As New` array uses `newObjectArray`, with an independent lazy instance per
+  element. The reverse translator restores the declaration, including the bounds.
+  Scalar class fields and `Static` locals still construct their instances eagerly.
+- Ordinary module variables another module writes get a setter (`let_Total(v)`), since ES module bindings
   are read-only for importers.
 
 ## Statements
@@ -164,6 +178,14 @@ its body once, keeps the previous value of that variable, and leaves
 `Err.Number` available. Allocated arrays, including empty ones, retain their
 normal enumeration behavior.
 
+## In-memory scripting objects
+
+Translated code uses the runtime's `Scripting.Dictionary` and `VBScript.RegExp` implementations
+through `CreateObject`. Dictionary keys, indexed `Let` and `Set`, `For Each`, and regular expression
+matches and submatches follow the same object model as compiled code. Named arguments on these
+objects and on `Collection.Add` retain their names and evaluation order on the way back to VBA.
+The numeric Variant and object lifetime limitations below also apply to dictionary entries.
+
 ## Errors and jumps
 
 - `On Error GoTo Handler` with the usual layout (a handler after an `Exit`, optionally a cleanup
@@ -181,24 +203,22 @@ normal enumeration behavior.
 
 Each of these gets a diagnostic at its VBA span; the output raises error 445 where it cannot run.
 
-- **Numeric Variant subtypes.** A translated number is a JavaScript number: `TypeName` of a whole
-  number is `Long`, of a fraction `Double`; Byte, Integer, Single, Currency and Decimal subtypes
-  of a Variant are not kept. Declared variables keep their type; only Variants lose it.
+- **Numeric precision and JavaScript callers.** Typed `Currency`, `Decimal` and `LongLong`
+  storage still uses JavaScript numbers and can lose precision. JavaScript may see tagged
+  numeric values when reading exported Variant fields or arrays or calling late-bound members.
 - **Fixed-length strings** (`String * 10`) run as plain strings in readable TypeScript. Their
   VBA initialization, assignment padding and truncation are not replicated. Plain decimal
   literal widths are retained in type-only aliases for reversing back to VBA, even if comments
   are removed. Constant expressions used as widths are not retained.
 - **Object lifetimes**: `Class_Terminate` does not run when the last reference goes.
-- **Default members with arguments**, predeclared class instances (`VB_PredeclaredId`) and
-  `NewEnum` enumerators of user classes.
+- **Indexed default setters on user classes** and predeclared class instances (`VB_PredeclaredId`).
 - **`Resume` to the failing statement**, `Erl`, and `Resume Next` into a caller's statement.
-- **Integer overflow** without `overflowChecks`.
+- **Integer overflow** in native arithmetic without `overflowChecks`.
 - **File statements** (`Open`, `Print #`, `Input #`, `Get`, ...) need the program's file table
   and may wait on the file system, so they raise error 445; a compiled program runs them over a
   platform. The file functions (`Dir`, `Kill`, `FileLen`, ...) translate, over the platform given
   to `configureHelpers`, which must answer synchronously (a `MemoryFileSystem`).
-- **Members of objects from `CreateObject`** (`Scripting.Dictionary`, `VBScript.RegExp`,
-  `Scripting.FileSystemObject`) are not reachable as JavaScript members.
+- **`Scripting.FileSystemObject`** members are unavailable to translated code.
 
 Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that
 declares an `Enum` (TypeScript `enum` needs a transform): use `--experimental-transform-types`, a
@@ -440,22 +460,21 @@ VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
 | **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 68      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 252     |
-| **different**                                                                      | 19      |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 258     |
+| **different**                                                                      | 13      |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-The 19 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: named
+The 13 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: some named
 arguments become positional, module-qualified names lose
 their qualifier, type-declaration suffixes and `Def` statements become `As` clauses, the `Error`
-statement becomes `Err.Raise`, and a few control shapes come back as their equivalents. 51 cases carry a diagnostic (translator
-or reverse). Run back through the interpreter, the round-tripped programs of 250 of 254 cases
-print what Excel printed.
+statement becomes `Err.Raise`, and a few control shapes come back as their equivalents. 42 cases carry a diagnostic (translator
+or reverse). Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
-Excel in 132 of 254 cases, or 146 of 254 when numeric Variant subtypes are ignored.
+Excel in 192 of 254 cases, also 192 of 254 when numeric Variant subtypes are ignored.
 `src/translate/semantic-known.json` lists each remaining case with the reason. Both lists may only
 shrink.

@@ -7,7 +7,8 @@ import * as runtime from 'vba-interpreter/runtime';
 import { EMPTY, type Value } from 'vba-interpreter/runtime';
 import { LIBRARY_FUNCTIONS, type LibraryFunction } from 'vba-interpreter/semantic';
 import { session } from './session';
-import { fromValue, toValue } from './values';
+import { wrapRuntimeObject } from './runtime-object';
+import { codec, fromValue, fromVariant, toValue } from './values';
 
 type RuntimeFn = (...args: unknown[]) => unknown;
 
@@ -56,6 +57,7 @@ function invoke(
 	given: readonly unknown[],
 	mode: number,
 	typedConversion: boolean,
+	variant: boolean,
 ): unknown {
 	const s = session();
 	// `InStr(s, "x")`: the optional Start comes first, so a call with only the required arguments
@@ -89,20 +91,34 @@ function invoke(
 			result = fn(...values);
 	}
 	if (isPromise(result)) return waited(entry, result);
-	return result === undefined ? undefined : fromValue(result as Value);
+	// Only the built-in, synchronous scripting objects use this adapter. A platform may
+	// override a ProgID with its own factory, whose existing representation stays intact.
+	if (entry.runtime === 'createObject' && values[0]?.vt === 8) {
+		const key = values[0].v.toLowerCase();
+		const v = result as Value;
+		if (
+			(key === 'scripting.dictionary' || key === 'vbscript.regexp') &&
+			!s.objectFactories.has(key) &&
+			v.vt === 9 &&
+			v.v
+		)
+			return wrapRuntimeObject(v.v, codec, key === 'vbscript.regexp');
+	}
+	if (result === undefined) return undefined;
+	return (variant ? fromVariant : fromValue)(result as Value);
 }
 
 /**
  * A library function as a helper, typed by the caller's declaration. `mode` is the Option Compare
  * of the code calling it (0 Binary, 1 Text) for the functions that compare strings.
  */
-export function lib<F>(name: string, mode = 0, typedConversion = false): F {
+export function lib<F>(name: string, mode = 0, typedConversion = false, variant = false): F {
 	const entry = libraryEntry(name);
 	const exports = runtime as unknown as Readonly<Record<string, unknown>>;
 	const fn = entry.runtime === null ? undefined : exports[entry.runtime];
 	if (typeof fn !== 'function') throw new Error(`vba-to-js/helpers: ${name} has no runtime export`);
 	const helper = (...args: unknown[]): unknown =>
-		invoke(entry, fn as RuntimeFn, args, mode, typedConversion);
+		invoke(entry, fn as RuntimeFn, args, mode, typedConversion, variant);
 	Object.defineProperty(helper, 'name', { value: name.replace('$', 'S') });
 	return helper as F;
 }
@@ -117,3 +133,16 @@ export const Text: Readonly<Record<string, (...args: unknown[]) => any>> = Objec
 		lib<(...args: unknown[]) => unknown>(e.name, 1),
 	]),
 );
+
+/** These procedures can return several numeric subtypes, depending on the arguments. */
+export const VariantMath = {
+	CVar: lib<RuntimeFn>('CVar', 0, false, true),
+	CDec: lib<RuntimeFn>('CDec', 0, false, true),
+	Abs: lib<RuntimeFn>('Abs', 0, false, true),
+	Int: lib<RuntimeFn>('Int', 0, false, true),
+	Fix: lib<RuntimeFn>('Fix', 0, false, true),
+	Round: lib<RuntimeFn>('Round', 0, false, true),
+	IIf: lib<RuntimeFn>('IIf', 0, false, true),
+	Choose: lib<RuntimeFn>('Choose', 0, false, true),
+	Switch: lib<RuntimeFn>('Switch', 0, false, true),
+};

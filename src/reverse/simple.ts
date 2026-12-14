@@ -4,6 +4,7 @@
 // `return` (`Exit Sub`, or `F = x` in a Function).
 import type * as B from '@babel/types';
 import { vbaIdentifier, vbaMember } from '../bridge/names';
+import { returnedValue } from './procedure-spec';
 import type { StatementWriter } from './statements';
 import { PREC, wrap } from './syntax';
 import { VARIANT } from './types';
@@ -112,16 +113,34 @@ export class SimpleWriter {
 			case 'notTranslated':
 				return [args[0]?.type === 'StringLiteral' ? args[0].value : "' (not translated)"];
 			case 'vbCall':
-				return [
-					this.statementCall(
-						`${wrap(this.x.write(args[0] as B.Expression), PREC.atom)}.${this.x.calls.memberName(e, args[1])}`,
-						args.slice(2),
-					),
-				];
+			case 'vbInvoke':
+				return [this.statementCall(this.x.calls.lateMember(e), args.slice(2))];
 			case 'vbSetMember':
+				return [`${this.x.calls.lateMember(e)} = ${this.x.text(args[2] as B.Expression)}`];
+			case 'vbStoreIndex': {
+				const [target, member, access, ...indices] = args;
+				const value = indices.pop();
+				if (
+					!target ||
+					!value ||
+					!indices.length ||
+					access?.type !== 'StringLiteral' ||
+					!['let', 'set'].includes(access.value)
+				)
+					return [
+						this.x.unsupported(
+							e,
+							'vbStoreIndex needs a receiver, member, access, indices and value',
+						).text,
+					];
+				const lhs =
+					member?.type === 'StringLiteral' && member.value === ''
+						? wrap(this.x.write(target), PREC.atom)
+						: this.x.calls.lateMember(e);
 				return [
-					`${wrap(this.x.write(args[0] as B.Expression), PREC.atom)}.${this.x.calls.memberName(e, args[1])} = ${this.x.text(args[2] as B.Expression)}`,
+					`${access.value === 'set' ? 'Set ' : ''}${lhs}(${this.x.calls.args(indices)}) = ${this.x.text(value)}`,
 				];
+			}
 			case 'vbStoreArray': {
 				const [value, target, ...indices] = args;
 				if (!value || !target || !indices.length) return null;
@@ -243,7 +262,7 @@ export class SimpleWriter {
 			return;
 		}
 		const exit = `Exit ${proc.exitKeyword}`;
-		const arg = s.argument;
+		const arg = returnedValue(s, this.ctx);
 		const atEnd = tail && this.st.atTopLevelEnd;
 		// `return 0` where a Function ends: the result's initial value, which VBA returns anyway.
 		if (arg && atEnd && proc.returnsValue && isDefault(arg, proc.resultType ?? VARIANT, this.x)) {

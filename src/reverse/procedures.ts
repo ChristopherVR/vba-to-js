@@ -12,7 +12,12 @@ import { ProcedureContext, type ModuleContext } from './context';
 import { bodyOf, isGoSubTarget } from './function-shape';
 import { hasMachine, MachineWriter } from './machine';
 import { annotated, arraySuffix, ParameterWriter } from './params';
-import { resultTypeOf, type ProcedureSpec, type StaticLocal } from './procedure-spec';
+import {
+	resultTypeOf,
+	returnedValue,
+	type ProcedureSpec,
+	type StaticLocal,
+} from './procedure-spec';
 import { StatementWriter } from './statements';
 import { VARIANT, asClause } from './types';
 
@@ -90,8 +95,10 @@ export class ProcedureWriter {
 	private resultVariable(body: B.Statement[], proc: ProcedureContext): B.Statement[] {
 		if (!proc.returnsValue) return body;
 		const last = body.at(-1);
-		if (last?.type !== 'ReturnStatement' || last.argument?.type !== 'Identifier') return body;
-		const name = last.argument.name;
+		if (last?.type !== 'ReturnStatement') return body;
+		const result = returnedValue(last, this.ctx);
+		if (result?.type !== 'Identifier') return body;
+		const name = result.name;
 		// The translator's name for it; another variable returned at the end is an ordinary local.
 		if (!/^result\d*$/.test(name)) return body;
 		const index = body.findIndex(
@@ -101,7 +108,7 @@ export class ProcedureWriter {
 				s.declarations[0]?.id.type === 'Identifier' &&
 				s.declarations[0].id.name === name,
 		);
-		if (index < 0 || !allReturn(body, name)) return body;
+		if (index < 0 || !allReturn(body, name, this.ctx)) return body;
 		proc.resultVar = name;
 		proc.declare(name, { vbaName: proc.name, type: proc.resultType ?? VARIANT, ref: false });
 		return body.filter((_, i) => i !== index);
@@ -148,7 +155,7 @@ export class ProcedureWriter {
 export { annotated };
 
 /** Whether every `return` of a body (outside nested functions) gives back `name`. */
-function allReturn(body: readonly B.Statement[], name: string): boolean {
+function allReturn(body: readonly B.Statement[], name: string, ctx: ModuleContext): boolean {
 	let ok = true;
 	const visit = (n: unknown): void => {
 		if (!ok || !n || typeof n !== 'object') return;
@@ -162,7 +169,8 @@ function allReturn(body: readonly B.Statement[], name: string): boolean {
 		)
 			return;
 		if (node.type === 'ReturnStatement') {
-			if (node.argument?.type !== 'Identifier' || node.argument.name !== name) ok = false;
+			const result = returnedValue(node, ctx);
+			if (result?.type !== 'Identifier' || result.name !== name) ok = false;
 			return;
 		}
 		for (const [k, v] of Object.entries(node))

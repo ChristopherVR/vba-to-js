@@ -193,11 +193,11 @@ export class ControlTranslator {
 		// A variable the block does not assign is its own alias; anything else is evaluated once.
 		const simple =
 			s.object.kind === 'Name' &&
-			(subject.kind === 'id' || subject.kind === 'member') &&
+			subject.kind === 'id' &&
 			// A record is reached through its variable in VBA, so the alias follows reassignment.
 			(this.x.typeOf(s.object).kind === 'udt' || isStable(s.object, s.body, this.body));
 		if (simple) {
-			this.body.proc.withs.set(s, printable(subject));
+			this.body.proc.withs.set(s, subject.name);
 			return this.body.list(s.body, s.span.end.offset, s.span.start.line);
 		}
 		const name = this.body.proc.fresh(withName(s.object));
@@ -237,10 +237,6 @@ const literalNumber = (e: Expression): number | undefined => {
 		return -e.operand.value;
 	return undefined;
 };
-
-/** A With subject's alias in the output: a `this.field` or a plain name. */
-const printable = (e: Expr): string =>
-	e.kind === 'id' ? e.name : e.kind === 'member' ? `${printable(e.object)}.${e.name}` : 'subject';
 
 /** A readable name for a With subject: its last name, lower camel case. */
 function withName(e: Expression): string {

@@ -14,6 +14,18 @@ export type FunctionLike =
 
 const BUDGET = 1_000_000;
 
+/** A generated variantCall invokes its argument immediately within the caller's scope. */
+export function variantInvocation(e: B.CallExpression): B.CallExpression | null {
+	const invoke = e.arguments[0];
+	return e.arguments.length === 1 &&
+		invoke?.type === 'ArrowFunctionExpression' &&
+		!invoke.async &&
+		invoke.params.length === 0 &&
+		invoke.body.type === 'CallExpression'
+		? invoke.body
+		: null;
+}
+
 const isFunction = (n: { type: string }): boolean =>
 	n.type === 'FunctionDeclaration' ||
 	n.type === 'FunctionExpression' ||

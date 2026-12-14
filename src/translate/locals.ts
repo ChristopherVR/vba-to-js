@@ -6,6 +6,16 @@ import type { Expr, Stmt } from '../ts/ast';
 import { at } from './context';
 import type { ExpressionTranslator } from './expressions';
 
+/** Locals and standard module variables are reference cells when declared As New. */
+export function autoInstance(sym: VariableSymbol): boolean {
+	return (
+		sym.isNew &&
+		(sym.scope === 'local' || sym.scope === 'module') &&
+		sym.type.kind === 'object' &&
+		(sym.type.classModule !== null || sym.type.className?.toLowerCase() === 'collection')
+	);
+}
+
 /** The value a variable starts with (undefined for a Variant, which starts Empty). */
 export function initialValue(x: ExpressionTranslator, sym: VariableSymbol): Expr | undefined {
 	const bounds = sym.bounds && sym.bounds.length > 0 ? x.bounds(sym.bounds).map((b) => [b]) : null;
@@ -35,6 +45,22 @@ export function declareVariable(
 	const type = x.ctx.types.ts(sym.type);
 	const init = initialValue(x, sym);
 	const where = sym.declaration ? at(sym.declaration.span) : undefined;
+	if (autoInstance(sym) && init?.kind === 'new') {
+		const cell: Expr = {
+			kind: 'call',
+			callee: x.helper('autoNew'),
+			args: [{ kind: 'arrow', params: [], body: init }],
+		};
+		return {
+			kind: 'var',
+			keyword: 'const',
+			name,
+			type: `${x.ctx.imports.type('Ref')}<${type}>`,
+			init: cell,
+			exported: options.exported,
+			at: where,
+		};
+	}
 	if (x.ctx.facts.cells.has(sym)) {
 		const cell: Expr = {
 			kind: 'call',

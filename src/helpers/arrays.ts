@@ -55,6 +55,15 @@ export function newArray(type: ElementType, ...bounds: ArrayBound[]): Variant[] 
 	return wrapArray(store, codec);
 }
 
+/** `Dim a(bounds) As New C`: each slot owns its instance and starts as Nothing. */
+export function newObjectArray(create: () => object, ...bounds: ArrayBound[]): Variant[] {
+	const store = new VbaArray(VT.Object, toBounds(bounds), {
+		env: session(),
+		fixed: bounds.length > 0,
+	});
+	return wrapArray(store, codec, () => toValue(create()));
+}
+
 /** `ReDim a(bounds)`: reallocates the array in place; every element starts over. */
 export function ReDim(array: Variant[], ...bounds: ArrayBound[]): void {
 	storeOf(array).redim(toBounds(bounds));

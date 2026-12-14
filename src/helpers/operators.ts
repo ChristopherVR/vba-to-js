@@ -8,7 +8,7 @@
 import * as rt from 'vba-interpreter/runtime';
 import type { Value } from 'vba-interpreter/runtime';
 import { session } from './session';
-import { fromValue, toValue, type Variant } from './values';
+import { fromValue, fromVariant, toValue, type Variant } from './values';
 
 type Arith = (a: Value, b: Value, strict?: boolean, env?: rt.VbaEnv) => Value;
 type Relation = (
@@ -19,10 +19,14 @@ type Relation = (
 	env?: rt.VbaEnv,
 ) => Value;
 
+type NumericMode = 'variant' | 'typed';
+
 const arith =
 	(op: Arith) =>
-	(a: Variant, b: Variant): Variant =>
-		fromValue(op(toValue(a), toValue(b), false, session()));
+	(a: Variant, b: Variant, mode?: NumericMode): Variant => {
+		const result = op(toValue(a), toValue(b), mode === 'typed', session());
+		return mode ? fromVariant(result) : fromValue(result);
+	};
 
 const relation =
 	(op: Relation) =>
@@ -42,10 +46,11 @@ export const IntDiv = arith(rt.idiv);
 /** `a Mod b`: the remainder of the operands rounded to whole numbers (error 11 for 0). */
 export const Mod = arith(rt.mod);
 /** `a ^ b`. */
-export const vbPow = (a: Variant, b: Variant): Variant =>
-	fromValue(rt.pow(toValue(a), toValue(b), session()));
+export const vbPow = (a: Variant, b: Variant, mode?: NumericMode): Variant =>
+	(mode ? fromVariant : fromValue)(rt.pow(toValue(a), toValue(b), session()));
 /** `-a`. */
-export const vbNeg = (a: Variant): Variant => fromValue(rt.neg(toValue(a), false, session()));
+export const vbNeg = (a: Variant, mode?: NumericMode): Variant =>
+	(mode ? fromVariant : fromValue)(rt.neg(toValue(a), mode === 'typed', session()));
 
 /** `a = b`; pass `vbTextCompare` for an Option Compare Text module. */
 export const vbEq = relation(rt.eq);
@@ -107,7 +112,8 @@ export const Eqv = arith(rt.eqv);
 /** `a Imp b`. */
 export const Imp = arith(rt.imp);
 /** `Not a`. */
-export const vbNot = (a: Variant): Variant => fromValue(rt.not(toValue(a), false, session()));
+export const vbNot = (a: Variant, mode?: NumericMode): Variant =>
+	(mode ? fromVariant : fromValue)(rt.not(toValue(a), mode === 'typed', session()));
 
 /** `a & b & ...`: the operands as Strings, joined (Null reads as ""; all Null gives Null). */
 export function Concat(...parts: Variant[]): Variant {

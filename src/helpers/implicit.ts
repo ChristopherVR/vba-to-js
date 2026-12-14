@@ -62,7 +62,8 @@ export function asVariant(value: Variant, member?: string): Variant {
 	return member === '' ? noMember('') : vbCall(value, member);
 }
 
-/** Keep the original reference and distinguish a Variant Set from Let when translating back. */
+/** A Set from a Variant accepts an object or Nothing and keeps the original reference. */
 export function setReference<T>(value: T): T {
+	if (toValue(value).vt !== 9) throw new VbaRuntimeError(424);
 	return value;
 }

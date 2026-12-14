@@ -123,7 +123,12 @@ export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaT
 	const init = d.init;
 	const typed = (t: VbaType): VbaType => {
 		const helper = init?.type === 'CallExpression' ? x.calls.helperName(init.callee) : null;
-		return x.ctx.handwritten && helper !== 'newArray' && helper !== 'redimmed' ? heldArray(t) : t;
+		return x.ctx.handwritten &&
+			helper !== 'newArray' &&
+			helper !== 'newObjectArray' &&
+			helper !== 'redimmed'
+			? heldArray(t)
+			: t;
 	};
 	if (annotation) {
 		const t = x.ctx.program.typeOf(annotation) ?? VARIANT;
@@ -178,25 +183,30 @@ export function declare(
 	const name = vbaName ?? local?.name ?? x.name(id.name);
 	const dimmed = (text: string): string => (local && !local.dim ? '' : text);
 	const init = d.init ?? null;
-	const isRef =
+	const isRef = init?.type === 'CallExpression' && x.calls.helperName(init.callee) === 'ref';
+	const auto =
 		init?.type === 'CallExpression' &&
-		init.callee.type === 'Identifier' &&
-		init.callee.name === 'ref';
+		x.calls.helperName(init.callee) === 'autoNew' &&
+		type.object &&
+		type.ref;
 	const asType = type.name === 'Variant' && !type.array && !id.typeAnnotation ? '' : asClause(type);
 	if (isConst && init) {
 		const text = `${keyword === 'Dim' ? '' : `${keyword} `}Const ${name}${id.typeAnnotation ? asType : ''} = ${x.text(init)}`;
 		proc.declare(id.name, { vbaName: name, type, ref: false, constant: true }, id);
 		return { text, assign: null, redim: null };
 	}
-	proc.declare(id.name, { vbaName: name, type, ref: isRef }, id);
+	proc.declare(id.name, { vbaName: name, type, ref: isRef || auto }, id);
+	if (auto)
+		return { text: dimmed(`${keyword} ${name} As New ${type.name}`), assign: null, redim: null };
+	const valueNode = isRef ? init.arguments[0] : init;
+	const helper = valueNode?.type === 'CallExpression' ? x.calls.helperName(valueNode.callee) : null;
 	let dims = '';
 	let redim: string | null = null;
 	if (
-		init?.type === 'CallExpression' &&
-		init.callee.type === 'Identifier' &&
-		init.callee.name === 'newArray'
+		valueNode?.type === 'CallExpression' &&
+		(helper === 'newArray' || helper === 'newObjectArray')
 	) {
-		const bounds = init.arguments.slice(1);
+		const bounds = valueNode.arguments.slice(1);
 		const constant = bounds.every((b) =>
 			b.type === 'ArrayExpression'
 				? b.elements.every((e) => !!e && isConstant(e, x))
@@ -211,16 +221,17 @@ export function declare(
 	} else if (type.array) dims = '()';
 	// `let x: C = new C()` is `Dim x As New C` (VBA creates it on first use instead).
 	if (
-		init?.type === 'NewExpression' &&
-		init.arguments.length === 0 &&
-		init.callee.type === 'Identifier' &&
-		init.callee.name === type.name &&
+		valueNode?.type === 'NewExpression' &&
+		valueNode.arguments.length === 0 &&
+		valueNode.callee.type === 'Identifier' &&
+		valueNode.callee.name === type.name &&
 		!type.array &&
 		!x.ctx.handwritten
 	) {
 		return { text: dimmed(`${keyword} ${name} As New ${type.name}`), assign: null, redim: null };
 	}
-	const text = dimmed(`${keyword} ${name}${dims}${asType}`);
+	const clause = helper === 'newObjectArray' && type.object ? ` As New ${type.name}` : asType;
+	const text = dimmed(`${keyword} ${name}${dims}${clause}`);
 	if (
 		isDefault(init, type, x) ||
 		dims !== '' ||
@@ -236,7 +247,6 @@ export function declare(
 				: redim;
 		return { text, assign: null, redim: r };
 	}
-	const valueNode = isRef ? (init as B.CallExpression).arguments[0] : init;
 	const value = valueNode ? x.text(valueNode as B.Expression) : 'Empty';
 	if (x.ctx.handwritten && valueNode) {
 		const known = type.name === 'Variant' && !type.list ? null : type;

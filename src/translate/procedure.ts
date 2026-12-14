@@ -12,6 +12,7 @@ import { alwaysReturns, DirectReturns } from './direct';
 import { ExpressionTranslator } from './expressions';
 import { JumpTranslator } from './jumps';
 import { declareVariable, initialValue } from './locals';
+import { exportedVariant } from './numeric-variant';
 import { shapeOf } from './shape';
 
 /** A translated procedure, before the module decides whether it is a function or a member. */
@@ -48,7 +49,10 @@ export class ProcedureTranslator {
 		const defaultValue = resultType && bp.result ? initialValue(this.x, bp.result) : undefined;
 		if (returns && !this.proc.direct) {
 			this.proc.resultName = this.proc.fresh('result');
-			this.proc.returnValue = () => id(this.proc.resultName as string);
+			this.proc.returnValue = () => {
+				const value = id(this.proc.resultName as string);
+				return exportedVariant(bp) ? call(this.x.helper('variantResult'), [value]) : value;
+			};
 		} else if (returns) {
 			this.proc.returnValue = () => defaultValue;
 		}
@@ -78,7 +82,7 @@ export class ProcedureTranslator {
 				out.push(declareVariable(this.x, l, this.proc.localName(l)));
 		}
 		out.push(...main);
-		if (this.proc.resultName) out.push({ kind: 'return', value: id(this.proc.resultName) });
+		if (this.proc.resultName) out.push({ kind: 'return', value: this.proc.returnValue() });
 		else if (this.proc.direct && !alwaysReturns(out) && defaultValue) {
 			out.push({ kind: 'return', value: defaultValue });
 		}

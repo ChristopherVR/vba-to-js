@@ -65,7 +65,10 @@ export class TypeMapper {
 
 	/** The same for a TypeScript name as the owner writes it. */
 	private declaredTs(ts: string, owner: string): string {
-		if (owner.toLowerCase() !== this.module.toLowerCase()) this.imports.fromModule(owner, ts);
+		if (owner.toLowerCase() !== this.module.toLowerCase()) {
+			const name = this.imports.fromModule(owner, ts);
+			if (name.kind === 'member' && name.object.kind === 'id') return `${name.object.name}.${ts}`;
+		}
 		return ts;
 	}
 
@@ -163,7 +166,11 @@ export class TypeMapper {
 			}
 			case 'object':
 				if (isNew && t.classModule !== null) {
-					return { kind: 'new', callee: id(this.declared(t.classModule, t.classModule)), args: [] };
+					const callee =
+						t.classModule.toLowerCase() === this.module.toLowerCase()
+							? id(tsName(t.classModule))
+							: this.imports.fromModule(t.classModule, tsName(t.classModule));
+					return { kind: 'new', callee, args: [] };
 				}
 				if (isNew && t.className?.toLowerCase() === 'collection') {
 					return { kind: 'new', callee: this.imports.helper('Collection'), args: [] };
@@ -175,6 +182,14 @@ export class TypeMapper {
 				const dims = (bounds ?? []).map((b) =>
 					b.length === 1 ? (b[0] as Expr) : ({ kind: 'array', items: b } as Expr),
 				);
+				if (isNew && t.element.kind === 'object') {
+					const create = this.initial(t.element, null, true);
+					if (create?.kind === 'new')
+						return call(this.imports.helper('newObjectArray'), [
+							{ kind: 'arrow', params: [], body: create },
+							...dims,
+						]);
+				}
 				return call(this.imports.helper('newArray'), [this.elementSpec(t.element), ...dims]);
 			}
 		}

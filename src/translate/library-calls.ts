@@ -9,6 +9,27 @@ import { call, lit, member, str, type Expr } from '../ts/ast';
 import type { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
 
+// These procedures test, format or return the numeric subtype of their arguments.
+const VARIANT_ARGUMENTS = new Set([
+	'TypeName',
+	'VarType',
+	'CVar',
+	'CStr',
+	'Str',
+	'Str$',
+	'Hex',
+	'Hex$',
+	'Oct',
+	'Oct$',
+	'Abs',
+	'Fix',
+	'Int',
+	'Round',
+	'IIf',
+	'Choose',
+	'Switch',
+]);
+
 function declaredLengthQualifier(target: Expression): string {
 	if (target.kind !== 'MemberAccess') return '';
 	const owner = target.object;
@@ -33,6 +54,7 @@ export class LibraryCalls {
 		invocation: Extract<Invocation, { kind: 'library' }>,
 		written: readonly Argument[],
 		node: CallOrIndex | CallStatement,
+		variant = false,
 	): Expr {
 		const { entry, site, typedLength } = invocation;
 		const { name } = entry;
@@ -57,11 +79,13 @@ export class LibraryCalls {
 					: this.x.ctx.module.options.base === 1
 						? 'ArrayOfBaseOne'
 						: 'ArrayOf';
-			return call(this.x.helper(helper), this.args.written(written));
+			return call(this.x.helper(helper), this.args.written(written, true));
 		}
+		const variants = VARIANT_ARGUMENTS.has(name);
 		const args = written.some((a) => a.name !== null)
-			? this.args.libraryPositional(site)
-			: this.args.written(written);
+			? this.args.libraryPositional(site, variants)
+			: this.args.written(written, variants);
+		if (variant) return call(member(this.x.helper('VariantMath'), name), args);
 		if (name === 'CDate' && invocation.typedArgument)
 			return call(this.x.helper('typedCDate'), args);
 		if (this.x.ctx.compareText && entry.convention === 'compare') {

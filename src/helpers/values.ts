@@ -4,6 +4,9 @@
 // converts its arguments with `toValue` and its result with `fromValue`.
 import {
 	MISSING_CODE,
+	VT,
+	letAs,
+	type VNum,
 	NULL,
 	NOTHING,
 	curToNumber,
@@ -21,8 +24,10 @@ import {
 	type Value,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
+import { DEFAULT_GET, DEFAULT_LET } from '../bridge/names';
 import { arrayStore, wrapArray, type ElementCodec } from './array-store';
-import { DEFAULT_MEMBER_NAMES, find, read } from './lookup';
+import { DEFAULT_MEMBER_NAMES, dispatchName, find, read } from './lookup';
+import { runtimeObject, runtimeView } from './runtime-object';
 import { session } from './session';
 
 /** VBA's Variant: any value. Variant code is late bound, as it is in VBA. */
@@ -44,6 +49,86 @@ export class VbNull {
 	toString(): string {
 		return 'Null';
 	}
+}
+
+/**
+ * Numeric Variant payloads keep the VBA tag (and exact fixed point data) between
+ * runtime calls. Typed variables and the public conversion helpers stay numbers.
+ */
+class NumericVariant {
+	readonly #value: VNum;
+	constructor(value: VNum) {
+		this.#value = value;
+	}
+	static unwrap(value: NumericVariant): VNum {
+		return value.#value;
+	}
+	toJSON(): number {
+		return this.valueOf();
+	}
+	valueOf(): number {
+		return fromValue(this.#value) as number;
+	}
+	toString(): string {
+		return toStr(this.#value, session());
+	}
+}
+
+/** Pass an ordinary number across a native JavaScript boundary. */
+export function nativeVariant(value: Variant): Variant {
+	return value instanceof NumericVariant ? value.valueOf() : value;
+}
+
+// Calls between translated procedures are synchronous. Keep subtype information
+// for these calls, and unwrap a numeric result at a JavaScript entry point.
+let variantDepth = 0;
+
+export function variantCall<T>(invoke: () => T): T {
+	variantDepth++;
+	try {
+		return invoke();
+	} finally {
+		variantDepth--;
+	}
+}
+
+export function variantResult(value: Variant): Variant {
+	return variantDepth ? value : nativeVariant(value);
+}
+
+/** Reconstruct a static numeric subtype at a Variant boundary, leaving Null intact. */
+export function asNumericVariant(
+	value: Variant,
+	type:
+		| 'Byte'
+		| 'Integer'
+		| 'Long'
+		| 'LongLong'
+		| 'LongPtr'
+		| 'Single'
+		| 'Double'
+		| 'Currency'
+		| 'Decimal',
+): Variant {
+	if (typeof value !== 'number') return value;
+	return fromVariant(letAs(type === 'LongPtr' ? VT.LongLong : VT[type], toValue(value), session()));
+}
+
+/** Leave values that already round trip through toValue as their native representation. */
+export function fromVariant(v: Value): Variant {
+	switch (v.vt) {
+		case VT.Byte:
+		case VT.Integer:
+		case VT.Single:
+		case VT.Currency:
+		case VT.Decimal:
+		case VT.LongLong:
+			return new NumericVariant(v);
+		case VT.Double:
+			if (Number.isInteger(v.v) && v.v >= -2147483648 && v.v <= 2147483647)
+				return new NumericVariant(v);
+	}
+	return fromValue(v);
 }
 
 /** The `Null` value. */
@@ -97,12 +182,14 @@ class NativeObject implements VbaObject {
 
 	/** The key of member `name` (`''`: the default member), found as `vbMember` finds it. */
 	private member(name: string): string {
-		return find(this.target, name === '' ? DEFAULT_MEMBER_NAMES : [name]) ?? noMember(name);
+		const key = name || dispatchName(this.target, DEFAULT_GET);
+		return find(this.target, key ? [key] : DEFAULT_MEMBER_NAMES) ?? noMember(name);
 	}
 
 	get(name: string, args: readonly Value[]): Value {
 		const value = read(this.target, this.member(name));
 		if (typeof value === 'function') {
+			if (name === '' && args.length < value.length) throw new VbaRuntimeError(450);
 			return toValue(
 				(value as (...a: unknown[]) => unknown).apply(this.target, args.map(fromValue)),
 			);
@@ -119,13 +206,15 @@ class NativeObject implements VbaObject {
 	 * that needs arguments (a Collection's `Item`), as in Office.
 	 */
 	getDefault(): Value {
-		const value = read(this.target, this.member(''));
-		if (typeof value === 'function' && value.length > 0) throw new VbaRuntimeError(450);
 		return this.get('', []);
 	}
 
 	let(name: string, _args: readonly Value[], value: Value): void {
-		(this.target as Record<string, unknown>)[this.member(name)] = fromValue(value);
+		const key = name || dispatchName(this.target, DEFAULT_LET);
+		// A Property Set cannot perform a Let. The runtime tries the getter's result instead.
+		if (!key && dispatchName(this.target, DEFAULT_GET)) throw new VbaRuntimeError(451);
+		const member = find(this.target, key ? [key] : ['Value', '_Default']) ?? noMember(name);
+		if (!Reflect.set(this.target, member, fromVariant(value))) throw new VbaRuntimeError(451);
 	}
 
 	set(name: string, args: readonly Value[], value: Value): void {
@@ -160,18 +249,22 @@ function adapt(target: object): NativeObject {
  * `DEFAULT_MEMBER_NAMES`): error 438 when it has none, 450 when it is a method that needs
  * arguments.
  */
-export const readDefault = (target: object): unknown => fromValue(adapt(target).getDefault());
+export function readDefault(target: object): unknown {
+	const bridge = runtimeObject(target);
+	return bridge ? bridge.invoke('get', '', []) : fromVariant(adapt(target).getDefault());
+}
 
 /** A native value as a runtime `Value`. Arrays are shared, not copied. */
 export function toValue(x: unknown): Value {
 	if (x === null) return NOTHING;
+	if (x instanceof NumericVariant) return NumericVariant.unwrap(x);
 	if (x === Null) return NULL;
 	if (x instanceof VbDate) return vDate(x.serial);
 	if (x instanceof VbErrorValue) return vErr(x.code);
 	if (typeof x === 'object') {
 		const store = arrayStore(x);
 		if (store) return vArr(store);
-		return vObj(adapt(x));
+		return vObj(runtimeObject(x)?.object ?? adapt(x));
 	}
 	if (typeof x === 'function') return vObj(adapt(x));
 	// A whole number is a Long (the type most VBA code declares), anything else a Double.
@@ -193,7 +286,7 @@ export function fromValue(v: Value): unknown {
 		case 7:
 			return new VbDate(v.v);
 		case 9:
-			return v.v instanceof NativeObject ? v.v.target : v.v;
+			return v.v instanceof NativeObject ? v.v.target : v.v && runtimeView(v.v);
 		case 10:
 			return new VbErrorValue(v.v);
 		case 14:
@@ -210,4 +303,4 @@ export function fromValue(v: Value): unknown {
 }
 
 /** The codec arrays use for their elements. */
-export const codec: ElementCodec = { toValue, fromValue };
+export const codec: ElementCodec = { toValue, fromValue, fromVariant };

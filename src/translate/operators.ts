@@ -57,6 +57,14 @@ export class OperatorTranslator {
 		const l = this.x.value(e.left);
 		const r = this.x.value(e.right);
 		const numbers = isNumber(l.cat) && isNumber(r.cat);
+		// A typed Date outside the representable year range raises error 6 before assignment.
+		if (
+			(e.operator === '+' || e.operator === '-') &&
+			(l.cat === 'date' || r.cat === 'date') &&
+			this.x.ctx.bound.typeOf(e.left).kind !== 'variant' &&
+			this.x.ctx.bound.typeOf(e.right).kind !== 'variant'
+		)
+			return this.helperCall(e.operator, [l.expr, r.expr, str('typed')]);
 		switch (e.operator) {
 			case '+':
 				if (numbers) return binary('+', l.expr, r.expr);
@@ -72,7 +80,13 @@ export class OperatorTranslator {
 					? binary(e.operator, l.expr, r.expr)
 					: this.helperCall(e.operator, [l.expr, r.expr]);
 			case '^':
-				return numbers ? binary('**', l.expr, r.expr) : this.helperCall('^', [l.expr, r.expr]);
+				// The VBA runtime reports invalid powers (e.g. a negative base with a fractional exponent).
+				return numbers &&
+					e.right.kind === 'NumberLiteral' &&
+					Number.isInteger(e.right.value) &&
+					e.right.value >= 0
+					? binary('**', l.expr, r.expr)
+					: this.helperCall('^', [l.expr, r.expr]);
 			case '\\':
 				return this.helperCall('\\', [l.expr, r.expr]);
 			case 'Mod':

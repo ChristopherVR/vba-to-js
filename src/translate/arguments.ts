@@ -8,8 +8,10 @@ import type {
 	CallSite,
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
+import { variantExpr } from './numeric-variant';
 import { call, id, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
+import { autoInstance } from './locals';
 
 const UNDEFINED = id('undefined');
 
@@ -23,14 +25,40 @@ export class ArgumentTranslator {
 	constructor(private readonly x: ExpressionTranslator) {}
 
 	/** The arguments as written (names dropped), for calls the binder cannot match. */
-	written(args: readonly Argument[]): Expr[] {
-		return trim(args.map((a) => (a.value ? this.x.expr(a.value) : UNDEFINED)));
+	written(args: readonly Argument[], variants = false): Expr[] {
+		return trim(
+			args.map((a) =>
+				a.value ? (variants ? variantExpr(this.x, a.value) : this.x.expr(a.value)) : UNDEFINED,
+			),
+		);
+	}
+
+	/** A known host method receives native values for Variant arguments. */
+	host(args: readonly Argument[]): Expr[] {
+		return trim(
+			args.map(({ value }) => {
+				if (!value) return UNDEFINED;
+				const expr = this.x.expr(value);
+				return this.x.typeOf(value).kind === 'variant'
+					? call(this.x.helper('nativeVariant'), [expr])
+					: expr;
+			}),
+		);
+	}
+
+	/** The late-bound receiver places named arguments after their expressions have run. */
+	late(args: readonly Argument[]): Expr[] {
+		return args.map((a) => {
+			const value = a.value ? variantExpr(this.x, a.value) : this.x.helper('Missing');
+			return a.name ? call(this.x.helper('namedArg'), [str(a.name.name), value]) : value;
+		});
 	}
 
 	/** A library call's arguments in parameter order. */
-	libraryPositional(site: CallSite): Expr[] {
-		const fixed = site.params.map((a) => (a?.expression ? this.x.expr(a.expression) : UNDEFINED));
-		return trim([...fixed, ...site.rest.map((e) => (e ? this.x.expr(e) : UNDEFINED))]);
+	libraryPositional(site: CallSite, variants = false): Expr[] {
+		const translate = (e: Expression) => (variants ? variantExpr(this.x, e) : this.x.expr(e));
+		const fixed = site.params.map((a) => (a?.expression ? translate(a.expression) : UNDEFINED));
+		return trim([...fixed, ...site.rest.map((e) => (e ? translate(e) : UNDEFINED))]);
 	}
 
 	/** A procedure call's arguments, matched by the binder. */
@@ -40,7 +68,7 @@ export class ArgumentTranslator {
 			if (!arg || !arg.expression || !param) return UNDEFINED;
 			return this.argument(arg, param);
 		});
-		const rest = site.rest.map((e) => (e ? this.x.expr(e) : this.x.helper('Missing')));
+		const rest = site.rest.map((e) => (e ? variantExpr(this.x, e) : this.x.helper('Missing')));
 		return trim([...out, ...rest]);
 	}
 
@@ -48,7 +76,7 @@ export class ArgumentTranslator {
 		const e = arg.expression as Expression;
 		if (this.x.ctx.facts.refParams.has(param)) {
 			if (arg.passing === 'ref') return this.reference(e);
-			const expr = this.x.expr(e);
+			const expr = param.type.kind === 'variant' ? variantExpr(this.x, e) : this.x.expr(e);
 			const value = this.x.ctx.facts.indexedVariantRefs.has(param)
 				? this.copyVariantArray(e, param, expr)
 				: expr;
@@ -74,6 +102,10 @@ export class ArgumentTranslator {
 	reference(e: Expression): Expr {
 		const ctx = this.x.ctx;
 		const b = e.kind === 'Name' || e.kind === 'MemberAccess' ? ctx.bound.binding(e) : undefined;
+		if (b?.kind === 'variable' && autoInstance(b.symbol)) {
+			const place = this.x.variable(b.symbol);
+			if (place.kind === 'member') return place.object;
+		}
 		if (e.kind === 'Name' && b) {
 			if (
 				b.kind === 'param' &&

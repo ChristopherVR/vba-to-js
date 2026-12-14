@@ -1,0 +1,88 @@
+// A numeric Variant carries a VBA subtype. Translate only its producing expression
+// with subtype information. Ordinary typed assignments keep native TypeScript math.
+import type { Expression } from 'vba-interpreter/lang';
+import type { BoundProcedure } from 'vba-interpreter/semantic';
+import { VARIANT_OPERATORS } from '../bridge/names';
+import { NUMERIC_TYPES } from '../bridge/types';
+import { call, str, type Expr } from '../ts/ast';
+import type { ExpressionTranslator } from './expressions';
+
+const VARIANT_RESULTS = new Set([
+	'CVar',
+	'CDec',
+	'Abs',
+	'Int',
+	'Fix',
+	'Round',
+	'IIf',
+	'Choose',
+	'Switch',
+]);
+
+const ARITHMETIC = new Set([
+	'+',
+	'-',
+	'*',
+	'/',
+	'\\',
+	'Mod',
+	'^',
+	'And',
+	'Or',
+	'Xor',
+	'Eqv',
+	'Imp',
+]);
+
+/** Use the binder's declared operand types for overflow, before any JS optimizations. */
+function mode(x: ExpressionTranslator, ...operands: Expression[]): Expr {
+	return str(operands.every((e) => x.ctx.bound.typeOf(e).kind !== 'variant') ? 'typed' : 'variant');
+}
+
+/** Pass a value through a Variant argument, store or arithmetic expression. */
+export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
+	if (e.kind === 'Paren') return variantExpr(x, e.expression);
+	if (e.kind === 'Binary' && ARITHMETIC.has(e.operator)) {
+		return call(x.helper(VARIANT_OPERATORS[e.operator]!), [
+			variantExpr(x, e.left),
+			variantExpr(x, e.right),
+			mode(x, e.left, e.right),
+		]);
+	}
+	if (e.kind === 'Unary') {
+		if (e.operator === '+') return variantExpr(x, e.operand);
+		return call(x.helper(e.operator === '-' ? 'vbNeg' : 'vbNot'), [
+			variantExpr(x, e.operand),
+			mode(x, e.operand),
+		]);
+	}
+	if (e.kind === 'CallOrIndex') {
+		const inv = x.ctx.bound.invocation(e);
+		if (inv?.kind === 'library' && VARIANT_RESULTS.has(inv.entry.name))
+			return x.calls.libraries.call(inv, e.args, e, true);
+	}
+	const value = x.expr(e);
+	// Untyped constants take their numeric subtype from their initializer.
+	const binding =
+		e.kind === 'Name' || e.kind === 'MemberAccess' ? x.ctx.bound.binding(e) : undefined;
+	const type =
+		binding?.kind === 'const' && !binding.symbol.type
+			? x.typeOf(binding.symbol.value)
+			: x.typeOf(e);
+	if (
+		type.kind !== 'scalar' ||
+		type.enumName ||
+		type.name === 'Long' ||
+		!NUMERIC_TYPES.has(type.name)
+	)
+		return value;
+	// An unsuffixed fractional Double already round trips through the native codec.
+	if (type.name === 'Double' && e.kind === 'NumberLiteral' && !Number.isInteger(e.value))
+		return value;
+	return call(x.helper('asNumericVariant'), [value, str(type.name)]);
+}
+
+/** JavaScript callers of an exported Variant function expect an ordinary number. */
+export function exportedVariant(proc: BoundProcedure): boolean {
+	return proc.isPublic && !proc.module.perInstance && proc.result?.type.kind === 'variant';
+}
