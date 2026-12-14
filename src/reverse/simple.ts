@@ -224,8 +224,8 @@ export class SimpleWriter {
 			if (setter && args.length >= 1) {
 				const owner = o.type === 'ThisExpression' ? '' : `${wrap(this.x.write(o), PREC.atom)}.`;
 				const index = this.x.calls.args(args.slice(0, -1));
-				const property =
-					owner === '' ? vbaIdentifier(setter[2] as string) : vbaMember(setter[2] as string);
+				const member = this.ctx.interfaceMember(setter[2] as string, owner === '');
+				const property = owner === '' ? vbaIdentifier(member) : vbaMember(member);
 				const target = `${owner}${property}${index ? `(${index})` : ''}`;
 				return [
 					`${setter[1] === 'set' || this.isSetReference(args.at(-1) as B.Expression) ? 'Set ' : ''}${target} = ${this.x.text(args.at(-1) as B.Expression)}`,

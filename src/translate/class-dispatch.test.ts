@@ -29,6 +29,73 @@ async function check(source: string, classes: Record<string, string>, lines: str
 	return back.modules.map((m) => m.code).join('\n');
 }
 
+it.each([false, true])(
+	'keeps independent interface slots and a public class method (indexed: %s)',
+	async (indexed) => {
+		const get = indexed ? 'ByVal key As Long' : '';
+		const put = indexed ? 'ByVal key As Long, ' : '';
+		const at = indexed ? '(1)' : '';
+		const named = indexed ? '(key:=1)' : '';
+		const contract = `Public Function Describe(ByVal arg As String) As String
+End Function
+Public Property Get Label(${get}) As String
+End Property
+Public Property Let Label(${put}ByVal value As String)
+End Property`;
+		const back = await check(
+			`Sub Main()
+    Dim a As ILeft, b As IRight, obj As New Both, late As Object
+    Set a = obj
+    Set b = obj
+    Set late = obj
+    a.Label${named} = "A"
+    b.Label${at} = "B"
+    Debug.Print a.Label${at}
+    Debug.Print b.Label${at}
+    Debug.Print a.Describe("left")
+    Debug.Print b.Describe("right")
+    Debug.Print obj.Describe("direct")
+    Debug.Print late.Describe("late")
+    Debug.Print a Is b
+End Sub`,
+			{
+				ILeft: contract,
+				IRight: contract,
+				Both: `Implements ILeft
+Implements IRight
+Private leftName As String
+Private rightName As String
+Public Function Describe(ByVal arg As String) As String
+    Describe = "own " & arg
+End Function
+Private Function ILeft_Describe(ByVal arg As String) As String
+    ILeft_Describe = "left " & arg
+End Function
+Private Function IRight_Describe(ByVal arg As String) As String
+    IRight_Describe = "right " & arg
+End Function
+Private Property Get ILeft_Label(${get}) As String
+    ILeft_Label = leftName
+End Property
+Private Property Let ILeft_Label(${put}ByVal value As String)
+    leftName = value
+End Property
+Private Property Get IRight_Label(${get}) As String
+    IRight_Label = rightName
+End Property
+Private Property Let IRight_Label(${put}ByVal value As String)
+    rightName = value
+End Property`,
+			},
+			['A', 'B', 'left left', 'right right', 'own direct', 'own late', 'True'],
+		);
+		expect(back).toContain('Private Function ILeft_Describe(');
+		expect(back).toContain('Private Function IRight_Describe(');
+		expect(back).toContain('Public Function Describe(');
+		expect(back).not.toContain('ILeft$');
+	},
+);
+
 it('preserves interface argument order, omitted defaults and positional ByRef storage', async () => {
 	const back = await check(
 		`Function Trace(ByVal text As String) As String

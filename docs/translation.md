@@ -174,6 +174,10 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   A class with `VB_PredeclaredId` has a lazy default instance per session.
   `Implements IShape` becomes `implements IShape`. A receiver typed as `IShape`
   can use `Area` without exposing that member to late-bound callers on the class.
+  When two interfaces or an interface and a class declare the same member,
+  the translator qualifies the conflicting names, for example `ILeft$Label`
+  and `IRight$Label`. Both references still point to the same object. Reverse
+  translation restores the original interface declarations and private implementations.
   If one implementation writes a ByRef parameter, the interface and all its
   implementations use a `Ref` at that position. Positional variables share the
   caller's cell. Named arguments to an interface call evaluate in source order
@@ -267,9 +271,8 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Object lifetimes**. References stored on the host, in module variables and in
   instance fields can outlive a translated call. Termination timing for escaped
   references and reference cycles remains incomplete.
-- **Class binding**. Indexed default properties on user classes support both value
-  and object assignments. Overlapping interface names and named or ByRef arguments
-  through an interface still have gaps.
+- **Late-bound calls**. A writable ByRef position on a late-bound method can receive a
+  temporary. Do not rely on changes to that argument reaching the caller.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
 - **Record transfers**. Array and nested record transfers and record-range
   locking still require the compiler.

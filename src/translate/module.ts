@@ -241,6 +241,15 @@ export class ModuleTranslator {
 			);
 		}
 		const kind = form.style === 'accessor' ? (bp.kind === 'PropertyGet' ? 'get' : 'set') : 'method';
+		if (
+			group &&
+			this.ctx.generated().qualified.has(group) &&
+			bp.isPublic &&
+			(kind !== 'method' || group.method)
+		) {
+			// The interface class can itself be instantiated and accessed through Object.
+			this.dispatch.set(`${kind === 'set' ? 'alias' : 'get'}:${name}`, form.name);
+		}
 		if (kind === 'method' && bp.isPublic && bp.declaration.scope !== 'Friend') {
 			// JavaScript method names alone don't describe indexed properties or Ref cells.
 			if (bp.kind.startsWith('Property')) {

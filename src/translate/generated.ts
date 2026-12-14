@@ -4,7 +4,7 @@
 // code in the module already spells it (`Function newPoint`, a local `let_Total`), when a number
 // is added (`newPoint2`). The choice depends only on the owning module, so every module that
 // reaches the name computes the same one.
-import type { BoundModule, BoundProgram } from 'vba-interpreter/semantic';
+import type { BoundModule, BoundProgram, PropertyGroup } from 'vba-interpreter/semantic';
 
 /** The made-up names of one module. */
 export class GeneratedNames {
@@ -13,6 +13,7 @@ export class GeneratedNames {
 	constructor(
 		/** Lower-case TypeScript names every VBA name of the module is written as. */
 		private readonly taken: ReadonlySet<string>,
+		readonly qualified: ReadonlySet<PropertyGroup>,
 	) {}
 
 	/** `base`, or `base2`, `base3`, ... when a VBA name of the module is written that way. */
@@ -51,12 +52,41 @@ export class GeneratedNames {
 /** The made-up names of every module of a program, built on first use. */
 export class ProgramNames {
 	private readonly byModule = new Map<string, GeneratedNames>();
+	private readonly qualified = new Set<PropertyGroup>();
+	private readonly qualifiedClasses = new Set<BoundModule>();
 
 	constructor(
 		private readonly bound: BoundProgram,
 		/** How a VBA name is written in TypeScript (the naming option, then the encoding). */
 		private readonly valueName: (name: string) => string,
-	) {}
+	) {
+		// A collision on any implementer requires one consistent name on all of
+		// them, including the interface declaration used as their TypeScript type.
+		for (const module of bound.modules) {
+			const seen = new Map<string, PropertyGroup>();
+			for (const iface of module.implements) {
+				for (const [key, group] of iface.groups) {
+					const prior = seen.get(key);
+					if (prior) {
+						this.qualified.add(prior);
+						this.qualifiedClasses.add(prior.module);
+					}
+					if (prior || module.members.has(key)) {
+						this.qualified.add(group);
+						this.qualifiedClasses.add(iface);
+					}
+					seen.set(key, group);
+				}
+			}
+		}
+	}
+
+	usesQualifiedMembers(module: BoundModule): boolean {
+		return (
+			this.qualifiedClasses.has(module) ||
+			module.implements.some((iface) => this.qualifiedClasses.has(iface))
+		);
+	}
 
 	/** The made-up names of a module, by its name. */
 	of(moduleName: string): GeneratedNames {
@@ -64,7 +94,7 @@ export class ProgramNames {
 		let names = this.byModule.get(key);
 		if (!names) {
 			const module = this.bound.modules.find((m) => m.name.toLowerCase() === key);
-			names = new GeneratedNames(module ? this.vbaNames(module) : new Set());
+			names = new GeneratedNames(module ? this.vbaNames(module) : new Set(), this.qualified);
 			this.byModule.set(key, names);
 		}
 		return names;

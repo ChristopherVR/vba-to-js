@@ -185,7 +185,8 @@ export function translateModules(
 		const nameAttribute = module.ast.members.find(
 			(m) => m.kind === 'AttributeStatement' && m.name.toLowerCase() === 'vb_name',
 		);
-		if (nameAttribute || base || compare) {
+		// Even an empty interface declaration needs to identify its generated member names.
+		if (nameAttribute || base || compare || programNames.usesQualifiedMembers(module)) {
 			const value = nameAttribute?.kind === 'AttributeStatement' ? nameAttribute.values[0] : null;
 			const markerName =
 				value?.kind === 'StringLiteral' && !moduleNameProblem(value.value)

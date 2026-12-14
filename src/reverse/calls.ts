@@ -172,7 +172,9 @@ export class CallWriter {
 					callee.object.type === 'ThisExpression'
 						? ''
 						: `${wrap(this.x.write(callee.object), PREC.atom)}.`;
-				const property = (object === '' ? vbaIdentifier : vbaMember)(accessor[1] as string);
+				const property = (object === '' ? vbaIdentifier : vbaMember)(
+					this.ctx.interfaceMember(accessor[1] as string, object === ''),
+				);
 				return this.applied(`${object}${property}`, e.arguments);
 			}
 		}

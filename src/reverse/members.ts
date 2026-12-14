@@ -25,7 +25,10 @@ export class MemberWriter {
 		const substituted = this.x.sub.member(e);
 		if (substituted) return substituted;
 		if (e.computed) return this.index(e);
-		const prop = e.property.type === 'Identifier' ? e.property.name : this.x.text(e.property);
+		const prop =
+			e.property.type === 'Identifier'
+				? this.ctx.interfaceMember(e.property.name, e.object.type === 'ThisExpression')
+				: this.x.text(e.property);
 		const o = e.object;
 		if (o.type === 'Identifier') {
 			const v = this.proc.lookup(o.name);

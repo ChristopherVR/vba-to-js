@@ -248,8 +248,9 @@ export function vbSetMember(target: Variant, name: string, value: Variant): void
 	if (bridge) return bridge.store('let', name, [], value);
 	if (target === null) throw new VbaRuntimeError(91);
 	if (typeof target !== 'object') return void noMember(name);
-	if (!Reflect.set(target, find(target, [name], 'set') ?? noMember(name), value))
-		throw new VbaRuntimeError(451);
+	const setter = dispatchName(target, DISPATCH_PREFIX + 'alias:' + name.toLowerCase());
+	const key = find(target, [setter ?? name], 'set') ?? noMember(name);
+	if (!Reflect.set(target, key, value)) throw new VbaRuntimeError(451);
 }
 
 /** `obj = value`: Let through the declared default setter or the host's conventional name. */

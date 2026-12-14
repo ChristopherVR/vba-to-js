@@ -85,7 +85,11 @@ export class ArgumentTranslator {
 	/** A typed interface is dynamically dispatched. Positional storage can be written
 	 * through, while named arguments arrive as values in the order evaluated. */
 	forInterface(proc: BoundProcedure, args: readonly Argument[]): Expr[] {
-		const params = proc.params;
+		// A Property Let/Set's final parameter comes from the assignment's right side.
+		const params =
+			proc.kind === 'PropertyLet' || proc.kind === 'PropertySet'
+				? proc.params.slice(0, -1)
+				: proc.params;
 		const out = args.map(({ name, value }, i) => {
 			if (!value) return UNDEFINED;
 			const param = name

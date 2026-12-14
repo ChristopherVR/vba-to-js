@@ -248,6 +248,16 @@ export class AssignTranslator {
 			const receiver = member ? this.x.calls.objectOf(member) : this.x.expr(base);
 			if (receiver) {
 				const access = s.assignment === 'Set' ? 'set' : 'let';
+				const group = member && this.ctx.facts.interfaceGroup(member);
+				const setter = group?.forAccess(access);
+				if (group && setter) {
+					const args = this.x.calls.args.forInterface(setter, target.args);
+					const type = setter.params.at(-1)?.type ?? VARIANT;
+					const value = access === 'set' ? this.x.expr(s.value) : coerceLet(this.x, s.value, type);
+					const object = call(this.x.helper('vbRequireObject'), [receiver]);
+					const store = this.x.calls.store(group, access, object, args, value);
+					return [stmt(this.x.calls.args.withRefs(args, store), s)];
+				}
 				const value = access === 'set' ? this.x.expr(s.value) : coerceLet(this.x, s.value, VARIANT);
 				return [
 					stmt(

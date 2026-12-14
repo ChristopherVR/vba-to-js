@@ -132,6 +132,16 @@ export class ModuleContext {
 		return vbaMember(name);
 	}
 
+	/** Decode a qualified interface member only when the interface declares that slot. */
+	interfaceMember(name: string, self = false): string {
+		const split = name.indexOf('$');
+		if (split <= 0 || this.handwritten) return name;
+		const owner = name.slice(0, split);
+		if (!this.program.classes.get(lower(owner))?.members.has(lower(name))) return name;
+		const member = name.slice(split + 1);
+		return self && this.info.cls?.implements.includes(owner) ? `${owner}_${member}` : member;
+	}
+
 	/** Reports a construct written as VBA that behaves differently in a corner. */
 	semantics(node: Located, message: string): void {
 		this.bag.warning('semantics', message, spanOf(node));

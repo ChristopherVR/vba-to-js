@@ -17,13 +17,25 @@ export type AccessorForm =
 
 /** The interface a member implements (`IShape_Area` of a class implementing IShape), if any. */
 export function implementedBy(module: BoundModule, name: string): BoundModule | undefined {
-	return module.implements.find((i) => name.toLowerCase().startsWith(`${i.name.toLowerCase()}_`));
+	const key = name.toLowerCase();
+	return module.implements.find(
+		(i) => key.startsWith(`${i.name.toLowerCase()}_`) && i.groups.has(key.slice(i.name.length + 1)),
+	);
 }
 
 /** The member name a procedure has in TypeScript (before accessor prefixes). */
-export function memberName(proc: BoundProcedure, valueName: (n: string) => string): string {
+function memberName(
+	group: PropertyGroup,
+	proc: BoundProcedure,
+	valueName: (n: string) => string,
+	generated: GeneratedNames,
+): string {
 	const iface = implementedBy(proc.module, proc.name);
-	return valueName(iface ? proc.name.slice(iface.name.length + 1) : proc.name);
+	const declaration =
+		iface?.groups.get(proc.name.slice(iface.name.length + 1).toLowerCase()) ?? group;
+	const name = valueName(declaration.name);
+	// A dollar inside an ordinary identifier cannot be confused with a VBA name.
+	return generated.qualified.has(declaration) ? `${declaration.module.name}$${name}` : name;
 }
 
 /** Whether a group's Property procedures are TypeScript accessors (`get X()`, `set X(v)`). */
@@ -42,7 +54,7 @@ export function accessorForm(
 	valueName: (n: string) => string,
 	generated: GeneratedNames,
 ): AccessorForm {
-	const name = memberName(proc, valueName);
+	const name = memberName(group, proc, valueName, generated);
 	if (proc.kind === 'Sub' || proc.kind === 'Function') return { style: 'method', name };
 	if (usesAccessors(group)) {
 		// A Property Set beside a Property Let: the Let is the setter, the Set a method.

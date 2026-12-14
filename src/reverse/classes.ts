@@ -37,7 +37,7 @@ function isDispatchMetadata(m: B.Node): boolean {
 		m.key.type === 'StringLiteral' &&
 		([DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, NEW_ENUM, INTERFACE_MEMBERS].includes(m.key.value) ||
 			(m.key.value.startsWith(DISPATCH_PREFIX) &&
-				/^(get|let|set|ref|types):[^:]+$/.test(m.key.value.slice(DISPATCH_PREFIX.length)))) &&
+				/^(get|let|set|ref|types|alias):[^:]+$/.test(m.key.value.slice(DISPATCH_PREFIX.length)))) &&
 		m.value?.type === 'StringLiteral'
 	);
 }
@@ -304,6 +304,7 @@ export class ClassWriter {
 			name = prefixed[2] as string;
 		} else kind = functionKind(m, this.ctx);
 		const iface = interfaces.get(lower(name));
+		name = this.ctx.interfaceMember(name);
 		let visibility: ProcedureSpec['visibility'] =
 			m.accessibility === 'private' || m.accessibility === 'protected' ? 'Private' : 'Public';
 		if (

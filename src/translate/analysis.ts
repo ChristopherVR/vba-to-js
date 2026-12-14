@@ -163,9 +163,7 @@ export class ProgramFacts {
 				for (const v of m.variables) this.members.set(v.name.toLowerCase(), v.name);
 				for (const e of m.events) this.members.set(e.name.toLowerCase(), e.name);
 				for (const g of m.groups.values()) {
-					const iface = m.implements.find((i) =>
-						g.name.toLowerCase().startsWith(`${i.name.toLowerCase()}_`),
-					);
+					const iface = implementedBy(m, g.name);
 					const own = iface ? g.name.slice(iface.name.length + 1) : g.name;
 					this.members.set(own.toLowerCase(), own);
 				}
