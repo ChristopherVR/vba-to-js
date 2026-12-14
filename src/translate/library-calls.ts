@@ -93,7 +93,7 @@ export class LibraryCalls {
 		}
 		const variants = VARIANT_ARGUMENTS.has(name);
 		const args = written.some((a) => a.name !== null)
-			? this.args.libraryPositional(site, variants)
+			? this.args.forLibrary(site, entry.params, written, variants)
 			: this.args.written(written, variants);
 		if (variant) return call(member(this.x.helper('VariantMath'), name), args);
 		if (name === 'CDate' && invocation.typedArgument)

@@ -57,6 +57,18 @@ export function orderedArgs<const T extends readonly string[]>(
 	return placed as { [K in keyof T]: Variant };
 }
 
+/** A statically bound call evaluates its arguments in parameter order. Keep the
+ * supplied names in source order, then evaluate each argument exactly once. */
+export function boundArgs<const T extends readonly string[]>(
+	names: T,
+	...args: unknown[]
+): { [K in keyof T]: Variant } {
+	const placed = orderedArgs(names, ...args);
+	return placed.map((get) => (get === undefined ? undefined : get())) as {
+		[K in keyof T]: Variant;
+	};
+}
+
 export function splitArguments(args: readonly unknown[], codec: ElementCodec) {
 	const positional: Value[] = [];
 	const named = new Map<string, Value>();

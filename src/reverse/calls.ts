@@ -16,7 +16,7 @@ import {
 import { vbaName, vbaNameProblem } from '../bridge/vba-names';
 import { isLibraryProcedure } from '../front/library';
 import { declaredLengthCall } from './declared-length';
-import { declaredFunction, packedRests, variantInvocation } from './function-shape';
+import { boundArguments, declaredFunction, packedRests, variantInvocation } from './function-shape';
 import type { ExpressionWriter } from './expressions';
 import { refusedGlobal } from './substitutes/refusals';
 import { PREC, atom, binaryOut, dateOut, unaryOut, wrap, type Out } from './syntax';
@@ -78,11 +78,17 @@ export class CallWriter {
 		if (
 			list.length === 1 &&
 			spread?.type === 'SpreadElement' &&
-			spread.argument.type === 'CallExpression' &&
-			this.helperName(spread.argument.callee) === 'orderedArgs'
+			spread.argument.type === 'CallExpression'
 		) {
+			const helper = this.helperName(spread.argument.callee);
+			if (helper === 'boundArgs') {
+				const actual = boundArguments(spread.argument, (id) => this.helperName(id) === 'namedArg');
+				if (!actual) return this.x.unsupported(spread, 'Expected bound argument expressions').text;
+				return this.args(actual, callee, preserveUndefined);
+			}
 			const [names, ...args] = spread.argument.arguments;
 			if (
+				helper === 'orderedArgs' &&
 				names?.type === 'ArrayExpression' &&
 				names.elements.every((n) => n?.type === 'StringLiteral')
 			)

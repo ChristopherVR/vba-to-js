@@ -181,6 +181,10 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   returns or raises an error. Resizing a locked array raises error 10.
   An explicitly parenthesized ByRef argument uses a temporary copy and keeps its parentheses
   when translated back to VBA.
+  Statically matched named arguments use `boundArgs` to retain source order and evaluate
+  expressions once in parameter order, as the interpreter does. This preserves omitted
+  slots and writable references. Calls with a ParamArray tail or a special positional
+  layout can still return as positional calls.
   A function's result is `result` (returned at the end), or a direct `return` when the body
   allows it.
 - A class module is a class: fields, `Property Get/Let/Set` as `get`/`set` accessors (methods
@@ -535,16 +539,16 @@ VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
 | **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 68      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 264     |
-| **different**                                                                      | 7       |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 265     |
+| **different**                                                                      | 6       |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-The seven differences are listed in `src/reverse/roundtrip-known.json`. Some named arguments
-become positional. Module qualifiers can disappear, and local names can change to avoid
+The six differences are listed in `src/reverse/roundtrip-known.json`.
+Module qualifiers can disappear, and local names can change to avoid
 shadowing. Type-declaration suffixes and `Def` statements become `As` clauses.
 A `Static` procedure comes back with `Static` locals.
 Run back through the interpreter, all 254 round-tripped programs print what Excel printed.

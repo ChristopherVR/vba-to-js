@@ -65,21 +65,68 @@ export class ArgumentTranslator {
 	}
 
 	/** A library call's arguments in parameter order. */
-	libraryPositional(site: CallSite, variants = false): Expr[] {
+	forLibrary(
+		site: CallSite,
+		names: readonly string[],
+		written: readonly Argument[],
+		variants: boolean,
+	): Expr[] {
 		const translate = (e: Expression) => (variants ? variantExpr(this.x, e) : this.x.expr(e));
 		const fixed = site.params.map((a) => (a?.expression ? translate(a.expression) : UNDEFINED));
+		const named = this.namedSite(site, fixed, names, written);
+		if (named) return named;
 		return trim([...fixed, ...site.rest.map((e) => (e ? translate(e) : UNDEFINED))]);
 	}
 
 	/** A procedure call's arguments, matched by the binder. */
-	forSite(site: CallSite, proc: BoundProcedure, _written: readonly Argument[]): Expr[] {
+	forSite(site: CallSite, proc: BoundProcedure, written: readonly Argument[]): Expr[] {
 		const out = site.params.map((arg, i) => {
 			const param = proc.params[i];
 			if (!arg || !arg.expression || !param) return UNDEFINED;
 			return this.argument(arg, param);
 		});
+		if (written.some((a) => a.name)) {
+			const named = this.namedSite(
+				site,
+				out,
+				proc.params.map((p) => p.name),
+				written,
+			);
+			if (named) return named;
+		}
 		const rest = site.rest.map((e) => (e ? variantExpr(this.x, e) : this.x.helper('Missing')));
 		return trim([...out, ...rest]);
+	}
+
+	/** Match each argument to its already translated, binder-selected slot. Keep
+	 * special positional layouts (e.g. InStr's leading optional) in positional form. */
+	private namedSite(
+		site: CallSite,
+		slots: Expr[],
+		names: readonly string[],
+		written: readonly Argument[],
+	): Expr[] | undefined {
+		if (site.rest.length || names.length !== slots.length) return;
+		const index = new Map(site.params.map((arg, i) => [arg?.expression, i]));
+		const out: Expr[] = [];
+		for (const arg of written) {
+			if (!arg.value) {
+				if (arg.name) return;
+				out.push(UNDEFINED);
+				continue;
+			}
+			const i = index.get(arg.value);
+			if (
+				i === undefined ||
+				(arg.name ? names[i]?.toLowerCase() !== arg.name.name.toLowerCase() : i !== out.length)
+			)
+				return;
+			const body = slots[i];
+			if (!body) return;
+			const value: Expr = { kind: 'arrow', params: [], body };
+			out.push(arg.name ? call(this.x.helper('namedArg'), [str(arg.name.name), value]) : value);
+		}
+		return this.spread('boundArgs', names, out, slots);
 	}
 
 	/** A typed interface is dynamically dispatched. Positional storage can be written
@@ -108,14 +155,28 @@ export class ArgumentTranslator {
 			return name ? call(this.x.helper('namedArg'), [str(name.name), expr]) : expr;
 		});
 		if (!args.some((a) => a.name)) return trim(out);
+		return this.spread(
+			'orderedArgs',
+			params.map((p) => p.name),
+			out,
+			out,
+		);
+	}
+
+	private spread(
+		helper: 'orderedArgs' | 'boundArgs',
+		names: readonly string[],
+		out: Expr[],
+		refs: Expr[],
+	): Expr[] {
 		const spread: Expr = {
 			kind: 'spread',
-			operand: call(this.x.helper('orderedArgs'), [
-				{ kind: 'array', items: params.map((p) => str(p.name)) },
+			operand: call(this.x.helper(helper), [
+				{ kind: 'array', items: names.map((name) => str(name)) },
 				...out,
 			]),
 		};
-		if (out.some((a) => this.arrayRefs.has(a))) this.arrayRefs.add(spread);
+		if (refs.some((a) => this.arrayRefs.has(a))) this.arrayRefs.add(spread);
 		return [spread];
 	}
 

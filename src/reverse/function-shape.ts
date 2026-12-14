@@ -15,6 +15,42 @@ export type FunctionLike =
 
 const BUDGET = 1_000_000;
 
+/** A statically bound named call runs its argument callbacks synchronously in
+ * the calling procedure. Restore the written order without introducing closures. */
+export function boundArguments(
+	e: B.CallExpression,
+	named: (id: B.Identifier) => boolean,
+): B.CallExpression['arguments'] | null {
+	const [names, ...args] = e.arguments;
+	if (names?.type !== 'ArrayExpression' || names.elements.some((n) => n?.type !== 'StringLiteral'))
+		return null;
+	const out: B.CallExpression['arguments'] = [];
+	for (const arg of args) {
+		if (arg.type === 'Identifier' && arg.name === 'undefined') {
+			out.push(arg);
+			continue;
+		}
+		const name =
+			arg.type === 'CallExpression' &&
+			arg.callee.type === 'Identifier' &&
+			named(arg.callee) &&
+			arg.arguments.length === 2 &&
+			arg.arguments[0]?.type === 'StringLiteral'
+				? arg
+				: null;
+		const read = name ? name.arguments[1] : arg;
+		if (
+			read?.type !== 'ArrowFunctionExpression' ||
+			read.async ||
+			read.params.length ||
+			read.body.type === 'BlockStatement'
+		)
+			return null;
+		out.push(name ? { ...name, arguments: [name.arguments[0]!, read.body] } : read.body);
+	}
+	return out;
+}
+
 /** The right side of a generated indexed property store is evaluated outside its setter. */
 export function propertyStore(e: B.CallExpression): B.CallExpression | null {
 	const [value, store] = e.arguments;

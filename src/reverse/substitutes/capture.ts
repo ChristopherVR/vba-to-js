@@ -16,7 +16,7 @@
 // does: each call of it has its own parameters.
 import type * as B from '@babel/types';
 import { declaredLengthCall } from '../declared-length';
-import { isGoSubTarget, propertyStore, variantInvocation } from '../function-shape';
+import { boundArguments, isGoSubTarget, propertyStore, variantInvocation } from '../function-shape';
 import { inlinedFunction } from './inline-callbacks';
 import {
 	FUNCTIONS,
@@ -190,6 +190,17 @@ class Analyser {
 		if (LOOPS.has(node.type)) return this.loop(node, scope, fnScope);
 		if (node.type === 'CallExpression') {
 			const callee = node.callee;
+			if (
+				callee.type === 'Identifier' &&
+				this.helpers.get(callee.name) === 'boundArgs' &&
+				!scope.find(callee.name)
+			) {
+				const values = boundArguments(
+					node,
+					(id) => this.helpers.get(id.name) === 'namedArg' && !scope.find(id.name),
+				);
+				if (values) return this.visit(values, scope, fnScope);
+			}
 			if (
 				callee.type === 'Identifier' &&
 				this.helpers.get(callee.name) === 'vbStoreProperty' &&

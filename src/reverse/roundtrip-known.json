@@ -1,6 +1,5 @@
 {
 	"different": {
-		"args_named/Conformance": "named arguments (f(w:=3)) are translated to positional ones",
 		"scope_consts/Conformance": "public constants imported by name lose the explicit module qualifier",
 		"scope_modules/Conformance": "redundant module qualifiers are dropped on local and imported members",
 		"scope_shadowing/Conformance": "shadowing locals and parameters are renamed so the module value remains accessible; redundant module qualifiers may be omitted",
