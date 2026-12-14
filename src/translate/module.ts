@@ -7,6 +7,7 @@ import type { BoundProcedure } from 'vba-interpreter/semantic';
 import {
 	DEFAULT_GET,
 	DEFAULT_LET,
+	DISPATCH_PREFIX,
 	FRIEND_METADATA,
 	INTERFACE_MEMBERS,
 	NEW_ENUM,
@@ -33,6 +34,7 @@ export class ModuleTranslator {
 	private readonly members: ClassMember[] = [];
 	private readonly friendMembers: string[] = [];
 	private readonly interfaceMembers = new Set<string>();
+	private readonly dispatch = new Map<string, string>();
 	private lastLine = 0;
 
 	constructor(private readonly ctx: ModuleContext) {
@@ -84,6 +86,15 @@ export class ModuleTranslator {
 	private dispatchMembers(): ClassMember[] {
 		const { defaultMember, newEnum } = this.ctx.module;
 		const fields: ClassMember[] = [];
+		for (const [key, value] of this.dispatch) {
+			fields.push({
+				kind: 'field',
+				name: DISPATCH_PREFIX + key,
+				static: true,
+				readonly: true,
+				init: str(value),
+			});
+		}
 		if (this.interfaceMembers.size) {
 			fields.push({
 				kind: 'field',
@@ -223,11 +234,20 @@ export class ModuleTranslator {
 		if (name === 'class_terminate') {
 			this.ctx.bag.info(
 				'semantics',
-				'Class_Terminate runs automatically only for local references the translator can prove stay in one procedure',
+				'Class_Terminate timing is not guaranteed for references that escape to module fields or the host',
 				bp.declaration.name.span,
 			);
 		}
 		const kind = form.style === 'accessor' ? (bp.kind === 'PropertyGet' ? 'get' : 'set') : 'method';
+		if (kind === 'method' && bp.isPublic && bp.declaration.scope !== 'Friend') {
+			// JavaScript method names alone don't describe indexed properties or Ref cells.
+			if (bp.kind.startsWith('Property')) {
+				const access = bp.kind.slice('Property'.length).toLowerCase();
+				this.dispatch.set(`${access}:${name}`, form.name);
+			}
+			const refs = bp.params.flatMap((p, i) => (this.ctx.facts.refParams.has(p) ? [i] : []));
+			if (refs.length) this.dispatch.set(`ref:${form.name.toLowerCase()}`, refs.join(','));
+		}
 		if (bp.declaration.scope === 'Friend') this.friendMembers.push(`${kind}:${form.name}`);
 		return [
 			...statics,

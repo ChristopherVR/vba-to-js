@@ -17,7 +17,7 @@ import {
 	placeArgs,
 	toStr,
 } from 'vba-interpreter/runtime';
-import { DEFAULT_GET, NEW_ENUM } from '../bridge/names';
+import { DEFAULT_GET, DEFAULT_LET, DISPATCH_PREFIX, NEW_ENUM } from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
 import { CLng } from './library-text';
 import { dispatchName, find, read } from './lookup';
@@ -94,6 +94,11 @@ export function vbStoreArray(value: unknown, target: unknown[], ...indices: numb
 	elementRef(target, indices).value = value;
 }
 
+/** Early binding evaluates the right side before the receiver and property indices. */
+export function vbStoreProperty<T>(value: T, store: (value: T) => void): void {
+	store(value);
+}
+
 /** A statically bound VBA member still requires an assigned object receiver. */
 export function vbRequireObject<T>(target: T): NonNullable<T> {
 	if (target == null) throw new VbaRuntimeError(91);
@@ -144,10 +149,23 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 			);
 		}
 	} else if (hasNames) return notSupported('Named arguments on a native object');
-	const found = find(target, [name]) ?? noMember(name);
+	const getter = dispatchName(target, DISPATCH_PREFIX + 'get:' + name.toLowerCase());
+	const found = find(target, [getter ?? name]) ?? noMember(name);
 	const m = read(target, found);
-	if (typeof m === 'function') return Reflect.apply(m, target, args) as Variant;
+	if (typeof m === 'function') return invokeMember(target, found, m, args);
 	return args.length === 0 ? (m as Variant) : vbIndex(m as Variant, ...args);
+}
+
+/** Late-bound property and field arguments are values, even at a writable ByRef slot. */
+function invokeMember(target: object, name: string, method: Function, args: Variant[]): Variant {
+	const positions = dispatchName(target, DISPATCH_PREFIX + 'ref:' + name.toLowerCase());
+	if (positions) {
+		for (const position of positions.split(',')) {
+			const i = Number(position);
+			if (Number.isInteger(i) && i >= 0 && i < args.length) args[i] = ref(args[i]);
+		}
+	}
+	return Reflect.apply(method, target, args) as Variant;
 }
 
 /** A late-bound call as a statement uses the object's Sub/Function dispatch. */
@@ -177,6 +195,20 @@ export function vbStoreIndex(
 		if (args.length !== 1) throw new VbaRuntimeError(450);
 		return vbLetDefault(target.Item(args[0]), value);
 	}
+	if (typeof target === 'object') {
+		const setter = name
+			? dispatchName(target, DISPATCH_PREFIX + access + ':' + name.toLowerCase())
+			: access === 'let'
+				? dispatchName(target, DEFAULT_LET)
+				: undefined;
+		if (setter) {
+			const key = find(target, [setter], 'set') ?? noMember(name);
+			const method = read(target, key);
+			if (typeof method !== 'function') throw new VbaRuntimeError(450);
+			invokeMember(target, key, method, [...args, value]);
+			return;
+		}
+	}
 	const array = name === '' ? target : vbMember(target, name);
 	if (arrayStore(array)) {
 		elementRef(array, indexTuple(args)).value = value;
@@ -199,7 +231,7 @@ export function vbSetMember(target: Variant, name: string, value: Variant): void
 	if (bridge) return bridge.store('let', name, [], value);
 	if (target === null) throw new VbaRuntimeError(91);
 	if (typeof target !== 'object') return void noMember(name);
-	if (!Reflect.set(target, find(target, [name]) ?? noMember(name), value))
+	if (!Reflect.set(target, find(target, [name], 'set') ?? noMember(name), value))
 		throw new VbaRuntimeError(451);
 }
 

@@ -16,7 +16,7 @@
 // does: each call of it has its own parameters.
 import type * as B from '@babel/types';
 import { declaredLengthCall } from '../declared-length';
-import { isGoSubTarget, variantInvocation } from '../function-shape';
+import { isGoSubTarget, propertyStore, variantInvocation } from '../function-shape';
 import { inlinedFunction } from './inline-callbacks';
 import {
 	FUNCTIONS,
@@ -190,6 +190,14 @@ class Analyser {
 		if (LOOPS.has(node.type)) return this.loop(node, scope, fnScope);
 		if (node.type === 'CallExpression') {
 			const callee = node.callee;
+			if (
+				callee.type === 'Identifier' &&
+				this.helpers.get(callee.name) === 'vbStoreProperty' &&
+				!scope.find(callee.name)
+			) {
+				const setter = propertyStore(node);
+				if (setter) return this.visit(setter, scope, fnScope);
+			}
 			// refTo's accessors are one VBA lvalue. Neither arrow escapes to a
 			// generated VBA closure when the call is reconstructed as a variable.
 			if (

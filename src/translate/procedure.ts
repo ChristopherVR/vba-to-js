@@ -11,7 +11,7 @@ import { at, ProcedureContext, type ModuleContext } from './context';
 import { alwaysReturns, DirectReturns } from './direct';
 import { ExpressionTranslator } from './expressions';
 import { JumpTranslator } from './jumps';
-import { ownedLocals } from './lifetime';
+import { objectSlots } from './lifetime';
 import { declareVariable, initialValue } from './locals';
 import { exportedVariant } from './numeric-variant';
 import { shapeOf } from './shape';
@@ -44,7 +44,11 @@ export class ProcedureTranslator {
 		const decl = bp.declaration;
 		const shape = shapeOf(bp);
 		this.proc.jumps = new JumpTranslator(this.body, shape);
-		this.proc.direct = shape.kind === 'plain' ? DirectReturns.for(this.ctx.bound, bp) : null;
+		this.proc.objectSlots = objectSlots(this.proc);
+		this.proc.direct =
+			shape.kind === 'plain' && !this.proc.objectSlots
+				? DirectReturns.for(this.ctx.bound, bp)
+				: null;
 		const returns = bp.kind === 'Function' || bp.kind === 'PropertyGet';
 		const resultType = bp.result?.type ?? bp.returnType;
 		const defaultValue = resultType && bp.result ? initialValue(this.x, bp.result) : undefined;
@@ -58,11 +62,8 @@ export class ProcedureTranslator {
 			this.proc.returnValue = () => defaultValue;
 		}
 		if (shape.kind !== 'plain') for (const l of bp.locals) this.proc.hoisted.add(l);
-		else
-			for (const local of ownedLocals(this.ctx.bound, bp)) {
-				this.proc.owned.add(local);
-				this.proc.hoisted.add(local);
-			}
+		if (this.proc.objectSlots && this.proc.resultName)
+			this.proc.objectSlots.push(id(this.proc.resultName));
 		this.hoistNested(decl.body);
 		const params = bp.params.map((p) => this.param(p));
 		const endOffset = decl.endSpan?.start.offset ?? decl.span.end.offset;
@@ -95,13 +96,14 @@ export class ProcedureTranslator {
 		}
 		dropTrailingReturn(out);
 		out.push(...this.proc.trailer);
-		if (this.proc.owned.size) {
-			const locals = [...this.proc.owned].reverse().map((local) => id(this.proc.localName(local)));
+		if (this.proc.objectSlots) {
 			const block = out.splice(start);
+			const result = this.proc.resultName ? [id(this.proc.resultName)] : [];
+			out.push(exprStmt(call(this.x.helper('beginObjects'))));
 			out.push({
 				kind: 'try',
 				block,
-				finalizer: [exprStmt(call(this.x.helper('releaseLocals'), locals))],
+				finalizer: [exprStmt(call(this.x.helper('finishObjects'), result))],
 			});
 		}
 		return {

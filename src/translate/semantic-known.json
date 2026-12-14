@@ -1,8 +1,1 @@
-{
-	"class_init_terminate": "line 5: Excel \"  terminate a\", translated \"reassigning\"",
-	"coll_terminate": "line 2: Excel \"  terminate c\", translated \"collection released\"",
-	"dict_terminate": "Class_Terminate does not run when a dictionary releases a value",
-	"dict_terminate_scope": "Class_Terminate does not run when a dictionary releases a value",
-	"rv_class_member_binding": "late-bound Friend dispatch, indexed Property Let and field ByRef handling differ",
-	"rv_with_exit": "line 6: Excel \"  terminate exit sub\", translated \"after ExitSubInWith\""
-}
+{}

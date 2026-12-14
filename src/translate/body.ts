@@ -109,6 +109,24 @@ export class BodyTranslator {
 	/** One statement (several TypeScript statements, or none). */
 	statement(s: Statement): Stmt[] {
 		const out = this.translate(s);
+		if (
+			this.proc.objectSlots &&
+			out.length &&
+			![
+				'VariableDeclaration',
+				'ConstDeclaration',
+				'Label',
+				'GoTo',
+				'GoSub',
+				'Return',
+				'Exit',
+				'Resume',
+				'OnError',
+				'End',
+				'AttributeStatement',
+			].includes(s.kind)
+		)
+			out.push({ kind: 'expr', expr: call(this.x.helper('syncObjects'), this.proc.objectSlots) });
 		return this.wrap ? this.wrap(s, out) : out;
 	}
 

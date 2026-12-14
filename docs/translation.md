@@ -162,7 +162,10 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   allows it.
 - A class module is a class: fields, `Property Get/Let/Set` as `get`/`set` accessors (methods
   `get_X`, `let_X`, `set_X` when they take arguments), `Class_Initialize` as the constructor.
-  Procedures can call `Class_Terminate` for objects confined to local storage.
+  Projects with `Class_Terminate` track references across local aliases, arrays,
+  Collections and Dictionaries. The caller keeps a function result through the
+  statement that uses it. Exiting a `With` block by a jump retains its subject
+  until the block is entered again or the procedure exits.
   A class with `VB_PredeclaredId` has a lazy default instance per session.
   `Implements IShape` becomes `implements IShape`. A receiver typed as `IShape`
   can use `Area` without exposing that member to late-bound callers on the class.
@@ -251,9 +254,9 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   numeric values when reading exported Variant fields or arrays or calling late-bound members.
 - **Nonliteral string widths** such as `String * Width` still use plain strings.
   Only decimal literal widths from 1 to 65,526 retain fixed-length storage.
-- **Object lifetimes**. Simple procedures release confined local objects when reassigned
-  or on exit. Aliases, escaped objects and container-held references still lack full
-  `Class_Terminate` behavior.
+- **Object lifetimes**. References stored on the host, in module variables and in
+  instance fields can outlive a translated call. Termination timing for escaped
+  references and reference cycles remains incomplete.
 - **Class binding**. Indexed default setters on user classes, overlapping interface
   names and named or ByRef arguments through an interface still have gaps.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
@@ -515,6 +518,6 @@ statement becomes `Err.Raise`, and a few control shapes come back as their equiv
 Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
-Excel in 248 of 254 cases, also 248 of 254 when numeric Variant subtypes are ignored.
-`src/translate/semantic-known.json` lists each remaining case with the reason. Both lists may only
-shrink.
+Excel in all 254 cases, including numeric Variant subtypes. The expected differences list
+in `src/translate/semantic-known.json` is empty. These results cover the captured programs
+and leave the object model and language limitations described above.

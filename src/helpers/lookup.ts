@@ -3,7 +3,7 @@
 // by shape, not by identity, so an object made in another realm (an iframe, a worker's structured
 // clone, a `vm` context) stops at its own realm's prototypes too.
 import { noMember } from 'vba-interpreter/runtime';
-import { INTERFACE_MEMBERS, isUnsafeMember } from '../bridge/names';
+import { FRIEND_METADATA, INTERFACE_MEMBERS, isUnsafeMember } from '../bridge/names';
 
 const protoOf = (o: object): object | null => Object.getPrototypeOf(o) as object | null;
 const own = Object.getOwnPropertyDescriptor;
@@ -72,14 +72,29 @@ function isUserMember(target: object, holder: object, key: string): boolean {
  * its class defines, the exact spelling first among names differing only in case (a class's
  * `Constructor` property beside its `constructor` link). Returns the property key, or undefined.
  */
-export function find(target: object, names: readonly string[]): string | undefined {
+export function find(
+	target: object,
+	names: readonly string[],
+	access: 'get' | 'set' = 'get',
+): string | undefined {
 	// Private interface implementations are callable only through the declared interface.
 	const hidden = dispatchName(target, INTERFACE_MEMBERS)?.split(',');
+	const friends = classField(target, FRIEND_METADATA);
 	for (let o: object | null = target; o && !isBuiltinPrototype(target, o); o = protoOf(o)) {
 		const keys = Object.getOwnPropertyNames(o);
 		for (const name of names) {
 			const lower = name.toLowerCase();
 			if (hidden?.includes(lower)) continue;
+			if (
+				Array.isArray(friends) &&
+				Object.keys(friends).some((key) => {
+					const entry: unknown = own(friends, key)?.value;
+					if (typeof entry !== 'string') return false;
+					const member = entry.toLowerCase();
+					return member === `method:${lower}` || member === `${access}:${lower}`;
+				})
+			)
+				continue;
 			const candidates = keys
 				.filter((k) => k.toLowerCase() === lower)
 				.sort((a, b) => Number(b === name) - Number(a === name));
@@ -97,12 +112,16 @@ export function find(target: object, names: readonly string[]): string | undefin
 export const DEFAULT_MEMBER_NAMES: readonly string[] = ['_Default', 'Value', 'Item'];
 
 /** Read only a translated class's own metadata, never an instance's constructor property. */
-export function dispatchName(target: object, field: string): string | undefined {
+function classField(target: object, field: string): unknown {
 	const prototype = protoOf(target);
 	if (!prototype) return undefined;
 	const ctor: unknown = own(prototype, 'constructor')?.value;
 	if (typeof ctor !== 'function' || own(ctor, 'prototype')?.value !== prototype) return undefined;
-	const key: unknown = own(ctor, field)?.value;
+	return own(ctor, field)?.value;
+}
+
+export function dispatchName(target: object, field: string): string | undefined {
+	const key = classField(target, field);
 	return typeof key === 'string' ? key : undefined;
 }
 

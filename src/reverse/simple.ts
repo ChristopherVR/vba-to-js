@@ -5,7 +5,7 @@
 import type * as B from '@babel/types';
 import { vbaIdentifier, vbaMember } from '../bridge/names';
 import { fileText } from './files';
-import { variantInvocation } from './function-shape';
+import { propertyStore, variantInvocation } from './function-shape';
 import { returnedValue } from './procedure-spec';
 import type { StatementWriter } from './statements';
 import { PREC, wrap } from './syntax';
@@ -152,6 +152,11 @@ export class SimpleWriter {
 			case 'LSetRecord':
 				if (args.length !== 2 || !args[0] || !args[1]) return null;
 				return [`LSet ${this.x.text(args[0])} = ${this.x.text(args[1])}`];
+			case 'vbStoreProperty': {
+				const setter = propertyStore(e);
+				if (setter) return this.call(setter);
+				return [this.x.unsupported(e, 'Expected a property setter callback').text];
+			}
 			case 'vbStoreArray': {
 				const [value, target, ...indices] = args;
 				if (!value || !target || !indices.length) return null;

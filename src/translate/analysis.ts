@@ -32,6 +32,7 @@ function writesItself(p: ParamSymbol): boolean {
 }
 
 export class ProgramFacts {
+	readonly terminators: boolean;
 	/** A binary string can cross procedure and module boundaries as a String. */
 	usesByteStrings = false;
 	readonly refParams = new Set<ParamSymbol>();
@@ -46,6 +47,7 @@ export class ProgramFacts {
 	private readonly forwards: [ParamSymbol, ParamSymbol][] = [];
 
 	constructor(private readonly bound: BoundProgram) {
+		this.terminators = bound.modules.some((m) => m.perInstance && m.groups.has('class_terminate'));
 		for (const proc of bound.procedures()) {
 			for (const p of proc.params) if (writesItself(p)) this.refParams.add(p);
 		}

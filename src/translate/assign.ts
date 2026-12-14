@@ -47,7 +47,18 @@ export class AssignTranslator {
 
 	/** The value stored into a place of type `t`: coerced for Let, copied for records and arrays. */
 	private storedValue(s: AssignmentStatement, t: StaticType): Expr {
-		if (s.assignment === 'Set') return storeReference(this.x, s.value, t, this.x.expr(s.value));
+		if (s.assignment === 'Set') {
+			const ref = storeReference(this.x, s.value, t, this.x.expr(s.value));
+			const target = this.ctx.bound.binding(s.target);
+			if (
+				this.ctx.facts.terminators &&
+				(s.target.kind === 'MemberAccess' ||
+					(target?.kind === 'variable' &&
+						(target.symbol.scope === 'module' || target.symbol.scope === 'static')))
+			)
+				return call(this.x.helper('escapeReference'), [ref]);
+			return ref;
+		}
 		// A native host property receives an ordinary JavaScript number. An untyped
 		// late-bound property may also be implemented by the host.
 		if (t.kind === 'variant' && s.target.kind === 'MemberAccess') {
@@ -140,11 +151,6 @@ export class AssignTranslator {
 			]);
 			return [stmt(assign(this.x.variable(b.symbol), hook), s)];
 		}
-		if (b?.kind === 'variable' && this.body.proc.owned.has(b.symbol)) {
-			const local = id(this.body.proc.localName(b.symbol));
-			const next = call(this.x.helper('replaceLocal'), [local, this.x.expr(s.value)]);
-			return [stmt(assign(this.x.variable(b.symbol), next), s)];
-		}
 		if (target.kind === 'CallOrIndex') return this.indexed(s, target);
 		const t = this.x.typeOf(target);
 		// A public field is bound as a member. Recover its declared storage from the
@@ -203,7 +209,28 @@ export class AssignTranslator {
 				object,
 			);
 			const args = target.args.map((a) => (a.value ? this.x.expr(a.value) : id('undefined')));
-			const value = access === 'set' ? this.x.expr(s.value) : coerceLet(this.x, s.value, VARIANT);
+			const setter = inv.group.forAccess(access);
+			const type = setter?.params.at(-1)?.type ?? VARIANT;
+			const value = access === 'set' ? this.x.expr(s.value) : coerceLet(this.x, s.value, type);
+			if (setter && args.length && receiver) {
+				// A late-bound store below instead evaluates its indices first.
+				const name = this.body.proc.fresh('nextValue', true);
+				this.ctx.imports.reserveLocal(name);
+				const body = this.x.calls.store(inv.group, access, receiver, args, id(name));
+				return [
+					stmt(
+						call(this.x.helper('vbStoreProperty'), [
+							value,
+							{
+								kind: 'arrow',
+								params: [{ name }],
+								body,
+							},
+						]),
+						s,
+					),
+				];
+			}
 			return [stmt(this.x.calls.store(inv.group, access, receiver, args, value), s)];
 		}
 		const element = this.x.typeOf(target);

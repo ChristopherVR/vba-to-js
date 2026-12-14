@@ -18,6 +18,8 @@ export const DEFAULT_GET = '@vba:defaultGet';
 export const DEFAULT_LET = '@vba:defaultLet';
 export const NEW_ENUM = '@vba:newEnum';
 export const INTERFACE_MEMBERS = '@vba:interfaceMembers';
+/** Indexed property methods and ByRef positions, keyed by lower-case member name. */
+export const DISPATCH_PREFIX = '@vba:dispatch:';
 
 /** Read-only compatibility with older translated files. */
 export const FRIEND_MARKER = '@vba-friend';

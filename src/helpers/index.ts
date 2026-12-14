@@ -79,7 +79,15 @@ export {
 } from './objects';
 export { Erl, Error$, ErrorText } from './errors';
 export { VbEvent, hookEvents } from './events';
-export { releaseLocals, replaceLocal } from './lifetime';
+export {
+	beginObjects,
+	syncObjects,
+	finishObjects,
+	withSubject,
+	escapeReference,
+	releaseLocals,
+	replaceLocal,
+} from './lifetime';
 export { dateLit } from './dates';
 export { numericLiteral } from './numbers';
 export { namedArg } from './runtime-object';
@@ -102,4 +110,5 @@ export {
 	vbSetMember,
 	vbStoreArray,
 	vbStoreIndex,
+	vbStoreProperty,
 } from './statements';

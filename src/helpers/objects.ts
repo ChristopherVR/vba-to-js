@@ -12,7 +12,8 @@ import {
 	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
 import { ErrorFrame } from './errors';
-import { registerAutoNew } from './lifetime';
+import { endLifetimes, registerAutoNew } from './lifetime';
+import { containers } from './references';
 import type { Ref } from './types';
 import { session } from './session';
 import { fromVariant, toValue, type Variant } from './values';
@@ -177,6 +178,10 @@ export const Debug = {
 export class Collection implements Iterable<Variant> {
 	private readonly state = new CollectionState(session());
 
+	constructor() {
+		containers.set(this, this.state);
+	}
+
 	/** `c.Add item, [key], [before], [after]`. */
 	Add(item: Variant, key?: Variant, before?: Variant, after?: Variant): void {
 		const v = (x: Variant) => (x === undefined ? undefined : toValue(x));
@@ -211,6 +216,7 @@ export class Collection implements Iterable<Variant> {
 
 /** The `End` statement: stops the whole program; no error handler can trap it. */
 export function End(): never {
+	endLifetimes();
 	throw new VbaAbort('end');
 }
 

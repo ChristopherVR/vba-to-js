@@ -3,6 +3,7 @@
 // not (a `Sub`), and whether a function nested in a procedure is the translator's GoSub target
 // (no parameters, called as a statement and nothing else) rather than a closure.
 import type * as B from '@babel/types';
+import { mentions } from './walk';
 
 /** A function the reverse translator writes as a VBA procedure. */
 export type FunctionLike =
@@ -13,6 +14,38 @@ export type FunctionLike =
 	| B.ObjectMethod;
 
 const BUDGET = 1_000_000;
+
+/** The right side of a generated indexed property store is evaluated outside its setter. */
+export function propertyStore(e: B.CallExpression): B.CallExpression | null {
+	const [value, store] = e.arguments;
+	if (
+		!value ||
+		value.type === 'SpreadElement' ||
+		value.type === 'ArgumentPlaceholder' ||
+		e.arguments.length !== 2 ||
+		store?.type !== 'ArrowFunctionExpression' ||
+		store.async ||
+		store.params.length !== 1 ||
+		store.params[0]?.type !== 'Identifier' ||
+		store.body.type !== 'CallExpression'
+	)
+		return null;
+	const setter = store.body;
+	const last = setter.arguments.at(-1);
+	const indices = setter.arguments.slice(0, -1);
+	if (
+		last?.type !== 'Identifier' ||
+		last.name !== store.params[0].name ||
+		!indices.length ||
+		setter.callee.type !== 'MemberExpression' ||
+		setter.callee.computed ||
+		setter.callee.property.type !== 'Identifier' ||
+		!/^(let|set)_/.test(setter.callee.property.name) ||
+		mentions([setter.callee.object, ...indices], new Set([last.name]))
+	)
+		return null;
+	return { ...setter, arguments: [...indices, value] };
+}
 
 /** A generated variantCall invokes its argument immediately within the caller's scope. */
 export function variantInvocation(e: B.CallExpression): B.CallExpression | null {

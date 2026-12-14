@@ -32,6 +32,38 @@ async function run(source: string, klass = trace) {
 }
 
 describe('Class_Terminate of confined locals', () => {
+	it('releases a temporary result after its caller uses the value, even without a local', async () => {
+		const { printed, reversed } = await run(`Function Make() As Trace
+    Set Make = New Trace
+    Make.Tag = "tmp"
+End Function
+Sub Main()
+    Debug.Print Make().Tag
+    Debug.Print "done"
+End Sub
+`);
+		expect(printed).toEqual(['new', 'tmp', 'release tmp', 'done']);
+		expect(await runVba(reversed, 'Main')).toEqual({ lines: printed, error: null });
+	});
+
+	it('holds aliases through a nested dictionary and a collection until the last reference goes', async () => {
+		const { printed, reversed } = await run(`Sub Main()
+    Dim t As New Trace, d As Object, c As New Collection
+    t.Tag = "owned"
+    Set d = CreateObject("Scripting.Dictionary")
+    d.Add "x", t
+    c.Add d
+    Set d = Nothing
+    Set t = Nothing
+    Debug.Print "held"
+    c.Remove 1
+    Debug.Print "done"
+End Sub
+`);
+		expect(printed).toEqual(['new', 'held', 'release owned', 'done']);
+		expect(await runVba(reversed, 'Main')).toEqual({ lines: printed, error: null });
+	});
+
 	it('does not instantiate an unused As New local on exit', async () => {
 		const { printed, reversed } = await run(`Sub Main()
     Dim unused As New Trace

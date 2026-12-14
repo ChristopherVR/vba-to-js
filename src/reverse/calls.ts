@@ -36,6 +36,7 @@ const CONVERSION_RESULT = new Map(Object.entries(CONVERSION_OF_TYPE).map(([t, f]
 const COMPARISONS = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
 /** Helpers that stand for their first argument. */
 const TRANSPARENT = new Set([
+	'escapeReference',
 	'predeclared',
 	'copy',
 	'copyArray',

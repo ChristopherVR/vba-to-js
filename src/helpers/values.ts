@@ -11,6 +11,7 @@ import {
 	NULL,
 	NOTHING,
 	curToNumber,
+	counted,
 	decToNumber,
 	fromJs,
 	noMember,
@@ -30,6 +31,7 @@ import { arrayStore, wrapArray, type ElementCodec } from './array-store';
 import { DEFAULT_MEMBER_NAMES, dispatchName, find, read } from './lookup';
 import { runtimeObject, runtimeView } from './runtime-object';
 import { session } from './session';
+import { containers, Instance } from './references';
 
 /** VBA's Variant: any value. Variant code is late bound, as it is in VBA. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -248,6 +250,17 @@ function adapt(target: object): NativeObject {
 	let adapter = adapters.get(target);
 	if (!adapter) {
 		adapter = new NativeObject(target);
+		const owner =
+			containers.get(target) ??
+			(find(target, ['Class_Terminate']) ? new Instance(target) : undefined);
+		if (owner)
+			counted(
+				Object.assign(adapter, {
+					retain: () => owner.retain(),
+					release: () => owner.release(),
+					escape: () => owner.escape(),
+				}),
+			);
 		adapters.set(target, adapter);
 	}
 	return adapter;

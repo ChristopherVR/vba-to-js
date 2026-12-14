@@ -52,7 +52,10 @@ export function newArray(type: ElementType, ...bounds: ArrayBound[]): Variant[] 
 	const store =
 		typeof type === 'function'
 			? new VbaArray(VT.Object, dims, { ...options, init: () => toValue(type()) })
-			: new VbaArray(VTS[type], dims, options);
+			: new VbaArray(VTS[type], dims, {
+					...options,
+					counting: type === 'Object' || type === 'Variant',
+				});
 	return wrapArray(store, codec);
 }
 
@@ -70,6 +73,7 @@ export function newFixedStringArray(width: number, ...bounds: ArrayBound[]): Var
 /** `Dim a(bounds) As New C`: each slot owns its instance and starts as Nothing. */
 export function newObjectArray(create: () => object, ...bounds: ArrayBound[]): Variant[] {
 	const store = new VbaArray(VT.Object, toBounds(bounds), {
+		counting: true,
 		env: session(),
 		fixed: bounds.length > 0,
 	});

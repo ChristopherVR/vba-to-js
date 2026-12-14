@@ -241,6 +241,12 @@ export class ControlTranslator {
 		const name = this.body.proc.fresh(withName(s.object));
 		this.body.proc.withs.set(s, name);
 		const inner = this.body.list(s.body, s.span.end.offset, s.span.start.line);
+		if (this.body.proc.objectSlots) {
+			const slot = lit(String(s.span.start.offset));
+			const hold = this.x.helper('withSubject');
+			inner.unshift({ kind: 'expr', expr: call(hold, [slot, id(name)]) });
+			inner.push({ kind: 'expr', expr: call(hold, [slot]) });
+		}
 		return [
 			{
 				kind: 'block',

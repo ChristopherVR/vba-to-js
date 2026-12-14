@@ -20,6 +20,74 @@ async function check(source: string, classes: VbaModuleInput[], lines: string[])
 	expect(await runVba(back.modules, 'Main')).toEqual({ lines, error: null });
 }
 
+it('limits Friend to early calls and passes field values to writable ByRef parameters', async () => {
+	await check(
+		`Sub Main()
+    Dim early As New Counter, late As Object
+    Set late = early
+    early.Start
+    On Error Resume Next
+    late.Start
+    Debug.Print CStr(Err.Number)
+    On Error GoTo 0
+    early.Increment early.Count
+    late.Increment late.Count
+    Debug.Print CStr(early.Count)
+End Sub
+`,
+		[
+			{
+				name: 'Counter',
+				kind: 'class',
+				source: `Public Count As Long
+Friend Sub Start()
+    Count = 5
+    Debug.Print "started"
+End Sub
+Public Sub Increment(ByRef n As Variant)
+    n = n + 1
+    Debug.Print CStr(n)
+End Sub
+`,
+			},
+		],
+		['started', '438', '6', '6', '5'],
+	);
+});
+
+it('evaluates indexed property arguments in binding order and dispatches both accessors', async () => {
+	await check(
+		`Function Trace(ByVal label As String) As String
+    Debug.Print label
+    Trace = label
+End Function
+Sub Main()
+    Dim early As New Entry, late As Object
+    Set late = early
+    early.Text(Trace("a")) = Trace("first")
+    Debug.Print late.Text("a")
+    late.Text(Trace("b")) = Trace("second")
+    Debug.Print early.Text("b")
+End Sub
+`,
+		[
+			{
+				name: 'Entry',
+				kind: 'class',
+				source: `Private stored As String
+Public Property Get Text(ByVal key As String) As String
+    Text = key & stored
+End Property
+Public Property Let Text(ByVal key As String, ByVal nextValue As String)
+    stored = key & nextValue
+End Property
+`,
+			},
+		],
+		['first', 'a', 'aafirst', 'b', 'second', 'bbsecond'],
+	);
+});
+
 it('shares a lazy predeclared instance across procedures while New makes a separate instance', async () => {
 	await check(
 		`Sub Main()
