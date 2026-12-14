@@ -5,6 +5,7 @@ import type { VariableSymbol } from 'vba-interpreter/semantic';
 import type { Expr, Stmt } from '../ts/ast';
 import { at } from './context';
 import type { ExpressionTranslator } from './expressions';
+import { fixedWidth } from './types';
 
 /** Locals and standard module variables are reference cells when declared As New. */
 export function autoInstance(sym: VariableSymbol): boolean {
@@ -22,10 +23,11 @@ export function initialValue(x: ExpressionTranslator, sym: VariableSymbol): Expr
 	return x.ctx.types.initial(sym.type, bounds, sym.isNew);
 }
 
-/** Warns once for a fixed-length string declaration. */
+/** Warn once when the width cannot be represented by a fixed-width alias. */
 function checkFixedLength(x: ExpressionTranslator, sym: VariableSymbol): void {
 	const length = sym.declaration?.asClause?.fixedLength;
-	if (length) {
+	const element = sym.type.kind === 'array' ? sym.type.element : sym.type;
+	if (length && fixedWidth(element) === undefined) {
 		x.ctx.bag.warning(
 			'semantics',
 			`${sym.name} is a fixed-length string in VBA; TypeScript runtime initialization, padding and truncation are not preserved`,

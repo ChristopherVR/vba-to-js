@@ -106,6 +106,12 @@ export function isDefault(
 	if (init.type === 'BooleanLiteral') return !init.value && t.name === 'Boolean';
 	if (init.type === 'CallExpression' && init.callee.type === 'Identifier') {
 		const name = init.callee.name;
+		if (x.calls.helperName(init.callee) === 'fixedString')
+			return (
+				init.arguments.length === 1 &&
+				init.arguments[0]?.type === 'NumericLiteral' &&
+				init.arguments[0].value === t.fixedStringWidth
+			);
 		// A record's factory (`newPoint()`) and an array without bounds are the default.
 		if (/^new[A-Z]/.test(name) && x.ctx.program.records.has(lower(name.slice(3))))
 			return init.arguments.length === 0;
@@ -126,6 +132,7 @@ export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaT
 		return x.ctx.handwritten &&
 			helper !== 'newArray' &&
 			helper !== 'newObjectArray' &&
+			helper !== 'newFixedStringArray' &&
 			helper !== 'redimmed'
 			? heldArray(t)
 			: t;
@@ -204,7 +211,7 @@ export function declare(
 	let redim: string | null = null;
 	if (
 		valueNode?.type === 'CallExpression' &&
-		(helper === 'newArray' || helper === 'newObjectArray')
+		(helper === 'newArray' || helper === 'newObjectArray' || helper === 'newFixedStringArray')
 	) {
 		const bounds = valueNode.arguments.slice(1);
 		const constant = bounds.every((b) =>

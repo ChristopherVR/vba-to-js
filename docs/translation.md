@@ -91,6 +91,11 @@ does not imply reversal of general emitted JavaScript or minified bundles.
 Variables start at their type's initial value (`let n: Long = 0`). `Const` is `const`. `Static`
 locals are hoisted next to their procedure as `Proc_name` (a module `let` or a class field).
 
+A declaration such as `Dim code As String * 4` starts with four NUL characters.
+`asFixedString(value, 4)` converts to text, pads short values with spaces and truncates
+long ones. The declared width follows ByRef writes, array elements and nested record fields.
+A type alias retains the width when converting back to VBA, even after removing comments.
+
 A store converts as VBA does: `asLong(x)`, `asString(x)`, ... where the value may change. A Let
 of an object (`x = obj` without `Set`, into a variable, an array element, a property or a
 function's result) reads its default member, once, through `asVariant(obj, 'Value')`: error 91
@@ -206,10 +211,8 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Numeric precision and JavaScript callers.** Typed `Currency`, `Decimal` and `LongLong`
   storage still uses JavaScript numbers and can lose precision. JavaScript may see tagged
   numeric values when reading exported Variant fields or arrays or calling late-bound members.
-- **Fixed-length strings** (`String * 10`) run as plain strings in readable TypeScript. Their
-  VBA initialization, assignment padding and truncation are not replicated. Plain decimal
-  literal widths are retained in type-only aliases for reversing back to VBA, even if comments
-  are removed. Constant expressions used as widths are not retained.
+- **Nonliteral string widths** such as `String * Width` still use plain strings.
+  Only decimal literal widths from 1 to 65,526 retain fixed-length storage.
 - **Object lifetimes**: `Class_Terminate` does not run when the last reference goes.
 - **Indexed default setters on user classes** and predeclared class instances (`VB_PredeclaredId`).
 - **`Resume` to the failing statement**, `Erl`, and `Resume Next` into a caller's statement.

@@ -48,6 +48,7 @@ export {
 	copy,
 	copyArray,
 	newArray,
+	newFixedStringArray,
 	newObjectArray,
 	redimmed,
 	type ArrayBound,

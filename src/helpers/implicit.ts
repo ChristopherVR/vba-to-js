@@ -3,7 +3,9 @@
 // `asVariant` reads an object stored by Let through its default member; the translator writes
 // these names so that the way back (TypeScript to VBA) can tell a conversion VBA did implicitly,
 // which it drops, from one the program wrote.
-import { noMember, VbaRuntimeError } from 'vba-interpreter/runtime';
+import { fixLen, fixedInit, noMember, VbaRuntimeError } from 'vba-interpreter/runtime';
+import { validFixedStringWidth } from '../bridge/fixed-string';
+import type { Ref } from './types';
 import {
 	CBool,
 	CByte,
@@ -45,6 +47,29 @@ export const asDecimal = CDec;
 export const asDate = CDate;
 /** A value stored into a `String`. */
 export const asString = CStr;
+
+/** String * n starts with n NULs, whereas a store pads a short value with spaces. */
+export function fixedString(width: number): string {
+	if (!validFixedStringWidth(width)) throw new VbaRuntimeError(5);
+	return fixedInit(width);
+}
+
+export function asFixedString(value: Variant, width: number): string {
+	if (!validFixedStringWidth(width)) throw new VbaRuntimeError(5);
+	return fixLen(CStr(value), width);
+}
+
+/** A ByRef String sees the fixed-width storage even in a procedure declared with plain String. */
+export function fixedStringRef(place: Ref<string>, width: number): Ref<string> {
+	return {
+		get value() {
+			return place.value;
+		},
+		set value(value: string) {
+			place.value = asFixedString(value, width);
+		},
+	};
+}
 
 /**
  * A value stored by Let into a Variant (`x = obj`, `a(i) = obj`, `F = obj`): an object is read

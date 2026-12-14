@@ -4,6 +4,7 @@
 // bounds checks (error 9), resize rules (error 10) and element coercion are the runtime's.
 import { VT, VbaArray, VbaRuntimeError, arrayOf, type Bound } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
+import { validFixedStringWidth } from '../bridge/fixed-string';
 import { arrayStore, wrapArray } from './array-store';
 import { session } from './session';
 import { codec, toValue, type Variant } from './values';
@@ -52,6 +53,17 @@ export function newArray(type: ElementType, ...bounds: ArrayBound[]): Variant[] 
 		typeof type === 'function'
 			? new VbaArray(VT.Object, dims, { ...options, init: () => toValue(type()) })
 			: new VbaArray(VTS[type], dims, options);
+	return wrapArray(store, codec);
+}
+
+/** The runtime preserves fixed widths across element writes, copies, Erase and ReDim. */
+export function newFixedStringArray(width: number, ...bounds: ArrayBound[]): Variant[] {
+	if (!validFixedStringWidth(width)) throw new VbaRuntimeError(5);
+	const store = new VbaArray(VT.String, toBounds(bounds), {
+		env: session(),
+		fixed: bounds.length > 0,
+		fixedStringLength: width,
+	});
 	return wrapArray(store, codec);
 }
 

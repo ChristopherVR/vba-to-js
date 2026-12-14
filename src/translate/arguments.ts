@@ -9,9 +9,10 @@ import type {
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
 import { variantExpr } from './numeric-variant';
-import { call, id, str, type Expr } from '../ts/ast';
+import { call, id, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
 import { autoInstance } from './locals';
+import { fixedWidth } from './types';
 
 const UNDEFINED = id('undefined');
 
@@ -100,6 +101,14 @@ export class ArgumentTranslator {
 
 	/** A `Ref` to the variable, element or field `e` names. */
 	reference(e: Expression): Expr {
+		const place = this.place(e);
+		const width = fixedWidth(this.x.typeOf(e));
+		return width === undefined
+			? place
+			: call(this.x.helper('fixedStringRef'), [place, lit(String(width))]);
+	}
+
+	private place(e: Expression): Expr {
 		const ctx = this.x.ctx;
 		const b = e.kind === 'Name' || e.kind === 'MemberAccess' ? ctx.bound.binding(e) : undefined;
 		if (b?.kind === 'variable' && autoInstance(b.symbol)) {

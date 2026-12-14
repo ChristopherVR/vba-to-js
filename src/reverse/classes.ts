@@ -46,7 +46,9 @@ const annotation = (n: {
 function dimsOf(init: B.Node | null | undefined, t: VbaType, st: StatementWriter): string {
 	if (
 		init?.type === 'CallExpression' &&
-		['newArray', 'newObjectArray'].includes(st.x.calls.helperName(init.callee) ?? '') &&
+		['newArray', 'newObjectArray', 'newFixedStringArray'].includes(
+			st.x.calls.helperName(init.callee) ?? '',
+		) &&
 		init.arguments.length > 1
 	) {
 		const bounds = init.arguments.slice(1);

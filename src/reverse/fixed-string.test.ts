@@ -20,10 +20,9 @@ End Sub`,
 	]);
 	const code = translated.modules[0]?.code ?? '';
 	expect(code).toContain('type $VbaFixedString_4 = string;');
-	expect(code).not.toContain('import');
-	expect(translated.diagnostics).toEqual(
-		expect.arrayContaining([expect.objectContaining({ severity: 'warning' })]),
-	);
+	expect(code).toContain('fixedString(4)');
+	expect(code).toContain("asFixedString('X', 4)");
+	expect(translated.diagnostics).toEqual([]);
 	const reversed = reverseModules([
 		{ fileName: 'Widths.ts', source: code.replace(/^\s*\/\/[^\n]*\n/gm, '') },
 	]);

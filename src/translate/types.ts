@@ -9,6 +9,17 @@ import { call, id, lit, str, type Expr } from '../ts/ast';
 import type { ProgramNames } from './generated';
 import type { ImportSet } from './imports';
 
+/** Decimal widths can be encoded in a type alias and reconstructed without comments. */
+export function fixedWidth(t: StaticType): number | undefined {
+	if (t.kind !== 'scalar' || t.name !== 'String') return undefined;
+	const length = t.fixedLength;
+	return length?.kind === 'NumberLiteral' &&
+		/^[1-9]\d*$/.test(length.text) &&
+		validFixedStringWidth(length.value)
+		? length.value
+		: undefined;
+}
+
 /** What the operators need to know about a value's type. */
 export type Category =
 	| 'int'
@@ -90,14 +101,9 @@ export class TypeMapper {
 					const owner = this.enumOwner(t.enumName);
 					return owner ? this.declared(t.enumName, owner) : this.imports.type('Long');
 				}
-				const length = t.fixedLength;
-				if (
-					t.name === 'String' &&
-					length?.kind === 'NumberLiteral' &&
-					/^[1-9]\d*$/.test(length.text) &&
-					validFixedStringWidth(length.value)
-				) {
-					const alias = fixedStringAlias(length.value);
+				const width = fixedWidth(t);
+				if (width !== undefined) {
+					const alias = fixedStringAlias(width);
 					this.fixedStringAliases.add(alias);
 					return alias;
 				}
@@ -159,6 +165,9 @@ export class TypeMapper {
 				return undefined;
 			case 'scalar': {
 				if (t.enumName !== null) return lit('0');
+				const width = fixedWidth(t);
+				if (width !== undefined)
+					return call(this.imports.helper('fixedString'), [lit(String(width))]);
 				const spelling = TYPE_SPELLINGS[t.name as VbaTypeName];
 				if (spelling.init === null) return undefined;
 				if (/^[A-Z]/.test(spelling.init)) return this.imports.helper(spelling.init);
@@ -182,6 +191,9 @@ export class TypeMapper {
 				const dims = (bounds ?? []).map((b) =>
 					b.length === 1 ? (b[0] as Expr) : ({ kind: 'array', items: b } as Expr),
 				);
+				const width = fixedWidth(t.element);
+				if (width !== undefined)
+					return call(this.imports.helper('newFixedStringArray'), [lit(String(width)), ...dims]);
 				if (isNew && t.element.kind === 'object') {
 					const create = this.initial(t.element, null, true);
 					if (create?.kind === 'new')

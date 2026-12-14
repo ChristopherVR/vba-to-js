@@ -237,6 +237,11 @@ export class CallWriter {
 			}
 			case 'ref':
 				return arg(0);
+			case 'asFixedString':
+			case 'fixedStringRef':
+				return args.length === 2 && args[1]?.type === 'NumericLiteral'
+					? arg(0)
+					: this.x.unsupported(e, `${name} needs a value and a fixed width`);
 			case 'onBranch':
 				return this.applied('CLng', args);
 			case 'fileNumber':

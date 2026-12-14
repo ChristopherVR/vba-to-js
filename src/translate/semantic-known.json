@@ -3,7 +3,6 @@
 	"class_implements": "line 6: Excel \"interface member late bound on class 438\", translated \"24\"",
 	"class_init_terminate": "line 5: Excel \"  terminate a\", translated \"reassigning\"",
 	"class_predeclared": "run stops with 438: Object doesn't support this property or method",
-	"coerce_vartype_typename": "reported: fs is a fixed-length string in VBA; it is a plain string in TypeScript (not padded or cut)",
 	"coll_remove_errors": "reported: An assignment through a default member with arguments is not supported",
 	"coll_terminate": "line 2: Excel \"  terminate c\", translated \"collection released\"",
 	"dict_terminate": "Class_Terminate does not run when a dictionary releases a value",
@@ -55,10 +54,7 @@
 	"rv_gosub_depth": "line 1: Excel null, translated \"no limit up to 2000001\"",
 	"rv_scope_exit_error": "line 2: Excel \"  terminate local of Fails\", translated \"handler 5\"",
 	"rv_with_exit": "line 6: Excel \"  terminate exit sub\", translated \"after ExitSubInWith\"",
-	"stmt_dim_defaults": "reported: fs is a fixed-length string in VBA; it is a plain string in TypeScript (not padded or cut)",
 	"stmt_for_next": "line 9: Excel \"Double:3\", translated \"Long:3\"",
 	"stmt_line_numbers_erl": "line 2: Excel \"error 11 at erl 30\", translated \"error 11 at erl 0\"",
-	"stmt_lset_rset": "reported: f is a fixed-length string in VBA; it is a plain string in TypeScript (not padded or cut)",
-	"udt_fixed_strings": "reported: s is a fixed-length string in VBA; it is a plain string in TypeScript (not padded or cut)",
-	"udt_nested_copy": "run stops with 5: Invalid procedure call or argument"
+	"stmt_lset_rset": "LSet between user-defined types raises error 445."
 }
