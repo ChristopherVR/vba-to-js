@@ -124,7 +124,18 @@ export class ForHeader {
 		const u = s.update;
 		let step: Out | null = null;
 		let up = true;
-		if (u.type === 'UpdateExpression' && same(u.argument)) up = u.operator === '++';
+		if (
+			u.type === 'AssignmentExpression' &&
+			u.operator === '=' &&
+			same(u.left) &&
+			u.right.type === 'CallExpression' &&
+			this.x.calls.helperName(u.right.callee) === 'nextCounter'
+		) {
+			const [target, , delta] = u.right.arguments;
+			if (!target || !same(target)) return null;
+			if (delta) step = this.bound(delta as B.Expression);
+			up = s.test.type !== 'BinaryExpression' || s.test.operator !== '>=';
+		} else if (u.type === 'UpdateExpression' && same(u.argument)) up = u.operator === '++';
 		else if (
 			u.type === 'AssignmentExpression' &&
 			(u.operator === '+=' || u.operator === '-=') &&

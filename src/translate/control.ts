@@ -14,9 +14,10 @@ import type {
 	WithStatement,
 } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
-import { binary, call, id, lit, type Expr, type IfStmt, type Stmt } from '../ts/ast';
+import { binary, call, id, lit, str, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at, type LoopFrame } from './context';
+import { variantExpr } from './numeric-variant';
 import { Selection } from './select';
 
 export class ControlTranslator {
@@ -91,6 +92,17 @@ export class ControlTranslator {
 			start = id(first);
 		}
 		const stepValue = stepValue0;
+		const checked =
+			counterType.kind === 'variant'
+				? 'Variant'
+				: counterType.kind === 'scalar' &&
+					  (counterType.name === 'Byte' ||
+							counterType.name === 'Integer' ||
+							(counterType.name === 'Long' &&
+								(this.body.ctx.options.overflowChecks ?? this.body.proc.jumps.trapsErrors)))
+					? counterType.name
+					: null;
+		let delta: Expr | undefined;
 		let test: Expr;
 		let update: Expr;
 		if (stepValue !== undefined) {
@@ -106,7 +118,15 @@ export class ControlTranslator {
 							value: lit(String(Math.abs(stepValue))),
 						};
 		} else {
-			const step = this.once(s.step as Expression, s.body, 'Step', pre, true);
+			const step = this.once(
+				s.step as Expression,
+				s.body,
+				'Step',
+				pre,
+				true,
+				checked === 'Variant',
+			);
+			delta = step;
 			test = {
 				kind: 'cond',
 				test: binary('>=', step, lit('0')),
@@ -114,6 +134,22 @@ export class ControlTranslator {
 				else: binary('>=', counter, end),
 			};
 			update = { kind: 'assign', op: '+=', target: counter, value: step };
+		}
+		if (checked) {
+			// Falling past the final bound still stores the incremented value. The
+			// runtime checks overflow and keeps the subtype of a Variant counter.
+			if (!delta && s.step)
+				delta = checked === 'Variant' ? variantExpr(this.x, s.step) : this.x.expr(s.step);
+			update = {
+				kind: 'assign',
+				op: '=',
+				target: counter,
+				value: call(this.x.helper('nextCounter'), [
+					counter,
+					str(checked),
+					...(delta ? [delta] : []),
+				]),
+			};
 		}
 		const loop = this.loop('For', () => ({
 			kind: 'for',
@@ -136,8 +172,9 @@ export class ControlTranslator {
 		role: string,
 		pre: Stmt[],
 		force = false,
+		preserveSubtype = false,
 	): Expr {
-		const value = this.x.expr(e);
+		const value = preserveSubtype ? variantExpr(this.x, e) : this.x.expr(e);
 		if (!force && isStable(e, loopBody, this.body)) return value;
 		const counterName = role === 'End' ? 'last' : 'step';
 		const name = this.body.proc.fresh(counterName);

@@ -3,6 +3,9 @@
 // reverse translator write `Dim total As Long` again. Currency, Decimal and LongLong are held as
 // JavaScript numbers, so they are exact only up to 2^53 (see docs/translation.md).
 
+import type { VbaArray } from 'vba-interpreter/runtime';
+import { arrayStore } from './array-store';
+
 /** VBA `Byte`: a whole number from 0 to 255. */
 export type Byte = number;
 /** VBA `Integer`: a 16-bit whole number. */
@@ -46,8 +49,34 @@ export const refTo = <T>(get: () => T, set: (value: T) => void): Ref<T> => ({
 	},
 });
 
+// A call owns its element references, even if a later argument or the call throws.
+let borrowed: VbaArray[] | undefined;
+
+export function withArrayRefs<T>(invoke: () => T): T {
+	const outer = borrowed;
+	const locks: VbaArray[] = [];
+	borrowed = locks;
+	try {
+		return invoke();
+	} finally {
+		borrowed = outer;
+		for (const store of locks) store.locked--;
+	}
+}
+
 /** A reference to an element of an array: `Foo a(i)` with a ByRef parameter. */
 export function refItem<T>(array: T[], ...indices: number[]): Ref<T> {
+	const store = arrayStore(array);
+	if (store && borrowed) {
+		store.offset(indices);
+		store.locked++;
+		borrowed.push(store);
+	}
+	return elementRef(array, indices);
+}
+
+/** An immediate store never borrows the element for the duration of a call. */
+export function elementRef<T>(array: T[], indices: number[]): Ref<T> {
 	const last = indices.length - 1;
 	const row = (): Record<number, T> => {
 		let target: unknown = array;

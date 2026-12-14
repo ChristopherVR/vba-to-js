@@ -60,6 +60,21 @@ export class ErrorFrame {
 		return kind === 'retry' ? this.failed : kind === 'next' ? this.after : label;
 	}
 
+	/** A GoSub overflow bypasses this procedure's handler. A caller can still trap it. */
+	returnStack() {
+		const addresses: string[] = [];
+		return {
+			push: (address: string): void => {
+				if (addresses.length >= session().limits.maxCallDepth) {
+					this.active = true;
+					throw new VbaRuntimeError(28);
+				}
+				addresses.push(address);
+			},
+			pop: (): string | undefined => addresses.pop(),
+		};
+	}
+
 	leave(): void {
 		if (this.active) session().err.clear();
 	}

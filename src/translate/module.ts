@@ -4,7 +4,14 @@
 // output keeps the members' order, their comments and the blank lines between them.
 import type { ModuleMember, Span } from 'vba-interpreter/lang';
 import type { BoundProcedure } from 'vba-interpreter/semantic';
-import { DEFAULT_GET, DEFAULT_LET, FRIEND_METADATA, NEW_ENUM, PRAGMA } from '../bridge/names';
+import {
+	DEFAULT_GET,
+	DEFAULT_LET,
+	FRIEND_METADATA,
+	INTERFACE_MEMBERS,
+	NEW_ENUM,
+	PRAGMA,
+} from '../bridge/names';
 import { str, type ClassMember, type Stmt } from '../ts/ast';
 import { commentStmt } from './body';
 import { at, type ModuleContext } from './context';
@@ -25,6 +32,7 @@ export class ModuleTranslator {
 	/** Class members, for a class module. */
 	private readonly members: ClassMember[] = [];
 	private readonly friendMembers: string[] = [];
+	private readonly interfaceMembers = new Set<string>();
 	private lastLine = 0;
 
 	constructor(private readonly ctx: ModuleContext) {
@@ -76,6 +84,15 @@ export class ModuleTranslator {
 	private dispatchMembers(): ClassMember[] {
 		const { defaultMember, newEnum } = this.ctx.module;
 		const fields: ClassMember[] = [];
+		if (this.interfaceMembers.size) {
+			fields.push({
+				kind: 'field',
+				name: INTERFACE_MEMBERS,
+				static: true,
+				readonly: true,
+				init: str([...this.interfaceMembers].join(',')),
+			});
+		}
 		for (const [name, group, access] of [
 			[DEFAULT_GET, defaultMember, 'get'],
 			[DEFAULT_LET, defaultMember, 'let'],
@@ -178,7 +195,9 @@ export class ModuleTranslator {
 				at: d.at,
 			} as ClassMember;
 		});
-		const isPublic = bp.isPublic || implementedBy(bp.module, bp.name) !== undefined;
+		const iface = implementedBy(bp.module, bp.name);
+		const isPublic = bp.isPublic || iface !== undefined;
+		if (iface && !bp.isPublic) this.interfaceMembers.add(form.name.toLowerCase());
 		if (!this.ctx.isClass) {
 			return [
 				...statics,

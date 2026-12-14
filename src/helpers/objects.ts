@@ -41,6 +41,24 @@ export function autoNew<T extends object>(create: () => T): Ref<T> {
 	return cell;
 }
 
+const defaultInstances = new WeakMap<object, WeakMap<object, Ref<object>>>();
+
+/** VB_PredeclaredId gives a class name a lazy default instance for the active session. */
+export function predeclared<T extends object>(ctor: new () => T): T {
+	const key = session();
+	let cells = defaultInstances.get(key);
+	if (!cells) {
+		cells = new WeakMap();
+		defaultInstances.set(key, cells);
+	}
+	let cell = cells.get(ctor);
+	if (!cell) {
+		cell = autoNew(() => new ctor());
+		cells.set(ctor, cell);
+	}
+	return cell.value as T;
+}
+
 /** VBA's `Err` object. */
 export const Err = {
 	frame: (): ErrorFrame => new ErrorFrame(),

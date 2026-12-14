@@ -87,10 +87,19 @@ export class AssignTranslator {
 				? this.ctx.bound.binding(target)
 				: undefined;
 		// A property of the project: `obj.Name = v` or `let_Name(v)`.
-		if (b?.kind === 'procedure' && target.kind !== 'CallOrIndex') {
+		const group =
+			b?.kind === 'procedure'
+				? b.group
+				: b?.kind === 'member' && target.kind === 'MemberAccess'
+					? this.x.calls.interfaceGroup(target)
+					: undefined;
+		if (group && target.kind !== 'CallOrIndex') {
 			const object = target.kind === 'MemberAccess' ? this.x.calls.objectOf(target) : null;
-			const receiver = this.x.calls.receiver(b.group, b.receiver, object);
-			const proc = b.group.forAccess(s.assignment === 'Set' ? 'set' : 'let');
+			const receiver =
+				b?.kind === 'procedure'
+					? this.x.calls.receiver(group, b.receiver, object)
+					: object && call(this.x.helper('vbRequireObject'), [object]);
+			const proc = group.forAccess(s.assignment === 'Set' ? 'set' : 'let');
 			const param = proc?.params.at(-1)?.type ?? VARIANT;
 			// A Property Let taking a Variant receives the right side itself.
 			const value =
@@ -101,7 +110,7 @@ export class AssignTranslator {
 			return [
 				stmt(
 					this.x.calls.store(
-						b.group,
+						group,
 						access,
 						receiver,
 						[],

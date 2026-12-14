@@ -60,16 +60,19 @@ export class CallTranslator {
 		if (target === null) {
 			const name = this.standardName(proc, form.name);
 			const invoke = call(name, args);
-			return exportedVariant(proc)
-				? call(this.x.helper('variantCall'), [{ kind: 'arrow', params: [], body: invoke }])
-				: invoke;
+			return this.args.withRefs(
+				args,
+				exportedVariant(proc)
+					? call(this.x.helper('variantCall'), [{ kind: 'arrow', params: [], body: invoke }])
+					: invoke,
+			);
 		}
 		if (form.style === 'accessor') return this.objects.get(target, form.name, true);
 		const receiver =
 			access === 'call' && !(target.kind === 'id' && target.name === 'this')
 				? call(this.x.helper('vbRequireObject'), [target])
 				: target;
-		return this.objects.call(receiver, form.name, args, true);
+		return this.args.withRefs(args, this.objects.call(receiver, form.name, args, true));
 	}
 
 	/** A standard module's procedure, imported when it is another module's. */
@@ -134,6 +137,9 @@ export class CallTranslator {
 				return this.libraries.value(b.entry.name, e);
 			case 'member': {
 				if (!object) return this.x.notValue(e, NO_OBJECT);
+				const group = this.interfaceGroup(e);
+				if (group?.forAccess('get'))
+					return this.invoke(group, 'get', call(this.x.helper('vbRequireObject'), [object]), []);
 				const name = this.ctx.facts.memberName(b.name);
 				const receiver = e.object ?? this.ctx.bound.withBlock(e)?.statement.object;
 				const type = receiver && this.x.typeOf(receiver);
@@ -150,6 +156,17 @@ export class CallTranslator {
 			default:
 				return this.x.bound(b, e);
 		}
+	}
+
+	/** The binder leaves interface calls dynamic. Their typed receiver selects the interface. */
+	interfaceGroup(e: MemberAccess): PropertyGroup | undefined {
+		const receiver = e.object ?? this.ctx.bound.withBlock(e)?.statement.object;
+		const type = receiver && this.x.typeOf(receiver);
+		if (type?.kind !== 'object' || !type.classModule) return undefined;
+		const iface = this.ctx.bound.module(type.classModule);
+		if (!iface || !this.ctx.bound.modules.some((m) => m.implements.includes(iface)))
+			return undefined;
+		return iface.groups.get(e.member.name.toLowerCase());
 	}
 
 	/** The object of a member access: the expression, or the With block's subject. */
@@ -179,6 +196,8 @@ export class CallTranslator {
 				const proc = inv.group.forAccess('get') as BoundProcedure;
 				if (inv.indexResult) {
 					const result = this.invoke(inv.group, 'get', target, []);
+					if (proc.returnType?.kind === 'object' || proc.returnType?.kind === 'variant')
+						return call(this.x.helper('vbIndex'), [result, ...this.args.late(e.args)]);
 					return this.index(result, e.args);
 				}
 				return this.invoke(inv.group, 'get', target, this.args.forSite(inv.site, proc, e.args));
@@ -245,6 +264,12 @@ export class CallTranslator {
 	): Expr {
 		const canonical = this.ctx.facts.memberName(name);
 		if (this.fromHost(callee)) return this.objects.call(object, canonical, this.args.host(args));
+		const group = callee.kind === 'MemberAccess' && this.interfaceGroup(callee);
+		const access = statement ? 'call' : 'get';
+		if (group && group.forAccess(access) && args.every((arg) => !arg.name)) {
+			const receiver = statement ? object : call(this.x.helper('vbRequireObject'), [object]);
+			return this.invoke(group, access, receiver, this.args.written(args));
+		}
 		return call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [
 			object,
 			str(canonical),

@@ -20,3 +20,21 @@ it('bounds repeated retries and never swallows a host abort', () => {
 		configureHelpers();
 	}
 });
+
+it('limits the pending GoSub addresses in each procedure independently', () => {
+	try {
+		configureHelpers({ limits: { ...session().limits, maxCallDepth: 2 } });
+		const frame = Err.frame();
+		const stack = frame.returnStack();
+		frame.onError('goto', 'localHandler');
+		stack.push('one');
+		stack.push('two');
+		expect(stack.pop()).toBe('two');
+		stack.push('three');
+		expect(() => stack.push('four')).toThrow(new VbaRuntimeError(28));
+		expect(stack.pop()).toBe('three');
+		expect(stack.pop()).toBe('one');
+	} finally {
+		configureHelpers();
+	}
+});

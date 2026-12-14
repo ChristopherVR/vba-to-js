@@ -4,6 +4,10 @@
 // `obj = v` through a default member, and `For Each` over anything enumerable.
 import {
 	VbaRuntimeError,
+	VT,
+	add,
+	letAs,
+	vInt,
 	given,
 	letDefault,
 	midAssign,
@@ -20,7 +24,7 @@ import { dispatchName, find, read } from './lookup';
 import { Collection } from './objects';
 import { NamedArgument, runtimeObject, splitArguments } from './runtime-object';
 import { session } from './session';
-import { ref, refItem, type Ref } from './types';
+import { elementRef, ref, refItem, type Ref } from './types';
 import { codec, fromValue, fromVariant, toValue, type Variant } from './values';
 
 const midSetter =
@@ -87,7 +91,7 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 
 /** Stores an already evaluated Let value in a statically bound array. */
 export function vbStoreArray(value: unknown, target: unknown[], ...indices: number[]): void {
-	refItem(target, ...indices).value = value;
+	elementRef(target, indices).value = value;
 }
 
 /** A statically bound VBA member still requires an assigned object receiver. */
@@ -164,9 +168,18 @@ export function vbStoreIndex(
 	const bridge = runtimeObject(target);
 	if (bridge) return bridge.store(access, name, args, value);
 	if (target === null) throw new VbaRuntimeError(91);
+	if (
+		target instanceof Collection &&
+		(!name || name.toLowerCase() === 'item') &&
+		access === 'let'
+	) {
+		// Item is read-only. Let can still assign through the retrieved object's default member.
+		if (args.length !== 1) throw new VbaRuntimeError(450);
+		return vbLetDefault(target.Item(args[0]), value);
+	}
 	const array = name === '' ? target : vbMember(target, name);
 	if (arrayStore(array)) {
-		refItem(array, ...indexTuple(args)).value = value;
+		elementRef(array, indexTuple(args)).value = value;
 		return;
 	}
 	notSupported('Assignment through an indexed property');
@@ -240,8 +253,20 @@ export function onBranch(value: Variant): number {
 }
 
 /** `Return` after `GoSub`: the place to continue at; error 3 when no GoSub is pending. */
-export function popReturn(stack: string[]): string {
+export function popReturn(stack: Pick<string[], 'pop'>): string {
 	const to = stack.pop();
 	if (to === undefined) throw new VbaRuntimeError(3);
 	return to;
+}
+
+/** Next adds the frozen Step to the value currently in the loop variable. */
+export function nextCounter(
+	counter: Variant,
+	type: 'Byte' | 'Integer' | 'Long' | 'Variant',
+	step?: Variant,
+): Variant {
+	const s = session();
+	const delta = arguments.length === 2 ? vInt(1) : toValue(step);
+	const next = add(toValue(counter), delta, type !== 'Variant', s);
+	return type === 'Variant' ? fromVariant(next) : fromValue(letAs(VT[type], next, s));
 }

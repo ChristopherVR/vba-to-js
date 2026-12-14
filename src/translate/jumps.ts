@@ -234,7 +234,8 @@ export class JumpTranslator {
 	private readonly resumeNext = (s: Statement, out: Stmt[]): Stmt[] => {
 		if (
 			out.length === 0 ||
-			(!WRAPPED.has(s.kind) && !(s.kind === 'SelectCase' && this.recovery.length === 0))
+			(!WRAPPED.has(s.kind) &&
+				!((s.kind === 'SelectCase' || s.kind === 'For') && this.recovery.length === 0))
 		)
 			return out;
 		const capture: Stmt = {

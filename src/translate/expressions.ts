@@ -199,10 +199,12 @@ export class ExpressionTranslator {
 				return this.helper(b.entry.name === 'VBA' ? 'Err' : b.entry.name);
 			case 'module':
 				return this.ctx.imports.namespace(b.module.name);
-			case 'class':
-				return this.ctx.isOther(b.module.name)
+			case 'class': {
+				const ctor = this.ctx.isOther(b.module.name)
 					? this.ctx.imports.fromModule(b.module.name, b.module.name)
 					: id(b.module.name);
+				return b.module.predeclared ? call(this.helper('predeclared'), [ctor]) : ctor;
+			}
 			case 'hostGlobal':
 				return this.calls.objects.get(this.ctx.imports.hostObject(), b.name);
 			case 'documentObject':

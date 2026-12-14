@@ -3,7 +3,7 @@
 // by shape, not by identity, so an object made in another realm (an iframe, a worker's structured
 // clone, a `vm` context) stops at its own realm's prototypes too.
 import { noMember } from 'vba-interpreter/runtime';
-import { isUnsafeMember } from '../bridge/names';
+import { INTERFACE_MEMBERS, isUnsafeMember } from '../bridge/names';
 
 const protoOf = (o: object): object | null => Object.getPrototypeOf(o) as object | null;
 const own = Object.getOwnPropertyDescriptor;
@@ -73,10 +73,13 @@ function isUserMember(target: object, holder: object, key: string): boolean {
  * `Constructor` property beside its `constructor` link). Returns the property key, or undefined.
  */
 export function find(target: object, names: readonly string[]): string | undefined {
+	// Private interface implementations are callable only through the declared interface.
+	const hidden = dispatchName(target, INTERFACE_MEMBERS)?.split(',');
 	for (let o: object | null = target; o && !isBuiltinPrototype(target, o); o = protoOf(o)) {
 		const keys = Object.getOwnPropertyNames(o);
 		for (const name of names) {
 			const lower = name.toLowerCase();
+			if (hidden?.includes(lower)) continue;
 			const candidates = keys
 				.filter((k) => k.toLowerCase() === lower)
 				.sort((a, b) => Number(b === name) - Number(a === name));

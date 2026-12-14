@@ -123,4 +123,49 @@ End Sub
 			['91', '450', '450', '0'],
 		);
 	});
+
+	it('retains the final Variant subtype and traps the overflowing Next before storing', async () => {
+		await check(
+			`Sub Main()
+    Dim v As Variant, b As Byte, i As Integer, n As Long
+    For v = 1 To 2.5 Step 0.5
+    Next
+    Debug.Print TypeName(v) & " " & v
+    On Error Resume Next
+    For b = 250 To 254 Step 2
+    Next
+    Debug.Print CStr(Err.Number) & " " & b
+    Err.Clear
+    For i = -32767 To -32768 Step -1
+    Next
+    Debug.Print CStr(Err.Number) & " " & i
+    Err.Clear
+    For n = 2147483647 To 2147483647
+    Next
+    Debug.Print CStr(Err.Number) & " " & n
+End Sub
+`,
+			['Double 3', '6 254', '6 -32768', '6 2147483647'],
+		);
+	});
+
+	it('propagates a recursive GoSub overflow past the exhausted procedure to its caller', async () => {
+		await check(
+			`Sub Recurse()
+    On Error GoTo localHandler
+again:
+    GoSub again
+    Exit Sub
+localHandler:
+    Debug.Print "unreachable"
+End Sub
+Sub Main()
+    On Error Resume Next
+    Recurse
+    Debug.Print CStr(Err.Number)
+End Sub
+`,
+			['28'],
+		);
+	});
 });

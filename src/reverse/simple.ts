@@ -5,6 +5,7 @@
 import type * as B from '@babel/types';
 import { vbaIdentifier, vbaMember } from '../bridge/names';
 import { fileText } from './files';
+import { variantInvocation } from './function-shape';
 import { returnedValue } from './procedure-spec';
 import type { StatementWriter } from './statements';
 import { PREC, wrap } from './syntax';
@@ -103,6 +104,12 @@ export class SimpleWriter {
 		const args = e.arguments as B.Expression[];
 		const helper = this.x.calls.helperName(callee);
 		switch (helper) {
+			case 'withArrayRefs':
+			case 'variantCall': {
+				const invoke = variantInvocation(e);
+				if (invoke) return this.text(invoke, e);
+				break;
+			}
 			case 'ReDim':
 			case 'ReDimPreserve':
 			case 'ReDimPreserveVariant':

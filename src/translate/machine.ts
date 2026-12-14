@@ -123,13 +123,20 @@ export class StateMachine {
 		const decls: Stmt[] = [
 			{ kind: 'var', keyword: 'let', name: this.n.state, type: 'string', init: str(first) },
 		];
+		const frame = () => call(member(this.x.helper('Err'), 'frame'));
+		if (this.handlers)
+			decls.push({
+				kind: 'var',
+				keyword: 'const',
+				name: this.n.frame,
+				init: frame(),
+			});
 		if (this.gosubs)
 			decls.push({
 				kind: 'var',
 				keyword: 'const',
 				name: this.n.returns,
-				type: 'string[]',
-				init: { kind: 'array', items: [] },
+				init: call(member(this.errorFrame ?? frame(), 'returnStack')),
 			});
 		const machine: Stmt[] = [
 			{ kind: 'switch', subject: id(this.n.state), cases },
@@ -138,12 +145,6 @@ export class StateMachine {
 		if (!this.handlers) {
 			return [...decls, { kind: 'labeled', label: MACHINE, body: { kind: 'for', body: machine } }];
 		}
-		decls.push({
-			kind: 'var',
-			keyword: 'const',
-			name: this.n.frame,
-			init: call(member(this.x.helper('Err'), 'frame')),
-		});
 		const loop: Stmt = {
 			kind: 'for',
 			body: [

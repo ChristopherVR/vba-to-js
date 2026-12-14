@@ -23,7 +23,16 @@ function trim(args: Expr[]): Expr[] {
 }
 
 export class ArgumentTranslator {
+	private readonly arrayRefs = new WeakSet<Expr>();
+
 	constructor(private readonly x: ExpressionTranslator) {}
+
+	/** Release borrowed elements on return and on failures during argument evaluation. */
+	withRefs(args: Expr[], invoke: Expr): Expr {
+		return args.some((arg) => this.arrayRefs.has(arg))
+			? call(this.x.helper('withArrayRefs'), [{ kind: 'arrow', params: [], body: invoke }])
+			: invoke;
+	}
 
 	/** The arguments as written (names dropped), for calls the binder cannot match. */
 	written(args: readonly Argument[], variants = false): Expr[] {
@@ -76,7 +85,11 @@ export class ArgumentTranslator {
 	private argument(arg: BoundArgument, param: ParamSymbol): Expr {
 		const e = arg.expression as Expression;
 		if (this.x.ctx.facts.refParams.has(param)) {
-			if (arg.passing === 'ref') return this.reference(e);
+			if (arg.passing === 'ref') {
+				const reference = this.reference(e);
+				if (e.kind === 'CallOrIndex') this.arrayRefs.add(reference);
+				return reference;
+			}
 			const expr = param.type.kind === 'variant' ? variantExpr(this.x, e) : this.x.expr(e);
 			const value = this.x.ctx.facts.indexedVariantRefs.has(param)
 				? this.copyVariantArray(e, param, expr)

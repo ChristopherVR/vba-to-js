@@ -9,6 +9,7 @@ import {
 	DEFAULT_GET,
 	DEFAULT_LET,
 	FRIEND_MARKER,
+	INTERFACE_MEMBERS,
 	NEW_ENUM,
 	PRAGMA,
 	vbaIdentifier,
@@ -32,7 +33,7 @@ function isDispatchMetadata(m: B.Node): boolean {
 		!!m.readonly &&
 		!m.computed &&
 		m.key.type === 'StringLiteral' &&
-		[DEFAULT_GET, DEFAULT_LET, NEW_ENUM].includes(m.key.value) &&
+		[DEFAULT_GET, DEFAULT_LET, NEW_ENUM, INTERFACE_MEMBERS].includes(m.key.value) &&
 		m.value?.type === 'StringLiteral'
 	);
 }

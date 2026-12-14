@@ -1,15 +1,8 @@
 {
-	"class_implements": "line 6: Excel \"interface member late bound on class 438\", translated \"24\"",
 	"class_init_terminate": "line 5: Excel \"  terminate a\", translated \"reassigning\"",
-	"class_predeclared": "run stops with 438: Object doesn't support this property or method",
-	"coll_remove_errors": "reported: An assignment through a default member with arguments is not supported",
 	"coll_terminate": "line 2: Excel \"  terminate c\", translated \"collection released\"",
 	"dict_terminate": "Class_Terminate does not run when a dictionary releases a value",
 	"dict_terminate_scope": "Class_Terminate does not run when a dictionary releases a value",
-	"flow_property_module": "line 3: Excel \"after Set 1 z\", translated \"after Set 1 Empty\"",
-	"rv_byref_element_redim": "line 1: Excel \" redim failed 10 This array is fixed or temporarily locked\", translated \" grew, ubound 10\"",
-	"rv_class_member_binding": "run stops with -1: TypeError: undefined is not an object (evaluating 'o.V[L(\"index\")] = L(\"rhs\")')",
-	"rv_gosub_depth": "line 1: Excel null, translated \"no limit up to 2000001\"",
-	"rv_with_exit": "line 6: Excel \"  terminate exit sub\", translated \"after ExitSubInWith\"",
-	"stmt_for_next": "line 9: Excel \"Double:3\", translated \"Long:3\""
+	"rv_class_member_binding": "late-bound Friend dispatch, indexed Property Let and field ByRef handling differ",
+	"rv_with_exit": "line 6: Excel \"  terminate exit sub\", translated \"after ExitSubInWith\""
 }

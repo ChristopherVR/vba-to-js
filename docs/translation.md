@@ -139,6 +139,10 @@ value before its subscripts. A Variant-held array keeps its subscript-first orde
 Reading an array through a Variant requires one subscript per dimension in a single index
 list. A nested array element can then be indexed with a separate list, as in `v(i)(j)`.
 
+For byte-string operations such as `ChrB` and `MidB`, the helpers retain an odd final
+byte in a wrapper. Projects using those functions use VBA concatenation and comparison
+helpers so a JavaScript template or equality check cannot discard that byte.
+
 ## Procedures and classes
 
 - `Sub` and `Function` are functions with typed parameters; `Public` members are exported.
@@ -150,15 +154,19 @@ list. A nested array element can then be indexed with a separate list, as in `v(
   the whole variable is never reassigned, so round-tripping still updates the original array.
   A single element of a Variant-held VBA array can also be passed ByRef; a late-bound
   object default member still passes its value in a temporary.
+  Calls passing an array element as a writable reference lock its array until the call
+  returns or raises an error. Resizing a locked array raises error 10.
   An explicitly parenthesized ByRef argument uses a temporary copy and keeps its parentheses
   when translated back to VBA.
   A function's result is `result` (returned at the end), or a direct `return` when the body
   allows it.
 - A class module is a class: fields, `Property Get/Let/Set` as `get`/`set` accessors (methods
   `get_X`, `let_X`, `set_X` when they take arguments), `Class_Initialize` as the constructor.
-  `Class_Terminate` is kept as a method `Class_Terminate()` that nothing calls: JavaScript has no
-  deterministic destruction, and a diagnostic says so. `Implements IShape` becomes
-  `implements IShape`, and `IShape_Area` the member `Area`. Events are `VbEvent` fields (`Changed.raise(v)`);
+  Procedures can call `Class_Terminate` for objects confined to local storage.
+  A class with `VB_PredeclaredId` has a lazy default instance per session.
+  `Implements IShape` becomes `implements IShape`. A receiver typed as `IShape`
+  can use `Area` without exposing that member to late-bound callers on the class.
+  Events are `VbEvent` fields (`Changed.raise(v)`).
   `WithEvents` fields are hooked with `hookEvents`.
 - A class member with `VB_UserMemId = -4` provides the enumerator for `For Each`.
   For example, a class can return a Collection's `[_NewEnum]` for each new loop.
@@ -210,7 +218,9 @@ The numeric Variant and object lifetime limitations below also apply to dictiona
   `Erl` records the handling procedure's most recent numbered line at the fault.
   Resuming clears `Err` and `Erl`. An error inside an active handler propagates to its caller
   until a resume or `On Error GoTo -1` releases that handler. Error transfers in the switch
-  loop are bounded by the session's `maxIterations`.
+  loop are bounded by the session's `maxIterations`. The switch loop limits nested
+  `GoSub` calls to `maxCallDepth` and raises error 28 on overflow. Structured
+  subroutines still use the JavaScript call stack.
 - The switch loop tracks top-level statements. A retry inside a nested block can therefore
   restart the block. Jumps into blocks and unstructured nested `GoSub` targets still receive
   an `unstructured` diagnostic.
@@ -244,7 +254,8 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Object lifetimes**. Simple procedures release confined local objects when reassigned
   or on exit. Aliases, escaped objects and container-held references still lack full
   `Class_Terminate` behavior.
-- **Indexed default setters on user classes** and predeclared class instances (`VB_PredeclaredId`).
+- **Class binding**. Indexed default setters on user classes, overlapping interface
+  names and named or ByRef arguments through an interface still have gaps.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
 - **Record transfers**. Array and nested record transfers and record-range
   locking still require the compiler.
@@ -504,6 +515,6 @@ statement becomes `Err.Raise`, and a few control shapes come back as their equiv
 Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
-Excel in 241 of 254 cases, also 241 of 254 when numeric Variant subtypes are ignored.
+Excel in 248 of 254 cases, also 248 of 254 when numeric Variant subtypes are ignored.
 `src/translate/semantic-known.json` lists each remaining case with the reason. Both lists may only
 shrink.

@@ -36,6 +36,7 @@ const CONVERSION_RESULT = new Map(Object.entries(CONVERSION_OF_TYPE).map(([t, f]
 const COMPARISONS = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
 /** Helpers that stand for their first argument. */
 const TRANSPARENT = new Set([
+	'predeclared',
 	'copy',
 	'copyArray',
 	'isTrue',
@@ -197,10 +198,11 @@ export class CallWriter {
 		switch (name) {
 			case 'Erl':
 				return atom('Erl');
+			case 'withArrayRefs':
 			case 'variantCall': {
 				const invoke = variantInvocation(e);
 				if (invoke) return this.x.write(invoke);
-				return this.x.unsupported(e, 'variantCall needs a parameterless call wrapper');
+				return this.x.unsupported(e, `${name} needs a parameterless call wrapper`);
 			}
 			case 'caseRangeMatches':
 				if (args.length !== 2)
