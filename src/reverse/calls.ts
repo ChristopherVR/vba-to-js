@@ -131,6 +131,14 @@ export class CallWriter {
 			const prop = callee.property.name;
 			if (callee.object.type === 'Identifier') {
 				const library = this.helperName(callee.object);
+				if (
+					library === 'VbaFiles' &&
+					(prop === 'Len' || prop === 'LenB') &&
+					e.arguments.length === 2 &&
+					e.arguments[1]?.type === 'ArrayExpression'
+				) {
+					return this.applied(prop, e.arguments.slice(0, 1));
+				}
 				if (library === 'Err' && prop === 'resumeTest') {
 					const test = e.arguments[0];
 					if (

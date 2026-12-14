@@ -1,11 +1,33 @@
 // File statements share the same references, expression translators and
 // output list as other VBA statements. Carry declared field types separately.
 import type { Expression, Statement } from 'vba-interpreter/lang';
+import type { StaticType } from 'vba-interpreter/semantic';
 import { call, id, lit, member, str, exprStmt, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
 import { fixedWidth } from './types';
 import { variantExpr } from './numeric-variant';
+
+/** Field order and fixed widths come from the VBA declaration, not JS types. */
+export function recordLayout(type: StaticType): Expr | undefined {
+	if (type.kind !== 'udt') return;
+	const fields: Expr[] = [];
+	for (const field of type.udt.fields) {
+		const t = field.type;
+		if (t.kind !== 'scalar' && t.kind !== 'variant') return;
+		const width = fixedWidth(t);
+		if (t.kind === 'scalar' && t.fixedLength && width === undefined) return;
+		fields.push({
+			kind: 'array',
+			items: [
+				str(field.name),
+				str(t.kind === 'scalar' ? t.name : 'Variant'),
+				...(width === undefined ? [] : [lit(String(width))]),
+			],
+		});
+	}
+	return { kind: 'array', items: fields };
+}
 
 type Files = Extract<
 	Statement,
@@ -77,7 +99,8 @@ export function fileStatement(body: BodyTranslator, s: Files): Stmt[] {
 		case 'Get':
 		case 'Put': {
 			const type = x.typeOf(s.target);
-			if (type.kind !== 'scalar' && type.kind !== 'variant')
+			const layout = recordLayout(type);
+			if (!layout && type.kind !== 'scalar' && type.kind !== 'variant')
 				return body.untranslated(s, 'Record and array file transfers require a compiled program');
 			const width = fixedWidth(type);
 			if (type.kind === 'scalar' && type.fixedLength && width === undefined)
@@ -86,7 +109,7 @@ export function fileStatement(body: BodyTranslator, s: Files): Stmt[] {
 				operand(s.fileNumber),
 				s.recordNumber ? operand(s.recordNumber) : id('undefined'),
 				s.kind === 'Get' ? ref(s.target) : operand(s.target),
-				field(s.target),
+				layout ?? field(s.target),
 				...(width === undefined ? [] : [lit(String(width))]),
 			);
 		}

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { browserPlatform, MemoryFileSystem } from '../helpers/index';
+import { browserPlatform, MemoryFileSystem, VbaFiles } from '../helpers/index';
 import { reverseModules } from '../reverse/index';
 import { translateAndRun } from './test-support/run';
 
@@ -24,6 +24,42 @@ End Sub`,
 it('requires an explicit memory file system', async () => {
 	const result = await translateAndRun(sample, 'Reports', 'Main');
 	expect(result.error).toMatchObject({ number: 445 });
+});
+
+it('measures and transfers scalar fields in VBA declaration order', async () => {
+	const platform = browserPlatform({ files: new MemoryFileSystem() });
+	const source = `Private Type Reading
+    Id As Integer
+    Code As String * 4
+    Amount As Double
+End Type
+Sub Main()
+    Dim r As Reading, t As Reading
+    Open "samples.dat" For Random As #2 Len = Len(r)
+    r.Id = 17
+    r.Code = "XYZ"
+    r.Amount = 2.5
+    Put #2, 2, r
+    Get #2, 2, t
+    Debug.Print Len(t) & ":" & t.Id & ":" & t.Code & ":" & t.Amount
+    Close #2
+End Sub`;
+	const result = await translateAndRun(
+		[{ name: 'Samples', kind: 'standard', source }],
+		'Samples',
+		'Main',
+		{},
+		{ platform },
+	);
+	expect(result.error).toBeNull();
+	expect(result.printed).toEqual(['14:17:XYZ :2.5']);
+	const back = reverseModules(
+		result.result.modules.map((m) => ({ fileName: m.fileName, source: m.code })),
+	);
+	expect(back.diagnostics).toEqual([]);
+	expect(back.modules[0]?.code).toContain('Len = Len(r)');
+	expect(back.modules[0]?.code).toContain('Get #2, 2, t');
+	expect(() => VbaFiles.Len({ Code: 'abc' }, [['Code', 'String', 10000000]])).toThrow();
 });
 
 it('round trips edited operands and a trailing separator, including a target named v', async () => {

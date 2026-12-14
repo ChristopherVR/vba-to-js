@@ -8,6 +8,7 @@ import { isHelper } from '../standalone/helpers';
 import { call, lit, member, str, type Expr } from '../ts/ast';
 import type { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
+import { recordLayout } from './files';
 
 // These procedures test, format or return the numeric subtype of their arguments.
 const VARIANT_ARGUMENTS = new Set([
@@ -66,6 +67,11 @@ export class LibraryCalls {
 		if (name === 'Erl') return this.value(name, node);
 		const target = node.kind === 'CallOrIndex' ? node.target : node.callee;
 		const operand = site.params[0]?.expression;
+		if (operand && (name === 'Len' || name === 'LenB')) {
+			const layout = recordLayout(this.x.typeOf(operand));
+			if (layout)
+				return call(member(this.x.helper('VbaFiles'), name), [this.x.expr(operand), layout]);
+		}
 		if (typedLength !== undefined && operand) {
 			// VBA only asks for the declared size. Keep the source operand for reverse translation
 			// without evaluating the variable or parameter.

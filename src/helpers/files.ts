@@ -2,6 +2,10 @@
 // their host grants the session an in-memory file system. No ambient paths.
 import {
 	VT,
+	defineUdt,
+	vUdt,
+	len,
+	lenB,
 	VbaRuntimeError,
 	fileOpen,
 	fileClose,
@@ -23,6 +27,7 @@ import {
 	type InputKind,
 } from 'vba-interpreter/runtime';
 import { MemoryFileSystem } from '../browser/index';
+import { validFixedStringWidth } from '../bridge/fixed-string';
 import type { VbaTypeName } from '../bridge/types';
 import { session } from './session';
 import { printParts } from './objects';
@@ -30,6 +35,7 @@ import type { Ref } from './types';
 import { toValue, fromValue, fromVariant, type Variant } from './values';
 
 type Field = Exclude<VbaTypeName, 'Object'>;
+type Layout = readonly (readonly [string, Field, number?])[];
 type Cell = readonly [Ref<Variant>, Field];
 
 function context() {
@@ -67,7 +73,36 @@ const shape = (type: Field, width?: number) => ({
 	...(width === undefined ? {} : { fixedLength: width }),
 });
 
+/** Reconstitute each scalar's declared type before asking the runtime for
+ * the file representation. Read only the declared record's own data fields. */
+function image(value: object, layout: Layout) {
+	const s = session();
+	if (layout.length > s.limits.maxArrayElements) throw new VbaRuntimeError(7);
+	let total = 0;
+	const fields = layout.map(([name, type, width]) => {
+		if (width !== undefined) {
+			if (type !== 'String' || !validFixedStringWidth(width)) throw new VbaRuntimeError(5);
+			total += width;
+			if (total > s.limits.maxStringLength) throw new VbaRuntimeError(14);
+		}
+		return { name, vt: vt(type), ...(width === undefined ? {} : { fixedLength: width }) };
+	});
+	const udt = defineUdt('Record', fields, s).create();
+	for (const [name, type] of layout) {
+		const field = Object.getOwnPropertyDescriptor(value, name);
+		if (!field || !('value' in field)) throw new VbaRuntimeError(13);
+		udt.set(name, record(field.value, type));
+	}
+	return vUdt(udt);
+}
+
 export const VbaFiles = {
+	Len(value: object, layout: Layout): number {
+		return toLng(len(image(value, layout), session()), session());
+	},
+	LenB(value: object, layout: Layout): number {
+		return toLng(lenB(image(value, layout), session()), session());
+	},
 	Open(
 		path: Variant,
 		mode: FileMode | null,
@@ -110,7 +145,19 @@ export const VbaFiles = {
 		);
 		targets.forEach(([ref, type], i) => store(ref, type, values[i]!));
 	},
-	Get(n: Variant, at: Variant, ref: Ref<Variant>, type: Field, width?: number) {
+	Get(n: Variant, at: Variant, ref: Ref<Variant>, type: Field | Layout, width?: number) {
+		if (typeof type !== 'string') {
+			const target = ref.value;
+			const value = fileGet(context(), number(n), position(at), image(target, type), {
+				variant: false,
+			});
+			if (value.vt !== VT.UserDefinedType) throw new VbaRuntimeError(13);
+			for (const [name, kind] of type) {
+				const field = value.v.get(name);
+				target[name] = kind === 'Variant' ? fromVariant(field) : fromValue(field);
+			}
+			return;
+		}
 		const value = fileGet(
 			context(),
 			number(n),
@@ -120,7 +167,9 @@ export const VbaFiles = {
 		);
 		store(ref, type, value);
 	},
-	Put(n: Variant, at: Variant, value: Variant, type: Field, width?: number) {
+	Put(n: Variant, at: Variant, value: Variant, type: Field | Layout, width?: number) {
+		if (typeof type !== 'string')
+			return filePut(context(), number(n), position(at), image(value, type), { variant: false });
 		filePut(context(), number(n), position(at), record(value, type), shape(type, width));
 	},
 	Seek(n: Variant, at: Variant) {

@@ -224,7 +224,9 @@ Each session owns a file table. Choose a separate file system for each independe
 File statements raise 445 without this grant.
 
 `VbaFiles` supports Open, Close, Print, Write, Input, Line Input, Seek, Width,
-Name, whole-file Lock and Unlock and scalar Get and Put. It uses the same runtime
+Name, whole-file Lock and Unlock and Get and Put on scalars or records of scalar fields.
+Record declarations supply the field order and widths used by Len, LenB, Get and Put.
+The helpers use the same runtime
 as the compiler for text formatting, record positions and binary encoding.
 The in-memory platform also supports synchronous `Scripting.FileSystemObject` calls.
 Async file systems require the compiled backend. Keep untrusted source in the
@@ -244,7 +246,7 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   `Class_Terminate` behavior.
 - **Indexed default setters on user classes** and predeclared class instances (`VB_PredeclaredId`).
 - **Integer overflow** in native arithmetic without `overflowChecks`.
-- **Record transfers**. Array and user-defined type transfers and record-range
+- **Record transfers**. Array and nested record transfers and record-range
   locking still require the compiler.
 
 Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that
@@ -502,6 +504,6 @@ statement becomes `Err.Raise`, and a few control shapes come back as their equiv
 Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
-Excel in 240 of 254 cases, also 240 of 254 when numeric Variant subtypes are ignored.
+Excel in 241 of 254 cases, also 241 of 254 when numeric Variant subtypes are ignored.
 `src/translate/semantic-known.json` lists each remaining case with the reason. Both lists may only
 shrink.
