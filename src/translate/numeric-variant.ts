@@ -43,6 +43,8 @@ function mode(x: ExpressionTranslator, ...operands: Expression[]): Expr {
 export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 	if (e.kind === 'Paren') return variantExpr(x, e.expression);
 	if (e.kind === 'Binary' && ARITHMETIC.has(e.operator)) {
+		if (x.ctx.facts.doubles.fold(e) !== undefined)
+			return call(x.helper('asNumericVariant'), [x.expr(e), str('Double')]);
 		return call(x.helper(VARIANT_OPERATORS[e.operator]!), [
 			variantExpr(x, e.left),
 			variantExpr(x, e.right),

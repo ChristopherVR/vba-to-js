@@ -1,15 +1,16 @@
 // The state lowering shares: program-wide identifiers for every symbol that lives outside a
 // procedure (module variables, procedures, classes, UDTs, constants) and the line table, and per
 // procedure the frame identifiers, the With temporaries, loop labels and the sync/async choice.
-import type {
-	BoundModule,
-	BoundProcedure,
-	BoundProgram,
-	ConstSymbol,
-	EnumMemberSymbol,
-	ParamSymbol,
-	UdtSymbol,
-	VariableSymbol,
+import {
+	DoubleConstants,
+	type BoundModule,
+	type BoundProcedure,
+	type BoundProgram,
+	type ConstSymbol,
+	type EnumMemberSymbol,
+	type ParamSymbol,
+	type UdtSymbol,
+	type VariableSymbol,
 } from 'vba-interpreter/semantic';
 import { internal } from '../ir/build';
 import type { JsId } from '../ir/nodes';
@@ -35,6 +36,7 @@ export interface LowerOptions {
 }
 
 export class ProgramContext {
+	readonly doubles = new DoubleConstants();
 	readonly names = new NameMangler();
 	readonly lines: LineEntry[] = [];
 	/** Module variables and Static locals of standard and document modules. */

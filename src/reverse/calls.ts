@@ -274,6 +274,23 @@ export class CallWriter {
 				return atom(`#${arg(0).text}`);
 			case 'refCopy':
 				return atom(`(${arg(0).text})`);
+			case 'foldedDouble': {
+				const numeric = (a: B.Expression | undefined) =>
+					a?.type === 'NumericLiteral' ||
+					(a?.type === 'UnaryExpression' &&
+						a.operator === '-' &&
+						a.argument.type === 'NumericLiteral');
+				if (
+					args.length !== 3 ||
+					(args[1]?.type !== 'NullLiteral' && !numeric(args[1])) ||
+					!numeric(args[2])
+				)
+					return this.x.unsupported(
+						e,
+						'foldedDouble needs a formula and literal rounding metadata',
+					);
+				return arg(0);
+			}
 			case 'numericLiteral': {
 				const [value, spelling] = args;
 				if (args.length !== 2 || spelling?.type !== 'StringLiteral')
@@ -388,6 +405,7 @@ export class CallWriter {
 			)
 				return typeNamed('Boolean');
 			if (helper === 'declaredLength') return typeNamed('Long');
+			if (helper === 'foldedDouble') return typeNamed('Double');
 			if (helper === 'replaceLocal' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
 			if (helper === 'asNumericVariant' || helper === 'variantCall' || helper === 'variantResult')
 				return typeNamed('Variant');

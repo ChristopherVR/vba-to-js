@@ -9,6 +9,7 @@
 import type { Expression, Statement } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import {
+	DoubleConstants,
 	forEachStatement,
 	type BoundModule,
 	type BoundProcedure,
@@ -32,6 +33,7 @@ function writesItself(p: ParamSymbol): boolean {
 }
 
 export class ProgramFacts {
+	readonly doubles = new DoubleConstants();
 	readonly terminators: boolean;
 	/** A binary string can cross procedure and module boundaries as a String. */
 	usesByteStrings = false;

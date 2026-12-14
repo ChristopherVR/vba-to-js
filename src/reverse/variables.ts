@@ -80,6 +80,10 @@ export function isConstant(e: B.Node, x: ExpressionWriter): boolean {
 		case 'CallExpression': {
 			// `vbMul(A, 4)`, `asLong(...)`, `dateLit(...)` of constants are constant expressions.
 			const helper = x.calls.helperName(e.callee);
+			if (helper === 'foldedDouble')
+				return e.arguments.every(
+					(arg, i) => (i === 1 && arg.type === 'NullLiteral') || isConstant(arg, x),
+				);
 			const pure =
 				helper &&
 				(helper in OPERATOR_OF_HELPER ||

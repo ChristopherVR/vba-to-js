@@ -89,7 +89,7 @@ export {
 	replaceLocal,
 } from './lifetime';
 export { dateLit } from './dates';
-export { numericLiteral } from './numbers';
+export { foldedDouble, numericLiteral } from './numbers';
 export { namedArg } from './runtime-object';
 export {
 	LSet,

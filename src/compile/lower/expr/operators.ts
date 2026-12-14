@@ -79,6 +79,9 @@ export class OperatorLowerer {
 	constructor(private readonly L: Lowering) {}
 
 	binary(e: BinaryExpression): Lowered {
+		// Keep VBA's intermediate precision up to the edge of a constant subtree.
+		const folded = this.L.ctx.program.doubles.fold(e);
+		if (folded !== undefined) return raw(lit(folded), 5, DOUBLE);
 		const a = this.L.expr(e.left);
 		const b = this.L.expr(e.right);
 		return this.fast(e, a, b) ?? this.generic(e, a, b);

@@ -64,6 +64,8 @@ export class OperatorTranslator {
 		if (e.operator === '&') return this.concat(e);
 		const l = this.x.value(e.left);
 		const r = this.x.value(e.right);
+		const folded = this.x.ctx.facts.doubles.fold(e);
+		if (folded !== undefined) return this.constant(e, l.expr, r.expr, folded);
 		const numbers = isNumber(l.cat) && isNumber(r.cat);
 		// A typed Date outside the representable year range raises error 6 before assignment.
 		if (
@@ -119,6 +121,26 @@ export class OperatorTranslator {
 			default:
 				return this.helperCall(e.operator, [l.expr, r.expr]);
 		}
+	}
+
+	/** Preserve the expression for reverse translation. Only mark operations where
+	 * rounding the two child results to JS numbers would change the answer. */
+	private constant(e: BinaryExpression, left: Expr, right: Expr, folded: number): Expr {
+		const operand = (part: Expression): number => {
+			while (part.kind === 'Paren') part = part.expression;
+			return part.kind === 'NumberLiteral' ? part.value : this.x.ctx.facts.doubles.fold(part)!;
+		};
+		const a = operand(e.left);
+		const b = operand(e.right);
+		const op = e.operator;
+		const native = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : a / b;
+		const expr = binary(op, left, right);
+		if (native === folded) return expr;
+		return call(this.x.helper('foldedDouble'), [
+			expr,
+			lit(Number.isFinite(native) ? String(native) : 'null'),
+			lit(String(folded)),
+		]);
 	}
 
 	/** A comparison of two typed values (`=`, `<>`, `<`, ...). */

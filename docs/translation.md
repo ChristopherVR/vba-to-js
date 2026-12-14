@@ -128,6 +128,11 @@ a native number to JavaScript callers. Known host calls also receive native numb
 Mixed String/number comparisons keep the binder's declared-operand rule: a typed operand
 can trigger VBA coercion (and error 13 for an invalid string), while two Variants retain
 VBA's type ordering. A statically known Single/Double pair compares at Single precision.
+
+For literal Double arithmetic, the compiler and translator use the interpreter's extended
+intermediate precision. A translated expression whose value differs from JavaScript uses
+`foldedDouble` to keep the original expression editable and recoverable on reverse translation.
+Storing intermediate results in Double variables still rounds each assignment separately.
 These rules also apply to `Select Case` comparisons. A `Case lower To upper` always evaluates both
 comparisons in order; later alternatives are still skipped once a case matches.
 
