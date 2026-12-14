@@ -73,9 +73,6 @@ export class ExpressionTranslator {
 		switch (v.cat) {
 			case 'boolean':
 				return v.expr;
-			case 'int':
-			case 'float':
-				return { kind: 'binary', op: '!==', left: v.expr, right: lit('0') };
 			default:
 				return call(this.helper('isTrue'), [v.expr]);
 		}

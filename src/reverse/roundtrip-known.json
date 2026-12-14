@@ -1,17 +1,11 @@
 {
 	"different": {
 		"args_named/Conformance": "named arguments (f(w:=3)) are translated to positional ones",
-		"flow_gosub_loops/Conformance": "a single-line If with GoSub comes back as a block, and the GoSub state machine moves Exit Function before the labels",
-		"macro_matrix/Conformance": "an explicit assignment of the default result before Exit Function is dropped (same behaviour)",
-		"scope_consts/Conformance": "a module-qualified name (Module1.x) comes back unqualified, which a shadowing local then captures",
-		"scope_modules/Conformance": "a module-qualified name (Module1.x) comes back unqualified, which a shadowing local then captures",
+		"scope_consts/Conformance": "public constants imported by name lose the explicit module qualifier",
+		"scope_modules/Conformance": "redundant module qualifiers are dropped on local and imported members",
 		"scope_shadowing/Conformance": "shadowing locals and parameters are renamed so the module value remains accessible; redundant module qualifiers may be omitted",
 		"stmt_continuation_comments/Conformance": "a type-declaration suffix (total&) comes back as an As clause",
 		"stmt_deftype/Conformance": "DefStr and other Def statements come back as explicit As clauses",
-		"stmt_if/Conformance": "a numeric If condition comes back as an explicit <> 0 test",
-		"stmt_on_goto/Conformance": "On x GoTo inside a state machine comes back as Select Case",
-		"stmt_select_case_eval/Conformance": "Select Case on an expression evaluated once comes back as an If chain on a temporary",
-		"stmt_select_case_types/Conformance": "a case ending in return comes back with Exit Function",
 		"stmt_static/Conformance": "a Static procedure comes back as a procedure with Static locals"
 	},
 	"behaviour": {}

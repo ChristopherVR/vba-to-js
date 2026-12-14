@@ -164,8 +164,10 @@ export class SelectWriter {
 			subject = d.init;
 			chain = list[i + 1];
 			taken = 2;
-			if (chain?.type !== 'IfStatement' || !this.branches(chain, d.id.name)) return 0;
-			return this.write(s, subject, chain, this.branches(chain, d.id.name) ?? [], tail) ? taken : 0;
+			if (chain?.type !== 'IfStatement') return 0;
+			const branches = this.branches(chain, d.id.name);
+			if (!branches) return 0;
+			return this.write(s, subject, chain, branches, tail && i + taken === list.length) ? taken : 0;
 		}
 		return 0;
 	}
@@ -198,7 +200,16 @@ export class SelectWriter {
 		tail: boolean,
 	): boolean {
 		this.st.lead(start);
-		this.w.line(`Select Case ${this.x.text(subject)}`);
+		// Preserve an explicit, parameterless function call. Its parentheses
+		// distinguish a selector evaluated once from the name of a variable.
+		const text = this.x.text(subject);
+		const call =
+			subject.type === 'CallExpression' &&
+			subject.arguments.length === 0 &&
+			subject.callee.type === 'Identifier' &&
+			this.x.ctx.info.functions.has(subject.callee.name.toLowerCase()) &&
+			!text.endsWith(')');
+		this.w.line(`Select Case ${text}${call ? '()' : ''}`);
 		this.st.ctx.comments.reached(end.loc?.start.line ?? 0);
 		for (const b of branches) {
 			this.st.nested(() => {

@@ -79,7 +79,9 @@ export class ProcedureWriter {
 			spec.prologue?.(st);
 			st.flush();
 			st.x.sub.lambdas.procedureStart(node, st);
-			st.list(body, nested.length === 0 && proc.handlers.length === 0);
+			// subroutines() writes one unconditional exit before the labels. A final
+			// return in the main body may therefore fall through to that exit.
+			st.list(body, proc.handlers.length === 0);
 			if (nested.length === 0) st.errors.writeHandlers();
 		});
 		if (nested.length > 0) this.subroutines(nested, proc, st);

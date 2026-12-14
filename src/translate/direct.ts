@@ -57,6 +57,10 @@ export class DirectReturns {
 		const visit = (list: readonly Statement[], tail: boolean): void => {
 			list.forEach((s, i) => {
 				const last = i === list.length - 1;
+				// A bare Exit Function returns the result so far. Keep the result
+				// variable to distinguish that from explicitly returning zero.
+				const previous = list[i - 1];
+				if (isExit(s) && (!previous || !assignsResult(bound, previous))) ok = false;
 				if (assignsResult(bound, s)) {
 					if ((last && tail) || isExit(list[i + 1])) returnable.add(s);
 					else ok = false;

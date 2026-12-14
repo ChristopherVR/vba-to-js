@@ -308,11 +308,6 @@ export class SimpleWriter {
 			this.st.line(s, exit);
 			return;
 		}
-		// `return 0` before the end: VBA's `Exit Function` with the result still at its initial value.
-		if (!tail && proc.resultVar === null && isDefault(arg, proc.resultType ?? VARIANT, this.x)) {
-			this.st.line(s, exit);
-			return;
-		}
 		const assign = this.resultStore(proc.name, arg);
 		if (tail) this.st.line(s, ...assign);
 		else this.st.line(s, ...assign, exit);

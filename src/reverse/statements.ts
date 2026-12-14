@@ -11,6 +11,7 @@ import type { VbaComment } from './comments';
 import type { ProcedureContext } from './context';
 import { ErrorWriter, isErrCall } from './errors';
 import { ExpressionWriter } from './expressions';
+import { onGoSub } from './gosub';
 import { LoopWriter } from './loops';
 import type { MachineWriter } from './machine';
 import { SelectWriter } from './select';
@@ -104,10 +105,7 @@ export class StatementWriter {
 
 	/** A block of statements; `tail` when the block ends the procedure. */
 	list(stmts: readonly B.Statement[], tail: boolean, endLine?: number): void {
-		for (let i = 0; i < stmts.length;) {
-			const last = i === stmts.length - 1;
-			i += this.statement(stmts, i, tail && last);
-		}
+		for (let i = 0; i < stmts.length;) i += this.statement(stmts, i, tail);
 		if (endLine !== undefined) this.close(endLine);
 	}
 
@@ -143,7 +141,7 @@ export class StatementWriter {
 	}
 
 	/** Writes `list[i]` (and what a pattern starting there takes); returns how many it took. */
-	statement(list: readonly B.Statement[], i: number, tail: boolean): number {
+	private statement(list: readonly B.Statement[], i: number, listTail: boolean): number {
 		const s = list[i] as B.Statement;
 		// `Err.Clear(); return;` in a handler is `Exit Sub` (leaving clears Err).
 		if (
@@ -158,8 +156,9 @@ export class StatementWriter {
 		const pattern =
 			(this.machine?.statement(list, i) ?? 0) ||
 			this.loops.boundsBefore(list, i) ||
-			this.select.selected(list, i, tail);
+			this.select.selected(list, i, listTail);
 		if (pattern > 0) return pattern;
+		const tail = listTail && i === list.length - 1;
 		switch (s.type) {
 			case 'VariableDeclaration':
 				if (this.errors.nextHandler(s)) return 1;
@@ -192,7 +191,7 @@ export class StatementWriter {
 				this.loops.loop(s, null);
 				return 1;
 			case 'SwitchStatement':
-				this.select.switchStatement(s, tail);
+				if (!onGoSub(this, s)) this.select.switchStatement(s, tail);
 				return 1;
 			case 'TryStatement':
 				this.errors.tryStatement(s, tail);

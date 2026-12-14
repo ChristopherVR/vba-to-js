@@ -535,18 +535,18 @@ VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
 | **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 68      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 258     |
-| **different**                                                                      | 13      |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 264     |
+| **different**                                                                      | 7       |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-The 13 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: some named
-arguments become positional, module-qualified names lose
-their qualifier, type-declaration suffixes and `Def` statements become `As` clauses, the `Error`
-statement becomes `Err.Raise`, and a few control shapes come back as their equivalents.
+The seven differences are listed in `src/reverse/roundtrip-known.json`. Some named arguments
+become positional. Module qualifiers can disappear, and local names can change to avoid
+shadowing. Type-declaration suffixes and `Def` statements become `As` clauses.
+A `Static` procedure comes back with `Static` locals.
 Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
