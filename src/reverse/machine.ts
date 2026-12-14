@@ -49,6 +49,19 @@ const isContinue = (s: B.Statement | undefined): boolean =>
 export class MachineWriter {
 	/** The states that are points after a GoSub, not labels of the procedure. */
 	private readonly synthetic = new Set<string>();
+	private frame: string | null = null;
+
+	private frameMethod(expr: B.Node): string | null {
+		if (expr.type !== 'CallExpression') return null;
+		const c = expr.callee;
+		return c.type === 'MemberExpression' &&
+			!c.computed &&
+			c.object.type === 'Identifier' &&
+			c.object.name === this.frame &&
+			c.property.type === 'Identifier'
+			? c.property.name
+			: null;
+	}
 	/** The name each machine variable has in this procedure, read from its declaration. */
 	private readonly names: Record<Role, string> = {
 		state: 'state',
@@ -66,6 +79,31 @@ export class MachineWriter {
 	/** Statements of the machine to skip or rewrite; returns how many it took (0: none). */
 	statement(list: readonly B.Statement[], i: number): number {
 		const s = list[i] as B.Statement;
+		if (s.type === 'VariableDeclaration' && s.declarations.length === 1) {
+			const d = s.declarations[0];
+			const c = d?.init?.type === 'CallExpression' && d.init.callee;
+			if (
+				c &&
+				c.type === 'MemberExpression' &&
+				!c.computed &&
+				c.object.type === 'Identifier' &&
+				this.st.x.calls.helperName(c.object) === 'Err' &&
+				c.property.type === 'Identifier' &&
+				c.property.name === 'frame' &&
+				d?.id.type === 'Identifier'
+			) {
+				this.frame = d.id.name;
+				return this.skip(s);
+			}
+		}
+		if (s.type === 'ExpressionStatement') {
+			const method = this.frameMethod(s.expression);
+			if (method === 'at' || method === 'line' || method === 'leave') return this.skip(s);
+			if (method === 'onError') {
+				this.st.line(s);
+				return 1;
+			}
+		}
 		// The machine's variables and the `if (handling) Err.Clear()` after it.
 		if (
 			s.type === 'VariableDeclaration' &&
@@ -109,7 +147,20 @@ export class MachineWriter {
 		const go = assigns(s, n.state);
 		if (go && isContinue(list[i + 1])) {
 			if (go.type === 'StringLiteral') this.jump(s, 'GoTo', go);
-			else this.st.line(s, 'Return');
+			else if (go.type === 'CallExpression' && this.frameMethod(go) === 'resume') {
+				const [action, label] = go.arguments;
+				if (
+					action?.type === 'StringLiteral' &&
+					action.value === 'label' &&
+					label?.type === 'StringLiteral'
+				)
+					this.jump(s, 'Resume', label);
+				else
+					this.st.line(
+						s,
+						action?.type === 'StringLiteral' && action.value === 'next' ? 'Resume Next' : 'Resume',
+					);
+			} else this.st.line(s, 'Return');
 			this.st.ctx.comments.reached(list[i + 1]?.loc?.end.line ?? 0);
 			return 2;
 		}
@@ -205,6 +256,7 @@ export class MachineWriter {
 			if (
 				c.test?.type === 'StringLiteral' &&
 				c.test.value !== 'start' &&
+				!(this.frame && /^@\d+$/.test(c.test.value)) &&
 				!this.synthetic.has(c.test.value)
 			) {
 				const label = this.label(c.test);

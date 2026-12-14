@@ -67,8 +67,22 @@ export class TsPrinter {
 				this.line(`${printExpr(s.expr)};`, s, at);
 				return;
 			case 'var': {
+				const head = `${exported(s)}${s.keyword} ${binding(s.name)}${typed(s.type)}`;
+				// A callback with a statement body (e.g. a Resume Next handler).
+				if (s.init?.kind === 'call' && s.init.args.length === 1) {
+					const fn = s.init.args[0];
+					if (fn?.kind === 'arrow' && Array.isArray(fn.body)) {
+						this.block(
+							`${head} = ${printExpr(s.init.callee)}((${printParams(fn.params)}) =>`,
+							fn.body,
+							at,
+							'});',
+						);
+						return;
+					}
+				}
 				const init = s.init ? ` = ${printExpr(s.init, 2)}` : '';
-				this.line(`${exported(s)}${s.keyword} ${binding(s.name)}${typed(s.type)}${init};`, s, at);
+				this.line(`${head}${init};`, s, at);
 				return;
 			}
 			case 'if':

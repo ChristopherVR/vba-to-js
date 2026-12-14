@@ -131,6 +131,15 @@ export class CallWriter {
 			const prop = callee.property.name;
 			if (callee.object.type === 'Identifier') {
 				const library = this.helperName(callee.object);
+				if (library === 'Err' && prop === 'resumeTest') {
+					const test = e.arguments[0];
+					if (
+						test?.type === 'ArrowFunctionExpression' &&
+						test.params.length === 0 &&
+						test.body.type !== 'BlockStatement'
+					)
+						return this.x.write(test.body);
+				}
 				if (library === 'Text' || library === 'VariantMath') return this.applied(prop, e.arguments);
 			}
 			const accessor = /^get_(.+)$/.exec(prop);
@@ -178,6 +187,8 @@ export class CallWriter {
 			return name === 'hookEvents' ? arg(2) : arg(0);
 		}
 		switch (name) {
+			case 'Erl':
+				return atom('Erl');
 			case 'variantCall': {
 				const invoke = variantInvocation(e);
 				if (invoke) return this.x.write(invoke);

@@ -11,6 +11,7 @@ import {
 	type PrintPart,
 	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
+import { ErrorFrame } from './errors';
 import type { Ref } from './types';
 import { session } from './session';
 import { fromVariant, toValue, type Variant } from './values';
@@ -39,6 +40,7 @@ export function autoNew<T extends object>(create: () => T): Ref<T> {
 
 /** VBA's `Err` object. */
 export const Err = {
+	frame: (): ErrorFrame => new ErrorFrame(),
 	get Number(): number {
 		return session().err.number;
 	},
@@ -90,8 +92,28 @@ export const Err = {
 	 * Records an error a `catch` block trapped, as an `On Error` handler does, and returns it. An
 	 * `End` or an abort is rethrown: no handler may trap it.
 	 */
-	capture(e: unknown): VbaRuntimeError {
-		return session().err.capture(e);
+	capture(e: unknown, recover?: () => void): VbaRuntimeError {
+		const err = session().err;
+		const failure = err.capture(e);
+		if (recover) {
+			recover();
+			err.clear();
+		}
+		return failure;
+	},
+	/** A handler that always finishes with Resume Next, also within a loop. */
+	nextHandler(recover: () => void): () => void {
+		session().err.clear();
+		return recover;
+	},
+	/** On Error Resume Next enters the body following a failed If or loop test. */
+	resumeTest(test: () => boolean, recover?: () => void): boolean {
+		try {
+			return test();
+		} catch (e) {
+			Err.capture(e, recover);
+			return true;
+		}
 	},
 };
 

@@ -162,6 +162,7 @@ export class StatementWriter {
 		if (pattern > 0) return pattern;
 		switch (s.type) {
 			case 'VariableDeclaration':
+				if (this.errors.nextHandler(s)) return 1;
 				this.declaration(s);
 				return 1;
 			case 'ExpressionStatement':

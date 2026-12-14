@@ -1,5 +1,5 @@
 // `Error(n)` (the message of an error number) and `Erl`, which the runtime leaves to executors.
-import { errorMessage } from 'vba-interpreter/runtime';
+import { errorMessage, VbaAbort, VbaRuntimeError } from 'vba-interpreter/runtime';
 import { session } from './session';
 
 /** `Error(n)`: the message of error `n`; without `n`, the current `Err.Description`. */
@@ -9,5 +9,61 @@ export const ErrorText = (n?: number): string =>
 /** `Error$(n)`. */
 export const Error$ = ErrorText;
 
-/** `Erl`: translated code has no line numbers, so it is always 0. */
-export const Erl = (): number => 0;
+/** State private to a single translated procedure invocation. Err itself is shared. */
+export class ErrorFrame {
+	private target = '';
+	private active = false;
+	private current = '';
+	private following = '';
+	private failed = '';
+	private after = '';
+	private lineNumber = 0;
+	private transfers = 0;
+	erl = 0;
+
+	/** Each On Error clears Err. Only GoTo -1 ends an active handler. */
+	onError(mode: 'disable' | 'clear' | 'resumeNext' | 'goto', label = ''): void {
+		if (mode === 'clear') this.active = false;
+		else this.target = mode === 'resumeNext' ? '@next' : label;
+		session().err.clear();
+	}
+
+	line(number: number): void {
+		this.lineNumber = number;
+	}
+
+	/** Remember both destinations before evaluating the statement, never its value. */
+	at(current: string, following: string): void {
+		this.current = current;
+		this.following = following;
+	}
+
+	trap(error: unknown): string {
+		if (!this.target || this.active) throw error;
+		const s = session();
+		s.err.capture(error);
+		if (++this.transfers > s.limits.maxIterations)
+			throw new VbaAbort('limit', 'VBA error handler iteration limit exceeded');
+		this.erl = this.lineNumber;
+		if (this.target === '@next') return this.following;
+		this.active = true;
+		this.failed = this.current;
+		this.after = this.following;
+		return this.target;
+	}
+
+	resume(kind: 'retry' | 'next' | 'label', label = ''): string {
+		if (!this.active) throw new VbaRuntimeError(20);
+		this.active = false;
+		this.erl = 0;
+		session().err.clear();
+		return kind === 'retry' ? this.failed : kind === 'next' ? this.after : label;
+	}
+
+	leave(): void {
+		if (this.active) session().err.clear();
+	}
+}
+
+/** The handling procedure's last trapped line, reset by Resume. */
+export const Erl = (frame?: ErrorFrame): number => frame?.erl ?? 0;

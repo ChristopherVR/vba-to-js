@@ -48,7 +48,7 @@ export class ControlTranslator {
 						: undefined;
 			return {
 				kind: 'if',
-				test: this.x.cond(branch.condition),
+				test: this.body.proc.jumps.condition(this.x.cond(branch.condition)),
 				then,
 				else: rest,
 				at: at(branch.span),
@@ -169,7 +169,8 @@ export class ControlTranslator {
 		const test = (): Expr => {
 			if (!c) return lit('true');
 			const t = this.x.cond(c.expression);
-			return c.mode === 'While' ? t : { kind: 'unary', op: '!', operand: t };
+			const test: Expr = c.mode === 'While' ? t : { kind: 'unary', op: '!', operand: t };
+			return c.position === 'post' ? test : this.body.proc.jumps.condition(test);
 		};
 		return this.loop('Do', () => {
 			const body = this.body.list(s.body, s.span.end.offset, s.span.start.line);
@@ -181,7 +182,7 @@ export class ControlTranslator {
 	whileLoop(s: WhileStatement): Stmt[] {
 		return this.loop('While', () => ({
 			kind: 'while',
-			test: this.x.cond(s.condition),
+			test: this.body.proc.jumps.condition(this.x.cond(s.condition)),
 			body: this.body.list(s.body, s.span.end.offset, s.span.start.line),
 			at: at(s.span),
 		}));

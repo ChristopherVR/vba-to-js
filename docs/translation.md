@@ -196,16 +196,21 @@ The numeric Variant and object lifetime limitations below also apply to dictiona
 
 ## Errors and jumps
 
-- `On Error GoTo Handler` with the usual layout (a handler after an `Exit`, optionally a cleanup
-  label it resumes to) becomes `try { ... } catch (e) { Err.capture(e); handler; Err.Clear(); }`.
-- `On Error Resume Next` wraps each following statement in its own `try`/`catch`.
-- `GoTo`, `GoSub`/`Return`, `On ... GoTo`, `Resume` and handlers that do not fit the `try` shape
-  become a readable state machine (`let state = 'start'; machine: for (;;) switch (state)`). That
-  is an exact translation, so it carries no diagnostic. A jump the state machine cannot express
-  (into a block, `GoSub` inside a block) and `Resume` or `Resume Next` that must return to the
-  statement that failed (the state machine does not track statements one by one) get an
-  `unstructured` error diagnostic, and the code raises error 445 there. Nothing is translated
-  silently wrong.
+- A conventional `On Error GoTo Handler` block becomes a `try`/`catch`. If the handler always
+  finishes with `Resume Next`, a local callback handles each fault and lets a loop continue
+  with the next statement of the same iteration.
+- Inline `On Error Resume Next` wraps individual statements, including file operations.
+  A failed `If` or pre-test loop condition enters its body. A failed `Select Case` subject
+  continues after the selection.
+- Other jumps use a labelled switch loop. An error frame records the failed statement and
+  its successor for `Resume` and `Resume Next`. A failed call resumes in its caller.
+  `Erl` records the handling procedure's most recent numbered line at the fault.
+  Resuming clears `Err` and `Erl`. An error inside an active handler propagates to its caller
+  until a resume or `On Error GoTo -1` releases that handler. Error transfers in the switch
+  loop are bounded by the session's `maxIterations`.
+- The switch loop tracks top-level statements. A retry inside a nested block can therefore
+  restart the block. Jumps into blocks and unstructured nested `GoSub` targets still receive
+  an `unstructured` diagnostic.
 
 ## What does not translate, and why
 
@@ -218,7 +223,6 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   Only decimal literal widths from 1 to 65,526 retain fixed-length storage.
 - **Object lifetimes**: `Class_Terminate` does not run when the last reference goes.
 - **Indexed default setters on user classes** and predeclared class instances (`VB_PredeclaredId`).
-- **`Resume` to the failing statement**, `Erl`, and `Resume Next` into a caller's statement.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
 - **File statements** (`Open`, `Print #`, `Input #`, `Get`, ...) need the program's file table
   and may wait on the file system, so they raise error 445; a compiled program runs them over a
@@ -477,10 +481,10 @@ equal to the type's initial value, and the position of `Dim` statements in a pro
 The 13 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: some named
 arguments become positional, module-qualified names lose
 their qualifier, type-declaration suffixes and `Def` statements become `As` clauses, the `Error`
-statement becomes `Err.Raise`, and a few control shapes come back as their equivalents. 42 cases carry a diagnostic (translator
+statement becomes `Err.Raise`, and a few control shapes come back as their equivalents. 31 cases carry a diagnostic (translator
 or reverse). Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
-Excel in 192 of 254 cases, also 192 of 254 when numeric Variant subtypes are ignored.
+Excel in 206 of 254 cases, also 206 of 254 when numeric Variant subtypes are ignored.
 `src/translate/semantic-known.json` lists each remaining case with the reason. Both lists may only
 shrink.

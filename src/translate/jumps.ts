@@ -3,7 +3,7 @@
 // between top-level labels use the state machine in `machine.ts`.
 import type { Statement } from 'vba-interpreter/lang';
 import { PRAGMA } from '../bridge/names';
-import { call, id, lit, member, type Stmt } from '../ts/ast';
+import { call, id, lit, member, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
 import { StateMachine } from './machine';
@@ -20,6 +20,17 @@ const WRAPPED = new Set([
 	'RSet',
 	'RaiseEvent',
 	'Print',
+	'Open',
+	'Close',
+	'Input',
+	'LineInput',
+	'Write',
+	'Get',
+	'Put',
+	'Seek',
+	'Lock',
+	'Unlock',
+	'Width',
 	'Error',
 ]);
 
@@ -33,6 +44,10 @@ export const pragma = (text: string, s?: { readonly span: Statement['span'] }): 
 export class JumpTranslator {
 	private machine: StateMachine | null = null;
 
+	get errorFrame() {
+		return this.machine?.errorFrame;
+	}
+
 	constructor(
 		private readonly body: BodyTranslator,
 		readonly shape: Shape,
@@ -43,6 +58,16 @@ export class JumpTranslator {
 	}
 
 	private error: string | undefined;
+	private recovery: Expr[] = [];
+
+	/** In a Resume Next region, a failed test continues at the first statement in its body. */
+	condition(test: Expr): Expr {
+		if (!this.body.wrap) return test;
+		return call(member(this.x.helper('Err'), 'resumeTest'), [
+			{ kind: 'arrow', params: [], body: test },
+			...this.recovery,
+		]);
+	}
 
 	/** The `catch` parameter: `e`, unless a VBA name of the procedure is written that way. */
 	private get errorName(): string {
@@ -62,7 +87,7 @@ export class JumpTranslator {
 			case 'subroutines':
 				return this.subroutines(statements, endOffset, this.shape);
 			case 'machine':
-				this.machine = new StateMachine(this.body, this.shape.handlers);
+				this.machine = new StateMachine(this.body, this.shape.handlers, this.shape.track);
 				return this.machine.layout(statements, endOffset);
 			case 'broken':
 				this.body.ctx.bag.error('unstructured', this.shape.reason, this.shape.span);
@@ -86,6 +111,37 @@ export class JumpTranslator {
 		const offsetOf = (i: number): number => (statements[i] as Statement).span.start.offset;
 		const out = this.body.list(statements.slice(0, k), offsetOf(k));
 		out.push(pragma(this.x.sourceText(onError).trim(), onError));
+		this.body.wrap = null;
+		if (shape.next) {
+			const name = this.body.proc.fresh('recover');
+			this.recovery = [id(name)];
+			this.body.wrap = this.resumeNext;
+			const protectedBody = this.body.list(
+				statements.slice(k + 1, h - 1),
+				offsetOf(h - 1),
+				onError.span.end.line,
+			);
+			this.body.wrap = null;
+			this.recovery = [];
+			const recovery = this.body.list(
+				statements.slice(h + 1, -1),
+				offsetOf(statements.length - 1),
+				label.span.end.line,
+			);
+			out.push(
+				{
+					kind: 'var',
+					keyword: 'const',
+					name,
+					init: call(member(this.x.helper('Err'), 'nextHandler'), [
+						{ kind: 'arrow', params: [], body: recovery },
+					]),
+					at: at(onError.span),
+				},
+				...protectedBody,
+			);
+			return out;
+		}
 		const region = this.body.list(
 			statements.slice(k + 1, regionEnd),
 			offsetOf(regionEnd),
@@ -171,10 +227,14 @@ export class JumpTranslator {
 
 	/** Wraps a statement in `try`/`catch` while `On Error Resume Next` is in effect. */
 	private readonly resumeNext = (s: Statement, out: Stmt[]): Stmt[] => {
-		if (!WRAPPED.has(s.kind) || out.length === 0) return out;
+		if (
+			out.length === 0 ||
+			(!WRAPPED.has(s.kind) && !(s.kind === 'SelectCase' && this.recovery.length === 0))
+		)
+			return out;
 		const capture: Stmt = {
 			kind: 'expr',
-			expr: call(member(this.x.helper('Err'), 'capture'), [id(this.errorName)]),
+			expr: call(member(this.x.helper('Err'), 'capture'), [id(this.errorName), ...this.recovery]),
 		};
 		return [{ kind: 'try', block: out, param: this.errorName, handler: [capture], at: at(s.span) }];
 	};
@@ -184,15 +244,13 @@ export class JumpTranslator {
 		const text = this.x.sourceText(s).trim();
 		if (s.kind === 'Label') return [pragma(`${s.label.name}${s.label.isLineNumber ? '' : ':'}`, s)];
 		if (s.kind === 'OnError') {
+			if (this.machine?.errorFrame) return this.machine.onError(s, text);
 			if (s.action === 'resumeNext') this.body.wrap = this.resumeNext;
 			if (s.action === 'disable') this.body.wrap = null;
-			const extra = this.machine?.onError(s) ?? [];
+
 			if (s.action === 'goto' && !this.machine)
 				return this.body.untranslated(s, 'On Error GoTo in this position cannot be structured');
-			return [
-				...extra,
-				{ ...this.errCall('Clear'), trailing: ` ${PRAGMA} ${text}`, at: at(s.span) } as Stmt,
-			];
+			return [{ ...this.errCall('Clear'), trailing: ` ${PRAGMA} ${text}`, at: at(s.span) } as Stmt];
 		}
 		if (this.machine) return this.machine.jump(s);
 		if (this.subroutineNames) {

@@ -14,9 +14,9 @@
 //     break;
 //   }
 import type { Statement } from 'vba-interpreter/lang';
+import { PRAGMA } from '../bridge/names';
 import {
 	assign,
-	binary,
 	call,
 	id,
 	lit,
@@ -35,8 +35,7 @@ const MACHINE = 'machine';
 interface MachineNames {
 	readonly state: string;
 	readonly returns: string;
-	readonly handler: string;
-	readonly handling: string;
+	readonly frame: string;
 	readonly error: string;
 }
 
@@ -50,13 +49,13 @@ export class StateMachine {
 	constructor(
 		private readonly body: BodyTranslator,
 		private readonly handlers: boolean,
+		private readonly track: boolean,
 	) {
 		const fresh = (base: string): string => body.proc.fresh(base);
 		this.n = {
 			state: fresh('state'),
 			returns: fresh('returns'),
-			handler: fresh('handler'),
-			handling: fresh('handling'),
+			frame: fresh('errorFrame'),
 			error: fresh('e'),
 		};
 	}
@@ -73,17 +72,27 @@ export class StateMachine {
 		return this.body.x;
 	}
 
-	private err(name: string, args: Expr[] = []): Stmt {
-		return { kind: 'expr', expr: call(member(this.x.helper('Err'), name), args) };
+	get errorFrame(): Expr | undefined {
+		return this.handlers ? id(this.n.frame) : undefined;
+	}
+
+	private frameCall(name: string, ...args: Expr[]): Expr {
+		return call(member(id(this.n.frame), name), args);
+	}
+
+	private frameStatement(name: string, ...args: Expr[]): Stmt {
+		return { kind: 'expr', expr: this.frameCall(name, ...args) };
 	}
 
 	layout(statements: readonly Statement[], endOffset: number): Stmt[] {
 		// Every local is declared before the loop: a jump may skip a case's declarations.
 		for (const sym of this.body.proc.procedure.locals) this.body.proc.hoisted.add(sym);
+		if (this.handlers) this.body.proc.exitPrefix = () => [this.frameStatement('leave')];
 		const segments: { name: string; from: number; at: Statement | undefined }[] = [];
 		let n = 0;
 		statements.forEach((s, i) => {
 			if (s.kind === 'Label') segments.push({ name: s.label.name, from: i + 1, at: s });
+			else if (this.track) segments.push({ name: '@' + i, from: i, at: s });
 			else if (i === 0) segments.push({ name: 'start', from: 0, at: s });
 			if (s.kind === 'GoSub' || (s.kind === 'OnGoTo' && s.gosub)) {
 				const name = `return${++n}`;
@@ -98,9 +107,16 @@ export class StateMachine {
 			const end =
 				to < statements.length ? (statements[to] as Statement).span.start.offset : endOffset;
 			const line = seg.at?.span.end.line ?? 0;
+			const body = this.body.list(statements.slice(seg.from, to), end, line);
+			if (this.handlers && seg.at?.kind === 'Label' && seg.at.label.isLineNumber) {
+				body.unshift(this.frameStatement('line', lit(String(Number(seg.name)))));
+			}
+			if (this.track && seg.name.startsWith('@') && body.length) {
+				body.unshift(this.frameStatement('at', str(seg.name), str(next?.name ?? '@end')));
+			}
 			return {
 				tests: [str(seg.name)],
-				body: this.body.list(statements.slice(seg.from, to), end, line),
+				body,
 			};
 		});
 		const first = segments[0]?.name ?? 'start';
@@ -122,44 +138,46 @@ export class StateMachine {
 		if (!this.handlers) {
 			return [...decls, { kind: 'labeled', label: MACHINE, body: { kind: 'for', body: machine } }];
 		}
-		decls.push(
-			{ kind: 'var', keyword: 'let', name: this.n.handler, type: 'string', init: str('') },
-			{ kind: 'var', keyword: 'let', name: this.n.handling, init: lit('false') },
-		);
-		this.body.proc.exitPrefix = () => [this.clearIfHandling()];
-		const trap: Stmt[] = [
-			{
-				kind: 'if',
-				test: binary('||', binary('===', id(this.n.handler), str('')), id(this.n.handling)),
-				then: [{ kind: 'throw', value: id(this.n.error) }],
-			},
-			this.err('capture', [id(this.n.error)]),
-			{ kind: 'expr', expr: assign(id(this.n.handling), lit('true')) },
-			{ kind: 'expr', expr: assign(id(this.n.state), id(this.n.handler)) },
-		];
+		decls.push({
+			kind: 'var',
+			keyword: 'const',
+			name: this.n.frame,
+			init: call(member(this.x.helper('Err'), 'frame')),
+		});
 		const loop: Stmt = {
 			kind: 'for',
-			body: [{ kind: 'try', block: machine, param: this.n.error, handler: trap }],
+			body: [
+				{
+					kind: 'try',
+					block: machine,
+					param: this.n.error,
+					handler: [
+						{
+							kind: 'expr',
+							expr: assign(id(this.n.state), this.frameCall('trap', id(this.n.error))),
+						},
+					],
+				},
+			],
 		};
-		return [...decls, { kind: 'labeled', label: MACHINE, body: loop }, this.clearIfHandling()];
+		return [
+			...decls,
+			{ kind: 'labeled', label: MACHINE, body: loop },
+			this.frameStatement('leave'),
+		];
 	}
 
-	/** Err is cleared when a procedure leaves while its handler runs. */
-	private clearIfHandling(): Stmt {
-		return { kind: 'if', test: id(this.n.handling), then: [this.err('Clear')] };
-	}
-
-	/** The state changes of an `On Error` statement. */
-	onError(s: Extract<Statement, { kind: 'OnError' }>): Stmt[] {
-		if (!this.handlers) return [];
-		switch (s.action) {
-			case 'goto':
-				return [{ kind: 'expr', expr: assign(id(this.n.handler), str(s.label?.name ?? '')) }];
-			case 'clear':
-				return [{ kind: 'expr', expr: assign(id(this.n.handling), lit('false')) }];
-			default:
-				return [{ kind: 'expr', expr: assign(id(this.n.handler), str('')) }];
-		}
+	/** The state changes of an On Error statement, with the original label spelling. */
+	onError(s: Extract<Statement, { kind: 'OnError' }>, text: string): Stmt[] {
+		const args = s.label ? [str(s.label.name)] : [];
+		return [
+			{
+				kind: 'expr',
+				expr: this.frameCall('onError', str(s.action), ...args),
+				trailing: ' ' + PRAGMA + ' ' + text,
+				at: at(s.span),
+			},
+		];
 	}
 
 	/** `GoTo`, `GoSub`, `Return`, `On x GoTo` and `Resume label`. */
@@ -172,18 +190,10 @@ export class StateMachine {
 				return located([this.push(s), ...this.go(str(s.label.name))], where);
 			case 'Return':
 				return located(this.go(call(this.x.helper('popReturn'), [id(this.n.returns)])), where);
-			case 'Resume':
-				if (s.action === 'label' && s.label) {
-					return located(
-						[
-							{ kind: 'expr', expr: assign(id(this.n.handling), lit('false')) },
-							this.err('Clear'),
-							...this.go(str(s.label.name)),
-						],
-						where,
-					);
-				}
-				break;
+			case 'Resume': {
+				const args = s.label ? [str(s.label.name)] : [];
+				return located(this.go(this.frameCall('resume', str(s.action), ...args)), where);
+			}
 			case 'OnGoTo': {
 				const cases: SwitchCase[] = s.labels.map((l, i) => ({
 					tests: [lit(String(i + 1))],

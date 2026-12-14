@@ -28,6 +28,38 @@ const LABEL = /^([A-Za-z][A-Za-z0-9_]*|\d+):?$/;
 export class ErrorWriter {
 	constructor(private readonly st: StatementWriter) {}
 
+	/** The local callback in a handler which always resumes after the failed statement. */
+	nextHandler(s: B.VariableDeclaration): boolean {
+		const init = s.declarations[0]?.init;
+		if (s.declarations.length !== 1 || init?.type !== 'CallExpression') return false;
+		const c = init.callee;
+		if (
+			c.type !== 'MemberExpression' ||
+			c.computed ||
+			c.object.type !== 'Identifier' ||
+			this.st.x.calls.helperName(c.object) !== 'Err' ||
+			c.property.type !== 'Identifier' ||
+			c.property.name !== 'nextHandler'
+		)
+			return false;
+		const fn = init.arguments[0];
+		if (
+			fn?.type !== 'ArrowFunctionExpression' ||
+			fn.body.type !== 'BlockStatement' ||
+			fn.params.length
+		)
+			return false;
+		this.st.lead(s);
+		const pragma = this.st.lastPragma;
+		const name = pragma && /^On Error GoTo ([A-Za-z][A-Za-z0-9_]*)$/i.exec(pragma.text)?.[1];
+		if (!name || !pragma || pragma.line < (s.loc?.start.line ?? 0) - 1) return false;
+		const end = s.loc?.end.line ?? 0;
+		this.pendingComments.set(name, this.st.ctx.comments.within(end));
+		this.st.ctx.comments.reached(end);
+		this.st.proc.handlers.push({ label: name, body: fn.body.body, resume: 'Next' });
+		return true;
+	}
+
 	tryStatement(s: B.TryStatement, tail: boolean): void {
 		// The comments before it first: an `On Error GoTo` pragma there names the handler.
 		this.st.lead(s);

@@ -5,8 +5,7 @@
 //   written as `try { ... } catch (e) { ... }` (and the cleanup statements after it).
 // - `machine`: other jumps between labels of the procedure's top level, written as a labelled
 //   `for (;;) switch (state)` loop, one case per label.
-// - `broken`: jumps the translator cannot structure (a label inside a block, `Resume Next` in a
-//   handler); each such jump is reported and raises error 445 when it runs.
+// - `broken`: a jump target inside a block; each such jump is reported and raises error 445 when it runs.
 import type { Span, Statement } from 'vba-interpreter/lang';
 import { forEachStatement, type BoundProcedure } from 'vba-interpreter/semantic';
 
@@ -20,13 +19,14 @@ export type Shape =
 			readonly handler: number;
 			/** Index of the label the handler resumes at (`Resume Cleanup`), or -1. */
 			readonly resume: number;
+			readonly next: boolean;
 	  }
 	| {
 			readonly kind: 'subroutines';
 			/** Each GoSub target: the index of its label and of the `Return` that ends it. */
 			readonly sections: readonly { readonly label: number; readonly end: number }[];
 	  }
-	| { readonly kind: 'machine'; readonly handlers: boolean }
+	| { readonly kind: 'machine'; readonly handlers: boolean; readonly track: boolean }
 	| { readonly kind: 'broken'; readonly reason: string; readonly span: Span };
 
 const JUMPS = new Set(['GoTo', 'GoSub', 'Return', 'OnGoTo', 'Resume']);
@@ -36,21 +36,25 @@ const labelKey = (name: string): string => name.toLowerCase();
 export function shapeOf(proc: BoundProcedure): Shape {
 	const body = proc.declaration.body;
 	const jumps: Statement[] = [];
+	let numbered = false;
+	let next = false;
 	const onErrors: Extract<Statement, { kind: 'OnError' }>[] = [];
 	forEachStatement(body, (s) => {
+		if (s.kind === 'Label' && s.label.isLineNumber) numbered = true;
+		if (s.kind === 'OnError' && s.action === 'resumeNext') next = true;
 		if (JUMPS.has(s.kind)) jumps.push(s);
 		if (s.kind === 'OnError' && s.action === 'goto') onErrors.push(s);
 	});
-	if (jumps.length === 0 && onErrors.length === 0) return { kind: 'plain' };
+	if (jumps.length === 0 && onErrors.length === 0 && !(numbered && next)) return { kind: 'plain' };
 	const topIndex = new Map<string, number>();
 	body.forEach((s, i) => {
 		if (s.kind === 'Label') topIndex.set(labelKey(s.label.name), i);
 	});
 	const handler = handlerShape(body, jumps, onErrors, topIndex);
-	if (handler) return handler;
+	if (handler && !numbered) return handler;
 	const subroutines = subroutineShape(body, jumps, onErrors, topIndex);
-	if (subroutines) return subroutines;
-	// A state machine needs every jump target at the top level and Resume only to a label.
+	if (subroutines && jumps.length > 0) return subroutines;
+	// A state machine needs every jump target at the top level.
 	for (const s of [...jumps, ...onErrors]) {
 		const targets = s.kind === 'OnGoTo' ? s.labels : 'label' in s && s.label ? [s.label] : [];
 		for (const t of targets) {
@@ -62,18 +66,13 @@ export function shapeOf(proc: BoundProcedure): Shape {
 				};
 			}
 		}
-		if (s.kind === 'Resume' && s.action !== 'label') {
-			return {
-				kind: 'broken',
-				reason: `Resume${s.action === 'next' ? ' Next' : ''} needs the statement that failed, which the translation does not track`,
-				span: s.span,
-			};
-		}
 		if ((s.kind === 'GoSub' || (s.kind === 'OnGoTo' && s.gosub)) && !body.includes(s)) {
 			return { kind: 'broken', reason: 'GoSub inside a block cannot be structured', span: s.span };
 		}
 	}
-	return { kind: 'machine', handlers: onErrors.length > 0 };
+	const resume = jumps.some((j) => j.kind === 'Resume');
+	const track = next || jumps.some((j) => j.kind === 'Resume' && j.action !== 'label');
+	return { kind: 'machine', handlers: onErrors.length > 0 || next || resume, track };
 }
 
 /**
@@ -148,7 +147,10 @@ function handlerShape(
 	const exit = body[h - 1];
 	if (exit?.kind !== 'Exit' || exit.target === 'Do' || exit.target === 'For') return null;
 	let resume = -1;
+	const last = body.at(-1);
+	const next = jumps.length === 1 && last?.kind === 'Resume' && last.action === 'next';
 	for (const j of jumps) {
+		if (next) break;
 		if (j.kind !== 'Resume' || j !== body.at(-1) || j.action !== 'label' || !j.label) return null;
 		const l = topIndex.get(labelKey(j.label.name));
 		if (l === undefined || l <= k || l >= h) return null;
@@ -158,9 +160,9 @@ function handlerShape(
 	for (let i = k + 1; i < body.length; i++) {
 		let other = false;
 		forEachStatement([body[i] as Statement], (s) => {
-			if (s.kind === 'OnError') other = true;
+			if (s.kind === 'OnError' || (next && i > h && s.kind === 'Exit')) other = true;
 		});
 		if (other) return null;
 	}
-	return { kind: 'handler', onError: k, handler: h, resume };
+	return { kind: 'handler', onError: k, handler: h, resume, next };
 }

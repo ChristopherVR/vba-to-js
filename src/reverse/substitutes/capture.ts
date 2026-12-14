@@ -190,6 +190,23 @@ class Analyser {
 		if (LOOPS.has(node.type)) return this.loop(node, scope, fnScope);
 		if (node.type === 'CallExpression') {
 			const callee = node.callee;
+			// A generated Resume Next callback executes in its procedure's local scope.
+			if (
+				callee.type === 'MemberExpression' &&
+				!callee.computed &&
+				callee.object.type === 'Identifier' &&
+				this.helpers.get(callee.object.name) === 'Err' &&
+				!scope.find(callee.object.name) &&
+				callee.property.type === 'Identifier' &&
+				(callee.property.name === 'resumeTest' || callee.property.name === 'nextHandler')
+			) {
+				const fn = node.arguments[0];
+				if (fn?.type === 'ArrowFunctionExpression' && fn.params.length === 0) {
+					this.inline(fn, scope, fnScope);
+					for (const arg of node.arguments.slice(1)) this.visit(arg, scope, fnScope);
+					return;
+				}
+			}
 			if (
 				callee.type === 'Identifier' &&
 				this.helpers.get(callee.name) === 'variantCall' &&

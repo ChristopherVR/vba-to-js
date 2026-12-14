@@ -7,13 +7,7 @@
 	"coll_terminate": "line 2: Excel \"  terminate c\", translated \"collection released\"",
 	"dict_terminate": "Class_Terminate does not run when a dictionary releases a value",
 	"dict_terminate_scope": "Class_Terminate does not run when a dictionary releases a value",
-	"err_class_handler": "reported: Resume Next needs the statement that failed, which the translation does not track",
-	"err_erl_nested": "reported: Resume Next needs the statement that failed, which the translation does not track",
-	"err_goto_resume": "reported: Resume needs the statement that failed, which the translation does not track",
-	"err_if_resume_next": "run stops with 11: Division by zero",
 	"err_numbers_catalog": "line 2: Excel \"6 -> 6 Overflow\", translated \"6 -> ok\"",
-	"err_resume_without_error": "reported: Resume Next needs the statement that failed, which the translation does not track",
-	"err_retry_loop": "reported: Resume needs the statement that failed, which the translation does not track",
 	"file_ansi": "file statements (Open, Print #, Input #, ...) are not translated; they raise 445 (run stops with 445: The VBA statement \"Open \"u.txt\" For Output As #1\" is not supported in this environment)",
 	"file_append": "file statements (Open, Print #, Input #, ...) are not translated; they raise 445 (run stops with 445: The VBA statement \"Open \"a.txt\" For Output As #1\" is not supported in this environment)",
 	"file_binary_eof": "file statements (Open, Print #, Input #, ...) are not translated; they raise 445 (run stops with 445: The VBA statement \"Open \"e.bin\" For Binary As #1\" is not supported in this environment)",
@@ -49,11 +43,8 @@
 	"op_integer_overflow": "line 1: Excel \"Integer + 1 6 32767\", translated \"Integer + 1 0 32768\"",
 	"rv_byref_element_redim": "line 1: Excel \" redim failed 10 This array is fixed or temporarily locked\", translated \" grew, ubound 10\"",
 	"rv_class_member_binding": "run stops with -1: TypeError: undefined is not an object (evaluating 'o.V[L(\"index\")] = L(\"rhs\")')",
-	"rv_err_in_handler_modes": "line 1: Excel \"1: 1002\", translated \" after second raise 1002\"",
-	"rv_err_resume_next_into_caller": "reported: Resume Next needs the statement that failed, which the translation does not track",
 	"rv_gosub_depth": "line 1: Excel null, translated \"no limit up to 2000001\"",
 	"rv_scope_exit_error": "line 2: Excel \"  terminate local of Fails\", translated \"handler 5\"",
 	"rv_with_exit": "line 6: Excel \"  terminate exit sub\", translated \"after ExitSubInWith\"",
-	"stmt_for_next": "line 9: Excel \"Double:3\", translated \"Long:3\"",
-	"stmt_line_numbers_erl": "line 2: Excel \"error 11 at erl 30\", translated \"error 11 at erl 0\""
+	"stmt_for_next": "line 9: Excel \"Double:3\", translated \"Long:3\""
 }

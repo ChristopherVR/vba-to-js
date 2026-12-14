@@ -46,7 +46,10 @@ export class LibraryCalls {
 
 	/** A library function used as a value, without arguments (`Now`, `Timer`). */
 	value(name: string, node: { readonly span: Span }): Expr {
-		return this.unavailable(name, node) ?? call(this.x.helper(libraryTsName(name)), []);
+		const frame = name === 'Erl' && this.x.proc?.jumps?.errorFrame;
+		return (
+			this.unavailable(name, node) ?? call(this.x.helper(libraryTsName(name)), frame ? [frame] : [])
+		);
 	}
 
 	/** A library call: the written arguments, or the matched ones when some are named. */
@@ -60,6 +63,7 @@ export class LibraryCalls {
 		const { name } = entry;
 		const missing = this.unavailable(name, node);
 		if (missing) return missing;
+		if (name === 'Erl') return this.value(name, node);
 		const target = node.kind === 'CallOrIndex' ? node.target : node.callee;
 		const operand = site.params[0]?.expression;
 		if (typedLength !== undefined && operand) {
