@@ -3,6 +3,7 @@
 // reports them, and the corpus's modules, mutated at random, translate or report, never crash.
 import { parse } from '@babel/parser';
 import { describe, expect, it } from 'vitest';
+import { reverseModules } from '../reverse/index';
 import { translateModules } from './program';
 import { corpusAvailable, loadRunner, type CorpusCase } from './test-support/corpus';
 
@@ -46,7 +47,7 @@ describe('names that have no value', () => {
 	});
 });
 
-describe('statements that stay untranslated', () => {
+describe('file statements', () => {
 	it.each([
 		'Seek #1, 3',
 		'Line Input #1, v',
@@ -56,7 +57,10 @@ describe('statements that stay untranslated', () => {
 		'Close #1',
 	])('%s keeps its whole text, last operand included', (line) => {
 		const code = one(line).modules[0]?.code ?? '';
-		expect(code).toContain(`notTranslated('${line}')`);
+		expect(code).toContain('VbaFiles.');
+		const reversed = reverseModules([{ fileName: 'M.ts', source: code }]);
+		expect(reversed.diagnostics).toEqual([]);
+		expect(reversed.modules[0]?.code).toContain(line);
 	});
 });
 

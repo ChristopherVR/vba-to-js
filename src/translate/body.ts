@@ -12,23 +12,7 @@ import { ControlTranslator } from './control';
 import type { ExpressionTranslator } from './expressions';
 import { MiscTranslator } from './misc';
 
-/**
- * Why file statements stay VBA: they work on the program's table of open files, and `Open` and
- * `Close` may wait on the file system, which synchronous translated code cannot.
- */
-const FILE_STATEMENT =
-	'is not translated: file statements need a file table and may wait on the file system, which ' +
-	'translated code cannot; it raises error 445. A compiled program (vba-to-js/compile) runs it ' +
-	'over a platform';
-
-/** How a diagnostic names a file statement kind. */
-const FILE_STATEMENT_NAMES: Readonly<Record<string, string>> = {
-	Input: 'Input #',
-	LineInput: 'Line Input #',
-	Print: 'Print #',
-	Width: 'Width #',
-	Write: 'Write #',
-};
+import { fileStatement } from './files';
 
 /** A comment as a TypeScript comment statement (`Rem` keeps its word). */
 export const commentStmt = (c: SourceComment): Stmt => ({
@@ -161,9 +145,7 @@ export class BodyTranslator {
 			case 'RaiseEvent':
 				return this.misc.raiseEvent(s);
 			case 'Print':
-				return s.channel === 'debug'
-					? this.misc.debugPrint(s)
-					: this.untranslated(s, `Print # ${FILE_STATEMENT}`);
+				return this.misc.debugPrint(s);
 			case 'VariableDeclaration':
 				return this.misc.declaration(s);
 			case 'ConstDeclaration':
@@ -197,7 +179,7 @@ export class BodyTranslator {
 			case 'InvalidStatement':
 				return this.untranslated(s, 'This statement could not be parsed');
 			default:
-				return this.untranslated(s, `${FILE_STATEMENT_NAMES[s.kind] ?? s.kind} ${FILE_STATEMENT}`);
+				return fileStatement(this, s);
 		}
 	}
 }

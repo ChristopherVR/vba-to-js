@@ -29,9 +29,12 @@ the dialogs (`MsgBox`, `InputBox`).
 
 Options: `hostImport` (default `./host.js`), `hostGlobals` (names read from the host object),
 `naming: 'camelCase'` (lower-cases procedures, variables and parameters; does not translate back
-to the same VBA), `overflowChecks` (stores of whole-number arithmetic go through `CLng`/`CInt`, so
-an overflow raises error 6), `sourceMap` (default true: a v3 map from the TypeScript to the VBA),
+to the same VBA), `overflowChecks` (check Byte, Integer and Long arithmetic, including
+intermediate values, for error 6), `sourceMap` (default true: a v3 map from the TypeScript to the VBA),
 `constants` (`#Const` values).
+
+By default, error-handling code checks typed addition, subtraction, multiplication
+and negation. Set `overflowChecks` explicitly to enable or disable these checks throughout.
 
 The CLI uses the standalone layout with `translate --out <dir>`. It does not silently add
 a package dependency when printing to stdout; use `--import-helpers` only if that dependency is
@@ -212,6 +215,21 @@ The numeric Variant and object lifetime limitations below also apply to dictiona
   restart the block. Jumps into blocks and unstructured nested `GoSub` targets still receive
   an `unstructured` diagnostic.
 
+## Working with files
+
+Translated procedures are synchronous. Grant them a fresh in-memory file system
+by calling `configureHelpers({ platform: browserPlatform({ files: new MemoryFileSystem() }) })`
+before the first call. Import all three names from the same helpers module.
+Each session owns a file table. Choose a separate file system for each independent job.
+File statements raise 445 without this grant.
+
+`VbaFiles` supports Open, Close, Print, Write, Input, Line Input, Seek, Width,
+Name, whole-file Lock and Unlock and scalar Get and Put. It uses the same runtime
+as the compiler for text formatting, record positions and binary encoding.
+The in-memory platform also supports synchronous `Scripting.FileSystemObject` calls.
+Async file systems require the compiled backend. Keep untrusted source in the
+sandboxed executor. A memory file system alone cannot isolate JavaScript.
+
 ## What does not translate, and why
 
 Each of these gets a diagnostic at its VBA span; the output raises error 445 where it cannot run.
@@ -221,14 +239,13 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   numeric values when reading exported Variant fields or arrays or calling late-bound members.
 - **Nonliteral string widths** such as `String * Width` still use plain strings.
   Only decimal literal widths from 1 to 65,526 retain fixed-length storage.
-- **Object lifetimes**: `Class_Terminate` does not run when the last reference goes.
+- **Object lifetimes**. Simple procedures release confined local objects when reassigned
+  or on exit. Aliases, escaped objects and container-held references still lack full
+  `Class_Terminate` behavior.
 - **Indexed default setters on user classes** and predeclared class instances (`VB_PredeclaredId`).
 - **Integer overflow** in native arithmetic without `overflowChecks`.
-- **File statements** (`Open`, `Print #`, `Input #`, `Get`, ...) need the program's file table
-  and may wait on the file system, so they raise error 445; a compiled program runs them over a
-  platform. The file functions (`Dir`, `Kill`, `FileLen`, ...) translate, over the platform given
-  to `configureHelpers`, which must answer synchronously (a `MemoryFileSystem`).
-- **`Scripting.FileSystemObject`** members are unavailable to translated code.
+- **Record transfers**. Array and user-defined type transfers and record-range
+  locking still require the compiler.
 
 Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that
 declares an `Enum` (TypeScript `enum` needs a transform): use `--experimental-transform-types`, a
@@ -481,10 +498,10 @@ equal to the type's initial value, and the position of `Dim` statements in a pro
 The 13 differences are listed with their reasons in `src/reverse/roundtrip-known.json`: some named
 arguments become positional, module-qualified names lose
 their qualifier, type-declaration suffixes and `Def` statements become `As` clauses, the `Error`
-statement becomes `Err.Raise`, and a few control shapes come back as their equivalents. 31 cases carry a diagnostic (translator
-or reverse). Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
+statement becomes `Err.Raise`, and a few control shapes come back as their equivalents.
+Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
-Excel in 206 of 254 cases, also 206 of 254 when numeric Variant subtypes are ignored.
+Excel in 240 of 254 cases, also 240 of 254 when numeric Variant subtypes are ignored.
 `src/translate/semantic-known.json` lists each remaining case with the reason. Both lists may only
 shrink.

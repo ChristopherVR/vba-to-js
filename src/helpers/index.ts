@@ -8,11 +8,12 @@
  * `configureHelpers` sets the regional settings, the Debug.Print sink, the dialogs and the
  * platform the file functions (`Dir`, `Kill`, `FileLen`, ...) work over, which must answer
  * synchronously: a `MemoryFileSystem` (exported here too, so standalone helpers need nothing
- * installed). File statements (`Open`, `Print #`, ...) are not translated.
+ * installed). File statements require this explicit in-memory platform.
  *
  * @module helpers
  */
 export { configureHelpers, session, type HelperOptions } from './session';
+export { VbaFiles } from './files';
 export * from './types';
 export type { VbaTypeName } from '../bridge/types';
 export {
@@ -77,6 +78,7 @@ export {
 } from './objects';
 export { Erl, Error$, ErrorText } from './errors';
 export { VbEvent, hookEvents } from './events';
+export { releaseLocals, replaceLocal } from './lifetime';
 export { dateLit } from './dates';
 export { numericLiteral } from './numbers';
 export { namedArg } from './runtime-object';

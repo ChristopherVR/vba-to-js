@@ -148,12 +148,13 @@ export class ArgumentTranslator {
 	private accessorRef(place: Expr): Expr {
 		if (place.kind === 'member')
 			return call(this.x.helper('refProp'), [place.object, str(place.name)]);
-		const v = id('v');
+		const name = place.kind === 'id' && place.name === 'v' ? 'value' : 'v';
+		const v = id(name);
 		return call(this.x.helper('refTo'), [
 			{ kind: 'arrow', params: [], body: place },
 			{
 				kind: 'arrow',
-				params: [{ name: 'v' }],
+				params: [{ name }],
 				body: { kind: 'assign', op: '=', target: place, value: v },
 			},
 		]);

@@ -12,6 +12,7 @@ import {
 	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
 import { ErrorFrame } from './errors';
+import { registerAutoNew } from './lifetime';
 import type { Ref } from './types';
 import { session } from './session';
 import { fromVariant, toValue, type Variant } from './values';
@@ -20,7 +21,7 @@ import { fromVariant, toValue, type Variant } from './values';
 export function autoNew<T extends object>(create: () => T): Ref<T> {
 	let current: T | null = null;
 	let creating = false;
-	return {
+	const cell = {
 		get value(): T {
 			if (current !== null) return current;
 			if (creating) throw new VbaRuntimeError(28);
@@ -36,6 +37,8 @@ export function autoNew<T extends object>(create: () => T): Ref<T> {
 			current = next;
 		},
 	};
+	registerAutoNew(cell, () => current);
+	return cell;
 }
 
 /** VBA's `Err` object. */
@@ -129,6 +132,10 @@ export const Tab = (n?: number): PrintPart => ({ tab: n });
 const isPart = (x: unknown): x is PrintPart =>
 	x === ZONE || x === KEEP || (typeof x === 'object' && x !== null && ('spc' in x || 'tab' in x));
 
+export function printParts(items: readonly Variant[]): PrintPart[] {
+	return items.map((x) => (isPart(x) ? x : { value: toValue(x) }));
+}
+
 /** VBA's `Debug` object. */
 export const Debug = {
 	/** `,` in a Print list: move to the next 14-column print zone. */
@@ -140,8 +147,7 @@ export const Debug = {
 	 * session's debug sink. `Debug.Zone`, `Spc(n)` and `Tab(n)` position the text.
 	 */
 	Print(...items: Variant[]): void {
-		const parts: PrintPart[] = items.map((x) => (isPart(x) ? x : { value: toValue(x) }));
-		debugPrint(session(), parts);
+		debugPrint(session(), printParts(items));
 	},
 	/** `Debug.Assert condition`. */
 	Assert(condition: boolean): void {

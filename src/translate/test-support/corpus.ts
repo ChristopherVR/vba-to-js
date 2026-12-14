@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { VbaAbort, VbaRuntimeError } from 'vba-interpreter/runtime';
-import { configureHelpers } from '../../helpers/index';
+import { configureHelpers, browserPlatform, MemoryFileSystem } from '../../helpers/index';
 import { OFFICE_HOST_GLOBALS, translateModules, type TranslatedModule } from '../index';
 
 export interface CorpusExpected {
@@ -83,13 +83,20 @@ export async function runTranslated(
 	(globalThis as Record<string, unknown>).__vbaToJsHost = {
 		ConformanceOutput: { Add: (s: unknown) => void output.push(String(s)) },
 	};
-	configureHelpers({ locale } as never);
+	// Match the interpreter and compiled corpus harness: each file case starts
+	// inside its own empty in-memory directory and has no ambient disk access.
+	const files = c.modules.some((m) => m.name === 'HarnessFiles');
+	configureHelpers({
+		locale,
+		...(files ? { platform: browserPlatform({ files: new MemoryFileSystem() }) } : {}),
+	} as never);
 	const load = (name: string) =>
 		import(/* @vite-ignore */ pathToFileURL(join(dir, `${name}.ts`)).href);
 	let result: string | null = null;
 	let error: CorpusExpected['error'] = null;
 	let ended = false;
 	try {
+		if (files) ((await load('HarnessFiles')) as { Enter(): void }).Enter();
 		const main = (await load('Conformance')) as { Main: () => unknown };
 		const value = main.Main();
 		if (c.isFunction) {
@@ -101,6 +108,9 @@ export async function runTranslated(
 		if (e instanceof VbaAbort && e.reason === 'end') ended = true;
 		else if (e instanceof VbaRuntimeError) error = { number: e.number, description: e.description };
 		else error = { number: -1, description: String(e) };
+	} finally {
+		delete (globalThis as Record<string, unknown>).__vbaToJsHost;
+		configureHelpers();
 	}
 	return { output, result, error, ended };
 }

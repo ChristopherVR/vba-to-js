@@ -204,7 +204,7 @@ export class ModuleTranslator {
 		if (name === 'class_terminate') {
 			this.ctx.bag.info(
 				'semantics',
-				'Class_Terminate is kept as a method; JavaScript has no deterministic destructor, so call it yourself',
+				'Class_Terminate runs automatically only for local references the translator can prove stay in one procedure',
 				bp.declaration.name.span,
 			);
 		}

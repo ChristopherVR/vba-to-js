@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest';
+import { reverseModules } from '../reverse/index';
+import { runVba } from '../reverse/test-support/execute';
+import { translateAndRun } from './test-support/run';
+
+const trace = `Public Tag As String
+Public Fail As Boolean
+Private Sub Class_Initialize()
+    Debug.Print "new"
+End Sub
+Private Sub Class_Terminate()
+    Debug.Print "release " & Tag
+    If Fail Then Err.Raise 6001
+End Sub
+`;
+
+async function run(source: string, klass = trace) {
+	const result = await translateAndRun(
+		[
+			{ name: 'M', kind: 'standard', source },
+			{ name: 'Trace', kind: 'class', source: klass },
+		],
+		'M',
+		'Main',
+	);
+	expect(result.error).toBeNull();
+	const back = reverseModules(
+		result.result.modules.map((m) => ({ fileName: m.fileName, source: m.code })),
+	);
+	expect(back.diagnostics).toEqual([]);
+	return { printed: result.printed, reversed: back.modules };
+}
+
+describe('Class_Terminate of confined locals', () => {
+	it('does not instantiate an unused As New local on exit', async () => {
+		const { printed, reversed } = await run(`Sub Main()
+    Dim unused As New Trace
+    Debug.Print "done"
+End Sub
+`);
+		expect(printed).toEqual(['done']);
+		expect(reversed[0]?.code).toContain('Dim unused As New Trace');
+	});
+
+	it('does not terminate callers when a callee executes End', async () => {
+		const result = await translateAndRun(
+			[
+				{
+					name: 'M',
+					kind: 'standard',
+					source: `Sub Halt()
+    End
+End Sub
+Sub Main()
+    Dim t As New Trace
+    t.Tag = "caller"
+    Halt
+End Sub
+`,
+				},
+				{ name: 'Trace', kind: 'class', source: trace },
+			],
+			'M',
+			'Main',
+		);
+		expect(result.error).toBeTruthy();
+		expect(result.printed).toEqual(['new']);
+	});
+
+	it('releases replacements and used array slots in order without creating unused instances', async () => {
+		const { printed, reversed } = await run(`Sub Main()
+    Dim item As New Trace
+    Dim slots(2 To 4) As New Trace
+    item.Tag = "first"
+    Set item = Nothing
+    Debug.Print "cleared"
+    item.Tag = "second"
+    slots(3).Tag = "slot"
+End Sub
+`);
+		expect(printed).toEqual([
+			'new',
+			'release first',
+			'cleared',
+			'new',
+			'new',
+			'release slot',
+			'release second',
+		]);
+		expect(await runVba(reversed, 'Main')).toEqual({ lines: printed, error: null });
+	});
+
+	it('creates the replacement before releasing the old instance and exits on an unhandled error', async () => {
+		const { printed, reversed } = await run(`Sub Fails()
+    Dim t As Trace
+    Set t = New Trace
+    t.Tag = "old"
+    Set t = New Trace
+    t.Tag = "new"
+    t.Fail = True
+    Err.Raise 5
+End Sub
+Sub Main()
+    On Error GoTo handler
+    Fails
+    Exit Sub
+handler:
+    Debug.Print "caught " & Err.Number
+End Sub
+`);
+		expect(printed).toEqual(['new', 'new', 'release old', 'release new', 'caught 5']);
+		expect(await runVba(reversed, 'Main')).toEqual({ lines: printed, error: null });
+	});
+
+	it('leaves an instance alive when a variable was returned, passed or copied', async () => {
+		const { printed } = await run(`Private saved As Trace
+Sub Save(ByVal t As Trace)
+    Set saved = t
+End Sub
+Function Make() As Trace
+    Dim a As New Trace
+    a.Tag = "returned"
+    Set Make = a
+End Function
+Sub Main()
+    Dim b As New Trace, c As Trace
+    Set c = Make()
+    Debug.Print c.Tag
+    b.Tag = "kept"
+    Save b
+    Set b = Nothing
+    Debug.Print saved.Tag
+End Sub
+`);
+		expect(printed.slice(0, 4)).toEqual(['new', 'returned', 'new', 'kept']);
+	});
+
+	it('does not assume Class_Initialize keeps Me private', async () => {
+		const { printed } = await run(
+			`Public saved As Trace
+Sub Main()
+    Dim t As New Trace
+    t.Tag = "kept"
+    Set t = Nothing
+    Debug.Print saved.Tag
+End Sub
+`,
+			trace.replace('Debug.Print "new"', 'Set saved = Me'),
+		);
+		expect(printed).toEqual(['kept']);
+	});
+});

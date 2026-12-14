@@ -70,6 +70,8 @@ export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 		}
 		case 'Unary': {
 			const o = refinedType(bound, e.operand);
+			if (e.operator === '-' && o.kind === 'scalar' && o.name === 'Byte')
+				return scalarType('Integer');
 			return o.kind === 'scalar' && o.name !== 'String' ? o : t;
 		}
 		case 'Binary': {

@@ -4,6 +4,7 @@
 // `return` (`Exit Sub`, or `F = x` in a Function).
 import type * as B from '@babel/types';
 import { vbaIdentifier, vbaMember } from '../bridge/names';
+import { fileText } from './files';
 import { returnedValue } from './procedure-spec';
 import type { StatementWriter } from './statements';
 import { PREC, wrap } from './syntax';
@@ -183,6 +184,8 @@ export class SimpleWriter {
 		) {
 			const prop = callee.property.name;
 			const o = callee.object;
+			if (o.type === 'Identifier' && this.x.calls.helperName(o) === 'VbaFiles')
+				return [fileText(this.x, e, prop, args, (items) => this.print(items))];
 			// `Debug.Print(a, Debug.Zone, b, Debug.Keep)`: `Debug.Print a, b;`.
 			if (o.type === 'Identifier' && this.x.calls.helperName(o) === 'Debug' && prop === 'Print')
 				return [this.print(args)];

@@ -190,6 +190,28 @@ class Analyser {
 		if (LOOPS.has(node.type)) return this.loop(node, scope, fnScope);
 		if (node.type === 'CallExpression') {
 			const callee = node.callee;
+			// refTo's accessors are one VBA lvalue. Neither arrow escapes to a
+			// generated VBA closure when the call is reconstructed as a variable.
+			if (
+				callee.type === 'Identifier' &&
+				this.helpers.get(callee.name) === 'refTo' &&
+				!scope.find(callee.name)
+			) {
+				const [get, set] = node.arguments;
+				if (
+					node.arguments.length === 2 &&
+					get?.type === 'ArrowFunctionExpression' &&
+					get.params.length === 0 &&
+					get.body.type !== 'BlockStatement' &&
+					set?.type === 'ArrowFunctionExpression' &&
+					set.params.length === 1 &&
+					set.body.type === 'AssignmentExpression'
+				) {
+					this.inline(get, scope, fnScope);
+					this.inline(set, scope, fnScope);
+					return;
+				}
+			}
 			// A generated Resume Next callback executes in its procedure's local scope.
 			if (
 				callee.type === 'MemberExpression' &&

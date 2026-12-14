@@ -41,10 +41,6 @@ function fitsLiteral(source: Expression | undefined, target: string): boolean {
 	return Number.isInteger(v) && (!range || (v >= range[0] && v <= range[1]));
 }
 
-/** Whether the expression is arithmetic whose result may overflow a whole-number type. */
-const isArithmetic = (e: Expression | undefined): boolean =>
-	e?.kind === 'Binary' && ['+', '-', '*', '^'].includes(e.operator);
-
 export function coerce(
 	x: ExpressionTranslator,
 	v: TExpr,
@@ -57,11 +53,7 @@ export function coerce(
 	const name = target.enumName !== null ? 'Long' : target.name;
 	const convert = (): Expr =>
 		call(x.helper(name in CONVERSION_OF_TYPE ? implicitConversion(name) : 'CVar'), [v.expr]);
-	if (v.type.kind === 'scalar' && v.type.enumName === null && v.type.name === name) {
-		return x.ctx.options.overflowChecks && name in RANGE && isArithmetic(source)
-			? convert()
-			: v.expr;
-	}
+	if (v.type.kind === 'scalar' && v.type.enumName === null && v.type.name === name) return v.expr;
 	if (name in WIDTH && fitsLiteral(source, name)) return v.expr;
 	switch (name) {
 		case 'Byte':
@@ -72,9 +64,7 @@ export function coerce(
 			if (v.cat !== 'int' || v.type.kind !== 'scalar') return convert();
 			const from = v.type.enumName !== null ? 'Long' : v.type.name;
 			const narrower = (WIDTH[name] ?? 4) < (WIDTH[from] ?? 4);
-			return narrower || (x.ctx.options.overflowChecks && isArithmetic(source))
-				? convert()
-				: v.expr;
+			return narrower ? convert() : v.expr;
 		}
 		case 'Single':
 			return v.cat === 'int' && v.type.kind === 'scalar' && v.type.name !== 'Long'

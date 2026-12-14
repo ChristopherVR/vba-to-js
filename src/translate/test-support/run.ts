@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { configureHelpers } from '../../helpers/index';
+import { configureHelpers, type HelperOptions } from '../../helpers/index';
 import type { VbaModuleInput } from '../../front/project';
 import { translateModules, type TranslateResult } from '../index';
 
@@ -24,6 +24,7 @@ export async function translateAndRun(
 	main: string,
 	entry: string,
 	host: Record<string, unknown> = {},
+	options: HelperOptions = {},
 ): Promise<{ result: TranslateResult; printed: string[]; error: unknown; value: unknown }> {
 	const result = translateModules(modules, { helpersImport: HELPERS, sourceMap: false });
 	folder ??= mkdtempSync(join(tmpdir(), 'vba-to-js-run-'));
@@ -36,7 +37,7 @@ export async function translateAndRun(
 	);
 	(globalThis as Record<string, unknown>).__vbaToJsRunHost = host;
 	const printed: string[] = [];
-	configureHelpers({ debug: { print: (line: string) => void printed.push(line) } } as never);
+	configureHelpers({ ...options, debug: { print: (line: string) => void printed.push(line) } });
 	let error: unknown = null;
 	let value: unknown;
 	try {

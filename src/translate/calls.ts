@@ -132,9 +132,16 @@ export class CallTranslator {
 				return this.objects.get(this.x.helper('Err'), canonicalErr(b.name));
 			case 'libraryFunction':
 				return this.libraries.value(b.entry.name, e);
-			case 'member':
+			case 'member': {
 				if (!object) return this.x.notValue(e, NO_OBJECT);
-				return this.objects.get(object, this.ctx.facts.memberName(b.name));
+				const name = this.ctx.facts.memberName(b.name);
+				const receiver = e.object ?? this.ctx.bound.withBlock(e)?.statement.object;
+				const type = receiver && this.x.typeOf(receiver);
+				// A late-bound Object can hold Nothing or lack the requested member (91/438).
+				return type?.kind === 'object' && type.className === null && !this.fromHost(e)
+					? call(this.x.helper('vbMember'), [object, str(name)])
+					: this.objects.get(object, name);
+			}
 			case 'variable':
 				if (b.symbol.scope === 'instance' && object) {
 					return this.objects.get(object, this.ctx.valueName(b.symbol.name), true);

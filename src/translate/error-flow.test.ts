@@ -80,4 +80,47 @@ End Sub
 			['caller 6'],
 		);
 	});
+
+	it('checks intermediate arithmetic before widening and preserves a failed assignment', async () => {
+		await check(
+			`Sub Main()
+    Dim a As Integer, b As Integer, product As Long
+    On Error Resume Next
+    product = 42
+    a = 200
+    b = 200
+    product = a * b
+    Debug.Print "overflow " & Err.Number & " " & product
+    Err.Clear
+    product = CLng(a) * b
+    Debug.Print "widened " & Err.Number & " " & product
+    a = -32768
+    a = -a
+    Debug.Print "negate " & Err.Number & " " & a
+End Sub
+`,
+			['overflow 6 42', 'widened 0 40000', 'negate 6 -32768'],
+		);
+	});
+
+	it('raises VBA errors on late-bound Nothing and invalid Collection argument counts', async () => {
+		await check(
+			`Sub Main()
+    Dim o As Object, s As String
+    On Error Resume Next
+    s = o.Name
+    Debug.Print CStr(Err.Number)
+    Err.Clear
+    Set o = New Collection
+    o.Add
+    Debug.Print CStr(Err.Number)
+    Err.Clear
+    o.Add 1, "a", 1, 2, 3
+    Debug.Print CStr(Err.Number)
+    Debug.Print CStr(o.Count)
+End Sub
+`,
+			['91', '450', '450', '0'],
+		);
+	});
 });

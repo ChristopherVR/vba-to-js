@@ -128,6 +128,8 @@ export class ProcedureContext {
 	private readonly localNames = new Map<LocalBinding, string>();
 	/** Locals declared at the top of the function rather than where their `Dim` is. */
 	readonly hoisted = new Set<VariableSymbol>();
+	/** Local object references whose complete lifetime is known to this procedure. */
+	readonly owned = new Set<VariableSymbol>();
 	/** Locals the translated code names (an undeclared name read from the host object is not). */
 	readonly referenced = new Set<VariableSymbol>();
 	/** Set when results are returned directly (`return x`) instead of through a result variable. */

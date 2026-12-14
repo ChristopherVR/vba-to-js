@@ -7,7 +7,7 @@ import type {
 	TypeOfExpression,
 	UnaryExpression,
 } from 'vba-interpreter/lang';
-import { VARIANT_OPERATORS } from '../bridge/names';
+import { implicitConversion, VARIANT_OPERATORS } from '../bridge/names';
 import { binary, call, id, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { isNumber } from './types';
@@ -23,6 +23,14 @@ const RELATIONS: Readonly<Record<string, string>> = {
 
 export class OperatorTranslator {
 	constructor(private readonly x: ExpressionTranslator) {}
+
+	/** The operation must fit its own type before the caller can widen or store it. */
+	private checked(e: BinaryExpression | UnaryExpression, result: Expr): Expr {
+		if (!(this.x.ctx.options.overflowChecks ?? this.x.proc?.jumps?.trapsErrors)) return result;
+		const type = this.x.typeOf(e);
+		if (type.kind !== 'scalar' || !['Byte', 'Integer', 'Long'].includes(type.name)) return result;
+		return call(this.x.helper(implicitConversion(type.name)), [result]);
+	}
 
 	private helperCall(op: string, args: Expr[]): Expr {
 		return call(this.x.helper(VARIANT_OPERATORS[op] as string), args);
@@ -43,7 +51,7 @@ export class OperatorTranslator {
 				return v.expr;
 			case '-':
 				return isNumber(v.cat)
-					? { kind: 'unary', op: '-', operand: v.expr }
+					? this.checked(e, { kind: 'unary', op: '-', operand: v.expr })
 					: call(this.x.helper('vbNeg'), [v.expr]);
 			case 'Not':
 				if (v.cat === 'boolean') return { kind: 'unary', op: '!', operand: v.expr };
@@ -67,7 +75,7 @@ export class OperatorTranslator {
 			return this.helperCall(e.operator, [l.expr, r.expr, str('typed')]);
 		switch (e.operator) {
 			case '+':
-				if (numbers) return binary('+', l.expr, r.expr);
+				if (numbers) return this.checked(e, binary('+', l.expr, r.expr));
 				return this.helperCall('+', [l.expr, r.expr]);
 			case '/':
 				// `/` by zero is error 11 in VBA (JavaScript gives Infinity): native only for a literal.
@@ -77,7 +85,7 @@ export class OperatorTranslator {
 			case '-':
 			case '*':
 				return numbers
-					? binary(e.operator, l.expr, r.expr)
+					? this.checked(e, binary(e.operator, l.expr, r.expr))
 					: this.helperCall(e.operator, [l.expr, r.expr]);
 			case '^':
 				// The VBA runtime reports invalid powers (e.g. a negative base with a fractional exponent).

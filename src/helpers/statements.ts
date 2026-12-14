@@ -122,9 +122,8 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 	if (bridge) return bridge.invoke('get', name, args);
 	if (target === null) throw new VbaRuntimeError(91);
 	if (typeof target !== 'object') return noMember(name);
-	if (args.some((arg) => arg instanceof NamedArgument)) {
-		if (!(target instanceof Collection)) return notSupported('Named arguments on a native object');
-		const { positional, named } = splitArguments(args, codec);
+	const hasNames = args.some((arg) => arg instanceof NamedArgument);
+	if (target instanceof Collection) {
 		const method = name.toLowerCase();
 		const params =
 			method === 'add'
@@ -132,8 +131,15 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 				: method === 'item' || method === 'remove'
 					? ['index']
 					: undefined;
-		args = placeArgs(positional, named, params).map((v) => (given(v) ? fromVariant(v) : undefined));
-	}
+		// Late-bound calls must reject missing or excess arguments before changing the collection.
+		if (params && (args.length < 1 || args.length > params.length)) throw new VbaRuntimeError(450);
+		if (hasNames) {
+			const { positional, named } = splitArguments(args, codec);
+			args = placeArgs(positional, named, params).map((v) =>
+				given(v) ? fromVariant(v) : undefined,
+			);
+		}
+	} else if (hasNames) return notSupported('Named arguments on a native object');
 	const found = find(target, [name]) ?? noMember(name);
 	const m = read(target, found);
 	if (typeof m === 'function') return Reflect.apply(m, target, args) as Variant;

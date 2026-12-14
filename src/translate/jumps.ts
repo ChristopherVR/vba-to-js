@@ -44,6 +44,11 @@ export const pragma = (text: string, s?: { readonly span: Statement['span'] }): 
 export class JumpTranslator {
 	private machine: StateMachine | null = null;
 
+	/** A numeric overflow here can branch to a handler or skip the rest of the statement. */
+	get trapsErrors(): boolean {
+		return !!this.body.wrap || this.shape.kind === 'handler' || !!this.errorFrame;
+	}
+
 	get errorFrame() {
 		return this.machine?.errorFrame;
 	}

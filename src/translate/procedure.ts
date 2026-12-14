@@ -11,6 +11,7 @@ import { at, ProcedureContext, type ModuleContext } from './context';
 import { alwaysReturns, DirectReturns } from './direct';
 import { ExpressionTranslator } from './expressions';
 import { JumpTranslator } from './jumps';
+import { ownedLocals } from './lifetime';
 import { declareVariable, initialValue } from './locals';
 import { exportedVariant } from './numeric-variant';
 import { shapeOf } from './shape';
@@ -57,6 +58,11 @@ export class ProcedureTranslator {
 			this.proc.returnValue = () => defaultValue;
 		}
 		if (shape.kind !== 'plain') for (const l of bp.locals) this.proc.hoisted.add(l);
+		else
+			for (const local of ownedLocals(this.ctx.bound, bp)) {
+				this.proc.owned.add(local);
+				this.proc.hoisted.add(local);
+			}
 		this.hoistNested(decl.body);
 		const params = bp.params.map((p) => this.param(p));
 		const endOffset = decl.endSpan?.start.offset ?? decl.span.end.offset;
@@ -81,6 +87,7 @@ export class ProcedureTranslator {
 			if (this.proc.hoisted.has(l) && !unused)
 				out.push(declareVariable(this.x, l, this.proc.localName(l)));
 		}
+		const start = out.length;
 		out.push(...main);
 		if (this.proc.resultName) out.push({ kind: 'return', value: this.proc.returnValue() });
 		else if (this.proc.direct && !alwaysReturns(out) && defaultValue) {
@@ -88,6 +95,15 @@ export class ProcedureTranslator {
 		}
 		dropTrailingReturn(out);
 		out.push(...this.proc.trailer);
+		if (this.proc.owned.size) {
+			const locals = [...this.proc.owned].reverse().map((local) => id(this.proc.localName(local)));
+			const block = out.splice(start);
+			out.push({
+				kind: 'try',
+				block,
+				finalizer: [exprStmt(call(this.x.helper('releaseLocals'), locals))],
+			});
+		}
 		return {
 			params,
 			returnType: returns && resultType ? this.ctx.types.ts(resultType) : undefined,

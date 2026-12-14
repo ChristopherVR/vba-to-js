@@ -35,8 +35,8 @@ export interface TranslateOptions {
 	 */
 	readonly naming?: 'keep' | 'camelCase';
 	/**
-	 * Store results of whole-number arithmetic through `CLng`/`CInt`, so an overflow raises error
-	 * 6 as in VBA (default false: plain JavaScript arithmetic).
+	 * Check typed Byte, Integer and Long arithmetic at each operation, including intermediate
+	 * values. Defaults to checking in error-handling code, where overflow changes control flow.
 	 */
 	readonly overflowChecks?: boolean;
 	/** Produce a source map (default true). */
@@ -85,7 +85,7 @@ export interface ResolvedOptions {
 	readonly hostImport: string;
 	readonly hostGlobals: readonly string[];
 	readonly naming: 'keep' | 'camelCase';
-	readonly overflowChecks: boolean;
+	readonly overflowChecks: boolean | undefined;
 	readonly sourceMap: boolean;
 	readonly constants: Readonly<Record<string, number | string | boolean>> | undefined;
 }
@@ -101,7 +101,7 @@ export function resolveOptions(o: TranslateOptions = {}): ResolvedOptions {
 		hostImport: o.hostImport ?? `./host${importSuffix}`,
 		hostGlobals: o.hostGlobals ?? OFFICE_HOST_GLOBALS,
 		naming: o.naming ?? 'keep',
-		overflowChecks: o.overflowChecks ?? false,
+		overflowChecks: o.overflowChecks,
 		sourceMap: o.sourceMap ?? true,
 		constants: o.constants,
 	};

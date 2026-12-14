@@ -55,7 +55,7 @@ export class ProcedureWriter {
 			node.body.type === 'BlockStatement' ? (node.body.loc?.start.line ?? 0) : 0,
 		);
 
-		let body = params.dropOptionalSetup(bodyOf(node));
+		let body = params.dropOptionalSetup(unwrapLocalCleanup(bodyOf(node), this.ctx));
 		const nested = body.filter(
 			(s): s is B.FunctionDeclaration => s.type === 'FunctionDeclaration' && isGoSubTarget(s, body),
 		);
@@ -153,6 +153,33 @@ export class ProcedureWriter {
 }
 
 export { annotated };
+
+/** Restore procedure scope only for the generated finalizer over declared locals. */
+function unwrapLocalCleanup(body: B.Statement[], ctx: ModuleContext): B.Statement[] {
+	const last = body.at(-1);
+	if (last?.type !== 'TryStatement' || last.handler || last.finalizer?.body.length !== 1)
+		return body;
+	const stmt = last.finalizer.body[0];
+	if (stmt?.type !== 'ExpressionStatement' || stmt.expression.type !== 'CallExpression')
+		return body;
+	const { callee, arguments: args } = stmt.expression;
+	if (
+		callee.type !== 'Identifier' ||
+		ctx.helpers.get(callee.name) !== 'releaseLocals' ||
+		!args.length
+	)
+		return body;
+	const prefix = body.slice(0, -1);
+	const locals = new Set(
+		prefix.flatMap((s) =>
+			s.type === 'VariableDeclaration'
+				? s.declarations.flatMap((v) => (v.id.type === 'Identifier' ? [v.id.name] : []))
+				: [],
+		),
+	);
+	if (!args.every((arg) => arg.type === 'Identifier' && locals.has(arg.name))) return body;
+	return [...prefix, ...last.block.body];
+}
 
 /** Whether every `return` of a body (outside nested functions) gives back `name`. */
 function allReturn(body: readonly B.Statement[], name: string, ctx: ModuleContext): boolean {

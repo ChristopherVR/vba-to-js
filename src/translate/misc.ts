@@ -12,6 +12,7 @@ import type { BodyTranslator } from './body';
 import { at } from './context';
 import { declareVariable } from './locals';
 import { canonicalErr } from './members';
+import { variantExpr } from './numeric-variant';
 
 /** The parameters of `Collection.Add`, for named arguments. */
 const COLLECTION_ADD = ['item', 'key', 'before', 'after'];
@@ -108,11 +109,23 @@ export class MiscTranslator {
 				args.push(call(this.x.helper('Spc'), item.value ? [this.x.long(item.value)] : []));
 			else if (item.form === 'tab')
 				args.push(call(this.x.helper('Tab'), item.value ? [this.x.long(item.value)] : []));
-			else if (item.value) args.push(this.x.expr(item.value));
+			else if (item.value)
+				args.push(s.channel === 'file' ? variantExpr(this.x, item.value) : this.x.expr(item.value));
 			if (item.separator === ',') args.push(member(debug, 'Zone'));
 		}
 		const last = s.items.at(-1);
 		if (last?.separator === ';') args.push(member(debug, 'Keep'));
+		if (s.channel === 'file' && s.fileNumber)
+			return [
+				{
+					kind: 'expr',
+					expr: call(member(this.x.helper('VbaFiles'), 'Print'), [
+						this.x.expr(s.fileNumber),
+						...args,
+					]),
+					at: at(s.span),
+				},
+			];
 		return [{ kind: 'expr', expr: call(member(debug, 'Print'), args), at: at(s.span) }];
 	}
 

@@ -51,9 +51,11 @@ const TRANSLATED_WORKER = `import { parentPort, workerData } from 'node:worker_t
 const output = [];
 globalThis.__vbaToJsHost = { ConformanceOutput: { Add: (s) => void output.push(String(s)) } };
 const helpers = await import('./vba-helpers.js');
-helpers.configureHelpers({ locale: workerData.locale });
+const platform = workerData.files ? helpers.browserPlatform({ files: new helpers.MemoryFileSystem() }) : undefined;
+helpers.configureHelpers({ locale: workerData.locale, platform });
 let result = null, error = null, ended = false;
 try {
+	if (workerData.files) (await import('./HarnessFiles.js')).Enter();
 	const value = (await import('./Conformance.js')).Main();
 	if (workerData.isFunction) result = (await import('./Harness.js')).Show(value);
 } catch (e) {
@@ -66,10 +68,12 @@ parentPort.postMessage({ output, result, error, ended });
 
 /** The worker that runs a compiled module, with a sink built from the module's own host API. */
 const COMPILED_WORKER = `import { parentPort, workerData } from 'node:worker_threads';
-import { createProgram, hostClass, toStr, EMPTY } from './program.js';
+import { createProgram, hostClass, toStr, EMPTY, browserPlatform, MemoryFileSystem } from './program.js';
 const output = [];
 const sink = hostClass({ name: 'ConformanceOutput', members: { Add: { call: (_, [s]) => (output.push(toStr(s)), EMPTY) } } });
-const program = createProgram({ globals: { ConformanceOutput: sink(null) }, session: { locale: workerData.locale } });
+const platform = workerData.files ? browserPlatform({ files: new MemoryFileSystem() }) : undefined;
+const program = createProgram({ globals: { ConformanceOutput: sink(null) }, session: { locale: workerData.locale, platform } });
+if (workerData.files && !(await program.run('HarnessFiles.Enter')).ok) throw new Error('Could not enter the file case directory');
 const run = await program.run('Conformance.Main');
 let result = null;
 if (run.status === 'completed' && workerData.isFunction) {
@@ -138,6 +142,7 @@ describe('the tree-shakers', () => {
 		expect(exported(['Len'])).not.toContain('browserPlatform');
 		expect(exported(['Len', 'FileLen'])).toMatch(/browserPlatform/);
 		expect(exported(['Len', 'FileLen'])).toMatch(/MemoryFileSystem/);
+		expect(exported(['VbaFiles'])).toMatch(/MemoryFileSystem/);
 	});
 
 	it('shakes declarations to the same export list', () => {
@@ -256,11 +261,17 @@ describe.skipIf(!corpusAvailable)('standalone output', () => {
 							'op_is_nothing',
 							'op_null_propagation',
 							'op_typeof',
+							'file_write',
+							'file_fso_text',
 						].includes(c.name) || i % EVERY === 0,
 				);
 			const failures: string[] = [];
 			for (const c of cases) {
-				const data = { locale: runner.CAPTURE_LOCALE, isFunction: c.isFunction };
+				const data = {
+					locale: runner.CAPTURE_LOCALE,
+					isFunction: c.isFunction,
+					files: c.modules.some((m) => m.name === 'HarnessFiles'),
+				};
 				const expected = c.expected as CorpusExpected;
 
 				const translated = await writeTranslated(c);

@@ -131,6 +131,11 @@ export class AssignTranslator {
 			]);
 			return [stmt(assign(this.x.variable(b.symbol), hook), s)];
 		}
+		if (b?.kind === 'variable' && this.body.proc.owned.has(b.symbol)) {
+			const local = id(this.body.proc.localName(b.symbol));
+			const next = call(this.x.helper('replaceLocal'), [local, this.x.expr(s.value)]);
+			return [stmt(assign(this.x.variable(b.symbol), next), s)];
+		}
 		if (target.kind === 'CallOrIndex') return this.indexed(s, target);
 		const t = this.x.typeOf(target);
 		// A public field is bound as a member. Recover its declared storage from the

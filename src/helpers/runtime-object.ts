@@ -52,12 +52,12 @@ class RuntimeObject {
 	constructor(
 		readonly object: VbaObject,
 		private readonly codec: ElementCodec,
-		private readonly regex: boolean,
+		private readonly wrapResults: boolean,
 	) {}
 
-	/** MatchCollection, Match and SubMatches originate in the same in-memory regex engine. */
+	/** Regex matches and memory file objects return nested objects of their own. */
 	private result(value: Value): unknown {
-		if (this.regex && value.vt === 9 && value.v)
+		if (this.wrapResults && value.vt === 9 && value.v)
 			return wrapRuntimeObject(value.v, this.codec, true);
 		return this.codec.fromVariant(value);
 	}

@@ -7,6 +7,7 @@ import * as runtime from 'vba-interpreter/runtime';
 import { EMPTY, type Value } from 'vba-interpreter/runtime';
 import { LIBRARY_FUNCTIONS, type LibraryFunction } from 'vba-interpreter/semantic';
 import { session } from './session';
+import { MemoryFileSystem } from '../browser/index';
 import { wrapRuntimeObject } from './runtime-object';
 import { codec, fromValue, fromVariant, toValue } from './values';
 
@@ -96,13 +97,15 @@ function invoke(
 	if (entry.runtime === 'createObject' && values[0]?.vt === 8) {
 		const key = values[0].v.toLowerCase();
 		const v = result as Value;
+		const memoryFiles =
+			key === 'scripting.filesystemobject' && s.platform.files instanceof MemoryFileSystem;
 		if (
-			(key === 'scripting.dictionary' || key === 'vbscript.regexp') &&
+			(key === 'scripting.dictionary' || key === 'vbscript.regexp' || memoryFiles) &&
 			!s.objectFactories.has(key) &&
 			v.vt === 9 &&
 			v.v
 		)
-			return wrapRuntimeObject(v.v, codec, key === 'vbscript.regexp');
+			return wrapRuntimeObject(v.v, codec, key === 'vbscript.regexp' || memoryFiles);
 	}
 	if (result === undefined) return undefined;
 	return (variant ? fromVariant : fromValue)(result as Value);

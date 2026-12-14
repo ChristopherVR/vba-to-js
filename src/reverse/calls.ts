@@ -248,6 +248,10 @@ export class CallWriter {
 			}
 			case 'ref':
 				return arg(0);
+			case 'replaceLocal':
+				return args.length === 2 && args[0]?.type === 'Identifier'
+					? arg(1)
+					: this.x.unsupported(e, 'replaceLocal needs a local and its replacement');
 			case 'asFixedString':
 			case 'fixedStringRef':
 				return args.length === 2 && args[1]?.type === 'NumericLiteral'
@@ -373,6 +377,7 @@ export class CallWriter {
 			)
 				return typeNamed('Boolean');
 			if (helper === 'declaredLength') return typeNamed('Long');
+			if (helper === 'replaceLocal' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
 			if (helper === 'asNumericVariant' || helper === 'variantCall' || helper === 'variantResult')
 				return typeNamed('Variant');
 			if (isImplicitConversion(helper)) return typeNamed(helper.slice(2));
