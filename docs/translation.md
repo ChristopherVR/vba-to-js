@@ -262,8 +262,9 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Object lifetimes**. References stored on the host, in module variables and in
   instance fields can outlive a translated call. Termination timing for escaped
   references and reference cycles remains incomplete.
-- **Class binding**. Indexed default setters on user classes, overlapping interface
-  names and named or ByRef arguments through an interface still have gaps.
+- **Class binding**. Indexed default properties on user classes support both value
+  and object assignments. Overlapping interface names and named or ByRef arguments
+  through an interface still have gaps.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
 - **Record transfers**. Array and nested record transfers and record-range
   locking still require the compiler.

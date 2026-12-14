@@ -16,6 +16,7 @@ export const FRIEND_METADATA = '@vba:friend';
 /** Names of late-bound class members chosen by VB_UserMemId. */
 export const DEFAULT_GET = '@vba:defaultGet';
 export const DEFAULT_LET = '@vba:defaultLet';
+export const DEFAULT_SET = '@vba:defaultSet';
 export const NEW_ENUM = '@vba:newEnum';
 export const INTERFACE_MEMBERS = '@vba:interfaceMembers';
 /** Indexed property methods and ByRef positions, keyed by lower-case member name. */

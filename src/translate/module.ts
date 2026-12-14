@@ -7,6 +7,7 @@ import type { BoundProcedure } from 'vba-interpreter/semantic';
 import {
 	DEFAULT_GET,
 	DEFAULT_LET,
+	DEFAULT_SET,
 	DISPATCH_PREFIX,
 	FRIEND_METADATA,
 	INTERFACE_MEMBERS,
@@ -107,6 +108,7 @@ export class ModuleTranslator {
 		for (const [name, group, access] of [
 			[DEFAULT_GET, defaultMember, 'get'],
 			[DEFAULT_LET, defaultMember, 'let'],
+			[DEFAULT_SET, defaultMember, 'set'],
 			[NEW_ENUM, newEnum, 'get'],
 		] as const) {
 			const proc = group?.forAccess(access);
@@ -244,6 +246,9 @@ export class ModuleTranslator {
 			if (bp.kind.startsWith('Property')) {
 				const access = bp.kind.slice('Property'.length).toLowerCase();
 				this.dispatch.set(`${access}:${name}`, form.name);
+				const types = bp.params.map((p) => (p.type.kind === 'scalar' ? p.type.vt : ''));
+				if (types.some(Boolean))
+					this.dispatch.set(`types:${form.name.toLowerCase()}`, types.join(','));
 			}
 			const refs = bp.params.flatMap((p, i) => (this.ctx.facts.refParams.has(p) ? [i] : []));
 			if (refs.length) this.dispatch.set(`ref:${form.name.toLowerCase()}`, refs.join(','));

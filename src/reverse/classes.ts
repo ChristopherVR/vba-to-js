@@ -8,6 +8,7 @@ import type * as B from '@babel/types';
 import {
 	DEFAULT_GET,
 	DEFAULT_LET,
+	DEFAULT_SET,
 	DISPATCH_PREFIX,
 	FRIEND_MARKER,
 	INTERFACE_MEMBERS,
@@ -34,9 +35,9 @@ function isDispatchMetadata(m: B.Node): boolean {
 		!!m.readonly &&
 		!m.computed &&
 		m.key.type === 'StringLiteral' &&
-		([DEFAULT_GET, DEFAULT_LET, NEW_ENUM, INTERFACE_MEMBERS].includes(m.key.value) ||
+		([DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, NEW_ENUM, INTERFACE_MEMBERS].includes(m.key.value) ||
 			(m.key.value.startsWith(DISPATCH_PREFIX) &&
-				/^(get|let|set|ref):[^:]+$/.test(m.key.value.slice(DISPATCH_PREFIX.length)))) &&
+				/^(get|let|set|ref|types):[^:]+$/.test(m.key.value.slice(DISPATCH_PREFIX.length)))) &&
 		m.value?.type === 'StringLiteral'
 	);
 }

@@ -17,7 +17,7 @@ import {
 	placeArgs,
 	toStr,
 } from 'vba-interpreter/runtime';
-import { DEFAULT_GET, DEFAULT_LET, DISPATCH_PREFIX, NEW_ENUM } from '../bridge/names';
+import { DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, DISPATCH_PREFIX, NEW_ENUM } from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
 import { CLng } from './library-text';
 import { dispatchName, find, read } from './lookup';
@@ -25,7 +25,7 @@ import { Collection } from './objects';
 import { NamedArgument, runtimeObject, splitArguments } from './runtime-object';
 import { session } from './session';
 import { elementRef, ref, refItem, type Ref } from './types';
-import { codec, fromValue, fromVariant, toValue, type Variant } from './values';
+import { codec, fromValue, fromVariant, Missing, toValue, type Variant } from './values';
 
 const midSetter =
 	(replace: typeof midAssign) =>
@@ -81,7 +81,7 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 		const name = find(target, key ? [key] : ['Item', 'Value', '_Default']) ?? noMember('');
 		const m = read(target, name);
 		return typeof m === 'function'
-			? (Reflect.apply(m, target, indices) as Variant)
+			? invokeMember(target, name, m, indices)
 			: indices.length === 0
 				? (m as Variant)
 				: vbIndex(m as Variant, ...indices);
@@ -158,6 +158,17 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 
 /** Late-bound property and field arguments are values, even at a writable ByRef slot. */
 function invokeMember(target: object, name: string, method: Function, args: Variant[]): Variant {
+	// Typed indices compare as scalars inside the property even when supplied as Variants.
+	const types = dispatchName(target, DISPATCH_PREFIX + 'types:' + name.toLowerCase());
+	if (types) {
+		types.split(',').forEach((type, i) => {
+			if (!type || i >= args.length) return;
+			args[i] =
+				args[i] === Missing
+					? undefined
+					: fromValue(letAs(Number(type), toValue(args[i]), session()));
+		});
+	}
 	const positions = dispatchName(target, DISPATCH_PREFIX + 'ref:' + name.toLowerCase());
 	if (positions) {
 		for (const position of positions.split(',')) {
@@ -198,15 +209,21 @@ export function vbStoreIndex(
 	if (typeof target === 'object') {
 		const setter = name
 			? dispatchName(target, DISPATCH_PREFIX + access + ':' + name.toLowerCase())
-			: access === 'let'
-				? dispatchName(target, DEFAULT_LET)
-				: undefined;
+			: dispatchName(target, access === 'let' ? DEFAULT_LET : DEFAULT_SET);
 		if (setter) {
 			const key = find(target, [setter], 'set') ?? noMember(name);
 			const method = read(target, key);
 			if (typeof method !== 'function') throw new VbaRuntimeError(450);
 			invokeMember(target, key, method, [...args, value]);
 			return;
+		}
+		if (!name && dispatchName(target, DEFAULT_GET)) {
+			// A read-only property may return an object with its own default Let.
+			if (access === 'let') {
+				const result = vbIndex(target, ...args);
+				if (toValue(result).vt === VT.Object) return vbLetDefault(result, value);
+			}
+			throw new VbaRuntimeError(451);
 		}
 	}
 	const array = name === '' ? target : vbMember(target, name);
