@@ -6,7 +6,7 @@
 //   imported binding cannot be assigned);
 // - which event parameters a handler writes (`Cancel = True`): every handler of the event then
 //   takes a `Ref`, and RaiseEvent passes one.
-import type { Expression, Statement } from 'vba-interpreter/lang';
+import type { Expression, MemberAccess, Statement } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import {
 	DoubleConstants,
@@ -16,8 +16,11 @@ import {
 	type BoundProgram,
 	type EventSymbol,
 	type ParamSymbol,
+	type PropertyGroup,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
+import { implementedBy } from './members';
+import { refinedType } from './typing';
 
 /**
  * Whether a ByRef parameter is written in its own body in a way the caller must see: assigned,
@@ -47,11 +50,15 @@ export class ProgramFacts {
 
 	/** ByRef parameters passed on to a ByRef parameter of another call: [outer, inner]. */
 	private readonly forwards: [ParamSymbol, ParamSymbol][] = [];
+	private readonly interfaces = new Set<BoundModule>();
 
 	constructor(private readonly bound: BoundProgram) {
 		this.terminators = bound.modules.some((m) => m.perInstance && m.groups.has('class_terminate'));
+		for (const module of bound.modules)
+			for (const iface of module.implements) this.interfaces.add(iface);
 		for (const proc of bound.procedures()) {
 			for (const p of proc.params) if (writesItself(p)) this.refParams.add(p);
+			this.linkImplementation(proc);
 		}
 		for (const proc of bound.procedures()) this.scan(proc, true);
 		// A parameter passed on to a written ByRef parameter is written too (to a fixed point).
@@ -71,6 +78,35 @@ export class ProgramFacts {
 		}
 		this.events();
 		for (const proc of bound.procedures()) this.scan(proc, false);
+	}
+
+	/** All implementations and the declaration need the same writable ByRef positions. */
+	private linkImplementation(proc: BoundProcedure): void {
+		const iface = implementedBy(proc.module, proc.name);
+		if (!iface) return;
+		const group = iface.groups.get(proc.name.slice(iface.name.length + 1).toLowerCase());
+		const signature =
+			proc.kind === 'PropertySet'
+				? group?.set
+				: proc.kind === 'PropertyLet'
+					? group?.let
+					: group?.reader;
+		if (!signature) return;
+		proc.params.forEach((param, i) => {
+			const declared = signature.params[i];
+			if (declared && param.passing === 'ByRef' && declared.passing === 'ByRef')
+				this.forwards.push([param, declared], [declared, param]);
+		});
+	}
+
+	/** The binder keeps interface calls dynamic. The receiver still declares a signature. */
+	interfaceGroup(e: MemberAccess): PropertyGroup | undefined {
+		const receiver = e.object ?? this.bound.withBlock(e)?.statement.object;
+		const type = receiver && refinedType(this.bound, receiver);
+		if (type?.kind !== 'object' || !type.classModule) return undefined;
+		const iface = this.bound.module(type.classModule);
+		if (!iface || !this.interfaces.has(iface)) return undefined;
+		return iface.groups.get(e.member.name.toLowerCase());
 	}
 
 	/** The handlers of each event: `<variable>_<Event>` Subs of modules with a WithEvents variable. */
@@ -169,17 +205,33 @@ export class ProgramFacts {
 			/^(ChrB|LeftB|MidB|RightB|StrConv)\$?$/i.test(inv.entry.name)
 		)
 			this.usesByteStrings = true;
+		if (inv?.kind === 'member' && (node.kind === 'Call' || node.kind === 'CallOrIndex')) {
+			const target = node.kind === 'Call' ? node.callee : node.target;
+			if (target.kind !== 'MemberAccess') return;
+			const proc = this.interfaceGroup(target)?.reader;
+			if (!proc) return;
+			node.args.forEach((arg, i) => {
+				const param = proc.params[i];
+				if (param && !arg.name && arg.value && param.passing === 'ByRef')
+					this.byRef(arg.value, param, first);
+			});
+			return;
+		}
 		if (inv?.kind !== 'call') return;
 		const callee = inv.group.forAccess('call') ?? inv.group.forAccess('get');
 		if (!callee) return;
 		inv.site.params.forEach((arg, i) => {
 			const param = callee.params[i];
 			if (!arg || !param || arg.passing !== 'ref' || !arg.expression) return;
-			if (first) {
-				const b = arg.expression.kind === 'Name' ? this.bound.binding(arg.expression) : undefined;
-				if (b?.kind === 'param') this.forwards.push([b.symbol, param]);
-			} else if (this.refParams.has(param)) this.passed(arg.expression);
+			this.byRef(arg.expression, param, first);
 		});
+	}
+
+	private byRef(expression: Expression, param: ParamSymbol, first: boolean): void {
+		if (first) {
+			const b = expression.kind === 'Name' ? this.bound.binding(expression) : undefined;
+			if (b?.kind === 'param') this.forwards.push([b.symbol, param]);
+		} else if (this.refParams.has(param)) this.passed(expression);
 	}
 
 	/** Marks the locals RaiseEvent passes to a `Ref` parameter of the event. */

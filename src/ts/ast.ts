@@ -20,6 +20,7 @@ export type Expr =
 	| { readonly kind: 'id'; readonly name: string }
 	| { readonly kind: 'lit'; readonly text: string }
 	| { readonly kind: 'str'; readonly value: string }
+	| { readonly kind: 'spread'; readonly operand: Expr }
 	| {
 			readonly kind: 'binary';
 			readonly op: string;

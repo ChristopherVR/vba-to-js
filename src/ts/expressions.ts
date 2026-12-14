@@ -99,6 +99,8 @@ function printBare(e: Expr): string {
 			return literal(e.text);
 		case 'str':
 			return quote(e.value);
+		case 'spread':
+			return `...${printExpr(e.operand, ASSIGN)}`;
 		case 'binary': {
 			const p = BINARY[e.op] ?? 13;
 			const right = e.op === '**';

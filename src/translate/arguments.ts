@@ -82,6 +82,39 @@ export class ArgumentTranslator {
 		return trim([...out, ...rest]);
 	}
 
+	/** A typed interface is dynamically dispatched. Positional storage can be written
+	 * through, while named arguments arrive as values in the order evaluated. */
+	forInterface(proc: BoundProcedure, args: readonly Argument[]): Expr[] {
+		const params = proc.params;
+		const out = args.map(({ name, value }, i) => {
+			if (!value) return UNDEFINED;
+			const param = name
+				? params.find((p) => p.name.toLowerCase() === name.name.toLowerCase())
+				: params[i];
+			const expr =
+				!param || param.paramArray
+					? variantExpr(this.x, value)
+					: this.argument(
+							{
+								expression: value,
+								passing: !name && value.kind !== 'Paren' ? 'ref' : 'temp',
+							},
+							param,
+						);
+			return name ? call(this.x.helper('namedArg'), [str(name.name), expr]) : expr;
+		});
+		if (!args.some((a) => a.name)) return trim(out);
+		const spread: Expr = {
+			kind: 'spread',
+			operand: call(this.x.helper('orderedArgs'), [
+				{ kind: 'array', items: params.map((p) => str(p.name)) },
+				...out,
+			]),
+		};
+		if (out.some((a) => this.arrayRefs.has(a))) this.arrayRefs.add(spread);
+		return [spread];
+	}
+
 	private argument(arg: BoundArgument, param: ParamSymbol): Expr {
 		const e = arg.expression as Expression;
 		if (this.x.ctx.facts.refParams.has(param)) {

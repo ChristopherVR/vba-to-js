@@ -102,7 +102,7 @@ export class AssignTranslator {
 			b?.kind === 'procedure'
 				? b.group
 				: b?.kind === 'member' && target.kind === 'MemberAccess'
-					? this.x.calls.interfaceGroup(target)
+					? this.ctx.facts.interfaceGroup(target)
 					: undefined;
 		if (group && target.kind !== 'CallOrIndex') {
 			const object = target.kind === 'MemberAccess' ? this.x.calls.objectOf(target) : null;

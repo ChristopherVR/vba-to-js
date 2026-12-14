@@ -174,6 +174,11 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   A class with `VB_PredeclaredId` has a lazy default instance per session.
   `Implements IShape` becomes `implements IShape`. A receiver typed as `IShape`
   can use `Area` without exposing that member to late-bound callers on the class.
+  If one implementation writes a ByRef parameter, the interface and all its
+  implementations use a `Ref` at that position. Positional variables share the
+  caller's cell. Named arguments to an interface call evaluate in source order
+  and pass their values to `orderedArgs`, which places them in parameter order.
+  Translating back restores the names and evaluation order.
   Events are `VbEvent` fields (`Changed.raise(v)`).
   `WithEvents` fields are hooked with `hookEvents`.
 - A class member with `VB_UserMemId = -4` provides the enumerator for `For Each`.

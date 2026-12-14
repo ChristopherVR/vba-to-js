@@ -137,7 +137,7 @@ export class CallTranslator {
 				return this.libraries.value(b.entry.name, e);
 			case 'member': {
 				if (!object) return this.x.notValue(e, NO_OBJECT);
-				const group = this.interfaceGroup(e);
+				const group = this.ctx.facts.interfaceGroup(e);
 				if (group?.forAccess('get'))
 					return this.invoke(group, 'get', call(this.x.helper('vbRequireObject'), [object]), []);
 				const name = this.ctx.facts.memberName(b.name);
@@ -156,17 +156,6 @@ export class CallTranslator {
 			default:
 				return this.x.bound(b, e);
 		}
-	}
-
-	/** The binder leaves interface calls dynamic. Their typed receiver selects the interface. */
-	interfaceGroup(e: MemberAccess): PropertyGroup | undefined {
-		const receiver = e.object ?? this.ctx.bound.withBlock(e)?.statement.object;
-		const type = receiver && this.x.typeOf(receiver);
-		if (type?.kind !== 'object' || !type.classModule) return undefined;
-		const iface = this.ctx.bound.module(type.classModule);
-		if (!iface || !this.ctx.bound.modules.some((m) => m.implements.includes(iface)))
-			return undefined;
-		return iface.groups.get(e.member.name.toLowerCase());
 	}
 
 	/** The object of a member access: the expression, or the With block's subject. */
@@ -264,11 +253,11 @@ export class CallTranslator {
 	): Expr {
 		const canonical = this.ctx.facts.memberName(name);
 		if (this.fromHost(callee)) return this.objects.call(object, canonical, this.args.host(args));
-		const group = callee.kind === 'MemberAccess' && this.interfaceGroup(callee);
+		const group = callee.kind === 'MemberAccess' && this.ctx.facts.interfaceGroup(callee);
 		const access = statement ? 'call' : 'get';
-		if (group && group.forAccess(access) && args.every((arg) => !arg.name)) {
+		if (group && group.reader) {
 			const receiver = statement ? object : call(this.x.helper('vbRequireObject'), [object]);
-			return this.invoke(group, access, receiver, this.args.written(args));
+			return this.invoke(group, access, receiver, this.args.forInterface(group.reader, args));
 		}
 		return call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [
 			object,

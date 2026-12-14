@@ -90,7 +90,7 @@ export {
 } from './lifetime';
 export { dateLit } from './dates';
 export { foldedDouble, numericLiteral } from './numbers';
-export { namedArg } from './runtime-object';
+export { namedArg, orderedArgs } from './runtime-object';
 export {
 	LSet,
 	MidBSet,

@@ -10,6 +10,7 @@ import {
 	type VbaObject,
 } from 'vba-interpreter/runtime';
 import type { ElementCodec } from './array-store';
+import type { Variant } from './values';
 
 const objects = new WeakMap<object, RuntimeObject>();
 const views = new WeakMap<VbaObject, object>();
@@ -37,6 +38,24 @@ export class NamedArgument {
 }
 
 export const namedArg = (name: string, value: unknown): unknown => new NamedArgument(name, value);
+
+/** Place named arguments after each expression has run, retaining any positional Ref cells. */
+export function orderedArgs<const T extends readonly string[]>(
+	names: T,
+	...args: unknown[]
+): { [K in keyof T]: Variant } {
+	const positions = new Map(names.map((name, i) => [name.toLowerCase(), i]));
+	const placed: unknown[] = [];
+	let next = 0;
+	for (const arg of args) {
+		if (arg instanceof NamedArgument) {
+			const i = positions.get(arg.name.toLowerCase());
+			if (i === undefined) throw new VbaRuntimeError(448);
+			placed[i] = arg.value;
+		} else placed[next++] = arg;
+	}
+	return placed as { [K in keyof T]: Variant };
+}
 
 export function splitArguments(args: readonly unknown[], codec: ElementCodec) {
 	const positional: Value[] = [];

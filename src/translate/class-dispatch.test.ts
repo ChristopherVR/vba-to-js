@@ -29,6 +29,59 @@ async function check(source: string, classes: Record<string, string>, lines: str
 	return back.modules.map((m) => m.code).join('\n');
 }
 
+it('preserves interface argument order, omitted defaults and positional ByRef storage', async () => {
+	const back = await check(
+		`Function Trace(ByVal text As String) As String
+    Debug.Print text
+    Trace = text
+End Function
+Sub Relay(ByRef n As Long, ByVal api As ICounter)
+    api.Bump n
+End Sub
+Sub Main()
+    Dim c As New Counter, api As ICounter, x As Long
+    Set api = c
+    x = 2
+    api.Bump x
+    Relay x, api
+    Debug.Print api.Combine(second:=Trace("right"), first:=Trace("left"))
+    api.Bump x, delta:=4
+    Debug.Print CStr(x)
+    api.Bump delta:=3, number:=x
+    api.Bump (x)
+    Debug.Print CStr(x)
+End Sub`,
+		{
+			ICounter: `Public Sub Bump(ByRef number As Long, Optional ByVal delta As Long = 1)
+End Sub
+Public Function Combine(ByVal first As String, ByVal second As String) As String
+End Function`,
+			Counter: `Implements ICounter
+Private Sub ICounter_Bump(ByRef number As Long, Optional ByVal delta As Long = 1)
+    number = number + delta
+    Debug.Print "during " & number
+End Sub
+Private Function ICounter_Combine(ByVal first As String, ByVal second As String) As String
+    ICounter_Combine = first & second
+End Function`,
+		},
+		[
+			'during 3',
+			'during 4',
+			'right',
+			'left',
+			'leftright',
+			'during 8',
+			'8',
+			'during 11',
+			'during 9',
+			'8',
+		],
+	);
+	expect(back).toContain('api.Combine(second:=Trace("right"), first:=Trace("left"))');
+	expect(back).toContain('api.Bump delta:=3, number:=x');
+});
+
 it('dispatches indexed default Get, Let and Set through class, Object and Variant references', async () => {
 	await check(
 		`Function Trace(ByVal msg As String) As Long

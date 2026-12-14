@@ -73,6 +73,20 @@ export class CallWriter {
 	 * passed as Empty (VBA cannot leave it out).
 	 */
 	args(list: readonly B.Node[], callee?: B.Node, preserveUndefined = false): string {
+		const spread = list[0];
+		if (
+			list.length === 1 &&
+			spread?.type === 'SpreadElement' &&
+			spread.argument.type === 'CallExpression' &&
+			this.helperName(spread.argument.callee) === 'orderedArgs'
+		) {
+			const [names, ...args] = spread.argument.arguments;
+			if (
+				names?.type === 'ArrayExpression' &&
+				names.elements.every((n) => n?.type === 'StringLiteral')
+			)
+				return this.args(args, callee, preserveUndefined);
+		}
 		const fn =
 			callee?.type === 'Identifier' && this.ctx.handwritten
 				? declaredFunction(this.ctx.info.source.program?.body ?? [], callee.name)
