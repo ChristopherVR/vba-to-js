@@ -190,10 +190,20 @@ export function vbInvoke(target: Variant, name: string, ...args: Variant[]): voi
 export function vbStoreIndex(
 	target: Variant,
 	name: string,
-	access: 'let' | 'set',
+	access: 'let' | 'set' | 'basic',
 	...args: Variant[]
 ): void {
 	const value = args.pop();
+	if (access === 'basic') {
+		const store = name === '' && arrayStore(target);
+		if (store && (store.elemVt === VT.Object || store.elemVt === VT.Variant)) {
+			if (store.elemVt === VT.Object && toValue(value).vt !== VT.Object)
+				throw new VbaRuntimeError(424);
+			elementRef(target, indexTuple(args)).value = value;
+			return;
+		}
+		access = 'let';
+	}
 	const bridge = runtimeObject(target);
 	if (bridge) return bridge.store(access, name, args, value);
 	if (target === null) throw new VbaRuntimeError(91);

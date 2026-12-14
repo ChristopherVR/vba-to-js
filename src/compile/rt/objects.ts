@@ -35,6 +35,17 @@ function kept(v: Value): Value {
 	return v;
 }
 
+/** A store that counts its references (a Dictionary) holds the object counted. */
+export function setMember(
+	target: VbaObject,
+	name: string,
+	args: readonly Value[],
+	value: VObj,
+): MaybePromise<void> {
+	if (!isLateTarget(target) && !isCountingStore(target)) escape(value);
+	return target.set(name, args, value);
+}
+
 /** True for a Promise (or any thenable), without naming a global. */
 export { isP };
 
@@ -121,10 +132,7 @@ export class ObjectAccess {
 		value: Value,
 	): MaybePromise<void> => {
 		if (value.vt !== 9) throw new VbaRuntimeError(424);
-		const target = objectOf(o);
-		// A store that counts its references (a Dictionary) holds the object counted.
-		if (!isLateTarget(target) && !isCountingStore(target)) escape(value);
-		return target.set(name, args, value as VObj);
+		return setMember(objectOf(o), name, args, value);
 	};
 
 	/**
@@ -147,9 +155,16 @@ export class ObjectAccess {
 		args: readonly Value[],
 		value: Value,
 		ix: (a: Value) => number,
+		basic = false,
 	): MaybePromise<void> => {
 		if (v.vt === 8192) {
 			const a = v.v;
+			// Only array storage permits implicit object assignment. A default
+			// property below still receives a Let, even in plain Basic.
+			if (basic && (a.elemVt === 9 || a.elemVt === 12)) {
+				if (a.elemVt === 9 && value.vt !== 9) throw new VbaRuntimeError(424);
+				return a.set(args.map(ix), a.counting ? value : kept(value));
+			}
 			const at = elemRef(a, args.map(ix));
 			// An array that does not count its references keeps what it is given.
 			const place = a.counting ? at : { get: at.get, set: (x: Value) => at.set(kept(x)) };
@@ -174,11 +189,7 @@ export class ObjectAccess {
 			if (!v.v.counting) escape(value);
 			return v.v.set(args.map(ix), value);
 		}
-		if (v.vt === 9) {
-			const target = objectOf(v);
-			if (!isLateTarget(target) && !isCountingStore(target)) escape(value);
-			return target.set('', args, value as VObj);
-		}
+		if (v.vt === 9) return setMember(objectOf(v), '', args, value);
 		throw new VbaRuntimeError(13);
 	};
 

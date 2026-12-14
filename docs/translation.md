@@ -41,6 +41,24 @@ a package dependency when printing to stdout; use `--import-helpers` only if tha
 intentional. Neither the generated helper files nor compiled `program.js` need the converter
 installed. Macros that use Office objects still need a host to provide them.
 
+### Plain LibreOffice Basic
+
+Set `basic: true` on each plain Basic module passed to `compileProgram` or
+`translateModules`. Other modules in the project keep VBA semantics. A bare assignment
+such as `doc = ThisComponent` can store an object reference in an Object or Variant
+variable, function result, ByRef parameter, record field or array slot. An explicit
+`Let` still uses the default property. A scalar assigned to an Object raises error 424.
+In generated TypeScript, a writable undeclared name uses an existing host property
+when present and otherwise lives in a procedure-local cell.
+
+`reverseModules` restores the module's `basic: true` flag and writes
+`Option VBASupport 0` and, where present, `Option Compatible`. Pass the flag along
+when compiling the returned source. To export to VBA, use `{ vbaOnly: true }`.
+The reverse translator then spells out `Set` for object assignments and tests unknown
+Variant values with `IsObject`. The destination host must provide the document
+objects used by the macro. These options do not supply a UNO runtime or register
+LibreOffice data structures.
+
 In readable TypeScript output, `CDate` preserves the difference between a statically
 typed numeric operand (error 6 for overflow) and a Variant holding the same
 out-of-range value (error 13). Reversing the generated code restores a VBA `CDate` call.

@@ -151,7 +151,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			v: Parameters<ObjectAccess['idxLet']>[0],
 			args: Parameters<ObjectAccess['idxLet']>[1],
 			value: Parameters<ObjectAccess['idxLet']>[2],
-		) => o.idxLet(v, args, value, st.ix),
+			basic = false,
+		) => o.idxLet(v, args, value, st.ix, basic),
 		idxSet: (
 			v: Parameters<ObjectAccess['idxSet']>[0],
 			args: Parameters<ObjectAccess['idxSet']>[1],

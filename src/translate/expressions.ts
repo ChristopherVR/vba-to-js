@@ -212,7 +212,7 @@ export class ExpressionTranslator {
 			case 'me':
 				return this.me();
 			case 'dynamic':
-				if (b.fallback && b.fallback.usage.written) return this.variable(b.fallback);
+				if (this.ctx.facts.usesFallback(b.fallback)) return this.variable(b.fallback);
 				return this.calls.objects.get(this.ctx.imports.hostObject(), b.name);
 			case 'procedure':
 			case 'libraryFunction':

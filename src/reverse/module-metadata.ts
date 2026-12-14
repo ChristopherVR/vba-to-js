@@ -2,7 +2,8 @@ import type * as B from '@babel/types';
 import { MODULE_METADATA, PRAGMA } from '../bridge/names';
 import { moduleNameProblem } from '../bridge/vba-names';
 
-const FIELDS = /^([A-Za-z][A-Za-z0-9_]{0,254}):(standard|class):(-|0|1):(-|Binary|Text|Database)$/;
+const FIELDS =
+	/^([A-Za-z][A-Za-z0-9_]{0,254}):(standard|class):(-|0|1):(-|Binary|Text|Database)(?::(basic|compatible))?$/;
 
 function metadata(program: B.Program): RegExpExecArray | null {
 	for (const directive of program.directives) {
@@ -14,10 +15,17 @@ function metadata(program: B.Program): RegExpExecArray | null {
 
 export function moduleMetadata(
 	program: B.Program | null,
-): { name: string; isClass: boolean } | null {
+): { name: string; isClass: boolean; basic: boolean; compatible: boolean } | null {
 	const value = program && metadata(program);
 	const name = value?.[1];
-	return name && !moduleNameProblem(name) ? { name, isClass: value?.[2] === 'class' } : null;
+	return name && !moduleNameProblem(name)
+		? {
+				name,
+				isClass: value?.[2] === 'class',
+				basic: !!value?.[5],
+				compatible: value?.[5] === 'compatible',
+			}
+		: null;
 }
 
 /** Bring missing option pragmas back into the existing ordered module prelude, never a procedure. */

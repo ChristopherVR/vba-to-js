@@ -159,10 +159,15 @@ describe('the tree-shakers', () => {
 	});
 });
 
-async function expectStandaloneOutput(name: string, source: string, output: string[]) {
+async function expectStandaloneOutput(
+	name: string,
+	source: string,
+	output: string[],
+	basic = false,
+) {
 	const c: CorpusCase = {
 		name,
-		modules: [{ kind: 'standard', name: 'Conformance', source }],
+		modules: [{ kind: 'standard', name: 'Conformance', source, ...(basic && { basic }) }],
 		isFunction: false,
 		expected: undefined,
 	};
@@ -182,6 +187,19 @@ async function expectStandaloneOutput(name: string, source: string, output: stri
 	expect(await inWorker(join(dir, 'run.mjs'), data)).toEqual(expected);
 	expect(await inWorker(join(translated, 'run.mjs'), data)).toEqual(expected);
 }
+
+it('keeps plain Basic references through both dependency-free back ends', async () => {
+	const source = `Option VBASupport 0
+Sub Main()
+    Dim sink As Object, slots As Variant
+    sink = ConformanceOutput
+    slots = Array(0)
+    slots(0) = sink
+    tmp = slots(0)
+    tmp.Add "stored"
+End Sub`;
+	await expectStandaloneOutput('plain-basic-local', source, ['stored'], true);
+});
 
 it('returns Null for a missing Like operand in dependency-free output', async () => {
 	const source = `Option Explicit

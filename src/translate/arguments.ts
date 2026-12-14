@@ -166,6 +166,9 @@ export class ArgumentTranslator {
 			if (place.kind === 'member') return place.object;
 		}
 		if (e.kind === 'Name' && b) {
+			if (b.kind === 'dynamic' && b.fallback && ctx.facts.basicLocals.has(b.fallback)) {
+				return id(this.x.localName(b.fallback));
+			}
 			if (
 				b.kind === 'param' &&
 				(ctx.facts.refParams.has(b.symbol) || ctx.facts.cells.has(b.symbol))

@@ -5,7 +5,9 @@
 // which it drops, from one the program wrote.
 import { fixLen, fixedInit, noMember, VbaRuntimeError } from 'vba-interpreter/runtime';
 import { validFixedStringWidth } from '../bridge/fixed-string';
-import type { Ref } from './types';
+import { copyArray } from './arrays';
+import { ref, refTo, type Ref } from './types';
+import { find } from './lookup';
 import {
 	CBool,
 	CByte,
@@ -21,7 +23,7 @@ import {
 	CStr,
 } from './library-text';
 import { vbCall } from './statements';
-import { readDefault, toValue, type Variant } from './values';
+import { nativeVariant, readDefault, toValue, type Variant } from './values';
 
 /** A value stored into a `Boolean`. */
 export const asBoolean = CBool;
@@ -91,4 +93,27 @@ export function asVariant(value: Variant, member?: string): Variant {
 export function setReference<T>(value: T): T {
 	if (toValue(value).vt !== 9) throw new VbaRuntimeError(424);
 	return value;
+}
+
+/** A bare assignment in plain Basic preserves object identity, including in a Variant.
+ * An explicit Let to a Variant still reads an object's default property once. */
+export function basicValue(
+	value: Variant,
+	mode: 'object' | 'variant' | 'let',
+	member?: string,
+): Variant {
+	if (mode === 'object') return setReference(value);
+	return copyArray(mode === 'let' ? asVariant(value, member) : value);
+}
+
+/** An undeclared Basic name can be a host member. If absent, the procedure owns its cell. */
+export function basicLocal(host: object, name: string): Ref<Variant> {
+	const key = find(host, [name], 'set');
+	if (key === undefined) return ref(undefined);
+	return refTo(
+		() => Reflect.get(host, key),
+		(value) => {
+			if (!Reflect.set(host, key, nativeVariant(value))) throw new VbaRuntimeError(451);
+		},
+	);
 }

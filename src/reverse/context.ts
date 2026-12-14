@@ -10,6 +10,7 @@ import type { DiagnosticBag } from '../front/diagnostics';
 import { CommentCursor } from './comments';
 import { LoopFrame, type ExitFrame, type LoopKind } from './frames';
 import type { GeneratedModules } from './generated';
+import { moduleMetadata } from './module-metadata';
 import type { LambdaSite } from './lambda-site';
 import { NameAllocator } from './names-alloc';
 import type { PlannedProcedure } from './output';
@@ -37,6 +38,8 @@ const lower = (s: string): string => s.toLowerCase();
 type Located = { loc?: B.SourceLocation | null };
 
 export class ModuleContext {
+	readonly basic: boolean;
+	readonly compatible: boolean;
 	readonly procedures: PlannedProcedure[] = [];
 	readonly writer: VbaWriter;
 	readonly comments: CommentCursor;
@@ -75,6 +78,9 @@ export class ModuleContext {
 	) {
 		this.writer = new VbaWriter(options.indent, options.newline);
 		this.comments = new CommentCursor(info.comments, info.source.lines);
+		const dialect = moduleMetadata(info.source.program);
+		this.basic = !!dialect?.basic && !options.vbaOnly;
+		this.compatible = this.basic && !!dialect?.compatible;
 	}
 
 	get isClass(): boolean {

@@ -14,10 +14,11 @@ export function verifyVbaOutput(
 	code: string,
 	kind: ReversedModuleKind,
 	planned: readonly PlannedProcedure[],
+	basic = false,
 ): void {
 	let actual: ProcedureInfo[];
 	try {
-		actual = listProcedures(code, { moduleKind: kind });
+		actual = listProcedures(code, { moduleKind: kind, parse: { basic } });
 	} catch {
 		throw new InvalidVbaOutput('the generated VBA could not be parsed');
 	}

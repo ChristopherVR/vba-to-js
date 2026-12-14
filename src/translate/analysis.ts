@@ -44,6 +44,8 @@ export class ProgramFacts {
 	/** References to Variant storage whose indexed elements are explicitly assigned. */
 	readonly indexedVariantRefs = new Set<ParamSymbol>();
 	readonly cells = new Set<VariableSymbol | ParamSymbol>();
+	/** Bare names that may refer to writable host properties or to implicit Basic locals. */
+	readonly basicLocals = new Set<VariableSymbol>();
 	readonly sharedWrites = new Set<VariableSymbol>();
 	/** The parameters of each event that are passed as a `Ref`, by index. */
 	readonly eventRefs = new Map<EventSymbol, Set<number>>();
@@ -78,6 +80,11 @@ export class ProgramFacts {
 		}
 		this.events();
 		for (const proc of bound.procedures()) this.scan(proc, false);
+	}
+
+	/** A read-only, undeclared name still resolves directly on the host. */
+	usesFallback(local: VariableSymbol | null): local is VariableSymbol {
+		return !!local && (local.usage.written || this.basicLocals.has(local));
 	}
 
 	/** All implementations and the declaration need the same writable ByRef positions. */
@@ -267,6 +274,10 @@ export class ProgramFacts {
 			target.kind === 'Name' || target.kind === 'MemberAccess'
 				? this.bound.binding(target)
 				: undefined;
+		if (proc.module.basic && b?.kind === 'dynamic' && b.fallback) {
+			this.basicLocals.add(b.fallback);
+			this.cells.add(b.fallback);
+		}
 		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
 			if (b.symbol.module.toLowerCase() !== proc.module.name.toLowerCase()) {
 				this.sharedWrites.add(b.symbol);

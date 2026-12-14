@@ -19,6 +19,8 @@ export interface VbaModuleInput {
 	readonly kind: ModuleKind;
 	/** The module's source, as exported from the VBA editor or read from a document. */
 	readonly source: string;
+	/** Opt this module into plain LibreOffice Basic syntax and implicit reference assignment. */
+	readonly basic?: boolean;
 }
 
 /** How names the project does not declare are resolved. */

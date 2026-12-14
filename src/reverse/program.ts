@@ -28,6 +28,7 @@ function resolve(options: ReverseOptions): ResolvedReverseOptions {
 	if (options.newline !== undefined && !['\r\n', '\n', '\r'].includes(options.newline))
 		throw new RangeError('The line separator must be CRLF, LF, or CR');
 	return {
+		vbaOnly: options.vbaOnly ?? false,
 		helpersModule: options.helpersModule ?? HELPERS_MODULE,
 		indent: options.indent ?? '    ',
 		newline: options.newline ?? '\r\n',
@@ -83,8 +84,9 @@ export function reverseModules(
 		try {
 			new ModuleWriter(ctx).write();
 			const code = ctx.writer.text();
-			verifyVbaOutput(code, info.kind, ctx.procedures);
+			verifyVbaOutput(code, info.kind, ctx.procedures, ctx.basic);
 			modules.push({
+				...(ctx.basic && { basic: true }),
 				name: info.name,
 				fileName: `${info.name}.${info.kind === 'class' ? 'cls' : 'bas'}`,
 				kind: info.kind,

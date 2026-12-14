@@ -11,6 +11,8 @@ export interface TsModuleInput {
 
 /** Options of {@link reverseModules}. */
 export interface ReverseOptions {
+	/** Convert translated plain Basic modules to VBA instead of preserving their dialect. */
+	readonly vbaOnly?: boolean;
 	/**
 	 * The module specifier translated code imports the helpers from (default `vba-to-js/helpers`,
 	 * as the translator writes it); imports from it name VBA's library, not user code.
@@ -27,12 +29,14 @@ export type ReversedModuleKind = 'standard' | 'class';
 
 /** One VBA module written from a TypeScript file. */
 export interface ReversedModule {
+	/** Plain LibreOffice Basic. Pass this flag along when binding the returned source. */
+	readonly basic?: boolean;
 	/** The VBA module name. */
 	readonly name: string;
 	/** The export file name: `Name.bas` or `Name.cls`. */
 	readonly fileName: string;
 	readonly kind: ReversedModuleKind;
-	/** The VBA source, in the export format (`Attribute VB_Name` first). */
+	/** Exported VBA source, or plain Basic source with `Option VBASupport 0` when basic is true. */
 	readonly code: string;
 	/** What could not be written as VBA, with the TypeScript span it is about. */
 	readonly diagnostics: readonly Diagnostic[];
@@ -47,6 +51,7 @@ export interface ReverseResult {
 
 /** The options with their defaults filled in. */
 export interface ResolvedReverseOptions {
+	readonly vbaOnly: boolean;
 	readonly helpersModule: string;
 	readonly indent: string;
 	readonly newline: string;

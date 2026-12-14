@@ -4,6 +4,7 @@
 // `return` (`Exit Sub`, or `F = x` in a Function).
 import type * as B from '@babel/types';
 import { vbaIdentifier, vbaMember } from '../bridge/names';
+import { basicStore, unknownStore, variantStore } from './basic';
 import { fileText } from './files';
 import { propertyStore, variantInvocation } from './function-shape';
 import { returnedValue } from './procedure-spec';
@@ -85,6 +86,8 @@ export class SimpleWriter {
 				return `ReDim ${lhs}(${boundsText(this.x, args.slice(1))})`;
 		}
 		if (this.isSetReference(value)) return `Set ${lhs} = ${this.x.text(value)}`;
+		const basic = basicStore(this.x, lhs, value);
+		if (basic) return basic;
 		if (this.ctx.handwritten) {
 			const t = this.x.kindOf(target);
 			return this.x.store(lhs, value, this.x.text(value), t && t.name !== 'Variant' ? t : null);
@@ -133,7 +136,7 @@ export class SimpleWriter {
 					!value ||
 					!indices.length ||
 					access?.type !== 'StringLiteral' ||
-					!['let', 'set'].includes(access.value)
+					!['let', 'set', 'basic'].includes(access.value)
 				)
 					return [
 						this.x.unsupported(
@@ -145,9 +148,12 @@ export class SimpleWriter {
 					member?.type === 'StringLiteral' && member.value === ''
 						? wrap(this.x.write(target), PREC.atom)
 						: this.x.calls.lateMember(e);
-				return [
-					`${access.value === 'set' ? 'Set ' : ''}${lhs}(${this.x.calls.args(indices)}) = ${this.x.text(value)}`,
-				];
+				const place = `${lhs}(${this.x.calls.args(indices)})`;
+				if (access.value === 'basic' && !this.ctx.basic)
+					return [variantStore(this.x, place, value, lhs)];
+				const prefix =
+					access.value === 'set' ? 'Set ' : this.ctx.basic && access.value === 'let' ? 'Let ' : '';
+				return [`${prefix}${place} = ${this.x.text(value)}`];
 			}
 			case 'LSetRecord':
 				if (args.length !== 2 || !args[0] || !args[1]) return null;
@@ -160,13 +166,12 @@ export class SimpleWriter {
 			case 'vbStoreArray': {
 				const [value, target, ...indices] = args;
 				if (!value || !target || !indices.length) return null;
-				return [
-					`${wrap(this.x.write(target), PREC.atom)}(${this.x.calls.args(indices)}) = ${this.x.text(value)}`,
-				];
+				const place = `${wrap(this.x.write(target), PREC.atom)}(${this.x.calls.args(indices)})`;
+				return [basicStore(this.x, place, value) ?? `${place} = ${this.x.text(value)}`];
 			}
 			case 'vbLetDefault':
 				return [
-					`${this.x.text(args[0] as B.Expression)} = ${this.x.text(args[1] as B.Expression)}`,
+					`${this.ctx.basic ? 'Let ' : ''}${this.x.text(args[0] as B.Expression)} = ${this.x.text(args[1] as B.Expression)}`,
 				];
 			case null:
 				break;
@@ -184,6 +189,12 @@ export class SimpleWriter {
 						? this.qualify(from.module, setter[2] as string)
 						: name;
 				const index = this.x.calls.args(args.slice(0, -1));
+				const basic = basicStore(
+					this.x,
+					`${qualified}${index ? `(${index})` : ''}`,
+					args.at(-1) as B.Expression,
+				);
+				if (basic) return [basic];
 				return [
 					`${setter[1] === 'set' || this.isSetReference(args.at(-1) as B.Expression) ? 'Set ' : ''}${qualified}${index ? `(${index})` : ''} = ${this.x.text(args.at(-1) as B.Expression)}`,
 				];
@@ -312,6 +323,8 @@ export class SimpleWriter {
 	 * kind is not known tests it, since `F` cannot be handed to a procedure to store into.
 	 */
 	resultStore(target: string, arg: B.Expression): string[] {
+		const basic = basicStore(this.x, target, arg);
+		if (basic) return [basic];
 		const proc = this.st.proc;
 		const t = this.x.kindOf(arg);
 		const known = !!t || (proc.resultType !== null && proc.resultType.name !== 'Variant');
@@ -321,11 +334,6 @@ export class SimpleWriter {
 			(!!proc.resultType?.object && !proc.resultType.list);
 		const text = this.x.text(arg);
 		if (known || !this.ctx.handwritten || set) return [`${set ? 'Set ' : ''}${target} = ${text}`];
-		let v = text;
-		if (!/^[A-Za-z_][\w.]*$/.test(text)) {
-			v = this.x.temp('value', null);
-			this.x.before(() => this.st.emit(this.x.store(v, arg, text)));
-		}
-		return [`If IsObject(${v}) Then Set ${target} = ${v} Else ${target} = ${v}`];
+		return [unknownStore(this.x, target, arg, text)];
 	}
 }

@@ -12,6 +12,7 @@ import {
 	type VbaObject,
 } from 'vba-interpreter/runtime';
 import { letPort } from './let';
+import { setMember } from './objects';
 import { isP } from './promise';
 
 /** Error 438 from the global object means the name is not one of its members. */
@@ -55,11 +56,14 @@ export class GlobalScope {
 		me: VbaObject | null,
 		name: string,
 		args: readonly Value[],
-		fallback: (() => Value) | null,
+		fallback: ((args: readonly Value[]) => MaybePromise<Value>) | null,
 		call: boolean,
 	): MaybePromise<Value> => {
 		const onGlobal = (): MaybePromise<Value> =>
-			this.orFallback(() => (call ? this.gcall(name, args) : this.gget(name, args)), fallback);
+			this.orFallback(
+				() => (call ? this.gcall(name, args) : this.gget(name, args)),
+				fallback && (() => fallback(args)),
+			);
 		if (!me) return onGlobal();
 		return this.orGlobal(() => (call ? me.call(name, args) : me.get(name, args)), onGlobal);
 	};
@@ -73,18 +77,23 @@ export class GlobalScope {
 		name: string,
 		args: readonly Value[],
 		value: Value,
-		fallback: ((v: Value) => void) | null,
+		fallback: ((v: Value, args: readonly Value[]) => MaybePromise<void>) | null,
+		access: 'let' | 'set' | 'basic' = 'let',
 	): MaybePromise<void> => {
+		const set = access !== 'let' && value.vt === 9;
+		const store = (object: VbaObject) =>
+			set ? setMember(object, name, args, value) : letMember(object, name, args, value, letPort);
 		const local = fallback
 			? (): MaybePromise<void> => {
+					if (set || args.length > 0) return fallback(value, args);
 					const v = letValue(value);
-					return isP(v) ? v.then(fallback) : fallback(v);
+					return isP(v) ? v.then((val) => fallback(val, args)) : fallback(v, args);
 				}
 			: null;
 		const onGlobal = (): MaybePromise<void> =>
-			this.orFallback(() => this.glet(name, args, value), local);
+			this.orFallback(() => store(this.target(name)), local);
 		if (!me) return onGlobal();
-		return this.orGlobal(() => letMember(me, name, args, value, letPort), onGlobal);
+		return this.orGlobal(() => store(me), onGlobal);
 	};
 
 	private orFallback<T>(

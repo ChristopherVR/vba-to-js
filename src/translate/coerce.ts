@@ -3,8 +3,13 @@
 // it can change the value: a Double stored into a Long rounds half to even, a number stored into
 // a String formats, a Variant converts. Same-type stores stay plain. A Let of an object reads its
 // default member first (`asVariant`), which passing an object to a parameter does not.
-import type { Expression } from 'vba-interpreter/lang';
-import { VARIANT, type ObjectType, type StaticType } from 'vba-interpreter/semantic';
+import type { AssignmentStatement, Expression } from 'vba-interpreter/lang';
+import {
+	basicAssignment,
+	VARIANT,
+	type ObjectType,
+	type StaticType,
+} from 'vba-interpreter/semantic';
 import { CONVERSION_OF_TYPE, implicitConversion, LET_VARIANT } from '../bridge/names';
 import { call, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
@@ -128,6 +133,32 @@ function defaultMemberOf(x: ExpressionTranslator, t: ObjectType): string | undef
 	const proc = group?.forAccess('get');
 	if (!group || !proc) return '';
 	return accessorForm(group, proc, (n) => x.ctx.valueName(n), x.ctx.generated(module.name)).name;
+}
+
+/** The same rules apply to ordinary assignments and direct function returns. */
+export function basicStore(
+	x: ExpressionTranslator,
+	s: AssignmentStatement,
+	type: StaticType,
+): Expr | undefined {
+	const { module, bound } = x.ctx;
+	if (!module.basic || s.assignment !== 'Let') return;
+	// Determine the storage type even for an explicit Let so the reverse writer
+	// can keep that keyword on a Variant store.
+	const mode = basicAssignment(
+		module,
+		s.explicitLet ? { ...s, explicitLet: false } : s,
+		bound.binding(s.target),
+		bound.invocation(s.target),
+	);
+	if (!mode || (s.explicitLet && mode === 'object')) return;
+	const source = x.typeOf(s.value);
+	const member = s.explicitLet && source.kind === 'object' ? defaultMemberOf(x, source) : undefined;
+	return call(x.helper('basicValue'), [
+		x.coerced(s.value, type),
+		str(s.explicitLet ? 'let' : mode),
+		...(member !== undefined ? [str(member)] : []),
+	]);
 }
 
 /** Preserve Set explicitly when the emitted types cannot distinguish it from a Let. */

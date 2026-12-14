@@ -33,7 +33,12 @@ export async function runTypeScript(entry: () => unknown): Promise<Printed> {
 export async function runVba(modules: readonly ReversedModule[], entry: string): Promise<Printed> {
 	const lines: string[] = [];
 	const program = createInterpreter({
-		modules: modules.map((m) => ({ name: m.name, kind: m.kind, source: m.code })),
+		modules: modules.map((m) => ({
+			name: m.name,
+			kind: m.kind,
+			source: m.code,
+			...(m.basic && { basic: true }),
+		})),
 		session: { debug: { print: (text) => lines.push(...text.split(/\r?\n/)) } },
 		limits: { maxSteps: 5_000_000, maxMillis: 20_000 },
 	});

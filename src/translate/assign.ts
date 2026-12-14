@@ -8,10 +8,15 @@ import type {
 	MidAssignmentStatement,
 	ReDimStatement,
 } from 'vba-interpreter/lang';
-import { VARIANT, type ObjectType, type StaticType } from 'vba-interpreter/semantic';
+import {
+	basicAssignment,
+	VARIANT,
+	type ObjectType,
+	type StaticType,
+} from 'vba-interpreter/semantic';
 import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
-import { coerceLet, storeReference } from './coerce';
+import { basicStore, coerceLet, storeReference } from './coerce';
 import { at } from './context';
 import { accessorForm } from './members';
 import { autoInstance } from './locals';
@@ -47,8 +52,9 @@ export class AssignTranslator {
 
 	/** The value stored into a place of type `t`: coerced for Let, copied for records and arrays. */
 	private storedValue(s: AssignmentStatement, t: StaticType): Expr {
-		if (s.assignment === 'Set') {
-			const ref = storeReference(this.x, s.value, t, this.x.expr(s.value));
+		const basic = basicStore(this.x, s, t);
+		if (s.assignment === 'Set' || basic) {
+			const ref = basic ?? storeReference(this.x, s.value, t, this.x.expr(s.value));
 			const target = this.ctx.bound.binding(s.target);
 			if (
 				this.ctx.facts.terminators &&
@@ -186,7 +192,7 @@ export class AssignTranslator {
 			}
 		}
 		// `obj = v` (Let) on an object: stores through the default member.
-		if (s.assignment === 'Let' && t.kind === 'object') {
+		if (s.assignment === 'Let' && t.kind === 'object' && !basicAssignment(this.ctx.module, s, b)) {
 			return this.letDefault(s, this.x.expr(target), t);
 		}
 		return [stmt(store(this.x.expr(target), this.storedValue(s, t), this.x), s)];
@@ -258,13 +264,25 @@ export class AssignTranslator {
 					const store = this.x.calls.store(group, access, object, args, value);
 					return [stmt(this.x.calls.args.withRefs(args, store), s)];
 				}
-				const value = access === 'set' ? this.x.expr(s.value) : coerceLet(this.x, s.value, VARIANT);
+				const binding = this.ctx.bound.binding(base);
+				const basic =
+					this.ctx.module.basic &&
+					type.kind === 'variant' &&
+					access === 'let' &&
+					!s.explicitLet &&
+					(inv?.kind === 'dynamic' ||
+						(binding?.kind === 'dynamic' && this.ctx.facts.usesFallback(binding.fallback)));
+				const value = basic
+					? this.x.coerced(s.value, VARIANT)
+					: access === 'set'
+						? this.x.expr(s.value)
+						: coerceLet(this.x, s.value, VARIANT);
 				return [
 					stmt(
 						call(this.x.helper('vbStoreIndex'), [
 							receiver,
 							str(member?.member.name ?? ''),
-							str(access),
+							str(basic ? 'basic' : access),
 							...this.x.calls.args.written(target.args),
 							value,
 						]),
@@ -278,7 +296,7 @@ export class AssignTranslator {
 			inv?.kind === 'index' &&
 			this.x.typeOf(target.target).kind === 'array' &&
 			s.assignment === 'Let' &&
-			element.kind !== 'object' &&
+			(element.kind !== 'object' || (this.ctx.module.basic && !s.explicitLet)) &&
 			subscripts.length > 0 &&
 			subscripts.every((index) => index != null)
 		) {

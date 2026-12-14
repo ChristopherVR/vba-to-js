@@ -142,13 +142,16 @@ export class NameLowerer {
 		call: boolean,
 	): JsExpr {
 		const me = b.document && this.L.ctx.module.kind === 'document' ? ME : lit(null);
-		const fallback = b.fallback ? this.fallbackReader(b.fallback) : lit(null);
+		const fallback = b.fallback ? this.fallbackReader(b.fallback, args.length > 0) : lit(null);
 		return rtCall('dyn', me, lit(b.name), array(args), fallback, lit(call));
 	}
 
-	private fallbackReader(v: VariableSymbol): JsExpr {
+	private fallbackReader(v: VariableSymbol, indexed: boolean): JsExpr {
 		const place = this.L.places.variable(v);
-		return arrow([], this.L.coerce.toValue({ expr: place.read(), repr: place.repr, type: v.type }));
+		const value = this.L.coerce.toValue({ expr: place.read(), repr: place.repr, type: v.type });
+		if (!indexed) return arrow([], value);
+		const args = this.L.ctx.temp('indices');
+		return arrow([args], rtCall('idx', value, args));
 	}
 
 	private constant(e: Expression, symbol: ConstSymbol | EnumMemberSymbol): Lowered {

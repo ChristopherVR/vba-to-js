@@ -2,7 +2,7 @@
 // or a `Ref` cell `const x = ref<T>(init)` for a local passed to a ByRef parameter that is
 // written. Fixed-width types are preserved by the module's type-only aliases.
 import type { VariableSymbol } from 'vba-interpreter/semantic';
-import type { Expr, Stmt } from '../ts/ast';
+import { call, str, type Expr, type Stmt } from '../ts/ast';
 import { at } from './context';
 import type { ExpressionTranslator } from './expressions';
 import { fixedWidth } from './types';
@@ -44,6 +44,14 @@ export function declareVariable(
 	options: { exported?: boolean; keyword?: 'let' | 'const' } = {},
 ): Stmt {
 	checkFixedLength(x, sym);
+	if (x.ctx.facts.basicLocals.has(sym)) {
+		return {
+			kind: 'var',
+			keyword: 'const',
+			name,
+			init: call(x.helper('basicLocal'), [x.ctx.imports.hostObject(), str(sym.name)]),
+		};
+	}
 	const type = x.ctx.types.ts(sym.type);
 	const init = initialValue(x, sym);
 	const where = sym.declaration ? at(sym.declaration.span) : undefined;

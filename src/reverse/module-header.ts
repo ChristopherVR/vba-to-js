@@ -53,6 +53,11 @@ export function readImports(ctx: ModuleContext, body: readonly B.Statement[]): v
 
 /** The export header VBA needs when the file has no `Attribute VB_Name` pragma. */
 export function writeHeader(ctx: ModuleContext): void {
+	if (ctx.basic) {
+		ctx.writer.line('Option VBASupport 0');
+		if (ctx.compatible) ctx.writer.line('Option Compatible');
+		return;
+	}
 	const comments = ctx.info.source.comments;
 	if (comments.some((c) => new RegExp(`^ ?${PRAGMA} Attribute VB_Name`, 'i').test(c.value))) return;
 	const w = ctx.writer;

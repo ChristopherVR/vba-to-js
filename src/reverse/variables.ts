@@ -194,6 +194,10 @@ export function declare(
 	const name = vbaName ?? local?.name ?? x.name(id.name);
 	const dimmed = (text: string): string => (local && !local.dim ? '' : text);
 	const init = d.init ?? null;
+	if (init?.type === 'CallExpression' && x.calls.helperName(init.callee) === 'basicLocal') {
+		proc.declare(id.name, { vbaName: name, type: VARIANT, ref: true }, id);
+		return { text: '', assign: null, redim: null };
+	}
 	const isRef = init?.type === 'CallExpression' && x.calls.helperName(init.callee) === 'ref';
 	const auto =
 		init?.type === 'CallExpression' &&

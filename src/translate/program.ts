@@ -186,17 +186,24 @@ export function translateModules(
 			(m) => m.kind === 'AttributeStatement' && m.name.toLowerCase() === 'vb_name',
 		);
 		// Even an empty interface declaration needs to identify its generated member names.
-		if (nameAttribute || base || compare || programNames.usesQualifiedMembers(module)) {
+		if (
+			module.basic ||
+			nameAttribute ||
+			base ||
+			compare ||
+			programNames.usesQualifiedMembers(module)
+		) {
 			const value = nameAttribute?.kind === 'AttributeStatement' ? nameAttribute.values[0] : null;
 			const markerName =
 				value?.kind === 'StringLiteral' && !moduleNameProblem(value.value)
 					? value.value
 					: module.name;
 			const kind = ctx.isClass ? 'class' : 'standard';
+			const dialect = module.basic ? (module.ast.basicCompatible ? ':compatible' : ':basic') : '';
 			statements.unshift(
 				exprStmt(
 					str(
-						`${MODULE_METADATA}${markerName}:${kind}:${base?.base ?? '-'}:${compare?.mode ?? '-'}`,
+						`${MODULE_METADATA}${markerName}:${kind}:${base?.base ?? '-'}:${compare?.mode ?? '-'}${dialect}`,
 					),
 				),
 			);

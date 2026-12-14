@@ -199,6 +199,8 @@ export class CallTranslator {
 				return call(id(this.ctx.valueName(inv.symbol.name)), this.args.written(e.args));
 			case 'member': {
 				const target = e.target;
+				const binding = this.ctx.bound.binding(target);
+				if (binding?.kind === 'dynamic') return this.dynamicIndex(e);
 				const object = target.kind === 'MemberAccess' ? this.objectOf(target) : null;
 				return object
 					? this.lateCall(object, inv.name, target, e.args)
@@ -234,7 +236,7 @@ export class CallTranslator {
 				: this.x.notValue(e, NO_OBJECT);
 		}
 		if (b && ['hostGlobal', 'dynamic', 'documentObject'].includes(b.kind)) {
-			if (b.kind !== 'dynamic' || !b.fallback?.usage.written)
+			if (b.kind !== 'dynamic' || !this.ctx.facts.usesFallback(b.fallback))
 				return call(target, this.args.host(e.args));
 		}
 		return call(this.x.helper('vbIndex'), [target, ...this.args.late(e.args)]);
@@ -279,7 +281,7 @@ export class CallTranslator {
 				return (
 					b?.kind === 'hostGlobal' ||
 					b?.kind === 'documentObject' ||
-					(b?.kind === 'dynamic' && !b.fallback?.usage.written)
+					(b?.kind === 'dynamic' && !this.ctx.facts.usesFallback(b.fallback))
 				);
 			} else return false;
 		}

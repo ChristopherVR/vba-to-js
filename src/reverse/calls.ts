@@ -40,6 +40,7 @@ const TRANSPARENT = new Set([
 	'predeclared',
 	'copy',
 	'copyArray',
+	'basicValue',
 	'isTrue',
 	'each',
 	'hookEvents',

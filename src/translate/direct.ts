@@ -8,7 +8,7 @@ import { forEachChild } from 'vba-interpreter/lang';
 import type { BoundProcedure, BoundProgram } from 'vba-interpreter/semantic';
 import { call, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
-import { coerceLet, storeReference } from './coerce';
+import { basicStore, coerceLet, storeReference } from './coerce';
 import { at } from './context';
 import { exportedVariant } from './numeric-variant';
 
@@ -82,7 +82,7 @@ export class DirectReturns {
 			? body.x.expr(s.value)
 			: s.assignment === 'Set'
 				? storeReference(body.x, s.value, result.type, body.x.coerced(s.value, result.type))
-				: coerceLet(body.x, s.value, result.type);
+				: (basicStore(body.x, s, result.type) ?? coerceLet(body.x, s.value, result.type));
 		const native =
 			s.assignment !== 'Set' &&
 			exportedVariant(body.proc.procedure) &&
