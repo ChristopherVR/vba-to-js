@@ -55,6 +55,7 @@ export {
 	type ElementType,
 } from './arrays';
 export { isVbArray } from './array-store';
+export { LSetRecord } from './record';
 export { Text, VariantMath } from './library-adapter';
 export * from './implicit';
 export * from './library-text';

@@ -141,6 +141,9 @@ export class SimpleWriter {
 					`${access.value === 'set' ? 'Set ' : ''}${lhs}(${this.x.calls.args(indices)}) = ${this.x.text(value)}`,
 				];
 			}
+			case 'LSetRecord':
+				if (args.length !== 2 || !args[0] || !args[1]) return null;
+				return [`LSet ${this.x.text(args[0])} = ${this.x.text(args[1])}`];
 			case 'vbStoreArray': {
 				const [value, target, ...indices] = args;
 				if (!value || !target || !indices.length) return null;

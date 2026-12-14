@@ -55,6 +55,5 @@
 	"rv_scope_exit_error": "line 2: Excel \"  terminate local of Fails\", translated \"handler 5\"",
 	"rv_with_exit": "line 6: Excel \"  terminate exit sub\", translated \"after ExitSubInWith\"",
 	"stmt_for_next": "line 9: Excel \"Double:3\", translated \"Long:3\"",
-	"stmt_line_numbers_erl": "line 2: Excel \"error 11 at erl 30\", translated \"error 11 at erl 0\"",
-	"stmt_lset_rset": "LSet between user-defined types raises error 445."
+	"stmt_line_numbers_erl": "line 2: Excel \"error 11 at erl 30\", translated \"error 11 at erl 0\""
 }

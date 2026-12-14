@@ -75,6 +75,55 @@ End Sub
 		expect(code).toContain('Dim words(2 To 4) As String * 4');
 	});
 
+	it('copies LSet images across nested record layouts and retains existing field aliases', async () => {
+		const code = await check(
+			`Private Type Prefix
+    Code As String * 2
+End Type
+Private Type Parts
+    Head As Prefix
+    Tail As String * 3
+End Type
+Private Type Whole
+    Text As String * 4
+End Type
+Sub Main()
+    Dim a As Parts, b As Whole
+    b.Text = "ABCD"
+    With a.Head
+        LSet a = b
+        Debug.Print "[" & .Code & "][" & a.Tail & "]"
+    End With
+    a.Tail = "xyz"
+    LSet b = a
+    Debug.Print "[" & b.Text & "]"
+End Sub
+`,
+			['[AB][CD ]', '[ABxy]'],
+		);
+		expect(code).toContain('LSet a = b');
+		expect(code).toContain('LSet b = a');
+	});
+
+	it('reports unsupported record layouts instead of using a variable string as a fixed field', async () => {
+		const source = `Private Type TextRow
+    Payload As String
+End Type
+Sub Main()
+    Dim a As TextRow, b As TextRow
+    b.Payload = "abc"
+    LSet a = b
+End Sub
+`;
+		const run = await translateAndRun(
+			[{ name: 'Widths', kind: 'standard', source }],
+			'Widths',
+			'Main',
+		);
+		expect(run.error).toMatchObject({ number: 445 });
+		expect(run.result.diagnostics.some((d) => d.message.includes('LSet'))).toBe(true);
+	});
+
 	it('validates widths before allocating or padding', () => {
 		for (const width of [0, -1, 1.5, 65527, Infinity]) {
 			const invalid = expect.objectContaining({ number: 5 });

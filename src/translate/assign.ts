@@ -15,6 +15,18 @@ import { coerceLet, storeReference } from './coerce';
 import { at } from './context';
 import { accessorForm } from './members';
 import { autoInstance } from './locals';
+import { fixedWidth } from './types';
+
+/** Only fixed strings and other such records have a portable LSet image. */
+function fixedRecord(type: StaticType, seen = new Set<object>()): boolean {
+	if (type.kind !== 'udt' || seen.has(type.udt)) return false;
+	seen.add(type.udt);
+	const ok = type.udt.fields.every(
+		({ type: field }) => fixedWidth(field) !== undefined || fixedRecord(field, seen),
+	);
+	seen.delete(type.udt);
+	return ok;
+}
 
 const stmt = (expr: Expr, s: { span: Expression['span'] }): Stmt => ({
 	kind: 'expr',
@@ -312,7 +324,10 @@ export class AssignTranslator {
 				),
 			];
 		}
-		if (this.x.typeOf(s.target).kind === 'udt') {
+		const type = this.x.typeOf(s.target);
+		if (type.kind === 'udt') {
+			if (s.kind === 'LSet' && fixedRecord(type) && fixedRecord(this.x.typeOf(s.value)))
+				return [stmt(call(this.x.helper('LSetRecord'), [target, this.x.expr(s.value)]), s)];
 			return this.body.untranslated(s, `${s.kind} between user-defined types is not supported`);
 		}
 		return [stmt(assign(target, call(this.x.helper(s.kind), [target, this.x.expr(s.value)])), s)];

@@ -95,6 +95,9 @@ A declaration such as `Dim code As String * 4` starts with four NUL characters.
 `asFixedString(value, 4)` converts to text, pads short values with spaces and truncates
 long ones. The declared width follows ByRef writes, array elements and nested record fields.
 A type alias retains the width when converting back to VBA, even after removing comments.
+`LSet a = b` between records of fixed-length strings copies the characters in declaration
+order, including nested fields. It pads a short source with spaces and cuts a long source
+to the target's size. Other record layouts still raise error 445.
 
 A store converts as VBA does: `asLong(x)`, `asString(x)`, ... where the value may change. A Let
 of an object (`x = obj` without `Set`, into a variable, an array element, a property or a
