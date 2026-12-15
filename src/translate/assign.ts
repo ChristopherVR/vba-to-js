@@ -195,7 +195,9 @@ export class AssignTranslator {
 		if (s.assignment === 'Let' && t.kind === 'object' && !basicAssignment(this.ctx.module, s, b)) {
 			return this.letDefault(s, this.x.expr(target), t);
 		}
-		return [stmt(store(this.x.expr(target), this.storedValue(s, t), this.x), s)];
+		return [
+			stmt(store(this.x.expr(target), this.storedValue(s, t), this.x, s.assignment === 'Set'), s),
+		];
 	}
 
 	/** `a(i) = v`, `obj.Item(i) = v`, `Prop(i) = v`. */
@@ -277,18 +279,17 @@ export class AssignTranslator {
 					: access === 'set'
 						? this.x.expr(s.value)
 						: coerceLet(this.x, s.value, VARIANT);
-				return [
-					stmt(
-						call(this.x.helper('vbStoreIndex'), [
-							receiver,
-							str(member?.member.name ?? ''),
-							str(basic ? 'basic' : access),
-							...this.x.calls.args.written(target.args),
-							value,
-						]),
-						s,
-					),
-				];
+				const args = member
+					? this.x.calls.args.late(target.args)
+					: this.x.calls.args.written(target.args);
+				const store = call(this.x.helper('vbStoreIndex'), [
+					receiver,
+					str(member?.member.name ?? ''),
+					str(basic ? 'basic' : access),
+					...args,
+					value,
+				]);
+				return [stmt(this.x.calls.args.withRefs(args, store), s)];
 			}
 		}
 		const subscripts = target.args.map((arg) => arg.value);
@@ -408,11 +409,11 @@ export class AssignTranslator {
  * `vbMember` (a name of JavaScript's own machinery), which cannot be assigned to. A target already
  * reported as untranslatable stays the `notTranslated(...)` call it became.
  */
-function store(target: Expr, value: Expr, x: { helper(name: string): Expr }): Expr {
+function store(target: Expr, value: Expr, x: { helper(name: string): Expr }, set = false): Expr {
 	if (target.kind !== 'call' || target.callee.kind !== 'id') return assign(target, value);
 	const helper = /^(?:vba\d*_)?(vbMember|notTranslated)$/.exec(target.callee.name)?.[1];
 	if (helper === 'vbMember' && target.args.length === 2) {
-		return call(x.helper('vbSetMember'), [...target.args, value]);
+		return call(x.helper('vbSetMember'), [...target.args, value, ...(set ? [str('set')] : [])]);
 	}
 	// A target that has no value (`Debug.Foo = 1`), already reported: raises error 445 when run.
 	if (helper === 'notTranslated') return target;

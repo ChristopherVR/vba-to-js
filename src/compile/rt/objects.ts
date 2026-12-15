@@ -14,11 +14,12 @@ import {
 	VbaRuntimeError,
 	type MaybePromise,
 	type NamedArgs,
+	type Ref,
 	type Value,
 	type VbaObject,
 	type VObj,
 } from 'vba-interpreter/runtime';
-import { isLateTarget, isRef, type LateArg } from './adapt';
+import { isLateTarget, isRef, type LateArg, type LateNamed } from './adapt';
 import { letPort } from './let';
 import { isP } from './promise';
 
@@ -49,11 +50,50 @@ export function setMember(
 /** True for a Promise (or any thenable), without naming a global. */
 export { isP };
 
+/** A host observes a named argument at evaluation time, even when a later argument writes
+ * the variable. A project member instead receives its live reference. */
+class NamedRef implements Ref {
+	readonly snapshot: Value;
+	constructor(private readonly place: Ref) {
+		this.snapshot = place.get();
+	}
+	get(): Value {
+		return this.place.get();
+	}
+	set(value: Value): void {
+		this.place.set(value);
+	}
+}
+export const namedRef = (place: Ref): Ref => new NamedRef(place);
+export const hostValue = (a: LateArg): Value =>
+	a instanceof NamedRef ? a.snapshot : isRef(a) ? a.get() : a;
+
 /** Named arguments from parallel lists (names are lower-cased, as the protocol expects). */
-export function named(names: readonly string[], values: readonly Value[]): NamedArgs {
-	const map = new Map<string, Value>();
+export function named(names: readonly string[], values: readonly LateArg[]): LateNamed {
+	const map = new Map<string, LateArg>();
 	names.forEach((n, i) => map.set(n.toLowerCase(), values[i] ?? MISSING));
 	return map;
+}
+
+/** Only project classes see references. A document's host follows the same protocol as
+ * any other host, including for objects passed by name. */
+export function invokeHost(
+	target: VbaObject,
+	kind: 'get' | 'call',
+	name: string,
+	args: readonly LateArg[],
+	nm?: LateNamed,
+): MaybePromise<Value> {
+	const counts = isCountingStore(target);
+	const read = (a: LateArg): Value => {
+		const value = hostValue(a);
+		return counts ? value : kept(value);
+	};
+	const values = args.map(read);
+	const named: NamedArgs | undefined = nm
+		? new Map(Array.from(nm, ([key, value]) => [key, read(value)]))
+		: undefined;
+	return target[kind](name, values, named);
 }
 
 /** A result a synchronous procedure needs now: a Promise means a host answered late (error 51). */
@@ -87,7 +127,7 @@ export class ObjectAccess {
 		o: Value,
 		name: string,
 		args: readonly LateArg[],
-		nm?: NamedArgs,
+		nm?: LateNamed,
 	): MaybePromise<Value> => this.invoke('get', o, name, args, nm);
 
 	/** `obj.name args` as a statement. */
@@ -95,7 +135,7 @@ export class ObjectAccess {
 		o: Value,
 		name: string,
 		args: readonly LateArg[],
-		nm?: NamedArgs,
+		nm?: LateNamed,
 	): MaybePromise<Value> => this.invoke('call', o, name, args, nm);
 
 	/** Compiled classes receive references (ByRef works); host objects receive values. */
@@ -104,35 +144,46 @@ export class ObjectAccess {
 		o: Value,
 		name: string,
 		args: readonly LateArg[],
-		nm?: NamedArgs,
+		nm?: LateNamed,
 	): MaybePromise<Value> {
 		const target = objectOf(o);
 		if (isLateTarget(target)) return target.invoke(kind, name, args, nm);
 		if (name.toLowerCase() === '_newenum' && target.enumerate) return enumerator(target);
-		const values = args.map((a) => (isRef(a) ? a.get() : a));
-		// A host keeps what it is given: those objects are never terminated behind its back, unless
-		// it counts its references itself (a Collection).
-		if (!isCountingStore(target)) for (const v of values) escape(v);
-		return kind === 'get' ? target.get(name, values, nm) : target.call(name, values, nm);
+		return invokeHost(target, kind, name, args, nm);
 	}
 
 	/** `obj.name(args) = value`: a compiled class takes the value as it is, a host its Let value. */
 	readonly mlet = (
 		o: Value,
 		name: string,
-		args: readonly Value[],
+		args: readonly LateArg[],
 		value: Value,
-	): MaybePromise<void> => letMember(objectOf(o), name, args, value, letPort);
+		named?: LateNamed,
+	): MaybePromise<void> =>
+		letMember<LateArg>(objectOf(o), name, args, value, {
+			let: (target, key, indices, rhs) =>
+				isLateTarget(target)
+					? target.storeMember('let', key, indices, rhs, key ? named : undefined)
+					: letPort.let(target, key, indices.map(hostValue), rhs),
+			get: (target, key, indices) =>
+				isLateTarget(target)
+					? target.invoke('get', key, indices, key ? named : undefined)
+					: letPort.get(target, key, indices.map(hostValue)),
+		});
 
 	/** `Set obj.name(args) = value`. */
 	readonly mset = (
 		o: Value,
 		name: string,
-		args: readonly Value[],
+		args: readonly LateArg[],
 		value: Value,
+		named?: LateNamed,
 	): MaybePromise<void> => {
 		if (value.vt !== 9) throw new VbaRuntimeError(424);
-		return setMember(objectOf(o), name, args, value);
+		const target = objectOf(o);
+		return isLateTarget(target)
+			? target.storeMember('set', name, args, value, named)
+			: setMember(target, name, args.map(hostValue), value);
 	};
 
 	/**

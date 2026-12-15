@@ -156,7 +156,8 @@ export class CallLowerer {
 		const values = proc.params.flatMap((p, i) => {
 			if (p.paramArray) return site.rest.map((e) => this.L.restValue(e));
 			const a = site.params[i];
-			return [a?.expression ? this.L.value(a.expression) : rt('MISSING')];
+			if (!a?.expression) return [rt('MISSING')];
+			return [a.passing === 'ref' ? this.args.reference(a.expression) : this.L.value(a.expression)];
 		});
 		const fn = use === 'statement' ? 'mcall' : 'mget';
 		return variant(
@@ -266,9 +267,20 @@ export class CallLowerer {
 					? this.L.exprs.names.object(target)
 					: null;
 		if (!object) return this.dynamic(target, args, use);
-		const { values, named } = this.args.late(args, true);
 		const fn = use === 'statement' ? 'mcall' : 'mget';
 		const key = lit(this.L.memberName(target, name));
+		if (
+			b?.kind === 'member' &&
+			b.objectType.kind === 'object' &&
+			b.objectType.classModule &&
+			args.some((a) => a.name)
+		) {
+			const iface = this.L.ctx.bound.module(b.objectType.classModule);
+			const proc = iface?.groups.get(name.toLowerCase())?.reader;
+			const slots = proc && this.args.forInterface(proc, args);
+			if (slots) return variant(this.L.settle(rtCall(fn, object, key, slots)));
+		}
+		const { values, named } = this.args.late(args, true);
 		const callExpr = named
 			? rtCall(fn, object, key, values, named)
 			: rtCall(fn, object, key, values);

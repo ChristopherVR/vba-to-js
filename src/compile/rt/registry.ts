@@ -27,7 +27,7 @@ import { ClassInstance, CompiledClass, type ClassMember } from './classes';
 import type { RunEntry } from './entry';
 import type { Lifetimes } from './lifetime';
 
-export type MemberKind = keyof Omit<ClassMember, 'params'>;
+export type MemberKind = keyof ClassMember;
 
 /** A member's Empty result once a Let has finished. */
 const done = (r: MaybePromise<void>): MaybePromise<Value> => (isP(r) ? r.then(() => EMPTY) : EMPTY);
@@ -109,10 +109,13 @@ export class ProgramRegistry {
 		params: readonly string[],
 		isPublic: boolean,
 	): void => {
-		const late = this.adapter.lateBound(fn, decodeSig(sig), true);
+		const decoded = decodeSig(sig);
+		const late = this.adapter.lateBound(fn, decoded, true);
 		if (kind === 'call' && name.toLowerCase() === 'class_initialize') cls.initialize = late;
 		if (kind === 'call' && name.toLowerCase() === 'class_terminate') cls.terminator = late;
-		cls.add(name, kind, late, params, isPublic);
+		const required = decoded.params.filter((p) => !p.optional && !p.paramArray).length;
+		const names = decoded.params.at(-1)?.paramArray ? params.slice(0, -1) : params;
+		cls.add(name, kind, late, names, isPublic, required);
 	};
 
 	/**

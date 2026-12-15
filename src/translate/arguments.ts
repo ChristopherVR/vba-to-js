@@ -9,6 +9,7 @@ import type {
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
 import { variantExpr } from './numeric-variant';
+import { NUMERIC_TYPES } from '../bridge/types';
 import { call, id, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
 import { autoInstance } from './locals';
@@ -59,15 +60,24 @@ export class ArgumentTranslator {
 	/** The late-bound receiver places named arguments after their expressions have run. */
 	late(args: readonly Argument[]): Expr[] {
 		return args.map((a) => {
-			let value = a.value ? variantExpr(this.x, a.value) : this.x.helper('Missing');
-			// An explicit (items) passes a temporary. Keep items() and ordinary
-			// array variables live when the callee mutates their elements.
-			if (a.value?.kind === 'Paren') {
-				const type = this.x.typeOf(a.value);
-				if (type.kind === 'array' || type.kind === 'variant')
-					value = call(this.x.helper('copyArray'), [value]);
+			const place = this.x.ctx.facts.late.refs.get(a);
+			let value: Expr;
+			if (place) {
+				const type = this.x.typeOf(place);
+				const numeric =
+					type.kind === 'scalar' && type.name !== 'Long' && NUMERIC_TYPES.has(type.name);
+				value = call(this.x.helper('lateRef'), [
+					this.reference(place),
+					...(numeric ? [str(type.name)] : []),
+				]);
+			} else {
+				value = a.value ? variantExpr(this.x, a.value) : this.x.helper('Missing');
+				// Preserve explicit parentheses even for scalar temporaries on reversal.
+				if (a.value?.kind === 'Paren') value = call(this.x.helper('copyArgument'), [value]);
 			}
-			return a.name ? call(this.x.helper('namedArg'), [str(a.name.name), value]) : value;
+			const out = a.name ? call(this.x.helper('namedArg'), [str(a.name.name), value]) : value;
+			if (place?.kind === 'CallOrIndex') this.arrayRefs.add(out);
+			return out;
 		});
 	}
 
@@ -139,52 +149,52 @@ export class ArgumentTranslator {
 			const value: Expr = { kind: 'arrow', params: [], body };
 			out.push(arg.name ? call(this.x.helper('namedArg'), [str(arg.name.name), value]) : value);
 		}
-		return this.spread('boundArgs', names, out, slots);
+		return this.spread(names, out, slots);
 	}
 
-	/** A typed interface is dynamically dispatched. Positional storage can be written
-	 * through, while named arguments arrive as values in the order evaluated. */
+	/** A typed interface declares the argument names and evaluation order, even though
+	 * the implementing method is selected at runtime. */
 	forInterface(proc: BoundProcedure, args: readonly Argument[]): Expr[] {
 		// A Property Let/Set's final parameter comes from the assignment's right side.
 		const params =
 			proc.kind === 'PropertyLet' || proc.kind === 'PropertySet'
 				? proc.params.slice(0, -1)
 				: proc.params;
-		const out = args.map(({ name, value }, i) => {
+		const slots = args.map((arg, i) => {
+			const { name, value } = arg;
 			if (!value) return UNDEFINED;
+			const place = this.x.ctx.facts.late.refs.get(arg);
 			const param = name
 				? params.find((p) => p.name.toLowerCase() === name.name.toLowerCase())
 				: params[i];
-			const expr =
-				!param || param.paramArray
-					? variantExpr(this.x, value)
-					: this.argument(
-							{
-								expression: value,
-								passing: !name && value.kind !== 'Paren' ? 'ref' : 'temp',
-							},
-							param,
-						);
-			return name ? call(this.x.helper('namedArg'), [str(name.name), expr]) : expr;
+			return !param || param.paramArray
+				? variantExpr(this.x, value)
+				: this.argument(
+						{
+							expression: place ?? value,
+							passing: place ? 'ref' : 'temp',
+						},
+						param,
+					);
 		});
-		if (!args.some((a) => a.name)) return trim(out);
+		if (!args.some((a) => a.name)) return trim(slots);
+		const out = slots.map((body, i) => {
+			if (body === UNDEFINED) return body;
+			const value: Expr = { kind: 'arrow', params: [], body };
+			const name = args[i]?.name;
+			return name ? call(this.x.helper('namedArg'), [str(name.name), value]) : value;
+		});
 		return this.spread(
-			'orderedArgs',
 			params.map((p) => p.name),
 			out,
-			out,
+			slots,
 		);
 	}
 
-	private spread(
-		helper: 'orderedArgs' | 'boundArgs',
-		names: readonly string[],
-		out: Expr[],
-		refs: Expr[],
-	): Expr[] {
+	private spread(names: readonly string[], out: Expr[], refs: Expr[]): Expr[] {
 		const spread: Expr = {
 			kind: 'spread',
-			operand: call(this.x.helper(helper), [
+			operand: call(this.x.helper('boundArgs'), [
 				{ kind: 'array', items: names.map((name) => str(name)) },
 				...out,
 			]),

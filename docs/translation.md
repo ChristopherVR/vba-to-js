@@ -206,10 +206,12 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   and `IRight$Label`. Both references still point to the same object. Reverse
   translation restores the original interface declarations and private implementations.
   If one implementation writes a ByRef parameter, the interface and all its
-  implementations use a `Ref` at that position. Positional variables share the
-  caller's cell. Named arguments to an interface call evaluate in source order
-  and pass their values to `orderedArgs`, which places them in parameter order.
-  Translating back restores the names and evaluation order.
+  implementations use a `Ref` at that position. Both positional and named arguments
+  can share the caller's cell. A typed interface evaluates arguments in declaration
+  order, using the parameter names on the interface. A late-bound `Object` evaluates
+  arguments in source order and then matches names on the selected class method.
+  `lateRef` keeps writable storage available for a project method while a host receives
+  only values. Translating back restores argument names and explicit parentheses.
   Events are `VbEvent` fields (`Changed.raise(v)`).
   `WithEvents` fields are hooked with `hookEvents`.
 - A class member with `VB_UserMemId = -4` provides the enumerator for `For Each`.
@@ -299,10 +301,10 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Object lifetimes**. References stored on the host, in module variables and in
   instance fields can outlive a translated call. Termination timing for escaped
   references and reference cycles remains incomplete.
-- **Late-bound calls**. Passing a declared array such as `items` or `State.items()`
-  to a translated class method shares element writes with the caller. An explicit
-  `(items)` passes a copy. Replacing the entire array, assigning through other
-  writable ByRef positions and named calls on arbitrary objects remain limited.
+- **Late-bound calls**. Project class methods can update a scalar, a declared array
+  element or an entire array passed by name or position. An explicit `(items)`
+  passes a copy. Generic native JavaScript objects still lack VBA parameter names
+  and writable ByRef slots. Calls through a host require its own member contract.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
 - **Record transfers**. Array and nested record transfers and record-range
   locking still require the compiler.

@@ -94,6 +94,7 @@ export const RT_MEMBER_LIST = [
 	'dv',
 	'isP',
 	'named',
+	'namedRef',
 	'objectOf',
 	// storage
 	'ref',

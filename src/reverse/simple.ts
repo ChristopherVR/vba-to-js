@@ -126,8 +126,10 @@ export class SimpleWriter {
 			case 'vbCall':
 			case 'vbInvoke':
 				return [this.statementCall(this.x.calls.lateMember(e), args.slice(2), callee)];
-			case 'vbSetMember':
-				return [`${this.x.calls.lateMember(e)} = ${this.x.text(args[2] as B.Expression)}`];
+			case 'vbSetMember': {
+				const prefix = args[3]?.type === 'StringLiteral' && args[3].value === 'set' ? 'Set ' : '';
+				return [`${prefix}${this.x.calls.lateMember(e)} = ${this.x.text(args[2] as B.Expression)}`];
+			}
 			case 'vbStoreIndex': {
 				const [target, member, access, ...indices] = args;
 				const value = indices.pop();

@@ -3,12 +3,96 @@
 // arguments, Static locals, default-member Lets), so a by-value optimisation that trusts those
 // facts fails here.
 import { describe, expect, it } from 'vitest';
+import { hostClass, vLng } from 'vba-interpreter/runtime';
 import { printed } from '../test-support/run-vba';
 
 const cls = (name: string, source: string) => ({ name, kind: 'class' as const, source });
 const mod = (source: string) => ({ name: 'Module1', kind: 'standard' as const, source });
 
 describe('ByRef aliasing', () => {
+	it('passes evaluated named values to a host, even when a later argument changes the variable', async () => {
+		const host = hostClass({
+			name: 'Sink',
+			members: {
+				Observe: {
+					params: ['before', 'after'],
+					get: (_, args) => {
+						expect(args).toEqual([vLng(3), vLng(4)]);
+						return vLng(7);
+					},
+				},
+			},
+		})({});
+		const source = `Function NextValue(ByRef n As Long) As Long
+    n = n + 1
+    NextValue = n
+End Function
+Sub Main()
+    Dim n As Long, obj As Object
+    Set obj = Sink
+    n = 3
+    Debug.Print CStr(obj.Observe(before:=n, after:=NextValue(n)))
+    Debug.Print CStr(n)
+End Sub`;
+		expect(await printed(source, { globals: { Sink: host } })).toEqual(['7', '4']);
+	});
+
+	it('uses the interface declaration for argument order, names and writable references', async () => {
+		const contract = cls(
+			'ICounter',
+			`Public Sub Bump(ByRef num As Long, ByVal delta As Long, ByVal factor As Long)
+End Sub`,
+		);
+		const counter = cls(
+			'Counter',
+			`Implements ICounter
+Private Sub ICounter_Bump(ByRef x As Long, ByVal d As Long, ByVal f As Long)
+    x = x * f + d
+End Sub`,
+		);
+		const main = mod(`Function Mark(ByVal v As Long) As Long
+    Debug.Print CStr(v)
+    Mark = v
+End Function
+Sub Main()
+    Dim api As ICounter, n As Long
+    Set api = New Counter
+    n = 3
+    With api
+        .Bump factor:=Mark(9), delta:=Mark(6), num:=n
+    End With
+    Debug.Print CStr(n)
+End Sub`);
+		expect(await printed([main, counter, contract])).toEqual(['6', '9', '33']);
+	});
+
+	it('distinguishes missing, misplaced and unknown method arguments', async () => {
+		const counter = cls(
+			'Counter',
+			`Public Sub Bump(ByRef n As Long, Optional ByVal amount As Long = 1)
+    n = n + amount
+End Sub`,
+		);
+		const main = mod(`Sub Main()
+    Dim o As Object, n As Long
+    Set o = New Counter
+    On Error Resume Next
+    o.Bump amount:=2
+    Debug.Print CStr(Err.Number)
+    Err.Clear
+    o.Bump , amount:=2
+    Debug.Print CStr(Err.Number)
+    Err.Clear
+    o.Bump n, n:=n
+    Debug.Print CStr(Err.Number)
+    Err.Clear
+    o.Bump unknown:=n
+    Debug.Print CStr(Err.Number)
+    Debug.Print CStr(n)
+End Sub`);
+		expect(await printed([main, counter])).toEqual(['450', '449', '448', '448', '0']);
+	});
+
 	it('distinguishes whole-array subscripts from copying parentheses in late-bound calls', async () => {
 		const state = {
 			name: 'State',

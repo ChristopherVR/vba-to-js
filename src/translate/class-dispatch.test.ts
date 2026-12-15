@@ -1,33 +1,5 @@
 import { expect, it } from 'vitest';
-import { reverseModules } from '../reverse/index';
-import { runVba } from '../reverse/test-support/execute';
-import { translateAndRun } from './test-support/run';
-
-/** Exercise the same project before translation, in emitted TS and after reversing the TS. */
-async function check(source: string, classes: Record<string, string>, lines: string[]) {
-	const modules = [
-		{ name: 'M', kind: 'standard' as const, source },
-		...Object.entries(classes).map(([name, source]) => ({ name, kind: 'class' as const, source })),
-	];
-	const originals = modules.map(({ name, kind, source }) => ({
-		name,
-		kind,
-		code: source,
-		fileName: name + (kind === 'class' ? '.cls' : '.bas'),
-		diagnostics: [],
-	}));
-	const expected = await runVba(originals, 'Main');
-	expect(expected).toEqual({ lines, error: null });
-	const run = await translateAndRun(modules, 'M', 'Main');
-	expect(run.result.diagnostics).toEqual([]);
-	expect({ lines: run.printed, error: run.error }).toEqual(expected);
-	const back = reverseModules(
-		run.result.modules.map(({ fileName, code }) => ({ fileName, source: code })),
-	);
-	expect(back.diagnostics).toEqual([]);
-	expect(await runVba(back.modules, 'Main')).toEqual(expected);
-	return back.modules.map((m) => m.code).join('\n');
-}
+import { check } from './test-support/check-dispatch';
 
 it.each([false, true])(
 	'keeps independent interface slots and a public class method (indexed: %s)',
@@ -96,7 +68,9 @@ End Property`,
 	},
 );
 
-it('preserves interface argument order, omitted defaults and positional ByRef storage', async () => {
+// The following data-only probes use the results observed in a blank workbook
+// on desktop Excel 16.0.20625. An Object and a typed interface evaluate names differently.
+it('evaluates interface arguments in declaration order and writes through named ByRef slots', async () => {
 	const back = await check(
 		`Function Trace(ByVal text As String) As String
     Debug.Print text
@@ -135,14 +109,14 @@ End Function`,
 		[
 			'during 3',
 			'during 4',
-			'right',
 			'left',
+			'right',
 			'leftright',
 			'during 8',
 			'8',
 			'during 11',
-			'during 9',
-			'8',
+			'during 12',
+			'11',
 		],
 	);
 	expect(back).toContain('api.Combine(second:=Trace("right"), first:=Trace("left"))');

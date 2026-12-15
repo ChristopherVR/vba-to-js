@@ -20,6 +20,7 @@ import {
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
 import { implementedBy } from './members';
+import { LateCalls } from './late-calls';
 import { refinedType } from './typing';
 
 /**
@@ -41,6 +42,7 @@ export class ProgramFacts {
 	/** A binary string can cross procedure and module boundaries as a String. */
 	usesByteStrings = false;
 	readonly refParams = new Set<ParamSymbol>();
+	readonly late: LateCalls;
 	/** References to Variant storage whose indexed elements are explicitly assigned. */
 	readonly indexedVariantRefs = new Set<ParamSymbol>();
 	readonly cells = new Set<VariableSymbol | ParamSymbol>();
@@ -55,11 +57,13 @@ export class ProgramFacts {
 	private readonly interfaces = new Set<BoundModule>();
 
 	constructor(private readonly bound: BoundProgram) {
+		this.late = new LateCalls(bound);
 		this.terminators = bound.modules.some((m) => m.perInstance && m.groups.has('class_terminate'));
 		for (const module of bound.modules)
 			for (const iface of module.implements) this.interfaces.add(iface);
 		for (const proc of bound.procedures()) {
 			for (const p of proc.params) if (writesItself(p)) this.refParams.add(p);
+			this.late.register(proc);
 			this.linkImplementation(proc);
 		}
 		for (const proc of bound.procedures()) this.scan(proc, true);
@@ -194,6 +198,7 @@ export class ProgramFacts {
 			if (s.kind === 'Call') this.site(s, first, proc.module);
 			if (s.kind === 'RaiseEvent' && !first) this.raise(proc, s);
 			if (s.kind === 'Assignment') {
+				if (first) this.late.assignment(s.target, s.assignment === 'Set' ? 'set' : 'let');
 				if (first) this.indexedVariantAssignment(s.target);
 				else this.assignment(proc, s.target);
 			}
@@ -213,13 +218,16 @@ export class ProgramFacts {
 		if (inv?.kind === 'member' && (node.kind === 'Call' || node.kind === 'CallOrIndex')) {
 			const target = node.kind === 'Call' ? node.callee : node.target;
 			if (target.kind !== 'MemberAccess') return;
-			const proc = this.interfaceGroup(target)?.reader;
-			if (!proc) return;
-			node.args.forEach((arg, i) => {
-				const param = proc.params[i];
-				if (param && !arg.name && arg.value && param.passing === 'ByRef')
-					this.byRef(arg.value, param, first, module);
-			});
+			this.late.visit(
+				inv.name,
+				node.kind === 'CallOrIndex' ? node : undefined,
+				node.args,
+				this.interfaceGroup(target),
+				(place, param) => {
+					this.byRef(place, param, first, module);
+					return !first && this.refParams.has(param);
+				},
+			);
 			return;
 		}
 		if (inv?.kind !== 'call') return;

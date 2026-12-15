@@ -40,8 +40,10 @@ export class Lowering {
 	 * object's implementation of that interface rather than its own public members.
 	 */
 	memberName(target: Expression, name: string): string {
-		if (target.kind !== 'MemberAccess' || !target.object) return name;
-		const t = this.typeOf(target.object);
+		if (target.kind !== 'MemberAccess') return name;
+		const receiver = target.object ?? this.ctx.bound.withBlock(target)?.statement.object;
+		if (!receiver) return name;
+		const t = this.typeOf(receiver);
 		if (t.kind !== 'object' || t.classModule === null) return name;
 		const module = this.ctx.bound.module(t.classModule);
 		if (!module || !this.ctx.program.analysis.interfaces.has(module)) return name;

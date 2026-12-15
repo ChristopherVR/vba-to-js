@@ -10,7 +10,8 @@ import {
 	counted,
 	EMPTY,
 	EventHub,
-	placeArgs,
+	MISSING,
+	placeArguments,
 	VbaRuntimeError,
 	type EventSink,
 	type MaybePromise,
@@ -20,21 +21,21 @@ import {
 	type VbaObject,
 	type VObj,
 } from 'vba-interpreter/runtime';
-import { isRef, LATE_TARGET, type LateArg, type LateProc, type LateTarget } from './adapt';
+import { LATE_TARGET, type LateArg, type LateNamed, type LateProc, type LateTarget } from './adapt';
+import { hostValue, invokeHost } from './objects';
 import type { RunEntry } from './entry';
 import { releaseFields, type Lifetimes, type Terminable } from './lifetime';
 import { isP } from './promise';
 
-/** One public member of a class: up to one procedure per access kind. */
-export interface ClassMember {
-	get?: LateProc;
-	let?: LateProc;
-	set?: LateProc;
-	/** A Sub or Function called as a method. */
-	call?: LateProc;
-	/** Parameter names, to place named arguments. */
-	params?: readonly string[];
+/** Each accessor has its own signature. The final Let or Set parameter is the
+ * assignment value, never a named index. */
+interface Accessor {
+	readonly proc: LateProc;
+	readonly names: readonly string[];
+	readonly required: number;
 }
+
+export type ClassMember = Partial<Record<'get' | 'let' | 'set' | 'call', Accessor>>;
 
 export interface ClassOptions {
 	readonly name: string;
@@ -66,16 +67,21 @@ export class CompiledClass {
 	/** Adds a member accessor; `kind` is the procedure kind it implements. */
 	add(
 		name: string,
-		kind: keyof Omit<ClassMember, 'params'>,
+		kind: keyof ClassMember,
 		proc: LateProc,
 		params: readonly string[],
 		isPublic: boolean,
+		required = 0,
 	): void {
 		const table = isPublic ? this.members : this.interfaceMembers;
 		const key = name.toLowerCase();
 		const m = table.get(key) ?? {};
-		m[kind] = proc;
-		if (!m.params || params.length > m.params.length) m.params = params;
+		const setter = kind === 'let' || kind === 'set';
+		m[kind] = {
+			proc,
+			names: setter ? params.slice(0, -1) : params,
+			required: setter ? Math.max(0, required - 1) : required,
+		};
 		table.set(key, m);
 	}
 
@@ -143,35 +149,51 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		kind: 'get' | 'call',
 		name: string,
 		args: readonly LateArg[],
-		named?: NamedArgs,
+		named?: LateNamed,
 	): MaybePromise<Value> {
 		const m = this.cls.lookup(name);
-		if (!m) {
-			const values = args.map((a) => (isRef(a) ? a.get() : a));
-			const host = this.fallback();
-			return kind === 'get' ? host.get(name, values, named) : host.call(name, values, named);
-		}
-		const proc = kind === 'get' ? (m.get ?? m.call) : (m.call ?? m.get);
-		if (!proc) throw new VbaRuntimeError(kind === 'get' && (m.let || m.set) ? 394 : 438);
-		return proc(placeArgs(args as Value[], named, m.params), this);
+		if (!m) return invokeHost(this.fallback(), kind, name, args, named);
+		const method = kind === 'get' ? (m.get ?? m.call) : (m.call ?? m.get);
+		if (!method) throw new VbaRuntimeError(kind === 'get' && (m.let || m.set) ? 394 : 438);
+		const slots = named?.size
+			? placeArguments<LateArg>(args, named, method.names, MISSING, method.required)
+			: args;
+		return method.proc(slots, this);
 	}
 
 	let(name: string, args: readonly Value[], value: Value): MaybePromise<void> {
-		return this.external(() => {
-			const m = this.cls.lookup(name);
-			if (!m) return this.fallback().let(name, args, value);
-			if (!m.let) throw new VbaRuntimeError(m.get ? 451 : 438);
-			return done(m.let([...args, value], this));
-		}, undefined);
+		return this.external(() => this.storeMember('let', name, args, value), undefined);
 	}
 
 	set(name: string, args: readonly Value[], value: VObj): MaybePromise<void> {
-		return this.external(() => {
-			const m = this.cls.lookup(name);
-			if (!m) return this.fallback().set(name, args, value);
-			if (!m.set) throw new VbaRuntimeError(m.get || m.let ? 383 : 438);
-			return done(m.set([...args, value], this));
-		}, undefined);
+		return this.external(() => this.storeMember('set', name, args, value), undefined);
+	}
+
+	storeMember(
+		kind: 'let' | 'set',
+		name: string,
+		args: readonly LateArg[],
+		value: Value,
+		named?: LateNamed,
+	): MaybePromise<void> {
+		const m = this.cls.lookup(name);
+		if (!m) {
+			const host = this.fallback();
+			const indices = args.map(hostValue);
+			if (kind === 'let') return host.let(name, indices, value);
+			if (value.vt !== 9) throw new VbaRuntimeError(424);
+			return host.set(name, indices, value);
+		}
+		const setter = m[kind];
+		if (!setter) {
+			if (kind === 'let') throw new VbaRuntimeError(m.get ? 451 : 438);
+			if (!name && m.get) throw new VbaRuntimeError(451);
+			throw new VbaRuntimeError(m.get || m.let ? 450 : 438);
+		}
+		const slots = placeArguments<LateArg>(args, named, setter.names, MISSING, setter.required);
+		while (slots.length < setter.names.length) slots.push(MISSING);
+		slots.push(value);
+		return done(setter.proc(slots, this));
 	}
 
 	call(name: string, args: readonly Value[], named?: NamedArgs): MaybePromise<Value> {

@@ -275,11 +275,11 @@ export class CallTranslator {
 			const receiver = statement ? object : call(this.x.helper('vbRequireObject'), [object]);
 			return this.invoke(group, access, receiver, this.args.forInterface(group.reader, args));
 		}
-		return call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [
-			object,
-			str(canonical),
-			...this.args.late(args),
-		]);
+		const actual = this.args.late(args);
+		return this.args.withRefs(
+			actual,
+			call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [object, str(canonical), ...actual]),
+		);
 	}
 
 	/** Whether an expression is reached from a host object (`Range("A1").Font`, `.Cells` in a With). */

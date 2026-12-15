@@ -39,7 +39,7 @@ import { errHostObject } from './errors';
 import { EventSlot, raiseEvent } from './events';
 import { ldef, lv } from './let';
 import { forContinues } from './loops';
-import { named, ObjectAccess, isP, objectOf, sy } from './objects';
+import { named, namedRef, ObjectAccess, isP, objectOf, sy } from './objects';
 import { createLibrary } from './library';
 import { StringStatements } from './strings';
 import type { RuntimeServices } from './runtime';
@@ -161,6 +161,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		dv: o.dv,
 		isP,
 		named,
+		namedRef,
 		objectOf,
 		ref: st.ref,
 		tmp: st.tmp,

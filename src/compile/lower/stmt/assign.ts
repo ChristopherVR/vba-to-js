@@ -194,16 +194,35 @@ export class AssignmentLowerer {
 					];
 				}
 				const object = this.props.object(target.target);
-				const { values } = this.L.calls.args.late(target.args);
+				const contract =
+					tb?.kind === 'member' && tb.objectType.kind === 'object' && tb.objectType.classModule
+						? this.L.ctx.bound
+								.module(tb.objectType.classModule)
+								?.groups.get(inv.name.toLowerCase())
+								?.forAccess(set ? 'set' : 'let')
+						: undefined;
+				const slots = contract && this.L.calls.args.forInterface(contract, target.args);
+				const { values, named } = slots
+					? { values: slots, named: null }
+					: this.L.calls.args.late(target.args, true);
+				// The runtime accepts the optional name map last, but all index arguments
+				// must be evaluated before the right-hand side.
+				const receiver = named ? this.props.hoist(object) : { pre: [], ref: object };
+				const indices = named ? this.props.hoist(values) : { pre: [], ref: values };
+				const map = named ? this.props.hoist(named) : null;
 				return [
+					...receiver.pre,
+					...indices.pre,
+					...(map?.pre ?? []),
 					exprStmt(
 						this.L.settle(
 							rtCall(
 								set ? 'mset' : 'mlet',
-								object,
+								receiver.ref,
 								lit(this.L.memberName(target.target, inv.name)),
-								values,
+								indices.ref,
 								value,
+								...(map ? [map.ref] : []),
 							),
 						),
 					),

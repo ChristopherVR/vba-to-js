@@ -38,7 +38,9 @@ function isDispatchMetadata(m: B.Node): boolean {
 		m.key.type === 'StringLiteral' &&
 		([DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, NEW_ENUM, INTERFACE_MEMBERS].includes(m.key.value) ||
 			(m.key.value.startsWith(DISPATCH_PREFIX) &&
-				/^(get|let|set|ref|types|alias):[^:]+$/.test(m.key.value.slice(DISPATCH_PREFIX.length)))) &&
+				/^(get|let|set|ref|params|types|alias):[^:]+$/.test(
+					m.key.value.slice(DISPATCH_PREFIX.length),
+				))) &&
 		m.value?.type === 'StringLiteral'
 	);
 }

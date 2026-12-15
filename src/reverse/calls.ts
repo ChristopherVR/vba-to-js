@@ -40,6 +40,7 @@ const TRANSPARENT = new Set([
 	'predeclared',
 	'copy',
 	'copyArray',
+	'lateRef',
 	'basicValue',
 	'isTrue',
 	'each',
@@ -306,6 +307,7 @@ export class CallWriter {
 				return this.applied('CLng', args);
 			case 'fileNumber':
 				return atom(`#${arg(0).text}`);
+			case 'copyArgument':
 			case 'refCopy':
 				return atom(`(${arg(0).text})`);
 			case 'foldedDouble': {

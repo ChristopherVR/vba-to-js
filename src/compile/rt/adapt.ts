@@ -14,7 +14,6 @@ import {
 	vLng,
 	vStr,
 	type MaybePromise,
-	type NamedArgs,
 	type Ref,
 	type Value,
 } from 'vba-interpreter/runtime';
@@ -24,6 +23,7 @@ import { isP } from './promise';
 
 /** An argument from outside generated code: a value (passed ByVal) or a reference. */
 export type LateArg = Value | Ref;
+export type LateNamed = ReadonlyMap<string, LateArg>;
 
 /** A compiled procedure in its native form (raw JS arguments). */
 export type NativeProc = (...args: unknown[]) => unknown;
@@ -43,8 +43,15 @@ export interface LateTarget {
 		kind: 'get' | 'call',
 		name: string,
 		args: readonly LateArg[],
-		named?: NamedArgs,
+		named?: LateNamed,
 	): MaybePromise<Value>;
+	storeMember(
+		kind: 'let' | 'set',
+		name: string,
+		args: readonly LateArg[],
+		value: Value,
+		named?: LateNamed,
+	): MaybePromise<void>;
 }
 
 export const isLateTarget = (o: object): o is LateTarget => LATE_TARGET in o;

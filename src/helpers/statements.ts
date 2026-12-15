@@ -6,6 +6,7 @@ import {
 	VbaRuntimeError,
 	VT,
 	add,
+	alignString,
 	letAs,
 	vInt,
 	given,
@@ -15,17 +16,17 @@ import {
 	noMember,
 	notSupported,
 	placeArgs,
-	toStr,
 } from 'vba-interpreter/runtime';
 import { DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, DISPATCH_PREFIX, NEW_ENUM } from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
 import { CLng } from './library-text';
+import { hostArgument, memberArguments } from './late-args';
 import { dispatchName, find, read } from './lookup';
 import { Collection } from './objects';
 import { NamedArgument, runtimeObject, splitArguments } from './runtime-object';
 import { session } from './session';
 import { elementRef, ref, refItem, type Ref } from './types';
-import { codec, fromValue, fromVariant, Missing, toValue, type Variant } from './values';
+import { codec, fromValue, fromVariant, toValue, type Variant } from './values';
 
 const midSetter =
 	(replace: typeof midAssign) =>
@@ -48,14 +49,12 @@ export const MidBSet = midSetter(midBAssign);
 
 /** `LSet target = value`: the value left-aligned in the target's length (cut or space-padded). */
 export function LSet(target: string, value: Variant): string {
-	const text = toStr(toValue(value), session());
-	return text.length >= target.length ? text.slice(0, target.length) : text.padEnd(target.length);
+	return fromValue(alignString(toValue(target), toValue(value), 'left', session())) as string;
 }
 
 /** `RSet target = value`: the value right-aligned in the target's length. */
 export function RSet(target: string, value: Variant): string {
-	const text = toStr(toValue(value), session());
-	return text.length >= target.length ? text.slice(0, target.length) : text.padStart(target.length);
+	return fromValue(alignString(toValue(target), toValue(value), 'right', session())) as string;
 }
 
 /**
@@ -128,11 +127,13 @@ export function refIndex(target: Variant, ...indices: Variant[]): Ref<Variant> {
  */
 export function vbCall(target: Variant, name: string, ...args: Variant[]): Variant {
 	const bridge = runtimeObject(target);
-	if (bridge) return bridge.invoke('get', name, args);
+	if (bridge) return bridge.invoke('get', name, args.map(hostArgument));
 	if (target === null) throw new VbaRuntimeError(91);
 	if (typeof target !== 'object') return noMember(name);
 	const hasNames = args.some((arg) => arg instanceof NamedArgument);
+	const getter = dispatchName(target, DISPATCH_PREFIX + 'get:' + name.toLowerCase());
 	if (target instanceof Collection) {
+		args = args.map(hostArgument);
 		const method = name.toLowerCase();
 		const params =
 			method === 'add'
@@ -148,41 +149,25 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 				given(v) ? fromVariant(v) : undefined,
 			);
 		}
-	} else if (hasNames) return notSupported('Named arguments on a native object');
-	const getter = dispatchName(target, DISPATCH_PREFIX + 'get:' + name.toLowerCase());
+	} else if (
+		hasNames &&
+		dispatchName(target, DISPATCH_PREFIX + 'params:' + (getter ?? name).toLowerCase()) === undefined
+	)
+		return notSupported('Named arguments on a native object');
 	const found = find(target, [getter ?? name]) ?? noMember(name);
 	const m = read(target, found);
 	if (typeof m === 'function') return invokeMember(target, found, m, args);
-	return args.length === 0 ? (m as Variant) : vbIndex(m as Variant, ...args);
+	return args.length === 0 ? (m as Variant) : vbIndex(m as Variant, ...args.map(hostArgument));
 }
 
-/** Late-bound property and field arguments are values, even at a writable ByRef slot. */
 function invokeMember(target: object, name: string, method: Function, args: Variant[]): Variant {
-	// Typed indices compare as scalars inside the property even when supplied as Variants.
-	const types = dispatchName(target, DISPATCH_PREFIX + 'types:' + name.toLowerCase());
-	if (types) {
-		types.split(',').forEach((type, i) => {
-			if (!type || i >= args.length) return;
-			args[i] =
-				args[i] === Missing
-					? undefined
-					: fromValue(letAs(Number(type), toValue(args[i]), session()));
-		});
-	}
-	const positions = dispatchName(target, DISPATCH_PREFIX + 'ref:' + name.toLowerCase());
-	if (positions) {
-		for (const position of positions.split(',')) {
-			const i = Number(position);
-			if (Number.isInteger(i) && i >= 0 && i < args.length) args[i] = ref(args[i]);
-		}
-	}
-	return Reflect.apply(method, target, args) as Variant;
+	return Reflect.apply(method, target, memberArguments(target, name, args)) as Variant;
 }
 
 /** A late-bound call as a statement uses the object's Sub/Function dispatch. */
 export function vbInvoke(target: Variant, name: string, ...args: Variant[]): void {
 	const bridge = runtimeObject(target);
-	if (bridge) bridge.invoke('call', name, args);
+	if (bridge) bridge.invoke('call', name, args.map(hostArgument));
 	else vbCall(target, name, ...args);
 }
 
@@ -205,7 +190,11 @@ export function vbStoreIndex(
 		access = 'let';
 	}
 	const bridge = runtimeObject(target);
-	if (bridge) return bridge.store(access, name, args, value);
+	if (bridge) {
+		if (args.some((arg) => arg instanceof NamedArgument))
+			return notSupported('Named property indices on a native object');
+		return bridge.store(access, name, args.map(hostArgument), value);
+	}
 	if (target === null) throw new VbaRuntimeError(91);
 	if (
 		target instanceof Collection &&
@@ -224,13 +213,22 @@ export function vbStoreIndex(
 			const key = find(target, [setter], 'set') ?? noMember(name);
 			const method = read(target, key);
 			if (typeof method !== 'function') throw new VbaRuntimeError(450);
-			invokeMember(target, key, method, [...args, value]);
+			Reflect.apply(method, target, memberArguments(target, key, [...args, value], true));
 			return;
 		}
-		if (!name && dispatchName(target, DEFAULT_GET)) {
+		const getter = name
+			? dispatchName(target, DISPATCH_PREFIX + 'get:' + name.toLowerCase())
+			: dispatchName(target, DEFAULT_GET);
+		if (
+			name &&
+			access === 'set' &&
+			(getter || dispatchName(target, DISPATCH_PREFIX + 'let:' + name.toLowerCase()))
+		)
+			throw new VbaRuntimeError(450);
+		if (getter) {
 			// A read-only property may return an object with its own default Let.
 			if (access === 'let') {
-				const result = vbIndex(target, ...args);
+				const result = name ? vbCall(target, name, ...args) : vbIndex(target, ...args);
 				if (toValue(result).vt === VT.Object) return vbLetDefault(result, value);
 			}
 			throw new VbaRuntimeError(451);
@@ -238,7 +236,7 @@ export function vbStoreIndex(
 	}
 	const array = name === '' ? target : vbMember(target, name);
 	if (arrayStore(array)) {
-		elementRef(array, indexTuple(args)).value = value;
+		elementRef(array, indexTuple(args.map(hostArgument))).value = value;
 		return;
 	}
 	notSupported('Assignment through an indexed property');
@@ -253,14 +251,21 @@ export function vbStoreIndex(
 export const vbMember = (target: Variant, name: string): Variant => vbCall(target, name);
 
 /** Stores into a member named like JavaScript's own machinery (see {@link vbMember}). */
-export function vbSetMember(target: Variant, name: string, value: Variant): void {
+export function vbSetMember(
+	target: Variant,
+	name: string,
+	value: Variant,
+	access: 'let' | 'set' = 'let',
+): void {
 	const bridge = runtimeObject(target);
-	if (bridge) return bridge.store('let', name, [], value);
+	if (bridge) return bridge.store(access, name, [], value);
 	if (target === null) throw new VbaRuntimeError(91);
 	if (typeof target !== 'object') return void noMember(name);
+	if (access === 'set' && dispatchName(target, DISPATCH_PREFIX + 'set:' + name.toLowerCase()))
+		return vbStoreIndex(target, name, access, value);
 	const setter = dispatchName(target, DISPATCH_PREFIX + 'alias:' + name.toLowerCase());
 	const key = find(target, [setter ?? name], 'set') ?? noMember(name);
-	if (!Reflect.set(target, key, value)) throw new VbaRuntimeError(451);
+	if (!Reflect.set(target, key, value)) throw new VbaRuntimeError(access === 'set' ? 450 : 451);
 }
 
 /** `obj = value`: Let through the declared default setter or the host's conventional name. */

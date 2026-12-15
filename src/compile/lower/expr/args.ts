@@ -1,6 +1,6 @@
 // Arguments: to a compiled procedure in its native convention (`Signatures`), to a library
 // function (Values, `undefined` when omitted) and to a late-bound member (Values, Missing when
-// omitted, named arguments as a `NamedArgs` map).
+// omitted, references for assignable arguments to project class members).
 import type { Argument, Expression } from 'vba-interpreter/lang';
 import type {
 	BoundArgument,
@@ -105,7 +105,22 @@ export class ArgumentLowerer {
 			e.kind === 'CallOrIndex' && !e.args.length && this.L.typeOf(e.target).kind === 'array'
 				? e.target
 				: e;
-		return this.isReference(target) ? this.reference(target) : this.L.value(e);
+		if (!this.isReference(target)) return this.L.value(e);
+		const ref = this.reference(target);
+		return a.name ? rtCall('namedRef', ref) : ref;
+	}
+
+	/** The implementation may name its parameters differently. Through the interface,
+	 * evaluate arguments in declaration order and dispatch them positionally. */
+	forInterface(proc: BoundProcedure, args: readonly Argument[]): JsExpr | undefined {
+		const slots: Argument[] = [];
+		for (const arg of args) {
+			const name = arg.name?.name.toLowerCase();
+			const i = name ? proc.params.findIndex((p) => p.name.toLowerCase() === name) : slots.length;
+			if (i < 0 || slots[i]) return;
+			slots[i] = arg;
+		}
+		return array(Array.from(slots, (a) => (a ? this.lateArgument(a, true) : rt('MISSING'))));
 	}
 
 	/** Array indices as a JS array of raw Longs. */
@@ -127,7 +142,7 @@ export class ArgumentLowerer {
 	}
 
 	/**
-	 * Late-bound arguments: positional Values and, when any argument is named, a NamedArgs map.
+	 * Late-bound arguments: positional arguments and a map for named ones.
 	 * With `refs`, variables travel as references (a member call: a compiled class's ByRef
 	 * parameter then writes back; host objects receive the values).
 	 */
@@ -143,7 +158,7 @@ export class ArgumentLowerer {
 		const map = rtCall(
 			'named',
 			array(named.map((a) => lit(a.name?.name ?? ''))),
-			array(named.map((a) => (a.value ? this.L.value(a.value) : rt('MISSING')))),
+			array(named.map((a) => this.lateArgument(a, refs))),
 		);
 		return { values, named: map };
 	}

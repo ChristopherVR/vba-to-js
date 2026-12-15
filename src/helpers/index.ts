@@ -48,6 +48,7 @@ export {
 	UBound,
 	copy,
 	copyArray,
+	copyArray as copyArgument,
 	newArray,
 	newFixedStringArray,
 	newObjectArray,
@@ -91,6 +92,7 @@ export {
 export { dateLit } from './dates';
 export { foldedDouble, numericLiteral } from './numbers';
 export { boundArgs, namedArg, orderedArgs } from './runtime-object';
+export { lateRef } from './late-args';
 export {
 	LSet,
 	MidBSet,

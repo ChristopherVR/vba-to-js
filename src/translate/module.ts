@@ -255,6 +255,12 @@ export class ModuleTranslator {
 			if (bp.kind.startsWith('Property')) {
 				const access = bp.kind.slice('Property'.length).toLowerCase();
 				this.dispatch.set(`${access}:${name}`, form.name);
+			}
+			if (this.ctx.facts.late.members.has(bp)) {
+				const names = bp.params.map((p) => p.name + (p.paramArray ? '*' : p.optional ? '?' : ''));
+				this.dispatch.set(`params:${form.name.toLowerCase()}`, names.join(','));
+			}
+			if (bp.kind.startsWith('Property') || this.ctx.facts.late.members.has(bp)) {
 				const types = bp.params.map((p) => (p.type.kind === 'scalar' ? p.type.vt : ''));
 				if (types.some(Boolean))
 					this.dispatch.set(`types:${form.name.toLowerCase()}`, types.join(','));
