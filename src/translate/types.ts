@@ -13,16 +13,26 @@ import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
 import { call, id, lit, str, type Expr } from '../ts/ast';
 import type { ProgramNames } from './generated';
 import type { ImportSet } from './imports';
+import type { ExpressionTranslator } from './expressions';
 
-/** Decimal widths can be encoded in a type alias and reconstructed without comments. */
-export function fixedWidth(t: StaticType): number | undefined {
+/** MS-VBAL 5.2.3.1.4: an integer or the simple name of a declared constant. */
+export function fixedWidth(bound: BoundProgram, t: StaticType): number | string | undefined {
 	if (t.kind !== 'scalar' || t.name !== 'String') return undefined;
 	const length = t.fixedLength;
+	if (length?.kind === 'Name' && bound.binding(length)?.kind === 'const') return length.name.name;
 	return length?.kind === 'NumberLiteral' &&
 		/^[1-9]\d*$/.test(length.text) &&
 		validFixedStringWidth(length.value)
 		? length.value
 		: undefined;
+}
+
+/** Preserve the bound symbol (including imports or renamed locals), with Long coercion. */
+export function widthExpression(x: ExpressionTranslator, t: StaticType): Expr | undefined {
+	const width = fixedWidth(x.ctx.bound, t);
+	if (typeof width === 'number') return lit(String(width));
+	if (width === undefined || t.kind !== 'scalar' || !t.fixedLength) return;
+	return x.width(t.fixedLength);
 }
 
 /** What the operators need to know about a value's type. */
@@ -118,7 +128,7 @@ export class TypeMapper {
 					const owner = this.enumOwner(t.enumName);
 					return owner ? this.declared(t.enumName, owner) : this.imports.type('Long');
 				}
-				const width = fixedWidth(t);
+				const width = fixedWidth(this.bound, t);
 				if (width !== undefined) {
 					const alias = fixedStringAlias(width);
 					this.fixedStringAliases.add(alias);
@@ -176,15 +186,19 @@ export class TypeMapper {
 	 * The value a variable of type `t` starts with; undefined for Variant (Empty). `bounds` are a
 	 * fixed array's declared bounds; `base` the module's Option Base.
 	 */
-	initial(t: StaticType, bounds: readonly Expr[][] | null, isNew: boolean): Expr | undefined {
+	initial(
+		x: ExpressionTranslator,
+		t: StaticType,
+		bounds: readonly Expr[][] | null,
+		isNew: boolean,
+	): Expr | undefined {
 		switch (t.kind) {
 			case 'variant':
 				return undefined;
 			case 'scalar': {
 				if (t.enumName !== null) return lit('0');
-				const width = fixedWidth(t);
-				if (width !== undefined)
-					return call(this.imports.helper('fixedString'), [lit(String(width))]);
+				const width = widthExpression(x, t);
+				if (width !== undefined) return call(this.imports.helper('fixedString'), [width]);
 				const spelling = TYPE_SPELLINGS[t.name as VbaTypeName];
 				if (spelling.init === null) return undefined;
 				if (/^[A-Z]/.test(spelling.init)) return this.imports.helper(spelling.init);
@@ -208,11 +222,11 @@ export class TypeMapper {
 				const dims = (bounds ?? []).map((b) =>
 					b.length === 1 ? (b[0] as Expr) : ({ kind: 'array', items: b } as Expr),
 				);
-				const width = fixedWidth(t.element);
+				const width = widthExpression(x, t.element);
 				if (width !== undefined)
-					return call(this.imports.helper('newFixedStringArray'), [lit(String(width)), ...dims]);
+					return call(this.imports.helper('newFixedStringArray'), [width, ...dims]);
 				if (isNew && t.element.kind === 'object') {
-					const create = this.initial(t.element, null, true);
+					const create = this.initial(x, t.element, null, true);
 					if (create?.kind === 'new')
 						return call(this.imports.helper('newObjectArray'), [
 							{ kind: 'arrow', params: [], body: create },

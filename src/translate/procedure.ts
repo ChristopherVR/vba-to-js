@@ -3,7 +3,12 @@
 // parameter for a ParamArray), the body laid out by its shape, and the result returned directly
 // or through a `result` variable. Static locals are hoisted next to the function by the module.
 import type { Statement } from 'vba-interpreter/lang';
-import type { BoundProcedure, ParamSymbol, VariableSymbol } from 'vba-interpreter/semantic';
+import {
+	forEachStatement,
+	type BoundProcedure,
+	type ParamSymbol,
+	type VariableSymbol,
+} from 'vba-interpreter/semantic';
 import { PRAGMA, SHADOW_LOCAL, STATIC_PROCEDURE } from '../bridge/names';
 import { assign, call, exprStmt, id, str, type Expr, type Param, type Stmt } from '../ts/ast';
 import { BodyTranslator } from './body';
@@ -65,6 +70,14 @@ export class ProcedureTranslator {
 		if (this.proc.objectSlots && this.proc.resultName)
 			this.proc.objectSlots.push(id(this.proc.resultName));
 		this.hoistNested(decl.body);
+		this.proc.hoistConstants =
+			bp.consts.length > 0 &&
+			bp.locals.some((local) => {
+				const width = local.declaration?.asClause?.fixedLength;
+				if (!width) return false;
+				const b = this.ctx.bound.binding(width);
+				return b?.kind === 'const' && b.symbol.procedure !== null;
+			});
 		const params = bp.params.map((p) => this.param(p));
 		const endOffset = decl.endSpan?.start.offset ?? decl.span.end.offset;
 		const main = this.proc.jumps.layout(decl.body, endOffset);
@@ -79,6 +92,10 @@ export class ProcedureTranslator {
 				out.push(exprStmt(assign(target, call(this.x.helper('unwrapOptionalValue'), [target]))));
 			}
 		}
+		if (this.proc.hoistConstants)
+			forEachStatement(decl.body, (s) => {
+				if (s.kind === 'ConstDeclaration') out.push(...this.body.misc.constants(s));
+			});
 		if (this.proc.resultName && bp.result) {
 			out.push(declareVariable(this.x, bp.result, this.proc.resultName));
 		}
@@ -139,7 +156,7 @@ export class ProcedureTranslator {
 				? this.x.coerced(p.defaultValue, p.type)
 				: p.type.kind === 'variant'
 					? this.x.helper('Missing')
-					: (this.ctx.types.initial(p.type, null, false) ?? id('undefined'));
+					: (this.ctx.types.initial(this.x, p.type, null, false) ?? id('undefined'));
 			const cell: Expr = {
 				kind: 'call',
 				callee: this.x.helper('ref'),
@@ -151,7 +168,7 @@ export class ProcedureTranslator {
 		if (!p.optional) return { name, type: base };
 		if (p.defaultValue) return { name, type: base, init: this.x.coerced(p.defaultValue, p.type) };
 		if (p.type.kind === 'variant') return { name, type: base, init: this.x.helper('Missing') };
-		const init = this.ctx.types.initial(p.type, null, false);
+		const init = this.ctx.types.initial(this.x, p.type, null, false);
 		return init ? { name, type: base, init } : { name, type: base, optional: true };
 	}
 }

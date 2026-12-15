@@ -61,20 +61,20 @@ export class Storage {
 	readonly ixD = (x: number): number => this.conv.dToLng(x);
 
 	/**
-	 * A new array: `bounds` as flat lo/hi pairs (null for a dynamic array), `init` builds an
-	 * element of a UDT array.
+	 * A new array: flat lo/hi pairs (null for a dynamic array), with an optional
+	 * UDT element factory or a fixed string width.
 	 */
 	readonly arr = (
 		elemVt: number,
 		bounds: readonly number[] | null,
 		fixed: boolean,
-		init?: () => Value,
+		init?: (() => Value) | number,
 	): VbaArray =>
 		new VbaArray(elemVt, bounds ? boundsOf(bounds) : [], {
 			fixed,
 			env: this.env,
 			counting: this.counting && (elemVt === 9 || elemVt === 12),
-			...(init ? { init } : {}),
+			...(typeof init === 'number' ? { fixedStringLength: init } : init ? { init } : {}),
 		});
 
 	/**

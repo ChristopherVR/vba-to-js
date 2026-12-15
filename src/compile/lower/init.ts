@@ -47,7 +47,7 @@ export class InitialValues {
 		}
 	}
 
-	/** `$.arr(elemVt, bounds | null, fixed, init?)`. */
+	/** `$.arr(elemVt, bounds | null, fixed, initOrWidth?)`. */
 	array(element: StaticType, bounds: readonly ArrayBound[] | null): JsExpr {
 		const elemVt = storageVtOf(element);
 		const base = this.L.ctx.module.options.base;
@@ -65,6 +65,8 @@ export class InitialValues {
 			const init = arrow([], rtCall('newUdt', this.udt(element.udt)));
 			return rtCall('arr', lit(elemVt), flat, fixed, init);
 		}
+		if (element.kind === 'scalar' && element.fixedLength)
+			return rtCall('arr', lit(elemVt), flat, fixed, this.L.raw(element.fixedLength, 3));
 		return rtCall('arr', lit(elemVt), flat, fixed);
 	}
 

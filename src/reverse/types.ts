@@ -17,7 +17,7 @@ export type DictKind = 'map' | 'set' | 'record';
 export interface VbaType {
 	/** `Long`, `String`, `Variant`, `Object`, a class, a user-defined type or an enum. */
 	readonly name: string;
-	readonly fixedStringWidth?: number;
+	readonly fixedStringWidth?: number | string;
 	readonly declarationStyle?: 'suffix' | 'default';
 	/** Whether it is an array of `name` (`Dim a() As Long`). */
 	readonly array: boolean;

@@ -5,24 +5,25 @@ import type { StaticType } from 'vba-interpreter/semantic';
 import { call, id, lit, member, str, exprStmt, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
-import { fixedWidth } from './types';
+import { widthExpression } from './types';
+import type { ExpressionTranslator } from './expressions';
 import { variantExpr } from './numeric-variant';
 
 /** Field order and fixed widths come from the VBA declaration, not JS types. */
-export function recordLayout(type: StaticType): Expr | undefined {
+export function recordLayout(x: ExpressionTranslator, type: StaticType): Expr | undefined {
 	if (type.kind !== 'udt') return;
 	const fields: Expr[] = [];
 	for (const field of type.udt.fields) {
 		const t = field.type;
 		if (t.kind !== 'scalar' && t.kind !== 'variant') return;
-		const width = fixedWidth(t);
+		const width = widthExpression(x, t);
 		if (t.kind === 'scalar' && t.fixedLength && width === undefined) return;
 		fields.push({
 			kind: 'array',
 			items: [
 				str(field.name),
 				str(t.kind === 'scalar' ? t.name : 'Variant'),
-				...(width === undefined ? [] : [lit(String(width))]),
+				...(width === undefined ? [] : [width]),
 			],
 		});
 	}
@@ -99,10 +100,10 @@ export function fileStatement(body: BodyTranslator, s: Files): Stmt[] {
 		case 'Get':
 		case 'Put': {
 			const type = x.typeOf(s.target);
-			const layout = recordLayout(type);
+			const layout = recordLayout(x, type);
 			if (!layout && type.kind !== 'scalar' && type.kind !== 'variant')
 				return body.untranslated(s, 'Record and array file transfers require a compiled program');
-			const width = fixedWidth(type);
+			const width = widthExpression(x, type);
 			if (type.kind === 'scalar' && type.fixedLength && width === undefined)
 				return body.untranslated(s, 'Dynamic field widths require a compiled program');
 			return emit(
@@ -110,7 +111,7 @@ export function fileStatement(body: BodyTranslator, s: Files): Stmt[] {
 				s.recordNumber ? operand(s.recordNumber) : id('undefined'),
 				s.kind === 'Get' ? ref(s.target) : operand(s.target),
 				layout ?? field(s.target),
-				...(width === undefined ? [] : [lit(String(width))]),
+				...(width === undefined ? [] : [width]),
 			);
 		}
 	}

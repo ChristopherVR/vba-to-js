@@ -138,8 +138,11 @@ export function isDefault(
 		if (x.calls.helperName(init.callee) === 'fixedString')
 			return (
 				init.arguments.length === 1 &&
-				init.arguments[0]?.type === 'NumericLiteral' &&
-				init.arguments[0].value === t.fixedStringWidth
+				!!init.arguments[0] &&
+				(typeof t.fixedStringWidth === 'string'
+					? isConstant(init.arguments[0], x)
+					: init.arguments[0].type === 'NumericLiteral' &&
+						init.arguments[0].value === t.fixedStringWidth)
 			);
 		// A record's factory (`newPoint()`) and an array without bounds are the default.
 		if (/^new[A-Z]/.test(name) && x.ctx.program.records.has(lower(name.slice(3))))

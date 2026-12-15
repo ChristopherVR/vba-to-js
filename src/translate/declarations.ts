@@ -68,7 +68,7 @@ export class DeclarationTranslator {
 					f.bounds && f.bounds.length > 0 ? this.x.bounds(f.bounds).map((b) => [b]) : null;
 				return {
 					name: f.name,
-					value: this.ctx.types.initial(f.type, bounds, false) ?? this.x.helper('Empty'),
+					value: this.ctx.types.initial(this.x, f.type, bounds, false) ?? this.x.helper('Empty'),
 				};
 			}),
 		};

@@ -20,14 +20,14 @@ export function autoInstance(sym: VariableSymbol): boolean {
 /** The value a variable starts with (undefined for a Variant, which starts Empty). */
 export function initialValue(x: ExpressionTranslator, sym: VariableSymbol): Expr | undefined {
 	const bounds = sym.bounds && sym.bounds.length > 0 ? x.bounds(sym.bounds).map((b) => [b]) : null;
-	return x.ctx.types.initial(sym.type, bounds, sym.isNew);
+	return x.ctx.types.initial(x, sym.type, bounds, sym.isNew);
 }
 
 /** Warn once when the width cannot be represented by a fixed-width alias. */
 function checkFixedLength(x: ExpressionTranslator, sym: VariableSymbol): void {
 	const length = sym.declaration?.asClause?.fixedLength;
 	const element = sym.type.kind === 'array' ? sym.type.element : sym.type;
-	if (length && fixedWidth(element) === undefined) {
+	if (length && fixedWidth(x.ctx.bound, element) === undefined) {
 		x.ctx.bag.warning(
 			'semantics',
 			`${sym.name} is a fixed-length string in VBA; TypeScript runtime initialization, padding and truncation are not preserved`,

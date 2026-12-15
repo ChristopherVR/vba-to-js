@@ -65,7 +65,7 @@ export let numeric: $VbaFixedString_5;`,
 	expect(code).not.toContain('As String * 5');
 });
 
-it('does not assign a width marker to a non-literal declaration', () => {
+it('retains a declared constant name for the width rather than baking in its value', () => {
 	const translated = translateModules([
 		{
 			name: 'Widths',
@@ -73,5 +73,12 @@ it('does not assign a width marker to a non-literal declaration', () => {
 			source: 'Private Const Width As Long = 4\nPublic Value As String * Width',
 		},
 	]);
-	expect(translated.modules[0]?.code).not.toContain('$VbaFixedString_');
+	const source = translated.modules[0]?.code ?? '';
+	expect(translated.diagnostics).toEqual([]);
+	expect(source).toContain('type $VbaFixedString_Width = string;');
+	expect(source).toContain('export let Value: $VbaFixedString_Width = fixedString(Width);');
+	const reversed = reverseModules([{ fileName: 'Widths.ts', source }]);
+	expect(reversed.diagnostics).toEqual([]);
+	expect(reversed.modules[0]?.code).toContain('Private Const Width As Long = 4');
+	expect(reversed.modules[0]?.code).toContain('Public Value As String * Width');
 });

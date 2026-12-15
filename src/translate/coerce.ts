@@ -11,11 +11,11 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { CONVERSION_OF_TYPE, implicitConversion, LET_VARIANT } from '../bridge/names';
-import { call, lit, str, type Expr } from '../ts/ast';
+import { call, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { accessorForm } from './members';
 import { variantExpr } from './numeric-variant';
-import { categoryOf, fixedWidth } from './types';
+import { categoryOf, widthExpression } from './types';
 
 /** Width order of the whole-number types: storing into a narrower one may overflow. */
 const WIDTH: Readonly<Record<string, number>> = {
@@ -53,8 +53,8 @@ export function coerce(
 	source?: Expression,
 ): Expr {
 	if (target.kind !== 'scalar') return v.expr;
-	const width = fixedWidth(target);
-	if (width !== undefined) return call(x.helper('asFixedString'), [v.expr, lit(String(width))]);
+	const width = widthExpression(x, target);
+	if (width !== undefined) return call(x.helper('asFixedString'), [v.expr, width]);
 	const name = target.enumName !== null ? 'Long' : target.name;
 	const convert = (): Expr =>
 		call(x.helper(name in CONVERSION_OF_TYPE ? implicitConversion(name) : 'CVar'), [v.expr]);

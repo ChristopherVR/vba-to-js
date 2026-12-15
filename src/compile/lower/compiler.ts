@@ -56,6 +56,8 @@ export class Compiler {
 		};
 		const ordered = new ConstOrder(bound).order();
 		for (const [c, m] of ordered) {
+			if (c.kind === 'const' && c.procedure !== null)
+				program.consts.set(c, program.names.mint('const', c.name, m.name));
 			guard(m, () => locate(spanOfConst(c), () => out.consts.push(this.constant(program, m, c))));
 		}
 		for (const [u, m] of new UdtOrder(bound).order())
@@ -142,6 +144,15 @@ class ConstOrder {
 	constructor(private readonly bound: BoundProgram) {
 		for (const m of bound.modules) {
 			for (const c of m.consts) this.owner.set(c, m);
+			// Only procedure constants needed to size a Static are required
+			// before any call. Leave unrelated initializers in their own frames.
+			for (const proc of m.procedures) {
+				for (const slot of proc.statics) {
+					const length = slot.declaration?.asClause?.fixedLength;
+					const b = length && bound.binding(length);
+					if (b?.kind === 'const' && b.symbol.procedure !== null) this.owner.set(b.symbol, m);
+				}
+			}
 			for (const e of m.enums) for (const member of e.members) this.owner.set(member, m);
 		}
 	}
@@ -156,8 +167,12 @@ class ConstOrder {
 		this.done.add(c);
 		if (depth > 1000)
 			throw new LowerError(`Constant ${c.name} is nested too deeply`, spanOfConst(c));
-		for (const dep of this.dependencies(c)) if (this.owner.has(dep)) this.visit(dep, depth + 1);
-		this.out.push([c, this.owner.get(c) as BoundModule]);
+		const owner = this.owner.get(c) as BoundModule;
+		for (const dep of this.dependencies(c)) {
+			if (dep.kind === 'const' && dep.procedure !== null) this.owner.set(dep, owner);
+			if (this.owner.has(dep)) this.visit(dep, depth + 1);
+		}
+		this.out.push([c, owner]);
 	}
 
 	private dependencies(c: ConstLike): ConstLike[] {

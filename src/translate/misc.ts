@@ -153,12 +153,13 @@ export class MiscTranslator {
 		const out: Stmt[] = [];
 		const proc = this.body.proc;
 		for (const d of s.declarators) {
-			// A nested Static declaration moves outside the function. Keep its
-			// position, leaving the hoisted TS variable as the source of its type.
+			// Preserve the position of nested statics and of statics whose width
+			// depends on a Const declared earlier in the procedure.
 			if (
-				!this.ctx.isClass &&
-				s.keyword === 'Static' &&
-				!proc.procedure.declaration.body.includes(s)
+				d.asClause?.fixedLength?.kind === 'Name' ||
+				(!this.ctx.isClass &&
+					s.keyword === 'Static' &&
+					!proc.procedure.declaration.body.includes(s))
 			) {
 				const slot = proc.procedure.statics.find((l) => l.declaration === d);
 				if (slot)

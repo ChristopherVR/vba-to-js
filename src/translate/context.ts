@@ -164,6 +164,8 @@ export class ProcedureContext {
 	readonly localNames = new Map<LocalBinding, string>();
 	/** Locals declared at the top of the function rather than where their `Dim` is. */
 	readonly hoisted = new Set<VariableSymbol>();
+	/** Local widths can be needed before the translated error-handling body. */
+	hoistConstants = false;
 	/** Storage sampled at statement boundaries in projects with termination hooks. */
 	objectSlots: Expr[] | undefined;
 	/** Locals the translated code names (an undeclared name read from the host object is not). */

@@ -21,6 +21,7 @@ import type { ExpressionWriter } from './expressions';
 import { refusedGlobal } from './substitutes/refusals';
 import { PREC, atom, binaryOut, dateOut, unaryOut, wrap, type Out } from './syntax';
 import { typeNamed, type VbaType } from './types';
+import { isConstant } from './variables';
 
 const lower = (s: string): string => s.toLowerCase();
 
@@ -301,7 +302,7 @@ export class CallWriter {
 					: this.x.unsupported(e, 'replaceLocal needs a local and its replacement');
 			case 'asFixedString':
 			case 'fixedStringRef':
-				return args.length === 2 && args[1]?.type === 'NumericLiteral'
+				return args.length === 2 && args[1] && isConstant(args[1], this.x)
 					? arg(0)
 					: this.x.unsupported(e, `${name} needs a value and a fixed width`);
 			case 'onBranch':

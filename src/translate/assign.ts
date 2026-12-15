@@ -11,6 +11,7 @@ import type {
 import {
 	basicAssignment,
 	VARIANT,
+	type BoundProgram,
 	type ObjectType,
 	type StaticType,
 } from 'vba-interpreter/semantic';
@@ -23,11 +24,11 @@ import { autoInstance } from './locals';
 import { fixedWidth } from './types';
 
 /** Only fixed strings and other such records have a portable LSet image. */
-function fixedRecord(type: StaticType, seen = new Set<object>()): boolean {
+function fixedRecord(bound: BoundProgram, type: StaticType, seen = new Set<object>()): boolean {
 	if (type.kind !== 'udt' || seen.has(type.udt)) return false;
 	seen.add(type.udt);
 	const ok = type.udt.fields.every(
-		({ type: field }) => fixedWidth(field) !== undefined || fixedRecord(field, seen),
+		({ type: field }) => fixedWidth(bound, field) !== undefined || fixedRecord(bound, field, seen),
 	);
 	seen.delete(type.udt);
 	return ok;
@@ -396,7 +397,11 @@ export class AssignTranslator {
 		}
 		const type = this.x.typeOf(s.target);
 		if (type.kind === 'udt') {
-			if (s.kind === 'LSet' && fixedRecord(type) && fixedRecord(this.x.typeOf(s.value)))
+			if (
+				s.kind === 'LSet' &&
+				fixedRecord(this.ctx.bound, type) &&
+				fixedRecord(this.ctx.bound, this.x.typeOf(s.value))
+			)
 				return [stmt(call(this.x.helper('LSetRecord'), [target, this.x.expr(s.value)]), s)];
 			return this.body.untranslated(s, `${s.kind} between user-defined types is not supported`);
 		}

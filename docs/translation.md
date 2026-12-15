@@ -118,6 +118,11 @@ If the `Def` line is removed or edited, reverse translation writes an explicit `
 whenever the current default would change the declared type.
 
 A declaration such as `Dim code As String * 4` starts with four NUL characters.
+The width can also be the simple name of a declared constant. For example,
+`Private Const CodeSize As Long = Sizes.BaseSize + 1` followed by
+`Dim code As String * CodeSize` emits `fixedString(CodeSize)`. The type alias
+keeps the width name for the return to VBA. The width is converted to Long
+and must be between 1 and 65,526.
 `asFixedString(value, 4)` converts to text, pads short values with spaces and truncates
 long ones. The declared width follows ByRef writes, array elements and nested record fields.
 A type alias retains the width when converting back to VBA, even after removing comments.
@@ -300,8 +305,9 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Numeric precision and JavaScript callers.** Typed `Currency`, `Decimal` and `LongLong`
   storage still uses JavaScript numbers and can lose precision. JavaScript may see tagged
   numeric values when reading exported Variant fields or arrays or calling late-bound members.
-- **Nonliteral string widths** such as `String * Width` still use plain strings.
-  Only decimal literal widths from 1 to 65,526 retain fixed-length storage.
+- **String widths** use decimal integer literals or simple constant names.
+  A dotted name or calculation belongs in a `Const` declaration, not directly
+  after `String *`.
 - **Object lifetimes**. References stored on the host, in module variables and in
   instance fields can outlive a translated call. Termination timing for escaped
   references and reference cycles remains incomplete.

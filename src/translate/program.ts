@@ -196,9 +196,11 @@ export function translateModules(
 		const nameAttribute = module.ast.members.find(
 			(m) => m.kind === 'AttributeStatement' && m.name.toLowerCase() === 'vb_name',
 		);
-		// Even an empty interface declaration needs to identify its generated member names.
+		// Identify generated interface names and class files whose module-level
+		// Const declarations would otherwise look like a separate standard module.
 		if (
 			module.basic ||
+			(ctx.isClass && module.consts.length > 0) ||
 			ctx.scopeMembers.size ||
 			nameAttribute ||
 			base ||

@@ -53,19 +53,22 @@ export class ProcedureCompiler {
 		for (const v of proc.locals) ctx.frame.set(v, ctx.names.mint('local', v.name));
 		// Optional parameters, the result and locals are initialised in declaration order.
 		for (const p of proc.params) frame.push(...this.optional(L, p));
-		if (proc.result) {
-			frame.push(letStmt(ctx.frame.get(proc.result) as JsId, init.of(proc.result.type, null)));
-		}
-		for (const v of proc.locals) {
-			frame.push(letStmt(ctx.frame.get(v) as JsId, init.of(v.type, v.bounds)));
-		}
+		// Local constants can size strings or arrays. Those needed to initialize
+		// Static storage already exist in the module-level constant table.
 		for (const c of proc.consts) {
+			if (this.program.consts.has(c)) continue;
 			const cid = ctx.names.mint('const', c.name);
 			const value = L.expr(c.value);
 			const repr = c.type ? reprOf(c.type) : value.repr;
 			ctx.frame.set(c, cid);
 			this.program.constReprs.set(c, repr);
 			frame.push(constStmt(cid, c.type ? L.coerce.toRepr(value, repr) : value.expr));
+		}
+		if (proc.result) {
+			frame.push(letStmt(ctx.frame.get(proc.result) as JsId, init.of(proc.result.type, null)));
+		}
+		for (const v of proc.locals) {
+			frame.push(letStmt(ctx.frame.get(v) as JsId, init.of(v.type, v.bounds)));
 		}
 		const exitValue = (): JsExpr | null => this.exitValue(L, proc);
 		const body = this.body(ctx, L, exitValue);

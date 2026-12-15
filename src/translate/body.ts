@@ -171,7 +171,7 @@ export class BodyTranslator {
 			case 'VariableDeclaration':
 				return this.misc.declaration(s);
 			case 'ConstDeclaration':
-				return this.misc.constants(s);
+				return this.proc.hoistConstants ? [] : this.misc.constants(s);
 			case 'AttributeStatement':
 				return [
 					{ kind: 'comment', text: ` ${PRAGMA} ${this.x.sourceText(s).trim()}`, at: at(s.span) },

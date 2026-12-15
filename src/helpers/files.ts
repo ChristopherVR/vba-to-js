@@ -66,7 +66,8 @@ function store(ref: Ref<Variant>, type: Field, value: Value) {
 }
 
 function record(value: Variant, type: Field) {
-	return type === 'Variant' ? toValue(value) : letAs(vt(type), toValue(value), context());
+	// Len and LenB inspect the same record image without using a file system.
+	return type === 'Variant' ? toValue(value) : letAs(vt(type), toValue(value), session());
 }
 const shape = (type: Field, width?: number) => ({
 	variant: type === 'Variant',

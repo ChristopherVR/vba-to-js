@@ -39,6 +39,7 @@ export const texpr = (expr: Expr, type: StaticType, typedOperand: boolean): TExp
 export class ExpressionTranslator {
 	readonly ops: OperatorTranslator;
 	readonly calls: CallTranslator;
+	private widthBudget: number | undefined;
 
 	constructor(
 		readonly ctx: ModuleContext,
@@ -92,6 +93,18 @@ export class ExpressionTranslator {
 		return target.kind === 'variant'
 			? variantExpr(this, e)
 			: coerce(this, this.value(e), target, e);
+	}
+
+	/** A hoisted Static initializer cannot name a procedure's constants. A public
+	 * record field can also carry a private width into another module. Inline only
+	 * such inaccessible constants, bounding expansion of shared or cyclic inputs. */
+	width(e: Expression): Expr {
+		this.widthBudget = 64;
+		try {
+			return this.coerced(e, scalarType('Long'));
+		} finally {
+			this.widthBudget = undefined;
+		}
 	}
 
 	private translate(e: Expression): Expr {
@@ -187,6 +200,16 @@ export class ExpressionTranslator {
 			case 'result':
 				return id(this.proc?.resultName ?? this.ctx.valueName(b.procedure.name));
 			case 'const':
+				if (
+					this.widthBudget !== undefined &&
+					!b.symbol.isPublic &&
+					(this.ctx.isOther(b.symbol.module) || (b.symbol.procedure !== null && !this.proc))
+				) {
+					if (this.widthBudget-- < 1) return this.notValue(e, 'is too deeply nested');
+					return b.symbol.type
+						? this.coerced(b.symbol.value, b.symbol.type)
+						: this.expr(b.symbol.value);
+				}
 				if (b.symbol.procedure === null && this.ctx.isOther(b.symbol.module)) {
 					return this.ctx.imports.fromModule(
 						b.symbol.module,
