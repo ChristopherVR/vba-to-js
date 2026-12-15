@@ -1,5 +1,32 @@
-import { vCur, vLLng, VbaRuntimeError } from 'vba-interpreter/runtime';
-import { fromStored, type Variant } from './values';
+import {
+	doubleOperand as widen,
+	finishCurrency as narrow,
+	finishDouble,
+	scalar,
+	vCur,
+	vLLng,
+	VbaRuntimeError,
+	type DoubleIntermediate,
+} from 'vba-interpreter/runtime';
+import { session } from './session';
+import { fromStored, fromVariant, toValue, type Variant } from './values';
+
+export function doubleOperand(value: Variant): DoubleIntermediate {
+	return widen(scalar(toValue(value)), session());
+}
+
+/** An explicit CDbl rounds before the enclosing expression consumes it. */
+export function intrinsicCDbl(value: Variant): number {
+	return finishDouble(doubleOperand(value));
+}
+
+/** Implicit stores and bare CCur both consume a widened arithmetic result.
+ * Separate names preserve whether the VBA expression wrote the conversion. */
+export function finishCurrency(value: DoubleIntermediate): Variant {
+	return fromVariant(narrow(value));
+}
+
+export const intrinsicCCur = finishCurrency;
 
 /** Carries the original VBA literal spelling for reverse translation. */
 export function numericLiteral(value: number, spelling: string): number;

@@ -113,6 +113,8 @@ export function isConstant(e: B.Node, x: ExpressionWriter): boolean {
 						'vbNeg',
 						'vbNot',
 						'finishDouble',
+						'finishCurrency',
+						'doubleOperand',
 						'extendedDouble',
 						'negateDouble',
 					].includes(helper));

@@ -5,20 +5,20 @@ import {
 	asCurrency,
 	asNumericVariant,
 	Debug,
+	doubleOperand,
 	extendedDouble,
 	finishDouble,
 	Format,
 	Round,
 	variantCall,
 	variantResult,
-	vbMul,
 } from './vba-helpers.js';
 
 // @vba Option Explicit
 
 // The price after a discount, rounded to cents.
 export function Discounted(price: Currency, pct: Double): Currency {
-	return variantResult(asCurrency(Round(vbMul(asNumericVariant(price, 'Currency'), asNumericVariant(finishDouble(extendedDouble(1, '-', extendedDouble(pct, '/', 100))), 'Double'), 'typed'), asNumericVariant(2, 'Integer'))));
+	return variantResult(asCurrency(Round(asNumericVariant(finishDouble(extendedDouble(doubleOperand(asNumericVariant(price, 'Currency')), '*', extendedDouble(1, '-', extendedDouble(pct, '/', 100)))), 'Double'), asNumericVariant(2, 'Integer'))));
 }
 
 export function Report() {

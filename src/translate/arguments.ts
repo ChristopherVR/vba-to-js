@@ -9,6 +9,7 @@ import type {
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
 import { variantExpr, wideNumber } from './numeric-variant';
+import { currencyValue } from './precision';
 import { NUMERIC_TYPES } from '../bridge/types';
 import { call, id, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
@@ -212,7 +213,10 @@ export class ArgumentTranslator {
 				if (e.kind === 'CallOrIndex') this.arrayRefs.add(reference);
 				return reference;
 			}
-			const expr = param.type.kind === 'variant' ? variantExpr(this.x, e) : this.x.expr(e);
+			const expr =
+				param.type.kind === 'variant'
+					? variantExpr(this.x, e)
+					: (currencyValue(this.x, e, param.type) ?? this.x.expr(e));
 			const value = this.x.ctx.facts.indexedVariantRefs.has(param)
 				? this.copyVariantArray(e, param, expr)
 				: expr;

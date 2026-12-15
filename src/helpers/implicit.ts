@@ -3,13 +3,22 @@
 // `asVariant` reads an object stored by Let through its default member; the translator writes
 // these names so that the way back (TypeScript to VBA) can tell a conversion VBA did implicitly,
 // which it drops, from one the program wrote.
-import { fixLen, fixedInit, noMember, VbaRuntimeError } from 'vba-interpreter/runtime';
+import {
+	fixLen,
+	fixedInit,
+	letAs,
+	noMember,
+	toDbl,
+	VbaRuntimeError,
+	VT,
+} from 'vba-interpreter/runtime';
 import { validFixedStringWidth } from '../bridge/fixed-string';
 import { copyArray } from './arrays';
 import { ref, refTo, type Ref } from './types';
 import { find } from './lookup';
 import { VariantMath } from './library-adapter';
-import { CBool, CByte, CDate, CDbl, CInt, CLng, CSng, CStr } from './library-text';
+import { CBool, CByte, CDate, CInt, CLng, CSng, CStr } from './library-text';
+import { session } from './session';
 import { vbCall } from './statements';
 import { nativeVariant, readDefault, toValue, type Variant } from './values';
 
@@ -28,7 +37,10 @@ export const asLongPtr = VariantMath.CLngPtr;
 /** A value stored into a `Single`. */
 export const asSingle = CSng;
 /** A value stored into a `Double`. */
-export const asDouble = CDbl;
+export function asDouble(value: Variant): number {
+	const s = session();
+	return toDbl(letAs(VT.Double, toValue(value), s), s);
+}
 /** A value stored into a `Currency`. */
 export const asCurrency = VariantMath.CCur;
 /** A value stored into a `Decimal`. */

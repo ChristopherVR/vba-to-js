@@ -93,18 +93,42 @@ export class LibraryCalls {
 						: 'ArrayOf';
 			return call(this.x.helper(helper), this.args.written(written, true));
 		}
-		const variants = VARIANT_ARGUMENTS.has(name);
+		const variants = VARIANT_ARGUMENTS.has(name) || name === 'CDbl';
 		const args = written.some((a) => a.name !== null)
 			? this.args.forLibrary(site, entry.params, written, variants)
 			: this.args.written(written, variants);
-		if (basic) return call(member(this.x.helper('Basic'), name), args);
+		if (basic) {
+			const helper =
+				variant && name === 'InStr'
+					? 'BasicVariant'
+					: this.x.ctx.compareText && entry.convention === 'compare'
+						? 'BasicText'
+						: 'Basic';
+			return call(member(this.x.helper(helper), name), args);
+		}
+		// In plain Basic the qualifier distinguishes the Office library from
+		// a module-local default or a different meaning of Compare.
+		if (
+			target.kind === 'MemberAccess' &&
+			['InStr', 'Replace', 'StrComp', 'DateSerial'].includes(name)
+		) {
+			const group = name === 'DateSerial' ? 'DateTime' : 'Strings';
+			const owner = target.object;
+			const grouped =
+				owner?.kind === 'MemberAccess' ||
+				(owner?.kind === 'Name' && owner.name.name.toLowerCase() === group.toLowerCase());
+			const library = this.x.helper(
+				this.x.ctx.compareText && group === 'Strings' ? 'VBAText' : 'VBA',
+			);
+			return call(member(grouped ? member(library, group) : library, name), args);
+		}
 		const exact =
 			operand &&
 			wideNumber(this.x.typeOf(operand)) &&
 			['Abs', 'Int', 'Fix', 'Round', 'CVar'].includes(name);
 		if (
 			target.kind === 'MemberAccess' &&
-			(name === 'Abs' || name === 'Int' || name === 'Fix' || name === 'RGB')
+			['Abs', 'Int', 'Fix', 'RGB', 'CCur', 'CDbl'].includes(name)
 		) {
 			// The qualification forces the argument to round before the library call.
 			const vba = this.x.helper(variant || exact ? 'VariantVBA' : 'VBA');

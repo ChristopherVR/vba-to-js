@@ -67,7 +67,7 @@ export class CallWriter {
 
 	/** Aliased VBA library calls must not rebind to the project name that caused the alias. */
 	helperTarget(local: string, helper: string): string {
-		if (helper === 'VariantVBA') return 'VBA';
+		if (helper === 'VariantVBA' || helper === 'VBAText') return 'VBA';
 		const name = LIBRARY_OF_TS[helper] ?? helper;
 		return local !== helper && isLibraryProcedure(name) ? 'VBA.' + name : name;
 	}
@@ -169,8 +169,25 @@ export class CallWriter {
 			const prop = callee.property.name;
 			if (callee.object.type === 'Identifier') {
 				const library = this.helperName(callee.object);
-				if (library === 'Basic' && ['RGB', 'Red', 'Green', 'Blue'].includes(prop)) {
-					const target = this.ctx.basic ? prop : this.ctx.generated.support.call('Basic' + prop);
+				if (
+					(library === 'Basic' &&
+						[
+							'RGB',
+							'Red',
+							'Green',
+							'Blue',
+							'InStr',
+							'Replace',
+							'StrComp',
+							'DateSerial',
+							'CDateToIso',
+							'CDateFromIso',
+						].includes(prop)) ||
+					(library === 'BasicText' && prop === 'StrComp') ||
+					(library === 'BasicVariant' && prop === 'InStr')
+				) {
+					const support = library === 'BasicText' ? 'BasicTextStrComp' : 'Basic' + prop;
+					const target = this.ctx.basic ? prop : this.ctx.generated.support.call(support);
 					return this.applied(target, e.arguments);
 				}
 				if (
@@ -317,10 +334,16 @@ export class CallWriter {
 			case 'copyArgument':
 			case 'refCopy':
 				return atom(`(${arg(0).text})`);
+			case 'intrinsicCCur':
+			case 'intrinsicCDbl':
+				if (args.length !== 1) return this.x.unsupported(e, `${name} needs one operand`);
+				return this.applied(name === 'intrinsicCCur' ? 'CCur' : 'CDbl', args);
+			case 'finishCurrency':
+			case 'doubleOperand':
 			case 'finishDouble':
 			case 'negateDouble':
 				if (args.length !== 1) return this.x.unsupported(e, `${name} needs one operand`);
-				return name === 'finishDouble' ? arg(0) : unaryOut('-', arg(0));
+				return name === 'negateDouble' ? unaryOut('-', arg(0)) : arg(0);
 			case 'extendedDouble': {
 				const op = args[1];
 				if (
@@ -484,7 +507,9 @@ export class CallWriter {
 				return typeNamed('Boolean');
 			if (helper === 'declaredLength') return typeNamed('Long');
 			if (helper === 'asByteArray') return { ...typeNamed('Byte'), array: true, rank: 1 };
-			if (helper === 'foldedDouble' || helper === 'finishDouble') return typeNamed('Double');
+			if (helper === 'finishCurrency' || helper === 'intrinsicCCur') return typeNamed('Currency');
+			if (helper === 'foldedDouble' || helper === 'finishDouble' || helper === 'intrinsicCDbl')
+				return typeNamed('Double');
 			if (helper === 'replaceLocal' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
 			if (helper === 'asNumericVariant' || helper === 'variantCall' || helper === 'variantResult')
 				return typeNamed('Variant');

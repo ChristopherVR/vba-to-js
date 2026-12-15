@@ -64,6 +64,7 @@ export { Text, VariantMath } from './library-adapter';
 export * from './implicit';
 export * from './library-text';
 export * from './library-other';
+export * from './library-basic';
 export * from './operators';
 export * from './constants';
 export { MemoryFileSystem, browserPlatform } from '../browser/index';
@@ -92,7 +93,14 @@ export {
 	replaceLocal,
 } from './lifetime';
 export { dateLit } from './dates';
-export { foldedDouble, numericLiteral } from './numbers';
+export {
+	foldedDouble,
+	numericLiteral,
+	doubleOperand,
+	intrinsicCDbl,
+	finishCurrency,
+	intrinsicCCur,
+} from './numbers';
 export {
 	extendedDouble,
 	negateDouble,

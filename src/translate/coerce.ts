@@ -15,6 +15,7 @@ import { call, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { accessorForm } from './members';
 import { variantExpr, wideNumber } from './numeric-variant';
+import { currencyValue } from './precision';
 import { categoryOf, isByteArray, widthExpression } from './types';
 
 /** Width order of the whole-number types: storing into a narrower one may overflow. */
@@ -103,6 +104,8 @@ export function coerceLet(
 	target: StaticType,
 	place?: Expression,
 ): Expr {
+	const cur = currencyValue(x, e, target);
+	if (cur) return cur;
 	if (target.kind === 'array' && isByteArray(target)) {
 		const args = [x.expr(e)];
 		if (target.fixed) args.push(lit('true'));

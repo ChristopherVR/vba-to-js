@@ -17,7 +17,7 @@ import type { LocalBinding, ModuleContext, ProcedureContext } from './context';
 import { autoInstance } from './locals';
 import { variantExpr } from './numeric-variant';
 import { OperatorTranslator } from './operators';
-import { extendedValue } from './precision';
+import { currencyValue, extendedValue } from './precision';
 import { refinedType } from './typing';
 import { categoryOf, type Category } from './types';
 
@@ -90,6 +90,8 @@ export class ExpressionTranslator {
 
 	/** The expression stored into a variable of type `target` (Let coercion). */
 	coerced(e: Expression, target: StaticType): Expr {
+		const cur = currencyValue(this, e, target);
+		if (cur) return cur;
 		return target.kind === 'variant'
 			? variantExpr(this, e)
 			: coerce(this, this.value(e), target, e);

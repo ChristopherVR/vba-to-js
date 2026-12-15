@@ -43,6 +43,8 @@ export const RT_MEMBER_LIST = [
 	'negateDouble',
 	'intrinsicDouble',
 	'finishDouble',
+	'doubleOperand',
+	'finishCurrency',
 	'numStr',
 	'boolStr',
 	'strNum',

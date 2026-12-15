@@ -7,7 +7,7 @@
       "dependencies": {
         "@babel/parser": "^7.29.0",
         "acorn": "^8.19.0",
-        "vba-interpreter": "0.2.96",
+        "vba-interpreter": "0.2.99",
       },
       "devDependencies": {
         "@babel/types": "^7.29.0",
@@ -276,7 +276,7 @@
 
     "undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
 
-    "vba-interpreter": ["vba-interpreter@0.2.96", "", {}, "sha512-ewNZfSkdzSByzv4vzR3HRvTUcS2LvPORk9HE8ISHHDWFMmGTkaK1/5LpbzY4kRWVpVtaQg69t2mracss8rCAow=="],
+    "vba-interpreter": ["vba-interpreter@0.2.99", "", {}, "sha512-NHrpePXMgkaUPE3T/2nhYo20tnOiI5ftYAHzJRdKfIT8iyjInGvo1d9aa9LN4UwAIm4yyQv/PDuTwa0M6A7/yg=="],
 
     "verkit": ["verkit@0.5.0", "", {}, "sha512-u4J1hr6Y+C/hit34GwL3eIcUf3wngT8TlYUjK7tk0jxydKLAq3sYvifjdTDA6U3KCKRcQCQDGf/srjxfZF3l7g=="],
 

@@ -62,6 +62,10 @@ export class Coercer {
 	toRepr(l: Lowered, to: Repr, copy = true): JsExpr {
 		switch (to.kind) {
 			case 'raw':
+				// Let stores Currency directly from the scaled integer. The library
+				// conversion VBA.CDbl deliberately rounds the integer first.
+				if (to.vt === 5 && l.repr.kind === 'value' && (l.repr.vt === 6 || l.repr.vt === 12))
+					return rtCall('toDbl', rtCall('letAs', lit(5), l.expr));
 				return this.toRaw(l, to.vt);
 			case 'array':
 				return rtCall('assignArr', lit(to.elemVt), this.toValue(l));

@@ -6,7 +6,7 @@ import { VARIANT_OPERATORS } from '../bridge/names';
 import { NUMERIC_TYPES } from '../bridge/types';
 import { call, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
-import { extendedValue } from './precision';
+import { currencyValue, extendedValue } from './precision';
 
 const VARIANT_RESULTS = new Set([
 	'CVar',
@@ -44,13 +44,21 @@ function mode(x: ExpressionTranslator, ...operands: Expression[]): Expr {
 export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 	if (e.kind === 'Paren') return variantExpr(x, e.expression);
 	const extended = extendedValue(x, e);
-	if (extended) return call(x.helper('asNumericVariant'), [extended, str('Double')]);
+	if (extended) {
+		const type = x.typeOf(e);
+		return type.kind === 'scalar' && type.name === 'Currency'
+			? extended
+			: call(x.helper('asNumericVariant'), [extended, str('Double')]);
+	}
 	if (e.kind === 'Binary' && ARITHMETIC.has(e.operator)) {
 		if (x.ctx.facts.doubles.fold(e) !== undefined)
 			return call(x.helper('asNumericVariant'), [x.expr(e), str('Double')]);
+		const add = e.operator === '+' || e.operator === '-';
 		return call(x.helper(VARIANT_OPERATORS[e.operator]!), [
-			variantExpr(x, e.left),
-			variantExpr(x, e.right),
+			(add ? currencyValue(x, e.left, x.ctx.bound.typeOf(e.right)) : undefined) ??
+				variantExpr(x, e.left),
+			(add ? currencyValue(x, e.right, x.ctx.bound.typeOf(e.left)) : undefined) ??
+				variantExpr(x, e.right),
 			mode(x, e.left, e.right),
 		]);
 	}
@@ -63,7 +71,10 @@ export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 	}
 	if (e.kind === 'CallOrIndex') {
 		const inv = x.ctx.bound.invocation(e);
-		if (inv?.kind === 'library' && VARIANT_RESULTS.has(inv.entry.name))
+		if (
+			inv?.kind === 'library' &&
+			(VARIANT_RESULTS.has(inv.entry.name) || inv.entry.runtime === 'basicInStr')
+		)
 			return x.calls.libraries.call(inv, e.args, e, true);
 	}
 	const value = x.expr(e);

@@ -9,6 +9,8 @@ import type {
 	UnaryExpression,
 } from 'vba-interpreter/lang';
 import {
+	currencyConversion,
+	currencyExpression,
 	doubleExpression,
 	isVariant,
 	scalarType,
@@ -90,19 +92,39 @@ export class OperatorLowerer {
 		if (folded !== undefined) return raw(lit(folded), 5, DOUBLE);
 		const extended = this.extended(e);
 		if (extended) return extended;
-		const a = this.L.expr(e.left);
-		const b = this.L.expr(e.right);
+		const add = e.operator === '+' || e.operator === '-';
+		const a =
+			(add ? this.currency(e.left, this.L.typeOf(e.right)) : undefined) ?? this.L.expr(e.left);
+		const b =
+			(add ? this.currency(e.right, this.L.typeOf(e.left)) : undefined) ?? this.L.expr(e.right);
 		return this.fast(e, a, b) ?? this.generic(e, a, b);
+	}
+
+	currency(e: Expression, target?: StaticType): Lowered | undefined {
+		if (target && (target.kind !== 'scalar' || target.name !== 'Currency')) return;
+		const plan = currencyExpression(this.L.ctx.bound, e);
+		return plan && this.finishCurrency(plan);
+	}
+
+	private finishCurrency(plan: DoublePlan): Lowered {
+		return value(rtCall('finishCurrency', this.intermediate(plan)), scalarType('Currency'));
 	}
 
 	/** Only operations within a connected Double expression share extended precision.
 	 * A leaf follows ordinary lowering, including any checks and asynchronous work. */
 	extended(e: Expression): Lowered | undefined {
+		const currency = currencyConversion(this.L.ctx.bound, e);
+		if (currency) return this.finishCurrency(currency);
 		const plan = doubleExpression(this.L.ctx.bound, e);
 		if (!plan) return;
+		return raw(rtCall('finishDouble', this.intermediate(plan)), 5, DOUBLE);
+	}
+
+	private intermediate(plan: DoublePlan): JsExpr {
 		const emit = (part: DoublePlan): JsExpr => {
 			switch (part.kind) {
 				case 'operand':
+					if (part.currency) return rtCall('doubleOperand', this.L.simpleValue(part.expression));
 					return this.L.raw(part.expression, 5);
 				case 'negate':
 					return rtCall('negateDouble', emit(part.operand));
@@ -112,7 +134,7 @@ export class OperatorLowerer {
 					return rtCall('extendedDouble', emit(part.left), lit(part.operator), emit(part.right));
 			}
 		};
-		return raw(rtCall('finishDouble', emit(plan)), 5, DOUBLE);
+		return emit(plan);
 	}
 
 	unary(e: UnaryExpression): Lowered {

@@ -34,6 +34,8 @@ export class ArgumentLowerer {
 		const sigs = this.L.ctx.program.sigs;
 		if (sigs.byRef(p)) {
 			if (arg.passing === 'ref') return this.reference(arg.expression);
+			const cur = this.L.exprs.operators.currency(arg.expression, p.type);
+			if (cur) return rtCall('tmp', cur.expr);
 			return this.temporary(arg.expression);
 		}
 		return this.L.stored(arg.expression, sigs.repr(p));

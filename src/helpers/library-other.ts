@@ -5,6 +5,7 @@
 import { MISSING_CODE } from 'vba-interpreter/runtime';
 import { isVbArray } from './array-store';
 import { lib, VariantMath } from './library-adapter';
+import { CDbl, InStr, Replace, StrComp } from './library-text';
 import type { Double, Integer, Long, Single } from './types';
 import { VbErrorValue, type VbDate, type Variant } from './values';
 
@@ -19,18 +20,12 @@ export const Exp = lib<(x: V) => Double>('Exp');
 export const Fix = lib<F1>('Fix');
 export const Int = lib<F1>('Int');
 export const RGB = lib<(red: V, green: V, blue: V) => Long>('RGB');
-export const Basic = {
-	RGB: lib<typeof RGB>('Basic.RGB'),
-	Red: lib<(colorNumber: V) => Integer>('Basic.Red'),
-	Green: lib<(color: V) => Integer>('Basic.Green'),
-	Blue: lib<(color: V) => Integer>('Basic.Blue'),
-};
 
 /** Unlike bare intrinsics, qualified library calls receive an already rounded argument. */
 function qualified({ Abs, Int, Fix }: { Abs: F1; Int: F1; Fix: F1 }) {
-	return { Abs, Int, Fix, Math: { Abs }, Conversion: { Int, Fix } };
+	const CCur = VariantMath.CCur;
+	return { Abs, Int, Fix, CDbl, CCur, Math: { Abs }, Conversion: { Int, Fix, CDbl, CCur } };
 }
-export const VBA = { ...qualified({ Abs, Int, Fix }), RGB, Information: { RGB } };
 export const VariantVBA = qualified(VariantMath);
 export const Log = lib<(x: V) => Double>('Log');
 export const Rnd = lib<(x?: V) => Single>('Rnd');
@@ -52,6 +47,22 @@ export const DateDiff =
 	lib<(interval: V, d1: V, d2: V, firstDay?: V, firstWeek?: V) => V>('DateDiff');
 export const DatePart = lib<(interval: V, date: V, firstDay?: V, firstWeek?: V) => V>('DatePart');
 export const DateSerial = lib<(year: V, month: V, day: V) => VbDate>('DateSerial');
+const Strings = { InStr, Replace, StrComp };
+export const VBA = {
+	...qualified({ Abs, Int, Fix }),
+	RGB,
+	Information: { RGB },
+	DateSerial,
+	DateTime: { DateSerial },
+	...Strings,
+	Strings,
+};
+const textStrings = {
+	InStr: lib<typeof InStr>('InStr', 1),
+	Replace: lib<typeof Replace>('Replace', 1),
+	StrComp: lib<typeof StrComp>('StrComp', 1),
+};
+export const VBAText = { ...textStrings, Strings: textStrings };
 export const DateValue = lib<(date: V) => VbDate>('DateValue');
 export const TimeSerial = lib<(hour: V, minute: V, second: V) => VbDate>('TimeSerial');
 export const TimeValue = lib<(time: V) => VbDate>('TimeValue');

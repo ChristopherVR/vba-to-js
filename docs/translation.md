@@ -55,7 +55,17 @@ Plain Basic packs `RGB(1, 2, 3)` as `&H010203`. The `Red`, `Green` and `Blue` fu
 read that order. Each input channel must be in the range 0 to 255 after conversion
 to Long. Explicit `VBA.RGB` and `VBA.Information.RGB` calls retain VBA's
 `&H030201` result. The TypeScript output uses `Basic.RGB` for the plain call.
-VBA-only exports include the color procedures they need in the support module.
+In a plain Basic module, `InStr` and `Replace` default to a case-insensitive search.
+`InStr` returns an Integer for small positions and a Long above 32767. `Replace`
+accepts a Boolean `Compare`. For `StrComp`, an explicit 0 ignores case and 1
+respects case. An omitted flag follows the module's `Option Compare` setting.
+
+Plain Basic `DateSerial` maps years 0 through 99 to 1900 through 1999.
+`CDateFromIso` accepts valid Gregorian dates in `YYYYMMDD` or `YYYY-MM-DD`
+form for years 0100 through 9999. `CDateToIso` returns `YYYYMMDD`.
+For example, `CDateToIso(DateSerial(24, 2, 29))` returns `"19240229"`.
+An explicit `VBA.DateSerial` keeps VBA's interpretation of the year.
+VBA-only exports include the Basic procedures they need in the support module.
 
 `reverseModules` restores the module's `basic: true` flag and writes
 `Option VBASupport 0` and, where present, `Option Compatible`. Pass the flag along
@@ -171,6 +181,14 @@ Variant arithmetic and ordinary function calls also form rounding boundaries. Ba
 receives a rounded argument. The translator emits `extendedDouble` operations inside
 `finishDouble` and uses `foldedDouble` for literal formulas where JavaScript would
 round differently. The formulas remain editable and translate back to VBA operators.
+
+Typed `Currency` operands keep their scaled integer when widened for division or
+multiplication by a `Double` or `Single`. A direct Currency store, typed parameter
+or bare `CCur` can round an arithmetic result at four decimal places in one step.
+For example, `CCur(1# / 20000#)` yields zero. Inserting `CDbl` around the division
+rounds to Double first and gives `0.0001`. Explicit `VBA.CCur` and `VBA.CDbl`
+retain the library's separate rounding step on the way back to VBA.
+
 These rules also apply to `Select Case` comparisons. A `Case lower To upper` always evaluates both
 comparisons in order; later alternatives are still skipped once a case matches.
 

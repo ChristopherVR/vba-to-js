@@ -104,6 +104,10 @@ export class Lowering {
 
 	/** An expression Let-coerced into storage of representation `to`. */
 	stored(e: Expression, to: Repr): JsExpr {
+		if (to.kind === 'value' && to.vt === 6) {
+			const cur = this.exprs.operators.currency(e);
+			if (cur) return cur.expr;
+		}
 		return this.coerce.toRepr(this.expr(e), to);
 	}
 

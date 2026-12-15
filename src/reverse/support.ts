@@ -8,6 +8,7 @@
 import type { NameAllocator } from './names-alloc';
 import type { PlannedProcedure } from './output';
 import { ARRAY_PROCEDURES } from './support-arrays';
+import { BASIC_PROCEDURES } from './support-basic';
 import { MATH_PROCEDURES } from './support-math';
 import type { SupportProcedure } from './support-procedure';
 import { STRING_PROCEDURES } from './support-strings';
@@ -16,6 +17,7 @@ import { VALUE_PROCEDURES } from './support-values';
 /** The procedures, in the order they are written. */
 const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...MATH_PROCEDURES,
+	...BASIC_PROCEDURES,
 	...VALUE_PROCEDURES,
 	...ARRAY_PROCEDURES,
 	...STRING_PROCEDURES,

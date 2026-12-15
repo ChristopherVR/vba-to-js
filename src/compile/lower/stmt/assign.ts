@@ -34,7 +34,10 @@ export class AssignmentLowerer {
 		const invocation = bound.invocation(s.target);
 		const basic = basicAssignment(module, s, b, invocation);
 		const set = s.assignment === 'Set' || basic === 'object';
-		const rhs = this.L.expr(s.value);
+		const cur = !set
+			? this.L.exprs.operators.currency(s.value, this.L.typeOf(s.target))
+			: undefined;
+		const rhs = cur ?? this.L.expr(s.value);
 		const raw = this.L.coerce.toValue(rhs);
 		if (
 			module.basic &&
