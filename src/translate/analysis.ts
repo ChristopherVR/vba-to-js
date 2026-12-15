@@ -215,7 +215,7 @@ export class ProgramFacts {
 		if (
 			first &&
 			inv?.kind === 'library' &&
-			/^(ChrB|LeftB|MidB|RightB|StrConv)\$?$/i.test(inv.entry.name)
+			/^(ChrB|InputB|LeftB|MidB|RightB|StrConv)\$?$/i.test(inv.entry.name)
 		)
 			this.usesByteStrings = true;
 		if (inv?.kind === 'member' && (node.kind === 'Call' || node.kind === 'CallOrIndex')) {

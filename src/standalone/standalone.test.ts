@@ -143,6 +143,8 @@ describe('the tree-shakers', () => {
 		expect(exported(['Len', 'FileLen'])).toMatch(/browserPlatform/);
 		expect(exported(['Len', 'FileLen'])).toMatch(/MemoryFileSystem/);
 		expect(exported(['VbaFiles'])).toMatch(/MemoryFileSystem/);
+		for (const fn of ['Input$', 'InputB', 'InputB$'])
+			expect(exported([fn])).toContain('MemoryFileSystem');
 	});
 
 	it('shakes declarations to the same export list', () => {

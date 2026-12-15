@@ -307,6 +307,12 @@ Lock and Unlock check the file number. The in-memory runtime assumes exclusive
 ownership of open files. It leaves range expressions unevaluated and does not
 enforce exclusion between sessions. The reverse translator restores the range.
 
+`Input` and `Input$` count characters in the session code page. `InputB` and
+`InputB$` read raw bytes from the same file position. Assign their result to a
+dynamic `Byte()` for indexing, including a final unpaired byte, or use
+`StrConv(data, vbUnicode, localeId)` to decode it. Assigning a String directly
+to a dynamic byte array copies the String's bytes in UTF-16LE order.
+
 The in-memory platform also supports synchronous `Scripting.FileSystemObject` calls.
 Async file systems require the compiled backend. Keep untrusted source in the
 sandboxed executor. A memory file system alone cannot isolate JavaScript.
