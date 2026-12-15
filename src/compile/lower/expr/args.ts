@@ -94,6 +94,20 @@ export class ArgumentLowerer {
 		return e.kind === 'CallOrIndex' && this.L.ctx.bound.invocation(e)?.kind === 'index';
 	}
 
+	/** A dynamic member has no bound parameter list to normalize items().
+	 * Empty subscripts still identify the array variable. A parenthesized
+	 * expression such as (items) remains a value. */
+	private lateArgument(a: Argument, refs: boolean): JsExpr {
+		const e = a.value;
+		if (!e) return rt('MISSING');
+		if (!refs || a.byVal) return this.L.value(e);
+		const target =
+			e.kind === 'CallOrIndex' && !e.args.length && this.L.typeOf(e.target).kind === 'array'
+				? e.target
+				: e;
+		return this.isReference(target) ? this.reference(target) : this.L.value(e);
+	}
+
 	/** Array indices as a JS array of raw Longs. */
 	indices(args: readonly Argument[]): JsExpr {
 		return array(args.map((a) => this.index(a.value)));
@@ -124,13 +138,7 @@ export class ArgumentLowerer {
 		const positional = args.filter((a) => !a.name);
 		const named = args.filter((a) => a.name);
 		// Variables travel as references, so a compiled class's ByRef parameter writes back.
-		const values = array(
-			positional.map((a) => {
-				if (!a.value) return rt('MISSING');
-				const ref = refs && !a.byVal && this.isReference(a.value);
-				return ref ? this.reference(a.value) : this.L.value(a.value);
-			}),
-		);
+		const values = array(positional.map((a) => this.lateArgument(a, refs)));
 		if (named.length === 0) return { values, named: null };
 		const map = rtCall(
 			'named',

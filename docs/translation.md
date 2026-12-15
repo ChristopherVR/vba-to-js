@@ -299,8 +299,10 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Object lifetimes**. References stored on the host, in module variables and in
   instance fields can outlive a translated call. Termination timing for escaped
   references and reference cycles remains incomplete.
-- **Late-bound calls**. A writable ByRef position on a late-bound method can receive a
-  temporary. Do not rely on changes to that argument reaching the caller.
+- **Late-bound calls**. Passing a declared array such as `items` or `State.items()`
+  to a translated class method shares element writes with the caller. An explicit
+  `(items)` passes a copy. Replacing the entire array, assigning through other
+  writable ByRef positions and named calls on arbitrary objects remain limited.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
 - **Record transfers**. Array and nested record transfers and record-range
   locking still require the compiler.

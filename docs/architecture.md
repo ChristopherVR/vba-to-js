@@ -354,6 +354,11 @@ running 100k Class_Terminate calls.
 `src/compile/pipeline/conformance-known.json` lists the corpus cases that fail. All 254 cases
 in the sibling vba-interpreter corpus pass. The list may only shrink.
 
+For positional calls to a late-bound compiled class, `items`, `items()` and
+`State.items()` can pass the same declared array storage to a ByRef parameter.
+An explicitly parenthesized argument such as `(items)` passes a copy. Late-bound
+named arguments and host callbacks still receive values.
+
 Order of evaluation follows Office: a store into a declared array or an early-bound Property Let
 evaluates the right side before the indexes; a Variant holding an array and a late-bound Let
 evaluate the indexes first. A UDT variable is storage: `a = b` copies b's fields into a's record,

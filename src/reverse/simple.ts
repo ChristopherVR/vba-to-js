@@ -125,7 +125,7 @@ export class SimpleWriter {
 				return [args[0]?.type === 'StringLiteral' ? args[0].value : "' (not translated)"];
 			case 'vbCall':
 			case 'vbInvoke':
-				return [this.statementCall(this.x.calls.lateMember(e), args.slice(2))];
+				return [this.statementCall(this.x.calls.lateMember(e), args.slice(2), callee)];
 			case 'vbSetMember':
 				return [`${this.x.calls.lateMember(e)} = ${this.x.text(args[2] as B.Expression)}`];
 			case 'vbStoreIndex': {

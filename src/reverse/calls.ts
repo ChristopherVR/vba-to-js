@@ -110,6 +110,17 @@ export class CallWriter {
 			} as B.ArrayExpression);
 			return [this.args(list.slice(0, from)), packed.text].filter((t) => t !== '').join(', ');
 		}
+		const helper = callee && this.helperName(callee);
+		const late = helper === 'vbCall' || helper === 'vbInvoke';
+		const argument = (arg: B.Expression) => {
+			const text = this.x.text(arg);
+			return late &&
+				arg.type === 'CallExpression' &&
+				arg.arguments.length === 1 &&
+				this.helperName(arg.callee) === 'copyArray'
+				? `(${text})`
+				: text;
+		};
 		const texts = list.flatMap((a, i) => {
 			if (a.type === 'CallExpression' && this.helperName(a.callee) === 'namedArg') {
 				const [name, value] = a.arguments;
@@ -120,13 +131,13 @@ export class CallWriter {
 					value.type === 'ArgumentPlaceholder'
 				)
 					return [this.x.unsupported(a, 'namedArg needs a name and a value').text];
-				return [`${this.memberName(a, name)}:=${this.x.text(value)}`];
+				return [`${this.memberName(a, name)}:=${argument(value)}`];
 			}
 			if (a.type === 'Identifier' && a.name === 'undefined' && !preserveUndefined)
 				return [required[i] ? 'Empty' : ''];
 			if (a.type === 'Identifier' && this.ctx.helpers.get(a.name) === 'Missing') return [''];
 			if (a.type === 'SpreadElement') return this.x.sub.spread.argument(a);
-			return [this.x.text(a as B.Expression)];
+			return [argument(a as B.Expression)];
 		});
 		while (texts.length > 0 && texts.at(-1) === '') texts.pop();
 		return texts.join(', ');
@@ -371,7 +382,9 @@ export class CallWriter {
 	private lateBoundCall(e: B.CallExpression, indexed = false): Out {
 		const args = e.arguments.slice(2);
 		const target = this.lateMember(e);
-		return indexed ? atom(`${target}(${this.args(args)})`) : this.applied(target, args);
+		return indexed
+			? atom(`${target}(${this.args(args, e.callee)})`)
+			: this.applied(target, args, e.callee);
 	}
 
 	private indexed(args: readonly B.Node[]): Out {

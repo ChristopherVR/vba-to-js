@@ -9,6 +9,42 @@ const cls = (name: string, source: string) => ({ name, kind: 'class' as const, s
 const mod = (source: string) => ({ name: 'Module1', kind: 'standard' as const, source });
 
 describe('ByRef aliasing', () => {
+	it('distinguishes whole-array subscripts from copying parentheses in late-bound calls', async () => {
+		const state = {
+			name: 'State',
+			kind: 'standard' as const,
+			source: 'Option Explicit\nPublic items(2) As Long',
+		};
+		const worker = cls(
+			'Worker',
+			`Option Explicit
+Public Sub AddFive(ByRef data() As Long)
+    data(1) = data(1) + 5
+End Sub`,
+		);
+		const main = mod(`Option Explicit
+Sub Forward(ByRef data() As Long, ByVal obj As Object)
+    obj.AddFive data()
+End Sub
+Sub Main()
+    Dim own(2) As Long, obj As Object
+    Set obj = New Worker
+    obj.AddFive State.items
+    Debug.Print CStr(State.items(1))
+    obj.AddFive State.items()
+    Debug.Print CStr(State.items(1))
+    obj.AddFive items()
+    Debug.Print CStr(State.items(1))
+    obj.AddFive own()
+    Debug.Print CStr(own(1))
+    obj.AddFive (own)
+    Debug.Print CStr(own(1))
+    Forward own, obj
+    Debug.Print CStr(own(1))
+End Sub`);
+		expect(await printed([state, worker, main])).toEqual(['5', '10', '15', '5', '5', '10']);
+	});
+
 	it('sees a write made by a late-bound member the variable was passed to', async () => {
 		const bumper = cls('CBump', 'Public Sub Bump(v As Long)\n  v = v + 10\nEnd Sub');
 		const main = mod(`Sub Show(x As Long, o As Object)

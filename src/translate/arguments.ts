@@ -59,7 +59,14 @@ export class ArgumentTranslator {
 	/** The late-bound receiver places named arguments after their expressions have run. */
 	late(args: readonly Argument[]): Expr[] {
 		return args.map((a) => {
-			const value = a.value ? variantExpr(this.x, a.value) : this.x.helper('Missing');
+			let value = a.value ? variantExpr(this.x, a.value) : this.x.helper('Missing');
+			// An explicit (items) passes a temporary. Keep items() and ordinary
+			// array variables live when the callee mutates their elements.
+			if (a.value?.kind === 'Paren') {
+				const type = this.x.typeOf(a.value);
+				if (type.kind === 'array' || type.kind === 'variant')
+					value = call(this.x.helper('copyArray'), [value]);
+			}
 			return a.name ? call(this.x.helper('namedArg'), [str(a.name.name), value]) : value;
 		});
 	}
