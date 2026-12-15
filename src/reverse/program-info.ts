@@ -35,6 +35,8 @@ export interface ModuleInfo {
 	/** Top-level functions and variables by lower-case name, with their (result) types. */
 	readonly functions: Map<string, VbaType | null>;
 	readonly variables: Map<string, VbaType>;
+	/** Named exports that other translated files can use in a Const declaration. */
+	readonly publicConstants: Set<string>;
 	readonly cls: ClassInfo | null;
 }
 
@@ -161,6 +163,7 @@ export class ProgramInfo implements TypeNames {
 		const name = head.name ?? base;
 		const functions = new Map<string, VbaType | null>();
 		const variables = new Map<string, VbaType>();
+		const publicConstants = new Set<string>();
 		const classes: B.ClassDeclaration[] = [];
 		const interfaces: B.TSInterfaceDeclaration[] = [];
 		let others = false;
@@ -177,7 +180,16 @@ export class ProgramInfo implements TypeNames {
 						v.id.typeAnnotation?.type === 'TSTypeAnnotation'
 							? v.id.typeAnnotation.typeAnnotation
 							: null;
-					variables.set(lower(v.id.name), this.typeOf(t) ?? VARIANT);
+					const type = this.typeOf(t) ?? VARIANT;
+					variables.set(lower(v.id.name), type);
+					if (
+						s.type === 'ExportNamedDeclaration' &&
+						d.kind === 'const' &&
+						!type.ref &&
+						!type.object &&
+						!type.array
+					)
+						publicConstants.add(v.id.name);
 				}
 				others = true;
 			} else if (d.type === 'ClassDeclaration' && d.id) classes.push(d);
@@ -186,7 +198,7 @@ export class ProgramInfo implements TypeNames {
 		// The translator marks its output with `// @vba` lines (Option Explicit, the module's
 		// attributes); a file without one is hand-written TypeScript.
 		const handwritten = !head.translated;
-		const common = { source, file, handwritten };
+		const common = { source, file, handwritten, publicConstants };
 		// A file that holds one class and nothing else is that class's module.
 		const lone =
 			classes.length === 1 &&
@@ -246,6 +258,7 @@ export class ProgramInfo implements TypeNames {
 			split: new Set<B.Node>(),
 			functions: new Map(),
 			variables: new Map(),
+			publicConstants: new Set(),
 			cls: classInfoOf(d, this, common.handwritten),
 		}));
 	}

@@ -82,12 +82,14 @@ export class ImportSet {
 
 	/**
 	 * A name exported by another translated module (`import { Foo } from './Module2'`), or
-	 * `Module2.Foo` through a namespace import when this module (or another import) has the name.
+	 * `Module2.Foo` when the source qualified it or another declaration takes its name.
+	 * A VBA local can also be called Module2, in which case prefer the named import.
 	 */
-	fromModule(module: string, name: string): Expr {
+	fromModule(module: string, name: string, qualified = false): Expr {
 		const key = name.toLowerCase();
 		const owner = this.owners.get(key);
-		if (this.unavailable(key) || (owner !== undefined && owner !== module)) {
+		const explicit = qualified && (this.namespaces.has(module) || !this.isTaken(module));
+		if (explicit || this.unavailable(key) || (owner !== undefined && owner !== module)) {
 			// `Module2.prototype` reaches nothing on a module namespace, but the printer writes no
 			// member of JavaScript's own machinery bare.
 			return isJsMachinery(name)
@@ -107,6 +109,7 @@ export class ImportSet {
 	/** Another module as a namespace (`import * as Module2 from './Module2'`). */
 	namespace(module: string): Expr {
 		this.namespaces.add(module);
+		this.reserveLocal(module);
 		return id(module);
 	}
 

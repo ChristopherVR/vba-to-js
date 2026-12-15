@@ -1,7 +1,6 @@
 {
 	"different": {
-		"scope_consts/Conformance": "public constants imported by name lose the explicit module qualifier",
-		"scope_modules/Conformance": "redundant module qualifiers are dropped on local and imported members",
+		"scope_modules/Conformance": "a module can lose the qualifier on its own public variable or function",
 		"scope_shadowing/Conformance": "shadowing locals and parameters are renamed so the module value remains accessible; redundant module qualifiers may be omitted"
 	},
 	"behaviour": {}

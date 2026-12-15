@@ -387,6 +387,9 @@ A standard-module variable or constant can share a VBA name with a local, parame
 procedure constant. The forward translation generates a distinct local name (for example,
 `totalLocal`) so explicitly qualified module access still reads or writes the global.
 The return trip preserves which value is used, but may retain that generated local name.
+Explicit references to another module's constants, variables and procedures use a namespace
+import such as `import * as Limits from './Limits.js'` when the namespace name is available.
+An unqualified reference in the same file can use a named import from the same module.
 
 The reverse reads every TypeScript file with `@babel/parser` and writes `.bas` (standard) or
 `.cls` (a file whose only declaration is a class, or that keeps a `VERSION ... CLASS` pragma)
@@ -544,16 +547,16 @@ VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
 | **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 68      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 268     |
-| **different**                                                                      | 3       |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 269     |
+| **different**                                                                      | 2       |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-The three differences are listed in `src/reverse/roundtrip-known.json`.
-Module qualifiers can disappear, and local names can change to avoid
+The two differences are listed in `src/reverse/roundtrip-known.json`.
+Self-qualification can disappear, and local names can change to avoid
 shadowing.
 Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
 

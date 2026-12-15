@@ -48,7 +48,13 @@ export class CallTranslator {
 	}
 
 	/** Reads (`get`) or calls (`call`) a procedure group with arguments. */
-	invoke(group: PropertyGroup, access: 'get' | 'call', target: Expr | null, args: Expr[]): Expr {
+	invoke(
+		group: PropertyGroup,
+		access: 'get' | 'call',
+		target: Expr | null,
+		args: Expr[],
+		qualified = false,
+	): Expr {
 		const proc = group.forAccess(access);
 		if (!proc) return call(this.x.helper('notTranslated'), [str(group.name)]);
 		const form = accessorForm(
@@ -58,7 +64,7 @@ export class CallTranslator {
 			this.ctx.generated(proc.module.name),
 		);
 		if (target === null) {
-			const name = this.standardName(proc, form.name);
+			const name = this.standardName(proc, form.name, qualified);
 			const invoke = call(name, args);
 			return this.args.withRefs(
 				args,
@@ -76,9 +82,9 @@ export class CallTranslator {
 	}
 
 	/** A standard module's procedure, imported when it is another module's. */
-	private standardName(proc: BoundProcedure, name: string): Expr {
+	private standardName(proc: BoundProcedure, name: string, qualified = false): Expr {
 		if (this.ctx.isOther(proc.module.name))
-			return this.ctx.imports.fromModule(proc.module.name, name);
+			return this.ctx.imports.fromModule(proc.module.name, name, qualified);
 		return id(name);
 	}
 
@@ -128,7 +134,7 @@ export class CallTranslator {
 		if (!b) return object ? this.objects.get(object, e.member.name) : this.x.notValue(e, NO_OBJECT);
 		switch (b.kind) {
 			case 'procedure':
-				return this.invoke(b.group, 'get', this.receiver(b.group, b.receiver, object), []);
+				return this.invoke(b.group, 'get', this.receiver(b.group, b.receiver, object), [], true);
 			case 'udtField':
 				return this.objects.get(object as Expr, b.field.name, true);
 			case 'errMember':
@@ -184,12 +190,18 @@ export class CallTranslator {
 				const target = this.receiver(inv.group, receiverKind, object);
 				const proc = inv.group.forAccess('get') as BoundProcedure;
 				if (inv.indexResult) {
-					const result = this.invoke(inv.group, 'get', target, []);
+					const result = this.invoke(inv.group, 'get', target, [], callee.kind === 'MemberAccess');
 					if (proc.returnType?.kind === 'object' || proc.returnType?.kind === 'variant')
 						return call(this.x.helper('vbIndex'), [result, ...this.args.late(e.args)]);
 					return this.index(result, e.args);
 				}
-				return this.invoke(inv.group, 'get', target, this.args.forSite(inv.site, proc, e.args));
+				return this.invoke(
+					inv.group,
+					'get',
+					target,
+					this.args.forSite(inv.site, proc, e.args),
+					callee.kind === 'MemberAccess',
+				);
 			}
 			case 'library':
 				return this.libraries.call(inv, e.args, e);

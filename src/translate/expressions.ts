@@ -172,14 +172,18 @@ export class ExpressionTranslator {
 		switch (b.kind) {
 			case 'variable':
 			case 'implicit':
-				return this.variable(b.symbol);
+				return this.variable(b.symbol, e.kind === 'MemberAccess');
 			case 'param':
 				return this.param(b.symbol);
 			case 'result':
 				return id(this.proc?.resultName ?? this.ctx.valueName(b.procedure.name));
 			case 'const':
 				if (b.symbol.procedure === null && this.ctx.isOther(b.symbol.module)) {
-					return this.ctx.imports.fromModule(b.symbol.module, this.ctx.valueName(b.symbol.name));
+					return this.ctx.imports.fromModule(
+						b.symbol.module,
+						this.ctx.valueName(b.symbol.name),
+						e.kind === 'MemberAccess',
+					);
 				}
 				return id(this.localName(b.symbol));
 			case 'enumMember': {
@@ -243,14 +247,14 @@ export class ExpressionTranslator {
 	}
 
 	/** Where a variable lives, as an expression. */
-	variable(sym: VariableSymbol): Expr {
+	variable(sym: VariableSymbol, qualified = false): Expr {
 		switch (sym.scope) {
 			case 'instance':
 				return this.calls.objects.get(id('this'), this.ctx.valueName(sym.name), true);
 			case 'module': {
 				const name = this.ctx.valueName(sym.name);
 				const place = this.ctx.isOther(sym.module)
-					? this.ctx.imports.fromModule(sym.module, name)
+					? this.ctx.imports.fromModule(sym.module, name, qualified && !autoInstance(sym))
 					: id(name);
 				return autoInstance(sym) ? member(place, 'value') : place;
 			}

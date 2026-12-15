@@ -74,10 +74,26 @@ export function isConstant(e: B.Node, x: ExpressionWriter): boolean {
 		// Another constant, or a library constant such as vbCrLf.
 		{
 			const helper = x.ctx.helpers.get(e.name);
-			return helper ? /^vb[A-Z]/.test(helper) : x.proc.lookup(e.name)?.constant === true;
+			if (helper) return /^vb[A-Z]/.test(helper);
+			const variable = x.proc.lookup(e.name);
+			if (variable) return variable.constant === true;
+			const from = x.ctx.imported.get(e.name);
+			return (
+				!!from &&
+				!x.ctx.handwritten &&
+				x.ctx.program.modules.get(lower(from.module))?.publicConstants.has(from.name) === true
+			);
 		}
-		case 'MemberExpression':
-			return e.object.type === 'Identifier' && x.ctx.program.enums.has(lower(e.object.name));
+		case 'MemberExpression': {
+			if (e.object.type !== 'Identifier') return false;
+			if (x.ctx.program.enums.has(lower(e.object.name))) return true;
+			if (x.ctx.handwritten || e.computed || e.property.type !== 'Identifier') return false;
+			const from = x.ctx.namespaces.get(e.object.name);
+			return (
+				!!from &&
+				x.ctx.program.modules.get(lower(from))?.publicConstants.has(e.property.name) === true
+			);
+		}
 		case 'CallExpression': {
 			// `vbMul(A, 4)`, `asLong(...)`, `dateLit(...)` of constants are constant expressions.
 			const helper = x.calls.helperName(e.callee);

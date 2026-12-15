@@ -51,7 +51,7 @@ export class MiscTranslator {
 				const proc = inv.group.forAccess('call');
 				if (!proc) break;
 				const args = calls.args.forSite(inv.site, proc, s.args);
-				return calls.invoke(inv.group, 'call', receiver, args);
+				return calls.invoke(inv.group, 'call', receiver, args, callee.kind === 'MemberAccess');
 			}
 			case 'library':
 				return calls.libraries.call(inv, s.args, s);
