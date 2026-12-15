@@ -71,7 +71,7 @@ export const Space = lib<(n: V) => V>('Space');
 export const Space$ = lib<(n: V) => string>('Space$');
 export const Split = lib<(e: V, delimiter?: V, limit?: V, compare?: V) => V>('Split');
 export const StrComp = lib<(a: V, b: V, compare?: V) => V>('StrComp');
-export const StrConv = lib<(s: V, conversion: V) => V>('StrConv');
+export const StrConv = lib<(s: V, conversion: V, lcid?: V) => V>('StrConv');
 export const StringOf = lib<(n: V, character: V) => V>('String');
 export const String$ = lib<(n: V, character: V) => string>('String$');
 export const StrReverse = lib<(s: V) => string>('StrReverse');
