@@ -181,3 +181,5 @@ export function vbaMember(name: string): string {
 export const isCanonicalName = (name: string): boolean => vbaNameOf(name).canonical;
 /** A directive prologue string retained by TypeScript when comments are erased. */
 export const MODULE_METADATA = '@vba:module:';
+/** A Static procedure gives every local persistent storage. */
+export const STATIC_PROCEDURE = '@vba:static';

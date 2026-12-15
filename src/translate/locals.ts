@@ -52,7 +52,7 @@ export function declareVariable(
 			init: call(x.helper('basicLocal'), [x.ctx.imports.hostObject(), str(sym.name)]),
 		};
 	}
-	const type = x.ctx.types.ts(sym.type);
+	const type = x.ctx.types.declaration(sym.type, sym.declaration);
 	const init = initialValue(x, sym);
 	const where = sym.declaration ? at(sym.declaration.span) : undefined;
 	if (autoInstance(sym) && init?.kind === 'new') {

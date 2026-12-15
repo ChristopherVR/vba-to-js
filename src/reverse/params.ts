@@ -8,6 +8,7 @@
 import type * as B from '@babel/types';
 import { vbaIdentifier } from '../bridge/names';
 import type { ModuleContext, ProcedureContext } from './context';
+import { shortType } from './declaration-style';
 import { packedRests } from './function-shape';
 import type { StatementWriter } from './statements';
 import { VARIANT, heldArray, type VbaType } from './types';
@@ -111,7 +112,8 @@ export class ParameterWriter {
 		const byRefOnly =
 			t.array || (this.ctx.program.records.has(named) && !this.ctx.program.enums.has(named));
 		const passing = byRefOnly ? '' : t.ref || t.list ? 'ByRef ' : 'ByVal ';
-		return `${optional ? 'Optional ' : ''}${passing}${name}${arraySuffix(t)} As ${t.name}${def}`;
+		const clause = shortType(this.ctx, name, t) ?? `${arraySuffix(t)} As ${t.name}`;
+		return `${optional ? 'Optional ' : ''}${passing}${name}${clause}${def}`;
 	}
 
 	/** Drop only the translator's leading normalization of a matching parameter. */

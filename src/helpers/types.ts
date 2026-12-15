@@ -25,6 +25,11 @@ export type Currency = number;
 /** VBA `Decimal`: a 96-bit decimal (a float here). */
 export type Decimal = number;
 
+/** A declaration whose type is written as a suffix, such as `count&`. */
+export type VbaSuffix<T> = T;
+/** A declaration whose type follows the module's DefInt, DefStr or other DefType statement. */
+export type VbaDefType<T> = T;
+
 /**
  * A ByRef parameter the procedure writes: the caller passes a `Ref` and sees the writes. A
  * ByRef parameter that is only read is translated as a plain value.

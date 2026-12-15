@@ -6,6 +6,7 @@
 import type * as B from '@babel/types';
 import { OPERATOR_OF_HELPER, isImplicitConversion } from '../bridge/names';
 import type { ProcedureContext } from './context';
+import { shortType } from './declaration-style';
 import type { ExpressionWriter } from './expressions';
 import { VARIANT, asClause, heldArray, typeNamed, type VbaType } from './types';
 
@@ -204,7 +205,10 @@ export function declare(
 		x.calls.helperName(init.callee) === 'autoNew' &&
 		type.object &&
 		type.ref;
-	const asType = type.name === 'Variant' && !type.array && !id.typeAnnotation ? '' : asClause(type);
+	const asType =
+		type.name === 'Variant' && !type.array && !id.typeAnnotation
+			? ''
+			: (shortType(x.ctx, name, type) ?? asClause(type));
 	if (isConst && init) {
 		const text = `${keyword === 'Dim' ? '' : `${keyword} `}Const ${name}${id.typeAnnotation ? asType : ''} = ${x.text(init)}`;
 		proc.declare(id.name, { vbaName: name, type, ref: false, constant: true }, id);

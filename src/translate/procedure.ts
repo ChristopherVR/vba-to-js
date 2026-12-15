@@ -4,8 +4,8 @@
 // or through a `result` variable. Static locals are hoisted next to the function by the module.
 import type { Statement } from 'vba-interpreter/lang';
 import type { BoundProcedure, ParamSymbol, VariableSymbol } from 'vba-interpreter/semantic';
-import { PRAGMA } from '../bridge/names';
-import { assign, call, exprStmt, id, type Expr, type Param, type Stmt } from '../ts/ast';
+import { PRAGMA, STATIC_PROCEDURE } from '../bridge/names';
+import { assign, call, exprStmt, id, str, type Expr, type Param, type Stmt } from '../ts/ast';
 import { BodyTranslator } from './body';
 import { at, ProcedureContext, type ModuleContext } from './context';
 import { alwaysReturns, DirectReturns } from './direct';
@@ -106,9 +106,10 @@ export class ProcedureTranslator {
 				finalizer: [exprStmt(call(this.x.helper('finishObjects'), result))],
 			});
 		}
+		if (decl.isStatic) out.unshift(exprStmt(str(STATIC_PROCEDURE)));
 		return {
 			params,
-			returnType: returns && resultType ? this.ctx.types.ts(resultType) : undefined,
+			returnType: returns && resultType ? this.ctx.types.declaration(resultType, decl) : undefined,
 			body: out,
 			statics: bp.statics.map((s) => ({ symbol: s, name: this.x.staticName(s) })),
 		};
@@ -126,7 +127,7 @@ export class ProcedureTranslator {
 	private param(p: ParamSymbol): Param {
 		const name = this.proc.localName(p);
 		if (p.paramArray) return { name, type: `${this.ctx.imports.type('Variant')}[]`, rest: true };
-		const base = this.ctx.types.ts(p.type);
+		const base = this.ctx.types.declaration(p.type, p.declaration);
 		if (this.ctx.facts.refParams.has(p)) {
 			const type = `${this.ctx.imports.type('Ref')}<${base}>`;
 			if (!p.optional) return { name, type };

@@ -111,6 +111,11 @@ does not imply reversal of general emitted JavaScript or minified bundles.
 
 Variables start at their type's initial value (`let n: Long = 0`). `Const` is `const`. `Static`
 locals are hoisted next to their procedure as `Proc_name` (a module `let` or a class field).
+The `@vba:static` directive identifies a static procedure, and a comment can mark the
+original position of a nested `Static` declaration. Scalar aliases `VbaSuffix<T>` and
+`VbaDefType<T>` preserve declarations such as `Dim n&` and `DefInt I-N` followed by `Dim n`.
+If the `Def` line is removed or edited, reverse translation writes an explicit `As` clause
+whenever the current default would change the declared type.
 
 A declaration such as `Dim code As String * 4` starts with four NUL characters.
 `asFixedString(value, 4)` converts to text, pads short values with spaces and truncates
@@ -539,18 +544,17 @@ VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
 | **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 68      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 265     |
-| **different**                                                                      | 6       |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 268     |
+| **different**                                                                      | 3       |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-The six differences are listed in `src/reverse/roundtrip-known.json`.
+The three differences are listed in `src/reverse/roundtrip-known.json`.
 Module qualifiers can disappear, and local names can change to avoid
-shadowing. Type-declaration suffixes and `Def` statements become `As` clauses.
-A `Static` procedure comes back with `Static` locals.
+shadowing.
 Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches

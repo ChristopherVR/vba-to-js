@@ -18,6 +18,7 @@ import {
 } from '../bridge/names';
 import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';
+import { shortType } from './declaration-style';
 import { isFriendMetadata } from './friend-metadata';
 import { hookedFields, staticFields } from './module-scan';
 import { functionKind, type ProcedureSpec, type StaticLocal } from './procedure-spec';
@@ -250,7 +251,7 @@ export class ClassWriter {
 			);
 		this.st.line(
 			m,
-			`${visibility} ${withEvents}${vbaIdentifier(name)}${dimsOf(v, t, this.st)}${isNew ? ` As ${isNew}${t.name}` : asClause(t)}`,
+			`${visibility} ${withEvents}${vbaIdentifier(name)}${dimsOf(v, t, this.st)}${isNew ? ` As ${isNew}${t.name}` : (shortType(this.ctx, name, t) ?? asClause(t))}`,
 		);
 	}
 

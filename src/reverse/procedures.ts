@@ -7,7 +7,8 @@
 // handlers follow them. A closure's body is written by the same writer, with the extra
 // parameters and bindings its spec gives.
 import type * as B from '@babel/types';
-import { vbaIdentifier } from '../bridge/names';
+import { STATIC_PROCEDURE, vbaIdentifier } from '../bridge/names';
+import { shortType } from './declaration-style';
 import { ProcedureContext, type ModuleContext } from './context';
 import { bodyOf, isGoSubTarget, visitOwn } from './function-shape';
 import { hasMachine, MachineWriter } from './machine';
@@ -43,13 +44,18 @@ export class ProcedureWriter {
 		spec.bind?.(proc);
 		const params = new ParameterWriter(this.ctx, proc, st);
 		const list = [...(spec.leading ?? []), ...node.params.map((p) => params.param(p))].join(', ');
-		const returns = proc.returnsValue
-			? ` As ${(ret ?? VARIANT).name}${arraySuffix(ret ?? VARIANT)}`
-			: '';
+		const isStatic =
+			node.body.type === 'BlockStatement' &&
+			node.body.directives?.some((d) => d.value.value === STATIC_PROCEDURE) === true;
+		const suffix = proc.returnsValue && ret ? shortType(this.ctx, spec.name, ret) : undefined;
+		const returns =
+			proc.returnsValue && suffix === undefined
+				? ` As ${(ret ?? VARIANT).name}${arraySuffix(ret ?? VARIANT)}`
+				: '';
 		const w = this.ctx.writer;
 		this.ctx.procedures.push({ name: spec.name, kind, scope: spec.visibility || 'Public' });
 		w.line(
-			`${spec.visibility ? `${spec.visibility} ` : ''}${kind} ${spec.name}(${list})${returns}`,
+			`${spec.visibility ? `${spec.visibility} ` : ''}${isStatic ? 'Static ' : ''}${kind} ${spec.name}${suffix ?? ''}(${list})${returns}`,
 		);
 		this.ctx.comments.reached(
 			node.body.type === 'BlockStatement' ? (node.body.loc?.start.line ?? 0) : 0,
@@ -72,7 +78,7 @@ export class ProcedureWriter {
 		if (hasMachine(body)) st.machine = new MachineWriter(st);
 
 		w.nested(() => {
-			for (const local of spec.statics) this.staticLocal(local, spec, proc);
+			for (const local of spec.statics) this.staticLocal(local, spec, st, isStatic);
 			const init = this.ctx.moduleInit;
 			if (init && spec.name !== init.sub) st.emit(`If Not ${init.flag} Then ${init.sub}`);
 			for (const s of params.setup) s(st);
@@ -86,6 +92,12 @@ export class ProcedureWriter {
 		});
 		if (nested.length > 0) this.subroutines(nested, proc, st);
 		if (node.body.type === 'BlockStatement') st.close(node.body.loc?.end.line ?? 0);
+		// A formatter may have moved a marker into a trailing comment. Never
+		// drop the storage declaration, even when its marker was not consumed.
+		if (st.nestedStatics.size)
+			w.nested(() => {
+				for (const line of st.nestedStatics.values()) w.line(line);
+			});
 		w.line(`End ${proc.exitKeyword}`);
 		this.ctx.comments.reached(node.loc?.end.line ?? 0);
 	}
@@ -117,7 +129,12 @@ export class ProcedureWriter {
 	}
 
 	/** `let Proc_x: Long = 0` before the function: `Static x As Long` inside it. */
-	private staticLocal(local: StaticLocal, spec: ProcedureSpec, proc: ProcedureContext): void {
+	private staticLocal(
+		local: StaticLocal,
+		spec: ProcedureSpec,
+		st: StatementWriter,
+		isStatic: boolean,
+	): void {
 		const node = spec.node;
 		const own =
 			node.type === 'FunctionDeclaration'
@@ -127,8 +144,24 @@ export class ProcedureWriter {
 					: '';
 		const vbaName = local.name.slice(own.length + 1);
 		const t = this.ctx.program.typeOf(local.type) ?? VARIANT;
-		proc.declare(local.name, { vbaName, type: t, ref: false, isStatic: true });
-		this.ctx.writer.line(`Static ${vbaName}${arraySuffix(t)}${asClause(t)}`);
+		st.proc.declare(local.name, { vbaName, type: t, ref: false, isStatic: true });
+		const clause = shortType(this.ctx, vbaName, t) ?? asClause(t);
+		const line = `${isStatic ? 'Dim' : 'Static'} ${vbaName}${arraySuffix(t)}${clause}`;
+		const marker = ` ${STATIC_PROCEDURE} ${local.name}`;
+		const loc = node.body.loc;
+		if (
+			loc &&
+			this.ctx.info.comments.some(
+				(c) =>
+					c.type === 'CommentLine' &&
+					c.value === marker &&
+					c.loc &&
+					c.loc.start.line > loc.start.line &&
+					c.loc.end.line < loc.end.line,
+			)
+		) {
+			st.nestedStatics.set(marker, line);
+		} else this.ctx.writer.line(line);
 	}
 
 	/** GoSub targets: `Exit Sub`, then each nested function as `Label:` ... `Return`. */

@@ -26,6 +26,8 @@ export class StatementWriter {
 	readonly select = new SelectWriter(this);
 	readonly errors = new ErrorWriter(this);
 	readonly simple = new SimpleWriter(this);
+	/** Hoisted declarations with a marker in their original block. */
+	readonly nestedStatics = new Map<string, string>();
 	/** The last pragma written and its line (an `On Error GoTo` before a `try` names its handler). */
 	lastPragma: { text: string; line: number } | null = null;
 	/** The state machine of the procedure, when it has one. */
@@ -67,7 +69,11 @@ export class StatementWriter {
 	/** Writes a comment or pragma line. */
 	comment(c: VbaComment): void {
 		if (this.ctx.comments.blankBefore(c.line)) this.w.blank();
-		if (c.kind === 'pragma') {
+		const declaration = this.nestedStatics.get(c.text);
+		if (declaration) {
+			this.w.line(declaration);
+			this.nestedStatics.delete(c.text);
+		} else if (c.kind === 'pragma') {
 			this.w.line(c.text, LABEL.test(c.text.trim()));
 			this.lastPragma = { text: c.text.trim(), line: c.endLine };
 		} else this.w.comment(c.text);

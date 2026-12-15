@@ -18,6 +18,7 @@ export interface VbaType {
 	/** `Long`, `String`, `Variant`, `Object`, a class, a user-defined type or an enum. */
 	readonly name: string;
 	readonly fixedStringWidth?: number;
+	readonly declarationStyle?: 'suffix' | 'default';
 	/** Whether it is an array of `name` (`Dim a() As Long`). */
 	readonly array: boolean;
 	/** The rank of an array (`T[][]` is 2), 0 when not an array. */
@@ -164,6 +165,14 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 	if (t.type === 'TSTypeReference') {
 		const name = typeName(t.typeName);
 		const params = t.typeParameters?.params ?? [];
+		if ((name === 'VbaSuffix' || name === 'VbaDefType') && params.length === 1) {
+			const value = inner(params[0]);
+			if (!value.type || value.type.object || value.type.array) return value;
+			return {
+				...value,
+				type: { ...value.type, declarationStyle: name === 'VbaSuffix' ? 'suffix' : 'default' },
+			};
+		}
 		if (name === 'Ref' && params.length === 1) {
 			const r = inner(params[0]);
 			return { type: { ...(r.type ?? VARIANT), ref: true }, unsupported: r.unsupported };

@@ -7,6 +7,7 @@ import type {
 	RaiseEventStatement,
 	VariableDeclaration,
 } from 'vba-interpreter/lang';
+import { STATIC_PROCEDURE } from '../bridge/names';
 import { call, id, member, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
@@ -152,6 +153,21 @@ export class MiscTranslator {
 		const out: Stmt[] = [];
 		const proc = this.body.proc;
 		for (const d of s.declarators) {
+			// A nested Static declaration moves outside the function. Keep its
+			// position, leaving the hoisted TS variable as the source of its type.
+			if (
+				!this.ctx.isClass &&
+				s.keyword === 'Static' &&
+				!proc.procedure.declaration.body.includes(s)
+			) {
+				const slot = proc.procedure.statics.find((l) => l.declaration === d);
+				if (slot)
+					out.push({
+						kind: 'comment',
+						text: ` ${STATIC_PROCEDURE} ${this.x.staticName(slot)}`,
+						at: at(d.span),
+					});
+			}
 			const sym = proc.procedure.locals.find((l) => l.declaration === d);
 			if (!sym || proc.hoisted.has(sym)) continue;
 			out.push(declareVariable(this.x, sym, proc.localName(sym)));

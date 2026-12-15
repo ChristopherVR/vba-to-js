@@ -14,10 +14,14 @@ import { MiscTranslator } from './misc';
 
 import { fileStatement } from './files';
 
-/** A comment as a TypeScript comment statement (`Rem` keeps its word). */
+/** Both apostrophes and Rem introduce ordinary comments. Escape a leading
+ * pragma so the reverse translator keeps it as comment text. */
+const commentText = (c: SourceComment): string =>
+	/^ ?@vba\b/i.test(c.text) ? `  ${c.text}` : c.text;
+
 export const commentStmt = (c: SourceComment): Stmt => ({
 	kind: 'comment',
-	text: c.rem ? ` Rem${c.text}` : c.text,
+	text: commentText(c),
 	at: at(c.span),
 });
 
@@ -93,7 +97,7 @@ export class BodyTranslator {
 
 	private attachTrailing(out: Stmt[], c: SourceComment): void {
 		const last = out[out.length - 1];
-		const text = c.rem ? ` Rem${c.text}` : c.text;
+		const text = commentText(c);
 		if (
 			last &&
 			last.kind !== 'blank' &&

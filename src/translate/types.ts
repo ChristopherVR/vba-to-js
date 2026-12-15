@@ -1,6 +1,11 @@
 // VBA static types (from the binder) as TypeScript: the type annotation, the value a variable
 // starts with, and the coarse category the operators choose by.
-import type { ArrayBound } from 'vba-interpreter/lang';
+import type {
+	ArrayBound,
+	Parameter,
+	ProcedureDeclaration,
+	VariableDeclarator,
+} from 'vba-interpreter/lang';
 import type { BoundProgram, StaticType } from 'vba-interpreter/semantic';
 import { fixedStringAlias, validFixedStringWidth } from '../bridge/fixed-string';
 import { tsName } from '../bridge/identifiers';
@@ -89,6 +94,18 @@ export class TypeMapper {
 			if (e) return m.name;
 		}
 		return undefined;
+	}
+
+	/** Keep the spelling of a scalar declaration while exposing its actual type to TypeScript. */
+	declaration(
+		t: StaticType,
+		decl: VariableDeclarator | Parameter | ProcedureDeclaration | null,
+	): string {
+		const type = this.ts(t);
+		if (!decl || t.kind !== 'scalar' || t.enumName !== null) return type;
+		if (decl.kind === 'ProcedureDeclaration' ? decl.returnType : decl.asClause) return type;
+		const style = decl.name.suffix ? 'VbaSuffix' : 'VbaDefType';
+		return this.imports.isTaken(style) ? type : `${this.imports.type(style)}<${type}>`;
 	}
 
 	/** The TypeScript type of a VBA type. */

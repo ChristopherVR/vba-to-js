@@ -7,8 +7,6 @@ import type { Span, Trivia } from 'vba-interpreter/lang';
 export interface SourceComment {
 	/** The text after the comment marker, as written (leading space kept). */
 	readonly text: string;
-	/** `rem` for a `Rem` comment. */
-	readonly rem: boolean;
 	readonly span: Span;
 	/** True when code comes before it on its line (a trailing comment). */
 	readonly trailing: boolean;
@@ -26,7 +24,6 @@ export class CommentIndex {
 			.filter((t) => t.kind === 'comment' || t.kind === 'rem')
 			.map((t) => ({
 				text: t.kind === 'rem' ? t.text.replace(/^rem/i, '') : t.text.replace(/^'/, ''),
-				rem: t.kind === 'rem',
 				span: t.span,
 				trailing: this.codeBefore(t.span.start.offset),
 			}))
