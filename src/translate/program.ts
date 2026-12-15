@@ -169,6 +169,17 @@ export function translateModules(
 			programNames,
 		);
 		const body = new ModuleTranslator(ctx).translate();
+		// Variables are reached through accessors. Only hoisted function
+		// declarations are read as this object is constructed.
+		if (ctx.scopeMembers.size) {
+			const first = body.findIndex((s) => s.kind !== 'blank' && s.kind !== 'comment');
+			body.splice(
+				Math.max(0, first),
+				0,
+				{ kind: 'moduleScope', name: module.name, members: ctx.scopeMembers },
+				{ kind: 'blank' },
+			);
+		}
 		const aliases: Stmt[] = [...types.hostTypes].sort().map((name) => ({
 			kind: 'typeAlias',
 			name,
@@ -188,6 +199,7 @@ export function translateModules(
 		// Even an empty interface declaration needs to identify its generated member names.
 		if (
 			module.basic ||
+			ctx.scopeMembers.size ||
 			nameAttribute ||
 			base ||
 			compare ||

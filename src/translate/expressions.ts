@@ -263,7 +263,9 @@ export class ExpressionTranslator {
 				const name = this.ctx.valueName(sym.name);
 				const place = this.ctx.isOther(sym.module)
 					? this.ctx.imports.fromModule(sym.module, name, qualified && !autoInstance(sym))
-					: id(name);
+					: qualified && !autoInstance(sym)
+						? this.ctx.qualified(name, 'variable')
+						: id(name);
 				return autoInstance(sym) ? member(place, 'value') : place;
 			}
 			case 'static': {

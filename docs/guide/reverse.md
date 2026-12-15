@@ -120,12 +120,13 @@ programs rather than the text. A module comes back
   `Dim` statements, `x.Item(k)` and `x(k)`, a one-line and a block `If`);
 - **different**: anything else.
 
-These modules come back different today, with what changes; the list comes from the suite,
-which may only shrink it:
+All 339 program modules in the current corpus come back exact or equivalent. The suite
+tracks structural differences in the following list.
 
 <!--@include: ../_generated/roundtrip-different.md-->
 
-And these cases come back as VBA that no longer prints what Excel printed:
+All 254 round-tripped cases match the recorded Excel results. The suite tracks any
+remaining differences in output separately.
 
 <!--@include: ../_generated/roundtrip-behaviour.md-->
 

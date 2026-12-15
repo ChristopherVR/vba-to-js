@@ -393,6 +393,10 @@ It ignores stale hints when a name disappears or another declaration would confl
 Explicit references to another module's constants, variables and procedures use a namespace
 import such as `import * as Limits from './Limits.js'` when the namespace name is available.
 An unqualified reference in the same file can use a named import from the same module.
+For explicit references to a standard module's own variables and procedures, a local
+object exposes just those members. It uses live getters and setters for variables and
+the procedure declarations for calls. The object is omitted when its name would clash.
+Reverse translation only removes accessors that still forward to their original bindings.
 
 The reverse reads every TypeScript file with `@babel/parser` and writes `.bas` (standard) or
 `.cls` (a file whose only declaration is a class, or that keeps a `VERSION ... CLASS` pragma)
@@ -550,16 +554,15 @@ VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
 | **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 68      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 270     |
-| **different**                                                                      | 1       |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 271     |
+| **different**                                                                      | 0       |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-One difference remains in `src/reverse/roundtrip-known.json`. A module can lose the
-qualifier on references to its own public variable or function.
+Both known-difference lists in `src/reverse/roundtrip-known.json` are empty.
 Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches

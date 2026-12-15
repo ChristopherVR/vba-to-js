@@ -444,6 +444,19 @@ export class CallWriter {
 			return v ?? null;
 		}
 		if (callee.type === 'MemberExpression' && callee.property.type === 'Identifier') {
+			if (
+				!callee.computed &&
+				callee.object.type === 'Identifier' &&
+				!this.x.proc.lookup(callee.object.name)
+			) {
+				const module = this.ctx.namespaces.get(callee.object.name);
+				if (module)
+					return (
+						this.ctx.program.modules
+							.get(lower(module))
+							?.functions.get(lower(callee.property.name)) ?? null
+					);
+			}
 			const owner =
 				callee.object.type === 'ThisExpression' ? this.ctx.info.cls : this.x.classOf(callee.object);
 			const prop = callee.property.name.replace(/^get_/, '');

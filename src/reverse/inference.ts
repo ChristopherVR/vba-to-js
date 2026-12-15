@@ -122,6 +122,11 @@ export class TypeInference {
 				: null;
 		}
 		const prop = e.property.type === 'Identifier' ? e.property.name : '';
+		if (e.object.type === 'Identifier' && !this.proc.lookup(e.object.name)) {
+			const owner = this.ctx.namespaces.get(e.object.name);
+			if (owner)
+				return this.ctx.program.modules.get(lower(owner))?.variables.get(lower(prop)) ?? null;
+		}
 		if (prop === 'length' && (object?.array || object?.list || object?.name === 'String'))
 			return typeNamed('Long');
 		if (prop === 'size' && object?.dict) return typeNamed('Long');

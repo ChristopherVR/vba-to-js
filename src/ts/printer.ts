@@ -63,6 +63,23 @@ export class TsPrinter {
 	private statement(s: Stmt): void {
 		const at = 'at' in s ? s.at : undefined;
 		switch (s.kind) {
+			case 'moduleScope': {
+				this.w.line(`const ${binding(s.name)} = {`);
+				this.w.indent();
+				for (const [key, kind] of s.members) {
+					const name = binding(key);
+					if (kind === 'procedure') {
+						this.w.line(`${name},`);
+						continue;
+					}
+					const value = name === 'value' ? 'newValue' : 'value';
+					this.w.line(`get ${name}() { return ${name}; },`);
+					this.w.line(`set ${name}(${value}) { ${name} = ${value}; },`);
+				}
+				this.w.dedent();
+				this.w.line('};');
+				return;
+			}
 			case 'expr':
 				this.line(`${printExpr(s.expr)};`, s, at);
 				return;

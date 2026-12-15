@@ -85,6 +85,8 @@ export class CallTranslator {
 	private standardName(proc: BoundProcedure, name: string, qualified = false): Expr {
 		if (this.ctx.isOther(proc.module.name))
 			return this.ctx.imports.fromModule(proc.module.name, name, qualified);
+		if (qualified && (proc.kind === 'Function' || proc.kind === 'Sub'))
+			return this.ctx.qualified(name, 'procedure');
 		return id(name);
 	}
 

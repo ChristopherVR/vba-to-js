@@ -1,6 +1,4 @@
 {
-	"different": {
-		"scope_modules/Conformance": "a module can lose the qualifier on its own public variable or function"
-	},
+	"different": {},
 	"behaviour": {}
 }

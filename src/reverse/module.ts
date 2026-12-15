@@ -11,6 +11,7 @@ import type * as B from '@babel/types';
 import { vbaIdentifier } from '../bridge/names';
 import { ClassWriter } from './classes';
 import { ModuleInit } from './module-init';
+import { moduleScope } from './module-scope';
 import { ProcedureContext, type ModuleContext, type ProcedureKind } from './context';
 import { readImports, writeHeader } from './module-header';
 import { isSynthetic, recordFactory, translatorStatics, valueNames } from './module-scan';
@@ -56,13 +57,14 @@ export class ModuleWriter {
 			for (const c of this.ctx.comments.rest()) this.st.comment(c);
 			return;
 		}
-		this.globals(body);
+		const scope = moduleScope(this.ctx, body);
+		this.globals(scope ? body.filter((s) => s !== scope) : body);
 		this.init.prepare(body);
 		const statics = translatorStatics(body);
 		const own = body.filter((s) => !info.split.has(declarationOf(s)));
 		const early = this.init.early(own, (s, moved) => this.declaration(s, [], moved));
 		for (const s of body) {
-			if (s.type === 'ImportDeclaration' || statics.hidden.has(s) || early.has(s)) {
+			if (s === scope || s.type === 'ImportDeclaration' || statics.hidden.has(s) || early.has(s)) {
 				this.skip(s);
 				continue;
 			}

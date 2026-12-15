@@ -115,7 +115,13 @@ export class ArgumentTranslator {
 				out.push(UNDEFINED);
 				continue;
 			}
-			const i = index.get(arg.value);
+			// Whole-array ByRef arguments may be written as items(). The binder
+			// records the storage expression itself as the actual argument.
+			const i =
+				index.get(arg.value) ??
+				(arg.value.kind === 'CallOrIndex' && arg.value.args.length === 0
+					? index.get(arg.value.target)
+					: undefined);
 			if (
 				i === undefined ||
 				(arg.name ? names[i]?.toLowerCase() !== arg.name.name.toLowerCase() : i !== out.length)

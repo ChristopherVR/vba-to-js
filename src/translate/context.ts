@@ -9,11 +9,11 @@ import type {
 	ParamSymbol,
 	VariableSymbol,
 } from 'vba-interpreter/semantic';
-import { tsIdentifier } from '../bridge/names';
+import { isJsMachinery, tsIdentifier } from '../bridge/names';
 import type { CommentIndex } from '../front/comments';
 import type { DiagnosticBag } from '../front/diagnostics';
 import type { VbaProject } from '../front/project';
-import type { Expr, SourceAt, Stmt } from '../ts/ast';
+import { id, member, type Expr, type SourceAt, type Stmt } from '../ts/ast';
 import type { ProgramFacts } from './analysis';
 import type { DirectReturns } from './direct';
 import type { GeneratedNames, ProgramNames } from './generated';
@@ -90,6 +90,42 @@ export class ModuleContext {
 	}
 
 	private values: ReadonlySet<string> | undefined;
+
+	/** Explicit references to this module, without a circular self-import.
+	 * A local alias already preserves qualification where the binding is shadowed. */
+	readonly scopeMembers = new Map<string, 'variable' | 'procedure'>();
+	private localNames?: Set<string>;
+	private matchingName?: boolean;
+
+	qualified(name: string, kind: 'variable' | 'procedure'): Expr {
+		const m = this.module;
+		this.matchingName ??= !m.ast.members.some(
+			(a) =>
+				a.kind === 'AttributeStatement' &&
+				a.name.toLowerCase() === 'vb_name' &&
+				a.values[0]?.kind === 'StringLiteral' &&
+				a.values[0].value !== m.name,
+		);
+		if (
+			this.isClass ||
+			!this.matchingName ||
+			tsIdentifier(m.name) !== m.name ||
+			isJsMachinery(name) ||
+			m.members.has(m.name.toLowerCase())
+		)
+			return id(name);
+		this.localNames ??= new Set(
+			m.procedures.flatMap((p) =>
+				[...p.params, ...p.locals, ...p.consts, ...p.statics].map((s) =>
+					this.valueName(s.name).toLowerCase(),
+				),
+			),
+		);
+		if (this.localNames.has(m.name.toLowerCase()) || this.localNames.has(name.toLowerCase()))
+			return id(name);
+		this.scopeMembers.set(name, kind);
+		return member(id(m.name), name);
+	}
 
 	/** A module variable or constant can be qualified even when a procedure shadows it. */
 	hasModuleValue(tsName: string): boolean {

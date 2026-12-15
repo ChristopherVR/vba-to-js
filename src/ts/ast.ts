@@ -94,6 +94,11 @@ export interface SwitchCase {
 }
 
 export type Stmt =
+	| {
+			readonly kind: 'moduleScope';
+			readonly name: string;
+			readonly members: ReadonlyMap<string, 'variable' | 'procedure'>;
+	  }
 	| (Located & { readonly kind: 'expr'; readonly expr: Expr })
 	| (Located & {
 			readonly kind: 'var';
