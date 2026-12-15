@@ -77,7 +77,7 @@ export class ProcedureWriter {
 		}
 		body = body.filter((s) => !nested.includes(s as B.FunctionDeclaration));
 		body = this.resultVariable(body, proc);
-		if (hasMachine(body)) st.machine = new MachineWriter(st);
+		if (hasMachine(body)) st.machine = new MachineWriter(st, body);
 
 		w.nested(() => {
 			for (const local of spec.statics) this.staticLocal(local, spec, st, isStatic);

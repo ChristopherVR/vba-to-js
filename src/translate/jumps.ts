@@ -93,7 +93,7 @@ export class JumpTranslator {
 				return this.subroutines(statements, endOffset, this.shape);
 			case 'machine':
 				this.machine = new StateMachine(this.body, this.shape.handlers, this.shape.track);
-				return this.machine.layout(statements, endOffset);
+				return this.machine.layout(statements, endOffset, this.shape.blocks);
 			case 'broken':
 				this.body.ctx.bag.error('unstructured', this.shape.reason, this.shape.span);
 				return this.body.list(statements, endOffset);

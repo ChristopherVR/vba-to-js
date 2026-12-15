@@ -283,9 +283,13 @@ The numeric Variant and object lifetime limitations below also apply to dictiona
   loop are bounded by the session's `maxIterations`. The switch loop limits nested
   `GoSub` calls to `maxCallDepth` and raises error 28 on overflow. Structured
   subroutines still use the JavaScript call stack.
-- The switch loop tracks top-level statements. A retry inside a nested block can therefore
-  restart the block. Jumps into blocks and unstructured nested `GoSub` targets still receive
-  an `unstructured` diagnostic.
+- A procedure that can resume inside `If`, `Select Case`, `For`, `Do` or `While`
+  gets separate states for conditions, loop steps and statements. `Resume` retries
+  just the failed statement, keeping the saved selector, counter bounds and step.
+  `Resume Next` after a failed selector skips the selection, while a failed Case
+  test enters that clause. Jumps across these blocks and nested `GoSub` calls
+  retain their destinations and return addresses. Procedures with `For Each` or
+  `With` still track top-level statements and can reject jumps into blocks.
 
 ## Working with files
 

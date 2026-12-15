@@ -1,0 +1,211 @@
+// Only procedures with jumps into a block or nonlocal error recovery need
+// these states. Keep them in source order so ordinary execution falls through.
+import type { Statement, Expression } from 'vba-interpreter/lang';
+import {
+	assign,
+	binary,
+	call,
+	exprStmt,
+	id,
+	lit,
+	member,
+	str,
+	type Expr,
+	type Stmt,
+} from '../ts/ast';
+import type { BodyTranslator } from './body';
+import { at } from './context';
+import { variantExpr } from './numeric-variant';
+
+interface Step {
+	readonly name: string;
+	readonly body: Stmt[];
+	readonly following?: string;
+	readonly line?: number;
+}
+
+export class MachineBlocks {
+	readonly steps: Step[] = [];
+	readonly declarations: Stmt[] = [];
+	private readonly exits: { kind: 'For' | 'Do'; target: string }[] = [];
+	private serial = 0;
+	private slots = 0;
+	private storage?: Expr;
+
+	constructor(
+		private readonly body: BodyTranslator,
+		private readonly go: (target: string) => Stmt[],
+		private readonly saveReturn: (s: Statement, to: string) => void,
+	) {}
+
+	private get x() {
+		return this.body.x;
+	}
+
+	private get flow(): Expr {
+		if (!this.storage) {
+			const name = this.body.proc.fresh('flow', true);
+			this.body.ctx.imports.reserveLocal(name);
+			this.declarations.push({
+				kind: 'var',
+				keyword: 'const',
+				name,
+				init: call(this.x.helper('machineState')),
+			});
+			this.storage = id(name);
+		}
+		return this.storage;
+	}
+
+	private name(role = '') {
+		return '@' + role + ++this.serial;
+	}
+
+	private step(name: string, body: Stmt[] = [], following?: string) {
+		this.steps.push({ name, body, ...(following ? { following } : {}) });
+	}
+
+	/** A failed test falls through to the first statement of its body. */
+	private branch(name: string, test: Expr, target: string, when = false) {
+		this.step(name, [
+			{
+				kind: 'if',
+				test: when ? test : { kind: 'unary', op: '!', operand: test },
+				then: this.go(target),
+			},
+		]);
+	}
+
+	list(statements: readonly Statement[]) {
+		for (const s of statements) {
+			const begin = this.steps.length;
+			this.statement(s);
+			const first = this.steps[begin]?.body[0];
+			if (first && (first.kind === 'if' || first.kind === 'expr') && !first.at)
+				this.steps[begin]!.body[0] = { ...first, at: at(s.span) };
+		}
+	}
+
+	private statement(s: Statement) {
+		switch (s.kind) {
+			case 'Label':
+				this.steps.push({
+					name: s.label.name,
+					body: [],
+					...(s.label.isLineNumber ? { line: Number(s.label.name) } : {}),
+				});
+				return;
+			case 'If':
+			case 'SelectCase':
+				return this.choices(s);
+			case 'While':
+			case 'DoLoop':
+				return this.loop(s);
+			case 'For':
+				return this.counter(s);
+			case 'Exit':
+				for (let i = this.exits.length - 1; i >= 0; i--) {
+					const loop = this.exits[i]!;
+					if (loop.kind === s.target) {
+						this.step(this.name('exit' + loop.kind), this.go(loop.target));
+						return;
+					}
+				}
+		}
+		const ret =
+			s.kind === 'GoSub' || (s.kind === 'OnGoTo' && s.gosub) ? this.name('return') : undefined;
+		if (ret) this.saveReturn(s, ret);
+		const body = this.body.list([s], s.span.end.offset);
+		if (body.length) this.step(this.name(), body);
+		if (ret) this.step(ret);
+	}
+
+	private choices(s: Extract<Statement, { kind: 'If' | 'SelectCase' }>) {
+		const select = s.kind === 'SelectCase';
+		const end = this.name(select ? 'endSelect' : 'endIf');
+		const branches = select ? s.cases : s.branches;
+		const otherwise = s.elseBody ? this.name(select ? 'caseElse' : 'else') : end;
+		const tests = branches.map((_, i) => this.name(select ? 'case' : i === 0 ? 'if' : 'elseIf'));
+		const subject = select ? this.x.value(s.subject) : undefined;
+		let selected = subject;
+		if (subject) {
+			const slot: Expr = {
+				kind: 'index',
+				object: member(this.flow, 'selected'),
+				index: lit(String(this.slots++)),
+			};
+			// An error in the selector skips the entire Select, unlike a Case test.
+			this.step(this.name('select'), [exprStmt(assign(slot, subject.expr))], end);
+			selected = { ...subject, expr: slot };
+		}
+		const selection = this.body.control.select;
+		branches.forEach((branch, i) => {
+			const test =
+				branch.kind === 'IfBranch'
+					? this.x.cond(branch.condition)
+					: branch.tests
+							.map((t) => selection.test(selected!, t))
+							.reduce((l, r) => binary('||', l, r));
+			const next = tests[i + 1] ?? otherwise;
+			this.branch(tests[i]!, test, next);
+			this.list(branch.body);
+			if (next !== end) this.step(this.name('join'), this.go(end));
+		});
+		if (s.elseBody) {
+			this.step(otherwise);
+			this.list(s.elseBody);
+		}
+		this.step(end);
+	}
+
+	private loop(s: Extract<Statement, { kind: 'DoLoop' | 'While' }>) {
+		const cond = s.kind === 'While' ? null : s.condition;
+		const pre = cond?.position === 'pre';
+		const post = cond?.position === 'post';
+		const top = this.name(s.kind === 'While' ? 'while' : pre ? 'do' + cond.mode : 'do');
+		const end = this.name(s.kind === 'While' ? 'endWhile' : 'endDo');
+		if (s.kind === 'While') this.branch(top, this.x.cond(s.condition), end);
+		else if (pre) this.branch(top, this.x.cond(cond.expression), end, cond.mode === 'Until');
+		else this.step(top);
+		if (s.kind === 'DoLoop') this.exits.push({ kind: 'Do', target: end });
+		this.list(s.body);
+		if (s.kind === 'DoLoop') this.exits.pop();
+		if (post)
+			this.branch(
+				this.name('loop' + cond.mode),
+				this.x.cond(cond.expression),
+				top,
+				cond.mode === 'While',
+			);
+		else this.step(this.name(s.kind === 'While' ? 'wend' : 'loop'), this.go(top));
+		this.step(end);
+	}
+
+	private counter(s: Extract<Statement, { kind: 'For' }>) {
+		const end = this.name('endFor');
+		const first = this.name('body');
+		const slot = lit(String(this.slots++));
+		const type = this.x.typeOf(s.counter);
+		const value = (e: Expression) => variantExpr(this.x, e);
+		const begin = call(member(this.flow, 'begin'), [
+			slot,
+			this.x.calls.args.reference(s.counter),
+			str(type.kind === 'scalar' ? type.name : 'Variant'),
+			value(s.start),
+			value(s.end),
+			...(s.step ? [value(s.step)] : []),
+		]);
+		this.branch(this.name('for'), begin, end);
+		this.step(first);
+		this.exits.push({ kind: 'For', target: end });
+		this.list(s.body);
+		this.exits.pop();
+		this.branch(
+			this.name(s.nextCounter ? 'nextNamed' : 'next'),
+			call(member(this.flow, 'advance'), [slot]),
+			first,
+			true,
+		);
+		this.step(end);
+	}
+}

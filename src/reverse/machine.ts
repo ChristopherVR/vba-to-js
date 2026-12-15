@@ -10,6 +10,7 @@ import type * as B from '@babel/types';
 import { isVbaKeyword } from '../bridge/vba-names';
 import { isErrCall } from './errors';
 import type { StatementWriter } from './statements';
+import { MachineBlocks } from './machine-blocks';
 
 const MACHINE = 'machine';
 /** A VBA label name (a line number is digits). The states are written as labels. */
@@ -33,6 +34,13 @@ function isMachine(s: B.Statement): s is B.LabeledStatement & { body: B.ForState
 		!s.body.test &&
 		!s.body.update
 	);
+}
+
+function machineSwitch(s: B.LabeledStatement) {
+	const loop = s.body as B.ForStatement;
+	const inner = loop.body.type === 'BlockStatement' ? loop.body.body : [loop.body];
+	const tryBlock = inner[0]?.type === 'TryStatement' ? inner[0].block.body : inner;
+	return tryBlock.find((x): x is B.SwitchStatement => x.type === 'SwitchStatement');
 }
 
 const assigns = (s: B.Statement | undefined, name: string): B.Expression | null =>
@@ -70,7 +78,16 @@ export class MachineWriter {
 		returns: 'returns',
 	};
 
-	constructor(private readonly st: StatementWriter) {}
+	private readonly explicit: boolean;
+	constructor(
+		private readonly st: StatementWriter,
+		body: readonly B.Statement[],
+	) {
+		const machine = body.find(isMachine);
+		const sw = machine && machineSwitch(machine);
+		this.explicit = !!sw && sw.cases.at(-1)?.test === null;
+		if (sw?.discriminant.type === 'Identifier') this.names.state = sw.discriminant.name;
+	}
 
 	matches(s: B.Statement): boolean {
 		return isMachine(s);
@@ -82,6 +99,20 @@ export class MachineWriter {
 		if (s.type === 'VariableDeclaration' && s.declarations.length === 1) {
 			const d = s.declarations[0];
 			const c = d?.init?.type === 'CallExpression' && d.init.callee;
+			if (this.explicit && d?.id.type === 'Identifier') {
+				if (d.id.name === this.names.state) return this.skip(s);
+				if (
+					c &&
+					c.type === 'MemberExpression' &&
+					!c.computed &&
+					c.property.type === 'Identifier' &&
+					c.property.name === 'returnStack'
+				) {
+					this.names.returns = d.id.name;
+					return this.skip(s);
+				}
+			}
+			if (c && this.st.x.calls.helperName(c) === 'machineState') return this.skip(s);
 			if (
 				c &&
 				c.type === 'MemberExpression' &&
@@ -106,6 +137,7 @@ export class MachineWriter {
 		}
 		// The machine's variables and the `if (handling) Err.Clear()` after it.
 		if (
+			!this.explicit &&
 			s.type === 'VariableDeclaration' &&
 			s.declarations.every((d) => d.id.type === 'Identifier' && VARIABLE.test(d.id.name))
 		) {
@@ -116,11 +148,16 @@ export class MachineWriter {
 			return this.skip(s);
 		}
 		const n = this.names;
-		if (s.type === 'IfStatement' && s.test.type === 'Identifier' && s.test.name === n.handling)
+		if (
+			!this.explicit &&
+			s.type === 'IfStatement' &&
+			s.test.type === 'Identifier' &&
+			s.test.name === n.handling
+		)
 			return this.skip(s);
-		if (assigns(s, n.handler)) return this.skip(s);
+		if (!this.explicit && assigns(s, n.handler)) return this.skip(s);
 		const target = assigns(list[i + 1], n.state);
-		if (assigns(s, n.handling)) {
+		if (!this.explicit && assigns(s, n.handling)) {
 			// `handling = false; Err.Clear(); state = 'L'; continue machine` is `Resume L`.
 			const clear = list[i + 1];
 			const go = assigns(list[i + 2], n.state);
@@ -239,10 +276,7 @@ export class MachineWriter {
 
 	/** The machine loop: each case is a label and its statements. */
 	write(s: B.LabeledStatement): void {
-		const loop = s.body as B.ForStatement;
-		const inner = loop.body.type === 'BlockStatement' ? loop.body.body : [loop.body];
-		const tryBlock = inner[0]?.type === 'TryStatement' ? inner[0].block.body : inner;
-		const sw = tryBlock.find((x): x is B.SwitchStatement => x.type === 'SwitchStatement');
+		const sw = machineSwitch(s);
 		if (!sw) {
 			this.st.ctx.unsupported(
 				s,
@@ -252,22 +286,50 @@ export class MachineWriter {
 		}
 		this.collectSynthetic(sw);
 		this.st.ctx.comments.reached(sw.loc?.start.line ?? 0);
-		for (const c of sw.cases) {
+		const blocks = new MachineBlocks(this.st, this.names.state);
+		for (const [i, c] of sw.cases.entries()) {
+			let body =
+				c.consequent.length === 1 && c.consequent[0]?.type === 'BlockStatement'
+					? c.consequent[0].body
+					: c.consequent;
+			if (
+				!c.test &&
+				body.length === 1 &&
+				body[0]?.type === 'BreakStatement' &&
+				body[0].label?.name === MACHINE
+			)
+				continue;
+			const last = body.at(-1);
+			const destination = assigns(body.at(-2), this.names.state);
+			const next = sw.cases[i + 1]?.test;
+			if (
+				last?.type === 'BreakStatement' &&
+				!last.label &&
+				destination?.type === 'StringLiteral' &&
+				destination.value === (next?.type === 'StringLiteral' ? next.value : '@end')
+			)
+				body = body.slice(0, -2);
+			if (c.test?.type === 'StringLiteral' && c.test.value.startsWith('@')) {
+				const at = body[0];
+				const offset =
+					at?.type === 'ExpressionStatement' && this.frameMethod(at.expression) === 'at' ? 1 : 0;
+				if (blocks.write(c.test, body.slice(offset))) {
+					this.st.ctx.comments.reached(c.loc?.end.line ?? 0);
+					continue;
+				}
+			}
 			if (
 				c.test?.type === 'StringLiteral' &&
-				c.test.value !== 'start' &&
-				!(this.frame && /^@\d+$/.test(c.test.value)) &&
+				(this.explicit || c.test.value !== 'start') &&
+				!/^@\d+$/.test(c.test.value) &&
 				!this.synthetic.has(c.test.value)
 			) {
 				const label = this.label(c.test);
 				if (label) this.st.w.line(/^\d+$/.test(label) ? label : `${label}:`, true);
 			}
-			const body =
-				c.consequent.length === 1 && c.consequent[0]?.type === 'BlockStatement'
-					? c.consequent[0].body
-					: c.consequent;
 			this.st.list(body, false, c.loc?.end.line);
 		}
+		blocks.finish(s);
 		this.st.ctx.comments.within(s.loc?.end.line ?? 0);
 		this.st.ctx.comments.reached(s.loc?.end.line ?? 0);
 	}

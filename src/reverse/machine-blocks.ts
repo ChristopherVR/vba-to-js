@@ -1,0 +1,189 @@
+// Each internal state is a real branch, loop edge or join. Recover the
+// enclosing VBA constructs from those edges and their current expressions.
+import type * as B from '@babel/types';
+import type { StatementWriter } from './statements';
+
+type Block = 'If' | 'Select' | 'While' | 'Do' | 'For';
+
+function jump(body: readonly B.Statement[], state: string): boolean {
+	const [a, b] = body;
+	return (
+		body.length === 2 &&
+		a?.type === 'ExpressionStatement' &&
+		a.expression.type === 'AssignmentExpression' &&
+		a.expression.operator === '=' &&
+		a.expression.left.type === 'Identifier' &&
+		a.expression.left.name === state &&
+		a.expression.right.type === 'StringLiteral' &&
+		a.expression.right.value.startsWith('@') &&
+		b?.type === 'ContinueStatement' &&
+		b.label?.name === 'machine'
+	);
+}
+
+export class MachineBlocks {
+	private readonly stack: { kind: Block; value: string }[] = [];
+	constructor(
+		private readonly st: StatementWriter,
+		private readonly state: string,
+	) {}
+
+	private start(kind: Block, header: string, value = '') {
+		this.st.emit(header);
+		this.st.w.indent();
+		this.stack.push({ kind, value });
+		return true;
+	}
+
+	private close(header: string) {
+		this.stack.pop();
+		this.st.w.dedent();
+		this.st.emit(header);
+		return true;
+	}
+
+	private middle(header: string) {
+		this.st.w.dedent();
+		this.st.emit(header);
+		this.st.w.indent();
+		return true;
+	}
+
+	finish(node: B.Node) {
+		if (!this.stack.length) return;
+		this.st.ctx.unsupported(node, 'Unclosed VBA control states in the switch loop');
+		for (const _ of this.stack) this.st.w.dedent();
+	}
+
+	write(node: B.StringLiteral, body: readonly B.Statement[]): boolean {
+		const role = /^@([a-zA-Z]+)\d+$/.exec(node.value)?.[1];
+		if (!role || role === 'return') return false;
+		const top = this.stack.at(-1);
+		const first = body[0];
+		const empty = !body.length;
+		const x = this.st.x;
+		const bad = () => {
+			this.st.ctx.unsupported(node, 'Unrecognized branch or loop in the VBA state machine');
+			return true;
+		};
+		this.st.lead(node);
+		const branch =
+			body.length === 1 &&
+			first?.type === 'IfStatement' &&
+			!first.alternate &&
+			first.consequent.type === 'BlockStatement' &&
+			jump(first.consequent.body, this.state)
+				? first.test
+				: null;
+		const test =
+			branch?.type === 'UnaryExpression' && branch.operator === '!' ? branch.argument : null;
+		const edge = jump(body, this.state);
+		switch (role) {
+			case 'if':
+				return test ? this.start('If', 'If ' + x.text(test) + ' Then') : bad();
+			case 'elseIf':
+				return test && top?.kind === 'If' ? this.middle('ElseIf ' + x.text(test) + ' Then') : bad();
+			case 'else':
+				return empty && top?.kind === 'If' ? this.middle('Else') : bad();
+			case 'endIf':
+				return empty && top?.kind === 'If' ? this.close('End If') : bad();
+			case 'select': {
+				if (
+					body.length !== 1 ||
+					first?.type !== 'ExpressionStatement' ||
+					first.expression.type !== 'AssignmentExpression' ||
+					first.expression.operator !== '='
+				)
+					return bad();
+				const { left, right } = first.expression;
+				if (left.type !== 'MemberExpression' || !left.computed) return bad();
+				return this.start('Select', 'Select Case ' + x.text(right), x.text(left));
+			}
+			case 'case':
+			case 'caseElse': {
+				if (top?.kind !== 'Select') return bad();
+				const tests = test && this.st.select.tests(test, top.value);
+				if (role === 'case' ? !tests : !empty) return bad();
+				this.st.emit('Case ' + (tests ? tests.join(', ') : 'Else'));
+				this.st.w.indent();
+				return true;
+			}
+			case 'endSelect':
+				if (!empty || top?.kind !== 'Select') return bad();
+				this.st.w.dedent();
+				return this.close('End Select');
+			case 'join':
+				if (!edge || (top?.kind !== 'If' && top?.kind !== 'Select')) return bad();
+				if (top.kind === 'Select') this.st.w.dedent();
+				return true;
+			case 'do':
+				return empty ? this.start('Do', 'Do') : bad();
+			case 'doWhile':
+				return test ? this.start('Do', 'Do While ' + x.text(test)) : bad();
+			case 'doUntil':
+				return branch ? this.start('Do', 'Do Until ' + x.text(branch)) : bad();
+			case 'while':
+				return test ? this.start('While', 'While ' + x.text(test)) : bad();
+			case 'wend':
+				return edge && top?.kind === 'While' ? this.close('Wend') : bad();
+			case 'loop':
+				return edge && top?.kind === 'Do' ? this.close('Loop') : bad();
+			case 'loopWhile':
+				return branch && top?.kind === 'Do' ? this.close('Loop While ' + x.text(branch)) : bad();
+			case 'loopUntil':
+				return test && top?.kind === 'Do' ? this.close('Loop Until ' + x.text(test)) : bad();
+			case 'for': {
+				if (
+					test?.type !== 'CallExpression' ||
+					test.callee.type !== 'MemberExpression' ||
+					test.callee.property.type !== 'Identifier' ||
+					test.callee.property.name !== 'begin'
+				)
+					return bad();
+				const [slot, place, type, start, end, delta] = test.arguments;
+				if (
+					slot?.type !== 'NumericLiteral' ||
+					!place ||
+					type?.type !== 'StringLiteral' ||
+					!start ||
+					!end ||
+					test.arguments.length > 6
+				)
+					return bad();
+				const counter = x.text(place);
+				return this.start(
+					'For',
+					'For ' +
+						counter +
+						' = ' +
+						x.text(start) +
+						' To ' +
+						x.text(end) +
+						(delta ? ' Step ' + x.text(delta) : ''),
+					counter,
+				);
+			}
+			case 'next':
+			case 'nextNamed':
+				return top?.kind === 'For' &&
+					branch?.type === 'CallExpression' &&
+					branch.callee.type === 'MemberExpression' &&
+					branch.callee.property.type === 'Identifier' &&
+					branch.callee.property.name === 'advance'
+					? this.close(role === 'nextNamed' ? 'Next ' + top.value : 'Next')
+					: bad();
+			case 'exitDo':
+			case 'exitFor':
+				if (!edge) return bad();
+				this.st.emit(role === 'exitDo' ? 'Exit Do' : 'Exit For');
+				return true;
+			case 'endFor':
+			case 'endDo':
+			case 'endWhile':
+			case 'body':
+				return empty || bad();
+			default:
+				return false;
+		}
+	}
+}

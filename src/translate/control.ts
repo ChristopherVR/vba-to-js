@@ -21,7 +21,7 @@ import { variantExpr, wideNumber } from './numeric-variant';
 import { Selection } from './select';
 
 export class ControlTranslator {
-	private readonly select: Selection;
+	readonly select: Selection;
 
 	constructor(private readonly body: BodyTranslator) {
 		this.select = new Selection(body);

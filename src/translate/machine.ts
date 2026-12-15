@@ -1,5 +1,5 @@
 // A procedure whose jumps do not fit structured statements, as a readable state machine: one
-// `case` per top-level label (and one after each `GoSub`), falling through like the VBA lines do;
+// case per label and return address, or per operation for nested resumable blocks.
 // `GoTo L` is `state = 'L'; continue machine;`. With `On Error GoTo`, the switch runs in a `try`
 // whose `catch` moves to the handler's case:
 //
@@ -14,6 +14,7 @@
 //     break;
 //   }
 import type { Statement } from 'vba-interpreter/lang';
+import { forEachStatement } from 'vba-interpreter/semantic';
 import { PRAGMA } from '../bridge/names';
 import {
 	assign,
@@ -28,6 +29,7 @@ import {
 } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
+import { MachineBlocks } from './machine-blocks';
 
 const MACHINE = 'machine';
 
@@ -42,6 +44,7 @@ interface MachineNames {
 export class StateMachine {
 	/** The case each `GoSub` returns to. */
 	private readonly returnCase = new Map<Statement, string>();
+	private readonly labels = new Map<string, string>();
 	private gosubs = false;
 
 	private readonly n: MachineNames;
@@ -84,18 +87,26 @@ export class StateMachine {
 		return { kind: 'expr', expr: this.frameCall(name, ...args) };
 	}
 
-	layout(statements: readonly Statement[], endOffset: number): Stmt[] {
+	private label(name: string): Expr {
+		return str(this.labels.get(name.toLowerCase()) ?? name);
+	}
+
+	layout(statements: readonly Statement[], endOffset: number, blocks: boolean): Stmt[] {
 		// Every local is declared before the loop: a jump may skip a case's declarations.
 		for (const sym of this.body.proc.procedure.locals) this.body.proc.hoisted.add(sym);
 		if (this.handlers) this.body.proc.exitPrefix = () => [this.frameStatement('leave')];
+		forEachStatement(statements, (s) => {
+			if (s.kind === 'Label') this.labels.set(s.label.name.toLowerCase(), s.label.name);
+		});
+		if (blocks) return this.blocks(statements, endOffset);
 		const segments: { name: string; from: number; at: Statement | undefined }[] = [];
 		let n = 0;
 		statements.forEach((s, i) => {
 			if (s.kind === 'Label') segments.push({ name: s.label.name, from: i + 1, at: s });
 			else if (this.track) segments.push({ name: '@' + i, from: i, at: s });
-			else if (i === 0) segments.push({ name: 'start', from: 0, at: s });
+			else if (i === 0) segments.push({ name: '@0', from: 0, at: s });
 			if (s.kind === 'GoSub' || (s.kind === 'OnGoTo' && s.gosub)) {
-				const name = `return${++n}`;
+				const name = `@return${++n}`;
 				this.returnCase.set(s, name);
 				this.gosubs = true;
 				segments.push({ name, from: i + 1, at: undefined });
@@ -120,8 +131,38 @@ export class StateMachine {
 			};
 		});
 		const first = segments[0]?.name ?? 'start';
+		return this.render(cases, first);
+	}
+
+	private blocks(statements: readonly Statement[], endOffset: number): Stmt[] {
+		const plan = new MachineBlocks(
+			this.body,
+			(to) => this.go(str(to)),
+			(s, to) => {
+				this.returnCase.set(s, to);
+				this.gosubs = true;
+			},
+		);
+		plan.list(statements);
+		const cases = plan.steps.map((step, i): SwitchCase => {
+			const { name, body, line, following } = step;
+			if (this.handlers && line !== undefined)
+				body.unshift(this.frameStatement('line', lit(String(line))));
+			if (this.track && name.startsWith('@') && body.length)
+				body.unshift(
+					this.frameStatement('at', str(name), str(following ?? plan.steps[i + 1]?.name ?? '@end')),
+				);
+			return { tests: [str(name)], body };
+		});
+		const tail: Stmt[] = [];
+		this.body.leading(endOffset, 0, tail);
+		return [...this.render(cases, plan.steps[0]?.name ?? 'start', plan.declarations), ...tail];
+	}
+
+	private render(cases: SwitchCase[], first: string, additional: Stmt[] = []): Stmt[] {
 		const decls: Stmt[] = [
 			{ kind: 'var', keyword: 'let', name: this.n.state, type: 'string', init: str(first) },
+			...additional,
 		];
 		const frame = () => call(member(this.x.helper('Err'), 'frame'));
 		if (this.handlers)
@@ -138,10 +179,23 @@ export class StateMachine {
 				name: this.n.returns,
 				init: call(member(this.errorFrame ?? frame(), 'returnStack')),
 			});
-		const machine: Stmt[] = [
-			{ kind: 'switch', subject: id(this.n.state), cases },
-			{ kind: 'break' },
-		];
+		// Make fallthrough explicit so generated procedures typecheck with
+		// noFallthroughCasesInSwitch. Actual VBA jumps use continue machine.
+		const transitions = cases.map((c, i): SwitchCase => {
+			const last = c.body.at(-1);
+			if (last && ['return', 'continue', 'throw'].includes(last.kind)) return c;
+			const next = cases[i + 1]?.tests[0] ?? str('@end');
+			return {
+				...c,
+				body: [
+					...c.body,
+					{ kind: 'expr', expr: assign(id(this.n.state), next) },
+					{ kind: 'break' },
+				],
+			};
+		});
+		transitions.push({ tests: [], body: [{ kind: 'break', label: MACHINE }] });
+		const machine: Stmt[] = [{ kind: 'switch', subject: id(this.n.state), cases: transitions }];
 		if (!this.handlers) {
 			return [...decls, { kind: 'labeled', label: MACHINE, body: { kind: 'for', body: machine } }];
 		}
@@ -170,7 +224,7 @@ export class StateMachine {
 
 	/** The state changes of an On Error statement, with the original label spelling. */
 	onError(s: Extract<Statement, { kind: 'OnError' }>, text: string): Stmt[] {
-		const args = s.label ? [str(s.label.name)] : [];
+		const args = s.label ? [this.label(s.label.name)] : [];
 		return [
 			{
 				kind: 'expr',
@@ -186,19 +240,19 @@ export class StateMachine {
 		const where = at(s.span);
 		switch (s.kind) {
 			case 'GoTo':
-				return located(this.go(str(s.label.name)), where);
+				return located(this.go(this.label(s.label.name)), where);
 			case 'GoSub':
-				return located([this.push(s), ...this.go(str(s.label.name))], where);
+				return located([this.push(s), ...this.go(this.label(s.label.name))], where);
 			case 'Return':
 				return located(this.go(call(this.x.helper('popReturn'), [id(this.n.returns)])), where);
 			case 'Resume': {
-				const args = s.label ? [str(s.label.name)] : [];
+				const args = s.label ? [this.label(s.label.name)] : [];
 				return located(this.go(this.frameCall('resume', str(s.action), ...args)), where);
 			}
 			case 'OnGoTo': {
 				const cases: SwitchCase[] = s.labels.map((l, i) => ({
 					tests: [lit(String(i + 1))],
-					body: [...(s.gosub ? [this.push(s)] : []), ...this.go(str(l.name))],
+					body: [...(s.gosub ? [this.push(s)] : []), ...this.go(this.label(l.name))],
 				}));
 				return [
 					{

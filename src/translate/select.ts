@@ -61,7 +61,7 @@ export class Selection {
 	}
 
 	/** One test of a Case clause, as a condition. */
-	private test(subject: TExpr, t: CaseTest): Expr {
+	test(subject: TExpr, t: CaseTest): Expr {
 		const ops = this.x.ops;
 		switch (t.kind) {
 			case 'CaseValue':

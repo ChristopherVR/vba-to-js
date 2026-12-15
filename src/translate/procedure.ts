@@ -72,12 +72,13 @@ export class ProcedureTranslator {
 		this.hoistNested(decl.body);
 		this.proc.hoistConstants =
 			bp.consts.length > 0 &&
-			bp.locals.some((local) => {
-				const width = local.declaration?.asClause?.fixedLength;
-				if (!width) return false;
-				const b = this.ctx.bound.binding(width);
-				return b?.kind === 'const' && b.symbol.procedure !== null;
-			});
+			(shape.kind === 'machine' ||
+				bp.locals.some((local) => {
+					const width = local.declaration?.asClause?.fixedLength;
+					if (!width) return false;
+					const b = this.ctx.bound.binding(width);
+					return b?.kind === 'const' && b.symbol.procedure !== null;
+				}));
 		const params = bp.params.map((p) => this.param(p));
 		const endOffset = decl.endSpan?.start.offset ?? decl.span.end.offset;
 		const main = this.proc.jumps.layout(decl.body, endOffset);

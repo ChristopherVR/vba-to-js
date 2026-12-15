@@ -26,7 +26,12 @@ export type Shape =
 			/** Each GoSub target: the index of its label and of the `Return` that ends it. */
 			readonly sections: readonly { readonly label: number; readonly end: number }[];
 	  }
-	| { readonly kind: 'machine'; readonly handlers: boolean; readonly track: boolean }
+	| {
+			readonly kind: 'machine';
+			readonly handlers: boolean;
+			readonly track: boolean;
+			readonly blocks: boolean;
+	  }
 	| { readonly kind: 'broken'; readonly reason: string; readonly span: Span };
 
 const JUMPS = new Set(['GoTo', 'GoSub', 'Return', 'OnGoTo', 'Resume']);
@@ -38,27 +43,55 @@ export function shapeOf(proc: BoundProcedure): Shape {
 	const jumps: Statement[] = [];
 	let numbered = false;
 	let next = false;
+	let nested = false;
+	let complex = false;
+	let scoped = false;
+	let nestedDirective = false;
+	const top = new Set(body);
+	const labels = new Set<string>();
 	const onErrors: Extract<Statement, { kind: 'OnError' }>[] = [];
 	forEachStatement(body, (s) => {
+		if (s.kind === 'Label') labels.add(labelKey(s.label.name));
+		if (s.kind === 'OnError' && !top.has(s)) nestedDirective = true;
+		if (s.kind === 'ForEach' || s.kind === 'With') scoped = true;
+		if (
+			s.kind === 'For' ||
+			s.kind === 'SelectCase' ||
+			(s.kind === 'DoLoop' && s.condition?.position === 'post')
+		)
+			complex = true;
+		if (complex || s.kind === 'If' || s.kind === 'While' || s.kind === 'DoLoop') nested = true;
 		if (s.kind === 'Label' && s.label.isLineNumber) numbered = true;
 		if (s.kind === 'OnError' && s.action === 'resumeNext') next = true;
 		if (JUMPS.has(s.kind)) jumps.push(s);
 		if (s.kind === 'OnError' && s.action === 'goto') onErrors.push(s);
 	});
-	if (jumps.length === 0 && onErrors.length === 0 && !(numbered && next)) return { kind: 'plain' };
+	if (
+		jumps.length === 0 &&
+		onErrors.length === 0 &&
+		!(numbered && next) &&
+		(!nestedDirective || scoped)
+	)
+		return { kind: 'plain' };
 	const topIndex = new Map<string, number>();
 	body.forEach((s, i) => {
 		if (s.kind === 'Label') topIndex.set(labelKey(s.label.name), i);
 	});
 	const handler = handlerShape(body, jumps, onErrors, topIndex);
-	if (handler && !numbered) return handler;
+	if (handler?.kind === 'handler' && !numbered && !(handler.next && complex && !scoped))
+		return handler;
 	const subroutines = subroutineShape(body, jumps, onErrors, topIndex);
 	if (subroutines && jumps.length > 0) return subroutines;
-	// A state machine needs every jump target at the top level.
+	// Top-level cases suffice unless a target or a return address is nested.
+	let interior = false;
 	for (const s of [...jumps, ...onErrors]) {
 		const targets = s.kind === 'OnGoTo' ? s.labels : 'label' in s && s.label ? [s.label] : [];
 		for (const t of targets) {
 			if (!topIndex.has(labelKey(t.name))) {
+				if (!scoped && labels.has(labelKey(t.name))) {
+					interior = true;
+					continue;
+				}
 				return {
 					kind: 'broken',
 					reason: `The label ${t.name} is inside a block, so the jump to it cannot be structured`,
@@ -67,12 +100,24 @@ export function shapeOf(proc: BoundProcedure): Shape {
 			}
 		}
 		if ((s.kind === 'GoSub' || (s.kind === 'OnGoTo' && s.gosub)) && !body.includes(s)) {
-			return { kind: 'broken', reason: 'GoSub inside a block cannot be structured', span: s.span };
+			if (scoped)
+				return {
+					kind: 'broken',
+					reason: 'GoSub inside a block cannot be structured',
+					span: s.span,
+				};
+			interior = true;
 		}
 	}
 	const resume = jumps.some((j) => j.kind === 'Resume');
 	const track = next || jumps.some((j) => j.kind === 'Resume' && j.action !== 'label');
-	return { kind: 'machine', handlers: onErrors.length > 0 || next || resume, track };
+	const blocks = interior || (!scoped && nested && (track || numbered || nestedDirective));
+	return {
+		kind: 'machine',
+		handlers: onErrors.length > 0 || next || resume || nestedDirective,
+		track,
+		blocks,
+	};
 }
 
 /**

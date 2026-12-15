@@ -224,7 +224,7 @@ export class SelectWriter {
 	}
 
 	/** A test as `Case` tests: `x = 1 Or x = 2` is `1, 2`, `x >= 3 And x <= 5` is `3 To 5`. */
-	private tests(test: B.Expression, subject: string): string[] | null {
+	tests(test: B.Expression, subject: string): string[] | null {
 		if (test.type === 'LogicalExpression' && test.operator === '||') {
 			const l = this.tests(test.left, subject);
 			const r = this.tests(test.right, subject);
