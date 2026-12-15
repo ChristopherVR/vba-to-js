@@ -56,7 +56,7 @@ async function compare(source: string, expected: string[]) {
 	return { code, reference };
 }
 
-it('transfers fixed arrays in column-major order and restores dynamic bounds', async () => {
+it('uses existing bounds for Binary arrays in column-major order without descriptors', async () => {
 	const { reference } = await compare(
 		`Option Explicit
 Sub Main()
@@ -67,6 +67,7 @@ Sub Main()
     a(1, 4) = 3
     a(2, 4) = 4
     ReDim x(-1 To 0)
+    ReDim y(-1 To 0)
     x(-1) = 513
     x(0) = 10
     Open "table.bin" For Binary As #1
@@ -80,7 +81,25 @@ Sub Main()
 End Sub`,
 		['2:3', '-1:0:513:10'],
 	);
-	expect(reference).toEqual([1, 2, 3, 4, 1, 0, 2, 0, 0, 0, 255, 255, 255, 255, 1, 2, 10, 0]);
+	expect(reference).toEqual([1, 2, 3, 4, 1, 2, 10, 0]);
+});
+
+it('keeps fixed string elements at their declared byte width in Binary files', async () => {
+	const { reference } = await compare(
+		`Option Explicit
+Sub Main()
+    Dim codes(1 To 2) As String * 3, readBack(1 To 2) As String * 3
+    codes(1) = "ab"
+    codes(2) = "xyz!"
+    Open "table.bin" For Binary As #1
+    Put #1, 1, codes
+    Get #1, 1, readBack
+    Debug.Print readBack(1) & ":" & readBack(2)
+    Close #1
+End Sub`,
+		['ab :xyz'],
+	);
+	expect(reference).toEqual([97, 98, 32, 120, 121, 122]);
 });
 
 it('uses nested layouts and fixed array fields for Random records, Len and LenB', async () => {
@@ -126,11 +145,11 @@ Sub Main()
     r(2).Tag = "OK"
     ReDim a(5 To 6)
     a(6).Total = 42
-    Open "table.bin" For Binary As #1
+    Open "table.bin" For Random As #1 Len = 30
     Put #1, 1, r
-    Put #1, , a
+    Put #1, 2, a
     Get #1, 1, t
-    Get #1, , b
+    Get #1, 2, b
     Debug.Print CStr(t(1).Total) & ":" & t(2).Tag
     Debug.Print LBound(b) & ":" & UBound(b) & ":" & b(6).Total
     ReDim Preserve b(5 To 7)

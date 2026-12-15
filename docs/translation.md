@@ -299,9 +299,10 @@ File statements raise 445 without this grant.
 and Name. Get and Put use the same binary and random record formats as the
 compiler for scalars, declared arrays and nested records, including arrays of
 records. Record declarations supply the field order and widths used by Len,
-LenB, Get and Put. A dynamic array carries its bounds in the file. Get populates
-a fixed array in place. Objects, arrays held in a Variant and Decimal record
-payloads remain unsupported.
+LenB, Get and Put. Dynamic arrays carry their bounds in Random files and as
+record fields. A top-level array in Binary mode stores just the elements, so
+establish the bounds before Get. Get populates fixed arrays in place.
+Objects, arrays held in a Variant and Decimal record payloads remain unsupported.
 
 Lock and Unlock check the file number. The in-memory runtime assumes exclusive
 ownership of open files. It leaves range expressions unevaluated and does not
