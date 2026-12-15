@@ -79,7 +79,8 @@ export class ParameterWriter {
 			const t = annotated(node, this.ctx);
 			const id = node.argument.type === 'Identifier' ? node.argument.name : 'args';
 			const type: VbaType = t.list ? t : { ...VARIANT, array: true, rank: 1 };
-			this.proc.declare(id, { vbaName: vbaIdentifier(id), type, ref: false }, node.argument);
+			const name = vbaIdentifier(this.proc.shadowNames.get(id) ?? id);
+			this.proc.declare(id, { vbaName: name, type, ref: false }, node.argument);
 			if (this.ctx.handwritten && packedRests(this.ctx.info.source.program?.body ?? []).has(node)) {
 				this.ctx.substitute(
 					node,
@@ -87,7 +88,7 @@ export class ParameterWriter {
 				);
 				return `ByVal ${vbaIdentifier(id)} As Variant`;
 			}
-			return `ParamArray ${vbaIdentifier(id)}() As Variant`;
+			return `ParamArray ${name}() As Variant`;
 		}
 		if (node.type === 'ObjectPattern' || node.type === 'ArrayPattern') return this.unpacked(node);
 		if (node.type !== 'Identifier') {
@@ -97,7 +98,7 @@ export class ParameterWriter {
 		let t = annotated(node, this.ctx);
 		const name = property
 			? this.proc.names.fresh(`${vbaIdentifier(node.name)}Value`)
-			: vbaIdentifier(node.name);
+			: vbaIdentifier(this.proc.shadowNames.get(node.name) ?? node.name);
 		if (node.optional) {
 			optional = true;
 			// `x?: T` is undefined when left out: a Variant that is Empty then, as IsNullish expects.

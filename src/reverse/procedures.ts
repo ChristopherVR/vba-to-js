@@ -20,6 +20,7 @@ import {
 	type StaticLocal,
 } from './procedure-spec';
 import { StatementWriter } from './statements';
+import { readShadows } from './shadows';
 import { VARIANT, asClause } from './types';
 
 export class ProcedureWriter {
@@ -28,6 +29,7 @@ export class ProcedureWriter {
 	write(spec: ProcedureSpec): void {
 		const { node, kind } = spec;
 		const proc = new ProcedureContext(this.ctx, kind, spec.name);
+		readShadows(proc, node);
 		const st = new StatementWriter(proc);
 		const ret = spec.resultType !== undefined ? spec.resultType : resultTypeOf(node, this.ctx);
 		proc.resultType = ret;

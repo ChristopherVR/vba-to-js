@@ -107,6 +107,8 @@ export class ExpressionWriter {
 	name(ts: string): string {
 		const v = this.proc.lookup(ts);
 		if (this.proc.resultVar === ts) return this.proc.name;
+		if (v && this.proc.qualifiedGlobals.has(lower(ts)) && this.ctx.globals.get(lower(ts)) === v)
+			return `${this.ctx.info.name}.${vbaMember(ts)}`;
 		if (v) return v.vbaName || vbaIdentifier(ts);
 		if (ts === 'undefined') return 'Empty';
 		const helper = this.ctx.helpers.get(ts);

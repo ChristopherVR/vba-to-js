@@ -387,7 +387,9 @@ one), and shows control characters in diagnostics as `?`.
 A standard-module variable or constant can share a VBA name with a local, parameter or
 procedure constant. The forward translation generates a distinct local name (for example,
 `totalLocal`) so explicitly qualified module access still reads or writes the global.
-The return trip preserves which value is used, but may retain that generated local name.
+The function directive `'@vba:shadow:totalLocal:total'` links the local alias to the module
+binding. Reverse translation restores the local name and qualifies the module binding.
+It ignores stale hints when a name disappears or another declaration would conflict.
 Explicit references to another module's constants, variables and procedures use a namespace
 import such as `import * as Limits from './Limits.js'` when the namespace name is available.
 An unqualified reference in the same file can use a named import from the same module.
@@ -548,17 +550,16 @@ VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
 | **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 68      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 269     |
-| **different**                                                                      | 2       |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 270     |
+| **different**                                                                      | 1       |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
 `x.Item(k)` against `x(k)`, `c!k` against `c("k")`, `Select Case` on a variable against an `If`
 chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Variant`, defaults
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
-The two differences are listed in `src/reverse/roundtrip-known.json`.
-Self-qualification can disappear, and local names can change to avoid
-shadowing.
+One difference remains in `src/reverse/roundtrip-known.json`. A module can lose the
+qualifier on references to its own public variable or function.
 Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches

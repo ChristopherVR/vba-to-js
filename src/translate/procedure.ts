@@ -4,7 +4,7 @@
 // or through a `result` variable. Static locals are hoisted next to the function by the module.
 import type { Statement } from 'vba-interpreter/lang';
 import type { BoundProcedure, ParamSymbol, VariableSymbol } from 'vba-interpreter/semantic';
-import { PRAGMA, STATIC_PROCEDURE } from '../bridge/names';
+import { PRAGMA, SHADOW_LOCAL, STATIC_PROCEDURE } from '../bridge/names';
 import { assign, call, exprStmt, id, str, type Expr, type Param, type Stmt } from '../ts/ast';
 import { BodyTranslator } from './body';
 import { at, ProcedureContext, type ModuleContext } from './context';
@@ -106,11 +106,14 @@ export class ProcedureTranslator {
 				finalizer: [exprStmt(call(this.x.helper('finishObjects'), result))],
 			});
 		}
-		if (decl.isStatic) out.unshift(exprStmt(str(STATIC_PROCEDURE)));
+		const aliases = Array.from(this.proc.localNames, ([symbol, alias]) =>
+			exprStmt(str(`${SHADOW_LOCAL}${alias}:${this.ctx.valueName(symbol.name)}`)),
+		);
+		if (decl.isStatic) aliases.unshift(exprStmt(str(STATIC_PROCEDURE)));
 		return {
 			params,
 			returnType: returns && resultType ? this.ctx.types.declaration(resultType, decl) : undefined,
-			body: out,
+			body: aliases.length ? [...aliases, ...out] : out,
 			statics: bp.statics.map((s) => ({ symbol: s, name: this.x.staticName(s) })),
 		};
 	}

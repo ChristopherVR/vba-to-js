@@ -1,7 +1,6 @@
 {
 	"different": {
-		"scope_modules/Conformance": "a module can lose the qualifier on its own public variable or function",
-		"scope_shadowing/Conformance": "shadowing locals and parameters are renamed so the module value remains accessible; redundant module qualifiers may be omitted"
+		"scope_modules/Conformance": "a module can lose the qualifier on its own public variable or function"
 	},
 	"behaviour": {}
 }

@@ -49,8 +49,31 @@ it('distinguishes module-qualified values from named locals, parameters and cons
 		translated.modules.map((m) => ({ fileName: m.fileName, source: m.code })),
 	);
 	const outcome = await runVba(restored.modules, 'Main');
+	const source = restored.modules[0]!.code;
+	expect(source).toContain('Private Sub Report(ByVal label As String)');
+	expect(source).toContain('Dim total As Long');
+	expect(source).toContain('Const Base As Long = 2');
+	expect(source).toContain('Store.total = 5');
+	expect(source).toContain('Store.label');
+	expect(source).toContain('Store.Base');
 	expect(outcome.error).toBeNull();
 	expect(outcome.lines.map((line) => line.trim())).toEqual(expected.map((line) => line.trim()));
+});
+
+it('ignores stale alias hints after a local is renamed or a conflict is introduced', () => {
+	const file = translateModules(modules).modules[0]!;
+	for (const source of [
+		file.code
+			.replaceAll(/\btotalLocal2\b/g, 'newLocal')
+			.replace('@vba:shadow:newLocal:', '@vba:shadow:totalLocal2:'),
+		file.code.replace('const totalLocal2', 'let total: Long = 0;\n const totalLocal2'),
+	]) {
+		const back = reverseModules([{ fileName: file.fileName, source }]).modules[0]!;
+		expect(back.code).not.toContain('Store.total = 5');
+		expect(back.code).toContain(
+			source.includes('newLocal') ? 'Dim newLocal As Long' : 'Dim totalLocal2 As Long',
+		);
+	}
 });
 
 it('does not capture an imported value whose name is also a generated local candidate', async () => {

@@ -183,3 +183,5 @@ export const isCanonicalName = (name: string): boolean => vbaNameOf(name).canoni
 export const MODULE_METADATA = '@vba:module:';
 /** A Static procedure gives every local persistent storage. */
 export const STATIC_PROCEDURE = '@vba:static';
+/** A lexical alias for a local that shares a name with a module binding. */
+export const SHADOW_LOCAL = '@vba:shadow:';

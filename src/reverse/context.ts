@@ -196,6 +196,8 @@ export class ProcedureContext {
 	private readonly scopes: Map<string, VarInfo | undefined>[] = [];
 	/** VBA names declared with `Dim` in the procedure, with the type they were declared as. */
 	private readonly dims = new Map<string, string>();
+	readonly shadowNames = new Map<string, string>();
+	readonly qualifiedGlobals = new Set<string>();
 
 	constructor(
 		readonly module: ModuleContext,
@@ -297,7 +299,7 @@ export class ProcedureContext {
 			this.dims.set(lower(name), asType);
 			return { name, dim: true };
 		}
-		return this.dimName(tsName, asType);
+		return this.dimName(this.shadowNames.get(tsName) ?? tsName, asType);
 	}
 
 	/** A temporary variable: a fresh name, declared by the caller (as `asType`, when given). */

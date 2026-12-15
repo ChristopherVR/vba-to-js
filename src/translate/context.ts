@@ -125,7 +125,7 @@ export class ProcedureContext {
 	resultName: string | null = null;
 	/** Names in use in the procedure (locals, parameters, generated names). */
 	readonly used = new Set<string>();
-	private readonly localNames = new Map<LocalBinding, string>();
+	readonly localNames = new Map<LocalBinding, string>();
 	/** Locals declared at the top of the function rather than where their `Dim` is. */
 	readonly hoisted = new Set<VariableSymbol>();
 	/** Storage sampled at statement boundaries in projects with termination hooks. */
