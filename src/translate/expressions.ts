@@ -157,8 +157,13 @@ export class ExpressionTranslator {
 			case 'MemberAccess':
 			case 'DictionaryAccess':
 				return this.calls.member(e);
-			case 'CallOrIndex':
-				return extendedValue(this, e) ?? this.calls.callOrIndex(e);
+			case 'CallOrIndex': {
+				const value = extendedValue(this, e) ?? this.calls.callOrIndex(e);
+				// A record array constructs every element, including after ReDim.
+				return value.kind === 'index' && this.typeOf(e).kind === 'udt'
+					? { kind: 'postfix', op: '!', operand: value }
+					: value;
+			}
 			case 'AddressOf':
 				this.ctx.bag.error(
 					'unsupported',

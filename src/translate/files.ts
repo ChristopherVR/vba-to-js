@@ -11,23 +11,45 @@ import { variantExpr } from './numeric-variant';
 
 /** Field order and fixed widths come from the VBA declaration, not JS types. */
 export function recordLayout(x: ExpressionTranslator, type: StaticType): Expr | undefined {
-	if (type.kind !== 'udt') return;
-	const fields: Expr[] = [];
-	for (const field of type.udt.fields) {
-		const t = field.type;
-		if (t.kind !== 'scalar' && t.kind !== 'variant') return;
-		const width = widthExpression(x, t);
-		if (t.kind === 'scalar' && t.fixedLength && width === undefined) return;
-		fields.push({
-			kind: 'array',
-			items: [
-				str(field.name),
-				str(t.kind === 'scalar' ? t.name : 'Variant'),
-				...(width === undefined ? [] : [width]),
-			],
-		});
-	}
-	return { kind: 'array', items: fields };
+	return type.kind === 'udt' ? transferLayout(x, type) : undefined;
+}
+
+/** Keep arrays backed by their typed runtime storage. Record elements need
+ * their own layout, including when a Get changes a dynamic array's bounds. */
+function transferLayout(x: ExpressionTranslator, type: StaticType): Expr | undefined {
+	// Bound expansion of recursive declarations and repeated nested records.
+	let budget = 65536;
+	const visit = (t: StaticType, depth: number): Expr | undefined => {
+		if (depth > 128 || --budget < 0) return;
+		switch (t.kind) {
+			case 'scalar':
+				return str(t.name);
+			case 'variant':
+				return str('Variant');
+			case 'array': {
+				if (t.element.kind === 'scalar' || t.element.kind === 'variant') return str('Array');
+				if (t.element.kind !== 'udt') return;
+				const layout = visit(t.element, depth + 1);
+				if (layout) return { kind: 'object', entries: [{ name: 'array', value: layout }] };
+				return;
+			}
+			case 'udt': {
+				const fields: Expr[] = [];
+				for (const field of t.udt.fields) {
+					const layout = visit(field.type, depth + 1);
+					if (!layout) return;
+					const width = widthExpression(x, field.type);
+					if (field.type.kind === 'scalar' && field.type.fixedLength && width === undefined) return;
+					fields.push({
+						kind: 'array',
+						items: [str(field.name), layout, ...(width === undefined ? [] : [width])],
+					});
+				}
+				return { kind: 'array', items: fields };
+			}
+		}
+	};
+	return visit(type, 0);
 }
 
 type Files = Extract<
@@ -80,10 +102,15 @@ export function fileStatement(body: BodyTranslator, s: Files): Stmt[] {
 		case 'Seek':
 			return emit(operand(s.fileNumber), operand(s.position));
 		case 'Lock':
-		case 'Unlock':
-			if (s.from || s.to)
-				return body.untranslated(s, 'Record range locking requires a compiled program');
-			return emit(operand(s.fileNumber));
+		case 'Unlock': {
+			// The in-memory runtime checks the file number only, leaving record
+			// expressions unevaluated. Retain them for edits and reverse translation.
+			const record = (e: Expression): Expr => ({ kind: 'arrow', params: [], body: operand(e) });
+			const args = [operand(s.fileNumber)];
+			if (s.from || s.to) args.push(s.from ? record(s.from) : id('undefined'));
+			if (s.to) args.push(record(s.to));
+			return emit(...args);
+		}
 		case 'LineInput':
 			return emit(operand(s.fileNumber), ref(s.target));
 		case 'Input':
@@ -100,9 +127,8 @@ export function fileStatement(body: BodyTranslator, s: Files): Stmt[] {
 		case 'Get':
 		case 'Put': {
 			const type = x.typeOf(s.target);
-			const layout = recordLayout(x, type);
-			if (!layout && type.kind !== 'scalar' && type.kind !== 'variant')
-				return body.untranslated(s, 'Record and array file transfers require a compiled program');
+			const layout = transferLayout(x, type);
+			if (!layout) return body.untranslated(s, 'Unsupported file transfer type or record layout');
 			const width = widthExpression(x, type);
 			if (type.kind === 'scalar' && type.fixedLength && width === undefined)
 				return body.untranslated(s, 'Dynamic field widths require a compiled program');
@@ -110,7 +136,7 @@ export function fileStatement(body: BodyTranslator, s: Files): Stmt[] {
 				operand(s.fileNumber),
 				s.recordNumber ? operand(s.recordNumber) : id('undefined'),
 				s.kind === 'Get' ? ref(s.target) : operand(s.target),
-				layout ?? field(s.target),
+				layout,
 				...(width === undefined ? [] : [width]),
 			);
 		}

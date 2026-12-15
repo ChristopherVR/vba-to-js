@@ -295,11 +295,18 @@ before the first call. Import all three names from the same helpers module.
 Each session owns a file table. Choose a separate file system for each independent job.
 File statements raise 445 without this grant.
 
-`VbaFiles` supports Open, Close, Print, Write, Input, Line Input, Seek, Width,
-Name, whole-file Lock and Unlock and Get and Put on scalars or records of scalar fields.
-Record declarations supply the field order and widths used by Len, LenB, Get and Put.
-The helpers use the same runtime
-as the compiler for text formatting, record positions and binary encoding.
+`VbaFiles` supports Open, Close, Print, Write, Input, Line Input, Seek, Width
+and Name. Get and Put use the same binary and random record formats as the
+compiler for scalars, declared arrays and nested records, including arrays of
+records. Record declarations supply the field order and widths used by Len,
+LenB, Get and Put. A dynamic array carries its bounds in the file. Get populates
+a fixed array in place. Objects, arrays held in a Variant and Decimal record
+payloads remain unsupported.
+
+Lock and Unlock check the file number. The in-memory runtime assumes exclusive
+ownership of open files. It leaves range expressions unevaluated and does not
+enforce exclusion between sessions. The reverse translator restores the range.
+
 The in-memory platform also supports synchronous `Scripting.FileSystemObject` calls.
 Async file systems require the compiled backend. Keep untrusted source in the
 sandboxed executor. A memory file system alone cannot isolate JavaScript.
@@ -327,8 +334,6 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
   and writable ByRef slots. Calls through a host require its own member contract.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
-- **Record transfers**. Array and nested record transfers and record-range
-  locking still require the compiler.
 
 Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that
 declares an `Enum` (TypeScript `enum` needs a transform): use `--experimental-transform-types`, a

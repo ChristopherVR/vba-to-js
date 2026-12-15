@@ -1,9 +1,6 @@
 // Synchronous translated procedures use the runtime's file table only when
 // their host grants the session an in-memory file system. No ambient paths.
 import {
-	VT,
-	defineUdt,
-	vUdt,
 	len,
 	lenB,
 	VbaRuntimeError,
@@ -27,15 +24,20 @@ import {
 	type InputKind,
 } from 'vba-interpreter/runtime';
 import { MemoryFileSystem } from '../browser/index';
-import { validFixedStringWidth } from '../bridge/fixed-string';
-import type { VbaTypeName } from '../bridge/types';
+import {
+	image,
+	restore,
+	scalarField,
+	vt,
+	type Layout,
+	type Composite,
+	type Field,
+} from './record-image';
 import { session } from './session';
 import { printParts } from './objects';
 import type { Ref } from './types';
 import { toValue, fromStored, fromVariant, type Variant } from './values';
 
-type Field = Exclude<VbaTypeName, 'Object'>;
-type Layout = readonly (readonly [string, Field, number?])[];
 type Cell = readonly [Ref<Variant>, Field];
 
 function context() {
@@ -53,7 +55,6 @@ function sync(result: void | Promise<void>): void {
 
 const number = (v: unknown) => toLng(scalar(toValue(v)), context());
 const position = (v: unknown) => (v === undefined ? null : number(v));
-const vt = (field: Field) => (field === 'LongPtr' ? VT.LongLong : VT[field]);
 const kind = (field: Field): InputKind =>
 	field === 'String'
 		? 'string'
@@ -65,37 +66,10 @@ function store(ref: Ref<Variant>, type: Field, value: Value) {
 		type === 'Variant' ? fromVariant(value) : fromStored(letAs(vt(type), value, context()));
 }
 
-function record(value: Variant, type: Field) {
-	// Len and LenB inspect the same record image without using a file system.
-	return type === 'Variant' ? toValue(value) : letAs(vt(type), toValue(value), session());
-}
 const shape = (type: Field, width?: number) => ({
 	variant: type === 'Variant',
 	...(width === undefined ? {} : { fixedLength: width }),
 });
-
-/** Reconstitute each scalar's declared type before asking the runtime for
- * the file representation. Read only the declared record's own data fields. */
-function image(value: object, layout: Layout) {
-	const s = session();
-	if (layout.length > s.limits.maxArrayElements) throw new VbaRuntimeError(7);
-	let total = 0;
-	const fields = layout.map(([name, type, width]) => {
-		if (width !== undefined) {
-			if (type !== 'String' || !validFixedStringWidth(width)) throw new VbaRuntimeError(5);
-			total += width;
-			if (total > s.limits.maxStringLength) throw new VbaRuntimeError(14);
-		}
-		return { name, vt: vt(type), ...(width === undefined ? {} : { fixedLength: width }) };
-	});
-	const udt = defineUdt('Record', fields, s).create();
-	for (const [name, type] of layout) {
-		const field = Object.getOwnPropertyDescriptor(value, name);
-		if (!field || !('value' in field)) throw new VbaRuntimeError(13);
-		udt.set(name, record(field.value, type));
-	}
-	return vUdt(udt);
-}
 
 export const VbaFiles = {
 	Len(value: object, layout: Layout): number {
@@ -146,32 +120,27 @@ export const VbaFiles = {
 		);
 		targets.forEach(([ref, type], i) => store(ref, type, values[i]!));
 	},
-	Get(n: Variant, at: Variant, ref: Ref<Variant>, type: Field | Layout, width?: number) {
-		if (typeof type !== 'string') {
+	Get(n: Variant, at: Variant, ref: Ref<Variant>, type: Field | Composite, width?: number) {
+		if (typeof type !== 'string' || type === 'Array') {
 			const target = ref.value;
 			const value = fileGet(context(), number(n), position(at), image(target, type), {
 				variant: false,
 			});
-			if (value.vt !== VT.UserDefinedType) throw new VbaRuntimeError(13);
-			for (const [name, kind] of type) {
-				const field = value.v.get(name);
-				target[name] = kind === 'Variant' ? fromVariant(field) : fromStored(field);
-			}
-			return;
+			return restore(target, value);
 		}
 		const value = fileGet(
 			context(),
 			number(n),
 			position(at),
-			record(ref.value, type),
+			scalarField(ref.value, type),
 			shape(type, width),
 		);
 		store(ref, type, value);
 	},
-	Put(n: Variant, at: Variant, value: Variant, type: Field | Layout, width?: number) {
-		if (typeof type !== 'string')
+	Put(n: Variant, at: Variant, value: Variant, type: Field | Composite, width?: number) {
+		if (typeof type !== 'string' || type === 'Array')
 			return filePut(context(), number(n), position(at), image(value, type), { variant: false });
-		filePut(context(), number(n), position(at), record(value, type), shape(type, width));
+		filePut(context(), number(n), position(at), scalarField(value, type), shape(type, width));
 	},
 	Seek(n: Variant, at: Variant) {
 		fileSeek(context(), number(n), number(at));
@@ -179,10 +148,10 @@ export const VbaFiles = {
 	Width(n: Variant, width: Variant) {
 		fileWidth(context(), toValue(n), toValue(width));
 	},
-	Lock(n: Variant) {
+	Lock(n: Variant, _from?: () => Variant, _to?: () => Variant) {
 		fileLock(context(), toValue(n));
 	},
-	Unlock(n: Variant) {
+	Unlock(n: Variant, _from?: () => Variant, _to?: () => Variant) {
 		fileLock(context(), toValue(n));
 	},
 };

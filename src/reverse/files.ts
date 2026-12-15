@@ -61,8 +61,23 @@ export function fileText(
 				? (method === 'LineInput' ? 'Line Input' : method) + ' ' + n + ', ' + text(second)
 				: bad();
 		case 'Lock':
-		case 'Unlock':
-			return args.length === 1 ? method + ' ' + n : bad();
+		case 'Unlock': {
+			const statement = method + ' ' + n;
+			if (args.length === 1) return statement;
+			if (!second || args.length > 3) return bad();
+			const range = (v: B.Expression) =>
+				v.type === 'ArrowFunctionExpression' &&
+				!v.async &&
+				!v.params.length &&
+				v.body.type !== 'BlockStatement'
+					? text(v.body)
+					: undefined;
+			const from =
+				third && second.type === 'Identifier' && second.name === 'undefined' ? '' : range(second);
+			const to = third ? range(third) : '';
+			if (from === undefined || to === undefined) return bad();
+			return statement + ', ' + from + (to ? (from ? ' To ' : 'To ') + to : '');
+		}
 		case 'Name':
 			return second && args.length === 2 ? 'Name ' + text(first) + ' As ' + text(second) : bad();
 		case 'Input': {

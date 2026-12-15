@@ -79,6 +79,7 @@ export class MemberWriter {
 		) {
 			indices.unshift(this.x.text(base.property));
 			base = base.object;
+			if (base.type === 'TSNonNullExpression') base = base.expression;
 		}
 		return atom(`${wrap(this.x.write(base), PREC.atom)}(${indices.join(', ')})`);
 	}

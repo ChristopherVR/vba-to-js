@@ -228,8 +228,11 @@ export class CallTranslator {
 	/** `a(i, j)` on an array the binder knows: `a[i][j]`. */
 	index(target: Expr, args: readonly Argument[]): Expr {
 		let out = target;
-		for (const a of args)
+		for (const a of args) {
+			// A partial subscript yields the next dimension of the checked array.
+			if (out.kind === 'index') out = { kind: 'postfix', op: '!', operand: out };
 			out = { kind: 'index', object: out, index: a.value ? this.x.long(a.value) : id('undefined') };
+		}
 		return out;
 	}
 

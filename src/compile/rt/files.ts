@@ -7,7 +7,7 @@
 // ...) are library functions (`library.ts`).
 import {
 	fileClose,
-	fileGet,
+	fileGetInto,
 	fileInput,
 	fileLineInput,
 	fileLock,
@@ -91,7 +91,7 @@ export class FileStatements {
 		const shape = shapeOf(variant, fixedLength);
 		const number = this.number(n);
 		const at = this.record(record);
-		target.set(fileGet(this.session, number, at, target.get(), shape));
+		fileGetInto(this.session, number, at, target, shape);
 	};
 
 	/** `Put #n, record, value`. */
