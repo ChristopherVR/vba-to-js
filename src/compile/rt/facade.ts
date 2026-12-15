@@ -58,7 +58,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		registry: reg,
 		globals: g,
 	} = s;
-	const strs = new StringStatements(s.session, conv);
+	const strs = new StringStatements(s.session);
 	const errObj = vObj(errHostObject(s.session.err, s.session));
 	const facade: Record<RtMember, unknown> = {
 		E: EMPTY,
