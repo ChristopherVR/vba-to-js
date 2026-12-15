@@ -62,3 +62,19 @@ it.each([true, false])(
 		});
 	},
 );
+
+it('uses explicit types where edited Def statements no longer cover the declaration', async () => {
+	const module = translateModules([{ kind: 'standard', name: 'Names', source: fixture }])
+		.modules[0]!;
+	const source = module.code.replace('DefInt I-K', 'DefDbl I-K').replace('DefStr S', 'DefStr T');
+	const back = reverseModule({ fileName: module.fileName, source });
+	expect(back.diagnostics, source).toEqual([]);
+	expect(back.code).toContain('DefDbl I-K');
+	expect(back.code).toContain('Dim i As Integer');
+	expect(back.code).toContain('Dim s As String');
+	expect(back.code).toContain('Function SName() As String');
+	expect(await runVba([back], 'Main'), back.code).toEqual({
+		lines: ['x130.5', 'xx251', 'String'],
+		error: null,
+	});
+});

@@ -222,12 +222,15 @@ class Analyser {
 					get?.type === 'ArrowFunctionExpression' &&
 					get.params.length === 0 &&
 					get.body.type !== 'BlockStatement' &&
-					set?.type === 'ArrowFunctionExpression' &&
-					set.params.length === 1 &&
-					set.body.type === 'AssignmentExpression'
+					((set?.type === 'ArrowFunctionExpression' &&
+						set.params.length === 1 &&
+						set.body.type === 'AssignmentExpression') ||
+						set?.type === 'Identifier' ||
+						set?.type === 'MemberExpression')
 				) {
 					this.inline(get, scope, fnScope);
-					this.inline(set, scope, fnScope);
+					if (set.type === 'ArrowFunctionExpression') this.inline(set, scope, fnScope);
+					else this.visit(set, scope, fnScope);
 					return;
 				}
 			}

@@ -221,7 +221,8 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   element. The reverse translator restores the declaration, including the bounds.
   Scalar class fields and `Static` locals still construct their instances eagerly.
 - Ordinary module variables another module writes get a setter (`let_Total(v)`), since ES module bindings
-  are read-only for importers.
+  are read-only for importers. A writable ByRef argument uses `refTo(() => Total, let_Total)`
+  so aliases see each write immediately.
 
 ## Statements
 

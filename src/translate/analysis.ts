@@ -187,11 +187,11 @@ export class ProgramFacts {
 	/** First pass: records forwarded parameters; second pass: marks cells and shared writes. */
 	private scan(proc: BoundProcedure, first: boolean): void {
 		const visitExpr = (e: Expression): void => {
-			if (e.kind === 'CallOrIndex') this.site(e, first);
+			if (e.kind === 'CallOrIndex') this.site(e, first, proc.module);
 			forEachChild(e, visitExpr as never);
 		};
 		forEachStatement(proc.declaration.body, (s: Statement) => {
-			if (s.kind === 'Call') this.site(s, first);
+			if (s.kind === 'Call') this.site(s, first, proc.module);
 			if (s.kind === 'RaiseEvent' && !first) this.raise(proc, s);
 			if (s.kind === 'Assignment') {
 				if (first) this.indexedVariantAssignment(s.target);
@@ -202,7 +202,7 @@ export class ProgramFacts {
 	}
 
 	/** Marks the locals a call passes to written ByRef parameters. */
-	private site(node: Expression | Statement, first: boolean): void {
+	private site(node: Expression | Statement, first: boolean, module: BoundModule): void {
 		const inv = this.bound.invocation(node);
 		if (
 			first &&
@@ -218,7 +218,7 @@ export class ProgramFacts {
 			node.args.forEach((arg, i) => {
 				const param = proc.params[i];
 				if (param && !arg.name && arg.value && param.passing === 'ByRef')
-					this.byRef(arg.value, param, first);
+					this.byRef(arg.value, param, first, module);
 			});
 			return;
 		}
@@ -228,15 +228,20 @@ export class ProgramFacts {
 		inv.site.params.forEach((arg, i) => {
 			const param = callee.params[i];
 			if (!arg || !param || arg.passing !== 'ref' || !arg.expression) return;
-			this.byRef(arg.expression, param, first);
+			this.byRef(arg.expression, param, first, module);
 		});
 	}
 
-	private byRef(expression: Expression, param: ParamSymbol, first: boolean): void {
+	private byRef(
+		expression: Expression,
+		param: ParamSymbol,
+		first: boolean,
+		module: BoundModule,
+	): void {
 		if (first) {
 			const b = expression.kind === 'Name' ? this.bound.binding(expression) : undefined;
 			if (b?.kind === 'param') this.forwards.push([b.symbol, param]);
-		} else if (this.refParams.has(param)) this.passed(expression);
+		} else if (this.refParams.has(param)) this.passed(expression, module);
 	}
 
 	/** Marks the locals RaiseEvent passes to a `Ref` parameter of the event. */
@@ -244,16 +249,21 @@ export class ProgramFacts {
 		const event = this.eventOf(proc.module, s.name.name);
 		for (const i of (event && this.eventRefs.get(event)) ?? []) {
 			const e = s.args[i]?.value;
-			if (e) this.passed(e);
+			if (e) this.passed(e, proc.module);
 		}
 	}
 
 	/** A variable passed to a `Ref` parameter: a local becomes a cell. */
-	private passed(e: Expression): void {
+	private passed(e: Expression, module: BoundModule): void {
 		if (e.kind !== 'Name') return;
 		const b = this.bound.binding(e);
 		if (b?.kind === 'variable' || b?.kind === 'implicit') {
 			if (b.symbol.scope === 'local' || b.symbol.scope === 'result') this.cells.add(b.symbol);
+			if (
+				b.symbol.scope === 'module' &&
+				b.symbol.module.toLowerCase() !== module.name.toLowerCase()
+			)
+				this.sharedWrites.add(b.symbol);
 		} else if (b?.kind === 'param' && !this.refParams.has(b.symbol)) {
 			this.cells.add(b.symbol);
 		}
