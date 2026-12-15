@@ -4,7 +4,7 @@
 // `conversion` functions a trailing typed flag).
 import * as runtime from 'vba-interpreter/runtime';
 import type { Value, VbaSession } from 'vba-interpreter/runtime';
-import { LIBRARY_FUNCTIONS } from 'vba-interpreter/semantic';
+import { BASIC_FUNCTIONS, LIBRARY_FUNCTIONS } from 'vba-interpreter/semantic';
 import { libraryKey } from '../abi/library-key';
 
 type Fn = (...args: unknown[]) => unknown;
@@ -12,7 +12,7 @@ type Fn = (...args: unknown[]) => unknown;
 export function createLibrary(session: VbaSession): Readonly<Record<string, Fn>> {
 	const exports = runtime as unknown as Readonly<Record<string, unknown>>;
 	const table: Record<string, Fn> = Object.create(null) as Record<string, Fn>;
-	for (const entry of LIBRARY_FUNCTIONS) {
+	for (const entry of [...LIBRARY_FUNCTIONS, ...BASIC_FUNCTIONS]) {
 		if (entry.runtime === null || entry.convention === 'special') continue;
 		const fn = exports[entry.runtime];
 		if (typeof fn !== 'function') continue;

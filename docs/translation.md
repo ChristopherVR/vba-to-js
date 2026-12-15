@@ -51,6 +51,12 @@ variable, function result, ByRef parameter, record field or array slot. An expli
 In generated TypeScript, a writable undeclared name uses an existing host property
 when present and otherwise lives in a procedure-local cell.
 
+Plain Basic packs `RGB(1, 2, 3)` as `&H010203`. The `Red`, `Green` and `Blue` functions
+read that order. Each input channel must be in the range 0 to 255 after conversion
+to Long. Explicit `VBA.RGB` and `VBA.Information.RGB` calls retain VBA's
+`&H030201` result. The TypeScript output uses `Basic.RGB` for the plain call.
+VBA-only exports include the color procedures they need in the support module.
+
 `reverseModules` restores the module's `basic: true` flag and writes
 `Option VBASupport 0` and, where present, `Option Compatible`. Pass the flag along
 when compiling the returned source. To export to VBA, use `{ vbaOnly: true }`.

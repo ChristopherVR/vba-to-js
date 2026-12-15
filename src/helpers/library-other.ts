@@ -18,12 +18,19 @@ export const Cos = lib<(x: V) => Double>('Cos');
 export const Exp = lib<(x: V) => Double>('Exp');
 export const Fix = lib<F1>('Fix');
 export const Int = lib<F1>('Int');
+export const RGB = lib<(red: V, green: V, blue: V) => Long>('RGB');
+export const Basic = {
+	RGB: lib<typeof RGB>('Basic.RGB'),
+	Red: lib<(colorNumber: V) => Integer>('Basic.Red'),
+	Green: lib<(color: V) => Integer>('Basic.Green'),
+	Blue: lib<(color: V) => Integer>('Basic.Blue'),
+};
 
 /** Unlike bare intrinsics, qualified library calls receive an already rounded argument. */
 function qualified({ Abs, Int, Fix }: { Abs: F1; Int: F1; Fix: F1 }) {
 	return { Abs, Int, Fix, Math: { Abs }, Conversion: { Int, Fix } };
 }
-export const VBA = qualified({ Abs, Int, Fix });
+export const VBA = { ...qualified({ Abs, Int, Fix }), RGB, Information: { RGB } };
 export const VariantVBA = qualified(VariantMath);
 export const Log = lib<(x: V) => Double>('Log');
 export const Rnd = lib<(x?: V) => Single>('Rnd');
@@ -71,7 +78,6 @@ export const TypeName = (v: V): string =>
 	Array.isArray(v) && !isVbArray(v) ? 'Variant()' : runtimeTypeName(v);
 export const VarType = lib<(v: V) => Integer>('VarType');
 export const QBColor = lib<(color: V) => Long>('QBColor');
-export const RGB = lib<(red: V, green: V, blue: V) => Long>('RGB');
 
 /** `IsMissing(x)`: an Optional parameter without a default that the caller left out. */
 export const IsMissing = (v: V): boolean => v instanceof VbErrorValue && v.code === MISSING_CODE;

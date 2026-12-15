@@ -168,6 +168,10 @@ export class CallWriter {
 			const prop = callee.property.name;
 			if (callee.object.type === 'Identifier') {
 				const library = this.helperName(callee.object);
+				if (library === 'Basic' && ['RGB', 'Red', 'Green', 'Blue'].includes(prop)) {
+					const target = this.ctx.basic ? prop : this.ctx.generated.support.call('Basic' + prop);
+					return this.applied(target, e.arguments);
+				}
 				if (
 					library === 'VbaFiles' &&
 					(prop === 'Len' || prop === 'LenB') &&

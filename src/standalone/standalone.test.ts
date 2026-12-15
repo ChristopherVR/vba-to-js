@@ -201,6 +201,18 @@ End Sub`;
 	await expectStandaloneOutput('plain-basic-local', source, ['stored'], true);
 });
 
+it('keeps Basic and VBA color channels distinct without runtime imports', async () => {
+	const source = `Option VBASupport 0
+Sub Main()
+    Dim packed As Long
+    packed = RGB(1, 2, 3)
+    ConformanceOutput.Add CStr(packed)
+    ConformanceOutput.Add CStr(VBA.RGB(1, 2, 3))
+    ConformanceOutput.Add Red(packed) & ":" & Green(packed) & ":" & Blue(packed)
+End Sub`;
+	await expectStandaloneOutput('plain-basic-colors', source, ['66051', '197121', '1:2:3'], true);
+});
+
 it('keeps Double intermediates and rounded library calls in dependency-free output', async () => {
 	const source = `Option Explicit
 Public Sub Main()

@@ -2,6 +2,39 @@
 import { P, type SupportProcedure } from './support-procedure';
 
 export const MATH_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
+	// A VBA-only export must preserve plain Basic's channel order, evaluation
+	// order and range checks. Passing the operands once avoids reversing effects.
+	BasicRGB: P(
+		[],
+		`Public Function BasicRGB(ByVal Red As Variant, ByVal Green As Variant, ByVal Blue As Variant) As Long
+	Dim rr As Long, gg As Long, bb As Long
+	rr = CLng(Red)
+	If rr < 0 Or rr > 255 Then Err.Raise 5
+	gg = CLng(Green)
+	If gg < 0 Or gg > 255 Then Err.Raise 5
+	bb = CLng(Blue)
+	If bb < 0 Or bb > 255 Then Err.Raise 5
+	BasicRGB = rr * 65536 + gg * 256 + bb
+End Function`,
+	),
+	BasicRed: P(
+		[],
+		`Public Function BasicRed(ByVal ColorNumber As Long) As Integer
+	BasicRed = (ColorNumber And &HFF0000&) \\ 65536
+End Function`,
+	),
+	BasicGreen: P(
+		[],
+		`Public Function BasicGreen(ByVal Color As Long) As Integer
+	BasicGreen = (Color And &HFF00&) \\ 256
+End Function`,
+	),
+	BasicBlue: P(
+		[],
+		`Public Function BasicBlue(ByVal Color As Long) As Integer
+	BasicBlue = Color And 255
+End Function`,
+	),
 	JsRound: P(
 		[],
 		`' Round finite doubles toward the nearest integer, with ties toward positive infinity.

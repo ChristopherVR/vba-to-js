@@ -2,7 +2,7 @@
 // written arguments, the `Text` form under Option Compare Text, and a diagnostic for a function
 // the helpers do not provide.
 import type { Argument, CallOrIndex, CallStatement, Expression, Span } from 'vba-interpreter/lang';
-import type { Invocation } from 'vba-interpreter/semantic';
+import { BASIC_FUNCTIONS, type Invocation } from 'vba-interpreter/semantic';
 import { libraryTsName } from '../bridge/names';
 import { isHelper } from '../standalone/helpers';
 import { call, lit, member, str, type Expr } from '../ts/ast';
@@ -62,7 +62,8 @@ export class LibraryCalls {
 	): Expr {
 		const { entry, site, typedLength } = invocation;
 		const { name } = entry;
-		const missing = this.unavailable(name, node);
+		const basic = BASIC_FUNCTIONS.includes(entry);
+		const missing = this.unavailable(basic ? 'Basic' : name, node);
 		if (missing) return missing;
 		if (name === 'Erl') return this.value(name, node);
 		const target = node.kind === 'CallOrIndex' ? node.target : node.callee;
@@ -95,10 +96,14 @@ export class LibraryCalls {
 		const args = written.some((a) => a.name !== null)
 			? this.args.forLibrary(site, entry.params, written, variants)
 			: this.args.written(written, variants);
-		if (target.kind === 'MemberAccess' && (name === 'Abs' || name === 'Int' || name === 'Fix')) {
+		if (basic) return call(member(this.x.helper('Basic'), name), args);
+		if (
+			target.kind === 'MemberAccess' &&
+			(name === 'Abs' || name === 'Int' || name === 'Fix' || name === 'RGB')
+		) {
 			// The qualification forces the argument to round before the library call.
 			const vba = this.x.helper(variant ? 'VariantVBA' : 'VBA');
-			const group = name === 'Abs' ? 'Math' : 'Conversion';
+			const group = name === 'RGB' ? 'Information' : name === 'Abs' ? 'Math' : 'Conversion';
 			const owner = target.object;
 			const grouped =
 				owner?.kind === 'MemberAccess' ||

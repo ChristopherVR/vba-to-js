@@ -5,7 +5,7 @@
 // reimplement a library function the runtime has.
 import * as runtime from 'vba-interpreter/runtime';
 import { EMPTY, type Value } from 'vba-interpreter/runtime';
-import { LIBRARY_FUNCTIONS, type LibraryFunction } from 'vba-interpreter/semantic';
+import { BASIC_FUNCTIONS, LIBRARY_FUNCTIONS, type LibraryFunction } from 'vba-interpreter/semantic';
 import { session } from './session';
 import { MemoryFileSystem } from '../browser/index';
 import { wrapRuntimeObject } from './runtime-object';
@@ -31,6 +31,8 @@ function waited(entry: LibraryFunction, pending: Promise<unknown>): never {
 }
 
 const ENTRIES = new Map(LIBRARY_FUNCTIONS.map((e) => [e.name.toLowerCase(), e]));
+// A qualified key keeps both meanings of RGB available in the same module.
+for (const entry of BASIC_FUNCTIONS) ENTRIES.set('basic.' + entry.name.toLowerCase(), entry);
 
 /** The catalogue entry of a library function (`Mid$`); throws for a name it does not have. */
 export function libraryEntry(name: string): LibraryFunction {
