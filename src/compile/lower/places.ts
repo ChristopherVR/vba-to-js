@@ -78,6 +78,8 @@ class SlotPlace implements Place {
 	 * padded or cut as a direct assignment would be.
 	 */
 	private incoming(v: JsExpr): JsExpr {
+		if (this.repr.kind === 'array')
+			return rtCall('assignArr', lit(this.repr.elemVt), v, this.target);
 		if (this.type.kind !== 'scalar' || this.type.fixedLength === null)
 			return fromValue(v, this.repr);
 		const text = coercer.toRaw({ expr: v, repr: { kind: 'value', vt: 12 }, type: this.type }, 8);

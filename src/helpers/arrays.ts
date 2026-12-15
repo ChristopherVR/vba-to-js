@@ -2,7 +2,14 @@
 // `a[i][j]` read and write elements, and `ReDim`, `ReDimPreserve`, `Erase`, `LBound` and `UBound`
 // work on it in place. The array is the runtime's `VbaArray` behind a Proxy (`array-store.ts`), so
 // bounds checks (error 9), resize rules (error 10) and element coercion are the runtime's.
-import { VT, VbaArray, VbaRuntimeError, arrayOf, type Bound } from 'vba-interpreter/runtime';
+import {
+	VT,
+	VbaArray,
+	VbaRuntimeError,
+	arrayOf,
+	assignArray,
+	type Bound,
+} from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
 import { validFixedStringWidth } from '../bridge/fixed-string';
 import { arrayStore, wrapArray } from './array-store';
@@ -68,6 +75,14 @@ export function newFixedStringArray(width: number, ...bounds: ArrayBound[]): Var
 		fixedStringLength: width,
 	});
 	return wrapArray(store, codec);
+}
+
+/** A Byte() assignment copies an array or takes every byte of a VBA String,
+ * including an unmatched final byte. ByRef may designate fixed storage. */
+export function asByteArray(value: Variant, current?: true | Variant[]): number[] {
+	if (current === true || arrayStore(current)?.fixed)
+		throw new VbaRuntimeError(13, "Can't assign to array");
+	return wrapArray(assignArray(VT.Byte, toValue(value), session()), codec) as number[];
 }
 
 /** `Dim a(bounds) As New C`: each slot owns its instance and starts as Nothing. */

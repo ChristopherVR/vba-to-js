@@ -46,6 +46,7 @@ export {
 	ReDimPreserve,
 	ReDimPreserveVariant,
 	UBound,
+	asByteArray,
 	copy,
 	copyArray,
 	copyArray as copyArgument,

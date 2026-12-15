@@ -41,6 +41,7 @@ const TRANSPARENT = new Set([
 	'predeclared',
 	'copy',
 	'copyArray',
+	'asByteArray',
 	'lateRef',
 	'basicValue',
 	'isTrue',
@@ -482,6 +483,7 @@ export class CallWriter {
 			)
 				return typeNamed('Boolean');
 			if (helper === 'declaredLength') return typeNamed('Long');
+			if (helper === 'asByteArray') return { ...typeNamed('Byte'), array: true, rank: 1 };
 			if (helper === 'foldedDouble' || helper === 'finishDouble') return typeNamed('Double');
 			if (helper === 'replaceLocal' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
 			if (helper === 'asNumericVariant' || helper === 'variantCall' || helper === 'variantResult')

@@ -49,6 +49,9 @@ export type Category =
 
 const INT = new Set(['Byte', 'Integer', 'Long', 'LongLong', 'LongPtr']);
 
+export const isByteArray = (t: StaticType): boolean =>
+	t.kind === 'array' && t.element.kind === 'scalar' && t.element.name === 'Byte';
+
 export function categoryOf(t: StaticType): Category {
 	switch (t.kind) {
 		case 'scalar':

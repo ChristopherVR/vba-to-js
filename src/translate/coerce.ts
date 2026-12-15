@@ -11,11 +11,11 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { CONVERSION_OF_TYPE, implicitConversion, LET_VARIANT } from '../bridge/names';
-import { call, str, type Expr } from '../ts/ast';
+import { call, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { accessorForm } from './members';
 import { variantExpr, wideNumber } from './numeric-variant';
-import { categoryOf, widthExpression } from './types';
+import { categoryOf, isByteArray, widthExpression } from './types';
 
 /** Width order of the whole-number types: storing into a narrower one may overflow. */
 const WIDTH: Readonly<Record<string, number>> = {
@@ -97,7 +97,19 @@ export function coerce(
  * `target`. An object is read through its default member first, as VBA does (`asVariant`, error
  * 438 when it has none); then the value is coerced like any other.
  */
-export function coerceLet(x: ExpressionTranslator, e: Expression, target: StaticType): Expr {
+export function coerceLet(
+	x: ExpressionTranslator,
+	e: Expression,
+	target: StaticType,
+	place?: Expression,
+): Expr {
+	if (target.kind === 'array' && isByteArray(target)) {
+		const args = [x.expr(e)];
+		if (target.fixed) args.push(lit('true'));
+		else if (place?.kind === 'Name' && x.ctx.bound.binding(place)?.kind === 'param')
+			args.push(x.expr(place));
+		return call(x.helper('asByteArray'), args);
+	}
 	const source = x.typeOf(e);
 	if (target.kind === 'variant' && source.kind !== 'object') {
 		const result = variantExpr(x, e);

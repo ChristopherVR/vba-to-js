@@ -88,6 +88,7 @@ export class RuntimeServices {
 			options.documentObjects ?? {},
 			this.life,
 			this.entry,
+			this.storage.assignArr,
 		);
 		this.globals = new GlobalScope(options.globals ?? {}, options.globalObject);
 		this.files = new FileStatements(this.session);

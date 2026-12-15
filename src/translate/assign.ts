@@ -21,7 +21,7 @@ import { basicStore, coerceLet, storeReference } from './coerce';
 import { at } from './context';
 import { accessorForm } from './members';
 import { autoInstance } from './locals';
-import { fixedWidth } from './types';
+import { fixedWidth, isByteArray } from './types';
 import { wideNumber } from './numeric-variant';
 
 /** Only fixed strings and other such records have a portable LSet image. */
@@ -89,7 +89,8 @@ export class AssignTranslator {
 				call(this.x.helper('asVariant'), [this.x.coerced(s.value, t)]),
 			]);
 		}
-		const v = coerceLet(this.x, s.value, t);
+		const v = coerceLet(this.x, s.value, t, s.target);
+		if (isByteArray(t)) return v; // asByteArray already made a typed copy.
 		const isPlace = ['Name', 'MemberAccess', 'CallOrIndex'].includes(s.value.kind);
 		if (
 			(t.kind === 'udt' || t.kind === 'array') &&

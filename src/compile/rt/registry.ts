@@ -3,7 +3,6 @@
 // loader reads it back to build the `CompiledProgram`.
 import { normalizeDocumentObjects } from 'vba-interpreter/exec';
 import {
-	assignArray,
 	elemRef,
 	EMPTY,
 	escape,
@@ -26,6 +25,7 @@ import { isP } from './promise';
 import { ClassInstance, CompiledClass, type ClassMember } from './classes';
 import type { RunEntry } from './entry';
 import type { Lifetimes } from './lifetime';
+import type { Storage } from './storage';
 
 export type MemberKind = keyof ClassMember;
 
@@ -57,6 +57,7 @@ export class ProgramRegistry {
 		private readonly life: Lifetimes,
 		/** How a host's call into an instance gets a run. */
 		private readonly entry: RunEntry,
+		private readonly assignArray: Storage['assignArr'],
 	) {
 		// Own entries only, keyed case-insensitively: a module named `constructor` or `Sheet1` finds
 		// its host object (or none), never one inherited from Object.prototype.
@@ -156,9 +157,7 @@ export class ProgramRegistry {
 			const f = fieldOf(self);
 			if (repr === 'raw') f[key] = a.unbox(vt, v);
 			else if (repr === 'array') {
-				const next = assignArray(vt, v);
-				(f[key] as VbaArray).releaseAll();
-				f[key] = next;
+				f[key] = this.assignArray(vt, v, f[key] as VbaArray);
 			} else f[key] = this.life.on ? this.life.sw(a.store(vt, v), f[key] as Value) : a.store(vt, v);
 		};
 		const valueOf = (x: LateArg | undefined): Value =>

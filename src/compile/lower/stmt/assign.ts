@@ -83,9 +83,8 @@ export class AssignmentLowerer {
 			}
 			if (place.repr.kind === 'array') {
 				const vt = lit(place.repr.elemVt);
-				// The old array's objects are released when objects are counted.
-				const old = this.L.ctx.program.lifetimes ? [place.read()] : [];
-				return [place.write(rtCall('assignArr', vt, this.letValue(rhs), ...old))];
+				// The destination determines whether replacement is permitted.
+				return [place.write(rtCall('assignArr', vt, this.letValue(rhs), place.read()))];
 			}
 			const scalar = place.type.kind === 'scalar' ? place.type : null;
 			if (scalar?.fixedLength) {

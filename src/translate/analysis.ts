@@ -22,6 +22,7 @@ import {
 import { implementedBy } from './members';
 import { LateCalls } from './late-calls';
 import { refinedType } from './typing';
+import { isByteArray } from './types';
 
 /**
  * Whether a ByRef parameter is written in its own body in a way the caller must see: assigned,
@@ -191,6 +192,8 @@ export class ProgramFacts {
 	/** First pass: records forwarded parameters; second pass: marks cells and shared writes. */
 	private scan(proc: BoundProcedure, first: boolean): void {
 		const visitExpr = (e: Expression): void => {
+			if (first && !this.usesByteStrings && isByteArray(this.bound.typeOf(e)))
+				this.usesByteStrings = true;
 			if (e.kind === 'CallOrIndex') this.site(e, first, proc.module);
 			forEachChild(e, visitExpr as never);
 		};
