@@ -255,7 +255,7 @@ export class ProgramFacts {
 
 	/** A variable passed to a `Ref` parameter: a local becomes a cell. */
 	private passed(e: Expression, module: BoundModule): void {
-		if (e.kind !== 'Name') return;
+		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return;
 		const b = this.bound.binding(e);
 		if (b?.kind === 'variable' || b?.kind === 'implicit') {
 			if (b.symbol.scope === 'local' || b.symbol.scope === 'result') this.cells.add(b.symbol);

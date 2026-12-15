@@ -28,7 +28,7 @@ export type Expr =
 			readonly right: Expr;
 	  }
 	| { readonly kind: 'unary'; readonly op: '!' | '-' | '+' | '~'; readonly operand: Expr }
-	| { readonly kind: 'postfix'; readonly op: '++' | '--'; readonly operand: Expr }
+	| { readonly kind: 'postfix'; readonly op: '++' | '--' | '!'; readonly operand: Expr }
 	| {
 			readonly kind: 'call';
 			readonly callee: Expr;

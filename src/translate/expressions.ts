@@ -59,7 +59,15 @@ export class ExpressionTranslator {
 
 	/** The expression as a typed value. */
 	value(e: Expression): TExpr {
-		return texpr(this.translate(e), this.typeOf(e), this.ctx.bound.isTypedOperand(e));
+		const expr = this.translate(e);
+		const type = this.typeOf(e);
+		// VBA's array bounds check either yields a scalar or raises error 9.
+		// Express that invariant for TypeScript's noUncheckedIndexedAccess.
+		const read: Expr =
+			expr.kind === 'index' && type.kind === 'scalar'
+				? { kind: 'postfix', op: '!', operand: expr }
+				: expr;
+		return texpr(read, type, this.ctx.bound.isTypedOperand(e));
 	}
 
 	/** The expression's TypeScript. */

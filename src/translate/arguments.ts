@@ -226,20 +226,21 @@ export class ArgumentTranslator {
 			const place = this.x.variable(b.symbol);
 			if (place.kind === 'member') return place.object;
 		}
+		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
+			// A module qualifier names the same storage as the unqualified variable.
+			// ES module imports are live but read-only, so their writes need a setter.
+			const { module, name } = b.symbol;
+			const qualified = e.kind === 'MemberAccess';
+			const variable = this.x.variable(b.symbol, qualified);
+			if (!ctx.isOther(module)) return this.accessorRef(variable);
+			const setter = ctx.imports.fromModule(
+				module,
+				ctx.generated(module).setter(ctx.valueName(name)),
+				qualified,
+			);
+			return call(this.x.helper('refTo'), [{ kind: 'arrow', params: [], body: variable }, setter]);
+		}
 		if (e.kind === 'Name' && b) {
-			if (b.kind === 'variable' && b.symbol.scope === 'module' && ctx.isOther(b.symbol.module)) {
-				// ES module imports are live but read-only. Route each write to the
-				// same setter as a direct assignment so aliases stay in sync.
-				const { module, name } = b.symbol;
-				const setter = ctx.imports.fromModule(
-					module,
-					ctx.generated(module).setter(ctx.valueName(name)),
-				);
-				return call(this.x.helper('refTo'), [
-					{ kind: 'arrow', params: [], body: this.x.variable(b.symbol) },
-					setter,
-				]);
-			}
 			if (b.kind === 'dynamic' && b.fallback && ctx.facts.basicLocals.has(b.fallback)) {
 				return id(this.x.localName(b.fallback));
 			}
