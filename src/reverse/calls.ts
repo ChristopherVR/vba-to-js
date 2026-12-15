@@ -361,8 +361,8 @@ export class CallWriter {
 				return arg(0);
 			}
 			case 'numericLiteral': {
-				const [value, spelling] = args;
-				if (args.length !== 2 || spelling?.type !== 'StringLiteral')
+				const [value, spelling, mantissa] = args;
+				if ((args.length !== 2 && args.length !== 3) || spelling?.type !== 'StringLiteral')
 					return this.x.unsupported(e, 'numericLiteral takes a number and its VBA spelling');
 				const parsed = parseExpression(spelling.value);
 				const literal = parsed.expression;
@@ -372,6 +372,12 @@ export class CallWriter {
 					literal.text !== spelling.value
 				)
 					return this.x.unsupported(e, 'numericLiteral spelling must be a single valid VBA number');
+				if (
+					mantissa &&
+					(mantissa.type !== 'StringLiteral' ||
+						mantissa.value !== (literal.exact?.mantissa ?? literal.bigValue))
+				)
+					return this.x.unsupported(e, 'The exact mantissa and VBA literal disagree');
 				const actual =
 					value?.type === 'NumericLiteral'
 						? value.value

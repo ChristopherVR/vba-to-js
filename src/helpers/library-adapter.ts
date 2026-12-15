@@ -9,7 +9,8 @@ import { BASIC_FUNCTIONS, LIBRARY_FUNCTIONS, type LibraryFunction } from 'vba-in
 import { session } from './session';
 import { MemoryFileSystem } from '../browser/index';
 import { wrapRuntimeObject } from './runtime-object';
-import { codec, fromValue, fromVariant, toValue } from './values';
+import type { Currency, LongLong, LongPtr } from './types';
+import { codec, fromStored, fromValue, fromVariant, toValue, type Variant } from './values';
 
 type RuntimeFn = (...args: unknown[]) => unknown;
 
@@ -60,7 +61,7 @@ function invoke(
 	given: readonly unknown[],
 	mode: number,
 	typedConversion: boolean,
-	variant: boolean,
+	variant: boolean | 'storage',
 ): unknown {
 	const s = session();
 	// `InStr(s, "x")`: the optional Start comes first, so a call with only the required arguments
@@ -110,14 +111,19 @@ function invoke(
 			return wrapRuntimeObject(v.v, codec, key === 'vbscript.regexp' || memoryFiles);
 	}
 	if (result === undefined) return undefined;
-	return (variant ? fromVariant : fromValue)(result as Value);
+	return (variant === 'storage' ? fromStored : variant ? fromVariant : fromValue)(result as Value);
 }
 
 /**
  * A library function as a helper, typed by the caller's declaration. `mode` is the Option Compare
  * of the code calling it (0 Binary, 1 Text) for the functions that compare strings.
  */
-export function lib<F>(name: string, mode = 0, typedConversion = false, variant = false): F {
+export function lib<F>(
+	name: string,
+	mode = 0,
+	typedConversion = false,
+	variant: boolean | 'storage' = false,
+): F {
 	const entry = libraryEntry(name);
 	const exports = runtime as unknown as Readonly<Record<string, unknown>>;
 	const fn = entry.runtime === null ? undefined : exports[entry.runtime];
@@ -142,10 +148,13 @@ export const Text: Readonly<Record<string, (...args: unknown[]) => any>> = Objec
 /** These procedures can return several numeric subtypes, depending on the arguments. */
 export const VariantMath = {
 	CVar: lib<RuntimeFn>('CVar', 0, false, true),
-	CDec: lib<RuntimeFn>('CDec', 0, false, true),
-	Abs: lib<RuntimeFn>('Abs', 0, false, true),
-	Int: lib<RuntimeFn>('Int', 0, false, true),
-	Fix: lib<RuntimeFn>('Fix', 0, false, true),
+	CDec: lib<(value: Variant) => Variant>('CDec', 0, false, true),
+	CCur: lib<(value: Variant) => Currency>('CCur', 0, false, 'storage'),
+	CLngLng: lib<(value: Variant) => LongLong>('CLngLng', 0, false, 'storage'),
+	CLngPtr: lib<(value: Variant) => LongPtr>('CLngPtr', 0, false, 'storage'),
+	Abs: lib<(value: Variant) => Variant>('Abs', 0, false, true),
+	Int: lib<(value: Variant) => Variant>('Int', 0, false, true),
+	Fix: lib<(value: Variant) => Variant>('Fix', 0, false, true),
 	Round: lib<RuntimeFn>('Round', 0, false, true),
 	IIf: lib<RuntimeFn>('IIf', 0, false, true),
 	Choose: lib<RuntimeFn>('Choose', 0, false, true),

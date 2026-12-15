@@ -8,7 +8,7 @@ import type {
 	CallSite,
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
-import { variantExpr } from './numeric-variant';
+import { variantExpr, wideNumber } from './numeric-variant';
 import { NUMERIC_TYPES } from '../bridge/types';
 import { call, id, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
@@ -50,7 +50,8 @@ export class ArgumentTranslator {
 			args.map(({ value }) => {
 				if (!value) return UNDEFINED;
 				const expr = this.x.expr(value);
-				return this.x.typeOf(value).kind === 'variant'
+				const type = this.x.typeOf(value);
+				return type.kind === 'variant' || wideNumber(type)
 					? call(this.x.helper('nativeVariant'), [expr])
 					: expr;
 			}),

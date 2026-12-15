@@ -32,7 +32,7 @@ import type { VbaTypeName } from '../bridge/types';
 import { session } from './session';
 import { printParts } from './objects';
 import type { Ref } from './types';
-import { toValue, fromValue, fromVariant, type Variant } from './values';
+import { toValue, fromStored, fromVariant, type Variant } from './values';
 
 type Field = Exclude<VbaTypeName, 'Object'>;
 type Layout = readonly (readonly [string, Field, number?])[];
@@ -62,7 +62,7 @@ const kind = (field: Field): InputKind =>
 			: 'number';
 function store(ref: Ref<Variant>, type: Field, value: Value) {
 	ref.value =
-		type === 'Variant' ? fromVariant(value) : fromValue(letAs(vt(type), value, context()));
+		type === 'Variant' ? fromVariant(value) : fromStored(letAs(vt(type), value, context()));
 }
 
 function record(value: Variant, type: Field) {
@@ -155,7 +155,7 @@ export const VbaFiles = {
 			if (value.vt !== VT.UserDefinedType) throw new VbaRuntimeError(13);
 			for (const [name, kind] of type) {
 				const field = value.v.get(name);
-				target[name] = kind === 'Variant' ? fromVariant(field) : fromValue(field);
+				target[name] = kind === 'Variant' ? fromVariant(field) : fromStored(field);
 			}
 			return;
 		}

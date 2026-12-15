@@ -113,6 +113,9 @@ export class ExpressionTranslator {
 				const spelling = numberText(e.value, e.radix);
 				const roundTripSpelling = spelling.replace(/^0x/, '&H').replace(/^0o/, '&O');
 				const native = lit(spelling);
+				const mantissa = e.exact?.mantissa ?? e.bigValue;
+				if (mantissa && mantissa.replace(/^-/, '').length > 15)
+					return call(this.helper('numericLiteral'), [native, str(e.text), str(mantissa)]);
 				// JavaScript numbers do not carry VBA suffixes or signed radix widths.
 				return e.text.toUpperCase() === roundTripSpelling.toUpperCase() &&
 					(e.radix === 10 || e.value < 0x8000)

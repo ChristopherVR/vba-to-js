@@ -8,7 +8,7 @@ import { session } from './session';
 import { ref, type Ref } from './types';
 import {
 	asNumericVariant,
-	fromValue,
+	fromStored,
 	Missing,
 	optionalValue,
 	toValue,
@@ -85,7 +85,7 @@ export function memberArguments(
 		if (arg instanceof LateReference && writable) return arg.place;
 		const type = types?.[i];
 		let value = hostArgument(arg);
-		if (type) value = fromValue(letAs(Number(type), toValue(value), session()));
+		if (type) value = fromStored(letAs(Number(type), toValue(value), session()));
 		if (writable) return ref(value);
 		return params?.[i]?.endsWith('?') && value === undefined ? optionalValue(value) : value;
 	});

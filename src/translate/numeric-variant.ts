@@ -1,7 +1,7 @@
 // A numeric Variant carries a VBA subtype. Translate only its producing expression
 // with subtype information. Ordinary typed assignments keep native TypeScript math.
 import type { Expression } from 'vba-interpreter/lang';
-import type { BoundProcedure } from 'vba-interpreter/semantic';
+import type { BoundProcedure, StaticType } from 'vba-interpreter/semantic';
 import { VARIANT_OPERATORS } from '../bridge/names';
 import { NUMERIC_TYPES } from '../bridge/types';
 import { call, str, type Expr } from '../ts/ast';
@@ -20,7 +20,7 @@ const VARIANT_RESULTS = new Set([
 	'Switch',
 ]);
 
-const ARITHMETIC = new Set([
+export const ARITHMETIC = new Set([
 	'+',
 	'-',
 	'*',
@@ -87,7 +87,20 @@ export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 	return call(x.helper('asNumericVariant'), [value, str(type.name)]);
 }
 
-/** JavaScript callers of an exported Variant function expect an ordinary number. */
+/** Some scalars can require a payload wider than a native Double. */
+export function wideNumber(type: StaticType): boolean {
+	return (
+		type.kind === 'scalar' && ['LongLong', 'LongPtr', 'Currency', 'Decimal'].includes(type.name)
+	);
+}
+
+/** JavaScript callers of an exported function expect an ordinary number. */
 export function exportedVariant(proc: BoundProcedure): boolean {
-	return proc.isPublic && !proc.module.perInstance && proc.result?.type.kind === 'variant';
+	const type = proc.result?.type;
+	return (
+		proc.isPublic &&
+		!proc.module.perInstance &&
+		!!type &&
+		(type.kind === 'variant' || wideNumber(type))
+	);
 }

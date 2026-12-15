@@ -153,8 +153,18 @@ export class ForHeader {
 		if (this.st.ctx.handwritten && assigns(s.body, counter)) return null;
 		// End: `i <= b` (up), `i >= b` (down), `<`/`>` one short, or the variable-step conditional.
 		const t = s.test;
+		const limit = t.type === 'ConditionalExpression' ? t.consequent : t;
 		let end: Out;
-		if (t.type === 'ConditionalExpression' && t.consequent.type === 'BinaryExpression') {
+		if (
+			limit.type === 'CallExpression' &&
+			['vbLe', 'vbGe'].includes(this.x.calls.helperName(limit.callee) ?? '') &&
+			limit.arguments.length === 2 &&
+			limit.arguments[0] &&
+			same(limit.arguments[0]) &&
+			limit.arguments[1]
+		) {
+			end = this.bound(limit.arguments[1] as B.Expression);
+		} else if (t.type === 'ConditionalExpression' && t.consequent.type === 'BinaryExpression') {
 			end = this.bound(t.consequent.right as B.Expression);
 		} else if (t.type === 'BinaryExpression' && same(t.left)) {
 			const literal =

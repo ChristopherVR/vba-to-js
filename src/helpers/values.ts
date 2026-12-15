@@ -56,7 +56,7 @@ export class VbNull {
 
 /**
  * Numeric Variant payloads keep the VBA tag (and exact fixed point data) between
- * runtime calls. Typed variables and the public conversion helpers stay numbers.
+ * runtime calls. Large typed values can use the same representation until a JS boundary.
  */
 class NumericVariant {
 	readonly #value: VNum;
@@ -139,6 +139,18 @@ export function fromVariant(v: Value): Variant {
 			if (Number.isInteger(v.v) && v.v >= -2147483648 && v.v <= 2147483647)
 				return new NumericVariant(v);
 	}
+	return fromValue(v);
+}
+
+/** A native Double can round-trip 15 decimal digits. Keep wider mantissas
+ * (including Currency's four decimal places) and Decimal scale intact. */
+export function fromStored(v: Value): Variant {
+	if (
+		v.vt === VT.Decimal ||
+		((v.vt === VT.Currency || v.vt === VT.LongLong) &&
+			(v.v < -999_999_999_999_999n || v.v > 999_999_999_999_999n))
+	)
+		return fromVariant(v);
 	return fromValue(v);
 }
 
@@ -328,4 +340,4 @@ export function fromValue(v: Value): unknown {
 }
 
 /** The codec arrays use for their elements. */
-export const codec: ElementCodec = { toValue, fromValue, fromVariant };
+export const codec: ElementCodec = { toValue, fromValue: fromStored, fromVariant };

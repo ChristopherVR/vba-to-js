@@ -11,6 +11,7 @@ import { implicitConversion, VARIANT_OPERATORS } from '../bridge/names';
 import { binary, call, id, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { isNumber } from './types';
+import { ARITHMETIC, variantExpr, wideNumber } from './numeric-variant';
 
 const RELATIONS: Readonly<Record<string, string>> = {
 	'=': '===',
@@ -47,6 +48,7 @@ export class OperatorTranslator {
 	}
 
 	unary(e: UnaryExpression): Expr {
+		if (wideNumber(this.x.typeOf(e.operand))) return variantExpr(this.x, e);
 		const v = this.x.value(e.operand);
 		switch (e.operator) {
 			case '+':
@@ -64,6 +66,18 @@ export class OperatorTranslator {
 
 	binary(e: BinaryExpression): Expr {
 		if (e.operator === '&') return this.concat(e);
+		if (
+			ARITHMETIC.has(e.operator) &&
+			(wideNumber(this.x.typeOf(e.left)) || wideNumber(this.x.typeOf(e.right)))
+		) {
+			const value = variantExpr(this.x, e);
+			const result = this.x.typeOf(e);
+			// A division with a wide operand returns a Double. A tagged whole
+			// Double must become a primitive before a native equality check.
+			return result.kind === 'scalar' && !wideNumber(result)
+				? call(this.x.helper('nativeVariant'), [value])
+				: value;
+		}
 		const l = this.x.value(e.left);
 		const r = this.x.value(e.right);
 		const folded = this.x.ctx.facts.doubles.fold(e);
@@ -160,7 +174,8 @@ export class OperatorTranslator {
 			const asSingle = this.x.helper('asSingle');
 			return binary(native, call(asSingle, [l.expr]), call(asSingle, [r.expr]));
 		}
-		if (numbers || strings || booleans) return binary(native, l.expr, r.expr);
+		if ((numbers && !wideNumber(l.type) && !wideNumber(r.type)) || strings || booleans)
+			return binary(native, l.expr, r.expr);
 		const args = this.compareArgs(l, r);
 		// The shared binder knows when VBA coerces a String using the other operand's
 		// type. The category may instead have been inferred only to optimize JS.

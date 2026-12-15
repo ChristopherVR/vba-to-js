@@ -1,7 +1,7 @@
 // The VBA number types as TypeScript aliases of `number`. They change nothing at run time; they
 // keep the declared VBA type readable in translated code (`let total: Long = 0`) and let the
-// reverse translator write `Dim total As Long` again. Currency, Decimal and LongLong are held as
-// JavaScript numbers, so they are exact only up to 2^53 (see docs/translation.md).
+// reverse translator write `Dim total As Long` again. Generated code retains exact numeric
+// payloads internally and unwraps them on return to JavaScript (see docs/translation.md).
 
 import type { VbaArray } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
@@ -12,7 +12,7 @@ export type Byte = number;
 export type Integer = number;
 /** VBA `Long`: a 32-bit whole number. */
 export type Long = number;
-/** VBA `LongLong`: a 64-bit whole number (exact to 2^53 here). */
+/** VBA `LongLong`: a 64-bit whole number. */
 export type LongLong = number;
 /** VBA `LongPtr`: a pointer-sized whole number. */
 export type LongPtr = number;
@@ -20,9 +20,9 @@ export type LongPtr = number;
 export type Single = number;
 /** VBA `Double`: a 64-bit float. */
 export type Double = number;
-/** VBA `Currency`: a fixed-point number with four decimals (a float here). */
+/** VBA `Currency`: a fixed-point number with four decimals. */
 export type Currency = number;
-/** VBA `Decimal`: a 96-bit decimal (a float here). */
+/** VBA `Decimal`: a 96-bit decimal carried in a Variant. */
 export type Decimal = number;
 
 /** A declaration whose type is written as a suffix, such as `count&`. */

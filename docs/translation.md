@@ -308,9 +308,14 @@ sandboxed executor. A memory file system alone cannot isolate JavaScript.
 
 Each of these gets a diagnostic at its VBA span; the output raises error 445 where it cannot run.
 
-- **Numeric precision and JavaScript callers.** Typed `Currency`, `Decimal` and `LongLong`
-  storage still uses JavaScript numbers and can lose precision. JavaScript may see tagged
-  numeric values when reading exported Variant fields or arrays or calling late-bound members.
+- **Numeric precision and JavaScript callers.** Translated code keeps large `Currency`
+  and `LongLong` values and `CDec` results in tagged storage for arithmetic, comparisons
+  and calls between translated procedures. Standard module functions return JavaScript
+  numbers to native callers, and calls to known host methods pass numbers. Both can
+  lose low digits, for example `9007199254740993^` becomes `9007199254740992`.
+  For exact interchange, pass text and convert inside VBA, or return `CStr(value)`.
+  Direct reads of exported fields, arrays and late-bound members can expose tagged
+  values even when the TypeScript alias is `number`.
 - **String widths** use decimal integer literals or simple constant names.
   A dotted name or calculation belongs in a `Const` declaration, not directly
   after `String *`.

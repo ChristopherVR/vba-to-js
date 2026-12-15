@@ -26,7 +26,7 @@ import { Collection } from './objects';
 import { NamedArgument, runtimeObject, splitArguments } from './runtime-object';
 import { session } from './session';
 import { elementRef, ref, refItem, type Ref } from './types';
-import { codec, fromValue, fromVariant, toValue, type Variant } from './values';
+import { codec, fromValue, fromVariant, fromStored, toValue, type Variant } from './values';
 
 const midSetter =
 	(replace: typeof midAssign) =>
@@ -327,11 +327,16 @@ export function popReturn(stack: Pick<string[], 'pop'>): string {
 /** Next adds the frozen Step to the value currently in the loop variable. */
 export function nextCounter(
 	counter: Variant,
-	type: 'Byte' | 'Integer' | 'Long' | 'Variant',
+	type: 'Byte' | 'Integer' | 'Long' | 'Variant' | 'Currency' | 'LongLong' | 'LongPtr' | 'Decimal',
 	step?: Variant,
 ): Variant {
 	const s = session();
 	const delta = arguments.length === 2 ? vInt(1) : toValue(step);
-	const next = add(toValue(counter), delta, type !== 'Variant', s);
-	return type === 'Variant' ? fromVariant(next) : fromValue(letAs(VT[type], next, s));
+	const value = toValue(counter);
+	if (type === 'Variant') return fromVariant(add(value, delta, false, s));
+	const vt = type === 'LongPtr' ? VT.LongLong : VT[type];
+	const exact =
+		type === 'Currency' || type === 'LongLong' || type === 'LongPtr' || type === 'Decimal';
+	const next = add(exact ? letAs(vt, value, s) : value, delta, true, s);
+	return fromStored(letAs(vt, next, s));
 }

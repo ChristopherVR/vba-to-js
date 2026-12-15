@@ -22,6 +22,7 @@ import { at } from './context';
 import { accessorForm } from './members';
 import { autoInstance } from './locals';
 import { fixedWidth } from './types';
+import { wideNumber } from './numeric-variant';
 
 /** Only fixed strings and other such records have a portable LSet image. */
 function fixedRecord(bound: BoundProgram, type: StaticType, seen = new Set<object>()): boolean {
@@ -76,7 +77,9 @@ export class AssignTranslator {
 				receiver?.kind !== 'udt' &&
 				!(receiver?.kind === 'object' && receiver.classModule)
 			)
-				return this.x.expr(s.value);
+				return wideNumber(source)
+					? call(this.x.helper('nativeVariant'), [this.x.expr(s.value)])
+					: this.x.expr(s.value);
 			if (source.kind === 'variant' && this.x.calls.fromHost(s.target))
 				return call(this.x.helper('nativeVariant'), [coerceLet(this.x, s.value, t)]);
 		}

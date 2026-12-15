@@ -108,6 +108,8 @@ export function isConstant(e: B.Node, x: ExpressionWriter): boolean {
 					[
 						'dateLit',
 						'numericLiteral',
+						'asNumericVariant',
+						'nativeVariant',
 						'vbNeg',
 						'vbNot',
 						'finishDouble',

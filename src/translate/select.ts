@@ -9,6 +9,7 @@ import { endsAbruptly } from './jumps';
 import { comparesAtSinglePrecision } from './operators';
 import type { TExpr } from './expressions';
 import { isNumber } from './types';
+import { wideNumber } from './numeric-variant';
 
 export class Selection {
 	constructor(private readonly body: BodyTranslator) {}
@@ -76,6 +77,7 @@ export class Selection {
 	}
 
 	private switchable(s: SelectCaseStatement, subject: TExpr): boolean {
+		if (wideNumber(subject.type)) return false;
 		if (!(isNumber(subject.cat) || (subject.cat === 'string' && !this.x.ctx.compareText)))
 			return false;
 		if (s.cases.length < 2) return false;
@@ -85,7 +87,7 @@ export class Selection {
 				const v = this.x.value(t.value);
 				return subject.cat === 'string'
 					? v.cat === 'string'
-					: isNumber(v.cat) && !comparesAtSinglePrecision(subject, v);
+					: isNumber(v.cat) && !wideNumber(v.type) && !comparesAtSinglePrecision(subject, v);
 			}),
 		);
 	}

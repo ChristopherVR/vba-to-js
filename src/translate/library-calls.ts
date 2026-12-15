@@ -9,6 +9,7 @@ import { call, lit, member, str, type Expr } from '../ts/ast';
 import type { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
 import { recordLayout } from './files';
+import { wideNumber } from './numeric-variant';
 
 // These procedures test, format or return the numeric subtype of their arguments.
 const VARIANT_ARGUMENTS = new Set([
@@ -97,12 +98,16 @@ export class LibraryCalls {
 			? this.args.forLibrary(site, entry.params, written, variants)
 			: this.args.written(written, variants);
 		if (basic) return call(member(this.x.helper('Basic'), name), args);
+		const exact =
+			operand &&
+			wideNumber(this.x.typeOf(operand)) &&
+			['Abs', 'Int', 'Fix', 'Round', 'CVar'].includes(name);
 		if (
 			target.kind === 'MemberAccess' &&
 			(name === 'Abs' || name === 'Int' || name === 'Fix' || name === 'RGB')
 		) {
 			// The qualification forces the argument to round before the library call.
-			const vba = this.x.helper(variant ? 'VariantVBA' : 'VBA');
+			const vba = this.x.helper(variant || exact ? 'VariantVBA' : 'VBA');
 			const group = name === 'RGB' ? 'Information' : name === 'Abs' ? 'Math' : 'Conversion';
 			const owner = target.object;
 			const grouped =
@@ -110,7 +115,8 @@ export class LibraryCalls {
 				(owner?.kind === 'Name' && owner.name.name.toLowerCase() === group.toLowerCase());
 			return call(member(grouped ? member(vba, group) : vba, name), args);
 		}
-		if (variant) return call(member(this.x.helper('VariantMath'), name), args);
+		if (variant || exact || ['CCur', 'CLngLng', 'CLngPtr', 'CDec'].includes(name))
+			return call(member(this.x.helper('VariantMath'), name), args);
 		if (name === 'CDate' && invocation.typedArgument)
 			return call(this.x.helper('typedCDate'), args);
 		if (this.x.ctx.compareText && entry.convention === 'compare') {

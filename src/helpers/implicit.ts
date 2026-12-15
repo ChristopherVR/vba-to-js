@@ -8,20 +8,8 @@ import { validFixedStringWidth } from '../bridge/fixed-string';
 import { copyArray } from './arrays';
 import { ref, refTo, type Ref } from './types';
 import { find } from './lookup';
-import {
-	CBool,
-	CByte,
-	CCur,
-	CDate,
-	CDbl,
-	CDec,
-	CInt,
-	CLng,
-	CLngLng,
-	CLngPtr,
-	CSng,
-	CStr,
-} from './library-text';
+import { VariantMath } from './library-adapter';
+import { CBool, CByte, CDate, CDbl, CInt, CLng, CSng, CStr } from './library-text';
 import { vbCall } from './statements';
 import { nativeVariant, readDefault, toValue, type Variant } from './values';
 
@@ -34,17 +22,17 @@ export const asInteger = CInt;
 /** A value stored into a `Long`. */
 export const asLong = CLng;
 /** A value stored into a `LongLong`. */
-export const asLongLong = CLngLng;
+export const asLongLong = VariantMath.CLngLng;
 /** A value stored into a `LongPtr`. */
-export const asLongPtr = CLngPtr;
+export const asLongPtr = VariantMath.CLngPtr;
 /** A value stored into a `Single`. */
 export const asSingle = CSng;
 /** A value stored into a `Double`. */
 export const asDouble = CDbl;
 /** A value stored into a `Currency`. */
-export const asCurrency = CCur;
+export const asCurrency = VariantMath.CCur;
 /** A value stored into a `Decimal`. */
-export const asDecimal = CDec;
+export const asDecimal = VariantMath.CDec;
 /** A value stored into a `Date`. */
 export const asDate = CDate;
 /** A value stored into a `String`. */

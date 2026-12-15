@@ -17,7 +17,7 @@ import { forEachChild } from 'vba-interpreter/lang';
 import { binary, call, id, lit, str, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at, type LoopFrame } from './context';
-import { variantExpr } from './numeric-variant';
+import { variantExpr, wideNumber } from './numeric-variant';
 import { Selection } from './select';
 
 export class ControlTranslator {
@@ -92,11 +92,17 @@ export class ControlTranslator {
 			start = id(first);
 		}
 		const stepValue = stepValue0;
+		const exact = wideNumber(counterType);
+		const compare = (up: boolean) =>
+			exact
+				? call(this.x.helper(up ? 'vbLe' : 'vbGe'), [counter, end])
+				: binary(up ? '<=' : '>=', counter, end);
 		const checked =
 			counterType.kind === 'variant'
 				? 'Variant'
 				: counterType.kind === 'scalar' &&
-					  (counterType.name === 'Byte' ||
+					  (exact ||
+							counterType.name === 'Byte' ||
 							counterType.name === 'Integer' ||
 							(counterType.name === 'Long' &&
 								(this.body.ctx.options.overflowChecks ?? this.body.proc.jumps.trapsErrors)))
@@ -107,7 +113,7 @@ export class ControlTranslator {
 		let update: Expr;
 		if (stepValue !== undefined) {
 			const up = stepValue >= 0;
-			test = binary(up ? '<=' : '>=', counter, end);
+			test = compare(up);
 			update =
 				Math.abs(stepValue) === 1
 					? { kind: 'postfix', op: up ? '++' : '--', operand: counter }
@@ -130,8 +136,8 @@ export class ControlTranslator {
 			test = {
 				kind: 'cond',
 				test: binary('>=', step, lit('0')),
-				then: binary('<=', counter, end),
-				else: binary('>=', counter, end),
+				then: compare(true),
+				else: compare(false),
 			};
 			update = { kind: 'assign', op: '+=', target: counter, value: step };
 		}

@@ -14,7 +14,7 @@ import { CONVERSION_OF_TYPE, implicitConversion, LET_VARIANT } from '../bridge/n
 import { call, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { accessorForm } from './members';
-import { variantExpr } from './numeric-variant';
+import { variantExpr, wideNumber } from './numeric-variant';
 import { categoryOf, widthExpression } from './types';
 
 /** Width order of the whole-number types: storing into a narrower one may overflow. */
@@ -59,6 +59,7 @@ export function coerce(
 	const convert = (): Expr =>
 		call(x.helper(name in CONVERSION_OF_TYPE ? implicitConversion(name) : 'CVar'), [v.expr]);
 	if (v.type.kind === 'scalar' && v.type.enumName === null && v.type.name === name) return v.expr;
+	if (wideNumber(v.type)) return convert();
 	if (name in WIDTH && fitsLiteral(source, name)) return v.expr;
 	switch (name) {
 		case 'Byte':

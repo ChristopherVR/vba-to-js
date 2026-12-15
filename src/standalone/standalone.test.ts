@@ -213,6 +213,27 @@ End Sub`;
 	await expectStandaloneOutput('plain-basic-colors', source, ['66051', '197121', '1:2:3'], true);
 });
 
+it('keeps wide values through typed arrays and arithmetic without runtime imports', async () => {
+	const source = `Option Explicit
+Sub Main()
+    Dim price As Currency, totals(1 To 2) As LongLong, i As LongLong, count As Integer
+    price = CCur("900000000000000.0001")
+    totals(1) = 9007199254740993^
+    ConformanceOutput.Add CStr(price + 0.0001@)
+    ConformanceOutput.Add CStr(totals(1))
+    For i = 9007199254740992^ To totals(1)
+        count = count + 1
+        If count > 3 Then Exit For
+    Next
+    ConformanceOutput.Add CStr(count)
+End Sub`;
+	await expectStandaloneOutput('exact-storage-local', source, [
+		'900000000000000.0002',
+		'9007199254740993',
+		'2',
+	]);
+});
+
 it('keeps Double intermediates and rounded library calls in dependency-free output', async () => {
 	const source = `Option Explicit
 Public Sub Main()
