@@ -40,7 +40,7 @@ export class ExpressionLowerer {
 			Name: (e) => this.names.name(e),
 			MemberAccess: (e) => this.names.member(e),
 			DictionaryAccess: (e) => this.objects.dictionary(e),
-			CallOrIndex: (e) => this.L.calls.value(e, e.target, e.args),
+			CallOrIndex: (e) => this.operators.extended(e) ?? this.L.calls.value(e, e.target, e.args),
 			Me: (e) => this.objects.me(e),
 			Paren: (e) => this.lower(e.expression),
 			Unary: (e) => this.operators.unary(e),

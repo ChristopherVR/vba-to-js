@@ -152,10 +152,14 @@ Mixed String/number comparisons keep the binder's declared-operand rule: a typed
 can trigger VBA coercion (and error 13 for an invalid string), while two Variants retain
 VBA's type ordering. A statically known Single/Double pair compares at Single precision.
 
-For literal Double arithmetic, the compiler and translator use the interpreter's extended
-intermediate precision. A translated expression whose value differs from JavaScript uses
-`foldedDouble` to keep the original expression editable and recoverable on reverse translation.
-Storing intermediate results in Double variables still rounds each assignment separately.
+Typed Double arithmetic retains extended intermediate precision across connected
+`+`, `-`, `*` and `/` operations. For example, with `a = 9007199254740992#`,
+`a + 1# - a` yields 1. Storing `a + 1#` in a Double first yields 0 after subtraction.
+Variant arithmetic and ordinary function calls also form rounding boundaries. Bare
+`Abs`, `Int` and `Fix` can operate on the intermediate value. A qualified `VBA.Int`
+receives a rounded argument. The translator emits `extendedDouble` operations inside
+`finishDouble` and uses `foldedDouble` for literal formulas where JavaScript would
+round differently. The formulas remain editable and translate back to VBA operators.
 These rules also apply to `Select Case` comparisons. A `Case lower To upper` always evaluates both
 comparisons in order; later alternatives are still skipped once a case matches.
 

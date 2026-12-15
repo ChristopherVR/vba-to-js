@@ -65,6 +65,7 @@ export class CallWriter {
 
 	/** Aliased VBA library calls must not rebind to the project name that caused the alias. */
 	helperTarget(local: string, helper: string): string {
+		if (helper === 'VariantVBA') return 'VBA';
 		const name = LIBRARY_OF_TS[helper] ?? helper;
 		return local !== helper && isLibraryProcedure(name) ? 'VBA.' + name : name;
 	}
@@ -310,6 +311,33 @@ export class CallWriter {
 			case 'copyArgument':
 			case 'refCopy':
 				return atom(`(${arg(0).text})`);
+			case 'finishDouble':
+			case 'negateDouble':
+				if (args.length !== 1) return this.x.unsupported(e, `${name} needs one operand`);
+				return name === 'finishDouble' ? arg(0) : unaryOut('-', arg(0));
+			case 'extendedDouble': {
+				const op = args[1];
+				if (
+					args.length !== 3 ||
+					op?.type !== 'StringLiteral' ||
+					!['+', '-', '*', '/'].includes(op.value)
+				)
+					return this.x.unsupported(
+						e,
+						'extendedDouble needs two operands and a supported arithmetic operator',
+					);
+				return binaryOut(op.value, arg(0), arg(2));
+			}
+			case 'intrinsicDouble': {
+				const fn = args[0];
+				if (
+					args.length !== 2 ||
+					fn?.type !== 'StringLiteral' ||
+					!['Abs', 'Int', 'Fix'].includes(fn.value)
+				)
+					return this.x.unsupported(e, 'intrinsicDouble needs an intrinsic name and one operand');
+				return this.applied(fn.value, args.slice(1));
+			}
 			case 'foldedDouble': {
 				const numeric = (a: B.Expression | undefined) =>
 					a?.type === 'NumericLiteral' ||
@@ -443,7 +471,7 @@ export class CallWriter {
 			)
 				return typeNamed('Boolean');
 			if (helper === 'declaredLength') return typeNamed('Long');
-			if (helper === 'foldedDouble') return typeNamed('Double');
+			if (helper === 'foldedDouble' || helper === 'finishDouble') return typeNamed('Double');
 			if (helper === 'replaceLocal' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
 			if (helper === 'asNumericVariant' || helper === 'variantCall' || helper === 'variantResult')
 				return typeNamed('Variant');

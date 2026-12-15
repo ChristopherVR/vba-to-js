@@ -201,6 +201,23 @@ End Sub`;
 	await expectStandaloneOutput('plain-basic-local', source, ['stored'], true);
 });
 
+it('keeps Double intermediates and rounded library calls in dependency-free output', async () => {
+	const source = `Option Explicit
+Public Sub Main()
+    Dim a As Double, b As Double
+    a = 9007199254740992#
+    b = 1#
+    ConformanceOutput.Add CStr(a + b - a)
+    ConformanceOutput.Add CStr(-(-a - b) - a)
+    ConformanceOutput.Add CStr(Abs(-a - b) - a)
+    ConformanceOutput.Add CStr(VBA.Math.Abs(a + b) - a)
+    a = 1#
+    ConformanceOutput.Add CStr(Int(a - 1E-18))
+    ConformanceOutput.Add CStr(VBA.Int(a - 1E-18))
+End Sub`;
+	await expectStandaloneOutput('double-expression-local', source, ['1', '1', '1', '0', '0', '1']);
+});
+
 it('returns Null for a missing Like operand in dependency-free output', async () => {
 	const source = `Option Explicit
 Option Compare Text

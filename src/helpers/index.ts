@@ -91,6 +91,12 @@ export {
 } from './lifetime';
 export { dateLit } from './dates';
 export { foldedDouble, numericLiteral } from './numbers';
+export {
+	extendedDouble,
+	negateDouble,
+	intrinsicDouble,
+	finishDouble,
+} from 'vba-interpreter/runtime';
 export { boundArgs, namedArg, orderedArgs } from './runtime-object';
 export { lateRef } from './late-args';
 export {

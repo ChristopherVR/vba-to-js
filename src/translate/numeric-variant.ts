@@ -6,6 +6,7 @@ import { VARIANT_OPERATORS } from '../bridge/names';
 import { NUMERIC_TYPES } from '../bridge/types';
 import { call, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
+import { extendedValue } from './precision';
 
 const VARIANT_RESULTS = new Set([
 	'CVar',
@@ -42,6 +43,8 @@ function mode(x: ExpressionTranslator, ...operands: Expression[]): Expr {
 /** Pass a value through a Variant argument, store or arithmetic expression. */
 export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 	if (e.kind === 'Paren') return variantExpr(x, e.expression);
+	const extended = extendedValue(x, e);
+	if (extended) return call(x.helper('asNumericVariant'), [extended, str('Double')]);
 	if (e.kind === 'Binary' && ARITHMETIC.has(e.operator)) {
 		if (x.ctx.facts.doubles.fold(e) !== undefined)
 			return call(x.helper('asNumericVariant'), [x.expr(e), str('Double')]);

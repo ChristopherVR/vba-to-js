@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { vDbl, vInt, vLng } from 'vba-interpreter/runtime';
+import { hostClass, vDbl, vInt, vLng, vStr } from 'vba-interpreter/runtime';
 import { runVba } from '../test-support/run-vba';
 
 async function run(body: string) {
@@ -37,4 +37,36 @@ describe('Double constants in compiled procedures', () => {
     Main = Err.Number`),
 		).toMatchObject({ ok: true, value: vLng(number) });
 	});
+});
+
+it('awaits each typed operand once and stops at the first failed operation', async () => {
+	const seen: number[] = [];
+	const bridge = hostClass({
+		name: 'Bridge',
+		members: {
+			Read: {
+				get: async (_, args) => {
+					const id = args[0];
+					if (id?.vt !== 3) throw new Error('Long expected');
+					seen.push(id.v);
+					await Promise.resolve();
+					return vDbl(id.v === 2 ? 1 : 2 ** 53);
+				},
+			},
+		},
+	})({});
+	const source = `Function Measured(ByVal id As Long) As Double
+    Measured = Bridge.Read(id)
+End Function
+Function Main() As String
+    Dim d As Double
+    d = Measured(1) + Measured(2) - Measured(3)
+    Main = CStr(d)
+    On Error Resume Next
+    d = Measured(4) / 0# + Measured(5)
+    Main = Main & ":" & Err.Number
+End Function`;
+	const run = await runVba(source, 'Main', { globals: { Bridge: bridge } });
+	expect(run.result).toMatchObject({ ok: true, value: vStr('1:11') });
+	expect(seen).toEqual([1, 2, 3, 4]);
 });

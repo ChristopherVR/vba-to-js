@@ -4,7 +4,7 @@
 // platform given to `configureHelpers` (error 445 without one).
 import { MISSING_CODE } from 'vba-interpreter/runtime';
 import { isVbArray } from './array-store';
-import { lib } from './library-adapter';
+import { lib, VariantMath } from './library-adapter';
 import type { Double, Integer, Long, Single } from './types';
 import { VbErrorValue, type VbDate, type Variant } from './values';
 
@@ -18,6 +18,13 @@ export const Cos = lib<(x: V) => Double>('Cos');
 export const Exp = lib<(x: V) => Double>('Exp');
 export const Fix = lib<F1>('Fix');
 export const Int = lib<F1>('Int');
+
+/** Unlike bare intrinsics, qualified library calls receive an already rounded argument. */
+function qualified({ Abs, Int, Fix }: { Abs: F1; Int: F1; Fix: F1 }) {
+	return { Abs, Int, Fix, Math: { Abs }, Conversion: { Int, Fix } };
+}
+export const VBA = qualified({ Abs, Int, Fix });
+export const VariantVBA = qualified(VariantMath);
 export const Log = lib<(x: V) => Double>('Log');
 export const Rnd = lib<(x?: V) => Single>('Rnd');
 export const Randomize = lib<(seed?: V) => void>('Randomize');

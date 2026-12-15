@@ -95,6 +95,16 @@ export class LibraryCalls {
 		const args = written.some((a) => a.name !== null)
 			? this.args.forLibrary(site, entry.params, written, variants)
 			: this.args.written(written, variants);
+		if (target.kind === 'MemberAccess' && (name === 'Abs' || name === 'Int' || name === 'Fix')) {
+			// The qualification forces the argument to round before the library call.
+			const vba = this.x.helper(variant ? 'VariantVBA' : 'VBA');
+			const group = name === 'Abs' ? 'Math' : 'Conversion';
+			const owner = target.object;
+			const grouped =
+				owner?.kind === 'MemberAccess' ||
+				(owner?.kind === 'Name' && owner.name.name.toLowerCase() === group.toLowerCase());
+			return call(member(grouped ? member(vba, group) : vba, name), args);
+		}
 		if (variant) return call(member(this.x.helper('VariantMath'), name), args);
 		if (name === 'CDate' && invocation.typedArgument)
 			return call(this.x.helper('typedCDate'), args);

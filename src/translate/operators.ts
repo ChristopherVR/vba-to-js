@@ -28,6 +28,8 @@ export class OperatorTranslator {
 	private checked(e: BinaryExpression | UnaryExpression, result: Expr): Expr {
 		if (!(this.x.ctx.options.overflowChecks ?? this.x.proc?.jumps?.trapsErrors)) return result;
 		const type = this.x.typeOf(e);
+		if (e.kind === 'Binary' && type.kind === 'scalar' && type.name === 'Double')
+			return call(this.x.helper('finishDouble'), [result]);
 		if (type.kind !== 'scalar' || !['Byte', 'Integer', 'Long'].includes(type.name)) return result;
 		return call(this.x.helper(implicitConversion(type.name)), [result]);
 	}
@@ -82,7 +84,7 @@ export class OperatorTranslator {
 			case '/':
 				// `/` by zero is error 11 in VBA (JavaScript gives Infinity): native only for a literal.
 				return numbers && nonZeroLiteral(e.right)
-					? binary('/', l.expr, r.expr)
+					? this.checked(e, binary('/', l.expr, r.expr))
 					: this.helperCall('/', [l.expr, r.expr]);
 			case '-':
 			case '*':

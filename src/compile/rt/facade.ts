@@ -3,6 +3,10 @@
 // `runtime.test.ts` checks that.
 import {
 	ForEachCursor,
+	extendedDouble,
+	negateDouble,
+	intrinsicDouble,
+	finishDouble,
 	typeIs,
 	newCollection,
 	EMPTY,
@@ -93,6 +97,10 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		ckInt: conv.ckInt,
 		ckLng: conv.ckLng,
 		ckDbl: conv.ckDbl,
+		extendedDouble,
+		negateDouble,
+		intrinsicDouble,
+		finishDouble,
 		numStr: conv.numStr,
 		boolStr: conv.boolStr,
 		strNum: conv.strNum,

@@ -8,7 +8,13 @@ import type {
 	Expression,
 	UnaryExpression,
 } from 'vba-interpreter/lang';
-import { isVariant, scalarType, type StaticType } from 'vba-interpreter/semantic';
+import {
+	doubleExpression,
+	isVariant,
+	scalarType,
+	type DoublePlan,
+	type StaticType,
+} from 'vba-interpreter/semantic';
 import { bin, lit, not, rtCall, unary } from '../../ir/build';
 import type { BinaryOp, JsExpr } from '../../ir/nodes';
 import type { Lowering } from '../lowering';
@@ -82,9 +88,31 @@ export class OperatorLowerer {
 		// Keep VBA's intermediate precision up to the edge of a constant subtree.
 		const folded = this.L.ctx.program.doubles.fold(e);
 		if (folded !== undefined) return raw(lit(folded), 5, DOUBLE);
+		const extended = this.extended(e);
+		if (extended) return extended;
 		const a = this.L.expr(e.left);
 		const b = this.L.expr(e.right);
 		return this.fast(e, a, b) ?? this.generic(e, a, b);
+	}
+
+	/** Only operations within a connected Double expression share extended precision.
+	 * A leaf follows ordinary lowering, including any checks and asynchronous work. */
+	extended(e: Expression): Lowered | undefined {
+		const plan = doubleExpression(this.L.ctx.bound, e);
+		if (!plan) return;
+		const emit = (part: DoublePlan): JsExpr => {
+			switch (part.kind) {
+				case 'operand':
+					return this.L.raw(part.expression, 5);
+				case 'negate':
+					return rtCall('negateDouble', emit(part.operand));
+				case 'intrinsic':
+					return rtCall('intrinsicDouble', lit(part.name), emit(part.operand));
+				case 'operation':
+					return rtCall('extendedDouble', emit(part.left), lit(part.operator), emit(part.right));
+			}
+		};
+		return raw(rtCall('finishDouble', emit(plan)), 5, DOUBLE);
 	}
 
 	unary(e: UnaryExpression): Lowered {

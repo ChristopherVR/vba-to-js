@@ -105,7 +105,15 @@ export function isConstant(e: B.Node, x: ExpressionWriter): boolean {
 				helper &&
 				(helper in OPERATOR_OF_HELPER ||
 					isImplicitConversion(helper) ||
-					['dateLit', 'numericLiteral', 'vbNeg', 'vbNot'].includes(helper));
+					[
+						'dateLit',
+						'numericLiteral',
+						'vbNeg',
+						'vbNot',
+						'finishDouble',
+						'extendedDouble',
+						'negateDouble',
+					].includes(helper));
 			return !!pure && e.arguments.every((a) => isConstant(a, x));
 		}
 		default:

@@ -35,8 +35,8 @@ export interface TranslateOptions {
 	 */
 	readonly naming?: 'keep' | 'camelCase';
 	/**
-	 * Check typed Byte, Integer and Long arithmetic at each operation, including intermediate
-	 * values. Defaults to checking in error-handling code, where overflow changes control flow.
+	 * Check typed Byte, Integer and Long arithmetic at each operation and Double arithmetic
+	 * when its result rounds to Double. Defaults to checking in error-handling code.
 	 */
 	readonly overflowChecks?: boolean;
 	/** Produce a source map (default true). */

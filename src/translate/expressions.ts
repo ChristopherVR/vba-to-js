@@ -17,6 +17,7 @@ import type { LocalBinding, ModuleContext, ProcedureContext } from './context';
 import { autoInstance } from './locals';
 import { variantExpr } from './numeric-variant';
 import { OperatorTranslator } from './operators';
+import { extendedValue } from './precision';
 import { refinedType } from './typing';
 import { categoryOf, type Category } from './types';
 
@@ -128,7 +129,7 @@ export class ExpressionTranslator {
 			case 'Unary':
 				return this.ops.unary(e);
 			case 'Binary':
-				return this.ops.binary(e);
+				return extendedValue(this, e) ?? this.ops.binary(e);
 			case 'TypeOf':
 				return this.ops.typeOf(e);
 			case 'New':
@@ -141,7 +142,7 @@ export class ExpressionTranslator {
 			case 'DictionaryAccess':
 				return this.calls.member(e);
 			case 'CallOrIndex':
-				return this.calls.callOrIndex(e);
+				return extendedValue(this, e) ?? this.calls.callOrIndex(e);
 			case 'AddressOf':
 				this.ctx.bag.error(
 					'unsupported',
