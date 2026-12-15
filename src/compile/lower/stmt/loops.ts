@@ -108,14 +108,19 @@ export class LoopLowerer {
 		const source = this.L.expr(s.collection);
 		const holder = source.repr.kind === 'array' ? source.expr : this.L.coerce.toValue(source);
 		const start = exprStmt(assign(cursor, rtCall('each', holder)));
+		const close = method(cursor, 'close');
+		const cleanup = exprStmt(ctx.flat ? bin('&&', cursor, close) : close);
 		// Under On Error the cursor first holds a broken one, which a failed start leaves in place.
+		// A transfer back to the header closes the previous cursor before evaluating
+		// the group. Cursor.close is idempotent after normal completion or Exit For.
 		this.scope.sink.code(
-			ctx.flat ? [exprStmt(assign(cursor, rtCall('eachBroken'))), start] : [start],
+			ctx.flat ? [cleanup, exprStmt(assign(cursor, rtCall('eachBroken'))), start] : [start],
 		);
 		const next = method(cursor, 'next');
+		const more = ctx.isAsync ? this.L.settle(next) : rtCall('sy', next);
 		this.scope.sink.loop({
 			kind: 'For',
-			pre: () => (ctx.isAsync ? this.L.settle(next) : rtCall('sy', next)),
+			pre: () => (ctx.flat ? bin('&&', cursor, more) : more),
 			body: () => {
 				const cur = {
 					expr: prop(cursor, 'current'),
@@ -128,7 +133,7 @@ export class LoopLowerer {
 				]);
 				this.scope.body(s.body);
 			},
-			cleanup: [exprStmt(method(cursor, 'close'))],
+			cleanup: [cleanup],
 		});
 	}
 

@@ -11,7 +11,7 @@ import { STATIC_PROCEDURE, vbaIdentifier } from '../bridge/names';
 import { shortType } from './declaration-style';
 import { ProcedureContext, type ModuleContext } from './context';
 import { bodyOf, isGoSubTarget, visitOwn } from './function-shape';
-import { hasMachine, MachineWriter } from './machine';
+import { hasMachine, MachineWriter, unwrapMachineCleanup } from './machine';
 import { annotated, arraySuffix, ParameterWriter } from './params';
 import {
 	resultTypeOf,
@@ -64,6 +64,7 @@ export class ProcedureWriter {
 		);
 
 		let body = params.dropOptionalSetup(unwrapLocalCleanup(bodyOf(node), this.ctx));
+		body = unwrapMachineCleanup(body, this.ctx);
 		const nested = body.filter(
 			(s): s is B.FunctionDeclaration => s.type === 'FunctionDeclaration' && isGoSubTarget(s, body),
 		);

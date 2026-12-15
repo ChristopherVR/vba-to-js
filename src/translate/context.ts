@@ -154,7 +154,7 @@ export type LocalBinding = ConstSymbol | ParamSymbol | VariableSymbol;
 /** The procedure being translated. */
 export class ProcedureContext {
 	/** The With blocks open, innermost last: the expression `.member` refers to. */
-	readonly withs = new Map<WithStatement, string>();
+	readonly withs = new Map<WithStatement, Expr>();
 	/** Breakable constructs open, innermost last (`switch` counts, as it captures `break`). */
 	readonly breakables: (LoopFrame | 'switch')[] = [];
 	/** The name of the result variable, or null when results are returned directly. */

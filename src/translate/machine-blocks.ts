@@ -31,6 +31,7 @@ export class MachineBlocks {
 	private serial = 0;
 	private slots = 0;
 	private storage?: Expr;
+	cleanup?: Stmt;
 
 	constructor(
 		private readonly body: BodyTranslator,
@@ -103,6 +104,10 @@ export class MachineBlocks {
 				return this.loop(s);
 			case 'For':
 				return this.counter(s);
+			case 'ForEach':
+				return this.each(s);
+			case 'With':
+				return this.withBlock(s);
 			case 'Exit':
 				for (let i = this.exits.length - 1; i >= 0; i--) {
 					const loop = this.exits[i]!;
@@ -207,5 +212,56 @@ export class MachineBlocks {
 			true,
 		);
 		this.step(end);
+	}
+
+	private each(s: Extract<Statement, { kind: 'ForEach' }>) {
+		const end = this.name('endEach');
+		const fetch = this.name('fetch');
+		const slot = lit(String(this.slots++));
+		const close = () => exprStmt(call(member(this.flow, 'closeEach'), [slot]));
+		this.cleanup ??= exprStmt(call(member(this.flow, 'closeAll')));
+		// A jump back to the header releases the previous cursor before the
+		// collection expression executes. A retry in the body retains it.
+		this.step(this.name('each'), [
+			close(),
+			exprStmt(call(member(this.flow, 'openEach'), [slot, this.x.expr(s.collection)])),
+		]);
+		this.branch(
+			fetch,
+			call(member(this.flow, 'fetch'), [slot, this.x.calls.args.reference(s.element)]),
+			end,
+		);
+		this.exits.push({ kind: 'For', target: end });
+		this.list(s.body);
+		this.exits.pop();
+		this.step(this.name(s.nextCounter ? 'nextEachNamed' : 'nextEach'), this.go(fetch));
+		this.step(end, [close()]);
+	}
+
+	private withBlock(s: Extract<Statement, { kind: 'With' }>) {
+		const name = this.body.proc.fresh('subject', true);
+		this.body.ctx.imports.reserveLocal(name);
+		this.declarations.push({
+			kind: 'var',
+			keyword: 'let',
+			name,
+			type: this.body.ctx.imports.type('Variant'),
+		});
+		const record = this.x.typeOf(s.object).kind === 'udt';
+		// Records keep a storage reference. Objects keep the selected instance
+		// even if the original variable changes before Resume or End With.
+		const subject = record ? this.x.calls.args.reference(s.object) : this.x.expr(s.object);
+		this.body.proc.withs.set(s, record ? member(id(name), 'value') : id(name));
+		const begin = [exprStmt(assign(id(name), subject))];
+		const end = [exprStmt(assign(id(name), lit('undefined')))];
+		if (this.body.proc.objectSlots && !record) {
+			const slot = lit(String(s.span.start.offset));
+			const hold = this.x.helper('withSubject');
+			begin.push(exprStmt(call(hold, [slot, id(name)])));
+			end.push(exprStmt(call(hold, [slot])));
+		}
+		this.step(this.name(record ? 'withRecord' : 'with'), begin);
+		this.list(s.body);
+		this.step(this.name('endWith'), end);
 	}
 }

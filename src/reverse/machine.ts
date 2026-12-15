@@ -7,6 +7,7 @@
 // variables (`state`, `handler`, `handling`, `returns`, or `state2` and so on where a VBA name took
 // the plain one) and the trap around the switch go away.
 import type * as B from '@babel/types';
+import type { ModuleContext } from './context';
 import { isVbaKeyword } from '../bridge/vba-names';
 import { isErrCall } from './errors';
 import type { StatementWriter } from './statements';
@@ -23,6 +24,51 @@ type Role = 'state' | 'handler' | 'handling' | 'returns';
 /** Whether a statement list holds the translator's state machine. */
 export function hasMachine(body: readonly B.Statement[]): boolean {
 	return body.some((s) => isMachine(s));
+}
+
+/** A For Each cursor lives across handler jumps and is closed on every exit.
+ * Only unwrap this exact cleanup around the generated machine. */
+export function unwrapMachineCleanup(body: B.Statement[], ctx: ModuleContext): B.Statement[] {
+	const flow = new Set<string>();
+	return body.map((s) => {
+		if (s.type === 'VariableDeclaration') {
+			for (const d of s.declarations) {
+				if (
+					d.id.type === 'Identifier' &&
+					d.init?.type === 'CallExpression' &&
+					d.init.callee.type === 'Identifier' &&
+					ctx.helpers.get(d.init.callee.name) === 'machineState'
+				)
+					flow.add(d.id.name);
+			}
+		}
+		if (
+			s.type !== 'TryStatement' ||
+			s.handler ||
+			s.finalizer?.body.length !== 1 ||
+			s.block.body.length !== 1
+		)
+			return s;
+		const loop = s.block.body[0];
+		const end = s.finalizer.body[0];
+		if (
+			!loop ||
+			!isMachine(loop) ||
+			end?.type !== 'ExpressionStatement' ||
+			end.expression.type !== 'CallExpression' ||
+			end.expression.arguments.length
+		)
+			return s;
+		const method = end.expression.callee;
+		return method.type === 'MemberExpression' &&
+			!method.computed &&
+			method.object.type === 'Identifier' &&
+			flow.has(method.object.name) &&
+			method.property.type === 'Identifier' &&
+			method.property.name === 'closeAll'
+			? loop
+			: s;
+	});
 }
 
 function isMachine(s: B.Statement): s is B.LabeledStatement & { body: B.ForStatement } {
@@ -79,6 +125,8 @@ export class MachineWriter {
 	};
 
 	private readonly explicit: boolean;
+	private readonly subjects = new Set<string>();
+	private flow: string | undefined;
 	constructor(
 		private readonly st: StatementWriter,
 		body: readonly B.Statement[],
@@ -87,6 +135,22 @@ export class MachineWriter {
 		const sw = machine && machineSwitch(machine);
 		this.explicit = !!sw && sw.cases.at(-1)?.test === null;
 		if (sw?.discriminant.type === 'Identifier') this.names.state = sw.discriminant.name;
+		for (const c of sw?.cases ?? []) {
+			if (c.test?.type !== 'StringLiteral' || !/^@with(Record)?\d+$/.test(c.test.value)) continue;
+			const statements =
+				c.consequent.length === 1 && c.consequent[0]?.type === 'BlockStatement'
+					? c.consequent[0].body
+					: c.consequent;
+			for (const s of statements) {
+				if (
+					s.type === 'ExpressionStatement' &&
+					s.expression.type === 'AssignmentExpression' &&
+					s.expression.left.type === 'Identifier' &&
+					s.expression.left.name !== this.names.state
+				)
+					this.subjects.add(s.expression.left.name);
+			}
+		}
 	}
 
 	matches(s: B.Statement): boolean {
@@ -101,6 +165,7 @@ export class MachineWriter {
 			const c = d?.init?.type === 'CallExpression' && d.init.callee;
 			if (this.explicit && d?.id.type === 'Identifier') {
 				if (d.id.name === this.names.state) return this.skip(s);
+				if (!d.init && this.subjects.has(d.id.name)) return this.skip(s);
 				if (
 					c &&
 					c.type === 'MemberExpression' &&
@@ -112,7 +177,10 @@ export class MachineWriter {
 					return this.skip(s);
 				}
 			}
-			if (c && this.st.x.calls.helperName(c) === 'machineState') return this.skip(s);
+			if (c && d?.id.type === 'Identifier' && this.st.x.calls.helperName(c) === 'machineState') {
+				this.flow = d.id.name;
+				return this.skip(s);
+			}
 			if (
 				c &&
 				c.type === 'MemberExpression' &&
@@ -286,7 +354,7 @@ export class MachineWriter {
 		}
 		this.collectSynthetic(sw);
 		this.st.ctx.comments.reached(sw.loc?.start.line ?? 0);
-		const blocks = new MachineBlocks(this.st, this.names.state);
+		const blocks = new MachineBlocks(this.st, this.names.state, this.flow);
 		for (const [i, c] of sw.cases.entries()) {
 			let body =
 				c.consequent.length === 1 && c.consequent[0]?.type === 'BlockStatement'

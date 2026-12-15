@@ -156,7 +156,12 @@ export class StateMachine {
 		});
 		const tail: Stmt[] = [];
 		this.body.leading(endOffset, 0, tail);
-		return [...this.render(cases, plan.steps[0]?.name ?? 'start', plan.declarations), ...tail];
+		const body = this.render(cases, plan.steps[0]?.name ?? 'start', plan.declarations);
+		if (plan.cleanup) {
+			const i = body.findIndex((s) => s.kind === 'labeled');
+			body[i] = { kind: 'try', block: [body[i]!], finalizer: [plan.cleanup] };
+		}
+		return [...body, ...tail];
 	}
 
 	private render(cases: SwitchCase[], first: string, additional: Stmt[] = []): Stmt[] {

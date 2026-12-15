@@ -3,9 +3,9 @@
 //   statements after it (linear source order) in `try`/`catch`.
 // - `handler`: the classic `On Error GoTo Handler ... Exit Sub / Handler: ... [Resume Cleanup]`,
 //   written as `try { ... } catch (e) { ... }` (and the cleanup statements after it).
-// - `machine`: other jumps between labels of the procedure's top level, written as a labelled
-//   `for (;;) switch (state)` loop, one case per label.
-// - `broken`: a jump target inside a block; each such jump is reported and raises error 445 when it runs.
+// - `machine`: other jumps, written as a labelled `for (;;) switch (state)` loop,
+//   one case per label or per resumable operation.
+// - `broken`: an absent jump target. Report it and raise error 445 when it runs.
 import type { Span, Statement } from 'vba-interpreter/lang';
 import { forEachStatement, type BoundProcedure } from 'vba-interpreter/semantic';
 
@@ -45,7 +45,6 @@ export function shapeOf(proc: BoundProcedure): Shape {
 	let next = false;
 	let nested = false;
 	let complex = false;
-	let scoped = false;
 	let nestedDirective = false;
 	const top = new Set(body);
 	const labels = new Set<string>();
@@ -53,9 +52,10 @@ export function shapeOf(proc: BoundProcedure): Shape {
 	forEachStatement(body, (s) => {
 		if (s.kind === 'Label') labels.add(labelKey(s.label.name));
 		if (s.kind === 'OnError' && !top.has(s)) nestedDirective = true;
-		if (s.kind === 'ForEach' || s.kind === 'With') scoped = true;
 		if (
 			s.kind === 'For' ||
+			s.kind === 'ForEach' ||
+			s.kind === 'With' ||
 			s.kind === 'SelectCase' ||
 			(s.kind === 'DoLoop' && s.condition?.position === 'post')
 		)
@@ -66,52 +66,40 @@ export function shapeOf(proc: BoundProcedure): Shape {
 		if (JUMPS.has(s.kind)) jumps.push(s);
 		if (s.kind === 'OnError' && s.action === 'goto') onErrors.push(s);
 	});
-	if (
-		jumps.length === 0 &&
-		onErrors.length === 0 &&
-		!(numbered && next) &&
-		(!nestedDirective || scoped)
-	)
+	if (jumps.length === 0 && onErrors.length === 0 && !(numbered && next) && !nestedDirective)
 		return { kind: 'plain' };
 	const topIndex = new Map<string, number>();
 	body.forEach((s, i) => {
 		if (s.kind === 'Label') topIndex.set(labelKey(s.label.name), i);
 	});
 	const handler = handlerShape(body, jumps, onErrors, topIndex);
-	if (handler?.kind === 'handler' && !numbered && !(handler.next && complex && !scoped))
-		return handler;
+	if (handler?.kind === 'handler' && !numbered && !(handler.next && complex)) return handler;
 	const subroutines = subroutineShape(body, jumps, onErrors, topIndex);
-	if (subroutines && jumps.length > 0) return subroutines;
+	if (subroutines && jumps.length > 0 && !next) return subroutines;
 	// Top-level cases suffice unless a target or a return address is nested.
 	let interior = false;
 	for (const s of [...jumps, ...onErrors]) {
 		const targets = s.kind === 'OnGoTo' ? s.labels : 'label' in s && s.label ? [s.label] : [];
 		for (const t of targets) {
 			if (!topIndex.has(labelKey(t.name))) {
-				if (!scoped && labels.has(labelKey(t.name))) {
+				if (labels.has(labelKey(t.name))) {
 					interior = true;
 					continue;
 				}
 				return {
 					kind: 'broken',
-					reason: `The label ${t.name} is inside a block, so the jump to it cannot be structured`,
+					reason: `The label ${t.name} does not exist in this procedure`,
 					span: s.span,
 				};
 			}
 		}
 		if ((s.kind === 'GoSub' || (s.kind === 'OnGoTo' && s.gosub)) && !body.includes(s)) {
-			if (scoped)
-				return {
-					kind: 'broken',
-					reason: 'GoSub inside a block cannot be structured',
-					span: s.span,
-				};
 			interior = true;
 		}
 	}
 	const resume = jumps.some((j) => j.kind === 'Resume');
 	const track = next || jumps.some((j) => j.kind === 'Resume' && j.action !== 'label');
-	const blocks = interior || (!scoped && nested && (track || numbered || nestedDirective));
+	const blocks = interior || (nested && (track || numbered || nestedDirective));
 	return {
 		kind: 'machine',
 		handlers: onErrors.length > 0 || next || resume || nestedDirective,

@@ -114,6 +114,9 @@ export class StructuredSink implements FlowSink {
 /** A flat instruction list with synthetic labels for the structured statements. */
 export class FlatSink implements FlowSink {
 	readonly flat = new InstrBuilder();
+	/** An early return or an unhandled error may bypass an arbitrary number
+	 * of loop ends. Finalize each started cursor at procedure exit too. */
+	readonly finalizer: JsStmt[] = [];
 	private readonly loops: {
 		readonly kind: LoopKind;
 		readonly end: LabelName;
@@ -163,7 +166,10 @@ export class FlatSink implements FlowSink {
 		}
 		this.loops.pop();
 		this.flat.label(end);
-		if (cleanup.length > 0) this.flat.code(cleanup, -1);
+		if (cleanup.length > 0) {
+			this.flat.code(cleanup, -1);
+			this.finalizer.push(...cleanup);
+		}
 	}
 
 	exitLoop(kind: 'Do' | 'For'): void {

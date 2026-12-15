@@ -3,7 +3,7 @@
 import type * as B from '@babel/types';
 import type { StatementWriter } from './statements';
 
-type Block = 'If' | 'Select' | 'While' | 'Do' | 'For';
+type Block = 'If' | 'Select' | 'While' | 'Do' | 'For' | 'Each' | 'With';
 
 function jump(body: readonly B.Statement[], state: string): boolean {
 	const [a, b] = body;
@@ -22,11 +22,30 @@ function jump(body: readonly B.Statement[], state: string): boolean {
 }
 
 export class MachineBlocks {
-	private readonly stack: { kind: Block; value: string }[] = [];
+	private readonly stack: { kind: Block; value: string; slot?: number }[] = [];
+	private collection: { slot: number; source: string } | undefined;
 	constructor(
 		private readonly st: StatementWriter,
 		private readonly state: string,
+		private readonly flow: string | undefined,
 	) {}
+
+	private method(node: B.Node | null | undefined, name: string) {
+		const call = node?.type === 'ExpressionStatement' ? node.expression : node;
+		if (call?.type !== 'CallExpression') return;
+		const { callee, arguments: args } = call;
+		if (
+			callee.type !== 'MemberExpression' ||
+			callee.computed ||
+			callee.object.type !== 'Identifier' ||
+			callee.object.name !== this.flow ||
+			callee.property.type !== 'Identifier' ||
+			callee.property.name !== name ||
+			args[0]?.type !== 'NumericLiteral'
+		)
+			return;
+		return { slot: args[0].value, args: args.slice(1) };
+	}
 
 	private start(kind: Block, header: string, value = '') {
 		this.st.emit(header);
@@ -79,6 +98,78 @@ export class MachineBlocks {
 			branch?.type === 'UnaryExpression' && branch.operator === '!' ? branch.argument : null;
 		const edge = jump(body, this.state);
 		switch (role) {
+			case 'with':
+			case 'withRecord': {
+				if (
+					body.length !== 1 ||
+					first?.type !== 'ExpressionStatement' ||
+					first.expression.type !== 'AssignmentExpression' ||
+					first.expression.operator !== '=' ||
+					first.expression.left.type !== 'Identifier'
+				)
+					return bad();
+				const name = first.expression.left.name;
+				this.start('With', 'With ' + x.text(first.expression.right), name);
+				this.st.proc.withs.push(role === 'withRecord' ? name + '.value' : name);
+				return true;
+			}
+			case 'endWith':
+				if (
+					top?.kind !== 'With' ||
+					body.length !== 1 ||
+					first?.type !== 'ExpressionStatement' ||
+					first.expression.type !== 'AssignmentExpression' ||
+					first.expression.operator !== '=' ||
+					first.expression.left.type !== 'Identifier' ||
+					first.expression.left.name !== top.value ||
+					first.expression.right.type !== 'Identifier' ||
+					first.expression.right.name !== 'undefined'
+				)
+					return bad();
+				this.st.proc.withs.pop();
+				return this.close('End With');
+			case 'each': {
+				const close = this.method(first, 'closeEach');
+				const open = this.method(body[1], 'openEach');
+				if (
+					body.length !== 2 ||
+					!open ||
+					open.args.length !== 1 ||
+					close?.slot !== open.slot ||
+					close.args.length
+				)
+					return bad();
+				this.collection = { slot: open.slot, source: x.text(open.args[0]!) };
+				return true;
+			}
+			case 'fetch': {
+				const fetch = this.method(test, 'fetch');
+				if (!fetch || fetch.args.length !== 1 || fetch.slot !== this.collection?.slot) return bad();
+				const element = x.text(fetch.args[0]!);
+				this.start('Each', 'For Each ' + element + ' In ' + this.collection.source, element);
+				this.stack.at(-1)!.slot = fetch.slot;
+				this.collection = undefined;
+				return true;
+			}
+			case 'nextEach':
+			case 'nextEachNamed':
+				if (!edge || top?.kind !== 'Each') return bad();
+				this.st.w.dedent();
+				this.st.emit(role === 'nextEachNamed' ? 'Next ' + top.value : 'Next');
+				return true;
+			case 'endEach': {
+				const close = this.method(first, 'closeEach');
+				if (
+					top?.kind !== 'Each' ||
+					body.length !== 1 ||
+					!close ||
+					close.slot !== top.slot ||
+					close.args.length
+				)
+					return bad();
+				this.stack.pop();
+				return true;
+			}
 			case 'if':
 				return test ? this.start('If', 'If ' + x.text(test) + ' Then') : bad();
 			case 'elseIf':

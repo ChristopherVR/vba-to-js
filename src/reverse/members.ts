@@ -30,6 +30,15 @@ export class MemberWriter {
 				? this.ctx.interfaceMember(e.property.name, e.object.type === 'ThisExpression')
 				: this.x.text(e.property);
 		const o = e.object;
+		if (
+			o.type === 'MemberExpression' &&
+			!o.computed &&
+			o.object.type === 'Identifier' &&
+			o.property.type === 'Identifier' &&
+			o.property.name === 'value' &&
+			this.proc.withs.at(-1) === o.object.name + '.value'
+		)
+			return atom(`.${vbaMember(prop)}`);
 		if (o.type === 'Identifier') {
 			const v = this.proc.lookup(o.name);
 			if (!v && lower(o.name) === 'debug' && ['print', 'assert'].includes(lower(prop)))

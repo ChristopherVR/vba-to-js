@@ -241,11 +241,11 @@ export class ControlTranslator {
 			// A record is reached through its variable in VBA, so the alias follows reassignment.
 			(this.x.typeOf(s.object).kind === 'udt' || isStable(s.object, s.body, this.body));
 		if (simple) {
-			this.body.proc.withs.set(s, subject.name);
+			this.body.proc.withs.set(s, subject);
 			return this.body.list(s.body, s.span.end.offset, s.span.start.line);
 		}
 		const name = this.body.proc.fresh(withName(s.object));
-		this.body.proc.withs.set(s, name);
+		this.body.proc.withs.set(s, id(name));
 		const inner = this.body.list(s.body, s.span.end.offset, s.span.start.line);
 		if (this.body.proc.objectSlots) {
 			const slot = lit(String(s.span.start.offset));

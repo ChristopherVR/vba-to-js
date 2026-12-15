@@ -1,11 +1,13 @@
 // Loop bounds and selectors belong to the procedure invocation. A transfer to
 // an error handler can interrupt one loop and run another before resuming it.
 import {
+	ForEachCursor,
 	VT,
 	VbaRuntimeError,
 	add,
 	cmp,
 	letAs,
+	notSupported,
 	scalar,
 	toDbl,
 	vInt,
@@ -13,6 +15,7 @@ import {
 } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
 import { session } from './session';
+import { each } from './statements';
 import type { Ref } from './types';
 import { fromStored, fromVariant, toValue, type Variant } from './values';
 
@@ -37,6 +40,49 @@ function store(loop: Counter, value: Value): boolean {
 class MachineState {
 	readonly selected: Variant[] = [];
 	private readonly counters = new Map<number, Counter>();
+	private readonly cursors = new Map<number, ForEachCursor | Iterator<Variant>>();
+
+	/** Array cursors own the runtime's ReDim lock. Project enumerators use
+	 * the same lookup as structured For Each loops, including _NewEnum. */
+	openEach(slot: number, collection: Variant): void {
+		try {
+			const value = toValue(collection);
+			const cursor =
+				value.vt === VT.Object && value.v
+					? each(collection)[Symbol.iterator]()
+					: new ForEachCursor(value);
+			this.cursors.set(slot, cursor);
+		} catch (error) {
+			this.cursors.set(slot, ForEachCursor.broken());
+			throw error;
+		}
+	}
+
+	fetch(slot: number, target: Ref<Variant>): boolean {
+		const cursor = this.cursors.get(slot);
+		if (!cursor) return false;
+		if (cursor instanceof ForEachCursor) {
+			const more = cursor.next();
+			if (more instanceof Promise) return notSupported('Asynchronous For Each');
+			if (more && !cursor.broken) target.value = fromVariant(cursor.current);
+			return more;
+		}
+		const result = cursor.next();
+		if (result.done) return false;
+		target.value = result.value;
+		return true;
+	}
+
+	closeEach(slot: number): void {
+		const cursor = this.cursors.get(slot);
+		this.cursors.delete(slot);
+		if (cursor instanceof ForEachCursor) cursor.close();
+		else cursor?.return?.();
+	}
+
+	closeAll(): void {
+		for (const slot of this.cursors.keys()) this.closeEach(slot);
+	}
 
 	begin(
 		slot: number,

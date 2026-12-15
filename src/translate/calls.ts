@@ -175,8 +175,7 @@ export class CallTranslator {
 			return this.x.expr(e.object);
 		}
 		const block = this.ctx.bound.withBlock(e);
-		const name = block ? this.x.proc?.withs.get(block.statement) : undefined;
-		return name ? id(name) : null;
+		return block ? (this.x.proc?.withs.get(block.statement) ?? null) : null;
 	}
 
 	/** `target(args)`: a call, an array element or a default member. */

@@ -56,7 +56,6 @@ export class ProcedureTranslator {
 				: null;
 		const returns = bp.kind === 'Function' || bp.kind === 'PropertyGet';
 		const resultType = bp.result?.type ?? bp.returnType;
-		const defaultValue = resultType && bp.result ? initialValue(this.x, bp.result) : undefined;
 		if (returns && !this.proc.direct) {
 			this.proc.resultName = this.proc.fresh('result');
 			this.proc.returnValue = () => {
@@ -64,7 +63,9 @@ export class ProcedureTranslator {
 				return exportedVariant(bp) ? call(this.x.helper('variantResult'), [value]) : value;
 			};
 		} else if (returns) {
-			this.proc.returnValue = () => defaultValue;
+			// Request the initializer's helper imports only on a real fallthrough
+			// or Exit Function. A direct object return never mentions Nothing.
+			this.proc.returnValue = () => (bp.result ? initialValue(this.x, bp.result) : undefined);
 		}
 		if (shape.kind !== 'plain') for (const l of bp.locals) this.proc.hoisted.add(l);
 		if (this.proc.objectSlots && this.proc.resultName)
@@ -109,8 +110,9 @@ export class ProcedureTranslator {
 		const start = out.length;
 		out.push(...main);
 		if (this.proc.resultName) out.push({ kind: 'return', value: this.proc.returnValue() });
-		else if (this.proc.direct && !alwaysReturns(out) && defaultValue) {
-			out.push({ kind: 'return', value: defaultValue });
+		else if (this.proc.direct && !alwaysReturns(out)) {
+			const value = this.proc.returnValue();
+			if (value) out.push({ kind: 'return', value });
 		}
 		dropTrailingReturn(out);
 		out.push(...this.proc.trailer);

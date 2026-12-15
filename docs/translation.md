@@ -288,8 +288,12 @@ The numeric Variant and object lifetime limitations below also apply to dictiona
   just the failed statement, keeping the saved selector, counter bounds and step.
   `Resume Next` after a failed selector skips the selection, while a failed Case
   test enters that clause. Jumps across these blocks and nested `GoSub` calls
-  retain their destinations and return addresses. Procedures with `For Each` or
-  `With` still track top-level statements and can reject jumps into blocks.
+  retain their destinations and return addresses.
+- In a resumable switch loop, `For Each` keeps its current position through
+  handler jumps and locks a managed array until the cursor closes. Re-entering
+  the header, leaving via `Exit For` or returning from the procedure releases it.
+  A `With` block keeps its original object or a reference to the record's storage,
+  so resuming in the body does not repeat the subject expression.
 
 ## Working with files
 
