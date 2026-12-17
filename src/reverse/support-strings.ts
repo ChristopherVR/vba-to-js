@@ -160,22 +160,30 @@ Public Function StrSubstring(ByVal s As String, Optional ByVal startAt As Varian
 	End If
 End Function`,
 	),
-	StrPadStart: P(
-		[],
-		`' A string padded at the start to a length (s.padStart(n, fill)).
-Public Function StrPadStart(ByVal s As String, ByVal n As Long, Optional ByVal fill As String = " ") As String
-	StrPadStart = s
-	If Len(s) >= n Or Len(fill) = 0 Then Exit Function
-	StrPadStart = Left$(Replace(Space$(n), " ", fill), n - Len(s)) & s
-End Function`,
-	),
-	StrPadEnd: P(
-		[],
-		`' A string padded at the end to a length (s.padEnd(n, fill)).
-Public Function StrPadEnd(ByVal s As String, ByVal n As Long, Optional ByVal fill As String = " ") As String
-	StrPadEnd = s
-	If Len(s) >= n Or Len(fill) = 0 Then Exit Function
-	StrPadEnd = s & Left$(Replace(Space$(n), " ", fill), n - Len(s))
+	StrPad: P(
+		['StrRepeat', 'ToText'],
+		`' Pad with just the required whole repetitions and UTF-16 prefix.
+Public Function StrPad(ByVal s As String, ByVal atStart As Boolean, Optional ByVal target As Variant, Optional ByVal fill As Variant) As String
+	Dim length As Double, needed As Long, width As Long, filler As String, pad As String
+	StrPad = s
+	If IsMissing(target) Or IsEmpty(target) Or IsNull(target) Or IsObject(target) Then Exit Function
+	If VarType(target) = vbBoolean Then
+		If target Then length = 1
+	ElseIf IsNumeric(target) Then
+		length = Fix(CDbl(target))
+	End If
+	If length <= Len(s) Then Exit Function
+	If IsMissing(fill) Or IsEmpty(fill) Then
+		filler = " "
+	Else
+		filler = ToText(fill)
+	End If
+	width = Len(filler)
+	If width = 0 Then Exit Function
+	If length > 2147483647# Then Err.Raise 6
+	needed = CLng(length) - Len(s)
+	pad = StrRepeat(filler, needed \\ width) & Left$(filler, needed Mod width)
+	If atStart Then StrPad = pad & s Else StrPad = s & pad
 End Function`,
 	),
 	StrStartsWith: P(

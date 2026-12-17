@@ -153,8 +153,10 @@ export class StringMethods {
 				return atom(`${this.support.call('StrRepeat')}(${str}${has(0) ? `, ${a(0)}` : ''})`);
 			case 'padStart':
 			case 'padEnd': {
-				const proc = name === 'padStart' ? 'StrPadStart' : 'StrPadEnd';
-				return atom(`${this.support.call(proc)}(${[str, ...args.map((_, i) => a(i))].join(', ')})`);
+				const head = [str, name === 'padStart' ? 'True' : 'False'];
+				return atom(
+					`${this.support.call('StrPad')}(${[...head, ...args.map((_, i) => a(i))].join(', ')})`,
+				);
 			}
 			case 'concat':
 				return args.reduce<Out>((acc, x) => binaryOut('&', acc, this.x.write(x)), s);

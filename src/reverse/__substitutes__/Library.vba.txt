@@ -16,7 +16,7 @@ Public Sub main()
     Debug.Print CStr(TsSupport.StrIndexOf(t, "o")) & " " & CStr(TsSupport.StrLastIndexOf(t, "o")) & " " & TsSupport.ToText(TsSupport.StrIndexOf(t, "World") >= 0) & " " & TsSupport.ToText(TsSupport.StrStartsWith(t, "Hell")) & " " & TsSupport.ToText(TsSupport.StrEndsWith(t, "!"))
     Debug.Print TsSupport.StrSlice(t, 0, 5) & " " & TsSupport.StrSlice(t, -5) & " " & TsSupport.StrSubstring(t, 7) & " " & TsSupport.StrCharAt(t, 1) & " " & Mid$(t, 5, 1)
     Debug.Print Replace(t, "World", "There", 1, 1) & " " & Join(Split(t, ", "), "|") & " " & TsSupport.StrRepeat("ab", 3)
-    Debug.Print TsSupport.StrPadStart("7", 3, "0") & " " & (TsSupport.StrPadEnd("x", 3, "-") & "|") & " " & CStr(AscW(Mid$(t, 1, 1))) & " " & ChrW(65)
+    Debug.Print TsSupport.StrPad("7", True, 3, "0") & " " & (TsSupport.StrPad("x", False, 3, "-") & "|") & " " & CStr(AscW(Mid$(t, 1, 1))) & " " & ChrW(65)
 
     Dim xs
     xs = Array(3, 1, 2)
@@ -411,18 +411,28 @@ Public Function StrSubstring(ByVal s As String, Optional ByVal startAt As Varian
     End If
 End Function
 
-' A string padded at the start to a length (s.padStart(n, fill)).
-Public Function StrPadStart(ByVal s As String, ByVal n As Long, Optional ByVal fill As String = " ") As String
-    StrPadStart = s
-    If Len(s) >= n Or Len(fill) = 0 Then Exit Function
-    StrPadStart = Left$(Replace(Space$(n), " ", fill), n - Len(s)) & s
-End Function
-
-' A string padded at the end to a length (s.padEnd(n, fill)).
-Public Function StrPadEnd(ByVal s As String, ByVal n As Long, Optional ByVal fill As String = " ") As String
-    StrPadEnd = s
-    If Len(s) >= n Or Len(fill) = 0 Then Exit Function
-    StrPadEnd = s & Left$(Replace(Space$(n), " ", fill), n - Len(s))
+' Pad with just the required whole repetitions and UTF-16 prefix.
+Public Function StrPad(ByVal s As String, ByVal atStart As Boolean, Optional ByVal target As Variant, Optional ByVal fill As Variant) As String
+    Dim length As Double, needed As Long, width As Long, filler As String, pad As String
+    StrPad = s
+    If IsMissing(target) Or IsEmpty(target) Or IsNull(target) Or IsObject(target) Then Exit Function
+    If VarType(target) = vbBoolean Then
+        If target Then length = 1
+    ElseIf IsNumeric(target) Then
+        length = Fix(CDbl(target))
+    End If
+    If length <= Len(s) Then Exit Function
+    If IsMissing(fill) Or IsEmpty(fill) Then
+        filler = " "
+    Else
+        filler = ToText(fill)
+    End If
+    width = Len(filler)
+    If width = 0 Then Exit Function
+    If length > 2147483647# Then Err.Raise 6
+    needed = CLng(length) - Len(s)
+    pad = StrRepeat(filler, needed \ width) & Left$(filler, needed Mod width)
+    If atStart Then StrPad = pad & s Else StrPad = s & pad
 End Function
 
 ' Whether a string starts with another at a zero-based, clamped position.
