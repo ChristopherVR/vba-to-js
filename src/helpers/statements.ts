@@ -49,6 +49,21 @@ export const MidSet = midSetter(midAssign);
 /** `MidB(target, start[, length]) = value`: uses one-based byte offsets. */
 export const MidBSet = midSetter(midBAssign);
 
+/** Resolve and check the array slot before evaluating the remaining Mid arguments. */
+export function refMidItem(array: Variant[], ...indices: number[]): Ref<Variant> {
+	arrayStore(array)?.offset(indices);
+	return elementRef(array, indices);
+}
+
+const midRefSetter =
+	(replace: typeof MidSet) =>
+	(target: Ref<Variant>, start: Variant, length: Variant, value: Variant): void => {
+		target.value = replace(target.value, start, length, value);
+	};
+
+export const MidSetRef = midRefSetter(MidSet);
+export const MidBSetRef = midRefSetter(MidBSet);
+
 /** `LSet target = value`: the value left-aligned in the target's length (cut or space-padded). */
 export function LSet(target: string, value: Variant): string {
 	return fromValue(alignString(toValue(target), toValue(value), 'left', session())) as string;

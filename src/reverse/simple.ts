@@ -121,6 +121,17 @@ export class SimpleWriter {
 				];
 			case 'Erase':
 				return [`Erase ${this.x.calls.args(args)}`];
+			case 'MidSetRef':
+			case 'MidBSetRef': {
+				const [target, start, length, value] = args;
+				if (!target || !start || !length || !value) return null;
+				const name = helper === 'MidBSetRef' ? 'MidB' : 'Mid';
+				const positions =
+					length.type === 'Identifier' && length.name === 'undefined' ? [start] : [start, length];
+				return [
+					`${name}(${this.x.text(target)}, ${this.x.calls.args(positions)}) = ${this.x.text(value)}`,
+				];
+			}
 			case 'notTranslated':
 				return [args[0]?.type === 'StringLiteral' ? args[0].value : "' (not translated)"];
 			case 'vbCall':

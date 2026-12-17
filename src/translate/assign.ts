@@ -384,21 +384,27 @@ export class AssignTranslator {
 
 	/** `Mid(s, i, n) = x`, `LSet s = x`, `RSet s = x`: `s = MidSet(s, i, n, x)`. */
 	stringStatement(s: MidAssignmentStatement | LSetStatement): Stmt[] {
-		const target = this.x.expr(s.target);
 		if (s.kind === 'MidAssignment') {
 			const args = [
-				target,
 				this.x.expr(s.start),
 				s.length ? this.x.expr(s.length) : id('undefined'),
 				this.x.expr(s.value),
 			];
-			return [
-				stmt(
-					assign(target, call(this.x.helper(s.function === 'MidB' ? 'MidBSet' : 'MidSet'), args)),
-					s,
-				),
-			];
+			const place = s.target;
+			const name = s.function === 'MidB' ? 'MidBSet' : 'MidSet';
+			if (
+				place.kind === 'CallOrIndex' &&
+				this.ctx.bound.invocation(place)?.kind === 'index' &&
+				this.x.typeOf(place.target).kind === 'array'
+			) {
+				const indices = place.args.map((a) => (a.value ? this.x.long(a.value) : id('undefined')));
+				const target = call(this.x.helper('refMidItem'), [this.x.expr(place.target), ...indices]);
+				return [stmt(call(this.x.helper(`${name}Ref`), [target, ...args]), s)];
+			}
+			const target = this.x.expr(place);
+			return [stmt(assign(target, call(this.x.helper(name), [target, ...args])), s)];
 		}
+		const target = this.x.expr(s.target);
 		const type = this.x.typeOf(s.target);
 		if (type.kind === 'udt') {
 			if (

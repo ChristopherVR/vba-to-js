@@ -307,6 +307,7 @@ export class CallWriter {
 			case 'vbIndex':
 			case 'refIndex':
 			case 'refItem':
+			case 'refMidItem':
 				return this.indexed(args);
 			case 'refProp':
 				return atom(`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`);
