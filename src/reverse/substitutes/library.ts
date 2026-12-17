@@ -41,6 +41,7 @@ const STRING_ONLY = new Set([
 	'replace',
 	'replaceAll',
 	'substring',
+	'substr',
 	'localeCompare',
 ]);
 

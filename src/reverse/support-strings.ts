@@ -83,6 +83,17 @@ Public Function StrSlice(ByVal s As String, Optional ByVal startAt As Variant, O
 	If b > a Then StrSlice = Mid$(s, a + 1, b - a)
 End Function`,
 	),
+	StrSubstr: P(
+		['Position'],
+		`' A negative start counts from the end, but the length cannot be negative.
+Public Function StrSubstr(ByVal s As String, Optional ByVal startAt As Variant, Optional ByVal length As Variant) As String
+	Dim a As Long, remaining As Long, take As Long
+	a = Position(startAt, Len(s), 0)
+	remaining = Len(s) - a
+	take = Position(length, remaining, remaining, False)
+	If take > 0 Then StrSubstr = Mid$(s, a + 1, take)
+End Function`,
+	),
 	StrSubstring: P(
 		['Position'],
 		`' Part of a string (s.substring(start, end)): clamp both positions and swap reversed bounds.

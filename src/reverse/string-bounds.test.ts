@@ -13,6 +13,8 @@ const bounds: readonly [number, number?][] = [
 	[-0.9, 2],
 	[1, -0.9],
 	[-2.9, -1],
+	[-2.9, 1.9],
+	[2, -2],
 	[-10, 2],
 	[1, 1e30],
 	[-1e30, 2],
@@ -20,7 +22,7 @@ const bounds: readonly [number, number?][] = [
 	[2, 4],
 ];
 
-for (const method of ['substring', 'slice'] as const) {
+for (const method of ['substring', 'slice', 'substr'] as const) {
 	it(`preserves finite UTF-16 ${method} bounds without rounding or overflowing`, async () => {
 		const value = 'a😀bc';
 		const source = `export function Main(): void {
@@ -56,6 +58,31 @@ export function Main(): void {
 	expect(reversed.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
 	expect(await runVba(reversed.modules, 'Order.Main')).toEqual({
 		lines: ['bc', '123'],
+		error: null,
+	});
+});
+
+it('evaluates substr operands once in order and handles a dynamic receiver', async () => {
+	const source = `let calls = 0;
+function text(): string {
+	calls = calls * 10 + 1;
+	return 'abcd';
+}
+function bound(id: number, n: number): number {
+	calls = calls * 10 + id;
+	return n;
+}
+function tail(value: any): string { return value.substr(-2); }
+export function Main(): void {
+	console.log(text().substr(bound(2, -3.9), bound(3, 1.9)));
+	console.log(calls);
+	console.log(tail('abcd'));
+	console.log('abc'.substr());
+}`;
+	const reversed = reverseModules([{ fileName: 'Length.ts', source }]);
+	expect(reversed.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+	expect(await runVba(reversed.modules, 'Length.Main')).toEqual({
+		lines: ['b', '123', 'cd', 'abc'],
 		error: null,
 	});
 });

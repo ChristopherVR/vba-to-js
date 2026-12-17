@@ -115,7 +115,7 @@ export class StringMethods {
 				);
 			case 'substr':
 				return atom(
-					`Mid$(${str}, ${this.plusOne(args[0] as B.Expression)}${has(1) ? `, ${a(1)}` : ''})`,
+					`${this.support.call('StrSubstr')}(${[str, ...args.map((_, i) => a(i))].join(', ')})`,
 				);
 			case 'at':
 			case 'charAt':
