@@ -23,12 +23,12 @@ export class Selection {
 		if (this.switchable(s, subject)) return this.asSwitch(s, subject);
 		const pre: Stmt[] = [];
 		let value = subject;
-		// A range needs the saved selector even for a variable: its bounds can call
-		// code, and the reverse translator needs this shape to recover Case alternatives.
-		const hasRange = s.cases.some((clause) =>
-			clause.tests.some((test) => test.kind === 'CaseRange'),
+		// A Case expression can mutate even a plain variable used as the selector.
+		// Keep its original value for all alternatives and subsequent clauses.
+		const hasDynamicTest = s.cases.some((clause) =>
+			clause.tests.some((test) => test.kind === 'CaseRange' || !this.isConstant(test.value)),
 		);
-		if (hasRange || !isPlain(s.subject)) {
+		if (hasDynamicTest || !isPlain(s.subject)) {
 			const name = this.body.proc.fresh('selected');
 			pre.push({ kind: 'var', keyword: 'const', name, init: subject.expr, at: at(s.subject.span) });
 			value = { ...subject, expr: id(name) };
