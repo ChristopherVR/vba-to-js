@@ -8,9 +8,12 @@ import {
 	array,
 	assign,
 	bin,
+	block,
+	constStmt,
 	continueStmt,
 	exprStmt,
 	ifStmt,
+	internal,
 	letStmt,
 	lit,
 	method,
@@ -147,10 +150,12 @@ export class ControlFlowLowerer {
 	}
 
 	private onGoTo(ins: Extract<Instr, { k: 'ongoto' }>, i: number): JsStmt[] {
-		const out: JsStmt[] = [this.at(i)];
+		// Each selector is evaluated and Let-coerced to Integer once, even on fallthrough.
+		const selector = internal('$branch');
+		const body: JsStmt[] = [constStmt(selector, ins.selector)];
 		// VBA: 0 or more than the list falls through; negative or above 255 is error 5.
-		out.push(
-			ifStmt(bin('||', bin('<', ins.selector, lit(0)), bin('>', ins.selector, lit(255))), [
+		body.push(
+			ifStmt(bin('||', bin('<', selector, lit(0)), bin('>', selector, lit(255))), [
 				exprStmt(rtCall('raise', lit(5))),
 			]),
 		);
@@ -158,9 +163,9 @@ export class ControlFlowLowerer {
 			const jump = ins.gosub
 				? [exprStmt(method(GOSUB, 'push', lit(i + 1))), ...this.goto(lit(this.pc(t)))]
 				: this.goto(lit(this.pc(t)));
-			out.push(ifStmt(bin('===', ins.selector, lit(n + 1)), jump));
+			body.push(ifStmt(bin('===', selector, lit(n + 1)), jump));
 		});
-		return out;
+		return [this.at(i), block(body)];
 	}
 
 	private onError(ins: Extract<Instr, { k: 'onerror' }>, i: number): JsStmt[] {

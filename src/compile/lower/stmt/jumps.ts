@@ -46,7 +46,7 @@ export class JumpLowerer {
 	onGoTo(s: OnGoToStatement): void {
 		this.flat(s).push({
 			k: 'ongoto',
-			selector: this.scope.L.raw(s.selector, 3),
+			selector: this.scope.L.raw(s.selector, 2),
 			targets: s.labels.map(labelName),
 			gosub: s.gosub,
 			line: -1,

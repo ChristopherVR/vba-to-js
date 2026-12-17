@@ -16,6 +16,8 @@ import {
 	noMember,
 	notSupported,
 	placeArgs,
+	scalar,
+	toInt,
 } from 'vba-interpreter/runtime';
 import { DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, DISPATCH_PREFIX, NEW_ENUM } from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
@@ -312,7 +314,7 @@ export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable
 
 /** Round the selector once, then validate the range for computed jumps. */
 export function onBranch(value: Variant): number {
-	const index = CLng(value);
+	const index = toInt(scalar(toValue(value)), session());
 	if (index < 0 || index > 255) throw new VbaRuntimeError(5);
 	return index;
 }
