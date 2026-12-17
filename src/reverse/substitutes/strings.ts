@@ -1,7 +1,7 @@
 // String methods as VBA's string functions. TypeScript counts from 0 and VBA from 1, so an index
 // gains 1 on the way in and loses it on the way out
 // (`s.indexOf(t)` is `InStr(1, s, t, vbBinaryCompare) - 1`). Comparisons are binary (case
-// sensitive), as in TypeScript. `trim` removes spaces only (TypeScript: any white space).
+// sensitive), as in TypeScript.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, binaryOut, PREC, stringOut, wrap, type Out } from '../syntax';
@@ -81,11 +81,11 @@ export class StringMethods {
 			case 'toLocaleLowerCase':
 				return atom(`LCase$(${str})`);
 			case 'trim':
-				return atom(`Trim$(${str})`);
 			case 'trimStart':
-				return atom(`LTrim$(${str})`);
 			case 'trimEnd':
-				return atom(`RTrim$(${str})`);
+				return atom(
+					`${this.support.call('StrTrim')}(${str}, ${name === 'trimEnd' ? 'False' : 'True'}, ${name === 'trimStart' ? 'False' : 'True'})`,
+				);
 			case 'includes':
 				return {
 					text: `${this.indexOf(str, a(0), has(1) ? a(1) : undefined)} >= 0`,

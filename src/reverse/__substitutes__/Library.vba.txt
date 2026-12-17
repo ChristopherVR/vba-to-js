@@ -11,7 +11,7 @@ Attribute VB_Name = "Library"
 Public Sub main()
     Const s = "  Hello, World  "
     Dim t As String
-    t = Trim$(s)
+    t = TsSupport.StrTrim(s, True, True)
     Debug.Print UCase$(t) & " " & LCase$(t) & " " & CStr(Len(t))
     Debug.Print CStr(TsSupport.StrIndexOf(t, "o")) & " " & CStr(TsSupport.StrLastIndexOf(t, "o")) & " " & TsSupport.ToText(TsSupport.StrIndexOf(t, "World") >= 0) & " " & TsSupport.ToText(TsSupport.StrStartsWith(t, "Hell")) & " " & TsSupport.ToText(TsSupport.StrEndsWith(t, "!"))
     Debug.Print TsSupport.StrSlice(t, 0, 5) & " " & TsSupport.StrSlice(t, -5) & " " & TsSupport.StrSubstring(t, 7) & " " & TsSupport.StrCharAt(t, 1) & " " & Mid$(t, 5, 1)
@@ -336,6 +336,33 @@ Public Function MinOf(ParamArray values() As Variant) As Variant
             MinOf = v: started = True
         End If
     Next
+End Function
+
+' Match ECMAScript WhiteSpace and LineTerminator, not VBA's space-only Trim.
+Public Function StrTrim(ByVal s As String, ByVal fromStart As Boolean, ByVal fromEnd As Boolean) As String
+    Dim first As Long, last As Long
+    first = 1
+    last = Len(s)
+    If fromStart Then
+        Do While first <= last
+            If Not IsTrimCodeUnit(Mid$(s, first, 1)) Then Exit Do
+            first = first + 1
+        Loop
+    End If
+    If fromEnd Then
+        Do While last >= first
+            If Not IsTrimCodeUnit(Mid$(s, last, 1)) Then Exit Do
+            last = last - 1
+        Loop
+    End If
+    If first <= last Then StrTrim = Mid$(s, first, last - first + 1)
+End Function
+
+Public Function IsTrimCodeUnit(ByVal unit As String) As Boolean
+    Select Case CLng(AscW(unit)) And 65535
+        Case 9 To 13, 32, 160, 5760, 8192 To 8202, 8232, 8233, 8239, 8287, 12288, 65279
+            IsTrimCodeUnit = True
+    End Select
 End Function
 
 ' One UTF-16 code unit at a position (s.charAt(i)); an empty String when out of range.

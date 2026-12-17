@@ -4,6 +4,37 @@
 import { P, type SupportProcedure } from './support-procedure';
 
 export const STRING_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
+	StrTrim: P(
+		['IsTrimCodeUnit'],
+		`' Match ECMAScript WhiteSpace and LineTerminator, not VBA's space-only Trim.
+Public Function StrTrim(ByVal s As String, ByVal fromStart As Boolean, ByVal fromEnd As Boolean) As String
+	Dim first As Long, last As Long
+	first = 1
+	last = Len(s)
+	If fromStart Then
+		Do While first <= last
+			If Not IsTrimCodeUnit(Mid$(s, first, 1)) Then Exit Do
+			first = first + 1
+		Loop
+	End If
+	If fromEnd Then
+		Do While last >= first
+			If Not IsTrimCodeUnit(Mid$(s, last, 1)) Then Exit Do
+			last = last - 1
+		Loop
+	End If
+	If first <= last Then StrTrim = Mid$(s, first, last - first + 1)
+End Function`,
+	),
+	IsTrimCodeUnit: P(
+		[],
+		`Public Function IsTrimCodeUnit(ByVal unit As String) As Boolean
+	Select Case CLng(AscW(unit)) And 65535
+		Case 9 To 13, 32, 160, 5760, 8192 To 8202, 8232, 8233, 8239, 8287, 12288, 65279
+			IsTrimCodeUnit = True
+	End Select
+End Function`,
+	),
 	StrAt: P(
 		['ElementIndex'],
 		`' One UTF-16 code unit at a position (s.at(i)); Empty when out of range.
