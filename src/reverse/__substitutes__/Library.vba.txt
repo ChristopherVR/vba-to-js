@@ -15,7 +15,7 @@ Public Sub main()
     Debug.Print UCase$(t) & " " & LCase$(t) & " " & CStr(Len(t))
     Debug.Print CStr(TsSupport.StrIndexOf(t, "o")) & " " & CStr(TsSupport.StrLastIndexOf(t, "o")) & " " & TsSupport.ToText(TsSupport.StrIndexOf(t, "World") >= 0) & " " & TsSupport.ToText(TsSupport.StrStartsWith(t, "Hell")) & " " & TsSupport.ToText(TsSupport.StrEndsWith(t, "!"))
     Debug.Print TsSupport.StrSlice(t, 0, 5) & " " & TsSupport.StrSlice(t, -5) & " " & TsSupport.StrSubstring(t, 7) & " " & TsSupport.StrCharAt(t, 1) & " " & Mid$(t, 5, 1)
-    Debug.Print Replace(t, "World", "There", 1, 1) & " " & Join(Split(t, ", "), "|") & " " & Replace(Space$(3), " ", "ab")
+    Debug.Print Replace(t, "World", "There", 1, 1) & " " & Join(Split(t, ", "), "|") & " " & TsSupport.StrRepeat("ab", 3)
     Debug.Print TsSupport.StrPadStart("7", 3, "0") & " " & (TsSupport.StrPadEnd("x", 3, "-") & "|") & " " & CStr(AscW(Mid$(t, 1, 1))) & " " & ChrW(65)
 
     Dim xs
@@ -336,6 +336,24 @@ Public Function MinOf(ParamArray values() As Variant) As Variant
             MinOf = v: started = True
         End If
     Next
+End Function
+
+' Truncate the count before choosing the result, including for an empty string.
+Public Function StrRepeat(ByVal s As String, Optional ByVal repetitions As Variant) As String
+    Dim count As Double
+    If IsMissing(repetitions) Or IsEmpty(repetitions) Or IsNull(repetitions) Then Exit Function
+    If IsObject(repetitions) Then
+        If repetitions Is Nothing Then Exit Function
+    End If
+    If VarType(repetitions) = vbBoolean Then
+        If repetitions Then count = 1
+    Else
+        count = Fix(CDbl(repetitions))
+    End If
+    If count < 0 Then Err.Raise 5
+    If count = 0 Or Len(s) = 0 Then Exit Function
+    If count > Fix(2147483647# / Len(s)) Then Err.Raise 6
+    StrRepeat = Replace(Space$(CLng(count)), " ", s, 1, -1, vbBinaryCompare)
 End Function
 
 ' Match ECMAScript WhiteSpace and LineTerminator, not VBA's space-only Trim.

@@ -4,6 +4,26 @@
 import { P, type SupportProcedure } from './support-procedure';
 
 export const STRING_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
+	StrRepeat: P(
+		[],
+		`' Truncate the count before choosing the result, including for an empty string.
+Public Function StrRepeat(ByVal s As String, Optional ByVal repetitions As Variant) As String
+	Dim count As Double
+	If IsMissing(repetitions) Or IsEmpty(repetitions) Or IsNull(repetitions) Then Exit Function
+	If IsObject(repetitions) Then
+		If repetitions Is Nothing Then Exit Function
+	End If
+	If VarType(repetitions) = vbBoolean Then
+		If repetitions Then count = 1
+	Else
+		count = Fix(CDbl(repetitions))
+	End If
+	If count < 0 Then Err.Raise 5
+	If count = 0 Or Len(s) = 0 Then Exit Function
+	If count > Fix(2147483647# / Len(s)) Then Err.Raise 6
+	StrRepeat = Replace(Space$(CLng(count)), " ", s, 1, -1, vbBinaryCompare)
+End Function`,
+	),
 	StrTrim: P(
 		['IsTrimCodeUnit'],
 		`' Match ECMAScript WhiteSpace and LineTerminator, not VBA's space-only Trim.

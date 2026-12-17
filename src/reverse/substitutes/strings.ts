@@ -150,7 +150,7 @@ export class StringMethods {
 				return atom(`Replace(${str}, ${a(0)}, ${a(1)}${count})`);
 			}
 			case 'repeat':
-				return atom(`Replace(Space$(${a(0)}), " ", ${str})`);
+				return atom(`${this.support.call('StrRepeat')}(${str}${has(0) ? `, ${a(0)}` : ''})`);
 			case 'padStart':
 			case 'padEnd': {
 				const proc = name === 'padStart' ? 'StrPadStart' : 'StrPadEnd';
