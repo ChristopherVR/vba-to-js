@@ -26,6 +26,7 @@ export {
 	VbNull,
 	ZeroDate,
 	asNumericVariant,
+	exactLongLongResult,
 	nativeVariant,
 	variantCall,
 	variantResult,

@@ -4,6 +4,7 @@
 // Worker; the output must match what Excel gave. The translated TypeScript is turned into
 // JavaScript file by file (types stripped, imports untouched), so the files that run are the
 // files the translator wrote. Neither may import anything but each other.
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -189,6 +190,50 @@ async function expectStandaloneOutput(
 	expect(await inWorker(join(dir, 'run.mjs'), data)).toEqual(expected);
 	expect(await inWorker(join(translated, 'run.mjs'), data)).toEqual(expected);
 }
+
+it('lets native callers request exact LongLong results from standalone output', async () => {
+	const out = await writeTranslated({
+		name: 'exact-longlong',
+		modules: [
+			{
+				kind: 'standard',
+				name: 'Conformance',
+				source: `Public Function Total() As LongLong
+    Total = 9223372036854775807^
+End Function
+
+Public Function NegativeTotal() As LongLong
+    NegativeTotal = CLngLng("-9223372036854775808")
+End Function
+
+Public Function DefaultTotal() As LongLong
+End Function
+
+Public Function IncrementedTotal() As String
+    IncrementedTotal = CStr(NegativeTotal() + 1^)
+End Function`,
+			},
+		],
+		isFunction: false,
+		expected: undefined,
+	});
+	const script = join(out, 'longlong.mjs');
+	writeFileSync(
+		script,
+		`import assert from 'node:assert/strict';
+import { exactLongLongResult } from './vba-helpers.js';
+import { Total, NegativeTotal, DefaultTotal, IncrementedTotal } from './Conformance.js';
+assert.equal(Total(), Number('9223372036854775807'));
+assert.equal(exactLongLongResult(Total), '9223372036854775807');
+assert.equal(exactLongLongResult(NegativeTotal), '-9223372036854775808');
+assert.equal(exactLongLongResult(DefaultTotal), '0');
+assert.equal(IncrementedTotal(), '-9223372036854775807');
+assert.throws(() => exactLongLongResult(() => 9007199254740992), TypeError);
+assert.equal(typeof Total(), 'number');
+`,
+	);
+	execFileSync(process.execPath, [script]);
+});
 
 it('keeps plain Basic references through both dependency-free back ends', async () => {
 	const source = `Option VBASupport 0
