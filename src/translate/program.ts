@@ -186,6 +186,19 @@ export function translateModules(
 			type: imports.type('VbObject'),
 		}));
 		for (const name of imports.helperNames()) used.add(name);
+		if (
+			!module.perInstance &&
+			module.procedures.some((proc) => {
+				const type = proc.result?.type;
+				return (
+					proc.isPublic &&
+					proc.kind === 'Function' &&
+					type?.kind === 'scalar' &&
+					type.name === 'LongLong'
+				);
+			})
+		)
+			used.add('exactLongLongResult');
 		for (const name of imports.helperTypeNames()) usedTypes.add(name);
 		for (const name of [...types.fixedStringAliases].sort())
 			aliases.push({ kind: 'typeAlias', name, type: 'string', exported: true });

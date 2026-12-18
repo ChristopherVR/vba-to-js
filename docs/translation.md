@@ -354,6 +354,10 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   numbers to native callers, and calls to known host methods pass numbers. Both can
   lose low digits, for example `9007199254740993^` becomes `9007199254740992`.
   For exact interchange, pass text and convert inside VBA, or return `CStr(value)`.
+  For a public standard-module function declared `As LongLong`, JavaScript can instead call
+  `exactLongLongResult(() => Total())` to get an exact decimal string. Import the helper from
+  the same module as the translated code: `./vba-helpers.js` for standalone output or
+  `vba-to-js/helpers` for package imports. Ordinary calls still return numbers.
   Direct reads of exported fields, arrays and late-bound members can expose tagged
   values even when the TypeScript alias is `number`.
 - **String widths** use decimal integer literals or simple constant names.

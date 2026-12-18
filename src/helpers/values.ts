@@ -32,6 +32,7 @@ import { DEFAULT_MEMBER_NAMES, dispatchName, find, read } from './lookup';
 import { runtimeObject, runtimeView } from './runtime-object';
 import { session } from './session';
 import { containers, Instance } from './references';
+import type { LongLong } from './types';
 
 /** VBA's Variant: any value. Variant code is late bound, as it is in VBA. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -105,6 +106,20 @@ export function variantCall<T>(invoke: () => T): T {
 
 export function variantResult(value: Variant): Variant {
 	return variantDepth ? value : nativeVariant(value);
+}
+
+/**
+ * Call a translated standard-module LongLong function and return its exact integer as text.
+ * Use the same helpers module the translation imports.
+ */
+export function exactLongLongResult(invoke: () => LongLong): string {
+	const result: unknown = variantCall(invoke);
+	if (result instanceof NumericVariant) {
+		const value = NumericVariant.unwrap(result);
+		if (value.vt === VT.LongLong) return value.v.toString();
+	}
+	if (typeof result === 'number' && Number.isSafeInteger(result)) return String(result);
+	throw new TypeError('Expected an exact LongLong result from the translated function');
 }
 
 /** Reconstruct a static numeric subtype at a Variant boundary, leaving Null intact. */
