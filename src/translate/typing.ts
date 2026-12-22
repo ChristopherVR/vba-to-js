@@ -14,6 +14,8 @@ import { libraryResultType } from './library-types';
 
 const RELATIONAL = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
 const LOGICAL = new Set(['And', 'Or', 'Xor', 'Eqv', 'Imp']);
+const WHOLE = new Set(['\\', 'Mod']);
+const INTEGERS = new Set(['Byte', 'Integer', 'Long', 'LongLong']);
 const FLOATING = new Set(['+', '-', '*', '/']);
 const HELD_BY_SINGLE = new Set(['Byte', 'Boolean', 'Integer', 'Single']);
 const HELD_BY_DOUBLE = new Set(['Long', 'LongLong', 'LongPtr', 'Double']);
@@ -67,10 +69,29 @@ function singleArithmetic(op: string, l: StaticType, r: StaticType): StaticType 
 export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 	const t = bound.typeOf(e);
 	if (e.kind === 'Paren') return refinedType(bound, e.expression);
+	// Only a sum with a date, or what is left of one, is a Date again.
+	const isDate = (type: StaticType) => type.kind === 'scalar' && type.name === 'Date';
+	if (isDate(t) && e.kind === 'Unary' && e.operator === 'Not') return VARIANT;
+	if (e.kind === 'Binary' && isDate(t) && !FLOATING.has(e.operator)) return VARIANT;
+	// `\` and `Mod` give a whole number, whatever they divide.
+	if (e.kind === 'Binary' && WHOLE.has(e.operator) && t.kind === 'scalar' && !INTEGERS.has(t.name))
+		return VARIANT;
 	if (e.kind === 'Binary' && FLOATING.has(e.operator)) {
 		const l = refinedType(bound, e.left);
-		const single = singleArithmetic(e.operator, l, refinedType(bound, e.right));
+		const r = refinedType(bound, e.right);
+		const single = singleArithmetic(e.operator, l, r);
 		if (single) return single;
+		const isText = (type: StaticType) => type.kind === 'scalar' && type.name === 'String';
+		if (e.operator === '+' && isText(l) && isText(r)) return scalarType('String');
+		if (isDate(t) && (e.operator === '*' || e.operator === '/')) return scalarType('Double');
+		if (isDate(t) && e.operator === '-') {
+			if (!isDate(l)) return VARIANT;
+			if (isDate(r)) return scalarType('Double');
+		}
+	}
+	if (e.kind === 'Unary' && e.operator === '-' && t.kind === 'scalar') {
+		if (t.name === 'Byte') return scalarType('Integer');
+		if (t.name === 'String') return scalarType('Double');
 	}
 	if (e.kind === 'Name') {
 		// The name of a form module is its default instance.
@@ -106,18 +127,14 @@ export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 			if (l.kind !== 'scalar' || r.kind !== 'scalar') return t;
 			if (RELATIONAL.has(e.operator)) return scalarType('Boolean');
 			if (e.operator === '&') return scalarType('String');
+			if (e.operator === '/' || e.operator === '^') return scalarType('Double');
 			if (l.name === 'String' || r.name === 'String' || l.name === 'Date' || r.name === 'Date')
 				return t;
-			if (e.operator === '/' || e.operator === '^') return scalarType('Double');
 			// And, Or, Xor, Eqv and Imp of two Booleans are Boolean; of numbers, bitwise.
 			if (LOGICAL.has(e.operator) && l.name === 'Boolean' && r.name === 'Boolean')
 				return scalarType('Boolean');
 			const wide = wider(l, r);
-			if (e.operator === '\\' || e.operator === 'Mod') {
-				return ['Byte', 'Integer', 'Long', 'LongLong'].includes(wide.name)
-					? wide
-					: scalarType('Long');
-			}
+			if (WHOLE.has(e.operator)) return INTEGERS.has(wide.name) ? wide : scalarType('Long');
 			return wide;
 		}
 		default:

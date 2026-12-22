@@ -200,7 +200,8 @@ export class HelperCalls {
 				return this.pass.wait({ ...out, callee: on(asyncName(owner)), args });
 			}
 			case 'Err':
-				if (name === 'resumeTest' || name === 'capture') return this.recovering(e, on);
+				if (['resumeTest', 'resumeSubject', 'capture'].includes(name))
+					return this.recovering(e, on);
 				break;
 			case 'Debug': {
 				if (name !== 'Print') break;
@@ -216,7 +217,7 @@ export class HelperCalls {
 		return this.reading(e, name, (i) => readsArgument(name, i));
 	}
 
-	/** `Err.resumeTest(() => test, recover)` and `Err.capture(e, recover)`. */
+	/** `Err.resumeTest(() => test, recover)`, `Err.resumeSubject` and `Err.capture(e, recover)`. */
 	private recovering(e: Call, on: (helper: string) => Expr): Expr {
 		let waits = false;
 		const args = e.args.map((a) => {

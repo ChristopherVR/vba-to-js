@@ -45,7 +45,8 @@ function fitsLiteral(source: Expression | undefined, target: string): boolean {
 	if (e?.kind !== 'NumberLiteral') return false;
 	const v = sign * e.value;
 	const range = RANGE[target];
-	return Number.isInteger(v) && (!range || (v >= range[0] && v <= range[1]));
+	if (range) return Number.isInteger(v) && v >= range[0] && v <= range[1];
+	return Number.isInteger(v) && v >= -(2 ** 63) && v < 2 ** 63;
 }
 
 const isSingle = (type: StaticType): boolean => type.kind === 'scalar' && type.name === 'Single';

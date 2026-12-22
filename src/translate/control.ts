@@ -78,6 +78,7 @@ export class ControlTranslator {
 			this.body.proc.withs.set(s, subject);
 			return this.body.list(s.body, s.span.end.offset, s.span.start.line);
 		}
+		const init = this.body.proc.jumps.subject(s.object, subject);
 		const name = this.body.proc.fresh(withName(s.object));
 		const alias = id(name);
 		this.body.ctx.waits?.like(alias, subject);
@@ -90,7 +91,7 @@ export class ControlTranslator {
 		return [
 			{
 				kind: 'block',
-				body: [{ kind: 'var', keyword: 'const', name, init: subject, at: at(s.span) }, ...inner],
+				body: [{ kind: 'var', keyword: 'const', name, init, at: at(s.span) }, ...inner],
 				at: at(s.span),
 			},
 		];

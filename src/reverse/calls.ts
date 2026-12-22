@@ -36,6 +36,8 @@ const STRING_FUNCTIONS = new Set(
 );
 const CONVERSION_RESULT = new Map(Object.entries(CONVERSION_OF_TYPE).map(([t, f]) => [f, t]));
 const COMPARISONS = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
+/** Types whose variables Len measures as text. */
+const UNSIZED = new Set(['String', 'Variant', 'Object']);
 /** Helpers that stand for their first argument. */
 const TRANSPARENT = new Set([
 	'escapeReference',
@@ -73,12 +75,12 @@ export class CallWriter {
 	}
 
 	/** The test of `Err.resumeTest(() => test)`, what a condition is under On Error Resume Next. */
-	resumedTest(e: B.Expression): B.Expression | null {
+	resumedTest(e: B.Expression, helper = 'resumeTest'): B.Expression | null {
 		if (e.type !== 'CallExpression' || e.callee.type !== 'MemberExpression') return null;
 		const { object, property } = e.callee;
 		if (this.helperName(object) !== 'Err' || property.type !== 'Identifier') return null;
 		const [test] = e.arguments;
-		return property.name === 'resumeTest' &&
+		return property.name === helper &&
 			test?.type === 'ArrowFunctionExpression' &&
 			test.params.length === 0 &&
 			test.body.type !== 'BlockStatement'
@@ -215,8 +217,8 @@ export class CallWriter {
 				) {
 					return this.applied(prop, e.arguments.slice(0, 1));
 				}
-				if (library === 'Err' && prop === 'resumeTest') {
-					const test = this.resumedTest(e);
+				if (library === 'Err' && (prop === 'resumeTest' || prop === 'resumeSubject')) {
+					const test = this.resumedTest(e, prop);
 					if (test) return this.x.write(test);
 				}
 				if (library === 'Text' || library === 'VariantMath') return this.applied(prop, e.arguments);
@@ -255,7 +257,7 @@ export class CallWriter {
 				op !== '&' &&
 				args.length === 3 &&
 				mode?.type === 'StringLiteral' &&
-				(mode.value === 'variant' || mode.value === 'typed');
+				['variant', 'typed', 'strict'].includes(mode.value);
 			const operands = COMPARISONS.has(op) || numericMode ? args.slice(0, 2) : args;
 			return operands.slice(1).reduce((acc, _, i) => binaryOut(op, acc, arg(i + 1)), arg(0));
 		}
@@ -306,6 +308,15 @@ export class CallWriter {
 				return shape
 					? this.applied(shape.form, [shape.operand])
 					: this.x.unsupported(e, 'declaredLength needs a Len form, type code and operand');
+			}
+			case 'Len':
+			case 'LenB': {
+				// Of a number held in a variable, `declaredLength` is the size of its type.
+				const kind = args.length === 1 && args[0] ? this.x.kindOf(args[0]) : null;
+				const sized = !!kind && !kind.array && !kind.object && !UNSIZED.has(kind.name);
+				return !this.ctx.handwritten && sized && args[0]?.type === 'Identifier'
+					? atom(`${name}((${arg(0).text}))`)
+					: this.applied(name, args);
 			}
 			case 'vbRequireObject':
 				return args.length === 1

@@ -263,7 +263,7 @@ class Analyser {
 				this.helpers.get(callee.object.name) === 'Err' &&
 				!scope.find(callee.object.name) &&
 				callee.property.type === 'Identifier' &&
-				(callee.property.name === 'resumeTest' || callee.property.name === 'nextHandler')
+				['resumeTest', 'resumeSubject', 'nextHandler'].includes(callee.property.name)
 			) {
 				const fn = node.arguments[0];
 				if (fn?.type === 'ArrowFunctionExpression' && fn.params.length === 0) {

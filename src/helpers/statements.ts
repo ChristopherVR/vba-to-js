@@ -113,7 +113,7 @@ export const isScalar = (v: Variant): boolean => {
 export function needsObject(target: Variant, name: string): asserts target is object {
 	if (target === null) throw new VbaRuntimeError(91);
 	if (typeof target === 'function') return noMember(name);
-	if (isScalar(target)) throw new VbaRuntimeError(424);
+	if (toValue(target).vt !== VT.Object) throw new VbaRuntimeError(424);
 }
 
 /** The object of a late-bound call whose arguments run code: checked before they run. */

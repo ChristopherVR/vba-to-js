@@ -141,6 +141,15 @@ export const Err = {
 			return true;
 		}
 	},
+	/** On Error Resume Next enters a With block whose object failed: it has none (error 91). */
+	resumeSubject<T>(subject: () => T, recover?: () => void): T {
+		try {
+			return subject();
+		} catch (e) {
+			Err.capture(e, recover);
+			return null as T;
+		}
+	},
 };
 
 /** `Print` list separators and positions for `Debug.Print`. */

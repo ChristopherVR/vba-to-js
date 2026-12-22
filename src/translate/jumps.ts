@@ -1,7 +1,7 @@
 // Labels, jumps and `On Error`, by the procedure's shape (see `shape.ts`). The body of a plain
 // procedure is a list of statements; the classic handler becomes `try`/`catch`; other jumps
 // between top-level labels use the state machine in `machine.ts`.
-import type { Statement } from 'vba-interpreter/lang';
+import type { Expression, Statement } from 'vba-interpreter/lang';
 import { PRAGMA } from '../bridge/names';
 import { call, id, lit, member, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
@@ -67,9 +67,18 @@ export class JumpTranslator {
 
 	/** In a Resume Next region, a failed test continues at the first statement in its body. */
 	condition(test: Expr): Expr {
-		if (!this.body.wrap) return test;
-		return call(member(this.x.helper('Err'), 'resumeTest'), [
-			{ kind: 'arrow', params: [], body: test },
+		return this.body.wrap ? this.resumed('resumeTest', test) : test;
+	}
+
+	/** In a Resume Next region, a With block whose object fails is entered without one. */
+	subject(e: Expression, subject: Expr): Expr {
+		const safe = e.kind === 'Name' || e.kind === 'Me' || e.kind === 'New';
+		return this.body.wrap && !safe ? this.resumed('resumeSubject', subject) : subject;
+	}
+
+	private resumed(helper: string, body: Expr): Expr {
+		return call(member(this.x.helper('Err'), helper), [
+			{ kind: 'arrow', params: [], body },
 			...this.recovery,
 		]);
 	}

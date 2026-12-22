@@ -26,17 +26,20 @@ type Relation = (
  */
 type OperandTyping = Extract<rt.ComparisonTyping, string>;
 
-type NumericMode = 'variant' | 'typed';
+type NumericMode = 'variant' | 'typed' | 'strict';
 
 const arith =
 	(op: Arith) =>
 	(a: Variant, b: Variant, mode?: NumericMode): Variant => {
-		const result = op(toValue(a), toValue(b), mode === 'typed', session());
+		const result = op(toValue(a), toValue(b), isStrict(mode), session());
 		return arithmeticResult(result, mode);
 	};
 
 const arithmeticResult = (result: Value, mode?: NumericMode): Variant =>
-	(mode ? fromVariant : fromResult)(result);
+	(mode && mode !== 'strict' ? fromVariant : fromResult)(result);
+
+/** Neither operand is a Variant: a String is read as a number, never as the name of a Boolean. */
+const isStrict = (mode?: NumericMode): boolean => mode === 'typed' || mode === 'strict';
 
 const relation =
 	(op: Relation) =>
@@ -69,7 +72,7 @@ export const vbPow = (a: Variant, b: Variant, mode?: NumericMode): Variant =>
 	(mode ? fromVariant : fromValue)(rt.pow(toValue(a), toValue(b), session()));
 /** `-a`. */
 export const vbNeg = (a: Variant, mode?: NumericMode): Variant =>
-	arithmeticResult(rt.neg(toValue(a), mode === 'typed', session()), mode);
+	arithmeticResult(rt.neg(toValue(a), isStrict(mode), session()), mode);
 
 /** `a = b`; `vbTextCompare` for an Option Compare Text module, then what is known of the operands. */
 export const vbEq = relation(rt.eq);
@@ -136,7 +139,7 @@ export const Eqv = arith(rt.eqv);
 export const Imp = arith(rt.imp);
 /** `Not a`. */
 export const vbNot = (a: Variant, mode?: NumericMode): Variant =>
-	arithmeticResult(rt.not(toValue(a), mode === 'typed', session()), mode);
+	arithmeticResult(rt.not(toValue(a), isStrict(mode), session()), mode);
 
 /** `a & b & ...`: the operands as Strings, joined (Null reads as ""; all Null gives Null). */
 export function Concat(...parts: Variant[]): Variant {

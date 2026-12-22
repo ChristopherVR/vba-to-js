@@ -78,6 +78,15 @@ export const ErrAsync = {
 			return true;
 		}
 	},
+	/** `Err.resumeSubject` with an object or a handler that waits. */
+	async resumeSubject<T>(subject: () => T | Promise<T>, recover?: () => unknown): Promise<T> {
+		try {
+			return await subject();
+		} catch (e) {
+			await ErrAsync.capture(e, recover);
+			return null as T;
+		}
+	},
 };
 
 /** Named arguments whose values wait, evaluated one after the other in parameter order. */

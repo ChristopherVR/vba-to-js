@@ -12624,3 +12624,526 @@ A 7
  91 
  13 
  91 
+=== errors in conditions and case tests under resume next
+--- M standard
+Sub Main()
+Dim d As Double, st As String, l As Long, w, o, b As Byte, i As Integer
+d = 1.5: st = "abc": w = "q": i = 2
+On Error Resume Next
+If ((d Eqv st) And (o > l)) Then Debug.Print "T" Else Debug.Print "F"
+Debug.Print Err.Number: Err.Clear
+If d Eqv st Then Debug.Print "T" Else Debug.Print "F"
+Debug.Print Err.Number: Err.Clear
+Select Case i
+Case "x": Debug.Print "c1"
+Case 2: Debug.Print "c2"
+End Select
+Debug.Print Err.Number: Err.Clear
+Select Case st
+Case 32767: Debug.Print "c1"
+Case d To d, Is <= w: Debug.Print "c2"
+Case Else: Debug.Print "ce"
+End Select
+Debug.Print Err.Number: Err.Clear
+Select Case i
+Case "1/2/2000": Debug.Print "c1"
+Case Else: Debug.Print "ce"
+End Select
+Debug.Print Err.Number: Err.Clear
+Select Case l
+Case 1, 1 / l: Debug.Print "c1"
+Case Else: Debug.Print "ce"
+End Select
+Debug.Print Err.Number: Err.Clear
+Select Case d
+Case 3, "x": Debug.Print "c1"
+Case Else: Debug.Print "ce"
+End Select
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+T
+ 13 
+T
+ 13 
+c1
+ 13 
+c1
+ 13 
+c1
+ 13 
+c1
+ 11 
+c1
+ 13 
+=== strings that spell a boolean in typed logic
+--- M standard
+Sub Main()
+Dim d As Double, st As String, l As Long, v, bo As Boolean, i As Integer
+d = 4: st = "True": v = "True": bo = True: i = 3
+On Error Resume Next
+l = 7: l = d Eqv st: Debug.Print Err.Number; l: Err.Clear
+l = 7: l = i And st: Debug.Print Err.Number; l: Err.Clear
+l = 7: l = i Or v: Debug.Print Err.Number; l: Err.Clear
+l = 7: l = Not st: Debug.Print Err.Number; l: Err.Clear
+l = 7: l = Not v: Debug.Print Err.Number; l: Err.Clear
+l = 7: l = bo Xor st: Debug.Print Err.Number; l: Err.Clear
+l = 7: l = st Imp "5": Debug.Print Err.Number; l: Err.Clear
+l = 7: l = st + 1: Debug.Print Err.Number; l: Err.Clear
+l = 7: l = v * 1: Debug.Print Err.Number; l: Err.Clear
+l = 7: l = -st: Debug.Print Err.Number; l: Err.Clear
+l = 7: l = "5" And 6: Debug.Print Err.Number; l: Err.Clear
+If i And st Then Debug.Print "T" Else Debug.Print "F"
+Debug.Print Err.Number: Err.Clear
+If st Then Debug.Print "T" Else Debug.Print "F"
+Debug.Print Err.Number: Err.Clear
+l = 7: l = IIf(Not st, 1, 2): Debug.Print Err.Number; l: Err.Clear
+End Sub
+--- prints
+ 13  7 
+ 13  7 
+ 0 -1 
+ 13  7 
+ 0  0 
+ 13  7 
+ 13  7 
+ 13  7 
+ 13  7 
+ 13  7 
+ 0  4 
+T
+ 13 
+T
+ 0 
+ 13  7 
+=== date typed arithmetic
+--- M standard
+Sub S(n, x)
+Debug.Print n; TypeName(x); x
+End Sub
+Sub Main()
+Dim dt As Date, bo As Boolean, st As String, d As Double, l As Long, v, sg As Single
+dt = 36950.25: bo = True: st = "abc": d = 5
+S 1, dt * bo
+S 2, (dt * bo) - ("-3" / 1.5)
+S 3, dt - ("-3" / 1.5)
+S 4, dt * 2 - 1
+S 5, dt + 1
+dt = ((dt * bo) - ("-3" / 1.5)): S 6, dt
+S 7, -dt
+S 8, dt - dt
+v = dt: S 9, v - 1
+S 10, dt / 2
+S 11, dt * "2"
+dt = dt - #1/1/1900#: S 12, dt
+dt = 12.5
+dt = dt \ 5: S 13, dt
+dt = 12.5: dt = dt Mod 5: S 14, dt
+dt = dt And 1: S 15, dt
+dt = dt ^ 2: S 16, dt
+dt = -dt: S 17, dt
+dt = 5 - dt: S 18, dt
+dt = Abs(-dt): S 19, dt
+dt = Int(dt): S 20, dt
+d = dt * 2: d = d + 0.5: S 21, d
+l = dt - 1: S 22, l
+End Sub
+--- prints
+ 1 Double-36950.25 
+ 2 Double-36948.25 
+ 3 Date3/2/2001 6:00:00 AM 
+ 4 Double 73899.5 
+ 5 Date3/1/2001 6:00:00 AM 
+ 6 Date11/1/1798 6:00:00 AM 
+ 7 Date2/26/2001 6:00:00 AM 
+ 8 Double 0 
+ 9 Date10/31/1798 6:00:00 AM 
+ 10 Double-18474.125 
+ 11 Double-73896.5 
+ 12 Date10/30/1798 6:00:00 AM 
+ 13 Date1/1/1900 
+ 14 Date1/1/1900 
+ 15 Date12:00:00 AM 
+ 16 Date12:00:00 AM 
+ 17 Date12:00:00 AM 
+ 18 Date1/4/1900 
+ 19 Date1/4/1900 
+ 20 Date1/4/1900 
+ 21 Double 10.5 
+ 22 Long 4 
+=== late reference keeps its type
+--- Box class
+Public Function Mr(ByRef x)
+x = x / 2: Mr = x
+End Function
+Public Function M(x)
+M = x
+End Function
+--- M standard
+Type R
+c As Currency
+End Type
+Sub S(n, x)
+Debug.Print n; TypeName(x); x
+End Sub
+Sub Main()
+Dim l As Long, o As Object, v, dt As Date, r As R, st As String, i As Integer
+l = 140002: Set o = New Box
+S 1, o.Mr(l)
+S 2, l
+v = o.Mr(l): S 3, v
+i = 5: S 4, o.Mr(i)
+dt = 5: dt = Not dt: S 5, dt
+r.c = 12.5: r.c = r.c \ 5^: S 6, r.c
+r.c = 7^: S 7, r.c
+On Error Resume Next
+st = "2": v = 5: v = (st + "1") < 7.5: S 8, v: S 9, Err.Number: Err.Clear
+v = 5: v = (st + "abc") < 7.5: S 8, v: S 9, Err.Number: Err.Clear
+v = 5: v = (st + v) < 7.5: S 8, v: S 9, Err.Number: Err.Clear
+st = "True": v = 5: v = o.M(st) And True: S 10, v: S 11, Err.Number: Err.Clear
+v = 5: v = o.M("True") And True: S 10, v: S 11, Err.Number: Err.Clear
+v = 5: v = (o.M(st) And (7^ <= 100000)): S 10, v: S 11, Err.Number: Err.Clear
+st = "abc": l = 9: l = (o.M(st) And (7^ <= 100000)): S 10, l: S 11, Err.Number: Err.Clear
+End Sub
+--- prints
+ 1 Long 70001 
+ 2 Long 70001 
+ 3 Long 35000 
+ 4 Integer 2 
+ 5 Date12/24/1899 
+ 6 Currency 2 
+ 7 Currency 7 
+ 8 BooleanFalse
+ 9 Long 0 
+ 8 Integer 5 
+ 9 Long 13 
+ 8 BooleanTrue
+ 9 Long 0 
+ 10 BooleanTrue
+ 11 Long 0 
+ 10 BooleanTrue
+ 11 Long 0 
+ 10 BooleanTrue
+ 11 Long 0 
+ 10 Long 9 
+ 11 Long 13 
+=== types of mixed operands
+--- M standard
+Type R
+c As Currency
+End Type
+Sub S(n, x)
+Debug.Print n; TypeName(x); x
+End Sub
+Sub Main()
+Dim v, r As R, st As String, c As Currency, ll As LongLong, d As Double, cc As Currency
+c = 12.5: ll = 5
+S 1, c \ ll
+S 2, c + ll
+S 3, c Mod ll
+S 4, c * ll
+S 5, c / ll
+S 6, c ^ ll
+S 7, d \ ll
+S 71, d + ll
+S 72, d Mod ll
+r.c = c \ ll: S 8, r.c
+cc = c \ ll: S 9, cc
+cc = ll: S 10, cc
+d = c \ ll: S 11, d
+cc = d + ll: S 12, cc
+r.c = ll * 2: S 13, r.c
+On Error Resume Next
+st = "2"
+v = 5: v = (st + "abc") < 7.5: S 8, v: S 9, Err.Number: Err.Clear
+v = 5: v = (st + "abc") = True: S 8, v: S 9, Err.Number: Err.Clear
+v = 5: v = (st & "abc") = True: S 8, v: S 9, Err.Number: Err.Clear
+v = 5: v = (st + "abc") = (st < 5): S 8, v: S 9, Err.Number: Err.Clear
+v = 5: v = ("1/2/2000" + "&H10") = (0.1! < r.c): S 8, v: S 9, Err.Number: Err.Clear
+If (st + "abc") > 5 Then Debug.Print "T" Else Debug.Print "F"
+S 9, Err.Number: Err.Clear
+End Sub
+--- prints
+ 1 LongLong 2 
+ 2 Currency 17.5 
+ 3 LongLong 2 
+ 4 Currency 62.5 
+ 5 Double 2.5 
+ 6 Double 305175.78125 
+ 7 LongLong 0 
+ 71 Double 5 
+ 72 LongLong 0 
+ 8 Currency 2 
+ 9 Currency 2 
+ 10 Currency 5 
+ 11 Double 2 
+ 12 Currency 7 
+ 13 Currency 10 
+ 8 Integer 5 
+ 9 Long 13 
+ 8 Integer 5 
+ 9 Long 13 
+ 8 Integer 5 
+ 9 Long 13 
+ 8 Integer 5 
+ 9 Long 13 
+ 8 Integer 5 
+ 9 Long 13 
+T
+ 9 Long 13 
+=== with subjects that fail under resume next
+--- C class
+Public id As String
+Public Function Self() As C
+End Function
+Public Sub Tk(x, ByVal y As C)
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "~" & id
+End Sub
+--- M standard
+Function Mk(s) As C
+If s = "9" Then Exit Function
+Set Mk = New C: Mk.id = s
+End Function
+Sub Run()
+Dim a As C, v, o As Object, i1, r As C
+On Error Resume Next
+If Mk("1").id = "1" Then
+Debug.Print "in"
+End If
+With Mk("9").Self
+Debug.Print "w"; Err.Number
+End With
+With a.Self
+Debug.Print "w"; Err.Number
+End With
+With o.Self
+Debug.Print "w"; Err.Number
+End With
+For i1 = 1 To 2
+Next
+v = Array(1)
+v.Take 1
+Debug.Print Err.Number: Err.Clear
+v.Take = 5
+Debug.Print Err.Number: Err.Clear
+Set v.Take = Nothing
+Debug.Print Err.Number: Err.Clear
+End Sub
+Sub Run2()
+Dim b As New C, o As Object, arr(1) As C
+On Error Resume Next
+b.Tk o.V, arr(1)
+Debug.Print Err.Number: Err.Clear
+End Sub
+Sub Main()
+Run
+Run2
+Debug.Print "end"
+End Sub
+--- prints
+~1
+in
+w 91 
+w 91 
+w 91 
+ 424 
+ 424 
+ 424 
+ 91 
+~
+end
+=== select and with subjects under resume next
+--- M standard
+Type R
+x As Long
+End Type
+Function F(n)
+F = 1 / n
+End Function
+Function C() As Collection
+End Function
+Sub Main()
+Dim a(2) As R, k As Long, v, r1 As R
+On Error Resume Next
+Select Case F(0)
+Case 1: Debug.Print "one"
+Case Else: Debug.Print "else"
+End Select
+Debug.Print "a"; Err.Number: Err.Clear
+Select Case "x"
+Case F(0): Debug.Print "one"
+Case Else: Debug.Print "else"
+End Select
+Debug.Print "b"; Err.Number: Err.Clear
+k = 5
+Debug.Print "c"; Err.Number: Err.Clear
+With C.Item(1)
+Debug.Print "in"; Err.Number
+.x = 4
+Debug.Print "in"; Err.Number
+End With
+Debug.Print "d"; Err.Number: Err.Clear
+With v
+Debug.Print "in"; Err.Number
+.x = 4
+Debug.Print "in"; Err.Number
+End With
+Debug.Print "e"; Err.Number: Err.Clear
+With F(0)
+Debug.Print "in"; Err.Number
+.x = 4
+Debug.Print "in"; Err.Number
+End With
+Debug.Print "f"; Err.Number: Err.Clear
+With New Collection
+.Add 3
+.Add F(0)
+Debug.Print .Count; Err.Number
+End With
+End Sub
+--- prints
+a 11 
+one
+b 11 
+c 0 
+in 91 
+in 91 
+d 91 
+in 0 
+in 424 
+e 424 
+in 11 
+in 91 
+f 91 
+ 1  11 
+=== zero, minus and lengths
+--- C class
+Public Sub S()
+End Sub
+--- D class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = 2147483647
+End Property
+--- M standard
+Sub S(n, x)
+Debug.Print n; TypeName(x); x
+End Sub
+Sub Main()
+Dim d As Double, sg As Single, c As Currency, l As Long, v, st As String, bo As Boolean, ll As LongLong, dt As Date, o As New D, a(1) As Long, av(1), q As Object, i As Integer
+S 1, -d
+d = -d: S 2, d
+S 3, d * -1
+v = 0#: S 4, -v
+S 5, -sg
+st = (-"&H10"): S 6, st
+st = -"5": S 7, st
+v = -"5": S 8, v
+l = -"5": S 9, l
+S 10, Len((l)) + Len(l) + LenB((bo)) + Len(bo)
+d = 1: S 11, Len((dt)) + LenB((d))
+On Error Resume Next
+ll = 7: ll = 1E+300: S 12, ll: S 13, Err.Number: Err.Clear
+l = 7: l = 1E+300: S 12, l: S 13, Err.Number: Err.Clear
+ll = 7: ll = 1E+19: S 12, ll: S 13, Err.Number: Err.Clear
+ll = 7: ll = 9.3E+18: S 12, ll: S 13, Err.Number: Err.Clear
+c = 7: c = 1E+19: S 12, c: S 13, Err.Number: Err.Clear
+sg = 7: sg = 1E+39: S 12, sg: S 13, Err.Number: Err.Clear
+dt = 7: dt = 1E+19: S 12, dt: S 13, Err.Number: Err.Clear
+l = 0: l = -l: Debug.Print l; -l; CStr(-l): i = 0: S 20, -i: c = 0: S 20, -c
+Set q = New C
+sg = 2.5: sg = (Not q): S 14, sg: S 13, Err.Number: Err.Clear
+sg = 2.5: sg = (Not o): S 14, sg: S 13, Err.Number: Err.Clear
+sg = 2.5: sg = -q: S 14, sg: S 13, Err.Number: Err.Clear
+st = "False": av(0) = 1.5
+Debug.Print ((av(0) = "1.5") Eqv st); (("1.5" = av(0)) And st); Err.Number: Err.Clear
+Debug.Print ((av(0) = 1.5) Eqv st): Debug.Print Err.Number: Err.Clear
+Debug.Print ((l = 7) Eqv st): Debug.Print Err.Number: Err.Clear
+st = "2": i = 5: i = ((st And "-3") Eqv (7.5 / 2)): S 15, i: S 16, Err.Number: Err.Clear
+st = "True": i = 5: i = ((st And "-3") Eqv (7.5 / 2)): S 15, i: S 16, Err.Number: Err.Clear
+st = "abc": i = 5: i = (st And "-3"): S 15, i: S 16, Err.Number: Err.Clear
+dt = 5: c = 7: c = ("1" & (dt * "-3")): S 17, c: S 16, Err.Number: Err.Clear
+dt = 5: c = 7: c = ("1" & (dt * "3")): S 17, c: S 16, Err.Number: Err.Clear
+dt = 5: c = 7: c = ("1" & (dt - 3)): S 17, c: S 16, Err.Number: Err.Clear
+S 18, "1" & (dt * "-3")
+a(1) = 5: l = 5
+Select Case 0
+Case (l = a(1)): S 19, 1
+Case Else: S 19, 2
+End Select
+Select Case -1
+Case (l = a(1)): S 19, 1
+Case Else: S 19, 2
+End Select
+Select Case "-1"
+Case (l = a(1)): S 19, 1
+Case Else: S 19, 2
+End Select
+Select Case "True"
+Case (l = a(1)): S 19, 1
+Case Else: S 19, 2
+End Select
+Select Case sg
+Case (l = a(1)): S 19, 1
+Case Else: S 19, 2
+End Select
+End Sub
+--- prints
+ 1 Double-0 
+ 2 Double-0 
+ 3 Double 0 
+ 4 Double-0 
+ 5 Single-0 
+ 6 String-16
+ 7 String-5
+ 8 Double-5 
+ 9 Long-5 
+ 10 Long 18 
+ 11 Long 13 
+ 12 LongLong 7 
+ 13 Long 6 
+ 12 Long 7 
+ 13 Long 6 
+ 12 LongLong 7 
+ 13 Long 6 
+ 12 LongLong 7 
+ 13 Long 6 
+ 12 Currency 7 
+ 13 Long 6 
+ 12 Single 7 
+ 13 Long 6 
+ 12 Date1/6/1900 
+ 13 Long 6 
+ 0  0 0
+ 20 Integer 0 
+ 20 Currency 0 
+ 14 Single 2.5 
+ 13 Long 438 
+ 14 Single-2.147484E+09 
+ 13 Long 0 
+ 14 Single 2.5 
+ 13 Long 438 
+FalseFalse 0 
+False
+ 0 
+ 13 
+ 15 Integer-5 
+ 16 Long 0 
+ 15 Integer 5 
+ 16 Long 13 
+ 15 Integer 5 
+ 16 Long 13 
+ 17 Currency 7 
+ 16 Long 13 
+ 17 Currency 115 
+ 16 Long 0 
+ 17 Currency 7 
+ 16 Long 13 
+ 18 String1-15
+ 19 Integer 2 
+ 19 Integer 1 
+ 19 Integer 1 
+ 19 Integer 1 
+ 19 Integer 2 

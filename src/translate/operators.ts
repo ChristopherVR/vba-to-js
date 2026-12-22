@@ -75,7 +75,10 @@ export class OperatorTranslator {
 					]);
 				}
 				if (v.cat === 'int') return { kind: 'unary', op: '~', operand: v.expr };
-				return call(this.x.helper('vbNot'), [v.expr]);
+				return call(this.x.helper('vbNot'), [
+					v.expr,
+					...(v.cat === 'string' ? [str('strict')] : []),
+				]);
 		}
 	}
 
@@ -154,7 +157,7 @@ export class OperatorTranslator {
 				// Eqv and Imp of two Bytes complement 8 bits, not the 32 of a JavaScript number.
 				if (isByte(l.type) && isByte(r.type))
 					return call(this.x.helper('nativeVariant'), [variantExpr(this.x, e)]);
-				return this.helperCall(e.operator, [l.expr, r.expr]);
+				return this.bitwise(e.operator, l, r);
 		}
 	}
 
@@ -186,7 +189,16 @@ export class OperatorTranslator {
 		if (l.cat === 'int' && r.cat === 'int') {
 			return binary(e.operator === 'And' ? '&' : e.operator === 'Or' ? '|' : '^', l.expr, r.expr);
 		}
-		return this.helperCall(e.operator, [l.expr, r.expr]);
+		return this.bitwise(e.operator, l, r);
+	}
+
+	/** `And`, `Or`, ... of other operands. A typed String is no Boolean, whatever it spells. */
+	private bitwise(op: string, l: TExpr, r: TExpr): Expr {
+		const strict =
+			(l.cat === 'string' || r.cat === 'string') &&
+			l.type.kind === 'scalar' &&
+			r.type.kind === 'scalar';
+		return this.helperCall(op, [l.expr, r.expr, ...(strict ? [str('strict')] : [])]);
 	}
 
 	/** `a & b & c`: keep Null and binary strings out of JS template literals. */

@@ -87,7 +87,12 @@ export class Selection {
 			const tests = clause.tests.map((t) => this.test({ ...value, read: true }, t));
 			const joined = tests.reduce((a, b) => binary('||', a, b));
 			// Resuming after an error in a Case test goes on with the statements of that clause.
-			const native = clause.tests.every((t) => t.kind === 'CaseValue' && this.isConstant(t.value));
+			const native = clause.tests.every(
+				(t) =>
+					t.kind === 'CaseValue' &&
+					this.isConstant(t.value) &&
+					isNumber(this.x.value(t.value).cat) === isNumber(subject.cat),
+			);
 			const test =
 				native && subject.cat !== 'variant' ? joined : this.body.proc.jumps.condition(joined);
 			return {

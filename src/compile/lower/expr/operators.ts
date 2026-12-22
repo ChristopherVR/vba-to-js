@@ -148,7 +148,7 @@ export class OperatorLowerer {
 		if (e.operator === '-') {
 			if (vt === 2 || vt === 3)
 				return raw(rtCall(CHECK[vt] as string, unary('-', a.expr)), vt, a.type);
-			if (vt === 5) return raw(bin('-', lit(0), a.expr), 5, a.type);
+			if (vt === 5) return raw(unary('-', a.expr), 5, a.type);
 			const strict = !isVariant(a.type);
 			return value(rtCall('neg', this.L.coerce.toValue(a), lit(strict)), this.L.typeOf(e));
 		}
@@ -289,7 +289,8 @@ export class OperatorLowerer {
 		const vb = this.L.coerce.toValue(b);
 		const result = this.L.typeOf(e);
 		if (STRICT.has(op)) {
-			const strict = !isVariant(a.type) && !isVariant(b.type);
+			// A comparison with a Variant is a Variant, though it is held as a Boolean.
+			const strict = !isVariant(this.L.typeOf(e.left)) && !isVariant(this.L.typeOf(e.right));
 			return value(rtCall(fn, va, vb, lit(strict)), result);
 		}
 		if (COMPARE[op]) {
