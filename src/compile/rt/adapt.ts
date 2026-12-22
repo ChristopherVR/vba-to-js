@@ -254,6 +254,9 @@ export class Adapter {
 			return undefined;
 		}
 		if (p.vt === 9) this.check(isRef(a) ? a.get() : a, p.className);
+		// A variable that holds no array is found out where the procedure uses it.
+		if (p.vt === 8192 && !(isRef(a) && isPlace(a)) && (isRef(a) ? a.get() : a).vt !== 8192)
+			throw new VbaRuntimeError(13);
 		if (p.byRef) {
 			if (isRef(a) && !fits(a, p.vt))
 				return this.converted(a instanceof SettledRef ? a.ref : a, p.vt, a.get());
