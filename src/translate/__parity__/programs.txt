@@ -14055,3 +14055,94 @@ End Sub
 9/15/1989 
  256 Long
  16382 Long
+=== Join and Filter over objects with a default member
+--- M standard
+Sub Main()
+Dim a(1) As Variant, v, x: Set a(0) = New K: a(1) = "z"
+Debug.Print Join(a, "-")
+v = Array(New K, "b"): Debug.Print Join(v, "+")
+For Each x In Filter(a, "k"): Debug.Print x: Next
+For Each x In Filter(v, "k"): Debug.Print x: Next
+End Sub
+--- K class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = "kk"
+End Property
+--- prints
+kk-z
+kk+b
+kk
+kk
+=== Join over arrays of objects from calls and members
+--- M standard
+Function A()
+A = Array(New K, "b")
+End Function
+Sub Main()
+Dim o As Object, c As New Collection: Set o = New H
+Debug.Print Join(A(), "-")
+o.L = A(): Debug.Print Join(o.L, "/")
+c.Add A(): Debug.Print Join(c(1), "|")
+Dim q As Variant: q = Array(A(), 2): Debug.Print Join(q(0), ",")
+End Sub
+--- H class
+Public L As Variant
+--- K class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = "kk"
+End Property
+--- prints
+kk-b
+kk/b
+kk|b
+kk,b
+=== a terminated sink hears nothing
+--- M standard
+Sub Main()
+Dim s As Src, k As Sink: Set s = New Src: Set k = New Sink: Set k.S = s
+s.Go 1: Set k = Nothing: Debug.Print "gone": s.Go 2
+End Sub
+--- Src class
+Public Event E(n)
+Public Sub Go(n)
+RaiseEvent E(n)
+End Sub
+--- Sink class
+Public WithEvents S As Src
+Private Sub S_E(n)
+Debug.Print "got"; n
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "sink ends"
+End Sub
+--- prints
+got 1 
+sink ends
+gone
+=== events raised in Class_Terminate of their sink
+--- M standard
+Public G As Src
+Sub Main()
+Set G = New Src
+Dim k As New Sink: Set k.S = G
+Set k = Nothing: Debug.Print "x": G.Go 3
+End Sub
+--- Src class
+Public Event E(n)
+Public Sub Go(n)
+RaiseEvent E(n)
+End Sub
+--- Sink class
+Public WithEvents S As Src
+Private Sub S_E(n)
+Debug.Print "got"; n
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "T": G.Go 9
+End Sub
+--- prints
+T
+got 9 
+x

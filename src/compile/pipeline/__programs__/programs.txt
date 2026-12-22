@@ -324,19 +324,19 @@ bye f
 bye e
 5
 made
-6
 bye g
+6
 made
 made
 bye i
-7
 bye h
+7
 made
-8
 bye j
+8
 made
-end
 bye k
+end
 === failed calls with a handler
 --- M standard
 Function Mk(ByVal n) As C
@@ -396,11 +396,11 @@ made
 bye d
 h 2 
 made
-h 3 
 bye g
+h 3 
 made
-h 4 
 bye j
+h 4 
 end
 === loop bounds that are no numbers
 --- M standard
@@ -468,3 +468,466 @@ End Sub
 hit
  2 
  1 
+=== late stores and indexes given objects with a default member
+--- M standard
+Sub Main()
+Dim o As Object, k As New K, v: Set o = New H
+On Error Resume Next
+o.C(k) = 5: Debug.Print Err.Number: Err.Clear
+Debug.Print o.C(k): Debug.Print Err.Number: Err.Clear
+o.L(k) = 5: Debug.Print Err.Number: Err.Clear
+o.L = k: Debug.Print Err.Number; TypeName(o.L); o.L: Err.Clear
+o.N = k: Debug.Print Err.Number; o.N: Err.Clear
+Set o.O = k: Debug.Print Err.Number; o.O: Err.Clear
+o.P(k) = k: Debug.Print Err.Number: Err.Clear
+o.Arr2(k) = 7: Debug.Print Err.Number: Err.Clear
+v = o.Arr2(k): Debug.Print Err.Number; v: Err.Clear
+End Sub
+--- H class
+Public L As Variant
+Public N As Long
+Public O As Object
+Public C As New Collection
+Private q(3) As Long
+Private Sub Class_Initialize()
+C.Add 1: C.Add 2: L = Array(1, 2, 3)
+End Sub
+Property Let P(i As Long, x As Long)
+Debug.Print "P"; i; x
+End Property
+Property Get Arr2()
+Arr2 = q
+End Property
+--- K class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = 1
+End Property
+--- prints
+ 424 
+ 1 
+ 0 
+ 450 
+ 0 Integer 1 
+ 0  1 
+ 0  1 
+P 1  1 
+ 13 
+ 451 
+ 0  0 
+=== sinks dropped while an event is raised
+--- M standard
+Public A As Sink, B As Sink
+Sub Main()
+Dim s As New Src: Set A = New Sink: Set B = New Sink: A.N = "a": B.N = "b": Set A.S = s: Set B.S = s
+s.Go 1: Debug.Print "after": s.Go 2
+End Sub
+--- Src class
+Public Event E(n)
+Public Sub Go(n)
+RaiseEvent E(n): Debug.Print "raised"
+End Sub
+--- Sink class
+Public WithEvents S As Src
+Public N
+Private Sub S_E(n)
+Debug.Print Me.N; n
+Set A = Nothing: Set B = Nothing
+Debug.Print "dropped"
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "ends " & N
+End Sub
+--- prints
+a 1 
+ends b
+dropped
+ 1 
+dropped
+ends a
+raised
+after
+raised
+=== sinks held by arrays, records and Variants
+--- M standard
+Private Type T
+S As Sink
+End Type
+Public G
+Sub Main()
+Dim s As New Src, a(1) As Sink, r As T, v, e As T
+Set a(0) = Mk(s, "arr"): Set r.S = Mk(s, "rec"): v = Array(Mk(s, "v")): G = v
+s.Go 1
+Erase a: r = e: s.Go 2: v = 0: s.Go 3: G = 0: s.Go 4
+Call Inner(s): s.Go 6
+End Sub
+Function Mk(s As Src, n) As Sink
+Set Mk = New Sink: Mk.N = n: Set Mk.S = s
+End Function
+Sub Inner(s As Src)
+Dim q(2), r As T: Set q(1) = Mk(s, "iq"): Set r.S = Mk(s, "ir"): s.Go 5
+End Sub
+--- Src class
+Public Event E(n)
+Public Sub Go(n)
+RaiseEvent E(n)
+End Sub
+--- Sink class
+Public WithEvents S As Src
+Public N
+Private Sub S_E(k)
+Debug.Print N; k
+End Sub
+--- prints
+arr 1 
+rec 1 
+v 1 
+v 2 
+v 3 
+iq 5 
+ir 5 
+=== elements of another type given to ByRef parameters
+--- M standard
+Sub S(x As Long)
+Debug.Print x
+End Sub
+Function F(x As Double, y As Long) As Double
+F = x + y
+End Function
+Sub Main()
+Dim v: v = Array(1, "3", 2.5)
+S v(0): Debug.Print TypeName(v(0))
+Debug.Print F(v(1), v(2)): Debug.Print TypeName(v(1)); TypeName(v(2))
+End Sub
+--- prints
+ 1 
+Long
+ 5 
+DoubleLong
+=== variables of another type given late to ByRef parameters
+--- M standard
+Sub Main()
+Dim o As Object, v, i As Integer: Set o = New K: v = "3": i = 4
+o.S v: Debug.Print TypeName(v)
+o.S i: Debug.Print TypeName(i)
+Dim a: a = Array("7"): o.S a(0): Debug.Print TypeName(a(0))
+End Sub
+--- K class
+Sub S(x As Long)
+Debug.Print x
+End Sub
+--- prints
+ 3 
+Long
+ 4 
+Integer
+ 7 
+String
+=== operands dropped by the rest of a statement
+--- M standard
+Public V
+Function Drop()
+V = Empty: Debug.Print "dropped": Drop = 0
+End Function
+Sub Main()
+V = Array(New C): Debug.Print V(0) Is Drop2()
+V = Array(New C): Debug.Print V(0).N & Drop()
+V = Array(New C): Debug.Print TypeName(V(0)), Drop()
+V = Array(New C): With V(0): Drop: Debug.Print .N: End With
+V = Array(New C): V(0).N = Drop(): Debug.Print "e"
+End Sub
+Function Drop2() As Object
+Drop
+End Function
+--- C class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "t"
+End Sub
+--- prints
+t
+dropped
+False
+t
+dropped
+0
+t
+dropped
+C              0 
+dropped
+
+t
+dropped
+t
+e
+=== records in Static variables and after trapped errors
+--- M standard
+Type R
+O As C
+End Type
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Sub Main()
+Dim i: For i = 1 To 2: Call S(i): Next
+On Error GoTo h
+Dim v: v = Array(Mk("a"), Mk("b"), 1 / 0)
+Exit Sub
+h: Debug.Print "h"; Err.Number: Resume n
+n: Debug.Print "n"
+Dim x As R: Set x.O = Mk("r"): Call Bad(x): Debug.Print "after": End Sub
+Sub S(i)
+Static r As R, a(1) As C
+Set r.O = Mk("s" & i): Set a(0) = Mk("q" & i): Debug.Print "S"; i
+End Sub
+Sub Bad(x As R)
+On Error Resume Next
+Dim y As R: y = x: Set x.O = Nothing: Debug.Print "in"
+Set y.O = Mk(1 / 0): Debug.Print "e"; Err.Number
+Set y.O = Nothing: Debug.Print "out"
+End Sub
+--- C class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "t" & N
+End Sub
+--- prints
+S 1 
+ts1
+tq1
+S 2 
+ta
+tb
+h 11 
+n
+in
+e 11 
+tr
+out
+after
+=== an instance kept by its Class_Terminate is empty
+--- M standard
+Public Keep As Object
+Sub Main()
+Dim c As New C: c.Fill: Set c = Nothing: Debug.Print "x"
+Debug.Print Keep.Show: Keep.Fill: Debug.Print Keep.Show: Set Keep = Nothing: Debug.Print "end"
+End Sub
+--- C class
+Private Type R
+O As D
+End Type
+Private v, o As D, a(1) As D, l As Long, r As R, s As String, d() As D
+Public Sub Fill()
+v = "vv": Set o = New D: Set a(1) = New D: l = 5: Set r.O = New D: s = "s": ReDim d(0): Set d(0) = New D
+End Sub
+Public Function Show()
+Show = TypeName(v) & (o Is Nothing) & (a(1) Is Nothing) & l & s & (r.O Is Nothing)
+End Function
+Private Sub Class_Terminate()
+Debug.Print "c": Set Keep = Me
+End Sub
+--- D class
+Private Sub Class_Terminate()
+Debug.Print "d"
+End Sub
+--- prints
+c
+d
+d
+d
+d
+x
+EmptyTrueTrue5sTrue
+StringFalseFalse5sFalse
+end
+=== records and arrays changed by reference
+--- M standard
+Type R
+O As C
+A() As C
+End Type
+Public M As R, MA() As C
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Sub P(x As R)
+Dim z As R: Set x.O = Mk("p1"): x = z: Debug.Print "p"
+Set x.O = Mk("p2"): ReDim x.A(1): Set x.A(0) = Mk("p3")
+End Sub
+Sub Q(x() As C)
+ReDim x(1): Set x(0) = Mk("q1"): ReDim x(2): Debug.Print "q": Set x(1) = Mk("q2")
+End Sub
+Function FA() As C()
+Dim r(1) As C: Set r(0) = Mk("fa"): FA = r
+End Function
+Sub V(x)
+x = Array(Mk("v1")): Debug.Print "v": x = 1
+End Sub
+Sub Main()
+P M: Debug.Print "1": Q MA: Debug.Print "2": MA = FA(): Debug.Print "3"
+Dim r As R: r = M: M = r: Set M.O = Nothing: Debug.Print "4": P r: Debug.Print "5"
+Dim w: V w: Debug.Print "6": w = FA(): Debug.Print "7": V w: Debug.Print "8"
+Dim c As New Collection: c.Add FA(): c.Add r.O: Debug.Print "9": Set c = Nothing: Debug.Print "10"
+With r: Set .O = Mk("w"): .O.N = "ww": Set .O = Nothing: End With: Debug.Print "11"
+Erase MA: Debug.Print "12"
+End Sub
+--- C class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "t" & N
+End Sub
+--- prints
+tp1
+p
+1
+tq1
+q
+2
+tq2
+3
+4
+tp2
+tp1
+p
+5
+v
+tv1
+6
+7
+tfa
+v
+tv1
+8
+9
+tfa
+10
+tp2
+tww
+11
+tfa
+12
+tp3
+=== arrays and objects given to properties
+--- M standard
+Sub Main()
+Dim h As New H, v, o As Object: Set o = h
+h.V = Array(New C): h.V = 1: Debug.Print "1"
+o.V = Array(New C): o.V = 1: Debug.Print "2"
+Set h.P = New C: Debug.Print "3": Set h.P = Nothing: Debug.Print "4"
+h.L = Array(New C): Debug.Print "5": v = h.L: h.L = 2: Debug.Print "6": v = 0: Debug.Print "7"
+Set o.P = New C: Set o.Q = New C: Debug.Print "8": Set o = Nothing: Set h = Nothing: Debug.Print "9"
+End Sub
+--- H class
+Public V, Q As C
+Private x As C, y
+Property Set P(ByVal n As C)
+Set x = n
+End Property
+Property Let L(ByVal n)
+y = n
+End Property
+Property Get L()
+L = y
+End Property
+--- C class
+Private Sub Class_Terminate()
+Debug.Print "t"
+End Sub
+--- prints
+t
+1
+t
+2
+3
+t
+4
+5
+6
+t
+7
+8
+t
+t
+9
+=== ParamArray arguments copied and replaced
+--- M standard
+Public G
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Sub A(ParamArray p())
+Debug.Print UBound(p): B p: Debug.Print "a"
+End Sub
+Sub B(ByVal q)
+G = q: Debug.Print "b"
+End Sub
+Sub D(ParamArray p())
+Set p(0) = Mk("d0"): Set p(1) = Nothing: Debug.Print "d"
+End Sub
+Sub R(ParamArray p())
+Dim t: t = p: Set p(0) = Nothing: p(1) = Array(p(1)): p(2) = 1: Debug.Print "r"
+End Sub
+Sub E(ParamArray p())
+Dim x: For Each x In p: Debug.Print x.N: Next: Set x = Nothing: Debug.Print "e"
+End Sub
+Sub Main()
+Dim o As C, v(1): Set o = Mk("o"): Set v(0) = Mk("v")
+A o, Mk("t"), v(0): Debug.Print "1": G = 0: Debug.Print "2"
+D o, Mk("u"): Debug.Print "3": R o, Mk("w"), v(1): Debug.Print "4"
+Set o = Mk("o2"): E o, Mk("x"), v(0): Set o = Nothing: Erase v: Debug.Print "5"
+End Sub
+--- C class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "t" & N
+End Sub
+--- prints
+ 2 
+b
+a
+1
+tt
+2
+to
+d
+tu
+3
+r
+tw
+td0
+4
+o2
+x
+v
+e
+tx
+to2
+tv
+5
+=== a stored object dropped by the index
+--- M standard
+Public V
+Function Drop()
+V = Empty: Debug.Print "dropped": Drop = 0
+End Function
+Function Mk(n)
+Set Mk = New C: Mk.N = n
+End Function
+Sub Main()
+Dim a(0): V = Array(Mk("first"))
+Set a(Drop()) = V(0): Debug.Print "1"
+Debug.Print TypeName(a(0)): Debug.Print "1b"
+Set a(0) = Nothing: Debug.Print "3"
+End Sub
+--- C class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "t " & N
+End Sub
+--- prints
+dropped
+1
+C
+1b
+t first
+3
