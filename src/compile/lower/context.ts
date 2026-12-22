@@ -79,7 +79,7 @@ export class ProgramContext {
 		return this.options.lazyForms?.has(name.toLowerCase()) ?? false;
 	}
 
-	/** Object references are counted (some class has a Class_Terminate). */
+	/** Object references are counted (see `ProgramAnalysis`). */
 	get lifetimes(): boolean {
 		return this.analysis.lifetimes;
 	}

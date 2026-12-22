@@ -37,7 +37,7 @@ export interface LoweredProgram {
 	readonly program: JsProgram;
 	readonly lines: readonly LineEntry[];
 	readonly diagnostics: readonly LowerDiagnostic[];
-	/** Object references are counted (some class has a Class_Terminate). */
+	/** Object references are counted (see `ProgramAnalysis`). */
 	readonly lifetimes: boolean;
 	/** What a debugger needs, when the program was compiled with one. */
 	readonly debug: { readonly table: DebugTable; readonly watches: WatchLowerer } | null;

@@ -7,7 +7,8 @@ import type {
 	TypeOfExpression,
 	UnaryExpression,
 } from 'vba-interpreter/lang';
-import type { StaticType } from 'vba-interpreter/semantic';
+import { VARIANT, type StaticType } from 'vba-interpreter/semantic';
+import { FALSE_FOR_NULL, mayBeNull } from './nullable';
 import { implicitConversion, VARIANT_OPERATORS } from '../bridge/names';
 import { binary, call, id, lit, str, type Expr } from '../ts/ast';
 import { ComparisonTranslator } from './comparisons';
@@ -63,14 +64,14 @@ export class OperatorTranslator {
 
 	unary(e: UnaryExpression): Expr {
 		if (wideNumber(subtypeOf(this.x, e.operand))) return variantExpr(this.x, e);
-		const v = this.x.value(e.operand);
+		const v = this.operand(e.operand);
 		switch (e.operator) {
 			case '+':
 				return v.expr;
 			case '-':
 				return isNumber(v.cat)
 					? this.checked(e, { kind: 'unary', op: '-', operand: v.expr })
-					: call(this.x.helper('vbNeg'), [v.expr]);
+					: call(this.x.helper('vbNeg'), [v.expr, ...(v.cat === 'object' ? [str('typed')] : [])]);
 			case 'Not':
 				if (this.x.typeOf(e.operand).kind === 'array')
 					return call(this.x.helper('vbNotArray'), [v.expr]);
@@ -85,7 +86,9 @@ export class OperatorTranslator {
 				if (v.cat === 'int') return { kind: 'unary', op: '~', operand: v.expr };
 				return call(this.x.helper('vbNot'), [
 					v.expr,
-					...(v.cat === 'string' || v.cat === 'object' ? [str('strict')] : []),
+					...(v.cat === 'string' || v.cat === 'object'
+						? [str(v.cat === 'object' ? 'typed' : 'strict')]
+						: []),
 				]);
 		}
 	}
@@ -104,8 +107,9 @@ export class OperatorTranslator {
 				? call(this.x.helper('nativeVariant'), [value])
 				: value;
 		}
-		const l = this.x.value(e.left);
-		const r = this.x.value(e.right);
+		const native = FALSE_FOR_NULL.has(e.operator);
+		const l = this.operand(e.left, native);
+		const r = this.operand(e.right, native);
 		const folded = this.x.ctx.facts.doubles.fold(e);
 		if (folded !== undefined) return this.constant(e, l.expr, r.expr, folded);
 		const numbers = isNumber(l.cat) && isNumber(r.cat);
@@ -214,14 +218,27 @@ export class OperatorTranslator {
 	private bitwise(op: string, l: TExpr, r: TExpr): Expr {
 		const text = (v: TExpr) => v.cat === 'string' || v.cat === 'object';
 		const strict = (text(l) || text(r)) && l.cat !== 'variant' && r.cat !== 'variant';
-		return this.helperCall(op, [l.expr, r.expr, ...(strict ? [str('strict')] : [])]);
+		// The default value of an object has a type of its own, which the result keeps.
+		const mode = l.cat === 'object' || r.cat === 'object' ? 'typed' : 'strict';
+		return this.helperCall(op, [l.expr, r.expr, ...(strict ? [str(mode)] : [])]);
 	}
 
-	/** `Year(v)`: a library function of a Variant, which may be Null and gives Null then. */
-	private passesNull(e: Expression): boolean {
-		const call = e.kind === 'CallOrIndex' ? this.x.ctx.bound.invocation(e) : undefined;
-		const [first] = call?.kind === 'library' ? call.site.params : [];
-		return !!first?.expression && this.x.typeOf(first.expression).kind === 'variant';
+	/** An operand; one that may be Null is a Variant to all but the comparisons that say False. */
+	private operand(e: Expression, native = false): TExpr {
+		const v = this.x.value(e);
+		if (native || v.cat === 'variant' || !mayBeNull(this.x.ctx.bound, e)) return v;
+		let inner = e;
+		while (inner.kind === 'Paren') inner = inner.expression;
+		// A native comparison would have lost the Null already.
+		const expr =
+			inner.kind === 'Binary' && FALSE_FOR_NULL.has(inner.operator)
+				? this.comparisons.compare(
+						inner.operator,
+						this.operand(inner.left),
+						this.operand(inner.right),
+					)
+				: variantExpr(this.x, e);
+		return { ...v, expr, type: VARIANT, cat: 'variant' };
 	}
 
 	/** `a & b & c`: keep Null and binary strings out of JS template literals. */
@@ -238,7 +255,7 @@ export class OperatorTranslator {
 		if (
 			this.x.ctx.facts.usesByteStrings ||
 			values.some((v) => v.cat === 'variant' || v.cat === 'object' || v.cat === 'array') ||
-			parts.some((p) => this.passesNull(p))
+			parts.some((p) => mayBeNull(this.x.ctx.bound, p))
 		) {
 			return call(
 				this.x.helper('Concat'),

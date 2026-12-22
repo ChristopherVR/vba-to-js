@@ -13790,3 +13790,196 @@ i 1
  0 
  0 
  450 
+=== not and or of objects and booleans, case ranges of text
+--- D class
+Private vv
+Public V
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = vv
+End Property
+Public Property Let Value(ByVal x)
+vv = x
+End Property
+--- M standard
+Sub S(n, x)
+Debug.Print n; TypeName(x); x
+End Sub
+Sub Main()
+Dim o As New D, q As Object, w, v, st As String, i As Integer, d As Double, sg As Single, l As Long
+Set q = o
+o.Value = 5: w = (Not o): S 1, w
+w = (Not q): S 2, w
+S 3, (Not o)
+i = 3: o.V = 2: S 4, (o.V Or i)
+S 5, (o Or i): S 6, (o And 2): S 7, (q Or i)
+o.V = 2&: S 8, (o.V Or i)
+S 9, Not (-True): S 10, -True: S 11, (Not (-True)) >= 0
+d = ((Not (-True)) >= 0): S 12, d
+d = (Not (-True)): S 13, d
+v = 1E+20!: st = (-v): S 14, st
+st = -v: S 15, st
+st = -(-sg): S 16, st
+v = 0.1!: st = (-((-v) / 3)): S 17, st
+st = (+v): S 18, st
+st = Abs(v): S 19, st
+On Error Resume Next
+Dim qs As String, a(1) As Long
+qs = "abd": a(1) = 5
+Select Case "b"
+Case "abc": S 20, 1
+Case qs To a(1), Is = 9007199254740993^: S 20, 2
+Case Else: S 20, 3
+End Select
+S 21, Err.Number: Err.Clear
+l = 7
+Select Case l
+Case "": S 22, 1
+Case 0.1 To True, Is >= 0.1!: S 22, 2
+Case Else: S 22, 3
+End Select
+S 23, Err.Number: Err.Clear
+Select Case d
+Case "": S 24, 1
+Case Else: S 24, 3
+End Select
+S 25, Err.Number: Err.Clear
+v = 5
+Select Case v
+Case "": S 26, 1
+Case "1/2/2000" To 1E+300, Is <> 0.1: S 26, 2
+Case Else: S 26, 3
+End Select
+S 27, Err.Number: Err.Clear
+v = "x"
+Select Case v
+Case "": S 28, 1
+Case "1/2/2000" To 1E+300: S 28, 2
+Case Else: S 28, 3
+End Select
+S 29, Err.Number: Err.Clear
+End Sub
+--- prints
+ 1 Integer-6 
+ 2 Integer-6 
+ 3 Integer-6 
+ 4 Integer 3 
+ 5 Integer 7 
+ 6 Integer 0 
+ 7 Integer 7 
+ 8 Long 3 
+ 9 Integer-2 
+ 10 Integer 1 
+ 11 BooleanFalse
+ 12 Double 0 
+ 13 Double-2 
+ 14 String-1E+20
+ 15 String-1E+20
+ 16 String0
+ 17 String3.333334E-02
+ 18 String0.1
+ 19 String0.1
+ 20 Integer 2 
+ 21 Long 13 
+ 22 Integer 1 
+ 23 Long 13 
+ 24 Integer 1 
+ 25 Long 13 
+ 26 Integer 2 
+ 27 Long 0 
+ 28 Integer 3 
+ 29 Long 0 
+=== null lengths
+--- M standard
+Sub Main()
+Dim v, l As Long
+v = Null
+If Len(v) < 5 Then Debug.Print "1T" Else Debug.Print "1F"
+If Len(v) <> 5 Then Debug.Print "2T" Else Debug.Print "2F"
+If Len(v) = 0 Then Debug.Print "3T" Else Debug.Print "3F"
+If Not Len(v) > 0 Then Debug.Print "4T" Else Debug.Print "4F"
+Debug.Print Len(v) + 1; IsNull(Len(v) * 2)
+If InStr(v, "a") = 0 Then Debug.Print "5T" Else Debug.Print "5F"
+If InStr(v, "a") < 1 Then Debug.Print "6T" Else Debug.Print "6F"
+Select Case Len(v)
+Case Is < 5: Debug.Print "7a"
+Case Else: Debug.Print "7b"
+End Select
+If StrComp(v, "a") <= 0 Then Debug.Print "8T" Else Debug.Print "8F"
+If Year(v) < 2000 Then Debug.Print "9T" Else Debug.Print "9F"
+If Len(v) Then Debug.Print "10T" Else Debug.Print "10F"
+On Error Resume Next
+l = 5: l = Len(v): Debug.Print l; Err.Number: Err.Clear
+l = 5: l = Len(v) + 1: Debug.Print l; Err.Number: Err.Clear
+End Sub
+--- prints
+1F
+2F
+3F
+4F
+NullTrue
+5F
+6F
+7b
+8F
+9F
+10F
+ 5  94 
+ 5  94 
+=== case tests of another kind
+--- M standard
+Sub Main()
+Dim bo As Boolean, d As Double, dt As Date, v, i As Integer, s As String
+On Error Resume Next
+Select Case bo
+Case "abc": Debug.Print 1
+Case Else: Debug.Print 2
+End Select
+Debug.Print Err.Number: Err.Clear
+Select Case (d = 0)
+Case "": Debug.Print 1
+Case Else: Debug.Print 2
+End Select
+Debug.Print Err.Number: Err.Clear
+Select Case dt
+Case "abc": Debug.Print 1
+Case Else: Debug.Print 2
+End Select
+Debug.Print Err.Number: Err.Clear
+Select Case i
+Case s: Debug.Print 1
+Case Else: Debug.Print 2
+End Select
+Debug.Print Err.Number: Err.Clear
+Select Case bo
+Case s To "x": Debug.Print 1
+Case Else: Debug.Print 2
+End Select
+Debug.Print Err.Number: Err.Clear
+Select Case bo
+Case Is < "x": Debug.Print 1
+Case Else: Debug.Print 2
+End Select
+Debug.Print Err.Number: Err.Clear
+s = "False"
+Select Case bo
+Case s: Debug.Print 1
+Case Else: Debug.Print 2
+End Select
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+ 1 
+ 13 
+ 1 
+ 13 
+ 1 
+ 13 
+ 1 
+ 13 
+ 1 
+ 13 
+ 1 
+ 13 
+ 1 
+ 0 

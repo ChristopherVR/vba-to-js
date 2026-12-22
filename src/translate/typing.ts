@@ -11,6 +11,7 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { libraryResultType } from './library-types';
+import { FALSE_FOR_NULL, mayBeNull } from './nullable';
 
 const RELATIONAL = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
 const LOGICAL = new Set(['And', 'Or', 'Xor', 'Eqv', 'Imp']);
@@ -95,6 +96,10 @@ export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 	// `\` and `Mod` give a whole number, whatever they divide.
 	if (e.kind === 'Binary' && WHOLE.has(e.operator) && t.kind === 'scalar' && !INTEGERS.has(t.name))
 		return whole(bound, e);
+	const nullable =
+		e.kind === 'Unary' ||
+		(e.kind === 'Binary' && e.operator !== '&' && !FALSE_FOR_NULL.has(e.operator));
+	if (nullable && t.kind === 'variant' && mayBeNull(bound, e)) return VARIANT;
 	if (e.kind === 'Binary' && FLOATING.has(e.operator)) {
 		const l = refinedType(bound, e.left);
 		const r = refinedType(bound, e.right);
@@ -109,7 +114,7 @@ export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 		}
 	}
 	if (e.kind === 'Unary' && e.operator === '-' && t.kind === 'scalar') {
-		if (t.name === 'Byte') return scalarType('Integer');
+		if (t.name === 'Byte' || t.name === 'Boolean') return scalarType('Integer');
 		if (t.name === 'String') return scalarType('Double');
 	}
 	if (e.kind === 'Name') {

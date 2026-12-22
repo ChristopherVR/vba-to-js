@@ -2,6 +2,7 @@
 // (`switch` compares with `===`, which is VBA's `=` for those), else an `if`/`else if` chain on
 // the subject, kept in a const for a Case range or an expression (VBA evaluates it once).
 import type { CaseTest, Expression, SelectCaseStatement } from 'vba-interpreter/lang';
+import { VARIANT } from 'vba-interpreter/semantic';
 import { READ_VALUE } from '../bridge/async';
 import { binary, call, castTo, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
@@ -11,6 +12,7 @@ import { endTest } from './lifetime';
 import { comparesAtSinglePrecision } from './comparisons';
 import { enumLiteral } from './enums';
 import type { TExpr } from './expressions';
+import { mayBeNull } from './nullable';
 import { isNumber } from './types';
 import { textOperand, wideNumber } from './numeric-variant';
 
@@ -45,7 +47,17 @@ export class Selection {
 
 	translate(s: SelectCaseStatement): Stmt[] {
 		const { value: plain, read } = this.subject(s);
-		const subject = { ...plain, expr: endTest(this.x, plain.expr, s.subject) };
+		const differs = s.cases.some((c) =>
+			c.tests.some((t) => t.kind === 'CaseIs' && t.operator === '<>'),
+		);
+		const subject = {
+			...plain,
+			expr: endTest(this.x, plain.expr, s.subject),
+			// Natively, everything differs from a Null.
+			...(differs && mayBeNull(this.x.ctx.bound, s.subject)
+				? { type: VARIANT, cat: 'variant' as const }
+				: {}),
+		};
 		if (this.switchable(s, subject)) return this.asSwitch(s, subject);
 		const pre: Stmt[] = [];
 		let value = subject;
@@ -87,12 +99,11 @@ export class Selection {
 			const tests = clause.tests.map((t) => this.test({ ...value, read: true }, t));
 			const joined = tests.reduce((a, b) => binary('||', a, b));
 			// Resuming after an error in a Case test goes on with the statements of that clause.
-			const native = clause.tests.every(
-				(t) =>
-					t.kind === 'CaseValue' &&
-					this.isConstant(t.value) &&
-					isNumber(this.x.value(t.value).cat) === isNumber(subject.cat),
-			);
+			const native = clause.tests.every((t) => {
+				if (t.kind !== 'CaseValue' || !this.isConstant(t.value)) return false;
+				const { cat } = this.x.value(t.value);
+				return cat === subject.cat || (isNumber(cat) && isNumber(subject.cat));
+			});
 			const test =
 				native && subject.cat !== 'variant' ? joined : this.body.proc.jumps.condition(joined);
 			return {

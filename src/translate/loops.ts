@@ -8,6 +8,7 @@ import type {
 	Statement,
 	WhileStatement,
 } from 'vba-interpreter/lang';
+import { mayBeNull } from './nullable';
 import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import { binary, call, id, lit, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
@@ -143,7 +144,8 @@ export class LoopTranslator {
 
 	/** Whether a bound may be Null, Empty or text, which JavaScript compares in its own way. */
 	private unchecked(e: Expression): boolean {
-		return this.x.typeOf(e).kind === 'variant' && !this.x.calls.fromHost(e);
+		const variant = this.x.typeOf(e).kind === 'variant' && !this.x.calls.fromHost(e);
+		return variant || mayBeNull(this.x.ctx.bound, e);
 	}
 
 	/** Whether a loop bound may be an object, whose default member is its value. */

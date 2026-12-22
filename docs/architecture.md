@@ -128,7 +128,9 @@ tells the helpers about its members in `class-metadata.ts`. The helpers have lat
 `statements.ts`, stores in `stores.ts` and their awaited forms in `async-members.ts` and
 `async-stores.ts`, and count objects in `lifetime.ts` over `object-frame.ts`. A form
 module is a class on `VbForm` (`helpers/forms.ts`), whose undeclared members come from the object
-`createUserForm` gives. `ImportSet` collects the
+`createUserForm` gives; `helpers/user-forms.ts` is `UserForms`. `object-checks.ts` and
+`typed-ref.ts` hold ByRef arguments to the declared types, and `translate/nullable.ts` says which
+typed expressions may be Null. `ImportSet` collects the
 helpers, other modules and the host object a module uses. Every construct either translates or
 adds a diagnostic with its VBA span (`front/diagnostics.ts`); see
 [translation.md](translation.md) for the shapes and the gaps.
@@ -339,8 +341,10 @@ interpreter's does.
 Class_Terminate runs when an object's last reference goes, at the end of the statement that
 dropped it, on the runtime's reference counting (`retain`, `release`, `escape`,
 `TerminationQueue`; `rt/lifetime.ts`). `ProgramAnalysis` turns it on only when some class
-declares a Class_Terminate, and then only for the procedures that can hold, create or drop an
-object (or call one that does); every other procedure compiles exactly as without it.
+declares a Class_Terminate or a `WithEvents` variable (which stops handling events with its
+object), or `UserForms` or a host's form objects need to know when a form goes, and then only for the procedures that can hold, create or drop an
+object (or call one that does); every other procedure compiles exactly as without it. A debug build includes them
+all, since a watch can drop an object anywhere.
 
 - Stores into a variable that can hold an object (Object, a class, a Variant) are counted:
   `x = $.sw(next, x)` retains the new value and releases the old one. Arrays that can hold objects
@@ -350,7 +354,7 @@ object (or call one that does); every other procedure compiles exactly as withou
   `Me` on entry, releases its locals in reverse order of declaration, then its result, parameters,
   With subjects and `Me` on every exit, and on an error exit collects at its own depth before
   rethrowing, so its objects terminate before a caller's handler runs.
-- Every statement of such a procedure ends with `if ($q.size > 0) $.gc($d, $m)`: it terminates
+- Every statement of such a procedure, a GoTo included, ends with `if ($q.size > 0) $.gc($d, $m)`: it terminates
   what its frame queued since entry through the runtime's `collectTerminations`, the loop the
   interpreter uses: an error in Class_Terminate is dropped and Err restored.
   A Class_Terminate that may wait on a host makes the procedures that collect async.

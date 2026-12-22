@@ -124,16 +124,18 @@ function involvesSingle(x: ExpressionTranslator, e: Expression): boolean {
 	const type = subtypeOf(x, e);
 	if (type.kind === 'scalar') return type.name === 'Single';
 	if (e.kind === 'Paren') return involvesSingle(x, e.expression);
-	if (e.kind === 'Unary') return involvesSingle(x, e.operand);
+	// A Variant operand may hold a Single itself.
+	const operand = (part: Expression): boolean =>
+		involvesSingle(x, part) || (x.ctx.facts.usesSingles && x.typeOf(part).kind === 'variant');
+	if (e.kind === 'Unary') return e.operator !== 'Not' && operand(e.operand);
 	if (e.kind === 'CallOrIndex') {
 		const inv = x.ctx.bound.invocation(e);
 		return (
 			inv?.kind === 'library' &&
 			VARIANT_RESULTS.has(inv.entry.name) &&
-			e.args.some((a) => !!a.value && involvesSingle(x, a.value))
+			e.args.some((a) => !!a.value && operand(a.value))
 		);
 	}
-	// A Variant operand may hold a Single itself.
 	return e.kind === 'Binary' && ARITHMETIC.has(e.operator) && x.ctx.facts.usesSingles;
 }
 

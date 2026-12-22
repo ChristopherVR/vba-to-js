@@ -47,7 +47,7 @@ export const hs = (next: Value, old: Value): Value => {
 
 export class Lifetimes {
 	constructor(
-		/** Some class has a Class_Terminate: objects are counted and queued. */
+		/** Objects are counted and queued (see `ProgramAnalysis` for when). */
 		readonly on: boolean,
 		private readonly slot: RunSlot,
 		private readonly err: ErrObject,

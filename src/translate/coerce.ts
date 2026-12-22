@@ -15,6 +15,7 @@ import { call, id, lit, present, str, type Expr } from '../ts/ast';
 import { enumLiteral } from './enums';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { accessorForm } from './members';
+import { mayBeNull } from './nullable';
 import { textOperand, variantExpr, wideNumber } from './numeric-variant';
 import { currencyValue } from './precision';
 import { categoryOf, isByteArray, isNumber, widthExpression } from './types';
@@ -49,7 +50,6 @@ function fitsLiteral(source: Expression | undefined, target: string): boolean {
 	return Number.isInteger(v) && v >= -(2 ** 63) && v < 2 ** 63;
 }
 
-const unwrapped = (e: Expression): Expression => (e.kind === 'Paren' ? unwrapped(e.expression) : e);
 const isSingle = (type: StaticType): boolean => type.kind === 'scalar' && type.name === 'Single';
 
 export function coerce(
@@ -66,13 +66,18 @@ export function coerce(
 	}
 	const name = target.enumName !== null ? 'Long' : target.name;
 	// A Single, or a product that may be one, is text by its own digits.
-	const computed = v.type.kind === 'variant' && source && unwrapped(source).kind === 'Binary';
+	const computed = v.type.kind === 'variant';
 	const text = name === 'String' && source && (isSingle(v.type) || computed);
 	const convert = (): Expr =>
 		call(x.helper(name in CONVERSION_OF_TYPE ? implicitConversion(name) : 'CVar'), [
-			text ? textOperand(x, source) : v.expr,
+			text ? textOperand(x, source, v.expr) : v.expr,
 			...(name === 'Date' && v.type.kind === 'scalar' && isNumber(v.cat) ? [str('typed')] : []),
 		]);
+	// Error 94 for a Null.
+	if (source && mayBeNull(x.ctx.bound, source)) {
+		if (name === 'Boolean') return call(x.helper('asBoolean'), [variantExpr(x, source)]);
+		return convert();
+	}
 	const literal = enumLiteral(x.ctx.bound, x.ctx.types, v.expr, target);
 	if (literal !== v.expr) return literal;
 	if (v.type.kind === 'scalar' && v.type.enumName === null && v.type.name === name) return v.expr;

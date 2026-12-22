@@ -232,6 +232,10 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   object default member still passes its value in a temporary.
   Calls passing an array element as a writable reference lock its array until the call
   returns or raises an error. Resizing a locked array raises error 10.
+  An expression given to a ByRef parameter is converted to its declared type first
+  (`Q(ref(asLong('abc')))` raises error 13), and an object is checked against the class of the
+  parameter (`asObject(o, Score)`). A Variant or a variable of another type that a late-bound call
+  passes ByRef keeps its own type when the procedure writes to it (`typedRef`).
   An explicitly parenthesized ByRef argument uses a temporary copy and keeps its parentheses
   when translated back to VBA.
   Statically matched named arguments use `boundArgs` to retain source order and evaluate
@@ -294,6 +298,9 @@ helpers so a JavaScript template or equality check cannot discard that byte.
 - `With x` is a block with a local constant (`const range = host.Range('B1')`), which keeps the
   object when a procedure that the block calls sets the variable to another one. Where a `With`
   block or `VarPtr` refers to a record, assigning the record fills its fields in place.
+- `Len(v)` and the other functions of the library that give Null for a
+  Null Variant are native numbers in comparisons that are false for a Null, as in VBA. Anywhere
+  else they stay Variants (`asLong(Len(v))` raises error 94 for Null).
 - Host objects named in `hostGlobals` (`Application`, `Range`, `ActiveDocument`, ...) and names
   the project does not declare are read from `host`, imported from the module you supply.
 - `Set` checks the class of the object against the declared type of its target: a wrong class is
@@ -328,8 +335,10 @@ The numeric Variant limitations below also apply to dictionary entries.
   finishes with `Resume Next`, a local callback handles each fault and lets a loop continue
   with the next statement of the same iteration.
 - Inline `On Error Resume Next` wraps individual statements, including file operations.
-  A failed `If` or pre-test loop condition enters its body. A failed `Select Case` subject
-  continues after the selection.
+  A failed `If`, Case test or pre-test loop condition enters its body (`Err.resumeTest`), and a
+  failed test after `Loop` ends the loop. A failed `For` header enters the body once. A `With`
+  block whose object fails is entered without one (`Err.resumeSubject`), so its members raise error
+  91. A failed `Select Case` subject continues after the selection.
 - Other jumps use a labelled switch loop. An error frame records the failed statement and
   its successor for `Resume` and `Resume Next`. A failed call resumes in its caller.
   `Erl` records the handling procedure's most recent numbered line at the fault.
@@ -369,7 +378,8 @@ returns the arguments as the handler left them. Without such an object a form ru
 the members it would give raise error 438. `Name = "x"` on a control stores through its default
 member (`Value`). `Show` is an ordinary synchronous call that returns when the host's method
 does: a dialog that waits for a person needs `async: true`
-([asynchronous forms](#asynchronous-forms)) or the compiled back end. The layout of the form (the designer header and the `.frx` file) is not translated; the module comes
+([asynchronous forms](#asynchronous-forms)) or the compiled back end. `UserForms` lists the loaded
+forms (`loadedForms({ Dialog })`): `Count`, `Item`, `Add` by name and `For Each`. The layout of the form (the designer header and the `.frx` file) is not translated; the module comes
 back as a form module with its code.
 
 ## Addresses and the null string
@@ -531,9 +541,12 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   VBA counts references and does not collect cycles: break the cycle with `Set x = Nothing`, as in
   VBA. A reference given to JavaScript (a host member, a property of a host object, the result of a
   function JavaScript called) is out of the count, so its object is not terminated either, as in
-  the compiled program. Neither is one stored in a record's field, or in an array that `ReDim`
-  gave to a Variant, or in a member of the host object. Generated code writes `tested(...)` around a condition that can drop an
-  object, which terminates before the body runs.
+  the compiled program. Neither is one stored in a record's field, or in an array that `ReDim` or
+  `Array` gave to a Variant. A project without a `Class_Terminate` counts nothing, so an object with
+  `WithEvents` variables goes on handling events after its last reference, until the variable is
+  set to another object or to Nothing. Generated code writes `tested(...)` around a condition that
+  can drop an object, which terminates before the body runs. What a failed statement dropped
+  terminates when the next one ends; the head of an `If`, `Select Case` or loop does not count.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
@@ -550,15 +563,12 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **A form's layout** and the other host options of a compiled program (`lazyUserForms`, document
   events): use the compiled back end. Synchronous code raises error 445 for a form object that
   `createUserForm` gives as a Promise: translate with `async: true`.
-- **ByRef temporaries**. An expression passed for a typed ByRef parameter that the procedure writes is
-  not converted to the parameter's type first, so `Q "abc"` for `x As Long` does not raise error 13.
-- **The `UserForms` collection** is read from `host`, like any name the project does not declare.
 - **Errors that reach JavaScript.** Fields are read without a check, so an untrapped use of a member
   of Nothing can leave a translated procedure as JavaScript's `TypeError`. Error handlers in VBA see
   error 91; JavaScript can ask `trappedError(e)` for the VBA error. An `End` statement leaves as a
   `VbaAbort` whose reason is `'end'`.
-- **A `For` header that fails under `On Error Resume Next`** skips the loop, where VBA enters the
-  body once.
+- **A negative zero** (`-d` when `d` is 0) prints as `0` where VBA prints `-0`: JavaScript's whole
+  numbers have one too, which must not show.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
 
 The output type-checks (TypeScript 7) with `strict`, `noUncheckedIndexedAccess`,
