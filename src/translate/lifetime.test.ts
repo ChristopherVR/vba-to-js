@@ -313,4 +313,112 @@ End Sub`,
 		expect(error).toBeNull();
 		expect(printed).toEqual(['new', 'made', 'release made']);
 	});
+
+	const owners = `Public Type Owner
+    O As Trace
+    Items As Variant
+End Type
+Function Make(ByVal tag As String) As Trace
+    Set Make = New Trace
+    Make.Tag = tag
+End Function
+`;
+
+	it('terminates nothing that arrays and records hold when a program ends', async () => {
+		const result = await translateAndRun(
+			[
+				{
+					name: 'M',
+					kind: 'standard',
+					source: `Dim kept As Variant
+${owners}Sub Main()
+    Dim r As Owner
+    Set r.O = Make("field")
+    r.Items = Array(Make("item"), Array(Make("nested")))
+    kept = Array(Make("kept"))
+    End
+End Sub
+`,
+				},
+				{ name: 'Trace', kind: 'class', source: trace },
+			],
+			'M',
+			'Main',
+		);
+		expect(result.printed).toEqual(['new', 'new', 'new', 'new']);
+	});
+
+	it('writes a counted record and a held operand only where they are needed', async () => {
+		const { printed, reversed } = await run(`Dim list(1) As Trace
+${owners}Function Clear() As Long
+    Erase list
+End Function
+Sub Take(ByVal t As Trace, ByVal n As Long)
+    Debug.Print t.Tag
+End Sub
+Sub Main()
+    Dim t As Trace, r As Owner
+    Set t = Make("local")
+    Take t, Clear()
+    Set list(0) = Make("element")
+    Take list(0), 1
+    Take list(0), Clear()
+    Set r.O = t
+End Sub
+`);
+		expect(printed).toEqual([
+			'new',
+			'local',
+			'new',
+			'element',
+			'element',
+			'release element',
+			'release local',
+		]);
+		const code = translateModules([
+			{ name: 'M', kind: 'standard', source: reversed[0]!.code },
+			{ name: 'Trace', kind: 'class', source: trace },
+		]).modules[0]!.code;
+		expect(code).toContain('countedRecord(');
+		expect(code).toMatch(/Take\(t, Clear\(\)\)/);
+		expect(code).toMatch(/Take\(heldObject\(list\[0\]!\), 1\)/);
+		expect(code).toMatch(/Take\(heldOperand\(list\[0\]!?\), Clear\(\)\)/);
+		expect(await runVba(reversed, 'Main')).toEqual({ lines: printed, error: null });
+	});
+
+	it('leaves the array a function gives to JavaScript out of the count', async () => {
+		const result = await translateAndRun(
+			[
+				{
+					name: 'M',
+					kind: 'standard',
+					source: `${owners}Function Main() As Variant
+    Main = Array(Make("given"), 1)
+End Function
+`,
+				},
+				{ name: 'Trace', kind: 'class', source: trace },
+			],
+			'M',
+			'Main',
+		);
+		expect(result.printed).toEqual(['new']);
+	});
+
+	it('terminates what deeply nested arrays hold without running out of stack', async () => {
+		const { printed } = await run(`${owners}Sub Main()
+    Dim v As Variant, i As Long, held(0) As Variant
+    v = Array(Make("deep"))
+    For i = 1 To 200
+        held(0) = v
+        v = held
+        held(0) = Empty
+    Next
+    Debug.Print "built"
+    v = Empty
+    Debug.Print "done"
+End Sub
+`);
+		expect(printed).toEqual(['new', 'built', 'release deep', 'done']);
+	});
 });
