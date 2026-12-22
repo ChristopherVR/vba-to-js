@@ -5,7 +5,6 @@ import type {
 	Expression,
 	ForEachStatement,
 	ForStatement,
-	Statement,
 	WhileStatement,
 } from 'vba-interpreter/lang';
 import { mayBeNull } from './nullable';
@@ -46,7 +45,7 @@ export class LoopTranslator {
 			start = call(this.x.helper('asVariant'), [start]);
 		if (counterType.kind === 'variant' && this.unchecked(s.start))
 			start = call(this.x.helper('loopBound'), [start, str('start')]);
-		const end = this.once(s.end, s.body, 'End', pre);
+		const end = this.once(s.end, s, 'End', pre);
 		const stepValue0 = s.step ? literalNumber(s.step) : 1;
 		// VBA evaluates start, end and step in that order: hoisting end or step hoists start too.
 		if ((pre.length > 0 || stepValue0 === undefined) && !isStable(s.start, s.body, this.body)) {
@@ -98,14 +97,7 @@ export class LoopTranslator {
 							value: lit(String(Math.abs(stepValue))),
 						};
 		} else {
-			const step = this.once(
-				s.step as Expression,
-				s.body,
-				'Step',
-				pre,
-				true,
-				checked === 'Variant',
-			);
+			const step = this.once(s.step as Expression, s, 'Step', pre, true, checked === 'Variant');
 			delta = step;
 			test = {
 				kind: 'cond',
@@ -168,7 +160,7 @@ export class LoopTranslator {
 	 */
 	private once(
 		e: Expression,
-		loopBody: readonly Statement[],
+		{ body: loopBody, counter }: ForStatement,
 		role: string,
 		pre: Stmt[],
 		force = false,
@@ -186,7 +178,7 @@ export class LoopTranslator {
 		const check = this.unchecked(e);
 		const value = check ? call(this.x.helper('loopBound'), [read]) : read;
 		force ||= object || check || text;
-		if (!force && isStable(e, loopBody, this.body)) return value;
+		if (!force && isStable(e, loopBody, this.body, counter)) return value;
 		const counterName = role === 'End' ? 'last' : 'step';
 		const name = this.body.proc.fresh(counterName);
 		pre.push({ kind: 'var', keyword: 'const', name, init: value, at: at(e.span) });

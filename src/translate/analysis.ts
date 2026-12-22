@@ -39,6 +39,7 @@ import { NullText } from './null-facts';
 import { restsUsedAsValues } from './rest-arrays';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
+import { rewritten } from './stable';
 
 /**
  * Whether a ByRef parameter is written in its own body in a way the caller must see: assigned,
@@ -51,24 +52,6 @@ function writesItself(p: ParamSymbol): boolean {
 	if (u.letWritten || u.setWritten) return true;
 	if (p.type.kind === 'array' || p.type.kind === 'udt') return false;
 	return u.forCounter || u.stringStatement || (u.redimmed && p.type.kind === 'variant');
-}
-
-/** The variables a statement other than an assignment gives a new value. */
-function rewritten(s: Statement): readonly Expression[] {
-	switch (s.kind) {
-		case 'ReDim':
-			return s.clauses.map((c) => c.target);
-		case 'MidAssignment':
-		case 'LSet':
-		case 'RSet':
-			return [s.target];
-		case 'For':
-			return [s.counter];
-		case 'ForEach':
-			return [s.element];
-		default:
-			return [];
-	}
 }
 
 const isSingle = (t: StaticType): boolean => t.kind === 'scalar' && t.name === 'Single';
