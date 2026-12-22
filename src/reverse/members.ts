@@ -39,6 +39,15 @@ export class MemberWriter {
 			this.proc.withs.at(-1) === o.object.name + '.value'
 		)
 			return atom(`.${vbaMember(prop)}`);
+		// `vbRequireObject(item).Drop()`: the block's subject, tested for Nothing.
+		if (
+			o.type === 'CallExpression' &&
+			o.callee.type === 'Identifier' &&
+			this.ctx.helpers.get(o.callee.name) === 'vbRequireObject' &&
+			o.arguments[0]?.type === 'Identifier' &&
+			o.arguments[0].name === this.proc.withs.at(-1)
+		)
+			return atom(`.${vbaMember(prop)}`);
 		if (o.type === 'Identifier') {
 			const v = this.proc.lookup(o.name);
 			if (!v && lower(o.name) === 'debug' && ['print', 'assert'].includes(lower(prop)))

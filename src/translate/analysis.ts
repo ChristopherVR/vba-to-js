@@ -148,13 +148,13 @@ export class ProgramFacts {
 		});
 	}
 
-	/** The binder keeps interface calls dynamic. The receiver still declares a signature. */
+	/** The binder keeps calls of interfaces and forms dynamic. The receiver still declares a signature. */
 	interfaceGroup(e: MemberAccess): PropertyGroup | undefined {
 		const receiver = e.object ?? this.bound.withBlock(e)?.statement.object;
 		const type = receiver && refinedType(this.bound, receiver);
 		if (type?.kind !== 'object' || !type.classModule) return undefined;
 		const iface = this.bound.module(type.classModule);
-		if (!iface || !this.interfaces.has(iface)) return undefined;
+		if (!iface || !(this.interfaces.has(iface) || iface.kind === 'form')) return undefined;
 		return iface.groups.get(e.member.name.toLowerCase());
 	}
 

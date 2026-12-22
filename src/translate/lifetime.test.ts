@@ -288,4 +288,29 @@ End Sub
 			.join('\n');
 		expect(code).not.toMatch(/moduleObjects|beginObjects|syncObjects|@vba:owned/);
 	});
+
+	it('leaves an object alone that a procedure stores in an undeclared name', async () => {
+		// Such a name is kept on the host object, which counts nothing.
+		const { printed, error } = await translateAndRun(
+			[
+				{
+					name: 'M',
+					kind: 'standard',
+					source: `Private Sub Renew(ByRef v)
+Set v = New Trace
+v.Tag = "made"
+End Sub
+Sub Main()
+Renew q
+Debug.Print q.Tag
+End Sub`,
+				},
+				{ name: 'Trace', kind: 'class', source: trace },
+			],
+			'M',
+			'Main',
+		);
+		expect(error).toBeNull();
+		expect(printed).toEqual(['new', 'made']);
+	});
 });

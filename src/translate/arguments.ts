@@ -357,6 +357,8 @@ export class ArgumentTranslator {
 					return this.accessorRef(
 						this.x.expr(e),
 						ctx.facts.addresses.uses ? [str(`host.${b.name.toLowerCase()}`)] : [],
+						// Nothing counts what the host object holds.
+						objects && ctx.facts.terminators,
 					);
 			}
 			if (b.kind === 'result') {

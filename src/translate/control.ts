@@ -374,7 +374,7 @@ function isStable(e: Expression, loopBody: readonly Statement[], body: BodyTrans
 	let written = false;
 	const visit = (n: Statement | Expression): void => {
 		if (written) return;
-		if (n.kind === 'Assignment' && n.target.kind === 'Name') {
+		if (n.kind === 'Assignment' && (n.target.kind === 'Name' || n.target.kind === 'MemberAccess')) {
 			const t = body.ctx.bound.binding(n.target);
 			if (t && 'symbol' in t && t.symbol === symbol) written = true;
 		}

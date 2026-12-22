@@ -77,12 +77,19 @@ export class CallTranslator {
 			return this.noted(this.objects.get(target, form.name, true), proc);
 		const receiver =
 			access === 'call' && !(target.kind === 'id' && target.name === 'this')
-				? call(this.x.helper('vbRequireObject'), [target])
+				? this.required(target)
 				: target;
 		return this.args.withRefs(
 			args,
 			this.noted(this.objects.call(receiver, form.name, args, true), proc),
 		);
+	}
+
+	/** The object of a call, error 91 for Nothing; a form's default instance always exists. */
+	private required(object: Expr): Expr {
+		const callee = object.kind === 'call' && object.callee.kind === 'id' ? object.callee.name : '';
+		if (/^(?:vba\d*_)?defaultForm$/.test(callee)) return object;
+		return call(this.x.helper('vbRequireObject'), [object]);
 	}
 
 	/** A standard module's procedure, imported when it is another module's. */
@@ -165,8 +172,7 @@ export class CallTranslator {
 			case 'member': {
 				if (!object) return this.x.notValue(e, NO_OBJECT);
 				const group = this.ctx.facts.interfaceGroup(e);
-				if (group?.forAccess('get'))
-					return this.invoke(group, 'get', call(this.x.helper('vbRequireObject'), [object]), []);
+				if (group?.forAccess('get')) return this.invoke(group, 'get', this.required(object), []);
 				const name = this.ctx.facts.memberName(b.name);
 				const receiver = e.object ?? this.ctx.bound.withBlock(e)?.statement.object;
 				const type = receiver && this.x.typeOf(receiver);
@@ -306,7 +312,7 @@ export class CallTranslator {
 		const group = callee.kind === 'MemberAccess' && this.ctx.facts.interfaceGroup(callee);
 		const access = statement ? 'call' : 'get';
 		if (group && group.reader) {
-			const receiver = statement ? object : call(this.x.helper('vbRequireObject'), [object]);
+			const receiver = statement ? object : this.required(object);
 			return this.invoke(group, access, receiver, this.args.forInterface(group.reader, args));
 		}
 		const actual = this.args.late(args);
