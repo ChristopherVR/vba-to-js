@@ -1,0 +1,152 @@
+// Where a ByRef argument lives: the variable, element or field an expression names as a `Ref`, or a
+// temporary cell for any other expression.
+import type { Expression } from 'vba-interpreter/lang';
+import type { VariableSymbol } from 'vba-interpreter/semantic';
+import { call, id, str, type Expr } from '../ts/ast';
+import type { ExpressionTranslator } from './expressions';
+import { holdsObject } from './lifetime';
+import { autoInstance } from './locals';
+import { widthExpression } from './types';
+
+export class ReferenceTranslator {
+	constructor(private readonly x: ExpressionTranslator) {}
+
+	/** A cell for an expression passed ByRef, which holds what the callee stores in it too. */
+	temporary(e: Expression, value: Expr, objects: boolean): Expr {
+		const copy = e.kind === 'Paren';
+		if (!objects || !this.x.proc?.objectSlots)
+			return call(this.x.helper(copy ? 'refCopy' : 'ref'), [value]);
+		return this.held(call(this.x.helper(copy ? 'objectRefCopy' : 'objectRef'), [value]), true);
+	}
+
+	/** An object made for an argument lives until the calling statement ends. */
+	held(value: Expr, object: boolean): Expr {
+		return object && this.x.proc?.objectSlots ? call(this.x.helper('heldObject'), [value]) : value;
+	}
+
+	/**
+	 * A `Ref` to the variable, element or field `e` names. `nullable`: the receiver tells the null
+	 * string from "", so a place that does not (or the other way round) is read as text.
+	 */
+	reference(e: Expression, objects = holdsObject(this.x.typeOf(e)), nullable = false): Expr {
+		const place = this.place(e, objects);
+		if (nullable && this.x.ctx.facts.nullText.holds(e))
+			return call(this.x.helper('nullTextRef'), [place]);
+		if (this.x.ctx.facts.nullText.reads(e) !== nullable)
+			return call(this.x.helper('textRef'), [place]);
+		const width = widthExpression(this.x, this.x.typeOf(e));
+		return width === undefined ? place : call(this.x.helper('fixedStringRef'), [place, width]);
+	}
+
+	private place(e: Expression, objects: boolean): Expr {
+		const ctx = this.x.ctx;
+		const b = e.kind === 'Name' || e.kind === 'MemberAccess' ? ctx.bound.binding(e) : undefined;
+		if (b?.kind === 'variable' && autoInstance(b.symbol)) {
+			const place = this.x.variable(b.symbol);
+			if (place.kind === 'member') {
+				const module = ctx.waits?.newClass(b.symbol);
+				if (module) ctx.waits?.cells.set(place.object, module);
+				return place.object;
+			}
+		}
+		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
+			// A module qualifier names the same storage as the unqualified variable.
+			// ES module imports are live but read-only, so their writes need a setter.
+			const { module, name } = b.symbol;
+			const qualified = e.kind === 'MemberAccess';
+			const variable = this.x.variable(b.symbol, qualified);
+			if (!ctx.isOther(module)) return this.accessorRef(variable, this.address(b.symbol));
+			const setter = ctx.imports.fromModule(
+				module,
+				ctx.generated(module).setter(ctx.valueName(name)),
+				qualified,
+			);
+			return call(this.x.helper('refTo'), [
+				{ kind: 'arrow', params: [], body: variable },
+				setter,
+				...this.address(b.symbol),
+			]);
+		}
+		if (e.kind === 'Name' && b) {
+			if (b.kind === 'dynamic' && b.fallback) {
+				if (ctx.facts.basicLocals.has(b.fallback))
+					return call(this.x.helper('basicRef'), [id(this.x.localName(b.fallback))]);
+				// Without Option Explicit an undeclared name is a variable, kept on the host object.
+				if (!ctx.module.options.explicit)
+					return this.accessorRef(
+						this.x.expr(e),
+						ctx.facts.addresses.uses ? [str(`host.${b.name.toLowerCase()}`)] : [],
+						// Nothing counts what the host object holds.
+						objects && ctx.facts.terminators,
+					);
+			}
+			if (b.kind === 'result') {
+				const own = this.x.proc?.places.get(b.symbol);
+				return own ? id(own) : this.accessorRef(this.x.place(e));
+			}
+			if (b.kind === 'param') {
+				const local = id(this.x.localName(b.symbol));
+				if (ctx.facts.refParams.has(b.symbol)) return local;
+				const own = this.x.proc?.places.get(b.symbol);
+				if (own) return id(own);
+				if (b.symbol.type.kind !== 'array' && !b.symbol.paramArray) return this.accessorRef(local);
+			}
+			if ((b.kind === 'variable' || b.kind === 'implicit') && ctx.facts.cells.has(b.symbol)) {
+				return id(this.x.localName(b.symbol));
+			}
+			if (b.kind === 'variable' || b.kind === 'implicit')
+				return this.accessorRef(this.x.variable(b.symbol), this.address(b.symbol));
+		}
+		if (e.kind === 'MemberAccess' && b?.kind === 'udtField') {
+			// A record does not count the objects its fields hold.
+			if (objects && ctx.facts.terminators) return this.accessorRef(this.x.place(e), [], true);
+			const record = this.x.calls.objectOf(e);
+			if (record) return call(this.x.helper('refProp'), [record, str(b.field.name)]);
+		}
+		if (e.kind === 'CallOrIndex') {
+			const kind = ctx.bound.invocation(e)?.kind;
+			if (kind === 'index') {
+				const indices = e.args.map((a) => (a.value ? this.x.long(a.value) : id('undefined')));
+				return call(this.x.helper('refItem'), [this.x.expr(e.target), ...indices]);
+			}
+			if (kind === 'dynamic' && this.x.typeOf(e.target).kind === 'variant') {
+				return call(this.x.helper('refIndex'), [
+					this.x.expr(e.target),
+					...this.x.calls.args.written(e.args),
+				]);
+			}
+		}
+		return this.temporary(e, this.x.expr(e), objects);
+	}
+
+	/** The name VarPtr knows a module or Static variable by, in a project that asks for addresses. */
+	private address(sym: VariableSymbol): Expr[] {
+		const { facts, isClass } = this.x.ctx;
+		const shared = sym.scope === 'module' || (sym.scope === 'static' && !isClass);
+		if (!facts.addresses.uses || !shared) return [];
+		const name = sym.scope === 'static' ? this.x.staticName(sym) : sym.name;
+		return [str(`${sym.module}.${name}`)];
+	}
+
+	/** A `Ref` over a place: `refProp(this, 'x')` for a field, `refTo(...)` for a variable. */
+	accessorRef(place: Expr, address: Expr[] = [], escapes = false): Expr {
+		if (place.kind === 'member' && address.length === 0 && !escapes)
+			return call(this.x.helper('refProp'), [place.object, str(place.name)]);
+		const name = place.kind === 'id' && place.name === 'v' ? 'value' : 'v';
+		const v = id(name);
+		return call(this.x.helper('refTo'), [
+			{ kind: 'arrow', params: [], body: place },
+			{
+				kind: 'arrow',
+				params: [{ name }],
+				body: {
+					kind: 'assign',
+					op: '=',
+					target: place,
+					value: escapes ? call(this.x.helper('escapeReference'), [v]) : v,
+				},
+			},
+			...address,
+		]);
+	}
+}

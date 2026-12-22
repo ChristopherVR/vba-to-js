@@ -12,7 +12,8 @@ import { shortType } from './declaration-style';
 import { ProcedureContext, type ModuleContext } from './context';
 import { bodyOf, isGoSubTarget } from './function-shape';
 import { unwrapLifetimes } from './lifetimes';
-import { hasMachine, MachineWriter, unwrapMachineCleanup } from './machine';
+import { MachineWriter } from './machine';
+import { hasMachine, unwrapMachineCleanup } from './machine-shape';
 import { annotated, arraySuffix, ParameterWriter, restoreValueParameter } from './params';
 import {
 	resultTypeOf,

@@ -12,8 +12,8 @@ import { wrapRuntimeObject } from './runtime-object';
 import type { Currency, LongLong, LongPtr } from './types';
 import {
 	codec,
+	fromResult,
 	fromStored,
-	fromValue,
 	fromVariant,
 	toValue,
 	unwrapOptionalValue,
@@ -123,7 +123,7 @@ function invoke(
 	}
 	if (result === undefined) return undefined;
 	if (variant === 'text' && result === NULL_STR) return null;
-	return (variant === 'storage' ? fromStored : variant ? fromVariant : fromValue)(result as Value);
+	return (variant === 'storage' ? fromStored : variant ? fromVariant : fromResult)(result as Value);
 }
 
 /**
@@ -146,16 +146,18 @@ export function lib<F>(
 	return helper as F;
 }
 
+type TextFunction = 'InStr' | 'InStrB' | 'InStrRev' | 'Replace' | 'Split' | 'StrComp' | 'Filter';
+
 /**
  * The string-comparing library functions (`InStr`, `Replace`, `StrComp`, `Filter`, ...) as an
  * `Option Compare Text` module calls them: an omitted Compare argument means text comparison.
  */
-export const Text: Readonly<Record<string, (...args: unknown[]) => any>> = Object.fromEntries(
+export const Text = Object.fromEntries(
 	LIBRARY_FUNCTIONS.filter((e) => e.convention === 'compare' && e.runtime !== null).map((e) => [
 		e.name,
 		lib<(...args: unknown[]) => unknown>(e.name, 1),
 	]),
-);
+) as Readonly<Record<TextFunction, (...args: unknown[]) => any>>;
 
 /** These procedures can return several numeric subtypes, depending on the arguments. */
 export const VariantMath = {

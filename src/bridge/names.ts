@@ -21,10 +21,27 @@ export const NEW_ENUM = '@vba:newEnum';
 export const INTERFACE_MEMBERS = '@vba:interfaceMembers';
 /** The field that counts an instance's references, in a project with a Class_Terminate. */
 export const OWNED_FIELDS = '@vba:owned';
+/** The field that connects the `WithEvents` variables that code outside the class can assign. */
+export const WATCHED_FIELDS = '@vba:events';
 /** Marks the class of a module's `exact` members, which JavaScript callers use. */
 export const EXACT_MEMBERS = '@vba:exact';
 /** Indexed property methods and ByRef positions, keyed by lower-case member name. */
 export const DISPATCH_PREFIX = '@vba:dispatch:';
+/**
+ * How late-bound code stores into the members it names, `total=field:3,rate=let:5,owner=set`: a
+ * variable of type Long, a Property Let that takes a Double and one with a Property Set only. The
+ * type is left out where a Variant or an object goes.
+ */
+export const STORED_MEMBERS = '@vba:stored';
+export const STORED_FIELD = 'field:';
+/** A variable of an object type: a Let stores into the default member of what it holds. */
+export const STORED_OBJECT = 'field:9';
+
+/**
+ * The numeric types of a class's members that late-bound code reads, `count=2,rate=6`: a JavaScript
+ * number does not know them.
+ */
+export const RESULT_TYPES = '@vba:results';
 
 /** Read-only compatibility with older translated files. */
 export const FRIEND_MARKER = '@vba-friend';
@@ -187,5 +204,13 @@ export const isCanonicalName = (name: string): boolean => vbaNameOf(name).canoni
 export const MODULE_METADATA = '@vba:module:';
 /** A Static procedure gives every local persistent storage. */
 export const STATIC_PROCEDURE = '@vba:static';
+/** A setter whose kind its parameter's type does not tell (see `setterKind`). */
+export const SETTER_KIND = '@vba:setter:';
 /** A lexical alias for a local that shares a name with a module binding. */
 export const SHADOW_LOCAL = '@vba:shadow:';
+
+/**
+ * Whether a `set X(value)` accessor is a Property Set or a Property Let when it does not say: a
+ * setter of an object is a Set.
+ */
+export const setterKind = (takesObject: boolean): 'let' | 'set' => (takesObject ? 'set' : 'let');

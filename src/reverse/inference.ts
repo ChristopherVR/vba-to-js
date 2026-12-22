@@ -140,6 +140,16 @@ export class TypeInference {
 		return owner?.members.get(lower(prop))?.type ?? null;
 	}
 
+	/** How the property a member access stores into is written, when its class is known. */
+	setterOf(e: B.Node): 'let' | 'set' | undefined {
+		if (e.type !== 'MemberExpression' || e.computed || e.property.type !== 'Identifier')
+			return undefined;
+		// `d.value` of a cell is the variable itself.
+		if (e.property.name === 'value' && this.kindOf(e.object)?.ref) return undefined;
+		const owner = e.object.type === 'ThisExpression' ? this.ctx.info.cls : this.classOf(e.object);
+		return owner?.members.get(lower(e.property.name))?.setter;
+	}
+
 	/** The type two branches share, if they share one. */
 	private same(a: B.Node, b: B.Node): VbaType | null {
 		const ta = this.kindOf(a);

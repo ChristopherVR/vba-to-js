@@ -184,7 +184,7 @@ export class SelectWriter {
 				out.push({ tests: null, body: node });
 				break;
 			}
-			const tests = this.tests(node.test, subject);
+			const tests = this.tests(this.x.calls.resumedTest(node.test) ?? node.test, subject);
 			if (!tests) return null;
 			out.push({ tests, body: node.consequent });
 			node = node.alternate;

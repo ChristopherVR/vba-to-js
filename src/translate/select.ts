@@ -3,15 +3,16 @@
 // the subject, kept in a const for a Case range or an expression (VBA evaluates it once).
 import type { CaseTest, Expression, SelectCaseStatement } from 'vba-interpreter/lang';
 import { READ_VALUE } from '../bridge/async';
-import { binary, call, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
+import { binary, call, castTo, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
 import { endsAbruptly } from './jumps';
 import { endTest } from './lifetime';
-import { comparesAtSinglePrecision } from './operators';
+import { comparesAtSinglePrecision } from './comparisons';
+import { enumLiteral } from './enums';
 import type { TExpr } from './expressions';
 import { isNumber } from './types';
-import { wideNumber } from './numeric-variant';
+import { textOperand, wideNumber } from './numeric-variant';
 
 export class Selection {
 	constructor(private readonly body: BodyTranslator) {}
@@ -21,14 +22,23 @@ export class Selection {
 	}
 
 	/**
-	 * The subject, and whether it is the value of an object: an asynchronous translation reads that
-	 * once, before the tests, as each of them would wait for it again.
+	 * The subject, and whether it is the value of an object: read once, before the
+	 * tests, as each of them would read it again.
 	 */
 	subject(s: SelectCaseStatement): { readonly value: TExpr; readonly read: boolean } {
-		const value = this.x.value(s.subject);
-		if (!this.x.ctx.waits?.mayBeObject(s.subject)) return { value, read: false };
+		const plain = this.x.value(s.subject);
+		const value =
+			plain.type.kind === 'variant'
+				? { ...plain, expr: textOperand(this.x, s.subject, plain.expr) }
+				: plain;
+		if (!this.x.ctx.objects.mayBeObject(s.subject)) return { value, read: false };
 		return {
-			value: { ...value, expr: call(this.x.helper(READ_VALUE), [value.expr]) },
+			value: {
+				...value,
+				expr: call(this.x.helper(this.x.ctx.options.async ? READ_VALUE : 'asVariant'), [
+					value.expr,
+				]),
+			},
 			read: true,
 		};
 	}
@@ -46,7 +56,19 @@ export class Selection {
 		);
 		if (hasDynamicTest || read || !isPlain(s.subject)) {
 			const name = this.body.proc.fresh('selected');
-			pre.push({ kind: 'var', keyword: 'const', name, init: subject.expr, at: at(s.subject.span) });
+			// A constant's type is its literal, and TypeScript narrows a Boolean to the value it was
+			// given: neither may be compared with another value.
+			const { kind } = subject.expr;
+			const boolean = subject.cat === 'boolean' && (kind === 'lit' || isPlain(s.subject));
+			const type = boolean ? undefined : { str: 'string', lit: 'number' }[kind as string];
+			pre.push({
+				kind: 'var',
+				keyword: 'const',
+				name,
+				type,
+				init: boolean ? castTo(subject.expr, 'boolean') : subject.expr,
+				at: at(s.subject.span),
+			});
 			value = { ...subject, expr: id(name) };
 			this.body.ctx.waits?.like(value.expr, subject.expr);
 		}
@@ -62,8 +84,12 @@ export class Selection {
 				clauses[i + 1]?.span.start.offset ??
 				s.elseBody?.[0]?.span.start.offset ??
 				s.span.end.offset;
-			const tests = clause.tests.map((t) => this.test(value, t));
-			const test = tests.reduce((a, b) => binary('||', a, b));
+			const tests = clause.tests.map((t) => this.test({ ...value, read: true }, t));
+			const joined = tests.reduce((a, b) => binary('||', a, b));
+			// Resuming after an error in a Case test goes on with the statements of that clause.
+			const native = clause.tests.every((t) => t.kind === 'CaseValue' && this.isConstant(t.value));
+			const test =
+				native && subject.cat !== 'variant' ? joined : this.body.proc.jumps.condition(joined);
 			return {
 				kind: 'if',
 				test,
@@ -84,16 +110,17 @@ export class Selection {
 	}
 
 	private matches(subject: TExpr, t: CaseTest): Expr {
-		const ops = this.x.ops;
+		const compare = (op: string, of: Expression): Expr =>
+			this.x.ops.comparisons.condition(op, subject, this.x.value(of));
 		switch (t.kind) {
 			case 'CaseValue':
-				return ops.compareCondition('=', subject, this.x.value(t.value));
+				return compare('=', t.value);
 			case 'CaseIs':
-				return ops.compareCondition(t.operator, subject, this.x.value(t.value));
+				return compare(t.operator, t.value);
 			case 'CaseRange':
 				return call(this.x.helper('caseRangeMatches'), [
-					ops.compareCondition('>=', subject, this.x.value(t.from)),
-					ops.compareCondition('<=', subject, this.x.value(t.to)),
+					compare('>=', t.from),
+					compare('<=', t.to),
 				]);
 		}
 	}
@@ -122,6 +149,11 @@ export class Selection {
 		return b?.kind === 'const' || b?.kind === 'enumMember' || b?.kind === 'libraryConstant';
 	}
 
+	private isAssigned(e: Expression): boolean {
+		const b = e.kind === 'Name' ? this.x.ctx.bound.binding(e) : undefined;
+		return !!b && 'symbol' in b && 'usage' in b.symbol && b.symbol.usage.written;
+	}
+
 	private asSwitch(s: SelectCaseStatement, subject: TExpr): Stmt[] {
 		this.body.proc.breakables.push('switch');
 		const cases = s.cases.map((c, i) => {
@@ -131,7 +163,14 @@ export class Selection {
 				s.span.end.offset;
 			const body = this.body.list(c.body, end, c.span.start.line);
 			return {
-				tests: c.tests.map((t) => this.x.expr((t as { value: Expression }).value)),
+				tests: c.tests.map((t) =>
+					enumLiteral(
+						this.x.ctx.bound,
+						this.x.ctx.types,
+						this.x.expr((t as { value: Expression }).value),
+						subject.type,
+					),
+				),
 				body: endsAbruptly(body) ? body : [...body, { kind: 'break' } as Stmt],
 			};
 		});
@@ -147,7 +186,13 @@ export class Selection {
 			});
 		}
 		this.body.proc.breakables.pop();
-		return [{ kind: 'switch', subject: subject.expr, cases, at: at(s.span) }];
+		// TypeScript narrows a variable to the member it was just given.
+		const { type } = subject;
+		const chosen =
+			type.kind === 'scalar' && type.enumName !== null && this.isAssigned(s.subject)
+				? castTo(subject.expr, this.x.ctx.types.ts(type))
+				: subject.expr;
+		return [{ kind: 'switch', subject: chosen, cases, at: at(s.span) }];
 	}
 }
 

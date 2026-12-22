@@ -72,7 +72,7 @@ End Sub`);
 });
 
 describe('places without the null string or an address', () => {
-	it('reports where an empty string counts as null', async () => {
+	it('asks an array of Strings and a Variant for the null string', async () => {
 		const source = `Sub Main()
 Dim items(2) As String, v As Variant
 Debug.Print StrPtr(items(1)) = 0;
@@ -80,11 +80,25 @@ items(1) = "a": Debug.Print StrPtr(items(1)) = 0; StrPtr(items(1)) = StrPtr(item
 v = "": Debug.Print StrPtr(v) = 0
 End Sub`;
 		const { code, messages } = translate(source);
-		expect(code).toContain("StrPtr(items[1], 'empty')");
-		expect(messages).toHaveLength(5);
+		expect(code).toContain('StrPtr(nullText(items, 1))');
+		expect(messages).toEqual([]);
+		const run = await translateAndRun([{ name: 'M', kind: 'standard', source }], 'M', 'Main');
+		expect(run.printed).toEqual(['TrueFalseTrueFalse']);
+	});
+
+	it('reports where an empty string counts as null', async () => {
+		const source = `Sub Main()
+Dim items As New Collection
+items.Add ""
+Debug.Print StrPtr(items(1)) = 0;
+items.Add "a": Debug.Print StrPtr(items(2)) = 0
+End Sub`;
+		const { code, messages } = translate(source);
+		expect(code).toContain("StrPtr(items.value.Item(1), 'empty')");
+		expect(messages).toHaveLength(2);
 		expect(messages[0]).toMatch(/^StrPtr\(items\(1\)\): .* an empty string here counts as null$/);
 		const run = await translateAndRun([{ name: 'M', kind: 'standard', source }], 'M', 'Main');
-		expect(run.printed).toEqual(['TrueFalseTrueTrue']);
+		expect(run.printed).toEqual(['TrueFalse']);
 	});
 
 	it('reports a tracked String that gets its text from a place without the null string', () => {
@@ -98,12 +112,10 @@ s = n: s = Trim$(v): s = "x": s = Err.Description
 Take items(1): Take s
 Debug.Print StrPtr(s) = 0
 End Sub`);
+		// An element and a Variant keep it.
 		expect(messages.map((m) => m.split(': the null string')[0])).toEqual([
-			'items(0)',
-			'v',
 			'CStr(v)',
 			'IIf(n, vbNullString, "x")',
-			'items(1)',
 		]);
 	});
 

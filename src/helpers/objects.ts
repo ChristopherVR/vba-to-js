@@ -106,9 +106,9 @@ export const Err = {
 		const s = session();
 		return s.err.raise(toValue(number), v(source), v(description), v(helpFile), v(helpContext), s);
 	},
-	/** Raises a VBA `Error number` statement, preserving it separately from explicit Err.Raise. */
+	/** The `Error number` statement: unlike `Err.Raise`, it keeps nothing of what Err held. */
 	raiseStatement(number: number): never {
-		return Err.Raise(number);
+		throw new VbaRuntimeError(number);
 	},
 	/** `Err.Clear`. */
 	Clear(): void {

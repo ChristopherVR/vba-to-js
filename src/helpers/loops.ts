@@ -17,36 +17,38 @@ import { arrayStore } from './array-store';
 import { dispatchName } from './lookup';
 import { runtimeObject } from './runtime-object';
 import { session } from './session';
-import { vbMember } from './statements';
+import { isScalar, needsObject, vbMember } from './statements';
 import { fromStored, fromVariant, toValue, type Variant } from './values';
 
 /**
- * `For Each x In obj`: arrays and iterables as they are, error 438 otherwise.
- * An unallocated managed array raises 92. With inline Resume Next, a simple
- * control variable retains its value and the body runs once on the broken loop.
+ * `For Each x In obj`: arrays and iterables as they are. An unallocated array raises 92, Nothing 91
+ * and a value without elements 13, 424 or 438. With inline Resume Next, a simple control variable
+ * retains its value and the body runs once on the broken loop.
  */
 export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable<Variant> {
-	const bridge = runtimeObject(target);
-	if (bridge) return bridge.each();
-	const store = arrayStore(target);
-	if (store?.rank === 0) {
-		const error = new VbaRuntimeError(92);
-		if (!resumeItem) throw error;
+	try {
+		return elementsOf(target);
+	} catch (error) {
+		if (!resumeItem || !(error instanceof VbaRuntimeError)) throw error;
 		session().err.capture(error);
 		return resumeItem;
 	}
+}
+
+function elementsOf(target: Variant): Iterable<Variant> {
+	const bridge = runtimeObject(target);
+	if (bridge) return bridge.each();
+	const store = arrayStore(target);
+	if (store?.rank === 0) throw new VbaRuntimeError(92);
 	if (store) return locking(store, target as Iterable<Variant>);
 	if (Array.isArray(target)) return target;
-	if (target !== null && typeof target === 'object') {
-		const name = dispatchName(target, NEW_ENUM);
-		if (name) {
-			const values = vbMember(target, name);
-			if (values !== null && typeof values === 'object' && Symbol.iterator in values)
-				return values as Iterable<Variant>;
-			return noMember('_NewEnum');
-		}
-	}
-	if (target !== null && typeof target === 'object' && Symbol.iterator in target) return target;
+	if (target === undefined || toValue(target).vt === VT.Null) throw new VbaRuntimeError(424);
+	if (target !== null && isScalar(target)) throw new VbaRuntimeError(13);
+	needsObject(target, '_NewEnum');
+	const name = dispatchName(target, NEW_ENUM);
+	const values = name ? vbMember(target, name) : target;
+	if (values !== null && typeof values === 'object' && Symbol.iterator in values)
+		return values as Iterable<Variant>;
 	return noMember('_NewEnum');
 }
 

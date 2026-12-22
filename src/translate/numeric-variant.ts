@@ -5,6 +5,7 @@ import type { BoundProcedure, StaticType } from 'vba-interpreter/semantic';
 import { VARIANT_OPERATORS } from '../bridge/names';
 import { NUMERIC_TYPES } from '../bridge/types';
 import { call, lit, str, type Expr } from '../ts/ast';
+import { nullVariant } from './null-text';
 import type { ExpressionTranslator } from './expressions';
 import { currencyValue, extendedValue } from './precision';
 
@@ -40,18 +41,25 @@ function mode(x: ExpressionTranslator, ...operands: Expression[]): Expr {
 	return str(operands.every((e) => x.ctx.bound.typeOf(e).kind !== 'variant') ? 'typed' : 'variant');
 }
 
-/** Untyped constants take their numeric subtype from their initializer. */
-function subtypeOf(x: ExpressionTranslator, e: Expression): StaticType {
+/**
+ * The numeric subtype of an operand: an untyped constant takes it from its initializer, and a
+ * public variable of a class has its declared one, where the binder says Variant.
+ */
+export function subtypeOf(x: ExpressionTranslator, e: Expression): StaticType {
 	const binding =
 		e.kind === 'Name' || e.kind === 'MemberAccess' ? x.ctx.bound.binding(e) : undefined;
 	return binding?.kind === 'const' && !binding.symbol.type
 		? x.typeOf(binding.symbol.value)
-		: x.typeOf(e);
+		: e.kind === 'MemberAccess' && x.typeOf(e).kind === 'variant'
+			? x.ctx.objects.typeOf(e)
+			: x.typeOf(e);
 }
 
 /** Pass a value through a Variant argument, store or arithmetic expression. */
 export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 	if (e.kind === 'Paren') return variantExpr(x, e.expression);
+	const text = nullVariant(x, e);
+	if (text) return text;
 	const extended = extendedValue(x, e);
 	if (extended) {
 		const type = x.typeOf(e);
@@ -107,8 +115,8 @@ export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
  * A value about to become text. A JavaScript number does not know it was a Single, whose text has
  * 7 digits and not the 15 of a Double, so the subtype goes with it. Any other value keeps `expr`.
  */
-export function textOperand(x: ExpressionTranslator, e: Expression): Expr {
-	return involvesSingle(x, e) ? variantExpr(x, e) : x.expr(e);
+export function textOperand(x: ExpressionTranslator, e: Expression, expr?: Expr): Expr {
+	return involvesSingle(x, e) ? variantExpr(x, e) : (expr ?? x.expr(e));
 }
 
 /** Whether `e` is a Single, or a Variant that arithmetic on a Single produces. */

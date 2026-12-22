@@ -115,14 +115,12 @@ export class DirectReturns {
 
 /**
  * The value of `F = value`. A Variant result reads the default member of an object, as the
- * assignment to a result variable does; only asynchronous translations do it here so far.
+ * assignment to a result variable does.
  */
 function letResult(body: BodyTranslator, value: Expression, type: StaticType): Expr {
 	const { x, ctx } = body;
 	const reads =
-		type.kind === 'variant' &&
-		x.typeOf(value).kind === 'variant' &&
-		ctx.waits?.mayBeObject(value) === true;
+		type.kind === 'variant' && x.typeOf(value).kind === 'variant' && ctx.objects.mayBeObject(value);
 	return reads
 		? call(x.helper('copyArray'), [call(x.helper('asVariant'), [x.coerced(value, type)])])
 		: coerceLet(x, value, type);

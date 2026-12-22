@@ -289,8 +289,8 @@ End Sub
 		expect(code).not.toMatch(/moduleObjects|beginObjects|syncObjects|@vba:owned/);
 	});
 
-	it('leaves an object alone that a procedure stores in an undeclared name', async () => {
-		// Such a name is kept on the host object, which counts nothing.
+	it('counts an object that a procedure stores in an undeclared name', async () => {
+		// The host object has no such member, so the name is a local of the procedure.
 		const { printed, error } = await translateAndRun(
 			[
 				{
@@ -311,6 +311,6 @@ End Sub`,
 			'Main',
 		);
 		expect(error).toBeNull();
-		expect(printed).toEqual(['new', 'made']);
+		expect(printed).toEqual(['new', 'made', 'release made']);
 	});
 });

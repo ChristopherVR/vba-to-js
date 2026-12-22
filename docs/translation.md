@@ -50,8 +50,11 @@ Set `basic: true` on each plain Basic module passed to `compileProgram` or
 such as `doc = ThisComponent` can store an object reference in an Object or Variant
 variable, function result, ByRef parameter, record field or array slot. An explicit
 `Let` still uses the default property. A scalar assigned to an Object raises error 424.
-In generated TypeScript, a writable undeclared name uses an existing host property
-when present and otherwise lives in a procedure-local cell.
+In generated TypeScript, an undeclared name that a procedure writes or passes to a
+writable parameter uses the host object's property when it has one, and is otherwise a
+variable of the procedure (`const total = basicLocal(host, 'total')`). So it is in every
+module without `Option Explicit`, VBA's included. A name that is only read is a property
+of the host object: `host.total`.
 
 Plain Basic packs `RGB(1, 2, 3)` as `&H010203`. The `Red`, `Green` and `Blue` functions
 read that order. Each input channel must be in the range 0 to 255 after conversion
@@ -159,6 +162,12 @@ conversions. Project classes retain their declared default getters and setters i
 metadata, so `Object` and Variant references can use the same members. A native host object
 uses `_Default`, `Value` or `Item`. A Let from a Variant holding an object also reads its
 default member once. A class Property Let taking a Variant receives the actual object.
+A store through an `Object` or a Variant follows the same rules: the class names in reserved
+static fields what each member is stored as (`'@vba:stored'`) and the numeric type each one gives
+(`'@vba:results'`), so `o.Count = "7"` stores a Long, and `o.Item = obj` reads the default member
+unless the member is a Property Let that takes a Variant or an object.
+A setter that is a `Property Set` of a Variant, or a `Property Let` of an object, says so in a
+`'@vba:setter:set'` or `'@vba:setter:let'` directive, and comes back as it was.
 An implicit Let into an existing object in a typed array or a public class field writes through
 the object's default property (using the same rule as an object variable). When the target's class defines a
 parameterless default property with a Let setter, the translator uses its declared name rather
@@ -254,7 +263,10 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   `lateRef` keeps writable storage available for a project method while a host receives
   only values. Translating back restores argument names and explicit parentheses.
   Events are `VbEvent` fields (`Changed.raise(v)`).
-  `WithEvents` fields are hooked with `hookEvents`.
+  `WithEvents` fields are hooked with `hookEvents` where the class sets them. For a `Public` one,
+  which other modules can set, and one that nothing sets, the class calls
+  `watchEvents(this, 'Source')`: a store from anywhere then connects the handlers. Both come back
+  as `WithEvents`.
 - A class member with `VB_UserMemId = -4` provides the enumerator for `For Each`.
   For example, a class can return a Collection's `[_NewEnum]` for each new loop.
 - `Dim score As New Score` in a procedure or standard module becomes a reference cell from
@@ -279,7 +291,9 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   selected`), `For` (a `for` with the bounds held in constants when they are not plain),
   `For Each` (`for ... of`, through `each()` for arrays or late-bound values), `Do`/`While` loops,
   `Exit For`/`Exit Do` (`break`), `Exit Sub`/`Exit Function` (`return`).
-- `With x` is a block with a local constant (`const range = host.Range('B1')`).
+- `With x` is a block with a local constant (`const range = host.Range('B1')`), which keeps the
+  object when a procedure that the block calls sets the variable to another one. Where a `With`
+  block or `VarPtr` refers to a record, assigning the record fills its fields in place.
 - Host objects named in `hostGlobals` (`Application`, `Range`, `ActiveDocument`, ...) and names
   the project does not declare are read from `host`, imported from the module you supply.
 - `Set` checks the class of the object against the declared type of its target: a wrong class is
@@ -368,7 +382,10 @@ keeps its address.
 `StrPtr(answer) = 0` tells a cancelled `InputBox` from an empty answer. A String variable whose
 `StrPtr` is taken, and those it gets its text from, are `NullableString` (`string | null`): null is
 `vbNullString`, an unassigned variable or a cancelled `InputBoxText(...)`, and every other read is
-`answer ?? ''`. This covers procedures and properties of the project, those of classes included. A
+`answer ?? ''`. This covers procedures and properties of the project, those of classes included,
+record fields and the public fields of a class. An array of Strings and a Variant hold the null
+string without a type of their own: `nullText(items, 1)` asks for it and `nullVariant(text)` keeps
+it in a Variant. A
 text that reaches such a variable from anywhere else that may have held the null string (see
 [Addresses](#what-does-not-translate-and-why)) is reported. All other strings stay plain.
 
@@ -515,7 +532,7 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   VBA. A reference given to JavaScript (a host member, a property of a host object, the result of a
   function JavaScript called) is out of the count, so its object is not terminated either, as in
   the compiled program. Neither is one stored in a record's field, or in an array that `ReDim`
-  gave to a Variant, or in an undeclared name, which is kept on the host object. Generated code writes `tested(...)` around a condition that can drop an
+  gave to a Variant, or in a member of the host object. Generated code writes `tested(...)` around a condition that can drop an
   object, which terminates before the body runs.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
@@ -525,18 +542,32 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **`LSet` between records that hold references** (see above).
 - **Addresses.** Nothing can read or write through the numbers `VarPtr`, `StrPtr`, `ObjPtr` and
   `AddressOf` give. `VarPtr` of a value that is no variable, element or field is reported. The null
-  string is kept apart from `""` only in String variables, parameters, private fields of a class and
-  the results of functions and properties that no late-bound call, interface or default member
-  reaches. `StrPtr` of an array element, a record field, a Variant or a public field is reported
-  and gives 0 for any empty string; a String variable that gets its text from one is reported too,
-  and is never the null string because of it.
+  string is kept apart from `""` in variables, parameters, array elements, fields and the results of
+  functions and properties that no late-bound call, interface or default member reaches. `StrPtr`
+  of anything else that can hold text (an item of a Collection or a Dictionary, `IIf(...)`) is
+  reported and gives 0 for any empty string; a String variable that gets its text from one is
+  reported too, and is never the null string because of it.
 - **A form's layout** and the other host options of a compiled program (`lazyUserForms`, document
   events): use the compiled back end. Synchronous code raises error 445 for a form object that
   `createUserForm` gives as a Promise: translate with `async: true`.
 - **ByRef temporaries**. An expression passed for a typed ByRef parameter that the procedure writes is
   not converted to the parameter's type first, so `Q "abc"` for `x As Long` does not raise error 13.
 - **The `UserForms` collection** is read from `host`, like any name the project does not declare.
+- **Errors that reach JavaScript.** Fields are read without a check, so an untrapped use of a member
+  of Nothing can leave a translated procedure as JavaScript's `TypeError`. Error handlers in VBA see
+  error 91; JavaScript can ask `trappedError(e)` for the VBA error. An `End` statement leaves as a
+  `VbaAbort` whose reason is `'end'`.
+- **A `For` header that fails under `On Error Resume Next`** skips the loop, where VBA enters the
+  body once.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
+
+The output type-checks (TypeScript 7) with `strict`, `noUncheckedIndexedAccess`,
+`exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `isolatedModules`, `noImplicitOverride`,
+`noImplicitReturns` and `noFallthroughCasesInSwitch`; `src/translate/strict.test.ts` checks every
+test program so. `noUnusedLocals`, `erasableSyntaxOnly` and `noPropertyAccessFromIndexSignature` are
+not aimed at: VBA code declares names it does not use, and an `Enum` is a TypeScript `enum`. A record
+type is imported with `type`, an array parameter has as many dimensions as it is used with, an
+element that is read has a `!`, and a number that is no member of an `Enum` is written `5 as Color`.
 
 Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that
 declares an `Enum` (TypeScript `enum` needs a transform): use `--experimental-transform-types`, a

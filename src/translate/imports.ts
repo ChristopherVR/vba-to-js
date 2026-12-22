@@ -7,7 +7,8 @@ import { call, id, str, type Expr, type Stmt } from '../ts/ast';
 export class ImportSet {
 	private readonly helpers = new Map<string, string>();
 	private readonly helperTypes = new Set<string>();
-	private readonly named = new Map<string, Set<string>>();
+	/** The names imported from each module, and whether each is only a type (a record). */
+	private readonly named = new Map<string, Map<string, boolean>>();
 	private readonly namespaces = new Set<string>();
 	/** The local name of the host object, once the module uses it. */
 	private host: string | undefined;
@@ -104,7 +105,7 @@ export class ImportSet {
 	 * `Module2.Foo` when the source qualified it or another declaration takes its name.
 	 * A VBA local can also be called Module2, in which case prefer the named import.
 	 */
-	fromModule(module: string, name: string, qualified = false): Expr {
+	fromModule(module: string, name: string, qualified = false, onlyType = false): Expr {
 		const key = name.toLowerCase();
 		const owner = this.owners.get(key);
 		const explicit = qualified && (this.namespaces.has(module) || !this.isTaken(module));
@@ -119,10 +120,10 @@ export class ImportSet {
 		this.owners.set(key, module);
 		let names = this.named.get(module);
 		if (!names) {
-			names = new Set();
+			names = new Map();
 			this.named.set(module, names);
 		}
-		names.add(name);
+		names.set(name, onlyType);
 		return id(name);
 	}
 
@@ -166,7 +167,9 @@ export class ImportSet {
 			if (this.namespaces.has(module) && names.size === 0) continue;
 			out.push({
 				kind: 'import',
-				names: [...names].sort().map((name) => ({ name })),
+				names: [...names]
+					.sort(([a], [b]) => (a < b ? -1 : 1))
+					.map(([name, onlyType]) => ({ name, onlyType })),
 				from: `./${module}${this.suffix}`,
 			});
 		}

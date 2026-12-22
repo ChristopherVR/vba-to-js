@@ -4,7 +4,7 @@
 // only for a member the object or its class defines (else error 438).
 import { isJsMachinery, isUnsafeMember } from '../bridge/names';
 import type { WaitTags } from './async/tags';
-import { assign, call, member, str, type Expr } from '../ts/ast';
+import { assign, call, member, present, str, type Expr } from '../ts/ast';
 
 export class ObjectMembers {
 	/** `helper` names a helper of the translation and records its import. */
@@ -18,21 +18,21 @@ export class ObjectMembers {
 	get(object: Expr, name: string, known = false): Expr {
 		return this.guarded(name, known)
 			? call(this.helper('vbMember'), [object, str(name)])
-			: this.noted(member(object, name), object, name, known);
+			: this.noted(member(present(object), name), object, name, known);
 	}
 
 	/** `obj.name(args)`, or `vbCall(obj, 'name', args)` for a guarded name. */
 	call(object: Expr, name: string, args: readonly Expr[], known = false): Expr {
 		return this.guarded(name, known)
 			? call(this.helper('vbCall'), [object, str(name), ...args])
-			: this.noted(call(member(object, name), [...args]), object, name, known);
+			: this.noted(call(member(present(object), name), [...args]), object, name, known);
 	}
 
 	/** `obj.name = value`, or `vbSetMember(obj, 'name', value)` for a guarded name. */
 	set(object: Expr, name: string, value: Expr, known = false): Expr {
 		return this.guarded(name, known)
 			? call(this.helper('vbSetMember'), [object, str(name), value])
-			: assign(this.noted(member(object, name), object, name, known), value);
+			: assign(this.noted(member(present(object), name), object, name, known), value);
 	}
 
 	private noted(out: Expr, object: Expr, name: string, known: boolean): Expr {

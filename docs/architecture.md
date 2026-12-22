@@ -119,7 +119,14 @@ module with `ModuleTranslator` into the TypeScript AST of `ts/ast.ts`, which `Ts
 with a source map back to the VBA. `ProgramFacts` (`translate/analysis.ts`) answers the
 whole-program questions: which ByRef parameters a procedure writes (those become `Ref<T>`),
 which procedures need a state machine, which classes are interfaces, which storage has its
-address taken (`AddressFacts`) and which String places keep the null string (`NullText`). A form
+address taken (`AddressFacts`), which String places keep the null string (`NullText`), how many
+dimensions arrays have (`ArrayRanks`), and which parameters of events are references
+(`event-facts.ts`). Assignments are in `assign.ts` (a variable, a member), `indexed-stores.ts` (with
+indices) and `storage.ts` (`ReDim`, `Mid`, `LSet`); arguments in `arguments.ts`, with the storage a
+ByRef one names in `references.ts`; comparisons in `comparisons.ts`; loops in `loops.ts`; what a class
+tells the helpers about its members in `class-metadata.ts`. The helpers have late-bound reads in
+`statements.ts`, stores in `stores.ts` and their awaited forms in `async-members.ts` and
+`async-stores.ts`, and count objects in `lifetime.ts` over `object-frame.ts`. A form
 module is a class on `VbForm` (`helpers/forms.ts`), whose undeclared members come from the object
 `createUserForm` gives. `ImportSet` collects the
 helpers, other modules and the host object a module uses. Every construct either translates or

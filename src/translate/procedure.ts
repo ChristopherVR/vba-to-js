@@ -9,7 +9,7 @@ import {
 	type ParamSymbol,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
-import { PRAGMA, SHADOW_LOCAL, STATIC_PROCEDURE } from '../bridge/names';
+import { PRAGMA, setterKind, SETTER_KIND, SHADOW_LOCAL, STATIC_PROCEDURE } from '../bridge/names';
 import {
 	assign,
 	call,
@@ -28,6 +28,7 @@ import { ExpressionTranslator } from './expressions';
 import { JumpTranslator } from './jumps';
 import { countObjects, holdsObject, objectSlots } from './lifetime';
 import { declareVariable, initialValue, slotType } from './locals';
+import { accessorForm } from './members';
 import { NULL_TEXT, nullableStore } from './null-text';
 import { exportedVariant } from './numeric-variant';
 import { shapeOf } from './shape';
@@ -153,15 +154,34 @@ export class ProcedureTranslator {
 			exprStmt(str(`${SHADOW_LOCAL}${alias}:${this.ctx.valueName(symbol.name)}`)),
 		);
 		if (decl.isStatic) aliases.unshift(exprStmt(str(STATIC_PROCEDURE)));
+		const setter = bp.kind === 'PropertySet' ? 'set' : 'let';
+		if (this.isAccessor() && setterKind(bp.params.at(-1)?.type.kind === 'object') !== setter)
+			aliases.unshift(exprStmt(str(SETTER_KIND + setter)));
 		return {
 			params,
 			returnType:
 				returns && resultType
-					? slotType(this.x, bp.result, this.ctx.types.declaration(resultType, decl))
+					? slotType(
+							this.x,
+							bp.result,
+							this.ctx.types.declaration(
+								bp.result ? this.ctx.facts.ranks.typed(bp.result) : resultType,
+								decl,
+							),
+						)
 					: undefined,
 			body: aliases.length ? [...aliases, ...out] : out,
 			statics: bp.statics.map((s) => ({ symbol: s, name: this.x.staticName(s) })),
 		};
+	}
+
+	/** Whether the procedure is written as `set X(value)`. */
+	private isAccessor(): boolean {
+		const { bp, ctx } = this;
+		if (bp.kind !== 'PropertyLet' && bp.kind !== 'PropertySet') return false;
+		const group = ctx.module.groups.get(bp.name.toLowerCase());
+		const names = ctx.generated();
+		return !!group && accessorForm(group, bp, (n) => n, names).style === 'accessor';
 	}
 
 	/** Locals declared inside a block (or not at all) are declared at the top of the function. */
@@ -177,7 +197,11 @@ export class ProcedureTranslator {
 		const name = this.proc.localName(p);
 		if (p.paramArray) return { name, type: `${this.ctx.imports.type('Variant')}[]`, rest: true };
 		const nullable = this.ctx.facts.nullText.has(p);
-		const base = slotType(this.x, p, this.ctx.types.declaration(p.type, p.declaration));
+		const base = slotType(
+			this.x,
+			p,
+			this.ctx.types.declaration(this.ctx.facts.ranks.typed(p), p.declaration),
+		);
 		if (this.ctx.facts.refParams.has(p)) {
 			const type = `${this.ctx.imports.type('Ref')}<${base}>`;
 			if (!p.optional) return { name, type };
@@ -214,7 +238,7 @@ export class ProcedureTranslator {
 	 */
 	private ownPlace(p: ParamSymbol | VariableSymbol, local = this.proc.localName(p)): Stmt {
 		const name = this.proc.fresh(`${local}Place`);
-		const init = this.x.calls.args.accessorRef(id(local));
+		const init = this.x.calls.args.refs.accessorRef(id(local));
 		this.proc.places.set(p, name);
 		return { kind: 'var', keyword: 'const', name, init };
 	}

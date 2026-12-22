@@ -4,18 +4,10 @@
 // output keeps the members' order, their comments and the blank lines between them.
 import type { ModuleMember, Span } from 'vba-interpreter/lang';
 import type { BoundProcedure } from 'vba-interpreter/semantic';
-import {
-	DEFAULT_GET,
-	DEFAULT_LET,
-	DEFAULT_SET,
-	DISPATCH_PREFIX,
-	FRIEND_METADATA,
-	INTERFACE_MEMBERS,
-	NEW_ENUM,
-	PRAGMA,
-} from '../bridge/names';
+import { PRAGMA } from '../bridge/names';
 import { call, exprStmt, id, str, type ClassMember, type Stmt } from '../ts/ast';
 import { commentStmt } from './body';
+import { ClassMetadata } from './class-metadata';
 import { at, type ModuleContext } from './context';
 import { DeclarationTranslator } from './declarations';
 import { ExpressionTranslator } from './expressions';
@@ -36,15 +28,14 @@ export class ModuleTranslator {
 	private readonly top: Stmt[] = [];
 	/** Class members, for a class module. */
 	private readonly members: ClassMember[] = [];
-	private readonly friendMembers: string[] = [];
-	private readonly interfaceMembers = new Set<string>();
-	private readonly dispatch = new Map<string, string>();
+	private readonly metadata: ClassMetadata;
 	private lastLine = 0;
 
 	constructor(private readonly ctx: ModuleContext) {
 		this.x = new ExpressionTranslator(ctx, null);
 		this.decls = new DeclarationTranslator(ctx, this.x);
 		this.exact = new ExactSurface(ctx, this.x);
+		this.metadata = new ClassMetadata(ctx, this.x);
 	}
 
 	/** The module's statements, without its imports (they are known only once it is written). */
@@ -74,19 +65,9 @@ export class ModuleTranslator {
 					...this.formConstructor(),
 					...this.members,
 					...ownedFields(this.ctx, this.x, this.members),
+					...this.metadata.watchedFields(),
 					...exact.getter,
-					...this.dispatchMembers(),
-					...(this.friendMembers.length > 0
-						? [
-								{
-									kind: 'field',
-									name: FRIEND_METADATA,
-									static: true,
-									readonly: true,
-									init: { kind: 'array', items: this.friendMembers.map(str) },
-								} as const,
-							]
-						: []),
+					...this.metadata.members(),
 					...(rest as ClassMember[]),
 				],
 			},
@@ -118,45 +99,6 @@ export class ModuleTranslator {
 			},
 			{ kind: 'blank' },
 		];
-	}
-
-	/** Keep the declared member names available through a Variant or Object reference. */
-	private dispatchMembers(): ClassMember[] {
-		const { defaultMember, newEnum } = this.ctx.module;
-		const fields: ClassMember[] = [];
-		for (const [key, value] of this.dispatch) {
-			fields.push({
-				kind: 'field',
-				name: DISPATCH_PREFIX + key,
-				static: true,
-				readonly: true,
-				init: str(value),
-			});
-		}
-		for (const v of this.ctx.module.variables)
-			if (!v.isPublic && this.ctx.facts.late.reaches(v.name))
-				this.interfaceMembers.add(this.ctx.valueName(v.name).toLowerCase());
-		if (this.interfaceMembers.size) {
-			fields.push({
-				kind: 'field',
-				name: INTERFACE_MEMBERS,
-				static: true,
-				readonly: true,
-				init: str([...this.interfaceMembers].join(',')),
-			});
-		}
-		for (const [name, group, access] of [
-			[DEFAULT_GET, defaultMember, 'get'],
-			[DEFAULT_LET, defaultMember, 'let'],
-			[DEFAULT_SET, defaultMember, 'set'],
-			[NEW_ENUM, newEnum, 'get'],
-		] as const) {
-			const proc = group?.forAccess(access);
-			if (!group || !proc) continue;
-			const form = accessorForm(group, proc, (n) => this.ctx.valueName(n), this.ctx.generated());
-			fields.push({ kind: 'field', name, static: true, readonly: true, init: str(form.name) });
-		}
-		return fields;
 	}
 
 	/** Adds items with the comments before them; `topLevel` items stay outside a class. */
@@ -254,7 +196,7 @@ export class ModuleTranslator {
 		const iface = implementedBy(bp.module, bp.name);
 		const isPublic = bp.isPublic || iface !== undefined;
 		if (!bp.isPublic && (iface || this.ctx.facts.late.reaches(bp.name)))
-			this.interfaceMembers.add(form.name.toLowerCase());
+			this.metadata.interfaceMembers.add(form.name.toLowerCase());
 		if (!this.ctx.isClass) {
 			return [
 				...statics,
@@ -278,36 +220,8 @@ export class ModuleTranslator {
 			];
 		}
 		const kind = form.style === 'accessor' ? (bp.kind === 'PropertyGet' ? 'get' : 'set') : 'method';
-		if (
-			group &&
-			this.ctx.generated().qualified.has(group) &&
-			bp.isPublic &&
-			(kind !== 'method' || group.method)
-		) {
-			// The interface class can itself be instantiated and accessed through Object.
-			this.dispatch.set(`${kind === 'set' ? 'alias' : 'get'}:${name}`, form.name);
-		}
-		if (kind === 'method' && bp.isPublic && bp.declaration.scope !== 'Friend') {
-			// JavaScript method names alone don't describe indexed properties or Ref cells.
-			if (bp.kind.startsWith('Property')) {
-				const access = bp.kind.slice('Property'.length).toLowerCase();
-				this.dispatch.set(`${access}:${name}`, form.name);
-			}
-			if (this.ctx.facts.late.members.has(bp)) {
-				const names = bp.params.map((p) => p.name + (p.paramArray ? '*' : p.optional ? '?' : ''));
-				this.dispatch.set(`params:${form.name.toLowerCase()}`, names.join(','));
-			}
-			if (bp.kind.startsWith('Property') || this.ctx.facts.late.members.has(bp)) {
-				const types = bp.params.map((p) => (p.type.kind === 'scalar' ? p.type.vt : ''));
-				if (types.some(Boolean))
-					this.dispatch.set(`types:${form.name.toLowerCase()}`, types.join(','));
-			}
-			this.writableParameters(bp, form.name);
-		} else if (this.ctx.isForm && bp.kind === 'Sub' && bp.name.includes('_')) {
-			// The host object calls the module's event handlers, public or not.
-			this.writableParameters(bp, form.name);
-		}
-		if (bp.declaration.scope === 'Friend') this.friendMembers.push(`${kind}:${form.name}`);
+		this.metadata.member(bp, group, form.name, kind);
+		if (bp.declaration.scope === 'Friend') this.metadata.friendMembers.push(`${kind}:${form.name}`);
 		return [
 			...statics,
 			{
@@ -320,18 +234,6 @@ export class ModuleTranslator {
 				at: where,
 			},
 		];
-	}
-
-	/** Which parameters take a cell, for a call that finds the method at run time. */
-	private writableParameters(bp: BoundProcedure, name: string): void {
-		const refs = bp.params.flatMap((p, i) =>
-			this.ctx.facts.refParams.has(p)
-				? [String(i)]
-				: this.ctx.facts.writtenRests.has(p)
-					? ['*']
-					: [],
-		);
-		if (refs.length) this.dispatch.set(`ref:${name.toLowerCase()}`, refs.join(','));
 	}
 }
 

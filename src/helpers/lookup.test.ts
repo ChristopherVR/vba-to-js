@@ -1,6 +1,7 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { vbCall, vbIndex, vbMember, vbSetMember } from './statements';
+import { vbCall, vbIndex, vbMember } from './statements';
+import { vbSetMember } from './stores';
 
 const refused = expect.objectContaining({ number: 438 });
 
@@ -52,8 +53,10 @@ describe('member lookup on built-in prototypes', () => {
 		const values = [1, 2].values();
 		for (const name of ['constructor', 'Constructor'])
 			expect(() => vbMember(values, name)).toThrow(refused);
-		for (const target of [[1], 'text', new Map(), new Date(), /x/])
+		for (const target of [[1], new Map(), new Date(), /x/])
 			expect(() => vbMember(target, 'constructor')).toThrow(refused);
+		// Text is no object at all.
+		expect(() => vbMember('text', 'constructor')).toThrow(expect.objectContaining({ number: 424 }));
 	});
 });
 

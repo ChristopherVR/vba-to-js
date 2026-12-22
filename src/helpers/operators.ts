@@ -9,7 +9,7 @@ import * as rt from 'vba-interpreter/runtime';
 import type { Value } from 'vba-interpreter/runtime';
 import { isForm } from './form-registry';
 import { session } from './session';
-import { fromValue, fromVariant, toValue, type Variant } from './values';
+import { fromResult, fromValue, fromVariant, toValue, type Variant } from './values';
 
 type Arith = (a: Value, b: Value, strict?: boolean, env?: rt.VbaEnv) => Value;
 type Relation = (
@@ -32,8 +32,11 @@ const arith =
 	(op: Arith) =>
 	(a: Variant, b: Variant, mode?: NumericMode): Variant => {
 		const result = op(toValue(a), toValue(b), mode === 'typed', session());
-		return mode ? fromVariant(result) : fromValue(result);
+		return arithmeticResult(result, mode);
 	};
+
+const arithmeticResult = (result: Value, mode?: NumericMode): Variant =>
+	(mode ? fromVariant : fromResult)(result);
 
 const relation =
 	(op: Relation) =>
@@ -66,9 +69,9 @@ export const vbPow = (a: Variant, b: Variant, mode?: NumericMode): Variant =>
 	(mode ? fromVariant : fromValue)(rt.pow(toValue(a), toValue(b), session()));
 /** `-a`. */
 export const vbNeg = (a: Variant, mode?: NumericMode): Variant =>
-	(mode ? fromVariant : fromValue)(rt.neg(toValue(a), mode === 'typed', session()));
+	arithmeticResult(rt.neg(toValue(a), mode === 'typed', session()), mode);
 
-/** `a = b`; pass `vbTextCompare` for an Option Compare Text module. */
+/** `a = b`; `vbTextCompare` for an Option Compare Text module, then what is known of the operands. */
 export const vbEq = relation(rt.eq);
 /** `a <> b`. */
 export const vbNe = relation(rt.ne);
@@ -133,7 +136,7 @@ export const Eqv = arith(rt.eqv);
 export const Imp = arith(rt.imp);
 /** `Not a`. */
 export const vbNot = (a: Variant, mode?: NumericMode): Variant =>
-	(mode ? fromVariant : fromValue)(rt.not(toValue(a), mode === 'typed', session()));
+	arithmeticResult(rt.not(toValue(a), mode === 'typed', session()), mode);
 
 /** `a & b & ...`: the operands as Strings, joined (Null reads as ""; all Null gives Null). */
 export function Concat(...parts: Variant[]): Variant {

@@ -2,168 +2,14 @@
 // only through StrPtr, so an ordinary String is a plain `string`. In a project that takes the
 // StrPtr of a String variable, that variable, and the variables, parameters and function results
 // it gets its text from, are `NullableString`: null stands for the null string, and any other
-// read of them is `name ?? ''`.
-import type { Expression, Statement } from 'vba-interpreter/lang';
-import { forEachChild } from 'vba-interpreter/lang';
-import {
-	forEachStatement,
-	type BoundProcedure,
-	type BoundModule,
-	type BoundProgram,
-	type ParamSymbol,
-	type StaticType,
-	type VariableSymbol,
-} from 'vba-interpreter/semantic';
-import { call, lit, str, type Expr } from '../ts/ast';
+// read of them is `name ?? ''`. So are fields. An array of Strings and a Variant keep their types
+// and hold the null string themselves: `nullText(place)` asks for it, `nullVariant(text)` puts it
+// in a Variant.
+import type { Expression } from 'vba-interpreter/lang';
+import { VARIANT } from 'vba-interpreter/semantic';
+import { call, id, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
-import type { LateCalls } from './late-calls';
-import { implementedBy } from './members';
-
-/** A place of the project that can hold the null string. */
-export type TextSlot = VariableSymbol | ParamSymbol;
-
-const isString = (t: StaticType | undefined): boolean =>
-	t?.kind === 'scalar' && t.name === 'String' && t.enumName === null && !t.fixedLength;
-
-export class NullText {
-	private readonly slots = new Set<TextSlot>();
-	/** `[to, from]`: `to` receives the text of `from`. */
-	private readonly flows: [TextSlot, TextSlot][] = [];
-	private readonly owners = new Map<ParamSymbol, BoundProcedure>();
-	private readonly results = new Map<VariableSymbol, BoundProcedure>();
-	/** Classes other ones implement, whose members are found at run time. */
-	private readonly interfaces = new Set<BoundModule>();
-
-	constructor(
-		private readonly bound: BoundProgram,
-		taken: readonly Expression[],
-		excluded: ReadonlySet<TextSlot>,
-		private readonly late: LateCalls,
-	) {
-		if (taken.length === 0) return;
-		for (const module of bound.modules)
-			for (const iface of module.implements) this.interfaces.add(iface);
-		for (const proc of bound.procedures()) {
-			for (const p of proc.params) this.owners.set(p, proc);
-			if (proc.result) this.results.set(proc.result, proc);
-		}
-		for (const proc of bound.procedures()) this.scan(proc);
-		const add = (slot: TextSlot | undefined): boolean => {
-			if (!slot || this.slots.has(slot) || excluded.has(slot) || !this.eligible(slot)) return false;
-			this.slots.add(slot);
-			return true;
-		};
-		for (const e of taken) add(this.slotOf(e));
-		for (let changed = true; changed;) {
-			changed = false;
-			for (const [to, from] of this.flows) if (this.slots.has(to) && add(from)) changed = true;
-		}
-	}
-
-	has(slot: TextSlot | null | undefined): boolean {
-		return !!slot && this.slots.has(slot);
-	}
-
-	/** Whether an expression reads a place that can hold the null string. */
-	reads(e: Expression): boolean {
-		return this.slots.size > 0 && this.has(this.slotOf(e));
-	}
-
-	/** The place an assignment stores into, if it can hold the null string. */
-	stored(target: Expression): TextSlot | undefined {
-		const slot = this.slots.size > 0 ? this.targetOf(target) : undefined;
-		return this.has(slot) ? slot : undefined;
-	}
-
-	/** The variable an assignment stores into, or the value parameter of a Property Let. */
-	private targetOf(e: Expression): TextSlot | undefined {
-		if (e.kind === 'CallOrIndex') {
-			const inv = this.bound.invocation(e);
-			return inv?.kind === 'call' ? inv.group.forAccess('let')?.params.at(-1) : undefined;
-		}
-		if (e.kind === 'Name' || e.kind === 'MemberAccess') {
-			const b = this.bound.binding(e);
-			if (b?.kind === 'procedure') return b.group.forAccess('let')?.params.at(-1);
-		}
-		return this.slotOf(e);
-	}
-
-	/** The variable, parameter or function result an expression names, if it is one. */
-	private slotOf(e: Expression): TextSlot | undefined {
-		if (e.kind === 'Paren') return this.slotOf(e.expression);
-		if (e.kind === 'CallOrIndex') {
-			const inv = this.bound.invocation(e);
-			if (inv?.kind !== 'call' || inv.indexResult) return undefined;
-			return inv.group.forAccess('get')?.result ?? undefined;
-		}
-		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return undefined;
-		const b = this.bound.binding(e);
-		switch (b?.kind) {
-			case 'variable':
-			case 'implicit':
-			case 'param':
-				return b.symbol;
-			case 'result':
-				return b.procedure.result ?? undefined;
-			case 'procedure':
-				return b.group.forAccess('get')?.result ?? undefined;
-			default:
-				return undefined;
-		}
-	}
-
-	/**
-	 * Only a place whose every use the translator sees: not a public field, nor a member of a class
-	 * that an event, an interface, a default member or a late-bound call reaches.
-	 */
-	private eligible(slot: TextSlot): boolean {
-		if (!isString(slot.type)) return false;
-		const proc = this.owners.get(slot as ParamSymbol) ?? this.results.get(slot as VariableSymbol);
-		if (!proc) return !('scope' in slot) || slot.scope !== 'instance' || !slot.isPublic;
-		// The indices of `Prop(i) = v` are plain values.
-		if (proc.kind === 'PropertyLet' ? slot !== proc.params.at(-1) : proc.kind === 'PropertySet')
-			return false;
-		const { module, name } = proc;
-		if (!module.perInstance) return true;
-		if (implementedBy(module, name) || this.interfaces.has(module)) return false;
-		const key = name.toLowerCase();
-		if (
-			proc.isPublic &&
-			(this.late.reaches(name) || module.defaultMember?.name.toLowerCase() === key)
-		)
-			return false;
-		// An event of the form, a control or a WithEvents variable calls `Source_Event`.
-		return !name.includes('_');
-	}
-
-	private flow(to: TextSlot | undefined, from: TextSlot | undefined): void {
-		if (to && from && isString(to.type) && isString(from.type)) this.flows.push([to, from]);
-	}
-
-	private scan(proc: BoundProcedure): void {
-		const site = (node: Expression | Statement): void => {
-			const inv = this.bound.invocation(node);
-			if (inv?.kind !== 'call') return;
-			const callee = inv.group.forAccess('call') ?? inv.group.forAccess('get');
-			inv.site.params.forEach((arg, i) => {
-				const param = callee?.params[i];
-				const from = arg?.expression ? this.slotOf(arg.expression) : undefined;
-				this.flow(param, from);
-				// What the procedure stores into a ByRef parameter reaches the caller's variable.
-				if (param?.passing === 'ByRef' && arg?.passing === 'ref') this.flow(from, param);
-			});
-		};
-		const visit = (e: Expression): void => {
-			if (e.kind === 'CallOrIndex') site(e);
-			forEachChild(e, visit as never);
-		};
-		forEachStatement(proc.declaration.body, (s) => {
-			if (s.kind === 'Call') site(s);
-			if (s.kind === 'Assignment') this.flow(this.targetOf(s.target), this.slotOf(s.value));
-			forEachChild(s, visit as never);
-		});
-	}
-}
+import { isString, mayBeVariant, type TextSlot } from './null-facts';
 
 /** `name ?? ''`: the text of a place that can hold the null string. */
 export const plainText = (place: Expr): Expr => ({
@@ -173,10 +19,28 @@ export const plainText = (place: Expr): Expr => ({
 	right: str(''),
 });
 
+/** Whether an index reads an element, where a call gives a Variant that keeps the null string. */
+const isElement = (
+	x: ExpressionTranslator,
+	e: Expression,
+): e is Extract<Expression, { kind: 'CallOrIndex' }> =>
+	e.kind === 'CallOrIndex' && x.ctx.bound.invocation(e)?.kind !== 'call';
+
+/** What `nullText` and `nullVariant` ask: a Variant, or an array and the indices of an element. */
+function held(x: ExpressionTranslator, e: Expression): Expr[] {
+	if (!isElement(x, e)) return [x.place(e)];
+	const isArray = x.typeOf(e.target).kind === 'array';
+	const indices = e.args.map(({ value }) =>
+		value ? (isArray ? x.long(value) : x.coerced(value, VARIANT)) : id('undefined'),
+	);
+	return [x.expr(e.target), ...indices];
+}
+
 /** The null string or the text an expression gives, where it can give the null string. */
 export function nullableText(x: ExpressionTranslator, e: Expression): Expr | undefined {
 	if (e.kind === 'Paren') return nullableText(x, e.expression);
 	if (x.ctx.facts.nullText.reads(e)) return x.place(e);
+	if (x.ctx.facts.nullText.holds(e)) return call(x.helper('nullText'), held(x, e));
 	const { bound } = x.ctx;
 	if (e.kind === 'CallOrIndex') {
 		const inv = bound.invocation(e);
@@ -247,10 +111,24 @@ export function nullableStore(
 	slot: TextSlot | null | undefined,
 	value: Expression,
 ): Expr | undefined {
-	if (!slot || !x.ctx.facts.nullText.has(slot)) return undefined;
+	if (!slot) return undefined;
+	if (!x.ctx.facts.nullText.keeps(slot)) return undefined;
+	if (mayBeVariant(slot.type) || x.typeOf(value).kind === 'array') return undefined;
 	const text = nullableText(x, value);
 	if (!text) warnPlain(x, slot, value);
+	// A Variant that holds no text is converted, as by any store into a String.
 	return text;
+}
+
+/** A value on its way to a Variant, which keeps a null string where the program can ask for it. */
+export function nullVariant(x: ExpressionTranslator, e: Expression): Expr | undefined {
+	if (!x.ctx.facts.nullText.inVariants || e.kind === 'Paren') return undefined;
+	if (x.typeOf(e).kind === 'variant' && !x.ctx.facts.nullText.reads(e))
+		return isElement(x, e) && x.ctx.facts.nullText.holds(e)
+			? call(x.helper('nullVariant'), held(x, e))
+			: undefined;
+	const text = nullableText(x, e);
+	return text && call(x.helper('nullVariant'), [text]);
 }
 
 /** Reports that `slot` receives text from a place where the null string is "". */

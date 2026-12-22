@@ -302,7 +302,9 @@ export class TsPrinter {
 		const names = [
 			...(s.types ?? []).map((t) => `type ${binding(t)}`),
 			...s.names.map((n) =>
-				n.alias ? `${binding(n.name)} as ${binding(n.alias)}` : binding(n.name),
+				n.alias
+					? `${binding(n.name)} as ${binding(n.alias)}`
+					: `${n.onlyType ? 'type ' : ''}${binding(n.name)}`,
 			),
 		];
 		if (names.length === 0) return;

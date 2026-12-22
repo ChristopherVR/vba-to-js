@@ -1,0 +1,141 @@
+=== join and filter over objects
+--- Box class
+Private vv
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Debug.Print "<";
+Value = vv
+End Property
+Public Property Let Value(ByVal x)
+vv = x
+End Property
+--- M standard
+Function MkB(ByVal n) As Box
+Dim x As New Box
+x = n
+Set MkB = x
+End Function
+Sub Main()
+Dim a(2) As Variant, v, f, o(1) As Object, x, c As New Collection
+Set a(0) = MkB("one"): a(1) = "two": Set a(2) = MkB("three")
+Debug.Print Join(a, "-")
+Debug.Print TypeName(a(0))
+f = Filter(a, "o")
+Debug.Print UBound(f); f(0); f(1); TypeName(f(0))
+v = a
+Debug.Print Join(v); Join(v, MkB("+"))
+v = Array(MkB(1), 2, MkB(3))
+Debug.Print TypeName(v(0)); Join(v, ",")
+On Error Resume Next
+Set o(0) = MkB("a"): Set o(1) = MkB("b")
+Debug.Print Join(o, ","): Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+<<one-two-three
+Box
+<< 1 onetwoString
+<<<<<one two threeone+two+three
+<<Box1,2,3
+ 5 
+=== omitted and converted indices
+--- Box class
+Private vv
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = vv
+End Property
+Public Property Let Value(ByVal x)
+vv = x
+End Property
+Public Property Let Grid(ByVal r As Long, Optional ByVal c As Variant, Optional ByVal d As Long = 7, ByVal x As Variant)
+Debug.Print "grid"; r; IsMissing(c); d; TypeName(x)
+End Property
+Public Property Set Obj(ByRef r As Long, Optional ByVal c As Integer, ByVal x As Object)
+Debug.Print "obj"; r; c; TypeName(x)
+r = r + 1
+End Property
+--- M standard
+Property Let Mod_(Optional ByVal r As Long = 4, Optional s As String, ByVal x)
+Debug.Print r; "["; s; "]"; TypeName(x)
+End Property
+Sub Main()
+Dim b As New Box, i As Long, k As Integer, o As Object
+b = 2
+i = 1: k = 9
+b.Grid("3") = 1
+b.Grid(2.6, 5) = b
+b.Grid(b, , 8.5) = "x"
+Set b.Obj(i) = b
+Debug.Print i
+Set b.Obj(i, "6") = b
+Set b.Obj((k)) = b
+Debug.Print i; k
+Mod_ = 3
+Mod_(2) = 4
+Mod_(, 5) = b
+Mod_("7", 5.5) = 5
+Set o = b
+o.Grid("3") = 1
+o.Grid(2.6, 5) = b
+o.Grid(b, , 8.5) = "x"
+Set o.Obj(i) = b
+Debug.Print i
+End Sub
+--- prints
+grid 3 True 7 Integer
+grid 3 False 7 Box
+grid 2 True 8 String
+obj 1  0 Box
+ 2 
+obj 2  6 Box
+obj 9  0 Box
+ 3  9 
+ 4 []Integer
+ 2 []Integer
+ 4 [5]Box
+ 7 [5.5]Integer
+grid 3 True 7 Integer
+grid 3 False 7 Box
+grid 2 True 8 String
+obj 3  0 Box
+ 4 
+=== events terminate
+--- Src class
+Public Event Hit()
+Public Sub Go()
+RaiseEvent Hit
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "src gone"
+End Sub
+--- Sink class
+Public WithEvents S As Src
+Private Sub S_Hit()
+Debug.Print "hit"
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "sink gone"
+End Sub
+--- M standard
+Sub Main()
+Dim k As Sink, a As Src
+Set k = New Sink: Set a = New Src
+Set k.S = a
+a.Go
+Set a = Nothing
+Debug.Print "-"
+Set k.S = New Src
+Debug.Print "="
+k.S.Go
+Set a = k.S
+Set k = Nothing
+a.Go
+End Sub
+--- prints
+hit
+-
+src gone
+=
+hit
+sink gone
+src gone

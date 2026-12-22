@@ -8,10 +8,12 @@ import {
 	VbaRuntimeError,
 	arrayOf,
 	assignArray,
+	release,
 	type Bound,
+	type Value,
 } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
-import { copyFields } from './auto-fields';
+import { copyFields, heldFields } from './auto-fields';
 import { validFixedStringWidth } from '../bridge/fixed-string';
 import { arrayStore, wrapArray } from './array-store';
 import { session } from './session';
@@ -168,6 +170,32 @@ export function copy<T>(value: T): T {
 		return copyFields(value, copy) as T;
 	}
 	return value;
+}
+
+/**
+ * Stores a record that was copied already into the storage of another one, field by field, as VBA
+ * assigns records: a `With` block, a ByRef parameter and an address of the target stay valid.
+ */
+export function storeRecord(target: Record<string, unknown>, value: Record<string, unknown>): void {
+	const old = Object.fromEntries(heldFields(target));
+	for (const [name, next] of heldFields(value)) {
+		const held = old[name];
+		const from = arrayStore(next);
+		const to = arrayStore(held);
+		if (isRecord(held) && isRecord(next)) storeRecord(held, next);
+		else if (from && to?.fixed && to.data.length === from.data.length) storeElements(to, from);
+		else target[name] = next;
+	}
+}
+
+function storeElements(to: VbaArray, from: VbaArray): void {
+	from.data.forEach((next, i) => {
+		const old = to.data[i] as Value;
+		const [held, value] = [old, next].map((v) => (v.vt === 9 && v.v ? codec.fromValue(v) : null));
+		if (isRecord(held) && isRecord(value)) return storeRecord(held, value);
+		if (to.counting) release(old);
+		to.data[i] = next;
+	});
 }
 
 /** Value assignment into a Variant copies VBA arrays but retains object references. */

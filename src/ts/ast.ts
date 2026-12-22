@@ -30,6 +30,8 @@ export type Expr =
 	  }
 	| { readonly kind: 'unary'; readonly op: '!' | '-' | '+' | '~'; readonly operand: Expr }
 	| { readonly kind: 'postfix'; readonly op: '++' | '--' | '!'; readonly operand: Expr }
+	/** `operand as type`. */
+	| { readonly kind: 'as'; readonly operand: Expr; readonly type: string }
 	| {
 			readonly kind: 'call';
 			readonly callee: Expr;
@@ -178,7 +180,11 @@ export type Stmt =
 	  })
 	| {
 			readonly kind: 'import';
-			readonly names: readonly { readonly name: string; readonly alias?: string | undefined }[];
+			readonly names: readonly {
+				readonly name: string;
+				readonly alias?: string | undefined;
+				readonly onlyType?: boolean | undefined;
+			}[];
 			readonly types?: readonly string[] | undefined;
 			readonly namespace?: string | undefined;
 			readonly from: string;
@@ -209,6 +215,13 @@ export type ClassMember =
 /** Builders for the common expressions. */
 export const id = (name: string): Expr => ({ kind: 'id', name });
 export const lit = (text: string): Expr => ({ kind: 'lit', text });
+/** `operand as type`. */
+export const castTo = (operand: Expr, type: string): Expr => ({ kind: 'as', operand, type });
+
+/** `value!`, for what only TypeScript thinks may be missing: an element of an array. */
+export const present = (value: Expr): Expr =>
+	value.kind === 'index' ? { kind: 'postfix', op: '!', operand: value } : value;
+
 export const str = (value: string): Expr => ({ kind: 'str', value });
 export const call = (callee: Expr | string, args: readonly Expr[] = []): Expr => ({
 	kind: 'call',

@@ -136,6 +136,8 @@ export function isDefault(
 	if (init.type === 'Identifier')
 		return ['Nothing', 'ZeroDate', 'undefined', 'Empty'].includes(init.name);
 	if (init.type === 'NullLiteral') return t.name === 'String';
+	// `0 as Color`, for an Enum that has no such member.
+	if (init.type === 'TSAsExpression') return isDefault(init.expression, t, x);
 	if (init.type === 'NumericLiteral') return init.value === 0 && t.name !== 'Variant';
 	if (init.type === 'StringLiteral') return init.value === '' && t.name === 'String' && !t.nullText;
 	if (init.type === 'BooleanLiteral') return !init.value && t.name === 'Boolean';

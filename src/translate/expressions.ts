@@ -11,7 +11,7 @@ import {
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
 import { implicitConversion, tsIdentifier } from '../bridge/names';
-import { call, id, lit, member, str, type Expr } from '../ts/ast';
+import { call, id, lit, member, present, str, type Expr } from '../ts/ast';
 import { CallTranslator } from './calls';
 import { coerce } from './coerce';
 import type { LocalBinding, ModuleContext, ProcedureContext } from './context';
@@ -30,6 +30,8 @@ export interface TExpr {
 	readonly type: StaticType;
 	readonly cat: Category;
 	readonly source: Expression;
+	/** `expr` is a value `source` gave before, with its numeric subtype. */
+	readonly read?: boolean;
 }
 
 export const texpr = (expr: Expr, type: StaticType, source: Expression): TExpr => ({
@@ -68,10 +70,7 @@ export class ExpressionTranslator {
 		const type = this.typeOf(e);
 		// VBA's array bounds check either yields a scalar or raises error 9.
 		// Express that invariant for TypeScript's noUncheckedIndexedAccess.
-		const read: Expr =
-			expr.kind === 'index' && type.kind === 'scalar'
-				? { kind: 'postfix', op: '!', operand: expr }
-				: expr;
+		const read: Expr = type.kind === 'scalar' ? present(expr) : expr;
 		if (read !== expr) this.ctx.waits?.like(read, expr);
 		return texpr(read, type, e);
 	}
@@ -181,9 +180,7 @@ export class ExpressionTranslator {
 			case 'CallOrIndex': {
 				const value = extendedValue(this, e) ?? this.calls.callOrIndex(e);
 				// A record array constructs every element, including after ReDim.
-				return value.kind === 'index' && this.typeOf(e).kind === 'udt'
-					? { kind: 'postfix', op: '!', operand: value }
-					: value;
+				return this.typeOf(e).kind === 'udt' ? present(value) : value;
 			}
 			case 'AddressOf': {
 				const procedure = this.calls.procedure(e.procedure);

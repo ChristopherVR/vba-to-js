@@ -10,7 +10,7 @@ import type {
 } from 'vba-interpreter/lang';
 import type { Binding, BoundProcedure, PropertyGroup } from 'vba-interpreter/semantic';
 import { progId } from '../bridge/library-classes';
-import { call, id, member, str, type Expr } from '../ts/ast';
+import { call, castTo, id, member, present, str, type Expr } from '../ts/ast';
 import { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
 import { LibraryCalls } from './library-calls';
@@ -174,11 +174,15 @@ export class CallTranslator {
 				if (!object) return this.x.notValue(e, NO_OBJECT);
 				const group = this.ctx.facts.interfaceGroup(e);
 				if (group?.forAccess('get')) return this.invoke(group, 'get', this.required(object), []);
-				const name = this.ctx.facts.memberName(b.name);
+				const name = this.ctx.facts.names.declared(b.name);
 				const receiver = e.object ?? this.ctx.bound.withBlock(e)?.statement.object;
 				const type = receiver && this.x.typeOf(receiver);
 				// A late-bound Object can hold Nothing or lack the requested member (91/438).
-				return type?.kind === 'object' && type.className === null && !this.fromHost(e)
+				const late =
+					type?.kind === 'object'
+						? type.className === null
+						: type?.kind === 'variant' && this.ctx.facts.late.declares(b.name);
+				return late && !this.fromHost(e)
 					? call(this.x.helper('vbMember'), [object, str(name)])
 					: this.objects.get(object, name);
 			}
@@ -235,7 +239,12 @@ export class CallTranslator {
 			case 'library':
 				return this.libraries.call(inv, e.args, e);
 			case 'index':
-				return this.index(this.x.expr(e.target), e.args);
+				return this.index(
+					this.ctx.facts.ranks.exceeds(e.target, e.args.length)
+						? castTo(this.x.expr(e.target), 'any')
+						: this.x.expr(e.target),
+					e.args,
+				);
 			case 'declare':
 				return call(id(this.ctx.valueName(inv.symbol.name)), this.args.written(e.args));
 			case 'member': {
@@ -259,8 +268,11 @@ export class CallTranslator {
 		let out = target;
 		for (const a of args) {
 			// A partial subscript yields the next dimension of the checked array.
-			if (out.kind === 'index') out = { kind: 'postfix', op: '!', operand: out };
-			out = { kind: 'index', object: out, index: a.value ? this.x.long(a.value) : id('undefined') };
+			out = {
+				kind: 'index',
+				object: present(out),
+				index: a.value ? this.x.long(a.value) : id('undefined'),
+			};
 		}
 		return out;
 	}
@@ -304,7 +316,7 @@ export class CallTranslator {
 		args: readonly Argument[],
 		statement = false,
 	): Expr {
-		const canonical = this.ctx.facts.memberName(name);
+		const canonical = this.ctx.facts.names.declared(name);
 		if (this.fromHost(callee))
 			return (
 				this.namedArgument(callee, args) ??
@@ -316,7 +328,7 @@ export class CallTranslator {
 			const receiver = statement ? object : this.required(object);
 			return this.invoke(group, access, receiver, this.args.forInterface(group.reader, args));
 		}
-		const actual = this.args.late(args);
+		const actual = this.args.late(args, name);
 		return this.args.withRefs(
 			actual,
 			call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [object, str(canonical), ...actual]),

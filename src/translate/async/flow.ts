@@ -223,7 +223,24 @@ export class ObjectFlow {
 		const element = target.kind === 'CallOrIndex';
 		const member = element ? target.target : target;
 		if (member.kind !== 'MemberAccess') return;
+		for (const m of this.bound.modules) {
+			const property = m.perInstance && m.groups.get(member.member.name.toLowerCase());
+			if (!property) continue;
+			for (const setter of [property.let, property.set])
+				this.mark(setter?.params.at(-1), value, items);
+		}
 		this.fields(member.member.name, !element && value, items || (element && value));
+	}
+
+	/** `o = v` gives the value to the default Property Let of the object `o` holds. */
+	private defaultStore(target: Expression, value: boolean, items: boolean): void {
+		const t = this.typeOf(target);
+		if (!(value || items) || !(t.kind === 'object' || t.kind === 'variant')) return;
+		const known = t.kind === 'object' && t.classModule;
+		if (t.kind === 'variant' && this.place(target)) return;
+		for (const m of this.bound.modules)
+			if (m.perInstance && (!known || m === this.bound.module(known)))
+				this.mark(m.defaultMember?.let?.params.at(-1), value, items);
 	}
 
 	/** Marks the public fields called `name`, or every one. */
@@ -272,6 +289,7 @@ export class ObjectFlow {
 				const object = this.mayBeObject(s.value);
 				for (const setter of [group?.let, group?.set])
 					this.mark(setter?.params.at(-1), object, items);
+				if (!group && !keeps) this.defaultStore(s.target, object, items);
 				if (!group && !this.place(s.target)) {
 					this.mark(KEPT, object, items);
 					this.lateStore(s.target, object, items);

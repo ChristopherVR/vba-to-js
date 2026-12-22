@@ -26,12 +26,7 @@ export {
 	VbNull,
 	ZeroDate,
 	asNumericVariant,
-	exactLongLongResult,
-	exactLongLongResultAsync,
 	nativeVariant,
-	variantCall,
-	variantCallAsync,
-	variantResult,
 	fromValue,
 	optionalValue,
 	toValue,
@@ -39,6 +34,13 @@ export {
 	type Variant,
 	type VbObject,
 } from './values';
+export {
+	exactLongLongResult,
+	exactLongLongResultAsync,
+	variantCall,
+	variantCallAsync,
+	variantResult,
+} from './variant-calls';
 export {
 	ArrayOf,
 	ArrayOfBaseOne,
@@ -70,6 +72,7 @@ export { Text, VariantMath } from './library-adapter';
 export * from './implicit';
 export * from './library-text';
 export * from './library-other';
+export { CallByName } from './call-by-name';
 export * from './library-basic';
 export * from './operators';
 export * from './constants';
@@ -88,15 +91,15 @@ export {
 	notTranslated,
 } from './objects';
 export { Erl, Error$, ErrorText } from './errors';
+export { trappedError } from './trapped';
 export { Load, Unload, VbForm, defaultForm } from './forms';
-export { VbEvent, hookEvents } from './events';
+export { VbEvent, hookEvents, watchEvents } from './events';
 export {
 	beginObjects,
 	syncObjects,
 	syncObjectsAsync,
 	tested,
 	testedAsync,
-	holdObjects,
 	heldObject,
 	failObjects,
 	finishObjects,
@@ -139,15 +142,7 @@ export {
 	finishDouble,
 } from 'vba-interpreter/runtime';
 export { boundArgs, namedArg, orderedArgs } from './runtime-object';
-export {
-	AddressOf,
-	NullString,
-	StrPtr,
-	VarPtr,
-	InputBoxText,
-	copyRecord,
-	textRef,
-} from './addresses';
+export { AddressOf, NullString, StrPtr, VarPtr, InputBoxText, copyRecord } from './addresses';
 export { lateRef } from './late-args';
 export {
 	LSet,
@@ -161,14 +156,10 @@ export {
 	vbCall,
 	vbIndex,
 	vbInvoke,
-	vbLetDefault,
 	vbMember,
 	vbRequireObject,
-	vbSetMember,
-	vbStoreArray,
-	vbStoreIndex,
-	vbStoreProperty,
 } from './statements';
+export { vbLetDefault, vbSetMember, vbStoreArray, vbStoreIndex, vbStoreProperty } from './stores';
 export { each, loopBound, nextCounter, onBranch, popReturn } from './loops';
 // The awaited forms asynchronous translations use (`async: true`). They come last, so that a
 // project translated without them gets the same helpers file as before.
@@ -181,13 +172,11 @@ export {
 	basicValueAsync,
 	eachAsync,
 	refIndexAsync,
-	vbAssign,
 	vbCallAsync,
 	vbIndexAsync,
 	vbInvokeAsync,
-	vbLetDefaultAsync,
 	vbMemberAsync,
-	vbSetMemberAsync,
-	vbStoreIndexAsync,
 } from './async-members';
+export { vbAssign, vbLetDefaultAsync, vbSetMemberAsync, vbStoreIndexAsync } from './async-stores';
 export { inspectValue, readItems, readValue, readValues, readValuesAt } from './async-values';
+export { nullText, nullTextRef, nullVariant, textRef } from './null-text';

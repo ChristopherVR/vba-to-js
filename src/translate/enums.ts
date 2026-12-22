@@ -1,9 +1,50 @@
-// Enum members without a value count on from the one before ([MS-VBAL] 5.2.3.4).
-import type { EnumMemberSymbol } from 'vba-interpreter/semantic';
+// Numbers that a variable of an Enum type holds without being one of its members. VBA stores any
+// Long there; TypeScript takes a literal only from the enum, so another one is written `5 as Color`.
+import type { Expression } from 'vba-interpreter/lang';
+import type { BoundProgram, EnumMemberSymbol, StaticType } from 'vba-interpreter/semantic';
+import { castTo, type Expr } from '../ts/ast';
+import type { TypeMapper } from './types';
+
+const number = (e: Expression | null): number | undefined => {
+	if (e?.kind === 'NumberLiteral') return e.value;
+	if (e?.kind !== 'Unary' || e.operator !== '-') return undefined;
+	const value = number(e.operand);
+	return value === undefined ? undefined : -value;
+};
+
+/** Whether the Enum has a member known to have the value. */
+function has(bound: BoundProgram, name: string, value: number): boolean {
+	for (const m of bound.modules) {
+		const found = m.enums.find((e) => e.name.toLowerCase() === name.toLowerCase());
+		if (!found) continue;
+		let at: number | undefined = -1;
+		return found.members.some((member) => {
+			at = member.value ? number(member.value) : at === undefined ? undefined : at + 1;
+			return at === value;
+		});
+	}
+	return false;
+}
+
+/** `expr`, stored into a place of type `t`, as TypeScript accepts it. */
+export function enumLiteral(
+	bound: BoundProgram,
+	types: TypeMapper,
+	expr: Expr,
+	t: StaticType,
+): Expr {
+	if (t.kind !== 'scalar' || t.enumName === null) return expr;
+	const literal = expr.kind === 'unary' && expr.op === '-' ? expr.operand : expr;
+	if (literal.kind !== 'lit') return expr;
+	const value = Number(literal.text) * (literal === expr ? 1 : -1);
+	return Number.isNaN(value) || has(bound, t.enumName, value) ? expr : castTo(expr, types.ts(t));
+}
 
 const LAST = 2_147_483_647;
 
-/** The member counts past the largest Long, from a number written before it: using it raises 6. */
+/**
+ * Members without a value count on from the one before ([MS-VBAL] 5.2.3.4). The member counts past the largest Long, from a number written before it: using it raises 6.
+ */
 export function overflows(member: EnumMemberSymbol): boolean {
 	let steps = 0;
 	let m = member;

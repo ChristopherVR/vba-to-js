@@ -159,7 +159,7 @@ export class MachineBlocks {
 				branch.kind === 'IfBranch'
 					? this.body.control.test(branch.condition)
 					: branch.tests
-							.map((t) => selection.test(selected!, t))
+							.map((t) => selection.test({ ...selected!, read: true }, t))
 							.reduce((l, r) => binary('||', l, r));
 			const next = tests[i + 1] ?? otherwise;
 			this.branch(tests[i]!, test, next);
@@ -205,7 +205,7 @@ export class MachineBlocks {
 		const value = (e: Expression) => variantExpr(this.x, e);
 		const begin = call(member(this.flow, 'begin'), [
 			slot,
-			this.x.calls.args.reference(s.counter),
+			this.x.calls.args.refs.reference(s.counter),
 			str(type.kind === 'scalar' ? type.name : 'Variant'),
 			value(s.start),
 			value(s.end),
@@ -240,7 +240,7 @@ export class MachineBlocks {
 		]);
 		this.branch(
 			fetch,
-			call(member(this.flow, 'fetch'), [slot, this.x.calls.args.reference(s.element)]),
+			call(member(this.flow, 'fetch'), [slot, this.x.calls.args.refs.reference(s.element)]),
 			end,
 		);
 		this.exits.push({ kind: 'For', target: end });
@@ -265,7 +265,7 @@ export class MachineBlocks {
 		});
 		// Records keep a storage reference. Objects keep the selected instance
 		// even if the original variable changes before Resume or End With.
-		const subject = record ? this.x.calls.args.reference(s.object) : this.x.expr(s.object);
+		const subject = record ? this.x.calls.args.refs.reference(s.object) : this.x.expr(s.object);
 		const alias = record ? member(id(name), 'value') : id(name);
 		this.body.ctx.waits?.like(alias, subject);
 		this.body.proc.withs.set(s, alias);

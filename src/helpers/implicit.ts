@@ -18,6 +18,7 @@ import { outgoing } from './boundary';
 import { objectRef } from './counted';
 import { isForm } from './form-registry';
 import { LOCATION, ref, refTo, type Located, type Ref } from './types';
+import { hostReference } from './lifetime';
 import { find } from './lookup';
 import { VariantMath } from './library-adapter';
 import { CBool, CByte, CDate, CInt, CLng, CSng, CStr } from './library-text';
@@ -135,7 +136,8 @@ export function basicLocal(host: object, name: string): Ref<Variant> {
 	const cell = refTo(
 		() => Reflect.get(host, key),
 		(value) => {
-			if (!Reflect.set(host, key, hostValue(host, value))) throw new VbaRuntimeError(451);
+			if (!Reflect.set(host, key, hostReference(host, hostValue(host, value))))
+				throw new VbaRuntimeError(451);
 		},
 	);
 	hostMembers.set(cell, [host, key]);

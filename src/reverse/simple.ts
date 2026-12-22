@@ -88,14 +88,16 @@ export class SimpleWriter {
 				return `ReDim ${lhs}(${boundsText(this.x, args.slice(1))})${as}`;
 			}
 		}
-		if (this.isSetReference(value)) return `Set ${lhs} = ${this.x.text(value)}`;
+		if (this.isSetReference(value) && this.x.setterOf(target) !== 'let')
+			return `Set ${lhs} = ${this.x.text(value)}`;
 		const basic = basicStore(this.x, lhs, value);
 		if (basic) return basic;
 		if (this.ctx.handwritten) {
 			const t = this.x.kindOf(target);
 			return this.x.store(lhs, value, this.x.text(value), t && t.name !== 'Variant' ? t : null);
 		}
-		const set = this.x.isObject(target) || this.x.isObject(value);
+		const setter = this.x.setterOf(target);
+		const set = setter ? setter === 'set' : this.x.isObject(target) || this.x.isObject(value);
 		return `${set ? 'Set ' : ''}${lhs} = ${this.x.text(value)}`;
 	}
 

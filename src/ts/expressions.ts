@@ -52,6 +52,8 @@ export function precedence(e: Expr): number {
 			return UNARY;
 		case 'postfix':
 			return POSTFIX;
+		case 'as':
+			return BINARY['<']!;
 		case 'assign':
 		case 'arrow':
 			return ASSIGN;
@@ -77,10 +79,13 @@ export function printExpr(e: Expr, min = 0): string {
 
 export function printParams(params: readonly Param[]): string {
 	return params
-		.map((p) => {
+		.map((p, i) => {
 			let s = p.rest ? `...${binding(p.name)}` : binding(p.name);
-			if (p.optional && !p.init) s += '?';
-			if (p.type) s += `: ${typeText(p.type)}`;
+			const optional = p.optional && !p.init;
+			// TypeScript takes no `?` before a required parameter, such as the value of a setter.
+			const inside = optional && params.slice(i + 1).some((q) => !q.optional && !q.init && !q.rest);
+			if (optional && !inside) s += '?';
+			if (p.type) s += `: ${typeText(p.type)}${inside ? ' | undefined' : ''}`;
 			if (p.init) s += ` = ${printExpr(p.init, ASSIGN + 1)}`;
 			return s;
 		})
@@ -121,6 +126,8 @@ function printBare(e: Expr): string {
 			const glue = (e.op === '-' || e.op === '+') && inner.startsWith(e.op) ? ' ' : '';
 			return `${e.op}${glue}${inner}`;
 		}
+		case 'as':
+			return `${printExpr(e.operand, BINARY['<']!)} as ${e.type}`;
 		case 'postfix':
 			return `${printExpr(e.operand, POSTFIX)}${e.op}`;
 		case 'call': {

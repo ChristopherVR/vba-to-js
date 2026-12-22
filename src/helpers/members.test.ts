@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { vbCall, vbIndex, vbMember, vbSetMember } from './statements';
+import { vbCall, vbIndex, vbMember } from './statements';
+import { vbSetMember } from './stores';
 
 class Sheet {
 	Name = 'Data';
@@ -51,7 +52,7 @@ describe('late-bound members', () => {
 			expect.objectContaining({ number: 91 }),
 		);
 		expect(() => vbSetMember(3, 'Name', 'New name')).toThrow(
-			expect.objectContaining({ number: 438 }),
+			expect.objectContaining({ number: 424 }),
 		);
 	});
 
