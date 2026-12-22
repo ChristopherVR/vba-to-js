@@ -11,6 +11,7 @@ import {
 	type Bound,
 } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
+import { copyFields } from './auto-fields';
 import { validFixedStringWidth } from '../bridge/fixed-string';
 import { arrayStore, wrapArray } from './array-store';
 import { session } from './session';
@@ -164,7 +165,7 @@ export function copy<T>(value: T): T {
 		return out as T;
 	}
 	if (isRecord(value)) {
-		return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, copy(v)])) as T;
+		return copyFields(value, copy) as T;
 	}
 	return value;
 }

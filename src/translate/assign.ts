@@ -17,6 +17,7 @@ import {
 	type ObjectType,
 	type StaticType,
 } from 'vba-interpreter/semantic';
+import { throughResult } from './through-result';
 import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { basicStore, coerceLet, storeReference } from './coerce';
@@ -131,6 +132,8 @@ export class AssignTranslator {
 
 	assignment(s: AssignmentStatement): Stmt[] {
 		const target = s.target;
+		const through = throughResult(this.x, s);
+		if (through) return [stmt(through, s)];
 		const b =
 			target.kind === 'Name' || target.kind === 'MemberAccess'
 				? this.ctx.bound.binding(target)
@@ -262,7 +265,7 @@ export class AssignTranslator {
 		const out = this.x.calls.args.forInterface(setter, args, byRef);
 		const omitted = out.some((a) => a.kind === 'spread')
 			? 0
-			: setter.params.length - 1 - out.length;
+			: setter.params.filter((p) => !p.paramArray).length - 1 - out.length;
 		return [...out, ...Array.from({ length: Math.max(0, omitted) }, () => id('undefined'))];
 	}
 
@@ -510,6 +513,10 @@ export class AssignTranslator {
 		const target = this.x.expr(s.target);
 		const type = this.x.typeOf(s.target);
 		if (type.kind === 'udt') {
+			// Between records of one type it is an assignment.
+			const source = this.x.typeOf(s.value);
+			if (s.kind === 'LSet' && source.kind === 'udt' && source.udt === type.udt)
+				return [stmt(assign(target, call(this.x.helper('copy'), [this.x.expr(s.value)])), s)];
 			const args = s.kind === 'LSet' && recordArguments(this.x, s.target, s.value);
 			if (args) return [stmt(call(this.x.helper('LSetRecord'), args), s)];
 			return this.body.untranslated(

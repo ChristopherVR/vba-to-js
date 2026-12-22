@@ -3,8 +3,12 @@
 // also translates to the same result belongs in `__parity__` instead.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { browserPlatform, MemoryFileSystem } from 'vba-interpreter/browser';
-import { outcome, parsePrograms, type Program } from '../../translate/test-support/programs';
+import {
+	filesFor,
+	outcome,
+	parsePrograms,
+	type Program,
+} from '../../translate/test-support/programs';
 import { compileProgram, type CompileOptions } from '../index';
 
 const PROGRAMS = parsePrograms(
@@ -16,7 +20,7 @@ async function run(p: Program, options: Partial<CompileOptions> = {}): Promise<s
 	const program = compileProgram({
 		modules: p.modules,
 		session: {
-			platform: browserPlatform({ files: new MemoryFileSystem() }),
+			...filesFor(p),
 			debug: { print: (line) => printed.push(line) },
 		},
 		...options,

@@ -109,8 +109,11 @@ End Sub
 		const source = `Private Type TextRow
     Payload As String
 End Type
+Private Type OtherRow
+    Payload As String
+End Type
 Sub Main()
-    Dim a As TextRow, b As TextRow
+    Dim a As OtherRow, b As TextRow
     b.Payload = "abc"
     LSet a = b
 End Sub

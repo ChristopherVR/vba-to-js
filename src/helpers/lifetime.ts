@@ -82,11 +82,13 @@ class ObjectFrame {
 		if (isCell(value)) this.borrowed.push(value);
 	}
 
+	/** Gives up the arguments in the order of the call, and the cells made for them after it. */
 	giveBack(): void {
 		const values = this.borrowed;
 		if (!values.length) return;
 		this.borrowed = [];
-		for (const value of values) drop(peek(value));
+		for (const value of values) if (!isCell(value)) drop(value);
+		for (const value of values.reverse()) if (isCell(value)) drop(peek(value));
 	}
 
 	leave(): void {
@@ -208,13 +210,19 @@ export function trapObjects(): void {
 	frames.at(-1)?.giveBack();
 }
 
-/** An abnormal transfer out of With keeps the subject until re-entry or procedure exit. */
-export function withSubject(slot: number, subject?: unknown): void {
+/**
+ * Holds what a With block or a For Each works on until the block ends (`withSubject(slot)`). A jump
+ * or an error out of the block keeps it until the block starts again or the procedure leaves.
+ */
+export function withSubject(slot: number): void;
+export function withSubject<T>(slot: number, subject: T): T;
+export function withSubject(slot: number, subject?: unknown): unknown {
 	const subjects = frames.at(-1)!.subjects;
 	const old = subjects.get(slot);
 	hold(subject);
 	subjects.set(slot, subject);
 	drop(old);
+	return subject;
 }
 
 /** An error leaving a procedure: its objects terminate before a caller's handler runs. */
@@ -243,9 +251,19 @@ function* leaving(result: unknown): Steps<void> {
 		escapeGiven();
 		for (const module of modules) module.update();
 		if (outermost) escapeResult(result);
+		// What the failed procedure was given goes with it, before a caller's handler runs.
+		if (frame.failed && !aborted) frames.at(-2)?.giveBack();
 		frame.leave();
 		if (aborted) return;
-		if (frame.failed) yield collect(activity.depth, frame.since);
+		if (frame.failed) {
+			// What the terminated objects held in turn goes with the caller's statement.
+			const depth = activity.depth--;
+			try {
+				yield collect(depth, frame.since);
+			} finally {
+				activity.depth = depth;
+			}
+		}
 		if (outermost) yield collect(0, 0);
 	} finally {
 		frames.pop();

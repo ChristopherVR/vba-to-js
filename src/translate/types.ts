@@ -7,6 +7,7 @@ import type {
 	VariableDeclarator,
 } from 'vba-interpreter/lang';
 import type { BoundProgram, StaticType } from 'vba-interpreter/semantic';
+import { progId } from '../bridge/library-classes';
 import { fixedStringAlias, validFixedStringWidth } from '../bridge/fixed-string';
 import { tsName } from '../bridge/identifiers';
 import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
@@ -218,6 +219,8 @@ export class TypeMapper {
 				if (isNew && t.className?.toLowerCase() === 'collection') {
 					return { kind: 'new', callee: this.imports.helper('Collection'), args: [] };
 				}
+				if (isNew && t.className !== null)
+					return call(this.imports.helper('CreateObject'), [str(progId(t.className))]);
 				return this.imports.helper('Nothing');
 			case 'udt':
 				return call(this.factory(t.udt.name, t.udt.module));
@@ -230,7 +233,7 @@ export class TypeMapper {
 					return call(this.imports.helper('newFixedStringArray'), [width, ...dims]);
 				if (isNew && t.element.kind === 'object') {
 					const create = this.initial(x, t.element, null, true);
-					if (create?.kind === 'new')
+					if (create && create.kind !== 'id')
 						return call(this.imports.helper('newObjectArray'), [
 							{ kind: 'arrow', params: [], body: create },
 							...dims,

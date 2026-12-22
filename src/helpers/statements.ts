@@ -17,7 +17,9 @@ import {
 	notSupported,
 	placeArgs,
 	scalar,
+	toDbl,
 	toInt,
+	type VbaArray,
 } from 'vba-interpreter/runtime';
 import { DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, DISPATCH_PREFIX, NEW_ENUM } from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
@@ -84,6 +86,7 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 	if (bridge) return bridge.invoke('get', '', indices);
 	const array = arrayStore(target);
 	if (array) {
+		if (!indices.length) return target; // `v()` is the whole array.
 		// JS's chained brackets can produce a partial row or walk into a nested array.
 		// One VBA argument list must address a single element of the current array.
 		return fromVariant(readElement(array, indexTuple(indices)));
@@ -278,6 +281,9 @@ export function vbStoreIndex(
 		return;
 	}
 	if (!name && isScalar(target)) throw new VbaRuntimeError(13);
+	// `obj.Items("a") = v`: what a Property Get without parameters returns.
+	if (name && toValue(array).vt === VT.Object)
+		return vbStoreIndex(array, '', access, ...args, value);
 	notSupported('Assignment through an indexed property');
 }
 
@@ -309,7 +315,13 @@ export function vbSetMember(
 }
 
 /** `obj = value`: Let through the declared default setter or the host's conventional name. */
-export function vbLetDefault(target: Variant, value: Variant, member?: string): void {
+export function vbLetDefault(
+	target: Variant,
+	value: Variant,
+	member?: string,
+	result?: 'result',
+): void {
+	if (result && toValue(target).vt !== VT.Object) return;
 	if (target === null) throw new VbaRuntimeError(91);
 	const bridge = runtimeObject(target);
 	if (bridge) return bridge.store('let', member ?? '', [], value);
@@ -336,7 +348,8 @@ export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable
 		session().err.capture(error);
 		return resumeItem;
 	}
-	if (Array.isArray(target) || store) return target as Iterable<Variant>;
+	if (store) return locking(store, target as Iterable<Variant>);
+	if (Array.isArray(target)) return target;
 	if (target !== null && typeof target === 'object') {
 		const name = dispatchName(target, NEW_ENUM);
 		if (name) {
@@ -348,6 +361,16 @@ export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable
 	}
 	if (target !== null && typeof target === 'object' && Symbol.iterator in target) return target;
 	return noMember('_NewEnum');
+}
+
+/** Walks an array, which cannot be resized meanwhile (error 10). */
+function* locking(store: VbaArray, items: Iterable<Variant>): Generator<Variant> {
+	store.locked++;
+	try {
+		yield* items;
+	} finally {
+		store.locked--;
+	}
 }
 
 /** Round the selector once, then validate the range for computed jumps. */
@@ -362,6 +385,19 @@ export function popReturn(stack: Pick<string[], 'pop'>): string {
 	const to = stack.pop();
 	if (to === undefined) throw new VbaRuntimeError(3);
 	return to;
+}
+
+/**
+ * A bound of a For loop from a Variant, for JavaScript to compare: Empty is 0, a String its number
+ * (`start` keeps it, as the counter does), and Null raises 94.
+ */
+export function loopBound(value: Variant, start?: 'start'): Variant {
+	const v = scalar(toValue(value));
+	if (v.vt === VT.Null) throw new VbaRuntimeError(94);
+	if (v.vt === VT.Empty) return 0;
+	if (v.vt !== VT.String) return value;
+	const number = toDbl(v, session());
+	return start ? value : number;
 }
 
 /** Next adds the frozen Step to the value currently in the loop variable. */

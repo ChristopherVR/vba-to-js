@@ -282,7 +282,7 @@ export class OperatorTranslator {
 		}
 		const ctx = this.x.ctx;
 		const name = str(e.type.parts.map((part) => part.name).join('.') || e.type.name);
-		const target = ctx.bound.module(e.type.name);
+		const target = ctx.bound.module(e.type.name.replace(/^vbaproject\./i, ''));
 		if (!target || target.kind !== 'class') return call(this.x.helper('vbTypeOfNamed'), [v, name]);
 		const classes = ctx.bound.modules.filter(
 			(module) => module === target || module.implements.includes(target),

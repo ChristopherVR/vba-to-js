@@ -70,10 +70,24 @@ export class DeclarationTranslator {
 					f.bounds && f.bounds.length > 0 ? this.x.bounds(f.bounds).map((b) => [b]) : null;
 				return {
 					name: f.name,
-					value: this.ctx.types.initial(this.x, f.type, bounds, false) ?? this.x.helper('Empty'),
+					value:
+						this.ctx.types.initial(
+							this.x,
+							f.type,
+							bounds,
+							f.type.kind === 'array' && f.isNew === true,
+						) ?? this.x.helper('Empty'),
 				};
 			}),
 		};
+		const autos = udt.fields.flatMap((f) => {
+			if (!f.isNew || f.type.kind !== 'object') return [];
+			const create = this.ctx.types.initial(this.x, f.type, null, true) as Expr;
+			return [{ name: f.name, value: { kind: 'arrow', params: [], body: create } as Expr }];
+		});
+		const value = autos.length
+			? call(this.x.helper('autoFields'), [object, { kind: 'object', entries: autos }])
+			: object;
 		return [
 			{
 				kind: 'interface',
@@ -87,7 +101,7 @@ export class DeclarationTranslator {
 				name: this.ctx.generated().factory(tsName(d.name.name)),
 				params: [],
 				returnType: tsName(d.name.name),
-				body: [{ kind: 'return', value: object }],
+				body: [{ kind: 'return', value }],
 				exported: isExported,
 			},
 		];

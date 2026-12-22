@@ -9,6 +9,7 @@ import type {
 	NewExpression,
 } from 'vba-interpreter/lang';
 import type { Binding, BoundProcedure, PropertyGroup } from 'vba-interpreter/semantic';
+import { progId } from '../bridge/library-classes';
 import { call, id, member, str, type Expr } from '../ts/ast';
 import { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
@@ -366,7 +367,10 @@ export class CallTranslator {
 
 	/** `New Class`. */
 	newObject(e: NewExpression): Expr {
-		const module = this.ctx.bound.module(e.type.name);
+		// `VBAProject.Score`: the binder resolved the project's name.
+		const type = this.x.typeOf(e);
+		const name = type.kind === 'object' && type.classModule ? type.classModule : e.type.name;
+		const module = this.ctx.bound.module(name);
 		if (module && module.perInstance) {
 			const cls = this.ctx.isOther(module.name)
 				? this.ctx.imports.fromModule(module.name, module.name)
@@ -384,6 +388,6 @@ export class CallTranslator {
 			`New ${e.type.name}: the class is not in the project; it is created with CreateObject`,
 			e.span,
 		);
-		return call(this.x.helper('CreateObject'), [str(e.type.name)]);
+		return call(this.x.helper('CreateObject'), [str(progId(e.type.name))]);
 	}
 }

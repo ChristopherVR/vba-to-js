@@ -61,6 +61,7 @@ export {
 	type ArrayBound,
 	type ElementType,
 } from './arrays';
+export { autoFields } from './auto-fields';
 export { isVbArray } from './array-store';
 export { paramArray } from './param-array';
 export { machineState } from './machine-state';
@@ -156,6 +157,7 @@ export {
 	MidSetRef,
 	RSet,
 	each,
+	loopBound,
 	nextCounter,
 	onBranch,
 	popReturn,

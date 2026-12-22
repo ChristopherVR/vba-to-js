@@ -124,16 +124,30 @@ export function isSynthetic(f: B.FunctionDeclaration, program: ProgramInfo): boo
 	);
 }
 
-/** The `newX()` factory of record `X`, which holds the bounds of its array fields. */
-export function recordFactory(
-	body: readonly B.Statement[],
-	name: string,
-): B.ObjectExpression | null {
+/** What the `newX()` factory of record `X` says of its fields. */
+export interface RecordFactory {
+	/** The initial values, which hold the bounds of array fields. */
+	readonly initial: B.ObjectExpression;
+	/** The fields declared As New. */
+	readonly created: ReadonlySet<string>;
+}
+
+const keyName = (p: B.ObjectExpression['properties'][number]): string =>
+	p.type === 'ObjectProperty' && p.key.type === 'Identifier' ? p.key.name : '';
+
+/** The `newX()` factory of record `X`. */
+export function recordFactory(body: readonly B.Statement[], name: string): RecordFactory | null {
 	for (const s of body) {
 		const f = declarationOf(s);
 		if (f.type !== 'FunctionDeclaration' || f.id?.name !== `new${name}`) continue;
 		const r = f.body.body.find((x): x is B.ReturnStatement => x.type === 'ReturnStatement');
-		if (r?.argument?.type === 'ObjectExpression') return r.argument;
+		const made = r?.argument;
+		if (made?.type === 'ObjectExpression') return { initial: made, created: new Set() };
+		if (made?.type !== 'CallExpression') continue;
+		// `autoFields({ ... }, { c: () => new Collection() })`
+		const [initial, create] = made.arguments;
+		if (initial?.type === 'ObjectExpression' && create?.type === 'ObjectExpression')
+			return { initial, created: new Set(create.properties.map(keyName)) };
 	}
 	return null;
 }

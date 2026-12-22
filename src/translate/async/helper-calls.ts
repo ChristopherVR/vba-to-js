@@ -76,6 +76,8 @@ export class HelperCalls {
 				});
 			}
 			case 'autoNew': {
+				if (first?.kind === 'arrow' && 'kind' in first.body && first.body.kind === 'call')
+					return { ...e, args: [this.elements(first)] };
 				const { expr, waits } = this.pass.arrow(first as Extract<Expr, { kind: 'arrow' }>);
 				return { ...(waits ? this.named(e, asyncName(name)) : e), args: [expr] };
 			}
@@ -87,6 +89,12 @@ export class HelperCalls {
 			}
 			case 'newObjectArray':
 				return { ...e, args: [this.elements(first as Expr), ...this.pass.exprs(e.args.slice(1))] };
+			case 'autoFields': {
+				const [record, create] = e.args;
+				if (!record || create?.kind !== 'object') return e;
+				const entries = create.entries.map((f) => ({ ...f, value: this.elements(f.value) }));
+				return { ...e, args: [...this.pass.exprs([record]), { ...create, entries }] };
+			}
 			// The functions given to these only name a place, or are never called.
 			case 'refTo':
 			case 'declaredLength':
@@ -114,6 +122,9 @@ export class HelperCalls {
 	/** The elements of an array declared As New exist at once and are initialized when read. */
 	private elements(create: Expr): Expr {
 		const body = create.kind === 'arrow' ? (create.body as Expr) : create;
+		// An object of a library is made without waiting.
+		if (body.kind === 'call')
+			return { kind: 'arrow', params: [], body: this.named(body, 'newLibraryObject') };
 		const module = body.kind === 'new' ? this.pass.classOf(body.callee) : undefined;
 		if (body.kind !== 'new' || !module || !this.pass.creates(module)) return create;
 		return {

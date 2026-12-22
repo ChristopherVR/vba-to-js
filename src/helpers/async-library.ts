@@ -162,14 +162,31 @@ export async function CreateObjectAsync(className: Given, server?: Given): Promi
 	const made = await library('CreateObject', server === undefined ? [name] : [name, server]);
 	if (!made) return undefined;
 	if (made.vt !== VT.Object || !made.v) return fromValue(made);
-	const key = toStr(toValue(name), session()).toLowerCase();
-	const nested = Object.hasOwn(SCRIPTING, key) ? SCRIPTING[key] : undefined;
-	return nested === undefined || session().objectFactories.has(key)
-		? fromValue(made)
-		: wrapAsyncObject(made.v, codec, nested);
+	return scripting(toStr(toValue(name), session()), made.v);
 }
 
-export const GetObjectAsync = awaited<(path?: Given, className?: Given) => Given>('GetObject');
+/** `New Dictionary` of a variable, field or element declared As New, which nothing waits for. */
+export function newLibraryObject(className: string): object {
+	const made = runtime.createObject(session(), toValue(className));
+	if (made.vt !== VT.Object || !made.v) throw new VbaRuntimeError(429);
+	return scripting(className, made.v) as object;
+}
+
+/** What code sees of a new object: a scripting object's members answer as VBA's do. */
+function scripting(className: string, object: VbaObject): Given {
+	const key = className.toLowerCase();
+	const nested = Object.hasOwn(SCRIPTING, key) ? SCRIPTING[key] : undefined;
+	return nested === undefined || session().objectFactories.has(key)
+		? fromValue({ vt: VT.Object, v: object })
+		: wrapAsyncObject(object, codec, nested);
+}
+
+export async function GetObjectAsync(path?: Given, className?: Given): Promise<Given> {
+	const name = await readValue(className);
+	const made = await library('GetObject', name === undefined ? [path] : [path, name]);
+	if (made?.vt !== VT.Object || !made.v) return made && fromValue(made);
+	return scripting(name === undefined ? '' : toStr(toValue(name), session()), made.v);
+}
 
 /** `CallByName(object, procName, callType, ...args)`. */
 export async function CallByNameAsync(

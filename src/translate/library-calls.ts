@@ -91,6 +91,9 @@ export class LibraryCalls {
 		const { entry, site, typedLength } = invocation;
 		const { name } = entry;
 		const basic = BASIC_FUNCTIONS.includes(entry);
+		// `VBA.Width 1, 5` is the statement `Width #1, 5`.
+		if (entry.runtime === 'fileWidth')
+			return call(member(this.x.helper('VbaFiles'), 'Width'), this.args.written(written));
 		const missing = this.unavailable(basic ? 'Basic' : name, node);
 		if (missing) return missing;
 		if (name === 'Erl') return this.value(name, node);
@@ -120,7 +123,11 @@ export class LibraryCalls {
 					: this.x.ctx.module.options.base === 1
 						? 'ArrayOfBaseOne'
 						: 'ArrayOf';
-			return call(this.x.helper(helper), this.args.written(written, 'variant'));
+			// An element left out is the value IsMissing tests for.
+			const items = written.flatMap((a) =>
+				a.value ? this.args.written([a], 'variant') : [this.x.helper('Missing')],
+			);
+			return call(this.x.helper(helper), items);
 		}
 		const form =
 			VARIANT_ARGUMENTS.has(name) || name === 'CDbl'

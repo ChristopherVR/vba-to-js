@@ -125,7 +125,8 @@ export function wrapRuntimeObject(object: VbaObject, codec: ElementCodec, regex:
 	const bridge = new RuntimeObject(object, codec, regex);
 	const proxy = new Proxy(Object.create(null) as object, {
 		get(_target, key) {
-			return typeof key === 'string' ? bridge.invoke('get', key, []) : undefined;
+			// A Promise asks what it resolves to for `then`.
+			return typeof key === 'string' && key !== 'then' ? bridge.invoke('get', key, []) : undefined;
 		},
 		set(_target, key, value) {
 			if (typeof key !== 'string') return false;

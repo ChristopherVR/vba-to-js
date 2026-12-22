@@ -2,7 +2,7 @@
 // Class_Terminate. A procedure takes part when it holds, makes or drops an object, or calls one
 // that does (its caller's statement then terminates what it left); the rest are written as in any
 // other project. The helpers in `src/helpers/lifetime.ts` do the counting.
-import type { Expression, Statement } from 'vba-interpreter/lang';
+import type { Expression, ForEachStatement, Statement } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import {
 	forEachStatement,
@@ -12,7 +12,7 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { OWNED_FIELDS } from '../bridge/names';
-import { call, exprStmt, id, str, type ClassMember, type Expr, type Stmt } from '../ts/ast';
+import { call, exprStmt, id, lit, str, type ClassMember, type Expr, type Stmt } from '../ts/ast';
 import type { ModuleContext, ProcedureContext } from './context';
 import type { ExpressionTranslator } from './expressions';
 
@@ -135,6 +135,22 @@ export const endTest = (
 	value: Expr,
 	...parts: readonly (Expression | null)[]
 ): Expr => (dropsObjects(x, ...parts) ? call(x.helper('tested'), [value]) : value);
+
+/** What a For Each walks: held until the loop ends, whatever its variable is set to meanwhile. */
+export function heldCollection(
+	x: ExpressionTranslator,
+	s: ForEachStatement,
+): { source: Expr; release: Stmt[] } {
+	const source = x.expr(s.collection);
+	const type = x.typeOf(s.collection);
+	if (!x.proc?.objectSlots || type.kind === 'array' || !holdsObject(type))
+		return { source, release: [] };
+	const hold = x.helper('withSubject');
+	const slot = lit(String(s.span.start.offset));
+	const held = call(hold, [slot, source]);
+	x.ctx.waits?.like(held, source);
+	return { source: held, release: [exprStmt(call(hold, [slot]))] };
+}
 
 /** Wraps a procedure's statements: what it holds on entry, and what leaving or failing drops. */
 export function countObjects(

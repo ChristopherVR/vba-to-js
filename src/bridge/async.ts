@@ -84,7 +84,14 @@ export const INSPECTS: ReadonlySet<string> = new Set([
 export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 	...['ArrayOf', 'ArrayOfBaseOne', 'VbaArrayOf', 'Erase', 'LBound', 'UBound', 'ReDim'],
 	...['ReDimPreserve', 'ReDimPreserveVariant', 'asByteArray', 'copy', 'copyArray', 'copyArgument'],
-	...['newArray', 'newFixedStringArray', 'newObjectArray', 'redimmed', 'redimmedLike'],
+	...[
+		'newArray',
+		'newFixedStringArray',
+		'newObjectArray',
+		'autoFields',
+		'redimmed',
+		'redimmedLike',
+	],
 	...['isVbArray', 'paramArray', 'LSetRecord', 'asNumericVariant', 'nativeVariant'],
 	...['variantResult', 'optionalValue', 'unwrapOptionalValue', 'fromValue', 'toValue'],
 	...['setReference', 'basicLocal', 'fixedString', 'fixedStringRef', 'IsObject', 'IsMissing'],

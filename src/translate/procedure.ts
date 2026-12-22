@@ -10,7 +10,17 @@ import {
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
 import { PRAGMA, SHADOW_LOCAL, STATIC_PROCEDURE } from '../bridge/names';
-import { assign, call, exprStmt, id, str, type Expr, type Param, type Stmt } from '../ts/ast';
+import {
+	assign,
+	call,
+	exprStmt,
+	id,
+	member,
+	str,
+	type Expr,
+	type Param,
+	type Stmt,
+} from '../ts/ast';
 import { BodyTranslator } from './body';
 import { at, ProcedureContext, type ModuleContext } from './context';
 import { alwaysReturns, DirectReturns } from './direct';
@@ -79,7 +89,11 @@ export class ProcedureTranslator {
 					const b = this.ctx.bound.binding(width);
 					return b?.kind === 'const' && b.symbol.procedure !== null;
 				}));
-		const params = bp.params.map((p) => this.param(p));
+		// JavaScript has no parameter after a rest one: the value of a Property Let or Set that takes
+		// a ParamArray is the last item of the rest.
+		const rest = bp.params.find((p) => p.paramArray);
+		const after = rest && bp.params.at(-1) !== rest ? bp.params.at(-1) : undefined;
+		const params = bp.params.filter((p) => p !== after).map((p) => this.param(p));
 		const places = bp.params
 			.filter((p) => this.ctx.facts.addresses.own.has(p))
 			.map((p) => this.ownPlace(p));
@@ -94,6 +108,10 @@ export class ProcedureTranslator {
 			text: ` ${PRAGMA} ${this.x.sourceText(a).trim()}`,
 			at: at(a.span),
 		}));
+		if (rest && after) {
+			const last = call(member(id(this.proc.localName(rest)), 'pop'), []);
+			out.push({ ...this.param(after), kind: 'var', keyword: 'let', init: last });
+		}
 		for (const p of bp.params) {
 			if (p.optional && p.type.kind === 'variant' && !this.ctx.facts.refParams.has(p)) {
 				const target = id(this.proc.localName(p));
@@ -101,7 +119,6 @@ export class ProcedureTranslator {
 			}
 		}
 		out.push(...places);
-		const rest = bp.params.at(-1);
 		if (rest && this.ctx.facts.writtenRests.has(rest)) {
 			const target = id(this.proc.localName(rest));
 			out.push(exprStmt(assign(target, call(this.x.helper('paramArray'), [target]))));

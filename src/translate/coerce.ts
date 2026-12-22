@@ -16,7 +16,7 @@ import type { ExpressionTranslator, TExpr } from './expressions';
 import { accessorForm } from './members';
 import { textOperand, variantExpr, wideNumber } from './numeric-variant';
 import { currencyValue } from './precision';
-import { categoryOf, isByteArray, widthExpression } from './types';
+import { categoryOf, isByteArray, isNumber, widthExpression } from './types';
 
 /** Width order of the whole-number types: storing into a narrower one may overflow. */
 const WIDTH: Readonly<Record<string, number>> = {
@@ -66,6 +66,7 @@ export function coerce(
 	const convert = (): Expr =>
 		call(x.helper(name in CONVERSION_OF_TYPE ? implicitConversion(name) : 'CVar'), [
 			text ? textOperand(x, source) : v.expr,
+			...(name === 'Date' && v.type.kind === 'scalar' && isNumber(v.cat) ? [str('typed')] : []),
 		]);
 	if (v.type.kind === 'scalar' && v.type.enumName === null && v.type.name === name) return v.expr;
 	if (wideNumber(v.type)) return convert();
