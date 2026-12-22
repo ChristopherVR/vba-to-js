@@ -59,11 +59,14 @@ export class MiscLowerer {
 				if (b?.kind !== 'udtField' || c.target.kind !== 'MemberAccess') {
 					throw new LowerError('ReDim needs an array variable', c.span);
 				}
-				// `ReDim u.items(n)`: resize the field's array and store it back.
+				// `ReDim u.items(n)` resizes the field's array where it is.
 				const holder = prop(this.L.exprs.names.object(c.target), 'v');
-				const t = b.field.type;
-				const elemVt = storageVtOf(t.kind === 'array' ? t.element : t);
 				const current = method(holder, 'get', lit(b.field.name));
+				if (b.field.type.kind === 'array') {
+					out.push(exprStmt(rtCall('redim', rtCall('arrayOf', current), bounds, lit(s.preserve))));
+					continue;
+				}
+				const elemVt = storageVtOf(b.field.type);
 				const resized = rtCall('redimV', current, lit(elemVt), bounds, lit(s.preserve));
 				out.push(exprStmt(method(holder, 'set', lit(b.field.name), resized)));
 				continue;
@@ -73,14 +76,14 @@ export class MiscLowerer {
 				continue;
 			}
 			const declared = this.L.typeOf(c.target);
-			const named = declared.kind === 'array' ? null : this.L.ctx.bound.redimType(c);
-			const elemVt =
-				declared.kind === 'array'
-					? storageVtOf(declared.element)
-					: named
-						? storageVtOf(named)
-						: VARIANT_VT;
 			const v = this.L.coerce.toValue({ expr: place.read(), repr: place.repr, type: place.type });
+			if (declared.kind === 'array') {
+				// An array parameter is the caller's array, resized where it is.
+				out.push(exprStmt(rtCall('redim', rtCall('arrayOf', v), bounds, lit(s.preserve))));
+				continue;
+			}
+			const named = this.L.ctx.bound.redimType(c);
+			const elemVt = named ? storageVtOf(named) : VARIANT_VT;
 			const typed = named ? [lit(true), ...new InitialValues(this.L).element(named)] : [];
 			const resized = rtCall('redimV', v, lit(elemVt), bounds, lit(s.preserve), ...typed);
 			out.push(

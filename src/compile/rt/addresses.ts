@@ -5,6 +5,7 @@
 // address.
 import {
 	not,
+	escape,
 	tempRef,
 	VbaRuntimeError,
 	vLLng,
@@ -42,6 +43,8 @@ export class FieldRef implements Ref {
 		return this.record.get(this.field);
 	}
 	set(value: Value): void {
+		// A record does not count the objects its fields hold.
+		escape(value);
 		this.record.set(this.field, value);
 	}
 }

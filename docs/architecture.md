@@ -313,7 +313,8 @@ object (or call one that does); every other procedure compiles exactly as withou
 - A With subject is held from `With` to `End With`; leaving the block by Exit or GoTo keeps it
   until the procedure leaves, and entering it again replaces it.
 - Borrows (`Pins`): an array element passed ByRef locks its array (ReDim raises 10) and a
-  temporary object passed ByRef is held, until the calling statement ends or a handler traps.
+  temporary passed ByRef for a parameter that can hold an object sits in a counted cell
+  (`HeldCell`), until the calling statement ends or a handler traps.
   These apply with or without lifetimes.
 
 Cost (`bun bench/run.ts`, best of 5, Node 24): code that never touches objects is unchanged

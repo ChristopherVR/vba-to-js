@@ -66,9 +66,13 @@ export class Lifetimes {
 		return v;
 	};
 
+	/** The procedure's own cell for an omitted Optional ByRef parameter. */
+	readonly own = (v: Value): Ref => new HeldCell(v);
+
 	/** Releases a variable that goes away: its object, or every element of its array. */
-	readonly rl = (v: Value | VbaArray | null | undefined): null => {
+	readonly rl = (v: Value | VbaArray | HeldCell | null | undefined): null => {
 		if (v instanceof VbaArray) v.releaseAll();
+		else if (v instanceof HeldCell) release(v.get());
 		else if (v && v.vt === 9) release(v);
 		return null;
 	};
@@ -105,9 +109,25 @@ const terminate = (o: Terminable): MaybePromise<void> => o.terminate();
 /** What leaves Class_Terminate instead of being dropped: Stop, End and aborts. */
 const escapesTerminate = (e: unknown): boolean => !isTrappable(e);
 
+/** The storage of a ByRef argument that names no variable: it counts the reference it holds. */
+class HeldCell implements Ref {
+	private readonly cell: Ref;
+	constructor(value: Value) {
+		retain(value);
+		this.cell = tempRef(value);
+	}
+	readonly get = (): Value => this.cell.get();
+	readonly set = (next: Value): void => {
+		const old = this.cell.get();
+		retain(next);
+		this.cell.set(next);
+		release(old);
+	};
+}
+
 /** The borrows of the statements in progress, innermost last. */
 export class Pins {
-	private readonly held: (VbaArray | Value)[] = [];
+	private readonly held: (VbaArray | Value | HeldCell)[] = [];
 
 	get size(): number {
 		return this.held.length;
@@ -120,13 +140,14 @@ export class Pins {
 		return new ElementRef(a, indices);
 	};
 
-	/** A temporary object passed ByRef: held until the statement ends. */
+	/**
+	 * An expression passed ByRef: what the temporary holds, the callee's own stores included, is
+	 * held until the statement ends.
+	 */
 	readonly temp = (v: Value): Ref => {
-		if (v.vt === 9) {
-			retain(v);
-			this.held.push(v);
-		}
-		return tempRef(v);
+		const cell = new HeldCell(v);
+		this.held.push(cell);
+		return cell;
 	};
 
 	/** A temporary object passed ByVal: held until the statement ends. */
@@ -141,8 +162,9 @@ export class Pins {
 	/** Gives back what was borrowed since `mark`. */
 	readonly unpin = (mark: number): void => {
 		while (this.held.length > mark) {
-			const x = this.held.pop() as VbaArray | Value;
+			const x = this.held.pop() as VbaArray | Value | HeldCell;
 			if (x instanceof VbaArray) x.locked = Math.max(0, x.locked - 1);
+			else if (x instanceof HeldCell) release(x.get());
 			else release(x);
 		}
 	};

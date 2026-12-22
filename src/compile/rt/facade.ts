@@ -290,6 +290,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		ws: s.life.ws,
 		hd: s.life.hd,
 		rl: s.life.rl,
+		own: s.life.own,
 		esc: s.life.esc,
 		gc: s.life.gc,
 		gcErr: s.life.gcErr,

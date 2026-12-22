@@ -48,6 +48,37 @@ describe('Class_Terminate', () => {
 		]);
 	});
 
+	it('holds a result called without parentheses, and what a callee stores in a temporary', async () => {
+		const src = lines(
+			'Function Fresh() As C',
+			'Set Fresh = New C',
+			'Fresh.Tag = "fresh"',
+			'End Function',
+			'Sub Look(ByVal c As C)',
+			'Debug.Print "look " & c.Tag',
+			'Set c = Nothing',
+			'Debug.Print "looked"',
+			'End Sub',
+			'Sub Fill(v As Variant)',
+			'Set v = Fresh',
+			'Debug.Print "filled " & v.Tag',
+			'End Sub',
+			'Sub Main()',
+			'Look Fresh',
+			'Fill 1 + 1',
+			'Debug.Print "end"',
+			'End Sub',
+		);
+		expect(await printed([tracer, mod(src)])).toEqual([
+			'look fresh',
+			'looked',
+			'bye fresh',
+			'filled fresh',
+			'bye fresh',
+			'end',
+		]);
+	});
+
 	it('releases locals in reverse order of declaration when a procedure leaves', async () => {
 		const src = lines(
 			make,

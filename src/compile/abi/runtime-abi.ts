@@ -221,6 +221,7 @@ export const RT_MEMBER_LIST = [
 	'ws',
 	'hd',
 	'rl',
+	'own',
 	'esc',
 	'gc',
 	'gcErr',
