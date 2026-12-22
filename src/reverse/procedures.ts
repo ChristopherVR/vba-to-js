@@ -10,7 +10,7 @@ import type * as B from '@babel/types';
 import { STATIC_PROCEDURE, vbaIdentifier } from '../bridge/names';
 import { shortType } from './declaration-style';
 import { ProcedureContext, type ModuleContext } from './context';
-import { bodyOf, isGoSubTarget, visitOwn } from './function-shape';
+import { bodyOf, isGoSubTarget, visitAll } from './function-shape';
 import { hasMachine, MachineWriter, unwrapMachineCleanup } from './machine';
 import { annotated, arraySuffix, ParameterWriter } from './params';
 import {
@@ -222,8 +222,8 @@ function unwrapLocalCleanup(body: B.Statement[], ctx: ModuleContext): B.Statemen
 		)
 			return body;
 		// These statements model implicit VBA lifetime boundaries. Keep the code
-		// between them, including labels and the original With block.
-		visitOwn(last.block, (node) => {
+		// between them, including labels, the original With block, a handler and GoSub targets.
+		visitAll(last.block, (node) => {
 			if (node.type !== 'BlockStatement' && node.type !== 'SwitchCase') return;
 			const statements = node.type === 'BlockStatement' ? node.body : node.consequent;
 			for (let i = statements.length - 1; i >= 0; i--) {

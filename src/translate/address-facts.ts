@@ -17,8 +17,8 @@ export class AddressFacts {
 	readonly cells = new Set<VariableSymbol>();
 	/** ByRef parameters: the address is the caller's variable. */
 	readonly refParams = new Set<ParamSymbol>();
-	/** ByVal parameters: the address is the parameter's own. */
-	readonly ownParams = new Set<ParamSymbol>();
+	/** ByVal parameters and function results: the address is their own. */
+	readonly own = new Set<ParamSymbol | VariableSymbol>();
 	/** StrPtr calls that are only compared with 0, which need no address. */
 	readonly zeroTests = new WeakSet<Expression>();
 	/** The arguments of every StrPtr. */
@@ -51,7 +51,9 @@ export class AddressFacts {
 		if (e.kind !== 'Name') return;
 		const b = this.bound.binding(e);
 		if (b?.kind === 'param' && !b.symbol.paramArray) {
-			(b.symbol.passing === 'ByRef' ? this.refParams : this.ownParams).add(b.symbol);
+			(b.symbol.passing === 'ByRef' ? this.refParams : this.own).add(b.symbol);
+		} else if (b?.kind === 'result') {
+			if (b.symbol.type.kind !== 'array' && b.symbol.type.kind !== 'udt') this.own.add(b.symbol);
 		} else if ((b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.scope === 'local') {
 			// An array has no address of its own and a record's is that of its first field.
 			if (b.symbol.type.kind !== 'array' && b.symbol.type.kind !== 'udt') this.cells.add(b.symbol);

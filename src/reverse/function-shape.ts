@@ -221,7 +221,7 @@ export function isGoSubTarget(f: B.FunctionDeclaration, body: readonly B.Stateme
 	return ok;
 }
 
-function visitAll(root: unknown, visit: (n: B.Node) => void): void {
+export function visitAll(root: unknown, visit: (n: B.Node) => void): void {
 	const stack: unknown[] = [root];
 	let budget = BUDGET;
 	while (stack.length > 0 && budget-- > 0) {

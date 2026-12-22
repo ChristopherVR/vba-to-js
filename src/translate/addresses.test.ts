@@ -87,6 +87,26 @@ End Sub`;
 		expect(run.printed).toEqual(['TrueFalseTrueTrue']);
 	});
 
+	it('reports a tracked String that gets its text from a place without the null string', () => {
+		const { messages } = translate(`Private Sub Take(s As String)
+If StrPtr(s) = 0 Then s = "x"
+End Sub
+Sub Main()
+Dim items(1) As String, v, n As Long, s As String
+s = items(0): s = v: s = CStr(v): s = IIf(n, vbNullString, "x")
+s = n: s = Trim$(v): s = "x": s = Err.Description
+Take items(1): Take s
+Debug.Print StrPtr(s) = 0
+End Sub`);
+		expect(messages.map((m) => m.split(': the null string')[0])).toEqual([
+			'items(0)',
+			'v',
+			'CStr(v)',
+			'IIf(n, vbNullString, "x")',
+			'items(1)',
+		]);
+	});
+
 	it('reports VarPtr of a value', () => {
 		const { messages } = translate('Sub Main()\nDim n As Long\nDebug.Print VarPtr(n + 1)\nEnd Sub');
 		expect(messages).toEqual([

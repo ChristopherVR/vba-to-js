@@ -87,10 +87,25 @@ export function find(
 
 /** The method that runs when the last reference to `target` goes: UserForm_Terminate for a form. */
 export const terminatorOf = (target: object): string | undefined =>
-	findOwn(target, [isForm(target) ? 'UserForm_Terminate' : 'Class_Terminate']);
+	findHandler(target, isForm(target) ? 'UserForm_Terminate' : 'Class_Terminate');
+
+/** A method that VBA itself calls by name (an event handler), private or not. */
+export function findHandler(target: object, name: string): string | undefined {
+	const lower = name.toLowerCase();
+	for (let o: object | null = target; o && !isBuiltinPrototype(target, o); o = protoOf(o)) {
+		const key = Object.getOwnPropertyNames(o).find(
+			(k) =>
+				k.toLowerCase() === lower &&
+				isUserMember(target, o as object, k) &&
+				typeof own(o as object, k)?.value === 'function',
+		);
+		if (key !== undefined) return key;
+	}
+	return undefined;
+}
 
 /** {@link find} among the members the object or its class defines alone. */
-export function findOwn(
+function findOwn(
 	target: object,
 	names: readonly string[],
 	access: 'get' | 'set' = 'get',

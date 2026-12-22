@@ -264,6 +264,52 @@ Debug.Print f.Caption`;
 		expect(log).toEqual([...side, 'new Dialog', ...side, 'new Dialog', ...side, 'new Dialog']);
 	});
 
+	it('stores a value given to a control through its default member', async () => {
+		const box = hostClass<{ text: string }>({
+			name: 'TextBox',
+			defaultMember: 'Value',
+			members: {
+				Value: {
+					get: (s) => vStr(s.text),
+					let: (s, _a, v) => void (s.text = String((v as { v: unknown }).v)),
+				},
+			},
+		});
+		const form = hostClass<{ box: VbaObject; width: number }>({
+			name: 'UserForm',
+			members: {
+				Answer: { get: (s) => vObj(s.box) },
+				Width: {
+					get: (s) => vInt(s.width),
+					let: (s, _a, v) => void (s.width = Number((v as { v: unknown }).v)),
+				},
+			},
+		});
+		const source = `Public Sub Fill()
+ Answer = "bare"
+ Debug.Print Answer; Me.Answer.Value
+ Bump Width: Bump Me.Width: Debug.Print Width
+ Width = Width + 1: Debug.Print Me.Width
+End Sub
+Private Sub Bump(x)
+ x = x + 1
+End Sub`;
+		const main = `Dialog.Fill
+Dialog.Answer = "qualified": Debug.Print Dialog.Answer.Value
+Dim o As Object: Set o = Dialog
+o.Answer = "late": Debug.Print Dialog.Answer; TypeName(Dialog.Answer)`;
+		class TextBox {
+			Value = '';
+		}
+		expect(
+			await run(
+				project(main, source),
+				() => ({ createUserForm: () => form({ box: box({ text: '' }), width: 7 }) }),
+				() => ({ createUserForm: () => ({ Answer: new TextBox(), Width: 7 }) }),
+			),
+		).toBe('barebare| 7 | 8 |qualified|lateTextBox');
+	});
+
 	it('assigns undeclared names without Option Explicit to the host object or a local', async () => {
 		const form = `Private Sub UserForm_Initialize()
  Caption = "Hello"

@@ -10,7 +10,7 @@ import type {
 	VariableSymbol,
 } from 'vba-interpreter/semantic';
 import { textOperand, variantExpr, wideNumber } from './numeric-variant';
-import { nullableStore } from './null-text';
+import { nullableStore, warnPlain } from './null-text';
 import { currencyValue } from './precision';
 import { NUMERIC_TYPES } from '../bridge/types';
 import { call, id, str, type Expr } from '../ts/ast';
@@ -244,7 +244,9 @@ export class ArgumentTranslator {
 		const e = arg.expression as Expression;
 		if (this.x.ctx.facts.refParams.has(param)) {
 			if (arg.passing === 'ref') {
-				const reference = this.reference(e, this.x.ctx.facts.nullText.has(param));
+				const { nullText } = this.x.ctx.facts;
+				const reference = this.reference(e, nullText.has(param));
+				if (nullText.has(param) && !nullText.reads(e)) warnPlain(this.x, param, e);
 				if (e.kind === 'CallOrIndex') this.arrayRefs.add(reference);
 				return reference;
 			}
@@ -312,8 +314,19 @@ export class ArgumentTranslator {
 			]);
 		}
 		if (e.kind === 'Name' && b) {
-			if (b.kind === 'dynamic' && b.fallback && ctx.facts.basicLocals.has(b.fallback)) {
-				return id(this.x.localName(b.fallback));
+			if (b.kind === 'dynamic' && b.fallback) {
+				if (ctx.facts.basicLocals.has(b.fallback))
+					return call(this.x.helper('basicRef'), [id(this.x.localName(b.fallback))]);
+				// Without Option Explicit an undeclared name is a variable, kept on the host object.
+				if (!ctx.module.options.explicit)
+					return this.accessorRef(
+						this.x.expr(e),
+						ctx.facts.addresses.uses ? [str(`host.${b.name.toLowerCase()}`)] : [],
+					);
+			}
+			if (b.kind === 'result') {
+				const own = this.x.proc?.places.get(b.symbol);
+				return own ? id(own) : this.accessorRef(this.x.place(e));
 			}
 			if (b.kind === 'param') {
 				const local = id(this.x.localName(b.symbol));

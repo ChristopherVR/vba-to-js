@@ -120,10 +120,19 @@ export function basicValue(
 export function basicLocal(host: object, name: string): Ref<Variant> {
 	const key = find(host, [name], 'set');
 	if (key === undefined) return ref(undefined);
-	return refTo(
+	const cell = refTo(
 		() => Reflect.get(host, key),
 		(value) => {
 			if (!Reflect.set(host, key, nativeVariant(value))) throw new VbaRuntimeError(451);
 		},
 	);
+	hostMembers.add(cell);
+	return cell;
 }
+
+/** The cells of {@link basicLocal} that stand for a member of the host object. */
+const hostMembers = new WeakSet<object>();
+
+/** Such a name as a ByRef argument: a member of the object is passed by value, as any property. */
+export const basicRef = (cell: Ref<Variant>): Ref<Variant> =>
+	hostMembers.has(cell) ? ref(cell.value) : cell;

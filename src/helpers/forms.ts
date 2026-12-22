@@ -7,8 +7,9 @@ import { VbaRuntimeError, noMember, release, retain } from 'vba-interpreter/runt
 import { DISPATCH_PREFIX } from '../bridge/names';
 import { formObjects, isForm, runUnhandled } from './form-registry';
 import { holdTemporary } from './lifetime';
-import { dispatchName, find, findOwn, read } from './lookup';
+import { dispatchName, find, findHandler, read } from './lookup';
 import { formHost, session } from './session';
+import { vbLetDefault } from './statements';
 import { ref } from './types';
 import { nativeVariant, toValue, type Variant } from './values';
 
@@ -41,6 +42,13 @@ function hostMember(form: object, name: string, access: 'get' | 'set'): [object,
 /** What JavaScript itself asks of any object, which is no VBA member. */
 const PROBED = new Set(['then', 'toJSON']);
 
+/** The control a member holds, for a store of a value that is no object itself. */
+function controlOf(object: object, key: string, value: unknown): object | undefined {
+	if (toValue(value).vt === 9) return undefined;
+	const current = read(object, key);
+	return current && toValue(current).vt === 9 ? (current as object) : undefined;
+}
+
 const members: ProxyHandler<VbForm> = {
 	get(form, name, receiver) {
 		if (typeof name === 'symbol' || name in form || PROBED.has(name))
@@ -56,7 +64,10 @@ const members: ProxyHandler<VbForm> = {
 		if (typeof name === 'symbol' || name in form || !states.has(receiver))
 			return Reflect.set(form, name, value, receiver);
 		const [object, key] = hostMember(receiver, name, 'set');
-		if (!Reflect.set(object, key, nativeVariant(value))) throw new VbaRuntimeError(451);
+		// `Name = "x"` stores through the control's default member; `Set` gives an object.
+		const control = controlOf(object, key, value);
+		if (control) vbLetDefault(control, value);
+		else if (!Reflect.set(object, key, nativeVariant(value))) throw new VbaRuntimeError(451);
 		return true;
 	},
 };
@@ -121,13 +132,13 @@ function run(form: object, handler: string, args: readonly unknown[]): unknown[]
 }
 
 function lifecycle(form: object, event: string, args: readonly unknown[] = []): unknown[] {
-	const handler = findOwn(form, [`UserForm_${event}`]);
+	const handler = findHandler(form, `UserForm_${event}`);
 	return handler === undefined ? [...args] : run(form, handler, args);
 }
 
 /** An event the host object raised: `OK_Click` as it is, `Click` as UserForm_Click. */
 function fire(form: object, event: string, args: readonly unknown[]): unknown[] {
-	const handler = findOwn(form, [event]) ?? findOwn(form, [`UserForm_${event}`]);
+	const handler = findHandler(form, event) ?? findHandler(form, `UserForm_${event}`);
 	return handler === undefined ? [...args] : runUnhandled(() => run(form, handler, args));
 }
 

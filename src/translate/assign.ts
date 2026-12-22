@@ -22,7 +22,7 @@ import { recordArguments } from './records';
 import { accessorForm } from './members';
 import { autoInstance } from './locals';
 import { isByteArray } from './types';
-import { nullableText } from './null-text';
+import { nullableStore } from './null-text';
 import { wideNumber } from './numeric-variant';
 
 const SETTERS: Readonly<Record<string, string>> = {
@@ -67,10 +67,8 @@ export class AssignTranslator {
 				return call(this.x.helper('escapeReference'), [ref]);
 			return ref;
 		}
-		if (this.ctx.facts.nullText.reads(s.target)) {
-			const text = nullableText(this.x, s.value);
-			if (text) return text;
-		}
+		const text = nullableStore(this.x, this.ctx.facts.nullText.stored(s.target), s.value);
+		if (text) return text;
 		// A native host property receives an ordinary JavaScript number. An untyped
 		// late-bound property may also be implemented by the host.
 		if (t.kind === 'variant' && s.target.kind === 'MemberAccess') {
@@ -139,7 +137,8 @@ export class AssignTranslator {
 			const value =
 				param.kind === 'variant' && this.x.typeOf(s.value).kind === 'object'
 					? call(this.x.helper('copyArray'), [this.x.expr(s.value)])
-					: coerceLet(this.x, s.value, param);
+					: (nullableStore(this.x, this.ctx.facts.nullText.stored(target), s.value) ??
+						coerceLet(this.x, s.value, param));
 			const access = s.assignment === 'Set' ? 'set' : 'let';
 			return [
 				stmt(
@@ -256,7 +255,11 @@ export class AssignTranslator {
 			const args = target.args.map((a) => (a.value ? this.x.expr(a.value) : id('undefined')));
 			const setter = inv.group.forAccess(access);
 			const type = setter?.params.at(-1)?.type ?? VARIANT;
-			const value = access === 'set' ? this.x.expr(s.value) : coerceLet(this.x, s.value, type);
+			const value =
+				access === 'set'
+					? this.x.expr(s.value)
+					: (nullableStore(this.x, this.ctx.facts.nullText.stored(target), s.value) ??
+						coerceLet(this.x, s.value, type));
 			if (setter && args.length && receiver) {
 				// A late-bound store below instead evaluates its indices first.
 				const name = this.body.proc.fresh('nextValue', true);

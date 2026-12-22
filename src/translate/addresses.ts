@@ -4,32 +4,9 @@
 import type { Expression, Span } from 'vba-interpreter/lang';
 import { call, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
-import { nullableText } from './null-text';
+import { mayHoldNull, nullableText } from './null-text';
 
 const EMPTY_IS_NULL = str('empty');
-
-/** Whether an expression reads storage, or calls a member, that may have held the null string. */
-function mayHoldNull(x: ExpressionTranslator, e: Expression): boolean {
-	const { bound } = x.ctx;
-	const t = x.typeOf(e);
-	if (t.kind === 'scalar' && (t.name !== 'String' || t.fixedLength)) return false;
-	switch (e.kind) {
-		case 'Paren':
-			return mayHoldNull(x, e.expression);
-		case 'CallOrIndex':
-			return bound.invocation(e)?.kind !== 'library';
-		case 'DictionaryAccess':
-			return true;
-		case 'Name':
-		case 'MemberAccess': {
-			const b = bound.binding(e);
-			if (b?.kind === 'const') return b.symbol.value.kind === 'Name';
-			return b?.kind !== 'libraryConstant' && b?.kind !== 'libraryFunction';
-		}
-		default:
-			return false;
-	}
-}
 
 /** Whether a reference is a temporary: `ref(value)`, which no variable is behind. */
 const isTemporary = (x: ExpressionTranslator, e: Expression, r: Expr): boolean =>
@@ -68,7 +45,7 @@ export function addressCall(
 	if (!text && mayHoldNull(x, e)) {
 		bag.warning(
 			'semantics',
-			`${source}: only String variables, parameters and results of standard module functions keep the null string apart from ""; an empty string here counts as null`,
+			`${source}: only String variables, parameters and the results of functions and properties keep the null string apart from ""; an empty string here counts as null`,
 			node.span,
 		);
 		how.push(EMPTY_IS_NULL);

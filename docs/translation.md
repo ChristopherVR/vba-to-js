@@ -340,7 +340,8 @@ for the form:
 
 `raise('Click')` runs `UserForm_Click` and `raise('OK_Click')` the handler of the control `OK`; it
 returns the arguments as the handler left them. Without such an object a form runs as code, and
-the members it would give raise error 438. `Show` is an ordinary synchronous call: it returns when
+the members it would give raise error 438. `Name = "x"` on a control stores through its default
+member (`Value`). `Show` is an ordinary synchronous call: it returns when
 the host's method does, so a dialog that waits for a person needs the compiled back end. The
 layout of the form (the designer header and the `.frx` file) is not translated; the module comes
 back as a form module with its code.
@@ -355,7 +356,9 @@ keeps its address.
 `StrPtr(answer) = 0` tells a cancelled `InputBox` from an empty answer. A String variable whose
 `StrPtr` is taken, and those it gets its text from, are `NullableString` (`string | null`): null is
 `vbNullString`, an unassigned variable or a cancelled `InputBoxText(...)`, and every other read is
-`answer ?? ''`. All other strings stay plain.
+`answer ?? ''`. This covers procedures and properties of the project, those of classes included. A
+text that reaches such a variable from anywhere else that may have held the null string (see
+[Addresses](#what-does-not-translate-and-why)) is reported. All other strings stay plain.
 
 ## Working with files
 
@@ -419,8 +422,10 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Addresses.** Nothing can read or write through the numbers `VarPtr`, `StrPtr`, `ObjPtr` and
   `AddressOf` give. `VarPtr` of a value that is no variable, element or field is reported. The null
   string is kept apart from `""` only in String variables, parameters, private fields of a class and
-  results of standard module functions; `StrPtr` of an array element, a record field, a Variant or
-  an object's member is reported and gives 0 for any empty string.
+  the results of functions and properties that no late-bound call, interface or default member
+  reaches. `StrPtr` of an array element, a record field, a Variant or a public field is reported
+  and gives 0 for any empty string; a String variable that gets its text from one is reported too,
+  and is never the null string because of it.
 - **Asynchronous forms**, a form's layout and the other host options of a compiled program
   (`lazyUserForms`, document events): use the compiled back end.
 - **Integer overflow** in native arithmetic without `overflowChecks`.

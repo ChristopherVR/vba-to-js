@@ -83,8 +83,12 @@ export class ProcedureTranslator {
 				}));
 		const params = bp.params.map((p) => this.param(p));
 		const places = bp.params
-			.filter((p) => this.ctx.facts.addresses.ownParams.has(p))
+			.filter((p) => this.ctx.facts.addresses.own.has(p))
 			.map((p) => this.ownPlace(p));
+		const resultPlace =
+			this.proc.resultName && bp.result && this.ctx.facts.addresses.own.has(bp.result)
+				? [this.ownPlace(bp.result, this.proc.resultName)]
+				: [];
 		const endOffset = decl.endSpan?.start.offset ?? decl.span.end.offset;
 		const main = this.proc.jumps.layout(decl.body, endOffset);
 		const out: Stmt[] = decl.attributes.map((a) => ({
@@ -109,7 +113,7 @@ export class ProcedureTranslator {
 				if (s.kind === 'ConstDeclaration') out.push(...this.body.misc.constants(s));
 			});
 		if (this.proc.resultName && bp.result) {
-			out.push(declareVariable(this.x, bp.result, this.proc.resultName));
+			out.push(declareVariable(this.x, bp.result, this.proc.resultName), ...resultPlace);
 		}
 		for (const l of bp.locals) {
 			// An undeclared name the code only reads from the host object needs no variable.
@@ -194,10 +198,13 @@ export class ProcedureTranslator {
 		return nullableStore(this.x, p, value) ?? this.x.coerced(value, p.type);
 	}
 
-	/** `const xPlace = refTo(() => x, ...)`: what VarPtr of a ByVal parameter is the address of. */
-	private ownPlace(p: ParamSymbol): Stmt {
-		const name = this.proc.fresh(`${this.proc.localName(p)}Place`);
-		const init = this.x.calls.args.accessorRef(id(this.proc.localName(p)));
+	/**
+	 * `const xPlace = refTo(() => x, ...)`: what VarPtr of a ByVal parameter, or of the result, is
+	 * the address of.
+	 */
+	private ownPlace(p: ParamSymbol | VariableSymbol, local = this.proc.localName(p)): Stmt {
+		const name = this.proc.fresh(`${local}Place`);
+		const init = this.x.calls.args.accessorRef(id(local));
 		this.proc.places.set(p, name);
 		return { kind: 'var', keyword: 'const', name, init };
 	}

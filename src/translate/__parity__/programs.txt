@@ -2141,3 +2141,435 @@ True
 close 1  2  0 
 initialize
  438 
+=== fields of With records and results by reference
+--- M standard
+Type In1
+ A As Long
+ S As String
+End Type
+Type Out1
+ I As In1
+ L(2) As In1
+End Type
+Sub Bump(x As Long)
+x = x + 1
+End Sub
+Sub App(x As String)
+x = x & "z"
+End Sub
+Function Res(ByVal n As Long) As Long
+Res = n
+Bump Res
+Bump Res
+End Function
+Function ResS() As String
+App ResS: App ResS
+End Function
+Sub Main()
+Dim o As Out1, i As Long
+With o.I
+Bump .A: Bump .A: App .S
+With o.L(1)
+Bump .A: App .S: App .S
+End With
+Debug.Print .A; .S
+End With
+Debug.Print o.L(1).A; o.L(1).S; Res(4); ResS()
+End Sub
+--- prints
+ 2 z
+ 1 zz 6 zz
+=== undeclared variables by reference
+--- M standard
+Sub Bump(x)
+x = x + 1
+End Sub
+Sub Main()
+q = 1
+Bump q: Bump q
+Debug.Print q
+For i = 1 To 2: Bump w: Next
+Debug.Print w
+End Sub
+--- prints
+ 3 
+ 2 
+=== null strings swapped by reference
+--- M standard
+Sub Swap(a As String, b As String)
+Dim t As String
+t = a: a = b: b = t
+End Sub
+Sub Main()
+Dim p As String, q As String, k
+q = ""
+Swap p, q
+Debug.Print StrPtr(p) = 0; StrPtr(q) = 0
+Swap p, q
+Debug.Print StrPtr(p) = 0; StrPtr(q) = 0
+Swap (p), q
+Debug.Print StrPtr(p) = 0; StrPtr(q) = 0
+Swap p, (q)
+Debug.Print StrPtr(p) = 0; StrPtr(q) = 0
+Swap b:=p, a:=q
+Debug.Print StrPtr(p) = 0; StrPtr(q) = 0
+End Sub
+--- prints
+FalseTrue
+TrueFalse
+TrueTrue
+TrueTrue
+TrueTrue
+=== null strings in properties
+--- M standard
+Private d(3) As String
+Private last As String
+Property Get It(ByVal i As Long) As String
+It = last
+End Property
+Property Let It(ByVal i As Long, ByVal v As String)
+last = v
+End Property
+Sub Main()
+Dim s As String, c As New C
+It(1) = vbNullString: s = It(1): Debug.Print StrPtr(s) = 0
+It(1) = "": s = It(1): Debug.Print StrPtr(s) = 0; StrPtr(It(2)) = 0
+c.X = "": s = c.X: Debug.Print StrPtr(s) = 0
+c.X = vbNullString: s = c.X: Debug.Print StrPtr(s) = 0; Len(c.X); c.X & "!"
+With c
+.X = s: Debug.Print StrPtr(.X) = 0; StrPtr(.Y("k")) = 0
+.Y("k") = "": Debug.Print StrPtr(.Y("k")) = 0
+End With
+End Sub
+--- C class
+Private p As String
+Property Get X() As String: X = p: End Property
+Property Let X(v As String): p = v: End Property
+Property Get Y(k As String) As String: Y = p: End Property
+Property Let Y(k As String, v As String): p = v: End Property
+--- prints
+True
+FalseFalse
+False
+True 0 !
+TrueTrue
+False
+=== null strings in results
+--- M standard
+Private Function Many(ByVal n As Long) As String
+On Error GoTo h
+If n = 0 Then Many = vbNullString Else Many = ""
+Debug.Print StrPtr(Many) = 0;
+Fill Many
+Debug.Print StrPtr(Many) = 0; Many;
+Err.Raise 5
+h: Many = vbNullString
+End Function
+Private Sub Fill(s As String)
+If StrPtr(s) = 0 Then s = "f" Else s = vbNullString
+End Sub
+Sub Main()
+Debug.Print StrPtr(Many(0)) = 0
+Debug.Print StrPtr(Many(1)) = 0
+End Sub
+--- prints
+TrueFalsefTrue
+FalseTrueTrue
+=== addresses of nested records, results and temporaries
+--- M standard
+Type T
+ A As Long
+ B(3) As Long
+ N As String
+End Type
+Type U
+ X As T
+ Y As T
+End Type
+Private Sub V(ParamArray p())
+Debug.Print VarPtr(p(0)) <> VarPtr(p(1))
+End Sub
+Private Sub O(Optional x As Long, Optional ByVal y As Variant)
+Debug.Print VarPtr(x) <> VarPtr(y); VarPtr(y) = VarPtr(y)
+End Sub
+Private Sub W(x As Variant, ByVal p As LongPtr)
+Debug.Print VarPtr(x) = p
+End Sub
+Function Fn(n As Long) As Long
+Fn = 3
+Debug.Print VarPtr(Fn) = VarPtr(Fn); VarPtr(Fn) <> VarPtr(n)
+If n > 0 Then Debug.Print Fn(n - 1)
+End Function
+Sub Main()
+Dim z As U, arr() As T, d As Double, obj As New Collection, vv As Variant, l As Long
+Debug.Print VarPtr(z.X) = VarPtr(z.X.A); VarPtr(z.Y) <> VarPtr(z.X); VarPtr(z.X.B(1)) - VarPtr(z.X.B(0))
+ReDim arr(3)
+Debug.Print VarPtr(arr(1)) = VarPtr(arr(1).A); VarPtr(arr(1)) <> VarPtr(arr(2))
+Debug.Print VarPtr(arr(1).N) = VarPtr(arr(1).N)
+V 1, 2
+O
+W vv, VarPtr(vv)
+Debug.Print Fn(1)
+Debug.Print VarPtr(obj) = VarPtr(obj); VarPtr(obj) <> 0
+For l = 1 To 2: Debug.Print VarPtr(l) = VarPtr(l);: Next
+With z.X
+Debug.Print VarPtr(.A) = VarPtr(z.X); VarPtr(.B(2)) = VarPtr(z.X.B(2))
+End With
+Dim s As String * 5
+Debug.Print VarPtr(s) = VarPtr(s); StrPtr(s) <> 0
+End Sub
+--- prints
+FalseTrue 4 
+FalseTrue
+True
+True
+TrueTrue
+True
+TrueTrue
+TrueTrue
+ 3 
+ 3 
+TrueTrue
+TrueTrueFalseTrue
+TrueTrue
+=== forms in collections and with events
+--- M standard
+Sub Main()
+Dim c As New Collection, f As Dialog, i As Long
+For i = 1 To 2
+ Set f = New Dialog
+ f.Id = i * 10
+ c.Add f, "k" & i
+Next
+Set f = Nothing
+Debug.Print c("k1").Id; c(2).Id; c.Count
+With c(1)
+ .Id = 3: Debug.Print .Id; .Dbl(4)
+End With
+c.Remove 1
+Debug.Print "removed"
+Unload c(1)
+Debug.Print c(1).Id
+Set c = Nothing
+Debug.Print "end"
+Other.Go
+Debug.Print Dialog.Id
+Unload Other
+Unload Dialog
+End Sub
+--- Dialog form
+Public Id As Long
+Private Sub UserForm_Initialize()
+Static n As Long
+n = n + 1
+Debug.Print "init"; n
+End Sub
+Public Property Get Dbl(ByVal k As Long) As Long
+Dbl = Id * k
+End Property
+Private Sub UserForm_QueryClose(C As Integer, M As Integer)
+Debug.Print "qc"; Id
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "term"; Id
+End Sub
+--- Other form
+Dim WithEvents src As Source
+Private Sub UserForm_Initialize()
+Set src = New Source
+Dialog.Id = 77
+End Sub
+Public Sub Go()
+src.Fire
+Me.Go2
+End Sub
+Friend Sub Go2()
+Debug.Print "go2 "; TypeName(Me); Dialog.Id
+End Sub
+Private Sub src_Hit(ByVal n As Long, ok As Boolean)
+Debug.Print "hit"; n
+ok = True
+End Sub
+--- Source class
+Event Hit(ByVal n As Long, ok As Boolean)
+Sub Fire()
+Dim ok As Boolean
+RaiseEvent Hit(4, ok)
+Debug.Print ok
+End Sub
+--- prints
+init 1 
+init 1 
+ 10  20  2 
+ 3  12 
+term 3 
+removed
+qc 20 
+ 20 
+term 20 
+end
+init 1 
+hit 4 
+True
+go2 Other 77 
+ 77 
+qc 77 
+term 77 
+=== errors in form events
+--- M standard
+Sub Main()
+On Error Resume Next
+Dialog.X = 1
+Debug.Print Err.Number; Err.Description: Err.Clear
+Dialog.X = 2
+Debug.Print Err.Number; Dialog.X: Err.Clear
+Unload Dialog
+Debug.Print Err.Number: Err.Clear
+Unload Dialog
+Debug.Print Err.Number; Dialog.X
+On Error GoTo h
+Dialog.Boom
+Debug.Print "after"
+Exit Sub
+h: Debug.Print "h"; Err.Number
+Resume Next
+End Sub
+--- Dialog form
+Public X As Long
+Private Sub UserForm_Initialize()
+Debug.Print "i"
+If N.Cnt = 0 Then N.Cnt = 1: Err.Raise 1001, "s", "first"
+End Sub
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+If N.Cnt = 1 Then N.Cnt = 2: Err.Raise 1002
+End Sub
+Private Sub UserForm_Terminate()
+Err.Raise 77
+End Sub
+Sub Boom()
+Err.Raise 1003
+End Sub
+--- N standard
+Public Cnt As Long
+--- prints
+i
+ 1001 first
+i
+ 0  2 
+ 1002 
+i
+ 0  0 
+h 1003 
+after
+=== a form that implements an interface
+--- M standard
+Sub Main()
+Dim s As IShape
+Set s = Dialog
+Debug.Print s.Area(3); TypeOf s Is Dialog; TypeOf s Is IShape; TypeName(s)
+Debug.Print TypeOf Dialog Is IShape
+Dim f As IShape
+Set f = New Dialog
+Debug.Print f.Area(2); f Is s
+End Sub
+--- IShape class
+Public Function Area(ByVal n As Long) As Long
+End Function
+--- Dialog form
+Implements IShape
+Private Type P
+ a As Long
+End Type
+Private q As P
+Private arr(3) As Long
+Private Const K = 4
+Private Enum E
+ One = 1
+End Enum
+Private Function IShape_Area(ByVal n As Long) As Long
+q.a = q.a + n: arr(1) = q.a
+IShape_Area = arr(1) * K + One
+End Function
+--- prints
+ 13 TrueTrueDialog
+True
+ 9 False
+=== forms and classes reached with CallByName
+--- M standard
+Sub Main()
+Dialog.A = 3
+CallByName Dialog, "A", 4, 5
+Debug.Print Dialog.A
+Unload Dialog
+Dim c As New C
+CallByName c, "B", 4, 5
+Set c = Nothing
+Debug.Print "x"
+End Sub
+--- Dialog form
+Public A As Long
+Private Sub UserForm_Initialize()
+Debug.Print "i"
+End Sub
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+Debug.Print "q"; A
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "t"
+End Sub
+--- C class
+Public B As Long
+Private Sub Class_Terminate()
+Debug.Print "ct"; B
+End Sub
+--- prints
+i
+ 5 
+q 5 
+t
+ct 5 
+x
+=== an undeclared variable of a form by reference
+--- M standard
+Sub Main()
+Dialog.Go
+End Sub
+--- Dialog form
+Sub Go()
+Bump n: Bump n
+Debug.Print n
+End Sub
+Private Sub Bump(x)
+x = x + 1
+End Sub
+--- prints
+ 2 
+=== a property of the form itself by value
+--- M standard
+Sub Main()
+Dialog.Test
+Dim v
+Set v = Dialog
+v.A = 9
+Debug.Print Dialog.A; TypeName(v)
+End Sub
+--- Dialog form
+Public A As Long
+Sub Test()
+Bump Me.A: Bump A
+Debug.Print A
+End Sub
+Private Sub Bump(x As Long)
+x = x + 1
+End Sub
+--- prints
+ 1 
+ 9 Dialog
+=== addresses of undeclared variables
+--- M standard
+Sub Main()
+q = 1
+Debug.Print VarPtr(q) = VarPtr(q); VarPtr(q) = VarPtr(r); q
+End Sub
+--- prints
+TrueFalse 1 

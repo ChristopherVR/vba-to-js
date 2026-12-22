@@ -111,7 +111,7 @@ export class ProgramFacts {
 		}
 		this.events();
 		for (const proc of bound.procedures()) this.scan(proc, false);
-		this.nullText = new NullText(bound, this.addresses.texts, this.basicLocals);
+		this.nullText = new NullText(bound, this.addresses.texts, this.basicLocals, this.late);
 	}
 
 	/** The caller passes its variable, not its value, to `p`. */
@@ -328,6 +328,7 @@ export class ProgramFacts {
 	private passed(e: Expression, module: BoundModule): void {
 		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return;
 		const b = this.bound.binding(e);
+		if (b?.kind === 'dynamic') this.basicLocal(b.fallback, module);
 		if (b?.kind === 'variable' || b?.kind === 'implicit') {
 			if (b.symbol.scope === 'local' || b.symbol.scope === 'result') this.cells.add(b.symbol);
 			if (
@@ -349,15 +350,19 @@ export class ProgramFacts {
 		this.refParams.add(b.symbol);
 	}
 
+	/** An undeclared name a form or a Basic module writes: a local unless the object has it. */
+	private basicLocal(local: VariableSymbol | null, module: BoundModule): void {
+		if (!local || !(module.basic || module.kind === 'form')) return;
+		this.basicLocals.add(local);
+		this.cells.add(local);
+	}
+
 	private assignment(proc: BoundProcedure, target: Expression): void {
 		const b =
 			target.kind === 'Name' || target.kind === 'MemberAccess'
 				? this.bound.binding(target)
 				: undefined;
-		if ((proc.module.basic || proc.module.kind === 'form') && b?.kind === 'dynamic' && b.fallback) {
-			this.basicLocals.add(b.fallback);
-			this.cells.add(b.fallback);
-		}
+		if (b?.kind === 'dynamic') this.basicLocal(b.fallback, proc.module);
 		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
 			if (b.symbol.module.toLowerCase() !== proc.module.name.toLowerCase()) {
 				this.sharedWrites.add(b.symbol);
