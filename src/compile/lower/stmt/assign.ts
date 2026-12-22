@@ -74,7 +74,12 @@ export class AssignmentLowerer {
 		}
 		// An array and a record check the class themselves, once the element or field is found.
 		const checks = b?.kind === 'udtField' || invocation?.kind === 'index';
-		const type = checks ? VARIANT : this.L.typeOf(s.target);
+		// A Property Set takes what its parameter declares, whatever a Property Get of the name gives.
+		const called =
+			invocation?.kind === 'call' && !invocation.throughResult && !invocation.indexResult;
+		const group = b?.kind === 'procedure' ? b.group : called ? invocation.group : null;
+		const taken = group?.set?.params.at(-1)?.type;
+		const type = checks ? VARIANT : (taken ?? this.L.typeOf(s.target));
 		return this.store(s.target, rhs, set ? this.L.objectFor(type, s.value, raw) : null, set);
 	}
 
