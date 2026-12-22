@@ -89,9 +89,7 @@ export function objectSlots(proc: ProcedureContext, complete = false): Expr[] | 
 	const slots: Expr[] = [];
 	for (const p of bp.params)
 		if (
-			p.paramArray
-				? proc.ctx.facts.writtenRests.has(p)
-				: p.passing === 'ByVal' && holdsObject(p.type)
+			p.paramArray ? proc.ctx.facts.arrayRests.has(p) : p.passing === 'ByVal' && holdsObject(p.type)
 		)
 			slots.push(id(proc.localName(p)));
 	if (proc.resultName && bp.result && holdsObject(bp.result.type)) slots.push(id(proc.resultName));
@@ -192,7 +190,7 @@ export function countObjects(
 		const name = id(proc.localName(p));
 		// A ParamArray that the procedure writes is a variable, which counts for itself.
 		if (p.paramArray)
-			return proc.ctx.facts.writtenRests.has(p) ? [] : [{ kind: 'spread', operand: name }];
+			return proc.ctx.facts.arrayRests.has(p) ? [] : [{ kind: 'spread', operand: name }];
 		const lends = p.passing !== 'ByVal' && p.type.kind !== 'array' && holdsObject(p.type);
 		return lends ? [name] : [];
 	});

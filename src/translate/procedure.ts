@@ -122,7 +122,7 @@ export class ProcedureTranslator {
 			}
 		}
 		out.push(...places);
-		if (rest && this.ctx.facts.writtenRests.has(rest)) {
+		if (rest && this.ctx.facts.arrayRests.has(rest)) {
 			const target = id(this.proc.localName(rest));
 			out.push(exprStmt(assign(target, call(this.x.helper('paramArray'), [target]))));
 		}
