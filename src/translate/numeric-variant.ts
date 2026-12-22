@@ -40,13 +40,18 @@ function mode(x: ExpressionTranslator, ...operands: Expression[]): Expr {
 	return str(operands.every((e) => x.ctx.bound.typeOf(e).kind !== 'variant') ? 'typed' : 'variant');
 }
 
-/** Untyped constants take their numeric subtype from their initializer. */
-function subtypeOf(x: ExpressionTranslator, e: Expression): StaticType {
+/**
+ * The numeric subtype of an operand: an untyped constant takes it from its initializer, and a
+ * public variable of a class has its declared one, where the binder says Variant.
+ */
+export function subtypeOf(x: ExpressionTranslator, e: Expression): StaticType {
 	const binding =
 		e.kind === 'Name' || e.kind === 'MemberAccess' ? x.ctx.bound.binding(e) : undefined;
 	return binding?.kind === 'const' && !binding.symbol.type
 		? x.typeOf(binding.symbol.value)
-		: x.typeOf(e);
+		: e.kind === 'MemberAccess' && x.typeOf(e).kind === 'variant'
+			? x.ctx.objects.typeOf(e)
+			: x.typeOf(e);
 }
 
 /** Pass a value through a Variant argument, store or arithmetic expression. */

@@ -13,7 +13,7 @@ import { binary, call, id, lit, str, type Expr } from '../ts/ast';
 import { ComparisonTranslator } from './comparisons';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { isNumber } from './types';
-import { ARITHMETIC, textOperand, variantExpr, wideNumber } from './numeric-variant';
+import { ARITHMETIC, subtypeOf, textOperand, variantExpr, wideNumber } from './numeric-variant';
 
 export class OperatorTranslator {
 	readonly comparisons: ComparisonTranslator;
@@ -54,7 +54,7 @@ export class OperatorTranslator {
 	}
 
 	unary(e: UnaryExpression): Expr {
-		if (wideNumber(this.x.typeOf(e.operand))) return variantExpr(this.x, e);
+		if (wideNumber(subtypeOf(this.x, e.operand))) return variantExpr(this.x, e);
 		const v = this.x.value(e.operand);
 		switch (e.operator) {
 			case '+':
@@ -83,7 +83,7 @@ export class OperatorTranslator {
 		if (e.operator === '&') return this.concat(e);
 		if (
 			ARITHMETIC.has(e.operator) &&
-			(wideNumber(this.x.typeOf(e.left)) || wideNumber(this.x.typeOf(e.right)))
+			(wideNumber(subtypeOf(this.x, e.left)) || wideNumber(subtypeOf(this.x, e.right)))
 		) {
 			const value = variantExpr(this.x, e);
 			const result = this.x.typeOf(e);

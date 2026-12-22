@@ -26,7 +26,7 @@ import {
 	type Value,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
-import { DEFAULT_GET, DEFAULT_LET, DISPATCH_PREFIX } from '../bridge/names';
+import { DEFAULT_GET, DEFAULT_LET, DISPATCH_PREFIX, RESULT_TYPES } from '../bridge/names';
 import { arrayStore, wrapArray, type ElementCodec } from './array-store';
 import { boundary, outgoing } from './boundary';
 import { DEFAULT_MEMBER_NAMES, dispatchName, find, read, terminatorOf } from './lookup';
@@ -160,14 +160,25 @@ export function fromVariant(v: Value): Variant {
 
 /** A native Double can round-trip 15 decimal digits. Keep wider mantissas
  * (including Currency's four decimal places) and Decimal scale intact. */
-export function fromStored(v: Value): Variant {
-	if (
-		v.vt === VT.Decimal ||
-		((v.vt === VT.Currency || v.vt === VT.LongLong) &&
-			(v.v < -999_999_999_999_999n || v.v > 999_999_999_999_999n))
-	)
-		return fromVariant(v);
-	return fromValue(v);
+export const fromStored = (v: Value): Variant =>
+	v.vt === VT.Decimal ? fromVariant(v) : fromResult(v);
+
+/** What a library function gives: a plain number, unless a Double would lose digits of it. */
+export function fromResult(v: Value): Variant {
+	const wide = v.vt === VT.Decimal || v.vt === VT.Currency || v.vt === VT.LongLong;
+	const digits = wide ? v.v : 0n;
+	return digits < -999_999_999_999_999n || digits > 999_999_999_999_999n
+		? fromVariant(v)
+		: fromValue(v);
+}
+
+/** A number that the member `key` of a translated class gave, with its declared type. */
+export function typedResult(target: object, key: string, value: unknown): unknown {
+	if (typeof value !== 'number') return value;
+	const start = `${key.toLowerCase()}=`;
+	const types = dispatchName(target, RESULT_TYPES)?.split(',');
+	const vt = types?.find((t) => t.startsWith(start))?.slice(start.length);
+	return vt ? fromVariant(letAs(Number(vt), toValue(value), session())) : value;
 }
 
 /** The `Null` value. */
@@ -236,9 +247,10 @@ class NativeObject implements VbaObject {
 					? (a: Value) => outgoing(this.target, a, boundary.exact ? fromStored(a) : fromValue(a))
 					: fromStored;
 			if (name === '' && args.length < value.length) throw new VbaRuntimeError(450);
-			return toValue((value as (...a: unknown[]) => unknown).apply(this.target, args.map(given)));
+			const result = (value as (...a: unknown[]) => unknown).apply(this.target, args.map(given));
+			return toValue(typedResult(this.target, key, result));
 		}
-		return toValue(value);
+		return toValue(typedResult(this.target, key, value));
 	}
 
 	call(name: string, args: readonly Value[]): Value {

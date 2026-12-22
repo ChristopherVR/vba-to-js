@@ -15,6 +15,7 @@ import {
 	NEW_ENUM,
 	OWNED_FIELDS,
 	PRAGMA,
+	RESULT_TYPES,
 	STORED_MEMBERS,
 	WATCHED_FIELDS,
 	vbaIdentifier,
@@ -40,9 +41,15 @@ function isDispatchMetadata(m: B.Node): boolean {
 		!!m.readonly &&
 		!m.computed &&
 		m.key.type === 'StringLiteral' &&
-		([DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, NEW_ENUM, INTERFACE_MEMBERS, STORED_MEMBERS].includes(
-			m.key.value,
-		) ||
+		([
+			DEFAULT_GET,
+			DEFAULT_LET,
+			DEFAULT_SET,
+			NEW_ENUM,
+			INTERFACE_MEMBERS,
+			STORED_MEMBERS,
+			RESULT_TYPES,
+		].includes(m.key.value) ||
 			(m.key.value.startsWith(DISPATCH_PREFIX) &&
 				/^(get|let|set|ref|params|types|alias):[^:]+$/.test(
 					m.key.value.slice(DISPATCH_PREFIX.length),

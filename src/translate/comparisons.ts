@@ -4,7 +4,7 @@
 import { VARIANT_OPERATORS } from '../bridge/names';
 import { binary, call, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
-import { textOperand, wideNumber } from './numeric-variant';
+import { subtypeOf, textOperand, wideNumber } from './numeric-variant';
 import { isNumber } from './types';
 
 const RELATIONS: Readonly<Record<string, string>> = {
@@ -58,7 +58,7 @@ export class ComparisonTranslator {
 
 	/** An operand with its numeric subtype, where the comparison would be another one without it. */
 	private operand(value: TExpr, other: TExpr): Expr {
-		const { type } = value;
+		const type = value.read ? value.type : subtypeOf(this.x, value.source);
 		if (type.kind === 'variant')
 			return value.read ? value.expr : textOperand(this.x, value.source, value.expr);
 		if (type.kind !== 'scalar') return value.expr;

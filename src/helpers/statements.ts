@@ -28,7 +28,15 @@ import { NamedArgument, runtimeObject, splitArguments } from './runtime-object';
 import { hostReference } from './lifetime';
 import { session } from './session';
 import { elementRef, ref, refItem, type Ref } from './types';
-import { codec, fromValue, fromVariant, fromStored, toValue, type Variant } from './values';
+import {
+	codec,
+	fromValue,
+	fromVariant,
+	fromStored,
+	toValue,
+	typedResult,
+	type Variant,
+} from './values';
 
 const midSetter =
 	(replace: typeof midAssign) =>
@@ -177,8 +185,9 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 		return notSupported('Named arguments on a native object');
 	const found = find(target, [getter ?? name]) ?? noMember(name);
 	const m = read(target, found);
-	if (typeof m === 'function') return invokeMember(target, found, m, args);
-	if (args.length === 0) return m as Variant;
+	if (typeof m === 'function')
+		return typedResult(target, found, invokeMember(target, found, m, args));
+	if (args.length === 0) return typedResult(target, found, m);
 	// Only an array or an object can take the arguments a field does not have.
 	if (!Array.isArray(m) && isScalar(m as Variant)) throw new VbaRuntimeError(450);
 	return vbIndex(m as Variant, ...args.map(hostArgument));

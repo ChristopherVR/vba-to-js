@@ -24,7 +24,7 @@ import { runtimeObject } from './runtime-object';
 import { each, indexTuple, invokeMember, isScalar, refIndex, vbCall, vbIndex } from './statements';
 import { storedAs, vbLetDefault, vbSetMember, vbStoreIndex } from './stores';
 import { ref, type Ref } from './types';
-import { fromVariant, toValue, type Variant } from './values';
+import { fromVariant, toValue, typedResult, type Variant } from './values';
 
 const isTarget = (x: unknown): x is object => typeof x === 'object' && x !== null;
 
@@ -65,17 +65,22 @@ export async function vbCallAsync(
 		const field = found !== undefined && !hasMethod(target, found);
 		if (field) {
 			const member: unknown = await read(target, found);
-			if (typeof member === 'function') return await invokeMember(target, found, member, args);
-			if (args.length === 0) return member;
+			if (typeof member === 'function')
+				return typedResult(target, found, await invokeMember(target, found, member, args));
+			if (args.length === 0) return typedResult(target, found, member);
 			if (!Array.isArray(member) && isScalar(member)) throw new VbaRuntimeError(450);
 			return vbIndexAsync(member, ...args.map(hostArgument));
 		}
 		if (found !== undefined && dispatched(target, 'types', found)) {
 			const method = read(target, found) as (...given: Variant[]) => Variant;
-			return await Reflect.apply(method, target, await awaitedArguments(target, found, args));
+			const given = await awaitedArguments(target, found, args);
+			return typedResult(target, found, await Reflect.apply(method, target, given));
 		}
 	}
-	return await vbCall(target, name, ...args);
+	const result = await vbCall(target, name, ...args);
+	return isTarget(target)
+		? typedResult(target, dispatched(target, 'get', name) ?? name, result)
+		: result;
 }
 
 /** Whether `key` is a method, found without running a getter. */

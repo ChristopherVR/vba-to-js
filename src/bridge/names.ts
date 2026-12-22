@@ -37,6 +37,12 @@ export const STORED_FIELD = 'field:';
 /** A variable of an object type: a Let stores into the default member of what it holds. */
 export const STORED_OBJECT = 'field:9';
 
+/**
+ * The numeric types of a class's members that late-bound code reads, `count=2,rate=6`: a JavaScript
+ * number does not know them.
+ */
+export const RESULT_TYPES = '@vba:results';
+
 /** Read-only compatibility with older translated files. */
 export const FRIEND_MARKER = '@vba-friend';
 

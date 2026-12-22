@@ -65,6 +65,12 @@ export class LateCalls {
 		return this.typed.has(name.toLowerCase());
 	}
 
+	/** Whether a class of the project has a member of this name. */
+	declares(name: string): boolean {
+		const key = name.toLowerCase();
+		return this.typed.has(key) || this.methods.has(key);
+	}
+
 	/** Whether a late reference may reach a member of this name, which must then not be private. */
 	reaches(name: string): boolean {
 		return this.anyName || this.names.has(name.toLowerCase());

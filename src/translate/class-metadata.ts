@@ -15,11 +15,13 @@ import {
 	FRIEND_METADATA,
 	INTERFACE_MEMBERS,
 	NEW_ENUM,
+	RESULT_TYPES,
 	STORED_FIELD,
 	STORED_MEMBERS,
 	STORED_OBJECT,
 	WATCHED_FIELDS,
 } from '../bridge/names';
+import { NUMERIC_TYPES } from '../bridge/types';
 import { call, id, str, type ClassMember } from '../ts/ast';
 import type { ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
@@ -106,12 +108,39 @@ export class ClassMetadata {
 		return out;
 	}
 
+	/** The members that late-bound code reads as a number of another type than Long. */
+	private results(): string[] {
+		const { module, facts } = this.ctx;
+		const out: string[] = [];
+		const add = (name: string, member: string, type: StaticType | undefined): void => {
+			if (type?.kind !== 'scalar' || type.name === 'Long' || type.enumName) return;
+			if (NUMERIC_TYPES.has(type.name) && facts.late.reaches(name))
+				out.push(`${member.toLowerCase()}=${type.vt}`);
+		};
+		for (const v of module.variables)
+			if (v.isPublic) add(v.name, this.ctx.valueName(v.name), v.type);
+		for (const group of module.groups.values()) {
+			const { reader } = group;
+			if (!reader?.isPublic || implementedBy(module, group.name)) continue;
+			const { name } = accessorForm(
+				group,
+				reader,
+				(n) => this.ctx.valueName(n),
+				this.ctx.generated(),
+			);
+			add(group.name, name, reader.returnType ?? undefined);
+		}
+		return out;
+	}
+
 	/** Keep the declared member names available through a Variant or Object reference. */
 	members(): ClassMember[] {
 		const { defaultMember, newEnum } = this.ctx.module;
 		const fields: ClassMember[] = [];
 		const stored = this.storedMembers();
 		if (stored.length) this.dispatch.set(STORED_MEMBERS, stored.join(','));
+		const results = this.results();
+		if (results.length) this.dispatch.set(RESULT_TYPES, results.join(','));
 		for (const [key, value] of this.dispatch) {
 			fields.push({
 				kind: 'field',

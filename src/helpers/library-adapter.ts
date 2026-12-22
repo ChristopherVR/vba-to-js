@@ -12,8 +12,8 @@ import { wrapRuntimeObject } from './runtime-object';
 import type { Currency, LongLong, LongPtr } from './types';
 import {
 	codec,
+	fromResult,
 	fromStored,
-	fromValue,
 	fromVariant,
 	toValue,
 	unwrapOptionalValue,
@@ -122,7 +122,7 @@ function invoke(
 	}
 	if (result === undefined) return undefined;
 	if (variant === 'text' && result === NULL_STR) return null;
-	return (variant === 'storage' ? fromStored : variant ? fromVariant : fromValue)(result as Value);
+	return (variant === 'storage' ? fromStored : variant ? fromVariant : fromResult)(result as Value);
 }
 
 /**

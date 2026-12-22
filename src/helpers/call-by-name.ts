@@ -12,8 +12,8 @@ import { toValue, type Variant } from './values';
 /** `VbCallType`. */
 export const CALL_TYPES = { VB_METHOD: 1, VB_GET: 2, VB_LET: 4, VB_SET: 8 } as const;
 
-/** The member's own value: a large number keeps its digits, as in a late-bound call. */
-const library = lib<(...args: Variant[]) => Variant>('CallByName', 0, false, 'storage');
+/** The member's own value: a number keeps its type, as in a late-bound call. */
+const library = lib<(...args: Variant[]) => Variant>('CallByName', 0, false, true);
 
 export function CallByName(
 	object: Variant,

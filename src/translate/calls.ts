@@ -177,7 +177,11 @@ export class CallTranslator {
 				const receiver = e.object ?? this.ctx.bound.withBlock(e)?.statement.object;
 				const type = receiver && this.x.typeOf(receiver);
 				// A late-bound Object can hold Nothing or lack the requested member (91/438).
-				return type?.kind === 'object' && type.className === null && !this.fromHost(e)
+				const late =
+					type?.kind === 'object'
+						? type.className === null
+						: type?.kind === 'variant' && this.ctx.facts.late.declares(b.name);
+				return late && !this.fromHost(e)
 					? call(this.x.helper('vbMember'), [object, str(name)])
 					: this.objects.get(object, name);
 			}

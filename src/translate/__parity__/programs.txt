@@ -9298,3 +9298,236 @@ TrueTrueTrue
 TrueTrueTrueTrue
 FalseTrueTrue
 same
+=== exact numbers everywhere
+--- C class
+Public Cur As Currency
+Public Big As LongLong
+Public Vr As Variant
+Public Arr As Variant
+Private mP As Currency
+Public Property Get P() As Currency
+P = mP
+End Property
+Public Property Let P(ByVal v As Currency)
+mP = v
+End Property
+Public Function Give() As Currency
+Give = Cur
+End Function
+Public Function GiveB() As LongLong
+GiveB = Big
+End Function
+Public Function GiveD() As Variant
+GiveD = Vr
+End Function
+Public Property Get Ix(ByVal i As Long) As Currency
+Ix = Cur
+End Property
+--- M standard
+Private Type Inner
+C As Currency
+A(2) As Currency
+End Type
+Private Type Rec
+C As Currency
+L As LongLong
+V As Variant
+N As Inner
+R(1) As Inner
+End Type
+Private mC As Currency, mL As LongLong
+Private gR As Rec
+Function FC() As Currency
+FC = mC
+End Function
+Function FL() As LongLong
+FL = mL
+End Function
+Function FD()
+FD = CDec("12345678901234567890.123456789")
+End Function
+Sub ByR(c As Currency, l As LongLong)
+Debug.Print c * 2; l * 2; c + 1; l + 1; -c; -l; Abs(c); Abs(l)
+c = c * 2: l = l * 2
+End Sub
+Sub ByV(ByVal c As Currency, ByVal l As LongLong, ByVal v)
+Debug.Print c * 2; l * 2; v * 2; c - 1; l - 1; v - 1
+End Sub
+Sub Main()
+Dim o As New C, l As Object, r As Rec, a(2) As Currency, b() As LongLong, m(1, 1) As Currency, v, w, i, col As New Collection
+Const K As Currency = 900719925474.0993@
+Const KL As LongLong = 9007199254740993^
+mC = CCur("900719925474.0993"): mL = 9007199254740993^
+o.Cur = mC: o.Big = mL: o.P = mC: o.Vr = CDec("12345678901234567890.123456789")
+Debug.Print "field"; o.Cur * 2; o.Big * 2; o.P * 2; o.Vr * 2; o.Give * 2; o.Give() * 2; o.GiveB * 2; o.GiveD * 2; o.Ix(1) * 2
+Debug.Print "plus"; o.Cur + 1; o.Big + 1; o.P + 1; o.Vr + 1; o.Give + 1; o.GiveB + 1; -o.Cur; -o.Big; -o.P; o.Cur - o.P; o.Cur + o.P
+Set l = o
+Debug.Print "late"; l.Cur * 2; l.Big * 2; l.P * 2; l.Vr * 2; l.Give * 2; l.GiveB() * 2; l.Ix(1) * 2; -l.Cur
+r.C = mC: r.L = mL: r.V = o.Vr: r.N.C = mC: r.N.A(1) = mC: r.R(1).C = mC: r.R(1).A(2) = mC
+gR = r
+Debug.Print "record"; r.C * 2; r.L * 2; r.V * 2; r.N.C * 2; r.N.A(1) * 2; r.R(1).C * 2; r.R(1).A(2) * 2; gR.C + 1; gR.L + 1; gR.R(1).A(2) + 1
+With r
+Debug.Print "with"; .C * 2; .L * 2; .N.C * 2; .N.A(1) + 1
+End With
+With o
+Debug.Print "with"; .Cur * 2; .Big * 2; .P * 2; .Give * 2; .Vr + 1
+End With
+ReDim b(1)
+a(1) = mC: b(1) = mL: m(1, 1) = mC
+Debug.Print "array"; a(1) * 2; b(1) * 2; m(1, 1) * 2; a(1) + a(1); b(1) + b(1); -m(1, 1)
+v = a: w = Array(mC, mL, o.Cur, o.Big, r.C, a(1), FC(), FL)
+Debug.Print "variant"; v(1) * 2;
+For i = 0 To UBound(w)
+Debug.Print w(i) * 2; TypeName(w(i));
+Next
+Debug.Print
+For Each i In a
+Debug.Print i * 2;
+Next
+For Each i In b
+Debug.Print i * 2;
+Next
+Debug.Print
+col.Add o.Cur: col.Add o.Big, "b": col.Add r.L: col.Add a(1): col.Add FC
+Debug.Print "coll"; col(1) * 2; col("b") * 2; col(3) * 2; col(4) * 2; col(5) * 2
+Debug.Print "func"; FC * 2; FL * 2; FD * 2; FC() + 1; FL() + 1; FD() + 1; K * 2; KL * 2
+Debug.Print "lib"; Abs(o.Cur); Int(o.Cur); Fix(r.C); Round(o.Cur, 3); CCur(o.Cur) * 2; CLngLng(o.Big) * 2; CDec(o.Cur) * 2; CVar(o.Big) * 2; CStr(o.Cur); CStr(r.L); IIf(True, o.Cur, 1) * 2; Choose(2, 1, r.L) * 2; Switch(True, a(1)) * 2
+Debug.Print "div"; o.Big \ 3; o.Big Mod 1000; o.Cur / 1; o.Big ^ 1; Sgn(o.Cur)
+Debug.Print "cmp"; o.Cur = mC; o.Cur > 900719925474.0992@; o.Big = 9007199254740992^; o.Big > 9007199254740992^; r.L = 9007199254740992^; a(1) = r.C; FL = 9007199254740992^; r.V = o.Vr; r.V > CDec("12345678901234567890.123456788")
+Debug.Print "text"; "" & o.Cur; "" & r.L; a(1) & ""; FC & "|" & FL; Str(o.Cur); Format(o.Cur, "0.0000"); Format(r.C, "#,##0.0000"); Format$(o.Big, "0")
+ByV o.Cur, o.Big, o.Vr
+ByV r.C, r.L, r.V
+ByV a(1), b(1), FC
+ByR a(1), b(1)
+Debug.Print a(1); b(1)
+ByR r.C, r.L
+Debug.Print r.C; r.L
+ByR o.Cur, o.Big
+Debug.Print o.Cur; o.Big
+o.Cur = o.Cur + 0.0001: o.Big = o.Big + 1: r.C = r.C + 0.0001: r.L = r.L + 1: a(1) = a(1) + 0.0001: b(1) = b(1) + 1: o.P = o.P * 2
+Debug.Print o.Cur; o.Big; r.C; r.L; a(1); b(1); o.P
+Select Case o.Cur
+Case 900719925474.0994@: Debug.Print "exact"
+Case Else: Debug.Print "other"
+End Select
+Select Case o.Big
+Case 9007199254740994^: Debug.Print "exact"
+Case Else: Debug.Print "other"
+End Select
+If o.Big And 1 Then Debug.Print "odd" Else Debug.Print "even"
+Debug.Print o.Big And 3; o.Big Or 1; o.Big Xor 1; Not o.Big; r.L And 3; b(1) Or 1
+For mL = o.Big To o.Big + 2
+Debug.Print mL;
+Next
+mC = o.Cur: mL = r.L
+Debug.Print mC; mL; CDbl(o.Cur); CDbl(o.Big)
+End Sub
+--- prints
+field 1801439850948.1986  18014398509481986  1801439850948.1986  24691357802469135780.246913578  1801439850948.1986  1801439850948.1986  18014398509481986  24691357802469135780.246913578  1801439850948.1986 
+plus 900719925475.0993  9007199254740994  900719925475.0993  12345678901234567891.123456789  900719925475.0993  9007199254740994 -900719925474.0993 -9007199254740993 -900719925474.0993  0  1801439850948.1986 
+late 1801439850948.1986  18014398509481986  1801439850948.1986  24691357802469135780.246913578  1801439850948.1986  18014398509481986  1801439850948.1986 -900719925474.0993 
+record 1801439850948.1986  18014398509481986  24691357802469135780.246913578  1801439850948.1986  1801439850948.1986  1801439850948.1986  1801439850948.1986  900719925475.0993  9007199254740994  900719925475.0993 
+with 1801439850948.1986  18014398509481986  1801439850948.1986  900719925475.0993 
+with 1801439850948.1986  18014398509481986  1801439850948.1986  1801439850948.1986  12345678901234567891.123456789 
+array 1801439850948.1986  18014398509481986  1801439850948.1986  1801439850948.1986  18014398509481986 -900719925474.0993 
+variant 1801439850948.1986  1801439850948.1986 Currency 18014398509481986 LongLong 1801439850948.1986 Currency 18014398509481986 LongLong 1801439850948.1986 Currency 1801439850948.1986 Currency 1801439850948.1986 Currency 18014398509481986 LongLong
+ 0  1801439850948.1986  0  0  18014398509481986 
+coll 1801439850948.1986  18014398509481986  18014398509481986  1801439850948.1986  1801439850948.1986 
+func 1801439850948.1986  18014398509481986  24691357802469135780.246913578  900719925475.0993  9007199254740994  12345678901234567891.123456789  1801439850948.1986  18014398509481986 
+lib 900719925474.0993  900719925474  900719925474  900719925474.099  1801439850948.1986  18014398509481986  1801439850948.1986  18014398509481986 900719925474.09939007199254740993 1801439850948.1986  18014398509481986  1801439850948.1986 
+div 3002399751580331  993  900719925474.099  9.00719925474099E+15  1 
+cmpTrueTrueFalseTrueFalseTrueFalseTrueTrue
+text900719925474.09939007199254740993900719925474.0993900719925474.0993|9007199254740993 900719925474.0993900719925474.0993900,719,925,474.09939007199254740993
+ 1801439850948.1986  18014398509481986  24691357802469135780.246913578  900719925473.0993  9007199254740992  12345678901234567889.123456789 
+ 1801439850948.1986  18014398509481986  24691357802469135780.246913578  900719925473.0993  9007199254740992  12345678901234567889.123456789 
+ 1801439850948.1986  18014398509481986  1801439850948.1986  900719925473.0993  9007199254740992  900719925473.0993 
+ 1801439850948.1986  18014398509481986  900719925475.0993  9007199254740994 -900719925474.0993 -9007199254740993  900719925474.0993  9007199254740993 
+ 1801439850948.1986  18014398509481986 
+ 1801439850948.1986  18014398509481986  900719925475.0993  9007199254740994 -900719925474.0993 -9007199254740993  900719925474.0993  9007199254740993 
+ 1801439850948.1986  18014398509481986 
+ 1801439850948.1986  18014398509481986  900719925475.0993  9007199254740994 -900719925474.0993 -9007199254740993  900719925474.0993  9007199254740993 
+ 900719925474.0993  9007199254740993 
+ 900719925474.0994  9007199254740994  1801439850948.1987  18014398509481987  1801439850948.1987  18014398509481987  1801439850948.1986 
+exact
+exact
+even
+ 2  9007199254740995  9007199254740995 -9007199254740995  3  18014398509481987 
+ 9007199254740994  9007199254740995  9007199254740996  900719925474.0994  18014398509481987  900719925474.099  9.00719925474099E+15 
+=== exact kinds of members
+--- C class
+Public B As Byte
+Public I As Integer
+Public L As Long
+Public LL As LongLong
+Public S As Single
+Public D As Double
+Public C As Currency
+Public O As Boolean
+Public Property Get PI() As Integer
+PI = 7
+End Property
+Public Property Get PS() As Single
+PS = 0.1
+End Property
+Public Property Get PD() As Double
+PD = 7
+End Property
+Public Property Get PC() As Currency
+PC = C
+End Property
+Public Function FI(ByVal n As Integer) As Integer
+FI = n
+End Function
+Public Function FD() As Double
+FD = 7
+End Function
+Public Function FC() As Currency
+FC = C
+End Function
+Public Function FLL() As LongLong
+FLL = LL
+End Function
+Public Property Get IxC(ByVal n As Long) As Currency
+IxC = C
+End Property
+--- M standard
+Sub T(ParamArray p())
+Dim x
+For Each x In p
+Debug.Print TypeName(x); x;
+Next
+Debug.Print
+End Sub
+Sub Main()
+Dim o As New C, l As Object, v, col As New Collection
+o.B = 7: o.I = 7: o.L = 7: o.LL = 9007199254740993^: o.S = 0.1: o.D = 7: o.C = CCur("900719925474.0993"): o.O = True
+T o.B, o.I, o.L, o.LL, o.S, o.D, o.C, o.O
+T o.PI, o.PS, o.PD, o.PC, o.FI(7), o.FD, o.FC, o.FLL, o.IxC(1)
+Set l = o
+T l.B, l.I, l.L, l.LL, l.S, l.D, l.C, l.O
+T l.PI, l.PS, l.PD, l.PC, l.FI(7), l.FD, l.FC, l.FLL, l.IxC(1)
+Debug.Print l.C * 2; l.LL * 2; l.PC * 2; l.FC * 2; l.FC() * 2; l.FLL * 2; l.IxC(1) * 2; l.S * 3; o.S * 3; l.PS * 3; -l.C; -l.LL; l.S = 0.1!; l.S = 0.1; o.S = 0.1!; l.PS & ""; o.S & "|" & l.S
+v = l.C: Debug.Print v * 2; TypeName(v): v = l.I: Debug.Print TypeName(v): v = o.I: Debug.Print TypeName(v): v = l.PC: Debug.Print v * 2; TypeName(v): v = l.PD: Debug.Print TypeName(v)
+col.Add l.FC: col.Add l.LL: col.Add o.D: Debug.Print col(1) * 2; col(2) * 2; TypeName(col(3))
+Debug.Print CallByName(o, "C", vbGet) * 2; TypeName(CallByName(o, "I", vbGet)); TypeName(CallByName(o, "FC", vbMethod)); CallByName(o, "PC", vbGet) * 2
+With l
+Debug.Print .C * 2; TypeName(.I); TypeName(.FI(3)); .FC * 2
+End With
+Set v = o
+Debug.Print v.C * 2; TypeName(v.I); TypeName(v.FI(3)); v.FC * 2; v.S & ""; v.LL * 2; v.PC * 2; v.PC
+End Sub
+--- prints
+Byte 7 Integer 7 Long 7 LongLong 9007199254740993 Single 0.1 Double 7 Currency 900719925474.0993 BooleanTrue
+Integer 7 Single 0.1 Double 7 Currency 900719925474.0993 Integer 7 Double 7 Currency 900719925474.0993 LongLong 9007199254740993 Currency 900719925474.0993 
+Byte 7 Integer 7 Long 7 LongLong 9007199254740993 Single 0.1 Double 7 Currency 900719925474.0993 BooleanTrue
+Integer 7 Single 0.1 Double 7 Currency 900719925474.0993 Integer 7 Double 7 Currency 900719925474.0993 LongLong 9007199254740993 Currency 900719925474.0993 
+ 1801439850948.1986  18014398509481986  1801439850948.1986  1801439850948.1986  1801439850948.1986  18014398509481986  1801439850948.1986  0.3  0.3  0.3 -900719925474.0993 -9007199254740993 TrueTrueTrue0.10.1|0.1
+ 1801439850948.1986 Currency
+Integer
+Integer
+ 1801439850948.1986 Currency
+Double
+ 1801439850948.1986  18014398509481986 Double
+ 1801439850948.1986 IntegerCurrency 1801439850948.1986 
+ 1801439850948.1986 IntegerInteger 1801439850948.1986 
+ 1801439850948.1986 IntegerInteger 1801439850948.1986 0.1 18014398509481986  1801439850948.1986  900719925474.0993 
