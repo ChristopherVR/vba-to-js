@@ -8,7 +8,8 @@ import type { WaitTags } from './tags';
 const PASSES_ON: ReadonlySet<string> = new Set([
 	...['copy', 'copyArray', 'copyArgument', 'nativeVariant', 'asNumericVariant', 'variantResult'],
 	...['optionalValue', 'unwrapOptionalValue', 'asVariant', 'basicValue', 'setReference'],
-	...['fileNumber', 'escapeReference', 'tested', 'heldObject', 'hostNumber'],
+	...['fileNumber', 'escapeReference', 'tested', 'heldObject', 'heldOperand'],
+	'hostNumber',
 ]);
 
 /** The helper a callee names, with the object it is a method of (`VariantMath`, `Err`, ...). */

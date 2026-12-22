@@ -1,10 +1,11 @@
 // Where a ByRef argument lives: the variable, element or field an expression names as a `Ref`, or a
 // temporary cell for any other expression.
 import type { Expression } from 'vba-interpreter/lang';
-import type { VariableSymbol } from 'vba-interpreter/semantic';
+import type { StaticType, VariableSymbol } from 'vba-interpreter/semantic';
 import { call, id, str, type Expr } from '../ts/ast';
 import { declaredClasses } from './coerce';
 import type { ExpressionTranslator } from './expressions';
+import { isHeldOperand } from './held';
 import { holdsObject } from './lifetime';
 import { autoInstance } from './locals';
 import { widthExpression } from './types';
@@ -22,7 +23,9 @@ export class ReferenceTranslator {
 
 	/** An object made for an argument lives until the calling statement ends. */
 	held(value: Expr, object: boolean): Expr {
-		return object && this.x.proc?.objectSlots ? call(this.x.helper('heldObject'), [value]) : value;
+		return object && this.x.proc?.objectSlots && !isHeldOperand(this.x, value)
+			? call(this.x.helper('heldObject'), [value])
+			: value;
 	}
 
 	/**
@@ -51,6 +54,20 @@ export class ReferenceTranslator {
 		return call(this.x.helper('typedRef'), [reference, str(name)]);
 	}
 
+	/**
+	 * `reference` for a parameter of a type of its own. An element of the array a Variant holds can
+	 * be of any type, which the parameter converts.
+	 */
+	converted(e: Expression, reference: Expr, param: StaticType): Expr {
+		const dynamic = e.kind === 'CallOrIndex' && this.x.ctx.bound.invocation(e)?.kind === 'dynamic';
+		if (!dynamic || (param.kind !== 'scalar' && param.kind !== 'object')) return reference;
+		const type =
+			param.kind === 'object'
+				? [str('Object'), ...declaredClasses(this.x, param)]
+				: [str(param.enumName !== null ? 'Long' : param.name)];
+		return call(this.x.helper('convertedRef'), [reference, ...type]);
+	}
+
 	private place(e: Expression, objects: boolean): Expr {
 		const ctx = this.x.ctx;
 		const b = e.kind === 'Name' || e.kind === 'MemberAccess' ? ctx.bound.binding(e) : undefined;
@@ -69,15 +86,21 @@ export class ReferenceTranslator {
 			const qualified = e.kind === 'MemberAccess';
 			const variable = this.x.variable(b.symbol, qualified);
 			if (!ctx.isOther(module)) return this.accessorRef(variable, this.address(b.symbol));
-			const setter = ctx.imports.fromModule(
-				module,
-				ctx.generated(module).setter(ctx.valueName(name)),
-				qualified,
-			);
+			const address = this.address(b.symbol);
+			// Nothing assigns a variable whose module has no setter: a With block only reads it.
+			const setter = ctx.facts.sharedWrites.has(b.symbol)
+				? [
+						ctx.imports.fromModule(
+							module,
+							ctx.generated(module).setter(ctx.valueName(name)),
+							qualified,
+						),
+					]
+				: address.map(() => id('undefined'));
 			return call(this.x.helper('refTo'), [
 				{ kind: 'arrow', params: [], body: variable },
-				setter,
-				...this.address(b.symbol),
+				...setter,
+				...address,
 			]);
 		}
 		if (e.kind === 'Name' && b) {
@@ -95,14 +118,15 @@ export class ReferenceTranslator {
 			}
 			if (b.kind === 'result') {
 				const own = this.x.proc?.places.get(b.symbol);
-				return own ? id(own) : this.accessorRef(this.x.place(e));
+				return own ? id(own) : this.slotRef(this.x.place(e), objects);
 			}
 			if (b.kind === 'param') {
 				const local = id(this.x.localName(b.symbol));
 				if (ctx.facts.refParams.has(b.symbol)) return local;
 				const own = this.x.proc?.places.get(b.symbol);
 				if (own) return id(own);
-				if (b.symbol.type.kind !== 'array' && !b.symbol.paramArray) return this.accessorRef(local);
+				if (b.symbol.type.kind !== 'array' && !b.symbol.paramArray)
+					return this.slotRef(local, objects);
 			}
 			if ((b.kind === 'variable' || b.kind === 'implicit') && ctx.facts.cells.has(b.symbol)) {
 				return id(this.x.localName(b.symbol));
@@ -111,8 +135,6 @@ export class ReferenceTranslator {
 				return this.accessorRef(this.x.variable(b.symbol), this.address(b.symbol));
 		}
 		if (e.kind === 'MemberAccess' && b?.kind === 'udtField') {
-			// A record does not count the objects its fields hold.
-			if (objects && ctx.facts.terminators) return this.accessorRef(this.x.place(e), [], true);
 			const record = this.x.calls.objectOf(e);
 			if (record) return call(this.x.helper('refProp'), [record, str(b.field.name)]);
 		}
@@ -139,6 +161,14 @@ export class ReferenceTranslator {
 		if (!facts.addresses.uses || !shared) return [];
 		const name = sym.scope === 'static' ? this.x.staticName(sym) : sym.name;
 		return [str(`${sym.module}.${name}`)];
+	}
+
+	/** `accessorRef` of a parameter or the result, which holds what the callee stores at once. */
+	private slotRef(place: Expr, objects: boolean): Expr {
+		const reference = this.accessorRef(place);
+		return objects && this.x.proc?.objectSlots && place.kind === 'id'
+			? call(this.x.helper('slotRef'), [reference])
+			: reference;
 	}
 
 	/** A `Ref` over a place: `refProp(this, 'x')` for a field, `refTo(...)` for a variable. */

@@ -18,6 +18,7 @@ import { assign, call, id, member, str, type ClassMember, type Expr, type Stmt }
 import { at, type ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
 import { pragma } from './jumps';
+import { holdsObject } from './lifetime';
 import { NULL_TEXT } from './null-text';
 import { slotType, autoInstance, autoNew, declareVariable, newInstance } from './locals';
 
@@ -58,7 +59,10 @@ export class DeclarationTranslator {
 		};
 	}
 
-	/** `Type Point ... End Type`: `interface Point` and `function newPoint(): Point`. */
+	/**
+	 * `Type Point ... End Type`: `interface Point` and `function newPoint(): Point`. With a
+	 * Class_Terminate in the project, a record holds the objects its fields can hold.
+	 */
 	record(d: TypeDeclaration, exported: boolean): Stmt[] {
 		const udt = this.ctx.module.udts.find((u) => u.declaration === d);
 		if (!udt) return [];
@@ -90,9 +94,13 @@ export class DeclarationTranslator {
 			const create = this.ctx.types.initial(this.x, f.type, null, true) as Expr;
 			return [{ name: f.name, value: { kind: 'arrow', params: [], body: create } as Expr }];
 		});
-		const value = autos.length
+		const made = autos.length
 			? call(this.x.helper('autoFields'), [object, { kind: 'object', entries: autos }])
 			: object;
+		const held = this.ctx.facts.terminators
+			? udt.fields.filter((f) => holdsObject(f.type)).map((f) => str(f.name))
+			: [];
+		const value = held.length ? call(this.x.helper('countedRecord'), [made, ...held]) : made;
 		return [
 			{
 				kind: 'interface',

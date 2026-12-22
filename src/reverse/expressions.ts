@@ -215,6 +215,11 @@ export class ExpressionWriter {
 		return this.types.isObject(e);
 	}
 
+	/** The type of what a `refTo`, `refItem` or `refProp` refers to. */
+	placeOf(e: B.Node): VbaType | null {
+		return this.types.placeOf(e);
+	}
+
 	/** Whether a store into `e` calls a Property Let or a Property Set of a class of the program. */
 	setterOf(e: B.Node): 'let' | 'set' | undefined {
 		return this.types.setterOf(e);

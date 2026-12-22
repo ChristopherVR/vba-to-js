@@ -16,6 +16,7 @@ import { IndexedStores } from './indexed-stores';
 import { accessorForm, isWatched } from './members';
 import { autoInstance } from './locals';
 import { isByteArray } from './types';
+import { holdsObject } from './lifetime';
 import { nullableStore } from './null-text';
 import { nativeNumber, variantExpr } from './numeric-variant';
 
@@ -83,14 +84,16 @@ export class AssignTranslator {
 			isPlace &&
 			this.x.typeOf(s.value).kind === t.kind
 		) {
-			if (t.kind === 'udt' && this.ctx.facts.recordPlaces && named(s.target))
+			// What stands for a record that holds objects must see them go: it is assigned in place.
+			const inPlace = this.ctx.facts.recordPlaces || (this.ctx.facts.terminators && holdsObject(t));
+			if (t.kind === 'udt' && inPlace && named(s.target))
 				return call(this.x.helper('copyRecord'), [v, this.x.expr(s.target)]);
 			return call(this.x.helper('copy'), [v]);
 		}
 		return v;
 	}
 
-	/** A record's field does not count its reference, and neither does a host object's. */
+	/** A host object does not count the reference it is given. */
 	private escaped(target: Expression, value: Expr): Expr {
 		if (!this.ctx.facts.terminators) return value;
 		const b = this.ctx.bound.binding(target);
@@ -100,8 +103,7 @@ export class AssignTranslator {
 			(kind === 'hostGlobal' || (b?.kind === 'dynamic' && !this.ctx.facts.usesFallback(b.fallback)))
 		)
 			return call(this.x.helper('escapeReference'), [value]);
-		return kind === 'udtField' ||
-			(target.kind === 'MemberAccess' && kind === 'member' && this.x.calls.fromHost(target))
+		return target.kind === 'MemberAccess' && kind === 'member' && this.x.calls.fromHost(target)
 			? call(this.x.helper('escapeReference'), [value])
 			: value;
 	}

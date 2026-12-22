@@ -1,11 +1,18 @@
 // Assignments with indices: `a(i) = v` to an array element, `Prop(i) = v` and `obj.Item(i) = v` to
 // a Property Let or Set, `v(i) = x` on an object or an array known only at run time, `obj!key = v`.
 import type { Argument, AssignmentStatement, Expression } from 'vba-interpreter/lang';
-import { VARIANT, type BoundProcedure, type CallSite } from 'vba-interpreter/semantic';
+import {
+	VARIANT,
+	type BoundProcedure,
+	type CallSite,
+	type StaticType,
+} from 'vba-interpreter/semantic';
 import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { AssignTranslator } from './assign';
 import type { BodyTranslator } from './body';
+import { storeReference } from './coerce';
 import { spanned as stmt } from './context';
+import { dropsObjects } from './lifetime';
 import { nullableStore } from './null-text';
 
 export class IndexedStores {
@@ -31,6 +38,15 @@ export class IndexedStores {
 			? 0
 			: setter.params.filter((p) => !p.paramArray).length - 1 - out.length;
 		return [...out, ...Array.from({ length: Math.max(0, omitted) }, () => id('undefined'))];
+	}
+
+	/**
+	 * What `Set` gives a property. Error 424 for a Variant with no object is raised only in a project
+	 * with a Class_Terminate, where the argument would otherwise terminate at another time.
+	 */
+	private reference(e: Expression, type: StaticType): Expr {
+		const value = this.x.expr(e);
+		return this.ctx.facts.terminators ? storeReference(this.x, e, type, value) : value;
 	}
 
 	/** `obj!key = v`: the default member with the key as a String. */
@@ -72,23 +88,30 @@ export class IndexedStores {
 			const type = setter?.params.at(-1)?.type ?? VARIANT;
 			const value =
 				access === 'set'
-					? this.x.expr(s.value)
+					? this.reference(s.value, type)
 					: (nullableStore(this.x, this.ctx.facts.nullText.stored(target), s.value) ??
 						this.assign.given(s.value, type));
 			if (setter && args.length && receiver) {
 				// A late-bound store below instead evaluates its indices first.
 				const name = this.body.proc.fresh('nextValue', true);
 				this.ctx.imports.reserveLocal(name);
-				const body = this.x.calls.store(inv.group, access, receiver, args, id(name));
+				// In a project with a Class_Terminate, when the object is made or dropped shows.
+				const source = callee.kind === 'MemberAccess' ? callee.object : null;
+				const first =
+					source !== null &&
+					dropsObjects(this.x, source, s.value) &&
+					(this.x.proc?.operands.has(source) || dropsObjects(this.x, source));
+				const object = first ? this.body.proc.fresh('object', true) : null;
+				if (object) this.ctx.imports.reserveLocal(object);
+				const on = object ? id(object) : receiver;
+				const body = this.x.calls.store(inv.group, access, on, args, id(name));
+				const params = [...(object ? [{ name: object }] : []), { name }];
 				return [
 					stmt(
 						call(this.x.helper('vbStoreProperty'), [
+							...(object ? [call(this.x.helper('vbRequireObject'), [receiver])] : []),
 							value,
-							{
-								kind: 'arrow',
-								params: [{ name }],
-								body,
-							},
+							{ kind: 'arrow', params, body },
 						]),
 						s,
 					),
@@ -116,7 +139,8 @@ export class IndexedStores {
 				if (group && setter) {
 					const args = this.indices(setter, target.args);
 					const type = setter.params.at(-1)?.type ?? VARIANT;
-					const value = access === 'set' ? this.x.expr(s.value) : this.assign.given(s.value, type);
+					const value =
+						access === 'set' ? this.reference(s.value, type) : this.assign.given(s.value, type);
 					const object = call(this.x.helper('vbRequireObject'), [receiver]);
 					const store = this.x.calls.store(group, access, object, args, value);
 					return [stmt(this.x.calls.args.withRefs(args, store), s)];
@@ -137,8 +161,12 @@ export class IndexedStores {
 				const args = member
 					? this.x.calls.args.late(target.args)
 					: this.x.calls.args.written(target.args);
+				// In a project with a Class_Terminate, what the arguments make and drop shows.
+				const checked = member && this.x.proc?.objectSlots;
 				const store = call(this.x.helper('vbStoreIndex'), [
-					receiver,
+					checked
+						? this.x.calls.lateReceiver(receiver, [...target.args.map((a) => a.value), s.value])
+						: receiver,
 					str(member?.member.name ?? ''),
 					str(basic ? 'basic' : access),
 					...args,

@@ -274,7 +274,7 @@ export class MachineBlocks {
 		if (this.body.proc.objectSlots && holdsObject(this.x.typeOf(s.object))) {
 			const slot = lit(String(s.span.start.offset));
 			const hold = this.x.helper('withSubject');
-			begin.push(exprStmt(call(hold, [slot, id(name)])));
+			begin.push(exprStmt(call(hold, [slot, alias])));
 			if (dropsObjects(this.x, s.object)) begin.push(...this.body.endObjects());
 			end.push(exprStmt(call(hold, [slot])));
 		}

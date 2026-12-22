@@ -20,8 +20,8 @@ export function setReference<T>(value: T, ...classes: readonly AnyClass[]): T {
  * A Variant given for a parameter that takes an object: error 91 for Empty and 13 for any other
  * value that is no object, or for one that is of none of the `classes` the declared type allows.
  */
-export function asObject<T>(value: T, ...classes: readonly AnyClass[]): T {
+export function asObject<T>(value: unknown, ...classes: readonly AnyClass[]): T {
 	const v = toValue(value);
 	if (v.vt !== VT.Object) throw new VbaRuntimeError(v.vt === VT.Empty ? 91 : 13);
-	return setReference(value, ...classes);
+	return setReference(value as T, ...classes);
 }
