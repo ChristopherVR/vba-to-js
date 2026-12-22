@@ -5,15 +5,11 @@ import { runVba } from './test-support/execute';
 
 it('keeps TypeOf Object distinct from a TypeName string comparison', () => {
 	const source = `Option Explicit
-Private Type Sample
-    Count As Long
-End Type
 Function Check(ByVal value As Variant) As Boolean
     Check = Not TypeOf value Is Object
 End Function
-Function CheckRecord() As Boolean
-    Dim value As Sample
-    CheckRecord = TypeOf value Is Object
+Function CheckClass(ByVal value As Collection) As Boolean
+    CheckClass = TypeOf value Is Object
 End Function
 Function LabelIsObject(ByVal value As Variant) As Boolean
     LabelIsObject = TypeName(value) = "Object"
@@ -26,8 +22,20 @@ End Function`;
 	expect(reversed.diagnostics).toEqual([]);
 	const vba = reversed.modules[0]?.code;
 	expect(vba).toContain('Check = Not TypeOf value Is Object');
-	expect(vba).toContain('CheckRecord = TypeOf value Is Object');
+	expect(vba).toContain('CheckClass = TypeOf value Is Object');
 	expect(vba).toContain('LabelIsObject = TypeName(value) = "Object"');
+});
+
+it('reports TypeOf of a record, as the VBA editor does', () => {
+	const source = `Private Type Sample
+    Count As Long
+End Type
+Function CheckRecord() As Boolean
+    Dim value As Sample
+    CheckRecord = TypeOf value Is Object
+End Function`;
+	const { diagnostics } = translateModules([{ name: 'Kinds', kind: 'standard', source }]);
+	expect(diagnostics.map((d) => `${d.span?.start.line} ${d.message}`)).toEqual(['6 Type mismatch']);
 });
 
 it('keeps named TypeOf tests distinct from case-sensitive TypeName text and Nothing', async () => {

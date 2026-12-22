@@ -608,7 +608,7 @@ Public Sub Main()
     absent = Null
     ConformanceOutput.Add CStr(Len(small)) & ":" & CStr(VBA.LenB(small)) & ":" & Width(whole)
     ConformanceOutput.Add CStr(Len(real)) & ":" & CStr(Len(flag)) & ":" & CStr(LenB(octet))
-    ConformanceOutput.Add CStr(Len(boxed)) & ":" & CStr(Len(40000))
+    ConformanceOutput.Add CStr(Len(boxed)) & ":" & CStr(Len(CStr(40000)))
     ConformanceOutput.Add CStr(Len(text)) & ":" & CStr(LenB(text)) & ":" & CStr(IsNull(Len(absent)))
 End Sub`;
 	await expectStandaloneOutput('translated_declared_len', source, [

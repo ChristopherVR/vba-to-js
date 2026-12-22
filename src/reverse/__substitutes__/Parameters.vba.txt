@@ -2,8 +2,9 @@
 ' warning substitute 6:32 A default VBA cannot hold as a constant: the parameter is an Optional Variant, given its default when IsMissing
 ' warning substitute 14:15 A destructured parameter is one argument whose parts are copied to locals at the start
 ' warning substitute 18:15 A destructured parameter is one argument whose parts are copied to locals at the start
-' warning substitute 23:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
-' warning substitute 28:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 22:45 VBA has no ParamArray after an Optional parameter: the rest parameter is one array argument, and each call passes its items as an array
+' warning substitute 27:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 33:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' ==== Parameters.bas
 Attribute VB_Name = "Parameters"
 ' Default, optional, rest and destructured parameters.
@@ -43,12 +44,17 @@ Private Function head(ByVal arg As Variant) As Double
     head = first * 10 + second
 End Function
 
+Private Function labelled(ByVal label As String, Optional ByVal sep As Variant = "-", Optional ByVal parts As Variant) As String
+    labelled = label & TsSupport.ArrayLength(parts) & sep & Join(parts, sep)
+End Function
+
 Public Sub main()
     Debug.Print greet("Ann")
     Debug.Print greet("Bob", "Hi")
     Debug.Print greet("Cy", "Hey", "!")
     Debug.Print CStr(scaled(3)) & " " & CStr(scaled(3, 1))
     Debug.Print joinAll("-", "a", "b", "c") & " " & joinAll("-")
+    Debug.Print labelled("a", parts:=Array()) & " " & labelled("b", "+", Array()) & " " & labelled("c", "+", Array(1, 2)) & " " & labelled("d", parts:=Array(3))
     Debug.Print CStr(area(TsSupport.NewObject("w", 4, "h", 5)))
     Debug.Print CStr(head(Array(7, 8, 9)))
 End Sub
@@ -87,4 +93,14 @@ Public Function NewObject(ParamArray pairs() As Variant) As Object
         End If
     Next
     Set NewObject = d
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
 End Function

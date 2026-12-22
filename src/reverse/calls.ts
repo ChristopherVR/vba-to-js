@@ -16,8 +16,9 @@ import {
 import { vbaName, vbaNameProblem } from '../bridge/vba-names';
 import { isLibraryProcedure } from '../front/library';
 import { declaredLengthCall } from './declared-length';
-import { boundArguments, declaredFunction, packedRests, variantInvocation } from './function-shape';
+import { boundArguments, declaredFunction, variantInvocation } from './function-shape';
 import type { ExpressionWriter } from './expressions';
+import { packedArguments } from './packed-rest';
 import { refusedGlobal } from './substitutes/refusals';
 import { PREC, atom, binaryOut, dateOut, unaryOut, wrap, type Out } from './syntax';
 import { typeNamed, type VbaType } from './types';
@@ -109,17 +110,8 @@ export class CallWriter {
 				? declaredFunction(this.ctx.info.source.program?.body ?? [], callee.name)
 				: null;
 		const required = fn ? requiredParameters(fn) : [];
-		const rest = fn?.params.at(-1);
-		if (fn && rest && packedRests(this.ctx.info.source.program?.body ?? []).has(rest)) {
-			// The rest parameter is one array: the arguments from its position are packed into it.
-			const from = fn.params.length - 1;
-			const items = list.slice(from) as (B.Expression | B.SpreadElement)[];
-			const packed = this.x.sub.spread.array({
-				type: 'ArrayExpression',
-				elements: items,
-			} as B.ArrayExpression);
-			return [this.args(list.slice(0, from)), packed.text].filter((t) => t !== '').join(', ');
-		}
+		const packed = callee && this.ctx.handwritten ? packedArguments(this.x, callee, list) : null;
+		if (packed !== null) return packed;
 		const helper = callee && this.helperName(callee);
 		const late = helper === 'vbCall' || helper === 'vbInvoke';
 		const argument = (arg: B.Expression) => {
