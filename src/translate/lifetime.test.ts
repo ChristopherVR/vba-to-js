@@ -267,7 +267,7 @@ End Sub
 			{ name: 'M', kind: 'standard' as const, source },
 			{ name: 'Trace', kind: 'class' as const, source: klass },
 		];
-		const { printed, error } = await translateAndRun(modules, 'M', 'Main', {}, {}, cells);
+		const { printed, error } = await translateAndRun(modules, 'M', 'Main', {}, {}, {}, cells);
 		expect(error).toBeNull();
 		expect(printed).toEqual(['end']);
 		expect(cells[0].value?.Tag).toBe('made');

@@ -6,11 +6,13 @@
 import { VbaRuntimeError, noMember } from 'vba-interpreter/runtime';
 import { DISPATCH_PREFIX } from '../bridge/names';
 import { drop, hold } from './counted';
-import { formObjects, isForm, runUnhandled } from './form-registry';
-import { heldObject } from './lifetime';
+import { duringEvents, formObjects, handleEvent, isForm } from './form-registry';
+import { outgoing } from './boundary';
+import { heldObject, hostReference } from './lifetime';
 import { dispatchName, find, findHandler, read } from './lookup';
 import { formHost, session } from './session';
 import { vbLetDefault } from './statements';
+import { runNow, runSteps, type Steps } from './steps';
 import { ref } from './types';
 import { nativeVariant, toValue, type Variant } from './values';
 
@@ -52,6 +54,10 @@ function controlOf(object: object, key: string, value: unknown): object | undefi
 	return current && toValue(current).vt === 9 ? (current as object) : undefined;
 }
 
+/** What the host object receives, which counts no references. */
+const given = (object: object, value: Variant): Variant =>
+	hostReference(object, outgoing(object, toValue(value), nativeVariant(value)));
+
 const members: ProxyHandler<VbForm> = {
 	get(form, name, receiver) {
 		if (typeof name === 'symbol' || name in form || PROBED.has(name))
@@ -59,7 +65,14 @@ const members: ProxyHandler<VbForm> = {
 		const [object, key] = hostMember(receiver, name, 'get');
 		const value = read(object, key);
 		return typeof value === 'function'
-			? (...args: Variant[]) => Reflect.apply(value, object, args.map(nativeVariant))
+			? (...args: Variant[]) =>
+					duringEvents(() =>
+						Reflect.apply(
+							value,
+							object,
+							args.map((arg) => given(object, arg)),
+						),
+					)
 			: value;
 	},
 	set(form, name, value, receiver) {
@@ -70,7 +83,7 @@ const members: ProxyHandler<VbForm> = {
 		// `Name = "x"` stores through the control's default member; `Set` gives an object.
 		const control = controlOf(object, key, value);
 		if (control) vbLetDefault(control, value);
-		else if (!Reflect.set(object, key, nativeVariant(value))) throw new VbaRuntimeError(451);
+		else if (!Reflect.set(object, key, given(object, value))) throw new VbaRuntimeError(451);
 		return true;
 	},
 };
@@ -88,59 +101,61 @@ export class VbForm {
 			making = undefined;
 			defaultsOf().set(new.target as FormClass, form);
 		}
-		const { createUserForm } = formHost();
-		const object = createUserForm?.(name, (event, ...args) => fire(form, event, args));
-		if (object) formObjects.set(form, object);
 		return form;
+	}
+}
+
+/** Makes the default instance of a form module, known by its name before it is initialized. */
+export function makeDefault(ctor: FormClass): object {
+	const outer = making;
+	making = ctor;
+	try {
+		return new ctor();
+	} catch (error) {
+		dropDefault(ctor);
+		throw error;
+	} finally {
+		making = outer;
 	}
 }
 
 /** The default instance of a form module, created on first use and again after Unload. */
 export function defaultForm<T extends object>(ctor: new () => T): T {
-	const known = defaultsOf();
-	let form = known.get(ctor);
-	if (!form) {
-		const outer = making;
-		making = ctor;
-		try {
-			form = new ctor();
-		} catch (error) {
-			dropDefault(ctor);
-			throw error;
-		} finally {
-			making = outer;
-		}
-	}
+	const form = knownDefault(ctor) ?? makeDefault(ctor);
 	// `Dialog.Finish` may unload the form: it lives until the statement that names it ends.
 	return heldObject(form) as T;
 }
 
-function dropDefault(ctor: FormClass, form?: object): void {
-	const known = defaultsOf().get(ctor);
+export const knownDefault = (ctor: FormClass): object | undefined => defaultsOf().get(ctor);
+
+export function dropDefault(ctor: FormClass, form?: object): void {
+	const known = knownDefault(ctor);
 	if (!known || (form && known !== form)) return;
 	defaultsOf().delete(ctor);
 	if (kept.delete(known)) drop(known);
 }
 
 /** Runs a handler of the form with its writable ByRef parameters; answers their final values. */
-function run(form: object, handler: string, args: readonly unknown[]): unknown[] {
+function* handling(form: object, handler: string, args: readonly unknown[]): Steps<unknown[]> {
 	const refs = dispatchName(form, `${DISPATCH_PREFIX}ref:${handler.toLowerCase()}`)?.split(',');
 	const cells = args.map((value) => ref(value));
 	const passed = cells.map((cell, i) => (refs?.includes(String(i)) ? cell : cell.value));
 	const method = read(form, handler);
-	if (typeof method === 'function') Reflect.apply(method, form, passed);
+	if (typeof method === 'function') yield Reflect.apply(method, form, passed);
 	return cells.map((cell) => cell.value);
 }
 
-function lifecycle(form: object, event: string, args: readonly unknown[] = []): unknown[] {
+function* lifecycle(form: object, event: string, args: readonly unknown[] = []): Steps<unknown[]> {
 	const handler = findHandler(form, `UserForm_${event}`);
-	return handler === undefined ? [...args] : run(form, handler, args);
+	return handler === undefined ? [...args] : yield* handling(form, handler, args);
 }
 
 /** An event the host object raised: `OK_Click` as it is, `Click` as UserForm_Click. */
-function fire(form: object, event: string, args: readonly unknown[]): unknown[] {
+function fire(form: object, event: string, args: readonly unknown[]) {
 	const handler = findHandler(form, event) ?? findHandler(form, `UserForm_${event}`);
-	return handler === undefined ? [...args] : runUnhandled(() => run(form, handler, args));
+	return handler === undefined
+		? [...args]
+		: handleEvent(() => runSteps(handling(form, handler, args)));
 }
 
 function formOf(value: unknown): object {
@@ -151,30 +166,34 @@ function formOf(value: unknown): object {
 	return value as object;
 }
 
-/** `Load form`: runs UserForm_Initialize unless the form is loaded already. */
-export function Load(value: unknown): void {
+export function* loading(value: unknown): Steps<void> {
 	const form = formOf(value);
 	const state = states.get(form);
-	if (state === undefined && defaultsOf().get(form.constructor as FormClass) === form) {
-		kept.add(form);
-		hold(form);
-	}
 	if (state !== undefined && state !== 'unloaded') return;
 	states.set(form, 'loading');
 	let loaded = false;
 	try {
-		lifecycle(form, 'Initialize');
+		if (state === undefined) {
+			if (knownDefault(form.constructor as FormClass) === form) {
+				kept.add(form);
+				hold(form);
+			}
+			const object = yield formHost().createUserForm?.(
+				names.get(form) as string,
+				(event, ...args) =>
+					// A Promise only when the handler waits, which a synchronous translation has none of.
+					fire(form, event, args) as unknown[],
+			);
+			if (object) formObjects.set(form, object as object);
+		}
+		yield* lifecycle(form, 'Initialize');
 		loaded = true;
 	} finally {
 		states.set(form, loaded ? 'loaded' : 'unloaded');
 	}
 }
 
-/**
- * `Unload form`: UserForm_QueryClose may cancel; then the host closes the form, and a default
- * instance is let go, so UserForm_Terminate runs once nothing else holds it.
- */
-export function Unload(value: unknown): void {
+export function* unloading(value: unknown): Steps<void> {
 	const form = formOf(value);
 	const state = states.get(form);
 	if (state === 'unloaded') return;
@@ -183,13 +202,24 @@ export function Unload(value: unknown): void {
 	let closed = false;
 	try {
 		// Cancel, and vbFormCode as CloseMode.
-		if (lifecycle(form, 'QueryClose', [0, 1])[0] !== 0) return;
+		if ((yield* lifecycle(form, 'QueryClose', [0, 1]))[0] !== 0) return;
 		const object = formObjects.get(form);
-		const shown = object ? formHost().unloadUserForm?.(names.get(form) as string, object) : false;
+		const shown = object
+			? yield formHost().unloadUserForm?.(names.get(form) as string, object)
+			: false;
 		closed = true;
-		if (shown) lifecycle(form, 'Deactivate');
+		if (shown) yield* lifecycle(form, 'Deactivate');
 	} finally {
 		states.set(form, closed ? 'unloaded' : 'loaded');
 		if (closed) dropDefault(form.constructor as FormClass, form);
 	}
 }
+
+/** `Load form`: runs UserForm_Initialize unless the form is loaded already. */
+export const Load = (form: unknown): void => runNow(loading(form));
+
+/**
+ * `Unload form`: UserForm_QueryClose may cancel; then the host closes the form, and a default
+ * instance is let go, so UserForm_Terminate runs once nothing else holds it.
+ */
+export const Unload = (form: unknown): void => runNow(unloading(form));

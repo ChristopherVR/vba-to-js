@@ -85,7 +85,12 @@ export class ArgumentLowerer {
 			if (inv?.kind === 'index') {
 				// The callee borrows the element: its array is locked until the statement ends.
 				this.L.ctx.pins++;
-				return rtCall('pinE', this.L.calls.arrayOf(e.target), this.indices(e.args));
+				const arr = this.L.calls.arrayOf(e.target);
+				// An element of an `As New` array gets its object before it is referenced.
+				const create = this.L.calls.newElement(e.target, this.L.typeOf(e));
+				return create
+					? this.L.settle(rtCall('pinN', arr, this.indices(e.args), create))
+					: rtCall('pinE', arr, this.indices(e.args));
 			}
 			// `v(i)` on a Variant: its element when it holds an array (decided at run time).
 			if (inv?.kind === 'dynamic' && this.L.ctx.bound.binding(e.target)?.kind !== 'dynamic') {

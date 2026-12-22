@@ -77,7 +77,10 @@ function dimsOf(init: B.Node | null | undefined, t: VbaType, st: StatementWriter
 	return t.array ? '()' : '';
 }
 
-/** The constructor every form has (`super('Dialog'); Load(this);`), which VBA writes nothing for. */
+/**
+ * The constructor every form has, which VBA writes nothing for: `super('Dialog'); Load(this);`, or
+ * `super('Dialog');` where whoever makes the form awaits its Load.
+ */
 function formConstructor(d: B.ClassDeclaration): B.ClassMethod | undefined {
 	const m = d.body.body.find(
 		(m): m is B.ClassMethod => m.type === 'ClassMethod' && m.kind === 'constructor',
@@ -87,7 +90,8 @@ function formConstructor(d: B.ClassDeclaration): B.ClassMethod | undefined {
 			? s.expression.callee
 			: null,
 	);
-	return calls?.length === 2 && calls[0]?.type === 'Super' && calls[1]?.type === 'Identifier'
+	return calls?.[0]?.type === 'Super' &&
+		(calls.length === 1 || (calls.length === 2 && calls[1]?.type === 'Identifier'))
 		? m
 		: undefined;
 }

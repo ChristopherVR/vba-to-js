@@ -3,7 +3,9 @@
 import { HELPERS_MODULE } from '../bridge/names';
 import { moduleNameProblem } from '../bridge/vba-names';
 import { DiagnosticBag, START, type Diagnostic } from '../front/diagnostics';
+import { withoutWaiting } from './async';
 import { ModuleContext } from './context';
+import { fileHeader } from './file-header';
 import { GeneratedModules } from './generated';
 import { ModuleWriter } from './module';
 import { identifiersIn, NameAllocator } from './names-alloc';
@@ -57,6 +59,9 @@ export function reverseModules(
 		source: parseTs(i.source, bags[k] as DiagnosticBag),
 	}));
 	for (const f of files) dropExactMembers(f.source.program);
+	for (const { source } of files)
+		if (fileHeader(source, resolved.helpersModule).translated)
+			withoutWaiting(source.program, resolved.helpersModule);
 	const program = new ProgramInfo(files, resolved.helpersModule);
 	// Names a substitute makes up must not be any name the program uses.
 	const used = new Set<string>();

@@ -159,10 +159,12 @@ export class MiscTranslator {
 			if (!a.value) return id('undefined');
 			return refs.has(i) ? this.x.calls.args.reference(a.value) : this.x.expr(a.value);
 		});
+		const raise = call(member(this.x.calls.objects.get(id('this'), name, true), 'raise'), args);
+		this.ctx.waits?.raises.add(raise);
 		return [
 			{
 				kind: 'expr',
-				expr: call(member(this.x.calls.objects.get(id('this'), name, true), 'raise'), args),
+				expr: raise,
 				at: at(s.span),
 			},
 		];

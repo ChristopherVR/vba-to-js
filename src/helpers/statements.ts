@@ -109,7 +109,7 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 }
 
 /** A value that is neither an object nor an array (a number can carry its subtype in an object). */
-const isScalar = (v: Variant): boolean => {
+export const isScalar = (v: Variant): boolean => {
 	const { vt } = toValue(v);
 	return vt !== VT.Object && vt < 8192;
 };
@@ -131,7 +131,7 @@ export function vbRequireObject<T>(target: T): NonNullable<T> {
 }
 
 /** VBA uses a single tuple of Long subscripts to access one array element. */
-function indexTuple(indices: readonly Variant[]): number[] {
+export function indexTuple(indices: readonly Variant[]): number[] {
 	if (indices.length === 0) throw new VbaRuntimeError(9);
 	return indices.map((index) => CLng(index));
 }
@@ -189,7 +189,12 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 	return vbIndex(m as Variant, ...args.map(hostArgument));
 }
 
-function invokeMember(target: object, name: string, method: Function, args: Variant[]): Variant {
+export function invokeMember(
+	target: object,
+	name: string,
+	method: Function,
+	args: Variant[],
+): Variant {
 	return Reflect.apply(
 		method,
 		target,

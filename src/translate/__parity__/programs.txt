@@ -7071,3 +7071,35 @@ Debug.Print VarPtr(q) = VarPtr(q); VarPtr(q) = VarPtr(r); q
 End Sub
 --- prints
 TrueFalse 1 
+=== helper names taken by imported modules
+--- asLong class
+Public N As Long
+Public Function Kept() As Variant
+Kept = N
+End Function
+--- Tools standard
+Public Function vbAdd(ByVal a As Long) As Long
+vbAdd = a + 100
+End Function
+Public Function readValue(ByVal a As Long) As Long
+readValue = a + 200
+End Function
+Public Function readValues(ByVal a As Long) As Long
+readValues = a + 300
+End Function
+--- M standard
+Function V(ByVal x)
+V = x
+End Function
+Sub Main()
+Dim r As New asLong, o As Object, x, z As Long
+Set o = r
+x = V(5)
+Debug.Print vbAdd(1); x + V(4); readValue(2); readValues(3)
+r.N = x
+z = x + o.Kept()
+Debug.Print o.N; z
+End Sub
+--- prints
+ 101  9  202  303 
+ 5  10 

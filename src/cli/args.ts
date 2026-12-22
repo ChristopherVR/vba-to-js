@@ -17,6 +17,8 @@ export interface CliCommand {
 	readonly camelCase: boolean;
 	/** `--exact-numbers bigint|string`: export every digit of large numbers (translate only). */
 	readonly exactNumbers: 'bigint' | 'string' | null;
+	/** `--async`: write async functions that await the host, files and dialogs (translate only). */
+	readonly async: boolean;
 	/** `--import-helpers`: import `vba-to-js/helpers` instead of writing vba-helpers.js. */
 	readonly importHelpers: boolean;
 	/** `--global Name` (repeated): host objects the compiled program may name (compile only). */
@@ -24,7 +26,7 @@ export interface CliCommand {
 }
 
 export const USAGE = `Usage:
-  vba-to-js translate <file.bas|file.cls|file.frm|dir>... [--out dir] [--import-helpers] [--helpers spec] [--host spec] [--camel-case] [--exact-numbers form]
+  vba-to-js translate <file.bas|file.cls|file.frm|dir>... [--out dir] [--import-helpers] [--helpers spec] [--host spec] [--camel-case] [--exact-numbers form] [--async]
   vba-to-js compile <file.bas|file.cls|file.frm|dir>... [--out dir] [--global Name]...
   vba-to-js reverse <file.ts|dir>... [--out dir] [--helpers spec]
 
@@ -42,6 +44,7 @@ compile    VBA modules to one fast, standalone JavaScript module (program.js) th
   --exact-numbers form
                     add exact members that give JavaScript every digit of a LongLong, Currency or
                     Decimal: form is bigint or string
+  --async           write async functions that await the host, dialogs and files, where VBA needs them
   --global Name     a host object the compiled program may name (Application, Sheet1); repeat it for
                     each. The objects themselves are given to createProgram when the program runs
 `;
@@ -59,6 +62,7 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 		host: null,
 		camelCase: false,
 		exactNumbers: null,
+		async: false,
 		importHelpers: false,
 		globals: [],
 	};
@@ -73,7 +77,7 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 		helpers: null,
 		host: null,
 	};
-	const flags = { camelCase: false, importHelpers: false };
+	const flags = { camelCase: false, async: false, importHelpers: false };
 	let exactNumbers: CliCommand['exactNumbers'] = null;
 	const globals: string[] = [];
 	for (let i = 0; i < rest.length; i++) {
@@ -110,6 +114,7 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 				throw new UsageError(`--${name} is not a ${command} option`);
 			values[name] = value;
 		} else if (arg === '--camel-case' && command === 'translate') flags.camelCase = true;
+		else if (arg === '--async' && command === 'translate') flags.async = true;
 		else if (arg === '--import-helpers' && command === 'translate') flags.importHelpers = true;
 		else if (arg.startsWith('--')) throw new UsageError(`Unknown option: ${arg}`);
 		else inputs.push(arg);

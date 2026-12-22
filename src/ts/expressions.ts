@@ -48,6 +48,7 @@ export function precedence(e: Expr): number {
 		case 'binary':
 			return BINARY[e.op] ?? 13;
 		case 'unary':
+		case 'await':
 			return UNARY;
 		case 'postfix':
 			return POSTFIX;
@@ -101,6 +102,8 @@ function printBare(e: Expr): string {
 			return quote(e.value);
 		case 'spread':
 			return `...${printExpr(e.operand, ASSIGN)}`;
+		case 'await':
+			return `await ${printExpr(e.operand, UNARY)}`;
 		case 'binary': {
 			const p = BINARY[e.op] ?? 13;
 			const right = e.op === '**';
@@ -147,7 +150,7 @@ function printBare(e: Expr): string {
 		case 'template':
 			return `\`${e.parts.map((p) => (typeof p === 'string' ? templateText(p) : `\${${printExpr(p)}}`)).join('')}\``;
 		case 'arrow': {
-			const params = `(${printParams(e.params)})`;
+			const params = `${e.async ? 'async ' : ''}(${printParams(e.params)})`;
 			if (Array.isArray(e.body)) throw new Error('block arrow bodies are not printed inline');
 			const body = e.body as Expr;
 			return `${params} => ${body.kind === 'assign' ? `(${printBare(body)})` : printExpr(body, ASSIGN)}`;

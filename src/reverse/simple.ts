@@ -155,7 +155,7 @@ export class SimpleWriter {
 					!value ||
 					!indices.length ||
 					access?.type !== 'StringLiteral' ||
-					!['let', 'set', 'basic'].includes(access.value)
+					!['let', 'set', 'basic', 'object'].includes(access.value)
 				)
 					return [
 						this.x.unsupported(
@@ -175,7 +175,11 @@ export class SimpleWriter {
 				if (access.value === 'basic' && !this.ctx.basic)
 					return [variantStore(this.x, place, value, lhs)];
 				const prefix =
-					access.value === 'set' ? 'Set ' : this.ctx.basic && access.value === 'let' ? 'Let ' : '';
+					access.value === 'set'
+						? 'Set '
+						: this.ctx.basic && /^(let|object)$/.test(access.value)
+							? 'Let '
+							: '';
 				return [`${prefix}${place} = ${this.x.text(value)}`];
 			}
 			case 'LSetRecord':

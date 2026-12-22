@@ -70,6 +70,7 @@ export class ExpressionTranslator {
 			expr.kind === 'index' && type.kind === 'scalar'
 				? { kind: 'postfix', op: '!', operand: expr }
 				: expr;
+		if (read !== expr) this.ctx.waits?.like(read, expr);
 		return texpr(read, type, this.ctx.bound.isTypedOperand(e));
 	}
 
@@ -80,7 +81,9 @@ export class ExpressionTranslator {
 
 	/** The variable an expression names, to store into or to read with the null string. */
 	place(e: Expression): Expr {
-		return this.read(e);
+		const out = this.read(e);
+		this.ctx.waits?.value(out, e, this.typeOf(e));
+		return out;
 	}
 
 	/** The expression as a condition (`If`, `While`). */
@@ -116,8 +119,11 @@ export class ExpressionTranslator {
 	}
 
 	private translate(e: Expression): Expr {
-		const value = this.read(e);
-		return e.kind !== 'Paren' && this.ctx.facts.nullText.reads(e) ? plainText(value) : value;
+		const value = this.place(e);
+		if (e.kind === 'Paren' || !this.ctx.facts.nullText.reads(e)) return value;
+		const text = plainText(value);
+		this.ctx.waits?.value(text, e, this.typeOf(e));
+		return text;
 	}
 
 	private read(e: Expression): Expr {
@@ -306,7 +312,10 @@ export class ExpressionTranslator {
 	variable(sym: VariableSymbol, qualified = false): Expr {
 		switch (sym.scope) {
 			case 'instance':
-				return this.calls.objects.get(id('this'), this.ctx.valueName(sym.name), true);
+				return this.noted(
+					this.calls.objects.get(id('this'), this.ctx.valueName(sym.name), true),
+					sym,
+				);
 			case 'module': {
 				const name = this.ctx.valueName(sym.name);
 				const place = this.ctx.isOther(sym.module)
@@ -314,19 +323,30 @@ export class ExpressionTranslator {
 					: qualified && !autoInstance(sym)
 						? this.ctx.qualified(name, 'variable')
 						: id(name);
-				return autoInstance(sym) ? member(place, 'value') : place;
+				return autoInstance(sym) ? this.noted(member(place, 'value'), sym) : place;
 			}
 			case 'static': {
 				const name = this.staticName(sym);
 				const place = this.ctx.isClass ? member(id('this'), name) : id(name);
-				return autoInstance(sym) ? member(place, 'value') : place;
+				return autoInstance(sym) ? this.noted(member(place, 'value'), sym) : place;
 			}
 			default: {
 				this.proc?.referenced.add(sym);
 				const local = id(this.localName(sym));
-				return this.ctx.facts.cells.has(sym) || autoInstance(sym) ? member(local, 'value') : local;
+				if (!this.ctx.facts.cells.has(sym) && !autoInstance(sym)) {
+					if (!sym.usage.passedByRef) this.ctx.waits?.locals.add(local);
+					return local;
+				}
+				const read = member(local, 'value');
+				if (this.ctx.facts.basicLocals.has(sym)) this.ctx.waits?.hostCells.add(read);
+				return this.noted(read, sym);
 			}
 		}
+	}
+
+	private noted(out: Expr, sym: VariableSymbol): Expr {
+		this.ctx.waits?.variable(out, sym);
+		return out;
 	}
 
 	/** The hoisted name of a Static local: `Procedure_name`. */

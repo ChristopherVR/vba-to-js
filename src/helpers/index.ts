@@ -27,8 +27,10 @@ export {
 	ZeroDate,
 	asNumericVariant,
 	exactLongLongResult,
+	exactLongLongResultAsync,
 	nativeVariant,
 	variantCall,
+	variantCallAsync,
 	variantResult,
 	fromValue,
 	optionalValue,
@@ -90,11 +92,14 @@ export { VbEvent, hookEvents } from './events';
 export {
 	beginObjects,
 	syncObjects,
+	syncObjectsAsync,
 	tested,
+	testedAsync,
 	holdObjects,
 	heldObject,
 	failObjects,
 	finishObjects,
+	finishObjectsAsync,
 	moduleObjects,
 	withSubject,
 	escapeReference,
@@ -167,3 +172,24 @@ export {
 	vbStoreIndex,
 	vbStoreProperty,
 } from './statements';
+// The awaited forms asynchronous translations use (`async: true`). They come last, so that a
+// project translated without them gets the same helpers file as before.
+export { VbaFilesAsync } from './async-files';
+export * from './async-control';
+export * from './async-forms';
+export * from './async-library';
+export {
+	asVariantAsync,
+	basicValueAsync,
+	eachAsync,
+	refIndexAsync,
+	vbAssign,
+	vbCallAsync,
+	vbIndexAsync,
+	vbInvokeAsync,
+	vbLetDefaultAsync,
+	vbMemberAsync,
+	vbSetMemberAsync,
+	vbStoreIndexAsync,
+} from './async-members';
+export { inspectValue, readItems, readValue, readValues, readValuesAt } from './async-values';

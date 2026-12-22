@@ -99,7 +99,9 @@ export class ControlTranslator {
 				init: start,
 				at: at(s.start.span),
 			});
+			const value = start;
 			start = id(first);
+			this.body.ctx.waits?.like(start, value);
 		}
 		const stepValue = stepValue0;
 		const exact = wideNumber(counterType);
@@ -187,7 +189,10 @@ export class ControlTranslator {
 		const type = this.x.typeOf(e);
 		return (
 			type.kind === 'object' ||
-			(type.kind === 'variant' && (e.kind === 'MemberAccess' || this.x.calls.fromHost(e)))
+			(type.kind === 'variant' &&
+				(e.kind === 'MemberAccess' ||
+					this.x.calls.fromHost(e) ||
+					this.body.ctx.waits?.mayBeObject(e) === true))
 		);
 	}
 
@@ -211,7 +216,9 @@ export class ControlTranslator {
 		const counterName = role === 'End' ? 'last' : 'step';
 		const name = this.body.proc.fresh(counterName);
 		pre.push({ kind: 'var', keyword: 'const', name, init: value, at: at(e.span) });
-		return id(name);
+		const kept = id(name);
+		this.body.ctx.waits?.like(kept, value);
+		return kept;
 	}
 
 	forEach(s: ForEachStatement): Stmt[] {
@@ -278,7 +285,9 @@ export class ControlTranslator {
 			return this.body.list(s.body, s.span.end.offset, s.span.start.line);
 		}
 		const name = this.body.proc.fresh(withName(s.object));
-		this.body.proc.withs.set(s, id(name));
+		const alias = id(name);
+		this.body.ctx.waits?.like(alias, subject);
+		this.body.proc.withs.set(s, alias);
 		const inner = this.holdSubject(
 			s,
 			id(name),

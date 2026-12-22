@@ -155,8 +155,13 @@ export class ModuleCompiler {
 					v.isNew && v.type.kind === 'object'
 						? arrow([], createObject(this.program, v.type))
 						: lit(null);
+				// `Set watcher.Source = x` connects the handlers as a Set inside the class does.
+				const events = this.program.eventSlots.get(v);
+				const slot = events ? [lit(events.field), arrow([], events.handlers)] : [];
 				out.registrations.push(
-					exprStmt(rtCall('defField', cls, lit(v.name), key, lit(r.kind), lit(vt), create)),
+					exprStmt(
+						rtCall('defField', cls, lit(v.name), key, lit(r.kind), lit(vt), create, ...slot),
+					),
 				);
 			}
 		}

@@ -47,6 +47,13 @@ export interface TranslateOptions {
 	 * two as decimal text; `string` gives all three as text. Default: plain numbers, no `exact`.
 	 */
 	readonly exactNumbers?: 'bigint' | 'string';
+	/**
+	 * Write asynchronous code: a procedure that reaches the host, a dialog, a file or a member
+	 * known only at run time is an `async` function that awaits it, so the host's members and the
+	 * file system may answer with Promises. Procedures that reach none stay synchronous. Default
+	 * false.
+	 */
+	readonly async?: boolean;
 	/** Produce a source map (default true). */
 	readonly sourceMap?: boolean;
 	/** `#Const` values for conditional compilation. */
@@ -95,6 +102,7 @@ export interface ResolvedOptions {
 	readonly naming: 'keep' | 'camelCase';
 	readonly overflowChecks: boolean | undefined;
 	readonly exactNumbers: 'bigint' | 'string' | undefined;
+	readonly async: boolean;
 	readonly sourceMap: boolean;
 	readonly constants: Readonly<Record<string, number | string | boolean>> | undefined;
 }
@@ -112,6 +120,7 @@ export function resolveOptions(o: TranslateOptions = {}): ResolvedOptions {
 		naming: o.naming ?? 'keep',
 		overflowChecks: o.overflowChecks,
 		exactNumbers: o.exactNumbers,
+		async: o.async ?? false,
 		sourceMap: o.sourceMap ?? true,
 		constants: o.constants,
 	};

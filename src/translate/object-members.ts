@@ -3,31 +3,41 @@
 // bare member: it goes through the `vbMember`, `vbCall` and `vbSetMember` helpers, which answer
 // only for a member the object or its class defines (else error 438).
 import { isJsMachinery, isUnsafeMember } from '../bridge/names';
+import type { WaitTags } from './async/tags';
 import { assign, call, member, str, type Expr } from '../ts/ast';
 
 export class ObjectMembers {
 	/** `helper` names a helper of the translation and records its import. */
-	constructor(private readonly helper: (name: string) => Expr) {}
+	constructor(
+		private readonly helper: (name: string) => Expr,
+		/** Notes the members that may wait, in an asynchronous translation. */
+		private readonly waits?: WaitTags,
+	) {}
 
 	/** `obj.name` read, or `vbMember(obj, 'name')` for a guarded name. */
 	get(object: Expr, name: string, known = false): Expr {
 		return this.guarded(name, known)
 			? call(this.helper('vbMember'), [object, str(name)])
-			: member(object, name);
+			: this.noted(member(object, name), object, name, known);
 	}
 
 	/** `obj.name(args)`, or `vbCall(obj, 'name', args)` for a guarded name. */
 	call(object: Expr, name: string, args: readonly Expr[], known = false): Expr {
 		return this.guarded(name, known)
 			? call(this.helper('vbCall'), [object, str(name), ...args])
-			: call(member(object, name), [...args]);
+			: this.noted(call(member(object, name), [...args]), object, name, known);
 	}
 
 	/** `obj.name = value`, or `vbSetMember(obj, 'name', value)` for a guarded name. */
 	set(object: Expr, name: string, value: Expr, known = false): Expr {
 		return this.guarded(name, known)
 			? call(this.helper('vbSetMember'), [object, str(name), value])
-			: assign(member(object, name), value);
+			: assign(this.noted(member(object, name), object, name, known), value);
+	}
+
+	private noted(out: Expr, object: Expr, name: string, known: boolean): Expr {
+		if (!known) this.waits?.member(out, object, name);
+		return out;
 	}
 
 	/**

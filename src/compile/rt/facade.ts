@@ -52,6 +52,7 @@ import { named, namedRef, ObjectAccess, isP, objectOf, sy } from './objects';
 import { createLibrary } from './library';
 import { newLibraryObject } from './library-objects';
 import { ownObject } from './library-arguments';
+import { andThen } from './settle';
 import { StringStatements } from './strings';
 import type { RuntimeServices } from './runtime';
 
@@ -311,6 +312,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		pinT: s.guard.pins.temp,
 		pinV: s.guard.pins.value,
 		autoEl: st.autoEl,
+		pinN: (...[a, indices, create]: Parameters<typeof st.autoEl>) =>
+			andThen(st.autoEl(a, indices, create), () => s.guard.pins.elem(a, indices)),
 	};
 	return Object.freeze(facade);
 }

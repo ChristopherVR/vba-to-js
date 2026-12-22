@@ -99,17 +99,22 @@ export class ModuleTranslator {
 		return base.kind === 'id' ? base.name : 'VbForm';
 	}
 
-	/** A form's variables are declared, then UserForm_Initialize runs. */
+	/**
+	 * A form's variables are declared, then UserForm_Initialize runs: here, or in an asynchronous
+	 * translation where the form is made (`vbNew(Dialog, LoadAsync)`), as a constructor cannot wait.
+	 */
 	private formConstructor(): ClassMember[] {
 		if (!this.ctx.isForm) return [];
-		const load = call(this.x.helper('Load'), [id('this')]);
+		const load = this.ctx.options.async
+			? []
+			: [exprStmt(call(this.x.helper('Load'), [id('this')]))];
 		const base = call(id('super'), [str(this.ctx.module.name)]);
 		return [
 			{
 				kind: 'constructor',
 				name: 'constructor',
 				params: [],
-				body: [exprStmt(base), exprStmt(load)],
+				body: [exprStmt(base), ...load],
 			},
 			{ kind: 'blank' },
 		];
@@ -226,6 +231,7 @@ export class ModuleTranslator {
 	/** A procedure as a function (standard module) or a member (class), with its Static locals. */
 	private procedure(bp: BoundProcedure): Item[] {
 		const t = new ProcedureTranslator(this.ctx, bp).translate();
+		this.ctx.waits?.bodies.set(t.body, bp);
 		const group = this.ctx.module.groups.get(bp.name.toLowerCase());
 		const form = group
 			? accessorForm(group, bp, (n) => this.ctx.valueName(n), this.ctx.generated(bp.module.name))

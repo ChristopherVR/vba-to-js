@@ -1,7 +1,8 @@
 // The translator's entry points: a whole project (so calls, types and ByRef writes across modules
 // are known) or one module, each module written as a TypeScript file with a source map and the
 // diagnostics of every construct that did not translate exactly.
-import type { BoundModule } from 'vba-interpreter/semantic';
+import type { BoundModule, BoundProcedure } from 'vba-interpreter/semantic';
+import { asyncName, isAwaited } from '../bridge/async';
 import { MODULE_METADATA } from '../bridge/names';
 import { moduleNameProblem } from '../bridge/vba-names';
 import { DiagnosticBag, START, type Diagnostic } from '../front/diagnostics';
@@ -11,11 +12,14 @@ import { UnsafeOutputError } from '../ts/gate';
 import { TsPrinter } from '../ts/printer';
 import type { SourceMapV3 } from '../ts/sourcemap';
 import { ProgramFacts } from './analysis';
+import { ObjectFlow } from './async/flow';
+import { WaitTags } from './async/tags';
+import { awaitProject, type WrittenModule } from './async/translate';
 import { ModuleContext, valueName } from './context';
 import { ProgramNames } from './generated';
 import { ImportSet } from './imports';
 import { ModuleTranslator } from './module';
-import { resolveOptions, type TranslateOptions } from './options';
+import { resolveOptions, type ResolvedOptions, type TranslateOptions } from './options';
 import { TypeMapper } from './types';
 import { STANDALONE_HELPERS, standaloneHelpers, type SupportFile } from '../standalone/helpers';
 
@@ -133,6 +137,64 @@ function print(
 	}
 }
 
+/** What a JavaScript caller of a LongLong function uses to read its exact result. */
+const EXACT_RESULT = 'exactLongLongResult';
+
+interface WrittenProject {
+	readonly programNames: ProgramNames;
+	readonly modules: readonly WrittenModule[];
+	/** Whether a procedure is an async function. */
+	readonly waits: (p: BoundProcedure) => boolean;
+}
+
+/**
+ * Writes every module as a syntax tree. An asynchronous translation is written with accessors
+ * first, and again with methods for the properties that turned out to wait.
+ */
+function writeModules(
+	accepted: readonly VbaModuleInput[],
+	resolved: ResolvedOptions,
+	methods: ReadonlySet<string> = new Set(),
+): WrittenProject {
+	const project = new VbaProject(accepted, {
+		hostGlobals: resolved.hostGlobals,
+		...(resolved.constants ? { constants: resolved.constants } : {}),
+	});
+	const { bound } = project;
+	const facts = new ProgramFacts(bound, resolved.async);
+	const programNames = new ProgramNames(bound, (n) => valueName(n, resolved.naming), methods);
+	const waits = resolved.async ? new WaitTags(bound, new ObjectFlow(bound, facts)) : undefined;
+	const modules = project.modules.map((module): WrittenModule => {
+		const imports = new ImportSet(
+			resolved.helpersImport,
+			resolved.hostImport,
+			resolved.importSuffix,
+			declaredNames(module),
+		);
+		const ctx = new ModuleContext(
+			project,
+			module,
+			resolved,
+			imports,
+			new TypeMapper(bound, module.name, imports, programNames),
+			project.diagnostics(module.name),
+			project.commentsOf(module),
+			facts,
+			programNames,
+			waits,
+		);
+		return { ctx, body: new ModuleTranslator(ctx).translate() };
+	});
+	if (!waits) return { programNames, modules, waits: () => false };
+	const result = awaitProject(modules, waits, methods);
+	if (result.methods.size > methods.size) return writeModules(accepted, resolved, result.methods);
+	return {
+		programNames,
+		modules: modules.map(({ ctx }, i) => ({ ctx, body: result.bodies[i] as Stmt[] })),
+		waits: result.waits,
+	};
+}
+
 /** Translates every module of a VBA project to TypeScript. */
 export function translateModules(
 	inputs: readonly VbaModuleInput[],
@@ -140,35 +202,12 @@ export function translateModules(
 ): TranslateResult {
 	const resolved = resolveOptions(options);
 	const { accepted, rejected } = acceptModules(inputs, reservedModuleNames(resolved.hostImport));
-	const project = new VbaProject(accepted, {
-		hostGlobals: resolved.hostGlobals,
-		...(resolved.constants ? { constants: resolved.constants } : {}),
-	});
-	const facts = new ProgramFacts(project.bound);
-	const programNames = new ProgramNames(project.bound, (n) => valueName(n, resolved.naming));
+	const written = writeModules(accepted, resolved);
+	const { programNames } = written;
 	const used = new Set<string>();
 	const usedTypes = new Set<string>();
-	const modules = project.modules.map((module): TranslatedModule => {
-		const imports = new ImportSet(
-			resolved.helpersImport,
-			resolved.hostImport,
-			resolved.importSuffix,
-			declaredNames(module),
-		);
-		const types = new TypeMapper(project.bound, module.name, imports, programNames);
-		const bag = project.diagnostics(module.name);
-		const ctx = new ModuleContext(
-			project,
-			module,
-			resolved,
-			imports,
-			types,
-			bag,
-			project.commentsOf(module),
-			facts,
-			programNames,
-		);
-		const body = new ModuleTranslator(ctx).translate();
+	const modules = written.modules.map(({ ctx, body }): TranslatedModule => {
+		const { module, imports, types, bag } = ctx;
 		// Variables are reached through accessors. Only hoisted function
 		// declarations are read as this object is constructed.
 		if (ctx.scopeMembers.size) {
@@ -186,19 +225,16 @@ export function translateModules(
 			type: imports.type('VbObject'),
 		}));
 		for (const name of imports.helperNames()) used.add(name);
-		if (
-			!module.perInstance &&
-			module.procedures.some((proc) => {
-				const type = proc.result?.type;
-				return (
-					proc.isPublic &&
-					proc.kind === 'Function' &&
-					type?.kind === 'scalar' &&
-					type.name === 'LongLong'
-				);
-			})
-		)
-			used.add('exactLongLongResult');
+		for (const proc of module.perInstance ? [] : module.procedures) {
+			const type = proc.result?.type;
+			if (
+				proc.isPublic &&
+				proc.kind === 'Function' &&
+				type?.kind === 'scalar' &&
+				type.name === 'LongLong'
+			)
+				used.add(written.waits(proc) ? asyncName(EXACT_RESULT) : EXACT_RESULT);
+		}
 		for (const name of imports.helperTypeNames()) usedTypes.add(name);
 		for (const name of [...types.fixedStringAliases].sort())
 			aliases.push({ kind: 'typeAlias', name, type: 'string', exported: true });
@@ -219,7 +255,10 @@ export function translateModules(
 			nameAttribute ||
 			base ||
 			compare ||
-			programNames.usesQualifiedMembers(module)
+			programNames.usesQualifiedMembers(module) ||
+			// Tells `await` the translator wrote from hand-written asynchronous code.
+			module.procedures.some(written.waits) ||
+			imports.helperNames().some(isAwaited)
 		) {
 			const value = nameAttribute?.kind === 'AttributeStatement' ? nameAttribute.values[0] : null;
 			const markerName =

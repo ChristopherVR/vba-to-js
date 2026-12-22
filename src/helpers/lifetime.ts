@@ -18,6 +18,7 @@ import { read, terminatorOf } from './lookup';
 import { activity, due, owners } from './references';
 import { runtimeObject } from './runtime-object';
 import { session } from './session';
+import { runLater, runNow, type Steps } from './steps';
 import type { Ref } from './types';
 import { fromValue, toValue } from './values';
 
@@ -52,7 +53,10 @@ class Variables {
 
 const modules: Variables[] = [];
 
-/** One activation of a translated procedure. Calls between them are synchronous. */
+/**
+ * One activation of a translated procedure. A caller waits for the procedures it calls, so the
+ * innermost one is always the last, also while an asynchronous one waits for the host.
+ */
 class ObjectFrame {
 	readonly since = due.mark;
 	readonly variables: Variables;
@@ -103,9 +107,10 @@ function escapeGiven(): void {
 	for (const cell of given) escapeReference(cell.value);
 }
 
-function collect(depth: number, since: number): void {
+/** Runs the Class_Terminate of what is due; a Promise when one of them waits. */
+function collect(depth: number, since: number): undefined | Promise<void> {
 	const s = session();
-	collectTerminations(due, depth, since, s.err, (o) => o.terminate(), undefined, s);
+	return collectTerminations(due, depth, since, s.err, (o) => o.terminate(), undefined, s);
 }
 
 /**
@@ -157,15 +162,24 @@ export function holdObjects(): void {
 	frames.at(-1)?.variables.update();
 }
 
-/** Ends a statement: what it dropped terminates. */
-export function syncObjects(...locals: unknown[]): void {
+function endStatement(locals: unknown[] = []): undefined | Promise<void> {
 	const frame = frames.at(-1);
-	if (!frame) return;
+	if (!frame) return undefined;
 	// Code translated before `beginObjects` took the variables passes them each time.
 	if (locals.length) frame.variables.slots = () => locals;
 	holdObjects();
 	frame.giveBack();
-	if (due.size) collect(activity.depth, frame.since);
+	return due.size ? collect(activity.depth, frame.since) : undefined;
+}
+
+/** Ends a statement: what it dropped terminates. */
+export function syncObjects(...locals: unknown[]): void {
+	void endStatement(locals);
+}
+
+/** `syncObjects` in a project whose Class_Terminate waits. */
+export async function syncObjectsAsync(): Promise<void> {
+	await endStatement();
 }
 
 /**
@@ -173,7 +187,13 @@ export function syncObjects(...locals: unknown[]): void {
  * statements it chooses run.
  */
 export function tested<T>(value: T): T {
-	syncObjects();
+	void endStatement();
+	return value;
+}
+
+/** `tested` in a project whose Class_Terminate waits. */
+export async function testedAsync<T>(value: T): Promise<T> {
+	await endStatement();
 	return value;
 }
 
@@ -214,11 +234,8 @@ function escapeResult(result: unknown): void {
 	else if (toValue(result).vt === VT.Object) escapeReference(result);
 }
 
-/**
- * Leaves a procedure. The caller's statement collects what that drops, after it has used the
- * result.
- */
-export function finishObjects(result?: unknown): void {
+/** Leaving a procedure, for both kinds of translation. */
+function* leaving(result: unknown): Steps<void> {
 	const frame = frames.at(-1)!;
 	const outermost = frames.length === 1;
 	const aborted = frame.failed && toVbaError(frame.failure) instanceof VbaAbort;
@@ -228,8 +245,8 @@ export function finishObjects(result?: unknown): void {
 		if (outermost) escapeResult(result);
 		frame.leave();
 		if (aborted) return;
-		if (frame.failed) collect(activity.depth, frame.since);
-		if (outermost) collect(0, 0);
+		if (frame.failed) yield collect(activity.depth, frame.since);
+		if (outermost) yield collect(0, 0);
 	} finally {
 		frames.pop();
 		activity.depth--;
@@ -238,6 +255,17 @@ export function finishObjects(result?: unknown): void {
 		if (aborted && outermost) due.take(0, 0);
 	}
 }
+
+/**
+ * Leaves a procedure. The caller's statement collects what that drops, after it has used the
+ * result.
+ */
+export function finishObjects(result?: unknown): void {
+	runNow(leaving(result));
+}
+
+/** `finishObjects` in a project whose Class_Terminate waits. */
+export const finishObjectsAsync = (result?: unknown): Promise<void> => runLater(leaving(result));
 
 /** Only called for storage proven private to one translated procedure. */
 export function releaseLocals(...locals: (object | null)[]): void {

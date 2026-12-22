@@ -312,11 +312,9 @@ export class CallLowerer {
 	): Lowered {
 		const arr = this.arrayOf(target);
 		const vt = elementType.kind === 'array' ? 12 : storageVtOf(elementType);
-		const b = this.L.ctx.bound.binding(target);
-		const isNew = (b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.isNew;
-		if (isNew && elementType.kind === 'object') {
+		const create = this.newElement(target, elementType);
+		if (create) {
 			// `Dim a(n) As New C`: an element read while Nothing gets a new object first.
-			const create = arrow([], createObject(this.L.ctx.program, elementType));
 			const read = rtCall('autoEl', arr, this.args.indices(args), create);
 			return { expr: this.L.settle(read), repr: { kind: 'value', vt }, type: elementType };
 		}
@@ -325,6 +323,15 @@ export class CallLowerer {
 			repr: { kind: 'value', vt },
 			type: elementType,
 		};
+	}
+
+	/** What makes the object of an element of `target`, when it is an array declared As New. */
+	newElement(target: Expression, elementType: Lowered['type']): JsExpr | undefined {
+		const b = this.L.ctx.bound.binding(target);
+		const isNew = (b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.isNew;
+		return isNew && elementType.kind === 'object'
+			? arrow([], createObject(this.L.ctx.program, elementType))
+			: undefined;
 	}
 
 	/** `obj.Member(args)` on an object only known at run time. */

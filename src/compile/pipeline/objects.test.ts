@@ -60,6 +60,25 @@ End Sub`;
 });
 
 describe('classes and events', () => {
+	it('connects a public WithEvents variable set from another module', async () => {
+		const source = cls(
+			'Source',
+			'Public Event Hit(ByVal n As Long)\nPublic Sub Go(ByVal n As Long)\nRaiseEvent Hit(n)\nEnd Sub',
+		);
+		const watcher = cls(
+			'Watcher',
+			'Public WithEvents Src As Source\nPrivate Sub Src_Hit(ByVal n As Long)\nDebug.Print n\nEnd Sub',
+		);
+		const main = mod(`Sub Main()
+  Dim s As New Source, w As New Watcher, o As Object
+  Set w.Src = s: s.Go 1
+  Set w.Src = Nothing: s.Go 2
+  Set o = w
+  Set o.Src = s: s.Go 3
+End Sub`);
+		expect(await printed([main, source, watcher])).toEqual([' 1 ', ' 3 ']);
+	});
+
 	it('creates objects with fields, properties, methods and Class_Initialize', async () => {
 		const counter = cls(
 			'CCounter',

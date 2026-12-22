@@ -191,7 +191,12 @@ export class ArgumentTranslator {
 
 	/** A typed interface declares the argument names and evaluation order, even though
 	 * the implementing method is selected at runtime. */
-	forInterface(proc: BoundProcedure, args: readonly Argument[]): Expr[] {
+	forInterface(
+		proc: BoundProcedure,
+		args: readonly Argument[],
+		/** Whether the binder passes the variable `value` itself, where the caller knows. */
+		byRef: (value: Expression) => boolean = () => false,
+	): Expr[] {
 		// A Property Let/Set's final parameter comes from the assignment's right side.
 		const params =
 			proc.kind === 'PropertyLet' || proc.kind === 'PropertySet'
@@ -211,7 +216,7 @@ export class ArgumentTranslator {
 				: this.argument(
 						{
 							expression: place ?? value,
-							passing: place ? 'ref' : 'temp',
+							passing: place || byRef(value) ? 'ref' : 'temp',
 						},
 						param,
 					);
@@ -319,7 +324,11 @@ export class ArgumentTranslator {
 		const b = e.kind === 'Name' || e.kind === 'MemberAccess' ? ctx.bound.binding(e) : undefined;
 		if (b?.kind === 'variable' && autoInstance(b.symbol)) {
 			const place = this.x.variable(b.symbol);
-			if (place.kind === 'member') return place.object;
+			if (place.kind === 'member') {
+				const module = ctx.waits?.newClass(b.symbol);
+				if (module) ctx.waits?.cells.set(place.object, module);
+				return place.object;
+			}
 		}
 		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
 			// A module qualifier names the same storage as the unqualified variable.

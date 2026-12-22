@@ -16,17 +16,18 @@ export interface FormHost {
 	 * the controls) complete the instance's. It calls `raise` for the events the form handles:
 	 * `raise('Click')` runs UserForm_Click, `raise('OK_Click')` the handler of the control OK, and
 	 * the result holds the arguments as the handler left them (`Cancel`). Without an object a form
-	 * only runs as code.
+	 * only runs as code. In a project translated with `async: true` the object may come as a
+	 * Promise, and so does the result of `raise` when the handler waits: await it before reading it.
 	 */
 	readonly createUserForm?: (
 		form: string,
 		raise: (event: string, ...args: unknown[]) => unknown[],
-	) => object | undefined;
+	) => object | undefined | Promise<object | undefined>;
 	/**
 	 * Closes a form after UserForm_QueryClose accepted `Unload`. Answers whether it was visible, so
 	 * that UserForm_Deactivate runs.
 	 */
-	readonly unloadUserForm?: (form: string, object: object) => boolean;
+	readonly unloadUserForm?: (form: string, object: object) => boolean | Promise<boolean>;
 }
 
 /** What `configureHelpers` accepts: the runtime's session options and the form objects. */

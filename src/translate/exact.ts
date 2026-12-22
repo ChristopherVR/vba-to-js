@@ -130,16 +130,19 @@ export class ExactSurface {
 			this.place(form.name),
 			bp.params.map((p, i) => this.argument(p, params[i]!.name)),
 		);
+		this.ctx.waits?.calls.set(invoked, bp);
 		const called = exportedVariant(bp)
 			? call(this.x.helper('variantCall'), [{ kind: 'arrow', params: [], body: invoked }])
 			: invoked;
 		const out = result ? this.out(called, result) : undefined;
+		const body: Stmt[] = [out ? { kind: 'return', value: out.value } : exprStmt(called)];
+		this.ctx.waits?.wrappers.add(body);
 		this.members.push({
 			kind: 'method',
 			name: form.name,
 			params: bp.params.map((p, i) => this.param(p, params[i]!)),
 			returnType: out?.type ?? 'void',
-			body: [out ? { kind: 'return', value: out.value } : exprStmt(called)],
+			body,
 		});
 	}
 

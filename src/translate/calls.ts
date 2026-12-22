@@ -29,7 +29,7 @@ export class CallTranslator {
 	constructor(private readonly x: ExpressionTranslator) {
 		this.args = new ArgumentTranslator(x);
 		this.libraries = new LibraryCalls(x, this.args);
-		this.objects = new ObjectMembers((name) => x.helper(name));
+		this.objects = new ObjectMembers((name) => x.helper(name), x.ctx.waits);
 	}
 
 	private get ctx() {
@@ -65,7 +65,7 @@ export class CallTranslator {
 		);
 		if (target === null) {
 			const name = this.standardName(proc, form.name, qualified);
-			const invoke = call(name, args);
+			const invoke = this.noted(call(name, args), proc);
 			return this.args.withRefs(
 				args,
 				exportedVariant(proc)
@@ -73,12 +73,16 @@ export class CallTranslator {
 					: invoke,
 			);
 		}
-		if (form.style === 'accessor') return this.objects.get(target, form.name, true);
+		if (form.style === 'accessor')
+			return this.noted(this.objects.get(target, form.name, true), proc);
 		const receiver =
 			access === 'call' && !(target.kind === 'id' && target.name === 'this')
 				? call(this.x.helper('vbRequireObject'), [target])
 				: target;
-		return this.args.withRefs(args, this.objects.call(receiver, form.name, args, true));
+		return this.args.withRefs(
+			args,
+			this.noted(this.objects.call(receiver, form.name, args, true), proc),
+		);
 	}
 
 	/** A standard module's procedure, imported when it is another module's. */
@@ -114,9 +118,16 @@ export class CallTranslator {
 			(n) => this.ctx.valueName(n),
 			this.ctx.generated(proc.module.name),
 		);
-		if (target === null) return call(this.standardName(proc, form.name), [...args, value]);
-		if (form.style === 'accessor') return this.objects.set(target, form.name, value, true);
-		return this.objects.call(target, form.name, [...args, value], true);
+		if (target === null)
+			return this.noted(call(this.standardName(proc, form.name), [...args, value]), proc);
+		if (form.style === 'accessor')
+			return this.noted(this.objects.set(target, form.name, value, true), proc);
+		return this.noted(this.objects.call(target, form.name, [...args, value], true), proc);
+	}
+
+	private noted(out: Expr, proc: BoundProcedure): Expr {
+		this.ctx.waits?.calls.set(out, proc);
+		return out;
 	}
 
 	/** A name used as a value that calls something: a Function, Property Get or library function. */
@@ -166,7 +177,9 @@ export class CallTranslator {
 			}
 			case 'variable':
 				if (b.symbol.scope === 'instance' && object) {
-					return this.objects.get(object, this.ctx.valueName(b.symbol.name), true);
+					const read = this.objects.get(object, this.ctx.valueName(b.symbol.name), true);
+					this.ctx.waits?.variable(read, b.symbol);
+					return read;
 				}
 				return this.x.bound(b, e);
 			default:

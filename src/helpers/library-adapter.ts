@@ -20,7 +20,7 @@ import {
 	type Variant,
 } from './values';
 
-type RuntimeFn = (...args: unknown[]) => unknown;
+export type RuntimeFn = (...args: unknown[]) => unknown;
 
 const isPromise = (x: unknown): x is Promise<unknown> =>
 	typeof (x as { then?: unknown } | null)?.then === 'function';
@@ -51,7 +51,7 @@ export function libraryEntry(name: string): LibraryFunction {
 }
 
 /** Arguments as runtime values: an omitted optional one is `undefined`, a required Empty EMPTY. */
-function argValues(entry: LibraryFunction, args: readonly unknown[]): (Value | undefined)[] {
+export function argValues(entry: LibraryFunction, args: readonly unknown[]): (Value | undefined)[] {
 	const required = (i: number): boolean =>
 		entry.leadingOptional ? i >= 1 && i <= entry.required : i < entry.required;
 	let count = args.length;

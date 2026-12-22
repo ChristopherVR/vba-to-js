@@ -26,6 +26,8 @@ import { letPort } from './let';
 import { isP } from './promise';
 import { ClassInstance, CompiledClass, type ClassMember } from './classes';
 import type { RunEntry } from './entry';
+import type { Handler } from './event-calls';
+import type { EventSlot } from './events';
 import type { FormInstances } from './form-instances';
 import type { Lifetimes } from './lifetime';
 import type { Storage } from './storage';
@@ -156,6 +158,9 @@ export class ProgramRegistry {
 		repr: 'raw' | 'value' | 'array',
 		vt: number,
 		create: (() => MaybePromise<Value>) | null,
+		/** A WithEvents variable: the field of its event slot, and its handlers. */
+		slot?: string,
+		handlers?: () => ReadonlyMap<string, Handler>,
 	): void => {
 		const a = this.adapter;
 		// How the field takes a Let: an array field is assigned whole, like a typed one.
@@ -246,6 +251,7 @@ export class ProgramRegistry {
 				const value = valueOf(args[args.length - 1]);
 				if (value.vt !== 9) throw new VbaRuntimeError(424);
 				write(self, value);
+				if (slot && handlers) (fieldOf(self)[slot] as EventSlot).bind(value, handlers(), self);
 				return EMPTY;
 			},
 			[],

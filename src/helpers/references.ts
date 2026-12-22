@@ -37,12 +37,15 @@ export class Instance implements Counted {
 	escape(): void {
 		this.escaped = true;
 	}
-	terminate(): void {
-		if (this.finished || this.escaped || this.refs || this.run !== activity.run) return;
+	/** Runs Class_Terminate; the Promise of one that waits, in an asynchronous translation. */
+	terminate(): unknown {
+		if (this.finished || this.escaped || this.refs || this.run !== activity.run) return undefined;
 		this.finished = true;
 		const key = terminatorOf(this.target);
 		const hook = key && read(this.target, key);
-		if (typeof hook === 'function') Reflect.apply(hook, this.target, []);
-		this.releaseFields();
+		const done: unknown =
+			typeof hook === 'function' ? Reflect.apply(hook, this.target, []) : undefined;
+		if (done instanceof Promise) return done.then(this.releaseFields);
+		return this.releaseFields();
 	}
 }

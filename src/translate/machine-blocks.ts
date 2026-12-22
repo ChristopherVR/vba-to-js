@@ -132,7 +132,7 @@ export class MachineBlocks {
 		const branches = select ? s.cases : s.branches;
 		const otherwise = s.elseBody ? this.name(select ? 'caseElse' : 'else') : end;
 		const tests = branches.map((_, i) => this.name(select ? 'case' : i === 0 ? 'if' : 'elseIf'));
-		const subject = select ? this.x.value(s.subject) : undefined;
+		const subject = select ? this.body.control.select.subject(s).value : undefined;
 		let selected = subject;
 		if (subject) {
 			const slot: Expr = {
@@ -150,6 +150,7 @@ export class MachineBlocks {
 				],
 				end,
 			);
+			this.body.ctx.waits?.like(slot, subject.expr);
 			selected = { ...subject, expr: slot };
 		}
 		const selection = this.body.control.select;
@@ -264,7 +265,9 @@ export class MachineBlocks {
 		// Records keep a storage reference. Objects keep the selected instance
 		// even if the original variable changes before Resume or End With.
 		const subject = record ? this.x.calls.args.reference(s.object) : this.x.expr(s.object);
-		this.body.proc.withs.set(s, record ? member(id(name), 'value') : id(name));
+		const alias = record ? member(id(name), 'value') : id(name);
+		this.body.ctx.waits?.like(alias, subject);
+		this.body.proc.withs.set(s, alias);
 		const begin = [exprStmt(assign(id(name), subject))];
 		const end = [exprStmt(assign(id(name), none ?? lit('undefined')))];
 		if (this.body.proc.objectSlots && holdsObject(this.x.typeOf(s.object))) {

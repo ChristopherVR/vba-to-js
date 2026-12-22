@@ -101,8 +101,21 @@ error.
 | `naming`         | `'keep'`                                  | `'camelCase'` lower-cases the first letter of procedures, variables and parameters. Only `'keep'` translates back to the same VBA.                             |
 | `overflowChecks` | `false`                                   | Store whole-number arithmetic through `CLng` and `CInt`, so an overflow raises error 6 as in VBA.                                                              |
 | `exactNumbers`   | none                                      | `'bigint'` or `'string'`: add `exact` members that give JavaScript every digit of a LongLong, Currency or Decimal: `M.exact.Total()`, `account.exact.Balance`. |
+| `async`          | `false`                                   | Write `async` functions that await the host, dialogs and files where VBA needs them ([asynchronous hosts](#asynchronous-hosts)).   |
 | `sourceMap`      | `true`                                    | Produce the source map.                                                                                                                                        |
 | `constants`      | none                                      | `#Const` values for conditional compilation.                                                                                                                   |
+
+## Asynchronous hosts
+
+With `async: true` the host's members, the dialogs and the file system may return Promises.
+Only the procedures that can reach one of them become `async` functions; the others stay
+synchronous and as fast as before. JavaScript that calls an `async` procedure awaits it, and
+starts the next macro once the first has finished. A property whose procedure waits becomes the
+methods `get_Name()` and `let_Name(value)`. The result still translates back to the same VBA.
+
+<<< @/examples/translate-async.ts
+
+<<< @/examples/translate-async.output.txt [output]
 
 ## Safety
 

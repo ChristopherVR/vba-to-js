@@ -56,9 +56,9 @@ const platform = workerData.files ? helpers.browserPlatform({ files: new helpers
 helpers.configureHelpers({ locale: workerData.locale, platform });
 let result = null, error = null, ended = false;
 try {
-	if (workerData.files) (await import('./HarnessFiles.js')).Enter();
-	const value = (await import('./Conformance.js')).Main();
-	if (workerData.isFunction) result = (await import('./Harness.js')).Show(value);
+	if (workerData.files) await (await import('./HarnessFiles.js')).Enter();
+	const value = await (await import('./Conformance.js')).Main();
+	if (workerData.isFunction) result = await (await import('./Harness.js')).Show(value);
 } catch (e) {
 	if (e && e.reason === 'end') ended = true;
 	else if (e && typeof e.number === 'number') error = { number: e.number, description: e.description };
@@ -90,9 +90,10 @@ parentPort.postMessage({ output, result, error, ended: run.status === 'end' });
 const HOST_SOURCE = 'export const host: any = (globalThis as any).__vbaToJsHost;\n';
 
 /** Writes a translated case and its JavaScript; returns the folder that runs. */
-async function writeTranslated(c: CorpusCase): Promise<string> {
+async function writeTranslated(c: CorpusCase, async = false): Promise<string> {
 	const result = translateModules(c.modules, {
-		hostGlobals: [...OFFICE_HOST_GLOBALS, 'ConformanceOutput'],
+		async,
+		hostGlobals: [...OFFICE_HOST_GLOBALS, 'ConformanceOutput', 'Service'],
 		sourceMap: false,
 	});
 	const src = join(root, c.name, 'ts');
@@ -146,6 +147,7 @@ describe('the tree-shakers', () => {
 		expect(exported(['VbaFiles'])).toMatch(/MemoryFileSystem/);
 		for (const fn of ['Input$', 'InputB', 'InputB$'])
 			expect(exported([fn])).toContain('MemoryFileSystem');
+		expect(exported(['VbaFilesAsync'])).toMatch(/MemoryFileSystem/);
 	});
 
 	it('shakes declarations to the same export list', () => {
@@ -234,6 +236,73 @@ assert.equal(typeof Total(), 'number');
 	);
 	execFileSync(process.execPath, [script]);
 });
+
+it('runs an asynchronous translation with nothing installed', async () => {
+	const out = await writeTranslated(
+		{
+			name: 'async-project',
+			modules: [
+				{
+					kind: 'standard',
+					name: 'Conformance',
+					source: `Public Function Total() As LongLong
+    Total = Service.Count() + 9223372036854775806^
+End Function
+Public Function Twice(ByVal n As Long) As Long
+    Twice = n * 2
+End Function
+Public Sub Main()
+    Dim s As String, part
+    Open "a.txt" For Output As #1
+    Print #1, Service.Name
+    Close #1
+    Open "a.txt" For Input As #1
+    Line Input #1, s
+    Close #1
+    Service.Say s & Twice(Service.Count())
+    For Each part In Service.Parts()
+        Service.Say part
+    Next
+    On Error Resume Next
+    Service.Fail
+    Service.Say Err.Number & " " & CreateObject("Scripting.FileSystemObject").FileExists("a.txt")
+End Sub`,
+				},
+			],
+			isFunction: false,
+			expected: undefined,
+		},
+		true,
+	);
+	for (const file of readdirSync(out).filter((f) => f !== 'run.mjs'))
+		expect(readFileSync(join(out, file), 'utf8')).not.toMatch(FOREIGN_IMPORT);
+	const script = join(out, 'service.mjs');
+	writeFileSync(
+		script,
+		`import assert from 'node:assert/strict';
+const later = (v) => new Promise((done) => setTimeout(() => done(v), 1));
+const said = [];
+globalThis.__vbaToJsHost = { Service: {
+	Name: later('svc'),
+	Count: () => later(1),
+	Say: (s) => later(null).then(() => said.push(s)),
+	Fail: () => later(null).then(() => { throw new Error('gone'); }),
+	Parts: () => (async function* () { yield await later('a'); yield await later('b'); })(),
+} };
+const helpers = await import('./vba-helpers.js');
+const files = new helpers.MemoryFileSystem();
+const slow = new Proxy(files, { get: (target, key) => typeof target[key] === 'function'
+	? (...args) => later(null).then(() => target[key](...args)) : target[key] });
+helpers.configureHelpers({ platform: helpers.browserPlatform({ files: slow }) });
+const { Main, Total, Twice } = await import('./Conformance.js');
+assert.equal(Twice(4), 8);
+await Main();
+assert.deepEqual(said, ['svc2', 'a', 'b', '51 True']);
+assert.equal(await helpers.exactLongLongResultAsync(Total), '9223372036854775807');
+`,
+	);
+	execFileSync(process.execPath, [script]);
+}, 30_000);
 
 it('keeps plain Basic references through both dependency-free back ends', async () => {
 	const source = `Option VBASupport 0

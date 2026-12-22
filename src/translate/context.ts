@@ -15,6 +15,7 @@ import type { DiagnosticBag } from '../front/diagnostics';
 import type { VbaProject } from '../front/project';
 import { id, member, type Expr, type SourceAt, type Stmt } from '../ts/ast';
 import type { ProgramFacts } from './analysis';
+import type { WaitTags } from './async/tags';
 import type { DirectReturns } from './direct';
 import type { GeneratedNames, ProgramNames } from './generated';
 import type { ImportSet } from './imports';
@@ -41,6 +42,8 @@ export class ModuleContext {
 		readonly facts: ProgramFacts,
 		/** The names the translator makes up, per module. */
 		readonly programNames: ProgramNames,
+		/** What may wait on the host, in an asynchronous translation. */
+		readonly waits?: WaitTags | undefined,
 	) {}
 
 	/** The made-up module-level names of this module (or of `module`, which owns them). */
