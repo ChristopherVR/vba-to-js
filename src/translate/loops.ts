@@ -38,6 +38,7 @@ export class LoopTranslator {
 	forLoop(s: ForStatement): Stmt[] {
 		const pre: Stmt[] = [];
 		const counter = this.x.expr(s.counter);
+		const target = this.x.calls.args.refs.target(s.counter);
 		const counterType = this.x.typeOf(s.counter);
 		let start = this.x.coerced(s.start, counterType);
 		// A Variant counter takes an object's value, as every typed one does.
@@ -89,11 +90,11 @@ export class LoopTranslator {
 			test = compare(up);
 			update =
 				Math.abs(stepValue) === 1
-					? { kind: 'postfix', op: up ? '++' : '--', operand: counter }
+					? { kind: 'postfix', op: up ? '++' : '--', operand: target }
 					: {
 							kind: 'assign',
 							op: up ? '+=' : '-=',
-							target: counter,
+							target,
 							value: lit(String(Math.abs(stepValue))),
 						};
 		} else {
@@ -112,7 +113,7 @@ export class LoopTranslator {
 				then: compare(true),
 				else: compare(false),
 			};
-			update = { kind: 'assign', op: '+=', target: counter, value: step };
+			update = { kind: 'assign', op: '+=', target, value: step };
 		}
 		if (checked) {
 			// Falling past the final bound still stores the incremented value. The
@@ -122,7 +123,7 @@ export class LoopTranslator {
 			update = {
 				kind: 'assign',
 				op: '=',
-				target: counter,
+				target,
 				value: call(this.x.helper('nextCounter'), [
 					counter,
 					str(checked),
@@ -134,7 +135,7 @@ export class LoopTranslator {
 		else if (dropsObjects(this.x, s.start, s.end, s.step)) pre.push(...this.body.endObjects());
 		const loop = this.loop('For', () => ({
 			kind: 'for',
-			init: { kind: 'assign', op: '=', target: counter, value: start },
+			init: { kind: 'assign', op: '=', target, value: start },
 			test,
 			update,
 			body: this.body.list(s.body, s.span.end.offset, s.span.start.line),
@@ -206,8 +207,8 @@ export class LoopTranslator {
 				: call(this.x.helper('each'), [source, ...resumeItem]);
 		const loop = this.loop('For', () => ({
 			kind: 'forOf',
-			left: element,
-			right: iterable,
+			left: this.x.calls.args.refs.target(s.element),
+			right: this.body.proc.jumps.items(s.collection, iterable),
 			body: [
 				...(this.body.proc.objectSlots && holdsObject(t.kind === 'array' ? t.element : VARIANT)
 					? this.body.endObjects()

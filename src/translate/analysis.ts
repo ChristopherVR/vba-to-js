@@ -53,6 +53,24 @@ function writesItself(p: ParamSymbol): boolean {
 	return u.forCounter || u.stringStatement || (u.redimmed && p.type.kind === 'variant');
 }
 
+/** The variables a statement other than an assignment gives a new value. */
+function rewritten(s: Statement): readonly Expression[] {
+	switch (s.kind) {
+		case 'ReDim':
+			return s.clauses.map((c) => c.target);
+		case 'MidAssignment':
+		case 'LSet':
+		case 'RSet':
+			return [s.target];
+		case 'For':
+			return [s.counter];
+		case 'ForEach':
+			return [s.element];
+		default:
+			return [];
+	}
+}
+
 const isSingle = (t: StaticType): boolean => t.kind === 'scalar' && t.name === 'Single';
 
 export class ProgramFacts {
@@ -215,6 +233,7 @@ export class ProgramFacts {
 				)
 					this.usesTypedVariantArrays = true;
 			}
+			for (const target of first ? [] : rewritten(s)) this.shared(target, proc.module);
 			if (s.kind === 'ReDim' && first)
 				this.usesTypedVariantArrays ||= s.clauses.some(
 					(c) => c.asClause !== null && this.bound.typeOf(c.target).kind === 'variant',
@@ -370,16 +389,20 @@ export class ProgramFacts {
 		this.cells.add(local);
 	}
 
+	/** A variable of another module, which has to give a setter for it. */
+	private shared(target: Expression, module: BoundModule): void {
+		const b = this.bound.binding(target);
+		if (b?.kind !== 'variable' || b.symbol.scope !== 'module') return;
+		if (b.symbol.module.toLowerCase() !== module.name.toLowerCase())
+			this.sharedWrites.add(b.symbol);
+	}
+
 	private assignment(proc: BoundProcedure, target: Expression): void {
 		const b =
 			target.kind === 'Name' || target.kind === 'MemberAccess'
 				? this.bound.binding(target)
 				: undefined;
 		if (b?.kind === 'dynamic') this.basicLocal(b.fallback);
-		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
-			if (b.symbol.module.toLowerCase() !== proc.module.name.toLowerCase()) {
-				this.sharedWrites.add(b.symbol);
-			}
-		}
+		this.shared(target, proc.module);
 	}
 }

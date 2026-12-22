@@ -2,7 +2,7 @@
 // temporary cell for any other expression.
 import type { Expression } from 'vba-interpreter/lang';
 import type { StaticType, VariableSymbol } from 'vba-interpreter/semantic';
-import { call, id, str, type Expr } from '../ts/ast';
+import { call, id, member, str, type Expr } from '../ts/ast';
 import { declaredClasses } from './coerce';
 import type { ExpressionTranslator } from './expressions';
 import { isHeldOperand } from './held';
@@ -66,6 +66,24 @@ export class ReferenceTranslator {
 				? [str('Object'), ...declaredClasses(this.x, param)]
 				: [str(param.enumName !== null ? 'Long' : param.name)];
 		return call(this.x.helper('convertedRef'), [reference, ...type]);
+	}
+
+	/**
+	 * `e` as what a statement writes: a variable of another module, which that module alone can
+	 * assign, is written through `refTo(() => Total, let_Total).value`.
+	 */
+	target(e: Expression): Expr {
+		const b =
+			e.kind === 'Name' || e.kind === 'MemberAccess' ? this.x.ctx.bound.binding(e) : undefined;
+		const imported =
+			b?.kind === 'variable' &&
+			b.symbol.scope === 'module' &&
+			!autoInstance(b.symbol) &&
+			this.x.ctx.isOther(b.symbol.module);
+		if (!imported) return this.x.place(e);
+		const out = member(this.place(e, false), 'value');
+		this.x.ctx.waits?.value(out, e, this.x.typeOf(e));
+		return out;
 	}
 
 	private place(e: Expression, objects: boolean): Expr {

@@ -150,6 +150,15 @@ export const Err = {
 			return null as T;
 		}
 	},
+	/** On Error Resume Next skips a For Each whose collection cannot be evaluated. */
+	resumeItems<T>(items: () => Iterable<T>, recover?: () => void): Iterable<T> {
+		try {
+			return items();
+		} catch (e) {
+			Err.capture(e, recover);
+			return [];
+		}
+	},
 };
 
 /** `Print` list separators and positions for `Debug.Print`. */

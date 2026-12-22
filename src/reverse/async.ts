@@ -1,6 +1,7 @@
 // Asynchronous output of the translator (`async: true`) read back: VBA has no word for waiting,
 // so `await`, `async` and the helpers' awaited forms become the synchronous code they stand for
-// before a module is read, and give the same VBA. Hand-written asynchronous code is not touched
+// before a module is read, and give the same VBA. So does a variable of another module, which only a
+// setter can write. Hand-written asynchronous code is not touched
 // here: its substitutes say what VBA does with it.
 import type * as B from '@babel/types';
 import {
@@ -181,12 +182,36 @@ class Synchronous {
 		return helper ? { helper, args: node.arguments as Any[] } : undefined;
 	}
 
+	/** The collection of `Err.resumeItems(() => items)`, a For Each under On Error Resume Next. */
+	private items(node: Any): Any | undefined {
+		const callee = node.type === 'CallExpression' ? (node.callee as Any) : undefined;
+		if (callee?.type !== 'MemberExpression') return undefined;
+		const [object, property] = [callee.object as B.Identifier, callee.property as B.Identifier];
+		const helper = this.helpers.get(object.name) ?? this.renamed.get(object.name);
+		const [read] = node.arguments as Any[];
+		return helper === 'Err' && property.name === 'resumeItems' && isNode(read?.body)
+			? read.body
+			: undefined;
+	}
+
 	/** The expression a waiting one stands for. */
 	private unwrap(node: Any): Any {
 		let out = node;
 		for (;;) {
 			if (out.type === 'AwaitExpression') {
 				out = out.argument as Any;
+				continue;
+			}
+			// `refTo(() => Total, let_Total).value` writes the variable of another module.
+			const cell =
+				out.type === 'MemberExpression' && (out.property as Any).name === 'value'
+					? this.callOf(out.object as Any)
+					: undefined;
+			const read = cell?.helper === 'refTo' && cell.args[1] ? cell.args[0] : undefined;
+			if (read?.type === 'ArrowFunctionExpression' && isNode(read.body)) return read.body;
+			const items = this.items(out);
+			if (items) {
+				out = items;
 				continue;
 			}
 			const call = this.callOf(out);

@@ -87,6 +87,15 @@ export const ErrAsync = {
 			return null as T;
 		}
 	},
+	/** `Err.resumeItems` with a collection or a handler that waits. */
+	async resumeItems<T>(items: () => T | Promise<T>, recover?: () => unknown): Promise<T | never[]> {
+		try {
+			return await items();
+		} catch (e) {
+			await ErrAsync.capture(e, recover);
+			return [];
+		}
+	},
 };
 
 /** Named arguments whose values wait, evaluated one after the other in parameter order. */
