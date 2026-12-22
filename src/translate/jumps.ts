@@ -104,6 +104,11 @@ export class JumpTranslator {
 		return { kind: 'expr', expr: call(member(this.x.helper('Err'), name)) };
 	}
 
+	/** An `On Error` statement as what it does to `Err`. */
+	private clearing(s: Statement, text: string): Stmt {
+		return { ...this.errCall('Clear'), trailing: ` ${PRAGMA} ${text}`, at: at(s.span) } as Stmt;
+	}
+
 	/** The procedure body, laid out for its shape. */
 	layout(statements: readonly Statement[], endOffset: number): Stmt[] {
 		switch (this.shape.kind) {
@@ -135,7 +140,12 @@ export class JumpTranslator {
 		const regionEnd = resume >= 0 ? resume : h - 1;
 		const offsetOf = (i: number): number => (statements[i] as Statement).span.start.offset;
 		const out = this.body.list(statements.slice(0, k), offsetOf(k));
-		out.push(pragma(this.x.sourceText(onError).trim(), onError));
+		const text = this.x.sourceText(onError).trim();
+		// `Err.nextHandler` clears it itself.
+		const clears =
+			!shape.next &&
+			(this.body.ctx.facts.inheritsErr.has(this.body.proc.procedure) || setsErr(statements, k));
+		out.push(clears ? this.clearing(onError, text) : pragma(text, onError));
 		this.body.wrap = null;
 		if (shape.next) {
 			const name = this.body.proc.fresh('recover');
@@ -277,7 +287,7 @@ export class JumpTranslator {
 
 			if (s.action === 'goto' && !this.machine)
 				return this.body.untranslated(s, 'On Error GoTo in this position cannot be structured');
-			return [{ ...this.errCall('Clear'), trailing: ` ${PRAGMA} ${text}`, at: at(s.span) } as Stmt];
+			return [this.clearing(s, text)];
 		}
 		if (this.machine) return this.machine.jump(s);
 		if (this.subroutineNames) {
@@ -301,6 +311,10 @@ export class JumpTranslator {
 		return this.body.untranslated(s, `${text}: this jump cannot be structured`);
 	}
 }
+
+/** Whether an `On Error Resume Next` before statement `end` may have left an error in Err. */
+const setsErr = (statements: readonly Statement[], end: number): boolean =>
+	statements.slice(0, end).some((s) => s.kind === 'OnError');
 
 /** Whether a body's last statement leaves it. */
 export function endsAbruptly(body: readonly Stmt[]): boolean {
