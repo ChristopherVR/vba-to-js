@@ -3,11 +3,12 @@
 import { letAs, placeArguments, VbaRuntimeError, VT } from 'vba-interpreter/runtime';
 import { DISPATCH_PREFIX } from '../bridge/names';
 import { boundary, outgoing } from './boundary';
+import { sameType, type Converted } from './byref';
 import { dispatchName } from './lookup';
 import { NamedArgument } from './runtime-object';
 import { session } from './session';
 import { asObject } from './object-checks';
-import { LOCATION, ref, type Located, type Ref } from './types';
+import { ref, type Ref } from './types';
 import {
 	asNumericVariant,
 	fromStored,
@@ -76,24 +77,15 @@ export class Unread {
 	) {}
 }
 
-/** The caller's variable as a ByRef parameter of type `vt` reads it: its value, converted. */
-const typedPlace = (place: Ref<Variant>, vt: number): Located<Variant> => ({
-	[LOCATION]: { ref: place },
-	get value() {
-		return fromStored(letAs(vt, toValue(place.value), session()));
-	},
-	set value(value: Variant) {
-		place.value = value;
-	},
-});
-
 /** Resolve names and types against the selected method. A different class with the
- * same method name can have different argument names and ByRef positions. With `defer`, an object
- * a typed parameter takes the value of comes back as an {@link Unread}. */
+ * same method name can have different argument names and ByRef positions. `converted` gives a ByRef
+ * parameter of another type than its variable. With `defer`, an object a typed parameter takes the
+ * value of comes back as an {@link Unread}. */
 export function memberArguments(
 	target: object,
 	name: string,
 	args: Variant[],
+	converted: Converted,
 	setter = false,
 	defer = false,
 ): Variant[] {
@@ -120,18 +112,19 @@ export function memberArguments(
 		const writable = refs.has(String(i));
 		// The value of a setter is its last parameter, whatever a ParamArray before it holds.
 		const vt = Number(setter && i === args.length - 1 ? types?.at(-1) : types?.[i]);
-		const value = hostArgument(arg);
-		const object = toValue(value).vt === VT.Object;
+		const place = writable && arg instanceof LateReference ? arg.place : undefined;
+		if (place && !vt) return place;
+		const value = place ? place.value : hostArgument(arg);
 		if (vt === VT.Object) asObject(value);
-		if (arg instanceof LateReference && writable && (object ? !vt || vt === VT.Object : true))
-			return vt && !object ? typedPlace(arg.place, vt) : arg.place;
+		if (place && sameType(place, vt)) return place;
 		if (vt && vt !== VT.Object) {
 			const convert = (from: Variant): Variant => {
 				const typed = fromStored(letAs(vt, toValue(from), session()));
-				return writable ? ref(typed) : typed;
+				return place ? converted.parameter(place, typed) : writable ? ref(typed) : typed;
 			};
-			return defer && object ? new Unread(value, convert) : convert(value);
+			return defer && toValue(value).vt === VT.Object ? new Unread(value, convert) : convert(value);
 		}
+		if (place) return converted.parameter(place, value);
 		if (writable) return ref(value);
 		return params?.[i]?.endsWith('?') && value === undefined ? optionalValue(value) : value;
 	});

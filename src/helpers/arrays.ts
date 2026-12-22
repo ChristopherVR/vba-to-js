@@ -8,12 +8,10 @@ import {
 	VbaRuntimeError,
 	arrayOf,
 	assignArray,
-	release,
 	type Bound,
-	type Value,
 } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
-import { copyFields, heldFields } from './auto-fields';
+import { copyFields, heldFields } from './record-fields';
 import { validFixedStringWidth } from '../bridge/fixed-string';
 import { arrayStore, wrapArray } from './array-store';
 import { session } from './session';
@@ -57,20 +55,12 @@ function storeOf(array: unknown): VbaArray {
  * allocates. `fixed` arrays (declared with bounds) cannot be resized, as in VBA.
  */
 export function newArray(type: ElementType, ...bounds: ArrayBound[]): Variant[] {
-	return allocated(type, bounds, true);
-}
-
-/** Only an array variable counts the objects of its elements, not one a Variant holds. */
-function allocated(type: ElementType, bounds: ArrayBound[], counts: boolean): Variant[] {
 	const options = { env: session(), fixed: bounds.length > 0 };
 	const dims = toBounds(bounds);
 	const store =
 		typeof type === 'function'
 			? new VbaArray(VT.Object, dims, { ...options, init: () => toValue(type()) })
-			: new VbaArray(VTS[type], dims, {
-					...options,
-					counting: counts && (type === 'Object' || type === 'Variant'),
-				});
+			: new VbaArray(VTS[type], dims, options);
 	return wrapArray(store, codec);
 }
 
@@ -96,7 +86,6 @@ export function asByteArray(value: Variant, current?: true | Variant[]): number[
 /** `Dim a(bounds) As New C`: each slot owns its instance and starts as Nothing. */
 export function newObjectArray(create: () => object, ...bounds: ArrayBound[]): Variant[] {
 	const store = new VbaArray(VT.Object, toBounds(bounds), {
-		counting: true,
 		env: session(),
 		fixed: bounds.length > 0,
 	});
@@ -157,14 +146,12 @@ export const isRecord = (x: unknown): x is Record<string, unknown> =>
 export function copy<T>(value: T): T {
 	const store = arrayStore(value);
 	if (store) {
-		const out = wrapArray(store.copy(true), codec);
-		for (let i = 0; i < store.data.length; i++) {
-			const v = store.data[i];
-			if (v?.vt === 9 && v.v && isRecord(codec.fromValue(v))) {
-				(arrayStore(out) as VbaArray).data[i] = toValue(copy(codec.fromValue(v)));
-			}
-		}
-		return out as T;
+		const out = store.copy(true);
+		store.data.forEach((v, i) => {
+			const item = v.vt === VT.Object && v.v ? codec.fromValue(v) : null;
+			if (isRecord(item)) out.put(i, toValue(copy(item)));
+		});
+		return wrapArray(out, codec) as T;
 	}
 	if (isRecord(value)) {
 		return copyFields(value, copy) as T;
@@ -190,11 +177,11 @@ export function storeRecord(target: Record<string, unknown>, value: Record<strin
 
 function storeElements(to: VbaArray, from: VbaArray): void {
 	from.data.forEach((next, i) => {
-		const old = to.data[i] as Value;
-		const [held, value] = [old, next].map((v) => (v.vt === 9 && v.v ? codec.fromValue(v) : null));
+		const [held, value] = [to.data[i], next].map((v) =>
+			v?.vt === VT.Object && v.v ? codec.fromValue(v) : null,
+		);
 		if (isRecord(held) && isRecord(value)) return storeRecord(held, value);
-		if (to.counting) release(old);
-		to.data[i] = next;
+		to.put(i, next);
 	});
 }
 
@@ -205,7 +192,7 @@ export function copyArray<T>(value: T): T {
 
 /** `ReDim v(bounds)` on a Variant: a new dynamic array of Variants (it can be resized again). */
 export function redimmed(type: ElementType, ...bounds: ArrayBound[]): Variant[] {
-	const array = allocated(type, [], false);
+	const array = newArray(type);
 	ReDim(array, ...bounds);
 	return array;
 }

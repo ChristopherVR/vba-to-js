@@ -8,6 +8,7 @@ import { arrayStore, readElement } from './array-store';
 import { copyArray } from './arrays';
 import { readDefaultAsync, readValue, readValues } from './async-values';
 import { setReference } from './object-checks';
+import { Converted } from './byref';
 import { hostArgument, memberArguments, Unread } from './late-args';
 import { dispatchName, find, read } from './lookup';
 import { Collection } from './objects';
@@ -67,8 +68,8 @@ export async function vbCallAsync(
 			return vbIndexAsync(await vbCall(target, name), ...args.map(hostArgument));
 		if (found !== undefined && dispatched(target, 'types', found)) {
 			const method = read(target, found) as (...given: Variant[]) => Variant;
-			const given = await awaitedArguments(target, found, args);
-			return typedResult(target, found, await Reflect.apply(method, target, given));
+			const result = await awaitedCall(target, found, method, args);
+			return typedResult(target, found, result);
 		}
 	}
 	const result = await vbCall(target, name, ...args);
@@ -107,17 +108,21 @@ export function takesNothing(target: object, getter: string): boolean {
 	return typeof method === 'function' && method.length === 0;
 }
 
-/** The arguments of a member, each object that a typed parameter takes the value of read in order. */
-export async function awaitedArguments(
+/** Calls a member, each object that a typed parameter takes the value of read in order. */
+export async function awaitedCall(
 	target: object,
 	key: string,
+	method: Function,
 	args: Variant[],
 	setter = false,
-): Promise<Variant[]> {
-	const out = memberArguments(target, key, args, setter, true);
-	for (const [i, arg] of out.entries())
-		if (arg instanceof Unread) out[i] = arg.convert(await readValue(arg.value));
-	return out;
+): Promise<Variant> {
+	const converted = new Converted();
+	return converted.duringAsync(async () => {
+		const given = memberArguments(target, key, args, converted, setter, true);
+		for (const [i, arg] of given.entries())
+			if (arg instanceof Unread) given[i] = arg.convert(await readValue(arg.value));
+		return (await Reflect.apply(method, target, given)) as Variant;
+	});
 }
 
 /** A value stored by Let: an object is read through its default member once. */

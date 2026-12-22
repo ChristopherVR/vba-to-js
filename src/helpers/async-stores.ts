@@ -11,7 +11,7 @@ import {
 import { arrayStore } from './array-store';
 import {
 	asVariantAsync,
-	awaitedArguments,
+	awaitedCall,
 	dispatched,
 	hasMethod,
 	isTarget,
@@ -35,7 +35,7 @@ async function callSetter(target: object, name: string, args: Variant[]): Promis
 	const key = find(target, [name], 'set') ?? noMember(name);
 	const method = read(target, key);
 	if (typeof method !== 'function') throw new VbaRuntimeError(450);
-	await Reflect.apply(method, target, await awaitedArguments(target, key, args, true));
+	await awaitedCall(target, key, method, args, true);
 }
 
 /** `obj.Name = value` by name, with VBA's error for a member that cannot be assigned. */

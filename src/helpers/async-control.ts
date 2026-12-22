@@ -100,12 +100,19 @@ export async function boundArgsAsync<const T extends readonly string[]>(
 	return out as { [K in keyof T]: Variant };
 }
 
-/** The right side of an assignment, then the receiver and the indices of a store that waits. */
+/** The right side of an assignment, then the indices of a store that waits. */
 export async function vbStorePropertyAsync<T>(
 	value: T,
 	store: (value: T) => unknown,
-): Promise<void> {
-	await store(value);
+): Promise<void>;
+export async function vbStorePropertyAsync<O, T>(
+	object: O,
+	value: T,
+	store: (object: O, value: T) => unknown,
+): Promise<void>;
+export async function vbStorePropertyAsync(...args: unknown[]): Promise<void> {
+	const store = args.pop() as (...given: unknown[]) => unknown;
+	await store(...args);
 }
 
 /** What initializes a new object: `LoadAsync` for a form, else its Class_Initialize. */

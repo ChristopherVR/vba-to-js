@@ -17,7 +17,7 @@ import { copyArray } from './arrays';
 import { outgoing } from './boundary';
 import { objectRef } from './counted';
 import { isForm } from './form-registry';
-import { LOCATION, ref, refTo, type Located, type Ref } from './types';
+import { DECLARED, LOCATION, ref, refTo, type Located, type Ref } from './types';
 import { hostReference } from './lifetime';
 import { find } from './lookup';
 import { VariantMath } from './library-adapter';
@@ -78,6 +78,7 @@ export function asFixedString(value: Variant, width: number): string {
 export function fixedStringRef(place: Ref<string>, width: number): Located<string> {
 	return {
 		[LOCATION]: { ref: place },
+		[DECLARED]: VT.String,
 		get value() {
 			return place.value;
 		},

@@ -22,7 +22,8 @@ import { Collection } from './objects';
 import { NamedArgument, runtimeObject, splitArguments } from './runtime-object';
 import { hostReference } from './lifetime';
 import { session } from './session';
-import { elementRef, ref, refItem, type Ref } from './types';
+import { Converted, refItem } from './byref';
+import { elementRef, ref, type Ref } from './types';
 import { codec, fromValue, fromVariant, toValue, typedResult, type Variant } from './values';
 
 const midSetter =
@@ -193,10 +194,13 @@ export function invokeMember(
 	method: Function,
 	args: Variant[],
 ): Variant {
-	return Reflect.apply(
-		method,
-		target,
-		memberArguments(target, name, args).map((arg) => hostReference(target, arg)),
+	const converted = new Converted();
+	return converted.during(() =>
+		Reflect.apply(
+			method,
+			target,
+			memberArguments(target, name, args, converted).map((arg) => hostReference(target, arg)),
+		),
 	) as Variant;
 }
 

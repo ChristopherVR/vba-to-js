@@ -1,7 +1,19 @@
 // What one activation of a translated procedure holds, and what a module does: the variables that
 // can hold an object, looked at after each statement, and what the statement in progress borrowed.
+import { VbaArray } from 'vba-interpreter/runtime';
+import { arrayStore } from './array-store';
+import { isRecord } from './arrays';
 import { drop, hold, isCell, peek } from './counted';
 import { due } from './references';
+
+const isStorage = (value: unknown): boolean => arrayStore(value) !== undefined || isRecord(value);
+
+/** What tells one array from another: several proxies can stand for it. */
+const storage = (value: unknown): unknown => arrayStore(value) ?? value;
+
+/** The one array a procedure's variable can hold that is not a plain one. */
+const isParamArray = (value: unknown): value is unknown[] =>
+	arrayStore(value) !== undefined && arrayStore(value)?.constructor !== VbaArray;
 
 export type Slots = () => readonly unknown[];
 
@@ -54,12 +66,34 @@ export class ObjectFrame {
 		this.variables.update();
 	}
 
-	/** Holds an argument, and what the callee stores in its place when it is a cell. */
+	/**
+	 * Holds an object made for an argument, and what the callee stores in its place when it is a
+	 * cell. An array in a cell is the cell's alone.
+	 */
 	borrow(value: unknown): void {
 		const first = peek(value);
-		hold(first);
-		this.borrowed.push(first);
-		if (isCell(value)) this.cells.push(value);
+		if (!isCell(value)) return this.keep(value);
+		if (!isStorage(first)) this.keep(first);
+		this.cells.push(value);
+	}
+
+	/** An array or a record that reached a parameter of its own is that parameter's alone. */
+	handOver(to: ObjectFrame): void {
+		if (!this.borrowed.some(isStorage)) return;
+		const given = to.variables.slots().flatMap((v) => (isParamArray(v) ? [...v] : [v]));
+		for (const value of given) {
+			if (!isStorage(value)) continue;
+			const at = this.borrowed.findIndex(
+				(held) => isStorage(held) && storage(held) === storage(value),
+			);
+			if (at >= 0) drop(this.borrowed.splice(at, 1)[0]);
+		}
+	}
+
+	/** Holds an operand until the statement ends. */
+	keep(value: unknown): void {
+		hold(value);
+		this.borrowed.push(value);
 	}
 
 	/** What the callee left in the cells goes in the reverse order, then what it was given. */
