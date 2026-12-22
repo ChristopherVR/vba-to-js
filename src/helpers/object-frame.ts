@@ -53,6 +53,8 @@ export class ObjectFrame {
 	readonly variables: Variables;
 	readonly subjects = new Map<number, unknown>();
 	private borrowed: unknown[] = [];
+	/** What the caller holds of what it was given. */
+	readonly given: unknown[] = [];
 	private cells: unknown[] = [];
 	failure: unknown;
 	failed = false;
@@ -77,15 +79,24 @@ export class ObjectFrame {
 		this.cells.push(value);
 	}
 
-	/** An array or a record that reached a parameter of its own is that parameter's alone. */
+	/** Finds what this frame holds of what it calls `to` with. */
 	handOver(to: ObjectFrame): void {
-		if (!this.borrowed.some(isStorage)) return;
+		if (!this.borrowed.length) return;
 		const given = to.variables.slots().flatMap((v) => (isParamArray(v) ? [...v] : [v]));
 		for (const value of given) {
-			if (!isStorage(value)) continue;
-			const at = this.borrowed.findIndex(
-				(held) => isStorage(held) && storage(held) === storage(value),
-			);
+			if (typeof value !== 'object' || value === null) continue;
+			const at = this.borrowed.findIndex((held) => storage(held) === storage(value));
+			if (at < 0) continue;
+			// An array or a record that reached a parameter of its own is that parameter's alone.
+			if (isStorage(value)) drop(this.borrowed.splice(at, 1)[0]);
+			else to.given.push(this.borrowed[at]);
+		}
+	}
+
+	/** Drops what a call that failed was `given`. */
+	takeBack(given: readonly unknown[]): void {
+		for (const value of given) {
+			const at = this.borrowed.indexOf(value);
 			if (at >= 0) drop(this.borrowed.splice(at, 1)[0]);
 		}
 	}

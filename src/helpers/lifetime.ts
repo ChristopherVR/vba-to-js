@@ -198,9 +198,9 @@ function* leaving(result: unknown): Steps<void> {
 		escapeGiven();
 		for (const module of modules) module.update();
 		if (outermost) escapeResult(result);
-		// What the failed procedure was given goes with it, before a caller's handler runs.
-		if (frame.failed && !aborted) frames.at(-2)?.giveBack();
 		frame.leave();
+		// What the failed procedure was given goes with it, before a caller's handler runs.
+		if (frame.failed && !aborted) frames.at(-2)?.takeBack(frame.given);
 		if (aborted) return;
 		if (frame.failed) {
 			// What the terminated objects held in turn goes with the caller's statement.

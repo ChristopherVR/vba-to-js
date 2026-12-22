@@ -1085,3 +1085,87 @@ Type mismatch
 a number for Object:
 Type mismatch
 
+=== Class_Terminate: a call that fails among the arguments of another
+--- M standard
+Dim G As C
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Function Boom(ByVal x) As C
+Dim q: q = Array(Mk("local")): Set Boom = Mk("result"): Err.Raise 5
+End Function
+Function Deep(ByVal x) As C
+Dim q As C: Set q = Mk("outer"): Set Deep = Two(Mk("first"), Boom(x))
+End Function
+Function Two(ByVal x, ByVal y) As C
+Set Two = x
+End Function
+Sub Take(ByVal x, ByVal y)
+Debug.Print "never"
+End Sub
+Sub Pack(ParamArray p())
+Debug.Print "never"
+End Sub
+Sub Main()
+On Error Resume Next
+Take Mk("a"), Boom(Mk("b")): Debug.Print Err.Number: Err.Clear
+Take Mk("a"), Deep(Mk("b")): Debug.Print Err.Number: Err.Clear
+Pack Array(Mk("a"), Mk("b")), Mk("c"), Boom(1): Debug.Print Err.Number: Err.Clear
+Mk("receiver").Take Boom(Mk("b")), 1: Debug.Print Err.Number: Err.Clear
+Set G = Mk("kept"): Set G = Two(G, Boom(Mk("b"))): Debug.Print Err.Number; G.N: Err.Clear
+Handled
+Debug.Print Err.Number
+End Sub
+Sub Handled()
+Dim q: q = Array(Mk("q"))
+On Error GoTo Failed
+Take Mk("a"), Deep(Mk("b"))
+Exit Sub
+Failed:
+Debug.Print "handler"; Err.Number
+End Sub
+--- C class
+Public N
+Public Sub Take(ByVal x, ByVal y)
+Debug.Print "never"
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye "; N
+End Sub
+--- prints
+bye local
+bye result
+bye b
+bye a
+ 5 
+bye local
+bye result
+bye first
+bye outer
+bye b
+bye a
+ 5 
+bye local
+bye result
+bye a
+bye b
+bye c
+ 5 
+bye local
+bye result
+bye b
+bye receiver
+ 5 
+bye local
+bye result
+bye b
+ 5 kept
+bye local
+bye result
+bye first
+bye outer
+bye b
+bye a
+handler 5 
+bye q
+ 0 
