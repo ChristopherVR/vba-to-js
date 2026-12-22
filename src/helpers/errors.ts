@@ -13,6 +13,21 @@ export const ErrorText = (n?: Variant): string =>
 /** `Error$(n)`. */
 export const Error$ = ErrorText;
 
+/** What each JavaScript engine says when a member of null or undefined is used. */
+const NO_OBJECT =
+	/^Cannot (?:read|set) propert(?:y|ies) .*?of (null|undefined)|^(null|undefined) is not an object|(?:^can't access property .*|^\S+) is (null|undefined)$/;
+
+/**
+ * An error as a handler sees it. Generated code reads fields without a check, so a member of a
+ * variable that is Nothing fails as a TypeError: error 91, or 424 where a Variant is Empty.
+ */
+export function trappedError(e: unknown): unknown {
+	if (!(e instanceof TypeError)) return e;
+	const found = NO_OBJECT.exec(e.message);
+	if (!found) return e;
+	return new VbaRuntimeError((found[1] ?? found[2] ?? found[3]) === 'null' ? 91 : 424);
+}
+
 /** State private to a single translated procedure invocation. Err itself is shared. */
 export class ErrorFrame {
 	private target = '';
@@ -45,7 +60,7 @@ export class ErrorFrame {
 	trap(error: unknown): string {
 		if (!this.target || this.active) throw error;
 		const s = session();
-		s.err.capture(error);
+		s.err.capture(trappedError(error));
 		trapObjects();
 		if (++this.transfers > s.limits.maxIterations)
 			throw new VbaAbort('limit', 'VBA error handler iteration limit exceeded');

@@ -247,6 +247,33 @@ End Sub
 		expect(await runVba(reversed, 'Main')).toEqual({ lines: printed, error: null });
 	});
 
+	it('leaves what a ByRef cell of JavaScript holds to JavaScript', async () => {
+		const source = `Public Sub Main(ByRef made As Trace, ByRef old As Trace)
+    Set made = New Trace
+    made.Tag = "made"
+    Set old = New Trace
+    old.Tag = "first"
+    Set old = Nothing
+    Debug.Print "end"
+End Sub
+`;
+		const klass = `Public Tag As String
+Private Sub Class_Terminate()
+    Debug.Print "release " & Tag
+End Sub
+`;
+		const cells = [{ value: null as { Tag: string } | null }, { value: null }] as const;
+		const modules = [
+			{ name: 'M', kind: 'standard' as const, source },
+			{ name: 'Trace', kind: 'class' as const, source: klass },
+		];
+		const { printed, error } = await translateAndRun(modules, 'M', 'Main', {}, {}, cells);
+		expect(error).toBeNull();
+		expect(printed).toEqual(['end']);
+		expect(cells[0].value?.Tag).toBe('made');
+		expect(cells[1].value).toBeNull();
+	});
+
 	it('leaves projects without a Class_Terminate as they were', () => {
 		const modules = [
 			{

@@ -36,6 +36,26 @@ function failsOnly(handler: B.CatchClause | null | undefined, ctx: ModuleContext
 const isNode = (value: unknown): value is B.Node =>
 	typeof value === 'object' && value !== null && 'type' in value;
 
+/** `tested(x)`, which only says where a header ends, is `x`. */
+function dropTests(node: B.Node, ctx: ModuleContext): void {
+	const plain = (value: unknown): unknown => {
+		let e = value;
+		while (
+			isNode(e) &&
+			e.type === 'CallExpression' &&
+			e.callee.type === 'Identifier' &&
+			e.arguments.length === 1 &&
+			ctx.helpers.get(e.callee.name) === 'tested'
+		)
+			e = e.arguments[0];
+		return e;
+	};
+	for (const [key, value] of Object.entries(node)) {
+		if (Array.isArray(value)) value.forEach((item, i) => (value[i] = plain(item)));
+		else if (isNode(value)) Reflect.set(node, key, plain(value));
+	}
+}
+
 /** Takes the boundaries out of a block, its GoSub targets and its generated callbacks. */
 function dropBoundaries(root: B.Node, ctx: ModuleContext): void {
 	const functions: B.Node[] = [root];
@@ -49,6 +69,7 @@ function dropBoundaries(root: B.Node, ctx: ModuleContext): void {
 						: [];
 			for (let i = list.length - 1; i >= 0; i--)
 				if (BOUNDARIES.has(helperCall(list[i], ctx) ?? '')) list.splice(i, 1);
+			dropTests(node, ctx);
 			for (const child of Object.values(node).flat())
 				if (isNode(child) && isFunction(child)) functions.push(child);
 		});

@@ -165,7 +165,7 @@ export class MachineWriter {
 			const c = d?.init?.type === 'CallExpression' && d.init.callee;
 			if (this.explicit && d?.id.type === 'Identifier') {
 				if (d.id.name === this.names.state) return this.skip(s);
-				if (!d.init && this.subjects.has(d.id.name)) return this.skip(s);
+				if (this.isUnset(d.init) && this.subjects.has(d.id.name)) return this.skip(s);
 				if (
 					c &&
 					c.type === 'MemberExpression' &&
@@ -291,6 +291,13 @@ export class MachineWriter {
 			'This state is not a VBA label (a name of letters, digits and _, or a line number): name the state like a VBA label',
 		);
 		return null;
+	}
+
+	/** How a With subject is declared: `Nothing`, or no value (a record). */
+	private isUnset(init: B.Expression | null | undefined): boolean {
+		return (
+			!init || (init.type === 'Identifier' && this.st.ctx.helpers.get(init.name) === 'Nothing')
+		);
 	}
 
 	private skip(s: B.Statement): number {

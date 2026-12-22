@@ -20,7 +20,7 @@ import {
 import type { ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
 import type { AccessorForm } from './members';
-import { exactType, exportedVariant, losesDigits } from './numeric-variant';
+import { exactShape, exactType, exportedVariant, losesDigits } from './numeric-variant';
 
 /** Collects the exact members of one module, and writes the class that holds them. */
 export class ExactSurface {
@@ -55,24 +55,39 @@ export class ExactSurface {
 				value: call(this.x.helper('exactVariant'), [value]),
 				type: this.ctx.imports.type('Variant'),
 			};
+		const shape = exactShape(t);
+		if (shape)
+			return {
+				value: call(this.x.helper('exactRecord'), [value, shape]),
+				type: this.ctx.imports.type('Variant'),
+			};
 		return { value, type: this.ctx.types.ts(t) };
+	}
+
+	/** The type of an array's elements, when they are large numbers. */
+	private elements(t: StaticType) {
+		return t.kind === 'array' ? exactType(t.element) : undefined;
 	}
 
 	/** The type JavaScript may give for a parameter or a store. */
 	private input(t: StaticType): string {
-		return exactType(t) ? this.ctx.imports.type('ExactInput') : this.ctx.types.ts(t);
+		if (exactType(t)) return this.ctx.imports.type('ExactInput');
+		if (t.kind !== 'array' || !this.elements(t)) return this.ctx.types.ts(t);
+		return this.ctx.imports.type('ExactInput') + '[]'.repeat(Math.max(1, t.rank ?? 1));
 	}
 
 	private received(value: Expr, t: StaticType): Expr {
 		const type = exactType(t);
-		return type ? call(this.x.helper('fromExact'), [value, str(type)]) : value;
+		if (type) return call(this.x.helper('fromExact'), [value, str(type)]);
+		const element = this.elements(t);
+		return element ? call(this.x.helper('exactArray'), [value, str(element)]) : value;
 	}
 
 	/** The Public variables and constants of the module. */
 	private values(): void {
 		const { variables, consts } = this.ctx.module;
 		const add = (name: string, t: StaticType, writable: boolean): void => {
-			if (!losesDigits(t)) return;
+			if (!losesDigits(t) && !exactShape(t)) return;
 			const read = this.out(this.place(name), t);
 			this.members.push({
 				kind: 'get',
@@ -81,7 +96,7 @@ export class ExactSurface {
 				returnType: read.type,
 				body: [{ kind: 'return', value: read.value }],
 			});
-			if (!writable || t.kind === 'array') return;
+			if (!writable || !losesDigits(t) || t.kind === 'array') return;
 			this.members.push({
 				kind: 'set',
 				name,
@@ -104,7 +119,10 @@ export class ExactSurface {
 			!this.form ||
 			!bp.isPublic ||
 			bp.declaration.scope === 'Friend' ||
-			![...bp.params.map((p) => p.type), ...(result ? [result] : [])].some(losesDigits)
+			!(
+				[...bp.params.map((p) => p.type), ...(result ? [result] : [])].some(losesDigits) ||
+				(result && exactShape(result))
+			)
 		)
 			return;
 		if (form.style === 'accessor') return this.accessor(bp, form.name, result);
@@ -157,7 +175,8 @@ export class ExactSurface {
 			const cell = exactType(p.type) ? this.ctx.imports.type('Variant') : this.input(p.type);
 			return { name: written.name, type: `${this.ctx.imports.type('Ref')}<${cell}>`, optional };
 		}
-		const type = exactType(p.type) ? this.input(p.type) : (written.type ?? 'any');
+		const known = exactType(p.type) ?? this.elements(p.type);
+		const type = known ? this.input(p.type) : (written.type ?? 'any');
 		return { name: written.name, type, optional };
 	}
 
@@ -165,7 +184,9 @@ export class ExactSurface {
 		if (p.paramArray) return { kind: 'spread', operand: id(name) };
 		if (!this.isRef(p) || !losesDigits(p.type)) return this.received(id(name), p.type);
 		const type = exactType(p.type);
-		return call(this.x.helper('exactCell'), [id(name), ...(type ? [str(type)] : [])]);
+		const element = this.elements(p.type);
+		const how = type ? [str(type)] : element ? [str(element), lit('true')] : [];
+		return call(this.x.helper('exactCell'), [id(name), ...how]);
 	}
 
 	/** The members written: a class of them, and what reaches it. */

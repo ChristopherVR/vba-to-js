@@ -248,4 +248,92 @@ End Function`;
 		);
 		expect(run.diagnostics).toEqual([]);
 	});
+
+	it.each(['bigint', 'string'] as const)(
+		'gives records and arrays every digit (%s)',
+		async (form) => {
+			const source = `Public Type Line
+    Amount As Currency
+    Name As String
+End Type
+Public Type Bill
+    Id As LongLong
+    Note As Variant
+    First As Line
+    Lines(1 To 2) As Line
+    Parts(1 To 2) As LongLong
+End Type
+Public Last As Bill
+Public Function Make() As Bill
+    Make.Id = 9007199254740993^
+    Make.Note = CDec("0.1")
+    Make.First.Amount = 2.5
+    Make.First.Name = "n"
+    Make.Lines(2).Amount = CCur("900000000000000.0001")
+    Make.Parts(1) = 7
+    Last = Make
+End Function
+Public Function Ends(items() As Currency) As Currency
+    Ends = items(LBound(items)) + items(UBound(items))
+    items(0) = CCur("900000000000000.0001")
+End Function
+Public Function At(grid() As LongLong) As LongLong
+    At = grid(1, 0)
+End Function`;
+			const { exported } = await load([{ name: 'M', kind: 'standard', source }], form);
+			const { exact } = exported.M;
+			const whole = (n: bigint) => (form === 'bigint' ? n : String(n));
+			const line = (Amount: string, Name = '') => ({ Amount, Name });
+			const bill = {
+				Id: whole(9007199254740993n),
+				Note: '0.1',
+				First: line('2.5', 'n'),
+				Lines: [line('0'), line('900000000000000.0001')],
+				Parts: [whole(7n), whole(0n)],
+			};
+			expect(exact.Make()).toEqual(bill);
+			expect(exact.Last).toEqual(bill);
+			const items = [1n, '2.5', '900000000000000.0001'];
+			expect(exact.Ends(items)).toBe('900000000000001.0001');
+			expect(items).toEqual(['900000000000000.0001', '2.5', '900000000000000.0001']);
+			expect(exact.At([[1n], ['9007199254740993']])).toBe(whole(9007199254740993n));
+			expect(() => exact.Ends(['x'])).toThrow(expect.objectContaining({ number: 13 }));
+		},
+	);
+
+	it('leaves the library objects of the project and CallByName their VBA types', async () => {
+		const main = `Public Function Main() As String
+    Dim c As Object, o As Object, n As LongLong, u As Currency
+    n = 9007199254740993^
+    u = CCur("900000000000000.0001")
+    Set c = New Collection
+    c.Add u
+    c.Add Item:=n
+    Set o = New Account
+    CallByName o, "Balance", vbLet, u
+    Main = TypeName(c(1)) & TypeName(c(2)) & CStr(o.Balance) & CStr(CallByName(o, "Add", vbMethod, CCur("0.0001")))
+End Function`;
+		const modules = [{ name: 'M', kind: 'standard' as const, source: main }, ledger[1]!];
+		const want = 'CurrencyLongLong900000000000000.0001900000000000000.0002';
+		for (const form of [undefined, 'bigint', 'string'] as const)
+			expect((await load(modules, form)).exported.M.Main()).toBe(want);
+	});
+
+	it('passes every digit through CallByName to a Variant parameter', async () => {
+		const main = `Public Function Main() As String
+    Dim o As Object, v As Variant
+    Set o = New Box
+    v = CallByName(o, "Same", vbMethod, 9007199254740993^)
+    Main = TypeName(v) & CStr(v)
+End Function`;
+		const box = `Public Function Same(ByVal v As Variant) As Variant
+    Same = v
+End Function`;
+		const modules = [
+			{ name: 'M', kind: 'standard' as const, source: main },
+			{ name: 'Box', kind: 'class' as const, source: box },
+		];
+		for (const form of ['bigint', 'string'] as const)
+			expect((await load(modules, form)).exported.M.Main()).toBe('LongLong9007199254740993');
+	});
 });

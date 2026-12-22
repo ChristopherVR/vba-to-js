@@ -225,6 +225,7 @@ export const RT_MEMBER_LIST = [
 	'esc',
 	'gc',
 	'gcErr',
+	'hdr',
 	'pinE',
 	'pinT',
 	'pinV',

@@ -41,8 +41,12 @@ export function hostArgument(arg: Variant): Variant {
 }
 
 /** A value for a late-bound member of an object known only now. */
-export const lateValue = (target: object, value: Variant): Variant =>
-	boundary.exact && value !== undefined ? outgoing(target, toValue(value), value) : value;
+export function lateValue(target: object, value: Variant): Variant {
+	if (!boundary.exact || value === undefined) return value;
+	if (value instanceof NamedArgument)
+		return new NamedArgument(value.name, lateValue(target, value.value));
+	return outgoing(target, toValue(value), value);
+}
 
 /** A dispatch signature spells optional parameters as name? and a ParamArray as name*. */
 function place(args: Variant[], params: string[]): Variant[] {

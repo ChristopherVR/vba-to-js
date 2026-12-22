@@ -276,3 +276,28 @@ describe('array elements passed ByRef', () => {
 		expect(await printed(src)).toEqual(['in call 10 ', 'after 10  1 ']);
 	});
 });
+
+describe('temporaries of a test', () => {
+	it('unlock their array before the body runs', async () => {
+		const src = lines(
+			'Function F(x As Long) As Boolean',
+			'x = x + 1',
+			'F = x < 3',
+			'End Function',
+			'Sub Main()',
+			'Dim a() As Long',
+			'ReDim a(1 To 2)',
+			'Do While F(a(1))',
+			'ReDim Preserve a(1 To 3)',
+			'Debug.Print a(1)',
+			'Loop',
+			'If F(a(2)) Then ReDim Preserve a(1 To 4)',
+			'Select Case F(a(3))',
+			'Case True: ReDim a(1 To 5)',
+			'End Select',
+			'Debug.Print UBound(a)',
+			'End Sub',
+		);
+		expect(await printed(src)).toEqual([' 1 ', ' 2 ', ' 5 ']);
+	});
+});

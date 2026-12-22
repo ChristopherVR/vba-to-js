@@ -18,7 +18,7 @@ import { binary, call, exprStmt, id, lit, str, type Expr, type IfStmt, type Stmt
 import { VARIANT } from 'vba-interpreter/semantic';
 import type { BodyTranslator } from './body';
 import { at, type LoopFrame } from './context';
-import { holdsObject } from './lifetime';
+import { dropsObjects, endTest, holdsObject } from './lifetime';
 import { variantExpr, wideNumber } from './numeric-variant';
 import { Selection } from './select';
 
@@ -51,7 +51,7 @@ export class ControlTranslator {
 						: undefined;
 			return {
 				kind: 'if',
-				test: this.body.proc.jumps.condition(this.x.cond(branch.condition)),
+				test: this.body.proc.jumps.condition(this.test(branch.condition)),
 				then,
 				else: rest,
 				at: at(branch.span),
@@ -59,6 +59,11 @@ export class ControlTranslator {
 			};
 		};
 		return [build(0)];
+	}
+
+	/** A condition, after which what it dropped terminates. */
+	test(e: Expression): Expr {
+		return endTest(this.x, this.x.cond(e), e);
 	}
 
 	selectCase(s: SelectCaseStatement): Stmt[] {
@@ -164,6 +169,8 @@ export class ControlTranslator {
 				]),
 			};
 		}
+		if (pre.length === 0) start = endTest(this.x, start, s.start);
+		else if (dropsObjects(this.x, s.start, s.end, s.step)) pre.push(...this.body.endObjects());
 		const loop = this.loop('For', () => ({
 			kind: 'for',
 			init: { kind: 'assign', op: '=', target: counter, value: start },
@@ -235,7 +242,7 @@ export class ControlTranslator {
 		const c = s.condition;
 		const test = (): Expr => {
 			if (!c) return lit('true');
-			const t = this.x.cond(c.expression);
+			const t = this.test(c.expression);
 			const test: Expr = c.mode === 'While' ? t : { kind: 'unary', op: '!', operand: t };
 			return c.position === 'post' ? test : this.body.proc.jumps.condition(test);
 		};
@@ -249,7 +256,7 @@ export class ControlTranslator {
 	whileLoop(s: WhileStatement): Stmt[] {
 		return this.loop('While', () => ({
 			kind: 'while',
-			test: this.body.proc.jumps.condition(this.x.cond(s.condition)),
+			test: this.body.proc.jumps.condition(this.test(s.condition)),
 			body: this.body.list(s.body, s.span.end.offset, s.span.start.line),
 			at: at(s.span),
 		}));
@@ -291,7 +298,13 @@ export class ControlTranslator {
 		if (!this.body.proc.objectSlots || !holdsObject(this.x.typeOf(s.object))) return body;
 		const slot = lit(String(s.span.start.offset));
 		const hold = this.x.helper('withSubject');
-		return [exprStmt(call(hold, [slot, subject])), ...body, exprStmt(call(hold, [slot]))];
+		const entered = dropsObjects(this.x, s.object) ? this.body.endObjects() : [];
+		return [
+			exprStmt(call(hold, [slot, subject])),
+			...entered,
+			...body,
+			exprStmt(call(hold, [slot])),
+		];
 	}
 
 	/** `Exit For`, `Exit Do`, `Exit Sub`, `Exit Function`, `Exit Property`. */

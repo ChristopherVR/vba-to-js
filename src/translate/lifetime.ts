@@ -28,6 +28,11 @@ export function countingProcedures(bound: BoundProgram): ReadonlySet<BoundProced
 	const out = new Set<BoundProcedure>();
 	const procs = [...bound.procedures()];
 	for (const p of procs) if (touchesObjects(bound, p)) out.add(p);
+	// A failed Class_Initialize leaves the new object to its Class_Terminate.
+	for (const m of bound.modules) {
+		if (!m.perInstance || !m.groups.has('class_terminate')) continue;
+		for (const p of m.procedures) if (p.name.toLowerCase() === 'class_initialize') out.add(p);
+	}
 	for (let changed = true; changed;) {
 		changed = false;
 		for (const p of procs) {
@@ -93,6 +98,36 @@ export function objectSlots(proc: ProcedureContext, complete = false): Expr[] | 
 	return slots;
 }
 
+/** Whether evaluating `e` can make an object or run a procedure, and so drop an object. */
+function callsOut(bound: BoundProgram, e: Expression): boolean {
+	let found = false;
+	const visit = (n: Expression): void => {
+		if (found) return;
+		const call = n.kind === 'CallOrIndex' ? bound.invocation(n)?.kind : undefined;
+		const b = n.kind === 'Name' || n.kind === 'MemberAccess' ? bound.binding(n)?.kind : undefined;
+		if (n.kind === 'New' || n.kind === 'DictionaryAccess') found = true;
+		else if (n.kind === 'CallOrIndex') found = call !== 'index' && call !== 'library';
+		else found = b === 'procedure' || b === 'member' || b === 'dynamic';
+		if (!found) forEachChild(n, visit as never);
+	};
+	visit(e);
+	return found;
+}
+
+/** Whether a statement's header must end with what evaluating `parts` drops. */
+export const dropsObjects = (
+	x: ExpressionTranslator,
+	...parts: readonly (Expression | null)[]
+): boolean =>
+	x.proc?.objectSlots !== undefined && parts.some((e) => e !== null && callsOut(x.ctx.bound, e));
+
+/** `value`, evaluated in a statement's header: what that drops terminates before the body. */
+export const endTest = (
+	x: ExpressionTranslator,
+	value: Expr,
+	...parts: readonly (Expression | null)[]
+): Expr => (dropsObjects(x, ...parts) ? call(x.helper('tested'), [value]) : value);
+
 /** Wraps a procedure's statements: what it holds on entry, and what leaving or failing drops. */
 export function countObjects(
 	x: ExpressionTranslator,
@@ -102,14 +137,16 @@ export function countObjects(
 ): Stmt[] {
 	const error = proc.fresh('e');
 	const read: Expr = { kind: 'arrow', params: [], body: { kind: 'array', items: slots } };
-	const me = proc.ctx.isClass;
+	const none = id('undefined');
+	const { params, isPublic } = proc.procedure;
+	const cells = params.filter(
+		(p) => isPublic && proc.ctx.facts.refParams.has(p) && holdsObject(p.type),
+	);
+	const begin = [slots.length ? read : none, proc.ctx.isClass ? id('this') : none];
+	if (cells.length) begin.push({ kind: 'array', items: cells.map((p) => id(proc.localName(p))) });
+	while (begin.at(-1) === none) begin.pop();
 	return [
-		exprStmt(
-			call(
-				x.helper('beginObjects'),
-				me ? [slots.length ? read : id('undefined'), id('this')] : slots.length ? [read] : [],
-			),
-		),
+		exprStmt(call(x.helper('beginObjects'), begin)),
 		{
 			kind: 'try',
 			block,

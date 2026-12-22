@@ -6,6 +6,7 @@ import { binary, call, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
 import { endsAbruptly } from './jumps';
+import { endTest } from './lifetime';
 import { comparesAtSinglePrecision } from './operators';
 import type { TExpr } from './expressions';
 import { isNumber } from './types';
@@ -19,7 +20,8 @@ export class Selection {
 	}
 
 	translate(s: SelectCaseStatement): Stmt[] {
-		const subject = this.x.value(s.subject);
+		const plain = this.x.value(s.subject);
+		const subject = { ...plain, expr: endTest(this.x, plain.expr, s.subject) };
 		if (this.switchable(s, subject)) return this.asSwitch(s, subject);
 		const pre: Stmt[] = [];
 		let value = subject;
@@ -62,6 +64,11 @@ export class Selection {
 
 	/** One test of a Case clause, as a condition. */
 	test(subject: TExpr, t: CaseTest): Expr {
+		const parts = t.kind === 'CaseRange' ? [t.from, t.to] : [t.value];
+		return endTest(this.x, this.matches(subject, t), ...parts);
+	}
+
+	private matches(subject: TExpr, t: CaseTest): Expr {
 		const ops = this.x.ops;
 		switch (t.kind) {
 			case 'CaseValue':

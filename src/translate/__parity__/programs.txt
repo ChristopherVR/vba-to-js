@@ -2570,16 +2570,16 @@ End Sub
 pq
 bye p
 bye q
-yes
 bye cond
+yes
 next
 bye loop
 body 1 
 bye loop
 body 2 
 bye loop
-case
 bye sel
+case
 end
 === Class_Terminate: new without a store
 --- M standard
@@ -4258,8 +4258,8 @@ Private Sub Class_Terminate()
 Debug.Print "bye " & Tag
 End Sub
 --- prints
-else
 bye t
+else
 CFalse
 bye tn
 bye is
@@ -4505,8 +4505,8 @@ End Sub
 --- prints
 put p
 bye p
-bye 
 put q
+bye 
 bye q
 put r
 bye r
@@ -4876,9 +4876,9 @@ named
 True
 na
 nb
-bye nb
 named
 bye na
+bye nb
 end
 === Class_Terminate: omitted ByRef object
 --- M standard
@@ -4993,3 +4993,1357 @@ a
 b
 a cleared
 v cleared
+=== members of Nothing
+--- M standard
+Private g As C
+Sub Main()
+On Error Resume Next
+Dim a As C, b(1) As C
+Debug.Print a.Tag
+Debug.Print Err.Number
+a.Tag = 1
+Debug.Print Err.Number: Err.Clear
+b(1).Go
+Debug.Print Err.Number: Err.Clear
+g.Go
+Debug.Print Err.Number: Err.Clear
+Debug.Print g.Inner.Tag
+Debug.Print Err.Number: Err.Clear
+Set g = New C
+g.Inner.Go
+Debug.Print Err.Number: Err.Clear
+g.Inner.Tag = 3
+Debug.Print Err.Number: Err.Clear
+With a
+Debug.Print Err.Number: Err.Clear
+.Go
+Debug.Print Err.Number: Err.Clear
+End With
+Dim c As Collection
+c.Add 1
+Debug.Print Err.Number: Err.Clear
+Debug.Print c.Count
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- C class
+Public Tag
+Public Inner As C
+Sub Go()
+End Sub
+--- prints
+ 91 
+ 91 
+ 91 
+ 91 
+ 91 
+ 91 
+ 91 
+ 0 
+ 91 
+ 91 
+ 91 
+=== Class_Terminate: temporaries of tests and headers
+--- M standard
+Option Explicit
+Function Mk(ByVal t As String) As C
+Set Mk = New C
+Mk.Tag = t
+End Function
+Function Nm(ByVal v As Variant) As String
+Nm = v.Tag
+End Function
+Function Coll() As Collection
+Set Coll = New Collection
+Coll.Add Mk("x1")
+Coll.Add Mk("x2")
+End Function
+Sub P(s)
+Debug.Print s
+End Sub
+Sub Main()
+Dim i As Long, it As C
+Debug.Print "-if": If Nm(Mk("1")) = "1" Then
+P "body"
+End If
+Debug.Print "-if mk": If Mk("1").Tag = "1" Then
+P "body"
+End If
+Debug.Print "-elseif"
+If Mk("1").Tag = "2" Then
+P "no"
+ElseIf Nm(Mk("2")) = "2" Then
+P "body"
+End If
+Debug.Print "-else"
+If Mk("1").Tag = "2" Then
+P "no"
+Else
+P "body"
+End If
+Debug.Print "-none"
+If Mk("1").Tag = "2" Then
+P "no"
+End If
+Debug.Print "-inline": If Nm(Mk("3")) = "3" Then P "body": P "b2"
+Debug.Print "-empty"
+If Nm(Mk("3")) = "3" Then
+End If
+Debug.Print "-select"
+Select Case Mk("4").Tag
+Case Nm(Mk("5")), "x"
+P "no"
+Case Nm(Mk("4"))
+P "body"
+End Select
+Debug.Print "-select empty"
+Select Case Nm(Mk("4"))
+Case Else
+End Select
+Debug.Print "-while"
+Do While Nm(Mk("w" & i)) < "w2"
+P "body"
+i = i + 1
+Loop
+Debug.Print "-until"
+i = 0
+Do
+P "body"
+i = i + 1
+Loop Until Nm(Mk("w" & i)) = "w2"
+i = 0
+Debug.Print "-while wend"
+While Nm(Mk("w" & i)) < "w1"
+P "body"
+i = i + 1
+Wend
+Debug.Print "-for"
+For i = Len(Nm(Mk("f"))) To Len(Nm(Mk("t2"))) Step Len(Nm(Mk("s")))
+P "body"
+Next
+Debug.Print "-with"
+With Mk("w").Self(Mk("sarg"))
+P .Tag
+End With
+Debug.Print "-end"
+End Sub
+--- C class
+Public Tag As String
+Public Function Self(ByVal x As C) As C
+Set Self = Me
+End Function
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+-if
+bye 1
+body
+-if mk
+bye 1
+body
+-elseif
+bye 1
+bye 2
+body
+-else
+bye 1
+body
+-none
+bye 1
+-inline
+bye 3
+body
+b2
+-empty
+bye 3
+-select
+bye 4
+bye 5
+bye 4
+body
+-select empty
+bye 4
+-while
+bye w0
+body
+bye w1
+body
+bye w2
+-until
+body
+bye w1
+body
+bye w2
+-while wend
+bye w0
+body
+bye w1
+-for
+bye f
+bye t2
+bye s
+body
+body
+-with
+bye sarg
+w
+bye w
+-end
+=== Class_Terminate: temporaries of tests under Resume Next
+--- M standard
+Option Explicit
+Function Mk(ByVal t As String) As C
+Set Mk = New C
+Mk.Tag = t
+End Function
+Function Nm(ByVal v As Variant) As String
+Nm = v.Tag
+End Function
+Function Coll() As Collection
+Set Coll = New Collection
+Coll.Add Mk("x1")
+Coll.Add Mk("x2")
+End Function
+Sub P(s)
+Debug.Print s
+End Sub
+Sub Main()
+Dim i As Long, it As C
+On Error Resume Next
+Debug.Print "-if": If Nm(Mk("1")) = "1" Then
+P "body"
+End If
+Debug.Print "-if mk": If Mk("1").Tag = "1" Then
+P "body"
+End If
+Debug.Print "-elseif"
+If Mk("1").Tag = "2" Then
+P "no"
+ElseIf Nm(Mk("2")) = "2" Then
+P "body"
+End If
+Debug.Print "-else"
+If Mk("1").Tag = "2" Then
+P "no"
+Else
+P "body"
+End If
+Debug.Print "-none"
+If Mk("1").Tag = "2" Then
+P "no"
+End If
+Debug.Print "-inline": If Nm(Mk("3")) = "3" Then P "body": P "b2"
+Debug.Print "-empty"
+If Nm(Mk("3")) = "3" Then
+End If
+Debug.Print "-select"
+Select Case Mk("4").Tag
+Case Nm(Mk("5")), "x"
+P "no"
+Case Nm(Mk("4"))
+P "body"
+End Select
+Debug.Print "-select empty"
+Select Case Nm(Mk("4"))
+Case Else
+End Select
+Debug.Print "-while"
+Do While Nm(Mk("w" & i)) < "w2"
+P "body"
+i = i + 1
+Loop
+Debug.Print "-until"
+i = 0
+Do
+P "body"
+i = i + 1
+Loop Until Nm(Mk("w" & i)) = "w2"
+i = 0
+Debug.Print "-while wend"
+While Nm(Mk("w" & i)) < "w1"
+P "body"
+i = i + 1
+Wend
+Debug.Print "-for"
+For i = Len(Nm(Mk("f"))) To Len(Nm(Mk("t2"))) Step Len(Nm(Mk("s")))
+P "body"
+Next
+Debug.Print "-with"
+With Mk("w").Self(Mk("sarg"))
+P .Tag
+End With
+Debug.Print "-end"
+End Sub
+--- C class
+Public Tag As String
+Public Function Self(ByVal x As C) As C
+Set Self = Me
+End Function
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+-if
+bye 1
+body
+-if mk
+bye 1
+body
+-elseif
+bye 1
+bye 2
+body
+-else
+bye 1
+body
+-none
+bye 1
+-inline
+bye 3
+body
+b2
+-empty
+bye 3
+-select
+bye 4
+bye 5
+bye 4
+body
+-select empty
+bye 4
+-while
+bye w0
+body
+bye w1
+body
+bye w2
+-until
+body
+bye w1
+body
+bye w2
+-while wend
+bye w0
+body
+bye w1
+-for
+bye f
+bye t2
+bye s
+body
+body
+-with
+bye sarg
+w
+bye w
+-end
+=== Class_Terminate: temporaries of tests under a handler
+--- M standard
+Option Explicit
+Function Mk(ByVal t As String) As C
+Set Mk = New C
+Mk.Tag = t
+End Function
+Function Nm(ByVal v As Variant) As String
+Nm = v.Tag
+End Function
+Function Coll() As Collection
+Set Coll = New Collection
+Coll.Add Mk("x1")
+Coll.Add Mk("x2")
+End Function
+Sub P(s)
+Debug.Print s
+End Sub
+Sub Main()
+Dim i As Long, it As C
+On Error GoTo h
+Debug.Print "-if": If Nm(Mk("1")) = "1" Then
+P "body"
+End If
+Debug.Print "-if mk": If Mk("1").Tag = "1" Then
+P "body"
+End If
+Debug.Print "-elseif"
+If Mk("1").Tag = "2" Then
+P "no"
+ElseIf Nm(Mk("2")) = "2" Then
+P "body"
+End If
+Debug.Print "-else"
+If Mk("1").Tag = "2" Then
+P "no"
+Else
+P "body"
+End If
+Debug.Print "-none"
+If Mk("1").Tag = "2" Then
+P "no"
+End If
+Debug.Print "-inline": If Nm(Mk("3")) = "3" Then P "body": P "b2"
+Debug.Print "-empty"
+If Nm(Mk("3")) = "3" Then
+End If
+Debug.Print "-select"
+Select Case Mk("4").Tag
+Case Nm(Mk("5")), "x"
+P "no"
+Case Nm(Mk("4"))
+P "body"
+End Select
+Debug.Print "-select empty"
+Select Case Nm(Mk("4"))
+Case Else
+End Select
+Debug.Print "-while"
+Do While Nm(Mk("w" & i)) < "w2"
+P "body"
+i = i + 1
+Loop
+Debug.Print "-until"
+i = 0
+Do
+P "body"
+i = i + 1
+Loop Until Nm(Mk("w" & i)) = "w2"
+i = 0
+Debug.Print "-while wend"
+While Nm(Mk("w" & i)) < "w1"
+P "body"
+i = i + 1
+Wend
+Debug.Print "-for"
+For i = Len(Nm(Mk("f"))) To Len(Nm(Mk("t2"))) Step Len(Nm(Mk("s")))
+P "body"
+Next
+Debug.Print "-with"
+With Mk("w").Self(Mk("sarg"))
+P .Tag
+End With
+Debug.Print "-end"
+Exit Sub
+h:
+Resume Next
+End Sub
+--- C class
+Public Tag As String
+Public Function Self(ByVal x As C) As C
+Set Self = Me
+End Function
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+-if
+bye 1
+body
+-if mk
+bye 1
+body
+-elseif
+bye 1
+bye 2
+body
+-else
+bye 1
+body
+-none
+bye 1
+-inline
+bye 3
+body
+b2
+-empty
+bye 3
+-select
+bye 4
+bye 5
+bye 4
+body
+-select empty
+bye 4
+-while
+bye w0
+body
+bye w1
+body
+bye w2
+-until
+body
+bye w1
+body
+bye w2
+-while wend
+bye w0
+body
+bye w1
+-for
+bye f
+bye t2
+bye s
+body
+body
+-with
+bye sarg
+w
+bye w
+-end
+=== With: a subject that failed or was jumped over
+--- M standard
+Option Explicit
+Type R
+A As Long
+End Type
+Function Rr() As R
+Err.Raise 7
+End Function
+Sub Main()
+On Error Resume Next
+Dim o As Object, v As Variant, g As C
+With g.MkIn("5")
+Debug.Print "e" & .Tag
+Debug.Print Err.Number: Err.Clear
+End With
+With o.MkIn("5")
+Debug.Print "e" & .Tag
+Debug.Print Err.Number: Err.Clear
+End With
+With v.MkIn("5")
+Debug.Print "e" & .Tag
+Debug.Print Err.Number: Err.Clear
+End With
+Set g = New C
+With g
+GoTo x
+End With
+x:
+On Error GoTo h
+If g Is Nothing Then
+With g.MkIn("2")
+y:
+Debug.Print .Tag
+Exit Sub
+End With
+End If
+GoTo y
+Exit Sub
+h: Debug.Print Err.Number
+Resume Next
+End Sub
+--- C class
+Public Tag As String
+Public Function MkIn(ByVal t As String) As C
+Set MkIn = New C
+MkIn.Tag = t
+End Function
+--- prints
+ 91 
+ 91 
+ 91 
+ 91 
+=== ReDim after a ByRef element in a test
+--- M standard
+Option Explicit
+Function F(x As Long) As Boolean
+x = x + 1
+F = x < 3
+End Function
+Sub Main()
+Dim a() As Long
+ReDim a(1 To 2)
+Do While F(a(1))
+ReDim Preserve a(1 To 3)
+Debug.Print a(1)
+Loop
+If F(a(2)) Then
+ReDim Preserve a(1 To 4)
+Debug.Print "ok"
+End If
+Dim i As Long
+For i = 1 To IIf(F(a(2)), 1, 1)
+ReDim a(1 To 4)
+Next
+Select Case F(a(3))
+Case True
+ReDim a(1 To 4)
+End Select
+End Sub
+--- prints
+ 1 
+ 2 
+ok
+=== ByRef elements out of range
+--- M standard
+Option Explicit
+Private xc() As C
+Sub Q(x As C)
+Debug.Print "in"
+End Sub
+Sub P(x As Long)
+Debug.Print "in"
+End Sub
+Sub V(x As Variant)
+Debug.Print "in"
+End Sub
+Sub Main()
+Dim a() As Long, b(1 To 2) As Long, c As Variant
+On Error Resume Next
+Q xc(1)
+Debug.Print Err.Number: Err.Clear
+P a(1)
+Debug.Print Err.Number: Err.Clear
+P b(5)
+Debug.Print Err.Number: Err.Clear
+c = Array(1, 2)
+V c(7)
+Debug.Print Err.Number: Err.Clear
+V b(0)
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- C class
+Public T
+Private Sub Class_Terminate()
+End Sub
+--- prints
+ 9 
+ 9 
+ 9 
+ 9 
+ 9 
+=== Class_Terminate: interfaces, events and a failed Class_Initialize
+--- M standard
+Option Explicit
+Public Log As Collection
+Function Animal(ByVal n As String) As IA
+Dim d As Dog
+Set d = New Dog
+d.Nm = n
+Set Animal = d
+End Function
+Sub Main()
+Dim i As IA, o As Owner
+Set i = Animal("rex")
+Debug.Print i.Speak
+Set i = Animal("fido")
+Set i = Nothing
+Set o = New Owner
+Set o.Pet = Animal("owned")
+o.Adopt Animal("adopted")
+Debug.Print o.Pet.Speak
+Debug.Print TypeOf Animal("tmp") Is Dog
+Set o = Nothing
+On Error Resume Next
+Dim b As Bad
+Set b = New Bad
+Debug.Print Err.Number & (b Is Nothing)
+Err.Clear
+Dim n As New Bad
+n.X = 1
+Debug.Print Err.Number
+End Sub
+--- IA class
+Public Function Speak() As String
+End Function
+--- Dog class
+Implements IA
+Public Nm As String
+Private Function IA_Speak() As String
+IA_Speak = "woof " & Nm
+End Function
+Private Sub Class_Terminate()
+Debug.Print "bye " & Nm
+End Sub
+--- Owner class
+Private mPet As IA
+Private others As New Collection
+Property Get Pet() As IA
+Set Pet = mPet
+End Property
+Property Set Pet(p As IA)
+Set mPet = p
+End Property
+Sub Adopt(ByVal p As IA)
+others.Add p
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "owner gone " & others.Count & mPet.Speak
+End Sub
+--- Bad class
+Public X As Long
+Private Sub Class_Initialize()
+Debug.Print "init"
+Err.Raise 1234
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bad gone"
+End Sub
+--- prints
+woof rex
+bye rex
+bye fido
+woof owned
+True
+bye tmp
+owner gone 1woof owned
+bye owned
+bye adopted
+init
+bad gone
+1234True
+init
+bad gone
+ 1234 
+=== Class_Terminate: module state from Class_Terminate
+--- M standard
+Option Explicit
+Public pool As Collection
+Public cnt As Long
+Sub Main()
+Dim i As Long, c As C
+Set pool = New Collection
+For i = 1 To 3
+Set c = New C
+c.Id = i
+pool.Add c
+Next
+Set c = Nothing
+Do While pool.Count > 0
+pool.Remove 1
+Debug.Print "count " & cnt & " " & pool.Count
+Loop
+Dim o As New C
+o.Id = 9
+GoSub s
+Exit Sub
+s:
+With New C
+.Id = 10
+Set o = Nothing
+End With
+Return
+End Sub
+--- C class
+Public Id As Long
+Private child As C
+Private Sub Class_Terminate()
+cnt = cnt + 1
+Debug.Print "t" & Id
+If Id = 2 Then
+Dim z As New C
+z.Id = 20
+Set child = z
+End If
+If Id = 10 Then pool.Add Me
+If Id = 20 Then On Error GoTo 0: Err.Raise 77
+End Sub
+--- prints
+t1
+count 1 2
+t2
+t20
+count 3 1
+t3
+count 4 0
+t9
+t10
+=== Class_Terminate: GoSub and an As New variable
+--- M standard
+Option Explicit
+Sub Main()
+Dim i As Long
+Dim o As New C
+o.Id = 9
+GoSub s
+Exit Sub
+s:
+With New C
+.Id = 10
+Set o = Nothing
+End With
+Return
+End Sub
+--- C class
+Public Id As Long
+Private Sub Class_Terminate()
+Debug.Print "x"
+End Sub
+--- prints
+x
+x
+=== Class_Terminate: GoSub and an As New collection
+--- M standard
+Option Explicit
+Sub Main()
+Dim o As New C
+o.Id = 9
+GoSub s
+Exit Sub
+s:
+Set o = Nothing
+Debug.Print o.Id
+Return
+End Sub
+--- C class
+Public Id As Long
+--- prints
+ 0 
+=== Class_Terminate: failed Class_Initialize
+--- M standard
+Option Explicit
+Sub Main()
+On Error Resume Next
+Dim b As Bad
+Set b = New Bad
+Debug.Print Err.Number
+End Sub
+--- Bad class
+Public X As Long
+Private Sub Class_Initialize()
+Debug.Print "init"
+Err.Raise 1234
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bad gone"
+End Sub
+--- prints
+init
+bad gone
+ 1234 
+=== Class_Terminate: generated program 1
+--- M standard
+Option Explicit
+Private g As C
+Private gv As Variant
+Private garr(1 To 2) As C
+Private gau As New C
+Private m_cur As C
+Property Get Cur() As C
+Set Cur = m_cur
+End Property
+Property Set Cur(ByVal c As C)
+Set m_cur = c
+End Property
+Function Mk(ByVal t As String) As C
+Set Mk = New C
+Mk.Tag = t
+End Function
+Function Pass(c As C) As C
+Set Pass = c
+End Function
+Function Nm(ByVal v As Variant) As String
+If IsObject(v) Then
+If v Is Nothing Then
+Nm = "nothing"
+Else
+Nm = v.Tag
+End If
+Else
+Nm = TypeName(v)
+End If
+End Function
+Sub ByR(c As C)
+Debug.Print "r" & Nm(c)
+Set c = Mk("R0")
+Debug.Print "r2"
+End Sub
+Sub VR(c As Variant)
+Debug.Print "vr" & Nm(c)
+c = 5
+Debug.Print "vr2"
+End Sub
+Sub ByV(ByVal c As C)
+Dim l As C
+Set l = c
+Set c = Nothing
+Debug.Print "v" & Nm(l)
+End Sub
+Sub Opt(Optional c As C, Optional ByVal x As Variant)
+Set c = Mk("opt")
+Debug.Print "opt"
+End Sub
+Sub FillA(a() As C, ByVal c As C)
+ReDim a(1 To 2)
+Set a(1) = c
+Debug.Print "fill"
+End Sub
+Sub Boom(ByVal c As C, ByVal how As Boolean)
+Dim z As New C, y As C
+z.Tag = "z": Set y = c
+If how Then
+On Error GoTo q
+Err.Raise 5
+Else
+Err.Raise 7
+End If
+q:
+Debug.Print "q" & Err.Number
+End Sub
+Sub Main()
+Dim i As Long
+For i = 1 To 2
+Work
+Debug.Print "work done"
+Next
+Set g = Nothing
+Debug.Print "main end"
+End Sub
+Sub Work()
+Dim a As C, b As C, o As Object, v As Variant, arr(1 To 2) As C, dyn() As C, arr2() As C, va() As Variant
+Dim col As New Collection, d As Object, it As Variant, k As Long, i1 As Long, i2 As Long, i3 As Long, au As New C
+Static s1 As C
+Set d = CreateObject("Scripting.Dictionary")
+ReDim va(0 To 1): ReDim dyn(1 To 2)
+Set a = Mk("a"): Set g = Mk("g"): Set b = a: Set o = Mk("o")
+On Error GoTo h
+With g
+Debug.Print "w" & .Tag
+If col.Count > 0 Then col.Remove 1
+For i1 = 1 To 2
+Opt
+Opt g.Inner, Mk("1")
+Set garr(1) = New C
+Set v = arr(2)
+Next
+Debug.Print "e" & .Tag
+End With
+Debug.Print "#0"
+Set g = Nothing
+Debug.Print "#1"
+col.Add Mk("4")
+Debug.Print "#2"
+Set v = g.V
+Debug.Print "#3"
+With g.MkIn("5")
+Debug.Print "w" & .Tag
+Set g.Inner = Mk("6")
+Debug.Print "e" & .Tag
+End With
+Debug.Print "#4"
+If Nm(Mk("7")) = "x" Then Debug.Print "y"
+Debug.Print "#5"
+ReDim Preserve dyn(1 To 3)
+Debug.Print "#6"
+If Nm(Mk("8")) = "x" Then Debug.Print "y"
+Debug.Print "#7"
+Debug.Print Nm(v)
+Debug.Print "#8"
+d.RemoveAll
+Debug.Print "#9"
+o.Take Mk("9")
+Debug.Print "#10"
+Exit Sub
+h:
+Debug.Print "h" & Err.Number
+Resume Next
+End Sub
+--- C class
+Public Tag As String
+Public Inner As C
+Public V As Variant
+Private kept As C
+Public Function Self() As C
+Set Self = Me
+End Function
+Public Function MkIn(ByVal t As String) As C
+Set Inner = New C
+Inner.Tag = t
+Set MkIn = Inner
+End Function
+Public Sub Take(ByVal c As C)
+Set kept = c
+Debug.Print "take"
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+If Not Inner Is Nothing Then Debug.Print "in " & Inner.Tag
+End Sub
+--- prints
+wg
+opt
+bye opt
+opt
+bye 1
+bye opt
+opt
+bye opt
+opt
+bye 1
+bye opt
+bye 
+eg
+#0
+bye g
+#1
+#2
+h91
+#3
+h91
+h91
+h91
+bye 6
+h91
+#4
+bye 7
+#5
+#6
+bye 8
+#7
+nothing
+#8
+#9
+take
+#10
+bye 4
+bye o
+bye 9
+bye a
+work done
+wg
+opt
+bye opt
+opt
+bye 1
+bye opt
+bye 
+opt
+bye opt
+opt
+bye 1
+bye opt
+bye 
+eg
+#0
+bye g
+#1
+#2
+h91
+#3
+h91
+h91
+h91
+bye 6
+h91
+#4
+bye 7
+#5
+#6
+bye 8
+#7
+nothing
+#8
+#9
+take
+#10
+bye 4
+bye o
+bye 9
+bye a
+work done
+main end
+=== Class_Terminate: generated program 2
+--- M standard
+Option Explicit
+Private g As C
+Private gv As Variant
+Private garr(1 To 2) As C
+Private gau As New C
+Private m_cur As C
+Property Get Cur() As C
+Set Cur = m_cur
+End Property
+Property Set Cur(ByVal c As C)
+Set m_cur = c
+End Property
+Function Mk(ByVal t As String) As C
+Set Mk = New C
+Mk.Tag = t
+End Function
+Function Pass(c As C) As C
+Set Pass = c
+End Function
+Function Nm(ByVal v As Variant) As String
+If IsObject(v) Then
+If v Is Nothing Then
+Nm = "nothing"
+Else
+Nm = v.Tag
+End If
+Else
+Nm = TypeName(v)
+End If
+End Function
+Sub ByR(c As C)
+Debug.Print "r" & Nm(c)
+Set c = Mk("R1")
+Debug.Print "r2"
+End Sub
+Sub VR(c As Variant)
+Debug.Print "vr" & Nm(c)
+c = 5
+Debug.Print "vr2"
+End Sub
+Sub ByV(ByVal c As C)
+Dim l As C
+Set l = c
+Set c = Nothing
+Debug.Print "v" & Nm(l)
+End Sub
+Sub Opt(Optional c As C, Optional ByVal x As Variant)
+Set c = Mk("opt")
+Debug.Print "opt"
+End Sub
+Sub FillA(a() As C, ByVal c As C)
+ReDim a(1 To 2)
+Set a(1) = c
+Debug.Print "fill"
+End Sub
+Sub Boom(ByVal c As C, ByVal how As Boolean)
+Dim z As New C, y As C
+z.Tag = "z": Set y = c
+If how Then
+On Error GoTo q
+Err.Raise 5
+Else
+Err.Raise 7
+End If
+q:
+Debug.Print "q" & Err.Number
+End Sub
+Sub Main()
+Dim i As Long
+For i = 1 To 2
+Work
+Debug.Print "work done"
+Next
+Set g = Nothing
+Debug.Print "main end"
+End Sub
+Sub Work()
+Dim a As C, b As C, o As Object, v As Variant, arr(1 To 2) As C, dyn() As C, arr2() As C, va() As Variant
+Dim col As New Collection, d As Object, it As Variant, k As Long, i1 As Long, i2 As Long, i3 As Long, au As New C
+Static s1 As C
+Set d = CreateObject("Scripting.Dictionary")
+ReDim va(0 To 1): ReDim dyn(1 To 2)
+Set a = Mk("a"): Set g = Mk("g"): Set b = a: Set o = Mk("o")
+
+Set Cur = Mk("1")
+Debug.Print "#0"
+With Mk("2")
+Debug.Print "w" & .Tag
+Boom a.Self, False
+With Nothing
+Set b = g.Inner
+v = 1
+GoTo L4
+End With
+L4:
+Debug.Print "e" & .Tag
+End With
+Debug.Print "#1"
+For Each it In garr
+Debug.Print Nm(it)
+Opt
+Opt a, a.Self
+Next
+Debug.Print "#2"
+v = Empty
+Debug.Print "#3"
+With a.Self
+FillA arr2, Mk("5")
+GoTo L6
+End With
+L6:
+Debug.Print "#4"
+gau.Tag = "au7"
+Set gau = Mk("8")
+Debug.Print "#5"
+Exit Sub
+h:
+Debug.Print "h" & Err.Number
+Resume Next
+End Sub
+--- C class
+Public Tag As String
+Public Inner As C
+Public V As Variant
+Private kept As C
+Public Function Self() As C
+Set Self = Me
+End Function
+Public Function MkIn(ByVal t As String) As C
+Set Inner = New C
+Inner.Tag = t
+Set MkIn = Inner
+End Function
+Public Sub Take(ByVal c As C)
+Set kept = c
+Debug.Print "take"
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+
+End Sub
+--- prints
+#0
+w2
+bye z
+bye o
+bye a
+bye 2
+error 7
+=== Class_Terminate: generated program 3
+--- M standard
+Option Explicit
+Private g As C
+Private gv As Variant
+Private garr(1 To 2) As C
+Private gau As New C
+Private m_cur As C
+Property Get Cur() As C
+Set Cur = m_cur
+End Property
+Property Set Cur(ByVal c As C)
+Set m_cur = c
+End Property
+Function Mk(ByVal t As String) As C
+Set Mk = New C
+Mk.Tag = t
+End Function
+Function Pass(c As C) As C
+Set Pass = c
+End Function
+Function Nm(ByVal v As Variant) As String
+If IsObject(v) Then
+If v Is Nothing Then
+Nm = "nothing"
+Else
+Nm = v.Tag
+End If
+Else
+Nm = TypeName(v)
+End If
+End Function
+Sub ByR(c As C)
+Debug.Print "r" & Nm(c)
+Set c = Mk("R1")
+Debug.Print "r2"
+End Sub
+Sub VR(c As Variant)
+Debug.Print "vr" & Nm(c)
+Set c = Mk("VR")
+Debug.Print "vr2"
+End Sub
+Sub ByV(ByVal c As C)
+Dim l As C
+Set l = c
+Set c = Nothing
+Debug.Print "v" & Nm(l)
+End Sub
+Sub Opt(Optional c As C, Optional ByVal x As Variant)
+Set c = Mk("opt")
+Debug.Print "opt"
+End Sub
+Sub FillA(a() As C, ByVal c As C)
+ReDim a(1 To 2)
+Set a(1) = c
+Debug.Print "fill"
+End Sub
+Sub Boom(ByVal c As C, ByVal how As Boolean)
+Dim z As New C, y As C
+z.Tag = "z": Set y = c
+If how Then
+On Error GoTo q
+Err.Raise 5
+Else
+Err.Raise 7
+End If
+q:
+Debug.Print "q" & Err.Number
+End Sub
+Sub Main()
+Dim i As Long
+For i = 1 To 2
+Work
+Debug.Print "work done"
+Next
+Set g = Nothing
+Debug.Print "main end"
+End Sub
+Sub Work()
+Dim a As C, b As C, o As Object, v As Variant, arr(1 To 2) As C, dyn() As C, arr2() As C, va() As Variant
+Dim col As New Collection, d As Object, it As Variant, k As Long, i1 As Long, i2 As Long, i3 As Long, au As New C
+Static s1 As C
+Set d = CreateObject("Scripting.Dictionary")
+ReDim va(0 To 1): ReDim dyn(1 To 2)
+Set a = Mk("a"): Set g = Mk("g"): Set b = a: Set o = Mk("o")
+
+ByR s1
+Debug.Print "#0"
+With Mk("2")
+Debug.Print "w" & .Tag
+Boom a.Self, False
+Opt
+Opt s1, Mk("3")
+ByR a.Inner
+Debug.Print "e" & .Tag
+End With
+Debug.Print "#1"
+k = 0
+Do While k < 2
+k = k + 1
+d.Add "k" & d.Count, a.Self
+Set a = New C: a.Tag = "5"
+Loop
+Debug.Print "#2"
+Debug.Print Mk("6").Tag & a.Tag
+Debug.Print "#3"
+Set gv = Pass(a.Inner)
+Debug.Print "#4"
+d.Add "k" & d.Count, dyn(1)
+Debug.Print "#5"
+With Mk("8")
+Debug.Print "w" & .Tag
+VR va(0)
+Debug.Print "e" & .Tag
+End With
+Debug.Print "#6"
+Set Cur = Mk("10")
+Debug.Print "#7"
+Debug.Print Nm(Mk("11"))
+Debug.Print "#8"
+Exit Sub
+h:
+Debug.Print "h" & Err.Number
+Resume Next
+End Sub
+--- C class
+Public Tag As String
+Public Inner As C
+Public V As Variant
+Private kept As C
+Public Function Self() As C
+Set Self = Me
+End Function
+Public Function MkIn(ByVal t As String) As C
+Set Inner = New C
+Inner.Tag = t
+Set MkIn = Inner
+End Function
+Public Sub Take(ByVal c As C)
+Set kept = c
+Debug.Print "take"
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+If Not Inner Is Nothing Then Debug.Print "in " & Inner.Tag
+End Sub
+--- prints
+rnothing
+r2
+#0
+w2
+bye z
+bye o
+bye a
+bye 2
+error 7

@@ -14,7 +14,7 @@ import { assign, bin, cond, exprStmt, lit, method, not, prop, rtCall } from '../
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { LowerError } from '../errors';
 import type { Place } from '../places';
-import type { StatementScope } from './context';
+import { endHeader, endTest, type StatementScope } from './context';
 
 const CHECK: Readonly<Record<number, string>> = { 2: 'ckInt', 3: 'ckLng' };
 
@@ -42,6 +42,7 @@ export class LoopLowerer {
 
 	private rawFor(s: ForStatement, counter: Place, vt: number): void {
 		const ctx = this.L.ctx;
+		const pins = ctx.pins;
 		const start = this.L.raw(s.start, vt);
 		const end = ctx.declare(ctx.temp('end'));
 		const init: JsStmt[] = [counter.write(start), exprStmt(assign(end, this.L.raw(s.end, vt)))];
@@ -52,7 +53,7 @@ export class LoopLowerer {
 			step = ctx.declare(ctx.temp('step'));
 			init.push(exprStmt(assign(step as never, this.L.raw(s.step as Expression, vt))));
 		}
-		this.scope.sink.code(init);
+		this.scope.sink.code([...init, ...endHeader(this.scope, pins)]);
 		const c = counter.read();
 		const up = bin('<=', c, end);
 		const down = bin('>=', c, end);
@@ -79,6 +80,7 @@ export class LoopLowerer {
 
 	private valueFor(s: ForStatement, counter: Place): void {
 		const ctx = this.L.ctx;
+		const pins = ctx.pins;
 		const end = ctx.declare(ctx.temp('end'));
 		const step = ctx.declare(ctx.temp('step'));
 		const asValue = (): JsExpr =>
@@ -87,6 +89,7 @@ export class LoopLowerer {
 			counter.write(this.L.coerce.toRepr(this.L.scalar(this.L.expr(s.start)), counter.repr)),
 			exprStmt(assign(end, this.L.simpleValue(s.end))),
 			exprStmt(assign(step, s.step ? this.L.simpleValue(s.step) : rtCall('vInt', lit(1)))),
+			...endHeader(this.scope, pins),
 		]);
 		const strict = !isVariant(counter.type);
 		this.scope.sink.loop({
@@ -143,7 +146,7 @@ export class LoopLowerer {
 		const c = s.condition;
 		const test = (): JsExpr => {
 			if (!c) return lit(true);
-			const t = this.L.condition(c.expression);
+			const t = endTest(this.scope, c.expression, () => this.L.condition(c.expression));
 			return c.mode === 'While' ? t : not(t);
 		};
 		this.scope.sink.loop({
@@ -157,7 +160,7 @@ export class LoopLowerer {
 	while(s: WhileStatement): void {
 		this.scope.sink.loop({
 			kind: 'While',
-			pre: () => this.L.condition(s.condition),
+			pre: () => endTest(this.scope, s.condition, () => this.L.condition(s.condition)),
 			body: () => this.scope.body(s.body),
 		});
 	}

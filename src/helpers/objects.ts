@@ -13,7 +13,7 @@ import {
 	type PrintPart,
 	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
-import { ErrorFrame } from './errors';
+import { ErrorFrame, trappedError } from './errors';
 import { registerCell, replace } from './counted';
 import { endLifetimes, escapeReference, trapObjects } from './lifetime';
 import { owners } from './references';
@@ -119,7 +119,7 @@ export const Err = {
 	 */
 	capture(e: unknown, recover?: () => void): VbaRuntimeError {
 		const err = session().err;
-		const failure = err.capture(e);
+		const failure = err.capture(trappedError(e));
 		trapObjects();
 		if (recover) {
 			recover();

@@ -14,7 +14,7 @@ import { holdsObjects } from '../analysis';
 import type { JsExpr } from '../../ir/nodes';
 import { LowerError } from '../errors';
 import type { Lowered } from '../repr';
-import type { StatementScope } from './context';
+import { endHeader, endTest, type StatementScope } from './context';
 
 export class ControlLowerer {
 	constructor(private readonly scope: StatementScope) {}
@@ -25,7 +25,7 @@ export class ControlLowerer {
 
 	if(s: IfStatement): void {
 		const arms = s.branches.map((b) => ({
-			test: () => this.L.condition(b.condition),
+			test: () => endTest(this.scope, b.condition, () => this.L.condition(b.condition)),
 			body: () => this.scope.body(b.body),
 		}));
 		const otherwise = s.elseBody;
@@ -33,13 +33,18 @@ export class ControlLowerer {
 	}
 
 	selectCase(s: SelectCaseStatement): void {
+		const pins = this.L.ctx.pins;
 		const subject = this.L.scalar(this.L.expr(s.subject));
+		const end = endHeader(this.scope, pins);
 		const temp = this.L.ctx.temp('sel');
 		this.L.ctx.declare(temp);
 		const held: Lowered = { ...subject, expr: temp };
 		const typed = this.L.exprs.operators.typedOperand(s.subject);
 		const arms = s.cases.map((c) => ({
-			test: () => c.tests.map((t) => this.test(held, typed, t)).reduce((a, b) => bin('||', a, b)),
+			test: () =>
+				c.tests
+					.map((t) => endTest(this.scope, t, () => this.test(held, typed, t)))
+					.reduce((a, b) => bin('||', a, b)),
 			body: () => this.scope.body(c.body),
 		}));
 		if (this.L.ctx.flat) {
@@ -48,10 +53,11 @@ export class ControlLowerer {
 			this.scope.sink.code([
 				exprStmt(assign(temp, lit(undefined))),
 				exprStmt(assign(temp, subject.expr)),
+				...end,
 			]);
 			arms.unshift({ test: () => bin('===', temp, lit(undefined)), body: () => undefined });
 		} else {
-			this.scope.sink.code([exprStmt(assign(temp, subject.expr))]);
+			this.scope.sink.code([exprStmt(assign(temp, subject.expr)), ...end]);
 		}
 		const otherwise = s.elseBody;
 		this.scope.sink.ifElse(arms, otherwise ? () => this.scope.body(otherwise) : null);
@@ -80,6 +86,7 @@ export class ControlLowerer {
 	with(s: WithStatement): void {
 		const block = this.L.ctx.proc.withBlocks.find((w) => w.statement === s);
 		if (!block) throw new LowerError('Unbound With block', s.span);
+		const pins = this.L.ctx.pins;
 		const temp = this.L.ctx.temp('with');
 		this.L.ctx.declare(temp);
 		this.L.ctx.withTemps.set(block.id, temp);
@@ -87,12 +94,14 @@ export class ControlLowerer {
 			// The block holds its subject: entering it again (GoTo) replaces it, End With releases
 			// it, and leaving by Exit or GoTo keeps it until the procedure leaves.
 			this.L.ctx.heldWith.push(temp);
-			this.scope.sink.code([exprStmt(assign(temp, rtCall('ws', this.L.value(s.object), temp)))]);
+			const enter = exprStmt(assign(temp, rtCall('ws', this.L.value(s.object), temp)));
+			this.scope.sink.code([enter, ...endHeader(this.scope, pins)]);
 			this.scope.body(s.body);
 			this.scope.sink.code([exprStmt(assign(temp, rtCall('rl', temp)))]);
 			return;
 		}
-		this.scope.sink.code([exprStmt(assign(temp, this.L.value(s.object)))]);
+		const enter = exprStmt(assign(temp, this.L.value(s.object)));
+		this.scope.sink.code([enter, ...endHeader(this.scope, pins)]);
 		this.scope.body(s.body);
 		this.scope.sink.code([exprStmt(assign(temp, lit(null)))]);
 	}

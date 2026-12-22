@@ -4,7 +4,7 @@ import type { Expression } from 'vba-interpreter/lang';
 import type { BoundProcedure, StaticType } from 'vba-interpreter/semantic';
 import { VARIANT_OPERATORS } from '../bridge/names';
 import { NUMERIC_TYPES } from '../bridge/types';
-import { call, str, type Expr } from '../ts/ast';
+import { call, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
 import { currencyValue, extendedValue } from './precision';
 
@@ -145,6 +145,19 @@ export function losesDigits(t: StaticType): boolean {
 export function exactType(t: StaticType): 'LongLong' | 'Currency' | 'Decimal' | undefined {
 	if (t.kind !== 'scalar' || !wideNumber(t)) return undefined;
 	return t.name === 'LongPtr' ? 'LongLong' : (t.name as 'LongLong' | 'Currency' | 'Decimal');
+}
+
+/** What reading a record's fields exactly needs: their types; undefined when none loses digits. */
+export function exactShape(t: StaticType): Expr | undefined {
+	if (t.kind === 'array') return exactShape(t.element);
+	if (t.kind !== 'udt') return undefined;
+	const entries = t.udt.fields.flatMap(({ name, type }) => {
+		const inner = exactShape(type);
+		if (inner) return [{ name, value: inner }];
+		const exact = exactType(type);
+		return losesDigits(type) ? [{ name, value: exact ? str(exact) : lit('null') }] : [];
+	});
+	return entries.length ? { kind: 'object', entries } : undefined;
 }
 
 /** JavaScript callers of an exported function expect an ordinary number. */

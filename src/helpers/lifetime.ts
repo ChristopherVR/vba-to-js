@@ -18,6 +18,7 @@ import { find, read } from './lookup';
 import { activity, due, owners } from './references';
 import { runtimeObject } from './runtime-object';
 import { session } from './session';
+import type { Ref } from './types';
 import { fromValue, toValue } from './values';
 
 type Slots = () => readonly unknown[];
@@ -69,9 +70,12 @@ class ObjectFrame {
 		this.variables.update();
 	}
 
+	/** Holds an argument, and what the callee stores in its place when it is a cell. */
 	borrow(value: unknown): void {
-		if (!isCell(value)) hold(value);
-		this.borrowed.push(value);
+		const first = peek(value);
+		hold(first);
+		this.borrowed.push(first);
+		if (isCell(value)) this.borrowed.push(value);
 	}
 
 	giveBack(): void {
@@ -82,14 +86,22 @@ class ObjectFrame {
 	}
 
 	leave(): void {
+		this.giveBack();
 		this.variables.leave();
 		for (const [, subject] of [...this.subjects].sort(([a], [b]) => a - b)) drop(subject);
 		drop(this.me);
-		this.giveBack();
 	}
 }
 
 const frames: ObjectFrame[] = [];
+
+/** The `{ value }` cells JavaScript passed to the outermost procedure, which it reads afterwards. */
+let given: readonly Ref<unknown>[] = [];
+
+/** Nothing counts what a cell of JavaScript's holds. */
+function escapeGiven(): void {
+	for (const cell of given) escapeReference(cell.value);
+}
 
 function collect(depth: number, since: number): void {
 	const s = session();
@@ -98,12 +110,18 @@ function collect(depth: number, since: number): void {
 
 /**
  * Starts a procedure that can hold objects: `slots` reads its result, its ByVal parameters and its
- * variables, and `me` is the instance a method runs on, which stays alive until the method ends.
+ * variables, `me` is the instance a method runs on, which stays alive until the method ends, and
+ * `cells` are the ByRef parameters that JavaScript can call the procedure with.
  */
-export function beginObjects(slots: Slots = () => [], me: object | null = null): void {
+export function beginObjects(
+	slots: Slots = () => [],
+	me: object | null = null,
+	cells: readonly (Ref<any> | undefined)[] = [],
+): void {
 	if (frames.length >= session().limits.maxCallDepth)
 		throw new VbaAbort('limit', 'Object call depth exceeded');
 	activity.depth++;
+	if (!frames.length) given = cells.filter((c) => c !== undefined && !isCell(c)) as Ref<unknown>[];
 	frames.push(new ObjectFrame(slots, me));
 }
 
@@ -134,6 +152,7 @@ export function hostReference<T>(target: unknown, value: T): T {
 
 /** Notices what a loop header stored, before the loop's body runs. */
 export function holdObjects(): void {
+	escapeGiven();
 	for (const module of modules) module.update();
 	frames.at(-1)?.variables.update();
 }
@@ -147,6 +166,15 @@ export function syncObjects(...locals: unknown[]): void {
 	holdObjects();
 	frame.giveBack();
 	if (due.size) collect(activity.depth, frame.since);
+}
+
+/**
+ * Ends the test of an `If`, a loop or a `Case`: what evaluating it dropped terminates before the
+ * statements it chooses run.
+ */
+export function tested<T>(value: T): T {
+	syncObjects();
+	return value;
 }
 
 /** An object made for an argument lives until the calling statement ends. */
@@ -195,6 +223,7 @@ export function finishObjects(result?: unknown): void {
 	const outermost = frames.length === 1;
 	const aborted = frame.failed && toVbaError(frame.failure) instanceof VbaAbort;
 	try {
+		escapeGiven();
 		for (const module of modules) module.update();
 		if (outermost) escapeResult(result);
 		frame.leave();
@@ -204,6 +233,7 @@ export function finishObjects(result?: unknown): void {
 	} finally {
 		frames.pop();
 		activity.depth--;
+		if (outermost) given = [];
 		// What an aborted run left behind belongs to no statement.
 		if (aborted && outermost) due.take(0, 0);
 	}

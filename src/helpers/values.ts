@@ -26,9 +26,9 @@ import {
 	type Value,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
-import { DEFAULT_GET, DEFAULT_LET } from '../bridge/names';
+import { DEFAULT_GET, DEFAULT_LET, DISPATCH_PREFIX } from '../bridge/names';
 import { arrayStore, wrapArray, type ElementCodec } from './array-store';
-import { outgoing } from './boundary';
+import { boundary, outgoing } from './boundary';
 import { DEFAULT_MEMBER_NAMES, dispatchName, find, read } from './lookup';
 import { runtimeObject, runtimeView } from './runtime-object';
 import { session } from './session';
@@ -226,15 +226,17 @@ class NativeObject implements VbaObject {
 	}
 
 	get(name: string, args: readonly Value[]): Value {
-		const value = read(this.target, this.member(name));
+		const key = this.member(name);
+		const value = read(this.target, key);
 		if (typeof value === 'function') {
+			// A translated class takes numbers with their VBA types.
+			const keeps = dispatchName(this.target, `${DISPATCH_PREFIX}params:${key.toLowerCase()}`);
+			const given =
+				keeps === undefined
+					? (a: Value) => outgoing(this.target, a, boundary.exact ? fromStored(a) : fromValue(a))
+					: fromStored;
 			if (name === '' && args.length < value.length) throw new VbaRuntimeError(450);
-			return toValue(
-				(value as (...a: unknown[]) => unknown).apply(
-					this.target,
-					args.map((a) => outgoing(this.target, a, fromValue(a))),
-				),
-			);
+			return toValue((value as (...a: unknown[]) => unknown).apply(this.target, args.map(given)));
 		}
 		return toValue(value);
 	}

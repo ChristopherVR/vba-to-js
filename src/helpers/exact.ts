@@ -15,6 +15,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { arrayStore, readElement } from './array-store';
 import { boundary } from './boundary';
+import { owners } from './references';
 import { session } from './session';
 import type { Ref } from './types';
 import { asNumericVariant, fromStored, nativeVariant, toValue, type Variant } from './values';
@@ -38,7 +39,9 @@ export function useExactNumbers(as: ExactForm, ...classes: readonly (new () => o
 	form = as;
 	for (const c of classes) translated.add(c);
 	boundary.exact = (target, value, usual) =>
-		translated.has(target.constructor) ? usual : (exactOf(value) ?? nativeVariant(usual));
+		translated.has(target.constructor) || owners.has(target)
+			? usual
+			: (exactOf(value) ?? nativeVariant(usual));
 }
 
 /** The exact form of a number JavaScript would round, undefined for any other value. */
@@ -83,18 +86,38 @@ export function exactVariant(value: Variant, type?: ExactType): Variant {
 }
 
 /** The elements of an array from its lower bound up, one nested JavaScript array per dimension. */
-function elements(store: VbaArray, at: readonly number[]): Variant[] {
+function elements(
+	store: VbaArray,
+	at: readonly number[],
+	exact: (v: Value) => Variant = (v) => exactOf(v) ?? exactVariant(fromStored(v)),
+): Variant[] {
 	const bound = store.bounds[at.length];
 	const out: Variant[] = [];
 	if (!bound) return out;
 	for (let i = bound.lo; i <= bound.hi; i++) {
 		const index = [...at, i];
-		if (index.length < store.bounds.length) out.push(elements(store, index));
-		else {
-			const v = readElement(store, index);
-			out.push(exactOf(v) ?? exactVariant(fromStored(v)));
-		}
+		if (index.length < store.bounds.length) out.push(elements(store, index, exact));
+		else out.push(exact(readElement(store, index)));
 	}
+	return out;
+}
+
+/** The fields of a record that hold large numbers, or records and arrays of them. */
+export interface ExactShape {
+	readonly [field: string]: ExactType | ExactShape | null;
+}
+
+/** A copy of a record (or of an array of them) with every digit of the fields `shape` names. */
+export function exactRecord(value: Variant, shape: ExactShape): Variant {
+	if (typeof value !== 'object' || value === null) return value;
+	const store = arrayStore(value);
+	if (store) return elements(store, [], (v) => exactRecord(fromStored(v), shape));
+	const out: Record<string, Variant> = { ...(value as Record<string, Variant>) };
+	for (const [field, type] of Object.entries(shape))
+		out[field] =
+			typeof type === 'string' || type === null
+				? exactVariant(out[field], type ?? undefined)
+				: exactRecord(out[field], type);
 	return out;
 }
 
@@ -122,11 +145,34 @@ function decimal(text: string): string {
 	return text;
 }
 
+/**
+ * JavaScript's array for an array of large numbers, whose elements VBA reads and writes as
+ * `fromExact` and an exact member do. An array translated code made is taken as it is.
+ */
+export function exactArray(value: Variant, type: ExactType): Variant {
+	if (!Array.isArray(value) || arrayStore(value)) return value;
+	const isElement = (key: string | symbol): boolean => typeof key === 'string' && /^\d+$/.test(key);
+	return new Proxy(value, {
+		get(target, key, receiver) {
+			const item: unknown = Reflect.get(target, key, receiver);
+			if (!isElement(key)) return item;
+			return Array.isArray(item) ? exactArray(item, type) : fromExact(item, type);
+		},
+		set: (target, key, item: Variant) =>
+			Reflect.set(target, key, isElement(key) ? exactVariant(item, type) : item),
+	});
+}
+
 /** JavaScript's `{ value }` for a ByRef parameter, read and written in its exact form. */
-export function exactCell(cell: Ref<Variant> | undefined, type?: ExactType): Variant {
+export function exactCell(
+	cell: Ref<Variant> | undefined,
+	type?: ExactType,
+	array = false,
+): Variant {
 	if (cell === undefined) return undefined;
 	return {
 		get value() {
+			if (type && array) return exactArray(cell.value, type);
 			return type ? fromExact(cell.value, type) : cell.value;
 		},
 		set value(next: Variant) {

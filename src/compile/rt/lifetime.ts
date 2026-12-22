@@ -91,6 +91,17 @@ export class Lifetimes {
 	readonly gc = (depth: number, since: number): MaybePromise<void> =>
 		collectTerminations(this.slot.q, depth, since, this.err, terminate, escapesTerminate);
 
+	/**
+	 * Ends the test of a statement's header: gives back what it borrowed since `pins`, and in a
+	 * procedure that counts objects collects as `gc` does, before the body runs.
+	 */
+	readonly hdr = <T>(value: T, pins: number, depth?: number, since = 0): MaybePromise<T> => {
+		this.slot.pins.unpin(pins);
+		if (depth === undefined || this.slot.q.size === 0) return value;
+		const r = this.gc(depth, since);
+		return isP(r) ? r.then(() => value) : value;
+	};
+
 	/** On an error leaving a procedure: its locals terminate before a caller's handler runs. */
 	readonly gcErr = (e: unknown, depth: number, since: number): MaybePromise<void> =>
 		isTrappable(e) ? this.gc(depth, since) : undefined;
@@ -141,12 +152,16 @@ export class Pins {
 	};
 
 	/**
-	 * An expression passed ByRef: what the temporary holds, the callee's own stores included, is
-	 * held until the statement ends.
+	 * An expression passed ByRef: its value and what the callee stores in its place are held until
+	 * the statement ends.
 	 */
 	readonly temp = (v: Value): Ref => {
 		const cell = new HeldCell(v);
 		this.held.push(cell);
+		if (v.vt === 9) {
+			retain(v);
+			this.held.push(v);
+		}
 		return cell;
 	};
 

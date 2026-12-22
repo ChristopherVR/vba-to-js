@@ -377,14 +377,19 @@ account.exact.Balance; // '900000000000000.0001'
   decimal symbol, whatever the regional settings.
 - The type decides, not the size: a `LongLong` function returns `5n`, never `5`. A Variant gives
   the form of the number it holds, and an array becomes a JavaScript array of such values, from
-  its lower bound up.
+  its lower bound up. A record with such a field is copied, its fields and arrays in exact form;
+  its members are declared as Variant.
 - Where the VBA type is known, a member accepts a BigInt, a number or decimal text. Other text
   raises error 13 and a number out of range error 6. In a Variant, a BigInt is a `LongLong` and
-  text stays a String. A ByRef parameter takes `{ value }` and writes the exact form back.
+  text stays a String. A ByRef parameter takes `{ value }` and writes the exact form back. An
+  array parameter takes a JavaScript array of such values and writes changed elements back in
+  exact form; `ReDim` of an array that JavaScript made raises error 13, as without the option.
 - Methods, arguments and properties of host objects receive the exact form too, late-bound ones
   included, so the host must accept it.
 
-The ordinary exports are unchanged, since translated modules use them. A class that others
+The form belongs to the helpers module: projects that share one `vba-to-js/helpers` must use the
+same setting, while the standalone layout gives each its own. The ordinary exports are unchanged,
+since translated modules use them. A class that others
 implement as an interface has no `exact`. The reverse translator leaves these members out.
 
 ## What does not translate, and why
@@ -398,7 +403,8 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   lose low digits, for example `9007199254740993^` becomes `9007199254740992`.
   Direct reads of exported variables, fields and arrays, and late-bound members, can expose tagged
   values although the TypeScript alias is `number`: translated modules read the same exports and
-  need the type. Translate with `exactNumbers` for every digit
+  need the type. Without `exactNumbers`, an argument of `CallByName` is rounded when the class
+  method takes only ByVal Variants. Translate with `exactNumbers` for every digit
   ([Exact numbers](#exact-numbers-for-javascript)). Without it, pass text and convert inside VBA,
   return `CStr(value)`, or call a `LongLong` function through `exactLongLongResult(() => Total())`,
   which gives decimal text.
@@ -407,7 +413,8 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   VBA. A reference given to JavaScript (a host member, a property of a host object, the result of a
   function JavaScript called) is out of the count, so its object is not terminated either, as in
   the compiled program. Neither is one stored in a record's field, or in an array that `ReDim`
-  gave to a Variant.
+  gave to a Variant. Generated code writes `tested(...)` around a condition that can drop an
+  object, which terminates before the body runs.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
