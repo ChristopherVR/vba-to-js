@@ -5,9 +5,10 @@ description: What changed in each release of vba-to-js.
 
 # Release notes
 
-| Version          | Date       | Highlights                                                            |
-| ---------------- | ---------- | --------------------------------------------------------------------- |
-| [0.1.0](./0.1.0) | 2026-12-06 | First release: VBA to TypeScript and back, sandboxed compile and run. |
+| Version              | Date       | Highlights                                                            |
+| -------------------- | ---------- | --------------------------------------------------------------------- |
+| [0.1.147](./0.1.147) | 2026-12-22 | Compiled, translated and round-tripped programs agree on more of VBA. |
+| [0.1.0](./0.1.0)     | 2026-12-06 | First release: VBA to TypeScript and back, sandboxed compile and run. |
 
 Each release adds its notes here and on the
 [GitHub releases page](https://github.com/ChristopherVR/vba-to-js/releases).
