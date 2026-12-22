@@ -1,10 +1,8 @@
 // VBA's comparison operators as TypeScript: the native operator for two typed numbers, two typed
 // strings or two Booleans, else a helper of the runtime, told what the operands were declared as
 // (a JavaScript number does not say whether it was a Single, a literal or the value of a Variant).
-import type { Expression } from 'vba-interpreter/lang';
-import { comparisonTyping } from 'vba-interpreter/semantic';
 import { VARIANT_OPERATORS } from '../bridge/names';
-import { binary, call, str, type Expr } from '../ts/ast';
+import { binary, call, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { textOperand, wideNumber } from './numeric-variant';
 import { isNumber } from './types';
@@ -21,21 +19,11 @@ const RELATIONS: Readonly<Record<string, string>> = {
 /** The largest whole number below which every whole number is a Single. */
 const SINGLE_WHOLE = 2 ** 24;
 
-/** An operand, and the expression it was translated from. */
-export interface Operand {
-	readonly value: TExpr;
-	readonly of: Expression;
-	/** `value` was read before the comparison, with its numeric subtype. */
-	readonly read?: boolean;
-}
-
 export class ComparisonTranslator {
 	constructor(private readonly x: ExpressionTranslator) {}
 
 	/** `left op right` of two translated operands. */
-	compare(op: string, left: Operand, right: Operand): Expr {
-		const l = left.value;
-		const r = right.value;
+	compare(op: string, l: TExpr, r: TExpr): Expr {
 		const numbers = isNumber(l.cat) && isNumber(r.cat);
 		const strings =
 			l.cat === 'string' &&
@@ -51,39 +39,34 @@ export class ComparisonTranslator {
 		}
 		if ((numbers && !wideNumber(l.type) && !wideNumber(r.type)) || strings || booleans)
 			return binary(native, l.expr, r.expr);
-		const args = [this.operand(left, right), this.operand(right, left)];
+		const args = [this.operand(l, r), this.operand(r, l)];
 		if (this.x.ctx.compareText && !numbers) args.push(this.x.helper('vbTextCompare'));
-		const typing = this.typing(op, left, right);
-		if (typing) args.push(str(typing));
+		// The shared binder knows how a number and text compare from what is declared.
+		const typing = canMixText(l, r) && this.x.ctx.bound.comparisonTyping(l.source, r.source);
+		if (typing === true) {
+			if (args.length === 2) args.push(this.x.helper('vbBinaryCompare'));
+			args.push(lit('true'));
+		} else if (typing && !(typing === 'string' && neverNumeric(op, l, r))) args.push(str(typing));
 		return call(this.x.helper(VARIANT_OPERATORS[op] as string), args);
 	}
 
 	/** A Case comparison uses the branch truth value, not its nullable Variant result. */
-	condition(op: string, left: Operand, right: Operand): Expr {
-		const result = this.compare(op, left, right);
+	condition(op: string, l: TExpr, r: TExpr): Expr {
+		const result = this.compare(op, l, r);
 		return result.kind === 'binary' ? result : call(this.x.helper('isTrue'), [result]);
 	}
 
-	/** How a number and a text compare, when the operands may turn out to be one of each. */
-	private typing(op: string, left: Operand, right: Operand): string | undefined {
-		if (!canMixText(left.value, right.value)) return;
-		const typing = comparisonTyping(this.x.ctx.bound, left.of, right.of);
-		const equality = op === '=' || op === '<>';
-		if (typing === 'string' && equality && (neverANumber(left.of) || neverANumber(right.of)))
-			return;
-		return typing === true ? 'typed' : typing || undefined;
-	}
-
 	/** An operand with its numeric subtype, where the comparison would be another one without it. */
-	private operand({ value, of, read }: Operand, other: Operand): Expr {
+	private operand(value: TExpr, other: TExpr): Expr {
 		const { type } = value;
-		if (type.kind === 'variant') return read ? value.expr : textOperand(this.x, of, value.expr);
+		if (type.kind === 'variant')
+			return value.read ? value.expr : textOperand(this.x, value.source, value.expr);
 		if (type.kind !== 'scalar') return value.expr;
 		const needed =
 			type.name === 'Single'
 				? !exactInSingle(other)
 				: type.name === 'Double'
-					? isUnknown(other.value) && !exactInSingle({ value, of })
+					? isUnknown(other) && !exactInSingle(value)
 					: wideNumber(type) && !comparesAsWide(value, other);
 		if (!needed) return value.expr;
 		const name = type.name === 'LongPtr' ? 'LongLong' : type.name;
@@ -110,25 +93,30 @@ function canMixText(a: TExpr, b: TExpr): boolean {
 
 const isUnknown = ({ cat }: TExpr): boolean => cat === 'variant' || cat === 'object';
 
-/** Text that no number, date or Boolean is written as: each has a digit, or is a word. */
-function neverANumber(e: Expression): boolean {
-	return e.kind === 'StringLiteral' && !/\d|true|false/i.test(e.value);
+/**
+ * `=` or `<>` with a text literal that is the text of no number, date or Boolean: a Variant holding
+ * one of those differs from it either way, so the comparison needs no word about its operands.
+ */
+function neverNumeric(op: string, l: TExpr, r: TExpr): boolean {
+	if (op !== '=' && op !== '<>') return false;
+	return [l.source, r.source].some(
+		(e) => e.kind === 'StringLiteral' && !/\p{N}|^(true|false)$/iu.test(e.value.normalize('NFKC')),
+	);
 }
 
 /** A whole number that is the same as a Single, so its subtype changes no comparison. */
-function exactInSingle({ value, of }: Operand): boolean {
-	if (of.kind === 'NumberLiteral')
-		return Number.isInteger(of.value)
-			? Math.abs(of.value) <= SINGLE_WHOLE
-			: value.type.kind === 'scalar' && value.type.name === 'Double';
-	return value.type.kind === 'scalar' && ['Byte', 'Integer', 'Boolean'].includes(value.type.name);
+function exactInSingle({ type, source }: TExpr): boolean {
+	const name = type.kind === 'scalar' ? type.name : '';
+	if (source.kind === 'NumberLiteral')
+		return Number.isInteger(source.value)
+			? Math.abs(source.value) <= SINGLE_WHOLE
+			: name === 'Double';
+	return ['Byte', 'Integer', 'Boolean'].includes(name);
 }
 
 /** Two whole or two equal types compare exactly whatever the JavaScript form of their values. */
-function comparesAsWide(value: TExpr, other: Operand): boolean {
-	const a = value.type;
-	const b = other.value.type;
-	if (other.of.kind === 'NumberLiteral' && Number.isInteger(other.of.value)) return true;
+function comparesAsWide({ type: a }: TExpr, { type: b, source }: TExpr): boolean {
+	if (source.kind === 'NumberLiteral' && Number.isInteger(source.value)) return true;
 	return (
 		a.kind === 'scalar' &&
 		b.kind === 'scalar' &&

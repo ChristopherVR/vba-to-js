@@ -1,0 +1,36 @@
+// Programs whose output is the interpreter's (`__programs__/programs.txt`, in the format of the
+// translator's `__parity__`), which the compiled program prints too, debugged or not. A program that
+// also translates to the same result belongs in `__parity__` instead.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { browserPlatform, MemoryFileSystem } from 'vba-interpreter/browser';
+import { outcome, parsePrograms, type Program } from '../../translate/test-support/programs';
+import { compileProgram, type CompileOptions } from '../index';
+
+const PROGRAMS = parsePrograms(
+	readFileSync(new URL('./__programs__/programs.txt', import.meta.url), 'utf8').replace(/\r/g, ''),
+);
+
+async function run(p: Program, options: Partial<CompileOptions> = {}): Promise<string> {
+	const printed: string[] = [];
+	const program = compileProgram({
+		modules: p.modules,
+		session: {
+			platform: browserPlatform({ files: new MemoryFileSystem() }),
+			debug: { print: (line) => printed.push(line) },
+		},
+		...options,
+	});
+	expect(program.diagnostics).toEqual([]);
+	const { error } = await program.run('Main');
+	program.dispose();
+	return outcome(printed, error);
+}
+
+describe('programs print what the interpreter prints', () => {
+	it.each(PROGRAMS.map((p) => [p.name, p] as const))('%s', async (_name, p) => {
+		expect(await run(p)).toBe(p.prints);
+		const onPause = async () => 'continue' as const;
+		expect(await run(p, { debugger: { onPause } })).toBe(p.prints);
+	});
+});

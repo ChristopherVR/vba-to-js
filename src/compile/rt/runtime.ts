@@ -17,6 +17,7 @@ import {
 } from 'vba-interpreter/exec';
 import { Addresses } from './addresses';
 import { Adapter } from './adapt';
+import { setv } from './classes';
 import { Conversions } from './convert';
 import { Declares } from './declares';
 import { DataStructs } from './data-structs';
@@ -24,6 +25,7 @@ import { DebugOutput } from './debug';
 import type { DebugHooks } from './debug-hooks';
 import { EventCalls } from './event-calls';
 import type { EventSlot } from './events';
+import { LoadedForms } from './loaded-forms';
 import { FormInstances } from './form-instances';
 import { HostEvents } from './host-events';
 import type { HostOptions } from './host-options';
@@ -107,10 +109,20 @@ export class RuntimeServices {
 		this.errors = new ErrorFlow(this.session.err);
 		this.debug = new DebugOutput(this.session, () => this.debugger?.assertion());
 		this.events = new EventCalls(this.errors);
-		const forms = new FormInstances(options, this.events, this.entry);
+		const forms = new FormInstances(
+			options,
+			this.events,
+			this.entry,
+			new LoadedForms(this.session),
+		);
 		this.instances = forms;
 		this.forms = new UserForms(options, this.events, forms);
-		this.adapter = new Adapter(this.conv, env);
+		this.adapter = new Adapter(
+			this.conv,
+			env,
+			setv,
+			options.lifetimes ? this.life.tmpO : undefined,
+		);
 		this.registry = new ProgramRegistry(
 			this.adapter,
 			options.documentObjects ?? {},
@@ -126,7 +138,10 @@ export class RuntimeServices {
 			this.events,
 			this.registry.documents,
 		);
-		this.globals = new GlobalScope(options.globals ?? {}, options.globalObject);
+		this.globals = new GlobalScope(
+			{ UserForms: forms.loaded, ...options.globals },
+			options.globalObject,
+		);
 		this.files = new FileStatements(this.session);
 		this.addresses = new Addresses(this.session);
 		this.declares = new Declares(this.session);

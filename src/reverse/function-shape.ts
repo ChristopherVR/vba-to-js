@@ -251,29 +251,6 @@ export function declaredFunction(
 	return null;
 }
 
-const packedCache = new WeakMap<readonly B.Statement[], Set<B.Node>>();
-
-/**
- * Rest parameters of the module's functions that some call spreads an array into
- * (`sum(...xs)`): VBA cannot spread, so such a parameter is one array argument that each call
- * packs, rather than a ParamArray.
- */
-export function packedRests(body: readonly B.Statement[]): Set<B.Node> {
-	const known = packedCache.get(body);
-	if (known) return known;
-	const out = new Set<B.Node>();
-	visitAll(body, (n) => {
-		if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier') return;
-		const fn = declaredFunction(body, n.callee.name);
-		const rest = fn?.params.at(-1);
-		if (rest?.type !== 'RestElement') return;
-		const from = (fn as B.FunctionDeclaration).params.length - 1;
-		if (n.arguments.some((a, i) => i >= from && a.type === 'SpreadElement')) out.add(rest);
-	});
-	packedCache.set(body, out);
-	return out;
-}
-
 /** The constructor of a class of the program, if it takes parameters. */
 export function parameterisedConstructor(d: B.ClassDeclaration): B.ClassMethod | null {
 	for (const m of d.body.body)

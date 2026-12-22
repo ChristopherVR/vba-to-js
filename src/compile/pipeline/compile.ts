@@ -78,11 +78,15 @@ function lazyForms(options: CompileOptions): ReadonlySet<string> {
 
 function bind(options: CompileOptions, lazy: ReadonlySet<string>): BoundProgram {
 	return bindProgram(options.modules, {
+		projectName: options.session?.projectName ?? 'VBAProject',
 		userForms: lazy.size > 0 || options.modules.some((m) => m.kind === 'form'),
 		formObjects: options.createUserForm !== undefined,
 		dataStructs: new DataStructs(options.dataStructs, options.maxDataStructs).names(),
 		...(options.constants ? { constants: options.constants } : {}),
-		globals: Object.keys(options.globals ?? {}),
+		globals: [
+			...Object.keys(options.globals ?? {}),
+			...(options.modules.some((m) => m.kind === 'form') ? ['UserForms'] : []),
+		],
 		globalObject: options.globalObject !== undefined,
 		documentObjects: Object.keys(options.documentObjects ?? {}),
 		declares: (lib, entry) =>

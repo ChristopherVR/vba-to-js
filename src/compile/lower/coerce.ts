@@ -1,5 +1,6 @@
 // Conversions between representations, emitted as IR. Each conversion is the code form of a
 // runtime Let-coercion, so a raw fast path and the generic path agree.
+import type { StaticType } from 'vba-interpreter/semantic';
 import { bin, lit, rtCall } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
 import type { Lowered, Repr } from './repr';
@@ -81,7 +82,7 @@ export class Coercer {
 			return l.repr.kind === 'raw' || !copy ? v : rtCall('copy', v);
 		if (l.repr.kind === 'raw' && l.repr.vt === vt) return v;
 		// A number out of the Date range raises 6 from a typed source, 13 from a Variant.
-		if (vt === 7 && l.type.kind !== 'variant') return rtCall('letAs', lit(vt), v, lit(true));
+		if (vt === 7 && isNumeric(l.type)) return rtCall('letAs', lit(vt), v, lit(true));
 		return rtCall('letAs', lit(vt), v);
 	}
 
@@ -94,3 +95,6 @@ export class Coercer {
 		return rtCall('cond', this.toValue(l));
 	}
 }
+
+/** A declared type whose value out of a Date's range raises 6; a Variant's or a String's raises 13. */
+export const isNumeric = (t: StaticType): boolean => t.kind === 'scalar' && t.name !== 'String';

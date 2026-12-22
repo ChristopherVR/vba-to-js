@@ -221,4 +221,33 @@ describe('the session meter', () => {
 		expect(() => services.session.meter?.poll?.()).toThrow(VbaAbort);
 		services.guard.end();
 	});
+
+	it('reaches the volume name and the console of the platform', async () => {
+		const files = new MemoryFileSystem();
+		const named: unknown[] = [];
+		const p = compileProgram({
+			modules: [
+				{
+					name: 'M',
+					kind: 'standard',
+					source: `Sub Main()
+Dim f: Set f = CreateObject("Scripting.FileSystemObject")
+f.GetDrive("C:").VolumeName = "NEW"
+f.GetStandardStream(1).WriteLine f.GetStandardStream(0).ReadLine
+End Sub`,
+				},
+			],
+			session: {
+				platform: {
+					...browserPlatform({
+						files: Object.assign(files, { setVolumeName: (n: string) => void named.push(n) }),
+					}),
+					standardStreams: { stdin: () => 'typed\n', stdout: (t) => void named.push(t) },
+				},
+			},
+		});
+		expect(await p.run('Main')).toMatchObject({ ok: true });
+		expect(named[0]).toBe('NEW');
+		expect(named.slice(1).join('')).toBe('typed\r\n');
+	});
 });

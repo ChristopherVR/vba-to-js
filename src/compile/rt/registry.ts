@@ -3,7 +3,6 @@
 // loader reads it back to build the `CompiledProgram`.
 import { normalizeDocumentObjects } from 'vba-interpreter/exec';
 import {
-	elemRef,
 	EMPTY,
 	escape,
 	letDefault,
@@ -23,6 +22,7 @@ import {
 import { decodeSig, type ProcSig } from '../abi/signature';
 import { isRef, type Adapter, type LateArg, type LateProc, type NativeProc } from './adapt';
 import { letPort } from './let';
+import { readWithArgs, storeWithArgs } from './objects';
 import { isP } from './promise';
 import { ClassInstance, CompiledClass, type ClassMember } from './classes';
 import type { RunEntry } from './entry';
@@ -78,6 +78,10 @@ export class ProgramRegistry {
 		private readonly forms: FormInstances,
 	) {
 		forms.dropDefault = (form) => this.dropDefault(form);
+		forms.loaded.create = (name) => {
+			const cls = this.classes.get(name.toLowerCase());
+			return cls?.options.form ? entry.enter<Value>(() => cls.create(), EMPTY) : null;
+		};
 		// Own entries only, keyed case-insensitively: a module named `constructor` or `Sheet1` finds
 		// its host object (or none), never one inherited from Object.prototype.
 		this.hosts = normalizeDocumentObjects(documentObjects);
@@ -96,7 +100,7 @@ export class ProgramRegistry {
 		const late = this.adapter.lateBound(fn, decoded, self !== undefined);
 		this.procs.push({ module, name, kind, sig: decoded, late, self });
 		if (!self) return;
-		self.cls.add(name, kind, late, [], true);
+		self.cls.add(name, kind, late, [], true, 0, decoded.params.length === 0);
 		handles(self.cls, name, kind, late, decoded);
 	};
 
@@ -142,8 +146,8 @@ export class ProgramRegistry {
 		if (kind === 'call' && key === (form ? 'userform_terminate' : 'class_terminate'))
 			cls.terminator = late;
 		const required = decoded.params.filter((p) => !p.optional && !p.paramArray).length;
-		const names = decoded.params.at(-1)?.paramArray ? params.slice(0, -1) : params;
-		cls.add(name, kind, late, names, isPublic, required);
+		const names = params.filter((_, i) => !decoded.params[i]?.paramArray);
+		cls.add(name, kind, late, names, isPublic, required, decoded.params.length === 0);
 	};
 
 	/**
@@ -193,11 +197,13 @@ export class ProgramRegistry {
 		const valueOf = (x: LateArg | undefined): Value =>
 			x === undefined ? EMPTY : isRef(x) ? x.get() : x;
 		const item = (v: Value, args: readonly LateArg[]): MaybePromise<Value> => {
-			if (args.length === 0) return v;
 			// `obj.Items(1)`: an element of an array field, or the default member of an object field.
-			if (v.vt === 9 && v.v) return v.v.get('', args.map(valueOf));
-			if (v.vt !== 8192) throw new VbaRuntimeError(450);
-			return v.v.get(args.map((x) => a.index(valueOf(x))));
+			return args.length === 0 ? v : readWithArgs(v, args);
+		};
+		const withArgs = (self: unknown, kind: 'let' | 'set', args: readonly LateArg[]) => {
+			const store = (v: Value) => storeWithArgs(v, kind, args.slice(0, -1), valueOf(args.at(-1)));
+			const held = read(self);
+			return done(isP(held) ? held.then(store) : store(held));
 		};
 		cls.add(
 			name,
@@ -214,15 +220,7 @@ export class ProgramRegistry {
 			'let',
 			(args, self) => {
 				const value = valueOf(args[args.length - 1]);
-				if (args.length > 1) {
-					const v = stored(self);
-					if (v.vt !== 8192) throw new VbaRuntimeError(450);
-					const at = elemRef(
-						v.v,
-						args.slice(0, -1).map((x) => a.index(valueOf(x))),
-					);
-					return done(letInto(at, letPlaceOf(v.v.elemVt), value, letPort));
-				}
+				if (args.length > 1) return withArgs(self, 'let', args);
 				// The field takes the value as a variable would, except that an object field passes
 				// the value's default member read once on to its own object's default member (Office
 				// calls the field's Let with that value).
@@ -250,6 +248,7 @@ export class ProgramRegistry {
 			(args, self) => {
 				const value = valueOf(args[args.length - 1]);
 				if (value.vt !== 9) throw new VbaRuntimeError(424);
+				if (args.length > 1) return withArgs(self, 'set', args);
 				write(self, value);
 				if (slot && handlers) (fieldOf(self)[slot] as EventSlot).bind(value, handlers(), self);
 				return EMPTY;

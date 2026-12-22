@@ -14,6 +14,7 @@ import type { ClassInstance } from './classes';
 import type { RunEntry } from './entry';
 import type { EventCalls } from './event-calls';
 import type { HostOptions } from './host-options';
+import type { LoadedForms } from './loaded-forms';
 import { andThen, finished } from './settle';
 
 type State = 'loading' | 'loaded' | 'closing' | 'unloaded';
@@ -44,15 +45,25 @@ export class FormInstances {
 		private readonly host: HostOptions,
 		private readonly events: EventCalls,
 		private readonly entry: RunEntry,
+		/** The global `UserForms`. */
+		readonly loaded: LoadedForms,
 	) {}
 
+	private setState(form: ClassInstance, state: State): void {
+		this.states.set(form, state);
+		this.loaded.mark(form, state !== 'unloaded');
+	}
+
 	reset(): void {
+		this.loaded.clear();
 		for (const off of [...this.connections]) off();
 	}
 
 	/** Gives a new instance its host object and runs UserForm_Initialize. */
 	initialize(form: ClassInstance): MaybePromise<void> {
-		this.states.set(form, 'loading');
+		// The last reference going takes the form out of `UserForms` without an Unload.
+		form.onTerminated = () => this.loaded.mark(form, false);
+		this.setState(form, 'loading');
 		const create = this.host.createUserForm;
 		return finished(
 			() =>
@@ -60,7 +71,7 @@ export class FormInstances {
 					if (object) this.adopt(form, object);
 					return this.event(form, 'initialize');
 				}),
-			(ok) => this.states.set(form, ok ? 'loaded' : 'unloaded'),
+			(ok) => this.setState(form, ok ? 'loaded' : 'unloaded'),
 		);
 	}
 
@@ -79,16 +90,19 @@ export class FormInstances {
 			this.connections.delete(off);
 		};
 		this.connections.add(off);
-		form.onTerminated = off;
+		form.onTerminated = () => {
+			off();
+			this.loaded.mark(form, false);
+		};
 	}
 
 	/** `Load form`: evaluating it made the instance; one that was unloaded initializes again. */
 	load(form: ClassInstance): MaybePromise<void> {
 		if (this.states.get(form) !== 'unloaded') return undefined;
-		this.states.set(form, 'loading');
+		this.setState(form, 'loading');
 		return finished(
 			() => this.event(form, 'initialize'),
-			(ok) => this.states.set(form, ok ? 'loaded' : 'unloaded'),
+			(ok) => this.setState(form, ok ? 'loaded' : 'unloaded'),
 		);
 	}
 
@@ -100,7 +114,7 @@ export class FormInstances {
 		const state = this.states.get(form);
 		if (state === 'unloaded') return undefined;
 		if (state !== 'loaded') throw cannotUnload();
-		this.states.set(form, 'closing');
+		this.setState(form, 'closing');
 		const { unloadUserForm } = this.host;
 		let closed = false;
 		const close = (accepted: boolean): MaybePromise<void> => {
@@ -119,7 +133,7 @@ export class FormInstances {
 					close,
 				),
 			() => {
-				this.states.set(form, closed ? 'unloaded' : 'loaded');
+				this.setState(form, closed ? 'unloaded' : 'loaded');
 				if (closed) this.dropDefault(form);
 			},
 		);

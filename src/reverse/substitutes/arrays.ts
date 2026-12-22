@@ -129,7 +129,7 @@ export class ArrayMethods {
 			st.emit(`${xs} = ${target}`);
 		}
 		const spread = name === 'push' && args.some((a) => a.type === 'SpreadElement');
-		const list = spread ? '' : this.x.calls.args(args);
+		const list = spread ? '' : name === 'splice' ? this.spliceArgs(args) : this.x.calls.args(args);
 		const proc = PROCEDURE_OF[name];
 		if (plain && value && !spread && proc) {
 			// A variable: the support procedure changes it and gives the value, in place, so what
@@ -176,5 +176,14 @@ export class ArrayMethods {
 		}
 		if (!plain) st.emit(`${target} = ${xs}`);
 		return result ? atom(result) : null;
+	}
+
+	/** `splice(start, count, a, b)`: the items to insert are one array, as VBA has no ParamArray after an Optional. */
+	private spliceArgs(args: readonly B.Node[]): string {
+		const place = args.slice(0, 2);
+		if (args.length < 3 || place.some((a) => a.type === 'SpreadElement'))
+			return this.x.calls.args(args);
+		const items = { type: 'ArrayExpression', elements: args.slice(2) } as B.ArrayExpression;
+		return `${this.x.calls.args(place)}, ${this.x.sub.spread.array(items).text}`;
 	}
 }

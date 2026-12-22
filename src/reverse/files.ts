@@ -66,12 +66,12 @@ export function fileText(
 			if (args.length === 1) return statement;
 			if (!second || args.length > 3) return bad();
 			const range = (v: B.Expression) =>
-				v.type === 'ArrowFunctionExpression' &&
-				!v.async &&
-				!v.params.length &&
-				v.body.type !== 'BlockStatement'
-					? text(v.body)
-					: undefined;
+				v.type !== 'ArrowFunctionExpression'
+					? text(v)
+					: // Earlier translations wrote the bounds as functions.
+						!v.async && !v.params.length && v.body.type !== 'BlockStatement'
+						? text(v.body)
+						: undefined;
 			const from =
 				third && second.type === 'Identifier' && second.name === 'undefined' ? '' : range(second);
 			const to = third ? range(third) : '';

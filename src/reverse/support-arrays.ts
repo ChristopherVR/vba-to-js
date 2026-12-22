@@ -112,8 +112,8 @@ End Function`,
 	ArraySplice: P(
 		['ArrayLength', 'ArrayPush', 'Position'],
 		`' Removes count items from position start of an array, puts items there (xs.splice(start,
-' count, ...items)), and gives back the removed items.
-Public Function ArraySplice(ByRef arr As Variant, ByVal startAt As Long, Optional ByVal count As Variant, ParamArray items() As Variant) As Variant
+' count, ...items)), and gives back the removed items. The items are one array.
+Public Function ArraySplice(ByRef arr As Variant, ByVal startAt As Long, Optional ByVal count As Variant, Optional ByVal items As Variant) As Variant
 	Dim n As Long, s As Long, c As Long, i As Long, removed As Variant, out As Variant
 	n = ArrayLength(arr)
 	s = Position(startAt, n, 0)
@@ -128,9 +128,11 @@ Public Function ArraySplice(ByRef arr As Variant, ByVal startAt As Long, Optiona
 	For i = s To s + c - 1
 		ArrayPush removed, arr(LBound(arr) + i)
 	Next
-	For i = LBound(items) To UBound(items)
-		ArrayPush out, items(i)
-	Next
+	If Not IsMissing(items) Then
+		For i = LBound(items) To UBound(items)
+			ArrayPush out, items(i)
+		Next
+	End If
 	For i = s + c To n - 1
 		ArrayPush out, arr(LBound(arr) + i)
 	Next

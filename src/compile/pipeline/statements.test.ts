@@ -121,14 +121,16 @@ End Sub`;
 		expect(await printed(src)).toEqual([' 20 ']);
 	});
 
-	it('reports a construct the compiler cannot lower at its own line', async () => {
+	it('reports a construct that cannot be compiled at its own line', async () => {
 		const src = main(`Dim a(2) As Long
 If 1 Then
 For a(1) = 1 To 2
 Next
 End If`);
 		const r = await runVba(src);
-		expect(r.diagnostics).toContain('Module1 5: A For counter must be a variable');
+		expect(r.diagnostics).toEqual([
+			"Module1 5: Variable required - can't assign to this expression",
+		]);
 		expect(r.result.error).toMatchObject({ number: 0, line: 5 });
 	});
 

@@ -109,7 +109,9 @@ export class ProcedureCompiler {
 			const sink = new FlatSink(exitValue);
 			new StatementLowerer(L, sink).body(statements);
 			try {
-				const loop = new ControlFlowLowerer(sink.instructions).lower(exitValue());
+				const loop = new ControlFlowLowerer(sink.instructions, sink.flat.cursors).lower(
+					exitValue(),
+				);
 				const block = debugFrame(ctx, L, loop);
 				if (!sink.finalizer.length) return block;
 				return [{ k: 'try', block, param: null, handler: null, finalizer: sink.finalizer }];
@@ -151,14 +153,8 @@ export class ProcedureCompiler {
 		else value = new InitialValues(L).of(p.type, null);
 		if (sigs.byRef(p)) {
 			value = L.coerce.toValue({ expr: value, repr, type: p.type });
-			if (L.ctx.lifetime && holdsObjects(p.type)) {
-				// The procedure's own variable then, released when it leaves.
-				const own = L.ctx.temp('own');
-				L.ctx.heldWith.push(own);
-				const make = exprStmt(assign(id, assign(own, rtCall('own', value))));
-				return [letStmt(own, lit(null)), ifStmt(bin('===', id, lit(undefined)), [make])];
-			}
-			value = rtCall('tmp', value);
+			// The procedure's own variable then, released when it leaves.
+			value = L.calls.args.cell(value, holdsObjects(p.type));
 		}
 		return [ifStmt(bin('===', id, lit(undefined)), [exprStmt(assign(id, value))])];
 	}

@@ -35,3 +35,7 @@ export const lv = (v: Value): MaybePromise<Value> => letValue(v);
 /** `x = value` where `x` is declared as an object (`$.ldef`): its object's default member. */
 export const ldef = (target: Value, value: Value): MaybePromise<void> =>
 	letDefault(target, value, letPort);
+
+/** `F = value` for a function (`$.ldefR`): its result's default member; a result without one takes nothing. */
+export const ldefR = (result: Value, value: Value): MaybePromise<void> =>
+	result.vt === 9 ? letDefault(result, value, letPort) : undefined;

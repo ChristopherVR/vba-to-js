@@ -57,19 +57,15 @@ export const isLateTarget = (o: object): o is LateTarget => LATE_TARGET in o;
 const isMissing = (v: Value): boolean => v.vt === 10 && v.v === MISSING_CODE;
 
 /**
- * The arguments, where an object given to a typed ByVal parameter (a Let's right side through a
+ * The arguments, where an object given to a typed parameter (a Let's right side through a
  * late-bound Property Let, say) is read to its simple value first, so a default member that
  * answers later is awaited before the parameter's conversion.
  */
-function simpleArgs(
-	sig: ProcSig,
-	args: readonly LateArg[],
-	typedRefs: boolean,
-): MaybePromise<readonly LateArg[]> {
+function simpleArgs(sig: ProcSig, args: readonly LateArg[]): MaybePromise<readonly LateArg[]> {
 	let out: MaybePromise<LateArg>[] | null = null;
 	args.forEach((a, i) => {
 		const p = sig.params[i];
-		if (!p || (p.byRef && !typedRefs) || p.paramArray || isRef(a) || a.vt !== 9) return;
+		if (!p || p.paramArray || isRef(a) || a.vt !== 9) return;
 		if (p.vt === 9 || p.vt === 12 || p.vt === 8192) return;
 		out ??= [...args];
 		out[i] = resolveDefaultMaybe(a);
@@ -80,16 +76,13 @@ function simpleArgs(
 }
 
 export class Adapter {
-	/**
-	 * A value given to a ByRef parameter is converted to its type here, as a ByVal one is. Debug
-	 * builds need it: there every ByRef parameter is a reference, also those an ordinary build
-	 * passes by value.
-	 */
-	typedRefs = false;
-
 	constructor(
 		private readonly conv: Conversions,
 		private readonly env: VbaEnv,
+		/** Error 13 for an object of another class than the parameter's. */
+		private readonly check: (v: Value, className: string) => Value,
+		/** The cell of a value given to a ByRef parameter that can hold an object. */
+		private readonly cell: (v: Value) => Ref = tempRef,
 	) {}
 
 	/** Converts a raw JS result of declared type `vt` into a Value. */
@@ -135,6 +128,11 @@ export class Adapter {
 		return ref instanceof Cell ? tempRef(stored) : ref;
 	}
 
+	/** The cell of a value given to a ByRef parameter of type `vt`. */
+	private temporary(v: Value, vt: number): Ref {
+		return vt === 9 || vt === 12 ? this.cell(v) : tempRef(v);
+	}
+
 	/** An array index from a Value. */
 	readonly index = (v: Value): number => this.conv.toLng(v);
 
@@ -147,7 +145,7 @@ export class Adapter {
 			return isP(r) ? r.then((x) => this.result(sig.returns, x)) : this.result(sig.returns, r);
 		};
 		return (args, self) => {
-			const settled = simpleArgs(sig, args, this.typedRefs);
+			const settled = simpleArgs(sig, args);
 			return isP(settled) ? settled.then((a) => run(a, self)) : run(settled, self);
 		};
 	}
@@ -160,16 +158,16 @@ export class Adapter {
 	private nativeArgs(sig: ProcSig, args: readonly LateArg[]): unknown[] {
 		const out: unknown[] = [];
 		const params = sig.params;
-		const last = params[params.length - 1];
-		const hasRest = last?.paramArray === true;
-		const fixed = hasRest ? params.length - 1 : params.length;
-		if (!hasRest && args.length > fixed) throw new VbaRuntimeError(450);
-		for (let i = 0; i < fixed; i++) {
-			out.push(this.nativeArg(params[i] as ParamSig, args[i]));
-		}
-		if (hasRest) {
-			out.push(paramArray(args.slice(fixed), this.env));
-		}
+		const rest = params.findIndex((p) => p.paramArray);
+		const fixed = rest < 0 ? params.length : rest;
+		if (rest < 0 && args.length > fixed) throw new VbaRuntimeError(450);
+		for (let i = 0; i < fixed; i++) out.push(this.nativeArg(params[i] as ParamSig, args[i]));
+		if (rest < 0) return out;
+		// A Property Let or Set has its value after the ParamArray.
+		const after = params.slice(rest + 1);
+		const end = Math.max(rest, args.length - after.length);
+		out.push(paramArray(args.slice(rest, end), this.env));
+		after.forEach((p, i) => out.push(this.nativeArg(p, args[end + i])));
 		return out;
 	}
 
@@ -178,9 +176,13 @@ export class Adapter {
 			if (!p.optional) throw new VbaRuntimeError(449);
 			return undefined;
 		}
+		if (p.className !== undefined) {
+			const v = isRef(a) ? a.get() : a;
+			if (v.vt === 9) this.check(v, p.className);
+		}
 		if (p.byRef) {
 			if (isRef(a)) return p.checked ? this.convertedRef(a, p.vt, a.get()) : a;
-			return tempRef(this.typedRefs && p.vt !== 8192 ? this.store(p.vt, a) : copyValue(a));
+			return this.temporary(p.vt === 8192 ? copyValue(a) : this.store(p.vt, a), p.vt);
 		}
 		const v = isRef(a) ? a.get() : a;
 		if (p.repr === 'raw') return this.unbox(p.vt, v);

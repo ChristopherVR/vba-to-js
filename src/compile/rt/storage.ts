@@ -4,6 +4,7 @@
 import {
 	arrayOf,
 	assignArray,
+	assignRecord,
 	copyValue,
 	defineUdt,
 	escape,
@@ -53,6 +54,8 @@ export class Storage {
 	readonly tmp = (v: Value): Ref => tempRef(v);
 	readonly elemRef = (a: VbaArray, indices: readonly number[]): Ref => new ElementRef(a, indices);
 	readonly fieldRef = (u: Udt, field: string): Ref => new FieldRef(u, field);
+	/** A record's field declared As New, with its object. */
+	readonly fieldN = (u: Udt, field: string): Value => new FieldRef(u, field).get();
 	/** The value an assignment stores (arrays and UDTs copied). */
 	readonly copy = (v: Value): Value => copyValue(v);
 
@@ -128,9 +131,16 @@ export class Storage {
 		elemVt: number,
 		bounds: readonly number[],
 		preserve: boolean,
-		typed = false,
+		typed: boolean | 'basic' = false,
 		init?: (() => Value) | number,
 	): Value => {
+		if (v.vt === 8192) {
+			// A For Each walks it.
+			if (v.v.held > 0) throw new VbaRuntimeError(10);
+			// Preserve keeps the elements, so also their type (plain Basic does not check).
+			if (preserve && typed === true && v.v.rank > 0 && v.v.elemVt !== elemVt)
+				throw new VbaRuntimeError(13);
+		}
 		if (v.vt === 8192 && (preserve || (!v.v.fixed && !typed))) {
 			// In a Variant, ReDim Preserve may also change the last lower bound.
 			v.v.redim(boundsOf(bounds), preserve, true);
@@ -159,23 +169,24 @@ export class Storage {
 		return a instanceof VbaArray ? a : this.arrayOf(a);
 	}
 
-	/** Declares a user-defined type. */
 	/**
 	 * Declares a user-defined type from flat field entries: name, VT, fixed length (or null), the
-	 * nested type (or null), the factory of an array field (or null), then the next field.
+	 * nested type (or null), the factory of an array field, or of the object of one
+	 * declared As New (or null), then the next field.
 	 */
 	readonly udt = (name: string, flat: readonly unknown[]): UdtType => {
 		const fields: UdtField[] = [];
 		for (let i = 0; i + 4 < flat.length; i += 5) {
 			const fixedLength = flat[i + 2] as number | null;
 			const type = flat[i + 3] as UdtType | null;
-			const array = flat[i + 4] as (() => VbaArray) | null;
+			const make = flat[i + 4] as (() => unknown) | null;
 			fields.push({
 				name: String(flat[i]),
 				vt: flat[i + 1] as number,
 				...(fixedLength !== null ? { fixedLength } : {}),
 				...(type ? { type } : {}),
-				...(array ? { array } : {}),
+				...(make && flat[i + 1] === 9 ? { create: make as () => Value } : {}),
+				...(make && flat[i + 1] === 8192 ? { array: make as () => VbaArray } : {}),
 			});
 		}
 		return defineUdt(name, fields, this.env);
@@ -185,11 +196,9 @@ export class Storage {
 	 * With block or a reference over `a` sees the new fields, as in VBA). 13 for another type.
 	 */
 	readonly udtInto = (target: Value, source: Value): void => {
-		if (target.vt !== 36 || source.vt !== 36 || target.v.type !== source.v.type) {
+		if (target.vt !== 36 || source.vt !== 36 || target.v.type !== source.v.type)
 			throw new VbaRuntimeError(13);
-		}
-		const copy = copyValue(source) as typeof source;
-		target.v.values.splice(0, target.v.values.length, ...copy.v.values);
+		assignRecord(target.v, source.v);
 	};
 
 	/** A new value of a user-defined type. */

@@ -9,7 +9,7 @@ import type * as B from '@babel/types';
 import { vbaIdentifier } from '../bridge/names';
 import type { ModuleContext, ProcedureContext } from './context';
 import { shortType } from './declaration-style';
-import { packedRests } from './function-shape';
+import { packedRests, restAfterOptional } from './packed-rest';
 import type { StatementWriter } from './statements';
 import { VARIANT, heldArray, type VbaType } from './types';
 import { isConstant, isDefault } from './variables';
@@ -58,6 +58,7 @@ export class ParameterWriter {
 		private readonly ctx: ModuleContext,
 		private readonly proc: ProcedureContext,
 		private readonly st: StatementWriter,
+		private readonly list: readonly B.Node[] = [],
 	) {}
 
 	/** A parameter as VBA. */
@@ -90,12 +91,22 @@ export class ParameterWriter {
 			const type: VbaType = t.list ? t : { ...VARIANT, array: true, rank: 1 };
 			const name = vbaIdentifier(this.proc.shadowNames.get(id) ?? id);
 			this.proc.declare(id, { vbaName: name, type, ref: false }, node.argument);
-			if (this.ctx.handwritten && packedRests(this.ctx.info.source.program?.body ?? []).has(node)) {
-				this.ctx.substitute(
-					node,
-					'A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each call passes its items as an array',
-				);
-				return `ByVal ${vbaIdentifier(id)} As Variant`;
+			if (this.ctx.handwritten) {
+				const optional = restAfterOptional(this.list);
+				const packed = packedRests(this.ctx.info.source.program?.body ?? []).has(node);
+				if (optional && !packed)
+					this.ctx.unsupported(
+						node,
+						'VBA has no ParamArray after an Optional parameter: give the other parameters no default, or take an array',
+					);
+				else if (packed)
+					this.ctx.substitute(
+						node,
+						optional
+							? 'VBA has no ParamArray after an Optional parameter: the rest parameter is one array argument, and each call passes its items as an array'
+							: 'A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each call passes its items as an array',
+					);
+				if (packed || optional) return `${optional ? 'Optional ' : ''}ByVal ${name} As Variant`;
 			}
 			return `ParamArray ${name}() As Variant`;
 		}

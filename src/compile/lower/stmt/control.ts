@@ -43,10 +43,11 @@ export class ControlLowerer {
 		const temp = this.L.ctx.temp('sel');
 		this.L.ctx.declare(temp);
 		const held: Lowered = { ...subject, expr: temp };
-		const typed = this.L.exprs.operators.typedOperand(s.subject);
 		const arms = s.cases.map((c) => ({
 			test: () => {
-				const tests = c.tests.map((t) => endTest(this.scope, t, () => this.test(held, typed, t)));
+				const tests = c.tests.map((t) =>
+					endTest(this.scope, t, () => this.test(held, s.subject, t)),
+				);
 				return pauseIn(
 					this.L.ctx,
 					c,
@@ -71,12 +72,12 @@ export class ControlLowerer {
 		this.scope.sink.ifElse(arms, otherwise ? () => this.scope.body(otherwise) : null);
 	}
 
-	/** One Case test; `typed` when the subject is a typed operand (each Case value may add it). */
-	private test(subject: Lowered, typed: boolean, t: CaseTest): JsExpr {
+	/** One Case test: the subject, held in a temporary, against what the Case gives. */
+	private test(subject: Lowered, of: Expression, t: CaseTest): JsExpr {
 		const ops = this.L.exprs.operators;
 		const cond = (l: Lowered): JsExpr => this.L.coerce.toCondition(l);
 		const rel = (op: '=' | '<>' | '<' | '>' | '<=' | '>=', e: Expression): JsExpr =>
-			cond(ops.relation(op, subject, this.L.expr(e), typed || ops.typedOperand(e)));
+			cond(ops.relation(op, subject, this.L.expr(e), this.L.ctx.bound.comparisonTyping(of, e)));
 		switch (t.kind) {
 			case 'CaseValue':
 				return rel('=', t.value);

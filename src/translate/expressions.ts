@@ -27,14 +27,16 @@ export interface TExpr {
 	readonly expr: Expr;
 	readonly type: StaticType;
 	readonly cat: Category;
-	readonly typedOperand: boolean;
+	readonly source: Expression;
+	/** `expr` is a value `source` gave before, with its numeric subtype. */
+	readonly read?: boolean;
 }
 
-export const texpr = (expr: Expr, type: StaticType, typedOperand: boolean): TExpr => ({
+export const texpr = (expr: Expr, type: StaticType, source: Expression): TExpr => ({
 	expr,
 	type,
 	cat: categoryOf(type),
-	typedOperand,
+	source,
 });
 
 export class ExpressionTranslator {
@@ -71,7 +73,7 @@ export class ExpressionTranslator {
 				? { kind: 'postfix', op: '!', operand: expr }
 				: expr;
 		if (read !== expr) this.ctx.waits?.like(read, expr);
-		return texpr(read, type, this.ctx.bound.isTypedOperand(e));
+		return texpr(read, type, e);
 	}
 
 	/** The expression's TypeScript. */
@@ -282,7 +284,10 @@ export class ExpressionTranslator {
 			case 'declare':
 				return this.calls.callName(e, b);
 			case 'unresolved':
-				return id(this.ctx.valueName(b.name));
+				// The binder reported a member that does not exist (`Debug.Foo`).
+				return e.kind === 'MemberAccess'
+					? call(this.helper('notTranslated'), [str(this.sourceText(e))])
+					: id(this.ctx.valueName(b.name));
 			case 'member':
 			case 'udtField':
 			case 'errMember':

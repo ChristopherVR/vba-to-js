@@ -46,13 +46,15 @@ import { classFacts, instanceOf, setv, type ClassInstance } from './classes';
 import { errHostObject } from './errors';
 import type { Handler } from './event-calls';
 import { EventSlot, raiseEvent } from './events';
-import { ldef, lv } from './let';
-import { forContinues } from './loops';
+import { ldef, ldefR, lv } from './let';
+import { each, forContinues } from './loops';
+import { hs } from './lifetime';
 import { named, namedRef, ObjectAccess, isP, objectOf, sy } from './objects';
 import { createLibrary } from './library';
 import { newLibraryObject } from './library-objects';
 import { ownObject } from './library-arguments';
 import { andThen } from './settle';
+import { refArgument } from './ref-arg';
 import { StringStatements } from './strings';
 import type { RuntimeServices } from './runtime';
 
@@ -169,6 +171,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		mlet: reach(o.mlet),
 		lv: reach(lv),
 		ldef: reach(ldef),
+		ldefR: reach(ldefR),
 		mset: reach(o.mset),
 		idx: reach((v: Value, args: readonly Value[], names?: LateNamed) =>
 			o.idx(v, args, st.ix, names),
@@ -210,8 +213,11 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			? (get: () => Value, set: (v: Value) => void) => debug.own(st.ref(get, set))
 			: st.ref,
 		tmp: st.tmp,
+		refArg: (ref: Ref, vt: number, name: string | undefined, checked: boolean) =>
+			refArgument(s.adapter, ref, vt, name, checked),
 		elemRef: st.elemRef,
 		fieldRef: st.fieldRef,
+		fieldN: st.fieldN,
 		ix: st.ix,
 		ixD: st.ixD,
 		arr: st.arr,
@@ -262,10 +268,15 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			raiseEvent(self, name, args),
 		eventSlot: () => new EventSlot(s.entry, s.events, s.connections),
 		handlers: (entries: readonly unknown[]) => handlerMap(s.adapter, entries),
-		each: (v: ConstructorParameters<typeof ForEachCursor>[0]) => new ForEachCursor(v),
+		each,
 		eachBroken: () => ForEachCursor.broken(),
-		forCont: (counter: Value, end: Value, step: Value) =>
-			forContinues(ops.cmp, counter, end, ops.cmp(step, ZERO, 2) ?? 0),
+		forCont: (counter: Value, end: Value, step: Value, basic?: boolean) =>
+			forContinues(ops.cmp, counter, end, ops.cmp(step, ZERO, 2) ?? 0, basic),
+		/** A step has to be a number before the loop starts (94 for Null). */
+		forStep: (step: Value): Value => {
+			conv.toDbl(step);
+			return step;
+		},
 		midSet: strs.midSet,
 		midBSet: strs.midBSet,
 		lset: strs.lset,
@@ -315,10 +326,13 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		newColl: () => vObj(ownObject(collectionObject(s.session), 'collection')),
 		sy,
 		sw: s.life.sw,
+		hs,
 		ws: s.life.ws,
 		hd: s.life.hd,
 		rl: s.life.rl,
-		own: s.life.own,
+		tmpO: s.life.tmpO,
+		hold: s.life.hold,
+		rlArg: s.life.rlArg,
 		esc: s.life.esc,
 		gc: s.life.gc,
 		gcErr: s.life.gcErr,
@@ -336,14 +350,11 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		fWidth: s.files.width,
 		fName: s.files.name,
 		pinE: s.guard.pins.elem,
-		pinT: s.guard.pins.temp,
-		pinV: s.guard.pins.value,
 		autoEl: st.autoEl,
 		pinN: (...[a, indices, create]: Parameters<typeof st.autoEl>) =>
 			andThen(st.autoEl(a, indices, create), () => s.guard.pins.elem(a, indices)),
 		// Only debug builds use these.
 		dbg: debug?.enter.bind(debug),
-		dbgArg: debug?.argument.bind(debug),
 		dbgDef: debug?.define.bind(debug),
 	};
 	return Object.freeze(facade);

@@ -71,8 +71,8 @@ export function instantiate(
 	});
 	if (debug) services.debugger = debug(services);
 	const lines = prepared.lines;
-	const locate = (): VbaStackFrame | undefined => {
-		const at = lines[services.guard.ln];
+	const locate = (line: number): VbaStackFrame | undefined => {
+		const at = lines[line];
 		return at && { module: at.module, procedure: at.procedure, line: at.line, column: at.column };
 	};
 	const diagnostics = [...prepared.diagnostics];
@@ -84,7 +84,7 @@ export function instantiate(
 		load(createFacade(services));
 	} catch (e) {
 		const err = toVbaError(e);
-		const at = locate();
+		const at = locate(services.guard.ln);
 		loadError = {
 			code: 'compile',
 			message: `Module initialisation failed: ${'description' in err ? err.description : err.message}`,

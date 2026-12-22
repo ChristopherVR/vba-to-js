@@ -1,13 +1,12 @@
 // Let and Set assignments ([MS-VBAL] 5.4.3.8, 5.4.3.9): to a variable's place, an array element,
 // a UDT field, a property of a compiled class or module (property-store.ts), a late-bound member,
 // or a name only the host knows.
-import type { AssignmentStatement, Expression } from 'vba-interpreter/lang';
+import type { Argument, AssignmentStatement, Expression } from 'vba-interpreter/lang';
 import {
 	basicAssignment,
 	isVariant,
 	VARIANT,
 	type Binding,
-	type CallSite,
 	type LibraryFunction,
 	type StaticType,
 } from 'vba-interpreter/semantic';
@@ -18,11 +17,10 @@ import { ME } from '../context';
 import type { LateArguments } from '../expr/args';
 import { LowerError } from '../errors';
 import { holdsObjects } from '../analysis';
+import { isNumeric } from '../coerce';
 import { PropertyStoreLowerer } from './property-store';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
-
-const EMPTY_SITE: CallSite = { params: [], rest: [] };
 
 export class AssignmentLowerer {
 	private readonly props: PropertyStoreLowerer;
@@ -125,6 +123,11 @@ export class AssignmentLowerer {
 			}
 			case 'Name':
 				return this.named(target, b, value, set);
+			case 'Me': {
+				// `Me = x` assigns the instance's default member.
+				const me = this.L.value(target);
+				return [exprStmt(this.L.settle(rtCall('mlet', me, lit(''), array([]), value)))];
+			}
 			default:
 				throw new LowerError('This expression cannot be assigned to', target.span);
 		}
@@ -168,7 +171,12 @@ export class AssignmentLowerer {
 		if (element.kind !== 'scalar' || element.fixedLength) return v;
 		return from.kind === 'scalar' && from.vt === element.vt
 			? v
-			: rtCall('letAs', lit(element.vt), v);
+			: rtCall(
+					'letAs',
+					lit(element.vt),
+					v,
+					...(element.vt === 7 && isNumeric(from) ? [lit(true)] : []),
+				);
 	}
 
 	/** `Date = d`, `Time = t`, `Calendar = c`: the assignable names of VBA's library. */
@@ -210,16 +218,17 @@ export class AssignmentLowerer {
 				// default member; any other element stores the right side's Let value.
 				if (element.kind === 'object')
 					return [...t.pre, this.letDefault(this.L.value(target), t.ref)];
-				const store = method(
-					this.L.calls.arrayOf(target.target),
-					'set',
-					this.L.calls.args.indices(target.args),
-					t.ref,
-				);
+				const arr = this.L.calls.arrayOf(target.target);
+				const at = this.L.calls.args.indices(target.args);
+				// A record element is storage, as a record variable is.
+				const store =
+					element.kind === 'udt'
+						? rtCall('udtInto', method(arr, 'get', at), t.ref)
+						: method(arr, 'set', at, t.ref);
 				return [...t.pre, exprStmt(store)];
 			}
 			case 'call':
-				return this.props.store(target.target, inv.group, inv.site, value, set);
+				return this.call(target, target.target, target.args, value, set);
 			case 'member': {
 				const tb = this.L.ctx.bound.binding(target.target);
 				if (tb?.kind === 'dynamic') {
@@ -269,6 +278,14 @@ export class AssignmentLowerer {
 				];
 			}
 			case 'dynamic': {
+				// `a() = b` assigns the whole array.
+				if (inv.whole)
+					return this.store(
+						target.target,
+						{ expr: value, repr: { kind: 'value', vt: 12 }, type: from },
+						null,
+						set,
+					);
 				const b = this.L.ctx.bound.binding(target.target);
 				const args = this.L.calls.args.late(target.args);
 				if (b?.kind === 'dynamic' && !basic)
@@ -278,6 +295,28 @@ export class AssignmentLowerer {
 			default:
 				throw new LowerError('This call cannot be assigned to', target.span);
 		}
+	}
+
+	/**
+	 * `P(args) = value` for a procedure: its Property Let or Set. Without one, the value goes to
+	 * the default member, or the element, of what a call returns.
+	 */
+	private call(
+		node: Expression,
+		target: Expression,
+		args: readonly Argument[],
+		value: JsExpr,
+		set: boolean,
+	): JsStmt[] {
+		const inv = this.L.calls.invocation(node);
+		if (inv.kind !== 'call') throw new LowerError('This call cannot be assigned to', node.span);
+		if (inv.throughResult) {
+			const result = this.L.coerce.toValue(this.L.calls.value(node, target, args));
+			return [exprStmt(this.L.settle(rtCall('ldefR', result, value)))];
+		}
+		if (!inv.indexResult) return this.props.store(target, inv.group, inv.site, value, set);
+		const base = this.L.coerce.toValue(this.L.calls.result(target, inv.group));
+		return this.item(base, this.L.calls.args.late(args), value, set, false);
 	}
 
 	/** `v(args) = value` decided at run time: an array element or a default member. */
@@ -313,7 +352,7 @@ export class AssignmentLowerer {
 				return [exprStmt(method(udt, 'set', lit(b.field.name), kept))];
 			}
 			case 'procedure':
-				return this.props.store(target, b.group, EMPTY_SITE, value, set);
+				return this.call(target, target, [], value, set);
 			case 'member':
 			case 'errMember': {
 				const object = b.kind === 'errMember' ? rt('errObj') : this.L.exprs.names.object(target);
@@ -332,7 +371,7 @@ export class AssignmentLowerer {
 	}
 
 	private named(target: Expression, b: Binding | null, value: JsExpr, set: boolean): JsStmt[] {
-		if (b?.kind === 'procedure') return this.props.store(target, b.group, EMPTY_SITE, value, set);
+		if (b?.kind === 'procedure') return this.call(target, target, [], value, set);
 		if (b?.kind === 'dynamic') return [this.dynamic(b, null, value, set ? 'set' : 'let')];
 		throw new LowerError(`Cannot assign to ${b?.kind ?? 'this name'}`, target.span);
 	}

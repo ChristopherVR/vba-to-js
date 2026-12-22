@@ -1,7 +1,7 @@
 // Loops: For ([MS-VBAL] 5.4.2.3), For Each (5.4.2.4), Do ... Loop (5.4.2.1) and While ... Wend
-// (5.4.2.2). A For loop over a raw Integer, Long or Double counter is a JavaScript loop with the
-// runtime's overflow check on the step; any other counter goes through the runtime's Variant
-// comparison and addition.
+// (5.4.2.2). A For loop whose counter, end and step are raw numbers is a JavaScript loop with the
+// runtime's overflow check on the step; any other goes through the runtime's comparison and
+// addition, as the end and step keep their own types.
 import type {
 	DoLoopStatement,
 	Expression,
@@ -10,14 +10,38 @@ import type {
 	WhileStatement,
 } from 'vba-interpreter/lang';
 import { isVariant } from 'vba-interpreter/semantic';
-import { assign, bin, cond, exprStmt, lit, method, not, prop, rtCall } from '../../ir/build';
+import {
+	assign,
+	bin,
+	cond,
+	exprStmt,
+	ifStmt,
+	lit,
+	method,
+	not,
+	prop,
+	rtCall,
+} from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { pauseIn } from '../debug';
 import { LowerError } from '../errors';
-import type { Place } from '../places';
+import { RefPlace, type Place } from '../places';
+import { boundaryReprOf, isNumRaw, type Lowered } from '../repr';
 import { endHeader, endTest, type StatementScope } from './context';
 
 const CHECK: Readonly<Record<number, string>> = { 2: 'ckInt', 3: 'ckLng' };
+
+/** A number held raw, which compares and adds as itself. */
+const isExact = (l: Lowered): boolean => isNumRaw(l.repr);
+const isDouble = (l: Lowered): boolean => l.repr.kind === 'raw' && l.repr.vt === 5;
+
+/** What a For header evaluates besides its start, and the borrows lowered before it. */
+interface Header {
+	readonly pre: readonly JsStmt[];
+	readonly end: Lowered;
+	readonly step: Lowered | null;
+	readonly pins: number;
+}
 
 export class LoopLowerer {
 	constructor(private readonly scope: StatementScope) {}
@@ -26,35 +50,58 @@ export class LoopLowerer {
 		return this.scope.L;
 	}
 
-	private counterPlace(e: Expression): Place {
-		const b = this.L.ctx.bound.binding(e);
+	/** The loop's variable, and what makes a reference to it first when it is a record's field. */
+	private counterPlace(e: Expression): { readonly place: Place; readonly pre: JsStmt[] } {
+		const { ctx } = this.L;
+		const b = ctx.bound.binding(e);
 		const place = b ? this.L.exprs.names.place(b) : null;
-		if (!place) throw new LowerError('A For counter must be a variable', e.span);
-		return place;
+		if (place) return { place, pre: [] };
+		if (b?.kind !== 'udtField') throw new LowerError('A For counter must be a variable', e.span);
+		const ref = ctx.declare(ctx.temp('field'));
+		return {
+			place: new RefPlace(ref, boundaryReprOf(b.field.type), b.field.type),
+			pre: [exprStmt(assign(ref, this.L.calls.args.reference(e)))],
+		};
 	}
 
 	for(s: ForStatement): void {
-		const counter = this.counterPlace(s.counter);
-		const repr = counter.repr;
-		if (repr.kind === 'raw' && (repr.vt === 2 || repr.vt === 3 || repr.vt === 5)) {
-			this.rawFor(s, counter, repr.vt);
-		} else this.valueFor(s, counter);
+		const { pins } = this.L.ctx;
+		const { place, pre } = this.counterPlace(s.counter);
+		const vt = place.repr.kind === 'raw' ? place.repr.vt : 0;
+		const end = this.L.scalar(this.L.expr(s.end));
+		const step = s.step === null ? null : this.L.scalar(this.L.expr(s.step));
+		const raw = (vt === 2 || vt === 3 || vt === 5) && isExact(end);
+		if (raw && (!step || (isExact(step) && (vt === 5 || !isDouble(step)))))
+			this.rawFor(s, place, vt, { pre, end, step, pins });
+		else this.valueFor(s, place, { pre, end, step, pins });
 	}
 
-	private rawFor(s: ForStatement, counter: Place, vt: number): void {
-		const ctx = this.L.ctx;
-		const pins = ctx.pins;
+	/**
+	 * A numeric counter whose end and step are numbers too: compared and added as they are. The
+	 * bounds are all evaluated before the counter changes.
+	 */
+	private rawFor(
+		s: ForStatement,
+		counter: Place,
+		vt: number,
+		{ pre, end: limit, step: by, pins }: Header,
+	): void {
+		const { ctx } = this.L;
 		const start = this.L.raw(s.start, vt);
 		const end = ctx.declare(ctx.temp('end'));
-		const init: JsStmt[] = [counter.write(start), exprStmt(assign(end, this.L.raw(s.end, vt)))];
 		const literal = s.step === null ? 1 : this.literalNumber(s.step);
+		const bounds: JsStmt[] = [exprStmt(assign(end, this.L.coerce.toRaw(limit, 5)))];
 		let step: JsExpr;
-		if (literal !== null) step = lit(literal);
+		if (literal !== null || !by) step = lit(literal ?? 1);
 		else {
 			step = ctx.declare(ctx.temp('step'));
-			init.push(exprStmt(assign(step as never, this.L.raw(s.step as Expression, vt))));
+			bounds.push(exprStmt(assign(step as never, this.L.coerce.toRaw(by, 5))));
 		}
-		this.scope.sink.code([...init, ...endHeader(this.scope, pins)]);
+		this.scope.sink.code([
+			...pre,
+			...this.startLast(s, start, (v) => counter.write(v), bounds),
+			...endHeader(this.scope, pins),
+		]);
 		const c = counter.read();
 		const up = bin('<=', c, end);
 		const down = bin('>=', c, end);
@@ -62,11 +109,43 @@ export class LoopLowerer {
 			literal !== null ? (literal >= 0 ? up : down) : cond(bin('>=', step, lit(0)), up, down);
 		const next = bin('+', c, step);
 		const check = CHECK[vt];
+		this.loop(s, literal !== null ? end : step, test, () => [
+			counter.write(check ? rtCall(check, next) : next),
+		]);
+	}
+
+	/**
+	 * The header's code: the start value first, stored once the bounds are known (at once when
+	 * they are constants, which cannot tell).
+	 */
+	private startLast(
+		s: ForStatement,
+		start: JsExpr,
+		write: (v: JsExpr) => JsStmt,
+		bounds: readonly JsStmt[],
+	): JsStmt[] {
+		const constant = (e: Expression | null) => e === null || this.literalNumber(e) !== null;
+		if (start.k === 'lit' || (constant(s.end) && constant(s.step)))
+			return start.k === 'lit' ? [...bounds, write(start)] : [write(start), ...bounds];
+		const from = this.L.ctx.declare(this.L.ctx.temp('start'));
+		return [exprStmt(assign(from, start)), ...bounds, write(from)];
+	}
+
+	/** `last` is what the header evaluates last: undefined when it has not run, or has failed. */
+	private loop(s: ForStatement, last: JsExpr, test: JsExpr, update: () => JsStmt[]): void {
+		// In a procedure with jumps the header may not have run, or have failed under Resume Next:
+		// the body runs then, and its Next raises error 92.
+		const { flat } = this.L.ctx;
+		const missing = bin('===', last, lit(undefined));
 		this.scope.sink.loop({
 			kind: 'For',
 			pre: () => test,
+			...(flat ? { first: () => bin('||', missing, test) } : {}),
 			body: () => this.scope.body(s.body),
-			update: () => [counter.write(check ? rtCall(check, next) : next)],
+			update: () => [
+				...(flat ? [ifStmt(missing, [exprStmt(rtCall('raise', lit(92)))])] : []),
+				...update(),
+			],
 		});
 	}
 
@@ -79,47 +158,67 @@ export class LoopLowerer {
 		return null;
 	}
 
-	private valueFor(s: ForStatement, counter: Place): void {
-		const ctx = this.L.ctx;
-		const pins = ctx.pins;
+	private valueFor(
+		s: ForStatement,
+		counter: Place,
+		{ pre, end: limit, step: by, pins }: Header,
+	): void {
+		const { ctx } = this.L;
 		const end = ctx.declare(ctx.temp('end'));
 		const step = ctx.declare(ctx.temp('step'));
+		const { toValue, toRepr } = {
+			toValue: (l: Lowered) => this.L.coerce.toValue(l),
+			toRepr: (l: Lowered) => this.L.coerce.toRepr(l, counter.repr),
+		};
 		const asValue = (): JsExpr =>
-			this.L.coerce.toValue({ expr: counter.read(), repr: counter.repr, type: counter.type });
+			toValue({ expr: counter.read(), repr: counter.repr, type: counter.type });
+		const start = this.L.scalar(this.L.expr(s.start));
+		// The start is converted to the counter's type when it is stored, after the bounds.
+		const store = (v: JsExpr) =>
+			counter.write(toRepr(v === start.expr ? start : { ...start, expr: v }));
 		this.scope.sink.code([
-			counter.write(this.L.coerce.toRepr(this.L.scalar(this.L.expr(s.start)), counter.repr)),
-			exprStmt(assign(end, this.L.simpleValue(s.end))),
-			exprStmt(assign(step, s.step ? this.L.simpleValue(s.step) : rtCall('vInt', lit(1)))),
+			...pre,
+			...this.startLast(s, start.expr, store, [
+				exprStmt(assign(end, toValue(limit))),
+				exprStmt(assign(step, by ? rtCall('forStep', toValue(by)) : rtCall('vInt', lit(1)))),
+			]),
 			...endHeader(this.scope, pins),
 		]);
 		const strict = !isVariant(counter.type);
-		this.scope.sink.loop({
-			kind: 'For',
-			pre: () => rtCall('forCont', asValue(), end, step),
-			body: () => this.scope.body(s.body),
-			update: () => {
-				const sum = rtCall('add', asValue(), step, lit(strict));
-				const l = { expr: sum, repr: { kind: 'value', vt: 12 } as const, type: counter.type };
-				return [counter.write(this.L.coerce.toRepr(l, counter.repr))];
-			},
+		const basic = ctx.module.basic ? [lit(true)] : [];
+		this.loop(s, step, rtCall('forCont', asValue(), end, step, ...basic), () => {
+			const sum = rtCall('add', asValue(), step, lit(strict));
+			return [
+				counter.write(toRepr({ expr: sum, repr: { kind: 'value', vt: 12 }, type: counter.type })),
+			];
 		});
 	}
 
 	forEach(s: ForEachStatement): void {
-		const ctx = this.L.ctx;
-		const element = this.counterPlace(s.element);
+		const { ctx } = this.L;
+		const pins = ctx.pins;
+		const { place: element, pre } = this.counterPlace(s.element);
 		const cursor = ctx.declare(ctx.temp('each'));
 		const source = this.L.expr(s.collection);
+		// A Variant takes no other value while the loop walks the array it holds.
+		const holds = source.repr.kind !== 'array' && !ctx.module.basic;
 		const holder = source.repr.kind === 'array' ? source.expr : this.L.coerce.toValue(source);
-		const start = exprStmt(assign(cursor, rtCall('each', holder)));
+		const start = exprStmt(assign(cursor, rtCall('each', holder, ...(holds ? [lit(true)] : []))));
 		const close = method(cursor, 'close');
-		const cleanup = exprStmt(ctx.flat ? bin('&&', cursor, close) : close);
+		// A counted loop's cursor is released with the procedure's variables instead.
+		const plain = exprStmt(ctx.flat || ctx.lifetime ? bin('&&', cursor, close) : close);
+		const cleanup =
+			ctx.flat || ctx.lifetime ? [plain, exprStmt(assign(cursor, lit(undefined)))] : [plain];
+		if (ctx.lifetime) ctx.heldEach.push(cursor);
 		// Under On Error the cursor first holds a broken one, which a failed start leaves in place.
 		// A transfer back to the header closes the previous cursor before evaluating
 		// the group. Cursor.close is idempotent after normal completion or Exit For.
-		this.scope.sink.code(
-			ctx.flat ? [cleanup, exprStmt(assign(cursor, rtCall('eachBroken'))), start] : [start],
-		);
+		this.scope.sink.code([
+			...pre,
+			...(ctx.flat ? [plain, exprStmt(assign(cursor, rtCall('eachBroken')))] : []),
+			start,
+			...endHeader(this.scope, pins),
+		]);
 		const next = method(cursor, 'next');
 		const more = ctx.isAsync ? this.L.settle(next) : rtCall('sy', next);
 		this.scope.sink.loop({
@@ -136,10 +235,18 @@ export class LoopLowerer {
 				const store = element.assign(name === null ? item : rtCall('setv', item, lit(name)));
 				this.scope.sink.code([
 					exprStmt(ctx.flat ? bin('||', prop(cursor, 'broken'), store) : store),
+					// What the element replaced goes before the body runs.
+					...(ctx.lifetime ? endHeader(this.scope, ctx.pins) : []),
 				]);
 				this.scope.body(s.body);
 			},
-			cleanup: [cleanup],
+			// A jump into the body found no cursor.
+			...(ctx.flat && !ctx.module.basic
+				? { again: [ifStmt(not(cursor), [exprStmt(rtCall('raise', lit(92)))])] }
+				: {}),
+			cleanup,
+			...(ctx.lifetime ? { unprotected: true } : {}),
+			...(ctx.flat && holds ? { cursor } : {}),
 		});
 	}
 

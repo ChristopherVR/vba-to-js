@@ -101,9 +101,10 @@ export class FileLowerer {
 		return [exprStmt(rtCall('fSeek', n, this.operand(s.position)))];
 	}
 
-	/** `Lock` and `Unlock`: the file number is checked; the records are not evaluated. */
+	/** `Lock` and `Unlock`: the range is evaluated and checked, though nothing is locked. */
 	lock(s: LockStatement): JsStmt[] {
-		return [exprStmt(rtCall('fLock', this.operand(s.fileNumber)))];
+		const n = this.operand(s.fileNumber);
+		return [exprStmt(rtCall('fLock', n, this.optional(s.from), this.optional(s.to)))];
 	}
 
 	width(s: WidthStatement): JsStmt[] {

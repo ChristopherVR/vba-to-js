@@ -194,4 +194,30 @@ describe('inspecting a paused run', () => {
 			{ globals: { Slow: host } },
 		);
 	});
+
+	it('assigns through Me but never to it', async () => {
+		const box = 'Public Size As Long\nPublic Sub Go()\nSize = 1\nEnd Sub';
+		const answers: unknown[] = [];
+		const program = compileProgram({
+			modules: [
+				{ name: 'M', kind: 'standard', source: 'Sub Main()\nDim b As New Box\nb.Go\nEnd Sub' },
+				{ name: 'Box', kind: 'class', source: box },
+			],
+			debugger: {
+				breakpoints: [{ module: 'Box', line: 3 }],
+				onPause: async (_pause, i) => {
+					for (const text of ['Set Me = Nothing', 'Me.Size = 9'])
+						answers.push(await (i as DebugInspector).assign(text));
+					answers.push(await (i as DebugInspector).evaluate('Size'));
+					return 'continue' as const;
+				},
+			},
+		});
+		expect((await program.run('Main')).ok).toBe(true);
+		expect(answers).toMatchObject([
+			{ ok: false, message: 'Invalid use of Me keyword' },
+			{ ok: true },
+			{ ok: true, result: { value: 9 } },
+		]);
+	});
 });

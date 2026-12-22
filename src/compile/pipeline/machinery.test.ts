@@ -128,12 +128,22 @@ describe('the member guard on objects that did not declare the member', () => {
 	const numbers = (lines: readonly string[]) =>
 		lines.filter((l) => /^\s*\d+\s*$/.test(l)).map((l) => Number(l));
 
-	it('refuses machinery on built-in objects, early and late bound', async () => {
-		const src = `Sub Main()\n    Dim c As New Collection, d As Object\n    Set d = c\n    On Error Resume Next\n${probes('c')}${probes('d')}End Sub\n`;
+	it('refuses machinery on built-in objects', async () => {
+		const src = `Sub Main()\n    Dim c As New Collection, d As Object\n    Set d = c\n    On Error Resume Next\n${probes('d')}End Sub\n`;
 		const lines = await printed(src);
-		expect(numbers(lines)).toEqual(Array(MACHINERY.length * 4).fill(438));
+		expect(numbers(lines)).toEqual(Array(MACHINERY.length * 2).fill(438));
 		expect(lines.join('')).not.toMatch(/function|native code|object/i);
 	});
+
+	it.each(MACHINERY.slice(0, -1))(
+		'does not compile %s on a Collection variable',
+		async (member) => {
+			const src = `Sub Main()\n    Dim c As New Collection\n    Debug.Print c.${member}\nEnd Sub\n`;
+			const { output, diagnostics } = await runVba(src);
+			expect(output).toEqual([]);
+			expect(diagnostics).toEqual([`Module1 3: Method or data member not found: ${member}`]);
+		},
+	);
 
 	it('refuses machinery on host objects', async () => {
 		const host = hostClass({ name: 'Doc', members: { Name: { get: () => vStr('doc') } } })({});

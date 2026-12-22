@@ -97,7 +97,8 @@ export class CallLowerer {
 			case 'member':
 				return this.member(target, inv.name, args, use);
 			case 'dynamic':
-				return this.dynamic(target, args, use);
+				// `a()` is the whole array.
+				return inv.whole ? this.L.expr(target) : this.dynamic(target, args, use);
 		}
 	}
 
@@ -156,10 +157,15 @@ export class CallLowerer {
 		group: PropertyGroup,
 		args: readonly Argument[],
 	): Lowered {
-		const v = this.L.coerce.toValue(this.procedure(target, group, NO_ARGS, 'value'));
+		const v = this.L.coerce.toValue(this.result(target, group));
 		const { values, named } = this.args.late(args);
 		const indexed = rtCall('idx', v, values, ...(named ? [named] : []));
 		return variant(this.L.settle(indexed));
+	}
+
+	/** What a reader called without arguments returns. */
+	result(target: Expression, group: PropertyGroup): Lowered {
+		return this.procedure(target, group, NO_ARGS, 'value');
 	}
 
 	/** The instance argument a procedure needs: none, `$me`, an object's instance, or late. */
@@ -230,6 +236,8 @@ export class CallLowerer {
 			type: entry.returns,
 			...(entry.mayReturnObject ? {} : { simple: true as const }),
 		});
+		// `VBA.Width 1, 5` is the statement `Width #1, 5`.
+		if (entry.runtime === 'fileWidth') return result(rtCall('fWidth', ...this.args.library(site)));
 		if (entry.convention === 'special') return result(this.special(entry, site, target));
 		const args = this.args.library(site);
 		if (entry.paramArray) {
@@ -328,7 +336,10 @@ export class CallLowerer {
 	/** What makes the object of an element of `target`, when it is an array declared As New. */
 	newElement(target: Expression, elementType: Lowered['type']): JsExpr | undefined {
 		const b = this.L.ctx.bound.binding(target);
-		const isNew = (b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.isNew;
+		const isNew =
+			b?.kind === 'udtField'
+				? b.field.isNew
+				: (b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.isNew;
 		return isNew && elementType.kind === 'object'
 			? arrow([], createObject(this.L.ctx.program, elementType))
 			: undefined;

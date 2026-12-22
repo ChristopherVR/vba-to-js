@@ -382,9 +382,8 @@ establish the bounds before Get. Get populates fixed arrays in place.
 A Variant keeps its type in the file, `CDec` values and arrays included. VBA itself cannot write
 an object to a file.
 
-Lock and Unlock check the file number. The in-memory runtime assumes exclusive
-ownership of open files. It leaves range expressions unevaluated and does not
-enforce exclusion between sessions. The reverse translator restores the range.
+Lock and Unlock check the file number and the range. A session owns the files it
+opens, so nothing else is locked out.
 
 `Input` and `Input$` count characters in the session code page. `InputB` and
 `InputB$` read raw bytes from the same file position. Assign their result to a

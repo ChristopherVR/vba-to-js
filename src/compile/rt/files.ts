@@ -110,8 +110,8 @@ export class FileStatements {
 	readonly seek = (n: Value, position: Value): void =>
 		fileSeek(this.session, this.number(n), this.number(position));
 
-	/** `Lock` and `Unlock`: accepted, as one program owns its files (the number is checked). */
-	readonly lock = (n: Value): void => fileLock(this.session, n);
+	/** `Lock` and `Unlock`: accepted, as one program owns its files (number and range are checked). */
+	readonly lock = (n: Value, from?: Value, to?: Value): void => fileLock(this.session, n, from, to);
 
 	/** `Width #n, width`. */
 	readonly width = (n: Value, width: Value): void => fileWidth(this.session, n, width);

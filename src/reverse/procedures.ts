@@ -46,7 +46,7 @@ export class ProcedureWriter {
 				'A generator has no VBA form (VBA cannot suspend a procedure): return an array or Collection of the values instead',
 			);
 		spec.bind?.(proc);
-		const params = new ParameterWriter(this.ctx, proc, st);
+		const params = new ParameterWriter(this.ctx, proc, st, node.params);
 		const list = [...(spec.leading ?? []), ...node.params.map((p) => params.param(p))].join(', ');
 		const isStatic =
 			node.body.type === 'BlockStatement' &&

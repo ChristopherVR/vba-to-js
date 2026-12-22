@@ -20,6 +20,12 @@ type Relation = (
 	env?: rt.VbaEnv,
 ) => Value;
 
+/**
+ * What a comparison of a Variant knows of its other operand: a String (`'string'`: both compare as
+ * text), or a numeric literal or constant (`'literal'`: numeric text compares as a number).
+ */
+type OperandTyping = Extract<rt.ComparisonTyping, string>;
+
 type NumericMode = 'variant' | 'typed';
 
 const arith =
@@ -29,25 +35,19 @@ const arith =
 		return mode ? fromVariant(result) : fromValue(result);
 	};
 
-/**
- * What the declared types of two operands say about comparing a number with a text: `typed` reads
- * the text as the declared number, `string` compares both as text (a String against a Variant),
- * `literal` reads the text as a number if it is one (a Variant against a number as written).
- * Without it the operands are two Variants, where a number is less than any text.
- */
-export type ComparisonForm = 'typed' | 'string' | 'literal';
-
 const relation =
 	(op: Relation) =>
 	(
 		a: Variant,
 		b: Variant,
-		compare: rt.CompareMode | ComparisonForm = 0,
-		form: ComparisonForm | boolean = false,
-	): Variant => {
-		const [mode, how] = typeof compare === 'string' ? ([0, compare] as const) : [compare, form];
-		return fromValue(op(toValue(a), toValue(b), mode, how === 'typed' ? true : how, session()));
-	};
+		compare: rt.CompareMode | OperandTyping = 0,
+		typed: rt.ComparisonTyping = false,
+	): Variant =>
+		fromValue(
+			typeof compare === 'string'
+				? op(toValue(a), toValue(b), 0, compare, session())
+				: op(toValue(a), toValue(b), compare, typed, session()),
+		);
 
 /** `a + b`. */
 export const vbAdd = arith(rt.add);
@@ -68,7 +68,7 @@ export const vbPow = (a: Variant, b: Variant, mode?: NumericMode): Variant =>
 export const vbNeg = (a: Variant, mode?: NumericMode): Variant =>
 	(mode ? fromVariant : fromValue)(rt.neg(toValue(a), mode === 'typed', session()));
 
-/** `a = b`; `vbTextCompare` for an Option Compare Text module, then a {@link ComparisonForm}. */
+/** `a = b`; `vbTextCompare` for an Option Compare Text module, then what is known of the operands. */
 export const vbEq = relation(rt.eq);
 /** `a <> b`. */
 export const vbNe = relation(rt.ne);

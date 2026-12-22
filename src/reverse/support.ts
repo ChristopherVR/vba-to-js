@@ -43,6 +43,9 @@ export class SupportLibrary {
 		return `${this.name}.${procedure}`;
 	}
 
+	/** The names of every procedure the module can hold. */
+	static readonly all: readonly string[] = Object.keys(PROCEDURES);
+
 	private use(procedure: string): void {
 		if (this.used.has(procedure)) return;
 		const p = PROCEDURES[procedure];

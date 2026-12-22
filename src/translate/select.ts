@@ -9,7 +9,6 @@ import { at } from './context';
 import { endsAbruptly } from './jumps';
 import { endTest } from './lifetime';
 import { comparesAtSinglePrecision } from './comparisons';
-import type { Operand } from './comparisons';
 import type { TExpr } from './expressions';
 import { isNumber } from './types';
 import { textOperand, wideNumber } from './numeric-variant';
@@ -72,7 +71,7 @@ export class Selection {
 				clauses[i + 1]?.span.start.offset ??
 				s.elseBody?.[0]?.span.start.offset ??
 				s.span.end.offset;
-			const tests = clause.tests.map((t) => this.test({ value, of: s.subject, read: true }, t));
+			const tests = clause.tests.map((t) => this.test({ ...value, read: true }, t));
 			const joined = tests.reduce((a, b) => binary('||', a, b));
 			// Resuming after an error in a Case test goes on with the statements of that clause.
 			const native = clause.tests.every((t) => t.kind === 'CaseValue' && this.isConstant(t.value));
@@ -92,14 +91,14 @@ export class Selection {
 	}
 
 	/** One test of a Case clause, as a condition. */
-	test(subject: Operand, t: CaseTest): Expr {
+	test(subject: TExpr, t: CaseTest): Expr {
 		const parts = t.kind === 'CaseRange' ? [t.from, t.to] : [t.value];
 		return endTest(this.x, this.matches(subject, t), ...parts);
 	}
 
-	private matches(subject: Operand, t: CaseTest): Expr {
+	private matches(subject: TExpr, t: CaseTest): Expr {
 		const compare = (op: string, of: Expression): Expr =>
-			this.x.ops.comparisons.condition(op, subject, { value: this.x.value(of), of });
+			this.x.ops.comparisons.condition(op, subject, this.x.value(of));
 		switch (t.kind) {
 			case 'CaseValue':
 				return compare('=', t.value);

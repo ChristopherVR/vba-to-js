@@ -6,9 +6,10 @@
 // as the interrupted code had it. All of it is generated only when some class has a Terminate, and
 // only into procedures that can touch an object, so other code pays nothing.
 //
-// Pins keep what a call borrows alive for the statement that makes it: an array whose element is
-// passed ByRef is locked (ReDim raises 10, as in Office), and a temporary object passed ByRef is
-// held. They do not depend on lifetimes.
+// Pins keep what a call borrows for the statement that makes it: an array whose element is passed
+// ByRef is locked (ReDim raises 10, as in Office). They do not depend on lifetimes. The temporary
+// objects a call is given are held by the activation that takes them (`hold`), so an error that
+// leaves it releases them before the caller's handler runs.
 import { isTrappable } from 'vba-interpreter/exec';
 import {
 	collectTerminations,
@@ -17,13 +18,17 @@ import {
 	retain,
 	tempRef,
 	VbaArray,
+	VbaRuntimeError,
+	ForEachCursor,
 	type ErrObject,
 	type MaybePromise,
 	type Ref,
 	type Value,
 } from 'vba-interpreter/runtime';
 import { ElementRef } from './addresses';
+import { isRef } from './late-arg';
 import type { RunSlot } from './guard';
+import { ParamArray } from './param-array';
 import { isP } from './promise';
 
 /** An object whose Class_Terminate may be due: it checks its count again before running it. */
@@ -32,6 +37,12 @@ export interface Terminable {
 }
 
 const NOTHING: Value = { vt: 9, v: null };
+
+/** A store into a Variant: the array a For Each walks stays in it until the loop ends. */
+export const hs = (next: Value, old: Value): Value => {
+	if (old.vt === 8192 && old.v.held > 0) throw new VbaRuntimeError(10);
+	return next;
+};
 
 export class Lifetimes {
 	constructor(
@@ -50,6 +61,7 @@ export class Lifetimes {
 	readonly sw = (next: Value, old: Value): Value => {
 		if (next.vt === 9) retain(next);
 		if (old.vt === 9) release(old);
+		else if (old.vt === 8192) hs(next, old);
 		return next;
 	};
 
@@ -60,19 +72,50 @@ export class Lifetimes {
 		return next;
 	};
 
-	/** A ByVal parameter (or `Me`) the procedure holds for its activation. */
+	/** `Me`: held for its activation. */
 	readonly hd = (v: Value): Value => {
 		if (v.vt === 9) retain(v);
 		return v;
 	};
 
-	/** The procedure's own cell for an omitted Optional ByRef parameter. */
-	readonly own = (v: Value): Ref => new HeldCell(v);
+	/** A cell for an expression passed ByRef to a parameter that can hold an object. */
+	readonly tmpO = (v: Value): Ref => new HeldCell(v);
 
-	/** Releases a variable that goes away: its object, or every element of its array. */
-	readonly rl = (v: Value | VbaArray | HeldCell | null | undefined): null => {
+	/**
+	 * What an activation holds of its object arguments: its own copy of each value and, until it
+	 * is over, what its caller passed, whatever the parameters are set to.
+	 */
+	readonly hold = (...params: (Value | Ref | undefined)[]): Held | null => {
+		let held: Held | null = null;
+		for (const p of params) {
+			if (p === undefined) continue;
+			if (!isRef(p)) {
+				if (p.vt === 8192 && p.v instanceof ParamArray)
+					for (const v of p.v.plain()) (held ??= new Held()).keep(v);
+				if (p.vt !== 9) continue;
+				(held ??= new Held()).keep(p);
+				retain(p);
+			} else if (p instanceof HeldCell && p.adopt()) {
+				(held ??= new Held()).cells.push(p);
+				held.keep(p.get());
+			}
+		}
+		return held;
+	};
+
+	/** Releases what a ByRef parameter's temporary holds, when it is this activation's. */
+	readonly rlArg = (held: Held | null, p: unknown): void => {
+		if (p instanceof HeldCell && held?.cells.includes(p)) release(p.get());
+	};
+
+	/** Releases a variable that goes away: its object, its array's elements, a loop's cursor. */
+	readonly rl = (
+		v: Value | VbaArray | HeldCell | Held | ForEachCursor | null | undefined,
+	): null => {
 		if (v instanceof VbaArray) v.releaseAll();
 		else if (v instanceof HeldCell) release(v.get());
+		else if (v instanceof Held) v.release();
+		else if (v instanceof ForEachCursor) v.close();
 		else if (v && v.vt === 9) release(v);
 		return null;
 	};
@@ -102,9 +145,16 @@ export class Lifetimes {
 		return isP(r) ? r.then(() => value) : value;
 	};
 
-	/** On an error leaving a procedure: its locals terminate before a caller's handler runs. */
-	readonly gcErr = (e: unknown, depth: number, since: number): MaybePromise<void> =>
-		isTrappable(e) ? this.gc(depth, since) : undefined;
+	/**
+	 * On an error leaving a procedure: its locals terminate before a caller's handler runs. The
+	 * activation is over then, so what the terminated objects held in turn goes with the caller's
+	 * statement.
+	 */
+	readonly gcErr = (e: unknown, depth: number, since: number): MaybePromise<void> => {
+		if (!isTrappable(e) || this.slot.q.size === 0) return undefined;
+		this.slot.g.depth = depth - 1;
+		return this.gc(depth, since);
+	};
 
 	/** Everything still queued when a run ends (synchronous unless a Class_Terminate waits). */
 	drain(rounds = 0): MaybePromise<void> {
@@ -120,25 +170,49 @@ const terminate = (o: Terminable): MaybePromise<void> => o.terminate();
 /** What leaves Class_Terminate instead of being dropped: Stop, End and aborts. */
 const escapesTerminate = (e: unknown): boolean => !isTrappable(e);
 
-/** The storage of a ByRef argument that names no variable: it counts the reference it holds. */
+/**
+ * The storage of a ByRef argument that names no variable. It counts the reference it holds once an
+ * activation adopts it: a call that never starts holds nothing.
+ */
 class HeldCell implements Ref {
 	private readonly cell: Ref;
+	private counts = false;
 	constructor(value: Value) {
-		retain(value);
 		this.cell = tempRef(value);
+	}
+	/** True for the first activation that takes it; the ones it passes it on to borrow it. */
+	adopt(): boolean {
+		if (this.counts) return false;
+		this.counts = true;
+		retain(this.cell.get());
+		return true;
 	}
 	readonly get = (): Value => this.cell.get();
 	readonly set = (next: Value): void => {
 		const old = this.cell.get();
-		retain(next);
+		if (this.counts) retain(next);
 		this.cell.set(next);
-		release(old);
+		if (this.counts) release(old);
 	};
+}
+
+/** The temporaries an activation holds for its caller. */
+class Held {
+	readonly cells: HeldCell[] = [];
+	private readonly values: Value[] = [];
+	keep(v: Value): void {
+		if (v.vt !== 9) return;
+		retain(v);
+		this.values.push(v);
+	}
+	release(): void {
+		for (const v of this.values) release(v);
+	}
 }
 
 /** The borrows of the statements in progress, innermost last. */
 export class Pins {
-	private readonly held: (VbaArray | Value | HeldCell)[] = [];
+	private readonly held: VbaArray[] = [];
 
 	get size(): number {
 		return this.held.length;
@@ -155,36 +229,11 @@ export class Pins {
 		return new ElementRef(a, indices);
 	};
 
-	/**
-	 * An expression passed ByRef: its value and what the callee stores in its place are held until
-	 * the statement ends.
-	 */
-	readonly temp = (v: Value): Ref => {
-		const cell = new HeldCell(v);
-		this.held.push(cell);
-		if (v.vt === 9) {
-			retain(v);
-			this.held.push(v);
-		}
-		return cell;
-	};
-
-	/** A temporary object passed ByVal: held until the statement ends. */
-	readonly value = (v: Value): Value => {
-		if (v.vt === 9) {
-			retain(v);
-			this.held.push(v);
-		}
-		return v;
-	};
-
 	/** Gives back what was borrowed since `mark`. */
 	readonly unpin = (mark: number): void => {
 		while (this.held.length > mark) {
-			const x = this.held.pop() as VbaArray | Value | HeldCell;
-			if (x instanceof VbaArray) x.locked = Math.max(0, x.locked - 1);
-			else if (x instanceof HeldCell) release(x.get());
-			else release(x);
+			const a = this.held.pop() as VbaArray;
+			a.locked = Math.max(0, a.locked - 1);
 		}
 	};
 }

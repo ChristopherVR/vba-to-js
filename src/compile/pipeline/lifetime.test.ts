@@ -144,8 +144,8 @@ describe('Class_Terminate', () => {
 
 	it('holds a temporary passed ByRef until the calling statement ends', async () => {
 		const src = lines(
-			make,
 			'Dim keep As C',
+			make,
 			'Sub Drop(o As C)',
 			'Set keep = o',
 			'Set keep = Nothing',

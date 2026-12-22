@@ -71,7 +71,7 @@ describe('sandbox: hostile VBA names and text', () => {
 	it('cannot reach JavaScript objects through CallByName or late binding', async () => {
 		const src = `Sub Main()
 On Error Resume Next
-Dim c As New Collection
+Dim c As Object: Set c = New Collection
 Debug.Print CallByName(c, "constructor", VbGet)
 Debug.Print Err.Number
 Err.Clear

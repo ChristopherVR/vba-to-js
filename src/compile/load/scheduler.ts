@@ -28,7 +28,7 @@ import { isP } from '../rt/promise';
 import type { RuntimeServices } from '../rt/runtime';
 
 /** Where the statement running is, when generated code tracked it. */
-export type ErrorLocator = () => VbaStackFrame | undefined;
+export type ErrorLocator = (line: number) => VbaStackFrame | undefined;
 
 /** The work of one run: a procedure called with its arguments. */
 export type RunBody = () => MaybePromise<Value>;
@@ -178,6 +178,7 @@ export class RunScheduler implements RunEntry {
 	/** `run` called from inside a computing run (as `Application.Run`): runs in that run. */
 	private async nested(body: RunBody, returns: boolean): Promise<VbaRunResult> {
 		const slot = this.services.guard;
+		const base = slot.g.depth;
 		this.active++;
 		try {
 			const started = body();
@@ -186,7 +187,7 @@ export class RunScheduler implements RunEntry {
 			if (returns && value) escape(value);
 			return completed(returns ? value : undefined, slot.g.executed);
 		} catch (e) {
-			return this.outcome(e);
+			return this.outcome(e, base);
 		} finally {
 			this.active--;
 		}
@@ -251,16 +252,19 @@ export class RunScheduler implements RunEntry {
 		this.services.session.files.endWork();
 	}
 
-	private outcome(e: unknown): VbaRunResult {
+	/** What a run that failed answers; `base` is the call depth it started from. */
+	private outcome(e: unknown, base = 0): VbaRunResult {
 		// `End` resets module state and closes every file; the run's result waits for the closing.
 		if (e instanceof VbaAbort && e.reason === 'end') {
 			this.closing = settled(() => this.services.reset());
 		}
-		const at = this.locate();
 		return outcomeOf(e, {
 			steps: this.services.guard.g.executed,
 			projectName: this.projectName,
-			stack: at ? [at] : [],
+			stack: this.services.guard.g
+				.linesOf(e, base)
+				.map((line) => this.locate(line))
+				.filter((frame) => frame !== undefined),
 		});
 	}
 

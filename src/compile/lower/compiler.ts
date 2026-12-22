@@ -18,7 +18,9 @@ import type { DebugTable } from '../abi/debug-table';
 import { WatchLowerer } from './watch';
 import { GUARD } from './internal';
 import { InitialValues } from './init';
+import { overflows } from './enum-members';
 import { Lowering } from './lowering';
+import { createObject } from './expr/objects';
 import { ModuleCompiler, type ProgramSections } from './module';
 import { reprOf, storageVtOf } from './repr';
 
@@ -130,7 +132,8 @@ export class Compiler {
 		const id = program.consts.get(c) as JsId;
 		if (c.kind === 'enumMember') {
 			let value: JsExpr;
-			if (c.value) value = L.raw(c.value, 3);
+			if (overflows(c)) value = lit(0);
+			else if (c.value) value = L.raw(c.value, 3);
 			else if (c.previous)
 				value = rtCall('ckLng', bin('+', program.consts.get(c.previous) as JsId, lit(1)));
 			else value = lit(0);
@@ -156,7 +159,10 @@ export class Compiler {
 				element.kind === 'scalar' && element.fixedLength
 					? L.raw(element.fixedLength, 3)
 					: lit(null);
-			const factory = isArray ? arrow([], init.array(element, f.bounds)) : lit(null);
+			let factory: JsExpr = lit(null);
+			if (isArray) factory = arrow([], init.array(element, f.bounds));
+			else if (f.isNew && element.kind === 'object')
+				factory = arrow([], rtCall('sy', createObject(program, element)));
 			flat.push(lit(f.name), lit(isArray ? 8192 : storageVtOf(element)), fixed, nested, factory);
 		}
 		return constStmt(program.udts.get(u) as JsId, rtCall('udt', lit(u.name), array(flat)));

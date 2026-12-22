@@ -9,7 +9,12 @@
 //   which procedures take part: those that can hold, create or drop an object, or call one that
 //   does. Code that never touches objects is compiled exactly as without lifetimes.
 // Every fact is a fixpoint over `facts.callees`, so the cost is linear in calls times rounds.
-import { forEachChild } from 'vba-interpreter/lang';
+import {
+	forEachChild,
+	type AssignmentStatement,
+	type Expression,
+	type ForEachStatement,
+} from 'vba-interpreter/lang';
 import type { LowerOptions } from './options';
 import type {
 	Binding,
@@ -70,9 +75,12 @@ export class ProgramAnalysis {
 	readonly lifetimes: boolean;
 	/** Procedures that count references, release their locals and collect terminated objects. */
 	readonly lifetimeProcs = new Set<BoundProcedure>();
+	/** The Variants some For Each walks: none takes another value inside its loop (error 10). */
+	readonly walked = new Set<VariableSymbol | ParamSymbol>();
 	/** Some procedure uses VarPtr or StrPtr: references carry their variable's key. */
 	readonly usesAddresses: boolean;
 	private readonly terminators: BoundProcedure[] = [];
+	private listsForms = false;
 	private readonly scans = new Map<BoundProcedure, ProcScan>();
 
 	constructor(
@@ -87,9 +95,11 @@ export class ProgramAnalysis {
 			if (t) this.terminators.push(t);
 		}
 		this.usesAddresses = procs.some((p) => [...p.facts.library].some((e) => ADDRESS.has(e.name)));
+		// `UserForms` lists a form until its last reference goes.
 		this.lifetimes =
 			this.terminators.length > 0 ||
-			(options.formObjects === true && bound.modules.some((m) => m.kind === 'form'));
+			((options.formObjects === true || this.listsForms) &&
+				bound.modules.some((m) => m.kind === 'form'));
 		if (this.lifetimes) this.solveLifetimes(procs);
 		this.solveAsync(procs);
 		this.solveByValue(procs);
@@ -113,14 +123,18 @@ export class ProgramAnalysis {
 		const stack: AnyNode[] = [...p.declaration.body];
 		while (stack.length > 0) {
 			const node = stack.pop() as AnyNode;
-			this.visit(node, out);
+			this.visit(node, out, p.module.basic === true);
 			forEachChild(node, (c) => stack.push(c));
 		}
 		return out;
 	}
 
-	private visit(node: AnyNode, out: ProcScan): void {
+	private visit(node: AnyNode, out: ProcScan, basic: boolean): void {
+		if (node.kind === 'ForEach' && !basic) this.walks((node as ForEachStatement).collection);
 		if (waitsOnPlatform(node)) out.waits = true;
+		// `Me = x`, or `F(1) = x` for a function: a default member, whichever class has it.
+		if (node.kind === 'Assignment' && this.reachesDefault((node as AssignmentStatement).target))
+			out.waits = true;
 		if (FILLING_FILE_STATEMENTS.has(node.kind)) out.fillsFromFiles = true;
 		if (node.kind === 'New') {
 			const t = this.bound.typeOf(node as never);
@@ -132,6 +146,7 @@ export class ProgramAnalysis {
 		}
 		const b = this.bound.binding(node as never);
 		if (!b) return;
+		if (b.kind === 'hostGlobal' && b.name.toLowerCase() === 'userforms') this.listsForms = true;
 		if (b.kind === 'declare' || this.usesForm(b)) out.waits = true;
 		if (b.kind === 'variable' || b.kind === 'implicit') {
 			this.variable(b.symbol, out);
@@ -140,6 +155,20 @@ export class ProgramAnalysis {
 		if (b.kind === 'procedure' && b.receiver === 'object' && this.interfaces.has(b.group.module)) {
 			out.interfaceCall = true;
 		}
+	}
+
+	private reachesDefault(target: Expression): boolean {
+		if (target.kind === 'Me') return true;
+		const inv = this.bound.invocation(target);
+		return inv?.kind === 'call' && (inv.throughResult ?? inv.indexResult ?? false);
+	}
+
+	/** `For Each x In v` where `v` is a Variant variable: its name, or a parameter's. */
+	private walks(e: Expression): void {
+		if (e.kind === 'Paren') return this.walks(e.expression);
+		const b = this.bound.binding(e);
+		if (b?.kind !== 'variable' && b?.kind !== 'implicit' && b?.kind !== 'param') return;
+		if (b.symbol.type.kind === 'variant') this.walked.add(b.symbol);
 	}
 
 	private isLazy(module: string): boolean {

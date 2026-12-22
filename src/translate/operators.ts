@@ -141,11 +141,7 @@ export class OperatorTranslator {
 			case '<=':
 			case '>':
 			case '>=':
-				return this.comparisons.compare(
-					e.operator,
-					{ value: l, of: e.left },
-					{ value: r, of: e.right },
-				);
+				return this.comparisons.compare(e.operator, l, r);
 			case 'Is':
 				return this.helperCall('Is', [l.expr, r.expr]);
 			case 'Like':
