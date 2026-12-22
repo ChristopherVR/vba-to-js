@@ -234,7 +234,10 @@ export class ProgramFacts {
 			if (first && !this.usesSingles) this.usesSingles = isSingle(this.bound.typeOf(e));
 			if (first && e.kind === 'MemberAccess') {
 				const b = this.bound.binding(e);
-				if (b?.kind === 'member' && !this.interfaceGroup(e)) this.late.name(b.name);
+				if (b?.kind === 'member' && !this.interfaceGroup(e)) {
+					this.late.name(b.name);
+					if (!this.ofProjectClass(e)) this.late.read(b.name);
+				}
 			}
 			if (e.kind === 'CallOrIndex') this.site(e, first, proc.module);
 			forEachChild(e, visitExpr as never);
@@ -315,9 +318,14 @@ export class ProgramFacts {
 	/** The types of the members this may store into must be known when it runs. */
 	private lateStore(target: Expression): void {
 		if (target.kind !== 'MemberAccess' || this.bound.binding(target)?.kind !== 'member') return;
-		const receiver = target.object ?? this.bound.withBlock(target)?.statement.object;
+		if (!this.ofProjectClass(target)) this.late.store(target.member.name);
+	}
+
+	/** Whether the object of `object.Member` is known to be of a class of the project. */
+	private ofProjectClass(e: Extract<Expression, { kind: 'MemberAccess' }>): boolean {
+		const receiver = e.object ?? this.bound.withBlock(e)?.statement.object;
 		const type = receiver && refinedType(this.bound, receiver);
-		if (!(type?.kind === 'object' && type.classModule)) this.late.store(target.member.name);
+		return type?.kind === 'object' && !!type.classModule;
 	}
 
 	/** `CallByName o, "Name", kind`: a member of that name, or any when the name is computed. */
@@ -369,7 +377,7 @@ export class ProgramFacts {
 	private passed(e: Expression, module: BoundModule): void {
 		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return;
 		const b = this.bound.binding(e);
-		if (b?.kind === 'dynamic') this.basicLocal(b.fallback, module);
+		if (b?.kind === 'dynamic') this.basicLocal(b.fallback);
 		if (b?.kind === 'variable' || b?.kind === 'implicit') {
 			if (b.symbol.scope === 'local' || b.symbol.scope === 'result') this.cells.add(b.symbol);
 			if (
@@ -391,9 +399,9 @@ export class ProgramFacts {
 		this.refParams.add(b.symbol);
 	}
 
-	/** An undeclared name a form or a Basic module writes: a local unless the object has it. */
-	private basicLocal(local: VariableSymbol | null, module: BoundModule): void {
-		if (!local || !(module.basic || module.kind === 'form')) return;
+	/** An undeclared name the module writes: a local unless the host object has it. */
+	private basicLocal(local: VariableSymbol | null): void {
+		if (!local) return;
 		this.basicLocals.add(local);
 		this.cells.add(local);
 	}
@@ -403,7 +411,7 @@ export class ProgramFacts {
 			target.kind === 'Name' || target.kind === 'MemberAccess'
 				? this.bound.binding(target)
 				: undefined;
-		if (b?.kind === 'dynamic') this.basicLocal(b.fallback, proc.module);
+		if (b?.kind === 'dynamic') this.basicLocal(b.fallback);
 		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
 			if (b.symbol.module.toLowerCase() !== proc.module.name.toLowerCase()) {
 				this.sharedWrites.add(b.symbol);

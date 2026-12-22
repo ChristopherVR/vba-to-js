@@ -50,8 +50,11 @@ Set `basic: true` on each plain Basic module passed to `compileProgram` or
 such as `doc = ThisComponent` can store an object reference in an Object or Variant
 variable, function result, ByRef parameter, record field or array slot. An explicit
 `Let` still uses the default property. A scalar assigned to an Object raises error 424.
-In generated TypeScript, a writable undeclared name uses an existing host property
-when present and otherwise lives in a procedure-local cell.
+In generated TypeScript, an undeclared name that a procedure writes or passes to a
+writable parameter uses the host object's property when it has one, and is otherwise a
+variable of the procedure (`const total = basicLocal(host, 'total')`). So it is in every
+module without `Option Explicit`, VBA's included. A name that is only read is a property
+of the host object: `host.total`.
 
 Plain Basic packs `RGB(1, 2, 3)` as `&H010203`. The `Red`, `Green` and `Blue` functions
 read that order. Each input channel must be in the range 0 to 255 after conversion
@@ -507,7 +510,7 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   VBA. A reference given to JavaScript (a host member, a property of a host object, the result of a
   function JavaScript called) is out of the count, so its object is not terminated either, as in
   the compiled program. Neither is one stored in a record's field, or in an array that `ReDim`
-  gave to a Variant, or in an undeclared name, which is kept on the host object. Generated code writes `tested(...)` around a condition that can drop an
+  gave to a Variant, or in a member of the host object. Generated code writes `tested(...)` around a condition that can drop an
   object, which terminates before the body runs.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`

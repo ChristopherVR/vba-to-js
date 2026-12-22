@@ -114,7 +114,7 @@ export class ClassMetadata {
 		const out: string[] = [];
 		const add = (name: string, member: string, type: StaticType | undefined): void => {
 			if (type?.kind !== 'scalar' || type.name === 'Long' || type.enumName) return;
-			if (NUMERIC_TYPES.has(type.name) && facts.late.reaches(name))
+			if (NUMERIC_TYPES.has(type.name) && facts.late.reads(name))
 				out.push(`${member.toLowerCase()}=${type.vt}`);
 		};
 		for (const v of module.variables)

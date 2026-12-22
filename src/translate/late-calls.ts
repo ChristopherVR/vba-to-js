@@ -16,6 +16,8 @@ export class LateCalls {
 	/** Names (lower case) read or called through a Variant or an Object somewhere in the project. */
 	private readonly names = new Set<string>();
 	private anyName = false;
+	/** The names read through an object whose class is not known. */
+	private readonly unknown = new Set<string>();
 	/** The names among them that something is stored into. */
 	private readonly stored = new Set<string>();
 	private anyStored = false;
@@ -38,6 +40,16 @@ export class LateCalls {
 		const group = this.methods.get(key) ?? [];
 		group.push(proc);
 		this.methods.set(key, group);
+	}
+
+	/** `o.Name` read where the class of `o` is not known. */
+	read(name: string): void {
+		this.unknown.add(name.toLowerCase());
+	}
+
+	/** Whether such a read may give the member. */
+	reads(name: string): boolean {
+		return this.anyName || this.unknown.has(name.toLowerCase());
 	}
 
 	/** `o.Name` on an object of unknown class; without a name, any member (CallByName). */

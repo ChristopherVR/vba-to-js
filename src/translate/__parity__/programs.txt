@@ -9531,3 +9531,70 @@ Double
  1801439850948.1986 IntegerCurrency 1801439850948.1986 
  1801439850948.1986 IntegerInteger 1801439850948.1986 
  1801439850948.1986 IntegerInteger 1801439850948.1986 0.1 18014398509481986  1801439850948.1986  900719925474.0993 
+=== undeclared names are locals
+--- M standard
+Sub Change(a)
+a = a & "+"
+End Sub
+Sub Reads()
+Debug.Print IsEmpty(neverSet); TypeName(neverSet); neverSet + 1; neverSet & "x"
+End Sub
+Sub Counts()
+For i = 1 To 3
+total = total + i
+Next
+Debug.Print total; i; TypeName(total)
+End Sub
+Sub Main()
+x = "a"
+Change x
+Debug.Print x
+Change y
+Debug.Print y
+Reads
+Counts
+Debug.Print IsEmpty(total)
+Change z
+Change z
+Debug.Print z
+Debug.Print IsEmpty(q)
+End Sub
+--- prints
+a+
++
+TrueEmpty 1 x
+ 6  4 Integer
+True
+++
+True
+=== undeclared names count objects
+--- C class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye "; Tag
+End Sub
+--- M standard
+Sub Fill(a, t)
+Set a = New C
+a.Tag = t
+End Sub
+Sub One()
+Fill p, "p"
+Debug.Print p.Tag
+Fill p, "p2"
+Debug.Print "after"
+Set r = p
+Set p = Nothing
+Debug.Print r.Tag
+End Sub
+Sub Main()
+One
+Debug.Print "end"
+End Sub
+--- prints
+p
+bye p
+after
+p2
+bye p2
+end
