@@ -83,6 +83,61 @@ procedure cannot run because its module has a compile error), `runtime` (an untr
 
 </div>
 
+## Interactive debugging
+
+`debugger` pauses a run at breakpoints, on request and after each step, and lets you look into it. The
+option and what it calls are those of vba-interpreter's `createInterpreter`, so one debugger serves
+both executors. Enable it only for someone who may read the project's code and data: the source does
+not tell whether its document is locked.
+
+<<< @/examples/debugger.ts
+
+<<< @/examples/debugger.output.txt [output]
+
+A program with a debugger is compiled as a debug build: each statement checks for a pause and every
+procedure is asynchronous, so it runs slower. Without the option the generated code is unchanged.
+`program.supportsDebugger` tells a host whether the option was there to use: `true` from
+`compileProgram`, `false` in a standalone module.
+
+| Setting        | What it does                                                                                                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onPause`      | Receives the pause (`reason`, `stack`) and an `inspector`; answers a command, directly or later.                                                                                             |
+| `breakpoints`  | Up to 1,024 pairs of a module name and a physical source line, counted from 1.                                                                                                               |
+| `breakOnEntry` | Pause at the first statement of each run.                                                                                                                                                    |
+| `shouldPause`  | A synchronous question at each statement: answer `true` once to pause there.                                                                                                                 |
+| `settings`     | Called as each run, event or host callback starts. Returns `breakOnEntry` and `breakpoints` for it (what it leaves out comes from the static ones), or `undefined` to run without debugging. |
+
+The `reason` is `entry`, `breakpoint`, `pause`, `step`, `stop` (a `Stop` statement, which then falls
+through) or `assert` (a false `Debug.Assert`, after your `assertFailed` was told). The `stack`
+starts at the innermost frame and copies the scalar parameters, result, locals and Static variables
+of up to 32 frames; objects, arrays and records are left out, and taking it runs no code.
+
+| Command    | Effect                                                           |
+| ---------- | ---------------------------------------------------------------- |
+| `continue` | Resume until the next pause.                                     |
+| `stepInto` | Pause at the next statement, also inside a called procedure.     |
+| `stepOver` | Pause at the next statement of this procedure or of its callers. |
+| `stepOut`  | Pause at the next statement of a caller.                         |
+| `stop`     | End the run with status `stop`; module state is kept.            |
+
+The `inspector` works until you answer. `frame` is an index into `stack`, 0 by default:
+
+- `variables(frame?)` lists the frame's variables with one level of the contents of arrays, records
+  and instances. It runs no code.
+- `evaluate(expression, frame?)` gives the value of a VBA expression in the frame's scope. It may
+  call the program's procedures and your objects.
+- `assign(statement, frame?)` runs one assignment: `n = 5`, `Set c = Nothing`.
+
+Both answer `{ ok: true, result }` or `{ ok: false, number?, message }`, and are compiled, audited
+and limited like the program itself. A pause counts against the run's time limit; cancelling the run
+or disposing the program ends it. A callback that throws or answers no command ends the run with
+error 51, which `On Error` does not trap. Do not wait for another run of the same program inside
+`onPause`: it queues behind the paused one.
+
+Every procedure of a debug build can wait, so no pause is marked `synchronous` or deferred, as some
+are in the interpreter; `deferSynchronous` is accepted and changes nothing. `compileToModule` does
+not take a debugger, because evaluating an expression needs the compiler.
+
 ## A standalone program
 
 `compileToModule(options)` writes the compiled program as one ES module (`program.js`) that

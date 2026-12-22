@@ -11,6 +11,7 @@ import type {
 } from 'vba-interpreter/lang';
 import { assign, bin, exprStmt, lit, rtCall } from '../../ir/build';
 import { holdsObjects } from '../analysis';
+import { pauseIn } from '../debug';
 import type { JsExpr } from '../../ir/nodes';
 import { LowerError } from '../errors';
 import type { Lowered } from '../repr';
@@ -25,7 +26,10 @@ export class ControlLowerer {
 
 	if(s: IfStatement): void {
 		const arms = s.branches.map((b) => ({
-			test: () => endTest(this.scope, b.condition, () => this.L.condition(b.condition)),
+			test: () => {
+				const test = endTest(this.scope, b.condition, () => this.L.condition(b.condition));
+				return pauseIn(this.L.ctx, b, test);
+			},
 			body: () => this.scope.body(b.body),
 		}));
 		const otherwise = s.elseBody;
@@ -41,10 +45,14 @@ export class ControlLowerer {
 		const held: Lowered = { ...subject, expr: temp };
 		const typed = this.L.exprs.operators.typedOperand(s.subject);
 		const arms = s.cases.map((c) => ({
-			test: () =>
-				c.tests
-					.map((t) => endTest(this.scope, t, () => this.test(held, typed, t)))
-					.reduce((a, b) => bin('||', a, b)),
+			test: () => {
+				const tests = c.tests.map((t) => endTest(this.scope, t, () => this.test(held, typed, t)));
+				return pauseIn(
+					this.L.ctx,
+					c,
+					tests.reduce((a, b) => bin('||', a, b)),
+				);
+			},
 			body: () => this.scope.body(c.body),
 		}));
 		if (this.L.ctx.flat) {

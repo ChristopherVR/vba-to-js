@@ -12,6 +12,7 @@ import type {
 import { isVariant } from 'vba-interpreter/semantic';
 import { assign, bin, cond, exprStmt, lit, method, not, prop, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
+import { pauseIn } from '../debug';
 import { LowerError } from '../errors';
 import type { Place } from '../places';
 import { endHeader, endTest, type StatementScope } from './context';
@@ -145,14 +146,18 @@ export class LoopLowerer {
 	doLoop(s: DoLoopStatement): void {
 		const c = s.condition;
 		const test = (): JsExpr => {
-			if (!c) return lit(true);
-			const t = endTest(this.scope, c.expression, () => this.L.condition(c.expression));
+			if (!c) return pauseIn(this.L.ctx, s, lit(true));
+			const test = endTest(this.scope, c.expression, () => this.L.condition(c.expression));
+			const t = pauseIn(this.L.ctx, c, test);
 			return c.mode === 'While' ? t : not(t);
 		};
 		this.scope.sink.loop({
 			kind: 'Do',
 			...(c?.position === 'pre' ? { pre: test } : {}),
-			...(c?.position === 'post' ? { post: test } : {}),
+			// An empty endless loop has nothing else to pause at.
+			...(c?.position === 'post' || (!c && s.body.length === 0 && this.L.ctx.program.debug)
+				? { post: test }
+				: {}),
 			body: () => this.scope.body(s.body),
 		});
 	}
@@ -160,7 +165,10 @@ export class LoopLowerer {
 	while(s: WhileStatement): void {
 		this.scope.sink.loop({
 			kind: 'While',
-			pre: () => endTest(this.scope, s.condition, () => this.L.condition(s.condition)),
+			pre: () => {
+				const test = endTest(this.scope, s.condition, () => this.L.condition(s.condition));
+				return pauseIn(this.L.ctx, s, test);
+			},
 			body: () => this.scope.body(s.body),
 		});
 	}

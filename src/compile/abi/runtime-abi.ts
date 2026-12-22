@@ -231,6 +231,10 @@ export const RT_MEMBER_LIST = [
 	'pinV',
 	'autoEl',
 	'pinN',
+	// a debug build's frames and ByRef arguments, and the program's names for its watches
+	'dbg',
+	'dbgArg',
+	'dbgDef',
 ] as const;
 
 export type RtMember = (typeof RT_MEMBER_LIST)[number];
@@ -279,4 +283,8 @@ export const VALUE_PROPERTIES: ReadonlySet<string> = new Set([
 	'mark',
 	'pins',
 	'unpin',
+	'at',
+	'pause',
+	'after',
+	'leave',
 ]);

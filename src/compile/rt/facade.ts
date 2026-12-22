@@ -69,10 +69,21 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		debug: dbg,
 		registry: reg,
 		globals: g,
+		debugger: debug,
 	} = s;
 	const strs = new StringStatements(s.session);
 	const errObj = vObj(ownObject(errHostObject(s.session.err, s.session), 'err'));
 	const dbgObj = vObj(ownObject(dbg.object(), 'debug'));
+	/**
+	 * An operation that can reach the host. A procedure that goes on after awaiting another one may
+	 * find the run marked as waiting (its caller parked its whole call), which it no longer is.
+	 */
+	const reach =
+		<A extends unknown[], R>(use: (...args: A) => R) =>
+		(...args: A): R => {
+			s.guard.resume();
+			return use(...args);
+		};
 	const facade: Record<RtMember, unknown> = {
 		E: EMPTY,
 		NUL: NULL,
@@ -153,38 +164,47 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		cmpS: ops.cmpS,
 		band: ops.band,
 		bor: ops.bor,
-		mget: o.mget,
-		mcall: o.mcall,
-		mlet: o.mlet,
-		lv,
-		ldef,
-		mset: o.mset,
-		idx: (v: Value, args: readonly Value[], names?: LateNamed) => o.idx(v, args, st.ix, names),
+		mget: reach(o.mget),
+		mcall: reach(o.mcall),
+		mlet: reach(o.mlet),
+		lv: reach(lv),
+		ldef: reach(ldef),
+		mset: reach(o.mset),
+		idx: reach((v: Value, args: readonly Value[], names?: LateNamed) =>
+			o.idx(v, args, st.ix, names),
+		),
 		/** `v(args)` passed ByRef: the element itself when `v` holds an array, else a copy. */
-		idxRef: (v: Value, args: readonly Value[], names?: LateNamed) => {
+		idxRef: reach((v: Value, args: readonly Value[], names?: LateNamed) => {
 			if (v.vt === 8192) return st.elemRef(v.v, args.map(st.ix));
 			const r = o.idx(v, args, st.ix, names);
 			return isP(r) ? r.then(st.tmp) : st.tmp(r);
-		},
-		idxLet: (
-			v: Parameters<ObjectAccess['idxLet']>[0],
-			args: Parameters<ObjectAccess['idxLet']>[1],
-			value: Parameters<ObjectAccess['idxLet']>[2],
-			basic = false,
-			names?: LateNamed,
-		) => o.idxLet(v, args, value, st.ix, basic, names),
-		idxSet: (
-			v: Parameters<ObjectAccess['idxSet']>[0],
-			args: Parameters<ObjectAccess['idxSet']>[1],
-			value: Parameters<ObjectAccess['idxSet']>[2],
-			names?: LateNamed,
-		) => o.idxSet(v, args, value, st.ix, names),
-		dv: o.dv,
+		}),
+		idxLet: reach(
+			(
+				v: Parameters<ObjectAccess['idxLet']>[0],
+				args: Parameters<ObjectAccess['idxLet']>[1],
+				value: Parameters<ObjectAccess['idxLet']>[2],
+				basic?: boolean,
+				names?: LateNamed,
+			) => o.idxLet(v, args, value, st.ix, basic ?? false, names),
+		),
+		idxSet: reach(
+			(
+				v: Parameters<ObjectAccess['idxSet']>[0],
+				args: Parameters<ObjectAccess['idxSet']>[1],
+				value: Parameters<ObjectAccess['idxSet']>[2],
+				names?: LateNamed,
+			) => o.idxSet(v, args, value, st.ix, names),
+		),
+		dv: reach(o.dv),
 		isP,
 		named,
 		namedRef,
 		objectOf,
-		ref: st.ref,
+		// A debugger may read what generated code points at, never what a host passes.
+		ref: debug
+			? (get: () => Value, set: (v: Value) => void) => debug.own(st.ref(get, set))
+			: st.ref,
 		tmp: st.tmp,
 		elemRef: st.elemRef,
 		fieldRef: st.fieldRef,
@@ -216,7 +236,10 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			throw new VbaCompileError(d);
 		},
 		end: er.end,
-		stop: er.stop,
+		stop: (): void => {
+			// A debugger has paused here already.
+			if (!debug?.active) er.stop();
+		},
 		print: dbg.print,
 		pv: dbg.pv,
 		psep: dbg.psep,
@@ -255,11 +278,11 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		},
 		setv,
 		global: g.global,
-		gget: g.gget,
-		gcall: g.gcall,
-		glet: g.glet,
-		dyn: g.dyn,
-		dynLet: g.dynLet,
+		gget: reach(g.gget),
+		gcall: reach(g.gcall),
+		glet: reach(g.glet),
+		dyn: reach(g.dyn),
+		dynLet: reach(g.dynLet),
 		typeIs: (v: Value, name: string) => typeIs(v, name, classFacts),
 		B: createLibrary(s.session),
 		fk: s.addresses.fk,
@@ -314,6 +337,10 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		autoEl: st.autoEl,
 		pinN: (...[a, indices, create]: Parameters<typeof st.autoEl>) =>
 			andThen(st.autoEl(a, indices, create), () => s.guard.pins.elem(a, indices)),
+		// Only debug builds use these.
+		dbg: debug?.enter.bind(debug),
+		dbgArg: debug?.argument.bind(debug),
+		dbgDef: debug?.define.bind(debug),
 	};
 	return Object.freeze(facade);
 }

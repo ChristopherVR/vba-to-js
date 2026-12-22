@@ -176,6 +176,20 @@ class RefPlace implements Place {
 	}
 }
 
+/**
+ * A variable of a paused procedure or of its program, seen from a debugger's watch: a reference,
+ * as a ByRef parameter is, whose assignment also answers what was stored.
+ */
+class WatchPlace extends RefPlace {
+	override write(value: JsExpr): JsStmt {
+		return exprStmt(super.assign(value));
+	}
+
+	override assign(value: JsExpr): JsExpr {
+		return seq(super.assign(value), this.read());
+	}
+}
+
 /** A Value slot that can hold an object: an Object, a class or a Variant. */
 export const countsObjects = (r: Repr): boolean =>
 	r.kind === 'value' && (r.vt === 9 || r.vt === 12);
@@ -188,21 +202,28 @@ export class PlaceResolver {
 		const id = this.frameId(p);
 		const sigs = this.ctx.program.sigs;
 		if (p.paramArray) return new ParamArrayPlace(id, sigs.repr(p), p.type, this.ctx, true);
+		if (this.ctx.watched) return new WatchPlace(id, boundaryReprOf(p.type), p.type);
 		if (sigs.byRef(p)) return new RefPlace(id, boundaryReprOf(p.type), p.type);
 		return new SlotPlace(id, sigs.repr(p), p.type, this.ctx, true);
 	}
 
 	/** The place of a variable (local, Static, module, instance or function result). */
 	variable(v: VariableSymbol): Place {
-		const place = this.stored(v);
+		const place = this.slot(v);
 		if (v.scope !== 'module' || !this.ctx.program.isLazyForm(v.module)) return place;
 		const module = this.ctx.bound.module(v.module);
 		const doc = module ? this.ctx.program.documents.get(module) : undefined;
 		return doc ? new FormPlace(place, settle(this.ctx, rtCall('uf', doc))) : place;
 	}
 
-	private stored(v: VariableSymbol): Place {
+	/** The variable's own storage, whether or not its form is loaded. */
+	slot(v: VariableSymbol): Place {
 		const repr = reprOf(v.type);
+		if (this.ctx.watched && !this.ctx.program.fields.has(v)) {
+			const local = v.scope === 'local' || v.scope === 'result';
+			const id = local ? this.frameId(v) : this.programId(v);
+			return new WatchPlace(id, boundaryReprOf(v.type), v.type);
+		}
 		switch (v.scope) {
 			case 'local':
 			case 'result':

@@ -63,6 +63,8 @@ interface ProcScan {
 export class ProgramAnalysis {
 	readonly asyncProcs = new Set<BoundProcedure>();
 	readonly byValueParams = new Set<ParamSymbol>();
+	/** In a debug build, the parameters `byValueParams` would hold otherwise. */
+	readonly checkedParams = new Set<ParamSymbol>();
 	readonly interfaces = new Set<BoundModule>();
 	/** Some class declares Class_Terminate: object references are counted. */
 	readonly lifetimes: boolean;
@@ -227,6 +229,10 @@ export class ProgramAnalysis {
 	}
 
 	private solveAsync(procs: readonly BoundProcedure[]): void {
+		if (this.options.debug) {
+			for (const p of procs) this.asyncProcs.add(p);
+			return;
+		}
 		for (const p of procs) {
 			const f = p.facts;
 			const scan = this.scans.get(p) as ProcScan;
@@ -272,6 +278,8 @@ export class ProgramAnalysis {
 	 * `pipeline/byref.test.ts` pin those cases.
 	 */
 	private solveByValue(procs: readonly BoundProcedure[]): void {
+		// A debugger may assign to any parameter, so a debug build passes these by reference too.
+		const into = this.options.debug ? this.checkedParams : this.byValueParams;
 		for (const p of procs) {
 			const f = p.facts;
 			const scan = this.scans.get(p) as ProcScan;
@@ -288,7 +296,7 @@ export class ProgramAnalysis {
 				!p.params.some((q) => q.passing === 'ByRef' && q.usage.written);
 			if (!leaf) continue;
 			for (const param of p.params) {
-				if (param.passing === 'ByRef' && !param.paramArray) this.byValueParams.add(param);
+				if (param.passing === 'ByRef' && !param.paramArray) into.add(param);
 			}
 		}
 	}

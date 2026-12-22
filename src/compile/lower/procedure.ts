@@ -17,6 +17,7 @@ import {
 import { holdsObjects } from './analysis';
 import type { JsExpr, JsFunction, JsId, JsStmt } from '../ir/nodes';
 import { ME, ProcContext, type ProgramContext } from './context';
+import { debugFrame } from './debug';
 import { locate, LowerError } from './errors';
 import { ControlFlowError, ControlFlowLowerer } from './flow/dispatch';
 import { InitialValues } from './init';
@@ -108,7 +109,8 @@ export class ProcedureCompiler {
 			const sink = new FlatSink(exitValue);
 			new StatementLowerer(L, sink).body(statements);
 			try {
-				const block = new ControlFlowLowerer(sink.instructions).lower(exitValue());
+				const loop = new ControlFlowLowerer(sink.instructions).lower(exitValue());
+				const block = debugFrame(ctx, L, loop);
 				if (!sink.finalizer.length) return block;
 				return [{ k: 'try', block, param: null, handler: null, finalizer: sink.finalizer }];
 			} catch (e) {
@@ -122,7 +124,7 @@ export class ProcedureCompiler {
 		const out = sink.body;
 		const last = out[out.length - 1];
 		if (last?.k !== 'return') out.push(returnStmt(exitValue()));
-		return out;
+		return debugFrame(ctx, L, out);
 	}
 
 	/** What the procedure returns: its result variable in the return representation. */

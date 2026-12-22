@@ -11,9 +11,11 @@ import type {
 	UdtSymbol,
 } from 'vba-interpreter/semantic';
 import { array, arrow, bin, constStmt, exprStmt, lit, rt, rtCall } from '../ir/build';
-import type { JsExpr, JsId, JsProgram } from '../ir/nodes';
+import type { JsExpr, JsId, JsProgram, JsStmt } from '../ir/nodes';
 import { ProcContext, ProgramContext, type LineEntry, type LowerOptions } from './context';
 import { locate, LowerError, spanOfConst } from './errors';
+import type { DebugTable } from '../abi/debug-table';
+import { WatchLowerer } from './watch';
 import { GUARD } from './internal';
 import { InitialValues } from './init';
 import { Lowering } from './lowering';
@@ -35,6 +37,8 @@ export interface LoweredProgram {
 	readonly diagnostics: readonly LowerDiagnostic[];
 	/** Object references are counted (some class has a Class_Terminate). */
 	readonly lifetimes: boolean;
+	/** What a debugger needs, when the program was compiled with one. */
+	readonly debug: { readonly table: DebugTable; readonly watches: WatchLowerer } | null;
 }
 
 export class Compiler {
@@ -80,7 +84,7 @@ export class Compiler {
 			}
 			modules.emitBroken(m, out);
 		}
-		const body = [
+		const body: JsStmt[] = [
 			constStmt(GUARD, rt('guard')),
 			...out.consts,
 			...out.types,
@@ -90,7 +94,31 @@ export class Compiler {
 			...out.registrations,
 			exprStmt(rtCall('defInit', arrow([], out.init))),
 		];
-		return { program: { body }, lines: program.lines, diagnostics, lifetimes: program.lifetimes };
+		const debug = this.debug(program, body);
+		const { lines, lifetimes } = program;
+		return { program: { body }, lines, diagnostics, lifetimes, debug };
+	}
+
+	/** Gives the debugger the program's own names (`$.dbgDef`), which watches refer to. */
+	private debug(program: ProgramContext, body: JsStmt[]): LoweredProgram['debug'] {
+		if (!program.debug) return null;
+		const variables = [...program.moduleVars];
+		const stored = new Set(variables.map(([, id]) => id.name));
+		const values = body
+			.flatMap((s) => (s.k === 'let' ? [s.id] : s.k === 'function' ? [s.fn.id] : []))
+			.filter((id) => id !== GUARD && !stored.has(id.name));
+		const refs = variables.map(([v]) => {
+			const m = program.bound.module(v.module) as BoundModule;
+			return new Lowering(new ProcContext(program, m, null)).places.slot(v).ref();
+		});
+		body.push(exprStmt(rtCall('dbgDef', arrow([], array(values)), arrow([], array(refs)))));
+		const watches = new WatchLowerer(
+			program,
+			program.debug.scopes,
+			values,
+			variables.map(([, id]) => id),
+		);
+		return { table: program.debug.table(program.bound, program.fields), watches };
 	}
 
 	private constant(

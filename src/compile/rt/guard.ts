@@ -38,6 +38,8 @@ export class RunSlot implements WorkMeter {
 		this.g = new LimitGuard(limits, cancel, now);
 	}
 
+	/** Between `begin` and `end`. */
+	private running = false;
 	/** The run waited on its host since document events were last taken. */
 	waited = false;
 	/** Host event continuations of this run, across nested interactions. */
@@ -53,6 +55,7 @@ export class RunSlot implements WorkMeter {
 		this.g = new LimitGuard(this.limits, this.cancel, this.now);
 		this.ln = -1;
 		this.q = new TerminationQueue<Terminable>();
+		this.running = true;
 		this.computing = true;
 		this.waited = false;
 		this.continuations = 0;
@@ -64,10 +67,16 @@ export class RunSlot implements WorkMeter {
 
 	/** Ends a run: releases the guard's timer and abort listener. */
 	end(): void {
+		this.running = false;
 		this.computing = false;
 		this.pins.unpin(0);
 		this.g.close();
 		this.notify();
+	}
+
+	/** Generated code runs: whatever its callers wait for, the run computes. */
+	resume(): void {
+		if (this.running) this.computing = true;
 	}
 
 	/** The runtime's work meter: big string and array operations charge the current run. */
@@ -98,11 +107,11 @@ export class RunSlot implements WorkMeter {
 		if (mine.open) this.notify();
 		try {
 			if (p === undefined) {
-				await this.g.pause();
+				await this.breakable(this.g.pause());
 				return undefined;
 			}
 			this.waited = true;
-			return await this.g.wait(p);
+			return await this.breakable(this.g.wait(p));
 		} finally {
 			while (mine.work.length > 0) await mine.work.shift();
 			this.wait = outer;
@@ -111,6 +120,32 @@ export class RunSlot implements WorkMeter {
 			if (mine.failure) throw mine.failure.error;
 		}
 	};
+
+	/**
+	 * Rejects when a debugger ends a paused run for a reason the guard cannot see (a poll-only
+	 * cancel, dispose), so an evaluation waiting on the host ends with its run.
+	 */
+	breaker: Promise<never> | undefined;
+
+	private breakable<T>(wait: Promise<T>): Promise<T> {
+		return this.breaker ? Promise.race([wait, this.breaker]) : wait;
+	}
+
+	/**
+	 * Waits for a debugger's command. Not a wait on the host: no event handler runs inside it, and
+	 * a program run asked for meanwhile queues.
+	 */
+	async halt<T>(p: Promise<T>): Promise<T> {
+		const outer = this.wait;
+		this.wait = { open: false, work: [] };
+		this.computing = false;
+		try {
+			return await this.g.wait(p);
+		} finally {
+			this.wait = outer;
+			this.computing = true;
+		}
+	}
 
 	/** True when `during` may be called: the run waits on its host. */
 	get receptive(): boolean {

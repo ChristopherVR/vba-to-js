@@ -70,15 +70,19 @@ export class PropertyStoreLowerer {
 		const last = proc.params[proc.params.length - 1];
 		if (!last) throw new LowerError(`${proc.name} has no value parameter`, null);
 		const sigs = this.L.ctx.program.sigs;
-		if (sigs.byRef(last)) return rtCall('tmp', value);
+		const byRef = sigs.byRef(last);
+		if (byRef && !this.L.ctx.program.debug) return rtCall('tmp', value);
 		// A typed parameter converts an object to its simple value (read here, awaited when a
 		// default member answers later); a Variant or object parameter takes it as it is.
 		const given: Lowered = { expr: value, repr: { kind: 'value', vt: 12 }, type: VARIANT };
 		const typed = !isVariant(last.type) && last.type.kind !== 'object';
-		return this.L.coerce.toRepr(
+		const repr = sigs.repr(last);
+		const stored = this.L.coerce.toRepr(
 			{ ...(typed ? this.L.scalar(given) : given), type: last.type },
-			sigs.repr(last),
+			repr,
 		);
+		if (!byRef) return stored;
+		return rtCall('tmp', this.L.coerce.toValue({ expr: stored, repr, type: last.type }));
 	}
 
 	private receiver(target: Expression, proc: BoundProcedure): JsExpr | null {
