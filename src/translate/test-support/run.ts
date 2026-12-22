@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { configureHelpers, type HelperOptions } from '../../helpers/index';
 import type { VbaModuleInput } from '../../front/project';
-import { translateModules, type TranslateResult } from '../index';
+import { translateModules, type TranslateOptions, type TranslateResult } from '../index';
 
 /** The helpers module the generated code imports (the source, so tests need no build). */
 const HELPERS = fileURLToPath(new URL('../../helpers/index.ts', import.meta.url)).replace(
@@ -25,8 +25,13 @@ export async function translateAndRun(
 	entry: string,
 	host: Record<string, unknown> = {},
 	options: HelperOptions = {},
+	translate: TranslateOptions = {},
 ): Promise<{ result: TranslateResult; printed: string[]; error: unknown; value: unknown }> {
-	const result = translateModules(modules, { helpersImport: HELPERS, sourceMap: false });
+	const result = translateModules(modules, {
+		...translate,
+		helpersImport: HELPERS,
+		sourceMap: false,
+	});
 	folder ??= mkdtempSync(join(tmpdir(), 'vba-to-js-run-'));
 	const dir = join(folder, String(++runs));
 	mkdirSync(dir, { recursive: true });

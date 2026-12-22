@@ -39,6 +39,13 @@ export interface TranslateOptions {
 	 * when its result rounds to Double. Defaults to checking in error-handling code.
 	 */
 	readonly overflowChecks?: boolean;
+	/**
+	 * Write asynchronous code: a procedure that reaches the host, a dialog, a file or a member
+	 * known only at run time is an `async` function that awaits it, so the host's members and the
+	 * file system may answer with Promises. Procedures that reach none stay synchronous. Default
+	 * false.
+	 */
+	readonly async?: boolean;
 	/** Produce a source map (default true). */
 	readonly sourceMap?: boolean;
 	/** `#Const` values for conditional compilation. */
@@ -86,6 +93,7 @@ export interface ResolvedOptions {
 	readonly hostGlobals: readonly string[];
 	readonly naming: 'keep' | 'camelCase';
 	readonly overflowChecks: boolean | undefined;
+	readonly async: boolean;
 	readonly sourceMap: boolean;
 	readonly constants: Readonly<Record<string, number | string | boolean>> | undefined;
 }
@@ -102,6 +110,7 @@ export function resolveOptions(o: TranslateOptions = {}): ResolvedOptions {
 		hostGlobals: o.hostGlobals ?? OFFICE_HOST_GLOBALS,
 		naming: o.naming ?? 'keep',
 		overflowChecks: o.overflowChecks,
+		async: o.async ?? false,
 		sourceMap: o.sourceMap ?? true,
 		constants: o.constants,
 	};

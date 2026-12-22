@@ -110,3 +110,16 @@ export function refProp<T extends object, K extends keyof T>(target: T, key: K):
 		},
 	};
 }
+
+/** `withArrayRefs` for a call that waits: the elements stay borrowed until it has answered. */
+export async function withArrayRefsAsync<T>(invoke: () => T | Promise<T>): Promise<T> {
+	const outer = borrowed;
+	const locks: VbaArray[] = [];
+	borrowed = locks;
+	try {
+		return await invoke();
+	} finally {
+		borrowed = outer;
+		for (const store of locks) store.locked--;
+	}
+}

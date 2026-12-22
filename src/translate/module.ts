@@ -194,6 +194,7 @@ export class ModuleTranslator {
 	/** A procedure as a function (standard module) or a member (class), with its Static locals. */
 	private procedure(bp: BoundProcedure): Item[] {
 		const t = new ProcedureTranslator(this.ctx, bp).translate();
+		this.ctx.waits?.bodies.set(t.body, bp);
 		const group = this.ctx.module.groups.get(bp.name.toLowerCase());
 		const form = group
 			? accessorForm(group, bp, (n) => this.ctx.valueName(n), this.ctx.generated(bp.module.name))

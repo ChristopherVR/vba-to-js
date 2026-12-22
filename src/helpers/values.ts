@@ -356,3 +356,21 @@ export function fromValue(v: Value): unknown {
 
 /** The codec arrays use for their elements. */
 export const codec: ElementCodec = { toValue, fromValue: fromStored, fromVariant };
+
+/** `variantCall` for a function that waits: numeric subtypes last until it has answered. */
+export async function variantCallAsync<T>(invoke: () => T | Promise<T>): Promise<T> {
+	variantDepth++;
+	try {
+		return await invoke();
+	} finally {
+		variantDepth--;
+	}
+}
+
+/** `exactLongLongResult` for a function that waits. */
+export async function exactLongLongResultAsync(
+	invoke: () => LongLong | Promise<LongLong>,
+): Promise<string> {
+	const result = await variantCallAsync(invoke);
+	return exactLongLongResult(() => result);
+}

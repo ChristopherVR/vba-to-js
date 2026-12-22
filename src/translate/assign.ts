@@ -202,9 +202,15 @@ export class AssignTranslator {
 		if (s.assignment === 'Let' && t.kind === 'object' && !basicAssignment(this.ctx.module, s, b)) {
 			return this.letDefault(s, this.x.expr(target), t);
 		}
+		const isSet = s.assignment === 'Set';
 		return [
-			stmt(store(this.x.expr(target), this.storedValue(s, t), this.x, s.assignment === 'Set'), s),
+			stmt(this.stored(s, store(this.x.expr(target), this.storedValue(s, t), this.x, isSet)), s),
 		];
+	}
+
+	private stored(s: AssignmentStatement, out: Expr): Expr {
+		if (s.assignment === 'Set') this.ctx.waits?.sets.add(out);
+		return out;
 	}
 
 	/** `obj!key = v`: the default member with the key as a String. */
@@ -351,6 +357,7 @@ export class AssignTranslator {
 			);
 		}
 		if (inv?.kind === 'index' && s.assignment === 'Let' && element.kind === 'object') {
+			this.ctx.waits?.value(place, target, element);
 			return this.letDefault(s, place, element);
 		}
 		return [stmt(assign(place, this.storedValue(s, element)), s)];

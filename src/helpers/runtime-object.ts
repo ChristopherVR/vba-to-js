@@ -12,8 +12,8 @@ import {
 import type { ElementCodec } from './array-store';
 import type { Variant } from './values';
 
-const objects = new WeakMap<object, RuntimeObject>();
-const views = new WeakMap<VbaObject, object>();
+export const objects = new WeakMap<object, RuntimeObject>();
+export const views = new WeakMap<VbaObject, object>();
 
 /** An object already exposed to this translation, e.g. an item read back from a dictionary. */
 export const runtimeView = (object: VbaObject): object => views.get(object) ?? object;
@@ -79,15 +79,15 @@ export function splitArguments(args: readonly unknown[], codec: ElementCodec) {
 	return { positional, named };
 }
 
-class RuntimeObject {
+export class RuntimeObject {
 	constructor(
 		readonly object: VbaObject,
-		private readonly codec: ElementCodec,
-		private readonly wrapResults: boolean,
+		protected readonly codec: ElementCodec,
+		protected readonly wrapResults: boolean,
 	) {}
 
 	/** Regex matches and memory file objects return nested objects of their own. */
-	private result(value: Value): unknown {
+	protected result(value: Value): unknown {
 		if (this.wrapResults && value.vt === 9 && value.v)
 			return wrapRuntimeObject(value.v, this.codec, true);
 		return this.codec.fromVariant(value);

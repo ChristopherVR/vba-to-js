@@ -28,11 +28,14 @@ const MODULE =
 
 describe('parseArgs', () => {
 	it('reads commands and options', () => {
-		expect(parseArgs(['translate', 'a.bas', '--out', 'o', '--camel-case'])).toMatchObject({
+		expect(
+			parseArgs(['translate', 'a.bas', '--out', 'o', '--camel-case', '--async']),
+		).toMatchObject({
 			command: 'translate',
 			inputs: ['a.bas'],
 			out: 'o',
 			camelCase: true,
+			async: true,
 		});
 		expect(parseArgs(['reverse', 'a.ts', '--helpers=./h'])).toMatchObject({ helpers: './h' });
 		expect(parseArgs([]).command).toBe('help');
@@ -43,6 +46,7 @@ describe('parseArgs', () => {
 		expect((await run('translate')).code).toBe(2);
 		expect((await run('reverse', 'a.ts', '--host', 'x')).code).toBe(2);
 		expect((await run('compile', 'a.bas', '--camel-case')).code).toBe(2);
+		expect((await run('reverse', 'a.ts', '--async')).code).toBe(2);
 	});
 });
 
@@ -72,6 +76,16 @@ describe('runCli', () => {
 		expect(vba.code).toBe(0);
 		expect(vba.out).toContain('Public Function Add(ByVal a As Long, ByVal b As Long) As Long');
 		expect(vba.out).toContain("' Adds two numbers.");
+	});
+
+	it('writes async functions with --async', async () => {
+		const dir = tempDir();
+		const module = join(dir, 'Ask.bas');
+		writeFileSync(module, 'Public Sub Main()\nMsgBox "Hi"\nEnd Sub\n');
+		const ts = await run('translate', module, '--async', '--import-helpers');
+		expect(ts.code).toBe(0);
+		expect(ts.out).toContain('export async function Main(): Promise<void> {');
+		expect(ts.out).toContain("await MsgBoxAsync('Hi');");
 	});
 
 	it('translates a folder into --out and reports diagnostics with their position', async () => {

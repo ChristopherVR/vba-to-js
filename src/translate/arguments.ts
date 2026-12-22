@@ -283,7 +283,11 @@ export class ArgumentTranslator {
 		const b = e.kind === 'Name' || e.kind === 'MemberAccess' ? ctx.bound.binding(e) : undefined;
 		if (b?.kind === 'variable' && autoInstance(b.symbol)) {
 			const place = this.x.variable(b.symbol);
-			if (place.kind === 'member') return place.object;
+			if (place.kind === 'member') {
+				const module = ctx.waits?.newClass(b.symbol);
+				if (module) ctx.waits?.cells.set(place.object, module);
+				return place.object;
+			}
 		}
 		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
 			// A module qualifier names the same storage as the unqualified variable.

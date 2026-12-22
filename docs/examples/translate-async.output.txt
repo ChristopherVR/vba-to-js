@@ -1,0 +1,14 @@
+'@vba:module:Fill:standard:-:-';
+import { type Long, asLong, Debug, readValue, vbAssign } from './vba-helpers.js';
+import { host } from './host.js';
+
+export function Twice(n: Long): Long {
+	return n * 2;
+}
+
+export async function Main(): Promise<void> {
+	await vbAssign(await host.Range('B1'), 'Value', Twice(asLong(await readValue((await host.Range('A1')).Value))));
+	Debug.Print(await readValue((await host.Range('B1')).Value));
+}
+
+ 42 

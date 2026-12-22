@@ -119,6 +119,7 @@ function translate(cmd: CliCommand): Result {
 		helpers: standalone ? 'standalone' : 'import',
 		...(cmd.helpers ? { helpersImport: cmd.helpers } : {}),
 		...(cmd.host ? { hostImport: cmd.host } : {}),
+		async: cmd.async,
 		...(cmd.camelCase ? { naming: 'camelCase' as const } : {}),
 	};
 	const result = translateModules(vbaInputs(cmd), options);

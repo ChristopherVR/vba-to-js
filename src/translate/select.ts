@@ -32,6 +32,7 @@ export class Selection {
 			const name = this.body.proc.fresh('selected');
 			pre.push({ kind: 'var', keyword: 'const', name, init: subject.expr, at: at(s.subject.span) });
 			value = { ...subject, expr: id(name) };
+			this.body.ctx.waits?.like(value.expr, subject.expr);
 		}
 		const clauses = s.cases;
 		const build = (i: number): IfStmt | Stmt[] | undefined => {

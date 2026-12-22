@@ -141,6 +141,7 @@ export class MachineBlocks {
 			};
 			// An error in the selector skips the entire Select, unlike a Case test.
 			this.step(this.name('select'), [exprStmt(assign(slot, subject.expr))], end);
+			this.body.ctx.waits?.like(slot, subject.expr);
 			selected = { ...subject, expr: slot };
 		}
 		const selection = this.body.control.select;
@@ -251,7 +252,9 @@ export class MachineBlocks {
 		// Records keep a storage reference. Objects keep the selected instance
 		// even if the original variable changes before Resume or End With.
 		const subject = record ? this.x.calls.args.reference(s.object) : this.x.expr(s.object);
-		this.body.proc.withs.set(s, record ? member(id(name), 'value') : id(name));
+		const alias = record ? member(id(name), 'value') : id(name);
+		this.body.ctx.waits?.like(alias, subject);
+		this.body.proc.withs.set(s, alias);
 		const begin = [exprStmt(assign(id(name), subject))];
 		const end = [exprStmt(assign(id(name), lit('undefined')))];
 		if (this.body.proc.objectSlots && !record) {

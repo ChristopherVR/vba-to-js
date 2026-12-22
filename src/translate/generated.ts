@@ -14,6 +14,8 @@ export class GeneratedNames {
 		/** Lower-case TypeScript names every VBA name of the module is written as. */
 		private readonly taken: ReadonlySet<string>,
 		readonly qualified: ReadonlySet<PropertyGroup>,
+		/** Properties whose procedures wait: methods, as an accessor cannot be asynchronous. */
+		readonly waiting: ReadonlySet<PropertyGroup> = new Set(),
 	) {}
 
 	/** `base`, or `base2`, `base3`, ... when a VBA name of the module is written that way. */
@@ -49,17 +51,27 @@ export class GeneratedNames {
 	}
 }
 
+/** A property of the project, by name. */
+export const propertyKey = (group: PropertyGroup): string =>
+	`${group.module.name}.${group.name}`.toLowerCase();
+
 /** The made-up names of every module of a program, built on first use. */
 export class ProgramNames {
 	private readonly byModule = new Map<string, GeneratedNames>();
 	private readonly qualified = new Set<PropertyGroup>();
 	private readonly qualifiedClasses = new Set<BoundModule>();
+	private readonly waiting = new Set<PropertyGroup>();
 
 	constructor(
 		private readonly bound: BoundProgram,
 		/** How a VBA name is written in TypeScript (the naming option, then the encoding). */
 		private readonly valueName: (name: string) => string,
+		/** Properties to write as methods, as `propertyKey` names them. */
+		waiting: ReadonlySet<string> = new Set(),
 	) {
+		for (const module of waiting.size ? bound.modules : [])
+			for (const group of module.groups.values())
+				if (waiting.has(propertyKey(group))) this.waiting.add(group);
 		// A collision on any implementer requires one consistent name on all of
 		// them, including the interface declaration used as their TypeScript type.
 		for (const module of bound.modules) {
@@ -94,7 +106,11 @@ export class ProgramNames {
 		let names = this.byModule.get(key);
 		if (!names) {
 			const module = this.bound.modules.find((m) => m.name.toLowerCase() === key);
-			names = new GeneratedNames(module ? this.vbaNames(module) : new Set(), this.qualified);
+			names = new GeneratedNames(
+				module ? this.vbaNames(module) : new Set(),
+				this.qualified,
+				this.waiting,
+			);
 			this.byModule.set(key, names);
 		}
 		return names;

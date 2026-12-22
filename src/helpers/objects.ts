@@ -150,7 +150,7 @@ export const Spc = (n: number): PrintPart => ({ spc: n });
 /** `Tab(n)` (or `Tab` for the next print zone) in a `Debug.Print` list. */
 export const Tab = (n?: number): PrintPart => ({ tab: n });
 
-const isPart = (x: unknown): x is PrintPart =>
+export const isPart = (x: unknown): x is PrintPart =>
 	x === ZONE || x === KEEP || (typeof x === 'object' && x !== null && ('spc' in x || 'tab' in x));
 
 export function printParts(items: readonly Variant[]): PrintPart[] {
@@ -160,7 +160,7 @@ export function printParts(items: readonly Variant[]): PrintPart[] {
 const flushing = new WeakSet<VbaSession>();
 
 /** A line the program leaves open is printed once it has returned to its caller. */
-function flushLater(s: VbaSession): void {
+export function flushLater(s: VbaSession): void {
 	if (flushing.has(s)) return;
 	flushing.add(s);
 	void Promise.resolve().then(() => {

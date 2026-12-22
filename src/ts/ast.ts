@@ -21,6 +21,7 @@ export type Expr =
 	| { readonly kind: 'lit'; readonly text: string }
 	| { readonly kind: 'str'; readonly value: string }
 	| { readonly kind: 'spread'; readonly operand: Expr }
+	| { readonly kind: 'await'; readonly operand: Expr }
 	| {
 			readonly kind: 'binary';
 			readonly op: string;
@@ -54,6 +55,7 @@ export type Expr =
 	| { readonly kind: 'template'; readonly parts: readonly (string | Expr)[] }
 	| {
 			readonly kind: 'arrow';
+			readonly async?: boolean | undefined;
 			readonly params: readonly Param[];
 			readonly body: Expr | readonly Stmt[];
 	  };
@@ -72,6 +74,7 @@ export interface Param {
 
 export interface FunctionDecl extends Located {
 	readonly kind: 'function';
+	readonly async?: boolean | undefined;
 	readonly name: string;
 	readonly params: readonly Param[];
 	readonly returnType?: string | undefined;
@@ -119,6 +122,8 @@ export type Stmt =
 	  })
 	| (Located & {
 			readonly kind: 'forOf';
+			/** `for await (... of ...)`. */
+			readonly await?: boolean | undefined;
 			readonly left: Expr;
 			readonly right: Expr;
 			readonly body: readonly Stmt[];
@@ -190,6 +195,7 @@ export type ClassMember =
 	  })
 	| (Located & {
 			readonly kind: 'method' | 'get' | 'set' | 'constructor';
+			readonly async?: boolean | undefined;
 			readonly name: string;
 			readonly params: readonly Param[];
 			readonly returnType?: string | undefined;

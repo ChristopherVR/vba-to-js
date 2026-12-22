@@ -136,6 +136,15 @@ every VBA name through `vbaName` (`bridge/vba-names.ts`). The gates are the one 
 when asking whether text from an input can become code in an output
 ([translation.md](translation.md#safety)).
 
+With `async: true` the modules are written the same way, and `translate/async/` then rewrites the
+syntax trees. While they are written, the translators note in `WaitTags` (`tags.ts`) which
+expressions reach the host, call a procedure, create an object or can hold one (`ObjectFlow`,
+`flow.ts`). `AwaitPass` (`pass.ts`, `helper-calls.ts`) places each `await` and swaps helpers for
+their awaited forms by the lists in `bridge/async.ts`; `WaitPlan` (`plan.ts`) spreads waiting to
+the callers until nothing changes. If a property procedure waits, the project is written once more
+with methods in place of its accessors. On the way back `reverse/async.ts` turns the awaited forms
+of a translated file into the synchronous ones before anything reads it.
+
 `reverse/program.ts` parses every file with `@babel/parser` (TypeScript plugin, error recovery),
 builds `ProgramInfo` (modules, classes, records, enums and their member types), then writes each
 module with `ModuleWriter`: `StatementWriter` dispatches to the loop, select, error-handler and

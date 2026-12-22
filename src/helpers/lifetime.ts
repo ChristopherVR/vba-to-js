@@ -12,7 +12,7 @@ import { arrayStore } from './array-store';
 import { find, read } from './lookup';
 import { session } from './session';
 import { fromValue, toValue } from './values';
-import { queues, type Instance } from './references';
+import { queues, terminateAsync, type Instance } from './references';
 
 /** Looking at a local during cleanup must never trigger its constructor. */
 const currentInstance = new WeakMap<object, () => object | null>();
@@ -147,4 +147,57 @@ export function releaseLocals(...locals: (object | null)[]): void {
 export function replaceLocal<T>(current: object | null, next: T): T {
 	releaseLocals(current);
 	return next;
+}
+
+/** Ends the objects a statement dropped, one after the other, when a Class_Terminate waits. */
+async function collectAsync(frame: ObjectFrame): Promise<void> {
+	for (const v of frame.temporary) release(v);
+	frame.temporary.length = 0;
+	await collectTerminations(frame.queue, 0, 0, session().err, terminateAsync, undefined, session());
+}
+
+/** `syncObjects` in a project whose Class_Terminate waits. */
+export async function syncObjectsAsync(...locals: unknown[]): Promise<void> {
+	const frame = frames.at(-1)!;
+	const next = locals.map(snapshot);
+	for (const value of next) retain(value);
+	for (const value of frame.locals) release(value);
+	frame.locals = next;
+	await collectAsync(frame);
+}
+
+/** `withSubject` in a project whose Class_Terminate waits. */
+export async function withSubjectAsync(slot: number, subject?: unknown): Promise<void> {
+	const frame = frames.at(-1)!;
+	const old = frame.subjects.get(slot);
+	const next = snapshot(subject);
+	retain(next);
+	if (old) release(old);
+	frame.subjects.set(slot, next);
+	await collectAsync(frame);
+}
+
+/** `finishObjects` in a project whose Class_Terminate waits. */
+export async function finishObjectsAsync(result?: unknown): Promise<void> {
+	const frame = frames.at(-1)!;
+	try {
+		if (frame.ended) return;
+		const caller = frames.at(-2);
+		const returned = snapshot(result);
+		if (returned.vt === VT.Object && returned.v) {
+			if (caller) {
+				retain(returned);
+				caller.temporary.push(returned);
+			} else escape(returned);
+		}
+		for (const value of frame.locals.reverse()) {
+			if (value.vt === VT.Array) value.v.releaseAll();
+			else release(value);
+		}
+		for (const subject of frame.subjects.values()) release(subject);
+		await collectAsync(frame);
+	} finally {
+		frames.pop();
+		queues.pop();
+	}
 }

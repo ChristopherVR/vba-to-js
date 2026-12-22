@@ -59,12 +59,27 @@ export const corpusOptions = {
 };
 
 /** Translates a case's modules. */
-export const translateCase = (c: CorpusCase): readonly TranslatedModule[] =>
-	translateModules(c.modules, corpusOptions).modules;
+export const translateCase = (c: CorpusCase, async = false): readonly TranslatedModule[] =>
+	translateModules(c.modules, { ...corpusOptions, async }).modules;
 
 const HOST_SOURCE = `// The host object of the conformance runs: ConformanceOutput collects the lines.
 export const host: any = (globalThis as any).__vbaToJsHost;
 `;
+
+const tick = (): Promise<void> => new Promise((done) => setTimeout(done));
+
+/** The memory file system, every operation of which answers later. */
+export const slowFiles = (): MemoryFileSystem =>
+	new Proxy(new MemoryFileSystem(), {
+		get(target, key) {
+			const value: unknown = Reflect.get(target, key, target);
+			if (typeof value !== 'function') return value;
+			return async (...args: unknown[]): Promise<unknown> => {
+				await tick();
+				return Reflect.apply(value, target, args);
+			};
+		},
+	});
 
 let folder: string | undefined;
 
@@ -73,6 +88,8 @@ export async function runTranslated(
 	c: CorpusCase,
 	modules: readonly TranslatedModule[],
 	locale: unknown,
+	/** The host and the file system answer with Promises. */
+	later = false,
 ): Promise<CorpusExpected> {
 	folder ??= mkdtempSync(join(tmpdir(), 'vba-to-js-corpus-'));
 	// A fresh module URL keeps repeated executions from sharing an earlier run's host.
@@ -81,14 +98,21 @@ export async function runTranslated(
 	writeFileSync(join(dir, 'host.ts'), HOST_SOURCE);
 	const output: string[] = [];
 	(globalThis as Record<string, unknown>).__vbaToJsHost = {
-		ConformanceOutput: { Add: (s: unknown) => void output.push(String(s)) },
+		ConformanceOutput: {
+			Add: (s: unknown): unknown =>
+				later ? tick().then(() => output.push(String(s))) : void output.push(String(s)),
+		},
+		// Called by every procedure of the asynchronous runs (a microtask: some recurse deeply).
+		Remote: { Tick: () => Promise.resolve() },
 	};
 	// Match the interpreter and compiled corpus harness: each file case starts
 	// inside its own empty in-memory directory and has no ambient disk access.
 	const files = c.modules.some((m) => m.name === 'HarnessFiles');
 	configureHelpers({
 		locale,
-		...(files ? { platform: browserPlatform({ files: new MemoryFileSystem() }) } : {}),
+		...(files
+			? { platform: browserPlatform({ files: later ? slowFiles() : new MemoryFileSystem() }) }
+			: {}),
 	} as never);
 	const load = (name: string) =>
 		import(/* @vite-ignore */ pathToFileURL(join(dir, `${name}.ts`)).href);
@@ -96,12 +120,12 @@ export async function runTranslated(
 	let error: CorpusExpected['error'] = null;
 	let ended = false;
 	try {
-		if (files) ((await load('HarnessFiles')) as { Enter(): void }).Enter();
+		if (files) await ((await load('HarnessFiles')) as { Enter(): unknown }).Enter();
 		const main = (await load('Conformance')) as { Main: () => unknown };
-		const value = main.Main();
+		const value = await main.Main();
 		if (c.isFunction) {
 			const harness = (await load('Harness')) as { Show: (v: unknown) => string };
-			result = harness.Show(value);
+			result = await harness.Show(value);
 		}
 	} catch (e) {
 		if (process.env.CORPUS_STACK) console.log((e as Error).stack);

@@ -31,7 +31,8 @@ Options: `hostImport` (default `./host.js`), `hostGlobals` (names read from the 
 `naming: 'camelCase'` (lower-cases procedures, variables and parameters; does not translate back
 to the same VBA), `overflowChecks` (check Byte, Integer and Long arithmetic, including
 intermediate values, for error 6), `sourceMap` (default true: a v3 map from the TypeScript to the VBA),
-`constants` (`#Const` values).
+`constants` (`#Const` values), `async` (write asynchronous code, see
+[Asynchronous hosts](#asynchronous-hosts)).
 
 By default, error-handling code checks typed addition, subtraction, multiplication
 and negation. Set `overflowChecks` explicitly to enable or disable these checks throughout.
@@ -326,7 +327,7 @@ The numeric Variant and object lifetime limitations below also apply to dictiona
 
 ## Working with files
 
-Translated procedures are synchronous. Grant them a fresh in-memory file system
+Synchronous translations need a file system in memory. Grant them a fresh one
 by calling `configureHelpers({ platform: browserPlatform({ files: new MemoryFileSystem() }) })`
 before the first call. Import all three names from the same helpers module.
 Each session owns a file table. Choose a separate file system for each independent job.
@@ -353,8 +354,45 @@ dynamic `Byte()` for indexing, including a final unpaired byte, or use
 to a dynamic byte array copies the String's bytes in UTF-16LE order.
 
 The in-memory platform also supports synchronous `Scripting.FileSystemObject` calls.
-Async file systems require the compiled backend. Keep untrusted source in the
+An asynchronous file system needs `async: true` (see [Asynchronous hosts](#asynchronous-hosts)).
+Keep untrusted source in the
 sandboxed executor. A memory file system alone cannot isolate JavaScript.
+
+## Asynchronous hosts
+
+Translated procedures are synchronous unless you set `async: true` (`--async` on the command
+line). Then the members of the host, its default members and enumerables, `MsgBox` and `InputBox`,
+and the file system may answer with Promises:
+
+<<< @/examples/translate-async.ts
+
+<<< @/examples/translate-async.output.txt [output]
+
+A procedure is `async` only if it can reach the host, a waiting library function, a member or a
+default member known only at run time, or another `async` procedure. `Twice` above stays an
+ordinary function. Each `await` stands where VBA evaluates the value, so the order of evaluation,
+`On Error` and `Err` work as in synchronous code; a rejected Promise is the error a throw would be.
+
+- `XAsync` is the awaited form of the helper `X` (`MsgBoxAsync`, `VbaFilesAsync`, `vbCallAsync`).
+  `readValue(x)` reads the default member of an object, and `readValues(a, b)` those of several.
+- A property whose procedure waits is written as methods (`get_Text()`, `let_Text(value)`), as an
+  accessor cannot be `async`. A class whose `Class_Initialize` waits has it as a method, and
+  `vbNew(Score)` creates the object and awaits it.
+- `vbAssign(object, 'Value', x)` stores into a member of the host. A host whose write must be
+  awaited defines the method `let_Value(x)` (`set_Value(x)` for `Set`); otherwise the property is
+  assigned.
+- `for await` loops over what the host enumerates, an `AsyncIterable` included.
+- Handlers of a VBA event are awaited one after the other. `Class_Terminate` is awaited too.
+- A waiting procedure that can call itself counts its calls (`enterCall`), so an endless recursion
+  still raises error 28.
+
+All of this translates back to the same VBA as the synchronous code. Limits:
+
+- `Err`, open files and the object records belong to the session, not to a call: await one macro
+  before you start another.
+- Whether a Variant can hold an object is worked out from the project's own code. A synchronous
+  procedure that JavaScript calls directly with an object whose default member returns a Promise
+  cannot read it.
 
 ## What does not translate, and why
 
@@ -380,8 +418,6 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
   and writable ByRef slots. Calls through a host require its own member contract, and a named
   argument to a host object is reported, since the order of its parameters is not known.
-- **Asynchronous hosts.** Translated procedures are synchronous. A host whose members return
-  promises needs the compiled back end, which awaits them, default members included.
 - **`LSet` between records that hold references** (see above).
 - **`VarPtr`, `StrPtr` and `AddressOf`**: a JavaScript variable has no address. `ObjPtr` and
   `Not Not items` (an array without storage) translate. `StrPtr(answer) = 0`, the usual test for a

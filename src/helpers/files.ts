@@ -38,7 +38,7 @@ import { printParts } from './objects';
 import type { Ref } from './types';
 import { toValue, fromStored, fromVariant, type Variant } from './values';
 
-type Cell = readonly [Ref<Variant>, Field];
+export type Cell = readonly [Ref<Variant>, Field];
 
 function context() {
 	const s = session();
@@ -55,7 +55,7 @@ function sync(result: void | Promise<void>): void {
 
 const number = (v: unknown) => toLng(scalar(toValue(v)), context());
 const position = (v: unknown) => (v === undefined ? null : number(v));
-const kind = (field: Field): InputKind =>
+export const kind = (field: Field): InputKind =>
 	field === 'String'
 		? 'string'
 		: field === 'Date' || field === 'Boolean' || field === 'Variant'
@@ -66,7 +66,7 @@ function store(ref: Ref<Variant>, type: Field, value: Value) {
 		type === 'Variant' ? fromVariant(value) : fromStored(letAs(vt(type), value, context()));
 }
 
-const shape = (type: Field, width?: number) => ({
+export const shape = (type: Field, width?: number) => ({
 	variant: type === 'Variant',
 	...(width === undefined ? {} : { fixedLength: width }),
 });

@@ -64,6 +64,17 @@ export class ImportSet {
 		return local;
 	}
 
+	/** The helper a local name stands for. */
+	helperOf(local: string): string | undefined {
+		for (const [name, used] of this.helpers) if (used === local) return name;
+		return undefined;
+	}
+
+	/** Forgets the helpers the module no longer names. */
+	retain(locals: ReadonlySet<string>): void {
+		for (const [name, local] of this.helpers) if (!locals.has(local)) this.helpers.delete(name);
+	}
+
 	/** The helpers (exported names) the module uses as values. */
 	helperNames(): string[] {
 		return [...this.helpers.keys()];

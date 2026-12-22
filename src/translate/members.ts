@@ -56,7 +56,7 @@ export function accessorForm(
 ): AccessorForm {
 	const name = memberName(group, proc, valueName, generated);
 	if (proc.kind === 'Sub' || proc.kind === 'Function') return { style: 'method', name };
-	if (usesAccessors(group)) {
+	if (usesAccessors(group) && !generated.waiting.has(group)) {
 		// A Property Set beside a Property Let: the Let is the setter, the Set a method.
 		if (proc.kind === 'PropertySet' && group.let)
 			return { style: 'method', name: generated.accessor('set', name) };
