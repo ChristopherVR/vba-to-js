@@ -13,6 +13,7 @@ import {
 import { array, arrow, exprStmt, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
+import type { LateArguments } from '../expr/args';
 import { LowerError } from '../errors';
 import { holdsObjects } from '../analysis';
 import { PropertyStoreLowerer } from './property-store';
@@ -60,7 +61,12 @@ export class AssignmentLowerer {
 				true,
 			);
 		}
-		return this.store(s.target, rhs, set ? rtCall('setv', raw) : null, set);
+		return this.store(
+			s.target,
+			rhs,
+			set ? this.L.objectFor(this.L.typeOf(s.target), s.value, raw) : null,
+			set,
+		);
 	}
 
 	/**
@@ -106,6 +112,14 @@ export class AssignmentLowerer {
 				return this.indexed(target, value, set);
 			case 'MemberAccess':
 				return this.member(target, b, value, set);
+			case 'DictionaryAccess': {
+				// `obj!key = value` stores through the default member with the key as a String.
+				const key = array([rtCall('vStr', lit(target.key.name))]);
+				const object = this.L.exprs.names.object(target);
+				return [
+					exprStmt(this.L.settle(rtCall(set ? 'mset' : 'mlet', object, lit(''), key, value))),
+				];
+			}
 			case 'Name':
 				return this.named(target, b, value, set);
 			default:
@@ -188,7 +202,7 @@ export class AssignmentLowerer {
 					return [
 						this.dynamic(
 							tb,
-							this.L.calls.args.late(target.args).values,
+							this.L.calls.args.late(target.args),
 							value,
 							set ? 'set' : 'let',
 							basic,
@@ -232,18 +246,29 @@ export class AssignmentLowerer {
 			}
 			case 'dynamic': {
 				const b = this.L.ctx.bound.binding(target.target);
-				const { values } = this.L.calls.args.late(target.args);
+				const args = this.L.calls.args.late(target.args);
 				if (b?.kind === 'dynamic' && !basic)
-					return [this.dynamic(b, values, value, set ? 'set' : 'let')];
-				const v = this.L.value(target.target);
-				const store = set ? 'idxSet' : 'idxLet';
-				return [
-					exprStmt(this.L.settle(rtCall(store, v, values, value, ...(basic ? [lit(true)] : [])))),
-				];
+					return [this.dynamic(b, args, value, set ? 'set' : 'let')];
+				return this.item(this.L.value(target.target), args, value, set, basic);
 			}
 			default:
 				throw new LowerError('This call cannot be assigned to', target.span);
 		}
+	}
+
+	/** `v(args) = value` decided at run time: an array element or a default member. */
+	private item(
+		v: JsExpr,
+		{ values, named }: LateArguments,
+		value: JsExpr,
+		set: boolean,
+		basic: boolean,
+	): JsStmt[] {
+		const names = named ? [named] : [];
+		const store = set
+			? rtCall('idxSet', v, values, value, ...names)
+			: rtCall('idxLet', v, values, value, ...(basic || named ? [lit(basic)] : []), ...names);
+		return [exprStmt(this.L.settle(store))];
 	}
 
 	private member(
@@ -290,7 +315,7 @@ export class AssignmentLowerer {
 
 	private dynamic(
 		b: Extract<Binding, { kind: 'dynamic' }>,
-		args: JsExpr | null,
+		args: LateArguments | null,
 		value: JsExpr,
 		access: 'let' | 'set' | 'basic',
 		basicIndex = false,
@@ -302,9 +327,13 @@ export class AssignmentLowerer {
 			const v = this.L.ctx.temp('v');
 			if (args) {
 				const indices = this.L.ctx.temp('indices');
+				const names = this.L.ctx.temp('names');
+				const held = place.read();
 				fallback = arrow(
-					[v, indices],
-					rtCall(access === 'set' ? 'idxSet' : 'idxLet', place.read(), indices, v, lit(basicIndex)),
+					[v, indices, names],
+					access === 'set'
+						? rtCall('idxSet', held, indices, v, names)
+						: rtCall('idxLet', held, indices, v, lit(basicIndex), names),
 				);
 			} else {
 				const stored = this.L.coerce.toRepr(
@@ -316,7 +345,16 @@ export class AssignmentLowerer {
 		}
 		return exprStmt(
 			this.L.settle(
-				rtCall('dynLet', me, lit(b.name), args ?? array([]), value, fallback, lit(access)),
+				rtCall(
+					'dynLet',
+					me,
+					lit(b.name),
+					args?.values ?? array([]),
+					value,
+					fallback,
+					lit(access),
+					...(args?.named ? [args.named] : []),
+				),
 			),
 		);
 	}

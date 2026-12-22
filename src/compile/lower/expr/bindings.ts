@@ -98,6 +98,7 @@ export class NameLowerer {
 			}
 			case 'libraryObject':
 				if (b.entry.name === 'Err') return valueOf(rt('errObj'), 9);
+				if (b.entry.name === 'Debug') return valueOf(rt('dbgObj'), 9);
 				throw new LowerError(`${b.entry.name} is not a value`, e.span);
 			case 'procedure':
 			case 'libraryFunction':
@@ -140,10 +141,14 @@ export class NameLowerer {
 		b: Extract<Binding, { kind: 'dynamic' }>,
 		args: readonly JsExpr[],
 		call: boolean,
+		named: JsExpr | null = null,
 	): JsExpr {
 		const me = b.document && this.L.ctx.module.kind === 'document' ? ME : lit(null);
-		const fallback = b.fallback ? this.fallbackReader(b.fallback, args.length > 0) : lit(null);
-		return rtCall('dyn', me, lit(b.name), array(args), fallback, lit(call));
+		const fallback = b.fallback
+			? this.fallbackReader(b.fallback, args.length > 0 || named !== null)
+			: lit(null);
+		const names = named ? [named] : [];
+		return rtCall('dyn', me, lit(b.name), array(args), fallback, lit(call), ...names);
 	}
 
 	private fallbackReader(v: VariableSymbol, indexed: boolean): JsExpr {
@@ -151,7 +156,8 @@ export class NameLowerer {
 		const value = this.L.coerce.toValue({ expr: place.read(), repr: place.repr, type: v.type });
 		if (!indexed) return arrow([], value);
 		const args = this.L.ctx.temp('indices');
-		return arrow([args], rtCall('idx', value, args));
+		const names = this.L.ctx.temp('names');
+		return arrow([args, names], rtCall('idx', value, args, names));
 	}
 
 	private constant(e: Expression, symbol: ConstSymbol | EnumMemberSymbol): Lowered {

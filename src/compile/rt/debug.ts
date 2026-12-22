@@ -3,8 +3,13 @@
 import {
 	debugAssert,
 	debugPrint,
+	EMPTY,
+	hostClass,
+	scalar,
+	toBool,
 	type PrintPart,
 	type Value,
+	type VbaObject,
 	type VbaSession,
 } from 'vba-interpreter/runtime';
 
@@ -15,7 +20,21 @@ export class DebugOutput {
 	constructor(private readonly session: VbaSession) {}
 
 	readonly print = (parts: readonly PrintPart[]): void => debugPrint(this.session, parts);
-	readonly assert = (ok: boolean): void => debugAssert(this.session, ok);
+	/** The `Debug` object: its one method that takes an ordinary argument, Assert. */
+	readonly object = (): VbaObject =>
+		hostClass<VbaSession>({
+			name: 'Debug',
+			members: {
+				Assert: {
+					params: ['BooleanCheck'],
+					required: 1,
+					call: (session, [check = EMPTY]) => {
+						debugAssert(session, toBool(scalar(check), session));
+						return EMPTY;
+					},
+				},
+			},
+		})(this.session);
 	/** A value part. */
 	readonly pv = (value: Value): PrintPart => ({ value });
 	/** A `;` (`true`) or `,` separator. */

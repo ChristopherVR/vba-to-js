@@ -58,6 +58,9 @@ export class CallLowerer {
 
 	invocation(node: Expression | Statement): Invocation {
 		const inv = this.L.ctx.bound.invocation(node);
+		// `obj!key(args)` indexes what the default member returned for the key.
+		if (inv?.kind === 'member' && node.kind === 'CallOrIndex')
+			return node.target.kind === 'DictionaryAccess' ? { kind: 'dynamic' } : inv;
 		if (inv) return inv;
 		// A procedure used as a qualifier (`Items.Add x`, Items a Property Get) has no invocation of
 		// its own: its reader is called with no arguments.
@@ -120,8 +123,8 @@ export class CallLowerer {
 		args: readonly Argument[],
 	): Lowered {
 		const v = this.L.coerce.toValue(this.procedure(target, group, NO_ARGS, 'value'));
-		const { values } = this.args.late(args);
-		const indexed = rtCall('idx', v, values, rt('ix'));
+		const { values, named } = this.args.late(args);
+		const indexed = rtCall('idx', v, values, ...(named ? [named] : []));
 		return variant(this.L.settle(indexed));
 	}
 
@@ -180,8 +183,15 @@ export class CallLowerer {
 				type: scalarType('Long'),
 			};
 		}
+		// An argument that may be an object has its default member read, which may answer later.
+		const mayRead =
+			entry.convention !== 'special' &&
+			[...site.params.map((a) => a?.expression), ...site.rest].some((e) => {
+				const kind = e ? this.L.typeOf(e).kind : 'scalar';
+				return kind === 'object' || kind === 'variant';
+			});
 		const result = (expr: JsExpr): Lowered => ({
-			expr: entry.async ? this.L.settle(expr) : expr,
+			expr: entry.async || mayRead ? this.L.settle(expr) : expr,
 			repr: { kind: 'value', vt: 12 },
 			type: entry.returns,
 			...(entry.mayReturnObject ? {} : { simple: true as const }),
@@ -211,6 +221,12 @@ export class CallLowerer {
 					array(site.rest.map((e) => this.L.restValue(e))),
 					lit(target.kind === 'MemberAccess' ? 0 : this.L.ctx.module.options.base),
 				);
+			case 'dimarray':
+				return call(
+					prop(rt('B'), libraryKey('basicDimArray')),
+					array(site.rest.map((e) => (e ? this.L.simpleValue(e) : rt('MISSING')))),
+					lit(this.L.ctx.module.options.base),
+				);
 			case 'lbound':
 			case 'ubound': {
 				const a = arg(0);
@@ -219,7 +235,7 @@ export class CallLowerer {
 				const holder = l.repr.kind === 'array' ? l.expr : this.L.coerce.toValue(l);
 				const dim = arg(1);
 				const fn = entry.name.toLowerCase() === 'lbound' ? 'lb' : 'ub';
-				return dim ? rtCall(fn, holder, this.L.value(dim)) : rtCall(fn, holder);
+				return dim ? rtCall(fn, holder, this.L.simpleValue(dim)) : rtCall(fn, holder);
 			}
 			case 'erl':
 				return rtCall('vLng', this.L.ctx.flat ? ERL_AT_ERROR : lit(0));
@@ -227,7 +243,7 @@ export class CallLowerer {
 			case 'error$': {
 				const n = arg(0);
 				const fn = prop(rt('B'), libraryKey('error'));
-				return n ? call(fn, this.L.value(n)) : call(fn);
+				return n ? call(fn, this.L.simpleValue(n)) : call(fn);
 			}
 			default:
 				throw new LowerError(`Library function ${entry.name} is not supported`, target.span);
@@ -284,19 +300,22 @@ export class CallLowerer {
 		const callExpr = named
 			? rtCall(fn, object, key, values, named)
 			: rtCall(fn, object, key, values);
-		return variant(b?.kind === 'errMember' ? callExpr : this.L.settle(callExpr));
+		return variant(
+			b?.kind === 'errMember' && args.length === 0 ? callExpr : this.L.settle(callExpr),
+		);
 	}
 
 	/** A Variant indexed or called, or a name the host resolves at run time. */
 	private dynamic(target: Expression, args: readonly Argument[], use: Use): Lowered {
 		const b = this.L.ctx.bound.binding(target);
 		if (b?.kind === 'dynamic') {
-			const { values } = this.args.late(args);
+			const { values, named } = this.args.late(args);
 			const items = values.k === 'array' ? values.items : [];
-			return variant(this.L.settle(this.L.exprs.names.dynamic(b, items, use === 'statement')));
+			const read = this.L.exprs.names.dynamic(b, items, use === 'statement', named);
+			return variant(this.L.settle(read));
 		}
 		const v = this.L.value(target);
-		const { values } = this.args.late(args);
+		const { values, named } = this.args.late(args);
 		if (args.length === 0) {
 			return variant(
 				use === 'statement'
@@ -304,6 +323,6 @@ export class CallLowerer {
 					: this.L.settle(rtCall('dv', v)),
 			);
 		}
-		return variant(this.L.settle(rtCall('idx', v, values, rt('ix'))));
+		return variant(this.L.settle(rtCall('idx', v, values, ...(named ? [named] : []))));
 	}
 }

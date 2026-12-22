@@ -19,6 +19,7 @@ import {
 	type VbaObject,
 	type VObj,
 } from 'vba-interpreter/runtime';
+import { settleArguments, settleMember } from './library-arguments';
 import { isLateTarget, isRef, type LateArg, type LateNamed } from './adapt';
 import { letPort } from './let';
 import { isP } from './promise';
@@ -68,6 +69,15 @@ export const namedRef = (place: Ref): Ref => new NamedRef(place);
 export const hostValue = (a: LateArg): Value =>
 	a instanceof NamedRef ? a.snapshot : isRef(a) ? a.get() : a;
 
+/**
+ * The arguments of a Let or Set on a host object, which the host protocol takes by position only:
+ * error 446 (no named arguments) rather than losing the names.
+ */
+export function positional(args: readonly LateArg[], named?: LateNamed | NamedArgs): Value[] {
+	if (named?.size) throw new VbaRuntimeError(446);
+	return args.map(hostValue);
+}
+
 /** Named arguments from parallel lists (names are lower-cased, as the protocol expects). */
 export function named(names: readonly string[], values: readonly LateArg[]): LateNamed {
 	const map = new Map<string, LateArg>();
@@ -93,7 +103,32 @@ export function invokeHost(
 	const named: NamedArgs | undefined = nm
 		? new Map(Array.from(nm, ([key, value]) => [key, read(value)]))
 		: undefined;
-	return target[kind](name, values, named);
+	return ownCall(target, kind, name, values, named);
+}
+
+/** Calls a member once the default members its arguments give the runtime's own objects are read. */
+function ownCall(
+	target: VbaObject,
+	kind: 'get' | 'call',
+	name: string,
+	values: readonly Value[],
+	named?: NamedArgs,
+): MaybePromise<Value> {
+	const given = settleMember(target, name, values, named);
+	return isP(given)
+		? given.then((a) => target[kind](name, a.args, a.named))
+		: target[kind](name, given.args, given.named);
+}
+
+/** Uses an array element, once any object given as an index has its default member read. */
+function indexed<T>(
+	args: readonly Value[],
+	ix: (a: Value) => number,
+	use: (at: readonly number[]) => MaybePromise<T>,
+): MaybePromise<T> {
+	const given = settleArguments('index', args);
+	const run = (list: readonly unknown[]) => use((list as readonly Value[]).map(ix));
+	return isP(given) ? given.then(run) : run(given);
 }
 
 /** A result a synchronous procedure needs now: a Promise means a host answered late (error 51). */
@@ -159,17 +194,22 @@ export class ObjectAccess {
 		args: readonly LateArg[],
 		value: Value,
 		named?: LateNamed,
-	): MaybePromise<void> =>
-		letMember<LateArg>(objectOf(o), name, args, value, {
+	): MaybePromise<void> => {
+		const object = objectOf(o);
+		// The names belong to the member assigned, not to the default member of what it returns.
+		const names = (target: VbaObject, key: string) =>
+			target === object && key === name ? named : undefined;
+		return letMember<LateArg>(object, name, args, value, {
 			let: (target, key, indices, rhs) =>
 				isLateTarget(target)
-					? target.storeMember('let', key, indices, rhs, key ? named : undefined)
-					: letPort.let(target, key, indices.map(hostValue), rhs),
+					? target.storeMember('let', key, indices, rhs, names(target, key))
+					: letPort.let(target, key, positional(indices, names(target, key)), rhs),
 			get: (target, key, indices) =>
 				isLateTarget(target)
-					? target.invoke('get', key, indices, key ? named : undefined)
-					: letPort.get(target, key, indices.map(hostValue)),
+					? target.invoke('get', key, indices, names(target, key))
+					: invokeHost(target, 'get', key, indices, names(target, key)),
 		});
+	};
 
 	/** `Set obj.name(args) = value`. */
 	readonly mset = (
@@ -183,7 +223,7 @@ export class ObjectAccess {
 		const target = objectOf(o);
 		return isLateTarget(target)
 			? target.storeMember('set', name, args, value, named)
-			: setMember(target, name, args.map(hostValue), value);
+			: setMember(target, name, positional(args, named), value);
 	};
 
 	/**
@@ -194,9 +234,14 @@ export class ObjectAccess {
 		v: Value,
 		args: readonly Value[],
 		ix: (a: Value) => number,
+		named?: LateNamed,
 	): MaybePromise<Value> => {
-		if (v.vt === 8192) return v.v.get(args.map(ix));
-		if (v.vt === 9) return objectOf(v).get('', args);
+		if (v.vt === 9) {
+			const target = objectOf(v);
+			if (named) return this.mget(v, '', args, named);
+			return isLateTarget(target) ? target.get('', args) : ownCall(target, 'get', '', args);
+		}
+		if (v.vt === 8192) return indexed(args, ix, (at) => v.v.get(at));
 		throw new VbaRuntimeError(13);
 	};
 
@@ -207,19 +252,23 @@ export class ObjectAccess {
 		value: Value,
 		ix: (a: Value) => number,
 		basic = false,
+		named?: LateNamed,
 	): MaybePromise<void> => {
+		if (named && v.vt === 9) return this.mlet(v, '', args, value, named);
 		if (v.vt === 8192) {
 			const a = v.v;
-			// Only array storage permits implicit object assignment. A default
-			// property below still receives a Let, even in plain Basic.
-			if (basic && (a.elemVt === 9 || a.elemVt === 12)) {
-				if (a.elemVt === 9 && value.vt !== 9) throw new VbaRuntimeError(424);
-				return a.set(args.map(ix), a.counting ? value : kept(value));
-			}
-			const at = elemRef(a, args.map(ix));
-			// An array that does not count its references keeps what it is given.
-			const place = a.counting ? at : { get: at.get, set: (x: Value) => at.set(kept(x)) };
-			return letInto(place, letPlaceOf(a.elemVt), value, letPort);
+			return indexed(args, ix, (indices) => {
+				// Only array storage permits implicit object assignment. A default
+				// property below still receives a Let, even in plain Basic.
+				if (basic && (a.elemVt === 9 || a.elemVt === 12)) {
+					if (a.elemVt === 9 && value.vt !== 9) throw new VbaRuntimeError(424);
+					return a.set(indices, a.counting ? value : kept(value));
+				}
+				const at = elemRef(a, indices);
+				// An array that does not count its references keeps what it is given.
+				const place = a.counting ? at : { get: at.get, set: (x: Value) => at.set(kept(x)) };
+				return letInto(place, letPlaceOf(a.elemVt), value, letPort);
+			});
 		}
 		if (v.vt === 9) return letMember(objectOf(v), '', args, value, letPort);
 		throw new VbaRuntimeError(13);
@@ -234,11 +283,13 @@ export class ObjectAccess {
 		args: readonly Value[],
 		value: Value,
 		ix: (a: Value) => number,
+		named?: LateNamed,
 	): MaybePromise<void> => {
 		if (value.vt !== 9) throw new VbaRuntimeError(424);
+		if (named && v.vt === 9) return this.mset(v, '', args, value, named);
 		if (v.vt === 8192) {
 			if (!v.v.counting) escape(value);
-			return v.v.set(args.map(ix), value);
+			return indexed(args, ix, (at) => v.v.set(at, value));
 		}
 		if (v.vt === 9) return setMember(objectOf(v), '', args, value);
 		throw new VbaRuntimeError(13);

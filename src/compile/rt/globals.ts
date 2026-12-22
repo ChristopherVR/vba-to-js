@@ -12,7 +12,7 @@ import {
 	type VbaObject,
 } from 'vba-interpreter/runtime';
 import { letPort } from './let';
-import { setMember } from './objects';
+import { positional, setMember } from './objects';
 import { isP } from './promise';
 
 /** Error 438 from the global object means the name is not one of its members. */
@@ -56,16 +56,20 @@ export class GlobalScope {
 		me: VbaObject | null,
 		name: string,
 		args: readonly Value[],
-		fallback: ((args: readonly Value[]) => MaybePromise<Value>) | null,
+		fallback: ((args: readonly Value[], named?: NamedArgs) => MaybePromise<Value>) | null,
 		call: boolean,
+		named?: NamedArgs,
 	): MaybePromise<Value> => {
 		const onGlobal = (): MaybePromise<Value> =>
 			this.orFallback(
-				() => (call ? this.gcall(name, args) : this.gget(name, args)),
-				fallback && (() => fallback(args)),
+				() => (call ? this.gcall(name, args, named) : this.gget(name, args, named)),
+				fallback && (() => fallback(args, named)),
 			);
 		if (!me) return onGlobal();
-		return this.orGlobal(() => (call ? me.call(name, args) : me.get(name, args)), onGlobal);
+		return this.orGlobal(
+			() => (call ? me.call(name, args, named) : me.get(name, args, named)),
+			onGlobal,
+		);
 	};
 
 	/**
@@ -77,10 +81,16 @@ export class GlobalScope {
 		name: string,
 		args: readonly Value[],
 		value: Value,
-		fallback: ((v: Value, args: readonly Value[]) => MaybePromise<void>) | null,
+		fallback: ((v: Value, args: readonly Value[], named?: NamedArgs) => MaybePromise<void>) | null,
 		access: 'let' | 'set' | 'basic' = 'let',
+		named?: NamedArgs,
 	): MaybePromise<void> => {
 		const set = access !== 'let' && value.vt === 9;
+		if (named) {
+			// The host protocol cannot store by name, so only an object the local holds can.
+			if (fallback) return fallback(value, args, named);
+			positional(args, named);
+		}
 		const store = (object: VbaObject) =>
 			set ? setMember(object, name, args, value) : letMember(object, name, args, value, letPort);
 		const local = fallback

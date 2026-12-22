@@ -122,13 +122,15 @@ export class Storage {
 		elemVt: number,
 		bounds: readonly number[],
 		preserve: boolean,
+		typed = false,
 	): Value => {
-		if (v.vt === 8192 && (preserve || !v.v.fixed)) {
+		if (v.vt === 8192 && (preserve || (!v.v.fixed && (!typed || v.v.elemVt === elemVt)))) {
 			// In a Variant, ReDim Preserve may also change the last lower bound.
 			v.v.redim(boundsOf(bounds), preserve, true);
 			return v;
 		}
-		return vArr(this.arr(elemVt, bounds, false));
+		// Without an As clause the array in a Variant keeps its element type.
+		return vArr(this.arr(v.vt === 8192 && !typed ? v.v.elemVt : elemVt, bounds, false));
 	};
 
 	/** Whole-array assignment to an array variable (`a = b`); the old array's objects go. */

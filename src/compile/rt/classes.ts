@@ -17,6 +17,7 @@ import {
 	type MaybePromise,
 	type ClassFacts,
 	type NamedArgs,
+	typeIs,
 	type Value,
 	type VbaObject,
 	type VObj,
@@ -289,4 +290,16 @@ export function classFacts(o: VbaObject): ClassFacts | null {
 	if (!(o instanceof ClassInstance)) return null;
 	const opts = o.cls.options;
 	return { name: opts.name, implements: opts.implementsList ?? [] };
+}
+
+/**
+ * The object a Set stores. A place declared as a class of the project (`className`) takes its
+ * instances and those of a class that implements it, and a Collection takes a Collection; anything
+ * else is error 13.
+ */
+export function setv(v: Value, className?: string): Value {
+	if (v.vt !== 9) throw new VbaRuntimeError(424);
+	if (className !== undefined && v.v !== null && !typeIs(v, className, classFacts))
+		throw new VbaRuntimeError(13);
+	return v;
 }

@@ -10,7 +10,7 @@ import {
 	doubleOperand,
 	finishCurrency,
 	typeIs,
-	newCollection,
+	collectionObject,
 	EMPTY,
 	EMPTY_STR,
 	FALSE,
@@ -39,14 +39,15 @@ import {
 import { VbaCompileError } from 'vba-interpreter/exec';
 import type { RtMember } from '../abi/runtime-abi';
 import { decodeSig } from '../abi/signature';
-import { Adapter, type LateProc, type NativeProc } from './adapt';
-import { classFacts, instanceOf, type ClassInstance } from './classes';
+import { Adapter, type LateNamed, type LateProc, type NativeProc } from './adapt';
+import { classFacts, instanceOf, setv, type ClassInstance } from './classes';
 import { errHostObject } from './errors';
 import { EventSlot, raiseEvent } from './events';
 import { ldef, lv } from './let';
 import { forContinues } from './loops';
 import { named, namedRef, ObjectAccess, isP, objectOf, sy } from './objects';
 import { createLibrary } from './library';
+import { ownObject } from './library-arguments';
 import { StringStatements } from './strings';
 import type { RuntimeServices } from './runtime';
 
@@ -65,7 +66,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		globals: g,
 	} = s;
 	const strs = new StringStatements(s.session);
-	const errObj = vObj(errHostObject(s.session.err, s.session));
+	const errObj = vObj(ownObject(errHostObject(s.session.err, s.session), 'err'));
+	const dbgObj = vObj(ownObject(dbg.object(), 'debug'));
 	const facade: Record<RtMember, unknown> = {
 		E: EMPTY,
 		NUL: NULL,
@@ -151,12 +153,11 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		lv,
 		ldef,
 		mset: o.mset,
-		idx: (v: Parameters<ObjectAccess['idx']>[0], args: Parameters<ObjectAccess['idx']>[1]) =>
-			o.idx(v, args, st.ix),
+		idx: (v: Value, args: readonly Value[], names?: LateNamed) => o.idx(v, args, st.ix, names),
 		/** `v(args)` passed ByRef: the element itself when `v` holds an array, else a copy. */
-		idxRef: (v: Value, args: readonly Value[]) => {
+		idxRef: (v: Value, args: readonly Value[], names?: LateNamed) => {
 			if (v.vt === 8192) return st.elemRef(v.v, args.map(st.ix));
-			const r = o.idx(v, args, st.ix);
+			const r = o.idx(v, args, st.ix, names);
 			return isP(r) ? r.then(st.tmp) : st.tmp(r);
 		},
 		idxLet: (
@@ -164,12 +165,14 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			args: Parameters<ObjectAccess['idxLet']>[1],
 			value: Parameters<ObjectAccess['idxLet']>[2],
 			basic = false,
-		) => o.idxLet(v, args, value, st.ix, basic),
+			names?: LateNamed,
+		) => o.idxLet(v, args, value, st.ix, basic, names),
 		idxSet: (
 			v: Parameters<ObjectAccess['idxSet']>[0],
 			args: Parameters<ObjectAccess['idxSet']>[1],
 			value: Parameters<ObjectAccess['idxSet']>[2],
-		) => o.idxSet(v, args, value, st.ix),
+			names?: LateNamed,
+		) => o.idxSet(v, args, value, st.ix, names),
 		dv: o.dv,
 		isP,
 		named,
@@ -190,6 +193,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		udt: st.udt,
 		newUdt: st.newUdt,
 		errObj,
+		dbgObj,
 		oeState: er.oeState,
 		onError: er.onError,
 		onErrorSet: er.onErrorSet,
@@ -206,7 +210,6 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		end: er.end,
 		stop: er.stop,
 		print: dbg.print,
-		dassert: dbg.assert,
 		pv: dbg.pv,
 		psep: dbg.psep,
 		pspc: dbg.pspc,
@@ -242,10 +245,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			if (!Number.isInteger(n) || n < 1 || n > 65_526) throw new VbaRuntimeError(5);
 			return vStr('\0'.repeat(n));
 		},
-		setv: (v: Value): Value => {
-			if (v.vt !== 9) throw new VbaRuntimeError(424);
-			return v;
-		},
+		setv,
 		global: g.global,
 		gget: g.gget,
 		gcall: g.gcall,
@@ -257,7 +257,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		lb: st.lb,
 		ub: st.ub,
 		self: instanceOf,
-		newColl: () => newCollection(s.session),
+		newColl: () => vObj(ownObject(collectionObject(s.session), 'collection')),
 		sy,
 		sw: s.life.sw,
 		ws: s.life.ws,

@@ -84,9 +84,9 @@ export class LoopLowerer {
 		const asValue = (): JsExpr =>
 			this.L.coerce.toValue({ expr: counter.read(), repr: counter.repr, type: counter.type });
 		this.scope.sink.code([
-			counter.write(this.L.stored(s.start, counter.repr)),
-			exprStmt(assign(end, this.L.value(s.end))),
-			exprStmt(assign(step, s.step ? this.L.value(s.step) : rtCall('vInt', lit(1)))),
+			counter.write(this.L.coerce.toRepr(this.L.scalar(this.L.expr(s.start)), counter.repr)),
+			exprStmt(assign(end, this.L.simpleValue(s.end))),
+			exprStmt(assign(step, s.step ? this.L.simpleValue(s.step) : rtCall('vInt', lit(1)))),
 		]);
 		const strict = !isVariant(counter.type);
 		this.scope.sink.loop({
@@ -127,7 +127,9 @@ export class LoopLowerer {
 					repr: { kind: 'value', vt: 12 } as const,
 					type: element.type,
 				};
-				const store = element.assign(this.L.coerce.toRepr(cur, element.repr));
+				const item = this.L.coerce.toRepr(cur, element.repr);
+				const name = this.L.checkedClass(element.type, null);
+				const store = element.assign(name === null ? item : rtCall('setv', item, lit(name)));
 				this.scope.sink.code([
 					exprStmt(ctx.flat ? bin('||', prop(cursor, 'broken'), store) : store),
 				]);

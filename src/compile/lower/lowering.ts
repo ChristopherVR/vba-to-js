@@ -3,7 +3,7 @@
 // for each other, so each lowerer stays a small class with one job.
 import type { Expression } from 'vba-interpreter/lang';
 import { isVariant, VARIANT, type StaticType } from 'vba-interpreter/semantic';
-import { assign, awaitExpr, call, cond, prop, rt, rtCall, seq } from '../ir/build';
+import { assign, awaitExpr, call, cond, lit, prop, rt, rtCall, seq } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
 import { interfaceMember as qualified } from '../abi/interface-member';
 import { Coercer } from './coerce';
@@ -99,7 +99,7 @@ export class Lowering {
 
 	/** An expression converted to the raw form of `vt` (2, 3, 5, 8 or 11). */
 	raw(e: Expression, vt: number): JsExpr {
-		return this.coerce.toRaw(this.expr(e), vt);
+		return this.coerce.toRaw(this.scalar(this.expr(e)), vt);
 	}
 
 	/** An expression Let-coerced into storage of representation `to`. */
@@ -108,7 +108,27 @@ export class Lowering {
 			const cur = this.exprs.operators.currency(e);
 			if (cur) return cur.expr;
 		}
-		return this.coerce.toRepr(this.expr(e), to);
+		const l = this.expr(e);
+		const typed = to.kind === 'raw' || (to.kind === 'value' && to.vt !== 9 && to.vt !== 12);
+		return this.coerce.toRepr(typed ? this.scalar(l) : l, to);
+	}
+
+	/** The checked object Value of `e` for a place of type `to` (`Set`): error 13 for another class. */
+	objectFor(to: StaticType, e: Expression, value: JsExpr): JsExpr {
+		const name = this.checkedClass(to, this.typeOf(e));
+		return name === null ? rtCall('setv', value) : rtCall('setv', value, lit(name));
+	}
+
+	/** The class a place of type `to` must check an object from a place of type `from` against. */
+	checkedClass(to: StaticType, from: StaticType | null): string | null {
+		if (to.kind !== 'object' || to.className === null) return null;
+		const name = to.classModule ?? to.className;
+		if (to.classModule === null && name.toLowerCase() !== 'collection') return null;
+		const same =
+			from?.kind === 'object' &&
+			from.classModule === to.classModule &&
+			from.className?.toLowerCase() === to.className.toLowerCase();
+		return same ? null : name;
 	}
 
 	typeOf(e: Expression): StaticType {

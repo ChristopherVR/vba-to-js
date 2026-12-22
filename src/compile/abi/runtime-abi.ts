@@ -121,6 +121,7 @@ export const RT_MEMBER_LIST = [
 	'newUdt',
 	// errors
 	'errObj',
+	'dbgObj',
 	'oeState',
 	'onError',
 	'onErrorSet',
@@ -134,7 +135,6 @@ export const RT_MEMBER_LIST = [
 	'stop',
 	// Debug
 	'print',
-	'dassert',
 	'pv',
 	'psep',
 	'pspc',

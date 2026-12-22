@@ -13,6 +13,12 @@ import type { JsExpr } from '../../ir/nodes';
 import { holdsObjects } from '../analysis';
 import type { Lowering } from '../lowering';
 
+/** Late-bound arguments: the positional ones as an array, and a map of the named ones. */
+export interface LateArguments {
+	readonly values: JsExpr;
+	readonly named: JsExpr | null;
+}
+
 export class ArgumentLowerer {
 	constructor(private readonly L: Lowering) {}
 
@@ -38,7 +44,9 @@ export class ArgumentLowerer {
 			if (cur) return rtCall('tmp', cur.expr);
 			return this.temporary(arg.expression);
 		}
-		return this.L.stored(arg.expression, sigs.repr(p));
+		const value = this.L.stored(arg.expression, sigs.repr(p));
+		const name = this.L.checkedClass(p.type, this.L.typeOf(arg.expression));
+		return name === null ? value : rtCall('setv', value, lit(name));
 	}
 
 	/**
@@ -67,8 +75,9 @@ export class ArgumentLowerer {
 			}
 			// `v(i)` on a Variant: its element when it holds an array (decided at run time).
 			if (inv?.kind === 'dynamic' && this.L.ctx.bound.binding(e.target)?.kind !== 'dynamic') {
-				const values = this.late(e.args).values;
-				return this.L.settle(rtCall('idxRef', this.L.value(e.target), values));
+				const { values, named } = this.late(e.args);
+				const names = named ? [named] : [];
+				return this.L.settle(rtCall('idxRef', this.L.value(e.target), values, ...names));
 			}
 		}
 		return this.temporary(e);
@@ -132,7 +141,7 @@ export class ArgumentLowerer {
 
 	index(e: Expression | null): JsExpr {
 		if (!e) return rtCall('raise', lit(9));
-		const l = this.L.expr(e);
+		const l = this.L.scalar(this.L.expr(e));
 		if (l.repr.kind === 'raw' && (l.repr.vt === 2 || l.repr.vt === 3)) return l.expr;
 		if (l.repr.kind === 'raw' && l.repr.vt === 5) return rtCall('ixD', l.expr);
 		return rtCall('ix', this.L.coerce.toValue(l));
@@ -148,10 +157,7 @@ export class ArgumentLowerer {
 	 * With `refs`, variables travel as references (a member call: a compiled class's ByRef
 	 * parameter then writes back; host objects receive the values).
 	 */
-	late(
-		args: readonly Argument[],
-		refs = false,
-	): { readonly values: JsExpr; readonly named: JsExpr | null } {
+	late(args: readonly Argument[], refs = false): LateArguments {
 		const positional = args.filter((a) => !a.name);
 		const named = args.filter((a) => a.name);
 		// Variables travel as references, so a compiled class's ByRef parameter writes back.

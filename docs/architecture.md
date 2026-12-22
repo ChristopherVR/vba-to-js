@@ -223,7 +223,9 @@ procedure (a fixpoint in `ProgramAnalysis`). An operand that may call a default 
 settled with `($w = x, $.isP($w) ? await $c.park($w) : $w)`, so a host that answers synchronously
 costs no microtask; `park` races the Promise against the run's deadline and cancel, so a host
 that never answers cannot hold a run. A sync procedure that meets a Promise anyway raises error
-51 through `$.sy` (a broken contract, never a hang).
+51 through `$.sy` (a broken contract, never a hang). An object passed to a library function has its
+default member read first (`rt/library-arguments.ts`), since the runtime's functions read it
+synchronously.
 
 Trade-off, measured (`bun bench/run.ts`): pure numeric code compiles to sync functions and runs
 far faster than the interpreter; code that touches objects is async, and its awaits cost little
