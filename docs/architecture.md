@@ -346,10 +346,11 @@ object), or `UserForms` or a host's form objects need to know when a form goes, 
 object (or call one that does); every other procedure compiles exactly as without it. A debug build includes them
 all, since a watch can drop an object anywhere.
 
-- Stores into a variable that can hold an object (Object, a class, a Variant) are counted:
-  `x = $.sw(next, x)` retains the new value and releases the old one. Arrays that can hold objects
-  count their elements; a UDT field, a host member argument, a value returned to the host and a
-  default instance escape (they are never terminated).
+- Stores into a variable that can hold an object (Object, a class, a Variant, a record with such a
+  field) are counted: `x = $.sw(next, x)` retains the new value and releases the old one. Arrays
+  and records count what they hold while something holds them (the runtime's `Holder`), so the
+  objects of an array or a record go with its last variable, and a copy keeps them. A host member
+  argument, a value returned to the host and a default instance escape (they are never terminated).
 - `LifetimeInstrumenter` (`lower/lifetime.ts`) holds a procedure's ByVal object parameters and
   `Me` on entry, releases its locals in reverse order of declaration, then its result, parameters,
   With subjects and `Me` on every exit, and on an error exit collects at its own depth before
@@ -369,6 +370,15 @@ all, since a watch can drop an object anywhere.
   (`HeldCell`), until the calling statement or test ends or a handler traps. An object passed that
   way stays alive as long as its cell, even if the callee replaces it.
   These apply with or without lifetimes.
+- Operands (`HeldLowerer`, `lower/held.ts`): an argument, a call's object or the array of an index
+  that is already evaluated is held while a later part of the statement can run code, which could
+  drop its last reference. Nothing is emitted when no later part can.
+- A trapped error collects before the handler or the next statement runs.
+
+A Variant, or an element of an array in one, given to a ByRef parameter of another type is
+converted for the call and takes the parameter's value when the call returns (`ConvertedRef`, `writeBack` in
+`rt/held-cell.ts`): `$.back(call, refs)` in an early call, `Adapter.lateBound` in a late one. This
+is so with or without lifetimes.
 
 Cost (`bun bench/run.ts`, best of 5, Node 24): code that never touches objects is unchanged
 (fib(24) 1.3 ms either way); Variant-heavy code pays about 10 to 25% (bubble sort of 1500
