@@ -180,6 +180,8 @@ export class ProcedureContext {
 	readonly exits: ExitFrame[] = [];
 	/** `With` aliases, innermost last: a member of the alias is written `.Member`. */
 	readonly withs: string[] = [];
+	/** What the `With` blocks of a state machine hold, by the text that reads it (`subject.value`). */
+	readonly subjects = new Map<string, VbaType>();
 	/** The variable the translator keeps the result in (`let result`), if any. */
 	resultVar: string | null = null;
 	/** The type a Function returns. */

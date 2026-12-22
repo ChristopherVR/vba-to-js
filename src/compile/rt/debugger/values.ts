@@ -15,7 +15,7 @@ import type { DebugField, DebugTable } from '../../abi/debug-table';
 import type { Adapter } from '../adapt';
 import { ElementRef, FieldRef } from '../addresses';
 import { ClassInstance } from '../classes';
-import { HeldCell } from '../lifetime';
+import { HeldCell } from '../held-cell';
 import type { DebugLocal, DebugMember, DebugValue } from './types';
 
 export const LIMITS = { frames: 32, slots: 32, name: 128, text: 256, members: 100 } as const;

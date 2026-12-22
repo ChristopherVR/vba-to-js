@@ -89,6 +89,7 @@ export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 		'newFixedStringArray',
 		'newObjectArray',
 		'autoFields',
+		'countedRecord',
 		'redimmed',
 		'redimmedLike',
 	],
@@ -118,9 +119,17 @@ export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 	],
 	...['dateLit', 'numericLiteral', 'foldedDouble', 'namedArg', 'orderedArgs', 'lateRef'],
 	...['machineState', 'nextCounter', 'popReturn', 'refMidItem', 'vbRequireObject'],
-	...['vbReceiver', 'asObject', 'typedRef'],
+	...['vbReceiver', 'asObject', 'typedRef', 'convertedRef'],
 	...['vbStoreArray', 'ref', 'refCopy', 'refTo', 'refItem', 'refProp', 'elementRef', 'each'],
-	...['heldObject', 'failObjects', 'moduleObjects', 'ownObjects', 'withSubject'],
+	...[
+		'heldObject',
+		'heldOperand',
+		'slotRef',
+		'failObjects',
+		'moduleObjects',
+		'ownObjects',
+		'withSubject',
+	],
 	...[
 		'objectRef',
 		'objectRefCopy',
@@ -166,7 +175,7 @@ export function readsArgument(helper: string, i: number): boolean {
 export const MAY_GIVE_OBJECT: ReadonlySet<string> = new Set([
 	...['vbCall', 'vbMember', 'vbIndex', 'CallByName', 'CreateObject', 'GetObject', 'predeclared'],
 	...['defaultForm', 'IIf', 'Choose', 'Switch', 'vbRequireObject', 'withArrayRefs', 'hookEvents'],
-	...['vbReceiver', 'asObject', 'loadedForms'],
+	...['vbReceiver', 'asObject', 'loadedForms', 'heldOperand'],
 ]);
 
 /** Whether only asynchronous translations use a helper. */

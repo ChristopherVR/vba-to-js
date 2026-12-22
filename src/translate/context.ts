@@ -1,6 +1,6 @@
 // What the translators of one module share (the module context) and what the statement and
 // expression translators of one procedure share (the procedure context).
-import type { Span, WithStatement } from 'vba-interpreter/lang';
+import type { Expression, Span, WithStatement } from 'vba-interpreter/lang';
 import type {
 	BoundModule,
 	BoundProcedure,
@@ -181,6 +181,8 @@ export class ProcedureContext {
 	hoistConstants = false;
 	/** Storage sampled at statement boundaries in projects with termination hooks. */
 	objectSlots: Expr[] | undefined;
+	/** Operands that live until their statement ends, there (`held.ts`). */
+	operands = new Set<Expression>();
 	/** Locals the translated code names (an undeclared name read from the host object is not). */
 	readonly referenced = new Set<VariableSymbol>();
 	/** Set when results are returned directly (`return x`) instead of through a result variable. */

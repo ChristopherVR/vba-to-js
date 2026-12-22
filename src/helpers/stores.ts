@@ -19,6 +19,7 @@ import {
 	STORED_MEMBERS,
 	STORED_OBJECT,
 } from '../bridge/names';
+import { Converted } from './byref';
 import { arrayStore } from './array-store';
 import { isRecord, storeRecord } from './arrays';
 import { boundary } from './boundary';
@@ -54,9 +55,19 @@ export function vbStoreArray(value: unknown, target: unknown[], ...indices: numb
 	place.value = value;
 }
 
-/** Early binding evaluates the right side before the receiver and property indices. */
-export function vbStoreProperty<T>(value: T, store: (value: T) => void): void {
-	store(value);
+/**
+ * Early binding evaluates the right side before the property indices. An object that something has
+ * to be evaluated for comes first: `vbStoreProperty(Make(), v, (object, value) => ...)`.
+ */
+export function vbStoreProperty<T>(value: T, store: (value: T) => void): void;
+export function vbStoreProperty<O, T>(
+	object: O,
+	value: T,
+	store: (object: O, value: T) => void,
+): void;
+export function vbStoreProperty(...args: unknown[]): void {
+	const store = args.pop() as (...given: unknown[]) => void;
+	store(...args);
 }
 
 /** Stores into an element of an array held in a Variant. */
@@ -69,6 +80,7 @@ function storeElement(
 	const indices = indexTuple(args);
 	const place = elementRef<Variant>(target, indices);
 	const { elemVt } = arrayStore(target)!;
+	if (access === 'set' && !isObject(value)) throw new VbaRuntimeError(424);
 	if (access !== 'set' && elemVt === VT.Object) return vbLetDefault(place.value, value);
 	place.value = access === 'let' && elemVt === VT.Variant ? letValue(value) : value;
 }
@@ -98,6 +110,7 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 		);
 	}
 	if (target === null) throw new VbaRuntimeError(91);
+	if (how === 'set' && !isObject(value)) throw new VbaRuntimeError(424);
 	if (
 		target instanceof Collection &&
 		(!name || name.toLowerCase() === 'item') &&
@@ -115,7 +128,14 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 			const key = find(target, [setter], 'set') ?? noMember(name);
 			const method = read(target, key);
 			if (typeof method !== 'function') throw new VbaRuntimeError(450);
-			Reflect.apply(method, target, memberArguments(target, key, [...args, value], true));
+			const converted = new Converted();
+			converted.during(() =>
+				Reflect.apply(
+					method,
+					target,
+					memberArguments(target, key, [...args, value], converted, true),
+				),
+			);
 			return;
 		}
 		const getter = name
@@ -141,7 +161,10 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 	if (name && held !== null && typeof held === 'object' && !isScalar(held))
 		return vbStoreIndex(held, '', how, ...args.map(hostArgument), value);
 	if (!name && isScalar(target)) throw new VbaRuntimeError(13);
-	notSupported('Assignment through an indexed property');
+	// An object without a default member.
+	if (!name) return noMember('');
+	// Nothing, or a value that takes no arguments.
+	throw new VbaRuntimeError(held === null ? 91 : 450);
 }
 
 /** How a class of the project stores into its member `name`. */

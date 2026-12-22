@@ -73,6 +73,17 @@ raises error 429, and a host offers its own objects through `globals` instead.
 - Each argument of a call is converted to its parameter's type as it is evaluated. When that fails, the
   arguments after it are not evaluated, where vba-interpreter evaluates all of them first. Translated
   code does the same.
+- A few rare statements do not do what vba-interpreter does; translated code does the same as compiled
+  code here unless noted, and none of them was compared with Office:
+  - a field of a record given to a ByRef parameter by a late-bound call (`x.Load r.Item`, `x` an
+    `Object`) takes what the procedure writes, where the interpreter passes a copy;
+  - `x.Item(F()) = G()` with `x` an `Object` that is Nothing runs `F` and `G` before it raises error 91;
+  - `Erase` of a fixed array of records inside a `With` over one of its elements leaves the block
+    with the old record;
+  - `list = other`, where `list() As Variant` holds an array copied from one of another element
+    type, is accepted, where the interpreter raises error 13;
+  - in `Set x.Item(F()) = held(0)` the object is kept while `F` runs, also when `F` drops its last
+    reference (compiled code only).
 - [The debugger](./running#interactive-debugging) works with `compileProgram`; a standalone module
   (`compileToModule`) cannot be paused.
 - The limits of the shared language engine (regional settings that were not compared with Office,

@@ -58,14 +58,15 @@ event loop per call.
 
 ## Which one to use
 
-| You want to...                                         | Use                                                                                                  |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Run a macro once, or many small macros, as they arrive | The interpreter: nothing to generate, smallest start.                                                |
-| Run the same program many times, or heavy loops        | The compiler.                                                                                        |
-| Show users what their macro does as code               | The compiler's `compileToSource`.                                                                    |
-| Keep the code as maintainable TypeScript               | The translator (being built; see [What it is](./introduction#the-translator-keep-it-as-typescript)). |
-| Step through a macro, or inspect its tree at run time  | The interpreter.                                                                                     |
-| The smallest dependency                                | The interpreter: the compiler needs it plus a JavaScript parser for the audit.                       |
+| You want to...                                         | Use                                                                                     |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Run a macro once, or many small macros, as they arrive | The interpreter: nothing to generate, smallest start.                                   |
+| Run the same program many times, or heavy loops        | The compiler.                                                                           |
+| Show users what their macro does as code               | The compiler's `compileToSource`.                                                       |
+| Keep the code as maintainable TypeScript               | The translator (see [What it is](./introduction#the-translator-keep-it-as-typescript)). |
+| Step through a macro                                   | Either: `compileProgram` takes [a debugger](./running#interactive-debugging) too.       |
+| Inspect a macro's syntax tree at run time              | The interpreter.                                                                        |
+| The smallest dependency                                | The interpreter: the compiler needs it plus a JavaScript parser for the audit.          |
 
 Because both implement the same contract, you can also decide per document: interpret first,
 and compile the programs that turn out to run often.

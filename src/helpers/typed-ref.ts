@@ -4,7 +4,8 @@ import { letAs, VT } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
 import { asObject, type AnyClass } from './object-checks';
 import { session } from './session';
-import { LOCATION, type Located, type Ref } from './types';
+import { typeNumber } from './byref';
+import { DECLARED, LOCATION, type Located, type Ref } from './types';
 import { asNumericVariant, fromStored, toValue, type Variant } from './values';
 
 type StoredType = Exclude<VbaTypeName, 'Variant'>;
@@ -23,7 +24,7 @@ export function typedRef(
 	type: StoredType,
 	...classes: readonly AnyClass[]
 ): Located<Variant> {
-	const vt = type === 'LongPtr' ? VT.LongLong : VT[type];
+	const vt = typeNumber(type);
 	const convert = (value: Variant): Variant => {
 		return vt === VT.Object
 			? asObject(value, ...classes)
@@ -31,6 +32,7 @@ export function typedRef(
 	};
 	return {
 		[LOCATION]: { ref: place },
+		[DECLARED]: vt,
 		get value() {
 			const value: Variant = place.value;
 			return NUMBERS.has(type)

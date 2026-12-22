@@ -38,10 +38,11 @@ const CONVERSION_RESULT = new Map(Object.entries(CONVERSION_OF_TYPE).map(([t, f]
 const COMPARISONS = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
 /** Types whose variables Len measures as text. */
 const UNSIZED = new Set(['String', 'Variant', 'Object']);
+/** Helpers that say only how long their first argument lives. */
+const HOLDS = new Set(['escapeReference', 'heldObject', 'heldOperand', 'slotRef']);
 /** Helpers that stand for their first argument. */
 const TRANSPARENT = new Set([
-	'escapeReference',
-	'heldObject',
+	...HOLDS,
 	'predeclared',
 	'defaultForm',
 	'copy',
@@ -49,6 +50,7 @@ const TRANSPARENT = new Set([
 	'copyRecord',
 	'textRef',
 	'typedRef',
+	'convertedRef',
 	'vbReceiver',
 	'asObject',
 	'nullTextRef',
@@ -606,8 +608,7 @@ export class CallWriter {
 			if (helper === 'foldedDouble' || helper === 'finishDouble' || helper === 'intrinsicCDbl')
 				return typeNamed('Double');
 			if (helper === 'withSubject' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
-			if ((helper === 'escapeReference' || helper === 'heldObject') && e.arguments[0])
-				return this.x.kindOf(e.arguments[0]);
+			if (HOLDS.has(helper) && e.arguments[0]) return this.x.kindOf(e.arguments[0]);
 			if (helper === 'replaceLocal' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
 			if (helper === 'asNumericVariant' || helper === 'variantCall' || helper === 'variantResult')
 				return typeNamed('Variant');

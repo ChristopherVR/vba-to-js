@@ -213,6 +213,25 @@ export function declaredClasses(x: ExpressionTranslator, type: StaticType): Expr
 	return type.className.toLowerCase() === 'collection' ? [x.helper('Collection')] : [];
 }
 
+/**
+ * The classes an object from `source` has to be one of to be held as a `target`: none when any
+ * object will do, or when the type of `source` says that it is one.
+ */
+export function checkedClasses(
+	x: ExpressionTranslator,
+	source: Expression,
+	target: StaticType,
+): Expr[] {
+	const from = x.typeOf(source);
+	if (target.kind !== 'object' || x.calls.fromHost(source)) return [];
+	if (from.kind === 'object' && from.className !== null) {
+		const [of, to] = [from, target].map((t) => t.classModule && x.ctx.bound.module(t.classModule));
+		if (from.className.toLowerCase() === target.className?.toLowerCase()) return [];
+		if (of && to && of.implements.includes(to)) return [];
+	} else if (from.kind !== 'variant' && from.kind !== 'object') return [];
+	return declaredClasses(x, target);
+}
+
 /** Preserve Set explicitly when the emitted types cannot distinguish it from a Let. */
 export function storeReference(
 	x: ExpressionTranslator,
@@ -221,13 +240,12 @@ export function storeReference(
 	value: Expr,
 ): Expr {
 	const from = x.typeOf(source);
-	const late = from.kind === 'variant' || (from.kind === 'object' && from.className === null);
-	if (target.kind === 'object' && late && !x.calls.fromHost(source)) {
-		const classes = declaredClasses(x, target);
-		if (classes.length > 0) return call(x.helper('setReference'), [value, ...classes]);
-	}
+	const classes = checkedClasses(x, source, target);
+	if (classes.length > 0) return call(x.helper('setReference'), [value, ...classes]);
+	// A value that is no object at all is refused (424) where dropping the old object would show.
+	const valued = x.ctx.facts.terminators && (from.kind === 'scalar' || from.kind === 'array');
 	return (target.kind === 'variant' || (target.kind === 'object' && !x.calls.fromHost(source))) &&
-		x.typeOf(source).kind === 'variant'
+		(from.kind === 'variant' || valued)
 		? call(x.helper('setReference'), [value])
 		: present(value);
 }

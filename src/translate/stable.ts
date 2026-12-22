@@ -31,14 +31,37 @@ export function withName(e: Expression): string {
 	return name.charAt(0).toLowerCase() + name.slice(1);
 }
 
+/** The variables a statement other than an assignment gives a new value. */
+export function rewritten(s: Statement): readonly Expression[] {
+	switch (s.kind) {
+		case 'ReDim':
+			return s.clauses.map((c) => c.target);
+		case 'Input':
+			return s.targets;
+		case 'MidAssignment':
+		case 'LineInput':
+		case 'Get':
+		case 'LSet':
+		case 'RSet':
+			return [s.target];
+		case 'For':
+			return [s.counter];
+		case 'ForEach':
+			return [s.element];
+		default:
+			return [];
+	}
+}
+
 /**
  * Whether a loop bound can be read each pass: a literal, a constant or a variable that nothing the
- * body runs assigns.
+ * body runs assigns, and not the loop's own `counter`.
  */
 export function isStable(
 	e: Expression,
 	loopBody: readonly Statement[],
 	body: BodyTranslator,
+	counter?: Expression,
 ): boolean {
 	if (e.kind === 'NumberLiteral' || e.kind === 'StringLiteral') return true;
 	if (e.kind === 'Unary' && e.operand.kind === 'NumberLiteral') return true;
@@ -56,13 +79,15 @@ export function isStable(
 		runsProjectCode(body.ctx.bound, loopBody)
 	)
 		return false;
-	let written = false;
+	const isIt = (target: Expression): boolean => {
+		const t = body.ctx.bound.binding(target);
+		return !!t && 'symbol' in t && t.symbol === symbol;
+	};
+	let written = !!counter && isIt(counter);
 	const visit = (n: Statement | Expression): void => {
 		if (written) return;
-		if (n.kind === 'Assignment' && (n.target.kind === 'Name' || n.target.kind === 'MemberAccess')) {
-			const t = body.ctx.bound.binding(n.target);
-			if (t && 'symbol' in t && t.symbol === symbol) written = true;
-		}
+		if (n.kind === 'Assignment' && isIt(n.target)) written = true;
+		if (rewritten(n as Statement).some(isIt)) written = true;
 		if ((n.kind === 'Call' || n.kind === 'CallOrIndex') && symbol.usage.passedByRef) written = true;
 		forEachChild(n as never, visit as never);
 	};

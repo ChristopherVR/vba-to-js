@@ -8,6 +8,7 @@
 // methods (VBA's interfaces are classes whose procedures are empty). Each such module reads only
 // the comments in its own lines.
 import type * as B from '@babel/types';
+import { recordFactory } from './record-factory';
 import { classInfoOf, isMethodInterface, type ClassInfo } from './class-info';
 import type { ReversedModuleKind } from './options';
 import { declarationOf, fileHeader } from './file-header';
@@ -193,7 +194,8 @@ export class ProgramInfo implements TypeNames {
 			const d = declarationOf(s);
 			if (d.type === 'FunctionDeclaration' && d.id) {
 				functions.set(lower(d.id.name), this.returnType(d.returnType));
-				others = true;
+				// A class module can declare a record, whose factory says nothing in VBA.
+				others ||= !/^new./.test(d.id.name) || !recordFactory(body, d.id.name.slice(3));
 			} else if (d.type === 'VariableDeclaration') {
 				for (const v of d.declarations) {
 					if (v.id.type !== 'Identifier') continue;

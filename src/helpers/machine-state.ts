@@ -14,7 +14,7 @@ import {
 	type Value,
 } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
-import { syncObjects } from './lifetime';
+import { dropLoop, syncObjects } from './lifetime';
 import { session } from './session';
 import { each } from './loops';
 import type { Ref } from './types';
@@ -56,6 +56,7 @@ class MachineState {
 					: new ForEachCursor(value);
 			this.cursors.set(slot, cursor);
 		} catch (error) {
+			dropLoop(collection);
 			this.cursors.set(slot, ForEachCursor.broken());
 			throw error;
 		}

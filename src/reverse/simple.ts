@@ -193,6 +193,7 @@ export class SimpleWriter {
 				return args[0] ? [`${helper.slice(3)} = ${this.x.text(args[0])}`] : null;
 			case 'vbStoreProperty': {
 				const setter = propertyStore(e);
+				if (setter?.type === 'AssignmentExpression') return this.assignment(setter).split('\n');
 				if (setter) return this.call(setter);
 				return [this.x.unsupported(e, 'Expected a property setter callback').text];
 			}
@@ -234,11 +235,13 @@ export class SimpleWriter {
 					from &&
 					this.ctx.program.modules
 						.get(from.module.toLowerCase())
-						?.variables.has((setter[2] as string).toLowerCase());
+						?.variables.get((setter[2] as string).toLowerCase());
 				const set =
 					setter[1] === 'set' ||
 					this.isSetReference(value) ||
-					(variable && !this.ctx.basic && this.x.isObject(value));
+					(variable !== undefined &&
+						!this.ctx.basic &&
+						((variable?.object && !variable.array) || this.x.isObject(value)));
 				return [
 					`${set ? 'Set ' : ''}${qualified}${index ? `(${index})` : ''} = ${this.x.text(args.at(-1) as B.Expression)}`,
 				];

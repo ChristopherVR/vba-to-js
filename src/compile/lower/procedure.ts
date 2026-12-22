@@ -26,6 +26,7 @@ import { LifetimeInstrumenter } from './lifetime';
 import { LimitInstrumenter } from './limits';
 import { Lowering } from './lowering';
 import { reprOf } from './repr';
+import { collectQueue } from './stmt/context';
 import { FlatSink, StructuredSink } from './stmt/sink';
 import { StatementLowerer } from './stmt/statements';
 
@@ -109,9 +110,9 @@ export class ProcedureCompiler {
 			const sink = new FlatSink(exitValue);
 			new StatementLowerer(L, sink).body(statements);
 			try {
-				const loop = new ControlFlowLowerer(sink.instructions, sink.flat.cursors).lower(
-					exitValue(),
-				);
+				const { instructions, flat } = sink;
+				const collect = ctx.lifetime ? [collectQueue(L)] : [];
+				const loop = new ControlFlowLowerer(instructions, flat.cursors, collect).lower(exitValue());
 				const block = debugFrame(ctx, L, loop);
 				if (!sink.finalizer.length) return block;
 				return [{ k: 'try', block, param: null, handler: null, finalizer: sink.finalizer }];

@@ -21,6 +21,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { decodeSig, type ProcSig } from '../abi/signature';
 import { isRef, type Adapter, type LateArg, type LateProc, type NativeProc } from './adapt';
+import { ofClass, setv } from './class-values';
 import { letPort } from './let';
 import { readWithArgs, storeWithArgs } from './held-args';
 import { isP } from './promise';
@@ -163,10 +164,13 @@ export class ProgramRegistry {
 		vt: number,
 		create: (() => MaybePromise<Value>) | null,
 		/** A WithEvents variable: the field of its event slot, and its handlers. */
-		slot?: string,
-		handlers?: () => ReadonlyMap<string, Handler>,
+		slot?: string | null,
+		handlers?: (() => ReadonlyMap<string, Handler>) | null,
+		/** The class an object stored in it has to be of. */
+		className?: string,
 	): void => {
 		const a = this.adapter;
+		const checked = className === undefined ? setv : ofClass(className);
 		// How the field takes a Let: an array field is assigned whole, like a typed one.
 		const kind = repr === 'value' ? letPlaceOf(vt) : 'typed';
 		const fieldOf = (self: unknown): Record<string, unknown> => (self as ClassInstance).f;
@@ -249,7 +253,7 @@ export class ProgramRegistry {
 				const value = valueOf(args[args.length - 1]);
 				if (value.vt !== 9) throw new VbaRuntimeError(424);
 				if (args.length > 1) return withArgs(self, 'set', args);
-				write(self, value);
+				write(self, checked(value));
 				if (slot && handlers) (fieldOf(self)[slot] as EventSlot).bind(value, handlers(), self);
 				return EMPTY;
 			},

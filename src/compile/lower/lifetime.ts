@@ -43,7 +43,7 @@ export class LifetimeInstrumenter {
 		}
 		if (!this.ctx.lifetime) return out;
 		out.push(constant(QUEUE, prop(GUARD, 'q')), constant(QUEUE_MARK, prop(QUEUE, 'mark')));
-		const params = this.objectParams(true).map((p) => this.ctx.frame.get(p) as JsId);
+		const params = this.objectParams().map((p) => this.ctx.frame.get(p) as JsId);
 		if (params.length > 0) out.push(constant(HELD_ARGS, rtCall('hold', ...params)));
 		if (this.hasMe()) out.push(exprStmt(rtCall('hd', prop(ME, 'value'))));
 		return out;
@@ -68,8 +68,8 @@ export class LifetimeInstrumenter {
 	}
 
 	/** The parameters that can be given an object. */
-	private objectParams(rest = false): ParamSymbol[] {
-		return this.ctx.proc.params.filter((p) => (rest || !p.paramArray) && holdsObjects(p.type));
+	private objectParams(): ParamSymbol[] {
+		return this.ctx.proc.params.filter((p) => holdsObjects(p.type));
 	}
 
 	/** Releases a parameter: the procedure's own copy, or the temporary a reference is to. */
@@ -90,12 +90,11 @@ export class LifetimeInstrumenter {
 		);
 		const rl = (e: JsExpr): JsExpr => rtCall('rl', e);
 		const params = this.objectParams();
-		const held = this.objectParams(true).length > 0;
 		return [
 			...variables.reverse().map((v) => rl(this.ctx.frame.get(v) as JsId)),
 			...[...params].reverse().map((p) => this.releaseParam(p)),
 			...[...this.ctx.heldWith, ...this.ctx.heldEach].map(rl),
-			...(held ? [rl(HELD_ARGS)] : []),
+			...(params.length > 0 ? [rl(HELD_ARGS)] : []),
 			...(this.hasMe() ? [rl(prop(ME, 'value'))] : []),
 		].map(exprStmt);
 	}

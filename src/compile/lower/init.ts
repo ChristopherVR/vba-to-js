@@ -6,6 +6,8 @@ import type { ArrayBound } from 'vba-interpreter/lang';
 import type { StaticType, UdtSymbol } from 'vba-interpreter/semantic';
 import { array, arrow, lit, rt, rtCall } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
+import { holdsObjects } from './analysis';
+import { checkedClass } from './checked-class';
 import { LowerError } from './errors';
 import type { Lowering } from './lowering';
 import { reprOf, storageVtOf } from './repr';
@@ -13,7 +15,10 @@ import { reprOf, storageVtOf } from './repr';
 export class InitialValues {
 	constructor(private readonly L: Lowering) {}
 
-	/** The initial value of a variable of type `t` with bounds `bounds` (null: not an array). */
+	/**
+	 * The initial value of a variable of type `t` with bounds `bounds` (null: not an array). The
+	 * variable owns what it holds: `$.arr` makes an array it owns, a record is held here.
+	 */
 	of(t: StaticType, bounds: readonly ArrayBound[] | null): JsExpr {
 		if (t.kind === 'array') return this.array(t.element, bounds);
 		const r = reprOf(t);
@@ -22,7 +27,10 @@ export class InitialValues {
 			if (r.vt === 11) return lit(false);
 			return lit(0);
 		}
-		return this.scalarValue(t);
+		const value = this.scalarValue(t);
+		return t.kind === 'udt' && this.L.ctx.program.lifetimes && holdsObjects(t)
+			? rtCall('hd', value)
+			: value;
 	}
 
 	/** The initial Value of a non-array type. */
@@ -47,7 +55,7 @@ export class InitialValues {
 		}
 	}
 
-	/** `$.arr(elemVt, bounds | null, fixed, initOrWidth?)`. */
+	/** `$.arr(elemVt, bounds | null, fixed, element?)`. */
 	array(element: StaticType, bounds: readonly ArrayBound[] | null): JsExpr {
 		const elemVt = storageVtOf(element);
 		const base = this.L.ctx.module.options.base;
@@ -64,8 +72,13 @@ export class InitialValues {
 		return rtCall('arr', lit(elemVt), flat, fixed, ...this.element(element));
 	}
 
-	/** How an array makes its elements, when its element VT does not say: a record or a width. */
+	/**
+	 * What the element VT does not say of an array's elements: how to make a record, the width of a
+	 * string, the class an object has to be of.
+	 */
 	element(t: StaticType): JsExpr[] {
+		const className = checkedClass(t);
+		if (className !== null) return [lit(className)];
 		if (t.kind === 'udt') return [arrow([], rtCall('newUdt', this.udt(t.udt)))];
 		return t.kind === 'scalar' && t.fixedLength ? [this.L.raw(t.fixedLength, 3)] : [];
 	}

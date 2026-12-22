@@ -54,9 +54,12 @@ export class IterationWriter {
 			const pattern =
 				left.type === 'VariableDeclaration' ? (left.declarations[0]?.id as B.LVal) : left;
 			const id = pattern.type === 'Identifier' ? pattern : null;
-			const known = id && left.type !== 'VariableDeclaration' ? proc.lookup(id.name) : undefined;
+			const known =
+				id && left.type !== 'VariableDeclaration'
+					? proc.lookup(id.name) !== undefined || this.x.ctx.imported.has(id.name)
+					: false;
 			let element: string;
-			// An existing variable of the procedure is the loop's own (`For Each x In xs`).
+			// An existing variable, also one of another module, is the loop's own (`For Each x In xs`).
 			const direct = known && id && /^[A-Za-z]\w*$/.test(this.x.text(id)) ? this.x.text(id) : null;
 			if (direct) element = direct;
 			else if (id && (left.type === 'VariableDeclaration' || !known)) {

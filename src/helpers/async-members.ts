@@ -8,12 +8,21 @@ import { arrayStore, readElement } from './array-store';
 import { copyArray } from './arrays';
 import { readDefaultAsync, readValue, readValues } from './async-values';
 import { setReference } from './object-checks';
+import { Converted } from './byref';
 import { hostArgument, memberArguments, Unread } from './late-args';
 import { dispatchName, find, read } from './lookup';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
 import { each } from './loops';
-import { indexTuple, invokeMember, isScalar, refIndex, vbCall, vbIndex } from './statements';
+import {
+	indexable,
+	indexTuple,
+	invokeMember,
+	isScalar,
+	refIndex,
+	vbCall,
+	vbIndex,
+} from './statements';
 import { ref, type Ref } from './types';
 import { fromVariant, toValue, typedResult, type Variant } from './values';
 
@@ -33,8 +42,12 @@ export async function vbIndexAsync(target: Variant, ...indices: Variant[]): Prom
 	const key = dispatchName(target, DEFAULT_GET);
 	const name = find(target, key ? [key] : ['Item', 'Value', '_Default']) ?? noMember('');
 	const member: unknown = await read(target, name);
-	if (typeof member === 'function') return await invokeMember(target, name, member, indices);
-	return indices.length === 0 ? member : vbIndexAsync(member, ...indices);
+	if (typeof member === 'function') {
+		if (!key || !indices.length || !takesNothing(target, name))
+			return await invokeMember(target, name, member, indices);
+		return vbIndexAsync(indexable(await invokeMember(target, name, member, [])), ...indices);
+	}
+	return indices.length === 0 ? member : vbIndexAsync(indexable(member), ...indices);
 }
 
 /** A ByRef place of a late-bound index: an element of an array, else the value read. */
@@ -60,15 +73,14 @@ export async function vbCallAsync(
 			if (typeof member === 'function')
 				return typedResult(target, found, await invokeMember(target, found, member, args));
 			if (args.length === 0) return typedResult(target, found, member);
-			if (!Array.isArray(member) && isScalar(member)) throw new VbaRuntimeError(450);
-			return vbIndexAsync(member, ...args.map(hostArgument));
+			return vbIndexAsync(indexable(member), ...args.map(hostArgument));
 		}
 		if (found !== undefined && args.length && getter === found && takesNothing(target, found))
-			return vbIndexAsync(await vbCall(target, name), ...args.map(hostArgument));
+			return vbIndexAsync(indexable(await vbCall(target, name)), ...args.map(hostArgument));
 		if (found !== undefined && dispatched(target, 'types', found)) {
 			const method = read(target, found) as (...given: Variant[]) => Variant;
-			const given = await awaitedArguments(target, found, args);
-			return typedResult(target, found, await Reflect.apply(method, target, given));
+			const result = await awaitedCall(target, found, method, args);
+			return typedResult(target, found, result);
 		}
 	}
 	const result = await vbCall(target, name, ...args);
@@ -107,17 +119,21 @@ export function takesNothing(target: object, getter: string): boolean {
 	return typeof method === 'function' && method.length === 0;
 }
 
-/** The arguments of a member, each object that a typed parameter takes the value of read in order. */
-export async function awaitedArguments(
+/** Calls a member, each object that a typed parameter takes the value of read in order. */
+export async function awaitedCall(
 	target: object,
 	key: string,
+	method: Function,
 	args: Variant[],
 	setter = false,
-): Promise<Variant[]> {
-	const out = memberArguments(target, key, args, setter, true);
-	for (const [i, arg] of out.entries())
-		if (arg instanceof Unread) out[i] = arg.convert(await readValue(arg.value));
-	return out;
+): Promise<Variant> {
+	const converted = new Converted();
+	return converted.duringAsync(async () => {
+		const given = memberArguments(target, key, args, converted, setter, true);
+		for (const [i, arg] of given.entries())
+			if (arg instanceof Unread) given[i] = arg.convert(await readValue(arg.value));
+		return (await Reflect.apply(method, target, given)) as Variant;
+	});
 }
 
 /** A value stored by Let: an object is read through its default member once. */

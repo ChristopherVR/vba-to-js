@@ -63,7 +63,7 @@ export {
 	type ArrayBound,
 	type ElementType,
 } from './arrays';
-export { autoFields } from './auto-fields';
+export { autoFields, countedRecord } from './record-fields';
 export { isVbArray } from './array-store';
 export { paramArray } from './param-array';
 export { machineState } from './machine-state';
@@ -103,6 +103,8 @@ export {
 	tested,
 	testedAsync,
 	heldObject,
+	heldOperand,
+	slotRef,
 	failObjects,
 	finishObjects,
 	finishObjectsAsync,
@@ -146,6 +148,7 @@ export {
 export { boundArgs, namedArg, orderedArgs } from './runtime-object';
 export { AddressOf, NullString, StrPtr, VarPtr, InputBoxText, copyRecord } from './addresses';
 export { lateRef } from './late-args';
+export { convertedRef, refItem, withArrayRefs, withArrayRefsAsync } from './byref';
 export {
 	LSet,
 	MidBSet,

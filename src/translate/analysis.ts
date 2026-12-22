@@ -36,8 +36,10 @@ import { isUserForms, listsForms } from './user-forms';
 import { LateCalls } from './late-calls';
 import { ArrayRanks } from './array-ranks';
 import { NullText } from './null-facts';
+import { restsUsedAsValues } from './rest-arrays';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
+import { rewritten } from './stable';
 
 /**
  * Whether a ByRef parameter is written in its own body in a way the caller must see: assigned,
@@ -69,6 +71,8 @@ export class ProgramFacts {
 	readonly refParams = new Set<ParamSymbol>();
 	/** ParamArrays whose elements the procedure writes: the caller's variables change. */
 	readonly writtenRests = new Set<ParamSymbol>();
+	/** ParamArrays their procedure makes a VBA array of: the written ones and those used as values. */
+	readonly arrayRests: Set<ParamSymbol>;
 	readonly late: LateCalls;
 	/** References to Variant storage whose indexed elements are explicitly assigned. */
 	readonly indexedVariantRefs = new Set<ParamSymbol>();
@@ -126,6 +130,7 @@ export class ProgramFacts {
 				}
 			}
 		}
+		this.arrayRests = new Set([...this.writtenRests, ...restsUsedAsValues(bound)]);
 		this.eventRefs = eventRefs(bound, this.refParams);
 		for (const proc of bound.procedures()) this.scan(proc, false);
 		this.ranks = new ArrayRanks(bound);
@@ -211,6 +216,7 @@ export class ProgramFacts {
 				)
 					this.usesTypedVariantArrays = true;
 			}
+			for (const target of first ? [] : rewritten(s)) this.shared(target, proc.module);
 			if (s.kind === 'ReDim' && first)
 				this.usesTypedVariantArrays ||= s.clauses.some(
 					(c) => c.asClause !== null && this.bound.typeOf(c.target).kind === 'variant',
@@ -330,6 +336,11 @@ export class ProgramFacts {
 
 	/** A variable passed to a `Ref` parameter: a local becomes a cell. */
 	private passed(e: Expression, module: BoundModule): void {
+		// The parameter stands for a field, also after a new value was assigned to the record.
+		for (let at: Expression | null = e; at;) {
+			if (this.bound.binding(at)?.kind === 'udtField') this.recordPlaces = true;
+			at = at.kind === 'MemberAccess' ? at.object : at.kind === 'CallOrIndex' ? at.target : null;
+		}
 		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return;
 		const b = this.bound.binding(e);
 		if (b?.kind === 'dynamic') this.basicLocal(b.fallback);
@@ -361,16 +372,20 @@ export class ProgramFacts {
 		this.cells.add(local);
 	}
 
+	/** A variable of another module, which has to give a setter for it. */
+	private shared(target: Expression, module: BoundModule): void {
+		const b = this.bound.binding(target);
+		if (b?.kind !== 'variable' || b.symbol.scope !== 'module') return;
+		if (b.symbol.module.toLowerCase() !== module.name.toLowerCase())
+			this.sharedWrites.add(b.symbol);
+	}
+
 	private assignment(proc: BoundProcedure, target: Expression): void {
 		const b =
 			target.kind === 'Name' || target.kind === 'MemberAccess'
 				? this.bound.binding(target)
 				: undefined;
 		if (b?.kind === 'dynamic') this.basicLocal(b.fallback);
-		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
-			if (b.symbol.module.toLowerCase() !== proc.module.name.toLowerCase()) {
-				this.sharedWrites.add(b.symbol);
-			}
-		}
+		this.shared(target, proc.module);
 	}
 }

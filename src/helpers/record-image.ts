@@ -19,6 +19,7 @@ import {
 import { validFixedStringWidth } from '../bridge/fixed-string';
 import type { VbaTypeName } from '../bridge/types';
 import { arrayStore } from './array-store';
+import { heldField } from './record-fields';
 import { session } from './session';
 import { toValue, fromStored, fromVariant } from './values';
 
@@ -35,8 +36,8 @@ export function scalarField(value: unknown, type: Field) {
 
 function ownField(target: unknown, name: string): unknown {
 	if (!target || typeof target !== 'object') throw new VbaRuntimeError(13);
-	const field = Object.getOwnPropertyDescriptor(target, name);
-	if (!field || !('value' in field)) throw new VbaRuntimeError(13);
+	const field = heldField(target, name);
+	if (!field) throw new VbaRuntimeError(13);
 	return field.value;
 }
 
@@ -128,8 +129,10 @@ export function restore(target: unknown, result: Value): void {
 		const current = ownField(target, name);
 		if (vt === VT.Array || vt === VT.UserDefinedType) restore(current, value);
 		else
-			Object.defineProperty(target, name, {
-				value: vt === VT.Variant ? fromVariant(value) : fromStored(value),
-			});
+			Reflect.set(
+				target as object,
+				name,
+				vt === VT.Variant ? fromVariant(value) : fromStored(value),
+			);
 	});
 }

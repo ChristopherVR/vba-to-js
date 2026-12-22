@@ -41,7 +41,7 @@ import {
 import { VbaCompileError } from 'vba-interpreter/exec';
 import type { RtMember } from '../abi/runtime-abi';
 import { decodeSig } from '../abi/signature';
-import { Adapter, type LateArg, type LateNamed, type NativeProc } from './adapt';
+import { Adapter, isRef, type LateArg, type LateNamed, type NativeProc } from './adapt';
 import { classFacts, instanceOf, putObject, setv } from './class-values';
 import type { ClassInstance } from './classes';
 import { errHostObject } from './errors';
@@ -49,8 +49,9 @@ import type { Handler } from './event-calls';
 import { EventSlot, raiseEvent } from './events';
 import { ldef, ldefR, lv } from './let';
 import { each, forContinues } from './loops';
+import { ConvertedRef, writeBack } from './held-cell';
 import { hs } from './lifetime';
-import { named, namedRef, ObjectAccess, isP, objectOf, sy } from './objects';
+import { indexed, named, namedRef, ObjectAccess, isP, objectOf, sy } from './objects';
 import { createLibrary } from './library';
 import { newLibraryObject } from './library-objects';
 import { ownObject } from './library-arguments';
@@ -190,14 +191,29 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		),
 		/** `v(args)` passed ByRef: the element itself when `v` holds an array, else a copy. */
 		idxRef: reach((v: Value, args: readonly Value[], names?: LateNamed) => {
-			if (v.vt === 8192) {
-				const at = args.map(st.ix);
-				v.v.offset(at);
-				return st.elemRef(v.v, at);
-			}
+			if (v.vt === 8192) return indexed(args, st.ix, (at) => s.guard.pins.elem(v.v, at));
 			const r = o.idx(v, args, st.ix, names);
 			return isP(r) ? r.then(st.tmp) : st.tmp(r);
 		}),
+		/**
+		 * `v(args)` given to a ByRef parameter of type `vt` that travels by value: an element of
+		 * another type comes as the reference `$.back` stores the converted value through.
+		 */
+		idxTo: reach((v: Value, args: readonly Value[], vt: number, names?: LateNamed) => {
+			if (v.vt !== 8192) return o.idx(v, args, st.ix, names);
+			const only = args[0];
+			if (args.length === 1 && only && only.vt === 3) {
+				const x = v.v.get([only.v]);
+				if (x.vt === vt) return x;
+			}
+			return indexed<Value | Ref>(args, st.ix, (at) => {
+				const x = v.v.get(at);
+				if (x.vt === vt) return x;
+				return refArgument(s.adapter, st.elemRef(v.v, at), vt, undefined, true);
+			});
+		}),
+		/** The value of what `$.idxTo` gave. */
+		valOf: (x: LateArg): Value => (isRef(x) ? x.get() : x),
 		idxLet: reach(
 			(
 				v: Parameters<ObjectAccess['idxLet']>[0],
@@ -225,9 +241,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		namedRef,
 		objectOf,
 		// A debugger may read what generated code points at, never what a host passes.
-		ref: debug
-			? (get: () => Value, set: (v: Value) => void) => debug.own(st.ref(get, set))
-			: st.ref,
+		ref: debug ? (...args: Parameters<typeof st.ref>) => debug.own(st.ref(...args)) : st.ref,
 		tmp: st.tmp,
 		refArg: (ref: Ref, vt: number, name: string | undefined, checked: boolean) =>
 			refArgument(s.adapter, ref, vt, name, checked),
@@ -354,7 +368,6 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		tmpO: s.life.tmpO,
 		hold: s.life.hold,
 		rlArg: s.life.rlArg,
-		esc: s.life.esc,
 		gc: s.life.gc,
 		gcErr: s.life.gcErr,
 		hdr: s.life.hdr,
@@ -371,6 +384,16 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		fWidth: s.files.width,
 		fName: s.files.name,
 		pinE: s.guard.pins.elem,
+		pinF: s.guard.pins.field,
+		hw: s.guard.pins.lend,
+		hb: s.guard.pins.base,
+		hv: s.guard.pins.argument,
+		hr: s.guard.pins.taken,
+		ul: s.guard.pins.loosen,
+		lk: s.guard.pins.relock,
+		fr: s.guard.pins.called,
+		back: <T>(result: T, ref: unknown, ...more: readonly unknown[]): T =>
+			more.length > 0 || ref instanceof ConvertedRef ? writeBack(result, [ref, ...more]) : result,
 		autoEl: st.autoEl,
 		pinN: (...[a, indices, create]: Parameters<typeof st.autoEl>) =>
 			andThen(st.autoEl(a, indices, create), () => s.guard.pins.elem(a, indices)),

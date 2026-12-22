@@ -2,11 +2,12 @@
 // `RSet`).
 import type {
 	EraseStatement,
+	Expression,
 	LSetStatement,
 	MidAssignmentStatement,
 	ReDimStatement,
 } from 'vba-interpreter/lang';
-import { assign, call, id, str, type Stmt } from '../ts/ast';
+import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { spanned as stmt } from './context';
 import { recordArguments } from './records';
@@ -22,6 +23,10 @@ export class StorageStatements {
 		return this.body.ctx;
 	}
 
+	private written(e: Expression): Expr {
+		return this.x.calls.args.refs.target(e);
+	}
+
 	redim(s: ReDimStatement): Stmt[] {
 		return s.clauses.map((c) => {
 			const t = this.x.typeOf(c.target);
@@ -33,11 +38,17 @@ export class StorageStatements {
 			}
 			if (t.kind === 'array') return stmt(call(this.x.helper('ReDim'), [target, ...dims]), c);
 			if (!c.asClause && this.ctx.facts.usesTypedVariantArrays)
-				return stmt(assign(target, call(this.x.helper('redimmedLike'), [target, ...dims])), c);
+				return stmt(
+					assign(this.written(c.target), call(this.x.helper('redimmedLike'), [target, ...dims])),
+					c,
+				);
 			const element = c.asClause
 				? str(c.asClause.type.builtin ?? this.projectType(c.asClause.type.name))
 				: str('Variant');
-			return stmt(assign(target, call(this.x.helper('redimmed'), [element, ...dims])), c);
+			return stmt(
+				assign(this.written(c.target), call(this.x.helper('redimmed'), [element, ...dims])),
+				c,
+			);
 		});
 	}
 
@@ -73,7 +84,7 @@ export class StorageStatements {
 				return [stmt(call(this.x.helper(`${name}Ref`), [target, ...args]), s)];
 			}
 			const target = this.x.expr(place);
-			return [stmt(assign(this.x.place(place), call(this.x.helper(name), [target, ...args])), s)];
+			return [stmt(assign(this.written(place), call(this.x.helper(name), [target, ...args])), s)];
 		}
 		const target = this.x.expr(s.target);
 		const type = this.x.typeOf(s.target);
@@ -81,7 +92,12 @@ export class StorageStatements {
 			// Between records of one type it is an assignment.
 			const source = this.x.typeOf(s.value);
 			if (s.kind === 'LSet' && source.kind === 'udt' && source.udt === type.udt)
-				return [stmt(assign(target, call(this.x.helper('copy'), [this.x.expr(s.value)])), s)];
+				return [
+					stmt(
+						assign(this.written(s.target), call(this.x.helper('copy'), [this.x.expr(s.value)])),
+						s,
+					),
+				];
 			const args = s.kind === 'LSet' && recordArguments(this.x, s.target, s.value);
 			if (args) return [stmt(call(this.x.helper('LSetRecord'), args), s)];
 			return this.body.untranslated(
@@ -92,6 +108,6 @@ export class StorageStatements {
 			);
 		}
 		const text = call(this.x.helper(s.kind), [target, this.x.expr(s.value)]);
-		return [stmt(assign(this.x.place(s.target), text), s)];
+		return [stmt(assign(this.written(s.target), text), s)];
 	}
 }

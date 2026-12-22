@@ -1,7 +1,7 @@
 // A ParamArray whose procedure writes to it: elements stand for the caller's variables, as in VBA,
 // so `args(0) = 1` reaches the variable. The call passes those as `lateRef(...)`; other arguments
 // are plain elements. ReDim and Erase break the link, and a copy holds values.
-import { arrayOf, VbaArray, type Bound, type Value } from 'vba-interpreter/runtime';
+import { release, retain, VbaArray, type Bound, type Value } from 'vba-interpreter/runtime';
 import { wrapArray } from './array-store';
 import { hostArgument, LateReference } from './late-args';
 import { session } from './session';
@@ -13,14 +13,36 @@ class LinkedArray extends VbaArray {
 
 	constructor(args: readonly Variant[]) {
 		super(12, [], { env: session() });
-		const plain = arrayOf(
-			args.map((a) => toValue(hostArgument(a))),
-			0,
-			session(),
-		);
-		this.bounds = plain.bounds;
-		this.data = plain.data;
+		this.bounds = [{ lo: 0, hi: args.length - 1 }];
+		// An array made for the call is the element itself, not a copy.
+		this.data = args.map((a) => toValue(hostArgument(a)));
 		this.links = args.map((a) => (a instanceof LateReference ? a.place : null));
+	}
+
+	/** The elements it holds itself: a variable of the caller holds its own value. */
+	protected override get contents(): readonly Value[] {
+		return this.data.filter((_, i) => !this.links[i]);
+	}
+
+	/** `refresh` writes the elements directly. */
+	protected override get tracked(): boolean {
+		return false;
+	}
+
+	/** For a change that ends the link, the elements become its own values; not if it fails. */
+	private unlinked(change: () => void): void {
+		this.refresh();
+		const { links } = this;
+		const mirrored = this.owned ? this.data.filter((_, i) => links[i]) : [];
+		this.links = [];
+		mirrored.forEach(retain);
+		try {
+			change();
+		} catch (error) {
+			this.links = links;
+			mirrored.forEach(release);
+			throw error;
+		}
 	}
 
 	private refresh(): void {
@@ -49,14 +71,11 @@ class LinkedArray extends VbaArray {
 	}
 
 	override redim(bounds: readonly Bound[], preserve = false, inVariant = false): void {
-		this.refresh();
-		super.redim(bounds, preserve, inVariant);
-		this.links = [];
+		this.unlinked(() => super.redim(bounds, preserve, inVariant));
 	}
 
 	override erase(): void {
-		super.erase();
-		this.links = [];
+		this.unlinked(() => super.erase());
 	}
 
 	override shallowCopy(): VbaArray {
@@ -69,7 +88,7 @@ class LinkedArray extends VbaArray {
 
 	override values(): readonly Value[] {
 		this.refresh();
-		return this.data;
+		return super.values();
 	}
 }
 

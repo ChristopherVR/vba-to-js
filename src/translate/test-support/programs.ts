@@ -1,4 +1,4 @@
-// Whole programs whose output is known (`__parity__/programs.txt`): each is its modules
+// Whole programs whose output is known (`__parity__/*.txt`): each is its modules
 // (`--- Name kind`) and what `Main` prints, with `error n` last when it stops on an error.
 import { readFileSync } from 'node:fs';
 import { browserPlatform, MemoryFileSystem } from 'vba-interpreter/browser';
@@ -11,27 +11,30 @@ export interface Program {
 }
 
 export function parsePrograms(text: string): Program[] {
-	return text
-		.split(/^=== /m)
-		.slice(1)
-		.map((block) => {
-			const [name = '', ...parts] = block.split(/\n--- /);
-			const modules: VbaModuleInput[] = [];
-			let prints = '';
-			for (const part of parts) {
-				const end = part.indexOf('\n');
-				const [title = '', kind] = part.slice(0, end).split(' ');
-				if (kind === undefined) prints = part.slice(end + 1).replace(/\n$/, '');
-				else modules.push({ name: title, kind: kind as 'standard', source: part.slice(end + 1) });
-			}
-			return { name, modules, prints };
-		});
+	const [before, ...blocks] = text.split(/^=== /m);
+	if (before) throw new Error(`Not in a program: ${before.slice(0, 80)}`);
+	return blocks.map((block) => {
+		const [name = '', ...parts] = block.split(/\n--- /);
+		const modules: VbaModuleInput[] = [];
+		let prints = '';
+		for (const part of parts) {
+			const end = part.indexOf('\n');
+			const [title = '', kind] = part.slice(0, end).split(' ');
+			if (kind === undefined) prints = part.slice(end + 1).replace(/\n$/, '');
+			else modules.push({ name: title, kind: kind as 'standard', source: part.slice(end + 1) });
+		}
+		return { name, modules, prints };
+	});
 }
 
 const read = (file: string): Program[] =>
 	parsePrograms(readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\r/g, ''));
 
-export const PROGRAMS = read('../__parity__/programs.txt');
+/** `lifetimes.txt`: when what arrays, records and statements hold terminates. */
+export const PROGRAMS = [
+	...read('../__parity__/programs.txt'),
+	...read('../__parity__/lifetimes.txt'),
+];
 
 /** Programs about a host that has no files. */
 const WITHOUT_FILES: ReadonlySet<string> = new Set(['files 1']);

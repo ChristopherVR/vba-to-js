@@ -216,6 +216,7 @@ export class StateMachine {
 							kind: 'expr',
 							expr: assign(id(this.n.state), this.frameCall('trap', id(this.n.error))),
 						},
+						...this.body.endObjects(),
 					],
 				},
 			],
@@ -225,11 +226,6 @@ export class StateMachine {
 			{ kind: 'labeled', label: MACHINE, body: loop },
 			this.frameStatement('leave'),
 		];
-	}
-
-	/** A jump ends a statement too: what one that failed before it dropped terminates. */
-	private failedObjects(): Stmt[] {
-		return this.errorFrame ? this.body.endObjects() : [];
 	}
 
 	/** The state changes of an On Error statement, with the original label spelling. */
@@ -250,7 +246,7 @@ export class StateMachine {
 		const where = at(s.span);
 		switch (s.kind) {
 			case 'GoTo':
-				return located([...this.failedObjects(), ...this.go(this.label(s.label.name))], where);
+				return located(this.go(this.label(s.label.name)), where);
 			case 'GoSub':
 				return located([this.push(s), ...this.go(this.label(s.label.name))], where);
 			case 'Return':

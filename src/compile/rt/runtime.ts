@@ -61,7 +61,7 @@ export class RuntimeServices {
 	readonly session: VbaSession;
 	readonly conv: Conversions;
 	readonly ops: Operators;
-	readonly objects = new ObjectAccess();
+	readonly objects: ObjectAccess;
 	readonly storage: Storage;
 	readonly errors: ErrorFlow;
 	readonly debug: DebugOutput;
@@ -105,6 +105,8 @@ export class RuntimeServices {
 		this.conv = new Conversions(env);
 		this.ops = new Operators(env);
 		this.life = new Lifetimes(options.lifetimes ?? false, this.guard, this.session.err);
+		this.guard.pins.counting = this.life.on;
+		this.objects = new ObjectAccess(this.life.on);
 		this.storage = new Storage(this.conv, env, this.life.on);
 		this.errors = new ErrorFlow(this.session.err);
 		this.debug = new DebugOutput(this.session, () => this.debugger?.assertion());

@@ -248,7 +248,7 @@ describe('the cost of lifetimes', () => {
 		const plain = cls('P', 'Public Tag As String');
 		const src = lines('Sub Main()', 'Dim p As P', 'Set p = New P', 'Set p = Nothing', 'End Sub');
 		const out = compileToSource({ modules: [plain, mod(src)] });
-		expect(out.source).not.toMatch(/\$\.(sw|rl|gc)\(/);
+		expect(out.source).not.toMatch(/\$\.(sw|rl|gc|hd|hw|hb|hv|hr|pinF)\(/);
 	});
 
 	it('leaves a procedure that never touches objects as it was', () => {

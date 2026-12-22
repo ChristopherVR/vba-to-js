@@ -20,7 +20,8 @@ export function holdsObject(type: StaticType): boolean {
 	return (
 		type.kind === 'object' ||
 		type.kind === 'variant' ||
-		(type.kind === 'array' && holdsObject(type.element))
+		(type.kind === 'array' && holdsObject(type.element)) ||
+		(type.kind === 'udt' && type.udt.fields.some((f) => holdsObject(f.type)))
 	);
 }
 
@@ -87,7 +88,9 @@ export function objectSlots(proc: ProcedureContext, complete = false): Expr[] | 
 	if (!proc.ctx.facts.counting.has(bp)) return undefined;
 	const slots: Expr[] = [];
 	for (const p of bp.params)
-		if (p.passing === 'ByVal' && !p.paramArray && holdsObject(p.type))
+		if (
+			p.paramArray ? proc.ctx.facts.arrayRests.has(p) : p.passing === 'ByVal' && holdsObject(p.type)
+		)
 			slots.push(id(proc.localName(p)));
 	if (proc.resultName && bp.result && holdsObject(bp.result.type)) slots.push(id(proc.resultName));
 	for (const local of bp.locals) {
@@ -107,7 +110,7 @@ export function objectSlots(proc: ProcedureContext, complete = false): Expr[] | 
 }
 
 /** Whether evaluating `e` can make an object or run a procedure, and so drop an object. */
-function callsOut(bound: BoundProgram, e: Expression): boolean {
+export function callsOut(bound: BoundProgram, e: Expression): boolean {
 	let found = false;
 	const visit = (n: Expression): void => {
 		if (found) return;
@@ -136,6 +139,19 @@ export const endTest = (
 	...parts: readonly (Expression | null)[]
 ): Expr => (dropsObjects(x, ...parts) ? call(x.helper('tested'), [value]) : value);
 
+/** The test that `endTest` made `test` from, or undefined for any other one. */
+export function untested(x: ExpressionTranslator, test: Expr): Expr | undefined {
+	if (test.kind === 'unary') {
+		const operand = untested(x, test.operand);
+		return operand && { ...test, operand };
+	}
+	return test.kind === 'call' &&
+		test.callee.kind === 'id' &&
+		x.ctx.imports.helperOf(test.callee.name) === 'tested'
+		? test.args[0]
+		: undefined;
+}
+
 /** What a For Each walks: held until the loop ends, whatever its variable is set to meanwhile. */
 export function heldCollection(
 	x: ExpressionTranslator,
@@ -143,8 +159,9 @@ export function heldCollection(
 ): { source: Expr; release: Stmt[] } {
 	const source = x.expr(s.collection);
 	const type = x.typeOf(s.collection);
-	if (!x.proc?.objectSlots || type.kind === 'array' || !holdsObject(type))
-		return { source, release: [] };
+	// An array variable is locked while the loop walks it, and so keeps what it holds.
+	const locked = type.kind === 'array' && s.collection.kind === 'Name';
+	if (!x.proc?.objectSlots || locked || !holdsObject(type)) return { source, release: [] };
 	const hold = x.helper('withSubject');
 	const slot = lit(String(-s.span.start.offset));
 	const held = call(hold, [slot, source]);
@@ -169,13 +186,21 @@ export function countObjects(
 	const begin = [slots.length ? read : none, proc.ctx.isClass ? id('this') : none];
 	if (cells.length) begin.push({ kind: 'array', items: cells.map((p) => id(proc.localName(p))) });
 	while (begin.at(-1) === none) begin.pop();
+	const lent = params.flatMap((p): Expr[] => {
+		const name = id(proc.localName(p));
+		// A ParamArray that the procedure writes is a variable, which counts for itself.
+		if (p.paramArray)
+			return proc.ctx.facts.arrayRests.has(p) ? [] : [{ kind: 'spread', operand: name }];
+		const lends = p.passing !== 'ByVal' && p.type.kind !== 'array' && holdsObject(p.type);
+		return lends ? [name] : [];
+	});
 	return [
 		exprStmt(call(x.helper('beginObjects'), begin)),
 		{
 			kind: 'try',
 			block,
 			param: error,
-			handler: [{ kind: 'throw', value: call(x.helper('failObjects'), [id(error)]) }],
+			handler: [{ kind: 'throw', value: call(x.helper('failObjects'), [id(error), ...lent]) }],
 			finalizer: [
 				exprStmt(call(x.helper('finishObjects'), proc.resultName ? [id(proc.resultName)] : [])),
 			],

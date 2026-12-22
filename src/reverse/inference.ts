@@ -75,6 +75,12 @@ export class TypeInference {
 				if (e.name === 'undefined') return null;
 				const v = this.proc.lookup(e.name);
 				if (v) return v.type;
+				const subject = this.proc.subjects.get(e.name);
+				if (subject) return subject;
+				const from = this.ctx.imported.get(e.name);
+				const variables = from && this.ctx.program.modules.get(lower(from.module))?.variables;
+				const type = from && variables?.get(lower(from.name));
+				if (type) return type;
 				if (this.x.sub.lambdas.isFunctionName(e.name)) return CALLABLE;
 				return null;
 			}
@@ -133,6 +139,8 @@ export class TypeInference {
 		if (e.object.type === 'Identifier' && prop === 'value') {
 			const v = this.proc.lookup(e.object.name);
 			if (v?.ref) return v.type;
+			const record = this.proc.subjects.get(e.object.name + '.value');
+			if (record) return record;
 		}
 		const constant = this.x.sub.constantType(e);
 		if (constant) return constant;
@@ -142,6 +150,31 @@ export class TypeInference {
 		}
 		const owner = e.object.type === 'ThisExpression' ? this.ctx.info.cls : this.classOf(e.object);
 		return owner?.members.get(lower(prop))?.type ?? null;
+	}
+
+	/** The type of the variable, element or field that `refTo`, `refItem` or `refProp` refers to. */
+	placeOf(e: B.Node): VbaType | null {
+		if (e.type !== 'CallExpression') return null;
+		const [first, second] = e.arguments;
+		if (!first) return null;
+		switch (this.x.calls.helperName(e.callee)) {
+			case 'refTo':
+				return first.type === 'ArrowFunctionExpression' ? this.kindOf(first.body) : null;
+			case 'refItem': {
+				const array = this.kindOf(first);
+				return array?.array && array.rank === e.arguments.length - 1
+					? { ...array, array: false, rank: 0 }
+					: null;
+			}
+			case 'refProp': {
+				const owner = this.kindOf(first);
+				return owner && second?.type === 'StringLiteral'
+					? (this.ctx.program.fieldType(owner.name, second.value) ?? null)
+					: null;
+			}
+			default:
+				return null;
+		}
 	}
 
 	/** How the property a member access stores into is written, when its class is known. */

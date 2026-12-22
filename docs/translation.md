@@ -224,7 +224,8 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   stays distinct from a supplied `Empty`, including when it is passed on. `ParamArray` is a rest
   parameter; an omitted slot stays distinct from an `Empty` element. A procedure that writes to its
   ParamArray changes the caller's variables, as in VBA: the call passes them as `lateRef(x)` and
-  the procedure starts with `items = paramArray(items)`.
+  the procedure starts with `items = paramArray(items)`. So does one that uses the ParamArray as a
+  whole, for example `kept = items`, which needs a VBA array.
   Passing an array to a ByVal Variant parameter copies the array. Objects passed ByVal retain
   their identity. A ByRef Variant whose elements are written uses a reference cell even if
   the whole variable is never reassigned, so round-tripping still updates the original array.
@@ -234,8 +235,10 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   returns or raises an error. Resizing a locked array raises error 10.
   An expression given to a ByRef parameter is converted to its declared type first
   (`Q(ref(asLong('abc')))` raises error 13), and an object is checked against the class of the
-  parameter (`asObject(o, Score)`). A Variant or a variable of another type that a late-bound call
-  passes ByRef keeps its own type when the procedure writes to it (`typedRef`).
+  parameter (`asObject(o, Score)`). A variable of another type that a late-bound call passes ByRef
+  (`typedRef`), or an element of the array a Variant holds (`convertedRef(refIndex(v, 0), 'Long')`),
+  gives the parameter a variable of the parameter's type. It keeps its own type, and takes the
+  value once the call returns, not while it runs and not when it fails.
   An explicitly parenthesized ByRef argument uses a temporary copy and keeps its parentheses
   when translated back to VBA.
   Statically matched named arguments use `boundArgs` to retain source order and evaluate
@@ -247,11 +250,19 @@ helpers so a JavaScript template or equality check cannot discard that byte.
 - A class module is a class: fields, `Property Get/Let/Set` as `get`/`set` accessors (methods
   `get_X`, `let_X`, `set_X` when they take arguments), `Class_Initialize` as the constructor.
   Projects with a `Class_Terminate` count references wherever VBA does: locals, module and
-  `Static` variables, instance fields, arrays, Collections, Dictionaries, ByRef cells and results.
+  `Static` variables, instance fields, the fields of a user-defined type (`countedRecord(...)` in
+  its factory), arrays, also those `Array` or `ReDim` give to a Variant, Collections,
+  Dictionaries, ByRef cells, a ParamArray and results. An array or a record holds its objects for as
+  long as something holds the array or record, so copies and arrays in arrays count too.
   `Class_Terminate` then runs at the end of the statement that drops the last one, as in the
-  compiled program ([Object lifetimes](architecture.md#object-lifetimes)). The caller keeps a function result through the
+  interpreter; after an error that a handler or `On Error Resume Next` takes, before the next
+  statement runs. What a failed call was given goes before `Err` is set, so a `Class_Terminate` with
+  an `On Error` of its own does not clear it: `failObjects(e, item)` names the ByRef parameters. The caller keeps a function result through the
   statement that uses it, and a `For Each` keeps its collection and items (`withSubject`). Exiting a `With` block by a jump retains its subject
   until the block is entered again or the procedure exits.
+  Where a later part of a statement runs code that could drop what an earlier part gave, as in
+  `Take list(0), Clear()`, the earlier one is written `heldOperand(list[0])` and lives until the
+  statement ends. A variable that only the procedure itself can change needs none.
   A class with `VB_PredeclaredId` has a lazy default instance per session.
   `Implements IShape` becomes `implements IShape`. A receiver typed as `IShape`
   can use `Area` without exposing that member to late-bound callers on the class.
@@ -287,7 +298,8 @@ helpers so a JavaScript template or equality check cannot discard that byte.
 - The project's name qualifies its modules and classes (`VBAProject.Module1.Total`).
 - Ordinary module variables another module writes get a setter (`let_Total(v)`), since ES module bindings
   are read-only for importers. A writable ByRef argument uses `refTo(() => Total, let_Total)`
-  so aliases see each write immediately.
+  so aliases see each write immediately. `ReDim`, `Mid`, `LSet`, `RSet` and the counter of a loop
+  write such a variable through `refTo(() => Total, let_Total).value`.
 
 ## Statements
 
@@ -320,6 +332,10 @@ normal enumeration behavior, and resizing one inside its loop raises error 10.
 A `For` bound that is a Variant goes through `loopBound`, which gives the number of a String or
 Empty and raises error 94 for Null.
 
+VBA evaluates the right side of an assignment before the indexes of its target, JavaScript the other
+way round. Where that can show, the store is written
+`vbStoreProperty(Make(), (nextValue) => (list[Next()] = nextValue))`.
+
 ## In-memory scripting objects
 
 Translated code uses the runtime's `Scripting.Dictionary` and `VBScript.RegExp` implementations
@@ -335,6 +351,7 @@ The numeric Variant limitations below also apply to dictionary entries.
   finishes with `Resume Next`, a local callback handles each fault and lets a loop continue
   with the next statement of the same iteration.
 - Inline `On Error Resume Next` wraps individual statements, including file operations.
+  A `For Each` whose collection cannot be evaluated is skipped (`Err.resumeItems`).
   A failed `If`, Case test or pre-test loop condition enters its body (`Err.resumeTest`), and a
   failed test after `Loop` ends the loop. A failed `For` header enters the body once. A `With`
   block whose object fails is entered without one (`Err.resumeSubject`), so its members raise error 91. A failed `Select Case` subject continues after the selection.
@@ -539,13 +556,50 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Object lifetimes**. Objects that refer to each other in a cycle are never terminated, because
   VBA counts references and does not collect cycles: break the cycle with `Set x = Nothing`, as in
   VBA. A reference given to JavaScript (a host member, a property of a host object, the result of a
-  function JavaScript called) is out of the count, so its object is not terminated either, as in
-  the compiled program. Neither is one stored in a record's field, or in an array that `ReDim` or
-  `Array` gave to a Variant. A project without a `Class_Terminate` counts nothing, so an object with
-  `WithEvents` variables goes on handling events after its last reference, until the variable is
-  set to another object or to Nothing. Generated code writes `tested(...)` around a condition that
-  can drop an object, which terminates before the body runs. What a failed statement dropped
-  terminates when the next one ends; the head of an `If`, `Select Case` or loop does not count.
+  function JavaScript called, an array or a record with objects in it too) is out of the count, so
+  its object is not terminated either. A project without a `Class_Terminate` counts nothing, so an
+  object with `WithEvents` variables goes on handling events after its last reference, until the
+  variable is set to another object or to Nothing: turning the count on for such projects would add
+  its calls to every procedure. Generated code writes `tested(...)` around a condition that
+  can drop an object, which terminates before the body runs.
+  Terminations of one statement come in the interpreter's order, except that:
+  - an operand held with `heldOperand` goes when the whole statement ends, where the interpreter lets
+    it go with the call it was for, so two objects a statement drops can change places;
+  - when a call fails that is itself an argument of an argument, what the outer calls were to be
+    given goes in the order it was evaluated, not innermost call first;
+  - when a call fails that was given an array for a ByVal parameter and a temporary for a ByRef
+    one, the array's objects go first.
+- **A ByRef parameter that its procedure never writes** is an ordinary JavaScript parameter. An
+  element given to it is read where it is written and does not lock its array: in
+  `Show list(1), Clear()`, where `Clear` erases `list`, `Show` still gets the object, and the
+  interpreter raises error 9. Nor does it see the caller's variable set through another name while
+  the procedure runs.
+- **A field of a record given to a late-bound ByRef parameter** (`x.Load r.Item`, `x` an `Object`)
+  is written back to the record. The interpreter passes the field's value.
+- **`On Error GoTo` in a structured procedure** does not clear an `Err` that a caller's
+  `On Error Resume Next` left set, as the interpreter does.
+- **An error that no procedure handles** still terminates every object the procedures held, and what
+  those held in turn. The interpreter leaves the latter.
+- **Arrays in use.** A `For Each` over an array in a Variant locks the array against `ReDim` and
+  `Erase` (error 10), but the Variant itself can be assigned meanwhile, which the interpreter refuses with
+  the same error: a translated Variant is a plain variable. The loop then goes on over the old array.
+  An element given to a ByRef ParamArray locks its array from the moment it is evaluated, not from
+  the call, so a later argument of the same call cannot erase or resize that array.
+- **`Obj.Prop = value` and `Obj.Prop(i) = value` when `Obj` is Nothing** evaluate `value` first, so
+  an error in `value` hides error 91. The form with an index checks the object first when
+  evaluating `value` can drop it.
+- **Classes are not checked in late-bound code.** `Set x.Item = New Dog`, or `x.Load New Dog`, with
+  `x` an `Object` and a field, property or parameter of the class `Cat`, stores or passes the
+  `Dog`; so does a `Set` through a ByRef `As Object` parameter or into an array that a Variant holds.
+  Compiled code raises error 13, as the interpreter does.
+- **Order of evaluation.** `list(Next()) = item`, where `list` holds Variants and `item` is an object
+  with a default member, reads that member before it runs `Next`. A constant index that is out of
+  range in `rows(9).Total = Sum()` raises error 9 before `Sum` runs.
+- **`x.List(1) = 30` where `List` is a `Public` Variant field that holds an array** stores the element.
+  The interpreter raises error 450.
+- **`Set v = 5` and `ReDim Preserve v(2)`, `v` a Variant that holds no array.** The first raises error 424
+  only in projects with a `Class_Terminate`; the second raises error 13, where the interpreter
+  makes a new array.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
@@ -564,7 +618,8 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   `createUserForm` gives as a Promise: translate with `async: true`.
 - **Errors that reach JavaScript.** Fields are read without a check, so an untrapped use of a member
   of Nothing can leave a translated procedure as JavaScript's `TypeError`. Error handlers in VBA see
-  error 91; JavaScript can ask `trappedError(e)` for the VBA error. An `End` statement leaves as a
+  error 91, and so does JavaScript when the procedure counts references. In any other case a check
+  would be needed around every procedure or member; JavaScript can ask `trappedError(e)` for the VBA error. An `End` statement leaves as a
   `VbaAbort` whose reason is `'end'`.
 - **A negative zero** (`-d` when `d` is 0) prints as `0` where VBA prints `-0`: JavaScript's whole
   numbers have one too, which must not show.

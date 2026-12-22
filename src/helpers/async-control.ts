@@ -13,7 +13,7 @@ import { eachSource } from './async-members';
 import { VbEvent } from './events';
 import { registerCell, replace } from './counted';
 import { captureError } from './errors';
-import { syncObjectsAsync } from './lifetime';
+import { dropLoop, syncObjectsAsync } from './lifetime';
 import { machineState } from './machine-state';
 import { Debug, flushLater, printParts } from './objects';
 import { orderedArgs } from './runtime-object';
@@ -87,6 +87,15 @@ export const ErrAsync = {
 			return null as T;
 		}
 	},
+	/** `Err.resumeItems` with a collection or a handler that waits. */
+	async resumeItems<T>(items: () => T | Promise<T>, recover?: () => unknown): Promise<T | never[]> {
+		try {
+			return await items();
+		} catch (e) {
+			await ErrAsync.capture(e, recover);
+			return [];
+		}
+	},
 };
 
 /** Named arguments whose values wait, evaluated one after the other in parameter order. */
@@ -100,12 +109,19 @@ export async function boundArgsAsync<const T extends readonly string[]>(
 	return out as { [K in keyof T]: Variant };
 }
 
-/** The right side of an assignment, then the receiver and the indices of a store that waits. */
+/** The right side of an assignment, then the indices of a store that waits. */
 export async function vbStorePropertyAsync<T>(
 	value: T,
 	store: (value: T) => unknown,
-): Promise<void> {
-	await store(value);
+): Promise<void>;
+export async function vbStorePropertyAsync<O, T>(
+	object: O,
+	value: T,
+	store: (object: O, value: T) => unknown,
+): Promise<void>;
+export async function vbStorePropertyAsync(...args: unknown[]): Promise<void> {
+	const store = args.pop() as (...given: unknown[]) => unknown;
+	await store(...args);
 }
 
 /** What initializes a new object: `LoadAsync` for a form, else its Class_Initialize. */
@@ -237,6 +253,7 @@ class MachineStateAsync {
 				Symbol.asyncIterator in source ? source[Symbol.asyncIterator]() : source[Symbol.iterator](),
 			);
 		} catch (error) {
+			dropLoop(collection);
 			this.cursors.set(slot, ForEachCursor.broken());
 			throw error;
 		}

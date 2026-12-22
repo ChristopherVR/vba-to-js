@@ -32,6 +32,11 @@ export class Signatures {
 			return {
 				byRef: this.byRef(p),
 				checked: this.program.analysis.checkedParams.has(p),
+				// Only a late-bound call gives a member a variable of another type.
+				back:
+					proc.module.hasMe &&
+					p.type.kind === 'scalar' &&
+					this.program.analysis.byValueParams.has(p),
 				repr: r.kind === 'raw' ? 'raw' : 'value',
 				vt: r.kind === 'array' ? 8192 : r.vt,
 				...(p.paramArray ? {} : { className: checkedClass(p.type) ?? undefined }),

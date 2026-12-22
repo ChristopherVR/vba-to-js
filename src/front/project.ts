@@ -6,7 +6,9 @@ import {
 	SEMANTIC_MESSAGES,
 	bindProgram,
 	type BoundModule,
+	type BoundProcedure,
 	type BoundProgram,
+	type ParamSymbol,
 } from 'vba-interpreter/semantic';
 import { CommentIndex } from './comments';
 import { DiagnosticBag } from './diagnostics';
@@ -31,6 +33,16 @@ export interface ProjectOptions {
 	readonly constants?: Readonly<Record<string, number | string | boolean>>;
 }
 
+/**
+ * The value of a Property Let or Set is the procedure's own, also where the declaration does not
+ * say ByVal: storing in the parameter never reaches a variable of the caller.
+ */
+function takeValue(proc: BoundProcedure): void {
+	if (proc.kind !== 'PropertyLet' && proc.kind !== 'PropertySet') return;
+	const value: { passing: ParamSymbol['passing'] } | undefined = proc.params.at(-1);
+	if (value) value.passing = 'ByVal';
+}
+
 /** A bound project and, per module, its comments and diagnostics. */
 export class VbaProject {
 	readonly bound: BoundProgram;
@@ -51,6 +63,7 @@ export class VbaProject {
 			projectName: 'VBAProject',
 			documentObjects: inputs.filter((m) => m.kind === 'document').map((m) => m.name),
 		});
+		for (const proc of this.bound.procedures()) takeValue(proc);
 		for (const input of inputs) {
 			const bag = new DiagnosticBag(input.name);
 			this.bags.set(input.name.toLowerCase(), bag);

@@ -26,6 +26,7 @@ import { at, ProcedureContext, type ModuleContext } from './context';
 import { alwaysReturns, DirectReturns } from './direct';
 import { ExpressionTranslator } from './expressions';
 import { JumpTranslator } from './jumps';
+import { heldOperands } from './held';
 import { countObjects, holdsObject, objectSlots } from './lifetime';
 import { declareVariable, initialValue, slotType } from './locals';
 import { accessorForm } from './members';
@@ -80,6 +81,7 @@ export class ProcedureTranslator {
 		}
 		if (shape.kind !== 'plain') for (const l of bp.locals) this.proc.hoisted.add(l);
 		this.proc.objectSlots = objectSlots(this.proc);
+		if (this.proc.objectSlots) this.proc.operands = heldOperands(this.x, bp);
 		this.hoistNested(decl.body);
 		this.proc.hoistConstants =
 			bp.consts.length > 0 &&
@@ -120,7 +122,7 @@ export class ProcedureTranslator {
 			}
 		}
 		out.push(...places);
-		if (rest && this.ctx.facts.writtenRests.has(rest)) {
+		if (rest && this.ctx.facts.arrayRests.has(rest)) {
 			const target = id(this.proc.localName(rest));
 			out.push(exprStmt(assign(target, call(this.x.helper('paramArray'), [target]))));
 		}

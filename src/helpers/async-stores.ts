@@ -11,7 +11,7 @@ import {
 import { arrayStore } from './array-store';
 import {
 	asVariantAsync,
-	awaitedArguments,
+	awaitedCall,
 	dispatched,
 	hasMethod,
 	isTarget,
@@ -27,6 +27,7 @@ import { hostArgument } from './late-args';
 import { dispatchName, find, findOwn, read } from './lookup';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
+import { isScalar } from './statements';
 import { storedAs, vbLetDefault, vbSetMember, vbStoreIndex } from './stores';
 import { toValue, type Variant } from './values';
 
@@ -35,7 +36,7 @@ async function callSetter(target: object, name: string, args: Variant[]): Promis
 	const key = find(target, [name], 'set') ?? noMember(name);
 	const method = read(target, key);
 	if (typeof method !== 'function') throw new VbaRuntimeError(450);
-	await Reflect.apply(method, target, await awaitedArguments(target, key, args, true));
+	await awaitedCall(target, key, method, args, true);
 }
 
 /** `obj.Name = value` by name, with VBA's error for a member that cannot be assigned. */
@@ -138,6 +139,7 @@ export async function vbStoreIndexAsync(
 		return await (vbStoreIndex(target, name, how, ...args) as void | Promise<void>);
 	}
 	if (access === 'basic') access = 'let';
+	if (access === 'set' && toValue(args.at(-1)).vt !== VT.Object) throw new VbaRuntimeError(424);
 	const setter = name
 		? dispatched(target, access, name)
 		: dispatchName(target, access === 'let' ? DEFAULT_LET : DEFAULT_SET);
@@ -160,6 +162,8 @@ export async function vbStoreIndexAsync(
 	}
 	if (!name) return vbStoreIndex(target, name, access, ...args);
 	const held: Variant = await vbMemberAsync(target, name);
+	if (held === null) throw new VbaRuntimeError(91);
+	if (!arrayStore(held) && isScalar(held)) throw new VbaRuntimeError(450);
 	return vbStoreIndexAsync(
 		held,
 		'',

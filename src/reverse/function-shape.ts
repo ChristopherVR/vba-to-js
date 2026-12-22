@@ -52,27 +52,45 @@ export function boundArguments(
 }
 
 /** The right side of a generated indexed property store is evaluated outside its setter. */
-export function propertyStore(e: B.CallExpression): B.CallExpression | null {
-	const [value, store] = e.arguments;
+export function propertyStore(
+	e: B.CallExpression,
+): B.CallExpression | B.AssignmentExpression | null {
+	const [store, value, object] = [...e.arguments].reverse();
 	if (
 		!value ||
 		value.type === 'SpreadElement' ||
 		value.type === 'ArgumentPlaceholder' ||
-		e.arguments.length !== 2 ||
 		store?.type !== 'ArrowFunctionExpression' ||
 		store.async ||
-		store.params.length !== 1 ||
-		store.params[0]?.type !== 'Identifier' ||
-		store.body.type !== 'CallExpression'
+		store.params.length !== e.arguments.length - 1 ||
+		!store.params.every((p) => p.type === 'Identifier')
 	)
 		return null;
+	if (store.body.type === 'AssignmentExpression') {
+		// `rows[Next()].Total = nextValue`: the place of an array element or of a field of one.
+		const { left, right, operator } = store.body;
+		const { name } = store.params[0] as B.Identifier;
+		const plain = operator === '=' && right.type === 'Identifier' && right.name === name;
+		return plain && !object && !mentions([left], new Set([name]))
+			? { ...store.body, right: value }
+			: null;
+	}
+	if (store.body.type !== 'CallExpression') return null;
 	const setter = store.body;
 	const last = setter.arguments.at(-1);
 	const indices = setter.arguments.slice(0, -1);
 	if (
 		last?.type !== 'Identifier' ||
-		last.name !== store.params[0].name ||
-		!indices.length ||
+		last.name !== (store.params.at(-1) as B.Identifier).name ||
+		!indices.length
+	)
+		return null;
+	// `let_Total(i, nextValue)`: the property of a standard module.
+	if (setter.callee.type === 'Identifier')
+		return object || mentions(indices, new Set([last.name]))
+			? null
+			: { ...setter, arguments: [...indices, value] };
+	if (
 		setter.callee.type !== 'MemberExpression' ||
 		setter.callee.computed ||
 		setter.callee.property.type !== 'Identifier' ||
@@ -80,7 +98,15 @@ export function propertyStore(e: B.CallExpression): B.CallExpression | null {
 		mentions([setter.callee.object, ...indices], new Set([last.name]))
 	)
 		return null;
-	return { ...setter, arguments: [...indices, value] };
+	if (!object) return { ...setter, arguments: [...indices, value] };
+	const [on] = store.params as B.Identifier[];
+	const { callee } = setter;
+	if (callee.object.type !== 'Identifier' || callee.object.name !== on?.name) return null;
+	return {
+		...setter,
+		callee: { ...callee, object: object as B.Expression },
+		arguments: [...indices, value],
+	};
 }
 
 /** A generated variantCall invokes its argument immediately within the caller's scope. */

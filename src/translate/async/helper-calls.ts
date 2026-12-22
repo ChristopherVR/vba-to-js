@@ -200,7 +200,7 @@ export class HelperCalls {
 				return this.pass.wait({ ...out, callee: on(asyncName(owner)), args });
 			}
 			case 'Err':
-				if (['resumeTest', 'resumeSubject', 'capture'].includes(name))
+				if (['resumeTest', 'resumeSubject', 'resumeItems', 'capture'].includes(name))
 					return this.recovering(e, on);
 				break;
 			case 'Debug': {

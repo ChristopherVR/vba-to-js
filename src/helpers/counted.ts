@@ -4,6 +4,7 @@
 // terminates, in the order the class declares them, as the compiled program does.
 import { release, retain } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
+import { clearRecord } from './record-fields';
 import { unhookEvents } from './events';
 import { activity, due, Instance, owners } from './references';
 import type { Ref } from './types';
@@ -28,17 +29,21 @@ export function peek(value: unknown): unknown {
 /** Whether `value` is a cell that counts for itself. */
 export const isCell = (value: unknown): boolean => isReference(value) && cells.has(value);
 
-/** Keeps a reference. An array counts its elements itself. */
+/** Keeps an object, or an array or a record with the objects in it. */
 export function hold(value: unknown): void {
-	if (isReference(value) && !arrayStore(value)) retain(toValue(value));
+	if (isReference(value)) retain(toValue(value));
 }
 
-/** Gives a reference up. An array variable that goes away drops its elements. */
+/** Gives it up: an array or a record that nothing holds any more gives up what is in it. */
 export function drop(value: unknown): void {
-	if (!isReference(value)) return;
+	if (isReference(value)) release(toValue(value));
+}
+
+/** Empties an array or a record, which its variable goes on holding. */
+function emptied(value: unknown): boolean {
 	const store = arrayStore(value);
-	if (!store) release(toValue(value));
-	else store.releaseAll();
+	store?.reset();
+	return store !== undefined || (isReference(value) && clearRecord(value));
 }
 
 /** A store over `old`: the same value again changes nothing. */
@@ -82,6 +87,8 @@ export function ownObjects(target: object, ...fields: string[]): void {
 	owners.set(target, instance);
 	for (const name of fields) {
 		let current: unknown = Reflect.get(target, name);
+		// Only a Variant starts as Empty.
+		const variant = current === undefined;
 		if (isCell(current)) {
 			const cell = current;
 			drops.push(() => drop(peek(cell)));
@@ -99,7 +106,10 @@ export function ownObjects(target: object, ...fields: string[]): void {
 		drops.push(() => {
 			const old = current;
 			unhookEvents(target, name);
-			if (!arrayStore(old) && isReference(old)) current = null;
+			// A Class_Terminate that kept the instance can go on storing in its arrays and records.
+			if (!variant && emptied(old)) return;
+			if (variant) current = undefined;
+			else if (isReference(old)) current = null;
 			drop(old);
 		});
 	}

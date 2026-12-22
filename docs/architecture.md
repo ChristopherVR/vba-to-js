@@ -122,11 +122,13 @@ which procedures need a state machine, which classes are interfaces, which stora
 address taken (`AddressFacts`), which String places keep the null string (`NullText`), how many
 dimensions arrays have (`ArrayRanks`), and which parameters of events are references
 (`event-facts.ts`). Assignments are in `assign.ts` (a variable, a member), `indexed-stores.ts` (with
-indices) and `storage.ts` (`ReDim`, `Mid`, `LSet`); arguments in `arguments.ts`, with the storage a
+indices), `value-first.ts` (the right side before the indices, where it shows) and `storage.ts` (`ReDim`, `Mid`, `LSet`); arguments in `arguments.ts`, with the storage a
 ByRef one names in `references.ts`; comparisons in `comparisons.ts`; loops in `loops.ts`; what a class
 tells the helpers about its members in `class-metadata.ts`. The helpers have late-bound reads in
 `statements.ts`, stores in `stores.ts` and their awaited forms in `async-members.ts` and
-`async-stores.ts`, and count objects in `lifetime.ts` over `object-frame.ts`. A form
+`async-stores.ts`, and count objects in `lifetime.ts` over `object-frame.ts`, those in records in
+`record-fields.ts`; `translate/held.ts` says which operands a statement has to hold, and
+`helpers/byref.ts` has what a call lends its ByRef parameters. A form
 module is a class on `VbForm` (`helpers/forms.ts`), whose undeclared members come from the object
 `createUserForm` gives; `helpers/user-forms.ts` is `UserForms`. `object-checks.ts` and
 `typed-ref.ts` hold ByRef arguments to the declared types, and `translate/nullable.ts` says which
@@ -346,17 +348,18 @@ object), or `UserForms` or a host's form objects need to know when a form goes, 
 object (or call one that does); every other procedure compiles exactly as without it. A debug build includes them
 all, since a watch can drop an object anywhere.
 
-- Stores into a variable that can hold an object (Object, a class, a Variant) are counted:
-  `x = $.sw(next, x)` retains the new value and releases the old one. Arrays that can hold objects
-  count their elements; a UDT field, a host member argument, a value returned to the host and a
-  default instance escape (they are never terminated).
+- Stores into a variable that can hold an object (Object, a class, a Variant, a record with such a
+  field) are counted: `x = $.sw(next, x)` retains the new value and releases the old one. Arrays
+  and records count what they hold while something holds them (the runtime's `Holder`), so the
+  objects of an array or a record go with its last variable, and a copy keeps them. A host member
+  argument, a value returned to the host and a default instance escape (they are never terminated).
 - `LifetimeInstrumenter` (`lower/lifetime.ts`) holds a procedure's ByVal object parameters and
   `Me` on entry, releases its locals in reverse order of declaration, then its result, parameters,
   With subjects and `Me` on every exit, and on an error exit collects at its own depth before
   rethrowing, so its objects terminate before a caller's handler runs.
 - Every statement of such a procedure, a GoTo included, ends with `if ($q.size > 0) $.gc($d, $m)`: it terminates
   what its frame queued since entry through the runtime's `collectTerminations`, the loop the
-  interpreter uses: an error in Class_Terminate is dropped and Err restored.
+  interpreter uses: an error in Class_Terminate is dropped, and Err and the call depth are restored.
   A Class_Terminate that may wait on a host makes the procedures that collect async.
 - The tests of If, Case, Do and While, and the headers of Select Case, With and For, end like a
   statement (`$.hdr`): what they borrowed is given back and what they dropped terminates before
@@ -364,11 +367,22 @@ all, since a watch can drop an object anywhere.
   until it ends or is left.
 - A With subject is held from `With` to `End With`; leaving the block by Exit or GoTo keeps it
   until the procedure leaves, and entering it again replaces it.
-- Borrows (`Pins`): an array element passed ByRef locks its array (ReDim raises 10) and a
-  temporary passed ByRef for a parameter that can hold an object sits in a counted cell
-  (`HeldCell`), until the calling statement or test ends or a handler traps. An object passed that
-  way stays alive as long as its cell, even if the callee replaces it.
+- Borrows (`Pins`): an array element passed ByRef locks its array (ReDim raises 10) while the
+  procedure runs, not while later arguments are evaluated (`$.ul`, `$.lk`) or once the call is
+  over (`$.fr`, only in a statement with another call), and a temporary passed ByRef for a
+  parameter that can hold an object sits in a counted cell (`HeldCell`), until the calling
+  statement or test ends or a handler traps. An object passed that way stays alive as long as its
+  cell, even if the callee replaces it.
   These apply with or without lifetimes.
+- Operands (`HeldLowerer`, `lower/held.ts`): an argument, a call's object or the array of an index
+  that is already evaluated is held while a later part of the statement can run code, which could
+  drop its last reference. Nothing is emitted when no later part can.
+- A trapped error collects before the handler or the next statement runs.
+
+A Variant, or an element of an array in one, given to a ByRef parameter of another type is
+converted for the call and takes the parameter's value when the call returns (`ConvertedRef`, `writeBack` in
+`rt/held-cell.ts`): `$.back(call, refs)` in an early call, `Adapter.lateBound` in a late one. This
+is so with or without lifetimes.
 
 Cost (`bun bench/run.ts`, best of 5, Node 24): code that never touches objects is unchanged
 (fib(24) 1.3 ms either way); Variant-heavy code pays about 10 to 25% (bubble sort of 1500

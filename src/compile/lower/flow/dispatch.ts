@@ -60,6 +60,8 @@ export class ControlFlowLowerer {
 	constructor(
 		private readonly instrs: readonly Instr[],
 		private readonly cursors: readonly HeldCursor[] = [],
+		/** Terminates what a trapped error dropped, before the program continues. */
+		private readonly collect: readonly JsStmt[] = [],
 	) {
 		instrs.forEach((ins, i) => {
 			if (ins.k === 'label') {
@@ -245,10 +247,12 @@ export class ControlFlowLowerer {
 			// Erl reports the line of this error, whatever lines the handler passes later.
 			exprStmt(assign(ERL_AT_ERROR, ERL)),
 			ifStmt(bin('===', action, lit('next')), [
+				...this.collect,
 				exprStmt(assign(PC, bin('+', AT, lit(1)))),
 				continueStmt(DISPATCH),
 			]),
 			ifStmt(bin('===', action, lit('handler')), [
+				...this.collect,
 				exprStmt(assign(FAILED, AT)),
 				...this.handlerJump(),
 			]),

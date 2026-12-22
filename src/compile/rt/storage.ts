@@ -7,7 +7,6 @@ import {
 	assignRecord,
 	copyValue,
 	defineUdt,
-	escape,
 	tempRef,
 	VbaArray,
 	VbaRuntimeError,
@@ -26,6 +25,7 @@ import {
 import type { Conversions } from './convert';
 import { ElementRef, FieldRef } from './addresses';
 import { VariableRef, type LateArg } from './adapt';
+import { ofClass } from './class-values';
 import { paramArray, whole } from './param-array';
 import { isP } from './promise';
 
@@ -38,6 +38,19 @@ function boundsOf(flat: readonly number[]): Bound[] {
 	return out;
 }
 
+/** An element type whose values can hold an object. */
+const holdsObjects = (elemVt: number): boolean => elemVt === 9 || elemVt === 12 || elemVt === 36;
+
+/** How an array makes a record, the width of its strings, or the class of its objects. */
+type ElementInit = (() => Value) | number | string;
+
+/** The array of a record's field belongs to the record, not to a variable. */
+const unowned = (make: () => VbaArray) => (): VbaArray => {
+	const a = make();
+	a.releaseAll();
+	return a;
+};
+
 export class Storage {
 	constructor(
 		private readonly conv: Conversions,
@@ -48,7 +61,8 @@ export class Storage {
 	) {}
 
 	/** A reference over a getter and setter (a variable passed ByRef). */
-	readonly ref = (get: () => Value, set: (v: Value) => void): Ref => new VariableRef(get, set);
+	readonly ref = (get: () => Value, set: (v: Value) => void, variant?: boolean): Ref =>
+		new VariableRef(get, set, variant);
 	/** A temporary reference for an expression passed ByRef. */
 	readonly tmp = (v: Value): Ref => tempRef(v);
 	readonly elemRef = (a: VbaArray, indices: readonly number[]): Ref => new ElementRef(a, indices);
@@ -64,21 +78,31 @@ export class Storage {
 	readonly ixD = (x: number): number => this.conv.dToLng(x);
 
 	/**
-	 * A new array: flat lo/hi pairs (null for a dynamic array), with an optional
-	 * UDT element factory or a fixed string width.
+	 * A new array for a variable, which owns it (`ArrayOptions.counting`): flat lo/hi pairs (null for a dynamic array).
 	 */
 	readonly arr = (
 		elemVt: number,
 		bounds: readonly number[] | null,
 		fixed: boolean,
-		init?: (() => Value) | number,
-	): VbaArray =>
-		new VbaArray(elemVt, bounds ? boundsOf(bounds) : [], {
+		init?: ElementInit,
+	): VbaArray => this.array(elemVt, bounds, fixed, init, this.counting && holdsObjects(elemVt));
+
+	private array(
+		elemVt: number,
+		bounds: readonly number[] | null,
+		fixed: boolean,
+		init: ElementInit | undefined,
+		counting: boolean,
+	): VbaArray {
+		return new VbaArray(elemVt, bounds ? boundsOf(bounds) : [], {
 			fixed,
 			env: this.env,
-			counting: this.counting && (elemVt === 9 || elemVt === 12),
-			...(typeof init === 'number' ? { fixedStringLength: init } : init ? { init } : {}),
+			counting,
+			...(typeof init === 'number' ? { fixedStringLength: init } : {}),
+			...(typeof init === 'string' ? { cast: ofClass(init) } : {}),
+			...(typeof init === 'function' ? { init } : {}),
 		});
+	}
 
 	/**
 	 * An element of a `Dim a(n) As New C` array: read while Nothing, it gets a new object first
@@ -92,7 +116,6 @@ export class Storage {
 		const v = a.get(indices);
 		if (v.vt !== 9 || v.v !== null) return v;
 		const store = (o: Value): Value => {
-			if (!a.counting) escape(o);
 			a.set(indices, o);
 			return o;
 		};
@@ -131,7 +154,7 @@ export class Storage {
 		bounds: readonly number[],
 		preserve: boolean,
 		typed: boolean | 'basic' = false,
-		init?: (() => Value) | number,
+		init?: ElementInit,
 	): Value => {
 		if (v.vt === 8192) {
 			// A For Each walks it.
@@ -140,20 +163,24 @@ export class Storage {
 			if (preserve && typed === true && v.v.rank > 0 && v.v.elemVt !== elemVt)
 				throw new VbaRuntimeError(13);
 		}
-		if (v.vt === 8192 && (preserve || (!v.v.fixed && !typed))) {
+		if (v.vt === 8192 && preserve) {
 			// In a Variant, ReDim Preserve may also change the last lower bound.
 			v.v.redim(boundsOf(bounds), preserve, true);
 			return v;
 		}
 		// Without an As clause the array in a Variant keeps its element type.
-		return vArr(this.arr(v.vt === 8192 && !typed ? v.v.elemVt : elemVt, bounds, false, init));
+		return vArr(
+			this.array(v.vt === 8192 && !typed ? v.v.elemVt : elemVt, bounds, false, init, false),
+		);
 	};
 
 	/** Whole-array assignment to an array variable (`a = b`); the old array's objects go. */
 	readonly assignArr = (elemVt: number, v: Value, old?: VbaArray): VbaArray => {
 		if (old?.fixed) throw new VbaRuntimeError(13, "Can't assign to array");
 		const next = assignArray(elemVt, v, this.env, old?.fixedStringLength);
-		old?.releaseAll();
+		if (!this.counting) return next;
+		next.retain();
+		old?.release();
 		return next;
 	};
 
@@ -169,23 +196,31 @@ export class Storage {
 	}
 
 	/**
-	 * Declares a user-defined type from flat field entries: name, VT, fixed length (or null), the
+	 * Declares a user-defined type from flat field entries: name, VT, fixed length or the class of
+	 * an object (or null), the
 	 * nested type (or null), the factory of an array field, or of the object of one
-	 * declared As New (or null), then the next field.
+	 * declared As New (or null), then the next field. When objects are counted, `elements` has
+	 * the element VT of each field that is an array.
 	 */
-	readonly udt = (name: string, flat: readonly unknown[]): UdtType => {
+	readonly udt = (
+		name: string,
+		flat: readonly unknown[],
+		elements: readonly (number | null)[] = [],
+	): UdtType => {
 		const fields: UdtField[] = [];
 		for (let i = 0; i + 4 < flat.length; i += 5) {
-			const fixedLength = flat[i + 2] as number | null;
+			const detail = flat[i + 2] as number | string | null;
 			const type = flat[i + 3] as UdtType | null;
 			const make = flat[i + 4] as (() => unknown) | null;
 			fields.push({
 				name: String(flat[i]),
 				vt: flat[i + 1] as number,
-				...(fixedLength !== null ? { fixedLength } : {}),
+				...(typeof detail === 'number' ? { fixedLength: detail } : {}),
+				...(typeof detail === 'string' ? { cast: ofClass(detail) } : {}),
 				...(type ? { type } : {}),
 				...(make && flat[i + 1] === 9 ? { create: make as () => Value } : {}),
-				...(make && flat[i + 1] === 8192 ? { array: make as () => VbaArray } : {}),
+				...(make && flat[i + 1] === 8192 ? { array: unowned(make as () => VbaArray) } : {}),
+				...(elements[i / 5] != null ? { elementVt: elements[i / 5] as number } : {}),
 			});
 		}
 		return defineUdt(name, fields, this.env);

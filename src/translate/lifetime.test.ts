@@ -15,11 +15,12 @@ Private Sub Class_Terminate()
 End Sub
 `;
 
-async function run(source: string, klass = trace) {
+async function run(source: string, klass = trace, owner?: string) {
 	const result = await translateAndRun(
 		[
 			{ name: 'M', kind: 'standard', source },
 			{ name: 'Trace', kind: 'class', source: klass },
+			...(owner === undefined ? [] : [{ name: 'Owner', kind: 'class' as const, source: owner }]),
 		],
 		'M',
 		'Main',
@@ -312,5 +313,185 @@ End Sub`,
 		);
 		expect(error).toBeNull();
 		expect(printed).toEqual(['new', 'made', 'release made']);
+	});
+
+	const owners = `Public Type Owner
+    O As Trace
+    Items As Variant
+End Type
+Function Make(ByVal tag As String) As Trace
+    Set Make = New Trace
+    Make.Tag = tag
+End Function
+`;
+
+	it('terminates nothing that arrays and records hold when a program ends', async () => {
+		const result = await translateAndRun(
+			[
+				{
+					name: 'M',
+					kind: 'standard',
+					source: `Dim kept As Variant
+${owners}Sub Main()
+    Dim r As Owner
+    Set r.O = Make("field")
+    r.Items = Array(Make("item"), Array(Make("nested")))
+    kept = Array(Make("kept"))
+    End
+End Sub
+`,
+				},
+				{ name: 'Trace', kind: 'class', source: trace },
+			],
+			'M',
+			'Main',
+		);
+		expect(result.printed).toEqual(['new', 'new', 'new', 'new']);
+	});
+
+	it('writes a counted record and a held operand only where they are needed', async () => {
+		const { printed, reversed } = await run(`Dim list(1) As Trace
+${owners}Function Clear() As Long
+    Erase list
+End Function
+Sub Take(ByVal t As Trace, ByVal n As Long)
+    Debug.Print t.Tag
+End Sub
+Sub Main()
+    Dim t As Trace, r As Owner
+    Set t = Make("local")
+    Take t, Clear()
+    Set list(0) = Make("element")
+    Take list(0), 1
+    Take list(0), Clear()
+    Set r.O = t
+End Sub
+`);
+		expect(printed).toEqual([
+			'new',
+			'local',
+			'new',
+			'element',
+			'element',
+			'release element',
+			'release local',
+		]);
+		const code = translateModules([
+			{ name: 'M', kind: 'standard', source: reversed[0]!.code },
+			{ name: 'Trace', kind: 'class', source: trace },
+		]).modules[0]!.code;
+		expect(code).toContain('countedRecord(');
+		expect(code).toMatch(/Take\(t, Clear\(\)\)/);
+		expect(code).toMatch(/Take\(heldObject\(list\[0\]!\), 1\)/);
+		expect(code).toMatch(/Take\(heldOperand\(list\[0\]!?\), Clear\(\)\)/);
+		expect(await runVba(reversed, 'Main')).toEqual({ lines: printed, error: null });
+	});
+
+	it('leaves the array a function gives to JavaScript out of the count', async () => {
+		const result = await translateAndRun(
+			[
+				{
+					name: 'M',
+					kind: 'standard',
+					source: `${owners}Function Main() As Variant
+    Main = Array(Make("given"), 1)
+End Function
+`,
+				},
+				{ name: 'Trace', kind: 'class', source: trace },
+			],
+			'M',
+			'Main',
+		);
+		expect(result.printed).toEqual(['new']);
+	});
+
+	it('terminates what deeply nested arrays hold without running out of stack', async () => {
+		const { printed } = await run(`${owners}Sub Main()
+    Dim v As Variant, i As Long, held(0) As Variant
+    v = Array(Make("deep"))
+    For i = 1 To 200
+        held(0) = v
+        v = held
+        held(0) = Empty
+    Next
+    Debug.Print "built"
+    v = Empty
+    Debug.Print "done"
+End Sub
+`);
+		expect(printed).toEqual(['new', 'built', 'release deep', 'done']);
+	});
+
+	it('terminates a chain of owners longer than the stack', async () => {
+		const { printed } = await run(
+			`Public Ended As Long
+Sub Main()
+    Dim last As Owner, item As Owner, i As Long
+    For i = 1 To 20000
+        Set item = New Owner
+        item.Held = Array(last)
+        Set last = item
+    Next
+    Set item = Nothing
+    Debug.Print "built"
+    Set last = Nothing
+    Debug.Print Ended
+End Sub
+`,
+			trace,
+			`Public Held As Variant
+Private Sub Class_Terminate()
+    Ended = Ended + 1
+End Sub
+`,
+		);
+		expect(printed).toEqual(['built', ' 20000 ']);
+	});
+
+	it('ends a recursion that holds objects with error 28', async () => {
+		const { printed } = await run(`Sub Deeper(ByVal item As Trace)
+    Deeper item
+End Sub
+Sub Main()
+    On Error Resume Next
+    Dim t As New Trace
+    t.Tag = "once"
+    Deeper t
+    Debug.Print Err.Number
+End Sub
+`);
+		expect(printed).toEqual(['new', ' 28 ', 'release once']);
+	});
+
+	it('names the ByRef parameters of a procedure that fails', async () => {
+		const code = translateModules([
+			{
+				name: 'M',
+				kind: 'standard',
+				source: `Sub Give(item As Trace, ByVal other As Trace, count As Long, ParamArray rest())
+    Debug.Print item.Tag; count
+End Sub
+`,
+			},
+			{ name: 'Trace', kind: 'class', source: trace },
+		]).modules[0]!.code;
+		expect(code).toContain('throw failObjects(e, item, ...rest);');
+	});
+
+	it('checks the object of a store before its arguments and value run', async () => {
+		const { printed } = await run(`${owners}Sub Main()
+    On Error Resume Next
+    Dim v As Variant, t As Trace
+    v = Array(Empty, Nothing)
+    v(1).Tag(Make("index").Tag) = Make("value").Tag
+    Debug.Print Err.Number
+    Err.Clear
+    Set t = Make("kept")
+    Set t = v
+    Debug.Print Err.Number; t.Tag
+End Sub
+`);
+		expect(printed).toEqual([' 91 ', 'new', ' 424 kept', 'release kept']);
 	});
 });

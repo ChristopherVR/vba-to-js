@@ -11,6 +11,7 @@ import {
 	toVbaError,
 	VT,
 	VbaAbort,
+	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
 import { drop, hold, isCell, peek } from './counted';
@@ -21,7 +22,7 @@ import { runtimeObject } from './runtime-object';
 import { session } from './session';
 import { runLater, runNow, type Steps } from './steps';
 import { trappedError } from './trapped';
-import type { Ref } from './types';
+import type { Located, Ref } from './types';
 import { fromValue, toValue } from './values';
 
 const modules: Variables[] = [];
@@ -52,11 +53,27 @@ export function beginObjects(
 	me: object | null = null,
 	cells: readonly (Ref<any> | undefined)[] = [],
 ): void {
-	if (frames.length >= session().limits.maxCallDepth)
-		throw new VbaAbort('limit', 'Object call depth exceeded');
+	if (frames.length >= session().limits.maxCallDepth) throw new VbaRuntimeError(28);
 	activity.depth++;
 	if (!frames.length) given = cells.filter((c) => c !== undefined && !isCell(c)) as Ref<unknown>[];
-	frames.push(new ObjectFrame(slots, me));
+	const frame = new ObjectFrame(slots, me);
+	frames.at(-1)?.handOver(frame);
+	frames.push(frame);
+}
+
+/** `place`, a parameter or the result of the procedure in progress, for another one to write. */
+export function slotRef<T>(place: Ref<T>): Ref<T> {
+	const variables = frames.at(-1)?.variables;
+	return {
+		...(place as Located<T>),
+		get value() {
+			return place.value;
+		},
+		set value(next: T) {
+			place.value = next;
+			variables?.update();
+		},
+	};
 }
 
 /** The module's variables (and its procedures' Static ones) that can hold objects. */
@@ -95,8 +112,9 @@ function endStatement(locals: unknown[] = []): undefined | Promise<void> {
 	if (!frame) return undefined;
 	// Code translated before `beginObjects` took the variables passes them each time.
 	if (locals.length) frame.variables.slots = () => locals;
-	look();
+	// What a call was lent goes when it returns, before the statement stores what it gave.
 	frame.giveBack();
+	look();
 	return due.size ? collect(activity.depth, frame.since) : undefined;
 }
 
@@ -131,9 +149,13 @@ export function heldObject<T>(value: T): T {
 	return value;
 }
 
-/** An error trapped by the procedure ends the statement that raised it. */
-export function trapObjects(): void {
-	frames.at(-1)?.giveBack();
+/**
+ * `Take(heldOperand(list), Next())`: what a statement has evaluated lives until it ends, whatever
+ * the rest of it drops.
+ */
+export function heldOperand<T>(value: T): T {
+	frames.at(-1)?.keep(value);
+	return value;
 }
 
 /**
@@ -151,22 +173,27 @@ export function withSubject(slot: number, subject?: unknown): unknown {
 	return subject;
 }
 
-/** An error leaving a procedure: its objects terminate before a caller's handler runs. */
-export function failObjects(thrown: unknown): unknown {
+/** A For Each that cannot start holds nothing of what it was to walk (`withSubject`). */
+export const dropLoop = (subject: unknown): void => frames.at(-1)?.dropLoop(subject);
+
+/**
+ * An error leaving a procedure: its objects terminate before a caller's handler runs, and so do
+ * the temporaries it was given for its ByRef parameters, `refs`.
+ */
+export function failObjects(thrown: unknown, ...refs: readonly unknown[]): unknown {
 	const error = trappedError(thrown);
 	const frame = frames.at(-1);
 	if (frame) {
 		frame.failed = true;
 		frame.failure = error;
+		frame.refs = refs;
 	}
 	return error;
 }
 
 /** What JavaScript receives from the outermost procedure never terminates. */
 function escapeResult(result: unknown): void {
-	const store = arrayStore(result);
-	if (store) for (const v of store.values()) escape(v);
-	else if (toValue(result).vt === VT.Object) escapeReference(result);
+	if (typeof result === 'object' && result !== null) escapeReference(result);
 }
 
 /** Leaving a procedure, for both kinds of translation. */
@@ -178,9 +205,9 @@ function* leaving(result: unknown): Steps<void> {
 		escapeGiven();
 		for (const module of modules) module.update();
 		if (outermost) escapeResult(result);
-		// What the failed procedure was given goes with it, before a caller's handler runs.
-		if (frame.failed && !aborted) frames.at(-2)?.giveBack();
 		frame.leave();
+		// What the failed procedure was given goes with it, before a caller's handler runs.
+		if (frame.failed && !aborted) frames.at(-2)?.takeBack(frame.given, frame.refs);
 		if (aborted) return;
 		if (frame.failed) {
 			// What the terminated objects held in turn goes with the caller's statement.

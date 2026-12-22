@@ -12,6 +12,7 @@ import type {
 } from 'vba-interpreter/semantic';
 import { array, arrow, bin, constStmt, exprStmt, lit, rt, rtCall } from '../ir/build';
 import type { JsExpr, JsId, JsProgram, JsStmt } from '../ir/nodes';
+import { checkedClass } from './checked-class';
 import { ProcContext, ProgramContext, type LineEntry, type LowerOptions } from './context';
 import { locate, LowerError, spanOfConst } from './errors';
 import type { DebugTable } from '../abi/debug-table';
@@ -150,6 +151,7 @@ export class Compiler {
 		const L = new Lowering(new ProcContext(program, m, null));
 		const init = new InitialValues(L);
 		const flat: JsExpr[] = [];
+		const elements: JsExpr[] = [];
 		for (const f of u.fields) {
 			const element = f.type.kind === 'array' ? f.type.element : f.type;
 			const isArray = f.bounds !== null || f.type.kind === 'array';
@@ -158,14 +160,23 @@ export class Compiler {
 			const fixed =
 				element.kind === 'scalar' && element.fixedLength
 					? L.raw(element.fixedLength, 3)
-					: lit(null);
+					: lit(isArray ? null : checkedClass(element));
 			let factory: JsExpr = lit(null);
 			if (isArray) factory = arrow([], init.array(element, f.bounds));
 			else if (f.isNew && element.kind === 'object')
 				factory = arrow([], rtCall('sy', createObject(program, element)));
+			elements.push(lit(isArray ? storageVtOf(element) : null));
 			flat.push(lit(f.name), lit(isArray ? 8192 : storageVtOf(element)), fixed, nested, factory);
 		}
-		return constStmt(program.udts.get(u) as JsId, rtCall('udt', lit(u.name), array(flat)));
+		return constStmt(
+			program.udts.get(u) as JsId,
+			rtCall(
+				'udt',
+				lit(u.name),
+				array(flat),
+				...(program.lifetimes && u.fields.length > 0 ? [array(elements)] : []),
+			),
+		);
 	}
 }
 

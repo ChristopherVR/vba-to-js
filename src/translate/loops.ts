@@ -5,7 +5,6 @@ import type {
 	Expression,
 	ForEachStatement,
 	ForStatement,
-	Statement,
 	WhileStatement,
 } from 'vba-interpreter/lang';
 import { mayBeNull } from './nullable';
@@ -38,6 +37,7 @@ export class LoopTranslator {
 	forLoop(s: ForStatement): Stmt[] {
 		const pre: Stmt[] = [];
 		const counter = this.x.expr(s.counter);
+		const target = this.x.calls.args.refs.target(s.counter);
 		const counterType = this.x.typeOf(s.counter);
 		let start = this.x.coerced(s.start, counterType);
 		// A Variant counter takes an object's value, as every typed one does.
@@ -45,7 +45,7 @@ export class LoopTranslator {
 			start = call(this.x.helper('asVariant'), [start]);
 		if (counterType.kind === 'variant' && this.unchecked(s.start))
 			start = call(this.x.helper('loopBound'), [start, str('start')]);
-		const end = this.once(s.end, s.body, 'End', pre);
+		const end = this.once(s.end, s, 'End', pre);
 		const stepValue0 = s.step ? literalNumber(s.step) : 1;
 		// VBA evaluates start, end and step in that order: hoisting end or step hoists start too.
 		if ((pre.length > 0 || stepValue0 === undefined) && !isStable(s.start, s.body, this.body)) {
@@ -89,22 +89,15 @@ export class LoopTranslator {
 			test = compare(up);
 			update =
 				Math.abs(stepValue) === 1
-					? { kind: 'postfix', op: up ? '++' : '--', operand: counter }
+					? { kind: 'postfix', op: up ? '++' : '--', operand: target }
 					: {
 							kind: 'assign',
 							op: up ? '+=' : '-=',
-							target: counter,
+							target,
 							value: lit(String(Math.abs(stepValue))),
 						};
 		} else {
-			const step = this.once(
-				s.step as Expression,
-				s.body,
-				'Step',
-				pre,
-				true,
-				checked === 'Variant',
-			);
+			const step = this.once(s.step as Expression, s, 'Step', pre, true, checked === 'Variant');
 			delta = step;
 			test = {
 				kind: 'cond',
@@ -112,7 +105,7 @@ export class LoopTranslator {
 				then: compare(true),
 				else: compare(false),
 			};
-			update = { kind: 'assign', op: '+=', target: counter, value: step };
+			update = { kind: 'assign', op: '+=', target, value: step };
 		}
 		if (checked) {
 			// Falling past the final bound still stores the incremented value. The
@@ -122,7 +115,7 @@ export class LoopTranslator {
 			update = {
 				kind: 'assign',
 				op: '=',
-				target: counter,
+				target,
 				value: call(this.x.helper('nextCounter'), [
 					counter,
 					str(checked),
@@ -134,7 +127,7 @@ export class LoopTranslator {
 		else if (dropsObjects(this.x, s.start, s.end, s.step)) pre.push(...this.body.endObjects());
 		const loop = this.loop('For', () => ({
 			kind: 'for',
-			init: { kind: 'assign', op: '=', target: counter, value: start },
+			init: { kind: 'assign', op: '=', target, value: start },
 			test,
 			update,
 			body: this.body.list(s.body, s.span.end.offset, s.span.start.line),
@@ -167,7 +160,7 @@ export class LoopTranslator {
 	 */
 	private once(
 		e: Expression,
-		loopBody: readonly Statement[],
+		{ body: loopBody, counter }: ForStatement,
 		role: string,
 		pre: Stmt[],
 		force = false,
@@ -185,7 +178,7 @@ export class LoopTranslator {
 		const check = this.unchecked(e);
 		const value = check ? call(this.x.helper('loopBound'), [read]) : read;
 		force ||= object || check || text;
-		if (!force && isStable(e, loopBody, this.body)) return value;
+		if (!force && isStable(e, loopBody, this.body, counter)) return value;
 		const counterName = role === 'End' ? 'last' : 'step';
 		const name = this.body.proc.fresh(counterName);
 		pre.push({ kind: 'var', keyword: 'const', name, init: value, at: at(e.span) });
@@ -206,8 +199,8 @@ export class LoopTranslator {
 				: call(this.x.helper('each'), [source, ...resumeItem]);
 		const loop = this.loop('For', () => ({
 			kind: 'forOf',
-			left: element,
-			right: iterable,
+			left: this.x.calls.args.refs.target(s.element),
+			right: this.body.proc.jumps.items(s.collection, iterable),
 			body: [
 				...(this.body.proc.objectSlots && holdsObject(t.kind === 'array' ? t.element : VARIANT)
 					? this.body.endObjects()

@@ -5,7 +5,8 @@
 // Encoding: parameters joined by ",", then ":" and the return. A parameter is
 // `<pass><repr><vt>[@class][?][*]`: pass `r` (a Ref) or `v` (a value); repr `R` (a raw JS primitive),
 // `V` (a runtime Value); pass `c` (debug builds only) is a Ref where the ordinary build passes a value,
-// so the argument must convert to the parameter's type; `@class` the class an object has to be of;
+// so the argument must convert to the parameter's type; pass `b` is a value for a ByRef parameter the
+// procedure never writes, whose argument of another type still takes the converted value; `@class` the class an object has to be of;
 // `?` optional, `*` ParamArray. The return is `R<vt>`, `V<vt>` or empty (a Sub). Example: `vR3,rV12?:R5` is `(ByVal a As Long, Optional ByRef b) As Double`.
 
 /** How a value is held by generated code. */
@@ -15,6 +16,8 @@ export interface ParamSig {
 	readonly byRef: boolean;
 	/** A Ref whose value must convert to `vt`, as the value an ordinary build passes does. */
 	readonly checked?: boolean;
+	/** Received as a value, but declared ByRef: a variable of another type takes it converted. */
+	readonly back?: boolean;
 	readonly repr: Repr;
 	/** The declared `VT.*` type (12 for Variant, 9 for objects, 8192 for arrays). */
 	readonly vt: number;
@@ -43,13 +46,13 @@ const reprChar = (r: Repr): string => (r === 'raw' ? 'R' : 'V');
 export function encodeSig(sig: ProcSig): string {
 	const params = sig.params.map(
 		(p) =>
-			`${p.byRef ? (p.checked ? 'c' : 'r') : 'v'}${reprChar(p.repr)}${p.vt}${p.className ? `@${p.className}` : ''}${p.optional ? '?' : ''}${p.paramArray ? '*' : ''}`,
+			`${p.byRef ? (p.checked ? 'c' : 'r') : p.back ? 'b' : 'v'}${reprChar(p.repr)}${p.vt}${p.className ? `@${p.className}` : ''}${p.optional ? '?' : ''}${p.paramArray ? '*' : ''}`,
 	);
 	const ret = sig.returns ? `${reprChar(sig.returns.repr)}${sig.returns.vt}` : '';
 	return `${params.join(',')}:${ret}`;
 }
 
-const PARAM = /^([rcv])([RV])(\d{1,4})(?:@([^@,:?*]+))?(\?)?(\*)?$/;
+const PARAM = /^([rcbv])([RV])(\d{1,4})(?:@([^@,:?*]+))?(\?)?(\*)?$/;
 const RETURN = /^([RV])(\d{1,4})$/;
 
 export function decodeSig(text: string): ProcSig {
@@ -71,8 +74,9 @@ function decodeParam(text: string): ParamSig {
 	const m = PARAM.exec(text);
 	if (!m) throw new Error(`Bad parameter signature: ${text}`);
 	return {
-		byRef: m[1] !== 'v',
+		byRef: m[1] === 'r' || m[1] === 'c',
 		checked: m[1] === 'c',
+		...(m[1] === 'b' ? { back: true } : {}),
 		repr: m[2] === 'R' ? 'raw' : 'value',
 		vt: Number(m[3]),
 		...(m[4] ? { className: m[4] } : {}),

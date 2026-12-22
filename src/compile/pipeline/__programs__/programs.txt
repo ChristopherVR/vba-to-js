@@ -1,4 +1,4 @@
-loop errors
+=== loop errors
 --- M standard
 Sub Main()
 Dim i, v, n As Integer, c
@@ -27,108 +27,6 @@ never3
  10 
  10 
  1 
-=== record assignment keeps storage
---- M standard
-Private Type In1
-n As Long
-s As String
-End Type
-Private Type R
-i As In1
-a(2) As Long
-d() As Long
-End Type
-Sub Copy(x As Long, y As Long, r As R, o As R)
-r = o
-Debug.Print x; y
-x = 50
-y = 60
-Debug.Print r.i.n; r.a(1)
-End Sub
-Sub Main()
-Dim r As R, o As R, arr(1) As R
-o.i.n = 5: o.a(1) = 6: ReDim o.d(1): o.d(1) = 3
-Copy r.i.n, r.a(1), r, o
-Debug.Print o.i.n; o.a(1); r.d(1)
-With arr(0)
-arr(0) = o
-Debug.Print .i.n; .a(1)
-.i = r.i
-End With
-Debug.Print arr(0).i.n
-End Sub
---- prints
- 5  6 
- 50  60 
- 5  6  3 
- 5  6 
- 50 
-=== typed byref temporaries
---- M standard
-Private p As Long
-Sub Q(x As Long)
-Debug.Print "Q"; x; TypeName(x)
-x = x + 1
-End Sub
-Sub D(x As Date)
-Debug.Print "D"; Year(x)
-End Sub
-Sub S(x As String, y As Boolean, Optional z As Double = 2)
-Debug.Print "S" & x & y & z
-End Sub
-Sub Cu(c As Currency, i As Integer, b As Byte)
-Debug.Print c; i; b
-End Sub
-Property Let L(ByVal k As Long, v As Long)
-Debug.Print "L"; k; v
-End Property
-Property Let LR(v As Integer)
-Debug.Print "LR"; v; TypeName(v)
-v = v + 1
-End Property
-Sub Main()
-Dim v, a, n As Integer
-On Error Resume Next
-Q "abc": Debug.Print Err.Number: Err.Clear
-Q "12": Q 3.5: Q (n): Q n + 1
-v = "7": Q (v): Q v & "1"
-a = Array(1, "2", "x")
-Q (a(1)): Q (a(2)): Debug.Print Err.Number: Err.Clear
-D "x": Debug.Print Err.Number: Err.Clear
-D 40000.5
-S 5, "True", "3"
-S 5, "nope": Debug.Print Err.Number: Err.Clear
-Cu 1.23456, 40000, 2: Debug.Print Err.Number: Err.Clear
-Cu 1.23456, "4", 300: Debug.Print Err.Number: Err.Clear
-Cu 1.23456, "4", "30"
-L("3") = "5"
-L(3) = "z": Debug.Print Err.Number: Err.Clear
-LR = "5"
-LR = 40000: Debug.Print Err.Number: Err.Clear
-LR = v
-End Sub
---- prints
- 13 
-Q 12 Long
-Q 4 Long
-Q 0 Long
-Q 1 Long
-Q 7 Long
-Q 71 Long
-Q 2 Long
- 13 
- 13 
-D 2009 
-S5True3
- 13 
- 6 
- 6 
- 1.2346  4  30 
-L 3  5 
- 13 
-LR 5 Integer
- 6 
-LR 7 Integer
 === object variables byref
 --- M standard
 Sub P(x As D)
@@ -247,201 +145,6 @@ End Property
  0  1 
  0  2 
  450 
-=== failed calls
---- M standard
-Function Mk(ByVal n) As C
-Set Mk = New C
-Mk.N = n
-End Function
-Function Col() As Collection
-Dim i
-Set Col = New Collection
-For i = 1 To 3: Col.Add Mk(i): Next
-End Function
-Public Sub Made()
-Debug.Print "made"
-End Sub
-Sub Fail(ByVal c As C)
-Err.Raise 1001
-End Sub
-Sub FailR(c As C)
-Err.Raise 1001
-End Sub
-Sub FailV(ByRef c As Variant)
-Err.Raise 1001
-End Sub
-Function Two(ByVal a As C, ByVal b)
-Two = 1
-End Function
-Sub Main()
-On Error Resume Next
-Fail Mk("a")
-Debug.Print "1"
-FailR Mk("b")
-Debug.Print "2"
-FailV Mk("c")
-Debug.Print "3"
-Debug.Print Mk("d").Boom
-Debug.Print "4"
-Debug.Print Mk("e").Boom(Mk("f"))
-Debug.Print "5"
-Debug.Print Two(Mk("g"), 1 / 0)
-Debug.Print "6"
-Debug.Print Two(Mk("h"), Mk("i").Boom)
-Debug.Print "7"
-Debug.Print Mk("j").N + CLng("x")
-Debug.Print "8"
-Debug.Print CLng(Mk("k").N)
-Debug.Print "end"
-End Sub
---- C class
-Public N As Variant
-Private Sub Class_Initialize()
-Made
-End Sub
-Private Sub Class_Terminate()
-Debug.Print "bye " & N
-End Sub
-Public Function Boom(Optional c As C) As Long
-Err.Raise 1000
-End Function
---- prints
-made
-bye a
-1
-made
-bye b
-2
-made
-bye c
-3
-made
-bye d
-4
-made
-made
-bye f
-bye e
-5
-made
-6
-bye g
-made
-made
-bye i
-7
-bye h
-made
-8
-bye j
-made
-end
-bye k
-=== failed calls with a handler
---- M standard
-Function Mk(ByVal n) As C
-Set Mk = New C
-Mk.N = n
-End Function
-Function Col() As Collection
-Dim i
-Set Col = New Collection
-For i = 1 To 3: Col.Add Mk(i): Next
-End Function
-Public Sub Made()
-Debug.Print "made"
-End Sub
-Sub Fail(ByVal c As C)
-Err.Raise 1001
-End Sub
-Sub FailR(c As C)
-Err.Raise 1001
-End Sub
-Sub FailV(ByRef c As Variant)
-Err.Raise 1001
-End Sub
-Function Two(ByVal a As C, ByVal b)
-Two = 1
-End Function
-Sub Main()
-On Error GoTo h
-Dim n
-again:
-n = n + 1
-If n = 1 Then Fail Mk("a")
-If n = 2 Then Debug.Print Mk("d").Boom
-If n = 3 Then Debug.Print Two(Mk("g"), 1 / 0)
-If n = 4 Then Debug.Print Mk("j").N + CLng("x")
-Debug.Print "end"
-Exit Sub
-h: Debug.Print "h"; n
-Resume again
-End Sub
---- C class
-Public N As Variant
-Private Sub Class_Initialize()
-Made
-End Sub
-Private Sub Class_Terminate()
-Debug.Print "bye " & N
-End Sub
-Public Function Boom(Optional c As C) As Long
-Err.Raise 1000
-End Function
---- prints
-made
-bye a
-h 1 
-made
-bye d
-h 2 
-made
-h 3 
-bye g
-made
-h 4 
-bye j
-end
-=== loop bounds that are no numbers
---- M standard
-Sub Main()
-Dim i, v, n As Integer, w, k As Long
-On Error Resume Next
-v = Null: w = "3"
-For i = 1 To v: Debug.Print "never": Next
-Debug.Print Err.Number: Err.Clear
-For n = 1 To v: Debug.Print "never": Next
-Debug.Print Err.Number: Err.Clear
-For i = v To 3: Debug.Print "never2": Exit For: Next
-Debug.Print Err.Number: Err.Clear
-For i = 1 To 3 Step v: Debug.Print "never3": Exit For: Next
-Debug.Print Err.Number: Err.Clear
-For i = 1 To w: Debug.Print i;: Next
-For n = w To 1 Step -1: Debug.Print n;: Next
-v = "x"
-For n = 1 To v: Debug.Print "never": Exit For: Next
-Debug.Print Err.Number: Err.Clear
-For i = 1 To v: Debug.Print "never": Exit For: Next
-Debug.Print Err.Number: Err.Clear
-v = Empty
-For i = 0 To v: Debug.Print i;: Next
-For k = 1 To 3 Step 1.5: Debug.Print k;: Next
-Debug.Print
-End Sub
---- prints
-never
- 94 
-never
- 94 
-never2
- 94 
-never3
- 94 
- 1  2  3  3  2  1 never
- 13 
-never
- 13 
- 0  1  2 
 === sink gone without terminate
 --- Src class
 Public Event Hit(x As Long)
@@ -468,3 +171,319 @@ End Sub
 hit
  2 
  1 
+=== late stores and indexes given objects with a default member
+--- M standard
+Sub Main()
+Dim o As Object, k As New K, v: Set o = New H
+On Error Resume Next
+o.C(k) = 5: Debug.Print Err.Number: Err.Clear
+Debug.Print o.C(k): Debug.Print Err.Number: Err.Clear
+o.L(k) = 5: Debug.Print Err.Number: Err.Clear
+o.L = k: Debug.Print Err.Number; TypeName(o.L); o.L: Err.Clear
+o.N = k: Debug.Print Err.Number; o.N: Err.Clear
+Set o.O = k: Debug.Print Err.Number; o.O: Err.Clear
+o.P(k) = k: Debug.Print Err.Number: Err.Clear
+o.Arr2(k) = 7: Debug.Print Err.Number: Err.Clear
+v = o.Arr2(k): Debug.Print Err.Number; v: Err.Clear
+End Sub
+--- H class
+Public L As Variant
+Public N As Long
+Public O As Object
+Public C As New Collection
+Private q(3) As Long
+Private Sub Class_Initialize()
+C.Add 1: C.Add 2: L = Array(1, 2, 3)
+End Sub
+Property Let P(i As Long, x As Long)
+Debug.Print "P"; i; x
+End Property
+Property Get Arr2()
+Arr2 = q
+End Property
+--- K class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = 1
+End Property
+--- prints
+ 424 
+ 1 
+ 0 
+ 450 
+ 0 Integer 1 
+ 0  1 
+ 0  1 
+P 1  1 
+ 13 
+ 451 
+ 0  0 
+=== sinks held by arrays, records and Variants
+--- M standard
+Private Type T
+S As Sink
+End Type
+Public G
+Sub Main()
+Dim s As New Src, a(1) As Sink, r As T, v, e As T
+Set a(0) = Mk(s, "arr"): Set r.S = Mk(s, "rec"): v = Array(Mk(s, "v")): G = v
+s.Go 1
+Erase a: r = e: s.Go 2: v = 0: s.Go 3: G = 0: s.Go 4
+Call Inner(s): s.Go 6
+End Sub
+Function Mk(s As Src, n) As Sink
+Set Mk = New Sink: Mk.N = n: Set Mk.S = s
+End Function
+Sub Inner(s As Src)
+Dim q(2), r As T: Set q(1) = Mk(s, "iq"): Set r.S = Mk(s, "ir"): s.Go 5
+End Sub
+--- Src class
+Public Event E(n)
+Public Sub Go(n)
+RaiseEvent E(n)
+End Sub
+--- Sink class
+Public WithEvents S As Src
+Public N
+Private Sub S_E(k)
+Debug.Print N; k
+End Sub
+--- prints
+arr 1 
+rec 1 
+v 1 
+v 2 
+v 3 
+iq 5 
+ir 5 
+=== elements of another type given to ByRef parameters
+--- M standard
+Sub S(x As Long)
+Debug.Print x
+End Sub
+Function F(x As Double, y As Long) As Double
+F = x + y
+End Function
+Sub Main()
+Dim v: v = Array(1, "3", 2.5)
+S v(0): Debug.Print TypeName(v(0))
+Debug.Print F(v(1), v(2)): Debug.Print TypeName(v(1)); TypeName(v(2))
+End Sub
+--- prints
+ 1 
+Long
+ 5 
+DoubleLong
+=== variables of another type given late to ByRef parameters
+--- M standard
+Sub Main()
+Dim o As Object, v, i As Integer: Set o = New K: v = "3": i = 4
+o.S v: Debug.Print TypeName(v)
+o.S i: Debug.Print TypeName(i)
+Dim a: a = Array("7"): o.S a(0): Debug.Print TypeName(a(0))
+End Sub
+--- K class
+Sub S(x As Long)
+Debug.Print x
+End Sub
+--- prints
+ 3 
+Long
+ 4 
+Integer
+ 7 
+String
+=== the right side before the record it goes to
+--- M standard
+Type R
+O As C
+X As Variant
+N As Long
+A(1) As C
+End Type
+Function Mk(n) As C
+Debug.Print "mk " & n: Set Mk = New C: Mk.N = n
+End Function
+Function At(n) As Long
+Debug.Print "at " & n: At = n
+End Function
+Sub Main()
+Dim r(1) As R, w(1), l As Long
+r(At(0)).X = Mk(1).N
+Set r(At(1)).O = Mk(2)
+r(At(1)).N = "7"
+Set r(At(0)).A(At(1)) = Mk(3)
+Debug.Print r(0).X; r(1).O.N; r(1).N; r(0).A(1).N
+On Error Resume Next
+r(9).X = Mk(4).N: Debug.Print Err.Number: Err.Clear
+r(At(9)).N = "x": Debug.Print Err.Number: Err.Clear
+w(At(1)) = New D: Debug.Print w(1)
+End Sub
+--- C class
+'
+Public N
+Private Sub Class_Terminate()
+Debug.Print "t " & N
+End Sub
+--- D class
+'
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Debug.Print "default": Value = 5
+End Property
+--- prints
+mk 1
+at 0
+t 1
+mk 2
+at 1
+at 1
+mk 3
+at 0
+at 1
+ 1  2  7  3 
+mk 4
+t 4
+ 9 
+at 9
+ 9 
+at 1
+default
+ 5 
+t 3
+t 2
+=== an object of another class
+--- M standard
+Type R
+O As C
+A(1) As C
+End Type
+Type Q
+I As R
+End Type
+Sub Give(x As Object)
+Set x = New D
+End Sub
+Sub Show(what, x)
+Debug.Print what; Err.Number; TypeName(x): Err.Clear
+End Sub
+Sub Main()
+On Error Resume Next
+Dim r As R, q As Q, rs(1) As R, a(1) As C, o As C, h As New H, l As Object, v, d As Object
+Set l = h: Set d = New D
+Set h.O = d: Show "field of a class", h.O
+Set l.O = d: Show "late", h.O
+h.Inside d: Show "inside", h.O
+Set r.O = d: Show "record", r.O
+Set a(0) = d: Show "element", a(0)
+Set r.A(1) = d: Show "array of a record", r.A(1)
+v = a: Set v(0) = d: Show "in a Variant", v(0)
+Give r.O: Show "record ByRef", r.O
+Give q.I.O: Show "nested ByRef", q.I.O
+Give rs(1).O: Show "record element ByRef", rs(1).O
+Give a(1): Show "element ByRef", a(1)
+Give r.A(0): Show "array of a record ByRef", r.A(0)
+Give o: Show "variable ByRef", o
+l.Late a(1): Show "late ByRef", a(1)
+l.Rows 1: Show "no array", 0
+l.Rows a: Show "an array", 0
+End Sub
+--- C class
+'
+--- D class
+'
+--- H class
+Public O As C
+Sub Inside(x)
+Set O = x
+End Sub
+Sub Late(x)
+Set x = New D
+End Sub
+Sub Rows(x() As C)
+Debug.Print "rows"; UBound(x)
+End Sub
+--- prints
+field of a class 13 Nothing
+late 13 Nothing
+inside 13 Nothing
+record 13 Nothing
+element 13 Nothing
+array of a record 13 Nothing
+in a Variant 13 Nothing
+record ByRef 13 Nothing
+nested ByRef 13 Nothing
+record element ByRef 13 Nothing
+element ByRef 13 Nothing
+array of a record ByRef 13 Nothing
+variable ByRef 13 Nothing
+late ByRef 13 Nothing
+no array 13 Integer
+rows 1 
+an array 0 Integer
+=== an array is locked while the procedure given its element runs
+--- M standard
+Public g() As Long, v
+Function Grow()
+On Error Resume Next
+ReDim Preserve g(3): Debug.Print "g"; Err.Number;: Err.Clear
+ReDim Preserve v(3): Debug.Print "v"; Err.Number: Err.Clear
+Grow = 1
+End Function
+Function One(x)
+One = 1
+End Function
+Sub Two(x, y)
+Debug.Print "two ";: Grow
+End Sub
+Sub Rest(ParamArray p())
+Debug.Print "rest ";: Grow
+End Sub
+Sub Fresh()
+ReDim g(1): v = Array(1, 2)
+End Sub
+Sub Main()
+Dim h As New H
+Call Fresh: Two g(0), 1
+Call Fresh: Two v(0), 1
+Debug.Print "before the call"
+Call Fresh: Two g(0), Grow()
+Call Fresh: Two v(0), Grow()
+Call Fresh: Rest g(0), v(1), Grow()
+Call Fresh: h.M g(0), Grow()
+Debug.Print "after the call"
+Call Fresh: Debug.Print One(g(0)) + Grow()
+Call Fresh: Debug.Print One(v(0)) + Grow()
+Call Fresh: Debug.Print h.F(g(0)) + Grow()
+Debug.Print "in an argument"
+Call Fresh: Two One(g(0)), One(v(1)) + Grow()
+End Sub
+--- H class
+Sub M(x, y)
+Debug.Print "member ";: Grow
+End Sub
+Function F(x)
+F = 1
+End Function
+--- prints
+two g 10 v 0 
+two g 0 v 10 
+before the call
+g 0 v 0 
+two g 10 v 0 
+g 0 v 0 
+two g 0 v 10 
+g 0 v 0 
+rest g 10 v 10 
+g 0 v 0 
+member g 10 v 0 
+after the call
+g 0 v 0 
+ 2 
+g 0 v 0 
+ 2 
+g 0 v 0 
+ 2 
+in an argument
+g 0 v 0 
+two g 0 v 0 

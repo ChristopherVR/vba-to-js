@@ -34,10 +34,17 @@ export class MiscLowerer {
 	}
 
 	raiseEvent(s: RaiseEventStatement): JsStmt[] {
+		const sources = s.args.map((a) => a.value);
 		const refs = s.args.map((a) =>
 			a.value ? this.L.calls.args.reference(a.value) : rtCall('tmp', lit(null)),
 		);
-		return [exprStmt(this.L.settle(rtCall('raiseEvent', ME, lit(s.name.name), array(refs))))];
+		return [
+			exprStmt(
+				this.L.settle(
+					rtCall('raiseEvent', ME, lit(s.name.name), array(this.L.held.list(sources, refs))),
+				),
+			),
+		];
 	}
 
 	error(s: ErrorStatement): JsStmt[] {
@@ -82,12 +89,14 @@ export class MiscLowerer {
 				out.push(exprStmt(rtCall('redim', rtCall('arrayOf', v), bounds, lit(s.preserve))));
 				continue;
 			}
+			// The array is a new one or, with Preserve, the variable's own: neither is copied.
 			const resized = this.resized(c, v, bounds, s.preserve);
 			out.push(
 				place.write(
 					this.L.coerce.toRepr(
 						{ expr: resized, repr: { kind: 'value', vt: 8192 }, type: declared },
 						place.repr,
+						false,
 					),
 				),
 			);

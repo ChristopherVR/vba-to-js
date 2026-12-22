@@ -34,7 +34,7 @@ export class Instance implements Counted {
 		if (this.refs > 0 && --this.refs === 0 && !this.escaped && !this.finished)
 			due.push(this, activity.depth);
 	}
-	/** Held where references are not counted (a record, JavaScript code): never terminated. */
+	/** Held where references are not counted (JavaScript code): never terminated. */
 	escape(): void {
 		this.escaped = true;
 	}
