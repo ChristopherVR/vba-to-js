@@ -224,7 +224,8 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   stays distinct from a supplied `Empty`, including when it is passed on. `ParamArray` is a rest
   parameter; an omitted slot stays distinct from an `Empty` element. A procedure that writes to its
   ParamArray changes the caller's variables, as in VBA: the call passes them as `lateRef(x)` and
-  the procedure starts with `items = paramArray(items)`.
+  the procedure starts with `items = paramArray(items)`. So does one that uses the ParamArray as a
+  whole, for example `kept = items`, which needs a VBA array.
   Passing an array to a ByVal Variant parameter copies the array. Objects passed ByVal retain
   their identity. A ByRef Variant whose elements are written uses a reference cell even if
   the whole variable is never reassigned, so round-tripping still updates the original array.
@@ -297,7 +298,8 @@ helpers so a JavaScript template or equality check cannot discard that byte.
 - The project's name qualifies its modules and classes (`VBAProject.Module1.Total`).
 - Ordinary module variables another module writes get a setter (`let_Total(v)`), since ES module bindings
   are read-only for importers. A writable ByRef argument uses `refTo(() => Total, let_Total)`
-  so aliases see each write immediately.
+  so aliases see each write immediately. `ReDim`, `Mid`, `LSet`, `RSet` and the counter of a loop
+  write such a variable through `refTo(() => Total, let_Total).value`.
 
 ## Statements
 
@@ -330,6 +332,10 @@ normal enumeration behavior, and resizing one inside its loop raises error 10.
 A `For` bound that is a Variant goes through `loopBound`, which gives the number of a String or
 Empty and raises error 94 for Null.
 
+VBA evaluates the right side of an assignment before the indexes of its target, JavaScript the other
+way round. Where that can show, the store is written
+`vbStoreProperty(Make(), (nextValue) => (list[Next()] = nextValue))`.
+
 ## In-memory scripting objects
 
 Translated code uses the runtime's `Scripting.Dictionary` and `VBScript.RegExp` implementations
@@ -345,6 +351,7 @@ The numeric Variant limitations below also apply to dictionary entries.
   finishes with `Resume Next`, a local callback handles each fault and lets a loop continue
   with the next statement of the same iteration.
 - Inline `On Error Resume Next` wraps individual statements, including file operations.
+  A `For Each` whose collection cannot be evaluated is skipped (`Err.resumeItems`).
   A failed `If`, Case test or pre-test loop condition enters its body (`Err.resumeTest`), and a
   failed test after `Loop` ends the loop. A failed `For` header enters the body once. A `With`
   block whose object fails is entered without one (`Err.resumeSubject`), so its members raise error 91. A failed `Select Case` subject continues after the selection.
@@ -581,6 +588,18 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **`Obj.Prop = value` and `Obj.Prop(i) = value` when `Obj` is Nothing** evaluate `value` first, so
   an error in `value` hides error 91. The form with an index checks the object first when
   evaluating `value` can drop it.
+- **Classes are not checked in late-bound code.** `Set x.Item = New Dog`, or `x.Load New Dog`, with
+  `x` an `Object` and a field, property or parameter of the class `Cat`, stores or passes the
+  `Dog`; so does a `Set` through a ByRef `As Object` parameter or into an array that a Variant holds.
+  Compiled code raises error 13, as the interpreter does.
+- **Order of evaluation.** `list(Next()) = item`, where `list` holds Variants and `item` is an object
+  with a default member, reads that member before it runs `Next`. A constant index that is out of
+  range in `rows(9).Total = Sum()` raises error 9 before `Sum` runs.
+- **`x.List(1) = 30` where `List` is a `Public` Variant field that holds an array** stores the element.
+  The interpreter raises error 450.
+- **`Set v = 5` and `ReDim Preserve v(2)`, `v` a Variant that holds no array.** The first raises error 424
+  only in projects with a `Class_Terminate`; the second raises error 13, where the interpreter
+  makes a new array.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
