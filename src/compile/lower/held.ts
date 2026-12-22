@@ -4,11 +4,13 @@
 // objects, arrays and records before it are held (`rt/pins.ts`). An argument list lets go once it
 // is evaluated, the object of a call at the end of the statement. Nothing is emitted in a procedure
 // that counts no objects, or when nothing later can run code.
-import { forEachChild, type Expression } from 'vba-interpreter/lang';
+import { forEachChild, type Expression, type Statement } from 'vba-interpreter/lang';
 import type { BoundProgram } from 'vba-interpreter/semantic';
 import { lit, rtCall } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
+import { PIN_MARK } from './internal';
 import type { Lowering } from './lowering';
+import type { Lowered } from './repr';
 
 type Operand = Expression | null | undefined;
 
@@ -42,6 +44,42 @@ function calls(bound: BoundProgram, e: Expression): boolean {
 	return b === 'procedure' || b === 'member' || b === 'dynamic';
 }
 
+/** Whether a statement has more than one call in it. */
+function runsMore(bound: BoundProgram, s: Statement): boolean {
+	let answer = severalCalls.get(s);
+	if (answer !== undefined) return answer;
+	let n = 0;
+	const stack: (Expression | Statement)[] = [s];
+	while (stack.length > 0 && n < 2) {
+		const node = stack.pop() as Expression | Statement;
+		const called = calls(bound, node as Expression);
+		if (called) n++;
+		const target = called && node.kind === 'CallOrIndex' ? node.target : null;
+		forEachChild(node, (child) => {
+			if (child !== target) stack.push(child as Expression);
+		});
+		// The name in `F(x)` is not a call of its own; the object in `o.F(x)` may be one.
+		if (target?.kind === 'MemberAccess' && target.object) stack.push(target.object);
+		else if (target?.kind === 'CallOrIndex') stack.push(target);
+	}
+	answer = n > 1;
+	severalCalls.set(s, answer);
+	return answer;
+}
+const severalCalls = new WeakMap<Statement, boolean>();
+
+const ELEMENTS = new Set(['pinE', 'pinN', 'idxRef']);
+
+/** Whether an argument is a reference to an element, as `ArgumentLowerer.reference` makes one. */
+function refersToElement(x: JsExpr): boolean {
+	if (x.k === 'await') return refersToElement(x.operand);
+	if (x.k === 'assign') return refersToElement(x.value);
+	if (x.k === 'seq') return x.items.some(refersToElement);
+	if (x.k !== 'call' || x.callee.k !== 'rt') return false;
+	if (ELEMENTS.has(x.callee.member)) return true;
+	return x.args.some(refersToElement);
+}
+
 export class HeldLowerer {
 	constructor(private readonly L: Lowering) {}
 
@@ -71,7 +109,7 @@ export class HeldLowerer {
 		items: readonly JsExpr[],
 		plain: (i: number) => boolean = () => false,
 	): JsExpr[] {
-		const out = [...items];
+		const out = this.unlocked(sources, items);
 		const last = this.L.ctx.lifetime ? this.until(sources) : 0;
 		let n = 0;
 		for (let i = 0; i < last; i++) {
@@ -84,6 +122,30 @@ export class HeldLowerer {
 		this.L.ctx.pins++;
 		out[last] = rtCall('hr', out[last] as JsExpr, lit(n));
 		return out;
+	}
+
+	/**
+	 * An element passed ByRef locks its array while the procedure runs (error 10 for a ReDim), not
+	 * while the arguments after it are evaluated: those that run code do it with the locks off.
+	 */
+	private unlocked(sources: readonly Operand[], items: readonly JsExpr[]): JsExpr[] {
+		const out = [...items];
+		const first = this.L.ctx.statement ? items.findIndex(refersToElement) : -1;
+		if (first < 0) return out;
+		for (let i = first + 1; i < out.length; i++) {
+			if (this.runs(sources[i])) out[i] = rtCall('lk', rtCall('ul', PIN_MARK), out[i] as JsExpr);
+		}
+		return out;
+	}
+
+	/**
+	 * The result of a call that was given elements ByRef: their arrays are free again, which only
+	 * matters when the statement runs something else too.
+	 */
+	called(result: Lowered): Lowered {
+		const { statement, bound } = this.L.ctx;
+		if (!statement || !runsMore(bound, statement)) return result;
+		return { ...result, expr: rtCall('fr', PIN_MARK, result.expr) };
 	}
 
 	/** The object of a call, or a value stored later: held when one of `later` can drop it. */

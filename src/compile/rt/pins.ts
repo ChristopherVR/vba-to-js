@@ -25,8 +25,13 @@ class Lent {
 	constructor(readonly value: Value) {}
 }
 
+/** The array of a ByRef element while its procedure does not run: held, but not locked. */
+class Loose {
+	constructor(readonly array: VbaArray) {}
+}
+
 /** An array is locked for a ByRef element; a value is an argument, held until its list is evaluated. */
-type Borrow = VbaArray | Lent | Value;
+type Borrow = VbaArray | Loose | Lent | Value;
 
 export class Pins {
 	private readonly held: Borrow[] = [];
@@ -82,12 +87,42 @@ export class Pins {
 	readonly taken = <T>(last: T, n: number): T => {
 		for (let i = this.held.length - 1; n > 0 && i >= 0; i--) {
 			const x = this.held[i] as Borrow;
-			if (x instanceof VbaArray || x instanceof Lent) continue;
+			if (x instanceof VbaArray || x instanceof Loose || x instanceof Lent) continue;
 			this.held.splice(i, 1);
 			release(x);
 			n--;
 		}
 		return last;
+	};
+
+	/** Unlocks the arrays locked since `mark` while an argument runs code; answers which. */
+	readonly loosen = (mark: number): readonly number[] | null => {
+		let loose: number[] | null = null;
+		for (let i = mark; i < this.held.length; i++) {
+			const x = this.held[i];
+			if (!(x instanceof VbaArray)) continue;
+			x.locked = Math.max(0, x.locked - 1);
+			this.held[i] = new Loose(x);
+			(loose ??= []).push(i);
+		}
+		return loose;
+	};
+
+	/** Locks them again: the argument came to `value`. */
+	readonly relock = <T>(loose: readonly number[] | null, value: T): T => {
+		for (const i of loose ?? []) {
+			const x = this.held[i];
+			if (!(x instanceof Loose)) continue;
+			x.array.locked++;
+			this.held[i] = x.array;
+		}
+		return value;
+	};
+
+	/** A call ended with `result`: the arrays locked for it are free, though held until the end. */
+	readonly called = <T>(mark: number, result: T): T => {
+		this.loosen(mark);
+		return result;
 	};
 
 	/** Gives back what was borrowed since `mark`. */
@@ -97,6 +132,8 @@ export class Pins {
 			if (x instanceof VbaArray) {
 				x.locked = Math.max(0, x.locked - 1);
 				if (this.counting) x.release();
+			} else if (x instanceof Loose) {
+				if (this.counting) x.array.release();
 			} else release(x instanceof Lent ? x.value : x);
 		}
 	};

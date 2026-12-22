@@ -13,6 +13,7 @@ import {
 	type UdtSymbol,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
+import type { Statement } from 'vba-interpreter/lang';
 import type { JsId } from '../ir/nodes';
 import { ProgramAnalysis } from './analysis';
 import { DebugBuild } from './debug';
@@ -103,6 +104,10 @@ export class ProcContext {
 	readonly heldEach: JsId[] = [];
 	/** Borrows (`$.pinE`, `$.hw`) lowered so far: a statement that adds some gives them back. */
 	pins = 0;
+	/** References to array elements lowered so far: a call that adds some locks their arrays. */
+	elements = 0;
+	/** The statement being lowered (null outside one, as in a watch). */
+	statement: Statement | null = null;
 	/** Some local's address key was lowered: the prologue makes their owner. */
 	usesFrameKeys = false;
 

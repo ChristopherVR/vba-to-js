@@ -46,7 +46,9 @@ export class CallLowerer {
 	}
 
 	value(node: Expression, target: Expression, args: readonly Argument[]): Lowered {
-		return this.invoke(node, target, args, 'value');
+		const { elements } = this.L.ctx;
+		const result = this.invoke(node, target, args, 'value');
+		return this.L.ctx.elements === elements ? result : this.L.held.called(result);
 	}
 
 	statement(node: Expression | Statement, target: Expression, args: readonly Argument[]): JsExpr {

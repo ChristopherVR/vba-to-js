@@ -389,6 +389,9 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		hb: s.guard.pins.base,
 		hv: s.guard.pins.argument,
 		hr: s.guard.pins.taken,
+		ul: s.guard.pins.loosen,
+		lk: s.guard.pins.relock,
+		fr: s.guard.pins.called,
 		back: <T>(result: T, ref: unknown, ...more: readonly unknown[]): T =>
 			more.length > 0 || ref instanceof ConvertedRef ? writeBack(result, [ref, ...more]) : result,
 		autoEl: st.autoEl,

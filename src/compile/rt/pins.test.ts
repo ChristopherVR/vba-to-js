@@ -30,6 +30,25 @@ describe('what a statement borrows', () => {
 		expect([a.locked, pins.size]).toEqual([0, mark]);
 	});
 
+	it('unlocks the array of a ByRef element while a later argument runs, and after the call', () => {
+		const pins = new Pins();
+		const outer = array(0);
+		const a = array(0);
+		pins.elem(outer, [0]);
+		const mark = pins.size;
+		pins.elem(a, [0]);
+		const loose = pins.loosen(mark);
+		expect([outer.locked, a.locked]).toEqual([1, 0]);
+		// The argument passed an element of the same array itself.
+		pins.elem(a, [0]);
+		expect(pins.relock(loose, 'value')).toBe('value');
+		expect([outer.locked, a.locked]).toEqual([1, 2]);
+		expect(pins.called(mark, 'result')).toBe('result');
+		expect([outer.locked, a.locked, pins.size]).toEqual([1, 0, 3]);
+		pins.unpin(0);
+		expect([outer.locked, a.locked, pins.size]).toEqual([0, 0, 0]);
+	});
+
 	it('gives the arguments back after the list, and the object of the call at the end', () => {
 		const pins = new Pins();
 		const receiver = counted();

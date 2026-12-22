@@ -120,7 +120,11 @@ export class StatementLowerer implements StatementScope {
 	}
 
 	statement(s: Statement): void {
+		const { ctx } = this.L;
+		const outer = ctx.statement;
+		ctx.statement = s;
 		locate(s.span, () => this.lowerStatement(s));
+		ctx.statement = outer;
 	}
 
 	private lowerStatement(s: Statement): void {

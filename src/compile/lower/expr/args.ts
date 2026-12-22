@@ -158,8 +158,9 @@ export class ArgumentLowerer {
 			const inv = this.L.ctx.bound.invocation(e);
 			if (inv?.kind === 'dynamic' && inv.whole) return this.reference(e.target, objects);
 			if (inv?.kind === 'index') {
-				// The callee borrows the element: its array is locked until the statement ends.
+				// The callee borrows the element: its array is locked for the call (`HeldLowerer.called`).
 				this.L.ctx.pins++;
+				this.L.ctx.elements++;
 				const arr = this.L.calls.arrayOf(e.target);
 				// An element of an `As New` array gets its object before it is referenced.
 				const create = this.L.calls.newElement(e.target, this.L.typeOf(e));
@@ -175,8 +176,9 @@ export class ArgumentLowerer {
 					this.L.value(e.target),
 					e.args.map((a) => a.value),
 				);
-				// Its array is locked until the statement ends, as above.
+				// Its array is locked as above.
 				this.L.ctx.pins++;
+				this.L.ctx.elements++;
 				return this.L.settle(rtCall('idxRef', base, values, ...names));
 			}
 		}
