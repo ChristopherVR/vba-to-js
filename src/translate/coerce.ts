@@ -49,6 +49,7 @@ function fitsLiteral(source: Expression | undefined, target: string): boolean {
 	return Number.isInteger(v) && v >= -(2 ** 63) && v < 2 ** 63;
 }
 
+const unwrapped = (e: Expression): Expression => (e.kind === 'Paren' ? unwrapped(e.expression) : e);
 const isSingle = (type: StaticType): boolean => type.kind === 'scalar' && type.name === 'Single';
 
 export function coerce(
@@ -64,7 +65,9 @@ export function coerce(
 		return call(x.helper('asFixedString'), [value, width]);
 	}
 	const name = target.enumName !== null ? 'Long' : target.name;
-	const text = name === 'String' && source && isSingle(v.type);
+	// A Single, or a product that may be one, is text by its own digits.
+	const computed = v.type.kind === 'variant' && source && unwrapped(source).kind === 'Binary';
+	const text = name === 'String' && source && (isSingle(v.type) || computed);
 	const convert = (): Expr =>
 		call(x.helper(name in CONVERSION_OF_TYPE ? implicitConversion(name) : 'CVar'), [
 			text ? textOperand(x, source) : v.expr,

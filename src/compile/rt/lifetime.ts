@@ -175,7 +175,7 @@ const escapesTerminate = (e: unknown): boolean => !isTrappable(e);
  * The storage of a ByRef argument that names no variable. It counts the reference it holds once an
  * activation adopts it: a call that never starts holds nothing.
  */
-class HeldCell implements Ref {
+export class HeldCell implements Ref {
 	private readonly cell: Ref;
 	private counts = false;
 	constructor(value: Value) {

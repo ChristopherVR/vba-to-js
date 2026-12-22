@@ -2,7 +2,7 @@
 // the binder says Variant but the translator knows better (a library function's result, a
 // comparison of typed values, arithmetic on them, `Err.Number`). A refined type lets the
 // operators use native JavaScript instead of the Variant helpers.
-import type { Expression } from 'vba-interpreter/lang';
+import type { BinaryExpression, Expression } from 'vba-interpreter/lang';
 import {
 	VARIANT,
 	scalarType,
@@ -41,7 +41,7 @@ const RANK = [
 	'Decimal',
 ];
 
-function wider(a: ScalarType, b: ScalarType): ScalarType {
+function wider(a: ScalarType, b: ScalarType): ReturnType<typeof scalarType> {
 	const name = RANK.indexOf(a.name) >= RANK.indexOf(b.name) ? a.name : b.name;
 	return scalarType(name === 'Boolean' ? 'Integer' : name);
 }
@@ -66,16 +66,35 @@ function singleArithmetic(op: string, l: StaticType, r: StaticType): StaticType 
 	return HELD_BY_DOUBLE.has(other.name) ? scalarType('Double') : undefined;
 }
 
+/** The type of a whole-number result whose operands are not all whole. */
+function whole(bound: BoundProgram, e: BinaryExpression): ReturnType<typeof scalarType> {
+	const wide = [e.left, e.right].some((part) => {
+		const type = refinedType(bound, part);
+		return type.kind === 'scalar' && type.name === 'LongLong';
+	});
+	return scalarType(wide ? 'LongLong' : 'Long');
+}
+
 export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 	const t = bound.typeOf(e);
 	if (e.kind === 'Paren') return refinedType(bound, e.expression);
 	// Only a sum with a date, or what is left of one, is a Date again.
 	const isDate = (type: StaticType) => type.kind === 'scalar' && type.name === 'Date';
-	if (isDate(t) && e.kind === 'Unary' && e.operator === 'Not') return VARIANT;
-	if (e.kind === 'Binary' && isDate(t) && !FLOATING.has(e.operator)) return VARIANT;
+	if (e.kind === 'Unary' && e.operator === 'Not' && t.kind === 'scalar')
+		if (t.name === 'Date' || t.name === 'String') return scalarType('Long');
+	if (e.kind === 'Binary' && isDate(t) && !FLOATING.has(e.operator)) return whole(bound, e);
+	if (
+		e.kind === 'Binary' &&
+		LOGICAL.has(e.operator) &&
+		t.kind === 'scalar' &&
+		t.name !== 'LongLong'
+	) {
+		const result = whole(bound, e);
+		if (result.name === 'LongLong') return result;
+	}
 	// `\` and `Mod` give a whole number, whatever they divide.
 	if (e.kind === 'Binary' && WHOLE.has(e.operator) && t.kind === 'scalar' && !INTEGERS.has(t.name))
-		return VARIANT;
+		return whole(bound, e);
 	if (e.kind === 'Binary' && FLOATING.has(e.operator)) {
 		const l = refinedType(bound, e.left);
 		const r = refinedType(bound, e.right);

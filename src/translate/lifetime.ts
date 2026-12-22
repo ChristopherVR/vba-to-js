@@ -146,7 +146,7 @@ export function heldCollection(
 	if (!x.proc?.objectSlots || type.kind === 'array' || !holdsObject(type))
 		return { source, release: [] };
 	const hold = x.helper('withSubject');
-	const slot = lit(String(s.span.start.offset));
+	const slot = lit(String(-s.span.start.offset));
 	const held = call(hold, [slot, source]);
 	x.ctx.waits?.like(held, source);
 	return { source: held, release: [exprStmt(call(hold, [slot]))] };

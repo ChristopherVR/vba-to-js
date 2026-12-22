@@ -136,6 +136,10 @@ export class TypeInference {
 		}
 		const constant = this.x.sub.constantType(e);
 		if (constant) return constant;
+		if (object && !object.object && !object.array) {
+			const field = this.ctx.program.fieldType(object.name, prop);
+			if (field) return field;
+		}
 		const owner = e.object.type === 'ThisExpression' ? this.ctx.info.cls : this.classOf(e.object);
 		return owner?.members.get(lower(prop))?.type ?? null;
 	}

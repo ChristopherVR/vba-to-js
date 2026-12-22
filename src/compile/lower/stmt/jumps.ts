@@ -12,7 +12,7 @@ import type {
 } from 'vba-interpreter/lang';
 import { LowerError } from '../errors';
 import type { InstrBuilder } from '../flow/instructions';
-import type { StatementScope } from './context';
+import { endHeader, type StatementScope } from './context';
 
 /** The instruction label of a VBA label or line number (labels are case-insensitive). */
 export const labelName = (l: LabelRef): string => l.name.toLowerCase();
@@ -35,8 +35,12 @@ export class JumpLowerer {
 
 	goTo(s: GoToStatement): void {
 		const f = this.flat(s);
-		if (s.kind === 'GoTo') f.jump(labelName(s.label));
-		else f.push({ k: 'gosub', target: labelName(s.label), line: -1 });
+		if (s.kind === 'GoTo') {
+			// A jump ends a statement too: what one that failed before it dropped terminates.
+			const end = endHeader(this.scope, this.scope.L.ctx.pins);
+			if (end.length > 0) this.scope.sink.code(end);
+			f.jump(labelName(s.label));
+		} else f.push({ k: 'gosub', target: labelName(s.label), line: -1 });
 	}
 
 	ret(s: SimpleStatement): void {

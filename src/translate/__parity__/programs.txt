@@ -13147,3 +13147,457 @@ False
  19 Integer 1 
  19 Integer 1 
  19 Integer 2 
+=== null dates, single with decimals and bitwise objects
+--- D class
+Public N As Long
+Private vv
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = vv
+End Property
+Public Property Let Value(ByVal x)
+vv = x
+End Property
+--- M standard
+Sub S(n, x)
+Debug.Print n; TypeName(x); x
+End Sub
+Sub Main()
+Dim v, w, sg As Single, c As Currency, d As Double, st As String, dt As Date, l As Long, o As New D, q As Object, ll As LongLong, i As Integer
+v = Null
+S 1, "a" & Year(v)
+S 2, "a" & Month(v) & Weekday(v)
+S 3, Year(v) + 1
+S 4, "a" & Len(v)
+S 5, IsNull(Hour(v))
+sg = 0.1: v = CDec("1.10"): c = 1.1
+d = sg / v: S 6, d
+d = sg / CDec("1.10"): S 7, d
+S 8, sg / v
+d = sg * c: S 9, d
+d = sg + v: S 10, d
+v = 1.1: d = sg * v: S 11, d
+S 12, sg * v
+v = 1.1!: d = sg * v: S 13, d
+S 14, sg * v
+On Error Resume Next
+d = 7: d = 10 ^ 400: S 15, d: S 16, Err.Number: Err.Clear
+d = 7: d = 32768 ^ 255: S 15, d: S 16, Err.Number: Err.Clear
+d = 7: d = l ^ -1: S 15, d: S 16, Err.Number: Err.Clear
+st = "2": st = Not st: S 17, st
+st = "2": v = Not st: S 17, v
+o.Value = "2": Set q = o
+st = "3"
+c = o Or st: S 18, c
+o.Value = "True"
+c = 5: c = o Or st: S 18, c: S 16, Err.Number: Err.Clear
+dt = 5: v = dt Or q: S 19, v: S 16, Err.Number: Err.Clear
+dt = 5: dt = ((-0.1!) And (d Imp dt)) Eqv "True": S 19, dt: S 16, Err.Number: Err.Clear
+ll = 9007199254740993^: i = 3: st = "x": c = 2
+If (((ll Xor 1.5) Imp i) <> ((st > l) <> c)) Then S 20, "T" Else S 20, "F"
+S 16, Err.Number: Err.Clear
+S 21, ((ll Xor 1.5) Imp i)
+S 22, (ll Xor 1.5)
+l = CByte((ll)): S 23, l: S 16, Err.Number: Err.Clear
+l = 9: l = CByte(ll): S 23, l: S 16, Err.Number: Err.Clear
+End Sub
+--- prints
+ 1 Stringa
+ 2 Stringa
+ 3 NullNull
+ 4 Stringa
+ 5 BooleanTrue
+ 6 Double 9.09090909090909E-02 
+ 7 Double 9.09090909090909E-02 
+ 8 Decimal 0.0909090909090909090909090909 
+ 9 Double 0.110000001639128 
+ 10 Double 1.2 
+ 11 Double 0.110000001639128 
+ 12 Double 0.110000001639128 
+ 13 Double 0.110000006854534 
+ 14 Single 0.11 
+ 15 Double 7 
+ 16 Long 6 
+ 15 Double 7 
+ 16 Long 6 
+ 15 Double 7 
+ 16 Long 5 
+ 17 String-3
+ 17 Long-3 
+ 18 Currency 3 
+ 18 Currency 5 
+ 16 Long 13 
+ 19 Long-3 
+ 16 Long 13 
+ 19 Date1/4/1900 
+ 16 Long 13 
+ 20 StringT
+ 16 Long 13 
+ 21 LongLong-9007199254740993 
+ 22 LongLong 9007199254740995 
+ 23 Long 0 
+ 16 Long 6 
+ 23 Long 9 
+ 16 Long 6 
+=== failed store then a jump out of a with
+--- C class
+Public id As String
+Public V
+Private Sub Class_Terminate()
+Debug.Print "~" & id
+End Sub
+--- M standard
+Function Mk(s) As C
+Set Mk = New C: Mk.id = s
+End Function
+Sub Main()
+Dim o As Object, a As C, i
+On Error Resume Next
+Set a.V = Mk("14")
+Debug.Print "h2"; Err.Number
+If Mk("7").id = "1" Then
+Else
+With o.N
+End With
+Set a.V = Mk("15")
+Debug.Print "h3"; Err.Number
+End If
+With Mk("5")
+Set o.V = Mk("8")
+GoTo ex
+End With
+ex:
+Debug.Print "h2"; Err.Number
+End Sub
+--- prints
+h2 91 
+~14
+~7
+h3 91 
+~15
+~8
+h2 91 
+~5
+=== jumps after a failed store
+--- C class
+Public id As String
+Public V
+Private Sub Class_Terminate()
+Debug.Print "~" & id
+End Sub
+--- M standard
+Function Mk(s) As C
+Set Mk = New C: Mk.id = s
+End Function
+Sub Main()
+Dim o As Object, a As C, i
+On Error Resume Next
+Set o.V = Mk("1")
+GoTo x1
+x1:
+Debug.Print "1"
+Set o.V = Mk("2")
+If i = 0 Then GoTo x2
+x2:
+Debug.Print "2"
+For i = 1 To 2
+Set o.V = Mk("3")
+Next
+Debug.Print "3"
+For i = 1 To 2
+Set o.V = Mk("4")
+Exit For
+Next
+Debug.Print "4"
+If i Then
+Set o.V = Mk("5")
+End If
+Debug.Print "5"
+Do
+Set o.V = Mk("6")
+i = i + 1
+Loop While i < 3
+Debug.Print "6"
+Sb
+Debug.Print "7"
+End Sub
+Sub Sb()
+Dim o As Object
+On Error Resume Next
+Set o.V = Mk("7")
+Exit Sub
+End Sub
+--- prints
+~1
+1
+~2
+2
+~3
+~3
+3
+~4
+4
+~5
+5
+~6
+~6
+6
+~7
+7
+=== jumps out of a with after a failed store
+--- C class
+Public id As String
+Public V
+Private Sub Class_Terminate()
+Debug.Print "~" & id
+End Sub
+--- M standard
+Function Mk(s) As C
+Set Mk = New C: Mk.id = s
+End Function
+Sub Main()
+Dim o As Object, a As C, i
+On Error Resume Next
+With Mk("w")
+Set o.V = Mk("1")
+GoTo x1
+End With
+x1:
+Debug.Print "1"
+End Sub
+--- prints
+~1
+1
+~w
+=== a loop left through a with
+--- C class
+Public id As String
+Private Sub Class_Terminate()
+Debug.Print "~" & id
+End Sub
+--- M standard
+Function Mk(s) As C
+Set Mk = New C: Mk.id = s
+End Function
+Sub Main()
+Dim b As New C, c As New Collection, e2, i
+b.id = "b"
+c.Add Mk("10")
+For Each e2 In c
+With b
+GoTo ex
+End With
+Next
+ex:
+Debug.Print "x"
+End Sub
+--- prints
+x
+~b
+~10
+=== set of object fields and members into variants
+--- C class
+Public id As String
+Public N As C
+Public V
+Public Function Self() As C
+Set Self = Me
+End Function
+Public Property Get P() As C
+Set P = N
+End Property
+--- M standard
+Type R
+f As C
+o As Object
+v As Variant
+a(1) As C
+End Type
+Type R2
+r As R
+End Type
+Sub S(n)
+Debug.Print n; Err.Number: Err.Clear
+End Sub
+Sub Main()
+Dim v, va() As Variant, r As R, q As R2, arr(1) As C, b As New C, o As Object, c As New Collection, w(1) As R
+ReDim va(1)
+On Error Resume Next
+Set va(0) = r.f: S 1
+Set v = r.f: S 2
+Set va(0) = r.o: S 3
+Set va(0) = r.a(1): S 4
+Set va(0) = q.r.f: S 5
+Set va(0) = arr(1): S 6
+Set va(0) = b.N: S 7
+Set va(0) = b.P: S 8
+Set va(0) = b.Self.N: S 9
+Set va(0) = o: S 10
+Set b.V = r.f: S 11
+Set r.v = r.f: S 12
+Set r.v = b.N: S 13
+Set va(0) = w(1).f: S 14
+Set w(1).v = w(0).f: S 15
+Set b.V = w(1).f: S 16
+c.Add r.f: S 17
+va(1) = r.f: S 18
+v = r.f: S 19
+b.V = r.f: S 20
+v = b.N: S 21
+v = w(0).f: S 22
+v = b.P: S 23
+r.v = arr(1): S 24
+End Sub
+--- prints
+ 1  0 
+ 2  0 
+ 3  0 
+ 4  0 
+ 5  0 
+ 6  0 
+ 7  0 
+ 8  0 
+ 9  0 
+ 10  0 
+ 11  0 
+ 12  0 
+ 13  0 
+ 14  0 
+ 15  0 
+ 16  0 
+ 17  0 
+ 18  91 
+ 19  91 
+ 20  91 
+ 21  91 
+ 22  91 
+ 23  91 
+ 24  91 
+=== products of a single as text
+--- M standard
+Sub Main()
+Dim d As Double, sg As Single, v, st As String, q As Single, i As Integer
+sg = 0.1: st = sg: Debug.Print st
+st = sg * True: Debug.Print st
+v = 0.1!: st = v * True: Debug.Print st; v * True; True * v; v * v; v * 2; v * -1
+st = IIf(True, 0.1!, 1) * (0 Xor True): Debug.Print st
+Debug.Print IIf(True, 0.1!, 1) * True; TypeName(IIf(True, 0.1!, 1) * True); TypeName(v * i); TypeName(v * 5&)
+End Sub
+--- prints
+0.1
+-0.1
+-0.1-0.1 -0.1  0.01  0.2 -0.1 
+-0.1
+-0.1 SingleSingleDouble
+=== date ranges through objects, lengths in wide places
+--- C class
+Public L As Long
+Private vv
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = vv
+End Property
+Public Property Let Value(ByVal x)
+vv = x
+End Property
+--- M standard
+Private ms As Single
+Sub S(n, x)
+Debug.Print n; TypeName(x); x
+End Sub
+Sub P(sg As Single, ByVal ll As LongLong)
+Dim o As Object, q As New C
+Set o = q
+o.Value = LenB((sg)): S 1, o.Value
+o.Value = Len((ms)): S 2, o.Value
+On Error Resume Next
+q.L = CByte((ll)): S 3, q.L
+q.L = 9: q.L = CByte(((ll))): S 4, q.L: S 5, Err.Number
+End Sub
+Sub Main()
+Dim o As New C, d As Double, dt As Date, v
+P 1.25, 300
+P 1.25, 3
+ms = 2.5
+P 1.255, 3
+On Error Resume Next
+o.Value = #1/1/2000#
+d = 7: d = 2147483647 - (-o): S 6, d: S 7, Err.Number: Err.Clear
+v = 7: v = 2147483647 - (-o): S 6, v: S 7, Err.Number: Err.Clear
+v = 7: v = o + 2147483647: S 6, v: S 7, Err.Number: Err.Clear
+v = 7: v = 1.5 + (2147483647 - (-o)): S 6, v: S 7, Err.Number: Err.Clear
+d = 7: d = 1.5 + (2147483647 - (-o)): S 6, d: S 7, Err.Number: Err.Clear
+dt = #1/1/2000#: v = dt
+d = 7: d = 1.5 + (2147483647 - (-v)): S 6, d: S 7, Err.Number: Err.Clear
+d = 7: d = 1.5 + (2147483647 - (-dt)): S 6, d: S 7, Err.Number: Err.Clear
+d = 7: d = 2147483647 + dt: S 6, d: S 7, Err.Number: Err.Clear
+End Sub
+--- prints
+ 1 Long 8 
+ 2 Long 1 
+ 3 Long 0 
+ 4 Long 9 
+ 5 Long 6 
+ 1 Long 8 
+ 2 Long 1 
+ 3 Long 3 
+ 4 Long 3 
+ 5 Long 0 
+ 1 Long 10 
+ 2 Long 3 
+ 3 Long 3 
+ 4 Long 3 
+ 5 Long 0 
+ 6 Double 7 
+ 7 Long 6 
+ 6 Integer 7 
+ 7 Long 6 
+ 6 Integer 7 
+ 7 Long 6 
+ 6 Integer 7 
+ 7 Long 6 
+ 6 Double 7 
+ 7 Long 6 
+ 6 Double 2147520174.5 
+ 7 Long 0 
+ 6 Double 7 
+ 7 Long 6 
+ 6 Double 7 
+ 7 Long 6 
+=== text of booleans in arithmetic
+--- M standard
+Sub Main()
+Dim s As String, v, l As Long, d As Double, t As String
+s = "True": t = "5"
+On Error Resume Next
+l = 7: l = s * 2: Debug.Print l; Err.Number: Err.Clear
+l = 7: l = s + 2: Debug.Print l; Err.Number: Err.Clear
+l = 7: l = 2 - s: Debug.Print l; Err.Number: Err.Clear
+l = 7: l = -s: Debug.Print l; Err.Number: Err.Clear
+l = 7: l = s \ 1: Debug.Print l; Err.Number: Err.Clear
+l = 7: l = s Mod 2: Debug.Print l; Err.Number: Err.Clear
+l = 7: l = s ^ 2: Debug.Print l; Err.Number: Err.Clear
+l = 7: l = s / 2: Debug.Print l; Err.Number: Err.Clear
+l = 7: l = t * s: Debug.Print l; Err.Number: Err.Clear
+v = s
+l = 7: l = v * 2: Debug.Print l; Err.Number: Err.Clear
+l = 7: l = -v: Debug.Print l; Err.Number: Err.Clear
+l = 7: l = v * t: Debug.Print l; Err.Number: Err.Clear
+v = 7: v = s * 2: Debug.Print v; Err.Number: Err.Clear
+v = 7: v = t * 2: Debug.Print v; Err.Number: Err.Clear
+End Sub
+--- prints
+ 7  13 
+ 7  13 
+ 7  13 
+ 7  13 
+ 7  13 
+ 7  13 
+ 7  13 
+ 7  13 
+ 7  13 
+ 7  13 
+ 7  13 
+ 7  13 
+ 7  13 
+ 10  0 

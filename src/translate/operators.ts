@@ -45,6 +45,14 @@ export class OperatorTranslator {
 		return call(this.x.helper(VARIANT_OPERATORS[op] as string), args);
 	}
 
+	private isSingle({ type }: TExpr): boolean {
+		return type.kind === 'scalar' && type.name === 'Single';
+	}
+
+	private tagged(v: TExpr): Expr {
+		return call(this.x.helper('asNumericVariant'), [v.expr, str('Single')]);
+	}
+
 	/** `vbTextCompare` for `Like` in an Option Compare Text module. */
 	private compareArgs(l: TExpr, r: TExpr): Expr[] {
 		return this.x.ctx.compareText &&
@@ -77,7 +85,7 @@ export class OperatorTranslator {
 				if (v.cat === 'int') return { kind: 'unary', op: '~', operand: v.expr };
 				return call(this.x.helper('vbNot'), [
 					v.expr,
-					...(v.cat === 'string' ? [str('strict')] : []),
+					...(v.cat === 'string' || v.cat === 'object' ? [str('strict')] : []),
 				]);
 		}
 	}
@@ -101,6 +109,16 @@ export class OperatorTranslator {
 		const folded = this.x.ctx.facts.doubles.fold(e);
 		if (folded !== undefined) return this.constant(e, l.expr, r.expr, folded);
 		const numbers = isNumber(l.cat) && isNumber(r.cat);
+		// What a Variant holds decides whether a Single is widened, or read as its decimal text.
+		const args = [l, r].map((v) => (!numbers && this.isSingle(v) ? this.tagged(v) : v.expr));
+		// The default value of a declared object overflows as a declared number does.
+		if (
+			['+', '-', '*'].includes(e.operator) &&
+			(l.cat === 'object' || r.cat === 'object') &&
+			l.cat !== 'variant' &&
+			r.cat !== 'variant'
+		)
+			args.push(str('strict'));
 		// A typed Date outside the representable year range raises error 6 before assignment.
 		if (
 			(e.operator === '+' || e.operator === '-') &&
@@ -112,26 +130,26 @@ export class OperatorTranslator {
 		switch (e.operator) {
 			case '+':
 				if (numbers) return this.checked(e, binary('+', l.expr, r.expr));
-				return this.helperCall('+', [l.expr, r.expr]);
+				return this.helperCall('+', args);
 			case '/':
 				// `/` by zero is error 11 in VBA (JavaScript gives Infinity): native only for a literal.
-				if (!numbers) return this.helperCall('/', [l.expr, r.expr]);
+				if (!numbers) return this.helperCall('/', args);
 				return nonZeroLiteral(e.right)
 					? this.checked(e, binary('/', l.expr, r.expr))
-					: this.quotient(e, this.helperCall('/', [l.expr, r.expr]));
+					: this.quotient(e, this.helperCall('/', args));
 			case '-':
 			case '*':
 				return numbers
 					? this.checked(e, binary(e.operator, l.expr, r.expr))
-					: this.helperCall(e.operator, [l.expr, r.expr]);
+					: this.helperCall(e.operator, args);
 			case '^':
 				// The VBA runtime reports invalid powers (e.g. a negative base with a fractional exponent).
 				return numbers &&
 					e.right.kind === 'NumberLiteral' &&
 					Number.isInteger(e.right.value) &&
 					e.right.value >= 0
-					? binary('**', l.expr, r.expr)
-					: this.helperCall('^', [l.expr, r.expr]);
+					? this.checked(e, binary('**', l.expr, r.expr))
+					: this.helperCall('^', args);
 			case '\\':
 				return this.helperCall('\\', [l.expr, r.expr]);
 			case 'Mod':
@@ -194,11 +212,16 @@ export class OperatorTranslator {
 
 	/** `And`, `Or`, ... of other operands. A typed String is no Boolean, whatever it spells. */
 	private bitwise(op: string, l: TExpr, r: TExpr): Expr {
-		const strict =
-			(l.cat === 'string' || r.cat === 'string') &&
-			l.type.kind === 'scalar' &&
-			r.type.kind === 'scalar';
+		const text = (v: TExpr) => v.cat === 'string' || v.cat === 'object';
+		const strict = (text(l) || text(r)) && l.cat !== 'variant' && r.cat !== 'variant';
 		return this.helperCall(op, [l.expr, r.expr, ...(strict ? [str('strict')] : [])]);
+	}
+
+	/** `Year(v)`: a library function of a Variant, which may be Null and gives Null then. */
+	private passesNull(e: Expression): boolean {
+		const call = e.kind === 'CallOrIndex' ? this.x.ctx.bound.invocation(e) : undefined;
+		const [first] = call?.kind === 'library' ? call.site.params : [];
+		return !!first?.expression && this.x.typeOf(first.expression).kind === 'variant';
 	}
 
 	/** `a & b & c`: keep Null and binary strings out of JS template literals. */
@@ -214,7 +237,8 @@ export class OperatorTranslator {
 		const values = parts.map((p) => this.x.value(p));
 		if (
 			this.x.ctx.facts.usesByteStrings ||
-			values.some((v) => v.cat === 'variant' || v.cat === 'object' || v.cat === 'array')
+			values.some((v) => v.cat === 'variant' || v.cat === 'object' || v.cat === 'array') ||
+			parts.some((p) => this.passesNull(p))
 		) {
 			return call(
 				this.x.helper('Concat'),

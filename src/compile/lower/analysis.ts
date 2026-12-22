@@ -252,7 +252,9 @@ export class ProgramAnalysis {
 		for (const p of procs) {
 			const scan = this.scans.get(p) as ProcScan;
 			const f = p.facts;
-			if (scan.touchesObjects || scan.creates.size > 0 || f.dynamic || f.implicitCalls) {
+			// What a debugger evaluates can drop an object in any procedure.
+			const used = scan.touchesObjects || scan.creates.size > 0 || f.dynamic || f.implicitCalls;
+			if (used || this.options.debug) {
 				this.lifetimeProcs.add(p);
 			}
 		}

@@ -15,6 +15,7 @@ import type { DebugField, DebugTable } from '../../abi/debug-table';
 import type { Adapter } from '../adapt';
 import { ElementRef, FieldRef } from '../addresses';
 import { ClassInstance } from '../classes';
+import { HeldCell } from '../lifetime';
 import type { DebugLocal, DebugMember, DebugValue } from './types';
 
 export const LIMITS = { frames: 32, slots: 32, name: 128, text: 256, members: 100 } as const;
@@ -109,7 +110,7 @@ export class ValueReader {
 	}
 
 	private variable(ref: Ref): Value | undefined {
-		if (this.own.has(ref)) return ref.get();
+		if (this.own.has(ref) || ref instanceof HeldCell) return ref.get();
 		return ref instanceof Cell ? (field(ref, 'value') as Value | undefined) : undefined;
 	}
 

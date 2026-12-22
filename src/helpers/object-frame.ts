@@ -74,7 +74,11 @@ export class ObjectFrame {
 	leave(): void {
 		this.giveBack();
 		this.variables.leave();
-		for (const [, subject] of [...this.subjects].sort(([a], [b]) => a - b)) drop(subject);
+		// With blocks in source order, then the loops, whose slots are negative.
+		const order = (slot: number): number =>
+			(slot < 0 ? Number.MAX_SAFE_INTEGER / 2 : 0) + Math.abs(slot);
+		const slots = [...this.subjects].sort(([a], [b]) => order(a) - order(b));
+		for (const [, subject] of slots) drop(subject);
 		drop(this.me);
 	}
 }

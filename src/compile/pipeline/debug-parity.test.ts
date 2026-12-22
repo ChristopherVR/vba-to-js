@@ -341,3 +341,50 @@ describe('debug builds', () => {
 		expect(createProgram().supportsDebugger).toBe(false);
 	});
 });
+
+describe('a debug build of a program that counts objects', () => {
+	const modules = [
+		{
+			name: 'M',
+			kind: 'standard' as const,
+			source: `Sub Main()
+ Dim o As New C
+ Sb 1, 2 + 3
+End Sub
+Sub Sb(n, Optional m, Optional k)
+ Debug.Print "a"
+ Debug.Print "b"
+End Sub`,
+		},
+		{
+			name: 'C',
+			kind: 'class' as const,
+			source: 'Private Sub Class_Terminate()\nDebug.Print "bye"\nEnd Sub',
+		},
+	];
+	const run = async (make: typeof compileProgram) => {
+		const log: string[] = [];
+		const program = make({
+			modules,
+			session: { debug: { print: (line: string) => log.push(line) } },
+			debugger: {
+				breakpoints: [{ module: 'M', line: 6 }],
+				onPause: async (pause, inspector) => {
+					log.push(JSON.stringify(pause.stack[0]?.locals));
+					await inspector?.evaluate('New C');
+					return 'continue' as const;
+				},
+			},
+		});
+		await program.run('Main');
+		program.dispose();
+		return log;
+	};
+
+	it('shows omitted and temporary arguments, and drops what a watch made as the interpreter does', async () => {
+		const log = await run(compileProgram);
+		expect(log).toEqual(await run(createInterpreter as unknown as typeof compileProgram));
+		expect(log[0]).toContain('"name":"k"');
+		expect(log.slice(1)).toEqual(['a', 'bye', 'b']);
+	});
+});

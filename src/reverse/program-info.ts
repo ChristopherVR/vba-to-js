@@ -60,6 +60,8 @@ export class ProgramInfo implements TypeNames {
 	readonly classes = new Map<string, ClassInfo>();
 	/** User-defined types (interfaces and object type aliases) and enums by lower-case name. */
 	readonly records = new Set<string>();
+	/** The fields of each user-defined type (none when two types share the name). */
+	private readonly fields = new Map<string, readonly B.Node[]>();
 	readonly enums = new Map<string, readonly string[]>();
 	/** Enums of strings, written as one constant per member: enum -> member -> constant name. */
 	readonly stringEnums = new Map<string, Map<string, string>>();
@@ -104,12 +106,12 @@ export class ProgramInfo implements TypeNames {
 					type: 'TSTypeLiteral',
 					members: d.body.body,
 				} as B.TSTypeLiteral);
-			else this.records.add(lower(d.id.name));
+			else this.record(d.id.name, d.body.body);
 		}
 		if (d.type === 'TSTypeAliasDeclaration') {
 			const t = d.typeAnnotation;
 			if (handwritten) this.aliases.set(lower(d.id.name), t);
-			else if (isRecordAlias(d)) this.records.add(lower(d.id.name));
+			else if (isRecordAlias(d)) this.record(d.id.name, (t as B.TSTypeLiteral).members);
 			// `type Range = VbObject`: the translator's host classes keep their own name.
 			else if (t.type === 'TSTypeReference') this.classNames.add(lower(d.id.name));
 			else this.aliases.set(lower(d.id.name), t);
@@ -127,6 +129,21 @@ export class ProgramInfo implements TypeNames {
 			for (const m of members)
 				this.enumMembers.set(lower(m), (this.enumMembers.get(lower(m)) ?? 0) + 1);
 		}
+	}
+
+	private record(name: string, fields: readonly B.Node[]): void {
+		this.fields.set(lower(name), this.records.has(lower(name)) ? [] : fields);
+		this.records.add(lower(name));
+	}
+
+	/** The type of a field of a user-defined type. */
+	fieldType(record: string, field: string): VbaType | null {
+		for (const m of this.fields.get(lower(record)) ?? []) {
+			if (m.type !== 'TSPropertySignature' || m.key.type !== 'Identifier') continue;
+			if (lower(m.key.name) !== lower(field)) continue;
+			return this.typeOf(m.typeAnnotation?.typeAnnotation as B.TSType | undefined);
+		}
+		return null;
 	}
 
 	/** The declaration of a class of the program, by name. */

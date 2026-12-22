@@ -312,11 +312,16 @@ export class CallWriter {
 			case 'Len':
 			case 'LenB': {
 				// Of a number held in a variable, `declaredLength` is the size of its type.
-				const kind = args.length === 1 && args[0] ? this.x.kindOf(args[0]) : null;
+				let [value] = args;
+				if (
+					value?.type === 'CallExpression' &&
+					this.helperName(value.callee) === 'asNumericVariant'
+				)
+					value = value.arguments[0] as B.Expression;
+				const kind = args.length === 1 && value ? this.x.kindOf(value) : null;
 				const sized = !!kind && !kind.array && !kind.object && !UNSIZED.has(kind.name);
-				return !this.ctx.handwritten && sized && args[0]?.type === 'Identifier'
-					? atom(`${name}((${arg(0).text}))`)
-					: this.applied(name, args);
+				const text = sized && !this.ctx.handwritten ? arg(0).text : '';
+				return /^\w+$/.test(text) ? atom(`${name}((${text}))`) : this.applied(name, args);
 			}
 			case 'vbRequireObject':
 				return args.length === 1
