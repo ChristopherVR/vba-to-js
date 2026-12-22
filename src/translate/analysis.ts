@@ -75,6 +75,8 @@ export class ProgramFacts {
 
 	/** The storage VarPtr and StrPtr ask the address of. */
 	readonly addresses: AddressFacts;
+	/** A With block over a field that is a record, which a store into the field must not replace. */
+	recordPlaces = false;
 	/** The String places that tell the null string from "". */
 	readonly nullText: NullText;
 
@@ -89,6 +91,7 @@ export class ProgramFacts {
 		for (const module of bound.modules)
 			for (const iface of module.implements) this.interfaces.add(iface);
 		this.addresses = new AddressFacts(bound);
+		this.recordPlaces = this.addresses.uses;
 		for (const p of this.addresses.refParams) this.refParams.add(p);
 		for (const local of this.addresses.cells) this.cells.add(local);
 		for (const proc of bound.procedures()) {
@@ -238,6 +241,8 @@ export class ProgramFacts {
 		};
 		forEachStatement(proc.declaration.body, (s: Statement) => {
 			if (s.kind === 'Call') this.site(s, first, proc.module);
+			if (s.kind === 'With' && s.object.kind === 'MemberAccess')
+				this.recordPlaces ||= this.bound.typeOf(s.object).kind === 'udt';
 			if (s.kind === 'RaiseEvent' && !first) this.raise(proc, s);
 			if (s.kind === 'Assignment' && first) {
 				const value = this.bound.typeOf(s.value);

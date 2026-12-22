@@ -8334,7 +8334,7 @@ c.R(n) = 4
 Debug.Print n
 q = 2: Ix(q) = "q": Debug.Print Ix(q)
 End Sub
---- Remote standard
+--- Echo standard
 Function Later(ByVal x As Variant) As Variant
 If IsObject(x) Then
 Set Later = x
@@ -8397,7 +8397,7 @@ Dim n As Box
 Debug.Print KB(n)
 Debug.Print Err.Number
 End Sub
---- Remote standard
+--- Echo standard
 Function Later(ByVal x As Variant) As Variant
 If IsObject(x) Then
 Set Later = x
@@ -8459,7 +8459,7 @@ Debug.Print Format(a, "0.00"); Array(a, x)(0); Join(Array(b, "q"), "-")
 a = x
 Debug.Print a
 End Sub
---- Remote standard
+--- Echo standard
 Function Later(ByVal x As Variant) As Variant
 If IsObject(x) Then
 Set Later = x
@@ -8508,7 +8508,7 @@ On Error Resume Next
 Debug.Print F(New Collection)
 Debug.Print Err.Number
 End Sub
---- Remote standard
+--- Echo standard
 Function Later(ByVal x As Variant) As Variant
 If IsObject(x) Then
 Set Later = x
@@ -8563,7 +8563,7 @@ Debug.Print Err.Number; TypeName(z(0))
 Err.Clear: d("b") = c
 Debug.Print Err.Number; TypeName(d("b"))
 End Sub
---- Remote standard
+--- Echo standard
 Function Later(ByVal x As Variant) As Variant
 If IsObject(x) Then
 Set Later = x
@@ -8774,3 +8774,101 @@ take Box
 <num 5 Double
 take Box
 <<Box 5 
+=== with keeps its object over a call
+--- C class
+Public N As Long
+Public Sub Hit()
+G.Reset
+N = N + 1
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+--- D class
+Public N As Long
+--- G standard
+Public Cur As D, Lim As Long, Cc As C, R As Rec
+Public Type Inner
+Y As Long
+A(1) As Long
+End Type
+Public Type Rec
+X As Long
+In_ As Inner
+End Type
+Public Sub Reset()
+Set Cur = Nothing
+Lim = Lim - 1
+End Sub
+Public Sub Drop()
+Set Cc = Nothing
+End Sub
+--- M standard
+Private mD As D, mI As Integer
+Private Sub Clear()
+Set mD = New D: mD.N = 100: mI = 2
+End Sub
+Sub Fill(r As Rec)
+Dim s As Rec
+With r.In_
+s.In_.Y = 3: s.In_.A(1) = 4
+r.In_ = s.In_
+.Y = .Y + 1
+End With
+With r
+s.X = 9
+r = s
+.X = .X + 1
+End With
+End Sub
+Sub Main()
+Dim i As Long, r As Rec, a(1) As Rec, k As D
+Set mD = New D
+With mD
+.N = 1
+Clear
+.N = .N + 1
+Debug.Print .N; mD.N
+End With
+Set Cur = New D
+With Cur
+Reset
+.N = 5
+Debug.Print .N; Cur Is Nothing
+End With
+mI = 5
+For i = 1 To mI
+Clear
+Debug.Print i;
+Next
+Debug.Print
+Lim = 6
+For i = 1 To Lim Step Lim - 4
+Reset
+Debug.Print i; Lim;
+Next
+Debug.Print
+Set Cc = New C
+With Cc
+Drop
+.N = 7
+Debug.Print .N
+End With
+Debug.Print "after"
+Fill r
+Debug.Print r.X; r.In_.Y; r.In_.A(1)
+With a(1)
+Fill a(1)
+Debug.Print .X; .In_.Y
+End With
+End Sub
+--- prints
+ 2  100 
+ 5 True
+ 1  2  3  4  5 
+ 1  5  3  4  5  3 
+ 7 
+bye 7 
+after
+ 10  3  4 
+ 10  3 

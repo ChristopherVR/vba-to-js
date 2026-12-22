@@ -4,7 +4,7 @@
 // known by its name, and a property, a record field or an array element by what it belongs to.
 import { VbaRuntimeError, vLLng, type AddressSpace, type VbaArray } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
-import { copy, isRecord } from './arrays';
+import { copy, isRecord, storeRecord } from './arrays';
 import { lib } from './library-adapter';
 import { CStr } from './library-text';
 import { session } from './session';
@@ -35,8 +35,6 @@ export function textRef(place: Ref<NullableString> | Ref<string>): Located<strin
 /** Keys of what has no object of its own: variables by name, the properties of an instance. */
 const named = new WeakMap<AddressSpace, Map<string, object>>();
 const owned = new WeakMap<object, Map<PropertyKey, object>>();
-/** A record that took the place of another one by assignment keeps its address. */
-const places = new WeakMap<object, object>();
 
 function keyIn<K>(map: Map<K, object>, name: K): object {
 	let key = map.get(name);
@@ -53,8 +51,7 @@ function keysOf<T extends object, K>(maps: WeakMap<T, Map<K, object>>, of: T): M
 const address = (at: number): LongPtr => fromValue(vLLng(BigInt(at))) as LongPtr;
 
 const fieldAddress = (record: object, index: number): number =>
-	session().addresses.of(places.get(record) ?? record, Object.keys(record).length * 24) +
-	index * 24;
+	session().addresses.of(record, Object.keys(record).length * 24) + index * 24;
 
 /** `VarPtr(x)`: the address of the storage behind a reference; error 13 for a whole array. */
 export function VarPtr(place: Ref<any>): LongPtr {
@@ -110,9 +107,10 @@ export function StrPtr(value: Variant, ...how: (Ref<any> | 'empty')[]): LongPtr 
 export const AddressOf = (procedure: (...args: never[]) => unknown): LongPtr =>
 	address(session().addresses.of(procedure));
 
-/** `a = b` for records in a project that uses VarPtr: the copy keeps the address `a` had. */
+/** `a = b` for records where the place `a` matters: its fields take the values of `b`. */
 export function copyRecord<T>(value: T, target: T): T {
 	const out = copy(value);
-	if (isRecord(out) && isRecord(target)) places.set(out, places.get(target) ?? target);
-	return out;
+	if (!isRecord(out) || !isRecord(target)) return out;
+	storeRecord(target, out);
+	return target;
 }

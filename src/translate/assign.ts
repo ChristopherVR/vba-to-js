@@ -82,7 +82,7 @@ export class AssignTranslator {
 			isPlace &&
 			this.x.typeOf(s.value).kind === t.kind
 		) {
-			if (t.kind === 'udt' && this.ctx.facts.addresses.uses && named(s.target))
+			if (t.kind === 'udt' && this.ctx.facts.recordPlaces && named(s.target))
 				return call(this.x.helper('copyRecord'), [v, this.x.expr(s.target)]);
 			return call(this.x.helper('copy'), [v]);
 		}

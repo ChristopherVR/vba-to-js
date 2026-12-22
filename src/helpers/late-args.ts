@@ -67,13 +67,23 @@ function place(args: Variant[], params: string[]): Variant[] {
 	return slots;
 }
 
+/** An object given for a typed parameter, whose value an awaited call reads before it converts. */
+export class Unread {
+	constructor(
+		readonly value: Variant,
+		readonly convert: (value: Variant) => Variant,
+	) {}
+}
+
 /** Resolve names and types against the selected method. A different class with the
- * same method name can have different argument names and ByRef positions. */
+ * same method name can have different argument names and ByRef positions. With `defer`, an object
+ * a typed parameter takes the value of comes back as an {@link Unread}. */
 export function memberArguments(
 	target: object,
 	name: string,
 	args: Variant[],
 	setter = false,
+	defer = false,
 ): Variant[] {
 	const metadata = (key: string) =>
 		dispatchName(target, DISPATCH_PREFIX + key + ':' + name.toLowerCase());
@@ -97,8 +107,15 @@ export function memberArguments(
 		const writable = refs.has(String(i));
 		if (arg instanceof LateReference && writable) return arg.place;
 		const type = types?.[i];
-		let value = hostArgument(arg);
-		if (type) value = fromStored(letAs(Number(type), toValue(value), session()));
+		const convert = (from: Variant): Variant => {
+			const typed = fromStored(letAs(Number(type), toValue(from), session()));
+			return writable ? ref(typed) : typed;
+		};
+		const value = hostArgument(arg);
+		if (type) {
+			const object = defer && toValue(value).vt === 9;
+			return object ? new Unread(value, convert) : convert(value);
+		}
 		if (writable) return ref(value);
 		return params?.[i]?.endsWith('?') && value === undefined ? optionalValue(value) : value;
 	});

@@ -17,7 +17,7 @@ import { copyArray } from './arrays';
 import { readDefaultAsync, readValue, readValues } from './async-values';
 import { formObjects, isForm } from './form-registry';
 import { hostMembers, hostValue, setReference } from './implicit';
-import { hostArgument, memberArguments } from './late-args';
+import { hostArgument, memberArguments, Unread } from './late-args';
 import { dispatchName, find, findOwn, read } from './lookup';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
@@ -70,6 +70,10 @@ export async function vbCallAsync(
 			if (!Array.isArray(member) && isScalar(member)) throw new VbaRuntimeError(450);
 			return vbIndexAsync(member, ...args.map(hostArgument));
 		}
+		if (found !== undefined && dispatched(target, 'types', found)) {
+			const method = read(target, found) as (...given: Variant[]) => Variant;
+			return await Reflect.apply(method, target, await awaitedArguments(target, found, args));
+		}
 	}
 	return await vbCall(target, name, ...args);
 }
@@ -103,7 +107,20 @@ async function callSetter(target: object, name: string, args: Variant[]): Promis
 	const key = find(target, [name], 'set') ?? noMember(name);
 	const method = read(target, key);
 	if (typeof method !== 'function') throw new VbaRuntimeError(450);
-	await Reflect.apply(method, target, memberArguments(target, key, args, true));
+	await Reflect.apply(method, target, await awaitedArguments(target, key, args, true));
+}
+
+/** The arguments of a member, each object that a typed parameter takes the value of read in order. */
+async function awaitedArguments(
+	target: object,
+	key: string,
+	args: Variant[],
+	setter = false,
+): Promise<Variant[]> {
+	const out = memberArguments(target, key, args, setter, true);
+	for (const [i, arg] of out.entries())
+		if (arg instanceof Unread) out[i] = arg.convert(await readValue(arg.value));
+	return out;
 }
 
 /** `obj.Name = value` by name, with VBA's error for a member that cannot be assigned. */
@@ -119,7 +136,12 @@ export async function vbSetMemberAsync(
 		return await bridge.store(access, name, [], object ? await asVariantAsync(value) : value);
 	const setter = isTarget(target) && dispatched(target, access, name);
 	if (setter) return callSetter(target, setter, [value]);
-	if (isTarget(target) && dispatched(target, 'get', name))
+	const other = access === 'set' ? 'let' : 'set';
+	if (
+		isTarget(target) &&
+		(dispatched(target, 'get', name) ||
+			(dispatched(target, other, name) && !(access === 'let' && storedAs(target, name))))
+	)
 		return vbStoreIndexAsync(target, name, access, value);
 	if (isTarget(target) && behindForm(target, name)) return vbAssign(target, name, value, access);
 	const as = isTarget(target) ? storedAs(target, name) : undefined;

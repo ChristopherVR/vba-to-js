@@ -20,6 +20,7 @@ import {
 	STORED_OBJECT,
 } from '../bridge/names';
 import { arrayStore } from './array-store';
+import { isRecord, storeRecord } from './arrays';
 import { boundary } from './boundary';
 import { asVariant } from './implicit';
 import { hostArgument, lateValue, memberArguments } from './late-args';
@@ -45,7 +46,12 @@ const letValue = (value: Variant): Variant => (isObject(value) ? asVariant(value
 
 /** Stores an already evaluated Let value in a statically bound array. */
 export function vbStoreArray(value: unknown, target: unknown[], ...indices: number[]): void {
-	elementRef(target, indices).value = value;
+	const place = elementRef(target, indices);
+	if (isRecord(value)) {
+		const held = place.value;
+		if (isRecord(held)) return storeRecord(held, value);
+	}
+	place.value = value;
 }
 
 /** Early binding evaluates the right side before the receiver and property indices. */

@@ -13,7 +13,6 @@ import type {
 	WhileStatement,
 	WithStatement,
 } from 'vba-interpreter/lang';
-import { forEachChild } from 'vba-interpreter/lang';
 import { binary, call, exprStmt, id, lit, str, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import { VARIANT } from 'vba-interpreter/semantic';
 import type { BodyTranslator } from './body';
@@ -21,6 +20,7 @@ import { at, type LoopFrame } from './context';
 import { dropsObjects, endTest, holdsObject } from './lifetime';
 import { variantExpr, wideNumber } from './numeric-variant';
 import { Selection } from './select';
+import { isStable, literalNumber, withName } from './stable';
 
 export class ControlTranslator {
 	readonly select: Selection;
@@ -275,11 +275,12 @@ export class ControlTranslator {
 		// A variable the block does not assign is its own alias; anything else is evaluated once.
 		const simple =
 			s.object.kind === 'Name' &&
-			subject.kind === 'id' &&
-			// Counting objects, the block keeps the object its variable had.
-			!(this.body.proc.objectSlots && holdsObject(this.x.typeOf(s.object))) &&
 			// A record is reached through its variable in VBA, so the alias follows reassignment.
-			(this.x.typeOf(s.object).kind === 'udt' || isStable(s.object, s.body, this.body));
+			(this.x.typeOf(s.object).kind === 'udt' ||
+				(subject.kind === 'id' &&
+					// Counting objects, the block keeps the object its variable had.
+					!(this.body.proc.objectSlots && holdsObject(this.x.typeOf(s.object))) &&
+					isStable(s.object, s.body, this.body)));
 		if (simple) {
 			this.body.proc.withs.set(s, subject);
 			return this.body.list(s.body, s.span.end.offset, s.span.start.line);
@@ -333,54 +334,4 @@ export class ControlTranslator {
 		}
 		return this.body.untranslated(s, `Exit ${s.target} outside a ${s.target} loop`);
 	}
-}
-
-const literalNumber = (e: Expression): number | undefined => {
-	if (e.kind === 'NumberLiteral') return e.value;
-	if (e.kind === 'Unary' && e.operator === '-' && e.operand.kind === 'NumberLiteral')
-		return -e.operand.value;
-	return undefined;
-};
-
-/** A readable name for a With subject: its last name, lower camel case. */
-function withName(e: Expression): string {
-	let n: Expression = e;
-	for (;;) {
-		if (n.kind === 'CallOrIndex') n = n.target;
-		else if (n.kind === 'Paren') n = n.expression;
-		else break;
-	}
-	const name =
-		n.kind === 'MemberAccess'
-			? n.member.name
-			: n.kind === 'Name'
-				? n.name.name
-				: n.kind === 'New'
-					? (n.type.parts.at(-1)?.name ?? 'item')
-					: 'item';
-	return name.charAt(0).toLowerCase() + name.slice(1);
-}
-
-/** Whether a loop bound can be read each pass: a literal, constant or a variable the body never assigns. */
-function isStable(e: Expression, loopBody: readonly Statement[], body: BodyTranslator): boolean {
-	if (e.kind === 'NumberLiteral' || e.kind === 'StringLiteral') return true;
-	if (e.kind === 'Unary' && e.operand.kind === 'NumberLiteral') return true;
-	if (e.kind !== 'Name') return false;
-	const b = body.ctx.bound.binding(e);
-	if (!b) return false;
-	if (b.kind === 'const' || b.kind === 'enumMember') return true;
-	if (b.kind !== 'variable' && b.kind !== 'param') return false;
-	const symbol = b.symbol;
-	let written = false;
-	const visit = (n: Statement | Expression): void => {
-		if (written) return;
-		if (n.kind === 'Assignment' && (n.target.kind === 'Name' || n.target.kind === 'MemberAccess')) {
-			const t = body.ctx.bound.binding(n.target);
-			if (t && 'symbol' in t && t.symbol === symbol) written = true;
-		}
-		if ((n.kind === 'Call' || n.kind === 'CallOrIndex') && symbol.usage.passedByRef) written = true;
-		forEachChild(n as never, visit as never);
-	};
-	for (const s of loopBody) visit(s);
-	return !written;
 }
