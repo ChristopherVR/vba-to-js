@@ -109,8 +109,13 @@ export class MachineBlocks {
 				)
 					return bad();
 				const name = first.expression.left.name;
-				this.start('With', 'With ' + x.text(first.expression.right), name);
-				this.st.proc.withs.push(role === 'withRecord' ? name + '.value' : name);
+				const source = first.expression.right;
+				this.start('With', 'With ' + x.text(source), name);
+				const subject = role === 'withRecord' ? name + '.value' : name;
+				const type = role === 'withRecord' ? x.placeOf(source) : x.kindOf(source);
+				if (type) this.st.proc.subjects.set(subject, type);
+				else this.st.proc.subjects.delete(subject);
+				this.st.proc.withs.push(subject);
 				return true;
 			}
 			case 'endWith':
