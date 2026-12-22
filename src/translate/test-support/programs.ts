@@ -11,21 +11,20 @@ export interface Program {
 }
 
 export function parsePrograms(text: string): Program[] {
-	return text
-		.split(/^=== /m)
-		.slice(1)
-		.map((block) => {
-			const [name = '', ...parts] = block.split(/\n--- /);
-			const modules: VbaModuleInput[] = [];
-			let prints = '';
-			for (const part of parts) {
-				const end = part.indexOf('\n');
-				const [title = '', kind] = part.slice(0, end).split(' ');
-				if (kind === undefined) prints = part.slice(end + 1).replace(/\n$/, '');
-				else modules.push({ name: title, kind: kind as 'standard', source: part.slice(end + 1) });
-			}
-			return { name, modules, prints };
-		});
+	const [before, ...blocks] = text.split(/^=== /m);
+	if (before) throw new Error(`Not in a program: ${before.slice(0, 80)}`);
+	return blocks.map((block) => {
+		const [name = '', ...parts] = block.split(/\n--- /);
+		const modules: VbaModuleInput[] = [];
+		let prints = '';
+		for (const part of parts) {
+			const end = part.indexOf('\n');
+			const [title = '', kind] = part.slice(0, end).split(' ');
+			if (kind === undefined) prints = part.slice(end + 1).replace(/\n$/, '');
+			else modules.push({ name: title, kind: kind as 'standard', source: part.slice(end + 1) });
+		}
+		return { name, modules, prints };
+	});
 }
 
 const read = (file: string): Program[] =>

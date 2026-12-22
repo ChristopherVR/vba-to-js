@@ -14161,3 +14161,1113 @@ End Sub
 T
 got 9 
 x
+=== record assignment keeps storage
+--- M standard
+Private Type In1
+n As Long
+s As String
+End Type
+Private Type R
+i As In1
+a(2) As Long
+d() As Long
+End Type
+Sub Copy(x As Long, y As Long, r As R, o As R)
+r = o
+Debug.Print x; y
+x = 50
+y = 60
+Debug.Print r.i.n; r.a(1)
+End Sub
+Sub Main()
+Dim r As R, o As R, arr(1) As R
+o.i.n = 5: o.a(1) = 6: ReDim o.d(1): o.d(1) = 3
+Copy r.i.n, r.a(1), r, o
+Debug.Print o.i.n; o.a(1); r.d(1)
+With arr(0)
+arr(0) = o
+Debug.Print .i.n; .a(1)
+.i = r.i
+End With
+Debug.Print arr(0).i.n
+End Sub
+--- prints
+ 5  6 
+ 50  60 
+ 5  6  3 
+ 5  6 
+ 50 
+=== typed byref temporaries
+--- M standard
+Private p As Long
+Sub Q(x As Long)
+Debug.Print "Q"; x; TypeName(x)
+x = x + 1
+End Sub
+Sub D(x As Date)
+Debug.Print "D"; Year(x)
+End Sub
+Sub S(x As String, y As Boolean, Optional z As Double = 2)
+Debug.Print "S" & x & y & z
+End Sub
+Sub Cu(c As Currency, i As Integer, b As Byte)
+Debug.Print c; i; b
+End Sub
+Property Let L(ByVal k As Long, v As Long)
+Debug.Print "L"; k; v
+End Property
+Property Let LR(v As Integer)
+Debug.Print "LR"; v; TypeName(v)
+v = v + 1
+End Property
+Sub Main()
+Dim v, a, n As Integer
+On Error Resume Next
+Q "abc": Debug.Print Err.Number: Err.Clear
+Q "12": Q 3.5: Q (n): Q n + 1
+v = "7": Q (v): Q v & "1"
+a = Array(1, "2", "x")
+Q (a(1)): Q (a(2)): Debug.Print Err.Number: Err.Clear
+D "x": Debug.Print Err.Number: Err.Clear
+D 40000.5
+S 5, "True", "3"
+S 5, "nope": Debug.Print Err.Number: Err.Clear
+Cu 1.23456, 40000, 2: Debug.Print Err.Number: Err.Clear
+Cu 1.23456, "4", 300: Debug.Print Err.Number: Err.Clear
+Cu 1.23456, "4", "30"
+L("3") = "5"
+L(3) = "z": Debug.Print Err.Number: Err.Clear
+LR = "5"
+LR = 40000: Debug.Print Err.Number: Err.Clear
+LR = v
+End Sub
+--- prints
+ 13 
+Q 12 Long
+Q 4 Long
+Q 0 Long
+Q 1 Long
+Q 7 Long
+Q 71 Long
+Q 2 Long
+ 13 
+ 13 
+D 2009 
+S5True3
+ 13 
+ 6 
+ 6 
+ 1.2346  4  30 
+L 3  5 
+ 13 
+LR 5 Integer
+ 6 
+LR 7 Integer
+=== failed calls
+--- M standard
+Function Mk(ByVal n) As C
+Set Mk = New C
+Mk.N = n
+End Function
+Function Col() As Collection
+Dim i
+Set Col = New Collection
+For i = 1 To 3: Col.Add Mk(i): Next
+End Function
+Public Sub Made()
+Debug.Print "made"
+End Sub
+Sub Fail(ByVal c As C)
+Err.Raise 1001
+End Sub
+Sub FailR(c As C)
+Err.Raise 1001
+End Sub
+Sub FailV(ByRef c As Variant)
+Err.Raise 1001
+End Sub
+Function Two(ByVal a As C, ByVal b)
+Two = 1
+End Function
+Sub Main()
+On Error Resume Next
+Fail Mk("a")
+Debug.Print "1"
+FailR Mk("b")
+Debug.Print "2"
+FailV Mk("c")
+Debug.Print "3"
+Debug.Print Mk("d").Boom
+Debug.Print "4"
+Debug.Print Mk("e").Boom(Mk("f"))
+Debug.Print "5"
+Debug.Print Two(Mk("g"), 1 / 0)
+Debug.Print "6"
+Debug.Print Two(Mk("h"), Mk("i").Boom)
+Debug.Print "7"
+Debug.Print Mk("j").N + CLng("x")
+Debug.Print "8"
+Debug.Print CLng(Mk("k").N)
+Debug.Print "end"
+End Sub
+--- C class
+Public N As Variant
+Private Sub Class_Initialize()
+Made
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye " & N
+End Sub
+Public Function Boom(Optional c As C) As Long
+Err.Raise 1000
+End Function
+--- prints
+made
+bye a
+1
+made
+bye b
+2
+made
+bye c
+3
+made
+bye d
+4
+made
+made
+bye f
+bye e
+5
+made
+bye g
+6
+made
+made
+bye i
+bye h
+7
+made
+bye j
+8
+made
+bye k
+end
+=== failed calls with a handler
+--- M standard
+Function Mk(ByVal n) As C
+Set Mk = New C
+Mk.N = n
+End Function
+Function Col() As Collection
+Dim i
+Set Col = New Collection
+For i = 1 To 3: Col.Add Mk(i): Next
+End Function
+Public Sub Made()
+Debug.Print "made"
+End Sub
+Sub Fail(ByVal c As C)
+Err.Raise 1001
+End Sub
+Sub FailR(c As C)
+Err.Raise 1001
+End Sub
+Sub FailV(ByRef c As Variant)
+Err.Raise 1001
+End Sub
+Function Two(ByVal a As C, ByVal b)
+Two = 1
+End Function
+Sub Main()
+On Error GoTo h
+Dim n
+again:
+n = n + 1
+If n = 1 Then Fail Mk("a")
+If n = 2 Then Debug.Print Mk("d").Boom
+If n = 3 Then Debug.Print Two(Mk("g"), 1 / 0)
+If n = 4 Then Debug.Print Mk("j").N + CLng("x")
+Debug.Print "end"
+Exit Sub
+h: Debug.Print "h"; n
+Resume again
+End Sub
+--- C class
+Public N As Variant
+Private Sub Class_Initialize()
+Made
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye " & N
+End Sub
+Public Function Boom(Optional c As C) As Long
+Err.Raise 1000
+End Function
+--- prints
+made
+bye a
+h 1 
+made
+bye d
+h 2 
+made
+bye g
+h 3 
+made
+bye j
+h 4 
+end
+=== loop bounds that are no numbers
+--- M standard
+Sub Main()
+Dim i, v, n As Integer, w, k As Long
+On Error Resume Next
+v = Null: w = "3"
+For i = 1 To v: Debug.Print "never": Next
+Debug.Print Err.Number: Err.Clear
+For n = 1 To v: Debug.Print "never": Next
+Debug.Print Err.Number: Err.Clear
+For i = v To 3: Debug.Print "never2": Exit For: Next
+Debug.Print Err.Number: Err.Clear
+For i = 1 To 3 Step v: Debug.Print "never3": Exit For: Next
+Debug.Print Err.Number: Err.Clear
+For i = 1 To w: Debug.Print i;: Next
+For n = w To 1 Step -1: Debug.Print n;: Next
+v = "x"
+For n = 1 To v: Debug.Print "never": Exit For: Next
+Debug.Print Err.Number: Err.Clear
+For i = 1 To v: Debug.Print "never": Exit For: Next
+Debug.Print Err.Number: Err.Clear
+v = Empty
+For i = 0 To v: Debug.Print i;: Next
+For k = 1 To 3 Step 1.5: Debug.Print k;: Next
+Debug.Print
+End Sub
+--- prints
+never
+ 94 
+never
+ 94 
+never2
+ 94 
+never3
+ 94 
+ 1  2  3  3  2  1 never
+ 13 
+never
+ 13 
+ 0  1  2 
+=== sinks dropped while an event is raised
+--- M standard
+Public A As Sink, B As Sink
+Sub Main()
+Dim s As New Src: Set A = New Sink: Set B = New Sink: A.N = "a": B.N = "b": Set A.S = s: Set B.S = s
+s.Go 1: Debug.Print "after": s.Go 2
+End Sub
+--- Src class
+Public Event E(n)
+Public Sub Go(n)
+RaiseEvent E(n): Debug.Print "raised"
+End Sub
+--- Sink class
+Public WithEvents S As Src
+Public N
+Private Sub S_E(n)
+Debug.Print Me.N; n
+Set A = Nothing: Set B = Nothing
+Debug.Print "dropped"
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "ends " & N
+End Sub
+--- prints
+a 1 
+ends b
+dropped
+ 1 
+dropped
+ends a
+raised
+after
+raised
+=== operands dropped by the rest of a statement
+--- M standard
+Public V
+Function Drop()
+V = Empty: Debug.Print "dropped": Drop = 0
+End Function
+Sub Main()
+V = Array(New C): Debug.Print V(0) Is Drop2()
+V = Array(New C): Debug.Print V(0).N & Drop()
+V = Array(New C): Debug.Print TypeName(V(0)), Drop()
+V = Array(New C): With V(0): Drop: Debug.Print .N: End With
+V = Array(New C): V(0).N = Drop(): Debug.Print "e"
+End Sub
+Function Drop2() As Object
+Drop
+End Function
+--- C class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "t"
+End Sub
+--- prints
+t
+dropped
+False
+t
+dropped
+0
+t
+dropped
+C              0 
+dropped
+
+t
+dropped
+t
+e
+=== records in Static variables and after trapped errors
+--- M standard
+Type R
+O As C
+End Type
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Sub Main()
+Dim i: For i = 1 To 2: Call S(i): Next
+On Error GoTo h
+Dim v: v = Array(Mk("a"), Mk("b"), 1 / 0)
+Exit Sub
+h: Debug.Print "h"; Err.Number: Resume n
+n: Debug.Print "n"
+Dim x As R: Set x.O = Mk("r"): Call Bad(x): Debug.Print "after": End Sub
+Sub S(i)
+Static r As R, a(1) As C
+Set r.O = Mk("s" & i): Set a(0) = Mk("q" & i): Debug.Print "S"; i
+End Sub
+Sub Bad(x As R)
+On Error Resume Next
+Dim y As R: y = x: Set x.O = Nothing: Debug.Print "in"
+Set y.O = Mk(1 / 0): Debug.Print "e"; Err.Number
+Set y.O = Nothing: Debug.Print "out"
+End Sub
+--- C class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "t" & N
+End Sub
+--- prints
+S 1 
+ts1
+tq1
+S 2 
+ta
+tb
+h 11 
+n
+in
+e 11 
+tr
+out
+after
+=== an instance kept by its Class_Terminate is empty
+--- M standard
+Public Keep As Object
+Sub Main()
+Dim c As New C: c.Fill: Set c = Nothing: Debug.Print "x"
+Debug.Print Keep.Show: Keep.Fill: Debug.Print Keep.Show: Set Keep = Nothing: Debug.Print "end"
+End Sub
+--- C class
+Private Type R
+O As D
+End Type
+Private v, o As D, a(1) As D, l As Long, r As R, s As String, d() As D
+Public Sub Fill()
+v = "vv": Set o = New D: Set a(1) = New D: l = 5: Set r.O = New D: s = "s": ReDim d(0): Set d(0) = New D
+End Sub
+Public Function Show()
+Show = TypeName(v) & (o Is Nothing) & (a(1) Is Nothing) & l & s & (r.O Is Nothing)
+End Function
+Private Sub Class_Terminate()
+Debug.Print "c": Set Keep = Me
+End Sub
+--- D class
+Private Sub Class_Terminate()
+Debug.Print "d"
+End Sub
+--- prints
+c
+d
+d
+d
+d
+x
+EmptyTrueTrue5sTrue
+StringFalseFalse5sFalse
+end
+=== records and arrays changed by reference
+--- M standard
+Type R
+O As C
+A() As C
+End Type
+Public M As R, MA() As C
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Sub P(x As R)
+Dim z As R: Set x.O = Mk("p1"): x = z: Debug.Print "p"
+Set x.O = Mk("p2"): ReDim x.A(1): Set x.A(0) = Mk("p3")
+End Sub
+Sub Q(x() As C)
+ReDim x(1): Set x(0) = Mk("q1"): ReDim x(2): Debug.Print "q": Set x(1) = Mk("q2")
+End Sub
+Function FA() As C()
+Dim r(1) As C: Set r(0) = Mk("fa"): FA = r
+End Function
+Sub V(x)
+x = Array(Mk("v1")): Debug.Print "v": x = 1
+End Sub
+Sub Main()
+P M: Debug.Print "1": Q MA: Debug.Print "2": MA = FA(): Debug.Print "3"
+Dim r As R: r = M: M = r: Set M.O = Nothing: Debug.Print "4": P r: Debug.Print "5"
+Dim w: V w: Debug.Print "6": w = FA(): Debug.Print "7": V w: Debug.Print "8"
+Dim c As New Collection: c.Add FA(): c.Add r.O: Debug.Print "9": Set c = Nothing: Debug.Print "10"
+With r: Set .O = Mk("w"): .O.N = "ww": Set .O = Nothing: End With: Debug.Print "11"
+Erase MA: Debug.Print "12"
+End Sub
+--- C class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "t" & N
+End Sub
+--- prints
+tp1
+p
+1
+tq1
+q
+2
+tq2
+3
+4
+tp2
+tp1
+p
+5
+v
+tv1
+6
+7
+tfa
+v
+tv1
+8
+9
+tfa
+10
+tp2
+tww
+11
+tfa
+12
+tp3
+=== arrays and objects given to properties
+--- M standard
+Sub Main()
+Dim h As New H, v, o As Object: Set o = h
+h.V = Array(New C): h.V = 1: Debug.Print "1"
+o.V = Array(New C): o.V = 1: Debug.Print "2"
+Set h.P = New C: Debug.Print "3": Set h.P = Nothing: Debug.Print "4"
+h.L = Array(New C): Debug.Print "5": v = h.L: h.L = 2: Debug.Print "6": v = 0: Debug.Print "7"
+Set o.P = New C: Set o.Q = New C: Debug.Print "8": Set o = Nothing: Set h = Nothing: Debug.Print "9"
+End Sub
+--- H class
+Public V, Q As C
+Private x As C, y
+Property Set P(ByVal n As C)
+Set x = n
+End Property
+Property Let L(ByVal n)
+y = n
+End Property
+Property Get L()
+L = y
+End Property
+--- C class
+Private Sub Class_Terminate()
+Debug.Print "t"
+End Sub
+--- prints
+t
+1
+t
+2
+3
+t
+4
+5
+6
+t
+7
+8
+t
+t
+9
+=== ParamArray arguments copied and replaced
+--- M standard
+Public G
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Sub A(ParamArray p())
+Debug.Print UBound(p): B p: Debug.Print "a"
+End Sub
+Sub B(ByVal q)
+G = q: Debug.Print "b"
+End Sub
+Sub D(ParamArray p())
+Set p(0) = Mk("d0"): Set p(1) = Nothing: Debug.Print "d"
+End Sub
+Sub R(ParamArray p())
+Dim t: t = p: Set p(0) = Nothing: p(1) = Array(p(1)): p(2) = 1: Debug.Print "r"
+End Sub
+Sub E(ParamArray p())
+Dim x: For Each x In p: Debug.Print x.N: Next: Set x = Nothing: Debug.Print "e"
+End Sub
+Sub Main()
+Dim o As C, v(1): Set o = Mk("o"): Set v(0) = Mk("v")
+A o, Mk("t"), v(0): Debug.Print "1": G = 0: Debug.Print "2"
+D o, Mk("u"): Debug.Print "3": R o, Mk("w"), v(1): Debug.Print "4"
+Set o = Mk("o2"): E o, Mk("x"), v(0): Set o = Nothing: Erase v: Debug.Print "5"
+End Sub
+--- C class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "t" & N
+End Sub
+--- prints
+ 2 
+b
+a
+1
+tt
+2
+to
+d
+tu
+3
+r
+tw
+td0
+4
+o2
+x
+v
+e
+tx
+to2
+tv
+5
+=== a stored object dropped by the index
+--- M standard
+Public V
+Function Drop()
+V = Empty: Debug.Print "dropped": Drop = 0
+End Function
+Function Mk(n)
+Set Mk = New C: Mk.N = n
+End Function
+Sub Main()
+Dim a(0): V = Array(Mk("first"))
+Set a(Drop()) = V(0): Debug.Print "1"
+Debug.Print TypeName(a(0)): Debug.Print "1b"
+Set a(0) = Nothing: Debug.Print "3"
+End Sub
+--- C class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "t " & N
+End Sub
+--- prints
+dropped
+1
+C
+1b
+t first
+3
+=== a new array in a Variant leaves the old one to who has it
+--- M standard
+Public v
+Function Renew()
+ReDim v(0): Renew = 0
+End Function
+Sub Show(ByVal a, b)
+Debug.Print UBound(a); TypeName(a(1))
+End Sub
+Sub Main()
+v = Array(1, "x"): Show v, Renew()
+Debug.Print UBound(v); TypeName(v(0))
+v = Array(1, "x"): Dim w: w = v: ReDim v(5): Debug.Print UBound(w); UBound(v)
+Dim x As Object: v = Array(New C, 1): ReDim v(1): Debug.Print "end"
+End Sub
+--- C class
+'
+Private Sub Class_Terminate()
+Debug.Print "t"
+End Sub
+--- prints
+ 1 String
+ 0 Empty
+ 1  5 
+t
+end
+=== a failed Terminate and what goes with an error
+--- M standard
+Public none As C
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Sub Fails()
+Dim o As C, k As Keeper
+Set k = New Keeper: Set o = Mk("o"): k.Make
+Set none.Kid = Mk("lost")
+End Sub
+Sub Main()
+On Error Resume Next
+Fails
+Debug.Print Err.Number; "end"
+End Sub
+--- C class
+'
+Public N, Kid As C
+Private Sub Class_Terminate()
+Debug.Print "t " & N
+Err.Raise 5
+End Sub
+--- Keeper class
+Private e As Inner
+Sub Make()
+Set e = New Inner
+End Sub
+--- Inner class
+Private Sub Class_Terminate()
+Debug.Print "t inner"
+End Sub
+--- prints
+t lost
+t o
+t inner
+ 91 end
+=== wrong classes given to Property Set and parameters
+--- M standard
+Sub Main()
+Dim o As Object, c As New K, l As Object, v
+On Error Resume Next
+Set o = New Collection: Set l = c
+Set c.Prop = o: Debug.Print Err.Number: Err.Clear
+Set c.PropR = o: Debug.Print Err.Number: Err.Clear
+Set c.Prop2(1) = o: Debug.Print Err.Number: Err.Clear
+Set v = o
+Set c.Prop = v: Debug.Print Err.Number: Err.Clear
+P o: Debug.Print Err.Number: Err.Clear
+Q o: Debug.Print Err.Number: Err.Clear
+Q New Collection: Debug.Print Err.Number: Err.Clear
+Set c.F = o: Debug.Print Err.Number; TypeName(c.F): Err.Clear
+Set c.F = New D: Debug.Print Err.Number; TypeName(c.F): Err.Clear
+Set c.Prop = Nothing: Debug.Print Err.Number: Err.Clear
+Set c.Prop = New D: Debug.Print Err.Number: Err.Clear
+Set c.Prop = New Collection: Debug.Print Err.Number: Err.Clear
+Set ModP = o: Debug.Print Err.Number: Err.Clear
+End Sub
+Sub P(x As D)
+Debug.Print TypeName(x)
+End Sub
+Sub Q(ByVal x As D)
+Debug.Print TypeName(x)
+End Sub
+Property Set ModP(ByVal v As D)
+Debug.Print TypeName(v)
+End Property
+--- D class
+Public N
+--- K class
+Public F As D
+Public Property Set Prop(ByVal v As D)
+Debug.Print TypeName(v)
+End Property
+Public Property Set PropR(v As D)
+Debug.Print TypeName(v)
+End Property
+Public Property Set Prop2(i, ByVal v As D)
+Debug.Print TypeName(v)
+End Property
+--- prints
+ 13 
+ 13 
+ 13 
+ 13 
+ 13 
+ 13 
+ 13 
+ 13 Nothing
+ 0 D
+Nothing
+ 0 
+D
+ 0 
+ 13 
+ 13 
+=== a ParamArray used as a value
+--- M standard
+Public G
+Sub A(ParamArray p())
+Dim w, x: w = p
+Debug.Print TypeName(p); TypeName(w); VarType(w); IsArray(p); LBound(w)
+w(0) = 9: Debug.Print w(0); p(0)
+ReDim Preserve w(3): Debug.Print UBound(w); UBound(p)
+Debug.Print Join(p, ",")
+Dim c As New Collection: c.Add p: Debug.Print TypeName(c(1)); c(1)(1)
+x = Array(p, 1): Debug.Print TypeName(x(0)); x(0)(1)
+B p: Debug.Print G(1)
+D p
+
+Debug.Print F(p)
+Debug.Print H()(0)
+End Sub
+Sub B(ByVal q)
+G = q: q(1) = 7: Debug.Print TypeName(G); q(1); G(1)
+End Sub
+Sub D(ByVal q)
+Debug.Print TypeName(q); q(1)
+End Sub
+Function F(ByVal q)
+F = q(1)
+End Function
+Function H()
+H = Array(4)
+End Function
+Sub Main()
+A 1, 2
+End Sub
+--- prints
+Variant()Variant() 8204 True 0 
+ 9  1 
+ 3  1 
+1,2
+Variant() 2 
+Variant() 2 
+Variant() 7  2 
+ 2 
+Variant() 2 
+ 2 
+ 4 
+=== a ParamArray given to a ByVal parameter
+--- M standard
+Public G
+Sub A(ParamArray p())
+C p
+End Sub
+Sub C(ByVal q)
+Dim r: r = q
+Debug.Print TypeName(r); UBound(r)
+Dim v(1): v(0) = q: Debug.Print TypeName(v(0)); v(0)(0)
+v(1) = r: Debug.Print v(1)(1)
+End Sub
+Sub Main()
+A 1, "x"
+A
+End Sub
+--- prints
+Variant() 1 
+Variant() 1 
+x
+Variant()-1 
+error 9
+=== the right side before the subscripts
+--- M standard
+Private Type R
+X As Long
+A(3) As Long
+End Type
+Function f(n)
+Debug.Print "f"; n;: f = n
+End Function
+Function g(n)
+Debug.Print "g"; n;: g = n
+End Function
+Sub Main()
+Dim a(3) As Long, v, w(3), q(3) As R, o(3) As Object, c As Collection, s As R
+a(f(1)) = g(1): Debug.Print
+w(f(2)) = g(2): Debug.Print
+v = Array(1, 2, 3): v(f(1)) = g(3): Debug.Print
+q(f(1)).X = g(4): Debug.Print
+s.A(f(1)) = g(5): Debug.Print
+q(f(1)).A(f(2)) = g(6): Debug.Print
+Set o(f(1)) = h(7): Debug.Print
+Set w(f(1)) = h(8): Debug.Print
+q(f(1)) = k(9): Debug.Print
+With q(f(1)): .A(f(2)) = g(1): End With: Debug.Print
+End Sub
+Function h(n) As Collection
+Debug.Print "h"; n;: Set h = New Collection
+End Function
+Private Function k(n) As R
+Debug.Print "k"; n;
+End Function
+--- prints
+g 1 f 1 
+g 2 f 2 
+f 1 g 3 
+g 4 f 1 
+g 5 f 1 
+g 6 f 1 f 2 
+h 7 f 1 
+h 8 f 1 
+k 9 f 1 
+f 1 g 1 f 2 
+=== a Property Let or Set changes its value
+--- M standard
+Property Let LR(v As Integer)
+Debug.Print "LR"; v: v = v + 1: Debug.Print v
+End Property
+Property Let LI(i, v As Integer)
+v = v + 1: Debug.Print i; v
+End Property
+Property Set LS(v As Object)
+Set v = Nothing: Debug.Print v Is Nothing
+End Property
+Sub Main()
+Dim n As Integer: n = 4
+LR = n: Debug.Print n
+LR = "7"
+LI(2) = n: Debug.Print n
+Dim c As New C, o As Object: c.P = n: Debug.Print n: c.Q(1) = n: Debug.Print n
+Set LS = c: Debug.Print c Is Nothing
+Set o = c: o.P = n: Debug.Print n: Set c.S = o: Debug.Print o Is Nothing
+End Sub
+--- C class
+Property Let P(v As Integer)
+v = v + 1: Debug.Print v
+End Property
+Property Let Q(i, v As Integer)
+v = v + 1: Debug.Print v
+End Property
+Property Set S(v As Object)
+Set v = Nothing: Debug.Print v Is Nothing
+End Property
+--- prints
+LR 4 
+ 5 
+ 4 
+LR 7 
+ 8 
+ 2  5 
+ 4 
+ 5 
+ 4 
+ 5 
+ 4 
+True
+False
+ 5 
+ 4 
+True
+False
+=== records and arrays given to a Property Let
+--- M standard
+Type R
+N As Long
+O As Object
+End Type
+Private mr As R
+Property Let Rec(v As R)
+v.N = v.N + 1: mr = v: Debug.Print mr.N
+End Property
+Property Let Arr(v() As Long)
+v(0) = 9: Debug.Print v(0)
+End Property
+Property Let Va(v As Variant)
+v(0) = 9: Debug.Print v(0)
+End Property
+Property Let W(v)
+v = v & "!": Bump v: Debug.Print v
+End Property
+Sub Bump(x)
+x = x & "?"
+End Sub
+Sub Main()
+Dim a As R: a.N = 1: Rec = a: Debug.Print a.N; mr.N
+Dim b(1) As Long: Arr = b: Debug.Print b(0)
+Dim c: c = Array(1, 2): Va = c: Debug.Print c(0)
+Dim s As String: s = "s": W = s: Debug.Print s
+Dim o As New K, l As Object: Set l = o
+o.Va = c: Debug.Print c(0): l.Va = c: Debug.Print c(0): o.W = s: l.W = s: Debug.Print s
+Set o.S = o: Debug.Print o.M Is o
+End Sub
+--- K class
+Public M As Object
+Property Let Va(v As Variant)
+v(0) = 9: Debug.Print v(0)
+End Property
+Property Let W(v As String)
+If Len(v) = 1 Then v = UCase(v)
+Debug.Print v
+End Property
+Property Set S(v As Object)
+Set M = v: Set v = Nothing
+End Property
+Private Sub Class_Terminate(): Debug.Print "t": End Sub
+--- prints
+ 2 
+ 1  2 
+ 9 
+ 0 
+ 9 
+ 1 
+s!?
+s
+ 9 
+ 1 
+ 9 
+ 1 
+S
+S
+s
+True
+=== a record assigned while its fields are passed ByRef
+--- M standard
+Private Type In1
+n As Long
+s As String
+End Type
+Private Type R
+i As In1
+a(2) As Long
+d() As Long
+End Type
+Private g As R
+Sub Copy(x As Long, y As Long, r As R, o As R)
+r = o
+Debug.Print x; y
+x = 50
+y = 60
+Debug.Print r.i.n; r.a(1)
+End Sub
+Sub G1(x As Long)
+Dim n As R: n.i.n = 8: g = n: Debug.Print x: x = 3
+End Sub
+Sub Main()
+Dim r As R, o As R
+o.i.n = 5: o.a(1) = 6: ReDim o.d(1): o.d(1) = 3
+Copy r.i.n, r.a(1), r, o
+Debug.Print o.i.n; o.a(1); r.d(1)
+g.i.n = 1: G1 g.i.n: Debug.Print g.i.n
+End Sub
+--- prints
+ 5  6 
+ 50  60 
+ 5  6  3 
+ 8 
+ 3 
+=== a record assigned inside its With block
+--- M standard
+Private Type In1
+n As Long
+End Type
+Private Type R
+i As In1
+a(2) As Long
+End Type
+Sub Main()
+Dim r As R, o As R, arr(1) As R
+o.i.n = 5: o.a(1) = 6
+With arr(0)
+arr(0) = o
+Debug.Print .i.n; .a(1)
+.i = r.i
+End With
+Debug.Print arr(0).i.n
+With r.i
+r = o: Debug.Print .n
+End With
+End Sub
+--- prints
+ 5  6 
+ 0 
+ 5 
+=== the Variants of an instance kept by its Class_Terminate
+--- M standard
+Public Keep As Object
+Sub Main()
+Dim c As New C, i: c.Fill 1: Set c = Nothing: Debug.Print "x"
+Debug.Print Keep.Show: Keep.Fill 2: Debug.Print Keep.Show: Set Keep = Nothing: Debug.Print "end"
+Dim k As New C: k.Fill 3: Set k = Nothing: Debug.Print Keep.Show: Set Keep = Nothing: Debug.Print "end"
+End Sub
+--- C class
+Public v, w As Variant, z As Object
+Private q As New D
+Public Sub Fill(n)
+If n = 1 Then v = Array(New D, 1): Set w = New D
+If n = 2 Then v = 5: w = "s"
+If n = 3 Then Set v = New D: ReDim w(3): Set w(1) = New D: Set z = New D
+End Sub
+Public Function Show()
+Show = TypeName(v) & TypeName(w) & TypeName(z)
+End Function
+Private Sub Class_Terminate()
+Debug.Print "c": Set Keep = Me
+End Sub
+--- D class
+Private Sub Class_Terminate()
+Debug.Print "d"
+End Sub
+--- prints
+c
+d
+d
+x
+EmptyEmptyNothing
+IntegerStringNothing
+end
+c
+d
+d
+d
+EmptyEmptyNothing
+end
+=== numbers stored in a With block
+--- M standard
+Private Type R
+V As Variant
+End Type
+Sub Main()
+Dim k As New K, r As R, l As Object, i As Integer: i = 3
+With k
+.V = 4: Debug.Print TypeName(k.V): .V = i: Debug.Print TypeName(k.V): .V = 2.5: .V = CByte(1): Debug.Print TypeName(k.V)
+.P = 4: .P = i
+End With
+Set l = k
+With l
+.V = 4: Debug.Print TypeName(k.V): .P = 5: .P = CSng(1)
+End With
+With r
+.V = 4: Debug.Print TypeName(r.V)
+End With
+End Sub
+--- K class
+Public V As Variant
+Property Let P(x): Debug.Print TypeName(x): End Property
+--- prints
+Integer
+Integer
+Byte
+Integer
+Integer
+Integer
+Integer
+Single
+Integer
