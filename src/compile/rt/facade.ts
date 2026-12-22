@@ -175,7 +175,11 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		),
 		/** `v(args)` passed ByRef: the element itself when `v` holds an array, else a copy. */
 		idxRef: reach((v: Value, args: readonly Value[], names?: LateNamed) => {
-			if (v.vt === 8192) return st.elemRef(v.v, args.map(st.ix));
+			if (v.vt === 8192) {
+				const at = args.map(st.ix);
+				v.v.offset(at);
+				return st.elemRef(v.v, at);
+			}
 			const r = o.idx(v, args, st.ix, names);
 			return isP(r) ? r.then(st.tmp) : st.tmp(r);
 		}),

@@ -144,8 +144,12 @@ export class Pins {
 		return this.held.length;
 	}
 
-	/** `a(i)` passed ByRef: the array cannot be resized until the statement ends. */
+	/**
+	 * `a(i)` passed ByRef: the caller raises error 9 for an element that does not exist, and the
+	 * array cannot be resized until the statement ends.
+	 */
 	readonly elem = (a: VbaArray, indices: readonly number[]): Ref => {
+		a.offset(indices);
 		a.locked++;
 		this.held.push(a);
 		return new ElementRef(a, indices);
