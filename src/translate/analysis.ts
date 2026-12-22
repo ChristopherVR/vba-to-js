@@ -17,6 +17,7 @@ import {
 	type EventSymbol,
 	type ParamSymbol,
 	type PropertyGroup,
+	type StaticType,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
 import { implementedBy } from './members';
@@ -37,11 +38,17 @@ function writesItself(p: ParamSymbol): boolean {
 	return u.forCounter || u.stringStatement || (u.redimmed && p.type.kind === 'variant');
 }
 
+const isSingle = (t: StaticType): boolean => t.kind === 'scalar' && t.name === 'Single';
+
 export class ProgramFacts {
 	readonly doubles = new DoubleConstants();
 	readonly terminators: boolean;
 	/** A binary string can cross procedure and module boundaries as a String. */
 	usesByteStrings = false;
+	/** A Variant is given an array of a declared element type, which a ReDim of it keeps. */
+	usesTypedVariantArrays = false;
+	/** A Single is declared, written or converted to somewhere, so a Variant may hold one. */
+	usesSingles = false;
 	readonly refParams = new Set<ParamSymbol>();
 	readonly late: LateCalls;
 	/** References to Variant storage whose indexed elements are explicitly assigned. */
@@ -194,12 +201,30 @@ export class ProgramFacts {
 		const visitExpr = (e: Expression): void => {
 			if (first && !this.usesByteStrings && isByteArray(this.bound.typeOf(e)))
 				this.usesByteStrings = true;
+			if (first && !this.usesSingles) this.usesSingles = isSingle(this.bound.typeOf(e));
+			if (first && e.kind === 'MemberAccess') {
+				const b = this.bound.binding(e);
+				if (b?.kind === 'member' && !this.interfaceGroup(e)) this.late.name(b.name);
+			}
 			if (e.kind === 'CallOrIndex') this.site(e, first, proc.module);
 			forEachChild(e, visitExpr as never);
 		};
 		forEachStatement(proc.declaration.body, (s: Statement) => {
 			if (s.kind === 'Call') this.site(s, first, proc.module);
 			if (s.kind === 'RaiseEvent' && !first) this.raise(proc, s);
+			if (s.kind === 'Assignment' && first) {
+				const value = this.bound.typeOf(s.value);
+				if (
+					value.kind === 'array' &&
+					value.element.kind !== 'variant' &&
+					this.bound.typeOf(s.target).kind === 'variant'
+				)
+					this.usesTypedVariantArrays = true;
+			}
+			if (s.kind === 'ReDim' && first)
+				this.usesTypedVariantArrays ||= s.clauses.some(
+					(c) => c.asClause !== null && this.bound.typeOf(c.target).kind === 'variant',
+				);
 			if (s.kind === 'Assignment') {
 				if (first) this.late.assignment(s.target, s.assignment === 'Set' ? 'set' : 'let');
 				if (first) this.indexedVariantAssignment(s.target);
@@ -218,6 +243,7 @@ export class ProgramFacts {
 			/^(ChrB|InputB|LeftB|MidB|RightB|StrConv)\$?$/i.test(inv.entry.name)
 		)
 			this.usesByteStrings = true;
+		if (inv?.kind === 'library' && inv.entry.name === 'CallByName') this.late.name();
 		if (inv?.kind === 'member' && (node.kind === 'Call' || node.kind === 'CallOrIndex')) {
 			const target = node.kind === 'Call' ? node.callee : node.target;
 			if (target.kind !== 'MemberAccess') return;

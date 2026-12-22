@@ -77,6 +77,9 @@ export class ControlTranslator {
 		const counter = this.x.expr(s.counter);
 		const counterType = this.x.typeOf(s.counter);
 		let start = this.x.coerced(s.start, counterType);
+		// A Variant counter takes an object's value, as every typed one does.
+		if (counterType.kind === 'variant' && this.mayBeObject(s.start))
+			start = call(this.x.helper('asVariant'), [start]);
 		const end = this.once(s.end, s.body, 'End', pre);
 		const stepValue0 = s.step ? literalNumber(s.step) : 1;
 		// VBA evaluates start, end and step in that order: hoisting end or step hoists start too.
@@ -104,6 +107,8 @@ export class ControlTranslator {
 					  (exact ||
 							counterType.name === 'Byte' ||
 							counterType.name === 'Integer' ||
+							counterType.name === 'Single' ||
+							counterType.name === 'Date' ||
 							(counterType.name === 'Long' &&
 								(this.body.ctx.options.overflowChecks ?? this.body.proc.jumps.trapsErrors)))
 					? counterType.name
@@ -168,6 +173,15 @@ export class ControlTranslator {
 		return [...pre, ...loop];
 	}
 
+	/** Whether a loop bound may be an object, whose default member is its value. */
+	private mayBeObject(e: Expression): boolean {
+		const type = this.x.typeOf(e);
+		return (
+			type.kind === 'object' ||
+			(type.kind === 'variant' && (e.kind === 'MemberAccess' || this.x.calls.fromHost(e)))
+		);
+	}
+
 	/**
 	 * A loop bound evaluated once: the expression itself when it is a literal, a constant or a
 	 * variable the body does not assign, else a const before the loop.
@@ -180,7 +194,10 @@ export class ControlTranslator {
 		force = false,
 		preserveSubtype = false,
 	): Expr {
-		const value = preserveSubtype ? variantExpr(this.x, e) : this.x.expr(e);
+		const written = preserveSubtype ? variantExpr(this.x, e) : this.x.expr(e);
+		const object = this.mayBeObject(e);
+		const value = object ? call(this.x.helper('asVariant'), [written]) : written;
+		force ||= object;
 		if (!force && isStable(e, loopBody, this.body)) return value;
 		const counterName = role === 'End' ? 'last' : 'step';
 		const name = this.body.proc.fresh(counterName);

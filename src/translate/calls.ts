@@ -213,7 +213,9 @@ export class CallTranslator {
 			case 'member': {
 				const target = e.target;
 				const binding = this.ctx.bound.binding(target);
-				if (binding?.kind === 'dynamic') return this.dynamicIndex(e);
+				// `obj!key(args)` indexes what the default member returned for the key.
+				if (binding?.kind === 'dynamic' || target.kind === 'DictionaryAccess')
+					return this.dynamicIndex(e);
 				const object = target.kind === 'MemberAccess' ? this.objectOf(target) : null;
 				return object
 					? this.lateCall(object, inv.name, target, e.args)
@@ -240,7 +242,12 @@ export class CallTranslator {
 		const t = this.ctx.bound.typeOf(e.target);
 		const target = this.x.expr(e.target);
 		if (t.kind === 'array') return this.index(target, e.args);
-		if (t.kind === 'object' && t.className?.toLowerCase() === 'collection') {
+		if (
+			t.kind === 'object' &&
+			t.className?.toLowerCase() === 'collection' &&
+			e.args.length === 1 &&
+			!e.args[0]?.name
+		) {
 			return call(member(target, 'Item'), this.args.written(e.args));
 		}
 		// A member of a host object called with arguments: `host.Range('A1')`.
@@ -253,7 +260,7 @@ export class CallTranslator {
 		}
 		if (b && ['hostGlobal', 'dynamic', 'documentObject'].includes(b.kind)) {
 			if (b.kind !== 'dynamic' || !this.ctx.facts.usesFallback(b.fallback))
-				return call(target, this.args.host(e.args));
+				return this.namedArgument(e, e.args) ?? call(target, this.args.host(e.args));
 		}
 		return call(this.x.helper('vbIndex'), [target, ...this.args.late(e.args)]);
 	}
@@ -270,7 +277,11 @@ export class CallTranslator {
 		statement = false,
 	): Expr {
 		const canonical = this.ctx.facts.memberName(name);
-		if (this.fromHost(callee)) return this.objects.call(object, canonical, this.args.host(args));
+		if (this.fromHost(callee))
+			return (
+				this.namedArgument(callee, args) ??
+				this.objects.call(object, canonical, this.args.host(args))
+			);
 		const group = callee.kind === 'MemberAccess' && this.ctx.facts.interfaceGroup(callee);
 		const access = statement ? 'call' : 'get';
 		if (group && group.reader) {
@@ -282,6 +293,17 @@ export class CallTranslator {
 			actual,
 			call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [object, str(canonical), ...actual]),
 		);
+	}
+
+	/** A named argument to a host object, whose parameter order nothing gives: reported. */
+	private namedArgument(callee: Expression, args: readonly Argument[]): Expr | null {
+		if (!args.some((a) => a.name !== null)) return null;
+		this.ctx.bag.warning(
+			'unsupported',
+			'Named arguments to a host object cannot be placed; the call raises error 445',
+			callee.span,
+		);
+		return call(this.x.helper('notTranslated'), [str(this.x.sourceText(callee).trim())]);
 	}
 
 	/** Whether an expression is reached from a host object (`Range("A1").Font`, `.Cells` in a With). */

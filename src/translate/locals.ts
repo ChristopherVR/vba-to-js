@@ -7,11 +7,15 @@ import { at } from './context';
 import type { ExpressionTranslator } from './expressions';
 import { fixedWidth } from './types';
 
-/** Locals and standard module variables are reference cells when declared As New. */
+/** Locals, statics and standard module variables are reference cells when declared As New. */
 export function autoInstance(sym: VariableSymbol): boolean {
+	return sym.scope !== 'instance' && newInstance(sym);
+}
+
+/** Whether a variable is one object declared As New, which its first use creates. */
+export function newInstance(sym: VariableSymbol): boolean {
 	return (
 		sym.isNew &&
-		(sym.scope === 'local' || sym.scope === 'module') &&
 		sym.type.kind === 'object' &&
 		(sym.type.classModule !== null || sym.type.className?.toLowerCase() === 'collection')
 	);
@@ -22,6 +26,10 @@ export function initialValue(x: ExpressionTranslator, sym: VariableSymbol): Expr
 	const bounds = sym.bounds && sym.bounds.length > 0 ? x.bounds(sym.bounds).map((b) => [b]) : null;
 	return x.ctx.types.initial(x, sym.type, bounds, sym.isNew);
 }
+
+/** `autoNew(() => new Score())`: a cell whose object the first read creates. */
+export const autoNew = (x: ExpressionTranslator, init: Expr): Expr =>
+	call(x.helper('autoNew'), [{ kind: 'arrow', params: [], body: init }]);
 
 /** Warn once when the width cannot be represented by a fixed-width alias. */
 function checkFixedLength(x: ExpressionTranslator, sym: VariableSymbol): void {
@@ -56,17 +64,12 @@ export function declareVariable(
 	const init = initialValue(x, sym);
 	const where = sym.declaration ? at(sym.declaration.span) : undefined;
 	if (autoInstance(sym) && init?.kind === 'new') {
-		const cell: Expr = {
-			kind: 'call',
-			callee: x.helper('autoNew'),
-			args: [{ kind: 'arrow', params: [], body: init }],
-		};
 		return {
 			kind: 'var',
 			keyword: 'const',
 			name,
 			type: `${x.ctx.imports.type('Ref')}<${type}>`,
-			init: cell,
+			init: autoNew(x, init),
 			exported: options.exported,
 			at: where,
 		};

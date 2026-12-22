@@ -92,9 +92,10 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 		for (const i of indices) out = out[i];
 		return out;
 	}
-	if (typeof target === 'object' && target !== null) {
+	if (typeof target === 'object' && target !== null && !isScalar(target)) {
 		const key = dispatchName(target, DEFAULT_GET);
 		const name = find(target, key ? [key] : ['Item', 'Value', '_Default']) ?? noMember('');
+		if (target instanceof Collection && indices.length !== 1) throw new VbaRuntimeError(450);
 		const m = read(target, name);
 		return typeof m === 'function'
 			? invokeMember(target, name, m, indices)
@@ -102,8 +103,15 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 				? (m as Variant)
 				: vbIndex(m as Variant, ...indices);
 	}
-	return noMember('');
+	if (target === null) throw new VbaRuntimeError(91);
+	throw new VbaRuntimeError(13);
 }
+
+/** A value that is neither an object nor an array (a number can carry its subtype in an object). */
+const isScalar = (v: Variant): boolean => {
+	const { vt } = toValue(v);
+	return vt !== VT.Object && vt < 8192;
+};
 
 /** Stores an already evaluated Let value in a statically bound array. */
 export function vbStoreArray(value: unknown, target: unknown[], ...indices: number[]): void {
@@ -174,7 +182,10 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 	const found = find(target, [getter ?? name]) ?? noMember(name);
 	const m = read(target, found);
 	if (typeof m === 'function') return invokeMember(target, found, m, args);
-	return args.length === 0 ? (m as Variant) : vbIndex(m as Variant, ...args.map(hostArgument));
+	if (args.length === 0) return m as Variant;
+	// Only an array or an object can take the arguments a field does not have.
+	if (!Array.isArray(m) && isScalar(m as Variant)) throw new VbaRuntimeError(450);
+	return vbIndex(m as Variant, ...args.map(hostArgument));
 }
 
 function invokeMember(target: object, name: string, method: Function, args: Variant[]): Variant {
@@ -256,6 +267,7 @@ export function vbStoreIndex(
 		elementRef(array, indexTuple(args.map(hostArgument))).value = value;
 		return;
 	}
+	if (!name && isScalar(target)) throw new VbaRuntimeError(13);
 	notSupported('Assignment through an indexed property');
 }
 
@@ -344,7 +356,17 @@ export function popReturn(stack: Pick<string[], 'pop'>): string {
 /** Next adds the frozen Step to the value currently in the loop variable. */
 export function nextCounter(
 	counter: Variant,
-	type: 'Byte' | 'Integer' | 'Long' | 'Variant' | 'Currency' | 'LongLong' | 'LongPtr' | 'Decimal',
+	type:
+		| 'Byte'
+		| 'Integer'
+		| 'Long'
+		| 'Single'
+		| 'Date'
+		| 'Variant'
+		| 'Currency'
+		| 'LongLong'
+		| 'LongPtr'
+		| 'Decimal',
 	step?: Variant,
 ): Variant {
 	const s = session();

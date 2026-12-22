@@ -13,6 +13,9 @@ type Access = 'let' | 'set';
 export class LateCalls {
 	readonly members = new Set<BoundProcedure>();
 	readonly refs = new Map<Argument, Expression>();
+	/** Names (lower case) read or called through a Variant or an Object somewhere in the project. */
+	private readonly names = new Set<string>();
+	private anyName = false;
 	private readonly methods = new Map<string, BoundProcedure[]>();
 	private readonly assignments = new WeakMap<Expression, Access>();
 
@@ -24,6 +27,17 @@ export class LateCalls {
 		const group = this.methods.get(key) ?? [];
 		group.push(proc);
 		this.methods.set(key, group);
+	}
+
+	/** `o.Name` on an object of unknown class; without a name, any member (CallByName). */
+	name(name?: string): void {
+		if (name === undefined) this.anyName = true;
+		else this.names.add(name.toLowerCase());
+	}
+
+	/** Whether a late reference may reach a member of this name, which must then not be private. */
+	reaches(name: string): boolean {
+		return this.anyName || this.names.has(name.toLowerCase());
 	}
 
 	assignment(target: Expression, access: Access): void {

@@ -211,10 +211,7 @@ export class CallWriter {
 			}
 			const accessor = /^get_(.+)$/.exec(prop);
 			if (accessor) {
-				const object =
-					callee.object.type === 'ThisExpression'
-						? ''
-						: `${wrap(this.x.write(callee.object), PREC.atom)}.`;
+				const object = this.qualifier(callee.object);
 				const property = (object === '' ? vbaIdentifier : vbaMember)(
 					this.ctx.interfaceMember(accessor[1] as string, object === ''),
 				);
@@ -426,6 +423,7 @@ export class CallWriter {
 			case 'notTranslated':
 			case 'newArray':
 			case 'redimmed':
+			case 'redimmedLike':
 				return this.x.unsupported(e, `${name} is only read as a statement or declaration`);
 			default:
 				return this.applied(
@@ -453,8 +451,29 @@ export class CallWriter {
 			: this.applied(target, args, e.callee);
 	}
 
+	/** What stands before a property's name: nothing for `this`, `.` for a With block's subject. */
+	qualifier(object: B.Expression | B.Super): string {
+		if (object.type === 'ThisExpression') return '';
+		if (object.type === 'Identifier' && object.name === this.x.proc.withs.at(-1)) return '.';
+		return `${wrap(this.x.write(object), PREC.atom)}.`;
+	}
+
+	/** `!Key`: how a With block indexes its own subject, which VBA has no name for. */
+	withKey(source: B.Node | undefined, indices: readonly B.Node[]): string | null {
+		const [key] = indices;
+		return source?.type === 'Identifier' &&
+			source.name === this.x.proc.withs.at(-1) &&
+			indices.length === 1 &&
+			key?.type === 'StringLiteral' &&
+			/^[^\]\r\n]+$/.test(key.value)
+			? `!${/^[a-z][a-z0-9_]*$/i.test(key.value) ? vbaMember(key.value) : `[${key.value}]`}`
+			: null;
+	}
+
 	private indexed(args: readonly B.Node[]): Out {
 		const [source, ...indices] = args;
+		const key = this.withKey(source, indices);
+		if (key !== null) return atom(key);
 		// VBA reads o.Items(i) as one method call, not an index of the returned array.
 		const target =
 			source?.type === 'CallExpression' && this.helperName(source.callee) === 'vbCall'

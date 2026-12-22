@@ -163,6 +163,7 @@ export class AssignTranslator {
 			return [stmt(assign(this.x.variable(b.symbol), hook), s)];
 		}
 		if (target.kind === 'CallOrIndex') return this.indexed(s, target);
+		if (target.kind === 'DictionaryAccess') return this.dictionary(s, target);
 		const t = this.x.typeOf(target);
 		// A public field is bound as a member. Recover its declared storage from the
 		// bound class, so Let writes the referenced object's default property.
@@ -203,6 +204,25 @@ export class AssignTranslator {
 		return [
 			stmt(store(this.x.expr(target), this.storedValue(s, t), this.x, s.assignment === 'Set'), s),
 		];
+	}
+
+	/** `obj!key = v`: the default member with the key as a String. */
+	private dictionary(
+		s: AssignmentStatement,
+		target: Extract<Expression, { kind: 'DictionaryAccess' }>,
+	): Stmt[] {
+		const object = this.x.calls.objectOf(target);
+		if (!object) return this.body.untranslated(s as never, 'A !key outside a With block');
+		const set = s.assignment === 'Set';
+		const value = set ? this.x.expr(s.value) : coerceLet(this.x, s.value, VARIANT);
+		const store = call(this.x.helper('vbStoreIndex'), [
+			object,
+			str(''),
+			str(set ? 'set' : 'let'),
+			str(target.key.name),
+			value,
+		]);
+		return [stmt(store, s)];
 	}
 
 	/** `a(i) = v`, `obj.Item(i) = v`, `Prop(i) = v`. */
@@ -373,7 +393,11 @@ export class AssignTranslator {
 				return stmt(call(this.x.helper(helper), [target, ...dims]), c);
 			}
 			if (t.kind === 'array') return stmt(call(this.x.helper('ReDim'), [target, ...dims]), c);
-			const element = c.asClause ? str(c.asClause.type.name) : str('Variant');
+			if (!c.asClause && this.ctx.facts.usesTypedVariantArrays)
+				return stmt(assign(target, call(this.x.helper('redimmedLike'), [target, ...dims])), c);
+			const element = c.asClause
+				? str(c.asClause.type.builtin ?? c.asClause.type.name)
+				: str('Variant');
 			return stmt(assign(target, call(this.x.helper('redimmed'), [element, ...dims])), c);
 		});
 	}

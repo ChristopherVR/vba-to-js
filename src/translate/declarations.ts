@@ -14,11 +14,13 @@ import type {
 import { tsName } from '../bridge/identifiers';
 import { tsIdentifier } from '../bridge/names';
 import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
-import { assign, call, id, str, type ClassMember, type Expr, type Stmt } from '../ts/ast';
+import { assign, call, id, member, str, type ClassMember, type Expr, type Stmt } from '../ts/ast';
 import { at, type ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
 import { pragma } from './jumps';
-import { autoInstance, declareVariable } from './locals';
+import { autoInstance, autoNew, declareVariable, newInstance } from './locals';
+
+type ClassField = Extract<ClassMember, { kind: 'field' }>;
 
 export class DeclarationTranslator {
 	constructor(
@@ -102,6 +104,10 @@ export class DeclarationTranslator {
 			const name = this.ctx.valueName(sym.name);
 			const decl = declareVariable(this.x, sym, name, { exported: isPublic });
 			if (this.ctx.isClass && decl.kind === 'var') {
+				if (newInstance(sym) && decl.init) {
+					fields.push(...this.newField(name, decl.type ?? '', decl.init, isPublic, decl.at));
+					continue;
+				}
 				fields.push({
 					kind: 'field',
 					name,
@@ -126,6 +132,48 @@ export class DeclarationTranslator {
 			}
 		}
 		return { stmts, fields };
+	}
+
+	/**
+	 * `Public Cell As New Score` in a class: a private cell and the accessors that read and set it,
+	 * so the first read creates the object and callers still see a property named Cell.
+	 */
+	private newField(
+		name: string,
+		type: string,
+		init: Expr,
+		isPublic: boolean,
+		where: ClassField['at'],
+	): ClassMember[] {
+		const cell = this.ctx.generated().hoisted(name, 'new');
+		const place = member(member(id('this'), cell), 'value');
+		const access = isPublic ? undefined : ('private' as const);
+		return [
+			{
+				kind: 'field',
+				name: cell,
+				type: `${this.ctx.imports.type('Ref')}<${type}>`,
+				init: autoNew(this.x, init),
+				access: 'private',
+				readonly: true,
+				at: where,
+			},
+			{
+				kind: 'get',
+				name,
+				params: [],
+				returnType: type,
+				body: [{ kind: 'return', value: place }],
+				access,
+			},
+			{
+				kind: 'set',
+				name,
+				params: [{ name: 'value', type }],
+				body: [{ kind: 'expr', expr: assign(place, id('value')) }],
+				access,
+			},
+		];
 	}
 
 	/** `Event Changed(ByVal x As Long)`: `readonly Changed = new VbEvent<[x: Long]>();`. */

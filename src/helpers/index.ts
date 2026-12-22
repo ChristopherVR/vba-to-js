@@ -55,6 +55,7 @@ export {
 	newFixedStringArray,
 	newObjectArray,
 	redimmed,
+	redimmedLike,
 	type ArrayBound,
 	type ElementType,
 } from './arrays';

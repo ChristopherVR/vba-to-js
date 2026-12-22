@@ -82,8 +82,11 @@ export class SimpleWriter {
 				return `${name}(${lhs}, ${this.x.calls.args(args.slice(1, -1))}) = ${this.x.text(v)}`;
 			}
 			if (helper === 'hookEvents') return `Set ${lhs} = ${this.x.text(args[2] as B.Expression)}`;
-			if (helper === 'redimmed' || helper === 'newArray')
-				return `ReDim ${lhs}(${boundsText(this.x, args.slice(1))})`;
+			if (helper === 'redimmed' || helper === 'redimmedLike' || helper === 'newArray') {
+				const element = args[0]?.type === 'StringLiteral' ? args[0].value : 'Variant';
+				const as = helper === 'redimmed' && element !== 'Variant' ? ` As ${element}` : '';
+				return `ReDim ${lhs}(${boundsText(this.x, args.slice(1))})${as}`;
+			}
 		}
 		if (this.isSetReference(value)) return `Set ${lhs} = ${this.x.text(value)}`;
 		const basic = basicStore(this.x, lhs, value);
@@ -161,7 +164,11 @@ export class SimpleWriter {
 					member?.type === 'StringLiteral' && member.value === ''
 						? wrap(this.x.write(target), PREC.atom)
 						: this.x.calls.lateMember(e);
-				const place = `${lhs}(${this.x.calls.args(indices)})`;
+				const key =
+					member?.type === 'StringLiteral' && member.value === ''
+						? this.x.calls.withKey(target, indices)
+						: null;
+				const place = key ?? `${lhs}(${this.x.calls.args(indices)})`;
 				if (access.value === 'basic' && !this.ctx.basic)
 					return [variantStore(this.x, place, value, lhs)];
 				const prefix =
@@ -246,7 +253,7 @@ export class SimpleWriter {
 			}
 			const setter = /^(let|set)_(.+)$/.exec(prop);
 			if (setter && args.length >= 1) {
-				const owner = o.type === 'ThisExpression' ? '' : `${wrap(this.x.write(o), PREC.atom)}.`;
+				const owner = this.x.calls.qualifier(o);
 				const index = this.x.calls.args(args.slice(0, -1));
 				const member = this.ctx.interfaceMember(setter[2] as string, owner === '');
 				const property = owner === '' ? vbaIdentifier(member) : vbaMember(member);

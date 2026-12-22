@@ -66,6 +66,17 @@ export class MemberWriter {
 				);
 			}
 		}
+		// `this.Tick_item.value`: a Static local declared As New.
+		if (
+			prop === 'value' &&
+			o.type === 'MemberExpression' &&
+			!o.computed &&
+			o.object.type === 'ThisExpression' &&
+			o.property.type === 'Identifier'
+		) {
+			const local = this.proc.locals.get(lower(o.property.name));
+			if (local?.isStatic && local.ref) return atom(local.vbaName);
+		}
 		if (o.type === 'ThisExpression') {
 			const local = this.proc.locals.get(lower(prop));
 			if (local?.isStatic) return atom(local.vbaName);

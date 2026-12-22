@@ -1,0 +1,1781 @@
+=== debug assert
+--- M standard
+Sub Main()
+Dim n: n = 2
+Debug.Assert n = 2: Debug.Assert n
+Debug.Print n
+End Sub
+--- prints
+ 2 
+=== loop bounds
+--- M standard
+Sub Main()
+Dim n, a As Object, i As Long, d As Double: Set a = New Three
+For n = 1 To a: Debug.Print n;: Next
+For n = a To 5: Debug.Print n;: Next
+For i = a To 9 Step a: Debug.Print i;: Next
+For d = a To a + 1 Step 0.5: Debug.Print d;: Next
+Debug.Print
+End Sub
+--- Three class
+Private hidden As Long
+Public Property Get Value() As Long
+Attribute Value.VB_UserMemId = 0
+Value = 3
+End Property
+Private Function Priv()
+Priv = 1
+End Function
+Friend Sub Fr()
+End Sub
+--- prints
+ 1 
+ 2 
+ 3 
+ 3 
+ 4 
+ 5 
+ 3 
+ 6 
+ 9 
+ 3 
+ 3.5 
+ 4 
+
+=== late members
+--- M standard
+Sub Main()
+Dim o As Object: Set o = New Three
+On Error Resume Next
+Debug.Print o.Priv(): Debug.Print Err.Number: Err.Clear
+o.Priv: Debug.Print Err.Number: Err.Clear
+o.Priv = 1: Debug.Print Err.Number: Err.Clear
+Debug.Print o.hidden: Debug.Print Err.Number: Err.Clear
+o.Fr: Debug.Print Err.Number: Err.Clear
+Debug.Print CallByName(o, "Priv", vbMethod): Debug.Print Err.Number
+End Sub
+--- Three class
+Private hidden As Long
+Public Property Get Value() As Long
+Attribute Value.VB_UserMemId = 0
+Value = 3
+End Property
+Private Function Priv()
+Priv = 1
+End Function
+Friend Sub Fr()
+End Sub
+--- prints
+ 438 
+ 438 
+ 438 
+ 438 
+ 438 
+ 438 
+=== set class
+--- M standard
+Sub Main()
+Dim o As Object, t As Three, c As Collection
+On Error Resume Next
+Set o = New Collection: Set c = o: Debug.Print Err.Number; c.Count
+Set t = o: Debug.Print Err.Number; t Is Nothing: Err.Clear
+Set o = New Three: Set t = o: Debug.Print Err.Number; t.Value
+Set c = o: Debug.Print Err.Number: Err.Clear
+Set o = Nothing: Set t = o: Debug.Print Err.Number; t Is Nothing
+End Sub
+--- Three class
+Private hidden As Long
+Public Property Get Value() As Long
+Attribute Value.VB_UserMemId = 0
+Value = 3
+End Property
+Private Function Priv()
+Priv = 1
+End Function
+Friend Sub Fr()
+End Sub
+--- prints
+ 0  0 
+ 13 True
+ 0  3 
+ 13 
+ 0 True
+=== empty arguments
+--- M standard
+Sub Main()
+Dim v
+On Error Resume Next
+Debug.Print "[" & Mid("abc", 1, v) & "]"; FormatNumber(1234.5, v); InStr(1, "", v)
+Debug.Print Error(v); "|"; Error("5")
+Debug.Print Error("abc"): Debug.Print Err.Number: Err.Clear
+Debug.Print Switch(v): Debug.Print Err.Number: Err.Clear
+Debug.Print IsEmpty(Choose(1, v)); IsNull(Switch(v, 1))
+End Sub
+--- prints
+[]1,235 0 
+|Invalid procedure call or argument
+ 13 
+ 5 
+TrueTrue
+=== dict let
+--- M standard
+Sub Main()
+Dim d As Object: Set d = CreateObject("Scripting.Dictionary")
+d("a") = 1: d("a") = d("a") + 1: d.Item("b") = Array(1, 2)
+Debug.Print d("a"); d("b")(1); d.Count
+Dim k
+For Each k In d.Keys: Debug.Print k: Next
+End Sub
+--- prints
+ 2  2  2 
+a
+b
+=== default property with arguments
+--- M standard
+Sub Main()
+Dim g As New Grid
+g(1, 2) = 5
+g.Cell(3, 4) = 6
+Debug.Print g(1, 2); g.Cell(3, 4)
+Dim o As Object: Set o = g
+o(1, 2) = 9: Debug.Print o(1, 2)
+Dim v: Set v = g
+v(3, 4) = 10: Debug.Print v(3, 4)
+With g
+.Cell(1, 1) = 3: Debug.Print .Cell(1, 1)
+End With
+End Sub
+--- Grid class
+Private m(1 To 5, 1 To 5) As Long
+Public Property Get Cell(ByVal r As Long, ByVal c As Long) As Long
+Attribute Cell.VB_UserMemId = 0
+Cell = m(r, c)
+End Property
+Public Property Let Cell(ByVal r As Long, ByVal c As Long, ByVal v As Long)
+m(r, c) = v
+End Property
+--- prints
+ 5  6 
+ 9 
+ 10 
+ 3 
+=== named
+--- M standard
+Sub Main()
+Dim o As Object: Set o = New C
+Debug.Print o.F(b:=2, a:=10)
+o.S y:=3, x:=4
+Dim c2 As New C
+c2.S y:=1, x:=2
+End Sub
+--- C class
+Public Function F(ByVal a As Long, Optional ByVal b As Long = 5) As Long
+F = a - b
+End Function
+Public Sub S(ByVal x As Long, ByVal y As Long)
+Debug.Print x; y
+End Sub
+--- prints
+ 8 
+ 4  3 
+ 2  1 
+=== callbyname
+--- M standard
+Sub Main()
+Dim c As New C
+CallByName c, "V", VbLet, 5
+Debug.Print CallByName(c, "V", VbGet)
+Debug.Print CallByName(c, "Twice", VbMethod, 4)
+End Sub
+--- C class
+Public V As Long
+Public Function Twice(n): Twice = n * 2: End Function
+--- prints
+ 5 
+ 8 
+=== array types
+--- M standard
+Sub Main()
+Dim s(), i
+ReDim s(2)
+s(0) = 1: s(1) = "x": s(2) = Null
+For i = LBound(s) To UBound(s): Debug.Print TypeName(s(i)): Next
+ReDim Preserve s(3)
+Debug.Print UBound(s), IsEmpty(s(3))
+Erase s
+On Error Resume Next
+Debug.Print UBound(s)
+Debug.Print Err.Number
+End Sub
+--- prints
+Integer
+String
+Null
+ 3            True
+ 9 
+=== select 1
+--- M standard
+Sub Main()
+Dim i
+For i = 1 To 6
+Select Case i
+Case 1, 3: Debug.Print "a";
+Case Is > 5: Debug.Print "b";
+Case 4 To 5: Debug.Print "c";
+Case Else: Debug.Print "d";
+End Select
+Next
+Debug.Print
+End Sub
+--- prints
+a
+d
+a
+c
+c
+b
+
+=== overflow
+--- M standard
+Sub Main()
+Dim a As Integer, b As Integer, c As Long
+a = 32767
+On Error Resume Next
+c = a + 1
+Debug.Print Err.Number, c
+Err.Clear
+b = 300 * 200
+Debug.Print Err.Number
+Err.Clear
+Dim z As Byte: z = 0: z = z - 1
+Debug.Print Err.Number, z
+End Sub
+--- prints
+ 6             0 
+ 6 
+ 6             0 
+=== on error next
+--- M standard
+Sub Main()
+On Error GoTo h
+Dim i As Integer
+i = 1
+Debug.Print 1 / (i - 1)
+Debug.Print "after"
+Exit Sub
+h:
+Debug.Print Err.Number; Err.Description
+i = 2
+Resume
+End Sub
+--- prints
+ 11 Division by zero
+ 1 
+after
+=== strings
+--- M standard
+Sub Main()
+Dim s As String: s = "Hello"
+Mid(s, 2, 3) = "XYZW"
+Debug.Print s
+Mid$(s, 5) = "!!"
+Debug.Print s, Len(s), LenB(s)
+Dim f As String * 5
+f = "ab": Debug.Print "[" & f & "]"
+LSet s = "a": Debug.Print "[" & s & "]"
+RSet s = "a": Debug.Print "[" & s & "]"
+Debug.Print StrConv("abc", vbUpperCase), "a" & 1 + 2
+End Sub
+--- prints
+HXYZo
+HXYZ!          5             10 
+[ab   ]
+[a    ]
+[    a]
+ABC           a3
+=== events
+--- M standard
+Sub Main()
+Dim h As New H
+h.Go
+End Sub
+--- H class
+Private WithEvents s As Src
+Public Sub Go()
+Set s = New Src
+s.Fire
+End Sub
+Private Sub s_Done(ByVal n As Long, ByRef c As Boolean)
+Debug.Print "done"; n
+c = True
+End Sub
+--- Src class
+Public Event Done(ByVal n As Long, ByRef c As Boolean)
+Public Sub Fire()
+Dim c As Boolean
+RaiseEvent Done(3, c)
+Debug.Print c
+End Sub
+--- prints
+done 3 
+True
+=== record arrays
+--- M standard
+Private Type P
+ n As String
+ v(1 To 2) As Double
+End Type
+Private Function Mk(ByVal n As String) As P
+Mk.n = n: Mk.v(1) = 1.5
+End Function
+Sub Main()
+Dim a() As P, b As P
+ReDim a(1 To 2)
+a(1) = Mk("x"): b = a(1): b.n = "y": b.v(1) = 2
+Debug.Print a(1).n; a(1).v(1); b.n; b.v(1)
+Bump a(1).v(1): Debug.Print a(1).v(1)
+End Sub
+Private Sub Bump(ByRef d As Double)
+d = d + 1
+End Sub
+--- prints
+x 1.5 y 2 
+ 2.5 
+=== params
+--- M standard
+Sub Main()
+Debug.Print Sum(1, 2, 3), Sum()
+Opt 1
+Opt 1, , "z"
+End Sub
+Function Sum(ParamArray a())
+Dim v
+For Each v In a: Sum = Sum + v: Next
+End Function
+Sub Opt(a, Optional b, Optional c As String = "d")
+Debug.Print a, IsMissing(b), c
+End Sub
+--- prints
+ 6            
+ 1            True          d
+ 1            True          z
+=== static variables
+--- M standard
+Sub Main()
+Dim i
+For i = 1 To 3: Debug.Print N();: Next
+Debug.Print
+End Sub
+Function N() As Long
+Static c As Long
+c = c + 1: N = c
+End Function
+--- prints
+ 1 
+ 2 
+ 3 
+
+=== gosub
+--- M standard
+Sub Main()
+Dim i
+On 2 GoSub a, b
+GoSub a
+Exit Sub
+a: Debug.Print "a": Return
+b: Debug.Print "b": Return
+End Sub
+--- prints
+b
+a
+=== terminate
+--- M standard
+Sub Main()
+Dim a As T
+Set a = New T
+Set a = Nothing
+Debug.Print "x"
+F
+Dim c As New Collection
+c.Add New T
+Set c = Nothing
+Debug.Print "end"
+End Sub
+Sub F()
+Dim t As New T
+Debug.Print TypeName(t)
+End Sub
+--- T class
+Private Sub Class_Terminate()
+Debug.Print "term"
+End Sub
+--- prints
+term
+x
+T
+term
+term
+end
+=== currency
+--- M standard
+Sub Main()
+Dim c As Currency, d As Double, l As LongLong
+c = 922337203685477.5807@
+Debug.Print c
+l = 9223372036854775807^
+Debug.Print l, l - 1
+d = 0.1: c = d * 3
+Debug.Print c, c / 3, TypeName(c * 2), TypeName(CDec(1) + c)
+End Sub
+--- prints
+ 922337203685477.5807 
+ 9223372036854775807         9223372036854775806 
+ 0.3           0.1          Currency      Decimal
+=== implements
+--- M standard
+Sub Main()
+Dim s As IShape
+Set s = New Sq
+Debug.Print s.Area, TypeOf s Is Sq, TypeOf s Is IShape, TypeName(s)
+End Sub
+--- IShape class
+Public Function Area() As Double: End Function
+--- Sq class
+Implements IShape
+Private Function IShape_Area() As Double: IShape_Area = 4: End Function
+--- prints
+ 4            True          True          Sq
+=== dowhile
+--- M standard
+Sub Main()
+Dim i: i = 0
+Do While i < 3: i = i + 1: If i = 2 Then Exit Do
+Loop
+Debug.Print i
+Do: i = i + 1: Loop Until i > 5
+Debug.Print i
+While i > 3: i = i - 1: Wend
+Debug.Print i
+Dim x As Double
+For x = 0 To 1 Step 0.25: Debug.Print x;: Next
+Debug.Print x
+For i = 3 To 1 Step -1: Debug.Print i;: Next: Debug.Print
+End Sub
+--- prints
+ 2 
+ 6 
+ 3 
+ 0 
+ 0.25 
+ 0.5 
+ 0.75 
+ 1 
+ 1.25 
+ 3 
+ 2 
+ 1 
+
+=== nestedwith
+--- M standard
+Sub Main()
+Dim n As New Node
+n.v = 1
+Set n.nx = New Node
+With n
+ .v = .v + 1
+ With .nx
+  .v = 9
+ End With
+ Debug.Print .v; .nx.v
+End With
+End Sub
+--- Node class
+Public v As Long
+Public nx As Node
+--- prints
+ 2  9 
+=== named default
+--- M standard
+Sub Main()
+Dim g As New G2, o As Object: Set o = g
+o.Cell(c:=2, r:=1) = 7
+Debug.Print o.Cell(1, 2), o.Cell(c:=2, r:=1)
+Set o.Kid("a") = New Collection
+Debug.Print TypeName(o.Kid("a"))
+o("q") = 3: Debug.Print o("q")
+o(k:="z") = 4: Debug.Print o("z")
+Dim arr(1 To 2) As Object: Set arr(1) = g
+arr(1)("w") = 8: Debug.Print arr(1)("w")
+Dim c As New Collection: c.Add g, "g"
+c("g")("e") = 5: Debug.Print c("g")("e"); c!g("e")
+End Sub
+--- G2 class
+Private m(1 To 5, 1 To 5) As Long
+Private d As New Collection
+Public Property Get Cell(ByVal r As Long, ByVal c As Long) As Long
+Cell = m(r, c)
+End Property
+Public Property Let Cell(ByVal r As Long, ByVal c As Long, ByVal v As Long)
+m(r, c) = v
+End Property
+Public Property Set Kid(ByVal k As String, ByVal o As Object)
+d.Add o, "k" & k
+End Property
+Public Property Get Kid(ByVal k As String) As Object
+Set Kid = d("k" & k)
+End Property
+Public Property Get Def(ByVal k As String) As Variant
+Attribute Def.VB_UserMemId = 0
+Def = d(k)
+End Property
+Public Property Let Def(ByVal k As String, ByVal v As Variant)
+d.Add v, k
+End Property
+--- prints
+ 7             7 
+Collection
+ 3 
+ 4 
+ 8 
+ 5  5 
+=== nested errors
+--- M standard
+Sub Main()
+On Error GoTo h
+A
+Debug.Print "back"
+On Error Resume Next
+Err.Raise 1000, "src", "msg"
+Debug.Print Err.Number, Err.Description, Err.Source
+On Error GoTo 0
+Debug.Print Err.Number
+Exit Sub
+h: Debug.Print "h"; Err.Number; Err.Source
+Resume Next
+End Sub
+Sub A()
+On Error GoTo k
+Error 13
+Exit Sub
+k: Err.Raise 5
+End Sub
+--- prints
+h 5 VBAProject
+back
+ 1000         msg           src
+ 0 
+=== error in loop
+--- M standard
+Sub Main()
+Dim i, s
+For i = 1 To 4
+On Error GoTo bad
+If i Mod 2 = 0 Then Err.Raise 6
+s = s & i
+nxt:
+Next i
+Debug.Print s
+Exit Sub
+bad: s = s & "e": Resume nxt
+End Sub
+--- prints
+1e3e
+=== gotoback
+--- M standard
+Sub Main()
+Dim i
+top:
+i = i + 1
+If i < 3 Then GoTo top
+If i = 3 Then
+ For i = 10 To 12
+  If i = 11 Then GoTo done
+ Next
+End If
+done: Debug.Print i
+End Sub
+--- prints
+ 11 
+=== files 1
+--- M standard
+Sub Main()
+On Error Resume Next
+Open "a.txt" For Output As #1
+Debug.Print Err.Number
+Kill "zz"
+Debug.Print Err.Number
+End Sub
+--- prints
+ 445 
+ 445 
+=== byref prop
+--- M standard
+Sub Main()
+Dim c As New K: c.V = 1
+Inc c.V: Debug.Print c.V
+Dim a(2) As Integer: IncI a(1): Debug.Print a(1)
+Dim x: x = 5: Inc x: Debug.Print x
+Inc (x): Debug.Print x
+Dim v: v = Array(1, 2): Inc v(0): Debug.Print v(0)
+End Sub
+Sub Inc(ByRef n): n = n + 1: End Sub
+Sub IncI(ByRef n As Integer): n = n + 1: End Sub
+--- K class
+Public V As Long
+--- prints
+ 1 
+ 1 
+ 6 
+ 6 
+ 2 
+=== variant arrays
+--- M standard
+Sub Main()
+Dim v, w, i
+ReDim v(1 To 2, 0 To 1)
+v(1, 0) = "a": w = v: w(1, 0) = "b"
+Debug.Print v(1, 0); w(1, 0); UBound(v, 2); LBound(v)
+ReDim Preserve v(1 To 2, 0 To 3): Debug.Print UBound(v, 2); v(1, 0)
+Dim s: s = Split("a,b,c", ","): Debug.Print Join(s, "-"); UBound(Filter(s, "b"))
+For Each i In v: Debug.Print TypeName(i);: Next
+End Sub
+--- prints
+ab 1  1 
+ 3 a
+a-b-c 0 
+String
+Empty
+Empty
+Empty
+Empty
+Empty
+Empty
+Empty
+=== enums
+--- M standard
+Enum Color: Red = 1: Green: Blue = 10: End Enum
+Const X = Blue + 1
+Sub Main()
+Dim c As Color: c = Green
+Debug.Print c; Color.Blue; X
+Select Case c
+Case Red: Debug.Print "r"
+Case Green: Debug.Print "g"
+End Select
+End Sub
+--- prints
+ 2  10  11 
+g
+=== dates
+--- M standard
+Sub Main()
+Dim d As Date: d = #1/31/2024 1:02:03 PM#
+Debug.Print d; d + 1; DateAdd("m", 1, d); DateDiff("d", #1/1/2024#, d); Weekday(d); Year(d)
+Debug.Print Format(d, "dd-mmm-yy hh:nn"); TypeName(d - #1/1/2024#); CLng(d); CDbl(#1/1/2024#)
+Debug.Print IIf(d > #1/1/2024#, "gt", "le"); Month(d) Mod 2; Int(d)
+End Sub
+--- prints
+1/31/2024 1:02:03 PM 2/1/2024 1:02:03 PM 2/29/2024 1:02:03 PM  30  4  2024 
+31-Jan-24 13:02Double 45323  45292 
+gt 1 1/31/2024 
+=== logic
+--- M standard
+Sub Main()
+Dim a As Integer, b As Boolean, n
+a = 5: b = True: n = Null
+Debug.Print a And 3; a Or 8; Not a; b And a; Not b; a Xor 1; b Eqv False; b Imp False
+Debug.Print IsNull(n And True); n Or True; IsNull(n = 1)
+If n Then Debug.Print "t" Else Debug.Print "f"
+Debug.Print 7 \ 2; -7 \ 2; -7 Mod 3; 2 ^ 10; 7.5 Mod 2; "3" * "4"; 5 / 2
+Debug.Print "a" < "B"; "a" Like "[A-Z]"; "abc" Like "a*c"; "a1" Like "?#"
+End Sub
+--- prints
+ 1  13 -6  5 False 4 FalseFalse
+TrueTrueTrue
+f
+ 3 -3 -1  1024  0  12  2.5 
+FalseFalseTrueTrue
+=== resume label
+--- M standard
+Function F(ByVal x) As String
+On Error GoTo e
+F = CStr(10 \ x)
+Exit Function
+e:
+Select Case Err.Number
+Case 11: F = "div": Resume done
+Case Else: F = "other " & Err.Number: Resume done
+End Select
+done:
+F = F & "!"
+End Function
+Sub Main()
+Debug.Print F(2); F(0); F("q")
+End Sub
+--- prints
+5div!other 13!
+=== printing
+--- M standard
+Sub Main()
+Dim o As Object, e
+Debug.Print -1; 2.5; "a"; -3; True; #1/2/2024#; CVErr(5); Empty; Null
+Debug.Print 1E-5, 1E15, 1E16, 0.00001234, 123456.789!, 1 / 7!
+Debug.Print CStr(1E15), CStr(0.1 + 0.2), CStr(1 / 3), Str(5), Str(-5), Val("12abc"), Hex(255), Oct(8)
+On Error Resume Next
+Debug.Print o
+Debug.Print Err.Number
+Debug.Print o.Foo
+Debug.Print Err.Number
+End Sub
+--- prints
+-1  2.5 a-3 True1/2/2024 Error 5Null
+ 0.00001       1E+15         1E+16         0.00001234    123456.8      0.1428571 
+1E+15         0.3           0.333333333333333            5            -5             12           FF            10
+ 91 
+ 91 
+=== recursion
+--- M standard
+Function Fact(ByVal n As Long) As Double
+If n <= 1 Then Fact = 1 Else Fact = n * Fact(n - 1)
+End Function
+Sub Main()
+Debug.Print Fact(10); Fact(20); Fact(25)
+End Sub
+--- prints
+ 3628800  2.43290200817664E+18  1.5511210043331E+25 
+=== stack
+--- M standard
+Sub R(): R: End Sub
+Sub Main()
+On Error Resume Next
+R
+Debug.Print Err.Number
+End Sub
+--- prints
+ 28 
+=== collections
+--- M standard
+Sub Main()
+Dim c As New Collection, v
+c.Add 1: c.Add 2, "b": c.Add 0, , 1: c.Add 9, After:="b"
+For Each v In c: Debug.Print v;: Next
+c.Remove "b": Debug.Print c.Count; c(1); c.Item(c.Count)
+On Error Resume Next
+Debug.Print c("zz"): Debug.Print Err.Number: Err.Clear
+Debug.Print c(99): Debug.Print Err.Number: Err.Clear
+c.Remove 99: Debug.Print Err.Number
+End Sub
+--- prints
+ 0 
+ 1 
+ 2 
+ 9 
+ 3  0  9 
+ 5 
+ 9 
+ 9 
+=== optional records
+--- M standard
+Sub Main()
+Dim x As Long, y As Long
+x = 3: y = x
+Swap x, y
+S2 y:=x, x:=y
+Call Swap(x, y)
+Debug.Print x; y
+End Sub
+Sub Swap(a As Long, b As Long)
+Dim t As Long: t = a: a = b * 2: b = t
+End Sub
+Sub S2(ByRef x As Long, ByRef y As Long)
+x = x + 100: y = y + 1
+End Sub
+--- prints
+ 206  7 
+=== module variables
+--- M standard
+Public a(3) As Integer, m As String, d As Date
+Private Const K As Long = 5, Q$ = "q"
+Sub Main()
+Debug.Print a(0); "[" & m & "]"; d = 0; K; Q
+Debug.Print VarType(a); VarType(m); TypeName(a); IsArray(a)
+End Sub
+--- prints
+ 0 []True 5 q
+ 8194  8 Integer()True
+=== typeofs
+--- M standard
+Sub Main()
+Dim o As Object, v
+Debug.Print o Is Nothing; TypeName(o)
+Set o = New Z: Set v = o
+Debug.Print TypeOf v Is Z; v Is o; TypeName(v); IsObject(v); VarType(v)
+v.N = 4: Debug.Print o.N
+On Error Resume Next
+o.Missing 1: Debug.Print Err.Number: Err.Clear
+Debug.Print o.N(1): Debug.Print Err.Number: Err.Clear
+v = o: Debug.Print Err.Number
+End Sub
+--- Z class
+Public N As Long
+--- prints
+TrueNothing
+TrueTrueZTrue 9 
+ 4 
+ 438 
+ 450 
+ 438 
+=== single 1
+--- M standard
+Sub Main()
+Dim s As Single, d As Double, v
+s = 1 / 3: d = s: v = s
+Debug.Print s; d; v; s * 3; s + d; TypeName(s * 2); TypeName(s * s); TypeName(v)
+Debug.Print 1.5!; 0.1!; TypeName(0.1!); CSng(0.1); TypeName(CSng(1) / 3); CSng(1) / 3
+v = 0.1!: Debug.Print v; TypeName(v); v + 0.2!; CDbl(0.1!)
+Dim a(1) As Single: a(0) = 0.7: Debug.Print a(0); a(0) + 0.1
+End Sub
+--- prints
+ 0.3333333  0.333333343267441  0.3333333  1  0.666666686534882 SingleSingleSingle
+ 1.5  0.1 Single 0.1 Single 0.3333333 
+ 0.1 Single 0.3  0.100000001490116 
+ 0.7  0.799999988079071 
+=== single 2
+--- M standard
+Function F(ByVal x As Single) As Single
+F = x / 3
+End Function
+Sub Main()
+Dim v: v = F(1): Debug.Print F(1); v; TypeName(v); F(0.1!) = CSng(0.1) / 3
+Const C As Single = 0.1, D = 0.1!
+Debug.Print C; D; C + 1; D * 3
+End Sub
+--- prints
+ 0.3333333  0.3333333 SingleTrue
+ 0.1  0.1  1.1  0.3 
+=== dictionary access
+--- M standard
+Sub Main()
+Dim c As New Collection, d As Object: Set d = CreateObject("Scripting.Dictionary")
+d("e") = 5: c.Add d, "g"
+Debug.Print c!g("e")
+Debug.Print d!e
+d!f = 6: Debug.Print d("f")
+Debug.Print c("g")!e; c!g!f
+c!g("e") = 9: Debug.Print d("e")
+With d
+!h = 1: Debug.Print !h; .Item("h")
+End With
+End Sub
+--- prints
+ 5 
+ 5 
+ 6 
+ 5  6 
+ 9 
+ 1  1 
+=== named 2
+--- M standard
+Sub Main()
+Dim o As Object: Set o = New N2
+o(k:="z") = 4
+Debug.Print o("z"); o(k:="z")
+Dim e As New N2
+e(k:="y") = 6
+Debug.Print e(k:="y")
+End Sub
+--- N2 class
+Private d As New Collection
+Public Property Get Def(ByVal k As String) As Variant
+Attribute Def.VB_UserMemId = 0
+Def = d(k)
+End Property
+Public Property Let Def(ByVal k As String, ByVal v As Variant)
+d.Add v, k
+End Property
+--- prints
+ 4  4 
+ 6 
+=== field args
+--- M standard
+Sub Main()
+Dim o As Object: Set o = New Z3
+On Error Resume Next
+Debug.Print o.N(1): Debug.Print Err.Number: Err.Clear
+o.N = 1: o.N: Debug.Print Err.Number: Err.Clear
+Debug.Print o.P(1): Debug.Print Err.Number: Err.Clear
+Debug.Print o.M(1, 2): Debug.Print Err.Number: Err.Clear
+Debug.Print o.M(): Debug.Print Err.Number: Err.Clear
+o.R = 5: Debug.Print Err.Number: Err.Clear
+Debug.Print o.A(1): Debug.Print Err.Number: Err.Clear
+End Sub
+--- Z3 class
+Public N As Long
+Public A As Variant
+Private Sub Class_Initialize()
+A = Array(4, 5)
+End Sub
+Public Property Get P(): P = 3: End Property
+Public Property Get R(): R = 3: End Property
+Public Function M(x): M = x: End Function
+--- prints
+ 450 
+ 0 
+ 450 
+ 450 
+ 449 
+ 451 
+ 5 
+ 0 
+=== single text
+--- M standard
+Sub T(ByVal x As String)
+Debug.Print x
+End Sub
+Sub Main()
+Dim s As Single, f As String * 9, l As Long, v: s = 0.1: l = 7
+T s: T s * 3: f = s: Debug.Print f; "|"
+Debug.Print Len(s & ""); Left(s, 2); Format(s); Format(s, "0.0000000000"); s & s; UCase(s); Join(Array(s, 1), ";")
+Debug.Print s * l; s / l; l * s; s - l; -s; s ^ 2; s \ 1; Abs(-s); Int(s); Round(s, 3); IIf(True, s, 0); s = 0.1; s = 0.1!
+v = s: Debug.Print v * 3; v + 1; v & ""; v / 3; v * l
+Select Case s
+Case 0.1: Debug.Print "eq"
+Case Else: Debug.Print "ne"
+End Select
+s = 16777216: s = s + 1: Debug.Print s
+Dim i: For s = 0 To 1 Step 0.1: i = i & s & ",": Next: Debug.Print i
+End Sub
+--- prints
+0.1
+0.3
+0.1      |
+ 3 0.0.10.10000000000.10.10.10.1;1
+ 0.700000010430813  0.014285714498588  0.700000010430813 -6.89999999850988 -0.1  1.00000002980232E-02  0  0.1  0  0.1  0.1 TrueTrue
+ 0.3  1.1 0.1 3.333334E-02  0.700000010430813 
+eq
+ 1.677722E+07 
+0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8000001,0.9000001,
+=== index scalar
+--- M standard
+Sub Main()
+On Error Resume Next
+Dim v, o As Object, c As New Collection
+v = 5: Debug.Print v(1): Debug.Print Err.Number: Err.Clear
+v = "a": Debug.Print v(1): Debug.Print Err.Number: Err.Clear
+Debug.Print o(1): Debug.Print Err.Number: Err.Clear
+v = Empty: Debug.Print v(1): Debug.Print Err.Number: Err.Clear
+v(1) = 3: Debug.Print Err.Number: Err.Clear
+Set v = c: Debug.Print v(1): Debug.Print Err.Number: Err.Clear
+Debug.Print v("zz"): Debug.Print Err.Number: Err.Clear
+Set v = Nothing: Debug.Print v(1): Debug.Print Err.Number: Err.Clear
+c.Add 1: Debug.Print c(1, 2): Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+ 13 
+ 13 
+ 91 
+ 13 
+ 13 
+ 5 
+ 5 
+ 91 
+ 450 
+=== date arith
+--- M standard
+Sub Main()
+Dim d As Date, x: d = #1/2/2024 3:04:05 PM#
+Debug.Print d + 1; d - 0.5; TypeName(d + 1); TypeName(d - d); d - #1/1/2024#; Year(d) & "-" & Month(d)
+x = d: Debug.Print x; x + 1; CDbl(d); CLng(d); Int(d); Fix(d); DateValue(d); TimeValue(d)
+Debug.Print DateAdd("m", 1, #1/31/2024#); DateDiff("d", #1/1/2024#, d); DatePart("ww", d); Weekday(d, vbMonday)
+Debug.Print Format(d, "yyyy-mm-dd hh:nn:ss AM/PM"); Format(d, "Long Date"); Format(d, "ddd mmm q y w ww"); MonthName(2, True); WeekdayName(1)
+Debug.Print d > #1/1/2024#; d = d; IsDate("2024-13-01"); IsDate("1 Jan 2024"); CDate("1 Jan 2024 5pm"); #12:00:00 AM#
+End Sub
+--- prints
+1/3/2024 3:04:05 PM 1/2/2024 3:04:05 AM DateDouble 1.6278356481489 2024-1
+1/2/2024 3:04:05 PM 1/3/2024 3:04:05 PM  45293.6278356481  45294 1/2/2024 1/2/2024 1/2/2024 3:04:05 PM 
+2/29/2024  1  1  2 
+2024-01-02 03:04:05 PMTuesday, January 2, 2024Tue Jan 1 2 3 1FebSunday
+error 13
+=== currency 1
+--- M standard
+Sub Main()
+Dim c As Currency, d As Double, s As Single, v: c = 1.23455: d = 3: s = 0.5
+Debug.Print c; c * 2; c / 3; c * c; c + s; c * s; c - d; -c; c \ 1; c Mod 1; Abs(-c); Int(c); Round(c, 2); c & ""; Format(c, "Currency")
+v = c * 3: Debug.Print v; TypeName(v); TypeName(c / 2); TypeName(c + d); TypeName(c * s); TypeName(c * 2)
+v = CDec("0.1") + CDec("0.2"): Debug.Print v; TypeName(v); v = CDec("0.3"); v / 3
+Debug.Print CCur("922337203685477.5807")
+End Sub
+--- prints
+ 1.2346  2.4692  0.411533333333333  1.5242  1.7346  0.6173 -1.7654 -1.2346  1  0  1.2346  1  1.23 1.2346$1.23
+ 3.7038 CurrencyDoubleCurrencyDoubleCurrency
+ 0.3 DecimalTrue 0.1 
+ 922337203685477.5807 
+=== bytes
+--- M standard
+Sub Main()
+Dim b() As Byte, s As String, i, a(2) As Byte
+b = "AbC": Debug.Print UBound(b); b(0); b(1): s = b: Debug.Print s
+b = StrConv("xyz", vbFromUnicode): Debug.Print UBound(b): Debug.Print StrConv(b, vbUnicode)
+a(0) = 250: On Error Resume Next: a(0) = a(0) + 10: Debug.Print Err.Number: Err.Clear
+Debug.Print TypeName(a(0) + a(1)); TypeName(a(0) * 2); TypeName(-a(0)); Not a(0); TypeName(Not a(0))
+Debug.Print LenB("ab"); LeftB("ab", 2); MidB("abc", 3, 2); InStrB("abc", "b"); AscB("a"); ChrB(65) & ChrB(0)
+End Sub
+--- prints
+ 5  65  0 
+AbC
+ 2 
+xyz
+ 6 
+ByteIntegerInteger 5 Byte
+ 4 ab 3  97 A
+=== control flow
+--- M standard
+Function G(n) As Long
+If n > 2 Then G = 9: Exit Function
+G = n
+End Function
+Sub Main()
+Dim i As Integer, j%, k&, a, x
+For i = 5 To 1 Step -2: Debug.Print i;: Next: Debug.Print i
+For Each a In Array(1, "b", Null, Empty): Debug.Print TypeName(a);: Next: Debug.Print TypeName(a)
+Do: k = k + 1: If k = 3 Then Exit Do
+Loop While k < 9: Debug.Print k
+While k > 0: k = k - 1: Wend: Debug.Print k; G(1); G(5)
+On 2 GoSub L1, L2: Debug.Print "back": GoTo Fin
+L1: Debug.Print "one": Return
+L2: Debug.Print "two": Return
+Fin: Select Case 5: Case 1, 2: Debug.Print "a": Case Is > 6: Debug.Print "b": Case 3 To 5: Debug.Print "c": End Select
+x = Switch(False, 1, True, 2): Debug.Print x; Choose(2, "p", "q"); IsNull(Choose(5, 1)); Partition(5, 0, 20, 5)
+If 0 Then Else Debug.Print "else"
+End Sub
+--- prints
+ 5 
+ 3 
+ 1 
+-1 
+Integer
+String
+Null
+Empty
+Empty
+ 3 
+ 0  1  9 
+two
+back
+c
+ 2 qTrue 5: 9
+else
+=== strings 2
+--- M standard
+Sub Main()
+Dim s$: s = "Hello, World"
+Mid(s, 1, 2) = "JJJ": Debug.Print s; InStr(3, s, "o"); InStrRev(s, "o"); Replace(s, "l", "", 1, 2); StrReverse("abc")
+Debug.Print Split("a,b,,c", ",")(3); UBound(Split("", ",")); Join(Filter(Array("ab", "b", "cb"), "b"), "-"); Space(2) & String(3, "x"); Trim("  a ") & "|"
+Debug.Print StrComp("a", "B"); StrComp("a", "A", 1); "a" Like "[a-c]"; "a1" Like "?#"; "abc" Like "*[!d]"; Val("12abc"); Val("&HFF"); Val("1e3x"); Str(5); Str(-5); Hex(-1); Oct(8)
+Debug.Print Format(1234.567, "#,##0.00"); Format(0.256, "0.0%"); Format(-5, "0;(0)"); Format("abc", ">"); Format(1234567, "0.00E+00"); Format(5, "000"); Format(True, "Yes/No"); FormatNumber(1234.5, 1); FormatPercent(0.5); FormatCurrency(-3)
+Debug.Print Chr(65); Asc("é"); AscW("€"); ChrW(8364); StrConv("hello world", vbProperCase); LCase("ÀB"); Len("a" & vbCrLf)
+End Sub
+--- prints
+JJllo, World 5  9 JJo, Worldcba
+c-1 ab-b-cb  xxxa|
+ 1  0 TrueTrueTrue 12  255  1000  5-5FFFF10
+1,234.5725.6%(5)ABC1.23E+06005Yes1,234.550.00%($3.00)
+A 233  8364 €Hello Worldàb 3 
+=== errors
+--- M standard
+Sub A()
+Err.Raise 1000, "src", "desc"
+End Sub
+Sub Main()
+On Error GoTo H
+A
+Debug.Print "resumed"
+Dim x: x = 1 / 0
+Debug.Print "after"
+On Error GoTo 0
+On Error Resume Next
+Error 13: Debug.Print Err.Number; Err.Description; Err.Source
+Err.Raise vbObjectError + 5: Debug.Print Err.Number - vbObjectError; Err.Description
+x = CInt("zz"): Debug.Print Err.Number: x = CInt(40000): Debug.Print Err.Number: Debug.Print Erl
+Exit Sub
+H: Debug.Print Err.Number; Err.Source; Err.Description: Resume Next
+End Sub
+--- prints
+ 1000 srcdesc
+resumed
+ 11 VBAProjectDivision by zero
+after
+ 13 Type mismatchVBAProject
+ 5 Type mismatch
+ 13 
+ 6 
+ 0 
+=== arrays
+--- M standard
+Sub P(a(), ParamArray q())
+a(1) = 5: Debug.Print UBound(q); LBound(q): If UBound(q) >= 0 Then q(0) = 77
+End Sub
+Sub Main()
+Dim a(), m(1 To 2, 0 To 3) As Integer, v, w, z: ReDim a(1 To 3)
+P a, z: Debug.Print a(1); z: P a
+m(2, 3) = 4: v = m: m(2, 3) = 5: Debug.Print v(2, 3); UBound(v, 2); LBound(v, 1)
+ReDim Preserve a(1 To 5): Debug.Print a(1); UBound(a); IsEmpty(a(5))
+w = Array(Array(1, 2), Array(3, 4)): Debug.Print w(1)(0): w(1)(0) = 9: Debug.Print w(1)(0)
+On Error Resume Next
+Debug.Print a(9): Debug.Print Err.Number: Err.Clear: Erase a: Debug.Print UBound(a): Debug.Print Err.Number: Err.Clear
+Erase m: Debug.Print m(2, 3): ReDim v(3): Debug.Print UBound(v); TypeName(v); TypeName(m); VarType(v)
+ReDim Preserve m(2): Debug.Print Err.Number
+End Sub
+--- prints
+ 0  0 
+ 5 
+-1  0 
+ 4  3  1 
+ 5  5 True
+ 3 
+ 9 
+ 9 
+ 9 
+ 0 
+ 3 Integer()Integer() 8194 
+ 10 
+=== redim as
+--- M standard
+Sub Main()
+Dim v, w As Variant, a() As Integer
+ReDim v(2) As Long: Debug.Print TypeName(v)
+ReDim v(2): Debug.Print TypeName(v)
+ReDim v(2) As String: Debug.Print TypeName(v)
+a = Array2(): v = a: Debug.Print TypeName(v): ReDim v(1): Debug.Print TypeName(v): ReDim Preserve v(4): Debug.Print TypeName(v); UBound(v)
+v = 5: ReDim v(1 To 2, 3): Debug.Print TypeName(v); UBound(v, 2)
+ReDim q(3) As Double: Debug.Print TypeName(q)
+End Sub
+Function Array2() As Integer()
+Dim r(3) As Integer: Array2 = r
+End Function
+--- prints
+Long()
+Long()
+String()
+Integer()
+Integer()
+Integer() 4 
+Variant() 3 
+Double()
+=== byte logic
+--- M standard
+Sub Main()
+Dim a As Byte, b As Byte, i As Integer, l As Long, r: a = 12: b = 10: i = 5: l = 9
+Debug.Print a And b; a Or b; a Xor b; a Eqv b; a Imp b; Not a; Not i; Not l; a And i; Not (a And b); a Eqv i
+Debug.Print TypeName(a Eqv b); TypeName(a And i); True And 5; Not True; True Eqv False; 5 And True; Null And 0; -a; a \ b; a Mod b; a - 1
+r = Not a: Debug.Print r; TypeName(r): b = Not a: Debug.Print b: If Not a Then Debug.Print "t"
+On Error Resume Next: b = a - b: Debug.Print Err.Number
+End Sub
+--- prints
+ 8  14  6  249  251  243 -6 -10  4  247 -10 
+ByteInteger 5 FalseFalse 5  0 -12  1  2  11 
+ 243 Byte
+ 243 
+t
+ 6 
+=== for types
+--- M standard
+Sub Main()
+Dim s As Single, d As Double, c As Currency, b As Byte, v, dt As Date, i
+For s = 1 To 2 Step 0.25: Debug.Print s;: Next: Debug.Print s
+For d = 0 To 0.3 Step 0.1: Debug.Print d;: Next: Debug.Print d
+For c = 0 To 1 Step 0.3: Debug.Print c;: Next: Debug.Print c
+For v = 1! To 2 Step 0.1: Debug.Print v;: Next: Debug.Print v; TypeName(v)
+For dt = #1/1/2024# To #1/3/2024#: Debug.Print dt;: Next
+For b = 3 To 1 Step -1: Debug.Print b;: Next
+s = 0: Do While s < 1: s = s + 0.1: i = i + 1: Loop: Debug.Print s; i
+For s = 3 To 1: Next: Debug.Print s
+End Sub
+--- prints
+ 1 
+ 1.25 
+ 1.5 
+ 1.75 
+ 2 
+ 2.25 
+ 0 
+ 0.1 
+ 0.2 
+ 0.3 
+ 0 
+ 0.3 
+ 0.6 
+ 0.9 
+ 1.2 
+ 1 
+ 1.1 
+ 1.2 
+ 1.3 
+ 1.4 
+ 1.5 
+ 1.6 
+ 1.7 
+ 1.8 
+ 1.9 
+ 2 Double
+1/1/2024 
+1/2/2024 
+1/3/2024 
+ 3 
+ 2 
+ 1 
+ 1  10 
+ 3 
+=== records 2
+--- M standard
+Type P
+X As Single
+Y As Double
+N As String * 4
+A(2) As Integer
+D() As String
+End Type
+Type Q
+I As P
+V As Variant
+End Type
+Function Mk(ByVal x As Single) As P
+Mk.X = x: Mk.N = "abcdef": ReDim Mk.D(1): Mk.D(1) = "z"
+End Function
+Sub Main()
+Dim p As P, q As Q, r() As Q: p = Mk(0.1)
+Debug.Print p.X; p.X * 3; p.N & "|"; p.D(1); p.A(2)
+q.I = p: q.I.X = 5: Debug.Print p.X; q.I.X: q.V = p.X: Debug.Print q.V; q.V & "x"
+ReDim r(3): r(2) = q: r(2).I.A(1) = 7: Debug.Print r(2).I.A(1); q.I.A(1); r(2).I.X / 3
+With r(2).I: .X = .X + 0.1: Debug.Print .X: End With
+End Sub
+--- prints
+ 0.1  0.3 abcd|z 0 
+ 0.1  5 
+ 0.1 0.1x
+ 7  0  1.666667 
+ 5.1 
+=== compare variants
+--- M standard
+Sub Main()
+Dim a, b, s As String, n As Integer: a = "10": b = 9: s = "2": n = 10
+Debug.Print a > b; a < b; s > n; s < "10"; a = 10; Empty = 0; Empty = ""; "a" = "A"; 1 = True; -1 = True; Null = Null; "10" = 10
+Debug.Print a + b; a & b; "3" + 4; "3" * "4"; "3" + "4"; a - 1; s + n; True + True; -"5"; Not "5"
+Debug.Print IsNumeric("1e5"); IsNumeric("1,000"); IsNumeric("$5"); IsNumeric("&H1F"); IsNumeric(""); IsNumeric("5 "); IsNumeric(Empty)
+Debug.Print CStr(1E+20); CStr(1.5E-10); 100000000000000#; 1234567890123456#; 0.1 + 0.2; 1 / 3; 2 ^ 0.5; 10 Mod 3.6; -7 \ 2; -7 Mod 3
+End Sub
+--- prints
+TrueFalseFalseFalseFalseTrueTrueFalseFalseTrueNullFalse
+ 19 109 7  12 34 9  12 -2 -5 -6 
+TrueTrueTrueTrueFalseTrueTrue
+1E+200.00000000015 100000000000000  1.23456789012346E+15  0.3  0.333333333333333  1.4142135623731  2 -3 -1 
+=== redim udt
+--- M standard
+Type P
+X As Long
+End Type
+Sub Main()
+ReDim q(3) As P: q(1).X = 4: Debug.Print q(1).X; UBound(q)
+ReDim n(2) As long: n(1) = 2.5: Debug.Print n(1); TypeName(n)
+ReDim c(2) As New Collection: c(1).Add 3: Debug.Print c(1).Count
+ReDim o(2) As Collection: Debug.Print o(1) Is Nothing
+End Sub
+--- prints
+ 4  3 
+ 2 Long()
+ 1 
+True
+=== select 2
+--- M standard
+Sub Main()
+Dim v, s As Single, b As Byte, c As Currency, d As Date: s = 0.1: b = 200: c = 1.5: d = #1/2/2024#
+For Each v In Array(1, "1", 1.5, "abc", Empty, True, #1/2/2024#, 0.1!)
+Select Case v
+Case "1": Debug.Print "s1";
+Case 1.5, 2 To 3: Debug.Print "n";
+Case "a" To "b": Debug.Print "ab";
+Case True: Debug.Print "t";
+Case Else: Debug.Print "else";
+End Select
+Next: Debug.Print
+Select Case d: Case #1/1/2024# To #1/3/2024#: Debug.Print "in": End Select
+Select Case b + 55: Case 255: Debug.Print "255": End Select
+Select Case c: Case Is >= 1.5: Debug.Print "ge": End Select
+Select Case True: Case s = 0.1!: Debug.Print "yes": End Select
+End Sub
+--- prints
+else
+s1
+n
+ab
+else
+t
+else
+else
+
+in
+255
+ge
+yes
+=== statics
+--- M standard
+Private Function N() As Long
+Static k As Long, a(2) As Integer, c As New Collection
+k = k + 1: a(1) = a(1) + k: c.Add k: N = a(1) * 10 + c.Count
+End Function
+Private Static Function M()
+Dim z: z = z + 1: M = z
+End Function
+Sub Main()
+N: N: Debug.Print N(): M: Debug.Print M()
+Dim i: For i = 1 To 2: Dim q As Long: q = q + 1: Next: Debug.Print q
+End Sub
+--- prints
+ 32 
+ 2 
+ 2 
+=== options
+--- M standard
+Function F(Optional a As Long = 5, Optional b, Optional ByVal c As String = "x", Optional d As Date, Optional e As Collection) As String
+F = a & "|" & IsMissing(b) & "|" & c & "|" & CDbl(d) & "|" & (e Is Nothing)
+End Function
+Sub S(ByRef a, ByVal b, c As Integer): a = a + 1: b = b + 1: c = c + 1: End Sub
+Sub Main()
+Debug.Print F(); F(1); F(, 2); F(b:=3, a:=2); F(c:="y")
+Dim x, y As Integer, z As Integer: x = 1: y = 1: z = 1
+S x, y, z: Debug.Print x; y; z: S (x), y, (z): Debug.Print x; y; z: Call S(x, x, z): Debug.Print x; z
+End Sub
+--- prints
+5|True|x|0|True1|True|x|0|True5|False|x|0|True2|False|x|0|True5|True|y|0|True
+ 2  1  2 
+ 2  1  2 
+ 3  3 
+=== classes
+--- M standard
+Sub Main()
+Dim a As Animal, d As New Dog, o As Object, c As New Collection, v
+Set a = d: d.Nm = "Rex": Debug.Print a.Speak(2); a.Legs; TypeName(a); TypeOf a Is Dog; TypeOf a Is Animal
+a.Legs = 3: Debug.Print a.Legs; d.Total: Set o = d: o.Nm = "Z": Debug.Print o.Nm; o.nm & "!"
+c.Add d, "k": c.Add 5, , 1: c.Add 6, , , 1: For Each v In c: Debug.Print TypeName(v);: Next: Debug.Print
+c("k").Nm = "W": Debug.Print d.Nm; c.Count: c.Remove "k": Debug.Print c.Count
+On Error Resume Next: c.Add 1, "a": c.Add 2, "A": Debug.Print Err.Number: Err.Clear: Debug.Print c("nope"): Debug.Print Err.Number: Err.Clear
+Set a = Nothing: Debug.Print a.Legs: Debug.Print Err.Number: Err.Clear: Set o = c: Set a = o: Debug.Print Err.Number: Set o = d: Err.Clear
+Debug.Print o.Priv: Debug.Print Err.Number: Err.Clear: o.Legs = 1: Debug.Print Err.Number
+End Sub
+--- Animal class
+Public Function Speak(ByVal n As Integer) As String
+End Function
+Public Property Get Legs() As Long
+End Property
+Public Property Let Legs(ByVal v As Long)
+End Property
+--- Dog class
+Implements Animal
+Public Nm As String
+Private lg As Long
+Private Sub Class_Initialize(): lg = 4: End Sub
+Private Function Animal_Speak(ByVal n As Integer) As String
+Animal_Speak = String(n, "w") & Nm
+End Function
+Private Property Get Animal_Legs() As Long: Animal_Legs = lg: End Property
+Private Property Let Animal_Legs(ByVal v As Long): lg = v: End Property
+Public Property Get Total() As Double: Total = lg / 2: End Property
+Private Function Priv(): End Function
+--- prints
+wwRex 4 DogTrueTrue
+ 3  1.5 
+ZZ!
+Integer
+Integer
+Dog
+
+W 3 
+ 2 
+ 457 
+ 5 
+ 91 
+ 13 
+ 438 
+ 438 
+=== ints
+--- M standard
+Enum E
+A = 5
+B
+C = &H10
+End Enum
+Const K = A + B, S2 = "x" & K
+Sub Main()
+Dim i As Integer, e1 As E, l As Long, ll As LongLong: e1 = B: i = &HFFFF: l = &HFFFF&: Debug.Print i; l; e1; K; S2; &O17; 1E3; 5 \ 2.5; 7.5 \ 2; 2.5 Mod 2
+ll = 9007199254740993^: Debug.Print ll; ll + 1; ll * 2; ll \ 3; ll Mod 10; CStr(ll)
+Debug.Print CInt(2.5); CInt(3.5); CLng("&H10"); CByte("7"); Int(-2.5); Fix(-2.5); Round(2.5); Round(-3.45, 1); Sgn(-2); Sqr(16); Exp(0); Log(1); Atn(1) * 4
+On Error Resume Next
+i = 32767: i = i + 1: Debug.Print Err.Number: Err.Clear: l = 32767 * 2: Debug.Print Err.Number: Err.Clear: l = 2147483647: l = l + 1: Debug.Print Err.Number: Err.Clear
+i = i * 2: Debug.Print Err.Number: Err.Clear: Debug.Print 5 Mod 0: Debug.Print Err.Number: Err.Clear: Debug.Print Sqr(-1): Debug.Print Err.Number: Err.Clear: Debug.Print 0 / 0: Debug.Print Err.Number
+End Sub
+--- prints
+-1  65535  6  11 x11 15  1000  2  4  0 
+ 9007199254740993  9007199254740994  18014398509481986  3002399751580331  3 9007199254740993
+ 2  4  16  7 -3 -2  2 -3.4 -1  4  1  0  3.14159265358979 
+ 6 
+ 6 
+ 6 
+ 6 
+ 11 
+ 5 
+ 6 
+=== defaults
+--- M standard
+Sub Main()
+Dim a As New W, b As New W, v, s As String, n As Long: a = 5: b = a: Debug.Print a; b; a + b; a & b; a = b; a > 3
+v = a: Debug.Print TypeName(v): Set v = a: Debug.Print TypeName(v); v; v + 1: n = a: s = a: Debug.Print n; s; Len(a); CStr(a); Abs(a)
+a = a + 1: Debug.Print a; Format(a, "00"); Array(a, 1)(1); IIf(a = 6, "y", "n"): If a Then Debug.Print "truthy"
+Select Case a: Case 6: Debug.Print "six": End Select: For n = a To 7: Debug.Print n;: Next: Debug.Print
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+ 5  5  10 55TrueTrue
+Integer
+W 5  6 
+ 5 5 1 5 5 
+ 6 06 1 y
+truthy
+six
+ 6 
+ 7 
+
+=== print zones
+--- M standard
+Sub Main()
+Debug.Print 1, 2, "a"; Tab(30); "b"; Spc(3); "c": Debug.Print "abc", -1.5; : Debug.Print 3: Debug.Print: Debug.Print ; "z"
+Debug.Print "a" & vbTab & "b"; vbNullString; True, False, #1/1/2024#, Null, Empty; 1E-05; 1.5E+300; 1D5
+Dim o As Object, d As Double: Debug.Print o Is Nothing: d = 1E15: Debug.Print d; d * 10; -d; 0.00001; 123456789.123456
+End Sub
+--- prints
+ 1             2            ab   c
+abc           -1.5 
+ 3 
+
+z
+a	bTrue       False         1/1/2024      Null           0.00001  1.5E+300  100000 
+True
+ 1E+15  1E+16 -1E+15  0.00001  123456789.123456 
+=== default member 14
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Dim s As String * 3: s = a: Debug.Print s: Mid(s, 1, a) = a: Debug.Print s: Debug.Print a Like "5"; Not a; -a; a \ 2; a Mod 2; a ^ 2
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+5  
+5  
+True-6 -5  2  1  25 
+=== default member 13
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Dim r(9): r(a) = a: Debug.Print r(a): ReDim q(a): Debug.Print UBound(q): Do While a < 7: a = a + 1: Loop: Debug.Print a
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+ 5 
+ 5 
+ 7 
+=== default member 12
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Debug.Print UCase(a); Trim(a); InStr(a, 5); Replace(a, 5, 6); StrReverse(a); Split(a, ",")(0); IsNumeric(a); IsEmpty(a); IsNull(a); IsObject(a); IsDate(a); VarType(a)
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+55 1 655TrueFalseFalseTrueFalse 2 
+=== default member 11
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Debug.Print Round(a, 1); Int(a); Fix(a); CInt(a); CDbl(a); CBool(a); CDate(a); Sgn(a); Sqr(a); Hex(a); Str(a); Val(a); CVar(a); TypeName(a)
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+ 5  5  5  5  5 True1/4/1900  1  2.23606797749979 5 5 5  5 W
+=== default member 10
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Debug.Print Mid("abcdefgh", a, 1); Left("abcdefgh", a); Space(a); Chr(a + 60)
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+eabcde     A
+=== default member 9
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Select Case a: Case 6: Debug.Print 6: Case 5: Debug.Print 5: End Select
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+ 5 
+=== default member 8
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Dim n: For n = a To 7: Debug.Print n;: Next
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+ 5 
+ 6 
+ 7 
+=== default member 7
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+If a Then Debug.Print 1
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+ 1 
+=== default member 6
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Debug.Print IIf(a = 6, 1, 2)
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+ 2 
+=== default member 5
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Debug.Print Format(a, "00")
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+05
+=== default member 4
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Debug.Print Abs(a)
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+ 5 
+=== default member 3
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Debug.Print CStr(a)
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+5
+=== default member 2
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Debug.Print Len(a)
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+ 1 
+=== default member 1
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Dim s As String: s = a: Debug.Print s
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+5
+=== default member 0
+--- M standard
+Sub Main()
+Dim a As New W: a = 5
+Dim n As Long: n = a: Debug.Print n
+End Sub
+--- W class
+Private x As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = x
+End Property
+Public Property Let Value(ByVal v As Variant): x = v: End Property
+--- prints
+ 5 
+=== as new fields and statics
+--- M standard
+Sub Main()
+Dim h As New Holder, o As Object
+Debug.Print "start"
+h.Quiet
+Debug.Print "field"
+h.Cell.Label = "a"
+Debug.Print h.Cell.Label
+Set h.Cell = Nothing
+Debug.Print h.Cell Is Nothing
+Set o = h
+o.Cell.Label = "late"
+Debug.Print h.Cell.Label; h.Inner
+Rename h.Cell
+Debug.Print h.Cell.Label
+Tick False: Tick True: Tick True
+h.Tick False: h.Tick True: h.Tick True
+Set h.Cell = New Score
+h.Items.Add 5
+Debug.Print h.Items.Count
+End Sub
+Sub Rename(s As Score)
+s.Label = "renamed"
+Set s = New Score
+s.Label = "replaced"
+End Sub
+Sub Tick(ByVal use As Boolean)
+Static s As New Score, n As Long
+Debug.Print "tick"
+If use Then n = n + 1: s.Label = s.Label & n: Debug.Print s.Label
+End Sub
+--- Holder class
+Public Cell As New Score, Items As New Collection
+Private hidden As New Score
+Public Sub Quiet()
+Debug.Print "quiet"
+End Sub
+Public Property Get Inner() As String
+With hidden
+.Label = .Label & "in"
+Inner = .Label
+End With
+End Property
+Public Sub Tick(ByVal use As Boolean)
+Static s As New Score
+Debug.Print "method"
+If use Then s.Label = s.Label & "x": Debug.Print s.Label: If s.Label = "xx" Then Set s = Nothing: Debug.Print s.Label
+End Sub
+--- Score class
+Public Label As String
+Private Sub Class_Initialize()
+Debug.Print "new"
+End Sub
+--- prints
+start
+quiet
+field
+new
+a
+new
+False
+new
+latein
+new
+renamed
+tick
+tick
+new
+1
+tick
+12
+method
+method
+new
+x
+method
+xx
+new
+
+new
+ 1 

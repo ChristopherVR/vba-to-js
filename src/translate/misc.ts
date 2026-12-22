@@ -13,7 +13,7 @@ import type { BodyTranslator } from './body';
 import { at } from './context';
 import { declareVariable } from './locals';
 import { canonicalErr } from './members';
-import { variantExpr } from './numeric-variant';
+import { textOperand, variantExpr } from './numeric-variant';
 
 /** The parameters of `Collection.Add`, for named arguments. */
 const COLLECTION_ADD = ['item', 'key', 'before', 'after'];
@@ -67,6 +67,8 @@ export class MiscTranslator {
 				return calls.objects.call(err, canonicalErr(b.name), calls.args.written(s.args));
 			}
 			// `Debug.Foo`, `Module1.Missing`: the qualifier is not an object.
+			const assert = this.debugAssert(s);
+			if (assert) return assert;
 			const object = calls.objectOf(callee);
 			if (!object) return this.x.notValue(callee, 'is not a procedure that can be called');
 			const name = b?.kind === 'member' ? b.name : callee.member.name;
@@ -101,6 +103,22 @@ export class MiscTranslator {
 		return call(this.x.helper('notTranslated'), [str(this.x.sourceText(s).trim())]);
 	}
 
+	/** `Debug.Assert condition`; any other member of `Debug` is reported. */
+	private debugAssert({ callee, args }: CallStatement): Expr | null {
+		if (callee.kind !== 'MemberAccess' || !callee.object) return null;
+		const b = this.ctx.bound.binding(callee.object);
+		const [only] = args;
+		if (
+			b?.kind !== 'libraryObject' ||
+			b.entry.name !== 'Debug' ||
+			callee.member.name.toLowerCase() !== 'assert' ||
+			args.length !== 1 ||
+			!only?.value
+		)
+			return null;
+		return call(member(this.x.helper('Debug'), 'Assert'), [this.x.cond(only.value)]);
+	}
+
 	/** `Debug.Print a; b, c;`: `Debug.Print(a, b, Debug.Zone, c, Debug.Keep)`. */
 	debugPrint(s: PrintStatement): Stmt[] {
 		const debug = this.x.helper('Debug');
@@ -111,7 +129,9 @@ export class MiscTranslator {
 			else if (item.form === 'tab')
 				args.push(call(this.x.helper('Tab'), item.value ? [this.x.long(item.value)] : []));
 			else if (item.value)
-				args.push(s.channel === 'file' ? variantExpr(this.x, item.value) : this.x.expr(item.value));
+				args.push(
+					s.channel === 'file' ? variantExpr(this.x, item.value) : textOperand(this.x, item.value),
+				);
 			if (item.separator === ',') args.push(member(debug, 'Zone'));
 		}
 		const last = s.items.at(-1);

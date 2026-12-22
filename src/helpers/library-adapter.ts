@@ -10,7 +10,15 @@ import { session } from './session';
 import { MemoryFileSystem } from '../browser/index';
 import { wrapRuntimeObject } from './runtime-object';
 import type { Currency, LongLong, LongPtr } from './types';
-import { codec, fromStored, fromValue, fromVariant, toValue, type Variant } from './values';
+import {
+	codec,
+	fromStored,
+	fromValue,
+	fromVariant,
+	toValue,
+	unwrapOptionalValue,
+	type Variant,
+} from './values';
 
 type RuntimeFn = (...args: unknown[]) => unknown;
 
@@ -47,10 +55,12 @@ function argValues(entry: LibraryFunction, args: readonly unknown[]): (Value | u
 	const required = (i: number): boolean =>
 		entry.leadingOptional ? i >= 1 && i <= entry.required : i < entry.required;
 	let count = args.length;
-	while (count > 0 && !required(count - 1) && args[count - 1] === undefined) count--;
+	while (count > 0 && !entry.paramArray && !required(count - 1) && args[count - 1] === undefined)
+		count--;
 	return args.slice(0, count).map((a, i) => {
-		if (a !== undefined) return toValue(a);
-		return required(i) ? EMPTY : undefined;
+		if (a !== undefined) return toValue(unwrapOptionalValue(a));
+		// A ParamArray (Choose, Switch) has no optional slots: what is there was passed.
+		return required(i) || (entry.paramArray && i >= entry.params.length - 1) ? EMPTY : undefined;
 	});
 }
 

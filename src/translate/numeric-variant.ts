@@ -40,6 +40,15 @@ function mode(x: ExpressionTranslator, ...operands: Expression[]): Expr {
 	return str(operands.every((e) => x.ctx.bound.typeOf(e).kind !== 'variant') ? 'typed' : 'variant');
 }
 
+/** Untyped constants take their numeric subtype from their initializer. */
+function subtypeOf(x: ExpressionTranslator, e: Expression): StaticType {
+	const binding =
+		e.kind === 'Name' || e.kind === 'MemberAccess' ? x.ctx.bound.binding(e) : undefined;
+	return binding?.kind === 'const' && !binding.symbol.type
+		? x.typeOf(binding.symbol.value)
+		: x.typeOf(e);
+}
+
 /** Pass a value through a Variant argument, store or arithmetic expression. */
 export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 	if (e.kind === 'Paren') return variantExpr(x, e.expression);
@@ -78,13 +87,7 @@ export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 			return x.calls.libraries.call(inv, e.args, e, true);
 	}
 	const value = x.expr(e);
-	// Untyped constants take their numeric subtype from their initializer.
-	const binding =
-		e.kind === 'Name' || e.kind === 'MemberAccess' ? x.ctx.bound.binding(e) : undefined;
-	const type =
-		binding?.kind === 'const' && !binding.symbol.type
-			? x.typeOf(binding.symbol.value)
-			: x.typeOf(e);
+	const type = subtypeOf(x, e);
 	if (
 		type.kind !== 'scalar' ||
 		type.enumName ||
@@ -96,6 +99,32 @@ export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 	if (type.name === 'Double' && e.kind === 'NumberLiteral' && !Number.isInteger(e.value))
 		return value;
 	return call(x.helper('asNumericVariant'), [value, str(type.name)]);
+}
+
+/**
+ * A value about to become text. A JavaScript number does not know it was a Single, whose text has
+ * 7 digits and not the 15 of a Double, so the subtype goes with it. Any other value keeps `expr`.
+ */
+export function textOperand(x: ExpressionTranslator, e: Expression): Expr {
+	return involvesSingle(x, e) ? variantExpr(x, e) : x.expr(e);
+}
+
+/** Whether `e` is a Single, or a Variant that arithmetic on a Single produces. */
+function involvesSingle(x: ExpressionTranslator, e: Expression): boolean {
+	const type = subtypeOf(x, e);
+	if (type.kind === 'scalar') return type.name === 'Single';
+	if (e.kind === 'Paren') return involvesSingle(x, e.expression);
+	if (e.kind === 'Unary') return involvesSingle(x, e.operand);
+	if (e.kind === 'CallOrIndex') {
+		const inv = x.ctx.bound.invocation(e);
+		return (
+			inv?.kind === 'library' &&
+			VARIANT_RESULTS.has(inv.entry.name) &&
+			e.args.some((a) => !!a.value && involvesSingle(x, a.value))
+		);
+	}
+	// A Variant operand may hold a Single itself.
+	return e.kind === 'Binary' && ARITHMETIC.has(e.operator) && x.ctx.facts.usesSingles;
 }
 
 /** Some scalars can require a payload wider than a native Double. */

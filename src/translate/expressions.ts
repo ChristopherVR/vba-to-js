@@ -304,7 +304,8 @@ export class ExpressionTranslator {
 			}
 			case 'static': {
 				const name = this.staticName(sym);
-				return this.ctx.isClass ? member(id('this'), name) : id(name);
+				const place = this.ctx.isClass ? member(id('this'), name) : id(name);
+				return autoInstance(sym) ? member(place, 'value') : place;
 			}
 			default: {
 				this.proc?.referenced.add(sym);

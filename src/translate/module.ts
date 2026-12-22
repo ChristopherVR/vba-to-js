@@ -96,6 +96,9 @@ export class ModuleTranslator {
 				init: str(value),
 			});
 		}
+		for (const v of this.ctx.module.variables)
+			if (!v.isPublic && this.ctx.facts.late.reaches(v.name))
+				this.interfaceMembers.add(this.ctx.valueName(v.name).toLowerCase());
 		if (this.interfaceMembers.size) {
 			fields.push({
 				kind: 'field',
@@ -205,12 +208,14 @@ export class ModuleTranslator {
 				type: d.type,
 				init: d.init,
 				access: 'private',
+				readonly: d.keyword === 'const',
 				at: d.at,
 			} as ClassMember;
 		});
 		const iface = implementedBy(bp.module, bp.name);
 		const isPublic = bp.isPublic || iface !== undefined;
-		if (iface && !bp.isPublic) this.interfaceMembers.add(form.name.toLowerCase());
+		if (!bp.isPublic && (iface || this.ctx.facts.late.reaches(bp.name)))
+			this.interfaceMembers.add(form.name.toLowerCase());
 		if (!this.ctx.isClass) {
 			return [
 				...statics,

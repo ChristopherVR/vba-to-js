@@ -21,7 +21,8 @@ import {
 } from './procedure-spec';
 import { StatementWriter } from './statements';
 import { readShadows } from './shadows';
-import { VARIANT, asClause } from './types';
+import { VARIANT } from './types';
+import { declare } from './variables';
 
 export class ProcedureWriter {
 	constructor(private readonly ctx: ModuleContext) {}
@@ -146,10 +147,20 @@ export class ProcedureWriter {
 					? node.key.name
 					: '';
 		const vbaName = local.name.slice(own.length + 1);
-		const t = this.ctx.program.typeOf(local.type) ?? VARIANT;
-		st.proc.declare(local.name, { vbaName, type: t, ref: false, isStatic: true });
-		const clause = shortType(this.ctx, vbaName, t) ?? asClause(t);
-		const line = `${isStatic ? 'Dim' : 'Static'} ${vbaName}${arraySuffix(t)}${clause}`;
+		// Bounds and `As New` are in the initial value the hoisted variable has.
+		const id = {
+			type: 'Identifier',
+			name: local.name,
+			...(local.type && {
+				typeAnnotation: { type: 'TSTypeAnnotation', typeAnnotation: local.type },
+			}),
+		} as B.Identifier;
+		const declarator = { type: 'VariableDeclarator', id, init: local.init } as B.VariableDeclarator;
+		const { x, proc } = st;
+		const keyword = isStatic ? 'Dim' : 'Static';
+		const line = declare(keyword, declarator, false, x, proc, vbaName).text;
+		const declared = proc.lookup(local.name);
+		if (declared) proc.declare(local.name, { ...declared, isStatic: true });
 		const marker = ` ${STATIC_PROCEDURE} ${local.name}`;
 		const loc = node.body.loc;
 		if (

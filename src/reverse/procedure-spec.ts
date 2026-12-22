@@ -27,6 +27,8 @@ export interface StaticLocal {
 	/** The hoisted TypeScript name (`Tick_n`). */
 	readonly name: string;
 	readonly type: B.TSType | null;
+	/** Its initial value: a fixed array's bounds, a new object. */
+	readonly init: B.Expression | null;
 }
 
 /** What the module writer knows about a procedure before it is written. */

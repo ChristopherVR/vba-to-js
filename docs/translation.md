@@ -254,7 +254,8 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   reference without running the constructor, and `Set score = Nothing` resets the cell.
   A dimensioned `As New` array uses `newObjectArray`, with an independent lazy instance per
   element. The reverse translator restores the declaration, including the bounds.
-  Scalar class fields and `Static` locals still construct their instances eagerly.
+  A `Static` local is the same kind of cell, hoisted. A class field `Public Cell As New Score` is a
+  private cell with a `get Cell()` and `set Cell(value)` over it, so callers see a plain property.
 - Ordinary module variables another module writes get a setter (`let_Total(v)`), since ES module bindings
   are read-only for importers. A writable ByRef argument uses `refTo(() => Total, let_Total)`
   so aliases see each write immediately.
@@ -268,6 +269,8 @@ helpers so a JavaScript template or equality check cannot discard that byte.
 - `With x` is a block with a local constant (`const range = host.Range('B1')`).
 - Host objects named in `hostGlobals` (`Application`, `Range`, `ActiveDocument`, ...) and names
   the project does not declare are read from `host`, imported from the module you supply.
+- `Set` checks the class of the object against the declared type of its target: a wrong class is
+  error 13. `Debug.Assert` evaluates its condition and never stops the program.
 - `ReDim`, `ReDim Preserve`, `Erase`, `Mid$ =`, `LSet`/`RSet`, `Debug.Print`, `RaiseEvent` have
   helpers of the same meaning. Comments and blank lines are kept where they were.
 
@@ -328,7 +331,8 @@ records. Record declarations supply the field order and widths used by Len,
 LenB, Get and Put. Dynamic arrays carry their bounds in Random files and as
 record fields. A top-level array in Binary mode stores just the elements, so
 establish the bounds before Get. Get populates fixed arrays in place.
-Objects, arrays held in a Variant and Decimal record payloads remain unsupported.
+VBA itself cannot write an object, or a Variant that holds an array, to a file.
+Decimal record payloads remain unsupported.
 
 Lock and Unlock check the file number. The in-memory runtime assumes exclusive
 ownership of open files. It leaves range expressions unevaluated and does not
@@ -360,16 +364,18 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   `vba-to-js/helpers` for package imports. Ordinary calls still return numbers.
   Direct reads of exported fields, arrays and late-bound members can expose tagged
   values even when the TypeScript alias is `number`.
-- **String widths** use decimal integer literals or simple constant names.
-  A dotted name or calculation belongs in a `Const` declaration, not directly
-  after `String *`.
 - **Object lifetimes**. References stored on the host, in module variables and in
   instance fields can outlive a translated call. Termination timing for escaped
   references and reference cycles remains incomplete.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
-  and writable ByRef slots. Calls through a host require its own member contract.
+  and writable ByRef slots. Calls through a host require its own member contract, and a named
+  argument to a host object is reported, since the order of its parameters is not known.
+- **Asynchronous hosts.** Translated procedures are synchronous. A host whose members return
+  promises needs the compiled back end, which awaits them, default members included.
+- **`LSet` between records** works for records of fixed-length strings only (see above); the
+  bytes of number fields are not reinterpreted.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
 
 Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that

@@ -7,11 +7,12 @@ import type {
 	TypeOfExpression,
 	UnaryExpression,
 } from 'vba-interpreter/lang';
+import type { StaticType } from 'vba-interpreter/semantic';
 import { implicitConversion, VARIANT_OPERATORS } from '../bridge/names';
 import { binary, call, id, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { isNumber } from './types';
-import { ARITHMETIC, variantExpr, wideNumber } from './numeric-variant';
+import { ARITHMETIC, textOperand, variantExpr, wideNumber } from './numeric-variant';
 
 const RELATIONS: Readonly<Record<string, string>> = {
 	'=': '===',
@@ -27,12 +28,21 @@ export class OperatorTranslator {
 
 	/** The operation must fit its own type before the caller can widen or store it. */
 	private checked(e: BinaryExpression | UnaryExpression, result: Expr): Expr {
+		// Single arithmetic rounds each result to a Single; JavaScript's has a Double's precision.
+		const single = this.x.typeOf(e);
+		if (e.kind === 'Binary' && single.kind === 'scalar' && single.name === 'Single')
+			return call(this.x.helper(implicitConversion('Single')), [result]);
 		if (!(this.x.ctx.options.overflowChecks ?? this.x.proc?.jumps?.trapsErrors)) return result;
 		const type = this.x.typeOf(e);
 		if (e.kind === 'Binary' && type.kind === 'scalar' && type.name === 'Double')
 			return call(this.x.helper('finishDouble'), [result]);
 		if (type.kind !== 'scalar' || !['Byte', 'Integer', 'Long'].includes(type.name)) return result;
 		return call(this.x.helper(implicitConversion(type.name)), [result]);
+	}
+
+	private quotient(e: BinaryExpression, result: Expr): Expr {
+		const type = this.x.typeOf(e);
+		return type.kind === 'scalar' && type.name === 'Single' ? this.checked(e, result) : result;
 	}
 
 	private helperCall(op: string, args: Expr[]): Expr {
@@ -59,6 +69,13 @@ export class OperatorTranslator {
 					: call(this.x.helper('vbNeg'), [v.expr]);
 			case 'Not':
 				if (v.cat === 'boolean') return { kind: 'unary', op: '!', operand: v.expr };
+				if (isByte(v.type)) {
+					// The complement of a Byte is a Byte; JavaScript's has 32 bits.
+					const byte = call(this.x.helper('asNumericVariant'), [v.expr, str('Byte')]);
+					return call(this.x.helper('nativeVariant'), [
+						call(this.x.helper('vbNot'), [byte, str('typed')]),
+					]);
+				}
 				if (v.cat === 'int') return { kind: 'unary', op: '~', operand: v.expr };
 				return call(this.x.helper('vbNot'), [v.expr]);
 		}
@@ -97,9 +114,10 @@ export class OperatorTranslator {
 				return this.helperCall('+', [l.expr, r.expr]);
 			case '/':
 				// `/` by zero is error 11 in VBA (JavaScript gives Infinity): native only for a literal.
-				return numbers && nonZeroLiteral(e.right)
+				if (!numbers) return this.helperCall('/', [l.expr, r.expr]);
+				return nonZeroLiteral(e.right)
 					? this.checked(e, binary('/', l.expr, r.expr))
-					: this.helperCall('/', [l.expr, r.expr]);
+					: this.quotient(e, this.helperCall('/', [l.expr, r.expr]));
 			case '-':
 			case '*':
 				return numbers
@@ -135,6 +153,9 @@ export class OperatorTranslator {
 			case 'Xor':
 				return this.logical(e, l, r);
 			default:
+				// Eqv and Imp of two Bytes complement 8 bits, not the 32 of a JavaScript number.
+				if (isByte(l.type) && isByte(r.type))
+					return call(this.x.helper('nativeVariant'), [variantExpr(this.x, e)]);
 				return this.helperCall(e.operator, [l.expr, r.expr]);
 		}
 	}
@@ -220,11 +241,13 @@ export class OperatorTranslator {
 		) {
 			return call(
 				this.x.helper('Concat'),
-				values.map((v) => v.expr),
+				parts.map((p) => textOperand(this.x, p)),
 			);
 		}
-		const text = values.map((v) =>
-			v.cat === 'string' || v.cat === 'int' ? v.expr : call(this.x.helper('asString'), [v.expr]),
+		const text = values.map((v, i) =>
+			v.cat === 'string' || v.cat === 'int'
+				? v.expr
+				: call(this.x.helper('asString'), [textOperand(this.x, parts[i] as Expression)]),
 		);
 		const [left, right] = text;
 		// Plain template text would merge two literals or drop an empty operand.
@@ -290,6 +313,8 @@ function canMixString(a: TExpr, b: TExpr): boolean {
 		isNumber(cat) || cat === 'boolean' || cat === 'date' || cat === 'variant';
 	return (mayBeString(a) && mayBeNumeric(b)) || (mayBeString(b) && mayBeNumeric(a));
 }
+
+const isByte = (t: StaticType): boolean => t.kind === 'scalar' && t.name === 'Byte';
 
 const nonZeroLiteral = (e: Expression): boolean => e.kind === 'NumberLiteral' && e.value !== 0;
 

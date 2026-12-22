@@ -1,10 +1,13 @@
 // `Error(n)` (the message of an error number) and `Erl`, which the runtime leaves to executors.
-import { errorMessage, VbaAbort, VbaRuntimeError } from 'vba-interpreter/runtime';
+import { error as errorText, VbaAbort, VbaRuntimeError } from 'vba-interpreter/runtime';
 import { session } from './session';
+import { toValue, unwrapOptionalValue, type Variant } from './values';
 
 /** `Error(n)`: the message of error `n`; without `n`, the current `Err.Description`. */
-export const ErrorText = (n?: number): string =>
-	n === undefined ? session().err.description : n === 0 ? '' : errorMessage(n);
+export const ErrorText = (n?: Variant): string =>
+	n === undefined
+		? session().err.description
+		: (errorText(toValue(unwrapOptionalValue(n)), session()) as { readonly v: string }).v;
 
 /** `Error$(n)`. */
 export const Error$ = ErrorText;

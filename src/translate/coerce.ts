@@ -11,10 +11,10 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { CONVERSION_OF_TYPE, implicitConversion, LET_VARIANT } from '../bridge/names';
-import { call, lit, str, type Expr } from '../ts/ast';
+import { call, id, lit, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { accessorForm } from './members';
-import { variantExpr, wideNumber } from './numeric-variant';
+import { textOperand, variantExpr, wideNumber } from './numeric-variant';
 import { currencyValue } from './precision';
 import { categoryOf, isByteArray, widthExpression } from './types';
 
@@ -47,6 +47,8 @@ function fitsLiteral(source: Expression | undefined, target: string): boolean {
 	return Number.isInteger(v) && (!range || (v >= range[0] && v <= range[1]));
 }
 
+const isSingle = (type: StaticType): boolean => type.kind === 'scalar' && type.name === 'Single';
+
 export function coerce(
 	x: ExpressionTranslator,
 	v: TExpr,
@@ -55,10 +57,16 @@ export function coerce(
 ): Expr {
 	if (target.kind !== 'scalar') return v.expr;
 	const width = widthExpression(x, target);
-	if (width !== undefined) return call(x.helper('asFixedString'), [v.expr, width]);
+	if (width !== undefined) {
+		const value = source && isSingle(v.type) ? textOperand(x, source) : v.expr;
+		return call(x.helper('asFixedString'), [value, width]);
+	}
 	const name = target.enumName !== null ? 'Long' : target.name;
+	const text = name === 'String' && source && isSingle(v.type);
 	const convert = (): Expr =>
-		call(x.helper(name in CONVERSION_OF_TYPE ? implicitConversion(name) : 'CVar'), [v.expr]);
+		call(x.helper(name in CONVERSION_OF_TYPE ? implicitConversion(name) : 'CVar'), [
+			text ? textOperand(x, source) : v.expr,
+		]);
 	if (v.type.kind === 'scalar' && v.type.enumName === null && v.type.name === name) return v.expr;
 	if (wideNumber(v.type)) return convert();
 	if (name in WIDTH && fitsLiteral(source, name)) return v.expr;
@@ -177,6 +185,20 @@ export function basicStore(
 	]);
 }
 
+/** The classes a variable of an object type may hold: its class and those that implement it. */
+function declaredClasses(x: ExpressionTranslator, type: StaticType): Expr[] {
+	if (type.kind !== 'object' || type.className === null) return [];
+	const { ctx } = x;
+	const target = type.classModule === null ? undefined : ctx.bound.module(type.classModule);
+	if (target)
+		return target.kind === 'class'
+			? ctx.bound.modules
+					.filter((m) => m === target || m.implements.includes(target))
+					.map(({ name }) => (ctx.isOther(name) ? ctx.imports.fromModule(name, name) : id(name)))
+			: [];
+	return type.className.toLowerCase() === 'collection' ? [x.helper('Collection')] : [];
+}
+
 /** Preserve Set explicitly when the emitted types cannot distinguish it from a Let. */
 export function storeReference(
 	x: ExpressionTranslator,
@@ -184,6 +206,12 @@ export function storeReference(
 	target: StaticType,
 	value: Expr,
 ): Expr {
+	const from = x.typeOf(source);
+	const late = from.kind === 'variant' || (from.kind === 'object' && from.className === null);
+	if (target.kind === 'object' && late && !x.calls.fromHost(source)) {
+		const classes = declaredClasses(x, target);
+		if (classes.length > 0) return call(x.helper('setReference'), [value, ...classes]);
+	}
 	return (target.kind === 'variant' || (target.kind === 'object' && !x.calls.fromHost(source))) &&
 		x.typeOf(source).kind === 'variant'
 		? call(x.helper('setReference'), [value])

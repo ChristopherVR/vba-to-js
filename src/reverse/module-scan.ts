@@ -14,6 +14,45 @@ export const annotationOf = (n: B.Node): B.TSType | null =>
 		? n.typeAnnotation.typeAnnotation
 		: null;
 
+/** `autoNew(() => new Score())`: the cell of a variable declared As New. */
+const isAutoNew = (n: B.Node | null | undefined): n is B.CallExpression =>
+	n?.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'autoNew';
+
+/** A class field declared As New: its private cell, and the accessors that stand for its name. */
+export interface NewField {
+	readonly name: string;
+	readonly isPrivate: boolean;
+}
+
+/** The translator's As New fields, by their cell, and the accessors that go with them. */
+export function newFields(d: B.ClassDeclaration): {
+	hidden: Set<B.Node>;
+	of: Map<B.Node, NewField>;
+} {
+	const hidden = new Set<B.Node>();
+	const of = new Map<B.Node, NewField>();
+	const members = d.body.body;
+	members.forEach((cell, i) => {
+		if (cell.type !== 'ClassProperty' || cell.key.type !== 'Identifier' || !isAutoNew(cell.value))
+			return;
+		const [get, set] = members.slice(i + 1, i + 3);
+		if (
+			get?.type !== 'ClassMethod' ||
+			get.kind !== 'get' ||
+			get.key.type !== 'Identifier' ||
+			!cell.key.name.startsWith(`${get.key.name}_new`) ||
+			set?.type !== 'ClassMethod' ||
+			set.kind !== 'set' ||
+			set.key.type !== 'Identifier' ||
+			set.key.name !== get.key.name
+		)
+			return;
+		hidden.add(get).add(set);
+		of.set(cell, { name: get.key.name, isPrivate: get.accessibility === 'private' });
+	});
+	return { hidden, of };
+}
+
 /** The translator's hoisted statics: `let F_x` right before `function F`. */
 export function translatorStatics(body: readonly B.Statement[]): {
 	hidden: Set<B.Statement>;
@@ -30,13 +69,14 @@ export function translatorStatics(body: readonly B.Statement[]): {
 			const v = body[j] as B.Statement;
 			if (
 				v.type !== 'VariableDeclaration' ||
-				v.kind !== 'let' ||
+				(v.kind !== 'let' && !v.declarations.every((d) => isAutoNew(d.init))) ||
 				!v.declarations.every((d) => d.id.type === 'Identifier' && d.id.name.startsWith(prefix))
 			)
 				break;
 			const locals = v.declarations.map((d) => ({
 				name: (d.id as B.Identifier).name,
 				type: annotationOf(d.id),
+				init: d.init ?? null,
 			}));
 			found.unshift(...locals);
 			hidden.add(v);
@@ -128,8 +168,9 @@ export function staticFields(d: B.ClassDeclaration): {
 	const hidden = new Set<B.Node>();
 	const of = new Map<B.Node, StaticLocal[]>();
 	const members = d.body.body;
+	const accessors = newFields(d).hidden;
 	members.forEach((m, i) => {
-		if (m.type !== 'ClassMethod' || m.key.type !== 'Identifier') return;
+		if (m.type !== 'ClassMethod' || m.key.type !== 'Identifier' || accessors.has(m)) return;
 		const prefix = `${m.key.name}_`;
 		const found: StaticLocal[] = [];
 		for (let j = i - 1; j >= 0; j--) {
@@ -140,7 +181,7 @@ export function staticFields(d: B.ClassDeclaration): {
 				!f.key.name.startsWith(prefix)
 			)
 				break;
-			found.unshift({ name: f.key.name, type: annotationOf(f) });
+			found.unshift({ name: f.key.name, type: annotationOf(f), init: f.value ?? null });
 			hidden.add(f);
 		}
 		if (found.length > 0) of.set(m, found);

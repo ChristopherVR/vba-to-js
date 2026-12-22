@@ -14,6 +14,9 @@ import { libraryResultType } from './library-types';
 
 const RELATIONAL = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
 const LOGICAL = new Set(['And', 'Or', 'Xor', 'Eqv', 'Imp']);
+const FLOATING = new Set(['+', '-', '*', '/']);
+const HELD_BY_SINGLE = new Set(['Byte', 'Boolean', 'Integer', 'Single']);
+const HELD_BY_DOUBLE = new Set(['Long', 'LongLong', 'LongPtr', 'Double']);
 const ERR_TYPES: Readonly<Record<string, StaticType>> = {
 	number: scalarType('Long'),
 	description: scalarType('String'),
@@ -49,12 +52,28 @@ const arrayOf = (element: StaticType): StaticType => ({
 	fixed: false,
 });
 
+/**
+ * `+`, `-`, `*` and `/` on a Single: a Single with the types it holds exactly, a Double with a Long
+ * or a Double. The binder's own type is only approximate there. Undefined for anything else.
+ */
+function singleArithmetic(op: string, l: StaticType, r: StaticType): StaticType | undefined {
+	if (!FLOATING.has(op) || l.kind !== 'scalar' || r.kind !== 'scalar') return;
+	const other = l.name === 'Single' ? r : r.name === 'Single' ? l : undefined;
+	if (!other) return;
+	if (HELD_BY_SINGLE.has(other.name)) return scalarType('Single');
+	return HELD_BY_DOUBLE.has(other.name) ? scalarType('Double') : undefined;
+}
+
 export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 	const t = bound.typeOf(e);
+	if (e.kind === 'Paren') return refinedType(bound, e.expression);
+	if (e.kind === 'Binary' && FLOATING.has(e.operator)) {
+		const l = refinedType(bound, e.left);
+		const single = singleArithmetic(e.operator, l, refinedType(bound, e.right));
+		if (single) return single;
+	}
 	if (t.kind !== 'variant') return t;
 	switch (e.kind) {
-		case 'Paren':
-			return refinedType(bound, e.expression);
 		case 'CallOrIndex': {
 			const inv = bound.invocation(e);
 			if (inv?.kind !== 'library') return t;

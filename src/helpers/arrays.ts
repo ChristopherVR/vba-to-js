@@ -175,3 +175,10 @@ export function redimmed(type: ElementType, ...bounds: ArrayBound[]): Variant[] 
 	ReDim(array, ...bounds);
 	return array;
 }
+
+/** `ReDim v(bounds)` on a Variant that may hold a typed array, whose element type it keeps. */
+export function redimmedLike(held: Variant, ...bounds: ArrayBound[]): Variant[] {
+	const vt = arrayStore(held)?.elemVt;
+	const type = (Object.keys(VTS) as VbaTypeName[]).find((name) => VTS[name] === vt);
+	return redimmed(type ?? 'Variant', ...bounds);
+}

@@ -89,9 +89,18 @@ export function asVariant(value: Variant, member?: string): Variant {
 	return member === '' ? noMember('') : vbCall(value, member);
 }
 
-/** A Set from a Variant accepts an object or Nothing and keeps the original reference. */
-export function setReference<T>(value: T): T {
-	if (toValue(value).vt !== 9) throw new VbaRuntimeError(424);
+/**
+ * A Set from a Variant or an Object accepts an object or Nothing and keeps the original reference.
+ * `classes` are the ones the variable's declared type allows (error 13 for any other).
+ */
+export function setReference<T>(
+	value: T,
+	...classes: readonly (abstract new (...args: never[]) => object)[]
+): T {
+	const v = toValue(value);
+	if (v.vt !== 9) throw new VbaRuntimeError(424);
+	if (classes.length > 0 && v.v !== null && !classes.some((c) => value instanceof c))
+		throw new VbaRuntimeError(13);
 	return value;
 }
 

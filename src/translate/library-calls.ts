@@ -2,7 +2,7 @@
 // written arguments, the `Text` form under Option Compare Text, and a diagnostic for a function
 // the helpers do not provide.
 import type { Argument, CallOrIndex, CallStatement, Expression, Span } from 'vba-interpreter/lang';
-import { BASIC_FUNCTIONS, type Invocation } from 'vba-interpreter/semantic';
+import { BASIC_FUNCTIONS, type Invocation, type LibraryFunction } from 'vba-interpreter/semantic';
 import { libraryTsName } from '../bridge/names';
 import { isHelper } from '../standalone/helpers';
 import { call, lit, member, str, type Expr } from '../ts/ast';
@@ -32,12 +32,38 @@ const VARIANT_ARGUMENTS = new Set([
 	'Switch',
 ]);
 
+/** Functions that read a number as a number, whichever its type: a Single needs no mark. */
+const NUMERIC_ARGUMENTS = new Set([
+	...['Atn', 'Cos', 'Exp', 'Log', 'Sgn', 'Sin', 'Sqr', 'Tan', 'QBColor', 'RGB', 'Rnd', 'Randomize'],
+	...[
+		'CBool',
+		'CByte',
+		'CDate',
+		'CInt',
+		'CLng',
+		'CLngLng',
+		'CLngPtr',
+		'CSng',
+		'Chr',
+		'Chr$',
+		'ChrW',
+	],
+	...['DateSerial', 'TimeSerial', 'Month', 'MonthName', 'Weekday', 'WeekdayName', 'Error'],
+]);
+
 function declaredLengthQualifier(target: Expression): string {
 	if (target.kind !== 'MemberAccess') return '';
 	const owner = target.object;
 	if (owner?.kind === 'MemberAccess') return 'VBA.Strings.';
 	if (owner?.kind === 'Name' && owner.name.name.toLowerCase() === 'strings') return 'Strings.';
 	return 'VBA.';
+}
+
+/** Which argument positions may be omitted, where a Variant holding Empty is still an argument. */
+function optionalArguments(entry: LibraryFunction, count: number): (i: number) => boolean {
+	if (entry.paramArray) return () => false;
+	if (!entry.leadingOptional) return (i) => i >= entry.required;
+	return (i) => count > entry.required && (i === 0 || i > entry.required);
 }
 
 export class LibraryCalls {
@@ -91,12 +117,18 @@ export class LibraryCalls {
 					: this.x.ctx.module.options.base === 1
 						? 'ArrayOfBaseOne'
 						: 'ArrayOf';
-			return call(this.x.helper(helper), this.args.written(written, true));
+			return call(this.x.helper(helper), this.args.written(written, 'variant'));
 		}
-		const variants = VARIANT_ARGUMENTS.has(name) || name === 'CDbl';
+		const form =
+			VARIANT_ARGUMENTS.has(name) || name === 'CDbl'
+				? 'variant'
+				: NUMERIC_ARGUMENTS.has(name)
+					? 'native'
+					: 'text';
+		const optional = optionalArguments(entry, written.length);
 		const args = written.some((a) => a.name !== null)
-			? this.args.forLibrary(site, entry.params, written, variants)
-			: this.args.written(written, variants);
+			? this.args.forLibrary(site, entry.params, written, form, optional)
+			: this.args.written(written, form, optional);
 		if (basic) {
 			const helper =
 				variant && name === 'InStr'

@@ -8,7 +8,7 @@ import type {
 	CallSite,
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
-import { variantExpr, wideNumber } from './numeric-variant';
+import { textOperand, variantExpr, wideNumber } from './numeric-variant';
 import { currencyValue } from './precision';
 import { NUMERIC_TYPES } from '../bridge/types';
 import { call, id, str, type Expr } from '../ts/ast';
@@ -24,6 +24,12 @@ function trim(args: Expr[]): Expr[] {
 	return args;
 }
 
+/** Native values, Variants with their numeric subtype, or native ones a function may show as text. */
+export type ArgumentForm = 'native' | 'variant' | 'text';
+
+/** Expressions whose Variant value can be Empty; an operator or a constant never gives it. */
+const MAY_BE_EMPTY = new Set(['Name', 'MemberAccess', 'DictionaryAccess', 'CallOrIndex', 'Paren']);
+
 export class ArgumentTranslator {
 	private readonly arrayRefs = new WeakSet<Expr>();
 
@@ -37,12 +43,22 @@ export class ArgumentTranslator {
 	}
 
 	/** The arguments as written (names dropped), for calls the binder cannot match. */
-	written(args: readonly Argument[], variants = false): Expr[] {
+	written(
+		args: readonly Argument[],
+		form: ArgumentForm = 'native',
+		optional: (i: number) => boolean = () => false,
+	): Expr[] {
 		return trim(
-			args.map((a) =>
-				a.value ? (variants ? variantExpr(this.x, a.value) : this.x.expr(a.value)) : UNDEFINED,
-			),
+			args.map((a, i) => (a.value ? this.inForm(a.value, form, optional(i)) : UNDEFINED)),
 		);
+	}
+
+	private inForm(e: Expression, form: ArgumentForm, optional = false): Expr {
+		// Empty is `undefined`, which an optional argument would take for one left out.
+		if (optional && this.x.typeOf(e).kind === 'variant' && MAY_BE_EMPTY.has(e.kind))
+			return call(this.x.helper('optionalValue'), [this.inForm(e, form)]);
+		if (form === 'variant') return variantExpr(this.x, e);
+		return form === 'text' ? textOperand(this.x, e) : this.x.expr(e);
 	}
 
 	/** A known host method receives native values for Variant arguments. */
@@ -88,10 +104,13 @@ export class ArgumentTranslator {
 		site: CallSite,
 		names: readonly string[],
 		written: readonly Argument[],
-		variants: boolean,
+		form: ArgumentForm,
+		optional: (i: number) => boolean,
 	): Expr[] {
-		const translate = (e: Expression) => (variants ? variantExpr(this.x, e) : this.x.expr(e));
-		const fixed = site.params.map((a) => (a?.expression ? translate(a.expression) : UNDEFINED));
+		const translate = (e: Expression) => this.inForm(e, form);
+		const fixed = site.params.map((a, i) =>
+			a?.expression ? this.inForm(a.expression, form, optional(i)) : UNDEFINED,
+		);
 		const named = this.namedSite(site, fixed, names, written);
 		if (named) return named;
 		return trim([...fixed, ...site.rest.map((e) => (e ? translate(e) : UNDEFINED))]);
