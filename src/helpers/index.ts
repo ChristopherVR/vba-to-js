@@ -98,6 +98,7 @@ export {
 	tested,
 	testedAsync,
 	holdObjects,
+	holdObjectsAsync,
 	heldObject,
 	failObjects,
 	finishObjects,

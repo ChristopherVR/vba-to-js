@@ -30,7 +30,7 @@ export const WAITING_CALLBACK: ReadonlySet<string> = new Set([
 
 /** The end of an object's life: they wait when a Class_Terminate of the project does. */
 export const WAITING_LIFETIME: ReadonlySet<string> = new Set([
-	...['syncObjects', 'tested', 'finishObjects'],
+	...['syncObjects', 'holdObjects', 'tested', 'finishObjects'],
 ]);
 
 /** Every helper with an awaited form, the others being reached another way (see the translator). */
@@ -111,7 +111,7 @@ export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 	...['dateLit', 'numericLiteral', 'foldedDouble', 'namedArg', 'orderedArgs', 'lateRef'],
 	...['machineState', 'nextCounter', 'popReturn', 'refMidItem', 'vbRequireObject'],
 	...['vbStoreArray', 'ref', 'refCopy', 'refTo', 'refItem', 'refProp', 'elementRef', 'each'],
-	...['holdObjects', 'heldObject', 'failObjects', 'moduleObjects', 'ownObjects', 'withSubject'],
+	...['heldObject', 'failObjects', 'moduleObjects', 'ownObjects', 'withSubject'],
 	...['objectRef', 'objectRefCopy', 'textRef', 'basicRef', 'copyRecord', 'VarPtr', 'AddressOf'],
 	...['exactInteger', 'exactText', 'exactVariant', 'exactRecord', 'exactArray', 'exactCell'],
 	...['fromExact', 'hostNumber', 'useExactNumbers'],

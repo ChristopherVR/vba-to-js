@@ -15,6 +15,7 @@ import {
 import { arrayStore } from './array-store';
 import { drop, hold, isCell, peek } from './counted';
 import { read, terminatorOf } from './lookup';
+import { ObjectFrame, Variables, type Slots } from './object-frame';
 import { activity, due, owners } from './references';
 import { runtimeObject } from './runtime-object';
 import { session } from './session';
@@ -23,80 +24,7 @@ import { trappedError } from './trapped';
 import type { Ref } from './types';
 import { fromValue, toValue } from './values';
 
-type Slots = () => readonly unknown[];
-
-/** The variables of a procedure or a module, with the references they were last seen to hold. */
-class Variables {
-	private held: unknown[] = [];
-	constructor(public slots: Slots) {}
-
-	/** Acquires every new reference before dropping an old one. */
-	update(): void {
-		const next = this.slots();
-		const old = this.held;
-		let changed = next.length !== old.length;
-		for (let i = 0; i < next.length; i++) {
-			if (next[i] === old[i]) continue;
-			changed = true;
-			if (!isCell(next[i])) hold(next[i]);
-		}
-		if (!changed) return;
-		this.held = [...next];
-		for (let i = 0; i < old.length; i++) if (next[i] !== old[i] && !isCell(old[i])) drop(old[i]);
-	}
-
-	/** Leaving releases the variables in reverse order. */
-	leave(): void {
-		this.update();
-		for (const value of this.held.reverse()) drop(peek(value));
-	}
-}
-
 const modules: Variables[] = [];
-
-/**
- * One activation of a translated procedure. A caller waits for the procedures it calls, so the
- * innermost one is always the last, also while an asynchronous one waits for the host.
- */
-class ObjectFrame {
-	readonly since = due.mark;
-	readonly variables: Variables;
-	readonly subjects = new Map<number, unknown>();
-	private borrowed: unknown[] = [];
-	failure: unknown;
-	failed = false;
-
-	constructor(
-		slots: Slots,
-		private readonly me: unknown,
-	) {
-		this.variables = new Variables(slots);
-		hold(me);
-		this.variables.update();
-	}
-
-	/** Holds an argument, and what the callee stores in its place when it is a cell. */
-	borrow(value: unknown): void {
-		const first = peek(value);
-		hold(first);
-		this.borrowed.push(first);
-		if (isCell(value)) this.borrowed.push(value);
-	}
-
-	giveBack(): void {
-		const values = this.borrowed;
-		if (!values.length) return;
-		this.borrowed = [];
-		for (const value of values) drop(peek(value));
-	}
-
-	leave(): void {
-		this.giveBack();
-		this.variables.leave();
-		for (const [, subject] of [...this.subjects].sort(([a], [b]) => a - b)) drop(subject);
-		drop(this.me);
-	}
-}
 
 const frames: ObjectFrame[] = [];
 
@@ -156,11 +84,26 @@ export function hostReference<T>(target: unknown, value: T): T {
 	return counts ? value : escapeReference(value);
 }
 
-/** Notices what a loop header stored, before the loop's body runs. */
-export function holdObjects(): void {
+function look(): void {
 	escapeGiven();
 	for (const module of modules) module.update();
 	frames.at(-1)?.variables.update();
+}
+
+/** Notices what a loop header stored, before the loop's body runs: what that dropped terminates. */
+export function holdObjects(): void {
+	void endHeader();
+}
+
+/** `holdObjects` in a project whose Class_Terminate waits. */
+export async function holdObjectsAsync(): Promise<void> {
+	await endHeader();
+}
+
+function endHeader(): undefined | Promise<void> {
+	look();
+	const frame = frames.at(-1);
+	return frame && due.size ? collect(activity.depth, frame.since) : undefined;
 }
 
 function endStatement(locals: unknown[] = []): undefined | Promise<void> {
@@ -168,7 +111,7 @@ function endStatement(locals: unknown[] = []): undefined | Promise<void> {
 	if (!frame) return undefined;
 	// Code translated before `beginObjects` took the variables passes them each time.
 	if (locals.length) frame.variables.slots = () => locals;
-	holdObjects();
+	look();
 	frame.giveBack();
 	return due.size ? collect(activity.depth, frame.since) : undefined;
 }
@@ -241,13 +184,21 @@ function* leaving(result: unknown): Steps<void> {
 	const frame = frames.at(-1)!;
 	const outermost = frames.length === 1;
 	const aborted = frame.failed && toVbaError(frame.failure) instanceof VbaAbort;
+	let left = false;
 	try {
 		escapeGiven();
 		for (const module of modules) module.update();
 		if (outermost) escapeResult(result);
 		frame.leave();
 		if (aborted) return;
-		if (frame.failed) yield collect(activity.depth, frame.since);
+		if (frame.failed) {
+			// The temporaries of the call go too. What the terminated objects held in turn goes with
+			// the statement of the caller, whose turn it is by then.
+			frames.at(-2)?.giveBack();
+			const depth = activity.depth--;
+			left = true;
+			yield collect(depth, frame.since);
+		}
 		if (!outermost) return;
 		try {
 			yield collect(0, 0);
@@ -258,7 +209,7 @@ function* leaving(result: unknown): Steps<void> {
 		}
 	} finally {
 		frames.pop();
-		activity.depth--;
+		if (!left) activity.depth--;
 		if (outermost) given = [];
 		// What an aborted run left behind belongs to no statement.
 		if (aborted && outermost) due.take(0, 0);

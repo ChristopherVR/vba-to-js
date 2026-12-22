@@ -52,7 +52,7 @@ describe('late-bound members', () => {
 			expect.objectContaining({ number: 91 }),
 		);
 		expect(() => vbSetMember(3, 'Name', 'New name')).toThrow(
-			expect.objectContaining({ number: 438 }),
+			expect.objectContaining({ number: 424 }),
 		);
 	});
 

@@ -99,3 +99,43 @@ grid 3 False 7 Box
 grid 2 True 8 String
 obj 3  0 Box
  4 
+=== events terminate
+--- Src class
+Public Event Hit()
+Public Sub Go()
+RaiseEvent Hit
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "src gone"
+End Sub
+--- Sink class
+Public WithEvents S As Src
+Private Sub S_Hit()
+Debug.Print "hit"
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "sink gone"
+End Sub
+--- M standard
+Sub Main()
+Dim k As Sink, a As Src
+Set k = New Sink: Set a = New Src
+Set k.S = a
+a.Go
+Set a = Nothing
+Debug.Print "-"
+Set k.S = New Src
+Debug.Print "="
+k.S.Go
+Set a = k.S
+Set k = Nothing
+a.Go
+End Sub
+--- prints
+hit
+-
+src gone
+=
+hit
+sink gone
+src gone

@@ -3017,8 +3017,8 @@ End Sub
 --- prints
 removed
 1
-removed
 bye 1
+removed
 2
 bye 2
 end
@@ -3292,8 +3292,8 @@ held
 pub
 gone
 half
-bye half's
  77 True
+bye half's
 end
 === Class_Terminate: terminate revives and uses other objects
 --- M standard
@@ -3882,8 +3882,8 @@ Private Sub Class_Terminate()
 Debug.Print "bye " & Tag
 End Sub
 --- prints
-after  1000 
 bye t1
+after  1000 
 bye arg
 bye nested
 after nested 1000 
@@ -4935,8 +4935,8 @@ End Sub
 missing 3 
 bye o
 in gv
-bye g
 bye v
+bye g
 middle
 missing 3 
 bye o
@@ -9200,46 +9200,6 @@ End Sub
 --- prints
 C
 bye
-=== events terminate
---- Src class
-Public Event Hit()
-Public Sub Go()
-RaiseEvent Hit
-End Sub
-Private Sub Class_Terminate()
-Debug.Print "src gone"
-End Sub
---- Sink class
-Public WithEvents S As Src
-Private Sub S_Hit()
-Debug.Print "hit"
-End Sub
-Private Sub Class_Terminate()
-Debug.Print "sink gone"
-End Sub
---- M standard
-Sub Main()
-Dim k As Sink, a As Src
-Set k = New Sink: Set a = New Src
-Set k.S = a
-a.Go
-Set a = Nothing
-Debug.Print "-"
-Set k.S = New Src
-Debug.Print "="
-k.S.Go
-Set a = k.S
-Set k = Nothing
-a.Go
-End Sub
---- prints
-hit
--
-src gone
-=
-hit
-sink gone
-src gone
 === numbers against text
 --- Box class
 Private vv
