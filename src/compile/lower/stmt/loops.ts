@@ -32,19 +32,30 @@ export class LoopLowerer {
 		// A Variant takes no other value while the loop walks the array it holds.
 		const holds = source.repr.kind !== 'array' && !ctx.module.basic;
 		const holder = source.repr.kind === 'array' ? source.expr : this.L.coerce.toValue(source);
-		const start = exprStmt(assign(cursor, rtCall('each', holder, ...(holds ? [lit(true)] : []))));
+		const group = ctx.flat ? ctx.declare(ctx.temp('group')) : null;
+		const start = exprStmt(
+			assign(cursor, rtCall('each', group ?? holder, ...(holds ? [lit(true)] : []))),
+		);
 		const close = method(cursor, 'close');
 		// A counted loop's cursor is released with the procedure's variables instead.
 		const plain = exprStmt(ctx.flat || ctx.lifetime ? bin('&&', cursor, close) : close);
 		const cleanup =
 			ctx.flat || ctx.lifetime ? [plain, exprStmt(assign(cursor, lit(undefined)))] : [plain];
 		if (ctx.lifetime) ctx.heldEach.push(cursor);
-		// Under On Error the cursor first holds a broken one, which a failed start leaves in place.
+		// Under On Error the cursor first holds a broken one, which a failed start leaves in place: the
+		// body then runs once. A group that cannot be evaluated leaves no cursor, and no loop.
 		// A transfer back to the header closes the previous cursor before evaluating
 		// the group. Cursor.close is idempotent after normal completion or Exit For.
 		this.scope.sink.code([
 			...pre,
-			...(ctx.flat ? [plain, exprStmt(assign(cursor, rtCall('eachBroken')))] : []),
+			...(group
+				? [
+						plain,
+						exprStmt(assign(cursor, lit(undefined))),
+						exprStmt(assign(group, holder)),
+						exprStmt(assign(cursor, rtCall('eachBroken'))),
+					]
+				: []),
 			start,
 			...endHeader(this.scope, pins),
 		]);
