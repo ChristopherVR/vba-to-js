@@ -3,7 +3,10 @@ import { error as errorText, VbaAbort, VbaRuntimeError } from 'vba-interpreter/r
 import { isUnhandled } from './form-registry';
 import { trapObjects } from './lifetime';
 import { session } from './session';
+import { trappedError } from './trapped';
 import { toValue, unwrapOptionalValue, type Variant } from './values';
+
+export { trappedError };
 
 /** `Error(n)`: the message of error `n`; without `n`, the current `Err.Description`. */
 export const ErrorText = (n?: Variant): string =>
@@ -13,21 +16,6 @@ export const ErrorText = (n?: Variant): string =>
 
 /** `Error$(n)`. */
 export const Error$ = ErrorText;
-
-/** What each JavaScript engine says when a member of null or undefined is used. */
-const NO_OBJECT =
-	/^Cannot (?:read|set) propert(?:y|ies) .*?of (null|undefined)|^(null|undefined) is not an object|(?:^can't access property .*|^\S+) is (null|undefined)$/;
-
-/**
- * An error as a handler sees it. Generated code reads fields without a check, so a member of a
- * variable that is Nothing fails as a TypeError: error 91, or 424 where a Variant is Empty.
- */
-export function trappedError(e: unknown): unknown {
-	if (!(e instanceof TypeError)) return e;
-	const found = NO_OBJECT.exec(e.message);
-	if (!found) return e;
-	return new VbaRuntimeError((found[1] ?? found[2] ?? found[3]) === 'null' ? 91 : 424);
-}
 
 /**
  * Records a trapped error in Err and ends the statement that raised it. One that left an event
@@ -70,7 +58,7 @@ export class ErrorFrame {
 	}
 
 	trap(error: unknown): string {
-		if (!this.target || this.active) throw error;
+		if (!this.target || this.active) throw trappedError(error);
 		const s = session();
 		captureError(error);
 		if (++this.transfers > s.limits.maxIterations)

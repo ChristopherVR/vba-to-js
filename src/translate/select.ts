@@ -8,10 +8,11 @@ import type { BodyTranslator } from './body';
 import { at } from './context';
 import { endsAbruptly } from './jumps';
 import { endTest } from './lifetime';
-import { comparesAtSinglePrecision } from './operators';
+import { comparesAtSinglePrecision } from './comparisons';
+import type { Operand } from './comparisons';
 import type { TExpr } from './expressions';
 import { isNumber } from './types';
-import { wideNumber } from './numeric-variant';
+import { textOperand, wideNumber } from './numeric-variant';
 
 export class Selection {
 	constructor(private readonly body: BodyTranslator) {}
@@ -25,7 +26,11 @@ export class Selection {
 	 * tests, as each of them would read it again.
 	 */
 	subject(s: SelectCaseStatement): { readonly value: TExpr; readonly read: boolean } {
-		const value = this.x.value(s.subject);
+		const plain = this.x.value(s.subject);
+		const value =
+			plain.type.kind === 'variant'
+				? { ...plain, expr: textOperand(this.x, s.subject, plain.expr) }
+				: plain;
 		if (!this.x.ctx.objects.mayBeObject(s.subject)) return { value, read: false };
 		return {
 			value: {
@@ -67,8 +72,12 @@ export class Selection {
 				clauses[i + 1]?.span.start.offset ??
 				s.elseBody?.[0]?.span.start.offset ??
 				s.span.end.offset;
-			const tests = clause.tests.map((t) => this.test(value, t));
-			const test = tests.reduce((a, b) => binary('||', a, b));
+			const tests = clause.tests.map((t) => this.test({ value, of: s.subject, read: true }, t));
+			const joined = tests.reduce((a, b) => binary('||', a, b));
+			// Resuming after an error in a Case test goes on with the statements of that clause.
+			const native = clause.tests.every((t) => t.kind === 'CaseValue' && this.isConstant(t.value));
+			const test =
+				native && subject.cat !== 'variant' ? joined : this.body.proc.jumps.condition(joined);
 			return {
 				kind: 'if',
 				test,
@@ -83,22 +92,23 @@ export class Selection {
 	}
 
 	/** One test of a Case clause, as a condition. */
-	test(subject: TExpr, t: CaseTest): Expr {
+	test(subject: Operand, t: CaseTest): Expr {
 		const parts = t.kind === 'CaseRange' ? [t.from, t.to] : [t.value];
 		return endTest(this.x, this.matches(subject, t), ...parts);
 	}
 
-	private matches(subject: TExpr, t: CaseTest): Expr {
-		const ops = this.x.ops;
+	private matches(subject: Operand, t: CaseTest): Expr {
+		const compare = (op: string, of: Expression): Expr =>
+			this.x.ops.comparisons.condition(op, subject, { value: this.x.value(of), of });
 		switch (t.kind) {
 			case 'CaseValue':
-				return ops.compareCondition('=', subject, this.x.value(t.value));
+				return compare('=', t.value);
 			case 'CaseIs':
-				return ops.compareCondition(t.operator, subject, this.x.value(t.value));
+				return compare(t.operator, t.value);
 			case 'CaseRange':
 				return call(this.x.helper('caseRangeMatches'), [
-					ops.compareCondition('>=', subject, this.x.value(t.from)),
-					ops.compareCondition('<=', subject, this.x.value(t.to)),
+					compare('>=', t.from),
+					compare('<=', t.to),
 				]);
 		}
 	}

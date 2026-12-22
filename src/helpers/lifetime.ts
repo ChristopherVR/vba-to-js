@@ -19,6 +19,7 @@ import { activity, due, owners } from './references';
 import { runtimeObject } from './runtime-object';
 import { session } from './session';
 import { runLater, runNow, type Steps } from './steps';
+import { trappedError } from './trapped';
 import type { Ref } from './types';
 import { fromValue, toValue } from './values';
 
@@ -218,7 +219,8 @@ export function withSubject(slot: number, subject?: unknown): void {
 }
 
 /** An error leaving a procedure: its objects terminate before a caller's handler runs. */
-export function failObjects(error: unknown): unknown {
+export function failObjects(thrown: unknown): unknown {
+	const error = trappedError(thrown);
 	const frame = frames.at(-1);
 	if (frame) {
 		frame.failed = true;
@@ -246,7 +248,14 @@ function* leaving(result: unknown): Steps<void> {
 		frame.leave();
 		if (aborted) return;
 		if (frame.failed) yield collect(activity.depth, frame.since);
-		if (outermost) yield collect(0, 0);
+		if (!outermost) return;
+		try {
+			yield collect(0, 0);
+		} catch (error) {
+			// An `End` in the last Class_Terminate has nothing left to stop: the call is over.
+			if (frame.failed || !(error instanceof VbaAbort && error.reason === 'end')) throw error;
+			due.take(0, 0);
+		}
 	} finally {
 		frames.pop();
 		activity.depth--;

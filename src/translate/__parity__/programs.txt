@@ -8872,3 +8872,325 @@ bye 7
 after
  10  3  4 
  10  3 
+=== select errors
+--- M standard
+Sub A(n As Integer, s As String)
+On Error Resume Next
+Select Case n
+Case 7
+Debug.Print "seven";
+Case s
+Debug.Print "T"; Err.Number;
+Case Else
+Debug.Print "F";
+End Select
+Debug.Print Err.Number: Err.Clear
+If n = s Then
+Debug.Print "T"; Err.Number
+Else
+Debug.Print "F"
+End If
+Err.Clear
+Select Case n
+Case 1, s, 3
+Debug.Print "T";
+End Select
+Debug.Print Err.Number: Err.Clear
+End Sub
+Sub Main()
+A 3, "abc"
+A 3, "3"
+A 7, "abc"
+A 1, "abc"
+A 4, "4"
+End Sub
+--- prints
+T 13  13 
+T 13 
+T 13 
+T 0  0 
+T 0 
+T 0 
+seven 0 
+T 13 
+T 13 
+T 13  13 
+T 13 
+T 0 
+T 0  0 
+T 0 
+T 0 
+=== members of nothing
+--- C class
+Public N As Long
+Public Kid As C
+Public Any_ As Variant
+Public Arr As Variant
+Public Property Get P() As Long
+P = 1
+End Property
+Public Property Set Q(v As C)
+End Property
+Public Property Get Ix(ByVal i As Long) As Long
+Ix = i
+End Property
+Public Property Let Ix(ByVal i As Long, ByVal v As Long)
+End Property
+Public Function Me2() As C
+End Function
+--- M standard
+Dim cs() As C
+Sub D(s)
+Debug.Print s; Err.Number;
+Err.Clear
+End Sub
+Sub Opt(Optional c1 As C, Optional o As Object, Optional v)
+Dim n
+On Error Resume Next
+n = c1.N: D "a"
+c1.N = 2: D "b"
+n = c1.P: D "c"
+Set c1.Q = New C: D "d"
+n = c1.Ix(1): D "e"
+c1.Ix(1) = 3: D "f"
+Set c1.Kid = New C: D "g"
+n = c1.Kid.N: D "h"
+n = c1.Any_: D "i"
+n = c1.Arr(3): D "j"
+n = c1.Me2.N: D "k"
+n = o.N: D "l"
+o.N = 1: D "m"
+v.N = 1: D "o"
+v.Go: D "p"
+v.Go 1: D "q"
+n = o(1): D "r"
+o(1) = 1: D "s"
+Debug.Print
+End Sub
+Sub Main()
+Dim v, o As Object, c1 As New C, n, c2 As C, m(1)
+On Error Resume Next
+Opt
+Opt Nothing, Nothing, Nothing
+v.Foo: D "a"
+v.Foo 1: D "b"
+n = v.Foo: D "c"
+v.Foo = 1: D "d"
+Set v.Foo = c1: D "e"
+v = 5
+v.Foo: D "f"
+v.Foo = 1: D "h"
+n = c1.Kid.N: D "i"
+c1.Kid.N = 1: D "j"
+n = c1.Kid.Kid.N: D "k"
+n = c1.Any_.Foo: D "l"
+c1.Any_.Foo = 1: D "m"
+Debug.Print
+ReDim cs(1)
+n = cs(0).N: D "n"
+cs(1).N = 1: D "o"
+n = m(0).N: D "p"
+m(1).N = 1: D "q"
+v = "s"
+v = Null
+v.N = 1: D "t"
+n = c2(1): D "u"
+For Each n In c2: Next: D "v"
+For Each n In o: Next: D "w"
+n = c2.N + c1.N: D "x"
+c2.N = c2.N + 1: D "y"
+n = TypeName(c2.Kid): D "z"
+If c2.Kid Is Nothing Then D "1"
+Debug.Print
+End Sub
+--- prints
+a 91 b 91 c 91 d 91 e 91 f 91 g 91 h 91 i 91 j 91 k 91 l 91 m 91 o 424 p 424 q 424 r 91 s 91 
+a 91 b 91 c 91 d 91 e 91 f 91 g 91 h 91 i 91 j 91 k 91 l 91 m 91 o 91 p 91 q 91 r 91 s 91 
+a 424 b 424 c 424 d 424 e 424 f 424 h 424 i 91 j 91 k 91 l 424 m 424 
+n 91 o 91 p 424 q 424 t 424 u 91 v 91 w 91 x 91 y 91 z 91 1 91 
+=== for each over no object
+--- C class
+Public N As Long
+--- M standard
+Sub T(k, v)
+On Error GoTo h
+Dim x
+For Each x In v
+Debug.Print "in";
+Next
+Debug.Print "done"
+Exit Sub
+h: Debug.Print k; Err.Number; Err.Description
+End Sub
+Sub Main()
+Dim c1 As C, o As Object, x, v, s As String
+T "empty", v
+T "five", 5
+T "s", "abc"
+T "nothing", Nothing
+T "null", Null
+T "obj", New C
+On Error Resume Next
+For Each x In c1
+Debug.Print "body"; Err.Number: Err.Clear
+Next
+Debug.Print Err.Number: Err.Clear
+For Each x In o
+Debug.Print "body"; Err.Number: Err.Clear
+Next
+Debug.Print Err.Number: Err.Clear
+For Each x In v
+Debug.Print "body"; Err.Number: Err.Clear
+Next
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+empty 424 Object required
+five 13 Type mismatch
+s 13 Type mismatch
+nothing 91 Object variable or With block variable not set
+null 424 Object required
+obj 438 Object doesn't support this property or method
+body 91 
+ 0 
+body 91 
+ 0 
+body 424 
+ 0 
+=== errors keep nothing of an earlier one
+--- C class
+Public N As Long
+Public Function F() As Long
+F = 5
+End Function
+Public Sub S()
+End Sub
+Public Property Get P() As Long
+P = 1
+End Property
+Public Property Let P(ByVal v As Long)
+End Property
+--- R standard
+Public Type Rec
+O As C
+End Type
+Public Sub Fail()
+Err.Raise 5, "me", "custom", "help.chm", 7
+End Sub
+Public Function Give() As C
+End Function
+--- M standard
+Private mC As C
+Sub D(s)
+Debug.Print s; Err.Number; Err.Description; "|"; Err.Source = "me"; Err.HelpFile; Err.HelpContext
+Err.Clear
+End Sub
+Sub Main()
+Dim c1 As C, a(1) As C, r As Rec, x As Object, v, col As Collection, n As Long
+On Error Resume Next
+Fail
+Error 6
+D "a"
+Fail
+Err.Raise 13
+D "b"
+Fail
+n = 1 \ 0
+D "c"
+Fail
+Err.Raise 1000
+D "d"
+Fail
+Err.Raise vbObjectError + 5
+D "d2"
+Fail
+Err.Raise 9, , "mine"
+D "d3"
+Err.Description = "left": Err.Source = "me"
+Err.Raise 11
+D "d4"
+Err.Description = "left"
+Error 11
+D "d5"
+n = c1.N: D "e"
+c1.N = 1: D "f"
+n = c1.F: D "g"
+c1.S: D "h"
+n = c1.P: D "i"
+c1.P = 3: D "j"
+n = a(1).N: D "k"
+a(1).S: D "l"
+n = r.O.N: D "m"
+r.O.S: D "n"
+n = Give.N: D "o"
+Give.S: D "p"
+n = mC.F(): D "q"
+x.Foo: D "r"
+n = x.Bar: D "s"
+x.Baz = 1: D "t"
+v.Foo: D "u"
+n = col.Count: D "v"
+col.Add 1: D "w"
+With c1
+n = .N: D "x"
+.S: D "y"
+.N = 1: D "z"
+End With
+Set v = Nothing
+v.Foo: D "A"
+Set x = c1.F: D "B"
+n = c1.N + 1: D "C"
+If c1.N = 0 Then D "D"
+Debug.Print c1.F; : D "E"
+End Sub
+--- prints
+a 6 Overflow|False 0 
+b 13 custom|Truehelp.chm 7 
+c 11 Division by zero|False 0 
+d 1000 custom|Truehelp.chm 7 
+d2-2147221499 custom|Truehelp.chm 7 
+d3 9 mine|Truehelp.chm 7 
+d4 11 left|True 0 
+d5 11 Division by zero|False 0 
+e 91 Object variable or With block variable not set|False 0 
+f 91 Object variable or With block variable not set|False 0 
+g 91 Object variable or With block variable not set|False 0 
+h 91 Object variable or With block variable not set|False 0 
+i 91 Object variable or With block variable not set|False 0 
+j 91 Object variable or With block variable not set|False 0 
+k 91 Object variable or With block variable not set|False 0 
+l 91 Object variable or With block variable not set|False 0 
+m 91 Object variable or With block variable not set|False 0 
+n 91 Object variable or With block variable not set|False 0 
+o 91 Object variable or With block variable not set|False 0 
+p 91 Object variable or With block variable not set|False 0 
+q 91 Object variable or With block variable not set|False 0 
+r 91 Object variable or With block variable not set|False 0 
+s 91 Object variable or With block variable not set|False 0 
+t 91 Object variable or With block variable not set|False 0 
+u 424 Object required|False 0 
+v 91 Object variable or With block variable not set|False 0 
+w 91 Object variable or With block variable not set|False 0 
+x 91 Object variable or With block variable not set|False 0 
+y 91 Object variable or With block variable not set|False 0 
+z 91 Object variable or With block variable not set|False 0 
+A 91 Object variable or With block variable not set|False 0 
+B 91 Object variable or With block variable not set|False 0 
+C 91 Object variable or With block variable not set|False 0 
+D 91 Object variable or With block variable not set|False 0 
+E 91 Object variable or With block variable not set|False 0 
+=== end when an object goes at the end
+--- C class
+Private Sub Class_Terminate()
+Debug.Print "bye"
+End
+Debug.Print "never"
+End Sub
+--- M standard
+Sub Main()
+Dim c As New C
+Debug.Print TypeName(c)
+End Sub
+--- prints
+C
+bye

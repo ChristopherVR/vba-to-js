@@ -10,21 +10,17 @@ import type {
 import type { StaticType } from 'vba-interpreter/semantic';
 import { implicitConversion, VARIANT_OPERATORS } from '../bridge/names';
 import { binary, call, id, lit, str, type Expr } from '../ts/ast';
+import { ComparisonTranslator } from './comparisons';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { isNumber } from './types';
 import { ARITHMETIC, textOperand, variantExpr, wideNumber } from './numeric-variant';
 
-const RELATIONS: Readonly<Record<string, string>> = {
-	'=': '===',
-	'<>': '!==',
-	'<': '<',
-	'<=': '<=',
-	'>': '>',
-	'>=': '>=',
-};
-
 export class OperatorTranslator {
-	constructor(private readonly x: ExpressionTranslator) {}
+	readonly comparisons: ComparisonTranslator;
+
+	constructor(private readonly x: ExpressionTranslator) {
+		this.comparisons = new ComparisonTranslator(x);
+	}
 
 	/** The operation must fit its own type before the caller can widen or store it. */
 	private checked(e: BinaryExpression | UnaryExpression, result: Expr): Expr {
@@ -49,7 +45,7 @@ export class OperatorTranslator {
 		return call(this.x.helper(VARIANT_OPERATORS[op] as string), args);
 	}
 
-	/** `vbTextCompare` for string comparisons in an Option Compare Text module. */
+	/** `vbTextCompare` for `Like` in an Option Compare Text module. */
 	private compareArgs(l: TExpr, r: TExpr): Expr[] {
 		return this.x.ctx.compareText &&
 			((l.cat !== 'int' && l.cat !== 'float') || (r.cat !== 'int' && r.cat !== 'float'))
@@ -145,7 +141,11 @@ export class OperatorTranslator {
 			case '<=':
 			case '>':
 			case '>=':
-				return this.compare(e.operator, l, r);
+				return this.comparisons.compare(
+					e.operator,
+					{ value: l, of: e.left },
+					{ value: r, of: e.right },
+				);
 			case 'Is':
 				return this.helperCall('Is', [l.expr, r.expr]);
 			case 'Like':
@@ -180,39 +180,6 @@ export class OperatorTranslator {
 			lit(Number.isFinite(native) ? String(native) : 'null'),
 			lit(String(folded)),
 		]);
-	}
-
-	/** A comparison of two typed values (`=`, `<>`, `<`, ...). */
-	compare(op: string, l: TExpr, r: TExpr): Expr {
-		const numbers = isNumber(l.cat) && isNumber(r.cat);
-		const strings =
-			l.cat === 'string' &&
-			r.cat === 'string' &&
-			!this.x.ctx.compareText &&
-			!this.x.ctx.facts.usesByteStrings;
-		const booleans = l.cat === 'boolean' && r.cat === 'boolean' && (op === '=' || op === '<>');
-		const native = RELATIONS[op] as string;
-		// MS-VBAL 5.6.9.5 compares a Single/Double pair as Single, not as JS doubles.
-		if (comparesAtSinglePrecision(l, r)) {
-			const asSingle = this.x.helper('asSingle');
-			return binary(native, call(asSingle, [l.expr]), call(asSingle, [r.expr]));
-		}
-		if ((numbers && !wideNumber(l.type) && !wideNumber(r.type)) || strings || booleans)
-			return binary(native, l.expr, r.expr);
-		const args = this.compareArgs(l, r);
-		// The shared binder knows when VBA coerces a String using the other operand's
-		// type. The category may instead have been inferred only to optimize JS.
-		if ((l.typedOperand || r.typedOperand) && canMixString(l, r)) {
-			if (args.length === 2) args.push(this.x.helper('vbBinaryCompare'));
-			args.push(lit('true'));
-		}
-		return this.helperCall(op, args);
-	}
-
-	/** A Case comparison uses the branch truth value, not its nullable Variant result. */
-	compareCondition(op: string, l: TExpr, r: TExpr): Expr {
-		const result = this.compare(op, l, r);
-		return result.kind === 'binary' ? result : call(this.x.helper('isTrue'), [result]);
 	}
 
 	private logical(e: BinaryExpression, l: TExpr, r: TExpr): Expr {
@@ -297,23 +264,6 @@ export class OperatorTranslator {
 			},
 		]);
 	}
-}
-
-/** Whether this comparison must narrow both JavaScript numbers to VBA Single precision. */
-export function comparesAtSinglePrecision(a: TExpr, b: TExpr): boolean {
-	if (a.type.kind !== 'scalar' || b.type.kind !== 'scalar') return false;
-	return (
-		(a.type.name === 'Single' && b.type.name === 'Double') ||
-		(a.type.name === 'Double' && b.type.name === 'Single')
-	);
-}
-
-/** Can different runtime String/numeric operand types reach the runtime comparison? */
-function canMixString(a: TExpr, b: TExpr): boolean {
-	const mayBeString = ({ cat }: TExpr) => cat === 'string' || cat === 'variant';
-	const mayBeNumeric = ({ cat }: TExpr) =>
-		isNumber(cat) || cat === 'boolean' || cat === 'date' || cat === 'variant';
-	return (mayBeString(a) && mayBeNumeric(b)) || (mayBeString(b) && mayBeNumeric(a));
 }
 
 const isByte = (t: StaticType): boolean => t.kind === 'scalar' && t.name === 'Byte';

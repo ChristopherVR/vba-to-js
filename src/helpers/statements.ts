@@ -113,6 +113,13 @@ export const isScalar = (v: Variant): boolean => {
 	return vt !== VT.Object && vt < 8192;
 };
 
+/** The receiver of a late-bound member: error 91 for Nothing, 424 for a value that is no object. */
+export function needsObject(target: Variant, name: string): asserts target is object {
+	if (target === null) throw new VbaRuntimeError(91);
+	if (typeof target === 'function') return noMember(name);
+	if (isScalar(target)) throw new VbaRuntimeError(424);
+}
+
 /** A statically bound VBA member still requires an assigned object receiver. */
 export function vbRequireObject<T>(target: T): NonNullable<T> {
 	if (target == null) throw new VbaRuntimeError(91);
@@ -143,8 +150,7 @@ export function refIndex(target: Variant, ...indices: Variant[]): Ref<Variant> {
 export function vbCall(target: Variant, name: string, ...args: Variant[]): Variant {
 	const bridge = runtimeObject(target);
 	if (bridge) return bridge.invoke('get', name, args.map(hostArgument));
-	if (target === null) throw new VbaRuntimeError(91);
-	if (typeof target !== 'object') return noMember(name);
+	needsObject(target, name);
 	const hasNames = args.some((arg) => arg instanceof NamedArgument);
 	const getter = dispatchName(target, DISPATCH_PREFIX + 'get:' + name.toLowerCase());
 	if (target instanceof Collection) {
@@ -207,31 +213,33 @@ export function vbInvoke(target: Variant, name: string, ...args: Variant[]): voi
 export const vbMember = (target: Variant, name: string): Variant => vbCall(target, name);
 
 /**
- * `For Each x In obj`: arrays and iterables as they are, error 438 otherwise.
- * An unallocated managed array raises 92. With inline Resume Next, a simple
- * control variable retains its value and the body runs once on the broken loop.
+ * `For Each x In obj`: arrays and iterables as they are. An unallocated array raises 92, Nothing 91
+ * and a value without elements 13, 424 or 438. With inline Resume Next, a simple control variable
+ * retains its value and the body runs once on the broken loop.
  */
 export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable<Variant> {
-	const bridge = runtimeObject(target);
-	if (bridge) return bridge.each();
-	const store = arrayStore(target);
-	if (store?.rank === 0) {
-		const error = new VbaRuntimeError(92);
-		if (!resumeItem) throw error;
+	try {
+		return elementsOf(target);
+	} catch (error) {
+		if (!resumeItem || !(error instanceof VbaRuntimeError)) throw error;
 		session().err.capture(error);
 		return resumeItem;
 	}
+}
+
+function elementsOf(target: Variant): Iterable<Variant> {
+	const bridge = runtimeObject(target);
+	if (bridge) return bridge.each();
+	const store = arrayStore(target);
+	if (store?.rank === 0) throw new VbaRuntimeError(92);
 	if (Array.isArray(target) || store) return target as Iterable<Variant>;
-	if (target !== null && typeof target === 'object') {
-		const name = dispatchName(target, NEW_ENUM);
-		if (name) {
-			const values = vbMember(target, name);
-			if (values !== null && typeof values === 'object' && Symbol.iterator in values)
-				return values as Iterable<Variant>;
-			return noMember('_NewEnum');
-		}
-	}
-	if (target !== null && typeof target === 'object' && Symbol.iterator in target) return target;
+	if (target === undefined || toValue(target).vt === VT.Null) throw new VbaRuntimeError(424);
+	if (target !== null && isScalar(target)) throw new VbaRuntimeError(13);
+	needsObject(target, '_NewEnum');
+	const name = dispatchName(target, NEW_ENUM);
+	const values = name ? vbMember(target, name) : target;
+	if (values !== null && typeof values === 'object' && Symbol.iterator in values)
+		return values as Iterable<Variant>;
 	return noMember('_NewEnum');
 }
 

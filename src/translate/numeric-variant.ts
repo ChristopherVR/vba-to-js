@@ -107,8 +107,8 @@ export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
  * A value about to become text. A JavaScript number does not know it was a Single, whose text has
  * 7 digits and not the 15 of a Double, so the subtype goes with it. Any other value keeps `expr`.
  */
-export function textOperand(x: ExpressionTranslator, e: Expression): Expr {
-	return involvesSingle(x, e) ? variantExpr(x, e) : x.expr(e);
+export function textOperand(x: ExpressionTranslator, e: Expression, expr?: Expr): Expr {
+	return involvesSingle(x, e) ? variantExpr(x, e) : (expr ?? x.expr(e));
 }
 
 /** Whether `e` is a Single, or a Variant that arithmetic on a Single produces. */

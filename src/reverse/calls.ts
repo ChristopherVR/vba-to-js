@@ -66,6 +66,20 @@ export class CallWriter {
 		return this.x.ctx;
 	}
 
+	/** The test of `Err.resumeTest(() => test)`, what a condition is under On Error Resume Next. */
+	resumedTest(e: B.Expression): B.Expression | null {
+		if (e.type !== 'CallExpression' || e.callee.type !== 'MemberExpression') return null;
+		const { object, property } = e.callee;
+		if (this.helperName(object) !== 'Err' || property.type !== 'Identifier') return null;
+		const [test] = e.arguments;
+		return property.name === 'resumeTest' &&
+			test?.type === 'ArrowFunctionExpression' &&
+			test.params.length === 0 &&
+			test.body.type !== 'BlockStatement'
+			? test.body
+			: null;
+	}
+
 	/** The helper a callee names (`vbAdd`), or null when it is not a helpers import. */
 	helperName(callee: B.Node): string | null {
 		return callee.type === 'Identifier' ? (this.ctx.helpers.get(callee.name) ?? null) : null;
@@ -205,13 +219,8 @@ export class CallWriter {
 					return this.applied(prop, e.arguments.slice(0, 1));
 				}
 				if (library === 'Err' && prop === 'resumeTest') {
-					const test = e.arguments[0];
-					if (
-						test?.type === 'ArrowFunctionExpression' &&
-						test.params.length === 0 &&
-						test.body.type !== 'BlockStatement'
-					)
-						return this.x.write(test.body);
+					const test = this.resumedTest(e);
+					if (test) return this.x.write(test);
 				}
 				if (library === 'Text' || library === 'VariantMath') return this.applied(prop, e.arguments);
 			}

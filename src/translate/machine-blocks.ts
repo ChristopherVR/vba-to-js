@@ -1,6 +1,6 @@
 // Only procedures with jumps into a block or nonlocal error recovery need
 // these states. Keep them in source order so ordinary execution falls through.
-import type { Statement, Expression } from 'vba-interpreter/lang';
+import type { Statement, Expression, SelectCaseStatement } from 'vba-interpreter/lang';
 import {
 	assign,
 	binary,
@@ -159,7 +159,12 @@ export class MachineBlocks {
 				branch.kind === 'IfBranch'
 					? this.body.control.test(branch.condition)
 					: branch.tests
-							.map((t) => selection.test(selected!, t))
+							.map((t) =>
+								selection.test(
+									{ value: selected!, of: (s as SelectCaseStatement).subject, read: true },
+									t,
+								),
+							)
 							.reduce((l, r) => binary('||', l, r));
 			const next = tests[i + 1] ?? otherwise;
 			this.branch(tests[i]!, test, next);

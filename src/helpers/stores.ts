@@ -29,7 +29,7 @@ import { dispatchName, find, read } from './lookup';
 import { Collection } from './objects';
 import { NamedArgument, runtimeObject } from './runtime-object';
 import { session } from './session';
-import { indexTuple, isScalar, vbCall, vbIndex, vbMember } from './statements';
+import { indexTuple, isScalar, needsObject, vbCall, vbIndex, vbMember } from './statements';
 import { elementRef } from './types';
 import { fromStored, fromVariant, nativeVariant, toValue, type Variant } from './values';
 
@@ -177,8 +177,7 @@ export function vbSetMember(
 	const access = how === 'set' ? 'set' : 'let';
 	const bridge = runtimeObject(target);
 	if (bridge) return bridge.store(access, name, [], how === 'let' ? letValue(value) : value);
-	if (target === null) throw new VbaRuntimeError(91);
-	if (typeof target !== 'object') return void noMember(name);
+	needsObject(target, name);
 	const lower = name.toLowerCase();
 	if (dispatchName(target, `${DISPATCH_PREFIX}${access}:${lower}`))
 		return vbStoreIndex(target, name, how, value);

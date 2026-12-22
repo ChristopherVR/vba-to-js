@@ -88,6 +88,7 @@ export {
 	notTranslated,
 } from './objects';
 export { Erl, Error$, ErrorText } from './errors';
+export { trappedError } from './trapped';
 export { Load, Unload, VbForm, defaultForm } from './forms';
 export { VbEvent, hookEvents, watchEvents } from './events';
 export {
