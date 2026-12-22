@@ -288,11 +288,15 @@ export class ClassWriter {
 			autoArray || (v?.type === 'NewExpression' && !(this.ctx.handwritten && (t.dict || t.list)))
 				? 'New '
 				: '';
+		// `0 as Color`, for an Enum that has no such member.
+		const zero = v?.type === 'TSAsExpression' ? v.expression : v;
 		const defaults =
 			!v ||
+			!zero ||
 			isNew ||
+			(v.type === 'NullLiteral' && t.nullText === true) ||
 			['Nothing', 'ZeroDate'].includes(v.type === 'Identifier' ? v.name : '') ||
-			(v.type === 'NumericLiteral' && v.value === 0) ||
+			(zero.type === 'NumericLiteral' && zero.value === 0) ||
 			(v.type === 'StringLiteral' && v.value === '') ||
 			(v.type === 'BooleanLiteral' && !v.value) ||
 			v.type === 'CallExpression';

@@ -52,6 +52,8 @@ export function precedence(e: Expr): number {
 			return UNARY;
 		case 'postfix':
 			return POSTFIX;
+		case 'as':
+			return BINARY['<']!;
 		case 'assign':
 		case 'arrow':
 			return ASSIGN;
@@ -124,6 +126,8 @@ function printBare(e: Expr): string {
 			const glue = (e.op === '-' || e.op === '+') && inner.startsWith(e.op) ? ' ' : '';
 			return `${e.op}${glue}${inner}`;
 		}
+		case 'as':
+			return `${printExpr(e.operand, BINARY['<']!)} as ${e.type}`;
 		case 'postfix':
 			return `${printExpr(e.operand, POSTFIX)}${e.op}`;
 		case 'call': {

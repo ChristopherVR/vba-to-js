@@ -151,6 +151,7 @@ export class AwaitPass {
 			case 'spread':
 			case 'unary':
 			case 'postfix':
+			case 'as':
 			case 'await':
 				return { ...e, operand: this.expr(e.operand) };
 			case 'binary':

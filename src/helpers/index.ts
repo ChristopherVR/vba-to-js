@@ -141,15 +141,7 @@ export {
 	finishDouble,
 } from 'vba-interpreter/runtime';
 export { boundArgs, namedArg, orderedArgs } from './runtime-object';
-export {
-	AddressOf,
-	NullString,
-	StrPtr,
-	VarPtr,
-	InputBoxText,
-	copyRecord,
-	textRef,
-} from './addresses';
+export { AddressOf, NullString, StrPtr, VarPtr, InputBoxText, copyRecord } from './addresses';
 export { lateRef } from './late-args';
 export {
 	LSet,
@@ -192,3 +184,4 @@ export {
 	vbStoreIndexAsync,
 } from './async-members';
 export { inspectValue, readItems, readValue, readValues, readValuesAt } from './async-values';
+export { nullText, nullTextRef, nullVariant, textRef } from './null-text';

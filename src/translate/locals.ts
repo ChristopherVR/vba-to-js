@@ -6,7 +6,8 @@ import { call, id, str, type Expr, type Stmt } from '../ts/ast';
 import { at } from './context';
 import type { ExpressionTranslator } from './expressions';
 import { holdsObject } from './lifetime';
-import { NULL_TEXT, type TextSlot } from './null-text';
+import { NULL_TEXT } from './null-text';
+import type { TextSlot } from './null-facts';
 import { fixedWidth } from './types';
 
 /** Locals, statics and standard module variables are reference cells when declared As New. */
@@ -76,7 +77,11 @@ export function declareVariable(
 			]),
 		};
 	}
-	const type = slotType(x, sym, x.ctx.types.declaration(sym.type, sym.declaration));
+	const type = slotType(
+		x,
+		sym,
+		x.ctx.types.declaration(x.ctx.facts.ranks.typed(sym), sym.declaration),
+	);
 	const init = initialValue(x, sym);
 	const where = sym.declaration ? at(sym.declaration.span) : undefined;
 	if (autoInstance(sym) && init?.kind === 'new') {

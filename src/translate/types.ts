@@ -13,6 +13,7 @@ import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
 import { call, id, lit, str, type Expr } from '../ts/ast';
 import type { ProgramNames } from './generated';
 import type { ImportSet } from './imports';
+import { enumLiteral } from './enums';
 import type { ExpressionTranslator } from './expressions';
 
 /** MS-VBAL 5.2.3.1.4: an integer or the simple name of a declared constant. */
@@ -88,14 +89,14 @@ export class TypeMapper {
 	) {}
 
 	/** A name another module declares (a VBA name), imported when it is not this module. */
-	private declared(name: string, owner: string): string {
-		return this.declaredTs(tsName(name), owner);
+	private declared(name: string, owner: string, onlyType = false): string {
+		return this.declaredTs(tsName(name), owner, onlyType);
 	}
 
 	/** The same for a TypeScript name as the owner writes it. */
-	private declaredTs(ts: string, owner: string): string {
+	private declaredTs(ts: string, owner: string, onlyType = false): string {
 		if (owner.toLowerCase() !== this.module.toLowerCase()) {
-			const name = this.imports.fromModule(owner, ts);
+			const name = this.imports.fromModule(owner, ts, false, onlyType);
 			if (name.kind === 'member' && name.object.kind === 'id') return `${name.object.name}.${ts}`;
 		}
 		return ts;
@@ -144,7 +145,7 @@ export class TypeMapper {
 			case 'object':
 				return this.objectType(t.className, t.classModule);
 			case 'udt':
-				return this.declared(t.udt.name, t.udt.module);
+				return this.declared(t.udt.name, t.udt.module, true);
 			case 'array': {
 				const element = this.ts(t.element);
 				const wrapped = element.includes('|') ? `(${element})` : element;
@@ -199,7 +200,7 @@ export class TypeMapper {
 			case 'variant':
 				return undefined;
 			case 'scalar': {
-				if (t.enumName !== null) return lit('0');
+				if (t.enumName !== null) return enumLiteral(this.bound, this, lit('0'), t);
 				const width = widthExpression(x, t);
 				if (width !== undefined) return call(this.imports.helper('fixedString'), [width]);
 				const spelling = TYPE_SPELLINGS[t.name as VbaTypeName];

@@ -231,7 +231,7 @@ export class AssignTranslator {
 				if (field && 'kind' in field && field.kind === 'variable' && field.isPublic) {
 					if (field.type.kind === 'object')
 						return this.letDefault(s, this.x.expr(target), field.type, true);
-					return [stmt(store(this.x.expr(target), this.storedValue(s, field.type), this.x), s)];
+					return [stmt(store(this.x.place(target), this.storedValue(s, field.type), this.x), s)];
 				}
 			}
 		}

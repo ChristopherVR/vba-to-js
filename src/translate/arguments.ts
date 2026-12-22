@@ -13,7 +13,7 @@ import { textOperand, variantExpr, nativeNumber } from './numeric-variant';
 import { nullableStore, warnPlain } from './null-text';
 import { currencyValue } from './precision';
 import { NUMERIC_TYPES } from '../bridge/types';
-import { call, id, str, type Expr } from '../ts/ast';
+import { call, castTo, id, present, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
 import { holdsObject } from './lifetime';
 import { autoInstance } from './locals';
@@ -79,8 +79,12 @@ export class ArgumentTranslator {
 		);
 	}
 
-	/** The late-bound receiver places named arguments after their expressions have run. */
-	late(args: readonly Argument[]): Expr[] {
+	/**
+	 * The late-bound receiver places named arguments after their expressions have run. An object
+	 * made for a ByVal parameter of a class of the project lives as long as the call.
+	 */
+	late(args: readonly Argument[], method?: string): Expr[] {
+		const keeps = method !== undefined && this.x.ctx.facts.late.keepsObjects(method);
 		return args.map((a) => {
 			const place = this.x.ctx.facts.late.refs.get(a);
 			let value: Expr;
@@ -90,6 +94,7 @@ export class ArgumentTranslator {
 				value = a.value ? variantExpr(this.x, a.value) : this.x.helper('Missing');
 				// Preserve explicit parentheses even for scalar temporaries on reversal.
 				if (a.value?.kind === 'Paren') value = call(this.x.helper('copyArgument'), [value]);
+				if (a.value && keeps) value = this.held(value, this.makesObject(a.value));
 			}
 			const out = a.name ? call(this.x.helper('namedArg'), [str(a.name.name), value]) : value;
 			if (value !== out && this.arrayRefs.has(value)) this.arrayRefs.add(out);
@@ -247,13 +252,21 @@ export class ArgumentTranslator {
 		return [spread];
 	}
 
+	/** The parameter may be given arrays of several dimensions, which no TypeScript type says. */
 	private argument(arg: BoundArgument, param: ParamSymbol): Expr {
+		const value = this.given(arg, param);
+		const differs = this.x.ctx.facts.ranks.differ(param, arg.expression as Expression);
+		return differs ? castTo(value, 'any') : value;
+	}
+
+	private given(arg: BoundArgument, param: ParamSymbol): Expr {
 		const e = arg.expression as Expression;
 		if (this.x.ctx.facts.refParams.has(param)) {
 			if (arg.passing === 'ref') {
 				const { nullText } = this.x.ctx.facts;
 				const reference = this.reference(e, holdsObject(param.type), nullText.has(param));
-				if (nullText.has(param) && !nullText.reads(e)) warnPlain(this.x, param, e);
+				if (nullText.has(param) && !nullText.reads(e) && !nullText.holds(e))
+					warnPlain(this.x, param, e);
 				if (e.kind === 'CallOrIndex') this.arrayRefs.add(reference);
 				return reference;
 			}
@@ -267,15 +280,25 @@ export class ArgumentTranslator {
 				: expr;
 			return this.temporary(e, value, holdsObject(param.type));
 		}
-		const coerced = nullableStore(this.x, param, e) ?? this.x.coerced(e, param.type);
+		const given = nullableStore(this.x, param, e) ?? this.x.coerced(e, param.type);
+		const coerced = param.type.kind === 'object' ? present(given) : given;
 		const value = this.held(
 			param.passing === 'ByVal' ? this.copyVariantArray(e, param, coerced) : coerced,
-			e.kind === 'New' ||
-				(this.isCall(e) && holdsObject(this.x.typeOf(e)) && holdsObject(param.type)),
+			this.makesObject(e) && holdsObject(param.type),
 		);
 		return param.optional && param.type.kind === 'variant'
 			? call(this.x.helper('optionalValue'), [value])
 			: value;
+	}
+
+	/** `value`, the translated `e`, for a procedure that `CallByName` calls. */
+	kept(value: Expr, e: Expression | null | undefined): Expr {
+		return this.held(value, !!e && this.makesObject(e));
+	}
+
+	/** Whether `e` can give an object that nothing else holds. */
+	private makesObject(e: Expression): boolean {
+		return e.kind === 'New' || (this.isCall(e) && holdsObject(this.x.typeOf(e)));
 	}
 
 	/** `F` and `o.P` call as `F()` and `o.P()` do. */
@@ -313,6 +336,8 @@ export class ArgumentTranslator {
 	 */
 	reference(e: Expression, objects = holdsObject(this.x.typeOf(e)), nullable = false): Expr {
 		const place = this.place(e, objects);
+		if (nullable && this.x.ctx.facts.nullText.holds(e))
+			return call(this.x.helper('nullTextRef'), [place]);
 		if (this.x.ctx.facts.nullText.reads(e) !== nullable)
 			return call(this.x.helper('textRef'), [place]);
 		const width = widthExpression(this.x, this.x.typeOf(e));
@@ -380,7 +405,7 @@ export class ArgumentTranslator {
 		}
 		if (e.kind === 'MemberAccess' && b?.kind === 'udtField') {
 			// A record does not count the objects its fields hold.
-			if (objects && ctx.facts.terminators) return this.accessorRef(this.x.expr(e), [], true);
+			if (objects && ctx.facts.terminators) return this.accessorRef(this.x.place(e), [], true);
 			const record = this.x.calls.objectOf(e);
 			if (record) return call(this.x.helper('refProp'), [record, str(b.field.name)]);
 		}

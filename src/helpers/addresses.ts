@@ -2,14 +2,20 @@
 // can compare them and test them for zero, and nothing can read or write through them. The same
 // storage has the same number while it is alive: a cell is its own storage, a module variable is
 // known by its name, and a property, a record field or an array element by what it belongs to.
-import { VbaRuntimeError, vLLng, type AddressSpace, type VbaArray } from 'vba-interpreter/runtime';
+import {
+	NULL_STR,
+	VbaRuntimeError,
+	vLLng,
+	type AddressSpace,
+	type VbaArray,
+} from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
 import { copy, isRecord, storeRecord } from './arrays';
 import { lib } from './library-adapter';
 import { CStr } from './library-text';
 import { session } from './session';
 import { LOCATION, type Located, type LongPtr, type NullableString, type Ref } from './types';
-import { fromValue, type Variant } from './values';
+import { fromValue, toValue, type Variant } from './values';
 
 /** The null string, which only StrPtr tells from "": `vbNullString` where a place can hold it. */
 export const NullString: NullableString = null;
@@ -18,19 +24,6 @@ export const NullString: NullableString = null;
 export const InputBoxText = lib<
 	(prompt: Variant, title?: Variant, defaultText?: Variant, ...rest: Variant[]) => NullableString
 >('InputBox', 0, false, 'text');
-
-/** A place that can hold the null string as one that holds text, and the other way round. */
-export function textRef(place: Ref<NullableString> | Ref<string>): Located<string> {
-	return {
-		[LOCATION]: { ref: place },
-		get value() {
-			return place.value ?? '';
-		},
-		set value(value: string) {
-			place.value = value ?? '';
-		},
-	};
-}
 
 /** Keys of what has no object of its own: variables by name, the properties of an instance. */
 const named = new WeakMap<AddressSpace, Map<string, object>>();
@@ -95,7 +88,7 @@ const texts = new WeakMap<AddressSpace, Map<LongPtr, object>>();
  * string apart from "", where an empty string counts as null.
  */
 export function StrPtr(value: Variant, ...how: (Ref<any> | 'empty')[]): LongPtr {
-	if (value === null) return 0;
+	if (value === null || toValue(value) === NULL_STR) return 0;
 	const text = CStr(value);
 	if (text === '' && value !== undefined && how.includes('empty')) return 0;
 	const { addresses } = session();

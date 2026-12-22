@@ -9598,3 +9598,377 @@ after
 p2
 bye p2
 end
+=== null strings in every place
+--- C class
+Public T As String
+Private P As String
+Public Property Get G() As String
+G = P
+End Property
+Public Property Let G(ByVal v As String)
+P = v
+End Property
+Sub Check()
+Debug.Print "in"; StrPtr(T) = 0; StrPtr(P) = 0;
+T = "x": P = "": Debug.Print StrPtr(T) = 0; StrPtr(P) = 0
+End Sub
+--- M standard
+Type R
+S As String
+A(1 To 2) As String
+End Type
+Dim mArr(3) As String
+Dim mR As R
+Function N() As String
+N = vbNullString
+End Function
+Sub Main()
+Dim a(2) As String, d() As String, r As R, rs(1) As R, v, o As New C, s As String
+Debug.Print "arr"; StrPtr(a(0)) = 0; StrPtr(mArr(1)) = 0;
+a(0) = "": Debug.Print StrPtr(a(0)) = 0;
+a(0) = vbNullString: Debug.Print StrPtr(a(0)) = 0; Len(a(0)); a(0) = ""; "[" & a(0) & "]"
+ReDim d(1): Debug.Print "dyn"; StrPtr(d(1)) = 0; : d(1) = "q": Debug.Print StrPtr(d(1)) = 0;
+ReDim Preserve d(2): Debug.Print StrPtr(d(1)) = 0; StrPtr(d(2)) = 0
+Debug.Print "rec"; StrPtr(r.S) = 0; StrPtr(r.A(1)) = 0; StrPtr(rs(1).S) = 0; StrPtr(mR.S) = 0;
+r.S = "": rs(1).S = "": Debug.Print StrPtr(r.S) = 0; StrPtr(rs(1).S) = 0;
+r.S = vbNullString: rs(1) = r: Debug.Print StrPtr(rs(1).S) = 0
+v = vbNullString: Debug.Print "var"; StrPtr(v) = 0; : v = "": Debug.Print StrPtr(v) = 0; : v = a(1): Debug.Print StrPtr(v) = 0; : v = "abc": Debug.Print StrPtr(v) = 0
+Debug.Print "cls"; StrPtr(o.T) = 0; : o.T = "": Debug.Print StrPtr(o.T) = 0; : o.T = N: Debug.Print StrPtr(o.T) = 0; : o.Check
+o.G = vbNullString: Debug.Print StrPtr(o.G) = 0; : o.G = "": Debug.Print StrPtr(o.G) = 0
+s = a(1): Debug.Print "cp"; StrPtr(s) = 0; : s = r.S: Debug.Print StrPtr(s) = 0; : s = "": a(1) = s: Debug.Print StrPtr(a(1)) = 0; : s = vbNullString: a(1) = s: Debug.Print StrPtr(a(1)) = 0; : s = o.T: Debug.Print StrPtr(s) = 0; : v = s: Debug.Print StrPtr(v) = 0
+Dim va: va = Array("", vbNullString): Debug.Print "va"; StrPtr(va(0)) = 0; StrPtr(va(1)) = 0
+Debug.Print StrPtr("") = 0; StrPtr(vbNullString) = 0; StrPtr(N()) = 0; a(2) & "z"; r.S & "z"; v & "z"; o.T & "z"
+End Sub
+--- prints
+arrTrueTrueFalseTrue 0 True[]
+dynTrueFalseFalseTrue
+recTrueTrueTrueTrueFalseFalseTrue
+varTrueFalseTrueFalse
+clsTrueFalseTrueinTrueTrueFalseFalse
+TrueFalse
+cpTrueTrueFalseTrueFalseFalse
+vaFalseTrue
+FalseTrueTruezzxzxz
+=== null strings passed on
+--- C class
+Public T As String
+Public V As Variant
+Public A As Variant
+--- D class
+Public T As String
+Private Sub Class_Terminate()
+Debug.Print "D gone"
+End Sub
+--- M standard
+Private Type R
+S As String
+V As Variant
+End Type
+Sub Show(ByRef s As String)
+Debug.Print StrPtr(s) = 0;
+End Sub
+Sub Fill(ByRef s As String, ByVal how As Long)
+Debug.Print StrPtr(s) = 0;
+If how = 0 Then s = vbNullString Else If how = 1 Then s = "" Else s = "t"
+End Sub
+Sub ShowV(ByVal v As Variant)
+Debug.Print StrPtr(v) = 0; IsNull(v); TypeName(v); Len(v);
+End Sub
+Function Pick(ByVal n As Long) As Variant
+If n = 0 Then Pick = vbNullString Else If n = 1 Then Pick = "" Else Pick = 5
+End Function
+Sub Rec(ByRef r As R)
+Debug.Print StrPtr(r.S) = 0;
+r.S = "": Debug.Print StrPtr(r.S) = 0;
+r.S = vbNullString
+End Sub
+Sub Main()
+Dim a(1) As String, r As R, r2 As R, o As New C, l As Object, v, d As New D
+Show a(0): Show r.S: Show o.T: Debug.Print
+Fill a(0), 1: Fill a(0), 0: Fill a(0), 2: Debug.Print StrPtr(a(0)) = 0; a(0)
+Fill r.S, 1: Fill r.S, 0: Fill r.S, 2: Debug.Print StrPtr(r.S) = 0; r.S
+ShowV vbNullString: ShowV "": ShowV a(1): ShowV r.S: ShowV Pick(0): ShowV Pick(1): Debug.Print Pick(2) + 1
+Rec r: Rec r: Debug.Print StrPtr(r.S) = 0
+r2 = r: Debug.Print StrPtr(r2.S) = 0; r2.S = ""; r2.S = r.S
+With r: .S = "": Debug.Print StrPtr(.S) = 0;: .S = vbNullString: Debug.Print StrPtr(.S) = 0; .S & "x"; Len(.S): End With
+Set l = o: Debug.Print TypeName(l.T); Len(l.T); l.T = ""; l.T & "y"
+l.T = "z": Debug.Print o.T; StrPtr(o.T) = 0
+o.V = vbNullString: Debug.Print StrPtr(o.V) = 0;: o.V = "": Debug.Print StrPtr(o.V) = 0;: o.V = 3: Debug.Print o.V + 1
+r.V = vbNullString: Debug.Print StrPtr(r.V) = 0;: r.V = "": Debug.Print StrPtr(r.V) = 0
+v = vbNullString: Debug.Print v = ""; v & "q"; IsEmpty(v); TypeName(v); IIf(v = "", 1, 2)
+Select Case v
+Case "": Debug.Print "empty"
+Case Else: Debug.Print "no"
+End Select
+Dim b() As String: b = a: Debug.Print StrPtr(b(1)) = 0; StrPtr(b(0)) = 0
+Dim s
+For Each s In a: Debug.Print "[" & s & "]";: Next
+Debug.Print Join(a, ","); UBound(Split(Join(a, "-"), "-"))
+Erase a: Debug.Print StrPtr(a(0)) = 0; d.T = ""
+Debug.Print StrPtr(a(0)) = StrPtr(a(0)); StrPtr(r2.S) = StrPtr(r2.S): a(0) = "k": Debug.Print StrPtr(a(0)) = StrPtr(a(0)); StrPtr(a(0)) = StrPtr(a(1))
+End Sub
+--- prints
+TrueTrueTrue
+TrueFalseTrueFalset
+TrueFalseTrueFalset
+TrueFalseString 0 FalseFalseString 0 TrueFalseString 0 FalseFalseString 1 TrueFalseString 0 FalseFalseString 0  6 
+FalseFalseTrueFalseTrue
+TrueTrueTrue
+FalseTruex 0 
+String 0 Truey
+zFalse
+TrueFalse 4 
+TrueFalse
+TrueqFalseString 1 
+empty
+TrueFalse
+[t][]t, 1 
+TrueTrue
+TrueTrue
+TrueFalse
+D gone
+=== new objects passed late
+--- C class
+Public Tag As String
+Public Function Init(t As String) As C
+Tag = t
+Set Init = Me
+End Function
+Private Sub Class_Terminate()
+Debug.Print "bye "; Tag
+End Sub
+--- S class
+Public Kept As Object
+Public Sub V(ByVal x As Object)
+Debug.Print "V "; x.Tag
+End Sub
+Public Sub R(x As Variant)
+Debug.Print "R "; x.Tag
+End Sub
+Public Sub RO(x As Object)
+Debug.Print "RO "; x.Tag
+Set x = Nothing
+Debug.Print "RO end"
+End Sub
+Public Sub VC(ByVal x As C, Optional ByVal n As Long)
+Debug.Print "VC "; x.Tag
+Set x = Nothing
+Debug.Print "VC end"
+End Sub
+Public Function F(ByVal x As Variant) As Long
+Debug.Print "F "; x.Tag
+F = 1
+End Function
+Public Sub Keep(ByVal x As Object)
+Set Kept = x
+End Sub
+Public Property Set P(ByVal x As Object)
+Debug.Print "P "; x.Tag
+End Property
+Public Property Let L(ByVal i As Object, ByVal n As Long)
+Debug.Print "L "; i.Tag; n
+End Property
+--- M standard
+Function Make(t As String) As C
+Set Make = New C
+Make.Tag = t
+End Function
+Sub Main()
+Dim s As Object, v, o As New C, q As C
+Set s = New S: o.Tag = "o"
+s.V Make("1"): Debug.Print "-"
+s.R Make("2"): Debug.Print "-"
+s.RO Make("3"): Debug.Print "-"
+s.VC Make("4"), 2: Debug.Print "-"
+Debug.Print s.F(Make("5")); "after": Debug.Print "-"
+s.V New C: Debug.Print "-"
+s.R New C: Debug.Print "-"
+s.VC New C: Debug.Print "-"
+If s.F(New C) = 1 Then Debug.Print "in if"
+s.V (New C): Debug.Print "-"
+s.Keep Make("k"): Debug.Print "kept"
+Set s.Kept = Nothing: Debug.Print "-"
+Set s.P = Make("p"): Debug.Print "-"
+s.L(Make("l")) = 3: Debug.Print "-"
+Set v = s
+v.V Make("6"): Debug.Print "-"
+v.VC x:=Make("7"): Debug.Print "-"
+CallByName s, "V", vbMethod, Make("8"): Debug.Print "-"
+CallByName s, "VC", vbMethod, Make("c"): Debug.Print "-"
+s.V o: Set q = o: s.VC q: Debug.Print q Is Nothing: s.RO q: Debug.Print q Is Nothing
+Debug.Print s.F(Make("9")) + s.F(Make("10"))
+Set q = Nothing: Debug.Print "end"
+End Sub
+--- prints
+V 1
+bye 1
+-
+R 2
+bye 2
+-
+RO 3
+RO end
+bye 3
+-
+VC 4
+VC end
+bye 4
+-
+F 5
+ 1 after
+bye 5
+-
+V 
+bye 
+-
+R 
+bye 
+-
+VC 
+VC end
+bye 
+-
+F 
+bye 
+in if
+V 
+bye 
+-
+kept
+bye k
+-
+P p
+bye p
+-
+L l 3 
+bye l
+-
+V 6
+bye 6
+-
+VC 7
+VC end
+bye 7
+-
+V 8
+bye 8
+-
+VC c
+VC end
+bye c
+-
+V o
+VC o
+VC end
+False
+RO o
+RO end
+True
+F 9
+F 10
+ 2 
+bye 9
+bye 10
+end
+bye o
+=== arrays of several dimensions
+--- C class
+Private grid() As Long
+Public Sub Init(ByVal n As Long)
+ReDim grid(1 To n, 1 To 2)
+Fill grid
+End Sub
+Private Sub Fill(g() As Long)
+Dim i As Long, j As Long
+For i = LBound(g, 1) To UBound(g, 1)
+For j = LBound(g, 2) To UBound(g, 2)
+g(i, j) = i * 10 + j
+Next j, i
+End Sub
+Public Function Sum() As Long
+Dim v
+For Each v In grid
+Sum = Sum + v
+Next
+End Function
+Public Function All() As Long()
+All = grid
+End Function
+--- M standard
+Public Enum Level
+Low = 1
+High = 2
+End Enum
+Private Type Board
+Cells() As String
+Kind As Level
+End Type
+Private Const Limit = 3
+Sub Give(ByRef g() As Long, ByVal v As Long)
+ReDim Preserve g(1 To UBound(g, 1), 1 To 3)
+g(1, 3) = v
+End Sub
+Sub Show(b As Board)
+Debug.Print b.Cells(0, 1); b.Kind
+End Sub
+Sub Flex(a() As Long)
+Debug.Print UBound(a)
+End Sub
+Sub Main()
+Dim c As New C, a() As Long, b As Board, k As Level, one(3) As Long, q() As Long
+c.Init 2: Debug.Print c.Sum
+a = c.All: Give a, 7: Debug.Print a(1, 3); a(2, 2)
+ReDim b.Cells(1, 1): b.Cells(0, 1) = "x": Show b
+b.Kind = High: Show b: b.Kind = 7: Debug.Print b.Kind
+Select Case b.Kind
+Case Low: Debug.Print "low"
+Case High: Debug.Print "high"
+Case 7: Debug.Print "seven"
+End Select
+k = Low: If b.Kind = 8 Then Debug.Print "no" Else Debug.Print "yes"
+If Limit = 4 Then Debug.Print "no" Else Debug.Print "three"
+If vbRed = vbBlue Or Low = High Then Debug.Print "no"
+Flex one
+ReDim q(2): q(1) = 4: Debug.Print q(1): ReDim q(1, 1): q(1, 1) = 5: Debug.Print q(1, 1)
+k = -3: Debug.Print k; k = -3
+End Sub
+--- prints
+ 66 
+ 7  22 
+x 0 
+x 2 
+ 7 
+seven
+yes
+three
+ 3 
+ 4 
+ 5 
+-3 True
+=== private fields passed by reference
+--- C class
+Private n As Long
+Private t As String
+Private o As C
+Public Sub Go()
+Bump n: Bump n: Debug.Print n
+Grow t: Debug.Print t
+Swap o: Debug.Print o Is Nothing
+End Sub
+Private Sub Bump(x As Long)
+x = x + 1
+End Sub
+Private Sub Grow(x As String)
+x = x & "a"
+End Sub
+Private Sub Swap(x As C)
+Set x = New C
+End Sub
+--- M standard
+Sub Main()
+Dim c As New C: c.Go
+End Sub
+--- prints
+ 2 
+a
+False

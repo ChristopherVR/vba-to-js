@@ -10,6 +10,7 @@ import {
 	type VStr,
 	NULL,
 	NOTHING,
+	NULL_STR,
 	curToNumber,
 	counted,
 	decToNumber,
@@ -87,6 +88,9 @@ class ByteString {
 	}
 }
 
+/** The null string in a Variant, where the program can tell it from "". */
+export const nullStringValue: Variant = new ByteString(NULL_STR);
+
 /** Pass an ordinary number across a native JavaScript boundary. */
 export function nativeVariant(value: Variant): Variant {
 	return value instanceof NumericVariant ? value.valueOf() : value;
@@ -106,7 +110,8 @@ export function variantCall<T>(invoke: () => T): T {
 }
 
 export function variantResult(value: Variant): Variant {
-	return variantDepth ? value : nativeVariant(value);
+	if (variantDepth) return value;
+	return value === nullStringValue ? '' : nativeVariant(value);
 }
 
 /**
@@ -174,10 +179,11 @@ export function fromResult(v: Value): Variant {
 
 /** A number that the member `key` of a translated class gave, with its declared type. */
 export function typedResult(target: object, key: string, value: unknown): unknown {
-	if (typeof value !== 'number') return value;
+	if (typeof value !== 'number' && value !== null) return value;
 	const start = `${key.toLowerCase()}=`;
 	const types = dispatchName(target, RESULT_TYPES)?.split(',');
 	const vt = types?.find((t) => t.startsWith(start))?.slice(start.length);
+	if (value === null) return vt === '8' ? nullStringValue : value;
 	return vt ? fromVariant(letAs(Number(vt), toValue(value), session())) : value;
 }
 

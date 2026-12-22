@@ -132,6 +132,8 @@ export class LibraryCalls {
 		const args = written.some((a) => a.name !== null)
 			? this.args.forLibrary(site, entry.params, written, form, optional)
 			: this.args.written(written, form, optional);
+		if (name === 'CallByName')
+			for (let i = 3; i < args.length; i++) args[i] = this.args.kept(args[i]!, written[i]?.value);
 		if (basic) {
 			const helper =
 				variant && name === 'InStr'

@@ -112,13 +112,19 @@ export class ClassMetadata {
 	private results(): string[] {
 		const { module, facts } = this.ctx;
 		const out: string[] = [];
-		const add = (name: string, member: string, type: StaticType | undefined): void => {
+		const add = (
+			name: string,
+			member: string,
+			type: StaticType | undefined,
+			nullable: boolean,
+		): void => {
 			if (type?.kind !== 'scalar' || type.name === 'Long' || type.enumName) return;
+			if (nullable && facts.late.reads(name)) out.push(`${member.toLowerCase()}=8`);
 			if (NUMERIC_TYPES.has(type.name) && facts.late.reads(name))
 				out.push(`${member.toLowerCase()}=${type.vt}`);
 		};
 		for (const v of module.variables)
-			if (v.isPublic) add(v.name, this.ctx.valueName(v.name), v.type);
+			if (v.isPublic) add(v.name, this.ctx.valueName(v.name), v.type, facts.nullText.has(v));
 		for (const group of module.groups.values()) {
 			const { reader } = group;
 			if (!reader?.isPublic || implementedBy(module, group.name)) continue;
@@ -128,7 +134,7 @@ export class ClassMetadata {
 				(n) => this.ctx.valueName(n),
 				this.ctx.generated(),
 			);
-			add(group.name, name, reader.returnType ?? undefined);
+			add(group.name, name, reader.returnType ?? undefined, facts.nullText.has(reader.result));
 		}
 		return out;
 	}

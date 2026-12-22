@@ -5,6 +5,7 @@ import type { BoundProcedure, StaticType } from 'vba-interpreter/semantic';
 import { VARIANT_OPERATORS } from '../bridge/names';
 import { NUMERIC_TYPES } from '../bridge/types';
 import { call, lit, str, type Expr } from '../ts/ast';
+import { nullVariant } from './null-text';
 import type { ExpressionTranslator } from './expressions';
 import { currencyValue, extendedValue } from './precision';
 
@@ -57,6 +58,8 @@ export function subtypeOf(x: ExpressionTranslator, e: Expression): StaticType {
 /** Pass a value through a Variant argument, store or arithmetic expression. */
 export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 	if (e.kind === 'Paren') return variantExpr(x, e.expression);
+	const text = nullVariant(x, e);
+	if (text) return text;
 	const extended = extendedValue(x, e);
 	if (extended) {
 		const type = x.typeOf(e);

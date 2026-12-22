@@ -52,6 +52,8 @@ export class Natures {
 		switch (e.kind) {
 			case 'cond':
 				return this.plain(e.then) && this.plain(e.else);
+			case 'as':
+				return this.plain(e.operand);
 			case 'postfix':
 				return e.op !== '!' || this.plain(e.operand);
 			case 'id':

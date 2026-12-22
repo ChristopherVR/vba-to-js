@@ -46,6 +46,7 @@ const TRANSPARENT = new Set([
 	'copyArray',
 	'copyRecord',
 	'textRef',
+	'nullTextRef',
 	'asByteArray',
 	'lateRef',
 	'basicValue',
@@ -311,6 +312,10 @@ export class CallWriter {
 				return atom(this.lateMember(e));
 			case 'vbIndex':
 			case 'refIndex':
+			case 'nullText':
+			case 'nullVariant':
+				// An element has its indices, as in `refItem`.
+				return args.length === 1 ? arg(0) : this.indexed(args);
 			case 'refItem':
 			case 'refMidItem':
 				return this.indexed(args);

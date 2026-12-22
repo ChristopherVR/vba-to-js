@@ -363,7 +363,10 @@ keeps its address.
 `StrPtr(answer) = 0` tells a cancelled `InputBox` from an empty answer. A String variable whose
 `StrPtr` is taken, and those it gets its text from, are `NullableString` (`string | null`): null is
 `vbNullString`, an unassigned variable or a cancelled `InputBoxText(...)`, and every other read is
-`answer ?? ''`. This covers procedures and properties of the project, those of classes included. A
+`answer ?? ''`. This covers procedures and properties of the project, those of classes included,
+record fields and the public fields of a class. An array of Strings and a Variant hold the null
+string without a type of their own: `nullText(items, 1)` asks for it and `nullVariant(text)` keeps
+it in a Variant. A
 text that reaches such a variable from anywhere else that may have held the null string (see
 [Addresses](#what-does-not-translate-and-why)) is reported. All other strings stay plain.
 
@@ -520,11 +523,11 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **`LSet` between records that hold references** (see above).
 - **Addresses.** Nothing can read or write through the numbers `VarPtr`, `StrPtr`, `ObjPtr` and
   `AddressOf` give. `VarPtr` of a value that is no variable, element or field is reported. The null
-  string is kept apart from `""` only in String variables, parameters, private fields of a class and
-  the results of functions and properties that no late-bound call, interface or default member
-  reaches. `StrPtr` of an array element, a record field, a Variant or a public field is reported
-  and gives 0 for any empty string; a String variable that gets its text from one is reported too,
-  and is never the null string because of it.
+  string is kept apart from `""` in variables, parameters, array elements, fields and the results of
+  functions and properties that no late-bound call, interface or default member reaches. `StrPtr`
+  of anything else that can hold text (an item of a Collection or a Dictionary, `IIf(...)`) is
+  reported and gives 0 for any empty string; a String variable that gets its text from one is
+  reported too, and is never the null string because of it.
 - **A form's layout** and the other host options of a compiled program (`lazyUserForms`, document
   events): use the compiled back end. Synchronous code raises error 445 for a form object that
   `createUserForm` gives as a Promise: translate with `async: true`.

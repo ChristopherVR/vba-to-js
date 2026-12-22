@@ -145,16 +145,18 @@ export function lib<F>(
 	return helper as F;
 }
 
+type TextFunction = 'InStr' | 'InStrB' | 'InStrRev' | 'Replace' | 'Split' | 'StrComp' | 'Filter';
+
 /**
  * The string-comparing library functions (`InStr`, `Replace`, `StrComp`, `Filter`, ...) as an
  * `Option Compare Text` module calls them: an omitted Compare argument means text comparison.
  */
-export const Text: Readonly<Record<string, (...args: unknown[]) => any>> = Object.fromEntries(
+export const Text = Object.fromEntries(
 	LIBRARY_FUNCTIONS.filter((e) => e.convention === 'compare' && e.runtime !== null).map((e) => [
 		e.name,
 		lib<(...args: unknown[]) => unknown>(e.name, 1),
 	]),
-);
+) as Readonly<Record<TextFunction, (...args: unknown[]) => any>>;
 
 /** These procedures can return several numeric subtypes, depending on the arguments. */
 export const VariantMath = {

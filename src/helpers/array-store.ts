@@ -3,6 +3,7 @@
 // coercion stay the runtime's. Elements cross the boundary through a codec (native value <->
 // runtime Value) that `values.ts` supplies, which keeps this module free of a cycle.
 import {
+	NULL_STR,
 	VT,
 	VbaArray,
 	VbaRuntimeError,
@@ -72,7 +73,7 @@ function view(store: VbaArray, codec: ElementCodec, fixed: readonly number[]): u
 		set(_t, key, value) {
 			const i = indexOf(key);
 			if (i === undefined || !complete()) throw new VbaRuntimeError(9);
-			const v = codec.toValue(value);
+			const v = value === null && store.elemVt === VT.String ? NULL_STR : codec.toValue(value);
 			// An object stored in a Variant array keeps the reference (translated code does not tell
 			// Let from Set here; the runtime's Let would read the object's default member).
 			if (v.vt === VT.Object && !store.counting && store.constructor === VbaArray) escape(v);

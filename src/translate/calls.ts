@@ -9,7 +9,7 @@ import type {
 	NewExpression,
 } from 'vba-interpreter/lang';
 import type { Binding, BoundProcedure, PropertyGroup } from 'vba-interpreter/semantic';
-import { call, id, member, str, type Expr } from '../ts/ast';
+import { call, castTo, id, member, present, str, type Expr } from '../ts/ast';
 import { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
 import { LibraryCalls } from './library-calls';
@@ -238,7 +238,12 @@ export class CallTranslator {
 			case 'library':
 				return this.libraries.call(inv, e.args, e);
 			case 'index':
-				return this.index(this.x.expr(e.target), e.args);
+				return this.index(
+					this.ctx.facts.ranks.exceeds(e.target, e.args.length)
+						? castTo(this.x.expr(e.target), 'any')
+						: this.x.expr(e.target),
+					e.args,
+				);
 			case 'declare':
 				return call(id(this.ctx.valueName(inv.symbol.name)), this.args.written(e.args));
 			case 'member': {
@@ -262,8 +267,11 @@ export class CallTranslator {
 		let out = target;
 		for (const a of args) {
 			// A partial subscript yields the next dimension of the checked array.
-			if (out.kind === 'index') out = { kind: 'postfix', op: '!', operand: out };
-			out = { kind: 'index', object: out, index: a.value ? this.x.long(a.value) : id('undefined') };
+			out = {
+				kind: 'index',
+				object: present(out),
+				index: a.value ? this.x.long(a.value) : id('undefined'),
+			};
 		}
 		return out;
 	}
@@ -319,7 +327,7 @@ export class CallTranslator {
 			const receiver = statement ? object : this.required(object);
 			return this.invoke(group, access, receiver, this.args.forInterface(group.reader, args));
 		}
-		const actual = this.args.late(args);
+		const actual = this.args.late(args, name);
 		return this.args.withRefs(
 			actual,
 			call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [object, str(canonical), ...actual]),

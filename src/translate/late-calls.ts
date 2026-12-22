@@ -7,6 +7,7 @@ import type {
 	ParamSymbol,
 	PropertyGroup,
 } from 'vba-interpreter/semantic';
+import { holdsObject } from './lifetime';
 
 type Access = 'let' | 'set';
 
@@ -75,6 +76,13 @@ export class LateCalls {
 	 */
 	converts(name: string): boolean {
 		return this.typed.has(name.toLowerCase());
+	}
+
+	/** Whether a method of this name has a ByVal parameter that can hold an object. */
+	keepsObjects(name: string): boolean {
+		return !!this.methods
+			.get(name.toLowerCase())
+			?.some((m) => m.params.some((p) => p.passing === 'ByVal' && holdsObject(p.type)));
 	}
 
 	/** Whether a class of the project has a member of this name. */

@@ -26,7 +26,7 @@ export function addressCall(
 	const { bag, facts } = x.ctx;
 	const source = x.sourceText(node).trim();
 	if (name === 'VarPtr') {
-		const place = x.calls.args.reference(e, facts.nullText.reads(e));
+		const place = x.calls.args.reference(e, undefined, facts.nullText.reads(e));
 		if (isTemporary(x, e, place))
 			bag.warning(
 				'semantics',
@@ -39,13 +39,13 @@ export function addressCall(
 	const how: Expr[] = [];
 	if (!facts.addresses.zeroTests.has(node as Expression)) {
 		const nullable = facts.nullText.reads(e);
-		const place = x.calls.args.reference(e, nullable);
+		const place = x.calls.args.reference(e, undefined, nullable);
 		if (!isTemporary(x, e, place) && e.kind !== 'Paren') how.push(place);
 	}
 	if (!text && mayHoldNull(x, e)) {
 		bag.warning(
 			'semantics',
-			`${source}: only String variables, parameters and the results of functions and properties keep the null string apart from ""; an empty string here counts as null`,
+			`${source}: only variables, parameters, array elements, fields and the results of functions and properties keep the null string apart from ""; an empty string here counts as null`,
 			node.span,
 		);
 		how.push(EMPTY_IS_NULL);

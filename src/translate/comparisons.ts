@@ -1,8 +1,10 @@
 // VBA's comparison operators as TypeScript: the native operator for two typed numbers, two typed
 // strings or two Booleans, else a helper of the runtime, told what the operands were declared as
 // (a JavaScript number does not say whether it was a Single, a literal or the value of a Variant).
+import type { Expression } from 'vba-interpreter/lang';
 import { VARIANT_OPERATORS } from '../bridge/names';
-import { binary, call, lit, str, type Expr } from '../ts/ast';
+import { binary, call, castTo, lit, str, type Expr } from '../ts/ast';
+import { enumLiteral } from './enums';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { subtypeOf, textOperand, wideNumber } from './numeric-variant';
 import { isNumber } from './types';
@@ -38,7 +40,7 @@ export class ComparisonTranslator {
 			return binary(native, call(asSingle, [l.expr]), call(asSingle, [r.expr]));
 		}
 		if ((numbers && !wideNumber(l.type) && !wideNumber(r.type)) || strings || booleans)
-			return binary(native, l.expr, r.expr);
+			return binary(native, this.widened(op, l, r), this.asEnum(r, l));
 		const args = [this.operand(l, r), this.operand(r, l)];
 		if (this.x.ctx.compareText && !numbers) args.push(this.x.helper('vbTextCompare'));
 		// The shared binder knows how a number and text compare from what is declared.
@@ -54,6 +56,28 @@ export class ComparisonTranslator {
 	condition(op: string, l: TExpr, r: TExpr): Expr {
 		const result = this.compare(op, l, r);
 		return result.kind === 'binary' ? result : call(this.x.helper('isTrue'), [result]);
+	}
+
+	/** `5 as number === 6`: TypeScript refuses to compare two constants that cannot be equal. */
+	private widened(op: string, l: TExpr, r: TExpr): Expr {
+		if ((op !== '=' && op !== '<>') || !this.isConstant(l.source) || !this.isConstant(r.source))
+			return this.asEnum(l, r);
+		return castTo(l.expr, isNumber(l.cat) ? 'number' : l.cat);
+	}
+
+	/** A number compared with a variable of an Enum type. */
+	private asEnum(value: TExpr, other: TExpr): Expr {
+		const { bound, types } = this.x.ctx;
+		return enumLiteral(bound, types, value.expr, other.type);
+	}
+
+	private isConstant(e: Expression): boolean {
+		if (e.kind === 'Paren') return this.isConstant(e.expression);
+		if (e.kind === 'Unary') return this.isConstant(e.operand);
+		if (e.kind.endsWith('Literal')) return true;
+		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return false;
+		const kind = this.x.ctx.bound.binding(e)?.kind;
+		return kind === 'const' || kind === 'libraryConstant' || kind === 'enumMember';
 	}
 
 	/** An operand with its numeric subtype, where the comparison would be another one without it. */

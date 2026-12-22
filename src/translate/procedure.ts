@@ -144,7 +144,14 @@ export class ProcedureTranslator {
 			params,
 			returnType:
 				returns && resultType
-					? slotType(this.x, bp.result, this.ctx.types.declaration(resultType, decl))
+					? slotType(
+							this.x,
+							bp.result,
+							this.ctx.types.declaration(
+								bp.result ? this.ctx.facts.ranks.typed(bp.result) : resultType,
+								decl,
+							),
+						)
 					: undefined,
 			body: aliases.length ? [...aliases, ...out] : out,
 			statics: bp.statics.map((s) => ({ symbol: s, name: this.x.staticName(s) })),
@@ -173,7 +180,11 @@ export class ProcedureTranslator {
 		const name = this.proc.localName(p);
 		if (p.paramArray) return { name, type: `${this.ctx.imports.type('Variant')}[]`, rest: true };
 		const nullable = this.ctx.facts.nullText.has(p);
-		const base = slotType(this.x, p, this.ctx.types.declaration(p.type, p.declaration));
+		const base = slotType(
+			this.x,
+			p,
+			this.ctx.types.declaration(this.ctx.facts.ranks.typed(p), p.declaration),
+		);
 		if (this.ctx.facts.refParams.has(p)) {
 			const type = `${this.ctx.imports.type('Ref')}<${base}>`;
 			if (!p.optional) return { name, type };

@@ -30,7 +30,8 @@ import { AddressFacts } from './address-facts';
 import { implementedBy } from './members';
 import { countingProcedures, terminates } from './lifetime';
 import { LateCalls } from './late-calls';
-import { NullText } from './null-text';
+import { ArrayRanks } from './array-ranks';
+import { NullText } from './null-facts';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
 
@@ -79,6 +80,8 @@ export class ProgramFacts {
 	recordPlaces = false;
 	/** The String places that tell the null string from "". */
 	readonly nullText: NullText;
+	/** How many dimensions the arrays have. */
+	readonly ranks: ArrayRanks;
 
 	/** ByRef parameters passed on to a ByRef parameter of another call: [outer, inner]. */
 	private readonly forwards: [ParamSymbol, ParamSymbol][] = [];
@@ -116,6 +119,7 @@ export class ProgramFacts {
 		}
 		this.events();
 		for (const proc of bound.procedures()) this.scan(proc, false);
+		this.ranks = new ArrayRanks(bound);
 		this.nullText = new NullText(bound, this.addresses.texts, this.basicLocals, this.late);
 	}
 
