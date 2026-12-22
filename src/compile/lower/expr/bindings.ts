@@ -58,9 +58,10 @@ export class NameLowerer {
 		const block = this.L.ctx.bound.withBlock(e);
 		const temp = block ? this.L.ctx.withTemps.get(block.id) : undefined;
 		if (!temp) throw new LowerError('A .member outside a With block', e.span);
+		if (!this.L.ctx.flat) return temp;
 		// A jump or a failed With enters the block without a subject: error 91.
-		const jumpsIn = this.L.ctx.flat && block?.subjectType.kind !== 'udt';
-		return jumpsIn ? bin('||', temp, rt('NOTHING')) : temp;
+		const record = block?.subjectType.kind === 'udt';
+		return bin('||', temp, record ? rtCall('raise', lit(91)) : rt('NOTHING'));
 	}
 
 	binding(e: Expression): Binding {

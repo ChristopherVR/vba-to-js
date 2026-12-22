@@ -163,6 +163,25 @@ Debug.Print p.X; p.Y, "z"`)}`;
 		expect(await printed(src)).toEqual([' 3  6         z']);
 	});
 
+	it('raises 91 for a member of a record block whose subject failed', async () => {
+		const out = await printed(`Type R
+  N As Long
+End Type
+Function Rec() As R
+  Err.Raise 6
+End Function
+Sub Main()
+  On Error Resume Next
+  With Rec()
+    Err.Clear
+    Debug.Print .N
+    Debug.Print Err.Number: Err.Clear
+    .N = 5: Debug.Print Err.Number
+  End With
+End Sub`);
+		expect(out).toEqual([' 91 ', ' 91 ']);
+	});
+
 	it('resizes arrays with ReDim Preserve and Erase', async () => {
 		const src = main(`Dim a() As String, i As Long
 ReDim a(1 To 2)
