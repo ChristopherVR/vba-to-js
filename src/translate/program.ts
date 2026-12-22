@@ -161,7 +161,7 @@ function writeModules(
 		...(resolved.constants ? { constants: resolved.constants } : {}),
 	});
 	const { bound } = project;
-	const facts = new ProgramFacts(bound);
+	const facts = new ProgramFacts(bound, resolved.async);
 	const programNames = new ProgramNames(bound, (n) => valueName(n, resolved.naming), methods);
 	const waits = resolved.async ? new WaitTags(bound, new ObjectFlow(bound, facts)) : undefined;
 	const modules = project.modules.map((module): WrittenModule => {

@@ -6,7 +6,12 @@
 //   imported binding cannot be assigned);
 // - which event parameters a handler writes (`Cancel = True`): every handler of the event then
 //   takes a `Ref`, and RaiseEvent passes one.
-import type { Expression, MemberAccess, Statement } from 'vba-interpreter/lang';
+import type {
+	AssignmentStatement,
+	Expression,
+	MemberAccess,
+	Statement,
+} from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import {
 	DoubleConstants,
@@ -66,7 +71,11 @@ export class ProgramFacts {
 	private readonly forwards: [ParamSymbol, ParamSymbol][] = [];
 	private readonly interfaces = new Set<BoundModule>();
 
-	constructor(private readonly bound: BoundProgram) {
+	constructor(
+		private readonly bound: BoundProgram,
+		/** Property Let and Set take their ByRef indices as `Ref` cells (asynchronous code only). */
+		private readonly storesByRef = false,
+	) {
 		this.late = new LateCalls(bound);
 		this.terminators = bound.modules.some((m) => m.perInstance && m.groups.has('class_terminate'));
 		for (const module of bound.modules)
@@ -233,6 +242,7 @@ export class ProgramFacts {
 				);
 			if (s.kind === 'Assignment') {
 				if (first) this.late.assignment(s.target, s.assignment === 'Set' ? 'set' : 'let');
+				if (this.storesByRef) this.storeSite(s, first, proc.module);
 				if (first) this.indexedVariantAssignment(s.target);
 				else this.assignment(proc, s.target);
 			}
@@ -279,6 +289,18 @@ export class ProgramFacts {
 			const place = e && this.late.argumentPlace(e);
 			if (place) this.byRef(place, last, first, module);
 		}
+	}
+
+	/** The same for the indices of `obj.Item(i) = value`, which the setter receives. */
+	private storeSite(s: AssignmentStatement, first: boolean, module: BoundModule): void {
+		const inv = this.bound.invocation(s.target);
+		if (inv?.kind !== 'call' || s.target.kind !== 'CallOrIndex') return;
+		const setter = inv.group.forAccess(s.assignment === 'Set' ? 'set' : 'let');
+		inv.site.params.forEach((arg, i) => {
+			const param = setter?.params[i];
+			if (arg?.passing === 'ref' && arg.expression && param)
+				this.byRef(arg.expression, param, first, module);
+		});
 	}
 
 	private byRef(

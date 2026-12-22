@@ -12,6 +12,7 @@ import {
 	NEW_OBJECT,
 	OWN_CELL,
 	plainName,
+	READ_ITEMS,
 	READ_VALUE,
 	READ_VALUES,
 	READ_VALUES_AT,
@@ -23,7 +24,9 @@ import { identifiersIn } from './names-alloc';
 type Any = Record<string, unknown>;
 
 /** Helpers whose result is their argument, once awaited. */
-const TRANSPARENT: ReadonlySet<string> = new Set([READ_VALUE, INSPECT_VALUE, READY, OWN_CELL]);
+const TRANSPARENT: ReadonlySet<string> = new Set([
+	...[READ_VALUE, READ_ITEMS, INSPECT_VALUE, READY, OWN_CELL],
+]);
 
 /** Rewrites a translated module in place. */
 export function withoutWaiting(program: B.Program | null, helpersModule: string): void {

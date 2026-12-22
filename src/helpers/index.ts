@@ -160,4 +160,4 @@ export {
 	vbSetMemberAsync,
 	vbStoreIndexAsync,
 } from './async-members';
-export { inspectValue, readValue, readValues, readValuesAt } from './async-values';
+export { inspectValue, readItems, readValue, readValues, readValuesAt } from './async-values';

@@ -9,7 +9,7 @@ export interface Program {
 	readonly prints: string;
 }
 
-function programs(text: string): Program[] {
+export function parsePrograms(text: string): Program[] {
 	return text
 		.split(/^=== /m)
 		.slice(1)
@@ -27,7 +27,7 @@ function programs(text: string): Program[] {
 		});
 }
 
-export const PROGRAMS = programs(
+export const PROGRAMS = parsePrograms(
 	readFileSync(new URL('../__parity__/programs.txt', import.meta.url), 'utf8').replace(/\r/g, ''),
 );
 

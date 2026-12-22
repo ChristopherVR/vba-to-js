@@ -2,6 +2,7 @@
 // (`switch` compares with `===`, which is VBA's `=` for those), else an `if`/`else if` chain on
 // the subject, kept in a const for a Case range or an expression (VBA evaluates it once).
 import type { CaseTest, Expression, SelectCaseStatement } from 'vba-interpreter/lang';
+import { READ_VALUE } from '../bridge/async';
 import { binary, call, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
@@ -18,8 +19,21 @@ export class Selection {
 		return this.body.x;
 	}
 
+	/**
+	 * The subject, and whether it is the value of an object: an asynchronous translation reads that
+	 * once, before the tests, as each of them would wait for it again.
+	 */
+	subject(s: SelectCaseStatement): { readonly value: TExpr; readonly read: boolean } {
+		const value = this.x.value(s.subject);
+		if (!this.x.ctx.waits?.mayBeObject(s.subject)) return { value, read: false };
+		return {
+			value: { ...value, expr: call(this.x.helper(READ_VALUE), [value.expr]) },
+			read: true,
+		};
+	}
+
 	translate(s: SelectCaseStatement): Stmt[] {
-		const subject = this.x.value(s.subject);
+		const { value: subject, read } = this.subject(s);
 		if (this.switchable(s, subject)) return this.asSwitch(s, subject);
 		const pre: Stmt[] = [];
 		let value = subject;
@@ -28,7 +42,7 @@ export class Selection {
 		const hasDynamicTest = s.cases.some((clause) =>
 			clause.tests.some((test) => test.kind === 'CaseRange' || !this.isConstant(test.value)),
 		);
-		if (hasDynamicTest || !isPlain(s.subject)) {
+		if (hasDynamicTest || read || !isPlain(s.subject)) {
 			const name = this.body.proc.fresh('selected');
 			pre.push({ kind: 'var', keyword: 'const', name, init: subject.expr, at: at(s.subject.span) });
 			value = { ...subject, expr: id(name) };

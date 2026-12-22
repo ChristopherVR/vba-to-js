@@ -51,6 +51,10 @@ export const READ_VALUE = 'readValue';
 export const READ_VALUES = 'readValues';
 export const READ_VALUES_AT = 'readValuesAt';
 export const INSPECT_VALUE = 'inspectValue';
+/** `Join(await readItems(list))`: the array with the values of the objects in it. */
+export const READ_ITEMS = 'readItems';
+/** Functions that read the elements of their first argument, an array. */
+export const READS_ITEMS: ReadonlySet<string> = new Set(['Join', 'Filter']);
 /** `await vbNew(Score)`: an object whose Class_Initialize waits. */
 export const NEW_OBJECT = 'vbNew';
 /** An element declared As New: `vbNewLater(Score)` makes it, `await ready(a[1])` initializes it. */

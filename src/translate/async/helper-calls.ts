@@ -7,16 +7,19 @@ import {
 	INSPECTS,
 	KEEPS_OBJECTS,
 	NEW_LATER,
+	READ_ITEMS,
 	READ_VALUE,
 	READ_VALUES,
 	READ_VALUES_AT,
+	READS_ITEMS,
 	readsArgument,
 	WAITING_ACCESS,
 	WAITING_CALLBACK,
 	WAITING_LIBRARY,
 	WAITING_LIFETIME,
 } from '../../bridge/async';
-import { call, lit, type Expr, type Stmt } from '../../ts/ast';
+import { LET_VARIANT } from '../../bridge/names';
+import { call, lit, str, type Expr, type Stmt } from '../../ts/ast';
 import { helperCallee, type HelperCallee } from './nature';
 import type { AwaitPass } from './pass';
 
@@ -56,6 +59,15 @@ export class HelperCalls {
 			return this.pass.waitIf(waits, waits ? this.named(e, asyncName(name)) : this.plain(e));
 		}
 		switch (name) {
+			// Written by the translator itself, for the subject of a Select Case.
+			case READ_VALUE: {
+				this.pass.plan.reaches(this.pass.unit, '');
+				const [value] = this.pass.exprs(e.args);
+				return this.pass.wait({
+					...e,
+					args: value?.kind === 'await' ? [value.operand] : value ? [value] : [],
+				});
+			}
 			case 'autoNew': {
 				const { expr, waits } = this.pass.arrow(first as Extract<Expr, { kind: 'arrow' }>);
 				return { ...(waits ? this.named(e, asyncName(name)) : e), args: [expr] };
@@ -104,7 +116,10 @@ export class HelperCalls {
 		const { natures, plan, unit } = this.pass;
 		const target = e.args[0];
 		const coerces = name === 'asVariant' || name === 'basicValue';
-		if (target && (coerces ? natures.plain(target) : natures.steady(target)))
+		const quick = target && (coerces ? natures.plain(target) : natures.steady(target));
+		const unread = name === 'vbStoreIndex' && this.letsObject(e);
+		if (unread) e = { ...e, args: e.args.map((a, i) => (i === 2 ? str('object') : a)) };
+		if (quick && !unread && !(name === 'vbStoreIndex' && this.pass.tags.mayHoldObjects(target)))
 			return name === 'vbIndex' ? this.reading(e, name, (i) => i > 0) : this.plain(e);
 		const member = e.args[1];
 		plan.reaches(
@@ -118,6 +133,20 @@ export class HelperCalls {
 		if (coerces && value?.kind === 'await' && rest.every(isLiteral))
 			return this.pass.wait({ ...out, args: [value.operand, ...rest] });
 		return this.pass.wait(out);
+	}
+
+	private helperName(e: Expr): string | undefined {
+		return e.kind === 'call' ? helperCallee(e.callee, this.imports)?.name : undefined;
+	}
+
+	/** `list(i) = value` whose value can be an object that no default member was read of yet. */
+	private letsObject({ args }: Call): boolean {
+		const access = args[2];
+		let value = args.at(-1);
+		if (access?.kind !== 'str' || access.value !== 'let' || !value) return false;
+		if (value.kind === 'call' && this.helperName(value) === 'copyArray')
+			value = value.args[0] ?? value;
+		return !this.pass.natures.plain(value) && this.helperName(value) !== LET_VARIANT;
 	}
 
 	/** A helper given functions waits when one of them does. */
@@ -246,6 +275,10 @@ export class HelperCalls {
 		e = { ...e, args: e.args.map((a, i) => (reads(i) ? this.unread(a) : a)) };
 		const args = this.pass.exprs(e.args);
 		const [only] = e.args;
+		if (READS_ITEMS.has(name) && only && this.pass.tags.mayHoldObjects(only)) {
+			plan.reaches(unit, '');
+			args[0] = this.pass.wait(call(this.pass.helper(READ_ITEMS), [args[0] as Expr]));
+		}
 		if (e.args.length === 1 && only?.kind === 'spread') return this.spread(e, only, args, reads);
 		const at = e.args.flatMap((a, i) => (reads(i) && !natures.plain(a) ? [i] : []));
 		const first = at[0];

@@ -17,6 +17,8 @@ type Nature = 'plain' | 'steady' | 'object';
 
 export class WaitTags {
 	private readonly natures = new WeakMap<Expr, Nature>();
+	/** The VBA expression each written one stands for. */
+	private readonly written = new WeakMap<Expr, Expression>();
 	private readonly sources = new WeakMap<Expr, Expr>();
 	private readonly classes = new WeakMap<Expr, BoundModule>();
 	/** Member reads, calls and stores on an object known only at run time. */
@@ -45,6 +47,7 @@ export class WaitTags {
 
 	/** Notes the value of a translated VBA expression. */
 	value(out: Expr, e: Expression, known: StaticType): void {
+		this.written.set(out, e);
 		const type = known.kind === 'variant' ? this.flow.typeOf(e) : known;
 		if (type.kind === 'object') {
 			this.natures.set(out, type.className?.toLowerCase() === 'collection' ? 'steady' : 'object');
@@ -56,6 +59,18 @@ export class WaitTags {
 					this.creates.set(out, module);
 			}
 		} else this.natures.set(out, this.flow.mayBeObject(e) ? 'object' : 'plain');
+	}
+
+	/** Whether a Variant expression can give an object. */
+	mayBeObject(e: Expression): boolean {
+		return this.flow.mayBeObject(e);
+	}
+
+	/** Whether an argument is, or is made from, an array that can have objects in it. */
+	mayHoldObjects(out: Expr): boolean {
+		const e = this.written.get(out);
+		if (e) return this.flow.mayHoldObjects(e);
+		return out.kind === 'call' && out.args.some((a) => this.mayHoldObjects(a));
 	}
 
 	/** `copy` holds what `source` gave (a const the value was kept in). */

@@ -1,6 +1,7 @@
 // Assignments (`x = v`, `Set x = v`, `obj.Prop = v`, `a(i) = v`), ReDim and Erase, and the
 // statements that rewrite a string in place (`Mid(s, i) = x`, `LSet`, `RSet`).
 import type {
+	Argument,
 	AssignmentStatement,
 	EraseStatement,
 	Expression,
@@ -11,6 +12,8 @@ import type {
 import {
 	basicAssignment,
 	VARIANT,
+	type BoundProcedure,
+	type CallSite,
 	type ObjectType,
 	type StaticType,
 } from 'vba-interpreter/semantic';
@@ -213,6 +216,17 @@ export class AssignTranslator {
 		return out;
 	}
 
+	/** The indices of a property store, with omitted ones filled in: the value comes after them. */
+	private indices(setter: BoundProcedure, args: readonly Argument[], site?: CallSite): Expr[] {
+		const byRef = (value: Expression) =>
+			site?.params.some((p) => p?.passing === 'ref' && p.expression === value) === true;
+		const out = this.x.calls.args.forInterface(setter, args, byRef);
+		const omitted = out.some((a) => a.kind === 'spread')
+			? 0
+			: setter.params.length - 1 - out.length;
+		return [...out, ...Array.from({ length: Math.max(0, omitted) }, () => id('undefined'))];
+	}
+
 	/** `obj!key = v`: the default member with the key as a String. */
 	private dictionary(
 		s: AssignmentStatement,
@@ -248,8 +262,12 @@ export class AssignTranslator {
 				cb?.kind === 'procedure' ? cb.receiver : 'none',
 				object,
 			);
-			const args = target.args.map((a) => (a.value ? this.x.expr(a.value) : id('undefined')));
 			const setter = inv.group.forAccess(access);
+			// Synchronous code hands the indices over as they are written.
+			const args =
+				setter && this.ctx.waits
+					? this.indices(setter, target.args, inv.site)
+					: target.args.map((a) => (a.value ? this.x.expr(a.value) : id('undefined')));
 			const type = setter?.params.at(-1)?.type ?? VARIANT;
 			const value = access === 'set' ? this.x.expr(s.value) : coerceLet(this.x, s.value, type);
 			if (setter && args.length && receiver) {
@@ -291,7 +309,9 @@ export class AssignTranslator {
 				const group = member && this.ctx.facts.interfaceGroup(member);
 				const setter = group?.forAccess(access);
 				if (group && setter) {
-					const args = this.x.calls.args.forInterface(setter, target.args);
+					const args = this.ctx.waits
+						? this.indices(setter, target.args)
+						: this.x.calls.args.forInterface(setter, target.args);
 					const type = setter.params.at(-1)?.type ?? VARIANT;
 					const value = access === 'set' ? this.x.expr(s.value) : coerceLet(this.x, s.value, type);
 					const object = call(this.x.helper('vbRequireObject'), [receiver]);

@@ -1,8 +1,10 @@
 // Reading an object's default member where it may answer with a Promise. Asynchronous translated
 // code reads the default members of a helper's arguments first, in order, once all of them are
 // evaluated (`vbAdd(...(await readValues(a, b)))`), so the helper itself meets no object.
-import { VbaRuntimeError, noMember } from 'vba-interpreter/runtime';
+import { VbaRuntimeError, VT, noMember } from 'vba-interpreter/runtime';
 import { DEFAULT_GET } from '../bridge/names';
+import { arrayStore } from './array-store';
+import { copyArray } from './arrays';
 import { DEFAULT_MEMBER_NAMES, dispatchName, find, read } from './lookup';
 import { isPart } from './objects';
 import { runtimeObject } from './runtime-object';
@@ -56,6 +58,18 @@ export async function readValuesAt<T extends unknown[]>(
 	const out: unknown[] = [];
 	for (const [i, x] of args.entries()) out.push(positions.includes(i) ? await readValue(x) : x);
 	return out as { [K in keyof T]: Variant };
+}
+
+/** The array with the objects in it replaced by their values, for `Join` and `Filter`. */
+export async function readItems(x: Variant): Promise<Variant> {
+	const source = await x;
+	const held = arrayStore(source);
+	if (!held?.data.some((v) => v.vt === VT.Object) || held.elemVt !== VT.Variant) return source;
+	const values = copyArray(source);
+	const { data } = arrayStore(values) as typeof held;
+	for (const [i, v] of data.entries())
+		if (v.vt === VT.Object) data[i] = toValue(await readValue(fromVariant(v)));
+	return values;
 }
 
 /** Errors that mean an object has no default member to read. */

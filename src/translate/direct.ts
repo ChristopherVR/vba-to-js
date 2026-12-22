@@ -5,8 +5,8 @@
 // that `return result` gives back.
 import type { Expression, Statement } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
-import type { BoundProcedure, BoundProgram } from 'vba-interpreter/semantic';
-import { call, type Stmt } from '../ts/ast';
+import type { BoundProcedure, BoundProgram, StaticType } from 'vba-interpreter/semantic';
+import { call, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { basicStore, coerceLet, storeReference } from './coerce';
 import { at } from './context';
@@ -86,7 +86,7 @@ export class DirectReturns {
 			? body.x.expr(s.value)
 			: s.assignment === 'Set'
 				? storeReference(body.x, s.value, result.type, body.x.coerced(s.value, result.type))
-				: (basicStore(body.x, s, result.type) ?? coerceLet(body.x, s.value, result.type));
+				: (basicStore(body.x, s, result.type) ?? letResult(body, s.value, result.type));
 		const native =
 			s.assignment !== 'Set' &&
 			exportedVariant(body.proc.procedure) &&
@@ -108,6 +108,21 @@ export class DirectReturns {
 		}
 		return 1;
 	}
+}
+
+/**
+ * The value of `F = value`. A Variant result reads the default member of an object, as the
+ * assignment to a result variable does; only asynchronous translations do it here so far.
+ */
+function letResult(body: BodyTranslator, value: Expression, type: StaticType): Expr {
+	const { x, ctx } = body;
+	const reads =
+		type.kind === 'variant' &&
+		x.typeOf(value).kind === 'variant' &&
+		ctx.waits?.mayBeObject(value) === true;
+	return reads
+		? call(x.helper('copyArray'), [call(x.helper('asVariant'), [x.coerced(value, type)])])
+		: coerceLet(x, value, type);
 }
 
 /** Whether the body reads the result variable anywhere but as the target of an assignment. */

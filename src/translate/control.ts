@@ -180,7 +180,10 @@ export class ControlTranslator {
 		const type = this.x.typeOf(e);
 		return (
 			type.kind === 'object' ||
-			(type.kind === 'variant' && (e.kind === 'MemberAccess' || this.x.calls.fromHost(e)))
+			(type.kind === 'variant' &&
+				(e.kind === 'MemberAccess' ||
+					this.x.calls.fromHost(e) ||
+					this.body.ctx.waits?.mayBeObject(e) === true))
 		);
 	}
 

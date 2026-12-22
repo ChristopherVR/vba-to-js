@@ -374,7 +374,8 @@ ordinary function. Each `await` stands where VBA evaluates the value, so the ord
 `On Error` and `Err` work as in synchronous code; a rejected Promise is the error a throw would be.
 
 - `XAsync` is the awaited form of the helper `X` (`MsgBoxAsync`, `VbaFilesAsync`, `vbCallAsync`).
-  `readValue(x)` reads the default member of an object, and `readValues(a, b)` those of several.
+  `readValue(x)` reads the default member of an object, `readValues(a, b)` those of several, and
+  `readItems(list)` those of the objects in an array (for `Join` and `Filter`).
 - A property whose procedure waits is written as methods (`get_Text()`, `let_Text(value)`), as an
   accessor cannot be `async`. A class whose `Class_Initialize` waits has it as a method, and
   `vbNew(Score)` creates the object and awaits it.
@@ -382,11 +383,12 @@ ordinary function. Each `await` stands where VBA evaluates the value, so the ord
   awaited defines the method `let_Value(x)` (`set_Value(x)` for `Set`); otherwise the property is
   assigned.
 - `for await` loops over what the host enumerates, an `AsyncIterable` included.
-- Handlers of a VBA event are awaited one after the other. `Class_Terminate` is awaited too.
+- Handlers of a VBA event are awaited one after the other. `Class_Terminate` is awaited too. A host
+  that raises events of its own uses `VbEventAsync`, as `VbEvent` does not wait for the handlers.
 - A waiting procedure that can call itself counts its calls (`enterCall`), so an endless recursion
   still raises error 28.
 
-All of this translates back to the same VBA as the synchronous code. Limits:
+All of this translates back to VBA that does the same. Limits:
 
 - `Err`, open files and the object records belong to the session, not to a call: await one macro
   before you start another.

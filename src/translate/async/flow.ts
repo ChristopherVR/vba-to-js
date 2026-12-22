@@ -16,6 +16,7 @@ import {
 	type BoundModule,
 	type BoundProcedure,
 	type BoundProgram,
+	type PropertyGroup,
 	type StaticType,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
@@ -84,7 +85,7 @@ export class ObjectFlow {
 	}
 
 	/** Whether `e` can be an array that has objects in it. */
-	private mayHoldObjects(e: Expression): boolean {
+	mayHoldObjects(e: Expression): boolean {
 		const t = this.typeOf(e);
 		if (t.kind === 'scalar' || t.kind === 'udt' || t.kind === 'object') return false;
 		return holdsObjects(t) || this.reads(e, this.items);
@@ -215,6 +216,25 @@ export class ObjectFlow {
 		this.mark(this.place(target), !element && value, items || (element && value));
 	}
 
+	/** A store by name can reach the public field of any class: `Set o.Held = x`. */
+	private lateStore(target: Expression, value: boolean, items: boolean): void {
+		const element = target.kind === 'CallOrIndex';
+		const member = element ? target.target : target;
+		if (member.kind !== 'MemberAccess') return;
+		this.fields(member.member.name, !element && value, items || (element && value));
+	}
+
+	/** Marks the public fields called `name`, or every one. */
+	private fields(name: string | undefined, value: boolean, items: boolean): void {
+		if (!value && !items) return;
+		for (const m of this.bound.modules) {
+			if (!m.perInstance) continue;
+			const found = name === undefined ? m.members.values() : [m.members.get(name.toLowerCase())];
+			for (const f of found)
+				if (f && 'kind' in f && f.kind === 'variable') this.mark(f, value, items);
+		}
+	}
+
 	private procedure(p: BoundProcedure): void {
 		this.implementation(p);
 		const visit = (e: Expression): void => {
@@ -241,11 +261,19 @@ export class ObjectFlow {
 				const items = this.mayHoldObjects(s.value) || (!keeps && this.mayBeObject(s.value));
 				this.store(s.target, value, items);
 				const inv = this.bound.invocation(s.target);
-				const group = b?.kind === 'procedure' ? b.group : inv?.kind === 'call' ? inv.group : null;
+				const group =
+					b?.kind === 'procedure'
+						? b.group
+						: inv?.kind === 'call'
+							? inv.group
+							: this.throughInterface(s.target);
 				const object = this.mayBeObject(s.value);
 				for (const setter of [group?.let, group?.set])
 					this.mark(setter?.params.at(-1), object, items);
-				if (!group && !this.place(s.target)) this.mark(KEPT, object, items);
+				if (!group && !this.place(s.target)) {
+					this.mark(KEPT, object, items);
+					this.lateStore(s.target, object, items);
+				}
 				return;
 			}
 			case 'ForEach': {
@@ -258,6 +286,15 @@ export class ObjectFlow {
 			}
 			case 'Call':
 				return this.site(s, s.args);
+			case 'RaiseEvent': {
+				// A handler can leave any value in a parameter it writes.
+				const event = this.facts.eventOf(module, s.name.name);
+				for (const i of (event && this.facts.eventRefs.get(event)) ?? []) {
+					const value = s.args[i]?.value;
+					if (value) this.back(value);
+				}
+				return;
+			}
 			default:
 				return;
 		}
@@ -288,9 +325,16 @@ export class ObjectFlow {
 		}
 		if (inv?.kind === 'library' && inv.entry.name !== 'CallByName') return;
 		if (inv?.kind === 'index' || inv?.kind === 'declare') return;
+		const iface = 'target' in node ? this.throughInterface(node.target as Expression) : undefined;
 		for (const a of args) {
 			if (!a.value) continue;
-			this.mark(KEPT, this.mayBeObject(a.value), this.mayHoldObjects(a.value));
+			const object = this.mayBeObject(a.value);
+			const items = this.mayHoldObjects(a.value);
+			this.mark(KEPT, object, items);
+			for (const proc of [iface?.reader, iface?.let, iface?.set])
+				for (const param of proc?.params ?? []) this.mark(param, object, items);
+			// `CallByName o, "Held", vbSet, x`
+			if (inv?.kind === 'library') this.fields(undefined, object, items);
 			const place = this.facts.late.refs.get(a);
 			if (place) this.back(place);
 		}
@@ -298,6 +342,12 @@ export class ObjectFlow {
 
 	private back(e: Expression): void {
 		if (this.facts.late.argumentPlace(e)) this.store(e, true, true);
+	}
+
+	/** The interface's own member that `i.Name` or `i.Name(...)` calls. */
+	private throughInterface(target: Expression): PropertyGroup | undefined {
+		const member = target.kind === 'CallOrIndex' ? target.target : target;
+		return member.kind === 'MemberAccess' ? this.facts.interfaceGroup(member) : undefined;
 	}
 
 	/** A member that implements an interface shares its parameters and its result with it. */

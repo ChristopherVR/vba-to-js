@@ -45,6 +45,12 @@ function thereAndBack(modules: readonly VbaModuleInput[], async: boolean) {
 	};
 }
 
+/**
+ * Programs with a `Select Case` on an object. Asynchronous code reads its value once, before the
+ * tests, so `Select Case` comes back; synchronous code tests the object and gives an `If` chain.
+ */
+const KEEPS_SELECT: ReadonlySet<string> = new Set(['defaults', 'default member 9']);
+
 describe('programs translated asynchronously', () => {
 	const host = { Remote: { Tick: () => new Promise<void>((done) => setTimeout(done)) } };
 	it.each(PROGRAMS.map((p) => [p.name, p] as const))('%s', async (_name, p) => {
@@ -52,7 +58,15 @@ describe('programs translated asynchronously', () => {
 			const options = { async: true, hostGlobals };
 			const run = await translateAndRun(modules, 'M', 'Main', host, {}, options);
 			expect(outcome(run.printed, run.error)).toBe(p.prints);
-			expect(thereAndBack(modules, true)).toEqual(thereAndBack(modules, false));
+			const back = thereAndBack(modules, true);
+			const expected = thereAndBack(modules, false);
+			if (!KEEPS_SELECT.has(p.name)) {
+				expect(back).toEqual(expected);
+				continue;
+			}
+			expect(back.code.join('\n')).toMatch(/Select Case a\r?\n/);
+			const again = modules.map((m, i) => ({ ...m, source: back.code[i] as string }));
+			expect(thereAndBack(again, false)).toEqual(expected);
 		}
 	});
 });

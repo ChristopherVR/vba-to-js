@@ -131,7 +131,7 @@ export class MachineBlocks {
 		const branches = select ? s.cases : s.branches;
 		const otherwise = s.elseBody ? this.name(select ? 'caseElse' : 'else') : end;
 		const tests = branches.map((_, i) => this.name(select ? 'case' : i === 0 ? 'if' : 'elseIf'));
-		const subject = select ? this.x.value(s.subject) : undefined;
+		const subject = select ? this.body.control.select.subject(s).value : undefined;
 		let selected = subject;
 		if (subject) {
 			const slot: Expr = {

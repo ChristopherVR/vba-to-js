@@ -14,6 +14,7 @@ import {
 	NEW_OBJECT,
 	OWN_CELL,
 	plainName,
+	READ_ITEMS,
 	READ_VALUE,
 	READ_VALUES,
 	READ_VALUES_AT,
@@ -31,7 +32,7 @@ it('exports an awaited form for each helper that has one', () => {
 	expect(
 		missing([
 			...[ASSIGN_MEMBER, ENTER_CALL, INSPECT_VALUE, LEAVE_CALL, NEW_LATER, NEW_OBJECT, OWN_CELL],
-			...[READ_VALUE, READ_VALUES, READ_VALUES_AT, READY],
+			...[READ_ITEMS, READ_VALUE, READ_VALUES, READ_VALUES_AT, READY],
 		]),
 	).toEqual([]);
 	expect(missing([...KEEPS_OBJECTS, ...MAY_GIVE_OBJECT])).toEqual([]);
@@ -54,4 +55,20 @@ it('reads default members until a value that is not an object', async () => {
 	const endless: { Value: unknown } = { Value: null };
 	endless.Value = Promise.resolve(endless);
 	await expect(helpers.readValue(endless)).rejects.toMatchObject({ number: 443 });
+});
+
+it('reads the objects in an array once, in a copy', async () => {
+	let reads = 0;
+	const cell = {
+		get Value() {
+			reads++;
+			return Promise.resolve('b');
+		},
+	};
+	const list = helpers.ArrayOf('a', cell, 3);
+	expect(helpers.Join(await helpers.readItems(list), '-')).toBe('a-b-3');
+	expect(reads).toBe(1);
+	expect(helpers.IsObject(helpers.vbIndex(list, 1))).toBe(true);
+	const plain = helpers.ArrayOf('a', 'b');
+	expect(await helpers.readItems(plain)).toBe(plain);
 });

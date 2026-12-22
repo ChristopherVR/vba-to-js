@@ -143,15 +143,24 @@ export async function vbAssign(
 	target[name] = value;
 }
 
-/** `obj(args) = value` and `obj.Name(args) = value`. */
+/**
+ * `obj(args) = value` and `obj.Name(args) = value`. With `object`, a Let whose value is still the
+ * object that was assigned: a Property Let of the project receives that.
+ */
 export async function vbStoreIndexAsync(
 	target: Variant,
 	name: string,
-	access: 'let' | 'set' | 'basic',
+	access: 'let' | 'set' | 'basic' | 'object',
 	...args: Variant[]
 ): Promise<void> {
+	const unread = access === 'object';
+	if (access === 'object') access = 'let';
 	const bridge = runtimeObject(target);
 	const array = arrayStore(name || !isTarget(target) ? undefined : target);
+	// A library object and a Variant array take the value of an object that Let gives them.
+	if (unread && (bridge || array)) args = [...args.slice(0, -1), await asVariantAsync(args.at(-1))];
+	if (access === 'let' && array?.elemVt === VT.Object)
+		return vbLetDefaultAsync(await vbIndexAsync(target, ...args.slice(0, -1)), args.at(-1));
 	if (bridge || array || !isTarget(target) || target instanceof Collection) {
 		if (array) args = [...(await readValues(...args.slice(0, -1))), args.at(-1)];
 		// A Collection's item is assigned through its default member.
@@ -180,7 +189,13 @@ export async function vbStoreIndexAsync(
 	}
 	if (!name) return vbStoreIndex(target, name, access, ...args);
 	const held: Variant = await vbMemberAsync(target, name);
-	return vbStoreIndexAsync(held, '', access, ...indices.map(hostArgument), value);
+	return vbStoreIndexAsync(
+		held,
+		'',
+		unread ? 'object' : access,
+		...indices.map(hostArgument),
+		value,
+	);
 }
 
 /** `obj = value`: through the default member, or that of the object a read-only one gives. */
