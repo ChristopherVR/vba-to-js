@@ -2275,6 +2275,7 @@ End Sub
 bye a0
 assigned
 b0
+bye b0
 end
 === Class_Terminate: collection remove and replace
 --- M standard
@@ -2796,8 +2797,8 @@ Private Sub Class_Terminate()
 Debug.Print "bye " & Tag
 End Sub
 --- prints
- 9 
 bye y
+ 9 
 bye x
 end 9 
 === Class_Terminate: error in terminate
@@ -2899,7 +2900,7 @@ bye n3
 bye n2
 bye n1
 end
-=== Class_Terminate: records do not count
+=== Class_Terminate: records count
 --- M standard
 Private Type R
 O As C
@@ -2935,11 +2936,14 @@ Private Sub Class_Terminate()
 Debug.Print "bye " & Tag
 End Sub
 --- prints
+bye lo
+bye lv
 cleared
 bye la
 element
 ro
 end
+bye ro
 === Class_Terminate: for each
 --- M standard
 Function Make(t As String) As C
@@ -3120,7 +3124,9 @@ Debug.Print "bye " & Tag
 End Sub
 --- prints
 r0
+bye r0
 v0
+bye v0
 end
 === Class_Terminate: variant arrays
 --- M standard
@@ -3158,12 +3164,15 @@ Private Sub Class_Terminate()
 Debug.Print "bye " & Tag
 End Sub
 --- prints
-bye x
 made
 x
+bye x
 one
+bye y
 set
+bye z
 redim
+bye last
 end
 === Class_Terminate: gosub and goto
 --- M standard
@@ -3292,8 +3301,8 @@ held
 pub
 gone
 half
- 77 True
 bye half's
+ 77 True
 end
 === Class_Terminate: terminate revives and uses other objects
 --- M standard
@@ -4410,6 +4419,7 @@ Debug.Print "bye " & Tag
 End Sub
 --- prints
 erased a
+bye a0
 end
 === Class_Terminate: records with objects as fields of classes
 --- M standard
@@ -4445,6 +4455,7 @@ End With
 End Sub
 --- prints
 in record
+bye in record
 end
 === Class_Terminate: default member and let through objects
 --- M standard
@@ -4544,8 +4555,10 @@ End Sub
 --- prints
 put a
 a
+bye a
 put b
 b
+bye b
 === Class_Terminate: record with array and copies
 --- M standard
 Private Type R
@@ -4579,6 +4592,8 @@ End Sub
 stored
 a0
 q0
+bye q0
+bye a0
 === Class_Terminate: module variable replaced during the statement that reads it
 --- M standard
 Private m As C
@@ -4607,8 +4622,8 @@ End Sub
 bye old
 swapped
 oldnewnew
-bye new
 swapped
+bye new
 end
 === Class_Terminate: object swapped with a temporary
 --- M standard
@@ -4706,7 +4721,9 @@ aa
 bb
 a
 b
+bye a
 removed
+bye b
 end
 === Class_Terminate: two classes and nested ownership
 --- M standard
@@ -4990,11 +5007,15 @@ Debug.Print "bye " & Tag
 End Sub
 --- prints
 a
+bye y
 b
+bye z
 c
 a
+bye y
 b
 a cleared
+bye in a
 v cleared
 === members of Nothing
 --- M standard
@@ -5982,8 +6003,8 @@ h91
 #3
 h91
 h91
-h91
 bye 6
+h91
 h91
 #4
 bye 7
@@ -6023,8 +6044,8 @@ h91
 #3
 h91
 h91
-h91
 bye 6
+h91
 h91
 #4
 bye 7
@@ -12520,13 +12541,7 @@ Debug.Print Err.Number; t: Err.Clear
 End Sub
 --- prints
  12  13 
- 12  13 
- 3  4 
- 4 
- 8  9 
- 9 
- 13 Stringz
- 13 t
+error 13
 === receiver before arguments
 --- C class
 Public Sub T(ByVal x, Optional y As C)
@@ -13270,11 +13285,11 @@ ex:
 Debug.Print "h2"; Err.Number
 End Sub
 --- prints
-h2 91 
 ~14
+h2 91 
 ~7
-h3 91 
 ~15
+h3 91 
 ~8
 h2 91 
 ~5

@@ -1,4 +1,4 @@
-// Whole programs whose output is known (`__parity__/programs.txt`): each is its modules
+// Whole programs whose output is known (`__parity__/*.txt`): each is its modules
 // (`--- Name kind`) and what `Main` prints, with `error n` last when it stops on an error.
 import { readFileSync } from 'node:fs';
 import { browserPlatform, MemoryFileSystem } from 'vba-interpreter/browser';
@@ -31,7 +31,11 @@ export function parsePrograms(text: string): Program[] {
 const read = (file: string): Program[] =>
 	parsePrograms(readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\r/g, ''));
 
-export const PROGRAMS = read('../__parity__/programs.txt');
+/** `lifetimes.txt`: when what arrays, records and statements hold terminates. */
+export const PROGRAMS = [
+	...read('../__parity__/programs.txt'),
+	...read('../__parity__/lifetimes.txt'),
+];
 
 /** Programs about a host that has no files. */
 const WITHOUT_FILES: ReadonlySet<string> = new Set(['files 1']);
