@@ -22,6 +22,7 @@ import {
 	type Value,
 	type FileMode,
 	type InputKind,
+	type VbaSession,
 } from 'vba-interpreter/runtime';
 import { MemoryFileSystem } from '../browser/index';
 import {
@@ -70,6 +71,12 @@ export const shape = (type: Field, width?: number) => ({
 	variant: type === 'Variant',
 	...(width === undefined ? {} : { fixedLength: width }),
 });
+
+/** `Lock` and `Unlock`: the range is checked; a session owns its files, so nothing is locked. */
+export function lockRange(s: VbaSession, n: Variant, from?: Variant, to?: Variant): void {
+	const bound = (v: Variant) => (v === undefined ? undefined : toValue(v));
+	fileLock(s, toValue(n), bound(from), bound(to));
+}
 
 export const VbaFiles = {
 	Len(value: object, layout: Layout): number {
@@ -148,10 +155,10 @@ export const VbaFiles = {
 	Width(n: Variant, width: Variant) {
 		fileWidth(context(), toValue(n), toValue(width));
 	},
-	Lock(n: Variant, _from?: () => Variant, _to?: () => Variant) {
-		fileLock(context(), toValue(n));
+	Lock(n: Variant, from?: Variant, to?: Variant) {
+		lockRange(context(), n, from, to);
 	},
-	Unlock(n: Variant, _from?: () => Variant, _to?: () => Variant) {
-		fileLock(context(), toValue(n));
+	Unlock(n: Variant, from?: Variant, to?: Variant) {
+		lockRange(context(), n, from, to);
 	},
 };

@@ -16,9 +16,15 @@ type Relation = (
 	a: Value,
 	b: Value,
 	compare?: rt.CompareMode,
-	typed?: boolean,
+	typed?: rt.ComparisonTyping,
 	env?: rt.VbaEnv,
 ) => Value;
+
+/**
+ * What a comparison of a Variant knows of its other operand: a String (`'string'`: both compare as
+ * text), or a numeric literal or constant (`'literal'`: numeric text compares as a number).
+ */
+type OperandTyping = Extract<rt.ComparisonTyping, string>;
 
 type NumericMode = 'variant' | 'typed';
 
@@ -31,8 +37,17 @@ const arith =
 
 const relation =
 	(op: Relation) =>
-	(a: Variant, b: Variant, compare: rt.CompareMode = 0, typed = false): Variant =>
-		fromValue(op(toValue(a), toValue(b), compare, typed, session()));
+	(
+		a: Variant,
+		b: Variant,
+		compare: rt.CompareMode | OperandTyping = 0,
+		typed: rt.ComparisonTyping = false,
+	): Variant =>
+		fromValue(
+			typeof compare === 'string'
+				? op(toValue(a), toValue(b), 0, compare, session())
+				: op(toValue(a), toValue(b), compare, typed, session()),
+		);
 
 /** `a + b`. */
 export const vbAdd = arith(rt.add);

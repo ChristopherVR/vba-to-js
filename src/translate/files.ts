@@ -103,12 +103,9 @@ export function fileStatement(body: BodyTranslator, s: Files): Stmt[] {
 			return emit(operand(s.fileNumber), operand(s.position));
 		case 'Lock':
 		case 'Unlock': {
-			// The in-memory runtime checks the file number only, leaving record
-			// expressions unevaluated. Retain them for edits and reverse translation.
-			const record = (e: Expression): Expr => ({ kind: 'arrow', params: [], body: operand(e) });
 			const args = [operand(s.fileNumber)];
-			if (s.from || s.to) args.push(s.from ? record(s.from) : id('undefined'));
-			if (s.to) args.push(record(s.to));
+			if (s.from || s.to) args.push(s.from ? operand(s.from) : id('undefined'));
+			if (s.to) args.push(operand(s.to));
 			return emit(...args);
 		}
 		case 'LineInput':

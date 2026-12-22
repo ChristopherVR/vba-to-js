@@ -200,12 +200,13 @@ export class OperatorTranslator {
 		if ((numbers && !wideNumber(l.type) && !wideNumber(r.type)) || strings || booleans)
 			return binary(native, l.expr, r.expr);
 		const args = this.compareArgs(l, r);
-		// The shared binder knows when VBA coerces a String using the other operand's
-		// type. The category may instead have been inferred only to optimize JS.
-		if ((l.typedOperand || r.typedOperand) && canMixString(l, r)) {
+		// The shared binder knows how a number and text compare from what is declared. The
+		// category may instead have been inferred only to optimize JS.
+		const typing = canMixString(l, r) && this.x.ctx.bound.comparisonTyping(l.source, r.source);
+		if (typing === true) {
 			if (args.length === 2) args.push(this.x.helper('vbBinaryCompare'));
 			args.push(lit('true'));
-		}
+		} else if (typing && !(typing === 'string' && neverNumeric(op, l, r))) args.push(str(typing));
 		return this.helperCall(op, args);
 	}
 
@@ -314,6 +315,17 @@ function canMixString(a: TExpr, b: TExpr): boolean {
 	const mayBeNumeric = ({ cat }: TExpr) =>
 		isNumber(cat) || cat === 'boolean' || cat === 'date' || cat === 'variant';
 	return (mayBeString(a) && mayBeNumeric(b)) || (mayBeString(b) && mayBeNumeric(a));
+}
+
+/**
+ * `=` or `<>` with a text literal that is the text of no number, date or Boolean: a Variant holding
+ * one of those differs from it either way, so the comparison needs no word about its operands.
+ */
+function neverNumeric(op: string, l: TExpr, r: TExpr): boolean {
+	if (op !== '=' && op !== '<>') return false;
+	return [l.source, r.source].some(
+		(e) => e.kind === 'StringLiteral' && !/\p{N}|^(true|false)$/iu.test(e.value.normalize('NFKC')),
+	);
 }
 
 const isByte = (t: StaticType): boolean => t.kind === 'scalar' && t.name === 'Byte';

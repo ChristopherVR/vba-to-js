@@ -5,7 +5,6 @@ import {
 	fileGet,
 	fileInput,
 	fileLineInput,
-	fileLock,
 	fileOpen,
 	filePrint,
 	filePut,
@@ -19,7 +18,7 @@ import {
 	type FileMode,
 	type Value,
 } from 'vba-interpreter/runtime';
-import { kind, shape, type Cell } from './files';
+import { kind, lockRange, shape, type Cell } from './files';
 import { printParts } from './objects';
 import { image, restore, scalarField, vt, type Composite, type Field } from './record-image';
 import { session } from './session';
@@ -107,10 +106,10 @@ export const VbaFilesAsync = {
 	async Width(n: Variant, width: Variant): Promise<void> {
 		await fileWidth(session(), toValue(n), toValue(width));
 	},
-	async Lock(n: Variant, _from?: () => unknown, _to?: () => unknown): Promise<void> {
-		await fileLock(session(), toValue(n));
+	async Lock(n: Variant, from?: Variant, to?: Variant): Promise<void> {
+		lockRange(session(), n, from, to);
 	},
-	async Unlock(n: Variant, _from?: () => unknown, _to?: () => unknown): Promise<void> {
-		await fileLock(session(), toValue(n));
+	async Unlock(n: Variant, from?: Variant, to?: Variant): Promise<void> {
+		lockRange(session(), n, from, to);
 	},
 };
