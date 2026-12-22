@@ -13,7 +13,7 @@ import { eachSource } from './async-members';
 import { VbEvent } from './events';
 import { registerCell, replace } from './counted';
 import { captureError } from './errors';
-import { syncObjectsAsync } from './lifetime';
+import { dropLoop, syncObjectsAsync } from './lifetime';
 import { machineState } from './machine-state';
 import { Debug, flushLater, printParts } from './objects';
 import { orderedArgs } from './runtime-object';
@@ -244,6 +244,7 @@ class MachineStateAsync {
 				Symbol.asyncIterator in source ? source[Symbol.asyncIterator]() : source[Symbol.iterator](),
 			);
 		} catch (error) {
+			dropLoop(collection);
 			this.cursors.set(slot, ForEachCursor.broken());
 			throw error;
 		}

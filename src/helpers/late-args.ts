@@ -8,7 +8,7 @@ import { dispatchName } from './lookup';
 import { NamedArgument } from './runtime-object';
 import { session } from './session';
 import { asObject } from './object-checks';
-import { ref, type Ref } from './types';
+import type { Ref } from './types';
 import {
 	asNumericVariant,
 	fromStored,
@@ -120,12 +120,16 @@ export function memberArguments(
 		if (vt && vt !== VT.Object) {
 			const convert = (from: Variant): Variant => {
 				const typed = fromStored(letAs(vt, toValue(from), session()));
-				return place ? converted.parameter(place, typed) : writable ? ref(typed) : typed;
+				return place
+					? converted.parameter(place, typed)
+					: writable
+						? converted.temporary(typed)
+						: typed;
 			};
 			return defer && toValue(value).vt === VT.Object ? new Unread(value, convert) : convert(value);
 		}
 		if (place) return converted.parameter(place, value);
-		if (writable) return ref(value);
+		if (writable) return converted.temporary(value);
 		return params?.[i]?.endsWith('?') && value === undefined ? optionalValue(value) : value;
 	});
 }

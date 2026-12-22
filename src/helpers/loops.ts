@@ -14,6 +14,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { NEW_ENUM } from '../bridge/names';
 import { arrayStore } from './array-store';
+import { dropLoop } from './lifetime';
 import { dispatchName } from './lookup';
 import { runtimeObject } from './runtime-object';
 import { session } from './session';
@@ -29,6 +30,7 @@ export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable
 	try {
 		return elementsOf(target);
 	} catch (error) {
+		dropLoop(target);
 		if (!resumeItem || !(error instanceof VbaRuntimeError)) throw error;
 		session().err.capture(error);
 		return resumeItem;

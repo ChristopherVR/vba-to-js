@@ -144,9 +144,14 @@ export const isRecord = (x: unknown): x is Record<string, unknown> =>
  * user-defined type values are copied, deeply; objects and other values are returned as they are.
  */
 export function copy<T>(value: T): T {
+	return copied(value, true);
+}
+
+/** An array keeps its fixed size unless the copy is `resizable`: one for an array variable is. */
+function copied<T>(value: T, resizable: boolean): T {
 	const store = arrayStore(value);
 	if (store) {
-		const out = store.copy(true);
+		const out = store.copy(resizable);
 		store.data.forEach((v, i) => {
 			const item = v.vt === VT.Object && v.v ? codec.fromValue(v) : null;
 			if (isRecord(item)) out.put(i, toValue(copy(item)));
@@ -187,7 +192,7 @@ function storeElements(to: VbaArray, from: VbaArray): void {
 
 /** Value assignment into a Variant copies VBA arrays but retains object references. */
 export function copyArray<T>(value: T): T {
-	return arrayStore(value) ? copy(value) : value;
+	return arrayStore(value) ? copied(value, false) : value;
 }
 
 /** `ReDim v(bounds)` on a Variant: a new dynamic array of Variants (it can be resized again). */

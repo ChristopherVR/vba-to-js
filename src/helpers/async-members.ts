@@ -14,7 +14,15 @@ import { dispatchName, find, read } from './lookup';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
 import { each } from './loops';
-import { indexTuple, invokeMember, isScalar, refIndex, vbCall, vbIndex } from './statements';
+import {
+	indexable,
+	indexTuple,
+	invokeMember,
+	isScalar,
+	refIndex,
+	vbCall,
+	vbIndex,
+} from './statements';
 import { ref, type Ref } from './types';
 import { fromVariant, toValue, typedResult, type Variant } from './values';
 
@@ -34,8 +42,12 @@ export async function vbIndexAsync(target: Variant, ...indices: Variant[]): Prom
 	const key = dispatchName(target, DEFAULT_GET);
 	const name = find(target, key ? [key] : ['Item', 'Value', '_Default']) ?? noMember('');
 	const member: unknown = await read(target, name);
-	if (typeof member === 'function') return await invokeMember(target, name, member, indices);
-	return indices.length === 0 ? member : vbIndexAsync(member, ...indices);
+	if (typeof member === 'function') {
+		if (!key || !indices.length || !takesNothing(target, name))
+			return await invokeMember(target, name, member, indices);
+		return vbIndexAsync(indexable(await invokeMember(target, name, member, [])), ...indices);
+	}
+	return indices.length === 0 ? member : vbIndexAsync(indexable(member), ...indices);
 }
 
 /** A ByRef place of a late-bound index: an element of an array, else the value read. */
@@ -61,11 +73,10 @@ export async function vbCallAsync(
 			if (typeof member === 'function')
 				return typedResult(target, found, await invokeMember(target, found, member, args));
 			if (args.length === 0) return typedResult(target, found, member);
-			if (!Array.isArray(member) && isScalar(member)) throw new VbaRuntimeError(450);
-			return vbIndexAsync(member, ...args.map(hostArgument));
+			return vbIndexAsync(indexable(member), ...args.map(hostArgument));
 		}
 		if (found !== undefined && args.length && getter === found && takesNothing(target, found))
-			return vbIndexAsync(await vbCall(target, name), ...args.map(hostArgument));
+			return vbIndexAsync(indexable(await vbCall(target, name)), ...args.map(hostArgument));
 		if (found !== undefined && dispatched(target, 'types', found)) {
 			const method = read(target, found) as (...given: Variant[]) => Variant;
 			const result = await awaitedCall(target, found, method, args);

@@ -11,6 +11,7 @@ import {
 	toVbaError,
 	VT,
 	VbaAbort,
+	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
 import { drop, hold, isCell, peek } from './counted';
@@ -52,8 +53,7 @@ export function beginObjects(
 	me: object | null = null,
 	cells: readonly (Ref<any> | undefined)[] = [],
 ): void {
-	if (frames.length >= session().limits.maxCallDepth)
-		throw new VbaAbort('limit', 'Object call depth exceeded');
+	if (frames.length >= session().limits.maxCallDepth) throw new VbaRuntimeError(28);
 	activity.depth++;
 	if (!frames.length) given = cells.filter((c) => c !== undefined && !isCell(c)) as Ref<unknown>[];
 	const frame = new ObjectFrame(slots, me);
@@ -173,13 +173,20 @@ export function withSubject(slot: number, subject?: unknown): unknown {
 	return subject;
 }
 
-/** An error leaving a procedure: its objects terminate before a caller's handler runs. */
-export function failObjects(thrown: unknown): unknown {
+/** A For Each that cannot start holds nothing of what it was to walk (`withSubject`). */
+export const dropLoop = (subject: unknown): void => frames.at(-1)?.dropLoop(subject);
+
+/**
+ * An error leaving a procedure: its objects terminate before a caller's handler runs, and so do
+ * the temporaries it was given for its ByRef parameters, `refs`.
+ */
+export function failObjects(thrown: unknown, ...refs: readonly unknown[]): unknown {
 	const error = trappedError(thrown);
 	const frame = frames.at(-1);
 	if (frame) {
 		frame.failed = true;
 		frame.failure = error;
+		frame.refs = refs;
 	}
 	return error;
 }
@@ -200,7 +207,7 @@ function* leaving(result: unknown): Steps<void> {
 		if (outermost) escapeResult(result);
 		frame.leave();
 		// What the failed procedure was given goes with it, before a caller's handler runs.
-		if (frame.failed && !aborted) frames.at(-2)?.takeBack(frame.given);
+		if (frame.failed && !aborted) frames.at(-2)?.takeBack(frame.given, frame.refs);
 		if (aborted) return;
 		if (frame.failed) {
 			// What the terminated objects held in turn goes with the caller's statement.

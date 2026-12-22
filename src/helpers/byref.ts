@@ -31,12 +31,20 @@ export const sameType = (place: Ref<Variant>, vt: number): boolean => declaredTy
  */
 export class Converted {
 	private copies: { readonly to: Ref<Variant>; readonly from: Ref<Variant> }[] = [];
+	private cells: Ref<Variant>[] = [];
 
 	/** The parameter, which starts with `value`. */
 	parameter(to: Ref<Variant>, value: Variant): Ref<Variant> {
 		const from = objectRef(value);
 		this.copies.push({ to, from });
 		return from;
+	}
+
+	/** The parameter for an expression that is no variable: it lives, as `value` does, for the call. */
+	temporary(value: Variant): Ref<Variant> {
+		const cell = objectRef(value);
+		this.cells.push(objectRef(value), cell);
+		return cell;
 	}
 
 	/** The call returned: every variable takes its value, and the first error is the caller's. */
@@ -53,12 +61,14 @@ export class Converted {
 	}
 
 	release(): void {
-		const { copies } = this;
+		const { copies, cells } = this;
 		this.copies = [];
+		this.cells = [];
 		for (const { from } of copies) drop(peek(from));
+		for (const cell of cells) drop(peek(cell));
 	}
 
-	/** Runs the call. */
+	/** Runs the call, which has returned once a Promise it gives has an answer. */
 	during<T>(invoke: () => T): T {
 		let result: T;
 		try {
@@ -67,6 +77,7 @@ export class Converted {
 			this.release();
 			throw error;
 		}
+		if (result instanceof Promise) return this.duringAsync(() => result) as T;
 		this.store();
 		return result;
 	}

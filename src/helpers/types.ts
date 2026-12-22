@@ -62,14 +62,16 @@ export const refCopy = ref;
 
 /**
  * A reference to a variable through a getter and a setter: `refTo(() => x, (v) => (x = v))`. A
- * project that uses VarPtr names a module variable, which is what has the address.
+ * project that uses VarPtr names a module variable, which is what has the address. A With block on a
+ * record of another module only reads the variable, which needs no setter then.
  */
-export const refTo = <T>(get: () => T, set: (value: T) => void, name?: string): Located<T> => ({
+export const refTo = <T>(get: () => T, set?: (value: T) => void, name?: string): Located<T> => ({
 	[LOCATION]: name === undefined ? undefined : { name },
 	get value(): T {
 		return get();
 	},
 	set value(v: T) {
+		if (!set) throw new TypeError('This reference is only for reading');
 		set(v);
 	},
 });

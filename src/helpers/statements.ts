@@ -94,14 +94,17 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 		const name = find(target, key ? [key] : ['Item', 'Value', '_Default']) ?? noMember('');
 		if (target instanceof Collection && indices.length !== 1) throw new VbaRuntimeError(450);
 		const m = read(target, name);
-		return typeof m === 'function'
-			? invokeMember(target, name, m, indices)
-			: indices.length === 0
-				? (m as Variant)
-				: vbIndex(m as Variant, ...indices);
+		if (typeof m === 'function') return invokeMember(target, name, m, indices);
+		return indices.length === 0 ? (m as Variant) : vbIndex(indexable(m as Variant), ...indices);
 	}
 	if (target === null) throw new VbaRuntimeError(91);
 	throw new VbaRuntimeError(13);
+}
+
+/** What a member without parameters gives: only an array or an object takes arguments. */
+export function indexable(value: Variant): Variant {
+	if (!Array.isArray(value) && isScalar(value)) throw new VbaRuntimeError(450);
+	return value;
 }
 
 /** A value that is neither an object nor an array (a number can carry its subtype in an object). */
@@ -183,9 +186,7 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 	if (typeof m === 'function')
 		return typedResult(target, found, invokeMember(target, found, m, args));
 	if (args.length === 0) return typedResult(target, found, m);
-	// Only an array or an object can take the arguments a field does not have.
-	if (!Array.isArray(m) && isScalar(m as Variant)) throw new VbaRuntimeError(450);
-	return vbIndex(m as Variant, ...args.map(hostArgument));
+	return vbIndex(indexable(m as Variant), ...args.map(hostArgument));
 }
 
 export function invokeMember(

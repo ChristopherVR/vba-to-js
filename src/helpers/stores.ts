@@ -110,6 +110,7 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 		);
 	}
 	if (target === null) throw new VbaRuntimeError(91);
+	if (how === 'set' && !isObject(value)) throw new VbaRuntimeError(424);
 	if (
 		target instanceof Collection &&
 		(!name || name.toLowerCase() === 'item') &&
@@ -160,7 +161,10 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 	if (name && held !== null && typeof held === 'object' && !isScalar(held))
 		return vbStoreIndex(held, '', how, ...args.map(hostArgument), value);
 	if (!name && isScalar(target)) throw new VbaRuntimeError(13);
-	notSupported('Assignment through an indexed property');
+	// An object without a default member.
+	if (!name) return noMember('');
+	// Nothing, or a value that takes no arguments.
+	throw new VbaRuntimeError(held === null ? 91 : 450);
 }
 
 /** How a class of the project stores into its member `name`. */
