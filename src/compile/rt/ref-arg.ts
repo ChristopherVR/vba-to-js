@@ -3,7 +3,7 @@
 // by reference what an ordinary one passes by value.
 import { Cell, resolveDefaultMaybe, type MaybePromise, type Ref } from 'vba-interpreter/runtime';
 import type { Adapter } from './adapt';
-import { setv } from './class-values';
+import { putObject } from './class-values';
 import { isP } from './promise';
 
 /**
@@ -19,7 +19,7 @@ export function refArgument(
 	checked: boolean,
 ): MaybePromise<Ref> {
 	if (vt === 9) {
-		if (className !== undefined || checked || ref instanceof Cell) setv(ref.get(), className);
+		if (className !== undefined || checked || ref instanceof Cell) putObject(ref.get(), className);
 		return ref;
 	}
 	if (!checked && !(ref instanceof Cell)) return ref;

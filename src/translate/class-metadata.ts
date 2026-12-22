@@ -27,6 +27,9 @@ import type { ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
 import { accessorForm, implementedBy, isWatched } from './members';
 
+/** The type code of an object. */
+const VT_OBJECT = 9;
+
 export class ClassMetadata {
 	readonly friendMembers: string[] = [];
 	readonly interfaceMembers = new Set<string>();
@@ -65,7 +68,7 @@ export class ClassMetadata {
 				this.dispatch.set(`${DISPATCH_PREFIX}params:${member.toLowerCase()}`, names.join(','));
 			}
 			if (bp.kind.startsWith('Property') || this.ctx.facts.late.members.has(bp)) {
-				const types = bp.params.map((p) => (p.type.kind === 'scalar' ? p.type.vt : ''));
+				const types = bp.params.map((p) => this.takes(p.type));
 				if (types.some(Boolean))
 					this.dispatch.set(`${DISPATCH_PREFIX}types:${member.toLowerCase()}`, types.join(','));
 			}
@@ -74,6 +77,11 @@ export class ClassMetadata {
 			// The host object calls the module's event handlers, public or not.
 			this.writableParameters(bp, member);
 		}
+	}
+
+	/** The type code of a parameter that converts or checks what a late-bound call gives. */
+	private takes(type: StaticType): number | '' {
+		return type.kind === 'scalar' ? type.vt : type.kind === 'object' ? VT_OBJECT : '';
 	}
 
 	/** `readonly '@vba:events' = watchEvents(this, 'Source');`: see {@link isWatched}. */

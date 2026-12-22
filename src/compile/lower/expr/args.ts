@@ -77,8 +77,11 @@ export class ArgumentLowerer {
 
 	/** An argument as a parameter of `p`'s type takes it (error 13 for another class). */
 	private converted(p: ParamSymbol, e: Expression): JsExpr {
+		const from = this.L.typeOf(e);
+		const name = this.L.checkedClass(p.type, from);
+		if (p.type.kind === 'object' && from.kind !== 'object')
+			return rtCall('putObject', this.L.value(e), lit(name ?? undefined));
 		const value = this.L.stored(e, this.L.ctx.program.sigs.repr(p));
-		const name = this.L.checkedClass(p.type, this.L.typeOf(e));
 		return name === null ? value : rtCall('setv', value, lit(name));
 	}
 

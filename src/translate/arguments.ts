@@ -9,6 +9,7 @@ import type {
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
 import { textOperand, variantExpr, nativeNumber } from './numeric-variant';
+import { declaredClasses } from './coerce';
 import { nullableStore, warnPlain } from './null-text';
 import { call, castTo, id, present, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
@@ -274,14 +275,14 @@ export class ArgumentTranslator {
 					? variantExpr(this.x, e)
 					: param.type.kind === 'scalar'
 						? this.x.coerced(e, param.type)
-						: this.x.expr(e));
+						: this.objectGiven(e, param, this.x.expr(e)));
 			const value = this.x.ctx.facts.indexedVariantRefs.has(param)
 				? this.copyVariantArray(e, param, expr)
 				: expr;
 			return this.refs.temporary(e, value, holdsObject(param.type));
 		}
 		const given = nullableStore(this.x, param, e) ?? this.x.coerced(e, param.type);
-		const coerced = param.type.kind === 'object' ? present(given) : given;
+		const coerced = param.type.kind === 'object' ? this.objectGiven(e, param, given) : given;
 		const value = this.refs.held(
 			param.passing === 'ByVal' ? this.copyVariantArray(e, param, coerced) : coerced,
 			this.makesObject(e) && holdsObject(param.type),
@@ -289,6 +290,12 @@ export class ArgumentTranslator {
 		return param.optional && param.type.kind === 'variant'
 			? call(this.x.helper('optionalValue'), [value])
 			: value;
+	}
+
+	/** An object parameter takes no other value, which a Variant can turn out to be. */
+	private objectGiven(e: Expression, param: ParamSymbol, value: Expr): Expr {
+		if (param.type.kind !== 'object' || this.x.typeOf(e).kind === 'object') return present(value);
+		return call(this.x.helper('asObject'), [value, ...declaredClasses(this.x, param.type)]);
 	}
 
 	/** `value`, the translated `e`, for a procedure that `CallByName` calls. */

@@ -17,7 +17,7 @@ import {
 } from 'vba-interpreter/exec';
 import { Addresses } from './addresses';
 import { Adapter } from './adapt';
-import { setv } from './class-values';
+import { putObject } from './class-values';
 import { Conversions } from './convert';
 import { Declares } from './declares';
 import { DataStructs } from './data-structs';
@@ -120,7 +120,7 @@ export class RuntimeServices {
 		this.adapter = new Adapter(
 			this.conv,
 			env,
-			setv,
+			putObject,
 			options.lifetimes ? this.life.tmpO : undefined,
 		);
 		this.registry = new ProgramRegistry(

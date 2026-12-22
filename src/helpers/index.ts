@@ -70,6 +70,7 @@ export { machineState } from './machine-state';
 export { LSetRecord } from './record';
 export { Text, VariantMath } from './library-adapter';
 export * from './implicit';
+export { asObject, setReference } from './object-checks';
 export * from './library-text';
 export * from './library-other';
 export { CallByName } from './call-by-name';
@@ -157,6 +158,7 @@ export {
 	vbIndex,
 	vbInvoke,
 	vbMember,
+	vbReceiver,
 	vbRequireObject,
 } from './statements';
 export { vbLetDefault, vbSetMember, vbStoreArray, vbStoreIndex, vbStoreProperty } from './stores';

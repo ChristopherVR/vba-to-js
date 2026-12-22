@@ -294,6 +294,10 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		},
 		setv,
 		putObject,
+		recv: (v: Value): Value => {
+			objectOf(v);
+			return v;
+		},
 		global: g.global,
 		gget: reach(g.gget),
 		gcall: reach(g.gcall),

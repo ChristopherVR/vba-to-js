@@ -7,7 +7,7 @@ import { DEFAULT_GET, DISPATCH_PREFIX, NEW_ENUM } from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
 import { copyArray } from './arrays';
 import { readDefaultAsync, readValue, readValues } from './async-values';
-import { setReference } from './implicit';
+import { setReference } from './object-checks';
 import { hostArgument, memberArguments, Unread } from './late-args';
 import { dispatchName, find, read } from './lookup';
 import { Collection } from './objects';

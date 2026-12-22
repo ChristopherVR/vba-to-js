@@ -6,6 +6,7 @@ import { boundary, outgoing } from './boundary';
 import { dispatchName } from './lookup';
 import { NamedArgument } from './runtime-object';
 import { session } from './session';
+import { asObject } from './object-checks';
 import { LOCATION, ref, type Located, type Ref } from './types';
 import {
 	asNumericVariant,
@@ -117,18 +118,19 @@ export function memberArguments(
 		if (arg instanceof LateReference && i >= rest) return arg;
 		if (arg === Missing) return undefined;
 		const writable = refs.has(String(i));
-		if (arg instanceof LateReference && writable && toValue(arg.snapshot).vt !== VT.Object)
-			return types?.[i] ? typedPlace(arg.place, Number(types[i])) : arg.place;
 		// The value of a setter is its last parameter, whatever a ParamArray before it holds.
-		const type = setter && i === args.length - 1 ? types?.at(-1) : types?.[i];
-		const convert = (from: Variant): Variant => {
-			const typed = fromStored(letAs(Number(type), toValue(from), session()));
-			return writable ? ref(typed) : typed;
-		};
+		const vt = Number(setter && i === args.length - 1 ? types?.at(-1) : types?.[i]);
 		const value = hostArgument(arg);
-		if (type) {
-			const object = defer && toValue(value).vt === 9;
-			return object ? new Unread(value, convert) : convert(value);
+		const object = toValue(value).vt === VT.Object;
+		if (vt === VT.Object) asObject(value);
+		if (arg instanceof LateReference && writable && (object ? !vt || vt === VT.Object : true))
+			return vt && !object ? typedPlace(arg.place, vt) : arg.place;
+		if (vt && vt !== VT.Object) {
+			const convert = (from: Variant): Variant => {
+				const typed = fromStored(letAs(vt, toValue(from), session()));
+				return writable ? ref(typed) : typed;
+			};
+			return defer && object ? new Unread(value, convert) : convert(value);
 		}
 		if (writable) return ref(value);
 		return params?.[i]?.endsWith('?') && value === undefined ? optionalValue(value) : value;

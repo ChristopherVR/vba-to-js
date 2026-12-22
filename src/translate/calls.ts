@@ -331,8 +331,21 @@ export class CallTranslator {
 		const actual = this.args.late(args, name);
 		return this.args.withRefs(
 			actual,
-			call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [object, str(canonical), ...actual]),
+			call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [
+				args.every((a) => !a.value || this.isInert(a.value))
+					? object
+					: call(this.x.helper('vbReceiver'), [object]),
+				str(canonical),
+				...actual,
+			]),
 		);
+	}
+
+	/** A literal, or a variable whose reading creates no object: evaluating it runs no code. */
+	private isInert(e: Expression): boolean {
+		if (e.kind.endsWith('Literal')) return true;
+		const b = e.kind === 'Name' ? this.ctx.bound.binding(e) : undefined;
+		return (b?.kind === 'variable' && !b.symbol.isNew) || b?.kind === 'param';
 	}
 
 	/** A named argument to a host object, whose parameter order nothing gives: reported. */

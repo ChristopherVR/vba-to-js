@@ -12527,3 +12527,100 @@ End Sub
  9 
  13 Stringz
  13 t
+=== receiver before arguments
+--- C class
+Public Sub T(ByVal x, Optional y As C)
+End Sub
+Public Function F(ByVal x)
+End Function
+Public Sub Q(ByVal y As C)
+End Sub
+--- M standard
+Function A(n)
+Debug.Print "A"; n
+A = n
+End Function
+Sub TV(ByVal y As C)
+End Sub
+Sub TO1(ByVal y As Object)
+End Sub
+Sub TR(y As C)
+End Sub
+Function Em()
+End Function
+Function Fv(y As C) As String
+Fv = "x"
+End Function
+Sub Main()
+Dim v, o As Object, c As C, d As New C, x, n5 As Object
+On Error Resume Next
+v.T A(1)
+Debug.Print Err.Number: Err.Clear
+o.T A(2)
+Debug.Print Err.Number: Err.Clear
+c.T A(3)
+Debug.Print Err.Number: Err.Clear
+x = v.F(A(4))
+Debug.Print Err.Number: Err.Clear
+x = o.F(A(5))
+Debug.Print Err.Number: Err.Clear
+x = c.F(A(6))
+Debug.Print Err.Number: Err.Clear
+x = v(A(7))
+Debug.Print Err.Number: Err.Clear
+x = o(A(7))
+Debug.Print Err.Number: Err.Clear
+v = 5
+v.T A(8)
+Debug.Print Err.Number: Err.Clear
+TV Em()
+Debug.Print Err.Number: Err.Clear
+TO1 Em()
+Debug.Print Err.Number: Err.Clear
+TV v
+Debug.Print Err.Number: Err.Clear
+v = Empty
+TV v
+Debug.Print Err.Number: Err.Clear
+TO1 v
+Debug.Print Err.Number: Err.Clear
+TO1 5
+Debug.Print Err.Number: Err.Clear
+TO1 ""
+Debug.Print Err.Number: Err.Clear
+TO1 Null
+Debug.Print Err.Number: Err.Clear
+d.Q v
+Debug.Print Err.Number: Err.Clear
+Set o = d
+o.Q v
+Debug.Print Err.Number: Err.Clear
+o.Q 5
+Debug.Print Err.Number: Err.Clear
+TR Em()
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+ 424 
+ 91 
+ 91 
+ 424 
+ 91 
+ 91 
+A 7 
+ 13 
+A 7 
+ 91 
+ 424 
+ 91 
+ 91 
+ 13 
+ 91 
+ 91 
+ 13 
+ 13 
+ 13 
+ 91 
+ 91 
+ 13 
+ 91 

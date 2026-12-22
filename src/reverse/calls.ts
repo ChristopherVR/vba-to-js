@@ -47,6 +47,8 @@ const TRANSPARENT = new Set([
 	'copyRecord',
 	'textRef',
 	'typedRef',
+	'vbReceiver',
+	'asObject',
 	'nullTextRef',
 	'asByteArray',
 	'lateRef',
@@ -492,6 +494,8 @@ export class CallWriter {
 	/** The temporary of the innermost With block: `x`, or the cell `x.value` of a record's. */
 	private isWithSubject(e: B.Node | undefined): boolean {
 		const subject = this.x.proc.withs.at(-1);
+		if (e?.type === 'CallExpression' && this.helperName(e.callee) === 'vbReceiver')
+			return this.isWithSubject(e.arguments[0]);
 		if (e?.type === 'Identifier') return e.name === subject;
 		return (
 			e?.type === 'MemberExpression' &&

@@ -20,6 +20,7 @@ import type { JsExpr, JsId } from '../../ir/nodes';
 import { listsObjects } from '../analysis';
 import { ME } from '../context';
 import { LowerError } from '../errors';
+import { checkedReceiver } from './receiver';
 import { ERL_AT_ERROR } from '../internal';
 import type { Lowering } from '../lowering';
 import { storageVtOf, type Lowered } from '../repr';
@@ -196,7 +197,11 @@ export class CallLowerer {
 	): Lowered {
 		if (target.kind !== 'MemberAccess')
 			throw new LowerError('Late call without object', target.span);
-		const object = this.L.exprs.names.object(target);
+		const object = checkedReceiver(
+			this.L,
+			this.L.exprs.names.object(target),
+			site.params.map((a) => a?.expression ?? null),
+		);
 		const values = proc.params.flatMap((p, i) => {
 			if (p.paramArray) return [...this.args.rest(site).items];
 			const a = site.params[i];
@@ -371,9 +376,15 @@ export class CallLowerer {
 			if (slots) return variant(this.L.settle(rtCall(fn, object, key, slots)));
 		}
 		const { values, named } = this.args.late(args, true);
-		const callExpr = named
-			? rtCall(fn, object, key, values, named)
-			: rtCall(fn, object, key, values);
+		const on =
+			b?.kind === 'errMember'
+				? object
+				: checkedReceiver(
+						this.L,
+						object,
+						args.map((a) => a.value),
+					);
+		const callExpr = named ? rtCall(fn, on, key, values, named) : rtCall(fn, on, key, values);
 		return variant(
 			b?.kind === 'errMember' && args.length === 0 ? callExpr : this.L.settle(callExpr),
 		);

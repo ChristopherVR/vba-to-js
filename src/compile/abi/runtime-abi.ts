@@ -178,6 +178,7 @@ export const RT_MEMBER_LIST = [
 	'self',
 	'setv',
 	'putObject',
+	'recv',
 	'nuls',
 	'midSet',
 	'midBSet',

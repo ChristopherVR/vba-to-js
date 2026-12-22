@@ -1,14 +1,13 @@
 // A variable of a declared type passed ByRef for a Variant parameter. The parameter is that
 // variable: what the procedure stores converts to its type, and a read gives a Variant of that type.
-import { letAs, VbaRuntimeError, VT } from 'vba-interpreter/runtime';
+import { letAs, VT } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
-import { setReference } from './implicit';
+import { asObject, type AnyClass } from './object-checks';
 import { session } from './session';
 import { LOCATION, type Located, type Ref } from './types';
 import { asNumericVariant, fromStored, toValue, type Variant } from './values';
 
 type StoredType = Exclude<VbaTypeName, 'Variant'>;
-type AnyClass = abstract new (...args: never[]) => object;
 
 const NUMBERS: ReadonlySet<string> = new Set([
 	...['Byte', 'Integer', 'Long', 'LongLong', 'LongPtr'],
@@ -26,10 +25,9 @@ export function typedRef(
 ): Located<Variant> {
 	const vt = type === 'LongPtr' ? VT.LongLong : VT[type];
 	const convert = (value: Variant): Variant => {
-		const v = toValue(value);
-		if (vt !== VT.Object) return fromStored(letAs(vt, v, session()));
-		if (v.vt !== VT.Object) throw new VbaRuntimeError(v.vt === VT.Empty ? 91 : 13);
-		return setReference(value, ...classes);
+		return vt === VT.Object
+			? asObject(value, ...classes)
+			: fromStored(letAs(vt, toValue(value), session()));
 	};
 	return {
 		[LOCATION]: { ref: place },

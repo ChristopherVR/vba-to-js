@@ -117,13 +117,13 @@ export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 	],
 	...['dateLit', 'numericLiteral', 'foldedDouble', 'namedArg', 'orderedArgs', 'lateRef'],
 	...['machineState', 'nextCounter', 'popReturn', 'refMidItem', 'vbRequireObject'],
+	...['vbReceiver', 'asObject', 'typedRef'],
 	...['vbStoreArray', 'ref', 'refCopy', 'refTo', 'refItem', 'refProp', 'elementRef', 'each'],
 	...['heldObject', 'failObjects', 'moduleObjects', 'ownObjects', 'withSubject'],
 	...[
 		'objectRef',
 		'objectRefCopy',
 		'textRef',
-		'typedRef',
 		'nullText',
 		'nullTextRef',
 		'nullVariant',
@@ -165,6 +165,7 @@ export function readsArgument(helper: string, i: number): boolean {
 export const MAY_GIVE_OBJECT: ReadonlySet<string> = new Set([
 	...['vbCall', 'vbMember', 'vbIndex', 'CallByName', 'CreateObject', 'GetObject', 'predeclared'],
 	...['defaultForm', 'IIf', 'Choose', 'Switch', 'vbRequireObject', 'withArrayRefs', 'hookEvents'],
+	...['vbReceiver', 'asObject'],
 ]);
 
 /** Whether only asynchronous translations use a helper. */

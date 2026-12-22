@@ -8,7 +8,6 @@ import {
 	copyValue,
 	defineUdt,
 	escape,
-	refOf,
 	tempRef,
 	VbaArray,
 	VbaRuntimeError,
@@ -26,7 +25,7 @@ import {
 } from 'vba-interpreter/runtime';
 import type { Conversions } from './convert';
 import { ElementRef, FieldRef } from './addresses';
-import type { LateArg } from './adapt';
+import { VariableRef, type LateArg } from './adapt';
 import { paramArray, whole } from './param-array';
 import { isP } from './promise';
 
@@ -49,7 +48,7 @@ export class Storage {
 	) {}
 
 	/** A reference over a getter and setter (a variable passed ByRef). */
-	readonly ref = (get: () => Value, set: (v: Value) => void): Ref => refOf(get, set);
+	readonly ref = (get: () => Value, set: (v: Value) => void): Ref => new VariableRef(get, set);
 	/** A temporary reference for an expression passed ByRef. */
 	readonly tmp = (v: Value): Ref => tempRef(v);
 	readonly elemRef = (a: VbaArray, indices: readonly number[]): Ref => new ElementRef(a, indices);

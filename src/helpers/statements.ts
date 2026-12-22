@@ -116,6 +116,12 @@ export function needsObject(target: Variant, name: string): asserts target is ob
 	if (isScalar(target)) throw new VbaRuntimeError(424);
 }
 
+/** The object of a late-bound call whose arguments run code: checked before they run. */
+export function vbReceiver<T extends Variant>(target: T): NonNullable<T> {
+	needsObject(target, '');
+	return target;
+}
+
 /** A statically bound VBA member still requires an assigned object receiver. */
 export function vbRequireObject<T>(target: T): NonNullable<T> {
 	if (target == null) throw new VbaRuntimeError(91);

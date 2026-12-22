@@ -66,6 +66,8 @@ function simpleArgs(sig: ProcSig, args: readonly LateArg[]): MaybePromise<readon
 	args.forEach((a, i) => {
 		const p = sig.params[i];
 		if (!p || p.paramArray || p.vt === 9 || p.vt === 12 || p.vt === 8192) return;
+		// A reference that a host made is not read before the procedure reads it.
+		if (isRef(a) && p.byRef && !(a instanceof Cell || a instanceof VariableRef)) return;
 		const v = isRef(a) ? a.get() : a;
 		if (v.vt !== 9) return;
 		out ??= [...args];
@@ -76,12 +78,24 @@ function simpleArgs(sig: ProcSig, args: readonly LateArg[]): MaybePromise<readon
 	return list.some(isP) ? Promise.all(list) : (list as LateArg[]);
 }
 
+/** A variable of the program given by reference. */
+export class VariableRef implements Ref {
+	constructor(
+		readonly get: () => Value,
+		private readonly store: (v: Value) => void,
+	) {}
+
+	set(v: Value): void {
+		this.store(copyValue(v));
+	}
+}
+
 export class Adapter {
 	constructor(
 		private readonly conv: Conversions,
 		private readonly env: VbaEnv,
-		/** Error 13 for an object of another class than the parameter's. */
-		private readonly check: (v: Value, className: string) => Value,
+		/** Error 13 for what is no object, or one of another class than the parameter's. */
+		private readonly check: (v: Value, className?: string) => Value,
 		/** The cell of a value given to a ByRef parameter that can hold an object. */
 		private readonly cell: (v: Value) => Ref = tempRef,
 	) {}
@@ -177,10 +191,7 @@ export class Adapter {
 			if (!p.optional) throw new VbaRuntimeError(449);
 			return undefined;
 		}
-		if (p.className !== undefined) {
-			const v = isRef(a) ? a.get() : a;
-			if (v.vt === 9) this.check(v, p.className);
-		}
+		if (p.vt === 9) this.check(isRef(a) ? a.get() : a, p.className);
 		if (p.byRef) {
 			if (isRef(a)) return p.checked ? this.convertedRef(a, p.vt, a.get()) : a;
 			return this.temporary(p.vt === 8192 ? copyValue(a) : this.store(p.vt, a), p.vt);

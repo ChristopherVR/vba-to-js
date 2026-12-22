@@ -25,7 +25,7 @@ export function classFacts(o: VbaObject): ClassFacts | null {
 	return { name: opts.name, implements: opts.form ? [...list, 'UserForm'] : list };
 }
 
-/** What a ByRef Variant parameter stores in the object variable it refers to (13 for no object). */
+/** What an object parameter takes, or a ByRef Variant one stores: error 13 for no object, 91 for Empty. */
 export function putObject(v: Value, className?: string): Value {
 	if (v.vt !== 9) throw new VbaRuntimeError(v.vt === 0 ? 91 : 13);
 	return setv(v, className);

@@ -23,6 +23,7 @@ import { find } from './lookup';
 import { VariantMath } from './library-adapter';
 import { CBool, CByte, CDate, CInt, CLng, CSng, CStr } from './library-text';
 import { session } from './session';
+import { setReference } from './object-checks';
 import { vbCall } from './statements';
 import {
 	fromStored,
@@ -100,21 +101,6 @@ export function asVariant(value: Variant, member?: string): Variant {
 	if (v.v === null) throw new VbaRuntimeError(91);
 	if (member === undefined) return readDefault(value as object);
 	return member === '' ? noMember('') : vbCall(value, member);
-}
-
-/**
- * A Set from a Variant or an Object accepts an object or Nothing and keeps the original reference.
- * `classes` are the ones the variable's declared type allows (error 13 for any other).
- */
-export function setReference<T>(
-	value: T,
-	...classes: readonly (abstract new (...args: never[]) => object)[]
-): T {
-	const v = toValue(value);
-	if (v.vt !== 9) throw new VbaRuntimeError(424);
-	if (classes.length > 0 && v.v !== null && !classes.some((c) => value instanceof c))
-		throw new VbaRuntimeError(13);
-	return value;
 }
 
 /** A bare assignment in plain Basic preserves object identity, including in a Variant.
