@@ -334,13 +334,21 @@ export class CallTranslator {
 		return this.args.withRefs(
 			actual,
 			call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [
-				args.every((a) => !a.value || this.isInert(a.value))
-					? object
-					: call(this.x.helper('vbReceiver'), [object]),
+				this.lateReceiver(
+					object,
+					args.map((a) => a.value),
+				),
 				str(canonical),
 				...actual,
 			]),
 		);
+	}
+
+	/** `object` of a late-bound call, checked before any of `sources` runs code. */
+	lateReceiver(object: Expr, sources: readonly (Expression | null | undefined)[]): Expr {
+		return sources.every((e) => !e || this.isInert(e))
+			? object
+			: call(this.x.helper('vbReceiver'), [object]);
 	}
 
 	/** A literal, or a variable whose reading creates no object: evaluating it runs no code. */

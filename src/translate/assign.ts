@@ -16,6 +16,7 @@ import { IndexedStores } from './indexed-stores';
 import { accessorForm, isWatched } from './members';
 import { autoInstance } from './locals';
 import { isByteArray } from './types';
+import { holdsObject } from './lifetime';
 import { nullableStore } from './null-text';
 import { nativeNumber, variantExpr } from './numeric-variant';
 
@@ -83,7 +84,9 @@ export class AssignTranslator {
 			isPlace &&
 			this.x.typeOf(s.value).kind === t.kind
 		) {
-			if (t.kind === 'udt' && this.ctx.facts.recordPlaces && named(s.target))
+			// What stands for a record that holds objects must see them go: it is assigned in place.
+			const inPlace = this.ctx.facts.recordPlaces || (this.ctx.facts.terminators && holdsObject(t));
+			if (t.kind === 'udt' && inPlace && named(s.target))
 				return call(this.x.helper('copyRecord'), [v, this.x.expr(s.target)]);
 			return call(this.x.helper('copy'), [v]);
 		}

@@ -226,8 +226,10 @@ export function storeReference(
 		const classes = declaredClasses(x, target);
 		if (classes.length > 0) return call(x.helper('setReference'), [value, ...classes]);
 	}
+	// A value that is no object at all is refused (424) where dropping the old object would show.
+	const valued = x.ctx.facts.terminators && (from.kind === 'scalar' || from.kind === 'array');
 	return (target.kind === 'variant' || (target.kind === 'object' && !x.calls.fromHost(source))) &&
-		x.typeOf(source).kind === 'variant'
+		(from.kind === 'variant' || valued)
 		? call(x.helper('setReference'), [value])
 		: present(value);
 }

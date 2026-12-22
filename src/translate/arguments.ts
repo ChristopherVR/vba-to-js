@@ -277,6 +277,8 @@ export class ArgumentTranslator {
 				if (e.kind === 'CallOrIndex') this.arrayRefs.add(place);
 				return place;
 			}
+			// The parameter's own cell holds the value while the rest runs.
+			if (holdsObject(param.type)) this.x.proc?.operands.delete(e);
 			const expr =
 				nullableStore(this.x, param, e) ??
 				(param.type.kind === 'variant'

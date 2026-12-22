@@ -188,13 +188,21 @@ export function countObjects(
 	const begin = [slots.length ? read : none, proc.ctx.isClass ? id('this') : none];
 	if (cells.length) begin.push({ kind: 'array', items: cells.map((p) => id(proc.localName(p))) });
 	while (begin.at(-1) === none) begin.pop();
+	const lent = params.flatMap((p): Expr[] => {
+		const name = id(proc.localName(p));
+		// A ParamArray that the procedure writes is a variable, which counts for itself.
+		if (p.paramArray)
+			return proc.ctx.facts.writtenRests.has(p) ? [] : [{ kind: 'spread', operand: name }];
+		const lends = p.passing !== 'ByVal' && p.type.kind !== 'array' && holdsObject(p.type);
+		return lends ? [name] : [];
+	});
 	return [
 		exprStmt(call(x.helper('beginObjects'), begin)),
 		{
 			kind: 'try',
 			block,
 			param: error,
-			handler: [{ kind: 'throw', value: call(x.helper('failObjects'), [id(error)]) }],
+			handler: [{ kind: 'throw', value: call(x.helper('failObjects'), [id(error), ...lent]) }],
 			finalizer: [
 				exprStmt(call(x.helper('finishObjects'), proc.resultName ? [id(proc.resultName)] : [])),
 			],

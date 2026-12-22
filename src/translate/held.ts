@@ -68,7 +68,8 @@ class Operands {
 		const byRef: boolean[] = site
 			? [
 					...site.params.map((a) => a?.passing === 'ref'),
-					...site.rest.map((_, i) => site.restPassing?.[i] === 'ref'),
+					// A ParamArray that is written to stands for a field, too.
+					...site.rest.map((e, i) => site.restPassing?.[i] === 'ref' || this.isField(e)),
 				]
 			: args.map((a) => !a.byVal && invocation?.kind === 'member');
 		this.list(
@@ -103,6 +104,10 @@ class Operands {
 		sources.slice(0, last).forEach((e, i) => !(byRef[i] && this.stands(e, late)) && this.hold(e));
 	}
 
+	private isField(e: Expression | null | undefined): boolean {
+		return e?.kind === 'MemberAccess' && this.bound.binding(e)?.kind === 'udtField';
+	}
+
 	/** Whether a parameter given `e` ByRef stands for it: a variable, or what `lent` holds. */
 	private stands(e: Expression | null | undefined, late: boolean): boolean {
 		if (e?.kind === 'CallOrIndex') {
@@ -121,8 +126,7 @@ class Operands {
 	private lent(e: Expression | null | undefined, late: boolean): void {
 		if (!e || !holdsObject(this.x.typeOf(e)) || !this.stands(e, late)) return;
 		if (e.kind === 'CallOrIndex') this.hold(e.target);
-		else if (e.kind === 'MemberAccess' && this.bound.binding(e)?.kind === 'udtField')
-			this.hold(e.object);
+		else if (e.kind === 'MemberAccess' && this.isField(e)) this.hold(e.object);
 	}
 
 	/** `o.Member = value` and `o.Member(i) = value`: the object is evaluated first. */

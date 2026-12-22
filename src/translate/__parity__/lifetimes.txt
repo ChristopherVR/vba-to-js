@@ -1169,3 +1169,241 @@ bye a
 handler 5 
 bye q
  0 
+=== Class_Terminate: loops and blocks that fail to start
+--- M standard
+Sub NoItems()
+Dim e: On Error Resume Next
+For Each e In Mk("scalar").Self
+Debug.Print "body"
+Next
+Debug.Print "after"; Err.Number
+End Sub
+Sub JumpingNoItems()
+Dim e: On Error GoTo H
+For Each e In Mk("jump").Self
+Next
+Debug.Print "never"
+Exit Sub
+H: Debug.Print "handler"; Err.Number
+Resume Done
+Done: Debug.Print "done"
+End Sub
+Sub OtherRecord()
+Dim i: On Error GoTo H
+Set GR.O = Mk("field")
+With GR
+Set .O = Mk("next"): .V = Array(Mk("element"))
+Debug.Print "stored"
+Err.Raise 5
+Back: Debug.Print .O.N
+.V = Empty
+End With
+Set GR.O = Nothing
+Exit Sub
+H: Debug.Print "handler"; Err.Number
+Resume Back
+End Sub
+Sub Main()
+Call NoItems: JumpingNoItems: OtherRecord
+End Sub
+--- L standard
+Public Type T
+O As C
+V As Variant
+End Type
+Public GR As T
+Public GRs() As T
+Public GV
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Function Rec(n) As T
+Set Rec.O = Mk(n)
+End Function
+Function Same(x)
+Set Same = x
+End Function
+Function Boom(ByVal x) As C
+Err.Raise 5
+End Function
+--- C class
+Public N
+Public O As C
+Public V
+Public Property Set Q(ByVal i, ByVal x As C)
+Debug.Print "Q"; i
+End Property
+Public Sub P(ByVal x, ByVal y)
+Debug.Print "P"
+End Sub
+Public Sub Wr(ByRef x, ByRef y)
+Debug.Print "wr": Set x = Nothing: Debug.Print "x gone": Set y = Nothing: Debug.Print "y gone"
+End Sub
+Public Function Self() As C
+Set Self = Me
+End Function
+Private Sub Class_Terminate()
+On Error Resume Next
+Debug.Print "bye "; N
+End Sub
+--- prints
+bye scalar
+body
+after 0 
+bye jump
+handler 0 
+done
+bye field
+stored
+handler 5 
+next
+bye element
+bye next
+=== Class_Terminate: temporaries of late calls and failed calls
+--- M standard
+Sub Unwritten(ByRef a As C, ByRef b, ByVal d)
+Err.Raise 9
+End Sub
+Sub TakeRest(ParamArray p())
+Set GR.O = Nothing: Debug.Print "dropped"
+Debug.Print p(0).N: Set p(0) = Nothing: Debug.Print "rest"
+End Sub
+Sub Main()
+Dim x As Object, r As T: Set x = Mk("late")
+On Error Resume Next
+x.Wr Mk("a"), Mk("b"): Debug.Print "called"
+Unwritten Mk("c"), Array(Mk("d")), 1: Debug.Print Err.Number: Err.Clear
+Same(Mk("e")).P Boom(1), Mk("f"): Debug.Print Err.Number: Err.Clear
+Set GR.O = Mk("g"): TakeRest GR.O: Debug.Print GR.O Is Nothing
+Set r.O = Mk("h"): r = Rec("i"): Debug.Print "assigned"
+r = Rec(1 / 0): Debug.Print Err.Number; r.O.N: Err.Clear
+End Sub
+--- L standard
+Public Type T
+O As C
+V As Variant
+End Type
+Public GR As T
+Public GRs() As T
+Public GV
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Function Rec(n) As T
+Set Rec.O = Mk(n)
+End Function
+Function Same(x)
+Set Same = x
+End Function
+Function Boom(ByVal x) As C
+Err.Raise 5
+End Function
+--- C class
+Public N
+Public O As C
+Public V
+Public Property Set Q(ByVal i, ByVal x As C)
+Debug.Print "Q"; i
+End Property
+Public Sub P(ByVal x, ByVal y)
+Debug.Print "P"
+End Sub
+Public Sub Wr(ByRef x, ByRef y)
+Debug.Print "wr": Set x = Nothing: Debug.Print "x gone": Set y = Nothing: Debug.Print "y gone"
+End Sub
+Public Function Self() As C
+Set Self = Me
+End Function
+Private Sub Class_Terminate()
+On Error Resume Next
+Debug.Print "bye "; N
+End Sub
+--- prints
+wr
+x gone
+y gone
+bye a
+bye b
+called
+bye d
+bye c
+ 9 
+bye e
+ 0 
+bye g
+dropped
+True
+bye h
+assigned
+ 11 i
+bye i
+bye late
+=== Class_Terminate: errors of stores and members
+--- M standard
+Function Noisy(n) As C
+Debug.Print "noisy "; n: Set Noisy = Mk(n)
+End Function
+Sub Main()
+Dim x As Object, v, f(1) As Variant
+On Error Resume Next
+Set f(0) = Mk("f0"): v = f
+ReDim Preserve v(3): Debug.Print Err.Number: Err.Clear
+Set x = Mk("x")
+x(1) = Noisy("a"): Debug.Print Err.Number: Err.Clear
+x.N(0) = 1: Debug.Print Err.Number: Err.Clear
+Debug.Print x.N(0): Debug.Print Err.Number: Err.Clear
+v = 5
+v(0).V = Noisy("b"): Debug.Print Err.Number: Err.Clear
+Set x.Q(1) = Array(1): Debug.Print Err.Number: Err.Clear
+End Sub
+--- L standard
+Public Type T
+O As C
+V As Variant
+End Type
+Public GR As T
+Public GRs() As T
+Public GV
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Function Rec(n) As T
+Set Rec.O = Mk(n)
+End Function
+Function Same(x)
+Set Same = x
+End Function
+Function Boom(ByVal x) As C
+Err.Raise 5
+End Function
+--- C class
+Public N
+Public O As C
+Public V
+Public Property Set Q(ByVal i, ByVal x As C)
+Debug.Print "Q"; i
+End Property
+Public Sub P(ByVal x, ByVal y)
+Debug.Print "P"
+End Sub
+Public Sub Wr(ByRef x, ByRef y)
+Debug.Print "wr": Set x = Nothing: Debug.Print "x gone": Set y = Nothing: Debug.Print "y gone"
+End Sub
+Public Function Self() As C
+Set Self = Me
+End Function
+Private Sub Class_Terminate()
+On Error Resume Next
+Debug.Print "bye "; N
+End Sub
+--- prints
+ 10 
+noisy a
+bye a
+ 0 
+ 450 
+ 450 
+ 13 
+ 424 
+bye f0
+bye x

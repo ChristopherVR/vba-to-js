@@ -15,11 +15,12 @@ Private Sub Class_Terminate()
 End Sub
 `;
 
-async function run(source: string, klass = trace) {
+async function run(source: string, klass = trace, owner?: string) {
 	const result = await translateAndRun(
 		[
 			{ name: 'M', kind: 'standard', source },
 			{ name: 'Trace', kind: 'class', source: klass },
+			...(owner === undefined ? [] : [{ name: 'Owner', kind: 'class' as const, source: owner }]),
 		],
 		'M',
 		'Main',
@@ -420,5 +421,77 @@ End Function
 End Sub
 `);
 		expect(printed).toEqual(['new', 'built', 'release deep', 'done']);
+	});
+
+	it('terminates a chain of owners longer than the stack', async () => {
+		const { printed } = await run(
+			`Public Ended As Long
+Sub Main()
+    Dim last As Owner, item As Owner, i As Long
+    For i = 1 To 20000
+        Set item = New Owner
+        item.Held = Array(last)
+        Set last = item
+    Next
+    Set item = Nothing
+    Debug.Print "built"
+    Set last = Nothing
+    Debug.Print Ended
+End Sub
+`,
+			trace,
+			`Public Held As Variant
+Private Sub Class_Terminate()
+    Ended = Ended + 1
+End Sub
+`,
+		);
+		expect(printed).toEqual(['built', ' 20000 ']);
+	});
+
+	it('ends a recursion that holds objects with error 28', async () => {
+		const { printed } = await run(`Sub Deeper(ByVal item As Trace)
+    Deeper item
+End Sub
+Sub Main()
+    On Error Resume Next
+    Dim t As New Trace
+    t.Tag = "once"
+    Deeper t
+    Debug.Print Err.Number
+End Sub
+`);
+		expect(printed).toEqual(['new', ' 28 ', 'release once']);
+	});
+
+	it('names the ByRef parameters of a procedure that fails', async () => {
+		const code = translateModules([
+			{
+				name: 'M',
+				kind: 'standard',
+				source: `Sub Give(item As Trace, ByVal other As Trace, count As Long, ParamArray rest())
+    Debug.Print item.Tag; count
+End Sub
+`,
+			},
+			{ name: 'Trace', kind: 'class', source: trace },
+		]).modules[0]!.code;
+		expect(code).toContain('throw failObjects(e, item, ...rest);');
+	});
+
+	it('checks the object of a store before its arguments and value run', async () => {
+		const { printed } = await run(`${owners}Sub Main()
+    On Error Resume Next
+    Dim v As Variant, t As Trace
+    v = Array(Empty, Nothing)
+    v(1).Tag(Make("index").Tag) = Make("value").Tag
+    Debug.Print Err.Number
+    Err.Clear
+    Set t = Make("kept")
+    Set t = v
+    Debug.Print Err.Number; t.Tag
+End Sub
+`);
+		expect(printed).toEqual([' 91 ', 'new', ' 424 kept', 'release kept']);
 	});
 });

@@ -86,15 +86,21 @@ export class ReferenceTranslator {
 			const qualified = e.kind === 'MemberAccess';
 			const variable = this.x.variable(b.symbol, qualified);
 			if (!ctx.isOther(module)) return this.accessorRef(variable, this.address(b.symbol));
-			const setter = ctx.imports.fromModule(
-				module,
-				ctx.generated(module).setter(ctx.valueName(name)),
-				qualified,
-			);
+			const address = this.address(b.symbol);
+			// Nothing assigns a variable whose module has no setter: a With block only reads it.
+			const setter = ctx.facts.sharedWrites.has(b.symbol)
+				? [
+						ctx.imports.fromModule(
+							module,
+							ctx.generated(module).setter(ctx.valueName(name)),
+							qualified,
+						),
+					]
+				: address.map(() => id('undefined'));
 			return call(this.x.helper('refTo'), [
 				{ kind: 'arrow', params: [], body: variable },
-				setter,
-				...this.address(b.symbol),
+				...setter,
+				...address,
 			]);
 		}
 		if (e.kind === 'Name' && b) {
