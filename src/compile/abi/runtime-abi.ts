@@ -228,6 +228,7 @@ export const RT_MEMBER_LIST = [
 	'pinT',
 	'pinV',
 	'autoEl',
+	'pinN',
 ] as const;
 
 export type RtMember = (typeof RT_MEMBER_LIST)[number];

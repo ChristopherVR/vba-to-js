@@ -169,6 +169,28 @@ End Sub`);
 		expect(await printed([main, source, sink])).toEqual(['True', 'True']);
 	});
 
+	it('creates an element of an As New array passed ByRef', async () => {
+		const item = cls('Item', 'Public N As Long');
+		const main = mod(`Public Pool(2) As New Item
+Function At(ByVal i As Long) As Long
+  Debug.Print "at"
+  At = i
+End Function
+Sub Typed(ByRef x As Item): x.N = x.N + 1: End Sub
+Sub Untyped(ByRef x): x.N = x.N + 10: End Sub
+Sub Clear(ByRef x As Item): Set x = Nothing: End Sub
+Sub Main()
+  Dim a(1) As New Item, d() As New Item
+  Typed a(At(1)): Untyped a(1): Typed a(1)
+  ReDim d(1)
+  Untyped d(0): Typed Pool(2)
+  Debug.Print a(1).N; d(0).N; Pool(2).N
+  Clear a(1)
+  Debug.Print a(1).N
+End Sub`);
+		expect(await printed([main, item])).toEqual(['at', ' 12  10  1 ', ' 0 ']);
+	});
+
 	it('sees a Static local written by a recursive activation', async () => {
 		const main = mod(`Sub P(x As Long, n As Long)
   Static s As Long
