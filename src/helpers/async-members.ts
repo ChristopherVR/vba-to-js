@@ -13,8 +13,8 @@ import { hostArgument, memberArguments } from './late-args';
 import { dispatchName, find, findOwn, read } from './lookup';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
+import { each } from './loops';
 import {
-	each,
 	indexTuple,
 	invokeMember,
 	isScalar,

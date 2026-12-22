@@ -1,14 +1,11 @@
 // The VBA statements that change a string in place (`Mid(s, i, n) = x`, `LSet s = x`,
 // `RSet s = x`) as functions returning the new string, and the late-bound accesses translated
 // code cannot type: `v(i)` on a Variant (an array element or an object's default member),
-// `obj = v` through a default member, and `For Each` over anything enumerable.
+// `obj = v` through a default member. Loops are in `loops.ts`.
 import {
 	VbaRuntimeError,
 	VT,
-	add,
 	alignString,
-	letAs,
-	vInt,
 	given,
 	letDefault,
 	midAssign,
@@ -16,12 +13,8 @@ import {
 	noMember,
 	notSupported,
 	placeArgs,
-	scalar,
-	toDbl,
-	toInt,
-	type VbaArray,
 } from 'vba-interpreter/runtime';
-import { DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, DISPATCH_PREFIX, NEW_ENUM } from '../bridge/names';
+import { DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, DISPATCH_PREFIX } from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
 import { CLng } from './library-text';
 import { hostArgument, memberArguments, lateValue } from './late-args';
@@ -31,7 +24,7 @@ import { NamedArgument, runtimeObject, splitArguments } from './runtime-object';
 import { hostReference } from './lifetime';
 import { session } from './session';
 import { elementRef, ref, refItem, type Ref } from './types';
-import { codec, fromValue, fromVariant, fromStored, toValue, type Variant } from './values';
+import { codec, fromValue, fromVariant, toValue, type Variant } from './values';
 
 const midSetter =
 	(replace: typeof midAssign) =>
@@ -331,98 +324,4 @@ export function vbLetDefault(
 		return;
 	}
 	vbSetMember(target, member, value);
-}
-
-/**
- * `For Each x In obj`: arrays and iterables as they are, error 438 otherwise.
- * An unallocated managed array raises 92. With inline Resume Next, a simple
- * control variable retains its value and the body runs once on the broken loop.
- */
-export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable<Variant> {
-	const bridge = runtimeObject(target);
-	if (bridge) return bridge.each();
-	const store = arrayStore(target);
-	if (store?.rank === 0) {
-		const error = new VbaRuntimeError(92);
-		if (!resumeItem) throw error;
-		session().err.capture(error);
-		return resumeItem;
-	}
-	if (store) return locking(store, target as Iterable<Variant>);
-	if (Array.isArray(target)) return target;
-	if (target !== null && typeof target === 'object') {
-		const name = dispatchName(target, NEW_ENUM);
-		if (name) {
-			const values = vbMember(target, name);
-			if (values !== null && typeof values === 'object' && Symbol.iterator in values)
-				return values as Iterable<Variant>;
-			return noMember('_NewEnum');
-		}
-	}
-	if (target !== null && typeof target === 'object' && Symbol.iterator in target) return target;
-	return noMember('_NewEnum');
-}
-
-/** Walks an array, which cannot be resized meanwhile (error 10). */
-function* locking(store: VbaArray, items: Iterable<Variant>): Generator<Variant> {
-	store.locked++;
-	try {
-		yield* items;
-	} finally {
-		store.locked--;
-	}
-}
-
-/** Round the selector once, then validate the range for computed jumps. */
-export function onBranch(value: Variant): number {
-	const index = toInt(scalar(toValue(value)), session());
-	if (index < 0 || index > 255) throw new VbaRuntimeError(5);
-	return index;
-}
-
-/** `Return` after `GoSub`: the place to continue at; error 3 when no GoSub is pending. */
-export function popReturn(stack: Pick<string[], 'pop'>): string {
-	const to = stack.pop();
-	if (to === undefined) throw new VbaRuntimeError(3);
-	return to;
-}
-
-/**
- * A bound of a For loop from a Variant, for JavaScript to compare: Empty is 0, a String its number
- * (`start` keeps it, as the counter does), and Null raises 94.
- */
-export function loopBound(value: Variant, start?: 'start'): Variant {
-	const v = scalar(toValue(value));
-	if (v.vt === VT.Null) throw new VbaRuntimeError(94);
-	if (v.vt === VT.Empty) return 0;
-	if (v.vt !== VT.String) return value;
-	const number = toDbl(v, session());
-	return start ? value : number;
-}
-
-/** Next adds the frozen Step to the value currently in the loop variable. */
-export function nextCounter(
-	counter: Variant,
-	type:
-		| 'Byte'
-		| 'Integer'
-		| 'Long'
-		| 'Single'
-		| 'Date'
-		| 'Variant'
-		| 'Currency'
-		| 'LongLong'
-		| 'LongPtr'
-		| 'Decimal',
-	step?: Variant,
-): Variant {
-	const s = session();
-	const delta = arguments.length === 2 ? vInt(1) : toValue(step);
-	const value = toValue(counter);
-	if (type === 'Variant') return fromVariant(add(value, delta, false, s));
-	const vt = type === 'LongPtr' ? VT.LongLong : VT[type];
-	const exact =
-		type === 'Currency' || type === 'LongLong' || type === 'LongPtr' || type === 'Decimal';
-	const next = add(exact ? letAs(vt, value, s) : value, delta, true, s);
-	return fromStored(letAs(vt, next, s));
 }

@@ -156,11 +156,6 @@ export {
 	MidSet,
 	MidSetRef,
 	RSet,
-	each,
-	loopBound,
-	nextCounter,
-	onBranch,
-	popReturn,
 	refIndex,
 	refMidItem,
 	vbCall,
@@ -174,6 +169,7 @@ export {
 	vbStoreIndex,
 	vbStoreProperty,
 } from './statements';
+export { each, loopBound, nextCounter, onBranch, popReturn } from './loops';
 // The awaited forms asynchronous translations use (`async: true`). They come last, so that a
 // project translated without them gets the same helpers file as before.
 export { VbaFilesAsync } from './async-files';

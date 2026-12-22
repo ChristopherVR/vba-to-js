@@ -16,7 +16,7 @@ import {
 import type { VbaTypeName } from '../bridge/types';
 import { syncObjects } from './lifetime';
 import { session } from './session';
-import { each } from './statements';
+import { each } from './loops';
 import type { Ref } from './types';
 import { fromStored, fromVariant, toValue, type Variant } from './values';
 

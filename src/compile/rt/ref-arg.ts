@@ -3,7 +3,7 @@
 // by reference what an ordinary one passes by value.
 import { Cell, resolveDefaultMaybe, type MaybePromise, type Ref } from 'vba-interpreter/runtime';
 import type { Adapter } from './adapt';
-import { setv } from './classes';
+import { setv } from './class-values';
 import { isP } from './promise';
 
 /**

@@ -17,7 +17,7 @@ import {
 } from 'vba-interpreter/exec';
 import { Addresses } from './addresses';
 import { Adapter } from './adapt';
-import { setv } from './classes';
+import { setv } from './class-values';
 import { Conversions } from './convert';
 import { Declares } from './declares';
 import { DataStructs } from './data-structs';

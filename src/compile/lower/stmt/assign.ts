@@ -11,22 +11,24 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { libraryKey } from '../../abi/library-key';
-import { array, arrow, call, exprStmt, lit, method, prop, rt, rtCall } from '../../ir/build';
+import { array, call, exprStmt, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
-import type { LateArguments } from '../expr/args';
 import { LowerError } from '../errors';
 import { holdsObjects } from '../analysis';
 import { isNumeric } from '../coerce';
 import { PropertyStoreLowerer } from './property-store';
+import { ValueStoreLowerer } from './value-store';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
 
 export class AssignmentLowerer {
 	private readonly props: PropertyStoreLowerer;
+	private readonly values: ValueStoreLowerer;
 
 	constructor(private readonly L: Lowering) {
 		this.props = new PropertyStoreLowerer(L);
+		this.values = new ValueStoreLowerer(L);
 	}
 
 	lower(s: AssignmentStatement): JsStmt[] {
@@ -50,7 +52,8 @@ export class AssignmentLowerer {
 			return this.indexed(s.target, raw, false, true);
 		// A plain Basic Variant keeps either an object or a scalar. Use the direct
 		// store, skipping both Set's object check and Let's default member read.
-		if (basic === 'variant' && b?.kind === 'dynamic') return [this.dynamic(b, null, raw, 'basic')];
+		if (basic === 'variant' && b?.kind === 'dynamic')
+			return [this.values.dynamic(b, null, raw, 'basic')];
 		if (basic === 'variant') {
 			// Runtime field and array stores already make their own value copy.
 			const runtimeStore = b?.kind === 'udtField' || invocation?.kind === 'index';
@@ -85,7 +88,7 @@ export class AssignmentLowerer {
 			if (place.type.kind === 'object') {
 				// `x = 5` on an object variable assigns its object's default member (an As New
 				// variable's object is created first).
-				return [this.letDefault(this.L.value(target), rhs)];
+				return [this.values.letDefault(this.L.value(target), rhs)];
 			}
 			if (place.type.kind === 'udt') {
 				// A UDT variable is storage: the fields are copied in, the record keeps its identity.
@@ -185,12 +188,6 @@ export class AssignmentLowerer {
 		return exprStmt(call(prop(rt('B'), libraryKey(entry.setter)), this.letValue(rhs)));
 	}
 
-	/** `$.ldef(object, value)`: a Let to a place declared as an object. */
-	private letDefault(object: JsExpr, value: Lowered | JsExpr): JsStmt {
-		const v = 'expr' in value ? this.L.coerce.toValue(value) : value;
-		return exprStmt(this.L.settle(rtCall('ldef', object, v)));
-	}
-
 	private indexed(
 		target: Extract<Expression, { kind: 'CallOrIndex' }>,
 		value: JsExpr,
@@ -217,7 +214,7 @@ export class AssignmentLowerer {
 				// An element of an object array (As New ones created first) assigns its object's
 				// default member; any other element stores the right side's Let value.
 				if (element.kind === 'object')
-					return [...t.pre, this.letDefault(this.L.value(target), t.ref)];
+					return [...t.pre, this.values.letDefault(this.L.value(target), t.ref)];
 				const arr = this.L.calls.arrayOf(target.target);
 				const at = this.L.calls.args.indices(target.args);
 				// A record element is storage, as a record variable is.
@@ -233,7 +230,7 @@ export class AssignmentLowerer {
 				const tb = this.L.ctx.bound.binding(target.target);
 				if (tb?.kind === 'dynamic') {
 					return [
-						this.dynamic(
+						this.values.dynamic(
 							tb,
 							this.L.calls.args.late(target.args),
 							value,
@@ -289,8 +286,8 @@ export class AssignmentLowerer {
 				const b = this.L.ctx.bound.binding(target.target);
 				const args = this.L.calls.args.late(target.args);
 				if (b?.kind === 'dynamic' && !basic)
-					return [this.dynamic(b, args, value, set ? 'set' : 'let')];
-				return this.item(this.L.value(target.target), args, value, set, basic);
+					return [this.values.dynamic(b, args, value, set ? 'set' : 'let')];
+				return this.values.item(this.L.value(target.target), args, value, set, basic);
 			}
 			default:
 				throw new LowerError('This call cannot be assigned to', target.span);
@@ -316,22 +313,7 @@ export class AssignmentLowerer {
 		}
 		if (!inv.indexResult) return this.props.store(target, inv.group, inv.site, value, set);
 		const base = this.L.coerce.toValue(this.L.calls.result(target, inv.group));
-		return this.item(base, this.L.calls.args.late(args), value, set, false);
-	}
-
-	/** `v(args) = value` decided at run time: an array element or a default member. */
-	private item(
-		v: JsExpr,
-		{ values, named }: LateArguments,
-		value: JsExpr,
-		set: boolean,
-		basic: boolean,
-	): JsStmt[] {
-		const names = named ? [named] : [];
-		const store = set
-			? rtCall('idxSet', v, values, value, ...names)
-			: rtCall('idxLet', v, values, value, ...(basic || named ? [lit(basic)] : []), ...names);
-		return [exprStmt(this.L.settle(store))];
+		return this.values.item(base, this.L.calls.args.late(args), value, set, false);
 	}
 
 	private member(
@@ -343,7 +325,7 @@ export class AssignmentLowerer {
 		switch (b?.kind) {
 			case 'udtField': {
 				if (!set && b.field.type.kind === 'object' && !b.field.bounds)
-					return [this.letDefault(this.L.value(target), value)];
+					return [this.values.letDefault(this.L.value(target), value)];
 				const v = set ? value : this.stored(value, b.field.type);
 				// A UDT field does not count references: an object stored there is never terminated.
 				const kept =
@@ -372,53 +354,7 @@ export class AssignmentLowerer {
 
 	private named(target: Expression, b: Binding | null, value: JsExpr, set: boolean): JsStmt[] {
 		if (b?.kind === 'procedure') return this.call(target, target, [], value, set);
-		if (b?.kind === 'dynamic') return [this.dynamic(b, null, value, set ? 'set' : 'let')];
+		if (b?.kind === 'dynamic') return [this.values.dynamic(b, null, value, set ? 'set' : 'let')];
 		throw new LowerError(`Cannot assign to ${b?.kind ?? 'this name'}`, target.span);
-	}
-
-	private dynamic(
-		b: Extract<Binding, { kind: 'dynamic' }>,
-		args: LateArguments | null,
-		value: JsExpr,
-		access: 'let' | 'set' | 'basic',
-		basicIndex = false,
-	): JsStmt {
-		const me = b.document && this.L.ctx.module.hasMe ? ME : lit(null);
-		let fallback: JsExpr = lit(null);
-		if (b.fallback) {
-			const place = this.L.places.variable(b.fallback);
-			const v = this.L.ctx.temp('v');
-			if (args) {
-				const indices = this.L.ctx.temp('indices');
-				const names = this.L.ctx.temp('names');
-				const held = place.read();
-				fallback = arrow(
-					[v, indices, names],
-					access === 'set'
-						? rtCall('idxSet', held, indices, v, names)
-						: rtCall('idxLet', held, indices, v, lit(basicIndex), names),
-				);
-			} else {
-				const stored = this.L.coerce.toRepr(
-					{ expr: v, repr: { kind: 'value', vt: 12 }, type: b.fallback.type },
-					place.repr,
-				);
-				fallback = arrow([v], [place.write(stored)]);
-			}
-		}
-		return exprStmt(
-			this.L.settle(
-				rtCall(
-					'dynLet',
-					me,
-					lit(b.name),
-					args?.values ?? array([]),
-					value,
-					fallback,
-					lit(access),
-					...(args?.named ? [args.named] : []),
-				),
-			),
-		);
 	}
 }

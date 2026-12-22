@@ -22,7 +22,7 @@ import {
 import { decodeSig, type ProcSig } from '../abi/signature';
 import { isRef, type Adapter, type LateArg, type LateProc, type NativeProc } from './adapt';
 import { letPort } from './let';
-import { readWithArgs, storeWithArgs } from './objects';
+import { readWithArgs, storeWithArgs } from './held-args';
 import { isP } from './promise';
 import { ClassInstance, CompiledClass, type ClassMember } from './classes';
 import type { RunEntry } from './entry';
