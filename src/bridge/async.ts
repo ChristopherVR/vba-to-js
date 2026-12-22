@@ -108,6 +108,7 @@ export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 		'Erl',
 	],
 	...[
+		'loadedForms',
 		'hookEvents',
 		'watchEvents',
 		'beginObjects',
@@ -165,7 +166,7 @@ export function readsArgument(helper: string, i: number): boolean {
 export const MAY_GIVE_OBJECT: ReadonlySet<string> = new Set([
 	...['vbCall', 'vbMember', 'vbIndex', 'CallByName', 'CreateObject', 'GetObject', 'predeclared'],
 	...['defaultForm', 'IIf', 'Choose', 'Switch', 'vbRequireObject', 'withArrayRefs', 'hookEvents'],
-	...['vbReceiver', 'asObject'],
+	...['vbReceiver', 'asObject', 'loadedForms'],
 ]);
 
 /** Whether only asynchronous translations use a helper. */

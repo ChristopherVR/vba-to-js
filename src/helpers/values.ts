@@ -29,6 +29,7 @@ import {
 import { DEFAULT_GET, DEFAULT_LET, DISPATCH_PREFIX, RESULT_TYPES } from '../bridge/names';
 import { arrayStore, wrapArray, type ElementCodec } from './array-store';
 import { boundary, outgoing } from './boundary';
+import { isForm } from './form-registry';
 import { DEFAULT_MEMBER_NAMES, dispatchName, find, read, terminatorOf } from './lookup';
 import { runtimeObject, runtimeView } from './runtime-object';
 import { session } from './session';
@@ -210,7 +211,9 @@ function adapt(target: object): NativeObject {
 	let adapter = adapters.get(target);
 	if (!adapter) {
 		adapter = new NativeObject(target);
-		const owner = owners.get(target) ?? (terminatorOf(target) ? new Instance(target) : undefined);
+		const owner =
+			owners.get(target) ??
+			(terminatorOf(target) || isForm(target) ? new Instance(target) : undefined);
 		if (owner) {
 			owners.set(target, owner);
 			counted(

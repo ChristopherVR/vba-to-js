@@ -299,6 +299,8 @@ export class CallTranslator {
 				: this.x.notValue(e, NO_OBJECT);
 		}
 		if (b && ['hostGlobal', 'dynamic', 'documentObject'].includes(b.kind)) {
+			if (this.ctx.facts.isUserForms(b))
+				return call(member(target, 'Item'), this.args.written(e.args));
 			if (b.kind !== 'dynamic' || !this.ctx.facts.usesFallback(b.fallback))
 				return this.namedArgument(e, e.args) ?? call(target, this.args.host(e.args));
 		}

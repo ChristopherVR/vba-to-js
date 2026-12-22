@@ -309,6 +309,8 @@ export class CallWriter {
 					? this.applied(shape.form, [shape.operand])
 					: this.x.unsupported(e, 'declaredLength needs a Len form, type code and operand');
 			}
+			case 'loadedForms':
+				return atom('UserForms');
 			case 'Len':
 			case 'LenB': {
 				// Of a number held in a variable, `declaredLength` is the size of its type.

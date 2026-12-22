@@ -12015,7 +12015,7 @@ i = 5: l = 7: b = 9: d = 5: c = 1.0001: s = "3": dt = 7: r.i = 11: a(1) = 13: ml
 H i: H l: H b: H d: H c: H s: H dt: H r.i: H a(1): H ml: H k.L: H sg
 Debug.Print i; l; b; d; c; s; dt; r.i; a(1); ml; k.L; sg
 SS i: SS l: SS s: SS r.s: SS r.f: SS a(0)
-Debug.Print i; l; s; r.s; r.f; a(0)
+Debug.Print i; l; s; r.s; Replace(r.f, vbNullChar, "."); a(0)
 Set o = k
 i = 5: l = 7: r.i = 11: a(1) = 13: ml = 15
 o.H i: o.H l: o.H a(1): o.H ml
@@ -12034,7 +12034,7 @@ SS bo: Debug.Print Err.Number; bo: Err.Clear
 End Sub
 --- prints
  2  4  4  2.5  0.5 1.51/2/1900 12:00:00 PM  6  6  8  17  0.05 
- 72  74 71.577   70 
+ 72  74 71.577.. 70 
  2  4  11  6  8 
  1  2  3  3  4 
 True 7 1/6/1900 Integer
@@ -13601,3 +13601,192 @@ End Sub
  7  13 
  7  13 
  10  0 
+=== forms
+--- Dlg form
+Public Result As String
+Private WithEvents src As Src
+Private cnt As Long
+Private Sub UserForm_Initialize()
+Debug.Print "init"
+Set src = New Src
+cnt = cnt + 1
+End Sub
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+Debug.Print "query"; CloseMode; Result
+If Result = "keep" Then Cancel = True: Result = "x"
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "term " & Result
+End Sub
+Public Sub Go()
+src.Fire
+Debug.Print "go"; cnt; TypeName(Me); TypeOf Me Is Dlg
+End Sub
+Private Sub src_Done(n As Long)
+Debug.Print "done"; n
+End Sub
+Public Property Get Me2() As Dlg
+Set Me2 = Me
+End Property
+--- Src class
+Public Event Done(n As Long)
+Public Sub Fire()
+RaiseEvent Done(3)
+End Sub
+--- M standard
+Sub Main()
+Dlg.Result = "a"
+Dlg.Go
+Unload Dlg
+Debug.Print "-1"
+Dlg.Result = "keep"
+Unload Dlg
+Debug.Print Dlg.Result
+Unload Dlg
+Debug.Print "-2"
+Dim f As Dlg, g As New Dlg, o As Object
+Set f = New Dlg
+f.Result = "f"
+Set o = f.Me2
+f.Go
+Set f = Nothing
+Debug.Print "-3"
+Unload o
+Debug.Print "-4"
+Debug.Print o.Result
+Set o = Nothing
+Debug.Print "-5"
+g.Go
+Load Dlg
+Debug.Print Dlg Is Nothing; Dlg Is g
+Unload g
+g.Result = "again"
+Set g = Nothing
+Debug.Print "-6"
+End Sub
+--- prints
+init
+done 3 
+go 1 DlgTrue
+query 1 a
+term a
+-1
+init
+query 1 keep
+x
+query 1 x
+term x
+-2
+init
+done 3 
+go 1 DlgTrue
+-3
+query 1 f
+-4
+f
+term f
+-5
+init
+done 3 
+go 1 DlgTrue
+init
+FalseFalse
+query 1 
+term again
+-6
+=== userforms
+--- Dlg form
+Public N
+Private Sub UserForm_Initialize()
+Debug.Print "i"
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "t"
+End Sub
+--- M standard
+Sub Main()
+Dim f As Object, x
+Debug.Print UserForms.Count
+Set f = UserForms.Add("Dlg")
+f.N = 5
+Debug.Print UserForms.Count; UserForms(0).N; TypeName(UserForms(0))
+Load Dlg
+Debug.Print UserForms.Count
+For Each x In UserForms
+Debug.Print TypeName(x)
+Next
+Unload UserForms(0)
+Debug.Print UserForms.Count
+Set f = Nothing: Set x = Nothing
+On Error Resume Next
+Set f = UserForms.Add("Nope")
+Debug.Print Err.Number: Err.Clear
+Set f = UserForms(9)
+Debug.Print Err.Number
+End Sub
+--- prints
+ 0 
+i
+ 1  5 Dlg
+i
+ 2 
+Dlg
+Dlg
+ 1 
+t
+ 424 
+ 9 
+=== userforms from a form while forms let go
+--- Dlg form
+Public N
+Private Sub UserForm_Initialize()
+Debug.Print "i"; UserForms.Count
+End Sub
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+Debug.Print "q"; UserForms.Count
+End Sub
+Public Sub Show2()
+Debug.Print UserForms.Count; UserForms(UserForms.Count - 1) Is Me; UserForms.Item("0").N
+End Sub
+--- Plain form
+Public X
+--- M standard
+Sub Main()
+Dim f As Object, u As Object, i, p As Plain
+Set f = UserForms.Add("dlg"): f.N = 1
+f.Show2
+Set u = UserForms
+Debug.Print u.Count; TypeName(u); TypeName(u(0)); TypeName(u.Item(0))
+Set f = Nothing
+Debug.Print UserForms.Count
+Set p = New Plain
+Debug.Print UserForms.Count
+p.X = 3
+Debug.Print UserForms.Count
+Set p = UserForms.Add("Plain")
+Debug.Print u.Count
+Do While UserForms.Count > 0
+Unload UserForms(0)
+Loop
+Debug.Print UserForms.Count
+With UserForms
+Debug.Print .Count
+.Add "Plain"
+Debug.Print .Count
+End With
+On Error Resume Next
+u.Add
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+i 1 
+ 1 True 1 
+ 1 UserFormsDlgDlg
+ 0 
+ 1 
+ 1 
+ 1 
+ 0 
+ 0 
+ 0 
+ 450 

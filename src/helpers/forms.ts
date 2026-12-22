@@ -6,7 +6,7 @@
 import { VbaRuntimeError, noMember } from 'vba-interpreter/runtime';
 import { DISPATCH_PREFIX } from '../bridge/names';
 import { drop, hold } from './counted';
-import { duringEvents, formObjects, handleEvent, isForm } from './form-registry';
+import { duringEvents, formObjects, handleEvent, isForm, openForms } from './form-registry';
 import { outgoing } from './boundary';
 import { heldObject, hostReference } from './lifetime';
 import { dispatchName, find, findHandler, read } from './lookup';
@@ -20,6 +20,12 @@ type State = 'loading' | 'loaded' | 'closing' | 'unloaded';
 type FormClass = new () => object;
 
 const states = new WeakMap<object, State>();
+function setState(form: object, state: State): void {
+	states.set(form, state);
+	if (state === 'unloaded') openForms.delete(form);
+	else if (!openForms.has(form)) openForms.set(form, session());
+}
+
 /** The names of forms whose constructor has not finished declaring the module's variables. */
 const names = new WeakMap<object, string>();
 
@@ -110,6 +116,9 @@ export class VbForm {
 	}
 }
 
+/** A new form, which its constructor loads unless its Initialize may wait. */
+export const makeForm = (ctor: FormClass): object => new ctor();
+
 /** Makes the default instance of a form module, known by its name before it is initialized. */
 export function makeDefault(ctor: FormClass): object {
 	const outer = making;
@@ -178,7 +187,7 @@ export function* loading(value: unknown): Steps<void> {
 	const form = formOf(value);
 	const state = states.get(form);
 	if (state !== undefined && state !== 'unloaded') return;
-	states.set(form, 'loading');
+	setState(form, 'loading');
 	let loaded = false;
 	try {
 		if (state === undefined) {
@@ -197,7 +206,7 @@ export function* loading(value: unknown): Steps<void> {
 		yield* lifecycle(form, 'Initialize');
 		loaded = true;
 	} finally {
-		states.set(form, loaded ? 'loaded' : 'unloaded');
+		setState(form, loaded ? 'loaded' : 'unloaded');
 	}
 }
 
@@ -206,7 +215,7 @@ export function* unloading(value: unknown): Steps<void> {
 	const state = states.get(form);
 	if (state === 'unloaded') return;
 	if (state !== 'loaded') throw new VbaRuntimeError(365, 'Unable to unload within this context');
-	states.set(form, 'closing');
+	setState(form, 'closing');
 	let closed = false;
 	try {
 		// Cancel, and vbFormCode as CloseMode.
@@ -218,7 +227,7 @@ export function* unloading(value: unknown): Steps<void> {
 		closed = true;
 		if (shown) yield* lifecycle(form, 'Deactivate');
 	} finally {
-		states.set(form, closed ? 'unloaded' : 'loaded');
+		setState(form, closed ? 'unloaded' : 'loaded');
 		if (closed) dropDefault(form.constructor as FormClass, form);
 	}
 }

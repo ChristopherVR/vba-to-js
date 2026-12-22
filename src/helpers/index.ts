@@ -94,6 +94,7 @@ export {
 export { Erl, Error$, ErrorText } from './errors';
 export { trappedError } from './trapped';
 export { Load, Unload, VbForm, defaultForm } from './forms';
+export { loadedForms } from './user-forms';
 export { VbEvent, hookEvents, watchEvents } from './events';
 export {
 	beginObjects,

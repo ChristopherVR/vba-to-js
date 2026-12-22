@@ -17,6 +17,7 @@ import { forEachChild } from 'vba-interpreter/lang';
 import {
 	DoubleConstants,
 	forEachStatement,
+	type Binding,
 	type BoundModule,
 	type BoundProcedure,
 	type BoundProgram,
@@ -31,6 +32,7 @@ import { MemberNames } from './member-names';
 import { AddressFacts } from './address-facts';
 import { implementedBy } from './members';
 import { countingProcedures, terminates } from './lifetime';
+import { isUserForms, listsForms } from './user-forms';
 import { LateCalls } from './late-calls';
 import { ArrayRanks } from './array-ranks';
 import { NullText } from './null-facts';
@@ -55,6 +57,7 @@ const isSingle = (t: StaticType): boolean => t.kind === 'scalar' && t.name === '
 export class ProgramFacts {
 	readonly doubles = new DoubleConstants();
 	readonly terminators: boolean;
+	private readonly listsForms: boolean;
 	/** The procedures that count object references. */
 	readonly counting: ReadonlySet<BoundProcedure>;
 	/** A binary string can cross procedure and module boundaries as a String. */
@@ -93,7 +96,9 @@ export class ProgramFacts {
 	constructor(private readonly bound: BoundProgram) {
 		this.names = new MemberNames(bound);
 		this.late = new LateCalls(bound);
-		this.terminators = bound.modules.some(terminates);
+		this.listsForms = listsForms(bound);
+		// A form leaves `UserForms` with its last reference.
+		this.terminators = this.listsForms || bound.modules.some(terminates);
 		this.counting = this.terminators ? countingProcedures(bound) : new Set();
 		for (const module of bound.modules)
 			for (const iface of module.implements) this.interfaces.add(iface);
@@ -133,6 +138,11 @@ export class ProgramFacts {
 	}
 
 	/** A read-only, undeclared name still resolves directly on the host. */
+	/** Whether a name is the collection `UserForms` of a project with form modules. */
+	isUserForms(b: Binding | null | undefined): boolean {
+		return this.listsForms && isUserForms(b);
+	}
+
 	usesFallback(local: VariableSymbol | null): local is VariableSymbol {
 		return !!local && (local.usage.written || this.basicLocals.has(local));
 	}

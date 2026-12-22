@@ -268,6 +268,7 @@ export class ExpressionTranslator {
 				return b.module.predeclared ? call(this.helper('predeclared'), [ctor]) : ctor;
 			}
 			case 'hostGlobal':
+				if (this.ctx.facts.isUserForms(b)) return this.userForms();
 				return this.calls.objects.get(this.ctx.imports.hostObject(), b.name);
 			case 'documentObject':
 				return this.calls.objects.get(this.ctx.imports.hostObject(), b.module.name);
@@ -275,6 +276,7 @@ export class ExpressionTranslator {
 				return this.me();
 			case 'dynamic':
 				if (this.ctx.facts.usesFallback(b.fallback)) return this.variable(b.fallback);
+				if (this.ctx.facts.isUserForms(b)) return this.userForms();
 				return this.calls.objects.get(
 					this.ctx.isForm ? id('this') : this.ctx.imports.hostObject(),
 					b.name,
@@ -306,6 +308,16 @@ export class ExpressionTranslator {
 		const text = this.sourceText(e);
 		this.ctx.bag.error('unsupported', `${text} ${why}`, e.span);
 		return call(this.helper('notTranslated'), [str(text)]);
+	}
+
+	/** `UserForms`: `loadedForms({ Dialog })`, with the forms `Add` can make. */
+	private userForms(): Expr {
+		const forms = this.ctx.bound.modules.filter((m) => m.kind === 'form');
+		const entries = forms.map(({ name }) => ({
+			name,
+			value: this.ctx.isOther(name) ? this.ctx.imports.fromModule(name, name) : id(name),
+		}));
+		return call(this.helper('loadedForms'), [{ kind: 'object', entries }]);
 	}
 
 	private enumOwner(vbaName: string, module: string): Expr {

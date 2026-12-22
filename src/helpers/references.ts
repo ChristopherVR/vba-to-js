@@ -1,6 +1,7 @@
 // Who counts the references to an object, for Class_Terminate ([MS-VBAL] 5.2.4.3.2). The counts
 // and the queue of what is due are the runtime's; `lifetime.ts` says when a statement collects.
 import { TerminationQueue, type Counted } from 'vba-interpreter/runtime';
+import { openForms } from './form-registry';
 import { read, terminatorOf } from './lookup';
 
 /** What counts the references to an object: a class instance, or a Collection's own store. */
@@ -41,6 +42,8 @@ export class Instance implements Counted {
 	terminate(): unknown {
 		if (this.finished || this.escaped || this.refs || this.run !== activity.run) return undefined;
 		this.finished = true;
+		// The last reference to a form takes it out of `UserForms` without an Unload.
+		openForms.delete(this.target);
 		const key = terminatorOf(this.target);
 		const hook = key && read(this.target, key);
 		const done: unknown =

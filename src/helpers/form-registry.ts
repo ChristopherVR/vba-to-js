@@ -4,6 +4,9 @@
 /** Each form's host object; null for a form that only runs as code. */
 export const formObjects = new WeakMap<object, object | null>();
 
+/** The loaded forms, in order, each with the session it belongs to. */
+export const openForms = new Map<object, object>();
+
 export const isForm = (target: object): boolean => formObjects.has(target);
 
 /** An error that left an event handler: no On Error of the code that raised the event traps it. */
