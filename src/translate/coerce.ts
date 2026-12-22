@@ -11,12 +11,15 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { CONVERSION_OF_TYPE, implicitConversion, LET_VARIANT } from '../bridge/names';
-import { call, id, lit, str, type Expr } from '../ts/ast';
+import { call, id, lit, present, str, type Expr } from '../ts/ast';
+import { enumLiteral } from './enums';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { accessorForm } from './members';
-import { textOperand, variantExpr, wideNumber } from './numeric-variant';
+import { mayBeNull } from './nullable';
+import { textOperand, variantExpr } from './numeric-variant';
+import { wideNumber } from './wide';
 import { currencyValue } from './precision';
-import { categoryOf, isByteArray, widthExpression } from './types';
+import { categoryOf, isByteArray, isNumber, widthExpression } from './types';
 
 /** Width order of the whole-number types: storing into a narrower one may overflow. */
 const WIDTH: Readonly<Record<string, number>> = {
@@ -44,7 +47,8 @@ function fitsLiteral(source: Expression | undefined, target: string): boolean {
 	if (e?.kind !== 'NumberLiteral') return false;
 	const v = sign * e.value;
 	const range = RANGE[target];
-	return Number.isInteger(v) && (!range || (v >= range[0] && v <= range[1]));
+	if (range) return Number.isInteger(v) && v >= range[0] && v <= range[1];
+	return Number.isInteger(v) && v >= -(2 ** 63) && v < 2 ** 63;
 }
 
 const isSingle = (type: StaticType): boolean => type.kind === 'scalar' && type.name === 'Single';
@@ -62,11 +66,21 @@ export function coerce(
 		return call(x.helper('asFixedString'), [value, width]);
 	}
 	const name = target.enumName !== null ? 'Long' : target.name;
-	const text = name === 'String' && source && isSingle(v.type);
+	// A Single, or a product that may be one, is text by its own digits.
+	const computed = v.type.kind === 'variant';
+	const text = name === 'String' && source && (isSingle(v.type) || computed);
 	const convert = (): Expr =>
 		call(x.helper(name in CONVERSION_OF_TYPE ? implicitConversion(name) : 'CVar'), [
-			text ? textOperand(x, source) : v.expr,
+			text ? textOperand(x, source, v.expr) : v.expr,
+			...(name === 'Date' && v.type.kind === 'scalar' && isNumber(v.cat) ? [str('typed')] : []),
 		]);
+	// Error 94 for a Null.
+	if (source && mayBeNull(x.ctx.bound, source)) {
+		if (name === 'Boolean') return call(x.helper('asBoolean'), [variantExpr(x, source)]);
+		return convert();
+	}
+	const literal = enumLiteral(x.ctx.bound, x.ctx.types, v.expr, target);
+	if (literal !== v.expr) return literal;
 	if (v.type.kind === 'scalar' && v.type.enumName === null && v.type.name === name) return v.expr;
 	if (wideNumber(v.type)) return convert();
 	if (name in WIDTH && fitsLiteral(source, name)) return v.expr;
@@ -143,7 +157,7 @@ export function coerceLet(
 function readDefaultMember(x: ExpressionTranslator, v: TExpr, type: ObjectType): TExpr {
 	const member = defaultMemberOf(x, type);
 	const read = call(x.helper(LET_VARIANT), member === undefined ? [v.expr] : [v.expr, str(member)]);
-	return { expr: read, type: VARIANT, cat: categoryOf(VARIANT), typedOperand: false };
+	return { expr: read, type: VARIANT, cat: categoryOf(VARIANT), source: v.source };
 }
 
 /**
@@ -186,12 +200,12 @@ export function basicStore(
 }
 
 /** The classes a variable of an object type may hold: its class and those that implement it. */
-function declaredClasses(x: ExpressionTranslator, type: StaticType): Expr[] {
+export function declaredClasses(x: ExpressionTranslator, type: StaticType): Expr[] {
 	if (type.kind !== 'object' || type.className === null) return [];
 	const { ctx } = x;
 	const target = type.classModule === null ? undefined : ctx.bound.module(type.classModule);
 	if (target)
-		return target.kind === 'class'
+		return target.kind === 'class' || target.kind === 'form'
 			? ctx.bound.modules
 					.filter((m) => m === target || m.implements.includes(target))
 					.map(({ name }) => (ctx.isOther(name) ? ctx.imports.fromModule(name, name) : id(name)))
@@ -215,5 +229,5 @@ export function storeReference(
 	return (target.kind === 'variant' || (target.kind === 'object' && !x.calls.fromHost(source))) &&
 		x.typeOf(source).kind === 'variant'
 		? call(x.helper('setReference'), [value])
-		: value;
+		: present(value);
 }

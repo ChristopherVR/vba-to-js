@@ -77,9 +77,10 @@ which the macro could trap like any other file error.
 ## Translated code
 
 Translated TypeScript calls the file functions (`Dir`, `Kill`, `FileLen`, ...) over the platform
-given to `configureHelpers`. That one must answer synchronously, so give it a
-`MemoryFileSystem`. File statements are not translated: they need a
-program's file table and may wait on the file system, so in translated code they raise error 445.
-Compile a macro that uses them. See [How VBA becomes TypeScript](./translation).
+given to `configureHelpers`. File statements (`Open`, `Print #`, `Get`) become calls of
+`VbaFiles` over the same platform. Code translated without options needs one that answers
+synchronously, a `MemoryFileSystem`; translate with
+[`async: true`](./translate#asynchronous-hosts) for `NodeFileSystem`, `OpfsFileSystem` or your own.
+See [How VBA becomes TypeScript](./translation).
 
 Next: [the generated code](./generated-code).

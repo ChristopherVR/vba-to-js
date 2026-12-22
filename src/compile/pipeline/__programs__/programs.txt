@@ -1,0 +1,470 @@
+loop errors
+--- M standard
+Sub Main()
+Dim i, v, n As Integer, c
+On Error Resume Next
+For i = 1 To Null: Debug.Print "never": Next
+Debug.Print Err.Number: Err.Clear
+For i = Null To 3: Debug.Print "never2": Exit For: Next
+Debug.Print Err.Number: Err.Clear
+For i = 1 To 3 Step Null: Debug.Print "never3": Exit For: Next
+Debug.Print Err.Number: Err.Clear
+v = Array(1, 2, 3)
+For Each i In v
+ReDim v(5): Debug.Print Err.Number: Err.Clear
+v = 1: Debug.Print Err.Number: Err.Clear
+Exit For
+Next
+v = 1: Debug.Print v
+End Sub
+--- prints
+never
+ 94 
+never2
+ 94 
+never3
+ 94 
+ 10 
+ 10 
+ 1 
+=== record assignment keeps storage
+--- M standard
+Private Type In1
+n As Long
+s As String
+End Type
+Private Type R
+i As In1
+a(2) As Long
+d() As Long
+End Type
+Sub Copy(x As Long, y As Long, r As R, o As R)
+r = o
+Debug.Print x; y
+x = 50
+y = 60
+Debug.Print r.i.n; r.a(1)
+End Sub
+Sub Main()
+Dim r As R, o As R, arr(1) As R
+o.i.n = 5: o.a(1) = 6: ReDim o.d(1): o.d(1) = 3
+Copy r.i.n, r.a(1), r, o
+Debug.Print o.i.n; o.a(1); r.d(1)
+With arr(0)
+arr(0) = o
+Debug.Print .i.n; .a(1)
+.i = r.i
+End With
+Debug.Print arr(0).i.n
+End Sub
+--- prints
+ 5  6 
+ 50  60 
+ 5  6  3 
+ 5  6 
+ 50 
+=== typed byref temporaries
+--- M standard
+Private p As Long
+Sub Q(x As Long)
+Debug.Print "Q"; x; TypeName(x)
+x = x + 1
+End Sub
+Sub D(x As Date)
+Debug.Print "D"; Year(x)
+End Sub
+Sub S(x As String, y As Boolean, Optional z As Double = 2)
+Debug.Print "S" & x & y & z
+End Sub
+Sub Cu(c As Currency, i As Integer, b As Byte)
+Debug.Print c; i; b
+End Sub
+Property Let L(ByVal k As Long, v As Long)
+Debug.Print "L"; k; v
+End Property
+Property Let LR(v As Integer)
+Debug.Print "LR"; v; TypeName(v)
+v = v + 1
+End Property
+Sub Main()
+Dim v, a, n As Integer
+On Error Resume Next
+Q "abc": Debug.Print Err.Number: Err.Clear
+Q "12": Q 3.5: Q (n): Q n + 1
+v = "7": Q (v): Q v & "1"
+a = Array(1, "2", "x")
+Q (a(1)): Q (a(2)): Debug.Print Err.Number: Err.Clear
+D "x": Debug.Print Err.Number: Err.Clear
+D 40000.5
+S 5, "True", "3"
+S 5, "nope": Debug.Print Err.Number: Err.Clear
+Cu 1.23456, 40000, 2: Debug.Print Err.Number: Err.Clear
+Cu 1.23456, "4", 300: Debug.Print Err.Number: Err.Clear
+Cu 1.23456, "4", "30"
+L("3") = "5"
+L(3) = "z": Debug.Print Err.Number: Err.Clear
+LR = "5"
+LR = 40000: Debug.Print Err.Number: Err.Clear
+LR = v
+End Sub
+--- prints
+ 13 
+Q 12 Long
+Q 4 Long
+Q 0 Long
+Q 1 Long
+Q 7 Long
+Q 71 Long
+Q 2 Long
+ 13 
+ 13 
+D 2009 
+S5True3
+ 13 
+ 6 
+ 6 
+ 1.2346  4  30 
+L 3  5 
+ 13 
+LR 5 Integer
+ 6 
+LR 7 Integer
+=== object variables byref
+--- M standard
+Sub P(x As D)
+Debug.Print TypeName(x)
+End Sub
+Sub I(x As IFace)
+x.Go
+End Sub
+Sub Co(x As Collection)
+Debug.Print x.Count
+End Sub
+Sub Main()
+Dim o As Object, v, a(1) As Object
+On Error Resume Next
+Set o = New Collection: P o: Debug.Print Err.Number: Err.Clear
+Co o
+Set o = New D: P o: I o: Co o: Debug.Print Err.Number: Err.Clear
+Set o = Nothing: P o
+Dim f As IFace
+Set f = New D: P f
+Dim n As New D: P n
+Set a(0) = New Collection
+P a(0): Debug.Print Err.Number: Err.Clear
+P a(1)
+Set v = New Collection
+P (v): Debug.Print Err.Number: Err.Clear
+Dim k As New Keeper
+k.T New Collection: Debug.Print Err.Number: Err.Clear
+Dim late As Object: Set late = k
+late.T New Collection: Debug.Print Err.Number: Err.Clear
+late.T New D
+late.N "x": Debug.Print Err.Number: Err.Clear
+late.N "5"
+CallByName k, "N", vbMethod, "y": Debug.Print Err.Number: Err.Clear
+End Sub
+--- IFace class
+Public Sub Go(): End Sub
+--- D class
+Implements IFace
+Private Sub IFace_Go(): Debug.Print "go": End Sub
+--- Keeper class
+Public Sub T(x As D)
+Debug.Print "T " & TypeName(x)
+End Sub
+Public Sub N(x As Long)
+Debug.Print "N"; x
+End Sub
+--- prints
+ 13 
+ 0 
+D
+go
+ 13 
+Nothing
+D
+D
+ 13 
+Nothing
+ 13 
+ 13 
+ 13 
+T D
+ 13 
+N 5 
+ 13 
+=== public variant holding an array
+--- M standard
+Sub Main()
+Dim k As New K, o As Object, v, r
+On Error Resume Next
+k.Arr = Array(1, 2, 3)
+k.Arr(1) = 30: Debug.Print Err.Number: Err.Clear
+Debug.Print k.Arr(1); k.Arr(0)
+Set o = k
+o.Arr(2) = 40: Debug.Print Err.Number: Err.Clear
+Debug.Print o.Arr(2); k.Arr(1)
+With k
+.Arr(0) = 5: Debug.Print Err.Number: Err.Clear
+End With
+Debug.Print k.Arr(0)
+On Error Resume Next
+k.Arr(9) = 1: Debug.Print Err.Number: Err.Clear
+Set k.Arr(0) = New Collection: Debug.Print Err.Number: Err.Clear
+Set v = k: v.Arr(1) = 7: Debug.Print Err.Number; k.Arr(1): Err.Clear
+Set k.Ob = New Collection
+k.Ob("a") = 1: Debug.Print Err.Number: Err.Clear
+k.Typed(1) = "8": Debug.Print Err.Number; k.Typed(1): Err.Clear
+Set k.Ob = CreateObject("Scripting.Dictionary")
+k.Ob("a") = 1: Debug.Print Err.Number; k.Ob("a"): Err.Clear
+o.Ob("b") = 2: Debug.Print Err.Number; k.Ob("b"): Err.Clear
+k.Lone(1) = 2: Debug.Print Err.Number: Err.Clear
+End Sub
+--- K class
+Public Arr As Variant
+Public Ob As Object
+Public Lone As Variant
+Private mT(3) As Long
+Public Property Get Typed(i) As Long
+Typed = mT(i)
+End Property
+Public Property Let Typed(i, v As Long)
+mT(i) = v
+End Property
+--- prints
+ 450 
+ 2  1 
+ 450 
+ 3  2 
+ 450 
+ 1 
+ 450 
+ 450 
+ 450  2 
+ 424 
+ 0  8 
+ 0  1 
+ 0  2 
+ 450 
+=== failed calls
+--- M standard
+Function Mk(ByVal n) As C
+Set Mk = New C
+Mk.N = n
+End Function
+Function Col() As Collection
+Dim i
+Set Col = New Collection
+For i = 1 To 3: Col.Add Mk(i): Next
+End Function
+Public Sub Made()
+Debug.Print "made"
+End Sub
+Sub Fail(ByVal c As C)
+Err.Raise 1001
+End Sub
+Sub FailR(c As C)
+Err.Raise 1001
+End Sub
+Sub FailV(ByRef c As Variant)
+Err.Raise 1001
+End Sub
+Function Two(ByVal a As C, ByVal b)
+Two = 1
+End Function
+Sub Main()
+On Error Resume Next
+Fail Mk("a")
+Debug.Print "1"
+FailR Mk("b")
+Debug.Print "2"
+FailV Mk("c")
+Debug.Print "3"
+Debug.Print Mk("d").Boom
+Debug.Print "4"
+Debug.Print Mk("e").Boom(Mk("f"))
+Debug.Print "5"
+Debug.Print Two(Mk("g"), 1 / 0)
+Debug.Print "6"
+Debug.Print Two(Mk("h"), Mk("i").Boom)
+Debug.Print "7"
+Debug.Print Mk("j").N + CLng("x")
+Debug.Print "8"
+Debug.Print CLng(Mk("k").N)
+Debug.Print "end"
+End Sub
+--- C class
+Public N As Variant
+Private Sub Class_Initialize()
+Made
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye " & N
+End Sub
+Public Function Boom(Optional c As C) As Long
+Err.Raise 1000
+End Function
+--- prints
+made
+bye a
+1
+made
+bye b
+2
+made
+bye c
+3
+made
+bye d
+4
+made
+made
+bye f
+bye e
+5
+made
+6
+bye g
+made
+made
+bye i
+7
+bye h
+made
+8
+bye j
+made
+end
+bye k
+=== failed calls with a handler
+--- M standard
+Function Mk(ByVal n) As C
+Set Mk = New C
+Mk.N = n
+End Function
+Function Col() As Collection
+Dim i
+Set Col = New Collection
+For i = 1 To 3: Col.Add Mk(i): Next
+End Function
+Public Sub Made()
+Debug.Print "made"
+End Sub
+Sub Fail(ByVal c As C)
+Err.Raise 1001
+End Sub
+Sub FailR(c As C)
+Err.Raise 1001
+End Sub
+Sub FailV(ByRef c As Variant)
+Err.Raise 1001
+End Sub
+Function Two(ByVal a As C, ByVal b)
+Two = 1
+End Function
+Sub Main()
+On Error GoTo h
+Dim n
+again:
+n = n + 1
+If n = 1 Then Fail Mk("a")
+If n = 2 Then Debug.Print Mk("d").Boom
+If n = 3 Then Debug.Print Two(Mk("g"), 1 / 0)
+If n = 4 Then Debug.Print Mk("j").N + CLng("x")
+Debug.Print "end"
+Exit Sub
+h: Debug.Print "h"; n
+Resume again
+End Sub
+--- C class
+Public N As Variant
+Private Sub Class_Initialize()
+Made
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye " & N
+End Sub
+Public Function Boom(Optional c As C) As Long
+Err.Raise 1000
+End Function
+--- prints
+made
+bye a
+h 1 
+made
+bye d
+h 2 
+made
+h 3 
+bye g
+made
+h 4 
+bye j
+end
+=== loop bounds that are no numbers
+--- M standard
+Sub Main()
+Dim i, v, n As Integer, w, k As Long
+On Error Resume Next
+v = Null: w = "3"
+For i = 1 To v: Debug.Print "never": Next
+Debug.Print Err.Number: Err.Clear
+For n = 1 To v: Debug.Print "never": Next
+Debug.Print Err.Number: Err.Clear
+For i = v To 3: Debug.Print "never2": Exit For: Next
+Debug.Print Err.Number: Err.Clear
+For i = 1 To 3 Step v: Debug.Print "never3": Exit For: Next
+Debug.Print Err.Number: Err.Clear
+For i = 1 To w: Debug.Print i;: Next
+For n = w To 1 Step -1: Debug.Print n;: Next
+v = "x"
+For n = 1 To v: Debug.Print "never": Exit For: Next
+Debug.Print Err.Number: Err.Clear
+For i = 1 To v: Debug.Print "never": Exit For: Next
+Debug.Print Err.Number: Err.Clear
+v = Empty
+For i = 0 To v: Debug.Print i;: Next
+For k = 1 To 3 Step 1.5: Debug.Print k;: Next
+Debug.Print
+End Sub
+--- prints
+never
+ 94 
+never
+ 94 
+never2
+ 94 
+never3
+ 94 
+ 1  2  3  3  2  1 never
+ 13 
+never
+ 13 
+ 0  1  2 
+=== sink gone without terminate
+--- Src class
+Public Event Hit(x As Long)
+Public Sub Go()
+Dim n As Long: n = 1
+RaiseEvent Hit(n)
+Debug.Print n
+End Sub
+--- Sink class
+Public WithEvents S As Src
+Private Sub S_Hit(x As Long)
+Debug.Print "hit": x = x + 1
+End Sub
+--- M standard
+Sub Main()
+Dim k As Sink, a As Src
+Set k = New Sink: Set a = New Src
+Set k.S = a
+a.Go
+Set k = Nothing
+a.Go
+End Sub
+--- prints
+hit
+ 2 
+ 1 

@@ -1,4 +1,4 @@
-// The command line: `vba-to-js translate <file.bas|.cls|dir>... [--out dir]` and
+// The command line: `vba-to-js translate <file.bas|.cls|.frm|dir>... [--out dir]` and
 // `vba-to-js reverse <file.ts|dir>... [--out dir]`, with the options that pass through to
 // `translateModules` and `reverseModules`.
 
@@ -15,6 +15,10 @@ export interface CliCommand {
 	readonly host: string | null;
 	/** `--camel-case`: lower-case the first letter of procedures and variables (translate only). */
 	readonly camelCase: boolean;
+	/** `--exact-numbers bigint|string`: export every digit of large numbers (translate only). */
+	readonly exactNumbers: 'bigint' | 'string' | null;
+	/** `--async`: write async functions that await the host, files and dialogs (translate only). */
+	readonly async: boolean;
 	/** `--import-helpers`: import `vba-to-js/helpers` instead of writing vba-helpers.js. */
 	readonly importHelpers: boolean;
 	/** `--global Name` (repeated): host objects the compiled program may name (compile only). */
@@ -22,12 +26,12 @@ export interface CliCommand {
 }
 
 export const USAGE = `Usage:
-  vba-to-js translate <file.bas|file.cls|dir>... [--out dir] [--import-helpers] [--helpers spec] [--host spec] [--camel-case]
-  vba-to-js compile <file.bas|file.cls|dir>... [--out dir] [--global Name]...
+  vba-to-js translate <file.bas|file.cls|file.frm|dir>... [--out dir] [--import-helpers] [--helpers spec] [--host spec] [--camel-case] [--exact-numbers form] [--async]
+  vba-to-js compile <file.bas|file.cls|file.frm|dir>... [--out dir] [--global Name]...
   vba-to-js reverse <file.ts|dir>... [--out dir] [--helpers spec]
 
 translate  VBA modules to readable TypeScript (one .ts per module).
-reverse    TypeScript written by translate, or the documented subset, back to VBA (.bas/.cls).
+reverse    TypeScript written by translate, or the documented subset, back to VBA (.bas/.cls/.frm).
 compile    VBA modules to one fast, standalone JavaScript module (program.js) that runs them.
 
   --out dir         write the files into dir (required for multiple modules or TypeScript that imports support files).
@@ -37,6 +41,10 @@ compile    VBA modules to one fast, standalone JavaScript module (program.js) th
   --helpers spec    the module the helpers are imported from (implies --import-helpers)
   --host spec       the module that exports the host object (default ./host.js, or ./host)
   --camel-case      camel-case procedure and variable names (does not translate back to the same VBA)
+  --exact-numbers form
+                    add exact members that give JavaScript every digit of a LongLong, Currency or
+                    Decimal: form is bigint or string
+  --async           write async functions that await the host, dialogs and files, where VBA needs them
   --global Name     a host object the compiled program may name (Application, Sheet1); repeat it for
                     each. The objects themselves are given to createProgram when the program runs
 `;
@@ -53,6 +61,8 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 		helpers: null,
 		host: null,
 		camelCase: false,
+		exactNumbers: null,
+		async: false,
 		importHelpers: false,
 		globals: [],
 	};
@@ -67,7 +77,8 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 		helpers: null,
 		host: null,
 	};
-	const flags = { camelCase: false, importHelpers: false };
+	const flags = { camelCase: false, async: false, importHelpers: false };
+	let exactNumbers: CliCommand['exactNumbers'] = null;
 	const globals: string[] = [];
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i] as string;
@@ -78,6 +89,16 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 			if (name === undefined || !/^[A-Za-z][A-Za-z0-9_]*$/.test(name))
 				throw new UsageError('--global needs a VBA name (Application, Sheet1)');
 			globals.push(name);
+			continue;
+		}
+		const exact = /^--exact-numbers(?:=(.*))?$/.exec(arg);
+		if (exact) {
+			if (command !== 'translate')
+				throw new UsageError(`--exact-numbers is not a ${command} option`);
+			const form = exact[1] ?? rest[++i];
+			if (form !== 'bigint' && form !== 'string')
+				throw new UsageError('--exact-numbers needs bigint or string');
+			exactNumbers = form;
 			continue;
 		}
 		const option = /^--(out|helpers|host)(?:=(.*))?$/.exec(arg);
@@ -93,10 +114,11 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 				throw new UsageError(`--${name} is not a ${command} option`);
 			values[name] = value;
 		} else if (arg === '--camel-case' && command === 'translate') flags.camelCase = true;
+		else if (arg === '--async' && command === 'translate') flags.async = true;
 		else if (arg === '--import-helpers' && command === 'translate') flags.importHelpers = true;
 		else if (arg.startsWith('--')) throw new UsageError(`Unknown option: ${arg}`);
 		else inputs.push(arg);
 	}
 	if (inputs.length === 0) throw new UsageError(`${command} needs a file or folder`);
-	return { command, inputs, ...values, ...flags, globals };
+	return { command, inputs, ...values, ...flags, exactNumbers, globals };
 }

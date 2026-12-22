@@ -7,24 +7,23 @@ import type {
 	TypeOfExpression,
 	UnaryExpression,
 } from 'vba-interpreter/lang';
-import type { StaticType } from 'vba-interpreter/semantic';
+import { VARIANT, type StaticType } from 'vba-interpreter/semantic';
+import { FALSE_FOR_NULL, mayBeNull } from './nullable';
 import { implicitConversion, VARIANT_OPERATORS } from '../bridge/names';
 import { binary, call, id, lit, str, type Expr } from '../ts/ast';
+import { ComparisonTranslator } from './comparisons';
+import { concatenation } from './concatenation';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { isNumber } from './types';
-import { ARITHMETIC, textOperand, variantExpr, wideNumber } from './numeric-variant';
-
-const RELATIONS: Readonly<Record<string, string>> = {
-	'=': '===',
-	'<>': '!==',
-	'<': '<',
-	'<=': '<=',
-	'>': '>',
-	'>=': '>=',
-};
+import { ARITHMETIC, involvesWide, subtypeOf, variantExpr } from './numeric-variant';
+import { wideNumber } from './wide';
 
 export class OperatorTranslator {
-	constructor(private readonly x: ExpressionTranslator) {}
+	readonly comparisons: ComparisonTranslator;
+
+	constructor(private readonly x: ExpressionTranslator) {
+		this.comparisons = new ComparisonTranslator(x);
+	}
 
 	/** The operation must fit its own type before the caller can widen or store it. */
 	private checked(e: BinaryExpression | UnaryExpression, result: Expr): Expr {
@@ -49,7 +48,15 @@ export class OperatorTranslator {
 		return call(this.x.helper(VARIANT_OPERATORS[op] as string), args);
 	}
 
-	/** `vbTextCompare` for string comparisons in an Option Compare Text module. */
+	private isSingle({ type }: TExpr): boolean {
+		return type.kind === 'scalar' && type.name === 'Single';
+	}
+
+	private tagged(v: TExpr): Expr {
+		return call(this.x.helper('asNumericVariant'), [v.expr, str('Single')]);
+	}
+
+	/** `vbTextCompare` for `Like` in an Option Compare Text module. */
 	private compareArgs(l: TExpr, r: TExpr): Expr[] {
 		return this.x.ctx.compareText &&
 			((l.cat !== 'int' && l.cat !== 'float') || (r.cat !== 'int' && r.cat !== 'float'))
@@ -58,15 +65,18 @@ export class OperatorTranslator {
 	}
 
 	unary(e: UnaryExpression): Expr {
-		if (wideNumber(this.x.typeOf(e.operand))) return variantExpr(this.x, e);
-		const v = this.x.value(e.operand);
+		if (wideNumber(subtypeOf(this.x, e.operand))) return variantExpr(this.x, e);
+		const v = this.operand(e.operand);
+		// A wide number an inner operation gives keeps its type for the complement.
+		if (e.operator === 'Not' && v.cat === 'variant' && involvesWide(this.x, e.operand))
+			return variantExpr(this.x, e);
 		switch (e.operator) {
 			case '+':
 				return v.expr;
 			case '-':
 				return isNumber(v.cat)
 					? this.checked(e, { kind: 'unary', op: '-', operand: v.expr })
-					: call(this.x.helper('vbNeg'), [v.expr]);
+					: call(this.x.helper('vbNeg'), [v.expr, ...(v.cat === 'object' ? [str('typed')] : [])]);
 			case 'Not':
 				if (this.x.typeOf(e.operand).kind === 'array')
 					return call(this.x.helper('vbNotArray'), [v.expr]);
@@ -79,15 +89,19 @@ export class OperatorTranslator {
 					]);
 				}
 				if (v.cat === 'int') return { kind: 'unary', op: '~', operand: v.expr };
-				return call(this.x.helper('vbNot'), [v.expr]);
+				return call(this.x.helper('vbNot'), [
+					v.expr,
+					...(v.cat === 'object' ? [str('typed')] : []),
+					...(v.cat === 'string' && this.isTyped(v) ? [str('strict')] : []),
+				]);
 		}
 	}
 
 	binary(e: BinaryExpression): Expr {
-		if (e.operator === '&') return this.concat(e);
+		if (e.operator === '&') return concatenation(this.x, e);
 		if (
 			ARITHMETIC.has(e.operator) &&
-			(wideNumber(this.x.typeOf(e.left)) || wideNumber(this.x.typeOf(e.right)))
+			(wideNumber(subtypeOf(this.x, e.left)) || wideNumber(subtypeOf(this.x, e.right)))
 		) {
 			const value = variantExpr(this.x, e);
 			const result = this.x.typeOf(e);
@@ -97,11 +111,22 @@ export class OperatorTranslator {
 				? call(this.x.helper('nativeVariant'), [value])
 				: value;
 		}
-		const l = this.x.value(e.left);
-		const r = this.x.value(e.right);
+		const native = FALSE_FOR_NULL.has(e.operator);
+		const l = this.operand(e.left, native);
+		const r = this.operand(e.right, native);
 		const folded = this.x.ctx.facts.doubles.fold(e);
 		if (folded !== undefined) return this.constant(e, l.expr, r.expr, folded);
 		const numbers = isNumber(l.cat) && isNumber(r.cat);
+		// What a Variant holds decides whether a Single is widened, or read as its decimal text.
+		const args = [l, r].map((v) => (!numbers && this.isSingle(v) ? this.tagged(v) : v.expr));
+		// The default value of a declared object overflows as a declared number does.
+		if (
+			['+', '-', '*'].includes(e.operator) &&
+			(l.cat === 'object' || r.cat === 'object') &&
+			l.cat !== 'variant' &&
+			r.cat !== 'variant'
+		)
+			args.push(str('strict'));
 		// A typed Date outside the representable year range raises error 6 before assignment.
 		if (
 			(e.operator === '+' || e.operator === '-') &&
@@ -113,26 +138,26 @@ export class OperatorTranslator {
 		switch (e.operator) {
 			case '+':
 				if (numbers) return this.checked(e, binary('+', l.expr, r.expr));
-				return this.helperCall('+', [l.expr, r.expr]);
+				return this.helperCall('+', args);
 			case '/':
 				// `/` by zero is error 11 in VBA (JavaScript gives Infinity): native only for a literal.
-				if (!numbers) return this.helperCall('/', [l.expr, r.expr]);
+				if (!numbers) return this.helperCall('/', args);
 				return nonZeroLiteral(e.right)
 					? this.checked(e, binary('/', l.expr, r.expr))
-					: this.quotient(e, this.helperCall('/', [l.expr, r.expr]));
+					: this.quotient(e, this.helperCall('/', args));
 			case '-':
 			case '*':
 				return numbers
 					? this.checked(e, binary(e.operator, l.expr, r.expr))
-					: this.helperCall(e.operator, [l.expr, r.expr]);
+					: this.helperCall(e.operator, args);
 			case '^':
 				// The VBA runtime reports invalid powers (e.g. a negative base with a fractional exponent).
 				return numbers &&
 					e.right.kind === 'NumberLiteral' &&
 					Number.isInteger(e.right.value) &&
 					e.right.value >= 0
-					? binary('**', l.expr, r.expr)
-					: this.helperCall('^', [l.expr, r.expr]);
+					? this.checked(e, binary('**', l.expr, r.expr))
+					: this.helperCall('^', args);
 			case '\\':
 				return this.helperCall('\\', [l.expr, r.expr]);
 			case 'Mod':
@@ -145,7 +170,7 @@ export class OperatorTranslator {
 			case '<=':
 			case '>':
 			case '>=':
-				return this.compare(e.operator, l, r);
+				return this.comparisons.compare(e.operator, l, r);
 			case 'Is':
 				return this.helperCall('Is', [l.expr, r.expr]);
 			case 'Like':
@@ -158,7 +183,7 @@ export class OperatorTranslator {
 				// Eqv and Imp of two Bytes complement 8 bits, not the 32 of a JavaScript number.
 				if (isByte(l.type) && isByte(r.type))
 					return call(this.x.helper('nativeVariant'), [variantExpr(this.x, e)]);
-				return this.helperCall(e.operator, [l.expr, r.expr]);
+				return this.bitwise(e.operator, l, r);
 		}
 	}
 
@@ -182,39 +207,6 @@ export class OperatorTranslator {
 		]);
 	}
 
-	/** A comparison of two typed values (`=`, `<>`, `<`, ...). */
-	compare(op: string, l: TExpr, r: TExpr): Expr {
-		const numbers = isNumber(l.cat) && isNumber(r.cat);
-		const strings =
-			l.cat === 'string' &&
-			r.cat === 'string' &&
-			!this.x.ctx.compareText &&
-			!this.x.ctx.facts.usesByteStrings;
-		const booleans = l.cat === 'boolean' && r.cat === 'boolean' && (op === '=' || op === '<>');
-		const native = RELATIONS[op] as string;
-		// MS-VBAL 5.6.9.5 compares a Single/Double pair as Single, not as JS doubles.
-		if (comparesAtSinglePrecision(l, r)) {
-			const asSingle = this.x.helper('asSingle');
-			return binary(native, call(asSingle, [l.expr]), call(asSingle, [r.expr]));
-		}
-		if ((numbers && !wideNumber(l.type) && !wideNumber(r.type)) || strings || booleans)
-			return binary(native, l.expr, r.expr);
-		const args = this.compareArgs(l, r);
-		// The shared binder knows when VBA coerces a String using the other operand's
-		// type. The category may instead have been inferred only to optimize JS.
-		if ((l.typedOperand || r.typedOperand) && canMixString(l, r)) {
-			if (args.length === 2) args.push(this.x.helper('vbBinaryCompare'));
-			args.push(lit('true'));
-		}
-		return this.helperCall(op, args);
-	}
-
-	/** A Case comparison uses the branch truth value, not its nullable Variant result. */
-	compareCondition(op: string, l: TExpr, r: TExpr): Expr {
-		const result = this.compare(op, l, r);
-		return result.kind === 'binary' ? result : call(this.x.helper('isTrue'), [result]);
-	}
-
 	private logical(e: BinaryExpression, l: TExpr, r: TExpr): Expr {
 		// A comparison or library call on the right can raise even when the left
 		// already determines the Boolean result. VBA evaluates both operands.
@@ -223,52 +215,39 @@ export class OperatorTranslator {
 		if (l.cat === 'int' && r.cat === 'int') {
 			return binary(e.operator === 'And' ? '&' : e.operator === 'Or' ? '|' : '^', l.expr, r.expr);
 		}
-		return this.helperCall(e.operator, [l.expr, r.expr]);
+		return this.bitwise(e.operator, l, r);
 	}
 
-	/** `a & b & c`: keep Null and binary strings out of JS template literals. */
-	private concat(e: BinaryExpression): Expr {
-		const parts: Expression[] = [];
-		const flatten = (n: Expression): void => {
-			if (n.kind === 'Binary' && n.operator === '&') {
-				flatten(n.left);
-				flatten(n.right);
-			} else parts.push(n);
-		};
-		flatten(e);
-		const values = parts.map((p) => this.x.value(p));
-		if (
-			this.x.ctx.facts.usesByteStrings ||
-			values.some((v) => v.cat === 'variant' || v.cat === 'object' || v.cat === 'array')
-		) {
-			return call(
-				this.x.helper('Concat'),
-				parts.map((p) => textOperand(this.x, p)),
-			);
-		}
-		const text = values.map((v, i) =>
-			v.cat === 'string' || v.cat === 'int'
-				? v.expr
-				: call(this.x.helper('asString'), [textOperand(this.x, parts[i] as Expression)]),
-		);
-		const [left, right] = text;
-		// Plain template text would merge two literals or drop an empty operand.
-		// Keep those operands explicit so reversing the result can reconstruct the &.
-		if (
-			left &&
-			right &&
-			text.length === 2 &&
-			((left.kind === 'str' && (left.value === '' || right.kind === 'str')) ||
-				(right.kind === 'str' && right.value === ''))
-		) {
-			return { kind: 'template', parts: [left, right] };
-		}
-		const template: (string | Expr)[] = [];
-		for (const t of text) {
-			if (t.kind === 'str') template.push(t.value);
-			else template.push(t);
-		}
-		return { kind: 'template', parts: mergeText(template) };
+	/** `And`, `Or`, ... of other operands. A typed String is no Boolean, whatever it spells. */
+	private bitwise(op: string, l: TExpr, r: TExpr): Expr {
+		const text = (v: TExpr) => v.cat === 'string' || v.cat === 'object';
+		const strict = (text(l) || text(r)) && this.isTyped(l) && this.isTyped(r);
+		// The default value of an object has a type of its own, which the result keeps.
+		const mode = l.cat === 'object' || r.cat === 'object' ? 'typed' : 'strict';
+		return this.helperCall(op, [l.expr, r.expr, ...(strict ? [str(mode)] : [])]);
+	}
+
+	/** Whether VBA knows the type too: `UCase(x)` is a Variant, though always text here. */
+	private isTyped(v: TExpr): boolean {
+		return v.cat !== 'variant' && this.x.ctx.bound.typeOf(v.source).kind !== 'variant';
+	}
+
+	/** An operand; one that may be Null is a Variant to all but the comparisons that say False. */
+	private operand(e: Expression, native = false): TExpr {
+		const v = this.x.value(e);
+		if (native || v.cat === 'variant' || !mayBeNull(this.x.ctx.bound, e)) return v;
+		let inner = e;
+		while (inner.kind === 'Paren') inner = inner.expression;
+		// A native comparison would have lost the Null already.
+		const expr =
+			inner.kind === 'Binary' && FALSE_FOR_NULL.has(inner.operator)
+				? this.comparisons.compare(
+						inner.operator,
+						this.operand(inner.left),
+						this.operand(inner.right),
+					)
+				: variantExpr(this.x, e);
+		return { ...v, expr, type: VARIANT, cat: 'variant' };
 	}
 
 	/** `TypeOf x Is T`: test project classes and their implementers, or a named host type. */
@@ -281,7 +260,7 @@ export class OperatorTranslator {
 		}
 		const ctx = this.x.ctx;
 		const name = str(e.type.parts.map((part) => part.name).join('.') || e.type.name);
-		const target = ctx.bound.module(e.type.name);
+		const target = ctx.bound.module(e.type.name.replace(/^vbaproject\./i, ''));
 		if (!target || target.kind !== 'class') return call(this.x.helper('vbTypeOfNamed'), [v, name]);
 		const classes = ctx.bound.modules.filter(
 			(module) => module === target || module.implements.includes(target),
@@ -299,34 +278,6 @@ export class OperatorTranslator {
 	}
 }
 
-/** Whether this comparison must narrow both JavaScript numbers to VBA Single precision. */
-export function comparesAtSinglePrecision(a: TExpr, b: TExpr): boolean {
-	if (a.type.kind !== 'scalar' || b.type.kind !== 'scalar') return false;
-	return (
-		(a.type.name === 'Single' && b.type.name === 'Double') ||
-		(a.type.name === 'Double' && b.type.name === 'Single')
-	);
-}
-
-/** Can different runtime String/numeric operand types reach the runtime comparison? */
-function canMixString(a: TExpr, b: TExpr): boolean {
-	const mayBeString = ({ cat }: TExpr) => cat === 'string' || cat === 'variant';
-	const mayBeNumeric = ({ cat }: TExpr) =>
-		isNumber(cat) || cat === 'boolean' || cat === 'date' || cat === 'variant';
-	return (mayBeString(a) && mayBeNumeric(b)) || (mayBeString(b) && mayBeNumeric(a));
-}
-
 const isByte = (t: StaticType): boolean => t.kind === 'scalar' && t.name === 'Byte';
 
 const nonZeroLiteral = (e: Expression): boolean => e.kind === 'NumberLiteral' && e.value !== 0;
-
-/** Joins adjacent text parts of a template. */
-function mergeText(parts: (string | Expr)[]): (string | Expr)[] {
-	const out: (string | Expr)[] = [];
-	for (const p of parts) {
-		const last = out[out.length - 1];
-		if (typeof p === 'string' && typeof last === 'string') out[out.length - 1] = last + p;
-		else out.push(p);
-	}
-	return out;
-}

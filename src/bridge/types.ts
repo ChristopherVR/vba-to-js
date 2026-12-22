@@ -65,6 +65,7 @@ export const VBA_TYPE_OF_TS: Readonly<Record<string, VbaTypeName>> = {
 	unknown: 'Variant',
 	object: 'Object',
 	Date: 'Date',
+	NullableString: 'String',
 };
 
 /** The numeric VBA types whose values are whole numbers. */

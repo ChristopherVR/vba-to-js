@@ -1,8 +1,8 @@
 // What every statement lowerer receives: the procedure's lowering services, the sink it writes
 // to, and a way to lower nested bodies (so If, loops and With recurse through the dispatcher).
-import type { Statement } from 'vba-interpreter/lang';
+import { forEachChild, type CaseTest, type Expression, type Statement } from 'vba-interpreter/lang';
 import { assign, bin, exprStmt, ifStmt, lit, method, prop, rtCall } from '../../ir/build';
-import type { JsStmt } from '../../ir/nodes';
+import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { DEPTH, GUARD, PIN_MARK, QUEUE, QUEUE_MARK } from '../internal';
 import type { Lowering } from '../lowering';
 import type { AssignmentLowerer } from './assign';
@@ -13,6 +13,42 @@ export interface StatementScope {
 	readonly sink: FlowSink;
 	readonly assignments: AssignmentLowerer;
 	body(statements: readonly Statement[]): void;
+}
+
+/**
+ * A test in a statement's header (`If`, `Case`, `Do While`): what evaluating it borrowed is given
+ * back and what it dropped terminates before the body it chooses runs, as at a statement's end.
+ */
+export function endTest(
+	scope: StatementScope,
+	e: Expression | CaseTest,
+	test: () => JsExpr,
+): JsExpr {
+	const { ctx } = scope.L;
+	const before = ctx.pins;
+	const value = test();
+	if (ctx.pins === before && !(ctx.lifetime && callsOut(scope, e))) return value;
+	ctx.pins++;
+	return ctx.lifetime
+		? scope.L.settle(rtCall('hdr', value, PIN_MARK, DEPTH, QUEUE_MARK))
+		: rtCall('hdr', value, PIN_MARK);
+}
+
+/** Whether evaluating `e` can make an object or run a procedure. */
+export function callsOut(scope: StatementScope, e: Expression | CaseTest): boolean {
+	const { bound } = scope.L.ctx;
+	let found = false;
+	const visit = (n: Expression | CaseTest): void => {
+		if (found) return;
+		const call = n.kind === 'CallOrIndex' ? bound.invocation(n)?.kind : undefined;
+		const b = n.kind === 'Name' || n.kind === 'MemberAccess' ? bound.binding(n)?.kind : undefined;
+		if (n.kind === 'New' || n.kind === 'DictionaryAccess') found = true;
+		else if (n.kind === 'CallOrIndex') found = call !== 'index' && call !== 'library';
+		else found = b === 'procedure' || b === 'member' || b === 'dynamic';
+		if (!found) forEachChild(n, visit as never);
+	};
+	visit(e);
+	return found;
 }
 
 /** `$c.ln = n`: the line-table index of the statement about to run (for error locations). */
@@ -39,15 +75,28 @@ function takeEvents(scope: StatementScope): JsStmt[] {
 /**
  * What ends a statement: the borrows it made are given back (an array locked for a ByRef element,
  * a held temporary), and in a procedure that counts objects, the objects its frame dropped are
- * terminated (`if ($q.size > 0) $.gc($d, $m)`, awaited when Class_Terminate may wait).
+ * terminated (`if ($q.size > 0) $.gc($d, $m)`, awaited when Class_Terminate may wait). `after` runs
+ * first, once document events are delivered.
  */
-export function endStatement(scope: StatementScope, pinsBefore: number): JsStmt[] {
+export function endStatement(
+	scope: StatementScope,
+	pinsBefore: number,
+	after: readonly JsStmt[] = [],
+): JsStmt[] {
+	return [...takeEvents(scope), ...after, ...endHeader(scope, pinsBefore)];
+}
+
+/**
+ * The same for what a header evaluates once, before its body runs. One that cannot have dropped an
+ * object (`drops` false) has nothing to collect.
+ */
+export function endHeader(scope: StatementScope, pinsBefore: number, drops = true): JsStmt[] {
 	const ctx = scope.L.ctx;
-	const out: JsStmt[] = takeEvents(scope);
+	const out: JsStmt[] = [];
 	if (ctx.pins > pinsBefore) {
 		out.push(exprStmt(method(prop(GUARD, 'pins'), 'unpin', PIN_MARK)));
 	}
-	if (ctx.lifetime) {
+	if (ctx.lifetime && drops) {
 		const collect = scope.L.settle(rtCall('gc', DEPTH, QUEUE_MARK));
 		out.push(ifStmt(bin('>', prop(QUEUE, 'size'), lit(0)), [exprStmt(collect)]));
 	}

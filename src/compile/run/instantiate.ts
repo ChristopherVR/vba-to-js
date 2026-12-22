@@ -13,6 +13,7 @@ import { toVbaError } from 'vba-interpreter/runtime';
 import { CompiledProgram } from '../load/program';
 import { createFacade } from '../rt/facade';
 import type { HostedProgram, HostOptions } from '../rt/host-options';
+import type { DebugHooks } from '../rt/debug-hooks';
 import { RuntimeServices } from '../rt/runtime';
 import { procedureKey, type PreparedProgram } from './prepared';
 
@@ -23,6 +24,9 @@ export interface RunOptions extends Omit<VbaProgramOptions, 'modules' | 'constan
 
 /** Evaluates the generated body with the runtime facade. */
 export type BodyLoader = (facade: Readonly<Record<string, unknown>>) => void;
+
+/** Makes the debugger of a debug build over its runtime services. */
+export type DebuggerFactory = (services: RuntimeServices) => DebugHooks;
 
 const NO_SPAN = {
 	start: { offset: 0, line: 1, column: 1 },
@@ -39,12 +43,16 @@ function hostOptions(o: HostOptions): HostOptions {
 	};
 }
 
-/** Loads `prepared`'s body with `load` and returns the program. */
+/**
+ * Loads `prepared`'s body with `load` and returns the program. `debug` is null when the program
+ * could have been compiled with a debugger but was not, undefined where there is no compiler.
+ */
 export function instantiate(
 	prepared: PreparedProgram,
 	load: BodyLoader,
 	options: RunOptions = {},
 	firstModule = '',
+	debug?: DebuggerFactory | null,
 ): HostedProgram {
 	const limits: VbaExecLimits = { ...DEFAULT_EXEC_LIMITS, ...options.limits };
 	const services = new RuntimeServices({
@@ -61,9 +69,10 @@ export function instantiate(
 		lifetimes: prepared.lifetimes,
 		...hostOptions(options),
 	});
+	if (debug) services.debugger = debug(services);
 	const lines = prepared.lines;
-	const locate = (): VbaStackFrame | undefined => {
-		const at = lines[services.guard.ln];
+	const locate = (line: number): VbaStackFrame | undefined => {
+		const at = lines[line];
 		return at && { module: at.module, procedure: at.procedure, line: at.line, column: at.column };
 	};
 	const diagnostics = [...prepared.diagnostics];
@@ -75,7 +84,7 @@ export function instantiate(
 		load(createFacade(services));
 	} catch (e) {
 		const err = toVbaError(e);
-		const at = locate();
+		const at = locate(services.guard.ln);
 		loadError = {
 			code: 'compile',
 			message: `Module initialisation failed: ${'description' in err ? err.description : err.message}`,
@@ -108,6 +117,7 @@ export function instantiate(
 		procedures: prepared.procedures.map((p) => (loadError ? { ...p, canRun: false } : p)),
 		locate,
 		blocking,
+		supportsDebugger: debug !== undefined,
 		projectName: options.session?.projectName ?? 'VBAProject',
 	});
 }

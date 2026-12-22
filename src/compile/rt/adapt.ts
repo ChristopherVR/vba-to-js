@@ -1,6 +1,7 @@
 // Adapts late-bound calls (`run`, events, class members called through the host object protocol,
 // CallByName) to a compiled procedure's native calling convention, described by its `ProcSig`.
 import {
+	Cell,
 	copyValue,
 	EMPTY,
 	MISSING_CODE,
@@ -13,6 +14,7 @@ import {
 	vLng,
 	vStr,
 	type MaybePromise,
+	type Ref,
 	type Value,
 	type VbaEnv,
 } from 'vba-interpreter/runtime';
@@ -55,28 +57,47 @@ export const isLateTarget = (o: object): o is LateTarget => LATE_TARGET in o;
 const isMissing = (v: Value): boolean => v.vt === 10 && v.v === MISSING_CODE;
 
 /**
- * The arguments, where an object given to a typed ByVal parameter (a Let's right side through a
- * late-bound Property Let, say) is read to its simple value first, so a default member that
+ * The arguments, where an object given to a typed parameter (an index, or a Let's right side,
+ * of a late-bound Property Let, say) is read to its simple value first, so a default member that
  * answers later is awaited before the parameter's conversion.
  */
 function simpleArgs(sig: ProcSig, args: readonly LateArg[]): MaybePromise<readonly LateArg[]> {
 	let out: MaybePromise<LateArg>[] | null = null;
 	args.forEach((a, i) => {
 		const p = sig.params[i];
-		if (!p || p.byRef || p.paramArray || isRef(a) || a.vt !== 9) return;
-		if (p.vt === 9 || p.vt === 12 || p.vt === 8192) return;
+		if (!p || p.paramArray || p.vt === 9 || p.vt === 12 || p.vt === 8192) return;
+		// A reference that a host made is not read before the procedure reads it.
+		if (isRef(a) && p.byRef && !(a instanceof Cell || a instanceof VariableRef)) return;
+		const v = isRef(a) ? a.get() : a;
+		if (v.vt !== 9) return;
 		out ??= [...args];
-		out[i] = resolveDefaultMaybe(a);
+		out[i] = resolveDefaultMaybe(v);
 	});
 	if (!out) return args;
 	const list: MaybePromise<LateArg>[] = out;
 	return list.some(isP) ? Promise.all(list) : (list as LateArg[]);
 }
 
+/** A variable of the program given by reference. */
+export class VariableRef implements Ref {
+	constructor(
+		readonly get: () => Value,
+		private readonly store: (v: Value) => void,
+	) {}
+
+	set(v: Value): void {
+		this.store(copyValue(v));
+	}
+}
+
 export class Adapter {
 	constructor(
 		private readonly conv: Conversions,
 		private readonly env: VbaEnv,
+		/** Error 13 for what is no object, or one of another class than the parameter's. */
+		private readonly check: (v: Value, className?: string) => Value,
+		/** The cell of a value given to a ByRef parameter that can hold an object. */
+		private readonly cell: (v: Value) => Ref = tempRef,
 	) {}
 
 	/** Converts a raw JS result of declared type `vt` into a Value. */
@@ -116,6 +137,17 @@ export class Adapter {
 	readonly store = (vt: number, v: Value): Value =>
 		vt === 12 || vt === 36 ? copyValue(v) : this.conv.letAs(vt, v);
 
+	/** `ref`, whose value `v` converts to `vt`: a copy holds the converted value. */
+	convertedRef(ref: Ref, vt: number, v: Value): Ref {
+		const stored = vt === 8192 ? v : this.store(vt, v);
+		return ref instanceof Cell ? tempRef(stored) : ref;
+	}
+
+	/** The cell of a value given to a ByRef parameter of type `vt`. */
+	private temporary(v: Value, vt: number): Ref {
+		return vt === 9 || vt === 12 ? this.cell(v) : tempRef(v);
+	}
+
 	/** An array index from a Value. */
 	readonly index = (v: Value): number => this.conv.toLng(v);
 
@@ -141,16 +173,16 @@ export class Adapter {
 	private nativeArgs(sig: ProcSig, args: readonly LateArg[]): unknown[] {
 		const out: unknown[] = [];
 		const params = sig.params;
-		const last = params[params.length - 1];
-		const hasRest = last?.paramArray === true;
-		const fixed = hasRest ? params.length - 1 : params.length;
-		if (!hasRest && args.length > fixed) throw new VbaRuntimeError(450);
-		for (let i = 0; i < fixed; i++) {
-			out.push(this.nativeArg(params[i] as ParamSig, args[i]));
-		}
-		if (hasRest) {
-			out.push(paramArray(args.slice(fixed), this.env));
-		}
+		const rest = params.findIndex((p) => p.paramArray);
+		const fixed = rest < 0 ? params.length : rest;
+		if (rest < 0 && args.length > fixed) throw new VbaRuntimeError(450);
+		for (let i = 0; i < fixed; i++) out.push(this.nativeArg(params[i] as ParamSig, args[i]));
+		if (rest < 0) return out;
+		// A Property Let or Set has its value after the ParamArray.
+		const after = params.slice(rest + 1);
+		const end = Math.max(rest, args.length - after.length);
+		out.push(paramArray(args.slice(rest, end), this.env));
+		after.forEach((p, i) => out.push(this.nativeArg(p, args[end + i])));
 		return out;
 	}
 
@@ -159,7 +191,11 @@ export class Adapter {
 			if (!p.optional) throw new VbaRuntimeError(449);
 			return undefined;
 		}
-		if (p.byRef) return isRef(a) ? a : tempRef(copyValue(a));
+		if (p.vt === 9) this.check(isRef(a) ? a.get() : a, p.className);
+		if (p.byRef) {
+			if (isRef(a)) return p.checked ? this.convertedRef(a, p.vt, a.get()) : a;
+			return this.temporary(p.vt === 8192 ? copyValue(a) : this.store(p.vt, a), p.vt);
+		}
 		const v = isRef(a) ? a.get() : a;
 		if (p.repr === 'raw') return this.unbox(p.vt, v);
 		if (p.vt === 12 || p.vt === 8192) return copyValue(v);

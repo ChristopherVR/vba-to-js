@@ -24,6 +24,8 @@ export type Double = number;
 export type Currency = number;
 /** VBA `Decimal`: a 96-bit decimal carried in a Variant. */
 export type Decimal = number;
+/** A `String` whose StrPtr the program asks for: null is the null string (`vbNullString`). */
+export type NullableString = string | null;
 
 /** A declaration whose type is written as a suffix, such as `count&`. */
 export type VbaSuffix<T> = T;
@@ -38,14 +40,32 @@ export interface Ref<T> {
 	value: T;
 }
 
+/**
+ * Where the storage behind a reference is, for VarPtr: a named variable, a property or an element
+ * of an object, or another reference. A plain cell is its own storage.
+ */
+export const LOCATION = Symbol('location');
+export type Location =
+	| { readonly name: string }
+	| { readonly owner: object; readonly key: PropertyKey | readonly number[] }
+	| { readonly ref: object };
+/** What the reference makers return: a `Ref` that knows its storage. */
+export interface Located<T> extends Ref<T> {
+	readonly [LOCATION]?: Location | undefined;
+}
+
 /** A new reference cell holding `value` (a variable passed ByRef, or a temporary). */
 export const ref = <T>(value: T): Ref<T> => ({ value });
 
 /** An explicitly parenthesized ByRef argument: hold a temporary, not the caller's variable. */
 export const refCopy = ref;
 
-/** A reference to a variable through a getter and a setter: `refTo(() => x, (v) => (x = v))`. */
-export const refTo = <T>(get: () => T, set: (value: T) => void): Ref<T> => ({
+/**
+ * A reference to a variable through a getter and a setter: `refTo(() => x, (v) => (x = v))`. A
+ * project that uses VarPtr names a module variable, which is what has the address.
+ */
+export const refTo = <T>(get: () => T, set: (value: T) => void, name?: string): Located<T> => ({
+	[LOCATION]: name === undefined ? undefined : { name },
 	get value(): T {
 		return get();
 	},
@@ -81,7 +101,7 @@ export function refItem<T>(array: T[], ...indices: number[]): Ref<T> {
 }
 
 /** An immediate store never borrows the element for the duration of a call. */
-export function elementRef<T>(array: T[], indices: number[]): Ref<T> {
+export function elementRef<T>(array: T[], indices: number[]): Located<T> {
 	const last = indices.length - 1;
 	const row = (): Record<number, T> => {
 		let target: unknown = array;
@@ -90,6 +110,7 @@ export function elementRef<T>(array: T[], indices: number[]): Ref<T> {
 	};
 	const at = indices[last] as number;
 	return {
+		[LOCATION]: { owner: array, key: indices },
 		get value(): T {
 			return row()[at] as T;
 		},
@@ -100,8 +121,12 @@ export function elementRef<T>(array: T[], indices: number[]): Ref<T> {
 }
 
 /** A reference to a property or field: `Foo p.X` with a ByRef parameter. */
-export function refProp<T extends object, K extends keyof T>(target: T, key: K): Ref<T[K]> {
+export function refProp<T extends object, K extends keyof T>(target: T, key: K): Ref<T[K]>;
+/** A private field of the class itself, which `keyof this` leaves out. */
+export function refProp(target: object, key: string): Ref<any>;
+export function refProp<T extends object, K extends keyof T>(target: T, key: K): Located<T[K]> {
 	return {
+		[LOCATION]: { owner: target, key },
 		get value(): T[K] {
 			return target[key];
 		},
@@ -109,4 +134,17 @@ export function refProp<T extends object, K extends keyof T>(target: T, key: K):
 			target[key] = v;
 		},
 	};
+}
+
+/** `withArrayRefs` for a call that waits: the elements stay borrowed until it has answered. */
+export async function withArrayRefsAsync<T>(invoke: () => T | Promise<T>): Promise<T> {
+	const outer = borrowed;
+	const locks: VbaArray[] = [];
+	borrowed = locks;
+	try {
+		return await invoke();
+	} finally {
+		borrowed = outer;
+		for (const store of locks) store.locked--;
+	}
 }

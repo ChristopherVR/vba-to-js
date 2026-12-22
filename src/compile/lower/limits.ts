@@ -1,9 +1,9 @@
 // Injects the execution bounds into lowered procedures. On entry a procedure reads the current
 // run's guard (`const $g = $c.g`), enters a call level (error 28 past maxCallDepth) and counts a
 // step; every loop body (each back-edge, including the dispatch loop's jumps) counts a step; every
-// exit restores the depth. In an async procedure a step that asks to yield awaits `$c.park()`.
+// exit restores the depth and the caller's line. In an async procedure a step that asks to yield awaits `$c.park()`.
 // The checks themselves are the shared `LimitGuard`'s.
-import { assign, awaitExpr, bin, call, exprStmt, ifStmt, method, prop } from '../ir/build';
+import { awaitExpr, call, exprStmt, ifStmt, method, prop } from '../ir/build';
 import type { JsExpr, JsFunction, JsStmt } from '../ir/nodes';
 import { DEPTH, GUARD, RESULT, RUN_GUARD } from './internal';
 
@@ -13,8 +13,7 @@ export function tickStmt(async: boolean): JsStmt {
 	return async ? ifStmt(step, [exprStmt(awaitExpr(call(prop(GUARD, 'park'))))]) : exprStmt(step);
 }
 
-const restoreDepth = (): JsStmt =>
-	exprStmt(assign(prop(RUN_GUARD, 'depth'), bin('-', DEPTH, { k: 'lit', value: 1 })));
+const leave = (): JsStmt => exprStmt(method(RUN_GUARD, 'exit', DEPTH));
 
 export class LimitInstrumenter {
 	private async = false;
@@ -30,7 +29,7 @@ export class LimitInstrumenter {
 		];
 		const body = this.block(fn.body);
 		const last = body[body.length - 1];
-		const epilogue = last && (last.k === 'return' || last.k === 'throw') ? [] : [restoreDepth()];
+		const epilogue = last && (last.k === 'return' || last.k === 'throw') ? [] : [leave()];
 		return { ...fn, body: [...prologue, ...body, ...epilogue] };
 	}
 
@@ -43,17 +42,17 @@ export class LimitInstrumenter {
 		return out;
 	}
 
-	/** A return that restores the depth after its value is computed (it may call deeper). */
+	/** A return that leaves the level after its value is computed (it may call deeper). */
 	private exit(value: JsExpr | null): JsStmt[] {
 		if (value === null || value.k === 'id' || value.k === 'lit') {
-			return [restoreDepth(), { k: 'return', value }];
+			return [leave(), { k: 'return', value }];
 		}
 		return [
 			{
 				k: 'block',
 				body: [
 					{ k: 'let', kind: 'const', id: RESULT, init: value },
-					restoreDepth(),
+					leave(),
 					{ k: 'return', value: RESULT },
 				],
 			},

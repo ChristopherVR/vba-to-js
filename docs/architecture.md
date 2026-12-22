@@ -118,7 +118,19 @@ standalone bundle stay usable in a browser.
 module with `ModuleTranslator` into the TypeScript AST of `ts/ast.ts`, which `TsPrinter` prints
 with a source map back to the VBA. `ProgramFacts` (`translate/analysis.ts`) answers the
 whole-program questions: which ByRef parameters a procedure writes (those become `Ref<T>`),
-which procedures need a state machine, which classes are interfaces. `ImportSet` collects the
+which procedures need a state machine, which classes are interfaces, which storage has its
+address taken (`AddressFacts`), which String places keep the null string (`NullText`), how many
+dimensions arrays have (`ArrayRanks`), and which parameters of events are references
+(`event-facts.ts`). Assignments are in `assign.ts` (a variable, a member), `indexed-stores.ts` (with
+indices) and `storage.ts` (`ReDim`, `Mid`, `LSet`); arguments in `arguments.ts`, with the storage a
+ByRef one names in `references.ts`; comparisons in `comparisons.ts`; loops in `loops.ts`; what a class
+tells the helpers about its members in `class-metadata.ts`. The helpers have late-bound reads in
+`statements.ts`, stores in `stores.ts` and their awaited forms in `async-members.ts` and
+`async-stores.ts`, and count objects in `lifetime.ts` over `object-frame.ts`. A form
+module is a class on `VbForm` (`helpers/forms.ts`), whose undeclared members come from the object
+`createUserForm` gives; `helpers/user-forms.ts` is `UserForms`. `object-checks.ts` and
+`typed-ref.ts` hold ByRef arguments to the declared types, and `translate/nullable.ts` says which
+typed expressions may be Null. `ImportSet` collects the
 helpers, other modules and the host object a module uses. Every construct either translates or
 adds a diagnostic with its VBA span (`front/diagnostics.ts`); see
 [translation.md](translation.md) for the shapes and the gaps.
@@ -135,6 +147,17 @@ line holding a line break. Names the translator makes up come from `ProcedureCon
 every VBA name through `vbaName` (`bridge/vba-names.ts`). The gates are the one place to look
 when asking whether text from an input can become code in an output
 ([translation.md](translation.md#safety)).
+
+With `async: true` the modules are written the same way, and `translate/async/` then rewrites the
+syntax trees. While they are written, the translators note in `WaitTags` (`tags.ts`) which
+expressions reach the host, call a procedure, create an object or can hold one (`ObjectFlow`,
+`flow.ts`). `AwaitPass` (`pass.ts`, `helper-calls.ts`) places each `await` and swaps helpers for
+their awaited forms by the lists in `bridge/async.ts`; `WaitPlan` (`plan.ts`) spreads waiting to
+the callers until nothing changes. If a property procedure waits, the project is written once more
+with methods in place of its accessors. Helpers that both kinds of code need (leaving a procedure,
+`Load` and `Unload` of a form) are generators in `helpers/`: `helpers/steps.ts` runs one at once,
+or awaits what it yields. On the way back `reverse/async.ts` turns the awaited forms
+of a translated file into the synchronous ones before anything reads it.
 
 `reverse/program.ts` parses every file with `@babel/parser` (TypeScript plugin, error recovery),
 builds `ProgramInfo` (modules, classes, records, enums and their member types), then writes each
@@ -165,7 +188,7 @@ collected by `SupportLibrary` (`reverse/support*.ts`) and written as one `TsSupp
 - `lower/expr/*`: `ExpressionLowerer` dispatches by node kind to `NameLowerer` (bindings),
   `OperatorLowerer`, `CallLowerer` (+ `ArgumentLowerer`) and the object helpers.
 - `lower/stmt/*`: `StatementLowerer` dispatches to `AssignmentLowerer` (with
-  `PropertyStoreLowerer` for Property Let and Set), the control, loop, jump and misc lowerers,
+  `PropertyStoreLowerer` for Property Let and Set, `ValueStoreLowerer` for what the run decides), the control, loop, jump and misc lowerers,
   which write into a `FlowSink`.
 - `lower/stmt/sink.ts`: `StructuredSink` (plain `if`/`while`/`break`) and `FlatSink` (labelled
   instructions, see below); `lower/flow/dispatch.ts` `ControlFlowLowerer` turns flat
@@ -175,8 +198,8 @@ collected by `SupportLibrary` (`reverse/support*.ts`) and written as one `TsSupp
 - `lower/names.ts` `NameMangler`: every VBA name becomes `v_x`, `p_module_proc_kind`, `f_...`;
   internal names start with `$` or `x_`. No VBA name reaches the output otherwise.
 - `lower/limits.ts` `LimitInstrumenter`: on entry `const $g = $c.g` (the run's guard) and
-  `$g.enter()` (call depth); `$g.step()` at entry and every loop back-edge; depth restored at
-  every exit.
+  `$g.enter()` (call depth and the caller's line); `$g.step()` at entry and every loop back-edge;
+  `$g.exit($d)` restores the depth and the caller's line at every exit.
 - `rt/runtime.ts` `RuntimeServices` and `rt/facade.ts` `createFacade`: the frozen `$` object;
   `rt/classes.ts` `CompiledClass` and `ClassInstance` (a `VbaObject`), `rt/guard.ts` `RunSlot`
   (the current run's shared `LimitGuard`, the line index, `park`; it is also the session's work
@@ -200,7 +223,9 @@ time. Comparisons are typed only when an operand is a declared non-Variant varia
 function result, or a Boolean literal, as Office does.
 
 Procedures are JS functions. A ByRef parameter receives a `Ref` unless `ProgramAnalysis` proves
-the procedure never writes it and touches no shared state (then it travels by value). ByVal raw
+the procedure never writes it and touches no shared state (then it travels by value). Either way a
+temporary passed for it is converted to the parameter's type in the caller, with the errors of a
+Let (`Q "abc"` for `x As Long` is error 13), and an object must be of the parameter's class. ByVal raw
 types travel raw; everything else as a `Value`; a ParamArray as one Variant array. Instance
 procedures take `$me` first. Class members called late (through `Object`, a Variant or an
 interface) go through `ClassInstance.invoke`, which adapts the arguments to the same native
@@ -235,6 +260,25 @@ sync when the member is), except for classes used as interfaces. In the conforma
 of 1613 generated functions are async: the harness's `Out` takes a Variant and prints it, which
 may call a default member, so everything that prints is async.
 
+## Debug builds
+
+With `compileProgram({ debugger })` lowering makes a debug build (`LowerOptions.debug`); without it
+nothing below is emitted. Every procedure is async and every parameter keeps its declared ByRef form.
+`lower/debug.ts` adds the frame of each procedure, `const $df = $.dbg(n, () => refs, () => values)`,
+and the pause points, `if ($df.at(n)) await $df.pause()`, before each statement and each test of an
+`ElseIf`, `Case` or loop. Points, frames and class fields are described by a table kept as plain data
+(`abi/debug-table.ts`), apart from the line table, so error locations are those of an ordinary build.
+
+`rt/debugger/` runs it: `DebugSession` (one per program) samples the settings when the scheduler
+starts a run, `RunDebugger` decides where to pause and applies commands, `ValueReader` copies values
+without running code (a reference a host passed in is never read), `PauseInspector` and `WatchRunner`
+serve `evaluate` and `assign`. The runtime knows only the interface `rt/debug-hooks.ts`, so standalone
+modules do not carry any of it. A watch is compiled like the program (`pipeline/debug.ts`):
+`bindWatch` binds it in the paused procedure's scope, `lower/watch.ts` lowers it to one function whose
+parameters are the references and values it names, and `SandboxLoader` audits and evaluates it. When
+a run ends while a watch waits on the host, `RunSlot.breaker` ends that wait too, so nothing of the
+watch is left to run beside the next run.
+
 ## Files and the platform
 
 What a program's file statements, file functions (`Dir`, `Kill`, `FileLen`, ...), `Environ`, the
@@ -255,6 +299,7 @@ parameter they fill keeps its `Ref`.
 A form module (`kind: 'form'`) is a class whose lifecycle events are `UserForm_*`.
 `rt/form-instances.ts` keeps each instance's state (loading, loaded, closing, unloaded) and the
 object `createUserForm` gave it (`ClassInstance.base`), to which unknown members fall.
+`rt/loaded-forms.ts` is the global `UserForms`: the loaded instances, `Count`, `Item` and `Add`.
 `rt/user-forms.ts` does the same for document modules named in `lazyUserForms`: generated code
 asks `$.uf(doc)` before each use, only in programs that have such a form. `rt/event-calls.ts` runs
 handlers by name, after asking the compile gate, and marks errors that leave them as untrappable.
@@ -287,16 +332,19 @@ trapped). `Erl` is captured when the handler catches the error. A For loop's inc
 are one instruction, so an overflow at `Next` under Resume Next leaves the loop. Each statement
 sets `$c.ln` to an index in the
 line table (`lineInfo: false` drops it, about 8% smaller code and up to 30% faster loops), which
-is how an untrapped error reports its module, procedure, line and column (the stack has that
-innermost frame only).
+is how an untrapped error reports its module, procedure, line and column. `$g.enter()` records the
+caller's line and `$g.exit($d)` puts it back, so the error's stack lists the calling frames as the
+interpreter's does.
 
 ## Object lifetimes
 
 Class_Terminate runs when an object's last reference goes, at the end of the statement that
 dropped it, on the runtime's reference counting (`retain`, `release`, `escape`,
 `TerminationQueue`; `rt/lifetime.ts`). `ProgramAnalysis` turns it on only when some class
-declares a Class_Terminate, and then only for the procedures that can hold, create or drop an
-object (or call one that does); every other procedure compiles exactly as without it.
+declares a Class_Terminate or a `WithEvents` variable (which stops handling events with its
+object), or `UserForms` or a host's form objects need to know when a form goes, and then only for the procedures that can hold, create or drop an
+object (or call one that does); every other procedure compiles exactly as without it. A debug build includes them
+all, since a watch can drop an object anywhere.
 
 - Stores into a variable that can hold an object (Object, a class, a Variant) are counted:
   `x = $.sw(next, x)` retains the new value and releases the old one. Arrays that can hold objects
@@ -306,20 +354,27 @@ object (or call one that does); every other procedure compiles exactly as withou
   `Me` on entry, releases its locals in reverse order of declaration, then its result, parameters,
   With subjects and `Me` on every exit, and on an error exit collects at its own depth before
   rethrowing, so its objects terminate before a caller's handler runs.
-- Every statement of such a procedure ends with `if ($q.size > 0) $.gc($d, $m)`: it terminates
+- Every statement of such a procedure, a GoTo included, ends with `if ($q.size > 0) $.gc($d, $m)`: it terminates
   what its frame queued since entry through the runtime's `collectTerminations`, the loop the
   interpreter uses: an error in Class_Terminate is dropped and Err restored.
   A Class_Terminate that may wait on a host makes the procedures that collect async.
+- The tests of If, Case, Do and While, and the headers of Select Case, With and For, end like a
+  statement (`$.hdr`): what they borrowed is given back and what they dropped terminates before
+  the body runs. A For Each header does not: the loop holds its collection and the items it walks
+  until it ends or is left.
 - A With subject is held from `With` to `End With`; leaving the block by Exit or GoTo keeps it
   until the procedure leaves, and entering it again replaces it.
 - Borrows (`Pins`): an array element passed ByRef locks its array (ReDim raises 10) and a
-  temporary object passed ByRef is held, until the calling statement ends or a handler traps.
+  temporary passed ByRef for a parameter that can hold an object sits in a counted cell
+  (`HeldCell`), until the calling statement or test ends or a handler traps. An object passed that
+  way stays alive as long as its cell, even if the callee replaces it.
   These apply with or without lifetimes.
 
 Cost (`bun bench/run.ts`, best of 5, Node 24): code that never touches objects is unchanged
-(fib(24) 0.6 ms either way); Variant-heavy code pays about 10 to 15% (bubble sort of 1500
-Variants 55 to 62 ms); creating and dropping 100k objects goes from 18 ms to 58 ms, most of it
-running 100k Class_Terminate calls.
+(fib(24) 1.3 ms either way); Variant-heavy code pays about 10 to 25% (bubble sort of 1500
+Variants 124 to 147 ms); creating and dropping 100k objects goes from 47 ms to 117 ms, most of it
+running 100k Class_Terminate calls. Keeping the caller's line for an error's stack costs about
+2.5 ns a call, which shows in code that is all calls (fib(24) was 0.9 ms without it).
 
 ## The sandbox
 

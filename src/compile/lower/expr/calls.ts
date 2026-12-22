@@ -17,8 +17,10 @@ import { libraryKey } from '../../abi/library-key';
 import { interfaceMember as qualified } from '../../abi/interface-member';
 import { array, arrow, call, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr, JsId } from '../../ir/nodes';
+import { listsObjects } from '../analysis';
 import { ME } from '../context';
 import { LowerError } from '../errors';
+import { checkedReceiver } from './receiver';
 import { ERL_AT_ERROR } from '../internal';
 import type { Lowering } from '../lowering';
 import { storageVtOf, type Lowered } from '../repr';
@@ -97,7 +99,8 @@ export class CallLowerer {
 			case 'member':
 				return this.member(target, inv.name, args, use);
 			case 'dynamic':
-				return this.dynamic(target, args, use);
+				// `a()` is the whole array.
+				return inv.whole ? this.L.expr(target) : this.dynamic(target, args, use);
 		}
 	}
 
@@ -156,10 +159,15 @@ export class CallLowerer {
 		group: PropertyGroup,
 		args: readonly Argument[],
 	): Lowered {
-		const v = this.L.coerce.toValue(this.procedure(target, group, NO_ARGS, 'value'));
+		const v = this.L.coerce.toValue(this.result(target, group));
 		const { values, named } = this.args.late(args);
 		const indexed = rtCall('idx', v, values, ...(named ? [named] : []));
 		return variant(this.L.settle(indexed));
+	}
+
+	/** What a reader called without arguments returns. */
+	result(target: Expression, group: PropertyGroup): Lowered {
+		return this.procedure(target, group, NO_ARGS, 'value');
 	}
 
 	/** The instance argument a procedure needs: none, `$me`, an object's instance, or late. */
@@ -189,7 +197,11 @@ export class CallLowerer {
 	): Lowered {
 		if (target.kind !== 'MemberAccess')
 			throw new LowerError('Late call without object', target.span);
-		const object = this.L.exprs.names.object(target);
+		const object = checkedReceiver(
+			this.L,
+			this.L.exprs.names.object(target),
+			site.params.map((a) => a?.expression ?? null),
+		);
 		const values = proc.params.flatMap((p, i) => {
 			if (p.paramArray) return [...this.args.rest(site).items];
 			const a = site.params[i];
@@ -221,8 +233,9 @@ export class CallLowerer {
 		const mayRead =
 			entry.convention !== 'special' &&
 			[...site.params.map((a) => a?.expression), ...site.rest].some((e) => {
-				const kind = e ? this.L.typeOf(e).kind : 'scalar';
-				return kind === 'object' || kind === 'variant';
+				if (!e) return false;
+				const t = this.L.typeOf(e);
+				return t.kind === 'object' || t.kind === 'variant' || listsObjects(entry, t);
 			});
 		const result = (expr: JsExpr): Lowered => ({
 			expr: entry.async || mayRead ? this.L.settle(expr) : expr,
@@ -230,6 +243,8 @@ export class CallLowerer {
 			type: entry.returns,
 			...(entry.mayReturnObject ? {} : { simple: true as const }),
 		});
+		// `VBA.Width 1, 5` is the statement `Width #1, 5`.
+		if (entry.runtime === 'fileWidth') return result(rtCall('fWidth', ...this.args.library(site)));
 		if (entry.convention === 'special') return result(this.special(entry, site, target));
 		const args = this.args.library(site);
 		if (entry.paramArray) {
@@ -312,11 +327,9 @@ export class CallLowerer {
 	): Lowered {
 		const arr = this.arrayOf(target);
 		const vt = elementType.kind === 'array' ? 12 : storageVtOf(elementType);
-		const b = this.L.ctx.bound.binding(target);
-		const isNew = (b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.isNew;
-		if (isNew && elementType.kind === 'object') {
+		const create = this.newElement(target, elementType);
+		if (create) {
 			// `Dim a(n) As New C`: an element read while Nothing gets a new object first.
-			const create = arrow([], createObject(this.L.ctx.program, elementType));
 			const read = rtCall('autoEl', arr, this.args.indices(args), create);
 			return { expr: this.L.settle(read), repr: { kind: 'value', vt }, type: elementType };
 		}
@@ -325,6 +338,18 @@ export class CallLowerer {
 			repr: { kind: 'value', vt },
 			type: elementType,
 		};
+	}
+
+	/** What makes the object of an element of `target`, when it is an array declared As New. */
+	newElement(target: Expression, elementType: Lowered['type']): JsExpr | undefined {
+		const b = this.L.ctx.bound.binding(target);
+		const isNew =
+			b?.kind === 'udtField'
+				? b.field.isNew
+				: (b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.isNew;
+		return isNew && elementType.kind === 'object'
+			? arrow([], createObject(this.L.ctx.program, elementType))
+			: undefined;
 	}
 
 	/** `obj.Member(args)` on an object only known at run time. */
@@ -351,9 +376,15 @@ export class CallLowerer {
 			if (slots) return variant(this.L.settle(rtCall(fn, object, key, slots)));
 		}
 		const { values, named } = this.args.late(args, true);
-		const callExpr = named
-			? rtCall(fn, object, key, values, named)
-			: rtCall(fn, object, key, values);
+		const on =
+			b?.kind === 'errMember'
+				? object
+				: checkedReceiver(
+						this.L,
+						object,
+						args.map((a) => a.value),
+					);
+		const callExpr = named ? rtCall(fn, on, key, values, named) : rtCall(fn, on, key, values);
 		return variant(
 			b?.kind === 'errMember' && args.length === 0 ? callExpr : this.L.settle(callExpr),
 		);

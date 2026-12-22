@@ -15,6 +15,8 @@ import type { DiagnosticBag } from '../front/diagnostics';
 import type { VbaProject } from '../front/project';
 import { id, member, type Expr, type SourceAt, type Stmt } from '../ts/ast';
 import type { ProgramFacts } from './analysis';
+import type { ObjectFlow } from './async/flow';
+import type { WaitTags } from './async/tags';
 import type { DirectReturns } from './direct';
 import type { GeneratedNames, ProgramNames } from './generated';
 import type { ImportSet } from './imports';
@@ -41,6 +43,10 @@ export class ModuleContext {
 		readonly facts: ProgramFacts,
 		/** The names the translator makes up, per module. */
 		readonly programNames: ProgramNames,
+		/** What may wait on the host, in an asynchronous translation. */
+		/** Which Variants can hold an object. */
+		readonly objects: ObjectFlow,
+		readonly waits?: WaitTags | undefined,
 	) {}
 
 	/** The made-up module-level names of this module (or of `module`, which owns them). */
@@ -55,6 +61,11 @@ export class ModuleContext {
 	/** True in a class (or form) module: members live on `this`. */
 	get isClass(): boolean {
 		return this.module.perInstance;
+	}
+
+	/** True in a form module, whose undeclared names are members of its host object. */
+	get isForm(): boolean {
+		return this.module.kind === 'form';
 	}
 
 	/** Option Compare Text. */
@@ -162,6 +173,8 @@ export class ProcedureContext {
 	/** Names in use in the procedure (locals, parameters, generated names). */
 	readonly used = new Set<string>();
 	readonly localNames = new Map<LocalBinding, string>();
+	/** The cells of the ByVal parameters and the result whose address is taken. */
+	readonly places = new Map<ParamSymbol | VariableSymbol, string>();
 	/** Locals declared at the top of the function rather than where their `Dim` is. */
 	readonly hoisted = new Set<VariableSymbol>();
 	/** Local widths can be needed before the translated error-handling body. */
@@ -238,3 +251,10 @@ export class ProcedureContext {
 
 /** The VBA position of a span, for the source map. */
 export const at = (span: Span): SourceAt => ({ line: span.start.line, column: span.start.column });
+
+/** An expression as the statement of the VBA it stands for. */
+export const spanned = (expr: Expr, s: { readonly span: Span }): Stmt => ({
+	kind: 'expr',
+	expr,
+	at: at(s.span),
+});

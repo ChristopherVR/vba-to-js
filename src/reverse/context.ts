@@ -84,7 +84,11 @@ export class ModuleContext {
 	}
 
 	get isClass(): boolean {
-		return this.info.kind === 'class';
+		return this.info.kind !== 'standard';
+	}
+
+	get isForm(): boolean {
+		return this.info.kind === 'form';
 	}
 
 	/** Whether the file is hand-written TypeScript (the translator's own output names its module). */

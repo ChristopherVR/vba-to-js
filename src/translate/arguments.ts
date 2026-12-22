@@ -8,13 +8,13 @@ import type {
 	CallSite,
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
-import { textOperand, variantExpr, wideNumber } from './numeric-variant';
-import { currencyValue } from './precision';
-import { NUMERIC_TYPES } from '../bridge/types';
-import { call, id, str, type Expr } from '../ts/ast';
+import { textOperand, variantExpr, nativeNumber } from './numeric-variant';
+import { declaredClasses } from './coerce';
+import { nullableStore, warnPlain } from './null-text';
+import { call, castTo, id, present, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
-import { autoInstance } from './locals';
-import { widthExpression } from './types';
+import { holdsObject } from './lifetime';
+import { ReferenceTranslator } from './references';
 
 const UNDEFINED = id('undefined');
 
@@ -33,7 +33,11 @@ const MAY_BE_EMPTY = new Set(['Name', 'MemberAccess', 'DictionaryAccess', 'CallO
 export class ArgumentTranslator {
 	private readonly arrayRefs = new WeakSet<Expr>();
 
-	constructor(private readonly x: ExpressionTranslator) {}
+	readonly refs: ReferenceTranslator;
+
+	constructor(private readonly x: ExpressionTranslator) {
+		this.refs = new ReferenceTranslator(x);
+	}
 
 	/** Release borrowed elements on return and on failures during argument evaluation. */
 	withRefs(args: Expr[], invoke: Expr): Expr {
@@ -68,15 +72,20 @@ export class ArgumentTranslator {
 				if (!value) return UNDEFINED;
 				const expr = this.x.expr(value);
 				const type = this.x.typeOf(value);
-				return type.kind === 'variant' || wideNumber(type)
-					? call(this.x.helper('nativeVariant'), [expr])
-					: expr;
+				const native = nativeNumber(this.x, expr, type);
+				return this.x.ctx.facts.terminators && holdsObject(type)
+					? call(this.x.helper('escapeReference'), [native])
+					: native;
 			}),
 		);
 	}
 
-	/** The late-bound receiver places named arguments after their expressions have run. */
-	late(args: readonly Argument[]): Expr[] {
+	/**
+	 * The late-bound receiver places named arguments after their expressions have run. An object
+	 * made for a ByVal parameter of a class of the project lives as long as the call.
+	 */
+	late(args: readonly Argument[], method?: string): Expr[] {
+		const keeps = method !== undefined && this.x.ctx.facts.late.keepsObjects(method);
 		return args.map((a) => {
 			const place = this.x.ctx.facts.late.refs.get(a);
 			let value: Expr;
@@ -86,6 +95,7 @@ export class ArgumentTranslator {
 				value = a.value ? variantExpr(this.x, a.value) : this.x.helper('Missing');
 				// Preserve explicit parentheses even for scalar temporaries on reversal.
 				if (a.value?.kind === 'Paren') value = call(this.x.helper('copyArgument'), [value]);
+				if (a.value && keeps) value = this.refs.held(value, this.makesObject(a.value));
 			}
 			const out = a.name ? call(this.x.helper('namedArg'), [str(a.name.name), value]) : value;
 			if (value !== out && this.arrayRefs.has(value)) this.arrayRefs.add(out);
@@ -95,11 +105,8 @@ export class ArgumentTranslator {
 
 	/** `lateRef(place)`: the caller's storage, for a procedure that may write to it. */
 	private lateReference(place: Expression): Expr {
-		const type = this.x.typeOf(place);
-		const numeric = type.kind === 'scalar' && type.name !== 'Long' && NUMERIC_TYPES.has(type.name);
 		const out = call(this.x.helper('lateRef'), [
-			this.reference(place),
-			...(numeric ? [str(type.name)] : []),
+			this.refs.typed(place, this.refs.reference(place)),
 		]);
 		if (place.kind === 'CallOrIndex') this.arrayRefs.add(out);
 		return out;
@@ -143,7 +150,7 @@ export class ArgumentTranslator {
 		const rest = site.rest.map((e) => {
 			if (!e) return this.x.helper('Missing');
 			const place = linked && this.x.ctx.facts.late.argumentPlace(e);
-			return place ? this.lateReference(place) : variantExpr(this.x, e);
+			return place ? this.lateReference(place) : this.kept(variantExpr(this.x, e), e);
 		});
 		return trim([...out, ...rest]);
 	}
@@ -187,7 +194,12 @@ export class ArgumentTranslator {
 
 	/** A typed interface declares the argument names and evaluation order, even though
 	 * the implementing method is selected at runtime. */
-	forInterface(proc: BoundProcedure, args: readonly Argument[]): Expr[] {
+	forInterface(
+		proc: BoundProcedure,
+		args: readonly Argument[],
+		/** Whether the binder passes the variable `value` itself, where the caller knows. */
+		byRef: (value: Expression) => boolean = () => false,
+	): Expr[] {
 		// A Property Let/Set's final parameter comes from the assignment's right side.
 		const params =
 			proc.kind === 'PropertyLet' || proc.kind === 'PropertySet'
@@ -207,7 +219,7 @@ export class ArgumentTranslator {
 				: this.argument(
 						{
 							expression: place ?? value,
-							passing: place ? 'ref' : 'temp',
+							passing: place || byRef(value) ? 'ref' : 'temp',
 						},
 						param,
 					);
@@ -238,28 +250,69 @@ export class ArgumentTranslator {
 		return [spread];
 	}
 
+	/** The parameter may be given arrays of several dimensions, which no TypeScript type says. */
 	private argument(arg: BoundArgument, param: ParamSymbol): Expr {
+		const value = this.given(arg, param);
+		const differs = this.x.ctx.facts.ranks.differ(param, arg.expression as Expression);
+		return differs ? castTo(value, 'any') : value;
+	}
+
+	private given(arg: BoundArgument, param: ParamSymbol): Expr {
 		const e = arg.expression as Expression;
 		if (this.x.ctx.facts.refParams.has(param)) {
 			if (arg.passing === 'ref') {
-				const reference = this.reference(e);
-				if (e.kind === 'CallOrIndex') this.arrayRefs.add(reference);
-				return reference;
+				const { nullText } = this.x.ctx.facts;
+				const reference = this.refs.reference(e, holdsObject(param.type), nullText.has(param));
+				if (nullText.has(param) && !nullText.reads(e) && !nullText.holds(e))
+					warnPlain(this.x, param, e);
+				const place = param.type.kind === 'variant' ? this.refs.typed(e, reference) : reference;
+				if (e.kind === 'CallOrIndex') this.arrayRefs.add(place);
+				return place;
 			}
 			const expr =
-				param.type.kind === 'variant'
+				nullableStore(this.x, param, e) ??
+				(param.type.kind === 'variant'
 					? variantExpr(this.x, e)
-					: (currencyValue(this.x, e, param.type) ?? this.x.expr(e));
+					: param.type.kind === 'scalar'
+						? this.x.coerced(e, param.type)
+						: this.objectGiven(e, param, this.x.expr(e)));
 			const value = this.x.ctx.facts.indexedVariantRefs.has(param)
 				? this.copyVariantArray(e, param, expr)
 				: expr;
-			return call(this.x.helper(e.kind === 'Paren' ? 'refCopy' : 'ref'), [value]);
+			return this.refs.temporary(e, value, holdsObject(param.type));
 		}
-		const coerced = this.x.coerced(e, param.type);
-		const value = param.passing === 'ByVal' ? this.copyVariantArray(e, param, coerced) : coerced;
+		const given = nullableStore(this.x, param, e) ?? this.x.coerced(e, param.type);
+		const coerced = param.type.kind === 'object' ? this.objectGiven(e, param, given) : given;
+		const value = this.refs.held(
+			param.passing === 'ByVal' ? this.copyVariantArray(e, param, coerced) : coerced,
+			this.makesObject(e) && holdsObject(param.type),
+		);
 		return param.optional && param.type.kind === 'variant'
 			? call(this.x.helper('optionalValue'), [value])
 			: value;
+	}
+
+	/** An object parameter takes no other value, which a Variant can turn out to be. */
+	private objectGiven(e: Expression, param: ParamSymbol, value: Expr): Expr {
+		if (param.type.kind !== 'object' || this.x.typeOf(e).kind === 'object') return present(value);
+		return call(this.x.helper('asObject'), [value, ...declaredClasses(this.x, param.type)]);
+	}
+
+	/** `value`, the translated `e`, for a procedure that `CallByName` calls. */
+	kept(value: Expr, e: Expression | null | undefined): Expr {
+		return this.refs.held(value, !!e && this.makesObject(e));
+	}
+
+	/** Whether `e` can give an object that nothing else holds. */
+	private makesObject(e: Expression): boolean {
+		return e.kind === 'New' || (this.isCall(e) && holdsObject(this.x.typeOf(e)));
+	}
+
+	/** `F` and `o.P` call as `F()` and `o.P()` do. */
+	private isCall(e: Expression): boolean {
+		if (e.kind === 'CallOrIndex') return true;
+		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return false;
+		return this.x.ctx.bound.binding(e)?.kind === 'procedure';
 	}
 
 	/** A by-value Variant owns its array value; object references and scalars stay as-is. */
@@ -269,81 +322,5 @@ export class ArgumentTranslator {
 		return source.kind === 'array' || source.kind === 'variant'
 			? call(this.x.helper('copyArray'), [value])
 			: value;
-	}
-
-	/** A `Ref` to the variable, element or field `e` names. */
-	reference(e: Expression): Expr {
-		const place = this.place(e);
-		const width = widthExpression(this.x, this.x.typeOf(e));
-		return width === undefined ? place : call(this.x.helper('fixedStringRef'), [place, width]);
-	}
-
-	private place(e: Expression): Expr {
-		const ctx = this.x.ctx;
-		const b = e.kind === 'Name' || e.kind === 'MemberAccess' ? ctx.bound.binding(e) : undefined;
-		if (b?.kind === 'variable' && autoInstance(b.symbol)) {
-			const place = this.x.variable(b.symbol);
-			if (place.kind === 'member') return place.object;
-		}
-		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
-			// A module qualifier names the same storage as the unqualified variable.
-			// ES module imports are live but read-only, so their writes need a setter.
-			const { module, name } = b.symbol;
-			const qualified = e.kind === 'MemberAccess';
-			const variable = this.x.variable(b.symbol, qualified);
-			if (!ctx.isOther(module)) return this.accessorRef(variable);
-			const setter = ctx.imports.fromModule(
-				module,
-				ctx.generated(module).setter(ctx.valueName(name)),
-				qualified,
-			);
-			return call(this.x.helper('refTo'), [{ kind: 'arrow', params: [], body: variable }, setter]);
-		}
-		if (e.kind === 'Name' && b) {
-			if (b.kind === 'dynamic' && b.fallback && ctx.facts.basicLocals.has(b.fallback)) {
-				return id(this.x.localName(b.fallback));
-			}
-			if (
-				b.kind === 'param' &&
-				(ctx.facts.refParams.has(b.symbol) || ctx.facts.cells.has(b.symbol))
-			) {
-				return id(this.x.localName(b.symbol));
-			}
-			if ((b.kind === 'variable' || b.kind === 'implicit') && ctx.facts.cells.has(b.symbol)) {
-				return id(this.x.localName(b.symbol));
-			}
-			if (b.kind === 'variable' || b.kind === 'implicit')
-				return this.accessorRef(this.x.variable(b.symbol));
-		}
-		if (e.kind === 'MemberAccess' && b?.kind === 'udtField' && e.object) {
-			return call(this.x.helper('refProp'), [this.x.expr(e.object), str(b.field.name)]);
-		}
-		if (e.kind === 'CallOrIndex') {
-			const kind = ctx.bound.invocation(e)?.kind;
-			if (kind === 'index') {
-				const indices = e.args.map((a) => (a.value ? this.x.long(a.value) : UNDEFINED));
-				return call(this.x.helper('refItem'), [this.x.expr(e.target), ...indices]);
-			}
-			if (kind === 'dynamic' && this.x.typeOf(e.target).kind === 'variant') {
-				return call(this.x.helper('refIndex'), [this.x.expr(e.target), ...this.written(e.args)]);
-			}
-		}
-		return call(this.x.helper('ref'), [this.x.expr(e)]);
-	}
-
-	/** A `Ref` over a place: `refProp(this, 'x')` for a field, `refTo(...)` for a variable. */
-	private accessorRef(place: Expr): Expr {
-		if (place.kind === 'member')
-			return call(this.x.helper('refProp'), [place.object, str(place.name)]);
-		const name = place.kind === 'id' && place.name === 'v' ? 'value' : 'v';
-		const v = id(name);
-		return call(this.x.helper('refTo'), [
-			{ kind: 'arrow', params: [], body: place },
-			{
-				kind: 'arrow',
-				params: [{ name }],
-				body: { kind: 'assign', op: '=', target: place, value: v },
-			},
-		]);
 	}
 }

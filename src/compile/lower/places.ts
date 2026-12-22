@@ -4,6 +4,7 @@
 import type { ParamSymbol, StaticType, VariableSymbol } from 'vba-interpreter/semantic';
 import { arrow, assign, block, exprStmt, lit, method, prop, rtCall, seq } from '../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
+import { checkedClass } from './checked-class';
 import { ME, type ProcContext } from './context';
 import { Coercer } from './coerce';
 import { FRAME } from './internal';
@@ -19,8 +20,8 @@ export interface Place {
 	write(value: JsExpr): JsStmt;
 	/** `write` as an expression whose value is the stored value. */
 	assign(value: JsExpr): JsExpr;
-	/** A runtime `Ref` to the place, for a ByRef argument. */
-	ref(): JsExpr;
+	/** A runtime `Ref` to the place, for a ByRef argument; `read` replaces how it is read. */
+	ref(read?: JsExpr): JsExpr;
 }
 
 const coercer = new Coercer();
@@ -41,6 +42,7 @@ class SlotPlace implements Place {
 		readonly repr: Repr,
 		readonly type: StaticType,
 		private readonly ctx: ProcContext,
+		private readonly symbol: VariableSymbol | ParamSymbol,
 		/** Lives in the procedure's frame. */
 		private readonly local = false,
 	) {}
@@ -57,8 +59,8 @@ class SlotPlace implements Place {
 		return assign(this.target, this.counted(value));
 	}
 
-	ref(): JsExpr {
-		const ref = this.reference();
+	ref(read: JsExpr = this.target): JsExpr {
+		const ref = this.reference(read);
 		const key = this.ctx.program.analysis.usesAddresses ? this.key() : null;
 		return key ? rtCall('kr', ref, key) : ref;
 	}
@@ -71,23 +73,29 @@ class SlotPlace implements Place {
 		return rtCall('vk', FRAME, lit(this.target.name));
 	}
 
-	private reference(): JsExpr {
+	private reference(read: JsExpr): JsExpr {
 		const v = this.ctx.temp('v');
-		const asValue = coercer.toValue({ expr: this.target, repr: this.repr, type: this.type });
+		const asValue = coercer.toValue({ expr: read, repr: this.repr, type: this.type });
 		return rtCall(
 			'ref',
 			arrow([], asValue),
-			arrow([v], [exprStmt(assign(this.target, this.counted(this.incoming(v))))]),
+			arrow([v], [exprStmt(assign(this.target, this.counted(this.incoming(v), true)))]),
 		);
 	}
 
 	/**
 	 * With lifetimes on, a store of something that can be an object retains it and releases what
 	 * it replaces (`$.sw(next, old)`: the new value is evaluated before the old one is read).
+	 * Without them a Variant that a For Each may be walking checks that it is not (`$.hs`): one
+	 * the procedure walks itself, or any variable another procedure can reach.
 	 */
-	private counted(value: JsExpr): JsExpr {
-		if (!this.ctx.program.lifetimes || !countsObjects(this.repr)) return value;
-		return rtCall('sw', value, this.target);
+	private counted(value: JsExpr, byRef = false): JsExpr {
+		const { lifetimes, analysis } = this.ctx.program;
+		if (lifetimes && countsObjects(this.repr)) return rtCall('sw', value, this.target);
+		if (this.repr.kind !== 'value' || this.repr.vt !== 12) return value;
+		return analysis.walked.has(this.symbol) || (analysis.walked.size > 0 && (!this.local || byRef))
+			? rtCall('hs', value, this.target)
+			: value;
 	}
 
 	/**
@@ -98,6 +106,8 @@ class SlotPlace implements Place {
 	private incoming(v: JsExpr): JsExpr {
 		if (this.repr.kind === 'array')
 			return rtCall('assignArr', lit(this.repr.elemVt), v, this.target);
+		if (this.type.kind === 'object')
+			return rtCall('putObject', v, lit(checkedClass(this.type) ?? undefined));
 		if (this.type.kind !== 'scalar' || this.type.fixedLength === null)
 			return fromValue(v, this.repr);
 		const text = coercer.toRaw({ expr: v, repr: { kind: 'value', vt: 12 }, type: this.type }, 8);
@@ -138,13 +148,13 @@ class FormPlace implements Place {
 		return seq(this.load, this.place.assign(value));
 	}
 
-	ref(): JsExpr {
-		return seq(this.load, this.place.ref());
+	ref(read?: JsExpr): JsExpr {
+		return seq(this.load, this.place.ref(read));
 	}
 }
 
 /** A ByRef parameter: a runtime `Ref` the caller supplied. */
-class RefPlace implements Place {
+export class RefPlace implements Place {
 	constructor(
 		private readonly id: JsId,
 		readonly repr: Repr,
@@ -176,6 +186,20 @@ class RefPlace implements Place {
 	}
 }
 
+/**
+ * A variable of a paused procedure or of its program, seen from a debugger's watch: a reference,
+ * as a ByRef parameter is, whose assignment also answers what was stored.
+ */
+class WatchPlace extends RefPlace {
+	override write(value: JsExpr): JsStmt {
+		return exprStmt(super.assign(value));
+	}
+
+	override assign(value: JsExpr): JsExpr {
+		return seq(super.assign(value), this.read());
+	}
+}
+
 /** A Value slot that can hold an object: an Object, a class or a Variant. */
 export const countsObjects = (r: Repr): boolean =>
 	r.kind === 'value' && (r.vt === 9 || r.vt === 12);
@@ -187,34 +211,41 @@ export class PlaceResolver {
 	param(p: ParamSymbol): Place {
 		const id = this.frameId(p);
 		const sigs = this.ctx.program.sigs;
-		if (p.paramArray) return new ParamArrayPlace(id, sigs.repr(p), p.type, this.ctx, true);
+		if (p.paramArray) return new ParamArrayPlace(id, sigs.repr(p), p.type, this.ctx, p, true);
+		if (this.ctx.watched) return new WatchPlace(id, boundaryReprOf(p.type), p.type);
 		if (sigs.byRef(p)) return new RefPlace(id, boundaryReprOf(p.type), p.type);
-		return new SlotPlace(id, sigs.repr(p), p.type, this.ctx, true);
+		return new SlotPlace(id, sigs.repr(p), p.type, this.ctx, p, true);
 	}
 
 	/** The place of a variable (local, Static, module, instance or function result). */
 	variable(v: VariableSymbol): Place {
-		const place = this.stored(v);
+		const place = this.slot(v);
 		if (v.scope !== 'module' || !this.ctx.program.isLazyForm(v.module)) return place;
 		const module = this.ctx.bound.module(v.module);
 		const doc = module ? this.ctx.program.documents.get(module) : undefined;
 		return doc ? new FormPlace(place, settle(this.ctx, rtCall('uf', doc))) : place;
 	}
 
-	private stored(v: VariableSymbol): Place {
+	/** The variable's own storage, whether or not its form is loaded. */
+	slot(v: VariableSymbol): Place {
 		const repr = reprOf(v.type);
+		if (this.ctx.watched && !this.ctx.program.fields.has(v)) {
+			const local = v.scope === 'local' || v.scope === 'result';
+			const id = local ? this.frameId(v) : this.programId(v);
+			return new WatchPlace(id, boundaryReprOf(v.type), v.type);
+		}
 		switch (v.scope) {
 			case 'local':
 			case 'result':
-				return new SlotPlace(this.frameId(v), repr, v.type, this.ctx, true);
+				return new SlotPlace(this.frameId(v), repr, v.type, this.ctx, v, true);
 			case 'instance':
-				return new SlotPlace(this.field(v), repr, v.type, this.ctx);
+				return new SlotPlace(this.field(v), repr, v.type, this.ctx, v);
 			case 'static':
 				return this.ctx.module.perInstance
-					? new SlotPlace(this.field(v), repr, v.type, this.ctx)
-					: new SlotPlace(this.programId(v), repr, v.type, this.ctx);
+					? new SlotPlace(this.field(v), repr, v.type, this.ctx, v)
+					: new SlotPlace(this.programId(v), repr, v.type, this.ctx, v);
 			default:
-				return new SlotPlace(this.programId(v), repr, v.type, this.ctx);
+				return new SlotPlace(this.programId(v), repr, v.type, this.ctx, v);
 		}
 	}
 

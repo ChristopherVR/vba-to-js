@@ -9,19 +9,45 @@ import {
 	type VbaSession,
 } from 'vba-interpreter/runtime';
 
-/** What `configureHelpers` accepts: the runtime's session options. */
-export type HelperOptions = SessionOptions;
+/** The objects behind the project's UserForms. */
+export interface FormHost {
+	/**
+	 * The object behind each instance of the form module `form`: its members (`Show`, `Caption`,
+	 * the controls) complete the instance's. It calls `raise` for the events the form handles:
+	 * `raise('Click')` runs UserForm_Click, `raise('OK_Click')` the handler of the control OK, and
+	 * the result holds the arguments as the handler left them (`Cancel`). Without an object a form
+	 * only runs as code. In a project translated with `async: true` the object may come as a
+	 * Promise, and so does the result of `raise` when the handler waits: await it before reading it.
+	 */
+	readonly createUserForm?: (
+		form: string,
+		raise: (event: string, ...args: unknown[]) => unknown[],
+	) => object | undefined | Promise<object | undefined>;
+	/**
+	 * Closes a form after UserForm_QueryClose accepted `Unload`. Answers whether it was visible, so
+	 * that UserForm_Deactivate runs.
+	 */
+	readonly unloadUserForm?: (form: string, object: object) => boolean | Promise<boolean>;
+}
+
+/** What `configureHelpers` accepts: the runtime's session options and the form objects. */
+export interface HelperOptions extends SessionOptions, FormHost {}
 
 /** `Debug.Print x;` keeps its line open for the next one, as VBA does. */
-const open = (options: HelperOptions): VbaSession =>
+const open = (options: SessionOptions): VbaSession =>
 	createSession({ continueDebugLines: true, ...options });
 
 /** Holds the current session. */
 class HelperSession {
 	private current: VbaSession = open({});
+	forms: FormHost = {};
 
 	/** Starts a new session with these settings (a fresh Err, Rnd seed and caches). */
-	configure(options: HelperOptions): VbaSession {
+	configure({ createUserForm, unloadUserForm, ...options }: HelperOptions): VbaSession {
+		this.forms = {
+			...(createUserForm ? { createUserForm } : {}),
+			...(unloadUserForm ? { unloadUserForm } : {}),
+		};
 		// What an unfinished `Debug.Print x;` left goes to the sink that was there for it.
 		flushDebug(this.current);
 		this.current = open(options);
@@ -37,7 +63,8 @@ const shared = new HelperSession();
 
 /**
  * Configures the helpers: regional settings (`locale`), where `Debug.Print` writes (`debug`), the
- * MsgBox and InputBox dialogs (`ui`), the clock and time zone. Starts a fresh session (Err is
+ * MsgBox and InputBox dialogs (`ui`), the clock and time zone, and the objects behind UserForms
+ * (`createUserForm`). Starts a fresh session (Err is
  * cleared, Rnd starts from VBA's initial seed) and returns it.
  */
 export const configureHelpers = (options: HelperOptions = {}): VbaSession =>
@@ -45,3 +72,6 @@ export const configureHelpers = (options: HelperOptions = {}): VbaSession =>
 
 /** The session translated code runs on. */
 export const session = (): VbaSession => shared.session;
+
+/** The objects behind UserForms, as configured. */
+export const formHost = (): FormHost => shared.forms;

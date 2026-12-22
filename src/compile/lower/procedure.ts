@@ -14,8 +14,10 @@ import {
 	rt,
 	rtCall,
 } from '../ir/build';
+import { holdsObjects } from './analysis';
 import type { JsExpr, JsFunction, JsId, JsStmt } from '../ir/nodes';
 import { ME, ProcContext, type ProgramContext } from './context';
+import { debugFrame } from './debug';
 import { locate, LowerError } from './errors';
 import { ControlFlowError, ControlFlowLowerer } from './flow/dispatch';
 import { InitialValues } from './init';
@@ -107,7 +109,10 @@ export class ProcedureCompiler {
 			const sink = new FlatSink(exitValue);
 			new StatementLowerer(L, sink).body(statements);
 			try {
-				const block = new ControlFlowLowerer(sink.instructions).lower(exitValue());
+				const loop = new ControlFlowLowerer(sink.instructions, sink.flat.cursors).lower(
+					exitValue(),
+				);
+				const block = debugFrame(ctx, L, loop);
 				if (!sink.finalizer.length) return block;
 				return [{ k: 'try', block, param: null, handler: null, finalizer: sink.finalizer }];
 			} catch (e) {
@@ -121,7 +126,7 @@ export class ProcedureCompiler {
 		const out = sink.body;
 		const last = out[out.length - 1];
 		if (last?.k !== 'return') out.push(returnStmt(exitValue()));
-		return out;
+		return debugFrame(ctx, L, out);
 	}
 
 	/** What the procedure returns: its result variable in the return representation. */
@@ -146,7 +151,11 @@ export class ProcedureCompiler {
 			value = L.stored(p.defaultValue, repr.kind === 'array' ? { kind: 'value', vt: 12 } : repr);
 		else if (p.type.kind === 'variant') value = rt('MISSING');
 		else value = new InitialValues(L).of(p.type, null);
-		if (sigs.byRef(p)) value = rtCall('tmp', L.coerce.toValue({ expr: value, repr, type: p.type }));
+		if (sigs.byRef(p)) {
+			value = L.coerce.toValue({ expr: value, repr, type: p.type });
+			// The procedure's own variable then, released when it leaves.
+			value = L.calls.args.cell(value, holdsObjects(p.type));
+		}
 		return [ifStmt(bin('===', id, lit(undefined)), [exprStmt(assign(id, value))])];
 	}
 }

@@ -2,14 +2,20 @@
 // (`switch` compares with `===`, which is VBA's `=` for those), else an `if`/`else if` chain on
 // the subject, kept in a const for a Case range or an expression (VBA evaluates it once).
 import type { CaseTest, Expression, SelectCaseStatement } from 'vba-interpreter/lang';
-import { binary, call, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
+import { VARIANT } from 'vba-interpreter/semantic';
+import { READ_VALUE } from '../bridge/async';
+import { binary, call, castTo, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
 import { endsAbruptly } from './jumps';
-import { comparesAtSinglePrecision } from './operators';
+import { endTest } from './lifetime';
+import { comparesAtSinglePrecision } from './comparisons';
+import { enumLiteral } from './enums';
 import type { TExpr } from './expressions';
+import { mayBeNull } from './nullable';
 import { isNumber } from './types';
-import { wideNumber } from './numeric-variant';
+import { textOperand } from './numeric-variant';
+import { wideNumber } from './wide';
 
 export class Selection {
 	constructor(private readonly body: BodyTranslator) {}
@@ -18,8 +24,41 @@ export class Selection {
 		return this.body.x;
 	}
 
+	/**
+	 * The subject, and whether it is the value of an object: read once, before the
+	 * tests, as each of them would read it again.
+	 */
+	subject(s: SelectCaseStatement): { readonly value: TExpr; readonly read: boolean } {
+		const plain = this.x.value(s.subject);
+		const value =
+			plain.type.kind === 'variant'
+				? { ...plain, expr: textOperand(this.x, s.subject, plain.expr) }
+				: plain;
+		if (!this.x.ctx.objects.mayBeObject(s.subject)) return { value, read: false };
+		return {
+			value: {
+				...value,
+				expr: call(this.x.helper(this.x.ctx.options.async ? READ_VALUE : 'asVariant'), [
+					value.expr,
+				]),
+			},
+			read: true,
+		};
+	}
+
 	translate(s: SelectCaseStatement): Stmt[] {
-		const subject = this.x.value(s.subject);
+		const { value: plain, read } = this.subject(s);
+		const differs = s.cases.some((c) =>
+			c.tests.some((t) => t.kind === 'CaseIs' && t.operator === '<>'),
+		);
+		const subject = {
+			...plain,
+			expr: endTest(this.x, plain.expr, s.subject),
+			// Natively, everything differs from a Null.
+			...(differs && mayBeNull(this.x.ctx.bound, s.subject)
+				? { type: VARIANT, cat: 'variant' as const }
+				: {}),
+		};
 		if (this.switchable(s, subject)) return this.asSwitch(s, subject);
 		const pre: Stmt[] = [];
 		let value = subject;
@@ -28,10 +67,23 @@ export class Selection {
 		const hasDynamicTest = s.cases.some((clause) =>
 			clause.tests.some((test) => test.kind === 'CaseRange' || !this.isConstant(test.value)),
 		);
-		if (hasDynamicTest || !isPlain(s.subject)) {
+		if (hasDynamicTest || read || !isPlain(s.subject)) {
 			const name = this.body.proc.fresh('selected');
-			pre.push({ kind: 'var', keyword: 'const', name, init: subject.expr, at: at(s.subject.span) });
+			// A constant's type is its literal, and TypeScript narrows a Boolean to the value it was
+			// given: neither may be compared with another value.
+			const { kind } = subject.expr;
+			const boolean = subject.cat === 'boolean' && (kind === 'lit' || isPlain(s.subject));
+			const type = boolean ? undefined : { str: 'string', lit: 'number' }[kind as string];
+			pre.push({
+				kind: 'var',
+				keyword: 'const',
+				name,
+				type,
+				init: boolean ? castTo(subject.expr, 'boolean') : subject.expr,
+				at: at(s.subject.span),
+			});
 			value = { ...subject, expr: id(name) };
+			this.body.ctx.waits?.like(value.expr, subject.expr);
 		}
 		const clauses = s.cases;
 		const build = (i: number): IfStmt | Stmt[] | undefined => {
@@ -45,8 +97,16 @@ export class Selection {
 				clauses[i + 1]?.span.start.offset ??
 				s.elseBody?.[0]?.span.start.offset ??
 				s.span.end.offset;
-			const tests = clause.tests.map((t) => this.test(value, t));
-			const test = tests.reduce((a, b) => binary('||', a, b));
+			const tests = clause.tests.map((t) => this.test({ ...value, read: true }, t));
+			const joined = tests.reduce((a, b) => binary('||', a, b));
+			// Resuming after an error in a Case test goes on with the statements of that clause.
+			const native = clause.tests.every((t) => {
+				if (t.kind !== 'CaseValue' || !this.isConstant(t.value)) return false;
+				const { cat } = this.x.value(t.value);
+				return cat === subject.cat || (isNumber(cat) && isNumber(subject.cat));
+			});
+			const test =
+				native && subject.cat !== 'variant' ? joined : this.body.proc.jumps.condition(joined);
 			return {
 				kind: 'if',
 				test,
@@ -62,16 +122,22 @@ export class Selection {
 
 	/** One test of a Case clause, as a condition. */
 	test(subject: TExpr, t: CaseTest): Expr {
-		const ops = this.x.ops;
+		const parts = t.kind === 'CaseRange' ? [t.from, t.to] : [t.value];
+		return endTest(this.x, this.matches(subject, t), ...parts);
+	}
+
+	private matches(subject: TExpr, t: CaseTest): Expr {
+		const compare = (op: string, of: Expression): Expr =>
+			this.x.ops.comparisons.condition(op, subject, this.x.value(of));
 		switch (t.kind) {
 			case 'CaseValue':
-				return ops.compareCondition('=', subject, this.x.value(t.value));
+				return compare('=', t.value);
 			case 'CaseIs':
-				return ops.compareCondition(t.operator, subject, this.x.value(t.value));
+				return compare(t.operator, t.value);
 			case 'CaseRange':
 				return call(this.x.helper('caseRangeMatches'), [
-					ops.compareCondition('>=', subject, this.x.value(t.from)),
-					ops.compareCondition('<=', subject, this.x.value(t.to)),
+					compare('>=', t.from),
+					compare('<=', t.to),
 				]);
 		}
 	}
@@ -100,6 +166,11 @@ export class Selection {
 		return b?.kind === 'const' || b?.kind === 'enumMember' || b?.kind === 'libraryConstant';
 	}
 
+	private isAssigned(e: Expression): boolean {
+		const b = e.kind === 'Name' ? this.x.ctx.bound.binding(e) : undefined;
+		return !!b && 'symbol' in b && 'usage' in b.symbol && b.symbol.usage.written;
+	}
+
 	private asSwitch(s: SelectCaseStatement, subject: TExpr): Stmt[] {
 		this.body.proc.breakables.push('switch');
 		const cases = s.cases.map((c, i) => {
@@ -109,7 +180,14 @@ export class Selection {
 				s.span.end.offset;
 			const body = this.body.list(c.body, end, c.span.start.line);
 			return {
-				tests: c.tests.map((t) => this.x.expr((t as { value: Expression }).value)),
+				tests: c.tests.map((t) =>
+					enumLiteral(
+						this.x.ctx.bound,
+						this.x.ctx.types,
+						this.x.expr((t as { value: Expression }).value),
+						subject.type,
+					),
+				),
 				body: endsAbruptly(body) ? body : [...body, { kind: 'break' } as Stmt],
 			};
 		});
@@ -125,7 +203,13 @@ export class Selection {
 			});
 		}
 		this.body.proc.breakables.pop();
-		return [{ kind: 'switch', subject: subject.expr, cases, at: at(s.span) }];
+		// TypeScript narrows a variable to the member it was just given.
+		const { type } = subject;
+		const chosen =
+			type.kind === 'scalar' && type.enumName !== null && this.isAssigned(s.subject)
+				? castTo(subject.expr, this.x.ctx.types.ts(type))
+				: subject.expr;
+		return [{ kind: 'switch', subject: chosen, cases, at: at(s.span) }];
 	}
 }
 

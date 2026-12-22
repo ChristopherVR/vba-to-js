@@ -21,11 +21,11 @@ const one = (body: string) =>
 
 describe('names that have no value', () => {
 	it.each([
-		['v = Debug.constructor', 'Debug.constructor cannot be read as a value'],
-		['v = Debug.Foo', 'Debug.Foo cannot be read as a value'],
+		['v = Debug.constructor', 'Method or data member not found: constructor'],
+		['v = Debug.Foo', 'Method or data member not found: Foo'],
 		['Debug.Foo', 'Debug.Foo is not a procedure that can be called'],
-		['Debug.Foo = 1', 'Debug.Foo cannot be read as a value'],
-		['v = Debug.Foo(1)', 'Debug.Foo(1) '],
+		['Debug.Foo = 1', 'Method or data member not found: Foo'],
+		['v = Debug.Foo(1)', 'Method or data member not found: Foo'],
 		['v = Debug', 'Debug is not a value'],
 	])('%s is reported, not written as undefined.Foo', (line, message) => {
 		const r = one(line);
@@ -37,12 +37,22 @@ describe('names that have no value', () => {
 		expect(() => parse(code, { sourceType: 'module', plugins: ['typescript'] })).not.toThrow();
 	});
 
-	it('guards Err.constructor without refusing the module', () => {
-		const r = one('v = Err.constructor\r\n    Err.Constructor 1\r\n    Debug.Print Err.Number');
+	it('reports a member Err does not have', () => {
+		const r = one('v = Err.constructor');
+		expect(r.diagnostics.map((d) => d.message)).toEqual([
+			'Method or data member not found: constructor',
+		]);
+		expect(r.modules[0]?.code).toContain(`notTranslated('Err.constructor')`);
+	});
+
+	it('guards a late-bound constructor without refusing the module', () => {
+		const r = one(
+			'Dim o As Object: Set o = Err\r\n    v = o.constructor\r\n    o.Constructor 1\r\n    Debug.Print Err.Number',
+		);
 		expect(r.diagnostics).toEqual([]);
 		const code = r.modules[0]?.code ?? '';
-		expect(code).toContain(`vbMember(Err, 'constructor')`);
-		expect(code).toContain(`vbCall(Err, 'Constructor', 1)`);
+		expect(code).toContain(`vbMember(o, 'constructor')`);
+		expect(code).toContain(`vbInvoke(o, 'Constructor', `);
 		expect(code).toContain('Err.Number');
 	});
 });

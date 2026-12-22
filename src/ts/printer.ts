@@ -90,7 +90,7 @@ export class TsPrinter {
 					const fn = s.init.args[0];
 					if (fn?.kind === 'arrow' && Array.isArray(fn.body)) {
 						this.block(
-							`${head} = ${printExpr(s.init.callee)}((${printParams(fn.params)}) =>`,
+							`${head} = ${printExpr(s.init.callee)}(${fn.async ? 'async ' : ''}(${printParams(fn.params)}) =>`,
 							fn.body,
 							at,
 							'});',
@@ -115,7 +115,11 @@ export class TsPrinter {
 				);
 				return;
 			case 'forOf':
-				this.block(`for (${printExpr(s.left)} of ${printExpr(s.right)})`, s.body, at);
+				this.block(
+					`for ${s.await ? 'await ' : ''}(${printExpr(s.left)} of ${printExpr(s.right)})`,
+					s.body,
+					at,
+				);
 				return;
 			case 'while':
 				this.block(`while (${printExpr(s.test)})`, s.body, at);
@@ -154,7 +158,7 @@ export class TsPrinter {
 				return;
 			case 'function':
 				this.block(
-					`${exported(s)}function ${binding(s.name)}(${printParams(s.params)})${typed(s.returnType)}`,
+					`${exported(s)}${s.async ? 'async ' : ''}function ${binding(s.name)}(${printParams(s.params)})${typed(s.returnType)}`,
 					s.body,
 					at,
 				);
@@ -251,8 +255,9 @@ export class TsPrinter {
 	}
 
 	private classDeclaration(s: Extract<Stmt, { kind: 'class' }>): void {
+		const base = s.extends ? ` extends ${typeText(s.extends)}` : '';
 		const impl = s.implements?.length ? ` implements ${s.implements.map(typeText).join(', ')}` : '';
-		this.w.line(`${exported(s)}class ${binding(s.name)}${impl} {`, s.at);
+		this.w.line(`${exported(s)}class ${binding(s.name)}${base}${impl} {`, s.at);
 		this.w.indent();
 		for (const m of s.members) this.classMember(m);
 		this.w.trimBlank();
@@ -279,7 +284,7 @@ export class TsPrinter {
 				const head =
 					m.kind === 'constructor'
 						? 'constructor'
-						: `${access}${m.kind === 'method' ? '' : `${m.kind} `}${propertyKey(m.name, 'class')}`;
+						: `${access}${m.async ? 'async ' : ''}${m.kind === 'method' ? '' : `${m.kind} `}${propertyKey(m.name, 'class')}`;
 				this.block(
 					`${head}(${printParams(m.params as readonly Param[])})${typed(m.returnType)}`,
 					m.body,
@@ -297,7 +302,9 @@ export class TsPrinter {
 		const names = [
 			...(s.types ?? []).map((t) => `type ${binding(t)}`),
 			...s.names.map((n) =>
-				n.alias ? `${binding(n.name)} as ${binding(n.alias)}` : binding(n.name),
+				n.alias
+					? `${binding(n.name)} as ${binding(n.alias)}`
+					: `${n.onlyType ? 'type ' : ''}${binding(n.name)}`,
 			),
 		];
 		if (names.length === 0) return;

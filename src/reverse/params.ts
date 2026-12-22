@@ -9,7 +9,7 @@ import type * as B from '@babel/types';
 import { vbaIdentifier } from '../bridge/names';
 import type { ModuleContext, ProcedureContext } from './context';
 import { shortType } from './declaration-style';
-import { packedRests } from './function-shape';
+import { packedRests, restAfterOptional } from './packed-rest';
 import type { StatementWriter } from './statements';
 import { VARIANT, heldArray, type VbaType } from './types';
 import { isConstant, isDefault } from './variables';
@@ -29,6 +29,12 @@ export const arraySuffix = (t: VbaType): string => (t.array ? '()' : '');
 
 /** The translator keeps an omitted Variant distinct from explicitly supplied Empty. */
 function missingInitializer(node: B.Node | undefined, ctx: ModuleContext): boolean {
+	if (
+		node?.type === 'CallExpression' &&
+		node.callee.type === 'Identifier' &&
+		ctx.helpers.get(node.callee.name) === 'heldObject'
+	)
+		return missingInitializer(node.arguments[0], ctx);
 	if (node?.type === 'Identifier') return ctx.helpers.get(node.name) === 'Missing';
 	return (
 		node?.type === 'CallExpression' &&
@@ -40,6 +46,39 @@ function missingInitializer(node: B.Node | undefined, ctx: ModuleContext): boole
 	);
 }
 
+/** Events of a UserForm that declare every parameter ByRef, which their handlers must match. */
+const BYREF_EVENTS = /^UserForm_(QueryClose|Zoom)$/i;
+
+/**
+ * `let_P(k, ...items) { let v: Variant = items.pop(); ... }`: the translator's Property Let with a
+ * ParamArray, whose value is a parameter again.
+ */
+export function restoreValueParameter(
+	node: { params: B.Node[]; body: B.Node },
+	ctx: ModuleContext,
+): void {
+	const rest = node.params.at(-1);
+	if (ctx.handwritten || rest?.type !== 'RestElement' || node.body.type !== 'BlockStatement')
+		return;
+	const at = node.body.body.findIndex((s) => s.type !== 'EmptyStatement');
+	const first = node.body.body[at];
+	const d = first?.type === 'VariableDeclaration' ? first.declarations[0] : undefined;
+	const init = d?.init;
+	if (
+		d?.id.type !== 'Identifier' ||
+		init?.type !== 'CallExpression' ||
+		init.callee.type !== 'MemberExpression' ||
+		init.callee.property.type !== 'Identifier' ||
+		init.callee.property.name !== 'pop' ||
+		init.callee.object.type !== 'Identifier' ||
+		rest.argument.type !== 'Identifier' ||
+		init.callee.object.name !== rest.argument.name
+	)
+		return;
+	node.body.body.splice(at, 1);
+	node.params.push(d.id);
+}
+
 export class ParameterWriter {
 	/** Statements the body starts with (defaults of missing arguments, unpacked parameters). */
 	readonly setup: ((st: StatementWriter) => void)[] = [];
@@ -49,6 +88,7 @@ export class ParameterWriter {
 		private readonly ctx: ModuleContext,
 		private readonly proc: ProcedureContext,
 		private readonly st: StatementWriter,
+		private readonly list: readonly B.Node[] = [],
 	) {}
 
 	/** A parameter as VBA. */
@@ -81,12 +121,22 @@ export class ParameterWriter {
 			const type: VbaType = t.list ? t : { ...VARIANT, array: true, rank: 1 };
 			const name = vbaIdentifier(this.proc.shadowNames.get(id) ?? id);
 			this.proc.declare(id, { vbaName: name, type, ref: false }, node.argument);
-			if (this.ctx.handwritten && packedRests(this.ctx.info.source.program?.body ?? []).has(node)) {
-				this.ctx.substitute(
-					node,
-					'A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each call passes its items as an array',
-				);
-				return `ByVal ${vbaIdentifier(id)} As Variant`;
+			if (this.ctx.handwritten) {
+				const optional = restAfterOptional(this.list);
+				const packed = packedRests(this.ctx.info.source.program?.body ?? []).has(node);
+				if (optional && !packed)
+					this.ctx.unsupported(
+						node,
+						'VBA has no ParamArray after an Optional parameter: give the other parameters no default, or take an array',
+					);
+				else if (packed)
+					this.ctx.substitute(
+						node,
+						optional
+							? 'VBA has no ParamArray after an Optional parameter: the rest parameter is one array argument, and each call passes its items as an array'
+							: 'A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each call passes its items as an array',
+					);
+				if (packed || optional) return `${optional ? 'Optional ' : ''}ByVal ${name} As Variant`;
 			}
 			return `ParamArray ${name}() As Variant`;
 		}
@@ -112,7 +162,8 @@ export class ParameterWriter {
 		const named = t.name.toLowerCase();
 		const byRefOnly =
 			t.array || (this.ctx.program.records.has(named) && !this.ctx.program.enums.has(named));
-		const passing = byRefOnly ? '' : t.ref || t.list ? 'ByRef ' : 'ByVal ';
+		const byRefEvent = this.ctx.isForm && BYREF_EVENTS.test(this.proc.name);
+		const passing = byRefOnly || byRefEvent ? '' : t.ref || t.list ? 'ByRef ' : 'ByVal ';
 		const clause = shortType(this.ctx, name, t) ?? `${arraySuffix(t)} As ${t.name}`;
 		return `${optional ? 'Optional ' : ''}${passing}${name}${clause}${def}`;
 	}

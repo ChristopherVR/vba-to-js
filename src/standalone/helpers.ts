@@ -22,7 +22,7 @@ const NOTICE =
 /** Always included: what a host sets the locale, the Debug.Print sink and the dialogs with. */
 const ALWAYS = ['configureHelpers'];
 
-/** The helpers that work over the platform's files. */
+/** The helpers that work over the platform's files; so do their awaited forms (`DirAsync`). */
 const FILE_HELPERS: ReadonlySet<string> = new Set([
 	'VbaFiles',
 	'CreateObject',
@@ -69,7 +69,7 @@ export function standaloneHelpers(
 	types: Iterable<string> = [],
 ): SupportFile[] {
 	const used = [...names];
-	const files = used.some((n) => FILE_HELPERS.has(n)) ? PLATFORM : [];
+	const files = used.some((n) => FILE_HELPERS.has(n.replace(/Async$/, ''))) ? PLATFORM : [];
 	const values = [...ALWAYS, ...files, ...used].filter(isHelper);
 	return [
 		{ fileName: `${STANDALONE_HELPERS}.js`, code: NOTICE + shake(HELPERS_JS, values) },

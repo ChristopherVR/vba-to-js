@@ -2,22 +2,34 @@
 // (`Ref<T>` for a ByRef parameter the procedure writes, a default for an Optional one, a rest
 // parameter for a ParamArray), the body laid out by its shape, and the result returned directly
 // or through a `result` variable. Static locals are hoisted next to the function by the module.
-import type { Statement } from 'vba-interpreter/lang';
+import type { Expression, Statement } from 'vba-interpreter/lang';
 import {
 	forEachStatement,
 	type BoundProcedure,
 	type ParamSymbol,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
-import { PRAGMA, SHADOW_LOCAL, STATIC_PROCEDURE } from '../bridge/names';
-import { assign, call, exprStmt, id, str, type Expr, type Param, type Stmt } from '../ts/ast';
+import { PRAGMA, setterKind, SETTER_KIND, SHADOW_LOCAL, STATIC_PROCEDURE } from '../bridge/names';
+import {
+	assign,
+	call,
+	exprStmt,
+	id,
+	member,
+	str,
+	type Expr,
+	type Param,
+	type Stmt,
+} from '../ts/ast';
 import { BodyTranslator } from './body';
 import { at, ProcedureContext, type ModuleContext } from './context';
 import { alwaysReturns, DirectReturns } from './direct';
 import { ExpressionTranslator } from './expressions';
 import { JumpTranslator } from './jumps';
-import { objectSlots } from './lifetime';
-import { declareVariable, initialValue } from './locals';
+import { countObjects, holdsObject, objectSlots } from './lifetime';
+import { declareVariable, initialValue, slotType } from './locals';
+import { accessorForm } from './members';
+import { NULL_TEXT, nullableStore } from './null-text';
 import { exportedVariant } from './numeric-variant';
 import { shapeOf } from './shape';
 
@@ -47,11 +59,10 @@ export class ProcedureTranslator {
 	translate(): TranslatedProcedure {
 		const bp = this.bp;
 		const decl = bp.declaration;
-		const shape = shapeOf(bp);
+		const shape = shapeOf(bp, this.ctx.bound);
 		this.proc.jumps = new JumpTranslator(this.body, shape);
-		this.proc.objectSlots = objectSlots(this.proc);
 		this.proc.direct =
-			shape.kind === 'plain' && !this.proc.objectSlots
+			shape.kind === 'plain' && !this.ctx.facts.counting.has(bp)
 				? DirectReturns.for(this.ctx.bound, bp)
 				: null;
 		const returns = bp.kind === 'Function' || bp.kind === 'PropertyGet';
@@ -68,8 +79,7 @@ export class ProcedureTranslator {
 			this.proc.returnValue = () => (bp.result ? initialValue(this.x, bp.result) : undefined);
 		}
 		if (shape.kind !== 'plain') for (const l of bp.locals) this.proc.hoisted.add(l);
-		if (this.proc.objectSlots && this.proc.resultName)
-			this.proc.objectSlots.push(id(this.proc.resultName));
+		this.proc.objectSlots = objectSlots(this.proc);
 		this.hoistNested(decl.body);
 		this.proc.hoistConstants =
 			bp.consts.length > 0 &&
@@ -80,7 +90,18 @@ export class ProcedureTranslator {
 					const b = this.ctx.bound.binding(width);
 					return b?.kind === 'const' && b.symbol.procedure !== null;
 				}));
-		const params = bp.params.map((p) => this.param(p));
+		// JavaScript has no parameter after a rest one: the value of a Property Let or Set that takes
+		// a ParamArray is the last item of the rest.
+		const rest = bp.params.find((p) => p.paramArray);
+		const after = rest && bp.params.at(-1) !== rest ? bp.params.at(-1) : undefined;
+		const params = bp.params.filter((p) => p !== after).map((p) => this.param(p));
+		const places = bp.params
+			.filter((p) => this.ctx.facts.addresses.own.has(p))
+			.map((p) => this.ownPlace(p));
+		const resultPlace =
+			this.proc.resultName && bp.result && this.ctx.facts.addresses.own.has(bp.result)
+				? [this.ownPlace(bp.result, this.proc.resultName)]
+				: [];
 		const endOffset = decl.endSpan?.start.offset ?? decl.span.end.offset;
 		const main = this.proc.jumps.layout(decl.body, endOffset);
 		const out: Stmt[] = decl.attributes.map((a) => ({
@@ -88,13 +109,17 @@ export class ProcedureTranslator {
 			text: ` ${PRAGMA} ${this.x.sourceText(a).trim()}`,
 			at: at(a.span),
 		}));
+		if (rest && after) {
+			const last = call(member(id(this.proc.localName(rest)), 'pop'), []);
+			out.push({ ...this.param(after), kind: 'var', keyword: 'let', init: last });
+		}
 		for (const p of bp.params) {
 			if (p.optional && p.type.kind === 'variant' && !this.ctx.facts.refParams.has(p)) {
 				const target = id(this.proc.localName(p));
 				out.push(exprStmt(assign(target, call(this.x.helper('unwrapOptionalValue'), [target]))));
 			}
 		}
-		const rest = bp.params.at(-1);
+		out.push(...places);
 		if (rest && this.ctx.facts.writtenRests.has(rest)) {
 			const target = id(this.proc.localName(rest));
 			out.push(exprStmt(assign(target, call(this.x.helper('paramArray'), [target]))));
@@ -104,7 +129,7 @@ export class ProcedureTranslator {
 				if (s.kind === 'ConstDeclaration') out.push(...this.body.misc.constants(s));
 			});
 		if (this.proc.resultName && bp.result) {
-			out.push(declareVariable(this.x, bp.result, this.proc.resultName));
+			out.push(declareVariable(this.x, bp.result, this.proc.resultName), ...resultPlace);
 		}
 		for (const l of bp.locals) {
 			// An undeclared name the code only reads from the host object needs no variable.
@@ -123,24 +148,40 @@ export class ProcedureTranslator {
 		out.push(...this.proc.trailer);
 		if (this.proc.objectSlots) {
 			const block = out.splice(start);
-			const result = this.proc.resultName ? [id(this.proc.resultName)] : [];
-			out.push(exprStmt(call(this.x.helper('beginObjects'))));
-			out.push({
-				kind: 'try',
-				block,
-				finalizer: [exprStmt(call(this.x.helper('finishObjects'), result))],
-			});
+			out.push(...countObjects(this.x, this.proc, objectSlots(this.proc, true) ?? [], block));
 		}
 		const aliases = Array.from(this.proc.localNames, ([symbol, alias]) =>
 			exprStmt(str(`${SHADOW_LOCAL}${alias}:${this.ctx.valueName(symbol.name)}`)),
 		);
 		if (decl.isStatic) aliases.unshift(exprStmt(str(STATIC_PROCEDURE)));
+		const setter = bp.kind === 'PropertySet' ? 'set' : 'let';
+		if (this.isAccessor() && setterKind(bp.params.at(-1)?.type.kind === 'object') !== setter)
+			aliases.unshift(exprStmt(str(SETTER_KIND + setter)));
 		return {
 			params,
-			returnType: returns && resultType ? this.ctx.types.declaration(resultType, decl) : undefined,
+			returnType:
+				returns && resultType
+					? slotType(
+							this.x,
+							bp.result,
+							this.ctx.types.declaration(
+								bp.result ? this.ctx.facts.ranks.typed(bp.result) : resultType,
+								decl,
+							),
+						)
+					: undefined,
 			body: aliases.length ? [...aliases, ...out] : out,
 			statics: bp.statics.map((s) => ({ symbol: s, name: this.x.staticName(s) })),
 		};
+	}
+
+	/** Whether the procedure is written as `set X(value)`. */
+	private isAccessor(): boolean {
+		const { bp, ctx } = this;
+		if (bp.kind !== 'PropertyLet' && bp.kind !== 'PropertySet') return false;
+		const group = ctx.module.groups.get(bp.name.toLowerCase());
+		const names = ctx.generated();
+		return !!group && accessorForm(group, bp, (n) => n, names).style === 'accessor';
 	}
 
 	/** Locals declared inside a block (or not at all) are declared at the top of the function. */
@@ -155,29 +196,51 @@ export class ProcedureTranslator {
 	private param(p: ParamSymbol): Param {
 		const name = this.proc.localName(p);
 		if (p.paramArray) return { name, type: `${this.ctx.imports.type('Variant')}[]`, rest: true };
-		const base = this.ctx.types.declaration(p.type, p.declaration);
+		const nullable = this.ctx.facts.nullText.has(p);
+		const base = slotType(
+			this.x,
+			p,
+			this.ctx.types.declaration(this.ctx.facts.ranks.typed(p), p.declaration),
+		);
 		if (this.ctx.facts.refParams.has(p)) {
 			const type = `${this.ctx.imports.type('Ref')}<${base}>`;
 			if (!p.optional) return { name, type };
 			// An omitted Optional ByRef parameter has its own cell.
 			const value = p.defaultValue
-				? this.x.coerced(p.defaultValue, p.type)
+				? this.defaultValue(p, p.defaultValue)
 				: p.type.kind === 'variant'
 					? this.x.helper('Missing')
-					: (this.ctx.types.initial(this.x, p.type, null, false) ?? id('undefined'));
+					: ((nullable ? NULL_TEXT : this.ctx.types.initial(this.x, p.type, null, false)) ??
+						id('undefined'));
+			const objects = this.ctx.facts.counting.has(this.bp) && holdsObject(p.type);
 			const cell: Expr = {
 				kind: 'call',
-				callee: this.x.helper('ref'),
+				callee: this.x.helper(objects ? 'objectRef' : 'ref'),
 				args: [value],
 				typeArgs: [base],
 			};
-			return { name, type, init: cell };
+			return { name, type, init: objects ? call(this.x.helper('heldObject'), [cell]) : cell };
 		}
 		if (!p.optional) return { name, type: base };
-		if (p.defaultValue) return { name, type: base, init: this.x.coerced(p.defaultValue, p.type) };
+		if (p.defaultValue) return { name, type: base, init: this.defaultValue(p, p.defaultValue) };
 		if (p.type.kind === 'variant') return { name, type: base, init: this.x.helper('Missing') };
-		const init = this.ctx.types.initial(this.x, p.type, null, false);
+		const init = nullable ? NULL_TEXT : this.ctx.types.initial(this.x, p.type, null, false);
 		return init ? { name, type: base, init } : { name, type: base, optional: true };
+	}
+
+	private defaultValue(p: ParamSymbol, value: Expression): Expr {
+		return nullableStore(this.x, p, value) ?? this.x.coerced(value, p.type);
+	}
+
+	/**
+	 * `const xPlace = refTo(() => x, ...)`: what VarPtr of a ByVal parameter, or of the result, is
+	 * the address of.
+	 */
+	private ownPlace(p: ParamSymbol | VariableSymbol, local = this.proc.localName(p)): Stmt {
+		const name = this.proc.fresh(`${local}Place`);
+		const init = this.x.calls.args.refs.accessorRef(id(local));
+		this.proc.places.set(p, name);
+		return { kind: 'var', keyword: 'const', name, init };
 	}
 }
 

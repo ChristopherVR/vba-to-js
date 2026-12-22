@@ -7,31 +7,53 @@
 // Comparisons preserve Null as a value; only a condition reads Null as False.
 import * as rt from 'vba-interpreter/runtime';
 import type { Value } from 'vba-interpreter/runtime';
+import { isForm } from './form-registry';
 import { session } from './session';
-import { fromValue, fromVariant, toValue, type Variant } from './values';
+import { fromResult, fromValue, fromVariant, toValue, type Variant } from './values';
 
 type Arith = (a: Value, b: Value, strict?: boolean, env?: rt.VbaEnv) => Value;
 type Relation = (
 	a: Value,
 	b: Value,
 	compare?: rt.CompareMode,
-	typed?: boolean,
+	typed?: rt.ComparisonTyping,
 	env?: rt.VbaEnv,
 ) => Value;
 
-type NumericMode = 'variant' | 'typed';
+/**
+ * What a comparison of a Variant knows of its other operand: a String (`'string'`: both compare as
+ * text), or a numeric literal or constant (`'literal'`: numeric text compares as a number).
+ */
+type OperandTyping = Extract<rt.ComparisonTyping, string>;
+
+type NumericMode = 'variant' | 'typed' | 'strict';
 
 const arith =
 	(op: Arith) =>
 	(a: Variant, b: Variant, mode?: NumericMode): Variant => {
-		const result = op(toValue(a), toValue(b), mode === 'typed', session());
-		return mode ? fromVariant(result) : fromValue(result);
+		const result = op(toValue(a), toValue(b), isStrict(mode), session());
+		return arithmeticResult(result, mode);
 	};
+
+const arithmeticResult = (result: Value, mode?: NumericMode): Variant =>
+	(mode && mode !== 'strict' ? fromVariant : fromResult)(result);
+
+/** Neither operand is a Variant: a String is read as a number, never as the name of a Boolean. */
+const isStrict = (mode?: NumericMode): boolean => mode === 'typed' || mode === 'strict';
 
 const relation =
 	(op: Relation) =>
-	(a: Variant, b: Variant, compare: rt.CompareMode = 0, typed = false): Variant =>
-		fromValue(op(toValue(a), toValue(b), compare, typed, session()));
+	(
+		a: Variant,
+		b: Variant,
+		compare: rt.CompareMode | OperandTyping = 0,
+		typed: rt.ComparisonTyping = false,
+	): Variant =>
+		fromValue(
+			typeof compare === 'string'
+				? op(toValue(a), toValue(b), 0, compare, session())
+				: op(toValue(a), toValue(b), compare, typed, session()),
+		);
 
 /** `a + b`. */
 export const vbAdd = arith(rt.add);
@@ -50,9 +72,9 @@ export const vbPow = (a: Variant, b: Variant, mode?: NumericMode): Variant =>
 	(mode ? fromVariant : fromValue)(rt.pow(toValue(a), toValue(b), session()));
 /** `-a`. */
 export const vbNeg = (a: Variant, mode?: NumericMode): Variant =>
-	(mode ? fromVariant : fromValue)(rt.neg(toValue(a), mode === 'typed', session()));
+	arithmeticResult(rt.neg(toValue(a), isStrict(mode), session()), mode);
 
-/** `a = b`; pass `vbTextCompare` for an Option Compare Text module. */
+/** `a = b`; `vbTextCompare` for an Option Compare Text module, then what is known of the operands. */
 export const vbEq = relation(rt.eq);
 /** `a <> b`. */
 export const vbNe = relation(rt.ne);
@@ -99,6 +121,10 @@ export function vbTypeOfProject(
 
 /** `TypeOf value Is Name` for a named class outside the project. */
 export const vbTypeOfNamed = (value: unknown, name: string): boolean =>
+	(typeof value === 'object' &&
+		value !== null &&
+		isForm(value) &&
+		/^(msforms\.)?userform$/i.test(name)) ||
 	rt.typeIs(toValue(value), name);
 
 /** `a And b`: logical for Booleans, bitwise for numbers; both operands are evaluated. */
@@ -113,7 +139,7 @@ export const Eqv = arith(rt.eqv);
 export const Imp = arith(rt.imp);
 /** `Not a`. */
 export const vbNot = (a: Variant, mode?: NumericMode): Variant =>
-	(mode ? fromVariant : fromValue)(rt.not(toValue(a), mode === 'typed', session()));
+	arithmeticResult(rt.not(toValue(a), isStrict(mode), session()), mode);
 
 /** `a & b & ...`: the operands as Strings, joined (Null reads as ""; all Null gives Null). */
 export function Concat(...parts: Variant[]): Variant {

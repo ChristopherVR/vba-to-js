@@ -17,9 +17,59 @@ interface Wait {
 	failure?: { readonly error: unknown };
 }
 
+/** The most procedures an error's stack lists (the innermost ones). */
+const TRACED = 64;
+
+/** The run's limits, and the line each level was called from. */
+export class RunGuard extends LimitGuard {
+	/** By call depth: the line-table index of the statement running when the level was entered. */
+	private readonly callers: number[] = [-1];
+	private trace: { readonly error: unknown; readonly lines: readonly number[] } | null = null;
+
+	constructor(
+		private readonly slot: { ln: number },
+		limits: VbaExecLimits,
+		cancel: CancelSources,
+		now: () => number,
+	) {
+		super(limits, cancel, now);
+	}
+
+	override enter(): void {
+		super.enter();
+		this.callers[this.depth] = this.slot.ln;
+	}
+
+	/** Leaves the level `depth`: the caller's statement goes on. */
+	exit(depth: number): void {
+		this.depth = depth - 1;
+		this.slot.ln = this.callers[depth] as number;
+	}
+
+	/** An error reached the level `depth`: where it came from is kept while it goes on. */
+	fail(error: unknown, depth: number): void {
+		if (this.trace?.error !== error) this.trace = { error, lines: this.linesFrom(0) };
+		this.depth = depth;
+	}
+
+	/** The lines `error` left, innermost first, down to the level `base` it was started from. */
+	linesOf(error: unknown, base: number): readonly number[] {
+		const { trace } = this;
+		if (!trace || trace.error !== error) return this.linesFrom(base);
+		return trace.lines.slice(0, Math.max(1, trace.lines.length - base));
+	}
+
+	private linesFrom(base: number): number[] {
+		const out = [this.slot.ln];
+		for (let d = this.depth; d > base + 1 && out.length < TRACED; d--)
+			out.push(this.callers[d] as number);
+		return out;
+	}
+}
+
 export class RunSlot implements WorkMeter {
 	/** The guard of the run in progress (or of the last one, closed). */
-	g: LimitGuard;
+	g: RunGuard;
 	/** The line-table index of the statement running (for error locations); -1 when unknown. */
 	ln = -1;
 	/** True while a run executes JavaScript; false while it waits on its host or yields. */
@@ -35,9 +85,11 @@ export class RunSlot implements WorkMeter {
 		/** The clock the limits are read against (tests pass a fake one). */
 		private readonly now: () => number = Date.now,
 	) {
-		this.g = new LimitGuard(limits, cancel, now);
+		this.g = new RunGuard(this, limits, cancel, now);
 	}
 
+	/** Between `begin` and `end`. */
+	private running = false;
 	/** The run waited on its host since document events were last taken. */
 	waited = false;
 	/** Host event continuations of this run, across nested interactions. */
@@ -48,11 +100,12 @@ export class RunSlot implements WorkMeter {
 	private waiters: (() => void)[] = [];
 
 	/** Starts a run (or, not `cancellable`, the program's loading): a fresh guard, armed now. */
-	begin(cancellable = true): LimitGuard {
+	begin(cancellable = true): RunGuard {
 		this.g.close();
-		this.g = new LimitGuard(this.limits, this.cancel, this.now);
+		this.g = new RunGuard(this, this.limits, this.cancel, this.now);
 		this.ln = -1;
 		this.q = new TerminationQueue<Terminable>();
+		this.running = true;
 		this.computing = true;
 		this.waited = false;
 		this.continuations = 0;
@@ -64,10 +117,16 @@ export class RunSlot implements WorkMeter {
 
 	/** Ends a run: releases the guard's timer and abort listener. */
 	end(): void {
+		this.running = false;
 		this.computing = false;
 		this.pins.unpin(0);
 		this.g.close();
 		this.notify();
+	}
+
+	/** Generated code runs: whatever its callers wait for, the run computes. */
+	resume(): void {
+		if (this.running) this.computing = true;
 	}
 
 	/** The runtime's work meter: big string and array operations charge the current run. */
@@ -98,11 +157,11 @@ export class RunSlot implements WorkMeter {
 		if (mine.open) this.notify();
 		try {
 			if (p === undefined) {
-				await this.g.pause();
+				await this.breakable(this.g.pause());
 				return undefined;
 			}
 			this.waited = true;
-			return await this.g.wait(p);
+			return await this.breakable(this.g.wait(p));
 		} finally {
 			while (mine.work.length > 0) await mine.work.shift();
 			this.wait = outer;
@@ -111,6 +170,32 @@ export class RunSlot implements WorkMeter {
 			if (mine.failure) throw mine.failure.error;
 		}
 	};
+
+	/**
+	 * Rejects when a debugger ends a paused run for a reason the guard cannot see (a poll-only
+	 * cancel, dispose), so an evaluation waiting on the host ends with its run.
+	 */
+	breaker: Promise<never> | undefined;
+
+	private breakable<T>(wait: Promise<T>): Promise<T> {
+		return this.breaker ? Promise.race([wait, this.breaker]) : wait;
+	}
+
+	/**
+	 * Waits for a debugger's command. Not a wait on the host: no event handler runs inside it, and
+	 * a program run asked for meanwhile queues.
+	 */
+	async halt<T>(p: Promise<T>): Promise<T> {
+		const outer = this.wait;
+		this.wait = { open: false, work: [] };
+		this.computing = false;
+		try {
+			return await this.g.wait(p);
+		} finally {
+			this.wait = outer;
+			this.computing = true;
+		}
+	}
 
 	/** True when `during` may be called: the run waits on its host. */
 	get receptive(): boolean {

@@ -1,30 +1,54 @@
+// Who counts the references to an object, for Class_Terminate ([MS-VBAL] 5.2.4.3.2). The counts
+// and the queue of what is due are the runtime's; `lifetime.ts` says when a statement collects.
 import { TerminationQueue, type Counted } from 'vba-interpreter/runtime';
-import { find, read } from './lookup';
+import { openForms } from './form-registry';
+import { read, terminatorOf } from './lookup';
 
-// A native Collection already keeps item counts in its runtime store.
-export const containers = new WeakMap<object, Counted>();
-export const queues: TerminationQueue<Instance>[] = [];
+/** What counts the references to an object: a class instance, or a Collection's own store. */
+export const owners = new WeakMap<object, Counted>();
 
-/** Native adapters are stable across array, collection and dictionary access. */
+/** Instances no counted reference holds, waiting for the end of the statement that dropped them. */
+export const due = new TerminationQueue<Instance>();
+
+/**
+ * Translated procedures in progress, and the run they belong to: `End` leaves the objects of a
+ * run as they are, and none of them terminates afterwards.
+ */
+export const activity = { depth: 0, run: 0 };
+
+/** Counts the references to an instance of a translated class, and runs its Class_Terminate. */
 export class Instance implements Counted {
 	private refs = 0;
+	private escaped = false;
 	private finished = false;
-	constructor(private readonly target: object) {}
+	private readonly run = activity.run;
+	constructor(
+		private readonly target: object,
+		/** Gives up what the instance's own fields hold, once it has terminated. */
+		private readonly releaseFields: () => void = () => undefined,
+	) {}
 	retain(): void {
 		this.refs++;
 	}
 	release(): void {
-		if (this.refs > 0 && --this.refs === 0 && !this.finished) queues.at(-1)?.push(this, 0);
+		if (this.refs > 0 && --this.refs === 0 && !this.escaped && !this.finished)
+			due.push(this, activity.depth);
 	}
+	/** Held where references are not counted (a record, JavaScript code): never terminated. */
 	escape(): void {
-		this.finished = true;
+		this.escaped = true;
 	}
-	terminate(): void {
-		if (this.finished || this.refs) return;
+	/** Runs Class_Terminate; the Promise of one that waits, in an asynchronous translation. */
+	terminate(): unknown {
+		if (this.finished || this.escaped || this.refs || this.run !== activity.run) return undefined;
 		this.finished = true;
-		const key = find(this.target, ['Class_Terminate']);
-		if (!key) return;
-		const hook = read(this.target, key);
-		if (typeof hook === 'function') Reflect.apply(hook, this.target, []);
+		// The last reference to a form takes it out of `UserForms` without an Unload.
+		openForms.delete(this.target);
+		const key = terminatorOf(this.target);
+		const hook = key && read(this.target, key);
+		const done: unknown =
+			typeof hook === 'function' ? Reflect.apply(hook, this.target, []) : undefined;
+		if (done instanceof Promise) return done.then(this.releaseFields);
+		return this.releaseFields();
 	}
 }

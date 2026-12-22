@@ -14,13 +14,25 @@ import {
 } from 'vba-interpreter/runtime';
 import { validFixedStringWidth } from '../bridge/fixed-string';
 import { copyArray } from './arrays';
-import { ref, refTo, type Ref } from './types';
+import { outgoing } from './boundary';
+import { objectRef } from './counted';
+import { isForm } from './form-registry';
+import { LOCATION, ref, refTo, type Located, type Ref } from './types';
+import { hostReference } from './lifetime';
 import { find } from './lookup';
 import { VariantMath } from './library-adapter';
 import { CBool, CByte, CDate, CInt, CLng, CSng, CStr } from './library-text';
 import { session } from './session';
+import { setReference } from './object-checks';
 import { vbCall } from './statements';
-import { nativeVariant, readDefault, toValue, type Variant } from './values';
+import {
+	fromStored,
+	nativeVariant,
+	readDefault,
+	toValue,
+	type Variant,
+	type VbDate,
+} from './values';
 
 /** A value stored into a `Boolean`. */
 export const asBoolean = CBool;
@@ -45,8 +57,9 @@ export function asDouble(value: Variant): number {
 export const asCurrency = VariantMath.CCur;
 /** A value stored into a `Decimal`. */
 export const asDecimal = VariantMath.CDec;
-/** A value stored into a `Date`. */
-export const asDate = CDate;
+/** A value stored into a `Date`; a number of a declared type out of range raises 6, not 13. */
+export const asDate = (value: Variant, typed?: 'typed'): VbDate =>
+	typed ? (fromStored(letAs(VT.Date, toValue(value), session(), true)) as VbDate) : CDate(value);
 /** A value stored into a `String`. */
 export const asString = CStr;
 
@@ -62,8 +75,9 @@ export function asFixedString(value: Variant, width: number): string {
 }
 
 /** A ByRef String sees the fixed-width storage even in a procedure declared with plain String. */
-export function fixedStringRef(place: Ref<string>, width: number): Ref<string> {
+export function fixedStringRef(place: Ref<string>, width: number): Located<string> {
 	return {
+		[LOCATION]: { ref: place },
 		get value() {
 			return place.value;
 		},
@@ -89,21 +103,6 @@ export function asVariant(value: Variant, member?: string): Variant {
 	return member === '' ? noMember('') : vbCall(value, member);
 }
 
-/**
- * A Set from a Variant or an Object accepts an object or Nothing and keeps the original reference.
- * `classes` are the ones the variable's declared type allows (error 13 for any other).
- */
-export function setReference<T>(
-	value: T,
-	...classes: readonly (abstract new (...args: never[]) => object)[]
-): T {
-	const v = toValue(value);
-	if (v.vt !== 9) throw new VbaRuntimeError(424);
-	if (classes.length > 0 && v.v !== null && !classes.some((c) => value instanceof c))
-		throw new VbaRuntimeError(13);
-	return value;
-}
-
 /** A bare assignment in plain Basic preserves object identity, including in a Variant.
  * An explicit Let to a Variant still reads an object's default property once. */
 export function basicValue(
@@ -117,12 +116,27 @@ export function basicValue(
 
 /** An undeclared Basic name can be a host member. If absent, the procedure owns its cell. */
 export function basicLocal(host: object, name: string): Ref<Variant> {
-	const key = find(host, [name], 'set');
-	if (key === undefined) return ref(undefined);
-	return refTo(
+	// A control that only reads is stored to through its default member.
+	const key = find(host, [name], 'set') ?? (isForm(host) ? find(host, [name]) : undefined);
+	if (key === undefined) return objectRef<Variant>(undefined);
+	const cell = refTo(
 		() => Reflect.get(host, key),
 		(value) => {
-			if (!Reflect.set(host, key, nativeVariant(value))) throw new VbaRuntimeError(451);
+			if (!Reflect.set(host, key, hostReference(host, hostValue(host, value))))
+				throw new VbaRuntimeError(451);
 		},
 	);
+	hostMembers.set(cell, [host, key]);
+	return cell;
 }
+
+/** What the host object gets; a form passes a value on to its own object, exact where asked for. */
+export const hostValue = (host: object, value: Variant): Variant =>
+	isForm(host) ? value : outgoing(host, toValue(value), nativeVariant(value));
+
+/** The object and the member each cell of {@link basicLocal} stands for, unless it is a local. */
+export const hostMembers = new WeakMap<object, readonly [host: object, key: string]>();
+
+/** Such a name as a ByRef argument: a member of the object is passed by value, as any property. */
+export const basicRef = (cell: Ref<Variant>): Ref<Variant> =>
+	hostMembers.has(cell) ? ref(cell.value) : cell;

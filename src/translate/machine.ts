@@ -227,6 +227,11 @@ export class StateMachine {
 		];
 	}
 
+	/** A jump ends a statement too: what one that failed before it dropped terminates. */
+	private failedObjects(): Stmt[] {
+		return this.errorFrame ? this.body.endObjects() : [];
+	}
+
 	/** The state changes of an On Error statement, with the original label spelling. */
 	onError(s: Extract<Statement, { kind: 'OnError' }>, text: string): Stmt[] {
 		const args = s.label ? [this.label(s.label.name)] : [];
@@ -245,7 +250,7 @@ export class StateMachine {
 		const where = at(s.span);
 		switch (s.kind) {
 			case 'GoTo':
-				return located(this.go(this.label(s.label.name)), where);
+				return located([...this.failedObjects(), ...this.go(this.label(s.label.name))], where);
 			case 'GoSub':
 				return located([this.push(s), ...this.go(this.label(s.label.name))], where);
 			case 'Return':

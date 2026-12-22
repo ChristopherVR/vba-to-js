@@ -15,14 +15,13 @@ import {
 	VbaRuntimeError,
 	type EventSink,
 	type MaybePromise,
-	type ClassFacts,
 	type NamedArgs,
-	typeIs,
 	type Value,
 	type VbaObject,
 	type VObj,
 } from 'vba-interpreter/runtime';
 import { LATE_TARGET, type LateArg, type LateNamed, type LateProc, type LateTarget } from './adapt';
+import { readWithArgs, storeWithArgs } from './held-args';
 import { hostValue, invokeHost } from './objects';
 import type { RunEntry } from './entry';
 import type { Handler } from './event-calls';
@@ -36,6 +35,8 @@ interface Accessor {
 	readonly proc: LateProc;
 	readonly names: readonly string[];
 	readonly required: number;
+	/** A procedure without parameters. */
+	readonly bare: boolean;
 }
 
 export type ClassMember = Partial<Record<'get' | 'let' | 'set' | 'call', Accessor>>;
@@ -79,6 +80,7 @@ export class CompiledClass {
 		params: readonly string[],
 		isPublic: boolean,
 		required = 0,
+		bare = false,
 	): void {
 		const table = isPublic ? this.members : this.interfaceMembers;
 		const key = name.toLowerCase();
@@ -88,6 +90,7 @@ export class CompiledClass {
 			proc,
 			names: setter ? params.slice(0, -1) : params,
 			required: setter ? Math.max(0, required - 1) : required,
+			bare,
 		};
 		table.set(key, m);
 	}
@@ -167,6 +170,11 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		if (!m) return this.awaiting(invokeHost(this.fallback(), kind, name, args, named));
 		const method = kind === 'get' ? (m.get ?? m.call) : (m.call ?? m.get);
 		if (!method) throw new VbaRuntimeError(kind === 'get' && (m.let || m.set) ? 394 : 438);
+		if (method.bare && args.length > 0) {
+			// `obj.Items(1)` where Items takes no arguments: index what it returns.
+			const r = method.proc([], this);
+			return isP(r) ? r.then((v) => readWithArgs(v, args)) : readWithArgs(r, args);
+		}
 		const slots = named?.size
 			? placeArguments<LateArg>(args, named, method.names, MISSING, method.required)
 			: args;
@@ -199,6 +207,16 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		}
 		const setter = m[kind];
 		if (!setter) {
+			const getter = m.get;
+			// `obj.Items(1) = x` where only a Get without arguments exists.
+			if (getter?.bare && args.length > 0) {
+				const store = (v: Value) => {
+					if (v.vt !== 9) throw new VbaRuntimeError(451);
+					return storeWithArgs(v, kind, args, value);
+				};
+				const r = getter.proc([], this);
+				return isP(r) ? r.then(store) : store(r);
+			}
 			if (kind === 'let') throw new VbaRuntimeError(m.get ? 451 : 438);
 			if (!name && m.get) throw new VbaRuntimeError(451);
 			throw new VbaRuntimeError(m.get || m.let ? 450 : 438);
@@ -295,32 +313,4 @@ function enumOf(v: Value): Iterable<Value> | AsyncIterable<Value> {
 async function* asyncEnum(p: Promise<Value>): AsyncIterable<Value> {
 	const source = enumOf(await p);
 	for await (const item of source) yield item;
-}
-
-/** The compiled class instance an object value holds (424 for a non-object, 91 for Nothing). */
-export function instanceOf(v: Value): ClassInstance {
-	if (v.vt !== 9) throw new VbaRuntimeError(424);
-	if (v.v === null) throw new VbaRuntimeError(91);
-	if (!(v.v instanceof ClassInstance)) throw new VbaRuntimeError(430);
-	return v.v;
-}
-
-/** What `TypeOf` needs to know of a compiled class instance (null for a host object). */
-export function classFacts(o: VbaObject): ClassFacts | null {
-	if (!(o instanceof ClassInstance)) return null;
-	const opts = o.cls.options;
-	const list = opts.implementsList ?? [];
-	return { name: opts.name, implements: opts.form ? [...list, 'UserForm'] : list };
-}
-
-/**
- * The object a Set stores. A place declared as a class of the project (`className`) takes its
- * instances and those of a class that implements it, and a Collection takes a Collection; anything
- * else is error 13.
- */
-export function setv(v: Value, className?: string): Value {
-	if (v.vt !== 9) throw new VbaRuntimeError(424);
-	if (className !== undefined && v.v !== null && !typeIs(v, className, classFacts))
-		throw new VbaRuntimeError(13);
-	return v;
 }

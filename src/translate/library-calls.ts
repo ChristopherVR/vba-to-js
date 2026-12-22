@@ -6,10 +6,11 @@ import { BASIC_FUNCTIONS, type Invocation, type LibraryFunction } from 'vba-inte
 import { libraryTsName } from '../bridge/names';
 import { isHelper } from '../standalone/helpers';
 import { call, lit, member, str, type Expr } from '../ts/ast';
+import { addressCall } from './addresses';
 import type { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
 import { recordLayout } from './files';
-import { wideNumber } from './numeric-variant';
+import { wideNumber } from './wide';
 
 // These procedures test, format or return the numeric subtype of their arguments.
 const VARIANT_ARGUMENTS = new Set([
@@ -90,9 +91,14 @@ export class LibraryCalls {
 		const { entry, site, typedLength } = invocation;
 		const { name } = entry;
 		const basic = BASIC_FUNCTIONS.includes(entry);
+		// `VBA.Width 1, 5` is the statement `Width #1, 5`.
+		if (entry.runtime === 'fileWidth')
+			return call(member(this.x.helper('VbaFiles'), 'Width'), this.args.written(written));
 		const missing = this.unavailable(basic ? 'Basic' : name, node);
 		if (missing) return missing;
 		if (name === 'Erl') return this.value(name, node);
+		const address = addressCall(this.x, name, site.params[0]?.expression, node);
+		if (address) return address;
 		const target = node.kind === 'CallOrIndex' ? node.target : node.callee;
 		const operand = site.params[0]?.expression;
 		if (operand && (name === 'Len' || name === 'LenB')) {
@@ -117,7 +123,11 @@ export class LibraryCalls {
 					: this.x.ctx.module.options.base === 1
 						? 'ArrayOfBaseOne'
 						: 'ArrayOf';
-			return call(this.x.helper(helper), this.args.written(written, 'variant'));
+			// An element left out is the value IsMissing tests for.
+			const items = written.flatMap((a) =>
+				a.value ? this.args.written([a], 'variant') : [this.x.helper('Missing')],
+			);
+			return call(this.x.helper(helper), items);
 		}
 		const form =
 			VARIANT_ARGUMENTS.has(name) || name === 'CDbl'
@@ -129,6 +139,8 @@ export class LibraryCalls {
 		const args = written.some((a) => a.name !== null)
 			? this.args.forLibrary(site, entry.params, written, form, optional)
 			: this.args.written(written, form, optional);
+		if (name === 'CallByName')
+			for (let i = 3; i < args.length; i++) args[i] = this.args.kept(args[i]!, written[i]?.value);
 		if (basic) {
 			const helper =
 				variant && name === 'InStr'

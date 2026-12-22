@@ -1,6 +1,7 @@
 // The members of a class (or of an interface with methods, which VBA writes as a class module of
 // empty procedures that other classes `Implements`), with their types.
 import type * as B from '@babel/types';
+import { setterKind, SETTER_KIND } from '../bridge/names';
 import type { VbaType } from './types';
 import { dictType, heldArray, listType, typeNamed, VARIANT } from './types';
 
@@ -34,6 +35,8 @@ export interface MemberInfo {
 	readonly name: string;
 	readonly kind: 'field' | 'method' | 'property' | 'event';
 	readonly type: VbaType | null;
+	/** How a store into a property is written, when it has a `set` accessor. */
+	setter?: 'let' | 'set';
 }
 
 export interface ClassInfo {
@@ -58,6 +61,16 @@ const returnType = (
 	t: B.TSTypeAnnotation | B.TypeAnnotation | B.Noop | null | undefined,
 	types: TypeReader,
 ): VbaType | null => (t?.type === 'TSTypeAnnotation' ? types.typeOf(t.typeAnnotation) : null);
+
+/** Whether a `set` accessor is a Property Let or a Property Set. */
+export function setterOf(m: B.ClassMethod, types: TypeReader): 'let' | 'set' {
+	for (const { value } of m.body.directives)
+		if (value.value === `${SETTER_KIND}let`) return 'let';
+		else if (value.value === `${SETTER_KIND}set`) return 'set';
+	const p = m.params[0];
+	const t = p?.type === 'Identifier' ? returnType(p.typeAnnotation, types) : null;
+	return setterKind(t?.object === true);
+}
 
 /** The members of a class or a method interface. */
 export function classInfoOf(
@@ -106,8 +119,11 @@ export function classInfoOf(
 		) {
 			const accessor = /^(get|let|set)_(.+)$/.exec(m.key.name);
 			const type = returnType(m.returnType, types);
-			if (m.kind === 'get' || m.kind === 'set') add(m.key.name, 'property', type);
-			else if (accessor)
+			if (m.kind === 'get' || m.kind === 'set') {
+				add(m.key.name, 'property', type);
+				const member = members.get(lower(m.key.name));
+				if (m.kind === 'set' && member) member.setter = setterOf(m, types);
+			} else if (accessor)
 				add(accessor[2] as string, 'property', accessor[1] === 'get' ? type : null);
 			else add(m.key.name, 'method', type);
 		}

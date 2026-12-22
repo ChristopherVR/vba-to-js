@@ -123,7 +123,10 @@ export class MachineBlocks {
 					first.expression.left.type !== 'Identifier' ||
 					first.expression.left.name !== top.value ||
 					first.expression.right.type !== 'Identifier' ||
-					first.expression.right.name !== 'undefined'
+					!(
+						first.expression.right.name === 'undefined' ||
+						this.st.ctx.helpers.get(first.expression.right.name) === 'Nothing'
+					)
 				)
 					return bad();
 				this.st.proc.withs.pop();

@@ -25,7 +25,7 @@ export interface ReverseOptions {
 }
 
 /** The kind of VBA module a file becomes. */
-export type ReversedModuleKind = 'standard' | 'class';
+export type ReversedModuleKind = 'standard' | 'class' | 'form';
 
 /** One VBA module written from a TypeScript file. */
 export interface ReversedModule {

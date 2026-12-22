@@ -1,7 +1,8 @@
 // VBA events in translated classes. `Event Changed(ByVal n As Long)` becomes a field
 // `readonly Changed = new VbEvent<[n: Long]>()`, `RaiseEvent Changed(5)` becomes
 // `this.Changed.raise(5)`, and a `WithEvents` variable is wired to its `name_Event` handler
-// methods by `hookEvents` when it is assigned.
+// methods by `hookEvents` when it is assigned, or by `watchEvents` wherever it is assigned from.
+import { findHandler } from './lookup';
 
 /** An event a class raises. */
 export class VbEvent<A extends unknown[] = unknown[]> {
@@ -33,18 +34,44 @@ export function hookEvents<T>(owner: object, variable: string, value: T): T {
 		byVariable = new Map();
 		hooks.set(owner, byVariable);
 	}
-	byVariable.get(variable)?.();
-	byVariable.delete(variable);
+	unhookEvents(owner, variable);
 	if (typeof value !== 'object' || value === null) return value;
 	const undo: (() => void)[] = [];
 	const methods = owner as Record<string, unknown>;
 	for (const [name, event] of Object.entries(value)) {
 		if (!(event instanceof VbEvent)) continue;
-		const handler = methods[`${variable}_${name}`];
+		const key = findHandler(owner, `${variable}_${name}`);
+		const handler = key && methods[key];
 		if (typeof handler === 'function') {
 			undo.push(event.connect((...args: unknown[]) => handler.apply(owner, args)));
 		}
 	}
 	byVariable.set(variable, () => undo.forEach((f) => f()));
 	return value;
+}
+
+/** Disconnects the handlers of the `WithEvents` variable `variable`: its object is given up. */
+export function unhookEvents(owner: object, variable: string): void {
+	const byVariable = hooks.get(owner);
+	byVariable?.get(variable)?.();
+	byVariable?.delete(variable);
+}
+
+/**
+ * Makes the fields `variables` of a new instance `WithEvents` variables whoever assigns them: a
+ * Public one can be set from any module, and by name through an `Object`.
+ */
+export function watchEvents(owner: object, ...variables: string[]): void {
+	for (const name of variables) {
+		let current: unknown = Reflect.get(owner, name);
+		// A field that counts its reference already has accessors, which go on counting.
+		const field = Object.getOwnPropertyDescriptor(owner, name);
+		const store = field?.set?.bind(owner) ?? ((value: unknown) => void (current = value));
+		Object.defineProperty(owner, name, {
+			configurable: true,
+			enumerable: true,
+			get: field?.get ?? (() => current),
+			set: (value: unknown) => store(hookEvents(owner, name, value)),
+		});
+	}
 }

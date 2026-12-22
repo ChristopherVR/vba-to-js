@@ -12,7 +12,7 @@
  *
  * @module helpers
  */
-export { configureHelpers, session, type HelperOptions } from './session';
+export { configureHelpers, session, type FormHost, type HelperOptions } from './session';
 export { VbaFiles } from './files';
 export * from './types';
 export type { VbaTypeName } from '../bridge/types';
@@ -26,10 +26,7 @@ export {
 	VbNull,
 	ZeroDate,
 	asNumericVariant,
-	exactLongLongResult,
 	nativeVariant,
-	variantCall,
-	variantResult,
 	fromValue,
 	optionalValue,
 	toValue,
@@ -37,6 +34,13 @@ export {
 	type Variant,
 	type VbObject,
 } from './values';
+export {
+	exactLongLongResult,
+	exactLongLongResultAsync,
+	variantCall,
+	variantCallAsync,
+	variantResult,
+} from './variant-calls';
 export {
 	ArrayOf,
 	ArrayOfBaseOne,
@@ -59,14 +63,17 @@ export {
 	type ArrayBound,
 	type ElementType,
 } from './arrays';
+export { autoFields } from './auto-fields';
 export { isVbArray } from './array-store';
 export { paramArray } from './param-array';
 export { machineState } from './machine-state';
 export { LSetRecord } from './record';
 export { Text, VariantMath } from './library-adapter';
 export * from './implicit';
+export { asObject, setReference } from './object-checks';
 export * from './library-text';
 export * from './library-other';
+export { CallByName } from './call-by-name';
 export * from './library-basic';
 export * from './operators';
 export * from './constants';
@@ -85,16 +92,42 @@ export {
 	notTranslated,
 } from './objects';
 export { Erl, Error$, ErrorText } from './errors';
-export { VbEvent, hookEvents } from './events';
+export { trappedError } from './trapped';
+export { Load, Unload, VbForm, defaultForm } from './forms';
+export { loadedForms } from './user-forms';
+export { VbEvent, hookEvents, watchEvents } from './events';
 export {
 	beginObjects,
 	syncObjects,
+	syncObjectsAsync,
+	tested,
+	testedAsync,
+	heldObject,
+	failObjects,
 	finishObjects,
+	finishObjectsAsync,
+	moduleObjects,
 	withSubject,
 	escapeReference,
 	releaseLocals,
 	replaceLocal,
 } from './lifetime';
+export { objectRef, objectRefCopy, ownObjects } from './counted';
+export {
+	exactArray,
+	exactCell,
+	exactInteger,
+	exactText,
+	exactRecord,
+	exactVariant,
+	fromExact,
+	hostNumber,
+	useExactNumbers,
+	type ExactForm,
+	type ExactInput,
+	type ExactShape,
+	type ExactType,
+} from './exact';
 export { dateLit } from './dates';
 export {
 	foldedDouble,
@@ -111,6 +144,7 @@ export {
 	finishDouble,
 } from 'vba-interpreter/runtime';
 export { boundArgs, namedArg, orderedArgs } from './runtime-object';
+export { AddressOf, NullString, StrPtr, VarPtr, InputBoxText, copyRecord } from './addresses';
 export { lateRef } from './late-args';
 export {
 	LSet,
@@ -119,20 +153,34 @@ export {
 	MidSet,
 	MidSetRef,
 	RSet,
-	each,
-	nextCounter,
-	onBranch,
-	popReturn,
 	refIndex,
 	refMidItem,
 	vbCall,
 	vbIndex,
 	vbInvoke,
-	vbLetDefault,
 	vbMember,
+	vbReceiver,
 	vbRequireObject,
-	vbSetMember,
-	vbStoreArray,
-	vbStoreIndex,
-	vbStoreProperty,
 } from './statements';
+export { vbLetDefault, vbSetMember, vbStoreArray, vbStoreIndex, vbStoreProperty } from './stores';
+export { each, loopBound, nextCounter, onBranch, popReturn } from './loops';
+// The awaited forms asynchronous translations use (`async: true`). They come last, so that a
+// project translated without them gets the same helpers file as before.
+export { VbaFilesAsync } from './async-files';
+export * from './async-control';
+export * from './async-forms';
+export * from './async-library';
+export {
+	asVariantAsync,
+	basicValueAsync,
+	eachAsync,
+	refIndexAsync,
+	vbCallAsync,
+	vbIndexAsync,
+	vbInvokeAsync,
+	vbMemberAsync,
+} from './async-members';
+export { vbAssign, vbLetDefaultAsync, vbSetMemberAsync, vbStoreIndexAsync } from './async-stores';
+export { inspectValue, readItems, readValue, readValues, readValuesAt } from './async-values';
+export { nullText, nullTextRef, nullVariant, textRef } from './null-text';
+export { typedRef } from './typed-ref';

@@ -23,7 +23,7 @@ export interface CompiledModule {
  * only named here (`globals: ['Application', 'Range']`); the objects themselves are given to
  * `createProgram` when the module runs. A record of objects is accepted too, for its names.
  */
-export type ModuleCompileOptions = Omit<CompileOptions, NamedOption> & {
+export type ModuleCompileOptions = Omit<CompileOptions, NamedOption | 'debugger'> & {
 	readonly globals?: readonly string[] | CompileOptions['globals'];
 	readonly documentObjects?: readonly string[] | CompileOptions['documentObjects'];
 	readonly dataStructs?: readonly string[] | CompileOptions['dataStructs'];
@@ -79,6 +79,9 @@ export async function compileToModule(input: ModuleCompileOptions): Promise<Comp
 		modules: all,
 		...rest
 	} = input;
+	// A paused program compiles the expressions it is asked for; a module carries no compiler.
+	if ('debugger' in input && input.debugger !== undefined)
+		throw new TypeError('compileToModule does not take a debugger: use compileProgram');
 	const modules = all.filter((m) => MODULE_NAME.test(m.name));
 	const rejected = all.filter((m) => !MODULE_NAME.test(m.name)).map((m) => badName(m.name));
 	const g = named<CompileOptions['globals']>(globals);

@@ -95,11 +95,25 @@ class Analyser {
 		for (const p of f.params) this.visitPatternDefaults(p, scope);
 		if (f.body.type === 'BlockStatement') {
 			const body = f.body.body;
-			for (const st of body)
-				if (st.type === 'FunctionDeclaration' && isGoSubTarget(st, body)) this.subroutines.add(st);
+			// The statements of a procedure that counts object references are inside its `try`.
+			const last = body.at(-1);
+			const own = last?.type === 'TryStatement' && this.counts(last) ? last.block.body : body;
+			for (const st of own)
+				if (st.type === 'FunctionDeclaration' && isGoSubTarget(st, own)) this.subroutines.add(st);
 			this.hoist(scope, body, scope);
 			for (const s of f.body.body) this.visit(s, scope, scope);
 		} else this.visit(f.body, scope, scope);
+	}
+
+	/** `try { ... } finally { finishObjects(); }`, which the translator writes. */
+	private counts(node: B.TryStatement): boolean {
+		const call = node.finalizer?.body[0];
+		return (
+			call?.type === 'ExpressionStatement' &&
+			call.expression.type === 'CallExpression' &&
+			call.expression.callee.type === 'Identifier' &&
+			this.helpers.get(call.expression.callee.name) === 'finishObjects'
+		);
 	}
 
 	private visitPatternDefaults(p: B.Node, scope: Scope): void {
@@ -190,6 +204,13 @@ class Analyser {
 		if (LOOPS.has(node.type)) return this.loop(node, scope, fnScope);
 		if (node.type === 'CallExpression') {
 			const callee = node.callee;
+			// The variables a procedure or a module holds are listed, not captured.
+			if (
+				callee.type === 'Identifier' &&
+				['beginObjects', 'moduleObjects'].includes(this.helpers.get(callee.name) ?? '') &&
+				!scope.find(callee.name)
+			)
+				return;
 			if (
 				callee.type === 'Identifier' &&
 				this.helpers.get(callee.name) === 'boundArgs' &&
@@ -242,7 +263,7 @@ class Analyser {
 				this.helpers.get(callee.object.name) === 'Err' &&
 				!scope.find(callee.object.name) &&
 				callee.property.type === 'Identifier' &&
-				(callee.property.name === 'resumeTest' || callee.property.name === 'nextHandler')
+				['resumeTest', 'resumeSubject', 'nextHandler'].includes(callee.property.name)
 			) {
 				const fn = node.arguments[0];
 				if (fn?.type === 'ArrowFunctionExpression' && fn.params.length === 0) {

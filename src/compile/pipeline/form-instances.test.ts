@@ -166,4 +166,21 @@ End Sub`;
 		expect(seen).toEqual(['Dialog', 'unload Dialog', 'Dialog']);
 		expect(hubs.map((h) => h.size)).toEqual([0, 1]);
 	});
+
+	it('lists the loaded forms in UserForms, which adds one by its name', async () => {
+		const quiet = 'Public Tag As String';
+		expect(
+			await run(
+				`Log UserForms.Count: Load Dialog: Dialog.Tag = "x"
+Dim f As Object: Set f = UserForms.Add("dialog"): f.Tag = "y"
+Log UserForms.Count & UserForms(0).Tag & UserForms.Item(1).Tag
+Dim g: For Each g In UserForms: Log TypeName(g): Next: Set g = Nothing
+Set f = Nothing: Log UserForms.Count
+Unload UserForms(0): Log UserForms.Count`,
+				quiet,
+			),
+		).toBe('0;2xy;Dialog;Dialog;1;0;');
+		expect(await run('UserForms.Add "Nope"', quiet)).toMatchObject({ error: { number: 424 } });
+		expect(await run('Log TypeName(UserForms(0))', quiet)).toMatchObject({ error: { number: 9 } });
+	});
 });

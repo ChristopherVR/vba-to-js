@@ -14,10 +14,12 @@ import { OBJECT, VARIANT } from 'vba-interpreter/semantic';
 import { array, arrow, bin, cond, lit, method, prop, rt, rtCall, seq } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import { ME } from '../context';
+import { overflows } from '../enum-members';
 import { LowerError } from '../errors';
 import type { Lowering } from '../lowering';
 import type { Place } from '../places';
 import { storageVtOf, type Lowered } from '../repr';
+import { createObject } from './objects';
 
 const valueOf = (expr: JsExpr, vt = 12): Lowered => ({
 	expr,
@@ -56,7 +58,9 @@ export class NameLowerer {
 		const block = this.L.ctx.bound.withBlock(e);
 		const temp = block ? this.L.ctx.withTemps.get(block.id) : undefined;
 		if (!temp) throw new LowerError('A .member outside a With block', e.span);
-		return temp;
+		// A jump or a failed With enters the block without a subject: error 91.
+		const jumpsIn = this.L.ctx.flat && block?.subjectType.kind !== 'udt';
+		return jumpsIn ? bin('||', temp, rt('NOTHING')) : temp;
 	}
 
 	binding(e: Expression): Binding {
@@ -181,6 +185,13 @@ export class NameLowerer {
 	}
 
 	private constant(e: Expression, symbol: ConstSymbol | EnumMemberSymbol): Lowered {
+		// Error 6 where the member after 2147483647 is used, not when the program loads.
+		if (symbol.kind === 'enumMember' && overflows(symbol))
+			return {
+				expr: rtCall('raise', lit(6)),
+				repr: { kind: 'raw', vt: 3 },
+				type: this.L.typeOf(e),
+			};
 		const local = symbol.kind === 'const' ? this.L.ctx.frame.get(symbol) : undefined;
 		const id = local ?? this.L.ctx.program.consts.get(symbol);
 		const repr = this.L.ctx.program.constReprs.get(symbol);
@@ -192,17 +203,39 @@ export class NameLowerer {
 	private udtField(e: MemberAccess, field: UdtFieldSymbol): Lowered {
 		const holder = prop(this.object(e), 'v');
 		const vt = field.bounds ? 8192 : storageVtOf(field.type);
+		// A field declared As New gets its object when it is read.
+		const made = field.isNew && field.type.kind === 'object' && !field.bounds;
 		return {
-			expr: method(holder, 'get', lit(field.name)),
+			expr: made
+				? rtCall('fieldN', holder, lit(field.name))
+				: method(holder, 'get', lit(field.name)),
 			repr: { kind: 'value', vt },
 			type: field.bounds ? VARIANT : field.type,
 		};
+	}
+
+	/**
+	 * A reference to an `As New` variable: whoever reads it while it is Nothing makes the object. A
+	 * Class_Initialize that can wait runs before the reference is passed instead.
+	 */
+	autoNewRef(place: Place, v: VariableSymbol): JsExpr {
+		if (v.type.kind !== 'object') return place.ref();
+		const module = v.type.classModule ? this.L.ctx.bound.module(v.type.classModule) : null;
+		const init = module?.handler('Class', 'Initialize');
+		if (!module || module.kind === 'form' || (init && this.L.ctx.program.isAsync(init)))
+			return seq(this.autoNew(place, v), place.ref());
+		const created = rtCall('sy', createObject(this.L.ctx.program, v.type));
+		return place.ref(this.created(place, created));
 	}
 
 	/** `Dim x As New C`: reading `x` while it is Nothing creates the object first. */
 	private autoNew(place: Place, v: VariableSymbol): JsExpr {
 		if (v.type.kind !== 'object') return place.read();
 		const created = this.L.exprs.objects.newOf(v.type);
+		return this.created(place, created);
+	}
+
+	private created(place: Place, created: JsExpr): JsExpr {
 		const isNothing = bin('===', prop(place.read(), 'v'), lit(null));
 		return cond(isNothing, place.assign(created), place.read());
 	}

@@ -4,6 +4,7 @@
 // Integer, Long, Double and Boolean parameters travel raw; everything else as a Value.
 import type { BoundProcedure, ParamSymbol } from 'vba-interpreter/semantic';
 import { encodeSig, type ParamSig, type ReturnSig } from '../abi/signature';
+import { checkedClass } from './checked-class';
 import type { ProgramContext } from './context';
 import { boundaryReprOf, type Repr } from './repr';
 
@@ -30,8 +31,10 @@ export class Signatures {
 			const r = this.repr(p);
 			return {
 				byRef: this.byRef(p),
+				checked: this.program.analysis.checkedParams.has(p),
 				repr: r.kind === 'raw' ? 'raw' : 'value',
 				vt: r.kind === 'array' ? 8192 : r.vt,
+				...(p.paramArray ? {} : { className: checkedClass(p.type) ?? undefined }),
 				optional: p.optional,
 				paramArray: p.paramArray,
 			};

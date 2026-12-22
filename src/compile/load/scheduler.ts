@@ -28,7 +28,7 @@ import { isP } from '../rt/promise';
 import type { RuntimeServices } from '../rt/runtime';
 
 /** Where the statement running is, when generated code tracked it. */
-export type ErrorLocator = () => VbaStackFrame | undefined;
+export type ErrorLocator = (line: number) => VbaStackFrame | undefined;
 
 /** The work of one run: a procedure called with its arguments. */
 export type RunBody = () => MaybePromise<Value>;
@@ -96,6 +96,7 @@ export class RunScheduler implements RunEntry {
 	/** Stops the program: file work in progress stops, what is open is written back if it can be. */
 	dispose(): void {
 		this.disposed = true;
+		this.services.debugger?.dispose();
 		this.services.session.files.endWork();
 		settled(() => this.services.reset());
 	}
@@ -152,8 +153,10 @@ export class RunScheduler implements RunEntry {
 		this.active++;
 		try {
 			slot.begin();
+			this.services.debugger?.begin();
 			const started = body();
-			const value = isP(started) ? await slot.park(started) : started;
+			// Not a wait on the host: the program's own procedures park theirs.
+			const value = isP(started) ? await slot.g.wait(started) : started;
 			// The host holds what it receives: it never terminates behind the host's back.
 			if (returns && value) escape(value);
 			await this.services.hostEvents.last();
@@ -175,14 +178,16 @@ export class RunScheduler implements RunEntry {
 	/** `run` called from inside a computing run (as `Application.Run`): runs in that run. */
 	private async nested(body: RunBody, returns: boolean): Promise<VbaRunResult> {
 		const slot = this.services.guard;
+		const base = slot.g.depth;
 		this.active++;
 		try {
 			const started = body();
-			const value = isP(started) ? await slot.park(started) : started;
+			// Not a wait on the host: the program's own procedures park theirs.
+			const value = isP(started) ? await slot.g.wait(started) : started;
 			if (returns && value) escape(value);
 			return completed(returns ? value : undefined, slot.g.executed);
 		} catch (e) {
-			return this.outcome(e);
+			return this.outcome(e, base);
 		} finally {
 			this.active--;
 		}
@@ -209,6 +214,7 @@ export class RunScheduler implements RunEntry {
 		let r: MaybePromise<T>;
 		try {
 			this.services.guard.begin();
+			this.services.debugger?.begin();
 			r = work();
 		} catch (e) {
 			return this.fail(e, halted);
@@ -241,20 +247,24 @@ export class RunScheduler implements RunEntry {
 	/** Ends a run: its guard is released and file work it left waiting stops at its next call. */
 	private finish(): void {
 		this.services.guard.end();
+		this.services.debugger?.end();
 		flushDebug(this.services.session);
 		this.services.session.files.endWork();
 	}
 
-	private outcome(e: unknown): VbaRunResult {
+	/** What a run that failed answers; `base` is the call depth it started from. */
+	private outcome(e: unknown, base = 0): VbaRunResult {
 		// `End` resets module state and closes every file; the run's result waits for the closing.
 		if (e instanceof VbaAbort && e.reason === 'end') {
 			this.closing = settled(() => this.services.reset());
 		}
-		const at = this.locate();
 		return outcomeOf(e, {
 			steps: this.services.guard.g.executed,
 			projectName: this.projectName,
-			stack: at ? [at] : [],
+			stack: this.services.guard.g
+				.linesOf(e, base)
+				.map((line) => this.locate(line))
+				.filter((frame) => frame !== undefined),
 		});
 	}
 

@@ -1,6 +1,7 @@
 // Get/Put and Len use the runtime's record codec. A translated UDT is a native
 // object, so restore the declared field order and types for that one operation.
 import {
+	NULL_STR,
 	VT,
 	Udt,
 	VbaArray,
@@ -27,6 +28,8 @@ export type Composite = Layout | 'Array' | { readonly array: Layout };
 export const vt = (field: Field) => (field === 'LongPtr' ? VT.LongLong : VT[field]);
 
 export function scalarField(value: unknown, type: Field) {
+	// A `NullableString` field holds null for the null string.
+	if (value === null && type === 'String') return NULL_STR;
 	return type === 'Variant' ? toValue(value) : letAs(vt(type), toValue(value), session());
 }
 

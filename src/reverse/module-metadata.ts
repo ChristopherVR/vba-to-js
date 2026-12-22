@@ -3,7 +3,7 @@ import { MODULE_METADATA, PRAGMA } from '../bridge/names';
 import { moduleNameProblem } from '../bridge/vba-names';
 
 const FIELDS =
-	/^([A-Za-z][A-Za-z0-9_]{0,254}):(standard|class):(-|0|1):(-|Binary|Text|Database)(?::(basic|compatible))?$/;
+	/^([A-Za-z][A-Za-z0-9_]{0,254}):(standard|class|form):(-|0|1):(-|Binary|Text|Database)(?::(basic|compatible))?$/;
 
 function metadata(program: B.Program): RegExpExecArray | null {
 	for (const directive of program.directives) {
@@ -15,13 +15,14 @@ function metadata(program: B.Program): RegExpExecArray | null {
 
 export function moduleMetadata(
 	program: B.Program | null,
-): { name: string; isClass: boolean; basic: boolean; compatible: boolean } | null {
+): { name: string; isClass: boolean; isForm: boolean; basic: boolean; compatible: boolean } | null {
 	const value = program && metadata(program);
 	const name = value?.[1];
 	return name && !moduleNameProblem(name)
 		? {
 				name,
-				isClass: value?.[2] === 'class',
+				isClass: value?.[2] !== 'standard',
+				isForm: value?.[2] === 'form',
 				basic: !!value?.[5],
 				compatible: value?.[5] === 'compatible',
 			}

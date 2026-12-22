@@ -3,19 +3,22 @@
 // coercion in `coerce.ts`; this class dispatches and translates names and literals.
 import type { ArrayBound, Expression, NameExpression } from 'vba-interpreter/lang';
 import {
+	SCRIPTING_CONSTANTS,
 	scalarType,
 	type Binding,
 	type ParamSymbol,
 	type StaticType,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
-import { tsIdentifier } from '../bridge/names';
-import { call, id, lit, member, str, type Expr } from '../ts/ast';
+import { implicitConversion, tsIdentifier } from '../bridge/names';
+import { call, id, lit, member, present, str, type Expr } from '../ts/ast';
 import { CallTranslator } from './calls';
 import { coerce } from './coerce';
 import type { LocalBinding, ModuleContext, ProcedureContext } from './context';
+import { overflows } from './enums';
 import { autoInstance } from './locals';
 import { variantExpr } from './numeric-variant';
+import { plainText } from './null-text';
 import { OperatorTranslator } from './operators';
 import { currencyValue, extendedValue } from './precision';
 import { refinedType } from './typing';
@@ -26,14 +29,16 @@ export interface TExpr {
 	readonly expr: Expr;
 	readonly type: StaticType;
 	readonly cat: Category;
-	readonly typedOperand: boolean;
+	readonly source: Expression;
+	/** `expr` is a value `source` gave before, with its numeric subtype. */
+	readonly read?: boolean;
 }
 
-export const texpr = (expr: Expr, type: StaticType, typedOperand: boolean): TExpr => ({
+export const texpr = (expr: Expr, type: StaticType, source: Expression): TExpr => ({
 	expr,
 	type,
 	cat: categoryOf(type),
-	typedOperand,
+	source,
 });
 
 export class ExpressionTranslator {
@@ -65,16 +70,21 @@ export class ExpressionTranslator {
 		const type = this.typeOf(e);
 		// VBA's array bounds check either yields a scalar or raises error 9.
 		// Express that invariant for TypeScript's noUncheckedIndexedAccess.
-		const read: Expr =
-			expr.kind === 'index' && type.kind === 'scalar'
-				? { kind: 'postfix', op: '!', operand: expr }
-				: expr;
-		return texpr(read, type, this.ctx.bound.isTypedOperand(e));
+		const read: Expr = type.kind === 'scalar' ? present(expr) : expr;
+		if (read !== expr) this.ctx.waits?.like(read, expr);
+		return texpr(read, type, e);
 	}
 
 	/** The expression's TypeScript. */
 	expr(e: Expression): Expr {
 		return this.translate(e);
+	}
+
+	/** The variable an expression names, to store into or to read with the null string. */
+	place(e: Expression): Expr {
+		const out = this.read(e);
+		this.ctx.waits?.value(out, e, this.typeOf(e));
+		return out;
 	}
 
 	/** The expression as a condition (`If`, `While`). */
@@ -110,6 +120,14 @@ export class ExpressionTranslator {
 	}
 
 	private translate(e: Expression): Expr {
+		const value = this.place(e);
+		if (e.kind === 'Paren' || !this.ctx.facts.nullText.reads(e)) return value;
+		const text = plainText(value);
+		this.ctx.waits?.value(text, e, this.typeOf(e));
+		return text;
+	}
+
+	private read(e: Expression): Expr {
 		switch (e.kind) {
 			case 'NumberLiteral': {
 				const spelling = numberText(e.value, e.radix);
@@ -162,17 +180,14 @@ export class ExpressionTranslator {
 			case 'CallOrIndex': {
 				const value = extendedValue(this, e) ?? this.calls.callOrIndex(e);
 				// A record array constructs every element, including after ReDim.
-				return value.kind === 'index' && this.typeOf(e).kind === 'udt'
-					? { kind: 'postfix', op: '!', operand: value }
-					: value;
+				return this.typeOf(e).kind === 'udt' ? present(value) : value;
 			}
-			case 'AddressOf':
-				this.ctx.bag.error(
-					'unsupported',
-					'AddressOf has no TypeScript translation; the procedure is passed as a function',
-					e.span,
-				);
-				return this.translate(e.procedure);
+			case 'AddressOf': {
+				const procedure = this.calls.procedure(e.procedure);
+				return procedure
+					? call(this.helper('AddressOf'), [procedure])
+					: this.notValue(e, 'needs a procedure of a standard module');
+			}
 			case 'FileNumber':
 				return call(this.helper('fileNumber'), [this.translate(e.expression)]);
 			case 'InvalidExpression':
@@ -230,11 +245,14 @@ export class ExpressionTranslator {
 				return id(this.localName(b.symbol));
 			case 'enumMember': {
 				const owner = this.enumOwner(b.symbol.enumName, b.symbol.module);
-				return this.calls.objects.get(owner, b.symbol.name, true);
+				const value = this.calls.objects.get(owner, b.symbol.name, true);
+				return overflows(b.symbol) ? call(this.helper(implicitConversion('Long')), [value]) : value;
 			}
 			case 'enum':
 				return this.enumOwner(b.symbol.name, b.symbol.module);
 			case 'libraryConstant':
+				if (SCRIPTING_CONSTANTS.has(b.entry.name.toLowerCase()))
+					return member(this.helper('Scripting'), b.entry.name);
 				return this.helper(b.entry.name);
 			case 'libraryObject':
 				// `Err` is an object VBA code can hold; `Debug` is not a value at all.
@@ -246,9 +264,11 @@ export class ExpressionTranslator {
 				const ctor = this.ctx.isOther(b.module.name)
 					? this.ctx.imports.fromModule(b.module.name, b.module.name)
 					: id(b.module.name);
+				if (b.module.kind === 'form') return call(this.helper('defaultForm'), [ctor]);
 				return b.module.predeclared ? call(this.helper('predeclared'), [ctor]) : ctor;
 			}
 			case 'hostGlobal':
+				if (this.ctx.facts.isUserForms(b)) return this.userForms();
 				return this.calls.objects.get(this.ctx.imports.hostObject(), b.name);
 			case 'documentObject':
 				return this.calls.objects.get(this.ctx.imports.hostObject(), b.module.name);
@@ -256,13 +276,20 @@ export class ExpressionTranslator {
 				return this.me();
 			case 'dynamic':
 				if (this.ctx.facts.usesFallback(b.fallback)) return this.variable(b.fallback);
-				return this.calls.objects.get(this.ctx.imports.hostObject(), b.name);
+				if (this.ctx.facts.isUserForms(b)) return this.userForms();
+				return this.calls.objects.get(
+					this.ctx.isForm ? id('this') : this.ctx.imports.hostObject(),
+					b.name,
+				);
 			case 'procedure':
 			case 'libraryFunction':
 			case 'declare':
 				return this.calls.callName(e, b);
 			case 'unresolved':
-				return id(this.ctx.valueName(b.name));
+				// The binder reported a member that does not exist (`Debug.Foo`).
+				return e.kind === 'MemberAccess'
+					? call(this.helper('notTranslated'), [str(this.sourceText(e))])
+					: id(this.ctx.valueName(b.name));
 			case 'member':
 			case 'udtField':
 			case 'errMember':
@@ -283,6 +310,16 @@ export class ExpressionTranslator {
 		return call(this.helper('notTranslated'), [str(text)]);
 	}
 
+	/** `UserForms`: `loadedForms({ Dialog })`, with the forms `Add` can make. */
+	private userForms(): Expr {
+		const forms = this.ctx.bound.modules.filter((m) => m.kind === 'form');
+		const entries = forms.map(({ name }) => ({
+			name,
+			value: this.ctx.isOther(name) ? this.ctx.imports.fromModule(name, name) : id(name),
+		}));
+		return call(this.helper('loadedForms'), [{ kind: 'object', entries }]);
+	}
+
 	private enumOwner(vbaName: string, module: string): Expr {
 		const name = tsIdentifier(vbaName);
 		return this.ctx.isOther(module) ? this.ctx.imports.fromModule(module, name) : id(name);
@@ -292,7 +329,10 @@ export class ExpressionTranslator {
 	variable(sym: VariableSymbol, qualified = false): Expr {
 		switch (sym.scope) {
 			case 'instance':
-				return this.calls.objects.get(id('this'), this.ctx.valueName(sym.name), true);
+				return this.noted(
+					this.calls.objects.get(id('this'), this.ctx.valueName(sym.name), true),
+					sym,
+				);
 			case 'module': {
 				const name = this.ctx.valueName(sym.name);
 				const place = this.ctx.isOther(sym.module)
@@ -300,24 +340,35 @@ export class ExpressionTranslator {
 					: qualified && !autoInstance(sym)
 						? this.ctx.qualified(name, 'variable')
 						: id(name);
-				return autoInstance(sym) ? member(place, 'value') : place;
+				return autoInstance(sym) ? this.noted(member(place, 'value'), sym) : place;
 			}
 			case 'static': {
 				const name = this.staticName(sym);
 				const place = this.ctx.isClass ? member(id('this'), name) : id(name);
-				return autoInstance(sym) ? member(place, 'value') : place;
+				return autoInstance(sym) ? this.noted(member(place, 'value'), sym) : place;
 			}
 			default: {
 				this.proc?.referenced.add(sym);
 				const local = id(this.localName(sym));
-				return this.ctx.facts.cells.has(sym) || autoInstance(sym) ? member(local, 'value') : local;
+				if (!this.ctx.facts.cells.has(sym) && !autoInstance(sym)) {
+					if (!sym.usage.passedByRef) this.ctx.waits?.locals.add(local);
+					return local;
+				}
+				const read = member(local, 'value');
+				if (this.ctx.facts.basicLocals.has(sym)) this.ctx.waits?.hostCells.add(read);
+				return this.noted(read, sym);
 			}
 		}
 	}
 
+	private noted(out: Expr, sym: VariableSymbol): Expr {
+		this.ctx.waits?.variable(out, sym);
+		return out;
+	}
+
 	/** The hoisted name of a Static local: `Procedure_name`. */
-	staticName(sym: VariableSymbol): string {
-		const procedure = this.ctx.valueName(this.proc?.procedure.name ?? 'static');
+	staticName(sym: VariableSymbol, owner = this.proc?.procedure): string {
+		const procedure = this.ctx.valueName(owner?.name ?? 'static');
 		return this.ctx.generated().hoisted(procedure, this.ctx.valueName(sym.name));
 	}
 
@@ -327,8 +378,7 @@ export class ExpressionTranslator {
 
 	param(sym: ParamSymbol): Expr {
 		const local = id(this.localName(sym));
-		const byRef = this.ctx.facts.refParams.has(sym) || this.ctx.facts.cells.has(sym);
-		return byRef ? member(local, 'value') : local;
+		return this.ctx.facts.refParams.has(sym) ? member(local, 'value') : local;
 	}
 
 	/** Array bounds: `upper`, or `[lower, upper]` (Option Base 1 writes its lower bound). */

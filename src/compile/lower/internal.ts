@@ -11,6 +11,10 @@ export const RUN_GUARD = internal('$g');
 export const DEPTH = internal('$d');
 /** The owner of the locals' address keys (`$.fk()`), in a program that uses VarPtr. */
 export const FRAME = internal('$fk');
+/** The instance a class or document module procedure runs on. */
+export const ME = internal('$me');
+/** The activation's debugger frame, in a program compiled with a debugger. */
+export const DEBUG_FRAME = internal('$df');
 /** Scratch slot for conditional awaits. */
 export const AWAIT_SLOT = internal('$w');
 /** Dispatch-mode state: next instruction, current instruction, failing instruction. */
@@ -41,6 +45,8 @@ export const PIN_MARK = internal('$pm');
 export const QUEUE = internal('$q');
 /** The queue position on entry: a statement collects only what its frame queued since. */
 export const QUEUE_MARK = internal('$m');
+/** The temporary objects the caller gave the procedure, held until it leaves. */
+export const HELD_ARGS = internal('$ha');
 /** A return value computed before the locals are released. */
 export const RETURNED = internal('$rv');
 /** The exception leaving a procedure that counts objects. */

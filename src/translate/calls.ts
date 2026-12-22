@@ -9,7 +9,8 @@ import type {
 	NewExpression,
 } from 'vba-interpreter/lang';
 import type { Binding, BoundProcedure, PropertyGroup } from 'vba-interpreter/semantic';
-import { call, id, member, str, type Expr } from '../ts/ast';
+import { progId } from '../bridge/library-classes';
+import { call, castTo, id, member, present, str, type Expr } from '../ts/ast';
 import { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
 import { LibraryCalls } from './library-calls';
@@ -29,7 +30,7 @@ export class CallTranslator {
 	constructor(private readonly x: ExpressionTranslator) {
 		this.args = new ArgumentTranslator(x);
 		this.libraries = new LibraryCalls(x, this.args);
-		this.objects = new ObjectMembers((name) => x.helper(name));
+		this.objects = new ObjectMembers((name) => x.helper(name), x.ctx.waits);
 	}
 
 	private get ctx() {
@@ -65,7 +66,7 @@ export class CallTranslator {
 		);
 		if (target === null) {
 			const name = this.standardName(proc, form.name, qualified);
-			const invoke = call(name, args);
+			const invoke = this.noted(call(name, args), proc);
 			return this.args.withRefs(
 				args,
 				exportedVariant(proc)
@@ -73,12 +74,23 @@ export class CallTranslator {
 					: invoke,
 			);
 		}
-		if (form.style === 'accessor') return this.objects.get(target, form.name, true);
+		if (form.style === 'accessor')
+			return this.noted(this.objects.get(target, form.name, true), proc);
 		const receiver =
 			access === 'call' && !(target.kind === 'id' && target.name === 'this')
-				? call(this.x.helper('vbRequireObject'), [target])
+				? this.required(target)
 				: target;
-		return this.args.withRefs(args, this.objects.call(receiver, form.name, args, true));
+		return this.args.withRefs(
+			args,
+			this.noted(this.objects.call(receiver, form.name, args, true), proc),
+		);
+	}
+
+	/** The object of a call, error 91 for Nothing; a form's default instance always exists. */
+	private required(object: Expr): Expr {
+		const callee = object.kind === 'call' && object.callee.kind === 'id' ? object.callee.name : '';
+		if (/^(?:vba\d*_)?defaultForm$/.test(callee)) return object;
+		return call(this.x.helper('vbRequireObject'), [object]);
 	}
 
 	/** A standard module's procedure, imported when it is another module's. */
@@ -88,6 +100,14 @@ export class CallTranslator {
 		if (qualified && (proc.kind === 'Function' || proc.kind === 'Sub'))
 			return this.ctx.qualified(name, 'procedure');
 		return id(name);
+	}
+
+	/** The procedure `AddressOf` names, as a function. */
+	procedure(e: Expression): Expr | null {
+		const b = this.ctx.bound.binding(e);
+		const proc = b?.kind === 'procedure' ? b.group.forAccess('call') : undefined;
+		if (!proc || proc.module.perInstance) return null;
+		return this.standardName(proc, this.ctx.valueName(proc.name), e.kind === 'MemberAccess');
 	}
 
 	/** A Let or Set through a procedure group: `obj.Name = v`, `obj.let_Name(i, v)`, `let_X(v)`. */
@@ -106,9 +126,16 @@ export class CallTranslator {
 			(n) => this.ctx.valueName(n),
 			this.ctx.generated(proc.module.name),
 		);
-		if (target === null) return call(this.standardName(proc, form.name), [...args, value]);
-		if (form.style === 'accessor') return this.objects.set(target, form.name, value, true);
-		return this.objects.call(target, form.name, [...args, value], true);
+		if (target === null)
+			return this.noted(call(this.standardName(proc, form.name), [...args, value]), proc);
+		if (form.style === 'accessor')
+			return this.noted(this.objects.set(target, form.name, value, true), proc);
+		return this.noted(this.objects.call(target, form.name, [...args, value], true), proc);
+	}
+
+	private noted(out: Expr, proc: BoundProcedure): Expr {
+		this.ctx.waits?.calls.set(out, proc);
+		return out;
 	}
 
 	/** A name used as a value that calls something: a Function, Property Get or library function. */
@@ -146,19 +173,24 @@ export class CallTranslator {
 			case 'member': {
 				if (!object) return this.x.notValue(e, NO_OBJECT);
 				const group = this.ctx.facts.interfaceGroup(e);
-				if (group?.forAccess('get'))
-					return this.invoke(group, 'get', call(this.x.helper('vbRequireObject'), [object]), []);
-				const name = this.ctx.facts.memberName(b.name);
+				if (group?.forAccess('get')) return this.invoke(group, 'get', this.required(object), []);
+				const name = this.ctx.facts.names.declared(b.name);
 				const receiver = e.object ?? this.ctx.bound.withBlock(e)?.statement.object;
 				const type = receiver && this.x.typeOf(receiver);
 				// A late-bound Object can hold Nothing or lack the requested member (91/438).
-				return type?.kind === 'object' && type.className === null && !this.fromHost(e)
+				const late =
+					type?.kind === 'object'
+						? type.className === null
+						: type?.kind === 'variant' && this.ctx.facts.late.declares(b.name);
+				return late && !this.fromHost(e)
 					? call(this.x.helper('vbMember'), [object, str(name)])
 					: this.objects.get(object, name);
 			}
 			case 'variable':
 				if (b.symbol.scope === 'instance' && object) {
-					return this.objects.get(object, this.ctx.valueName(b.symbol.name), true);
+					const read = this.objects.get(object, this.ctx.valueName(b.symbol.name), true);
+					this.ctx.waits?.variable(read, b.symbol);
+					return read;
 				}
 				return this.x.bound(b, e);
 			default:
@@ -207,7 +239,12 @@ export class CallTranslator {
 			case 'library':
 				return this.libraries.call(inv, e.args, e);
 			case 'index':
-				return this.index(this.x.expr(e.target), e.args);
+				return this.index(
+					this.ctx.facts.ranks.exceeds(e.target, e.args.length)
+						? castTo(this.x.expr(e.target), 'any')
+						: this.x.expr(e.target),
+					e.args,
+				);
 			case 'declare':
 				return call(id(this.ctx.valueName(inv.symbol.name)), this.args.written(e.args));
 			case 'member': {
@@ -231,8 +268,11 @@ export class CallTranslator {
 		let out = target;
 		for (const a of args) {
 			// A partial subscript yields the next dimension of the checked array.
-			if (out.kind === 'index') out = { kind: 'postfix', op: '!', operand: out };
-			out = { kind: 'index', object: out, index: a.value ? this.x.long(a.value) : id('undefined') };
+			out = {
+				kind: 'index',
+				object: present(out),
+				index: a.value ? this.x.long(a.value) : id('undefined'),
+			};
 		}
 		return out;
 	}
@@ -259,6 +299,8 @@ export class CallTranslator {
 				: this.x.notValue(e, NO_OBJECT);
 		}
 		if (b && ['hostGlobal', 'dynamic', 'documentObject'].includes(b.kind)) {
+			if (this.ctx.facts.isUserForms(b))
+				return call(member(target, 'Item'), this.args.written(e.args));
 			if (b.kind !== 'dynamic' || !this.ctx.facts.usesFallback(b.fallback))
 				return this.namedArgument(e, e.args) ?? call(target, this.args.host(e.args));
 		}
@@ -276,7 +318,7 @@ export class CallTranslator {
 		args: readonly Argument[],
 		statement = false,
 	): Expr {
-		const canonical = this.ctx.facts.memberName(name);
+		const canonical = this.ctx.facts.names.declared(name);
 		if (this.fromHost(callee))
 			return (
 				this.namedArgument(callee, args) ??
@@ -285,14 +327,27 @@ export class CallTranslator {
 		const group = callee.kind === 'MemberAccess' && this.ctx.facts.interfaceGroup(callee);
 		const access = statement ? 'call' : 'get';
 		if (group && group.reader) {
-			const receiver = statement ? object : call(this.x.helper('vbRequireObject'), [object]);
+			const receiver = statement ? object : this.required(object);
 			return this.invoke(group, access, receiver, this.args.forInterface(group.reader, args));
 		}
-		const actual = this.args.late(args);
+		const actual = this.args.late(args, name);
 		return this.args.withRefs(
 			actual,
-			call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [object, str(canonical), ...actual]),
+			call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [
+				args.every((a) => !a.value || this.isInert(a.value))
+					? object
+					: call(this.x.helper('vbReceiver'), [object]),
+				str(canonical),
+				...actual,
+			]),
 		);
+	}
+
+	/** A literal, or a variable whose reading creates no object: evaluating it runs no code. */
+	private isInert(e: Expression): boolean {
+		if (e.kind.endsWith('Literal')) return true;
+		const b = e.kind === 'Name' ? this.ctx.bound.binding(e) : undefined;
+		return (b?.kind === 'variable' && !b.symbol.isNew) || b?.kind === 'param';
 	}
 
 	/** A named argument to a host object, whose parameter order nothing gives: reported. */
@@ -311,6 +366,7 @@ export class CallTranslator {
 		for (let n: Expression | null = e; n;) {
 			if (n.kind === 'CallOrIndex') n = n.target;
 			else if (n.kind === 'MemberAccess') {
+				if (this.formMember(n)) return true;
 				if (n.object) n = n.object;
 				else n = this.ctx.bound.withBlock(n)?.statement.object ?? null;
 			} else if (n.kind === 'Name') {
@@ -326,9 +382,22 @@ export class CallTranslator {
 		return false;
 	}
 
+	/** Whether a member of a form is one its module does not declare: the host object's. */
+	private formMember(e: MemberAccess): boolean {
+		if (this.ctx.bound.binding(e)?.kind !== 'member') return false;
+		const receiver = e.object ?? this.ctx.bound.withBlock(e)?.statement.object;
+		const type = receiver && this.x.typeOf(receiver);
+		const module =
+			type?.kind === 'object' && type.classModule ? this.ctx.bound.module(type.classModule) : null;
+		return module?.kind === 'form' && !module.members.has(e.member.name.toLowerCase());
+	}
+
 	/** `New Class`. */
 	newObject(e: NewExpression): Expr {
-		const module = this.ctx.bound.module(e.type.name);
+		// `VBAProject.Score`: the binder resolved the project's name.
+		const type = this.x.typeOf(e);
+		const name = type.kind === 'object' && type.classModule ? type.classModule : e.type.name;
+		const module = this.ctx.bound.module(name);
 		if (module && module.perInstance) {
 			const cls = this.ctx.isOther(module.name)
 				? this.ctx.imports.fromModule(module.name, module.name)
@@ -346,6 +415,6 @@ export class CallTranslator {
 			`New ${e.type.name}: the class is not in the project; it is created with CreateObject`,
 			e.span,
 		);
-		return call(this.x.helper('CreateObject'), [str(e.type.name)]);
+		return call(this.x.helper('CreateObject'), [str(progId(e.type.name))]);
 	}
 }

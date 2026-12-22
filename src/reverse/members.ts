@@ -39,6 +39,15 @@ export class MemberWriter {
 			this.proc.withs.at(-1) === o.object.name + '.value'
 		)
 			return atom(`.${vbaMember(prop)}`);
+		// `vbRequireObject(item).Drop()`: the block's subject, tested for Nothing.
+		if (
+			o.type === 'CallExpression' &&
+			o.callee.type === 'Identifier' &&
+			this.ctx.helpers.get(o.callee.name) === 'vbRequireObject' &&
+			o.arguments[0]?.type === 'Identifier' &&
+			o.arguments[0].name === this.proc.withs.at(-1)
+		)
+			return atom(`.${vbaMember(prop)}`);
 		if (o.type === 'Identifier') {
 			const v = this.proc.lookup(o.name);
 			if (!v && lower(o.name) === 'debug' && ['print', 'assert'].includes(lower(prop)))
@@ -78,13 +87,21 @@ export class MemberWriter {
 			if (local?.isStatic && local.ref) return atom(local.vbaName);
 		}
 		if (o.type === 'ThisExpression') {
-			const local = this.proc.locals.get(lower(prop));
-			if (local?.isStatic) return atom(local.vbaName);
-			// A local of the same VBA name hides the field (a renamed one does not).
-			const shadowed = local !== undefined && lower(local.vbaName) === lower(vbaIdentifier(prop));
-			return atom(shadowed ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
+			return this.own(prop);
 		}
 		return atom(`${wrap(this.x.write(o), PREC.atom)}.${vbaMember(prop)}`);
+	}
+
+	/** A member of the instance itself, which `Me.` reaches only when it is Public. */
+	own(prop: string): Out {
+		const local = this.proc.locals.get(lower(prop));
+		if (local?.isStatic) return atom(local.vbaName);
+		// A local of the same VBA name hides the field (a renamed one does not).
+		const shadowed = local !== undefined && lower(local.vbaName) === lower(vbaIdentifier(prop));
+		// A name a form does not declare is its host object's.
+		const undeclared =
+			this.ctx.isForm && !this.ctx.info.cls?.members.has(lower(prop)) && !this.ctx.handwritten;
+		return atom(shadowed || undeclared ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
 	}
 
 	/** `a[i][j]` is `a(i, j)`: nested indexes of a translated array are one multi-index. */

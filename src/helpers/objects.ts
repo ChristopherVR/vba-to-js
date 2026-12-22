@@ -13,9 +13,11 @@ import {
 	type PrintPart,
 	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
-import { ErrorFrame } from './errors';
-import { endLifetimes, registerAutoNew } from './lifetime';
-import { containers } from './references';
+import { captureError, ErrorFrame } from './errors';
+import { isUnhandled } from './form-registry';
+import { registerCell, replace } from './counted';
+import { endLifetimes, escapeReference } from './lifetime';
+import { owners } from './references';
 import type { Ref } from './types';
 import { session } from './session';
 import { fromVariant, toValue, type Variant } from './values';
@@ -30,17 +32,17 @@ export function autoNew<T extends object>(create: () => T): Ref<T> {
 			if (creating) throw new VbaRuntimeError(28);
 			creating = true;
 			try {
-				current = create();
+				current = replace(create(), current);
 				return current;
 			} finally {
 				creating = false;
 			}
 		},
 		set value(next: T) {
-			current = next;
+			current = replace(next, current);
 		},
 	};
-	registerAutoNew(cell, () => current);
+	registerCell(cell, () => current);
 	return cell;
 }
 
@@ -56,7 +58,7 @@ export function predeclared<T extends object>(ctor: new () => T): T {
 	}
 	let cell = cells.get(ctor);
 	if (!cell) {
-		cell = autoNew(() => new ctor());
+		cell = autoNew(() => escapeReference(new ctor()));
 		cells.set(ctor, cell);
 	}
 	return cell.value as T;
@@ -104,9 +106,9 @@ export const Err = {
 		const s = session();
 		return s.err.raise(toValue(number), v(source), v(description), v(helpFile), v(helpContext), s);
 	},
-	/** Raises a VBA `Error number` statement, preserving it separately from explicit Err.Raise. */
+	/** The `Error number` statement: unlike `Err.Raise`, it keeps nothing of what Err held. */
 	raiseStatement(number: number): never {
-		return Err.Raise(number);
+		throw new VbaRuntimeError(number);
 	},
 	/** `Err.Clear`. */
 	Clear(): void {
@@ -118,7 +120,7 @@ export const Err = {
 	 */
 	capture(e: unknown, recover?: () => void): VbaRuntimeError {
 		const err = session().err;
-		const failure = err.capture(e);
+		const failure = captureError(e);
 		if (recover) {
 			recover();
 			err.clear();
@@ -139,6 +141,15 @@ export const Err = {
 			return true;
 		}
 	},
+	/** On Error Resume Next enters a With block whose object failed: it has none (error 91). */
+	resumeSubject<T>(subject: () => T, recover?: () => void): T {
+		try {
+			return subject();
+		} catch (e) {
+			Err.capture(e, recover);
+			return null as T;
+		}
+	},
 };
 
 /** `Print` list separators and positions for `Debug.Print`. */
@@ -150,7 +161,7 @@ export const Spc = (n: number): PrintPart => ({ spc: n });
 /** `Tab(n)` (or `Tab` for the next print zone) in a `Debug.Print` list. */
 export const Tab = (n?: number): PrintPart => ({ tab: n });
 
-const isPart = (x: unknown): x is PrintPart =>
+export const isPart = (x: unknown): x is PrintPart =>
 	x === ZONE || x === KEEP || (typeof x === 'object' && x !== null && ('spc' in x || 'tab' in x));
 
 export function printParts(items: readonly Variant[]): PrintPart[] {
@@ -160,7 +171,7 @@ export function printParts(items: readonly Variant[]): PrintPart[] {
 const flushing = new WeakSet<VbaSession>();
 
 /** A line the program leaves open is printed once it has returned to its caller. */
-function flushLater(s: VbaSession): void {
+export function flushLater(s: VbaSession): void {
 	if (flushing.has(s)) return;
 	flushing.add(s);
 	void Promise.resolve().then(() => {
@@ -195,7 +206,7 @@ export class Collection implements Iterable<Variant> {
 	private readonly state = new CollectionState(session());
 
 	constructor() {
-		containers.set(this, this.state);
+		owners.set(this, this.state);
 	}
 
 	/** `c.Add item, [key], [before], [after]`. */
@@ -251,4 +262,5 @@ export const declared =
 		notSupported(`Declare ${name}`);
 
 /** Whether `e` is an error VBA code may trap (an `End` or a host abort is not). */
-export const isTrappable = (e: unknown): boolean => !(toVbaError(e) instanceof VbaAbort);
+export const isTrappable = (e: unknown): boolean =>
+	!isUnhandled(e) && !(toVbaError(e) instanceof VbaAbort);

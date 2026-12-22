@@ -112,6 +112,7 @@ export class ExpressionWriter {
 		if (v) return v.vbaName || vbaIdentifier(ts);
 		if (ts === 'undefined') return 'Empty';
 		const helper = this.ctx.helpers.get(ts);
+		if (helper === 'NullString') return 'vbNullString';
 		if (helper) return this.calls.helperTarget(ts, helper);
 		const from = this.ctx.imported.get(ts);
 		if (from) {
@@ -212,6 +213,11 @@ export class ExpressionWriter {
 	/** Whether an expression is an object reference (so `=` is `Is` and a store is `Set`). */
 	isObject(e: B.Node): boolean {
 		return this.types.isObject(e);
+	}
+
+	/** Whether a store into `e` calls a Property Let or a Property Set of a class of the program. */
+	setterOf(e: B.Node): 'let' | 'set' | undefined {
+		return this.types.setterOf(e);
 	}
 
 	/** The VBA type of an expression, when the declarations tell it; null when unknown. */

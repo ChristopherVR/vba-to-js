@@ -136,8 +136,28 @@ export class TypeInference {
 		}
 		const constant = this.x.sub.constantType(e);
 		if (constant) return constant;
+		if (object && !object.object && !object.array) {
+			const field = this.ctx.program.fieldType(object.name, prop);
+			if (field) return field;
+		}
 		const owner = e.object.type === 'ThisExpression' ? this.ctx.info.cls : this.classOf(e.object);
 		return owner?.members.get(lower(prop))?.type ?? null;
+	}
+
+	/** How the property a member access stores into is written, when its class is known. */
+	setterOf(e: B.Node): 'let' | 'set' | undefined {
+		if (e.type !== 'MemberExpression' || e.computed || e.property.type !== 'Identifier')
+			return undefined;
+		// `d.value` of a cell is the variable itself, not a member of the object that it holds.
+		if (e.property.name === 'value' && this.isCell(e.object)) return undefined;
+		const owner = e.object.type === 'ThisExpression' ? this.ctx.info.cls : this.classOf(e.object);
+		return owner?.members.get(lower(e.property.name))?.setter;
+	}
+
+	private isCell(e: B.Node): boolean {
+		return (
+			(e.type === 'Identifier' && this.proc.lookup(e.name)?.ref) || this.kindOf(e)?.ref === true
+		);
 	}
 
 	/** The type two branches share, if they share one. */

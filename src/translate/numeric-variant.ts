@@ -4,9 +4,11 @@ import type { Expression } from 'vba-interpreter/lang';
 import type { BoundProcedure, StaticType } from 'vba-interpreter/semantic';
 import { VARIANT_OPERATORS } from '../bridge/names';
 import { NUMERIC_TYPES } from '../bridge/types';
-import { call, str, type Expr } from '../ts/ast';
+import { call, lit, str, type Expr } from '../ts/ast';
+import { nullVariant } from './null-text';
 import type { ExpressionTranslator } from './expressions';
 import { currencyValue, extendedValue } from './precision';
+import { wideNumber } from './wide';
 
 const VARIANT_RESULTS = new Set([
 	'CVar',
@@ -40,18 +42,25 @@ function mode(x: ExpressionTranslator, ...operands: Expression[]): Expr {
 	return str(operands.every((e) => x.ctx.bound.typeOf(e).kind !== 'variant') ? 'typed' : 'variant');
 }
 
-/** Untyped constants take their numeric subtype from their initializer. */
-function subtypeOf(x: ExpressionTranslator, e: Expression): StaticType {
+/**
+ * The numeric subtype of an operand: an untyped constant takes it from its initializer, and a
+ * public variable of a class has its declared one, where the binder says Variant.
+ */
+export function subtypeOf(x: ExpressionTranslator, e: Expression): StaticType {
 	const binding =
 		e.kind === 'Name' || e.kind === 'MemberAccess' ? x.ctx.bound.binding(e) : undefined;
 	return binding?.kind === 'const' && !binding.symbol.type
 		? x.typeOf(binding.symbol.value)
-		: x.typeOf(e);
+		: e.kind === 'MemberAccess' && x.typeOf(e).kind === 'variant'
+			? x.ctx.objects.typeOf(e)
+			: x.typeOf(e);
 }
 
 /** Pass a value through a Variant argument, store or arithmetic expression. */
 export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 	if (e.kind === 'Paren') return variantExpr(x, e.expression);
+	const text = nullVariant(x, e);
+	if (text) return text;
 	const extended = extendedValue(x, e);
 	if (extended) {
 		const type = x.typeOf(e);
@@ -107,8 +116,8 @@ export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
  * A value about to become text. A JavaScript number does not know it was a Single, whose text has
  * 7 digits and not the 15 of a Double, so the subtype goes with it. Any other value keeps `expr`.
  */
-export function textOperand(x: ExpressionTranslator, e: Expression): Expr {
-	return involvesSingle(x, e) ? variantExpr(x, e) : x.expr(e);
+export function textOperand(x: ExpressionTranslator, e: Expression, expr?: Expr): Expr {
+	return involvesSingle(x, e) ? variantExpr(x, e) : (expr ?? x.expr(e));
 }
 
 /** Whether `e` is a Single, or a Variant that arithmetic on a Single produces. */
@@ -116,24 +125,55 @@ function involvesSingle(x: ExpressionTranslator, e: Expression): boolean {
 	const type = subtypeOf(x, e);
 	if (type.kind === 'scalar') return type.name === 'Single';
 	if (e.kind === 'Paren') return involvesSingle(x, e.expression);
-	if (e.kind === 'Unary') return involvesSingle(x, e.operand);
+	// A Variant operand may hold a Single itself.
+	const operand = (part: Expression): boolean =>
+		involvesSingle(x, part) || (x.ctx.facts.usesSingles && x.typeOf(part).kind === 'variant');
+	if (e.kind === 'Unary') return e.operator !== 'Not' && operand(e.operand);
 	if (e.kind === 'CallOrIndex') {
 		const inv = x.ctx.bound.invocation(e);
 		return (
 			inv?.kind === 'library' &&
 			VARIANT_RESULTS.has(inv.entry.name) &&
-			e.args.some((a) => !!a.value && involvesSingle(x, a.value))
+			e.args.some((a) => !!a.value && operand(a.value))
 		);
 	}
-	// A Variant operand may hold a Single itself.
 	return e.kind === 'Binary' && ARITHMETIC.has(e.operator) && x.ctx.facts.usesSingles;
 }
 
-/** Some scalars can require a payload wider than a native Double. */
-export function wideNumber(type: StaticType): boolean {
+/** Whether an operand of an arithmetic expression, at any depth, is a wide number. */
+export function involvesWide(x: ExpressionTranslator, e: Expression): boolean {
+	if (wideNumber(subtypeOf(x, e))) return true;
+	if (e.kind === 'Paren') return involvesWide(x, e.expression);
+	if (e.kind === 'Unary') return involvesWide(x, e.operand);
 	return (
-		type.kind === 'scalar' && ['LongLong', 'LongPtr', 'Currency', 'Decimal'].includes(type.name)
+		e.kind === 'Binary' &&
+		ARITHMETIC.has(e.operator) &&
+		(involvesWide(x, e.left) || involvesWide(x, e.right))
 	);
+}
+
+/** Whether a value of the type can lose digits as a JavaScript number. */
+export function losesDigits(t: StaticType): boolean {
+	return t.kind === 'variant' || (t.kind === 'array' ? losesDigits(t.element) : wideNumber(t));
+}
+
+/** The type the helpers convert by; undefined for a Variant or an array, which know theirs. */
+export function exactType(t: StaticType): 'LongLong' | 'Currency' | 'Decimal' | undefined {
+	if (t.kind !== 'scalar' || !wideNumber(t)) return undefined;
+	return t.name === 'LongPtr' ? 'LongLong' : (t.name as 'LongLong' | 'Currency' | 'Decimal');
+}
+
+/** What reading a record's fields exactly needs: their types; undefined when none loses digits. */
+export function exactShape(t: StaticType): Expr | undefined {
+	if (t.kind === 'array') return exactShape(t.element);
+	if (t.kind !== 'udt') return undefined;
+	const entries = t.udt.fields.flatMap(({ name, type }) => {
+		const inner = exactShape(type);
+		if (inner) return [{ name, value: inner }];
+		const exact = exactType(type);
+		return losesDigits(type) ? [{ name, value: exact ? str(exact) : lit('null') }] : [];
+	});
+	return entries.length ? { kind: 'object', entries } : undefined;
 }
 
 /** JavaScript callers of an exported function expect an ordinary number. */
@@ -145,4 +185,15 @@ export function exportedVariant(proc: BoundProcedure): boolean {
 		!!type &&
 		(type.kind === 'variant' || wideNumber(type))
 	);
+}
+
+/** What a member of a host object receives: a JavaScript number, or its exact form. */
+export function nativeNumber(x: ExpressionTranslator, value: Expr, type: StaticType): Expr {
+	if (!x.ctx.options.exactNumbers)
+		return type.kind === 'variant' || wideNumber(type)
+			? call(x.helper('nativeVariant'), [value])
+			: value;
+	if (!losesDigits(type)) return value;
+	const declared = exactType(type);
+	return call(x.helper('hostNumber'), [value, ...(declared ? [str(declared)] : [])]);
 }

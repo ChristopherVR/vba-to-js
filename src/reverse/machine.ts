@@ -7,98 +7,18 @@
 // variables (`state`, `handler`, `handling`, `returns`, or `state2` and so on where a VBA name took
 // the plain one) and the trap around the switch go away.
 import type * as B from '@babel/types';
-import type { ModuleContext } from './context';
 import { isVbaKeyword } from '../bridge/vba-names';
 import { isErrCall } from './errors';
 import type { StatementWriter } from './statements';
 import { MachineBlocks } from './machine-blocks';
+import { assigns, isContinue, isMachine, MACHINE, machineSwitch } from './machine-shape';
 
-const MACHINE = 'machine';
 /** A VBA label name (a line number is digits). The states are written as labels. */
 const LABEL = /^[A-Za-z][A-Za-z0-9_]*$/;
 /** A machine variable: its role, and a number when the translator had to add one. */
 const VARIABLE = /^(state|handler|handling|returns)\d*$/;
 
 type Role = 'state' | 'handler' | 'handling' | 'returns';
-
-/** Whether a statement list holds the translator's state machine. */
-export function hasMachine(body: readonly B.Statement[]): boolean {
-	return body.some((s) => isMachine(s));
-}
-
-/** A For Each cursor lives across handler jumps and is closed on every exit.
- * Only unwrap this exact cleanup around the generated machine. */
-export function unwrapMachineCleanup(body: B.Statement[], ctx: ModuleContext): B.Statement[] {
-	const flow = new Set<string>();
-	return body.map((s) => {
-		if (s.type === 'VariableDeclaration') {
-			for (const d of s.declarations) {
-				if (
-					d.id.type === 'Identifier' &&
-					d.init?.type === 'CallExpression' &&
-					d.init.callee.type === 'Identifier' &&
-					ctx.helpers.get(d.init.callee.name) === 'machineState'
-				)
-					flow.add(d.id.name);
-			}
-		}
-		if (
-			s.type !== 'TryStatement' ||
-			s.handler ||
-			s.finalizer?.body.length !== 1 ||
-			s.block.body.length !== 1
-		)
-			return s;
-		const loop = s.block.body[0];
-		const end = s.finalizer.body[0];
-		if (
-			!loop ||
-			!isMachine(loop) ||
-			end?.type !== 'ExpressionStatement' ||
-			end.expression.type !== 'CallExpression' ||
-			end.expression.arguments.length
-		)
-			return s;
-		const method = end.expression.callee;
-		return method.type === 'MemberExpression' &&
-			!method.computed &&
-			method.object.type === 'Identifier' &&
-			flow.has(method.object.name) &&
-			method.property.type === 'Identifier' &&
-			method.property.name === 'closeAll'
-			? loop
-			: s;
-	});
-}
-
-function isMachine(s: B.Statement): s is B.LabeledStatement & { body: B.ForStatement } {
-	return (
-		s.type === 'LabeledStatement' &&
-		s.label.name === MACHINE &&
-		s.body.type === 'ForStatement' &&
-		!s.body.init &&
-		!s.body.test &&
-		!s.body.update
-	);
-}
-
-function machineSwitch(s: B.LabeledStatement) {
-	const loop = s.body as B.ForStatement;
-	const inner = loop.body.type === 'BlockStatement' ? loop.body.body : [loop.body];
-	const tryBlock = inner[0]?.type === 'TryStatement' ? inner[0].block.body : inner;
-	return tryBlock.find((x): x is B.SwitchStatement => x.type === 'SwitchStatement');
-}
-
-const assigns = (s: B.Statement | undefined, name: string): B.Expression | null =>
-	s?.type === 'ExpressionStatement' &&
-	s.expression.type === 'AssignmentExpression' &&
-	s.expression.left.type === 'Identifier' &&
-	s.expression.left.name === name
-		? s.expression.right
-		: null;
-
-const isContinue = (s: B.Statement | undefined): boolean =>
-	s?.type === 'ContinueStatement' && s.label?.name === MACHINE;
 
 export class MachineWriter {
 	/** The states that are points after a GoSub, not labels of the procedure. */
@@ -165,7 +85,7 @@ export class MachineWriter {
 			const c = d?.init?.type === 'CallExpression' && d.init.callee;
 			if (this.explicit && d?.id.type === 'Identifier') {
 				if (d.id.name === this.names.state) return this.skip(s);
-				if (!d.init && this.subjects.has(d.id.name)) return this.skip(s);
+				if (this.isUnset(d.init) && this.subjects.has(d.id.name)) return this.skip(s);
 				if (
 					c &&
 					c.type === 'MemberExpression' &&
@@ -291,6 +211,13 @@ export class MachineWriter {
 			'This state is not a VBA label (a name of letters, digits and _, or a line number): name the state like a VBA label',
 		);
 		return null;
+	}
+
+	/** How a With subject is declared: `Nothing`, or no value (a record). */
+	private isUnset(init: B.Expression | null | undefined): boolean {
+		return (
+			!init || (init.type === 'Identifier' && this.st.ctx.helpers.get(init.name) === 'Nothing')
+		);
 	}
 
 	private skip(s: B.Statement): number {

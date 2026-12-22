@@ -17,6 +17,8 @@ import {
 	type DoublePlan,
 	type StaticType,
 } from 'vba-interpreter/semantic';
+import type { ComparisonTyping } from 'vba-interpreter/runtime';
+import { COMPARISON_TYPINGS } from '../../abi/comparison';
 import { bin, lit, not, rtCall, unary } from '../../ir/build';
 import type { BinaryOp, JsExpr } from '../../ir/nodes';
 import type { Lowering } from '../lowering';
@@ -146,7 +148,7 @@ export class OperatorLowerer {
 		if (e.operator === '-') {
 			if (vt === 2 || vt === 3)
 				return raw(rtCall(CHECK[vt] as string, unary('-', a.expr)), vt, a.type);
-			if (vt === 5) return raw(bin('-', lit(0), a.expr), 5, a.type);
+			if (vt === 5) return raw(unary('-', a.expr), 5, a.type);
 			const strict = !isVariant(a.type);
 			return value(rtCall('neg', this.L.coerce.toValue(a), lit(strict)), this.L.typeOf(e));
 		}
@@ -163,25 +165,24 @@ export class OperatorLowerer {
 		op: '=' | '<>' | '<' | '>' | '<=' | '>=',
 		a: Lowered,
 		b: Lowered,
-		typed: boolean,
+		typed: ComparisonTyping,
 	): Lowered {
 		return this.compare(COMPARE[op] as BinaryOp, a, b) ?? this.genericRelation(op, a, b, typed);
 	}
 
-	/** Is `e` a typed operand of a comparison (the semantic layer's rule, shared with the interpreter). */
-	typedOperand(e: Expression): boolean {
-		return this.L.ctx.bound.isTypedOperand(e);
-	}
-
-	/** `typed`: compare as declared types rather than as Variants. */
-	private genericRelation(op: BinaryOperator, a: Lowered, b: Lowered, typed: boolean): Lowered {
+	/** What the declared types say about comparing a number with text. */
+	private genericRelation(
+		op: BinaryOperator,
+		a: Lowered,
+		b: Lowered,
+		typed: ComparisonTyping,
+	): Lowered {
 		const text = this.L.ctx.module.options.compareText ? 1 : 0;
-		const typedBit = typed ? 2 : 0;
 		const v = rtCall(
 			GENERIC[op],
 			this.L.coerce.toValue(this.L.scalar(a)),
 			this.L.coerce.toValue(this.L.scalar(b)),
-			lit(text | typedBit),
+			lit(text | (COMPARISON_TYPINGS.indexOf(typed) << 1)),
 		);
 		return value(v, BOOLEAN);
 	}
@@ -288,16 +289,12 @@ export class OperatorLowerer {
 		const vb = this.L.coerce.toValue(b);
 		const result = this.L.typeOf(e);
 		if (STRICT.has(op)) {
-			const strict = !isVariant(a.type) && !isVariant(b.type);
+			// A comparison with a Variant is a Variant, though it is held as a Boolean.
+			const strict = !isVariant(this.L.typeOf(e.left)) && !isVariant(this.L.typeOf(e.right));
 			return value(rtCall(fn, va, vb, lit(strict)), result);
 		}
 		if (COMPARE[op]) {
-			return this.genericRelation(
-				op,
-				a,
-				b,
-				this.typedOperand(e.left) || this.typedOperand(e.right),
-			);
+			return this.genericRelation(op, a, b, this.L.ctx.bound.comparisonTyping(e.left, e.right));
 		}
 		if (op === 'Like') {
 			return value(rtCall('like', va, vb, lit(this.L.ctx.module.options.compareText)), result);

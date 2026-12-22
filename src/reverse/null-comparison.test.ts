@@ -32,8 +32,8 @@ End Function`;
 	expect(translated.diagnostics).toEqual([]);
 	const file = translated.modules[0];
 	if (!file) throw new Error('Expected a translation');
-	expect(file.code).toContain('isTrue(vbEq(subject, 1))');
-	expect(file.code).toContain('isTrue(vbGe(selected, 4))');
+	expect(file.code).toContain("isTrue(vbEq(subject, 1, 'literal'))");
+	expect(file.code).toContain("isTrue(vbGe(selected, 4, 'literal'))");
 	expect(file.code).not.toContain('isTrue(vbEq(left, right))');
 	expect(file.code).toContain('isTrue(Like(subject, pattern))');
 

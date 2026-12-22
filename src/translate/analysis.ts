@@ -6,11 +6,18 @@
 //   imported binding cannot be assigned);
 // - which event parameters a handler writes (`Cancel = True`): every handler of the event then
 //   takes a `Ref`, and RaiseEvent passes one.
-import type { Expression, MemberAccess, Statement } from 'vba-interpreter/lang';
+import type {
+	Argument,
+	AssignmentStatement,
+	Expression,
+	MemberAccess,
+	Statement,
+} from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import {
 	DoubleConstants,
 	forEachStatement,
+	type Binding,
 	type BoundModule,
 	type BoundProcedure,
 	type BoundProgram,
@@ -20,8 +27,15 @@ import {
 	type StaticType,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
+import { eventRefs } from './event-facts';
+import { MemberNames } from './member-names';
+import { AddressFacts } from './address-facts';
 import { implementedBy } from './members';
+import { countingProcedures, terminates } from './lifetime';
+import { isUserForms, listsForms } from './user-forms';
 import { LateCalls } from './late-calls';
+import { ArrayRanks } from './array-ranks';
+import { NullText } from './null-facts';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
 
@@ -43,6 +57,9 @@ const isSingle = (t: StaticType): boolean => t.kind === 'scalar' && t.name === '
 export class ProgramFacts {
 	readonly doubles = new DoubleConstants();
 	readonly terminators: boolean;
+	private readonly listsForms: boolean;
+	/** The procedures that count object references. */
+	readonly counting: ReadonlySet<BoundProcedure>;
 	/** A binary string can cross procedure and module boundaries as a String. */
 	usesByteStrings = false;
 	/** A Variant is given an array of a declared element type, which a ReDim of it keeps. */
@@ -55,22 +72,40 @@ export class ProgramFacts {
 	readonly late: LateCalls;
 	/** References to Variant storage whose indexed elements are explicitly assigned. */
 	readonly indexedVariantRefs = new Set<ParamSymbol>();
-	readonly cells = new Set<VariableSymbol | ParamSymbol>();
+	readonly cells = new Set<VariableSymbol>();
 	/** Bare names that may refer to writable host properties or to implicit Basic locals. */
 	readonly basicLocals = new Set<VariableSymbol>();
 	readonly sharedWrites = new Set<VariableSymbol>();
 	/** The parameters of each event that are passed as a `Ref`, by index. */
-	readonly eventRefs = new Map<EventSymbol, Set<number>>();
+	readonly eventRefs: ReadonlyMap<EventSymbol, ReadonlySet<number>>;
+
+	/** The storage VarPtr and StrPtr ask the address of. */
+	readonly addresses: AddressFacts;
+	/** A With block over a field that is a record, which a store into the field must not replace. */
+	recordPlaces = false;
+	/** The String places that tell the null string from "". */
+	readonly nullText: NullText;
+	/** How many dimensions the arrays have. */
+	readonly ranks: ArrayRanks;
 
 	/** ByRef parameters passed on to a ByRef parameter of another call: [outer, inner]. */
 	private readonly forwards: [ParamSymbol, ParamSymbol][] = [];
 	private readonly interfaces = new Set<BoundModule>();
+	readonly names: MemberNames;
 
 	constructor(private readonly bound: BoundProgram) {
+		this.names = new MemberNames(bound);
 		this.late = new LateCalls(bound);
-		this.terminators = bound.modules.some((m) => m.perInstance && m.groups.has('class_terminate'));
+		this.listsForms = listsForms(bound);
+		// A form leaves `UserForms` with its last reference.
+		this.terminators = this.listsForms || bound.modules.some(terminates);
+		this.counting = this.terminators ? countingProcedures(bound) : new Set();
 		for (const module of bound.modules)
 			for (const iface of module.implements) this.interfaces.add(iface);
+		this.addresses = new AddressFacts(bound);
+		this.recordPlaces = this.addresses.uses;
+		for (const p of this.addresses.refParams) this.refParams.add(p);
+		for (const local of this.addresses.cells) this.cells.add(local);
 		for (const proc of bound.procedures()) {
 			for (const p of proc.params) if (writesItself(p)) this.refParams.add(p);
 			this.late.register(proc);
@@ -91,8 +126,10 @@ export class ProgramFacts {
 				}
 			}
 		}
-		this.events();
+		this.eventRefs = eventRefs(bound, this.refParams);
 		for (const proc of bound.procedures()) this.scan(proc, false);
+		this.ranks = new ArrayRanks(bound);
+		this.nullText = new NullText(bound, this.addresses.texts, this.basicLocals, this.late);
 	}
 
 	/** The caller passes its variable, not its value, to `p`. */
@@ -101,6 +138,11 @@ export class ProgramFacts {
 	}
 
 	/** A read-only, undeclared name still resolves directly on the host. */
+	/** Whether a name is the collection `UserForms` of a project with form modules. */
+	isUserForms(b: Binding | null | undefined): boolean {
+		return this.listsForms && isUserForms(b);
+	}
+
 	usesFallback(local: VariableSymbol | null): local is VariableSymbol {
 		return !!local && (local.usage.written || this.basicLocals.has(local));
 	}
@@ -124,77 +166,14 @@ export class ProgramFacts {
 		});
 	}
 
-	/** The binder keeps interface calls dynamic. The receiver still declares a signature. */
+	/** The binder keeps calls of interfaces and forms dynamic. The receiver still declares a signature. */
 	interfaceGroup(e: MemberAccess): PropertyGroup | undefined {
 		const receiver = e.object ?? this.bound.withBlock(e)?.statement.object;
 		const type = receiver && refinedType(this.bound, receiver);
 		if (type?.kind !== 'object' || !type.classModule) return undefined;
 		const iface = this.bound.module(type.classModule);
-		if (!iface || !this.interfaces.has(iface)) return undefined;
+		if (!iface || !(this.interfaces.has(iface) || iface.kind === 'form')) return undefined;
 		return iface.groups.get(e.member.name.toLowerCase());
-	}
-
-	/** The handlers of each event: `<variable>_<Event>` Subs of modules with a WithEvents variable. */
-	private handlers(): [EventSymbol, BoundProcedure][] {
-		const out: [EventSymbol, BoundProcedure][] = [];
-		for (const m of this.bound.modules) {
-			for (const [variable, handlers] of m.eventHandlers) {
-				const v = m.variables.find((x) => x.name.toLowerCase() === variable);
-				const source =
-					v?.type.kind === 'object' && v.type.classModule
-						? this.bound.module(v.type.classModule)
-						: undefined;
-				for (const [name, proc] of handlers) {
-					const event = (source as BoundModule | undefined)?.events.find(
-						(e) => e.name.toLowerCase() === name,
-					);
-					if (event) out.push([event, proc]);
-				}
-			}
-		}
-		return out;
-	}
-
-	/** An event parameter one handler writes is a `Ref` in every handler. */
-	private events(): void {
-		const handlers = this.handlers();
-		for (const [event, proc] of handlers) {
-			proc.params.forEach((p, i) => {
-				if (!this.refParams.has(p)) return;
-				let refs = this.eventRefs.get(event);
-				if (!refs) this.eventRefs.set(event, (refs = new Set()));
-				refs.add(i);
-			});
-		}
-		for (const [event, proc] of handlers) {
-			for (const i of this.eventRefs.get(event) ?? []) {
-				const p = proc.params[i];
-				if (p) this.refParams.add(p);
-			}
-		}
-	}
-
-	private members: Map<string, string> | undefined;
-
-	/**
-	 * The declared spelling of a member called late bound (VBA names are case-insensitive, object
-	 * members in JavaScript are not): the project's class members, else the name as written.
-	 */
-	memberName(name: string): string {
-		if (!this.members) {
-			this.members = new Map();
-			for (const m of this.bound.modules) {
-				if (!m.perInstance) continue;
-				for (const v of m.variables) this.members.set(v.name.toLowerCase(), v.name);
-				for (const e of m.events) this.members.set(e.name.toLowerCase(), e.name);
-				for (const g of m.groups.values()) {
-					const iface = implementedBy(m, g.name);
-					const own = iface ? g.name.slice(iface.name.length + 1) : g.name;
-					this.members.set(own.toLowerCase(), own);
-				}
-			}
-		}
-		return this.members.get(name.toLowerCase()) ?? name;
 	}
 
 	/** The event a RaiseEvent statement raises. */
@@ -210,13 +189,18 @@ export class ProgramFacts {
 			if (first && !this.usesSingles) this.usesSingles = isSingle(this.bound.typeOf(e));
 			if (first && e.kind === 'MemberAccess') {
 				const b = this.bound.binding(e);
-				if (b?.kind === 'member' && !this.interfaceGroup(e)) this.late.name(b.name);
+				if (b?.kind === 'member' && !this.interfaceGroup(e)) {
+					this.late.name(b.name);
+					if (!this.ofProjectClass(e)) this.late.read(b.name);
+				}
 			}
 			if (e.kind === 'CallOrIndex') this.site(e, first, proc.module);
 			forEachChild(e, visitExpr as never);
 		};
 		forEachStatement(proc.declaration.body, (s: Statement) => {
 			if (s.kind === 'Call') this.site(s, first, proc.module);
+			if (s.kind === 'With' && s.object.kind === 'MemberAccess')
+				this.recordPlaces ||= this.bound.typeOf(s.object).kind === 'udt';
 			if (s.kind === 'RaiseEvent' && !first) this.raise(proc, s);
 			if (s.kind === 'Assignment' && first) {
 				const value = this.bound.typeOf(s.value);
@@ -232,7 +216,11 @@ export class ProgramFacts {
 					(c) => c.asClause !== null && this.bound.typeOf(c.target).kind === 'variant',
 				);
 			if (s.kind === 'Assignment') {
-				if (first) this.late.assignment(s.target, s.assignment === 'Set' ? 'set' : 'let');
+				if (first) {
+					this.late.assignment(s.target, s.assignment === 'Set' ? 'set' : 'let');
+					this.lateStore(s.target);
+				}
+				this.storeSite(s, first, proc.module);
 				if (first) this.indexedVariantAssignment(s.target);
 				else this.assignment(proc, s.target);
 			}
@@ -249,7 +237,8 @@ export class ProgramFacts {
 			/^(ChrB|InputB|LeftB|MidB|RightB|StrConv)\$?$/i.test(inv.entry.name)
 		)
 			this.usesByteStrings = true;
-		if (inv?.kind === 'library' && inv.entry.name === 'CallByName') this.late.name();
+		if (first && inv?.kind === 'library' && inv.entry.name === 'CallByName')
+			this.byName(node.kind === 'Call' || node.kind === 'CallOrIndex' ? node.args : []);
 		if (inv?.kind === 'member' && (node.kind === 'Call' || node.kind === 'CallOrIndex')) {
 			const target = node.kind === 'Call' ? node.callee : node.target;
 			if (target.kind !== 'MemberAccess') return;
@@ -281,6 +270,40 @@ export class ProgramFacts {
 		}
 	}
 
+	/** The types of the members this may store into must be known when it runs. */
+	private lateStore(target: Expression): void {
+		if (target.kind !== 'MemberAccess' || this.bound.binding(target)?.kind !== 'member') return;
+		if (!this.ofProjectClass(target)) this.late.store(target.member.name);
+	}
+
+	/** Whether the object of `object.Member` is known to be of a class of the project. */
+	private ofProjectClass(e: Extract<Expression, { kind: 'MemberAccess' }>): boolean {
+		const receiver = e.object ?? this.bound.withBlock(e)?.statement.object;
+		const type = receiver && refinedType(this.bound, receiver);
+		return type?.kind === 'object' && !!type.classModule;
+	}
+
+	/** `CallByName o, "Name", kind`: a member of that name, or any when the name is computed. */
+	private byName(args: readonly Argument[]): void {
+		this.late.name();
+		const [, name, kind] = args.map((a) => a.value);
+		const how = kind && this.bound.binding(kind);
+		if (how?.kind === 'libraryConstant' && /^vb(Method|Get)$/i.test(how.entry.name)) return;
+		this.late.store(name?.kind === 'StringLiteral' ? name.value : undefined);
+	}
+
+	/** The same for the indices of `obj.Item(i) = value`, which the setter receives. */
+	private storeSite(s: AssignmentStatement, first: boolean, module: BoundModule): void {
+		const inv = this.bound.invocation(s.target);
+		if (inv?.kind !== 'call' || s.target.kind !== 'CallOrIndex') return;
+		const setter = inv.group.forAccess(s.assignment === 'Set' ? 'set' : 'let');
+		inv.site.params.forEach((arg, i) => {
+			const param = setter?.params[i];
+			if (arg?.passing === 'ref' && arg.expression && param)
+				this.byRef(arg.expression, param, first, module);
+		});
+	}
+
 	private byRef(
 		expression: Expression,
 		param: ParamSymbol,
@@ -309,6 +332,7 @@ export class ProgramFacts {
 	private passed(e: Expression, module: BoundModule): void {
 		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return;
 		const b = this.bound.binding(e);
+		if (b?.kind === 'dynamic') this.basicLocal(b.fallback);
 		if (b?.kind === 'variable' || b?.kind === 'implicit') {
 			if (b.symbol.scope === 'local' || b.symbol.scope === 'result') this.cells.add(b.symbol);
 			if (
@@ -316,8 +340,6 @@ export class ProgramFacts {
 				b.symbol.module.toLowerCase() !== module.name.toLowerCase()
 			)
 				this.sharedWrites.add(b.symbol);
-		} else if (b?.kind === 'param' && !this.refParams.has(b.symbol)) {
-			this.cells.add(b.symbol);
 		}
 	}
 
@@ -332,15 +354,19 @@ export class ProgramFacts {
 		this.refParams.add(b.symbol);
 	}
 
+	/** An undeclared name the module writes: a local unless the host object has it. */
+	private basicLocal(local: VariableSymbol | null): void {
+		if (!local) return;
+		this.basicLocals.add(local);
+		this.cells.add(local);
+	}
+
 	private assignment(proc: BoundProcedure, target: Expression): void {
 		const b =
 			target.kind === 'Name' || target.kind === 'MemberAccess'
 				? this.bound.binding(target)
 				: undefined;
-		if (proc.module.basic && b?.kind === 'dynamic' && b.fallback) {
-			this.basicLocals.add(b.fallback);
-			this.cells.add(b.fallback);
-		}
+		if (b?.kind === 'dynamic') this.basicLocal(b.fallback);
 		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
 			if (b.symbol.module.toLowerCase() !== proc.module.name.toLowerCase()) {
 				this.sharedWrites.add(b.symbol);

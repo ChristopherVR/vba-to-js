@@ -7,7 +7,9 @@ import type {
 	BoundProcedure,
 	PropertyGroup,
 	StaticType,
+	VariableSymbol,
 } from 'vba-interpreter/semantic';
+import { isScriptingClass } from '../bridge/library-classes';
 import type { GeneratedNames } from './generated';
 
 /** How one accessor of a group is written. */
@@ -56,7 +58,7 @@ export function accessorForm(
 ): AccessorForm {
 	const name = memberName(group, proc, valueName, generated);
 	if (proc.kind === 'Sub' || proc.kind === 'Function') return { style: 'method', name };
-	if (usesAccessors(group)) {
+	if (usesAccessors(group) && !generated.waiting.has(group)) {
 		// A Property Set beside a Property Let: the Let is the setter, the Set a method.
 		if (proc.kind === 'PropertySet' && group.let)
 			return { style: 'method', name: generated.accessor('set', name) };
@@ -86,4 +88,12 @@ export const isHostType = (t: StaticType): boolean =>
 	t.kind === 'object' &&
 	t.classModule === null &&
 	t.className !== null &&
-	t.className.toLowerCase() !== 'collection';
+	t.className.toLowerCase() !== 'collection' &&
+	!isScriptingClass(t.className);
+
+/**
+ * Whether `watchEvents` connects a WithEvents variable, instead of each statement that sets it:
+ * other modules can assign a Public one, and one that nothing sets is still declared so.
+ */
+export const isWatched = (v: VariableSymbol): boolean =>
+	v.withEvents && (v.isPublic || !v.usage.setWritten);

@@ -125,7 +125,6 @@ export const MsgBox =
 	lib<(prompt: V, buttons?: V, title?: V, helpFile?: V, context?: V) => V>('MsgBox');
 export const InputBox = lib<(prompt: V, title?: V, defaultText?: V, ...rest: V[]) => V>('InputBox');
 export const DoEvents = lib<() => Integer>('DoEvents');
-export const CallByName = lib<(object: V, name: V, callType: V, ...args: V[]) => V>('CallByName');
 export const Command = lib<() => V>('Command');
 export const Command$ = lib<() => string>('Command$');
 export const Beep = lib<() => void>('Beep');

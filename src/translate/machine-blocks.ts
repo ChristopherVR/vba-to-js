@@ -15,6 +15,7 @@ import {
 } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
+import { dropsObjects, endTest, heldCollection, holdsObject } from './lifetime';
 import { variantExpr } from './numeric-variant';
 
 interface Step {
@@ -131,7 +132,7 @@ export class MachineBlocks {
 		const branches = select ? s.cases : s.branches;
 		const otherwise = s.elseBody ? this.name(select ? 'caseElse' : 'else') : end;
 		const tests = branches.map((_, i) => this.name(select ? 'case' : i === 0 ? 'if' : 'elseIf'));
-		const subject = select ? this.x.value(s.subject) : undefined;
+		const subject = select ? this.body.control.select.subject(s).value : undefined;
 		let selected = subject;
 		if (subject) {
 			const slot: Expr = {
@@ -140,16 +141,25 @@ export class MachineBlocks {
 				index: lit(String(this.slots++)),
 			};
 			// An error in the selector skips the entire Select, unlike a Case test.
-			this.step(this.name('select'), [exprStmt(assign(slot, subject.expr))], end);
+			this.step(
+				this.name('select'),
+				[
+					exprStmt(
+						assign(slot, endTest(this.x, subject.expr, s.kind === 'SelectCase' ? s.subject : null)),
+					),
+				],
+				end,
+			);
+			this.body.ctx.waits?.like(slot, subject.expr);
 			selected = { ...subject, expr: slot };
 		}
 		const selection = this.body.control.select;
 		branches.forEach((branch, i) => {
 			const test =
 				branch.kind === 'IfBranch'
-					? this.x.cond(branch.condition)
+					? this.body.control.test(branch.condition)
 					: branch.tests
-							.map((t) => selection.test(selected!, t))
+							.map((t) => selection.test({ ...selected!, read: true }, t))
 							.reduce((l, r) => binary('||', l, r));
 			const next = tests[i + 1] ?? otherwise;
 			this.branch(tests[i]!, test, next);
@@ -160,7 +170,7 @@ export class MachineBlocks {
 			this.step(otherwise);
 			this.list(s.elseBody);
 		}
-		this.step(end);
+		this.step(end, this.body.endObjects());
 	}
 
 	private loop(s: Extract<Statement, { kind: 'DoLoop' | 'While' }>) {
@@ -169,8 +179,9 @@ export class MachineBlocks {
 		const post = cond?.position === 'post';
 		const top = this.name(s.kind === 'While' ? 'while' : pre ? 'do' + cond.mode : 'do');
 		const end = this.name(s.kind === 'While' ? 'endWhile' : 'endDo');
-		if (s.kind === 'While') this.branch(top, this.x.cond(s.condition), end);
-		else if (pre) this.branch(top, this.x.cond(cond.expression), end, cond.mode === 'Until');
+		if (s.kind === 'While') this.branch(top, this.body.control.test(s.condition), end);
+		else if (pre)
+			this.branch(top, this.body.control.test(cond.expression), end, cond.mode === 'Until');
 		else this.step(top);
 		if (s.kind === 'DoLoop') this.exits.push({ kind: 'Do', target: end });
 		this.list(s.body);
@@ -178,12 +189,12 @@ export class MachineBlocks {
 		if (post)
 			this.branch(
 				this.name('loop' + cond.mode),
-				this.x.cond(cond.expression),
+				this.body.control.test(cond.expression),
 				top,
 				cond.mode === 'While',
 			);
 		else this.step(this.name(s.kind === 'While' ? 'wend' : 'loop'), this.go(top));
-		this.step(end);
+		this.step(end, this.body.endObjects());
 	}
 
 	private counter(s: Extract<Statement, { kind: 'For' }>) {
@@ -194,13 +205,13 @@ export class MachineBlocks {
 		const value = (e: Expression) => variantExpr(this.x, e);
 		const begin = call(member(this.flow, 'begin'), [
 			slot,
-			this.x.calls.args.reference(s.counter),
+			this.x.calls.args.refs.reference(s.counter),
 			str(type.kind === 'scalar' ? type.name : 'Variant'),
 			value(s.start),
 			value(s.end),
 			...(s.step ? [value(s.step)] : []),
 		]);
-		this.branch(this.name('for'), begin, end);
+		this.branch(this.name('for'), endTest(this.x, begin, s.start, s.end, s.step), end);
 		this.step(first);
 		this.exits.push({ kind: 'For', target: end });
 		this.list(s.body);
@@ -211,7 +222,7 @@ export class MachineBlocks {
 			first,
 			true,
 		);
-		this.step(end);
+		this.step(end, this.body.endObjects());
 	}
 
 	private each(s: Extract<Statement, { kind: 'ForEach' }>) {
@@ -220,48 +231,55 @@ export class MachineBlocks {
 		const slot = lit(String(this.slots++));
 		const close = () => exprStmt(call(member(this.flow, 'closeEach'), [slot]));
 		this.cleanup ??= exprStmt(call(member(this.flow, 'closeAll')));
+		const { source, release } = heldCollection(this.x, s);
 		// A jump back to the header releases the previous cursor before the
 		// collection expression executes. A retry in the body retains it.
 		this.step(this.name('each'), [
 			close(),
-			exprStmt(call(member(this.flow, 'openEach'), [slot, this.x.expr(s.collection)])),
+			exprStmt(call(member(this.flow, 'openEach'), [slot, source])),
 		]);
 		this.branch(
 			fetch,
-			call(member(this.flow, 'fetch'), [slot, this.x.calls.args.reference(s.element)]),
+			call(member(this.flow, 'fetch'), [slot, this.x.calls.args.refs.reference(s.element)]),
 			end,
 		);
 		this.exits.push({ kind: 'For', target: end });
 		this.list(s.body);
 		this.exits.pop();
 		this.step(this.name(s.nextCounter ? 'nextEachNamed' : 'nextEach'), this.go(fetch));
-		this.step(end, [close()]);
+		this.step(end, [close(), ...release, ...this.body.endObjects()]);
 	}
 
 	private withBlock(s: Extract<Statement, { kind: 'With' }>) {
 		const name = this.body.proc.fresh('subject', true);
 		this.body.ctx.imports.reserveLocal(name);
+		const record = this.x.typeOf(s.object).kind === 'udt';
+		// A jump or a failed With enters the block without a subject: error 91.
+		const none = record ? undefined : this.x.helper('Nothing');
 		this.declarations.push({
 			kind: 'var',
 			keyword: 'let',
 			name,
 			type: this.body.ctx.imports.type('Variant'),
+			init: none,
 		});
-		const record = this.x.typeOf(s.object).kind === 'udt';
 		// Records keep a storage reference. Objects keep the selected instance
 		// even if the original variable changes before Resume or End With.
-		const subject = record ? this.x.calls.args.reference(s.object) : this.x.expr(s.object);
-		this.body.proc.withs.set(s, record ? member(id(name), 'value') : id(name));
+		const subject = record ? this.x.calls.args.refs.reference(s.object) : this.x.expr(s.object);
+		const alias = record ? member(id(name), 'value') : id(name);
+		this.body.ctx.waits?.like(alias, subject);
+		this.body.proc.withs.set(s, alias);
 		const begin = [exprStmt(assign(id(name), subject))];
-		const end = [exprStmt(assign(id(name), lit('undefined')))];
-		if (this.body.proc.objectSlots && !record) {
+		const end = [exprStmt(assign(id(name), none ?? lit('undefined')))];
+		if (this.body.proc.objectSlots && holdsObject(this.x.typeOf(s.object))) {
 			const slot = lit(String(s.span.start.offset));
 			const hold = this.x.helper('withSubject');
 			begin.push(exprStmt(call(hold, [slot, id(name)])));
+			if (dropsObjects(this.x, s.object)) begin.push(...this.body.endObjects());
 			end.push(exprStmt(call(hold, [slot])));
 		}
 		this.step(this.name(record ? 'withRecord' : 'with'), begin);
 		this.list(s.body);
-		this.step(this.name('endWith'), end);
+		this.step(this.name('endWith'), [...end, ...this.body.endObjects()]);
 	}
 }

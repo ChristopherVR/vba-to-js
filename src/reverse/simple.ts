@@ -88,21 +88,26 @@ export class SimpleWriter {
 				return `ReDim ${lhs}(${boundsText(this.x, args.slice(1))})${as}`;
 			}
 		}
-		if (this.isSetReference(value)) return `Set ${lhs} = ${this.x.text(value)}`;
+		if (this.isSetReference(value) && this.x.setterOf(target) !== 'let')
+			return `Set ${lhs} = ${this.x.text(value)}`;
 		const basic = basicStore(this.x, lhs, value);
 		if (basic) return basic;
 		if (this.ctx.handwritten) {
 			const t = this.x.kindOf(target);
 			return this.x.store(lhs, value, this.x.text(value), t && t.name !== 'Variant' ? t : null);
 		}
-		const set = this.x.isObject(target) || this.x.isObject(value);
+		const setter = this.x.setterOf(target);
+		const set = setter ? setter === 'set' : this.x.isObject(target) || this.x.isObject(value);
 		return `${set ? 'Set ' : ''}${lhs} = ${this.x.text(value)}`;
 	}
 
 	private isSetReference(value: B.Expression): boolean {
-		return (
-			value.type === 'CallExpression' && this.x.calls.helperName(value.callee) === 'setReference'
-		);
+		if (value.type !== 'CallExpression') return false;
+		const helper = this.x.calls.helperName(value.callee);
+		// What a record or a host object is given is marked as escaping.
+		const inner = value.arguments[0];
+		if (helper === 'escapeReference' && inner) return this.isSetReference(inner as B.Expression);
+		return helper === 'setReference';
 	}
 
 	private call(e: B.CallExpression): string[] | null {
@@ -152,7 +157,7 @@ export class SimpleWriter {
 					!value ||
 					!indices.length ||
 					access?.type !== 'StringLiteral' ||
-					!['let', 'set', 'basic'].includes(access.value)
+					!['let', 'set', 'basic', 'object'].includes(access.value)
 				)
 					return [
 						this.x.unsupported(
@@ -172,7 +177,11 @@ export class SimpleWriter {
 				if (access.value === 'basic' && !this.ctx.basic)
 					return [variantStore(this.x, place, value, lhs)];
 				const prefix =
-					access.value === 'set' ? 'Set ' : this.ctx.basic && access.value === 'let' ? 'Let ' : '';
+					access.value === 'set'
+						? 'Set '
+						: this.ctx.basic && /^(let|object)$/.test(access.value)
+							? 'Let '
+							: '';
 				return [`${prefix}${place} = ${this.x.text(value)}`];
 			}
 			case 'LSetRecord':
@@ -219,8 +228,19 @@ export class SimpleWriter {
 					args.at(-1) as B.Expression,
 				);
 				if (basic) return [basic];
+				const value = args.at(-1) as B.Expression;
+				// A variable's setter stores what an assignment in its own module would.
+				const variable =
+					from &&
+					this.ctx.program.modules
+						.get(from.module.toLowerCase())
+						?.variables.has((setter[2] as string).toLowerCase());
+				const set =
+					setter[1] === 'set' ||
+					this.isSetReference(value) ||
+					(variable && !this.ctx.basic && this.x.isObject(value));
 				return [
-					`${setter[1] === 'set' || this.isSetReference(args.at(-1) as B.Expression) ? 'Set ' : ''}${qualified}${index ? `(${index})` : ''} = ${this.x.text(args.at(-1) as B.Expression)}`,
+					`${set ? 'Set ' : ''}${qualified}${index ? `(${index})` : ''} = ${this.x.text(args.at(-1) as B.Expression)}`,
 				];
 			}
 		}

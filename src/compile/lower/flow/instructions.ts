@@ -1,7 +1,7 @@
 // The flat instruction list a procedure is lowered to when it needs unstructured control flow
 // (labels, GoTo, GoSub, On GoTo, On Error, Resume). Structured statements are flattened into
 // labels and branches first; `ControlFlowLowerer` then turns the list into a dispatch loop.
-import type { JsExpr, JsStmt } from '../../ir/nodes';
+import type { JsExpr, JsId, JsStmt } from '../../ir/nodes';
 
 /** A position in the instruction list that jumps can name (a VBA label or a synthetic one). */
 export type LabelName = string;
@@ -20,7 +20,8 @@ export type Instr =
 			readonly line: number;
 	  }
 	/**
-	 * A For loop's `Next`: `update`, then `if (test) goto top`. One instruction, so an error in the
+	 * A For loop's `Next`: `update`, then `if (test) goto top` (`Loop While` and `Loop Until` have no
+	 * update). One instruction, so an error in the
 	 * increment or the test (an overflow) under Resume Next resumes after the loop, as in VBA.
 	 */
 	| {
@@ -56,9 +57,18 @@ export type Instr =
 	/** Leaves the procedure (`Exit Sub`, `End Function`), returning `value`. */
 	| { readonly k: 'exit'; readonly value: JsExpr | null };
 
+/** The cursor of a For Each loop, whose code lies between two labels. */
+export interface HeldCursor {
+	readonly id: JsId;
+	readonly from: LabelName;
+	readonly to: LabelName;
+}
+
 /** Builds an instruction list and mints synthetic labels. */
 export class InstrBuilder {
 	readonly list: Instr[] = [];
+	/** For Each loops whose cursor holds a Variant: a jump out of one lets go of it. */
+	readonly cursors: HeldCursor[] = [];
 	private next = 0;
 
 	/** A fresh synthetic label name (VBA labels cannot contain `#`). */

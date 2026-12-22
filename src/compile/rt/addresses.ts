@@ -4,7 +4,9 @@
 // uses VarPtr such a reference carries a key for the variable behind it, which is what has the
 // address.
 import {
+	assignRecord,
 	not,
+	escape,
 	tempRef,
 	VbaRuntimeError,
 	vLLng,
@@ -16,6 +18,15 @@ import {
 } from 'vba-interpreter/runtime';
 
 /** An array element passed by reference. */
+/** Stores into an element; a record there is storage, so it takes the fields and stays itself. */
+export function setElement(array: VbaArray, at: readonly number[], value: Value): void {
+	if (array.elemVt === 36 && value.vt === 36) {
+		const old = array.get(at);
+		if (old.vt === 36 && old.v.type === value.v.type) return assignRecord(old.v, value.v);
+	}
+	array.set(at, value);
+}
+
 export class ElementRef implements Ref {
 	readonly at: readonly number[];
 	constructor(
@@ -28,7 +39,7 @@ export class ElementRef implements Ref {
 		return this.array.get(this.at);
 	}
 	set(value: Value): void {
-		this.array.set(this.at, value);
+		setElement(this.array, this.at, value);
 	}
 }
 
@@ -39,9 +50,18 @@ export class FieldRef implements Ref {
 		readonly field: string,
 	) {}
 	get(): Value {
+		const v = this.record.get(this.field);
+		if (v.vt !== 9 || v.v !== null) return v;
+		// A field declared As New gets its object when it is used.
+		const { type } = this.record;
+		const create = type.fields[type.fieldIndex(this.field)]?.create;
+		if (!create) return v;
+		this.set(create());
 		return this.record.get(this.field);
 	}
 	set(value: Value): void {
+		// A record does not count the objects its fields hold.
+		escape(value);
 		this.record.set(this.field, value);
 	}
 }

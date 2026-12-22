@@ -14,8 +14,9 @@ import {
 	type Value,
 } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
+import { syncObjects } from './lifetime';
 import { session } from './session';
-import { each } from './statements';
+import { each } from './loops';
 import type { Ref } from './types';
 import { fromStored, fromVariant, toValue, type Variant } from './values';
 
@@ -33,7 +34,9 @@ function store(loop: Counter, value: Value): boolean {
 	const current = variant ? value : letAs(loop.vt, value, s);
 	loop.place.value = variant ? fromVariant(current) : fromStored(current);
 	const order = cmp(current, loop.end, 0, true, s);
-	return order !== null && (loop.ascending ? order <= 0 : order >= 0);
+	// The counter keeps its value when the end is Null.
+	if (order === null) throw new VbaRuntimeError(94);
+	return loop.ascending ? order <= 0 : order >= 0;
 }
 
 /** Values saved across the switch iterations of a resumable procedure. */
@@ -59,6 +62,12 @@ class MachineState {
 	}
 
 	fetch(slot: number, target: Ref<Variant>): boolean {
+		const more = this.next(slot, target);
+		syncObjects();
+		return more;
+	}
+
+	private next(slot: number, target: Ref<Variant>): boolean {
 		const cursor = this.cursors.get(slot);
 		if (!cursor) return false;
 		if (cursor instanceof ForEachCursor) {

@@ -5,6 +5,7 @@
 import type { Statement } from 'vba-interpreter/lang';
 import { exprStmt, rtCall } from '../../ir/build';
 import type { JsStmt } from '../../ir/nodes';
+import { pauseAfter, pauseBefore } from '../debug';
 import { locate, LowerError } from '../errors';
 import type { Lowering } from '../lowering';
 import { AssignmentLowerer } from './assign';
@@ -40,6 +41,13 @@ const NO_LINE = new Set<Statement['kind']>([
 	'ConstDeclaration',
 	'AttributeStatement',
 ]);
+
+/** Statements that pause for a debugger at each evaluation of their condition instead. */
+const CONDITIONAL = new Set<Statement['kind']>(['If', 'DoLoop', 'While']);
+/** Jumps: they pause as statements, though nothing else marks them. */
+const JUMPS = new Set<Statement['kind']>(['GoTo', 'GoSub', 'Exit']);
+/** Statements that write one instruction to a flat sink instead of returning code. */
+const INSTRUCTIONS = new Set<Statement['kind']>(['Return', 'OnGoTo', 'OnError', 'Resume']);
 
 const nothing = (): JsStmt[] => [];
 
@@ -116,21 +124,27 @@ export class StatementLowerer implements StatementScope {
 	}
 
 	private lowerStatement(s: Statement): void {
+		const { ctx } = this.L;
 		if (NO_LINE.has(s.kind)) {
+			const pause = JUMPS.has(s.kind) ? pauseBefore(ctx, s) : [];
+			if (pause.length > 0) this.sink.code(pause);
 			(this.table[s.kind] as Handler<typeof s.kind>)(s as never);
 			return;
 		}
 		const line = lineStmt(this, s);
-		const pins = this.L.ctx.pins;
+		const pins = ctx.pins;
+		const pause = CONDITIONAL.has(s.kind) ? [] : pauseBefore(ctx, s, s.kind === 'Stop');
 		if (FLOW.has(s.kind)) {
 			if (line.length > 0) this.sink.code(line);
+			if (pause.length > 0) this.sink.lead(pause);
 			(this.table[s.kind] as Handler<typeof s.kind>)(s as never);
 			const end = endStatement(this, pins);
 			if (end.length > 0) this.sink.code(end);
 			return;
 		}
+		if (pause.length > 0 && INSTRUCTIONS.has(s.kind)) this.sink.code(pause.splice(0));
 		const code = (this.table[s.kind] as Handler<typeof s.kind>)(s as never) ?? [];
-		const end = endStatement(this, pins);
-		if (code.length > 0 || end.length > 0) this.sink.code([...line, ...code, ...end]);
+		const end = endStatement(this, pins, s.kind === 'Call' ? pauseAfter(ctx) : []);
+		if (code.length > 0 || end.length > 0) this.sink.code([...line, ...pause, ...code, ...end]);
 	}
 }

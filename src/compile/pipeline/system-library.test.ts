@@ -75,16 +75,20 @@ describe('addresses', () => {
 				`Dim a(3) As Long, s As String, t As String, c As New Collection
 Debug.Print VarPtr(a(1)) - VarPtr(a(0)) & (VarPtr(s) = VarPtr(s)) & (VarPtr(s) = VarPtr(t))
 Debug.Print StrPtr(vbNullString) & (StrPtr("") = 0) & (ObjPtr(c) = ObjPtr(c)) & ObjPtr(Nothing)
-Dim p As LongPtr: p = AddressOf Callback: Debug.Print p <> 0`,
+Debug.Print Id(AddressOf Callback) <> 0`,
 				{
-					more: 'Sub Callback()\nEnd Sub',
+					more: 'Sub Callback()\nEnd Sub\nFunction Id(ByVal p As LongPtr) As LongPtr\nId = p\nEnd Function',
 				},
 			),
 		).toEqual(['4TrueFalse', '0FalseTrue0', 'True']);
 	});
 
 	it('refuses AddressOf of something that is not a procedure', async () => {
-		expect((await lines('Dim p As LongPtr: p = AddressOf Nope'))[0]).toMatch(/^error compile/);
+		expect((await lines('Debug.Print CStr(AddressOf Nope)'))[0]).toMatch(/^error compile/);
+	});
+
+	it('refuses AddressOf outside an argument', async () => {
+		expect(await lines('Dim p As LongPtr: p = AddressOf Main')).toEqual(['error compile 0']);
 	});
 });
 

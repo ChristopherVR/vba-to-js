@@ -4,7 +4,7 @@
 // comes back through `fromValue`. Every library helper is built here, so the helpers never
 // reimplement a library function the runtime has.
 import * as runtime from 'vba-interpreter/runtime';
-import { EMPTY, type Value } from 'vba-interpreter/runtime';
+import { EMPTY, NULL_STR, type Value } from 'vba-interpreter/runtime';
 import { BASIC_FUNCTIONS, LIBRARY_FUNCTIONS, type LibraryFunction } from 'vba-interpreter/semantic';
 import { session } from './session';
 import { MemoryFileSystem } from '../browser/index';
@@ -12,15 +12,15 @@ import { wrapRuntimeObject } from './runtime-object';
 import type { Currency, LongLong, LongPtr } from './types';
 import {
 	codec,
+	fromResult,
 	fromStored,
-	fromValue,
 	fromVariant,
 	toValue,
 	unwrapOptionalValue,
 	type Variant,
 } from './values';
 
-type RuntimeFn = (...args: unknown[]) => unknown;
+export type RuntimeFn = (...args: unknown[]) => unknown;
 
 const isPromise = (x: unknown): x is Promise<unknown> =>
 	typeof (x as { then?: unknown } | null)?.then === 'function';
@@ -51,7 +51,7 @@ export function libraryEntry(name: string): LibraryFunction {
 }
 
 /** Arguments as runtime values: an omitted optional one is `undefined`, a required Empty EMPTY. */
-function argValues(entry: LibraryFunction, args: readonly unknown[]): (Value | undefined)[] {
+export function argValues(entry: LibraryFunction, args: readonly unknown[]): (Value | undefined)[] {
 	const required = (i: number): boolean =>
 		entry.leadingOptional ? i >= 1 && i <= entry.required : i < entry.required;
 	let count = args.length;
@@ -71,7 +71,7 @@ function invoke(
 	given: readonly unknown[],
 	mode: number,
 	typedConversion: boolean,
-	variant: boolean | 'storage',
+	variant: boolean | 'storage' | 'text',
 ): unknown {
 	const s = session();
 	// `InStr(s, "x")`: the optional Start comes first, so a call with only the required arguments
@@ -107,8 +107,9 @@ function invoke(
 	if (isPromise(result)) return waited(entry, result);
 	// Only the built-in, synchronous scripting objects use this adapter. A platform may
 	// override a ProgID with its own factory, whose existing representation stays intact.
-	if (entry.runtime === 'createObject' && values[0]?.vt === 8) {
-		const key = values[0].v.toLowerCase();
+	const named = entry.runtime === 'createObject' ? values[0] : values[1];
+	if ((entry.runtime === 'createObject' || entry.runtime === 'getObject') && named?.vt === 8) {
+		const key = named.v.toLowerCase();
 		const v = result as Value;
 		const memoryFiles =
 			key === 'scripting.filesystemobject' && s.platform.files instanceof MemoryFileSystem;
@@ -121,7 +122,8 @@ function invoke(
 			return wrapRuntimeObject(v.v, codec, key === 'vbscript.regexp' || memoryFiles);
 	}
 	if (result === undefined) return undefined;
-	return (variant === 'storage' ? fromStored : variant ? fromVariant : fromValue)(result as Value);
+	if (variant === 'text' && result === NULL_STR) return null;
+	return (variant === 'storage' ? fromStored : variant ? fromVariant : fromResult)(result as Value);
 }
 
 /**
@@ -132,7 +134,7 @@ export function lib<F>(
 	name: string,
 	mode = 0,
 	typedConversion = false,
-	variant: boolean | 'storage' = false,
+	variant: boolean | 'storage' | 'text' = false,
 ): F {
 	const entry = libraryEntry(name);
 	const exports = runtime as unknown as Readonly<Record<string, unknown>>;
@@ -144,16 +146,18 @@ export function lib<F>(
 	return helper as F;
 }
 
+type TextFunction = 'InStr' | 'InStrB' | 'InStrRev' | 'Replace' | 'Split' | 'StrComp' | 'Filter';
+
 /**
  * The string-comparing library functions (`InStr`, `Replace`, `StrComp`, `Filter`, ...) as an
  * `Option Compare Text` module calls them: an omitted Compare argument means text comparison.
  */
-export const Text: Readonly<Record<string, (...args: unknown[]) => any>> = Object.fromEntries(
+export const Text = Object.fromEntries(
 	LIBRARY_FUNCTIONS.filter((e) => e.convention === 'compare' && e.runtime !== null).map((e) => [
 		e.name,
 		lib<(...args: unknown[]) => unknown>(e.name, 1),
 	]),
-);
+) as Readonly<Record<TextFunction, (...args: unknown[]) => any>>;
 
 /** These procedures can return several numeric subtypes, depending on the arguments. */
 export const VariantMath = {

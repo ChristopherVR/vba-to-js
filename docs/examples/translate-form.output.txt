@@ -1,0 +1,30 @@
+'@vba:module:Dialog:form:-:-';
+import { asString, basicLocal, Concat, Load, VbForm } from './vba-helpers.js';
+
+export class Dialog extends VbForm {
+	constructor() {
+		super('Dialog');
+		Load(this);
+	}
+
+	Answer: string = '';
+	private UserForm_Initialize() {
+		const Caption = basicLocal(this, 'Caption');
+		Caption.value = 'Pick one';
+	}
+	private OK_Click() {
+		this.Answer = asString(Concat('OK on ', this.Caption));
+		this.Hide();
+	}
+}
+
+import { Debug, defaultForm, Unload } from './vba-helpers.js';
+import { Dialog } from './Dialog.js';
+
+export function Main() {
+	defaultForm(Dialog).Show();
+	Debug.Print(defaultForm(Dialog).Answer);
+	Unload(defaultForm(Dialog));
+}
+
+OK on Pick one

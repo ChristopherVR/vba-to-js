@@ -5,14 +5,31 @@
 import type { Statement } from 'vba-interpreter/lang';
 import { PRAGMA } from '../bridge/names';
 import type { SourceComment } from '../front/comments';
-import { call, str, type Stmt } from '../ts/ast';
+import { call, exprStmt, str, type Stmt } from '../ts/ast';
 import { AssignTranslator } from './assign';
+import { StorageStatements } from './storage';
 import { at, type ProcedureContext } from './context';
 import { ControlTranslator } from './control';
+import { LoopTranslator } from './loops';
 import type { ExpressionTranslator } from './expressions';
 import { MiscTranslator } from './misc';
 
 import { fileStatement } from './files';
+
+/** Statements that store nothing, or after which control does not go on to the next line. */
+const SAME_OBJECTS = new Set<Statement['kind']>([
+	'VariableDeclaration',
+	'ConstDeclaration',
+	'Label',
+	'GoTo',
+	'GoSub',
+	'Return',
+	'Exit',
+	'Resume',
+	'OnError',
+	'End',
+	'AttributeStatement',
+]);
 
 /** Both apostrophes and Rem introduce ordinary comments. Escape a leading
  * pragma so the reverse translator keeps it as comment text. */
@@ -27,7 +44,9 @@ export const commentStmt = (c: SourceComment): Stmt => ({
 
 export class BodyTranslator {
 	readonly control: ControlTranslator;
+	readonly loops: LoopTranslator;
 	readonly assign: AssignTranslator;
+	readonly storage: StorageStatements;
 	readonly misc: MiscTranslator;
 	/** Set by the error-handling translator: how a statement is wrapped (Resume Next). */
 	wrap: ((s: Statement, out: Stmt[]) => Stmt[]) | null = null;
@@ -37,7 +56,9 @@ export class BodyTranslator {
 		readonly proc: ProcedureContext,
 	) {
 		this.control = new ControlTranslator(this);
+		this.loops = new LoopTranslator(this);
 		this.assign = new AssignTranslator(this);
+		this.storage = new StorageStatements(this);
 		this.misc = new MiscTranslator(this);
 	}
 
@@ -113,25 +134,13 @@ export class BodyTranslator {
 	/** One statement (several TypeScript statements, or none). */
 	statement(s: Statement): Stmt[] {
 		const out = this.translate(s);
-		if (
-			this.proc.objectSlots &&
-			out.length &&
-			![
-				'VariableDeclaration',
-				'ConstDeclaration',
-				'Label',
-				'GoTo',
-				'GoSub',
-				'Return',
-				'Exit',
-				'Resume',
-				'OnError',
-				'End',
-				'AttributeStatement',
-			].includes(s.kind)
-		)
-			out.push({ kind: 'expr', expr: call(this.x.helper('syncObjects'), this.proc.objectSlots) });
+		if (out.length && !SAME_OBJECTS.has(s.kind)) out.push(...this.endObjects());
 		return this.wrap ? this.wrap(s, out) : out;
+	}
+
+	/** Ends a statement of a procedure that counts objects: what it dropped terminates. */
+	endObjects(): Stmt[] {
+		return this.proc.objectSlots ? [exprStmt(call(this.x.helper('syncObjects')))] : [];
 	}
 
 	private translate(s: Statement): Stmt[] {
@@ -145,25 +154,25 @@ export class BodyTranslator {
 			case 'SelectCase':
 				return this.control.selectCase(s);
 			case 'For':
-				return this.control.forLoop(s);
+				return this.loops.forLoop(s);
 			case 'ForEach':
-				return this.control.forEach(s);
+				return this.loops.forEach(s);
 			case 'DoLoop':
-				return this.control.doLoop(s);
+				return this.loops.doLoop(s);
 			case 'While':
-				return this.control.whileLoop(s);
+				return this.loops.whileLoop(s);
 			case 'With':
 				return this.control.withBlock(s);
 			case 'Exit':
 				return this.control.exit(s);
 			case 'ReDim':
-				return this.assign.redim(s);
+				return this.storage.redim(s);
 			case 'Erase':
-				return this.assign.erase(s);
+				return this.storage.erase(s);
 			case 'MidAssignment':
 			case 'LSet':
 			case 'RSet':
-				return this.assign.stringStatement(s);
+				return this.storage.stringStatement(s);
 			case 'RaiseEvent':
 				return this.misc.raiseEvent(s);
 			case 'Print':

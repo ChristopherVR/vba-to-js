@@ -41,6 +41,11 @@ export class ParamArray extends VbaArray {
 		return this;
 	}
 
+	/** The arguments that are no variables of the caller. */
+	plain(): Value[] {
+		return this.data.filter((_, i) => !this.links[i]);
+	}
+
 	private link(indices: readonly number[]): { ref: Ref; at: number } | null {
 		const at = this.offset(indices);
 		const ref = this.links[at];

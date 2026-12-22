@@ -6,8 +6,8 @@
 // - `machine`: other jumps, written as a labelled `for (;;) switch (state)` loop,
 //   one case per label or per resumable operation.
 // - `broken`: an absent jump target. Report it and raise error 445 when it runs.
-import type { Span, Statement } from 'vba-interpreter/lang';
-import { forEachStatement, type BoundProcedure } from 'vba-interpreter/semantic';
+import type { Expression, Span, Statement } from 'vba-interpreter/lang';
+import { forEachStatement, type BoundProcedure, type BoundProgram } from 'vba-interpreter/semantic';
 
 export type Shape =
 	| { readonly kind: 'plain' }
@@ -38,7 +38,36 @@ const JUMPS = new Set(['GoTo', 'GoSub', 'Return', 'OnGoTo', 'Resume']);
 
 const labelKey = (name: string): string => name.toLowerCase();
 
-export function shapeOf(proc: BoundProcedure): Shape {
+/**
+ * Whether evaluating a loop's bound can raise an error: anything but numbers, numeric variables and
+ * constants, and their sums and products.
+ */
+function boundFails(bound: BoundProgram, e: Expression | null): boolean {
+	switch (e?.kind) {
+		case undefined:
+		case 'NumberLiteral':
+			return false;
+		case 'Name': {
+			const type = bound.typeOf(e);
+			const b = bound.binding(e)?.kind;
+			return b === 'procedure' || type.kind !== 'scalar' || type.name === 'String';
+		}
+		case 'Paren':
+			return boundFails(bound, e.expression);
+		case 'Unary':
+			return boundFails(bound, e.operand);
+		case 'Binary':
+			return (
+				!['+', '-', '*'].includes(e.operator) ||
+				boundFails(bound, e.left) ||
+				boundFails(bound, e.right)
+			);
+		default:
+			return true;
+	}
+}
+
+export function shapeOf(proc: BoundProcedure, bound: BoundProgram): Shape {
 	const body = proc.declaration.body;
 	const jumps: Statement[] = [];
 	let numbered = false;
@@ -46,6 +75,8 @@ export function shapeOf(proc: BoundProcedure): Shape {
 	let nested = false;
 	let complex = false;
 	let nestedDirective = false;
+	// `On Error Resume Next` enters the body of a For whose bounds fail, with the error at its Next.
+	let brokenFor = false;
 	const top = new Set(body);
 	const labels = new Set<string>();
 	const onErrors: Extract<Statement, { kind: 'OnError' }>[] = [];
@@ -63,10 +94,18 @@ export function shapeOf(proc: BoundProcedure): Shape {
 		if (complex || s.kind === 'If' || s.kind === 'While' || s.kind === 'DoLoop') nested = true;
 		if (s.kind === 'Label' && s.label.isLineNumber) numbered = true;
 		if (s.kind === 'OnError' && s.action === 'resumeNext') next = true;
+		if (next && s.kind === 'For' && [s.start, s.end, s.step].some((e) => boundFails(bound, e)))
+			brokenFor = true;
 		if (JUMPS.has(s.kind)) jumps.push(s);
 		if (s.kind === 'OnError' && s.action === 'goto') onErrors.push(s);
 	});
-	if (jumps.length === 0 && onErrors.length === 0 && !(numbered && next) && !nestedDirective)
+	if (
+		jumps.length === 0 &&
+		onErrors.length === 0 &&
+		!(numbered && next) &&
+		!nestedDirective &&
+		!brokenFor
+	)
 		return { kind: 'plain' };
 	const topIndex = new Map<string, number>();
 	body.forEach((s, i) => {
@@ -165,6 +204,51 @@ function subroutineShape(
 	return { kind: 'subroutines', sections };
 }
 
+/** An expression that only reads names and literals. */
+function plainValue(e: Expression): boolean {
+	switch (e.kind) {
+		case 'Name':
+		case 'NumberLiteral':
+		case 'StringLiteral':
+		case 'BooleanLiteral':
+		case 'NothingLiteral':
+			return true;
+		case 'Paren':
+			return plainValue(e.expression);
+		case 'Unary':
+			return e.operator === 'Not' && plainValue(e.operand);
+		case 'Binary':
+			return (
+				(e.operator === '&' || e.operator === 'Is') && plainValue(e.left) && plainValue(e.right)
+			);
+		default:
+			return false;
+	}
+}
+
+/**
+ * Statements that clean up: they set variables, or properties (`Application.ScreenUpdating = True`),
+ * to plain values.
+ */
+function cannotFail(s: Statement): boolean {
+	switch (s.kind) {
+		case 'Label':
+		case 'Exit':
+			return true;
+		case 'Assignment':
+			return (s.target.kind === 'Name' || s.target.kind === 'MemberAccess') && plainValue(s.value);
+		case 'Print':
+			return s.items.every((i) => !i.value || plainValue(i.value));
+		case 'If':
+			return (
+				s.branches.every((b) => plainValue(b.condition) && b.body.every(cannotFail)) &&
+				(s.elseBody ?? []).every(cannotFail)
+			);
+		default:
+			return false;
+	}
+}
+
 /** The `On Error GoTo H ... Exit Sub / H: ... [Resume L]` shape, if the body has it. */
 function handlerShape(
 	body: readonly Statement[],
@@ -187,6 +271,8 @@ function handlerShape(
 		if (j.kind !== 'Resume' || j !== body.at(-1) || j.action !== 'label' || !j.label) return null;
 		const l = topIndex.get(labelKey(j.label.name));
 		if (l === undefined || l <= k || l >= h) return null;
+		// The handler still guards the code it resumes at: a failure there runs it again.
+		if (!body.slice(l, h).every(cannotFail)) return null;
 		resume = l;
 	}
 	// Other On Error statements inside the protected region change the handler: not this shape.

@@ -160,7 +160,7 @@ End Sub`,
 	);
 });
 
-it('preserves record ranges and checks the open channel without evaluating the range', async () => {
+it('preserves record ranges and evaluates them before it checks the channel', async () => {
 	const { code } = await compare(
 		`Option Explicit
 Private Function Mark() As Long
@@ -177,10 +177,10 @@ Sub Main()
     Unlock #1, To 2
     Close #1
     On Error Resume Next
-    Lock #1, 4 To 6
+    Lock #1, 4 To Mark()
     Debug.Print CStr(Err.Number)
 End Sub`,
-		['52'],
+		['called', 'called', 'called', '52'],
 	);
 	expect(code).toContain('Lock #1, 2 To Mark');
 	expect(code).toContain('Unlock #1, 5');

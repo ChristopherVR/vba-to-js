@@ -49,7 +49,7 @@ describe('helpers', () => {
 			(name) => typeof exported[name] !== 'function',
 		);
 		// A JavaScript variable has no address: the translator reports these two.
-		expect(missing).toEqual(['VarPtr', 'StrPtr']);
+		expect(missing).toEqual([]);
 	});
 
 	it('runs the file functions over the platform the helpers are configured with', () => {

@@ -16,8 +16,9 @@ import {
 import { vbaName, vbaNameProblem } from '../bridge/vba-names';
 import { isLibraryProcedure } from '../front/library';
 import { declaredLengthCall } from './declared-length';
-import { boundArguments, declaredFunction, packedRests, variantInvocation } from './function-shape';
+import { boundArguments, declaredFunction, variantInvocation } from './function-shape';
 import type { ExpressionWriter } from './expressions';
+import { packedArguments } from './packed-rest';
 import { refusedGlobal } from './substitutes/refusals';
 import { PREC, atom, binaryOut, dateOut, unaryOut, wrap, type Out } from './syntax';
 import { typeNamed, type VbaType } from './types';
@@ -35,21 +36,34 @@ const STRING_FUNCTIONS = new Set(
 );
 const CONVERSION_RESULT = new Map(Object.entries(CONVERSION_OF_TYPE).map(([t, f]) => [f, t]));
 const COMPARISONS = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
+/** Types whose variables Len measures as text. */
+const UNSIZED = new Set(['String', 'Variant', 'Object']);
 /** Helpers that stand for their first argument. */
 const TRANSPARENT = new Set([
 	'escapeReference',
+	'heldObject',
 	'predeclared',
+	'defaultForm',
 	'copy',
 	'copyArray',
+	'copyRecord',
+	'textRef',
+	'typedRef',
+	'vbReceiver',
+	'asObject',
+	'nullTextRef',
 	'asByteArray',
 	'lateRef',
 	'basicValue',
+	'basicRef',
 	'isTrue',
 	'each',
+	'loopBound',
 	'hookEvents',
 	'setReference',
 	'asNumericVariant',
 	'nativeVariant',
+	'hostNumber',
 	'variantResult',
 ]);
 
@@ -58,6 +72,20 @@ export class CallWriter {
 
 	private get ctx() {
 		return this.x.ctx;
+	}
+
+	/** The test of `Err.resumeTest(() => test)`, what a condition is under On Error Resume Next. */
+	resumedTest(e: B.Expression, helper = 'resumeTest'): B.Expression | null {
+		if (e.type !== 'CallExpression' || e.callee.type !== 'MemberExpression') return null;
+		const { object, property } = e.callee;
+		if (this.helperName(object) !== 'Err' || property.type !== 'Identifier') return null;
+		const [test] = e.arguments;
+		return property.name === helper &&
+			test?.type === 'ArrowFunctionExpression' &&
+			test.params.length === 0 &&
+			test.body.type !== 'BlockStatement'
+			? test.body
+			: null;
 	}
 
 	/** The helper a callee names (`vbAdd`), or null when it is not a helpers import. */
@@ -103,17 +131,8 @@ export class CallWriter {
 				? declaredFunction(this.ctx.info.source.program?.body ?? [], callee.name)
 				: null;
 		const required = fn ? requiredParameters(fn) : [];
-		const rest = fn?.params.at(-1);
-		if (fn && rest && packedRests(this.ctx.info.source.program?.body ?? []).has(rest)) {
-			// The rest parameter is one array: the arguments from its position are packed into it.
-			const from = fn.params.length - 1;
-			const items = list.slice(from) as (B.Expression | B.SpreadElement)[];
-			const packed = this.x.sub.spread.array({
-				type: 'ArrayExpression',
-				elements: items,
-			} as B.ArrayExpression);
-			return [this.args(list.slice(0, from)), packed.text].filter((t) => t !== '').join(', ');
-		}
+		const packed = callee && this.ctx.handwritten ? packedArguments(this.x, callee, list) : null;
+		if (packed !== null) return packed;
 		const helper = callee && this.helperName(callee);
 		const late = helper === 'vbCall' || helper === 'vbInvoke';
 		const argument = (arg: B.Expression) => {
@@ -198,14 +217,9 @@ export class CallWriter {
 				) {
 					return this.applied(prop, e.arguments.slice(0, 1));
 				}
-				if (library === 'Err' && prop === 'resumeTest') {
-					const test = e.arguments[0];
-					if (
-						test?.type === 'ArrowFunctionExpression' &&
-						test.params.length === 0 &&
-						test.body.type !== 'BlockStatement'
-					)
-						return this.x.write(test.body);
+				if (library === 'Err' && (prop === 'resumeTest' || prop === 'resumeSubject')) {
+					const test = this.resumedTest(e, prop);
+					if (test) return this.x.write(test);
 				}
 				if (library === 'Text' || library === 'VariantMath') return this.applied(prop, e.arguments);
 			}
@@ -243,7 +257,7 @@ export class CallWriter {
 				op !== '&' &&
 				args.length === 3 &&
 				mode?.type === 'StringLiteral' &&
-				(mode.value === 'variant' || mode.value === 'typed');
+				['variant', 'typed', 'strict'].includes(mode.value);
 			const operands = COMPARISONS.has(op) || numericMode ? args.slice(0, 2) : args;
 			return operands.slice(1).reduce((acc, _, i) => binaryOut(op, acc, arg(i + 1)), arg(0));
 		}
@@ -253,6 +267,7 @@ export class CallWriter {
 		if (isImplicitConversion(name) || TRANSPARENT.has(name)) {
 			return name === 'hookEvents' ? arg(2) : arg(0);
 		}
+		if (name === 'withSubject' && args.length === 2) return arg(1);
 		switch (name) {
 			case 'Erl':
 				return atom('Erl');
@@ -294,6 +309,22 @@ export class CallWriter {
 					? this.applied(shape.form, [shape.operand])
 					: this.x.unsupported(e, 'declaredLength needs a Len form, type code and operand');
 			}
+			case 'loadedForms':
+				return atom('UserForms');
+			case 'Len':
+			case 'LenB': {
+				// Of a number held in a variable, `declaredLength` is the size of its type.
+				let [value] = args;
+				if (
+					value?.type === 'CallExpression' &&
+					this.helperName(value.callee) === 'asNumericVariant'
+				)
+					value = value.arguments[0] as B.Expression;
+				const kind = args.length === 1 && value ? this.x.kindOf(value) : null;
+				const sized = !!kind && !kind.array && !kind.object && !UNSIZED.has(kind.name);
+				const text = sized && !this.ctx.handwritten ? arg(0).text : '';
+				return /^\w+$/.test(text) ? atom(`${name}((${text}))`) : this.applied(name, args);
+			}
 			case 'vbRequireObject':
 				return args.length === 1
 					? arg(0)
@@ -304,19 +335,46 @@ export class CallWriter {
 				return atom(this.lateMember(e));
 			case 'vbIndex':
 			case 'refIndex':
+			case 'nullText':
+			case 'nullVariant':
+				// An element has its indices, as in `refItem`.
+				return args.length === 1 ? arg(0) : this.indexed(args);
 			case 'refItem':
 			case 'refMidItem':
 				return this.indexed(args);
 			case 'refProp':
-				return atom(`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`);
+				// A field of the module itself may be private, which `Me.x` cannot reach.
+				if (args[0]?.type === 'ThisExpression' && args[1]?.type === 'StringLiteral')
+					return this.x.members.own(args[1].value);
+				return atom(
+					`${args[0] ? this.qualifier(args[0]) : 'Empty.'}${this.memberName(e, args[1])}`,
+				);
 			case 'refTo': {
 				const get = args[0];
 				if (get?.type === 'ArrowFunctionExpression' && get.body.type !== 'BlockStatement')
 					return this.x.write(get.body);
 				return this.x.unsupported(e, 'refTo needs a getter arrow function');
 			}
-			case 'ref':
-				return arg(0);
+			case 'ref': {
+				// The value of the module's own field (`Me.x`): `x` alone would pass the variable.
+				const [value] = args;
+				const field =
+					!this.ctx.handwritten &&
+					value?.type === 'MemberExpression' &&
+					value.object.type === 'ThisExpression' &&
+					value.property.type === 'Identifier' &&
+					this.ctx.info.cls?.members.get(lower(value.property.name))?.kind === 'field';
+				return field ? atom(`(${arg(0).text})`) : arg(0);
+			}
+			// Only the operand is VBA's: the rest says where its text is.
+			case 'StrPtr':
+				return this.applied('StrPtr', args.slice(0, 1));
+			case 'InputBoxText':
+				return this.applied('InputBox', args);
+			case 'AddressOf':
+				return args[0]?.type === 'Identifier'
+					? atom(`AddressOf ${this.x.name(args[0].name)}`)
+					: atom(`AddressOf ${arg(0).text}`);
 			case 'replaceLocal':
 				return args.length === 2 && args[0]?.type === 'Identifier'
 					? arg(1)
@@ -437,8 +495,7 @@ export class CallWriter {
 	/** A helper's explicit receiver may be the temporary introduced for a With block. */
 	lateMember(e: B.CallExpression): string {
 		const [receiver, method] = e.arguments;
-		const implicit = receiver?.type === 'Identifier' && receiver.name === this.x.proc.withs.at(-1);
-		const prefix = implicit
+		const prefix = this.isWithSubject(receiver)
 			? ''
 			: wrap(receiver ? this.x.write(receiver) : atom('Empty'), PREC.atom);
 		return `${prefix}.${this.memberName(e, method)}`;
@@ -452,10 +509,27 @@ export class CallWriter {
 			: this.applied(target, args, e.callee);
 	}
 
+	/** The temporary of the innermost With block: `x`, or the cell `x.value` of a record's. */
+	private isWithSubject(e: B.Node | undefined): boolean {
+		const subject = this.x.proc.withs.at(-1);
+		if (e?.type === 'CallExpression' && this.helperName(e.callee) === 'vbReceiver')
+			return this.isWithSubject(e.arguments[0]);
+		if (e?.type === 'Identifier') return e.name === subject;
+		return (
+			e?.type === 'MemberExpression' &&
+			!e.computed &&
+			e.object.type === 'Identifier' &&
+			e.property.type === 'Identifier' &&
+			e.property.name === 'value' &&
+			`${e.object.name}.value` === subject
+		);
+	}
+
 	/** What stands before a property's name: nothing for `this`, `.` for a With block's subject. */
 	qualifier(object: B.Expression | B.Super): string {
+		if (object.type === 'Identifier' && this.ctx.hosts.has(object.name)) return '';
 		if (object.type === 'ThisExpression') return '';
-		if (object.type === 'Identifier' && object.name === this.x.proc.withs.at(-1)) return '.';
+		if (this.isWithSubject(object)) return '.';
 		return `${wrap(this.x.write(object), PREC.atom)}.`;
 	}
 
@@ -509,7 +583,7 @@ export class CallWriter {
 			e.callee.type === 'Identifier'
 				? this.x.name(e.callee.name)
 				: this.x.text(e.callee as B.Expression);
-		return { text: `New ${name}`, prec: PREC.atom };
+		return { text: `New ${name}`, prec: PREC.new };
 	}
 
 	/** The VBA type a call returns, when known. */
@@ -531,6 +605,9 @@ export class CallWriter {
 			if (helper === 'finishCurrency' || helper === 'intrinsicCCur') return typeNamed('Currency');
 			if (helper === 'foldedDouble' || helper === 'finishDouble' || helper === 'intrinsicCDbl')
 				return typeNamed('Double');
+			if (helper === 'withSubject' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
+			if ((helper === 'escapeReference' || helper === 'heldObject') && e.arguments[0])
+				return this.x.kindOf(e.arguments[0]);
 			if (helper === 'replaceLocal' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
 			if (helper === 'asNumericVariant' || helper === 'variantCall' || helper === 'variantResult')
 				return typeNamed('Variant');
@@ -538,6 +615,14 @@ export class CallWriter {
 			const converted = CONVERSION_RESULT.get(helper === 'typedCDate' ? 'CDate' : helper);
 			if (converted) return typeNamed(converted);
 			if (helper.endsWith('$') || STRING_FUNCTIONS.has(helper)) return typeNamed('String');
+			if (helper === 'defaultForm' || helper === 'predeclared') {
+				const [cls] = e.arguments;
+				const name = cls?.type === 'MemberExpression' ? cls.property : cls;
+				return {
+					...typeNamed(name?.type === 'Identifier' ? name.name : 'Object'),
+					object: true,
+				};
+			}
 			if (helper === 'copy' && e.arguments[0]) return this.x.kindOf(e.arguments[0]);
 			return null;
 		}

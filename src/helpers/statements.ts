@@ -1,34 +1,29 @@
 // The VBA statements that change a string in place (`Mid(s, i, n) = x`, `LSet s = x`,
 // `RSet s = x`) as functions returning the new string, and the late-bound accesses translated
-// code cannot type: `v(i)` on a Variant (an array element or an object's default member),
-// `obj = v` through a default member, and `For Each` over anything enumerable.
+// code cannot type: `v(i)` on a Variant (an array element or an object's default member).
+// `stores.ts` has the late-bound assignments, `loops.ts` the loops.
 import {
 	VbaRuntimeError,
 	VT,
-	add,
 	alignString,
-	letAs,
-	vInt,
 	given,
-	letDefault,
 	midAssign,
 	midBAssign,
 	noMember,
 	notSupported,
 	placeArgs,
-	scalar,
-	toInt,
 } from 'vba-interpreter/runtime';
-import { DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, DISPATCH_PREFIX, NEW_ENUM } from '../bridge/names';
+import { DEFAULT_GET, DISPATCH_PREFIX } from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
 import { CLng } from './library-text';
 import { hostArgument, memberArguments } from './late-args';
 import { dispatchName, find, read } from './lookup';
 import { Collection } from './objects';
 import { NamedArgument, runtimeObject, splitArguments } from './runtime-object';
+import { hostReference } from './lifetime';
 import { session } from './session';
 import { elementRef, ref, refItem, type Ref } from './types';
-import { codec, fromValue, fromVariant, fromStored, toValue, type Variant } from './values';
+import { codec, fromValue, fromVariant, toValue, typedResult, type Variant } from './values';
 
 const midSetter =
 	(replace: typeof midAssign) =>
@@ -83,6 +78,7 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 	if (bridge) return bridge.invoke('get', '', indices);
 	const array = arrayStore(target);
 	if (array) {
+		if (!indices.length) return target; // `v()` is the whole array.
 		// JS's chained brackets can produce a partial row or walk into a nested array.
 		// One VBA argument list must address a single element of the current array.
 		return fromVariant(readElement(array, indexTuple(indices)));
@@ -108,19 +104,22 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 }
 
 /** A value that is neither an object nor an array (a number can carry its subtype in an object). */
-const isScalar = (v: Variant): boolean => {
+export const isScalar = (v: Variant): boolean => {
 	const { vt } = toValue(v);
 	return vt !== VT.Object && vt < 8192;
 };
 
-/** Stores an already evaluated Let value in a statically bound array. */
-export function vbStoreArray(value: unknown, target: unknown[], ...indices: number[]): void {
-	elementRef(target, indices).value = value;
+/** The receiver of a late-bound member: error 91 for Nothing, 424 for a value that is no object. */
+export function needsObject(target: Variant, name: string): asserts target is object {
+	if (target === null) throw new VbaRuntimeError(91);
+	if (typeof target === 'function') return noMember(name);
+	if (toValue(target).vt !== VT.Object) throw new VbaRuntimeError(424);
 }
 
-/** Early binding evaluates the right side before the receiver and property indices. */
-export function vbStoreProperty<T>(value: T, store: (value: T) => void): void {
-	store(value);
+/** The object of a late-bound call whose arguments run code: checked before they run. */
+export function vbReceiver<T extends Variant>(target: T): NonNullable<T> {
+	needsObject(target, '');
+	return target;
 }
 
 /** A statically bound VBA member still requires an assigned object receiver. */
@@ -130,7 +129,7 @@ export function vbRequireObject<T>(target: T): NonNullable<T> {
 }
 
 /** VBA uses a single tuple of Long subscripts to access one array element. */
-function indexTuple(indices: readonly Variant[]): number[] {
+export function indexTuple(indices: readonly Variant[]): number[] {
 	if (indices.length === 0) throw new VbaRuntimeError(9);
 	return indices.map((index) => CLng(index));
 }
@@ -153,8 +152,7 @@ export function refIndex(target: Variant, ...indices: Variant[]): Ref<Variant> {
 export function vbCall(target: Variant, name: string, ...args: Variant[]): Variant {
 	const bridge = runtimeObject(target);
 	if (bridge) return bridge.invoke('get', name, args.map(hostArgument));
-	if (target === null) throw new VbaRuntimeError(91);
-	if (typeof target !== 'object') return noMember(name);
+	needsObject(target, name);
 	const hasNames = args.some((arg) => arg instanceof NamedArgument);
 	const getter = dispatchName(target, DISPATCH_PREFIX + 'get:' + name.toLowerCase());
 	if (target instanceof Collection) {
@@ -181,15 +179,25 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 		return notSupported('Named arguments on a native object');
 	const found = find(target, [getter ?? name]) ?? noMember(name);
 	const m = read(target, found);
-	if (typeof m === 'function') return invokeMember(target, found, m, args);
-	if (args.length === 0) return m as Variant;
+	if (typeof m === 'function')
+		return typedResult(target, found, invokeMember(target, found, m, args));
+	if (args.length === 0) return typedResult(target, found, m);
 	// Only an array or an object can take the arguments a field does not have.
 	if (!Array.isArray(m) && isScalar(m as Variant)) throw new VbaRuntimeError(450);
 	return vbIndex(m as Variant, ...args.map(hostArgument));
 }
 
-function invokeMember(target: object, name: string, method: Function, args: Variant[]): Variant {
-	return Reflect.apply(method, target, memberArguments(target, name, args)) as Variant;
+export function invokeMember(
+	target: object,
+	name: string,
+	method: Function,
+	args: Variant[],
+): Variant {
+	return Reflect.apply(
+		method,
+		target,
+		memberArguments(target, name, args).map((arg) => hostReference(target, arg)),
+	) as Variant;
 }
 
 /** A late-bound call as a statement uses the object's Sub/Function dispatch. */
@@ -199,78 +207,6 @@ export function vbInvoke(target: Variant, name: string, ...args: Variant[]): voi
 	else vbCall(target, name, ...args);
 }
 
-/** A default or named indexed property. Evaluate its arguments before the right side. */
-export function vbStoreIndex(
-	target: Variant,
-	name: string,
-	access: 'let' | 'set' | 'basic',
-	...args: Variant[]
-): void {
-	const value = args.pop();
-	if (access === 'basic') {
-		const store = name === '' && arrayStore(target);
-		if (store && (store.elemVt === VT.Object || store.elemVt === VT.Variant)) {
-			if (store.elemVt === VT.Object && toValue(value).vt !== VT.Object)
-				throw new VbaRuntimeError(424);
-			elementRef(target, indexTuple(args)).value = value;
-			return;
-		}
-		access = 'let';
-	}
-	const bridge = runtimeObject(target);
-	if (bridge) {
-		if (args.some((arg) => arg instanceof NamedArgument))
-			return notSupported('Named property indices on a native object');
-		return bridge.store(access, name, args.map(hostArgument), value);
-	}
-	if (target === null) throw new VbaRuntimeError(91);
-	if (
-		target instanceof Collection &&
-		(!name || name.toLowerCase() === 'item') &&
-		access === 'let'
-	) {
-		// Item is read-only. Let can still assign through the retrieved object's default member.
-		if (args.length !== 1) throw new VbaRuntimeError(450);
-		return vbLetDefault(target.Item(args[0]), value);
-	}
-	if (typeof target === 'object') {
-		const setter = name
-			? dispatchName(target, DISPATCH_PREFIX + access + ':' + name.toLowerCase())
-			: dispatchName(target, access === 'let' ? DEFAULT_LET : DEFAULT_SET);
-		if (setter) {
-			const key = find(target, [setter], 'set') ?? noMember(name);
-			const method = read(target, key);
-			if (typeof method !== 'function') throw new VbaRuntimeError(450);
-			Reflect.apply(method, target, memberArguments(target, key, [...args, value], true));
-			return;
-		}
-		const getter = name
-			? dispatchName(target, DISPATCH_PREFIX + 'get:' + name.toLowerCase())
-			: dispatchName(target, DEFAULT_GET);
-		if (
-			name &&
-			access === 'set' &&
-			(getter || dispatchName(target, DISPATCH_PREFIX + 'let:' + name.toLowerCase()))
-		)
-			throw new VbaRuntimeError(450);
-		if (getter) {
-			// A read-only property may return an object with its own default Let.
-			if (access === 'let') {
-				const result = name ? vbCall(target, name, ...args) : vbIndex(target, ...args);
-				if (toValue(result).vt === VT.Object) return vbLetDefault(result, value);
-			}
-			throw new VbaRuntimeError(451);
-		}
-	}
-	const array = name === '' ? target : vbMember(target, name);
-	if (arrayStore(array)) {
-		elementRef(array, indexTuple(args.map(hostArgument))).value = value;
-		return;
-	}
-	if (!name && isScalar(target)) throw new VbaRuntimeError(13);
-	notSupported('Assignment through an indexed property');
-}
-
 /**
  * `obj.constructor` and the other names of JavaScript's own machinery (see `UNSAFE_MEMBERS`), read
  * as VBA reads a member of an object known only at run time: a property's value, or a method
@@ -278,104 +214,3 @@ export function vbStoreIndex(
  * JavaScript's own and never a function that compiles code (error 438 otherwise).
  */
 export const vbMember = (target: Variant, name: string): Variant => vbCall(target, name);
-
-/** Stores into a member named like JavaScript's own machinery (see {@link vbMember}). */
-export function vbSetMember(
-	target: Variant,
-	name: string,
-	value: Variant,
-	access: 'let' | 'set' = 'let',
-): void {
-	const bridge = runtimeObject(target);
-	if (bridge) return bridge.store(access, name, [], value);
-	if (target === null) throw new VbaRuntimeError(91);
-	if (typeof target !== 'object') return void noMember(name);
-	if (access === 'set' && dispatchName(target, DISPATCH_PREFIX + 'set:' + name.toLowerCase()))
-		return vbStoreIndex(target, name, access, value);
-	const setter = dispatchName(target, DISPATCH_PREFIX + 'alias:' + name.toLowerCase());
-	const key = find(target, [setter ?? name], 'set') ?? noMember(name);
-	if (!Reflect.set(target, key, value)) throw new VbaRuntimeError(access === 'set' ? 450 : 451);
-}
-
-/** `obj = value`: Let through the declared default setter or the host's conventional name. */
-export function vbLetDefault(target: Variant, value: Variant, member?: string): void {
-	if (target === null) throw new VbaRuntimeError(91);
-	const bridge = runtimeObject(target);
-	if (bridge) return bridge.store('let', member ?? '', [], value);
-	if (member === undefined) {
-		const result = letDefault(toValue(target), toValue(value));
-		if (result instanceof Promise) notSupported('Asynchronous default property');
-		return;
-	}
-	vbSetMember(target, member, value);
-}
-
-/**
- * `For Each x In obj`: arrays and iterables as they are, error 438 otherwise.
- * An unallocated managed array raises 92. With inline Resume Next, a simple
- * control variable retains its value and the body runs once on the broken loop.
- */
-export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable<Variant> {
-	const bridge = runtimeObject(target);
-	if (bridge) return bridge.each();
-	const store = arrayStore(target);
-	if (store?.rank === 0) {
-		const error = new VbaRuntimeError(92);
-		if (!resumeItem) throw error;
-		session().err.capture(error);
-		return resumeItem;
-	}
-	if (Array.isArray(target) || store) return target as Iterable<Variant>;
-	if (target !== null && typeof target === 'object') {
-		const name = dispatchName(target, NEW_ENUM);
-		if (name) {
-			const values = vbMember(target, name);
-			if (values !== null && typeof values === 'object' && Symbol.iterator in values)
-				return values as Iterable<Variant>;
-			return noMember('_NewEnum');
-		}
-	}
-	if (target !== null && typeof target === 'object' && Symbol.iterator in target) return target;
-	return noMember('_NewEnum');
-}
-
-/** Round the selector once, then validate the range for computed jumps. */
-export function onBranch(value: Variant): number {
-	const index = toInt(scalar(toValue(value)), session());
-	if (index < 0 || index > 255) throw new VbaRuntimeError(5);
-	return index;
-}
-
-/** `Return` after `GoSub`: the place to continue at; error 3 when no GoSub is pending. */
-export function popReturn(stack: Pick<string[], 'pop'>): string {
-	const to = stack.pop();
-	if (to === undefined) throw new VbaRuntimeError(3);
-	return to;
-}
-
-/** Next adds the frozen Step to the value currently in the loop variable. */
-export function nextCounter(
-	counter: Variant,
-	type:
-		| 'Byte'
-		| 'Integer'
-		| 'Long'
-		| 'Single'
-		| 'Date'
-		| 'Variant'
-		| 'Currency'
-		| 'LongLong'
-		| 'LongPtr'
-		| 'Decimal',
-	step?: Variant,
-): Variant {
-	const s = session();
-	const delta = arguments.length === 2 ? vInt(1) : toValue(step);
-	const value = toValue(counter);
-	if (type === 'Variant') return fromVariant(add(value, delta, false, s));
-	const vt = type === 'LongPtr' ? VT.LongLong : VT[type];
-	const exact =
-		type === 'Currency' || type === 'LongLong' || type === 'LongPtr' || type === 'Decimal';
-	const next = add(exact ? letAs(vt, value, s) : value, delta, true, s);
-	return fromStored(letAs(vt, next, s));
-}

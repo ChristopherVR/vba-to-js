@@ -13,14 +13,19 @@ import {
 	FRIEND_MARKER,
 	INTERFACE_MEMBERS,
 	NEW_ENUM,
+	OWNED_FIELDS,
 	PRAGMA,
+	RESULT_TYPES,
+	STORED_MEMBERS,
+	WATCHED_FIELDS,
 	vbaIdentifier,
 } from '../bridge/names';
+import { setterOf } from './class-info';
 import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';
 import { shortType } from './declaration-style';
 import { isFriendMetadata } from './friend-metadata';
-import { hookedFields, newFields, staticFields } from './module-scan';
+import { hookedFields, newFields, staticFields, type RecordFactory } from './module-scan';
 import { functionKind, type ProcedureSpec, type StaticLocal } from './procedure-spec';
 import { ProcedureWriter } from './procedures';
 import type { StatementWriter } from './statements';
@@ -36,7 +41,15 @@ function isDispatchMetadata(m: B.Node): boolean {
 		!!m.readonly &&
 		!m.computed &&
 		m.key.type === 'StringLiteral' &&
-		([DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, NEW_ENUM, INTERFACE_MEMBERS].includes(m.key.value) ||
+		([
+			DEFAULT_GET,
+			DEFAULT_LET,
+			DEFAULT_SET,
+			NEW_ENUM,
+			INTERFACE_MEMBERS,
+			STORED_MEMBERS,
+			RESULT_TYPES,
+		].includes(m.key.value) ||
 			(m.key.value.startsWith(DISPATCH_PREFIX) &&
 				/^(get|let|set|ref|params|types|alias):[^:]+$/.test(
 					m.key.value.slice(DISPATCH_PREFIX.length),
@@ -44,6 +57,12 @@ function isDispatchMetadata(m: B.Node): boolean {
 		m.value?.type === 'StringLiteral'
 	);
 }
+
+/** The fields that count references and connect events, for which VBA writes nothing. */
+const isInstanceSetup = (m: B.Node): boolean =>
+	m.type === 'ClassProperty' &&
+	m.key.type === 'StringLiteral' &&
+	(m.key.value === OWNED_FIELDS || m.key.value === WATCHED_FIELDS);
 
 const annotation = (n: {
 	typeAnnotation?: B.TSTypeAnnotation | B.TypeAnnotation | B.Noop | null;
@@ -70,6 +89,25 @@ function dimsOf(init: B.Node | null | undefined, t: VbaType, st: StatementWriter
 			return `(${boundsText(st.x, bounds)})`;
 	}
 	return t.array ? '()' : '';
+}
+
+/**
+ * The constructor every form has, which VBA writes nothing for: `super('Dialog'); Load(this);`, or
+ * `super('Dialog');` where whoever makes the form awaits its Load.
+ */
+function formConstructor(d: B.ClassDeclaration): B.ClassMethod | undefined {
+	const m = d.body.body.find(
+		(m): m is B.ClassMethod => m.type === 'ClassMethod' && m.kind === 'constructor',
+	);
+	const calls = m?.body.body.map((s) =>
+		s.type === 'ExpressionStatement' && s.expression.type === 'CallExpression'
+			? s.expression.callee
+			: null,
+	);
+	return calls?.[0]?.type === 'Super' &&
+		(calls.length === 1 || (calls.length === 2 && calls[1]?.type === 'Identifier'))
+		? m
+		: undefined;
 }
 
 export class ClassWriter {
@@ -101,7 +139,7 @@ export class ClassWriter {
 		s: B.Statement,
 		d: B.TSInterfaceDeclaration,
 		visibility: string,
-		factory: B.ObjectExpression | null,
+		factory: RecordFactory | null,
 	): void {
 		this.st.lead(s);
 		this.w.line(`${visibility} Type ${vbaIdentifier(d.id.name)}`);
@@ -113,11 +151,16 @@ export class ClassWriter {
 				}
 				const name = m.key.name;
 				const t = this.ctx.program.typeOf(annotation(m)) ?? VARIANT;
-				const init = factory?.properties.find(
+				const init = factory?.initial.properties.find(
 					(p): p is B.ObjectProperty =>
 						p.type === 'ObjectProperty' && p.key.type === 'Identifier' && p.key.name === name,
 				)?.value;
-				this.st.line(m, `${vbaIdentifier(name)}${dimsOf(init, t, this.st)}${asClause(t)}`);
+				const auto =
+					factory?.created.has(name) ||
+					(init?.type === 'CallExpression' &&
+						this.st.x.calls.helperName(init.callee) === 'newObjectArray');
+				const clause = auto && t.object ? ` As New ${t.name}` : asClause(t);
+				this.st.line(m, `${vbaIdentifier(name)}${dimsOf(init, t, this.st)}${clause}`);
 			}
 		});
 		this.st.close(d.loc?.end.line ?? 0);
@@ -137,7 +180,8 @@ export class ClassWriter {
 			for (const m of this.ctx.program.classes.get(lower(i))?.members.keys() ?? [])
 				interfaces.set(m, i);
 		}
-		if (d.superClass)
+		const constructor = this.ctx.isForm ? formConstructor(d) : undefined;
+		if (d.superClass && !this.ctx.isForm)
 			this.ctx.unsupported(
 				d.superClass,
 				'VBA classes have no inheritance: implement an interface (implements) and keep the base class in a field to delegate to',
@@ -175,6 +219,8 @@ export class ClassWriter {
 			if (
 				isFriendMetadata(m) ||
 				isDispatchMetadata(m) ||
+				isInstanceSetup(m) ||
+				m === constructor ||
 				statics.hidden.has(m) ||
 				created.hidden.has(m)
 			) {
@@ -247,11 +293,15 @@ export class ClassWriter {
 			autoArray || (v?.type === 'NewExpression' && !(this.ctx.handwritten && (t.dict || t.list)))
 				? 'New '
 				: '';
+		// `0 as Color`, for an Enum that has no such member.
+		const zero = v?.type === 'TSAsExpression' ? v.expression : v;
 		const defaults =
 			!v ||
+			!zero ||
 			isNew ||
+			(v.type === 'NullLiteral' && t.nullText === true) ||
 			['Nothing', 'ZeroDate'].includes(v.type === 'Identifier' ? v.name : '') ||
-			(v.type === 'NumericLiteral' && v.value === 0) ||
+			(zero.type === 'NumericLiteral' && zero.value === 0) ||
 			(v.type === 'StringLiteral' && v.value === '') ||
 			(v.type === 'BooleanLiteral' && !v.value) ||
 			v.type === 'CallExpression';
@@ -306,9 +356,7 @@ export class ClassWriter {
 		const prefixed = /^(get|let|set)_(.+)$/.exec(name);
 		if (m.kind === 'get') kind = 'Property Get';
 		else if (m.kind === 'set') {
-			const p = m.params[0];
-			const t = p && p.type === 'Identifier' ? this.ctx.program.typeOf(annotation(p)) : null;
-			kind = t?.object ? 'Property Set' : 'Property Let';
+			kind = setterOf(m, this.ctx.program) === 'set' ? 'Property Set' : 'Property Let';
 		} else if (prefixed) {
 			kind =
 				prefixed[1] === 'get'

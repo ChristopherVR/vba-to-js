@@ -18,7 +18,8 @@ import { assign, call, id, member, str, type ClassMember, type Expr, type Stmt }
 import { at, type ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
 import { pragma } from './jumps';
-import { autoInstance, autoNew, declareVariable, newInstance } from './locals';
+import { NULL_TEXT } from './null-text';
+import { slotType, autoInstance, autoNew, declareVariable, newInstance } from './locals';
 
 type ClassField = Extract<ClassMember, { kind: 'field' }>;
 
@@ -62,7 +63,10 @@ export class DeclarationTranslator {
 		const udt = this.ctx.module.udts.find((u) => u.declaration === d);
 		if (!udt) return [];
 		const isExported = exported && d.scope !== 'Private';
-		const fields = udt.fields.map((f) => ({ name: f.name, type: this.ctx.types.ts(f.type) }));
+		const fields = udt.fields.map((f) => ({
+			name: f.name,
+			type: slotType(this.x, f, this.ctx.types.ts(this.ctx.facts.ranks.typed(f))),
+		}));
 		const object: Expr = {
 			kind: 'object',
 			entries: udt.fields.map((f) => {
@@ -70,10 +74,25 @@ export class DeclarationTranslator {
 					f.bounds && f.bounds.length > 0 ? this.x.bounds(f.bounds).map((b) => [b]) : null;
 				return {
 					name: f.name,
-					value: this.ctx.types.initial(this.x, f.type, bounds, false) ?? this.x.helper('Empty'),
+					value: this.ctx.facts.nullText.has(f)
+						? NULL_TEXT
+						: (this.ctx.types.initial(
+								this.x,
+								f.type,
+								bounds,
+								f.type.kind === 'array' && f.isNew === true,
+							) ?? this.x.helper('Empty')),
 				};
 			}),
 		};
+		const autos = udt.fields.flatMap((f) => {
+			if (!f.isNew || f.type.kind !== 'object') return [];
+			const create = this.ctx.types.initial(this.x, f.type, null, true) as Expr;
+			return [{ name: f.name, value: { kind: 'arrow', params: [], body: create } as Expr }];
+		});
+		const value = autos.length
+			? call(this.x.helper('autoFields'), [object, { kind: 'object', entries: autos }])
+			: object;
 		return [
 			{
 				kind: 'interface',
@@ -87,7 +106,7 @@ export class DeclarationTranslator {
 				name: this.ctx.generated().factory(tsName(d.name.name)),
 				params: [],
 				returnType: tsName(d.name.name),
-				body: [{ kind: 'return', value: object }],
+				body: [{ kind: 'return', value }],
 				exported: isExported,
 			},
 		];
@@ -120,7 +139,7 @@ export class DeclarationTranslator {
 			}
 			stmts.push(decl);
 			if (this.ctx.facts.sharedWrites.has(sym) && !autoInstance(sym)) {
-				const type = this.ctx.types.ts(sym.type);
+				const type = slotType(this.x, sym, this.ctx.types.ts(this.ctx.facts.ranks.typed(sym)));
 				const value = name.toLowerCase() === 'value' ? 'newValue' : 'value';
 				stmts.push({
 					kind: 'function',

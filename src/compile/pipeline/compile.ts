@@ -15,10 +15,12 @@ import { JsEmitter } from '../emit/emitter';
 import { SandboxLoader } from '../load/sandbox';
 import { Compiler, type LoweredProgram } from '../lower/compiler';
 import type { LineEntry } from '../abi/line-table';
+import type { ProgramDebugger } from '../rt/debugger/index';
 import { DataStructs } from '../rt/data-structs';
 import type { HostedProgram, HostOptions } from '../rt/host-options';
 import { instantiate } from '../run/instantiate';
 import { procedureKey, type PreparedProgram } from '../run/prepared';
+import { debuggerOf } from './debug';
 
 /**
  * What `compileProgram` and `compileToSource` accept: every option of the executor contract
@@ -37,6 +39,12 @@ export interface CompileOptions extends VbaProgramOptions, HostOptions {
 	 * given.
 	 */
 	readonly yields?: boolean;
+	/**
+	 * Pauses, steps and inspects the program's runs (`compileProgram` only). The program is then
+	 * compiled as a debug build: every statement checks for a pause and every procedure is
+	 * asynchronous, so it runs slower. Without it the code is the same as ever.
+	 */
+	readonly debugger?: ProgramDebugger;
 }
 
 /** What `compileToSource` returns: the generated program and what the compiler found. */
@@ -70,11 +78,15 @@ function lazyForms(options: CompileOptions): ReadonlySet<string> {
 
 function bind(options: CompileOptions, lazy: ReadonlySet<string>): BoundProgram {
 	return bindProgram(options.modules, {
+		projectName: options.session?.projectName ?? 'VBAProject',
 		userForms: lazy.size > 0 || options.modules.some((m) => m.kind === 'form'),
 		formObjects: options.createUserForm !== undefined,
 		dataStructs: new DataStructs(options.dataStructs, options.maxDataStructs).names(),
 		...(options.constants ? { constants: options.constants } : {}),
-		globals: Object.keys(options.globals ?? {}),
+		globals: [
+			...Object.keys(options.globals ?? {}),
+			...(options.modules.some((m) => m.kind === 'form') ? ['UserForms'] : []),
+		],
 		globalObject: options.globalObject !== undefined,
 		documentObjects: Object.keys(options.documentObjects ?? {}),
 		declares: (lib, entry) =>
@@ -126,6 +138,7 @@ function lower(options: CompileOptions): {
 		hostEvents: options.takeHostEvents !== undefined,
 		formObjects: options.createUserForm !== undefined,
 		yields: options.yields ?? options.signal !== undefined,
+		debug: options.debugger !== undefined,
 	}).compile(bound);
 	for (const d of lowered.diagnostics) {
 		diagnostics.push({
@@ -162,7 +175,7 @@ export function compileToSource(options: CompileOptions): CompiledSource {
 export function prepare(
 	options: CompileOptions,
 	headerLines: readonly string[] = header(options),
-): { prepared: PreparedProgram; emit: () => string } {
+): { prepared: PreparedProgram; emit: () => string; bound: BoundProgram; lowered: LoweredProgram } {
 	const { bound, lowered, diagnostics } = lower(options);
 	const emit = (): string => new JsEmitter().emitProgram(lowered.program, headerLines);
 	const gate = new CompileGate(bound, diagnostics);
@@ -181,16 +194,20 @@ export function prepare(
 		moduleErrors,
 		blocking,
 	};
-	return { prepared, emit };
+	return { prepared, emit, bound, lowered };
 }
 
 /** Compiles VBA modules into a runnable program (the shared executor contract). */
 export function compileProgram(options: CompileOptions): HostedProgram {
-	const { prepared, emit } = prepare(options);
-	return instantiate(
-		prepared,
-		(facade) => new SandboxLoader().load(emit(), facade),
-		options,
-		options.modules[0]?.name ?? '',
-	);
+	const { prepared, emit, bound, lowered } = prepare(options);
+	let facade: Readonly<Record<string, unknown>> = Object.freeze({});
+	const load = (f: Readonly<Record<string, unknown>>): void => {
+		facade = f;
+		new SandboxLoader().load(emit(), f);
+	};
+	const debug =
+		options.debugger && lowered.debug
+			? debuggerOf(options.debugger, bound, lowered.debug, () => facade)
+			: null;
+	return instantiate(prepared, load, options, options.modules[0]?.name ?? '', debug);
 }

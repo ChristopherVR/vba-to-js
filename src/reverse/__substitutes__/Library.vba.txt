@@ -29,7 +29,7 @@ Public Sub main()
     Debug.Print Join(xs, ",") & " " & CStr(last) & " " & CStr(firstItem) & " " & CStr(TsSupport.ArrayLength(xs))
     Debug.Print CStr(TsSupport.ArrayIndexOf(xs, 2)) & " " & TsSupport.ToText(TsSupport.ArrayIndexOf(xs, 9) >= 0) & " " & Join(TsSupport.ArraySlice(xs, 1, 3), ",") & " " & Join(TsSupport.ArrayConcat(xs, Array(9, 9)), ",")
     Dim removed
-    removed = TsSupport.ArraySplice(xs, 1, 1, 7, 8)
+    removed = TsSupport.ArraySplice(xs, 1, 1, Array(7, 8))
     Debug.Print Join(xs, ",") & " " & Join(removed, ",") & " " & Join(TsSupport.ArrayReverse(xs), ",")
     Dim items As Variant
     items = TsSupport.NewArray(3)
@@ -182,8 +182,8 @@ Public Function ArrayUnshift(ByRef arr As Variant, ParamArray items() As Variant
 End Function
 
 ' Removes count items from position start of an array, puts items there (xs.splice(start,
-' count, ...items)), and gives back the removed items.
-Public Function ArraySplice(ByRef arr As Variant, ByVal startAt As Long, Optional ByVal count As Variant, ParamArray items() As Variant) As Variant
+' count, ...items)), and gives back the removed items. The items are one array.
+Public Function ArraySplice(ByRef arr As Variant, ByVal startAt As Long, Optional ByVal count As Variant, Optional ByVal items As Variant) As Variant
     Dim n As Long, s As Long, c As Long, i As Long, removed As Variant, out As Variant
     n = ArrayLength(arr)
     s = Position(startAt, n, 0)
@@ -198,9 +198,11 @@ Public Function ArraySplice(ByRef arr As Variant, ByVal startAt As Long, Optiona
     For i = s To s + c - 1
         ArrayPush removed, arr(LBound(arr) + i)
     Next
-    For i = LBound(items) To UBound(items)
-        ArrayPush out, items(i)
-    Next
+    If Not IsMissing(items) Then
+        For i = LBound(items) To UBound(items)
+            ArrayPush out, items(i)
+        Next
+    End If
     For i = s + c To n - 1
         ArrayPush out, arr(LBound(arr) + i)
     Next

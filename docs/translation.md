@@ -30,8 +30,10 @@ the dialogs (`MsgBox`, `InputBox`).
 Options: `hostImport` (default `./host.js`), `hostGlobals` (names read from the host object),
 `naming: 'camelCase'` (lower-cases procedures, variables and parameters; does not translate back
 to the same VBA), `overflowChecks` (check Byte, Integer and Long arithmetic, including
-intermediate values, for error 6), `sourceMap` (default true: a v3 map from the TypeScript to the VBA),
-`constants` (`#Const` values).
+intermediate values, for error 6), `exactNumbers` (`'bigint'` or `'string'`: every digit of large
+numbers for JavaScript, see [Exact numbers](#exact-numbers-for-javascript)), `async` (write
+asynchronous code, see [Asynchronous hosts](#asynchronous-hosts)), `sourceMap` (default true: a v3
+map from the TypeScript to the VBA), `constants` (`#Const` values).
 
 By default, error-handling code checks typed addition, subtraction, multiplication
 and negation. Set `overflowChecks` explicitly to enable or disable these checks throughout.
@@ -48,8 +50,11 @@ Set `basic: true` on each plain Basic module passed to `compileProgram` or
 such as `doc = ThisComponent` can store an object reference in an Object or Variant
 variable, function result, ByRef parameter, record field or array slot. An explicit
 `Let` still uses the default property. A scalar assigned to an Object raises error 424.
-In generated TypeScript, a writable undeclared name uses an existing host property
-when present and otherwise lives in a procedure-local cell.
+In generated TypeScript, an undeclared name that a procedure writes or passes to a
+writable parameter uses the host object's property when it has one, and is otherwise a
+variable of the procedure (`const total = basicLocal(host, 'total')`). So it is in every
+module without `Option Explicit`, VBA's included. A name that is only read is a property
+of the host object: `host.total`.
 
 Plain Basic packs `RGB(1, 2, 3)` as `&H010203`. The `Red`, `Green` and `Blue` functions
 read that order. Each input channel must be in the range 0 to 255 after conversion
@@ -157,6 +162,12 @@ conversions. Project classes retain their declared default getters and setters i
 metadata, so `Object` and Variant references can use the same members. A native host object
 uses `_Default`, `Value` or `Item`. A Let from a Variant holding an object also reads its
 default member once. A class Property Let taking a Variant receives the actual object.
+A store through an `Object` or a Variant follows the same rules: the class names in reserved
+static fields what each member is stored as (`'@vba:stored'`) and the numeric type each one gives
+(`'@vba:results'`), so `o.Count = "7"` stores a Long, and `o.Item = obj` reads the default member
+unless the member is a Property Let that takes a Variant or an object.
+A setter that is a `Property Set` of a Variant, or a `Property Let` of an object, says so in a
+`'@vba:setter:set'` or `'@vba:setter:let'` directive, and comes back as it was.
 An implicit Let into an existing object in a typed array or a public class field writes through
 the object's default property (using the same rule as an object variable). When the target's class defines a
 parameterless default property with a Let setter, the translator uses its declared name rather
@@ -221,6 +232,10 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   object default member still passes its value in a temporary.
   Calls passing an array element as a writable reference lock its array until the call
   returns or raises an error. Resizing a locked array raises error 10.
+  An expression given to a ByRef parameter is converted to its declared type first
+  (`Q(ref(asLong('abc')))` raises error 13), and an object is checked against the class of the
+  parameter (`asObject(o, Score)`). A Variant or a variable of another type that a late-bound call
+  passes ByRef keeps its own type when the procedure writes to it (`typedRef`).
   An explicitly parenthesized ByRef argument uses a temporary copy and keeps its parentheses
   when translated back to VBA.
   Statically matched named arguments use `boundArgs` to retain source order and evaluate
@@ -231,9 +246,11 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   allows it.
 - A class module is a class: fields, `Property Get/Let/Set` as `get`/`set` accessors (methods
   `get_X`, `let_X`, `set_X` when they take arguments), `Class_Initialize` as the constructor.
-  Projects with `Class_Terminate` track references across local aliases, arrays,
-  Collections and Dictionaries. The caller keeps a function result through the
-  statement that uses it. Exiting a `With` block by a jump retains its subject
+  Projects with a `Class_Terminate` count references wherever VBA does: locals, module and
+  `Static` variables, instance fields, arrays, Collections, Dictionaries, ByRef cells and results.
+  `Class_Terminate` then runs at the end of the statement that drops the last one, as in the
+  compiled program ([Object lifetimes](architecture.md#object-lifetimes)). The caller keeps a function result through the
+  statement that uses it, and a `For Each` keeps its collection and items (`withSubject`). Exiting a `With` block by a jump retains its subject
   until the block is entered again or the procedure exits.
   A class with `VB_PredeclaredId` has a lazy default instance per session.
   `Implements IShape` becomes `implements IShape`. A receiver typed as `IShape`
@@ -250,7 +267,10 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   `lateRef` keeps writable storage available for a project method while a host receives
   only values. Translating back restores argument names and explicit parentheses.
   Events are `VbEvent` fields (`Changed.raise(v)`).
-  `WithEvents` fields are hooked with `hookEvents`.
+  `WithEvents` fields are hooked with `hookEvents` where the class sets them. For a `Public` one,
+  which other modules can set, and one that nothing sets, the class calls
+  `watchEvents(this, 'Source')`: a store from anywhere then connects the handlers. Both come back
+  as `WithEvents`.
 - A class member with `VB_UserMemId = -4` provides the enumerator for `For Each`.
   For example, a class can return a Collection's `[_NewEnum]` for each new loop.
 - `Dim score As New Score` in a procedure or standard module becomes a reference cell from
@@ -260,6 +280,11 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   element. The reverse translator restores the declaration, including the bounds.
   A `Static` local is the same kind of cell, hoisted. A class field `Public Cell As New Score` is a
   private cell with a `get Cell()` and `set Cell(value)` over it, so callers see a plain property.
+  A record's `As New` fields are set up by `autoFields`.
+- A `Property Let` with a ParamArray takes the assigned value as the last item of the rest
+  parameter (`let_P(k, ...items)` starts with `let v = items.pop()`), as JavaScript allows no
+  parameter after one.
+- The project's name qualifies its modules and classes (`VBAProject.Module1.Total`).
 - Ordinary module variables another module writes get a setter (`let_Total(v)`), since ES module bindings
   are read-only for importers. A writable ByRef argument uses `refTo(() => Total, let_Total)`
   so aliases see each write immediately.
@@ -270,7 +295,12 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   selected`), `For` (a `for` with the bounds held in constants when they are not plain),
   `For Each` (`for ... of`, through `each()` for arrays or late-bound values), `Do`/`While` loops,
   `Exit For`/`Exit Do` (`break`), `Exit Sub`/`Exit Function` (`return`).
-- `With x` is a block with a local constant (`const range = host.Range('B1')`).
+- `With x` is a block with a local constant (`const range = host.Range('B1')`), which keeps the
+  object when a procedure that the block calls sets the variable to another one. Where a `With`
+  block or `VarPtr` refers to a record, assigning the record fills its fields in place.
+- `Len(v)` and the other functions of the library that give Null for a
+  Null Variant are native numbers in comparisons that are false for a Null, as in VBA. Anywhere
+  else they stay Variants (`asLong(Len(v))` raises error 94 for Null).
 - Host objects named in `hostGlobals` (`Application`, `Range`, `ActiveDocument`, ...) and names
   the project does not declare are read from `host`, imported from the module you supply.
 - `Set` checks the class of the object against the declared type of its target: a wrong class is
@@ -286,15 +316,18 @@ helpers so a JavaScript template or equality check cannot discard that byte.
 variable under inline `On Error Resume Next`, the translated loop enters
 its body once, keeps the previous value of that variable, and leaves
 `Err.Number` available. Allocated arrays, including empty ones, retain their
-normal enumeration behavior.
+normal enumeration behavior, and resizing one inside its loop raises error 10.
+A `For` bound that is a Variant goes through `loopBound`, which gives the number of a String or
+Empty and raises error 94 for Null.
 
 ## In-memory scripting objects
 
 Translated code uses the runtime's `Scripting.Dictionary` and `VBScript.RegExp` implementations
-through `CreateObject`. Dictionary keys, indexed `Let` and `Set`, `For Each`, and regular expression
+through `CreateObject`, also for early-bound declarations (`As New Scripting.Dictionary`). The
+library's constants are members of `Scripting` (`Scripting.ForReading`). Dictionary keys, indexed `Let` and `Set`, `For Each`, and regular expression
 matches and submatches follow the same object model as compiled code. Named arguments on these
 objects and on `Collection.Add` retain their names and evaluation order on the way back to VBA.
-The numeric Variant and object lifetime limitations below also apply to dictionary entries.
+The numeric Variant limitations below also apply to dictionary entries.
 
 ## Errors and jumps
 
@@ -302,8 +335,9 @@ The numeric Variant and object lifetime limitations below also apply to dictiona
   finishes with `Resume Next`, a local callback handles each fault and lets a loop continue
   with the next statement of the same iteration.
 - Inline `On Error Resume Next` wraps individual statements, including file operations.
-  A failed `If` or pre-test loop condition enters its body. A failed `Select Case` subject
-  continues after the selection.
+  A failed `If`, Case test or pre-test loop condition enters its body (`Err.resumeTest`), and a
+  failed test after `Loop` ends the loop. A failed `For` header enters the body once. A `With`
+  block whose object fails is entered without one (`Err.resumeSubject`), so its members raise error 91. A failed `Select Case` subject continues after the selection.
 - Other jumps use a labelled switch loop. An error frame records the failed statement and
   its successor for `Resume` and `Resume Next`. A failed call resumes in its caller.
   `Erl` records the handling procedure's most recent numbered line at the fault.
@@ -324,9 +358,49 @@ The numeric Variant and object lifetime limitations below also apply to dictiona
   A `With` block keeps its original object or a reference to the record's storage,
   so resuming in the body does not repeat the subject expression.
 
+## Form modules
+
+A form module (`kind: 'form'`, or a `.frm` file on the command line) is a class that extends
+`VbForm`. The form's name is its default instance, `defaultForm(Dialog)`, created on first use and
+again after `Unload`. The constructor declares the variables, then runs `UserForm_Initialize`;
+`Unload` runs `UserForm_QueryClose` (`Cancel` keeps the form), closes the form and runs
+`UserForm_Terminate`. A member the module does not declare (`Show`, `Caption`, a control), and an
+undeclared name in its code other than those in `hostGlobals`, belong to the object the host gives
+for the form:
+
+<<< @/examples/translate-form.ts
+
+<<< @/examples/translate-form.output.txt [output]
+
+`raise('Click')` runs `UserForm_Click` and `raise('OK_Click')` the handler of the control `OK`; it
+returns the arguments as the handler left them. Without such an object a form runs as code, and
+the members it would give raise error 438. `Name = "x"` on a control stores through its default
+member (`Value`). `Show` is an ordinary synchronous call that returns when the host's method
+does: a dialog that waits for a person needs `async: true`
+([asynchronous forms](#asynchronous-forms)) or the compiled back end. `UserForms` lists the loaded
+forms (`loadedForms({ Dialog })`): `Count`, `Item`, `Add` by name and `For Each`. The layout of the form (the designer header and the `.frx` file) is not translated; the module comes
+back as a form module with its code.
+
+## Addresses and the null string
+
+`VarPtr(x)` takes a reference to the storage, and `AddressOf P` the function; both give opaque
+numbers from the session (`LongPtr`), equal for the same variable, element, field or procedure. In a
+project that uses `VarPtr`, module variables are referenced by name and a record assigned as a whole
+keeps its address.
+
+`StrPtr(answer) = 0` tells a cancelled `InputBox` from an empty answer. A String variable whose
+`StrPtr` is taken, and those it gets its text from, are `NullableString` (`string | null`): null is
+`vbNullString`, an unassigned variable or a cancelled `InputBoxText(...)`, and every other read is
+`answer ?? ''`. This covers procedures and properties of the project, those of classes included,
+record fields and the public fields of a class. An array of Strings and a Variant hold the null
+string without a type of their own: `nullText(items, 1)` asks for it and `nullVariant(text)` keeps
+it in a Variant. A
+text that reaches such a variable from anywhere else that may have held the null string (see
+[Addresses](#what-does-not-translate-and-why)) is reported. All other strings stay plain.
+
 ## Working with files
 
-Translated procedures are synchronous. Grant them a fresh in-memory file system
+Synchronous translations need a file system in memory. Grant them a fresh one
 by calling `configureHelpers({ platform: browserPlatform({ files: new MemoryFileSystem() }) })`
 before the first call. Import all three names from the same helpers module.
 Each session owns a file table. Choose a separate file system for each independent job.
@@ -342,9 +416,8 @@ establish the bounds before Get. Get populates fixed arrays in place.
 A Variant keeps its type in the file, `CDec` values and arrays included. VBA itself cannot write
 an object to a file.
 
-Lock and Unlock check the file number. The in-memory runtime assumes exclusive
-ownership of open files. It leaves range expressions unevaluated and does not
-enforce exclusion between sessions. The reverse translator restores the range.
+Lock and Unlock check the file number and the range. A session owns the files it
+opens, so nothing else is locked out.
 
 `Input` and `Input$` count characters in the session code page. `InputB` and
 `InputB$` read raw bytes from the same file position. Assign their result to a
@@ -353,8 +426,99 @@ dynamic `Byte()` for indexing, including a final unpaired byte, or use
 to a dynamic byte array copies the String's bytes in UTF-16LE order.
 
 The in-memory platform also supports synchronous `Scripting.FileSystemObject` calls.
-Async file systems require the compiled backend. Keep untrusted source in the
+An asynchronous file system needs `async: true` (see [Asynchronous hosts](#asynchronous-hosts)).
+Keep untrusted source in the
 sandboxed executor. A memory file system alone cannot isolate JavaScript.
+
+## Asynchronous hosts
+
+Translated procedures are synchronous unless you set `async: true` (`--async` on the command
+line). Then the members of the host, its default members and enumerables, `MsgBox` and `InputBox`,
+and the file system may answer with Promises:
+
+<<< @/examples/translate-async.ts
+
+<<< @/examples/translate-async.output.txt [output]
+
+A procedure is `async` only if it can reach the host, a waiting library function, a member or a
+default member known only at run time, or another `async` procedure. `Twice` above stays an
+ordinary function. Each `await` stands where VBA evaluates the value, so the order of evaluation,
+`On Error` and `Err` work as in synchronous code; a rejected Promise is the error a throw would be.
+
+- `XAsync` is the awaited form of the helper `X` (`MsgBoxAsync`, `VbaFilesAsync`, `vbCallAsync`).
+  `readValue(x)` reads the default member of an object, `readValues(a, b)` those of several, and
+  `readItems(list)` those of the objects in an array (for `Join` and `Filter`).
+- A property whose procedure waits is written as methods (`get_Text()`, `let_Text(value)`), as an
+  accessor cannot be `async`. A class whose `Class_Initialize` waits has it as a method, and
+  `vbNew(Score)` creates the object and awaits it.
+- `vbAssign(object, 'Value', x)` stores into a member of the host. A host whose write must be
+  awaited defines the method `let_Value(x)` (`set_Value(x)` for `Set`); otherwise the property is
+  assigned.
+- `for await` loops over what the host enumerates, an `AsyncIterable` included.
+- Handlers of a VBA event are awaited one after the other. `Class_Terminate` is awaited too. A host
+  that raises events of its own uses `VbEventAsync`, as `VbEvent` does not wait for the handlers.
+- A waiting procedure that can call itself counts its calls (`enterCall`), so an endless recursion
+  still raises error 28.
+
+### Asynchronous forms
+
+With `async: true`, `createUserForm` and `unloadUserForm` may answer with Promises, and `Show` may
+return one that settles when the person closes the form:
+
+<<< @/examples/translate-async-form.ts
+
+<<< @/examples/translate-async-form.output.txt [output]
+
+A constructor cannot wait, so a form is made with `await vbNew(Dialog, LoadAsync)`, which gives it
+its object and runs `UserForm_Initialize`; `defaultFormAsync(Dialog)` does so for the default
+instance. If a handler waits, `raise` returns a Promise of the arguments: await it before reading
+`Cancel`. A call of the form's object (`Dialog.Show`) ends only after the handlers it started, also
+when the host does not await them, and an error in one stops the program at that call.
+`UserForm_QueryClose`, `UserForm_Deactivate` and `UserForm_Terminate` are awaited as well.
+
+### Limits
+
+All of this translates back to VBA that does the same.
+
+- `Err`, open files and the object records belong to the session, not to a call: await one macro
+  before you start another.
+- Whether a Variant can hold an object is worked out from the project's own code. A synchronous
+  procedure that JavaScript calls directly with an object whose default member returns a Promise
+  cannot read it.
+- JavaScript that writes `new Dialog()` itself gets a form that is not loaded: use
+  `vbNew(Dialog, LoadAsync)`.
+
+## Exact numbers for JavaScript
+
+A JavaScript number holds 15 to 17 significant digits; a `LongLong`, a `Currency` and a `Decimal`
+hold more. With `exactNumbers`, each module also exports `exact`, and each instance of a class has
+a property `exact`, with the public members that take or give such a number or a Variant:
+
+<<< @/examples/exact-numbers.ts
+
+<<< @/examples/exact-numbers.output.txt [output]
+
+- `'bigint'` gives a `LongLong` as a BigInt. A `Currency` or a `Decimal` has decimals, so it is
+  decimal text in both forms. `'string'` gives all three as text. Text always has a point as the
+  decimal symbol, whatever the regional settings.
+- The type decides, not the size: a `LongLong` function returns `5n`, never `5`. A Variant gives
+  the form of the number it holds, and an array becomes a JavaScript array of such values, from
+  its lower bound up. A record with such a field is copied, its fields and arrays in exact form;
+  its members are declared as Variant.
+- Where the VBA type is known, a member accepts a BigInt, a number or decimal text. Other text
+  raises error 13 and a number out of range error 6. In a Variant, a BigInt is a `LongLong` and
+  text stays a String. A ByRef parameter takes `{ value }` and writes the exact form back. An
+  array parameter takes a JavaScript array of such values and writes changed elements back in
+  exact form; `ReDim` of an array that JavaScript made raises error 13, as without the option.
+- Methods, arguments and properties of host objects receive the exact form too, late-bound ones and
+  the object behind a form included, so the host must accept it.
+- With `async: true`, a member of `exact` whose procedure waits returns a Promise, and a property
+  whose procedure waits is `exact.get_Total()` and `exact.let_Total(value)`, as on the class.
+
+The form belongs to the helpers module: projects that share one `vba-to-js/helpers` must use the
+same setting, while the standalone layout gives each its own. The ordinary exports are unchanged,
+since translated modules use them. A class that others
+implement as an interface has no `exact`. The reverse translator leaves these members out.
 
 ## What does not translate, and why
 
@@ -365,29 +529,55 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   and calls between translated procedures. Standard module functions return JavaScript
   numbers to native callers, and calls to known host methods pass numbers. Both can
   lose low digits, for example `9007199254740993^` becomes `9007199254740992`.
-  For exact interchange, pass text and convert inside VBA, or return `CStr(value)`.
-  For a public standard-module function declared `As LongLong`, JavaScript can instead call
-  `exactLongLongResult(() => Total())` to get an exact decimal string. Import the helper from
-  the same module as the translated code: `./vba-helpers.js` for standalone output or
-  `vba-to-js/helpers` for package imports. Ordinary calls still return numbers.
-  Direct reads of exported fields, arrays and late-bound members can expose tagged
-  values even when the TypeScript alias is `number`.
-- **Object lifetimes**. References stored on the host, in module variables and in
-  instance fields can outlive a translated call. Termination timing for escaped
-  references and reference cycles remains incomplete.
+  Direct reads of exported variables, fields and arrays, and late-bound members, can expose tagged
+  values although the TypeScript alias is `number`: translated modules read the same exports and
+  need the type. Without `exactNumbers`, an argument of `CallByName` is rounded when the class
+  method takes only ByVal Variants. Translate with `exactNumbers` for every digit
+  ([Exact numbers](#exact-numbers-for-javascript)). Without it, pass text and convert inside VBA,
+  return `CStr(value)`, or call a `LongLong` function through `exactLongLongResult(() => Total())`,
+  which gives decimal text.
+- **Object lifetimes**. Objects that refer to each other in a cycle are never terminated, because
+  VBA counts references and does not collect cycles: break the cycle with `Set x = Nothing`, as in
+  VBA. A reference given to JavaScript (a host member, a property of a host object, the result of a
+  function JavaScript called) is out of the count, so its object is not terminated either, as in
+  the compiled program. Neither is one stored in a record's field, or in an array that `ReDim` or
+  `Array` gave to a Variant. A project without a `Class_Terminate` counts nothing, so an object with
+  `WithEvents` variables goes on handling events after its last reference, until the variable is
+  set to another object or to Nothing. Generated code writes `tested(...)` around a condition that
+  can drop an object, which terminates before the body runs. What a failed statement dropped
+  terminates when the next one ends; the head of an `If`, `Select Case` or loop does not count.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
   and writable ByRef slots. Calls through a host require its own member contract, and a named
   argument to a host object is reported, since the order of its parameters is not known.
-- **Asynchronous hosts.** Translated procedures are synchronous. A host whose members return
-  promises needs the compiled back end, which awaits them, default members included.
 - **`LSet` between records that hold references** (see above).
-- **`VarPtr`, `StrPtr` and `AddressOf`**: a JavaScript variable has no address. `ObjPtr` and
-  `Not Not items` (an array without storage) translate. `StrPtr(answer) = 0`, the usual test for a
-  cancelled `InputBox`, needs the compiled back end.
-- **Form modules** and the other host options of a compiled program: use the compiled back end.
-- **Integer overflow** in native arithmetic without `overflowChecks`.
+- **Addresses.** Nothing can read or write through the numbers `VarPtr`, `StrPtr`, `ObjPtr` and
+  `AddressOf` give. `VarPtr` of a value that is no variable, element or field is reported. The null
+  string is kept apart from `""` in variables, parameters, array elements, fields and the results of
+  functions and properties that no late-bound call, interface or default member reaches. `StrPtr`
+  of anything else that can hold text (an item of a Collection or a Dictionary, `IIf(...)`) is
+  reported and gives 0 for any empty string; a String variable that gets its text from one is
+  reported too, and is never the null string because of it.
+- **A form's layout** and the other host options of a compiled program (`lazyUserForms`, document
+  events): use the compiled back end. Synchronous code raises error 445 for a form object that
+  `createUserForm` gives as a Promise: translate with `async: true`.
+- **Errors that reach JavaScript.** Fields are read without a check, so an untrapped use of a member
+  of Nothing can leave a translated procedure as JavaScript's `TypeError`. Error handlers in VBA see
+  error 91; JavaScript can ask `trappedError(e)` for the VBA error. An `End` statement leaves as a
+  `VbaAbort` whose reason is `'end'`.
+- **A negative zero** (`-d` when `d` is 0) prints as `0` where VBA prints `-0`: JavaScript's whole
+  numbers have one too, which must not show.
+- **Integer overflow** in native arithmetic without `overflowChecks`. A whole number beside an
+  object's value counts as a Long (`cell * 32767`).
+
+The output type-checks (TypeScript 7) with `strict`, `noUncheckedIndexedAccess`,
+`exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `isolatedModules`, `noImplicitOverride`,
+`noImplicitReturns` and `noFallthroughCasesInSwitch`; `src/translate/strict.test.ts` checks every
+test program so. `noUnusedLocals`, `erasableSyntaxOnly` and `noPropertyAccessFromIndexSignature` are
+not aimed at: VBA code declares names it does not use, and an `Enum` is a TypeScript `enum`. A record
+type is imported with `type`, an array parameter has as many dimensions as it is used with, an
+element that is read has a `!`, and a number that is no member of an `Enum` is written `5 as Color`.
 
 Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that
 declares an `Enum` (TypeScript `enum` needs a transform): use `--experimental-transform-types`, a
@@ -483,8 +673,8 @@ the procedure declarations for calls. The object is omitted when its name would 
 Reverse translation only removes accessors that still forward to their original bindings.
 
 The reverse reads every TypeScript file with `@babel/parser` and writes `.bas` (standard) or
-`.cls` (a file whose only declaration is a class, or that keeps a `VERSION ... CLASS` pragma)
-modules in the export format, with `Attribute VB_Name`.
+`.cls` (a file whose only declaration is a class, or that keeps a `VERSION ... CLASS` pragma) and
+`.frm` (a class that extends `VbForm`, without its designer header) modules in the export format, with `Attribute VB_Name`.
 
 It reads two dialects. A file with VBA metadata, a `// @vba` pragma, or helper imports is the
 translator's own: its types are the helpers' VBA types and it comes back as the VBA it came from.

@@ -28,13 +28,21 @@ const MODULE =
 
 describe('parseArgs', () => {
 	it('reads commands and options', () => {
-		expect(parseArgs(['translate', 'a.bas', '--out', 'o', '--camel-case'])).toMatchObject({
+		expect(
+			parseArgs(['translate', 'a.bas', '--out', 'o', '--camel-case', '--async']),
+		).toMatchObject({
 			command: 'translate',
 			inputs: ['a.bas'],
 			out: 'o',
 			camelCase: true,
+			async: true,
 		});
 		expect(parseArgs(['reverse', 'a.ts', '--helpers=./h'])).toMatchObject({ helpers: './h' });
+		expect(parseArgs(['translate', 'a.bas', '--exact-numbers', 'string'])).toMatchObject({
+			exactNumbers: 'string',
+		});
+		expect(() => parseArgs(['translate', 'a.bas', '--exact-numbers=float'])).toThrow(/bigint/);
+		expect(() => parseArgs(['compile', 'a.bas', '--exact-numbers=bigint'])).toThrow(/compile/);
 		expect(parseArgs([]).command).toBe('help');
 	});
 
@@ -43,6 +51,7 @@ describe('parseArgs', () => {
 		expect((await run('translate')).code).toBe(2);
 		expect((await run('reverse', 'a.ts', '--host', 'x')).code).toBe(2);
 		expect((await run('compile', 'a.bas', '--camel-case')).code).toBe(2);
+		expect((await run('reverse', 'a.ts', '--async')).code).toBe(2);
 	});
 });
 
@@ -74,6 +83,16 @@ describe('runCli', () => {
 		expect(vba.out).toContain("' Adds two numbers.");
 	});
 
+	it('writes async functions with --async', async () => {
+		const dir = tempDir();
+		const module = join(dir, 'Ask.bas');
+		writeFileSync(module, 'Public Sub Main()\nMsgBox "Hi"\nEnd Sub\n');
+		const ts = await run('translate', module, '--async', '--import-helpers');
+		expect(ts.code).toBe(0);
+		expect(ts.out).toContain('export async function Main(): Promise<void> {');
+		expect(ts.out).toContain("await MsgBoxAsync('Hi');");
+	});
+
 	it('translates a folder into --out and reports diagnostics with their position', async () => {
 		const src = tempDir();
 		const out = tempDir();
@@ -100,6 +119,22 @@ describe('runCli', () => {
 		const bad = await run('reverse', join(src, 'Odd.ts'));
 		expect(bad.code).toBe(1);
 		expect(bad.err).toMatch(/^Odd\.ts:2:\d+: error subset: eval has no VBA form/m);
+	});
+
+	it('translates an exported form and back to a .frm', async () => {
+		const src = tempDir();
+		const out = tempDir();
+		writeFileSync(
+			join(src, 'Dialog.frm'),
+			'VERSION 5.00\r\nBegin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} Dialog \r\n   Caption         =   "Ask"\r\nEnd\r\nAttribute VB_Name = "Dialog"\r\nPrivate Sub OK_Click()\r\n    Me.Hide\r\nEnd Sub\r\n',
+		);
+		expect((await run('translate', src, '--out', out)).code).toBe(0);
+		expect(readFileSync(join(out, 'Dialog.ts'), 'utf8')).toContain('class Dialog extends VbForm');
+		const back = await run('reverse', out, '--out', join(out, 'vba'));
+		expect(back.code).toBe(0);
+		const form = readFileSync(join(out, 'vba', 'Dialog.frm'), 'latin1');
+		expect(form).toContain('Private Sub OK_Click()');
+		expect(form).not.toContain('VERSION 1.0 CLASS');
 	});
 
 	it('compiles a folder into one standalone program.js', async () => {

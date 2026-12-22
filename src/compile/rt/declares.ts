@@ -16,6 +16,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { findDeclare } from '../abi/declare-key';
 import { isRef, type LateArg, type LateNamed } from './adapt';
+import { checkedResult } from './declare-result';
 import { isP } from './promise';
 
 interface Param {
@@ -74,7 +75,7 @@ export class Declares {
 		return then(this.place(d.params, args, named), (refs) =>
 			then(host(refs, this.session), (r): MaybePromise<Value> => {
 				if (returns === undefined) return EMPTY;
-				return this.convert(returns, r ?? EMPTY);
+				return this.convert(returns, checkedResult(r ?? EMPTY));
 			}),
 		);
 	};

@@ -1,20 +1,30 @@
 // Wraps a procedure that counts objects (`ProcContext.lifetime`) in its lifetime code, the
 // compiled form of what VBA does when an activation begins and ends:
-// - on entry it reads the run's termination queue and its position, and holds its ByVal object
-//   parameters and `Me` (a method's object is not terminated while the method runs);
-// - every exit releases its locals in reverse order of declaration, then its result, its ByVal
-//   parameters, the With subjects it still holds and `Me`; the caller's statement end collects
-//   what that leaves unreferenced;
+// - on entry it reads the run's termination queue and its position, and holds the objects it is
+//   given and `Me` (a method's object is not terminated while the method runs);
+// - every exit releases its locals in reverse order of declaration, then its result, its
+//   parameters, the With subjects and For Each cursors it still holds, the temporaries its caller
+//   made for it and `Me`; the caller's statement end collects what that leaves unreferenced;
 // - an error leaving it releases the same, then collects at its own depth, so its objects terminate
 //   before a caller's handler runs.
 // The pass runs before `LimitInstrumenter`, so the depth is still the procedure's own when the
 // releases queue objects.
-import type { BoundProcedure } from 'vba-interpreter/semantic';
-import { assign, exprStmt, prop, rtCall, throwStmt } from '../ir/build';
+import type { BoundProcedure, ParamSymbol } from 'vba-interpreter/semantic';
+import { exprStmt, method, prop, rtCall, throwStmt } from '../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
 import { holdsObjects } from './analysis';
 import { ME, type ProcContext } from './context';
-import { DEPTH, GUARD, PIN_MARK, QUEUE, QUEUE_MARK, RETURNED, RUN_GUARD, THROWN } from './internal';
+import {
+	DEPTH,
+	GUARD,
+	HELD_ARGS,
+	PIN_MARK,
+	QUEUE,
+	QUEUE_MARK,
+	RETURNED,
+	RUN_GUARD,
+	THROWN,
+} from './internal';
 import type { Lowering } from './lowering';
 
 const constant = (id: JsId, init: JsExpr): JsStmt => ({ k: 'let', kind: 'const', id, init });
@@ -33,7 +43,8 @@ export class LifetimeInstrumenter {
 		}
 		if (!this.ctx.lifetime) return out;
 		out.push(constant(QUEUE, prop(GUARD, 'q')), constant(QUEUE_MARK, prop(QUEUE, 'mark')));
-		for (const id of this.ownedParams()) out.push(exprStmt(rtCall('hd', id)));
+		const params = this.objectParams(true).map((p) => this.ctx.frame.get(p) as JsId);
+		if (params.length > 0) out.push(constant(HELD_ARGS, rtCall('hold', ...params)));
 		if (this.hasMe()) out.push(exprStmt(rtCall('hd', prop(ME, 'value'))));
 		return out;
 	}
@@ -44,7 +55,11 @@ export class LifetimeInstrumenter {
 		const release = this.releases();
 		const block = this.block(body, release);
 		const handler: JsStmt[] = [
-			exprStmt(assign(prop(RUN_GUARD, 'depth'), DEPTH)),
+			exprStmt(method(RUN_GUARD, 'fail', THROWN, DEPTH)),
+			// The statement that failed gives back what it borrowed.
+			...(this.ctx.pins > 0 && !this.ctx.flat
+				? [exprStmt(method(prop(GUARD, 'pins'), 'unpin', PIN_MARK))]
+				: []),
 			...release,
 			exprStmt(this.L.settle(rtCall('gcErr', THROWN, DEPTH, QUEUE_MARK))),
 			throwStmt(THROWN),
@@ -52,14 +67,15 @@ export class LifetimeInstrumenter {
 		return [{ k: 'try', block, param: THROWN, handler, finalizer: null }];
 	}
 
-	/** Declared ByVal parameters that hold objects: the procedure holds its own copy. */
-	private ownedParams(): JsId[] {
-		const proc = this.ctx.proc;
-		const sigs = this.ctx.program.sigs;
-		return proc.params
-			.filter((p) => !p.paramArray && !sigs.byRef(p) && p.passing === 'ByVal')
-			.filter((p) => holdsObjects(p.type))
-			.map((p) => this.ctx.frame.get(p) as JsId);
+	/** The parameters that can be given an object. */
+	private objectParams(rest = false): ParamSymbol[] {
+		return this.ctx.proc.params.filter((p) => (rest || !p.paramArray) && holdsObjects(p.type));
+	}
+
+	/** Releases a parameter: the procedure's own copy, or the temporary a reference is to. */
+	private releaseParam(p: ParamSymbol): JsExpr {
+		const id = this.ctx.frame.get(p) as JsId;
+		return this.ctx.program.sigs.byRef(p) ? rtCall('rlArg', HELD_ARGS, id) : rtCall('rl', id);
 	}
 
 	private hasMe(): boolean {
@@ -69,17 +85,19 @@ export class LifetimeInstrumenter {
 	/** What leaving releases, in VBA's order. */
 	private releases(): JsStmt[] {
 		const proc: BoundProcedure = this.ctx.proc;
-		const ids: JsExpr[] = [];
-		for (let i = proc.locals.length - 1; i >= 0; i--) {
-			const v = proc.locals[i];
-			if (v && holdsObjects(v.type)) ids.push(this.ctx.frame.get(v) as JsId);
-		}
-		if (proc.result && holdsObjects(proc.result.type)) {
-			ids.push(this.ctx.frame.get(proc.result) as JsId);
-		}
-		ids.push(...this.ownedParams().reverse(), ...this.ctx.heldWith);
-		if (this.hasMe()) ids.push(prop(ME, 'value'));
-		return ids.map((id) => exprStmt(rtCall('rl', id)));
+		const variables = [...(proc.result ? [proc.result] : []), ...proc.locals].filter((v) =>
+			holdsObjects(v.type),
+		);
+		const rl = (e: JsExpr): JsExpr => rtCall('rl', e);
+		const params = this.objectParams();
+		const held = this.objectParams(true).length > 0;
+		return [
+			...variables.reverse().map((v) => rl(this.ctx.frame.get(v) as JsId)),
+			...[...params].reverse().map((p) => this.releaseParam(p)),
+			...[...this.ctx.heldWith, ...this.ctx.heldEach].map(rl),
+			...(held ? [rl(HELD_ARGS)] : []),
+			...(this.hasMe() ? [rl(prop(ME, 'value'))] : []),
+		].map(exprStmt);
 	}
 
 	private block(body: readonly JsStmt[], release: readonly JsStmt[]): JsStmt[] {

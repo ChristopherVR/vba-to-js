@@ -110,6 +110,7 @@ export function isConstant(e: B.Node, x: ExpressionWriter): boolean {
 						'numericLiteral',
 						'asNumericVariant',
 						'nativeVariant',
+						'hostNumber',
 						'vbNeg',
 						'vbNot',
 						'finishDouble',
@@ -134,8 +135,11 @@ export function isDefault(
 	if (!init) return true;
 	if (init.type === 'Identifier')
 		return ['Nothing', 'ZeroDate', 'undefined', 'Empty'].includes(init.name);
+	if (init.type === 'NullLiteral') return t.name === 'String';
+	// `0 as Color`, for an Enum that has no such member.
+	if (init.type === 'TSAsExpression') return isDefault(init.expression, t, x);
 	if (init.type === 'NumericLiteral') return init.value === 0 && t.name !== 'Variant';
-	if (init.type === 'StringLiteral') return init.value === '' && t.name === 'String';
+	if (init.type === 'StringLiteral') return init.value === '' && t.name === 'String' && !t.nullText;
 	if (init.type === 'BooleanLiteral') return !init.value && t.name === 'Boolean';
 	if (init.type === 'CallExpression' && init.callee.type === 'Identifier') {
 		const name = init.callee.name;
@@ -152,7 +156,8 @@ export function isDefault(
 		if (/^new[A-Z]/.test(name) && x.ctx.program.records.has(lower(name.slice(3))))
 			return init.arguments.length === 0;
 		if (name === 'newArray') return init.arguments.length <= 1;
-		if (name === 'ref') return isDefault(init.arguments[0], t, x);
+		if (['ref', 'heldObject'].includes(x.calls.helperName(init.callee) ?? ''))
+			return isDefault(init.arguments[0], t, x);
 	}
 	return false;
 }
@@ -191,7 +196,7 @@ export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaT
 	}
 	if (init?.type === 'CallExpression' && init.callee.type === 'Identifier') {
 		const name = init.callee.name;
-		if (name === 'ref' && init.typeParameters?.params[0])
+		if (x.calls.helperName(init.callee) === 'ref' && init.typeParameters?.params[0])
 			return x.ctx.program.typeOf(init.typeParameters.params[0]) ?? VARIANT;
 		if (
 			(name === 'newArray' || name === 'redimmed') &&
@@ -207,6 +212,16 @@ export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaT
 	if (x.ctx.handwritten && init?.type === 'NumericLiteral' && t.name === 'Long')
 		return typeNamed('Double');
 	return t;
+}
+
+/** The parameter `refTo(() => x, ...)` stands for as the value of a local. */
+function ownPlace(init: B.CallExpression, x: ExpressionWriter): string | null {
+	const get = init.arguments[0];
+	return x.calls.helperName(init.callee) === 'refTo' &&
+		get?.type === 'ArrowFunctionExpression' &&
+		get.body.type === 'Identifier'
+		? get.body.name
+		: null;
 }
 
 /** A declarator as VBA: the declaration and what its initial value needs. */
@@ -228,6 +243,12 @@ export function declare(
 	const init = d.init ?? null;
 	if (init?.type === 'CallExpression' && x.calls.helperName(init.callee) === 'basicLocal') {
 		proc.declare(id.name, { vbaName: name, type: VARIANT, ref: true }, id);
+		return { text: '', assign: null, redim: null };
+	}
+	// The cell of a ByVal parameter whose address is taken: the parameter itself.
+	const place = init?.type === 'CallExpression' && !x.ctx.handwritten ? ownPlace(init, x) : null;
+	if (place) {
+		proc.bind(id.name, { vbaName: x.name(place), type: VARIANT, ref: true });
 		return { text: '', assign: null, redim: null };
 	}
 	const isRef = init?.type === 'CallExpression' && x.calls.helperName(init.callee) === 'ref';
