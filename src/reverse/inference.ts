@@ -75,6 +75,10 @@ export class TypeInference {
 				if (e.name === 'undefined') return null;
 				const v = this.proc.lookup(e.name);
 				if (v) return v.type;
+				const from = this.ctx.imported.get(e.name);
+				const variables = from && this.ctx.program.modules.get(lower(from.module))?.variables;
+				const type = from && variables?.get(lower(from.name));
+				if (type) return type;
 				if (this.x.sub.lambdas.isFunctionName(e.name)) return CALLABLE;
 				return null;
 			}
