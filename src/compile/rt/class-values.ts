@@ -25,6 +25,12 @@ export function classFacts(o: VbaObject): ClassFacts | null {
 	return { name: opts.name, implements: opts.form ? [...list, 'UserForm'] : list };
 }
 
+/** What a ByRef Variant parameter stores in the object variable it refers to (13 for no object). */
+export function putObject(v: Value, className?: string): Value {
+	if (v.vt !== 9) throw new VbaRuntimeError(v.vt === 0 ? 91 : 13);
+	return setv(v, className);
+}
+
 /**
  * The object a Set stores. A place declared as a class of the project (`className`) takes its
  * instances and those of a class that implements it, and a Collection takes a Collection; anything

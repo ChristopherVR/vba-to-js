@@ -3,6 +3,7 @@
 import type { Expression } from 'vba-interpreter/lang';
 import type { VariableSymbol } from 'vba-interpreter/semantic';
 import { call, id, str, type Expr } from '../ts/ast';
+import { declaredClasses } from './coerce';
 import type { ExpressionTranslator } from './expressions';
 import { holdsObject } from './lifetime';
 import { autoInstance } from './locals';
@@ -36,6 +37,18 @@ export class ReferenceTranslator {
 			return call(this.x.helper('textRef'), [place]);
 		const width = widthExpression(this.x, this.x.typeOf(e));
 		return width === undefined ? place : call(this.x.helper('fixedStringRef'), [place, width]);
+	}
+
+	/** `reference` for a Variant parameter: what that stores converts to the type of `e`. */
+	typed(e: Expression, reference: Expr): Expr {
+		const type = this.x.typeOf(e);
+		if (type.kind === 'object') {
+			const classes = declaredClasses(this.x, type);
+			return call(this.x.helper('typedRef'), [reference, str('Object'), ...classes]);
+		}
+		if (type.kind !== 'scalar' || widthExpression(this.x, type) !== undefined) return reference;
+		const name = type.enumName !== null ? 'Long' : type.name;
+		return call(this.x.helper('typedRef'), [reference, str(name)]);
 	}
 
 	private place(e: Expression, objects: boolean): Expr {

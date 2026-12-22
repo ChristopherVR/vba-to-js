@@ -177,6 +177,7 @@ export const RT_MEMBER_LIST = [
 	// the VBA library, and the class instance behind an object value
 	'self',
 	'setv',
+	'putObject',
 	'nuls',
 	'midSet',
 	'midBSet',

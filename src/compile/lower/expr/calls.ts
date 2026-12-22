@@ -17,6 +17,7 @@ import { libraryKey } from '../../abi/library-key';
 import { interfaceMember as qualified } from '../../abi/interface-member';
 import { array, arrow, call, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr, JsId } from '../../ir/nodes';
+import { listsObjects } from '../analysis';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import { ERL_AT_ERROR } from '../internal';
@@ -227,8 +228,9 @@ export class CallLowerer {
 		const mayRead =
 			entry.convention !== 'special' &&
 			[...site.params.map((a) => a?.expression), ...site.rest].some((e) => {
-				const kind = e ? this.L.typeOf(e).kind : 'scalar';
-				return kind === 'object' || kind === 'variant';
+				if (!e) return false;
+				const t = this.L.typeOf(e);
+				return t.kind === 'object' || t.kind === 'variant' || listsObjects(entry, t);
 			});
 		const result = (expr: JsExpr): Lowered => ({
 			expr: entry.async || mayRead ? this.L.settle(expr) : expr,

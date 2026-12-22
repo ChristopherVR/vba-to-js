@@ -59,7 +59,7 @@ export class ProcedureTranslator {
 	translate(): TranslatedProcedure {
 		const bp = this.bp;
 		const decl = bp.declaration;
-		const shape = shapeOf(bp);
+		const shape = shapeOf(bp, this.ctx.bound);
 		this.proc.jumps = new JumpTranslator(this.body, shape);
 		this.proc.direct =
 			shape.kind === 'plain' && !this.ctx.facts.counting.has(bp)

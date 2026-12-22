@@ -33,9 +33,6 @@ const read = (file: string): Program[] =>
 
 export const PROGRAMS = read('../__parity__/programs.txt');
 
-/** Programs that compiled code does not run the same yet, with what the interpreter prints. */
-export const TRANSLATED = read('../__parity__/translated.txt');
-
 /** Programs about a host that has no files. */
 const WITHOUT_FILES: ReadonlySet<string> = new Set(['files 1']);
 

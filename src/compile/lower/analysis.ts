@@ -5,7 +5,8 @@
 // - which ByRef parameters can travel by value (never written in the callee, and the callee
 //   cannot reach shared state that could alias the argument);
 // - which class modules are implemented by others (calls through them stay late-bound);
-// - whether object lifetimes are tracked at all (only when some class has a Class_Terminate) and
+// - whether object lifetimes are tracked at all (only when some class has a Class_Terminate, or
+//   WithEvents variables that must stop handling events once it is gone) and
 //   which procedures take part: those that can hold, create or drop an object, or call one that
 //   does. Code that never touches objects is compiled exactly as without lifetimes.
 // Every fact is a fixpoint over `facts.callees`, so the cost is linear in calls times rounds.
@@ -21,6 +22,7 @@ import type {
 	BoundModule,
 	BoundProcedure,
 	BoundProgram,
+	LibraryFunction,
 	ParamSymbol,
 	StaticType,
 	VariableSymbol,
@@ -31,6 +33,10 @@ export function holdsObjects(t: StaticType): boolean {
 	if (t.kind === 'array') return holdsObjects(t.element);
 	return t.kind === 'object' || t.kind === 'variant';
 }
+
+/** Whether `Join` or `Filter` is given an array whose elements may be objects, which it reads. */
+export const listsObjects = (entry: LibraryFunction, t: StaticType): boolean =>
+	(entry.name === 'Join' || entry.name === 'Filter') && t.kind === 'array' && holdsObjects(t);
 
 /** What a class module's lifecycle events are named after. */
 const eventPrefix = (m: BoundModule): string => (m.kind === 'form' ? 'UserForm' : 'Class');
@@ -71,7 +77,7 @@ export class ProgramAnalysis {
 	/** In a debug build, the parameters `byValueParams` would hold otherwise. */
 	readonly checkedParams = new Set<ParamSymbol>();
 	readonly interfaces = new Set<BoundModule>();
-	/** Some class declares Class_Terminate: object references are counted. */
+	/** Some class declares Class_Terminate or handles events: object references are counted. */
 	readonly lifetimes: boolean;
 	/** Procedures that count references, release their locals and collect terminated objects. */
 	readonly lifetimeProcs = new Set<BoundProcedure>();
@@ -95,9 +101,11 @@ export class ProgramAnalysis {
 			if (t) this.terminators.push(t);
 		}
 		this.usesAddresses = procs.some((p) => [...p.facts.library].some((e) => ADDRESS.has(e.name)));
-		// `UserForms` lists a form until its last reference goes.
+		// `UserForms` lists a form until its last reference goes, and an object handles events until
+		// then.
 		this.lifetimes =
 			this.terminators.length > 0 ||
+			bound.modules.some((m) => m.perInstance && m.variables.some((v) => v.withEvents)) ||
 			((options.formObjects === true || this.listsForms) &&
 				bound.modules.some((m) => m.kind === 'form'));
 		if (this.lifetimes) this.solveLifetimes(procs);
@@ -144,6 +152,7 @@ export class ProgramAnalysis {
 			out.touchesObjects = true;
 			return;
 		}
+		if (this.readsElements(node)) out.waits = true;
 		const b = this.bound.binding(node as never);
 		if (!b) return;
 		if (b.kind === 'hostGlobal' && b.name.toLowerCase() === 'userforms') this.listsForms = true;
@@ -155,6 +164,14 @@ export class ProgramAnalysis {
 		if (b.kind === 'procedure' && b.receiver === 'object' && this.interfaces.has(b.group.module)) {
 			out.interfaceCall = true;
 		}
+	}
+
+	/** `Join(a)` or `Filter(a, x)`: the default members of the objects in the array. */
+	private readsElements(node: AnyNode): boolean {
+		const inv = this.bound.invocation(node as never);
+		if (inv?.kind !== 'library') return false;
+		const list = inv.site.params[0]?.expression;
+		return list != null && listsObjects(inv.entry, this.bound.typeOf(list));
 	}
 
 	private reachesDefault(target: Expression): boolean {

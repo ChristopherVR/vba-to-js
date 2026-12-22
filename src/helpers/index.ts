@@ -180,3 +180,4 @@ export {
 export { vbAssign, vbLetDefaultAsync, vbSetMemberAsync, vbStoreIndexAsync } from './async-stores';
 export { inspectValue, readItems, readValue, readValues, readValuesAt } from './async-values';
 export { nullText, nullTextRef, nullVariant, textRef } from './null-text';
+export { typedRef } from './typed-ref';

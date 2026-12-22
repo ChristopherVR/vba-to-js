@@ -20,7 +20,8 @@ export type Instr =
 			readonly line: number;
 	  }
 	/**
-	 * A For loop's `Next`: `update`, then `if (test) goto top`. One instruction, so an error in the
+	 * A For loop's `Next`: `update`, then `if (test) goto top` (`Loop While` and `Loop Until` have no
+	 * update). One instruction, so an error in the
 	 * increment or the test (an overflow) under Resume Next resumes after the loop, as in VBA.
 	 */
 	| {

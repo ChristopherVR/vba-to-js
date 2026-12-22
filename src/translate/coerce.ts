@@ -190,7 +190,7 @@ export function basicStore(
 }
 
 /** The classes a variable of an object type may hold: its class and those that implement it. */
-function declaredClasses(x: ExpressionTranslator, type: StaticType): Expr[] {
+export function declaredClasses(x: ExpressionTranslator, type: StaticType): Expr[] {
 	if (type.kind !== 'object' || type.className === null) return [];
 	const { ctx } = x;
 	const target = type.classModule === null ? undefined : ctx.bound.module(type.classModule);

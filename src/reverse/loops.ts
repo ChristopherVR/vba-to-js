@@ -215,7 +215,9 @@ export class LoopWriter {
 		const frame = this.st.proc.loop('Do', label);
 		this.w.line('Do');
 		this.st.ctx.comments.reached(s.loc?.start.line ?? 0);
-		const t = s.test;
+		// `!Err.resumeTest(() => !x)` is `Loop While x`.
+		const resumed = isNot(s.test) ? this.x.calls.resumedTest(s.test.argument) : null;
+		const t = resumed && isNot(resumed) ? resumed.argument : s.test;
 		let tail = '';
 		this.inside(
 			frame,

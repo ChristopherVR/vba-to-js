@@ -34,7 +34,9 @@ function store(loop: Counter, value: Value): boolean {
 	const current = variant ? value : letAs(loop.vt, value, s);
 	loop.place.value = variant ? fromVariant(current) : fromStored(current);
 	const order = cmp(current, loop.end, 0, true, s);
-	return order !== null && (loop.ascending ? order <= 0 : order >= 0);
+	// The counter keeps its value when the end is Null.
+	if (order === null) throw new VbaRuntimeError(94);
+	return loop.ascending ? order <= 0 : order >= 0;
 }
 
 /** Values saved across the switch iterations of a resumable procedure. */
@@ -102,7 +104,6 @@ class MachineState {
 		const start = scalar(toValue(first));
 		const end = scalar(toValue(last));
 		const step = arguments.length < 6 ? vInt(1) : scalar(toValue(delta));
-		if ([start, end, step].some((v) => v.vt === VT.Null)) throw new VbaRuntimeError(94);
 		const vt = type === 'LongPtr' ? VT.LongLong : VT[type];
 		const counter = { place, vt, end, step, ascending: toDbl(step, session()) >= 0 };
 		this.counters.set(slot, counter);

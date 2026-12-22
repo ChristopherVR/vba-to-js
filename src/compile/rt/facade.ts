@@ -42,7 +42,7 @@ import { VbaCompileError } from 'vba-interpreter/exec';
 import type { RtMember } from '../abi/runtime-abi';
 import { decodeSig } from '../abi/signature';
 import { Adapter, type LateNamed, type NativeProc } from './adapt';
-import { classFacts, instanceOf, setv } from './class-values';
+import { classFacts, instanceOf, putObject, setv } from './class-values';
 import type { ClassInstance } from './classes';
 import { errHostObject } from './errors';
 import type { Handler } from './event-calls';
@@ -293,6 +293,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			return vStr('\0'.repeat(n));
 		},
 		setv,
+		putObject,
 		global: g.global,
 		gget: reach(g.gget),
 		gcall: reach(g.gcall),

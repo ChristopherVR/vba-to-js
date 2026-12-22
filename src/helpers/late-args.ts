@@ -1,12 +1,12 @@
 // Arguments to an Object call have already run in source order. Only a translated
 // method with a writable ByRef parameter may receive the caller's storage.
-import { letAs, placeArguments, VbaRuntimeError } from 'vba-interpreter/runtime';
+import { letAs, placeArguments, VbaRuntimeError, VT } from 'vba-interpreter/runtime';
 import { DISPATCH_PREFIX } from '../bridge/names';
 import { boundary, outgoing } from './boundary';
 import { dispatchName } from './lookup';
 import { NamedArgument } from './runtime-object';
 import { session } from './session';
-import { ref, type Ref } from './types';
+import { LOCATION, ref, type Located, type Ref } from './types';
 import {
 	asNumericVariant,
 	fromStored,
@@ -75,6 +75,17 @@ export class Unread {
 	) {}
 }
 
+/** The caller's variable as a ByRef parameter of type `vt` reads it: its value, converted. */
+const typedPlace = (place: Ref<Variant>, vt: number): Located<Variant> => ({
+	[LOCATION]: { ref: place },
+	get value() {
+		return fromStored(letAs(vt, toValue(place.value), session()));
+	},
+	set value(value: Variant) {
+		place.value = value;
+	},
+});
+
 /** Resolve names and types against the selected method. A different class with the
  * same method name can have different argument names and ByRef positions. With `defer`, an object
  * a typed parameter takes the value of comes back as an {@link Unread}. */
@@ -106,7 +117,8 @@ export function memberArguments(
 		if (arg instanceof LateReference && i >= rest) return arg;
 		if (arg === Missing) return undefined;
 		const writable = refs.has(String(i));
-		if (arg instanceof LateReference && writable) return arg.place;
+		if (arg instanceof LateReference && writable && toValue(arg.snapshot).vt !== VT.Object)
+			return types?.[i] ? typedPlace(arg.place, Number(types[i])) : arg.place;
 		// The value of a setter is its last parameter, whatever a ParamArray before it holds.
 		const type = setter && i === args.length - 1 ? types?.at(-1) : types?.[i];
 		const convert = (from: Variant): Variant => {

@@ -6,6 +6,7 @@ import { hostArgument } from './late-args';
 import { lib } from './library-adapter';
 import { runtimeObject } from './runtime-object';
 import { session } from './session';
+import { vbCall } from './statements';
 import { vbSetMember, vbStoreIndex } from './stores';
 import { toValue, type Variant } from './values';
 
@@ -27,7 +28,9 @@ export function CallByName(
 	const key = toStr(toValue(name), session());
 	const access = toLng(toValue(type), session());
 	if (access !== CALL_TYPES.VB_LET && access !== CALL_TYPES.VB_SET)
-		return library(object, key, access, ...args);
+		return access === CALL_TYPES.VB_METHOD || access === CALL_TYPES.VB_GET
+			? vbCall(object, key, ...args)
+			: library(object, key, access, ...args);
 	const values = args.map(hostArgument);
 	const how = access === CALL_TYPES.VB_SET ? 'set' : 'let';
 	if (how === 'set' && toValue(values.at(-1)).vt !== VT.Object) throw new VbaRuntimeError(424);

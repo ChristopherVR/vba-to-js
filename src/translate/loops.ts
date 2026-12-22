@@ -221,8 +221,12 @@ export class LoopTranslator {
 		const test = (): Expr => {
 			if (!c) return lit('true');
 			const t = this.body.control.test(c.expression);
-			const test: Expr = c.mode === 'While' ? t : { kind: 'unary', op: '!', operand: t };
-			return c.position === 'post' ? test : this.body.proc.jumps.condition(test);
+			const not = (operand: Expr): Expr => ({ kind: 'unary', op: '!', operand });
+			const { jumps } = this.body.proc;
+			if (c.position === 'pre') return jumps.condition(c.mode === 'While' ? t : not(t));
+			// A test after the body that fails under Resume Next leaves the loop.
+			if (this.body.wrap) return not(jumps.condition(c.mode === 'While' ? not(t) : t));
+			return c.mode === 'While' ? t : not(t);
 		};
 		return this.loop('Do', () => {
 			const body = this.body.list(s.body, s.span.end.offset, s.span.start.line);

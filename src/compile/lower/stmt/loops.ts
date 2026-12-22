@@ -22,7 +22,7 @@ import {
 	prop,
 	rtCall,
 } from '../../ir/build';
-import type { JsExpr, JsStmt } from '../../ir/nodes';
+import type { JsExpr, JsId, JsStmt } from '../../ir/nodes';
 import { pauseIn } from '../debug';
 import { LowerError } from '../errors';
 import { RefPlace, type Place } from '../places';
@@ -90,18 +90,17 @@ export class LoopLowerer {
 		const start = this.L.raw(s.start, vt);
 		const end = ctx.declare(ctx.temp('end'));
 		const literal = s.step === null ? 1 : this.literalNumber(s.step);
-		const bounds: JsStmt[] = [exprStmt(assign(end, this.L.coerce.toRaw(limit, 5)))];
+		const bounds: [JsId, JsExpr][] = [[end, this.L.coerce.toRaw(limit, 5)]];
 		let step: JsExpr;
 		if (literal !== null || !by) step = lit(literal ?? 1);
 		else {
-			step = ctx.declare(ctx.temp('step'));
-			bounds.push(exprStmt(assign(step as never, this.L.coerce.toRaw(by, 5))));
+			const computed = ctx.declare(ctx.temp('step'));
+			step = computed;
+			bounds.push([computed, this.L.coerce.toRaw(by, 5)]);
 		}
-		this.scope.sink.code([
-			...pre,
-			...this.startLast(s, start, (v) => counter.write(v), bounds),
-			...endHeader(this.scope, pins),
-		]);
+		const begun = this.header(pre, pins, (stores) =>
+			this.startLast(s, start, (v) => counter.write(v), stores(bounds)),
+		);
 		const c = counter.read();
 		const up = bin('<=', c, end);
 		const down = bin('>=', c, end);
@@ -109,9 +108,43 @@ export class LoopLowerer {
 			literal !== null ? (literal >= 0 ? up : down) : cond(bin('>=', step, lit(0)), up, down);
 		const next = bin('+', c, step);
 		const check = CHECK[vt];
-		this.loop(s, literal !== null ? end : step, test, () => [
+		this.loop(s, begun, literal !== null ? end : step, test, () => [
 			counter.write(check ? rtCall(check, next) : next),
 		]);
+	}
+
+	/**
+	 * The header. In a procedure with jumps it may fail under Resume Next and run again: a loop that
+	 * ran before keeps the bounds it had, so they are stored together, and the body is entered
+	 * whatever they are. Gives the flag that says it did not fail.
+	 */
+	private header(
+		pre: readonly JsStmt[],
+		pins: number,
+		code: (stores: (bounds: readonly [JsId, JsExpr][]) => JsStmt[]) => JsStmt[],
+	): JsId | null {
+		const { ctx } = this.L;
+		const begun = ctx.flat ? ctx.declare(ctx.temp('begun')) : null;
+		const store = ([to, value]: [JsId, JsExpr]): JsStmt => exprStmt(assign(to, value));
+		const together = (bounds: readonly [JsId, JsExpr][]): JsStmt[] => {
+			if (!begun || bounds.length < 2) return bounds.map(store);
+			const read = bounds
+				.slice(0, -1)
+				.map(([, value]): [JsId, JsExpr] => [ctx.declare(ctx.temp('bound')), value]);
+			return [
+				...read.map(store),
+				store(bounds.at(-1) as [JsId, JsExpr]),
+				...read.map(([from], i) => store([(bounds[i] as [JsId, JsExpr])[0], from])),
+			];
+		};
+		this.scope.sink.code([
+			...(begun ? [store([begun, lit(false)])] : []),
+			...pre,
+			...code(together),
+			...(begun ? [store([begun, lit(true)])] : []),
+			...endHeader(this.scope, pins),
+		]);
+		return begun;
 	}
 
 	/**
@@ -131,8 +164,14 @@ export class LoopLowerer {
 		return [exprStmt(assign(from, start)), ...bounds, write(from)];
 	}
 
-	/** `last` is what the header evaluates last: undefined when it has not run, or has failed. */
-	private loop(s: ForStatement, last: JsExpr, test: JsExpr, update: () => JsStmt[]): void {
+	/** `begun`: the header did not fail; `last` is what it stores last, undefined before it ran. */
+	private loop(
+		s: ForStatement,
+		begun: JsId | null,
+		last: JsExpr,
+		test: JsExpr,
+		update: () => JsStmt[],
+	): void {
 		// In a procedure with jumps the header may not have run, or have failed under Resume Next:
 		// the body runs then, and its Next raises error 92.
 		const { flat } = this.L.ctx;
@@ -140,7 +179,7 @@ export class LoopLowerer {
 		this.scope.sink.loop({
 			kind: 'For',
 			pre: () => test,
-			...(flat ? { first: () => bin('||', missing, test) } : {}),
+			...(begun ? { first: () => bin('||', not(begun), test) } : {}),
 			body: () => this.scope.body(s.body),
 			update: () => [
 				...(flat ? [ifStmt(missing, [exprStmt(rtCall('raise', lit(92)))])] : []),
@@ -176,17 +215,20 @@ export class LoopLowerer {
 		// The start is converted to the counter's type when it is stored, after the bounds.
 		const store = (v: JsExpr) =>
 			counter.write(toRepr(v === start.expr ? start : { ...start, expr: v }));
-		this.scope.sink.code([
-			...pre,
-			...this.startLast(s, start.expr, store, [
-				exprStmt(assign(end, toValue(limit))),
-				exprStmt(assign(step, by ? rtCall('forStep', toValue(by)) : rtCall('vInt', lit(1)))),
-			]),
-			...endHeader(this.scope, pins),
-		]);
+		const begun = this.header(pre, pins, (stores) =>
+			this.startLast(
+				s,
+				start.expr,
+				store,
+				stores([
+					[end, toValue(limit)],
+					[step, by ? rtCall('forStep', toValue(by)) : rtCall('vInt', lit(1))],
+				]),
+			),
+		);
 		const strict = !isVariant(counter.type);
 		const basic = ctx.module.basic ? [lit(true)] : [];
-		this.loop(s, step, rtCall('forCont', asValue(), end, step, ...basic), () => {
+		this.loop(s, begun, step, rtCall('forCont', asValue(), end, step, ...basic), () => {
 			const sum = rtCall('add', asValue(), step, lit(strict));
 			return [
 				counter.write(toRepr({ expr: sum, repr: { kind: 'value', vt: 12 }, type: counter.type })),

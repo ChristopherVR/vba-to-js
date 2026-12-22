@@ -442,3 +442,29 @@ never3
 never
  13 
  0  1  2 
+=== sink gone without terminate
+--- Src class
+Public Event Hit(x As Long)
+Public Sub Go()
+Dim n As Long: n = 1
+RaiseEvent Hit(n)
+Debug.Print n
+End Sub
+--- Sink class
+Public WithEvents S As Src
+Private Sub S_Hit(x As Long)
+Debug.Print "hit": x = x + 1
+End Sub
+--- M standard
+Sub Main()
+Dim k As Sink, a As Src
+Set k = New Sink: Set a = New Src
+Set k.S = a
+a.Go
+Set k = Nothing
+a.Go
+End Sub
+--- prints
+hit
+ 2 
+ 1 

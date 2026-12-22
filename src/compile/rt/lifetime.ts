@@ -26,6 +26,7 @@ import {
 	type Value,
 } from 'vba-interpreter/runtime';
 import { ElementRef } from './addresses';
+import { EventSlot } from './events';
 import { isRef } from './late-arg';
 import type { RunSlot } from './guard';
 import { ParamArray } from './param-array';
@@ -238,11 +239,15 @@ export class Pins {
 	};
 }
 
-/** Releases the objects an instance's fields hold (after its Class_Terminate). */
+/**
+ * Releases the objects an instance's fields hold (after its Class_Terminate) and disconnects its
+ * `WithEvents` variables, so an event raised later finds no handler of it.
+ */
 export function releaseFields(fields: Record<string, unknown>): void {
 	for (const key of Object.keys(fields)) {
 		const x = fields[key];
 		if (x instanceof VbaArray) x.releaseAll();
+		else if (x instanceof EventSlot) x.unbind();
 		else if (isObjectValue(x)) {
 			fields[key] = NOTHING;
 			release(x);

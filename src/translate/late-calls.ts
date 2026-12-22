@@ -78,11 +78,13 @@ export class LateCalls {
 		return this.typed.has(name.toLowerCase());
 	}
 
-	/** Whether a method of this name has a ByVal parameter that can hold an object. */
+	/** Whether a method of this name has a ByVal parameter or ParamArray that can hold an object. */
 	keepsObjects(name: string): boolean {
 		return !!this.methods
 			.get(name.toLowerCase())
-			?.some((m) => m.params.some((p) => p.passing === 'ByVal' && holdsObject(p.type)));
+			?.some((m) =>
+				m.params.some((p) => p.paramArray || (p.passing === 'ByVal' && holdsObject(p.type))),
+			);
 	}
 
 	/** Whether a class of the project has a member of this name. */

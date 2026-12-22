@@ -57,18 +57,19 @@ export const isLateTarget = (o: object): o is LateTarget => LATE_TARGET in o;
 const isMissing = (v: Value): boolean => v.vt === 10 && v.v === MISSING_CODE;
 
 /**
- * The arguments, where an object given to a typed parameter (a Let's right side through a
- * late-bound Property Let, say) is read to its simple value first, so a default member that
+ * The arguments, where an object given to a typed parameter (an index, or a Let's right side,
+ * of a late-bound Property Let, say) is read to its simple value first, so a default member that
  * answers later is awaited before the parameter's conversion.
  */
 function simpleArgs(sig: ProcSig, args: readonly LateArg[]): MaybePromise<readonly LateArg[]> {
 	let out: MaybePromise<LateArg>[] | null = null;
 	args.forEach((a, i) => {
 		const p = sig.params[i];
-		if (!p || p.paramArray || isRef(a) || a.vt !== 9) return;
-		if (p.vt === 9 || p.vt === 12 || p.vt === 8192) return;
+		if (!p || p.paramArray || p.vt === 9 || p.vt === 12 || p.vt === 8192) return;
+		const v = isRef(a) ? a.get() : a;
+		if (v.vt !== 9) return;
 		out ??= [...args];
-		out[i] = resolveDefaultMaybe(a);
+		out[i] = resolveDefaultMaybe(v);
 	});
 	if (!out) return args;
 	const list: MaybePromise<LateArg>[] = out;

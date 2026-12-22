@@ -123,6 +123,7 @@ export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 		'objectRef',
 		'objectRefCopy',
 		'textRef',
+		'typedRef',
 		'nullText',
 		'nullTextRef',
 		'nullVariant',

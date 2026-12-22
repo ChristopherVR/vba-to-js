@@ -46,6 +46,7 @@ const TRANSPARENT = new Set([
 	'copyArray',
 	'copyRecord',
 	'textRef',
+	'typedRef',
 	'nullTextRef',
 	'asByteArray',
 	'lateRef',

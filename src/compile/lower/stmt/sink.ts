@@ -182,9 +182,10 @@ export class FlatSink implements FlowSink {
 			this.flat.label(top);
 			if (spec.pre) this.flat.branch(spec.pre(), end, -1);
 			spec.body();
-			if (spec.post) this.flat.branch(spec.post(), end, -1);
+			// A test after the body that fails under Resume Next leaves the loop, as Next does.
+			if (spec.post) this.flat.push({ k: 'next', update: [], test: spec.post(), top, line: -1 });
 			if (spec.again) this.flat.code(spec.again, -1);
-			this.flat.jump(top);
+			if (!spec.post) this.flat.jump(top);
 		}
 		this.loops.pop();
 		this.flat.label(end);

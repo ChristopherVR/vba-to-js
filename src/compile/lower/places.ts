@@ -4,6 +4,7 @@
 import type { ParamSymbol, StaticType, VariableSymbol } from 'vba-interpreter/semantic';
 import { arrow, assign, block, exprStmt, lit, method, prop, rtCall, seq } from '../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
+import { checkedClass } from './checked-class';
 import { ME, type ProcContext } from './context';
 import { Coercer } from './coerce';
 import { FRAME } from './internal';
@@ -105,6 +106,8 @@ class SlotPlace implements Place {
 	private incoming(v: JsExpr): JsExpr {
 		if (this.repr.kind === 'array')
 			return rtCall('assignArr', lit(this.repr.elemVt), v, this.target);
+		if (this.type.kind === 'object')
+			return rtCall('putObject', v, lit(checkedClass(this.type) ?? undefined));
 		if (this.type.kind !== 'scalar' || this.type.fixedLength === null)
 			return fromValue(v, this.repr);
 		const text = coercer.toRaw({ expr: v, repr: { kind: 'value', vt: 12 }, type: this.type }, 8);

@@ -10,8 +10,6 @@ import type {
 } from 'vba-interpreter/semantic';
 import { textOperand, variantExpr, nativeNumber } from './numeric-variant';
 import { nullableStore, warnPlain } from './null-text';
-import { currencyValue } from './precision';
-import { NUMERIC_TYPES } from '../bridge/types';
 import { call, castTo, id, present, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
 import { holdsObject } from './lifetime';
@@ -106,11 +104,8 @@ export class ArgumentTranslator {
 
 	/** `lateRef(place)`: the caller's storage, for a procedure that may write to it. */
 	private lateReference(place: Expression): Expr {
-		const type = this.x.typeOf(place);
-		const numeric = type.kind === 'scalar' && type.name !== 'Long' && NUMERIC_TYPES.has(type.name);
 		const out = call(this.x.helper('lateRef'), [
-			this.refs.reference(place),
-			...(numeric ? [str(type.name)] : []),
+			this.refs.typed(place, this.refs.reference(place)),
 		]);
 		if (place.kind === 'CallOrIndex') this.arrayRefs.add(out);
 		return out;
@@ -154,7 +149,7 @@ export class ArgumentTranslator {
 		const rest = site.rest.map((e) => {
 			if (!e) return this.x.helper('Missing');
 			const place = linked && this.x.ctx.facts.late.argumentPlace(e);
-			return place ? this.lateReference(place) : variantExpr(this.x, e);
+			return place ? this.lateReference(place) : this.kept(variantExpr(this.x, e), e);
 		});
 		return trim([...out, ...rest]);
 	}
@@ -269,14 +264,17 @@ export class ArgumentTranslator {
 				const reference = this.refs.reference(e, holdsObject(param.type), nullText.has(param));
 				if (nullText.has(param) && !nullText.reads(e) && !nullText.holds(e))
 					warnPlain(this.x, param, e);
-				if (e.kind === 'CallOrIndex') this.arrayRefs.add(reference);
-				return reference;
+				const place = param.type.kind === 'variant' ? this.refs.typed(e, reference) : reference;
+				if (e.kind === 'CallOrIndex') this.arrayRefs.add(place);
+				return place;
 			}
 			const expr =
 				nullableStore(this.x, param, e) ??
 				(param.type.kind === 'variant'
 					? variantExpr(this.x, e)
-					: (currencyValue(this.x, e, param.type) ?? this.x.expr(e)));
+					: param.type.kind === 'scalar'
+						? this.x.coerced(e, param.type)
+						: this.x.expr(e));
 			const value = this.x.ctx.facts.indexedVariantRefs.has(param)
 				? this.copyVariantArray(e, param, expr)
 				: expr;
