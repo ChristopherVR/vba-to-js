@@ -15,7 +15,7 @@ import {
 } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
-import { dropsObjects, endTest, holdsObject } from './lifetime';
+import { dropsObjects, endTest, heldCollection, holdsObject } from './lifetime';
 import { variantExpr } from './numeric-variant';
 
 interface Step {
@@ -231,11 +231,12 @@ export class MachineBlocks {
 		const slot = lit(String(this.slots++));
 		const close = () => exprStmt(call(member(this.flow, 'closeEach'), [slot]));
 		this.cleanup ??= exprStmt(call(member(this.flow, 'closeAll')));
+		const { source, release } = heldCollection(this.x, s);
 		// A jump back to the header releases the previous cursor before the
 		// collection expression executes. A retry in the body retains it.
 		this.step(this.name('each'), [
 			close(),
-			exprStmt(call(member(this.flow, 'openEach'), [slot, this.x.expr(s.collection)])),
+			exprStmt(call(member(this.flow, 'openEach'), [slot, source])),
 		]);
 		this.branch(
 			fetch,
@@ -246,7 +247,7 @@ export class MachineBlocks {
 		this.list(s.body);
 		this.exits.pop();
 		this.step(this.name(s.nextCounter ? 'nextEachNamed' : 'nextEach'), this.go(fetch));
-		this.step(end, [close(), ...this.body.endObjects()]);
+		this.step(end, [close(), ...release, ...this.body.endObjects()]);
 	}
 
 	private withBlock(s: Extract<Statement, { kind: 'With' }>) {

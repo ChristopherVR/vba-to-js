@@ -61,6 +61,7 @@ export {
 	type ArrayBound,
 	type ElementType,
 } from './arrays';
+export { autoFields } from './auto-fields';
 export { isVbArray } from './array-store';
 export { paramArray } from './param-array';
 export { machineState } from './machine-state';
@@ -97,8 +98,6 @@ export {
 	syncObjectsAsync,
 	tested,
 	testedAsync,
-	holdObjects,
-	holdObjectsAsync,
 	heldObject,
 	failObjects,
 	finishObjects,
@@ -150,10 +149,6 @@ export {
 	MidSet,
 	MidSetRef,
 	RSet,
-	each,
-	nextCounter,
-	onBranch,
-	popReturn,
 	refIndex,
 	refMidItem,
 	vbCall,
@@ -163,6 +158,7 @@ export {
 	vbRequireObject,
 } from './statements';
 export { vbLetDefault, vbSetMember, vbStoreArray, vbStoreIndex, vbStoreProperty } from './stores';
+export { each, loopBound, nextCounter, onBranch, popReturn } from './loops';
 // The awaited forms asynchronous translations use (`async: true`). They come last, so that a
 // project translated without them gets the same helpers file as before.
 export { VbaFilesAsync } from './async-files';

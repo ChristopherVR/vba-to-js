@@ -9,6 +9,7 @@ import type {
 	StaticType,
 	VariableSymbol,
 } from 'vba-interpreter/semantic';
+import { isScriptingClass } from '../bridge/library-classes';
 import type { GeneratedNames } from './generated';
 
 /** How one accessor of a group is written. */
@@ -87,7 +88,8 @@ export const isHostType = (t: StaticType): boolean =>
 	t.kind === 'object' &&
 	t.classModule === null &&
 	t.className !== null &&
-	t.className.toLowerCase() !== 'collection';
+	t.className.toLowerCase() !== 'collection' &&
+	!isScriptingClass(t.className);
 
 /**
  * Whether `watchEvents` connects a WithEvents variable, instead of each statement that sets it:

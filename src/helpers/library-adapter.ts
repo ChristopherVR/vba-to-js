@@ -107,8 +107,9 @@ function invoke(
 	if (isPromise(result)) return waited(entry, result);
 	// Only the built-in, synchronous scripting objects use this adapter. A platform may
 	// override a ProgID with its own factory, whose existing representation stays intact.
-	if (entry.runtime === 'createObject' && values[0]?.vt === 8) {
-		const key = values[0].v.toLowerCase();
+	const named = entry.runtime === 'createObject' ? values[0] : values[1];
+	if ((entry.runtime === 'createObject' || entry.runtime === 'getObject') && named?.vt === 8) {
+		const key = named.v.toLowerCase();
 		const v = result as Value;
 		const memoryFiles =
 			key === 'scripting.filesystemobject' && s.platform.files instanceof MemoryFileSystem;

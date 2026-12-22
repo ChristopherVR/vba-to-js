@@ -53,6 +53,7 @@ const TRANSPARENT = new Set([
 	'basicRef',
 	'isTrue',
 	'each',
+	'loopBound',
 	'hookEvents',
 	'setReference',
 	'asNumericVariant',
@@ -261,6 +262,7 @@ export class CallWriter {
 		if (isImplicitConversion(name) || TRANSPARENT.has(name)) {
 			return name === 'hookEvents' ? arg(2) : arg(0);
 		}
+		if (name === 'withSubject' && args.length === 2) return arg(1);
 		switch (name) {
 			case 'Erl':
 				return atom('Erl');
@@ -580,6 +582,7 @@ export class CallWriter {
 			if (helper === 'finishCurrency' || helper === 'intrinsicCCur') return typeNamed('Currency');
 			if (helper === 'foldedDouble' || helper === 'finishDouble' || helper === 'intrinsicCDbl')
 				return typeNamed('Double');
+			if (helper === 'withSubject' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
 			if ((helper === 'escapeReference' || helper === 'heldObject') && e.arguments[0])
 				return this.x.kindOf(e.arguments[0]);
 			if (helper === 'replaceLocal' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);

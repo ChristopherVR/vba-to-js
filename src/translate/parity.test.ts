@@ -4,20 +4,22 @@
 import { describe, expect, it } from 'vitest';
 import { runVba as runCompiled } from '../compile/test-support/run-vba';
 import { reverseModules } from '../reverse/index';
-import { outcome, PROGRAMS, TRANSLATED } from './test-support/programs';
+import { filesFor, outcome, PROGRAMS, TRANSLATED } from './test-support/programs';
 import { translateAndRun } from './test-support/run';
 
 describe('compiled, translated and translated back', () => {
 	it.each(PROGRAMS.map((p) => [p.name, p] as const))('%s', async (_name, p) => {
-		const compiled = await runCompiled(p.modules);
+		const compiled = await runCompiled(p.modules, 'Main', { session: filesFor(p) });
 		expect(outcome(compiled.output, compiled.result.error)).toBe(p.prints);
-		const run = await translateAndRun(p.modules, 'M', 'Main');
+		const run = await translateAndRun(p.modules, 'M', 'Main', {}, filesFor(p));
 		expect(outcome(run.printed, run.error)).toBe(p.prints);
 		const back = reverseModules(
 			run.result.modules.map((m) => ({ fileName: m.fileName, source: m.code })),
 		);
 		const again = await runCompiled(
 			back.modules.map((m) => ({ name: m.name, kind: m.kind, source: m.code })),
+			'Main',
+			{ session: filesFor(p) },
 		);
 		expect(again.diagnostics).toEqual([]);
 		expect(outcome(again.output, again.result.error)).toBe(p.prints);

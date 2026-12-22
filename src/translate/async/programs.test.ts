@@ -12,7 +12,7 @@ import {
 	runTranslated,
 	type CorpusExpected,
 } from '../test-support/corpus';
-import { outcome, PROGRAMS } from '../test-support/programs';
+import { filesFor, outcome, PROGRAMS } from '../test-support/programs';
 import { translateAndRun } from '../test-support/run';
 
 const HEADER =
@@ -51,7 +51,7 @@ describe('programs translated asynchronously', () => {
 	it.each(PROGRAMS.map((p) => [p.name, p] as const))('%s', async (_name, p) => {
 		for (const modules of [p.modules, p.modules.map(ticking)]) {
 			const options = { async: true, hostGlobals };
-			const run = await translateAndRun(modules, 'M', 'Main', host(), {}, options);
+			const run = await translateAndRun(modules, 'M', 'Main', host(), filesFor(p), options);
 			expect(outcome(run.printed, run.error)).toBe(p.prints);
 			expect(thereAndBack(modules, true)).toEqual(thereAndBack(modules, false));
 		}

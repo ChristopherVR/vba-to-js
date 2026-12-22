@@ -25,7 +25,7 @@ import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';
 import { shortType } from './declaration-style';
 import { isFriendMetadata } from './friend-metadata';
-import { hookedFields, newFields, staticFields } from './module-scan';
+import { hookedFields, newFields, staticFields, type RecordFactory } from './module-scan';
 import { functionKind, type ProcedureSpec, type StaticLocal } from './procedure-spec';
 import { ProcedureWriter } from './procedures';
 import type { StatementWriter } from './statements';
@@ -139,7 +139,7 @@ export class ClassWriter {
 		s: B.Statement,
 		d: B.TSInterfaceDeclaration,
 		visibility: string,
-		factory: B.ObjectExpression | null,
+		factory: RecordFactory | null,
 	): void {
 		this.st.lead(s);
 		this.w.line(`${visibility} Type ${vbaIdentifier(d.id.name)}`);
@@ -151,11 +151,16 @@ export class ClassWriter {
 				}
 				const name = m.key.name;
 				const t = this.ctx.program.typeOf(annotation(m)) ?? VARIANT;
-				const init = factory?.properties.find(
+				const init = factory?.initial.properties.find(
 					(p): p is B.ObjectProperty =>
 						p.type === 'ObjectProperty' && p.key.type === 'Identifier' && p.key.name === name,
 				)?.value;
-				this.st.line(m, `${vbaIdentifier(name)}${dimsOf(init, t, this.st)}${asClause(t)}`);
+				const auto =
+					factory?.created.has(name) ||
+					(init?.type === 'CallExpression' &&
+						this.st.x.calls.helperName(init.callee) === 'newObjectArray');
+				const clause = auto && t.object ? ` As New ${t.name}` : asClause(t);
+				this.st.line(m, `${vbaIdentifier(name)}${dimsOf(init, t, this.st)}${clause}`);
 			}
 		});
 		this.st.close(d.loc?.end.line ?? 0);

@@ -179,7 +179,7 @@ collected by `SupportLibrary` (`reverse/support*.ts`) and written as one `TsSupp
 - `lower/expr/*`: `ExpressionLowerer` dispatches by node kind to `NameLowerer` (bindings),
   `OperatorLowerer`, `CallLowerer` (+ `ArgumentLowerer`) and the object helpers.
 - `lower/stmt/*`: `StatementLowerer` dispatches to `AssignmentLowerer` (with
-  `PropertyStoreLowerer` for Property Let and Set), the control, loop, jump and misc lowerers,
+  `PropertyStoreLowerer` for Property Let and Set, `ValueStoreLowerer` for what the run decides), the control, loop, jump and misc lowerers,
   which write into a `FlowSink`.
 - `lower/stmt/sink.ts`: `StructuredSink` (plain `if`/`while`/`break`) and `FlatSink` (labelled
   instructions, see below); `lower/flow/dispatch.ts` `ControlFlowLowerer` turns flat
@@ -189,8 +189,8 @@ collected by `SupportLibrary` (`reverse/support*.ts`) and written as one `TsSupp
 - `lower/names.ts` `NameMangler`: every VBA name becomes `v_x`, `p_module_proc_kind`, `f_...`;
   internal names start with `$` or `x_`. No VBA name reaches the output otherwise.
 - `lower/limits.ts` `LimitInstrumenter`: on entry `const $g = $c.g` (the run's guard) and
-  `$g.enter()` (call depth); `$g.step()` at entry and every loop back-edge; depth restored at
-  every exit.
+  `$g.enter()` (call depth and the caller's line); `$g.step()` at entry and every loop back-edge;
+  `$g.exit($d)` restores the depth and the caller's line at every exit.
 - `rt/runtime.ts` `RuntimeServices` and `rt/facade.ts` `createFacade`: the frozen `$` object;
   `rt/classes.ts` `CompiledClass` and `ClassInstance` (a `VbaObject`), `rt/guard.ts` `RunSlot`
   (the current run's shared `LimitGuard`, the line index, `park`; it is also the session's work
@@ -214,7 +214,9 @@ time. Comparisons are typed only when an operand is a declared non-Variant varia
 function result, or a Boolean literal, as Office does.
 
 Procedures are JS functions. A ByRef parameter receives a `Ref` unless `ProgramAnalysis` proves
-the procedure never writes it and touches no shared state (then it travels by value). ByVal raw
+the procedure never writes it and touches no shared state (then it travels by value). Either way a
+temporary passed for it is converted to the parameter's type in the caller, with the errors of a
+Let (`Q "abc"` for `x As Long` is error 13), and an object must be of the parameter's class. ByVal raw
 types travel raw; everything else as a `Value`; a ParamArray as one Variant array. Instance
 procedures take `$me` first. Class members called late (through `Object`, a Variant or an
 interface) go through `ClassInstance.invoke`, which adapts the arguments to the same native
@@ -253,9 +255,6 @@ may call a default member, so everything that prints is async.
 
 With `compileProgram({ debugger })` lowering makes a debug build (`LowerOptions.debug`); without it
 nothing below is emitted. Every procedure is async and every parameter keeps its declared ByRef form.
-An argument the ordinary build would pass by value still converts to the parameter's type in the
-caller, with the same errors: `lower/expr/args.ts` converts temporaries, `$.dbgArg` what only the run
-can tell, and pass `c` in the signature does it for late calls and events.
 `lower/debug.ts` adds the frame of each procedure, `const $df = $.dbg(n, () => refs, () => values)`,
 and the pause points, `if ($df.at(n)) await $df.pause()`, before each statement and each test of an
 `ElseIf`, `Case` or loop. Points, frames and class fields are described by a table kept as plain data
@@ -291,6 +290,7 @@ parameter they fill keeps its `Ref`.
 A form module (`kind: 'form'`) is a class whose lifecycle events are `UserForm_*`.
 `rt/form-instances.ts` keeps each instance's state (loading, loaded, closing, unloaded) and the
 object `createUserForm` gave it (`ClassInstance.base`), to which unknown members fall.
+`rt/loaded-forms.ts` is the global `UserForms`: the loaded instances, `Count`, `Item` and `Add`.
 `rt/user-forms.ts` does the same for document modules named in `lazyUserForms`: generated code
 asks `$.uf(doc)` before each use, only in programs that have such a form. `rt/event-calls.ts` runs
 handlers by name, after asking the compile gate, and marks errors that leave them as untrappable.
@@ -323,8 +323,9 @@ trapped). `Erl` is captured when the handler catches the error. A For loop's inc
 are one instruction, so an overflow at `Next` under Resume Next leaves the loop. Each statement
 sets `$c.ln` to an index in the
 line table (`lineInfo: false` drops it, about 8% smaller code and up to 30% faster loops), which
-is how an untrapped error reports its module, procedure, line and column (the stack has that
-innermost frame only).
+is how an untrapped error reports its module, procedure, line and column. `$g.enter()` records the
+caller's line and `$g.exit($d)` puts it back, so the error's stack lists the calling frames as the
+interpreter's does.
 
 ## Object lifetimes
 
@@ -348,7 +349,8 @@ object (or call one that does); every other procedure compiles exactly as withou
   A Class_Terminate that may wait on a host makes the procedures that collect async.
 - The tests of If, Case, Do and While, and the headers of Select Case, With and For, end like a
   statement (`$.hdr`): what they borrowed is given back and what they dropped terminates before
-  the body runs. A For Each header does not; its temporaries last until the statement ends.
+  the body runs. A For Each header does not: the loop holds its collection and the items it walks
+  until it ends or is left.
 - A With subject is held from `With` to `End With`; leaving the block by Exit or GoTo keeps it
   until the procedure leaves, and entering it again replaces it.
 - Borrows (`Pins`): an array element passed ByRef locks its array (ReDim raises 10) and a

@@ -1,24 +1,19 @@
 // The VBA statements that change a string in place (`Mid(s, i, n) = x`, `LSet s = x`,
 // `RSet s = x`) as functions returning the new string, and the late-bound accesses translated
-// code cannot type: `v(i)` on a Variant (an array element or an object's default member), and
-// `For Each` over anything enumerable. `stores.ts` has the late-bound assignments.
+// code cannot type: `v(i)` on a Variant (an array element or an object's default member).
+// `stores.ts` has the late-bound assignments, `loops.ts` the loops.
 import {
 	VbaRuntimeError,
 	VT,
-	add,
 	alignString,
-	letAs,
-	vInt,
 	given,
 	midAssign,
 	midBAssign,
 	noMember,
 	notSupported,
 	placeArgs,
-	scalar,
-	toInt,
 } from 'vba-interpreter/runtime';
-import { DEFAULT_GET, DISPATCH_PREFIX, NEW_ENUM } from '../bridge/names';
+import { DEFAULT_GET, DISPATCH_PREFIX } from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
 import { CLng } from './library-text';
 import { hostArgument, memberArguments } from './late-args';
@@ -28,15 +23,7 @@ import { NamedArgument, runtimeObject, splitArguments } from './runtime-object';
 import { hostReference } from './lifetime';
 import { session } from './session';
 import { elementRef, ref, refItem, type Ref } from './types';
-import {
-	codec,
-	fromValue,
-	fromVariant,
-	fromStored,
-	toValue,
-	typedResult,
-	type Variant,
-} from './values';
+import { codec, fromValue, fromVariant, toValue, typedResult, type Variant } from './values';
 
 const midSetter =
 	(replace: typeof midAssign) =>
@@ -91,6 +78,7 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 	if (bridge) return bridge.invoke('get', '', indices);
 	const array = arrayStore(target);
 	if (array) {
+		if (!indices.length) return target; // `v()` is the whole array.
 		// JS's chained brackets can produce a partial row or walk into a nested array.
 		// One VBA argument list must address a single element of the current array.
 		return fromVariant(readElement(array, indexTuple(indices)));
@@ -220,75 +208,3 @@ export function vbInvoke(target: Variant, name: string, ...args: Variant[]): voi
  * JavaScript's own and never a function that compiles code (error 438 otherwise).
  */
 export const vbMember = (target: Variant, name: string): Variant => vbCall(target, name);
-
-/**
- * `For Each x In obj`: arrays and iterables as they are. An unallocated array raises 92, Nothing 91
- * and a value without elements 13, 424 or 438. With inline Resume Next, a simple control variable
- * retains its value and the body runs once on the broken loop.
- */
-export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable<Variant> {
-	try {
-		return elementsOf(target);
-	} catch (error) {
-		if (!resumeItem || !(error instanceof VbaRuntimeError)) throw error;
-		session().err.capture(error);
-		return resumeItem;
-	}
-}
-
-function elementsOf(target: Variant): Iterable<Variant> {
-	const bridge = runtimeObject(target);
-	if (bridge) return bridge.each();
-	const store = arrayStore(target);
-	if (store?.rank === 0) throw new VbaRuntimeError(92);
-	if (Array.isArray(target) || store) return target as Iterable<Variant>;
-	if (target === undefined || toValue(target).vt === VT.Null) throw new VbaRuntimeError(424);
-	if (target !== null && isScalar(target)) throw new VbaRuntimeError(13);
-	needsObject(target, '_NewEnum');
-	const name = dispatchName(target, NEW_ENUM);
-	const values = name ? vbMember(target, name) : target;
-	if (values !== null && typeof values === 'object' && Symbol.iterator in values)
-		return values as Iterable<Variant>;
-	return noMember('_NewEnum');
-}
-
-/** Round the selector once, then validate the range for computed jumps. */
-export function onBranch(value: Variant): number {
-	const index = toInt(scalar(toValue(value)), session());
-	if (index < 0 || index > 255) throw new VbaRuntimeError(5);
-	return index;
-}
-
-/** `Return` after `GoSub`: the place to continue at; error 3 when no GoSub is pending. */
-export function popReturn(stack: Pick<string[], 'pop'>): string {
-	const to = stack.pop();
-	if (to === undefined) throw new VbaRuntimeError(3);
-	return to;
-}
-
-/** Next adds the frozen Step to the value currently in the loop variable. */
-export function nextCounter(
-	counter: Variant,
-	type:
-		| 'Byte'
-		| 'Integer'
-		| 'Long'
-		| 'Single'
-		| 'Date'
-		| 'Variant'
-		| 'Currency'
-		| 'LongLong'
-		| 'LongPtr'
-		| 'Decimal',
-	step?: Variant,
-): Variant {
-	const s = session();
-	const delta = arguments.length === 2 ? vInt(1) : toValue(step);
-	const value = toValue(counter);
-	if (type === 'Variant') return fromVariant(add(value, delta, false, s));
-	const vt = type === 'LongPtr' ? VT.LongLong : VT[type];
-	const exact =
-		type === 'Currency' || type === 'LongLong' || type === 'LongPtr' || type === 'Decimal';
-	const next = add(exact ? letAs(vt, value, s) : value, delta, true, s);
-	return fromStored(letAs(vt, next, s));
-}

@@ -21,7 +21,8 @@ import { hostArgument, memberArguments, Unread } from './late-args';
 import { dispatchName, find, findOwn, read } from './lookup';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
-import { each, indexTuple, invokeMember, isScalar, refIndex, vbCall, vbIndex } from './statements';
+import { each } from './loops';
+import { indexTuple, invokeMember, isScalar, refIndex, vbCall, vbIndex } from './statements';
 import { storedAs, vbLetDefault, vbSetMember, vbStoreIndex } from './stores';
 import { ref, type Ref } from './types';
 import { fromVariant, toValue, typedResult, type Variant } from './values';
@@ -60,7 +61,8 @@ export async function vbCallAsync(
 	...args: Variant[]
 ): Promise<Variant> {
 	if (isTarget(target) && !runtimeObject(target) && !(target instanceof Collection)) {
-		const found = find(target, [dispatched(target, 'get', name) ?? name]);
+		const getter = dispatched(target, 'get', name);
+		const found = find(target, [getter ?? name]);
 		// A property is read once: its value may answer later, and then take the arguments.
 		const field = found !== undefined && !hasMethod(target, found);
 		if (field) {
@@ -71,6 +73,8 @@ export async function vbCallAsync(
 			if (!Array.isArray(member) && isScalar(member)) throw new VbaRuntimeError(450);
 			return vbIndexAsync(member, ...args.map(hostArgument));
 		}
+		if (found !== undefined && args.length && getter === found && takesNothing(target, found))
+			return vbIndexAsync(await vbCall(target, name), ...args.map(hostArgument));
 		if (found !== undefined && dispatched(target, 'types', found)) {
 			const method = read(target, found) as (...given: Variant[]) => Variant;
 			const given = await awaitedArguments(target, found, args);
@@ -232,7 +236,9 @@ export async function vbStoreIndexAsync(
 		? dispatched(target, access, name)
 		: dispatchName(target, access === 'let' ? DEFAULT_LET : DEFAULT_SET);
 	if (setter) return callSetter(target, setter, args);
-	const getter = name ? dispatched(target, 'get', name) : dispatchName(target, DEFAULT_GET);
+	const read = name ? dispatched(target, 'get', name) : dispatchName(target, DEFAULT_GET);
+	// A Property Get without parameters returns what the indices are for.
+	const getter = name && read && args.length > 1 && takesNothing(target, read) ? undefined : read;
 	if (name && access === 'set' && (getter || dispatched(target, 'let', name)))
 		throw new VbaRuntimeError(450);
 	const value: Variant = args.at(-1);
@@ -257,12 +263,20 @@ export async function vbStoreIndexAsync(
 	);
 }
 
+/** Whether a Property Get, which an asynchronous class has as a method, has no parameters. */
+function takesNothing(target: object, getter: string): boolean {
+	const method: unknown = Reflect.get(target, getter);
+	return typeof method === 'function' && method.length === 0;
+}
+
 /** `obj = value`: through the default member, or that of the object a read-only one gives. */
 export async function vbLetDefaultAsync(
 	target: Variant,
 	value: Variant,
 	member?: string,
+	result?: 'result',
 ): Promise<void> {
+	if (result && toValue(target).vt !== VT.Object) return;
 	if (target === null) throw new VbaRuntimeError(91);
 	const bridge = runtimeObject(target);
 	if (bridge) return await bridge.store('let', member ?? '', [], value);

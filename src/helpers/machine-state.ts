@@ -14,9 +14,9 @@ import {
 	type Value,
 } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
-import { holdObjects } from './lifetime';
+import { syncObjects } from './lifetime';
 import { session } from './session';
-import { each } from './statements';
+import { each } from './loops';
 import type { Ref } from './types';
 import { fromStored, fromVariant, toValue, type Variant } from './values';
 
@@ -61,7 +61,7 @@ class MachineState {
 
 	fetch(slot: number, target: Ref<Variant>): boolean {
 		const more = this.next(slot, target);
-		holdObjects();
+		syncObjects();
 		return more;
 	}
 
@@ -102,6 +102,7 @@ class MachineState {
 		const start = scalar(toValue(first));
 		const end = scalar(toValue(last));
 		const step = arguments.length < 6 ? vInt(1) : scalar(toValue(delta));
+		if ([start, end, step].some((v) => v.vt === VT.Null)) throw new VbaRuntimeError(94);
 		const vt = type === 'LongPtr' ? VT.LongLong : VT[type];
 		const counter = { place, vt, end, step, ascending: toDbl(step, session()) >= 0 };
 		this.counters.set(slot, counter);

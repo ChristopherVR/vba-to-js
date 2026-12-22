@@ -1,7 +1,7 @@
 // Numbers that a variable of an Enum type holds without being one of its members. VBA stores any
 // Long there; TypeScript takes a literal only from the enum, so another one is written `5 as Color`.
 import type { Expression } from 'vba-interpreter/lang';
-import type { BoundProgram, StaticType } from 'vba-interpreter/semantic';
+import type { BoundProgram, EnumMemberSymbol, StaticType } from 'vba-interpreter/semantic';
 import { castTo, type Expr } from '../ts/ast';
 import type { TypeMapper } from './types';
 
@@ -38,4 +38,16 @@ export function enumLiteral(
 	if (literal.kind !== 'lit') return expr;
 	const value = Number(literal.text) * (literal === expr ? 1 : -1);
 	return Number.isNaN(value) || has(bound, t.enumName, value) ? expr : castTo(expr, types.ts(t));
+}
+
+const LAST = 2_147_483_647;
+
+/**
+ * Members without a value count on from the one before ([MS-VBAL] 5.2.3.4). The member counts past the largest Long, from a number written before it: using it raises 6.
+ */
+export function overflows(member: EnumMemberSymbol): boolean {
+	let steps = 0;
+	let m = member;
+	for (; !m.value && m.previous; m = m.previous) steps++;
+	return steps > 0 && m.value?.kind === 'NumberLiteral' && Number(m.value.value) + steps > LAST;
 }

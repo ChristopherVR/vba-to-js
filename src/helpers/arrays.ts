@@ -13,6 +13,7 @@ import {
 	type Value,
 } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
+import { copyFields, heldFields } from './auto-fields';
 import { validFixedStringWidth } from '../bridge/fixed-string';
 import { arrayStore, wrapArray } from './array-store';
 import { session } from './session';
@@ -166,7 +167,7 @@ export function copy<T>(value: T): T {
 		return out as T;
 	}
 	if (isRecord(value)) {
-		return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, copy(v)])) as T;
+		return copyFields(value, copy) as T;
 	}
 	return value;
 }
@@ -176,8 +177,9 @@ export function copy<T>(value: T): T {
  * assigns records: a `With` block, a ByRef parameter and an address of the target stay valid.
  */
 export function storeRecord(target: Record<string, unknown>, value: Record<string, unknown>): void {
-	for (const [name, next] of Object.entries(value)) {
-		const held = target[name];
+	const old = Object.fromEntries(heldFields(target));
+	for (const [name, next] of heldFields(value)) {
+		const held = old[name];
 		const from = arrayStore(next);
 		const to = arrayStore(held);
 		if (isRecord(held) && isRecord(next)) storeRecord(held, next);

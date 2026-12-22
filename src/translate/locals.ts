@@ -17,11 +17,7 @@ export function autoInstance(sym: VariableSymbol): boolean {
 
 /** Whether a variable is one object declared As New, which its first use creates. */
 export function newInstance(sym: VariableSymbol): boolean {
-	return (
-		sym.isNew &&
-		sym.type.kind === 'object' &&
-		(sym.type.classModule !== null || sym.type.className?.toLowerCase() === 'collection')
-	);
+	return sym.isNew && sym.type.kind === 'object' && sym.type.className !== null;
 }
 
 /** The value a variable starts with (undefined for a Variant, which starts Empty). */
@@ -84,7 +80,7 @@ export function declareVariable(
 	);
 	const init = initialValue(x, sym);
 	const where = sym.declaration ? at(sym.declaration.span) : undefined;
-	if (autoInstance(sym) && init?.kind === 'new') {
+	if (autoInstance(sym) && init) {
 		return {
 			kind: 'var',
 			keyword: 'const',

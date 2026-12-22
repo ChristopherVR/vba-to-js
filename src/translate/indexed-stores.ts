@@ -29,7 +29,7 @@ export class IndexedStores {
 		const out = this.x.calls.args.forInterface(setter, args, byRef);
 		const omitted = out.some((a) => a.kind === 'spread')
 			? 0
-			: setter.params.length - 1 - out.length;
+			: setter.params.filter((p) => !p.paramArray).length - 1 - out.length;
 		return [...out, ...Array.from({ length: Math.max(0, omitted) }, () => id('undefined'))];
 	}
 

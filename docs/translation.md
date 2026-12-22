@@ -240,7 +240,7 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   `Static` variables, instance fields, arrays, Collections, Dictionaries, ByRef cells and results.
   `Class_Terminate` then runs at the end of the statement that drops the last one, as in the
   compiled program ([Object lifetimes](architecture.md#object-lifetimes)). The caller keeps a function result through the
-  statement that uses it. Exiting a `With` block by a jump retains its subject
+  statement that uses it, and a `For Each` keeps its collection and items (`withSubject`). Exiting a `With` block by a jump retains its subject
   until the block is entered again or the procedure exits.
   A class with `VB_PredeclaredId` has a lazy default instance per session.
   `Implements IShape` becomes `implements IShape`. A receiver typed as `IShape`
@@ -267,6 +267,11 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   element. The reverse translator restores the declaration, including the bounds.
   A `Static` local is the same kind of cell, hoisted. A class field `Public Cell As New Score` is a
   private cell with a `get Cell()` and `set Cell(value)` over it, so callers see a plain property.
+  A record's `As New` fields are set up by `autoFields`.
+- A `Property Let` with a ParamArray takes the assigned value as the last item of the rest
+  parameter (`let_P(k, ...items)` starts with `let v = items.pop()`), as JavaScript allows no
+  parameter after one.
+- The project's name qualifies its modules and classes (`VBAProject.Module1.Total`).
 - Ordinary module variables another module writes get a setter (`let_Total(v)`), since ES module bindings
   are read-only for importers. A writable ByRef argument uses `refTo(() => Total, let_Total)`
   so aliases see each write immediately.
@@ -293,12 +298,15 @@ helpers so a JavaScript template or equality check cannot discard that byte.
 variable under inline `On Error Resume Next`, the translated loop enters
 its body once, keeps the previous value of that variable, and leaves
 `Err.Number` available. Allocated arrays, including empty ones, retain their
-normal enumeration behavior.
+normal enumeration behavior, and resizing one inside its loop raises error 10.
+A `For` bound that is a Variant goes through `loopBound`, which gives the number of a String or
+Empty and raises error 94 for Null.
 
 ## In-memory scripting objects
 
 Translated code uses the runtime's `Scripting.Dictionary` and `VBScript.RegExp` implementations
-through `CreateObject`. Dictionary keys, indexed `Let` and `Set`, `For Each`, and regular expression
+through `CreateObject`, also for early-bound declarations (`As New Scripting.Dictionary`). The
+library's constants are members of `Scripting` (`Scripting.ForReading`). Dictionary keys, indexed `Let` and `Set`, `For Each`, and regular expression
 matches and submatches follow the same object model as compiled code. Named arguments on these
 objects and on `Collection.Add` retain their names and evaluation order on the way back to VBA.
 The numeric Variant limitations below also apply to dictionary entries.
@@ -531,6 +539,9 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **A form's layout** and the other host options of a compiled program (`lazyUserForms`, document
   events): use the compiled back end. Synchronous code raises error 445 for a form object that
   `createUserForm` gives as a Promise: translate with `async: true`.
+- **ByRef temporaries**. An expression passed for a typed ByRef parameter that the procedure writes is
+  not converted to the parameter's type first, so `Q "abc"` for `x As Long` does not raise error 13.
+- **The `UserForms` collection** is read from `host`, like any name the project does not declare.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
 
 Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that

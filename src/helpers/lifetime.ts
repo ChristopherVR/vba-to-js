@@ -90,22 +90,6 @@ function look(): void {
 	frames.at(-1)?.variables.update();
 }
 
-/** Notices what a loop header stored, before the loop's body runs: what that dropped terminates. */
-export function holdObjects(): void {
-	void endHeader();
-}
-
-/** `holdObjects` in a project whose Class_Terminate waits. */
-export async function holdObjectsAsync(): Promise<void> {
-	await endHeader();
-}
-
-function endHeader(): undefined | Promise<void> {
-	look();
-	const frame = frames.at(-1);
-	return frame && due.size ? collect(activity.depth, frame.since) : undefined;
-}
-
 function endStatement(locals: unknown[] = []): undefined | Promise<void> {
 	const frame = frames.at(-1);
 	if (!frame) return undefined;
@@ -152,13 +136,19 @@ export function trapObjects(): void {
 	frames.at(-1)?.giveBack();
 }
 
-/** An abnormal transfer out of With keeps the subject until re-entry or procedure exit. */
-export function withSubject(slot: number, subject?: unknown): void {
+/**
+ * Holds what a With block or a For Each works on until the block ends (`withSubject(slot)`). A jump
+ * or an error out of the block keeps it until the block starts again or the procedure leaves.
+ */
+export function withSubject(slot: number): void;
+export function withSubject<T>(slot: number, subject: T): T;
+export function withSubject(slot: number, subject?: unknown): unknown {
 	const subjects = frames.at(-1)!.subjects;
 	const old = subjects.get(slot);
 	hold(subject);
 	subjects.set(slot, subject);
 	drop(old);
+	return subject;
 }
 
 /** An error leaving a procedure: its objects terminate before a caller's handler runs. */
@@ -184,20 +174,22 @@ function* leaving(result: unknown): Steps<void> {
 	const frame = frames.at(-1)!;
 	const outermost = frames.length === 1;
 	const aborted = frame.failed && toVbaError(frame.failure) instanceof VbaAbort;
-	let left = false;
 	try {
 		escapeGiven();
 		for (const module of modules) module.update();
 		if (outermost) escapeResult(result);
+		// What the failed procedure was given goes with it, before a caller's handler runs.
+		if (frame.failed && !aborted) frames.at(-2)?.giveBack();
 		frame.leave();
 		if (aborted) return;
 		if (frame.failed) {
-			// The temporaries of the call go too. What the terminated objects held in turn goes with
-			// the statement of the caller, whose turn it is by then.
-			frames.at(-2)?.giveBack();
+			// What the terminated objects held in turn goes with the caller's statement.
 			const depth = activity.depth--;
-			left = true;
-			yield collect(depth, frame.since);
+			try {
+				yield collect(depth, frame.since);
+			} finally {
+				activity.depth = depth;
+			}
 		}
 		if (!outermost) return;
 		try {
@@ -209,7 +201,7 @@ function* leaving(result: unknown): Steps<void> {
 		}
 	} finally {
 		frames.pop();
-		if (!left) activity.depth--;
+		activity.depth--;
 		if (outermost) given = [];
 		// What an aborted run left behind belongs to no statement.
 		if (aborted && outermost) due.take(0, 0);

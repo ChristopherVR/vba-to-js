@@ -13,7 +13,7 @@ import { eachSource } from './async-members';
 import { VbEvent } from './events';
 import { registerCell, replace } from './counted';
 import { captureError } from './errors';
-import { holdObjectsAsync } from './lifetime';
+import { syncObjectsAsync } from './lifetime';
 import { machineState } from './machine-state';
 import { Debug, flushLater, printParts } from './objects';
 import { orderedArgs } from './runtime-object';
@@ -235,7 +235,7 @@ class MachineStateAsync {
 
 	async fetch(slot: number, target: Ref<Variant>): Promise<boolean> {
 		const more = await this.next(slot, target);
-		await holdObjectsAsync();
+		await syncObjectsAsync();
 		return more;
 	}
 

@@ -48,6 +48,7 @@ export class VbaProject {
 			...(options.constants ? { constants: options.constants } : {}),
 			globals: options.hostGlobals,
 			globalObject: true,
+			projectName: 'VBAProject',
 			documentObjects: inputs.filter((m) => m.kind === 'document').map((m) => m.name),
 		});
 		for (const input of inputs) {

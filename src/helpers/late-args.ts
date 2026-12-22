@@ -93,6 +93,7 @@ export function memberArguments(
 		const value = args.pop();
 		const indices = params.slice(0, -1);
 		args = place(args, indices);
+		// place() has taken a ParamArray, which may be empty, off the end of the list.
 		while (args.length < indices.length) args.push(Missing);
 		args.push(value);
 	} else if (params) args = place(args, params);
@@ -106,7 +107,8 @@ export function memberArguments(
 		if (arg === Missing) return undefined;
 		const writable = refs.has(String(i));
 		if (arg instanceof LateReference && writable) return arg.place;
-		const type = types?.[i];
+		// The value of a setter is its last parameter, whatever a ParamArray before it holds.
+		const type = setter && i === args.length - 1 ? types?.at(-1) : types?.[i];
 		const convert = (from: Variant): Variant => {
 			const typed = fromStored(letAs(Number(type), toValue(from), session()));
 			return writable ? ref(typed) : typed;

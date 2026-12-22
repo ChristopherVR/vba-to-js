@@ -24,7 +24,14 @@ import { VariantMath } from './library-adapter';
 import { CBool, CByte, CDate, CInt, CLng, CSng, CStr } from './library-text';
 import { session } from './session';
 import { vbCall } from './statements';
-import { nativeVariant, readDefault, toValue, type Variant } from './values';
+import {
+	fromStored,
+	nativeVariant,
+	readDefault,
+	toValue,
+	type Variant,
+	type VbDate,
+} from './values';
 
 /** A value stored into a `Boolean`. */
 export const asBoolean = CBool;
@@ -49,8 +56,9 @@ export function asDouble(value: Variant): number {
 export const asCurrency = VariantMath.CCur;
 /** A value stored into a `Decimal`. */
 export const asDecimal = VariantMath.CDec;
-/** A value stored into a `Date`. */
-export const asDate = CDate;
+/** A value stored into a `Date`; a number of a declared type out of range raises 6, not 13. */
+export const asDate = (value: Variant, typed?: 'typed'): VbDate =>
+	typed ? (fromStored(letAs(VT.Date, toValue(value), session(), true)) as VbDate) : CDate(value);
 /** A value stored into a `String`. */
 export const asString = CStr;
 

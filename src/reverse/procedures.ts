@@ -13,7 +13,7 @@ import { ProcedureContext, type ModuleContext } from './context';
 import { bodyOf, isGoSubTarget } from './function-shape';
 import { unwrapLifetimes } from './lifetimes';
 import { hasMachine, MachineWriter, unwrapMachineCleanup } from './machine';
-import { annotated, arraySuffix, ParameterWriter } from './params';
+import { annotated, arraySuffix, ParameterWriter, restoreValueParameter } from './params';
 import {
 	resultTypeOf,
 	returnedValue,
@@ -46,6 +46,7 @@ export class ProcedureWriter {
 				'A generator has no VBA form (VBA cannot suspend a procedure): return an array or Collection of the values instead',
 			);
 		spec.bind?.(proc);
+		restoreValueParameter(node, this.ctx);
 		const params = new ParameterWriter(this.ctx, proc, st, node.params);
 		const list = [...(spec.leading ?? []), ...node.params.map((p) => params.param(p))].join(', ');
 		const isStatic =

@@ -14,12 +14,13 @@ import type {
 	WithStatement,
 } from 'vba-interpreter/lang';
 import { binary, call, exprStmt, id, lit, str, type Expr, type IfStmt, type Stmt } from '../ts/ast';
-import { VARIANT } from 'vba-interpreter/semantic';
+import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import type { BodyTranslator } from './body';
 import { at, type LoopFrame } from './context';
-import { dropsObjects, endTest, holdsObject } from './lifetime';
+import { dropsObjects, endTest, heldCollection, holdsObject } from './lifetime';
 import { variantExpr, wideNumber } from './numeric-variant';
 import { Selection } from './select';
+import { categoryOf } from './types';
 import { isStable, literalNumber, withName } from './stable';
 
 export class ControlTranslator {
@@ -87,6 +88,8 @@ export class ControlTranslator {
 		// A Variant counter takes an object's value, as every typed one does.
 		if (counterType.kind === 'variant' && this.mayBeObject(s.start))
 			start = call(this.x.helper('asVariant'), [start]);
+		if (counterType.kind === 'variant' && this.unchecked(s.start))
+			start = call(this.x.helper('loopBound'), [start, str('start')]);
 		const end = this.once(s.end, s.body, 'End', pre);
 		const stepValue0 = s.step ? literalNumber(s.step) : 1;
 		// VBA evaluates start, end and step in that order: hoisting end or step hoists start too.
@@ -119,7 +122,8 @@ export class ControlTranslator {
 							counterType.name === 'Single' ||
 							counterType.name === 'Date' ||
 							(counterType.name === 'Long' &&
-								(this.body.ctx.options.overflowChecks ?? this.body.proc.jumps.trapsErrors)))
+								(!Number.isInteger(stepValue0 ?? 1) ||
+									(this.body.ctx.options.overflowChecks ?? this.body.proc.jumps.trapsErrors))))
 					? counterType.name
 					: null;
 		let delta: Expr | undefined;
@@ -184,6 +188,11 @@ export class ControlTranslator {
 		return [...pre, ...loop];
 	}
 
+	/** Whether a bound may be Null, Empty or text, which JavaScript compares in its own way. */
+	private unchecked(e: Expression): boolean {
+		return this.x.typeOf(e).kind === 'variant' && !this.x.calls.fromHost(e);
+	}
+
 	/** Whether a loop bound may be an object, whose default member is its value. */
 	private mayBeObject(e: Expression): boolean {
 		const type = this.x.typeOf(e);
@@ -208,10 +217,18 @@ export class ControlTranslator {
 		force = false,
 		preserveSubtype = false,
 	): Expr {
-		const written = preserveSubtype ? variantExpr(this.x, e) : this.x.expr(e);
+		const text = categoryOf(this.x.typeOf(e)) === 'string';
+		// JavaScript would compare text letter by letter, and join it to the counter.
+		const written = text
+			? this.x.coerced(e, scalarType('Double'))
+			: preserveSubtype
+				? variantExpr(this.x, e)
+				: this.x.expr(e);
 		const object = this.mayBeObject(e);
-		const value = object ? call(this.x.helper('asVariant'), [written]) : written;
-		force ||= object;
+		const read = object ? call(this.x.helper('asVariant'), [written]) : written;
+		const check = this.unchecked(e);
+		const value = check ? call(this.x.helper('loopBound'), [read]) : read;
+		force ||= object || check || text;
 		if (!force && isStable(e, loopBody, this.body)) return value;
 		const counterName = role === 'End' ? 'last' : 'step';
 		const name = this.body.proc.fresh(counterName);
@@ -224,25 +241,26 @@ export class ControlTranslator {
 	forEach(s: ForEachStatement): Stmt[] {
 		const element = this.x.expr(s.element);
 		const t = this.x.typeOf(s.collection);
-		const source = this.x.expr(s.collection);
+		const { source, release } = heldCollection(this.x, s);
 		const resumeItem: Expr[] =
 			this.body.wrap && element.kind === 'id' ? [{ kind: 'array', items: [element] }] : [];
 		const iterable =
 			t.kind === 'object' && t.className?.toLowerCase() === 'collection'
 				? source
 				: call(this.x.helper('each'), [source, ...resumeItem]);
-		return this.loop('For', () => ({
+		const loop = this.loop('For', () => ({
 			kind: 'forOf',
 			left: element,
 			right: iterable,
 			body: [
 				...(this.body.proc.objectSlots && holdsObject(t.kind === 'array' ? t.element : VARIANT)
-					? [exprStmt(call(this.x.helper('holdObjects')))]
+					? this.body.endObjects()
 					: []),
 				...this.body.list(s.body, s.span.end.offset, s.span.start.line),
 			],
 			at: at(s.span),
 		}));
+		return [...loop, ...release];
 	}
 
 	doLoop(s: DoLoopStatement): Stmt[] {

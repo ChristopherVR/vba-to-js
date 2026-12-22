@@ -7,6 +7,7 @@ import {
 	type ObjectType,
 	type StaticType,
 } from 'vba-interpreter/semantic';
+import { throughResult } from './through-result';
 import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { basicStore, coerceLet, storeReference } from './coerce';
@@ -151,6 +152,8 @@ export class AssignTranslator {
 
 	assignment(s: AssignmentStatement): Stmt[] {
 		const target = s.target;
+		const through = throughResult(this.x, s);
+		if (through) return [stmt(through, s)];
 		const b =
 			target.kind === 'Name' || target.kind === 'MemberAccess'
 				? this.ctx.bound.binding(target)

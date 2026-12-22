@@ -49,6 +49,36 @@ function missingInitializer(node: B.Node | undefined, ctx: ModuleContext): boole
 /** Events of a UserForm that declare every parameter ByRef, which their handlers must match. */
 const BYREF_EVENTS = /^UserForm_(QueryClose|Zoom)$/i;
 
+/**
+ * `let_P(k, ...items) { let v: Variant = items.pop(); ... }`: the translator's Property Let with a
+ * ParamArray, whose value is a parameter again.
+ */
+export function restoreValueParameter(
+	node: { params: B.Node[]; body: B.Node },
+	ctx: ModuleContext,
+): void {
+	const rest = node.params.at(-1);
+	if (ctx.handwritten || rest?.type !== 'RestElement' || node.body.type !== 'BlockStatement')
+		return;
+	const at = node.body.body.findIndex((s) => s.type !== 'EmptyStatement');
+	const first = node.body.body[at];
+	const d = first?.type === 'VariableDeclaration' ? first.declarations[0] : undefined;
+	const init = d?.init;
+	if (
+		d?.id.type !== 'Identifier' ||
+		init?.type !== 'CallExpression' ||
+		init.callee.type !== 'MemberExpression' ||
+		init.callee.property.type !== 'Identifier' ||
+		init.callee.property.name !== 'pop' ||
+		init.callee.object.type !== 'Identifier' ||
+		rest.argument.type !== 'Identifier' ||
+		init.callee.object.name !== rest.argument.name
+	)
+		return;
+	node.body.body.splice(at, 1);
+	node.params.push(d.id);
+}
+
 export class ParameterWriter {
 	/** Statements the body starts with (defaults of missing arguments, unpacked parameters). */
 	readonly setup: ((st: StatementWriter) => void)[] = [];

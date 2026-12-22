@@ -126,9 +126,11 @@ export class ExactSurface {
 		)
 			return;
 		if (form.style === 'accessor') return this.accessor(bp, form.name, result);
+		// The value of a Property Let with a ParamArray is the last item of the rest.
+		const taken = bp.params.slice(0, params.length);
 		const invoked = call(
 			this.place(form.name),
-			bp.params.map((p, i) => this.argument(p, params[i]!.name)),
+			taken.map((p, i) => this.argument(p, params[i]!.name)),
 		);
 		this.ctx.waits?.calls.set(invoked, bp);
 		const called = exportedVariant(bp)
@@ -140,7 +142,7 @@ export class ExactSurface {
 		this.members.push({
 			kind: 'method',
 			name: form.name,
-			params: bp.params.map((p, i) => this.param(p, params[i]!)),
+			params: taken.map((p, i) => this.param(p, params[i]!)),
 			returnType: out?.type ?? 'void',
 			body,
 		});

@@ -78,6 +78,10 @@ export class StorageStatements {
 		const target = this.x.expr(s.target);
 		const type = this.x.typeOf(s.target);
 		if (type.kind === 'udt') {
+			// Between records of one type it is an assignment.
+			const source = this.x.typeOf(s.value);
+			if (s.kind === 'LSet' && source.kind === 'udt' && source.udt === type.udt)
+				return [stmt(assign(target, call(this.x.helper('copy'), [this.x.expr(s.value)])), s)];
 			const args = s.kind === 'LSet' && recordArguments(this.x, s.target, s.value);
 			if (args) return [stmt(call(this.x.helper('LSetRecord'), args), s)];
 			return this.body.untranslated(

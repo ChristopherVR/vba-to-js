@@ -30,7 +30,7 @@ export const WAITING_CALLBACK: ReadonlySet<string> = new Set([
 
 /** The end of an object's life: they wait when a Class_Terminate of the project does. */
 export const WAITING_LIFETIME: ReadonlySet<string> = new Set([
-	...['syncObjects', 'holdObjects', 'tested', 'finishObjects'],
+	...['syncObjects', 'tested', 'finishObjects'],
 ]);
 
 /** Every helper with an awaited form, the others being reached another way (see the translator). */
@@ -84,7 +84,14 @@ export const INSPECTS: ReadonlySet<string> = new Set([
 export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 	...['ArrayOf', 'ArrayOfBaseOne', 'VbaArrayOf', 'Erase', 'LBound', 'UBound', 'ReDim'],
 	...['ReDimPreserve', 'ReDimPreserveVariant', 'asByteArray', 'copy', 'copyArray', 'copyArgument'],
-	...['newArray', 'newFixedStringArray', 'newObjectArray', 'redimmed', 'redimmedLike'],
+	...[
+		'newArray',
+		'newFixedStringArray',
+		'newObjectArray',
+		'autoFields',
+		'redimmed',
+		'redimmedLike',
+	],
 	...['isVbArray', 'paramArray', 'LSetRecord', 'asNumericVariant', 'nativeVariant'],
 	...['variantResult', 'optionalValue', 'unwrapOptionalValue', 'fromValue', 'toValue'],
 	...['setReference', 'basicLocal', 'fixedString', 'fixedStringRef', 'IsObject', 'IsMissing'],

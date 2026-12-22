@@ -1,6 +1,7 @@
 // Whole programs whose output is known (`__parity__/programs.txt`): each is its modules
 // (`--- Name kind`) and what `Main` prints, with `error n` last when it stops on an error.
 import { readFileSync } from 'node:fs';
+import { browserPlatform, MemoryFileSystem } from 'vba-interpreter/browser';
 import type { VbaModuleInput } from '../../front/project';
 
 export interface Program {
@@ -34,6 +35,13 @@ export const PROGRAMS = read('../__parity__/programs.txt');
 
 /** Programs that compiled code does not run the same yet, with what the interpreter prints. */
 export const TRANSLATED = read('../__parity__/translated.txt');
+
+/** Programs about a host that has no files. */
+const WITHOUT_FILES: ReadonlySet<string> = new Set(['files 1']);
+
+/** The empty in-memory file system each run of a program has. */
+export const filesFor = (p: Pick<Program, 'name'>) =>
+	WITHOUT_FILES.has(p.name) ? {} : { platform: browserPlatform({ files: new MemoryFileSystem() }) };
 
 /** What a program printed, with the error it stopped on as `__parity__` writes it. */
 export const outcome = (printed: readonly string[], error: unknown): string =>

@@ -3,17 +3,19 @@
 // coercion in `coerce.ts`; this class dispatches and translates names and literals.
 import type { ArrayBound, Expression, NameExpression } from 'vba-interpreter/lang';
 import {
+	SCRIPTING_CONSTANTS,
 	scalarType,
 	type Binding,
 	type ParamSymbol,
 	type StaticType,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
-import { tsIdentifier } from '../bridge/names';
+import { implicitConversion, tsIdentifier } from '../bridge/names';
 import { call, id, lit, member, present, str, type Expr } from '../ts/ast';
 import { CallTranslator } from './calls';
 import { coerce } from './coerce';
 import type { LocalBinding, ModuleContext, ProcedureContext } from './context';
+import { overflows } from './enums';
 import { autoInstance } from './locals';
 import { variantExpr } from './numeric-variant';
 import { plainText } from './null-text';
@@ -243,11 +245,14 @@ export class ExpressionTranslator {
 				return id(this.localName(b.symbol));
 			case 'enumMember': {
 				const owner = this.enumOwner(b.symbol.enumName, b.symbol.module);
-				return this.calls.objects.get(owner, b.symbol.name, true);
+				const value = this.calls.objects.get(owner, b.symbol.name, true);
+				return overflows(b.symbol) ? call(this.helper(implicitConversion('Long')), [value]) : value;
 			}
 			case 'enum':
 				return this.enumOwner(b.symbol.name, b.symbol.module);
 			case 'libraryConstant':
+				if (SCRIPTING_CONSTANTS.has(b.entry.name.toLowerCase()))
+					return member(this.helper('Scripting'), b.entry.name);
 				return this.helper(b.entry.name);
 			case 'libraryObject':
 				// `Err` is an object VBA code can hold; `Debug` is not a value at all.

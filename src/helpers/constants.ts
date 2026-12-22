@@ -271,3 +271,37 @@ export const vbTab = '\t';
 export const vbBack = '\b';
 export const vbFormFeed = '\f';
 export const vbVerticalTab = '\u000b';
+/** The constants of the Scripting library. */
+export const Scripting = {
+	BinaryCompare: 0,
+	TextCompare: 1,
+	DatabaseCompare: 2,
+	ForReading: 1,
+	ForWriting: 2,
+	ForAppending: 8,
+	TristateTrue: -1,
+	TristateFalse: 0,
+	TristateMixed: -2,
+	TristateUseDefault: -2,
+	WindowsFolder: 0,
+	SystemFolder: 1,
+	TemporaryFolder: 2,
+	StdIn: 0,
+	StdOut: 1,
+	StdErr: 2,
+	UnknownType: 0,
+	Removable: 1,
+	Fixed: 2,
+	Remote: 3,
+	CDRom: 4,
+	RamDisk: 5,
+	Normal: 0,
+	ReadOnly: 1,
+	Hidden: 2,
+	System: 4,
+	Volume: 8,
+	Directory: 16,
+	Archive: 32,
+	Alias: 1024,
+	Compressed: 2048,
+} as const;

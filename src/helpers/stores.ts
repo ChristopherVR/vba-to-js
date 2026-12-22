@@ -213,7 +213,13 @@ function memberKey(target: object, name: string): string {
 }
 
 /** `obj = value`: Let through the declared default setter or the host's conventional name. */
-export function vbLetDefault(target: Variant, value: Variant, member?: string): void {
+export function vbLetDefault(
+	target: Variant,
+	value: Variant,
+	member?: string,
+	result?: 'result',
+): void {
+	if (result && !isObject(target)) return;
 	if (target === null) throw new VbaRuntimeError(91);
 	const bridge = runtimeObject(target);
 	if (bridge) return bridge.store('let', member ?? '', [], value);
