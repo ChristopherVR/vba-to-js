@@ -15271,3 +15271,223 @@ Integer
 Integer
 Single
 Integer
+=== statements that write a variable of another module
+--- M standard
+Sub Main()
+Dim r As R, e, i As Integer
+On Error Resume Next
+ReDim V(2): Debug.Print UBound(V); Err.Number: Err.Clear
+ReDim Preserve V(3): Debug.Print UBound(V); Err.Number: Err.Clear
+S = "abcd": Mid(S, 2, 1) = "X": Debug.Print S; Err.Number: Err.Clear
+LSet S = "z": Debug.Print "[" & S & "]"; Err.Number: Err.Clear
+RSet S = "y": Debug.Print "[" & S & "]"; Err.Number: Err.Clear
+For N = 1 To 2: Debug.Print N;: Next: Debug.Print N; Err.Number: Err.Clear
+For Each E1 In Array(1, 2): Debug.Print E1;: Next: Debug.Print Err.Number: Err.Clear
+For Each O In New Collection: Next: Debug.Print Err.Number: Err.Clear
+r.A = 5: LSet Rr = r: Debug.Print Rr.A; Err.Number: Err.Clear
+ReDim D(4): Debug.Print UBound(D); Err.Number: Err.Clear
+Erase D: Debug.Print Err.Number: Err.Clear
+Mid$(F, 1) = "qq": Debug.Print F; Err.Number: Err.Clear
+Other.N = 7: Mid(Other.S, 1, 1) = "k": Debug.Print Other.N; Other.S; Err.Number: Err.Clear
+Swap N, i: Debug.Print N; i; Err.Number
+ReDim Q(1) As Long: Debug.Print TypeName(Q); Err.Number
+End Sub
+Sub Swap(a As Long, b As Integer)
+a = 9: b = 8
+End Sub
+--- Other standard
+Type R
+A As Long
+End Type
+Public V, S As String, N As Long, E1, O As Object, Rr As R, D() As Long, F As String * 4, Q
+--- prints
+ 2  0 
+ 3  0 
+aXcd 0 
+[z   ] 0 
+[   y] 0 
+ 1  2  3  0 
+ 1  2  0 
+ 0 
+ 5  0 
+ 4  0 
+ 0 
+qq   0 
+ 7 k  y 0 
+ 9  8  0 
+Long() 0 
+=== the same with a handler
+--- M standard
+Sub Main()
+Dim i
+For N = 3 To 1 Step -1
+If N = 2 Then Exit For
+Next
+Debug.Print N
+For Each E1 In Array(4, 5): i = i + E1: Next
+Debug.Print i; TypeName(E1): Jump
+ReDim V(1, 2): Debug.Print UBound(V, 2)
+S = "xyz": Mid(S, 2) = "Q": Debug.Print S
+End Sub
+Sub Jump()
+For N = 1 To 3
+If N = 2 Then GoTo out
+Next
+out: Debug.Print N
+End Sub
+--- Other standard
+Public V, S As String, N As Long, E1
+--- prints
+ 2 
+ 9 Integer
+ 2 
+ 2 
+xQz
+=== a for each whose collection fails
+--- M standard
+Sub Main()
+Dim e, w(3), o As Object
+On Error Resume Next
+For Each e In o: Debug.Print "body": Next
+Debug.Print Err.Number: Err.Clear
+For Each e In o.Items: Debug.Print "body": Next
+Debug.Print Err.Number: Err.Clear
+For Each e In F(): Debug.Print "body": Next
+Debug.Print Err.Number: Err.Clear
+For e = F() To 3: Debug.Print "body": Exit For: Next
+Debug.Print Err.Number: Err.Clear
+Debug.Print "-"
+Debug.Print Err.Number: Err.Clear
+For Each e In w(9): Debug.Print "body": Next
+Debug.Print Err.Number: Err.Clear
+Debug.Print "end"
+End Sub
+Function F()
+Err.Raise 6
+End Function
+--- prints
+body
+ 91 
+ 91 
+ 6 
+body
+ 6 
+-
+ 0 
+ 9 
+end
+=== a for each that fails, again in a loop
+--- M standard
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Function Bad(ByVal c As C)
+Err.Raise 6
+End Function
+Sub Main()
+Dim e, i, o As Object, v
+On Error Resume Next
+For i = 1 To 2
+For Each e In Bad(Mk(i)): Debug.Print "body": Next
+Debug.Print Err.Number: Err.Clear
+For Each e In o: Debug.Print "once": Next
+Debug.Print Err.Number: Err.Clear
+For Each e In Mk(i + 5): Debug.Print "object": Next
+Debug.Print Err.Number: Err.Clear
+For Each e In Array(Mk("a"), Mk("b")): Debug.Print e.N: Set e = Nothing: Next
+Next
+Debug.Print "end"
+End Sub
+--- C class
+Public N
+Private Sub Class_Terminate(): Debug.Print "~" & N: End Sub
+--- prints
+~1
+ 6 
+once
+ 91 
+~6
+object
+ 438 
+a
+b
+~a
+~b
+~2
+ 6 
+once
+ 91 
+~7
+object
+ 438 
+a
+b
+~a
+~b
+end
+=== for headers that fail
+--- M standard
+Function Bad()
+Err.Raise 6
+End Function
+Function Three()
+Three = 3
+End Function
+Sub Main()
+Dim i, e, n As Long
+On Error Resume Next
+For i = Bad() To 3: Debug.Print "start"; i: Next
+Debug.Print Err.Number; i: Err.Clear
+For i = 1 To Bad(): Debug.Print "end"; i: Next
+Debug.Print Err.Number; i: Err.Clear
+For i = 1 To 2 Step Bad(): Debug.Print "step"; i: Next
+Debug.Print Err.Number; i: Err.Clear
+For n = Bad() To Three(): Debug.Print "long"; n: Next
+Debug.Print Err.Number; n: Err.Clear
+For n = 1 To CLng("x"): Debug.Print "long"; n: Next
+Debug.Print Err.Number; n: Err.Clear
+For Each e In Bad(): Debug.Print "each": Next
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+start
+ 92 
+end
+ 92 
+step
+ 92 
+long 0 
+ 92  0 
+long 0 
+ 92  0 
+ 6 
+=== while and select that fail
+--- M standard
+Function Bad()
+Err.Raise 6
+End Function
+Sub Main()
+Dim i
+On Error Resume Next
+Do While Bad(): Debug.Print "do": i = i + 1: If i > 1 Then Exit Do
+Loop
+Debug.Print Err.Number: Err.Clear
+Do: Debug.Print "loop": Loop While Bad()
+Debug.Print Err.Number: Err.Clear
+Select Case Bad()
+Case 1: Debug.Print "one"
+Case Else: Debug.Print "else"
+End Select
+Debug.Print Err.Number: Err.Clear
+If Bad() Then Debug.Print "then" Else Debug.Print "else"
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+do
+do
+ 6 
+loop
+ 6 
+ 6 
+then
+ 6 
