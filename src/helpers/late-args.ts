@@ -2,6 +2,7 @@
 // method with a writable ByRef parameter may receive the caller's storage.
 import { letAs, placeArguments, VbaRuntimeError } from 'vba-interpreter/runtime';
 import { DISPATCH_PREFIX } from '../bridge/names';
+import { boundary, outgoing } from './boundary';
 import { dispatchName } from './lookup';
 import { NamedArgument } from './runtime-object';
 import { session } from './session';
@@ -37,6 +38,14 @@ export function hostArgument(arg: Variant): Variant {
 	if (arg instanceof NamedArgument && arg.value instanceof LateReference)
 		return new NamedArgument(arg.name, arg.value.snapshot);
 	return arg;
+}
+
+/** A value for a late-bound member of an object known only now. */
+export function lateValue(target: object, value: Variant): Variant {
+	if (!boundary.exact || value === undefined) return value;
+	if (value instanceof NamedArgument)
+		return new NamedArgument(value.name, lateValue(target, value.value));
+	return outgoing(target, toValue(value), value);
 }
 
 /** A dispatch signature spells optional parameters as name? and a ParamArray as name*. */
@@ -79,7 +88,8 @@ export function memberArguments(
 	} else if (params) args = place(args, params);
 	const types = metadata('types')?.split(',');
 	const refs = new Set(metadata('ref')?.split(','));
-	if (!params && !types && !refs.size) return args.map(hostArgument);
+	if (!params && !types && !refs.size)
+		return args.map(hostArgument).map((arg) => lateValue(target, arg));
 	const rest = refs.has('*') ? (params?.length ?? 0) : Infinity;
 	return args.map((arg, i) => {
 		if (arg instanceof LateReference && i >= rest) return arg;

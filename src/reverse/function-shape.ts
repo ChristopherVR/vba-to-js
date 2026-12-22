@@ -95,7 +95,7 @@ export function variantInvocation(e: B.CallExpression): B.CallExpression | null 
 		: null;
 }
 
-const isFunction = (n: { type: string }): boolean =>
+export const isFunction = (n: { type: string }): boolean =>
 	n.type === 'FunctionDeclaration' ||
 	n.type === 'FunctionExpression' ||
 	n.type === 'ArrowFunctionExpression' ||

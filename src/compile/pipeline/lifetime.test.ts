@@ -48,6 +48,37 @@ describe('Class_Terminate', () => {
 		]);
 	});
 
+	it('holds a result called without parentheses, and what a callee stores in a temporary', async () => {
+		const src = lines(
+			'Function Fresh() As C',
+			'Set Fresh = New C',
+			'Fresh.Tag = "fresh"',
+			'End Function',
+			'Sub Look(ByVal c As C)',
+			'Debug.Print "look " & c.Tag',
+			'Set c = Nothing',
+			'Debug.Print "looked"',
+			'End Sub',
+			'Sub Fill(v As Variant)',
+			'Set v = Fresh',
+			'Debug.Print "filled " & v.Tag',
+			'End Sub',
+			'Sub Main()',
+			'Look Fresh',
+			'Fill 1 + 1',
+			'Debug.Print "end"',
+			'End Sub',
+		);
+		expect(await printed([tracer, mod(src)])).toEqual([
+			'look fresh',
+			'looked',
+			'bye fresh',
+			'filled fresh',
+			'bye fresh',
+			'end',
+		]);
+	});
+
 	it('releases locals in reverse order of declaration when a procedure leaves', async () => {
 		const src = lines(
 			make,
@@ -243,5 +274,30 @@ describe('array elements passed ByRef', () => {
 			'End Sub',
 		);
 		expect(await printed(src)).toEqual(['in call 10 ', 'after 10  1 ']);
+	});
+});
+
+describe('temporaries of a test', () => {
+	it('unlock their array before the body runs', async () => {
+		const src = lines(
+			'Function F(x As Long) As Boolean',
+			'x = x + 1',
+			'F = x < 3',
+			'End Function',
+			'Sub Main()',
+			'Dim a() As Long',
+			'ReDim a(1 To 2)',
+			'Do While F(a(1))',
+			'ReDim Preserve a(1 To 3)',
+			'Debug.Print a(1)',
+			'Loop',
+			'If F(a(2)) Then ReDim Preserve a(1 To 4)',
+			'Select Case F(a(3))',
+			'Case True: ReDim a(1 To 5)',
+			'End Select',
+			'Debug.Print UBound(a)',
+			'End Sub',
+		);
+		expect(await printed(src)).toEqual([' 1 ', ' 2 ', ' 5 ']);
 	});
 });

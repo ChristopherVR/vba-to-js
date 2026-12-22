@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reverseModules } from '../reverse/index';
 import { runVba } from '../reverse/test-support/execute';
+import { translateModules } from './index';
 import { translateAndRun } from './test-support/run';
 
 const trace = `Public Tag As String
@@ -180,5 +181,111 @@ End Sub
 			trace.replace('Debug.Print "new"', 'Set saved = Me'),
 		);
 		expect(printed).toEqual(['kept']);
+	});
+});
+
+describe('Class_Terminate of objects that outlive a call', () => {
+	it('terminates what module variables, fields, statics and arrays drop', async () => {
+		const { printed, reversed } = await run(
+			`Private saved As Trace
+Private list(1 To 2) As Trace
+Function Make(ByVal name As String) As Trace
+    Set Make = New Trace
+    Make.Tag = name
+End Function
+Sub Main()
+    Static kept As Trace
+    Set saved = Make("a")
+    Set saved = Make("b")
+    Set list(1) = Make("c")
+    Set kept = Make("outer")
+    Set kept.Inner = Make("inner")
+    Erase list
+    Set saved = Nothing
+    Set kept = Nothing
+    Debug.Print "done"
+End Sub
+`,
+			trace
+				.replace('Debug.Print "new"', '')
+				.replace('Public Fail', 'Public Inner As Trace\nPublic Fail'),
+		);
+		expect(printed).toEqual([
+			'release a',
+			'release c',
+			'release b',
+			'release outer',
+			'release inner',
+			'done',
+		]);
+		expect(await runVba(reversed, 'Main')).toEqual({ lines: printed, error: null });
+	});
+
+	it('never terminates a cycle, as VBA does not, until it is broken', async () => {
+		const klass = trace
+			.replace('Debug.Print "new"', '')
+			.replace('Public Fail', 'Public Inner As Trace\nPublic Fail');
+		const { printed, reversed } = await run(
+			`Sub Cycle(ByVal cut As Boolean)
+    Dim a As New Trace, b As New Trace
+    a.Tag = "a"
+    b.Tag = "b"
+    Set a.Inner = b
+    Set b.Inner = a
+    If cut Then Set b.Inner = Nothing
+End Sub
+Sub Main()
+    Cycle False
+    Debug.Print "leaked"
+    Cycle True
+    Debug.Print "done"
+End Sub
+`,
+			klass,
+		);
+		expect(printed).toEqual(['leaked', 'release a', 'release b', 'done']);
+		expect(await runVba(reversed, 'Main')).toEqual({ lines: printed, error: null });
+	});
+
+	it('leaves what a ByRef cell of JavaScript holds to JavaScript', async () => {
+		const source = `Public Sub Main(ByRef made As Trace, ByRef old As Trace)
+    Set made = New Trace
+    made.Tag = "made"
+    Set old = New Trace
+    old.Tag = "first"
+    Set old = Nothing
+    Debug.Print "end"
+End Sub
+`;
+		const klass = `Public Tag As String
+Private Sub Class_Terminate()
+    Debug.Print "release " & Tag
+End Sub
+`;
+		const cells = [{ value: null as { Tag: string } | null }, { value: null }] as const;
+		const modules = [
+			{ name: 'M', kind: 'standard' as const, source },
+			{ name: 'Trace', kind: 'class' as const, source: klass },
+		];
+		const { printed, error } = await translateAndRun(modules, 'M', 'Main', {}, {}, cells);
+		expect(error).toBeNull();
+		expect(printed).toEqual(['end']);
+		expect(cells[0].value?.Tag).toBe('made');
+		expect(cells[1].value).toBeNull();
+	});
+
+	it('leaves projects without a Class_Terminate as they were', () => {
+		const modules = [
+			{
+				name: 'M',
+				kind: 'standard' as const,
+				source: 'Public saved As Trace\nSub Main()\n    Set saved = New Trace\nEnd Sub\n',
+			},
+			{ name: 'Trace', kind: 'class' as const, source: 'Public Tag As String\n' },
+		];
+		const code = translateModules(modules)
+			.modules.map((m) => m.code)
+			.join('\n');
+		expect(code).not.toMatch(/moduleObjects|beginObjects|syncObjects|@vba:owned/);
 	});
 });

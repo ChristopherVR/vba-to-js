@@ -10,7 +10,7 @@
 // The pass runs before `LimitInstrumenter`, so the depth is still the procedure's own when the
 // releases queue objects.
 import type { BoundProcedure } from 'vba-interpreter/semantic';
-import { assign, exprStmt, prop, rtCall, throwStmt } from '../ir/build';
+import { assign, exprStmt, method, prop, rtCall, throwStmt } from '../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
 import { holdsObjects } from './analysis';
 import { ME, type ProcContext } from './context';
@@ -45,6 +45,10 @@ export class LifetimeInstrumenter {
 		const block = this.block(body, release);
 		const handler: JsStmt[] = [
 			exprStmt(assign(prop(RUN_GUARD, 'depth'), DEPTH)),
+			// The statement that failed gives back what it borrowed.
+			...(this.ctx.pins > 0 && !this.ctx.flat
+				? [exprStmt(method(prop(GUARD, 'pins'), 'unpin', PIN_MARK))]
+				: []),
 			...release,
 			exprStmt(this.L.settle(rtCall('gcErr', THROWN, DEPTH, QUEUE_MARK))),
 			throwStmt(THROWN),

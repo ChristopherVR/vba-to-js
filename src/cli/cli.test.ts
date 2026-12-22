@@ -35,6 +35,11 @@ describe('parseArgs', () => {
 			camelCase: true,
 		});
 		expect(parseArgs(['reverse', 'a.ts', '--helpers=./h'])).toMatchObject({ helpers: './h' });
+		expect(parseArgs(['translate', 'a.bas', '--exact-numbers', 'string'])).toMatchObject({
+			exactNumbers: 'string',
+		});
+		expect(() => parseArgs(['translate', 'a.bas', '--exact-numbers=float'])).toThrow(/bigint/);
+		expect(() => parseArgs(['compile', 'a.bas', '--exact-numbers=bigint'])).toThrow(/compile/);
 		expect(parseArgs([]).command).toBe('help');
 	});
 

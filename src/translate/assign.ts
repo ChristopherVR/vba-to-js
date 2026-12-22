@@ -22,7 +22,7 @@ import { recordArguments } from './records';
 import { accessorForm } from './members';
 import { autoInstance } from './locals';
 import { isByteArray } from './types';
-import { wideNumber } from './numeric-variant';
+import { nativeNumber, variantExpr } from './numeric-variant';
 
 const SETTERS: Readonly<Record<string, string>> = {
 	setDate: 'SetDate',
@@ -52,15 +52,7 @@ export class AssignTranslator {
 		const basic = basicStore(this.x, s, t);
 		if (s.assignment === 'Set' || basic) {
 			const ref = basic ?? storeReference(this.x, s.value, t, this.x.expr(s.value));
-			const target = this.ctx.bound.binding(s.target);
-			if (
-				this.ctx.facts.terminators &&
-				(s.target.kind === 'MemberAccess' ||
-					(target?.kind === 'variable' &&
-						(target.symbol.scope === 'module' || target.symbol.scope === 'static')))
-			)
-				return call(this.x.helper('escapeReference'), [ref]);
-			return ref;
+			return this.escaped(s.target, ref);
 		}
 		// A native host property receives an ordinary JavaScript number. An untyped
 		// late-bound property may also be implemented by the host.
@@ -72,11 +64,11 @@ export class AssignTranslator {
 				receiver?.kind !== 'udt' &&
 				!(receiver?.kind === 'object' && receiver.classModule)
 			)
-				return wideNumber(source)
-					? call(this.x.helper('nativeVariant'), [this.x.expr(s.value)])
-					: this.x.expr(s.value);
+				return this.ctx.options.exactNumbers && !this.x.calls.fromHost(s.target)
+					? variantExpr(this.x, s.value)
+					: nativeNumber(this.x, this.x.expr(s.value), source);
 			if (source.kind === 'variant' && this.x.calls.fromHost(s.target))
-				return call(this.x.helper('nativeVariant'), [coerceLet(this.x, s.value, t)]);
+				return nativeNumber(this.x, coerceLet(this.x, s.value, t), source);
 		}
 		// Even a Variant-to-Variant Let reads a contained object's default member once.
 		if (t.kind === 'variant' && this.x.typeOf(s.value).kind === 'variant') {
@@ -95,6 +87,34 @@ export class AssignTranslator {
 			return call(this.x.helper('copy'), [v]);
 		}
 		return v;
+	}
+
+	/** A record's field does not count its reference, and neither does a host object's. */
+	private escaped(target: Expression, value: Expr): Expr {
+		if (!this.ctx.facts.terminators) return value;
+		const { kind } = this.ctx.bound.binding(target) ?? {};
+		if (target.kind === 'Name' && (kind === 'dynamic' || kind === 'hostGlobal'))
+			return call(this.x.helper('escapeReference'), [value]);
+		return kind === 'udtField' ||
+			(target.kind === 'MemberAccess' && kind === 'member' && this.x.calls.fromHost(target))
+			? call(this.x.helper('escapeReference'), [value])
+			: value;
+	}
+
+	/**
+	 * A store into a member of an object known only at run time, which `vbSetMember` makes: it
+	 * tells a class of the project from a host object where that matters (what counts references,
+	 * and the form of large numbers).
+	 */
+	private lateStore(s: AssignmentStatement): boolean {
+		const { target } = s;
+		if (target.kind !== 'MemberAccess' || this.x.calls.fromHost(target)) return false;
+		const receiver = target.object ?? this.ctx.bound.withBlock(target)?.statement.object;
+		const type = receiver && this.x.typeOf(receiver);
+		if (!type || (type.kind === 'object' && type.classModule)) return false;
+		return s.assignment === 'Set'
+			? this.ctx.facts.terminators
+			: this.ctx.options.exactNumbers !== undefined;
 	}
 
 	assignment(s: AssignmentStatement): Stmt[] {
@@ -182,19 +202,28 @@ export class AssignTranslator {
 		}
 		// Late-bound scalar writes on a named object must preserve VBA property errors.
 		if (
-			s.assignment === 'Let' &&
 			t.kind === 'variant' &&
-			this.x.typeOf(s.value).kind === 'scalar' &&
 			target.kind === 'MemberAccess' &&
-			target.object?.kind === 'Name' &&
 			b?.kind === 'member' &&
-			!this.x.calls.fromHost(target)
+			(this.lateStore(s) ||
+				(s.assignment === 'Let' &&
+					this.x.typeOf(s.value).kind === 'scalar' &&
+					target.object?.kind === 'Name' &&
+					!this.x.calls.fromHost(target)))
 		) {
 			const object = this.x.calls.objectOf(target);
 			if (object) {
 				const name = this.ctx.facts.memberName(b.name);
 				return [
-					stmt(call(this.x.helper('vbSetMember'), [object, str(name), this.storedValue(s, t)]), s),
+					stmt(
+						call(this.x.helper('vbSetMember'), [
+							object,
+							str(name),
+							this.storedValue(s, t),
+							...(s.assignment === 'Set' ? [str('set')] : []),
+						]),
+						s,
+					),
 				];
 			}
 		}
@@ -397,10 +426,18 @@ export class AssignTranslator {
 			if (!c.asClause && this.ctx.facts.usesTypedVariantArrays)
 				return stmt(assign(target, call(this.x.helper('redimmedLike'), [target, ...dims])), c);
 			const element = c.asClause
-				? str(c.asClause.type.builtin ?? c.asClause.type.name)
+				? str(c.asClause.type.builtin ?? this.projectType(c.asClause.type.name))
 				: str('Variant');
 			return stmt(assign(target, call(this.x.helper('redimmed'), [element, ...dims])), c);
 		});
+	}
+
+	/** A class of the project is held as any object. */
+	private projectType(name: string): string {
+		const isClass = this.ctx.bound.modules.some(
+			(m) => m.kind !== 'standard' && m.name.toLowerCase() === name.toLowerCase(),
+		);
+		return isClass ? 'Object' : name;
 	}
 
 	erase(s: EraseStatement): Stmt[] {

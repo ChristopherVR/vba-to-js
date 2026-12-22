@@ -310,10 +310,15 @@ object (or call one that does); every other procedure compiles exactly as withou
   what its frame queued since entry through the runtime's `collectTerminations`, the loop the
   interpreter uses: an error in Class_Terminate is dropped and Err restored.
   A Class_Terminate that may wait on a host makes the procedures that collect async.
+- The tests of If, Case, Do and While, and the headers of Select Case, With and For, end like a
+  statement (`$.hdr`): what they borrowed is given back and what they dropped terminates before
+  the body runs. A For Each header does not; its temporaries last until the statement ends.
 - A With subject is held from `With` to `End With`; leaving the block by Exit or GoTo keeps it
   until the procedure leaves, and entering it again replaces it.
 - Borrows (`Pins`): an array element passed ByRef locks its array (ReDim raises 10) and a
-  temporary object passed ByRef is held, until the calling statement ends or a handler traps.
+  temporary passed ByRef for a parameter that can hold an object sits in a counted cell
+  (`HeldCell`), until the calling statement or test ends or a handler traps. An object passed that
+  way stays alive as long as its cell, even if the callee replaces it.
   These apply with or without lifetimes.
 
 Cost (`bun bench/run.ts`, best of 5, Node 24): code that never touches objects is unchanged

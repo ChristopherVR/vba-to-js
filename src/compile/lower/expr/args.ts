@@ -49,10 +49,10 @@ export class ArgumentLowerer {
 		if (!arg || !arg.expression) return lit(undefined);
 		const sigs = this.L.ctx.program.sigs;
 		if (sigs.byRef(p)) {
-			if (arg.passing === 'ref') return this.reference(arg.expression);
+			if (arg.passing === 'ref') return this.reference(arg.expression, holdsObjects(p.type));
 			const cur = this.L.exprs.operators.currency(arg.expression, p.type);
 			if (cur) return rtCall('tmp', cur.expr);
-			return this.temporary(arg.expression);
+			return this.temporary(arg.expression, holdsObjects(p.type));
 		}
 		const value = this.L.stored(arg.expression, sigs.repr(p));
 		const name = this.L.checkedClass(p.type, this.L.typeOf(arg.expression));
@@ -67,7 +67,7 @@ export class ArgumentLowerer {
 	 * A `Ref` to what `e` names: a variable or parameter, an array element, a UDT field. Anything
 	 * else is passed as a temporary (VBA passes a copy of an expression).
 	 */
-	reference(e: Expression): JsExpr {
+	reference(e: Expression, objects = holdsObjects(this.L.typeOf(e))): JsExpr {
 		const names = this.L.exprs.names;
 		if (e.kind === 'Name' || e.kind === 'MemberAccess') {
 			const b = this.L.ctx.bound.binding(e);
@@ -94,17 +94,17 @@ export class ArgumentLowerer {
 				return this.L.settle(rtCall('idxRef', this.L.value(e.target), values, ...names));
 			}
 		}
-		return this.temporary(e);
+		return this.temporary(e, objects);
 	}
 
 	/**
-	 * An expression passed ByRef: a temporary cell (it copies arrays and UDTs itself). A temporary
-	 * object is held until the statement ends when objects are counted, so the callee cannot
-	 * drop its last reference.
+	 * An expression passed ByRef: a temporary cell (it copies arrays and UDTs itself). When objects
+	 * are counted and the parameter can hold one, the cell counts what it holds until the statement
+	 * ends, so neither the caller's object nor one the callee stores is dropped before.
 	 */
-	private temporary(e: Expression): JsExpr {
+	private temporary(e: Expression, objects: boolean): JsExpr {
 		const value = this.L.coerce.toValue(this.L.expr(e));
-		if (!this.L.ctx.lifetime || !holdsObjects(this.L.typeOf(e))) return rtCall('tmp', value);
+		if (!this.L.ctx.lifetime || !objects) return rtCall('tmp', value);
 		this.L.ctx.pins++;
 		return rtCall('pinT', value);
 	}
@@ -115,10 +115,16 @@ export class ArgumentLowerer {
 	 */
 	private held(e: Expression, value: JsExpr, repr: Repr): JsExpr {
 		if (!this.L.ctx.lifetime || !countsObjects(repr)) return value;
-		if (e.kind !== 'New' && (e.kind !== 'CallOrIndex' || !holdsObjects(this.L.typeOf(e))))
-			return value;
+		if (e.kind !== 'New' && !(this.isCall(e) && holdsObjects(this.L.typeOf(e)))) return value;
 		this.L.ctx.pins++;
 		return rtCall('pinV', value);
+	}
+
+	/** `F` and `o.P` call as `F()` and `o.P()` do. */
+	private isCall(e: Expression): boolean {
+		if (e.kind === 'CallOrIndex') return true;
+		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return false;
+		return this.L.ctx.bound.binding(e)?.kind === 'procedure';
 	}
 
 	/** True for an expression `reference` can point at (a variable, element or field). */

@@ -38,6 +38,7 @@ const COMPARISONS = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
 /** Helpers that stand for their first argument. */
 const TRANSPARENT = new Set([
 	'escapeReference',
+	'heldObject',
 	'predeclared',
 	'copy',
 	'copyArray',
@@ -50,6 +51,7 @@ const TRANSPARENT = new Set([
 	'setReference',
 	'asNumericVariant',
 	'nativeVariant',
+	'hostNumber',
 	'variantResult',
 ]);
 
@@ -308,6 +310,8 @@ export class CallWriter {
 			case 'refMidItem':
 				return this.indexed(args);
 			case 'refProp':
+				if (args[0]?.type === 'ThisExpression' && args[1]?.type === 'StringLiteral')
+					return this.x.members.own(this.memberName(e, args[1]));
 				return atom(`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`);
 			case 'refTo': {
 				const get = args[0];
@@ -509,7 +513,7 @@ export class CallWriter {
 			e.callee.type === 'Identifier'
 				? this.x.name(e.callee.name)
 				: this.x.text(e.callee as B.Expression);
-		return { text: `New ${name}`, prec: PREC.atom };
+		return { text: `New ${name}`, prec: PREC.new };
 	}
 
 	/** The VBA type a call returns, when known. */
@@ -531,6 +535,8 @@ export class CallWriter {
 			if (helper === 'finishCurrency' || helper === 'intrinsicCCur') return typeNamed('Currency');
 			if (helper === 'foldedDouble' || helper === 'finishDouble' || helper === 'intrinsicCDbl')
 				return typeNamed('Double');
+			if ((helper === 'escapeReference' || helper === 'heldObject') && e.arguments[0])
+				return this.x.kindOf(e.arguments[0]);
 			if (helper === 'replaceLocal' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
 			if (helper === 'asNumericVariant' || helper === 'variantCall' || helper === 'variantResult')
 				return typeNamed('Variant');

@@ -20,6 +20,8 @@ import { at, type ModuleContext } from './context';
 import { DeclarationTranslator } from './declarations';
 import { ExpressionTranslator } from './expressions';
 import { pragma } from './jumps';
+import { ExactSurface } from './exact';
+import { moduleObjects, ownedFields } from './lifetime';
 import { declareVariable } from './locals';
 import { accessorForm, implementedBy } from './members';
 import { ProcedureTranslator } from './procedure';
@@ -29,6 +31,7 @@ type Item = Stmt | ClassMember;
 export class ModuleTranslator {
 	private readonly x: ExpressionTranslator;
 	private readonly decls: DeclarationTranslator;
+	private readonly exact: ExactSurface;
 	/** Top-level statements (everything in a standard module; types and constants of a class). */
 	private readonly top: Stmt[] = [];
 	/** Class members, for a class module. */
@@ -41,6 +44,7 @@ export class ModuleTranslator {
 	constructor(private readonly ctx: ModuleContext) {
 		this.x = new ExpressionTranslator(ctx, null);
 		this.decls = new DeclarationTranslator(ctx, this.x);
+		this.exact = new ExactSurface(ctx, this.x);
 	}
 
 	/** The module's statements, without its imports (they are known only once it is written). */
@@ -50,7 +54,9 @@ export class ModuleTranslator {
 		if (ast.header) this.push(pragmaLines(this.x.sourceText(ast.header)), ast.header.span, true);
 		for (const m of ast.members) this.member(m);
 		const rest = this.ctx.comments.rest().map(commentStmt);
-		if (!this.ctx.isClass) return [...this.top, ...rest];
+		const exact = this.exact.write();
+		if (!this.ctx.isClass)
+			return [...this.top, ...moduleObjects(this.ctx, this.x), ...exact.after, ...rest];
 		const implemented = module.implements.map((i) => {
 			if (this.ctx.isOther(i.name)) this.ctx.imports.fromModule(i.name, i.name);
 			return i.name;
@@ -65,6 +71,8 @@ export class ModuleTranslator {
 				implements: implemented.length > 0 ? implemented : undefined,
 				members: [
 					...this.members,
+					...ownedFields(this.ctx, this.x, this.members),
+					...exact.getter,
 					...this.dispatchMembers(),
 					...(this.friendMembers.length > 0
 						? [
@@ -80,6 +88,7 @@ export class ModuleTranslator {
 					...(rest as ClassMember[]),
 				],
 			},
+			...exact.after,
 		];
 	}
 
@@ -198,6 +207,7 @@ export class ModuleTranslator {
 		const form = group
 			? accessorForm(group, bp, (n) => this.ctx.valueName(n), this.ctx.generated(bp.module.name))
 			: { style: 'method' as const, name: bp.name };
+		this.exact.procedure(bp, form, t.params);
 		const where = at(bp.declaration.span);
 		const statics: Item[] = t.statics.map(({ symbol, name }) => {
 			const d = declareVariable(this.x, symbol, name);
@@ -237,13 +247,6 @@ export class ModuleTranslator {
 				...statics,
 				{ kind: 'constructor', name: 'constructor', params: [], body: t.body, at: where },
 			];
-		}
-		if (name === 'class_terminate') {
-			this.ctx.bag.info(
-				'semantics',
-				'Class_Terminate timing is not guaranteed for references that escape to module fields or the host',
-				bp.declaration.name.span,
-			);
 		}
 		const kind = form.style === 'accessor' ? (bp.kind === 'PropertyGet' ? 'get' : 'set') : 'method';
 		if (

@@ -110,6 +110,7 @@ export function isConstant(e: B.Node, x: ExpressionWriter): boolean {
 						'numericLiteral',
 						'asNumericVariant',
 						'nativeVariant',
+						'hostNumber',
 						'vbNeg',
 						'vbNot',
 						'finishDouble',
@@ -152,7 +153,8 @@ export function isDefault(
 		if (/^new[A-Z]/.test(name) && x.ctx.program.records.has(lower(name.slice(3))))
 			return init.arguments.length === 0;
 		if (name === 'newArray') return init.arguments.length <= 1;
-		if (name === 'ref') return isDefault(init.arguments[0], t, x);
+		if (['ref', 'heldObject'].includes(x.calls.helperName(init.callee) ?? ''))
+			return isDefault(init.arguments[0], t, x);
 	}
 	return false;
 }
@@ -191,7 +193,7 @@ export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaT
 	}
 	if (init?.type === 'CallExpression' && init.callee.type === 'Identifier') {
 		const name = init.callee.name;
-		if (name === 'ref' && init.typeParameters?.params[0])
+		if (x.calls.helperName(init.callee) === 'ref' && init.typeParameters?.params[0])
 			return x.ctx.program.typeOf(init.typeParameters.params[0]) ?? VARIANT;
 		if (
 			(name === 'newArray' || name === 'redimmed') &&

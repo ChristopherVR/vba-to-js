@@ -39,6 +39,14 @@ export interface TranslateOptions {
 	 * when its result rounds to Double. Defaults to checking in error-handling code.
 	 */
 	readonly overflowChecks?: boolean;
+	/**
+	 * Give JavaScript every digit of a LongLong, Currency or Decimal, which its numbers round past
+	 * 15 or 16. Each module then exports `exact` and each class instance has an `exact` property
+	 * with the members whose numbers can lose digits (`M.exact.Total()`, `account.exact.Balance`),
+	 * and host objects receive exact values. `bigint` gives a LongLong as a BigInt and the other
+	 * two as decimal text; `string` gives all three as text. Default: plain numbers, no `exact`.
+	 */
+	readonly exactNumbers?: 'bigint' | 'string';
 	/** Produce a source map (default true). */
 	readonly sourceMap?: boolean;
 	/** `#Const` values for conditional compilation. */
@@ -86,6 +94,7 @@ export interface ResolvedOptions {
 	readonly hostGlobals: readonly string[];
 	readonly naming: 'keep' | 'camelCase';
 	readonly overflowChecks: boolean | undefined;
+	readonly exactNumbers: 'bigint' | 'string' | undefined;
 	readonly sourceMap: boolean;
 	readonly constants: Readonly<Record<string, number | string | boolean>> | undefined;
 }
@@ -102,6 +111,7 @@ export function resolveOptions(o: TranslateOptions = {}): ResolvedOptions {
 		hostGlobals: o.hostGlobals ?? OFFICE_HOST_GLOBALS,
 		naming: o.naming ?? 'keep',
 		overflowChecks: o.overflowChecks,
+		exactNumbers: o.exactNumbers,
 		sourceMap: o.sourceMap ?? true,
 		constants: o.constants,
 	};

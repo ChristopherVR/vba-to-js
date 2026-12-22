@@ -13,9 +13,10 @@ import {
 	type PrintPart,
 	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
-import { ErrorFrame } from './errors';
-import { endLifetimes, registerAutoNew } from './lifetime';
-import { containers } from './references';
+import { ErrorFrame, trappedError } from './errors';
+import { registerCell, replace } from './counted';
+import { endLifetimes, escapeReference, trapObjects } from './lifetime';
+import { owners } from './references';
 import type { Ref } from './types';
 import { session } from './session';
 import { fromVariant, toValue, type Variant } from './values';
@@ -30,17 +31,17 @@ export function autoNew<T extends object>(create: () => T): Ref<T> {
 			if (creating) throw new VbaRuntimeError(28);
 			creating = true;
 			try {
-				current = create();
+				current = replace(create(), current);
 				return current;
 			} finally {
 				creating = false;
 			}
 		},
 		set value(next: T) {
-			current = next;
+			current = replace(next, current);
 		},
 	};
-	registerAutoNew(cell, () => current);
+	registerCell(cell, () => current);
 	return cell;
 }
 
@@ -56,7 +57,7 @@ export function predeclared<T extends object>(ctor: new () => T): T {
 	}
 	let cell = cells.get(ctor);
 	if (!cell) {
-		cell = autoNew(() => new ctor());
+		cell = autoNew(() => escapeReference(new ctor()));
 		cells.set(ctor, cell);
 	}
 	return cell.value as T;
@@ -118,7 +119,8 @@ export const Err = {
 	 */
 	capture(e: unknown, recover?: () => void): VbaRuntimeError {
 		const err = session().err;
-		const failure = err.capture(e);
+		const failure = err.capture(trappedError(e));
+		trapObjects();
 		if (recover) {
 			recover();
 			err.clear();
@@ -195,7 +197,7 @@ export class Collection implements Iterable<Variant> {
 	private readonly state = new CollectionState(session());
 
 	constructor() {
-		containers.set(this, this.state);
+		owners.set(this, this.state);
 	}
 
 	/** `c.Add item, [key], [before], [after]`. */

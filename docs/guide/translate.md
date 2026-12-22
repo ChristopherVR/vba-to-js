@@ -92,16 +92,17 @@ error.
 
 `translateModule(input, options)` and `translateModules(inputs, options)` accept:
 
-| Option           | Default                                   | What it does                                                                                                                       |
-| ---------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `helpers`        | `'standalone'`                            | `'standalone'` writes `vba-helpers.js` into `support`; `'import'` imports `vba-to-js/helpers` instead.                             |
-| `helpersImport`  | `'./vba-helpers.js'`                      | The module the helpers are imported from (`'vba-to-js/helpers'` in import mode); giving one implies `helpers: 'import'`.           |
-| `hostImport`     | `'./host.js'` (`'./host'` in import mode) | The module that exports `host`, the object that stands for Excel, Word or PowerPoint ([host objects](./translation#host-objects)). |
-| `hostGlobals`    | `OFFICE_HOST_GLOBALS`                     | The names read from `host` (`Application`, `Range`, `Worksheets`, ...).                                                            |
-| `naming`         | `'keep'`                                  | `'camelCase'` lower-cases the first letter of procedures, variables and parameters. Only `'keep'` translates back to the same VBA. |
-| `overflowChecks` | `false`                                   | Store whole-number arithmetic through `CLng` and `CInt`, so an overflow raises error 6 as in VBA.                                  |
-| `sourceMap`      | `true`                                    | Produce the source map.                                                                                                            |
-| `constants`      | none                                      | `#Const` values for conditional compilation.                                                                                       |
+| Option           | Default                                   | What it does                                                                                                                                                   |
+| ---------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `helpers`        | `'standalone'`                            | `'standalone'` writes `vba-helpers.js` into `support`; `'import'` imports `vba-to-js/helpers` instead.                                                         |
+| `helpersImport`  | `'./vba-helpers.js'`                      | The module the helpers are imported from (`'vba-to-js/helpers'` in import mode); giving one implies `helpers: 'import'`.                                       |
+| `hostImport`     | `'./host.js'` (`'./host'` in import mode) | The module that exports `host`, the object that stands for Excel, Word or PowerPoint ([host objects](./translation#host-objects)).                             |
+| `hostGlobals`    | `OFFICE_HOST_GLOBALS`                     | The names read from `host` (`Application`, `Range`, `Worksheets`, ...).                                                                                        |
+| `naming`         | `'keep'`                                  | `'camelCase'` lower-cases the first letter of procedures, variables and parameters. Only `'keep'` translates back to the same VBA.                             |
+| `overflowChecks` | `false`                                   | Store whole-number arithmetic through `CLng` and `CInt`, so an overflow raises error 6 as in VBA.                                                              |
+| `exactNumbers`   | none                                      | `'bigint'` or `'string'`: add `exact` members that give JavaScript every digit of a LongLong, Currency or Decimal: `M.exact.Total()`, `account.exact.Balance`. |
+| `sourceMap`      | `true`                                    | Produce the source map.                                                                                                                                        |
+| `constants`      | none                                      | `#Const` values for conditional compilation.                                                                                                                   |
 
 ## Safety
 

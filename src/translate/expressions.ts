@@ -316,8 +316,8 @@ export class ExpressionTranslator {
 	}
 
 	/** The hoisted name of a Static local: `Procedure_name`. */
-	staticName(sym: VariableSymbol): string {
-		const procedure = this.ctx.valueName(this.proc?.procedure.name ?? 'static');
+	staticName(sym: VariableSymbol, owner = this.proc?.procedure): string {
+		const procedure = this.ctx.valueName(owner?.name ?? 'static');
 		return this.ctx.generated().hoisted(procedure, this.ctx.valueName(sym.name));
 	}
 

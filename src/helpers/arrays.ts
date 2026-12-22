@@ -54,6 +54,11 @@ function storeOf(array: unknown): VbaArray {
  * allocates. `fixed` arrays (declared with bounds) cannot be resized, as in VBA.
  */
 export function newArray(type: ElementType, ...bounds: ArrayBound[]): Variant[] {
+	return allocated(type, bounds, true);
+}
+
+/** Only an array variable counts the objects of its elements, not one a Variant holds. */
+function allocated(type: ElementType, bounds: ArrayBound[], counts: boolean): Variant[] {
 	const options = { env: session(), fixed: bounds.length > 0 };
 	const dims = toBounds(bounds);
 	const store =
@@ -61,7 +66,7 @@ export function newArray(type: ElementType, ...bounds: ArrayBound[]): Variant[] 
 			? new VbaArray(VT.Object, dims, { ...options, init: () => toValue(type()) })
 			: new VbaArray(VTS[type], dims, {
 					...options,
-					counting: type === 'Object' || type === 'Variant',
+					counting: counts && (type === 'Object' || type === 'Variant'),
 				});
 	return wrapArray(store, codec);
 }
@@ -171,7 +176,7 @@ export function copyArray<T>(value: T): T {
 
 /** `ReDim v(bounds)` on a Variant: a new dynamic array of Variants (it can be resized again). */
 export function redimmed(type: ElementType, ...bounds: ArrayBound[]): Variant[] {
-	const array = newArray(type);
+	const array = allocated(type, [], false);
 	ReDim(array, ...bounds);
 	return array;
 }

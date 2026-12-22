@@ -100,9 +100,12 @@ export class SimpleWriter {
 	}
 
 	private isSetReference(value: B.Expression): boolean {
-		return (
-			value.type === 'CallExpression' && this.x.calls.helperName(value.callee) === 'setReference'
-		);
+		if (value.type !== 'CallExpression') return false;
+		const helper = this.x.calls.helperName(value.callee);
+		// What a record or a host object is given is marked as escaping.
+		const inner = value.arguments[0];
+		if (helper === 'escapeReference' && inner) return this.isSetReference(inner as B.Expression);
+		return helper === 'setReference';
 	}
 
 	private call(e: B.CallExpression): string[] | null {
@@ -219,8 +222,19 @@ export class SimpleWriter {
 					args.at(-1) as B.Expression,
 				);
 				if (basic) return [basic];
+				const value = args.at(-1) as B.Expression;
+				// A variable's setter stores what an assignment in its own module would.
+				const variable =
+					from &&
+					this.ctx.program.modules
+						.get(from.module.toLowerCase())
+						?.variables.has((setter[2] as string).toLowerCase());
+				const set =
+					setter[1] === 'set' ||
+					this.isSetReference(value) ||
+					(variable && !this.ctx.basic && this.x.isObject(value));
 				return [
-					`${setter[1] === 'set' || this.isSetReference(args.at(-1) as B.Expression) ? 'Set ' : ''}${qualified}${index ? `(${index})` : ''} = ${this.x.text(args.at(-1) as B.Expression)}`,
+					`${set ? 'Set ' : ''}${qualified}${index ? `(${index})` : ''} = ${this.x.text(args.at(-1) as B.Expression)}`,
 				];
 			}
 		}

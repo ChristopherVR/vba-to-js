@@ -22,10 +22,11 @@ import {
 import { DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, DISPATCH_PREFIX, NEW_ENUM } from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
 import { CLng } from './library-text';
-import { hostArgument, memberArguments } from './late-args';
+import { hostArgument, memberArguments, lateValue } from './late-args';
 import { dispatchName, find, read } from './lookup';
 import { Collection } from './objects';
 import { NamedArgument, runtimeObject, splitArguments } from './runtime-object';
+import { hostReference } from './lifetime';
 import { session } from './session';
 import { elementRef, ref, refItem, type Ref } from './types';
 import { codec, fromValue, fromVariant, fromStored, toValue, type Variant } from './values';
@@ -189,7 +190,11 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 }
 
 function invokeMember(target: object, name: string, method: Function, args: Variant[]): Variant {
-	return Reflect.apply(method, target, memberArguments(target, name, args)) as Variant;
+	return Reflect.apply(
+		method,
+		target,
+		memberArguments(target, name, args).map((arg) => hostReference(target, arg)),
+	) as Variant;
 }
 
 /** A late-bound call as a statement uses the object's Sub/Function dispatch. */
@@ -294,7 +299,8 @@ export function vbSetMember(
 		return vbStoreIndex(target, name, access, value);
 	const setter = dispatchName(target, DISPATCH_PREFIX + 'alias:' + name.toLowerCase());
 	const key = find(target, [setter ?? name], 'set') ?? noMember(name);
-	if (!Reflect.set(target, key, value)) throw new VbaRuntimeError(access === 'set' ? 450 : 451);
+	if (!Reflect.set(target, key, hostReference(target, lateValue(target, value))))
+		throw new VbaRuntimeError(access === 'set' ? 450 : 451);
 }
 
 /** `obj = value`: Let through the declared default setter or the host's conventional name. */

@@ -14,6 +14,7 @@ import {
 	rt,
 	rtCall,
 } from '../ir/build';
+import { holdsObjects } from './analysis';
 import type { JsExpr, JsFunction, JsId, JsStmt } from '../ir/nodes';
 import { ME, ProcContext, type ProgramContext } from './context';
 import { locate, LowerError } from './errors';
@@ -146,7 +147,17 @@ export class ProcedureCompiler {
 			value = L.stored(p.defaultValue, repr.kind === 'array' ? { kind: 'value', vt: 12 } : repr);
 		else if (p.type.kind === 'variant') value = rt('MISSING');
 		else value = new InitialValues(L).of(p.type, null);
-		if (sigs.byRef(p)) value = rtCall('tmp', L.coerce.toValue({ expr: value, repr, type: p.type }));
+		if (sigs.byRef(p)) {
+			value = L.coerce.toValue({ expr: value, repr, type: p.type });
+			if (L.ctx.lifetime && holdsObjects(p.type)) {
+				// The procedure's own variable then, released when it leaves.
+				const own = L.ctx.temp('own');
+				L.ctx.heldWith.push(own);
+				const make = exprStmt(assign(id, assign(own, rtCall('own', value))));
+				return [letStmt(own, lit(null)), ifStmt(bin('===', id, lit(undefined)), [make])];
+			}
+			value = rtCall('tmp', value);
+		}
 		return [ifStmt(bin('===', id, lit(undefined)), [exprStmt(assign(id, value))])];
 	}
 }
