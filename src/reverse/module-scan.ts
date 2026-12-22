@@ -138,7 +138,7 @@ export function recordFactory(
 	return null;
 }
 
-/** The fields a class hooks events of (`this.f = hookEvents(this, 'f', v)`): `WithEvents`. */
+/** The fields a class hooks events of (`hookEvents(this, 'f', v)`, `watchEvents(this, 'f')`). */
 export function hookedFields(d: B.ClassDeclaration): Set<string> {
 	const out = new Set<string>();
 	const visit = (n: unknown): void => {
@@ -149,10 +149,12 @@ export function hookedFields(d: B.ClassDeclaration): Set<string> {
 			'type' in node &&
 			node.type === 'CallExpression' &&
 			node.callee.type === 'Identifier' &&
-			node.callee.name === 'hookEvents'
+			/^(?:vba\d*_)?(hook|watch)Events$/.test(node.callee.name)
 		) {
-			const name = node.arguments[1];
-			if (name?.type === 'StringLiteral') out.add(name.value);
+			// `hookEvents` names the variable it stores into, `watchEvents` any number of them.
+			const last = node.callee.name.endsWith('hookEvents') ? 2 : undefined;
+			for (const name of node.arguments.slice(1, last))
+				if (name.type === 'StringLiteral') out.add(name.value);
 		}
 		for (const [k, v] of Object.entries(node)) if (k !== 'loc') visit(v);
 	};

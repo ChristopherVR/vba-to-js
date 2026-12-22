@@ -7,6 +7,7 @@ import { PRAGMA } from '../bridge/names';
 import type { SourceComment } from '../front/comments';
 import { call, exprStmt, str, type Stmt } from '../ts/ast';
 import { AssignTranslator } from './assign';
+import { StorageStatements } from './storage';
 import { at, type ProcedureContext } from './context';
 import { ControlTranslator } from './control';
 import type { ExpressionTranslator } from './expressions';
@@ -43,6 +44,7 @@ export const commentStmt = (c: SourceComment): Stmt => ({
 export class BodyTranslator {
 	readonly control: ControlTranslator;
 	readonly assign: AssignTranslator;
+	readonly storage: StorageStatements;
 	readonly misc: MiscTranslator;
 	/** Set by the error-handling translator: how a statement is wrapped (Resume Next). */
 	wrap: ((s: Statement, out: Stmt[]) => Stmt[]) | null = null;
@@ -53,6 +55,7 @@ export class BodyTranslator {
 	) {
 		this.control = new ControlTranslator(this);
 		this.assign = new AssignTranslator(this);
+		this.storage = new StorageStatements(this);
 		this.misc = new MiscTranslator(this);
 	}
 
@@ -160,13 +163,13 @@ export class BodyTranslator {
 			case 'Exit':
 				return this.control.exit(s);
 			case 'ReDim':
-				return this.assign.redim(s);
+				return this.storage.redim(s);
 			case 'Erase':
-				return this.assign.erase(s);
+				return this.storage.erase(s);
 			case 'MidAssignment':
 			case 'LSet':
 			case 'RSet':
-				return this.assign.stringStatement(s);
+				return this.storage.stringStatement(s);
 			case 'RaiseEvent':
 				return this.misc.raiseEvent(s);
 			case 'Print':

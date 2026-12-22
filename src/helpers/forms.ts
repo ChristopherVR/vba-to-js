@@ -11,7 +11,7 @@ import { outgoing } from './boundary';
 import { heldObject, hostReference } from './lifetime';
 import { dispatchName, find, findHandler, read } from './lookup';
 import { formHost, session } from './session';
-import { vbLetDefault } from './statements';
+import { vbLetDefault } from './stores';
 import { runNow, runSteps, type Steps } from './steps';
 import { ref } from './types';
 import { nativeVariant, toValue, type Variant } from './values';

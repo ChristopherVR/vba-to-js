@@ -16,10 +16,21 @@ export class LateCalls {
 	/** Names (lower case) read or called through a Variant or an Object somewhere in the project. */
 	private readonly names = new Set<string>();
 	private anyName = false;
+	/** The names among them that something is stored into. */
+	private readonly stored = new Set<string>();
+	private anyStored = false;
+	/** The public variables and properties of the project's classes. */
+	private readonly typed = new Set<string>();
 	private readonly methods = new Map<string, BoundProcedure[]>();
 	private readonly assignments = new WeakMap<Expression, Access>();
 
-	constructor(private readonly bound: BoundProgram) {}
+	constructor(private readonly bound: BoundProgram) {
+		for (const m of bound.modules) {
+			if (!m.perInstance) continue;
+			for (const v of m.variables) if (v.isPublic) this.typed.add(v.name.toLowerCase());
+			for (const g of m.groups.values()) if (!g.method) this.typed.add(g.name.toLowerCase());
+		}
+	}
 
 	register(proc: BoundProcedure): void {
 		if (!proc.module.perInstance || !proc.isPublic || proc.declaration.scope === 'Friend') return;
@@ -33,6 +44,25 @@ export class LateCalls {
 	name(name?: string): void {
 		if (name === undefined) this.anyName = true;
 		else this.names.add(name.toLowerCase());
+	}
+
+	/** `o.Name = v` on an object of unknown class; without a name, any member (CallByName). */
+	store(name?: string): void {
+		if (name === undefined) this.anyStored = true;
+		else this.stored.add(name.toLowerCase());
+	}
+
+	/** Whether late-bound code may store into a member of this name. */
+	stores(name: string): boolean {
+		return this.anyStored || this.stored.has(name.toLowerCase());
+	}
+
+	/**
+	 * Whether a store may reach a member of the project with a type to convert to, or a Property
+	 * that takes the value as it is given.
+	 */
+	converts(name: string): boolean {
+		return this.typed.has(name.toLowerCase());
 	}
 
 	/** Whether a late reference may reach a member of this name, which must then not be private. */

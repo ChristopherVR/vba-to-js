@@ -21,14 +21,19 @@ export class Selection {
 	}
 
 	/**
-	 * The subject, and whether it is the value of an object: an asynchronous translation reads that
-	 * once, before the tests, as each of them would wait for it again.
+	 * The subject, and whether it is the value of an object: read once, before the
+	 * tests, as each of them would read it again.
 	 */
 	subject(s: SelectCaseStatement): { readonly value: TExpr; readonly read: boolean } {
 		const value = this.x.value(s.subject);
-		if (!this.x.ctx.waits?.mayBeObject(s.subject)) return { value, read: false };
+		if (!this.x.ctx.objects.mayBeObject(s.subject)) return { value, read: false };
 		return {
-			value: { ...value, expr: call(this.x.helper(READ_VALUE), [value.expr]) },
+			value: {
+				...value,
+				expr: call(this.x.helper(this.x.ctx.options.async ? READ_VALUE : 'asVariant'), [
+					value.expr,
+				]),
+			},
 			read: true,
 		};
 	}

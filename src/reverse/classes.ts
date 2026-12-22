@@ -15,8 +15,11 @@ import {
 	NEW_ENUM,
 	OWNED_FIELDS,
 	PRAGMA,
+	STORED_MEMBERS,
+	WATCHED_FIELDS,
 	vbaIdentifier,
 } from '../bridge/names';
+import { setterOf } from './class-info';
 import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';
 import { shortType } from './declaration-style';
@@ -37,7 +40,9 @@ function isDispatchMetadata(m: B.Node): boolean {
 		!!m.readonly &&
 		!m.computed &&
 		m.key.type === 'StringLiteral' &&
-		([DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, NEW_ENUM, INTERFACE_MEMBERS].includes(m.key.value) ||
+		([DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, NEW_ENUM, INTERFACE_MEMBERS, STORED_MEMBERS].includes(
+			m.key.value,
+		) ||
 			(m.key.value.startsWith(DISPATCH_PREFIX) &&
 				/^(get|let|set|ref|params|types|alias):[^:]+$/.test(
 					m.key.value.slice(DISPATCH_PREFIX.length),
@@ -46,9 +51,11 @@ function isDispatchMetadata(m: B.Node): boolean {
 	);
 }
 
-/** The field that counts the references to an instance and those its fields hold. */
-const isOwnedFields = (m: B.Node): boolean =>
-	m.type === 'ClassProperty' && m.key.type === 'StringLiteral' && m.key.value === OWNED_FIELDS;
+/** The fields that count references and connect events, for which VBA writes nothing. */
+const isInstanceSetup = (m: B.Node): boolean =>
+	m.type === 'ClassProperty' &&
+	m.key.type === 'StringLiteral' &&
+	(m.key.value === OWNED_FIELDS || m.key.value === WATCHED_FIELDS);
 
 const annotation = (n: {
 	typeAnnotation?: B.TSTypeAnnotation | B.TypeAnnotation | B.Noop | null;
@@ -200,7 +207,7 @@ export class ClassWriter {
 			if (
 				isFriendMetadata(m) ||
 				isDispatchMetadata(m) ||
-				isOwnedFields(m) ||
+				isInstanceSetup(m) ||
 				m === constructor ||
 				statics.hidden.has(m) ||
 				created.hidden.has(m)
@@ -333,9 +340,7 @@ export class ClassWriter {
 		const prefixed = /^(get|let|set)_(.+)$/.exec(name);
 		if (m.kind === 'get') kind = 'Property Get';
 		else if (m.kind === 'set') {
-			const p = m.params[0];
-			const t = p && p.type === 'Identifier' ? this.ctx.program.typeOf(annotation(p)) : null;
-			kind = t?.object ? 'Property Set' : 'Property Let';
+			kind = setterOf(m, this.ctx.program) === 'set' ? 'Property Set' : 'Property Let';
 		} else if (prefixed) {
 			kind =
 				prefixed[1] === 'get'

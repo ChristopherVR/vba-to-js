@@ -69,6 +69,7 @@ export { Text, VariantMath } from './library-adapter';
 export * from './implicit';
 export * from './library-text';
 export * from './library-other';
+export { CallByName } from './call-by-name';
 export * from './library-basic';
 export * from './operators';
 export * from './constants';
@@ -88,7 +89,7 @@ export {
 } from './objects';
 export { Erl, Error$, ErrorText } from './errors';
 export { Load, Unload, VbForm, defaultForm } from './forms';
-export { VbEvent, hookEvents } from './events';
+export { VbEvent, hookEvents, watchEvents } from './events';
 export {
 	beginObjects,
 	syncObjects,
@@ -164,14 +165,10 @@ export {
 	vbCall,
 	vbIndex,
 	vbInvoke,
-	vbLetDefault,
 	vbMember,
 	vbRequireObject,
-	vbSetMember,
-	vbStoreArray,
-	vbStoreIndex,
-	vbStoreProperty,
 } from './statements';
+export { vbLetDefault, vbSetMember, vbStoreArray, vbStoreIndex, vbStoreProperty } from './stores';
 // The awaited forms asynchronous translations use (`async: true`). They come last, so that a
 // project translated without them gets the same helpers file as before.
 export { VbaFilesAsync } from './async-files';

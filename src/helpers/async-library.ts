@@ -15,6 +15,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { vbCallAsync, vbSetMemberAsync, vbStoreIndexAsync } from './async-members';
 import { readValue, readValues } from './async-values';
+import { CALL_TYPES } from './call-by-name';
 import type { ElementCodec } from './array-store';
 import { hostArgument } from './late-args';
 import { argValues, libraryEntry } from './library-adapter';
@@ -202,6 +203,3 @@ export async function CallByNameAsync(
 	else await vbSetMemberAsync(object, key, values[0], how);
 	return undefined;
 }
-
-/** `VbCallType`. */
-const CALL_TYPES = { VB_METHOD: 1, VB_GET: 2, VB_LET: 4, VB_SET: 8 } as const;

@@ -7,6 +7,7 @@ import type {
 	BoundProcedure,
 	PropertyGroup,
 	StaticType,
+	VariableSymbol,
 } from 'vba-interpreter/semantic';
 import type { GeneratedNames } from './generated';
 
@@ -87,3 +88,10 @@ export const isHostType = (t: StaticType): boolean =>
 	t.classModule === null &&
 	t.className !== null &&
 	t.className.toLowerCase() !== 'collection';
+
+/**
+ * Whether `watchEvents` connects a WithEvents variable, instead of each statement that sets it:
+ * other modules can assign a Public one, and one that nothing sets is still declared so.
+ */
+export const isWatched = (v: VariableSymbol): boolean =>
+	v.withEvents && (v.isPublic || !v.usage.setWritten);

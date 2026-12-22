@@ -3,7 +3,15 @@
 // is read, called or assigned; a class of the project whose Property procedures wait has them as
 // methods (`get_Total`), which its dispatch names lead to.
 import { VT, VbaRuntimeError, noMember } from 'vba-interpreter/runtime';
-import { DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, DISPATCH_PREFIX, NEW_ENUM } from '../bridge/names';
+import {
+	DEFAULT_GET,
+	DEFAULT_LET,
+	DEFAULT_SET,
+	DISPATCH_PREFIX,
+	NEW_ENUM,
+	STORED_FIELD,
+	STORED_OBJECT,
+} from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
 import { copyArray } from './arrays';
 import { readDefaultAsync, readValue, readValues } from './async-values';
@@ -13,17 +21,8 @@ import { hostArgument, memberArguments } from './late-args';
 import { dispatchName, find, findOwn, read } from './lookup';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
-import {
-	each,
-	indexTuple,
-	invokeMember,
-	isScalar,
-	refIndex,
-	vbCall,
-	vbIndex,
-	vbSetMember,
-	vbStoreIndex,
-} from './statements';
+import { each, indexTuple, invokeMember, isScalar, refIndex, vbCall, vbIndex } from './statements';
+import { storedAs, vbLetDefault, vbSetMember, vbStoreIndex } from './stores';
 import { ref, type Ref } from './types';
 import { fromVariant, toValue, type Variant } from './values';
 
@@ -115,13 +114,20 @@ export async function vbSetMemberAsync(
 	access: 'let' | 'set' = 'let',
 ): Promise<void> {
 	const bridge = runtimeObject(target);
-	if (bridge) return await bridge.store(access, name, [], value);
+	const object = access === 'let' && toValue(value).vt === VT.Object;
+	if (bridge)
+		return await bridge.store(access, name, [], object ? await asVariantAsync(value) : value);
 	const setter = isTarget(target) && dispatched(target, access, name);
 	if (setter) return callSetter(target, setter, [value]);
 	if (isTarget(target) && dispatched(target, 'get', name))
 		return vbStoreIndexAsync(target, name, access, value);
 	if (isTarget(target) && behindForm(target, name)) return vbAssign(target, name, value, access);
-	vbSetMember(target, name, value, access);
+	const as = isTarget(target) ? storedAs(target, name) : undefined;
+	if (as === STORED_OBJECT && access === 'let')
+		return vbLetDefaultAsync(await vbMemberAsync(target, name), value);
+	if (object && (as === undefined || as === STORED_FIELD)) value = await asVariantAsync(value);
+	else if (object && /\d$/.test(as ?? '')) value = await readValue(value);
+	vbSetMember(target, name, value, access === 'set' ? 'set' : 'value');
 }
 
 /** The object behind a form when it has `name`, which the form's module does not declare. */
@@ -191,7 +197,8 @@ export async function vbStoreIndexAsync(
 		// A Collection's item is assigned through its default member.
 		if (target instanceof Collection && access !== 'set' && args.length === 2)
 			return vbLetDefaultAsync(target.Item(await readValue(args[0])), args[1]);
-		return await (vbStoreIndex(target, name, access, ...args) as void | Promise<void>);
+		const how = access === 'let' ? 'value' : access;
+		return await (vbStoreIndex(target, name, how, ...args) as void | Promise<void>);
 	}
 	if (access === 'basic') access = 'let';
 	const setter = name
@@ -232,7 +239,10 @@ export async function vbLetDefaultAsync(
 	if (target === null) throw new VbaRuntimeError(91);
 	const bridge = runtimeObject(target);
 	if (bridge) return await bridge.store('let', member ?? '', [], value);
-	if (member !== undefined) return vbSetMemberAsync(target, member, value);
+	if (member !== undefined) {
+		const setter = isTarget(target) && dispatched(target, 'let', member);
+		return setter ? callSetter(target, setter, [value]) : vbLetDefault(target, value, member);
+	}
 	if (!isTarget(target) || toValue(target).vt !== VT.Object) throw new VbaRuntimeError(424);
 	const setter = dispatchName(target, DEFAULT_LET);
 	if (setter) {

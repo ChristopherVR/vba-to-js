@@ -1,6 +1,7 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { vbCall, vbIndex, vbMember, vbSetMember } from './statements';
+import { vbCall, vbIndex, vbMember } from './statements';
+import { vbSetMember } from './stores';
 
 const refused = expect.objectContaining({ number: 438 });
 

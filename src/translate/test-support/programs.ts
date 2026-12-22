@@ -27,9 +27,13 @@ export function parsePrograms(text: string): Program[] {
 		});
 }
 
-export const PROGRAMS = parsePrograms(
-	readFileSync(new URL('../__parity__/programs.txt', import.meta.url), 'utf8').replace(/\r/g, ''),
-);
+const read = (file: string): Program[] =>
+	parsePrograms(readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\r/g, ''));
+
+export const PROGRAMS = read('../__parity__/programs.txt');
+
+/** Programs that compiled code does not run the same yet, with what the interpreter prints. */
+export const TRANSLATED = read('../__parity__/translated.txt');
 
 /** What a program printed, with the error it stopped on as `__parity__` writes it. */
 export const outcome = (printed: readonly string[], error: unknown): string =>

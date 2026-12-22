@@ -215,6 +215,11 @@ export class ExpressionWriter {
 		return this.types.isObject(e);
 	}
 
+	/** Whether a store into `e` calls a Property Let or a Property Set of a class of the program. */
+	setterOf(e: B.Node): 'let' | 'set' | undefined {
+		return this.types.setterOf(e);
+	}
+
 	/** The VBA type of an expression, when the declarations tell it; null when unknown. */
 	kindOf(e: B.Node): VbaType | null {
 		return this.types.kindOf(e);

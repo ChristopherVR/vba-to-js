@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { vbCall, vbIndex, vbMember, vbSetMember } from './statements';
+import { vbCall, vbIndex, vbMember } from './statements';
+import { vbSetMember } from './stores';
 
 class Sheet {
 	Name = 'Data';

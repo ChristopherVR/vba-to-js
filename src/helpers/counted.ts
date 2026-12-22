@@ -4,6 +4,7 @@
 // terminates, in the order the class declares them, as the compiled program does.
 import { release, retain } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
+import { unhookEvents } from './events';
 import { activity, due, Instance, owners } from './references';
 import type { Ref } from './types';
 import { toValue } from './values';
@@ -97,6 +98,7 @@ export function ownObjects(target: object, ...fields: string[]): void {
 		});
 		drops.push(() => {
 			const old = current;
+			unhookEvents(target, name);
 			if (!arrayStore(old) && isReference(old)) current = null;
 			drop(old);
 		});

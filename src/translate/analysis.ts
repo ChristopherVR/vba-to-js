@@ -7,6 +7,7 @@
 // - which event parameters a handler writes (`Cancel = True`): every handler of the event then
 //   takes a `Ref`, and RaiseEvent passes one.
 import type {
+	Argument,
 	AssignmentStatement,
 	Expression,
 	MemberAccess,
@@ -81,11 +82,7 @@ export class ProgramFacts {
 	private readonly forwards: [ParamSymbol, ParamSymbol][] = [];
 	private readonly interfaces = new Set<BoundModule>();
 
-	constructor(
-		private readonly bound: BoundProgram,
-		/** Property Let and Set take their ByRef indices as `Ref` cells (asynchronous code only). */
-		private readonly storesByRef = false,
-	) {
+	constructor(private readonly bound: BoundProgram) {
 		this.late = new LateCalls(bound);
 		this.terminators = bound.modules.some(terminates);
 		this.counting = this.terminators ? countingProcedures(bound) : new Set();
@@ -256,8 +253,11 @@ export class ProgramFacts {
 					(c) => c.asClause !== null && this.bound.typeOf(c.target).kind === 'variant',
 				);
 			if (s.kind === 'Assignment') {
-				if (first) this.late.assignment(s.target, s.assignment === 'Set' ? 'set' : 'let');
-				if (this.storesByRef) this.storeSite(s, first, proc.module);
+				if (first) {
+					this.late.assignment(s.target, s.assignment === 'Set' ? 'set' : 'let');
+					this.lateStore(s.target);
+				}
+				this.storeSite(s, first, proc.module);
 				if (first) this.indexedVariantAssignment(s.target);
 				else this.assignment(proc, s.target);
 			}
@@ -274,7 +274,8 @@ export class ProgramFacts {
 			/^(ChrB|InputB|LeftB|MidB|RightB|StrConv)\$?$/i.test(inv.entry.name)
 		)
 			this.usesByteStrings = true;
-		if (inv?.kind === 'library' && inv.entry.name === 'CallByName') this.late.name();
+		if (first && inv?.kind === 'library' && inv.entry.name === 'CallByName')
+			this.byName(node.kind === 'Call' || node.kind === 'CallOrIndex' ? node.args : []);
 		if (inv?.kind === 'member' && (node.kind === 'Call' || node.kind === 'CallOrIndex')) {
 			const target = node.kind === 'Call' ? node.callee : node.target;
 			if (target.kind !== 'MemberAccess') return;
@@ -304,6 +305,23 @@ export class ProgramFacts {
 			const place = e && this.late.argumentPlace(e);
 			if (place) this.byRef(place, last, first, module);
 		}
+	}
+
+	/** The types of the members this may store into must be known when it runs. */
+	private lateStore(target: Expression): void {
+		if (target.kind !== 'MemberAccess' || this.bound.binding(target)?.kind !== 'member') return;
+		const receiver = target.object ?? this.bound.withBlock(target)?.statement.object;
+		const type = receiver && refinedType(this.bound, receiver);
+		if (!(type?.kind === 'object' && type.classModule)) this.late.store(target.member.name);
+	}
+
+	/** `CallByName o, "Name", kind`: a member of that name, or any when the name is computed. */
+	private byName(args: readonly Argument[]): void {
+		this.late.name();
+		const [, name, kind] = args.map((a) => a.value);
+		const how = kind && this.bound.binding(kind);
+		if (how?.kind === 'libraryConstant' && /^vb(Method|Get)$/i.test(how.entry.name)) return;
+		this.late.store(name?.kind === 'StringLiteral' ? name.value : undefined);
 	}
 
 	/** The same for the indices of `obj.Item(i) = value`, which the setter receives. */

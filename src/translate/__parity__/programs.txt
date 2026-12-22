@@ -8092,3 +8092,685 @@ bye let4
 h 1004 False
 form
 end 1004 
+=== events public
+--- Src class
+Public Event Hit(ByVal n As Long)
+Public Sub Go(ByVal n As Long)
+RaiseEvent Hit(n)
+End Sub
+--- Sink class
+Public WithEvents S As Src
+Public Name As String
+Private Sub S_Hit(ByVal n As Long)
+Debug.Print Name; n
+End Sub
+Public Sub Quiet()
+Set S = Nothing
+End Sub
+--- M standard
+Sub Main()
+Dim k As New Sink, k2 As New Sink, a As New Src, b As New Src, o As Object
+k.Name = "k": k2.Name = "k2"
+Set k.S = a
+a.Go 1
+Set o = k2: Set o.S = a
+a.Go 2
+Set k.S = b
+a.Go 3: b.Go 4
+k.S.Go 5
+k.Quiet
+b.Go 6
+With k2
+Set .S = b
+End With
+b.Go 7: a.Go 8
+CallByName k, "S", vbSet, a
+a.Go 9
+Set k.S = Nothing
+a.Go 10
+Debug.Print k.S Is Nothing; k2.S Is b
+End Sub
+--- prints
+k 1 
+k 2 
+k2 2 
+k2 3 
+k 4 
+k 5 
+k2 7 
+k 9 
+TrueTrue
+=== events pass ref
+--- Src class
+Public Event Hit(ByRef n As Long, ByVal o As Object)
+Public Sub Go()
+Dim n As Long: n = 3
+RaiseEvent Hit(n, Me)
+Debug.Print n
+End Sub
+--- Sink class
+Public WithEvents S As Src
+Private WithEvents T As Src
+Private Sub S_Hit(ByRef n As Long, ByVal o As Object)
+n = n + 1
+End Sub
+Private Sub T_Hit(n As Long, ByVal o As Object)
+n = n * 10
+End Sub
+Property Set TT(ByVal x As Src)
+Set T = x
+End Property
+--- M standard
+Public G As Sink
+Sub Main()
+Dim a As New Src
+Set G = New Sink
+Set G.S = a: Set G.TT = a
+a.Go
+End Sub
+--- prints
+ 40 
+=== events unused var
+--- Src class
+Public Event Hit()
+Public Sub Go()
+RaiseEvent Hit
+End Sub
+--- Sink class
+Private WithEvents S As Src
+Public WithEvents R As Src
+Public Sub Take(x As Src)
+Set S = x
+End Sub
+--- M standard
+Sub Main()
+Dim k As New Sink, a As New Src
+k.Take a
+Set k.R = a
+a.Go
+Debug.Print "ok"
+End Sub
+--- prints
+ok
+=== property set and let come back as they were
+--- B class
+Private vv
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = vv
+End Property
+Public Property Let Value(ByVal x)
+vv = x
+End Property
+--- H class
+Private p, r As B
+Public Property Set Px(ByVal x)
+Set p = x
+End Property
+Public Property Get Px()
+Set Px = p
+End Property
+Public Property Let Lx(ByVal x As B)
+Set r = x
+End Property
+Public Property Get Lx() As B
+Set Lx = r
+End Property
+Public Property Set Only(x As Variant)
+Debug.Print "set "; TypeName(x)
+End Property
+Public Property Let Both(x)
+Debug.Print "let "; TypeName(x)
+End Property
+Public Property Set Both(x)
+Debug.Print "set "; TypeName(x)
+End Property
+Public Property Set Ob(x As Object)
+Debug.Print "set "; TypeName(x)
+End Property
+Public Property Let Ob(x As Object)
+Debug.Print "let "; TypeName(x)
+End Property
+Public Property Set Ix(ByVal i As Long, x As Variant)
+Debug.Print "ix"; i; TypeName(x)
+End Property
+--- M standard
+Private mm
+Property Set Mp(x)
+Set mm = x
+End Property
+Property Get Mp()
+Set Mp = mm
+End Property
+Sub Main()
+Dim h As New H, b As New B, o As Object, v
+b = 5
+Set h.Px = b
+Debug.Print TypeName(h.Px)
+h.Lx = b
+Debug.Print TypeName(h.Lx)
+Set h.Only = b
+h.Both = b: Set h.Both = b
+Set h.Ob = b: h.Ob = b
+Set h.Ix(3) = b
+Set Mp = b
+Debug.Print TypeName(Mp)
+Set o = h
+Set v = b
+Set o.Px = v: Set o.Only = b: o.Both = b: Set o.Both = v
+Set o.Ix(4) = v
+Set h.Only = v: h.Both = v: Set h.Both = v
+CallByName h, "Only", vbSet, b
+End Sub
+--- prints
+B
+B
+set B
+let B
+set B
+set B
+let B
+ix 3 B
+B
+set B
+let B
+set B
+ix 4 B
+set B
+let B
+set B
+set B
+=== indices of properties
+--- C class
+Private a(9) As String
+Public Property Get Ix(ByVal i As Long, Optional ByVal j As Long = 1) As String
+Ix = a(i * 3 + j)
+End Property
+Public Property Let Ix(ByVal i As Long, Optional ByVal j As Long = 1, ByVal s As String)
+a(i * 3 + j) = Later(s) & TypeName(i)
+End Property
+Public Property Get R(ByRef i As Long) As Long
+R = i
+End Property
+Public Property Let R(ByRef i As Long, ByVal vx As Long)
+i = i + vx
+End Property
+--- Box class
+Private vv
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = V_(vv)
+End Property
+Private Function V_(x)
+V_ = Later(x)
+End Function
+Public Property Let Value(ByVal x)
+vv = x
+End Property
+--- M standard
+Dim Items(9) As String
+Property Get Ix(ByVal i As Long) As String
+Ix = Items(i)
+End Property
+Property Let Ix(ByVal i As Long, ByVal s As String)
+Items(i) = Later(s) & TypeName(i)
+End Property
+Sub Main()
+Dim c As New C, b As New Box, bb As Object, n As Long, q
+b.Value = 2
+Set bb = b
+Ix(Later("2")) = "b"
+Ix(b) = Ix(b) & "c"
+Ix(bb) = Ix(bb) & "d"
+Ix(Later(2.6)) = "e"
+Debug.Print Ix(2); Ix(3)
+c.Ix(Later("2")) = "x"
+c.Ix(bb, 2) = "y"
+c.Ix(Later(1), Later("0")) = "z"
+c.Ix(1) = c.Ix(1, 0)
+Debug.Print c.Ix(2); c.Ix(2, 2); c.Ix(1, 0); c.Ix(1)
+n = 3
+c.R(n) = 4
+Debug.Print n
+q = 2: Ix(q) = "q": Debug.Print Ix(q)
+End Sub
+--- Remote standard
+Function Later(ByVal x As Variant) As Variant
+If IsObject(x) Then
+Set Later = x
+Else
+Later = x
+End If
+End Function
+--- prints
+bLongcLongdLongeLong
+xLongyLongzLongzLongLong
+ 7 
+qLong
+=== subjects of Select Case
+--- Box class
+Private vv As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Debug.Print "<";
+Value = Later(vv)
+End Property
+Public Property Let Value(ByVal x As Variant)
+vv = x
+End Property
+--- M standard
+Function Mk(x) As Box
+Set Mk = New Box
+Mk.Value = x
+End Function
+Function K(x) As String
+Select Case x
+Case 1: K = "one"
+Case 2, 3: K = "few"
+Case Else: K = "many"
+End Select
+End Function
+Function KB(ByVal x As Box) As String
+Select Case x
+Case 1: KB = "one"
+Case Is > 5: KB = "big"
+Case Else: KB = "other"
+End Select
+End Function
+Function KG(x) As String
+On Error GoTo H
+Select Case x
+Case 1: GoTo L
+Case x: KG = "same"
+End Select
+Err.Raise 5
+L: KG = KG & "L"
+Exit Function
+H: KG = KG & "H": Resume L
+End Function
+Sub Main()
+Debug.Print K(Mk(1)); K(Mk(3)); K(9); K(Mk(9))
+Debug.Print KB(Mk(1)); KB(Mk(6)); KB(Mk(2))
+Debug.Print KG(Mk(1)); KG(Mk(4)); KG(3)
+On Error Resume Next
+Dim n As Box
+Debug.Print KB(n)
+Debug.Print Err.Number
+End Sub
+--- Remote standard
+Function Later(ByVal x As Variant) As Variant
+If IsObject(x) Then
+Set Later = x
+Else
+Later = x
+End If
+End Function
+--- prints
+<<<onefewmanymany
+<<<onebigother
+<<<LsameHLsameHL
+ 91 
+=== default members read once each
+--- Box class
+Private vv As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Debug.Print "<"; 
+Value = Later(vv)
+End Property
+Public Property Let Value(ByVal x As Variant)
+vv = Later(x)
+End Property
+--- M standard
+Function Mk(x) As Box
+Set Mk = New Box
+Mk.Value = x
+End Function
+Sub Main()
+Dim a As Box, b As Object, x, i, s As String, n As Long
+Set a = Mk(4): Set b = Mk("abc"): Set x = Mk(2)
+Debug.Print a + x; a ^ x; -a; Not x; a & b; a Mod 3; a \ x
+Debug.Print Len(b); UCase(b); Left(b, x); Mid(b, x, 1); InStr(b, "c"); Replace(b, "a", x)
+Debug.Print a = 4; a > x; b Like "a*"; a Is x; a Is a
+Select Case a
+Case x: Debug.Print "two"
+Case 3 To 5: Debug.Print "mid"
+End Select
+Select Case 2
+Case Is > a: Debug.Print "gt"
+Case x: Debug.Print "x"
+End Select
+For i = x To a Step x
+Debug.Print i
+Next
+If Mk(True) Then Debug.Print "true"
+Do While n < a: n = n + x: Loop
+Debug.Print n; CStr(a); CLng(a) + 1; IsNumeric(a); IsEmpty(a); VarType(a) > 1; TypeName(a); IsObject(a)
+s = b: n = a
+Mid(s, x, 1) = Mk("ZZ")
+Debug.Print s; n; IIf(Mk(False), a, x); Choose(x, 1, a)
+Dim arr(5)
+arr(a) = b
+Set arr(x) = b
+Debug.Print arr(4); arr(2); arr(a); arr(x)
+arr(2) = 9
+Debug.Print b
+Debug.Print Format(a, "0.00"); Array(a, x)(0); Join(Array(b, "q"), "-")
+a = x
+Debug.Print a
+End Sub
+--- Remote standard
+Function Later(ByVal x As Variant) As Variant
+If IsObject(x) Then
+Set Later = x
+Else
+Later = x
+End If
+End Function
+--- prints
+<<<<<<<<<<< 6  16 -4 -3 4abc 1  2 
+<<<<<<<<< 3 ABCabb 3 2bc
+<<<<TrueTrueTrueFalseTrue
+<<mid
+<<x
+<<< 2 
+ 4 
+<true
+<<<<<<<<<< 4 4 5 TrueFalseTrueBoxTrue
+<<<<<<<<aZc 4  2  4 
+<<<<<<<abcabcabcabc
+<abc
+<<<4.00 4 abc-q
+<< 2 
+=== results that are values of objects
+--- Box class
+Private vv As Variant
+Public Property Get Value() As Variant
+Attribute Value.VB_UserMemId = 0
+Value = Later(vv)
+End Property
+Public Property Let Value(ByVal x As Variant)
+vv = x
+End Property
+--- M standard
+Dim held As Box
+Function F(x)
+F = Later(x)
+End Function
+Property Get P() As Variant
+P = Later(held)
+End Property
+Sub Main()
+Set held = New Box
+held.Value = 6
+Debug.Print IsObject(F(held)); F(held); IsObject(P); P * 2
+On Error Resume Next
+Debug.Print F(New Collection)
+Debug.Print Err.Number
+End Sub
+--- Remote standard
+Function Later(ByVal x As Variant) As Variant
+If IsObject(x) Then
+Set Later = x
+Else
+Later = x
+End If
+End Function
+--- prints
+False 6 False 12 
+ 450 
+=== objects stored in arrays and dictionaries
+--- Box class
+Private vv
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Debug.Print "<";
+Value = Later(vv)
+End Property
+Public Property Let Value(ByVal x)
+vv = x
+End Property
+--- M standard
+Function MkB(n) As Box
+Set MkB = New Box
+MkB = n
+End Function
+Sub Main()
+Dim y, z, b As Box, d As Object, e As Object, c As New Collection, w
+Set y = MkB("s"): Set b = y
+z = Array(1, 2, Array(3, 4))
+z(0) = y: z(1) = b: z(2)(1) = y
+Debug.Print TypeName(z(0)); TypeName(z(1)); TypeName(z(2)(1))
+Set d = CreateObject("Scripting.Dictionary")
+d("a") = Array(1, 2)
+d("b") = y: d.Item("c") = b: d!e = y
+Debug.Print TypeName(d("b")); TypeName(d("c")); TypeName(d("e"))
+Set d("s") = y
+d("s") = 5
+Debug.Print TypeName(d("s")); d("s")
+Set d("s") = y
+Debug.Print TypeName(d("s"))
+Dim o(1) As Object
+Set o(1) = MkB(3): w = o
+w(1) = 7
+Debug.Print o(1); TypeName(w(1))
+On Error Resume Next
+Set y = Nothing
+d("b") = y
+Debug.Print Err.Number; TypeName(d("b"))
+Err.Clear: z(0) = y
+Debug.Print Err.Number; TypeName(z(0))
+Err.Clear: d("b") = c
+Debug.Print Err.Number; TypeName(d("b"))
+End Sub
+--- Remote standard
+Function Later(ByVal x As Variant) As Variant
+If IsObject(x) Then
+Set Later = x
+Else
+Later = x
+End If
+End Function
+--- prints
+<<<StringStringString
+<<<StringStringString
+Integer 5 
+Box
+< 7 Box
+ 91 String
+ 91 String
+ 450 String
+=== late lets convert to the declared types
+--- B class
+Private vv
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Debug.Print "<";
+Value = vv
+End Property
+Public Property Let Value(ByVal x)
+vv = x
+End Property
+--- H class
+Public N As Long
+Public S As String
+Public O As Object
+Public V As Variant
+Public T As B
+Public D As Date
+Private m
+Property Let P(ByVal x As Integer)
+Debug.Print "P"; TypeName(x); x
+End Property
+Property Let Q(x As String)
+Debug.Print "Q"; TypeName(x); x
+End Property
+Property Let R(x As Variant)
+Debug.Print "R"; TypeName(x)
+End Property
+Property Let U(x As Object)
+Debug.Print "U"; TypeName(x)
+End Property
+Property Let W(x As B)
+Debug.Print "W"; TypeName(x)
+End Property
+Property Let I(ByVal k As Long, x As Variant)
+Debug.Print "I"; k; TypeName(x)
+End Property
+Property Let J(ByVal k As Long, ByVal x As Long)
+Debug.Print "J"; k; TypeName(x); x
+End Property
+--- M standard
+Sub Main()
+Dim h As New H, l As Object, b As New B, v, i
+b = 3
+Set l = h: Set v = b
+On Error Resume Next
+l.N = 2.6: Debug.Print h.N; TypeName(h.N); Err.Number: Err.Clear
+l.N = "7": Debug.Print h.N; TypeName(h.N); Err.Number: Err.Clear
+l.N = "x": Debug.Print h.N; TypeName(h.N); Err.Number: Err.Clear
+l.N = b: Debug.Print h.N; TypeName(h.N); Err.Number: Err.Clear
+l.N = v: Debug.Print h.N; TypeName(h.N); Err.Number: Err.Clear
+l.S = 5: Debug.Print h.S; TypeName(h.S); Err.Number: Err.Clear
+l.S = b: Debug.Print h.S; TypeName(h.S); Err.Number: Err.Clear
+l.D = 5: Debug.Print TypeName(h.D); Err.Number: Err.Clear
+l.V = b: Debug.Print TypeName(h.V); Err.Number: Err.Clear
+l.V = v: Debug.Print TypeName(h.V); Err.Number: Err.Clear
+l.P = 2.6: l.P = "9": l.P = b: l.P = v: Debug.Print Err.Number: Err.Clear
+l.Q = 2.6: l.Q = 9: l.Q = b: l.Q = v: Debug.Print Err.Number: Err.Clear
+l.R = b: l.R = v: l.R = 3: Debug.Print Err.Number: Err.Clear
+l.U = b: Debug.Print Err.Number: Err.Clear
+l.U = v: Debug.Print Err.Number: Err.Clear
+l.W = b: Debug.Print Err.Number: Err.Clear
+l.W = v: Debug.Print Err.Number: Err.Clear
+l.I(2) = b: l.I(1) = v: l.I("4") = 3: Debug.Print Err.Number: Err.Clear
+l.J(2) = b: l.J(1) = v: Debug.Print Err.Number: Err.Clear
+h.I(2) = b: h.I(1) = v: h.I("4") = 3: Debug.Print Err.Number: Err.Clear
+h.J(2) = b: h.J(1) = v: h.J(b) = "3": Debug.Print Err.Number: Err.Clear
+h.R = b: h.R = v: h.R = 3: Debug.Print Err.Number: Err.Clear
+h.P = b: h.P = v: h.P = "3": Debug.Print Err.Number: Err.Clear
+Set l.O = New B: l.O = b: Debug.Print TypeName(h.O); Err.Number: Err.Clear
+Set l.T = New B: l.T = v: Debug.Print TypeName(h.T); Err.Number: Err.Clear
+l.T = 9: Debug.Print TypeName(h.T); Err.Number: Err.Clear
+Set l.T = Nothing: l.T = 9: Debug.Print Err.Number: Err.Clear
+Set l.V = b: Debug.Print TypeName(h.V); Err.Number: Err.Clear
+Set l.R = b: Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+ 3 Long 0 
+ 7 Long 0 
+ 7 Long 13 
+< 3 Long 0 
+< 3 Long 0 
+5String 0 
+<3String 0 
+Date 0 
+<Integer 0 
+<Integer 0 
+PInteger 3 
+PInteger 9 
+<PInteger 3 
+<PInteger 3 
+ 0 
+QString2.6
+QString9
+<QString3
+<QString3
+ 0 
+RB
+RB
+RInteger
+ 0 
+UB
+ 0 
+UB
+ 0 
+WB
+ 0 
+WB
+ 0 
+I 2 B
+I 1 B
+I 4 Integer
+ 0 
+<J 2 Long 3 
+<J 1 Long 3 
+ 0 
+I 2 B
+I 1 B
+I 4 Integer
+ 0 
+<J 2 Long 3 
+<J 1 Long 3 
+<J 3 Long 3 
+ 0 
+RB
+RB
+RInteger
+ 0 
+<PInteger 3 
+<PInteger 3 
+PInteger 3 
+ 0 
+<B 0 
+<B 0 
+B 0 
+ 91 
+B 0 
+ 450 
+=== late lets by name and through nested objects
+--- Box class
+Private vv
+Public Child As Box
+Public Any_ As Variant
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Debug.Print "<";
+Value = vv
+End Property
+Public Property Let Value(ByVal x)
+vv = x
+End Property
+Public Property Let Take(ByVal x As Variant)
+Debug.Print "take "; TypeName(x)
+End Property
+Public Property Let Num(ByVal x As Double)
+Debug.Print "num"; x; TypeName(x)
+End Property
+Public Property Let Grid(ByVal r As Long, Optional ByVal c As Variant, Optional ByVal d As Long = 7, ByVal x As Variant)
+Debug.Print "grid"; r; IsMissing(c); d; TypeName(x)
+End Property
+--- M standard
+Function MkB(ByVal n) As Box
+Dim x As New Box
+x = n
+Set MkB = x
+End Function
+Function One() As Object
+Static s As Box
+If s Is Nothing Then Set s = MkB(1): Set s.Child = MkB(2)
+Set One = s
+End Function
+Sub Main()
+Dim o As Object, b As Box, v
+Set o = One(): Set b = MkB(5): Set v = b
+CallByName o, "Take", vbLet, b
+CallByName o, "Num", vbLet, b
+CallByName o, "Num", vbLet, 3
+CallByName o, "Any_", vbLet, b
+Debug.Print TypeName(o.Any_)
+One().Take = b
+One().Child.Num = v
+o.Child.Take = v
+o.Child = b
+Debug.Print TypeName(o.Child); o.Child
+End Sub
+--- prints
+take Box
+<num 5 Double
+num 3 Double
+<Integer
+take Box
+<num 5 Double
+take Box
+<<Box 5 

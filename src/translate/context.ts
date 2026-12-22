@@ -15,6 +15,7 @@ import type { DiagnosticBag } from '../front/diagnostics';
 import type { VbaProject } from '../front/project';
 import { id, member, type Expr, type SourceAt, type Stmt } from '../ts/ast';
 import type { ProgramFacts } from './analysis';
+import type { ObjectFlow } from './async/flow';
 import type { WaitTags } from './async/tags';
 import type { DirectReturns } from './direct';
 import type { GeneratedNames, ProgramNames } from './generated';
@@ -43,6 +44,8 @@ export class ModuleContext {
 		/** The names the translator makes up, per module. */
 		readonly programNames: ProgramNames,
 		/** What may wait on the host, in an asynchronous translation. */
+		/** Which Variants can hold an object. */
+		readonly objects: ObjectFlow,
 		readonly waits?: WaitTags | undefined,
 	) {}
 
@@ -248,3 +251,10 @@ export class ProcedureContext {
 
 /** The VBA position of a span, for the source map. */
 export const at = (span: Span): SourceAt => ({ line: span.start.line, column: span.start.column });
+
+/** An expression as the statement of the VBA it stands for. */
+export const spanned = (expr: Expr, s: { readonly span: Span }): Stmt => ({
+	kind: 'expr',
+	expr,
+	at: at(s.span),
+});

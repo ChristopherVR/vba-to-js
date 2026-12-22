@@ -1,0 +1,170 @@
+// What a translated class says about its members for code that finds them at run time (through a
+// Variant or an Object): the declared names of indexed properties, their parameters and types, how
+// a store converts, the default member, and what only an interface or the project may reach.
+import {
+	VARIANT,
+	type BoundProcedure,
+	type PropertyGroup,
+	type StaticType,
+} from 'vba-interpreter/semantic';
+import {
+	DEFAULT_GET,
+	DEFAULT_LET,
+	DEFAULT_SET,
+	DISPATCH_PREFIX,
+	FRIEND_METADATA,
+	INTERFACE_MEMBERS,
+	NEW_ENUM,
+	STORED_FIELD,
+	STORED_MEMBERS,
+	STORED_OBJECT,
+	WATCHED_FIELDS,
+} from '../bridge/names';
+import { call, id, str, type ClassMember } from '../ts/ast';
+import type { ModuleContext } from './context';
+import type { ExpressionTranslator } from './expressions';
+import { accessorForm, implementedBy, isWatched } from './members';
+
+export class ClassMetadata {
+	readonly friendMembers: string[] = [];
+	readonly interfaceMembers = new Set<string>();
+	private readonly dispatch = new Map<string, string>();
+
+	constructor(
+		private readonly ctx: ModuleContext,
+		private readonly x: ExpressionTranslator,
+	) {}
+
+	/** Notes how a procedure is reached, written as `name`. */
+	member(
+		bp: BoundProcedure,
+		group: PropertyGroup | undefined,
+		member: string,
+		kind: 'get' | 'set' | 'method',
+	): void {
+		const name = bp.name.toLowerCase();
+		if (
+			group &&
+			this.ctx.generated().qualified.has(group) &&
+			bp.isPublic &&
+			(kind !== 'method' || group.method)
+		) {
+			// The interface class can itself be instantiated and accessed through Object.
+			this.dispatch.set(`${DISPATCH_PREFIX}${kind === 'set' ? 'alias' : 'get'}:${name}`, member);
+		}
+		if (kind === 'method' && bp.isPublic && bp.declaration.scope !== 'Friend') {
+			// JavaScript method names alone don't describe indexed properties or Ref cells.
+			if (bp.kind.startsWith('Property')) {
+				const access = bp.kind.slice('Property'.length).toLowerCase();
+				this.dispatch.set(`${DISPATCH_PREFIX}${access}:${name}`, member);
+			}
+			if (this.ctx.facts.late.members.has(bp)) {
+				const names = bp.params.map((p) => p.name + (p.paramArray ? '*' : p.optional ? '?' : ''));
+				this.dispatch.set(`${DISPATCH_PREFIX}params:${member.toLowerCase()}`, names.join(','));
+			}
+			if (bp.kind.startsWith('Property') || this.ctx.facts.late.members.has(bp)) {
+				const types = bp.params.map((p) => (p.type.kind === 'scalar' ? p.type.vt : ''));
+				if (types.some(Boolean))
+					this.dispatch.set(`${DISPATCH_PREFIX}types:${member.toLowerCase()}`, types.join(','));
+			}
+			this.writableParameters(bp, member);
+		} else if (this.ctx.isForm && bp.kind === 'Sub' && bp.name.includes('_')) {
+			// The host object calls the module's event handlers, public or not.
+			this.writableParameters(bp, member);
+		}
+	}
+
+	/** `readonly '@vba:events' = watchEvents(this, 'Source');`: see {@link isWatched}. */
+	watchedFields(): ClassMember[] {
+		const names = this.ctx.module.variables
+			.filter(isWatched)
+			.map((v) => str(this.ctx.valueName(v.name)));
+		if (!names.length) return [];
+		const init = call(this.x.helper('watchEvents'), [id('this'), ...names]);
+		return [{ kind: 'field', name: WATCHED_FIELDS, readonly: true, init }];
+	}
+
+	/** How late-bound code stores into the public variables and the accessors it names. */
+	private storedMembers(): string[] {
+		const out: string[] = [];
+		const { module, facts } = this.ctx;
+		const vt = (t: StaticType): string => (t.kind === 'scalar' ? String(t.vt) : '');
+		for (const v of module.variables)
+			if (v.isPublic && facts.late.stores(v.name))
+				out.push(
+					`${v.name.toLowerCase()}=${v.type.kind === 'object' ? STORED_OBJECT : STORED_FIELD + vt(v.type)}`,
+				);
+		for (const group of module.groups.values()) {
+			const setter = group.let ?? group.set;
+			const iface = implementedBy(module, group.name);
+			if (!setter?.isPublic || iface || !facts.late.stores(group.name)) continue;
+			const form = accessorForm(group, setter, (n) => n, this.ctx.generated());
+			if (form.style !== 'accessor') continue;
+			const type = setter.params.at(-1)?.type ?? VARIANT;
+			out.push(`${group.name.toLowerCase()}=${group.let ? `let:${vt(type)}` : 'set'}`);
+		}
+		return out;
+	}
+
+	/** Keep the declared member names available through a Variant or Object reference. */
+	members(): ClassMember[] {
+		const { defaultMember, newEnum } = this.ctx.module;
+		const fields: ClassMember[] = [];
+		const stored = this.storedMembers();
+		if (stored.length) this.dispatch.set(STORED_MEMBERS, stored.join(','));
+		for (const [key, value] of this.dispatch) {
+			fields.push({
+				kind: 'field',
+				name: key,
+				static: true,
+				readonly: true,
+				init: str(value),
+			});
+		}
+		for (const v of this.ctx.module.variables)
+			if (!v.isPublic && this.ctx.facts.late.reaches(v.name))
+				this.interfaceMembers.add(this.ctx.valueName(v.name).toLowerCase());
+		if (this.interfaceMembers.size) {
+			fields.push({
+				kind: 'field',
+				name: INTERFACE_MEMBERS,
+				static: true,
+				readonly: true,
+				init: str([...this.interfaceMembers].join(',')),
+			});
+		}
+		for (const [name, group, access] of [
+			[DEFAULT_GET, defaultMember, 'get'],
+			[DEFAULT_LET, defaultMember, 'let'],
+			[DEFAULT_SET, defaultMember, 'set'],
+			[NEW_ENUM, newEnum, 'get'],
+		] as const) {
+			const proc = group?.forAccess(access);
+			if (!group || !proc) continue;
+			const form = accessorForm(group, proc, (n) => this.ctx.valueName(n), this.ctx.generated());
+			fields.push({ kind: 'field', name, static: true, readonly: true, init: str(form.name) });
+		}
+		if (this.friendMembers.length > 0)
+			fields.push({
+				kind: 'field',
+				name: FRIEND_METADATA,
+				static: true,
+				readonly: true,
+				init: { kind: 'array', items: this.friendMembers.map(str) },
+			});
+		return fields;
+	}
+
+	/** Which parameters take a cell, for a call that finds the method at run time. */
+	private writableParameters(bp: BoundProcedure, name: string): void {
+		const refs = bp.params.flatMap((p, i) =>
+			this.ctx.facts.refParams.has(p)
+				? [String(i)]
+				: this.ctx.facts.writtenRests.has(p)
+					? ['*']
+					: [],
+		);
+		if (refs.length)
+			this.dispatch.set(`${DISPATCH_PREFIX}ref:${name.toLowerCase()}`, refs.join(','));
+	}
+}

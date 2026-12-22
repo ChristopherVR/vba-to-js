@@ -161,9 +161,10 @@ function writeModules(
 		...(resolved.constants ? { constants: resolved.constants } : {}),
 	});
 	const { bound } = project;
-	const facts = new ProgramFacts(bound, resolved.async);
+	const facts = new ProgramFacts(bound);
 	const programNames = new ProgramNames(bound, (n) => valueName(n, resolved.naming), methods);
-	const waits = resolved.async ? new WaitTags(bound, new ObjectFlow(bound, facts)) : undefined;
+	const objects = new ObjectFlow(bound, facts);
+	const waits = resolved.async ? new WaitTags(bound, objects) : undefined;
 	const modules = project.modules.map((module): WrittenModule => {
 		const imports = new ImportSet(
 			resolved.helpersImport,
@@ -181,6 +182,7 @@ function writeModules(
 			project.commentsOf(module),
 			facts,
 			programNames,
+			objects,
 			waits,
 		);
 		return { ctx, body: new ModuleTranslator(ctx).translate() };

@@ -192,7 +192,7 @@ export class ControlTranslator {
 			(type.kind === 'variant' &&
 				(e.kind === 'MemberAccess' ||
 					this.x.calls.fromHost(e) ||
-					this.body.ctx.waits?.mayBeObject(e) === true))
+					this.body.ctx.objects.mayBeObject(e)))
 		);
 	}
 

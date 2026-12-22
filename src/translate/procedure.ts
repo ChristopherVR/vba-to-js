@@ -9,7 +9,7 @@ import {
 	type ParamSymbol,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
-import { PRAGMA, SHADOW_LOCAL, STATIC_PROCEDURE } from '../bridge/names';
+import { PRAGMA, setterKind, SETTER_KIND, SHADOW_LOCAL, STATIC_PROCEDURE } from '../bridge/names';
 import { assign, call, exprStmt, id, str, type Expr, type Param, type Stmt } from '../ts/ast';
 import { BodyTranslator } from './body';
 import { at, ProcedureContext, type ModuleContext } from './context';
@@ -18,6 +18,7 @@ import { ExpressionTranslator } from './expressions';
 import { JumpTranslator } from './jumps';
 import { countObjects, holdsObject, objectSlots } from './lifetime';
 import { declareVariable, initialValue, slotType } from './locals';
+import { accessorForm } from './members';
 import { NULL_TEXT, nullableStore } from './null-text';
 import { exportedVariant } from './numeric-variant';
 import { shapeOf } from './shape';
@@ -136,6 +137,9 @@ export class ProcedureTranslator {
 			exprStmt(str(`${SHADOW_LOCAL}${alias}:${this.ctx.valueName(symbol.name)}`)),
 		);
 		if (decl.isStatic) aliases.unshift(exprStmt(str(STATIC_PROCEDURE)));
+		const setter = bp.kind === 'PropertySet' ? 'set' : 'let';
+		if (this.isAccessor() && setterKind(bp.params.at(-1)?.type.kind === 'object') !== setter)
+			aliases.unshift(exprStmt(str(SETTER_KIND + setter)));
 		return {
 			params,
 			returnType:
@@ -145,6 +149,15 @@ export class ProcedureTranslator {
 			body: aliases.length ? [...aliases, ...out] : out,
 			statics: bp.statics.map((s) => ({ symbol: s, name: this.x.staticName(s) })),
 		};
+	}
+
+	/** Whether the procedure is written as `set X(value)`. */
+	private isAccessor(): boolean {
+		const { bp, ctx } = this;
+		if (bp.kind !== 'PropertyLet' && bp.kind !== 'PropertySet') return false;
+		const group = ctx.module.groups.get(bp.name.toLowerCase());
+		const names = ctx.generated();
+		return !!group && accessorForm(group, bp, (n) => n, names).style === 'accessor';
 	}
 
 	/** Locals declared inside a block (or not at all) are declared at the top of the function. */
