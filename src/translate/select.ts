@@ -14,7 +14,8 @@ import { enumLiteral } from './enums';
 import type { TExpr } from './expressions';
 import { mayBeNull } from './nullable';
 import { isNumber } from './types';
-import { textOperand, wideNumber } from './numeric-variant';
+import { textOperand } from './numeric-variant';
+import { wideNumber } from './wide';
 
 export class Selection {
 	constructor(private readonly body: BodyTranslator) {}

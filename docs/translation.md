@@ -568,7 +568,8 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   `VbaAbort` whose reason is `'end'`.
 - **A negative zero** (`-d` when `d` is 0) prints as `0` where VBA prints `-0`: JavaScript's whole
   numbers have one too, which must not show.
-- **Integer overflow** in native arithmetic without `overflowChecks`.
+- **Integer overflow** in native arithmetic without `overflowChecks`. A whole number beside an
+  object's value counts as a Long (`cell * 32767`).
 
 The output type-checks (TypeScript 7) with `strict`, `noUncheckedIndexedAccess`,
 `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `isolatedModules`, `noImplicitOverride`,

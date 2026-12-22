@@ -14,7 +14,8 @@ import { binary, call, id, lit, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at, type LoopFrame } from './context';
 import { dropsObjects, endTest, heldCollection, holdsObject } from './lifetime';
-import { variantExpr, wideNumber } from './numeric-variant';
+import { variantExpr } from './numeric-variant';
+import { wideNumber } from './wide';
 import { isStable, literalNumber } from './stable';
 import { categoryOf } from './types';
 

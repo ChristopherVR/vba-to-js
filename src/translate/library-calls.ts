@@ -10,7 +10,7 @@ import { addressCall } from './addresses';
 import type { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
 import { recordLayout } from './files';
-import { wideNumber } from './numeric-variant';
+import { wideNumber } from './wide';
 
 // These procedures test, format or return the numeric subtype of their arguments.
 const VARIANT_ARGUMENTS = new Set([

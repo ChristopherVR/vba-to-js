@@ -81,8 +81,11 @@ export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 	if (e.kind === 'Paren') return refinedType(bound, e.expression);
 	// Only a sum with a date, or what is left of one, is a Date again.
 	const isDate = (type: StaticType) => type.kind === 'scalar' && type.name === 'Date';
-	if (e.kind === 'Unary' && e.operator === 'Not' && t.kind === 'scalar')
+	if (e.kind === 'Unary' && e.operator === 'Not' && t.kind === 'scalar') {
+		const of = refinedType(bound, e.operand);
+		if (of.kind === 'scalar' && of.name === 'LongLong') return of;
 		if (t.name === 'Date' || t.name === 'String') return scalarType('Long');
+	}
 	if (e.kind === 'Binary' && isDate(t) && !FLOATING.has(e.operator)) return whole(bound, e);
 	if (
 		e.kind === 'Binary' &&
@@ -108,6 +111,10 @@ export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 		const isText = (type: StaticType) => type.kind === 'scalar' && type.name === 'String';
 		if (e.operator === '+' && isText(l) && isText(r)) return scalarType('String');
 		if (isDate(t) && (e.operator === '*' || e.operator === '/')) return scalarType('Double');
+		if (isDate(t) && !isDate(l) && !isDate(r))
+			return l.kind === 'scalar' && r.kind === 'scalar' && !isText(l) && !isText(r)
+				? wider(l, r)
+				: VARIANT;
 		if (isDate(t) && e.operator === '-') {
 			if (!isDate(l)) return VARIANT;
 			if (isDate(r)) return scalarType('Double');
@@ -158,7 +165,11 @@ export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 			if (LOGICAL.has(e.operator) && l.name === 'Boolean' && r.name === 'Boolean')
 				return scalarType('Boolean');
 			const wide = wider(l, r);
-			if (WHOLE.has(e.operator)) return INTEGERS.has(wide.name) ? wide : scalarType('Long');
+			if (WHOLE.has(e.operator)) {
+				// With a LongLong beside it, a Double or a Currency is read as one too.
+				if (l.name === 'LongLong' || r.name === 'LongLong') return scalarType('LongLong');
+				return INTEGERS.has(wide.name) ? wide : scalarType('Long');
+			}
 			return wide;
 		}
 		default:

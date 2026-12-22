@@ -16,7 +16,8 @@ import { enumLiteral } from './enums';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { accessorForm } from './members';
 import { mayBeNull } from './nullable';
-import { textOperand, variantExpr, wideNumber } from './numeric-variant';
+import { textOperand, variantExpr } from './numeric-variant';
+import { wideNumber } from './wide';
 import { currencyValue } from './precision';
 import { categoryOf, isByteArray, isNumber, widthExpression } from './types';
 

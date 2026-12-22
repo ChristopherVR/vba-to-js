@@ -14001,3 +14001,57 @@ End Sub
  6 
 -1 
  5  13 
+=== bit operations with a wide result
+--- M standard
+Type R
+v As Variant
+End Type
+Sub Main()
+Dim ll As LongLong, i As Integer, r As R, c As Currency
+On Error Resume Next
+ll = 5000000000^: i = 3: r.v = 2: c = 2.5
+Debug.Print (i Xor (ll * r.v)); Err.Number: Err.Clear
+Debug.Print Not (i Xor (ll * r.v)); Err.Number: Err.Clear
+Debug.Print Not (-0.5 Or ll); Err.Number: Err.Clear
+Debug.Print (Not (-0.5 Or ll)) - (1E+300 - ("5" Or c)); Err.Number: Err.Clear
+Debug.Print ("5" Or ll); TypeName("5" Or ll); Err.Number: Err.Clear
+End Sub
+--- prints
+ 10000000003  0 
+-10000000004  0 
+-5000000001  0 
+-1E+300  0 
+ 5000000005 LongLong 0 
+=== whole operations of a LongLong with other numbers
+--- M standard
+Sub Main()
+Dim ll As LongLong, d As Double, c As Currency, s As Single, i As Integer
+ll = 9007199254740993^: d = 2.5: c = 7: s = 1: i = 10
+Debug.Print ll Or d; TypeName(ll Or d)
+Debug.Print ll \ c; TypeName(ll \ c); ll Mod i; TypeName(ll Mod s)
+Debug.Print Not (ll And d); TypeName(d And ll); TypeName(ll Xor c); ll Xor c
+Dim v
+v = ll Or d: Debug.Print v; TypeName(v)
+Debug.Print (ll Or d) - (1 - d)
+End Sub
+--- prints
+ 9007199254740995 LongLong
+ 1286742750677284 LongLong 3 LongLong
+-1 LongLongLongLong 9007199254740998 
+ 9007199254740995 LongLong
+ 9.007199254741E+15 
+=== sums that hold no date any more
+--- M standard
+Sub Main()
+Dim dt As Date, b As Byte, v
+b = 1: dt = #12:00:00 PM#
+dt = (b Xor 32767) + (#12:00:00 PM# Imp b): Debug.Print dt
+dt = (dt Or 5) + 1: Debug.Print dt
+v = (dt And 255) + 2: Debug.Print v; TypeName(v)
+v = (dt \ 2) - 1: Debug.Print v; TypeName(v)
+End Sub
+--- prints
+9/14/1989 
+9/15/1989 
+ 256 Long
+ 16382 Long

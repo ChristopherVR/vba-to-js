@@ -6,7 +6,8 @@ import { VARIANT_OPERATORS } from '../bridge/names';
 import { binary, call, castTo, lit, str, type Expr } from '../ts/ast';
 import { enumLiteral } from './enums';
 import type { ExpressionTranslator, TExpr } from './expressions';
-import { subtypeOf, textOperand, wideNumber } from './numeric-variant';
+import { subtypeOf, textOperand } from './numeric-variant';
+import { wideNumber } from './wide';
 import { isNumber } from './types';
 
 const RELATIONS: Readonly<Record<string, string>> = {

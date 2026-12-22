@@ -110,7 +110,9 @@ procedure is asynchronous, so it runs slower. Without the option the generated c
 The `reason` is `entry`, `breakpoint`, `pause`, `step`, `stop` (a `Stop` statement, which then falls
 through) or `assert` (a false `Debug.Assert`, after your `assertFailed` was told). The `stack`
 starts at the innermost frame and copies the scalar parameters, result, locals and Static variables
-of up to 32 frames; objects, arrays and records are left out, and taking it runs no code.
+of up to 32 frames; objects, arrays and records are left out, and taking it runs no code. An object
+that a procedure's variables held terminates after the procedure left the stack, so a pause in its
+`Class_Terminate` shows only the procedure's callers.
 
 | Command    | Effect                                                           |
 | ---------- | ---------------------------------------------------------------- |

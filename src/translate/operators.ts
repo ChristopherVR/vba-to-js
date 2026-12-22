@@ -12,9 +12,11 @@ import { FALSE_FOR_NULL, mayBeNull } from './nullable';
 import { implicitConversion, VARIANT_OPERATORS } from '../bridge/names';
 import { binary, call, id, lit, str, type Expr } from '../ts/ast';
 import { ComparisonTranslator } from './comparisons';
+import { concatenation } from './concatenation';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { isNumber } from './types';
-import { ARITHMETIC, subtypeOf, textOperand, variantExpr, wideNumber } from './numeric-variant';
+import { ARITHMETIC, involvesWide, subtypeOf, variantExpr } from './numeric-variant';
+import { wideNumber } from './wide';
 
 export class OperatorTranslator {
 	readonly comparisons: ComparisonTranslator;
@@ -65,6 +67,9 @@ export class OperatorTranslator {
 	unary(e: UnaryExpression): Expr {
 		if (wideNumber(subtypeOf(this.x, e.operand))) return variantExpr(this.x, e);
 		const v = this.operand(e.operand);
+		// A wide number an inner operation gives keeps its type for the complement.
+		if (e.operator === 'Not' && v.cat === 'variant' && involvesWide(this.x, e.operand))
+			return variantExpr(this.x, e);
 		switch (e.operator) {
 			case '+':
 				return v.expr;
@@ -93,7 +98,7 @@ export class OperatorTranslator {
 	}
 
 	binary(e: BinaryExpression): Expr {
-		if (e.operator === '&') return this.concat(e);
+		if (e.operator === '&') return concatenation(this.x, e);
 		if (
 			ARITHMETIC.has(e.operator) &&
 			(wideNumber(subtypeOf(this.x, e.left)) || wideNumber(subtypeOf(this.x, e.right)))
@@ -245,52 +250,6 @@ export class OperatorTranslator {
 		return { ...v, expr, type: VARIANT, cat: 'variant' };
 	}
 
-	/** `a & b & c`: keep Null and binary strings out of JS template literals. */
-	private concat(e: BinaryExpression): Expr {
-		const parts: Expression[] = [];
-		const flatten = (n: Expression): void => {
-			if (n.kind === 'Binary' && n.operator === '&') {
-				flatten(n.left);
-				flatten(n.right);
-			} else parts.push(n);
-		};
-		flatten(e);
-		const values = parts.map((p) => this.x.value(p));
-		if (
-			this.x.ctx.facts.usesByteStrings ||
-			values.some((v) => v.cat === 'variant' || v.cat === 'object' || v.cat === 'array') ||
-			parts.some((p) => mayBeNull(this.x.ctx.bound, p))
-		) {
-			return call(
-				this.x.helper('Concat'),
-				parts.map((p) => textOperand(this.x, p)),
-			);
-		}
-		const text = values.map((v, i) =>
-			v.cat === 'string' || v.cat === 'int'
-				? v.expr
-				: call(this.x.helper('asString'), [textOperand(this.x, parts[i] as Expression)]),
-		);
-		const [left, right] = text;
-		// Plain template text would merge two literals or drop an empty operand.
-		// Keep those operands explicit so reversing the result can reconstruct the &.
-		if (
-			left &&
-			right &&
-			text.length === 2 &&
-			((left.kind === 'str' && (left.value === '' || right.kind === 'str')) ||
-				(right.kind === 'str' && right.value === ''))
-		) {
-			return { kind: 'template', parts: [left, right] };
-		}
-		const template: (string | Expr)[] = [];
-		for (const t of text) {
-			if (t.kind === 'str') template.push(t.value);
-			else template.push(t);
-		}
-		return { kind: 'template', parts: mergeText(template) };
-	}
-
 	/** `TypeOf x Is T`: test project classes and their implementers, or a named host type. */
 	typeOf(e: TypeOfExpression): Expr {
 		const v = this.x.expr(e.expression);
@@ -322,14 +281,3 @@ export class OperatorTranslator {
 const isByte = (t: StaticType): boolean => t.kind === 'scalar' && t.name === 'Byte';
 
 const nonZeroLiteral = (e: Expression): boolean => e.kind === 'NumberLiteral' && e.value !== 0;
-
-/** Joins adjacent text parts of a template. */
-function mergeText(parts: (string | Expr)[]): (string | Expr)[] {
-	const out: (string | Expr)[] = [];
-	for (const p of parts) {
-		const last = out[out.length - 1];
-		if (typeof p === 'string' && typeof last === 'string') out[out.length - 1] = last + p;
-		else out.push(p);
-	}
-	return out;
-}

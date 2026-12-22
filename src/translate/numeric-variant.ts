@@ -8,6 +8,7 @@ import { call, lit, str, type Expr } from '../ts/ast';
 import { nullVariant } from './null-text';
 import type { ExpressionTranslator } from './expressions';
 import { currencyValue, extendedValue } from './precision';
+import { wideNumber } from './wide';
 
 const VARIANT_RESULTS = new Set([
 	'CVar',
@@ -139,10 +140,15 @@ function involvesSingle(x: ExpressionTranslator, e: Expression): boolean {
 	return e.kind === 'Binary' && ARITHMETIC.has(e.operator) && x.ctx.facts.usesSingles;
 }
 
-/** Some scalars can require a payload wider than a native Double. */
-export function wideNumber(type: StaticType): boolean {
+/** Whether an operand of an arithmetic expression, at any depth, is a wide number. */
+export function involvesWide(x: ExpressionTranslator, e: Expression): boolean {
+	if (wideNumber(subtypeOf(x, e))) return true;
+	if (e.kind === 'Paren') return involvesWide(x, e.expression);
+	if (e.kind === 'Unary') return involvesWide(x, e.operand);
 	return (
-		type.kind === 'scalar' && ['LongLong', 'LongPtr', 'Currency', 'Decimal'].includes(type.name)
+		e.kind === 'Binary' &&
+		ARITHMETIC.has(e.operator) &&
+		(involvesWide(x, e.left) || involvesWide(x, e.right))
 	);
 }
 
