@@ -96,6 +96,7 @@ export class RunScheduler implements RunEntry {
 	/** Stops the program: file work in progress stops, what is open is written back if it can be. */
 	dispose(): void {
 		this.disposed = true;
+		this.services.debugger?.dispose();
 		this.services.session.files.endWork();
 		settled(() => this.services.reset());
 	}
@@ -152,6 +153,7 @@ export class RunScheduler implements RunEntry {
 		this.active++;
 		try {
 			slot.begin();
+			this.services.debugger?.begin();
 			const started = body();
 			const value = isP(started) ? await slot.park(started) : started;
 			// The host holds what it receives: it never terminates behind the host's back.
@@ -209,6 +211,7 @@ export class RunScheduler implements RunEntry {
 		let r: MaybePromise<T>;
 		try {
 			this.services.guard.begin();
+			this.services.debugger?.begin();
 			r = work();
 		} catch (e) {
 			return this.fail(e, halted);
@@ -241,6 +244,7 @@ export class RunScheduler implements RunEntry {
 	/** Ends a run: its guard is released and file work it left waiting stops at its next call. */
 	private finish(): void {
 		this.services.guard.end();
+		this.services.debugger?.end();
 		flushDebug(this.services.session);
 		this.services.session.files.endWork();
 	}

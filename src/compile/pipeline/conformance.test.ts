@@ -46,4 +46,30 @@ describe.skipIf(!available)('conformance corpus', () => {
 		expect(fixed, 'remove these from conformance-known.json').toEqual([]);
 		console.info(`conformance: ${outcomes.filter((o) => o.pass).length}/${outcomes.length} pass`);
 	}, 600_000);
+
+	it('gives the same results as debug builds stepping through every statement', async () => {
+		const { runConformance } = (await import(/* @vite-ignore */ runner)) as {
+			runConformance: RunConformance;
+		};
+		let pauses = 0;
+		const outcomes = await runConformance((options) =>
+			compileProgram({
+				...options,
+				debugger: {
+					breakOnEntry: true,
+					onPause: (_pause, inspector) => {
+						inspector?.variables();
+						pauses++;
+						return 'stepInto';
+					},
+				},
+			}),
+		);
+		const gaps = new Set<string>(known);
+		const failing = outcomes.filter(
+			(o) => o.expected !== undefined && !o.pass && !gaps.has(o.name),
+		);
+		expect(failing.map((o) => o.name)).toEqual([]);
+		expect(pauses).toBeGreaterThan(100_000);
+	}, 600_000);
 });

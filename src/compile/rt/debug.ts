@@ -17,7 +17,11 @@ const SEMI: PrintPart = Object.freeze({ sep: ';' as const });
 const COMMA: PrintPart = Object.freeze({ sep: ',' as const });
 
 export class DebugOutput {
-	constructor(private readonly session: VbaSession) {}
+	constructor(
+		private readonly session: VbaSession,
+		/** Told of a false `Debug.Assert`, once the session's sink has been. */
+		private readonly onFalse: () => void = () => undefined,
+	) {}
 
 	readonly print = (parts: readonly PrintPart[]): void => debugPrint(this.session, parts);
 	/** The `Debug` object: its one method that takes an ordinary argument, Assert. */
@@ -29,7 +33,9 @@ export class DebugOutput {
 					params: ['BooleanCheck'],
 					required: 1,
 					call: (session, [check = EMPTY]) => {
-						debugAssert(session, toBool(scalar(check), session));
+						const holds = toBool(scalar(check), session);
+						debugAssert(session, holds);
+						if (!holds) this.onFalse();
 						return EMPTY;
 					},
 				},

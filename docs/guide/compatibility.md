@@ -70,7 +70,8 @@ raises error 429, and a host offers its own objects through `globals` instead.
   object, a dynamic array) raises error 445, as it would copy pointers.
 - `VarPtr`, `StrPtr`, `ObjPtr` and `AddressOf` give numbers that can be compared and tested for
   zero. Nothing can read memory through them.
-- Pausing, stepping and watches need vba-interpreter's debugger.
+- [The debugger](./running#interactive-debugging) works with `compileProgram`; a standalone module
+  (`compileToModule`) cannot be paused.
 - The limits of the shared language engine (regional settings that were not compared with Office,
   two regular expression cases, `GetStandardStream`) are on
   [vba-interpreter's page](https://christophervr.github.io/vba-interpreter/guide/compatibility).

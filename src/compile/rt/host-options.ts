@@ -8,6 +8,8 @@ import type { MaybePromise, Value, VbaObject } from 'vba-interpreter/runtime';
 export interface HostedProgram extends VbaProgram {
 	/** `takeHostEvents` may chain events (`HostEvent.next`) while a statement waits. */
 	readonly supportsHostEventContinuation: true;
+	/** The `debugger` option can pause its runs: false for a standalone module's program. */
+	readonly supportsDebugger: boolean;
 }
 
 /** A document notification produced by an asynchronous host statement. */

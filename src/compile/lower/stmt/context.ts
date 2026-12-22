@@ -39,11 +39,16 @@ function takeEvents(scope: StatementScope): JsStmt[] {
 /**
  * What ends a statement: the borrows it made are given back (an array locked for a ByRef element,
  * a held temporary), and in a procedure that counts objects, the objects its frame dropped are
- * terminated (`if ($q.size > 0) $.gc($d, $m)`, awaited when Class_Terminate may wait).
+ * terminated (`if ($q.size > 0) $.gc($d, $m)`, awaited when Class_Terminate may wait). `after` runs
+ * first, once document events are delivered.
  */
-export function endStatement(scope: StatementScope, pinsBefore: number): JsStmt[] {
+export function endStatement(
+	scope: StatementScope,
+	pinsBefore: number,
+	after: readonly JsStmt[] = [],
+): JsStmt[] {
 	const ctx = scope.L.ctx;
-	const out: JsStmt[] = takeEvents(scope);
+	const out: JsStmt[] = [...takeEvents(scope), ...after];
 	if (ctx.pins > pinsBefore) {
 		out.push(exprStmt(method(prop(GUARD, 'pins'), 'unpin', PIN_MARK)));
 	}

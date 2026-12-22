@@ -11,4 +11,6 @@ export interface LowerOptions {
 	readonly formObjects?: boolean;
 	/** Procedures that loop or recurse yield to the event loop now and then. */
 	readonly yields?: boolean;
+	/** Emit pause points and frames for a debugger; every procedure can then wait. */
+	readonly debug?: boolean;
 }

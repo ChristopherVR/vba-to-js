@@ -13,15 +13,16 @@ import {
 	type UdtSymbol,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
-import { internal } from '../ir/build';
 import type { JsId } from '../ir/nodes';
 import { ProgramAnalysis } from './analysis';
+import { DebugBuild } from './debug';
 import type { LowerOptions } from './options';
 import { NameMangler } from './names';
 import { Signatures } from './signature';
 import type { Repr } from './repr';
 import type { LineEntry } from '../abi/line-table';
 
+export { ME } from './internal';
 export type { LineEntry, LowerOptions };
 
 /** Where a WithEvents variable's event slot lives: an instance field or a program variable. */
@@ -49,6 +50,8 @@ export class ProgramContext {
 	readonly eventSlots = new Map<VariableSymbol, EventSlotIds>();
 	/** Module and local constants: their identifier and representation. */
 	readonly constReprs = new Map<ConstSymbol | EnumMemberSymbol, Repr>();
+	/** Pause points and frames, when the program is compiled with a debugger. */
+	readonly debug: DebugBuild | null;
 	readonly analysis: ProgramAnalysis;
 	readonly sigs: Signatures;
 
@@ -56,6 +59,7 @@ export class ProgramContext {
 		readonly bound: BoundProgram,
 		readonly options: LowerOptions,
 	) {
+		this.debug = options.debug ? new DebugBuild() : null;
 		this.analysis = new ProgramAnalysis(bound, options);
 		this.sigs = new Signatures(this);
 	}
@@ -81,9 +85,6 @@ export class ProgramContext {
 	}
 }
 
-/** The instance a class or document module procedure runs on. */
-export const ME = internal('$me');
-
 export class ProcContext {
 	readonly names: NameMangler;
 	readonly frame = new Map<VariableSymbol | ParamSymbol | ConstSymbol, JsId>();
@@ -108,8 +109,12 @@ export class ProcContext {
 		readonly module: BoundModule,
 		/** Null while lowering module-level expressions (constants, array bounds, initialisers). */
 		private readonly procedure: BoundProcedure | null,
+		/** For a debugger's watch: the paused procedure, whose variables are references here. */
+		readonly watched: ProcContext | null = null,
 	) {
-		this.names = program.names.child();
+		this.names = (watched ?? program).names.child();
+		for (const [s, id] of watched?.frame ?? []) this.frame.set(s, id);
+		for (const [block, id] of watched?.withTemps ?? []) this.withTemps.set(block, id);
 		this.isAsync = procedure ? program.isAsync(procedure) : false;
 		const f = procedure?.facts;
 		this.flat = f ? f.hasGoTo || f.hasGoSub || f.hasOnGoTo || f.hasOnError || f.hasResume : false;

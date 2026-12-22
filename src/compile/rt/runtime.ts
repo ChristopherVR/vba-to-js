@@ -21,6 +21,7 @@ import { Conversions } from './convert';
 import { Declares } from './declares';
 import { DataStructs } from './data-structs';
 import { DebugOutput } from './debug';
+import type { DebugHooks } from './debug-hooks';
 import { EventCalls } from './event-calls';
 import type { EventSlot } from './events';
 import { FormInstances } from './form-instances';
@@ -75,6 +76,8 @@ export class RuntimeServices {
 	readonly forms: UserForms;
 	readonly hostEvents: HostEvents;
 	private readonly instances: FormInstances;
+	/** The debugger, when the program was compiled with one (set before the program loads). */
+	debugger: DebugHooks | null = null;
 	/** Connected WithEvents variables, disconnected by `End` and Reset. */
 	readonly connections = new Set<EventSlot>();
 	/** How a host's call into a program object gets a run (the loader attaches its scheduler). */
@@ -102,7 +105,7 @@ export class RuntimeServices {
 		this.life = new Lifetimes(options.lifetimes ?? false, this.guard, this.session.err);
 		this.storage = new Storage(this.conv, env, this.life.on);
 		this.errors = new ErrorFlow(this.session.err);
-		this.debug = new DebugOutput(this.session);
+		this.debug = new DebugOutput(this.session, () => this.debugger?.assertion());
 		this.events = new EventCalls(this.errors);
 		const forms = new FormInstances(options, this.events, this.entry);
 		this.instances = forms;

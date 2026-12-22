@@ -227,6 +227,10 @@ export class ProgramAnalysis {
 	}
 
 	private solveAsync(procs: readonly BoundProcedure[]): void {
+		if (this.options.debug) {
+			for (const p of procs) this.asyncProcs.add(p);
+			return;
+		}
 		for (const p of procs) {
 			const f = p.facts;
 			const scan = this.scans.get(p) as ProcScan;
@@ -272,6 +276,8 @@ export class ProgramAnalysis {
 	 * `pipeline/byref.test.ts` pin those cases.
 	 */
 	private solveByValue(procs: readonly BoundProcedure[]): void {
+		// A debugger may assign to any parameter.
+		if (this.options.debug) return;
 		for (const p of procs) {
 			const f = p.facts;
 			const scan = this.scans.get(p) as ProcScan;

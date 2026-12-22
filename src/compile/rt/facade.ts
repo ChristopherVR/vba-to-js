@@ -68,6 +68,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		debug: dbg,
 		registry: reg,
 		globals: g,
+		debugger: debug,
 	} = s;
 	const strs = new StringStatements(s.session);
 	const errObj = vObj(ownObject(errHostObject(s.session.err, s.session), 'err'));
@@ -183,7 +184,10 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		named,
 		namedRef,
 		objectOf,
-		ref: st.ref,
+		// A debugger may read what generated code points at, never what a host passes.
+		ref: debug
+			? (get: () => Value, set: (v: Value) => void) => debug.own(st.ref(get, set))
+			: st.ref,
 		tmp: st.tmp,
 		elemRef: st.elemRef,
 		fieldRef: st.fieldRef,
@@ -215,7 +219,10 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			throw new VbaCompileError(d);
 		},
 		end: er.end,
-		stop: er.stop,
+		stop: (): void => {
+			// A debugger has paused here already.
+			if (!debug?.active) er.stop();
+		},
 		print: dbg.print,
 		pv: dbg.pv,
 		psep: dbg.psep,
@@ -309,6 +316,9 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		pinT: s.guard.pins.temp,
 		pinV: s.guard.pins.value,
 		autoEl: st.autoEl,
+		// Only debug builds use these.
+		dbg: debug?.enter.bind(debug),
+		dbgDef: debug?.define.bind(debug),
 	};
 	return Object.freeze(facade);
 }

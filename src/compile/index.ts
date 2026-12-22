@@ -21,5 +21,18 @@ export type { LineEntry } from './abi/line-table';
 export { compileToModule, type CompiledModule, type ModuleCompileOptions } from './pipeline/module';
 export type { HostedProgram, HostEvent, HostOptions, RunOptions } from './run/instantiate';
 
+export type {
+	DebugBreakpoint,
+	DebugCommand,
+	DebugFrame,
+	DebugInspector,
+	DebugLocal,
+	DebugMember,
+	DebugPause,
+	DebugResult,
+	DebugRunSettings,
+	DebugValue,
+	ProgramDebugger,
+} from './pipeline/debug';
 export { SandboxLoader } from './load/sandbox';
 export { SandboxValidator } from './load/validator';

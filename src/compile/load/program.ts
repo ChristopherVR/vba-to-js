@@ -29,6 +29,7 @@ export interface ProgramParts {
 	readonly locate: ErrorLocator;
 	readonly blocking: BlockingError;
 	readonly projectName: string;
+	readonly supportsDebugger: boolean;
 }
 
 interface Target {
@@ -38,11 +39,13 @@ interface Target {
 
 export class CompiledProgram implements HostedProgram {
 	readonly supportsHostEventContinuation = true;
+	readonly supportsDebugger: boolean;
 	readonly diagnostics: readonly VbaProgramDiagnostic[];
 	private readonly scheduler: RunScheduler;
 
 	constructor(private readonly parts: ProgramParts) {
 		this.diagnostics = parts.diagnostics;
+		this.supportsDebugger = parts.supportsDebugger;
 		this.scheduler = new RunScheduler(parts.services, parts.locate, parts.projectName);
 	}
 

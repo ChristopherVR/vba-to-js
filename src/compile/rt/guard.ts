@@ -112,6 +112,22 @@ export class RunSlot implements WorkMeter {
 		}
 	};
 
+	/**
+	 * Waits for a debugger's command. Not a wait on the host: no event handler runs inside it, and
+	 * a program run asked for meanwhile queues.
+	 */
+	async halt<T>(p: Promise<T>): Promise<T> {
+		const outer = this.wait;
+		this.wait = { open: false, work: [] };
+		this.computing = false;
+		try {
+			return await this.g.wait(p);
+		} finally {
+			this.wait = outer;
+			this.computing = true;
+		}
+	}
+
 	/** True when `during` may be called: the run waits on its host. */
 	get receptive(): boolean {
 		return !this.computing && this.wait?.open === true;

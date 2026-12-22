@@ -11,6 +11,10 @@ export const RUN_GUARD = internal('$g');
 export const DEPTH = internal('$d');
 /** The owner of the locals' address keys (`$.fk()`), in a program that uses VarPtr. */
 export const FRAME = internal('$fk');
+/** The instance a class or document module procedure runs on. */
+export const ME = internal('$me');
+/** The activation's debugger frame, in a program compiled with a debugger. */
+export const DEBUG_FRAME = internal('$df');
 /** Scratch slot for conditional awaits. */
 export const AWAIT_SLOT = internal('$w');
 /** Dispatch-mode state: next instruction, current instruction, failing instruction. */
