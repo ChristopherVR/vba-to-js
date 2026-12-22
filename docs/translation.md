@@ -255,7 +255,8 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   long as something holds the array or record, so copies and arrays in arrays count too.
   `Class_Terminate` then runs at the end of the statement that drops the last one, as in the
   interpreter; after an error that a handler or `On Error Resume Next` takes, before the next
-  statement runs. The caller keeps a function result through the
+  statement runs. What a failed call was given goes before `Err` is set, so a `Class_Terminate` with
+  an `On Error` of its own does not clear it: `failObjects(e, item)` names the ByRef parameters. The caller keeps a function result through the
   statement that uses it, and a `For Each` keeps its collection and items (`withSubject`). Exiting a `With` block by a jump retains its subject
   until the block is entered again or the procedure exits.
   Where a later part of a statement runs code that could drop what an earlier part gave, as in
@@ -558,14 +559,28 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   - an operand held with `heldOperand` goes when the whole statement ends, where the interpreter lets
     it go with the call it was for, so two objects a statement drops can change places;
   - when a call fails that is itself an argument of an argument, what the outer calls were to be
-    given goes in the order it was evaluated, not innermost call first.
+    given goes in the order it was evaluated, not innermost call first;
+  - when a call fails that was given an array for a ByVal parameter and a temporary for a ByRef
+    one, the array's objects go first.
+- **A ByRef parameter that its procedure never writes** is an ordinary JavaScript parameter. An
+  element given to it is read where it is written and does not lock its array: in
+  `Show list(1), Clear()`, where `Clear` erases `list`, `Show` still gets the object, and the
+  interpreter raises error 9. Nor does it see the caller's variable set through another name while
+  the procedure runs.
+- **A field of a record given to a late-bound ByRef parameter** (`x.Load r.Item`, `x` an `Object`)
+  is written back to the record. The interpreter passes the field's value.
+- **`On Error GoTo` in a structured procedure** does not clear an `Err` that a caller's
+  `On Error Resume Next` left set, as the interpreter does.
+- **An error that no procedure handles** still terminates every object the procedures held, and what
+  those held in turn. The interpreter leaves the latter.
 - **Arrays in use.** A `For Each` over an array in a Variant locks the array against `ReDim` and
   `Erase` (error 10), but the Variant itself can be assigned meanwhile, which the interpreter refuses with
   the same error: a translated Variant is a plain variable. The loop then goes on over the old array.
   An element given to a ByRef ParamArray locks its array from the moment it is evaluated, not from
   the call, so a later argument of the same call cannot erase or resize that array.
-- **`Obj.Prop(i) = value` when `Obj` is Nothing** evaluates `value` first, unless evaluating it can
-  drop the object, so an error in `value` hides error 91.
+- **`Obj.Prop = value` and `Obj.Prop(i) = value` when `Obj` is Nothing** evaluate `value` first, so
+  an error in `value` hides error 91. The form with an index checks the object first when
+  evaluating `value` can drop it.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
