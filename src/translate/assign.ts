@@ -19,6 +19,7 @@ import { isByteArray } from './types';
 import { holdsObject } from './lifetime';
 import { nullableStore } from './null-text';
 import { nativeNumber, variantExpr } from './numeric-variant';
+import { valueFirst } from './value-first';
 
 const SETTERS: Readonly<Record<string, string>> = {
 	setDate: 'SetDate',
@@ -29,6 +30,10 @@ const SETTERS: Readonly<Record<string, string>> = {
 /** A variable or a field of one, which can be read again without running anything. */
 const named = (e: Expression): boolean =>
 	e.kind === 'Name' || (e.kind === 'MemberAccess' && e.object !== null && named(e.object));
+
+/** Whether what `e` gives may be held elsewhere, unlike what an operator makes. */
+const isPlace = (e: Expression): boolean =>
+	e.kind === 'Name' || e.kind === 'MemberAccess' || e.kind === 'CallOrIndex';
 
 export class AssignTranslator {
 	private readonly indexed: IndexedStores;
@@ -58,7 +63,8 @@ export class AssignTranslator {
 		// late-bound property may also be implemented by the host.
 		if (t.kind === 'variant' && s.target.kind === 'MemberAccess') {
 			const source = this.x.typeOf(s.value);
-			const receiver = s.target.object && this.x.typeOf(s.target.object);
+			const object = s.target.object ?? this.ctx.bound.withBlock(s.target)?.statement.object;
+			const receiver = object && this.x.typeOf(object);
 			if (
 				source.kind === 'scalar' &&
 				receiver?.kind !== 'udt' &&
@@ -78,10 +84,9 @@ export class AssignTranslator {
 		}
 		const v = coerceLet(this.x, s.value, t, s.target);
 		if (isByteArray(t)) return v; // asByteArray already made a typed copy.
-		const isPlace = ['Name', 'MemberAccess', 'CallOrIndex'].includes(s.value.kind);
 		if (
 			(t.kind === 'udt' || t.kind === 'array') &&
-			isPlace &&
+			isPlace(s.value) &&
 			this.x.typeOf(s.value).kind === t.kind
 		) {
 			// What stands for a record that holds objects must see them go: it is assigned in place.
@@ -147,6 +152,11 @@ export class AssignTranslator {
 	 * an object itself, any other type its value.
 	 */
 	given(value: Expression, t: StaticType): Expr {
+		// The property can change its value, which is not the caller's record or array.
+		if (t.kind === 'udt' || t.kind === 'array') {
+			const v = coerceLet(this.x, value, t);
+			return isPlace(value) && !isByteArray(t) ? call(this.x.helper('copy'), [v]) : v;
+		}
 		return t.kind === 'variant' && this.x.typeOf(value).kind === 'object'
 			? call(this.x.helper('copyArray'), [this.x.expr(value)])
 			: coerceLet(this.x, value, t);
@@ -192,7 +202,7 @@ export class AssignTranslator {
 						access,
 						receiver,
 						proc ? this.indexed.indices(proc, []) : [],
-						s.assignment === 'Set' ? this.x.expr(s.value) : value,
+						s.assignment === 'Set' ? this.indexed.reference(s.value, param) : value,
 					),
 					s,
 				),
@@ -228,15 +238,21 @@ export class AssignTranslator {
 		const t = this.x.typeOf(target);
 		// A public field is bound as a member. Recover its declared storage from the
 		// bound class, so Let writes the referenced object's default property.
-		if (s.assignment === 'Let' && b?.kind === 'member' && target.kind === 'MemberAccess') {
+		if (b?.kind === 'member' && target.kind === 'MemberAccess') {
 			const receiver = target.object ?? this.ctx.bound.withBlock(target)?.statement.object;
 			const type = receiver && this.x.typeOf(receiver);
 			if (type?.kind === 'object' && type.classModule) {
 				const field = this.ctx.bound.module(type.classModule)?.members.get(b.name.toLowerCase());
 				if (field && 'kind' in field && field.kind === 'variable' && field.isPublic) {
-					if (field.type.kind === 'object')
+					if (field.type.kind === 'object' && s.assignment === 'Let')
 						return this.letDefault(s, this.x.expr(target), field.type, true);
-					return [stmt(store(this.x.place(target), this.storedValue(s, field.type), this.x), s)];
+					const value = this.storedValue(s, field.type);
+					return [
+						stmt(
+							this.stored(s, store(this.x.place(target), value, this.x, s.assignment === 'Set')),
+							s,
+						),
+					];
 				}
 			}
 		}
@@ -267,9 +283,12 @@ export class AssignTranslator {
 			return this.letDefault(s, this.x.expr(target), t);
 		}
 		const isSet = s.assignment === 'Set';
-		return [
-			stmt(this.stored(s, store(this.x.place(target), this.storedValue(s, t), this.x, isSet)), s),
-		];
+		const place = this.x.place(target);
+		const value = this.storedValue(s, t);
+		const plain = store(place, value, this.x, isSet);
+		const field = b?.kind === 'udtField' && plain.kind === 'assign';
+		const out = field ? valueFirst(this.body, s, place, value) : plain;
+		return [stmt(this.stored(s, out), s)];
 	}
 
 	private stored(s: AssignmentStatement, out: Expr): Expr {

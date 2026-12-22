@@ -7,13 +7,14 @@ import {
 	type CallSite,
 	type StaticType,
 } from 'vba-interpreter/semantic';
-import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
+import { call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { AssignTranslator } from './assign';
 import type { BodyTranslator } from './body';
-import { storeReference } from './coerce';
+import { checkedClasses, storeReference } from './coerce';
 import { spanned as stmt } from './context';
 import { dropsObjects } from './lifetime';
 import { nullableStore } from './null-text';
+import { valueFirst } from './value-first';
 
 export class IndexedStores {
 	constructor(
@@ -44,9 +45,11 @@ export class IndexedStores {
 	 * What `Set` gives a property. Error 424 for a Variant with no object is raised only in a project
 	 * with a Class_Terminate, where the argument would otherwise terminate at another time.
 	 */
-	private reference(e: Expression, type: StaticType): Expr {
+	reference(e: Expression, type: StaticType): Expr {
 		const value = this.x.expr(e);
-		return this.ctx.facts.terminators ? storeReference(this.x, e, type, value) : value;
+		return this.ctx.facts.terminators || checkedClasses(this.x, e, type).length > 0
+			? storeReference(this.x, e, type, value)
+			: value;
 	}
 
 	/** `obj!key = v`: the default member with the key as a String. */
@@ -211,6 +214,6 @@ export class IndexedStores {
 			this.ctx.waits?.value(place, target, element);
 			return this.assign.letDefault(s, place, element);
 		}
-		return [stmt(assign(place, this.assign.storedValue(s, element)), s)];
+		return [stmt(valueFirst(this.body, s, place, this.assign.storedValue(s, element)), s)];
 	}
 }

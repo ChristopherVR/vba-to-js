@@ -52,7 +52,9 @@ export function boundArguments(
 }
 
 /** The right side of a generated indexed property store is evaluated outside its setter. */
-export function propertyStore(e: B.CallExpression): B.CallExpression | null {
+export function propertyStore(
+	e: B.CallExpression,
+): B.CallExpression | B.AssignmentExpression | null {
 	const [store, value, object] = [...e.arguments].reverse();
 	if (
 		!value ||
@@ -61,10 +63,19 @@ export function propertyStore(e: B.CallExpression): B.CallExpression | null {
 		store?.type !== 'ArrowFunctionExpression' ||
 		store.async ||
 		store.params.length !== e.arguments.length - 1 ||
-		!store.params.every((p) => p.type === 'Identifier') ||
-		store.body.type !== 'CallExpression'
+		!store.params.every((p) => p.type === 'Identifier')
 	)
 		return null;
+	if (store.body.type === 'AssignmentExpression') {
+		// `rows[Next()].Total = nextValue`: the place of an array element or of a field of one.
+		const { left, right, operator } = store.body;
+		const { name } = store.params[0] as B.Identifier;
+		const plain = operator === '=' && right.type === 'Identifier' && right.name === name;
+		return plain && !object && !mentions([left], new Set([name]))
+			? { ...store.body, right: value }
+			: null;
+	}
+	if (store.body.type !== 'CallExpression') return null;
 	const setter = store.body;
 	const last = setter.arguments.at(-1);
 	const indices = setter.arguments.slice(0, -1);

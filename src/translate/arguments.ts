@@ -9,7 +9,7 @@ import type {
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
 import { textOperand, variantExpr, nativeNumber } from './numeric-variant';
-import { declaredClasses } from './coerce';
+import { checkedClasses, declaredClasses } from './coerce';
 import { nullableStore, warnPlain } from './null-text';
 import { call, castTo, id, present, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
@@ -308,8 +308,14 @@ export class ArgumentTranslator {
 
 	/** An object parameter takes no other value, which a Variant can turn out to be. */
 	private objectGiven(e: Expression, param: ParamSymbol, value: Expr): Expr {
-		if (param.type.kind !== 'object' || this.x.typeOf(e).kind === 'object') return present(value);
-		return call(this.x.helper('asObject'), [value, ...declaredClasses(this.x, param.type)]);
+		if (param.type.kind !== 'object') return present(value);
+		const classes =
+			this.x.typeOf(e).kind === 'object'
+				? checkedClasses(this.x, e, param.type)
+				: declaredClasses(this.x, param.type);
+		return this.x.typeOf(e).kind === 'object' && classes.length === 0
+			? present(value)
+			: call(this.x.helper('asObject'), [value, ...classes]);
 	}
 
 	/** `value`, the translated `e`, for a procedure that `CallByName` calls. */

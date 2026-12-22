@@ -193,6 +193,7 @@ export class SimpleWriter {
 				return args[0] ? [`${helper.slice(3)} = ${this.x.text(args[0])}`] : null;
 			case 'vbStoreProperty': {
 				const setter = propertyStore(e);
+				if (setter?.type === 'AssignmentExpression') return this.assignment(setter).split('\n');
 				if (setter) return this.call(setter);
 				return [this.x.unsupported(e, 'Expected a property setter callback').text];
 			}
