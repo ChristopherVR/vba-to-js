@@ -39,8 +39,11 @@ const COMPARISONS = new Set(['=', '<>', '<', '<=', '>', '>=', 'Like', 'Is']);
 const TRANSPARENT = new Set([
 	'escapeReference',
 	'predeclared',
+	'defaultForm',
 	'copy',
 	'copyArray',
+	'copyRecord',
+	'textRef',
 	'asByteArray',
 	'lateRef',
 	'basicValue',
@@ -308,6 +311,14 @@ export class CallWriter {
 			case 'refMidItem':
 				return this.indexed(args);
 			case 'refProp':
+				// A field of the module itself may be private, which `Me.x` cannot reach.
+				if (args[0]?.type === 'ThisExpression' && args[1]?.type === 'StringLiteral')
+					return this.x.write({
+						type: 'MemberExpression',
+						object: args[0],
+						property: { type: 'Identifier', name: args[1].value },
+						computed: false,
+					} as B.MemberExpression);
 				return atom(`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`);
 			case 'refTo': {
 				const get = args[0];
@@ -317,6 +328,15 @@ export class CallWriter {
 			}
 			case 'ref':
 				return arg(0);
+			// Only the operand is VBA's: the rest says where its text is.
+			case 'StrPtr':
+				return this.applied('StrPtr', args.slice(0, 1));
+			case 'InputBoxText':
+				return this.applied('InputBox', args);
+			case 'AddressOf':
+				return args[0]?.type === 'Identifier'
+					? atom(`AddressOf ${this.x.name(args[0].name)}`)
+					: atom(`AddressOf ${arg(0).text}`);
 			case 'replaceLocal':
 				return args.length === 2 && args[0]?.type === 'Identifier'
 					? arg(1)

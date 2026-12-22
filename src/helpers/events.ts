@@ -40,7 +40,9 @@ export function hookEvents<T>(owner: object, variable: string, value: T): T {
 	const methods = owner as Record<string, unknown>;
 	for (const [name, event] of Object.entries(value)) {
 		if (!(event instanceof VbEvent)) continue;
-		const handler = methods[`${variable}_${name}`];
+		const key = `${variable}_${name}`;
+		// A form asks its host object for a member it does not declare.
+		const handler = key in owner ? methods[key] : undefined;
 		if (typeof handler === 'function') {
 			undo.push(event.connect((...args: unknown[]) => handler.apply(owner, args)));
 		}

@@ -18,7 +18,7 @@ import { assign, call, id, member, str, type ClassMember, type Expr, type Stmt }
 import { at, type ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
 import { pragma } from './jumps';
-import { autoInstance, autoNew, declareVariable, newInstance } from './locals';
+import { slotType, autoInstance, autoNew, declareVariable, newInstance } from './locals';
 
 type ClassField = Extract<ClassMember, { kind: 'field' }>;
 
@@ -120,7 +120,7 @@ export class DeclarationTranslator {
 			}
 			stmts.push(decl);
 			if (this.ctx.facts.sharedWrites.has(sym) && !autoInstance(sym)) {
-				const type = this.ctx.types.ts(sym.type);
+				const type = slotType(this.x, sym, this.ctx.types.ts(sym.type));
 				const value = name.toLowerCase() === 'value' ? 'newValue' : 'value';
 				stmts.push({
 					kind: 'function',

@@ -16,6 +16,7 @@ import { coerce } from './coerce';
 import type { LocalBinding, ModuleContext, ProcedureContext } from './context';
 import { autoInstance } from './locals';
 import { variantExpr } from './numeric-variant';
+import { plainText } from './null-text';
 import { OperatorTranslator } from './operators';
 import { currencyValue, extendedValue } from './precision';
 import { refinedType } from './typing';
@@ -77,6 +78,11 @@ export class ExpressionTranslator {
 		return this.translate(e);
 	}
 
+	/** The variable an expression names, to store into or to read with the null string. */
+	place(e: Expression): Expr {
+		return this.read(e);
+	}
+
 	/** The expression as a condition (`If`, `While`). */
 	cond(e: Expression): Expr {
 		const v = this.value(e);
@@ -110,6 +116,11 @@ export class ExpressionTranslator {
 	}
 
 	private translate(e: Expression): Expr {
+		const value = this.read(e);
+		return e.kind !== 'Paren' && this.ctx.facts.nullText.reads(e) ? plainText(value) : value;
+	}
+
+	private read(e: Expression): Expr {
 		switch (e.kind) {
 			case 'NumberLiteral': {
 				const spelling = numberText(e.value, e.radix);
@@ -166,13 +177,12 @@ export class ExpressionTranslator {
 					? { kind: 'postfix', op: '!', operand: value }
 					: value;
 			}
-			case 'AddressOf':
-				this.ctx.bag.error(
-					'unsupported',
-					'AddressOf has no TypeScript translation; the procedure is passed as a function',
-					e.span,
-				);
-				return this.translate(e.procedure);
+			case 'AddressOf': {
+				const procedure = this.calls.procedure(e.procedure);
+				return procedure
+					? call(this.helper('AddressOf'), [procedure])
+					: this.notValue(e, 'needs a procedure of a standard module');
+			}
 			case 'FileNumber':
 				return call(this.helper('fileNumber'), [this.translate(e.expression)]);
 			case 'InvalidExpression':
@@ -246,6 +256,7 @@ export class ExpressionTranslator {
 				const ctor = this.ctx.isOther(b.module.name)
 					? this.ctx.imports.fromModule(b.module.name, b.module.name)
 					: id(b.module.name);
+				if (b.module.kind === 'form') return call(this.helper('defaultForm'), [ctor]);
 				return b.module.predeclared ? call(this.helper('predeclared'), [ctor]) : ctor;
 			}
 			case 'hostGlobal':
@@ -256,7 +267,10 @@ export class ExpressionTranslator {
 				return this.me();
 			case 'dynamic':
 				if (this.ctx.facts.usesFallback(b.fallback)) return this.variable(b.fallback);
-				return this.calls.objects.get(this.ctx.imports.hostObject(), b.name);
+				return this.calls.objects.get(
+					this.ctx.isForm ? id('this') : this.ctx.imports.hostObject(),
+					b.name,
+				);
 			case 'procedure':
 			case 'libraryFunction':
 			case 'declare':
@@ -327,8 +341,7 @@ export class ExpressionTranslator {
 
 	param(sym: ParamSymbol): Expr {
 		const local = id(this.localName(sym));
-		const byRef = this.ctx.facts.refParams.has(sym) || this.ctx.facts.cells.has(sym);
-		return byRef ? member(local, 'value') : local;
+		return this.ctx.facts.refParams.has(sym) ? member(local, 'value') : local;
 	}
 
 	/** Array bounds: `upper`, or `[lower, upper]` (Option Base 1 writes its lower bound). */

@@ -1,4 +1,4 @@
-// The command line: `vba-to-js translate <file.bas|.cls|dir>... [--out dir]` and
+// The command line: `vba-to-js translate <file.bas|.cls|.frm|dir>... [--out dir]` and
 // `vba-to-js reverse <file.ts|dir>... [--out dir]`, with the options that pass through to
 // `translateModules` and `reverseModules`.
 
@@ -22,12 +22,12 @@ export interface CliCommand {
 }
 
 export const USAGE = `Usage:
-  vba-to-js translate <file.bas|file.cls|dir>... [--out dir] [--import-helpers] [--helpers spec] [--host spec] [--camel-case]
-  vba-to-js compile <file.bas|file.cls|dir>... [--out dir] [--global Name]...
+  vba-to-js translate <file.bas|file.cls|file.frm|dir>... [--out dir] [--import-helpers] [--helpers spec] [--host spec] [--camel-case]
+  vba-to-js compile <file.bas|file.cls|file.frm|dir>... [--out dir] [--global Name]...
   vba-to-js reverse <file.ts|dir>... [--out dir] [--helpers spec]
 
 translate  VBA modules to readable TypeScript (one .ts per module).
-reverse    TypeScript written by translate, or the documented subset, back to VBA (.bas/.cls).
+reverse    TypeScript written by translate, or the documented subset, back to VBA (.bas/.cls/.frm).
 compile    VBA modules to one fast, standalone JavaScript module (program.js) that runs them.
 
   --out dir         write the files into dir (required for multiple modules or TypeScript that imports support files).

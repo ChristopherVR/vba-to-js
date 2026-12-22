@@ -25,6 +25,7 @@ export function objectSlots(proc: ProcedureContext): Expr[] | undefined {
 		slots.push(facts.cells.has(local) && !autoInstance(local) ? member(name, 'value') : name);
 	}
 	let needed =
+		facts.formTerminators ||
 		!!slots.length ||
 		!!(bp.returnType && holdsObject(bp.returnType)) ||
 		[...bp.facts.callees].some((callee) => callee.returnType && holdsObject(callee.returnType));

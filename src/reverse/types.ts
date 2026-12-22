@@ -19,6 +19,8 @@ export interface VbaType {
 	readonly name: string;
 	readonly fixedStringWidth?: number | string;
 	readonly declarationStyle?: 'suffix' | 'default';
+	/** A `NullableString`, which starts as the null string rather than "". */
+	readonly nullText?: boolean;
 	/** Whether it is an array of `name` (`Dim a() As Long`). */
 	readonly array: boolean;
 	/** The rank of an array (`T[][]` is 2), 0 when not an array. */
@@ -185,6 +187,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		const dict = DICTIONARIES[name];
 		if (dict) return { type: dictType(dict), unsupported: false };
 		if (name === 'Function') return { type: CALLABLE, unsupported: false };
+		if (name === 'NullableString')
+			return { type: { ...scalar('String'), nullText: true }, unsupported: false };
 		const vba = VBA_TYPE_OF_TS[name];
 		if (vba) return { type: scalar(vba, vba === 'Object'), unsupported: false };
 		const aliased = names.alias?.(name);

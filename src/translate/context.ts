@@ -57,6 +57,11 @@ export class ModuleContext {
 		return this.module.perInstance;
 	}
 
+	/** True in a form module, whose undeclared names are members of its host object. */
+	get isForm(): boolean {
+		return this.module.kind === 'form';
+	}
+
 	/** Option Compare Text. */
 	get compareText(): boolean {
 		return this.module.options.compareText;
@@ -162,6 +167,8 @@ export class ProcedureContext {
 	/** Names in use in the procedure (locals, parameters, generated names). */
 	readonly used = new Set<string>();
 	readonly localNames = new Map<LocalBinding, string>();
+	/** The cells of the ByVal parameters whose address is taken. */
+	readonly places = new Map<ParamSymbol, string>();
 	/** Locals declared at the top of the function rather than where their `Dim` is. */
 	readonly hoisted = new Set<VariableSymbol>();
 	/** Local widths can be needed before the translated error-handling body. */

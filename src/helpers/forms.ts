@@ -1,0 +1,179 @@
+// UserForms in translated code. A form module is a class that extends `VbForm`: its lifecycle
+// events are UserForm_*, it has a default instance named like the module, and `Load` and `Unload`
+// work on it. What a form looks like belongs to the object `configureHelpers({ createUserForm })`
+// gives for each instance: a member the module does not declare (`Show`, `Caption`, a control) is
+// that object's, and the events it raises run the module's handlers.
+import { VbaRuntimeError, noMember, release, retain } from 'vba-interpreter/runtime';
+import { DISPATCH_PREFIX } from '../bridge/names';
+import { formObjects, isForm, runUnhandled } from './form-registry';
+import { holdTemporary } from './lifetime';
+import { dispatchName, find, findOwn, read } from './lookup';
+import { formHost, session } from './session';
+import { ref } from './types';
+import { nativeVariant, toValue, type Variant } from './values';
+
+type State = 'loading' | 'loaded' | 'closing' | 'unloaded';
+type FormClass = new () => object;
+
+const states = new WeakMap<object, State>();
+/** The names of forms whose constructor has not finished declaring the module's variables. */
+const names = new WeakMap<object, string>();
+
+/** The default instances of the active session. */
+const defaults = new WeakMap<object, Map<FormClass, object>>();
+/** The class whose default instance is being made: known before its Initialize names it. */
+let making: FormClass | undefined;
+
+function defaultsOf(): Map<FormClass, object> {
+	const key = session();
+	let known = defaults.get(key);
+	if (!known) defaults.set(key, (known = new Map()));
+	return known;
+}
+
+/** A member of the form's host object, or error 438 when nothing has it. */
+function hostMember(form: object, name: string, access: 'get' | 'set'): [object, string] {
+	const object = formObjects.get(form);
+	const key = object ? find(object, [name], access) : undefined;
+	return object && key !== undefined ? [object, key] : noMember(name);
+}
+
+/** What JavaScript itself asks of any object, which is no VBA member. */
+const PROBED = new Set(['then', 'toJSON']);
+
+const members: ProxyHandler<VbForm> = {
+	get(form, name, receiver) {
+		if (typeof name === 'symbol' || name in form || PROBED.has(name))
+			return Reflect.get(form, name, receiver);
+		const [object, key] = hostMember(receiver, name, 'get');
+		const value = read(object, key);
+		return typeof value === 'function'
+			? (...args: Variant[]) => Reflect.apply(value, object, args.map(nativeVariant))
+			: value;
+	},
+	set(form, name, value, receiver) {
+		// A class field is the module's variable, declared before the form loads.
+		if (typeof name === 'symbol' || name in form || !states.has(receiver))
+			return Reflect.set(form, name, value, receiver);
+		const [object, key] = hostMember(receiver, name, 'set');
+		if (!Reflect.set(object, key, nativeVariant(value))) throw new VbaRuntimeError(451);
+		return true;
+	},
+};
+
+/** The base class of a translated form module. */
+export class VbForm {
+	/** A member the module does not declare: the host object's. */
+	[member: string]: any;
+
+	constructor(name: string) {
+		const form = new Proxy<VbForm>(this, members);
+		names.set(form, name);
+		formObjects.set(form, null);
+		if (making === new.target) {
+			making = undefined;
+			retain(toValue(form));
+			defaultsOf().set(new.target as FormClass, form);
+		}
+		const { createUserForm } = formHost();
+		const object = createUserForm?.(name, (event, ...args) => fire(form, event, args));
+		if (object) formObjects.set(form, object);
+		return form;
+	}
+}
+
+/** The default instance of a form module, created on first use and again after Unload. */
+export function defaultForm<T extends object>(ctor: new () => T): T {
+	const known = defaultsOf();
+	let form = known.get(ctor);
+	if (!form) {
+		const outer = making;
+		making = ctor;
+		try {
+			form = new ctor();
+		} catch (error) {
+			dropDefault(ctor);
+			throw error;
+		} finally {
+			making = outer;
+		}
+	}
+	// `Dialog.Finish` may unload the form: it lives until the statement that names it ends.
+	holdTemporary(form);
+	return form as T;
+}
+
+function dropDefault(ctor: FormClass, form?: object): void {
+	const known = defaultsOf().get(ctor);
+	if (!known || (form && known !== form)) return;
+	defaultsOf().delete(ctor);
+	release(toValue(known));
+}
+
+/** Runs a handler of the form with its writable ByRef parameters; answers their final values. */
+function run(form: object, handler: string, args: readonly unknown[]): unknown[] {
+	const refs = dispatchName(form, `${DISPATCH_PREFIX}ref:${handler.toLowerCase()}`)?.split(',');
+	const cells = args.map((value) => ref(value));
+	const passed = cells.map((cell, i) => (refs?.includes(String(i)) ? cell : cell.value));
+	const method = read(form, handler);
+	if (typeof method === 'function') Reflect.apply(method, form, passed);
+	return cells.map((cell) => cell.value);
+}
+
+function lifecycle(form: object, event: string, args: readonly unknown[] = []): unknown[] {
+	const handler = findOwn(form, [`UserForm_${event}`]);
+	return handler === undefined ? [...args] : run(form, handler, args);
+}
+
+/** An event the host object raised: `OK_Click` as it is, `Click` as UserForm_Click. */
+function fire(form: object, event: string, args: readonly unknown[]): unknown[] {
+	const handler = findOwn(form, [event]) ?? findOwn(form, [`UserForm_${event}`]);
+	return handler === undefined ? [...args] : runUnhandled(() => run(form, handler, args));
+}
+
+function formOf(value: unknown): object {
+	const v = toValue(value);
+	if (v.vt !== 9) throw new VbaRuntimeError(424);
+	if (v.v === null) throw new VbaRuntimeError(91);
+	if (!isForm(value as object)) throw new VbaRuntimeError(445);
+	return value as object;
+}
+
+/** `Load form`: runs UserForm_Initialize unless the form is loaded already. */
+export function Load(value: unknown): void {
+	const form = formOf(value);
+	const state = states.get(form);
+	if (state !== undefined && state !== 'unloaded') return;
+	states.set(form, 'loading');
+	let loaded = false;
+	try {
+		lifecycle(form, 'Initialize');
+		loaded = true;
+	} finally {
+		states.set(form, loaded ? 'loaded' : 'unloaded');
+	}
+}
+
+/**
+ * `Unload form`: UserForm_QueryClose may cancel; then the host closes the form, and a default
+ * instance is let go, so UserForm_Terminate runs once nothing else holds it.
+ */
+export function Unload(value: unknown): void {
+	const form = formOf(value);
+	const state = states.get(form);
+	if (state === 'unloaded') return;
+	if (state !== 'loaded') throw new VbaRuntimeError(365, 'Unable to unload within this context');
+	states.set(form, 'closing');
+	let closed = false;
+	try {
+		// Cancel, and vbFormCode as CloseMode.
+		if (lifecycle(form, 'QueryClose', [0, 1])[0] !== 0) return;
+		const object = formObjects.get(form);
+		const shown = object ? formHost().unloadUserForm?.(names.get(form) as string, object) : false;
+		closed = true;
+		if (shown) lifecycle(form, 'Deactivate');
+	} finally {
+		states.set(form, closed ? 'unloaded' : 'loaded');
+		if (closed) dropDefault(form.constructor as FormClass, form);
+	}
+}

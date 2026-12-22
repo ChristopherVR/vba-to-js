@@ -112,6 +112,7 @@ export class ExpressionWriter {
 		if (v) return v.vbaName || vbaIdentifier(ts);
 		if (ts === 'undefined') return 'Empty';
 		const helper = this.ctx.helpers.get(ts);
+		if (helper === 'NullString') return 'vbNullString';
 		if (helper) return this.calls.helperTarget(ts, helper);
 		const from = this.ctx.imported.get(ts);
 		if (from) {

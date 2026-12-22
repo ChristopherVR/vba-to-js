@@ -1,5 +1,5 @@
 import { TerminationQueue, type Counted } from 'vba-interpreter/runtime';
-import { find, read } from './lookup';
+import { read, terminatorOf } from './lookup';
 
 // A native Collection already keeps item counts in its runtime store.
 export const containers = new WeakMap<object, Counted>();
@@ -22,7 +22,7 @@ export class Instance implements Counted {
 	terminate(): void {
 		if (this.finished || this.refs) return;
 		this.finished = true;
-		const key = find(this.target, ['Class_Terminate']);
+		const key = terminatorOf(this.target);
 		if (!key) return;
 		const hook = read(this.target, key);
 		if (typeof hook === 'function') Reflect.apply(hook, this.target, []);

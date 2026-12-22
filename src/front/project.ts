@@ -41,7 +41,10 @@ export class VbaProject {
 		readonly inputs: readonly VbaModuleInput[],
 		options: ProjectOptions,
 	) {
+		// A form's Load, Unload and undeclared names (its controls, Caption) need a form object.
+		const forms = inputs.some((m) => m.kind === 'form');
 		this.bound = bindProgram(inputs, {
+			...(forms ? { userForms: true, formObjects: true } : {}),
 			...(options.constants ? { constants: options.constants } : {}),
 			globals: options.hostGlobals,
 			globalObject: true,

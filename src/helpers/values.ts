@@ -28,7 +28,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { DEFAULT_GET, DEFAULT_LET } from '../bridge/names';
 import { arrayStore, wrapArray, type ElementCodec } from './array-store';
-import { DEFAULT_MEMBER_NAMES, dispatchName, find, read } from './lookup';
+import { DEFAULT_MEMBER_NAMES, dispatchName, find, read, terminatorOf } from './lookup';
 import { runtimeObject, runtimeView } from './runtime-object';
 import { session } from './session';
 import { containers, Instance } from './references';
@@ -278,8 +278,7 @@ function adapt(target: object): NativeObject {
 	if (!adapter) {
 		adapter = new NativeObject(target);
 		const owner =
-			containers.get(target) ??
-			(find(target, ['Class_Terminate']) ? new Instance(target) : undefined);
+			containers.get(target) ?? (terminatorOf(target) ? new Instance(target) : undefined);
 		if (owner)
 			counted(
 				Object.assign(adapter, {

@@ -2,9 +2,10 @@
 // or a `Ref` cell `const x = ref<T>(init)` for a local passed to a ByRef parameter that is
 // written. Fixed-width types are preserved by the module's type-only aliases.
 import type { VariableSymbol } from 'vba-interpreter/semantic';
-import { call, str, type Expr, type Stmt } from '../ts/ast';
+import { call, id, str, type Expr, type Stmt } from '../ts/ast';
 import { at } from './context';
 import type { ExpressionTranslator } from './expressions';
+import { NULL_TEXT, type TextSlot } from './null-text';
 import { fixedWidth } from './types';
 
 /** Locals, statics and standard module variables are reference cells when declared As New. */
@@ -23,6 +24,7 @@ export function newInstance(sym: VariableSymbol): boolean {
 
 /** The value a variable starts with (undefined for a Variant, which starts Empty). */
 export function initialValue(x: ExpressionTranslator, sym: VariableSymbol): Expr | undefined {
+	if (x.ctx.facts.nullText.has(sym)) return NULL_TEXT;
 	const bounds = sym.bounds && sym.bounds.length > 0 ? x.bounds(sym.bounds).map((b) => [b]) : null;
 	return x.ctx.types.initial(x, sym.type, bounds, sym.isNew);
 }
@@ -44,6 +46,16 @@ function checkFixedLength(x: ExpressionTranslator, sym: VariableSymbol): void {
 	}
 }
 
+/** The type of a variable, parameter or result: `NullableString` when it can hold the null string. */
+export const slotType = (
+	x: ExpressionTranslator,
+	slot: TextSlot | null | undefined,
+	type: string,
+): string =>
+	x.ctx.facts.nullText.has(slot)
+		? type.replace(/\bstring\b/, x.ctx.imports.type('NullableString'))
+		: type;
+
 /** `let name: T = init;` for a variable, or a `Ref` cell when the variable is passed by reference. */
 export function declareVariable(
 	x: ExpressionTranslator,
@@ -57,10 +69,13 @@ export function declareVariable(
 			kind: 'var',
 			keyword: 'const',
 			name,
-			init: call(x.helper('basicLocal'), [x.ctx.imports.hostObject(), str(sym.name)]),
+			init: call(x.helper('basicLocal'), [
+				x.ctx.isForm ? id('this') : x.ctx.imports.hostObject(),
+				str(sym.name),
+			]),
 		};
 	}
-	const type = x.ctx.types.declaration(sym.type, sym.declaration);
+	const type = slotType(x, sym, x.ctx.types.declaration(sym.type, sym.declaration));
 	const init = initialValue(x, sym);
 	const where = sym.declaration ? at(sym.declaration.span) : undefined;
 	if (autoInstance(sym) && init?.kind === 'new') {

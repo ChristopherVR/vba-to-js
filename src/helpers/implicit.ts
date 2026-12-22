@@ -14,7 +14,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { validFixedStringWidth } from '../bridge/fixed-string';
 import { copyArray } from './arrays';
-import { ref, refTo, type Ref } from './types';
+import { LOCATION, ref, refTo, type Located, type Ref } from './types';
 import { find } from './lookup';
 import { VariantMath } from './library-adapter';
 import { CBool, CByte, CDate, CInt, CLng, CSng, CStr } from './library-text';
@@ -62,8 +62,9 @@ export function asFixedString(value: Variant, width: number): string {
 }
 
 /** A ByRef String sees the fixed-width storage even in a procedure declared with plain String. */
-export function fixedStringRef(place: Ref<string>, width: number): Ref<string> {
+export function fixedStringRef(place: Ref<string>, width: number): Located<string> {
 	return {
+		[LOCATION]: { ref: place },
 		get value() {
 			return place.value;
 		},

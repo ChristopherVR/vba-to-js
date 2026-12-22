@@ -81,8 +81,10 @@ export class MemberWriter {
 			const local = this.proc.locals.get(lower(prop));
 			if (local?.isStatic) return atom(local.vbaName);
 			// A local of the same VBA name hides the field (a renamed one does not).
+			const undeclared =
+				this.ctx.isForm && !this.ctx.info.cls?.members.has(lower(prop)) && !this.ctx.handwritten;
 			const shadowed = local !== undefined && lower(local.vbaName) === lower(vbaIdentifier(prop));
-			return atom(shadowed ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
+			return atom(shadowed || undeclared ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
 		}
 		return atom(`${wrap(this.x.write(o), PREC.atom)}.${vbaMember(prop)}`);
 	}

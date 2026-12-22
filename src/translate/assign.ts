@@ -22,6 +22,7 @@ import { recordArguments } from './records';
 import { accessorForm } from './members';
 import { autoInstance } from './locals';
 import { isByteArray } from './types';
+import { nullableText } from './null-text';
 import { wideNumber } from './numeric-variant';
 
 const SETTERS: Readonly<Record<string, string>> = {
@@ -35,6 +36,10 @@ const stmt = (expr: Expr, s: { span: Expression['span'] }): Stmt => ({
 	expr,
 	at: at(s.span),
 });
+
+/** A variable or a field of one, which can be read again without running anything. */
+const named = (e: Expression): boolean =>
+	e.kind === 'Name' || (e.kind === 'MemberAccess' && e.object !== null && named(e.object));
 
 export class AssignTranslator {
 	constructor(private readonly body: BodyTranslator) {}
@@ -62,6 +67,10 @@ export class AssignTranslator {
 				return call(this.x.helper('escapeReference'), [ref]);
 			return ref;
 		}
+		if (this.ctx.facts.nullText.reads(s.target)) {
+			const text = nullableText(this.x, s.value);
+			if (text) return text;
+		}
 		// A native host property receives an ordinary JavaScript number. An untyped
 		// late-bound property may also be implemented by the host.
 		if (t.kind === 'variant' && s.target.kind === 'MemberAccess') {
@@ -70,7 +79,7 @@ export class AssignTranslator {
 			if (
 				source.kind === 'scalar' &&
 				receiver?.kind !== 'udt' &&
-				!(receiver?.kind === 'object' && receiver.classModule)
+				!(receiver?.kind === 'object' && receiver.classModule && !this.x.calls.fromHost(s.target))
 			)
 				return wideNumber(source)
 					? call(this.x.helper('nativeVariant'), [this.x.expr(s.value)])
@@ -92,6 +101,8 @@ export class AssignTranslator {
 			isPlace &&
 			this.x.typeOf(s.value).kind === t.kind
 		) {
+			if (t.kind === 'udt' && this.ctx.facts.addresses.uses && named(s.target))
+				return call(this.x.helper('copyRecord'), [v, this.x.expr(s.target)]);
 			return call(this.x.helper('copy'), [v]);
 		}
 		return v;
@@ -203,7 +214,7 @@ export class AssignTranslator {
 			return this.letDefault(s, this.x.expr(target), t);
 		}
 		return [
-			stmt(store(this.x.expr(target), this.storedValue(s, t), this.x, s.assignment === 'Set'), s),
+			stmt(store(this.x.place(target), this.storedValue(s, t), this.x, s.assignment === 'Set'), s),
 		];
 	}
 
@@ -427,7 +438,7 @@ export class AssignTranslator {
 				return [stmt(call(this.x.helper(`${name}Ref`), [target, ...args]), s)];
 			}
 			const target = this.x.expr(place);
-			return [stmt(assign(target, call(this.x.helper(name), [target, ...args])), s)];
+			return [stmt(assign(this.x.place(place), call(this.x.helper(name), [target, ...args])), s)];
 		}
 		const target = this.x.expr(s.target);
 		const type = this.x.typeOf(s.target);
@@ -441,7 +452,8 @@ export class AssignTranslator {
 					: 'RSet between user-defined types is not supported',
 			);
 		}
-		return [stmt(assign(target, call(this.x.helper(s.kind), [target, this.x.expr(s.value)])), s)];
+		const text = call(this.x.helper(s.kind), [target, this.x.expr(s.value)]);
+		return [stmt(assign(this.x.place(s.target), text), s)];
 	}
 }
 

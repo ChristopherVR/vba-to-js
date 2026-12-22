@@ -7,6 +7,7 @@
 // Comparisons preserve Null as a value; only a condition reads Null as False.
 import * as rt from 'vba-interpreter/runtime';
 import type { Value } from 'vba-interpreter/runtime';
+import { isForm } from './form-registry';
 import { session } from './session';
 import { fromValue, fromVariant, toValue, type Variant } from './values';
 
@@ -99,6 +100,10 @@ export function vbTypeOfProject(
 
 /** `TypeOf value Is Name` for a named class outside the project. */
 export const vbTypeOfNamed = (value: unknown, name: string): boolean =>
+	(typeof value === 'object' &&
+		value !== null &&
+		isForm(value) &&
+		/^(msforms\.)?userform$/i.test(name)) ||
 	rt.typeIs(toValue(value), name);
 
 /** `a And b`: logical for Booleans, bitwise for numbers; both operands are evaluated. */

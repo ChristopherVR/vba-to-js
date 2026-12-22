@@ -12,7 +12,7 @@ the compiler on files and folders. Export the modules from the VBA editor (right
 ```sh
 npx vba-to-js translate Module1.bas --out macros/   # one module and generated support files
 npx vba-to-js translate exported/ --out src/macros  # a folder: one .ts per module, vba-helpers.js
-npx vba-to-js reverse src/macros --out vba/         # back to .bas and .cls files
+npx vba-to-js reverse src/macros --out vba/         # back to .bas, .cls and .frm files
 npx vba-to-js compile exported/ --out build/        # build/program.js, a standalone program
 ```
 
@@ -26,7 +26,7 @@ program [`compileToModule`](./running#a-standalone-program) produces.
 
 A folder is read as one project, so calls, types and ByRef arguments across its modules are known
 (as with [`translateModules`](./translate#a-whole-project)). Folders are searched recursively for
-`.bas` and `.cls` files (or `.ts` files for `reverse`), skipping `node_modules` and hidden folders.
+`.bas`, `.cls` and `.frm` files (or `.ts` files for `reverse`), skipping `node_modules` and hidden folders.
 
 ## Options
 

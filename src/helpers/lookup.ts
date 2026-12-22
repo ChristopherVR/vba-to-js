@@ -4,6 +4,7 @@
 // clone, a `vm` context) stops at its own realm's prototypes too.
 import { noMember } from 'vba-interpreter/runtime';
 import { FRIEND_METADATA, INTERFACE_MEMBERS, isUnsafeMember } from '../bridge/names';
+import { formObjects, isForm } from './form-registry';
 
 const protoOf = (o: object): object | null => Object.getPrototypeOf(o) as object | null;
 const own = Object.getOwnPropertyDescriptor;
@@ -73,6 +74,23 @@ function isUserMember(target: object, holder: object, key: string): boolean {
  * `Constructor` property beside its `constructor` link). Returns the property key, or undefined.
  */
 export function find(
+	target: object,
+	names: readonly string[],
+	access: 'get' | 'set' = 'get',
+): string | undefined {
+	const own = findOwn(target, names, access);
+	if (own !== undefined) return own;
+	// The members a form module does not declare are its host object's.
+	const object = formObjects.get(target);
+	return object ? find(object, names, access) : undefined;
+}
+
+/** The method that runs when the last reference to `target` goes: UserForm_Terminate for a form. */
+export const terminatorOf = (target: object): string | undefined =>
+	findOwn(target, [isForm(target) ? 'UserForm_Terminate' : 'Class_Terminate']);
+
+/** {@link find} among the members the object or its class defines alone. */
+export function findOwn(
 	target: object,
 	names: readonly string[],
 	access: 'get' | 'set' = 'get',

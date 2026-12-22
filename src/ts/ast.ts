@@ -149,6 +149,7 @@ export type Stmt =
 			readonly kind: 'class';
 			readonly name: string;
 			readonly exported?: boolean | undefined;
+			readonly extends?: string | undefined;
 			readonly implements?: readonly string[] | undefined;
 			readonly members: readonly ClassMember[];
 	  })

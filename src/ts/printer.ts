@@ -251,8 +251,9 @@ export class TsPrinter {
 	}
 
 	private classDeclaration(s: Extract<Stmt, { kind: 'class' }>): void {
+		const base = s.extends ? ` extends ${typeText(s.extends)}` : '';
 		const impl = s.implements?.length ? ` implements ${s.implements.map(typeText).join(', ')}` : '';
-		this.w.line(`${exported(s)}class ${binding(s.name)}${impl} {`, s.at);
+		this.w.line(`${exported(s)}class ${binding(s.name)}${base}${impl} {`, s.at);
 		this.w.indent();
 		for (const m of s.members) this.classMember(m);
 		this.w.trimBlank();

@@ -90,6 +90,14 @@ export class CallTranslator {
 		return id(name);
 	}
 
+	/** The procedure `AddressOf` names, as a function. */
+	procedure(e: Expression): Expr | null {
+		const b = this.ctx.bound.binding(e);
+		const proc = b?.kind === 'procedure' ? b.group.forAccess('call') : undefined;
+		if (!proc || proc.module.perInstance) return null;
+		return this.standardName(proc, this.ctx.valueName(proc.name), e.kind === 'MemberAccess');
+	}
+
 	/** A Let or Set through a procedure group: `obj.Name = v`, `obj.let_Name(i, v)`, `let_X(v)`. */
 	store(
 		group: PropertyGroup,
@@ -311,6 +319,7 @@ export class CallTranslator {
 		for (let n: Expression | null = e; n;) {
 			if (n.kind === 'CallOrIndex') n = n.target;
 			else if (n.kind === 'MemberAccess') {
+				if (this.formMember(n)) return true;
 				if (n.object) n = n.object;
 				else n = this.ctx.bound.withBlock(n)?.statement.object ?? null;
 			} else if (n.kind === 'Name') {
@@ -324,6 +333,16 @@ export class CallTranslator {
 			} else return false;
 		}
 		return false;
+	}
+
+	/** Whether a member of a form is one its module does not declare: the host object's. */
+	private formMember(e: MemberAccess): boolean {
+		if (this.ctx.bound.binding(e)?.kind !== 'member') return false;
+		const receiver = e.object ?? this.ctx.bound.withBlock(e)?.statement.object;
+		const type = receiver && this.x.typeOf(receiver);
+		const module =
+			type?.kind === 'object' && type.classModule ? this.ctx.bound.module(type.classModule) : null;
+		return module?.kind === 'form' && !module.members.has(e.member.name.toLowerCase());
 	}
 
 	/** `New Class`. */

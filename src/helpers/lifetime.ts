@@ -9,7 +9,7 @@ import {
 	VbaAbort,
 } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
-import { find, read } from './lookup';
+import { read, terminatorOf } from './lookup';
 import { session } from './session';
 import { fromValue, toValue } from './values';
 import { queues, type Instance } from './references';
@@ -57,6 +57,14 @@ export function beginObjects(): void {
 
 export function endLifetimes(): void {
 	for (const frame of frames) frame.ended = true;
+}
+
+/** Keeps an object until the running statement of the calling procedure ends. */
+export function holdTemporary(object: object): void {
+	const value = toValue(object);
+	if (!frames.length) return;
+	retain(value);
+	frames.at(-1)!.temporary.push(value);
 }
 
 /** Stores into modules and fields may outlive all currently executing procedures. */
@@ -136,7 +144,7 @@ export function releaseLocals(...locals: (object | null)[]): void {
 	}
 	// The runtime suppresses errors raised by a termination hook and restores Err.
 	collectTerminations(due, 0, 0, session().err, (instance) => {
-		const name = find(instance, ['Class_Terminate']);
+		const name = terminatorOf(instance);
 		if (!name) return;
 		const hook = read(instance, name);
 		if (typeof hook === 'function') Reflect.apply(hook, instance, []);

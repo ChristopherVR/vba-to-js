@@ -20,8 +20,10 @@ import {
 	type StaticType,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
+import { AddressFacts } from './address-facts';
 import { implementedBy } from './members';
 import { LateCalls } from './late-calls';
+import { NullText } from './null-text';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
 
@@ -43,6 +45,8 @@ const isSingle = (t: StaticType): boolean => t.kind === 'scalar' && t.name === '
 export class ProgramFacts {
 	readonly doubles = new DoubleConstants();
 	readonly terminators: boolean;
+	/** A form has a UserForm_Terminate: a statement naming the form may hold it last. */
+	readonly formTerminators: boolean;
 	/** A binary string can cross procedure and module boundaries as a String. */
 	usesByteStrings = false;
 	/** A Variant is given an array of a declared element type, which a ReDim of it keeps. */
@@ -55,12 +59,17 @@ export class ProgramFacts {
 	readonly late: LateCalls;
 	/** References to Variant storage whose indexed elements are explicitly assigned. */
 	readonly indexedVariantRefs = new Set<ParamSymbol>();
-	readonly cells = new Set<VariableSymbol | ParamSymbol>();
+	readonly cells = new Set<VariableSymbol>();
 	/** Bare names that may refer to writable host properties or to implicit Basic locals. */
 	readonly basicLocals = new Set<VariableSymbol>();
 	readonly sharedWrites = new Set<VariableSymbol>();
 	/** The parameters of each event that are passed as a `Ref`, by index. */
 	readonly eventRefs = new Map<EventSymbol, Set<number>>();
+
+	/** The storage VarPtr and StrPtr ask the address of. */
+	readonly addresses: AddressFacts;
+	/** The String places that tell the null string from "". */
+	readonly nullText: NullText;
 
 	/** ByRef parameters passed on to a ByRef parameter of another call: [outer, inner]. */
 	private readonly forwards: [ParamSymbol, ParamSymbol][] = [];
@@ -68,9 +77,18 @@ export class ProgramFacts {
 
 	constructor(private readonly bound: BoundProgram) {
 		this.late = new LateCalls(bound);
-		this.terminators = bound.modules.some((m) => m.perInstance && m.groups.has('class_terminate'));
+		this.terminators = bound.modules.some(
+			(m) =>
+				m.perInstance && m.groups.has(m.kind === 'form' ? 'userform_terminate' : 'class_terminate'),
+		);
+		this.formTerminators = bound.modules.some(
+			(m) => m.kind === 'form' && m.groups.has('userform_terminate'),
+		);
 		for (const module of bound.modules)
 			for (const iface of module.implements) this.interfaces.add(iface);
+		this.addresses = new AddressFacts(bound);
+		for (const p of this.addresses.refParams) this.refParams.add(p);
+		for (const local of this.addresses.cells) this.cells.add(local);
 		for (const proc of bound.procedures()) {
 			for (const p of proc.params) if (writesItself(p)) this.refParams.add(p);
 			this.late.register(proc);
@@ -93,6 +111,7 @@ export class ProgramFacts {
 		}
 		this.events();
 		for (const proc of bound.procedures()) this.scan(proc, false);
+		this.nullText = new NullText(bound, this.addresses.texts, this.basicLocals);
 	}
 
 	/** The caller passes its variable, not its value, to `p`. */
@@ -316,8 +335,6 @@ export class ProgramFacts {
 				b.symbol.module.toLowerCase() !== module.name.toLowerCase()
 			)
 				this.sharedWrites.add(b.symbol);
-		} else if (b?.kind === 'param' && !this.refParams.has(b.symbol)) {
-			this.cells.add(b.symbol);
 		}
 	}
 
@@ -337,7 +354,7 @@ export class ProgramFacts {
 			target.kind === 'Name' || target.kind === 'MemberAccess'
 				? this.bound.binding(target)
 				: undefined;
-		if (proc.module.basic && b?.kind === 'dynamic' && b.fallback) {
+		if ((proc.module.basic || proc.module.kind === 'form') && b?.kind === 'dynamic' && b.fallback) {
 			this.basicLocals.add(b.fallback);
 			this.cells.add(b.fallback);
 		}
