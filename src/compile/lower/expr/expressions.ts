@@ -1,7 +1,6 @@
 // The expression lowerer: a dispatch table from AST node kind to the lowerer class that owns it.
 // Adding an expression kind means adding one entry here and one method in the owning class.
 import type { Expression } from 'vba-interpreter/lang';
-import { rtCall, lit } from '../../ir/build';
 import { LowerError } from '../errors';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
@@ -47,7 +46,7 @@ export class ExpressionLowerer {
 			Binary: (e) => this.operators.binary(e),
 			TypeOf: (e) => this.objects.typeOf(e),
 			New: (e) => this.objects.create(e),
-			AddressOf: unsupported,
+			AddressOf: (e) => this.L.calls.addressOf(e),
 			// `#n` where a file number is expected: the number's simple value.
 			FileNumber: (e) => this.L.scalar(this.L.expr(e.expression)),
 			InvalidExpression: (e) => {
@@ -59,13 +58,4 @@ export class ExpressionLowerer {
 	lower(e: Expression): Lowered {
 		return (this.table[e.kind] as Handler<typeof e.kind>)(e as never);
 	}
-}
-
-/** A construct with no meaning outside Office (AddressOf): error 445 when reached. */
-export function unsupported(): Lowered {
-	return {
-		expr: rtCall('raise', lit(445)),
-		repr: { kind: 'value', vt: 12 },
-		type: { kind: 'variant' },
-	};
 }

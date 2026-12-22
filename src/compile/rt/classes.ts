@@ -25,6 +25,8 @@ import {
 import { LATE_TARGET, type LateArg, type LateNamed, type LateProc, type LateTarget } from './adapt';
 import { hostValue, invokeHost } from './objects';
 import type { RunEntry } from './entry';
+import type { Handler } from './event-calls';
+import type { FormInstances } from './form-instances';
 import { releaseFields, type Lifetimes, type Terminable } from './lifetime';
 import { isP } from './promise';
 
@@ -52,12 +54,16 @@ export interface ClassOptions {
 	readonly life?: Lifetimes;
 	/** How a host's call into an instance gets a run (joins the run in progress, or a callback). */
 	readonly entry?: RunEntry;
+	/** A form module: its lifecycle events are UserForm_*. */
+	readonly form?: FormInstances;
 }
 
 export class CompiledClass {
 	readonly members = new Map<string, ClassMember>();
 	/** Private procedures reachable only as `Interface_Member` implementations. */
 	readonly interfaceMembers = new Map<string, ClassMember>();
+	/** The Subs of a form or document module, public or not, by lower-case name: event handlers. */
+	readonly handlers = new Map<string, Handler>();
 	/** `Class_Initialize`, if declared (may be asynchronous). */
 	initialize: LateProc | undefined;
 	/** `Class_Terminate`, if declared (may be asynchronous). */
@@ -100,8 +106,8 @@ export class CompiledClass {
 		return implemented ? this.interfaceMembers.get(`${iface.toLowerCase()}_${key}`) : undefined;
 	}
 
-	/** `New Class`: fields, then Class_Initialize. */
-	create(): MaybePromise<VObj> {
+	/** `New Class`: fields, then Class_Initialize. `made` sees the instance before that runs. */
+	create(made?: (o: VObj) => void): MaybePromise<VObj> {
 		const inst = new ClassInstance(this, undefined);
 		const life = this.options.life;
 		if (life?.on) {
@@ -110,9 +116,9 @@ export class CompiledClass {
 		}
 		this.options.init(inst);
 		const obj: VObj = { vt: 9, v: inst };
+		made?.(obj);
 		const init = this.initialize;
-		if (!init) return obj;
-		const r = init([], inst);
+		const r = this.options.form?.initialize(inst) ?? init?.([], inst);
 		return isP(r) ? r.then(() => obj) : obj;
 	}
 }
@@ -127,6 +133,11 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 	private refs = 0;
 	private escaped = false;
 	private terminated = false;
+	/** What the host gave a form instance: the members and events it takes on. */
+	base: VbaObject | null = null;
+	/** Calls into `base` the program waits on (a modal Show). */
+	awaited = 0;
+	onTerminated: (() => void) | null = null;
 
 	constructor(
 		readonly cls: CompiledClass,
@@ -153,7 +164,7 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		named?: LateNamed,
 	): MaybePromise<Value> {
 		const m = this.cls.lookup(name);
-		if (!m) return invokeHost(this.fallback(), kind, name, args, named);
+		if (!m) return this.awaiting(invokeHost(this.fallback(), kind, name, args, named));
 		const method = kind === 'get' ? (m.get ?? m.call) : (m.call ?? m.get);
 		if (!method) throw new VbaRuntimeError(kind === 'get' && (m.let || m.set) ? 394 : 438);
 		const slots = named?.size
@@ -180,10 +191,11 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		const m = this.cls.lookup(name);
 		if (!m) {
 			const host = this.fallback();
-			const indices = args.map(hostValue);
-			if (kind === 'let') return host.let(name, indices, value);
+			const given = args.map(hostValue);
+			const names = named && new Map(Array.from(named, ([k, a]) => [k, hostValue(a)]));
+			if (kind === 'let') return this.awaiting(host.let(name, given, value, names));
 			if (value.vt !== 9) throw new VbaRuntimeError(424);
-			return host.set(name, indices, value);
+			return this.awaiting(host.set(name, given, value, names));
 		}
 		const setter = m[kind];
 		if (!setter) {
@@ -241,6 +253,7 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		this.terminated = true;
 		const done = (): undefined => {
 			releaseFields(this.f);
+			this.onTerminated?.();
 			return undefined;
 		};
 		const t = this.cls.terminator;
@@ -258,8 +271,15 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		return entry ? entry.enter(work, halted) : work();
 	}
 
+	private awaiting<T>(r: MaybePromise<T>): MaybePromise<T> {
+		if (!this.base || !isP(r)) return r;
+		this.awaited++;
+		return r.finally(() => this.awaited--);
+	}
+
 	private fallback(): VbaObject {
-		if (this.host) return this.host;
+		const host = this.host ?? this.base;
+		if (host) return host;
 		throw new VbaRuntimeError(438);
 	}
 }
@@ -289,7 +309,8 @@ export function instanceOf(v: Value): ClassInstance {
 export function classFacts(o: VbaObject): ClassFacts | null {
 	if (!(o instanceof ClassInstance)) return null;
 	const opts = o.cls.options;
-	return { name: opts.name, implements: opts.implementsList ?? [] };
+	const list = opts.implementsList ?? [];
+	return { name: opts.name, implements: opts.form ? [...list, 'UserForm'] : list };
 }
 
 /**

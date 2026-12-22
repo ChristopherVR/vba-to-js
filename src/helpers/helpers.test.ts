@@ -48,7 +48,8 @@ describe('helpers', () => {
 		const missing = LIBRARY_FUNCTIONS.map((e) => libraryTsName(e.name)).filter(
 			(name) => typeof exported[name] !== 'function',
 		);
-		expect(missing).toEqual([]);
+		// A JavaScript variable has no address: the translator reports these two.
+		expect(missing).toEqual(['VarPtr', 'StrPtr']);
 	});
 
 	it('runs the file functions over the platform the helpers are configured with', () => {

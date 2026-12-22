@@ -2,17 +2,25 @@
 // the expression and call lowerers. Statement lowerers receive this object instead of reaching
 // for each other, so each lowerer stays a small class with one job.
 import type { Expression } from 'vba-interpreter/lang';
-import { isVariant, VARIANT, type StaticType } from 'vba-interpreter/semantic';
-import { assign, awaitExpr, call, cond, lit, prop, rt, rtCall, seq } from '../ir/build';
+import { earlyBoundProgId } from 'vba-interpreter/runtime';
+import { isVariant, VARIANT, type ObjectType, type StaticType } from 'vba-interpreter/semantic';
+import { awaitExpr, lit, rt, rtCall } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
 import { interfaceMember as qualified } from '../abi/interface-member';
 import { Coercer } from './coerce';
 import type { ProcContext } from './context';
 import { CallLowerer } from './expr/calls';
 import { ExpressionLowerer } from './expr/expressions';
-import { AWAIT_SLOT, GUARD } from './internal';
 import { PlaceResolver } from './places';
+import { settle } from './settle';
 import { reprOf, type Lowered, type Repr } from './repr';
+
+/** The library classes whose variables take only their own objects: Collection and Dictionary. */
+function isCheckedLibraryClass(t: ObjectType): boolean {
+	if (t.dataStruct) return false;
+	const name = t.qualifiedName ?? t.className ?? '';
+	return /^(vba\.)?collection$/i.test(name) || earlyBoundProgId(name) === 'scripting.dictionary';
+}
 
 export class Lowering {
 	readonly places: PlaceResolver;
@@ -83,6 +91,11 @@ export class Lowering {
 		return this.coerce.toValue(this.scalar(this.expr(e)));
 	}
 
+	/** An expression Let-coerced to a String, as a Value (a String keeps its identity). */
+	stringValue(e: Expression): JsExpr {
+		return this.coerce.toStoredValue(this.scalar(this.expr(e)), 8);
+	}
+
 	/** The truth of an If/While/Until condition. */
 	condition(e: Expression): JsExpr {
 		return this.coerce.toCondition(this.scalar(this.expr(e)));
@@ -123,7 +136,7 @@ export class Lowering {
 	checkedClass(to: StaticType, from: StaticType | null): string | null {
 		if (to.kind !== 'object' || to.className === null) return null;
 		const name = to.classModule ?? to.className;
-		if (to.classModule === null && name.toLowerCase() !== 'collection') return null;
+		if (to.classModule === null && !isCheckedLibraryClass(to)) return null;
 		const same =
 			from?.kind === 'object' &&
 			from.classModule === to.classModule &&
@@ -144,15 +157,13 @@ export class Lowering {
 	 * async procedure (only when it is one), refused with error 51 in a synchronous one.
 	 */
 	settle(e: JsExpr): JsExpr {
-		if (!this.ctx.isAsync) return rtCall('sy', e);
-		return seq(
-			assign(AWAIT_SLOT, e),
-			cond(rtCall('isP', AWAIT_SLOT), awaitExpr(call(prop(GUARD, 'park'), AWAIT_SLOT)), AWAIT_SLOT),
-		);
+		return settle(this.ctx, e);
 	}
 
 	/** The result of calling a compiled procedure: awaited only when the callee is async. */
 	settleProc(e: JsExpr, calleeAsync: boolean): JsExpr {
-		return calleeAsync ? this.settle(e) : e;
+		if (!calleeAsync) return e;
+		// The callee parks its own waits, so the run is not waiting on its host here.
+		return this.ctx.isAsync ? awaitExpr(e) : this.settle(e);
 	}
 }

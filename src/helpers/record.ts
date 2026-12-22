@@ -3,6 +3,7 @@
 // in place so that a With block or a ByRef alias sees the new field values.
 import { Udt, VT, defineUdt, notSupported, lsetRecord, vStr, vUdt } from 'vba-interpreter/runtime';
 import { validFixedStringWidth } from '../bridge/fixed-string';
+import { image as typedImage, restore, type Layout } from './record-image';
 
 interface Field {
 	readonly owner: Record<string, unknown>;
@@ -48,8 +49,18 @@ function image(record: object) {
 	};
 }
 
-/** `LSet a = b` for statically verified fixed-string records. */
-export function LSetRecord(target: object, source: object): void {
+/**
+ * `LSet a = b` between records: the memory of `b` copied over that of `a`. The layouts give the
+ * declared field types; without them both are records of fixed strings alone.
+ */
+export function LSetRecord(target: object, source: object, to?: Layout, from?: Layout): void {
+	if (to && from) {
+		const typed = typedImage(target, to);
+		const other = typedImage(source, from);
+		if (typed.vt !== VT.UserDefinedType || other.vt !== VT.UserDefinedType) return;
+		lsetRecord(typed.v, other);
+		return restore(target, typed);
+	}
 	const { fields, value } = image(target);
 	lsetRecord(value, vUdt(image(source).value));
 	fields.forEach(({ owner, key }, i) => {

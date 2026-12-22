@@ -94,6 +94,11 @@ export class ProcedureTranslator {
 				out.push(exprStmt(assign(target, call(this.x.helper('unwrapOptionalValue'), [target]))));
 			}
 		}
+		const rest = bp.params.at(-1);
+		if (rest && this.ctx.facts.writtenRests.has(rest)) {
+			const target = id(this.proc.localName(rest));
+			out.push(exprStmt(assign(target, call(this.x.helper('paramArray'), [target]))));
+		}
 		if (this.proc.hoistConstants)
 			forEachStatement(decl.body, (s) => {
 				if (s.kind === 'ConstDeclaration') out.push(...this.body.misc.constants(s));

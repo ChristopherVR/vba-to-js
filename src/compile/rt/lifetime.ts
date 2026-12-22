@@ -12,7 +12,6 @@
 import { isTrappable } from 'vba-interpreter/exec';
 import {
 	collectTerminations,
-	elemRef,
 	escape,
 	release,
 	retain,
@@ -23,6 +22,7 @@ import {
 	type Ref,
 	type Value,
 } from 'vba-interpreter/runtime';
+import { ElementRef } from './addresses';
 import type { RunSlot } from './guard';
 import { isP } from './promise';
 
@@ -117,7 +117,7 @@ export class Pins {
 	readonly elem = (a: VbaArray, indices: readonly number[]): Ref => {
 		a.locked++;
 		this.held.push(a);
-		return elemRef(a, indices);
+		return new ElementRef(a, indices);
 	};
 
 	/** A temporary object passed ByRef: held until the statement ends. */
@@ -127,6 +127,15 @@ export class Pins {
 			this.held.push(v);
 		}
 		return tempRef(v);
+	};
+
+	/** A temporary object passed ByVal: held until the statement ends. */
+	readonly value = (v: Value): Value => {
+		if (v.vt === 9) {
+			retain(v);
+			this.held.push(v);
+		}
+		return v;
 	};
 
 	/** Gives back what was borrowed since `mark`. */

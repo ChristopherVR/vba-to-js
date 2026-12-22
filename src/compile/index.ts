@@ -19,6 +19,7 @@ export {
 } from './pipeline/compile';
 export type { LineEntry } from './abi/line-table';
 export { compileToModule, type CompiledModule, type ModuleCompileOptions } from './pipeline/module';
-export type { RunOptions } from './run/instantiate';
+export type { HostedProgram, HostEvent, HostOptions, RunOptions } from './run/instantiate';
+
 export { SandboxLoader } from './load/sandbox';
 export { SandboxValidator } from './load/validator';

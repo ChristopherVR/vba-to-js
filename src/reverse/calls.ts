@@ -248,6 +248,7 @@ export class CallWriter {
 			return operands.slice(1).reduce((acc, _, i) => binaryOut(op, acc, arg(i + 1)), arg(0));
 		}
 		if (name === 'vbNeg') return unaryOut('-', arg(0));
+		if (name === 'vbNotArray') return unaryOut('Not', arg(0));
 		if (name === 'vbNot') return unaryOut('Not', arg(0));
 		if (isImplicitConversion(name) || TRANSPARENT.has(name)) {
 			return name === 'hookEvents' ? arg(2) : arg(0);

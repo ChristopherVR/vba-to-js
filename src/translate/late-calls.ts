@@ -66,8 +66,11 @@ export class LateCalls {
 			args.forEach((arg, i) => {
 				if (!arg.value || arg.byVal || arg.value.kind === 'Paren') return;
 				const key = arg.name?.name.toLowerCase();
-				const param = key ? proc.params.find((p) => p.name.toLowerCase() === key) : proc.params[i];
-				if (!param || param.passing !== 'ByRef' || param.paramArray) return;
+				const last = proc.params.at(-1);
+				const param = key
+					? proc.params.find((p) => p.name.toLowerCase() === key)
+					: (proc.params[i] ?? (last?.paramArray ? last : undefined));
+				if (!param || param.passing !== 'ByRef') return;
 				const place = this.argumentPlace(arg.value);
 				if (place && byRef(place, param)) this.refs.set(arg, place);
 			});
@@ -75,7 +78,7 @@ export class LateCalls {
 	}
 
 	/** Empty array subscripts name the variable itself. A property call still returns a value. */
-	private argumentPlace(e: Expression): Expression | undefined {
+	argumentPlace(e: Expression): Expression | undefined {
 		if (e.kind === 'CallOrIndex') {
 			if (!e.args.length && this.bound.typeOf(e.target).kind === 'array')
 				return this.argumentPlace(e.target);

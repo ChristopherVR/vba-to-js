@@ -94,7 +94,7 @@ The translator and what the package shares, in `src/`:
 
 | Layer        | Imports                               | Holds                                                                                                         |
 | ------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `bridge`     | `vba-interpreter/lang`                | VBA type spellings, helper and library names, and identifier validation using the VBA lexer                     |
+| `bridge`     | `vba-interpreter/lang`                | VBA type spellings, helper and library names, and identifier validation using the VBA lexer                   |
 | `helpers`    | `bridge`, `browser`                   | `vba-to-js/helpers`: thin wrappers over `vba-interpreter/runtime` that translated code calls                  |
 | `host`       | -                                     | `vba-to-js/host`: the host API re-exported from the runtime (`hostClass`, values, program and platform types) |
 | `browser`    | -                                     | `vba-to-js/browser`: `browserPlatform`, `MemoryFileSystem`, `OpfsFileSystem` (any engine)                     |
@@ -218,7 +218,8 @@ return a Promise. A procedure is `async` only if it can reach one: it has late-b
 member access, raises events, calls through an interface, calls an async library function,
 evaluates an implicit default member or a default-member Let (the binder's
 `facts.implicitCalls`), creates a class whose `Class_Initialize` is async, or calls such a
-procedure (a fixpoint in `ProgramAnalysis`). An operand that may call a default member
+procedure (a fixpoint in `ProgramAnalysis`). With `yields` (the default when `signal` is given), so
+is one that loops, jumps or recurses, which lets timers run while it computes. An operand that may call a default member
 (`mayCallDefault`) is read through `$.dv` (the runtime's `resolveDefaultMaybe`). Results are
 settled with `($w = x, $.isP($w) ? await $c.park($w) : $w)`, so a host that answers synchronously
 costs no microtask; `park` races the Promise against the run's deadline and cancel, so a host
@@ -248,6 +249,20 @@ interpreter. The other file statements (`Kill`, `MkDir`, `FileCopy`, `Reset`, ..
 functions with the `session` convention. `Open`, `Close` and `Name` may wait on the platform, so
 their procedures are async; `Input #`, `Line Input #` and `Get` write their targets, so a ByRef
 parameter they fill keeps its `Ref`.
+
+## Forms and document events
+
+A form module (`kind: 'form'`) is a class whose lifecycle events are `UserForm_*`.
+`rt/form-instances.ts` keeps each instance's state (loading, loaded, closing, unloaded) and the
+object `createUserForm` gave it (`ClassInstance.base`), to which unknown members fall.
+`rt/user-forms.ts` does the same for document modules named in `lazyUserForms`: generated code
+asks `$.uf(doc)` before each use, only in programs that have such a form. `rt/event-calls.ts` runs
+handlers by name, after asking the compile gate, and marks errors that leave them as untrappable.
+
+An event of a form whose modal `Show` the run waits on runs inside that wait: `RunSlot.during`,
+which the innermost `park` waits for before the run goes on (`RunScheduler.enterModal`). `park` is
+only for waits on the host; an async callee is awaited directly. With `takeHostEvents`, every
+statement that waited is followed by `$.hostEvents()` (`rt/host-events.ts`).
 
 `RunScheduler` ends every run and every host callback as the interpreter does: objects due for
 Class_Terminate are collected, the files still open are written back (`files.flush()`), and file

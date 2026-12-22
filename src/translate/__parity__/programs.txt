@@ -29,19 +29,7 @@ End Function
 Friend Sub Fr()
 End Sub
 --- prints
- 1 
- 2 
- 3 
- 3 
- 4 
- 5 
- 3 
- 6 
- 9 
- 3 
- 3.5 
- 4 
-
+ 1  2  3  3  4  5  3  6  9  3  3.5  4 
 === late members
 --- M standard
 Sub Main()
@@ -228,13 +216,7 @@ Next
 Debug.Print
 End Sub
 --- prints
-a
-d
-a
-c
-c
-b
-
+adaccb
 === overflow
 --- M standard
 Sub Main()
@@ -371,10 +353,7 @@ Static c As Long
 c = c + 1: N = c
 End Function
 --- prints
- 1 
- 2 
- 3 
-
+ 1  2  3 
 === gosub
 --- M standard
 Sub Main()
@@ -465,16 +444,8 @@ End Sub
  2 
  6 
  3 
- 0 
- 0.25 
- 0.5 
- 0.75 
- 1 
- 1.25 
- 3 
- 2 
- 1 
-
+ 0  0.25  0.5  0.75  1  1.25 
+ 3  2  1 
 === nestedwith
 --- M standard
 Sub Main()
@@ -643,14 +614,7 @@ End Sub
 ab 1  1 
  3 a
 a-b-c 0 
-String
-Empty
-Empty
-Empty
-Empty
-Empty
-Empty
-Empty
+StringEmptyEmptyEmptyEmptyEmptyEmptyEmpty
 === enums
 --- M standard
 Enum Color: Red = 1: Green: Blue = 10: End Enum
@@ -766,11 +730,7 @@ Debug.Print c(99): Debug.Print Err.Number: Err.Clear
 c.Remove 99: Debug.Print Err.Number
 End Sub
 --- prints
- 0 
- 1 
- 2 
- 9 
- 3  0  9 
+ 0  1  2  9  3  0  9 
  5 
  9 
  9 
@@ -1049,15 +1009,8 @@ x = Switch(False, 1, True, 2): Debug.Print x; Choose(2, "p", "q"); IsNull(Choose
 If 0 Then Else Debug.Print "else"
 End Sub
 --- prints
- 5 
- 3 
- 1 
--1 
-Integer
-String
-Null
-Empty
-Empty
+ 5  3  1 -1 
+IntegerStringNullEmptyEmpty
  3 
  0  1  9 
 two
@@ -1128,7 +1081,7 @@ ReDim Preserve m(2): Debug.Print Err.Number
 End Sub
 --- prints
  0  0 
- 5 
+ 5  77 
 -1  0 
  4  3  1 
  5  5 True
@@ -1192,39 +1145,11 @@ s = 0: Do While s < 1: s = s + 0.1: i = i + 1: Loop: Debug.Print s; i
 For s = 3 To 1: Next: Debug.Print s
 End Sub
 --- prints
- 1 
- 1.25 
- 1.5 
- 1.75 
- 2 
- 2.25 
- 0 
- 0.1 
- 0.2 
- 0.3 
- 0 
- 0.3 
- 0.6 
- 0.9 
- 1.2 
- 1 
- 1.1 
- 1.2 
- 1.3 
- 1.4 
- 1.5 
- 1.6 
- 1.7 
- 1.8 
- 1.9 
- 2 Double
-1/1/2024 
-1/2/2024 
-1/3/2024 
- 3 
- 2 
- 1 
- 1  10 
+ 1  1.25  1.5  1.75  2  2.25 
+ 0  0.1  0.2  0.3 
+ 0  0.3  0.6  0.9  1.2 
+ 1  1.1  1.2  1.3  1.4  1.5  1.6  1.7  1.8  1.9  2 Double
+1/1/2024 1/2/2024 1/3/2024  3  2  1  1  10 
  3 
 === records 2
 --- M standard
@@ -1304,15 +1229,7 @@ Select Case c: Case Is >= 1.5: Debug.Print "ge": End Select
 Select Case True: Case s = 0.1!: Debug.Print "yes": End Select
 End Sub
 --- prints
-else
-s1
-n
-ab
-else
-t
-else
-else
-
+elses1nabelsetelseelse
 in
 255
 ge
@@ -1385,10 +1302,7 @@ Private Function Priv(): End Function
 wwRex 4 DogTrueTrue
  3  1.5 
 ZZ!
-Integer
-Integer
-Dog
-
+IntegerIntegerDog
 W 3 
  2 
  457 
@@ -1447,9 +1361,7 @@ W 5  6
  6 06 1 y
 truthy
 six
- 6 
- 7 
-
+ 6  7 
 === print zones
 --- M standard
 Sub Main()
@@ -1459,8 +1371,7 @@ Dim o As Object, d As Double: Debug.Print o Is Nothing: d = 1E15: Debug.Print d;
 End Sub
 --- prints
  1             2            ab   c
-abc           -1.5 
- 3 
+abc           -1.5  3 
 
 z
 a	bTrue       False         1/1/2024      Null           0.00001  1.5E+300  100000 
@@ -1574,9 +1485,7 @@ Value = x
 End Property
 Public Property Let Value(ByVal v As Variant): x = v: End Property
 --- prints
- 5 
- 6 
- 7 
+ 5  6  7 
 === default member 7
 --- M standard
 Sub Main()
@@ -1779,3 +1688,164 @@ new
 
 new
  1 
+=== set date and time
+--- M standard
+Sub Main()
+Date = #1/2/2020#
+Debug.Print Date
+Time = #3:04:05#
+Debug.Print Hour(Time)
+Calendar = 0
+Debug.Print Calendar
+End Sub
+--- prints
+1/2/2020 
+ 3 
+ 0 
+=== set date
+--- M standard
+Sub Main()
+Date$ = "1/2/2020"
+VBA.Date = #1/3/2020#
+Debug.Print Day(Date)
+End Sub
+--- prints
+ 3 
+=== lset records
+--- M standard
+Type A
+ x As Long
+ y As Integer
+End Type
+Type B
+ b(0 To 3) As Byte
+ c As Integer
+End Type
+Sub Main()
+Dim p As A, q As B
+p.x = 258
+p.y = 7
+LSet q = p
+Debug.Print q.b(0); q.b(1); q.c
+End Sub
+--- prints
+ 2  1  7 
+=== lset split
+--- M standard
+Type A
+ x As Long
+End Type
+Type B
+ c As Integer
+ d As Integer
+End Type
+Sub Main()
+Dim p As A, q As B
+p.x = 65538
+LSet q = p
+Debug.Print q.c; q.d
+End Sub
+--- prints
+ 2  1 
+=== vartype long
+--- M standard
+Sub Main()
+Debug.Print TypeName(VarType(1)); VarType(VarType(1))
+End Sub
+--- prints
+Long 3 
+=== print continues
+--- M standard
+Sub Main()
+Debug.Print 1;
+Debug.Print 2
+Debug.Print 3;
+End Sub
+--- prints
+ 1  2 
+ 3 
+=== param array write
+--- M standard
+Sub P(ParamArray a())
+a(0) = 9
+End Sub
+Sub Main()
+Dim x
+x = 1
+P x
+Debug.Print x
+End Sub
+--- prints
+ 9 
+=== param array links
+--- M standard
+Private m As Long
+Sub Q(ByRef z As Variant)
+z = z * 2
+End Sub
+Sub P(ByVal n As Long, ParamArray a())
+Dim v
+a(0) = 9
+a(1) = a(1) & "!"
+Q a(2)
+For Each v In a
+If Not IsObject(v) Then Debug.Print v;
+Next
+m = m + 1
+Debug.Print a(3); UBound(a); TypeName(a)
+If UBound(a) = 4 Then Set a(4) = Nothing
+End Sub
+Sub Fwd(ByRef k As Long)
+P 1, k, "lit", k, m
+End Sub
+Sub Main()
+Dim x As Long, arr(1) As Integer, s As String, o
+x = 1
+m = 4
+s = "s"
+arr(1) = 7
+Set o = New Collection
+P 0, arr(1), s, x, m, o
+Debug.Print arr(1); s; x; o Is Nothing
+Fwd x
+Debug.Print x; m
+End Sub
+--- prints
+ 9 s! 2  4  5  4 Variant()
+ 9 s! 2 True
+ 18 lit! 18  5  6  3 Variant()
+ 18  6 
+=== param array omitted
+--- M standard
+Sub P(ParamArray a())
+If UBound(a) < 0 Then Debug.Print "none"
+If UBound(a) >= 0 Then a(UBound(a)) = "last"
+End Sub
+Sub Main()
+Dim t As String
+P
+P 1, t
+Debug.Print t
+P "x", , t
+End Sub
+--- prints
+none
+last
+=== not array
+--- M standard
+Sub Main()
+Dim a() As Long
+Debug.Print (Not Not a) = 0
+ReDim a(1)
+Debug.Print (Not Not a) = 0
+End Sub
+--- prints
+True
+False
+=== calendar constants
+--- M standard
+Sub Main()
+Debug.Print vbCalHijri; vbIMEModeOn
+End Sub
+--- prints
+ 1  1 

@@ -54,12 +54,26 @@ error a VBA user would recognise, at run time, so the rest of the module still r
 
 <<< @/examples/refused.output.txt [output]
 
-Given a platform, the file statements and functions run over the files it grants. A `Declare`
-statement is reported as a diagnostic ("Declare statements are not supported in this
-environment") and calling the procedure raises error 445, as does `Shell`. `CreateObject` makes
+Given a platform, the file statements and functions run over the files it grants. `Declare`d
+procedures, `Shell`, `SendKeys` and `AppActivate` run the functions the platform gives for them,
+and the registry settings functions its settings store. Without those, a `Declare` statement is
+reported as a diagnostic ("Declare statements are not supported in this environment") and
+calling the procedure raises error 445, as does `Shell`. `CreateObject` makes
 the built-in `Scripting.Dictionary`, `VBScript.RegExp` and `Scripting.FileSystemObject` (whose
 file members use the platform) and objects the platform's `objects` option adds; any other class
 raises error 429, and a host offers its own objects through `globals` instead.
+
+## Known limits
+
+- Forms are not drawn: a form module runs as an object, and [the host shows it](./running#forms-and-document-events).
+- `LSet` between user-defined types that hold references (a variable-length String, a Variant, an
+  object, a dynamic array) raises error 445, as it would copy pointers.
+- `VarPtr`, `StrPtr`, `ObjPtr` and `AddressOf` give numbers that can be compared and tested for
+  zero. Nothing can read memory through them.
+- Pausing, stepping and watches need vba-interpreter's debugger.
+- The limits of the shared language engine (regional settings that were not compared with Office,
+  two regular expression cases, `GetStandardStream`) are on
+  [vba-interpreter's page](https://christophervr.github.io/vba-interpreter/guide/compatibility).
 
 ## Order of evaluation
 

@@ -81,22 +81,28 @@ export class ArgumentTranslator {
 			const place = this.x.ctx.facts.late.refs.get(a);
 			let value: Expr;
 			if (place) {
-				const type = this.x.typeOf(place);
-				const numeric =
-					type.kind === 'scalar' && type.name !== 'Long' && NUMERIC_TYPES.has(type.name);
-				value = call(this.x.helper('lateRef'), [
-					this.reference(place),
-					...(numeric ? [str(type.name)] : []),
-				]);
+				value = this.lateReference(place);
 			} else {
 				value = a.value ? variantExpr(this.x, a.value) : this.x.helper('Missing');
 				// Preserve explicit parentheses even for scalar temporaries on reversal.
 				if (a.value?.kind === 'Paren') value = call(this.x.helper('copyArgument'), [value]);
 			}
 			const out = a.name ? call(this.x.helper('namedArg'), [str(a.name.name), value]) : value;
-			if (place?.kind === 'CallOrIndex') this.arrayRefs.add(out);
+			if (value !== out && this.arrayRefs.has(value)) this.arrayRefs.add(out);
 			return out;
 		});
+	}
+
+	/** `lateRef(place)`: the caller's storage, for a procedure that may write to it. */
+	private lateReference(place: Expression): Expr {
+		const type = this.x.typeOf(place);
+		const numeric = type.kind === 'scalar' && type.name !== 'Long' && NUMERIC_TYPES.has(type.name);
+		const out = call(this.x.helper('lateRef'), [
+			this.reference(place),
+			...(numeric ? [str(type.name)] : []),
+		]);
+		if (place.kind === 'CallOrIndex') this.arrayRefs.add(out);
+		return out;
 	}
 
 	/** A library call's arguments in parameter order. */
@@ -132,7 +138,13 @@ export class ArgumentTranslator {
 			);
 			if (named) return named;
 		}
-		const rest = site.rest.map((e) => (e ? variantExpr(this.x, e) : this.x.helper('Missing')));
+		const last = proc.params.at(-1);
+		const linked = last !== undefined && this.x.ctx.facts.writtenRests.has(last);
+		const rest = site.rest.map((e) => {
+			if (!e) return this.x.helper('Missing');
+			const place = linked && this.x.ctx.facts.late.argumentPlace(e);
+			return place ? this.lateReference(place) : variantExpr(this.x, e);
+		});
 		return trim([...out, ...rest]);
 	}
 
@@ -188,6 +200,8 @@ export class ArgumentTranslator {
 			const param = name
 				? params.find((p) => p.name.toLowerCase() === name.name.toLowerCase())
 				: params[i];
+			const rest = params.at(-1);
+			if (place && rest?.paramArray && (!param || param === rest)) return this.lateReference(place);
 			return !param || param.paramArray
 				? variantExpr(this.x, value)
 				: this.argument(

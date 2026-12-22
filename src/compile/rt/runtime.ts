@@ -15,9 +15,18 @@ import {
 	type VbaExecLimits,
 	type VbaProgramDiagnostic,
 } from 'vba-interpreter/exec';
+import { Addresses } from './addresses';
 import { Adapter } from './adapt';
 import { Conversions } from './convert';
+import { Declares } from './declares';
+import { DataStructs } from './data-structs';
 import { DebugOutput } from './debug';
+import { EventCalls } from './event-calls';
+import type { EventSlot } from './events';
+import { FormInstances } from './form-instances';
+import { HostEvents } from './host-events';
+import type { HostOptions } from './host-options';
+import { UserForms } from './user-forms';
 import { CallEntry } from './entry';
 import { ErrorFlow } from './errors';
 import { FileStatements } from './files';
@@ -30,7 +39,7 @@ import { Operators } from './ops';
 import { ProgramRegistry } from './registry';
 import { Storage } from './storage';
 
-export interface RuntimeOptions {
+export interface RuntimeOptions extends HostOptions {
 	readonly session?: SessionOptions;
 	readonly limits: VbaExecLimits;
 	readonly globals?: Readonly<Record<string, VbaObject>>;
@@ -59,6 +68,15 @@ export class RuntimeServices {
 	readonly globals: GlobalScope;
 	readonly life: Lifetimes;
 	readonly files: FileStatements;
+	readonly addresses: Addresses;
+	readonly declares: Declares;
+	readonly structs: DataStructs;
+	readonly events: EventCalls;
+	readonly forms: UserForms;
+	readonly hostEvents: HostEvents;
+	private readonly instances: FormInstances;
+	/** Connected WithEvents variables, disconnected by `End` and Reset. */
+	readonly connections = new Set<EventSlot>();
 	/** How a host's call into a program object gets a run (the loader attaches its scheduler). */
 	readonly entry = new CallEntry();
 	/** The first compile error of each module that has one, by lower-cased module name. */
@@ -73,25 +91,42 @@ export class RuntimeServices {
 			...options.session,
 			...(platform ? { platform } : {}),
 			limits: options.limits,
+			continueDebugLines: true,
 			meter: this.guard,
 		});
 		const env = this.session;
+		this.structs = new DataStructs(options.dataStructs, options.maxDataStructs);
+		this.guard.onBegin = () => this.structs.begin();
 		this.conv = new Conversions(env);
 		this.ops = new Operators(env);
 		this.life = new Lifetimes(options.lifetimes ?? false, this.guard, this.session.err);
 		this.storage = new Storage(this.conv, env, this.life.on);
 		this.errors = new ErrorFlow(this.session.err);
 		this.debug = new DebugOutput(this.session);
-		this.adapter = new Adapter(this.conv);
+		this.events = new EventCalls(this.errors);
+		const forms = new FormInstances(options, this.events, this.entry);
+		this.instances = forms;
+		this.forms = new UserForms(options, this.events, forms);
+		this.adapter = new Adapter(this.conv, env);
 		this.registry = new ProgramRegistry(
 			this.adapter,
 			options.documentObjects ?? {},
 			this.life,
 			this.entry,
 			this.storage.assignArr,
+			forms,
+		);
+		this.hostEvents = new HostEvents(
+			options.takeHostEvents,
+			options.limits,
+			this.guard,
+			this.events,
+			this.registry.documents,
 		);
 		this.globals = new GlobalScope(options.globals ?? {}, options.globalObject);
 		this.files = new FileStatements(this.session);
+		this.addresses = new Addresses(this.session);
+		this.declares = new Declares(this.session);
 	}
 
 	/**
@@ -99,7 +134,10 @@ export class RuntimeServices {
 	 * closed (written back first, which may wait on the platform).
 	 */
 	reset(): MaybePromise<void> {
+		for (const slot of [...this.connections]) slot.unbind();
+		this.instances.reset();
 		this.registry.reset();
+		this.forms.reset();
 		return this.session.files.reset();
 	}
 }

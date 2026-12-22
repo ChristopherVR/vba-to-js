@@ -7,6 +7,7 @@ import {
 	type BoundProcedure,
 	type BoundProgram,
 	type ConstSymbol,
+	type DeclareSymbol,
 	type EnumMemberSymbol,
 	type ParamSymbol,
 	type UdtSymbol,
@@ -15,24 +16,19 @@ import {
 import { internal } from '../ir/build';
 import type { JsId } from '../ir/nodes';
 import { ProgramAnalysis } from './analysis';
+import type { LowerOptions } from './options';
 import { NameMangler } from './names';
 import { Signatures } from './signature';
 import type { Repr } from './repr';
 import type { LineEntry } from '../abi/line-table';
 
-export type { LineEntry };
+export type { LineEntry, LowerOptions };
 
 /** Where a WithEvents variable's event slot lives: an instance field or a program variable. */
 export interface EventSlotIds {
 	readonly field: string | null;
 	readonly id: JsId | null;
 	readonly handlers: JsId;
-}
-
-/** One entry per statement: where an error raised there is reported. */
-export interface LowerOptions {
-	/** Emit `$c.ln = n` before each statement so errors report their line (default true). */
-	readonly lineInfo: boolean;
 }
 
 export class ProgramContext {
@@ -47,6 +43,7 @@ export class ProgramContext {
 	readonly classes = new Map<BoundModule, JsId>();
 	readonly documents = new Map<BoundModule, JsId>();
 	readonly udts = new Map<UdtSymbol, JsId>();
+	readonly declares = new Map<DeclareSymbol, JsId>();
 	readonly consts = new Map<ConstSymbol | EnumMemberSymbol, JsId>();
 	/** `WithEvents` variables: the instance field of their event slot and their handler map. */
 	readonly eventSlots = new Map<VariableSymbol, EventSlotIds>();
@@ -59,7 +56,7 @@ export class ProgramContext {
 		readonly bound: BoundProgram,
 		readonly options: LowerOptions,
 	) {
-		this.analysis = new ProgramAnalysis(bound);
+		this.analysis = new ProgramAnalysis(bound, options);
 		this.sigs = new Signatures(this);
 	}
 
@@ -71,6 +68,11 @@ export class ProgramContext {
 
 	isAsync(p: BoundProcedure): boolean {
 		return this.analysis.asyncProcs.has(p);
+	}
+
+	/** The document module `name` loads as a UserForm on first use. */
+	isLazyForm(name: string): boolean {
+		return this.options.lazyForms?.has(name.toLowerCase()) ?? false;
 	}
 
 	/** Object references are counted (some class has a Class_Terminate). */
@@ -98,6 +100,8 @@ export class ProcContext {
 	readonly heldWith: JsId[] = [];
 	/** Borrows (`$.pinE`, `$.pinT`) lowered so far: a statement that adds some gives them back. */
 	pins = 0;
+	/** Some local's address key was lowered: the prologue makes their owner. */
+	usesFrameKeys = false;
 
 	constructor(
 		readonly program: ProgramContext,

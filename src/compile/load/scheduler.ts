@@ -16,7 +16,13 @@ import {
 	type VbaRunResult,
 	type VbaStackFrame,
 } from 'vba-interpreter/exec';
-import { escape, VbaAbort, type MaybePromise, type Value } from 'vba-interpreter/runtime';
+import {
+	escape,
+	flushDebug,
+	VbaAbort,
+	type MaybePromise,
+	type Value,
+} from 'vba-interpreter/runtime';
 import type { RunEntry } from '../rt/entry';
 import { isP } from '../rt/promise';
 import type { RuntimeServices } from '../rt/runtime';
@@ -113,6 +119,25 @@ export class RunScheduler implements RunEntry {
 		return this.serial(() => this.callback(work, halted));
 	}
 
+	enterModal<T>(waiting: () => boolean, work: () => MaybePromise<T>, halted: T): MaybePromise<T> {
+		if (this.active === 0 || this.joinable) return this.enter(work, halted);
+		return this.duringWait(waiting, work, halted);
+	}
+
+	private async duringWait<T>(
+		waiting: () => boolean,
+		work: () => MaybePromise<T>,
+		halted: T,
+	): Promise<T> {
+		const slot = this.services.guard;
+		while (this.active > 0 && waiting()) {
+			if (slot.receptive) return slot.during(work);
+			await slot.nextWait();
+		}
+		if (this.active === 0) return this.enter(work, halted);
+		return this.serial(() => this.callback(work, halted));
+	}
+
 	private serial<T>(work: () => MaybePromise<T>): Promise<T> {
 		this.pending++;
 		const next = this.queue.then(work);
@@ -131,6 +156,7 @@ export class RunScheduler implements RunEntry {
 			const value = isP(started) ? await slot.park(started) : started;
 			// The host holds what it receives: it never terminates behind the host's back.
 			if (returns && value) escape(value);
+			await this.services.hostEvents.last();
 			await this.services.life.drain();
 			// Files still open are written back, so the host sees what the run wrote.
 			await this.consumeClosing();
@@ -215,6 +241,7 @@ export class RunScheduler implements RunEntry {
 	/** Ends a run: its guard is released and file work it left waiting stops at its next call. */
 	private finish(): void {
 		this.services.guard.end();
+		flushDebug(this.services.session);
 		this.services.session.files.endWork();
 	}
 

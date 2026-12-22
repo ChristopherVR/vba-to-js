@@ -63,7 +63,7 @@ export class LifetimeInstrumenter {
 	}
 
 	private hasMe(): boolean {
-		return this.ctx.module.kind === 'class';
+		return this.ctx.module.perInstance;
 	}
 
 	/** What leaving releases, in VBA's order. */

@@ -2,7 +2,7 @@
 // writes `a[i]` and `a[i][j]` while bounds, lower bounds, ReDim, Erase and the element type's
 // coercion stay the runtime's. Elements cross the boundary through a codec (native value <->
 // runtime Value) that `values.ts` supplies, which keeps this module free of a cycle.
-import { VT, VbaRuntimeError, type Value, type VbaArray } from 'vba-interpreter/runtime';
+import { VT, VbaArray, VbaRuntimeError, type Value } from 'vba-interpreter/runtime';
 
 /** Converts elements between the native and the runtime representation. */
 export interface ElementCodec {
@@ -67,7 +67,8 @@ function view(store: VbaArray, codec: ElementCodec, fixed: readonly number[]): u
 			const v = codec.toValue(value);
 			// An object stored in a Variant array keeps the reference (translated code does not tell
 			// Let from Set here; the runtime's Let would read the object's default member).
-			if (v.vt === 9 && store.elemVt === VT.Variant) store.data[store.offset([...fixed, i])] = v;
+			if (v.vt === 9 && store.elemVt === VT.Variant && store.constructor === VbaArray)
+				store.data[store.offset([...fixed, i])] = v;
 			else store.set([...fixed, i], v);
 			return true;
 		},

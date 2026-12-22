@@ -19,7 +19,7 @@ import { ME, ProcContext, type ProgramContext } from './context';
 import { locate, LowerError } from './errors';
 import { ControlFlowError, ControlFlowLowerer } from './flow/dispatch';
 import { InitialValues } from './init';
-import { AWAIT_SLOT } from './internal';
+import { AWAIT_SLOT, FRAME } from './internal';
 import { LifetimeInstrumenter } from './lifetime';
 import { LimitInstrumenter } from './limits';
 import { Lowering } from './lowering';
@@ -80,9 +80,25 @@ export class ProcedureCompiler {
 			params: [...(proc.module.hasMe ? [ME] : []), ...params],
 			rest: null,
 			async: ctx.isAsync,
-			body: [...frame, ...temps, ...life.prologue(), ...life.wrap(body)],
+			body: [
+				...(ctx.usesFrameKeys ? [constStmt(FRAME, rtCall('fk'))] : []),
+				...frame,
+				...temps,
+				...this.loadForm(L, proc, exitValue),
+				...life.prologue(),
+				...life.wrap(body),
+			],
 		};
 		return this.limits.instrument(fn);
+	}
+
+	/** A procedure of a form that loads on first use: running it is one (`$.uf`, `$.ufi`). */
+	private loadForm(L: Lowering, proc: BoundProcedure, exit: () => JsExpr | null): JsStmt[] {
+		const doc = this.program.documents.get(proc.module);
+		if (!doc || !this.program.isLazyForm(proc.module.name)) return [];
+		if (proc.name.toLowerCase() !== 'userform_initialize')
+			return [exprStmt(L.settle(rtCall('uf', doc)))];
+		return [ifStmt(L.settle(rtCall('ufi', doc)), [returnStmt(exit())])];
 	}
 
 	private body(ctx: ProcContext, L: Lowering, exitValue: () => JsExpr | null): JsStmt[] {

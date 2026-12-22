@@ -7,12 +7,12 @@ import {
 	compileFailure,
 	notRun,
 	type VbaProcedure,
-	type VbaProgram,
 	type VbaProgramDiagnostic,
 	type VbaRunResult,
 } from 'vba-interpreter/exec';
 import { VbaRuntimeError, type Ref, type Value } from 'vba-interpreter/runtime';
 import type { LateArg } from '../rt/adapt';
+import type { HostedProgram } from '../rt/host-options';
 import type { RegisteredProc } from '../rt/registry';
 import type { RuntimeServices } from '../rt/runtime';
 import { RunScheduler, type ErrorLocator } from './scheduler';
@@ -36,7 +36,8 @@ interface Target {
 	readonly args: readonly LateArg[];
 }
 
-export class CompiledProgram implements VbaProgram {
+export class CompiledProgram implements HostedProgram {
+	readonly supportsHostEventContinuation = true;
 	readonly diagnostics: readonly VbaProgramDiagnostic[];
 	private readonly scheduler: RunScheduler;
 

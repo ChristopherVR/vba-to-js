@@ -10,6 +10,8 @@ import {
 	letInto,
 	letPlaceOf,
 	letValue,
+	release,
+	retain,
 	vArr,
 	VbaRuntimeError,
 	type MaybePromise,
@@ -24,6 +26,7 @@ import { letPort } from './let';
 import { isP } from './promise';
 import { ClassInstance, CompiledClass, type ClassMember } from './classes';
 import type { RunEntry } from './entry';
+import type { FormInstances } from './form-instances';
 import type { Lifetimes } from './lifetime';
 import type { Storage } from './storage';
 
@@ -42,6 +45,18 @@ export interface RegisteredProc {
 	readonly self: ClassInstance | undefined;
 }
 
+/** Keeps a Sub that may handle an event of its form or document. */
+function handles(
+	cls: CompiledClass,
+	name: string,
+	kind: MemberKind,
+	proc: LateProc,
+	sig: ProcSig,
+): void {
+	if (kind !== 'call' || sig.returns) return;
+	cls.handlers.set(name.toLowerCase(), { name, params: sig.params.length, proc });
+}
+
 export class ProgramRegistry {
 	readonly procs: RegisteredProc[] = [];
 	readonly classes = new Map<string, CompiledClass>();
@@ -58,7 +73,9 @@ export class ProgramRegistry {
 		/** How a host's call into an instance gets a run. */
 		private readonly entry: RunEntry,
 		private readonly assignArray: Storage['assignArr'],
+		private readonly forms: FormInstances,
 	) {
+		forms.dropDefault = (form) => this.dropDefault(form);
 		// Own entries only, keyed case-insensitively: a module named `constructor` or `Sheet1` finds
 		// its host object (or none), never one inherited from Object.prototype.
 		this.hosts = normalizeDocumentObjects(documentObjects);
@@ -76,7 +93,9 @@ export class ProgramRegistry {
 		const decoded = decodeSig(sig);
 		const late = this.adapter.lateBound(fn, decoded, self !== undefined);
 		this.procs.push({ module, name, kind, sig: decoded, late, self });
-		if (self) self.cls.add(name, kind, late, [], true);
+		if (!self) return;
+		self.cls.add(name, kind, late, [], true);
+		handles(self.cls, name, kind, late, decoded);
 	};
 
 	/** A class module (or the class behind a document module). */
@@ -86,6 +105,7 @@ export class ProgramRegistry {
 		defaultMember: string | null,
 		newEnum: string | null,
 		implementsList: readonly string[],
+		form = false,
 	): CompiledClass => {
 		const cls = new CompiledClass({
 			name,
@@ -95,6 +115,7 @@ export class ProgramRegistry {
 			implementsList,
 			life: this.life,
 			entry: this.entry,
+			...(form ? { form: this.forms } : {}),
 		});
 		this.classes.set(name.toLowerCase(), cls);
 		return cls;
@@ -112,8 +133,12 @@ export class ProgramRegistry {
 	): void => {
 		const decoded = decodeSig(sig);
 		const late = this.adapter.lateBound(fn, decoded, true);
-		if (kind === 'call' && name.toLowerCase() === 'class_initialize') cls.initialize = late;
-		if (kind === 'call' && name.toLowerCase() === 'class_terminate') cls.terminator = late;
+		const { form } = cls.options;
+		const key = name.toLowerCase();
+		if (form) handles(cls, name, kind, late, decoded);
+		else if (kind === 'call' && key === 'class_initialize') cls.initialize = late;
+		if (kind === 'call' && key === (form ? 'userform_terminate' : 'class_terminate'))
+			cls.terminator = late;
 		const required = decoded.params.filter((p) => !p.optional && !p.paramArray).length;
 		const names = decoded.params.at(-1)?.paramArray ? params.slice(0, -1) : params;
 		cls.add(name, kind, late, names, isPublic, required);
@@ -237,15 +262,32 @@ export class ProgramRegistry {
 	readonly pre = (cls: CompiledClass): MaybePromise<VObj> => {
 		const known = this.predeclared.get(cls);
 		if (known) return known;
-		const r = cls.create();
-		const keep = (o: VObj): VObj => {
-			// The default instance lives as long as the program: never terminated.
-			escape(o);
+		// Known before its initializer runs, which may name it.
+		const made = (o: VObj): void => {
+			// Unload lets a form's default instance go; a class's lives as long as the program.
+			if (cls.options.form) retain(o);
+			else escape(o);
 			this.predeclared.set(cls, o);
-			return o;
 		};
-		return isP(r) ? r.then(keep) : keep(r);
+		const failed = (e: unknown): never => {
+			this.predeclared.delete(cls);
+			throw e;
+		};
+		try {
+			const r = cls.create(made);
+			return isP(r) ? r.catch(failed) : r;
+		} catch (e) {
+			return failed(e);
+		}
 	};
+
+	/** Lets a form's default instance go; the next use of the form's name makes a new one. */
+	private dropDefault(form: ClassInstance): void {
+		const known = this.predeclared.get(form.cls);
+		if (known?.v !== form) return;
+		this.predeclared.delete(form.cls);
+		release(known);
+	}
 
 	/** The single instance of a document module, extending its host object. */
 	readonly defDoc = (name: string, cls: CompiledClass): ClassInstance => {

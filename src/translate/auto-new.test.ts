@@ -27,7 +27,7 @@ async function check(source: string, lines: string[]) {
 		{
 			name: 'Holder',
 			kind: 'class' as const,
-			source: 'Public Cell As Score\nPublic Row(2 To 3) As New Score\n',
+			source: 'Public Cell As Score\nPrivate Row(2 To 3) As New Score\n',
 		},
 	];
 	const run = await translateAndRun(modules, 'M', 'Main');
@@ -121,7 +121,7 @@ End Sub
 			['declared', 'init', 'init', 'AB', 'cleared', 'init', '[]B'],
 		);
 		expect(code).toContain('Dim cells(2 To 3, 5 To 6) As New Score');
-		expect(code).toContain('Public Row(2 To 3) As New Score');
+		expect(code).toContain('Private Row(2 To 3) As New Score');
 	});
 
 	it('uses the same lazy cell in With, module scope and ByRef writes', async () => {

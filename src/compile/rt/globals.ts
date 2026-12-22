@@ -12,11 +12,13 @@ import {
 	type VbaObject,
 } from 'vba-interpreter/runtime';
 import { letPort } from './let';
-import { positional, setMember } from './objects';
+import { letMemberOf, setMember } from './objects';
 import { isP } from './promise';
 
 /** Error 438 from the global object means the name is not one of its members. */
 const isMissingMember = (e: unknown): boolean => e instanceof VbaRuntimeError && e.number === 438;
+
+const REFUSED = "ActiveX component can't create object";
 
 export class GlobalScope {
 	private readonly byName = new Map<string, Value>();
@@ -43,6 +45,21 @@ export class GlobalScope {
 	/** An unqualified procedure call on the global object (`Calculate`). */
 	readonly gcall = (name: string, args: readonly Value[], named?: NamedArgs): MaybePromise<Value> =>
 		this.target(name).call(name, args, named);
+
+	/** `New C` of a class no library has: the host's global object may create it, else error 429. */
+	create(name: string): MaybePromise<Value> {
+		const refused = (e: unknown): never => {
+			if (isMissingMember(e)) throw new VbaRuntimeError(429, `${REFUSED} (${name})`);
+			throw e;
+		};
+		if (!this.globalObject) return refused(new VbaRuntimeError(438));
+		try {
+			const r = this.globalObject.call(name, []);
+			return isP(r) ? r.catch(refused) : r;
+		} catch (e) {
+			return refused(e);
+		}
+	}
 
 	readonly glet = (name: string, args: readonly Value[], value: Value): MaybePromise<void> =>
 		letMember(this.target(name), name, args, value, letPort);
@@ -86,16 +103,13 @@ export class GlobalScope {
 		named?: NamedArgs,
 	): MaybePromise<void> => {
 		const set = access !== 'let' && value.vt === 9;
-		if (named) {
-			// The host protocol cannot store by name, so only an object the local holds can.
-			if (fallback) return fallback(value, args, named);
-			positional(args, named);
-		}
 		const store = (object: VbaObject) =>
-			set ? setMember(object, name, args, value) : letMember(object, name, args, value, letPort);
+			set
+				? setMember(object, name, args, value, named)
+				: letMemberOf(object, name, args, value, named);
 		const local = fallback
 			? (): MaybePromise<void> => {
-					if (set || args.length > 0) return fallback(value, args);
+					if (set || named || args.length > 0) return fallback(value, args, named);
 					const v = letValue(value);
 					return isP(v) ? v.then((val) => fallback(val, args)) : fallback(v, args);
 				}

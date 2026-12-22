@@ -60,6 +60,7 @@ export {
 	type ElementType,
 } from './arrays';
 export { isVbArray } from './array-store';
+export { paramArray } from './param-array';
 export { machineState } from './machine-state';
 export { LSetRecord } from './record';
 export { Text, VariantMath } from './library-adapter';

@@ -8,9 +8,11 @@ import {
 	VARIANT,
 	type Binding,
 	type CallSite,
+	type LibraryFunction,
 	type StaticType,
 } from 'vba-interpreter/semantic';
-import { array, arrow, exprStmt, lit, method, prop, rt, rtCall } from '../../ir/build';
+import { libraryKey } from '../../abi/library-key';
+import { array, arrow, call, exprStmt, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import type { LateArguments } from '../expr/args';
@@ -78,6 +80,7 @@ export class AssignmentLowerer {
 	 */
 	store(target: Expression, rhs: Lowered, setValue: JsExpr | null, set: boolean): JsStmt[] {
 		const b = this.L.ctx.bound.binding(target) ?? null;
+		if (b?.kind === 'libraryFunction') return [this.librarySetter(b.entry, rhs, set)];
 		const place = b ? this.L.exprs.names.place(b) : null;
 		if (place && (target.kind === 'Name' || target.kind === 'MemberAccess')) {
 			if (set) return [place.write(setValue as JsExpr), ...this.connect(b, place.read())];
@@ -109,7 +112,7 @@ export class AssignmentLowerer {
 			setValue ?? (b?.kind === 'errMember' ? this.letValue(rhs) : this.L.coerce.toValue(rhs));
 		switch (target.kind) {
 			case 'CallOrIndex':
-				return this.indexed(target, value, set);
+				return this.indexed(target, value, set, false, rhs.type);
 			case 'MemberAccess':
 				return this.member(target, b, value, set);
 			case 'DictionaryAccess': {
@@ -155,6 +158,25 @@ export class AssignmentLowerer {
 		return this.L.coerce.toValue(isVariant(type) ? this.L.letOnce(l) : this.L.scalar(l));
 	}
 
+	/**
+	 * What a Let of an array element evaluates before the subscripts: the right side converted to
+	 * the element's type (an object element takes the value as it is).
+	 */
+	private converted(value: JsExpr, element: StaticType, from: StaticType): JsExpr {
+		if (element.kind === 'object') return value;
+		const v = this.stored(value, element);
+		if (element.kind !== 'scalar' || element.fixedLength) return v;
+		return from.kind === 'scalar' && from.vt === element.vt
+			? v
+			: rtCall('letAs', lit(element.vt), v);
+	}
+
+	/** `Date = d`, `Time = t`, `Calendar = c`: the assignable names of VBA's library. */
+	private librarySetter(entry: LibraryFunction, rhs: Lowered, set: boolean): JsStmt {
+		if (set || !entry.setter) return exprStmt(rtCall('raise', lit(5)));
+		return exprStmt(call(prop(rt('B'), libraryKey(entry.setter)), this.letValue(rhs)));
+	}
+
 	/** `$.ldef(object, value)`: a Let to a place declared as an object. */
 	private letDefault(object: JsExpr, value: Lowered | JsExpr): JsStmt {
 		const v = 'expr' in value ? this.L.coerce.toValue(value) : value;
@@ -166,13 +188,15 @@ export class AssignmentLowerer {
 		value: JsExpr,
 		set: boolean,
 		basic = false,
+		from: StaticType = VARIANT,
 	): JsStmt[] {
 		const inv = this.L.calls.invocation(target);
 		switch (inv.kind) {
 			case 'index': {
 				// A declared array evaluates the right side before the indexes (a Variant holding an
 				// array, the `dynamic` case, evaluates the indexes first).
-				const t = this.props.hoist(value);
+				const element = this.L.typeOf(target);
+				const t = this.props.hoist(set ? value : this.converted(value, element, from));
 				if (set) {
 					const store = method(
 						this.L.calls.arrayOf(target.target),
@@ -184,13 +208,13 @@ export class AssignmentLowerer {
 				}
 				// An element of an object array (As New ones created first) assigns its object's
 				// default member; any other element stores the right side's Let value.
-				if (this.L.typeOf(target).kind === 'object')
+				if (element.kind === 'object')
 					return [...t.pre, this.letDefault(this.L.value(target), t.ref)];
 				const store = method(
 					this.L.calls.arrayOf(target.target),
 					'set',
 					this.L.calls.args.indices(target.args),
-					this.stored(t.ref, this.L.typeOf(target)),
+					t.ref,
 				);
 				return [...t.pre, exprStmt(store)];
 			}
@@ -320,7 +344,7 @@ export class AssignmentLowerer {
 		access: 'let' | 'set' | 'basic',
 		basicIndex = false,
 	): JsStmt {
-		const me = b.document && this.L.ctx.module.kind === 'document' ? ME : lit(null);
+		const me = b.document && this.L.ctx.module.hasMe ? ME : lit(null);
 		let fallback: JsExpr = lit(null);
 		if (b.fallback) {
 			const place = this.L.places.variable(b.fallback);

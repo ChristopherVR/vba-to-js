@@ -11,9 +11,17 @@ export interface RunEntry {
 	 * answers when the callback ends with `End`.
 	 */
 	enter<T>(work: () => MaybePromise<T>, halted: T): MaybePromise<T>;
+	/**
+	 * As `enter`, for an event of a form the run may be waiting on (a modal Show, while `waiting`):
+	 * it runs inside that wait, and behind the run when it waits on something else.
+	 */
+	enterModal<T>(waiting: () => boolean, work: () => MaybePromise<T>, halted: T): MaybePromise<T>;
 }
 
-const DIRECT: RunEntry = { enter: (work) => work() };
+const DIRECT: RunEntry = {
+	enter: (work) => work(),
+	enterModal: (_waiting, work) => work(),
+};
 
 /** The stable entry classes and event slots hold; the loader points it at the scheduler. */
 export class CallEntry implements RunEntry {
@@ -25,5 +33,9 @@ export class CallEntry implements RunEntry {
 
 	enter<T>(work: () => MaybePromise<T>, halted: T): MaybePromise<T> {
 		return this.target.enter(work, halted);
+	}
+
+	enterModal<T>(waiting: () => boolean, work: () => MaybePromise<T>, halted: T): MaybePromise<T> {
+		return this.target.enterModal(waiting, work, halted);
 	}
 }

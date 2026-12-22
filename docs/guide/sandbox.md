@@ -66,8 +66,9 @@ keep the points above in mind.
 Only what you hand it: the host objects in `globals`, `globalObject` and `documentObjects`, and
 the session. Files, `Environ` and the clock come from the session's
 [platform](./files), which grants one folder or one in-memory file system and the variables you
-list; without one, file work raises error 445. `Declare`, `Shell`, `SendKeys` and unknown
-`CreateObject` classes are refused with the error VBA would give, and nothing in the runtime
+list; without one, file work raises error 445. `Declare`d procedures, `Shell`, `SendKeys` and unknown
+`CreateObject` classes are refused with the error VBA would give, unless the platform has a
+function for them, and nothing in the runtime
 opens a network connection.
 
 ## Run untrusted code in a Worker
@@ -75,9 +76,11 @@ opens a network connection.
 Compiled code runs in your realm, on your thread. The audit keeps it away from your globals,
 but two things still argue for a Worker when the macros come from documents you did not write:
 
-- **A synchronous loop holds the thread.** A procedure that never waits on a host never yields,
-  so a timer or a Stop button on the same thread cannot run until the limit ends it. In a Worker,
-  the page can set a shared `isCancelled` flag or simply terminate the Worker.
+- **A computing macro shares your thread.** Given a `signal`, procedures that loop or recurse
+  yield to the event loop now and then, so a Stop button on the same thread can abort them. This
+  makes them slower; `yields: false` keeps them synchronous, and `yields: true` does the same
+  without a `signal`. Without yielding, a loop holds the thread until a limit ends it. In a
+  Worker, the page can also simply terminate the Worker.
 - **Defence in depth.** If a bug ever let generated code reach more than the facade, a Worker
   with no network access limits what it could touch.
 

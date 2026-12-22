@@ -15,7 +15,8 @@ import {
 	type Variant,
 } from './values';
 
-class LateReference {
+/** The caller's storage as an argument, with the value it had. */
+export class LateReference {
 	constructor(
 		readonly place: Ref<Variant>,
 		readonly snapshot: Variant,
@@ -79,7 +80,9 @@ export function memberArguments(
 	const types = metadata('types')?.split(',');
 	const refs = new Set(metadata('ref')?.split(','));
 	if (!params && !types && !refs.size) return args.map(hostArgument);
+	const rest = refs.has('*') ? (params?.length ?? 0) : Infinity;
 	return args.map((arg, i) => {
+		if (arg instanceof LateReference && i >= rest) return arg;
 		if (arg === Missing) return undefined;
 		const writable = refs.has(String(i));
 		if (arg instanceof LateReference && writable) return arg.place;

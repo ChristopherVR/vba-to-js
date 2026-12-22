@@ -2,7 +2,13 @@
 // is lowered (procedures call each other in any order); `emit` lowers the module into the
 // program's sections: types, constants, variables, classes, functions, registrations and the
 // state initialiser that `End` re-runs.
-import type { BoundModule, BoundProcedure, VariableSymbol } from 'vba-interpreter/semantic';
+import {
+	VARIANT,
+	type BoundModule,
+	type BoundProcedure,
+	type StaticType,
+	type VariableSymbol,
+} from 'vba-interpreter/semantic';
 import {
 	array,
 	arrow,
@@ -11,11 +17,13 @@ import {
 	exprStmt,
 	letStmt,
 	lit,
+	method,
 	prop,
 	rt,
 	rtCall,
 } from '../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
+import { holdsObjects } from './analysis';
 import { ME, ProcContext, type ProgramContext } from './context';
 import { LowerError } from './errors';
 import { InitialValues } from './init';
@@ -68,6 +76,7 @@ export class ModuleCompiler {
 			else p.moduleVars.set(v, p.names.mint(v.scope === 'static' ? 'static' : 'module', v.name, q));
 			if (v.withEvents) this.declareEvents(m, v);
 		}
+		for (const d of m.declares) p.declares.set(d, p.names.mint('module', `${d.name}_dll`, q));
 		for (const u of m.udts) p.udts.set(u, p.names.mint('udt', u.name, q));
 		for (const c of m.consts) p.consts.set(c, p.names.mint('const', c.name, q));
 		for (const e of m.enums) {
@@ -86,7 +95,31 @@ export class ModuleCompiler {
 		p.eventSlots.set(v, { ...slot, handlers });
 	}
 
+	/** `$.defDll(...)` of each Declare statement of the module. */
+	private defineDeclares(m: BoundModule, out: ProgramSections): void {
+		const vtOf = (t: StaticType) => lit(t.kind === 'scalar' ? t.vt : null);
+		for (const d of m.declares) {
+			const { lib, alias, procedureKind } = d.declaration;
+			const params = d.params.flatMap((p) => [
+				lit(p.name),
+				vtOf(p.type),
+				lit(p.byVal),
+				lit(p.optional),
+				lit(p.paramArray),
+			]);
+			const returns = procedureKind === 'Sub' ? lit(undefined) : vtOf(d.returns ?? VARIANT);
+			const entry = lit(alias ?? d.name);
+			out.consts.push(
+				constStmt(
+					this.program.declares.get(d) as JsId,
+					rtCall('defDll', lit(d.name), lit(lib), entry, returns, array(params)),
+				),
+			);
+		}
+	}
+
 	emit(m: BoundModule, out: ProgramSections): void {
+		this.defineDeclares(m, out);
 		const ctx = new ProcContext(this.program, m, null);
 		const L = new Lowering(ctx);
 		const init = new InitialValues(L);
@@ -128,6 +161,7 @@ export class ModuleCompiler {
 			}
 		}
 		this.emitEvents(m, shared, out);
+		if (this.program.isLazyForm(m.name)) out.registrations.push(this.lazyForm(m, shared, init));
 		for (const proc of m.procedures) {
 			const id = this.program.procs.get(proc) as JsId;
 			out.functions.push({ k: 'function', fn: this.procedures.compile(proc, id) });
@@ -141,6 +175,7 @@ export class ModuleCompiler {
 	 * when it is first used).
 	 */
 	emitBroken(m: BoundModule, out: ProgramSections): void {
+		this.defineDeclares(m, out);
 		const ctx = new ProcContext(this.program, m, null);
 		const init = new InitialValues(new Lowering(ctx));
 		const shared = [...m.variables, ...m.procedures.flatMap((x) => x.statics)];
@@ -214,8 +249,26 @@ export class ModuleCompiler {
 				lit(m.defaultMember?.name ?? null),
 				lit(m.newEnum?.name ?? null),
 				array(m.implements.map((i) => lit(i.name))),
+				...(m.kind === 'form' ? [lit(true)] : []),
 			),
 		);
+	}
+
+	/**
+	 * `$.lazyForm(doc, clear)`: a document that loads as a UserForm on first use. `clear` is what
+	 * Unload does to the module: objects released, events disconnected, initial values again.
+	 */
+	private lazyForm(m: BoundModule, vars: readonly VariableSymbol[], init: InitialValues): JsStmt {
+		const body: JsStmt[] = [];
+		for (const v of vars) {
+			const id = this.program.moduleVars.get(v) as JsId;
+			const slot = this.program.eventSlots.get(v)?.id;
+			if (slot) body.push(exprStmt(method(slot, 'unbind')));
+			if (this.program.lifetimes && holdsObjects(v.type)) body.push(exprStmt(rtCall('rl', id)));
+			body.push(exprStmt(assign(id, init.of(v.type, v.bounds))));
+		}
+		const doc = this.program.documents.get(m) as JsId;
+		return exprStmt(rtCall('lazyForm', doc, arrow([], body)));
 	}
 
 	/** Handler maps and slots of the module's WithEvents variables. */

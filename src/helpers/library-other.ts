@@ -2,12 +2,21 @@
 // names, each the runtime's implementation through `lib` (`library-adapter.ts`). `Date`, a
 // JavaScript global, is `CurrentDate`; `Error` is `ErrorText`. The file functions work over the
 // platform given to `configureHelpers` (error 445 without one).
-import { MISSING_CODE } from 'vba-interpreter/runtime';
-import { isVbArray } from './array-store';
+import {
+	MISSING_CODE,
+	VbaRuntimeError,
+	not,
+	setCalendar,
+	setDate,
+	setTime,
+	vLLng,
+} from 'vba-interpreter/runtime';
+import { arrayStore, isVbArray } from './array-store';
 import { lib, VariantMath } from './library-adapter';
 import { CDbl, InStr, Replace, StrComp } from './library-text';
+import { session } from './session';
 import type { Double, Integer, Long, Single } from './types';
-import { VbErrorValue, type VbDate, type Variant } from './values';
+import { VbErrorValue, fromValue, fromVariant, toValue, type VbDate, type Variant } from './values';
 
 type V = Variant;
 /** A library function of one Variant argument. */
@@ -38,6 +47,19 @@ export const Tan = lib<(x: V) => Double>('Tan');
 
 export const CurrentDate = lib<() => VbDate>('Date');
 export const Date$ = lib<() => string>('Date$');
+/** `Date = d`: sets the date of the session's clock (never the machine's). */
+export const SetDate = (d: V): void => {
+	setDate(session(), toValue(d));
+};
+/** `Time = t`: sets the time of the session's clock. */
+export const SetTime = (t: V): void => {
+	setTime(session(), toValue(t));
+};
+export const Calendar = lib<() => Integer>('Calendar');
+/** `Calendar = c`: `vbCalGreg` or `vbCalHijri`. */
+export const SetCalendar = (c: V): void => {
+	setCalendar(session(), toValue(c));
+};
 export const Now = lib<() => VbDate>('Now');
 export const Time = lib<() => VbDate>('Time');
 export const Time$ = lib<() => string>('Time$');
@@ -105,6 +127,21 @@ export const InputBox = lib<(prompt: V, title?: V, defaultText?: V, ...rest: V[]
 export const DoEvents = lib<() => Integer>('DoEvents');
 export const CallByName = lib<(object: V, name: V, callType: V, ...args: V[]) => V>('CallByName');
 export const Command = lib<() => V>('Command');
+export const Command$ = lib<() => string>('Command$');
+export const Beep = lib<() => void>('Beep');
+export const IMEStatus = lib<() => Integer>('IMEStatus');
+/** `ObjPtr(o)`: an opaque number for the object, 0 for Nothing. */
+export const ObjPtr = (o: V): V => {
+	if (o === null) return fromValue(session().addresses.object(null));
+	if (typeof o !== 'object') throw new VbaRuntimeError(424);
+	return fromValue(vLLng(BigInt(session().addresses.of(o))));
+};
+/** `Not a` of an array variable: -1 for a dynamic array without storage. */
+export const vbNotArray = (a: V): V => {
+	const store = arrayStore(a);
+	if (!store) throw new VbaRuntimeError(13);
+	return fromVariant(not(session().addresses.array(store), true, session()));
+};
 export const Shell = lib<(path: V, style?: V) => V>('Shell');
 export const SendKeys = lib<(keys: V, wait?: V) => void>('SendKeys');
 export const AppActivate = lib<(title: V, wait?: V) => void>('AppActivate');

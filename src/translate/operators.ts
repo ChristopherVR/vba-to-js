@@ -68,6 +68,8 @@ export class OperatorTranslator {
 					? this.checked(e, { kind: 'unary', op: '-', operand: v.expr })
 					: call(this.x.helper('vbNeg'), [v.expr]);
 			case 'Not':
+				if (this.x.typeOf(e.operand).kind === 'array')
+					return call(this.x.helper('vbNotArray'), [v.expr]);
 				if (v.cat === 'boolean') return { kind: 'unary', op: '!', operand: v.expr };
 				if (isByte(v.type)) {
 					// The complement of a Byte is a Byte; JavaScript's has 32 bits.

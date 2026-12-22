@@ -73,6 +73,8 @@ export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 	}
 	if (e.kind === 'Unary') {
 		if (e.operator === '+') return variantExpr(x, e.operand);
+		if (e.operator === 'Not' && x.typeOf(e.operand).kind === 'array')
+			return call(x.helper('vbNotArray'), [x.expr(e.operand)]);
 		return call(x.helper(e.operator === '-' ? 'vbNeg' : 'vbNot'), [
 			variantExpr(x, e.operand),
 			mode(x, e.operand),

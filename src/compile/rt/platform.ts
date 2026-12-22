@@ -1,14 +1,16 @@
 // A platform as this runtime sees it. A platform built against another copy of the VBA runtime
 // throws that copy's `VbaRuntimeError`, which this runtime does not recognise and would report as
 // error 51 (Internal error): a standalone module carries its own runtime, so a file system from
-// `vba-to-js/node` is such a platform there. The session reaches the platform's file system and
-// `GetObject` through this adapter, so a refusal (53 File not found, 76 Path not found, ...) keeps
+// `vba-to-js/node` is such a platform there. The session reaches the platform's file system,
+// settings, DLL functions and the rest through this adapter, so a refusal (53 File not found, 76 Path not found, ...) keeps
 // its VBA number whichever copy raised it. Everything else passes through unchanged.
 import {
 	VbaRuntimeError,
 	type MaybePromise,
+	type VbaDeclare,
 	type VbaFileSystem,
 	type VbaPlatform,
+	type VbaSettings,
 } from 'vba-interpreter/runtime';
 import { isP } from './promise';
 
@@ -52,7 +54,7 @@ function adopted<A extends unknown[], R>(
 }
 
 function adoptFiles(fs: VbaFileSystem): VbaFileSystem {
-	const setAttributes = fs.setAttributes;
+	const { driveInfo, setAttributes, specialFolders } = fs;
 	return {
 		get writable() {
 			return fs.writable;
@@ -67,18 +69,45 @@ function adoptFiles(fs: VbaFileSystem): VbaFileSystem {
 		makeDirectory: adopted((p) => fs.makeDirectory(p)),
 		removeDirectory: adopted((p) => fs.removeDirectory(p)),
 		rename: adopted((from, to) => fs.rename(from, to)),
+		...(driveInfo ? { driveInfo: adopted(() => driveInfo.call(fs)) } : {}),
+		...(specialFolders ? { specialFolders } : {}),
 		...(setAttributes ? { setAttributes: adopted((p, a) => setAttributes.call(fs, p, a)) } : {}),
 	};
 }
 
-/** The platform with its file system and `GetObject` adopted (undefined: the sandbox). */
+function adoptSettings(s: VbaSettings): VbaSettings {
+	return {
+		get: adopted((app, section, key) => s.get(app, section, key)),
+		set: adopted((app, section, key, value) => s.set(app, section, key, value)),
+		remove: adopted((app, section, key) => s.remove(app, section, key)),
+		list: adopted((app, section) => s.list(app, section)),
+	};
+}
+
+function adoptDeclares(table: Readonly<Record<string, VbaDeclare>>): Record<string, VbaDeclare> {
+	const out = Object.create(null) as Record<string, VbaDeclare>;
+	for (const [name, f] of Object.entries(table)) out[name] = adopted(f);
+	return out;
+}
+
+/** The platform with everything in it that can fail adopted (undefined: the sandbox). */
 export function adoptPlatform(platform: VbaPlatform | undefined): VbaPlatform | undefined {
 	if (!platform) return undefined;
-	const { files, getObject } = platform;
+	const { appActivate, files, getObject, sendKeys, shell } = platform;
 	return {
 		name: platform.name,
 		...(files ? { files: adoptFiles(files) } : {}),
 		...(platform.environ ? { environ: platform.environ } : {}),
+		...(platform.environList ? { environList: platform.environList } : {}),
+		...(platform.settings ? { settings: adoptSettings(platform.settings) } : {}),
+		...(platform.declares ? { declares: adoptDeclares(platform.declares) } : {}),
+		...(shell ? { shell: adopted((c: string, w: number) => shell.call(platform, c, w)) } : {}),
+		...(sendKeys
+			? { sendKeys: adopted((k: string, w: boolean) => sendKeys.call(platform, k, w)) }
+			: {}),
+		...(appActivate
+			? { appActivate: adopted((t: string, w: boolean) => appActivate.call(platform, t, w)) }
+			: {}),
 		...(platform.clock ? { clock: platform.clock } : {}),
 		...(platform.objects ? { objects: platform.objects } : {}),
 		...(getObject

@@ -41,7 +41,7 @@ export class InitialValues {
 					return rtCall('nuls', this.L.raw(t.fixedLength, 3));
 				}
 				if (t.vt === 2 || t.vt === 3 || t.vt === 5) return rtCall(BOX[t.vt] as string, lit(0));
-				if (t.vt === 8) return rt('ES');
+				if (t.vt === 8) return rt('NS');
 				if (t.vt === 11) return rt('FALSE');
 				return rtCall('letAs', lit(t.vt), rt('E'));
 		}
@@ -61,13 +61,13 @@ export class InitialValues {
 					)
 				: lit(null);
 		const fixed = lit(bounds !== null && bounds.length > 0);
-		if (element.kind === 'udt') {
-			const init = arrow([], rtCall('newUdt', this.udt(element.udt)));
-			return rtCall('arr', lit(elemVt), flat, fixed, init);
-		}
-		if (element.kind === 'scalar' && element.fixedLength)
-			return rtCall('arr', lit(elemVt), flat, fixed, this.L.raw(element.fixedLength, 3));
-		return rtCall('arr', lit(elemVt), flat, fixed);
+		return rtCall('arr', lit(elemVt), flat, fixed, ...this.element(element));
+	}
+
+	/** How an array makes its elements, when its element VT does not say: a record or a width. */
+	element(t: StaticType): JsExpr[] {
+		if (t.kind === 'udt') return [arrow([], rtCall('newUdt', this.udt(t.udt)))];
+		return t.kind === 'scalar' && t.fixedLength ? [this.L.raw(t.fixedLength, 3)] : [];
 	}
 
 	private udt(symbol: UdtSymbol): JsExpr {

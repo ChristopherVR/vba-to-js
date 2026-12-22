@@ -84,14 +84,21 @@ export function errHostObject(err: ErrObject, loc: VbaEnv): VbaObject {
 
 /** `On Error` handling for one procedure activation. */
 export class ErrorFlow {
+	/** Errors that left an event handler: unhandled, whatever On Error says. */
+	readonly untrappable = new WeakSet<object>();
+
 	constructor(private readonly err: ErrObject) {}
+
+	private traps(e: unknown): boolean {
+		return isTrappable(e) && !(typeof e === 'object' && e !== null && this.untrappable.has(e));
+	}
 
 	/** A fresh `On Error` state (mode GoTo 0). */
 	readonly oeState = (): OnErrorState => onErrorState();
 
 	/** What a trapped exception means here: `'next'`, `'handler'` or `'propagate'`. */
 	readonly onError = (state: OnErrorState, e: unknown): 'next' | 'handler' | 'propagate' =>
-		isTrappable(e) ? onError(state, this.err, e) : 'propagate';
+		this.traps(e) ? onError(state, this.err, e) : 'propagate';
 
 	/** `On Error GoTo label | Resume Next | GoTo 0`: sets the mode and clears Err. */
 	readonly onErrorSet = (

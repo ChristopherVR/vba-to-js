@@ -7,8 +7,15 @@
 // and cancel and records that the run is waiting, so a call into the program made meanwhile
 // queues behind the run instead of interleaving with it (the contract's re-entry rule).
 import { LimitGuard, type CancelSources, type VbaExecLimits } from 'vba-interpreter/exec';
-import { TerminationQueue, type WorkMeter } from 'vba-interpreter/runtime';
+import { TerminationQueue, type MaybePromise, type WorkMeter } from 'vba-interpreter/runtime';
 import { Pins, type Terminable } from './lifetime';
+
+/** A wait of the run: open while it waits on its host, with the handlers that run inside it. */
+interface Wait {
+	readonly open: boolean;
+	readonly work: Promise<void>[];
+	failure?: { readonly error: unknown };
+}
 
 export class RunSlot implements WorkMeter {
 	/** The guard of the run in progress (or of the last one, closed). */
@@ -31,14 +38,27 @@ export class RunSlot implements WorkMeter {
 		this.g = new LimitGuard(limits, cancel, now);
 	}
 
-	/** Starts a run: a fresh guard, armed now. */
-	begin(): LimitGuard {
+	/** The run waited on its host since document events were last taken. */
+	waited = false;
+	/** Host event continuations of this run, across nested interactions. */
+	continuations = 0;
+	/** Called when a run starts (per-run counts kept elsewhere). */
+	onBegin: () => void = () => undefined;
+	private wait: Wait | null = null;
+	private waiters: (() => void)[] = [];
+
+	/** Starts a run (or, not `cancellable`, the program's loading): a fresh guard, armed now. */
+	begin(cancellable = true): LimitGuard {
 		this.g.close();
 		this.g = new LimitGuard(this.limits, this.cancel, this.now);
 		this.ln = -1;
 		this.q = new TerminationQueue<Terminable>();
 		this.computing = true;
-		this.g.checkCancel();
+		this.waited = false;
+		this.continuations = 0;
+		this.wait = null;
+		this.onBegin();
+		if (cancellable) this.g.checkCancel();
 		return this.g;
 	}
 
@@ -47,6 +67,7 @@ export class RunSlot implements WorkMeter {
 		this.computing = false;
 		this.pins.unpin(0);
 		this.g.close();
+		this.notify();
 	}
 
 	/** The runtime's work meter: big string and array operations charge the current run. */
@@ -67,15 +88,66 @@ export class RunSlot implements WorkMeter {
 	 * deadline and cancel.
 	 */
 	readonly park = async <T>(p?: Promise<T>): Promise<T | undefined> => {
+		// A run already waiting: `p` is the program's own work around that wait (a late-bound call, an
+		// event being raised), which goes on when the wait inside it ends.
+		if (p !== undefined && !this.computing) return this.g.wait(p);
+		const outer = this.wait;
+		const mine: Wait = { open: p !== undefined, work: [] };
+		this.wait = mine;
 		this.computing = false;
+		if (mine.open) this.notify();
 		try {
-			if (p !== undefined) {
-				return await this.g.wait(p);
+			if (p === undefined) {
+				await this.g.pause();
+				return undefined;
 			}
-			await this.g.pause();
-			return undefined;
+			this.waited = true;
+			return await this.g.wait(p);
 		} finally {
+			while (mine.work.length > 0) await mine.work.shift();
+			this.wait = outer;
 			this.computing = true;
+			// The host may have swallowed what ended a handler: it ends the run all the same.
+			if (mine.failure) throw mine.failure.error;
 		}
 	};
+
+	/** True when `during` may be called: the run waits on its host. */
+	get receptive(): boolean {
+		return !this.computing && this.wait?.open === true;
+	}
+
+	/**
+	 * Runs an event handler inside the wait of the run (a form shown modally). The run goes on
+	 * after the last of them, so they nest and never interleave with it.
+	 */
+	during<T>(work: () => MaybePromise<T>): Promise<T> {
+		const wait = this.wait as Wait;
+		this.computing = true;
+		const job = (async () => work())();
+		const settled = job
+			.then(
+				() => undefined,
+				(error: unknown) => {
+					wait.failure ??= { error };
+				},
+			)
+			.then(() => {
+				this.computing = false;
+				this.notify();
+			});
+		wait.work.push(settled);
+		return settled.then(() => job);
+	}
+
+	/** Settles when the run next waits on its host, or ends. */
+	nextWait(): Promise<void> {
+		return new Promise((resolve) => this.waiters.push(resolve));
+	}
+
+	private notify(): void {
+		const { waiters } = this;
+		this.waiters = [];
+		for (const w of waiters) w();
+	}
 }

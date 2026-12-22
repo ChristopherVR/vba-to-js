@@ -5,6 +5,7 @@
 import {
 	elemRef,
 	escape,
+	hostLet,
 	isCountingStore,
 	letInto,
 	letMember,
@@ -43,9 +44,10 @@ export function setMember(
 	name: string,
 	args: readonly Value[],
 	value: VObj,
+	named?: NamedArgs,
 ): MaybePromise<void> {
 	if (!isLateTarget(target) && !isCountingStore(target)) escape(value);
-	return target.set(name, args, value);
+	return named ? target.set(name, args, value, named) : target.set(name, args, value);
 }
 
 /** True for a Promise (or any thenable), without naming a global. */
@@ -69,14 +71,9 @@ export const namedRef = (place: Ref): Ref => new NamedRef(place);
 export const hostValue = (a: LateArg): Value =>
 	a instanceof NamedRef ? a.snapshot : isRef(a) ? a.get() : a;
 
-/**
- * The arguments of a Let or Set on a host object, which the host protocol takes by position only:
- * error 446 (no named arguments) rather than losing the names.
- */
-export function positional(args: readonly LateArg[], named?: LateNamed | NamedArgs): Value[] {
-	if (named?.size) throw new VbaRuntimeError(446);
-	return args.map(hostValue);
-}
+/** Named arguments as a host object receives them: values. */
+const hostNamed = (named: LateNamed | undefined): NamedArgs | undefined =>
+	named && new Map(Array.from(named, ([key, a]) => [key, hostValue(a)]));
 
 /** Named arguments from parallel lists (names are lower-cased, as the protocol expects). */
 export function named(names: readonly string[], values: readonly LateArg[]): LateNamed {
@@ -156,6 +153,39 @@ function enumerator(source: VbaObject): Value {
 	return { vt: 9, v: e };
 }
 
+/**
+ * `object.name(args) = value`: a compiled class takes the value as it is, a host object its Let
+ * value.
+ */
+export function letMemberOf(
+	object: VbaObject,
+	name: string,
+	args: readonly LateArg[],
+	value: Value,
+	named?: LateNamed,
+): MaybePromise<void> {
+	// The names belong to the member assigned, not to the default member of what it returns.
+	const names = (target: VbaObject, key: string) =>
+		target === object && key === name ? named : undefined;
+	return letMember<LateArg>(object, name, args, value, {
+		let: (target, key, indices, rhs) =>
+			isLateTarget(target)
+				? target.storeMember('let', key, indices, rhs, names(target, key))
+				: hostLet(
+						target,
+						key,
+						indices.map(hostValue),
+						rhs,
+						isCountingStore(target) ? undefined : escape,
+						hostNamed(names(target, key)),
+					),
+		get: (target, key, indices) =>
+			isLateTarget(target)
+				? target.invoke('get', key, indices, names(target, key))
+				: invokeHost(target, 'get', key, indices, names(target, key)),
+	});
+}
+
 export class ObjectAccess {
 	/** `obj.name(args)` read as a value. */
 	readonly mget = (
@@ -195,20 +225,7 @@ export class ObjectAccess {
 		value: Value,
 		named?: LateNamed,
 	): MaybePromise<void> => {
-		const object = objectOf(o);
-		// The names belong to the member assigned, not to the default member of what it returns.
-		const names = (target: VbaObject, key: string) =>
-			target === object && key === name ? named : undefined;
-		return letMember<LateArg>(object, name, args, value, {
-			let: (target, key, indices, rhs) =>
-				isLateTarget(target)
-					? target.storeMember('let', key, indices, rhs, names(target, key))
-					: letPort.let(target, key, positional(indices, names(target, key)), rhs),
-			get: (target, key, indices) =>
-				isLateTarget(target)
-					? target.invoke('get', key, indices, names(target, key))
-					: invokeHost(target, 'get', key, indices, names(target, key)),
-		});
+		return letMemberOf(objectOf(o), name, args, value, named);
 	};
 
 	/** `Set obj.name(args) = value`. */
@@ -223,7 +240,7 @@ export class ObjectAccess {
 		const target = objectOf(o);
 		return isLateTarget(target)
 			? target.storeMember('set', name, args, value, named)
-			: setMember(target, name, positional(args, named), value);
+			: setMember(target, name, args.map(hostValue), value, hostNamed(named));
 	};
 
 	/**

@@ -176,8 +176,12 @@ export class SimpleWriter {
 				return [`${prefix}${place} = ${this.x.text(value)}`];
 			}
 			case 'LSetRecord':
-				if (args.length !== 2 || !args[0] || !args[1]) return null;
+				if (![2, 4].includes(args.length) || !args[0] || !args[1]) return null;
 				return [`LSet ${this.x.text(args[0])} = ${this.x.text(args[1])}`];
+			case 'SetDate':
+			case 'SetTime':
+			case 'SetCalendar':
+				return args[0] ? [`${helper.slice(3)} = ${this.x.text(args[0])}`] : null;
 			case 'vbStoreProperty': {
 				const setter = propertyStore(e);
 				if (setter) return this.call(setter);

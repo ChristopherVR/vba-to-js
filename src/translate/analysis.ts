@@ -50,6 +50,8 @@ export class ProgramFacts {
 	/** A Single is declared, written or converted to somewhere, so a Variant may hold one. */
 	usesSingles = false;
 	readonly refParams = new Set<ParamSymbol>();
+	/** ParamArrays whose elements the procedure writes: the caller's variables change. */
+	readonly writtenRests = new Set<ParamSymbol>();
 	readonly late: LateCalls;
 	/** References to Variant storage whose indexed elements are explicitly assigned. */
 	readonly indexedVariantRefs = new Set<ParamSymbol>();
@@ -80,18 +82,22 @@ export class ProgramFacts {
 			changed = false;
 			for (const [outer, inner] of this.forwards) {
 				if (
-					this.refParams.has(inner) &&
-					!this.refParams.has(outer) &&
-					outer.passing === 'ByRef' &&
-					!outer.paramArray
+					this.written(inner) &&
+					!this.written(outer) &&
+					(outer.passing === 'ByRef' || outer.paramArray)
 				) {
-					this.refParams.add(outer);
+					(outer.paramArray ? this.writtenRests : this.refParams).add(outer);
 					changed = true;
 				}
 			}
 		}
 		this.events();
 		for (const proc of bound.procedures()) this.scan(proc, false);
+	}
+
+	/** The caller passes its variable, not its value, to `p`. */
+	private written(p: ParamSymbol): boolean {
+		return this.refParams.has(p) || this.writtenRests.has(p);
 	}
 
 	/** A read-only, undeclared name still resolves directly on the host. */
@@ -254,7 +260,7 @@ export class ProgramFacts {
 				this.interfaceGroup(target),
 				(place, param) => {
 					this.byRef(place, param, first, module);
-					return !first && this.refParams.has(param);
+					return !first && this.written(param);
 				},
 			);
 			return;
@@ -267,6 +273,12 @@ export class ProgramFacts {
 			if (!arg || !param || arg.passing !== 'ref' || !arg.expression) return;
 			this.byRef(arg.expression, param, first, module);
 		});
+		const last = callee.params.at(-1);
+		if (!last?.paramArray) return;
+		for (const e of inv.site.rest) {
+			const place = e && this.late.argumentPlace(e);
+			if (place) this.byRef(place, last, first, module);
+		}
 	}
 
 	private byRef(
@@ -276,9 +288,12 @@ export class ProgramFacts {
 		module: BoundModule,
 	): void {
 		if (first) {
-			const b = expression.kind === 'Name' ? this.bound.binding(expression) : undefined;
-			if (b?.kind === 'param') this.forwards.push([b.symbol, param]);
-		} else if (this.refParams.has(param)) this.passed(expression, module);
+			// An element of a ParamArray passed on stands for the caller's variable too.
+			const place = expression.kind === 'CallOrIndex' ? expression.target : expression;
+			const b = place.kind === 'Name' ? this.bound.binding(place) : undefined;
+			if (b?.kind === 'param' && (place === expression || b.symbol.paramArray))
+				this.forwards.push([b.symbol, param]);
+		} else if (this.written(param)) this.passed(expression, module);
 	}
 
 	/** Marks the locals RaiseEvent passes to a `Ref` parameter of the event. */
@@ -310,6 +325,7 @@ export class ProgramFacts {
 	private indexedVariantAssignment(target: Expression): void {
 		if (target.kind !== 'CallOrIndex' || target.target.kind !== 'Name') return;
 		const b = this.bound.binding(target.target);
+		if (b?.kind === 'param' && b.symbol.paramArray) this.writtenRests.add(b.symbol);
 		if (b?.kind !== 'param' || b.symbol.passing !== 'ByRef' || b.symbol.type.kind !== 'variant')
 			return;
 		this.indexedVariantRefs.add(b.symbol);

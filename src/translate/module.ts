@@ -270,7 +270,13 @@ export class ModuleTranslator {
 				if (types.some(Boolean))
 					this.dispatch.set(`types:${form.name.toLowerCase()}`, types.join(','));
 			}
-			const refs = bp.params.flatMap((p, i) => (this.ctx.facts.refParams.has(p) ? [i] : []));
+			const refs = bp.params.flatMap((p, i) =>
+				this.ctx.facts.refParams.has(p)
+					? [String(i)]
+					: this.ctx.facts.writtenRests.has(p)
+						? ['*']
+						: [],
+			);
 			if (refs.length) this.dispatch.set(`ref:${form.name.toLowerCase()}`, refs.join(','));
 		}
 		if (bp.declaration.scope === 'Friend') this.friendMembers.push(`${kind}:${form.name}`);

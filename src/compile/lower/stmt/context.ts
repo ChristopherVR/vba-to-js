@@ -18,14 +18,22 @@ export interface StatementScope {
 /** `$c.ln = n`: the line-table index of the statement about to run (for error locations). */
 export function lineStmt(scope: StatementScope, s: Statement): JsStmt[] {
 	const ctx = scope.L.ctx;
-	if (!ctx.program.options.lineInfo) return [];
+	if (!ctx.program.options.lineInfo) return takeEvents(scope);
 	const n = ctx.program.line({
 		module: ctx.module.name,
 		procedure: ctx.procOrNull?.name ?? '',
 		line: s.span.start.line,
 		column: s.span.start.column,
 	});
-	return [exprStmt(assign(prop(GUARD, 'ln'), lit(n)))];
+	return [...takeEvents(scope), exprStmt(assign(prop(GUARD, 'ln'), lit(n)))];
+}
+
+/** `if ($c.waited) $.hostEvents()`: document events the host queued while the run waited on it. */
+function takeEvents(scope: StatementScope): JsStmt[] {
+	const { ctx } = scope.L;
+	if (!ctx.program.options.hostEvents || !ctx.isAsync) return [];
+	const deliver = exprStmt(scope.L.settle(rtCall('hostEvents')));
+	return [ifStmt(prop(GUARD, 'waited'), [deliver])];
 }
 
 /**
@@ -35,7 +43,7 @@ export function lineStmt(scope: StatementScope, s: Statement): JsStmt[] {
  */
 export function endStatement(scope: StatementScope, pinsBefore: number): JsStmt[] {
 	const ctx = scope.L.ctx;
-	const out: JsStmt[] = [];
+	const out: JsStmt[] = takeEvents(scope);
 	if (ctx.pins > pinsBefore) {
 		out.push(exprStmt(method(prop(GUARD, 'pins'), 'unpin', PIN_MARK)));
 	}

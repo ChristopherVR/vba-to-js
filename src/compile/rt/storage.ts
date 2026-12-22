@@ -6,9 +6,7 @@ import {
 	assignArray,
 	copyValue,
 	defineUdt,
-	elemRef,
 	escape,
-	fieldRef,
 	refOf,
 	tempRef,
 	VbaArray,
@@ -26,6 +24,9 @@ import {
 	type VbaEnv,
 } from 'vba-interpreter/runtime';
 import type { Conversions } from './convert';
+import { ElementRef, FieldRef } from './addresses';
+import type { LateArg } from './adapt';
+import { paramArray, whole } from './param-array';
 import { isP } from './promise';
 
 /** Pairs `[lo1, hi1, lo2, hi2, ...]` as runtime bounds. */
@@ -50,8 +51,8 @@ export class Storage {
 	readonly ref = (get: () => Value, set: (v: Value) => void): Ref => refOf(get, set);
 	/** A temporary reference for an expression passed ByRef. */
 	readonly tmp = (v: Value): Ref => tempRef(v);
-	readonly elemRef = (a: VbaArray, indices: readonly number[]): Ref => elemRef(a, indices);
-	readonly fieldRef = (u: Udt, field: string): Ref => fieldRef(u, field);
+	readonly elemRef = (a: VbaArray, indices: readonly number[]): Ref => new ElementRef(a, indices);
+	readonly fieldRef = (u: Udt, field: string): Ref => new FieldRef(u, field);
 	/** The value an assignment stores (arrays and UDTs copied). */
 	readonly copy = (v: Value): Value => copyValue(v);
 
@@ -97,7 +98,12 @@ export class Storage {
 		return isP(o) ? o.then(store) : store(o);
 	};
 
-	/** `Array(...)` and ParamArray: a Variant array with lower bound `lo`. */
+	/** A ParamArray: variables (as references) and values. */
+	readonly pArr = (args: readonly LateArg[]): Value => paramArray(args, this.env);
+	/** A ParamArray read as a whole. */
+	readonly whole = whole;
+
+	/** `Array(...)`: a Variant array with lower bound `lo`. */
 	readonly arrOf = (values: readonly Value[], lo: number): Value =>
 		vArr(arrayOf(values, lo, this.env));
 
@@ -123,14 +129,15 @@ export class Storage {
 		bounds: readonly number[],
 		preserve: boolean,
 		typed = false,
+		init?: (() => Value) | number,
 	): Value => {
-		if (v.vt === 8192 && (preserve || (!v.v.fixed && (!typed || v.v.elemVt === elemVt)))) {
+		if (v.vt === 8192 && (preserve || (!v.v.fixed && !typed))) {
 			// In a Variant, ReDim Preserve may also change the last lower bound.
 			v.v.redim(boundsOf(bounds), preserve, true);
 			return v;
 		}
 		// Without an As clause the array in a Variant keeps its element type.
-		return vArr(this.arr(v.vt === 8192 && !typed ? v.v.elemVt : elemVt, bounds, false));
+		return vArr(this.arr(v.vt === 8192 && !typed ? v.v.elemVt : elemVt, bounds, false, init));
 	};
 
 	/** Whole-array assignment to an array variable (`a = b`); the old array's objects go. */

@@ -2,10 +2,12 @@
 // for the place of a bound variable, parameter or function result; each place hides whether the
 // value is a JS local, a program-level variable, an instance field or a ByRef reference.
 import type { ParamSymbol, StaticType, VariableSymbol } from 'vba-interpreter/semantic';
-import { arrow, assign, block, exprStmt, lit, method, prop, rtCall } from '../ir/build';
+import { arrow, assign, block, exprStmt, lit, method, prop, rtCall, seq } from '../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
 import { ME, type ProcContext } from './context';
 import { Coercer } from './coerce';
+import { FRAME } from './internal';
+import { settle } from './settle';
 import { reprOf, boundaryReprOf, type Repr } from './repr';
 
 export interface Place {
@@ -39,6 +41,8 @@ class SlotPlace implements Place {
 		readonly repr: Repr,
 		readonly type: StaticType,
 		private readonly ctx: ProcContext,
+		/** Lives in the procedure's frame. */
+		private readonly local = false,
 	) {}
 
 	read(): JsExpr {
@@ -54,6 +58,20 @@ class SlotPlace implements Place {
 	}
 
 	ref(): JsExpr {
+		const ref = this.reference();
+		const key = this.ctx.program.analysis.usesAddresses ? this.key() : null;
+		return key ? rtCall('kr', ref, key) : ref;
+	}
+
+	/** What stands for the variable when its address is asked for. */
+	private key(): JsExpr {
+		if (this.target.k === 'prop') return rtCall('vk', ME, lit(this.target.prop));
+		if (!this.local) return rtCall('vk', lit(null), lit(this.target.name));
+		this.ctx.usesFrameKeys = true;
+		return rtCall('vk', FRAME, lit(this.target.name));
+	}
+
+	private reference(): JsExpr {
 		const v = this.ctx.temp('v');
 		const asValue = coercer.toValue({ expr: this.target, repr: this.repr, type: this.type });
 		return rtCall(
@@ -85,6 +103,43 @@ class SlotPlace implements Place {
 		const text = coercer.toRaw({ expr: v, repr: { kind: 'value', vt: 12 }, type: this.type }, 8);
 		const length = prop(prop(this.target, 'v'), 'length');
 		return rtCall('vStr', rtCall('fixLen', text, length));
+	}
+}
+
+/** A ParamArray: read as a whole, its elements are the caller's variables as they are now. */
+class ParamArrayPlace extends SlotPlace {
+	override read(): JsExpr {
+		return rtCall('whole', super.read());
+	}
+}
+
+/** A variable of a form that loads on first use: using it is one. */
+class FormPlace implements Place {
+	readonly repr: Repr;
+	readonly type: StaticType;
+
+	constructor(
+		private readonly place: Place,
+		private readonly load: JsExpr,
+	) {
+		this.repr = place.repr;
+		this.type = place.type;
+	}
+
+	read(): JsExpr {
+		return seq(this.load, this.place.read());
+	}
+
+	write(value: JsExpr): JsStmt {
+		return exprStmt(this.assign(value));
+	}
+
+	assign(value: JsExpr): JsExpr {
+		return seq(this.load, this.place.assign(value));
+	}
+
+	ref(): JsExpr {
+		return seq(this.load, this.place.ref());
 	}
 }
 
@@ -132,17 +187,26 @@ export class PlaceResolver {
 	param(p: ParamSymbol): Place {
 		const id = this.frameId(p);
 		const sigs = this.ctx.program.sigs;
+		if (p.paramArray) return new ParamArrayPlace(id, sigs.repr(p), p.type, this.ctx, true);
 		if (sigs.byRef(p)) return new RefPlace(id, boundaryReprOf(p.type), p.type);
-		return new SlotPlace(id, sigs.repr(p), p.type, this.ctx);
+		return new SlotPlace(id, sigs.repr(p), p.type, this.ctx, true);
 	}
 
 	/** The place of a variable (local, Static, module, instance or function result). */
 	variable(v: VariableSymbol): Place {
+		const place = this.stored(v);
+		if (v.scope !== 'module' || !this.ctx.program.isLazyForm(v.module)) return place;
+		const module = this.ctx.bound.module(v.module);
+		const doc = module ? this.ctx.program.documents.get(module) : undefined;
+		return doc ? new FormPlace(place, settle(this.ctx, rtCall('uf', doc))) : place;
+	}
+
+	private stored(v: VariableSymbol): Place {
 		const repr = reprOf(v.type);
 		switch (v.scope) {
 			case 'local':
 			case 'result':
-				return new SlotPlace(this.frameId(v), repr, v.type, this.ctx);
+				return new SlotPlace(this.frameId(v), repr, v.type, this.ctx, true);
 			case 'instance':
 				return new SlotPlace(this.field(v), repr, v.type, this.ctx);
 			case 'static':

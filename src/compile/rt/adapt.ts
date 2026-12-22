@@ -1,7 +1,6 @@
 // Adapts late-bound calls (`run`, events, class members called through the host object protocol,
 // CallByName) to a compiled procedure's native calling convention, described by its `ProcSig`.
 import {
-	arrayOf,
 	copyValue,
 	EMPTY,
 	MISSING_CODE,
@@ -14,25 +13,22 @@ import {
 	vLng,
 	vStr,
 	type MaybePromise,
-	type Ref,
 	type Value,
+	type VbaEnv,
 } from 'vba-interpreter/runtime';
 import type { ParamSig, ProcSig, ReturnSig } from '../abi/signature';
 import type { Conversions } from './convert';
+import { isRef, type LateArg, type LateNamed } from './late-arg';
+import { paramArray } from './param-array';
 import { isP } from './promise';
 
-/** An argument from outside generated code: a value (passed ByVal) or a reference. */
-export type LateArg = Value | Ref;
-export type LateNamed = ReadonlyMap<string, LateArg>;
+export { isRef, type LateArg, type LateNamed } from './late-arg';
 
 /** A compiled procedure in its native form (raw JS arguments). */
 export type NativeProc = (...args: unknown[]) => unknown;
 
 /** A procedure callable with `LateArg`s, answering a `Value` (Empty for a Sub). */
 export type LateProc = (args: readonly LateArg[], self?: unknown) => MaybePromise<Value>;
-
-/** A reference has `get`; a Value never does (a runtime `Cell` also carries a declared `vt`). */
-export const isRef = (a: LateArg): a is Ref => typeof (a as Partial<Ref>).get === 'function';
 
 /** Marks objects that take late-bound arguments with references (compiled class instances). */
 export const LATE_TARGET: unique symbol = Symbol('vba-to-js.lateTarget');
@@ -78,7 +74,10 @@ function simpleArgs(sig: ProcSig, args: readonly LateArg[]): MaybePromise<readon
 }
 
 export class Adapter {
-	constructor(private readonly conv: Conversions) {}
+	constructor(
+		private readonly conv: Conversions,
+		private readonly env: VbaEnv,
+	) {}
 
 	/** Converts a raw JS result of declared type `vt` into a Value. */
 	readonly box = (vt: number, x: unknown): Value => {
@@ -150,8 +149,7 @@ export class Adapter {
 			out.push(this.nativeArg(params[i] as ParamSig, args[i]));
 		}
 		if (hasRest) {
-			const rest = args.slice(fixed).map((a) => (isRef(a) ? a.get() : a));
-			out.push({ vt: 8192, v: arrayOf(rest) });
+			out.push(paramArray(args.slice(fixed), this.env));
 		}
 		return out;
 	}

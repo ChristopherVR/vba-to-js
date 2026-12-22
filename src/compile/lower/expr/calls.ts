@@ -1,11 +1,12 @@
 // Calls and indexes, lowered from the semantic invocation of each node: a compiled procedure
 // called natively (with its receiver), a library function, an array element, a late-bound member
 // of an object, a default member, or a name only the host knows.
-import type { Argument, Expression, Statement } from 'vba-interpreter/lang';
+import type { AddressOfExpression, Argument, Expression, Statement } from 'vba-interpreter/lang';
 import type {
 	Binding,
 	BoundProcedure,
 	CallSite,
+	DeclareSymbol,
 	Invocation,
 	LibraryFunction,
 	PropertyGroup,
@@ -15,7 +16,7 @@ import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import { libraryKey } from '../../abi/library-key';
 import { interfaceMember as qualified } from '../../abi/interface-member';
 import { array, arrow, call, lit, method, prop, rt, rtCall } from '../../ir/build';
-import type { JsExpr } from '../../ir/nodes';
+import type { JsExpr, JsId } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import { ERL_AT_ERROR } from '../internal';
@@ -52,6 +53,10 @@ export class CallLowerer {
 
 	/** The `VbaArray` an array expression holds (an array variable, or a Value holding one). */
 	arrayOf(target: Expression): JsExpr {
+		const b = this.L.ctx.bound.binding(target);
+		// An element of a ParamArray reaches the caller's variable itself.
+		if (b?.kind === 'param' && b.symbol.paramArray)
+			return rtCall('arrayOf', this.L.ctx.frame.get(b.symbol) as JsId);
 		const l = this.L.expr(target);
 		return l.repr.kind === 'array' ? l.expr : rtCall('arrayOf', this.L.coerce.toValue(l));
 	}
@@ -86,7 +91,7 @@ export class CallLowerer {
 			case 'library':
 				return this.library(inv.entry, inv.site, target, inv);
 			case 'declare':
-				return variant(rtCall('raise', lit(445)));
+				return this.declared(inv.symbol, args);
 			case 'index':
 				return this.element(target, args, inv.elementType);
 			case 'member':
@@ -94,6 +99,35 @@ export class CallLowerer {
 			case 'dynamic':
 				return this.dynamic(target, args, use);
 		}
+	}
+
+	/** A `Declare`d procedure: the host's function for it (`$.dll`), or error 445. */
+	declared(symbol: DeclareSymbol, args: readonly Argument[]): Lowered {
+		const id = this.L.ctx.program.declares.get(symbol) as JsId;
+		const { values, named } = this.args.late(args, true);
+		return {
+			expr: this.L.settle(rtCall('dll', id, values, ...(named ? [named] : []))),
+			repr: { kind: 'value', vt: 12 },
+			type: symbol.returns ?? VARIANT,
+		};
+	}
+
+	/** `AddressOf p`: an opaque address, always the same one for a procedure. */
+	addressOf(e: AddressOfExpression): Lowered {
+		const b = this.L.ctx.bound.binding(e.procedure);
+		const proc = b?.kind === 'procedure' ? b.group.any : null;
+		return {
+			expr: proc ? rtCall('procPtr', lit(proc.qualifiedName)) : rtCall('raise', lit(35)),
+			repr: { kind: 'value', vt: 20 },
+			type: this.L.typeOf(e),
+		};
+	}
+
+	/** Which interface an object is held as, for ObjPtr: 0 for its own class. */
+	private interfaceSlot(e: Expression): number {
+		const t = this.L.typeOf(e);
+		const m = t.kind === 'object' && t.classModule ? this.L.ctx.bound.module(t.classModule) : null;
+		return m ? [...this.L.ctx.program.analysis.interfaces].indexOf(m) + 1 : 0;
 	}
 
 	/** A compiled procedure, called natively; through an interface it stays late-bound. */
@@ -157,7 +191,7 @@ export class CallLowerer {
 			throw new LowerError('Late call without object', target.span);
 		const object = this.L.exprs.names.object(target);
 		const values = proc.params.flatMap((p, i) => {
-			if (p.paramArray) return site.rest.map((e) => this.L.restValue(e));
+			if (p.paramArray) return [...this.args.rest(site).items];
 			const a = site.params[i];
 			if (!a?.expression) return [rt('MISSING')];
 			return [a.passing === 'ref' ? this.args.reference(a.expression) : this.L.value(a.expression)];
@@ -237,6 +271,26 @@ export class CallLowerer {
 				const fn = entry.name.toLowerCase() === 'lbound' ? 'lb' : 'ub';
 				return dim ? rtCall(fn, holder, this.L.simpleValue(dim)) : rtCall(fn, holder);
 			}
+			case 'varptr': {
+				const a = arg(0);
+				return a ? rtCall('varPtr', this.args.reference(a)) : rtCall('raise', lit(449));
+			}
+			case 'strptr': {
+				const a = arg(0);
+				return a ? rtCall('strPtr', this.L.stringValue(a)) : rtCall('raise', lit(449));
+			}
+			case 'objptr': {
+				const a = arg(0);
+				if (!a) return rtCall('raise', lit(449));
+				const slot = this.interfaceSlot(a);
+				return rtCall('objPtr', this.L.value(a), ...(slot ? [lit(slot)] : []));
+			}
+			case 'load':
+			case 'unload': {
+				const a = arg(0);
+				if (!a) return rtCall('raise', lit(449));
+				return rtCall(entry.name === 'Load' ? 'load' : 'unload', this.L.value(a));
+			}
 			case 'erl':
 				return rtCall('vLng', this.L.ctx.flat ? ERL_AT_ERROR : lit(0));
 			case 'error':
@@ -246,7 +300,7 @@ export class CallLowerer {
 				return n ? call(fn, this.L.simpleValue(n)) : call(fn);
 			}
 			default:
-				throw new LowerError(`Library function ${entry.name} is not supported`, target.span);
+				return rtCall('raise', lit(445));
 		}
 	}
 

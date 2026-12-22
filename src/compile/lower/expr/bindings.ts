@@ -11,7 +11,7 @@ import type {
 	VariableSymbol,
 } from 'vba-interpreter/semantic';
 import { OBJECT, VARIANT } from 'vba-interpreter/semantic';
-import { array, arrow, bin, cond, lit, method, prop, rt, rtCall } from '../../ir/build';
+import { array, arrow, bin, cond, lit, method, prop, rt, rtCall, seq } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
@@ -92,6 +92,9 @@ export class NameLowerer {
 				return this.constant(e, b.symbol);
 			case 'libraryConstant': {
 				const v = b.entry.value;
+				// `vbNullString` has the address 0, which "" does not.
+				if (v === '' && this.L.ctx.program.analysis.usesAddresses)
+					return { expr: rt('NS'), repr: { kind: 'value', vt: 8 }, type: b.entry.type };
 				return typeof v === 'number'
 					? { expr: lit(v), repr: { kind: 'raw', vt: 3 }, type: b.entry.type }
 					: { expr: lit(v), repr: { kind: 'raw', vt: 8 }, type: b.entry.type };
@@ -99,22 +102,22 @@ export class NameLowerer {
 			case 'libraryObject':
 				if (b.entry.name === 'Err') return valueOf(rt('errObj'), 9);
 				if (b.entry.name === 'Debug') return valueOf(rt('dbgObj'), 9);
-				throw new LowerError(`${b.entry.name} is not a value`, e.span);
+				return valueOf(rtCall('raise', lit(424)));
 			case 'procedure':
 			case 'libraryFunction':
 				return this.L.calls.value(e, e, []);
 			case 'declare':
-				return valueOf(rtCall('raise', lit(445)));
+				return this.L.calls.declared(b.symbol, []);
 			case 'hostGlobal':
-				return valueOf(rtCall('global', lit(b.name)), 9);
+				return valueOf(this.formAlias(rtCall('global', lit(b.name))), 9);
 			case 'documentObject':
-				return valueOf(prop(this.document(b.module), 'value'), 9);
+				return valueOf(this.documentValue(b.module), 9);
 			case 'me':
 				return valueOf(prop(ME, 'value'), 9);
 			case 'class': {
 				const cls = this.L.ctx.program.classes.get(b.module);
-				if (!b.module.predeclared || !cls)
-					throw new LowerError(`${b.module.name} is a class, not a value`, e.span);
+				if (!cls || (!b.module.predeclared && b.module.kind !== 'form'))
+					return valueOf(rtCall('raise', lit(424)));
 				return valueOf(
 					this.L.ctx.isAsync ? this.L.settle(rtCall('pre', cls)) : rtCall('sy', rtCall('pre', cls)),
 					9,
@@ -124,9 +127,26 @@ export class NameLowerer {
 				return valueOf(this.L.settle(this.dynamic(b, [], false)));
 			case 'unresolved':
 				return valueOf(rtCall('raise', lit(b.number)));
+			case 'module':
+			case 'enum':
+				return valueOf(rtCall('raise', lit(424)));
 			default:
 				throw new LowerError(`${b.kind} cannot be read as a value`, e.span);
 		}
+	}
+
+	private documentValue(module: BoundModule): JsExpr {
+		const doc = this.document(module);
+		const value = prop(doc, 'value');
+		if (!this.L.ctx.program.isLazyForm(module.name)) return value;
+		return seq(this.L.settle(rtCall('uf', doc)), value);
+	}
+
+	/** A host global may be a form that loads on first use. */
+	private formAlias(global: JsExpr): JsExpr {
+		return this.L.ctx.program.options.lazyForms?.size
+			? this.L.settle(rtCall('ufo', global))
+			: global;
 	}
 
 	/** A document module's instance identifier. */
@@ -143,7 +163,7 @@ export class NameLowerer {
 		call: boolean,
 		named: JsExpr | null = null,
 	): JsExpr {
-		const me = b.document && this.L.ctx.module.kind === 'document' ? ME : lit(null);
+		const me = b.document && this.L.ctx.module.hasMe ? ME : lit(null);
 		const fallback = b.fallback
 			? this.fallbackReader(b.fallback, args.length > 0 || named !== null)
 			: lit(null);

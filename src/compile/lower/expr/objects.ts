@@ -6,13 +6,7 @@ import type {
 	NewExpression,
 	TypeOfExpression,
 } from 'vba-interpreter/lang';
-import {
-	OBJECT,
-	scalarType,
-	VARIANT,
-	type BoundModule,
-	type StaticType,
-} from 'vba-interpreter/semantic';
+import { OBJECT, scalarType, VARIANT, type StaticType } from 'vba-interpreter/semantic';
 import { array, lit, prop, rtCall } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import { ME, type ProgramContext } from '../context';
@@ -38,18 +32,15 @@ export class ObjectLowerer {
 	newOf(t: Extract<StaticType, { kind: 'object' }>): JsExpr {
 		const module = t.classModule ? this.L.ctx.bound.module(t.classModule) : null;
 		const cls = module ? this.L.ctx.program.classes.get(module) : undefined;
-		if (module && cls) return this.newInstance(cls, module);
+		if (module && cls) return this.newInstance(cls);
 		const created = createObject(this.L.ctx.program, t);
 		// A Collection is created synchronously; a host class may answer with a Promise.
 		return isCollection(t) ? created : this.L.settle(created);
 	}
 
-	/** `New C` for a class module: awaited only when its Class_Initialize is asynchronous. */
-	newInstance(cls: JsExpr, module: BoundModule): JsExpr {
-		const init = module.handler('Class', 'Initialize');
-		const created = rtCall('newObj', cls);
-		if (init && this.L.ctx.program.isAsync(init)) return this.L.settle(created);
-		return this.L.ctx.isAsync ? this.L.settle(created) : rtCall('sy', created);
+	/** `New C` for a class module: a Promise only when its Class_Initialize waits. */
+	newInstance(cls: JsExpr): JsExpr {
+		return this.L.settle(rtCall('newObj', cls));
 	}
 
 	typeOf(e: TypeOfExpression): Lowered {
@@ -73,7 +64,7 @@ export class ObjectLowerer {
 }
 
 const isCollection = (t: Extract<StaticType, { kind: 'object' }>): boolean =>
-	/^(vba\.)?collection$/i.test(t.className ?? '');
+	!t.dataStruct && /^(vba\.)?collection$/i.test(t.className ?? '');
 
 /**
  * Creates an object of `t` without settling it (the result may be a Promise when a class's
@@ -87,7 +78,9 @@ export function createObject(
 	const module = t.classModule ? program.bound.module(t.classModule) : null;
 	const cls = module ? program.classes.get(module) : undefined;
 	if (cls) return rtCall('newObj', cls);
+	if (t.dataStruct) return rtCall('newData', lit(t.dataStruct));
 	if (isCollection(t)) return rtCall('newColl');
-	// Any other class is the host's: its global object creates it, or error 438/35 says why.
-	return rtCall('gcall', lit(t.className ?? ''), array([]));
+	// Any other class is a library's or the host's; error 429 when neither has it.
+	const name = t.className ?? '';
+	return rtCall('newLib', lit(t.qualifiedName ?? name), lit(name));
 }

@@ -138,6 +138,8 @@ export class OperatorLowerer {
 	}
 
 	unary(e: UnaryExpression): Lowered {
+		if (e.operator === 'Not' && this.L.typeOf(e.operand).kind === 'array')
+			return value(rtCall('notArr', this.L.calls.arrayOf(e.operand)), this.L.typeOf(e));
 		const a = this.L.scalar(this.L.expr(e.operand));
 		if (e.operator === '+') return a;
 		const vt = rawVt(a);

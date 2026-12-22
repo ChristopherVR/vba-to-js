@@ -11,7 +11,6 @@ import type {
 import {
 	basicAssignment,
 	VARIANT,
-	type BoundProgram,
 	type ObjectType,
 	type StaticType,
 } from 'vba-interpreter/semantic';
@@ -19,21 +18,17 @@ import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { basicStore, coerceLet, storeReference } from './coerce';
 import { at } from './context';
+import { recordArguments } from './records';
 import { accessorForm } from './members';
 import { autoInstance } from './locals';
-import { fixedWidth, isByteArray } from './types';
+import { isByteArray } from './types';
 import { wideNumber } from './numeric-variant';
 
-/** Only fixed strings and other such records have a portable LSet image. */
-function fixedRecord(bound: BoundProgram, type: StaticType, seen = new Set<object>()): boolean {
-	if (type.kind !== 'udt' || seen.has(type.udt)) return false;
-	seen.add(type.udt);
-	const ok = type.udt.fields.every(
-		({ type: field }) => fixedWidth(bound, field) !== undefined || fixedRecord(bound, field, seen),
-	);
-	seen.delete(type.udt);
-	return ok;
-}
+const SETTERS: Readonly<Record<string, string>> = {
+	setDate: 'SetDate',
+	setTime: 'SetTime',
+	setCalendar: 'SetCalendar',
+};
 
 const stmt = (expr: Expr, s: { span: Expression['span'] }): Stmt => ({
 	kind: 'expr',
@@ -108,6 +103,12 @@ export class AssignTranslator {
 			target.kind === 'Name' || target.kind === 'MemberAccess'
 				? this.ctx.bound.binding(target)
 				: undefined;
+		if (b?.kind === 'libraryFunction' && b.entry.setter) {
+			// `Date = d`: the session's clock and calendar.
+			const setter = SETTERS[b.entry.setter];
+			const value = this.x.coerced(s.value, VARIANT);
+			if (setter) return [stmt(call(this.x.helper(setter), [value]), s)];
+		}
 		// A property of the project: `obj.Name = v` or `let_Name(v)`.
 		const group =
 			b?.kind === 'procedure'
@@ -431,13 +432,14 @@ export class AssignTranslator {
 		const target = this.x.expr(s.target);
 		const type = this.x.typeOf(s.target);
 		if (type.kind === 'udt') {
-			if (
-				s.kind === 'LSet' &&
-				fixedRecord(this.ctx.bound, type) &&
-				fixedRecord(this.ctx.bound, this.x.typeOf(s.value))
-			)
-				return [stmt(call(this.x.helper('LSetRecord'), [target, this.x.expr(s.value)]), s)];
-			return this.body.untranslated(s, `${s.kind} between user-defined types is not supported`);
+			const args = s.kind === 'LSet' && recordArguments(this.x, s.target, s.value);
+			if (args) return [stmt(call(this.x.helper('LSetRecord'), args), s)];
+			return this.body.untranslated(
+				s,
+				s.kind === 'LSet'
+					? 'LSet between records that hold references (a String, a Variant, an object or a dynamic array) is not supported'
+					: 'RSet between user-defined types is not supported',
+			);
 		}
 		return [stmt(assign(target, call(this.x.helper(s.kind), [target, this.x.expr(s.value)])), s)];
 	}

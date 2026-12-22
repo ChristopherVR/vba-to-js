@@ -9,6 +9,8 @@ export const GUARD = internal('$c');
 export const RUN_GUARD = internal('$g');
 /** A procedure's call depth on entry, restored when a handler traps an error. */
 export const DEPTH = internal('$d');
+/** The owner of the locals' address keys (`$.fk()`), in a program that uses VarPtr. */
+export const FRAME = internal('$fk');
 /** Scratch slot for conditional awaits. */
 export const AWAIT_SLOT = internal('$w');
 /** Dispatch-mode state: next instruction, current instruction, failing instruction. */

@@ -6,6 +6,8 @@ import {
 	VbaAbort,
 	debugAssert,
 	debugPrint,
+	flushDebug,
+	type VbaSession,
 	notSupported,
 	toVbaError,
 	type PrintPart,
@@ -155,6 +157,18 @@ export function printParts(items: readonly Variant[]): PrintPart[] {
 	return items.map((x) => (isPart(x) ? x : { value: toValue(x) }));
 }
 
+const flushing = new WeakSet<VbaSession>();
+
+/** A line the program leaves open is printed once it has returned to its caller. */
+function flushLater(s: VbaSession): void {
+	if (flushing.has(s)) return;
+	flushing.add(s);
+	void Promise.resolve().then(() => {
+		flushing.delete(s);
+		flushDebug(s);
+	});
+}
+
 /** VBA's `Debug` object. */
 export const Debug = {
 	/** `,` in a Print list: move to the next 14-column print zone. */
@@ -166,7 +180,9 @@ export const Debug = {
 	 * session's debug sink. `Debug.Zone`, `Spc(n)` and `Tab(n)` position the text.
 	 */
 	Print(...items: Variant[]): void {
-		debugPrint(session(), printParts(items));
+		const s = session();
+		debugPrint(s, printParts(items));
+		if (s.debugLine?.open) flushLater(s);
 	},
 	/** `Debug.Assert condition`. */
 	Assert(condition: boolean): void {

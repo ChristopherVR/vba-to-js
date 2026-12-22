@@ -3,17 +3,20 @@
 // executor contract's `VbaProgram`. `compileToSource` stops after the text.
 import {
 	CompileGate,
+	normalizeDocumentObjects,
 	type VbaProcedure,
-	type VbaProgram,
 	type VbaProgramDiagnostic,
 	type VbaProgramOptions,
 } from 'vba-interpreter/exec';
 import { listProcedures } from 'vba-interpreter/lang';
 import { bindProgram, type BoundProgram } from 'vba-interpreter/semantic';
+import { findDeclare } from '../abi/declare-key';
 import { JsEmitter } from '../emit/emitter';
 import { SandboxLoader } from '../load/sandbox';
 import { Compiler, type LoweredProgram } from '../lower/compiler';
 import type { LineEntry } from '../abi/line-table';
+import { DataStructs } from '../rt/data-structs';
+import type { HostedProgram, HostOptions } from '../rt/host-options';
 import { instantiate } from '../run/instantiate';
 import { procedureKey, type PreparedProgram } from '../run/prepared';
 
@@ -21,12 +24,19 @@ import { procedureKey, type PreparedProgram } from '../run/prepared';
  * What `compileProgram` and `compileToSource` accept: every option of the executor contract
  * (modules, host objects, session, limits, cancellation), plus the compiler's own.
  */
-export interface CompileOptions extends VbaProgramOptions {
+export interface CompileOptions extends VbaProgramOptions, HostOptions {
 	/**
 	 * Track the line of each statement so run errors report `module` and `line` (default true).
 	 * Off saves a property store per statement.
 	 */
 	readonly lineInfo?: boolean;
+	/**
+	 * Procedures that loop or recurse yield to the event loop every `yieldMillis`, so a timer or a
+	 * Stop button on the same thread runs (and can abort `signal`) while a macro computes. Such
+	 * procedures become asynchronous, which makes calls to them slower. Default: when `signal` is
+	 * given.
+	 */
+	readonly yields?: boolean;
 }
 
 /** What `compileToSource` returns: the generated program and what the compiler found. */
@@ -46,12 +56,29 @@ const NO_SPAN = {
 	end: { offset: 0, line: 1, column: 1 },
 };
 
-function bind(options: VbaProgramOptions): BoundProgram {
+/** The document modules that load as UserForms on first use, by lower-case name. */
+function lazyForms(options: CompileOptions): ReadonlySet<string> {
+	const objects = normalizeDocumentObjects(options.documentObjects ?? {});
+	const selected = new Set((options.lazyUserForms ?? []).map((name) => name.toLowerCase()));
+	return new Set(
+		options.modules
+			.filter((m) => m.kind === 'document')
+			.map((m) => m.name.toLowerCase())
+			.filter((name) => selected.has(name) && objects.has(name)),
+	);
+}
+
+function bind(options: CompileOptions, lazy: ReadonlySet<string>): BoundProgram {
 	return bindProgram(options.modules, {
+		userForms: lazy.size > 0 || options.modules.some((m) => m.kind === 'form'),
+		formObjects: options.createUserForm !== undefined,
+		dataStructs: new DataStructs(options.dataStructs, options.maxDataStructs).names(),
 		...(options.constants ? { constants: options.constants } : {}),
 		globals: Object.keys(options.globals ?? {}),
 		globalObject: options.globalObject !== undefined,
 		documentObjects: Object.keys(options.documentObjects ?? {}),
+		declares: (lib, entry) =>
+			findDeclare(options.session?.platform?.declares, lib, entry) !== undefined,
 	});
 }
 
@@ -84,7 +111,8 @@ function lower(options: CompileOptions): {
 	lowered: LoweredProgram;
 	diagnostics: VbaProgramDiagnostic[];
 } {
-	const bound = bind(options);
+	const lazy = lazyForms(options);
+	const bound = bind(options, lazy);
 	const diagnostics: VbaProgramDiagnostic[] = bound.diagnostics.map((d) => ({
 		code: d.code,
 		message: d.message,
@@ -92,7 +120,13 @@ function lower(options: CompileOptions): {
 		span: d.span,
 		module: d.module,
 	}));
-	const lowered = new Compiler({ lineInfo: options.lineInfo ?? true }).compile(bound);
+	const lowered = new Compiler({
+		lineInfo: options.lineInfo ?? true,
+		lazyForms: lazy,
+		hostEvents: options.takeHostEvents !== undefined,
+		formObjects: options.createUserForm !== undefined,
+		yields: options.yields ?? options.signal !== undefined,
+	}).compile(bound);
 	for (const d of lowered.diagnostics) {
 		diagnostics.push({
 			code: 'compile',
@@ -151,7 +185,7 @@ export function prepare(
 }
 
 /** Compiles VBA modules into a runnable program (the shared executor contract). */
-export function compileProgram(options: CompileOptions): VbaProgram {
+export function compileProgram(options: CompileOptions): HostedProgram {
 	const { prepared, emit } = prepare(options);
 	return instantiate(
 		prepared,

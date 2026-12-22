@@ -17,6 +17,7 @@ import {
 	MISSING,
 	NOTHING,
 	NULL,
+	NULL_STR,
 	TRUE,
 	vBool,
 	vByte,
@@ -31,6 +32,7 @@ import {
 	vObj,
 	vSng,
 	vStr,
+	type MaybePromise,
 	type Ref,
 	type Value,
 	lsetRecord,
@@ -39,14 +41,16 @@ import {
 import { VbaCompileError } from 'vba-interpreter/exec';
 import type { RtMember } from '../abi/runtime-abi';
 import { decodeSig } from '../abi/signature';
-import { Adapter, type LateNamed, type LateProc, type NativeProc } from './adapt';
+import { Adapter, type LateNamed, type NativeProc } from './adapt';
 import { classFacts, instanceOf, setv, type ClassInstance } from './classes';
 import { errHostObject } from './errors';
+import type { Handler } from './event-calls';
 import { EventSlot, raiseEvent } from './events';
 import { ldef, lv } from './let';
 import { forContinues } from './loops';
 import { named, namedRef, ObjectAccess, isP, objectOf, sy } from './objects';
 import { createLibrary } from './library';
+import { newLibraryObject } from './library-objects';
 import { ownObject } from './library-arguments';
 import { StringStatements } from './strings';
 import type { RuntimeServices } from './runtime';
@@ -76,6 +80,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		FALSE,
 		MISSING,
 		ES: EMPTY_STR,
+		NS: NULL_STR,
 		vInt,
 		vLng,
 		vSng,
@@ -186,6 +191,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		ixD: st.ixD,
 		arr: st.arr,
 		arrOf: st.arrOf,
+		pArr: st.pArr,
+		whole: st.whole,
 		arrayOf: st.arrayOf,
 		redim: st.redim,
 		redimV: st.redimV,
@@ -225,7 +232,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		newObj: reg.newObj,
 		raiseEvent: (self: ClassInstance, name: string, args: readonly Ref[]) =>
 			raiseEvent(self, name, args),
-		eventSlot: () => new EventSlot(s.entry),
+		eventSlot: () => new EventSlot(s.entry, s.events, s.connections),
 		handlers: (entries: readonly unknown[]) => handlerMap(s.adapter, entries),
 		each: (v: ConstructorParameters<typeof ForEachCursor>[0]) => new ForEachCursor(v),
 		eachBroken: () => ForEachCursor.broken(),
@@ -254,6 +261,26 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		dynLet: g.dynLet,
 		typeIs: (v: Value, name: string) => typeIs(v, name, classFacts),
 		B: createLibrary(s.session),
+		fk: s.addresses.fk,
+		vk: s.addresses.vk,
+		kr: s.addresses.kr,
+		varPtr: s.addresses.varPtr,
+		strPtr: s.addresses.strPtr,
+		objPtr: s.addresses.objPtr,
+		procPtr: s.addresses.procPtr,
+		notArr: s.addresses.notArr,
+		defDll: s.declares.defDll,
+		dll: s.declares.dll,
+		newLib: (name: string, own: string): MaybePromise<Value> =>
+			newLibraryObject(s.session, name) ?? g.create(own),
+		newData: s.structs.create,
+		lazyForm: s.forms.lazyForm,
+		uf: s.forms.use,
+		ufo: s.forms.useAlias,
+		ufi: s.forms.skipInitialize,
+		load: s.forms.load,
+		unload: s.forms.unload,
+		hostEvents: s.hostEvents.deliver,
 		lb: st.lb,
 		ub: st.ub,
 		self: instanceOf,
@@ -280,20 +307,20 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		fName: s.files.name,
 		pinE: s.guard.pins.elem,
 		pinT: s.guard.pins.temp,
+		pinV: s.guard.pins.value,
 		autoEl: st.autoEl,
 	};
 	return Object.freeze(facade);
 }
 
 /** `[event, nativeFn, sig, event, nativeFn, sig, ...]` as a map of late-bound handlers. */
-function handlerMap(adapter: Adapter, entries: readonly unknown[]): ReadonlyMap<string, LateProc> {
-	const map = new Map<string, LateProc>();
+function handlerMap(adapter: Adapter, entries: readonly unknown[]): ReadonlyMap<string, Handler> {
+	const map = new Map<string, Handler>();
 	for (let i = 0; i + 2 < entries.length; i += 3) {
 		const name = String(entries[i]).toLowerCase();
-		map.set(
-			name,
-			adapter.lateBound(entries[i + 1] as NativeProc, decodeSig(String(entries[i + 2])), true),
-		);
+		const sig = decodeSig(String(entries[i + 2]));
+		const proc = adapter.lateBound(entries[i + 1] as NativeProc, sig, true);
+		map.set(name, { name, params: sig.params.length, proc });
 	}
 	return map;
 }

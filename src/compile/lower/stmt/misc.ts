@@ -10,27 +10,16 @@ import type {
 	RaiseEventStatement,
 	ReDimStatement,
 } from 'vba-interpreter/lang';
-import { scalarType, type ScalarTypeName } from 'vba-interpreter/semantic';
 import { storageVtOf } from '../repr';
 import { array, exprStmt, lit, method, prop, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
+import { InitialValues } from '../init';
 import type { StatementScope } from './context';
 import { outputParts } from './output';
 
 const VARIANT_VT = 12;
-
-/** The type `As` gives the elements of an array in a Variant (a record type is not supported). */
-function elementType(clause: ReDimStatement['clauses'][number]): { readonly vt: number } | null {
-	const as = clause.asClause;
-	const name = as?.type.builtin;
-	if (!as || !name || as.fixedLength || name === 'Any') return null;
-	if (name === 'Variant') return { vt: VARIANT_VT };
-	return name === 'Object' ? OBJECT_ELEMENT : { vt: scalarType(name as ScalarTypeName).vt };
-}
-
-const OBJECT_ELEMENT = { vt: 9 };
 
 export class MiscLowerer {
 	constructor(private readonly scope: StatementScope) {}
@@ -84,11 +73,15 @@ export class MiscLowerer {
 				continue;
 			}
 			const declared = this.L.typeOf(c.target);
-			const named = declared.kind === 'array' ? null : elementType(c);
+			const named = declared.kind === 'array' ? null : this.L.ctx.bound.redimType(c);
 			const elemVt =
-				declared.kind === 'array' ? storageVtOf(declared.element) : (named?.vt ?? VARIANT_VT);
+				declared.kind === 'array'
+					? storageVtOf(declared.element)
+					: named
+						? storageVtOf(named)
+						: VARIANT_VT;
 			const v = this.L.coerce.toValue({ expr: place.read(), repr: place.repr, type: place.type });
-			const typed = named ? [lit(true)] : [];
+			const typed = named ? [lit(true), ...new InitialValues(this.L).element(named)] : [];
 			const resized = rtCall('redimV', v, lit(elemVt), bounds, lit(s.preserve), ...typed);
 			out.push(
 				place.write(

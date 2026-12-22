@@ -10,7 +10,9 @@
 //   does. Code that never touches objects is compiled exactly as without lifetimes.
 // Every fact is a fixpoint over `facts.callees`, so the cost is linear in calls times rounds.
 import { forEachChild } from 'vba-interpreter/lang';
+import type { LowerOptions } from './options';
 import type {
+	Binding,
 	BoundModule,
 	BoundProcedure,
 	BoundProgram,
@@ -25,6 +27,11 @@ export function holdsObjects(t: StaticType): boolean {
 	return t.kind === 'object' || t.kind === 'variant';
 }
 
+/** What a class module's lifecycle events are named after. */
+const eventPrefix = (m: BoundModule): string => (m.kind === 'form' ? 'UserForm' : 'Class');
+
+const LOOPS = new Set<string>(['DoLoop', 'While', 'For', 'ForEach']);
+
 type AnyNode = Parameters<typeof forEachChild>[0];
 
 /**
@@ -36,6 +43,8 @@ const waitsOnPlatform = (node: AnyNode): boolean =>
 /** File statements that store into their variables (the binder records no write for them). */
 const FILLING_FILE_STATEMENTS = new Set<string>(['Input', 'LineInput', 'Get']);
 
+const ADDRESS = new Set(['VarPtr', 'StrPtr']);
+
 interface ProcScan {
 	/** Touches a module, Static or instance variable that some code writes. */
 	sharedState: boolean;
@@ -45,8 +54,8 @@ interface ProcScan {
 	interfaceCall: boolean;
 	/** Reads, stores or creates something that can hold an object. */
 	touchesObjects: boolean;
-	/** Has a file statement that may wait on the platform. */
-	waitsOnFiles: boolean;
+	/** Has a file statement or a DLL call that may wait on the platform. */
+	waits: boolean;
 	/** Has a file statement that stores into variables (Input #, Line Input #, Get). */
 	fillsFromFiles: boolean;
 }
@@ -59,18 +68,26 @@ export class ProgramAnalysis {
 	readonly lifetimes: boolean;
 	/** Procedures that count references, release their locals and collect terminated objects. */
 	readonly lifetimeProcs = new Set<BoundProcedure>();
+	/** Some procedure uses VarPtr or StrPtr: references carry their variable's key. */
+	readonly usesAddresses: boolean;
 	private readonly terminators: BoundProcedure[] = [];
 	private readonly scans = new Map<BoundProcedure, ProcScan>();
 
-	constructor(private readonly bound: BoundProgram) {
+	constructor(
+		private readonly bound: BoundProgram,
+		private readonly options: LowerOptions,
+	) {
 		for (const m of bound.modules) for (const i of m.implements) this.interfaces.add(i);
 		const procs = bound.modules.flatMap((m) => m.procedures);
 		for (const p of procs) this.scans.set(p, this.scan(p));
 		for (const m of bound.modules) {
-			const t = m.kind === 'class' ? m.handler('Class', 'Terminate') : null;
+			const t = m.perInstance ? m.handler(eventPrefix(m), 'Terminate') : null;
 			if (t) this.terminators.push(t);
 		}
-		this.lifetimes = this.terminators.length > 0;
+		this.usesAddresses = procs.some((p) => [...p.facts.library].some((e) => ADDRESS.has(e.name)));
+		this.lifetimes =
+			this.terminators.length > 0 ||
+			(options.formObjects === true && bound.modules.some((m) => m.kind === 'form'));
 		if (this.lifetimes) this.solveLifetimes(procs);
 		this.solveAsync(procs);
 		this.solveByValue(procs);
@@ -81,10 +98,10 @@ export class ProgramAnalysis {
 			creates: new Set(),
 			sharedState: false,
 			interfaceCall: false,
-			waitsOnFiles: false,
+			waits: this.isLazy(p.module.name) || (this.options.yields === true && this.mayRunLong(p)),
 			fillsFromFiles: false,
 			touchesObjects:
-				p.module.kind === 'class' ||
+				p.module.perInstance ||
 				p.params.some((q) => holdsObjects(q.type)) ||
 				p.locals.some((v) => holdsObjects(v.type)) ||
 				(p.result !== null && holdsObjects(p.result.type)) ||
@@ -101,17 +118,19 @@ export class ProgramAnalysis {
 	}
 
 	private visit(node: AnyNode, out: ProcScan): void {
-		if (waitsOnPlatform(node)) out.waitsOnFiles = true;
+		if (waitsOnPlatform(node)) out.waits = true;
 		if (FILLING_FILE_STATEMENTS.has(node.kind)) out.fillsFromFiles = true;
 		if (node.kind === 'New') {
 			const t = this.bound.typeOf(node as never);
 			const cls = t.kind === 'object' && t.classModule ? this.bound.module(t.classModule) : null;
 			if (cls) out.creates.add(cls);
+			if (cls?.kind === 'form') out.waits = true;
 			out.touchesObjects = true;
 			return;
 		}
 		const b = this.bound.binding(node as never);
 		if (!b) return;
+		if (b.kind === 'declare' || this.usesForm(b)) out.waits = true;
 		if (b.kind === 'variable' || b.kind === 'implicit') {
 			this.variable(b.symbol, out);
 			if (holdsObjects(b.symbol.type)) out.touchesObjects = true;
@@ -121,17 +140,59 @@ export class ProgramAnalysis {
 		}
 	}
 
+	private isLazy(module: string): boolean {
+		return this.options.lazyForms?.has(module.toLowerCase()) ?? false;
+	}
+
+	/** Naming a form may load it, which can wait on its host. */
+	private usesForm(b: Binding): boolean {
+		switch (b.kind) {
+			case 'class':
+				return b.module.kind === 'form';
+			case 'variable':
+				return b.symbol.scope === 'module' && this.isLazy(b.symbol.module);
+			case 'documentObject':
+				return this.isLazy(b.module.name);
+			case 'hostGlobal':
+				return (this.options.lazyForms?.size ?? 0) > 0;
+			default:
+				return false;
+		}
+	}
+
+	/** A loop, a jump back or recursion: what can hold the thread. */
+	private mayRunLong(p: BoundProcedure): boolean {
+		if (p.facts.hasGoTo || p.facts.hasGoSub || p.facts.hasResume) return true;
+		const seen = new Set<BoundProcedure>();
+		const calls = [...p.facts.callees];
+		while (calls.length > 0) {
+			const c = calls.pop() as BoundProcedure;
+			if (c === p) return true;
+			if (seen.has(c)) continue;
+			seen.add(c);
+			calls.push(...c.facts.callees);
+		}
+		const nodes: AnyNode[] = [...p.declaration.body];
+		while (nodes.length > 0) {
+			const node = nodes.pop() as AnyNode;
+			if (LOOPS.has(node.kind)) return true;
+			forEachChild(node, (c) => nodes.push(c));
+		}
+		return false;
+	}
+
 	private variable(v: VariableSymbol, out: ProcScan): void {
 		if (v.scope !== 'local' && v.scope !== 'result' && v.usage.written) out.sharedState = true;
 		const t = v.type.kind === 'array' ? v.type.element : v.type;
 		if (v.isNew && t.kind === 'object' && t.classModule) {
 			const cls = this.bound.module(t.classModule);
 			if (cls) out.creates.add(cls);
+			if (cls?.kind === 'form') out.waits = true;
 		}
 	}
 
 	private initializer(cls: BoundModule): BoundProcedure | null {
-		return cls.handler('Class', 'Initialize');
+		return cls.handler(eventPrefix(cls), 'Initialize');
 	}
 
 	/**
@@ -173,7 +234,7 @@ export class ProgramAnalysis {
 				f.dynamic ||
 				f.raisesEvents ||
 				scan.interfaceCall ||
-				scan.waitsOnFiles ||
+				scan.waits ||
 				f.implicitCalls ||
 				[...f.library].some((e) => e.async)
 			) {
@@ -216,6 +277,7 @@ export class ProgramAnalysis {
 			const scan = this.scans.get(p) as ProcScan;
 			const leaf =
 				f.callees.size === 0 &&
+				!this.usesAddresses &&
 				!f.dynamic &&
 				!f.raisesEvents &&
 				scan.creates.size === 0 &&

@@ -5,7 +5,6 @@
 import {
 	DEFAULT_EXEC_LIMITS,
 	type VbaExecLimits,
-	type VbaProgram,
 	type VbaProgramDiagnostic,
 	type VbaProgramOptions,
 	type VbaStackFrame,
@@ -13,11 +12,14 @@ import {
 import { toVbaError } from 'vba-interpreter/runtime';
 import { CompiledProgram } from '../load/program';
 import { createFacade } from '../rt/facade';
+import type { HostedProgram, HostOptions } from '../rt/host-options';
 import { RuntimeServices } from '../rt/runtime';
 import { procedureKey, type PreparedProgram } from './prepared';
 
 /** How a compiled program runs: the executor options that are not the source. */
-export type RunOptions = Omit<VbaProgramOptions, 'modules' | 'constants'>;
+export type { HostedProgram, HostEvent, HostOptions } from '../rt/host-options';
+
+export interface RunOptions extends Omit<VbaProgramOptions, 'modules' | 'constants'>, HostOptions {}
 
 /** Evaluates the generated body with the runtime facade. */
 export type BodyLoader = (facade: Readonly<Record<string, unknown>>) => void;
@@ -27,13 +29,23 @@ const NO_SPAN = {
 	end: { offset: 0, line: 1, column: 1 },
 };
 
+function hostOptions(o: HostOptions): HostOptions {
+	return {
+		...(o.unloadUserForm ? { unloadUserForm: o.unloadUserForm } : {}),
+		...(o.createUserForm ? { createUserForm: o.createUserForm } : {}),
+		...(o.dataStructs ? { dataStructs: o.dataStructs } : {}),
+		...(o.maxDataStructs !== undefined ? { maxDataStructs: o.maxDataStructs } : {}),
+		...(o.takeHostEvents ? { takeHostEvents: o.takeHostEvents } : {}),
+	};
+}
+
 /** Loads `prepared`'s body with `load` and returns the program. */
 export function instantiate(
 	prepared: PreparedProgram,
 	load: BodyLoader,
 	options: RunOptions = {},
 	firstModule = '',
-): VbaProgram {
+): HostedProgram {
 	const limits: VbaExecLimits = { ...DEFAULT_EXEC_LIMITS, ...options.limits };
 	const services = new RuntimeServices({
 		session: { ...options.session, limits },
@@ -47,6 +59,7 @@ export function instantiate(
 		...(options.globalObject ? { globalObject: options.globalObject } : {}),
 		...(options.documentObjects ? { documentObjects: options.documentObjects } : {}),
 		lifetimes: prepared.lifetimes,
+		...hostOptions(options),
 	});
 	const lines = prepared.lines;
 	const locate = (): VbaStackFrame | undefined => {
@@ -58,7 +71,7 @@ export function instantiate(
 	// procedure runs; only a failure of the whole body (its initialisers) stops it all.
 	let loadError: VbaProgramDiagnostic | null = null;
 	try {
-		services.guard.begin();
+		services.guard.begin(false);
 		load(createFacade(services));
 	} catch (e) {
 		const err = toVbaError(e);
@@ -88,6 +101,7 @@ export function instantiate(
 		if (key in prepared.blocking) return prepared.blocking[key] ?? null;
 		return prepared.moduleErrors[module.toLowerCase()] ?? null;
 	};
+	services.events.blocking = blocking;
 	return new CompiledProgram({
 		services,
 		diagnostics,

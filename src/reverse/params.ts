@@ -130,11 +130,14 @@ export class ParameterWriter {
 			if (
 				right.type !== 'CallExpression' ||
 				right.callee.type !== 'Identifier' ||
-				this.ctx.helpers.get(right.callee.name) !== 'unwrapOptionalValue' ||
+				!['unwrapOptionalValue', 'paramArray'].includes(
+					this.ctx.helpers.get(right.callee.name) ?? '',
+				) ||
 				right.arguments.length !== 1 ||
 				right.arguments[0]?.type !== 'Identifier' ||
 				right.arguments[0].name !== e.left.name ||
-				!this.unwrapped.delete(e.left.name)
+				(this.ctx.helpers.get(right.callee.name) === 'unwrapOptionalValue' &&
+					!this.unwrapped.delete(e.left.name))
 			)
 				break;
 			first++;

@@ -12,6 +12,8 @@ import { array, lit, prop, rt, rtCall, seq } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import { holdsObjects } from '../analysis';
 import type { Lowering } from '../lowering';
+import { countsObjects } from '../places';
+import type { Repr } from '../repr';
 
 /** Late-bound arguments: the positional ones as an array, and a map of the named ones. */
 export interface LateArguments {
@@ -27,12 +29,20 @@ export class ArgumentLowerer {
 		const out: JsExpr[] = [];
 		proc.params.forEach((p, i) => {
 			if (p.paramArray) {
-				out.push(rtCall('arrOf', array(site.rest.map((e) => this.L.restValue(e))), lit(0)));
+				out.push(rtCall('pArr', this.rest(site)));
 				return;
 			}
 			out.push(this.nativeArg(p, site.params[i] ?? null));
 		});
 		return out;
+	}
+
+	/** A ParamArray's arguments: references to the caller's variables, values otherwise. */
+	rest(site: CallSite): Extract<JsExpr, { k: 'array' }> {
+		const items = site.rest.map((e, i) =>
+			e && site.restPassing?.[i] === 'ref' ? this.reference(e) : this.L.restValue(e),
+		);
+		return { k: 'array', items };
 	}
 
 	private nativeArg(p: ParamSymbol, arg: BoundArgument | null): JsExpr {
@@ -46,7 +56,11 @@ export class ArgumentLowerer {
 		}
 		const value = this.L.stored(arg.expression, sigs.repr(p));
 		const name = this.L.checkedClass(p.type, this.L.typeOf(arg.expression));
-		return name === null ? value : rtCall('setv', value, lit(name));
+		return this.held(
+			arg.expression,
+			name === null ? value : rtCall('setv', value, lit(name)),
+			sigs.repr(p),
+		);
 	}
 
 	/**
@@ -93,6 +107,18 @@ export class ArgumentLowerer {
 		if (!this.L.ctx.lifetime || !holdsObjects(this.L.typeOf(e))) return rtCall('tmp', value);
 		this.L.ctx.pins++;
 		return rtCall('pinT', value);
+	}
+
+	/**
+	 * An object made for a ByVal argument is held until the statement ends when objects are
+	 * counted: the callee clearing its parameter does not terminate it.
+	 */
+	private held(e: Expression, value: JsExpr, repr: Repr): JsExpr {
+		if (!this.L.ctx.lifetime || !countsObjects(repr)) return value;
+		if (e.kind !== 'New' && (e.kind !== 'CallOrIndex' || !holdsObjects(this.L.typeOf(e))))
+			return value;
+		this.L.ctx.pins++;
+		return rtCall('pinV', value);
 	}
 
 	/** True for an expression `reference` can point at (a variable, element or field). */
