@@ -12,7 +12,7 @@ import {
 } from 'vba-interpreter/semantic';
 import { interfaceMember as qualified } from '../../abi/interface-member';
 import { array, assign, call, exprStmt, lit, rt, rtCall } from '../../ir/build';
-import type { JsExpr, JsStmt } from '../../ir/nodes';
+import type { JsExpr, JsId, JsStmt } from '../../ir/nodes';
 import { holdsObjects } from '../analysis';
 import { ME } from '../context';
 import { LowerError } from '../errors';
@@ -29,7 +29,11 @@ export class PropertyStoreLowerer {
 		site: CallSite,
 		value: JsExpr,
 		set: boolean,
+		/** What `value` was lowered from. */
+		source: Expression | null = null,
 	): JsStmt[] {
+		const { held } = this.L;
+		const given = [...site.params.map((a) => a?.expression), ...site.rest];
 		const proc = set ? group.set : group.let;
 		if (!proc)
 			throw new LowerError(`${group.name} has no Property ${set ? 'Set' : 'Let'}`, target.span);
@@ -41,22 +45,26 @@ export class PropertyStoreLowerer {
 				return a?.expression ? this.L.value(a.expression) : rt('MISSING');
 			});
 			const name = lit(qualified(proc.module.name, proc.name));
-			const store = rtCall(set ? 'mset' : 'mlet', this.object(target), name, array(values), value);
+			const object = held.lend(this.object(target), [...given, source]);
+			const indices = array(held.list(given.slice(0, values.length), values));
+			const store = rtCall(set ? 'mset' : 'mlet', object, name, indices, value);
 			return [exprStmt(this.L.settle(store))];
 		}
 		const id = this.L.ctx.program.procs.get(proc);
 		if (!id) throw new LowerError(`No code for ${proc.qualifiedName}`, target.span);
 		// Early bound, Office evaluates the object, then the right side, then the arguments.
-		const receiver = this.receiver(target, proc);
+		const receiver = this.receiver(target, proc, [...given, source]);
 		const r = receiver && receiver !== ME ? this.hoist(receiver) : { pre: [], ref: receiver };
-		const t = this.hoist(value);
-		const args = this.L.calls.args.native(proc, site).slice(0, proc.params.length - 1);
+		const t = this.hoist(held.lend(value, given));
+		const backs: JsId[] = [];
+		const args = this.L.calls.args.native(proc, site, backs).slice(0, proc.params.length - 1);
 		args.push(this.valueArg(proc, t.ref));
 		const callExpr = call(id, ...(r.ref ? [r.ref] : []), ...args);
+		const called = this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc));
 		return [
 			...r.pre,
 			...t.pre,
-			exprStmt(this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc))),
+			exprStmt(backs.length > 0 ? rtCall('back', called, ...backs) : called),
 		];
 	}
 
@@ -87,13 +95,18 @@ export class PropertyStoreLowerer {
 		);
 	}
 
-	private receiver(target: Expression, proc: BoundProcedure): JsExpr | null {
+	private receiver(
+		target: Expression,
+		proc: BoundProcedure,
+		later: readonly (Expression | null | undefined)[],
+	): JsExpr | null {
 		const module = proc.module;
 		if (!module.hasMe) return null;
 		if (module.kind === 'document' && module !== this.L.ctx.module) {
 			return this.L.exprs.names.document(module);
 		}
-		if (target.kind === 'MemberAccess') return rtCall('self', this.object(target));
+		if (target.kind === 'MemberAccess')
+			return rtCall('self', this.L.held.lend(this.object(target), later));
 		return ME;
 	}
 

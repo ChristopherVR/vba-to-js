@@ -26,7 +26,7 @@ import { hostValue, invokeHost } from './objects';
 import type { RunEntry } from './entry';
 import type { Handler } from './event-calls';
 import type { FormInstances } from './form-instances';
-import { releaseFields, type Lifetimes, type Terminable } from './lifetime';
+import { releaseFields, variantFields, type Lifetimes, type Terminable } from './lifetime';
 import { isP } from './promise';
 
 /** Each accessor has its own signature. The final Let or Set parameter is the
@@ -69,6 +69,8 @@ export class CompiledClass {
 	initialize: LateProc | undefined;
 	/** `Class_Terminate`, if declared (may be asynchronous). */
 	terminator: LateProc | undefined;
+	/** The fields that are Variants, known once an instance was made. */
+	private variants: ReadonlySet<string> | undefined;
 
 	constructor(readonly options: ClassOptions) {}
 
@@ -109,6 +111,11 @@ export class CompiledClass {
 		return implemented ? this.interfaceMembers.get(`${iface.toLowerCase()}_${key}`) : undefined;
 	}
 
+	/** Empties the variables of a terminated instance. */
+	clear(inst: ClassInstance): void {
+		releaseFields(inst.f, this.variants ?? new Set());
+	}
+
 	/** `New Class`: fields, then Class_Initialize. `made` sees the instance before that runs. */
 	create(made?: (o: VObj) => void): MaybePromise<VObj> {
 		const inst = new ClassInstance(this, undefined);
@@ -118,6 +125,7 @@ export class CompiledClass {
 			life.queue(inst);
 		}
 		this.options.init(inst);
+		if (life?.on) this.variants ??= variantFields(inst.f);
 		const obj: VObj = { vt: 9, v: inst };
 		made?.(obj);
 		const init = this.initialize;
@@ -167,7 +175,10 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		named?: LateNamed,
 	): MaybePromise<Value> {
 		const m = this.cls.lookup(name);
-		if (!m) return this.awaiting(invokeHost(this.fallback(), kind, name, args, named));
+		if (!m)
+			return this.awaiting(
+				invokeHost(this.fallback(), kind, name, args, named, this.cls.options.life?.on ?? false),
+			);
 		const method = kind === 'get' ? (m.get ?? m.call) : (m.call ?? m.get);
 		if (!method) throw new VbaRuntimeError(kind === 'get' && (m.let || m.set) ? 394 : 438);
 		if (method.bare && args.length > 0) {
@@ -256,7 +267,7 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 	}
 
 	release(): void {
-		if (--this.refs > 0 || this.escaped || this.terminated) return;
+		if (this.refs === 0 || --this.refs > 0 || this.escaped || this.terminated) return;
 		this.cls.options.life?.queue(this);
 	}
 
@@ -270,7 +281,7 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		if (this.terminated || this.escaped || this.refs > 0) return undefined;
 		this.terminated = true;
 		const done = (): undefined => {
-			releaseFields(this.f);
+			this.cls.clear(this);
 			this.onTerminated?.();
 			return undefined;
 		};

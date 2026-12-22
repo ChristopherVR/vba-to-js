@@ -6,17 +6,22 @@
 // as the interrupted code had it. All of it is generated only when some class has a Terminate, and
 // only into procedures that can touch an object, so other code pays nothing.
 //
-// Pins keep what a call borrows for the statement that makes it: an array whose element is passed
-// ByRef is locked (ReDim raises 10, as in Office). They do not depend on lifetimes. The temporary
-// objects a call is given are held by the activation that takes them (`hold`), so an error that
-// leaves it releases them before the caller's handler runs.
+// An array or a record is owned by the variables that hold it and holds what is in it meanwhile
+// (vba-interpreter's `Holder`), so every operation here takes any value. The value a store retains is
+// the variable's own copy: lowering copies before it stores.
+//
+// The temporary objects a call is given are held by the activation that takes them (`hold`), so an
+// error that leaves it releases them before the caller's handler runs. What a statement borrows
+// while it is evaluated is in `pins.ts`.
 import { isTrappable } from 'vba-interpreter/exec';
 import {
+	assignRecord,
 	collectTerminations,
-	escape,
+	EMPTY,
+	isHeld,
+	NOTHING,
 	release,
 	retain,
-	tempRef,
 	VbaArray,
 	VbaRuntimeError,
 	ForEachCursor,
@@ -25,8 +30,8 @@ import {
 	type Ref,
 	type Value,
 } from 'vba-interpreter/runtime';
-import { ElementRef } from './addresses';
 import { EventSlot } from './events';
+import { ConvertedRef, HeldCell } from './held-cell';
 import { isRef } from './late-arg';
 import type { RunSlot } from './guard';
 import { ParamArray } from './param-array';
@@ -36,8 +41,6 @@ import { isP } from './promise';
 export interface Terminable {
 	terminate(): MaybePromise<void>;
 }
-
-const NOTHING: Value = { vt: 9, v: null };
 
 /** A store into a Variant: the array a For Each walks stays in it until the loop ends. */
 export const hs = (next: Value, old: Value): Value => {
@@ -58,24 +61,24 @@ export class Lifetimes {
 		if (this.on) this.slot.q.push(o, this.slot.g.depth);
 	}
 
-	/** A counted store: retains what is stored, releases what it replaces. */
+	/** A counted store: retains what is stored, then releases what it replaces. */
 	readonly sw = (next: Value, old: Value): Value => {
-		if (next.vt === 9) retain(next);
-		if (old.vt === 9) release(old);
-		else if (old.vt === 8192) hs(next, old);
+		if (old.vt === 8192) hs(next, old);
+		if (isHeld(next)) retain(next);
+		if (isHeld(old)) release(old);
 		return next;
 	};
 
 	/** A With block's subject: held until the block ends (or the procedure, after Exit or GoTo). */
 	readonly ws = (next: Value, old: Value | null | undefined): Value => {
-		if (next.vt === 9) retain(next);
-		if (old && old.vt === 9) release(old);
+		retain(next);
+		if (old) release(old);
 		return next;
 	};
 
-	/** `Me`: held for its activation. */
+	/** `Me`, held for its activation, and a record made for a variable. */
 	readonly hd = (v: Value): Value => {
-		if (v.vt === 9) retain(v);
+		retain(v);
 		return v;
 	};
 
@@ -83,22 +86,22 @@ export class Lifetimes {
 	readonly tmpO = (v: Value): Ref => new HeldCell(v);
 
 	/**
-	 * What an activation holds of its object arguments: its own copy of each value and, until it
-	 * is over, what its caller passed, whatever the parameters are set to.
+	 * What an activation holds of its arguments: its own copy of each value and, until it is over,
+	 * the objects its caller passed, whatever the parameters are set to.
 	 */
 	readonly hold = (...params: (Value | Ref | undefined)[]): Held | null => {
 		let held: Held | null = null;
 		for (const p of params) {
 			if (p === undefined) continue;
 			if (!isRef(p)) {
-				if (p.vt === 8192 && p.v instanceof ParamArray)
-					for (const v of p.v.plain()) (held ??= new Held()).keep(v);
-				if (p.vt !== 9) continue;
-				(held ??= new Held()).keep(p);
+				if (!isHeld(p)) continue;
 				retain(p);
+				if (p.vt === 9) (held ??= new Held()).keep(p);
+				else if (p.vt === 8192 && p.v instanceof ParamArray)
+					for (const v of p.v.temporaries) (held ??= new Held()).keep(v);
 			} else if (p instanceof HeldCell && p.adopt()) {
 				(held ??= new Held()).cells.push(p);
-				held.keep(p.get());
+				if (!(p instanceof ConvertedRef)) held.keep(p.get());
 			}
 		}
 		return held;
@@ -109,22 +112,16 @@ export class Lifetimes {
 		if (p instanceof HeldCell && held?.cells.includes(p)) release(p.get());
 	};
 
-	/** Releases a variable that goes away: its object, its array's elements, a loop's cursor. */
+	/** Releases a variable that goes away: its object, array or record, a loop's cursor. */
 	readonly rl = (
 		v: Value | VbaArray | HeldCell | Held | ForEachCursor | null | undefined,
 	): null => {
-		if (v instanceof VbaArray) v.releaseAll();
+		if (!v) return null;
+		if (v instanceof ForEachCursor) v.close();
 		else if (v instanceof HeldCell) release(v.get());
-		else if (v instanceof Held) v.release();
-		else if (v instanceof ForEachCursor) v.close();
-		else if (v && v.vt === 9) release(v);
+		else if (v instanceof VbaArray || v instanceof Held) v.release();
+		else release(v);
 		return null;
-	};
-
-	/** A value stored where references are not counted (a UDT field): never terminated early. */
-	readonly esc = (v: Value): Value => {
-		escape(v);
-		return v;
 	};
 
 	/**
@@ -171,32 +168,6 @@ const terminate = (o: Terminable): MaybePromise<void> => o.terminate();
 /** What leaves Class_Terminate instead of being dropped: Stop, End and aborts. */
 const escapesTerminate = (e: unknown): boolean => !isTrappable(e);
 
-/**
- * The storage of a ByRef argument that names no variable. It counts the reference it holds once an
- * activation adopts it: a call that never starts holds nothing.
- */
-export class HeldCell implements Ref {
-	private readonly cell: Ref;
-	private counts = false;
-	constructor(value: Value) {
-		this.cell = tempRef(value);
-	}
-	/** True for the first activation that takes it; the ones it passes it on to borrow it. */
-	adopt(): boolean {
-		if (this.counts) return false;
-		this.counts = true;
-		retain(this.cell.get());
-		return true;
-	}
-	readonly get = (): Value => this.cell.get();
-	readonly set = (next: Value): void => {
-		const old = this.cell.get();
-		if (this.counts) retain(next);
-		this.cell.set(next);
-		if (this.counts) release(old);
-	};
-}
-
 /** The temporaries an activation holds for its caller. */
 class Held {
 	readonly cells: HeldCell[] = [];
@@ -211,49 +182,36 @@ class Held {
 	}
 }
 
-/** The borrows of the statements in progress, innermost last. */
-export class Pins {
-	private readonly held: VbaArray[] = [];
-
-	get size(): number {
-		return this.held.length;
-	}
-
-	/**
-	 * `a(i)` passed ByRef: the caller raises error 9 for an element that does not exist, and the
-	 * array cannot be resized until the statement ends.
-	 */
-	readonly elem = (a: VbaArray, indices: readonly number[]): Ref => {
-		a.offset(indices);
-		a.locked++;
-		this.held.push(a);
-		return new ElementRef(a, indices);
-	};
-
-	/** Gives back what was borrowed since `mark`. */
-	readonly unpin = (mark: number): void => {
-		while (this.held.length > mark) {
-			const a = this.held.pop() as VbaArray;
-			a.locked = Math.max(0, a.locked - 1);
-		}
-	};
-}
-
 /**
- * Releases the objects an instance's fields hold (after its Class_Terminate) and disconnects its
- * `WithEvents` variables, so an event raised later finds no handler of it.
+ * Empties the variables of an instance (after its Class_Terminate): what they hold goes, and an
+ * event raised later finds no handler of it. A procedure of the instance may still be running, or
+ * reach it later: what it stores then is counted, so each variable keeps or renews its storage.
+ * `variants` are the fields that start Empty.
  */
-export function releaseFields(fields: Record<string, unknown>): void {
+export function releaseFields(
+	fields: Record<string, unknown>,
+	variants: ReadonlySet<string>,
+): void {
 	for (const key of Object.keys(fields)) {
 		const x = fields[key];
-		if (x instanceof VbaArray) x.releaseAll();
-		else if (x instanceof EventSlot) x.unbind();
-		else if (isObjectValue(x)) {
-			fields[key] = NOTHING;
+		if (x instanceof VbaArray) {
+			if (x.elemVt === 9 || x.elemVt === 12 || x.elemVt === 36) x.reset();
+		} else if (x instanceof EventSlot) x.unbind();
+		else if (isValue(x) && (isHeld(x) || variants.has(key))) {
+			if (variants.has(key)) fields[key] = EMPTY;
+			else if (x.vt === 9) fields[key] = NOTHING;
+			else if (x.vt === 36) {
+				if (x.v.type.holds) assignRecord(x.v, x.v.type.create());
+				continue;
+			}
 			release(x);
 		}
 	}
 }
 
-const isObjectValue = (x: unknown): x is Value =>
-	typeof x === 'object' && x !== null && (x as { vt?: unknown }).vt === 9;
+/** The fields of a new instance that are Variants. */
+export function variantFields(fields: Readonly<Record<string, unknown>>): ReadonlySet<string> {
+	return new Set(Object.keys(fields).filter((key) => fields[key] === EMPTY));
+}
+
+const isValue = (x: unknown): x is Value => typeof x === 'object' && x !== null && 'vt' in x;

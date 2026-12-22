@@ -138,13 +138,15 @@ export class CallLowerer {
 		const proc = use === 'statement' ? (group.method ?? group.get) : group.reader;
 		if (!proc) throw new LowerError(`${group.name} cannot be called here`, target.span);
 		const binding = this.L.ctx.bound.binding(target) ?? null;
-		const receiver = this.receiver(target, binding, proc);
+		const receiver = this.receiver(target, binding, proc, site);
 		if (receiver === 'late') return this.lateProcedure(target, proc, site, use);
 		const id = this.L.ctx.program.procs.get(proc);
 		if (!id) throw new LowerError(`No code for ${proc.qualifiedName}`, target.span);
-		const native = this.args.native(proc, site);
+		const backs: JsId[] = [];
+		const native = this.args.native(proc, site, backs);
 		const callExpr = call(id, ...(receiver ? [receiver] : []), ...native);
-		const settled = this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc));
+		const called = this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc));
+		const settled = backs.length > 0 ? rtCall('back', called, ...backs) : called;
 		const ret = this.L.ctx.program.sigs.returns(proc);
 		if (!ret) return variant(settled);
 		return { expr: settled, repr: ret, type: proc.returnType ?? VARIANT };
@@ -159,7 +161,10 @@ export class CallLowerer {
 		group: PropertyGroup,
 		args: readonly Argument[],
 	): Lowered {
-		const v = this.L.coerce.toValue(this.result(target, group));
+		const v = this.L.held.base(
+			this.L.coerce.toValue(this.result(target, group)),
+			args.map((a) => a.value),
+		);
 		const { values, named } = this.args.late(args);
 		const indexed = rtCall('idx', v, values, ...(named ? [named] : []));
 		return variant(this.L.settle(indexed));
@@ -175,6 +180,7 @@ export class CallLowerer {
 		target: Expression,
 		b: Binding | null,
 		proc: BoundProcedure,
+		site: CallSite,
 	): JsExpr | null | 'late' {
 		const module = proc.module;
 		if (!module.hasMe) return null;
@@ -183,7 +189,8 @@ export class CallLowerer {
 		}
 		if (b?.kind === 'procedure' && b.receiver === 'object' && target.kind === 'MemberAccess') {
 			if (this.L.ctx.program.analysis.interfaces.has(module)) return 'late';
-			return rtCall('self', this.L.exprs.names.object(target));
+			const later = [...site.params.map((a) => a?.expression), ...site.rest];
+			return rtCall('self', this.L.held.lend(this.L.exprs.names.object(target), later));
 		}
 		return ME;
 	}
@@ -197,17 +204,21 @@ export class CallLowerer {
 	): Lowered {
 		if (target.kind !== 'MemberAccess')
 			throw new LowerError('Late call without object', target.span);
-		const object = checkedReceiver(
-			this.L,
-			this.L.exprs.names.object(target),
-			site.params.map((a) => a?.expression ?? null),
+		const given = site.params.map((a) => a?.expression ?? null);
+		const object = this.L.held.lend(
+			checkedReceiver(this.L, this.L.exprs.names.object(target), given),
+			[...given, ...site.rest],
 		);
-		const values = proc.params.flatMap((p, i) => {
+		const items = proc.params.flatMap((p, i) => {
 			if (p.paramArray) return [...this.args.rest(site).items];
 			const a = site.params[i];
 			if (!a?.expression) return [rt('MISSING')];
 			return [a.passing === 'ref' ? this.args.reference(a.expression) : this.L.value(a.expression)];
 		});
+		const sources = proc.params.flatMap((p, i) =>
+			p.paramArray ? [...site.rest] : [given[i] ?? null],
+		);
+		const values = this.L.held.list(sources, items);
 		const fn = use === 'statement' ? 'mcall' : 'mget';
 		return variant(
 			this.L.settle(rtCall(fn, object, lit(qualified(proc.module.name, proc.name)), array(values))),
@@ -246,12 +257,9 @@ export class CallLowerer {
 		// `VBA.Width 1, 5` is the statement `Width #1, 5`.
 		if (entry.runtime === 'fileWidth') return result(rtCall('fWidth', ...this.args.library(site)));
 		if (entry.convention === 'special') return result(this.special(entry, site, target));
-		const args = this.args.library(site);
-		if (entry.paramArray) {
-			const fixed = args.slice(0, entry.params.length - 1);
-			args.length = 0;
-			args.push(...fixed, array(site.rest.map((e) => this.L.restValue(e))));
-		}
+		const args = entry.paramArray
+			? this.args.libraryRest(site, entry.params.length - 1)
+			: this.args.library(site);
 		const fn = prop(rt('B'), libraryKey(entry.runtime ?? ''));
 		// CDate(3000000) raises 6 from a literal or typed operand, 13 from a Variant.
 		if (entry.convention === 'conversion' && facts.typedArgument) args.push(lit(true));
@@ -267,7 +275,7 @@ export class CallLowerer {
 			case 'array':
 				return rtCall(
 					'arrOf',
-					array(site.rest.map((e) => this.L.restValue(e))),
+					...this.args.libraryRest(site, 0),
 					lit(target.kind === 'MemberAccess' ? 0 : this.L.ctx.module.options.base),
 				);
 			case 'dimarray':
@@ -373,17 +381,20 @@ export class CallLowerer {
 			const iface = this.L.ctx.bound.module(b.objectType.classModule);
 			const proc = iface?.groups.get(name.toLowerCase())?.reader;
 			const slots = proc && this.args.forInterface(proc, args);
-			if (slots) return variant(this.L.settle(rtCall(fn, object, key, slots)));
+			if (slots) {
+				const lent = this.L.held.lend(
+					object,
+					args.map((a) => a.value),
+				);
+				return variant(this.L.settle(rtCall(fn, lent, key, slots)));
+			}
 		}
 		const { values, named } = this.args.late(args, true);
+		const given = args.map((a) => a.value);
 		const on =
 			b?.kind === 'errMember'
 				? object
-				: checkedReceiver(
-						this.L,
-						object,
-						args.map((a) => a.value),
-					);
+				: this.L.held.lend(checkedReceiver(this.L, object, given), given);
 		const callExpr = named ? rtCall(fn, on, key, values, named) : rtCall(fn, on, key, values);
 		return variant(
 			b?.kind === 'errMember' && args.length === 0 ? callExpr : this.L.settle(callExpr),
@@ -408,6 +419,10 @@ export class CallLowerer {
 					: this.L.settle(rtCall('dv', v)),
 			);
 		}
-		return variant(this.L.settle(rtCall('idx', v, values, ...(named ? [named] : []))));
+		const base = this.L.held.base(
+			v,
+			args.map((a) => a.value),
+		);
+		return variant(this.L.settle(rtCall('idx', base, values, ...(named ? [named] : []))));
 	}
 }

@@ -6,6 +6,7 @@ import type { ArrayBound } from 'vba-interpreter/lang';
 import type { StaticType, UdtSymbol } from 'vba-interpreter/semantic';
 import { array, arrow, lit, rt, rtCall } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
+import { holdsObjects } from './analysis';
 import { LowerError } from './errors';
 import type { Lowering } from './lowering';
 import { reprOf, storageVtOf } from './repr';
@@ -13,7 +14,10 @@ import { reprOf, storageVtOf } from './repr';
 export class InitialValues {
 	constructor(private readonly L: Lowering) {}
 
-	/** The initial value of a variable of type `t` with bounds `bounds` (null: not an array). */
+	/**
+	 * The initial value of a variable of type `t` with bounds `bounds` (null: not an array). The
+	 * variable owns what it holds: `$.arr` makes an array it owns, a record is held here.
+	 */
 	of(t: StaticType, bounds: readonly ArrayBound[] | null): JsExpr {
 		if (t.kind === 'array') return this.array(t.element, bounds);
 		const r = reprOf(t);
@@ -22,7 +26,10 @@ export class InitialValues {
 			if (r.vt === 11) return lit(false);
 			return lit(0);
 		}
-		return this.scalarValue(t);
+		const value = this.scalarValue(t);
+		return t.kind === 'udt' && this.L.ctx.program.lifetimes && holdsObjects(t)
+			? rtCall('hd', value)
+			: value;
 	}
 
 	/** The initial Value of a non-array type. */

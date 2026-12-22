@@ -15,6 +15,11 @@ export type Modules = string | readonly VbaSourceModule[];
 export const toModules = (m: Modules): readonly VbaSourceModule[] =>
 	typeof m === 'string' ? [{ name: 'Module1', kind: 'standard', source: m }] : m;
 
+/** A debug build that never pauses: it runs as the ordinary one does. */
+export const DEBUGGED: Partial<CompileOptions> = {
+	debugger: { onPause: async () => 'continue' as const },
+};
+
 export async function runVba(
 	modules: Modules,
 	entry = 'Main',

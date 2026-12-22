@@ -96,9 +96,12 @@ export function endHeader(scope: StatementScope, pinsBefore: number, drops = tru
 	if (ctx.pins > pinsBefore) {
 		out.push(exprStmt(method(prop(GUARD, 'pins'), 'unpin', PIN_MARK)));
 	}
-	if (ctx.lifetime && drops) {
-		const collect = scope.L.settle(rtCall('gc', DEPTH, QUEUE_MARK));
-		out.push(ifStmt(bin('>', prop(QUEUE, 'size'), lit(0)), [exprStmt(collect)]));
-	}
+	if (ctx.lifetime && drops) out.push(collectQueue(scope.L));
 	return out;
+}
+
+/** `if ($q.size > 0) $.gc($d, $m)`: terminates the objects the frame dropped. */
+export function collectQueue(L: Lowering): JsStmt {
+	const collect = L.settle(rtCall('gc', DEPTH, QUEUE_MARK));
+	return ifStmt(bin('>', prop(QUEUE, 'size'), lit(0)), [exprStmt(collect)]);
 }

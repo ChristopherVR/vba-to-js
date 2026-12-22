@@ -101,7 +101,7 @@ export class ProcContext {
 	readonly heldWith: JsId[] = [];
 	/** The cursors of its For Each loops, closed when the procedure leaves. */
 	readonly heldEach: JsId[] = [];
-	/** Borrows (`$.pinE`, `$.pinT`) lowered so far: a statement that adds some gives them back. */
+	/** Borrows (`$.pinE`, `$.hw`) lowered so far: a statement that adds some gives them back. */
 	pins = 0;
 	/** Some local's address key was lowered: the prologue makes their owner. */
 	usesFrameKeys = false;

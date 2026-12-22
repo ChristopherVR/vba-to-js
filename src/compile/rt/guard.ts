@@ -8,7 +8,8 @@
 // queues behind the run instead of interleaving with it (the contract's re-entry rule).
 import { LimitGuard, type CancelSources, type VbaExecLimits } from 'vba-interpreter/exec';
 import { TerminationQueue, type MaybePromise, type WorkMeter } from 'vba-interpreter/runtime';
-import { Pins, type Terminable } from './lifetime';
+import type { Terminable } from './lifetime';
+import { Pins } from './pins';
 
 /** A wait of the run: open while it waits on its host, with the handlers that run inside it. */
 interface Wait {

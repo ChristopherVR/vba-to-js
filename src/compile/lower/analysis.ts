@@ -25,21 +25,37 @@ import type {
 	LibraryFunction,
 	ParamSymbol,
 	StaticType,
+	UdtSymbol,
 	VariableSymbol,
 } from 'vba-interpreter/semantic';
 
-/** A type whose values can hold an object reference (an object, a Variant, an array of them). */
+const recordsHold = new WeakMap<UdtSymbol, boolean>();
+
+/** A type whose values can hold an object: an object, a Variant, an array or record of them. */
 export function holdsObjects(t: StaticType): boolean {
 	if (t.kind === 'array') return holdsObjects(t.element);
-	return t.kind === 'object' || t.kind === 'variant';
+	if (t.kind !== 'udt') return t.kind === 'object' || t.kind === 'variant';
+	let holds = recordsHold.get(t.udt);
+	if (holds === undefined) {
+		recordsHold.set(t.udt, false);
+		holds = t.udt.fields.some((f) => holdsObjects(f.type));
+		recordsHold.set(t.udt, holds);
+	}
+	return holds;
 }
 
 /** Whether `Join` or `Filter` is given an array whose elements may be objects, which it reads. */
 export const listsObjects = (entry: LibraryFunction, t: StaticType): boolean =>
-	(entry.name === 'Join' || entry.name === 'Filter') && t.kind === 'array' && holdsObjects(t);
+	(entry.name === 'Join' || entry.name === 'Filter') &&
+	t.kind === 'array' &&
+	t.element.kind !== 'udt' &&
+	holdsObjects(t);
 
 /** What a class module's lifecycle events are named after. */
 const eventPrefix = (m: BoundModule): string => (m.kind === 'form' ? 'UserForm' : 'Class');
+
+/** A parameter of a scalar type or for objects, which is a variable of that type. */
+const isTyped = (p: ParamSymbol): boolean => p.type.kind === 'scalar' || p.type.kind === 'object';
 
 const LOOPS = new Set<string>(['DoLoop', 'While', 'For', 'ForEach']);
 
@@ -83,6 +99,11 @@ export class ProgramAnalysis {
 	readonly lifetimeProcs = new Set<BoundProcedure>();
 	/** The Variants some For Each walks: none takes another value inside its loop (error 10). */
 	readonly walked = new Set<VariableSymbol | ParamSymbol>();
+	/**
+	 * Some class has a typed ByRef parameter, which a late-bound call can give a Variant: references
+	 * to Variants say that they are.
+	 */
+	readonly marksVariants: boolean;
 	/** Some procedure uses VarPtr or StrPtr: references carry their variable's key. */
 	readonly usesAddresses: boolean;
 	private readonly terminators: BoundProcedure[] = [];
@@ -111,6 +132,9 @@ export class ProgramAnalysis {
 		if (this.lifetimes) this.solveLifetimes(procs);
 		this.solveAsync(procs);
 		this.solveByValue(procs);
+		const converts = (q: ParamSymbol): boolean =>
+			q.passing === 'ByRef' && isTyped(q) && !this.byValueParams.has(q);
+		this.marksVariants = procs.some((p) => p.module.hasMe && p.params.some(converts));
 	}
 
 	private scan(p: BoundProcedure): ProcScan {

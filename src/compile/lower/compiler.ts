@@ -150,6 +150,7 @@ export class Compiler {
 		const L = new Lowering(new ProcContext(program, m, null));
 		const init = new InitialValues(L);
 		const flat: JsExpr[] = [];
+		const elements: JsExpr[] = [];
 		for (const f of u.fields) {
 			const element = f.type.kind === 'array' ? f.type.element : f.type;
 			const isArray = f.bounds !== null || f.type.kind === 'array';
@@ -163,9 +164,18 @@ export class Compiler {
 			if (isArray) factory = arrow([], init.array(element, f.bounds));
 			else if (f.isNew && element.kind === 'object')
 				factory = arrow([], rtCall('sy', createObject(program, element)));
+			elements.push(lit(isArray ? storageVtOf(element) : null));
 			flat.push(lit(f.name), lit(isArray ? 8192 : storageVtOf(element)), fixed, nested, factory);
 		}
-		return constStmt(program.udts.get(u) as JsId, rtCall('udt', lit(u.name), array(flat)));
+		return constStmt(
+			program.udts.get(u) as JsId,
+			rtCall(
+				'udt',
+				lit(u.name),
+				array(flat),
+				...(program.lifetimes && u.fields.length > 0 ? [array(elements)] : []),
+			),
+		);
 	}
 }
 

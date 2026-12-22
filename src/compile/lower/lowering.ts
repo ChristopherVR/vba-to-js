@@ -11,6 +11,7 @@ import { Coercer } from './coerce';
 import type { ProcContext } from './context';
 import { CallLowerer } from './expr/calls';
 import { ExpressionLowerer } from './expr/expressions';
+import { HeldLowerer } from './held';
 import { PlaceResolver } from './places';
 import { settle } from './settle';
 import { reprOf, type Lowered, type Repr } from './repr';
@@ -20,11 +21,13 @@ export class Lowering {
 	readonly coerce = new Coercer();
 	readonly exprs: ExpressionLowerer;
 	readonly calls: CallLowerer;
+	readonly held: HeldLowerer;
 
 	constructor(readonly ctx: ProcContext) {
 		this.places = new PlaceResolver(ctx);
 		this.exprs = new ExpressionLowerer(this);
 		this.calls = new CallLowerer(this);
+		this.held = new HeldLowerer(this);
 	}
 
 	/** Lowers an expression read for its value. */

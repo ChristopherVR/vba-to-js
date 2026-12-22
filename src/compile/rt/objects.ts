@@ -32,7 +32,7 @@ export function objectOf(v: Value): VbaObject {
 	return v.v;
 }
 
-/** An object stored where references are not counted: never terminated behind the holder. */
+/** A value a host keeps, or gives from what it keeps: nothing in it is terminated behind its back. */
 function kept(v: Value): Value {
 	escape(v);
 	return v;
@@ -89,7 +89,8 @@ export function invokeHost(
 	kind: 'get' | 'call',
 	name: string,
 	args: readonly LateArg[],
-	nm?: LateNamed,
+	nm: LateNamed | undefined,
+	counting: boolean,
 ): MaybePromise<Value> {
 	const counts = isCountingStore(target);
 	const read = (a: LateArg): Value => {
@@ -100,25 +101,37 @@ export function invokeHost(
 	const named: NamedArgs | undefined = nm
 		? new Map(Array.from(nm, ([key, value]) => [key, read(value)]))
 		: undefined;
-	return ownCall(target, kind, name, values, named);
+	return ownCall(target, kind, name, values, named, counting);
 }
 
-/** Calls a member once the default members its arguments give the runtime's own objects are read. */
-function ownCall(
+/**
+ * Calls a member once the default members its arguments give the runtime's own objects are read.
+ * Only a program that counts objects (`counting`) looks at what a host returns.
+ */
+export function ownCall(
 	target: VbaObject,
 	kind: 'get' | 'call',
 	name: string,
 	values: readonly Value[],
-	named?: NamedArgs,
+	named: NamedArgs | undefined,
+	counting: boolean,
 ): MaybePromise<Value> {
 	const given = settleMember(target, name, values, named);
-	return isP(given)
+	const r = isP(given)
 		? given.then((a) => target[kind](name, a.args, a.named))
 		: target[kind](name, given.args, given.named);
+	if (!counting) return r;
+	if (isP(r)) return r.then((v) => hosted(target, v));
+	return hosted(target, r);
+}
+
+/** An array or a record a host returns may be its own. */
+function hosted(target: VbaObject, v: Value): Value {
+	return (v.vt === 8192 || v.vt === 36) && !isCountingStore(target) ? kept(v) : v;
 }
 
 /** Uses an array element, once any object given as an index has its default member read. */
-function indexed<T>(
+export function indexed<T>(
 	args: readonly Value[],
 	ix: (a: Value) => number,
 	use: (at: readonly number[]) => MaybePromise<T>,
@@ -182,11 +195,14 @@ export function letMemberOf(
 		get: (target, key, indices) =>
 			isLateTarget(target)
 				? target.invoke('get', key, indices, names(target, key))
-				: invokeHost(target, 'get', key, indices, names(target, key)),
+				: invokeHost(target, 'get', key, indices, names(target, key), true),
 	});
 }
 
 export class ObjectAccess {
+	/** `counting`: the program counts object references. */
+	constructor(private readonly counting: boolean) {}
+
 	/** `obj.name(args)` read as a value. */
 	readonly mget = (
 		o: Value,
@@ -214,7 +230,7 @@ export class ObjectAccess {
 		const target = objectOf(o);
 		if (isLateTarget(target)) return target.invoke(kind, name, args, nm);
 		if (name.toLowerCase() === '_newenum' && target.enumerate) return enumerator(target);
-		return invokeHost(target, kind, name, args, nm);
+		return invokeHost(target, kind, name, args, nm, this.counting);
 	}
 
 	/** `obj.name(args) = value`: a compiled class takes the value as it is, a host its Let value. */
@@ -256,7 +272,9 @@ export class ObjectAccess {
 		if (v.vt === 9) {
 			const target = objectOf(v);
 			if (named) return this.mget(v, '', args, named);
-			return isLateTarget(target) ? target.get('', args) : ownCall(target, 'get', '', args);
+			return isLateTarget(target)
+				? target.get('', args)
+				: ownCall(target, 'get', '', args, undefined, this.counting);
 		}
 		if (v.vt === 8192) return indexed(args, ix, (at) => v.v.get(at));
 		throw new VbaRuntimeError(13);
@@ -279,12 +297,9 @@ export class ObjectAccess {
 				// property below still receives a Let, even in plain Basic.
 				if (basic && (a.elemVt === 9 || a.elemVt === 12)) {
 					if (a.elemVt === 9 && value.vt !== 9) throw new VbaRuntimeError(424);
-					return a.set(indices, a.counting ? value : kept(value));
+					return a.set(indices, value);
 				}
-				const at = elemRef(a, indices);
-				// An array that does not count its references keeps what it is given.
-				const place = a.counting ? at : { get: at.get, set: (x: Value) => at.set(kept(x)) };
-				return letInto(place, letPlaceOf(a.elemVt), value, letPort);
+				return letInto(elemRef(a, indices), letPlaceOf(a.elemVt), value, letPort);
 			});
 		}
 		if (v.vt === 9) return letMember(objectOf(v), '', args, value, letPort);
@@ -293,7 +308,7 @@ export class ObjectAccess {
 
 	/**
 	 * `Set v(args) = value` for a Variant: an array element store, or the default member's Set (a
-	 * Dictionary's `Item`). A store that counts its references holds the object counted.
+	 * Dictionary's `Item`).
 	 */
 	readonly idxSet = (
 		v: Value,
@@ -304,10 +319,7 @@ export class ObjectAccess {
 	): MaybePromise<void> => {
 		if (value.vt !== 9) throw new VbaRuntimeError(424);
 		if (named && v.vt === 9) return this.mset(v, '', args, value, named);
-		if (v.vt === 8192) {
-			if (!v.v.counting) escape(value);
-			return indexed(args, ix, (at) => v.v.set(at, value));
-		}
+		if (v.vt === 8192) return indexed(args, ix, (at) => v.v.set(at, value));
 		if (v.vt === 9) return setMember(objectOf(v), '', args, value);
 		throw new VbaRuntimeError(13);
 	};

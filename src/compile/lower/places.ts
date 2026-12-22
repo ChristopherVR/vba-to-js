@@ -4,6 +4,7 @@
 import type { ParamSymbol, StaticType, VariableSymbol } from 'vba-interpreter/semantic';
 import { arrow, assign, block, exprStmt, lit, method, prop, rtCall, seq } from '../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
+import { holdsObjects } from './analysis';
 import { checkedClass } from './checked-class';
 import { ME, type ProcContext } from './context';
 import { Coercer } from './coerce';
@@ -80,6 +81,9 @@ class SlotPlace implements Place {
 			'ref',
 			arrow([], asValue),
 			arrow([v], [exprStmt(assign(this.target, this.counted(this.incoming(v), true)))]),
+			...(this.type.kind === 'variant' && this.ctx.program.analysis.marksVariants
+				? [lit(true)]
+				: []),
 		);
 	}
 
@@ -91,7 +95,8 @@ class SlotPlace implements Place {
 	 */
 	private counted(value: JsExpr, byRef = false): JsExpr {
 		const { lifetimes, analysis } = this.ctx.program;
-		if (lifetimes && countsObjects(this.repr)) return rtCall('sw', value, this.target);
+		if (lifetimes && this.repr.kind === 'value' && holdsObjects(this.type))
+			return rtCall('sw', value, this.target);
 		if (this.repr.kind !== 'value' || this.repr.vt !== 12) return value;
 		return analysis.walked.has(this.symbol) || (analysis.walked.size > 0 && (!this.local || byRef))
 			? rtCall('hs', value, this.target)
@@ -199,10 +204,6 @@ class WatchPlace extends RefPlace {
 		return seq(super.assign(value), this.read());
 	}
 }
-
-/** A Value slot that can hold an object: an Object, a class or a Variant. */
-export const countsObjects = (r: Repr): boolean =>
-	r.kind === 'value' && (r.vt === 9 || r.vt === 12);
 
 export class PlaceResolver {
 	constructor(private readonly ctx: ProcContext) {}

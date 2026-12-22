@@ -34,10 +34,17 @@ export class MiscLowerer {
 	}
 
 	raiseEvent(s: RaiseEventStatement): JsStmt[] {
+		const sources = s.args.map((a) => a.value);
 		const refs = s.args.map((a) =>
 			a.value ? this.L.calls.args.reference(a.value) : rtCall('tmp', lit(null)),
 		);
-		return [exprStmt(this.L.settle(rtCall('raiseEvent', ME, lit(s.name.name), array(refs))))];
+		return [
+			exprStmt(
+				this.L.settle(
+					rtCall('raiseEvent', ME, lit(s.name.name), array(this.L.held.list(sources, refs))),
+				),
+			),
+		];
 	}
 
 	error(s: ErrorStatement): JsStmt[] {

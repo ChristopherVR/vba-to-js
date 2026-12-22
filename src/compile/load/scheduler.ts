@@ -51,8 +51,7 @@ function settled(work: () => MaybePromise<void>): MaybePromise<void> {
 const andThen = <T, R>(x: MaybePromise<T>, f: (v: T) => MaybePromise<R>): MaybePromise<R> =>
 	isP(x) ? x.then(f) : f(x);
 
-const isObjectValue = (v: unknown): v is Value =>
-	typeof v === 'object' && v !== null && (v as { vt?: unknown }).vt === 9;
+const isValue = (v: unknown): v is Value => typeof v === 'object' && v !== null && 'vt' in v;
 
 export class RunScheduler implements RunEntry {
 	private queue: Promise<unknown> = Promise.resolve();
@@ -197,7 +196,7 @@ export class RunScheduler implements RunEntry {
 		this.active++;
 		const end = (value: T): MaybePromise<T> => {
 			try {
-				if (isObjectValue(value)) escape(value);
+				if (isValue(value)) escape(value);
 				const ended = andThen(this.services.life.drain(), () =>
 					andThen(this.consumeClosing(), () => this.services.session.files.flush()),
 				);

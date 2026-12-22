@@ -8,8 +8,8 @@ import type {
 	CallSite,
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
-import { array, lit, prop, rt, rtCall } from '../../ir/build';
-import type { JsExpr } from '../../ir/nodes';
+import { array, assign, lit, prop, rt, rtCall } from '../../ir/build';
+import type { JsExpr, JsId } from '../../ir/nodes';
 import { holdsObjects } from '../analysis';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
@@ -23,17 +23,35 @@ export interface LateArguments {
 export class ArgumentLowerer {
 	constructor(private readonly L: Lowering) {}
 
-	/** Native arguments for `proc` (without the receiver). */
-	native(proc: BoundProcedure, site: CallSite): JsExpr[] {
-		const out: JsExpr[] = [];
+	/**
+	 * Native arguments for `proc` (without the receiver). `backs` gets the temporaries of those that
+	 * may be variables of another type than their parameter: the call gives them back (`$.back`).
+	 */
+	native(proc: BoundProcedure, site: CallSite, backs: JsId[] = []): JsExpr[] {
+		const items: JsExpr[] = [];
+		const sources: (Expression | null)[] = [];
+		const plain: boolean[] = [];
+		const add = (e: Expression | null, isPlain: boolean, item: JsExpr): void => {
+			sources.push(e);
+			plain.push(isPlain);
+			items.push(item);
+		};
 		proc.params.forEach((p, i) => {
 			if (p.paramArray) {
-				out.push(rtCall('pArr', this.rest(site)));
+				const { items: rest } = this.rest(site);
+				rest.forEach((x, n) => add(site.rest[n] ?? null, site.restPassing?.[n] === 'ref', x));
 				return;
 			}
-			out.push(this.nativeArg(p, site.params[i] ?? null));
+			const arg = site.params[i] ?? null;
+			const isPlain = arg?.passing === 'ref' || !holdsObjects(p.type);
+			add(arg?.expression ?? null, isPlain, this.nativeArg(p, arg, backs));
 		});
-		return out;
+		const held = this.L.held.list(sources, items, (i) => plain[i] as boolean);
+		return proc.params.map((p) =>
+			p.paramArray
+				? rtCall('pArr', array(held.splice(0, site.rest.length)))
+				: (held.shift() as JsExpr),
+		);
 	}
 
 	/** A ParamArray's arguments: references to the caller's variables, values otherwise. */
@@ -44,19 +62,46 @@ export class ArgumentLowerer {
 		return { k: 'array', items };
 	}
 
-	private nativeArg(p: ParamSymbol, arg: BoundArgument | null): JsExpr {
+	private nativeArg(p: ParamSymbol, arg: BoundArgument | null, backs: JsId[]): JsExpr {
 		if (!arg || !arg.expression) return lit(undefined);
 		const sigs = this.L.ctx.program.sigs;
 		if (sigs.byRef(p)) {
 			const objects = holdsObjects(p.type);
 			if (arg.passing === 'ref')
-				return this.checkedRef(p, arg.expression, this.reference(arg.expression, objects));
+				return this.checkedRef(p, arg.expression, this.reference(arg.expression, objects), backs);
 			const cur = this.L.exprs.operators.currency(arg.expression, p.type);
 			if (cur) return rtCall('tmp', cur.expr);
 			const given = { expr: this.converted(p, arg.expression), repr: sigs.repr(p), type: p.type };
 			return this.temporary(arg.expression, objects, given);
 		}
-		return this.converted(p, arg.expression);
+		return this.element(p, arg, backs) ?? this.converted(p, arg.expression);
+	}
+
+	/**
+	 * An element of an array in a Variant for a ByRef parameter of a scalar type that travels by
+	 * value: the element still takes the converted value when the call ends.
+	 */
+	private element(p: ParamSymbol, arg: BoundArgument, backs: JsId[]): JsExpr | null {
+		const e = arg.expression;
+		if (p.type.kind !== 'scalar' || arg.passing !== 'ref' || e?.kind !== 'CallOrIndex') return null;
+		const inv = this.L.ctx.bound.invocation(e);
+		if (inv?.kind !== 'dynamic' || inv.whole) return null;
+		if (this.L.ctx.bound.binding(e.target)?.kind === 'dynamic') return null;
+		const { values, named } = this.late(e.args);
+		const base = this.L.held.base(
+			this.L.value(e.target),
+			e.args.map((a) => a.value),
+		);
+		const names = named ? [named] : [];
+		const read = this.L.settle(rtCall('idxTo', base, values, lit(p.type.vt), ...names));
+		const back = this.L.ctx.declare(this.L.ctx.temp('ref'));
+		backs.push(back);
+		const value: Lowered = {
+			expr: rtCall('valOf', assign(back, read)),
+			repr: { kind: 'value', vt: 12 },
+			type: this.L.typeOf(e),
+		};
+		return this.L.coerce.toRepr(this.L.scalar(value), this.L.ctx.program.sigs.repr(p));
 	}
 
 	/**
@@ -64,7 +109,7 @@ export class ArgumentLowerer {
 	 * a Variant, an Object given for a class (error 13 for another one). A copy is converted, and
 	 * where a debug build passes a reference and the ordinary one a value, so is that value.
 	 */
-	private checkedRef(p: ParamSymbol, e: Expression, ref: JsExpr): JsExpr {
+	private checkedRef(p: ParamSymbol, e: Expression, ref: JsExpr, backs: JsId[]): JsExpr {
 		const { program } = this.L.ctx;
 		const repr = program.sigs.repr(p);
 		if (repr.kind === 'array' || repr.vt === 12 || repr.vt === 8192) return ref;
@@ -72,7 +117,11 @@ export class ArgumentLowerer {
 		const name = this.L.checkedClass(p.type, from);
 		if (from.kind !== 'variant' && name === null) return ref;
 		const checked = lit(program.analysis.checkedParams.has(p));
-		return this.L.settle(rtCall('refArg', ref, lit(repr.vt), lit(name ?? undefined), checked));
+		const arg = this.L.settle(rtCall('refArg', ref, lit(repr.vt), lit(name ?? undefined), checked));
+		if (from.kind !== 'variant') return arg;
+		const back = this.L.ctx.declare(this.L.ctx.temp('ref'));
+		backs.push(back);
+		return assign(back, arg);
 	}
 
 	/** An argument as a parameter of `p`'s type takes it (error 13 for another class). */
@@ -99,7 +148,10 @@ export class ArgumentLowerer {
 			if (place && isNew) return names.autoNewRef(place, b.symbol);
 			if (place) return place.ref();
 			if (b?.kind === 'udtField' && e.kind === 'MemberAccess') {
-				return rtCall('fieldRef', prop(names.object(e), 'v'), lit(b.field.name));
+				const record = prop(names.object(e), 'v');
+				if (!this.L.ctx.lifetime) return rtCall('fieldRef', record, lit(b.field.name));
+				this.L.ctx.pins++;
+				return rtCall('pinF', record, lit(b.field.name));
 			}
 		}
 		if (e.kind === 'CallOrIndex') {
@@ -119,7 +171,13 @@ export class ArgumentLowerer {
 			if (inv?.kind === 'dynamic' && this.L.ctx.bound.binding(e.target)?.kind !== 'dynamic') {
 				const { values, named } = this.late(e.args);
 				const names = named ? [named] : [];
-				return this.L.settle(rtCall('idxRef', this.L.value(e.target), values, ...names));
+				const base = this.L.held.base(
+					this.L.value(e.target),
+					e.args.map((a) => a.value),
+				);
+				// Its array is locked until the statement ends, as above.
+				this.L.ctx.pins++;
+				return this.L.settle(rtCall('idxRef', base, values, ...names));
 			}
 		}
 		return this.temporary(e, objects);
@@ -174,7 +232,13 @@ export class ArgumentLowerer {
 			if (i < 0 || slots[i]) return;
 			slots[i] = arg;
 		}
-		return array(Array.from(slots, (a) => (a ? this.lateArgument(a, true) : rt('MISSING'))));
+		const items = Array.from(slots, (a) => (a ? this.lateArgument(a, true) : rt('MISSING')));
+		return array(
+			this.L.held.list(
+				Array.from(slots, (a) => a?.value),
+				items,
+			),
+		);
 	}
 
 	/** Array indices as a JS array of raw Longs. */
@@ -192,7 +256,21 @@ export class ArgumentLowerer {
 
 	/** Library arguments padded to the entry's parameters (`undefined` when omitted). */
 	library(site: CallSite): JsExpr[] {
-		return site.params.map((a) => (a?.expression ? this.L.value(a.expression) : lit(undefined)));
+		return this.L.held.list(
+			site.params.map((a) => a?.expression),
+			site.params.map((a) => (a?.expression ? this.L.value(a.expression) : lit(undefined))),
+		);
+	}
+
+	/** The same for a function with a ParamArray after `fixed` parameters: its items as one list. */
+	libraryRest(site: CallSite, fixed: number): JsExpr[] {
+		const params = site.params.slice(0, fixed).map((a) => a?.expression);
+		const items = [
+			...params.map((e) => (e ? this.L.value(e) : lit(undefined))),
+			...site.rest.map((e) => this.L.restValue(e)),
+		];
+		const held = this.L.held.list([...params, ...site.rest], items);
+		return [...held.slice(0, params.length), array(held.slice(params.length))];
 	}
 
 	/**
@@ -204,12 +282,16 @@ export class ArgumentLowerer {
 		const positional = args.filter((a) => !a.name);
 		const named = args.filter((a) => a.name);
 		// Variables travel as references, so a compiled class's ByRef parameter writes back.
-		const values = array(positional.map((a) => this.lateArgument(a, refs)));
+		const all = this.L.held.list(
+			[...positional, ...named].map((a) => a.value),
+			[...positional, ...named].map((a) => this.lateArgument(a, refs)),
+		);
+		const values = array(all.slice(0, positional.length));
 		if (named.length === 0) return { values, named: null };
 		const map = rtCall(
 			'named',
 			array(named.map((a) => lit(a.name?.name ?? ''))),
-			array(named.map((a) => this.lateArgument(a, refs))),
+			array(all.slice(positional.length)),
 		);
 		return { values, named: map };
 	}

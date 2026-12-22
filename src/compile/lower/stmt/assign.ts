@@ -15,7 +15,6 @@ import { array, call, exprStmt, lit, method, prop, rt, rtCall } from '../../ir/b
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
-import { holdsObjects } from '../analysis';
 import { isNumeric } from '../coerce';
 import { PropertyStoreLowerer } from './property-store';
 import { ValueStoreLowerer } from './value-store';
@@ -25,6 +24,8 @@ import type { Lowered } from '../repr';
 export class AssignmentLowerer {
 	private readonly props: PropertyStoreLowerer;
 	private readonly values: ValueStoreLowerer;
+	/** The right side of the assignment being lowered: what is evaluated before it may be held. */
+	private source: Expression | null = null;
 
 	constructor(private readonly L: Lowering) {
 		this.props = new PropertyStoreLowerer(L);
@@ -32,6 +33,13 @@ export class AssignmentLowerer {
 	}
 
 	lower(s: AssignmentStatement): JsStmt[] {
+		this.source = s.value;
+		const out = this.assignment(s);
+		this.source = null;
+		return out;
+	}
+
+	private assignment(s: AssignmentStatement): JsStmt[] {
 		const { bound, module } = this.L.ctx;
 		const b = bound.binding(s.target);
 		const invocation = bound.invocation(s.target);
@@ -119,7 +127,7 @@ export class AssignmentLowerer {
 			case 'DictionaryAccess': {
 				// `obj!key = value` stores through the default member with the key as a String.
 				const key = array([rtCall('vStr', lit(target.key.name))]);
-				const object = this.L.exprs.names.object(target);
+				const object = this.lent(this.L.exprs.names.object(target));
 				return [
 					exprStmt(this.L.settle(rtCall(set ? 'mset' : 'mlet', object, lit(''), key, value))),
 				];
@@ -134,6 +142,19 @@ export class AssignmentLowerer {
 			default:
 				throw new LowerError('This expression cannot be assigned to', target.span);
 		}
+	}
+
+	/** The object of a store, held when evaluating `args` or the right side can drop it. */
+	private lent(object: JsExpr, args: readonly Argument[] = []): JsExpr {
+		return this.L.held.lend(object, [...args.map((a) => a.value), this.source]);
+	}
+
+	private based(value: JsExpr, args: readonly Argument[]): JsExpr {
+		return this.L.held.base(
+			value,
+			args.map((a) => a.value),
+			this.source,
+		);
 	}
 
 	/** After `Set x = obj` on a WithEvents variable: connect obj's events to x's handlers. */
@@ -201,7 +222,9 @@ export class AssignmentLowerer {
 				// A declared array evaluates the right side before the indexes (a Variant holding an
 				// array, the `dynamic` case, evaluates the indexes first).
 				const element = this.L.typeOf(target);
-				const t = this.props.hoist(set ? value : this.converted(value, element, from));
+				const given = set ? value : this.converted(value, element, from);
+				const later = element.kind === 'scalar' ? [] : target.args.map((a) => a.value);
+				const t = this.props.hoist(this.L.held.lend(given, later));
 				if (set) {
 					const store = method(
 						this.L.calls.arrayOf(target.target),
@@ -239,7 +262,7 @@ export class AssignmentLowerer {
 						),
 					];
 				}
-				const object = this.props.object(target.target);
+				const object = this.lent(this.props.object(target.target), target.args);
 				const contract =
 					tb?.kind === 'member' && tb.objectType.kind === 'object' && tb.objectType.classModule
 						? this.L.ctx.bound
@@ -287,7 +310,8 @@ export class AssignmentLowerer {
 				const args = this.L.calls.args.late(target.args);
 				if (b?.kind === 'dynamic' && !basic)
 					return [this.values.dynamic(b, args, value, set ? 'set' : 'let')];
-				return this.values.item(this.L.value(target.target), args, value, set, basic);
+				const on = this.based(this.L.value(target.target), target.args);
+				return this.values.item(on, args, value, set, basic);
 			}
 			default:
 				throw new LowerError('This call cannot be assigned to', target.span);
@@ -311,8 +335,9 @@ export class AssignmentLowerer {
 			const result = this.L.coerce.toValue(this.L.calls.value(node, target, args));
 			return [exprStmt(this.L.settle(rtCall('ldefR', result, value)))];
 		}
-		if (!inv.indexResult) return this.props.store(target, inv.group, inv.site, value, set);
-		const base = this.L.coerce.toValue(this.L.calls.result(target, inv.group));
+		if (!inv.indexResult)
+			return this.props.store(target, inv.group, inv.site, value, set, this.source);
+		const base = this.based(this.L.coerce.toValue(this.L.calls.result(target, inv.group)), args);
 		return this.values.item(base, this.L.calls.args.late(args), value, set, false);
 	}
 
@@ -327,17 +352,15 @@ export class AssignmentLowerer {
 				if (!set && b.field.type.kind === 'object' && !b.field.bounds)
 					return [this.values.letDefault(this.L.value(target), value)];
 				const v = set ? value : this.stored(value, b.field.type);
-				// A UDT field does not count references: an object stored there is never terminated.
-				const kept =
-					this.L.ctx.program.lifetimes && holdsObjects(b.field.type) ? rtCall('esc', v) : v;
 				const udt = prop(this.L.exprs.names.object(target), 'v');
-				return [exprStmt(method(udt, 'set', lit(b.field.name), kept))];
+				return [exprStmt(method(udt, 'set', lit(b.field.name), v))];
 			}
 			case 'procedure':
 				return this.call(target, target, [], value, set);
 			case 'member':
 			case 'errMember': {
-				const object = b.kind === 'errMember' ? rt('errObj') : this.L.exprs.names.object(target);
+				const object =
+					b.kind === 'errMember' ? rt('errObj') : this.lent(this.L.exprs.names.object(target));
 				const store = rtCall(
 					set ? 'mset' : 'mlet',
 					object,
