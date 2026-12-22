@@ -15,13 +15,21 @@ export interface LoopSpec {
 	readonly kind: LoopKind;
 	/** Tested before each iteration; the loop ends when it is false. */
 	readonly pre?: () => JsExpr;
+	/** Flat only: `pre` as it is tested on the way in, when that differs. */
+	readonly first?: () => JsExpr;
 	readonly body: () => void;
+	/** Flat only: runs before the loop goes back to `pre`. */
+	readonly again?: readonly JsStmt[];
 	/** Runs after each iteration's body (the For step). */
 	readonly update?: () => JsStmt[];
 	/** Tested after each iteration; the loop ends when it is false. */
 	readonly post?: () => JsExpr;
 	/** Runs whenever the loop is left normally or by Exit (For Each closes its cursor). */
 	readonly cleanup?: readonly JsStmt[];
+	/** The procedure does what `cleanup` does when it leaves the loop itself. */
+	readonly unprotected?: boolean;
+	/** Flat only: a cursor to tell when a jump leaves the loop. */
+	readonly cursor?: JsId;
 }
 
 export interface IfArm {
@@ -95,7 +103,8 @@ export class StructuredSink implements FlowSink {
 		if (spec.post) body.push(ifStmt(not(spec.post()), [breakStmt(label)]));
 		this.loops.pop();
 		const loop = whileStmt(lit(true), body, label);
-		if (spec.cleanup && spec.cleanup.length > 0) {
+		if (spec.unprotected) this.top.push(loop, ...(spec.cleanup ?? []));
+		else if (spec.cleanup && spec.cleanup.length > 0) {
 			this.top.push({
 				k: 'try',
 				block: [loop],
@@ -165,7 +174,7 @@ export class FlatSink implements FlowSink {
 		this.loops.push({ kind: spec.kind, end, cleanup });
 		if (spec.pre && spec.update) {
 			// A For loop: the increment and the test are one instruction (see `next`).
-			this.flat.branch(spec.pre(), end, -1);
+			this.flat.branch((spec.first ?? spec.pre)(), end, -1);
 			this.flat.label(top);
 			spec.body();
 			this.flat.push({ k: 'next', update: spec.update(), test: spec.pre(), top, line: -1 });
@@ -174,13 +183,15 @@ export class FlatSink implements FlowSink {
 			if (spec.pre) this.flat.branch(spec.pre(), end, -1);
 			spec.body();
 			if (spec.post) this.flat.branch(spec.post(), end, -1);
+			if (spec.again) this.flat.code(spec.again, -1);
 			this.flat.jump(top);
 		}
 		this.loops.pop();
 		this.flat.label(end);
+		if (spec.cursor) this.flat.cursors.push({ id: spec.cursor, from: top, to: end });
 		if (cleanup.length > 0) {
 			this.flat.code(cleanup, -1);
-			this.finalizer.push(...cleanup);
+			if (!spec.unprotected) this.finalizer.push(...cleanup);
 		}
 	}
 

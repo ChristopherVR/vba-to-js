@@ -64,6 +64,19 @@ Main = GetTickCount & "," & GetTickCount() & "," & UserName(s, n) & s & n & Type
 	});
 });
 
+describe('what a host answers for a Declare', () => {
+	it.each([
+		[{ vt: 3, v: 1e20 }, 6],
+		[{ vt: 3, v: 1.5 }, 13],
+		[{ vt: 3 }, 13],
+		[{ vt: 5, v: 1e300 }, 6],
+	])('is checked: %j', async (answer, number) => {
+		const declares = { 'kernel32!gettickcount': () => answer as never };
+		const { value } = await run('Main = GetTickCount()', { declares });
+		expect(value).toMatchObject({ error: { number } });
+	});
+});
+
 describe('Shell, SendKeys and AppActivate', () => {
 	it('go to the platform', async () => {
 		const seen: unknown[] = [];

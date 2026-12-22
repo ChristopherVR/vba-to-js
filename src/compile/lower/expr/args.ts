@@ -8,12 +8,11 @@ import type {
 	CallSite,
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
-import { array, lit, prop, rt, rtCall, seq } from '../../ir/build';
+import { array, lit, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import { holdsObjects } from '../analysis';
 import type { Lowering } from '../lowering';
-import { countsObjects } from '../places';
-import type { Lowered, Repr } from '../repr';
+import type { Lowered } from '../repr';
 
 /** Late-bound arguments: the positional ones as an array, and a map of the named ones. */
 export interface LateArguments {
@@ -54,29 +53,26 @@ export class ArgumentLowerer {
 				return this.checkedRef(p, arg.expression, this.reference(arg.expression, objects));
 			const cur = this.L.exprs.operators.currency(arg.expression, p.type);
 			if (cur) return rtCall('tmp', cur.expr);
-			// A debug build passes by reference what an ordinary one passes by value: the conversion
-			// to the parameter's type, and its errors, stay the caller's.
-			if (!this.L.ctx.program.debug) return this.temporary(arg.expression, objects);
 			const given = { expr: this.converted(p, arg.expression), repr: sigs.repr(p), type: p.type };
 			return this.temporary(arg.expression, objects, given);
 		}
-		return this.held(arg.expression, this.converted(p, arg.expression), sigs.repr(p));
+		return this.converted(p, arg.expression);
 	}
 
 	/**
-	 * In a debug build, a reference whose static type does not say that it holds what `p` takes: an
-	 * element read from a Variant, an Object given for a class. A copy is converted, and where the
-	 * ordinary build passes a value, that value's conversion error is raised here too.
+	 * A reference whose static type does not say that it holds what `p` takes: an element read from
+	 * a Variant, an Object given for a class (error 13 for another one). A copy is converted, and
+	 * where a debug build passes a reference and the ordinary one a value, so is that value.
 	 */
 	private checkedRef(p: ParamSymbol, e: Expression, ref: JsExpr): JsExpr {
 		const { program } = this.L.ctx;
 		const repr = program.sigs.repr(p);
-		if (!program.debug || repr.kind === 'array' || repr.vt === 12 || repr.vt === 8192) return ref;
+		if (repr.kind === 'array' || repr.vt === 12 || repr.vt === 8192) return ref;
 		const from = this.L.typeOf(e);
 		const name = this.L.checkedClass(p.type, from);
 		if (from.kind !== 'variant' && name === null) return ref;
 		const checked = lit(program.analysis.checkedParams.has(p));
-		return this.L.settle(rtCall('dbgArg', ref, lit(repr.vt), lit(name ?? undefined), checked));
+		return this.L.settle(rtCall('refArg', ref, lit(repr.vt), lit(name ?? undefined), checked));
 	}
 
 	/** An argument as a parameter of `p`'s type takes it (error 13 for another class). */
@@ -96,8 +92,8 @@ export class ArgumentLowerer {
 			const b = this.L.ctx.bound.binding(e);
 			const isNew = (b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.isNew;
 			const place = b ? names.place(b) : null;
-			// An `As New` variable gets its object before it is referenced.
-			if (place && isNew) return seq(this.L.value(e), place.ref());
+			// An `As New` variable gets its object when it is read, or before if that can wait.
+			if (place && isNew) return names.autoNewRef(place, b.symbol);
 			if (place) return place.ref();
 			if (b?.kind === 'udtField' && e.kind === 'MemberAccess') {
 				return rtCall('fieldRef', prop(names.object(e), 'v'), lit(b.field.name));
@@ -105,6 +101,7 @@ export class ArgumentLowerer {
 		}
 		if (e.kind === 'CallOrIndex') {
 			const inv = this.L.ctx.bound.invocation(e);
+			if (inv?.kind === 'dynamic' && inv.whole) return this.reference(e.target, objects);
 			if (inv?.kind === 'index') {
 				// The callee borrows the element: its array is locked until the statement ends.
 				this.L.ctx.pins++;
@@ -127,32 +124,15 @@ export class ArgumentLowerer {
 
 	/**
 	 * An expression passed ByRef: a temporary cell (it copies arrays and UDTs itself). When objects
-	 * are counted and the parameter can hold one, the cell counts what it holds until the statement
-	 * ends, so neither the caller's object nor one the callee stores is dropped before.
+	 * are counted and the parameter can hold one, the called procedure counts what it holds.
 	 */
 	private temporary(e: Expression, objects: boolean, given: Lowered = this.L.expr(e)): JsExpr {
-		const value = this.L.coerce.toValue(given);
-		if (!this.L.ctx.lifetime || !objects) return rtCall('tmp', value);
-		this.L.ctx.pins++;
-		return rtCall('pinT', value);
+		return this.cell(this.L.coerce.toValue(given), objects);
 	}
 
-	/**
-	 * An object made for a ByVal argument is held until the statement ends when objects are
-	 * counted: the callee clearing its parameter does not terminate it.
-	 */
-	private held(e: Expression, value: JsExpr, repr: Repr): JsExpr {
-		if (!this.L.ctx.lifetime || !countsObjects(repr)) return value;
-		if (e.kind !== 'New' && !(this.isCall(e) && holdsObjects(this.L.typeOf(e)))) return value;
-		this.L.ctx.pins++;
-		return rtCall('pinV', value);
-	}
-
-	/** `F` and `o.P` call as `F()` and `o.P()` do. */
-	private isCall(e: Expression): boolean {
-		if (e.kind === 'CallOrIndex') return true;
-		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return false;
-		return this.L.ctx.bound.binding(e)?.kind === 'procedure';
+	/** A cell for a value given to a ByRef parameter. */
+	cell(value: JsExpr, objects: boolean): JsExpr {
+		return rtCall(this.L.ctx.program.lifetimes && objects ? 'tmpO' : 'tmp', value);
 	}
 
 	/** True for an expression `reference` can point at (a variable, element or field). */

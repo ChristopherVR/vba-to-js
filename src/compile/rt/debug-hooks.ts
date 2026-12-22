@@ -24,13 +24,6 @@ export interface DebugHooks {
 	): DebugFrameHook;
 	/** `$.dbgDef(values, refs)`: the program's names, for watches. */
 	define(values: () => readonly unknown[], refs: () => readonly Ref[]): void;
-	/** `$.dbgArg(ref, vt, class, checked)`: a ByRef argument whose type is only known when it runs. */
-	argument(
-		ref: Ref,
-		vt: number,
-		className: string | undefined,
-		checked: boolean,
-	): MaybePromise<Ref>;
 	/** Marks a reference generated code made: reading it runs no host code. */
 	own<T extends Ref>(ref: T): T;
 	/** A run or a host callback starts, and ends. */

@@ -45,6 +45,8 @@ export const PIN_MARK = internal('$pm');
 export const QUEUE = internal('$q');
 /** The queue position on entry: a statement collects only what its frame queued since. */
 export const QUEUE_MARK = internal('$m');
+/** The temporary objects the caller gave the procedure, held until it leaves. */
+export const HELD_ARGS = internal('$ha');
 /** A return value computed before the locals are released. */
 export const RETURNED = internal('$rv');
 /** The exception leaving a procedure that counts objects. */

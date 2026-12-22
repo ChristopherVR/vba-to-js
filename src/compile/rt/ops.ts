@@ -31,17 +31,19 @@ import {
 	VbaRuntimeError,
 	xor,
 	type CompareMode,
+	type ComparisonTyping,
 	type Value,
 	type VbaEnv,
 } from 'vba-interpreter/runtime';
+import { COMPARISON_TYPINGS } from '../abi/comparison';
 
 type Arith = (a: Value, b: Value, strict: boolean) => Value;
-/** `mode` is the lowering's comparison flags: bit 1 Option Compare Text, bit 2 a typed operand. */
+/** `mode` is the lowering's comparison flags: bit 0 Option Compare Text, then the typing's index. */
 type Rel = (a: Value, b: Value, mode: number) => Value;
 type Logic = (a: Value, b: Value, strict: boolean) => Value;
 
 const compareOf = (mode: number): CompareMode => (mode & 1 ? 1 : 0);
-const typedOf = (mode: number): boolean => (mode & 2) !== 0;
+const typedOf = (mode: number): ComparisonTyping => COMPARISON_TYPINGS[mode >> 1] ?? false;
 
 export class Operators {
 	readonly add: Arith;

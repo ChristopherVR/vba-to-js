@@ -8,6 +8,7 @@ import type {
 	MidAssignmentStatement,
 	PrintStatement,
 	RaiseEventStatement,
+	ReDimClause,
 	ReDimStatement,
 } from 'vba-interpreter/lang';
 import { storageVtOf } from '../repr';
@@ -66,8 +67,7 @@ export class MiscLowerer {
 					out.push(exprStmt(rtCall('redim', rtCall('arrayOf', current), bounds, lit(s.preserve))));
 					continue;
 				}
-				const elemVt = storageVtOf(b.field.type);
-				const resized = rtCall('redimV', current, lit(elemVt), bounds, lit(s.preserve));
+				const resized = this.resized(c, current, bounds, s.preserve);
 				out.push(exprStmt(method(holder, 'set', lit(b.field.name), resized)));
 				continue;
 			}
@@ -82,10 +82,7 @@ export class MiscLowerer {
 				out.push(exprStmt(rtCall('redim', rtCall('arrayOf', v), bounds, lit(s.preserve))));
 				continue;
 			}
-			const named = this.L.ctx.bound.redimType(c);
-			const elemVt = named ? storageVtOf(named) : VARIANT_VT;
-			const typed = named ? [lit(true), ...new InitialValues(this.L).element(named)] : [];
-			const resized = rtCall('redimV', v, lit(elemVt), bounds, lit(s.preserve), ...typed);
+			const resized = this.resized(c, v, bounds, s.preserve);
 			out.push(
 				place.write(
 					this.L.coerce.toRepr(
@@ -96,6 +93,17 @@ export class MiscLowerer {
 			);
 		}
 		return out;
+	}
+
+	/** What a Variant holds after ReDim, whose `As` clause gives a new array its element type. */
+	private resized(c: ReDimClause, held: JsExpr, bounds: JsExpr, preserve: boolean): JsExpr {
+		const { bound, module } = this.L.ctx;
+		const named = bound.redimType(c);
+		const elemVt = named ? storageVtOf(named) : VARIANT_VT;
+		const typed = named
+			? [lit(module.basic ? 'basic' : true), ...new InitialValues(this.L).element(named)]
+			: [];
+		return rtCall('redimV', held, lit(elemVt), bounds, lit(preserve), ...typed);
 	}
 
 	erase(s: EraseStatement): JsStmt[] {

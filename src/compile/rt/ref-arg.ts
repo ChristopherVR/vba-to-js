@@ -1,24 +1,29 @@
-// ByRef arguments of a debug build whose static type does not say that they hold what the parameter
-// takes (an element read from a Variant, an Object given for a class).
+// ByRef arguments whose static type does not say that they hold what the parameter takes: an element
+// read from a Variant, an object given for a class. A debug build checks more of them, as it passes
+// by reference what an ordinary one passes by value.
 import { Cell, resolveDefaultMaybe, type MaybePromise, type Ref } from 'vba-interpreter/runtime';
-import type { Adapter } from '../adapt';
-import { setv } from '../classes';
-import { isP } from '../promise';
+import type { Adapter } from './adapt';
+import { setv } from './classes';
+import { isP } from './promise';
 
 /**
- * The reference `ref` for a parameter of type `vt` (of class `className`), read first when it is a
- * copy, or when the ordinary build passes its value (`checked`): that value must convert.
+ * The reference `ref` for a parameter of type `vt` (of class `className`: its object must be of
+ * that class, error 13). A copy is converted, and so is a value the ordinary build passes
+ * (`checked`).
  */
-export function argument(
+export function refArgument(
 	adapter: Adapter,
 	ref: Ref,
 	vt: number,
 	className: string | undefined,
 	checked: boolean,
 ): MaybePromise<Ref> {
+	if (vt === 9) {
+		if (className !== undefined || checked || ref instanceof Cell) setv(ref.get(), className);
+		return ref;
+	}
 	if (!checked && !(ref instanceof Cell)) return ref;
 	const v = ref.get();
-	if (vt === 9) return adapter.convertedRef(ref, vt, setv(v, className));
 	const simple = v.vt === 9 ? resolveDefaultMaybe(v) : v;
 	return isP(simple)
 		? simple.then((x) => adapter.convertedRef(ref, vt, x))

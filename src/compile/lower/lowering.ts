@@ -2,11 +2,11 @@
 // the expression and call lowerers. Statement lowerers receive this object instead of reaching
 // for each other, so each lowerer stays a small class with one job.
 import type { Expression } from 'vba-interpreter/lang';
-import { earlyBoundProgId } from 'vba-interpreter/runtime';
-import { isVariant, VARIANT, type ObjectType, type StaticType } from 'vba-interpreter/semantic';
+import { isVariant, VARIANT, type StaticType } from 'vba-interpreter/semantic';
 import { awaitExpr, lit, rt, rtCall } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
 import { interfaceMember as qualified } from '../abi/interface-member';
+import { checkedClass } from './checked-class';
 import { Coercer } from './coerce';
 import type { ProcContext } from './context';
 import { CallLowerer } from './expr/calls';
@@ -14,13 +14,6 @@ import { ExpressionLowerer } from './expr/expressions';
 import { PlaceResolver } from './places';
 import { settle } from './settle';
 import { reprOf, type Lowered, type Repr } from './repr';
-
-/** The library classes whose variables take only their own objects: Collection and Dictionary. */
-function isCheckedLibraryClass(t: ObjectType): boolean {
-	if (t.dataStruct) return false;
-	const name = t.qualifiedName ?? t.className ?? '';
-	return /^(vba\.)?collection$/i.test(name) || earlyBoundProgId(name) === 'scripting.dictionary';
-}
 
 export class Lowering {
 	readonly places: PlaceResolver;
@@ -134,13 +127,12 @@ export class Lowering {
 
 	/** The class a place of type `to` must check an object from a place of type `from` against. */
 	checkedClass(to: StaticType, from: StaticType | null): string | null {
-		if (to.kind !== 'object' || to.className === null) return null;
-		const name = to.classModule ?? to.className;
-		if (to.classModule === null && !isCheckedLibraryClass(to)) return null;
+		const name = checkedClass(to);
 		const same =
+			to.kind === 'object' &&
 			from?.kind === 'object' &&
 			from.classModule === to.classModule &&
-			from.className?.toLowerCase() === to.className.toLowerCase();
+			from.className?.toLowerCase() === to.className?.toLowerCase();
 		return same ? null : name;
 	}
 

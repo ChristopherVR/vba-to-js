@@ -23,7 +23,7 @@ import {
 	type VObj,
 } from 'vba-interpreter/runtime';
 import { LATE_TARGET, type LateArg, type LateNamed, type LateProc, type LateTarget } from './adapt';
-import { hostValue, invokeHost } from './objects';
+import { hostValue, invokeHost, readWithArgs, storeWithArgs } from './objects';
 import type { RunEntry } from './entry';
 import type { Handler } from './event-calls';
 import type { FormInstances } from './form-instances';
@@ -36,6 +36,8 @@ interface Accessor {
 	readonly proc: LateProc;
 	readonly names: readonly string[];
 	readonly required: number;
+	/** A procedure without parameters. */
+	readonly bare: boolean;
 }
 
 export type ClassMember = Partial<Record<'get' | 'let' | 'set' | 'call', Accessor>>;
@@ -79,6 +81,7 @@ export class CompiledClass {
 		params: readonly string[],
 		isPublic: boolean,
 		required = 0,
+		bare = false,
 	): void {
 		const table = isPublic ? this.members : this.interfaceMembers;
 		const key = name.toLowerCase();
@@ -88,6 +91,7 @@ export class CompiledClass {
 			proc,
 			names: setter ? params.slice(0, -1) : params,
 			required: setter ? Math.max(0, required - 1) : required,
+			bare,
 		};
 		table.set(key, m);
 	}
@@ -167,6 +171,11 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		if (!m) return this.awaiting(invokeHost(this.fallback(), kind, name, args, named));
 		const method = kind === 'get' ? (m.get ?? m.call) : (m.call ?? m.get);
 		if (!method) throw new VbaRuntimeError(kind === 'get' && (m.let || m.set) ? 394 : 438);
+		if (method.bare && args.length > 0) {
+			// `obj.Items(1)` where Items takes no arguments: index what it returns.
+			const r = method.proc([], this);
+			return isP(r) ? r.then((v) => readWithArgs(v, args)) : readWithArgs(r, args);
+		}
 		const slots = named?.size
 			? placeArguments<LateArg>(args, named, method.names, MISSING, method.required)
 			: args;
@@ -199,6 +208,16 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		}
 		const setter = m[kind];
 		if (!setter) {
+			const getter = m.get;
+			// `obj.Items(1) = x` where only a Get without arguments exists.
+			if (getter?.bare && args.length > 0) {
+				const store = (v: Value) => {
+					if (v.vt !== 9) throw new VbaRuntimeError(451);
+					return storeWithArgs(v, kind, args, value);
+				};
+				const r = getter.proc([], this);
+				return isP(r) ? r.then(store) : store(r);
+			}
 			if (kind === 'let') throw new VbaRuntimeError(m.get ? 451 : 438);
 			if (!name && m.get) throw new VbaRuntimeError(451);
 			throw new VbaRuntimeError(m.get || m.let ? 450 : 438);
@@ -320,7 +339,9 @@ export function classFacts(o: VbaObject): ClassFacts | null {
  */
 export function setv(v: Value, className?: string): Value {
 	if (v.vt !== 9) throw new VbaRuntimeError(424);
-	if (className !== undefined && v.v !== null && !typeIs(v, className, classFacts))
-		throw new VbaRuntimeError(13);
-	return v;
+	if (className === undefined || v.v === null || typeIs(v, className, classFacts)) return v;
+	// Office names a RegExp object after its interface (IRegExp2).
+	if (/^(vbscript_regexp_55\.)?regexp$/i.test(className) && /^iregexp2?$/i.test(v.v.typeName()))
+		return v;
+	throw new VbaRuntimeError(13);
 }

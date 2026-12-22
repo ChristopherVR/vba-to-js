@@ -11,6 +11,7 @@ import {
 	type VbaFileSystem,
 	type VbaPlatform,
 	type VbaSettings,
+	type VbaStandardStreams,
 } from 'vba-interpreter/runtime';
 import { isP } from './promise';
 
@@ -54,7 +55,7 @@ function adopted<A extends unknown[], R>(
 }
 
 function adoptFiles(fs: VbaFileSystem): VbaFileSystem {
-	const { driveInfo, setAttributes, specialFolders } = fs;
+	const { driveInfo, keepsSystemFlag, setAttributes, setVolumeName, specialFolders } = fs;
 	return {
 		get writable() {
 			return fs.writable;
@@ -70,8 +71,19 @@ function adoptFiles(fs: VbaFileSystem): VbaFileSystem {
 		removeDirectory: adopted((p) => fs.removeDirectory(p)),
 		rename: adopted((from, to) => fs.rename(from, to)),
 		...(driveInfo ? { driveInfo: adopted(() => driveInfo.call(fs)) } : {}),
+		...(setVolumeName ? { setVolumeName: adopted((n: string) => setVolumeName.call(fs, n)) } : {}),
 		...(specialFolders ? { specialFolders } : {}),
+		...(keepsSystemFlag !== undefined ? { keepsSystemFlag } : {}),
 		...(setAttributes ? { setAttributes: adopted((p, a) => setAttributes.call(fs, p, a)) } : {}),
+	};
+}
+
+function adoptStreams(s: VbaStandardStreams): VbaStandardStreams {
+	const { stderr, stdin, stdout } = s;
+	return {
+		...(stdin ? { stdin: adopted(() => stdin.call(s)) } : {}),
+		...(stdout ? { stdout: adopted((text: string) => stdout.call(s, text)) } : {}),
+		...(stderr ? { stderr: adopted((text: string) => stderr.call(s, text)) } : {}),
 	};
 }
 
@@ -100,6 +112,9 @@ export function adoptPlatform(platform: VbaPlatform | undefined): VbaPlatform | 
 		...(platform.environ ? { environ: platform.environ } : {}),
 		...(platform.environList ? { environList: platform.environList } : {}),
 		...(platform.settings ? { settings: adoptSettings(platform.settings) } : {}),
+		...(platform.standardStreams
+			? { standardStreams: adoptStreams(platform.standardStreams) }
+			: {}),
 		...(platform.declares ? { declares: adoptDeclares(platform.declares) } : {}),
 		...(shell ? { shell: adopted((c: string, w: number) => shell.call(platform, c, w)) } : {}),
 		...(sendKeys

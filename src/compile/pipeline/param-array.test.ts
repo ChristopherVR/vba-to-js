@@ -45,7 +45,7 @@ Sub Bump(n): n = n + 1: End Sub`),
 		).toEqual(['68', '6', '6', '8', '7']);
 	});
 
-	it('is cut loose by a copy, by ReDim and by Erase', async () => {
+	it('is cut loose by a copy', async () => {
 		expect(
 			await lines(`Sub Main()
  Dim a As Long, v: a = 1
@@ -53,8 +53,15 @@ Sub Bump(n): n = n + 1: End Sub`),
  Resize a: Debug.Print a & v(0)
 End Sub
 Function Copy(ParamArray p()): Copy = p: End Function
-Sub Resize(ParamArray p()): ReDim Preserve p(2): p(0) = 9: End Sub`),
+Sub Resize(ParamArray p()): Dim q: q = p: ReDim Preserve q(2): q(0) = 9: Erase q: End Sub`),
 		).toEqual(['150']);
+	});
+
+	it.each(['ReDim Preserve p(2)', 'Erase p', 'Other p'])('does not compile %s', async (body) => {
+		const source = `Sub Main()\n F 1\nEnd Sub
+Sub F(ParamArray p())\n ${body}\nEnd Sub
+Sub Other(q())\nEnd Sub`;
+		expect(await lines(source)).toEqual(['error compile 0']);
 	});
 
 	it('coerces a store to the variable type', async () => {
