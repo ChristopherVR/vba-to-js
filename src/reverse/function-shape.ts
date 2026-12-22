@@ -82,7 +82,15 @@ export function propertyStore(
 	if (
 		last?.type !== 'Identifier' ||
 		last.name !== (store.params.at(-1) as B.Identifier).name ||
-		!indices.length ||
+		!indices.length
+	)
+		return null;
+	// `let_Total(i, nextValue)`: the property of a standard module.
+	if (setter.callee.type === 'Identifier')
+		return object || mentions(indices, new Set([last.name]))
+			? null
+			: { ...setter, arguments: [...indices, value] };
+	if (
 		setter.callee.type !== 'MemberExpression' ||
 		setter.callee.computed ||
 		setter.callee.property.type !== 'Identifier' ||

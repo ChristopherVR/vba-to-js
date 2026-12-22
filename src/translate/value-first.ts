@@ -18,15 +18,12 @@ function subscripts(e: Expression | null, isIndex: (e: Expression) => boolean): 
 	return out;
 }
 
-/** The store of `value` into `place`, the target of `s`, with the value evaluated first. */
-export function valueFirst(
-	body: BodyTranslator,
-	s: AssignmentStatement,
-	place: Expr,
-	value: Expr,
-): Expr {
-	const { bound, facts, imports } = body.ctx;
-	const isIndex = (e: Expression) => bound.invocation(e)?.kind === 'index';
+/** Whether it shows that `value` is evaluated before `indices`. */
+export function orderShows(
+	{ ctx: { bound, facts } }: BodyTranslator,
+	value: Expression,
+	indices: readonly Expression[],
+): boolean {
 	/** What nothing the statement runs can change. */
 	const fixed = (e: Expression): boolean => {
 		if (e.kind === 'Me' || e.kind.endsWith('Literal')) return true;
@@ -41,15 +38,30 @@ export function valueFirst(
 			return b.symbol.passing === 'ByVal' && !facts.cells.has(b.symbol as never);
 		return b?.kind === 'variable' && b.symbol.scope === 'local' && !facts.cells.has(b.symbol);
 	};
-	const indices = subscripts(s.target, isIndex);
-	const shows = callsOut(bound, s.value)
+	return callsOut(bound, value)
 		? !indices.every(fixed)
-		: !fixed(s.value) && indices.some((e) => callsOut(bound, e));
-	if (!shows) return assign(place, value);
+		: !fixed(value) && indices.some((e) => callsOut(bound, e));
+}
+
+/** `vbStoreProperty(value, (nextValue) => store(nextValue))`. */
+export function storeLater(body: BodyTranslator, value: Expr, store: (value: Expr) => Expr): Expr {
 	const name = body.proc.fresh('nextValue', true);
-	imports.reserveLocal(name);
+	body.ctx.imports.reserveLocal(name);
 	return call(body.x.helper('vbStoreProperty'), [
 		value,
-		{ kind: 'arrow', params: [{ name }], body: assign(place, id(name)) },
+		{ kind: 'arrow', params: [{ name }], body: store(id(name)) },
 	]);
+}
+
+/** The store of `value` into `place`, the target of `s`, with the value evaluated first. */
+export function valueFirst(
+	body: BodyTranslator,
+	s: AssignmentStatement,
+	place: Expr,
+	value: Expr,
+): Expr {
+	const isIndex = (e: Expression) => body.ctx.bound.invocation(e)?.kind === 'index';
+	return orderShows(body, s.value, subscripts(s.target, isIndex))
+		? storeLater(body, value, (next) => assign(place, next))
+		: assign(place, value);
 }

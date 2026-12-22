@@ -14,7 +14,7 @@ import { checkedClasses, storeReference } from './coerce';
 import { spanned as stmt } from './context';
 import { dropsObjects } from './lifetime';
 import { nullableStore } from './null-text';
-import { valueFirst } from './value-first';
+import { orderShows, storeLater, valueFirst } from './value-first';
 
 export class IndexedStores {
 	constructor(
@@ -120,7 +120,11 @@ export class IndexedStores {
 					),
 				];
 			}
-			return [stmt(this.x.calls.store(inv.group, access, receiver, args, value), s)];
+			const store = (v: Expr) => this.x.calls.store(inv.group, access, receiver, args, v);
+			// `let_Total(i, v)`: the property of a standard module.
+			const indices = target.args.flatMap((a) => (a.value ? [a.value] : []));
+			const later = setter && !receiver && orderShows(this.body, s.value, indices);
+			return [stmt(later ? storeLater(this.body, value, store) : store(value), s)];
 		}
 		const element = this.x.typeOf(target);
 		const base = target.target;
