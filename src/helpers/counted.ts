@@ -87,6 +87,8 @@ export function ownObjects(target: object, ...fields: string[]): void {
 	owners.set(target, instance);
 	for (const name of fields) {
 		let current: unknown = Reflect.get(target, name);
+		// Only a Variant starts as Empty.
+		const variant = current === undefined;
 		if (isCell(current)) {
 			const cell = current;
 			drops.push(() => drop(peek(cell)));
@@ -105,8 +107,9 @@ export function ownObjects(target: object, ...fields: string[]): void {
 			const old = current;
 			unhookEvents(target, name);
 			// A Class_Terminate that kept the instance can go on storing in its arrays and records.
-			if (emptied(old)) return;
-			if (isReference(old)) current = null;
+			if (!variant && emptied(old)) return;
+			if (variant) current = undefined;
+			else if (isReference(old)) current = null;
 			drop(old);
 		});
 	}
