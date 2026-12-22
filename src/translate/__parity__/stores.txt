@@ -1,0 +1,478 @@
+=== let array before index
+--- M standard
+Function Nx() As Long
+Debug.Print "index": Nx = 1
+End Function
+Sub Main()
+Dim list(3) As Variant, o As New D
+list(Nx()) = o
+Debug.Print list(1)
+Dim v: v = Array(1, 2): v(Nx()) = o: Debug.Print v(1)
+Dim c As D: Set c = o: v(Nx()) = c
+End Sub
+--- D class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Debug.Print "read": Value = 7
+End Property
+--- prints
+index
+read
+ 7 
+index
+read
+ 7 
+index
+read
+=== let array through default index
+--- M standard
+Sub Main()
+Dim list(3) As Variant, o As New D, a(3) As Object, v
+Set a(1) = o
+list(a(1)) = o
+v = Array(1, 2, 3, 4)
+v(a(1)) = o
+End Sub
+--- D class
+Private n As Long
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+n = n + 1
+Debug.Print "read"; n: Value = n
+End Property
+--- prints
+read 1 
+read 2 
+read 3 
+read 4 
+=== let typed arrays
+--- M standard
+Function Nx() As Long
+Debug.Print "index": Nx = 1
+End Function
+Function Mk() As Object
+Debug.Print "make": Set Mk = New D
+End Function
+Sub Main()
+Dim list(3) As Variant, nums(3) As Long, o As New D, v, ob(3) As Object, dy()
+ReDim dy(3)
+nums(Nx()) = o: Debug.Print nums(1)
+list(Nx()) = Mk(): Debug.Print list(1)
+Set v = o
+list(Nx()) = v: Debug.Print list(1)
+nums(Nx()) = v: Debug.Print nums(1)
+dy(Nx()) = v
+list(Nx()) = Array(1, 2): Debug.Print list(1)(1)
+Set ob(1) = o
+list(Nx()) = ob(1)
+v = Array(1, 2, 3)
+v(Nx()) = ob(1)
+list(Nx()) = v: v(1) = 9: Debug.Print list(1)(1)
+End Sub
+--- D class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Debug.Print "read": Value = 7
+End Property
+--- prints
+read
+index
+ 7 
+make
+index
+read
+ 7 
+index
+read
+ 7 
+read
+index
+ 7 
+index
+read
+index
+ 2 
+index
+read
+index
+read
+index
+ 7 
+=== held store
+--- M standard
+Dim g As Object
+Function Nx() As Long
+Debug.Print "index": Nx = 1
+Set g = Nothing
+End Function
+Sub Main()
+Dim list(3)
+Set g = New D
+list(Nx()) = g
+Debug.Print list(1)
+Set g = New D
+Dim v: v = Array(1, 2, 3)
+v(Nx()) = g
+End Sub
+--- D class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Debug.Print "read": Value = 7
+End Property
+Private Sub Class_Terminate()
+Debug.Print "term"
+End Sub
+--- prints
+index
+read
+term
+ 7 
+index
+term
+error 91
+=== public variant field
+--- M standard
+Sub Main()
+Dim k As New K, o As Object
+Set o = k
+k.Arr = Array(1, 2, 3)
+On Error Resume Next
+k.Arr(1) = 30: Debug.Print Err.Number: Err.Clear
+Debug.Print k.Arr(1)
+o.Arr(1) = 40: Debug.Print Err.Number: Err.Clear
+Debug.Print k.Arr(1)
+k.L(1) = 5: Debug.Print Err.Number: Err.Clear
+End Sub
+--- K class
+Public Arr
+Public L As Collection
+--- prints
+ 450 
+ 2 
+ 450 
+ 2 
+ 91 
+=== field index stores
+--- M standard
+Function F() As Long
+Debug.Print "F": F = 1
+End Function
+Sub Main()
+Dim k As New K, o As Object, d As Object, c As New Collection
+Set d = CreateObject("Scripting.Dictionary")
+Set o = k
+On Error Resume Next
+Set k.Arr = d
+k.Arr("a") = 1: Debug.Print Err.Number; d.Count: Err.Clear
+o.Arr("b") = 1: Debug.Print Err.Number; d.Count: Err.Clear
+Set k.Arr("c") = c: Debug.Print Err.Number; d.Count: Err.Clear
+Set o.Arr("d") = c: Debug.Print Err.Number; d.Count: Err.Clear
+k.Arr = Array(1, 2)
+Set k.Arr(1) = c: Debug.Print Err.Number: Err.Clear
+Set o.Arr(1) = c: Debug.Print Err.Number: Err.Clear
+k.Arr(F()) = F(): Debug.Print Err.Number: Err.Clear
+o.Arr(F()) = F(): Debug.Print Err.Number: Err.Clear
+k.Arr(9) = 1: Debug.Print Err.Number: Err.Clear
+k.Arr = 5
+k.Arr(1) = 1: Debug.Print Err.Number: Err.Clear
+o.Arr(1) = 1: Debug.Print Err.Number: Err.Clear
+k.G(1) = 5: Debug.Print Err.Number: Err.Clear
+o.G(1) = 5: Debug.Print Err.Number: Err.Clear
+k.GO("x") = 5: Debug.Print Err.Number: Err.Clear
+o.GO("x") = 5: Debug.Print Err.Number: Err.Clear
+Set k.Ob = d
+k.Ob("z") = 5: Debug.Print Err.Number; d.Count: Err.Clear
+o.Ob("y") = 5: Debug.Print Err.Number; d.Count: Err.Clear
+k.L = 5
+o.L(1) = 5: Debug.Print Err.Number: Err.Clear
+With k
+.Arr = Array(1, 2)
+.Arr(1) = 9: Debug.Print Err.Number: Err.Clear
+Debug.Print .Arr(1)
+End With
+CallByName k, "Arr", vbLet, 1, 5: Debug.Print Err.Number: Err.Clear
+k.Self
+End Sub
+--- K class
+Public Arr
+Public L As Long
+Public Ob As Object
+Public Property Get G()
+G = Array(1, 2)
+End Property
+Public Property Get GO() As Object
+Set GO = CreateObject("Scripting.Dictionary")
+End Property
+Public Sub Self()
+On Error Resume Next
+Me.Arr(1) = 7: Debug.Print Err.Number: Err.Clear
+Arr(1) = 8: Debug.Print Err.Number: Err.Clear
+Debug.Print Arr(1)
+End Sub
+--- prints
+ 0  1 
+ 0  2 
+ 0  3 
+ 0  4 
+ 450 
+ 450 
+F
+F
+ 450 
+F
+F
+ 450 
+ 450 
+ 450 
+ 450 
+ 0 
+ 451 
+ 0 
+ 0 
+ 0  5 
+ 0  6 
+ 450 
+ 450 
+ 2 
+ 450 
+ 0 
+ 0 
+ 8 
+=== set 5
+--- M standard
+Sub Main()
+Dim v, o As Object, n As Long, s
+On Error Resume Next
+Set v = 5: Debug.Print Err.Number: Err.Clear
+Set v = n: Debug.Print Err.Number: Err.Clear
+s = "x": Set v = s: Debug.Print Err.Number: Err.Clear
+Set o = s: Debug.Print Err.Number: Err.Clear
+Set v = "a" & n: Debug.Print Err.Number: Err.Clear
+Set v = Array(1): Debug.Print Err.Number: Err.Clear
+Dim a(2): Set a(1) = 5: Debug.Print Err.Number: Err.Clear
+Dim k As New K: Set k.Arr = 5: Debug.Print Err.Number: Err.Clear
+Set k.P = 5: Debug.Print Err.Number: Err.Clear
+Dim z As Object: Set z = k
+Set z.Arr = 5: Debug.Print Err.Number: Err.Clear
+Set z.P = 5: Debug.Print Err.Number: Err.Clear
+End Sub
+--- K class
+Public Arr
+Public Property Set P(v)
+Debug.Print "P"
+End Property
+--- prints
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+=== redim preserve no array
+--- M standard
+Sub Main()
+Dim v, i
+On Error Resume Next
+ReDim Preserve v(2): Debug.Print Err.Number, UBound(v): Err.Clear
+v = 5: ReDim Preserve v(3): Debug.Print Err.Number, UBound(v), IsEmpty(v(0)): Err.Clear
+v = "x": ReDim Preserve v(1 To 3): Debug.Print Err.Number, UBound(v): Err.Clear
+v = Null: ReDim Preserve v(1 To 3): Debug.Print Err.Number, UBound(v): Err.Clear
+Set v = New Collection: ReDim Preserve v(1 To 3): Debug.Print Err.Number, TypeName(v): Err.Clear
+End Sub
+--- prints
+ 0             2 
+ 0             3            True
+ 0             3 
+ 0             3 
+ 0            Variant()
+=== nothing store
+--- M standard
+Function F() As Long
+Debug.Print "F": F = 1
+End Function
+Function E() As Long
+Debug.Print "E": Err.Raise 5
+End Function
+Sub Main()
+Dim k As K, o As Object
+On Error Resume Next
+k.X = E(): Debug.Print Err.Number: Err.Clear
+k.P = E(): Debug.Print Err.Number: Err.Clear
+k.Q(1) = E(): Debug.Print Err.Number: Err.Clear
+k.X = F(): Debug.Print Err.Number: Err.Clear
+o.X = E(): Debug.Print Err.Number: Err.Clear
+o.X = F(): Debug.Print Err.Number: Err.Clear
+End Sub
+--- K class
+Public X As Long
+Public Property Let P(v As Long)
+End Property
+Public Property Let Q(i, v As Long)
+End Property
+--- prints
+E
+ 5 
+ 91 
+ 91 
+F
+ 91 
+E
+ 5 
+F
+ 91 
+=== made object index store
+--- M standard
+Function Mk() As K
+Debug.Print "make": Set Mk = New K
+End Function
+Function E() As Long
+Debug.Print "E": E = 1
+End Function
+Sub Main()
+Mk().Q(E()) = E()
+Mk().P = E()
+Mk().X = E()
+End Sub
+--- K class
+Public X As Long
+Public Property Let P(v As Long)
+End Property
+Public Property Let Q(i, v As Long)
+Debug.Print "Q"
+End Property
+--- prints
+make
+E
+E
+Q
+make
+E
+make
+E
+=== goto clears err
+--- M standard
+Sub Inner()
+On Error GoTo bad
+Debug.Print Err.Number
+Exit Sub
+bad:
+Debug.Print "bad"
+End Sub
+Sub Main()
+On Error Resume Next
+Err.Raise 5
+Debug.Print Err.Number
+Inner
+Debug.Print Err.Number
+End Sub
+--- prints
+ 5 
+ 0 
+ 0 
+=== goto clears err in handler
+--- M standard
+Sub Log1(ByVal s As String)
+On Error GoTo bad
+Debug.Print "log " & s; Err.Number
+Exit Sub
+bad:
+Debug.Print "bad"
+End Sub
+Sub Lg()
+On Error GoTo bad
+Debug.Print "lg"; Err.Number
+Err.Raise 7
+Exit Sub
+bad:
+Debug.Print "bad"; Err.Number
+Resume Next
+End Sub
+Sub Main()
+On Error Resume Next
+Err.Raise 6
+On Error GoTo h
+Debug.Print Err.Number
+Err.Raise 5
+Exit Sub
+h:
+Log1 Err.Description
+Debug.Print Err.Number
+Lg
+End Sub
+--- prints
+ 0 
+log Invalid procedure call or argument 0 
+ 0 
+lg 0 
+bad 7 
+=== goto in class
+--- M standard
+Sub Main()
+Dim o As Object: Set o = New K
+On Error Resume Next
+Err.Raise 5
+o.Go
+Debug.Print Err.Number
+Err.Raise 5
+Debug.Print o.P; Err.Number
+End Sub
+--- K class
+Public Sub Go()
+On Error GoTo h
+Debug.Print Err.Number
+Exit Sub
+h:
+Debug.Print "h"
+End Sub
+Public Property Get P()
+On Error GoTo h
+P = 1
+Exit Property
+h:
+P = 2
+End Property
+--- prints
+ 0 
+ 0 
+ 1  0 
+=== terminated after unhandled
+--- M standard
+Sub Main()
+Dim a As New A
+Set a.Child = New B
+Set a.Child.Child = New B
+Err.Raise 5
+End Sub
+--- A class
+Public Child As Object
+Private Sub Class_Terminate()
+Debug.Print "A"
+End Sub
+--- B class
+Public Child As Object
+Private Sub Class_Terminate()
+Debug.Print "B"
+End Sub
+--- prints
+A
+error 5
+=== byref alias read
+--- M standard
+Dim g As Long
+Sub Bump()
+g = g + 1
+End Sub
+Sub Show(n As Long)
+Debug.Print n: Bump: Debug.Print n
+End Sub
+Sub Main()
+Show g
+End Sub
+--- prints
+ 0 
+ 1 

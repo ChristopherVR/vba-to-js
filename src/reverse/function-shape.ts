@@ -70,9 +70,17 @@ export function propertyStore(
 		// `rows[Next()].Total = nextValue`: the place of an array element or of a field of one.
 		const { left, right, operator } = store.body;
 		const { name } = store.params[0] as B.Identifier;
-		const plain = operator === '=' && right.type === 'Identifier' && right.name === name;
-		return plain && !object && !mentions([left], new Set([name]))
-			? { ...store.body, right: value }
+		if (operator !== '=' || object || mentions([left], new Set([name]))) return null;
+		if (right.type === 'Identifier')
+			return right.name === name ? { ...store.body, right: value } : null;
+		// `list[Next()] = asVariant(nextValue)`: the default member is read after the subscripts.
+		const [read] = right.type === 'CallExpression' ? right.arguments : [];
+		return right.type === 'CallExpression' &&
+			right.callee.type === 'Identifier' &&
+			/^(?:vba\d*_)?asVariant$/.test(right.callee.name) &&
+			read?.type === 'Identifier' &&
+			read.name === name
+			? { ...store.body, right: { ...right, arguments: [value] } }
 			: null;
 	}
 	if (store.body.type !== 'CallExpression') return null;

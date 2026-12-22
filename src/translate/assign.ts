@@ -16,10 +16,10 @@ import { IndexedStores } from './indexed-stores';
 import { accessorForm, isWatched } from './members';
 import { autoInstance } from './locals';
 import { isByteArray } from './types';
-import { holdsObject } from './lifetime';
+import { callsOut, holdsObject } from './lifetime';
 import { nullableStore } from './null-text';
 import { nativeNumber, variantExpr } from './numeric-variant';
-import { valueFirst } from './value-first';
+import { checksOrder, valueFirst } from './value-first';
 
 const SETTERS: Readonly<Record<string, string>> = {
 	setDate: 'SetDate',
@@ -195,12 +195,19 @@ export class AssignTranslator {
 				nullableStore(this.x, this.ctx.facts.nullText.stored(target), s.value) ??
 				this.given(s.value, param);
 			const access = s.assignment === 'Set' ? 'set' : 'let';
+			// `obj.Total = Sum()`: an object that is Nothing fails before `Sum` runs.
+			const checked =
+				b?.kind === 'procedure' &&
+				b.receiver === 'object' &&
+				receiver !== null &&
+				checksOrder(this.body) &&
+				callsOut(this.ctx.bound, s.value);
 			return [
 				stmt(
 					this.x.calls.store(
 						group,
 						access,
-						receiver,
+						checked ? call(this.x.helper('vbRequireObject'), [receiver]) : receiver,
 						proc ? this.indexed.indices(proc, []) : [],
 						s.assignment === 'Set' ? this.indexed.reference(s.value, param) : value,
 					),

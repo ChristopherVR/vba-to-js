@@ -157,7 +157,7 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 		}
 	}
 	const held = name === '' ? target : vbMember(target, name);
-	if (arrayStore(held)) return storeElement(held, args.map(hostArgument), value, how);
+	if (name && arrayStore(held)) return refuseIndices(target as object, name);
 	if (name && held !== null && typeof held === 'object' && !isScalar(held))
 		return vbStoreIndex(held, '', how, ...args.map(hostArgument), value);
 	if (!name && isScalar(target)) throw new VbaRuntimeError(13);
@@ -165,6 +165,18 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 	if (!name) return noMember('');
 	// Nothing, or a value that takes no arguments.
 	throw new VbaRuntimeError(held === null ? 91 : 450);
+}
+
+/**
+ * `o.List(1) = value` where `List` holds an array. Reading the member gives a copy, and a store hands
+ * it arguments it does not take: error 450, or 451 for a property that can only be read.
+ */
+export function refuseIndices(target: object, name: string): never {
+	const key = find(target, [name]) ?? name;
+	let at: object | null = target;
+	while (at && !Object.hasOwn(at, key)) at = Object.getPrototypeOf(at) as object | null;
+	const found = at && Object.getOwnPropertyDescriptor(at, key);
+	throw new VbaRuntimeError(found?.get && !found.set ? 451 : 450);
 }
 
 /** How a class of the project stores into its member `name`. */

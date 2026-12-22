@@ -102,10 +102,6 @@ export function ReDimPreserve(array: Variant[], ...bounds: ArrayBound[]): void {
 	storeOf(array).redim(toBounds(bounds), true);
 }
 
-/** Excel allows a Variant-held array's last lower bound to move; storage order is retained. */
-export function ReDimPreserveVariant(array: Variant, ...bounds: ArrayBound[]): void {
-	storeOf(array).redim(toBounds(bounds), true, true);
-}
 
 /** `Erase a`: a dynamic array is deallocated, a fixed one reset to its initial values. */
 export function Erase(array: Variant[]): void {
@@ -200,6 +196,29 @@ export function redimmed(type: ElementType, ...bounds: ArrayBound[]): Variant[] 
 	const array = newArray(type);
 	ReDim(array, ...bounds);
 	return array;
+}
+
+/**
+ * `ReDim Preserve v(bounds)` on a Variant: the array it holds, resized (Excel lets the last lower
+ * bound move; storage order is retained), or a new array of Variants, or of `type`, when it holds
+ * none.
+ */
+export function ReDimPreserveVariant(held: Variant, ...bounds: ArrayBound[]): Variant[];
+export function ReDimPreserveVariant(
+	held: Variant,
+	type: VbaTypeName,
+	...bounds: ArrayBound[]
+): Variant[];
+export function ReDimPreserveVariant(
+	held: Variant,
+	...given: (ArrayBound | VbaTypeName)[]
+): Variant[] {
+	const type = typeof given[0] === 'string' ? given[0] : 'Variant';
+	const bounds = given.filter((b): b is ArrayBound => typeof b !== 'string');
+	const store = arrayStore(held);
+	if (!store) return redimmed(type, ...bounds);
+	store.redim(toBounds(bounds), true, true);
+	return held as Variant[];
 }
 
 /** `ReDim v(bounds)` on a Variant that may hold a typed array, whose element type it keeps. */

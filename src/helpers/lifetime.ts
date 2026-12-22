@@ -218,20 +218,21 @@ function* leaving(result: unknown): Steps<void> {
 				activity.depth = depth;
 			}
 		}
-		if (!outermost) return;
+		// The run ends with an error nothing handled: what the terminated objects held stays.
+		if (!outermost || frame.failed) return;
 		try {
 			yield collect(0, 0);
 		} catch (error) {
 			// An `End` in the last Class_Terminate has nothing left to stop: the call is over.
-			if (frame.failed || !(error instanceof VbaAbort && error.reason === 'end')) throw error;
+			if (!(error instanceof VbaAbort && error.reason === 'end')) throw error;
 			due.take(0, 0);
 		}
 	} finally {
 		frames.pop();
 		activity.depth--;
 		if (outermost) given = [];
-		// What an aborted run left behind belongs to no statement.
-		if (aborted && outermost) due.take(0, 0);
+		// What a failed run left behind belongs to no statement.
+		if (frame.failed && outermost) due.take(0, 0);
 	}
 }
 

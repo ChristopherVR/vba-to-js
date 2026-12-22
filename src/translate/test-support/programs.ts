@@ -34,6 +34,7 @@ const read = (file: string): Program[] =>
 export const PROGRAMS = [
 	...read('../__parity__/programs.txt'),
 	...read('../__parity__/lifetimes.txt'),
+	...read('../__parity__/stores.txt'),
 ];
 
 /** Programs about a host that has no files. */

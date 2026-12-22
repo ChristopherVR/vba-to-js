@@ -82,6 +82,11 @@ export class SimpleWriter {
 				return `${name}(${lhs}, ${this.x.calls.args(args.slice(1, -1))}) = ${this.x.text(v)}`;
 			}
 			if (helper === 'hookEvents') return `Set ${lhs} = ${this.x.text(args[2] as B.Expression)}`;
+			if (helper === 'ReDimPreserveVariant') {
+				const type = args[1]?.type === 'StringLiteral' ? args[1].value : null;
+				const bounds = boundsText(this.x, args.slice(type === null ? 1 : 2));
+				return `ReDim Preserve ${lhs}(${bounds})${type === null ? '' : ` As ${type}`}`;
+			}
 			if (helper === 'redimmed' || helper === 'redimmedLike' || helper === 'newArray') {
 				const element = args[0]?.type === 'StringLiteral' ? args[0].value : 'Variant';
 				const as = helper === 'redimmed' && element !== 'Variant' ? ` As ${element}` : '';
