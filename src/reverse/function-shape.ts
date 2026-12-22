@@ -53,16 +53,15 @@ export function boundArguments(
 
 /** The right side of a generated indexed property store is evaluated outside its setter. */
 export function propertyStore(e: B.CallExpression): B.CallExpression | null {
-	const [value, store] = e.arguments;
+	const [store, value, object] = [...e.arguments].reverse();
 	if (
 		!value ||
 		value.type === 'SpreadElement' ||
 		value.type === 'ArgumentPlaceholder' ||
-		e.arguments.length !== 2 ||
 		store?.type !== 'ArrowFunctionExpression' ||
 		store.async ||
-		store.params.length !== 1 ||
-		store.params[0]?.type !== 'Identifier' ||
+		store.params.length !== e.arguments.length - 1 ||
+		!store.params.every((p) => p.type === 'Identifier') ||
 		store.body.type !== 'CallExpression'
 	)
 		return null;
@@ -71,7 +70,7 @@ export function propertyStore(e: B.CallExpression): B.CallExpression | null {
 	const indices = setter.arguments.slice(0, -1);
 	if (
 		last?.type !== 'Identifier' ||
-		last.name !== store.params[0].name ||
+		last.name !== (store.params.at(-1) as B.Identifier).name ||
 		!indices.length ||
 		setter.callee.type !== 'MemberExpression' ||
 		setter.callee.computed ||
@@ -80,7 +79,15 @@ export function propertyStore(e: B.CallExpression): B.CallExpression | null {
 		mentions([setter.callee.object, ...indices], new Set([last.name]))
 	)
 		return null;
-	return { ...setter, arguments: [...indices, value] };
+	if (!object) return { ...setter, arguments: [...indices, value] };
+	const [on] = store.params as B.Identifier[];
+	const { callee } = setter;
+	if (callee.object.type !== 'Identifier' || callee.object.name !== on?.name) return null;
+	return {
+		...setter,
+		callee: { ...callee, object: object as B.Expression },
+		arguments: [...indices, value],
+	};
 }
 
 /** A generated variantCall invokes its argument immediately within the caller's scope. */
