@@ -130,7 +130,28 @@ export class Lifetimes {
 	 * with Err restored, while Stop, End and aborts still end the run.
 	 */
 	readonly gc = (depth: number, since: number): MaybePromise<void> =>
-		collectTerminations(this.slot.q, depth, since, this.err, terminate, escapesTerminate);
+		collectTerminations(this.slot.q, depth, since, this.err, this.terminate, escapesTerminate);
+
+	/**
+	 * Runs one Class_Terminate. An error that leaves it is dropped, so the level the interrupted
+	 * code runs at, and its line, are put back here.
+	 */
+	private readonly terminate = (o: Terminable): MaybePromise<void> => {
+		const { slot } = this;
+		const { g, ln } = slot;
+		const { depth } = g;
+		const failed = (e: unknown): never => {
+			g.depth = depth;
+			slot.ln = ln;
+			throw e;
+		};
+		try {
+			const r = o.terminate();
+			return isP(r) ? r.catch(failed) : r;
+		} catch (e) {
+			return failed(e);
+		}
+	};
 
 	/**
 	 * Ends the test of a statement's header: gives back what it borrowed since `pins`, and in a
@@ -164,7 +185,6 @@ export class Lifetimes {
 	}
 }
 
-const terminate = (o: Terminable): MaybePromise<void> => o.terminate();
 /** What leaves Class_Terminate instead of being dropped: Stop, End and aborts. */
 const escapesTerminate = (e: unknown): boolean => !isTrappable(e);
 
