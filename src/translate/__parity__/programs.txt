@@ -15491,3 +15491,106 @@ loop
  6 
 then
  6 
+=== the value of a property of a module before its indexes
+--- M standard
+Dim n As Long, a() As Long, held(5) As Object
+Function Lg(ByVal x) As Long
+Debug.Print "@" & x;: Lg = x: n = n + 1
+End Function
+Property Let P(i, v As Long)
+Debug.Print "P" & i & "," & v
+End Property
+Property Set Q(ByVal i As Long, ByVal o As Object)
+Debug.Print "Q" & i & TypeName(o): Set held(i) = o
+End Property
+Property Get P(i) As Long
+P = i
+End Property
+Property Let Plain(v As Long)
+n = v
+End Property
+Function Mk(ByVal x) As Object
+Lg x: Set Mk = New Collection
+End Function
+Sub Main()
+P(n) = Lg(5)
+P(Lg(1)) = Lg(2)
+Set Q(Lg(3)) = Mk(4)
+Set Q(n - 4) = Mk(4)
+Plain = Lg(7)
+P(1 + n) = Lg(n)
+On Error Resume Next
+P(a(1)) = Lg(6): Debug.Print Err.Number: Err.Clear
+P(Lg(6)) = a(1): Debug.Print Err.Number: Err.Clear
+P(Lg(6)) = "x": Debug.Print Err.Number: Err.Clear
+N2.P2(Lg(8), n) = Lg(9)
+N2.P2(n, n) = 3
+End Sub
+--- N2 standard
+Property Let P2(ByVal i As Integer, j As Long, ByVal v)
+Debug.Print i; j; v
+End Property
+Property Get P2(ByVal i As Integer, j As Long)
+End Property
+--- prints
+@5P1,5
+@2@1P1,2
+@4@3Q3Collection
+@4Q2Collection
+@7@7P9,7
+@6 9 
+ 9 
+@6 13 
+@9@8 8  12  9 
+ 12  12  3 
+=== a for each over a variable of another module that another module reads
+--- M standard
+Sub Work()
+Debug.Print TypeName(V)
+End Sub
+Sub Main()
+Dim s As String, i
+For Each V In Array(CLng(V), "s")
+Next
+Work
+For Each V In Array(1, 2): Exit For: Next
+Work
+For Each V In Array(1, "x"): i = V: Work: Next
+Debug.Print V; i
+End Sub
+--- N2 standard
+Public V
+--- prints
+String
+Integer
+Integer
+String
+xx
+=== a for each over a variable of the module that another procedure reads
+--- M standard
+Dim V, mO As Object
+Sub Work()
+Debug.Print TypeName(V)
+End Sub
+Sub Main()
+For Each V In Array(1, "s"): Work: Next
+Work
+Dim c As New C1: c.Run: Work
+End Sub
+--- C1 class
+Private V
+Sub Work()
+Debug.Print TypeName(V)
+End Sub
+Sub Run()
+For Each V In Array(1, "s"): Work: Next
+Work
+End Sub
+--- prints
+Integer
+String
+String
+Integer
+String
+String
+String
