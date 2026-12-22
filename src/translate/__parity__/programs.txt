@@ -15594,3 +15594,64 @@ Integer
 String
 String
 String
+=== a For whose limits read its own counter
+--- M standard
+Dim g As Long, n
+Property Get P() As Long
+P = g
+End Property
+Sub Main()
+Dim i As Long, v, k As Integer, r(1) As Long
+i = 3: For i = 1 To i: Debug.Print i;: Next: Debug.Print
+v = 3: For v = 1 To v: Debug.Print v;: Next: Debug.Print
+g = 3: For g = 1 To g: Debug.Print g;: Next: Debug.Print
+i = 3: For i = 1 To i + 1: Debug.Print i;: Next: Debug.Print
+i = 2: For i = i To 6 Step i: Debug.Print i;: Next: Debug.Print
+g = 2: For g = 1 To P(): Debug.Print g;: Next: Debug.Print
+XN = 3: For XN = 1 To XN: Debug.Print XN;: Next: Debug.Print
+XN = 3: For XN = XN To 1 Step -XN + 2: Debug.Print XN;: Next: Debug.Print
+k = 3: For k = 1 To (k): Debug.Print k;: Next: Debug.Print
+End Sub
+--- N2 standard
+Public XN As Long
+--- prints
+ 1  2  3 
+ 1  2  3 
+ 1  2  3 
+ 1  2  3  4 
+ 2  4  6 
+ 1  2 
+ 1  2  3 
+ 3  2  1 
+ 1  2  3 
+=== the same limits under resume next
+--- M standard
+Sub Main()
+Dim i As Long, v
+On Error Resume Next
+i = 3: For i = 1 To i: Debug.Print i;: Next: Debug.Print
+v = 3: For v = 1 To v: Debug.Print v;: Next: Debug.Print
+XN = 3: For XN = 1 To XN: Debug.Print XN;: Next: Debug.Print
+End Sub
+--- N2 standard
+Public XN As Long
+--- prints
+ 1  2  3 
+ 1  2  3 
+ 1  2  3 
+=== a For whose limits its body changes
+--- M standard
+Sub Main()
+Dim i As Long, n As Long, s As String, v, k As Long
+n = 2: For i = 1 To n: For n = 1 To 5: Next: Debug.Print i;: Next: Debug.Print
+v = 2: For i = 1 To v: ReDim v(3): Debug.Print i;: Next: Debug.Print
+v = 2: For i = 1 To v: For Each v In Array(4, 5): Next: Debug.Print i;: Next: Debug.Print
+s = "2": For i = 1 To s: Mid(s, 1, 1) = "9": Debug.Print i;: Next: Debug.Print
+n = 2: k = 1: For i = 1 To n Step k: k = 5: n = 9: Debug.Print i;: Next: Debug.Print
+End Sub
+--- prints
+ 1  2 
+ 1  2 
+ 1  2 
+ 1  2 
+ 1  2 
