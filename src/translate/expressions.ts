@@ -16,6 +16,7 @@ import { CallTranslator } from './calls';
 import { coerce } from './coerce';
 import type { LocalBinding, ModuleContext, ProcedureContext } from './context';
 import { overflows } from './enums';
+import { heldOperand } from './held';
 import { autoInstance } from './locals';
 import { variantExpr } from './numeric-variant';
 import { plainText } from './null-text';
@@ -120,9 +121,14 @@ export class ExpressionTranslator {
 	}
 
 	private translate(e: Expression): Expr {
-		const value = this.place(e);
-		if (e.kind === 'Paren' || !this.ctx.facts.nullText.reads(e)) return value;
-		const text = plainText(value);
+		const plain = this.place(e);
+		if (this.proc?.operands.has(e)) {
+			const held = heldOperand(this, plain);
+			this.ctx.waits?.value(held, e, this.typeOf(e));
+			return held;
+		}
+		if (e.kind === 'Paren' || !this.ctx.facts.nullText.reads(e)) return plain;
+		const text = plainText(plain);
 		this.ctx.waits?.value(text, e, this.typeOf(e));
 		return text;
 	}

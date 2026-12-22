@@ -134,8 +134,8 @@ export class BodyTranslator {
 	/** One statement (several TypeScript statements, or none). */
 	statement(s: Statement): Stmt[] {
 		const out = this.translate(s);
-		if (out.length && !SAME_OBJECTS.has(s.kind)) out.push(...this.endObjects());
-		return this.wrap ? this.wrap(s, out) : out;
+		const ended = out.length && !SAME_OBJECTS.has(s.kind) ? this.endObjects() : [];
+		return [...(this.wrap ? this.wrap(s, out) : out), ...ended];
 	}
 
 	/** Ends a statement of a procedure that counts objects: what it dropped terminates. */

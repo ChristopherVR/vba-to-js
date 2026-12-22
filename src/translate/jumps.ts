@@ -6,6 +6,7 @@ import { PRAGMA } from '../bridge/names';
 import { call, id, lit, member, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
+import { untested } from './lifetime';
 import { StateMachine } from './machine';
 import type { Shape } from './shape';
 
@@ -67,7 +68,11 @@ export class JumpTranslator {
 
 	/** In a Resume Next region, a failed test continues at the first statement in its body. */
 	condition(test: Expr): Expr {
-		return this.body.wrap ? this.resumed('resumeTest', test) : test;
+		if (!this.body.wrap) return test;
+		// What a failed test dropped terminates before the body too.
+		const inner = untested(this.x, test);
+		if (!inner) return this.resumed('resumeTest', test);
+		return call(this.x.helper('tested'), [this.resumed('resumeTest', inner)]);
 	}
 
 	/** In a Resume Next region, a With block whose object fails is entered without one. */
@@ -148,7 +153,7 @@ export class JumpTranslator {
 					keyword: 'const',
 					name,
 					init: call(member(this.x.helper('Err'), 'nextHandler'), [
-						{ kind: 'arrow', params: [], body: recovery },
+						{ kind: 'arrow', params: [], body: [...this.body.endObjects(), ...recovery] },
 					]),
 					at: at(onError.span),
 				},
@@ -169,6 +174,7 @@ export class JumpTranslator {
 				kind: 'expr',
 				expr: call(member(this.x.helper('Err'), 'capture'), [id(this.errorName)]),
 			} as Stmt,
+			...this.body.endObjects(),
 			...this.body.list(
 				handlerBody,
 				resume >= 0 ? (statements.at(-1) as Statement).span.start.offset : endOffset,

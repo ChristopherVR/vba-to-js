@@ -90,7 +90,7 @@ export class AssignTranslator {
 		return v;
 	}
 
-	/** A record's field does not count its reference, and neither does a host object's. */
+	/** A host object does not count the reference it is given. */
 	private escaped(target: Expression, value: Expr): Expr {
 		if (!this.ctx.facts.terminators) return value;
 		const b = this.ctx.bound.binding(target);
@@ -100,8 +100,7 @@ export class AssignTranslator {
 			(kind === 'hostGlobal' || (b?.kind === 'dynamic' && !this.ctx.facts.usesFallback(b.fallback)))
 		)
 			return call(this.x.helper('escapeReference'), [value]);
-		return kind === 'udtField' ||
-			(target.kind === 'MemberAccess' && kind === 'member' && this.x.calls.fromHost(target))
+		return target.kind === 'MemberAccess' && kind === 'member' && this.x.calls.fromHost(target)
 			? call(this.x.helper('escapeReference'), [value])
 			: value;
 	}

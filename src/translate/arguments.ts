@@ -13,6 +13,7 @@ import { declaredClasses } from './coerce';
 import { nullableStore, warnPlain } from './null-text';
 import { call, castTo, id, present, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
+import { heldOperand } from './held';
 import { holdsObject } from './lifetime';
 import { ReferenceTranslator } from './references';
 
@@ -147,9 +148,13 @@ export class ArgumentTranslator {
 		}
 		const last = proc.params.at(-1);
 		const linked = last !== undefined && this.x.ctx.facts.writtenRests.has(last);
-		const rest = site.rest.map((e) => {
+		const rest = site.rest.map((e, i) => {
 			if (!e) return this.x.helper('Missing');
-			const place = linked && this.x.ctx.facts.late.argumentPlace(e);
+			const place =
+				linked &&
+				(this.x.ctx.facts.late.argumentPlace(e) ??
+					// An element of the array a Variant holds.
+					(e.kind === 'CallOrIndex' && site.restPassing?.[i] === 'ref' ? e : undefined));
 			return place ? this.lateReference(place) : this.kept(variantExpr(this.x, e), e);
 		});
 		return trim([...out, ...rest]);
@@ -265,7 +270,10 @@ export class ArgumentTranslator {
 				const reference = this.refs.reference(e, holdsObject(param.type), nullText.has(param));
 				if (nullText.has(param) && !nullText.reads(e) && !nullText.holds(e))
 					warnPlain(this.x, param, e);
-				const place = param.type.kind === 'variant' ? this.refs.typed(e, reference) : reference;
+				const place =
+					param.type.kind === 'variant'
+						? this.refs.typed(e, reference)
+						: this.refs.converted(e, reference, param.type);
 				if (e.kind === 'CallOrIndex') this.arrayRefs.add(place);
 				return place;
 			}
@@ -281,10 +289,14 @@ export class ArgumentTranslator {
 				: expr;
 			return this.refs.temporary(e, value, holdsObject(param.type));
 		}
+		// The parameter is given a copy of an array, which is then what lives while the rest runs.
+		const copied = param.passing === 'ByVal' && param.type.kind !== 'object';
+		const waits = copied && this.x.proc?.operands.delete(e) === true;
 		const given = nullableStore(this.x, param, e) ?? this.x.coerced(e, param.type);
 		const coerced = param.type.kind === 'object' ? this.objectGiven(e, param, given) : given;
+		const own = param.passing === 'ByVal' ? this.copyVariantArray(e, param, coerced) : coerced;
 		const value = this.refs.held(
-			param.passing === 'ByVal' ? this.copyVariantArray(e, param, coerced) : coerced,
+			waits ? heldOperand(this.x, own) : own,
 			this.makesObject(e) && holdsObject(param.type),
 		);
 		return param.optional && param.type.kind === 'variant'

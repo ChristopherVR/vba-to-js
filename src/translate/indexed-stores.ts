@@ -6,6 +6,7 @@ import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { AssignTranslator } from './assign';
 import type { BodyTranslator } from './body';
 import { spanned as stmt } from './context';
+import { dropsObjects } from './lifetime';
 import { nullableStore } from './null-text';
 
 export class IndexedStores {
@@ -79,16 +80,23 @@ export class IndexedStores {
 				// A late-bound store below instead evaluates its indices first.
 				const name = this.body.proc.fresh('nextValue', true);
 				this.ctx.imports.reserveLocal(name);
-				const body = this.x.calls.store(inv.group, access, receiver, args, id(name));
+				// In a project with a Class_Terminate, when the object is made or dropped shows.
+				const source = callee.kind === 'MemberAccess' ? callee.object : null;
+				const first =
+					source !== null &&
+					dropsObjects(this.x, source, s.value) &&
+					(this.x.proc?.operands.has(source) || dropsObjects(this.x, source));
+				const object = first ? this.body.proc.fresh('object', true) : null;
+				if (object) this.ctx.imports.reserveLocal(object);
+				const on = object ? id(object) : receiver;
+				const body = this.x.calls.store(inv.group, access, on, args, id(name));
+				const params = [...(object ? [{ name: object }] : []), { name }];
 				return [
 					stmt(
 						call(this.x.helper('vbStoreProperty'), [
+							...(object ? [call(this.x.helper('vbRequireObject'), [receiver])] : []),
 							value,
-							{
-								kind: 'arrow',
-								params: [{ name }],
-								body,
-							},
+							{ kind: 'arrow', params, body },
 						]),
 						s,
 					),
