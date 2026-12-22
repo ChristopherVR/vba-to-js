@@ -5,12 +5,13 @@ description: What changed in each release of vba-to-js.
 
 # Release notes
 
-| Version              | Date       | Highlights                                                            |
-| -------------------- | ---------- | --------------------------------------------------------------------- |
-| [0.1.149](./0.1.149) | 2026-12-22 | A debugger, async TypeScript, translated forms, exact numbers.        |
-| [0.1.148](./0.1.148) | 2026-12-22 | Forms, document events and declared procedures compile.               |
-| [0.1.147](./0.1.147) | 2026-12-22 | Compiled, translated and round-tripped programs agree on more of VBA. |
-| [0.1.0](./0.1.0)     | 2026-12-06 | First release: VBA to TypeScript and back, sandboxed compile and run. |
+| Version              | Date       | Highlights                                                                             |
+| -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.150](./0.1.150) | 2026-12-22 | Class_Terminate for objects in arrays and records, class checks on stores, loop fixes. |
+| [0.1.149](./0.1.149) | 2026-12-22 | A debugger, async TypeScript, translated forms, exact numbers.                         |
+| [0.1.148](./0.1.148) | 2026-12-22 | Forms, document events and declared procedures compile.                                |
+| [0.1.147](./0.1.147) | 2026-12-22 | Compiled, translated and round-tripped programs agree on more of VBA.                  |
+| [0.1.0](./0.1.0)     | 2026-12-06 | First release: VBA to TypeScript and back, sandboxed compile and run.                  |
 
 Each release adds its notes here and on the
 [GitHub releases page](https://github.com/ChristopherVR/vba-to-js/releases).

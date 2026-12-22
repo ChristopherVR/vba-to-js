@@ -45,7 +45,8 @@ function thereAndBack(modules: readonly VbaModuleInput[], async: boolean) {
 	};
 }
 
-describe('programs translated asynchronously', () => {
+// A program that makes thousands of objects waits for the host's timer as many times.
+describe('programs translated asynchronously', { timeout: 30_000 }, () => {
 	// Names a program does not declare are kept on the host object, so each run has its own.
 	const host = () => ({ Remote: { Tick: () => new Promise<void>((done) => setTimeout(done)) } });
 	it.each(PROGRAMS.map((p) => [p.name, p] as const))('%s', async (_name, p) => {
