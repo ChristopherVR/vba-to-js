@@ -86,9 +86,8 @@ export class OperatorTranslator {
 				if (v.cat === 'int') return { kind: 'unary', op: '~', operand: v.expr };
 				return call(this.x.helper('vbNot'), [
 					v.expr,
-					...(v.cat === 'string' || v.cat === 'object'
-						? [str(v.cat === 'object' ? 'typed' : 'strict')]
-						: []),
+					...(v.cat === 'object' ? [str('typed')] : []),
+					...(v.cat === 'string' && this.isTyped(v) ? [str('strict')] : []),
 				]);
 		}
 	}
@@ -217,10 +216,15 @@ export class OperatorTranslator {
 	/** `And`, `Or`, ... of other operands. A typed String is no Boolean, whatever it spells. */
 	private bitwise(op: string, l: TExpr, r: TExpr): Expr {
 		const text = (v: TExpr) => v.cat === 'string' || v.cat === 'object';
-		const strict = (text(l) || text(r)) && l.cat !== 'variant' && r.cat !== 'variant';
+		const strict = (text(l) || text(r)) && this.isTyped(l) && this.isTyped(r);
 		// The default value of an object has a type of its own, which the result keeps.
 		const mode = l.cat === 'object' || r.cat === 'object' ? 'typed' : 'strict';
 		return this.helperCall(op, [l.expr, r.expr, ...(strict ? [str(mode)] : [])]);
+	}
+
+	/** Whether VBA knows the type too: `UCase(x)` is a Variant, though always text here. */
+	private isTyped(v: TExpr): boolean {
+		return v.cat !== 'variant' && this.x.ctx.bound.typeOf(v.source).kind !== 'variant';
 	}
 
 	/** An operand; one that may be Null is a Variant to all but the comparisons that say False. */

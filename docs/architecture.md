@@ -371,9 +371,10 @@ all, since a watch can drop an object anywhere.
   These apply with or without lifetimes.
 
 Cost (`bun bench/run.ts`, best of 5, Node 24): code that never touches objects is unchanged
-(fib(24) 0.6 ms either way); Variant-heavy code pays about 10 to 15% (bubble sort of 1500
-Variants 55 to 62 ms); creating and dropping 100k objects goes from 18 ms to 58 ms, most of it
-running 100k Class_Terminate calls.
+(fib(24) 1.3 ms either way); Variant-heavy code pays about 10 to 25% (bubble sort of 1500
+Variants 124 to 147 ms); creating and dropping 100k objects goes from 47 ms to 117 ms, most of it
+running 100k Class_Terminate calls. Keeping the caller's line for an error's stack costs about
+2.5 ns a call, which shows in code that is all calls (fib(24) was 0.9 ms without it).
 
 ## The sandbox
 

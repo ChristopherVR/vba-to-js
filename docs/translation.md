@@ -337,8 +337,7 @@ The numeric Variant limitations below also apply to dictionary entries.
 - Inline `On Error Resume Next` wraps individual statements, including file operations.
   A failed `If`, Case test or pre-test loop condition enters its body (`Err.resumeTest`), and a
   failed test after `Loop` ends the loop. A failed `For` header enters the body once. A `With`
-  block whose object fails is entered without one (`Err.resumeSubject`), so its members raise error
-  91. A failed `Select Case` subject continues after the selection.
+  block whose object fails is entered without one (`Err.resumeSubject`), so its members raise error 91. A failed `Select Case` subject continues after the selection.
 - Other jumps use a labelled switch loop. An error frame records the failed statement and
   its successor for `Resume` and `Resume Next`. A failed call resumes in its caller.
   `Erl` records the handling procedure's most recent numbered line at the fault.

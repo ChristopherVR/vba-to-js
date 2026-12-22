@@ -35,7 +35,7 @@ export function endTest(
 }
 
 /** Whether evaluating `e` can make an object or run a procedure. */
-function callsOut(scope: StatementScope, e: Expression | CaseTest): boolean {
+export function callsOut(scope: StatementScope, e: Expression | CaseTest): boolean {
 	const { bound } = scope.L.ctx;
 	let found = false;
 	const visit = (n: Expression | CaseTest): void => {
@@ -86,14 +86,17 @@ export function endStatement(
 	return [...takeEvents(scope), ...after, ...endHeader(scope, pinsBefore)];
 }
 
-/** The same for what a header evaluates once, before its body runs. */
-export function endHeader(scope: StatementScope, pinsBefore: number): JsStmt[] {
+/**
+ * The same for what a header evaluates once, before its body runs. One that cannot have dropped an
+ * object (`drops` false) has nothing to collect.
+ */
+export function endHeader(scope: StatementScope, pinsBefore: number, drops = true): JsStmt[] {
 	const ctx = scope.L.ctx;
 	const out: JsStmt[] = [];
 	if (ctx.pins > pinsBefore) {
 		out.push(exprStmt(method(prop(GUARD, 'pins'), 'unpin', PIN_MARK)));
 	}
-	if (ctx.lifetime) {
+	if (ctx.lifetime && drops) {
 		const collect = scope.L.settle(rtCall('gc', DEPTH, QUEUE_MARK));
 		out.push(ifStmt(bin('>', prop(QUEUE, 'size'), lit(0)), [exprStmt(collect)]));
 	}

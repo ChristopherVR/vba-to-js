@@ -70,6 +70,9 @@ raises error 429, and a host offers its own objects through `globals` instead.
   object, a dynamic array) raises error 445, as it would copy pointers.
 - `VarPtr`, `StrPtr`, `ObjPtr` and `AddressOf` give numbers that can be compared and tested for
   zero. Nothing can read memory through them.
+- Each argument of a call is converted to its parameter's type as it is evaluated. When that fails, the
+  arguments after it are not evaluated, where vba-interpreter evaluates all of them first. Translated
+  code does the same.
 - [The debugger](./running#interactive-debugging) works with `compileProgram`; a standalone module
   (`compileToModule`) cannot be paused.
 - The limits of the shared language engine (regional settings that were not compared with Office,

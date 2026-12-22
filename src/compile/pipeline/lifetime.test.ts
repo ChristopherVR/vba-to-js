@@ -27,6 +27,16 @@ const make = lines(
 );
 
 describe('Class_Terminate', () => {
+	it('collects after a For header only when the header can drop an object', () => {
+		const collects = (header: string): number => {
+			const body = lines('Function N(o) As Long', 'N = 2', 'End Function', 'Sub Main()');
+			const loop = lines('Dim i As Long, k As Long, o As Object', header, 'Next', 'End Sub');
+			const { source } = compileToSource({ modules: [tracer, mod(lines(body, loop))] });
+			return source.slice(source.indexOf('_main_sub(')).split('$.gc(').length - 1;
+		};
+		expect(collects('For i = 1 To N(New C)')).toBe(collects('For i = 1 To k * 2') + 1);
+	});
+
 	it('runs when the last reference goes, at the end of that statement', async () => {
 		const src = lines(
 			make,

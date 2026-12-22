@@ -43,7 +43,8 @@ type Rel = (a: Value, b: Value, mode: number) => Value;
 type Logic = (a: Value, b: Value, strict: boolean) => Value;
 
 const compareOf = (mode: number): CompareMode => (mode & 1 ? 1 : 0);
-const typedOf = (mode: number): ComparisonTyping => COMPARISON_TYPINGS[mode >> 1] ?? false;
+const typedOf = (mode: number): ComparisonTyping =>
+	mode < 2 ? false : (COMPARISON_TYPINGS[mode >> 1] ?? false);
 
 export class Operators {
 	readonly add: Arith;

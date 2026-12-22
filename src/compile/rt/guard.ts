@@ -23,7 +23,7 @@ const TRACED = 64;
 /** The run's limits, and the line each level was called from. */
 export class RunGuard extends LimitGuard {
 	/** By call depth: the line-table index of the statement running when the level was entered. */
-	private readonly callers: number[] = [];
+	private readonly callers: number[] = [-1];
 	private trace: { readonly error: unknown; readonly lines: readonly number[] } | null = null;
 
 	constructor(

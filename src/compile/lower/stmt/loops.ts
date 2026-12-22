@@ -27,7 +27,7 @@ import { pauseIn } from '../debug';
 import { LowerError } from '../errors';
 import { RefPlace, type Place } from '../places';
 import { boundaryReprOf, isNumRaw, type Lowered } from '../repr';
-import { endHeader, endTest, type StatementScope } from './context';
+import { callsOut, endHeader, endTest, type StatementScope } from './context';
 
 const CHECK: Readonly<Record<number, string>> = { 2: 'ckInt', 3: 'ckLng' };
 
@@ -98,8 +98,13 @@ export class LoopLowerer {
 			step = computed;
 			bounds.push([computed, this.L.coerce.toRaw(by, 5)]);
 		}
-		const begun = this.header(pre, pins, (stores) =>
-			this.startLast(s, start, (v) => counter.write(v), stores(bounds)),
+		// Storing a number drops nothing: only a call in the header can.
+		const drops = [s.counter, s.start, s.end, s.step].some((e) => e && callsOut(this.scope, e));
+		const begun = this.header(
+			pre,
+			pins,
+			(stores) => this.startLast(s, start, (v) => counter.write(v), stores(bounds)),
+			drops,
 		);
 		const c = counter.read();
 		const up = bin('<=', c, end);
@@ -122,6 +127,7 @@ export class LoopLowerer {
 		pre: readonly JsStmt[],
 		pins: number,
 		code: (stores: (bounds: readonly [JsId, JsExpr][]) => JsStmt[]) => JsStmt[],
+		drops = true,
 	): JsId | null {
 		const { ctx } = this.L;
 		const begun = ctx.flat ? ctx.declare(ctx.temp('begun')) : null;
@@ -142,7 +148,7 @@ export class LoopLowerer {
 			...pre,
 			...code(together),
 			...(begun ? [store([begun, lit(true)])] : []),
-			...endHeader(this.scope, pins),
+			...endHeader(this.scope, pins, drops),
 		]);
 		return begun;
 	}

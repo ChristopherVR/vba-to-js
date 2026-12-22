@@ -41,7 +41,7 @@ import {
 import { VbaCompileError } from 'vba-interpreter/exec';
 import type { RtMember } from '../abi/runtime-abi';
 import { decodeSig } from '../abi/signature';
-import { Adapter, type LateNamed, type NativeProc } from './adapt';
+import { Adapter, type LateArg, type LateNamed, type NativeProc } from './adapt';
 import { classFacts, instanceOf, putObject, setv } from './class-values';
 import type { ClassInstance } from './classes';
 import { errHostObject } from './errors';
@@ -167,10 +167,21 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		cmpS: ops.cmpS,
 		band: ops.band,
 		bor: ops.bor,
-		mget: reach(o.mget),
-		mcall: reach(o.mcall),
+		// Written out, as every call to the host goes through them: gathering arguments costs more.
+		mget: (v: Value, name: string, args: readonly LateArg[], names?: LateNamed) => {
+			s.guard.resume();
+			return o.mget(v, name, args, names);
+		},
+		mcall: (v: Value, name: string, args: readonly LateArg[], names?: LateNamed) => {
+			s.guard.resume();
+			return o.mcall(v, name, args, names);
+		},
 		mlet: reach(o.mlet),
-		lv: reach(lv),
+		// Reading a value reaches the host only for an object: these two are on the hot path.
+		lv: (v: Value) => {
+			if (v.vt === 9) s.guard.resume();
+			return lv(v);
+		},
 		ldef: reach(ldef),
 		ldefR: reach(ldefR),
 		mset: reach(o.mset),
@@ -204,7 +215,11 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 				names?: LateNamed,
 			) => o.idxSet(v, args, value, st.ix, names),
 		),
-		dv: reach(o.dv),
+		dv: (v: Value) => {
+			if (v.vt !== 9) return v;
+			s.guard.resume();
+			return o.dv(v);
+		},
 		isP,
 		named,
 		namedRef,

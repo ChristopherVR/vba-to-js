@@ -13983,3 +13983,21 @@ End Sub
  13 
  1 
  0 
+=== not of text a function returns
+--- M standard
+Sub Main()
+Dim s As String, l As Long, b As Boolean
+b = True: s = "True"
+l = Not UCase(b): Debug.Print l
+l = Not Trim(s): Debug.Print l
+l = UCase(s) And 6: Debug.Print l
+l = LCase(s) Or 0: Debug.Print l
+On Error Resume Next
+l = 5: l = Not Trim$(s): Debug.Print l; Err.Number
+End Sub
+--- prints
+ 0 
+ 0 
+ 6 
+-1 
+ 5  13 
