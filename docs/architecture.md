@@ -126,7 +126,9 @@ indices) and `storage.ts` (`ReDim`, `Mid`, `LSet`); arguments in `arguments.ts`,
 ByRef one names in `references.ts`; comparisons in `comparisons.ts`; loops in `loops.ts`; what a class
 tells the helpers about its members in `class-metadata.ts`. The helpers have late-bound reads in
 `statements.ts`, stores in `stores.ts` and their awaited forms in `async-members.ts` and
-`async-stores.ts`, and count objects in `lifetime.ts` over `object-frame.ts`. A form
+`async-stores.ts`, and count objects in `lifetime.ts` over `object-frame.ts`, those in records in
+`record-fields.ts`; `translate/held.ts` says which operands a statement has to hold, and
+`helpers/byref.ts` has what a call lends its ByRef parameters. A form
 module is a class on `VbForm` (`helpers/forms.ts`), whose undeclared members come from the object
 `createUserForm` gives; `helpers/user-forms.ts` is `UserForms`. `object-checks.ts` and
 `typed-ref.ts` hold ByRef arguments to the declared types, and `translate/nullable.ts` says which
