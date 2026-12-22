@@ -357,7 +357,7 @@ all, since a watch can drop an object anywhere.
   rethrowing, so its objects terminate before a caller's handler runs.
 - Every statement of such a procedure, a GoTo included, ends with `if ($q.size > 0) $.gc($d, $m)`: it terminates
   what its frame queued since entry through the runtime's `collectTerminations`, the loop the
-  interpreter uses: an error in Class_Terminate is dropped and Err restored.
+  interpreter uses: an error in Class_Terminate is dropped, and Err and the call depth are restored.
   A Class_Terminate that may wait on a host makes the procedures that collect async.
 - The tests of If, Case, Do and While, and the headers of Select Case, With and For, end like a
   statement (`$.hdr`): what they borrowed is given back and what they dropped terminates before
@@ -365,10 +365,12 @@ all, since a watch can drop an object anywhere.
   until it ends or is left.
 - A With subject is held from `With` to `End With`; leaving the block by Exit or GoTo keeps it
   until the procedure leaves, and entering it again replaces it.
-- Borrows (`Pins`): an array element passed ByRef locks its array (ReDim raises 10) and a
-  temporary passed ByRef for a parameter that can hold an object sits in a counted cell
-  (`HeldCell`), until the calling statement or test ends or a handler traps. An object passed that
-  way stays alive as long as its cell, even if the callee replaces it.
+- Borrows (`Pins`): an array element passed ByRef locks its array (ReDim raises 10) while the
+  procedure runs, not while later arguments are evaluated (`$.ul`, `$.lk`) or once the call is
+  over (`$.fr`, only in a statement with another call), and a temporary passed ByRef for a
+  parameter that can hold an object sits in a counted cell (`HeldCell`), until the calling
+  statement or test ends or a handler traps. An object passed that way stays alive as long as its
+  cell, even if the callee replaces it.
   These apply with or without lifetimes.
 - Operands (`HeldLowerer`, `lower/held.ts`): an argument, a call's object or the array of an index
   that is already evaluated is held while a later part of the statement can run code, which could
