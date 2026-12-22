@@ -57,6 +57,13 @@ export class PauseInspector implements DebugInspector {
 		if (this.fatal) throw this.fatal.error;
 	}
 
+	/** The run ends for `error`: what is running stops at its wait, what is queued never starts. */
+	async abandon(error: unknown): Promise<void> {
+		this.open = false;
+		this.fatal ??= { error };
+		await this.tail;
+	}
+
 	close(): void {
 		this.open = false;
 	}

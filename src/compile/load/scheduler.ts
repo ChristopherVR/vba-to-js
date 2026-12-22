@@ -155,7 +155,8 @@ export class RunScheduler implements RunEntry {
 			slot.begin();
 			this.services.debugger?.begin();
 			const started = body();
-			const value = isP(started) ? await slot.park(started) : started;
+			// Not a wait on the host: the program's own procedures park theirs.
+			const value = isP(started) ? await slot.g.wait(started) : started;
 			// The host holds what it receives: it never terminates behind the host's back.
 			if (returns && value) escape(value);
 			await this.services.hostEvents.last();
@@ -180,7 +181,8 @@ export class RunScheduler implements RunEntry {
 		this.active++;
 		try {
 			const started = body();
-			const value = isP(started) ? await slot.park(started) : started;
+			// Not a wait on the host: the program's own procedures park theirs.
+			const value = isP(started) ? await slot.g.wait(started) : started;
 			if (returns && value) escape(value);
 			return completed(returns ? value : undefined, slot.g.executed);
 		} catch (e) {

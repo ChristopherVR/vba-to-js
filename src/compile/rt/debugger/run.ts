@@ -63,6 +63,7 @@ export class RunDebugger {
 
 	/** Whether to pause before the statement at pause point `n`. */
 	before(frame: ActiveFrame, n: number): boolean {
+		this.context.slot.resume();
 		if (this.quiet) return false;
 		const previous = frame.point;
 		const point = this.context.points[n] as DebugPoint;
@@ -143,7 +144,8 @@ export class RunDebugger {
 		depth: number,
 		inspector: PauseInspector,
 	): Promise<void> {
-		const pending = answer
+		// A Promise of another realm, or any thenable, answers too.
+		const pending = Promise.resolve(answer)
 			.catch(() => {
 				throw failure();
 			})
@@ -156,6 +158,8 @@ export class RunDebugger {
 		const cancel = new Promise<never>((_, reject) => {
 			this.interrupt = reject;
 		});
+		const { slot } = this.context;
+		slot.breaker = cancel;
 		const timer = setInterval(() => {
 			try {
 				this.check();
@@ -164,9 +168,15 @@ export class RunDebugger {
 			}
 		}, 50);
 		try {
-			const command = await this.context.slot.halt(Promise.race([pending, cancel]));
+			const command = await slot.halt(Promise.race([pending, cancel]));
 			this.resume(command, depth);
+		} catch (error) {
+			// An evaluation still waiting ends with the run, not in the middle of the next one.
+			await inspector.abandon(error);
+			slot.resume();
+			throw error;
 		} finally {
+			slot.breaker = undefined;
 			inspector.close();
 			clearInterval(timer);
 			this.interrupt = undefined;

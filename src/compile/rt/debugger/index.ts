@@ -1,9 +1,11 @@
 // The debugger of a compiled program: its options, and the run being debugged. The pipeline makes
 // one for `compileProgram({ debugger })` and gives it the program's runtime services.
-import type { Ref } from 'vba-interpreter/runtime';
+import type { MaybePromise, Ref } from 'vba-interpreter/runtime';
 import type { DebugProcedure, DebugTable } from '../../abi/debug-table';
 import type { DebugFrameHook, DebugHooks } from '../debug-hooks';
 import type { RuntimeServices } from '../runtime';
+import type { Adapter } from '../adapt';
+import { argument } from './arguments';
 import { ActiveFrame, IDLE } from './frame';
 import { RunDebugger, type DebugContext } from './run';
 import { DebugSettings } from './settings';
@@ -31,6 +33,7 @@ const NO_NAMES: ProgramNames = { values: () => [], refs: () => [] };
 export class DebugSession implements DebugHooks {
 	private readonly settings: DebugSettings;
 	private readonly context: DebugContext;
+	private readonly adapter: Adapter;
 	private names = NO_NAMES;
 	private run: RunDebugger | undefined;
 
@@ -43,6 +46,8 @@ export class DebugSession implements DebugHooks {
 	) {
 		this.settings = new DebugSettings(host);
 		const slot = services.guard;
+		this.adapter = services.adapter;
+		this.adapter.typedRefs = true;
 		this.context = {
 			host,
 			points: table.points,
@@ -76,6 +81,15 @@ export class DebugSession implements DebugHooks {
 	define(values: () => readonly unknown[], refs: () => readonly Ref[]): void {
 		let made: readonly Ref[] | undefined;
 		this.names = { values, refs: () => (made ??= refs()) };
+	}
+
+	argument(
+		ref: Ref,
+		vt: number,
+		className: string | undefined,
+		checked: boolean,
+	): MaybePromise<Ref> {
+		return argument(this.adapter, ref, vt, className, checked);
 	}
 
 	own<T extends Ref>(ref: T): T {

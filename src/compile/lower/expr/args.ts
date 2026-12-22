@@ -13,7 +13,7 @@ import type { JsExpr } from '../../ir/nodes';
 import { holdsObjects } from '../analysis';
 import type { Lowering } from '../lowering';
 import { countsObjects } from '../places';
-import type { Repr } from '../repr';
+import type { Lowered, Repr } from '../repr';
 
 /** Late-bound arguments: the positional ones as an array, and a map of the named ones. */
 export interface LateArguments {
@@ -49,18 +49,40 @@ export class ArgumentLowerer {
 		if (!arg || !arg.expression) return lit(undefined);
 		const sigs = this.L.ctx.program.sigs;
 		if (sigs.byRef(p)) {
-			if (arg.passing === 'ref') return this.reference(arg.expression);
+			if (arg.passing === 'ref')
+				return this.checkedRef(p, arg.expression, this.reference(arg.expression));
 			const cur = this.L.exprs.operators.currency(arg.expression, p.type);
 			if (cur) return rtCall('tmp', cur.expr);
-			return this.temporary(arg.expression);
+			// A debug build passes by reference what an ordinary one passes by value: the conversion
+			// to the parameter's type, and its errors, stay the caller's.
+			if (!this.L.ctx.program.debug) return this.temporary(arg.expression);
+			const given = { expr: this.converted(p, arg.expression), repr: sigs.repr(p), type: p.type };
+			return this.temporary(arg.expression, given);
 		}
-		const value = this.L.stored(arg.expression, sigs.repr(p));
-		const name = this.L.checkedClass(p.type, this.L.typeOf(arg.expression));
-		return this.held(
-			arg.expression,
-			name === null ? value : rtCall('setv', value, lit(name)),
-			sigs.repr(p),
-		);
+		return this.held(arg.expression, this.converted(p, arg.expression), sigs.repr(p));
+	}
+
+	/**
+	 * In a debug build, a reference whose static type does not say that it holds what `p` takes: an
+	 * element read from a Variant, an Object given for a class. A copy is converted, and where the
+	 * ordinary build passes a value, that value's conversion error is raised here too.
+	 */
+	private checkedRef(p: ParamSymbol, e: Expression, ref: JsExpr): JsExpr {
+		const { program } = this.L.ctx;
+		const repr = program.sigs.repr(p);
+		if (!program.debug || repr.kind === 'array' || repr.vt === 12 || repr.vt === 8192) return ref;
+		const from = this.L.typeOf(e);
+		const name = this.L.checkedClass(p.type, from);
+		if (from.kind !== 'variant' && name === null) return ref;
+		const checked = lit(program.analysis.checkedParams.has(p));
+		return this.L.settle(rtCall('dbgArg', ref, lit(repr.vt), lit(name ?? undefined), checked));
+	}
+
+	/** An argument as a parameter of `p`'s type takes it (error 13 for another class). */
+	private converted(p: ParamSymbol, e: Expression): JsExpr {
+		const value = this.L.stored(e, this.L.ctx.program.sigs.repr(p));
+		const name = this.L.checkedClass(p.type, this.L.typeOf(e));
+		return name === null ? value : rtCall('setv', value, lit(name));
 	}
 
 	/**
@@ -102,8 +124,8 @@ export class ArgumentLowerer {
 	 * object is held until the statement ends when objects are counted, so the callee cannot
 	 * drop its last reference.
 	 */
-	private temporary(e: Expression): JsExpr {
-		const value = this.L.coerce.toValue(this.L.expr(e));
+	private temporary(e: Expression, given: Lowered = this.L.expr(e)): JsExpr {
+		const value = this.L.coerce.toValue(given);
 		if (!this.L.ctx.lifetime || !holdsObjects(this.L.typeOf(e))) return rtCall('tmp', value);
 		this.L.ctx.pins++;
 		return rtCall('pinT', value);

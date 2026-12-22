@@ -282,6 +282,53 @@ describe('debug builds', () => {
 		expect(program.isRunning).toBe(false);
 	});
 
+	it('ends an evaluation with its run, also when only polling or dispose says so', async () => {
+		for (const how of ['poll', 'dispose'] as const) {
+			let cancelled = false;
+			let first = true;
+			let answer: unknown;
+			const answers: ((v: ReturnType<typeof vLng>) => void)[] = [];
+			const slow = hostClass<null>({
+				name: 'Slow',
+				members: { Value: { get: () => new Promise((resolve) => void answers.push(resolve)) } },
+			})(null);
+			const printed: string[] = [];
+			const program = compileProgram({
+				modules: single(
+					'Dim n As Long\nFunction Main() As Long\nMain = n\nEnd Function\nFunction Work()\nWork = Slow.Value\nn = 9\nDebug.Print "late"\nEnd Function',
+				),
+				globals: { Slow: slow },
+				isCancelled: () => cancelled,
+				session: { debug: { print: (line) => printed.push(line) } },
+				debugger: {
+					settings: () => ({ breakOnEntry: first }),
+					onPause: async (_, inspector) => {
+						first = false;
+						setTimeout(() => (how === 'poll' ? (cancelled = true) : program.dispose()), 5);
+						answer = await inspector?.evaluate('Work()');
+						return 'continue' as const;
+					},
+				},
+			});
+			expect(await program.run('Main')).toMatchObject({ status: 'cancel' });
+			expect(answer).toMatchObject({ ok: false });
+			cancelled = false;
+			for (const settle of answers) settle(vLng(1));
+			await new Promise((resolve) => setTimeout(resolve, 5));
+			expect(printed).toEqual([]);
+			if (how === 'poll') expect(await program.run('Main')).toMatchObject({ value: vLng(0) });
+		}
+	});
+
+	it('takes a command from any thenable', async () => {
+		const thenable = { then: (done: (c: 'continue') => void) => done('continue') };
+		const program = compileProgram({
+			modules: single('Function Main() As Long\nMain = 3\nEnd Function'),
+			debugger: { breakOnEntry: true, onPause: () => thenable as unknown as Promise<'continue'> },
+		});
+		expect(await program.run('Main')).toMatchObject({ value: vLng(3) });
+	});
+
 	it('is refused for a standalone module, which says it has no debugger', async () => {
 		const input = { modules, debugger: { onPause: () => 'continue' as const } };
 		await expect(compileToModule(input)).rejects.toThrow('does not take a debugger');

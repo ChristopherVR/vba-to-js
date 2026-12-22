@@ -228,8 +228,9 @@ export const RT_MEMBER_LIST = [
 	'pinT',
 	'pinV',
 	'autoEl',
-	// a debug build's frames, and the program's names for its watches
+	// a debug build's frames and ByRef arguments, and the program's names for its watches
 	'dbg',
+	'dbgArg',
 	'dbgDef',
 ] as const;
 

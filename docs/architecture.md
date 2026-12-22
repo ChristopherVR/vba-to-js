@@ -239,6 +239,9 @@ may call a default member, so everything that prints is async.
 
 With `compileProgram({ debugger })` lowering makes a debug build (`LowerOptions.debug`); without it
 nothing below is emitted. Every procedure is async and every parameter keeps its declared ByRef form.
+An argument the ordinary build would pass by value still converts to the parameter's type in the
+caller, with the same errors: `lower/expr/args.ts` converts temporaries, `$.dbgArg` what only the run
+can tell, and pass `c` in the signature does it for late calls and events.
 `lower/debug.ts` adds the frame of each procedure, `const $df = $.dbg(n, () => refs, () => values)`,
 and the pause points, `if ($df.at(n)) await $df.pause()`, before each statement and each test of an
 `ElseIf`, `Case` or loop. Points, frames and class fields are described by a table kept as plain data
@@ -250,7 +253,9 @@ without running code (a reference a host passed in is never read), `PauseInspect
 serve `evaluate` and `assign`. The runtime knows only the interface `rt/debug-hooks.ts`, so standalone
 modules do not carry any of it. A watch is compiled like the program (`pipeline/debug.ts`):
 `bindWatch` binds it in the paused procedure's scope, `lower/watch.ts` lowers it to one function whose
-parameters are the references and values it names, and `SandboxLoader` audits and evaluates it.
+parameters are the references and values it names, and `SandboxLoader` audits and evaluates it. When
+a run ends while a watch waits on the host, `RunSlot.breaker` ends that wait too, so nothing of the
+watch is left to run beside the next run.
 
 ## Files and the platform
 

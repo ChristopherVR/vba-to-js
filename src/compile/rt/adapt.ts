@@ -1,6 +1,7 @@
 // Adapts late-bound calls (`run`, events, class members called through the host object protocol,
 // CallByName) to a compiled procedure's native calling convention, described by its `ProcSig`.
 import {
+	Cell,
 	copyValue,
 	EMPTY,
 	MISSING_CODE,
@@ -13,6 +14,7 @@ import {
 	vLng,
 	vStr,
 	type MaybePromise,
+	type Ref,
 	type Value,
 	type VbaEnv,
 } from 'vba-interpreter/runtime';
@@ -59,11 +61,15 @@ const isMissing = (v: Value): boolean => v.vt === 10 && v.v === MISSING_CODE;
  * late-bound Property Let, say) is read to its simple value first, so a default member that
  * answers later is awaited before the parameter's conversion.
  */
-function simpleArgs(sig: ProcSig, args: readonly LateArg[]): MaybePromise<readonly LateArg[]> {
+function simpleArgs(
+	sig: ProcSig,
+	args: readonly LateArg[],
+	typedRefs: boolean,
+): MaybePromise<readonly LateArg[]> {
 	let out: MaybePromise<LateArg>[] | null = null;
 	args.forEach((a, i) => {
 		const p = sig.params[i];
-		if (!p || p.byRef || p.paramArray || isRef(a) || a.vt !== 9) return;
+		if (!p || (p.byRef && !typedRefs) || p.paramArray || isRef(a) || a.vt !== 9) return;
 		if (p.vt === 9 || p.vt === 12 || p.vt === 8192) return;
 		out ??= [...args];
 		out[i] = resolveDefaultMaybe(a);
@@ -74,6 +80,13 @@ function simpleArgs(sig: ProcSig, args: readonly LateArg[]): MaybePromise<readon
 }
 
 export class Adapter {
+	/**
+	 * A value given to a ByRef parameter is converted to its type here, as a ByVal one is. Debug
+	 * builds need it: there every ByRef parameter is a reference, also those an ordinary build
+	 * passes by value.
+	 */
+	typedRefs = false;
+
 	constructor(
 		private readonly conv: Conversions,
 		private readonly env: VbaEnv,
@@ -116,6 +129,12 @@ export class Adapter {
 	readonly store = (vt: number, v: Value): Value =>
 		vt === 12 || vt === 36 ? copyValue(v) : this.conv.letAs(vt, v);
 
+	/** `ref`, whose value `v` converts to `vt`: a copy holds the converted value. */
+	convertedRef(ref: Ref, vt: number, v: Value): Ref {
+		const stored = vt === 8192 ? v : this.store(vt, v);
+		return ref instanceof Cell ? tempRef(stored) : ref;
+	}
+
 	/** An array index from a Value. */
 	readonly index = (v: Value): number => this.conv.toLng(v);
 
@@ -128,7 +147,7 @@ export class Adapter {
 			return isP(r) ? r.then((x) => this.result(sig.returns, x)) : this.result(sig.returns, r);
 		};
 		return (args, self) => {
-			const settled = simpleArgs(sig, args);
+			const settled = simpleArgs(sig, args, this.typedRefs);
 			return isP(settled) ? settled.then((a) => run(a, self)) : run(settled, self);
 		};
 	}
@@ -159,7 +178,10 @@ export class Adapter {
 			if (!p.optional) throw new VbaRuntimeError(449);
 			return undefined;
 		}
-		if (p.byRef) return isRef(a) ? a : tempRef(copyValue(a));
+		if (p.byRef) {
+			if (isRef(a)) return p.checked ? this.convertedRef(a, p.vt, a.get()) : a;
+			return tempRef(this.typedRefs && p.vt !== 8192 ? this.store(p.vt, a) : copyValue(a));
+		}
 		const v = isRef(a) ? a.get() : a;
 		if (p.repr === 'raw') return this.unbox(p.vt, v);
 		if (p.vt === 12 || p.vt === 8192) return copyValue(v);

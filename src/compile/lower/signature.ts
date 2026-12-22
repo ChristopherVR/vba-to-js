@@ -30,6 +30,7 @@ export class Signatures {
 			const r = this.repr(p);
 			return {
 				byRef: this.byRef(p),
+				checked: this.program.analysis.checkedParams.has(p),
 				repr: r.kind === 'raw' ? 'raw' : 'value',
 				vt: r.kind === 'array' ? 8192 : r.vt,
 				optional: p.optional,
