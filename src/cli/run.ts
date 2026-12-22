@@ -104,11 +104,15 @@ const printable = (text: string): string => text.replace(/[\u0000-\u001f\u007f-\
 
 /** The VBA modules under the command's inputs. */
 function vbaInputs(cmd: CliCommand): VbaModuleInput[] {
-	return collectFiles(cmd.inputs, ['.bas', '.cls']).map((path): VbaModuleInput => {
+	return collectFiles(cmd.inputs, ['.bas', '.cls', '.frm']).map((path): VbaModuleInput => {
 		const source = readText(path);
-		const isClass =
-			extname(path).toLowerCase() === '.cls' || /^VERSION\s+[\d.]+\s+CLASS/im.test(source);
-		return { name: vbaModuleName(path, source), kind: isClass ? 'class' : 'standard', source };
+		const extension = extname(path).toLowerCase();
+		const isClass = extension === '.cls' || /^VERSION\s+[\d.]+\s+CLASS/im.test(source);
+		return {
+			name: vbaModuleName(path, source),
+			kind: extension === '.frm' ? 'form' : isClass ? 'class' : 'standard',
+			source,
+		};
 	});
 }
 

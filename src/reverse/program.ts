@@ -20,6 +20,8 @@ import { ProgramInfo } from './program-info';
 import { parseTs } from './source';
 import { InvalidVbaOutput } from './writer';
 
+const EXTENSIONS = { standard: 'bas', class: 'cls', form: 'frm' } as const;
+
 /** At most this many files in one call. */
 export const MAX_FILES = 10_000;
 
@@ -90,7 +92,7 @@ export function reverseModules(
 			modules.push({
 				...(ctx.basic && { basic: true }),
 				name: info.name,
-				fileName: `${info.name}.${info.kind === 'class' ? 'cls' : 'bas'}`,
+				fileName: `${info.name}.${EXTENSIONS[info.kind]}`,
 				kind: info.kind,
 				code,
 				diagnostics: [...parse, ...bag.items],

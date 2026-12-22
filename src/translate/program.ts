@@ -119,7 +119,7 @@ function print(
 	module: BoundModule,
 	bag: DiagnosticBag,
 ): { code: string; map: SourceMapV3 } {
-	const source = `${module.name}.${module.kind === 'class' ? 'cls' : 'bas'}`;
+	const source = `${module.name}.${module.kind === 'class' ? 'cls' : module.kind === 'form' ? 'frm' : 'bas'}`;
 	try {
 		return new TsPrinter().print(statements, fileName, source);
 	} catch (e) {
@@ -213,6 +213,7 @@ export function translateModules(
 		// Const declarations would otherwise look like a separate standard module.
 		if (
 			module.basic ||
+			ctx.isForm ||
 			(ctx.isClass && module.consts.length > 0) ||
 			ctx.scopeMembers.size ||
 			nameAttribute ||
@@ -225,7 +226,7 @@ export function translateModules(
 				value?.kind === 'StringLiteral' && !moduleNameProblem(value.value)
 					? value.value
 					: module.name;
-			const kind = ctx.isClass ? 'class' : 'standard';
+			const kind = ctx.isForm ? 'form' : ctx.isClass ? 'class' : 'standard';
 			const dialect = module.basic ? (module.ast.basicCompatible ? ':compatible' : ':basic') : '';
 			statements.unshift(
 				exprStmt(

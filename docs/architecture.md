@@ -118,7 +118,10 @@ standalone bundle stay usable in a browser.
 module with `ModuleTranslator` into the TypeScript AST of `ts/ast.ts`, which `TsPrinter` prints
 with a source map back to the VBA. `ProgramFacts` (`translate/analysis.ts`) answers the
 whole-program questions: which ByRef parameters a procedure writes (those become `Ref<T>`),
-which procedures need a state machine, which classes are interfaces. `ImportSet` collects the
+which procedures need a state machine, which classes are interfaces, which storage has its
+address taken (`AddressFacts`) and which String places keep the null string (`NullText`). A form
+module is a class on `VbForm` (`helpers/forms.ts`), whose undeclared members come from the object
+`createUserForm` gives. `ImportSet` collects the
 helpers, other modules and the host object a module uses. Every construct either translates or
 adds a diagnostic with its VBA span (`front/diagnostics.ts`); see
 [translation.md](translation.md) for the shapes and the gaps.

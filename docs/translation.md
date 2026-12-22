@@ -327,6 +327,42 @@ The numeric Variant limitations below also apply to dictionary entries.
   A `With` block keeps its original object or a reference to the record's storage,
   so resuming in the body does not repeat the subject expression.
 
+## Form modules
+
+A form module (`kind: 'form'`, or a `.frm` file on the command line) is a class that extends
+`VbForm`. The form's name is its default instance, `defaultForm(Dialog)`, created on first use and
+again after `Unload`. The constructor declares the variables, then runs `UserForm_Initialize`;
+`Unload` runs `UserForm_QueryClose` (`Cancel` keeps the form), closes the form and runs
+`UserForm_Terminate`. A member the module does not declare (`Show`, `Caption`, a control), and an
+undeclared name in its code other than those in `hostGlobals`, belong to the object the host gives
+for the form:
+
+<<< @/examples/translate-form.ts
+
+<<< @/examples/translate-form.output.txt [output]
+
+`raise('Click')` runs `UserForm_Click` and `raise('OK_Click')` the handler of the control `OK`; it
+returns the arguments as the handler left them. Without such an object a form runs as code, and
+the members it would give raise error 438. `Name = "x"` on a control stores through its default
+member (`Value`). `Show` is an ordinary synchronous call: it returns when
+the host's method does, so a dialog that waits for a person needs the compiled back end. The
+layout of the form (the designer header and the `.frx` file) is not translated; the module comes
+back as a form module with its code.
+
+## Addresses and the null string
+
+`VarPtr(x)` takes a reference to the storage, and `AddressOf P` the function; both give opaque
+numbers from the session (`LongPtr`), equal for the same variable, element, field or procedure. In a
+project that uses `VarPtr`, module variables are referenced by name and a record assigned as a whole
+keeps its address.
+
+`StrPtr(answer) = 0` tells a cancelled `InputBox` from an empty answer. A String variable whose
+`StrPtr` is taken, and those it gets its text from, are `NullableString` (`string | null`): null is
+`vbNullString`, an unassigned variable or a cancelled `InputBoxText(...)`, and every other read is
+`answer ?? ''`. This covers procedures and properties of the project, those of classes included. A
+text that reaches such a variable from anywhere else that may have held the null string (see
+[Addresses](#what-does-not-translate-and-why)) is reported. All other strings stay plain.
+
 ## Working with files
 
 Translated procedures are synchronous. Grant them a fresh in-memory file system
@@ -423,10 +459,15 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Asynchronous hosts.** Translated procedures are synchronous. A host whose members return
   promises needs the compiled back end, which awaits them, default members included.
 - **`LSet` between records that hold references** (see above).
-- **`VarPtr`, `StrPtr` and `AddressOf`**: a JavaScript variable has no address. `ObjPtr` and
-  `Not Not items` (an array without storage) translate. `StrPtr(answer) = 0`, the usual test for a
-  cancelled `InputBox`, needs the compiled back end.
-- **Form modules** and the other host options of a compiled program: use the compiled back end.
+- **Addresses.** Nothing can read or write through the numbers `VarPtr`, `StrPtr`, `ObjPtr` and
+  `AddressOf` give. `VarPtr` of a value that is no variable, element or field is reported. The null
+  string is kept apart from `""` only in String variables, parameters, private fields of a class and
+  the results of functions and properties that no late-bound call, interface or default member
+  reaches. `StrPtr` of an array element, a record field, a Variant or a public field is reported
+  and gives 0 for any empty string; a String variable that gets its text from one is reported too,
+  and is never the null string because of it.
+- **Asynchronous forms**, a form's layout and the other host options of a compiled program
+  (`lazyUserForms`, document events): use the compiled back end.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
 
 Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that
@@ -523,8 +564,8 @@ the procedure declarations for calls. The object is omitted when its name would 
 Reverse translation only removes accessors that still forward to their original bindings.
 
 The reverse reads every TypeScript file with `@babel/parser` and writes `.bas` (standard) or
-`.cls` (a file whose only declaration is a class, or that keeps a `VERSION ... CLASS` pragma)
-modules in the export format, with `Attribute VB_Name`.
+`.cls` (a file whose only declaration is a class, or that keeps a `VERSION ... CLASS` pragma) and
+`.frm` (a class that extends `VbForm`, without its designer header) modules in the export format, with `Attribute VB_Name`.
 
 It reads two dialects. A file with VBA metadata, a `// @vba` pragma, or helper imports is the
 translator's own: its types are the helpers' VBA types and it comes back as the VBA it came from.

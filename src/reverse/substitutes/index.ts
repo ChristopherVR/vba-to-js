@@ -133,6 +133,14 @@ export class Substitutes {
 	/** A binary or logical operator written another way, or null for the ordinary form. */
 	binary(e: B.BinaryExpression | B.LogicalExpression): Out | null {
 		if (e.type === 'LogicalExpression') {
+			// The translator's read of a place that can hold the null string.
+			if (
+				e.operator === '??' &&
+				!this.x.ctx.handwritten &&
+				e.right.type === 'StringLiteral' &&
+				e.right.value === ''
+			)
+				return this.x.write(e.left);
 			if (e.operator === '??') return this.conditional.coalesce(e);
 			return this.conditional.shortCircuit(e);
 		}

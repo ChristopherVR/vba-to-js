@@ -12,7 +12,7 @@
  *
  * @module helpers
  */
-export { configureHelpers, session, type HelperOptions } from './session';
+export { configureHelpers, session, type FormHost, type HelperOptions } from './session';
 export { VbaFiles } from './files';
 export * from './types';
 export type { VbaTypeName } from '../bridge/types';
@@ -85,6 +85,7 @@ export {
 	notTranslated,
 } from './objects';
 export { Erl, Error$, ErrorText } from './errors';
+export { Load, Unload, VbForm, defaultForm } from './forms';
 export { VbEvent, hookEvents } from './events';
 export {
 	beginObjects,
@@ -132,6 +133,15 @@ export {
 	finishDouble,
 } from 'vba-interpreter/runtime';
 export { boundArgs, namedArg, orderedArgs } from './runtime-object';
+export {
+	AddressOf,
+	NullString,
+	StrPtr,
+	VarPtr,
+	InputBoxText,
+	copyRecord,
+	textRef,
+} from './addresses';
 export { lateRef } from './late-args';
 export {
 	LSet,

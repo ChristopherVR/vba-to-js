@@ -14,7 +14,7 @@ import {
 	NEW_ENUM,
 	PRAGMA,
 } from '../bridge/names';
-import { str, type ClassMember, type Stmt } from '../ts/ast';
+import { call, exprStmt, id, str, type ClassMember, type Stmt } from '../ts/ast';
 import { commentStmt } from './body';
 import { at, type ModuleContext } from './context';
 import { DeclarationTranslator } from './declarations';
@@ -68,8 +68,10 @@ export class ModuleTranslator {
 				kind: 'class',
 				name: module.name,
 				exported: true,
+				extends: this.ctx.isForm ? this.formBase() : undefined,
 				implements: implemented.length > 0 ? implemented : undefined,
 				members: [
+					...this.formConstructor(),
 					...this.members,
 					...ownedFields(this.ctx, this.x, this.members),
 					...exact.getter,
@@ -89,6 +91,27 @@ export class ModuleTranslator {
 				],
 			},
 			...exact.after,
+		];
+	}
+
+	private formBase(): string {
+		const base = this.x.helper('VbForm');
+		return base.kind === 'id' ? base.name : 'VbForm';
+	}
+
+	/** A form's variables are declared, then UserForm_Initialize runs. */
+	private formConstructor(): ClassMember[] {
+		if (!this.ctx.isForm) return [];
+		const load = call(this.x.helper('Load'), [id('this')]);
+		const base = call(id('super'), [str(this.ctx.module.name)]);
+		return [
+			{
+				kind: 'constructor',
+				name: 'constructor',
+				params: [],
+				body: [exprStmt(base), exprStmt(load)],
+			},
+			{ kind: 'blank' },
 		];
 	}
 
@@ -242,7 +265,7 @@ export class ModuleTranslator {
 		}
 		const access = isPublic ? undefined : ('private' as const);
 		const name = bp.name.toLowerCase();
-		if (name === 'class_initialize' && bp.params.length === 0) {
+		if (!this.ctx.isForm && name === 'class_initialize' && bp.params.length === 0) {
 			return [
 				...statics,
 				{ kind: 'constructor', name: 'constructor', params: [], body: t.body, at: where },
@@ -273,14 +296,10 @@ export class ModuleTranslator {
 				if (types.some(Boolean))
 					this.dispatch.set(`types:${form.name.toLowerCase()}`, types.join(','));
 			}
-			const refs = bp.params.flatMap((p, i) =>
-				this.ctx.facts.refParams.has(p)
-					? [String(i)]
-					: this.ctx.facts.writtenRests.has(p)
-						? ['*']
-						: [],
-			);
-			if (refs.length) this.dispatch.set(`ref:${form.name.toLowerCase()}`, refs.join(','));
+			this.writableParameters(bp, form.name);
+		} else if (this.ctx.isForm && bp.kind === 'Sub' && bp.name.includes('_')) {
+			// The host object calls the module's event handlers, public or not.
+			this.writableParameters(bp, form.name);
 		}
 		if (bp.declaration.scope === 'Friend') this.friendMembers.push(`${kind}:${form.name}`);
 		return [
@@ -295,6 +314,18 @@ export class ModuleTranslator {
 				at: where,
 			},
 		];
+	}
+
+	/** Which parameters take a cell, for a call that finds the method at run time. */
+	private writableParameters(bp: BoundProcedure, name: string): void {
+		const refs = bp.params.flatMap((p, i) =>
+			this.ctx.facts.refParams.has(p)
+				? [String(i)]
+				: this.ctx.facts.writtenRests.has(p)
+					? ['*']
+					: [],
+		);
+		if (refs.length) this.dispatch.set(`ref:${name.toLowerCase()}`, refs.join(','));
 	}
 }
 

@@ -6,7 +6,7 @@ description: Turn translated or hand-written TypeScript back into VBA modules, t
 # Back to VBA
 
 The reverse translator writes TypeScript back as VBA modules, in the format the VBA editor
-imports (`Attribute VB_Name` first, `.bas` for a module, `.cls` for a class). It reads two kinds of
+imports (`Attribute VB_Name` first, `.bas` for a module, `.cls` for a class, `.frm` for a form). It reads two kinds of
 TypeScript: what the [translator](./translate) wrote, and hand-written TypeScript, where what VBA
 has no form for is written as a substitute that does the same job. So a team can move a macro to TypeScript, keep working on it there, and still
 hand a VBA module to the people who need one.

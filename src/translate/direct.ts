@@ -10,6 +10,7 @@ import { call, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { basicStore, coerceLet, storeReference } from './coerce';
 import { at } from './context';
+import { nullableStore } from './null-text';
 import { exportedVariant } from './numeric-variant';
 
 type Assignment = Extract<Statement, { kind: 'Assignment' }>;
@@ -86,7 +87,9 @@ export class DirectReturns {
 			? body.x.expr(s.value)
 			: s.assignment === 'Set'
 				? storeReference(body.x, s.value, result.type, body.x.coerced(s.value, result.type))
-				: (basicStore(body.x, s, result.type) ?? coerceLet(body.x, s.value, result.type));
+				: (basicStore(body.x, s, result.type) ??
+					nullableStore(body.x, result, s.value) ??
+					coerceLet(body.x, s.value, result.type));
 		const native =
 			s.assignment !== 'Set' &&
 			exportedVariant(body.proc.procedure) &&

@@ -135,8 +135,9 @@ export function isDefault(
 	if (!init) return true;
 	if (init.type === 'Identifier')
 		return ['Nothing', 'ZeroDate', 'undefined', 'Empty'].includes(init.name);
+	if (init.type === 'NullLiteral') return t.name === 'String';
 	if (init.type === 'NumericLiteral') return init.value === 0 && t.name !== 'Variant';
-	if (init.type === 'StringLiteral') return init.value === '' && t.name === 'String';
+	if (init.type === 'StringLiteral') return init.value === '' && t.name === 'String' && !t.nullText;
 	if (init.type === 'BooleanLiteral') return !init.value && t.name === 'Boolean';
 	if (init.type === 'CallExpression' && init.callee.type === 'Identifier') {
 		const name = init.callee.name;
@@ -211,6 +212,16 @@ export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaT
 	return t;
 }
 
+/** The parameter `refTo(() => x, ...)` stands for as the value of a local. */
+function ownPlace(init: B.CallExpression, x: ExpressionWriter): string | null {
+	const get = init.arguments[0];
+	return x.calls.helperName(init.callee) === 'refTo' &&
+		get?.type === 'ArrowFunctionExpression' &&
+		get.body.type === 'Identifier'
+		? get.body.name
+		: null;
+}
+
 /** A declarator as VBA: the declaration and what its initial value needs. */
 export function declare(
 	keyword: string,
@@ -230,6 +241,12 @@ export function declare(
 	const init = d.init ?? null;
 	if (init?.type === 'CallExpression' && x.calls.helperName(init.callee) === 'basicLocal') {
 		proc.declare(id.name, { vbaName: name, type: VARIANT, ref: true }, id);
+		return { text: '', assign: null, redim: null };
+	}
+	// The cell of a ByVal parameter whose address is taken: the parameter itself.
+	const place = init?.type === 'CallExpression' && !x.ctx.handwritten ? ownPlace(init, x) : null;
+	if (place) {
+		proc.bind(id.name, { vbaName: x.name(place), type: VARIANT, ref: true });
 		return { text: '', assign: null, redim: null };
 	}
 	const isRef = init?.type === 'CallExpression' && x.calls.helperName(init.callee) === 'ref';

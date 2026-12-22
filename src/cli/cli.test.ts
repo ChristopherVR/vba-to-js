@@ -107,6 +107,22 @@ describe('runCli', () => {
 		expect(bad.err).toMatch(/^Odd\.ts:2:\d+: error subset: eval has no VBA form/m);
 	});
 
+	it('translates an exported form and back to a .frm', async () => {
+		const src = tempDir();
+		const out = tempDir();
+		writeFileSync(
+			join(src, 'Dialog.frm'),
+			'VERSION 5.00\r\nBegin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} Dialog \r\n   Caption         =   "Ask"\r\nEnd\r\nAttribute VB_Name = "Dialog"\r\nPrivate Sub OK_Click()\r\n    Me.Hide\r\nEnd Sub\r\n',
+		);
+		expect((await run('translate', src, '--out', out)).code).toBe(0);
+		expect(readFileSync(join(out, 'Dialog.ts'), 'utf8')).toContain('class Dialog extends VbForm');
+		const back = await run('reverse', out, '--out', join(out, 'vba'));
+		expect(back.code).toBe(0);
+		const form = readFileSync(join(out, 'vba', 'Dialog.frm'), 'latin1');
+		expect(form).toContain('Private Sub OK_Click()');
+		expect(form).not.toContain('VERSION 1.0 CLASS');
+	});
+
 	it('compiles a folder into one standalone program.js', async () => {
 		const src = tempDir();
 		writeFileSync(join(src, 'Sums.bas'), MODULE);

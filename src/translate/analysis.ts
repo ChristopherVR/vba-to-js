@@ -20,9 +20,11 @@ import {
 	type StaticType,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
+import { AddressFacts } from './address-facts';
 import { implementedBy } from './members';
-import { countingProcedures } from './lifetime';
+import { countingProcedures, terminates } from './lifetime';
 import { LateCalls } from './late-calls';
+import { NullText } from './null-text';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
 
@@ -58,12 +60,17 @@ export class ProgramFacts {
 	readonly late: LateCalls;
 	/** References to Variant storage whose indexed elements are explicitly assigned. */
 	readonly indexedVariantRefs = new Set<ParamSymbol>();
-	readonly cells = new Set<VariableSymbol | ParamSymbol>();
+	readonly cells = new Set<VariableSymbol>();
 	/** Bare names that may refer to writable host properties or to implicit Basic locals. */
 	readonly basicLocals = new Set<VariableSymbol>();
 	readonly sharedWrites = new Set<VariableSymbol>();
 	/** The parameters of each event that are passed as a `Ref`, by index. */
 	readonly eventRefs = new Map<EventSymbol, Set<number>>();
+
+	/** The storage VarPtr and StrPtr ask the address of. */
+	readonly addresses: AddressFacts;
+	/** The String places that tell the null string from "". */
+	readonly nullText: NullText;
 
 	/** ByRef parameters passed on to a ByRef parameter of another call: [outer, inner]. */
 	private readonly forwards: [ParamSymbol, ParamSymbol][] = [];
@@ -71,10 +78,13 @@ export class ProgramFacts {
 
 	constructor(private readonly bound: BoundProgram) {
 		this.late = new LateCalls(bound);
-		this.terminators = bound.modules.some((m) => m.perInstance && m.groups.has('class_terminate'));
+		this.terminators = bound.modules.some(terminates);
 		this.counting = this.terminators ? countingProcedures(bound) : new Set();
 		for (const module of bound.modules)
 			for (const iface of module.implements) this.interfaces.add(iface);
+		this.addresses = new AddressFacts(bound);
+		for (const p of this.addresses.refParams) this.refParams.add(p);
+		for (const local of this.addresses.cells) this.cells.add(local);
 		for (const proc of bound.procedures()) {
 			for (const p of proc.params) if (writesItself(p)) this.refParams.add(p);
 			this.late.register(proc);
@@ -97,6 +107,7 @@ export class ProgramFacts {
 		}
 		this.events();
 		for (const proc of bound.procedures()) this.scan(proc, false);
+		this.nullText = new NullText(bound, this.addresses.texts, this.basicLocals, this.late);
 	}
 
 	/** The caller passes its variable, not its value, to `p`. */
@@ -313,6 +324,7 @@ export class ProgramFacts {
 	private passed(e: Expression, module: BoundModule): void {
 		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return;
 		const b = this.bound.binding(e);
+		if (b?.kind === 'dynamic') this.basicLocal(b.fallback, module);
 		if (b?.kind === 'variable' || b?.kind === 'implicit') {
 			if (b.symbol.scope === 'local' || b.symbol.scope === 'result') this.cells.add(b.symbol);
 			if (
@@ -320,8 +332,6 @@ export class ProgramFacts {
 				b.symbol.module.toLowerCase() !== module.name.toLowerCase()
 			)
 				this.sharedWrites.add(b.symbol);
-		} else if (b?.kind === 'param' && !this.refParams.has(b.symbol)) {
-			this.cells.add(b.symbol);
 		}
 	}
 
@@ -336,15 +346,19 @@ export class ProgramFacts {
 		this.refParams.add(b.symbol);
 	}
 
+	/** An undeclared name a form or a Basic module writes: a local unless the object has it. */
+	private basicLocal(local: VariableSymbol | null, module: BoundModule): void {
+		if (!local || !(module.basic || module.kind === 'form')) return;
+		this.basicLocals.add(local);
+		this.cells.add(local);
+	}
+
 	private assignment(proc: BoundProcedure, target: Expression): void {
 		const b =
 			target.kind === 'Name' || target.kind === 'MemberAccess'
 				? this.bound.binding(target)
 				: undefined;
-		if (proc.module.basic && b?.kind === 'dynamic' && b.fallback) {
-			this.basicLocals.add(b.fallback);
-			this.cells.add(b.fallback);
-		}
+		if (b?.kind === 'dynamic') this.basicLocal(b.fallback, proc.module);
 		if (b?.kind === 'variable' && b.symbol.scope === 'module') {
 			if (b.symbol.module.toLowerCase() !== proc.module.name.toLowerCase()) {
 				this.sharedWrites.add(b.symbol);

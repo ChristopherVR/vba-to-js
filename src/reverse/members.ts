@@ -89,7 +89,10 @@ export class MemberWriter {
 		if (local?.isStatic) return atom(local.vbaName);
 		// A local of the same VBA name hides the field (a renamed one does not).
 		const shadowed = local !== undefined && lower(local.vbaName) === lower(vbaIdentifier(prop));
-		return atom(shadowed ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
+		// A name a form does not declare is its host object's.
+		const undeclared =
+			this.ctx.isForm && !this.ctx.info.cls?.members.has(lower(prop)) && !this.ctx.handwritten;
+		return atom(shadowed || undeclared ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
 	}
 
 	/** `a[i][j]` is `a(i, j)`: nested indexes of a translated array are one multi-index. */

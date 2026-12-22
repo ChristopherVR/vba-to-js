@@ -77,6 +77,21 @@ function dimsOf(init: B.Node | null | undefined, t: VbaType, st: StatementWriter
 	return t.array ? '()' : '';
 }
 
+/** The constructor every form has (`super('Dialog'); Load(this);`), which VBA writes nothing for. */
+function formConstructor(d: B.ClassDeclaration): B.ClassMethod | undefined {
+	const m = d.body.body.find(
+		(m): m is B.ClassMethod => m.type === 'ClassMethod' && m.kind === 'constructor',
+	);
+	const calls = m?.body.body.map((s) =>
+		s.type === 'ExpressionStatement' && s.expression.type === 'CallExpression'
+			? s.expression.callee
+			: null,
+	);
+	return calls?.length === 2 && calls[0]?.type === 'Super' && calls[1]?.type === 'Identifier'
+		? m
+		: undefined;
+}
+
 export class ClassWriter {
 	constructor(
 		private readonly ctx: ModuleContext,
@@ -142,7 +157,8 @@ export class ClassWriter {
 			for (const m of this.ctx.program.classes.get(lower(i))?.members.keys() ?? [])
 				interfaces.set(m, i);
 		}
-		if (d.superClass)
+		const constructor = this.ctx.isForm ? formConstructor(d) : undefined;
+		if (d.superClass && !this.ctx.isForm)
 			this.ctx.unsupported(
 				d.superClass,
 				'VBA classes have no inheritance: implement an interface (implements) and keep the base class in a field to delegate to',
@@ -181,6 +197,7 @@ export class ClassWriter {
 				isFriendMetadata(m) ||
 				isDispatchMetadata(m) ||
 				isOwnedFields(m) ||
+				m === constructor ||
 				statics.hidden.has(m) ||
 				created.hidden.has(m)
 			) {

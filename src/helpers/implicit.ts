@@ -16,7 +16,7 @@ import { validFixedStringWidth } from '../bridge/fixed-string';
 import { copyArray } from './arrays';
 import { outgoing } from './boundary';
 import { objectRef } from './counted';
-import { refTo, type Ref } from './types';
+import { LOCATION, ref, refTo, type Located, type Ref } from './types';
 import { find } from './lookup';
 import { VariantMath } from './library-adapter';
 import { CBool, CByte, CDate, CInt, CLng, CSng, CStr } from './library-text';
@@ -64,8 +64,9 @@ export function asFixedString(value: Variant, width: number): string {
 }
 
 /** A ByRef String sees the fixed-width storage even in a procedure declared with plain String. */
-export function fixedStringRef(place: Ref<string>, width: number): Ref<string> {
+export function fixedStringRef(place: Ref<string>, width: number): Located<string> {
 	return {
+		[LOCATION]: { ref: place },
 		get value() {
 			return place.value;
 		},
@@ -121,11 +122,20 @@ export function basicValue(
 export function basicLocal(host: object, name: string): Ref<Variant> {
 	const key = find(host, [name], 'set');
 	if (key === undefined) return objectRef<Variant>(undefined);
-	return refTo(
+	const cell = refTo(
 		() => Reflect.get(host, key),
 		(value) => {
 			if (!Reflect.set(host, key, outgoing(host, toValue(value), nativeVariant(value))))
 				throw new VbaRuntimeError(451);
 		},
 	);
+	hostMembers.add(cell);
+	return cell;
 }
+
+/** The cells of {@link basicLocal} that stand for a member of the host object. */
+const hostMembers = new WeakSet<object>();
+
+/** Such a name as a ByRef argument: a member of the object is passed by value, as any property. */
+export const basicRef = (cell: Ref<Variant>): Ref<Variant> =>
+	hostMembers.has(cell) ? ref(cell.value) : cell;

@@ -72,6 +72,13 @@ export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 		const single = singleArithmetic(e.operator, l, refinedType(bound, e.right));
 		if (single) return single;
 	}
+	if (e.kind === 'Name') {
+		// The name of a form module is its default instance.
+		const b = bound.binding(e);
+		if (b?.kind === 'class' && b.module.kind === 'form')
+			return { kind: 'object', className: b.module.name, classModule: b.module.name };
+	}
+	if (e.kind === 'AddressOf') return scalarType('LongPtr');
 	if (t.kind !== 'variant') return t;
 	switch (e.kind) {
 		case 'CallOrIndex': {

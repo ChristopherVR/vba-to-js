@@ -48,6 +48,10 @@ const isRecordAlias = (d: B.TSTypeAliasDeclaration): boolean =>
 	d.typeAnnotation.members.length > 0 &&
 	d.typeAnnotation.members.every((m) => m.type === 'TSPropertySignature');
 
+/** A class on the helpers' `VbForm` is a form module. */
+const extendsForm = (d: B.ClassDeclaration): boolean =>
+	d.superClass?.type === 'Identifier' && d.superClass.name === 'VbForm';
+
 export class ProgramInfo implements TypeNames {
 	/** Each module, in file order (a file's split classes after its own module). */
 	readonly files: ModuleInfo[] = [];
@@ -211,7 +215,7 @@ export class ProgramInfo implements TypeNames {
 			const own: ModuleInfo = {
 				...common,
 				name: lone && head.name === null ? (cls?.id?.name ?? name) : name,
-				kind: 'class',
+				kind: head.isForm || (cls && extendsForm(cls)) ? 'form' : 'class',
 				comments: this.outside(source, rest),
 				only: null,
 				split: rest,

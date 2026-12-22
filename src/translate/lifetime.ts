@@ -6,6 +6,7 @@ import type { Expression, Statement } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import {
 	forEachStatement,
+	type BoundModule,
 	type BoundProcedure,
 	type BoundProgram,
 	type StaticType,
@@ -23,15 +24,20 @@ export function holdsObject(type: StaticType): boolean {
 	);
 }
 
+/** Whether a module's instances run a Class_Terminate, or a UserForm_Terminate. */
+export const terminates = (m: BoundModule): boolean =>
+	m.perInstance && m.groups.has(m.kind === 'form' ? 'userform_terminate' : 'class_terminate');
+
 /** The procedures of a project that count references (none without a Class_Terminate). */
 export function countingProcedures(bound: BoundProgram): ReadonlySet<BoundProcedure> {
 	const out = new Set<BoundProcedure>();
 	const procs = [...bound.procedures()];
 	for (const p of procs) if (touchesObjects(bound, p)) out.add(p);
-	// A failed Class_Initialize leaves the new object to its Class_Terminate.
+	// A failed Initialize leaves the new object to its Terminate.
 	for (const m of bound.modules) {
-		if (!m.perInstance || !m.groups.has('class_terminate')) continue;
-		for (const p of m.procedures) if (p.name.toLowerCase() === 'class_initialize') out.add(p);
+		if (!terminates(m)) continue;
+		const initialize = m.kind === 'form' ? 'userform_initialize' : 'class_initialize';
+		for (const p of m.procedures) if (p.name.toLowerCase() === initialize) out.add(p);
 	}
 	for (let changed = true; changed;) {
 		changed = false;
@@ -63,6 +69,8 @@ function touchesObjects(bound: BoundProgram, p: BoundProcedure): boolean {
 		const b = bound.binding(n as Expression);
 		if ((b?.kind === 'variable' || b?.kind === 'implicit') && holdsObject(b.symbol.type))
 			found = true;
+		// Unload drops a form's default instance, which the statement that names it may hold last.
+		if (b?.kind === 'class' && b.module.kind === 'form') found = true;
 		forEachChild(n as never, visit as never);
 	};
 	forEachStatement(p.declaration.body, visit);

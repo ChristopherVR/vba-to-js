@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * The `vba-to-js` command: `vba-to-js translate <file.bas|.cls|dir> [--out dir]` writes readable
+ * The `vba-to-js` command: `vba-to-js translate <file.bas|.cls|.frm|dir> [--out dir]` writes readable
  * TypeScript, `vba-to-js reverse <file.ts|dir> [--out dir]` writes it back as VBA, and
- * `vba-to-js compile <file.bas|.cls|dir> [--out dir]` writes a fast standalone program.js. Run
+ * `vba-to-js compile <file.bas|.cls|.frm|dir> [--out dir]` writes a fast standalone program.js. Run
  * `vba-to-js help` for the options.
  *
  * @module cli

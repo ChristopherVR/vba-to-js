@@ -6,6 +6,7 @@ import { BASIC_FUNCTIONS, type Invocation, type LibraryFunction } from 'vba-inte
 import { libraryTsName } from '../bridge/names';
 import { isHelper } from '../standalone/helpers';
 import { call, lit, member, str, type Expr } from '../ts/ast';
+import { addressCall } from './addresses';
 import type { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
 import { recordLayout } from './files';
@@ -93,6 +94,8 @@ export class LibraryCalls {
 		const missing = this.unavailable(basic ? 'Basic' : name, node);
 		if (missing) return missing;
 		if (name === 'Erl') return this.value(name, node);
+		const address = addressCall(this.x, name, site.params[0]?.expression, node);
+		if (address) return address;
 		const target = node.kind === 'CallOrIndex' ? node.target : node.callee;
 		const operand = site.params[0]?.expression;
 		if (operand && (name === 'Len' || name === 'LenB')) {

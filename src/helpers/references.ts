@@ -1,6 +1,7 @@
 // Who counts the references to an object, for Class_Terminate ([MS-VBAL] 5.2.4.3.2). The counts
 // and the queue of what is due are the runtime's; `lifetime.ts` says when a statement collects.
 import { TerminationQueue, type Counted } from 'vba-interpreter/runtime';
+import { read, terminatorOf } from './lookup';
 
 /** What counts the references to an object: a class instance, or a Collection's own store. */
 export const owners = new WeakMap<object, Counted>();
@@ -13,17 +14,6 @@ export const due = new TerminationQueue<Instance>();
  * run as they are, and none of them terminates afterwards.
  */
 export const activity = { depth: 0, run: 0 };
-
-/** A class's own Class_Terminate, a private member that no late-bound name reaches. */
-function terminator(target: object): (() => unknown) | undefined {
-	for (let o: object | null = target; o; o = Object.getPrototypeOf(o) as object | null)
-		for (const name of Object.getOwnPropertyNames(o))
-			if (name.toLowerCase() === 'class_terminate') {
-				const hook: unknown = Reflect.get(o, name, target);
-				return typeof hook === 'function' ? (hook as () => unknown) : undefined;
-			}
-	return undefined;
-}
 
 /** Counts the references to an instance of a translated class, and runs its Class_Terminate. */
 export class Instance implements Counted {
@@ -50,8 +40,9 @@ export class Instance implements Counted {
 	terminate(): void {
 		if (this.finished || this.escaped || this.refs || this.run !== activity.run) return;
 		this.finished = true;
-		const hook = terminator(this.target);
-		if (hook) Reflect.apply(hook, this.target, []);
+		const key = terminatorOf(this.target);
+		const hook = key && read(this.target, key);
+		if (typeof hook === 'function') Reflect.apply(hook, this.target, []);
 		this.releaseFields();
 	}
 }

@@ -1,5 +1,6 @@
 // `Error(n)` (the message of an error number) and `Erl`, which the runtime leaves to executors.
 import { error as errorText, VbaAbort, VbaRuntimeError } from 'vba-interpreter/runtime';
+import { isUnhandled } from './form-registry';
 import { trapObjects } from './lifetime';
 import { session } from './session';
 import { toValue, unwrapOptionalValue, type Variant } from './values';
@@ -26,6 +27,17 @@ export function trappedError(e: unknown): unknown {
 	const found = NO_OBJECT.exec(e.message);
 	if (!found) return e;
 	return new VbaRuntimeError((found[1] ?? found[2] ?? found[3]) === 'null' ? 91 : 424);
+}
+
+/**
+ * Records a trapped error in Err and ends the statement that raised it. One that left an event
+ * handler is unhandled: it goes on.
+ */
+export function captureError(error: unknown): VbaRuntimeError {
+	if (isUnhandled(error)) throw error;
+	const failure = session().err.capture(trappedError(error));
+	trapObjects();
+	return failure;
 }
 
 /** State private to a single translated procedure invocation. Err itself is shared. */
@@ -60,8 +72,7 @@ export class ErrorFrame {
 	trap(error: unknown): string {
 		if (!this.target || this.active) throw error;
 		const s = session();
-		s.err.capture(trappedError(error));
-		trapObjects();
+		captureError(error);
 		if (++this.transfers > s.limits.maxIterations)
 			throw new VbaAbort('limit', 'VBA error handler iteration limit exceeded');
 		this.erl = this.lineNumber;

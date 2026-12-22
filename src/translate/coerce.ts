@@ -191,7 +191,7 @@ function declaredClasses(x: ExpressionTranslator, type: StaticType): Expr[] {
 	const { ctx } = x;
 	const target = type.classModule === null ? undefined : ctx.bound.module(type.classModule);
 	if (target)
-		return target.kind === 'class'
+		return target.kind === 'class' || target.kind === 'form'
 			? ctx.bound.modules
 					.filter((m) => m === target || m.implements.includes(target))
 					.map(({ name }) => (ctx.isOther(name) ? ctx.imports.fromModule(name, name) : id(name)))

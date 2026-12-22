@@ -14,7 +14,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
 import { drop, hold, isCell, peek } from './counted';
-import { find, read } from './lookup';
+import { read, terminatorOf } from './lookup';
 import { activity, due, owners } from './references';
 import { runtimeObject } from './runtime-object';
 import { session } from './session';
@@ -258,7 +258,7 @@ export function releaseLocals(...locals: (object | null)[]): void {
 	}
 	// The runtime suppresses errors raised by a termination hook and restores Err.
 	collectTerminations(queue, 0, 0, session().err, (instance) => {
-		const name = find(instance, ['Class_Terminate']);
+		const name = terminatorOf(instance);
 		if (!name) return;
 		const hook = read(instance, name);
 		if (typeof hook === 'function') Reflect.apply(hook, instance, []);

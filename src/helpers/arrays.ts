@@ -144,7 +144,7 @@ export const ArrayOfBaseOne = (...items: Variant[]): Variant[] =>
 export const VbaArrayOf = ArrayOf;
 
 /** Whether a value is a plain object (a user-defined type value), not a class instance. */
-const isRecord = (x: unknown): x is Record<string, unknown> =>
+export const isRecord = (x: unknown): x is Record<string, unknown> =>
 	typeof x === 'object' && x !== null && Object.getPrototypeOf(x) === Object.prototype;
 
 /**

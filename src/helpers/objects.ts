@@ -13,9 +13,10 @@ import {
 	type PrintPart,
 	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
-import { ErrorFrame, trappedError } from './errors';
+import { captureError, ErrorFrame } from './errors';
+import { isUnhandled } from './form-registry';
 import { registerCell, replace } from './counted';
-import { endLifetimes, escapeReference, trapObjects } from './lifetime';
+import { endLifetimes, escapeReference } from './lifetime';
 import { owners } from './references';
 import type { Ref } from './types';
 import { session } from './session';
@@ -119,8 +120,7 @@ export const Err = {
 	 */
 	capture(e: unknown, recover?: () => void): VbaRuntimeError {
 		const err = session().err;
-		const failure = err.capture(trappedError(e));
-		trapObjects();
+		const failure = captureError(e);
 		if (recover) {
 			recover();
 			err.clear();
@@ -253,4 +253,5 @@ export const declared =
 		notSupported(`Declare ${name}`);
 
 /** Whether `e` is an error VBA code may trap (an `End` or a host abort is not). */
-export const isTrappable = (e: unknown): boolean => !(toVbaError(e) instanceof VbaAbort);
+export const isTrappable = (e: unknown): boolean =>
+	!isUnhandled(e) && !(toVbaError(e) instanceof VbaAbort);

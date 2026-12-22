@@ -4,7 +4,7 @@
 // comes back through `fromValue`. Every library helper is built here, so the helpers never
 // reimplement a library function the runtime has.
 import * as runtime from 'vba-interpreter/runtime';
-import { EMPTY, type Value } from 'vba-interpreter/runtime';
+import { EMPTY, NULL_STR, type Value } from 'vba-interpreter/runtime';
 import { BASIC_FUNCTIONS, LIBRARY_FUNCTIONS, type LibraryFunction } from 'vba-interpreter/semantic';
 import { session } from './session';
 import { MemoryFileSystem } from '../browser/index';
@@ -71,7 +71,7 @@ function invoke(
 	given: readonly unknown[],
 	mode: number,
 	typedConversion: boolean,
-	variant: boolean | 'storage',
+	variant: boolean | 'storage' | 'text',
 ): unknown {
 	const s = session();
 	// `InStr(s, "x")`: the optional Start comes first, so a call with only the required arguments
@@ -121,6 +121,7 @@ function invoke(
 			return wrapRuntimeObject(v.v, codec, key === 'vbscript.regexp' || memoryFiles);
 	}
 	if (result === undefined) return undefined;
+	if (variant === 'text' && result === NULL_STR) return null;
 	return (variant === 'storage' ? fromStored : variant ? fromVariant : fromValue)(result as Value);
 }
 
@@ -132,7 +133,7 @@ export function lib<F>(
 	name: string,
 	mode = 0,
 	typedConversion = false,
-	variant: boolean | 'storage' = false,
+	variant: boolean | 'storage' | 'text' = false,
 ): F {
 	const entry = libraryEntry(name);
 	const exports = runtime as unknown as Readonly<Record<string, unknown>>;

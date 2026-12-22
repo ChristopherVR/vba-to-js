@@ -46,6 +46,9 @@ function missingInitializer(node: B.Node | undefined, ctx: ModuleContext): boole
 	);
 }
 
+/** Events of a UserForm that declare every parameter ByRef, which their handlers must match. */
+const BYREF_EVENTS = /^UserForm_(QueryClose|Zoom)$/i;
+
 export class ParameterWriter {
 	/** Statements the body starts with (defaults of missing arguments, unpacked parameters). */
 	readonly setup: ((st: StatementWriter) => void)[] = [];
@@ -118,7 +121,8 @@ export class ParameterWriter {
 		const named = t.name.toLowerCase();
 		const byRefOnly =
 			t.array || (this.ctx.program.records.has(named) && !this.ctx.program.enums.has(named));
-		const passing = byRefOnly ? '' : t.ref || t.list ? 'ByRef ' : 'ByVal ';
+		const byRefEvent = this.ctx.isForm && BYREF_EVENTS.test(this.proc.name);
+		const passing = byRefOnly || byRefEvent ? '' : t.ref || t.list ? 'ByRef ' : 'ByVal ';
 		const clause = shortType(this.ctx, name, t) ?? `${arraySuffix(t)} As ${t.name}`;
 		return `${optional ? 'Optional ' : ''}${passing}${name}${clause}${def}`;
 	}

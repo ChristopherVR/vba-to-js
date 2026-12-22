@@ -40,11 +40,15 @@ const TRANSPARENT = new Set([
 	'escapeReference',
 	'heldObject',
 	'predeclared',
+	'defaultForm',
 	'copy',
 	'copyArray',
+	'copyRecord',
+	'textRef',
 	'asByteArray',
 	'lateRef',
 	'basicValue',
+	'basicRef',
 	'isTrue',
 	'each',
 	'hookEvents',
@@ -310,17 +314,38 @@ export class CallWriter {
 			case 'refMidItem':
 				return this.indexed(args);
 			case 'refProp':
+				// A field of the module itself may be private, which `Me.x` cannot reach.
 				if (args[0]?.type === 'ThisExpression' && args[1]?.type === 'StringLiteral')
-					return this.x.members.own(this.memberName(e, args[1]));
-				return atom(`${wrap(arg(0), PREC.atom)}.${this.memberName(e, args[1])}`);
+					return this.x.members.own(args[1].value);
+				return atom(
+					`${args[0] ? this.qualifier(args[0]) : 'Empty.'}${this.memberName(e, args[1])}`,
+				);
 			case 'refTo': {
 				const get = args[0];
 				if (get?.type === 'ArrowFunctionExpression' && get.body.type !== 'BlockStatement')
 					return this.x.write(get.body);
 				return this.x.unsupported(e, 'refTo needs a getter arrow function');
 			}
-			case 'ref':
-				return arg(0);
+			case 'ref': {
+				// The value of the module's own field (`Me.x`): `x` alone would pass the variable.
+				const [value] = args;
+				const field =
+					!this.ctx.handwritten &&
+					value?.type === 'MemberExpression' &&
+					value.object.type === 'ThisExpression' &&
+					value.property.type === 'Identifier' &&
+					this.ctx.info.cls?.members.get(lower(value.property.name))?.kind === 'field';
+				return field ? atom(`(${arg(0).text})`) : arg(0);
+			}
+			// Only the operand is VBA's: the rest says where its text is.
+			case 'StrPtr':
+				return this.applied('StrPtr', args.slice(0, 1));
+			case 'InputBoxText':
+				return this.applied('InputBox', args);
+			case 'AddressOf':
+				return args[0]?.type === 'Identifier'
+					? atom(`AddressOf ${this.x.name(args[0].name)}`)
+					: atom(`AddressOf ${arg(0).text}`);
 			case 'replaceLocal':
 				return args.length === 2 && args[0]?.type === 'Identifier'
 					? arg(1)
@@ -441,8 +466,7 @@ export class CallWriter {
 	/** A helper's explicit receiver may be the temporary introduced for a With block. */
 	lateMember(e: B.CallExpression): string {
 		const [receiver, method] = e.arguments;
-		const implicit = receiver?.type === 'Identifier' && receiver.name === this.x.proc.withs.at(-1);
-		const prefix = implicit
+		const prefix = this.isWithSubject(receiver)
 			? ''
 			: wrap(receiver ? this.x.write(receiver) : atom('Empty'), PREC.atom);
 		return `${prefix}.${this.memberName(e, method)}`;
@@ -456,10 +480,25 @@ export class CallWriter {
 			: this.applied(target, args, e.callee);
 	}
 
+	/** The temporary of the innermost With block: `x`, or the cell `x.value` of a record's. */
+	private isWithSubject(e: B.Node | undefined): boolean {
+		const subject = this.x.proc.withs.at(-1);
+		if (e?.type === 'Identifier') return e.name === subject;
+		return (
+			e?.type === 'MemberExpression' &&
+			!e.computed &&
+			e.object.type === 'Identifier' &&
+			e.property.type === 'Identifier' &&
+			e.property.name === 'value' &&
+			`${e.object.name}.value` === subject
+		);
+	}
+
 	/** What stands before a property's name: nothing for `this`, `.` for a With block's subject. */
 	qualifier(object: B.Expression | B.Super): string {
+		if (object.type === 'Identifier' && this.ctx.hosts.has(object.name)) return '';
 		if (object.type === 'ThisExpression') return '';
-		if (object.type === 'Identifier' && object.name === this.x.proc.withs.at(-1)) return '.';
+		if (this.isWithSubject(object)) return '.';
 		return `${wrap(this.x.write(object), PREC.atom)}.`;
 	}
 
@@ -544,6 +583,14 @@ export class CallWriter {
 			const converted = CONVERSION_RESULT.get(helper === 'typedCDate' ? 'CDate' : helper);
 			if (converted) return typeNamed(converted);
 			if (helper.endsWith('$') || STRING_FUNCTIONS.has(helper)) return typeNamed('String');
+			if (helper === 'defaultForm' || helper === 'predeclared') {
+				const [cls] = e.arguments;
+				const name = cls?.type === 'MemberExpression' ? cls.property : cls;
+				return {
+					...typeNamed(name?.type === 'Identifier' ? name.name : 'Object'),
+					object: true,
+				};
+			}
 			if (helper === 'copy' && e.arguments[0]) return this.x.kindOf(e.arguments[0]);
 			return null;
 		}

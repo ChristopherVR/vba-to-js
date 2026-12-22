@@ -165,7 +165,7 @@ export class ModuleWriter {
 					recordFactory(this.ctx.info.source.program?.body ?? [], d.id.name),
 				);
 			case 'ClassDeclaration':
-				if (this.ctx.info.kind === 'class') return new ClassWriter(this.ctx, this.st).write(s, d);
+				if (this.ctx.isClass) return new ClassWriter(this.ctx, this.st).write(s, d);
 				// A VBA class is a module of its own.
 				this.st.lead(s);
 				this.ctx.unsupported(
