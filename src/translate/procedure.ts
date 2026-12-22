@@ -238,7 +238,7 @@ export class ProcedureTranslator {
 	 */
 	private ownPlace(p: ParamSymbol | VariableSymbol, local = this.proc.localName(p)): Stmt {
 		const name = this.proc.fresh(`${local}Place`);
-		const init = this.x.calls.args.accessorRef(id(local));
+		const init = this.x.calls.args.refs.accessorRef(id(local));
 		this.proc.places.set(p, name);
 		return { kind: 'var', keyword: 'const', name, init };
 	}

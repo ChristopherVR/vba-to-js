@@ -10,6 +10,7 @@ import { AssignTranslator } from './assign';
 import { StorageStatements } from './storage';
 import { at, type ProcedureContext } from './context';
 import { ControlTranslator } from './control';
+import { LoopTranslator } from './loops';
 import type { ExpressionTranslator } from './expressions';
 import { MiscTranslator } from './misc';
 
@@ -43,6 +44,7 @@ export const commentStmt = (c: SourceComment): Stmt => ({
 
 export class BodyTranslator {
 	readonly control: ControlTranslator;
+	readonly loops: LoopTranslator;
 	readonly assign: AssignTranslator;
 	readonly storage: StorageStatements;
 	readonly misc: MiscTranslator;
@@ -54,6 +56,7 @@ export class BodyTranslator {
 		readonly proc: ProcedureContext,
 	) {
 		this.control = new ControlTranslator(this);
+		this.loops = new LoopTranslator(this);
 		this.assign = new AssignTranslator(this);
 		this.storage = new StorageStatements(this);
 		this.misc = new MiscTranslator(this);
@@ -151,13 +154,13 @@ export class BodyTranslator {
 			case 'SelectCase':
 				return this.control.selectCase(s);
 			case 'For':
-				return this.control.forLoop(s);
+				return this.loops.forLoop(s);
 			case 'ForEach':
-				return this.control.forEach(s);
+				return this.loops.forEach(s);
 			case 'DoLoop':
-				return this.control.doLoop(s);
+				return this.loops.doLoop(s);
 			case 'While':
-				return this.control.whileLoop(s);
+				return this.loops.whileLoop(s);
 			case 'With':
 				return this.control.withBlock(s);
 			case 'Exit':

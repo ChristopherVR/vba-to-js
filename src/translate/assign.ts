@@ -246,7 +246,7 @@ export class AssignTranslator {
 		) {
 			const object = this.x.calls.objectOf(target);
 			if (object) {
-				const name = this.ctx.facts.memberName(b.name);
+				const name = this.ctx.facts.names.declared(b.name);
 				return [
 					stmt(
 						call(this.x.helper('vbSetMember'), [

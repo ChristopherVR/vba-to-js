@@ -26,7 +26,7 @@ export function addressCall(
 	const { bag, facts } = x.ctx;
 	const source = x.sourceText(node).trim();
 	if (name === 'VarPtr') {
-		const place = x.calls.args.reference(e, undefined, facts.nullText.reads(e));
+		const place = x.calls.args.refs.reference(e, undefined, facts.nullText.reads(e));
 		if (isTemporary(x, e, place))
 			bag.warning(
 				'semantics',
@@ -39,7 +39,7 @@ export function addressCall(
 	const how: Expr[] = [];
 	if (!facts.addresses.zeroTests.has(node as Expression)) {
 		const nullable = facts.nullText.reads(e);
-		const place = x.calls.args.reference(e, undefined, nullable);
+		const place = x.calls.args.refs.reference(e, undefined, nullable);
 		if (!isTemporary(x, e, place) && e.kind !== 'Paren') how.push(place);
 	}
 	if (!text && mayHoldNull(x, e)) {

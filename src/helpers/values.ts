@@ -3,7 +3,6 @@
 // `Null` marker, `VbDate`, arrays from `newArray`, objects); a helper that calls the runtime
 // converts its arguments with `toValue` and its result with `fromValue`.
 import {
-	MISSING_CODE,
 	VT,
 	letAs,
 	type VNum,
@@ -34,34 +33,15 @@ import { DEFAULT_MEMBER_NAMES, dispatchName, find, read, terminatorOf } from './
 import { runtimeObject, runtimeView } from './runtime-object';
 import { session } from './session';
 import { Instance, owners } from './references';
-import type { LongLong } from './types';
+import { Null, VbDate, VbErrorValue, type Variant } from './value-types';
 
-/** VBA's Variant: any value. Variant code is late bound, as it is in VBA. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Variant = any;
-/** VBA's `Object`: any object, members bound at run time. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type VbObject = any;
-
-/** VBA's `Nothing`: the object reference to no object. */
-export const Nothing: VbObject = null;
-/** VBA's `Empty`: the value of a Variant never assigned. */
-export const Empty: Variant = undefined;
-
-/** VBA's `Null` (no valid data), distinct from `Nothing` and `Empty`. */
-export class VbNull {
-	static readonly instance = new VbNull();
-	private constructor() {}
-	toString(): string {
-		return 'Null';
-	}
-}
+export * from './value-types';
 
 /**
  * Numeric Variant payloads keep the VBA tag (and exact fixed point data) between
  * runtime calls. Large typed values can use the same representation until a JS boundary.
  */
-class NumericVariant {
+export class NumericVariant {
 	readonly #value: VNum;
 	constructor(value: VNum) {
 		this.#value = value;
@@ -94,38 +74,6 @@ export const nullStringValue: Variant = new ByteString(NULL_STR);
 /** Pass an ordinary number across a native JavaScript boundary. */
 export function nativeVariant(value: Variant): Variant {
 	return value instanceof NumericVariant ? value.valueOf() : value;
-}
-
-// Calls between translated procedures are synchronous. Keep subtype information
-// for these calls, and unwrap a numeric result at a JavaScript entry point.
-let variantDepth = 0;
-
-export function variantCall<T>(invoke: () => T): T {
-	variantDepth++;
-	try {
-		return invoke();
-	} finally {
-		variantDepth--;
-	}
-}
-
-export function variantResult(value: Variant): Variant {
-	if (variantDepth) return value;
-	return value === nullStringValue ? '' : nativeVariant(value);
-}
-
-/**
- * Call a translated standard-module LongLong function and return its exact integer as text.
- * Use the same helpers module the translation imports.
- */
-export function exactLongLongResult(invoke: () => LongLong): string {
-	const result: unknown = variantCall(invoke);
-	if (result instanceof NumericVariant) {
-		const value = NumericVariant.unwrap(result);
-		if (value.vt === VT.LongLong) return value.v.toString();
-	}
-	if (typeof result === 'number' && Number.isSafeInteger(result)) return String(result);
-	throw new TypeError('Expected an exact LongLong result from the translated function');
 }
 
 /** Reconstruct a static numeric subtype at a Variant boundary, leaving Null intact. */
@@ -186,46 +134,6 @@ export function typedResult(target: object, key: string, value: unknown): unknow
 	if (value === null) return vt === '8' ? nullStringValue : value;
 	return vt ? fromVariant(letAs(Number(vt), toValue(value), session())) : value;
 }
-
-/** The `Null` value. */
-export const Null: Variant = VbNull.instance;
-
-/** A VBA Date: an OLE date serial (days since 30 December 1899, time as the fraction). */
-export class VbDate {
-	constructor(readonly serial: number) {}
-	/** The serial, so dates compare with `<` and `>`. */
-	valueOf(): number {
-		return this.serial;
-	}
-	/** The date as `CStr` writes it in the current regional settings. */
-	toString(): string {
-		return toStr(vDate(this.serial), session());
-	}
-}
-
-/** The Date a variable starts with: 0, which is 30 December 1899 midnight. */
-export const ZeroDate = new VbDate(0);
-
-/** An Error value (`CVErr(n)`). */
-export class VbErrorValue {
-	constructor(readonly code: number) {}
-	toString(): string {
-		return `Error ${this.code}`;
-	}
-}
-
-/** The default of an omitted Optional Variant with no explicit default. */
-export const Missing = Object.freeze(new VbErrorValue(MISSING_CODE));
-
-const passedEmpty = Symbol('VBA supplied Empty');
-
-/** Keep an explicitly passed Empty from taking a JavaScript default parameter. */
-export const optionalValue = (value: Variant): Variant =>
-	value === undefined ? passedEmpty : value;
-
-/** Restore the ordinary representation of Empty after parameter defaults have run. */
-export const unwrapOptionalValue = (value: Variant): Variant =>
-	value === passedEmpty ? undefined : value;
 
 /** A native object (a translated class, a host object) as the runtime sees it. */
 class NativeObject implements VbaObject {
@@ -381,21 +289,3 @@ export function fromValue(v: Value): unknown {
 
 /** The codec arrays use for their elements. */
 export const codec: ElementCodec = { toValue, fromValue: fromStored, fromVariant };
-
-/** `variantCall` for a function that waits: numeric subtypes last until it has answered. */
-export async function variantCallAsync<T>(invoke: () => T | Promise<T>): Promise<T> {
-	variantDepth++;
-	try {
-		return await invoke();
-	} finally {
-		variantDepth--;
-	}
-}
-
-/** `exactLongLongResult` for a function that waits. */
-export async function exactLongLongResultAsync(
-	invoke: () => LongLong | Promise<LongLong>,
-): Promise<string> {
-	const result = await variantCallAsync(invoke);
-	return exactLongLongResult(() => result);
-}

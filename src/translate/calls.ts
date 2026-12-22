@@ -174,7 +174,7 @@ export class CallTranslator {
 				if (!object) return this.x.notValue(e, NO_OBJECT);
 				const group = this.ctx.facts.interfaceGroup(e);
 				if (group?.forAccess('get')) return this.invoke(group, 'get', this.required(object), []);
-				const name = this.ctx.facts.memberName(b.name);
+				const name = this.ctx.facts.names.declared(b.name);
 				const receiver = e.object ?? this.ctx.bound.withBlock(e)?.statement.object;
 				const type = receiver && this.x.typeOf(receiver);
 				// A late-bound Object can hold Nothing or lack the requested member (91/438).
@@ -316,7 +316,7 @@ export class CallTranslator {
 		args: readonly Argument[],
 		statement = false,
 	): Expr {
-		const canonical = this.ctx.facts.memberName(name);
+		const canonical = this.ctx.facts.names.declared(name);
 		if (this.fromHost(callee))
 			return (
 				this.namedArgument(callee, args) ??

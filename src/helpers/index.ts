@@ -26,12 +26,7 @@ export {
 	VbNull,
 	ZeroDate,
 	asNumericVariant,
-	exactLongLongResult,
-	exactLongLongResultAsync,
 	nativeVariant,
-	variantCall,
-	variantCallAsync,
-	variantResult,
 	fromValue,
 	optionalValue,
 	toValue,
@@ -39,6 +34,13 @@ export {
 	type Variant,
 	type VbObject,
 } from './values';
+export {
+	exactLongLongResult,
+	exactLongLongResultAsync,
+	variantCall,
+	variantCallAsync,
+	variantResult,
+} from './variant-calls';
 export {
 	ArrayOf,
 	ArrayOfBaseOne,
@@ -170,14 +172,11 @@ export {
 	basicValueAsync,
 	eachAsync,
 	refIndexAsync,
-	vbAssign,
 	vbCallAsync,
 	vbIndexAsync,
 	vbInvokeAsync,
-	vbLetDefaultAsync,
 	vbMemberAsync,
-	vbSetMemberAsync,
-	vbStoreIndexAsync,
 } from './async-members';
+export { vbAssign, vbLetDefaultAsync, vbSetMemberAsync, vbStoreIndexAsync } from './async-stores';
 export { inspectValue, readItems, readValue, readValues, readValuesAt } from './async-values';
 export { nullText, nullTextRef, nullVariant, textRef } from './null-text';

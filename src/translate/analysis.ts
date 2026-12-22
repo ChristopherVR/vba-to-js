@@ -26,6 +26,8 @@ import {
 	type StaticType,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
+import { eventRefs } from './event-facts';
+import { MemberNames } from './member-names';
 import { AddressFacts } from './address-facts';
 import { implementedBy } from './members';
 import { countingProcedures, terminates } from './lifetime';
@@ -72,7 +74,7 @@ export class ProgramFacts {
 	readonly basicLocals = new Set<VariableSymbol>();
 	readonly sharedWrites = new Set<VariableSymbol>();
 	/** The parameters of each event that are passed as a `Ref`, by index. */
-	readonly eventRefs = new Map<EventSymbol, Set<number>>();
+	readonly eventRefs: ReadonlyMap<EventSymbol, ReadonlySet<number>>;
 
 	/** The storage VarPtr and StrPtr ask the address of. */
 	readonly addresses: AddressFacts;
@@ -86,8 +88,10 @@ export class ProgramFacts {
 	/** ByRef parameters passed on to a ByRef parameter of another call: [outer, inner]. */
 	private readonly forwards: [ParamSymbol, ParamSymbol][] = [];
 	private readonly interfaces = new Set<BoundModule>();
+	readonly names: MemberNames;
 
 	constructor(private readonly bound: BoundProgram) {
+		this.names = new MemberNames(bound);
 		this.late = new LateCalls(bound);
 		this.terminators = bound.modules.some(terminates);
 		this.counting = this.terminators ? countingProcedures(bound) : new Set();
@@ -117,7 +121,7 @@ export class ProgramFacts {
 				}
 			}
 		}
-		this.events();
+		this.eventRefs = eventRefs(bound, this.refParams);
 		for (const proc of bound.procedures()) this.scan(proc, false);
 		this.ranks = new ArrayRanks(bound);
 		this.nullText = new NullText(bound, this.addresses.texts, this.basicLocals, this.late);
@@ -160,69 +164,6 @@ export class ProgramFacts {
 		const iface = this.bound.module(type.classModule);
 		if (!iface || !(this.interfaces.has(iface) || iface.kind === 'form')) return undefined;
 		return iface.groups.get(e.member.name.toLowerCase());
-	}
-
-	/** The handlers of each event: `<variable>_<Event>` Subs of modules with a WithEvents variable. */
-	private handlers(): [EventSymbol, BoundProcedure][] {
-		const out: [EventSymbol, BoundProcedure][] = [];
-		for (const m of this.bound.modules) {
-			for (const [variable, handlers] of m.eventHandlers) {
-				const v = m.variables.find((x) => x.name.toLowerCase() === variable);
-				const source =
-					v?.type.kind === 'object' && v.type.classModule
-						? this.bound.module(v.type.classModule)
-						: undefined;
-				for (const [name, proc] of handlers) {
-					const event = (source as BoundModule | undefined)?.events.find(
-						(e) => e.name.toLowerCase() === name,
-					);
-					if (event) out.push([event, proc]);
-				}
-			}
-		}
-		return out;
-	}
-
-	/** An event parameter one handler writes is a `Ref` in every handler. */
-	private events(): void {
-		const handlers = this.handlers();
-		for (const [event, proc] of handlers) {
-			proc.params.forEach((p, i) => {
-				if (!this.refParams.has(p)) return;
-				let refs = this.eventRefs.get(event);
-				if (!refs) this.eventRefs.set(event, (refs = new Set()));
-				refs.add(i);
-			});
-		}
-		for (const [event, proc] of handlers) {
-			for (const i of this.eventRefs.get(event) ?? []) {
-				const p = proc.params[i];
-				if (p) this.refParams.add(p);
-			}
-		}
-	}
-
-	private members: Map<string, string> | undefined;
-
-	/**
-	 * The declared spelling of a member called late bound (VBA names are case-insensitive, object
-	 * members in JavaScript are not): the project's class members, else the name as written.
-	 */
-	memberName(name: string): string {
-		if (!this.members) {
-			this.members = new Map();
-			for (const m of this.bound.modules) {
-				if (!m.perInstance) continue;
-				for (const v of m.variables) this.members.set(v.name.toLowerCase(), v.name);
-				for (const e of m.events) this.members.set(e.name.toLowerCase(), e.name);
-				for (const g of m.groups.values()) {
-					const iface = implementedBy(m, g.name);
-					const own = iface ? g.name.slice(iface.name.length + 1) : g.name;
-					this.members.set(own.toLowerCase(), own);
-				}
-			}
-		}
-		return this.members.get(name.toLowerCase()) ?? name;
 	}
 
 	/** The event a RaiseEvent statement raises. */

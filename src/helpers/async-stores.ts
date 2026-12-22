@@ -1,0 +1,202 @@
+// The awaited forms of `stores.ts`: a member of a host is assigned through `let_Name` when its write
+// takes time, and a Property Let or Set of the project that waits is a method.
+import { VT, VbaRuntimeError, noMember } from 'vba-interpreter/runtime';
+import {
+	DEFAULT_GET,
+	DEFAULT_LET,
+	DEFAULT_SET,
+	STORED_FIELD,
+	STORED_OBJECT,
+} from '../bridge/names';
+import { arrayStore } from './array-store';
+import {
+	asVariantAsync,
+	awaitedArguments,
+	dispatched,
+	hasMethod,
+	isTarget,
+	takesNothing,
+	vbCallAsync,
+	vbIndexAsync,
+	vbMemberAsync,
+} from './async-members';
+import { readDefaultAsync, readValue, readValues } from './async-values';
+import { formObjects, isForm } from './form-registry';
+import { hostMembers, hostValue } from './implicit';
+import { hostArgument } from './late-args';
+import { dispatchName, find, findOwn, read } from './lookup';
+import { Collection } from './objects';
+import { runtimeObject } from './runtime-object';
+import { storedAs, vbLetDefault, vbSetMember, vbStoreIndex } from './stores';
+import { toValue, type Variant } from './values';
+
+/** Calls the Property Let or Set method `name` of a class of the project. */
+async function callSetter(target: object, name: string, args: Variant[]): Promise<void> {
+	const key = find(target, [name], 'set') ?? noMember(name);
+	const method = read(target, key);
+	if (typeof method !== 'function') throw new VbaRuntimeError(450);
+	await Reflect.apply(method, target, await awaitedArguments(target, key, args, true));
+}
+
+/** `obj.Name = value` by name, with VBA's error for a member that cannot be assigned. */
+export async function vbSetMemberAsync(
+	target: Variant,
+	name: string,
+	value: Variant,
+	access: 'let' | 'set' = 'let',
+): Promise<void> {
+	const bridge = runtimeObject(target);
+	const object = access === 'let' && toValue(value).vt === VT.Object;
+	if (bridge)
+		return await bridge.store(access, name, [], object ? await asVariantAsync(value) : value);
+	const setter = isTarget(target) && dispatched(target, access, name);
+	if (setter) return callSetter(target, setter, [value]);
+	const other = access === 'set' ? 'let' : 'set';
+	if (
+		isTarget(target) &&
+		(dispatched(target, 'get', name) ||
+			(dispatched(target, other, name) && !(access === 'let' && storedAs(target, name))))
+	)
+		return vbStoreIndexAsync(target, name, access, value);
+	if (isTarget(target) && behindForm(target, name)) return vbAssign(target, name, value, access);
+	const as = isTarget(target) ? storedAs(target, name) : undefined;
+	if (as === STORED_OBJECT && access === 'let')
+		return vbLetDefaultAsync(await vbMemberAsync(target, name), value);
+	if (object && (as === undefined || as === STORED_FIELD)) value = await asVariantAsync(value);
+	else if (object && /\d$/.test(as ?? '')) value = await readValue(value);
+	vbSetMember(target, name, value, access === 'set' ? 'set' : 'value');
+}
+
+/** The object behind a form when it has `name`, which the form's module does not declare. */
+const behindForm = (target: object, name: string): object | undefined =>
+	isForm(target) && findOwn(target, [name], 'set') === undefined
+		? (formObjects.get(target) ?? undefined)
+		: undefined;
+
+/** The control a member of a form gives, for a store of a value that is no object itself. */
+async function controlOf(
+	target: object,
+	name: string,
+	value: Variant,
+): Promise<object | undefined> {
+	const object = behindForm(target, name);
+	if (!object || toValue(value).vt === VT.Object) return undefined;
+	const key = find(object, [name], 'get');
+	const current: Variant = key === undefined ? undefined : await read(object, key);
+	return current && toValue(current).vt === VT.Object ? current : undefined;
+}
+
+/**
+ * `obj.Name = value` on a host object. An assignment cannot be awaited in JavaScript, so a member
+ * whose write takes time is a method `let_Name` (or `set_Name`, for `Set`) that returns a Promise;
+ * any other member is assigned.
+ */
+export async function vbAssign(
+	target: Variant,
+	name: string,
+	value: Variant,
+	access: 'let' | 'set' = 'let',
+): Promise<void> {
+	const bridge = runtimeObject(target);
+	if (bridge) return await bridge.store(access, name, [], value);
+	if (isTarget(target)) {
+		const member = hostMembers.get(target);
+		if (member) return vbAssign(...member, hostValue(member[0], value), access);
+		const setter =
+			dispatched(target, access, name) ?? find(target, [`${access}_${name}`, `let_${name}`]);
+		if (setter) return callSetter(target, setter, [value]);
+		const control = access === 'let' ? await controlOf(target, name, value) : undefined;
+		if (control) return vbLetDefaultAsync(control, value);
+	}
+	target[name] = value;
+}
+
+/**
+ * `obj(args) = value` and `obj.Name(args) = value`. With `object`, a Let whose value is still the
+ * object that was assigned: a Property Let of the project receives that.
+ */
+export async function vbStoreIndexAsync(
+	target: Variant,
+	name: string,
+	access: 'let' | 'set' | 'basic' | 'object',
+	...args: Variant[]
+): Promise<void> {
+	const unread = access === 'object';
+	if (access === 'object') access = 'let';
+	const bridge = runtimeObject(target);
+	const array = arrayStore(name || !isTarget(target) ? undefined : target);
+	// A library object and a Variant array take the value of an object that Let gives them.
+	if (unread && (bridge || array)) args = [...args.slice(0, -1), await asVariantAsync(args.at(-1))];
+	if (access === 'let' && array?.elemVt === VT.Object)
+		return vbLetDefaultAsync(await vbIndexAsync(target, ...args.slice(0, -1)), args.at(-1));
+	if (bridge || array || !isTarget(target) || target instanceof Collection) {
+		if (array) args = [...(await readValues(...args.slice(0, -1))), args.at(-1)];
+		// A Collection's item is assigned through its default member.
+		if (target instanceof Collection && access !== 'set' && args.length === 2)
+			return vbLetDefaultAsync(target.Item(await readValue(args[0])), args[1]);
+		const how = access === 'let' ? 'value' : access;
+		return await (vbStoreIndex(target, name, how, ...args) as void | Promise<void>);
+	}
+	if (access === 'basic') access = 'let';
+	const setter = name
+		? dispatched(target, access, name)
+		: dispatchName(target, access === 'let' ? DEFAULT_LET : DEFAULT_SET);
+	if (setter) return callSetter(target, setter, args);
+	const read = name ? dispatched(target, 'get', name) : dispatchName(target, DEFAULT_GET);
+	// A Property Get without parameters returns what the indices are for.
+	const getter = name && read && args.length > 1 && takesNothing(target, read) ? undefined : read;
+	if (name && access === 'set' && (getter || dispatched(target, 'let', name)))
+		throw new VbaRuntimeError(450);
+	const value: Variant = args.at(-1);
+	const indices = args.slice(0, -1);
+	if (getter) {
+		if (access === 'let') {
+			const result: Variant = name
+				? await vbCallAsync(target, name, ...indices)
+				: await vbIndexAsync(target, ...indices);
+			if (toValue(result).vt === VT.Object) return vbLetDefaultAsync(result, value);
+		}
+		throw new VbaRuntimeError(451);
+	}
+	if (!name) return vbStoreIndex(target, name, access, ...args);
+	const held: Variant = await vbMemberAsync(target, name);
+	return vbStoreIndexAsync(
+		held,
+		'',
+		unread ? 'object' : access,
+		...indices.map(hostArgument),
+		value,
+	);
+}
+
+/** `obj = value`: through the default member, or that of the object a read-only one gives. */
+export async function vbLetDefaultAsync(
+	target: Variant,
+	value: Variant,
+	member?: string,
+	result?: 'result',
+): Promise<void> {
+	if (result && toValue(target).vt !== VT.Object) return;
+	if (target === null) throw new VbaRuntimeError(91);
+	const bridge = runtimeObject(target);
+	if (bridge) return await bridge.store('let', member ?? '', [], value);
+	if (member !== undefined) {
+		const setter = isTarget(target) && dispatched(target, 'let', member);
+		return setter ? callSetter(target, setter, [value]) : vbLetDefault(target, value, member);
+	}
+	if (!isTarget(target) || toValue(target).vt !== VT.Object) throw new VbaRuntimeError(424);
+	const setter = dispatchName(target, DEFAULT_LET);
+	if (setter) {
+		const key = find(target, [setter], 'set') ?? noMember('');
+		if (hasMethod(target, key)) return callSetter(target, setter, [value]);
+		if (Reflect.set(target, key, value)) return;
+	} else if (!dispatchName(target, DEFAULT_GET)) {
+		const slow = find(target, ['let_Value', 'let__Default']);
+		if (slow) return callSetter(target, slow, [value]);
+		const key = find(target, ['Value', '_Default'], 'set') ?? noMember('');
+		if (Reflect.set(target, key, value)) return;
+	}
+	const inner: Variant = await readDefaultAsync(target);
+	if (!isTarget(inner) || toValue(inner).vt !== VT.Object) throw new VbaRuntimeError(451);
+	return vbLetDefaultAsync(inner, value);
+}

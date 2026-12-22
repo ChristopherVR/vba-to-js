@@ -78,7 +78,7 @@ export function fileStatement(body: BodyTranslator, s: Files): Stmt[] {
 	const emit = (...args: Expr[]) => [
 		exprStmt(call(member(x.helper('VbaFiles'), s.kind), args), at(s.span)),
 	];
-	const ref = (e: Expression) => x.calls.args.reference(e);
+	const ref = (e: Expression) => x.calls.args.refs.reference(e);
 	const field = (e: Expression) => {
 		const type = x.typeOf(e);
 		return str(type.kind === 'scalar' ? type.name : 'Variant');

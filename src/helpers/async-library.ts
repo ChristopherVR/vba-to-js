@@ -13,7 +13,8 @@ import {
 	type VbaObject,
 	type VbaSession,
 } from 'vba-interpreter/runtime';
-import { vbCallAsync, vbSetMemberAsync, vbStoreIndexAsync } from './async-members';
+import { vbCallAsync } from './async-members';
+import { vbSetMemberAsync, vbStoreIndexAsync } from './async-stores';
 import { readValue, readValues } from './async-values';
 import { CALL_TYPES } from './call-by-name';
 import type { ElementCodec } from './array-store';
