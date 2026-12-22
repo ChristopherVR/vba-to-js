@@ -190,6 +190,13 @@ class Analyser {
 		if (LOOPS.has(node.type)) return this.loop(node, scope, fnScope);
 		if (node.type === 'CallExpression') {
 			const callee = node.callee;
+			// The variables a procedure or a module holds are listed, not captured.
+			if (
+				callee.type === 'Identifier' &&
+				['beginObjects', 'moduleObjects'].includes(this.helpers.get(callee.name) ?? '') &&
+				!scope.find(callee.name)
+			)
+				return;
 			if (
 				callee.type === 'Identifier' &&
 				this.helpers.get(callee.name) === 'boundArgs' &&

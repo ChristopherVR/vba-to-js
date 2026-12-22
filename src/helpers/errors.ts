@@ -1,5 +1,6 @@
 // `Error(n)` (the message of an error number) and `Erl`, which the runtime leaves to executors.
 import { error as errorText, VbaAbort, VbaRuntimeError } from 'vba-interpreter/runtime';
+import { trapObjects } from './lifetime';
 import { session } from './session';
 import { toValue, unwrapOptionalValue, type Variant } from './values';
 
@@ -45,6 +46,7 @@ export class ErrorFrame {
 		if (!this.target || this.active) throw error;
 		const s = session();
 		s.err.capture(error);
+		trapObjects();
 		if (++this.transfers > s.limits.maxIterations)
 			throw new VbaAbort('limit', 'VBA error handler iteration limit exceeded');
 		this.erl = this.lineNumber;

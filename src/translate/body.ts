@@ -5,7 +5,7 @@
 import type { Statement } from 'vba-interpreter/lang';
 import { PRAGMA } from '../bridge/names';
 import type { SourceComment } from '../front/comments';
-import { call, str, type Stmt } from '../ts/ast';
+import { call, exprStmt, str, type Stmt } from '../ts/ast';
 import { AssignTranslator } from './assign';
 import { at, type ProcedureContext } from './context';
 import { ControlTranslator } from './control';
@@ -13,6 +13,21 @@ import type { ExpressionTranslator } from './expressions';
 import { MiscTranslator } from './misc';
 
 import { fileStatement } from './files';
+
+/** Statements that store nothing, or after which control does not go on to the next line. */
+const SAME_OBJECTS = new Set<Statement['kind']>([
+	'VariableDeclaration',
+	'ConstDeclaration',
+	'Label',
+	'GoTo',
+	'GoSub',
+	'Return',
+	'Exit',
+	'Resume',
+	'OnError',
+	'End',
+	'AttributeStatement',
+]);
 
 /** Both apostrophes and Rem introduce ordinary comments. Escape a leading
  * pragma so the reverse translator keeps it as comment text. */
@@ -113,25 +128,13 @@ export class BodyTranslator {
 	/** One statement (several TypeScript statements, or none). */
 	statement(s: Statement): Stmt[] {
 		const out = this.translate(s);
-		if (
-			this.proc.objectSlots &&
-			out.length &&
-			![
-				'VariableDeclaration',
-				'ConstDeclaration',
-				'Label',
-				'GoTo',
-				'GoSub',
-				'Return',
-				'Exit',
-				'Resume',
-				'OnError',
-				'End',
-				'AttributeStatement',
-			].includes(s.kind)
-		)
-			out.push({ kind: 'expr', expr: call(this.x.helper('syncObjects'), this.proc.objectSlots) });
+		if (out.length && !SAME_OBJECTS.has(s.kind)) out.push(...this.endObjects());
 		return this.wrap ? this.wrap(s, out) : out;
+	}
+
+	/** Ends a statement of a procedure that counts objects: what it dropped terminates. */
+	endObjects(): Stmt[] {
+		return this.proc.objectSlots ? [exprStmt(call(this.x.helper('syncObjects')))] : [];
 	}
 
 	private translate(s: Statement): Stmt[] {

@@ -18,6 +18,7 @@ import { isSynthetic, recordFactory, translatorStatics, valueNames } from './mod
 import { declarationOf } from './program-info';
 import { functionKind, type ProcedureSpec, type StaticLocal } from './procedure-spec';
 import { ProcedureWriter } from './procedures';
+import { setsUpHelpers } from './lifetimes';
 import { StatementWriter } from './statements';
 import { declare, isConstant, declaredType } from './variables';
 
@@ -45,8 +46,9 @@ export class ModuleWriter {
 
 	write(): void {
 		const info = this.ctx.info;
-		const body = info.source.program?.body ?? [];
-		readImports(this.ctx, body);
+		const all = info.source.program?.body ?? [];
+		readImports(this.ctx, all);
+		const body = all.filter((s) => !setsUpHelpers(s, this.ctx));
 		writeHeader(this.ctx);
 		if (info.only) {
 			const s = body.find((x) => declarationOf(x) === info.only) as B.Statement;

@@ -8,11 +8,12 @@ import type {
 	CallSite,
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
-import { textOperand, variantExpr, wideNumber } from './numeric-variant';
+import { textOperand, variantExpr, nativeNumber } from './numeric-variant';
 import { currencyValue } from './precision';
 import { NUMERIC_TYPES } from '../bridge/types';
 import { call, id, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
+import { holdsObject } from './lifetime';
 import { autoInstance } from './locals';
 import { widthExpression } from './types';
 
@@ -68,9 +69,10 @@ export class ArgumentTranslator {
 				if (!value) return UNDEFINED;
 				const expr = this.x.expr(value);
 				const type = this.x.typeOf(value);
-				return type.kind === 'variant' || wideNumber(type)
-					? call(this.x.helper('nativeVariant'), [expr])
-					: expr;
+				const native = nativeNumber(this.x, expr, type);
+				return this.x.ctx.facts.terminators && holdsObject(type)
+					? call(this.x.helper('escapeReference'), [native])
+					: native;
 			}),
 		);
 	}
@@ -242,7 +244,7 @@ export class ArgumentTranslator {
 		const e = arg.expression as Expression;
 		if (this.x.ctx.facts.refParams.has(param)) {
 			if (arg.passing === 'ref') {
-				const reference = this.reference(e);
+				const reference = this.reference(e, holdsObject(param.type));
 				if (e.kind === 'CallOrIndex') this.arrayRefs.add(reference);
 				return reference;
 			}
@@ -253,13 +255,37 @@ export class ArgumentTranslator {
 			const value = this.x.ctx.facts.indexedVariantRefs.has(param)
 				? this.copyVariantArray(e, param, expr)
 				: expr;
-			return call(this.x.helper(e.kind === 'Paren' ? 'refCopy' : 'ref'), [value]);
+			return this.temporary(e, value, holdsObject(param.type));
 		}
 		const coerced = this.x.coerced(e, param.type);
-		const value = param.passing === 'ByVal' ? this.copyVariantArray(e, param, coerced) : coerced;
+		const value = this.held(
+			param.passing === 'ByVal' ? this.copyVariantArray(e, param, coerced) : coerced,
+			e.kind === 'New' ||
+				(this.isCall(e) && holdsObject(this.x.typeOf(e)) && holdsObject(param.type)),
+		);
 		return param.optional && param.type.kind === 'variant'
 			? call(this.x.helper('optionalValue'), [value])
 			: value;
+	}
+
+	/** `F` and `o.P` call as `F()` and `o.P()` do. */
+	private isCall(e: Expression): boolean {
+		if (e.kind === 'CallOrIndex') return true;
+		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return false;
+		return this.x.ctx.bound.binding(e)?.kind === 'procedure';
+	}
+
+	/** A cell for an expression passed ByRef, which holds what the callee stores in it too. */
+	private temporary(e: Expression, value: Expr, objects: boolean): Expr {
+		const copy = e.kind === 'Paren';
+		if (!objects || !this.x.proc?.objectSlots)
+			return call(this.x.helper(copy ? 'refCopy' : 'ref'), [value]);
+		return this.held(call(this.x.helper(copy ? 'objectRefCopy' : 'objectRef'), [value]), true);
+	}
+
+	/** An object made for an argument lives until the calling statement ends. */
+	private held(value: Expr, object: boolean): Expr {
+		return object && this.x.proc?.objectSlots ? call(this.x.helper('heldObject'), [value]) : value;
 	}
 
 	/** A by-value Variant owns its array value; object references and scalars stay as-is. */
@@ -272,13 +298,13 @@ export class ArgumentTranslator {
 	}
 
 	/** A `Ref` to the variable, element or field `e` names. */
-	reference(e: Expression): Expr {
-		const place = this.place(e);
+	reference(e: Expression, objects = holdsObject(this.x.typeOf(e))): Expr {
+		const place = this.place(e, objects);
 		const width = widthExpression(this.x, this.x.typeOf(e));
 		return width === undefined ? place : call(this.x.helper('fixedStringRef'), [place, width]);
 	}
 
-	private place(e: Expression): Expr {
+	private place(e: Expression, objects: boolean): Expr {
 		const ctx = this.x.ctx;
 		const b = e.kind === 'Name' || e.kind === 'MemberAccess' ? ctx.bound.binding(e) : undefined;
 		if (b?.kind === 'variable' && autoInstance(b.symbol)) {
@@ -316,6 +342,8 @@ export class ArgumentTranslator {
 				return this.accessorRef(this.x.variable(b.symbol));
 		}
 		if (e.kind === 'MemberAccess' && b?.kind === 'udtField' && e.object) {
+			// A record does not count the objects its fields hold.
+			if (objects && ctx.facts.terminators) return this.accessorRef(this.x.expr(e), true);
 			return call(this.x.helper('refProp'), [this.x.expr(e.object), str(b.field.name)]);
 		}
 		if (e.kind === 'CallOrIndex') {
@@ -328,12 +356,12 @@ export class ArgumentTranslator {
 				return call(this.x.helper('refIndex'), [this.x.expr(e.target), ...this.written(e.args)]);
 			}
 		}
-		return call(this.x.helper('ref'), [this.x.expr(e)]);
+		return this.temporary(e, this.x.expr(e), objects);
 	}
 
 	/** A `Ref` over a place: `refProp(this, 'x')` for a field, `refTo(...)` for a variable. */
-	private accessorRef(place: Expr): Expr {
-		if (place.kind === 'member')
+	private accessorRef(place: Expr, escapes = false): Expr {
+		if (place.kind === 'member' && !escapes)
 			return call(this.x.helper('refProp'), [place.object, str(place.name)]);
 		const name = place.kind === 'id' && place.name === 'v' ? 'value' : 'v';
 		const v = id(name);
@@ -342,7 +370,12 @@ export class ArgumentTranslator {
 			{
 				kind: 'arrow',
 				params: [{ name }],
-				body: { kind: 'assign', op: '=', target: place, value: v },
+				body: {
+					kind: 'assign',
+					op: '=',
+					target: place,
+					value: escapes ? call(this.x.helper('escapeReference'), [v]) : v,
+				},
 			},
 		]);
 	}

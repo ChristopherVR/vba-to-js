@@ -14,9 +14,11 @@ import type {
 	WithStatement,
 } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
-import { binary, call, id, lit, str, type Expr, type IfStmt, type Stmt } from '../ts/ast';
+import { binary, call, exprStmt, id, lit, str, type Expr, type IfStmt, type Stmt } from '../ts/ast';
+import { VARIANT } from 'vba-interpreter/semantic';
 import type { BodyTranslator } from './body';
 import { at, type LoopFrame } from './context';
+import { holdsObject } from './lifetime';
 import { variantExpr, wideNumber } from './numeric-variant';
 import { Selection } from './select';
 
@@ -219,7 +221,12 @@ export class ControlTranslator {
 			kind: 'forOf',
 			left: element,
 			right: iterable,
-			body: this.body.list(s.body, s.span.end.offset, s.span.start.line),
+			body: [
+				...(this.body.proc.objectSlots && holdsObject(t.kind === 'array' ? t.element : VARIANT)
+					? [exprStmt(call(this.x.helper('holdObjects')))]
+					: []),
+				...this.body.list(s.body, s.span.end.offset, s.span.start.line),
+			],
 			at: at(s.span),
 		}));
 	}
@@ -255,6 +262,8 @@ export class ControlTranslator {
 		const simple =
 			s.object.kind === 'Name' &&
 			subject.kind === 'id' &&
+			// Counting objects, the block keeps the object its variable had.
+			!(this.body.proc.objectSlots && holdsObject(this.x.typeOf(s.object))) &&
 			// A record is reached through its variable in VBA, so the alias follows reassignment.
 			(this.x.typeOf(s.object).kind === 'udt' || isStable(s.object, s.body, this.body));
 		if (simple) {
@@ -263,13 +272,11 @@ export class ControlTranslator {
 		}
 		const name = this.body.proc.fresh(withName(s.object));
 		this.body.proc.withs.set(s, id(name));
-		const inner = this.body.list(s.body, s.span.end.offset, s.span.start.line);
-		if (this.body.proc.objectSlots) {
-			const slot = lit(String(s.span.start.offset));
-			const hold = this.x.helper('withSubject');
-			inner.unshift({ kind: 'expr', expr: call(hold, [slot, id(name)]) });
-			inner.push({ kind: 'expr', expr: call(hold, [slot]) });
-		}
+		const inner = this.holdSubject(
+			s,
+			id(name),
+			this.body.list(s.body, s.span.end.offset, s.span.start.line),
+		);
 		return [
 			{
 				kind: 'block',
@@ -277,6 +284,14 @@ export class ControlTranslator {
 				at: at(s.span),
 			},
 		];
+	}
+
+	/** The block holds its subject until End With; Exit keeps it until the procedure leaves. */
+	private holdSubject(s: WithStatement, subject: Expr, body: Stmt[]): Stmt[] {
+		if (!this.body.proc.objectSlots || !holdsObject(this.x.typeOf(s.object))) return body;
+		const slot = lit(String(s.span.start.offset));
+		const hold = this.x.helper('withSubject');
+		return [exprStmt(call(hold, [slot, subject])), ...body, exprStmt(call(hold, [slot]))];
 	}
 
 	/** `Exit For`, `Exit Do`, `Exit Sub`, `Exit Function`, `Exit Property`. */

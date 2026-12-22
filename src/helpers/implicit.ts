@@ -14,7 +14,9 @@ import {
 } from 'vba-interpreter/runtime';
 import { validFixedStringWidth } from '../bridge/fixed-string';
 import { copyArray } from './arrays';
-import { ref, refTo, type Ref } from './types';
+import { outgoing } from './boundary';
+import { objectRef } from './counted';
+import { refTo, type Ref } from './types';
 import { find } from './lookup';
 import { VariantMath } from './library-adapter';
 import { CBool, CByte, CDate, CInt, CLng, CSng, CStr } from './library-text';
@@ -118,11 +120,12 @@ export function basicValue(
 /** An undeclared Basic name can be a host member. If absent, the procedure owns its cell. */
 export function basicLocal(host: object, name: string): Ref<Variant> {
 	const key = find(host, [name], 'set');
-	if (key === undefined) return ref(undefined);
+	if (key === undefined) return objectRef<Variant>(undefined);
 	return refTo(
 		() => Reflect.get(host, key),
 		(value) => {
-			if (!Reflect.set(host, key, nativeVariant(value))) throw new VbaRuntimeError(451);
+			if (!Reflect.set(host, key, outgoing(host, toValue(value), nativeVariant(value))))
+				throw new VbaRuntimeError(451);
 		},
 	);
 }

@@ -21,6 +21,7 @@ import {
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
 import { implementedBy } from './members';
+import { countingProcedures } from './lifetime';
 import { LateCalls } from './late-calls';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
@@ -43,6 +44,8 @@ const isSingle = (t: StaticType): boolean => t.kind === 'scalar' && t.name === '
 export class ProgramFacts {
 	readonly doubles = new DoubleConstants();
 	readonly terminators: boolean;
+	/** The procedures that count object references. */
+	readonly counting: ReadonlySet<BoundProcedure>;
 	/** A binary string can cross procedure and module boundaries as a String. */
 	usesByteStrings = false;
 	/** A Variant is given an array of a declared element type, which a ReDim of it keeps. */
@@ -69,6 +72,7 @@ export class ProgramFacts {
 	constructor(private readonly bound: BoundProgram) {
 		this.late = new LateCalls(bound);
 		this.terminators = bound.modules.some((m) => m.perInstance && m.groups.has('class_terminate'));
+		this.counting = this.terminators ? countingProcedures(bound) : new Set();
 		for (const module of bound.modules)
 			for (const iface of module.implements) this.interfaces.add(iface);
 		for (const proc of bound.procedures()) {

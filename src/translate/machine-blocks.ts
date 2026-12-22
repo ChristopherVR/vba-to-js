@@ -15,6 +15,7 @@ import {
 } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
+import { holdsObject } from './lifetime';
 import { variantExpr } from './numeric-variant';
 
 interface Step {
@@ -160,7 +161,7 @@ export class MachineBlocks {
 			this.step(otherwise);
 			this.list(s.elseBody);
 		}
-		this.step(end);
+		this.step(end, this.body.endObjects());
 	}
 
 	private loop(s: Extract<Statement, { kind: 'DoLoop' | 'While' }>) {
@@ -183,7 +184,7 @@ export class MachineBlocks {
 				cond.mode === 'While',
 			);
 		else this.step(this.name(s.kind === 'While' ? 'wend' : 'loop'), this.go(top));
-		this.step(end);
+		this.step(end, this.body.endObjects());
 	}
 
 	private counter(s: Extract<Statement, { kind: 'For' }>) {
@@ -211,7 +212,7 @@ export class MachineBlocks {
 			first,
 			true,
 		);
-		this.step(end);
+		this.step(end, this.body.endObjects());
 	}
 
 	private each(s: Extract<Statement, { kind: 'ForEach' }>) {
@@ -235,7 +236,7 @@ export class MachineBlocks {
 		this.list(s.body);
 		this.exits.pop();
 		this.step(this.name(s.nextCounter ? 'nextEachNamed' : 'nextEach'), this.go(fetch));
-		this.step(end, [close()]);
+		this.step(end, [close(), ...this.body.endObjects()]);
 	}
 
 	private withBlock(s: Extract<Statement, { kind: 'With' }>) {
@@ -254,7 +255,7 @@ export class MachineBlocks {
 		this.body.proc.withs.set(s, record ? member(id(name), 'value') : id(name));
 		const begin = [exprStmt(assign(id(name), subject))];
 		const end = [exprStmt(assign(id(name), lit('undefined')))];
-		if (this.body.proc.objectSlots && !record) {
+		if (this.body.proc.objectSlots && holdsObject(this.x.typeOf(s.object))) {
 			const slot = lit(String(s.span.start.offset));
 			const hold = this.x.helper('withSubject');
 			begin.push(exprStmt(call(hold, [slot, id(name)])));
@@ -262,6 +263,6 @@ export class MachineBlocks {
 		}
 		this.step(this.name(record ? 'withRecord' : 'with'), begin);
 		this.list(s.body);
-		this.step(this.name('endWith'), end);
+		this.step(this.name('endWith'), [...end, ...this.body.endObjects()]);
 	}
 }

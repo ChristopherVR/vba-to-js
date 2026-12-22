@@ -13,6 +13,7 @@ import {
 	FRIEND_MARKER,
 	INTERFACE_MEMBERS,
 	NEW_ENUM,
+	OWNED_FIELDS,
 	PRAGMA,
 	vbaIdentifier,
 } from '../bridge/names';
@@ -44,6 +45,10 @@ function isDispatchMetadata(m: B.Node): boolean {
 		m.value?.type === 'StringLiteral'
 	);
 }
+
+/** The field that counts the references to an instance and those its fields hold. */
+const isOwnedFields = (m: B.Node): boolean =>
+	m.type === 'ClassProperty' && m.key.type === 'StringLiteral' && m.key.value === OWNED_FIELDS;
 
 const annotation = (n: {
 	typeAnnotation?: B.TSTypeAnnotation | B.TypeAnnotation | B.Noop | null;
@@ -175,6 +180,7 @@ export class ClassWriter {
 			if (
 				isFriendMetadata(m) ||
 				isDispatchMetadata(m) ||
+				isOwnedFields(m) ||
 				statics.hidden.has(m) ||
 				created.hidden.has(m)
 			) {

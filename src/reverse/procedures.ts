@@ -10,7 +10,8 @@ import type * as B from '@babel/types';
 import { STATIC_PROCEDURE, vbaIdentifier } from '../bridge/names';
 import { shortType } from './declaration-style';
 import { ProcedureContext, type ModuleContext } from './context';
-import { bodyOf, isGoSubTarget, visitOwn } from './function-shape';
+import { bodyOf, isGoSubTarget } from './function-shape';
+import { unwrapLifetimes } from './lifetimes';
 import { hasMachine, MachineWriter, unwrapMachineCleanup } from './machine';
 import { annotated, arraySuffix, ParameterWriter } from './params';
 import {
@@ -64,7 +65,7 @@ export class ProcedureWriter {
 			node.body.type === 'BlockStatement' ? (node.body.loc?.start.line ?? 0) : 0,
 		);
 
-		let body = params.dropOptionalSetup(unwrapLocalCleanup(bodyOf(node), this.ctx));
+		let body = params.dropOptionalSetup(unwrapLifetimes(bodyOf(node), this.ctx));
 		body = unwrapMachineCleanup(body, this.ctx);
 		const nested = body.filter(
 			(s): s is B.FunctionDeclaration => s.type === 'FunctionDeclaration' && isGoSubTarget(s, body),
@@ -202,59 +203,6 @@ export class ProcedureWriter {
 }
 
 export { annotated };
-
-/** Restore procedure scope only for the generated finalizer over declared locals. */
-function unwrapLocalCleanup(body: B.Statement[], ctx: ModuleContext): B.Statement[] {
-	const last = body.at(-1);
-	if (last?.type !== 'TryStatement' || last.handler || last.finalizer?.body.length !== 1)
-		return body;
-	const stmt = last.finalizer.body[0];
-	if (stmt?.type !== 'ExpressionStatement' || stmt.expression.type !== 'CallExpression')
-		return body;
-	const { callee, arguments: args } = stmt.expression;
-	if (callee.type === 'Identifier' && ctx.helpers.get(callee.name) === 'finishObjects') {
-		const start = body.at(-2);
-		if (
-			start?.type !== 'ExpressionStatement' ||
-			start.expression.type !== 'CallExpression' ||
-			start.expression.callee.type !== 'Identifier' ||
-			ctx.helpers.get(start.expression.callee.name) !== 'beginObjects'
-		)
-			return body;
-		// These statements model implicit VBA lifetime boundaries. Keep the code
-		// between them, including labels and the original With block.
-		visitOwn(last.block, (node) => {
-			if (node.type !== 'BlockStatement' && node.type !== 'SwitchCase') return;
-			const statements = node.type === 'BlockStatement' ? node.body : node.consequent;
-			for (let i = statements.length - 1; i >= 0; i--) {
-				const line = statements[i];
-				if (line?.type !== 'ExpressionStatement' || line.expression.type !== 'CallExpression')
-					continue;
-				const fn = line.expression.callee;
-				if (fn.type !== 'Identifier') continue;
-				const name = ctx.helpers.get(fn.name);
-				if (name === 'syncObjects' || name === 'withSubject') statements.splice(i, 1);
-			}
-		});
-		return [...body.slice(0, -2), ...last.block.body];
-	}
-	if (
-		callee.type !== 'Identifier' ||
-		ctx.helpers.get(callee.name) !== 'releaseLocals' ||
-		!args.length
-	)
-		return body;
-	const prefix = body.slice(0, -1);
-	const locals = new Set(
-		prefix.flatMap((s) =>
-			s.type === 'VariableDeclaration'
-				? s.declarations.flatMap((v) => (v.id.type === 'Identifier' ? [v.id.name] : []))
-				: [],
-		),
-	);
-	if (!args.every((arg) => arg.type === 'Identifier' && locals.has(arg.name))) return body;
-	return [...prefix, ...last.block.body];
-}
 
 /** Whether every `return` of a body (outside nested functions) gives back `name`. */
 function allReturn(body: readonly B.Statement[], name: string, ctx: ModuleContext): boolean {

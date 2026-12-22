@@ -16,7 +16,7 @@ import { at, ProcedureContext, type ModuleContext } from './context';
 import { alwaysReturns, DirectReturns } from './direct';
 import { ExpressionTranslator } from './expressions';
 import { JumpTranslator } from './jumps';
-import { objectSlots } from './lifetime';
+import { countObjects, holdsObject, objectSlots } from './lifetime';
 import { declareVariable, initialValue } from './locals';
 import { exportedVariant } from './numeric-variant';
 import { shapeOf } from './shape';
@@ -49,9 +49,8 @@ export class ProcedureTranslator {
 		const decl = bp.declaration;
 		const shape = shapeOf(bp);
 		this.proc.jumps = new JumpTranslator(this.body, shape);
-		this.proc.objectSlots = objectSlots(this.proc);
 		this.proc.direct =
-			shape.kind === 'plain' && !this.proc.objectSlots
+			shape.kind === 'plain' && !this.ctx.facts.counting.has(bp)
 				? DirectReturns.for(this.ctx.bound, bp)
 				: null;
 		const returns = bp.kind === 'Function' || bp.kind === 'PropertyGet';
@@ -68,8 +67,7 @@ export class ProcedureTranslator {
 			this.proc.returnValue = () => (bp.result ? initialValue(this.x, bp.result) : undefined);
 		}
 		if (shape.kind !== 'plain') for (const l of bp.locals) this.proc.hoisted.add(l);
-		if (this.proc.objectSlots && this.proc.resultName)
-			this.proc.objectSlots.push(id(this.proc.resultName));
+		this.proc.objectSlots = objectSlots(this.proc);
 		this.hoistNested(decl.body);
 		this.proc.hoistConstants =
 			bp.consts.length > 0 &&
@@ -123,13 +121,7 @@ export class ProcedureTranslator {
 		out.push(...this.proc.trailer);
 		if (this.proc.objectSlots) {
 			const block = out.splice(start);
-			const result = this.proc.resultName ? [id(this.proc.resultName)] : [];
-			out.push(exprStmt(call(this.x.helper('beginObjects'))));
-			out.push({
-				kind: 'try',
-				block,
-				finalizer: [exprStmt(call(this.x.helper('finishObjects'), result))],
-			});
+			out.push(...countObjects(this.x, this.proc, objectSlots(this.proc, true) ?? [], block));
 		}
 		const aliases = Array.from(this.proc.localNames, ([symbol, alias]) =>
 			exprStmt(str(`${SHADOW_LOCAL}${alias}:${this.ctx.valueName(symbol.name)}`)),
@@ -165,13 +157,14 @@ export class ProcedureTranslator {
 				: p.type.kind === 'variant'
 					? this.x.helper('Missing')
 					: (this.ctx.types.initial(this.x, p.type, null, false) ?? id('undefined'));
+			const objects = this.ctx.facts.counting.has(this.bp) && holdsObject(p.type);
 			const cell: Expr = {
 				kind: 'call',
-				callee: this.x.helper('ref'),
+				callee: this.x.helper(objects ? 'objectRef' : 'ref'),
 				args: [value],
 				typeArgs: [base],
 			};
-			return { name, type, init: cell };
+			return { name, type, init: objects ? call(this.x.helper('heldObject'), [cell]) : cell };
 		}
 		if (!p.optional) return { name, type: base };
 		if (p.defaultValue) return { name, type: base, init: this.x.coerced(p.defaultValue, p.type) };

@@ -18,6 +18,8 @@ export const PREC = {
 	mul: 12,
 	neg: 13,
 	pow: 14,
+	/** `New C`, parenthesized before a member: `(New C).Tag`. */
+	new: 15,
 	atom: 20,
 } as const;
 

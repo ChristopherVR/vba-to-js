@@ -5,6 +5,7 @@ import type { VariableSymbol } from 'vba-interpreter/semantic';
 import { call, str, type Expr, type Stmt } from '../ts/ast';
 import { at } from './context';
 import type { ExpressionTranslator } from './expressions';
+import { holdsObject } from './lifetime';
 import { fixedWidth } from './types';
 
 /** Locals, statics and standard module variables are reference cells when declared As New. */
@@ -77,7 +78,7 @@ export function declareVariable(
 	if (x.ctx.facts.cells.has(sym)) {
 		const cell: Expr = {
 			kind: 'call',
-			callee: x.helper('ref'),
+			callee: x.helper(x.proc?.objectSlots && holdsObject(sym.type) ? 'objectRef' : 'ref'),
 			args: [init ?? x.helper('Empty')],
 			typeArgs: [type],
 		};

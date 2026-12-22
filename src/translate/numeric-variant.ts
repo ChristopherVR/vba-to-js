@@ -136,6 +136,17 @@ export function wideNumber(type: StaticType): boolean {
 	);
 }
 
+/** Whether a value of the type can lose digits as a JavaScript number. */
+export function losesDigits(t: StaticType): boolean {
+	return t.kind === 'variant' || (t.kind === 'array' ? losesDigits(t.element) : wideNumber(t));
+}
+
+/** The type the helpers convert by; undefined for a Variant or an array, which know theirs. */
+export function exactType(t: StaticType): 'LongLong' | 'Currency' | 'Decimal' | undefined {
+	if (t.kind !== 'scalar' || !wideNumber(t)) return undefined;
+	return t.name === 'LongPtr' ? 'LongLong' : (t.name as 'LongLong' | 'Currency' | 'Decimal');
+}
+
 /** JavaScript callers of an exported function expect an ordinary number. */
 export function exportedVariant(proc: BoundProcedure): boolean {
 	const type = proc.result?.type;
@@ -145,4 +156,15 @@ export function exportedVariant(proc: BoundProcedure): boolean {
 		!!type &&
 		(type.kind === 'variant' || wideNumber(type))
 	);
+}
+
+/** What a member of a host object receives: a JavaScript number, or its exact form. */
+export function nativeNumber(x: ExpressionTranslator, value: Expr, type: StaticType): Expr {
+	if (!x.ctx.options.exactNumbers)
+		return type.kind === 'variant' || wideNumber(type)
+			? call(x.helper('nativeVariant'), [value])
+			: value;
+	if (!losesDigits(type)) return value;
+	const declared = exactType(type);
+	return call(x.helper('hostNumber'), [value, ...(declared ? [str(declared)] : [])]);
 }

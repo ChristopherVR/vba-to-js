@@ -19,6 +19,10 @@ export const DEFAULT_LET = '@vba:defaultLet';
 export const DEFAULT_SET = '@vba:defaultSet';
 export const NEW_ENUM = '@vba:newEnum';
 export const INTERFACE_MEMBERS = '@vba:interfaceMembers';
+/** The field that counts an instance's references, in a project with a Class_Terminate. */
+export const OWNED_FIELDS = '@vba:owned';
+/** Marks the class of a module's `exact` members, which JavaScript callers use. */
+export const EXACT_MEMBERS = '@vba:exact';
 /** Indexed property methods and ByRef positions, keyed by lower-case member name. */
 export const DISPATCH_PREFIX = '@vba:dispatch:';
 

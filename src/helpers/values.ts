@@ -28,10 +28,11 @@ import {
 } from 'vba-interpreter/runtime';
 import { DEFAULT_GET, DEFAULT_LET } from '../bridge/names';
 import { arrayStore, wrapArray, type ElementCodec } from './array-store';
+import { outgoing } from './boundary';
 import { DEFAULT_MEMBER_NAMES, dispatchName, find, read } from './lookup';
 import { runtimeObject, runtimeView } from './runtime-object';
 import { session } from './session';
-import { containers, Instance } from './references';
+import { Instance, owners } from './references';
 import type { LongLong } from './types';
 
 /** VBA's Variant: any value. Variant code is late bound, as it is in VBA. */
@@ -229,7 +230,10 @@ class NativeObject implements VbaObject {
 		if (typeof value === 'function') {
 			if (name === '' && args.length < value.length) throw new VbaRuntimeError(450);
 			return toValue(
-				(value as (...a: unknown[]) => unknown).apply(this.target, args.map(fromValue)),
+				(value as (...a: unknown[]) => unknown).apply(
+					this.target,
+					args.map((a) => outgoing(this.target, a, fromValue(a))),
+				),
 			);
 		}
 		return toValue(value);
@@ -252,7 +256,8 @@ class NativeObject implements VbaObject {
 		// A Property Set cannot perform a Let. The runtime tries the getter's result instead.
 		if (!key && dispatchName(this.target, DEFAULT_GET)) throw new VbaRuntimeError(451);
 		const member = find(this.target, key ? [key] : ['Value', '_Default']) ?? noMember(name);
-		if (!Reflect.set(this.target, member, fromVariant(value))) throw new VbaRuntimeError(451);
+		if (!Reflect.set(this.target, member, outgoing(this.target, value, fromVariant(value))))
+			throw new VbaRuntimeError(451);
 	}
 
 	set(name: string, args: readonly Value[], value: Value): void {
@@ -278,9 +283,9 @@ function adapt(target: object): NativeObject {
 	if (!adapter) {
 		adapter = new NativeObject(target);
 		const owner =
-			containers.get(target) ??
-			(find(target, ['Class_Terminate']) ? new Instance(target) : undefined);
-		if (owner)
+			owners.get(target) ?? (find(target, ['Class_Terminate']) ? new Instance(target) : undefined);
+		if (owner) {
+			owners.set(target, owner);
 			counted(
 				Object.assign(adapter, {
 					retain: () => owner.retain(),
@@ -288,6 +293,7 @@ function adapt(target: object): NativeObject {
 					escape: () => owner.escape(),
 				}),
 			);
+		}
 		adapters.set(target, adapter);
 	}
 	return adapter;

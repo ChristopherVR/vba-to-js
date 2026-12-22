@@ -120,6 +120,7 @@ function translate(cmd: CliCommand): Result {
 		...(cmd.helpers ? { helpersImport: cmd.helpers } : {}),
 		...(cmd.host ? { hostImport: cmd.host } : {}),
 		...(cmd.camelCase ? { naming: 'camelCase' as const } : {}),
+		...(cmd.exactNumbers ? { exactNumbers: cmd.exactNumbers } : {}),
 	};
 	const result = translateModules(vbaInputs(cmd), options);
 	return {

@@ -78,13 +78,18 @@ export class MemberWriter {
 			if (local?.isStatic && local.ref) return atom(local.vbaName);
 		}
 		if (o.type === 'ThisExpression') {
-			const local = this.proc.locals.get(lower(prop));
-			if (local?.isStatic) return atom(local.vbaName);
-			// A local of the same VBA name hides the field (a renamed one does not).
-			const shadowed = local !== undefined && lower(local.vbaName) === lower(vbaIdentifier(prop));
-			return atom(shadowed ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
+			return this.own(prop);
 		}
 		return atom(`${wrap(this.x.write(o), PREC.atom)}.${vbaMember(prop)}`);
+	}
+
+	/** A member of the instance itself, which `Me.` reaches only when it is Public. */
+	own(prop: string): Out {
+		const local = this.proc.locals.get(lower(prop));
+		if (local?.isStatic) return atom(local.vbaName);
+		// A local of the same VBA name hides the field (a renamed one does not).
+		const shadowed = local !== undefined && lower(local.vbaName) === lower(vbaIdentifier(prop));
+		return atom(shadowed ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
 	}
 
 	/** `a[i][j]` is `a(i, j)`: nested indexes of a translated array are one multi-index. */

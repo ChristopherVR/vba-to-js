@@ -29,6 +29,12 @@ export const arraySuffix = (t: VbaType): string => (t.array ? '()' : '');
 
 /** The translator keeps an omitted Variant distinct from explicitly supplied Empty. */
 function missingInitializer(node: B.Node | undefined, ctx: ModuleContext): boolean {
+	if (
+		node?.type === 'CallExpression' &&
+		node.callee.type === 'Identifier' &&
+		ctx.helpers.get(node.callee.name) === 'heldObject'
+	)
+		return missingInitializer(node.arguments[0], ctx);
 	if (node?.type === 'Identifier') return ctx.helpers.get(node.name) === 'Missing';
 	return (
 		node?.type === 'CallExpression' &&

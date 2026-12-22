@@ -1,124 +1,217 @@
+// When Class_Terminate runs in translated code: an object goes at the end of the statement that
+// dropped its last reference. Only projects that declare one call these. A procedure says which
+// variables it holds (`beginObjects`), looks at them after each statement (`syncObjects`) and
+// gives them up when it leaves (`finishObjects`); module variables are looked at with them
+// (`moduleObjects`). Cells and fields count for themselves (`counted.ts`). The order is the
+// compiled program's (`src/compile/rt/lifetime.ts`).
 import {
 	TerminationQueue,
-	VT,
 	collectTerminations,
-	retain,
-	release,
 	escape,
-	type Value,
+	toVbaError,
+	VT,
 	VbaAbort,
 } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
+import { drop, hold, isCell, peek } from './counted';
 import { find, read } from './lookup';
+import { activity, due, owners } from './references';
+import { runtimeObject } from './runtime-object';
 import { session } from './session';
 import { fromValue, toValue } from './values';
-import { queues, type Instance } from './references';
 
-/** Looking at a local during cleanup must never trigger its constructor. */
-const currentInstance = new WeakMap<object, () => object | null>();
+type Slots = () => readonly unknown[];
 
-export function registerAutoNew(cell: object, peek: () => object | null): void {
-	currentInstance.set(cell, peek);
+/** The variables of a procedure or a module, with the references they were last seen to hold. */
+class Variables {
+	private held: unknown[] = [];
+	constructor(public slots: Slots) {}
+
+	/** Acquires every new reference before dropping an old one. */
+	update(): void {
+		const next = this.slots();
+		const old = this.held;
+		let changed = next.length !== old.length;
+		for (let i = 0; i < next.length; i++) {
+			if (next[i] === old[i]) continue;
+			changed = true;
+			if (!isCell(next[i])) hold(next[i]);
+		}
+		if (!changed) return;
+		this.held = [...next];
+		for (let i = 0; i < old.length; i++) if (next[i] !== old[i] && !isCell(old[i])) drop(old[i]);
+	}
+
+	/** Leaving releases the variables in reverse order. */
+	leave(): void {
+		this.update();
+		for (const value of this.held.reverse()) drop(peek(value));
+	}
 }
 
-/** Calls between translated procedures are synchronous. Each owns its own queue
- * so a nested statement cannot collect its caller's argument temporaries. */
-class ObjectFrame {
-	readonly queue = new TerminationQueue<Instance>();
-	readonly subjects = new Map<number, Value>();
-	readonly temporary: Value[] = [];
-	locals: Value[] = [];
-	ended = false;
+const modules: Variables[] = [];
 
-	collect(): void {
-		for (const v of this.temporary) release(v);
-		this.temporary.length = 0;
-		collectTerminations(
-			this.queue,
-			0,
-			0,
-			session().err,
-			(o) => o.terminate(),
-			undefined,
-			session(),
-		);
+/** One activation of a translated procedure. Calls between them are synchronous. */
+class ObjectFrame {
+	readonly since = due.mark;
+	readonly variables: Variables;
+	readonly subjects = new Map<number, unknown>();
+	private borrowed: unknown[] = [];
+	failure: unknown;
+	failed = false;
+
+	constructor(
+		slots: Slots,
+		private readonly me: unknown,
+	) {
+		this.variables = new Variables(slots);
+		hold(me);
+		this.variables.update();
+	}
+
+	borrow(value: unknown): void {
+		if (!isCell(value)) hold(value);
+		this.borrowed.push(value);
+	}
+
+	giveBack(): void {
+		const values = this.borrowed;
+		if (!values.length) return;
+		this.borrowed = [];
+		for (const value of values) drop(peek(value));
+	}
+
+	leave(): void {
+		this.variables.leave();
+		for (const [, subject] of [...this.subjects].sort(([a], [b]) => a - b)) drop(subject);
+		drop(this.me);
+		this.giveBack();
 	}
 }
 
 const frames: ObjectFrame[] = [];
 
-export function beginObjects(): void {
+function collect(depth: number, since: number): void {
+	const s = session();
+	collectTerminations(due, depth, since, s.err, (o) => o.terminate(), undefined, s);
+}
+
+/**
+ * Starts a procedure that can hold objects: `slots` reads its result, its ByVal parameters and its
+ * variables, and `me` is the instance a method runs on, which stays alive until the method ends.
+ */
+export function beginObjects(slots: Slots = () => [], me: object | null = null): void {
 	if (frames.length >= session().limits.maxCallDepth)
 		throw new VbaAbort('limit', 'Object call depth exceeded');
-	const frame = new ObjectFrame();
-	frames.push(frame);
-	queues.push(frame.queue);
+	activity.depth++;
+	frames.push(new ObjectFrame(slots, me));
 }
 
+/** The module's variables (and its procedures' Static ones) that can hold objects. */
+export function moduleObjects(slots: Slots): void {
+	modules.push(new Variables(slots));
+}
+
+/** `End` runs no Class_Terminate, then or later. */
 export function endLifetimes(): void {
-	for (const frame of frames) frame.ended = true;
+	activity.run++;
 }
 
-/** Stores into modules and fields may outlive all currently executing procedures. */
+/** An object kept where references are not counted, which never terminates. */
 export function escapeReference<T>(value: T): T {
 	escape(toValue(value));
 	return value;
 }
 
-function snapshot(value: unknown): Value {
-	const peek = typeof value === 'object' && value !== null && currentInstance.get(value);
-	return toValue(peek ? peek() : value);
+/** What JavaScript code receives; a Collection, a Dictionary and a translated class count it. */
+export function hostReference<T>(target: unknown, value: T): T {
+	const counts =
+		typeof target === 'object' &&
+		target !== null &&
+		(owners.has(target) || runtimeObject(target) !== undefined);
+	return counts ? value : escapeReference(value);
 }
 
-/** Acquire new references before dropping old ones. This also handles self-assignment. */
+/** Notices what a loop header stored, before the loop's body runs. */
+export function holdObjects(): void {
+	for (const module of modules) module.update();
+	frames.at(-1)?.variables.update();
+}
+
+/** Ends a statement: what it dropped terminates. */
 export function syncObjects(...locals: unknown[]): void {
-	const frame = frames.at(-1)!;
-	const next = locals.map(snapshot);
-	for (const value of next) retain(value);
-	for (const value of frame.locals) release(value);
-	frame.locals = next;
-	frame.collect();
+	const frame = frames.at(-1);
+	if (!frame) return;
+	// Code translated before `beginObjects` took the variables passes them each time.
+	if (locals.length) frame.variables.slots = () => locals;
+	holdObjects();
+	frame.giveBack();
+	if (due.size) collect(activity.depth, frame.since);
+}
+
+/** An object made for an argument lives until the calling statement ends. */
+export function heldObject<T>(value: T): T {
+	frames.at(-1)?.borrow(value);
+	return value;
+}
+
+/** An error trapped by the procedure ends the statement that raised it. */
+export function trapObjects(): void {
+	frames.at(-1)?.giveBack();
 }
 
 /** An abnormal transfer out of With keeps the subject until re-entry or procedure exit. */
 export function withSubject(slot: number, subject?: unknown): void {
-	const frame = frames.at(-1)!;
-	const old = frame.subjects.get(slot);
-	const next = snapshot(subject);
-	retain(next);
-	if (old) release(old);
-	frame.subjects.set(slot, next);
-	frame.collect();
+	const subjects = frames.at(-1)!.subjects;
+	const old = subjects.get(slot);
+	hold(subject);
+	subjects.set(slot, subject);
+	drop(old);
 }
 
-/** Transfer the result to the calling statement before releasing this procedure. */
+/** An error leaving a procedure: its objects terminate before a caller's handler runs. */
+export function failObjects(error: unknown): unknown {
+	const frame = frames.at(-1);
+	if (frame) {
+		frame.failed = true;
+		frame.failure = error;
+	}
+	return error;
+}
+
+/** What JavaScript receives from the outermost procedure never terminates. */
+function escapeResult(result: unknown): void {
+	const store = arrayStore(result);
+	if (store) for (const v of store.values()) escape(v);
+	else if (toValue(result).vt === VT.Object) escapeReference(result);
+}
+
+/**
+ * Leaves a procedure. The caller's statement collects what that drops, after it has used the
+ * result.
+ */
 export function finishObjects(result?: unknown): void {
 	const frame = frames.at(-1)!;
+	const outermost = frames.length === 1;
+	const aborted = frame.failed && toVbaError(frame.failure) instanceof VbaAbort;
 	try {
-		if (frame.ended) return;
-		const caller = frames.at(-2);
-		const returned = snapshot(result);
-		if (returned.vt === VT.Object && returned.v) {
-			if (caller) {
-				retain(returned);
-				caller.temporary.push(returned);
-			} else escape(returned);
-		}
-		for (const value of frame.locals.reverse()) {
-			if (value.vt === VT.Array) value.v.releaseAll();
-			else release(value);
-		}
-		for (const subject of frame.subjects.values()) release(subject);
-		frame.collect();
+		for (const module of modules) module.update();
+		if (outermost) escapeResult(result);
+		frame.leave();
+		if (aborted) return;
+		if (frame.failed) collect(activity.depth, frame.since);
+		if (outermost) collect(0, 0);
 	} finally {
 		frames.pop();
-		queues.pop();
+		activity.depth--;
+		// What an aborted run left behind belongs to no statement.
+		if (aborted && outermost) due.take(0, 0);
 	}
 }
 
 /** Only called for storage proven private to one translated procedure. */
 export function releaseLocals(...locals: (object | null)[]): void {
-	const due = new TerminationQueue<object>();
+	const queue = new TerminationQueue<object>();
 	for (const local of locals) {
 		if (local === null) continue;
 		const array = arrayStore(local);
@@ -126,16 +219,15 @@ export function releaseLocals(...locals: (object | null)[]): void {
 			for (const value of array.data) {
 				if (value.vt !== VT.Object || value.v === null) continue;
 				const item = fromValue(value);
-				if (typeof item === 'object' && item !== null) due.push(item, 0);
+				if (typeof item === 'object' && item !== null) queue.push(item, 0);
 			}
 			continue;
 		}
-		const peek = currentInstance.get(local);
-		const instance = peek ? peek() : local;
-		if (instance !== null) due.push(instance, 0);
+		const instance = peek(local);
+		if (typeof instance === 'object' && instance !== null) queue.push(instance, 0);
 	}
 	// The runtime suppresses errors raised by a termination hook and restores Err.
-	collectTerminations(due, 0, 0, session().err, (instance) => {
+	collectTerminations(queue, 0, 0, session().err, (instance) => {
 		const name = find(instance, ['Class_Terminate']);
 		if (!name) return;
 		const hook = read(instance, name);

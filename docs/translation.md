@@ -30,7 +30,8 @@ the dialogs (`MsgBox`, `InputBox`).
 Options: `hostImport` (default `./host.js`), `hostGlobals` (names read from the host object),
 `naming: 'camelCase'` (lower-cases procedures, variables and parameters; does not translate back
 to the same VBA), `overflowChecks` (check Byte, Integer and Long arithmetic, including
-intermediate values, for error 6), `sourceMap` (default true: a v3 map from the TypeScript to the VBA),
+intermediate values, for error 6), `exactNumbers` (`'bigint'` or `'string'`: every digit of large
+numbers for JavaScript, see [Exact numbers](#exact-numbers-for-javascript)), `sourceMap` (default true: a v3 map from the TypeScript to the VBA),
 `constants` (`#Const` values).
 
 By default, error-handling code checks typed addition, subtraction, multiplication
@@ -231,8 +232,10 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   allows it.
 - A class module is a class: fields, `Property Get/Let/Set` as `get`/`set` accessors (methods
   `get_X`, `let_X`, `set_X` when they take arguments), `Class_Initialize` as the constructor.
-  Projects with `Class_Terminate` track references across local aliases, arrays,
-  Collections and Dictionaries. The caller keeps a function result through the
+  Projects with a `Class_Terminate` count references wherever VBA does: locals, module and
+  `Static` variables, instance fields, arrays, Collections, Dictionaries, ByRef cells and results.
+  `Class_Terminate` then runs at the end of the statement that drops the last one, as in the
+  compiled program ([Object lifetimes](architecture.md#object-lifetimes)). The caller keeps a function result through the
   statement that uses it. Exiting a `With` block by a jump retains its subject
   until the block is entered again or the procedure exits.
   A class with `VB_PredeclaredId` has a lazy default instance per session.
@@ -294,7 +297,7 @@ Translated code uses the runtime's `Scripting.Dictionary` and `VBScript.RegExp` 
 through `CreateObject`. Dictionary keys, indexed `Let` and `Set`, `For Each`, and regular expression
 matches and submatches follow the same object model as compiled code. Named arguments on these
 objects and on `Collection.Add` retain their names and evaluation order on the way back to VBA.
-The numeric Variant and object lifetime limitations below also apply to dictionary entries.
+The numeric Variant limitations below also apply to dictionary entries.
 
 ## Errors and jumps
 
@@ -356,6 +359,34 @@ The in-memory platform also supports synchronous `Scripting.FileSystemObject` ca
 Async file systems require the compiled backend. Keep untrusted source in the
 sandboxed executor. A memory file system alone cannot isolate JavaScript.
 
+## Exact numbers for JavaScript
+
+A JavaScript number holds 15 to 17 significant digits; a `LongLong`, a `Currency` and a `Decimal`
+hold more. With `exactNumbers`, each module also exports `exact`, and each instance of a class has
+a property `exact`, with the public members that take or give such a number or a Variant:
+
+```ts
+import { exact } from './Ledger.js'; // translated with exactNumbers: 'bigint'
+exact.Count(); // 9007199254740993n
+exact.Price = '900000000000000.0001';
+account.exact.Balance; // '900000000000000.0001'
+```
+
+- `'bigint'` gives a `LongLong` as a BigInt. A `Currency` or a `Decimal` has decimals, so it is
+  decimal text in both forms. `'string'` gives all three as text. Text always has a point as the
+  decimal symbol, whatever the regional settings.
+- The type decides, not the size: a `LongLong` function returns `5n`, never `5`. A Variant gives
+  the form of the number it holds, and an array becomes a JavaScript array of such values, from
+  its lower bound up.
+- Where the VBA type is known, a member accepts a BigInt, a number or decimal text. Other text
+  raises error 13 and a number out of range error 6. In a Variant, a BigInt is a `LongLong` and
+  text stays a String. A ByRef parameter takes `{ value }` and writes the exact form back.
+- Methods, arguments and properties of host objects receive the exact form too, late-bound ones
+  included, so the host must accept it.
+
+The ordinary exports are unchanged, since translated modules use them. A class that others
+implement as an interface has no `exact`. The reverse translator leaves these members out.
+
 ## What does not translate, and why
 
 Each of these gets a diagnostic at its VBA span; the output raises error 445 where it cannot run.
@@ -365,16 +396,18 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   and calls between translated procedures. Standard module functions return JavaScript
   numbers to native callers, and calls to known host methods pass numbers. Both can
   lose low digits, for example `9007199254740993^` becomes `9007199254740992`.
-  For exact interchange, pass text and convert inside VBA, or return `CStr(value)`.
-  For a public standard-module function declared `As LongLong`, JavaScript can instead call
-  `exactLongLongResult(() => Total())` to get an exact decimal string. Import the helper from
-  the same module as the translated code: `./vba-helpers.js` for standalone output or
-  `vba-to-js/helpers` for package imports. Ordinary calls still return numbers.
-  Direct reads of exported fields, arrays and late-bound members can expose tagged
-  values even when the TypeScript alias is `number`.
-- **Object lifetimes**. References stored on the host, in module variables and in
-  instance fields can outlive a translated call. Termination timing for escaped
-  references and reference cycles remains incomplete.
+  Direct reads of exported variables, fields and arrays, and late-bound members, can expose tagged
+  values although the TypeScript alias is `number`: translated modules read the same exports and
+  need the type. Translate with `exactNumbers` for every digit
+  ([Exact numbers](#exact-numbers-for-javascript)). Without it, pass text and convert inside VBA,
+  return `CStr(value)`, or call a `LongLong` function through `exactLongLongResult(() => Total())`,
+  which gives decimal text.
+- **Object lifetimes**. Objects that refer to each other in a cycle are never terminated, because
+  VBA counts references and does not collect cycles: break the cycle with `Set x = Nothing`, as in
+  VBA. A reference given to JavaScript (a host member, a property of a host object, the result of a
+  function JavaScript called) is out of the count, so its object is not terminated either, as in
+  the compiled program. Neither is one stored in a record's field, or in an array that `ReDim`
+  gave to a Variant.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names

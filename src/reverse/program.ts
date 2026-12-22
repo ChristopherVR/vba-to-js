@@ -15,6 +15,7 @@ import type {
 	ReverseResult,
 	TsModuleInput,
 } from './options';
+import { dropExactMembers } from './exact';
 import { ProgramInfo } from './program-info';
 import { parseTs } from './source';
 import { InvalidVbaOutput } from './writer';
@@ -53,6 +54,7 @@ export function reverseModules(
 		fileName: i.fileName,
 		source: parseTs(i.source, bags[k] as DiagnosticBag),
 	}));
+	for (const f of files) dropExactMembers(f.source.program);
 	const program = new ProgramInfo(files, resolved.helpersModule);
 	// Names a substitute makes up must not be any name the program uses.
 	const used = new Set<string>();

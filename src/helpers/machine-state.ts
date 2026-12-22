@@ -14,6 +14,7 @@ import {
 	type Value,
 } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
+import { holdObjects } from './lifetime';
 import { session } from './session';
 import { each } from './statements';
 import type { Ref } from './types';
@@ -59,6 +60,12 @@ class MachineState {
 	}
 
 	fetch(slot: number, target: Ref<Variant>): boolean {
+		const more = this.next(slot, target);
+		holdObjects();
+		return more;
+	}
+
+	private next(slot: number, target: Ref<Variant>): boolean {
 		const cursor = this.cursors.get(slot);
 		if (!cursor) return false;
 		if (cursor instanceof ForEachCursor) {

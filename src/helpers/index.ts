@@ -89,12 +89,29 @@ export { VbEvent, hookEvents } from './events';
 export {
 	beginObjects,
 	syncObjects,
+	holdObjects,
+	heldObject,
+	failObjects,
 	finishObjects,
+	moduleObjects,
 	withSubject,
 	escapeReference,
 	releaseLocals,
 	replaceLocal,
 } from './lifetime';
+export { objectRef, objectRefCopy, ownObjects } from './counted';
+export {
+	exactCell,
+	exactInteger,
+	exactText,
+	exactVariant,
+	fromExact,
+	hostNumber,
+	useExactNumbers,
+	type ExactForm,
+	type ExactInput,
+	type ExactType,
+} from './exact';
 export { dateLit } from './dates';
 export {
 	foldedDouble,
