@@ -12,6 +12,7 @@ import type {
 } from 'vba-interpreter/semantic';
 import { array, arrow, bin, constStmt, exprStmt, lit, rt, rtCall } from '../ir/build';
 import type { JsExpr, JsId, JsProgram, JsStmt } from '../ir/nodes';
+import { checkedClass } from './checked-class';
 import { ProcContext, ProgramContext, type LineEntry, type LowerOptions } from './context';
 import { locate, LowerError, spanOfConst } from './errors';
 import type { DebugTable } from '../abi/debug-table';
@@ -159,7 +160,7 @@ export class Compiler {
 			const fixed =
 				element.kind === 'scalar' && element.fixedLength
 					? L.raw(element.fixedLength, 3)
-					: lit(null);
+					: lit(isArray ? null : checkedClass(element));
 			let factory: JsExpr = lit(null);
 			if (isArray) factory = arrow([], init.array(element, f.bounds));
 			else if (f.isNew && element.kind === 'object')

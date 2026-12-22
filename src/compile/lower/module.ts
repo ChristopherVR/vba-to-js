@@ -24,6 +24,7 @@ import {
 } from '../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
 import { holdsObjects } from './analysis';
+import { checkedClass } from './checked-class';
 import { ME, ProcContext, type ProgramContext } from './context';
 import { LowerError } from './errors';
 import { InitialValues } from './init';
@@ -158,6 +159,9 @@ export class ModuleCompiler {
 				// `Set watcher.Source = x` connects the handlers as a Set inside the class does.
 				const events = this.program.eventSlots.get(v);
 				const slot = events ? [lit(events.field), arrow([], events.handlers)] : [];
+				// An object of another class is error 13, as in a variable.
+				const only = checkedClass(v.type);
+				if (only !== null) slot.push(...(events ? [] : [lit(null), lit(null)]), lit(only));
 				out.registrations.push(
 					exprStmt(
 						rtCall('defField', cls, lit(v.name), key, lit(r.kind), lit(vt), create, ...slot),

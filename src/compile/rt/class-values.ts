@@ -7,7 +7,7 @@ import {
 	type Value,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
-import { ClassInstance } from './classes';
+import { ClassInstance, type CompiledClass } from './classes';
 
 /** The compiled class instance an object value holds (424 for a non-object, 91 for Nothing). */
 export function instanceOf(v: Value): ClassInstance {
@@ -29,6 +29,19 @@ export function classFacts(o: VbaObject): ClassFacts | null {
 export function putObject(v: Value, className?: string): Value {
 	if (v.vt !== 9) throw new VbaRuntimeError(v.vt === 0 ? 91 : 13);
 	return setv(v, className);
+}
+
+/** `setv` for the elements of an array or a field of a record declared as `className`. */
+export function ofClass(className: string): (v: Value) => Value {
+	// Most stores are of one class: the last one accepted is known by its `cls` alone.
+	let known: CompiledClass | null = null;
+	return (v) => {
+		const { v: o } = v as { readonly v?: Partial<ClassInstance> | null };
+		if (o?.cls === known) return v;
+		setv(v, className);
+		if (o instanceof ClassInstance) known = o.cls;
+		return v;
+	};
 }
 
 /**

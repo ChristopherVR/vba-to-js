@@ -89,12 +89,14 @@ export class MiscLowerer {
 				out.push(exprStmt(rtCall('redim', rtCall('arrayOf', v), bounds, lit(s.preserve))));
 				continue;
 			}
+			// The array is a new one or, with Preserve, the variable's own: neither is copied.
 			const resized = this.resized(c, v, bounds, s.preserve);
 			out.push(
 				place.write(
 					this.L.coerce.toRepr(
 						{ expr: resized, repr: { kind: 'value', vt: 8192 }, type: declared },
 						place.repr,
+						false,
 					),
 				),
 			);

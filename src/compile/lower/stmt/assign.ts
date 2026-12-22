@@ -72,12 +72,10 @@ export class AssignmentLowerer {
 				true,
 			);
 		}
-		return this.store(
-			s.target,
-			rhs,
-			set ? this.L.objectFor(this.L.typeOf(s.target), s.value, raw) : null,
-			set,
-		);
+		// An array and a record check the class themselves, once the element or field is found.
+		const checks = b?.kind === 'udtField' || invocation?.kind === 'index';
+		const type = checks ? VARIANT : this.L.typeOf(s.target);
+		return this.store(s.target, rhs, set ? this.L.objectFor(type, s.value, raw) : null, set);
 	}
 
 	/**
@@ -157,6 +155,15 @@ export class AssignmentLowerer {
 		);
 	}
 
+	/** A record variable, a record in one, or a With block's: finding it runs nothing. */
+	private isStored(e: Expression | null | undefined): boolean {
+		if (!e) return true;
+		const b = this.L.ctx.bound.binding(e);
+		if (e.kind === 'Name')
+			return b?.kind === 'variable' || b?.kind === 'param' || b?.kind === 'result';
+		return e.kind === 'MemberAccess' && b?.kind === 'udtField' && this.isStored(e.object);
+	}
+
 	/** After `Set x = obj` on a WithEvents variable: connect obj's events to x's handlers. */
 	private connect(b: Binding | null, value: JsExpr): JsStmt[] {
 		if (b?.kind !== 'variable' || !b.symbol.withEvents) return [];
@@ -222,7 +229,9 @@ export class AssignmentLowerer {
 				// A declared array evaluates the right side before the indexes (a Variant holding an
 				// array, the `dynamic` case, evaluates the indexes first).
 				const element = this.L.typeOf(target);
-				const given = set ? value : this.converted(value, element, from);
+				// The default member of an object given to a Variant element is read after them.
+				const reads = !set && isVariant(element) && from.kind !== 'scalar';
+				const given = set || reads ? value : this.converted(value, element, from);
 				const later = element.kind === 'scalar' ? [] : target.args.map((a) => a.value);
 				const t = this.props.hoist(this.L.held.lend(given, later));
 				if (set) {
@@ -244,7 +253,7 @@ export class AssignmentLowerer {
 				const store =
 					element.kind === 'udt'
 						? rtCall('udtInto', method(arr, 'get', at), t.ref)
-						: method(arr, 'set', at, t.ref);
+						: method(arr, 'set', at, reads ? this.stored(t.ref, element) : t.ref);
 				return [...t.pre, exprStmt(store)];
 			}
 			case 'call':
@@ -349,11 +358,15 @@ export class AssignmentLowerer {
 	): JsStmt[] {
 		switch (b?.kind) {
 			case 'udtField': {
+				// The right side is evaluated before a record that has to be found (`r(f(x)).a = v`).
+				const { pre, ref } = this.isStored(target.object)
+					? { pre: [], ref: value }
+					: this.props.hoist(this.L.held.lend(value, [target.object]));
 				if (!set && b.field.type.kind === 'object' && !b.field.bounds)
-					return [this.values.letDefault(this.L.value(target), value)];
-				const v = set ? value : this.stored(value, b.field.type);
+					return [...pre, this.values.letDefault(this.L.value(target), ref)];
+				const v = set ? ref : this.stored(ref, b.field.type);
 				const udt = prop(this.L.exprs.names.object(target), 'v');
-				return [exprStmt(method(udt, 'set', lit(b.field.name), v))];
+				return [...pre, exprStmt(method(udt, 'set', lit(b.field.name), v))];
 			}
 			case 'procedure':
 				return this.call(target, target, [], value, set);
