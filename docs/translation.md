@@ -345,9 +345,9 @@ for the form:
 `raise('Click')` runs `UserForm_Click` and `raise('OK_Click')` the handler of the control `OK`; it
 returns the arguments as the handler left them. Without such an object a form runs as code, and
 the members it would give raise error 438. `Name = "x"` on a control stores through its default
-member (`Value`). `Show` is an ordinary synchronous call: it returns when
-the host's method does, so a dialog that waits for a person needs the compiled back end. The
-layout of the form (the designer header and the `.frx` file) is not translated; the module comes
+member (`Value`). `Show` is an ordinary synchronous call that returns when the host's method
+does: a dialog that waits for a person needs `async: true`
+([asynchronous forms](#asynchronous-forms)) or the compiled back end. The layout of the form (the designer header and the `.frx` file) is not translated; the module comes
 back as a form module with its code.
 
 ## Addresses and the null string
@@ -427,13 +427,33 @@ ordinary function. Each `await` stands where VBA evaluates the value, so the ord
 - A waiting procedure that can call itself counts its calls (`enterCall`), so an endless recursion
   still raises error 28.
 
-All of this translates back to VBA that does the same. Limits:
+### Asynchronous forms
+
+With `async: true`, `createUserForm` and `unloadUserForm` may answer with Promises, and `Show` may
+return one that settles when the person closes the form:
+
+<<< @/examples/translate-async-form.ts
+
+<<< @/examples/translate-async-form.output.txt [output]
+
+A constructor cannot wait, so a form is made with `await vbNew(Dialog, LoadAsync)`, which gives it
+its object and runs `UserForm_Initialize`; `defaultFormAsync(Dialog)` does so for the default
+instance. If a handler waits, `raise` returns a Promise of the arguments: await it before reading
+`Cancel`. A call of the form's object (`Dialog.Show`) ends only after the handlers it started, also
+when the host does not await them, and an error in one stops the program at that call.
+`UserForm_QueryClose`, `UserForm_Deactivate` and `UserForm_Terminate` are awaited as well.
+
+### Limits
+
+All of this translates back to VBA that does the same.
 
 - `Err`, open files and the object records belong to the session, not to a call: await one macro
   before you start another.
 - Whether a Variant can hold an object is worked out from the project's own code. A synchronous
   procedure that JavaScript calls directly with an object whose default member returns a Promise
   cannot read it.
+- JavaScript that writes `new Dialog()` itself gets a form that is not loaded: use
+  `vbNew(Dialog, LoadAsync)`.
 
 ## Exact numbers for JavaScript
 
@@ -441,12 +461,9 @@ A JavaScript number holds 15 to 17 significant digits; a `LongLong`, a `Currency
 hold more. With `exactNumbers`, each module also exports `exact`, and each instance of a class has
 a property `exact`, with the public members that take or give such a number or a Variant:
 
-```ts
-import { exact } from './Ledger.js'; // translated with exactNumbers: 'bigint'
-exact.Count(); // 9007199254740993n
-exact.Price = '900000000000000.0001';
-account.exact.Balance; // '900000000000000.0001'
-```
+<<< @/examples/exact-numbers.ts
+
+<<< @/examples/exact-numbers.output.txt [output]
 
 - `'bigint'` gives a `LongLong` as a BigInt. A `Currency` or a `Decimal` has decimals, so it is
   decimal text in both forms. `'string'` gives all three as text. Text always has a point as the
@@ -460,8 +477,10 @@ account.exact.Balance; // '900000000000000.0001'
   text stays a String. A ByRef parameter takes `{ value }` and writes the exact form back. An
   array parameter takes a JavaScript array of such values and writes changed elements back in
   exact form; `ReDim` of an array that JavaScript made raises error 13, as without the option.
-- Methods, arguments and properties of host objects receive the exact form too, late-bound ones
-  included, so the host must accept it.
+- Methods, arguments and properties of host objects receive the exact form too, late-bound ones and
+  the object behind a form included, so the host must accept it.
+- With `async: true`, a member of `exact` whose procedure waits returns a Promise, and a property
+  whose procedure waits is `exact.get_Total()` and `exact.let_Total(value)`, as on the class.
 
 The form belongs to the helpers module: projects that share one `vba-to-js/helpers` must use the
 same setting, while the standalone layout gives each its own. The ordinary exports are unchanged,
@@ -489,7 +508,7 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   VBA. A reference given to JavaScript (a host member, a property of a host object, the result of a
   function JavaScript called) is out of the count, so its object is not terminated either, as in
   the compiled program. Neither is one stored in a record's field, or in an array that `ReDim`
-  gave to a Variant. Generated code writes `tested(...)` around a condition that can drop an
+  gave to a Variant, or in an undeclared name, which is kept on the host object. Generated code writes `tested(...)` around a condition that can drop an
   object, which terminates before the body runs.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
@@ -504,8 +523,9 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   reaches. `StrPtr` of an array element, a record field, a Variant or a public field is reported
   and gives 0 for any empty string; a String variable that gets its text from one is reported too,
   and is never the null string because of it.
-- **Asynchronous forms**, a form's layout and the other host options of a compiled program
-  (`lazyUserForms`, document events): use the compiled back end.
+- **A form's layout** and the other host options of a compiled program (`lazyUserForms`, document
+  events): use the compiled back end. Synchronous code raises error 445 for a form object that
+  `createUserForm` gives as a Promise: translate with `async: true`.
 - **Integer overflow** in native arithmetic without `overflowChecks`.
 
 Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that

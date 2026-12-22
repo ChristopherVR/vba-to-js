@@ -47,9 +47,11 @@ function hostMember(form: object, name: string, access: 'get' | 'set'): [object,
 /** What JavaScript itself asks of any object, which is no VBA member. */
 const PROBED = new Set(['then', 'toJSON']);
 
-/** The control a member holds, for a store of a value that is no object itself. */
-function controlOf(object: object, key: string, value: unknown): object | undefined {
-	if (toValue(value).vt === 9) return undefined;
+/** The control a member of the form's object gives, for a store of a value that is no object. */
+function controlOf(form: object, name: string, value: unknown): object | undefined {
+	const object = formObjects.get(form);
+	const key = object ? find(object, [name], 'get') : undefined;
+	if (!object || key === undefined || toValue(value).vt === 9) return undefined;
 	const current = read(object, key);
 	return current && toValue(current).vt === 9 ? (current as object) : undefined;
 }
@@ -79,11 +81,14 @@ const members: ProxyHandler<VbForm> = {
 		// A class field is the module's variable, declared before the form loads.
 		if (typeof name === 'symbol' || name in form || !states.has(receiver))
 			return Reflect.set(form, name, value, receiver);
-		const [object, key] = hostMember(receiver, name, 'set');
 		// `Name = "x"` stores through the control's default member; `Set` gives an object.
-		const control = controlOf(object, key, value);
-		if (control) vbLetDefault(control, value);
-		else if (!Reflect.set(object, key, given(object, value))) throw new VbaRuntimeError(451);
+		const control = controlOf(receiver, name, value);
+		if (control) {
+			vbLetDefault(control, value);
+			return true;
+		}
+		const [object, key] = hostMember(receiver, name, 'set');
+		if (!Reflect.set(object, key, given(object, value))) throw new VbaRuntimeError(451);
 		return true;
 	},
 };
@@ -112,7 +117,7 @@ export function makeDefault(ctor: FormClass): object {
 	try {
 		return new ctor();
 	} catch (error) {
-		dropDefault(ctor);
+		forgetDefault(ctor);
 		throw error;
 	} finally {
 		making = outer;
@@ -128,7 +133,10 @@ export function defaultForm<T extends object>(ctor: new () => T): T {
 
 export const knownDefault = (ctor: FormClass): object | undefined => defaultsOf().get(ctor);
 
-export function dropDefault(ctor: FormClass, form?: object): void {
+/** A default instance whose Initialize failed: the next use makes another; this one never ends. */
+export const forgetDefault = (ctor: FormClass): boolean => defaultsOf().delete(ctor);
+
+function dropDefault(ctor: FormClass, form?: object): void {
 	const known = knownDefault(ctor);
 	if (!known || (form && known !== form)) return;
 	defaultsOf().delete(ctor);

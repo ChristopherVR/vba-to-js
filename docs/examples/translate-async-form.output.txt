@@ -1,0 +1,30 @@
+'@vba:module:Dialog:form:-:-';
+import { asString, basicLocal, Concat, readValue, vbAssign, VbForm } from './vba-helpers.js';
+
+export class Dialog extends VbForm {
+	constructor() {
+		super('Dialog');
+	}
+
+	Answer: string = '';
+	private async UserForm_Initialize(): Promise<void> {
+		const Caption = basicLocal(this, 'Caption');
+		await vbAssign(Caption, 'value', 'Pick one');
+	}
+	private async OK_Click(): Promise<void> {
+		this.Answer = asString(Concat('OK on ', await readValue(this.Caption)));
+		await this.Hide();
+	}
+}
+
+'@vba:module:Module1:standard:-:-';
+import { Debug, defaultFormAsync, UnloadAsync } from './vba-helpers.js';
+import { Dialog } from './Dialog.js';
+
+export async function Main(): Promise<void> {
+	await (await defaultFormAsync(Dialog)).Show();
+	Debug.Print((await defaultFormAsync(Dialog)).Answer);
+	await UnloadAsync(await defaultFormAsync(Dialog));
+}
+
+OK on Pick one

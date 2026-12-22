@@ -178,6 +178,8 @@ export class ObjectFlow {
 			case 'procedure':
 				return b.group.reader?.result ?? null;
 			case 'dynamic':
+				// An undeclared name that is assigned may be a member of the host, with any value.
+				if (b.fallback && this.facts.basicLocals.has(b.fallback)) return undefined;
 				return this.facts.usesFallback(b.fallback) ? b.fallback : undefined;
 			case 'member': {
 				const field = this.field(e);

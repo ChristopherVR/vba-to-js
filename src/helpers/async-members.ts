@@ -7,9 +7,10 @@ import { DEFAULT_GET, DEFAULT_LET, DEFAULT_SET, DISPATCH_PREFIX, NEW_ENUM } from
 import { arrayStore, readElement } from './array-store';
 import { copyArray } from './arrays';
 import { readDefaultAsync, readValue, readValues } from './async-values';
-import { setReference } from './implicit';
+import { formObjects, isForm } from './form-registry';
+import { hostMembers, hostValue, setReference } from './implicit';
 import { hostArgument, memberArguments } from './late-args';
-import { dispatchName, find, read } from './lookup';
+import { dispatchName, find, findOwn, read } from './lookup';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
 import {
@@ -119,7 +120,27 @@ export async function vbSetMemberAsync(
 	if (setter) return callSetter(target, setter, [value]);
 	if (isTarget(target) && dispatched(target, 'get', name))
 		return vbStoreIndexAsync(target, name, access, value);
+	if (isTarget(target) && behindForm(target, name)) return vbAssign(target, name, value, access);
 	vbSetMember(target, name, value, access);
+}
+
+/** The object behind a form when it has `name`, which the form's module does not declare. */
+const behindForm = (target: object, name: string): object | undefined =>
+	isForm(target) && findOwn(target, [name], 'set') === undefined
+		? (formObjects.get(target) ?? undefined)
+		: undefined;
+
+/** The control a member of a form gives, for a store of a value that is no object itself. */
+async function controlOf(
+	target: object,
+	name: string,
+	value: Variant,
+): Promise<object | undefined> {
+	const object = behindForm(target, name);
+	if (!object || toValue(value).vt === VT.Object) return undefined;
+	const key = find(object, [name], 'get');
+	const current: Variant = key === undefined ? undefined : await read(object, key);
+	return current && toValue(current).vt === VT.Object ? current : undefined;
 }
 
 /**
@@ -136,9 +157,13 @@ export async function vbAssign(
 	const bridge = runtimeObject(target);
 	if (bridge) return await bridge.store(access, name, [], value);
 	if (isTarget(target)) {
+		const member = hostMembers.get(target);
+		if (member) return vbAssign(...member, hostValue(member[0], value), access);
 		const setter =
 			dispatched(target, access, name) ?? find(target, [`${access}_${name}`, `let_${name}`]);
 		if (setter) return callSetter(target, setter, [value]);
+		const control = access === 'let' ? await controlOf(target, name, value) : undefined;
+		if (control) return vbLetDefaultAsync(control, value);
 	}
 	target[name] = value;
 }

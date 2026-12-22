@@ -105,7 +105,7 @@ export function findHandler(target: object, name: string): string | undefined {
 }
 
 /** {@link find} among the members the object or its class defines alone. */
-function findOwn(
+export function findOwn(
 	target: object,
 	names: readonly string[],
 	access: 'get' | 'set' = 'get',

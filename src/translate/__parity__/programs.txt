@@ -7103,3 +7103,992 @@ End Sub
 --- prints
  101  9  202  303 
  5  10 
+=== combined: a form that holds counted objects
+--- M standard
+Sub Main()
+Dialog.Fill "a"
+Debug.Print "filled"
+Unload Dialog
+Debug.Print "unloaded"
+Dim f As Dialog
+Set f = New Dialog
+f.Fill "b"
+f.Fill "c"
+Debug.Print f.Count
+Set f = Nothing
+Debug.Print "end"
+End Sub
+--- Dialog form
+Private one As Trace
+Private all As New Collection
+Private Sub UserForm_Initialize()
+Set one = New Trace
+one.Tag = "first"
+End Sub
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+Debug.Print "query"; one.Tag
+Set one = Nothing
+Debug.Print "queried"
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "form"; all.Count
+End Sub
+Public Sub Fill(t As String)
+Set one = New Trace
+one.Tag = t
+all.Add one
+End Sub
+Public Property Get Count() As Long
+Count = all.Count
+End Property
+--- Trace class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+bye first
+filled
+querya
+queried
+form 1 
+bye a
+unloaded
+bye first
+ 2 
+form 2 
+bye b
+bye c
+end
+=== combined: a form raised events for by a counted object
+--- M standard
+Sub Main()
+Dim s As Source
+Set s = New Source
+s.Name = "s"
+Dialog.Watch s
+s.Fire 2
+Set s = Nothing
+Debug.Print "held by the form"
+Unload Dialog
+Debug.Print "end"
+End Sub
+--- Dialog form
+Private WithEvents src As Source
+Private Sub src_Changed(ByVal n As Long, ByRef Cancel As Boolean)
+Debug.Print "changed"; n; src.Name
+Cancel = n > 1
+End Sub
+Public Sub Watch(s As Source)
+Set src = s
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "form"
+End Sub
+--- Source class
+Public Name As String
+Public Event Changed(ByVal n As Long, ByRef Cancel As Boolean)
+Public Sub Fire(ByVal n As Long)
+Dim c As Boolean
+RaiseEvent Changed(n, c)
+Debug.Print c
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "source " & Name
+End Sub
+--- prints
+changed 2 s
+True
+held by the form
+form
+source s
+end
+=== combined: forms As New, in arrays and in a Collection
+--- M standard
+Private Function Make(ByVal t As String) As Dialog
+Set Make = New Dialog
+Make.Tag1 = t
+End Function
+Sub Main()
+Dim a(1 To 2) As New Dialog, c As New Collection, f As Variant
+a(1).Tag1 = "x"
+Debug.Print a(1).Tag1; Len(a(2).Tag1)
+c.Add Make("p")
+c.Add Make("q")
+For Each f In c
+Debug.Print f.Tag1
+Next
+Set f = Nothing
+c.Remove 1
+Debug.Print "removed"
+Make "z"
+Debug.Print Make("y").Tag1
+Erase a
+Debug.Print "end"
+End Sub
+--- Dialog form
+Public Tag1 As String
+Private Sub UserForm_Initialize()
+Debug.Print "init"
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "term" & Tag1
+End Sub
+--- prints
+init
+init
+x 0 
+init
+init
+p
+q
+termp
+removed
+init
+termz
+init
+y
+termy
+termx
+term
+end
+termq
+=== combined: an error in Initialize of a form with counted objects
+--- M standard
+Private Sub Try()
+Dim t As New Trace
+t.Tag = "local"
+Dialog.Go
+End Sub
+Sub Main()
+On Error Resume Next
+Try
+Debug.Print Err.Number
+Err.Clear
+Dialog.Tries
+Debug.Print Err.Number
+On Error GoTo h
+Try
+Debug.Print "not here"
+Exit Sub
+h: Debug.Print "h"; Err.Number; Err.Description
+End Sub
+--- Dialog form
+Private t As Trace
+Private Sub UserForm_Initialize()
+Set t = New Trace
+t.Tag = "field"
+Err.Raise 1001, , "no"
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "form"
+End Sub
+Public Sub Go()
+Debug.Print "go"
+End Sub
+Public Sub Tries()
+End Sub
+--- Trace class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+bye local
+ 1001 
+ 1001 
+bye local
+h 1001 no
+=== combined: an object that lets go of itself while it runs
+--- M standard
+Public self As Trace
+Sub Main()
+Set self = New Trace
+self.Tag = "s"
+self.Drop
+Debug.Print "dropped"
+Set self = New Trace
+self.Tag = "r"
+With self
+.Drop
+Debug.Print .Tag
+End With
+Debug.Print "end"
+End Sub
+--- Trace class
+Public Tag As String
+Public Sub Drop()
+Set M.self = Nothing
+Debug.Print "still " & Tag
+Me.Again
+End Sub
+Public Sub Again()
+Debug.Print "again " & Tag
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+still s
+again s
+bye s
+dropped
+still r
+again r
+r
+bye r
+end
+=== combined: a form that unloads itself while it runs
+--- M standard
+Sub Main()
+Dim f As New Dialog
+f.Finish
+Debug.Print "held"
+Set f = Nothing
+Debug.Print "gone"
+Dialog.Finish
+Debug.Print "end"
+End Sub
+--- Dialog form
+Private t As New Trace
+Public Sub Finish()
+t.Tag = "t"
+Unload Me
+Debug.Print "after " & t.Tag
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "form " & t.Tag
+End Sub
+--- Trace class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+after t
+held
+form t
+bye t
+gone
+after t
+form t
+bye t
+end
+=== combined: counted objects across errors, loops and tests
+--- M standard
+Private slot As Trace
+Private Function Make(ByVal t As String) As Trace
+Set Make = New Trace
+Make.Tag = t
+End Function
+Private Function Fails(ByVal t As String) As Trace
+Dim x As Trace
+Set x = Make("local " & t)
+Set Fails = Make(t)
+Err.Raise 5
+End Function
+Private Sub Take(ByRef x As Trace)
+Set x = Make("new " & x.Tag)
+Set slot = x
+End Sub
+Sub Main()
+Dim i As Long, x As Trace
+For i = 1 To 2
+If Make("if" & i).Tag = "if1" Then Debug.Print "one"
+Do While Make("do" & i).Tag = "none"
+Loop
+Next
+Select Case Make("sel").Tag
+Case Make("case").Tag: Debug.Print "no"
+Case "sel": Debug.Print "yes"
+End Select
+Take Make("arg")
+Debug.Print slot.Tag
+On Error Resume Next
+Set x = Fails("f")
+Debug.Print Err.Number; x Is Nothing
+Set x = Make("x")
+Set x = Fails("g")
+Debug.Print x.Tag
+Set slot = Nothing
+Debug.Print "end"
+End Sub
+--- Trace class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+bye if1
+one
+bye do1
+bye if2
+bye do2
+bye sel
+bye case
+yes
+bye arg
+new arg
+bye local f
+bye f
+ 5 True
+bye local g
+bye g
+x
+bye new arg
+end
+bye x
+=== combined: exact numbers in a form with counted objects
+--- M standard
+Sub Main()
+Dim f As New Dialog, a As Account
+Set a = New Account
+a.Balance = CCur("922337203685477.5807")
+Set f.Of1 = a
+Set a = Nothing
+f.Add 1
+Debug.Print f.Total
+Debug.Print f.Big
+Set f.Of1 = Nothing
+Debug.Print "end"
+End Sub
+--- Dialog form
+Public Of1 As Account
+Private n As Currency
+Public Sub Add(ByVal by As Currency)
+n = n - by
+End Sub
+Public Property Get Total() As Currency
+Total = Of1.Balance + n
+End Property
+Public Function Big() As LongLong
+Big = 9007199254740993^ + CLngLng(n)
+End Function
+--- Account class
+Public Balance As Currency
+Private Sub Class_Terminate()
+Debug.Print "bye"; Balance
+End Sub
+--- prints
+ 922337203685476.5807 
+ 9007199254740992 
+bye 922337203685477.5807 
+end
+=== combined: a counted object that terminates others
+--- M standard
+Sub Main()
+Dim a As Node, b As Node
+Set a = New Node: a.Tag = "a"
+Set b = New Node: b.Tag = "b"
+Set a.Rest = b
+Set b.Rest = New Node: b.Rest.Tag = "c"
+Set b = Nothing
+Debug.Print "one"
+Set a = Nothing
+Debug.Print Err.Number; "end"
+End Sub
+--- Node class
+Public Tag As String
+Public Rest As Node
+Private Sub Class_Terminate()
+Dim t As New Node
+Debug.Print "bye " & Tag
+If Len(Tag) = 0 Then Exit Sub
+If Tag = "b" Then Err.Raise 5
+End Sub
+--- prints
+one
+bye a
+bye b
+ 0 end
+=== combined: forms and counted objects through late binding
+--- M standard
+Private Sub Use(ByVal o As Object, ByRef v As Variant)
+o.Tag1 = o.Tag1 & "!"
+Set v = o
+End Sub
+Sub Main()
+Dim v As Variant, o As Object
+Set o = New Dialog
+o.Tag1 = "late"
+Use o, v
+Set o = Nothing
+Debug.Print v.Tag1; TypeName(v)
+CallByName v, "Tell", VbMethod, 3
+Set v = CallByName(v, "Part", VbGet)
+Debug.Print v.Tag
+v = Empty
+Debug.Print "end"
+End Sub
+--- Dialog form
+Public Tag1 As String
+Private t As New Trace
+Public Sub Tell(ByVal n As Long)
+Dim u As New Trace
+u.Tag = "u" & n
+t.Tag = "t"
+Debug.Print "tell"; n
+End Sub
+Public Property Get Part() As Trace
+Set Part = t
+End Property
+Private Sub UserForm_Terminate()
+Debug.Print "form " & Tag1
+End Sub
+--- Trace class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+late!Dialog
+tell 3 
+bye u3
+form late!
+t
+bye t
+end
+=== combined: a counted object that holds a form
+--- M standard
+Private cache As Holder
+Private Function Build() As Holder
+Dim h As New Holder
+h.Open1 "b"
+Set Build = h
+End Function
+Private Sub Keep()
+Static s As Holder
+Debug.Print "static "; s Is Nothing
+Set s = Build()
+End Sub
+Sub Main()
+Set cache = Build()
+Debug.Print cache.Form.Caption1
+Keep
+Keep
+Set cache = Nothing
+Debug.Print "end"
+End Sub
+--- Holder class
+Private f As Dialog
+Public Property Get Form() As Dialog
+Set Form = f
+End Property
+Public Sub Open1(ByVal c As String)
+Set f = New Dialog
+f.Caption1 = c
+Load f
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "holder"
+Unload f
+Set f = Nothing
+Debug.Print "holder done"
+End Sub
+--- Dialog form
+Public Caption1 As String
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+Debug.Print "query " & Caption1
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "form " & Caption1
+End Sub
+--- prints
+b
+static True
+static False
+holder
+query b
+form b
+holder done
+holder
+query b
+form b
+holder done
+end
+=== combined: QueryClose cancels, then an error leaves it
+--- M standard
+Sub Main()
+Dim t As New Trace
+t.Tag = "main"
+Dialog.Mode = 1
+Unload Dialog
+Debug.Print Dialog.Mode
+Dialog.Mode = 2
+On Error Resume Next
+Unload Dialog
+Debug.Print Err.Number; Dialog.Mode
+Dialog.Mode = 3
+Unload Dialog
+Debug.Print Dialog.Mode
+End Sub
+--- Dialog form
+Public Mode As Long
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+Dim t As New Trace
+t.Tag = "query" & Mode
+If Mode = 1 Then Cancel = 1
+If Mode = 2 Then Err.Raise 1002
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "form"; Mode
+End Sub
+--- Trace class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+bye query1
+ 1 
+bye query2
+ 1002  2 
+bye query3
+form 3 
+ 0 
+bye main
+=== combined: a With block on a form and on a counted object
+--- M standard
+Private Function Make(ByVal t As String) As Trace
+Set Make = New Trace
+Make.Tag = t
+End Function
+Sub Main()
+Dim i As Long
+With New Dialog
+.Mode = 4
+With Make("inner")
+Debug.Print .Tag
+.Tag = "changed"
+End With
+Debug.Print .Mode; .Twice
+.Bump
+Bump2 .Mode
+Debug.Print .Mode
+End With
+For i = 1 To 3
+With Make("loop" & i)
+If i = 2 Then Exit For
+Debug.Print .Tag
+End With
+Next
+Debug.Print "after"
+With Dialog
+.Mode = 9
+Unload Dialog
+Debug.Print .Mode
+End With
+Debug.Print "end"
+End Sub
+Private Sub Bump2(x)
+x = x + 10
+End Sub
+--- Dialog form
+Public Mode As Long
+Public Function Twice() As Long
+Twice = Mode * 2
+End Function
+Public Sub Bump()
+Mode = Mode + 1
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "form"; Mode
+End Sub
+--- Trace class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+inner
+bye changed
+ 4  8 
+ 5 
+form 5 
+loop1
+bye loop1
+after
+ 9 
+form 9 
+end
+bye loop2
+=== combined: Resume, GoSub and GoTo with counted objects and forms
+--- M standard
+Private n As Long
+Private Function Make(ByVal t As String) As Trace
+Set Make = New Trace
+Make.Tag = t
+n = n + 1
+If n Mod 2 = 0 Then Err.Raise 1000 + n
+End Function
+Sub Main()
+Dim a As Trace, f As Dialog
+On Error GoTo Failed
+Set f = New Dialog
+Set a = Make("a")
+GoSub Part
+Set a = Make("c")
+Set a = Nothing
+Debug.Print "end"
+Exit Sub
+Part:
+Set a = Make("b")
+f.Hold a
+Return
+Failed:
+Debug.Print "failed"; Err.Number
+If n < 5 Then Resume
+Resume Next
+End Sub
+--- Dialog form
+Private kept As Trace
+Public Sub Hold(t As Trace)
+Set kept = t
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "form " & kept.Tag
+End Sub
+--- Trace class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+bye b
+failed 1002 
+bye a
+bye c
+failed 1004 
+bye c
+end
+form b
+bye b
+=== combined: exact numbers in counted objects and Collections
+--- M standard
+Private Function Largest(c As Collection) As Currency
+Dim a As Account
+For Each a In c
+If a.Balance > Largest Then Largest = a.Balance
+Next
+End Function
+Sub Main()
+Dim c As New Collection, a As Account, k As Long
+For k = 1 To 3
+Set a = New Account
+a.Balance = 100000000000000@ * k + 0.0001@
+c.Add a
+Next
+Set a = Nothing
+Debug.Print Largest(c)
+c.Remove 2
+Set a = c(1)
+Debug.Print a.Balance * CCur(2)
+Set a = Nothing
+c(1).Bump c(2).Balance
+Debug.Print c(1).Balance
+Set c = Nothing
+Debug.Print "end"
+End Sub
+--- Account class
+Public Balance As Currency
+Public Sub Bump(ByRef by As Currency)
+Balance = Balance + by
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye"; Balance
+End Sub
+--- prints
+ 300000000000000.0001 
+bye 200000000000000.0001 
+ 200000000000000.0002 
+ 400000000000000.0002 
+bye 400000000000000.0002 
+bye 300000000000000.0001 
+end
+=== functions of a form called without parentheses
+--- M standard
+Sub Main()
+Dim f As New Dialog, c As New K, g As Dialog, o As Object
+f.Add 1: c.Add 1
+Debug.Print f.Big; c.Big; f.Big()
+Set g = f: Set o = f
+Debug.Print g.Big; o.Big; Dialog.Big
+End Sub
+--- Dialog form
+Public Sub Add(ByVal by As Currency)
+End Sub
+Public Function Big() As Long
+Big = 4
+End Function
+--- K class
+Public Sub Add(ByVal by As Currency)
+End Sub
+Public Function Big() As Long
+Big = 5
+End Function
+--- prints
+ 4  5  4 
+ 4  4  4 
+=== a With block whose variable is set through its module
+--- M standard
+Public self As Trace
+Sub Main()
+Set self = New Trace
+self.Tag = "r"
+With self
+Set M.self = Nothing
+Debug.Print .Tag
+End With
+End Sub
+--- Trace class
+Public Tag As String
+--- prints
+r
+=== ByRef elements out of range, written by the callee
+--- M standard
+Sub P(x As Long)
+Debug.Print "in"
+x = 1
+End Sub
+Sub Main()
+Dim b(1 To 2) As Long
+On Error Resume Next
+P b(5)
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+ 9 
+=== a form whose Initialize fails, by New and by name
+--- M standard
+Sub Main()
+On Error Resume Next
+Dim d As Dialog
+Set d = New Dialog
+Debug.Print Err.Number
+Err.Clear
+Dialog.Tries
+Debug.Print Err.Number
+End Sub
+--- Dialog form
+Private Sub UserForm_Initialize()
+Err.Raise 1001, , "no"
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "form"
+End Sub
+Public Sub Tries()
+End Sub
+--- prints
+form
+ 1001 
+ 1001 
+=== combined: elements As New that nothing touches
+--- M standard
+Private Sub Use()
+Dim a(1 To 3) As New Trace, f(1 To 2) As New Dialog, n As New Trace
+a(2).Tag = "two"
+f(1).Mode = 1
+Debug.Print "used"
+End Sub
+Sub Main()
+Use
+Debug.Print "end"
+End Sub
+--- Dialog form
+Public Mode As Long
+Private Sub UserForm_Initialize()
+Debug.Print "init"
+End Sub
+Private Sub UserForm_Terminate()
+Debug.Print "form"; Mode
+End Sub
+--- Trace class
+Public Tag As String
+Private Sub Class_Initialize()
+Tag = "made"
+Debug.Print "make"
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+make
+init
+used
+form 1 
+bye two
+end
+=== combined: a form that implements an interface and counts
+--- M standard
+Private Sub Draw(ByVal s As IShape)
+Debug.Print s.Area(3)
+End Sub
+Sub Main()
+Dim s As IShape, c As New Collection, i As IShape
+Set s = New Dialog
+Draw s
+c.Add s
+Set s = New Square
+c.Add s
+Set s = Nothing
+For Each i In c
+Debug.Print i.Area(2)
+Set i.Owner = New Trace
+Next
+Debug.Print "loop done"
+Set c = Nothing
+Debug.Print "end"
+End Sub
+--- IShape class
+Public Property Set Owner(t As Trace)
+End Property
+Public Function Area(ByVal n As Long) As Long
+End Function
+--- Dialog form
+Implements IShape
+Private o As Trace
+Private Property Set IShape_Owner(t As Trace)
+Set o = t
+o.Tag = "of form"
+End Property
+Private Function IShape_Area(ByVal n As Long) As Long
+IShape_Area = n
+End Function
+Private Sub UserForm_Terminate()
+Debug.Print "form"; o Is Nothing
+End Sub
+--- Square class
+Implements IShape
+Private o As Trace
+Private Property Set IShape_Owner(t As Trace)
+Set o = t
+o.Tag = "of square"
+End Property
+Private Function IShape_Area(ByVal n As Long) As Long
+IShape_Area = n * n
+End Function
+Private Sub Class_Terminate()
+Debug.Print "square"
+End Sub
+--- Trace class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+ 3 
+ 2 
+ 4 
+loop done
+formFalse
+bye of form
+end
+square
+bye of square
+=== combined: ByRef forms, objects and their members
+--- M standard
+Private Sub Swap(a As Dialog, b As Dialog)
+Dim t As Dialog
+Set t = a: Set a = b: Set b = t
+End Sub
+Private Sub Renew(ByRef v)
+Set v = New Trace
+v.Tag = "renewed"
+End Sub
+Sub Main()
+Dim x As New Dialog, y As Dialog, q
+x.Mode = 1
+Set y = New Dialog
+y.Mode = 2
+Swap x, y
+Debug.Print x.Mode; y.Mode
+Renew q
+Debug.Print q.Tag
+Renew q
+Set q = Nothing
+Set x.Part = New Trace
+x.Part.Tag = "part"
+Renew x.Part
+Debug.Print x.Part.Tag
+Set x.Part = Nothing
+Debug.Print "end"
+End Sub
+--- Dialog form
+Public Mode As Long
+Public Part As Trace
+Private Sub UserForm_Terminate()
+Debug.Print "form"; Mode
+End Sub
+--- Trace class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- prints
+ 2  1 
+renewed
+bye renewed
+bye renewed
+bye renewed
+part
+bye part
+end
+form 1 
+form 2 
+=== combined: errors in Terminate and in property procedures of a form
+--- M standard
+Sub Main()
+On Error Resume Next
+Dim f As Dialog
+Set f = New Dialog
+Debug.Print f.Bad
+Debug.Print Err.Number; Err.Source
+Err.Clear
+f.Bad = 3
+Debug.Print Err.Number
+Set f = Nothing
+Debug.Print Err.Number
+On Error GoTo h
+Set f = New Dialog
+f.Bad = 4
+Exit Sub
+h:
+Debug.Print "h"; Err.Number; f Is Nothing
+Set f = Nothing
+Debug.Print "end"; Err.Number
+End Sub
+--- Dialog form
+Private t As New Trace
+Public Property Get Bad() As Long
+Dim u As New Trace
+u.Tag = "get"
+Bad = 1
+Err.Raise 1001
+End Property
+Public Property Let Bad(ByVal n As Long)
+Dim u As New Trace
+u.Tag = "let" & n
+Err.Raise 1000 + n
+End Property
+Private Sub UserForm_Terminate()
+t.Tag = "field"
+Debug.Print "form"
+Err.Raise 9
+End Sub
+--- Trace class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+Err.Raise 6
+End Sub
+--- prints
+bye get
+ 1001 VBAProject
+bye let3
+ 1003 
+form
+ 1003 
+bye let4
+h 1004 False
+form
+end 1004 

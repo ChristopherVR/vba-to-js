@@ -249,8 +249,9 @@ export class AwaitPass {
 
 	private assignment(e: Extract<Expr, { kind: 'assign' }>): Expr {
 		const { target } = e;
-		if (target.kind === 'member' && e.op === '=' && this.isLate(target)) {
-			this.plan.reaches(this.unit, target.name);
+		const cell = this.tags.hostCells.has(target);
+		if (target.kind === 'member' && e.op === '=' && (cell || this.isLate(target))) {
+			if (!cell) this.plan.reaches(this.unit, target.name);
 			return this.wait(
 				call(this.helper(ASSIGN_MEMBER), [
 					this.expr(target.object),

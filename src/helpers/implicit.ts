@@ -16,6 +16,7 @@ import { validFixedStringWidth } from '../bridge/fixed-string';
 import { copyArray } from './arrays';
 import { outgoing } from './boundary';
 import { objectRef } from './counted';
+import { isForm } from './form-registry';
 import { LOCATION, ref, refTo, type Located, type Ref } from './types';
 import { find } from './lookup';
 import { VariantMath } from './library-adapter';
@@ -120,21 +121,25 @@ export function basicValue(
 
 /** An undeclared Basic name can be a host member. If absent, the procedure owns its cell. */
 export function basicLocal(host: object, name: string): Ref<Variant> {
-	const key = find(host, [name], 'set');
+	// A control that only reads is stored to through its default member.
+	const key = find(host, [name], 'set') ?? (isForm(host) ? find(host, [name]) : undefined);
 	if (key === undefined) return objectRef<Variant>(undefined);
 	const cell = refTo(
 		() => Reflect.get(host, key),
 		(value) => {
-			if (!Reflect.set(host, key, outgoing(host, toValue(value), nativeVariant(value))))
-				throw new VbaRuntimeError(451);
+			if (!Reflect.set(host, key, hostValue(host, value))) throw new VbaRuntimeError(451);
 		},
 	);
-	hostMembers.add(cell);
+	hostMembers.set(cell, [host, key]);
 	return cell;
 }
 
-/** The cells of {@link basicLocal} that stand for a member of the host object. */
-const hostMembers = new WeakSet<object>();
+/** What the host object gets; a form passes a value on to its own object, exact where asked for. */
+export const hostValue = (host: object, value: Variant): Variant =>
+	isForm(host) ? value : outgoing(host, toValue(value), nativeVariant(value));
+
+/** The object and the member each cell of {@link basicLocal} stands for, unless it is a local. */
+export const hostMembers = new WeakMap<object, readonly [host: object, key: string]>();
 
 /** Such a name as a ByRef argument: a member of the object is passed by value, as any property. */
 export const basicRef = (cell: Ref<Variant>): Ref<Variant> =>

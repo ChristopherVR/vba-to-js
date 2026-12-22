@@ -1,42 +1,17 @@
 // `exactNumbers`: every digit of a LongLong, Currency or Decimal at the JavaScript boundary.
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { runVba } from '../compile/test-support/run-vba';
 import { configureHelpers } from '../helpers/index';
 import type { VbaModuleInput } from '../front/project';
 import { reverseModules } from '../reverse/index';
 import { translateModules } from './index';
+import { HELPERS, loadTranslated } from './test-support/load';
 
-const HELPERS = fileURLToPath(new URL('../helpers/index.ts', import.meta.url)).replace(/\\/g, '/');
-
-/** Translates and imports a project; `host` is what its host module exports. */
-async function load(
+const load = (
 	modules: readonly VbaModuleInput[],
 	exactNumbers: 'bigint' | 'string' | undefined,
 	host: Record<string, unknown> = {},
-) {
-	const result = translateModules(modules, {
-		helpersImport: HELPERS,
-		...(exactNumbers ? { exactNumbers } : {}),
-	});
-	expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-	const dir = mkdtempSync(join(tmpdir(), 'vba-to-js-exact-'));
-	for (const m of result.modules) writeFileSync(join(dir, m.fileName), m.code);
-	(globalThis as Record<string, unknown>).__exactHost = host;
-	writeFileSync(
-		join(dir, 'host.ts'),
-		'export const host: any = (globalThis as any).__exactHost;\n',
-	);
-	const exported: Record<string, any> = {};
-	for (const m of result.modules)
-		exported[m.name] = await import(
-			/* @vite-ignore */ pathToFileURL(join(dir, `${m.name}.ts`)).href
-		);
-	return { result, exported, code: result.modules.map((m) => m.code).join('\n') };
-}
+) => loadTranslated(modules, exactNumbers ? { exactNumbers } : {}, host);
 
 const ledger: VbaModuleInput[] = [
 	{

@@ -1,7 +1,7 @@
 // UserForms whose handlers, or whose host object, may wait: `UserForm_Initialize` runs when
 // `LoadAsync` is awaited, as a constructor cannot wait, so an asynchronous translation makes a
 // form with `vbNew(Dialog, LoadAsync)`.
-import { dropDefault, knownDefault, loading, makeDefault, unloading } from './forms';
+import { forgetDefault, knownDefault, loading, makeDefault, unloading } from './forms';
 import { heldObject } from './lifetime';
 import { runLater } from './steps';
 
@@ -19,7 +19,7 @@ export async function defaultFormAsync<T extends object>(ctor: new () => T): Pro
 		try {
 			await LoadAsync(form);
 		} catch (error) {
-			dropDefault(ctor, form);
+			forgetDefault(ctor);
 			throw error;
 		}
 	}
