@@ -246,6 +246,12 @@ export class Storage {
 		assignRecord(target.v, source.v);
 	};
 
+	/** What a parameter of a record type takes from a Variant or an object: 13 for any other value. */
+	readonly udtArg = (t: UdtType, v: Value): Value => {
+		if (v.vt !== 36 || v.v.type !== t) throw new VbaRuntimeError(13);
+		return copyValue(v);
+	};
+
 	/** A new value of a user-defined type. */
 	readonly newUdt = (t: UdtType): Value => vUdt(t.create());
 }

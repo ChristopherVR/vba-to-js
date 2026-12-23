@@ -1,9 +1,10 @@
 // What makes of an evaluated argument what a parameter takes, with what that can do: fail, read a
 // default member, check an object's class, copy an array.
 import type { Expression } from 'vba-interpreter/lang';
-import type { ParamSymbol } from 'vba-interpreter/semantic';
+import type { ParamSymbol, StaticType } from 'vba-interpreter/semantic';
 import { lit, rtCall } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
+import { InitialValues } from '../init';
 import type { Lowering } from '../lowering';
 import type { Lowered, Repr } from '../repr';
 
@@ -22,6 +23,16 @@ export interface Conversion {
 
 export const SAME: Conversion = { take: (x) => x };
 
+/**
+ * What a parameter of a record type takes from an argument whose type says nothing of a record: no
+ * default member is read, and any other value raises error 13.
+ */
+export function recordFrom(L: Lowering, to: StaticType, from: StaticType): Conversion | null {
+	if (to.kind !== 'udt' || from.kind === 'udt') return null;
+	const type = new InitialValues(L).udt(to.udt);
+	return { take: (x) => rtCall('udtArg', type, x), fails: true };
+}
+
 /** An argument of the by-value form of `p`: the value, a checked object, a converted scalar. */
 export function conversionTo(
 	L: Lowering,
@@ -36,6 +47,8 @@ export function conversionTo(
 		const take = (x: JsExpr): JsExpr => rtCall('putObject', value(x), lit(name ?? undefined));
 		return { take, checks: true, fails: true };
 	}
+	const record = recordFrom(L, p.type, type);
+	if (record) return { ...record, take: (x) => record.take(value(x)) };
 	const to = L.ctx.program.sigs.repr(p);
 	const typed = to.kind === 'raw' || (to.kind === 'value' && to.vt !== 9 && to.vt !== 12);
 	// The simple value has no default member to read once it was read.

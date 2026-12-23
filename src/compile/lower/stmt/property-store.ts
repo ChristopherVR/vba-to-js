@@ -16,7 +16,7 @@ import type { JsExpr, JsId, JsStmt } from '../../ir/nodes';
 import { holdsObjects } from '../analysis';
 import { ME } from '../context';
 import { LowerError } from '../errors';
-import type { Conversion } from '../expr/conversion';
+import { recordFrom, type Conversion } from '../expr/conversion';
 import { checkedReceiver } from '../expr/receiver';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
@@ -101,7 +101,16 @@ export class PropertyStoreLowerer {
 				holdsObjects(last.type),
 			);
 		};
-		const kind = source ? this.L.typeOf(source).kind : 'variant';
+		const from = source ? this.L.typeOf(source) : VARIANT;
+		const record = recordFrom(this.L, last.type, from);
+		if (record) {
+			const take = (x: JsExpr): JsExpr =>
+				sigs.byRef(last)
+					? this.L.calls.args.cell(record.take(x), holdsObjects(last.type))
+					: record.take(x);
+			return { ...record, take };
+		}
+		const { kind } = from;
 		if (!typed) return { take };
 		if (kind !== 'variant' && kind !== 'object') return { take, fails: true };
 		return { ask: (x) => this.L.scalar(value(x)).expr, take, asks: true, fails: true };

@@ -1558,3 +1558,64 @@ h 10
 inNothing
 inInteger
 outInteger
+=== a record parameter given what is no record
+--- M standard
+Type T
+N As Long
+End Type
+Sub Take(r As T)
+Debug.Print "in"; r.N
+End Sub
+Sub Two(x, r As T, y)
+Debug.Print "two"
+End Sub
+Function Say(x)
+Debug.Print "say"; x: Say = x
+End Function
+Function Rec() As T
+Rec.N = 4
+End Function
+Function Obj(k) As Object
+If k Then Set Obj = New C
+End Function
+Function Cls() As C
+Set Cls = New C
+End Function
+Function Any1(k)
+If k Then Any1 = 1 Else Set Any1 = New C
+End Function
+Sub Main()
+Dim o As New C, u As T, d As Object
+On Error Resume Next
+Take Rec()
+Take Obj(0): Debug.Print Err.Number: Err.Clear
+Take Obj(1): Debug.Print Err.Number: Err.Clear
+Take Cls(): Debug.Print Err.Number: Err.Clear
+Take Any1(0): Debug.Print Err.Number: Err.Clear
+Take Any1(1): Debug.Print Err.Number: Err.Clear
+Two Say(1), Obj(1), Say(2): Debug.Print Err.Number: Err.Clear
+Set d = o
+o.P = d: Debug.Print Err.Number: Err.Clear
+o.P = u: Debug.Print Err.Number
+End Sub
+--- C class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Debug.Print "read": Value = 1
+End Property
+Property Let P(r As T)
+Debug.Print "let"
+End Property
+--- prints
+in 4 
+ 13 
+ 13 
+ 13 
+ 13 
+ 13 
+say 1 
+say 2 
+ 13 
+ 13 
+let
+ 0 
