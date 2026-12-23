@@ -165,13 +165,17 @@ export class ReferenceTranslator {
 		}
 		if (e.kind === 'MemberAccess' && b?.kind === 'udtField') {
 			const record = this.x.calls.objectOf(e);
-			if (record) return call(this.x.helper('refProp'), [record, str(b.field.name)]);
+			if (record) {
+				const place = call(this.x.helper('refProp'), [record, str(b.field.name)]);
+				return ctx.waits?.place(place, e) ?? place;
+			}
 		}
 		if (e.kind === 'CallOrIndex') {
 			const kind = ctx.bound.invocation(e)?.kind;
 			if (kind === 'index') {
 				const indices = e.args.map((a) => (a.value ? this.x.long(a.value) : id('undefined')));
-				return call(this.x.helper('refItem'), [this.x.expr(e.target), ...indices]);
+				const place = call(this.x.helper('refItem'), [this.x.expr(e.target), ...indices]);
+				return ctx.waits?.place(place, e) ?? place;
 			}
 			if (kind === 'dynamic' && this.x.typeOf(e.target).kind === 'variant') {
 				return call(this.x.helper('refIndex'), [

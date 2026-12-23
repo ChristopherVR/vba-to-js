@@ -49,7 +49,7 @@ export class AwaitPass {
 			switch (s.kind) {
 				case 'function': {
 					const proc = this.tags.bodies.get(s.body);
-					return proc ? { ...s, ...this.procedure(proc, s) } : s;
+					return proc ? { ...s, ...this.procedure(proc, s) } : { ...s, body: this.record(s.body) };
 				}
 				case 'class':
 					return { ...s, members: s.members.map((m) => this.member(m)) };
@@ -77,7 +77,15 @@ export class AwaitPass {
 	private initial(e: Expr): Expr {
 		this.scope = { unit: this.start, nested: new Map(), cursors: new Set() };
 		if (e.kind === 'new' || (e.kind === 'call' && this.isHelper(e, 'autoNew'))) return this.expr(e);
-		return this.isHelper(e, 'newObjectArray') ? this.expr(e) : e;
+		const made = ['newObjectArray', 'autoFields', 'countedRecord'].some((h) => this.isHelper(e, h));
+		return made ? this.expr(e) : e;
+	}
+
+	/** `newRow()` makes a record, whose fields declared As New are initialized when read. */
+	private record(body: readonly Stmt[]): Stmt[] {
+		return body.map((s) =>
+			s.kind === 'return' && s.value ? { ...s, value: this.initial(s.value) } : s,
+		);
 	}
 
 	private isHelper(e: Expr, name: string): boolean {
@@ -167,9 +175,7 @@ export class AwaitPass {
 			case 'index': {
 				const out = this.place(e);
 				const created = this.tags.creates.get(e);
-				return created && this.creates(created)
-					? this.waitIf(true, call(this.helper(READY), [out]))
-					: out;
+				return created && this.creates(created) ? this.ready(out) : out;
 			}
 			case 'arrow':
 				return this.arrow(e).expr;
@@ -220,9 +226,15 @@ export class AwaitPass {
 		return module.kind === 'form' ? [callee, this.helper(asyncName('Load'))] : [callee];
 	}
 
+	/** The object of an element or a field declared As New, initialized the first time. */
+	private ready(place: Expr): Expr {
+		return this.waitIf(true, call(this.helper(READY), [place]));
+	}
+
 	private read(e: Extract<Expr, { kind: 'member' }>): Expr {
 		const out: Expr = { ...e, object: this.expr(e.object) };
 		const created = this.tags.creates.get(e);
+		if (created && this.tags.parts.has(e)) return this.creates(created) ? this.ready(out) : out;
 		if (created) return this.waitIf(this.creates(created), out);
 		if (this.tags.hostCells.has(e)) return this.wait(out);
 		const proc = this.tags.calls.get(e);
@@ -268,6 +280,12 @@ export class AwaitPass {
 	}
 
 	private called(e: Call): Expr {
+		const module = this.tags.cells.get(e);
+		const out = this.invoked(e);
+		return module && this.creates(module) ? this.wait(call(this.helper(OWN_CELL), [out])) : out;
+	}
+
+	private invoked(e: Call): Expr {
 		if (this.tags.raises.has(e)) {
 			const event = e.callee.kind === 'member' ? e.callee.object : e.callee;
 			this.plan.reaches(this.unit, `event:${event.kind === 'member' ? event.name : ''}`);
