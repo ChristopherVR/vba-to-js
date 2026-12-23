@@ -2251,3 +2251,196 @@ Sub L(ByVal x As Long, y): Debug.Print x; y: End Sub
  10 
  12  12 
  12  13 
+=== the default member of an operand is read before the next one runs
+--- M standard
+Function F(): Debug.Print "f": F = 1: End Function
+Sub Main()
+Dim d As New K, o As Object, v, b, n As Object
+Set o = d: Set v = d
+Debug.Print d + F()
+Debug.Print o & F() & v
+Debug.Print F() & v & F() & o
+b = v = F()
+Debug.Print v * F()
+If o > F() Then Debug.Print "gt"
+Debug.Print o And F()
+Debug.Print (o) Like F()
+Debug.Print v + v + F() + d
+Debug.Print d + d.V
+If d = o And F() = v Then Debug.Print "same"
+On Error Resume Next
+Debug.Print n + F()
+Debug.Print Err.Number: Err.Clear
+Debug.Print n & F()
+Debug.Print Err.Number
+End Sub
+--- K class
+Property Get V()
+Attribute V.VB_UserMemId = 0
+Debug.Print "v": V = 2
+End Property
+--- prints
+v
+f
+ 3 
+v
+f
+v
+212
+f
+v
+f
+v
+1212
+v
+f
+v
+f
+ 2 
+v
+f
+gt
+v
+f
+ 0 
+v
+f
+False
+v
+v
+f
+v
+ 7 
+v
+v
+ 4 
+v
+v
+f
+v
+ 91 
+ 91 
+=== the items of a list are read one by one
+--- M standard
+Function F(): Debug.Print "f": F = 1: End Function
+Sub Main()
+Dim d As New K, o As Object, v
+Set o = d: Set v = d
+Debug.Print d; F(); v; F()
+Debug.Print Left(v, F())
+Debug.Print v(F())
+Select Case d
+Case F(): Debug.Print 1
+Case 2, F(): Debug.Print 2
+End Select
+End Sub
+--- K class
+Property Get V(Optional x)
+Attribute V.VB_UserMemId = 0
+Debug.Print "v": V = 2
+End Property
+--- prints
+v
+f
+v
+f
+ 2  1  2  1 
+f
+v
+2
+f
+v
+ 2 
+v
+f
+ 2 
+=== print to a file
+--- M standard
+Function F(): Debug.Print "f": F = 1: End Function
+Sub Main()
+Dim d As New K, v
+Set v = d
+Open "a.txt" For Output As #1
+Print #1, d; F(); v, F()
+Write #1, d, F(), v
+Close #1
+End Sub
+--- K class
+Property Get V()
+Attribute V.VB_UserMemId = 0
+Debug.Print "v": V = 2
+End Property
+--- prints
+v
+f
+v
+f
+v
+f
+v
+=== a default member with optional parameters
+--- M standard
+Sub Main()
+Dim o As Object, v, k As New K
+Set o = k: Set v = o
+Debug.Print k.V(1)
+Debug.Print o.V(1); o.V
+Debug.Print o.V(x:=3)
+Debug.Print o.W(1)
+Debug.Print o.W()(1)
+Debug.Print o.R(1, 2)
+Debug.Print o(1)
+Debug.Print v(1)
+o.V(2) = 1
+v = v(1)
+Debug.Print v
+End Sub
+--- K class
+Property Get V(Optional x)
+Attribute V.VB_UserMemId = 0
+Debug.Print "v"; IsMissing(x): V = 2
+End Property
+Property Let V(Optional x, y)
+Debug.Print "l"; IsMissing(x)
+End Property
+Property Get W()
+W = Array(3, 4)
+End Property
+Property Get R(ParamArray p())
+R = UBound(p)
+End Property
+--- prints
+vFalse
+ 2 
+vFalse
+vTrue
+ 2  2 
+vFalse
+ 2 
+ 4 
+ 4 
+ 1 
+vFalse
+ 2 
+vFalse
+ 2 
+lFalse
+vFalse
+ 2 
+=== a default member that needs an argument
+--- M standard
+Sub Main()
+Dim v
+Set v = New K
+Debug.Print v(1)
+Debug.Print v + 1
+End Sub
+--- K class
+Property Get V(x)
+Attribute V.VB_UserMemId = 0
+Debug.Print "v": V = 2
+End Property
+--- prints
+v
+ 2 
+error 449

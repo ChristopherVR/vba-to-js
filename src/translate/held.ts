@@ -7,6 +7,7 @@ import type { Argument, Expression, Statement } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import type { BoundProcedure, CallSite, Invocation } from 'vba-interpreter/semantic';
 import { call, type Expr } from '../ts/ast';
+import { declaresDefault } from './concatenation';
 import type { ExpressionTranslator } from './expressions';
 import { callsOut, holdsObject } from './lifetime';
 
@@ -50,7 +51,7 @@ class Operands {
 	private readonly defaults: boolean;
 
 	constructor(private readonly x: ExpressionTranslator) {
-		this.defaults = x.ctx.bound.modules.some((m) => m.perInstance && m.defaultMember);
+		this.defaults = declaresDefault(x.ctx.bound);
 	}
 
 	private get bound() {

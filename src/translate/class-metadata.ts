@@ -66,7 +66,7 @@ export class ClassMetadata {
 				const access = bp.kind.slice('Property'.length).toLowerCase();
 				this.dispatch.set(`${DISPATCH_PREFIX}${access}:${name}`, member);
 			}
-			if (this.ctx.facts.late.members.has(bp)) {
+			if (this.ctx.facts.late.members.has(bp) || this.isIndexed(bp)) {
 				const names = bp.params.map((p) => p.name + (p.paramArray ? '*' : p.optional ? '?' : ''));
 				this.dispatch.set(`${DISPATCH_PREFIX}params:${member.toLowerCase()}`, names.join(','));
 			}
@@ -82,6 +82,19 @@ export class ClassMetadata {
 			// The host object calls the module's event handlers, public or not.
 			this.writableParameters(bp, member);
 		}
+	}
+
+	/**
+	 * Whether `cell(1)` gives a default member its argument in asynchronous code, where a Property
+	 * Get without parameters is a method too and JavaScript counts no optional ones.
+	 */
+	private isIndexed(bp: BoundProcedure): boolean {
+		return (
+			this.ctx.options.async === true &&
+			this.ctx.module.defaultMember?.reader === bp &&
+			bp.params.length > 0 &&
+			bp.params.every((p) => p.optional || p.paramArray)
+		);
 	}
 
 	/** Notes the classes that late-bound code may give what `key` names, declared as `type`. */
