@@ -130,7 +130,21 @@ export const dropsObjects = (
 	x: ExpressionTranslator,
 	...parts: readonly (Expression | null)[]
 ): boolean =>
-	x.proc?.objectSlots !== undefined && parts.some((e) => e !== null && callsOut(x.ctx.bound, e));
+	x.proc?.objectSlots !== undefined &&
+	parts.some((e) => e !== null && (callsOut(x.ctx.bound, e) || makesObject(x.ctx.bound, e)));
+
+/** Whether evaluating `e` can make the object of an `As New` place, which waits like a dropped one. */
+export function makesObject(bound: BoundProgram, e: Expression): boolean {
+	let found = false;
+	const visit = (n: Expression): void => {
+		const b = n.kind === 'Name' || n.kind === 'MemberAccess' ? bound.binding(n) : undefined;
+		if (b?.kind === 'variable') found ||= b.symbol.isNew;
+		else if (b?.kind === 'udtField') found ||= b.field.isNew === true;
+		if (!found) forEachChild(n, visit as never);
+	};
+	visit(e);
+	return found;
+}
 
 /** `value`, evaluated in a statement's header: what that drops terminates before the body. */
 export const endTest = (

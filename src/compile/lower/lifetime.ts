@@ -38,15 +38,18 @@ export class LifetimeInstrumenter {
 	/** Entry statements (after the frame is initialised): queue position, borrows, holds. */
 	prologue(): JsStmt[] {
 		const out: JsStmt[] = [];
-		if (this.ctx.pins > 0 && !this.ctx.flat) {
-			out.push(constant(PIN_MARK, prop(prop(GUARD, 'pins'), 'size')));
-		}
-		if (!this.ctx.lifetime) return out;
+		const mark =
+			this.ctx.pins > 0 && !this.ctx.flat
+				? [constant(PIN_MARK, prop(prop(GUARD, 'pins'), 'size'))]
+				: [];
+		if (!this.ctx.lifetime) return mark;
 		out.push(constant(QUEUE, prop(GUARD, 'q')), constant(QUEUE_MARK, prop(QUEUE, 'mark')));
 		const params = this.objectParams().map((p) => this.ctx.frame.get(p) as JsId);
 		if (params.length > 0) out.push(constant(HELD_ARGS, rtCall('hold', ...params)));
 		if (this.hasMe()) out.push(exprStmt(rtCall('hd', prop(ME, 'value'))));
-		return out;
+		if (this.ctx.program.analysis.asked.has(this.ctx.proc)) out.push(exprStmt(rtCall('bd')));
+		// What was held for the parameters is no longer among the borrows.
+		return [...out, ...mark];
 	}
 
 	/** The body with releases before every return and an error exit that collects. */

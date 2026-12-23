@@ -2,8 +2,13 @@
 // among the members the object or its class defines, never among JavaScript's own. The tests are
 // by shape, not by identity, so an object made in another realm (an iframe, a worker's structured
 // clone, a `vm` context) stops at its own realm's prototypes too.
-import { noMember } from 'vba-interpreter/runtime';
-import { FRIEND_METADATA, INTERFACE_MEMBERS, isUnsafeMember } from '../bridge/names';
+import { noMember, VbaRuntimeError } from 'vba-interpreter/runtime';
+import {
+	FRIEND_METADATA,
+	INTERFACE_MEMBERS,
+	isUnsafeMember,
+	MEMBER_CLASSES,
+} from '../bridge/names';
 import { formObjects, isForm } from './form-registry';
 
 const protoOf = (o: object): object | null => Object.getPrototypeOf(o) as object | null;
@@ -158,6 +163,20 @@ export function dispatchName(target: object, field: string): string | undefined 
 	return typeof key === 'string' ? key : undefined;
 }
 
+type AnyClass = abstract new (...args: never[]) => object;
+
+/**
+ * The classes that the type of a member of a translated class, or of parameter `at` of a method,
+ * allows: none for any object.
+ */
+export function memberClasses(target: object, name: string, at?: number): readonly AnyClass[] {
+	const list = classField(target, MEMBER_CLASSES);
+	if (typeof list !== 'function') return [];
+	const classes = list() as Readonly<Record<string, readonly AnyClass[]>>;
+	const key = name.toLowerCase();
+	return own(classes, at === undefined ? key : `${key}:${at}`)?.value ?? [];
+}
+
 /** In this realm: the constructors that compile code and the functions that reach machinery. */
 const FORBIDDEN: ReadonlySet<unknown> = new Set<unknown>(
 	[
@@ -208,8 +227,29 @@ function isForbidden(value: unknown): boolean {
 	);
 }
 
-/** Reads member `key` of `target` (through its getter): error 438 for a forbidden value. */
+/** The descriptor of `key` in the class of `target`, and not on the object itself. */
+function classMember(target: object, key: string): PropertyDescriptor | undefined {
+	if (own(target, key)) return undefined;
+	for (let o = protoOf(target); o && isScriptClassPrototype(o); o = protoOf(o)) {
+		const d = own(o, key);
+		if (d) return d;
+	}
+	return undefined;
+}
+
+/** Whether `key` is a method of the class of `target`, which no value can replace. */
+export const isClassMethod = (target: object, key: string): boolean =>
+	typeof classMember(target, key)?.value === 'function';
+
+/**
+ * Reads member `key` of `target` (through its getter): error 438 for a forbidden value, 451 for a
+ * property that can only be set.
+ */
 export function read(target: object, key: string): unknown {
 	const value: unknown = Reflect.get(target, key);
+	if (value === undefined) {
+		const d = classMember(target, key);
+		if (d?.set && !d.get) throw new VbaRuntimeError(451);
+	}
 	return isForbidden(value) ? noMember(key) : value;
 }

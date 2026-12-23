@@ -16,6 +16,7 @@ import {
 	type Expression,
 	type ForEachStatement,
 } from 'vba-interpreter/lang';
+import { lazyParams } from './lazy-params';
 import type { LowerOptions } from './options';
 import type {
 	Binding,
@@ -57,6 +58,14 @@ const eventPrefix = (m: BoundModule): string => (m.kind === 'form' ? 'UserForm' 
 /** A parameter of a scalar type or for objects, which is a variable of that type. */
 const isTyped = (p: ParamSymbol): boolean => p.type.kind === 'scalar' || p.type.kind === 'object';
 
+/** Whether `p` can be given a variable declared As New by reference. */
+const readsPlaces = (p: BoundProcedure): boolean =>
+	p.params.some(
+		(q) =>
+			q.paramArray ||
+			(q.passing === 'ByRef' && (q.type.kind === 'object' || q.type.kind === 'variant')),
+	);
+
 const LOOPS = new Set<string>(['DoLoop', 'While', 'For', 'ForEach']);
 
 type AnyNode = Parameters<typeof forEachChild>[0];
@@ -97,6 +106,11 @@ export class ProgramAnalysis {
 	readonly lifetimes: boolean;
 	/** Procedures that count references, release their locals and collect terminated objects. */
 	readonly lifetimeProcs = new Set<BoundProcedure>();
+	/**
+	 * Procedures with a scalar parameter some call gives what may be an object: its default member is
+	 * read, and in a program that counts objects the procedure lets go of what was held meanwhile.
+	 */
+	readonly asked = new Set<BoundProcedure>();
 	/** The Variants some For Each walks: none takes another value inside its loop (error 10). */
 	readonly walked = new Set<VariableSymbol | ParamSymbol>();
 	/**
@@ -104,8 +118,16 @@ export class ProgramAnalysis {
 	 * to Variants say that they are.
 	 */
 	readonly marksVariants: boolean;
+	/** A class of the program has a default member: reading an object's can run any of its code. */
+	readonly ownDefaults: boolean;
 	/** Some procedure uses VarPtr or StrPtr: references carry their variable's key. */
 	readonly usesAddresses: boolean;
+	/**
+	 * Something is declared As New of a class whose Class_Initialize may wait: a reference to it
+	 * makes the object where it is read, so what reads one waits too.
+	 */
+	lazyWaits = false;
+	private readonly lazyClasses = new Set<BoundModule>();
 	private readonly terminators: BoundProcedure[] = [];
 	private listsForms = false;
 	private readonly scans = new Map<BoundProcedure, ProcScan>();
@@ -121,6 +143,7 @@ export class ProgramAnalysis {
 			const t = m.perInstance ? m.handler(eventPrefix(m), 'Terminate') : null;
 			if (t) this.terminators.push(t);
 		}
+		this.ownDefaults = bound.modules.some((m) => m.hasMe && m.defaultMember != null);
 		this.usesAddresses = procs.some((p) => [...p.facts.library].some((e) => ADDRESS.has(e.name)));
 		// `UserForms` lists a form until its last reference goes, and an object handles events until
 		// then.
@@ -177,6 +200,7 @@ export class ProgramAnalysis {
 			return;
 		}
 		if (this.readsElements(node)) out.waits = true;
+		this.asks(node);
 		const b = this.bound.binding(node as never);
 		if (!b) return;
 		if (b.kind === 'hostGlobal' && b.name.toLowerCase() === 'userforms') this.listsForms = true;
@@ -185,8 +209,27 @@ export class ProgramAnalysis {
 			this.variable(b.symbol, out);
 			if (holdsObjects(b.symbol.type)) out.touchesObjects = true;
 		}
+		if (b.kind === 'udtField' && b.field.isNew) this.creates(b.field.type, out);
 		if (b.kind === 'procedure' && b.receiver === 'object' && this.interfaces.has(b.group.module)) {
 			out.interfaceCall = true;
+		}
+	}
+
+	/** Notes a procedure called with what may be an object for a scalar parameter. */
+	private asks(node: AnyNode): void {
+		const inv = this.bound.invocation(node as never);
+		if (inv?.kind !== 'call') return;
+		for (const proc of [inv.group.method, inv.group.get, inv.group.let, inv.group.set]) {
+			if (!proc) continue;
+			const given = (p: ParamSymbol, i: number): boolean => {
+				const e = inv.site.params[i]?.expression;
+				if (p.type.kind !== 'scalar') return false;
+				// The last parameter of a Property Let is given the value assigned.
+				if (!e) return proc === inv.group.let && i === proc.params.length - 1;
+				const { kind } = this.bound.typeOf(e);
+				return kind === 'object' || kind === 'variant';
+			};
+			if (proc.params.some(given)) this.asked.add(proc);
 		}
 	}
 
@@ -255,12 +298,18 @@ export class ProgramAnalysis {
 
 	private variable(v: VariableSymbol, out: ProcScan): void {
 		if (v.scope !== 'local' && v.scope !== 'result' && v.usage.written) out.sharedState = true;
-		const t = v.type.kind === 'array' ? v.type.element : v.type;
-		if (v.isNew && t.kind === 'object' && t.classModule) {
-			const cls = this.bound.module(t.classModule);
-			if (cls) out.creates.add(cls);
-			if (cls?.kind === 'form') out.waits = true;
-		}
+		if (v.isNew) this.creates(v.type, out);
+	}
+
+	/** Using a place declared As New may make an object of its class. */
+	private creates(type: StaticType, out: ProcScan): void {
+		const t = type.kind === 'array' ? type.element : type;
+		if (t.kind !== 'object' || !t.classModule) return;
+		const cls = this.bound.module(t.classModule);
+		if (!cls) return;
+		out.creates.add(cls);
+		this.lazyClasses.add(cls);
+		if (cls.kind === 'form') out.waits = true;
 	}
 
 	private initializer(cls: BoundModule): BoundProcedure | null {
@@ -273,7 +322,11 @@ export class ProgramAnalysis {
 	 * callee's released locals are collected at the end of the caller's statement.
 	 */
 	private solveLifetimes(procs: readonly BoundProcedure[]): void {
+		// An object of a class may be called late, with any object.
+		for (const p of procs)
+			if (p.module.hasMe && p.params.some((q) => q.type.kind === 'scalar')) this.asked.add(p);
 		for (const p of procs) {
+			if (this.asked.has(p)) this.lifetimeProcs.add(p);
 			const scan = this.scans.get(p) as ProcScan;
 			const f = p.facts;
 			// What a debugger evaluates can drop an object in any procedure.
@@ -295,6 +348,14 @@ export class ProgramAnalysis {
 		}
 	}
 
+	/** Whether the object of some place declared As New may have to wait. */
+	private lazyMayWait(): boolean {
+		return [...this.lazyClasses].some((c) => {
+			const init = this.initializer(c);
+			return init !== null && this.asyncProcs.has(init);
+		});
+	}
+
 	/** A Class_Terminate can wait on a host, so collecting terminated objects can too. */
 	private terminateMayWait(): boolean {
 		return this.terminators.some((t) => this.asyncProcs.has(t));
@@ -303,6 +364,7 @@ export class ProgramAnalysis {
 	private solveAsync(procs: readonly BoundProcedure[]): void {
 		if (this.options.debug) {
 			for (const p of procs) this.asyncProcs.add(p);
+			this.lazyWaits = this.lazyMayWait();
 			return;
 		}
 		for (const p of procs) {
@@ -322,6 +384,7 @@ export class ProgramAnalysis {
 		let changed = true;
 		while (changed) {
 			changed = false;
+			this.lazyWaits ||= this.lazyMayWait();
 			for (const p of procs) {
 				if (this.asyncProcs.has(p)) continue;
 				const scan = this.scans.get(p) as ProcScan;
@@ -331,7 +394,7 @@ export class ProgramAnalysis {
 					return init !== null && this.asyncProcs.has(init);
 				});
 				const viaTerminate = this.lifetimeProcs.has(p) && this.terminateMayWait();
-				if (viaCall || viaNew || viaTerminate) {
+				if (viaCall || viaNew || viaTerminate || (this.lazyWaits && readsPlaces(p))) {
 					this.asyncProcs.add(p);
 					changed = true;
 				}
@@ -352,6 +415,7 @@ export class ProgramAnalysis {
 	private solveByValue(procs: readonly BoundProcedure[]): void {
 		// A debugger may assign to any parameter, so a debug build passes these by reference too.
 		const into = this.options.debug ? this.checkedParams : this.byValueParams;
+		const lazy = this.lazyClasses.size > 0 ? lazyParams(this.bound, procs) : new Set();
 		for (const p of procs) {
 			const f = p.facts;
 			const scan = this.scans.get(p) as ProcScan;
@@ -368,7 +432,7 @@ export class ProgramAnalysis {
 				!p.params.some((q) => q.passing === 'ByRef' && q.usage.written);
 			if (!leaf) continue;
 			for (const param of p.params) {
-				if (param.passing === 'ByRef' && !param.paramArray) into.add(param);
+				if (param.passing === 'ByRef' && !param.paramArray && !lazy.has(param)) into.add(param);
 			}
 		}
 	}

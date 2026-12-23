@@ -16,8 +16,10 @@ import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import { isNumeric } from '../coerce';
+import { checkedReceiver } from '../expr/receiver';
 import { PropertyStoreLowerer } from './property-store';
 import { ValueStoreLowerer } from './value-store';
+import { isInert } from '../runs-code';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
 
@@ -162,8 +164,10 @@ export class AssignmentLowerer {
 
 	/** A record variable, a record in one, or a With block's: finding it runs nothing. */
 	private isStored(e: Expression | null | undefined): boolean {
-		if (!e) return true;
-		const b = this.L.ctx.bound.binding(e);
+		const { bound, flat } = this.L.ctx;
+		// A With block that a jump entered has no record: error 91, after the right side.
+		if (!e) return !flat || !this.source || isInert(bound, this.source);
+		const b = bound.binding(e);
 		if (e.kind === 'Name')
 			return b?.kind === 'variable' || b?.kind === 'param' || b?.kind === 'result';
 		return e.kind === 'MemberAccess' && b?.kind === 'udtField' && this.isStored(e.object);
@@ -269,14 +273,19 @@ export class AssignmentLowerer {
 					return [
 						this.values.dynamic(
 							tb,
-							this.L.calls.args.late(target.args),
+							this.L.calls.args.late(target.args, false, this.source),
 							value,
 							set ? 'set' : 'let',
 							basic,
 						),
 					];
 				}
-				const object = this.lent(this.props.object(target.target), target.args);
+				const given = [...target.args.map((a) => a.value), this.source];
+				const called = this.props.object(target.target);
+				// The value of a Set is checked after the object of the call.
+				const checks = set && this.source && this.L.typeOf(this.source).kind !== 'object';
+				const on = checks ? rtCall('recv', called) : checkedReceiver(this.L, called, given);
+				const object = this.lent(on, target.args);
 				const contract =
 					tb?.kind === 'member' && tb.objectType.kind === 'object' && tb.objectType.classModule
 						? this.L.ctx.bound
@@ -287,7 +296,7 @@ export class AssignmentLowerer {
 				const slots = contract && this.L.calls.args.forInterface(contract, target.args);
 				const { values, named } = slots
 					? { values: slots, named: null }
-					: this.L.calls.args.late(target.args, true);
+					: this.L.calls.args.late(target.args, true, this.source);
 				// The runtime accepts the optional name map last, but all index arguments
 				// must be evaluated before the right-hand side.
 				const receiver = named ? this.props.hoist(object) : { pre: [], ref: object };
@@ -321,7 +330,7 @@ export class AssignmentLowerer {
 						set,
 					);
 				const b = this.L.ctx.bound.binding(target.target);
-				const args = this.L.calls.args.late(target.args);
+				const args = this.L.calls.args.late(target.args, false, this.source);
 				if (b?.kind === 'dynamic' && !basic)
 					return [this.values.dynamic(b, args, value, set ? 'set' : 'let')];
 				const on = this.based(this.L.value(target.target), target.args);
@@ -352,7 +361,8 @@ export class AssignmentLowerer {
 		if (!inv.indexResult)
 			return this.props.store(target, inv.group, inv.site, value, set, this.source);
 		const base = this.based(this.L.coerce.toValue(this.L.calls.result(target, inv.group)), args);
-		return this.values.item(base, this.L.calls.args.late(args), value, set, false);
+		const indices = this.L.calls.args.late(args, false, this.source);
+		return this.values.item(base, indices, value, set, false);
 	}
 
 	private member(

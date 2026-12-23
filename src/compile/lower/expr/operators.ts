@@ -300,7 +300,8 @@ export class OperatorLowerer {
 			return value(rtCall('like', va, vb, lit(this.L.ctx.module.options.compareText)), result);
 		}
 		if (op === 'Is') {
-			return raw(rtCall('toBool', rtCall('is', va, vb)), 11, BOOLEAN);
+			const pair = this.L.held.list([e.left, e.right], [va, vb]);
+			return raw(rtCall('toBool', rtCall('is', ...pair)), 11, BOOLEAN);
 		}
 		return value(rtCall(fn, va, vb), result);
 	}

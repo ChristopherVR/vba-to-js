@@ -48,7 +48,8 @@ export class LoopTranslator {
 		const end = this.once(s.end, s, 'End', pre);
 		const stepValue0 = s.step ? literalNumber(s.step) : 1;
 		// VBA evaluates start, end and step in that order: hoisting end or step hoists start too.
-		if ((pre.length > 0 || stepValue0 === undefined) && !isStable(s.start, s.body, this.body)) {
+		const reads = !isStable(s.start, s.body, this.body) || this.mayBeObject(s.start);
+		if ((pre.length > 0 || stepValue0 === undefined) && reads) {
 			const first = this.body.proc.fresh('first');
 			pre.unshift({
 				kind: 'var',

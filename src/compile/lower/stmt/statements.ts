@@ -79,7 +79,7 @@ export class StatementLowerer implements StatementScope {
 			Label: (s) => jumps.label(s),
 			GoTo: (s) => jumps.goTo(s),
 			GoSub: (s) => jumps.goTo(s),
-			Return: (s) => jumps.ret(s),
+			Return: () => jumps.ret(),
 			OnGoTo: (s) => jumps.onGoTo(s),
 			OnError: (s) => jumps.onError(s),
 			Resume: (s) => jumps.resume(s),

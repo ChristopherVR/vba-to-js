@@ -14,6 +14,12 @@ End Sub
 Public Property Let P(i, x)
   Debug.Print "let " & N
 End Property
+Public Property Set S(i, x)
+  Debug.Print "set " & x.N
+End Property
+Public Property Let L(i, x)
+  Debug.Print "let " & x(0).N
+End Property
 Private Sub Class_Terminate()
   Debug.Print "t" & N
 End Sub`;
@@ -38,6 +44,8 @@ Public Type T
   Any As Variant
 End Type
 Public Rec As T
+Public Kept As New C
+Public Recs(1) As T
 Function Mk(n) As C
   Set Mk = New C: Mk.N = n
 End Function
@@ -51,6 +59,10 @@ End Sub
 Sub ShowRef(a, b)
   Debug.Print a.N
 End Sub
+Function Zero()
+  Drop
+  Zero = 0
+End Function
 Function DropFor(n) As C
   Set DropFor = Mk(n): Drop
 End Function
@@ -90,6 +102,20 @@ const CASES: [statement: string, expected: string][] = [
 	['Set G = Mk("a"): G.P(Drop()) = 1', 'dropped, let a, ta, next'],
 	['Set G = Mk("a"): Set G.O = DropFor("b")', 'dropped, ta, tb, next'],
 	['V = Array(Mk("v")): Show V(0), 1 / 0', 'next, tv'],
+	['V = Array(Mk("v")): Set Kept.S(Drop()) = V(0)', 'dropped, set v, tv, next'],
+	['V = Array(Mk("v")): Kept.L(Drop()) = V', 'dropped, let v, tv, next'],
+	[
+		'Dim o As Object: Set o = Kept: V = Array(Mk("v")): Set o.S(V(0)) = DropFor("b")',
+		'dropped, set b, tb, tv, next',
+	],
+	['V = Array(Mk("v")): Debug.Print V(0) Is DropFor("b")', 'dropped, False, tb, tv, next'],
+	['V = Array(Mk("v")): Debug.Print V(Zero()).N', 'dropped, v, tv, next'],
+	['V = Array(Mk("v")): Set Recs(Zero()).O = V(0)', 'dropped, next'],
+	[
+		'V = Array(Mk("v")): Dim a(1) As C: Set a(Zero()) = V(0): Debug.Print a(0).N',
+		'dropped, v, next, tv',
+	],
+	['V = Array(Mk("v")): ShowRef V(Zero()), 1', 'dropped, v, tv, next'],
 ];
 
 describe('an evaluated operand', () => {

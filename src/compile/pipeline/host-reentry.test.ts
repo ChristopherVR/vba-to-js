@@ -115,3 +115,32 @@ describe.each(BUILDS)('a host called after the program awaited itself, in %s', (
 		expect(await printed(main, options)).toEqual(['macro', 'event', 'work']);
 	});
 });
+
+it('leaves an object that a nested run returns to the host alive', async () => {
+	const printed: string[] = [];
+	const go = () => {
+		void program.run('Made', [vLng(4)]).then((r) => printed.push(`given ${r.status}`));
+		return vLng(0);
+	};
+	const program: HostedProgram = compileProgram({
+		modules: [
+			{
+				name: 'M',
+				kind: 'standard',
+				source:
+					'Sub Main()\nHost.Go\nDebug.Print "after"\nEnd Sub\nFunction Made(n) As Item\nSet Made = New Item\nMade.N = n\nEnd Function',
+			},
+			{
+				name: 'Item',
+				kind: 'class',
+				source: 'Public N\nPrivate Sub Class_Terminate()\nDebug.Print "bye" & N\nEnd Sub',
+			},
+		],
+		globals: {
+			Host: hostClass<null>({ name: 'Host', members: { Go: { call: go } } })(null),
+		},
+		session: { debug: { print: (line) => void printed.push(line) } },
+	});
+	expect((await program.run('Main')).status).toBe('completed');
+	expect(printed).toEqual(['after', 'given completed']);
+});

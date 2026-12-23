@@ -27,7 +27,7 @@ import {
 	type StaticType,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
-import { eventRefs } from './event-facts';
+import { eventRefs, handlers } from './event-facts';
 import { MemberNames } from './member-names';
 import { AddressFacts } from './address-facts';
 import { implementedBy } from './members';
@@ -39,6 +39,8 @@ import { NullText } from './null-facts';
 import { restsUsedAsValues } from './rest-arrays';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
+import { lockedStores } from './loop-locks';
+import { aliasedParams, changedArguments, inheritsErr } from './run-facts';
 import { rewritten } from './stable';
 
 /**
@@ -66,6 +68,8 @@ export class ProgramFacts {
 	usesByteStrings = false;
 	/** A Variant is given an array of a declared element type, which a ReDim of it keeps. */
 	usesTypedVariantArrays = false;
+	/** An element of the array a Variant holds is given an object with Set. */
+	setsElements = false;
 	/** A Single is declared, written or converted to somewhere, so a Variant may hold one. */
 	usesSingles = false;
 	readonly refParams = new Set<ParamSymbol>();
@@ -85,6 +89,10 @@ export class ProgramFacts {
 
 	/** The storage VarPtr and StrPtr ask the address of. */
 	readonly addresses: AddressFacts;
+	/** The procedures that may start with an error in Err, which their On Error clears. */
+	readonly inheritsErr: ReadonlySet<BoundProcedure>;
+	/** The stores into a variable whose array a For Each may be walking. */
+	readonly lockedStores: ReturnType<typeof lockedStores>;
 	/** A With block over a field that is a record, which a store into the field must not replace. */
 	recordPlaces = false;
 	/** The String places that tell the null string from "". */
@@ -95,6 +103,8 @@ export class ProgramFacts {
 	/** ByRef parameters passed on to a ByRef parameter of another call: [outer, inner]. */
 	private readonly forwards: [ParamSymbol, ParamSymbol][] = [];
 	private readonly interfaces = new Set<BoundModule>();
+	/** The parameters of a handler of each event. */
+	private readonly eventParams = new Map<EventSymbol, readonly ParamSymbol[]>();
 	readonly names: MemberNames;
 
 	constructor(private readonly bound: BoundProgram) {
@@ -109,11 +119,26 @@ export class ProgramFacts {
 		this.addresses = new AddressFacts(bound);
 		this.recordPlaces = this.addresses.uses;
 		for (const p of this.addresses.refParams) this.refParams.add(p);
+		for (const p of aliasedParams(bound)) this.refParams.add(p);
+		this.inheritsErr = inheritsErr(bound);
+		this.lockedStores = lockedStores(bound);
 		for (const local of this.addresses.cells) this.cells.add(local);
 		for (const proc of bound.procedures()) {
 			for (const p of proc.params) if (writesItself(p)) this.refParams.add(p);
 			this.late.register(proc);
 			this.linkImplementation(proc);
+		}
+		this.forwards.push(...changedArguments(bound));
+		const handling = handlers(bound);
+		for (const [event, proc] of handling) {
+			// A parameter that one handler of an event writes is written for all of them.
+			const known = this.eventParams.get(event);
+			if (!known) this.eventParams.set(event, proc.params);
+			else
+				proc.params.forEach((p, i) => {
+					const same = known[i];
+					if (same) this.forwards.push([p, same], [same, p]);
+				});
 		}
 		for (const proc of bound.procedures()) this.scan(proc, true);
 		// A parameter passed on to a written ByRef parameter is written too (to a fixed point).
@@ -131,7 +156,7 @@ export class ProgramFacts {
 			}
 		}
 		this.arrayRests = new Set([...this.writtenRests, ...restsUsedAsValues(bound)]);
-		this.eventRefs = eventRefs(bound, this.refParams);
+		this.eventRefs = eventRefs(handling, this.refParams);
 		for (const proc of bound.procedures()) this.scan(proc, false);
 		this.ranks = new ArrayRanks(bound);
 		this.nullText = new NullText(bound, this.addresses.texts, this.basicLocals, this.late);
@@ -206,8 +231,10 @@ export class ProgramFacts {
 			if (s.kind === 'Call') this.site(s, first, proc.module);
 			if (s.kind === 'With' && s.object.kind === 'MemberAccess')
 				this.recordPlaces ||= this.bound.typeOf(s.object).kind === 'udt';
-			if (s.kind === 'RaiseEvent' && !first) this.raise(proc, s);
+			if (s.kind === 'RaiseEvent') this.raise(proc, s, first);
 			if (s.kind === 'Assignment' && first) {
+				this.setsElements ||=
+					s.assignment === 'Set' && this.bound.invocation(s.target)?.kind === 'dynamic';
 				const value = this.bound.typeOf(s.value);
 				if (
 					value.kind === 'array' &&
@@ -293,6 +320,7 @@ export class ProgramFacts {
 	private byName(args: readonly Argument[]): void {
 		this.late.name();
 		const [, name, kind] = args.map((a) => a.value);
+		this.late.called(name?.kind === 'StringLiteral' ? name.value : undefined);
 		const how = kind && this.bound.binding(kind);
 		if (how?.kind === 'libraryConstant' && /^vb(Method|Get)$/i.test(how.entry.name)) return;
 		this.late.store(name?.kind === 'StringLiteral' ? name.value : undefined);
@@ -325,9 +353,21 @@ export class ProgramFacts {
 		} else if (this.written(param)) this.passed(expression, module);
 	}
 
-	/** Marks the locals RaiseEvent passes to a `Ref` parameter of the event. */
-	private raise(proc: BoundProcedure, s: Extract<Statement, { kind: 'RaiseEvent' }>): void {
+	/** Marks the locals and parameters RaiseEvent passes to a `Ref` parameter of the event. */
+	private raise(
+		proc: BoundProcedure,
+		s: Extract<Statement, { kind: 'RaiseEvent' }>,
+		first: boolean,
+	): void {
 		const event = this.eventOf(proc.module, s.name.name);
+		if (first) {
+			const params = (event && this.eventParams.get(event)) ?? [];
+			params.forEach((p, i) => {
+				const e = s.args[i]?.value;
+				if (e) this.byRef(e, p, true, proc.module);
+			});
+			return;
+		}
 		for (const i of (event && this.eventRefs.get(event)) ?? []) {
 			const e = s.args[i]?.value;
 			if (e) this.passed(e, proc.module);

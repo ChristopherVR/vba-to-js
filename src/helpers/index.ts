@@ -50,6 +50,7 @@ export {
 	ReDim,
 	ReDimPreserve,
 	ReDimPreserveVariant,
+	unlocked,
 	UBound,
 	asByteArray,
 	copy,
@@ -151,11 +152,13 @@ export { lateRef } from './late-args';
 export { convertedRef, refItem, withArrayRefs, withArrayRefsAsync } from './byref';
 export {
 	LSet,
+	LSetRef,
 	MidBSet,
 	MidBSetRef,
 	MidSet,
 	MidSetRef,
 	RSet,
+	RSetRef,
 	refIndex,
 	refMidItem,
 	vbCall,

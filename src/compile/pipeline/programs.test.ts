@@ -36,5 +36,7 @@ describe('programs print what the interpreter prints', () => {
 		expect(await run(p)).toBe(p.prints);
 		const onPause = async () => 'continue' as const;
 		expect(await run(p, { debugger: { onPause } })).toBe(p.prints);
+		const stepping = { breakOnEntry: true, onPause: async () => 'stepInto' as const };
+		expect(await run(p, { debugger: stepping })).toBe(p.prints);
 	});
 });

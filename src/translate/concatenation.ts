@@ -1,7 +1,9 @@
 // VBA's `&` as a TypeScript template, or the `Concat` helper where a template would lose a Null.
 import type { BinaryExpression, Expression } from 'vba-interpreter/lang';
+import type { BoundProgram } from 'vba-interpreter/semantic';
 import { call, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
+import { callsOut } from './lifetime';
 import { mayBeNull } from './nullable';
 import { textOperand } from './numeric-variant';
 
@@ -23,7 +25,7 @@ export function concatenation(x: ExpressionTranslator, e: BinaryExpression): Exp
 	) {
 		return call(
 			x.helper('Concat'),
-			parts.map((p) => textOperand(x, p)),
+			parts.map((p, i) => readEarly(x, textOperand(x, p), p, parts.slice(i + 1))),
 		);
 	}
 	const text = values.map((v, i) =>
@@ -50,6 +52,31 @@ export function concatenation(x: ExpressionTranslator, e: BinaryExpression): Exp
 	}
 	return { kind: 'template', parts: mergeText(template) };
 }
+
+/**
+ * `value`, translated from `e`, with its default member read here when one of the operands after it
+ * runs code: `asVariant(cell) + Total()`. A Variant counts where a class of the project has a
+ * default member.
+ */
+export function readEarly(
+	x: ExpressionTranslator,
+	value: Expr,
+	e: Expression,
+	rest: readonly (Expression | null | undefined)[],
+): Expr {
+	const { bound } = x.ctx;
+	const type = x.typeOf(e);
+	const object =
+		type.kind === 'object' ||
+		(type.kind === 'variant' && !e.kind.endsWith('Literal') && declaresDefault(bound));
+	return object && rest.some((other) => other && callsOut(bound, other))
+		? call(x.helper('asVariant'), [value])
+		: value;
+}
+
+/** Whether a class of the project declares a default member. */
+export const declaresDefault = (bound: BoundProgram): boolean =>
+	bound.modules.some((m) => m.perInstance && m.defaultMember);
 
 /** Joins adjacent text parts of a template. */
 function mergeText(parts: (string | Expr)[]): (string | Expr)[] {

@@ -26,7 +26,7 @@ export async function readDefaultAsync(target: object): Promise<Variant> {
 	const name = find(target, key ? [key] : DEFAULT_MEMBER_NAMES) ?? noMember('');
 	const member: unknown = await read(target, name);
 	if (typeof member !== 'function') return fromVariant(toValue(member));
-	if (member.length > 0) throw new VbaRuntimeError(450);
+	if (member.length > 0) throw new VbaRuntimeError(key ? 449 : 450);
 	return fromVariant(toValue(await Reflect.apply(member, target, [])));
 }
 

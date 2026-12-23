@@ -133,3 +133,36 @@ End Function`;
 	expect(received).toEqual([900000000000000]);
 	expect(run.value).toBe(9007199254740992);
 });
+
+it('keeps objects alive in the arrays a host receives', async () => {
+	const given: unknown[] = [];
+	const { printed, error } = await translateAndRun(
+		[
+			{
+				name: 'Main',
+				kind: 'standard',
+				source: `Sub Main()
+Dim v, c(1) As Variant
+v = Array(1, New Item)
+Host.Keep v
+Host.Keep Array(New Item)
+Set c(0) = New Item
+Debug.Print "end"
+End Sub`,
+			},
+			{
+				name: 'Item',
+				kind: 'class',
+				source: 'Private Sub Class_Terminate()\nDebug.Print "bye"\nEnd Sub',
+			},
+		],
+		'Main',
+		'Main',
+		{ Host: { Keep: (v: unknown) => void given.push(v) } },
+		undefined,
+		{ exactNumbers: 'bigint', hostGlobals: ['Host'] },
+	);
+	expect(error).toBeNull();
+	expect(given).toHaveLength(2);
+	expect(printed).toEqual(['end', 'bye']);
+});

@@ -308,7 +308,11 @@ handlers by name, after asking the compile gate, and marks errors that leave the
 
 An event of a form whose modal `Show` the run waits on runs inside that wait: `RunSlot.during`,
 which the innermost `park` waits for before the run goes on (`RunScheduler.enterModal`). `park` is
-only for waits on the host; an async callee is awaited directly. With `takeHostEvents`, every
+only for waits on the host; an async callee is awaited directly. A Promise the runtime waits on
+itself (a default member, a value it goes on to store) passes `RunSlot.awaits`: after the answer the
+run computes again, and what follows does not run when the run has ended meanwhile. A run that a
+host member starts inside the run in progress goes through `RunSlot.nest`, which makes the rest of
+that member's work a wait of the outer run. With `takeHostEvents`, every
 statement that waited is followed by `$.hostEvents()` (`rt/host-events.ts`).
 
 `RunScheduler` ends every run and every host callback as the interpreter does: objects due for
@@ -365,6 +369,9 @@ all, since a watch can drop an object anywhere.
   statement (`$.hdr`): what they borrowed is given back and what they dropped terminates before
   the body runs. A For Each header does not: the loop holds its collection and the items it walks
   until it ends or is left.
+- A With over an element of an array or a field of a record keeps a reference to the place when the
+  block, or code it reaches, can replace what is there (Erase, ReDim, a record assignment); a block
+  whose subject failed under Resume Next has none, and its members are error 91.
 - A With subject is held from `With` to `End With`; leaving the block by Exit or GoTo keeps it
   until the procedure leaves, and entering it again replaces it.
 - Borrows (`Pins`): an array element passed ByRef locks its array (ReDim raises 10) while the
@@ -376,13 +383,20 @@ all, since a watch can drop an object anywhere.
   These apply with or without lifetimes.
 - Operands (`HeldLowerer`, `lower/held.ts`): an argument, a call's object or the array of an index
   that is already evaluated is held while a later part of the statement can run code, which could
-  drop its last reference. Nothing is emitted when no later part can.
+  drop its last reference. Nothing is emitted when no later part can. An argument whose default
+  member was read stays held until the procedure has its parameters, at the end of its first
+  statement (`$.ho`, `$.bd`).
 - A trapped error collects before the handler or the next statement runs.
 
 A Variant, or an element of an array in one, given to a ByRef parameter of another type is
 converted for the call and takes the parameter's value when the call returns (`ConvertedRef`, `writeBack` in
 `rt/held-cell.ts`): `$.back(call, refs)` in an early call, `Adapter.lateBound` in a late one. This
 is so with or without lifetimes.
+
+A place declared As New is a `LazyPlace` (`rt/lazy.ts`): its object is made when the place is read,
+which may wait for a Class_Initialize that asks a host, so `$.rd` and `Adapter.lateBound` await
+`ensure` where a plain reference has `get`. A host's member receives values, so
+`rt/host-arguments.ts` makes those objects first.
 
 Cost (`bun bench/run.ts`, best of 5, Node 24): code that never touches objects is unchanged
 (fib(24) 1.3 ms either way); Variant-heavy code pays about 10 to 25% (bubble sort of 1500
@@ -447,7 +461,11 @@ named arguments and host callbacks still receive values.
 
 Order of evaluation follows Office: a store into a declared array or an early-bound Property Let
 evaluates the right side before the indexes; a Variant holding an array and a late-bound Let
-evaluate the indexes first. A UDT variable is storage: `a = b` copies b's fields into a's record,
+evaluate the indexes first. All arguments of a call are evaluated before the first is converted to
+its parameter's type, from left to right (`NativeArgumentLowerer`); generated code stores them only
+when a conversion can show, which `lower/runs-code.ts` answers. A late store through Nothing raises
+91 before its indexes and value run. A ReDim converts its bounds before it looks up the array. The
+operands of `Mid`, `LSet` and `RSet` run before their target is looked up. A UDT variable is storage: `a = b` copies b's fields into a's record,
 so a With block or a reference over `a` sees them.
 
 A Let follows the place it stores to, on the runtime's shared rules (vba-interpreter's

@@ -58,10 +58,12 @@ export class NameLowerer {
 		const block = this.L.ctx.bound.withBlock(e);
 		const temp = block ? this.L.ctx.withTemps.get(block.id) : undefined;
 		if (!temp) throw new LowerError('A .member outside a With block', e.span);
-		if (!this.L.ctx.flat) return temp;
+		const place = block !== null && block !== undefined && this.L.ctx.withRefs.has(block.id);
+		const read = (subject: JsExpr): JsExpr => (place ? method(subject, 'get') : subject);
+		if (!this.L.ctx.flat) return read(temp);
 		// A jump or a failed With enters the block without a subject: error 91.
 		const record = block?.subjectType.kind === 'udt';
-		return bin('||', temp, record ? rtCall('raise', lit(91)) : rt('NOTHING'));
+		return read(bin('||', temp, record ? rtCall('raise', lit(91)) : rt('NOTHING')));
 	}
 
 	binding(e: Expression): Binding {
@@ -176,6 +178,13 @@ export class NameLowerer {
 		return rtCall('dyn', me, lit(b.name), array(args), fallback, lit(call), ...names);
 	}
 
+	/** A reference to a name declared nowhere: the implicit variable, when no host has the name. */
+	dynamicRef(b: Extract<Binding, { kind: 'dynamic' }>): JsExpr {
+		const me = b.document && this.L.ctx.module.hasMe ? ME : lit(null);
+		const place = this.L.places.variable(b.fallback as VariableSymbol);
+		return rtCall('dynRef', me, lit(b.name), place.ref());
+	}
+
 	private fallbackReader(v: VariableSymbol, indexed: boolean): JsExpr {
 		const place = this.L.places.variable(v);
 		const value = this.L.coerce.toValue({ expr: place.read(), repr: place.repr, type: v.type });
@@ -208,7 +217,7 @@ export class NameLowerer {
 		const made = field.isNew && field.type.kind === 'object' && !field.bounds;
 		return {
 			expr: made
-				? rtCall('fieldN', holder, lit(field.name))
+				? this.L.settle(rtCall('fieldN', holder, lit(field.name)))
 				: method(holder, 'get', lit(field.name)),
 			repr: { kind: 'value', vt },
 			type: field.bounds ? VARIANT : field.type,
@@ -216,17 +225,14 @@ export class NameLowerer {
 	}
 
 	/**
-	 * A reference to an `As New` variable: whoever reads it while it is Nothing makes the object. A
-	 * Class_Initialize that can wait runs before the reference is passed instead.
+	 * A reference to an `As New` variable: whoever reads it while it is Nothing makes the object. One
+	 * of a form or of a class the host makes is made before the reference is passed.
 	 */
 	autoNewRef(place: Place, v: VariableSymbol): JsExpr {
 		if (v.type.kind !== 'object') return place.ref();
 		const module = v.type.classModule ? this.L.ctx.bound.module(v.type.classModule) : null;
-		const init = module?.handler('Class', 'Initialize');
-		if (!module || module.kind === 'form' || (init && this.L.ctx.program.isAsync(init)))
-			return seq(this.autoNew(place, v), place.ref());
-		const created = rtCall('sy', createObject(this.L.ctx.program, v.type));
-		return place.ref(this.created(place, created));
+		if (!module || module.kind === 'form') return seq(this.autoNew(place, v), place.ref());
+		return place.ref(arrow([], createObject(this.L.ctx.program, v.type)));
 	}
 
 	/** `Dim x As New C`: reading `x` while it is Nothing creates the object first. */

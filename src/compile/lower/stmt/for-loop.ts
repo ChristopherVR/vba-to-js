@@ -8,6 +8,7 @@ import type { JsExpr, JsId, JsStmt } from '../../ir/nodes';
 import { LowerError } from '../errors';
 import { RefPlace, type Place } from '../places';
 import { boundaryReprOf, isNumRaw, type Lowered } from '../repr';
+import { isInert } from '../runs-code';
 import { callsOut, endHeader, type StatementScope } from './context';
 
 const CHECK: Readonly<Record<number, string>> = { 2: 'ckInt', 3: 'ckLng' };
@@ -71,7 +72,7 @@ export class ForLowerer {
 		{ pre, end: limit, step: by, pins }: Header,
 	): void {
 		const { ctx } = this.L;
-		const start = this.L.raw(s.start, vt);
+		const start = this.L.scalar(this.L.expr(s.start));
 		const end = ctx.declare(ctx.temp('end'));
 		const literal = s.step === null ? 1 : this.literalNumber(s.step);
 		const bounds: [JsId, JsExpr][] = [[end, this.L.coerce.toRaw(limit, 5)]];
@@ -85,9 +86,14 @@ export class ForLowerer {
 		// Storing a number drops nothing: only a call in the header can.
 		const drops = [s.counter, s.start, s.end, s.step].some((e) => e && callsOut(this.scope, e));
 		const begun = this.header(
-			pre,
 			pins,
-			(stores) => this.startLast(s, start, (v) => counter.write(v), stores(bounds)),
+			(stores) =>
+				this.startLast(
+					s,
+					start,
+					(v) => [...pre, counter.write(this.L.coerce.toRaw(v, vt))],
+					stores(bounds),
+				),
 			drops,
 		);
 		const c = counter.read();
@@ -108,7 +114,6 @@ export class ForLowerer {
 	 * whatever they are. Gives the flag that says it did not fail.
 	 */
 	private header(
-		pre: readonly JsStmt[],
 		pins: number,
 		code: (stores: (bounds: readonly [JsId, JsExpr][]) => JsStmt[]) => JsStmt[],
 		drops = true,
@@ -129,7 +134,6 @@ export class ForLowerer {
 		};
 		this.scope.sink.code([
 			...(begun ? [store([begun, lit(false)])] : []),
-			...pre,
 			...code(together),
 			...(begun ? [store([begun, lit(true)])] : []),
 			...endHeader(this.scope, pins, drops),
@@ -138,20 +142,23 @@ export class ForLowerer {
 	}
 
 	/**
-	 * The header's code: the start value first, stored once the bounds are known (at once when
-	 * they are constants, which cannot tell).
+	 * The header's code: the start value, the bounds, then the start converted to the counter's type
+	 * and stored. A start that cannot fail is read last when the bounds are constants. `write` finds
+	 * the counter first.
 	 */
 	private startLast(
 		s: ForStatement,
-		start: JsExpr,
-		write: (v: JsExpr) => JsStmt,
+		start: Lowered,
+		write: (v: Lowered) => JsStmt[],
 		bounds: readonly JsStmt[],
 	): JsStmt[] {
 		const constant = (e: Expression | null) => e === null || this.literalNumber(e) !== null;
-		if (start.k === 'lit' || (constant(s.end) && constant(s.step)))
-			return start.k === 'lit' ? [...bounds, write(start)] : [write(start), ...bounds];
+		const { expr } = start;
+		const inert = isInert(this.L.ctx.bound, s.start) && this.L.typeOf(s.start).kind === 'scalar';
+		if (expr.k === 'lit' || (constant(s.end) && constant(s.step) && inert))
+			return [...bounds, ...write(start)];
 		const from = this.L.ctx.declare(this.L.ctx.temp('start'));
-		return [exprStmt(assign(from, start)), ...bounds, write(from)];
+		return [exprStmt(assign(from, expr)), ...bounds, ...write({ ...start, expr: from })];
 	}
 
 	/** `begun`: the header did not fail; `last` is what it stores last, undefined before it ran. */
@@ -203,12 +210,11 @@ export class ForLowerer {
 			toValue({ expr: counter.read(), repr: counter.repr, type: counter.type });
 		const start = this.L.scalar(this.L.expr(s.start));
 		// The start is converted to the counter's type when it is stored, after the bounds.
-		const store = (v: JsExpr) =>
-			counter.write(toRepr(v === start.expr ? start : { ...start, expr: v }));
-		const begun = this.header(pre, pins, (stores) =>
+		const store = (v: Lowered) => [...pre, counter.write(toRepr(v))];
+		const begun = this.header(pins, (stores) =>
 			this.startLast(
 				s,
-				start.expr,
+				start,
 				store,
 				stores([
 					[end, toValue(limit)],
@@ -219,7 +225,9 @@ export class ForLowerer {
 		const strict = !isVariant(counter.type);
 		const basic = ctx.module.basic ? [lit(true)] : [];
 		this.loop(s, begun, step, rtCall('forCont', asValue(), end, step, ...basic), () => {
-			const sum = rtCall('add', asValue(), step, lit(strict));
+			// The body may have set the counter to an object, whose default member may answer later.
+			const counted = { expr: counter.read(), repr: counter.repr, type: counter.type };
+			const sum = rtCall('add', toValue(this.L.scalar(counted)), step, lit(strict));
 			return [
 				counter.write(toRepr({ expr: sum, repr: { kind: 'value', vt: 12 }, type: counter.type })),
 			];

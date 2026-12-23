@@ -10,12 +10,25 @@ import { LimitGuard, type CancelSources, type VbaExecLimits } from 'vba-interpre
 import { TerminationQueue, type MaybePromise, type WorkMeter } from 'vba-interpreter/runtime';
 import type { Terminable } from './lifetime';
 import { Pins } from './pins';
+import { LastingRace } from './race';
 
 /** A wait of the run: open while it waits on its host, with the handlers that run inside it. */
 interface Wait {
 	readonly open: boolean;
 	readonly work: Promise<void>[];
 	failure?: { readonly error: unknown };
+	/** What was waited for has come. */
+	over?: true;
+}
+
+/** A run a host member started and waits for, and the wait of the run on that member. */
+interface NestedRun {
+	host?: Wait;
+}
+
+/** The handlers that ran inside a wait have ended. */
+async function drained(wait: Wait): Promise<void> {
+	while (wait.work.length > 0) await wait.work.shift();
 }
 
 /** The most procedures an error's stack lists (the innermost ones). */
@@ -34,6 +47,16 @@ export class RunGuard extends LimitGuard {
 		now: () => number,
 	) {
 		super(limits, cancel, now);
+	}
+
+	private race: LastingRace | undefined;
+
+	/** As the base's, for a run that waits any number of times. */
+	override wait<T>(pending: Promise<T>): Promise<T> {
+		pending.catch(() => undefined);
+		this.poll();
+		this.race ??= new LastingRace(super.wait(new Promise<never>(() => undefined)));
+		return this.race.against(pending);
 	}
 
 	override enter(): void {
@@ -98,6 +121,8 @@ export class RunSlot implements WorkMeter {
 	/** Called when a run starts (per-run counts kept elsewhere). */
 	onBegin: () => void = () => undefined;
 	private wait: Wait | null = null;
+	/** Nested runs whose host member has not returned its Promise yet, innermost last. */
+	private readonly started: NestedRun[] = [];
 	private waiters: (() => void)[] = [];
 
 	/** Starts a run (or, not `cancellable`, the program's loading): a fresh guard, armed now. */
@@ -111,6 +136,7 @@ export class RunSlot implements WorkMeter {
 		this.waited = false;
 		this.continuations = 0;
 		this.wait = null;
+		this.started.length = 0;
 		this.onBegin();
 		if (cancellable) this.g.checkCancel();
 		return this.g;
@@ -150,7 +176,11 @@ export class RunSlot implements WorkMeter {
 	readonly park = async <T>(p?: Promise<T>): Promise<T | undefined> => {
 		// A run already waiting: `p` is the program's own work around that wait (a late-bound call, an
 		// event being raised), which goes on when the wait inside it ends.
-		if (p !== undefined && !this.computing) return this.g.wait(p);
+		const { g } = this;
+		if (p !== undefined && !this.computing) {
+			const started = this.started.pop();
+			return started ? this.hosted(started, p) : g.wait(p);
+		}
 		const outer = this.wait;
 		const mine: Wait = { open: p !== undefined, work: [] };
 		this.wait = mine;
@@ -158,28 +188,90 @@ export class RunSlot implements WorkMeter {
 		if (mine.open) this.notify();
 		try {
 			if (p === undefined) {
-				await this.breakable(this.g.pause());
+				await this.breakable(g.pause());
 				return undefined;
 			}
 			this.waited = true;
-			return await this.breakable(this.g.wait(p));
+			return await this.breakable(g.wait(p));
 		} finally {
-			while (mine.work.length > 0) await mine.work.shift();
-			this.wait = outer;
-			this.computing = true;
-			// The host may have swallowed what ended a handler: it ends the run all the same.
-			if (mine.failure) throw mine.failure.error;
+			if (mine.work.length > 0) await drained(mine);
+			this.answered(g, mine, outer);
 		}
+	};
+
+	/** What the run waited for in `mine` has come: it computes again, unless it is over. */
+	private answered(g: RunGuard, mine: Wait, outer: Wait | null): void {
+		mine.over = true;
+		if (this.g !== g) return;
+		this.wait = outer;
+		this.computing = this.running;
+		// The host may have swallowed what ended a handler: it ends the run all the same.
+		if (mine.failure) throw mine.failure.error;
+	}
+
+	/** Waits for a host member that started a run (`nest`), which may end before the member does. */
+	private async hosted<T>(started: NestedRun, p: Promise<T>): Promise<T> {
+		const { g } = this;
+		const mine: Wait = { open: true, work: [] };
+		started.host = mine;
+		this.waited = true;
+		try {
+			return await this.breakable(g.wait(p));
+		} finally {
+			if (mine.work.length > 0) await drained(mine);
+			this.answered(g, mine, null);
+		}
+	}
+
+	/** Awaits a run that a host member started inside this one; what is left of the member is a wait. */
+	async nest<T>(p: Promise<T>): Promise<T> {
+		const { g } = this;
+		const run: NestedRun = {};
+		this.started.push(run);
+		try {
+			return await g.wait(p);
+		} finally {
+			const at = this.started.indexOf(run);
+			if (at >= 0) this.started.splice(at, 1);
+			if (this.g === g && this.running && run.host && !run.host.over) {
+				this.wait = run.host;
+				this.computing = false;
+				this.notify();
+			}
+		}
+	}
+
+	/**
+	 * Sees a Promise of a host that the runtime waits on itself (a default member it reads, a value
+	 * it goes on to store). What follows the answer is the run computing again, or nothing when the
+	 * run is over.
+	 */
+	readonly awaits = <T>(p: Promise<T>): Promise<T> => {
+		const { g } = this;
+		// Inside a wait already: what went on after the answer before this one waits again.
+		if (this.wait) this.computing = false;
+		const goOn = async (): Promise<void> => {
+			if (this.g === g && this.wait) await drained(this.wait);
+			g.checkEnded();
+			if (this.g === g) this.resume();
+		};
+		return p.then(
+			(v) => goOn().then(() => v),
+			(e: unknown) =>
+				goOn().then(() => {
+					throw e;
+				}),
+		);
 	};
 
 	/**
 	 * Rejects when a debugger ends a paused run for a reason the guard cannot see (a poll-only
 	 * cancel, dispose), so an evaluation waiting on the host ends with its run.
 	 */
-	breaker: Promise<never> | undefined;
+	breaker: LastingRace | undefined;
 
 	private breakable<T>(wait: Promise<T>): Promise<T> {
-		return this.breaker ? Promise.race([wait, this.breaker]) : wait;
+		return this.breaker ? this.breaker.against(wait) : wait;
 	}
 
 	/**

@@ -2,7 +2,8 @@
 // later, or the member is a class's Property Get.
 import { describe, expect, it } from 'vitest';
 import { hostClass, vLng, type Value } from 'vba-interpreter/runtime';
-import { runVba } from '../test-support/run-vba';
+import type { CompileOptions } from '../index';
+import { DEBUGGED, runVba } from '../test-support/run-vba';
 
 type Kind = 'host' | 'async host' | 'class';
 
@@ -13,7 +14,7 @@ const THREE = {
 		'Public Property Get Value() As Long\nAttribute Value.VB_UserMemId = 0\nValue = 3\nEnd Property',
 };
 
-async function run(body: string, kind: Kind) {
+async function run(body: string, kind: Kind, options: Partial<CompileOptions> = {}) {
 	const cell = hostClass({
 		name: 'Cell',
 		defaultMember: 'Value',
@@ -23,9 +24,15 @@ async function run(body: string, kind: Kind) {
 	})({});
 	const set = kind === 'class' ? 'Dim Cell As New Three\n' : '';
 	const { result, output } = await runVba(
-		[{ name: 'M', kind: 'standard', source: `Sub Main()\n${set}${body}\nEnd Sub\n` }, THREE],
+		[
+			{ name: 'M', kind: 'standard', source: `${PROCEDURES}Sub Main()\n${set}${body}\nEnd Sub\n` },
+			THREE,
+			ADDER,
+		],
 		'Main',
-		kind === 'class' ? {} : { globals: { Cell: { ...cell, async: kind === 'async host' } } },
+		kind === 'class'
+			? options
+			: { ...options, globals: { Cell: { ...cell, async: kind === 'async host' } } },
 	);
 	return { output, error: result.error?.number };
 }
@@ -58,6 +65,25 @@ const STATEMENTS = [
 	'Static s As Date: s = Cell: Debug.Print s: Dim b() As Byte: b = CStr(Cell): Debug.Print UBound(b)',
 ];
 
+// A class variable given to `ByVal n As Long` does not compile.
+const CALLS = [
+	'Dim i: For i = 1 To 3: Set i = Cell: Debug.Print TypeName(i): Next: Debug.Print i',
+	'Debug.Print Twice(Cell); Named(n:=Cell); Twice((Cell))',
+	'Dim v, o As Object: Set o = New Adder: Set v = Cell: o.Bump v: Debug.Print TypeName(v); v',
+	'Twice(Cell) = Cell: Debug.Print stored',
+];
+
+const PROCEDURES = `Dim stored
+Property Get Twice(ByVal n As Long) As String: Twice = n * 2: End Property
+Property Let Twice(ByVal n As Long, ByVal s As String): stored = s & n: End Property
+Function Named(Optional s, Optional n As Integer) As Integer: Named = n: End Function
+`;
+const ADDER = {
+	name: 'Adder',
+	kind: 'class' as const,
+	source: 'Sub Bump(n As Long): n = n + 1: End Sub',
+};
+
 describe('a default member read as a value', () => {
 	it.each([
 		...STATEMENTS,
@@ -75,6 +101,17 @@ C: Debug.Print "C"`;
 		expect(sync.output.length).toBeGreaterThan(0);
 		expect(await run(body, 'async host')).toEqual(sync);
 		expect(await run(body, 'class')).toEqual(sync);
+		expect(await run(body, 'async host', DEBUGGED)).toEqual(sync);
+	});
+});
+
+describe('a default member read by a typed parameter or a loop', () => {
+	it.each(CALLS)('%s', async (statement) => {
+		const sync = await run(statement, 'host');
+		expect(sync.error).toBeUndefined();
+		expect(sync.output.length).toBeGreaterThan(0);
+		expect(await run(statement, 'async host')).toEqual(sync);
+		expect(await run(statement, 'async host', DEBUGGED)).toEqual(sync);
 	});
 });
 

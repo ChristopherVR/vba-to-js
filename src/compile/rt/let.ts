@@ -10,32 +10,63 @@ import {
 	isCountingStore,
 	letDefault,
 	letValue,
+	type Awaits,
 	type LetPort,
 	type MaybePromise,
+	type NamedArgs,
 	type Value,
+	type VbaObject,
 } from 'vba-interpreter/runtime';
 import { isLateTarget } from './adapt';
+import { whileAllHeld } from './holding';
+import { isP } from './promise';
 
-/**
- * Members as a Let reaches them: compiled class instances take the value as it is, host objects
- * what a variable would store; a host that does not count its references keeps what it is given,
- * so it is never terminated behind the host's back.
- */
-export const letPort: LetPort<Value> = {
-	let(o, name, args, value) {
-		if (isLateTarget(o)) return o.let(name, args, value);
-		return hostLet(o, name, args, value, isCountingStore(o) ? undefined : escape);
-	},
-	get: (o, name, args) => o.get(name, args),
-};
+/** `Let` for one program: `awaits` sees each host Promise the runtime waits on itself. */
+export class Lets {
+	/**
+	 * Members as a Let reaches them: compiled class instances take the value as it is, host objects
+	 * what a variable would store; a host that does not count its references keeps what it is given,
+	 * so it is never terminated behind the host's back.
+	 */
+	readonly port: LetPort<Value>;
 
-/** What a Variant place stores (`$.lv`): an object's default member read once. */
-export const lv = (v: Value): MaybePromise<Value> => letValue(v);
+	constructor(readonly awaits: Awaits) {
+		this.port = {
+			let: (o, name, args, value) =>
+				isLateTarget(o) ? o.let(name, args, value) : this.host(o, name, args, value),
+			get: (o, name, args) => o.get(name, args),
+			awaits,
+		};
+	}
 
-/** `x = value` where `x` is declared as an object (`$.ldef`): its object's default member. */
-export const ldef = (target: Value, value: Value): MaybePromise<void> =>
-	letDefault(target, value, letPort);
+	/** `o.name(args) = value` on a host's object. */
+	host(
+		o: VbaObject,
+		name: string,
+		args: readonly Value[],
+		value: Value,
+		named?: NamedArgs,
+	): MaybePromise<void> {
+		const keep = isCountingStore(o) ? undefined : escape;
+		return hostLet(o, name, args, value, keep, named, this.awaits);
+	}
 
-/** `F = value` for a function (`$.ldefR`): its result's default member; a result without one takes nothing. */
-export const ldefR = (result: Value, value: Value): MaybePromise<void> =>
-	result.vt === 9 ? letDefault(result, value, letPort) : undefined;
+	/** What a Variant place stores (`$.lv`): an object's default member read once. */
+	readonly lv = (v: Value): MaybePromise<Value> => {
+		const r = letValue(v);
+		return isP(r) ? this.awaits(r) : r;
+	};
+
+	/** `x = value` where `x` is declared as an object (`$.ldef`): its object's default member. */
+	readonly ldef = (target: Value, value: Value): MaybePromise<void> =>
+		value.vt === 9
+			? whileAllHeld([target], () => letDefault(target, value, this.port))
+			: letDefault(target, value, this.port);
+
+	/**
+	 * `F = value` for a function (`$.ldefR`): its result's default member; a result without one takes
+	 * nothing.
+	 */
+	readonly ldefR = (result: Value, value: Value): MaybePromise<void> =>
+		result.vt === 9 ? this.ldef(result, value) : undefined;
+}

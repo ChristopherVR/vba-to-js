@@ -34,6 +34,7 @@ const read = (file: string): Program[] =>
 export const PROGRAMS = [
 	...read('../__parity__/programs.txt'),
 	...read('../__parity__/lifetimes.txt'),
+	...read('../__parity__/stores.txt'),
 ];
 
 /** Programs about a host that has no files. */
@@ -46,3 +47,6 @@ export const filesFor = (p: Pick<Program, 'name'>) =>
 /** What a program printed, with the error it stopped on as `__parity__` writes it. */
 export const outcome = (printed: readonly string[], error: unknown): string =>
 	[...printed, ...(error ? [`error ${(error as { number?: number }).number}`] : [])].join('\n');
+
+/** Programs that are also translated with `exactNumbers`, and back from that. */
+export const TRANSLATED_PROGRAMS: readonly Program[] = read('../__parity__/translated.txt');

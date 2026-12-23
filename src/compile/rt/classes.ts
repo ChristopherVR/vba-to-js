@@ -6,6 +6,7 @@
 // With lifetimes on, a class instance counts its references and runs Class_Terminate when the
 // last one goes (lifetime.ts); a document module's instance never terminates.
 import { splitInterfaceMember } from '../abi/interface-member';
+import { isTrappable } from 'vba-interpreter/exec';
 import {
 	counted,
 	EMPTY,
@@ -22,7 +23,8 @@ import {
 } from 'vba-interpreter/runtime';
 import { LATE_TARGET, type LateArg, type LateNamed, type LateProc, type LateTarget } from './adapt';
 import { readWithArgs, storeWithArgs } from './held-args';
-import { hostValue, invokeHost } from './objects';
+import { withValues } from './host-arguments';
+import { invokeHost, type HostFacts } from './objects';
 import type { RunEntry } from './entry';
 import type { Handler } from './event-calls';
 import type { FormInstances } from './form-instances';
@@ -37,6 +39,8 @@ interface Accessor {
 	readonly required: number;
 	/** A procedure without parameters. */
 	readonly bare: boolean;
+	/** The class does not compile (`ClassOptions.broken`). */
+	readonly broken?: () => never;
 }
 
 export type ClassMember = Partial<Record<'get' | 'let' | 'set' | 'call', Accessor>>;
@@ -55,6 +59,10 @@ export interface ClassOptions {
 	readonly life?: Lifetimes;
 	/** How a host's call into an instance gets a run (joins the run in progress, or a callback). */
 	readonly entry?: RunEntry;
+	/** Raises the compile error of the class, before a call of a member counts or converts its arguments. */
+	readonly broken?: () => never;
+	/** What calls to a host need to know. */
+	readonly host: HostFacts;
 	/** A form module: its lifecycle events are UserForm_*. */
 	readonly form?: FormInstances;
 }
@@ -83,6 +91,7 @@ export class CompiledClass {
 		isPublic: boolean,
 		required = 0,
 		bare = false,
+		broken?: () => never,
 	): void {
 		const table = isPublic ? this.members : this.interfaceMembers;
 		const key = name.toLowerCase();
@@ -93,6 +102,7 @@ export class CompiledClass {
 			names: setter ? params.slice(0, -1) : params,
 			required: setter ? Math.max(0, required - 1) : required,
 			bare,
+			...(broken ? { broken } : {}),
 		};
 		table.set(key, m);
 	}
@@ -109,6 +119,12 @@ export class CompiledClass {
 			(i) => i.toLowerCase() === iface.toLowerCase(),
 		);
 		return implemented ? this.interfaceMembers.get(`${iface.toLowerCase()}_${key}`) : undefined;
+	}
+
+	/** Whether the accessor `kind` of a public property is declared, but not public. */
+	hides(name: string, kind: keyof ClassMember): boolean {
+		const key = (name === '' ? (this.options.defaultMember ?? '') : name).toLowerCase();
+		return this.interfaceMembers.get(key)?.[kind] !== undefined;
 	}
 
 	/** Empties the variables of a terminated instance. */
@@ -177,18 +193,21 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		const m = this.cls.lookup(name);
 		if (!m)
 			return this.awaiting(
-				invokeHost(this.fallback(), kind, name, args, named, this.cls.options.life?.on ?? false),
+				invokeHost(this.fallback(), kind, name, args, named, this.cls.options.host),
 			);
 		const method = kind === 'get' ? (m.get ?? m.call) : (m.call ?? m.get);
-		if (!method) throw new VbaRuntimeError(kind === 'get' && (m.let || m.set) ? 394 : 438);
+		if (!method) throw new VbaRuntimeError(this.cls.hides(name, 'get') ? 438 : 451);
 		if (method.bare && args.length > 0) {
+			method.broken?.();
 			// `obj.Items(1)` where Items takes no arguments: index what it returns.
+			const facts = this.cls.options.host;
 			const r = method.proc([], this);
-			return isP(r) ? r.then((v) => readWithArgs(v, args)) : readWithArgs(r, args);
+			return isP(r) ? r.then((v) => readWithArgs(v, args, facts)) : readWithArgs(r, args, facts);
 		}
 		const slots = named?.size
 			? placeArguments<LateArg>(args, named, method.names, MISSING, method.required)
 			: args;
+		method.broken?.();
 		return method.proc(slots, this);
 	}
 
@@ -210,29 +229,30 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		const m = this.cls.lookup(name);
 		if (!m) {
 			const host = this.fallback();
-			const given = args.map(hostValue);
-			const names = named && new Map(Array.from(named, ([k, a]) => [k, hostValue(a)]));
-			if (kind === 'let') return this.awaiting(host.let(name, given, value, names));
-			if (value.vt !== 9) throw new VbaRuntimeError(424);
-			return this.awaiting(host.set(name, given, value, names));
+			return withValues(args, named, (given, names) => {
+				if (kind === 'let') return this.awaiting(host.let(name, given, value, names));
+				if (value.vt !== 9) throw new VbaRuntimeError(424);
+				return this.awaiting(host.set(name, given, value, names));
+			});
 		}
 		const setter = m[kind];
 		if (!setter) {
+			if (this.cls.hides(name, kind)) throw new VbaRuntimeError(438);
 			const getter = m.get;
 			// `obj.Items(1) = x` where only a Get without arguments exists.
 			if (getter?.bare && args.length > 0) {
 				const store = (v: Value) => {
 					if (v.vt !== 9) throw new VbaRuntimeError(451);
-					return storeWithArgs(v, kind, args, value);
+					return storeWithArgs(v, kind, args, value, this.cls.options.host);
 				};
 				const r = getter.proc([], this);
 				return isP(r) ? r.then(store) : store(r);
 			}
-			if (kind === 'let') throw new VbaRuntimeError(m.get ? 451 : 438);
-			if (!name && m.get) throw new VbaRuntimeError(451);
-			throw new VbaRuntimeError(m.get || m.let ? 450 : 438);
+			throw new VbaRuntimeError(kind === 'set' && name && (m.get || m.let) ? 450 : 451);
 		}
 		const slots = placeArguments<LateArg>(args, named, setter.names, MISSING, setter.required);
+		// An index too many or of the wrong type is an error of the store, one too few is not.
+		if (slots.length < setter.names.length) setter.broken?.();
 		while (slots.length < setter.names.length) slots.push(MISSING);
 		slots.push(value);
 		return done(setter.proc(slots, this));
@@ -277,7 +297,7 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 	}
 
 	/** Runs Class_Terminate if no counted reference is left, then releases what its fields hold. */
-	terminate(): MaybePromise<void> {
+	terminate(left: () => void): MaybePromise<void> {
 		if (this.terminated || this.escaped || this.refs > 0) return undefined;
 		this.terminated = true;
 		const done = (): undefined => {
@@ -287,8 +307,19 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		};
 		const t = this.cls.terminator;
 		if (!t) return done();
-		const r = t([], this);
-		return isP(r) ? r.then(done) : done();
+		// An error that leaves Class_Terminate ends the object all the same, with what it holds.
+		const failed = (e: unknown): never => {
+			left();
+			if (isTrappable(e)) done();
+			throw e;
+		};
+		let r: MaybePromise<Value>;
+		try {
+			r = t([], this);
+		} catch (e) {
+			return failed(e);
+		}
+		return isP(r) ? r.then(done, failed) : done();
 	}
 
 	/**

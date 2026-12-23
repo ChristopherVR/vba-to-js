@@ -296,15 +296,30 @@ export class HelperCalls {
 	private reading(e: Call, name: string, reads: (i: number) => boolean): Expr {
 		const { natures, plan, unit } = this.pass;
 		// Reading follows a default member to the end, past the first one a Let to a Variant reads.
-		e = { ...e, args: e.args.map((a, i) => (reads(i) ? this.unread(a) : a)) };
-		const args = this.pass.exprs(e.args);
+		// `asVariant` before an argument that runs code is where the default member is read.
+		const early = new Set<number>();
+		const written = e.args;
+		const sources = written.map((a, i) => (reads(i) ? this.unread(a) : a));
+		sources.forEach((a, i) => {
+			if (a !== written[i] && !written.slice(i + 1).every((b) => this.settled(b))) early.add(i);
+		});
+		e = { ...e, args: sources };
+		const args = sources.map((a, i) => {
+			const value = this.pass.expr(a);
+			if (!early.has(i)) return value;
+			plan.reaches(unit, '');
+			const source = value.kind === 'await' ? value.operand : value;
+			return this.pass.wait(call(this.pass.helper(READ_VALUE), [source]));
+		});
 		const [only] = e.args;
 		if (READS_ITEMS.has(name) && only && this.pass.tags.mayHoldObjects(only)) {
 			plan.reaches(unit, '');
 			args[0] = this.pass.wait(call(this.pass.helper(READ_ITEMS), [args[0] as Expr]));
 		}
 		if (e.args.length === 1 && only?.kind === 'spread') return this.spread(e, only, args, reads);
-		const at = e.args.flatMap((a, i) => (reads(i) && !natures.plain(a) ? [i] : []));
+		const at = e.args.flatMap((a, i) =>
+			reads(i) && !early.has(i) && !natures.plain(a) ? [i] : [],
+		);
 		const first = at[0];
 		if (first === undefined) return { ...e, args };
 		plan.reaches(unit, '');

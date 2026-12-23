@@ -140,7 +140,10 @@ export class LibraryCalls {
 			? this.args.forLibrary(site, entry.params, written, form, optional)
 			: this.args.written(written, form, optional);
 		if (name === 'CallByName')
-			for (let i = 3; i < args.length; i++) args[i] = this.args.kept(args[i]!, written[i]?.value);
+			for (let i = 3; i < args.length; i++) {
+				const value = written[i]?.value;
+				args[i] = value ? this.args.kept(args[i]!, value) : this.x.helper('Missing');
+			}
 		if (basic) {
 			const helper =
 				variant && name === 'InStr'

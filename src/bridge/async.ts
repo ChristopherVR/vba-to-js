@@ -83,7 +83,15 @@ export const INSPECTS: ReadonlySet<string> = new Set([
  */
 export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 	...['ArrayOf', 'ArrayOfBaseOne', 'VbaArrayOf', 'Erase', 'LBound', 'UBound', 'ReDim'],
-	...['ReDimPreserve', 'ReDimPreserveVariant', 'asByteArray', 'copy', 'copyArray', 'copyArgument'],
+	...[
+		'ReDimPreserve',
+		'ReDimPreserveVariant',
+		'unlocked',
+		'asByteArray',
+		'copy',
+		'copyArray',
+		'copyArgument',
+	],
 	...[
 		'newArray',
 		'newFixedStringArray',
@@ -163,6 +171,8 @@ export function readsArgument(helper: string, i: number): boolean {
 			return i % 2 === 0;
 		case 'MidSetRef':
 		case 'MidBSetRef':
+		case 'LSetRef':
+		case 'RSetRef':
 			return i > 0;
 		case 'begin':
 			return i > 2;

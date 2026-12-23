@@ -155,7 +155,10 @@ export class ArgumentTranslator {
 				(this.x.ctx.facts.late.argumentPlace(e) ??
 					// An element of the array a Variant holds.
 					(e.kind === 'CallOrIndex' && site.restPassing?.[i] === 'ref' ? e : undefined));
-			return place ? this.lateReference(place) : this.kept(variantExpr(this.x, e), e);
+			if (place) return this.lateReference(place);
+			const value = this.kept(variantExpr(this.x, e), e);
+			// Parentheses keep the variable from what the procedure stores.
+			return linked && e.kind === 'Paren' ? call(this.x.helper('copyArgument'), [value]) : value;
 		});
 		return trim([...out, ...rest]);
 	}
@@ -271,7 +274,7 @@ export class ArgumentTranslator {
 				if (nullText.has(param) && !nullText.reads(e) && !nullText.holds(e))
 					warnPlain(this.x, param, e);
 				const place =
-					param.type.kind === 'variant'
+					param.type.kind === 'variant' || this.refs.isNarrower(e, param.type)
 						? this.refs.typed(e, reference)
 						: this.refs.converted(e, reference, param.type);
 				if (e.kind === 'CallOrIndex') this.arrayRefs.add(place);
@@ -299,7 +302,7 @@ export class ArgumentTranslator {
 		const own = param.passing === 'ByVal' ? this.copyVariantArray(e, param, coerced) : coerced;
 		const value = this.refs.held(
 			waits ? heldOperand(this.x, own) : own,
-			this.makesObject(e) && holdsObject(param.type),
+			holdsObject(param.type) && (this.makesObject(e) || this.isReplaced(param)),
 		);
 		return param.optional && param.type.kind === 'variant'
 			? call(this.x.helper('optionalValue'), [value])
@@ -321,6 +324,11 @@ export class ArgumentTranslator {
 	/** `value`, the translated `e`, for a procedure that `CallByName` calls. */
 	kept(value: Expr, e: Expression | null | undefined): Expr {
 		return this.refs.held(value, !!e && this.makesObject(e));
+	}
+
+	/** A ByVal parameter that is given another object: what it was called with waits for the call. */
+	private isReplaced(param: ParamSymbol): boolean {
+		return param.passing === 'ByVal' && param.usage.setWritten;
 	}
 
 	/** Whether `e` can give an object that nothing else holds. */

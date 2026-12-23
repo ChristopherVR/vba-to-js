@@ -12,7 +12,7 @@ import { FALSE_FOR_NULL, mayBeNull } from './nullable';
 import { implicitConversion, VARIANT_OPERATORS } from '../bridge/names';
 import { binary, call, id, lit, str, type Expr } from '../ts/ast';
 import { ComparisonTranslator } from './comparisons';
-import { concatenation } from './concatenation';
+import { concatenation, readEarly } from './concatenation';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { isNumber } from './types';
 import { ARITHMETIC, involvesWide, subtypeOf, variantExpr } from './numeric-variant';
@@ -112,7 +112,12 @@ export class OperatorTranslator {
 				: value;
 		}
 		const native = FALSE_FOR_NULL.has(e.operator);
-		const l = this.operand(e.left, native);
+		const left = this.operand(e.left, native);
+		// `cell + Total()`: the default member of the left side is read before the right side runs.
+		const l =
+			e.operator === 'Is'
+				? left
+				: { ...left, expr: readEarly(this.x, left.expr, e.left, [e.right]) };
 		const r = this.operand(e.right, native);
 		const folded = this.x.ctx.facts.doubles.fold(e);
 		if (folded !== undefined) return this.constant(e, l.expr, r.expr, folded);

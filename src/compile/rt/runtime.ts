@@ -37,6 +37,7 @@ import { GlobalScope } from './globals';
 import { Lifetimes } from './lifetime';
 import { RunSlot } from './guard';
 import { adoptPlatform } from './platform';
+import { Lets } from './let';
 import { ObjectAccess } from './objects';
 import { Operators } from './ops';
 import { ProgramRegistry } from './registry';
@@ -62,6 +63,7 @@ export class RuntimeServices {
 	readonly conv: Conversions;
 	readonly ops: Operators;
 	readonly objects: ObjectAccess;
+	readonly lets: Lets;
 	readonly storage: Storage;
 	readonly errors: ErrorFlow;
 	readonly debug: DebugOutput;
@@ -106,7 +108,10 @@ export class RuntimeServices {
 		this.ops = new Operators(env);
 		this.life = new Lifetimes(options.lifetimes ?? false, this.guard, this.session.err);
 		this.guard.pins.counting = this.life.on;
-		this.objects = new ObjectAccess(this.life.on);
+		const { awaits } = this.guard;
+		this.lets = new Lets(awaits);
+		const host = { counting: this.life.on, awaits, lets: this.lets };
+		this.objects = new ObjectAccess(host);
 		this.storage = new Storage(this.conv, env, this.life.on);
 		this.errors = new ErrorFlow(this.session.err);
 		this.debug = new DebugOutput(this.session, () => this.debugger?.assertion());
@@ -124,6 +129,8 @@ export class RuntimeServices {
 			env,
 			putObject,
 			options.lifetimes ? this.life.tmpO : undefined,
+			this.guard.pins,
+			awaits,
 		);
 		this.registry = new ProgramRegistry(
 			this.adapter,
@@ -132,6 +139,7 @@ export class RuntimeServices {
 			this.entry,
 			this.storage.assignArr,
 			forms,
+			host,
 		);
 		this.hostEvents = new HostEvents(
 			options.takeHostEvents,
@@ -143,10 +151,11 @@ export class RuntimeServices {
 		this.globals = new GlobalScope(
 			{ UserForms: forms.loaded, ...options.globals },
 			options.globalObject,
+			host,
 		);
 		this.files = new FileStatements(this.session);
 		this.addresses = new Addresses(this.session);
-		this.declares = new Declares(this.session);
+		this.declares = new Declares(this.session, awaits);
 	}
 
 	/**

@@ -4,7 +4,7 @@
 // values of their type.
 import type { ArrayBound } from 'vba-interpreter/lang';
 import type { StaticType, UdtSymbol } from 'vba-interpreter/semantic';
-import { array, arrow, lit, rt, rtCall } from '../ir/build';
+import { array, lit, rt, rtCall } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
 import { holdsObjects } from './analysis';
 import { checkedClass } from './checked-class';
@@ -58,28 +58,28 @@ export class InitialValues {
 	/** `$.arr(elemVt, bounds | null, fixed, element?)`. */
 	array(element: StaticType, bounds: readonly ArrayBound[] | null): JsExpr {
 		const elemVt = storageVtOf(element);
-		const base = this.L.ctx.module.options.base;
-		const flat =
-			bounds && bounds.length > 0
-				? array(
-						bounds.flatMap((b) => [
-							b.lower ? this.L.raw(b.lower, 3) : lit(base),
-							this.L.raw(b.upper, 3),
-						]),
-					)
-				: lit(null);
+		const flat = this.bounds(bounds);
 		const fixed = lit(bounds !== null && bounds.length > 0);
 		return rtCall('arr', lit(elemVt), flat, fixed, ...this.element(element));
 	}
 
+	/** `[lo1, hi1, ...]`, or null for a dynamic array. */
+	bounds(bounds: readonly ArrayBound[] | null): JsExpr {
+		if (!bounds?.length) return lit(null);
+		const base = this.L.ctx.module.options.base;
+		return array(
+			bounds.flatMap((b) => [b.lower ? this.L.raw(b.lower, 3) : lit(base), this.L.raw(b.upper, 3)]),
+		);
+	}
+
 	/**
-	 * What the element VT does not say of an array's elements: how to make a record, the width of a
+	 * What the element VT does not say of an array's elements: the type of a record, the width of a
 	 * string, the class an object has to be of.
 	 */
 	element(t: StaticType): JsExpr[] {
 		const className = checkedClass(t);
 		if (className !== null) return [lit(className)];
-		if (t.kind === 'udt') return [arrow([], rtCall('newUdt', this.udt(t.udt)))];
+		if (t.kind === 'udt') return [this.udt(t.udt)];
 		return t.kind === 'scalar' && t.fixedLength ? [this.L.raw(t.fixedLength, 3)] : [];
 	}
 

@@ -161,7 +161,8 @@ class NativeObject implements VbaObject {
 				keeps === undefined
 					? (a: Value) => outgoing(this.target, a, boundary.exact ? fromStored(a) : fromValue(a))
 					: fromStored;
-			if (name === '' && args.length < value.length) throw new VbaRuntimeError(450);
+			if (name === '' && args.length < value.length)
+				throw new VbaRuntimeError(dispatchName(this.target, DEFAULT_GET) ? 449 : 450);
 			const result = (value as (...a: unknown[]) => unknown).apply(this.target, args.map(given));
 			return toValue(typedResult(this.target, key, result));
 		}

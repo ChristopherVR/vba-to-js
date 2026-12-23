@@ -97,6 +97,8 @@ export class StateMachine {
 		if (this.handlers) this.body.proc.exitPrefix = () => [this.frameStatement('leave')];
 		forEachStatement(statements, (s) => {
 			if (s.kind === 'Label') this.labels.set(s.label.name.toLowerCase(), s.label.name);
+			// Without a GoSub there is nothing to return to: error 3.
+			if (s.kind === 'Return') this.gosubs = true;
 		});
 		if (blocks) return this.blocks(statements, endOffset);
 		const segments: { name: string; from: number; at: Statement | undefined }[] = [];

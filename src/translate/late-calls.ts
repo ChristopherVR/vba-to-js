@@ -78,13 +78,11 @@ export class LateCalls {
 		return this.typed.has(name.toLowerCase());
 	}
 
-	/** Whether a method of this name has a ByVal parameter or ParamArray that can hold an object. */
+	/** Whether a method of this name has a parameter that can hold an object. */
 	keepsObjects(name: string): boolean {
 		return !!this.methods
 			.get(name.toLowerCase())
-			?.some((m) =>
-				m.params.some((p) => p.paramArray || (p.passing === 'ByVal' && holdsObject(p.type))),
-			);
+			?.some((m) => m.params.some((p) => p.paramArray || holdsObject(p.type)));
 	}
 
 	/** Whether a class of the project has a member of this name. */
@@ -135,12 +133,21 @@ export class LateCalls {
 		}
 	}
 
+	/** `CallByName(o, name, ...)`: any method of that name, or any when it is computed. */
+	called(name?: string): void {
+		for (const [key, procs] of this.methods)
+			if (name === undefined || key === name.toLowerCase())
+				for (const proc of procs) this.members.add(proc);
+	}
+
 	/** Empty array subscripts name the variable itself. A property call still returns a value. */
 	argumentPlace(e: Expression): Expression | undefined {
 		if (e.kind === 'CallOrIndex') {
 			if (!e.args.length && this.bound.typeOf(e.target).kind === 'array')
 				return this.argumentPlace(e.target);
-			if (this.bound.invocation(e)?.kind === 'index') return e;
+			const inv = this.bound.invocation(e)?.kind;
+			// An element of the array a Variant holds, too.
+			if (inv === 'index' || (inv === 'dynamic' && this.argumentPlace(e.target))) return e;
 		}
 		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return;
 		const b = this.bound.binding(e);
@@ -148,7 +155,9 @@ export class LateCalls {
 			b?.kind === 'variable' ||
 			b?.kind === 'implicit' ||
 			b?.kind === 'param' ||
-			b?.kind === 'udtField'
+			b?.kind === 'udtField' ||
+			// A name nothing declares is a variable, unless the host object has it.
+			(b?.kind === 'dynamic' && b.fallback)
 		)
 			return e;
 	}

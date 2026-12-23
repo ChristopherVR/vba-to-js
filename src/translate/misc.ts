@@ -10,6 +10,7 @@ import type {
 import { STATIC_PROCEDURE } from '../bridge/names';
 import { call, id, member, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
+import { readEarly } from './concatenation';
 import { at } from './context';
 import { declareVariable } from './locals';
 import { canonicalErr } from './members';
@@ -123,14 +124,22 @@ export class MiscTranslator {
 	debugPrint(s: PrintStatement): Stmt[] {
 		const debug = this.x.helper('Debug');
 		const args: Expr[] = [];
-		for (const item of s.items) {
+		const rest = (i: number) => s.items.slice(i + 1).map((other) => other.value);
+		for (const [i, item] of s.items.entries()) {
 			if (item.form === 'spc')
 				args.push(call(this.x.helper('Spc'), item.value ? [this.x.long(item.value)] : []));
 			else if (item.form === 'tab')
 				args.push(call(this.x.helper('Tab'), item.value ? [this.x.long(item.value)] : []));
 			else if (item.value)
 				args.push(
-					s.channel === 'file' ? variantExpr(this.x, item.value) : textOperand(this.x, item.value),
+					readEarly(
+						this.x,
+						s.channel === 'file'
+							? variantExpr(this.x, item.value)
+							: textOperand(this.x, item.value),
+						item.value,
+						rest(i),
+					),
 				);
 			if (item.separator === ',') args.push(member(debug, 'Zone'));
 		}

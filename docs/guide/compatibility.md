@@ -70,20 +70,27 @@ raises error 429, and a host offers its own objects through `globals` instead.
   object, a dynamic array) raises error 445, as it would copy pointers.
 - `VarPtr`, `StrPtr`, `ObjPtr` and `AddressOf` give numbers that can be compared and tested for
   zero. Nothing can read memory through them.
-- Each argument of a call is converted to its parameter's type as it is evaluated. When that fails, the
-  arguments after it are not evaluated, where vba-interpreter evaluates all of them first. Translated
-  code does the same.
-- A few rare statements do not do what vba-interpreter does; translated code does the same as compiled
-  code here unless noted, and none of them was compared with Office:
-  - a field of a record given to a ByRef parameter by a late-bound call (`x.Load r.Item`, `x` an
-    `Object`) takes what the procedure writes, where the interpreter passes a copy;
-  - `x.Item(F()) = G()` with `x` an `Object` that is Nothing runs `F` and `G` before it raises error 91;
-  - `Erase` of a fixed array of records inside a `With` over one of its elements leaves the block
-    with the old record;
-  - `list = other`, where `list() As Variant` holds an array copied from one of another element
-    type, is accepted, where the interpreter raises error 13;
-  - in `Set x.Item(F()) = held(0)` the object is kept while `F` runs, also when `F` drops its last
-    reference (compiled code only).
+- A few rare statements do not do what vba-interpreter does. None of these differences was compared
+  with Office. Compiled code differs in five:
+  - `Mid(o.Name, 1, 1) = "x"`, `LSet o.Name = x` and `RSet o.Name = x`, `o` an object, store the new
+    string in the member, where the interpreter leaves it as it was. Microsoft's reference speaks
+    of a variable only.
+  - The objects made for a late-bound property store such as `Make(1).Item(Make(2), Make(3)) = Make(4)`
+    terminate in another order when the store fails or takes two of them as arguments.
+  - A call given Nothing for one typed parameter and an object without a default member for a later one
+    raises error 91, where the interpreter raises 438. A late-bound call raises 438 in both.
+  - `list = v`, with `Dim list() As Variant` and an array of Longs in `v`, is accepted by both. A later
+    `list = Array(1, 2)` works in compiled code and raises error 13 in the interpreter.
+  - A member of your object that starts a run of the program and does not wait for it goes on as soon
+    as a procedure of that run can wait. In the interpreter it goes on when the run waits or ends.
+
+  Translated code differs in more places, listed
+  [with their reasons](../translation#what-does-not-translate-and-why).
+
+- Nothing limits how many objects a run makes. A loop that links new objects in a chain fills the
+  memory until `maxMillis` ends the run (roughly 250 MB a second), so give untrusted code a low time
+  limit or a process of its own. Strings, arrays and collections have limits of their own.
+
 - [The debugger](./running#interactive-debugging) works with `compileProgram`; a standalone module
   (`compileToModule`) cannot be paused.
 - The limits of the shared language engine (regional settings that were not compared with Office,

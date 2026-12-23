@@ -8,7 +8,7 @@ import type {
 } from 'vba-interpreter/semantic';
 
 /** The handlers of each event: `<variable>_<Event>` Subs of modules with a WithEvents variable. */
-function handlers(bound: BoundProgram): [EventSymbol, BoundProcedure][] {
+export function handlers(bound: BoundProgram): [EventSymbol, BoundProcedure][] {
 	const out: [EventSymbol, BoundProcedure][] = [];
 	for (const m of bound.modules) {
 		for (const [variable, handlers] of m.eventHandlers) {
@@ -30,11 +30,10 @@ function handlers(bound: BoundProgram): [EventSymbol, BoundProcedure][] {
 
 /** An event parameter one handler writes is a `Ref` in every handler. */
 export function eventRefs(
-	bound: BoundProgram,
+	all: readonly [EventSymbol, BoundProcedure][],
 	refParams: Set<ParamSymbol>,
 ): Map<EventSymbol, Set<number>> {
 	const out = new Map<EventSymbol, Set<number>>();
-	const all = handlers(bound);
 	for (const [event, proc] of all) {
 		proc.params.forEach((p, i) => {
 			if (!refParams.has(p)) return;

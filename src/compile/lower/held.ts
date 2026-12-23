@@ -2,76 +2,24 @@
 // vba-interpreter's `compile/held.ts`). An operand is no variable, so nothing counts it: while a
 // later argument, or the value a store evaluates last, can run code of the program or of a host, the
 // objects, arrays and records before it are held (`rt/pins.ts`). An argument list lets go once it
-// is evaluated, the object of a call at the end of the statement. Nothing is emitted in a procedure
+// is evaluated, the object of a call once it returns or, for a store, at the end of the statement. Nothing is emitted in a procedure
 // that counts no objects, or when nothing later can run code.
-import { forEachChild, type Expression, type Statement } from 'vba-interpreter/lang';
-import type { BoundProgram } from 'vba-interpreter/semantic';
+import type { Expression } from 'vba-interpreter/lang';
 import { lit, rtCall } from '../ir/build';
 import type { JsExpr } from '../ir/nodes';
 import { PIN_MARK } from './internal';
 import type { Lowering } from './lowering';
 import type { Lowered } from './repr';
+import { CODE, DEFAULT, runsMore, runsOf, type Runs } from './runs-code';
 
 type Operand = Expression | null | undefined;
 
-const known = new WeakMap<BoundProgram, WeakMap<Expression, boolean>>();
-
-/** Whether evaluating `e` may run a procedure, a Class_Initialize or a host's code. */
-export function runsCode(bound: BoundProgram, e: Expression): boolean {
-	let answers = known.get(bound);
-	if (!answers) known.set(bound, (answers = new WeakMap()));
-	let answer = answers.get(e);
-	if (answer === undefined) {
-		answer = calls(bound, e);
-		// Depth is bounded by the parser's nesting limit.
-		forEachChild(e, (child) => {
-			answer = runsCode(bound, child as Expression) || answer;
-		});
-		answers.set(e, answer);
-	}
-	return answer;
-}
-
-function calls(bound: BoundProgram, e: Expression): boolean {
-	if (e.kind === 'New') return true;
-	if (e.kind === 'CallOrIndex') {
-		const inv = bound.invocation(e);
-		if (inv?.kind === 'library') return inv.entry.async === true;
-		return inv !== undefined && inv.kind !== 'index';
-	}
-	if (e.kind !== 'Name' && e.kind !== 'MemberAccess' && e.kind !== 'DictionaryAccess') return false;
-	const b = bound.binding(e)?.kind;
-	return b === 'procedure' || b === 'member' || b === 'dynamic';
-}
-
-/** Whether a statement has more than one call in it. */
-function runsMore(bound: BoundProgram, s: Statement): boolean {
-	let answer = severalCalls.get(s);
-	if (answer !== undefined) return answer;
-	let n = 0;
-	const stack: (Expression | Statement)[] = [s];
-	while (stack.length > 0 && n < 2) {
-		const node = stack.pop() as Expression | Statement;
-		const called = calls(bound, node as Expression);
-		if (called) n++;
-		const target = called && node.kind === 'CallOrIndex' ? node.target : null;
-		forEachChild(node, (child) => {
-			if (child !== target) stack.push(child as Expression);
-		});
-		// The name in `F(x)` is not a call of its own; the object in `o.F(x)` may be one.
-		if (target?.kind === 'MemberAccess' && target.object) stack.push(target.object);
-		else if (target?.kind === 'CallOrIndex') stack.push(target);
-	}
-	answer = n > 1;
-	severalCalls.set(s, answer);
-	return answer;
-}
-const severalCalls = new WeakMap<Statement, boolean>();
+const RECEIVER = 'hc';
 
 const ELEMENTS = new Set(['pinE', 'pinN', 'idxRef']);
 
 /** Whether an argument is a reference to an element, as `ArgumentLowerer.reference` makes one. */
-function refersToElement(x: JsExpr): boolean {
+export function refersToElement(x: JsExpr): boolean {
 	if (x.k === 'await') return refersToElement(x.operand);
 	if (x.k === 'assign') return refersToElement(x.value);
 	if (x.k === 'seq') return x.items.some(refersToElement);
@@ -83,12 +31,12 @@ function refersToElement(x: JsExpr): boolean {
 export class HeldLowerer {
 	constructor(private readonly L: Lowering) {}
 
-	private runs(e: Operand): boolean {
-		return e != null && runsCode(this.L.ctx.bound, e);
+	runs(e: Operand, least: Runs = DEFAULT): boolean {
+		return e != null && runsOf(this.L.ctx.bound, e) >= least;
 	}
 
-	/** Whether one of `later` can drop what was evaluated before it. */
-	private mayDrop(later: readonly Operand[]): boolean {
+	/** Whether evaluating one of `later` can drop what was evaluated before it. */
+	mayDrop(later: readonly Operand[]): boolean {
 		return this.L.ctx.lifetime && later.some((e) => this.runs(e));
 	}
 
@@ -96,25 +44,24 @@ export class HeldLowerer {
 	private until(sources: readonly Operand[]): number {
 		let last = sources.length - 1;
 		while (last > 0 && !this.runs(sources[last])) last--;
-		const holds = (e: Operand): boolean => e != null && this.L.typeOf(e).kind !== 'scalar';
-		return last > 0 && sources.slice(0, last).some(holds) ? last : 0;
+		return last > 0 && sources.slice(0, last).some((e) => this.holds(e)) ? last : 0;
 	}
 
 	/**
 	 * The arguments `items`, evaluated from `sources`, those before a call held until the list is
-	 * done. `plain` says which hold nothing whatever their source: a converted scalar, a reference.
+	 * done, or all until the statement ends when the value `stored` with them runs code.
 	 */
-	list(
-		sources: readonly Operand[],
-		items: readonly JsExpr[],
-		plain: (i: number) => boolean = () => false,
-	): JsExpr[] {
+	list(sources: readonly Operand[], items: readonly JsExpr[], stored: Operand = null): JsExpr[] {
 		const out = this.unlocked(sources, items);
+		if (this.mayDrop([stored])) {
+			if (sources.some((e) => this.holds(e))) this.L.ctx.pins++;
+			return out.map((x, i) => (this.holds(sources[i]) ? rtCall('hw', x) : x));
+		}
 		const last = this.L.ctx.lifetime ? this.until(sources) : 0;
 		let n = 0;
 		for (let i = 0; i < last; i++) {
 			const e = sources[i];
-			if (e == null || plain(i) || this.L.typeOf(e).kind === 'scalar') continue;
+			if (e == null || this.L.typeOf(e).kind === 'scalar') continue;
 			out[i] = rtCall('hv', out[i] as JsExpr);
 			n++;
 		}
@@ -124,18 +71,41 @@ export class HeldLowerer {
 		return out;
 	}
 
+	/** The arguments of a call that reads default members itself: held until `taken` ends them. */
+	through(sources: readonly Operand[], items: readonly JsExpr[]): JsExpr[] {
+		return items.map((x, i) => (this.holds(sources[i]) ? rtCall('hv', x) : x));
+	}
+
+	/** `result` of a call given `through(sources)`: its arguments are let go. */
+	after(sources: readonly Operand[], result: JsExpr): JsExpr {
+		const n = sources.filter((e) => this.holds(e)).length;
+		this.L.ctx.pins++;
+		return rtCall('hr', result, lit(n));
+	}
+
+	/** Whether what `e` gives may have to be held. */
+	holds(e: Operand): boolean {
+		return e != null && this.L.typeOf(e).kind !== 'scalar';
+	}
+
 	/**
 	 * An element passed ByRef locks its array while the procedure runs (error 10 for a ReDim), not
 	 * while the arguments after it are evaluated: those that run code do it with the locks off.
 	 */
-	private unlocked(sources: readonly Operand[], items: readonly JsExpr[]): JsExpr[] {
+	unlocked(sources: readonly Operand[], items: readonly JsExpr[]): JsExpr[] {
 		const out = [...items];
 		const first = this.L.ctx.statement ? items.findIndex(refersToElement) : -1;
 		if (first < 0) return out;
 		for (let i = first + 1; i < out.length; i++) {
-			if (this.runs(sources[i])) out[i] = rtCall('lk', rtCall('ul', PIN_MARK), out[i] as JsExpr);
+			if (this.runs(sources[i], this.L.ctx.program.analysis.ownDefaults ? DEFAULT : CODE))
+				out[i] = this.withoutLocks(out[i] as JsExpr);
 		}
 		return out;
+	}
+
+	/** Evaluates `x` with the arrays of the elements passed so far free. */
+	withoutLocks(x: JsExpr): JsExpr {
+		return rtCall('lk', rtCall('ul', PIN_MARK), x);
 	}
 
 	/**
@@ -149,19 +119,31 @@ export class HeldLowerer {
 	}
 
 	/** The object of a call, or a value stored later: held when one of `later` can drop it. */
-	lend(value: JsExpr, later: readonly Operand[]): JsExpr {
-		if (!this.mayDrop(later)) return value;
+	lend(value: JsExpr, later: readonly Operand[], drops = false): JsExpr {
+		if (!(drops && this.L.ctx.lifetime) && !this.mayDrop(later)) return value;
 		this.L.ctx.pins++;
 		return rtCall('hw', value);
 	}
 
 	/**
-	 * What an index is applied to: an array only when an argument has to be held too. In the common
-	 * `v(i) = w(j)` only a default member of an object could run code.
+	 * What a call whose result the statement goes on to use is made on: held until the call returns
+	 * (`returned`) when its arguments can drop it.
 	 */
+	receiver(value: JsExpr, later: readonly Operand[], drops = false): JsExpr {
+		const lent = this.lend(value, later, drops);
+		return lent === value ? value : rtCall(RECEIVER, value);
+	}
+
+	/** `result` of a call made on `on`. */
+	returned(on: JsExpr | null, result: JsExpr): JsExpr {
+		const inner = on?.k === 'call' && on.callee.k === 'rt' ? on : null;
+		if (!inner || inner.callee.k !== 'rt') return result;
+		if (inner.callee.member === 'self') return this.returned(inner.args[0] ?? null, result);
+		return inner.callee.member === RECEIVER ? rtCall('hx', result) : result;
+	}
+
+	/** What an index is applied to, held while its arguments and a value to store are evaluated. */
 	base(value: JsExpr, args: readonly Operand[], stored: Operand = null): JsExpr {
-		if (!this.mayDrop([...args, stored])) return value;
-		this.L.ctx.pins++;
-		return rtCall(this.until(args) === 0 ? 'hb' : 'hw', value);
+		return this.lend(value, [...args, stored]);
 	}
 }

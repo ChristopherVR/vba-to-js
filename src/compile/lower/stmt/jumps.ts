@@ -8,8 +8,8 @@ import type {
 	OnErrorStatement,
 	OnGoToStatement,
 	ResumeStatement,
-	SimpleStatement,
 } from 'vba-interpreter/lang';
+import { exprStmt, lit, rtCall } from '../../ir/build';
 import { LowerError } from '../errors';
 import type { InstrBuilder } from '../flow/instructions';
 import { endHeader, type StatementScope } from './context';
@@ -43,8 +43,11 @@ export class JumpLowerer {
 		} else f.push({ k: 'gosub', target: labelName(s.label), line: -1 });
 	}
 
-	ret(s: SimpleStatement): void {
-		this.flat(s).push({ k: 'return', line: -1 });
+	ret(): void {
+		const f = this.scope.sink.flat;
+		// A procedure without a GoSub has nothing to return to: Return without GoSub.
+		if (f) f.push({ k: 'return', line: -1 });
+		else this.scope.sink.code([exprStmt(rtCall('raise', lit(3)))]);
 	}
 
 	onGoTo(s: OnGoToStatement): void {

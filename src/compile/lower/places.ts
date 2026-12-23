@@ -21,8 +21,11 @@ export interface Place {
 	write(value: JsExpr): JsStmt;
 	/** `write` as an expression whose value is the stored value. */
 	assign(value: JsExpr): JsExpr;
-	/** A runtime `Ref` to the place, for a ByRef argument; `read` replaces how it is read. */
-	ref(read?: JsExpr): JsExpr;
+	/**
+	 * A runtime `Ref` to the place, for a ByRef argument. `create` makes the object of a variable
+	 * declared As New when it is read without one.
+	 */
+	ref(create?: JsExpr): JsExpr;
 }
 
 const coercer = new Coercer();
@@ -60,8 +63,8 @@ class SlotPlace implements Place {
 		return assign(this.target, this.counted(value));
 	}
 
-	ref(read: JsExpr = this.target): JsExpr {
-		const ref = this.reference(read);
+	ref(create?: JsExpr): JsExpr {
+		const ref = this.reference(create);
 		const key = this.ctx.program.analysis.usesAddresses ? this.key() : null;
 		return key ? rtCall('kr', ref, key) : ref;
 	}
@@ -74,13 +77,14 @@ class SlotPlace implements Place {
 		return rtCall('vk', FRAME, lit(this.target.name));
 	}
 
-	private reference(read: JsExpr): JsExpr {
+	private reference(create: JsExpr | undefined): JsExpr {
 		const v = this.ctx.temp('v');
-		const asValue = coercer.toValue({ expr: read, repr: this.repr, type: this.type });
+		const asValue = coercer.toValue({ expr: this.target, repr: this.repr, type: this.type });
 		return rtCall(
-			'ref',
+			create ? 'refN' : 'ref',
 			arrow([], asValue),
 			arrow([v], [exprStmt(assign(this.target, this.counted(this.incoming(v), true)))]),
+			...(create ? [create] : []),
 			...(this.type.kind === 'variant' && this.ctx.program.analysis.marksVariants
 				? [lit(true)]
 				: []),
@@ -153,8 +157,8 @@ class FormPlace implements Place {
 		return seq(this.load, this.place.assign(value));
 	}
 
-	ref(read?: JsExpr): JsExpr {
-		return seq(this.load, this.place.ref(read));
+	ref(create?: JsExpr): JsExpr {
+		return seq(this.load, this.place.ref(create));
 	}
 }
 
@@ -164,10 +168,12 @@ export class RefPlace implements Place {
 		private readonly id: JsId,
 		readonly repr: Repr,
 		readonly type: StaticType,
+		/** The procedure, when the variable may be one declared As New whose object has to wait. */
+		private readonly waits: ProcContext | null = null,
 	) {}
 
 	read(): JsExpr {
-		const v = method(this.id, 'get');
+		const v = this.waits ? settle(this.waits, rtCall('rd', this.id)) : method(this.id, 'get');
 		return this.repr.kind === 'raw'
 			? coercer.toRaw({ expr: v, repr: { kind: 'value', vt: 12 }, type: this.type }, this.repr.vt)
 			: v;
@@ -205,6 +211,9 @@ class WatchPlace extends RefPlace {
 	}
 }
 
+/** A parameter that can be given a variable declared As New. */
+const holdsLazy = (t: StaticType): boolean => t.kind === 'object' || t.kind === 'variant';
+
 export class PlaceResolver {
 	constructor(private readonly ctx: ProcContext) {}
 
@@ -214,7 +223,10 @@ export class PlaceResolver {
 		const sigs = this.ctx.program.sigs;
 		if (p.paramArray) return new ParamArrayPlace(id, sigs.repr(p), p.type, this.ctx, p, true);
 		if (this.ctx.watched) return new WatchPlace(id, boundaryReprOf(p.type), p.type);
-		if (sigs.byRef(p)) return new RefPlace(id, boundaryReprOf(p.type), p.type);
+		if (sigs.byRef(p)) {
+			const waits = this.ctx.program.analysis.lazyWaits && this.ctx.isAsync && holdsLazy(p.type);
+			return new RefPlace(id, boundaryReprOf(p.type), p.type, waits ? this.ctx : null);
+		}
 		return new SlotPlace(id, sigs.repr(p), p.type, this.ctx, p, true);
 	}
 

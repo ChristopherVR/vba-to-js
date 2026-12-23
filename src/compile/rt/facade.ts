@@ -47,15 +47,17 @@ import type { ClassInstance } from './classes';
 import { errHostObject } from './errors';
 import type { Handler } from './event-calls';
 import { EventSlot, raiseEvent } from './events';
-import { ldef, ldefR, lv } from './let';
 import { each, forContinues } from './loops';
 import { ConvertedRef, writeBack } from './held-cell';
 import { hs } from './lifetime';
-import { indexed, named, namedRef, ObjectAccess, isP, objectOf, sy } from './objects';
+import { whileAllHeld } from './holding';
+import { heldBy } from './pins';
+import { named, namedRef } from './host-arguments';
+import { indexed, ObjectAccess, isP, objectOf, sy } from './objects';
+import { readRef } from './lazy';
 import { createLibrary } from './library';
 import { newLibraryObject } from './library-objects';
-import { ownObject } from './library-arguments';
-import { andThen } from './settle';
+import { arrayArgument, ownObject } from './library-arguments';
 import { refArgument } from './ref-arg';
 import { StringStatements } from './strings';
 import type { RuntimeServices } from './runtime';
@@ -181,17 +183,18 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		// Reading a value reaches the host only for an object: these two are on the hot path.
 		lv: (v: Value) => {
 			if (v.vt === 9) s.guard.resume();
-			return lv(v);
+			return s.lets.lv(v);
 		},
-		ldef: reach(ldef),
-		ldefR: reach(ldefR),
+		ldef: reach(s.lets.ldef),
+		ldefR: reach(s.lets.ldefR),
 		mset: reach(o.mset),
 		idx: reach((v: Value, args: readonly Value[], names?: LateNamed) =>
 			o.idx(v, args, st.ix, names),
 		),
 		/** `v(args)` passed ByRef: the element itself when `v` holds an array, else a copy. */
 		idxRef: reach((v: Value, args: readonly Value[], names?: LateNamed) => {
-			if (v.vt === 8192) return indexed(args, st.ix, (at) => s.guard.pins.elem(v.v, at));
+			if (v.vt === 8192)
+				return indexed(args, st.ix, (at) => s.guard.pins.elem(v.v, at), s.guard.awaits, v);
 			const r = o.idx(v, args, st.ix, names);
 			return isP(r) ? r.then(st.tmp) : st.tmp(r);
 		}),
@@ -206,11 +209,17 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 				const x = v.v.get([only.v]);
 				if (x.vt === vt) return x;
 			}
-			return indexed<Value | Ref>(args, st.ix, (at) => {
-				const x = v.v.get(at);
-				if (x.vt === vt) return x;
-				return refArgument(s.adapter, st.elemRef(v.v, at), vt, undefined, true);
-			});
+			return indexed<Value | Ref>(
+				args,
+				st.ix,
+				(at) => {
+					const x = v.v.get(at);
+					if (x.vt === vt) return x;
+					return refArgument(s.adapter, st.elemRef(v.v, at), vt, undefined, true);
+				},
+				s.guard.awaits,
+				v,
+			);
 		}),
 		/** The value of what `$.idxTo` gave. */
 		valOf: (x: LateArg): Value => (isRef(x) ? x.get() : x),
@@ -242,6 +251,9 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		objectOf,
 		// A debugger may read what generated code points at, never what a host passes.
 		ref: debug ? (...args: Parameters<typeof st.ref>) => debug.own(st.ref(...args)) : st.ref,
+		refN: debug ? (...args: Parameters<typeof st.refN>) => debug.own(st.refN(...args)) : st.refN,
+		rd: readRef,
+		elN: st.elN,
 		tmp: st.tmp,
 		refArg: (ref: Ref, vt: number, name: string | undefined, checked: boolean) =>
 			refArgument(s.adapter, ref, vt, name, checked),
@@ -250,6 +262,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		fieldN: st.fieldN,
 		ix: st.ix,
 		ixD: st.ixD,
+		/** Several indexes of an array, evaluated before any of them is converted. */
+		ixs: reach((args: readonly Value[]) => indexed(args, st.ix, (at) => at, s.guard.awaits)),
 		arr: st.arr,
 		arrOf: st.arrOf,
 		pArr: st.pArr,
@@ -295,7 +309,9 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		defInit: reg.defInit,
 		newObj: reg.newObj,
 		raiseEvent: (self: ClassInstance, name: string, args: readonly Ref[]) =>
-			raiseEvent(self, name, args),
+			s.life.on
+				? whileAllHeld(args.map(heldBy), () => raiseEvent(self, name, args))
+				: raiseEvent(self, name, args),
 		eventSlot: () => new EventSlot(s.entry, s.events, s.connections),
 		handlers: (entries: readonly unknown[]) => handlerMap(s.adapter, entries),
 		each,
@@ -333,8 +349,9 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		glet: reach(g.glet),
 		dyn: reach(g.dyn),
 		dynLet: reach(g.dynLet),
+		dynRef: reach(g.dynRef),
 		typeIs: (v: Value, name: string) => typeIs(v, name, classFacts),
-		B: createLibrary(s.session),
+		B: createLibrary(s.session, s.guard.awaits),
 		fk: s.addresses.fk,
 		vk: s.addresses.vk,
 		kr: s.addresses.kr,
@@ -356,6 +373,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		unload: s.forms.unload,
 		hostEvents: s.hostEvents.deliver,
 		lb: st.lb,
+		bnd: reach((v: Value) => arrayArgument(v, s.guard.awaits)),
 		ub: st.ub,
 		self: instanceOf,
 		newColl: () => vObj(ownObject(collectionObject(s.session), 'collection')),
@@ -386,17 +404,19 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		pinE: s.guard.pins.elem,
 		pinF: s.guard.pins.field,
 		hw: s.guard.pins.lend,
-		hb: s.guard.pins.base,
+		hc: s.guard.pins.receiver,
+		hx: s.guard.pins.returned,
 		hv: s.guard.pins.argument,
 		hr: s.guard.pins.taken,
+		ho: s.guard.pins.handed,
+		bd: s.guard.pins.bound,
 		ul: s.guard.pins.loosen,
 		lk: s.guard.pins.relock,
 		fr: s.guard.pins.called,
 		back: <T>(result: T, ref: unknown, ...more: readonly unknown[]): T =>
 			more.length > 0 || ref instanceof ConvertedRef ? writeBack(result, [ref, ...more]) : result,
 		autoEl: st.autoEl,
-		pinN: (...[a, indices, create]: Parameters<typeof st.autoEl>) =>
-			andThen(st.autoEl(a, indices, create), () => s.guard.pins.elem(a, indices)),
+		pinN: s.guard.pins.elem,
 		// Only debug builds use these.
 		dbg: debug?.enter.bind(debug),
 		dbgDef: debug?.define.bind(debug),

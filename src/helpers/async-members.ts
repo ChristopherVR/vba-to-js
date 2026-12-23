@@ -116,7 +116,10 @@ export const vbMemberAsync = (target: Variant, name: string): Promise<Variant> =
 /** Whether a Property Get, which an asynchronous class has as a method, has no parameters. */
 export function takesNothing(target: object, getter: string): boolean {
 	const method: unknown = Reflect.get(target, getter);
-	return typeof method === 'function' && method.length === 0;
+	// JavaScript counts no optional parameters.
+	return (
+		typeof method === 'function' && method.length === 0 && !dispatched(target, 'params', getter)
+	);
 }
 
 /** Calls a member, each object that a typed parameter takes the value of read in order. */

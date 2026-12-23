@@ -263,6 +263,8 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   Where a later part of a statement runs code that could drop what an earlier part gave, as in
   `Take list(0), Clear()`, the earlier one is written `heldOperand(list[0])` and lives until the
   statement ends. A variable that only the procedure itself can change needs none.
+  Reading the default member of an object runs code too, so the same holds before one. An error that
+  leaves `Class_Terminate` still releases the fields of the object.
   A class with `VB_PredeclaredId` has a lazy default instance per session.
   `Implements IShape` becomes `implements IShape`. A receiver typed as `IShape`
   can use `Area` without exposing that member to late-bound callers on the class.
@@ -270,6 +272,11 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   the translator qualifies the conflicting names, for example `ILeft$Label`
   and `IRight$Label`. Both references still point to the same object. Reverse
   translation restores the original interface declarations and private implementations.
+  A class names the classes that late-bound code may give its members and parameters
+  (`static readonly '@vba:classes' = () => ({ owner: [Person] })`), so `Set x.Owner = New Dog`, `x` an
+  `Object`, raises error 13. A variable of a class given to a ByRef `As Object` parameter is passed as
+  `typedRef(cell, 'Object', Person)`, and an array of a class that goes into a Variant as
+  `copyArray(list, Person)`, for the same check.
   If one implementation writes a ByRef parameter, the interface and all its
   implementations use a `Ref` at that position. Both positional and named arguments
   can share the caller's cell. A typed interface evaluates arguments in declaration
@@ -350,6 +357,8 @@ The numeric Variant limitations below also apply to dictionary entries.
 - A conventional `On Error GoTo Handler` block becomes a `try`/`catch`. If the handler always
   finishes with `Resume Next`, a local callback handles each fault and lets a loop continue
   with the next statement of the same iteration.
+  `On Error GoTo` clears `Err`. That is written (`Err.Clear(); // @vba On Error GoTo Failed`) where
+  a caller or an earlier statement can have left an error in it.
 - Inline `On Error Resume Next` wraps individual statements, including file operations.
   A `For Each` whose collection cannot be evaluated is skipped (`Err.resumeItems`).
   A failed `If`, Case test or pre-test loop condition enters its body (`Err.resumeTest`), and a
@@ -465,6 +474,9 @@ ordinary function. Each `await` stands where VBA evaluates the value, so the ord
 - `XAsync` is the awaited form of the helper `X` (`MsgBoxAsync`, `VbaFilesAsync`, `vbCallAsync`).
   `readValue(x)` reads the default member of an object, `readValues(a, b)` those of several, and
   `readItems(list)` those of the objects in an array (for `Join` and `Filter`).
+- A variable, an element or a field declared `As New` whose `Class_Initialize` waits is initialized
+  where it is first read (`await ready(row.Owner)`), and before the call when it is given to a ByRef
+  parameter.
 - A property whose procedure waits is written as methods (`get_Text()`, `let_Text(value)`), as an
   accessor cannot be `async`. A class whose `Class_Initialize` waits has it as a method, and
   `vbNew(Score)` creates the object and awaits it.
@@ -502,6 +514,8 @@ All of this translates back to VBA that does the same.
 - Whether a Variant can hold an object is worked out from the project's own code. A synchronous
   procedure that JavaScript calls directly with an object whose default member returns a Promise
   cannot read it.
+- An object used as the index or key of a Collection (`items.Remove cell`) has its default member read
+  without waiting: error 438 when that member waits. Read it into a variable first.
 - JavaScript that writes `new Dialog()` itself gets a form that is not loaded: use
   `vbNew(Dialog, LoadAsync)`.
 
@@ -532,8 +546,11 @@ a property `exact`, with the public members that take or give such a number or a
 - With `async: true`, a member of `exact` whose procedure waits returns a Promise, and a property
   whose procedure waits is `exact.get_Total()` and `exact.let_Total(value)`, as on the class.
 
+The members of `exact` raise VBA's errors only: a use of Nothing is error 91, never a `TypeError`.
+
 The form belongs to the helpers module: projects that share one `vba-to-js/helpers` must use the
-same setting, while the standalone layout gives each its own. The ordinary exports are unchanged,
+same setting, while the standalone layout gives each its own. A late-bound call would otherwise have
+to say which form its project uses. The ordinary exports are unchanged,
 since translated modules use them. A class that others
 implement as an interface has no `exact`. The reverse translator leaves these members out.
 
@@ -569,37 +586,63 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
     given goes in the order it was evaluated, not innermost call first;
   - when a call fails that was given an array for a ByVal parameter and a temporary for a ByRef
     one, the array's objects go first.
-- **A ByRef parameter that its procedure never writes** is an ordinary JavaScript parameter. An
-  element given to it is read where it is written and does not lock its array: in
-  `Show list(1), Clear()`, where `Clear` erases `list`, `Show` still gets the object, and the
-  interpreter raises error 9. Nor does it see the caller's variable set through another name while
-  the procedure runs.
-- **A field of a record given to a late-bound ByRef parameter** (`x.Load r.Item`, `x` an `Object`)
-  is written back to the record. The interpreter passes the field's value.
-- **`On Error GoTo` in a structured procedure** does not clear an `Err` that a caller's
-  `On Error Resume Next` left set, as the interpreter does.
-- **An error that no procedure handles** still terminates every object the procedures held, and what
-  those held in turn. The interpreter leaves the latter.
-- **Arrays in use.** A `For Each` over an array in a Variant locks the array against `ReDim` and
-  `Erase` (error 10), but the Variant itself can be assigned meanwhile, which the interpreter refuses with
-  the same error: a translated Variant is a plain variable. The loop then goes on over the old array.
-  An element given to a ByRef ParamArray locks its array from the moment it is evaluated, not from
-  the call, so a later argument of the same call cannot erase or resize that array.
-- **`Obj.Prop = value` and `Obj.Prop(i) = value` when `Obj` is Nothing** evaluate `value` first, so
-  an error in `value` hides error 91. The form with an index checks the object first when
-  evaluating `value` can drop it.
-- **Classes are not checked in late-bound code.** `Set x.Item = New Dog`, or `x.Load New Dog`, with
-  `x` an `Object` and a field, property or parameter of the class `Cat`, stores or passes the
-  `Dog`; so does a `Set` through a ByRef `As Object` parameter or into an array that a Variant holds.
-  Compiled code raises error 13, as the interpreter does.
-- **Order of evaluation.** `list(Next()) = item`, where `list` holds Variants and `item` is an object
-  with a default member, reads that member before it runs `Next`. A constant index that is out of
-  range in `rows(9).Total = Sum()` raises error 9 before `Sum` runs.
-- **`x.List(1) = 30` where `List` is a `Public` Variant field that holds an array** stores the element.
-  The interpreter raises error 450.
-- **`Set v = 5` and `ReDim Preserve v(2)`, `v` a Variant that holds no array.** The first raises error 424
-  only in projects with a `Class_Terminate`; the second raises error 13, where the interpreter
-  makes a new array.
+- **A ByRef parameter that its procedure never writes** is an ordinary JavaScript parameter, unless
+  the procedure reads it after something it runs has set the caller's variable by name. An element
+  given to it is read where it is written and does not lock its array: in `Show list(1), Clear()`,
+  where `Clear` erases `list`, `Show` still gets the object, and the interpreter raises error 9. A
+  reference would be needed for every element that a call passes.
+- **When arguments are read and converted.** Each argument is converted to the type of its parameter
+  where it is written, so an argument that does not convert stops the call before the ones after it
+  run; the interpreter runs them all first, then converts from left to right. A variable given to a
+  late-bound ByVal parameter has its value taken there too, also when a later argument changes it, and
+  an `As New` field or element given to a ParamArray gets its object then. An `As New` variable, field
+  or element given to a parameter that nothing reads gets its object as well; in the interpreter only
+  reading it makes one. The alternative is a function around each argument.
+- **A Variant given late to a typed ByRef parameter** keeps its own type when the procedure only reads
+  it: `o.Show v` leaves the text `"3"` a String, where the interpreter makes it the Long of the
+  parameter. So does an element of an array in a Variant. An object with a default
+  member keeps its place too; in the interpreter the number replaces it in a Variant, and a variable of
+  an object type raises error 13 once the procedure has ended.
+- **An array given to a ByRef Variant parameter** that is assigned as a whole (`x = 1` in
+  `Sub Clear(x)`, called with `Dim list() As Long`) is replaced; the interpreter raises error 13. An
+  event argument is no different. A check would be needed for every array passed.
+- **Arrays in use.** An element given to a ByRef ParamArray locks its array from the moment it is
+  evaluated, not from the call, so a later argument of the same call cannot erase or resize that array.
+  A `For Each` over an array in a Variant refuses a new value for the Variant (error 10,
+  `v = unlocked(v, value)`) where the loop or a procedure it calls assigns it by name. A
+  `For Each v In v`, with one variable for both, walks the array, where the interpreter raises error 10
+  because the element would replace it. After an error handler resumes in such a loop the array is
+  still locked, while the interpreter then allows a new value.
+  `Erase` of a fixed array of records inside a `With` over one of its elements leaves the block with the
+  old record.
+- **Which error comes first.** `obj.Prop = value`, `Prop` a Property Let of a class and `obj` Nothing,
+  runs the right side before it raises error 91 in a procedure that handles no errors; one that does
+  checks the object first (`vbRequireObject(obj).Prop = value`). `rows(9).Total = Sum()` with no row 9
+  raises error 9 before `Sum` runs, unless the index and the bounds are constants. For an index that
+  only the run can tell, set `overflowChecks`: it writes
+  `vbStoreProperty(Sum(), (nextValue) => ((rows[i]!).Total = nextValue))`, too much for every such
+  store. When a statement has two mistakes, the other one can be reported:
+  - `obj.Count = "x"` with `obj` Nothing raises error 13, not 91, and `Set obj.Owner(1) = 5`
+    error 424;
+  - in a `With` block whose object failed, `.Total = Sum()` does not run `Sum` before error 91;
+  - the bounds of a `For` are all evaluated before the first is read, so `Last()` runs in
+    `For i = obj To Last()` when `obj` has no value to give;
+  - the right operand runs before error 91 or 438 for a Variant or an unknown member on the left that
+    holds an object, in a project whose classes have no default member;
+  - `UBound(obj)` raises error 13 without reading the default member;
+  - a call given Nothing for one typed parameter and an object without a default member for a later
+    one raises error 91 where the interpreter raises 438;
+  - `x = obj.Clear(1)`, `Clear` a Sub without parameters and `obj` an `Object`, raises error 450 before
+    `Clear` runs, not after, and `obj.Clear = 1` with a Sub that needs an argument raises 451, not 449.
+- **The order of a place and its operands.** `ReDim rows(F()).Items(G())` runs `F` before `G`, the
+  interpreter `G` first. `Mid(list(F()), G()) = H()` runs `F`, `G` and `H`, the order seen in Excel; the
+  interpreter and compiled code run `F` last.
+- **A member named `Value`, `Item` or `_Default`** of a class that marks no default member is taken for
+  one where a number or a text is needed (`n = obj`). The interpreter raises error 438.
+- **`Mid`, `LSet`, `RSet`, `ReDim` and loop counters** need a variable, an array element or a field. A
+  property with arguments or a member known only at run time (`Mid(o.Name, 1, 1) = "x"`, `o` an
+  `Object`) is reported.
+- **`Stop`** does nothing: there is no debugger to stop in.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
@@ -618,9 +661,10 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   `createUserForm` gives as a Promise: translate with `async: true`.
 - **Errors that reach JavaScript.** Fields are read without a check, so an untrapped use of a member
   of Nothing can leave a translated procedure as JavaScript's `TypeError`. Error handlers in VBA see
-  error 91, and so does JavaScript when the procedure counts references. In any other case a check
-  would be needed around every procedure or member; JavaScript can ask `trappedError(e)` for the VBA error. An `End` statement leaves as a
-  `VbaAbort` whose reason is `'end'`.
+  error 91, and so does JavaScript when the procedure counts references or is called through `exact`
+  (see [Exact numbers](#exact-numbers-for-javascript)). In any other case a check would be needed
+  around every procedure or member; JavaScript can ask `trappedError(e)` for the VBA error. An `End`
+  statement leaves as a `VbaAbort` whose reason is `'end'`.
 - **A negative zero** (`-d` when `d` is 0) prints as `0` where VBA prints `-0`: JavaScript's whole
   numbers have one too, which must not show.
 - **Integer overflow** in native arithmetic without `overflowChecks`. A whole number beside an

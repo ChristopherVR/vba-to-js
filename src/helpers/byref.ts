@@ -31,6 +31,7 @@ export const sameType = (place: Ref<Variant>, vt: number): boolean => declaredTy
  */
 export class Converted {
 	private copies: { readonly to: Ref<Variant>; readonly from: Ref<Variant> }[] = [];
+	private values: Ref<Variant>[] = [];
 	private cells: Ref<Variant>[] = [];
 
 	/** The parameter, which starts with `value`. */
@@ -43,7 +44,8 @@ export class Converted {
 	/** The parameter for an expression that is no variable: it lives, as `value` does, for the call. */
 	temporary(value: Variant): Ref<Variant> {
 		const cell = objectRef(value);
-		this.cells.push(objectRef(value), cell);
+		this.values.push(objectRef(value));
+		this.cells.push(cell);
 		return cell;
 	}
 
@@ -61,11 +63,13 @@ export class Converted {
 	}
 
 	release(): void {
-		const { copies, cells } = this;
+		const { copies, values, cells } = this;
 		this.copies = [];
+		this.values = [];
 		this.cells = [];
 		for (const { from } of copies) drop(peek(from));
-		for (const cell of cells) drop(peek(cell));
+		// What the call left in its parameters goes in the reverse order, as `giveBack` does.
+		for (const cell of [...cells.reverse(), ...values]) drop(peek(cell));
 	}
 
 	/** Runs the call, which has returned once a Promise it gives has an answer. */

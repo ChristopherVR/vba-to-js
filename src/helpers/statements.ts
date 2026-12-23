@@ -70,6 +70,14 @@ export function RSet(target: string, value: Variant): string {
 	return fromValue(alignString(toValue(target), toValue(value), 'right', session())) as string;
 }
 
+/** `LSet a(i) = value` and `RSet a(i) = value` for an element found once. */
+export const LSetRef = (target: Ref<Variant>, value: Variant): void => {
+	target.value = LSet(target.value as string, value);
+};
+export const RSetRef = (target: Ref<Variant>, value: Variant): void => {
+	target.value = RSet(target.value as string, value);
+};
+
 /**
  * `v(i, j)` decided at run time: an element of an array, else the default member (`Item`,
  * `Value`) of an object called with the arguments. Error 438 when the object has neither.

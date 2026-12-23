@@ -77,6 +77,7 @@ export class Natures {
 		const helper = helperCallee(e.callee, this.imports);
 		if (!helper) return false;
 		if (PASSES_ON.has(helper.name)) return e.args[0] === undefined || this.plain(e.args[0]);
+		if (helper.name === 'unlocked') return e.args[1] === undefined || this.plain(e.args[1]);
 		if (helper.name === 'variantCall') {
 			const arrow = e.args[0];
 			return (

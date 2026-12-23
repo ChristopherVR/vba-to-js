@@ -21,13 +21,14 @@ export interface StatementScope {
  */
 export function endTest(
 	scope: StatementScope,
-	e: Expression | CaseTest,
+	tested: readonly (Expression | CaseTest)[],
 	test: () => JsExpr,
 ): JsExpr {
 	const { ctx } = scope.L;
 	const before = ctx.pins;
 	const value = test();
-	if (ctx.pins === before && !(ctx.lifetime && callsOut(scope, e))) return value;
+	if (ctx.pins === before && !(ctx.lifetime && tested.some((e) => callsOut(scope, e))))
+		return value;
 	ctx.pins++;
 	return ctx.lifetime
 		? scope.L.settle(rtCall('hdr', value, PIN_MARK, DEPTH, QUEUE_MARK))

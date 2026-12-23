@@ -37,3 +37,29 @@ End Sub`);
 	expect(error).toBeUndefined();
 	expect(out).toEqual(['Integer()', 'Integer() 4 ', 'Variant()']);
 });
+
+// [MS-VBAL] 5.4.3.3: a ReDim takes a member access expression, whose object may be an element.
+it('resizes an array field of an array element', async () => {
+	const { out, error } = await run(`Private Type In1
+L() As Long
+End Type
+Private Type P
+L() As Long
+B(2) As In1
+V As Variant
+End Type
+Sub Main()
+Dim a(3) As P, i: i = 1
+ReDim a(0).L(2): a(0).L(2) = 7
+ReDim Preserve a(0).L(4), a(i).B(i + 1).L(1 To 3): a(1).B(2).L(3) = 8
+Debug.Print a(0).L(2); UBound(a(0).L); a(1).B(2).L(3); LBound(a(1).B(2).L)
+With a(2)
+ReDim .B(0).L(5), .V(6) As Integer
+End With
+Debug.Print UBound(a(2).B(0).L); TypeName(a(2).V)
+On Error Resume Next
+ReDim a(9).L(1): Debug.Print Err.Number
+End Sub`);
+	expect(error).toBeUndefined();
+	expect(out).toEqual([' 7  4  8  1 ', ' 5 Integer()', ' 9 ']);
+});

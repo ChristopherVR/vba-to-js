@@ -160,7 +160,7 @@ function printBare(e: Expr): string {
 			const params = `${e.async ? 'async ' : ''}(${printParams(e.params)})`;
 			if (Array.isArray(e.body)) throw new Error('block arrow bodies are not printed inline');
 			const body = e.body as Expr;
-			return `${params} => ${body.kind === 'assign' ? `(${printBare(body)})` : printExpr(body, ASSIGN)}`;
+			return `${params} => ${body.kind === 'assign' || body.kind === 'object' ? `(${printBare(body)})` : printExpr(body, ASSIGN)}`;
 		}
 	}
 }

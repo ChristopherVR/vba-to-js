@@ -91,6 +91,8 @@ export class ProcContext {
 	readonly frame = new Map<VariableSymbol | ParamSymbol | ConstSymbol, JsId>();
 	/** With block id -> the temporary holding its subject. */
 	readonly withTemps = new Map<number, JsId>();
+	/** The With blocks whose temporary is a reference to where their record is. */
+	readonly withRefs = new Set<number>();
 	/** Enclosing loops, innermost last: the VBA loop kind and its JS label. */
 	readonly loops: { readonly kind: 'Do' | 'For'; readonly label: JsId }[] = [];
 	readonly isAsync: boolean;
@@ -122,6 +124,7 @@ export class ProcContext {
 		this.names = (watched ?? program).names.child();
 		for (const [s, id] of watched?.frame ?? []) this.frame.set(s, id);
 		for (const [block, id] of watched?.withTemps ?? []) this.withTemps.set(block, id);
+		for (const block of watched?.withRefs ?? []) this.withRefs.add(block);
 		this.isAsync = procedure ? program.isAsync(procedure) : false;
 		const f = procedure?.facts;
 		this.flat = f ? f.hasGoTo || f.hasGoSub || f.hasOnGoTo || f.hasOnError || f.hasResume : false;

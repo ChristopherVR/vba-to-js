@@ -138,9 +138,11 @@ export function coerceLet(
 	const source = x.typeOf(e);
 	if (target.kind === 'variant' && source.kind !== 'object') {
 		const result = variantExpr(x, e);
-		return source.kind === 'array' || source.kind === 'variant'
-			? call(x.helper('copyArray'), [result])
-			: result;
+		if (source.kind !== 'array' && source.kind !== 'variant') return result;
+		// Code that has only the Variant can store another object in an element.
+		const classes =
+			source.kind === 'array' && x.ctx.facts.setsElements ? declaredClasses(x, source.element) : [];
+		return call(x.helper('copyArray'), [result, ...classes]);
 	}
 	const v = x.value(e);
 	const letValue =
@@ -242,8 +244,8 @@ export function storeReference(
 	const from = x.typeOf(source);
 	const classes = checkedClasses(x, source, target);
 	if (classes.length > 0) return call(x.helper('setReference'), [value, ...classes]);
-	// A value that is no object at all is refused (424) where dropping the old object would show.
-	const valued = x.ctx.facts.terminators && (from.kind === 'scalar' || from.kind === 'array');
+	// A value that is no object at all is refused (424).
+	const valued = from.kind === 'scalar' || from.kind === 'array';
 	return (target.kind === 'variant' || (target.kind === 'object' && !x.calls.fromHost(source))) &&
 		(from.kind === 'variant' || valued)
 		? call(x.helper('setReference'), [value])

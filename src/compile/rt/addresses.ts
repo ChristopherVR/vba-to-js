@@ -8,6 +8,7 @@ import {
 	tempRef,
 	VbaRuntimeError,
 	vLLng,
+	type MaybePromise,
 	type Ref,
 	type Udt,
 	type UdtField,
@@ -15,6 +16,8 @@ import {
 	type VbaArray,
 	type VbaSession,
 } from 'vba-interpreter/runtime';
+import { ensured, type LazyPlace } from './lazy';
+import { sy } from './promise';
 
 /** An array element passed by reference. */
 export class ElementRef implements Ref {
@@ -33,8 +36,29 @@ export class ElementRef implements Ref {
 	}
 }
 
+/** An element of an array declared As New. */
+export class LazyElementRef extends ElementRef implements LazyPlace {
+	constructor(
+		array: VbaArray,
+		at: readonly number[],
+		private readonly create: () => MaybePromise<Value>,
+	) {
+		super(array, at);
+	}
+	override get(): Value {
+		return sy(this.ensure());
+	}
+	peek(): Value {
+		return super.get();
+	}
+	ensure(): MaybePromise<Value> {
+		const v = this.peek();
+		return v.vt === 9 && v.v === null ? ensured(this, this.create) : v;
+	}
+}
+
 /** A field of a record passed by reference. */
-export class FieldRef implements Ref {
+export class FieldRef implements LazyPlace {
 	constructor(
 		readonly record: Udt,
 		readonly field: string,
@@ -45,13 +69,17 @@ export class FieldRef implements Ref {
 		return type.fields[type.fieldIndex(this.field)];
 	}
 	get(): Value {
-		const v = this.record.get(this.field);
-		if (v.vt !== 9 || v.v !== null) return v;
-		// A field declared As New gets its object when it is used.
-		const create = this.type?.create;
-		if (!create) return v;
-		this.set(create());
+		return sy(this.ensure());
+	}
+	peek(): Value {
 		return this.record.get(this.field);
+	}
+	/** A field declared As New gets its object when it is used. */
+	ensure(): MaybePromise<Value> {
+		const v = this.peek();
+		if (v.vt !== 9 || v.v !== null) return v;
+		const create = this.type?.create as (() => MaybePromise<Value>) | undefined;
+		return create ? ensured(this, create) : v;
 	}
 	set(value: Value): void {
 		this.record.set(this.field, value);

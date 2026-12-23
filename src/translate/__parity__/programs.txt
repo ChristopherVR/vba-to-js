@@ -7527,6 +7527,7 @@ End Sub
 one
 bye a
 bye b
+bye c
  0 end
 === combined: forms and counted objects through late binding
 --- M standard
@@ -8114,10 +8115,12 @@ bye get
 bye let3
  1003 
 form
+bye field
  1003 
 bye let4
 h 1004 False
 form
+bye field
 end 1004 
 === events public
 --- Src class
@@ -14513,9 +14516,9 @@ Private Sub Class_Terminate()
 Debug.Print "t"
 End Sub
 --- prints
-t
 dropped
 False
+t
 t
 dropped
 0

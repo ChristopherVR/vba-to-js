@@ -16,6 +16,7 @@ import type { Adapter } from '../adapt';
 import { ElementRef, FieldRef } from '../addresses';
 import { ClassInstance } from '../classes';
 import { HeldCell } from '../held-cell';
+import { isLazy } from '../lazy';
 import type { DebugLocal, DebugMember, DebugValue } from './types';
 
 export const LIMITS = { frames: 32, slots: 32, name: 128, text: 256, members: 100 } as const;
@@ -110,7 +111,8 @@ export class ValueReader {
 	}
 
 	private variable(ref: Ref): Value | undefined {
-		if (this.own.has(ref) || ref instanceof HeldCell) return ref.get();
+		// Looking at a variable declared As New does not make its object.
+		if (this.own.has(ref) || ref instanceof HeldCell) return isLazy(ref) ? ref.peek() : ref.get();
 		return ref instanceof Cell ? (field(ref, 'value') as Value | undefined) : undefined;
 	}
 

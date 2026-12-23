@@ -1,6 +1,7 @@
 // Structured control flow: If, Select Case, With and Exit. Each is expressed through the
 // `FlowSink`, so it lowers to JavaScript `if` chains in a structured procedure and to branches
 // and jumps in a flat one.
+import { forEachChild, type Statement } from 'vba-interpreter/lang';
 import type {
 	CaseTest,
 	ExitStatement,
@@ -9,13 +10,29 @@ import type {
 	SelectCaseStatement,
 	WithStatement,
 } from 'vba-interpreter/lang';
-import { assign, bin, exprStmt, lit, rtCall } from '../../ir/build';
+import { assign, bin, exprStmt, lit, method, rtCall, throwStmt } from '../../ir/build';
 import { holdsObjects } from '../analysis';
 import { pauseIn } from '../debug';
-import type { JsExpr } from '../../ir/nodes';
+import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { LowerError } from '../errors';
 import type { Lowered } from '../repr';
+import { runsOf } from '../runs-code';
 import { endHeader, endTest, type StatementScope } from './context';
+
+/** Statements after which an element may be another one, or that let other code run. */
+const MOVES = new Set(['Erase', 'ReDim', 'Call', 'RaiseEvent', 'Label', 'Get', 'Input', 'ForEach']);
+/** Expressions that may run code themselves, whatever is in them. */
+const CALLS = new Set([
+	'New',
+	'Binary',
+	'Unary',
+	'CallOrIndex',
+	'Name',
+	'MemberAccess',
+	'DictionaryAccess',
+]);
+/** Assigning to a place of these types leaves arrays and records where they are. */
+const STAYS = new Set(['scalar', 'object']);
 
 export class ControlLowerer {
 	constructor(private readonly scope: StatementScope) {}
@@ -27,7 +44,7 @@ export class ControlLowerer {
 	if(s: IfStatement): void {
 		const arms = s.branches.map((b) => ({
 			test: () => {
-				const test = endTest(this.scope, b.condition, () => this.L.condition(b.condition));
+				const test = endTest(this.scope, [b.condition], () => this.L.condition(b.condition));
 				return pauseIn(this.L.ctx, b, test);
 			},
 			body: () => this.scope.body(b.body),
@@ -45,14 +62,11 @@ export class ControlLowerer {
 		const held: Lowered = { ...subject, expr: temp };
 		const arms = s.cases.map((c) => ({
 			test: () => {
-				const tests = c.tests.map((t) =>
-					endTest(this.scope, t, () => this.test(held, s.subject, t)),
+				// What the tests of one Case drop goes once the last of them that runs is done.
+				const test = endTest(this.scope, c.tests, () =>
+					c.tests.map((t) => this.test(held, s.subject, t)).reduce((a, b) => bin('||', a, b)),
 				);
-				return pauseIn(
-					this.L.ctx,
-					c,
-					tests.reduce((a, b) => bin('||', a, b)),
-				);
+				return pauseIn(this.L.ctx, c, test);
 			},
 			body: () => this.scope.body(c.body),
 		}));
@@ -93,26 +107,76 @@ export class ControlLowerer {
 	}
 
 	with(s: WithStatement): void {
-		const block = this.L.ctx.proc.withBlocks.find((w) => w.statement === s);
+		const { L } = this.scope;
+		const { ctx } = L;
+		const block = ctx.proc.withBlocks.find((w) => w.statement === s);
 		if (!block) throw new LowerError('Unbound With block', s.span);
-		const pins = this.L.ctx.pins;
-		const temp = this.L.ctx.temp('with');
-		this.L.ctx.declare(temp);
-		this.L.ctx.withTemps.set(block.id, temp);
-		if (this.L.ctx.lifetime && holdsObjects(block.subjectType)) {
-			// The block holds its subject: entering it again (GoTo) replaces it, End With releases
-			// it, and leaving by Exit or GoTo keeps it until the procedure leaves.
-			this.L.ctx.heldWith.push(temp);
-			const enter = exprStmt(assign(temp, rtCall('ws', this.L.value(s.object), temp)));
-			this.scope.sink.code([enter, ...endHeader(this.scope, pins)]);
-			this.scope.body(s.body);
-			this.scope.sink.code([exprStmt(assign(temp, rtCall('rl', temp)))]);
-			return;
+		const pins = ctx.pins;
+		const temp = ctx.declare(ctx.temp('with'));
+		ctx.withTemps.set(block.id, temp);
+		const holds = ctx.lifetime && holdsObjects(block.subjectType);
+		const place = block.subjectType.kind === 'udt' && this.isPlace(s.object) && this.moves(s);
+		// The block holds its subject: entering it again (GoTo) replaces it, End With releases it, and
+		// leaving by Exit or GoTo keeps it until the procedure leaves.
+		const held = holds ? (place ? ctx.declare(ctx.temp('subject')) : temp) : null;
+		if (held) ctx.heldWith.push(held);
+		const enter: JsStmt[] = [];
+		if (place) {
+			ctx.withRefs.add(block.id);
+			enter.push(exprStmt(assign(temp, L.calls.args.reference(s.object))));
+			if (held) enter.push(exprStmt(assign(held, rtCall('ws', method(temp, 'get'), held))));
+		} else {
+			const subject = L.value(s.object);
+			enter.push(exprStmt(assign(temp, held ? rtCall('ws', subject, held) : subject)));
 		}
-		const enter = exprStmt(assign(temp, this.L.value(s.object)));
-		this.scope.sink.code([enter, ...endHeader(this.scope, pins)]);
+		const leave: JsStmt[] = [
+			...(held ? [exprStmt(assign(held, rtCall('rl', held)))] : []),
+			...(held === temp ? [] : [exprStmt(assign(temp, lit(null)))]),
+		];
+		const failed = ctx.temp('failed');
+		this.scope.sink.code([
+			// A subject that fails leaves the block without one, whatever it had when it last ran.
+			...(ctx.flat
+				? [
+						{
+							k: 'try' as const,
+							block: enter,
+							param: failed,
+							handler: [...leave, throwStmt(failed)],
+							finalizer: null,
+						},
+					]
+				: enter),
+			...endHeader(this.scope, pins),
+		]);
 		this.scope.body(s.body);
-		this.scope.sink.code([exprStmt(assign(temp, lit(null)))]);
+		this.scope.sink.code(leave);
+	}
+
+	/** An element of an array, or a field: the block looks for its record there again each time. */
+	private isPlace(e: Expression): boolean {
+		const { bound } = this.L.ctx;
+		if (e.kind === 'MemberAccess') return bound.binding(e)?.kind === 'udtField';
+		const inv = e.kind === 'CallOrIndex' ? bound.invocation(e) : undefined;
+		return inv?.kind === 'index' || (inv?.kind === 'dynamic' && !inv.whole);
+	}
+
+	/**
+	 * Whether another record may be where the subject of `s` is found while its block runs: after an
+	 * Erase, a ReDim, the assignment of an array or a record, or in code the block calls or jumps to.
+	 */
+	private moves(s: WithStatement): boolean {
+		const { bound, program } = this.L.ctx;
+		if (program.debug) return true;
+		const stack: (Statement | Expression)[] = [...s.body];
+		while (stack.length > 0) {
+			const node = stack.pop() as Statement | Expression;
+			if (MOVES.has(node.kind)) return true;
+			if (node.kind === 'Assignment' && !STAYS.has(bound.typeOf(node.target).kind)) return true;
+			if (CALLS.has(node.kind) && runsOf(bound, node as Expression) > 0) return true;
+			forEachChild(node, (child) => void stack.push(child as Statement | Expression));
+		}
+		return false;
 	}
 
 	exit(s: ExitStatement): void {
