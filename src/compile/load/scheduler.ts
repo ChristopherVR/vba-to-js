@@ -180,9 +180,15 @@ export class RunScheduler implements RunEntry {
 		const base = slot.g.depth;
 		this.active++;
 		try {
+			const { q } = slot;
+			const since = q.mark;
 			const started = body();
+			// An async procedure answers after the caller went on: until the host holds the result,
+			// no statement of the caller may collect it.
+			const due = returns && isP(started) ? q.take(0, since) : [];
 			const value = isP(started) ? await slot.nest(started) : started;
 			if (returns && value) escape(value);
+			for (const o of due) slot.q.push(o, base);
 			return completed(returns ? value : undefined, slot.g.executed);
 		} catch (e) {
 			return this.outcome(e, base);
