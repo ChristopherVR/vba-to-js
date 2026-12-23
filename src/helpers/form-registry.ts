@@ -20,6 +20,20 @@ export function markUnhandled(error: unknown): void {
 	if (typeof error === 'object' && error !== null) unhandled.add(error);
 }
 
+/** Runs a handler of a class's event, whose errors are unhandled ones, a rejection included. */
+export function runHandler<T>(run: () => T): T {
+	const failed = (error: unknown): never => {
+		markUnhandled(error);
+		throw error;
+	};
+	try {
+		const done = run();
+		return done instanceof Promise ? (done.catch(failed) as T) : done;
+	} catch (error) {
+		return failed(error);
+	}
+}
+
 // Handlers that wait (`async: true`) go on while the form is shown. A call of the form's own object
 // (`Dialog.Show`) therefore ends after the handlers begun during it, and an error of theirs ends
 // it at once, whether or not the host awaits what `raise` gives.

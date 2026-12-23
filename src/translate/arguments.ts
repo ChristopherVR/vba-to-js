@@ -302,7 +302,7 @@ export class ArgumentTranslator {
 		const own = param.passing === 'ByVal' ? this.copyVariantArray(e, param, coerced) : coerced;
 		const value = this.refs.held(
 			waits ? heldOperand(this.x, own) : own,
-			this.makesObject(e) && holdsObject(param.type),
+			holdsObject(param.type) && (this.makesObject(e) || this.isReplaced(param)),
 		);
 		return param.optional && param.type.kind === 'variant'
 			? call(this.x.helper('optionalValue'), [value])
@@ -324,6 +324,11 @@ export class ArgumentTranslator {
 	/** `value`, the translated `e`, for a procedure that `CallByName` calls. */
 	kept(value: Expr, e: Expression | null | undefined): Expr {
 		return this.refs.held(value, !!e && this.makesObject(e));
+	}
+
+	/** A ByVal parameter that is given another object: what it was called with waits for the call. */
+	private isReplaced(param: ParamSymbol): boolean {
+		return param.passing === 'ByVal' && param.usage.setWritten;
 	}
 
 	/** Whether `e` can give an object that nothing else holds. */

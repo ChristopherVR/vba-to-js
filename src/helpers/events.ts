@@ -2,6 +2,7 @@
 // `readonly Changed = new VbEvent<[n: Long]>()`, `RaiseEvent Changed(5)` becomes
 // `this.Changed.raise(5)`, and a `WithEvents` variable is wired to its `name_Event` handler
 // methods by `hookEvents` when it is assigned, or by `watchEvents` wherever it is assigned from.
+import { runHandler } from './form-registry';
 import { findHandler } from './lookup';
 
 /** An event a class raises. */
@@ -43,7 +44,9 @@ export function hookEvents<T>(owner: object, variable: string, value: T): T {
 		const key = findHandler(owner, `${variable}_${name}`);
 		const handler = key && methods[key];
 		if (typeof handler === 'function') {
-			undo.push(event.connect((...args: unknown[]) => handler.apply(owner, args)));
+			undo.push(
+				event.connect((...args: unknown[]) => runHandler(() => handler.apply(owner, args))),
+			);
 		}
 	}
 	byVariable.set(variable, () => undo.forEach((f) => f()));

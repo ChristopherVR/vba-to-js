@@ -27,7 +27,7 @@ import {
 	type StaticType,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
-import { eventRefs } from './event-facts';
+import { eventRefs, handlers } from './event-facts';
 import { MemberNames } from './member-names';
 import { AddressFacts } from './address-facts';
 import { implementedBy } from './members';
@@ -103,6 +103,8 @@ export class ProgramFacts {
 	/** ByRef parameters passed on to a ByRef parameter of another call: [outer, inner]. */
 	private readonly forwards: [ParamSymbol, ParamSymbol][] = [];
 	private readonly interfaces = new Set<BoundModule>();
+	/** The parameters of a handler of each event. */
+	private readonly eventParams = new Map<EventSymbol, readonly ParamSymbol[]>();
 	readonly names: MemberNames;
 
 	constructor(private readonly bound: BoundProgram) {
@@ -126,6 +128,17 @@ export class ProgramFacts {
 			this.late.register(proc);
 			this.linkImplementation(proc);
 		}
+		const handling = handlers(bound);
+		for (const [event, proc] of handling) {
+			// A parameter that one handler of an event writes is written for all of them.
+			const known = this.eventParams.get(event);
+			if (!known) this.eventParams.set(event, proc.params);
+			else
+				proc.params.forEach((p, i) => {
+					const same = known[i];
+					if (same) this.forwards.push([p, same], [same, p]);
+				});
+		}
 		for (const proc of bound.procedures()) this.scan(proc, true);
 		// A parameter passed on to a written ByRef parameter is written too (to a fixed point).
 		for (let changed = true; changed;) {
@@ -142,7 +155,7 @@ export class ProgramFacts {
 			}
 		}
 		this.arrayRests = new Set([...this.writtenRests, ...restsUsedAsValues(bound)]);
-		this.eventRefs = eventRefs(bound, this.refParams);
+		this.eventRefs = eventRefs(handling, this.refParams);
 		for (const proc of bound.procedures()) this.scan(proc, false);
 		this.ranks = new ArrayRanks(bound);
 		this.nullText = new NullText(bound, this.addresses.texts, this.basicLocals, this.late);
@@ -217,7 +230,7 @@ export class ProgramFacts {
 			if (s.kind === 'Call') this.site(s, first, proc.module);
 			if (s.kind === 'With' && s.object.kind === 'MemberAccess')
 				this.recordPlaces ||= this.bound.typeOf(s.object).kind === 'udt';
-			if (s.kind === 'RaiseEvent' && !first) this.raise(proc, s);
+			if (s.kind === 'RaiseEvent') this.raise(proc, s, first);
 			if (s.kind === 'Assignment' && first) {
 				this.setsElements ||=
 					s.assignment === 'Set' && this.bound.invocation(s.target)?.kind === 'dynamic';
@@ -339,9 +352,21 @@ export class ProgramFacts {
 		} else if (this.written(param)) this.passed(expression, module);
 	}
 
-	/** Marks the locals RaiseEvent passes to a `Ref` parameter of the event. */
-	private raise(proc: BoundProcedure, s: Extract<Statement, { kind: 'RaiseEvent' }>): void {
+	/** Marks the locals and parameters RaiseEvent passes to a `Ref` parameter of the event. */
+	private raise(
+		proc: BoundProcedure,
+		s: Extract<Statement, { kind: 'RaiseEvent' }>,
+		first: boolean,
+	): void {
 		const event = this.eventOf(proc.module, s.name.name);
+		if (first) {
+			const params = (event && this.eventParams.get(event)) ?? [];
+			params.forEach((p, i) => {
+				const e = s.args[i]?.value;
+				if (e) this.byRef(e, p, true, proc.module);
+			});
+			return;
+		}
 		for (const i of (event && this.eventRefs.get(event)) ?? []) {
 			const e = s.args[i]?.value;
 			if (e) this.passed(e, proc.module);

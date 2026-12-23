@@ -1836,3 +1836,142 @@ End Sub
  7  2  5 
  7  5 
  7  0 
+=== a Let to a ByRef Variant that is an object variable
+--- M standard
+Type R
+O As Kc
+W As Object
+End Type
+Sub Sb(x, y)
+If True Then x = y
+End Sub
+Sub Main()
+Dim ra(2) As R, c As Kc, o As Object, d As New Kc, p As New Kp, v
+On Error Resume Next
+Sb c, 1: Debug.Print Err.Number: Err.Clear
+Sb o, 1: Debug.Print Err.Number: Err.Clear
+Sb c, Empty: Debug.Print Err.Number: Err.Clear
+Set c = d: Set o = d
+Sb c, 1: Debug.Print Err.Number: Err.Clear
+Sb o, 1: Debug.Print Err.Number: Err.Clear
+Sb d, 1: Debug.Print Err.Number: Err.Clear
+Sb p, 1: Debug.Print Err.Number; TypeName(p): Err.Clear
+Set o = p
+Sb o, 1: Debug.Print Err.Number; TypeName(o): Err.Clear
+Set v = p
+Sb v, 1: Debug.Print Err.Number; TypeName(v): Err.Clear
+o.Sb c, 1: Debug.Print Err.Number: Err.Clear
+Set c = Nothing
+o.Sb c, 1: Debug.Print Err.Number: Err.Clear
+End Sub
+--- Kc class
+Public N
+--- Kp class
+Public N
+Public Property Get Dv()
+Attribute Dv.VB_UserMemId = 0
+Dv = N
+End Property
+Public Property Let Dv(ByVal x)
+Debug.Print "let": N = x
+End Property
+Sub Sb(x, y)
+If True Then x = y
+End Sub
+--- prints
+ 13 
+ 13 
+ 91 
+ 13 
+ 13 
+ 13 
+ 13 Kp
+ 13 Kp
+ 0 Integer
+ 13 
+ 13 
+=== a ByVal object the callee replaces
+--- M standard
+Public g As Kc
+Function Mk(k) As Kc
+Set Mk = New Kc: Mk.N = k
+End Function
+Sub ByC(ByVal x As Kc)
+Set x = Mk(4)
+Set g = Nothing
+End Sub
+Sub ByV(ByVal x)
+Set x = Mk(5)
+Set g = Nothing
+End Sub
+Sub ByR(x)
+Set g = Nothing
+Debug.Print "in"
+End Sub
+Sub Main()
+Dim o As New Kc
+Set g = Mk(8): ByC g
+Set g = Mk(9): ByV g
+Set g = Mk(10): o.ByC g
+End Sub
+--- Kc class
+Public N
+Sub ByC(ByVal x As Kc)
+Set x = Mk(4)
+Set g = Nothing
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+--- prints
+bye 4 
+bye 8 
+bye 5 
+bye 9 
+bye 4 
+bye 10 
+bye
+=== an event parameter written by a handler
+--- M standard
+Sub Main()
+Dim c As New Kc, sk As New K, v
+Set sk.Src = c
+On Error Resume Next
+v = 1: c.Fire v: Debug.Print v; Err.Number: Err.Clear
+c.Fire c: Debug.Print Err.Number
+End Sub
+--- Kc class
+Public Event E(x)
+Public Sub Fire(x)
+RaiseEvent E(x)
+End Sub
+--- K class
+Public WithEvents Src As Kc
+Private Sub Src_E(x)
+x = x + 1
+Debug.Print "after"
+End Sub
+--- prints
+after
+ 2  0 
+error 438
+=== an error in an event handler ends the run
+--- M standard
+Sub Main()
+Dim c As New Kc, sk As New K, v
+Set sk.Src = c
+On Error Resume Next
+c.Fire 1: Debug.Print Err.Number
+End Sub
+--- Kc class
+Public Event E(x)
+Public Sub Fire(x)
+RaiseEvent E(x)
+End Sub
+--- K class
+Public WithEvents Src As Kc
+Private Sub Src_E(x)
+Err.Raise 5
+End Sub
+--- prints
+error 5
