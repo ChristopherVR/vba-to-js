@@ -84,6 +84,9 @@ it('reports a target that is a call instead of writing code that does not parse'
     Mid(o.S, 2, 1) = "x"
     LSet o.S = "ab"
     Mid(o.S(1), 1, 1) = "x"
+    ReDim o.S(2)
+    For o.S = 1 To 2: Next
+    For Each o.S In Array(1, 2): Next
 End Sub`;
 	for (const async of [false, true]) {
 		const { modules, diagnostics } = translateModules(
@@ -95,7 +98,7 @@ End Sub`;
 		);
 		expect(modules[0]?.code).toContain(`notTranslated('Mid(o.S, 2, 1) = "x"')`);
 		expect(modules[0]?.code).toContain(`notTranslated('LSet o.S = "ab"')`);
-		expect(diagnostics.map((d) => d.code)).toEqual(Array(3).fill('unsupported'));
+		expect(diagnostics.map((d) => d.code)).toEqual(Array(6).fill('unsupported'));
 		const back = reverseModules(modules.map(({ fileName, code }) => ({ fileName, source: code })));
 		expect(back.diagnostics).toEqual([]);
 		expect(back.modules[0]?.code).toContain('LSet o.S = "ab"');

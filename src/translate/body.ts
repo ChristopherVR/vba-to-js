@@ -42,6 +42,16 @@ export const commentStmt = (c: SourceComment): Stmt => ({
 	at: at(c.span),
 });
 
+/** Whether what a statement itself writes to is a place JavaScript can assign to. */
+function assignable(s: Stmt): boolean {
+	if (s.kind === 'labeled') return assignable(s.body);
+	let place: Expr | undefined;
+	if (s.kind === 'expr') place = s.expr.kind === 'assign' ? s.expr.target : undefined;
+	else if (s.kind === 'for') place = s.init?.kind === 'assign' ? s.init.target : undefined;
+	else if (s.kind === 'forOf') place = s.left;
+	return !place || ['id', 'member', 'index'].includes(place.kind);
+}
+
 export class BodyTranslator {
 	readonly control: ControlTranslator;
 	readonly loops: LoopTranslator;
@@ -133,7 +143,13 @@ export class BodyTranslator {
 
 	/** One statement (several TypeScript statements, or none). */
 	statement(s: Statement): Stmt[] {
-		const out = this.translate(s);
+		const translated = this.translate(s);
+		const out = translated.every(assignable)
+			? translated
+			: this.untranslated(
+					s,
+					'This statement writes to a variable, an array element or a field: its target is a call',
+				);
 		const ended = out.length && !SAME_OBJECTS.has(s.kind) ? this.endObjects() : [];
 		return [...(this.wrap ? this.wrap(s, out) : out), ...ended];
 	}
