@@ -36,7 +36,9 @@ export interface TranslateOptions {
 	readonly naming?: 'keep' | 'camelCase';
 	/**
 	 * Check typed Byte, Integer and Long arithmetic at each operation and Double arithmetic
-	 * when its result rounds to Double. Defaults to checking in error-handling code.
+	 * when its result rounds to Double. Defaults to checking in error-handling code. Set to true, it
+	 * also evaluates the right side of `rows(i).Total = Sum()` before it finds the row, so that the
+	 * error VBA raises first is the one raised.
 	 */
 	readonly overflowChecks?: boolean;
 	/**
