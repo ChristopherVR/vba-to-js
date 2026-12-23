@@ -2728,3 +2728,42 @@ bye 18
 bye 19 
 --
 bye
+=== Err and other objects where Raise and Case need a value
+--- M standard
+Function Mk(k) As Object
+Dim c As New C: c.N = k: Set Mk = c
+End Function
+Sub Main()
+On Error Resume Next
+Err.Raise 5, Mk(1), Mk(2)
+Debug.Print Err.Number; Err.Source; Err.Description
+Err.Raise Err
+Debug.Print Err.Number
+Select Case (1 = 1)
+Case Err: Debug.Print "same"
+Case Else: Debug.Print "other"
+End Select
+Debug.Print Err + 1; Err.Number: Err.Clear
+Err.Raise Err
+Debug.Print Err.Number: Err.Clear
+Select Case (1 = 2)
+Case Err: Debug.Print "same"
+Case Else: Debug.Print "other"
+End Select
+If Err Then Debug.Print "failed"
+End Sub
+--- C class
+Public N
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Debug.Print "read"; N: Value = "x" & N
+End Property
+--- prints
+read 1 
+read 2 
+ 5 x1x2
+ 5 
+other
+ 6  5 
+ 5 
+same
