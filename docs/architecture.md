@@ -466,9 +466,10 @@ its parameter's type, from left to right (`NativeArgumentLowerer`); generated co
 when a conversion can show, which `lower/runs-code.ts` answers. A late store through Nothing raises
 91 before its indexes and value run. A ReDim converts its bounds before it looks up the array. `Mid`
 and `MidB` find the array element they change, which raises error 9 when there is none, before their
-operands run, and read it after them (`MiscLowerer.slotFirst`). Any other target of theirs, and that
-of `LSet` and `RSet`, is looked up after the operands. A UDT variable is storage: `a = b` copies b's fields into a's record,
-so a With block or a reference over `a` sees them.
+operands run, and read it after them (`MiscLowerer.slotFirst`), and the same goes for a record's
+field in an element. Any other target of theirs, and that of `LSet` and `RSet`, is looked up after
+the operands. A UDT variable is storage: `a = b` copies b's fields into a's record, so a With block
+or a reference over `a` sees them.
 
 A Let follows the place it stores to, on the runtime's shared rules (vba-interpreter's
 `letValue`, `letDefault`, `letMember`): a Variant keeps an object's default member read once

@@ -156,11 +156,18 @@ export class MiscLowerer {
 	/**
 	 * Whether `Mid` has to find the array element it changes before its operands are evaluated, as
 	 * Excel does: the subscripts run first, and one out of bounds raises error 9 before the rest.
+	 * A record's field in an element follows the same rule, which was not compared with Excel.
 	 */
 	private slotFirst(target: Expression, operands: readonly (Expression | null)[]): boolean {
 		const { ctx, held, calls } = this.L;
-		if (target.kind !== 'CallOrIndex' || !calls.args.isReference(target)) return false;
+		if (!calls.args.isReference(target) || !this.inElement(target)) return false;
 		return held.runs(target) || operands.some((e) => e !== null && !isInert(ctx.bound, e));
+	}
+
+	/** Whether a variable, given as such, is an array element or in the record of one. */
+	private inElement(e: Expression | null): boolean {
+		if (e?.kind === 'CallOrIndex') return true;
+		return e?.kind === 'MemberAccess' && this.inElement(e.object);
 	}
 
 	/**

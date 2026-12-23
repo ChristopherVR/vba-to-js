@@ -91,19 +91,27 @@ ReDim d(1): Debug.Print Err.Number`;
 		expect(await run(body)).toEqual(['WQYZ 5 ', ' 9 ', ' 0 ']);
 	});
 
-	it('is found first in a Variant and in a field of a record too', async () => {
+	it('is found first in a Variant and in a field of a record too, with one or in one', async () => {
 		const source = `Type R
 S(3) As String
+End Type
+Type P
+Name As String
 End Type
 Function Say(t, x)
 Debug.Print t;: Say = x
 End Function
 Sub Main()
-Dim v, u As R
+Dim v, u As R, rows(2) As R, n(2) As P
 v = Array("abc"): u.S(1) = "abc"
 Mid(v(Say("i", 0)), Say("s", 2)) = Say("v", "Z"): Debug.Print "|"; v(0)
 Mid(u.S(Say("i", 1)), Say("s", 2)) = Say("v", "Z"): Debug.Print "|"; u.S(1)
+rows(2).S(1) = "abc": n(2).Name = "abc"
+Mid(rows(Say("i", 2)).S(Say("j", 1)), Say("s", 2)) = Say("v", "Z"): Debug.Print "|"; rows(2).S(1)
+Mid(n(Say("i", 2)).Name, Say("s", 2)) = Say("v", "Z"): Debug.Print "|"; n(2).Name
+On Error Resume Next
+Mid(n(Say("i", 3)).Name, Say("s", 2)) = Say("v", "Z"): Debug.Print Err.Number
 End Sub`;
-		expect(await printed(source)).toEqual(['isv|aZc', 'isv|aZc']);
+		expect(await printed(source)).toEqual(['isv|aZc', 'isv|aZc', 'ijsv|aZc', 'isv|aZc', 'i 9 ']);
 	});
 });
