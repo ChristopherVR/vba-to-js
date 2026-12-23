@@ -2552,3 +2552,31 @@ End Sub
 bye 3 
 bye 4 
  9 
+=== Name under On Error Resume Next
+--- M standard
+Sub Main()
+On Error Resume Next
+Name "zz" As "q"
+Debug.Print Err.Number: Err.Clear
+Kill "zz"
+Debug.Print Err.Number: Err.Clear
+FileCopy "zz", "b"
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+ 53 
+ 53 
+ 53 
+=== Name under a handler
+--- M standard
+Sub Main()
+On Error GoTo H
+Name "zz" As "q"
+Debug.Print "after"
+Exit Sub
+H: Debug.Print Err.Number
+Resume Next
+End Sub
+--- prints
+ 53 
+after

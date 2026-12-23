@@ -32,6 +32,7 @@ const WRAPPED = new Set([
 	'Lock',
 	'Unlock',
 	'Width',
+	'Name',
 	'Error',
 ]);
 
