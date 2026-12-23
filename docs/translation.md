@@ -628,8 +628,8 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   - the right operand runs before error 91 or 438 for a Variant or an unknown member on the left that
     holds an object, in a project whose classes have no default member;
   - `UBound(obj)` raises error 13 without reading the default member;
-  - a late-bound call given Nothing for one typed parameter and an object without a default member for
-    another raises error 91 where the interpreter raises 438;
+  - a call given Nothing for one typed parameter and an object without a default member for a later
+    one raises error 91 where the interpreter raises 438;
   - `x = obj.Clear(1)`, `Clear` a Sub without parameters and `obj` an `Object`, raises error 450 before
     `Clear` runs, not after.
 - **The order of a place and its operands.** `ReDim rows(F()).Items(G())` runs `F` before `G`, the
