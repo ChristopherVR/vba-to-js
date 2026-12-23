@@ -138,4 +138,129 @@ Public Function JsCbrt(ByVal value As Double) As Double
 	JsCbrt = root
 End Function`,
 	),
+	JsAsin: P(
+		[],
+		`' Inverse sine in radians for finite inputs in [-1, 1].
+Public Function JsAsin(ByVal x As Double) As Double
+	If x = 1# Then
+		JsAsin = Atn(1#) * 2#
+	ElseIf x = -1# Then
+		JsAsin = -Atn(1#) * 2#
+	Else
+		JsAsin = Atn(x / Sqr(1# - x * x))
+	End If
+End Function`,
+	),
+	JsAcos: P(
+		['JsAsin'],
+		`' Inverse cosine in radians for finite inputs in [-1, 1].
+Public Function JsAcos(ByVal x As Double) As Double
+	JsAcos = Atn(1#) * 2# - JsAsin(x)
+End Function`,
+	),
+	JsSinh: P(
+		['JsExpm1'],
+		`' Hyperbolic sine, avoiding cancellation near zero.
+Public Function JsSinh(ByVal x As Double) As Double
+	If Abs(x) < 1# Then
+		JsSinh = (JsExpm1(x) - JsExpm1(-x)) / 2#
+	Else
+		JsSinh = (Exp(x) - Exp(-x)) / 2#
+	End If
+End Function`,
+	),
+	JsCosh: P(
+		[],
+		`' Hyperbolic cosine.
+Public Function JsCosh(ByVal x As Double) As Double
+	JsCosh = (Exp(x) + Exp(-x)) / 2#
+End Function`,
+	),
+	JsTanh: P(
+		['JsExpm1'],
+		`' Hyperbolic tangent, clamping large magnitudes to +/-1.
+Public Function JsTanh(ByVal x As Double) As Double
+	Dim e2 As Double
+	If x > 20# Then
+		JsTanh = 1#
+	ElseIf x < -20# Then
+		JsTanh = -1#
+	Else
+		e2 = JsExpm1(2# * x)
+		JsTanh = e2 / (e2 + 2#)
+	End If
+End Function`,
+	),
+	JsAsinh: P(
+		['JsLog1p'],
+		`' Inverse hyperbolic sine.
+Public Function JsAsinh(ByVal x As Double) As Double
+	Dim a As Double
+	a = Abs(x)
+	If a < 1# Then
+		JsAsinh = Sgn(x) * JsLog1p(a + a * a / (1# + Sqr(1# + a * a)))
+	Else
+		JsAsinh = Sgn(x) * Log(a + Sqr(a * a + 1#))
+	End If
+End Function`,
+	),
+	JsAcosh: P(
+		[],
+		`' Inverse hyperbolic cosine for x >= 1.
+Public Function JsAcosh(ByVal x As Double) As Double
+	JsAcosh = Log(x + Sqr(x * x - 1#))
+End Function`,
+	),
+	JsAtanh: P(
+		[],
+		`' Inverse hyperbolic tangent for -1 < x < 1.
+Public Function JsAtanh(ByVal x As Double) As Double
+	JsAtanh = 0.5 * Log((1# + x) / (1# - x))
+End Function`,
+	),
+	JsClz32: P(
+		[],
+		`' Count leading zero bits in the unsigned 32-bit integer value.
+Public Function JsClz32(ByVal value As Double) As Long
+	Dim u As Double, n As Long, bit As Double
+	u = Fix(value)
+	u = u - Int(u / 4294967296#) * 4294967296#
+	If u < 0# Then u = u + 4294967296#
+	If u = 0# Then
+		JsClz32 = 32
+		Exit Function
+	End If
+	bit = 2147483648#
+	Do While bit >= 1# And u < bit
+		n = n + 1
+		bit = bit / 2#
+	Loop
+	JsClz32 = n
+End Function`,
+	),
+	IntToRadix: P(
+		[],
+		`' Format a finite whole number in base 2..36 (lower-case digits).
+Public Function IntToRadix(ByVal value As Double, ByVal radix As Long) As String
+	Const DIGITS As String = "0123456789abcdefghijklmnopqrstuvwxyz"
+	Dim neg As Boolean, n As Double, remVal As Long, out As String
+	If radix < 2 Or radix > 36 Then Err.Raise 5
+	n = Fix(value)
+	If n = 0# Then
+		IntToRadix = "0"
+		Exit Function
+	End If
+	If n < 0# Then
+		neg = True
+		n = -n
+	End If
+	Do While n >= 1#
+		remVal = CLng(n - Int(n / radix) * radix)
+		out = Mid$(DIGITS, remVal + 1, 1) & out
+		n = Int(n / radix)
+	Loop
+	If neg Then out = "-" & out
+	IntToRadix = out
+End Function`,
+	),
 };

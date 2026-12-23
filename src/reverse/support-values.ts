@@ -94,6 +94,23 @@ Public Function DictDelete(ByVal d As Object, ByVal key As Variant) As Boolean
 	DictDelete = True
 End Function`,
 	),
+	FromEntries: P(
+		[],
+		`' Builds a Scripting.Dictionary from an array of [key, value] pairs (Object.fromEntries).
+Public Function FromEntries(ByVal pairs As Variant) As Object
+	Dim d As Object, pair As Variant, lo As Long
+	Set d = CreateObject("Scripting.Dictionary")
+	For Each pair In pairs
+		lo = LBound(pair)
+		If IsObject(pair(lo + 1)) Then
+			Set d(pair(lo)) = pair(lo + 1)
+		Else
+			d(pair(lo)) = pair(lo + 1)
+		End If
+	Next
+	Set FromEntries = d
+End Function`,
+	),
 	TypeOfValue: P(
 		[],
 		`' What TypeScript's typeof gives for a value.

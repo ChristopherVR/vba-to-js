@@ -24,6 +24,8 @@ export function objectStatic(
 			return atom(`${o}.Items`);
 		case 'entries':
 			return atom(`${x.ctx.generated.support.call('Entries')}(${o})`);
+		case 'fromEntries':
+			return atom(`${x.ctx.generated.support.call('FromEntries')}(${o})`);
 		case 'assign': {
 			x.ctx.substitute(e, 'Object.assign copies the items of each Dictionary into the first');
 			const rest = args.slice(1).map((a) => x.text(a));

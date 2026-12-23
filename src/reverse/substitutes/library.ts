@@ -6,7 +6,7 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, binaryOut, PREC, stringOut, wrap, type Out } from '../syntax';
-import { isString, typeNamed, type VbaType } from '../types';
+import { dictType, isString, listType, typeNamed, type VbaType } from '../types';
 import { ARRAY_ONLY, ArrayMethods } from './arrays';
 import { isNumber, NumberFunctions } from './numbers';
 import { StringMethods } from './strings';
@@ -166,6 +166,12 @@ export class LibraryWriter {
 		if (isGlobal(this.x, c.object, 'Number')) return name.startsWith('is') ? BOOLEAN : DOUBLE;
 		if (isGlobal(this.x, c.object, 'String')) return STRING;
 		if (isGlobal(this.x, c.object, 'Array')) return name === 'isArray' ? BOOLEAN : null;
+		if (isGlobal(this.x, c.object, 'Object')) {
+			if (name === 'fromEntries' || name === 'assign' || name === 'freeze' || name === 'seal')
+				return dictType('record');
+			if (name === 'keys' || name === 'values' || name === 'entries') return listType();
+			return null;
+		}
 		const t = this.x.kindOf(c.object);
 		if (isString(t) && !t?.list) return this.strings.resultType(name);
 		if (t?.list || (!t && this.handwritten && ARRAY_ONLY.has(name)))

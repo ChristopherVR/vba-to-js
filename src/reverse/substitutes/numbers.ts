@@ -133,6 +133,24 @@ export class NumberFunctions {
 					'Math.cbrt uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved',
 				);
 				return atom(`${this.support.call('JsCbrt')}(${a(0).text})`);
+			case 'log2':
+				return binaryOut('/', atom(`Log(${a(0).text})`), atom('Log(2#)'));
+			case 'log10':
+				return binaryOut('/', atom(`Log(${a(0).text})`), atom('Log(10#)'));
+			case 'fround':
+				return atom(`CDbl(CSng(${a(0).text}))`);
+			case 'asin':
+			case 'acos':
+			case 'sinh':
+			case 'cosh':
+			case 'tanh':
+			case 'asinh':
+			case 'acosh':
+			case 'atanh':
+			case 'clz32': {
+				const helper = `Js${name[0]!.toUpperCase()}${name.slice(1)}`;
+				return atom(`${this.support.call(helper)}(${a(0).text})`);
+			}
 			case 'pow':
 				return binaryOut('^', a(0), a(1));
 			case 'random':
@@ -199,13 +217,10 @@ export class NumberFunctions {
 			const radix =
 				args[0]?.type === 'NumericLiteral' ? args[0].value : args.length === 0 ? 10 : null;
 			if (radix === 10) return this.text(o);
-			// VBA writes whole numbers in base 16 and 8 only; TypeScript's digits are lower case.
 			if (radix === 16) return atom(`LCase$(Hex$(${this.x.text(o)}))`);
 			if (radix === 8) return atom(`Oct$(${this.x.text(o)})`);
-			return this.x.unsupported(
-				args[0] ?? o,
-				'VBA writes a number in base 8, 10 or 16 only (Oct$, CStr, Hex$): use one of those, or write the digits with a loop',
-			);
+			const baseArg = args[0] ? this.x.text(args[0]) : '10';
+			return atom(`${this.support.call('IntToRadix')}(${this.x.text(o)}, ${baseArg})`);
 		}
 		return null;
 	}
