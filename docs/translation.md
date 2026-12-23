@@ -600,7 +600,9 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   reading it makes one. The alternative is a function around each argument.
 - **A Variant given late to a typed ByRef parameter** keeps its own type when the procedure only reads
   it: `o.Show v` leaves the text `"3"` a String, where the interpreter makes it the Long of the
-  parameter. So does an element of an array in a Variant.
+  parameter. So does an element of an array in a Variant. An object with a default
+  member keeps its place too; in the interpreter the number replaces it in a Variant, and a variable of
+  an object type raises error 13 once the procedure has ended.
 - **An array given to a ByRef Variant parameter** that is assigned as a whole (`x = 1` in
   `Sub Clear(x)`, called with `Dim list() As Long`) is replaced; the interpreter raises error 13. An
   event argument is no different. A check would be needed for every array passed.
@@ -631,7 +633,7 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   - a call given Nothing for one typed parameter and an object without a default member for a later
     one raises error 91 where the interpreter raises 438;
   - `x = obj.Clear(1)`, `Clear` a Sub without parameters and `obj` an `Object`, raises error 450 before
-    `Clear` runs, not after.
+    `Clear` runs, not after, and `obj.Clear = 1` with a Sub that needs an argument raises 451, not 449.
 - **The order of a place and its operands.** `ReDim rows(F()).Items(G())` runs `F` before `G`, the
   interpreter `G` first. `Mid(list(F()), G()) = H()` runs `F`, `G` and `H`, the order seen in Excel; the
   interpreter and compiled code run `F` last.
