@@ -16,6 +16,8 @@ import type { JsExpr, JsId, JsStmt } from '../../ir/nodes';
 import { holdsObjects } from '../analysis';
 import { ME } from '../context';
 import { LowerError } from '../errors';
+import type { Conversion } from '../expr/conversion';
+import { checkedReceiver } from '../expr/receiver';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
 
@@ -45,7 +47,7 @@ export class PropertyStoreLowerer {
 				return a?.expression ? this.L.value(a.expression) : rt('MISSING');
 			});
 			const name = lit(qualified(proc.module.name, proc.name));
-			const object = held.lend(this.object(target), [...given, source]);
+			const object = held.lend(this.receiverOf(target, given, source), [...given, source]);
 			const indices = array(held.list(given.slice(0, values.length), values));
 			const store = rtCall(set ? 'mset' : 'mlet', object, name, indices, value);
 			return [exprStmt(this.L.settle(store))];
@@ -53,12 +55,12 @@ export class PropertyStoreLowerer {
 		const id = this.L.ctx.program.procs.get(proc);
 		if (!id) throw new LowerError(`No code for ${proc.qualifiedName}`, target.span);
 		// Early bound, Office evaluates the object, then the right side, then the arguments.
-		const receiver = this.receiver(target, proc, [...given, source]);
-		const r = receiver && receiver !== ME ? this.hoist(receiver) : { pre: [], ref: receiver };
 		const t = this.hoist(held.lend(value, given));
 		const backs: JsId[] = [];
-		const args = this.L.calls.args.native(proc, site, backs).slice(0, proc.params.length - 1);
-		args.push(this.valueArg(proc, t.ref));
+		const last = { source, value: t.ref, conversion: this.valueConversion(proc, source) };
+		const { args, drops } = this.L.calls.native.lower(proc, site, backs, last);
+		const receiver = this.receiver(target, proc, [...given, source], drops);
+		const r = receiver && receiver !== ME ? this.hoist(receiver) : { pre: [], ref: receiver };
 		const callExpr = call(id, ...(r.ref ? [r.ref] : []), ...args);
 		const called = this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc));
 		return [
@@ -75,30 +77,41 @@ export class PropertyStoreLowerer {
 		return { pre: [exprStmt(assign(t, e))], ref: t };
 	}
 
-	private valueArg(proc: BoundProcedure, value: JsExpr): JsExpr {
+	/**
+	 * What a Property Let or Set does with the value it is given. A typed parameter converts an object
+	 * to its simple value (read here, awaited when a default member answers later); a Variant or
+	 * object parameter takes it as it is.
+	 */
+	private valueConversion(proc: BoundProcedure, source: Expression | null): Conversion {
 		const last = proc.params[proc.params.length - 1];
 		if (!last) throw new LowerError(`${proc.name} has no value parameter`, null);
 		const sigs = this.L.ctx.program.sigs;
-		// A typed parameter converts an object to its simple value (read here, awaited when a
-		// default member answers later); a Variant or object parameter takes it as it is.
-		const given: Lowered = { expr: value, repr: { kind: 'value', vt: 12 }, type: VARIANT };
-		const typed = !isVariant(last.type) && last.type.kind !== 'object';
 		const repr = sigs.repr(last);
-		const stored = this.L.coerce.toRepr(
-			{ ...(typed ? this.L.scalar(given) : given), type: last.type },
-			repr,
-		);
-		if (!sigs.byRef(last)) return stored;
-		return this.L.calls.args.cell(
-			this.L.coerce.toValue({ expr: stored, repr, type: last.type }),
-			holdsObjects(last.type),
-		);
+		const typed = !isVariant(last.type) && last.type.kind !== 'object';
+		const value = (x: JsExpr): Lowered => ({
+			expr: x,
+			repr: { kind: 'value', vt: 12 },
+			type: VARIANT,
+		});
+		const take = (x: JsExpr): JsExpr => {
+			const stored = this.L.coerce.toRepr({ ...value(x), type: last.type }, repr);
+			if (!sigs.byRef(last)) return stored;
+			return this.L.calls.args.cell(
+				this.L.coerce.toValue({ expr: stored, repr, type: last.type }),
+				holdsObjects(last.type),
+			);
+		};
+		const kind = source ? this.L.typeOf(source).kind : 'variant';
+		if (!typed) return { take };
+		if (kind !== 'variant' && kind !== 'object') return { take, fails: true };
+		return { ask: (x) => this.L.scalar(value(x)).expr, take, asks: true, fails: true };
 	}
 
 	private receiver(
 		target: Expression,
 		proc: BoundProcedure,
 		later: readonly (Expression | null | undefined)[],
+		drops: boolean,
 	): JsExpr | null {
 		const module = proc.module;
 		if (!module.hasMe) return null;
@@ -106,8 +119,23 @@ export class PropertyStoreLowerer {
 			return this.L.exprs.names.document(module);
 		}
 		if (target.kind === 'MemberAccess')
-			return rtCall('self', this.L.held.lend(this.object(target), later));
+			return rtCall('self', this.L.held.lend(this.object(target), later, drops));
 		return ME;
+	}
+
+	/** The object of a member of an interface: with arguments, it is checked before they run. */
+	private receiverOf(
+		target: Expression,
+		given: readonly (Expression | null | undefined)[],
+		source: Expression | null,
+	): JsExpr {
+		const object = this.object(target);
+		if (given.length === 0) return object;
+		return checkedReceiver(
+			this.L,
+			object,
+			[...given, source].map((e) => e ?? null),
+		);
 	}
 
 	object(target: Expression): JsExpr {

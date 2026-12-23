@@ -46,6 +46,7 @@ export class LifetimeInstrumenter {
 		const params = this.objectParams().map((p) => this.ctx.frame.get(p) as JsId);
 		if (params.length > 0) out.push(constant(HELD_ARGS, rtCall('hold', ...params)));
 		if (this.hasMe()) out.push(exprStmt(rtCall('hd', prop(ME, 'value'))));
+		if (this.ctx.program.analysis.asked.has(this.ctx.proc)) out.push(exprStmt(rtCall('bd')));
 		return out;
 	}
 

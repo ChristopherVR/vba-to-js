@@ -16,6 +16,7 @@ import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import { isNumeric } from '../coerce';
+import { checkedReceiver } from '../expr/receiver';
 import { PropertyStoreLowerer } from './property-store';
 import { ValueStoreLowerer } from './value-store';
 import type { Lowering } from '../lowering';
@@ -276,7 +277,9 @@ export class AssignmentLowerer {
 						),
 					];
 				}
-				const object = this.lent(this.props.object(target.target), target.args);
+				const given = [...target.args.map((a) => a.value), this.source];
+				const on = checkedReceiver(this.L, this.props.object(target.target), given);
+				const object = this.lent(on, target.args);
 				const contract =
 					tb?.kind === 'member' && tb.objectType.kind === 'object' && tb.objectType.classModule
 						? this.L.ctx.bound

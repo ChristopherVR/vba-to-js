@@ -23,11 +23,11 @@ import {
 	type VbaEnv,
 } from 'vba-interpreter/runtime';
 import type { Conversions } from './convert';
-import { ElementRef, FieldRef } from './addresses';
-import { VariableRef, type LateArg } from './adapt';
+import { ElementRef, FieldRef, LazyElementRef } from './addresses';
+import { LazyRef, VariableRef } from './variable-ref';
+import type { LateArg } from './late-arg';
 import { ofClass } from './class-values';
-import { paramArray, whole } from './param-array';
-import { isP } from './promise';
+import { ParamArray, paramArray, whole } from './param-array';
 
 /** Pairs `[lo1, hi1, lo2, hi2, ...]` as runtime bounds. */
 function boundsOf(flat: readonly number[]): Bound[] {
@@ -63,12 +63,18 @@ export class Storage {
 	/** A reference over a getter and setter (a variable passed ByRef). */
 	readonly ref = (get: () => Value, set: (v: Value) => void, variant?: boolean): Ref =>
 		new VariableRef(get, set, variant);
+	/** A reference to a variable declared As New: whoever reads it without an object makes one. */
+	readonly refN = (
+		peek: () => Value,
+		set: (v: Value) => void,
+		create: () => MaybePromise<Value>,
+	): Ref => new LazyRef(peek, set, create);
 	/** A temporary reference for an expression passed ByRef. */
 	readonly tmp = (v: Value): Ref => tempRef(v);
 	readonly elemRef = (a: VbaArray, indices: readonly number[]): Ref => new ElementRef(a, indices);
 	readonly fieldRef = (u: Udt, field: string): Ref => new FieldRef(u, field);
 	/** A record's field declared As New, with its object. */
-	readonly fieldN = (u: Udt, field: string): Value => new FieldRef(u, field).get();
+	readonly fieldN = (u: Udt, field: string): MaybePromise<Value> => new FieldRef(u, field).ensure();
 	/** The value an assignment stores (arrays and UDTs copied). */
 	readonly copy = (v: Value): Value => copyValue(v);
 
@@ -115,13 +121,11 @@ export class Storage {
 	): MaybePromise<Value> => {
 		const v = a.get(indices);
 		if (v.vt !== 9 || v.v !== null) return v;
-		const store = (o: Value): Value => {
-			a.set(indices, o);
-			return o;
-		};
-		const o = create();
-		return isP(o) ? o.then(store) : store(o);
+		return new LazyElementRef(a, indices, create).ensure();
 	};
+	/** An element of a ParamArray, whose variable may be declared As New. */
+	readonly elN = (a: VbaArray, indices: readonly number[]): MaybePromise<Value> =>
+		a instanceof ParamArray ? a.ensure(indices) : a.get(indices);
 
 	/** A ParamArray: variables (as references) and values. */
 	readonly pArr = (args: readonly LateArg[]): Value => paramArray(args, this.env);

@@ -4,6 +4,7 @@
 import {
 	settleArguments as settle,
 	settleMember as settleOwn,
+	type Awaits,
 	type MaybePromise,
 	type MemberArguments,
 	type NamedArgs,
@@ -22,7 +23,8 @@ export const settleArguments = <A extends Value | undefined>(
 	name: string,
 	args: readonly A[],
 	offset = 0,
-): MaybePromise<readonly A[]> => settle(name, args, mayWait, offset);
+	awaits?: Awaits,
+): MaybePromise<readonly A[]> => settle(name, args, mayWait, offset, awaits);
 
 /** `settleArguments` for a member call; any object but the runtime's own reads for itself. */
 export const settleMember = (
@@ -30,4 +32,5 @@ export const settleMember = (
 	member: string,
 	args: readonly Value[],
 	named: NamedArgs | undefined,
-): MaybePromise<MemberArguments> => settleOwn(o, member, { args, named }, mayWait);
+	awaits?: Awaits,
+): MaybePromise<MemberArguments> => settleOwn(o, member, { args, named }, mayWait, awaits);

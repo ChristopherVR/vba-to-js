@@ -12,13 +12,15 @@ import {
 	retain,
 	VbaArray,
 	vUdt,
+	type MaybePromise,
 	type Ref,
 	type Udt,
 	type Value,
 } from 'vba-interpreter/runtime';
-import { ElementRef, FieldRef } from './addresses';
+import { ElementRef, FieldRef, LazyElementRef } from './addresses';
 import { HeldCell } from './held-cell';
 import { isRef } from './late-arg';
+import { isP } from './promise';
 
 /** Held until the statement ends: a call's object, the record of a field passed ByRef. */
 class Lent {
@@ -30,11 +32,29 @@ class Loose {
 	constructor(readonly array: VbaArray) {}
 }
 
+/** An argument whose object was read: its procedure lets go of it once its parameters are bound. */
+class Due {
+	constructor(readonly value: Value) {}
+}
+
 /** An array is locked for a ByRef element; a value is an argument, held until its list is evaluated. */
-type Borrow = VbaArray | Loose | Lent | Value;
+type Borrow = VbaArray | Loose | Lent | Due | Value;
+
+const isOperand = (x: Borrow): x is Value =>
+	!(x instanceof VbaArray || x instanceof Loose || x instanceof Lent || x instanceof Due);
+
+/** What of an argument has to be held: a value, or what a reference to a place depends on. */
+export function heldBy(x: Value | Ref): Value | null {
+	if (!isRef(x)) return x;
+	if (x instanceof HeldCell || x instanceof Cell) return x.get();
+	if (x instanceof ElementRef) return { vt: 8192, v: x.array };
+	return x instanceof FieldRef ? vUdt(x.record) : null;
+}
 
 export class Pins {
 	private readonly held: Borrow[] = [];
+	/** How many of them are `Due`. */
+	private due = 0;
 
 	/** Objects are counted, so the array of a ByRef element is held as well. */
 	counting = false;
@@ -47,12 +67,17 @@ export class Pins {
 	 * `a(i)` passed ByRef: the caller raises error 9 for an element that does not exist, and the
 	 * array cannot be resized until the statement ends.
 	 */
-	readonly elem = (a: VbaArray, indices: readonly number[]): Ref => {
+	readonly elem = (
+		a: VbaArray,
+		indices: readonly number[],
+		/** Makes the object of an element of an array declared As New. */
+		create?: () => MaybePromise<Value>,
+	): Ref => {
 		a.offset(indices);
 		a.locked++;
 		if (this.counting) a.retain();
 		this.held.push(a);
-		return new ElementRef(a, indices);
+		return create ? new LazyElementRef(a, indices, create) : new ElementRef(a, indices);
 	};
 
 	/** `u.field` passed ByRef, while the record may go. */
@@ -70,14 +95,9 @@ export class Pins {
 		return v;
 	};
 
-	/** The base of an index whose arguments hold nothing: only an object's member can run code. */
-	readonly base = (v: Value): Value => (v.vt === 9 ? this.lend(v) : v);
-
 	/** Holds an argument until `taken`. A reference to a variable is held by the variable. */
 	readonly argument = <T extends Value | Ref>(x: T): T => {
-		let v: Value = EMPTY;
-		if (x instanceof HeldCell || x instanceof Cell) v = x.get();
-		else if (!isRef(x)) v = x;
+		const v = heldBy(x) ?? EMPTY;
 		retain(v);
 		this.held.push(v);
 		return x;
@@ -87,13 +107,85 @@ export class Pins {
 	readonly taken = <T>(last: T, n: number): T => {
 		for (let i = this.held.length - 1; n > 0 && i >= 0; i--) {
 			const x = this.held[i] as Borrow;
-			if (x instanceof VbaArray || x instanceof Loose || x instanceof Lent) continue;
+			if (!isOperand(x)) continue;
 			this.held.splice(i, 1);
 			release(x);
 			n--;
 		}
 		return last;
 	};
+
+	/** As `taken`, the held arguments going with the call: the procedure lets go of them. */
+	readonly handed = <T>(last: T, n: number): T => {
+		for (let i = this.held.length - 1; n > 0 && i >= 0; i--) {
+			const x = this.held[i] as Borrow;
+			if (!isOperand(x)) continue;
+			this.held[i] = new Due(x);
+			this.due++;
+			n--;
+		}
+		return last;
+	};
+
+	/** A procedure has its arguments: what was held for them goes at its first statement's end. */
+	readonly bound = (): void => {
+		for (let i = this.held.length - 1; this.due > 0 && i >= 0; i--) {
+			const x = this.held[i];
+			if (!(x instanceof Due)) continue;
+			this.held.splice(i, 1);
+			this.due--;
+			release(x.value);
+		}
+	};
+
+	/**
+	 * Holds the arguments of a late-bound call, and the object `me` it is made on, while `ask` reads
+	 * the ones that may answer later. `call` starts the procedure.
+	 */
+	whileAsked<A, R>(
+		args: Iterable<Value | Ref>,
+		me: Value | null,
+		ask: () => MaybePromise<A>,
+		call: (given: A) => MaybePromise<R>,
+	): MaybePromise<R> {
+		const mine: Value[] = [];
+		const keep = (v: Value): void => {
+			if (!isHeld(v)) return;
+			retain(v);
+			mine.push(v);
+		};
+		for (const a of args) {
+			const v = heldBy(a);
+			if (v) keep(v);
+		}
+		if (me) keep(me);
+		const drop = (): void => {
+			for (const v of mine.splice(0)) release(v);
+		};
+		const failed = (e: unknown): never => {
+			drop();
+			throw e;
+		};
+		const start = (given: A): MaybePromise<R> => {
+			for (const v of mine.splice(0)) {
+				this.held.push(new Due(v));
+				this.due++;
+			}
+			try {
+				return call(given);
+			} finally {
+				// What the procedure did not take itself: it ended before it had its parameters.
+				if (this.due > 0) this.bound();
+			}
+		};
+		let given: MaybePromise<A>;
+		try {
+			given = ask();
+		} catch (e) {
+			return failed(e);
+		}
+		return isP(given) ? given.then(start, failed) : start(given);
+	}
 
 	/** Unlocks the arrays locked since `mark` while an argument runs code; answers which. */
 	readonly loosen = (mark: number): readonly number[] | null => {
@@ -134,6 +226,9 @@ export class Pins {
 				if (this.counting) x.release();
 			} else if (x instanceof Loose) {
 				if (this.counting) x.array.release();
+			} else if (x instanceof Due) {
+				this.due--;
+				release(x.value);
 			} else release(x instanceof Lent ? x.value : x);
 		}
 	};

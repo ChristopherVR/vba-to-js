@@ -219,7 +219,9 @@ export class ForLowerer {
 		const strict = !isVariant(counter.type);
 		const basic = ctx.module.basic ? [lit(true)] : [];
 		this.loop(s, begun, step, rtCall('forCont', asValue(), end, step, ...basic), () => {
-			const sum = rtCall('add', asValue(), step, lit(strict));
+			// The body may have set the counter to an object, whose default member may answer later.
+			const counted = { expr: counter.read(), repr: counter.repr, type: counter.type };
+			const sum = rtCall('add', toValue(this.L.scalar(counted)), step, lit(strict));
 			return [
 				counter.write(toRepr({ expr: sum, repr: { kind: 'value', vt: 12 }, type: counter.type })),
 			];

@@ -164,7 +164,7 @@ export class Compiler {
 			let factory: JsExpr = lit(null);
 			if (isArray) factory = arrow([], init.array(element, f.bounds));
 			else if (f.isNew && element.kind === 'object')
-				factory = arrow([], rtCall('sy', createObject(program, element)));
+				factory = arrow([], createObject(program, element));
 			elements.push(lit(isArray ? storageVtOf(element) : null));
 			flat.push(lit(f.name), lit(isArray ? 8192 : storageVtOf(element)), fixed, nested, factory);
 		}

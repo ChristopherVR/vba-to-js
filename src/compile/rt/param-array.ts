@@ -9,11 +9,16 @@ import {
 	retain,
 	VbaArray,
 	type Bound,
+	type MaybePromise,
 	type Ref,
 	type Value,
 	type VbaEnv,
 } from 'vba-interpreter/runtime';
 import { isRef, type LateArg } from './late-arg';
+import { isLazy, readRef } from './lazy';
+
+/** A variable's value: only a read of the element itself makes the object of an As New one. */
+const valueOf = (ref: Ref): Value => (isLazy(ref) ? ref.peek() : ref.get());
 
 export class ParamArray extends VbaArray {
 	private links: (Ref | null)[];
@@ -38,7 +43,7 @@ export class ParamArray extends VbaArray {
 	refresh(): this {
 		for (let i = 0; i < this.links.length; i++) {
 			const ref = this.links[i];
-			if (ref) this.data[i] = ref.get();
+			if (ref) this.data[i] = valueOf(ref);
 		}
 		return this;
 	}
@@ -85,6 +90,12 @@ export class ParamArray extends VbaArray {
 		return link ? (this.data[link.at] = link.ref.get()) : super.get(indices);
 	}
 
+	/** The element, once the variable it stands for has its object when it is declared As New. */
+	ensure(indices: readonly number[]): MaybePromise<Value> {
+		const link = this.link(indices);
+		return link ? readRef(link.ref) : super.get(indices);
+	}
+
 	override get1(index: number): Value {
 		return this.get([index]);
 	}
@@ -93,7 +104,7 @@ export class ParamArray extends VbaArray {
 		const link = this.link(indices);
 		if (!link) return super.set(indices, value);
 		link.ref.set(value);
-		this.data[link.at] = link.ref.get();
+		this.data[link.at] = valueOf(link.ref);
 	}
 
 	override set1(index: number, value: Value): void {

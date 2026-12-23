@@ -8,7 +8,6 @@ import {
 	letDefault,
 	letInto,
 	letPlaceOf,
-	letValue,
 	release,
 	retain,
 	vArr,
@@ -22,7 +21,7 @@ import {
 import { decodeSig, type ProcSig } from '../abi/signature';
 import { isRef, type Adapter, type LateArg, type LateProc, type NativeProc } from './adapt';
 import { ofClass, setv } from './class-values';
-import { letPort } from './let';
+import type { HostFacts } from './objects';
 import { readWithArgs, storeWithArgs } from './held-args';
 import { isP } from './promise';
 import { ClassInstance, CompiledClass, type ClassMember } from './classes';
@@ -77,6 +76,7 @@ export class ProgramRegistry {
 		private readonly entry: RunEntry,
 		private readonly assignArray: Storage['assignArr'],
 		private readonly forms: FormInstances,
+		private readonly host: HostFacts,
 	) {
 		forms.dropDefault = (form) => this.dropDefault(form);
 		forms.loaded.create = (name) => {
@@ -113,6 +113,7 @@ export class ProgramRegistry {
 		newEnum: string | null,
 		implementsList: readonly string[],
 		form = false,
+		broken?: () => never,
 	): CompiledClass => {
 		const cls = new CompiledClass({
 			name,
@@ -121,6 +122,8 @@ export class ProgramRegistry {
 			...(newEnum ? { newEnum } : {}),
 			implementsList,
 			life: this.life,
+			host: this.host,
+			...(broken ? { broken } : {}),
 			entry: this.entry,
 			...(form ? { form: this.forms } : {}),
 		});
@@ -148,7 +151,16 @@ export class ProgramRegistry {
 			cls.terminator = late;
 		const required = decoded.params.filter((p) => !p.optional && !p.paramArray).length;
 		const names = params.filter((_, i) => !decoded.params[i]?.paramArray);
-		cls.add(name, kind, late, names, isPublic, required, decoded.params.length === 0);
+		cls.add(
+			name,
+			kind,
+			late,
+			names,
+			isPublic,
+			required,
+			decoded.params.length === 0,
+			cls.options.broken,
+		);
 	};
 
 	/**
@@ -202,10 +214,11 @@ export class ProgramRegistry {
 			x === undefined ? EMPTY : isRef(x) ? x.get() : x;
 		const item = (v: Value, args: readonly LateArg[]): MaybePromise<Value> => {
 			// `obj.Items(1)`: an element of an array field, or the default member of an object field.
-			return args.length === 0 ? v : readWithArgs(v, args);
+			return args.length === 0 ? v : readWithArgs(v, args, this.host);
 		};
 		const withArgs = (self: unknown, kind: 'let' | 'set', args: readonly LateArg[]) => {
-			const store = (v: Value) => storeWithArgs(v, kind, args.slice(0, -1), valueOf(args.at(-1)));
+			const store = (v: Value) =>
+				storeWithArgs(v, kind, args.slice(0, -1), valueOf(args.at(-1)), this.host);
 			const held = read(self);
 			return done(isP(held) ? held.then(store) : store(held));
 		};
@@ -236,11 +249,11 @@ export class ProgramRegistry {
 					const target = read(self);
 					return done(
 						isP(target)
-							? target.then((t) => letDefault(t, x, letPort))
-							: letDefault(target, x, letPort),
+							? target.then((t) => letDefault(t, x, this.host.lets.port))
+							: letDefault(target, x, this.host.lets.port),
 					);
 				};
-				const once = letValue(value);
+				const once = this.host.lets.lv(value);
 				return isP(once) ? once.then(toObject) : toObject(once);
 			},
 			[],

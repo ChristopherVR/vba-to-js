@@ -8,6 +8,7 @@ import {
 	resolveDefaultMaybe,
 	tempRef,
 	VbaRuntimeError,
+	type Awaits,
 	type MaybePromise,
 	type Ref,
 	type Value,
@@ -41,7 +42,10 @@ const then = <T, R>(x: MaybePromise<T>, f: (v: T) => MaybePromise<R>): MaybeProm
 	isP(x) ? x.then(f) : f(x);
 
 export class Declares {
-	constructor(private readonly session: VbaSession) {}
+	constructor(
+		private readonly session: VbaSession,
+		private readonly awaits: Awaits,
+	) {}
 
 	/** `flat`: name, scalar type, ByVal, Optional and ParamArray of each parameter in turn. */
 	readonly defDll = (
@@ -118,6 +122,6 @@ export class Declares {
 
 	private convert(vt: number | null, v: Value): MaybePromise<Value> {
 		if (vt === null) return v;
-		return then(resolveDefaultMaybe(v), (s) => letAs(vt, s, this.session));
+		return then(resolveDefaultMaybe(v, 0, this.awaits), (s) => letAs(vt, s, this.session));
 	}
 }

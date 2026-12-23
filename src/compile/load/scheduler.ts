@@ -181,8 +181,7 @@ export class RunScheduler implements RunEntry {
 		this.active++;
 		try {
 			const started = body();
-			// Not a wait on the host: the program's own procedures park theirs.
-			const value = isP(started) ? await slot.g.wait(started) : started;
+			const value = isP(started) ? await slot.nest(started) : started;
 			if (returns && value) escape(value);
 			return completed(returns ? value : undefined, slot.g.executed);
 		} catch (e) {

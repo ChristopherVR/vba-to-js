@@ -25,6 +25,7 @@ import { ERL_AT_ERROR } from '../internal';
 import type { Lowering } from '../lowering';
 import { storageVtOf, type Lowered } from '../repr';
 import { ArgumentLowerer } from './args';
+import { NativeArgumentLowerer } from './native-args';
 import { createObject } from './objects';
 
 type Use = 'value' | 'statement';
@@ -40,9 +41,11 @@ const NO_ARGS: CallSite = { params: [], rest: [] };
 
 export class CallLowerer {
 	readonly args: ArgumentLowerer;
+	readonly native: NativeArgumentLowerer;
 
 	constructor(private readonly L: Lowering) {
 		this.args = new ArgumentLowerer(L);
+		this.native = new NativeArgumentLowerer(L, this.args);
 	}
 
 	value(node: Expression, target: Expression, args: readonly Argument[]): Lowered {
@@ -140,12 +143,12 @@ export class CallLowerer {
 		const proc = use === 'statement' ? (group.method ?? group.get) : group.reader;
 		if (!proc) throw new LowerError(`${group.name} cannot be called here`, target.span);
 		const binding = this.L.ctx.bound.binding(target) ?? null;
-		const receiver = this.receiver(target, binding, proc, site);
-		if (receiver === 'late') return this.lateProcedure(target, proc, site, use);
+		if (this.isLate(target, binding, proc)) return this.lateProcedure(target, proc, site, use);
 		const id = this.L.ctx.program.procs.get(proc);
 		if (!id) throw new LowerError(`No code for ${proc.qualifiedName}`, target.span);
 		const backs: JsId[] = [];
-		const native = this.args.native(proc, site, backs);
+		const { args: native, drops } = this.native.lower(proc, site, backs);
+		const receiver = this.receiver(target, binding, proc, site, drops);
 		const callExpr = call(id, ...(receiver ? [receiver] : []), ...native);
 		const called = this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc));
 		const settled = backs.length > 0 ? rtCall('back', called, ...backs) : called;
@@ -177,22 +180,37 @@ export class CallLowerer {
 		return this.procedure(target, group, NO_ARGS, 'value');
 	}
 
-	/** The instance argument a procedure needs: none, `$me`, an object's instance, or late. */
+	/** Whether the class of the object a call is made on decides the procedure: an interface. */
+	private isLate(target: Expression, b: Binding | null, proc: BoundProcedure): boolean {
+		return (
+			b?.kind === 'procedure' &&
+			b.receiver === 'object' &&
+			target.kind === 'MemberAccess' &&
+			proc.module.hasMe &&
+			proc.module.kind !== 'document' &&
+			this.L.ctx.program.analysis.interfaces.has(proc.module)
+		);
+	}
+
+	/**
+	 * The instance argument a procedure needs: none, `$me` or an object's instance, held when its
+	 * arguments, evaluated or converted (`drops`), can drop it.
+	 */
 	private receiver(
 		target: Expression,
 		b: Binding | null,
 		proc: BoundProcedure,
 		site: CallSite,
-	): JsExpr | null | 'late' {
+		drops: boolean,
+	): JsExpr | null {
 		const module = proc.module;
 		if (!module.hasMe) return null;
 		if (module.kind === 'document') {
 			return module === this.L.ctx.module ? ME : this.L.exprs.names.document(module);
 		}
 		if (b?.kind === 'procedure' && b.receiver === 'object' && target.kind === 'MemberAccess') {
-			if (this.L.ctx.program.analysis.interfaces.has(module)) return 'late';
 			const later = [...site.params.map((a) => a?.expression), ...site.rest];
-			return rtCall('self', this.L.held.lend(this.L.exprs.names.object(target), later));
+			return rtCall('self', this.L.held.lend(this.L.exprs.names.object(target), later, drops));
 		}
 		return ME;
 	}
@@ -250,18 +268,30 @@ export class CallLowerer {
 				const t = this.L.typeOf(e);
 				return t.kind === 'object' || t.kind === 'variant' || listsObjects(entry, t);
 			});
+		// The default member of one argument may drop another.
+		const sources = [...site.params.map((a) => a?.expression), ...site.rest];
+		const through =
+			mayRead &&
+			this.L.ctx.lifetime &&
+			sources.length > 1 &&
+			sources.some((e) => this.L.held.holds(e));
+		const finished = (expr: JsExpr): JsExpr => {
+			const settled = entry.async || mayRead ? this.L.settle(expr) : expr;
+			return through ? this.L.held.after(sources, settled) : settled;
+		};
 		const result = (expr: JsExpr): Lowered => ({
-			expr: entry.async || mayRead ? this.L.settle(expr) : expr,
+			expr: finished(expr),
 			repr: { kind: 'value', vt: 12 },
 			type: entry.returns,
 			...(entry.mayReturnObject ? {} : { simple: true as const }),
 		});
 		// `VBA.Width 1, 5` is the statement `Width #1, 5`.
-		if (entry.runtime === 'fileWidth') return result(rtCall('fWidth', ...this.args.library(site)));
+		if (entry.runtime === 'fileWidth')
+			return result(rtCall('fWidth', ...this.args.library(site, through)));
 		if (entry.convention === 'special') return result(this.special(entry, site, target));
 		const args = entry.paramArray
-			? this.args.libraryRest(site, entry.params.length - 1)
-			: this.args.library(site);
+			? this.args.libraryRest(site, entry.params.length - 1, through)
+			: this.args.library(site, through);
 		const fn = prop(rt('B'), libraryKey(entry.runtime ?? ''));
 		// CDate(3000000) raises 6 from a literal or typed operand, 13 from a Variant.
 		if (entry.convention === 'conversion' && facts.typedArgument) args.push(lit(true));
@@ -343,8 +373,14 @@ export class CallLowerer {
 			const read = rtCall('autoEl', arr, this.args.indices(args), create);
 			return { expr: this.L.settle(read), repr: { kind: 'value', vt }, type: elementType };
 		}
+		const b = this.L.ctx.bound.binding(target);
+		// A variable declared As New may stand behind an element of a ParamArray.
+		const waits =
+			b?.kind === 'param' && b.symbol.paramArray && this.L.ctx.program.analysis.lazyWaits;
 		return {
-			expr: method(arr, 'get', this.args.indices(args)),
+			expr: waits
+				? this.L.settle(rtCall('elN', arr, this.args.indices(args)))
+				: method(arr, 'get', this.args.indices(args)),
 			repr: { kind: 'value', vt },
 			type: elementType,
 		};

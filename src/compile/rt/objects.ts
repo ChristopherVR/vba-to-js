@@ -5,25 +5,26 @@
 import {
 	elemRef,
 	escape,
-	hostLet,
 	isCountingStore,
 	letInto,
 	letMember,
 	letPlaceOf,
 	resolveDefaultMaybe,
-	MISSING,
 	VbaRuntimeError,
+	type Awaits,
 	type MaybePromise,
 	type NamedArgs,
-	type Ref,
 	type Value,
 	type VbaObject,
 	type VObj,
 } from 'vba-interpreter/runtime';
 import { settleArguments, settleMember } from './library-arguments';
-import { isLateTarget, isRef, type LateArg, type LateNamed } from './adapt';
-import { letPort } from './let';
-import { isP } from './promise';
+import { isLateTarget, type LateArg, type LateNamed } from './adapt';
+import type { Lets } from './let';
+import { whileAllHeld } from './holding';
+import { hostValue, objectsOf, withValues } from './host-arguments';
+import { heldBy } from './pins';
+import { isP, sy } from './promise';
 
 /** The object a value refers to: error 424 for a non-object, 91 for Nothing. */
 export function objectOf(v: Value): VbaObject {
@@ -51,36 +52,7 @@ export function setMember(
 }
 
 /** True for a Promise (or any thenable), without naming a global. */
-export { isP };
-
-/** A host observes a named argument at evaluation time, even when a later argument writes
- * the variable. A project member instead receives its live reference. */
-class NamedRef implements Ref {
-	readonly snapshot: Value;
-	constructor(private readonly place: Ref) {
-		this.snapshot = place.get();
-	}
-	get(): Value {
-		return this.place.get();
-	}
-	set(value: Value): void {
-		this.place.set(value);
-	}
-}
-export const namedRef = (place: Ref): Ref => new NamedRef(place);
-export const hostValue = (a: LateArg): Value =>
-	a instanceof NamedRef ? a.snapshot : isRef(a) ? a.get() : a;
-
-/** Named arguments as a host object receives them: values. */
-const hostNamed = (named: LateNamed | undefined): NamedArgs | undefined =>
-	named && new Map(Array.from(named, ([key, a]) => [key, hostValue(a)]));
-
-/** Named arguments from parallel lists (names are lower-cased, as the protocol expects). */
-export function named(names: readonly string[], values: readonly LateArg[]): LateNamed {
-	const map = new Map<string, LateArg>();
-	names.forEach((n, i) => map.set(n.toLowerCase(), values[i] ?? MISSING));
-	return map;
-}
+export { isP, sy };
 
 /** Only project classes see references. A document's host follows the same protocol as
  * any other host, including for objects passed by name. */
@@ -90,8 +62,10 @@ export function invokeHost(
 	name: string,
 	args: readonly LateArg[],
 	nm: LateNamed | undefined,
-	counting: boolean,
+	facts: HostFacts,
 ): MaybePromise<Value> {
+	const waits = objectsOf(args);
+	if (waits) return waits.then(() => invokeHost(target, kind, name, args, nm, facts));
 	const counts = isCountingStore(target);
 	const read = (a: LateArg): Value => {
 		const value = hostValue(a);
@@ -101,12 +75,21 @@ export function invokeHost(
 	const named: NamedArgs | undefined = nm
 		? new Map(Array.from(nm, ([key, value]) => [key, read(value)]))
 		: undefined;
-	return ownCall(target, kind, name, values, named, counting);
+	return ownCall(target, kind, name, values, named, facts);
+}
+
+/** What a call to a host needs to know of the program. */
+export interface HostFacts {
+	/** The program counts object references. */
+	readonly counting: boolean;
+	/** Sees each Promise of a host the runtime waits on itself. */
+	readonly awaits: Awaits;
+	readonly lets: Lets;
 }
 
 /**
  * Calls a member once the default members its arguments give the runtime's own objects are read.
- * Only a program that counts objects (`counting`) looks at what a host returns.
+ * Only a program that counts objects looks at what a host returns.
  */
 export function ownCall(
 	target: VbaObject,
@@ -114,13 +97,13 @@ export function ownCall(
 	name: string,
 	values: readonly Value[],
 	named: NamedArgs | undefined,
-	counting: boolean,
+	facts: HostFacts,
 ): MaybePromise<Value> {
-	const given = settleMember(target, name, values, named);
+	const given = settleMember(target, name, values, named, facts.awaits);
 	const r = isP(given)
 		? given.then((a) => target[kind](name, a.args, a.named))
 		: target[kind](name, given.args, given.named);
-	if (!counting) return r;
+	if (!facts.counting) return r;
 	if (isP(r)) return r.then((v) => hosted(target, v));
 	return hosted(target, r);
 }
@@ -130,24 +113,23 @@ function hosted(target: VbaObject, v: Value): Value {
 	return (v.vt === 8192 || v.vt === 36) && !isCountingStore(target) ? kept(v) : v;
 }
 
-/** Uses an array element, once any object given as an index has its default member read. */
+/**
+ * Uses an array element, once any object given as an index has its default member read: that code may
+ * drop the array, the other indexes or the value to store, which `held` lists.
+ */
 export function indexed<T>(
 	args: readonly Value[],
 	ix: (a: Value) => number,
 	use: (at: readonly number[]) => MaybePromise<T>,
+	awaits: Awaits,
+	...held: readonly Value[]
 ): MaybePromise<T> {
-	const given = settleArguments('index', args);
 	const run = (list: readonly unknown[]) => use((list as readonly Value[]).map(ix));
-	return isP(given) ? given.then(run) : run(given);
-}
-
-/** A result a synchronous procedure needs now: a Promise means a host answered late (error 51). */
-export function sy<T>(x: MaybePromise<T>): T {
-	if (isP(x)) {
-		x.catch(() => undefined);
-		throw new VbaRuntimeError(51, 'A host object answered asynchronously in synchronous code');
-	}
-	return x;
+	if (!args.some((a) => a.vt === 9)) return run(args);
+	return whileAllHeld([...held, ...args], () => {
+		const given = settleArguments('index', args, 0, awaits);
+		return isP(given) ? given.then(run) : run(given);
+	});
 }
 
 /** `obj.[_NewEnum]` on an enumerable host object (a Collection): an object that enumerates it. */
@@ -175,33 +157,33 @@ export function letMemberOf(
 	name: string,
 	args: readonly LateArg[],
 	value: Value,
+	facts: HostFacts,
 	named?: LateNamed,
 ): MaybePromise<void> {
 	// The names belong to the member assigned, not to the default member of what it returns.
 	const names = (target: VbaObject, key: string) =>
 		target === object && key === name ? named : undefined;
-	return letMember<LateArg>(object, name, args, value, {
-		let: (target, key, indices, rhs) =>
-			isLateTarget(target)
-				? target.storeMember('let', key, indices, rhs, names(target, key))
-				: hostLet(
-						target,
-						key,
-						indices.map(hostValue),
-						rhs,
-						isCountingStore(target) ? undefined : escape,
-						hostNamed(names(target, key)),
-					),
-		get: (target, key, indices) =>
-			isLateTarget(target)
-				? target.invoke('get', key, indices, names(target, key))
-				: invokeHost(target, 'get', key, indices, names(target, key), true),
-	});
+	const store = () =>
+		letMember<LateArg>(object, name, args, value, {
+			let: (target, key, indices, rhs) =>
+				isLateTarget(target)
+					? target.storeMember('let', key, indices, rhs, names(target, key))
+					: withValues(indices, names(target, key), (values, given) =>
+							facts.lets.host(target, key, values, rhs, given),
+						),
+			get: (target, key, indices) =>
+				isLateTarget(target)
+					? target.invoke('get', key, indices, names(target, key))
+					: invokeHost(target, 'get', key, indices, names(target, key), facts),
+			awaits: facts.awaits,
+		});
+	if (value.vt !== 9 || !facts.counting) return store();
+	// The default member of the value may drop the object and what its member is given.
+	return whileAllHeld([{ vt: 9, v: object }, value, ...args.map(heldBy)], store);
 }
 
 export class ObjectAccess {
-	/** `counting`: the program counts object references. */
-	constructor(private readonly counting: boolean) {}
+	constructor(private readonly facts: HostFacts) {}
 
 	/** `obj.name(args)` read as a value. */
 	readonly mget = (
@@ -230,7 +212,7 @@ export class ObjectAccess {
 		const target = objectOf(o);
 		if (isLateTarget(target)) return target.invoke(kind, name, args, nm);
 		if (name.toLowerCase() === '_newenum' && target.enumerate) return enumerator(target);
-		return invokeHost(target, kind, name, args, nm, this.counting);
+		return invokeHost(target, kind, name, args, nm, this.facts);
 	}
 
 	/** `obj.name(args) = value`: a compiled class takes the value as it is, a host its Let value. */
@@ -241,7 +223,7 @@ export class ObjectAccess {
 		value: Value,
 		named?: LateNamed,
 	): MaybePromise<void> => {
-		return letMemberOf(objectOf(o), name, args, value, named);
+		return letMemberOf(objectOf(o), name, args, value, this.facts, named);
 	};
 
 	/** `Set obj.name(args) = value`. */
@@ -256,7 +238,7 @@ export class ObjectAccess {
 		const target = objectOf(o);
 		return isLateTarget(target)
 			? target.storeMember('set', name, args, value, named)
-			: setMember(target, name, args.map(hostValue), value, hostNamed(named));
+			: withValues(args, named, (values, names) => setMember(target, name, values, value, names));
 	};
 
 	/**
@@ -274,9 +256,9 @@ export class ObjectAccess {
 			if (named) return this.mget(v, '', args, named);
 			return isLateTarget(target)
 				? target.get('', args)
-				: ownCall(target, 'get', '', args, undefined, this.counting);
+				: ownCall(target, 'get', '', args, undefined, this.facts);
 		}
-		if (v.vt === 8192) return indexed(args, ix, (at) => v.v.get(at));
+		if (v.vt === 8192) return indexed(args, ix, (at) => v.v.get(at), this.facts.awaits, v);
 		throw new VbaRuntimeError(13);
 	};
 
@@ -292,17 +274,25 @@ export class ObjectAccess {
 		if (named && v.vt === 9) return this.mlet(v, '', args, value, named);
 		if (v.vt === 8192) {
 			const a = v.v;
-			return indexed(args, ix, (indices) => {
-				// Only array storage permits implicit object assignment. A default
-				// property below still receives a Let, even in plain Basic.
-				if (basic && (a.elemVt === 9 || a.elemVt === 12)) {
-					if (a.elemVt === 9 && value.vt !== 9) throw new VbaRuntimeError(424);
-					return a.set(indices, value);
-				}
-				return letInto(elemRef(a, indices), letPlaceOf(a.elemVt), value, letPort);
-			});
+			const { lets } = this.facts;
+			return indexed(
+				args,
+				ix,
+				(indices) => {
+					// Only array storage permits implicit object assignment. A default
+					// property below still receives a Let, even in plain Basic.
+					if (basic && (a.elemVt === 9 || a.elemVt === 12)) {
+						if (a.elemVt === 9 && value.vt !== 9) throw new VbaRuntimeError(424);
+						return a.set(indices, value);
+					}
+					return letInto(elemRef(a, indices), letPlaceOf(a.elemVt), value, lets.port);
+				},
+				this.facts.awaits,
+				v,
+				value,
+			);
 		}
-		if (v.vt === 9) return letMember(objectOf(v), '', args, value, letPort);
+		if (v.vt === 9) return this.mlet(v, '', args, value);
 		throw new VbaRuntimeError(13);
 	};
 
@@ -319,11 +309,13 @@ export class ObjectAccess {
 	): MaybePromise<void> => {
 		if (value.vt !== 9) throw new VbaRuntimeError(424);
 		if (named && v.vt === 9) return this.mset(v, '', args, value, named);
-		if (v.vt === 8192) return indexed(args, ix, (at) => v.v.set(at, value));
+		if (v.vt === 8192)
+			return indexed(args, ix, (at) => v.v.set(at, value), this.facts.awaits, v, value);
 		if (v.vt === 9) return setMember(objectOf(v), '', args, value);
 		throw new VbaRuntimeError(13);
 	};
 
 	/** The simple value of an operand: an object's default member (possibly asynchronous). */
-	readonly dv = (v: Value): MaybePromise<Value> => (v.vt === 9 ? resolveDefaultMaybe(v) : v);
+	readonly dv = (v: Value): MaybePromise<Value> =>
+		v.vt === 9 ? resolveDefaultMaybe(v, 0, this.facts.awaits) : v;
 }

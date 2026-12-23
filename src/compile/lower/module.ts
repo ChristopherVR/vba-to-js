@@ -125,7 +125,8 @@ export class ModuleCompiler {
 		const L = new Lowering(ctx);
 		const init = new InitialValues(L);
 		const shared = [...m.variables, ...m.procedures.flatMap((x) => x.statics)];
-		if (m.perInstance) out.classes.push(this.defineClass(m, shared, init));
+		if (m.perInstance)
+			out.classes.push(this.defineClass(m, shared, (v) => init.of(v.type, v.bounds)));
 		else {
 			for (const v of shared) {
 				const id = this.program.moduleVars.get(v) as JsId;
@@ -133,48 +134,60 @@ export class ModuleCompiler {
 				out.init.push(exprStmt(assign(id, init.of(v.type, v.bounds))));
 			}
 		}
-		if (m.kind === 'document') {
-			const cls = this.program.classes.get(m) as JsId;
-			const doc = this.program.documents.get(m) as JsId;
-			out.classes.push(
-				constStmt(
-					cls,
-					rtCall('defClass', lit(m.name), arrow([ME], []), lit(null), lit(null), array([])),
-				),
-			);
-			out.classes.push(constStmt(doc, rtCall('defDoc', lit(m.name), cls)));
-		}
-		if (m.perInstance) {
-			const cls = this.program.classes.get(m) as JsId;
-			for (const v of m.variables) {
-				if (!v.isPublic) continue;
-				const r = reprOf(v.type);
-				const vt = r.kind === 'array' ? r.elemVt : r.vt;
-				const key = lit(this.program.fields.get(v) as string);
-				// `Public Items As New Collection`: created the first time it is read through the class.
-				const create =
-					v.isNew && v.type.kind === 'object'
-						? arrow([], createObject(this.program, v.type))
-						: lit(null);
-				// `Set watcher.Source = x` connects the handlers as a Set inside the class does.
-				const events = this.program.eventSlots.get(v);
-				const slot = events ? [lit(events.field), arrow([], events.handlers)] : [];
-				// An object of another class is error 13, as in a variable.
-				const only = checkedClass(v.type);
-				if (only !== null) slot.push(...(events ? [] : [lit(null), lit(null)]), lit(only));
-				out.registrations.push(
-					exprStmt(
-						rtCall('defField', cls, lit(v.name), key, lit(r.kind), lit(vt), create, ...slot),
-					),
-				);
-			}
-		}
+		if (m.kind === 'document') this.defineDocument(m, out, []);
+		if (m.perInstance) this.publicFields(m, out);
 		this.emitEvents(m, shared, out);
 		if (this.program.isLazyForm(m.name)) out.registrations.push(this.lazyForm(m, shared, init));
 		for (const proc of m.procedures) {
 			const id = this.program.procs.get(proc) as JsId;
 			out.functions.push({ k: 'function', fn: this.procedures.compile(proc, id) });
 			out.registrations.push(this.register(m, proc, id));
+		}
+	}
+
+	/** The class behind a document module, and its object. */
+	private defineDocument(m: BoundModule, out: ProgramSections, broken: readonly JsExpr[]): void {
+		const cls = this.program.classes.get(m) as JsId;
+		const doc = this.program.documents.get(m) as JsId;
+		out.classes.push(
+			constStmt(
+				cls,
+				rtCall(
+					'defClass',
+					lit(m.name),
+					arrow([ME], []),
+					lit(null),
+					lit(null),
+					array([]),
+					...(broken.length > 0 ? [lit(false), ...broken] : []),
+				),
+			),
+		);
+		out.classes.push(constStmt(doc, rtCall('defDoc', lit(m.name), cls)));
+	}
+
+	/** The public variables of a class module, reachable as `obj.Name`. */
+	private publicFields(m: BoundModule, out: ProgramSections): void {
+		const cls = this.program.classes.get(m) as JsId;
+		for (const v of m.variables) {
+			if (!v.isPublic) continue;
+			const r = reprOf(v.type);
+			const vt = r.kind === 'array' ? r.elemVt : r.vt;
+			const key = lit(this.program.fields.get(v) as string);
+			// `Public Items As New Collection`: created the first time it is read through the class.
+			const create =
+				v.isNew && v.type.kind === 'object'
+					? arrow([], createObject(this.program, v.type))
+					: lit(null);
+			// `Set watcher.Source = x` connects the handlers as a Set inside the class does.
+			const events = this.program.eventSlots.get(v);
+			const slot = events ? [lit(events.field), arrow([], events.handlers)] : [];
+			// An object of another class is error 13, as in a variable.
+			const only = checkedClass(v.type);
+			if (only !== null) slot.push(...(events ? [] : [lit(null), lit(null)]), lit(only));
+			out.registrations.push(
+				exprStmt(rtCall('defField', cls, lit(v.name), key, lit(r.kind), lit(vt), create, ...slot)),
+			);
 		}
 	}
 
@@ -188,19 +201,13 @@ export class ModuleCompiler {
 		const ctx = new ProcContext(this.program, m, null);
 		const init = new InitialValues(new Lowering(ctx));
 		const shared = [...m.variables, ...m.procedures.flatMap((x) => x.statics)];
-		if (m.perInstance || m.kind === 'document') {
-			const cls = this.program.classes.get(m) as JsId;
+		if (m.perInstance) {
 			out.classes.push(
-				constStmt(
-					cls,
-					rtCall('defClass', lit(m.name), arrow([ME], []), lit(null), lit(null), array([])),
-				),
+				this.defineClass(m, shared, (v) => this.initialOrEmpty(init, v), this.compileError(m)),
 			);
-			if (m.kind === 'document') {
-				const doc = this.program.documents.get(m) as JsId;
-				out.classes.push(constStmt(doc, rtCall('defDoc', lit(m.name), cls)));
-			}
+			this.publicFields(m, out);
 		}
+		if (m.kind === 'document') this.defineDocument(m, out, this.compileError(m));
 		if (!m.perInstance) {
 			for (const v of shared) {
 				const id = this.program.moduleVars.get(v) as JsId;
@@ -223,6 +230,11 @@ export class ModuleCompiler {
 		}
 	}
 
+	/** What raises the compile error of a class module when one of its members is called. */
+	private compileError(m: BoundModule): readonly JsExpr[] {
+		return [arrow([], rtCall('broken', lit(m.name)))];
+	}
+
 	/** A variable's initial value, or Empty when its declaration cannot be lowered. */
 	private initialOrEmpty(init: InitialValues, v: VariableSymbol): JsExpr {
 		try {
@@ -236,12 +248,13 @@ export class ModuleCompiler {
 	private defineClass(
 		m: BoundModule,
 		fields: readonly VariableSymbol[],
-		init: InitialValues,
+		initial: (v: VariableSymbol) => JsExpr,
+		broken: readonly JsExpr[] = [],
 	): JsStmt {
 		const body: JsStmt[] = [];
 		for (const v of fields) {
 			const key = this.program.fields.get(v) as string;
-			body.push(exprStmt(assign(prop(prop(ME, 'f'), key), init.of(v.type, v.bounds))));
+			body.push(exprStmt(assign(prop(prop(ME, 'f'), key), initial(v))));
 		}
 		for (const v of fields) {
 			const slot = this.program.eventSlots.get(v);
@@ -258,7 +271,8 @@ export class ModuleCompiler {
 				lit(m.defaultMember?.name ?? null),
 				lit(m.newEnum?.name ?? null),
 				array(m.implements.map((i) => lit(i.name))),
-				...(m.kind === 'form' ? [lit(true)] : []),
+				...(m.kind === 'form' || broken.length > 0 ? [lit(m.kind === 'form')] : []),
+				...broken,
 			),
 		);
 	}

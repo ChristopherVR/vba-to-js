@@ -34,6 +34,6 @@ export function refArgument(
 	const v = ref.get();
 	const use = (x: Value): Ref =>
 		converts ? adapter.converted(ref, vt, x) : adapter.convertedRef(ref, vt, x);
-	const simple = v.vt === 9 ? resolveDefaultMaybe(v) : v;
+	const simple = v.vt === 9 ? resolveDefaultMaybe(v, 0, adapter.awaits) : v;
 	return isP(simple) ? simple.then(use) : use(simple);
 }

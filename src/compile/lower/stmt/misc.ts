@@ -12,7 +12,7 @@ import type {
 	ReDimStatement,
 } from 'vba-interpreter/lang';
 import { storageVtOf } from '../repr';
-import { array, exprStmt, lit, method, prop, rtCall } from '../../ir/build';
+import { array, assign, exprStmt, lit, method, prop, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
@@ -57,12 +57,7 @@ export class MiscLowerer {
 		for (const c of s.clauses) {
 			const b = this.L.ctx.bound.binding(c.target);
 			const place = b ? this.L.exprs.names.place(b) : null;
-			const bounds = array(
-				c.bounds.flatMap((d) => [
-					d.lower ? this.L.raw(d.lower, 3) : lit(base),
-					this.L.raw(d.upper, 3),
-				]),
-			);
+			const bounds = this.bounds(c, base, place !== null, out);
 			if (!place) {
 				if (b?.kind !== 'udtField' || c.target.kind !== 'MemberAccess') {
 					throw new LowerError('ReDim needs an array variable', c.span);
@@ -104,6 +99,24 @@ export class MiscLowerer {
 		return out;
 	}
 
+	/** The bounds of a ReDim, evaluated before its array is looked up when that can show. */
+	private bounds(c: ReDimClause, base: number, variable: boolean, before: JsStmt[]): JsExpr {
+		const bounds = array(
+			c.bounds.flatMap((d) => [
+				d.lower ? this.L.raw(d.lower, 3) : lit(base),
+				this.L.raw(d.upper, 3),
+			]),
+		);
+		const given = c.bounds.flatMap((d) => (d.lower ? [d.lower, d.upper] : [d.upper]));
+		const early = (e: Expression) =>
+			// A bound may also fail to convert, before an index of the array's element runs code.
+			variable ? this.L.held.runs(e) : e.kind !== 'NumberLiteral';
+		if (!given.some(early)) return bounds;
+		const t = this.L.ctx.declare(this.L.ctx.temp('bounds'));
+		before.push(exprStmt(assign(t, bounds)));
+		return t;
+	}
+
 	/** What a Variant holds after ReDim, whose `As` clause gives a new array its element type. */
 	private resized(c: ReDimClause, held: JsExpr, bounds: JsExpr, preserve: boolean): JsExpr {
 		const { bound, module } = this.L.ctx;
@@ -120,15 +133,10 @@ export class MiscLowerer {
 	}
 
 	midAssignment(s: MidAssignmentStatement): JsStmt[] {
-		const target = this.L.expr(s.target);
-		const updated = rtCall(
-			s.function === 'MidB' ? 'midBSet' : 'midSet',
-			this.L.coerce.toValue(target),
-			this.L.simpleValue(s.start),
-			s.length ? this.L.simpleValue(s.length) : lit(undefined),
-			this.L.simpleValue(s.value),
+		const fn = s.function === 'MidB' ? 'midBSet' : 'midSet';
+		return this.inPlace(s.target, [s.start, s.length, s.value], (target, values) =>
+			rtCall(fn, target, ...values),
 		);
-		return this.storeString(s.target, updated);
 	}
 
 	lset(s: LSetStatement): JsStmt[] {
@@ -136,17 +144,45 @@ export class MiscLowerer {
 			// Between records: the runtime copies the source's image into the target in place.
 			return [exprStmt(rtCall('lsetRec', this.L.value(s.target), this.L.value(s.value)))];
 		}
-		const target = this.L.coerce.toValue(this.L.expr(s.target));
 		const fn = s.kind === 'LSet' ? 'lset' : 'rset';
-		return this.storeString(s.target, rtCall(fn, target, this.L.simpleValue(s.value)));
+		return this.inPlace(s.target, [s.value], (target, values) => rtCall(fn, target, ...values));
 	}
 
-	private storeString(target: Expression, value: JsExpr): JsStmt[] {
+	/**
+	 * Replaces part of the string in `target`. The operands are evaluated before the target is looked
+	 * up, once: an operand may change it, and its index may run code.
+	 */
+	private inPlace(
+		target: Expression,
+		operands: readonly (Expression | null)[],
+		replaced: (target: JsExpr, values: readonly JsExpr[]) => JsExpr,
+	): JsStmt[] {
+		const { ctx, held, calls } = this.L;
+		const once = held.runs(target) && calls.args.isReference(target);
+		const out: JsStmt[] = [];
+		const first = (value: JsExpr, name: string): JsExpr => {
+			const t = ctx.declare(ctx.temp(name));
+			out.push(exprStmt(assign(t, value)));
+			return t;
+		};
+		const early = once || operands.some((e) => held.runs(e));
+		const values = operands.map((e) => {
+			if (!e) return lit(undefined);
+			const value = this.L.simpleValue(e);
+			return early && e.kind !== 'NumberLiteral' && e.kind !== 'StringLiteral'
+				? first(value, 'part')
+				: value;
+		});
+		if (once) {
+			const ref = first(calls.args.reference(target), 'target');
+			out.push(exprStmt(method(ref, 'set', replaced(method(ref, 'get'), values))));
+			return out;
+		}
 		const rhs = {
-			expr: value,
+			expr: replaced(this.L.coerce.toValue(this.L.expr(target)), values),
 			repr: { kind: 'value', vt: 8 } as const,
 			type: this.L.typeOf(target),
 		};
-		return this.scope.assignments.store(target, rhs, null, false);
+		return [...out, ...this.scope.assignments.store(target, rhs, null, false)];
 	}
 }

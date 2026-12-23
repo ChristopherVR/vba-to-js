@@ -2,8 +2,9 @@
 // `ThisWorkbook`), members of the `globalObject` used as unqualified names (`Range("A1")`), and
 // unqualified names inside a document module, which resolve on the host object it extends first.
 import {
+	tempRef,
+	type Ref,
 	letMember,
-	letValue,
 	VbaRuntimeError,
 	vObj,
 	type MaybePromise,
@@ -11,8 +12,7 @@ import {
 	type Value,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
-import { letPort } from './let';
-import { letMemberOf, setMember } from './objects';
+import { letMemberOf, setMember, type HostFacts } from './objects';
 import { isP } from './promise';
 
 /** Error 438 from the global object means the name is not one of its members. */
@@ -26,6 +26,7 @@ export class GlobalScope {
 	constructor(
 		globals: Readonly<Record<string, VbaObject>>,
 		private readonly globalObject: VbaObject | undefined,
+		private readonly host: HostFacts,
 	) {
 		for (const [name, obj] of Object.entries(globals))
 			this.byName.set(name.toLowerCase(), vObj(obj));
@@ -62,7 +63,7 @@ export class GlobalScope {
 	}
 
 	readonly glet = (name: string, args: readonly Value[], value: Value): MaybePromise<void> =>
-		letMember(this.target(name), name, args, value, letPort);
+		letMember(this.target(name), name, args, value, this.host.lets.port);
 
 	/**
 	 * A name declared nowhere, read at run time: a member of the document module's host object
@@ -89,6 +90,18 @@ export class GlobalScope {
 		);
 	};
 
+	/** A dynamic name passed by reference: the variable `local` when no host member has the name. */
+	readonly dynRef = (me: VbaObject | null, name: string, local: Ref): MaybePromise<Ref> => {
+		let own = false;
+		const fallback = (): Value => {
+			own = true;
+			return local.get();
+		};
+		const r = this.dyn(me, name, [], fallback, false);
+		const pick = (v: Value): Ref => (own ? local : tempRef(v));
+		return isP(r) ? r.then(pick) : pick(r);
+	};
+
 	/**
 	 * A dynamic name assigned: the host members first, then the implicit local `fallback` (a
 	 * Variant, which stores an object's default member read once).
@@ -106,11 +119,11 @@ export class GlobalScope {
 		const store = (object: VbaObject) =>
 			set
 				? setMember(object, name, args, value, named)
-				: letMemberOf(object, name, args, value, named);
+				: letMemberOf(object, name, args, value, this.host, named);
 		const local = fallback
 			? (): MaybePromise<void> => {
 					if (set || named || args.length > 0) return fallback(value, args, named);
-					const v = letValue(value);
+					const v = this.host.lets.lv(value);
 					return isP(v) ? v.then((val) => fallback(val, args)) : fallback(v, args);
 				}
 			: null;
