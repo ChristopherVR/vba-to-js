@@ -12,6 +12,7 @@ import {
 	DISPATCH_PREFIX,
 	FRIEND_MARKER,
 	INTERFACE_MEMBERS,
+	MEMBER_CLASSES,
 	NEW_ENUM,
 	OWNED_FIELDS,
 	PRAGMA,
@@ -42,20 +43,21 @@ function isDispatchMetadata(m: B.Node): boolean {
 		!!m.readonly &&
 		!m.computed &&
 		m.key.type === 'StringLiteral' &&
-		([
-			DEFAULT_GET,
-			DEFAULT_LET,
-			DEFAULT_SET,
-			NEW_ENUM,
-			INTERFACE_MEMBERS,
-			STORED_MEMBERS,
-			RESULT_TYPES,
-		].includes(m.key.value) ||
-			(m.key.value.startsWith(DISPATCH_PREFIX) &&
-				/^(get|let|set|ref|params|types|alias):[^:]+$/.test(
-					m.key.value.slice(DISPATCH_PREFIX.length),
-				))) &&
-		m.value?.type === 'StringLiteral'
+		(m.key.value === MEMBER_CLASSES ||
+			(([
+				DEFAULT_GET,
+				DEFAULT_LET,
+				DEFAULT_SET,
+				NEW_ENUM,
+				INTERFACE_MEMBERS,
+				STORED_MEMBERS,
+				RESULT_TYPES,
+			].includes(m.key.value) ||
+				(m.key.value.startsWith(DISPATCH_PREFIX) &&
+					/^(get|let|set|ref|params|types|alias):[^:]+$/.test(
+						m.key.value.slice(DISPATCH_PREFIX.length),
+					))) &&
+				m.value?.type === 'StringLiteral'))
 	);
 }
 

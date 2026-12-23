@@ -54,6 +54,17 @@ export class ReferenceTranslator {
 		return call(this.x.helper('typedRef'), [reference, str(name)]);
 	}
 
+	/** Whether `e` holds objects of one class, and a parameter of type `param` takes others too. */
+	isNarrower(e: Expression, param: StaticType): boolean {
+		const type = this.x.typeOf(e);
+		return (
+			param.kind === 'object' &&
+			type.kind === 'object' &&
+			param.className?.toLowerCase() !== type.className?.toLowerCase() &&
+			declaredClasses(this.x, type).length > 0
+		);
+	}
+
 	/**
 	 * `reference` for a parameter of a type of its own. An element of the array a Variant holds can
 	 * be of any type, which the parameter converts.

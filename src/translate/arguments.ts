@@ -271,7 +271,7 @@ export class ArgumentTranslator {
 				if (nullText.has(param) && !nullText.reads(e) && !nullText.holds(e))
 					warnPlain(this.x, param, e);
 				const place =
-					param.type.kind === 'variant'
+					param.type.kind === 'variant' || this.refs.isNarrower(e, param.type)
 						? this.refs.typed(e, reference)
 						: this.refs.converted(e, reference, param.type);
 				if (e.kind === 'CallOrIndex') this.arrayRefs.add(place);

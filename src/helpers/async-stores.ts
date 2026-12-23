@@ -24,7 +24,8 @@ import { readDefaultAsync, readValue, readValues } from './async-values';
 import { formObjects, isForm } from './form-registry';
 import { hostMembers, hostValue } from './implicit';
 import { hostArgument } from './late-args';
-import { dispatchName, find, findOwn, read } from './lookup';
+import { dispatchName, find, findOwn, memberClasses, read } from './lookup';
+import { setReference } from './object-checks';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
 import { isScalar } from './statements';
@@ -51,7 +52,10 @@ export async function vbSetMemberAsync(
 	if (bridge)
 		return await bridge.store(access, name, [], object ? await asVariantAsync(value) : value);
 	const setter = isTarget(target) && dispatched(target, access, name);
-	if (setter) return callSetter(target, setter, [value]);
+	if (setter) {
+		if (access === 'set') setReference(value, ...memberClasses(target, name));
+		return callSetter(target, setter, [value]);
+	}
 	const other = access === 'set' ? 'let' : 'set';
 	if (
 		isTarget(target) &&
@@ -165,7 +169,7 @@ export async function vbStoreIndexAsync(
 	if (!name) return vbStoreIndex(target, name, access, ...args);
 	const held: Variant = await vbMemberAsync(target, name);
 	if (held === null) throw new VbaRuntimeError(91);
-	if (arrayStore(held)) return refuseIndices(target, name);
+	if (arrayStore(held)) return refuseIndices(target, read ?? name);
 	if (isScalar(held)) throw new VbaRuntimeError(450);
 	return vbStoreIndexAsync(
 		held,

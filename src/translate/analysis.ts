@@ -67,6 +67,8 @@ export class ProgramFacts {
 	usesByteStrings = false;
 	/** A Variant is given an array of a declared element type, which a ReDim of it keeps. */
 	usesTypedVariantArrays = false;
+	/** An element of the array a Variant holds is given an object with Set. */
+	setsElements = false;
 	/** A Single is declared, written or converted to somewhere, so a Variant may hold one. */
 	usesSingles = false;
 	readonly refParams = new Set<ParamSymbol>();
@@ -213,6 +215,8 @@ export class ProgramFacts {
 				this.recordPlaces ||= this.bound.typeOf(s.object).kind === 'udt';
 			if (s.kind === 'RaiseEvent' && !first) this.raise(proc, s);
 			if (s.kind === 'Assignment' && first) {
+				this.setsElements ||=
+					s.assignment === 'Set' && this.bound.invocation(s.target)?.kind === 'dynamic';
 				const value = this.bound.typeOf(s.value);
 				if (
 					value.kind === 'array' &&

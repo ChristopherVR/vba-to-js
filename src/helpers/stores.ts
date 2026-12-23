@@ -20,13 +20,14 @@ import {
 	STORED_OBJECT,
 } from '../bridge/names';
 import { Converted } from './byref';
-import { arrayStore } from './array-store';
+import { arrayStore, classesOf } from './array-store';
 import { isRecord, storeRecord } from './arrays';
 import { boundary } from './boundary';
 import { asVariant } from './implicit';
 import { hostArgument, lateValue, memberArguments } from './late-args';
 import { hostReference } from './lifetime';
-import { dispatchName, find, read } from './lookup';
+import { dispatchName, find, memberClasses, read } from './lookup';
+import { setReference } from './object-checks';
 import { Collection } from './objects';
 import { NamedArgument, runtimeObject } from './runtime-object';
 import { session } from './session';
@@ -79,8 +80,9 @@ function storeElement(
 ): void {
 	const indices = indexTuple(args);
 	const place = elementRef<Variant>(target, indices);
-	const { elemVt } = arrayStore(target)!;
-	if (access === 'set' && !isObject(value)) throw new VbaRuntimeError(424);
+	const store = arrayStore(target)!;
+	const { elemVt } = store;
+	if (access === 'set') setReference(value, ...classesOf(store));
 	if (access !== 'set' && elemVt === VT.Object) return vbLetDefault(place.value, value);
 	place.value = access === 'let' && elemVt === VT.Variant ? letValue(value) : value;
 }
@@ -176,7 +178,9 @@ export function refuseIndices(target: object, name: string): never {
 	let at: object | null = target;
 	while (at && !Object.hasOwn(at, key)) at = Object.getPrototypeOf(at) as object | null;
 	const found = at && Object.getOwnPropertyDescriptor(at, key);
-	throw new VbaRuntimeError(found?.get && !found.set ? 451 : 450);
+	// A Property Get that waits is a method.
+	const reads = found?.get ? !found.set : typeof found?.value === 'function';
+	throw new VbaRuntimeError(reads ? 451 : 450);
 }
 
 /** How a class of the project stores into its member `name`. */
@@ -238,6 +242,7 @@ export function vbSetMember(
 		}
 		value = converted(vt, value);
 	}
+	if (access === 'set') setReference(value, ...memberClasses(target, name));
 	assignMember(target, key, value, access);
 }
 

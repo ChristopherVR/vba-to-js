@@ -14,6 +14,7 @@ import {
 	DISPATCH_PREFIX,
 	FRIEND_METADATA,
 	INTERFACE_MEMBERS,
+	MEMBER_CLASSES,
 	NEW_ENUM,
 	RESULT_TYPES,
 	STORED_FIELD,
@@ -22,7 +23,8 @@ import {
 	WATCHED_FIELDS,
 } from '../bridge/names';
 import { NUMERIC_TYPES } from '../bridge/types';
-import { call, id, str, type ClassMember } from '../ts/ast';
+import { call, id, str, type ClassMember, type Expr } from '../ts/ast';
+import { declaredClasses } from './coerce';
 import type { ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
 import { accessorForm, implementedBy, isWatched } from './members';
@@ -34,6 +36,7 @@ export class ClassMetadata {
 	readonly friendMembers: string[] = [];
 	readonly interfaceMembers = new Set<string>();
 	private readonly dispatch = new Map<string, string>();
+	private readonly classes = new Map<string, Expr[]>();
 
 	constructor(
 		private readonly ctx: ModuleContext,
@@ -71,12 +74,20 @@ export class ClassMetadata {
 				const types = bp.params.map((p) => this.takes(p.type));
 				if (types.some(Boolean))
 					this.dispatch.set(`${DISPATCH_PREFIX}types:${member.toLowerCase()}`, types.join(','));
+				if (this.ctx.facts.late.members.has(bp) || this.ctx.facts.late.stores(bp.name))
+					bp.params.forEach((p, i) => this.accepts(`${member}:${i}`, p.type));
 			}
 			this.writableParameters(bp, member);
 		} else if (this.ctx.isForm && bp.kind === 'Sub' && bp.name.includes('_')) {
 			// The host object calls the module's event handlers, public or not.
 			this.writableParameters(bp, member);
 		}
+	}
+
+	/** Notes the classes that late-bound code may give what `key` names, declared as `type`. */
+	private accepts(key: string, type: StaticType): void {
+		const classes = declaredClasses(this.x, type);
+		if (classes.length) this.classes.set(key.toLowerCase(), classes);
 	}
 
 	/** The type code of a parameter that converts or checks what a late-bound call gives. */
@@ -100,10 +111,11 @@ export class ClassMetadata {
 		const { module, facts } = this.ctx;
 		const vt = (t: StaticType): string => (t.kind === 'scalar' ? String(t.vt) : '');
 		for (const v of module.variables)
-			if (v.isPublic && facts.late.stores(v.name))
-				out.push(
-					`${v.name.toLowerCase()}=${v.type.kind === 'object' ? STORED_OBJECT : STORED_FIELD + vt(v.type)}`,
-				);
+			if (v.isPublic && facts.late.stores(v.name)) {
+				const as = v.type.kind === 'object' ? STORED_OBJECT : STORED_FIELD + vt(v.type);
+				out.push(`${v.name.toLowerCase()}=${as}`);
+				this.accepts(v.name, v.type);
+			}
 		for (const group of module.groups.values()) {
 			const setter = group.let ?? group.set;
 			const iface = implementedBy(module, group.name);
@@ -111,6 +123,7 @@ export class ClassMetadata {
 			const form = accessorForm(group, setter, (n) => n, this.ctx.generated());
 			if (form.style !== 'accessor') continue;
 			const type = setter.params.at(-1)?.type ?? VARIANT;
+			if (group.set) this.accepts(group.name, group.set.params.at(-1)?.type ?? VARIANT);
 			out.push(`${group.name.toLowerCase()}=${group.let ? `let:${vt(type)}` : 'set'}`);
 		}
 		return out;
@@ -163,6 +176,15 @@ export class ClassMetadata {
 				readonly: true,
 				init: str(value),
 			});
+		}
+		if (this.classes.size) {
+			const entries = [...this.classes].map(([name, items]) => ({
+				name,
+				value: { kind: 'array', items } as const,
+			}));
+			// Read when a member is used: the modules of two classes can import each other.
+			const init: Expr = { kind: 'arrow', params: [], body: { kind: 'object', entries } };
+			fields.push({ kind: 'field', name: MEMBER_CLASSES, static: true, readonly: true, init });
 		}
 		for (const v of this.ctx.module.variables)
 			if (!v.isPublic && this.ctx.facts.late.reaches(v.name))

@@ -476,3 +476,97 @@ End Sub
 --- prints
  0 
  1 
+=== row that does not exist
+--- M standard
+Private Type R
+X As Long
+End Type
+Function F() As Long
+Debug.Print "F": F = 1
+End Function
+Sub Main()
+Dim rows(1 To 3) As R
+On Error Resume Next
+rows(9).X = F(): Debug.Print Err.Number: Err.Clear
+rows(0).X = F(): Debug.Print Err.Number: Err.Clear
+rows(2).X = F(): Debug.Print rows(2).X
+End Sub
+--- prints
+F
+ 9 
+F
+ 9 
+F
+ 1 
+=== redim preserve as
+--- M standard
+Sub Main()
+Dim v, w, d As Object
+ReDim Preserve v(2) As Long: Debug.Print TypeName(v)
+v(1) = 5: ReDim Preserve v(3) As Long: Debug.Print TypeName(v); v(1)
+ReDim Preserve w(1 To 2, 3) As String: Debug.Print TypeName(w); UBound(w, 2)
+End Sub
+--- prints
+Long()
+Long() 5 
+String() 3 
+=== late class check
+--- M standard
+Sub Take(ByRef o As Object, d As D)
+Set o = d
+End Sub
+Sub Main()
+Dim x As Object, d As New D, h As New H
+Set x = h
+On Error Resume Next
+Set x.F = d: Debug.Print Err.Number: Err.Clear
+Debug.Print h.F Is Nothing
+Set x.P = d: Debug.Print Err.Number: Err.Clear
+x.Load d: Debug.Print Err.Number: Err.Clear
+x.LoadRef d: Debug.Print Err.Number: Err.Clear
+Set x.C = d: Debug.Print Err.Number: Err.Clear
+Set x.C = New Collection: Debug.Print Err.Number: Err.Clear
+Set x.F = New Cat: Debug.Print Err.Number: Err.Clear
+Set x.Item(1) = d: Debug.Print Err.Number: Err.Clear
+CallByName h, "F", vbSet, d: Debug.Print Err.Number: Err.Clear
+Dim a(2) As Cat, v: v = a
+Set v(1) = d: Debug.Print Err.Number: Err.Clear
+Dim z As Cat
+Take z, d: Debug.Print Err.Number: Err.Clear
+Set x.O = d: Debug.Print Err.Number: Err.Clear
+End Sub
+--- Cat class
+Public N
+--- D class
+Public N
+--- H class
+Public F As Cat
+Public C As Collection
+Public O As Object
+Private m
+Public Property Set P(c As Cat)
+Debug.Print "P"
+End Property
+Public Property Set Item(i, c As Cat)
+Debug.Print "Item"
+End Property
+Public Sub Load(ByVal c As Cat)
+Debug.Print "Load"
+End Sub
+Public Sub LoadRef(c As Cat)
+Debug.Print "LoadRef"
+End Sub
+--- prints
+ 13 
+True
+ 13 
+ 13 
+ 13 
+ 13 
+ 0 
+ 0 
+ 13 
+ 13 
+ 13 
+ 13 
+ 0 

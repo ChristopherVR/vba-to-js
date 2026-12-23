@@ -138,9 +138,11 @@ export function coerceLet(
 	const source = x.typeOf(e);
 	if (target.kind === 'variant' && source.kind !== 'object') {
 		const result = variantExpr(x, e);
-		return source.kind === 'array' || source.kind === 'variant'
-			? call(x.helper('copyArray'), [result])
-			: result;
+		if (source.kind !== 'array' && source.kind !== 'variant') return result;
+		// Code that has only the Variant can store another object in an element.
+		const classes =
+			source.kind === 'array' && x.ctx.facts.setsElements ? declaredClasses(x, source.element) : [];
+		return call(x.helper('copyArray'), [result, ...classes]);
 	}
 	const v = x.value(e);
 	const letValue =

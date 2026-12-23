@@ -11,9 +11,20 @@ export interface ElementCodec {
 	fromVariant(value: Value): unknown;
 }
 
+type AnyClass = abstract new (...args: never[]) => object;
+
 const stores = new WeakMap<object, VbaArray>();
 const proxies = new WeakMap<VbaArray, unknown[]>();
 const autoNew = new WeakMap<VbaArray, () => Value>();
+
+/** What the elements of an array of a class can be, when a Variant holds it. */
+const elementClasses = new WeakMap<VbaArray, readonly AnyClass[]>();
+
+export const classesOf = (store: VbaArray): readonly AnyClass[] => elementClasses.get(store) ?? [];
+
+export function setClasses(store: VbaArray, classes: readonly AnyClass[]): void {
+	if (classes.length > 0) elementClasses.set(store, classes);
+}
 
 /** An As New element is created on read only, including the first read after Set Nothing. */
 export function readElement(store: VbaArray, indices: number[]): Value {
