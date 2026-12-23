@@ -2148,3 +2148,59 @@ End Sub
  424 
  424 
  13 
+=== a field or an element that a later argument changes
+--- M standard
+Type R
+N As Long
+A(2) As Long
+End Type
+Function BR(x As Long) As Long
+x = x + 1: BR = x
+End Function
+Sub Opt(Optional x As Long = 3, Optional y As Integer)
+Debug.Print "opt"; x; y
+End Sub
+Sub Sh(x, y)
+Debug.Print x; y
+End Sub
+Sub Main()
+Dim r As R, a(2) As Long, i As Long
+Opt y:=BR(r.N), x:=r.N
+Opt r.N, BR(r.N)
+Sh r.N, BR(r.N)
+Sh r.A(1), BR(r.A(1))
+Sh a(1), BR(a(1))
+Sh a(1), BR(a(2))
+Sh a(i), BR(i)
+With r
+Sh .N, BR(.N)
+End With
+q = 1
+Sh q, Un(q)
+P1 5: P2 q
+End Sub
+Function Un(x): x = x + 1: Un = x: End Function
+Sub P1(ByVal n As Long)
+S2 n, BR(n)
+End Sub
+Sub S2(x, y)
+Debug.Print x; y
+End Sub
+Sub S3(x, y)
+Debug.Print x; y
+End Sub
+Sub P2(n)
+S3 n, Un(n)
+End Sub
+--- prints
+opt 1  1 
+opt 2  2 
+ 3  3 
+ 1  1 
+ 1  1 
+ 1  1 
+ 0  1 
+ 4  4 
+ 2  2 
+ 6  6 
+ 3  3 

@@ -50,21 +50,28 @@ export function inheritsErr(bound: BoundProgram): ReadonlySet<BoundProcedure> {
 
 /** A variable that outlives a call, or in it a field (`fields` leads there) or any element. */
 interface Place {
-	readonly variable: VariableSymbol;
+	readonly variable: VariableSymbol | ParamSymbol;
 	readonly fields: string;
 }
 
-/** The place `e` names that outlives a call. */
-function shared(bound: BoundProgram, e: Expression | null | undefined): Place | undefined {
+const outlives = (v: VariableSymbol | ParamSymbol): boolean =>
+	'scope' in v && (v.scope === 'module' || v.scope === 'instance');
+
+/** The place `e` names, of a variable that outlives a call or that `of` accepts. */
+function shared(
+	bound: BoundProgram,
+	e: Expression | null | undefined,
+	of: (v: VariableSymbol | ParamSymbol) => boolean = outlives,
+): Place | undefined {
 	if (e?.kind === 'CallOrIndex')
-		return bound.invocation(e)?.kind === 'index' ? shared(bound, e.target) : undefined;
+		return bound.invocation(e)?.kind === 'index' ? shared(bound, e.target, of) : undefined;
 	if (e?.kind !== 'Name' && e?.kind !== 'MemberAccess') return undefined;
 	const b = bound.binding(e);
 	if (b?.kind === 'udtField' && e.kind === 'MemberAccess') {
-		const record = shared(bound, e.object ?? bound.withBlock(e)?.statement.object);
+		const record = shared(bound, e.object ?? bound.withBlock(e)?.statement.object, of);
 		return record && { ...record, fields: `${record.fields}${b.field.name.toLowerCase()}.` };
 	}
-	return b?.kind === 'variable' && (b.symbol.scope === 'module' || b.symbol.scope === 'instance')
+	return (b?.kind === 'variable' || b?.kind === 'implicit' || b?.kind === 'param') && of(b.symbol)
 		? { variable: b.symbol, fields: '' }
 		: undefined;
 }
@@ -97,21 +104,18 @@ const later = (site: CallSite, i: number): Expression[] =>
  */
 export function changedArguments(bound: BoundProgram): [ParamSymbol, ParamSymbol][] {
 	const out: [ParamSymbol, ParamSymbol][] = [];
-	const named = (arg: BoundArgument | null | undefined): object | undefined => {
-		if (arg?.passing !== 'ref' || arg.expression?.kind !== 'Name') return undefined;
-		const b = bound.binding(arg.expression);
-		return b && 'symbol' in b ? (b.symbol as object) : undefined;
-	};
+	const place = (arg: BoundArgument | null | undefined): Place | undefined =>
+		arg?.passing === 'ref' ? shared(bound, arg.expression, () => true) : undefined;
 	for (const proc of bound.procedures())
 		for (const { site, callee } of calls(bound, proc.declaration.body))
 			site.params.forEach((arg, i) => {
 				const param = callee.params[i];
-				const variable = param && !param.paramArray && named(arg);
-				if (!variable) return;
+				const from = param && !param.paramArray && place(arg);
+				if (!from) return;
 				for (const inner of calls(bound, later(site, i)))
 					inner.site.params.forEach((given, k) => {
 						const to = inner.callee.params[k];
-						if (to && named(given) === variable) out.push([param, to]);
+						if (to && overlap(place(given), from)) out.push([param, to]);
 					});
 			});
 	return out;
@@ -123,7 +127,7 @@ export function changedArguments(bound: BoundProgram): [ParamSymbol, ParamSymbol
  */
 export function aliasedParams(bound: BoundProgram): ReadonlySet<ParamSymbol> {
 	const given = new Map<ParamSymbol, Place[]>();
-	const writers = new Map<VariableSymbol, { place: Place; proc: BoundProcedure }[]>();
+	const writers = new Map<Place['variable'], { place: Place; proc: BoundProcedure }[]>();
 	const owners = new Map<ParamSymbol, BoundProcedure>();
 	/** What runs after an argument and before the call: [parameter, place, procedures]. */
 	const between: [ParamSymbol, Place, Set<BoundProcedure>][] = [];
