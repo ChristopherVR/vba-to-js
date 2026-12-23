@@ -134,7 +134,7 @@ export const dropsObjects = (
 	parts.some((e) => e !== null && (callsOut(x.ctx.bound, e) || makesObject(x.ctx.bound, e)));
 
 /** Whether evaluating `e` can make the object of an `As New` place, which waits like a dropped one. */
-function makesObject(bound: BoundProgram, e: Expression): boolean {
+export function makesObject(bound: BoundProgram, e: Expression): boolean {
 	let found = false;
 	const visit = (n: Expression): void => {
 		const b = n.kind === 'Name' || n.kind === 'MemberAccess' ? bound.binding(n) : undefined;

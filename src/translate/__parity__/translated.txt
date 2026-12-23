@@ -2444,3 +2444,69 @@ End Property
 v
  2 
 error 449
+=== a ReDim whose bounds pass an element of the array
+--- M standard
+Function S1(x): S1 = 3: End Function
+Function S2(x) As Long: S2 = 3: End Function
+Sub Main()
+Dim o As Object, k As New K, a, b() As Long, c() As Long
+Set o = k
+ReDim a(2): ReDim b(2): ReDim c(2)
+On Error Resume Next
+ReDim a(S1(a(2))): Debug.Print 1; Err.Number: Err.Clear
+ReDim a(o.S1(a(2))): Debug.Print 2; Err.Number: Err.Clear
+ReDim b(o.S1(b(2))): Debug.Print 3; Err.Number: Err.Clear
+ReDim b(S1(b(2))): Debug.Print 4; Err.Number: Err.Clear
+ReDim b(k.S1(b(2))): Debug.Print 5; Err.Number: Err.Clear
+ReDim Preserve a(o.S1(a(2)) + 1): Debug.Print 6; Err.Number: Err.Clear
+ReDim b(o.S2(b(2)) + 1): Debug.Print 6; Err.Number: Err.Clear
+a = o.S1(a(2)): Debug.Print 7; Err.Number; a: Err.Clear
+c = o.S3(c(2)): Debug.Print 8; Err.Number; UBound(c): Err.Clear
+ReDim a(1)
+Set a(o.S0(a(1))) = Nothing: Debug.Print 9; Err.Number: Err.Clear
+End Sub
+--- K class
+Function S0(x): S0 = 0: End Function
+Function S1(x): S1 = 3: End Function
+Function S2(x) As Long: S2 = 3: End Function
+Function S3(x) As Long()
+Dim z(5) As Long
+S3 = z
+End Function
+--- prints
+ 1  0 
+ 2  0 
+ 3  0 
+ 4  0 
+ 5  0 
+ 6  0 
+ 6  0 
+ 7  0  3 
+ 8  0  5 
+ 9  0 
+=== the object of an As New variable is made before a subscript runs
+--- M standard
+Sub Main()
+Dim o As Object, list(2) As Object, nw As New C
+On Error Resume Next
+Set list(o.N) = nw
+Debug.Print Err.Number: Err.Clear
+Set list(Ix()) = nw
+Debug.Print list(0) Is nw
+End Sub
+Function Ix() As Long
+Debug.Print "ix"
+End Function
+--- C class
+Private Sub Class_Initialize()
+Debug.Print "init"
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye"
+End Sub
+--- prints
+init
+ 91 
+ix
+True
+bye

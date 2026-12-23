@@ -5,7 +5,7 @@ import type { AssignmentStatement, Expression } from 'vba-interpreter/lang';
 import type { BoundProgram } from 'vba-interpreter/semantic';
 import { assign, call, id, type Expr } from '../ts/ast';
 import type { BodyTranslator } from './body';
-import { callsOut } from './lifetime';
+import { callsOut, makesObject } from './lifetime';
 
 /** The subscripts of declared arrays that `place` is reached through. */
 function subscripts(e: Expression | null, isIndex: (e: Expression) => boolean): Expression[] {
@@ -43,9 +43,9 @@ export function orderShows(
 			return b.symbol.passing === 'ByVal' && !facts.cells.has(b.symbol as never);
 		return b?.kind === 'variable' && b.symbol.scope === 'local' && !facts.cells.has(b.symbol);
 	};
-	return callsOut(bound, value)
-		? !indices.every(fixed)
-		: !fixed(value) && indices.some((e) => callsOut(bound, e));
+	if (callsOut(bound, value)) return !indices.every(fixed);
+	// `Set list(Next()) = score`, `score` a cell of `As New`, makes the object first.
+	return (!fixed(value) || makesObject(bound, value)) && indices.some((e) => callsOut(bound, e));
 }
 
 /**
