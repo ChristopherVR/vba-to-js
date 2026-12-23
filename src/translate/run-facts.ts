@@ -45,57 +45,79 @@ export function inheritsErr(bound: BoundProgram): ReadonlySet<BoundProcedure> {
 	return reachable(callees);
 }
 
-/** The variable that outlives a call, which `e` names. */
-function shared(bound: BoundProgram, e: Expression | null | undefined): VariableSymbol | undefined {
+/** A variable that outlives a call, or in it a field (`fields` leads there) or any element. */
+interface Place {
+	readonly variable: VariableSymbol;
+	readonly fields: string;
+}
+
+/** The place `e` names that outlives a call. */
+function shared(bound: BoundProgram, e: Expression | null | undefined): Place | undefined {
+	if (e?.kind === 'CallOrIndex')
+		return bound.invocation(e)?.kind === 'index' ? shared(bound, e.target) : undefined;
 	if (e?.kind !== 'Name' && e?.kind !== 'MemberAccess') return undefined;
 	const b = bound.binding(e);
+	if (b?.kind === 'udtField' && e.kind === 'MemberAccess') {
+		const record = shared(bound, e.object ?? bound.withBlock(e)?.statement.object);
+		return record && { ...record, fields: `${record.fields}${b.field.name.toLowerCase()}.` };
+	}
 	return b?.kind === 'variable' && (b.symbol.scope === 'module' || b.symbol.scope === 'instance')
-		? b.symbol
+		? { variable: b.symbol, fields: '' }
 		: undefined;
 }
 
+/** Whether a store into one of two places can change the other. */
+const overlap = (a: Place | undefined, b: Place): boolean =>
+	a?.variable === b.variable && (a.fields.startsWith(b.fields) || b.fields.startsWith(a.fields));
+
 /**
- * ByRef parameters their procedure only reads, but after something it runs has set the variable of
- * a caller: `Show gTotal`, where `Show n` calls a procedure that adds to `gTotal` and then reads `n`.
+ * ByRef parameters their procedure only reads, but after something it runs has set the variable,
+ * the field or the element of a caller: `Show gTotal`, where `Show n` calls a procedure that adds to `gTotal` and then reads `n`.
  */
 export function aliasedParams(bound: BoundProgram): ReadonlySet<ParamSymbol> {
-	const given = new Map<ParamSymbol, Set<VariableSymbol>>();
-	const writers = new Map<VariableSymbol, Set<BoundProcedure>>();
+	const given = new Map<ParamSymbol, Place[]>();
+	const writers = new Map<VariableSymbol, { place: Place; proc: BoundProcedure }[]>();
 	const owners = new Map<ParamSymbol, BoundProcedure>();
 	for (const proc of bound.procedures())
 		visitAll(proc.declaration.body, (n) => {
 			const written = n.kind === 'Assignment' ? [n.target] : rewritten(n as Statement);
 			for (const target of written) {
-				const variable = shared(bound, target);
-				if (variable) writers.set(variable, (writers.get(variable) ?? new Set()).add(proc));
+				const place = shared(bound, target);
+				if (!place) continue;
+				const known = writers.get(place.variable) ?? [];
+				if (!known.length) writers.set(place.variable, known);
+				known.push({ place, proc });
 			}
 			const inv = n.kind === 'Call' || n.kind === 'CallOrIndex' ? bound.invocation(n) : undefined;
 			const callee = inv?.kind === 'call' ? inv.group.reader : undefined;
 			if (inv?.kind !== 'call' || !callee) return;
 			inv.site.params.forEach((arg, i) => {
 				const param = callee.params[i];
-				const variable = arg?.passing === 'ref' ? shared(bound, arg.expression) : undefined;
-				if (!param || !variable || param.passing !== 'ByRef' || param.paramArray) return;
+				const place = arg?.passing === 'ref' ? shared(bound, arg.expression) : undefined;
+				if (!param || !place || param.passing !== 'ByRef' || param.paramArray) return;
 				if (param.type.kind === 'array' || param.type.kind === 'udt') return;
-				given.set(param, (given.get(param) ?? new Set()).add(variable));
+				const places = given.get(param) ?? [];
+				if (!places.some((p) => p.variable === place.variable && p.fields === place.fields))
+					given.set(param, [...places, place]);
 				owners.set(param, callee);
 			});
 		});
 	const out = new Set<ParamSymbol>();
-	for (const [param, variables] of given)
-		for (const variable of variables) {
-			const set = writers.get(variable);
-			if (set && readsAfter(bound, owners.get(param)!, param, variable, set)) out.add(param);
+	for (const [param, places] of given)
+		for (const place of places) {
+			const same = writers.get(place.variable) ?? [];
+			const set = new Set(same.flatMap((w) => (overlap(w.place, place) ? [w.proc] : [])));
+			if (set.size && readsAfter(bound, owners.get(param)!, param, place, set)) out.add(param);
 		}
 	return out;
 }
 
-/** Whether `proc` reads `param` after a statement that sets `variable`, or in a loop with one. */
+/** Whether `proc` reads `param` after a statement that sets `place`, or in a loop with one. */
 function readsAfter(
 	bound: BoundProgram,
 	proc: BoundProcedure,
 	param: ParamSymbol,
-	variable: VariableSymbol,
+	place: Place,
 	writers: ReadonlySet<BoundProcedure>,
 ): boolean {
 	const reaches = new Map<BoundProcedure, boolean>();
@@ -121,7 +143,7 @@ function readsAfter(
 		const inv = n.kind === 'Call' || n.kind === 'CallOrIndex' ? bound.invocation(n) : undefined;
 		const group = b?.kind === 'procedure' ? b.group : inv?.kind === 'call' ? inv.group : undefined;
 		if (
-			written.some((target) => shared(bound, target) === variable) ||
+			written.some((target) => overlap(shared(bound, target), place)) ||
 			(group && [group.reader, group.let, group.set].some((p) => sets(p ?? undefined)))
 		) {
 			at.push(start.offset);
