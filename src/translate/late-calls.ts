@@ -140,7 +140,9 @@ export class LateCalls {
 		if (e.kind === 'CallOrIndex') {
 			if (!e.args.length && this.bound.typeOf(e.target).kind === 'array')
 				return this.argumentPlace(e.target);
-			if (this.bound.invocation(e)?.kind === 'index') return e;
+			const inv = this.bound.invocation(e)?.kind;
+			// An element of the array a Variant holds, too.
+			if (inv === 'index' || (inv === 'dynamic' && this.argumentPlace(e.target))) return e;
 		}
 		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return;
 		const b = this.bound.binding(e);
@@ -148,7 +150,9 @@ export class LateCalls {
 			b?.kind === 'variable' ||
 			b?.kind === 'implicit' ||
 			b?.kind === 'param' ||
-			b?.kind === 'udtField'
+			b?.kind === 'udtField' ||
+			// A name nothing declares is a variable, unless the host object has it.
+			(b?.kind === 'dynamic' && b.fallback)
 		)
 			return e;
 	}

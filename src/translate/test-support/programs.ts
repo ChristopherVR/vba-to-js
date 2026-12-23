@@ -47,3 +47,6 @@ export const filesFor = (p: Pick<Program, 'name'>) =>
 /** What a program printed, with the error it stopped on as `__parity__` writes it. */
 export const outcome = (printed: readonly string[], error: unknown): string =>
 	[...printed, ...(error ? [`error ${(error as { number?: number }).number}`] : [])].join('\n');
+
+/** Programs that translated code runs as VBA does, and compiled code does not in every case. */
+export const TRANSLATED_PROGRAMS: readonly Program[] = read('../__parity__/translated.txt');
