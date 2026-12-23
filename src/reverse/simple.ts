@@ -141,6 +141,11 @@ export class SimpleWriter {
 				];
 			case 'Erase':
 				return [`Erase ${this.x.calls.args(args)}`];
+			case 'LSetRef':
+			case 'RSetRef':
+				return args[0] && args[1]
+					? [`${helper.slice(0, 4)} ${this.x.text(args[0])} = ${this.x.text(args[1])}`]
+					: null;
 			case 'MidSetRef':
 			case 'MidBSetRef': {
 				const [target, start, length, value] = args;

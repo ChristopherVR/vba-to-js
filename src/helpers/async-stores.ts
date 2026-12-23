@@ -28,7 +28,7 @@ import { dispatchName, find, findOwn, memberClasses, read } from './lookup';
 import { setReference } from './object-checks';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
-import { isScalar } from './statements';
+import { isScalar, needsObject } from './statements';
 import { refuseIndices, storedAs, vbLetDefault, vbSetMember, vbStoreIndex } from './stores';
 import { toValue, type Variant } from './values';
 
@@ -51,6 +51,8 @@ export async function vbSetMemberAsync(
 	const object = access === 'let' && toValue(value).vt === VT.Object;
 	if (bridge)
 		return await bridge.store(access, name, [], object ? await asVariantAsync(value) : value);
+	// Without an object the store fails before the value's default member is read.
+	if (!isTarget(target)) needsObject(target, name);
 	const setter = isTarget(target) && dispatched(target, access, name);
 	if (setter) {
 		if (access === 'set') setReference(value, ...memberClasses(target, name));
@@ -138,9 +140,9 @@ export async function vbStoreIndexAsync(
 		return vbLetDefaultAsync(await vbIndexAsync(target, ...args.slice(0, -1)), args.at(-1));
 	if (bridge || array || !isTarget(target) || target instanceof Collection) {
 		if (array) args = [...(await readValues(...args.slice(0, -1))), await given()];
-		// A Collection's item is assigned through its default member.
-		if (target instanceof Collection && access !== 'set' && args.length === 2)
-			return vbLetDefaultAsync(target.Item(await readValue(args[0])), args[1]);
+		// A Collection's item is read-only, which `vbStoreIndex` reports once the value is read.
+		if (target instanceof Collection && access !== 'set')
+			args = [...args.slice(0, -1), await asVariantAsync(args.at(-1))];
 		const how = access === 'let' ? 'value' : access;
 		return await (vbStoreIndex(target, name, how, ...args) as void | Promise<void>);
 	}

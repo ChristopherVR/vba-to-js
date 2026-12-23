@@ -171,6 +171,8 @@ export function readsArgument(helper: string, i: number): boolean {
 			return i % 2 === 0;
 		case 'MidSetRef':
 		case 'MidBSetRef':
+		case 'LSetRef':
+		case 'RSetRef':
 			return i > 0;
 		case 'begin':
 			return i > 2;

@@ -26,7 +26,7 @@ import { boundary } from './boundary';
 import { asVariant } from './implicit';
 import { hostArgument, lateValue, memberArguments } from './late-args';
 import { hostReference } from './lifetime';
-import { dispatchName, find, memberClasses, read } from './lookup';
+import { dispatchName, find, isClassMethod, memberClasses, read } from './lookup';
 import { setReference } from './object-checks';
 import { Collection } from './objects';
 import { NamedArgument, runtimeObject } from './runtime-object';
@@ -113,14 +113,11 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 	}
 	if (target === null) throw new VbaRuntimeError(91);
 	if (how === 'set' && !isObject(value)) throw new VbaRuntimeError(424);
-	if (
-		target instanceof Collection &&
-		(!name || name.toLowerCase() === 'item') &&
-		access === 'let'
-	) {
-		// Item is read-only. Let can still assign through the retrieved object's default member.
-		if (args.length !== 1) throw new VbaRuntimeError(450);
-		return vbLetDefault(target.Item(args[0]), value);
+	if (target instanceof Collection && (!name || name.toLowerCase() === 'item')) {
+		// Item is read-only: error 424, also where the item is an object with a default member.
+		if (access === 'set') throw new VbaRuntimeError(383);
+		letValue(value);
+		throw new VbaRuntimeError(424);
 	}
 	if (typeof target === 'object') {
 		const setter = name
@@ -199,7 +196,9 @@ export function converted(vt: string, value: Variant): Variant {
 
 /** Stores a value that needs no conversion into the member `key`. */
 function assignMember(target: object, key: string, value: Variant, access: 'let' | 'set'): void {
-	if (!Reflect.set(target, key, hostReference(target, value)))
+	// Collection has methods and Count, a property that cannot be set.
+	if (target instanceof Collection) throw new VbaRuntimeError(key === 'Count' ? 383 : 438);
+	if (isClassMethod(target, key) || !Reflect.set(target, key, hostReference(target, value)))
 		throw new VbaRuntimeError(access === 'set' ? 450 : 451);
 }
 

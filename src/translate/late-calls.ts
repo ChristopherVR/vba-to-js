@@ -78,13 +78,11 @@ export class LateCalls {
 		return this.typed.has(name.toLowerCase());
 	}
 
-	/** Whether a method of this name has a ByVal parameter or ParamArray that can hold an object. */
+	/** Whether a method of this name has a parameter that can hold an object. */
 	keepsObjects(name: string): boolean {
 		return !!this.methods
 			.get(name.toLowerCase())
-			?.some((m) =>
-				m.params.some((p) => p.paramArray || (p.passing === 'ByVal' && holdsObject(p.type))),
-			);
+			?.some((m) => m.params.some((p) => p.paramArray || holdsObject(p.type)));
 	}
 
 	/** Whether a class of the project has a member of this name. */
@@ -133,6 +131,13 @@ export class LateCalls {
 				if (place && byRef(place, param)) this.refs.set(arg, place);
 			});
 		}
+	}
+
+	/** `CallByName(o, name, ...)`: any method of that name, or any when it is computed. */
+	called(name?: string): void {
+		for (const [key, procs] of this.methods)
+			if (name === undefined || key === name.toLowerCase())
+				for (const proc of procs) this.members.add(proc);
 	}
 
 	/** Empty array subscripts name the variable itself. A property call still returns a value. */

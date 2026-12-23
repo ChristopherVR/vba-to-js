@@ -14,6 +14,16 @@ const VARIABLES: ReadonlySet<string> = new Set(['variable', 'param', 'implicit',
 
 type Sources = readonly (Expression | null | undefined)[];
 
+/** Whether `value` is a call of the helper `name`. */
+export const isHelper = (
+	x: ExpressionTranslator,
+	value: Expr,
+	name: string,
+): value is Extract<Expr, { kind: 'call' }> =>
+	value.kind === 'call' &&
+	value.callee.kind === 'id' &&
+	x.ctx.imports.helperOf(value.callee.name) === name;
+
 /** `value`, held until the statement ends. */
 export const heldOperand = (x: ExpressionTranslator, value: Expr): Expr =>
 	isHeldOperand(x, value) ? value : call(x.helper('heldOperand'), [value]);

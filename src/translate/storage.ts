@@ -10,6 +10,7 @@ import type {
 import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { spanned as stmt } from './context';
+import { callsOut } from './lifetime';
 import { recordArguments } from './records';
 
 export class StorageStatements {
@@ -74,6 +75,26 @@ export class StorageStatements {
 		return s.targets.map((t) => stmt(call(this.x.helper('Erase'), [this.x.expr(t)]), t));
 	}
 
+	/** An index into what a Variant holds. */
+	private isDynamic(e: Extract<Expression, { kind: 'CallOrIndex' }>): boolean {
+		return (
+			this.ctx.bound.invocation(e)?.kind === 'dynamic' && this.x.typeOf(e.target).kind === 'variant'
+		);
+	}
+
+	/** A reference to an array element whose text a statement changes. */
+	private element(e: Expression): Expr | undefined {
+		if (e.kind !== 'CallOrIndex') return undefined;
+		if (this.isDynamic(e)) {
+			const indices = this.x.calls.args.written(e.args);
+			return call(this.x.helper('refIndex'), [this.x.expr(e.target), ...indices]);
+		}
+		if (this.ctx.bound.invocation(e)?.kind !== 'index') return undefined;
+		if (this.x.typeOf(e.target).kind !== 'array') return undefined;
+		const indices = e.args.map((a) => (a.value ? this.x.long(a.value) : id('undefined')));
+		return call(this.x.helper('refMidItem'), [this.x.expr(e.target), ...indices]);
+	}
+
 	/** `Mid(s, i, n) = x`, `LSet s = x`, `RSet s = x`: `s = MidSet(s, i, n, x)`. */
 	stringStatement(s: MidAssignmentStatement | LSetStatement): Stmt[] {
 		if (s.kind === 'MidAssignment') {
@@ -84,15 +105,8 @@ export class StorageStatements {
 			];
 			const place = s.target;
 			const name = s.function === 'MidB' ? 'MidBSet' : 'MidSet';
-			if (
-				place.kind === 'CallOrIndex' &&
-				this.ctx.bound.invocation(place)?.kind === 'index' &&
-				this.x.typeOf(place.target).kind === 'array'
-			) {
-				const indices = place.args.map((a) => (a.value ? this.x.long(a.value) : id('undefined')));
-				const target = call(this.x.helper('refMidItem'), [this.x.expr(place.target), ...indices]);
-				return [stmt(call(this.x.helper(`${name}Ref`), [target, ...args]), s)];
-			}
+			const element = this.element(place);
+			if (element) return [stmt(call(this.x.helper(`${name}Ref`), [element, ...args]), s)];
 			const target = this.x.expr(place);
 			return [stmt(assign(this.written(place), call(this.x.helper(name), [target, ...args])), s)];
 		}
@@ -117,6 +131,15 @@ export class StorageStatements {
 					: 'RSet between user-defined types is not supported',
 			);
 		}
+		// The place is found once: an index can run code.
+		const { target: place } = s;
+		const once =
+			place.kind === 'CallOrIndex' &&
+			(this.isDynamic(place) ||
+				place.args.some((a) => a.value && callsOut(this.ctx.bound, a.value)));
+		const element = once ? this.element(place) : undefined;
+		if (element)
+			return [stmt(call(this.x.helper(`${s.kind}Ref`), [element, this.x.expr(s.value)]), s)];
 		const text = call(this.x.helper(s.kind), [target, this.x.expr(s.value)]);
 		return [stmt(assign(this.written(s.target), text), s)];
 	}

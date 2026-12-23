@@ -23,14 +23,14 @@ export function CallByName(
 	...args: Variant[]
 ): Variant {
 	const own = typeof object === 'object' && object !== null && !runtimeObject(object);
-	if (!own || toValue(object).vt !== VT.Object || args.length === 0)
-		return library(object, name, type, ...args);
+	if (!own || toValue(object).vt !== VT.Object) return library(object, name, type, ...args);
 	const key = toStr(toValue(name), session());
 	const access = toLng(toValue(type), session());
 	if (access !== CALL_TYPES.VB_LET && access !== CALL_TYPES.VB_SET)
 		return access === CALL_TYPES.VB_METHOD || access === CALL_TYPES.VB_GET
 			? vbCall(object, key, ...args)
 			: library(object, key, access, ...args);
+	if (args.length === 0) return library(object, key, access);
 	const values = args.map(hostArgument);
 	const how = access === CALL_TYPES.VB_SET ? 'set' : 'let';
 	if (how === 'set' && toValue(values.at(-1)).vt !== VT.Object) throw new VbaRuntimeError(424);

@@ -202,8 +202,8 @@ export class CallTranslator {
 	objectOf(e: MemberAccess | DictionaryAccess): Expr | null {
 		if (e.object) {
 			const b = this.ctx.bound.binding(e.object);
-			// `Module1.Foo` and `VBA.Left`: the qualifier is not an object.
-			if (b?.kind === 'module' || b?.kind === 'libraryObject') return null;
+			// `Module1.Foo`, `VBAProject.Foo` and `VBA.Left`: the qualifier is not an object.
+			if (b && ['module', 'project', 'libraryObject'].includes(b.kind)) return null;
 			return this.x.expr(e.object);
 		}
 		const block = this.ctx.bound.withBlock(e);

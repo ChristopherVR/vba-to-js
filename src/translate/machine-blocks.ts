@@ -15,6 +15,7 @@ import {
 } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
+import { isHelper } from './held';
 import { dropsObjects, endTest, heldCollection, holdsObject } from './lifetime';
 import { variantExpr } from './numeric-variant';
 
@@ -255,7 +256,7 @@ export class MachineBlocks {
 		this.body.ctx.imports.reserveLocal(name);
 		const record = this.x.typeOf(s.object).kind === 'udt';
 		// A jump or a failed With enters the block without a subject: error 91.
-		const none = record ? undefined : this.x.helper('Nothing');
+		const none = this.x.helper('Nothing');
 		this.declarations.push({
 			kind: 'var',
 			keyword: 'let',
@@ -265,12 +266,15 @@ export class MachineBlocks {
 		});
 		// Records keep a storage reference. Objects keep the selected instance
 		// even if the original variable changes before Resume or End With.
-		const subject = record ? this.x.calls.args.refs.reference(s.object) : this.x.expr(s.object);
+		let subject = record ? this.x.calls.args.refs.reference(s.object) : this.x.expr(s.object);
+		// An element that is not there fails here, not in the block.
+		if (isHelper(this.x, subject, 'refItem'))
+			subject = call(this.x.helper('refMidItem'), subject.args);
 		const alias = record ? member(id(name), 'value') : id(name);
 		this.body.ctx.waits?.like(alias, subject);
 		this.body.proc.withs.set(s, alias);
 		const begin = [exprStmt(assign(id(name), subject))];
-		const end = [exprStmt(assign(id(name), none ?? lit('undefined')))];
+		const end = [exprStmt(assign(id(name), none))];
 		if (this.body.proc.objectSlots && holdsObject(this.x.typeOf(s.object))) {
 			const slot = lit(String(s.span.start.offset));
 			const hold = this.x.helper('withSubject');

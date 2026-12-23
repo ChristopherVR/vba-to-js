@@ -2,7 +2,7 @@
 // among the members the object or its class defines, never among JavaScript's own. The tests are
 // by shape, not by identity, so an object made in another realm (an iframe, a worker's structured
 // clone, a `vm` context) stops at its own realm's prototypes too.
-import { noMember } from 'vba-interpreter/runtime';
+import { noMember, VbaRuntimeError } from 'vba-interpreter/runtime';
 import {
 	FRIEND_METADATA,
 	INTERFACE_MEMBERS,
@@ -227,8 +227,29 @@ function isForbidden(value: unknown): boolean {
 	);
 }
 
-/** Reads member `key` of `target` (through its getter): error 438 for a forbidden value. */
+/** The descriptor of `key` in the class of `target`, and not on the object itself. */
+function classMember(target: object, key: string): PropertyDescriptor | undefined {
+	if (own(target, key)) return undefined;
+	for (let o = protoOf(target); o && isScriptClassPrototype(o); o = protoOf(o)) {
+		const d = own(o, key);
+		if (d) return d;
+	}
+	return undefined;
+}
+
+/** Whether `key` is a method of the class of `target`, which no value can replace. */
+export const isClassMethod = (target: object, key: string): boolean =>
+	typeof classMember(target, key)?.value === 'function';
+
+/**
+ * Reads member `key` of `target` (through its getter): error 438 for a forbidden value, 451 for a
+ * property that can only be set.
+ */
 export function read(target: object, key: string): unknown {
 	const value: unknown = Reflect.get(target, key);
+	if (value === undefined) {
+		const d = classMember(target, key);
+		if (d?.set && !d.get) throw new VbaRuntimeError(451);
+	}
 	return isForbidden(value) ? noMember(key) : value;
 }

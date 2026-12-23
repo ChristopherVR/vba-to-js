@@ -958,3 +958,881 @@ init
  5 
 init
 go 1 
+=== a store through Nothing after the value was made
+--- M standard
+Sub Main()
+Dim q As Kc, d As Kc
+Set d = New Kc
+Set q.O = d
+End Sub
+--- Kc class
+Public O As Object
+Private Sub Class_Terminate()
+Debug.Print "bye"
+End Sub
+--- prints
+bye
+error 91
+=== a Return without a GoSub
+--- M standard
+Sub Main()
+Return
+End Sub
+--- prints
+error 3
+=== a jump into a With over a record
+--- M standard
+Type R
+N As Long
+V As Variant
+A(1) As Long
+O As Object
+End Type
+Sub Main()
+Dim r As R
+On Error Resume Next
+GoTo L
+With r
+L: .N = 1: Debug.Print Err.Number: Err.Clear
+Debug.Print .N: Debug.Print Err.Number: Err.Clear
+.V = 1: Debug.Print Err.Number: Err.Clear
+.A(1) = 1: Debug.Print Err.Number: Err.Clear
+Set .O = Nothing: Debug.Print Err.Number: Err.Clear
+Debug.Print .A(1): Debug.Print Err.Number: Err.Clear
+End With
+End Sub
+--- prints
+ 91 
+ 91 
+ 91 
+ 91 
+ 91 
+ 91 
+=== members named through the project
+--- M standard
+Public X As Long
+Sub Main()
+VBAProject.M.X = 4
+Debug.Print VBAProject.M.X
+VBAProject.M.P 3
+VBAProject.P 4
+End Sub
+Public Sub P(a): Debug.Print "p"; a: End Sub
+--- prints
+ 4 
+p 3 
+p 4 
+=== CallByName with omitted and wrong arguments
+--- M standard
+Sub Main()
+Dim o As Object, x, l(1) As Long, n As String
+Set o = New Kc
+On Error Resume Next
+CallByName o, "R", VbMethod, x: Debug.Print x; Err.Number: Err.Clear
+CallByName o, "R", VbMethod, l(1): Debug.Print l(1); Err.Number: Err.Clear
+n = "R": CallByName o, n, VbMethod, x: Debug.Print x; Err.Number: Err.Clear
+CallByName o, "Opt", VbMethod: Debug.Print Err.Number: Err.Clear
+CallByName o, "Opt", VbMethod, , 3: Debug.Print Err.Number: Err.Clear
+CallByName o, "P", VbLet, 1, 2: Debug.Print Err.Number: Err.Clear
+CallByName o, "P", VbLet, 1: Debug.Print Err.Number: Err.Clear
+CallByName o, "P", VbLet: Debug.Print Err.Number: Err.Clear
+Debug.Print CallByName(o, "P", VbGet, "4"): Debug.Print Err.Number: Err.Clear
+Debug.Print CallByName(o, "P", VbGet, "q"): Debug.Print Err.Number: Err.Clear
+Debug.Print CallByName(o, "P", VbGet): Debug.Print Err.Number: Err.Clear
+CallByName o, "Rest", VbMethod, 1, 2, 3: Debug.Print Err.Number: Err.Clear
+End Sub
+--- Kc class
+Sub R(y): y = 5: End Sub
+Sub Opt(Optional a, Optional b As Long)
+Debug.Print IsMissing(a); b
+End Sub
+Property Get P(i As Long): P = i * 2: End Property
+Property Let P(i As Long, v): Debug.Print "let"; i; v: End Property
+Sub Rest(a, ParamArray p()): Debug.Print a; UBound(p): End Sub
+--- prints
+ 0 
+ 0  0 
+ 0 
+True 0 
+ 0 
+True 3 
+ 0 
+let 1  2 
+ 0 
+ 449 
+ 450 
+ 8 
+ 0 
+ 13 
+ 449 
+ 1  1 
+ 0 
+=== a With entered by a jump
+--- M standard
+Type R
+N As Long
+V As Variant
+A(1) As Long
+O As Object
+End Type
+Sub Main()
+Dim r As R
+On Error Resume Next
+GoTo L
+With r
+L: .N = 1: Debug.Print Err.Number: Err.Clear
+Debug.Print .N: Debug.Print Err.Number: Err.Clear
+.V = 1: Debug.Print Err.Number: Err.Clear
+.A(1) = 1: Debug.Print Err.Number: Err.Clear
+Set .O = Nothing: Debug.Print Err.Number: Err.Clear
+Debug.Print .A(1): Debug.Print Err.Number: Err.Clear
+End With
+End Sub
+--- prints
+ 91 
+ 91 
+ 91 
+ 91 
+ 91 
+ 91 
+=== a For that starts from an object
+--- M standard
+Sub Main()
+Dim d As New D, i, v, j As Long
+Set v = d
+For i = d To A(2): Debug.Print i: Next
+For i = v To A(2): Debug.Print i: Next
+For j = v To A(2): Debug.Print j: Next
+For j = v To A(2) Step d: Debug.Print j: Next
+For j = v To d Step A(1): Debug.Print j: Next
+End Sub
+Function A(x): Debug.Print "a"; x: A = x: End Function
+--- D class
+Public Property Get X()
+Attribute X.VB_UserMemId = 0
+Debug.Print "def": X = 1
+End Property
+--- prints
+def
+a 2 
+ 1 
+ 2 
+def
+a 2 
+ 1 
+ 2 
+def
+a 2 
+ 1 
+ 2 
+def
+a 2 
+def
+ 1 
+ 2 
+def
+def
+a 1 
+ 1 
+=== a Let to an item of a Collection
+--- M standard
+Sub Main()
+Dim col As New Collection, c As New Kc, n As Kc, o As Object
+col.Add 5, "k": col.Add c: col.Add n
+On Error Resume Next
+col(1) = 2: Debug.Print Err.Number: Err.Clear
+col("k") = 2: Debug.Print Err.Number: Err.Clear
+col(2) = 2: Debug.Print Err.Number; c.N: Err.Clear
+col(3) = 2: Debug.Print Err.Number: Err.Clear
+col(4) = 2: Debug.Print Err.Number: Err.Clear
+col("z") = 2: Debug.Print Err.Number: Err.Clear
+col(1, 2) = 2: Debug.Print Err.Number: Err.Clear
+col(4) = n: Debug.Print Err.Number: Err.Clear
+col(2) = n: Debug.Print Err.Number: Err.Clear
+col(n) = 2: Debug.Print Err.Number: Err.Clear
+col.Item(1) = 2: Debug.Print Err.Number: Err.Clear
+col.Item(4) = 2: Debug.Print Err.Number: Err.Clear
+Set o = col
+o(1) = 2: Debug.Print Err.Number: Err.Clear
+o(4) = 2: Debug.Print Err.Number: Err.Clear
+o.Item(2) = 6: Debug.Print Err.Number; c.N: Err.Clear
+o.Item(4) = 6: Debug.Print Err.Number: Err.Clear
+Set col(1) = c: Debug.Print Err.Number: Err.Clear
+Set col(4) = c: Debug.Print Err.Number: Err.Clear
+End Sub
+--- Kc class
+Public N
+Property Let V(x)
+Attribute V.VB_UserMemId = 0
+N = x
+End Property
+--- prints
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 91 
+ 91 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 383 
+ 383 
+=== with an element that fails, stepped
+--- M standard
+Type R
+N As Long
+A(1) As Long
+End Type
+Sub Main()
+Dim rd() As R, ra(1) As R, i As Long
+On Error Resume Next
+With rd(2)
+Debug.Print "in"; Err.Number: Err.Clear
+.N = F(1): Debug.Print "in"; Err.Number: Err.Clear
+End With
+i = 5
+With ra(i)
+Debug.Print "in"; Err.Number: Err.Clear
+Debug.Print .N: Debug.Print "in"; Err.Number: Err.Clear
+.A(F(0)) = F(1): Debug.Print "in"; Err.Number: Err.Clear
+End With
+End Sub
+Function F(x): Debug.Print "f"; x: F = x: End Function
+--- prints
+in 9 
+f 1 
+in 91 
+in 9 
+in 91 
+f 1 
+in 91 
+=== with an element that fails, jump
+--- M standard
+Type R
+N As Long
+End Type
+Sub Main()
+Dim rd() As R, n As Long
+With rd(2)
+End With
+GoTo L1
+If n > 1 Then
+L1: n = n + 1
+End If
+End Sub
+--- prints
+error 9
+=== With subjects and locals after an error
+--- M standard
+Sub Main()
+Dim c As Kc, nw As New Kc
+Set c = Mk(1): nw.N = 2
+With nw
+Err.Raise 5
+End With
+End Sub
+Function Mk(k) As Kc
+Set Mk = New Kc: Mk.N = k
+End Function
+--- Kc class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+--- prints
+bye 1 
+bye 2 
+error 5
+=== With subjects and locals after Exit Sub
+--- M standard
+Sub Main()
+Dim c As Kc, d As Kc
+Set c = Mk(1): Set d = Mk(2)
+With d
+Set d = Mk(3)
+With Mk(4)
+Exit Sub
+End With
+End With
+End Sub
+Function Mk(k) As Kc
+Set Mk = New Kc: Mk.N = k
+End Function
+--- Kc class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+--- prints
+bye 3 
+bye 1 
+bye 2 
+bye 4 
+=== With subjects and locals of a For Each
+--- M standard
+Sub Main()
+Dim c As Kc, d As Kc, x
+Set c = Mk(1): Set d = Mk(2)
+For Each x In Array(Mk(5), Mk(6))
+With d
+Set d = Nothing
+Err.Raise 5
+End With
+Next
+End Sub
+Function Mk(k) As Kc
+Set Mk = New Kc: Mk.N = k
+End Function
+--- Kc class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+--- prints
+bye 1 
+bye 2 
+bye 5 
+bye 6 
+error 5
+=== As New objects of a With whose block fails
+--- M standard
+Function Mk(k) As Kc
+Set Mk = New Kc
+Mk.N = k
+End Function
+Sub Main()
+Dim c As Kc
+Dim nw As New Kc
+Dim dic As Object
+Set c = Mk(1)
+With nw
+Set dic(c) = c
+End With
+End Sub
+--- Kc class
+Public N As Long, V As Variant, O As Kc
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+--- prints
+bye 1 
+bye 0 
+error 91
+=== an As New object made by a With
+--- M standard
+Function Mk(k) As Kc
+Set Mk = New Kc
+Mk.N = k
+End Function
+Sub Main()
+Dim c As Kc
+Dim nw As New Kc
+Set c = Mk(1)
+With nw
+Err.Raise 5
+End With
+End Sub
+--- Kc class
+Public N As Long, V As Variant, O As Kc
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+--- prints
+bye 1 
+bye 0 
+error 5
+=== new in statement that fails
+--- M standard
+Function Mk(k) As Kc
+Set Mk = New Kc
+Mk.N = k
+End Function
+Sub A1()
+Dim c As Kc
+Dim nw As New Kc
+Set c = Mk(1)
+nw.N = 1 \ c.Z
+End Sub
+Sub A2()
+Dim c As Kc, nw As New Kc
+Set c = Mk(1)
+Take nw.N, nw, 1 \ c.Z
+End Sub
+Sub A3()
+Dim c As Kc, d As Kc
+Set c = Mk(1)
+Set d = New Kc
+Err.Raise 5
+End Sub
+Sub A4()
+Dim c As Kc, d As Kc
+Set c = Mk(1)
+Set d = New Kc: d.N = 1 \ c.Z
+End Sub
+Sub Take(x, y, z)
+End Sub
+Sub Main()
+On Error Resume Next
+Debug.Print 1: A1
+Debug.Print 2: A2
+Debug.Print 3: A3
+Debug.Print 4: A4
+End Sub
+--- Kc class
+Public N As Long, V As Variant, O As Kc, Z As Long
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+--- prints
+ 1 
+bye 0 
+bye 1 
+ 2 
+bye 0 
+bye 1 
+ 3 
+bye 0 
+bye 1 
+ 4 
+bye 0 
+bye 1 
+=== temporaries for parameters of late calls
+--- M standard
+
+Function Mk(k) As Kc
+Set Mk = New Kc
+Mk.N = k
+End Function
+Function LMk(k) As Object
+Set LMk = Mk(k)
+End Function
+Sub Main()
+Dim o As Object, c As Kc, v
+Set c = Mk(1): Set o = c
+LMk(6).Go 1, Mk(5)
+o.Go 1, Mk(5)
+c.Go 1, Mk(5)
+o.Go Mk(7), Mk(5)
+v = CallByName(o, "Go", VbMethod, 1, Mk(5))
+Mk(9).Go Array(Mk(8)), Mk(5)
+o.Go2 1, Mk(5)
+c.Go2 1, Mk(5)
+Go3 Mk(5)
+End Sub
+Sub Go3(x)
+Debug.Print "go3"
+If IsObject(x) Then Debug.Print x.N
+End Sub
+--- Kc class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+Public Sub Go(x, y)
+If False Then x = y
+Debug.Print "go"
+Debug.Print TypeName(y)
+End Sub
+Public Sub Go2(x, y)
+Debug.Print "go2"
+If False Then Set y = Nothing
+Debug.Print TypeName(y)
+End Sub
+--- prints
+go
+Kc
+bye 6 
+bye 5 
+go
+Kc
+bye 5 
+go
+Kc
+bye 5 
+go
+Kc
+bye 7 
+bye 5 
+go
+Kc
+bye 5 
+go
+Kc
+bye 9 
+bye 8 
+bye 5 
+go2
+Kc
+bye 5 
+go2
+Kc
+bye 5 
+go3
+ 5 
+bye 5 
+bye 1 
+=== fields and elements changed behind a ByRef parameter
+--- M standard
+
+Type R
+N As Long
+S As String
+End Type
+Public mr As R, ma(2) As Long, k As Long
+Sub Main()
+Dim i, lr As R
+Debug.Print Mv(mr.N)
+mr.N = 0
+For i = 1 To Mv(mr.N): Debug.Print i: Next
+Debug.Print Me1(ma(1))
+Debug.Print Mk(k)
+Debug.Print Ms(mr.S)
+With mr
+.N = 0: Debug.Print Mv(.N)
+End With
+Debug.Print Mr2(mr)
+End Sub
+Function Mv(x)
+mr.N = mr.N + 2
+Mv = x
+End Function
+Function Ms(x)
+Chg
+Ms = x
+End Function
+Sub Chg(): mr.S = "chg": End Sub
+Function Mr2(x As R)
+mr.N = 77
+Mr2 = x.N
+End Function
+Function Me1(x)
+ma(1) = 4
+Me1 = x
+End Function
+Function Mk(x)
+k = 4
+Mk = x
+End Function
+--- prints
+ 2 
+ 1 
+ 2 
+ 4 
+ 4 
+chg
+ 2 
+ 77 
+=== temp in a caller without variables
+--- M standard
+
+Function Mk(k) As Kc
+Set Mk = New Kc
+End Function
+Function LMk(k) As Object
+Set LMk = Mk(k)
+End Function
+Sub Main()
+LMk(6).Go 1, Mk(5)
+End Sub
+--- Kc class
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+Public Sub Go(x, y)
+If Not 1 Then x = y
+Debug.Print "go"
+End Sub
+--- prints
+bye
+bye
+error 438
+=== late temp whose members run
+--- M standard
+Function Mk(k) As Kc
+Set Mk = New Kc: Mk.N = k
+End Function
+Sub Main()
+Dim o As Object, x: Set o = New Kc
+o.Go 1, Mk(5)
+o.Go x, Mk(6)
+o.Go3 Mk(7)
+o.Go4 1, Mk(8)
+o.Go5 Mk(9)
+o.Vl Mk(10)
+CallByName o, "Go3", VbMethod, Mk(11)
+End Sub
+--- Kc class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+Public Property Get Dv()
+Attribute Dv.VB_UserMemId = 0
+Dv = N
+End Property
+Public Sub Go(x, y)
+x = y
+Debug.Print "go"; x
+End Sub
+Public Sub Go3(y)
+y.Hi
+Debug.Print "go"; y.N
+End Sub
+Public Sub Go4(x, y As Kc)
+y.Hi
+Debug.Print "go"; y.N
+End Sub
+Public Sub Go5(ParamArray y())
+y(0).Hi
+Debug.Print "go"; y(0).N
+End Sub
+Public Sub Vl(ByVal y)
+y.Hi
+Debug.Print "go"; y.N
+End Sub
+Public Sub Hi()
+Debug.Print "hi"
+End Sub
+--- prints
+go 5 
+bye 5 
+go 6 
+bye 6 
+hi
+go 7 
+bye 7 
+hi
+go 8 
+bye 8 
+hi
+go 9 
+bye 9 
+hi
+go 10 
+bye 10 
+hi
+go 11 
+bye 11 
+bye
+=== temps replaced through ByRef
+--- M standard
+Sub Put1(ByRef v As Variant, ByVal t As String)
+Set v = Mk(t)
+Debug.Print "put " & t
+End Sub
+Sub Put2(ByRef v As C, ByVal t As String)
+Set v = Mk(t)
+Debug.Print "put " & t
+End Sub
+Function Mk(t) As C
+Set Mk = New C: Mk.Tag = t
+End Function
+Sub Two(a, b)
+Set a = Mk("a2")
+Set b = Mk("b2")
+End Sub
+Sub Main()
+Put1 New C, "q"
+Put1 Mk("m"), "r"
+Put2 New C, "q"
+Put2 Mk("m"), "r"
+Put1 Array(Mk("in")), "s"
+Two New C, Mk("b")
+Two Mk("a"), New C
+Dim o As Object: Set o = New D
+o.Two New C, Mk("b")
+o.Two Mk("a"), New C
+End Sub
+--- C class
+Public Tag As String
+Private Sub Class_Terminate()
+Debug.Print "bye " & Tag
+End Sub
+--- D class
+Sub Two(a, b)
+Set a = Mk("a2")
+Set b = Mk("b2")
+End Sub
+--- prints
+put q
+bye 
+bye q
+put r
+bye m
+bye r
+put q
+bye 
+bye q
+put r
+bye m
+bye r
+bye in
+put s
+bye s
+bye 
+bye b
+bye b2
+bye a2
+bye a
+bye 
+bye b2
+bye a2
+bye 
+bye b
+bye b2
+bye a2
+bye a
+bye 
+bye b2
+bye a2
+=== collection stores
+--- M standard
+Function G(): Debug.Print "g": G = 5: End Function
+Function K(x): Debug.Print "k": K = x: End Function
+Sub Main()
+Dim c As New Collection, o As Object, v, d As New Kc
+c.Add "original", "key": c.Add d, "obj"
+Set o = c: Set v = c
+On Error Resume Next
+c("missing") = "changed": Debug.Print Err.Number: Err.Clear
+c(9) = "changed": Debug.Print Err.Number: Err.Clear
+c("key") = "changed": Debug.Print Err.Number: Err.Clear
+o("missing") = "changed": Debug.Print Err.Number: Err.Clear
+v("missing") = "changed": Debug.Print Err.Number: Err.Clear
+o(K("missing")) = G(): Debug.Print Err.Number: Err.Clear
+c(K(1)) = G(): Debug.Print Err.Number: Err.Clear
+c.Item("missing") = 1: Debug.Print Err.Number: Err.Clear
+o.Item("missing") = 1: Debug.Print Err.Number: Err.Clear
+c("obj") = 1: Debug.Print Err.Number; d.N: Err.Clear
+o("obj") = 1: Debug.Print Err.Number; d.N: Err.Clear
+c.Item(2) = 3: Debug.Print Err.Number; d.N: Err.Clear
+Set c("missing") = d: Debug.Print Err.Number: Err.Clear
+Set o("obj") = d: Debug.Print Err.Number: Err.Clear
+o(1, 2) = 1: Debug.Print Err.Number: Err.Clear
+Set o(1, 2) = d: Debug.Print Err.Number: Err.Clear
+o.Count = 1: Debug.Print Err.Number: Err.Clear
+c.Count = 1: Debug.Print Err.Number: Err.Clear
+Set o.Count = d: Debug.Print Err.Number: Err.Clear
+o.Add = 1: Debug.Print Err.Number: Err.Clear
+o.Remove = 1: Debug.Print Err.Number: Err.Clear
+o.Nope = 1: Debug.Print Err.Number: Err.Clear
+End Sub
+--- Kc class
+Public N
+Public Property Get Dv()
+Attribute Dv.VB_UserMemId = 0
+Dv = N
+End Property
+Public Property Let Dv(ByVal x)
+N = x
+End Property
+--- prints
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+k
+g
+ 424 
+k
+g
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 383 
+ 383 
+ 424 
+ 383 
+ 383 
+ 383 
+ 383 
+ 438 
+ 438 
+ 438 
+=== variant set after leaving a loop
+--- M standard
+Sub A1()
+Dim v, w
+v = Array(1, 2, 3)
+On Error GoTo H
+For Each w In v
+If w = 2 Then Err.Raise 5
+Next
+Done:
+v = 5: Debug.Print v
+Exit Sub
+H: Resume Done
+End Sub
+Sub A2()
+Dim v, w
+v = Array(1, 2, 3)
+On Error GoTo H
+For Each w In v
+If w = 2 Then Err.Raise 5
+Next
+Exit Sub
+H: v = 7: Debug.Print v; w
+End Sub
+Sub A3()
+Dim v, w
+v = Array(1, 2, 3)
+For Each w In v
+If w = 2 Then GoTo Done
+Next
+Done: v = 7: Debug.Print v; w
+End Sub
+Sub A4()
+Dim v, w
+v = Array(1, 2, 3)
+On Error Resume Next
+For Each w In v
+Err.Raise 5
+If w = 2 Then Exit For
+Next
+v = 7: Debug.Print v; w; Err.Number
+End Sub
+Sub A5()
+Dim v, w
+v = Array(1, 2, 3)
+On Error Resume Next
+Walk v
+v = 7: Debug.Print v; Err.Number
+End Sub
+Sub Walk(v)
+Dim w
+For Each w In v
+If w = 2 Then Err.Raise 5
+Next
+End Sub
+Sub A6()
+Dim v, w, x
+v = Array(1, 2, 3)
+On Error Resume Next
+For Each w In v
+For Each x In v
+If w = 2 Then GoTo Done
+Next
+Next
+Done: v = 7: Debug.Print v; Err.Number
+End Sub
+Sub Main()
+A1: A2: A3: A4: A5: A6
+End Sub
+--- prints
+ 7  2 
+ 7  2 
+ 7  2  5 
+ 7  5 
+ 7  0 

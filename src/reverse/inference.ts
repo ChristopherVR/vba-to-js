@@ -160,7 +160,8 @@ export class TypeInference {
 		switch (this.x.calls.helperName(e.callee)) {
 			case 'refTo':
 				return first.type === 'ArrowFunctionExpression' ? this.kindOf(first.body) : null;
-			case 'refItem': {
+			case 'refItem':
+			case 'refMidItem': {
 				const array = this.kindOf(first);
 				return array?.array && array.rank === e.arguments.length - 1
 					? { ...array, array: false, rank: 0 }

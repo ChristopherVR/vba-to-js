@@ -306,6 +306,7 @@ export class ProgramFacts {
 	private byName(args: readonly Argument[]): void {
 		this.late.name();
 		const [, name, kind] = args.map((a) => a.value);
+		this.late.called(name?.kind === 'StringLiteral' ? name.value : undefined);
 		const how = kind && this.bound.binding(kind);
 		if (how?.kind === 'libraryConstant' && /^vb(Method|Get)$/i.test(how.entry.name)) return;
 		this.late.store(name?.kind === 'StringLiteral' ? name.value : undefined);
