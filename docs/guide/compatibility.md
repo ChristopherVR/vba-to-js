@@ -75,8 +75,8 @@ raises error 429, and a host offers its own objects through `globals` instead.
   - `Mid(o.Name, 1, 1) = "x"`, `LSet o.Name = x` and `RSet o.Name = x`, `o` an object, store the new
     string in the member, where the interpreter leaves it as it was. Microsoft's reference speaks
     of a variable only.
-  - When a late-bound property store such as `Make(1).Item(k) = Make(2)` fails, the objects it made
-    terminate in another order.
+  - The objects made for a late-bound property store such as `Make(1).Item(Make(2), Make(3)) = Make(4)`
+    terminate in another order when the store fails or takes two of them as arguments.
   - `list = v`, with `Dim list() As Variant` and an array of Longs in `v`, is accepted by both. A later
     `list = Array(1, 2)` works in compiled code and raises error 13 in the interpreter.
   - A member of your object that starts a run of the program and does not wait for it goes on as soon

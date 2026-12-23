@@ -273,7 +273,7 @@ export class AssignmentLowerer {
 					return [
 						this.values.dynamic(
 							tb,
-							this.L.calls.args.late(target.args),
+							this.L.calls.args.late(target.args, false, this.source),
 							value,
 							set ? 'set' : 'let',
 							basic,
@@ -296,7 +296,7 @@ export class AssignmentLowerer {
 				const slots = contract && this.L.calls.args.forInterface(contract, target.args);
 				const { values, named } = slots
 					? { values: slots, named: null }
-					: this.L.calls.args.late(target.args, true);
+					: this.L.calls.args.late(target.args, true, this.source);
 				// The runtime accepts the optional name map last, but all index arguments
 				// must be evaluated before the right-hand side.
 				const receiver = named ? this.props.hoist(object) : { pre: [], ref: object };
@@ -330,7 +330,7 @@ export class AssignmentLowerer {
 						set,
 					);
 				const b = this.L.ctx.bound.binding(target.target);
-				const args = this.L.calls.args.late(target.args);
+				const args = this.L.calls.args.late(target.args, false, this.source);
 				if (b?.kind === 'dynamic' && !basic)
 					return [this.values.dynamic(b, args, value, set ? 'set' : 'let')];
 				const on = this.based(this.L.value(target.target), target.args);
@@ -361,7 +361,8 @@ export class AssignmentLowerer {
 		if (!inv.indexResult)
 			return this.props.store(target, inv.group, inv.site, value, set, this.source);
 		const base = this.based(this.L.coerce.toValue(this.L.calls.result(target, inv.group)), args);
-		return this.values.item(base, this.L.calls.args.late(args), value, set, false);
+		const indices = this.L.calls.args.late(args, false, this.source);
+		return this.values.item(base, indices, value, set, false);
 	}
 
 	private member(

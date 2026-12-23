@@ -48,7 +48,7 @@ export class PropertyStoreLowerer {
 			});
 			const name = lit(qualified(proc.module.name, proc.name));
 			const object = held.lend(this.receiverOf(target, given, source), [...given, source]);
-			const indices = array(held.list(given.slice(0, values.length), values));
+			const indices = array(held.list(given.slice(0, values.length), values, source));
 			const store = rtCall(set ? 'mset' : 'mlet', object, name, indices, value);
 			return [exprStmt(this.L.settle(store))];
 		}

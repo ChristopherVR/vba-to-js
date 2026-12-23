@@ -49,19 +49,19 @@ export class HeldLowerer {
 
 	/**
 	 * The arguments `items`, evaluated from `sources`, those before a call held until the list is
-	 * done. `plain` says which hold nothing whatever their source: a converted scalar, a reference.
+	 * done, or all until the statement ends when the value `stored` with them runs code.
 	 */
-	list(
-		sources: readonly Operand[],
-		items: readonly JsExpr[],
-		plain: (i: number) => boolean = () => false,
-	): JsExpr[] {
+	list(sources: readonly Operand[], items: readonly JsExpr[], stored: Operand = null): JsExpr[] {
 		const out = this.unlocked(sources, items);
+		if (this.mayDrop([stored])) {
+			if (sources.some((e) => this.holds(e))) this.L.ctx.pins++;
+			return out.map((x, i) => (this.holds(sources[i]) ? rtCall('hw', x) : x));
+		}
 		const last = this.L.ctx.lifetime ? this.until(sources) : 0;
 		let n = 0;
 		for (let i = 0; i < last; i++) {
 			const e = sources[i];
-			if (e == null || plain(i) || this.L.typeOf(e).kind === 'scalar') continue;
+			if (e == null || this.L.typeOf(e).kind === 'scalar') continue;
 			out[i] = rtCall('hv', out[i] as JsExpr);
 			n++;
 		}

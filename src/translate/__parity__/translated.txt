@@ -2580,3 +2580,151 @@ End Sub
 --- prints
  53 
 after
+=== an index argument of a late-bound Set outlives the value
+--- M standard
+Public g As Kc, cnt
+Function Mk(k) As Kc
+Set Mk = New Kc
+cnt = cnt + 1
+Mk.N = cnt
+Set g = Mk
+End Function
+Function LMk(k) As Object
+Set LMk = Mk(k)
+End Function
+Sub Main()
+Dim o As Object, d As New Kc
+Set o = d
+Set o.Q(Mk(6)) = LMk(6)
+Debug.Print "--"
+Set o.Q(Mk(6)) = Mk(6)
+Debug.Print "--"
+Set d.Q(Mk(6)) = Mk(6)
+Debug.Print "--"
+o.P(Mk(6)) = Mk(6)
+Debug.Print "--"
+o.P(Mk(6)) = 5
+Debug.Print "--"
+End Sub
+--- Kc class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+Public Property Set Q(k, x As Kc)
+Debug.Print "setq"; IsObject(k)
+End Property
+Public Property Let P(k, x)
+Debug.Print "letp"; IsObject(k)
+End Property
+--- prints
+setqTrue
+bye 1 
+--
+bye 2 
+setqTrue
+bye 3 
+--
+bye 4 
+setqTrue
+bye 5 
+--
+bye 6 
+letpTrue
+bye 7 
+--
+bye 8 
+letpTrue
+--
+bye
+=== an index argument of a late-bound store outlives the value
+--- M standard
+Public g As Kc, cnt
+Function Mk(k) As Kc
+Set Mk = New Kc
+cnt = cnt + 1
+Mk.N = cnt
+Set g = Mk
+End Function
+Sub Main()
+Dim o As Object, d As New Kc, v, i As Object
+Set o = d: Set v = d
+o(Mk(6)) = Mk(6)
+Debug.Print "--"
+v(Mk(6)) = Mk(6)
+Debug.Print "--"
+d(Mk(6)) = Mk(6)
+Debug.Print "--"
+Set o(Mk(6)) = Mk(6)
+Debug.Print "--"
+Set v(Mk(6)) = Mk(6)
+Debug.Print "--"
+Set o.Me2()(Mk(6)) = Mk(6)
+Debug.Print "--"
+o.Me2.P(Mk(6)) = Mk(6)
+Debug.Print "--"
+o.P(k:=Mk(6)) = Mk(6)
+Debug.Print "--"
+CallByName o, "P", VbLet, Mk(1), Mk(2)
+Debug.Print "--"
+Set i = New Collection
+On Error Resume Next
+i(Mk(6)) = Mk(6)
+Debug.Print "--"
+End Sub
+--- Kc class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+End Sub
+Public Property Get Me2(): Set Me2 = Me: End Property
+Public Property Set P(k, x)
+Debug.Print "setp"; IsObject(k)
+End Property
+Public Property Let P2(k, j, x)
+Debug.Print "letp2"; IsObject(k)
+End Property
+Public Property Let P(k, x)
+Attribute P.VB_UserMemId = 0
+Debug.Print "letp"; IsObject(k)
+End Property
+--- prints
+letpTrue
+bye 1 
+--
+bye 2 
+letpTrue
+bye 3 
+--
+bye 4 
+letpTrue
+bye 5 
+--
+bye 6 
+setpTrue
+bye 7 
+--
+bye 8 
+setpTrue
+bye 9 
+--
+bye 10 
+setpTrue
+bye 11 
+--
+bye 12 
+letpTrue
+bye 13 
+--
+bye 14 
+letpTrue
+bye 15 
+--
+bye 16 
+letpTrue
+bye 17 
+--
+bye 18 
+bye 19 
+--
+bye

@@ -281,15 +281,17 @@ export class ArgumentLowerer {
 	/**
 	 * Late-bound arguments: positional arguments and a map for named ones.
 	 * With `refs`, variables travel as references (a member call: a compiled class's ByRef
-	 * parameter then writes back; host objects receive the values).
+	 * parameter then writes back; host objects receive the values). `stored` is the value a store
+	 * evaluates after them.
 	 */
-	late(args: readonly Argument[], refs = false): LateArguments {
+	late(args: readonly Argument[], refs = false, stored: Expression | null = null): LateArguments {
 		const positional = args.filter((a) => !a.name);
 		const named = args.filter((a) => a.name);
 		// Variables travel as references, so a compiled class's ByRef parameter writes back.
 		const all = this.L.held.list(
 			[...positional, ...named].map((a) => a.value),
 			[...positional, ...named].map((a) => this.lateArgument(a, refs)),
+			stored,
 		);
 		const values = array(all.slice(0, positional.length));
 		if (named.length === 0) return { values, named: null };
