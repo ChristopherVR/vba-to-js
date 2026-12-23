@@ -70,20 +70,19 @@ raises error 429, and a host offers its own objects through `globals` instead.
   object, a dynamic array) raises error 445, as it would copy pointers.
 - `VarPtr`, `StrPtr`, `ObjPtr` and `AddressOf` give numbers that can be compared and tested for
   zero. Nothing can read memory through them.
-- Each argument of a call is converted to its parameter's type as it is evaluated. When that fails, the
-  arguments after it are not evaluated, where vba-interpreter evaluates all of them first. Translated
-  code does the same.
-- A few rare statements do not do what vba-interpreter does; translated code does the same as compiled
-  code here unless noted, and none of them was compared with Office:
-  - a field of a record given to a ByRef parameter by a late-bound call (`x.Load r.Item`, `x` an
-    `Object`) takes what the procedure writes, where the interpreter passes a copy;
+- A few rare statements do not do what vba-interpreter does. None of them was compared with Office.
+  Compiled code differs in one:
+  - `Mid(o.Name, 1, 1) = "x"`, `LSet o.Name = x` and `RSet o.Name = x`, `o` an object, store the new
+    string in the member, where the interpreter leaves it as it was. Microsoft's reference speaks
+    of a variable only.
+
+  Translated code differs in these:
+  - each argument of a call is converted to its parameter's type as it is evaluated: when that fails,
+    the arguments after it are not evaluated, where the interpreter evaluates all of them first;
   - `x.Item(F()) = G()` with `x` an `Object` that is Nothing runs `F` and `G` before it raises error 91;
   - `Erase` of a fixed array of records inside a `With` over one of its elements leaves the block
-    with the old record;
-  - `list = other`, where `list() As Variant` holds an array copied from one of another element
-    type, is accepted, where the interpreter raises error 13;
-  - in `Set x.Item(F()) = held(0)` the object is kept while `F` runs, also when `F` drops its last
-    reference (compiled code only).
+    with the old record.
+
 - [The debugger](./running#interactive-debugging) works with `compileProgram`; a standalone module
   (`compileToModule`) cannot be paused.
 - The limits of the shared language engine (regional settings that were not compared with Office,
