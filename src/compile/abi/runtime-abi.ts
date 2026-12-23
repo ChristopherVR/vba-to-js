@@ -192,6 +192,7 @@ export const RT_MEMBER_LIST = [
 	'midBSet',
 	'lset',
 	'lsetRec',
+	'udtArg',
 	'udtInto',
 	'rset',
 	'newColl',

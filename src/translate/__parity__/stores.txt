@@ -743,3 +743,335 @@ End Sub
  1 
  2 
  3 
+=== the place of Mid, LSet and RSet while the operands change it
+--- M standard
+Type T2
+S As String
+End Type
+Type T
+S As String
+F(2) As String * 3
+N As T2
+End Type
+Public a(2) As String, r(2) As T, u As T, x As String
+Function H(k) As String
+r(1).S = "NEW1": u.S = "NEW2": x = "NEW3": r(1).N.S = "NEW4": H = "q"
+End Function
+Function I(k)
+Debug.Print "i"; k;: I = k
+End Function
+Sub Tk(a As String)
+a = "t"
+End Sub
+Sub Loc(ByRef p As String, ByVal q As String)
+Dim z As String
+z = "abcd"
+Mid(z, 1) = H(0): Debug.Print z
+Mid(p, 1) = H(0): Debug.Print p; x
+Mid(q, 1) = H(0): Debug.Print q
+LSet p = H2(0): Debug.Print p; "|"
+LSet r(1).S = H2(0): Debug.Print r(1).S; "|"
+RSet a(1) = H2(0): Debug.Print a(1); "|"
+Mid(M.x, 2) = H2(0): Debug.Print x
+End Sub
+Function H2(k) As String
+r(1).S = r(1).S & "+++": x = x & "...": a(1) = a(1) & "---": H2 = "q"
+End Function
+Sub Main()
+r(1).S = "abcd": u.S = "abcd": x = "abcd": r(1).N.S = "abcd"
+Mid(r(1).S, 1) = H(0): Debug.Print r(1).S
+Mid(u.S, 1) = H(0): Debug.Print u.S
+x = "ab": Mid(x, 1) = H(0): Debug.Print x
+u.S = "ab": Mid(u.S, 1) = H(0): Debug.Print u.S
+Loc x, x
+Mid(r(I(1)).N.S, 2) = "k": Debug.Print r(1).N.S
+LSet r(I(1)).S = "zz": Debug.Print r(1).S
+RSet r(I(1)).S = "zz": Debug.Print r(1).S
+Tk r(I(1)).S: Debug.Print r(1).S
+LSet r(1).S = H(0): Debug.Print r(1).S
+r(1).F(1) = "ab"
+Mid(r(I(1)).F(1), 2) = "k": Debug.Print r(1).F(1)
+With r(I(1))
+Mid(.S, 2) = "k": Debug.Print .S
+End With
+On Error Resume Next
+Mid(r(9).S, I(1)) = H(0): Debug.Print Err.Number
+End Sub
+--- prints
+qEW1
+qEW2
+qEW3
+qEW2
+qbcd
+qEW3qEW3
+qEW3
+q      |
+q         |
+        q|
+qq     .........
+i 1 NkW4
+i 1 zz              
+i 1               zz
+i 1 t
+q   
+i 1 ak 
+i 1 qk  
+ 9 
+=== a property that can only be read gives no object
+--- M standard
+Property Get Q()
+Debug.Print "q": Q = 5
+End Property
+Function F()
+Debug.Print "f": F = 5
+End Function
+Property Get N()
+Dim o As Object
+Set N = o
+End Property
+Function S(k)
+Debug.Print "s"; k: S = k
+End Function
+Sub Main()
+Dim c As New K
+On Error Resume Next
+Q = S(1): Debug.Print Err.Number: Err.Clear
+F = S(2): Debug.Print Err.Number: Err.Clear
+N = S(3): Debug.Print Err.Number: Err.Clear
+c.R(S(4)) = S(5): Debug.Print Err.Number: Err.Clear
+c.O = S(6): Debug.Print Err.Number; c.V: Err.Clear
+End Sub
+--- K class
+Public V
+Property Get R(i)
+Debug.Print "r"; i: R = 5
+End Property
+Property Get O()
+Set O = Me
+End Property
+Property Get D()
+Attribute D.VB_UserMemId = 0
+D = V
+End Property
+Property Let D(x)
+V = x
+End Property
+--- prints
+q
+s 1 
+ 451 
+f
+s 2 
+ 0 
+s 3 
+ 91 
+s 4 
+r 4 
+s 5 
+ 451 
+s 6 
+ 0  6 
+=== a jump back into a For Each holds its array again
+--- M standard
+Sub Main()
+Dim v, x
+v = Array(1, 2)
+On Error GoTo h
+For Each x In v
+If x = 1 Then Err.Raise 5
+On Error Resume Next
+v = Empty: Debug.Print x; Err.Number: Err.Clear
+Next
+Debug.Print TypeName(v)
+Jump
+Exit Sub
+h:
+Debug.Print "h"
+Resume Next
+End Sub
+Sub Jump()
+Dim v, x
+v = Array(1, 2)
+On Error Resume Next
+For Each x In v
+If x = 1 Then GoTo out
+back:
+v = Empty: Debug.Print x; Err.Number: Err.Clear
+Next
+v = Empty: Debug.Print TypeName(v)
+Exit Sub
+out:
+Debug.Print "out"
+GoTo back
+End Sub
+--- prints
+h
+ 1  10 
+ 2  10 
+Variant()
+out
+ 1  10 
+ 2  10 
+Empty
+=== Nothing is the first error of a late-bound call
+--- M standard
+Sub Main()
+Dim n As Object, c As Object, v, o
+Set v = Nothing: Set c = New K: Set o = New K
+On Error Resume Next
+o.Vl n, c: Debug.Print Err.Number: Err.Clear
+o.Vl c, n: Debug.Print Err.Number: Err.Clear
+o.Vl v, c: Debug.Print Err.Number: Err.Clear
+o.Rf n, c: Debug.Print Err.Number: Err.Clear
+o.Rf c, n: Debug.Print Err.Number: Err.Clear
+o.Rf v, c: Debug.Print Err.Number: Err.Clear
+End Sub
+--- K class
+Sub Vl(ByVal x As Long, ByVal y As Integer)
+End Sub
+Sub Rf(x As Long, y As Integer)
+End Sub
+--- prints
+ 91 
+ 438 
+ 91 
+ 91 
+ 438 
+ 91 
+=== Excel: an On Error statement resets Erl
+--- M standard
+Sub Main()
+On Error Resume Next
+10 Err.Raise 5
+Debug.Print Erl
+On Error Resume Next
+Debug.Print Erl
+20 Err.Raise 5
+Debug.Print Erl
+On Error GoTo 0
+Debug.Print Erl
+On Error GoTo H
+30 Err.Raise 5
+Debug.Print "after"; Erl
+On Error GoTo H
+Debug.Print Erl
+Exit Sub
+H:
+Debug.Print "in"; Erl
+Resume Next
+End Sub
+--- prints
+ 10 
+ 0 
+ 20 
+ 0 
+in 30 
+after 0 
+ 0 
+=== Excel: a Collection changed during its For Each
+--- M standard
+Sub Main()
+Dim c As New Collection, v, i As Long
+For i = 1 To 5: c.Add i, "k" & i: Next
+For Each v In c
+Debug.Print v;
+If v = 2 Then c.Remove "k3"
+If v = 4 Then c.Add 6
+If v = 5 Then c.Remove 1
+Next
+Debug.Print c.Count
+For Each v In c
+Debug.Print v;
+c.Remove 1
+Next
+Debug.Print c.Count
+End Sub
+--- prints
+ 1  2  4  5  6  4 
+ 2  4  5  6  0 
+=== Excel: regular expressions that refer to their own group
+--- M standard
+Sub Main()
+Dim r As Object
+Set r = CreateObject("VBScript.RegExp")
+r.Pattern = "(a\1)+": r.Global = True
+Debug.Print r.Execute("aaaa")(0).Value
+r.Pattern = "(a)(b)?"
+Debug.Print r.Replace("xaby", "[$+|$_]")
+End Sub
+--- prints
+aaa
+x[b|xaby]y
+=== Excel: Like, Format and locale comparisons
+--- M standard
+Sub Main()
+Debug.Print "ab" Like "a[]b"; "!" Like "[!]"; "a" Like "[!]"
+Debug.Print Format(-5, "yyyy;\n\e\g"); "|"; Format(#3:05:00 PM#, "h h AM/PM"); "|"; Format(#3:05:00 PM#, "h AM/PM h AM/PM")
+Debug.Print StrComp("I", "i", 1055); InStr(1, "xI", "i", 1055)
+End Sub
+--- prints
+TrueTrueFalse
+1899|15 3 PM|3 PM 15 PM
+ 0  2 
+=== Excel: Currency parameters given Double expressions
+--- M standard
+Private Function Show(ByVal c As Currency) As String
+Show = CStr(c)
+End Function
+Sub Main()
+Dim k As New K, o As Object, x As Currency
+x = 922337203685477.5807@
+Debug.Print Show(x / 2#); " "; Show(1.00005 * 3)
+k.P = x / 2#
+Debug.Print k.P
+Set o = k
+o.P = x / 2#
+Debug.Print o.P
+Debug.Print LenB(CDec(1)); Len(CDec(12))
+End Sub
+--- K class
+Private m As Currency
+Public Property Let P(ByVal v As Currency)
+m = v
+End Property
+Public Property Get P() As Currency
+P = m
+End Property
+--- prints
+461168601842738.7904 3.0002
+ 461168601842738.7904 
+ 461168601842738.8125 
+ 2  2 
+=== Excel: Decimal values in a binary file
+--- M standard
+Sub Main()
+Dim v, w
+v = CDec("-1.5")
+Open "d.bin" For Binary As #1
+Put #1, , v
+Debug.Print LOF(1)
+Get #1, 1, w
+Debug.Print w; TypeName(w)
+Close #1
+End Sub
+--- prints
+ 18 
+-1.5 Decimal
+=== Excel: a local variable declared after a block that uses no name
+--- M standard
+Dim y As Long
+Sub Main()
+If False Then
+Dim x As Long
+End If
+x = 3
+Debug.Print x; y
+For x = 1 To 2
+Dim z As Long
+z = z + 1
+Next
+Debug.Print z
+End Sub
+--- prints
+ 3  0 
+ 2 

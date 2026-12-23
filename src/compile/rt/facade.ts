@@ -327,6 +327,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		midBSet: strs.midBSet,
 		lset: strs.lset,
 		/** `LSet a = b` between records: copies b's memory image into a (the runtime's rule). */
+		udtArg: st.udtArg,
 		udtInto: st.udtInto,
 		lsetRec: (target: Value, source: Value): void => {
 			if (target.vt !== 36) throw new VbaRuntimeError(13);

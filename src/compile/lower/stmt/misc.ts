@@ -17,6 +17,7 @@ import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import { InitialValues } from '../init';
+import { isInert } from '../runs-code';
 import type { StatementScope } from './context';
 import { outputParts } from './output';
 
@@ -134,8 +135,12 @@ export class MiscLowerer {
 
 	midAssignment(s: MidAssignmentStatement): JsStmt[] {
 		const fn = s.function === 'MidB' ? 'midBSet' : 'midSet';
-		return this.inPlace(s.target, [s.start, s.length, s.value], (target, values) =>
-			rtCall(fn, target, ...values),
+		const operands = [s.start, s.length, s.value];
+		return this.inPlace(
+			s.target,
+			operands,
+			(target, values) => rtCall(fn, target, ...values),
+			this.slotFirst(s.target, operands),
 		);
 	}
 
@@ -149,32 +154,53 @@ export class MiscLowerer {
 	}
 
 	/**
-	 * Replaces part of the string in `target`. The operands are evaluated before the target is looked
-	 * up, once: an operand may change it, and its index may run code.
+	 * Whether `Mid` has to find the array element it changes before its operands are evaluated, as
+	 * Excel does: the subscripts run first, and one out of bounds raises error 9 before the rest.
+	 * A record's field in an element follows the same rule, which was not compared with Excel.
+	 */
+	private slotFirst(target: Expression, operands: readonly (Expression | null)[]): boolean {
+		const { ctx, held, calls } = this.L;
+		if (!calls.args.isReference(target) || !this.inElement(target)) return false;
+		return held.runs(target) || operands.some((e) => e !== null && !isInert(ctx.bound, e));
+	}
+
+	/** Whether a variable, given as such, is an array element or in the record of one. */
+	private inElement(e: Expression | null): boolean {
+		if (e?.kind === 'CallOrIndex') return true;
+		return e?.kind === 'MemberAccess' && this.inElement(e.object);
+	}
+
+	/**
+	 * Replaces part of the string in `target`, looked up once: an operand may change it, and its index
+	 * may run code. The operands are evaluated first, or with `slotFirst` between finding the element
+	 * and reading it, its array free for them to resize.
 	 */
 	private inPlace(
 		target: Expression,
 		operands: readonly (Expression | null)[],
 		replaced: (target: JsExpr, values: readonly JsExpr[]) => JsExpr,
+		slotFirst = false,
 	): JsStmt[] {
 		const { ctx, held, calls } = this.L;
-		const once = held.runs(target) && calls.args.isReference(target);
+		const once = slotFirst || (held.runs(target) && calls.args.isReference(target));
 		const out: JsStmt[] = [];
 		const first = (value: JsExpr, name: string): JsExpr => {
 			const t = ctx.declare(ctx.temp(name));
 			out.push(exprStmt(assign(t, value)));
 			return t;
 		};
+		const slot = slotFirst ? first(calls.args.reference(target), 'target') : null;
 		const early = once || operands.some((e) => held.runs(e));
 		const values = operands.map((e) => {
 			if (!e) return lit(undefined);
-			const value = this.L.simpleValue(e);
+			const plain = this.L.simpleValue(e);
+			const value = slot && held.runs(e) ? held.withoutLocks(plain) : plain;
 			return early && e.kind !== 'NumberLiteral' && e.kind !== 'StringLiteral'
 				? first(value, 'part')
 				: value;
 		});
 		if (once) {
-			const ref = first(calls.args.reference(target), 'target');
+			const ref = slot ?? first(calls.args.reference(target), 'target');
 			out.push(exprStmt(method(ref, 'set', replaced(method(ref, 'get'), values))));
 			return out;
 		}

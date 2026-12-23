@@ -83,7 +83,7 @@ export class InitialValues {
 		return t.kind === 'scalar' && t.fixedLength ? [this.L.raw(t.fixedLength, 3)] : [];
 	}
 
-	private udt(symbol: UdtSymbol): JsExpr {
+	udt(symbol: UdtSymbol): JsExpr {
 		const id = this.L.ctx.program.udts.get(symbol);
 		if (!id) throw new LowerError(`Unknown user-defined type ${symbol.name}`, null);
 		return id;

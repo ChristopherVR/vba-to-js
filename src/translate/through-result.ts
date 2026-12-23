@@ -24,7 +24,9 @@ export function throughResult(x: ExpressionTranslator, s: AssignmentStatement): 
 			value,
 		]);
 	if (set) return null;
-	const result = getter?.returnType?.kind === 'object' ? [] : [id('undefined'), str('result')];
+	// A result that is no object takes nothing, or raises error 451 when a property gave it.
+	const from = str(group.method ? 'result' : 'property');
+	const result = getter?.returnType?.kind === 'object' ? [] : [id('undefined'), from];
 	return call(x.helper('vbLetDefault'), [x.expr(target), value, ...result]);
 }
 

@@ -602,8 +602,8 @@ Variant()b
 Variant()b
 Variant()q 0 
 Variant()q 0 
-Integer() 0 
-Integer() 0 
+Variant() 13 
+Variant() 13 
 === a ReDim of an element's array takes its bounds first
 --- M standard
 Private Type R
@@ -791,10 +791,10 @@ Mid(r(Say(9)), Say(1)) = Say("w"): Debug.Print Err.Number: Err.Clear
 LSet r(Say(9)) = Say("q"): Debug.Print Err.Number
 End Sub
 --- prints
+say 0 
 say 2 
 say 1 
 sayE
-say 0 
 hEllo
 sayq
 say 0 
@@ -802,13 +802,11 @@ say 0
 sayq
 say 0 
 [    q]
+say 0 
 say 2 
 sayZ
-say 0 
 aZc
 1x345
-say 1 
-sayw
 say 9 
  9 
 sayq
@@ -1468,19 +1466,17 @@ Attribute c.VB_UserMemId = 0
 Debug.Print "def": c = 1
 End Property
 --- prints
- 438 
-def
+ 91 
  91 
  438 
- 438 
- 438 
-def
+ 91 
+ 91 
  91 
  13 
  13 
 def
  13 
- 438 
+ 91 
  438 
 === Nothing for a late call, undeclared variables
 --- M standard
@@ -1498,9 +1494,9 @@ End Sub
 Sub H(ByVal x As Integer, ByVal y As Long)
 End Sub
 --- prints
- 438 
  91 
- 438 
+ 91 
+ 91 
 === Nothing for a late call in a loop
 --- M standard
 Sub Main()
@@ -1516,9 +1512,9 @@ End Sub
 Sub G(x As Integer, ByVal y As Long)
 End Sub
 --- prints
- 438 
- 438 
- 438 
+ 91 
+ 91 
+ 91 
 === Nothing for a late call of what a call made
 --- M standard
 Sub Main()
@@ -1534,7 +1530,7 @@ End Function
 Sub G(x As Integer, ByVal y As Long)
 End Sub
 --- prints
- 438 
+ 91 
 === a For Each over the variable that is its element
 --- M standard
 Sub Main()
@@ -1557,6 +1553,89 @@ Public N
 --- prints
 a
 h 10 
-inNothing
-inInteger
-outInteger
+h 10 
+h 10 
+inVariant()
+outVariant()
+=== a record parameter given what is no record
+--- M standard
+Type T
+N As Long
+End Type
+Sub Take(r As T)
+Debug.Print "in"; r.N
+End Sub
+Sub Two(x, r As T, y)
+Debug.Print "two"
+End Sub
+Function Say(x)
+Debug.Print "say"; x: Say = x
+End Function
+Function Rec() As T
+Rec.N = 4
+End Function
+Function Obj(k) As Object
+If k Then Set Obj = New C
+End Function
+Function Cls() As C
+Set Cls = New C
+End Function
+Function Any1(k)
+If k Then Any1 = 1 Else Set Any1 = New C
+End Function
+Sub Main()
+Dim o As New C, u As T, d As Object
+On Error Resume Next
+Take Rec()
+Take Obj(0): Debug.Print Err.Number: Err.Clear
+Take Obj(1): Debug.Print Err.Number: Err.Clear
+Take Cls(): Debug.Print Err.Number: Err.Clear
+Take Any1(0): Debug.Print Err.Number: Err.Clear
+Take Any1(1): Debug.Print Err.Number: Err.Clear
+Two Say(1), Obj(1), Say(2): Debug.Print Err.Number: Err.Clear
+Set d = o
+o.P = d: Debug.Print Err.Number: Err.Clear
+o.P = u: Debug.Print Err.Number
+End Sub
+--- C class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Debug.Print "read": Value = 1
+End Property
+Property Let P(r As T)
+Debug.Print "let"
+End Property
+--- prints
+in 4 
+ 13 
+ 13 
+ 13 
+ 13 
+ 13 
+say 1 
+say 2 
+ 13 
+ 13 
+let
+ 0 
+=== a GoSub back into a For Each holds its array again
+--- M standard
+Sub Main()
+Dim v, x, n
+v = Array(1, 2)
+On Error Resume Next
+For Each x In v
+If x = 1 Then GoTo out
+back:
+v = 7: Debug.Print x; Err.Number: Err.Clear
+If n = 1 Then n = 2: Return
+Next
+Debug.Print "end"; TypeName(v)
+Exit Sub
+out:
+n = 1: GoSub back
+v = 8: Debug.Print v; Err.Number
+End Sub
+--- prints
+ 1  10 
+ 8  0 

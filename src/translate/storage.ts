@@ -13,6 +13,9 @@ import { spanned as stmt } from './context';
 import { callsOut } from './lifetime';
 import { recordArguments } from './records';
 
+/** The bindings of a name that is a variable. */
+const VARIABLES: ReadonlySet<string> = new Set(['variable', 'param']);
+
 export class StorageStatements {
 	constructor(private readonly body: BodyTranslator) {}
 
@@ -95,6 +98,36 @@ export class StorageStatements {
 		return call(this.x.helper('refMidItem'), [this.x.expr(e.target), ...indices]);
 	}
 
+	/** Whether code of the program that `operands` run can store in the variable or field `e`. */
+	private canChange(e: Expression, operands: readonly (Expression | null)[]): boolean {
+		const { bound, facts } = this.ctx;
+		if (!operands.some((o) => o !== null && callsOut(bound, o))) return false;
+		if (e.kind !== 'Name') return true;
+		const b = bound.binding(e);
+		if (b?.kind === 'param') return facts.refParams.has(b.symbol);
+		if (b?.kind !== 'variable') return false;
+		return b.symbol.scope !== 'local' || facts.cells.has(b.symbol);
+	}
+
+	/**
+	 * A reference to the place of `Mid`, `LSet` or `RSet`, where it has to be found once, before the
+	 * operands run, and read after them: its index or an operand runs code of the program.
+	 */
+	private placeOnce(e: Expression, operands: readonly (Expression | null)[]): Expr | undefined {
+		const { bound } = this.ctx;
+		const element = e.kind === 'CallOrIndex';
+		const indexed =
+			element && (this.isDynamic(e) || e.args.some((a) => a.value && callsOut(bound, a.value)));
+		if (element) return indexed || this.canChange(e, operands) ? this.element(e) : undefined;
+		const kind = e.kind === 'Name' || e.kind === 'MemberAccess' ? bound.binding(e)?.kind : null;
+		const field = kind === 'udtField' && e.kind === 'MemberAccess';
+		if (!field && (kind === null || !VARIABLES.has(kind as string))) return undefined;
+		const runs = field && e.object !== null && callsOut(bound, e.object);
+		return runs || this.canChange(e, operands)
+			? this.x.calls.args.refs.reference(e, false)
+			: undefined;
+	}
+
 	/** `Mid(s, i, n) = x`, `LSet s = x`, `RSet s = x`: `s = MidSet(s, i, n, x)`. */
 	stringStatement(s: MidAssignmentStatement | LSetStatement): Stmt[] {
 		if (s.kind === 'MidAssignment') {
@@ -105,7 +138,7 @@ export class StorageStatements {
 			];
 			const place = s.target;
 			const name = s.function === 'MidB' ? 'MidBSet' : 'MidSet';
-			const element = this.element(place);
+			const element = this.element(place) ?? this.placeOnce(place, [s.start, s.length, s.value]);
 			if (element) return [stmt(call(this.x.helper(`${name}Ref`), [element, ...args]), s)];
 			const target = this.x.expr(place);
 			return [stmt(assign(this.written(place), call(this.x.helper(name), [target, ...args])), s)];
@@ -131,13 +164,7 @@ export class StorageStatements {
 					: 'RSet between user-defined types is not supported',
 			);
 		}
-		// The place is found once: an index can run code.
-		const { target: place } = s;
-		const once =
-			place.kind === 'CallOrIndex' &&
-			(this.isDynamic(place) ||
-				place.args.some((a) => a.value && callsOut(this.ctx.bound, a.value)));
-		const element = once ? this.element(place) : undefined;
+		const element = this.placeOnce(s.target, [s.value]);
 		if (element)
 			return [stmt(call(this.x.helper(`${s.kind}Ref`), [element, this.x.expr(s.value)]), s)];
 		const text = call(this.x.helper(s.kind), [target, this.x.expr(s.value)]);

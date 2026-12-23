@@ -9,6 +9,7 @@ import {
 	flushDebug,
 	type VbaSession,
 	notSupported,
+	scalar,
 	toVbaError,
 	type PrintPart,
 	VbaRuntimeError,
@@ -73,6 +74,13 @@ export const Err = {
 	set Number(n: number) {
 		session().err.number = n;
 	},
+	/** The default member, `Number`: what `Err` gives where a value is needed. */
+	get _Default(): number {
+		return session().err.number;
+	},
+	set _Default(n: number) {
+		session().err.number = n;
+	},
 	get Description(): string {
 		return session().err.description;
 	},
@@ -102,9 +110,17 @@ export const Err = {
 		helpFile?: Variant,
 		helpContext?: Variant,
 	): never {
-		const v = (x: Variant) => (x === undefined ? undefined : toValue(x));
+		// Objects give their default members in the order of the arguments, before any is converted.
+		const v = (x: Variant) => (x === undefined ? undefined : scalar(toValue(x)));
 		const s = session();
-		return s.err.raise(toValue(number), v(source), v(description), v(helpFile), v(helpContext), s);
+		return s.err.raise(
+			scalar(toValue(number)),
+			v(source),
+			v(description),
+			v(helpFile),
+			v(helpContext),
+			s,
+		);
 	},
 	/** The `Error number` statement: unlike `Err.Raise`, it keeps nothing of what Err held. */
 	raiseStatement(number: number): never {
@@ -239,14 +255,14 @@ export class Collection implements Iterable<Variant> {
 		this.state.remove(toValue(index));
 	}
 
-	/** `For Each x In c`: a snapshot, as VBA iterates. */
+	/** `For Each x In c`. */
 	get _NewEnum(): Iterable<Variant> {
 		return this[Symbol.iterator]();
 	}
 
-	/** Snapshot the collection when enumeration begins. */
+	/** The items in order. One added or removed during the loop counts, as in Excel. */
 	*[Symbol.iterator](): IterableIterator<Variant> {
-		for (const e of [...this.state.entries]) yield fromVariant(e.value);
+		for (const v of this.state.enumerate()) yield fromVariant(v);
 	}
 }
 

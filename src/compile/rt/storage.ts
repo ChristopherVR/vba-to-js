@@ -187,6 +187,8 @@ export class Storage {
 	/** Whole-array assignment to an array variable (`a = b`); the old array's objects go. */
 	readonly assignArr = (elemVt: number, v: Value, old?: VbaArray): VbaArray => {
 		if (old?.fixed) throw new VbaRuntimeError(13, "Can't assign to array");
+		// The element types have to match, so an array of Variants takes no other kind of array.
+		if (v.vt === 8192 && v.v.elemVt !== elemVt) throw new VbaRuntimeError(13);
 		const next = assignArray(elemVt, v, this.env, old?.fixedStringLength);
 		if (!this.counting) return next;
 		next.retain();
@@ -244,6 +246,12 @@ export class Storage {
 		if (target.vt !== 36 || source.vt !== 36 || target.v.type !== source.v.type)
 			throw new VbaRuntimeError(13);
 		assignRecord(target.v, source.v);
+	};
+
+	/** What a parameter of a record type takes from a Variant or an object: 13 for any other value. */
+	readonly udtArg = (t: UdtType, v: Value): Value => {
+		if (v.vt !== 36 || v.v.type !== t) throw new VbaRuntimeError(13);
+		return copyValue(v);
 	};
 
 	/** A new value of a user-defined type. */
