@@ -1,6 +1,7 @@
 // Programs whose output is the interpreter's (`__programs__/programs.txt`, in the format of the
 // translator's `__parity__`), which the compiled program prints too, debugged or not. A program that
 // also translates to the same result belongs in `__parity__` instead.
+// Where Excel was seen to do something else (the order of `Mid`), the output is Excel's.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {

@@ -791,10 +791,10 @@ Mid(r(Say(9)), Say(1)) = Say("w"): Debug.Print Err.Number: Err.Clear
 LSet r(Say(9)) = Say("q"): Debug.Print Err.Number
 End Sub
 --- prints
+say 0 
 say 2 
 say 1 
 sayE
-say 0 
 hEllo
 sayq
 say 0 
@@ -802,13 +802,11 @@ say 0
 sayq
 say 0 
 [    q]
+say 0 
 say 2 
 sayZ
-say 0 
 aZc
 1x345
-say 1 
-sayw
 say 9 
  9 
 sayq

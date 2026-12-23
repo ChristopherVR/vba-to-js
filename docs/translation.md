@@ -635,8 +635,9 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   - `x = obj.Clear(1)`, `Clear` a Sub without parameters and `obj` an `Object`, raises error 450 before
     `Clear` runs, not after, and `obj.Clear = 1` with a Sub that needs an argument raises 451, not 449.
 - **The order of a place and its operands.** `ReDim rows(F()).Items(G())` runs `F` before `G`, the
-  interpreter `G` first. `Mid(list(F()), G()) = H()` runs `F`, `G` and `H`, the order seen in Excel; the
-  interpreter and compiled code run `F` last.
+  interpreter `G` first. `Mid(list(F()), G()) = H()` runs `F`, `G` and `H`, the order seen in Excel, and
+  so does compiled code; vba-interpreter 0.2.119 runs `F` last. `LSet list(F()) = H()` runs `F` first
+  here and last in the other two; that one was not compared with Excel.
 - **A member named `Value`, `Item` or `_Default`** of a class that marks no default member is taken for
   one where a number or a text is needed (`n = obj`). The interpreter raises error 438.
 - **`Mid`, `LSet`, `RSet`, `ReDim` and loop counters** need a variable, an array element or a field. A

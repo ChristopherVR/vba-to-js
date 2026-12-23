@@ -104,4 +104,8 @@ or an early-bound `Property Let` evaluates the right side before the indexes, a 
 an array or a late-bound `Let` evaluates the indexes first, and assigning one user-defined type
 variable to another copies its fields into the existing record.
 
+`Mid(list(F()), G(), N()) = H()` runs `F`, `G`, `N`, then `H`, as desktop Excel was seen to do, and
+`MidB` is the same. An index out of bounds raises error 9 before `G` runs, and the element is read
+after `H`, so a change that `H` makes to it counts. vba-interpreter 0.2.119 runs `F` last.
+
 Next: [the architecture](../architecture).
