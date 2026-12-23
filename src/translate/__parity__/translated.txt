@@ -841,3 +841,120 @@ End Sub
  0 
  9 
  0 
+=== later as new
+--- M standard
+Type T
+  O As New Fresh
+End Type
+Type U
+  I As T
+  L(1) As T
+End Type
+Public R As T, F As New Fresh, W As U
+Private A(1) As New Fresh
+Sub Show(a)
+Debug.Print "show"; a
+End Sub
+Sub ShowO(a As Fresh)
+Debug.Print "showo"; a.N
+End Sub
+Sub ShowV(ByVal a As Variant)
+Debug.Print "showv"; a.N
+End Sub
+Sub Rest(ParamArray p())
+Debug.Print p(0).N
+End Sub
+Sub Bump(a As Fresh)
+a.N = a.N + 1: Set a = a
+End Sub
+Function Rec() As T
+Rec.O.N = 5
+End Function
+Sub Main()
+Dim l As New Fresh, m(1) As New Fresh, s As T, x As T, o As Object
+Show R.O.N: Show F.N: Show W.I.O.N: Show W.L(1).O.N: Show A(1).N: Show l.N: Show m(0).N: Show s.O.N
+Set R.O = Nothing: ShowO R.O
+Set F = Nothing: ShowO F
+Set A(1) = Nothing: ShowO A(1)
+Set W.L(1).O = Nothing: ShowV W.L(1).O
+Set s.O = Nothing: s.O.N = 7: Debug.Print s.O.N
+Set s.O = Nothing: Debug.Print s.O Is Nothing
+Set s.O = Nothing: Debug.Print TypeName(s.O)
+Set s.O = Nothing: Rest s.O
+Set s.O = Nothing: x = s: Debug.Print "copied": Debug.Print x.O.N
+With W.I
+Set .O = Nothing
+Debug.Print .O.N
+End With
+Set s.O = Nothing: Set o = s.O: Debug.Print o.N
+Set s.O = Nothing: With s.O: Debug.Print .N: End With
+Set s.O = Nothing: s.O.Go
+Set s.O = Nothing: Bump s.O: Debug.Print s.O.N
+Set A(1) = Nothing: Bump A(1): Debug.Print A(1).N
+Bump m(1): Bump l: Debug.Print m(1).N; l.N
+Debug.Print Rec.O.N
+W.L(0).O.Go: Bump W.L(0).O
+End Sub
+--- Fresh class
+Public N
+Private Sub Class_Initialize()
+Debug.Print "init"
+N = 1
+End Sub
+Public Sub Go()
+Debug.Print "go"; N
+End Sub
+--- prints
+init
+show 1 
+init
+show 1 
+init
+show 1 
+init
+show 1 
+init
+show 1 
+init
+show 1 
+init
+show 1 
+init
+show 1 
+init
+showo 1 
+init
+showo 1 
+init
+showo 1 
+init
+showv 1 
+init
+ 7 
+init
+False
+init
+Fresh
+init
+ 1 
+copied
+init
+ 1 
+init
+ 1 
+init
+ 1 
+init
+ 1 
+init
+go 1 
+init
+ 2 
+init
+ 2 
+init
+ 2  2 
+init
+ 5 
+init
+go 1 
