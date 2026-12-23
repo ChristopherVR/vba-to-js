@@ -49,14 +49,14 @@ export class RunGuard extends LimitGuard {
 		super(limits, cancel, now);
 	}
 
-	private race: LastingRace | undefined;
+	private lasting: LastingRace | undefined;
 
 	/** As the base's, for a run that waits any number of times. */
 	override wait<T>(pending: Promise<T>): Promise<T> {
 		pending.catch(() => undefined);
 		this.poll();
-		this.race ??= new LastingRace(super.wait(new Promise<never>(() => undefined)));
-		return this.race.against(pending);
+		this.lasting ??= new LastingRace(super.wait(new Promise<never>(() => undefined)));
+		return this.lasting.against(pending);
 	}
 
 	override enter(): void {
