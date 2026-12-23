@@ -10,6 +10,7 @@ import { LimitGuard, type CancelSources, type VbaExecLimits } from 'vba-interpre
 import { TerminationQueue, type MaybePromise, type WorkMeter } from 'vba-interpreter/runtime';
 import type { Terminable } from './lifetime';
 import { Pins } from './pins';
+import { LastingRace } from './race';
 
 /** A wait of the run: open while it waits on its host, with the handlers that run inside it. */
 interface Wait {
@@ -46,6 +47,16 @@ export class RunGuard extends LimitGuard {
 		now: () => number,
 	) {
 		super(limits, cancel, now);
+	}
+
+	private race: LastingRace | undefined;
+
+	/** As the base's, for a run that waits any number of times. */
+	override wait<T>(pending: Promise<T>): Promise<T> {
+		pending.catch(() => undefined);
+		this.poll();
+		this.race ??= new LastingRace(super.wait(new Promise<never>(() => undefined)));
+		return this.race.against(pending);
 	}
 
 	override enter(): void {
@@ -257,10 +268,10 @@ export class RunSlot implements WorkMeter {
 	 * Rejects when a debugger ends a paused run for a reason the guard cannot see (a poll-only
 	 * cancel, dispose), so an evaluation waiting on the host ends with its run.
 	 */
-	breaker: Promise<never> | undefined;
+	breaker: LastingRace | undefined;
 
 	private breakable<T>(wait: Promise<T>): Promise<T> {
-		return this.breaker ? Promise.race([wait, this.breaker]) : wait;
+		return this.breaker ? this.breaker.against(wait) : wait;
 	}
 
 	/**

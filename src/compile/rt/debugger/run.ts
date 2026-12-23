@@ -12,6 +12,7 @@ import { snapshot } from './snapshot';
 import type { DebugCommand, DebugPause, ProgramDebugger } from './types';
 import type { ValueReader } from './values';
 import type { WatchRunner } from './watch-runner';
+import { LastingRace } from '../race';
 
 /** What a run's debugger works with, the same for every run of a program. */
 export interface DebugContext {
@@ -159,7 +160,7 @@ export class RunDebugger {
 			this.interrupt = reject;
 		});
 		const { slot } = this.context;
-		slot.breaker = cancel;
+		slot.breaker = new LastingRace(cancel);
 		const timer = setInterval(() => {
 			try {
 				this.check();
