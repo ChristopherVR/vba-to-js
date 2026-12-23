@@ -48,5 +48,5 @@ export const filesFor = (p: Pick<Program, 'name'>) =>
 export const outcome = (printed: readonly string[], error: unknown): string =>
 	[...printed, ...(error ? [`error ${(error as { number?: number }).number}`] : [])].join('\n');
 
-/** Programs that translated code runs as VBA does, and compiled code does not in every case. */
+/** Programs that are also translated with `exactNumbers`, and back from that. */
 export const TRANSLATED_PROGRAMS: readonly Program[] = read('../__parity__/translated.txt');
