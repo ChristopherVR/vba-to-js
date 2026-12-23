@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.151](./0.1.151) | 2026-12-23 | Asynchronous hosts, late-bound class checks, fewer differences in translated code.     |
 | [0.1.150](./0.1.150) | 2026-12-22 | Class_Terminate for objects in arrays and records, class checks on stores, loop fixes. |
 | [0.1.149](./0.1.149) | 2026-12-22 | A debugger, async TypeScript, translated forms, exact numbers.                         |
 | [0.1.148](./0.1.148) | 2026-12-22 | Forms, document events and declared procedures compile.                                |
