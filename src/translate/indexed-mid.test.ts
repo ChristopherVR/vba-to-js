@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { reverseModules } from '../reverse/index';
+import { translateModules } from './index';
 import { translateAndRun } from './test-support/run';
 
 it('uses one checked array element for both the read and write in Mid and MidB', async () => {
@@ -74,4 +75,29 @@ End Sub`;
 	);
 	expect(error).toBeNull();
 	expect(printed).toEqual(['sv|XQZ', ':9']);
+});
+
+it('reports a target that is a call instead of writing code that does not parse', () => {
+	const source = `Sub Main()
+    Dim o As Object
+    Set o = New C
+    Mid(o.S, 2, 1) = "x"
+    LSet o.S = "ab"
+    Mid(o.S(1), 1, 1) = "x"
+End Sub`;
+	for (const async of [false, true]) {
+		const { modules, diagnostics } = translateModules(
+			[
+				{ name: 'M', kind: 'standard', source },
+				{ name: 'C', kind: 'class', source: 'Public S As String' },
+			],
+			{ async },
+		);
+		expect(modules[0]?.code).toContain(`notTranslated('Mid(o.S, 2, 1) = "x"')`);
+		expect(modules[0]?.code).toContain(`notTranslated('LSet o.S = "ab"')`);
+		expect(diagnostics.map((d) => d.code)).toEqual(Array(3).fill('unsupported'));
+		const back = reverseModules(modules.map(({ fileName, code }) => ({ fileName, source: code })));
+		expect(back.diagnostics).toEqual([]);
+		expect(back.modules[0]?.code).toContain('LSet o.S = "ab"');
+	}
 });

@@ -108,7 +108,7 @@ export class StorageStatements {
 			const element = this.element(place);
 			if (element) return [stmt(call(this.x.helper(`${name}Ref`), [element, ...args]), s)];
 			const target = this.x.expr(place);
-			return [stmt(assign(this.written(place), call(this.x.helper(name), [target, ...args])), s)];
+			return this.rewrite(s, call(this.x.helper(name), [target, ...args]));
 		}
 		const target = this.x.expr(s.target);
 		const type = this.x.typeOf(s.target);
@@ -141,6 +141,17 @@ export class StorageStatements {
 		if (element)
 			return [stmt(call(this.x.helper(`${s.kind}Ref`), [element, this.x.expr(s.value)]), s)];
 		const text = call(this.x.helper(s.kind), [target, this.x.expr(s.value)]);
-		return [stmt(assign(this.written(s.target), text), s)];
+		return this.rewrite(s, text);
+	}
+
+	/** Stores `text` into the target of `s`, when that is a place JavaScript can assign to. */
+	private rewrite(s: MidAssignmentStatement | LSetStatement, text: Expr): Stmt[] {
+		const place = this.written(s.target);
+		if (['id', 'member', 'index'].includes(place.kind)) return [stmt(assign(place, text), s)];
+		const name = s.kind === 'MidAssignment' ? s.function : s.kind;
+		return this.body.untranslated(
+			s,
+			`${name} changes the text of a variable, an array element or a field: this target is a call`,
+		);
 	}
 }
