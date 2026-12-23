@@ -2204,3 +2204,50 @@ opt 2  2
  2  2 
  6  6 
  3  3 
+=== ByVal arguments that a later argument changes
+--- M standard
+Function Up(n): n = n + 1: Up = n: End Function
+Function UpL(n As Long): n = n + 1: UpL = n: End Function
+Sub Main()
+Dim o As Object, n, l As Long, k As New K, a(1), s As String
+Set o = k
+n = 1
+Mm n, Up(n)
+Ml n, Up(n)
+Ml l, UpL(l)
+Mm l, UpL(l)
+Mc n, Up(n)
+Mv a(0), Up(a(0))
+k.P n, Up(n)
+k.L n, Up(n)
+Debug.Print n; Up(n); n
+Debug.Print n + Up(n); n & Up(n)
+Debug.Print IIf(n = Up(n), 1, 2)
+Debug.Print Array(n, Up(n), n)(0)
+Rest n, Up(n)
+RestB (n), Up(n)
+End Sub
+Sub Mm(ByVal x, y): Debug.Print x; y: End Sub
+Sub Mc(ByVal x, ByVal y): Debug.Print x; y: End Sub
+Sub Mv(ByVal x, ByVal y): x = x + 1: Debug.Print x; y: End Sub
+Sub Ml(ByVal x As Long, y): Debug.Print x; y: End Sub
+Sub Rest(ParamArray p()): Debug.Print p(0); p(1): End Sub
+Sub RestB(ParamArray p()): Debug.Print p(0); p(1): End Sub
+--- K class
+Sub P(ByVal x, y): Debug.Print x; y: End Sub
+Sub L(ByVal x As Long, y): Debug.Print x; y: End Sub
+--- prints
+ 1  2 
+ 2  3 
+ 0  1 
+ 1  2 
+ 3  4 
+ 1  1 
+ 4  5 
+ 5  6 
+ 6  7  7 
+ 15 89
+ 2 
+ 10 
+ 12  12 
+ 12  13 

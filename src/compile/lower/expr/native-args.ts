@@ -162,6 +162,18 @@ export class NativeArgumentLowerer {
 		return later.some((x) => x != null && mentions(this.L, x, b.symbol as VariableSymbol));
 	}
 
+	/** Whether the variable `x` reads has another value once `later` was evaluated. */
+	private changed(x: Item, later: readonly Item[]): boolean {
+		return (
+			x.source?.kind === 'Name' &&
+			x.late !== true &&
+			this.changes(
+				x.source,
+				later.map((y) => y.source),
+			)
+		);
+	}
+
 	/** The items as arguments whose evaluations all come before their conversions. */
 	private inOrder(proc: BoundProcedure, items: readonly Item[], drops: boolean): JsExpr[] {
 		const { L } = this;
@@ -188,7 +200,7 @@ export class NativeArgumentLowerer {
 			if (
 				i > last ||
 				value.k === 'lit' ||
-				value.k === 'id' ||
+				(value.k === 'id' && !this.changed(x, items.slice(i + 1))) ||
 				(x.source && isConstant(bound, x.source))
 			)
 				return value;

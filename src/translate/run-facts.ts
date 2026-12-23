@@ -94,24 +94,31 @@ function* calls(
 	}
 }
 
-/** What the arguments after the one at `i` evaluate. */
+/** What the arguments after the one at `i` evaluate; those of a ParamArray come last. */
 const later = (site: CallSite, i: number): Expression[] =>
-	[...site.params.slice(i + 1).map((a) => a?.expression), ...site.rest].filter((e) => !!e);
+	[...site.params.map((a) => a?.expression), ...site.rest].slice(i + 1).filter((e) => !!e);
 
 /**
  * `Show n, Advance(n)`: `Show` reads the variable after `Advance` changed it. Its parameter is a
- * reference where the one `Advance` has for `n` is: [of Show, of Advance].
+ * reference where the one `Advance` has for `n` is: [of Show, of Advance]. In a ParamArray that
+ * goes for `(n)` too, whose parentheses then say that it is a copy.
  */
 export function changedArguments(bound: BoundProgram): [ParamSymbol, ParamSymbol][] {
 	const out: [ParamSymbol, ParamSymbol][] = [];
+	const named = (e: Expression | null | undefined) => shared(bound, e, () => true);
 	const place = (arg: BoundArgument | null | undefined): Place | undefined =>
-		arg?.passing === 'ref' ? shared(bound, arg.expression, () => true) : undefined;
+		arg?.passing === 'ref' ? named(arg.expression) : undefined;
 	for (const proc of bound.procedures())
 		for (const { site, callee } of calls(bound, proc.declaration.body))
-			site.params.forEach((arg, i) => {
-				const param = callee.params[i];
-				const from = param && !param.paramArray && place(arg);
-				if (!from) return;
+			[...site.params, ...site.rest].forEach((arg, i) => {
+				const param = callee.params[i] ?? callee.params.at(-1);
+				let from: Place | undefined;
+				if (i < site.params.length) from = place(arg as BoundArgument | null);
+				else {
+					const e = arg as Expression | null;
+					from = named(e?.kind === 'Paren' ? e.expression : e);
+				}
+				if (!param || !from) return;
 				for (const inner of calls(bound, later(site, i)))
 					inner.site.params.forEach((given, k) => {
 						const to = inner.callee.params[k];
@@ -123,7 +130,8 @@ export function changedArguments(bound: BoundProgram): [ParamSymbol, ParamSymbol
 
 /**
  * ByRef parameters their procedure only reads, but after something it runs has set the variable,
- * the field or the element of a caller (or a later argument has, before the call): `Show gTotal`, where `Show n` calls a procedure that adds to `gTotal` and then reads `n`.
+ * the field or the element of a caller (or a later argument has, before the call): `Show gTotal`,
+ * where `Show n` calls a procedure that adds to `gTotal` and then reads `n`.
  */
 export function aliasedParams(bound: BoundProgram): ReadonlySet<ParamSymbol> {
 	const given = new Map<ParamSymbol, Place[]>();
