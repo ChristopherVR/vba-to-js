@@ -514,6 +514,8 @@ All of this translates back to VBA that does the same.
 - Whether a Variant can hold an object is worked out from the project's own code. A synchronous
   procedure that JavaScript calls directly with an object whose default member returns a Promise
   cannot read it.
+- An object used as the index or key of a Collection (`items.Remove cell`) has its default member read
+  without waiting: error 438 when that member waits. Read it into a variable first.
 - JavaScript that writes `new Dialog()` itself gets a form that is not loaded: use
   `vbNew(Dialog, LoadAsync)`.
 
@@ -607,7 +609,8 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   A `For Each` over an array in a Variant refuses a new value for the Variant (error 10,
   `v = unlocked(v, value)`) where the loop or a procedure it calls assigns it by name. A
   `For Each v In v`, with one variable for both, walks the array, where the interpreter raises error 10
-  because the element would replace it.
+  because the element would replace it. After an error handler resumes in such a loop the array is
+  still locked, while the interpreter then allows a new value.
   `Erase` of a fixed array of records inside a `With` over one of its elements leaves the block with the
   old record.
 - **Which error comes first.** `obj.Prop = value`, `Prop` a Property Let of a class and `obj` Nothing,
