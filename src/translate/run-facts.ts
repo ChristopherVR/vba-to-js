@@ -4,8 +4,10 @@ import type { Expression, Statement } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import {
 	forEachStatement,
+	type BoundArgument,
 	type BoundProcedure,
 	type BoundProgram,
+	type CallSite,
 	type ParamSymbol,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
@@ -13,12 +15,13 @@ import { rewritten } from './stable';
 
 type Node = Statement | Expression;
 
+function walkNode(node: Node, visit: (n: Node) => void): void {
+	visit(node);
+	forEachChild(node as never, ((n: Node) => walkNode(n, visit)) as never);
+}
+
 const visitAll = (body: readonly Statement[], visit: (n: Node) => void): void => {
-	const all = (n: Node): void => {
-		visit(n);
-		forEachChild(n as never, all as never);
-	};
-	for (const s of body) all(s);
+	for (const s of body) walkNode(s, visit);
 };
 
 /** The procedures that `start` can run, and `start` themselves. */
@@ -70,14 +73,60 @@ function shared(bound: BoundProgram, e: Expression | null | undefined): Place | 
 const overlap = (a: Place | undefined, b: Place): boolean =>
 	a?.variable === b.variable && (a.fields.startsWith(b.fields) || b.fields.startsWith(a.fields));
 
+/** Every call in a procedure that the binder matched, with the procedure it runs. */
+function* calls(
+	bound: BoundProgram,
+	nodes: Iterable<Node>,
+): Iterable<{ readonly site: CallSite; readonly callee: BoundProcedure }> {
+	const found: Node[] = [];
+	for (const node of nodes) walkNode(node, (n) => found.push(n));
+	for (const n of found) {
+		const inv = n.kind === 'Call' || n.kind === 'CallOrIndex' ? bound.invocation(n) : undefined;
+		if (inv?.kind === 'call' && inv.group.reader)
+			yield { site: inv.site, callee: inv.group.reader };
+	}
+}
+
+/** What the arguments after the one at `i` evaluate. */
+const later = (site: CallSite, i: number): Expression[] =>
+	[...site.params.slice(i + 1).map((a) => a?.expression), ...site.rest].filter((e) => !!e);
+
+/**
+ * `Show n, Advance(n)`: `Show` reads the variable after `Advance` changed it. Its parameter is a
+ * reference where the one `Advance` has for `n` is: [of Show, of Advance].
+ */
+export function changedArguments(bound: BoundProgram): [ParamSymbol, ParamSymbol][] {
+	const out: [ParamSymbol, ParamSymbol][] = [];
+	const named = (arg: BoundArgument | null | undefined): object | undefined => {
+		if (arg?.passing !== 'ref' || arg.expression?.kind !== 'Name') return undefined;
+		const b = bound.binding(arg.expression);
+		return b && 'symbol' in b ? (b.symbol as object) : undefined;
+	};
+	for (const proc of bound.procedures())
+		for (const { site, callee } of calls(bound, proc.declaration.body))
+			site.params.forEach((arg, i) => {
+				const param = callee.params[i];
+				const variable = param && !param.paramArray && named(arg);
+				if (!variable) return;
+				for (const inner of calls(bound, later(site, i)))
+					inner.site.params.forEach((given, k) => {
+						const to = inner.callee.params[k];
+						if (to && named(given) === variable) out.push([param, to]);
+					});
+			});
+	return out;
+}
+
 /**
  * ByRef parameters their procedure only reads, but after something it runs has set the variable,
- * the field or the element of a caller: `Show gTotal`, where `Show n` calls a procedure that adds to `gTotal` and then reads `n`.
+ * the field or the element of a caller (or a later argument has, before the call): `Show gTotal`, where `Show n` calls a procedure that adds to `gTotal` and then reads `n`.
  */
 export function aliasedParams(bound: BoundProgram): ReadonlySet<ParamSymbol> {
 	const given = new Map<ParamSymbol, Place[]>();
 	const writers = new Map<VariableSymbol, { place: Place; proc: BoundProcedure }[]>();
 	const owners = new Map<ParamSymbol, BoundProcedure>();
+	/** What runs after an argument and before the call: [parameter, place, procedures]. */
+	const between: [ParamSymbol, Place, Set<BoundProcedure>][] = [];
 	for (const proc of bound.procedures())
 		visitAll(proc.declaration.body, (n) => {
 			const written = n.kind === 'Assignment' ? [n.target] : rewritten(n as Statement);
@@ -100,9 +149,14 @@ export function aliasedParams(bound: BoundProgram): ReadonlySet<ParamSymbol> {
 				if (!places.some((p) => p.variable === place.variable && p.fields === place.fields))
 					given.set(param, [...places, place]);
 				owners.set(param, callee);
+				const run = [...calls(bound, later(inv.site, i))].map((c) => c.callee);
+				if (run.length) between.push([param, place, reachable(run)]);
 			});
 		});
 	const out = new Set<ParamSymbol>();
+	for (const [param, place, run] of between)
+		if (writers.get(place.variable)?.some((w) => run.has(w.proc) && overlap(w.place, place)))
+			out.add(param);
 	for (const [param, places] of given)
 		for (const place of places) {
 			const same = writers.get(place.variable) ?? [];

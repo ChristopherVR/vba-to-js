@@ -1975,3 +1975,176 @@ Err.Raise 5
 End Sub
 --- prints
 error 5
+=== For loops whose bounds are text
+--- M standard
+Sub Main()
+Dim i, j As Long, e, s As String, k As Integer
+On Error Resume Next
+For i = "" To 2: Debug.Print "in"; i: Exit For: Next: Debug.Print Err.Number: Err.Clear
+For i = "x" To 2: Debug.Print "in"; i: Exit For: Next: Debug.Print Err.Number: Err.Clear
+For i = "1" To 2: Debug.Print "in"; TypeName(i): Next: Debug.Print Err.Number: Err.Clear
+For i = 1 To "2": Debug.Print "in"; TypeName(i): Next: Debug.Print Err.Number: Err.Clear
+For i = 1 To "": Debug.Print "in"; TypeName(i): Next: Debug.Print Err.Number: Err.Clear
+For i = s To j: Debug.Print "in"; TypeName(i): Next: Debug.Print Err.Number: Err.Clear
+For i = "" To j - 1: Debug.Print "in"; TypeName(i): Next: Debug.Print Err.Number: Err.Clear
+For i = "" To (k - 1): Debug.Print "in"; TypeName(i): Next: Debug.Print Err.Number: Err.Clear
+For j = "" To (k - 1): Debug.Print "in"; TypeName(j): Next: Debug.Print Err.Number: Err.Clear
+For i = 1 To 2 Step "": Debug.Print "in"; TypeName(i): Next: Debug.Print Err.Number: Err.Clear
+For i = 1 To 0 Step "": Debug.Print "in"; TypeName(i): Next: Debug.Print Err.Number: Err.Clear
+For i = "" To -1: Debug.Print "in"; TypeName(i): Next: Debug.Print Err.Number: Err.Clear
+For i = Null To 1: Debug.Print "in"; TypeName(i): Next: Debug.Print Err.Number: Err.Clear
+For i = 1 To Null: Debug.Print "in"; TypeName(i): Next: Debug.Print Err.Number: Err.Clear
+For i = Empty To e: Debug.Print "in"; TypeName(i): Next: Debug.Print Err.Number: Err.Clear
+A: B
+Debug.Print Err.Number
+End Sub
+Sub A()
+Dim i
+For i = 1 To "1": Debug.Print "in"; TypeName(i): Next
+For i = "" To -1: Debug.Print "in"; TypeName(i): Next
+Debug.Print "after"
+End Sub
+Sub B()
+Dim i, s
+For i = s To -1: Debug.Print "in"; TypeName(i): Next
+s = ""
+For i = s To -1: Debug.Print "in"; TypeName(i): Next
+Debug.Print "after"
+End Sub
+--- prints
+in
+ 13 
+inx
+ 13 
+inString
+inDouble
+ 0 
+inInteger
+inInteger
+ 0 
+inInteger
+ 13 
+inString
+ 13 
+inString
+ 13 
+inString
+ 13 
+inLong
+ 13 
+inString
+ 92 
+inString
+ 92 
+inString
+ 13 
+inNull
+ 94 
+inInteger
+ 94 
+inEmpty
+ 0 
+ 13 
+=== a variable a later argument changes
+--- M standard
+Public mn As Long, ma(1) As Long, vv
+Function F(x)
+mn = mn + 1: ma(1) = mn: vv = mn
+End Function
+Sub Opt(Optional x As Long = 3, Optional y As Integer)
+Debug.Print "opt"; x; y
+End Sub
+Sub V(x, y, z)
+Debug.Print x; y; z
+End Sub
+Sub Lo()
+Dim n As Long, w
+n = 1: w = 1
+V n, Inc(n), 1
+V w, Inc2(w), w
+V w, w, Inc2(w)
+End Sub
+Function Inc(n As Long): n = n + 1: Inc = n: End Function
+Function Inc2(n): n = n + 1: Inc2 = n: End Function
+Sub Main()
+Dim d As New Kc
+Call Opt(mn, F(1))
+V mn, ma(1), F(1)
+V vv, F(1), vv
+Lo
+d.Fire mn, F(1)
+End Sub
+--- Kc class
+Public Sub Fire(x, y)
+Debug.Print x; y
+End Sub
+--- prints
+opt 1  0 
+ 2  2 
+ 3  3 
+ 2  2  1 
+ 2  2  2 
+ 3  3  3 
+ 4 
+=== a Let through a ByRef Variant to a place for objects
+--- M standard
+Type R
+O As Kc
+W As Object
+End Type
+Public mr As R
+Sub Sb(x, y)
+x = y
+End Sub
+Sub Rest(ParamArray p())
+p(0) = 5
+End Sub
+Sub Main()
+Dim ra(2) As R, c As Kc, o As Object, d As New Kc, ca(1) As Kc, oa(1) As Object
+Dim va: va = ca
+On Error Resume Next
+Sb ra(1).O, 1: Debug.Print Err.Number: Err.Clear
+Sb ra(1).W, "x": Debug.Print Err.Number: Err.Clear
+Sb ra(1).W, Empty: Debug.Print Err.Number: Err.Clear
+Sb mr.O, 1: Debug.Print Err.Number: Err.Clear
+Set mr.O = d
+Sb mr.O, 1: Debug.Print Err.Number: Err.Clear
+Sb ca(0), 1: Debug.Print Err.Number: Err.Clear
+Sb oa(0), 1: Debug.Print Err.Number: Err.Clear
+Sb va(0), 1: Debug.Print Err.Number: Err.Clear
+Sb ca(0), Empty: Debug.Print Err.Number: Err.Clear
+Sb d.F, 1: Debug.Print Err.Number: Err.Clear
+Sb d.V, 1: Debug.Print Err.Number; d.V: Err.Clear
+Rest oa(1): Debug.Print Err.Number: Err.Clear
+Rest c: Debug.Print Err.Number: Err.Clear
+d.Go ra(0).O: Debug.Print Err.Number: Err.Clear
+d.Go c: Debug.Print Err.Number: Err.Clear
+Set o = d
+o.Go ra(0).O: Debug.Print Err.Number: Err.Clear
+o.Go oa(0): Debug.Print Err.Number: Err.Clear
+o.Go c: Debug.Print Err.Number: Err.Clear
+End Sub
+--- Kc class
+Public F As Object, V
+Public Sub Go(x)
+x = 1
+End Sub
+--- prints
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 0 
+ 0 
+ 424 
+ 13 
+ 424 
+ 13 
+ 424 
+ 424 
+ 13 

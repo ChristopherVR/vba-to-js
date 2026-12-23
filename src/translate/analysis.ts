@@ -40,7 +40,7 @@ import { restsUsedAsValues } from './rest-arrays';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
 import { lockedStores } from './loop-locks';
-import { aliasedParams, inheritsErr } from './run-facts';
+import { aliasedParams, changedArguments, inheritsErr } from './run-facts';
 import { rewritten } from './stable';
 
 /**
@@ -128,6 +128,7 @@ export class ProgramFacts {
 			this.late.register(proc);
 			this.linkImplementation(proc);
 		}
+		this.forwards.push(...changedArguments(bound));
 		const handling = handlers(bound);
 		for (const [event, proc] of handling) {
 			// A parameter that one handler of an event writes is written for all of them.
