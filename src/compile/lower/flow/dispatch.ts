@@ -136,7 +136,14 @@ export class ControlFlowLowerer {
 		];
 	}
 
-	/** The same for a jump from the failed instruction to the handler. */
+	/** A GoSub comes back, so the loops it leaves keep hold; one it goes back into takes it again. */
+	private call(i: number, label: LabelName): JsStmt[] {
+		const target = this.pc(label);
+		const entered = this.cursors.filter((c) => !this.inside(i, c) && this.inside(target, c));
+		return [...entered.map((c) => jumpCursor(c.id, true)), ...this.goto(lit(target))];
+	}
+
+	/** `jump` from the failed instruction to the handler. */
 	private handlerJump(): JsStmt[] {
 		const crossed = this.cursors.map((c) =>
 			ifStmt(
@@ -148,7 +155,7 @@ export class ControlFlowLowerer {
 		return [...crossed, ...this.goto(HANDLER)];
 	}
 
-	/** The same for a jump from `i` that only the run can tell the target of: Return and Resume. */
+	/** `jump` from `i` that only the run can tell the target of: Return and Resume. */
 	private jumpBack(i: number, target: JsExpr): JsStmt[] {
 		const crossed = this.cursors.map((c) => {
 			const from = this.inside(i, c);
@@ -181,7 +188,7 @@ export class ControlFlowLowerer {
 						exprStmt(rtCall('gosubDeep', ON_ERROR)),
 					]),
 					exprStmt(method(GOSUB, 'push', lit(i + 1))),
-					...this.goto(lit(this.pc(ins.target))),
+					...this.call(i, ins.target),
 				];
 			case 'return':
 				return [
@@ -212,7 +219,7 @@ export class ControlFlowLowerer {
 		);
 		ins.targets.forEach((t, n) => {
 			const jump = ins.gosub
-				? [exprStmt(method(GOSUB, 'push', lit(i + 1))), ...this.goto(lit(this.pc(t)))]
+				? [exprStmt(method(GOSUB, 'push', lit(i + 1))), ...this.call(i, t)]
 				: this.jump(i, t);
 			body.push(ifStmt(bin('===', selector, lit(n + 1)), jump));
 		});

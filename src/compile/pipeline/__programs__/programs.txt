@@ -1618,3 +1618,24 @@ say 2
  13 
 let
  0 
+=== a GoSub back into a For Each holds its array again
+--- M standard
+Sub Main()
+Dim v, x, n
+v = Array(1, 2)
+On Error Resume Next
+For Each x In v
+If x = 1 Then GoTo out
+back:
+v = 7: Debug.Print x; Err.Number: Err.Clear
+If n = 1 Then n = 2: Return
+Next
+Debug.Print "end"; TypeName(v)
+Exit Sub
+out:
+n = 1: GoSub back
+v = 8: Debug.Print v; Err.Number
+End Sub
+--- prints
+ 1  10 
+ 8  0 
