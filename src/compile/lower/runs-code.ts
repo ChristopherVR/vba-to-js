@@ -73,7 +73,8 @@ function calls(bound: BoundProgram, e: Expression): Runs {
 export function runsMore(bound: BoundProgram, s: Statement): boolean {
 	let answer = severalCalls.get(s);
 	if (answer !== undefined) return answer;
-	let n = 0;
+	// A ReDim resizes its array after the calls in its bounds.
+	let n = s.kind === 'ReDim' ? 1 : 0;
 	const stack: (Expression | Statement)[] = [s];
 	while (stack.length > 0 && n < 2) {
 		const node = stack.pop() as Expression | Statement;
