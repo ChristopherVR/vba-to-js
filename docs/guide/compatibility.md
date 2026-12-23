@@ -70,18 +70,23 @@ raises error 429, and a host offers its own objects through `globals` instead.
   object, a dynamic array) raises error 445, as it would copy pointers.
 - `VarPtr`, `StrPtr`, `ObjPtr` and `AddressOf` give numbers that can be compared and tested for
   zero. Nothing can read memory through them.
-- A few rare statements do not do what vba-interpreter does. None of them was compared with Office.
-  Compiled code differs in one:
+- A few rare statements do not do what vba-interpreter does. None of these differences was compared
+  with Office. Compiled code differs in four:
   - `Mid(o.Name, 1, 1) = "x"`, `LSet o.Name = x` and `RSet o.Name = x`, `o` an object, store the new
     string in the member, where the interpreter leaves it as it was. Microsoft's reference speaks
     of a variable only.
+  - When a late-bound property store such as `Make(1).Item(k) = Make(2)` fails, the objects it made
+    terminate in another order.
+  - `list = v`, with `Dim list() As Variant` and an array of Longs in `v`, is accepted by both. A later
+    `list = Array(1, 2)` works in compiled code and raises error 13 in the interpreter.
+  - A member of your object that starts a run of the program and does not wait for it goes on as soon
+    as a procedure of that run can wait. In the interpreter it goes on when the run waits or ends.
 
-  Translated code differs in these:
-  - each argument of a call is converted to its parameter's type as it is evaluated: when that fails,
-    the arguments after it are not evaluated, where the interpreter evaluates all of them first;
-  - `x.Item(F()) = G()` with `x` an `Object` that is Nothing runs `F` and `G` before it raises error 91;
-  - `Erase` of a fixed array of records inside a `With` over one of its elements leaves the block
-    with the old record.
+  Translated code differs in more places, listed
+  [with their reasons](../translation#what-does-not-translate-and-why).
+- Nothing limits how many objects a run makes. A loop that links new objects in a chain fills the
+  memory until `maxMillis` ends the run (roughly 250 MB a second), so give untrusted code a low time
+  limit or a process of its own. Strings, arrays and collections have limits of their own.
 
 - [The debugger](./running#interactive-debugging) works with `compileProgram`; a standalone module
   (`compileToModule`) cannot be paused.

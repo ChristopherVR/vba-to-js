@@ -593,19 +593,51 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   where it is written, so an argument that does not convert stops the call before the ones after it
   run; the interpreter runs them all first, then converts from left to right. A variable given to a
   late-bound ByVal parameter has its value taken there too, also when a later argument changes it, and
-  an `As New` field or element given to a ParamArray gets its object then. The alternative is a
-  function around each argument.
+  an `As New` field or element given to a ParamArray gets its object then. An `As New` variable, field
+  or element given to a parameter that nothing reads gets its object as well; in the interpreter only
+  reading it makes one. The alternative is a function around each argument.
+- **A Variant given late to a typed ByRef parameter** keeps its own type when the procedure only reads
+  it: `o.Show v` leaves the text `"3"` a String, where the interpreter makes it the Long of the
+  parameter. So does an element of an array in a Variant.
+- **An array given to a ByRef Variant parameter** that is assigned as a whole (`x = 1` in
+  `Sub Clear(x)`, called with `Dim list() As Long`) is replaced; the interpreter raises error 13. An
+  event argument is no different. A check would be needed for every array passed.
 - **Arrays in use.** An element given to a ByRef ParamArray locks its array from the moment it is
   evaluated, not from the call, so a later argument of the same call cannot erase or resize that array.
   A `For Each` over an array in a Variant refuses a new value for the Variant (error 10,
-  `v = unlocked(v, value)`) where the loop or a procedure it calls assigns it by name.
+  `v = unlocked(v, value)`) where the loop or a procedure it calls assigns it by name. A
+  `For Each v In v`, with one variable for both, walks the array, where the interpreter raises error 10
+  because the element would replace it.
+  `Erase` of a fixed array of records inside a `With` over one of its elements leaves the block with the
+  old record.
 - **Which error comes first.** `obj.Prop = value`, `Prop` a Property Let of a class and `obj` Nothing,
   runs the right side before it raises error 91 in a procedure that handles no errors; one that does
   checks the object first (`vbRequireObject(obj).Prop = value`). `rows(9).Total = Sum()` with no row 9
   raises error 9 before `Sum` runs, unless the index and the bounds are constants. For an index that
   only the run can tell, set `overflowChecks`: it writes
   `vbStoreProperty(Sum(), (nextValue) => ((rows[i]!).Total = nextValue))`, too much for every such
-  store.
+  store. When a statement has two mistakes, the other one can be reported:
+  - `obj.Count = "x"` with `obj` Nothing raises error 13, not 91, and `Set obj.Owner(1) = 5`
+    error 424;
+  - in a `With` block whose object failed, `.Total = Sum()` does not run `Sum` before error 91;
+  - the bounds of a `For` are all evaluated before the first is read, so `Last()` runs in
+    `For i = obj To Last()` when `obj` has no value to give;
+  - the right operand runs before error 91 or 438 for a Variant or an unknown member on the left that
+    holds an object, in a project whose classes have no default member;
+  - `UBound(obj)` raises error 13 without reading the default member;
+  - a late-bound call given Nothing for one typed parameter and an object without a default member for
+    another raises error 91 where the interpreter raises 438;
+  - `x = obj.Clear(1)`, `Clear` a Sub without parameters and `obj` an `Object`, raises error 450 before
+    `Clear` runs, not after.
+- **The order of a place and its operands.** `ReDim rows(F()).Items(G())` runs `F` before `G`, the
+  interpreter `G` first. `Mid(list(F()), G()) = H()` runs `F`, `G` and `H`, the order seen in Excel; the
+  interpreter and compiled code run `F` last.
+- **A member named `Value`, `Item` or `_Default`** of a class that marks no default member is taken for
+  one where a number or a text is needed (`n = obj`). The interpreter raises error 438.
+- **`Mid`, `LSet`, `RSet`, `ReDim` and loop counters** need a variable, an array element or a field. A
+  property with arguments or a member known only at run time (`Mid(o.Name, 1, 1) = "x"`, `o` an
+  `Object`) is reported.
+- **`Stop`** does nothing: there is no debugger to stop in.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
