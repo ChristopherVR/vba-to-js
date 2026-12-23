@@ -11,7 +11,8 @@ export interface LazyPlace extends Ref {
 	ensure(): MaybePromise<Value>;
 }
 
-export const isLazy = (ref: Ref): ref is LazyPlace => 'ensure' in ref;
+export const isLazy = (ref: Ref): ref is LazyPlace =>
+	typeof (ref as Partial<LazyPlace>).ensure === 'function';
 
 /** Reads a place, waiting for the object of one declared As New. */
 export const readRef = (ref: Ref): MaybePromise<Value> => (isLazy(ref) ? ref.ensure() : ref.get());
