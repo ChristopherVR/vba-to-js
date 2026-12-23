@@ -297,7 +297,7 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 	}
 
 	/** Runs Class_Terminate if no counted reference is left, then releases what its fields hold. */
-	terminate(): MaybePromise<void> {
+	terminate(left: () => void): MaybePromise<void> {
 		if (this.terminated || this.escaped || this.refs > 0) return undefined;
 		this.terminated = true;
 		const done = (): undefined => {
@@ -309,6 +309,7 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		if (!t) return done();
 		// An error that leaves Class_Terminate ends the object all the same, with what it holds.
 		const failed = (e: unknown): never => {
+			left();
 			if (isTrappable(e)) done();
 			throw e;
 		};

@@ -39,7 +39,8 @@ import { isP } from './promise';
 
 /** An object whose Class_Terminate may be due: it checks its count again before running it. */
 export interface Terminable {
-	terminate(): MaybePromise<void>;
+	/** `left` puts the call depth back when an error left Class_Terminate. */
+	terminate(left: () => void): MaybePromise<void>;
 }
 
 /** A store into a Variant: the array a For Each walks stays in it until the loop ends. */
@@ -140,13 +141,16 @@ export class Lifetimes {
 		const { slot } = this;
 		const { g, ln } = slot;
 		const { depth } = g;
-		const failed = (e: unknown): never => {
+		const left = (): void => {
 			g.depth = depth;
 			slot.ln = ln;
+		};
+		const failed = (e: unknown): never => {
+			left();
 			throw e;
 		};
 		try {
-			const r = o.terminate();
+			const r = o.terminate(left);
 			return isP(r) ? r.catch(failed) : r;
 		} catch (e) {
 			return failed(e);

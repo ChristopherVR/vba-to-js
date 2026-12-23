@@ -2510,3 +2510,45 @@ init
 ix
 True
 bye
+=== a Class_Terminate that fails after an unhandled error
+--- M standard
+Sub Main()
+Dim c As New C
+Set c.O = New C
+c.N = 3
+c.O.N = 4
+Err.Raise 9
+End Sub
+--- C class
+Public N, O As C
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+If N = 3 Then Err.Raise 8
+End Sub
+--- prints
+bye 3 
+error 9
+=== a Class_Terminate that fails before the error of its procedure is handled
+--- M standard
+Sub Main()
+On Error Resume Next
+A
+Debug.Print Err.Number
+End Sub
+Sub A()
+Dim c As New C
+Set c.O = New C
+c.N = 3
+c.O.N = 4
+Err.Raise 9
+End Sub
+--- C class
+Public N, O As C
+Private Sub Class_Terminate()
+Debug.Print "bye"; N
+If N = 3 Then Err.Raise 8
+End Sub
+--- prints
+bye 3 
+bye 4 
+ 9 
