@@ -44,7 +44,7 @@ export class ControlLowerer {
 	if(s: IfStatement): void {
 		const arms = s.branches.map((b) => ({
 			test: () => {
-				const test = endTest(this.scope, b.condition, () => this.L.condition(b.condition));
+				const test = endTest(this.scope, [b.condition], () => this.L.condition(b.condition));
 				return pauseIn(this.L.ctx, b, test);
 			},
 			body: () => this.scope.body(b.body),
@@ -62,14 +62,11 @@ export class ControlLowerer {
 		const held: Lowered = { ...subject, expr: temp };
 		const arms = s.cases.map((c) => ({
 			test: () => {
-				const tests = c.tests.map((t) =>
-					endTest(this.scope, t, () => this.test(held, s.subject, t)),
+				// What the tests of one Case drop goes once the last of them that runs is done.
+				const test = endTest(this.scope, c.tests, () =>
+					c.tests.map((t) => this.test(held, s.subject, t)).reduce((a, b) => bin('||', a, b)),
 				);
-				return pauseIn(
-					this.L.ctx,
-					c,
-					tests.reduce((a, b) => bin('||', a, b)),
-				);
+				return pauseIn(this.L.ctx, c, test);
 			},
 			body: () => this.scope.body(c.body),
 		}));

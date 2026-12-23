@@ -10,8 +10,10 @@ import {
 	type NamedArgs,
 	type Value,
 	type VbaObject,
+	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
 import { isLateTarget } from './adapt';
+import { isP } from './promise';
 
 export { ownObject } from 'vba-interpreter/runtime';
 
@@ -34,3 +36,13 @@ export const settleMember = (
 	named: NamedArgs | undefined,
 	awaits?: Awaits,
 ): MaybePromise<MemberArguments> => settleOwn(o, member, { args, named }, mayWait, awaits);
+
+/** What `LBound` or `UBound` is given. An object is no array, but its default member is read first. */
+export function arrayArgument(v: Value, awaits: Awaits): MaybePromise<Value> {
+	if (v.vt !== 9 || v.v === null) return v;
+	const no = (): never => {
+		throw new VbaRuntimeError(13);
+	};
+	const read = settleArguments('UBound', [v], 0, awaits);
+	return isP(read) ? read.then(no) : no();
+}

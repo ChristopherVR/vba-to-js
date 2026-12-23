@@ -23,7 +23,11 @@ export function readWithArgs(
 			indexed(values, index, (at) => v.get(at), facts.awaits, held),
 		);
 	}
-	if (held.vt !== 9) throw new VbaRuntimeError(450);
+	// The arguments are read before the call fails, which makes the object of one declared As New.
+	if (held.vt !== 9)
+		return withValues(args, undefined, () => {
+			throw new VbaRuntimeError(450);
+		});
 	const o = objectOf(held);
 	if (isLateTarget(o)) return o.invoke('get', '', args);
 	return withValues(args, undefined, (values) => ownCall(o, 'get', '', values, undefined, facts));

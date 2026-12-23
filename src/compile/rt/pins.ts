@@ -27,6 +27,9 @@ class Lent {
 	constructor(readonly value: Value) {}
 }
 
+/** The object of a call made for its result: held until the call returns. */
+class Receiver extends Lent {}
+
 /** The array of a ByRef element while its procedure does not run: held, but not locked. */
 class Loose {
 	constructor(readonly array: VbaArray) {}
@@ -93,6 +96,25 @@ export class Pins {
 			this.held.push(new Lent(v));
 		}
 		return v;
+	};
+
+	/** Holds what a call is made on until `returned`. */
+	readonly receiver = (v: Value): Value => {
+		retain(v);
+		this.held.push(new Receiver(v));
+		return v;
+	};
+
+	/** The innermost such call gave `result`. */
+	readonly returned = <T>(result: T): T => {
+		for (let i = this.held.length - 1; i >= 0; i--) {
+			const x = this.held[i];
+			if (!(x instanceof Receiver)) continue;
+			this.held.splice(i, 1);
+			release(x.value);
+			break;
+		}
+		return result;
 	};
 
 	/** Holds an argument until `taken`. A reference to a variable is held by the variable. */

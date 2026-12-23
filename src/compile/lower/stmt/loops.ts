@@ -6,7 +6,7 @@ import type {
 	ForStatement,
 	WhileStatement,
 } from 'vba-interpreter/lang';
-import { assign, bin, exprStmt, ifStmt, lit, method, not, prop, rtCall } from '../../ir/build';
+import { assign, bin, exprStmt, ifStmt, lit, method, not, prop, rtCall, seq } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import { pauseIn } from '../debug';
 import { endHeader, endTest, type StatementScope } from './context';
@@ -61,20 +61,28 @@ export class LoopLowerer {
 		]);
 		const next = method(cursor, 'next');
 		const more = ctx.isAsync ? this.L.settle(next) : rtCall('sy', next);
+		const store = (): JsExpr => {
+			const cur = {
+				expr: prop(cursor, 'current'),
+				repr: { kind: 'value', vt: 12 } as const,
+				type: element.type,
+			};
+			const item = this.L.coerce.toRepr(cur, element.repr);
+			const name = this.L.checkedClass(element.type, null);
+			return element.assign(name === null ? item : rtCall('setv', item, lit(name)));
+		};
+		// Moving on and storing the element are one step: a Resume after a store that failed goes on
+		// with the next element.
+		const step = (): JsExpr => {
+			const stored = seq(bin('||', prop(cursor, 'broken'), store()), lit(true));
+			return bin('&&', bin('&&', cursor, more), stored);
+		};
 		this.scope.sink.loop({
 			kind: 'For',
-			pre: () => (ctx.flat ? bin('&&', cursor, more) : more),
+			pre: () => (ctx.flat ? step() : more),
 			body: () => {
-				const cur = {
-					expr: prop(cursor, 'current'),
-					repr: { kind: 'value', vt: 12 } as const,
-					type: element.type,
-				};
-				const item = this.L.coerce.toRepr(cur, element.repr);
-				const name = this.L.checkedClass(element.type, null);
-				const store = element.assign(name === null ? item : rtCall('setv', item, lit(name)));
 				this.scope.sink.code([
-					exprStmt(ctx.flat ? bin('||', prop(cursor, 'broken'), store) : store),
+					...(ctx.flat ? [] : [exprStmt(store())]),
 					// What the element replaced goes before the body runs.
 					...(ctx.lifetime ? endHeader(this.scope, ctx.pins) : []),
 				]);
@@ -94,7 +102,7 @@ export class LoopLowerer {
 		const c = s.condition;
 		const test = (): JsExpr => {
 			if (!c) return pauseIn(this.L.ctx, s, lit(true));
-			const test = endTest(this.scope, c.expression, () => this.L.condition(c.expression));
+			const test = endTest(this.scope, [c.expression], () => this.L.condition(c.expression));
 			const t = pauseIn(this.L.ctx, c, test);
 			return c.mode === 'While' ? t : not(t);
 		};
@@ -113,7 +121,7 @@ export class LoopLowerer {
 		this.scope.sink.loop({
 			kind: 'While',
 			pre: () => {
-				const test = endTest(this.scope, s.condition, () => this.L.condition(s.condition));
+				const test = endTest(this.scope, [s.condition], () => this.L.condition(s.condition));
 				return pauseIn(this.L.ctx, s, test);
 			},
 			body: () => this.scope.body(s.body),

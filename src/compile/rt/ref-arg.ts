@@ -10,6 +10,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { fits, type Adapter } from './adapt';
 import { putObject } from './class-values';
+import { isLazy } from './lazy';
 import { isP } from './promise';
 
 /**
@@ -26,6 +27,8 @@ export function refArgument(
 ): MaybePromise<Ref> {
 	const converts = !fits(ref, vt);
 	if (vt === 9) {
+		// Declared As New: it holds no other class, and its object is made when it is first read.
+		if (isLazy(ref) && !converts) return ref;
 		if (!converts && className === undefined && !checked && !(ref instanceof Cell)) return ref;
 		const v = putObject(ref.get(), className);
 		return converts ? adapter.converted(ref, vt, v) : ref;

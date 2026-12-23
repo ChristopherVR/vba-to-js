@@ -41,15 +41,15 @@ export function parameterOf(sig: ProcSig, i: number, count: number): ParamSig | 
 const isHosts = (p: ParamSig, a: Ref): boolean =>
 	p.byRef && !(a instanceof Cell) && !(a instanceof SettledRef) && !isPlace(a);
 
-/** Whether `a` has to be read for `p` before the call. */
+/** Whether `a` has to be read for `p` before the call. Nothing has no default member to read. */
 function asks(p: ParamSig | undefined, a: LateArg | undefined): boolean {
 	if (!p || a === undefined) return false;
 	const scalar = isScalar(p);
-	if (!isRef(a)) return scalar && a.vt === 9;
+	if (!isRef(a)) return scalar && a.vt === 9 && a.v !== null;
 	if (!scalar && (p.byRef || !isLazy(a))) return false;
 	if (isHosts(p, a)) return false;
 	const v = isLazy(a) ? a.peek() : a.get();
-	return v.vt === 9 && (scalar || v.v === null);
+	return v.vt === 9 && (v.v === null ? isLazy(a) : scalar);
 }
 
 /** Converts a value to a scalar type (`Conversions.letAs`). */

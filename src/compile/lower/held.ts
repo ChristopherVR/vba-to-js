@@ -2,7 +2,7 @@
 // vba-interpreter's `compile/held.ts`). An operand is no variable, so nothing counts it: while a
 // later argument, or the value a store evaluates last, can run code of the program or of a host, the
 // objects, arrays and records before it are held (`rt/pins.ts`). An argument list lets go once it
-// is evaluated, the object of a call at the end of the statement. Nothing is emitted in a procedure
+// is evaluated, the object of a call once it returns or, for a store, at the end of the statement. Nothing is emitted in a procedure
 // that counts no objects, or when nothing later can run code.
 import type { Expression } from 'vba-interpreter/lang';
 import { lit, rtCall } from '../ir/build';
@@ -13,6 +13,8 @@ import type { Lowered } from './repr';
 import { CODE, DEFAULT, runsMore, runsOf, type Runs } from './runs-code';
 
 type Operand = Expression | null | undefined;
+
+const RECEIVER = 'hc';
 
 const ELEMENTS = new Set(['pinE', 'pinN', 'idxRef']);
 
@@ -121,6 +123,23 @@ export class HeldLowerer {
 		if (!(drops && this.L.ctx.lifetime) && !this.mayDrop(later)) return value;
 		this.L.ctx.pins++;
 		return rtCall('hw', value);
+	}
+
+	/**
+	 * What a call whose result the statement goes on to use is made on: held until the call returns
+	 * (`returned`) when its arguments can drop it.
+	 */
+	receiver(value: JsExpr, later: readonly Operand[], drops = false): JsExpr {
+		const lent = this.lend(value, later, drops);
+		return lent === value ? value : rtCall(RECEIVER, value);
+	}
+
+	/** `result` of a call made on `on`. */
+	returned(on: JsExpr | null, result: JsExpr): JsExpr {
+		const inner = on?.k === 'call' && on.callee.k === 'rt' ? on : null;
+		if (!inner || inner.callee.k !== 'rt') return result;
+		if (inner.callee.member === 'self') return this.returned(inner.args[0] ?? null, result);
+		return inner.callee.member === RECEIVER ? rtCall('hx', result) : result;
 	}
 
 	/** What an index is applied to, held while its arguments and a value to store are evaluated. */

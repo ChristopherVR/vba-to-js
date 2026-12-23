@@ -57,7 +57,7 @@ import { indexed, ObjectAccess, isP, objectOf, sy } from './objects';
 import { readRef } from './lazy';
 import { createLibrary } from './library';
 import { newLibraryObject } from './library-objects';
-import { ownObject } from './library-arguments';
+import { arrayArgument, ownObject } from './library-arguments';
 import { refArgument } from './ref-arg';
 import { StringStatements } from './strings';
 import type { RuntimeServices } from './runtime';
@@ -373,6 +373,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		unload: s.forms.unload,
 		hostEvents: s.hostEvents.deliver,
 		lb: st.lb,
+		bnd: reach((v: Value) => arrayArgument(v, s.guard.awaits)),
 		ub: st.ub,
 		self: instanceOf,
 		newColl: () => vObj(ownObject(collectionObject(s.session), 'collection')),
@@ -403,6 +404,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		pinE: s.guard.pins.elem,
 		pinF: s.guard.pins.field,
 		hw: s.guard.pins.lend,
+		hc: s.guard.pins.receiver,
+		hx: s.guard.pins.returned,
 		hv: s.guard.pins.argument,
 		hr: s.guard.pins.taken,
 		ho: s.guard.pins.handed,

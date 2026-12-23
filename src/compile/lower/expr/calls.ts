@@ -148,9 +148,12 @@ export class CallLowerer {
 		if (!id) throw new LowerError(`No code for ${proc.qualifiedName}`, target.span);
 		const backs: JsId[] = [];
 		const { args: native, drops } = this.native.lower(proc, site, backs);
-		const receiver = this.receiver(target, binding, proc, site, drops);
+		const receiver = this.receiver(target, binding, proc, site, drops, use);
 		const callExpr = call(id, ...(receiver ? [receiver] : []), ...native);
-		const called = this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc));
+		const called = this.L.held.returned(
+			receiver,
+			this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc)),
+		);
 		const settled = backs.length > 0 ? rtCall('back', called, ...backs) : called;
 		const ret = this.L.ctx.program.sigs.returns(proc);
 		if (!ret) return variant(settled);
@@ -166,13 +169,24 @@ export class CallLowerer {
 		group: PropertyGroup,
 		args: readonly Argument[],
 	): Lowered {
-		const v = this.L.held.base(
-			this.L.coerce.toValue(this.result(target, group)),
+		const v = this.L.coerce.toValue(this.result(target, group));
+		const { values, named } = this.args.late(args);
+		return this.item(v, args, values, named);
+	}
+
+	/** An element of the array `v` holds, or what the default member of its object gives. */
+	private item(
+		v: JsExpr,
+		args: readonly Argument[],
+		values: JsExpr,
+		named: JsExpr | null,
+	): Lowered {
+		const base = this.L.held.receiver(
+			v,
 			args.map((a) => a.value),
 		);
-		const { values, named } = this.args.late(args);
-		const indexed = rtCall('idx', v, values, ...(named ? [named] : []));
-		return variant(this.L.settle(indexed));
+		const read = this.L.settle(rtCall('idx', base, values, ...(named ? [named] : [])));
+		return variant(this.L.held.returned(base, read));
 	}
 
 	/** What a reader called without arguments returns. */
@@ -202,6 +216,7 @@ export class CallLowerer {
 		proc: BoundProcedure,
 		site: CallSite,
 		drops: boolean,
+		use: Use,
 	): JsExpr | null {
 		const module = proc.module;
 		if (!module.hasMe) return null;
@@ -210,9 +225,22 @@ export class CallLowerer {
 		}
 		if (b?.kind === 'procedure' && b.receiver === 'object' && target.kind === 'MemberAccess') {
 			const later = [...site.params.map((a) => a?.expression), ...site.rest];
-			return rtCall('self', this.L.held.lend(this.L.exprs.names.object(target), later, drops));
+			return rtCall('self', this.on(this.L.exprs.names.object(target), later, use, drops));
 		}
 		return ME;
+	}
+
+	/** The object of a call; that of a call statement goes with the statement. */
+	private on(
+		object: JsExpr,
+		later: readonly (Expression | null | undefined)[],
+		use: Use,
+		drops = false,
+	): JsExpr {
+		const { held } = this.L;
+		return use === 'statement'
+			? held.lend(object, later, drops)
+			: held.receiver(object, later, drops);
 	}
 
 	/** A member of an interface class: whichever class the object is decides the code. */
@@ -225,9 +253,10 @@ export class CallLowerer {
 		if (target.kind !== 'MemberAccess')
 			throw new LowerError('Late call without object', target.span);
 		const given = site.params.map((a) => a?.expression ?? null);
-		const object = this.L.held.lend(
+		const object = this.on(
 			checkedReceiver(this.L, this.L.exprs.names.object(target), given),
 			[...given, ...site.rest],
+			use,
 		);
 		const items = proc.params.flatMap((p, i) => {
 			if (p.paramArray) return [...this.args.rest(site).items];
@@ -240,9 +269,8 @@ export class CallLowerer {
 		);
 		const values = this.L.held.list(sources, items);
 		const fn = use === 'statement' ? 'mcall' : 'mget';
-		return variant(
-			this.L.settle(rtCall(fn, object, lit(qualified(proc.module.name, proc.name)), array(values))),
-		);
+		const result = rtCall(fn, object, lit(qualified(proc.module.name, proc.name)), array(values));
+		return variant(this.L.held.returned(object, this.L.settle(result)));
 	}
 
 	private library(
@@ -321,7 +349,9 @@ export class CallLowerer {
 				const a = arg(0);
 				if (!a) return rtCall('raise', lit(449));
 				const l = this.L.expr(a);
-				const holder = l.repr.kind === 'array' ? l.expr : this.L.coerce.toValue(l);
+				const value = l.repr.kind === 'array' ? null : this.L.coerce.toValue(l);
+				const asks = ['object', 'variant'].includes(this.L.typeOf(a).kind);
+				const holder = value && asks ? this.L.settle(rtCall('bnd', value)) : (value ?? l.expr);
 				const dim = arg(1);
 				const fn = entry.name.toLowerCase() === 'lbound' ? 'lb' : 'ub';
 				return dim ? rtCall(fn, holder, this.L.simpleValue(dim)) : rtCall(fn, holder);
@@ -420,11 +450,12 @@ export class CallLowerer {
 			const proc = iface?.groups.get(name.toLowerCase())?.reader;
 			const slots = proc && this.args.forInterface(proc, args);
 			if (slots) {
-				const lent = this.L.held.lend(
+				const lent = this.on(
 					object,
 					args.map((a) => a.value),
+					use,
 				);
-				return variant(this.L.settle(rtCall(fn, lent, key, slots)));
+				return variant(this.L.held.returned(lent, this.L.settle(rtCall(fn, lent, key, slots))));
 			}
 		}
 		const { values, named } = this.args.late(args, true);
@@ -432,11 +463,10 @@ export class CallLowerer {
 		const on =
 			b?.kind === 'errMember'
 				? object
-				: this.L.held.lend(checkedReceiver(this.L, object, given), given);
+				: this.on(checkedReceiver(this.L, object, given), given, use);
 		const callExpr = named ? rtCall(fn, on, key, values, named) : rtCall(fn, on, key, values);
-		return variant(
-			b?.kind === 'errMember' && args.length === 0 ? callExpr : this.L.settle(callExpr),
-		);
+		if (b?.kind === 'errMember' && args.length === 0) return variant(callExpr);
+		return variant(this.L.held.returned(on, this.L.settle(callExpr)));
 	}
 
 	/** A Variant indexed or called, or a name the host resolves at run time. */
@@ -457,10 +487,6 @@ export class CallLowerer {
 					: this.L.settle(rtCall('dv', v)),
 			);
 		}
-		const base = this.L.held.base(
-			v,
-			args.map((a) => a.value),
-		);
-		return variant(this.L.settle(rtCall('idx', base, values, ...(named ? [named] : []))));
+		return this.item(v, args, values, named);
 	}
 }

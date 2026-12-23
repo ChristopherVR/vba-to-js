@@ -16,6 +16,7 @@ import {
 	type Expression,
 	type ForEachStatement,
 } from 'vba-interpreter/lang';
+import { lazyParams } from './lazy-params';
 import type { LowerOptions } from './options';
 import type {
 	Binding,
@@ -414,6 +415,7 @@ export class ProgramAnalysis {
 	private solveByValue(procs: readonly BoundProcedure[]): void {
 		// A debugger may assign to any parameter, so a debug build passes these by reference too.
 		const into = this.options.debug ? this.checkedParams : this.byValueParams;
+		const lazy = this.lazyClasses.size > 0 ? lazyParams(this.bound, procs) : new Set();
 		for (const p of procs) {
 			const f = p.facts;
 			const scan = this.scans.get(p) as ProcScan;
@@ -430,7 +432,7 @@ export class ProgramAnalysis {
 				!p.params.some((q) => q.passing === 'ByRef' && q.usage.written);
 			if (!leaf) continue;
 			for (const param of p.params) {
-				if (param.passing === 'ByRef' && !param.paramArray) into.add(param);
+				if (param.passing === 'ByRef' && !param.paramArray && !lazy.has(param)) into.add(param);
 			}
 		}
 	}

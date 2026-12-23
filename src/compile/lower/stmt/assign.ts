@@ -19,6 +19,7 @@ import { isNumeric } from '../coerce';
 import { checkedReceiver } from '../expr/receiver';
 import { PropertyStoreLowerer } from './property-store';
 import { ValueStoreLowerer } from './value-store';
+import { isInert } from '../runs-code';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
 
@@ -163,8 +164,10 @@ export class AssignmentLowerer {
 
 	/** A record variable, a record in one, or a With block's: finding it runs nothing. */
 	private isStored(e: Expression | null | undefined): boolean {
-		if (!e) return true;
-		const b = this.L.ctx.bound.binding(e);
+		const { bound, flat } = this.L.ctx;
+		// A With block that a jump entered has no record: error 91, after the right side.
+		if (!e) return !flat || !this.source || isInert(bound, this.source);
+		const b = bound.binding(e);
 		if (e.kind === 'Name')
 			return b?.kind === 'variable' || b?.kind === 'param' || b?.kind === 'result';
 		return e.kind === 'MemberAccess' && b?.kind === 'udtField' && this.isStored(e.object);
@@ -278,7 +281,10 @@ export class AssignmentLowerer {
 					];
 				}
 				const given = [...target.args.map((a) => a.value), this.source];
-				const on = checkedReceiver(this.L, this.props.object(target.target), given);
+				const called = this.props.object(target.target);
+				// The value of a Set is checked after the object of the call.
+				const checks = set && this.source && this.L.typeOf(this.source).kind !== 'object';
+				const on = checks ? rtCall('recv', called) : checkedReceiver(this.L, called, given);
 				const object = this.lent(on, target.args);
 				const contract =
 					tb?.kind === 'member' && tb.objectType.kind === 'object' && tb.objectType.classModule
