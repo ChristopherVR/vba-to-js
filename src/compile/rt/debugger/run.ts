@@ -12,7 +12,7 @@ import { snapshot } from './snapshot';
 import type { DebugCommand, DebugPause, ProgramDebugger } from './types';
 import type { ValueReader } from './values';
 import type { WatchRunner } from './watch-runner';
-import { LastingRace } from '../race';
+import { LastingRace } from 'vba-interpreter/exec';
 
 /** What a run's debugger works with, the same for every run of a program. */
 export interface DebugContext {

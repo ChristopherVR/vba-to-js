@@ -6,11 +6,15 @@
 // Every await of a host Promise goes through `park`, which races it against the run's deadline
 // and cancel and records that the run is waiting, so a call into the program made meanwhile
 // queues behind the run instead of interleaving with it (the contract's re-entry rule).
-import { LimitGuard, type CancelSources, type VbaExecLimits } from 'vba-interpreter/exec';
+import {
+	LimitGuard,
+	type CancelSources,
+	type VbaExecLimits,
+	type LastingRace,
+} from 'vba-interpreter/exec';
 import { TerminationQueue, type MaybePromise, type WorkMeter } from 'vba-interpreter/runtime';
 import type { Terminable } from './lifetime';
 import { Pins } from './pins';
-import { LastingRace } from './race';
 
 /** A wait of the run: open while it waits on its host, with the handlers that run inside it. */
 interface Wait {
@@ -47,16 +51,6 @@ export class RunGuard extends LimitGuard {
 		now: () => number,
 	) {
 		super(limits, cancel, now);
-	}
-
-	private lasting: LastingRace | undefined;
-
-	/** As the base's, for a run that waits any number of times. */
-	override wait<T>(pending: Promise<T>): Promise<T> {
-		pending.catch(() => undefined);
-		this.poll();
-		this.lasting ??= new LastingRace(super.wait(new Promise<never>(() => undefined)));
-		return this.lasting.against(pending);
 	}
 
 	override enter(): void {

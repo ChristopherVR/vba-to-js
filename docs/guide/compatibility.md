@@ -83,25 +83,14 @@ raises error 429, and a host offers its own objects through `globals` instead.
   Translated code differs in more places, listed
   [with their reasons](../translation#what-does-not-translate-and-why).
 
-- Compiled code follows five rules that vba-interpreter 0.2.119 does not have yet:
-  - `Mid(list(F()), G()) = H()` runs `F` first ([below](#order-of-evaluation)).
-  - An array variable takes only an array of its own element type, as Microsoft's reference says:
-    `list = v`, with `Dim list() As Variant` and an array of Longs in `v`, raises error 13.
-  - `obj.Total = 5`, `Total` a Property Get without a Property Let whose Variant holds no object,
-    raises error 451. The interpreter does nothing.
-  - A call given Nothing for one typed parameter and an object without a default member for a later one
-    raises error 91, also when it is late-bound. The interpreter raises 438.
-  - `For Each x In v` keeps `v` from taking another value (error 10) again after an error handler, or
-    another jump, went back into the loop.
-
 - Nothing limits how many objects a run makes. A loop that links new objects in a chain fills the
   memory until `maxMillis` ends the run (roughly 250 MB a second), so give untrusted code a low time
   limit or a process of its own. Strings, arrays and collections have limits of their own.
 
 - [The debugger](./running#interactive-debugging) works with `compileProgram`; a standalone module
   (`compileToModule`) cannot be paused.
-- The limits of the shared language engine (regional settings that were not compared with Office,
-  a regular expression group that refers back to itself, `GetStandardStream` without a console) are on
+- The limits of the shared language engine (`LSet` between different records that hold references,
+  `GetStandardStream` without a console) are on
   [vba-interpreter's page](https://christophervr.github.io/vba-interpreter/guide/compatibility).
 
 ## Order of evaluation
@@ -115,6 +104,5 @@ variable to another copies its fields into the existing record.
 `MidB` is the same. An index out of bounds raises error 9 before `G` runs, and the element is read
 after `H`, so a change that `H` makes to it counts. A record's field in an element
 (`Mid(rows(F()).Name, G()) = H()`) follows the same order, which was not compared with Excel.
-vba-interpreter 0.2.119 runs `F` last in both.
 
 Next: [the architecture](../architecture).

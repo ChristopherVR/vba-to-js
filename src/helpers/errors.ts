@@ -34,10 +34,11 @@ export class ErrorFrame {
 	private transfers = 0;
 	erl = 0;
 
-	/** Each On Error clears Err. Only GoTo -1 ends an active handler. */
+	/** Each On Error clears Err and Erl. Only GoTo -1 ends an active handler. */
 	onError(mode: 'disable' | 'clear' | 'resumeNext' | 'goto', label = ''): void {
 		if (mode === 'clear') this.active = false;
 		else this.target = mode === 'resumeNext' ? '@next' : label;
+		this.erl = 0;
 		session().err.clear();
 	}
 

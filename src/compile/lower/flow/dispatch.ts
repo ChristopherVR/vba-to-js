@@ -227,21 +227,23 @@ export class ControlFlowLowerer {
 	}
 
 	private onError(ins: Extract<Instr, { k: 'onerror' }>, i: number): JsStmt[] {
+		// Every On Error statement clears Err and Erl.
+		const start = [this.at(i), exprStmt(assign(ERL_AT_ERROR, lit(0)))];
 		switch (ins.mode) {
 			case 'goto': {
 				const target = ins.target ?? '';
 				return [
-					this.at(i),
+					...start,
 					exprStmt(assign(HANDLER, lit(this.pc(target)))),
 					exprStmt(rtCall('onErrorSet', ON_ERROR, lit('label'), lit(target))),
 				];
 			}
 			case 'next':
-				return [this.at(i), exprStmt(rtCall('onErrorSet', ON_ERROR, lit('next')))];
+				return [...start, exprStmt(rtCall('onErrorSet', ON_ERROR, lit('next')))];
 			case 'goto0':
-				return [this.at(i), exprStmt(rtCall('onErrorSet', ON_ERROR, lit('goto0')))];
+				return [...start, exprStmt(rtCall('onErrorSet', ON_ERROR, lit('goto0')))];
 			case 'clear':
-				return [this.at(i), exprStmt(rtCall('onErrorClear', ON_ERROR))];
+				return [...start, exprStmt(rtCall('onErrorClear', ON_ERROR))];
 		}
 	}
 

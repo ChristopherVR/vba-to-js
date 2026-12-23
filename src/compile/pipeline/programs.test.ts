@@ -2,8 +2,7 @@
 // translator's `__parity__`), which the compiled program prints too, debugged or not. A program that
 // also translates to the same result belongs in `__parity__` instead.
 // Where Excel was seen to do something else (the order of `Mid`), or Microsoft's reference says so
-// (an array variable takes only an array of its own element type), the output is that. It is also
-// that of the interpreter after 0.2.119 for the rules docs/guide/compatibility.md lists as newer.
+// (an array variable takes only an array of its own element type), the output is that.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {

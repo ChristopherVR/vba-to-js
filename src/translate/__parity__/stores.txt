@@ -938,3 +938,140 @@ End Sub
  91 
  438 
  91 
+=== Excel: an On Error statement resets Erl
+--- M standard
+Sub Main()
+On Error Resume Next
+10 Err.Raise 5
+Debug.Print Erl
+On Error Resume Next
+Debug.Print Erl
+20 Err.Raise 5
+Debug.Print Erl
+On Error GoTo 0
+Debug.Print Erl
+On Error GoTo H
+30 Err.Raise 5
+Debug.Print "after"; Erl
+On Error GoTo H
+Debug.Print Erl
+Exit Sub
+H:
+Debug.Print "in"; Erl
+Resume Next
+End Sub
+--- prints
+ 10 
+ 0 
+ 20 
+ 0 
+in 30 
+after 0 
+ 0 
+=== Excel: a Collection changed during its For Each
+--- M standard
+Sub Main()
+Dim c As New Collection, v, i As Long
+For i = 1 To 5: c.Add i, "k" & i: Next
+For Each v In c
+Debug.Print v;
+If v = 2 Then c.Remove "k3"
+If v = 4 Then c.Add 6
+If v = 5 Then c.Remove 1
+Next
+Debug.Print c.Count
+For Each v In c
+Debug.Print v;
+c.Remove 1
+Next
+Debug.Print c.Count
+End Sub
+--- prints
+ 1  2  4  5  6  4 
+ 2  4  5  6  0 
+=== Excel: regular expressions that refer to their own group
+--- M standard
+Sub Main()
+Dim r As Object
+Set r = CreateObject("VBScript.RegExp")
+r.Pattern = "(a\1)+": r.Global = True
+Debug.Print r.Execute("aaaa")(0).Value
+r.Pattern = "(a)(b)?"
+Debug.Print r.Replace("xaby", "[$+|$_]")
+End Sub
+--- prints
+aaa
+x[b|xaby]y
+=== Excel: Like, Format and locale comparisons
+--- M standard
+Sub Main()
+Debug.Print "ab" Like "a[]b"; "!" Like "[!]"; "a" Like "[!]"
+Debug.Print Format(-5, "yyyy;\n\e\g"); "|"; Format(#3:05:00 PM#, "h h AM/PM"); "|"; Format(#3:05:00 PM#, "h AM/PM h AM/PM")
+Debug.Print StrComp("I", "i", 1055); InStr(1, "xI", "i", 1055)
+End Sub
+--- prints
+TrueTrueFalse
+1899|15 3 PM|3 PM 15 PM
+ 0  2 
+=== Excel: Currency parameters given Double expressions
+--- M standard
+Private Function Show(ByVal c As Currency) As String
+Show = CStr(c)
+End Function
+Sub Main()
+Dim k As New K, o As Object, x As Currency
+x = 922337203685477.5807@
+Debug.Print Show(x / 2#); " "; Show(1.00005 * 3)
+k.P = x / 2#
+Debug.Print k.P
+Set o = k
+o.P = x / 2#
+Debug.Print o.P
+Debug.Print LenB(CDec(1)); Len(CDec(12))
+End Sub
+--- K class
+Private m As Currency
+Public Property Let P(ByVal v As Currency)
+m = v
+End Property
+Public Property Get P() As Currency
+P = m
+End Property
+--- prints
+461168601842738.7904 3.0002
+ 461168601842738.7904 
+ 461168601842738.8125 
+ 2  2 
+=== Excel: Decimal values in a binary file
+--- M standard
+Sub Main()
+Dim v, w
+v = CDec("-1.5")
+Open "d.bin" For Binary As #1
+Put #1, , v
+Debug.Print LOF(1)
+Get #1, 1, w
+Debug.Print w; TypeName(w)
+Close #1
+End Sub
+--- prints
+ 18 
+-1.5 Decimal
+=== Excel: a local variable declared after a block that uses no name
+--- M standard
+Dim y As Long
+Sub Main()
+If False Then
+Dim x As Long
+End If
+x = 3
+Debug.Print x; y
+For x = 1 To 2
+Dim z As Long
+z = z + 1
+Next
+Debug.Print z
+End Sub
+--- prints
+ 3  0 
+ 2 

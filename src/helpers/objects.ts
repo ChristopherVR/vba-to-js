@@ -255,14 +255,14 @@ export class Collection implements Iterable<Variant> {
 		this.state.remove(toValue(index));
 	}
 
-	/** `For Each x In c`: a snapshot, as VBA iterates. */
+	/** `For Each x In c`. */
 	get _NewEnum(): Iterable<Variant> {
 		return this[Symbol.iterator]();
 	}
 
-	/** Snapshot the collection when enumeration begins. */
+	/** The items in order. One added or removed during the loop counts, as in Excel. */
 	*[Symbol.iterator](): IterableIterator<Variant> {
-		for (const e of [...this.state.entries]) yield fromVariant(e.value);
+		for (const v of this.state.enumerate()) yield fromVariant(v);
 	}
 }
 

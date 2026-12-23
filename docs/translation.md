@@ -612,8 +612,7 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   `v = unlocked(v, value)`) where the loop or a procedure it calls assigns it by name. A
   `For Each v In v`, with one variable for both, walks the array, where the interpreter raises error 10
   because the element would replace it. A `GoSub` routine that the loop calls can give the Variant a new
-  value, which the interpreter refuses. After a jump back into the loop the array is locked again;
-  vba-interpreter 0.2.119 then allows a new value.
+  value, which the interpreter refuses.
   `Erase` of a fixed array of records inside a `With` over one of its elements leaves the block with the
   old record.
 - **The element type of a whole array.** `list = numbers`, with `Dim list() As Variant` and
@@ -637,13 +636,11 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   - the right operand runs before error 91 or 438 for a Variant or an unknown member on the left that
     holds an object, in a project whose classes have no default member;
   - `UBound(obj)` raises error 13 without reading the default member;
-  - a call given Nothing for one typed parameter and an object without a default member for a later
-    one raises error 91 where vba-interpreter 0.2.119 raises 438;
   - `x = obj.Clear(1)`, `Clear` a Sub without parameters and `obj` an `Object`, raises error 450 before
     `Clear` runs, not after, and `obj.Clear = 1` with a Sub that needs an argument raises 451, not 449.
 - **The order of a place and its operands.** `ReDim rows(F()).Items(G())` runs `F` before `G`, the
-  interpreter `G` first. `Mid(list(F()), G()) = H()` runs `F`, `G` and `H`, the order seen in Excel, and
-  so does compiled code; vba-interpreter 0.2.119 runs `F` last. `LSet list(F()) = H()` runs `F` first
+  interpreter `G` first. `Mid(list(F()), G()) = H()` runs `F`, `G` and `H`, the order seen in Excel, in
+  both. `LSet list(F()) = H()` runs `F` first
   here and last in the other two; that one was not compared with Excel.
 - **A member named `Value`, `Item` or `_Default`** of a class that marks no default member is taken for
   one where a number or a text is needed (`n = obj`). The interpreter raises error 438.
