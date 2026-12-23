@@ -5,21 +5,15 @@ import { describe, expect, it } from 'vitest';
 import type { VbaModuleInput } from '../../front/project';
 import { reverseModules } from '../../reverse/index';
 import { OFFICE_HOST_GLOBALS, translateModules } from '../index';
-import {
-	corpusAvailable,
-	corpusOptions,
-	loadRunner,
-	runTranslated,
-	type CorpusExpected,
-} from '../test-support/corpus';
-import { filesFor, outcome, PROGRAMS, TRANSLATED_PROGRAMS } from '../test-support/programs';
-import { translateAndRun } from '../test-support/run';
+import { corpusOptions } from './corpus';
+import { filesFor, outcome, PROGRAMS, TRANSLATED_PROGRAMS } from './programs';
+import { translateAndRun } from './run';
 
 const HEADER =
 	/^\s*(?:(?:Public|Private|Friend|Static)\s+)*(?:Sub|Function|Property\s+(?:Get|Let|Set))\s+\w/i;
 
 /** The module with `Remote.Tick`, a member of the host, called first in every procedure. */
-function ticking<T extends { readonly source: string }>(m: T): T {
+export function ticking<T extends { readonly source: string }>(m: T): T {
 	const lines = m.source.split(/\r?\n/);
 	const out: string[] = [];
 	for (let i = 0; i < lines.length; i++) {
@@ -33,10 +27,10 @@ function ticking<T extends { readonly source: string }>(m: T): T {
 	return { ...m, source: out.join('\n') };
 }
 
-const hostGlobals = [...OFFICE_HOST_GLOBALS, 'ConformanceOutput', 'Remote'];
+export const hostGlobals = [...OFFICE_HOST_GLOBALS, 'ConformanceOutput', 'Remote'];
 
 /** The VBA a translation of `modules` translates back to, and what was said about it. */
-function thereAndBack(modules: readonly VbaModuleInput[], async: boolean) {
+export function thereAndBack(modules: readonly VbaModuleInput[], async: boolean) {
 	const { modules: written } = translateModules(modules, { ...corpusOptions, hostGlobals, async });
 	const back = reverseModules(written.map((m) => ({ fileName: m.fileName, source: m.code })));
 	return {
@@ -45,44 +39,23 @@ function thereAndBack(modules: readonly VbaModuleInput[], async: boolean) {
 	};
 }
 
-// A program that makes thousands of objects waits for the host's timer as many times.
-describe('programs translated asynchronously', { timeout: 30_000 }, () => {
+/** How many test files share the programs, so that they run on as many workers. */
+const PARTS = 8;
+
+/** The tests of every eighth program, starting at `part` (0 to 7): one test file for each part. */
+export function describeAsyncPrograms(part: number): void {
+	const programs = [...PROGRAMS, ...TRANSLATED_PROGRAMS].filter((_, i) => i % PARTS === part);
 	// Names a program does not declare are kept on the host object, so each run has its own.
-	const host = () => ({ Remote: { Tick: () => new Promise<void>((done) => setTimeout(done)) } });
-	it.each([...PROGRAMS, ...TRANSLATED_PROGRAMS].map((p) => [p.name, p] as const))(
-		'%s',
-		async (_name, p) => {
+	// A program that makes thousands of objects waits as many times: a timer takes 15 ms on Windows.
+	const host = () => ({ Remote: { Tick: () => new Promise<void>((done) => setImmediate(done)) } });
+	describe('programs translated asynchronously', { timeout: 30_000 }, () => {
+		it.each(programs.map((p) => [p.name, p] as const))('%s', async (_name, p) => {
 			for (const modules of [p.modules, p.modules.map(ticking)]) {
 				const options = { async: true, hostGlobals };
 				const run = await translateAndRun(modules, 'M', 'Main', host(), filesFor(p), options);
 				expect(outcome(run.printed, run.error)).toBe(p.prints);
 				expect(thereAndBack(modules, true)).toEqual(thereAndBack(modules, false));
 			}
-		},
-	);
-});
-
-describe.skipIf(!corpusAvailable)('corpus translated asynchronously', () => {
-	it('matches Excel over a host that answers later', { timeout: 300_000 }, async () => {
-		const runner = await loadRunner();
-		const cases = runner.loadConformanceCases().filter((c) => c.expected !== undefined);
-		const failing: string[] = [];
-		for (const c of cases) {
-			const modules = c.modules.map(ticking);
-			const written = translateModules(modules, { ...corpusOptions, hostGlobals, async: true });
-			const actual = await runTranslated(c, written.modules, runner.CAPTURE_LOCALE, true);
-			if (!runner.sameOutcome(c.expected as CorpusExpected, actual)) failing.push(c.name);
-		}
-		expect(failing).toEqual([]);
+		});
 	});
-
-	it('translates back to the VBA synchronous code gives', { timeout: 300_000 }, async () => {
-		const cases = (await loadRunner()).loadConformanceCases();
-		const differing = cases.filter(
-			(c) =>
-				JSON.stringify(thereAndBack(c.modules, true)) !==
-				JSON.stringify(thereAndBack(c.modules, false)),
-		);
-		expect(differing.map((c) => c.name)).toEqual([]);
-	});
-});
+}

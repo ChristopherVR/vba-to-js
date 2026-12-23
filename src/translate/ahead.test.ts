@@ -1,6 +1,6 @@
 // The programs of `__parity__/translated.txt`, which translated code runs as VBA does and the
 // compiler does not in every case: they print what they should as plain and exact code, and so does
-// the translation of the VBA they translate back to (`async/programs.test.ts` has the rest).
+// the translation of the VBA they translate back to (`async/programs-1.test.ts` and its siblings have the rest).
 import { describe, expect, it } from 'vitest';
 import { reverseModules } from '../reverse/index';
 import type { TranslateOptions } from './index';

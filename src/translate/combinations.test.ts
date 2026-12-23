@@ -1,49 +1,8 @@
-// The programs of `__parity__` with the options that change how code is written or run, together:
-// exact numbers in synchronous and asynchronous translations, and a debug build that steps through
-// every statement. None of them changes what a program prints.
+// `End` with the options of combinations-1 to combinations-4 (`test-support/combinations.ts`).
 import { describe, expect, it } from 'vitest';
 import type { VbaModuleInput } from '../front/project';
 import { runVba } from '../compile/test-support/run-vba';
-import { reverseModules } from '../reverse/index';
-import { filesFor, outcome, PROGRAMS } from './test-support/programs';
-import { translateAndRun } from './test-support/run';
-
-interface Tested {
-	readonly name?: string;
-	readonly modules: readonly VbaModuleInput[];
-}
-
-/** Runs `modules` with exact numbers, and the VBA they translate back to. */
-async function exact({ name = '', modules }: Tested, async: boolean) {
-	const options = { async, exactNumbers: async ? ('string' as const) : ('bigint' as const) };
-	const run = await translateAndRun(modules, 'M', 'Main', {}, filesFor({ name }), options);
-	const back = reverseModules(
-		run.result.modules.map((m) => ({ fileName: m.fileName, source: m.code })),
-	);
-	const again = await runVba(
-		back.modules.map((m) => ({ name: m.name, kind: m.kind, source: m.code })),
-		'Main',
-		{ session: filesFor({ name }) },
-	);
-	return [run, again] as const;
-}
-
-const stepping = { breakOnEntry: true, onPause: () => Promise.resolve('stepInto' as const) };
-
-describe('options together', () => {
-	it.each(PROGRAMS.map((p) => [p.name, p] as const))('%s', async (_name, p) => {
-		const stepped = await runVba(p.modules, 'Main', {
-			debugger: stepping,
-			session: filesFor(p),
-		});
-		expect(outcome(stepped.output, stepped.result.error)).toBe(p.prints);
-		for (const async of [false, true]) {
-			const [run, again] = await exact(p, async);
-			expect(outcome(run.printed, run.error)).toBe(p.prints);
-			expect(outcome(again.output, again.result.error)).toBe(p.prints);
-		}
-	});
-});
+import { exact, stepping } from './test-support/combinations';
 
 describe('End with counted objects and forms', () => {
 	const trace: VbaModuleInput = {

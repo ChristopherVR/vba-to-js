@@ -66,7 +66,8 @@ const HOST_SOURCE = `// The host object of the conformance runs: ConformanceOutp
 export const host: any = (globalThis as any).__vbaToJsHost;
 `;
 
-const tick = (): Promise<void> => new Promise((done) => setTimeout(done));
+/** A turn of the event loop. A timer would take 15 ms on Windows. */
+const tick = (): Promise<void> => new Promise((done) => setImmediate(done));
 
 /** The memory file system, every operation of which answers later. */
 export const slowFiles = (): MemoryFileSystem =>
