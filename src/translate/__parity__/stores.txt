@@ -743,3 +743,77 @@ End Sub
  1 
  2 
  3 
+=== the place of Mid, LSet and RSet while the operands change it
+--- M standard
+Type T2
+S As String
+End Type
+Type T
+S As String
+F(2) As String * 3
+N As T2
+End Type
+Public a(2) As String, r(2) As T, u As T, x As String
+Function H(k) As String
+r(1).S = "NEW1": u.S = "NEW2": x = "NEW3": r(1).N.S = "NEW4": H = "q"
+End Function
+Function I(k)
+Debug.Print "i"; k;: I = k
+End Function
+Sub Tk(a As String)
+a = "t"
+End Sub
+Sub Loc(ByRef p As String, ByVal q As String)
+Dim z As String
+z = "abcd"
+Mid(z, 1) = H(0): Debug.Print z
+Mid(p, 1) = H(0): Debug.Print p; x
+Mid(q, 1) = H(0): Debug.Print q
+LSet p = H2(0): Debug.Print p; "|"
+LSet r(1).S = H2(0): Debug.Print r(1).S; "|"
+RSet a(1) = H2(0): Debug.Print a(1); "|"
+Mid(M.x, 2) = H2(0): Debug.Print x
+End Sub
+Function H2(k) As String
+r(1).S = r(1).S & "+++": x = x & "...": a(1) = a(1) & "---": H2 = "q"
+End Function
+Sub Main()
+r(1).S = "abcd": u.S = "abcd": x = "abcd": r(1).N.S = "abcd"
+Mid(r(1).S, 1) = H(0): Debug.Print r(1).S
+Mid(u.S, 1) = H(0): Debug.Print u.S
+x = "ab": Mid(x, 1) = H(0): Debug.Print x
+u.S = "ab": Mid(u.S, 1) = H(0): Debug.Print u.S
+Loc x, x
+Mid(r(I(1)).N.S, 2) = "k": Debug.Print r(1).N.S
+LSet r(I(1)).S = "zz": Debug.Print r(1).S
+RSet r(I(1)).S = "zz": Debug.Print r(1).S
+Tk r(I(1)).S: Debug.Print r(1).S
+LSet r(1).S = H(0): Debug.Print r(1).S
+r(1).F(1) = "ab"
+Mid(r(I(1)).F(1), 2) = "k": Debug.Print r(1).F(1)
+With r(I(1))
+Mid(.S, 2) = "k": Debug.Print .S
+End With
+On Error Resume Next
+Mid(r(9).S, I(1)) = H(0): Debug.Print Err.Number
+End Sub
+--- prints
+qEW1
+qEW2
+qEW3
+qEW2
+qbcd
+qEW3qEW3
+qEW3
+q      |
+q         |
+        q|
+qq     .........
+i 1 NkW4
+i 1 zz              
+i 1               zz
+i 1 t
+q   
+i 1 ak 
+i 1 qk  
+ 9 
