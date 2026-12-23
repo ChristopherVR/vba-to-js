@@ -83,7 +83,15 @@ export const INSPECTS: ReadonlySet<string> = new Set([
  */
 export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 	...['ArrayOf', 'ArrayOfBaseOne', 'VbaArrayOf', 'Erase', 'LBound', 'UBound', 'ReDim'],
-	...['ReDimPreserve', 'ReDimPreserveVariant', 'asByteArray', 'copy', 'copyArray', 'copyArgument'],
+	...[
+		'ReDimPreserve',
+		'ReDimPreserveVariant',
+		'unlocked',
+		'asByteArray',
+		'copy',
+		'copyArray',
+		'copyArgument',
+	],
 	...[
 		'newArray',
 		'newFixedStringArray',

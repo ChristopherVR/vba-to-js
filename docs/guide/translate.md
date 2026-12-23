@@ -99,9 +99,9 @@ error.
 | `hostImport`     | `'./host.js'` (`'./host'` in import mode) | The module that exports `host`, the object that stands for Excel, Word or PowerPoint ([host objects](./translation#host-objects)).                             |
 | `hostGlobals`    | `OFFICE_HOST_GLOBALS`                     | The names read from `host` (`Application`, `Range`, `Worksheets`, ...).                                                                                        |
 | `naming`         | `'keep'`                                  | `'camelCase'` lower-cases the first letter of procedures, variables and parameters. Only `'keep'` translates back to the same VBA.                             |
-| `overflowChecks` | `false`                                   | Store whole-number arithmetic through `CLng` and `CInt`, so an overflow raises error 6 as in VBA.                                                              |
+| `overflowChecks` | in error-handling code                    | Store whole-number arithmetic through `CLng` and `CInt`, so an overflow raises error 6 as in VBA, and find the row of `rows(i).Total = Sum()` after `Sum` ran. |
 | `exactNumbers`   | none                                      | `'bigint'` or `'string'`: add `exact` members that give JavaScript every digit of a LongLong, Currency or Decimal: `M.exact.Total()`, `account.exact.Balance`. |
-| `async`          | `false`                                   | Write `async` functions that await the host, dialogs and files where VBA needs them ([asynchronous hosts](#asynchronous-hosts)).   |
+| `async`          | `false`                                   | Write `async` functions that await the host, dialogs and files where VBA needs them ([asynchronous hosts](#asynchronous-hosts)).                               |
 | `sourceMap`      | `true`                                    | Produce the source map.                                                                                                                                        |
 | `constants`      | none                                      | `#Const` values for conditional compilation.                                                                                                                   |
 

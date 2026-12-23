@@ -14,9 +14,11 @@ import {
 	type VbaArray,
 } from 'vba-interpreter/runtime';
 import { arrayStore, readElement } from './array-store';
+import { EXACT_MEMBERS } from '../bridge/names';
 import { boundary } from './boundary';
 import { owners } from './references';
 import { session } from './session';
+import { trapMembers } from './trapped';
 import type { Ref } from './types';
 import { asNumericVariant, fromStored, nativeVariant, toValue, type Variant } from './values';
 
@@ -33,11 +35,17 @@ const translated = new WeakSet<object>();
 
 /**
  * Written at the end of each module of a project translated with `exactNumbers`: the form its
- * numbers leave in, and the class the module declares.
+ * numbers leave in, the class the module declares and the one of its `exact` members, which are for
+ * JavaScript and so raise VBA's errors only.
  */
-export function useExactNumbers(as: ExactForm, ...classes: readonly (new () => object)[]): void {
+export function useExactNumbers(
+	as: ExactForm,
+	...classes: readonly (abstract new (...args: never[]) => object)[]
+): void {
 	form = as;
-	for (const c of classes) translated.add(c);
+	for (const c of classes)
+		if (Object.hasOwn(c, EXACT_MEMBERS)) trapMembers(c.prototype as object);
+		else translated.add(c);
 	boundary.exact = (target, value, usual) =>
 		translated.has(target.constructor) || owners.has(target)
 			? usual

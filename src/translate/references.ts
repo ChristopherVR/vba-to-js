@@ -54,6 +54,17 @@ export class ReferenceTranslator {
 		return call(this.x.helper('typedRef'), [reference, str(name)]);
 	}
 
+	/** Whether `e` holds objects of one class, and a parameter of type `param` takes others too. */
+	isNarrower(e: Expression, param: StaticType): boolean {
+		const type = this.x.typeOf(e);
+		return (
+			param.kind === 'object' &&
+			type.kind === 'object' &&
+			param.className?.toLowerCase() !== type.className?.toLowerCase() &&
+			declaredClasses(this.x, type).length > 0
+		);
+	}
+
 	/**
 	 * `reference` for a parameter of a type of its own. An element of the array a Variant holds can
 	 * be of any type, which the parameter converts.
@@ -154,13 +165,17 @@ export class ReferenceTranslator {
 		}
 		if (e.kind === 'MemberAccess' && b?.kind === 'udtField') {
 			const record = this.x.calls.objectOf(e);
-			if (record) return call(this.x.helper('refProp'), [record, str(b.field.name)]);
+			if (record) {
+				const place = call(this.x.helper('refProp'), [record, str(b.field.name)]);
+				return ctx.waits?.place(place, e) ?? place;
+			}
 		}
 		if (e.kind === 'CallOrIndex') {
 			const kind = ctx.bound.invocation(e)?.kind;
 			if (kind === 'index') {
 				const indices = e.args.map((a) => (a.value ? this.x.long(a.value) : id('undefined')));
-				return call(this.x.helper('refItem'), [this.x.expr(e.target), ...indices]);
+				const place = call(this.x.helper('refItem'), [this.x.expr(e.target), ...indices]);
+				return ctx.waits?.place(place, e) ?? place;
 			}
 			if (kind === 'dynamic' && this.x.typeOf(e.target).kind === 'variant') {
 				return call(this.x.helper('refIndex'), [

@@ -39,6 +39,8 @@ import { NullText } from './null-facts';
 import { restsUsedAsValues } from './rest-arrays';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
+import { lockedStores } from './loop-locks';
+import { aliasedParams, inheritsErr } from './run-facts';
 import { rewritten } from './stable';
 
 /**
@@ -66,6 +68,8 @@ export class ProgramFacts {
 	usesByteStrings = false;
 	/** A Variant is given an array of a declared element type, which a ReDim of it keeps. */
 	usesTypedVariantArrays = false;
+	/** An element of the array a Variant holds is given an object with Set. */
+	setsElements = false;
 	/** A Single is declared, written or converted to somewhere, so a Variant may hold one. */
 	usesSingles = false;
 	readonly refParams = new Set<ParamSymbol>();
@@ -85,6 +89,10 @@ export class ProgramFacts {
 
 	/** The storage VarPtr and StrPtr ask the address of. */
 	readonly addresses: AddressFacts;
+	/** The procedures that may start with an error in Err, which their On Error clears. */
+	readonly inheritsErr: ReadonlySet<BoundProcedure>;
+	/** The stores into a variable whose array a For Each may be walking. */
+	readonly lockedStores: ReturnType<typeof lockedStores>;
 	/** A With block over a field that is a record, which a store into the field must not replace. */
 	recordPlaces = false;
 	/** The String places that tell the null string from "". */
@@ -109,6 +117,9 @@ export class ProgramFacts {
 		this.addresses = new AddressFacts(bound);
 		this.recordPlaces = this.addresses.uses;
 		for (const p of this.addresses.refParams) this.refParams.add(p);
+		for (const p of aliasedParams(bound)) this.refParams.add(p);
+		this.inheritsErr = inheritsErr(bound);
+		this.lockedStores = lockedStores(bound);
 		for (const local of this.addresses.cells) this.cells.add(local);
 		for (const proc of bound.procedures()) {
 			for (const p of proc.params) if (writesItself(p)) this.refParams.add(p);
@@ -208,6 +219,8 @@ export class ProgramFacts {
 				this.recordPlaces ||= this.bound.typeOf(s.object).kind === 'udt';
 			if (s.kind === 'RaiseEvent' && !first) this.raise(proc, s);
 			if (s.kind === 'Assignment' && first) {
+				this.setsElements ||=
+					s.assignment === 'Set' && this.bound.invocation(s.target)?.kind === 'dynamic';
 				const value = this.bound.typeOf(s.value);
 				if (
 					value.kind === 'array' &&

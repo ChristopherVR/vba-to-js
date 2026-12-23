@@ -198,16 +198,19 @@ export class ExactSurface {
 	write(): { readonly getter: ClassMember[]; readonly after: Stmt[] } {
 		if (!this.form) return { getter: [], after: [] };
 		const { ctx } = this;
-		const use = exprStmt(
-			call(this.x.helper('useExactNumbers'), [
-				str(this.form),
-				...(ctx.isClass ? [id(ctx.module.name)] : []),
-			]),
-		);
+		const use = (...holder: Expr[]): Stmt =>
+			exprStmt(
+				call(this.x.helper('useExactNumbers'), [
+					str(this.form as string),
+					...(ctx.isClass ? [id(ctx.module.name)] : []),
+					...holder,
+				]),
+			);
 		this.values();
 		// A class that others implement would ask them for the same `exact` member.
 		const isInterface = ctx.bound.modules.some((m) => m.implements.includes(ctx.module));
-		if (!this.members.length || isInterface) return { getter: [], after: [{ kind: 'blank' }, use] };
+		if (!this.members.length || isInterface)
+			return { getter: [], after: [{ kind: 'blank' }, use()] };
 		const generated = ctx.generated();
 		const holder = generated.name(`${ctx.module.name}Exact`);
 		const exact = generated.name('exact');
@@ -231,7 +234,7 @@ export class ExactSurface {
 						init: { kind: 'new', callee: id(holder), args: [] },
 						exported: true,
 					},
-					use,
+					use(id(holder)),
 				],
 			};
 		const target: ClassMember[] = [
@@ -269,7 +272,7 @@ export class ExactSurface {
 					exported: true,
 					members: [mark, ...target, ...this.members],
 				},
-				use,
+				use(id(holder)),
 			],
 		};
 	}

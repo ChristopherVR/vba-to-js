@@ -7,14 +7,15 @@ import {
 	type CallSite,
 	type StaticType,
 } from 'vba-interpreter/semantic';
-import { call, id, str, type Expr, type Stmt } from '../ts/ast';
+import { LET_VARIANT } from '../bridge/names';
+import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
 import type { AssignTranslator } from './assign';
 import type { BodyTranslator } from './body';
-import { checkedClasses, storeReference } from './coerce';
+import { storeReference } from './coerce';
 import { spanned as stmt } from './context';
-import { dropsObjects } from './lifetime';
+import { callsOut, dropsObjects } from './lifetime';
 import { nullableStore } from './null-text';
-import { orderShows, storeLater, valueFirst } from './value-first';
+import { checksOrder, orderShows, storeLater, valueFirst } from './value-first';
 
 export class IndexedStores {
 	constructor(
@@ -41,15 +42,9 @@ export class IndexedStores {
 		return [...out, ...Array.from({ length: Math.max(0, omitted) }, () => id('undefined'))];
 	}
 
-	/**
-	 * What `Set` gives a property. Error 424 for a Variant with no object is raised only in a project
-	 * with a Class_Terminate, where the argument would otherwise terminate at another time.
-	 */
+	/** What `Set` gives a property: error 424 for a value that is no object. */
 	reference(e: Expression, type: StaticType): Expr {
-		const value = this.x.expr(e);
-		return this.ctx.facts.terminators || checkedClasses(this.x, e, type).length > 0
-			? storeReference(this.x, e, type, value)
-			: value;
+		return storeReference(this.x, e, type, this.x.expr(e));
 	}
 
 	/** `obj!key = v`: the default member with the key as a String. */
@@ -69,6 +64,27 @@ export class IndexedStores {
 			value,
 		]);
 		return [stmt(store, s)];
+	}
+
+	/**
+	 * `list(Next()) = item`, `list` an array of Variants: `item` is evaluated first, but the default
+	 * member of the object it gives is read once the subscripts have run.
+	 */
+	private readLast(
+		s: AssignmentStatement,
+		element: StaticType,
+		target: Extract<Expression, { kind: 'CallOrIndex' }>,
+	): Expr | undefined {
+		const { kind } = this.x.typeOf(s.value);
+		if (element.kind !== 'variant' || this.ctx.module.basic) return undefined;
+		if (kind !== 'object' && kind !== 'variant') return undefined;
+		if (!target.args.some((a) => a.value && callsOut(this.ctx.bound, a.value))) return undefined;
+		const item = this.x.expr(s.value);
+		const value = kind === 'object' ? item : call(this.x.helper('copyArray'), [item]);
+		const place = this.x.calls.index(this.x.expr(target.target), target.args);
+		return storeLater(this.body, value, (next) =>
+			assign(place, call(this.x.helper(LET_VARIANT), [next])),
+		);
 	}
 
 	/** `a(i) = v`, `obj.Item(i) = v`, `Prop(i) = v`. */
@@ -100,10 +116,12 @@ export class IndexedStores {
 				this.ctx.imports.reserveLocal(name);
 				// In a project with a Class_Terminate, when the object is made or dropped shows.
 				const source = callee.kind === 'MemberAccess' ? callee.object : null;
+				const runs = (e: Expression) => callsOut(this.ctx.bound, e);
+				// An object that is Nothing fails before the value runs, one a call makes comes first.
 				const first =
 					source !== null &&
-					dropsObjects(this.x, source, s.value) &&
-					(this.x.proc?.operands.has(source) || dropsObjects(this.x, source));
+					((dropsObjects(this.x, source, s.value) && this.x.proc?.operands.has(source)) ||
+						(runs(s.value) && (runs(source) || checksOrder(this.body))));
 				const object = first ? this.body.proc.fresh('object', true) : null;
 				if (object) this.ctx.imports.reserveLocal(object);
 				const on = object ? id(object) : receiver;
@@ -168,10 +186,8 @@ export class IndexedStores {
 				const args = member
 					? this.x.calls.args.late(target.args)
 					: this.x.calls.args.written(target.args);
-				// In a project with a Class_Terminate, what the arguments make and drop shows.
-				const checked = member && this.x.proc?.objectSlots;
 				const store = call(this.x.helper('vbStoreIndex'), [
-					checked
+					member
 						? this.x.calls.lateReceiver(receiver, [...target.args.map((a) => a.value), s.value])
 						: receiver,
 					str(member?.member.name ?? ''),
@@ -191,6 +207,8 @@ export class IndexedStores {
 			subscripts.length > 0 &&
 			subscripts.every((index) => index != null)
 		) {
+			const unread = this.readLast(s, element, target);
+			if (unread) return [stmt(unread, s)];
 			// An early-bound array Let evaluates and coerces its value before any subscript.
 			const indices = subscripts.map((index) => this.x.long(index));
 			return [

@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { translateModules } from './index';
-import { PROGRAMS } from './test-support/programs';
+import { PROGRAMS, TRANSLATED_PROGRAMS } from './test-support/programs';
 
 const HELPERS = fileURLToPath(new URL('../helpers/index', import.meta.url)).replace(/\\/g, '/');
 const TSC = join(
@@ -38,7 +38,7 @@ describe('strict TypeScript', () => {
 	it.each([false, true])('type-checks, async: %s', { timeout: 120_000 }, (async) => {
 		const root = mkdtempSync(join(tmpdir(), 'vba-to-js-strict-'));
 		try {
-			const names = PROGRAMS.map((program, i) => {
+			const names = [...PROGRAMS, ...TRANSLATED_PROGRAMS].map((program, i) => {
 				const { modules } = translateModules(program.modules, {
 					async,
 					helpersImport: HELPERS,

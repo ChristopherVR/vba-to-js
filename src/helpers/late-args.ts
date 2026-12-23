@@ -4,7 +4,7 @@ import { letAs, placeArguments, VbaRuntimeError, VT } from 'vba-interpreter/runt
 import { DISPATCH_PREFIX } from '../bridge/names';
 import { boundary, outgoing } from './boundary';
 import { sameType, type Converted } from './byref';
-import { dispatchName } from './lookup';
+import { dispatchName, memberClasses } from './lookup';
 import { NamedArgument } from './runtime-object';
 import { session } from './session';
 import { asObject } from './object-checks';
@@ -111,11 +111,12 @@ export function memberArguments(
 		if (arg === Missing) return undefined;
 		const writable = refs.has(String(i));
 		// The value of a setter is its last parameter, whatever a ParamArray before it holds.
-		const vt = Number(setter && i === args.length - 1 ? types?.at(-1) : types?.[i]);
+		const at = setter && i === args.length - 1 && types ? types.length - 1 : i;
+		const vt = Number(types?.[at]);
 		const place = writable && arg instanceof LateReference ? arg.place : undefined;
 		if (place && !vt) return place;
 		const value = place ? place.value : hostArgument(arg);
-		if (vt === VT.Object) asObject(value);
+		if (vt === VT.Object) asObject(value, ...memberClasses(target, name, at));
 		if (place && sameType(place, vt)) return place;
 		if (vt && vt !== VT.Object) {
 			const convert = (from: Variant): Variant => {

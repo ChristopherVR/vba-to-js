@@ -43,6 +43,12 @@ export const STORED_OBJECT = 'field:9';
  */
 export const RESULT_TYPES = '@vba:results';
 
+/**
+ * The classes late-bound code may store into a member or give a parameter whose declared type is a
+ * class, `() => ({ owner: [Person], 'hire:0': [Person] })`: the class and those that implement it.
+ */
+export const MEMBER_CLASSES = '@vba:classes';
+
 /** Read-only compatibility with older translated files. */
 export const FRIEND_MARKER = '@vba-friend';
 

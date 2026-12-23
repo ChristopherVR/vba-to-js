@@ -46,9 +46,15 @@ export class Instance implements Counted {
 		openForms.delete(this.target);
 		const key = terminatorOf(this.target);
 		const hook = key && read(this.target, key);
-		const done: unknown =
-			typeof hook === 'function' ? Reflect.apply(hook, this.target, []) : undefined;
-		if (done instanceof Promise) return done.then(this.releaseFields);
-		return this.releaseFields();
+		// The fields go too when Class_Terminate fails.
+		let waits = false;
+		try {
+			const done: unknown =
+				typeof hook === 'function' ? Reflect.apply(hook, this.target, []) : undefined;
+			waits = done instanceof Promise;
+			return waits ? (done as Promise<unknown>).finally(this.releaseFields) : undefined;
+		} finally {
+			if (!waits) this.releaseFields();
+		}
 	}
 }

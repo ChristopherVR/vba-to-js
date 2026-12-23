@@ -193,6 +193,33 @@ End Function`;
 		expect(exported.M.Main()).toBe('900000000000000.0001|Currency|900000000000000.0002');
 	});
 
+	it('raises the errors of VBA where an object is Nothing', async () => {
+		const wallet: VbaModuleInput[] = [
+			{
+				name: 'M',
+				kind: 'standard',
+				source: `Private Current As Wallet
+Public Function Total() As Currency
+    Total = Current.Amount
+End Function`,
+			},
+			{
+				name: 'Wallet',
+				kind: 'class',
+				source: `Private mNext As Wallet
+Public Amount As Currency
+Public Property Get Rest() As Currency
+    Rest = mNext.Amount
+End Property`,
+			},
+		];
+		const { M, Wallet } = (await load(wallet, 'bigint')).exported;
+		expect(() => M.exact.Total()).toThrow(expect.objectContaining({ number: 91 }));
+		expect(() => new Wallet.Wallet().exact.Rest).toThrow(expect.objectContaining({ number: 91 }));
+		// The ordinary members are plain code.
+		expect(() => M.Total()).toThrow(TypeError);
+	});
+
 	it('declares the types JavaScript sees, and changes nothing without the option', async () => {
 		const { code } = await load(ledger, 'bigint');
 		expect(code).toContain('Count(): bigint {');

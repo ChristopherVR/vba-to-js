@@ -28,28 +28,38 @@ export class StorageStatements {
 	}
 
 	redim(s: ReDimStatement): Stmt[] {
-		return s.clauses.map((c) => {
-			const t = this.x.typeOf(c.target);
-			const target = this.x.expr(c.target);
-			const dims = this.x.bounds(c.bounds);
-			if (s.preserve) {
-				const helper = t.kind === 'variant' ? 'ReDimPreserveVariant' : 'ReDimPreserve';
-				return stmt(call(this.x.helper(helper), [target, ...dims]), c);
-			}
-			if (t.kind === 'array') return stmt(call(this.x.helper('ReDim'), [target, ...dims]), c);
-			if (!c.asClause && this.ctx.facts.usesTypedVariantArrays)
-				return stmt(
-					assign(this.written(c.target), call(this.x.helper('redimmedLike'), [target, ...dims])),
-					c,
-				);
-			const element = c.asClause
-				? str(c.asClause.type.builtin ?? this.projectType(c.asClause.type.name))
-				: str('Variant');
+		return s.clauses.flatMap((c) => this.body.unlocked(c.target, c.target, [this.resized(s, c)]));
+	}
+
+	private resized(s: ReDimStatement, c: ReDimStatement['clauses'][number]): Stmt {
+		const t = this.x.typeOf(c.target);
+		const target = this.x.expr(c.target);
+		const dims = this.x.bounds(c.bounds);
+		if (s.preserve) {
+			if (t.kind !== 'variant')
+				return stmt(call(this.x.helper('ReDimPreserve'), [target, ...dims]), c);
+			const type = c.asClause ? [this.elementOf(c)] : [];
+			const args = [target, ...type, ...dims];
+			const resized = call(this.x.helper('ReDimPreserveVariant'), args);
+			return stmt(assign(this.written(c.target), resized), c);
+		}
+		if (t.kind === 'array') return stmt(call(this.x.helper('ReDim'), [target, ...dims]), c);
+		if (!c.asClause && this.ctx.facts.usesTypedVariantArrays)
 			return stmt(
-				assign(this.written(c.target), call(this.x.helper('redimmed'), [element, ...dims])),
+				assign(this.written(c.target), call(this.x.helper('redimmedLike'), [target, ...dims])),
 				c,
 			);
-		});
+		return stmt(
+			assign(this.written(c.target), call(this.x.helper('redimmed'), [this.elementOf(c), ...dims])),
+			c,
+		);
+	}
+
+	/** The element type a ReDim gives an array in a Variant. */
+	private elementOf({ asClause }: ReDimStatement['clauses'][number]): Expr {
+		return str(
+			asClause ? (asClause.type.builtin ?? this.projectType(asClause.type.name)) : 'Variant',
+		);
 	}
 
 	/** A class of the project is held as any object. */

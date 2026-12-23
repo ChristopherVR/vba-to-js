@@ -155,7 +155,10 @@ export class ArgumentTranslator {
 				(this.x.ctx.facts.late.argumentPlace(e) ??
 					// An element of the array a Variant holds.
 					(e.kind === 'CallOrIndex' && site.restPassing?.[i] === 'ref' ? e : undefined));
-			return place ? this.lateReference(place) : this.kept(variantExpr(this.x, e), e);
+			if (place) return this.lateReference(place);
+			const value = this.kept(variantExpr(this.x, e), e);
+			// Parentheses keep the variable from what the procedure stores.
+			return linked && e.kind === 'Paren' ? call(this.x.helper('copyArgument'), [value]) : value;
 		});
 		return trim([...out, ...rest]);
 	}
@@ -271,7 +274,7 @@ export class ArgumentTranslator {
 				if (nullText.has(param) && !nullText.reads(e) && !nullText.holds(e))
 					warnPlain(this.x, param, e);
 				const place =
-					param.type.kind === 'variant'
+					param.type.kind === 'variant' || this.refs.isNarrower(e, param.type)
 						? this.refs.typed(e, reference)
 						: this.refs.converted(e, reference, param.type);
 				if (e.kind === 'CallOrIndex') this.arrayRefs.add(place);

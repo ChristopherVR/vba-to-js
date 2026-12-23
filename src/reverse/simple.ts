@@ -59,7 +59,7 @@ export class SimpleWriter {
 		}
 		const substituted = this.x.sub.assignment(e);
 		if (substituted !== null) return substituted;
-		const value = e.right;
+		const value = this.unchecked(e.right);
 		const lhs = this.x.text(target);
 		if (e.operator !== '=') {
 			const op = e.operator.slice(0, -1);
@@ -82,6 +82,11 @@ export class SimpleWriter {
 				return `${name}(${lhs}, ${this.x.calls.args(args.slice(1, -1))}) = ${this.x.text(v)}`;
 			}
 			if (helper === 'hookEvents') return `Set ${lhs} = ${this.x.text(args[2] as B.Expression)}`;
+			if (helper === 'ReDimPreserveVariant') {
+				const type = args[1]?.type === 'StringLiteral' ? args[1].value : null;
+				const bounds = boundsText(this.x, args.slice(type === null ? 1 : 2));
+				return `ReDim Preserve ${lhs}(${bounds})${type === null ? '' : ` As ${type}`}`;
+			}
 			if (helper === 'redimmed' || helper === 'redimmedLike' || helper === 'newArray') {
 				const element = args[0]?.type === 'StringLiteral' ? args[0].value : 'Variant';
 				const as = helper === 'redimmed' && element !== 'Variant' ? ` As ${element}` : '';
@@ -99,6 +104,13 @@ export class SimpleWriter {
 		const setter = this.x.setterOf(target);
 		const set = setter ? setter === 'set' : this.x.isObject(target) || this.x.isObject(value);
 		return `${set ? 'Set ' : ''}${lhs} = ${this.x.text(value)}`;
+	}
+
+	/** `unlocked(v, value)` checks what VBA checks itself while a For Each walks the array in `v`. */
+	private unchecked(value: B.Expression): B.Expression {
+		if (value.type !== 'CallExpression') return value;
+		const held = this.x.calls.helperName(value.callee) === 'unlocked';
+		return held ? ((value.arguments[1] as B.Expression | undefined) ?? value) : value;
 	}
 
 	private isSetReference(value: B.Expression): boolean {
@@ -223,13 +235,10 @@ export class SimpleWriter {
 						? this.qualify(from.module, setter[2] as string)
 						: name;
 				const index = this.x.calls.args(args.slice(0, -1));
-				const basic = basicStore(
-					this.x,
-					`${qualified}${index ? `(${index})` : ''}`,
-					args.at(-1) as B.Expression,
-				);
+				const value = this.unchecked(args.at(-1) as B.Expression);
+				const place = `${qualified}${index ? `(${index})` : ''}`;
+				const basic = basicStore(this.x, place, value);
 				if (basic) return [basic];
-				const value = args.at(-1) as B.Expression;
 				// A variable's setter stores what an assignment in its own module would.
 				const variable =
 					from &&
@@ -242,9 +251,7 @@ export class SimpleWriter {
 					(variable !== undefined &&
 						!this.ctx.basic &&
 						((variable?.object && !variable.array) || this.x.isObject(value)));
-				return [
-					`${set ? 'Set ' : ''}${qualified}${index ? `(${index})` : ''} = ${this.x.text(args.at(-1) as B.Expression)}`,
-				];
+				return [`${set ? 'Set ' : ''}${place} = ${this.x.text(value)}`];
 			}
 		}
 		if (

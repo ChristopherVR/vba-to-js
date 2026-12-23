@@ -27,6 +27,8 @@ export class WaitTags {
 	readonly calls = new WeakMap<Expr, BoundProcedure>();
 	/** Reads of an As New variable, which may create its object. */
 	readonly creates = new WeakMap<Expr, BoundModule>();
+	/** The elements and the fields of records among them. */
+	readonly parts = new WeakSet<Expr>();
 	/** As New variables passed ByRef: the cell itself. */
 	readonly cells = new WeakMap<Expr, BoundModule>();
 	/** Reads of a cell over a property of the host. */
@@ -55,12 +57,34 @@ export class WaitTags {
 			this.natures.set(out, type.className?.toLowerCase() === 'collection' ? 'steady' : 'object');
 			const module = type.classModule ? this.bound.module(type.classModule) : undefined;
 			if (module?.perInstance) this.classes.set(out, module);
-			if (module && out.kind === 'index' && e.kind === 'CallOrIndex') {
-				const b = this.bound.binding(e.target);
-				if (b && 'symbol' in b && 'isNew' in b.symbol && b.symbol.isNew)
-					this.creates.set(out, module);
+			if (module && (out.kind === 'index' || out.kind === 'member') && this.isPart(e)) {
+				this.creates.set(out, module);
+				this.parts.add(out);
 			}
 		} else this.natures.set(out, this.flow.mayBeObject(e) ? 'object' : 'plain');
+	}
+
+	/** Whether `e` is an element or a field of a record declared As New: made at once, `ready` later. */
+	private isPart(e: Expression): boolean {
+		const b =
+			e.kind === 'CallOrIndex'
+				? this.bound.binding(e.target)
+				: e.kind === 'MemberAccess'
+					? this.bound.binding(e)
+					: undefined;
+		if (b?.kind === 'udtField') return e.kind === 'MemberAccess' && b.field.isNew === true;
+		return (
+			e.kind === 'CallOrIndex' && !!b && 'symbol' in b && 'isNew' in b.symbol && b.symbol.isNew
+		);
+	}
+
+	/** Notes the `Ref` to an element or a field declared As New, whose object the callee reads. */
+	place(out: Expr, e: Expression): Expr {
+		const type = this.isPart(e) ? this.bound.typeOf(e) : undefined;
+		const module =
+			type?.kind === 'object' && type.classModule && this.bound.module(type.classModule);
+		if (module) this.cells.set(out, module);
+		return out;
 	}
 
 	/** Whether a Variant expression can give an object. */

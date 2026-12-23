@@ -13,7 +13,7 @@ import {
 import type { VbaTypeName } from '../bridge/types';
 import { copyFields, heldFields } from './record-fields';
 import { validFixedStringWidth } from '../bridge/fixed-string';
-import { arrayStore, wrapArray } from './array-store';
+import { arrayStore, classesOf, setClasses, wrapArray } from './array-store';
 import { session } from './session';
 import { codec, toValue, type Variant } from './values';
 
@@ -102,9 +102,10 @@ export function ReDimPreserve(array: Variant[], ...bounds: ArrayBound[]): void {
 	storeOf(array).redim(toBounds(bounds), true);
 }
 
-/** Excel allows a Variant-held array's last lower bound to move; storage order is retained. */
-export function ReDimPreserveVariant(array: Variant, ...bounds: ArrayBound[]): void {
-	storeOf(array).redim(toBounds(bounds), true, true);
+/** `value` for a variable that holds `held`: error 10 while a `For Each` walks the array it holds. */
+export function unlocked<T>(held: unknown, value: T): T {
+	if (arrayStore(held)?.locked) throw new VbaRuntimeError(10);
+	return value;
 }
 
 /** `Erase a`: a dynamic array is deallocated, a fixed one reset to its initial values. */
@@ -190,9 +191,19 @@ function storeElements(to: VbaArray, from: VbaArray): void {
 	});
 }
 
-/** Value assignment into a Variant copies VBA arrays but retains object references. */
-export function copyArray<T>(value: T): T {
-	return arrayStore(value) ? copied(value, false) : value;
+/**
+ * Value assignment into a Variant copies VBA arrays but retains object references. `classes` are
+ * the ones the elements of an array of a class can be, which a Set of an element then checks.
+ */
+export function copyArray<T>(
+	value: T,
+	...classes: readonly (abstract new (...args: never[]) => object)[]
+): T {
+	const store = arrayStore(value);
+	if (!store) return value;
+	const out = copied(value, false);
+	setClasses(storeOf(out), classes.length > 0 ? classes : classesOf(store));
+	return out;
 }
 
 /** `ReDim v(bounds)` on a Variant: a new dynamic array of Variants (it can be resized again). */
@@ -200,6 +211,29 @@ export function redimmed(type: ElementType, ...bounds: ArrayBound[]): Variant[] 
 	const array = newArray(type);
 	ReDim(array, ...bounds);
 	return array;
+}
+
+/**
+ * `ReDim Preserve v(bounds)` on a Variant: the array it holds, resized (Excel lets the last lower
+ * bound move; storage order is retained), or a new array of Variants, or of `type`, when it holds
+ * none.
+ */
+export function ReDimPreserveVariant(held: Variant, ...bounds: ArrayBound[]): Variant[];
+export function ReDimPreserveVariant(
+	held: Variant,
+	type: VbaTypeName,
+	...bounds: ArrayBound[]
+): Variant[];
+export function ReDimPreserveVariant(
+	held: Variant,
+	...given: (ArrayBound | VbaTypeName)[]
+): Variant[] {
+	const type = typeof given[0] === 'string' ? given[0] : 'Variant';
+	const bounds = given.filter((b): b is ArrayBound => typeof b !== 'string');
+	const store = arrayStore(held);
+	if (!store) return redimmed(type, ...bounds);
+	store.redim(toBounds(bounds), true, true);
+	return held as Variant[];
 }
 
 /** `ReDim v(bounds)` on a Variant that may hold a typed array, whose element type it keeps. */

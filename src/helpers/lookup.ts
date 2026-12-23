@@ -3,7 +3,12 @@
 // by shape, not by identity, so an object made in another realm (an iframe, a worker's structured
 // clone, a `vm` context) stops at its own realm's prototypes too.
 import { noMember } from 'vba-interpreter/runtime';
-import { FRIEND_METADATA, INTERFACE_MEMBERS, isUnsafeMember } from '../bridge/names';
+import {
+	FRIEND_METADATA,
+	INTERFACE_MEMBERS,
+	isUnsafeMember,
+	MEMBER_CLASSES,
+} from '../bridge/names';
 import { formObjects, isForm } from './form-registry';
 
 const protoOf = (o: object): object | null => Object.getPrototypeOf(o) as object | null;
@@ -156,6 +161,20 @@ function classField(target: object, field: string): unknown {
 export function dispatchName(target: object, field: string): string | undefined {
 	const key = classField(target, field);
 	return typeof key === 'string' ? key : undefined;
+}
+
+type AnyClass = abstract new (...args: never[]) => object;
+
+/**
+ * The classes that the type of a member of a translated class, or of parameter `at` of a method,
+ * allows: none for any object.
+ */
+export function memberClasses(target: object, name: string, at?: number): readonly AnyClass[] {
+	const list = classField(target, MEMBER_CLASSES);
+	if (typeof list !== 'function') return [];
+	const classes = list() as Readonly<Record<string, readonly AnyClass[]>>;
+	const key = name.toLowerCase();
+	return own(classes, at === undefined ? key : `${key}:${at}`)?.value ?? [];
 }
 
 /** In this realm: the constructors that compile code and the functions that reach machinery. */

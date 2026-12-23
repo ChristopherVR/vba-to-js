@@ -1,0 +1,960 @@
+=== late element refs
+--- M standard
+Function I() As Long
+Debug.Print "I": I = 1
+End Function
+Sub Main()
+Dim x As Object, v, c As New Collection, w: Set x = New K
+v = Array(1, 2): x.Load v(1): Debug.Print v(1)
+x.Load v(I()): Debug.Print v(1)
+x.Load (v(1)): Debug.Print v(1)
+c.Add 3: Set w = c
+x.Load w(1): Debug.Print w(1)
+v = Array(Array(1, 2), 3)
+x.Load v(0)(1): Debug.Print v(0)(1)
+On Error Resume Next
+x.Load v(7): Debug.Print Err.Number: Err.Clear
+x.Load w(7): Debug.Print Err.Number: Err.Clear
+Debug.Print x.Twice(v(1)); v(1)
+x.Rest v(1), qq: Debug.Print v(1); qq
+End Sub
+--- K class
+Sub Load(n)
+n = n + 5
+End Sub
+Function Twice(n)
+Twice = n * 2: n = 1
+End Function
+Sub Rest(ParamArray a())
+a(0) = 8: a(1) = 9
+End Sub
+--- prints
+ 7 
+I
+ 12 
+ 12 
+ 3 
+ 7 
+ 9 
+ 9 
+ 6  1 
+ 8  9 
+=== late field
+--- M standard
+Type R
+Item As Long
+End Type
+Sub Main()
+Dim x As Object, r As R, a(1) As R, v: Set x = New K
+x.Load r.Item: Debug.Print r.Item
+x.Load a(1).Item: Debug.Print a(1).Item
+With r
+x.Load .Item: Debug.Print .Item
+End With
+v = Array(1, 2): x.Load v(1): Debug.Print v(1)
+x.Load zz: Debug.Print zz
+End Sub
+--- K class
+Sub Load(n)
+n = n + 5
+End Sub
+--- prints
+ 5 
+ 5 
+ 10 
+ 7 
+ 5 
+=== error leaves terminate
+--- M standard
+Sub Main()
+Dim a As New A
+a.N = 1: Set a.B = New B
+Set a = Nothing
+Debug.Print "end"
+End Sub
+--- A class
+Public N, B As Object
+Private Sub Class_Terminate()
+Static s As Object: Set s = New B: s.N = 5
+Debug.Print "A": Err.Raise 5
+End Sub
+--- B class
+Public N
+Private Sub Class_Terminate()
+Debug.Print "B"; N
+End Sub
+--- prints
+A
+B
+B 5 
+end
+=== error leaves terminate twice
+--- M standard
+Sub Use1()
+Dim a As New A
+Set a.B = New B
+End Sub
+Sub Main()
+On Error Resume Next
+Dim l(1) As A
+Set l(0) = New A: Set l(0).B = New B
+Set l(1) = New A
+Erase l
+Debug.Print "erased"; Err.Number
+Use1
+Debug.Print "end"; Err.Number
+End Sub
+--- A class
+Public B As Object
+Private Sub Class_Terminate()
+On Error GoTo 0
+Debug.Print "A": Err.Raise 5
+End Sub
+--- B class
+Private Sub Class_Terminate()
+Debug.Print "B"
+Err.Raise 6
+End Sub
+--- prints
+A
+B
+A
+erased 0 
+A
+B
+end 0 
+=== paren class and param
+--- M standard
+Dim gV
+Dim gL As Long
+Sub PaW(a, b)
+a = 1: b = 2
+End Sub
+Sub PaT(a As Long, b As Long)
+a = 1: b = 2
+End Sub
+Sub PaR(a, b)
+Debug.Print a; b
+End Sub
+Sub PP(ParamArray a())
+a(0) = 5
+End Sub
+Sub Main()
+Dim gW, l As Long, k As New K, o As Object, r(2) As Long: Set o = k
+PaW gV, (gW): Debug.Print gV; gW
+PaW gW, (gV): Debug.Print gV; gW
+PaT gL, (l): Debug.Print gL; l
+PaT l, (gL): Debug.Print gL; l
+PaR gV, (gW)
+k.M gV, (gW): Debug.Print gV; gW
+o.M (gV), (gW): Debug.Print gV; gW
+PP (gV): Debug.Print gV
+PaT r(1), (r(2)): Debug.Print r(1); r(2)
+PaW a:=gV, b:=(gW)
+Call PaW(gV, (gW))
+Other.PaO Other.O1, (Other.O2): Debug.Print Other.O1; Other.O2
+End Sub
+--- Other standard
+Public O1, O2
+Public Sub PaO(a, b)
+a = 1: b = 2
+End Sub
+--- K class
+Sub M(a, b)
+a = 3: b = 4
+End Sub
+--- prints
+ 1 
+ 1  1 
+ 1  0 
+ 1  1 
+ 1  1 
+ 3  1 
+ 3  1 
+ 3 
+ 1  0 
+ 1 
+=== what a statement evaluated lives while the rest runs
+--- M standard
+Public G As C
+Public V As Variant
+Public Type T
+  O As C
+  Any As Variant
+End Type
+Public Rec As T
+Public Kept As New C
+Public Recs(1) As T
+Function Mk(n) As C
+  Set Mk = New C: Mk.N = n
+End Function
+Function Drop()
+  Set G = Nothing: V = Empty: Dim r As T: Rec = r
+  Debug.Print "dropped"
+End Function
+Sub Show(ByVal a, b)
+  Debug.Print a.N
+End Sub
+Sub ShowRef(a, b)
+  Debug.Print a.N
+End Sub
+Function Zero()
+  Drop
+  Zero = 0
+End Function
+Function DropFor(n) As C
+  Set DropFor = Mk(n): Drop
+End Function
+Sub ShowRest(ParamArray p())
+  Debug.Print p(0).N
+End Sub
+Sub Case0()
+On Error Resume Next
+V = Array(Mk("v")): Show V(0), Drop()
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case1()
+On Error Resume Next
+V = Array(Mk("v")): ShowRef V(0), Drop()
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case2()
+On Error Resume Next
+V = Array(Mk("v")): ShowRest V(0), Drop()
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case3()
+On Error Resume Next
+V = Array(Mk("v")): Debug.Print IIf(True, V(0), Drop()).N
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case4()
+On Error Resume Next
+Dim x: V = Array(Mk("v")): x = Array(V, Drop()): Debug.Print x(0)(0).N
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case5()
+On Error Resume Next
+Set G = Mk("a"): G.Take Drop()
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case6()
+On Error Resume Next
+Dim o As Object: Set o = New K: o.Fill: o.Late
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case7()
+On Error Resume Next
+Set G = Mk("a"): G.P(Drop()) = 1
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case8()
+On Error Resume Next
+Set G = Mk("a"): Set G.O = DropFor("b")
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case9()
+On Error Resume Next
+V = Array(Mk("v")): Show V(0), 1 / 0
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case10()
+On Error Resume Next
+V = Array(Mk("v")): Set Kept.S(Drop()) = V(0)
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case11()
+On Error Resume Next
+V = Array(Mk("v")): Kept.L(Drop()) = V
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case12()
+On Error Resume Next
+Dim o As Object: Set o = Kept: V = Array(Mk("v")): Set o.S(V(0)) = DropFor("b")
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case13()
+On Error Resume Next
+V = Array(Mk("v")): Debug.Print V(0) Is DropFor("b")
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case14()
+On Error Resume Next
+V = Array(Mk("v")): Debug.Print V(Zero()).N
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case15()
+On Error Resume Next
+V = Array(Mk("v")): Set Recs(Zero()).O = V(0)
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case16()
+On Error Resume Next
+V = Array(Mk("v")): Dim a(1) As C: Set a(Zero()) = V(0): Debug.Print a(0).N
+Debug.Print "next"
+V = 0
+End Sub
+Sub Case17()
+On Error Resume Next
+V = Array(Mk("v")): ShowRef V(Zero()), 1
+Debug.Print "next"
+V = 0
+End Sub
+Sub Main()
+Debug.Print "-0": Case0
+Debug.Print "-1": Case1
+Debug.Print "-2": Case2
+Debug.Print "-3": Case3
+Debug.Print "-4": Case4
+Debug.Print "-5": Case5
+Debug.Print "-6": Case6
+Debug.Print "-7": Case7
+Debug.Print "-8": Case8
+Debug.Print "-9": Case9
+Debug.Print "-10": Case10
+Debug.Print "-11": Case11
+Debug.Print "-12": Case12
+Debug.Print "-13": Case13
+Debug.Print "-14": Case14
+Debug.Print "-15": Case15
+Debug.Print "-16": Case16
+Debug.Print "-17": Case17
+End Sub
+--- C class
+Public N
+Public O As C
+Public Sub Take(x)
+  Debug.Print "take " & N
+End Sub
+Public Property Let P(i, x)
+  Debug.Print "let " & N
+End Property
+Public Property Set S(i, x)
+  Debug.Print "set " & x.N
+End Property
+Public Property Let L(i, x)
+  Debug.Print "let " & x(0).N
+End Property
+Private Sub Class_Terminate()
+  Debug.Print "t" & N
+End Sub
+--- K class
+Public Sub Fill()
+  Set G = Mk("k")
+End Sub
+Public Sub Late()
+  Dim o As Object: Set o = G
+  With New Collection
+    .Add o: Set o = Nothing
+    .Item(1).Take Drop()
+    .Remove 1
+  End With
+End Sub
+--- prints
+-0
+dropped
+v
+tv
+next
+-1
+dropped
+v
+tv
+next
+-2
+dropped
+v
+tv
+next
+-3
+dropped
+v
+tv
+next
+-4
+dropped
+v
+next
+tv
+-5
+dropped
+take a
+ta
+next
+-6
+dropped
+take k
+tk
+next
+-7
+dropped
+let a
+ta
+next
+-8
+dropped
+ta
+tb
+next
+-9
+next
+tv
+-10
+dropped
+set v
+tv
+next
+-11
+dropped
+let v
+tv
+next
+-12
+dropped
+set b
+tb
+tv
+next
+-13
+dropped
+False
+tb
+tv
+next
+-14
+dropped
+v
+tv
+next
+-15
+dropped
+next
+-16
+dropped
+v
+next
+tv
+-17
+dropped
+v
+tv
+next
+=== what a statement evaluated lives while a default member is read
+--- M standard
+Type T
+  O As New Fresh
+End Type
+Public V, G As Item, D As Drops, R As T, K As New Item
+Function Mk(n) As Item
+  Set Mk = New Item: Mk.N = n
+End Function
+Sub Show(a, Optional b)
+  a.Check
+End Sub
+Sub Long_(a, ByVal b As Long)
+  a.Check
+End Sub
+Sub ByVal_(ByVal a, ByVal b As Long)
+  a.Check
+End Sub
+Sub Order(ByVal a As Long, ByVal b As Long): End Sub
+Sub Start()
+Set D = New Drops: V = Array(Mk("v")): Set K = New Item: K.N = "k": Set G = Mk("g")
+End Sub
+Sub Case0()
+Start
+Show V(0), D + 1
+Debug.Print "next"
+End Sub
+Sub Case1()
+Start
+Show V(0), -D
+Debug.Print "next"
+End Sub
+Sub Case2()
+Start
+Show V(0), CStr(D)
+Debug.Print "next"
+End Sub
+Sub Case3()
+Start
+Show V(0), R.O.N
+Debug.Print "next"
+End Sub
+Sub Case4()
+Start
+Show V(D)
+Debug.Print "next"
+End Sub
+Sub Case5()
+Start
+Show V(CLng(D))
+Debug.Print "next"
+End Sub
+Sub Case6()
+Start
+V(D).Check
+Debug.Print "next"
+End Sub
+Sub Case7()
+Start
+V(D + 0).Check
+Debug.Print "next"
+End Sub
+Sub Case8()
+Start
+Long_ V(0), D
+Debug.Print "next"
+End Sub
+Sub Case9()
+Start
+ByVal_ G, D
+Debug.Print "next"
+End Sub
+Sub Case10()
+Start
+K.Take V(D), D
+Debug.Print "next"
+End Sub
+Sub Case11()
+Start
+Mk("a").L(D) = D
+Debug.Print "next"
+End Sub
+Sub Case12()
+Start
+V(0).L(1) = D
+Debug.Print "next"
+End Sub
+Sub Case13()
+Start
+V(0).N = D
+Debug.Print "next"
+End Sub
+Sub Case14()
+Start
+G.N = D
+Debug.Print "next"
+End Sub
+Sub Case15()
+Start
+Set K.O = V(D): K.O.Check
+Debug.Print "next"
+End Sub
+Sub Case16()
+Start
+IIf(D = 0, V(0), 1).Check
+Debug.Print "next"
+End Sub
+Sub Case17()
+Start
+IIf(D, 1, V(0)).Check
+Debug.Print "next"
+End Sub
+Sub Case18()
+Start
+Array(V(0), D + 0)(0).Check
+Debug.Print "next"
+End Sub
+Sub Case19()
+Start
+Dim a: a = Array(1): Set a(D) = G: a(0).Check
+Debug.Print "next"
+End Sub
+Sub Case20()
+Start
+Debug.Print V(D) Is G
+Debug.Print "next"
+End Sub
+Sub Main()
+On Error Resume Next
+Debug.Print "-0": Case0
+Debug.Print "-1": Case1
+Debug.Print "-2": Case2
+Debug.Print "-3": Case3
+Debug.Print "-4": Case4
+Debug.Print "-5": Case5
+Debug.Print "-6": Case6
+Debug.Print "-7": Case7
+Debug.Print "-8": Case8
+Debug.Print "-9": Case9
+Debug.Print "-10": Case10
+Debug.Print "-11": Case11
+Debug.Print "-12": Case12
+Debug.Print "-13": Case13
+Debug.Print "-14": Case14
+Debug.Print "-15": Case15
+Debug.Print "-16": Case16
+Debug.Print "-17": Case17
+Debug.Print "-18": Case18
+Debug.Print "-19": Case19
+Debug.Print "-20": Case20
+End Sub
+--- Item class
+Public N, O As Item
+Private Gone As Boolean
+Public Sub Check()
+  If Gone Then Debug.Print "used " & N & " after its Terminate"
+End Sub
+Public Sub Take(ByVal a, ByVal k As Long)
+  a.Check: Debug.Print k
+End Sub
+Public Property Let L(ByVal k As Long, ByVal x As Long)
+  Check: Debug.Print k & x
+End Property
+Private Sub Class_Terminate()
+  Debug.Print "t" & N: Gone = True
+End Sub
+--- Drops class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+  V = Empty: Set G = Nothing: Value = 0
+End Property
+--- Fresh class
+Public N
+Private Sub Class_Initialize()
+  V = Empty: N = 1
+End Sub
+--- prints
+-0
+tg
+tv
+next
+-1
+tk
+tg
+tv
+next
+-2
+tk
+tg
+tv
+next
+-3
+tk
+tv
+next
+-4
+tk
+tg
+tg
+tv
+next
+-5
+tk
+tg
+tv
+next
+-6
+tk
+tg
+tv
+next
+-7
+tk
+tg
+tv
+next
+-8
+tk
+tg
+tv
+next
+-9
+tk
+tv
+tg
+next
+-10
+tk
+tg
+ 0 
+tv
+next
+-11
+tk
+tv
+tg
+00
+ta
+next
+-12
+tk
+tg
+10
+tv
+next
+-13
+tk
+tg
+t0
+next
+-14
+tk
+tv
+t0
+next
+-15
+tk
+tg
+next
+-16
+tk
+tv
+tv
+tg
+-17
+tk
+tg
+tv
+next
+-18
+tk
+tg
+tv
+next
+-19
+tk
+tv
+next
+tg
+-20
+tk
+tg
+False
+tv
+next
+=== later counters
+--- M standard
+Sub Take(ByVal a As Long, Optional ByVal b As String = "x")
+Debug.Print "take"; a; b
+End Sub
+Function Twice(ByVal a As Double) As Double
+Twice = a * 2
+End Function
+Sub Main()
+Dim d As New D, v, o As Object, i As Long, j, s As String, a(3) As Long, r As Double, b As Boolean, dt As Date
+Set v = d: Set o = d
+For i = d To v: Debug.Print i;: Next
+For j = v To 4 Step d: Debug.Print j;: Next
+For i = 1 To d Step v: Debug.Print i;: Next
+Debug.Print
+Take d: Take v, d: Take o, o
+Debug.Print Twice(d); Twice(v)
+s = d: i = v: r = o: b = d: dt = d: Debug.Print s; i; r; b; dt
+a(d) = v: Debug.Print a(1); a(v)
+Select Case d
+Case v: Debug.Print "same"
+Case Else: Debug.Print "other"
+End Select
+If d Then Debug.Print "yes"
+If v = 1 And d Then Debug.Print "both"
+Do While i < d + 3: i = i + d: Loop
+Debug.Print i
+ReDim q(d To v + 2): Debug.Print LBound(q); UBound(q)
+Debug.Print Mid("hello", d, v); Left$("abc", d); Choose(d, "p", "q"); IIf(d, 1, 2)
+Mid(s, d, v) = "z": Debug.Print s
+On d GoTo l1, l2
+l2: Debug.Print "l2"
+l1: Debug.Print "l1"
+On Error Resume Next
+i = 5: i = New E: Debug.Print i; Err.Number: Err.Clear
+Take New E: Debug.Print Err.Number: Err.Clear
+For i = New E To 3: Debug.Print "in": Next
+Debug.Print Err.Number
+With CreateObject("Scripting.Dictionary")
+.Add CStr(d), v: Debug.Print .Item("1") = 1
+End With
+End Sub
+--- D class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = 1
+End Property
+--- E class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = "x"
+End Property
+--- prints
+ 1  1  2  3  4  1 
+take 1 x
+take 1 1
+take 1 1
+ 2  2 
+1 1  1 True12/31/1899 
+ 1  1 
+same
+yes
+both
+ 4 
+ 1  3 
+hap 1 
+z
+l1
+ 5  13 
+ 13 
+in
+ 13 
+True
+=== erase in with
+--- M standard
+Private Type R
+X As Long
+S As String
+End Type
+Sub Main()
+Dim a(2) As R, b() As R
+a(1).X = 5
+With a(1)
+Debug.Print .X
+Erase a
+Debug.Print .X
+.X = 9
+End With
+Debug.Print a(1).X
+ReDim b(1): b(1).X = 3
+With b(1)
+On Error Resume Next
+Erase b: Debug.Print Err.Number: Err.Clear
+Debug.Print .X
+End With
+End Sub
+--- prints
+ 5 
+ 0 
+ 9 
+ 0 
+=== later as new
+--- M standard
+Type T
+  O As New Fresh
+End Type
+Type U
+  I As T
+  L(1) As T
+End Type
+Public R As T, F As New Fresh, W As U
+Private A(1) As New Fresh
+Sub Show(a)
+Debug.Print "show"; a
+End Sub
+Sub ShowO(a As Fresh)
+Debug.Print "showo"; a.N
+End Sub
+Sub ShowV(ByVal a As Variant)
+Debug.Print "showv"; a.N
+End Sub
+Sub Rest(ParamArray p())
+Debug.Print p(0).N
+End Sub
+Sub Bump(a As Fresh)
+a.N = a.N + 1: Set a = a
+End Sub
+Function Rec() As T
+Rec.O.N = 5
+End Function
+Sub Main()
+Dim l As New Fresh, m(1) As New Fresh, s As T, x As T, o As Object
+Show R.O.N: Show F.N: Show W.I.O.N: Show W.L(1).O.N: Show A(1).N: Show l.N: Show m(0).N: Show s.O.N
+Set R.O = Nothing: ShowO R.O
+Set F = Nothing: ShowO F
+Set A(1) = Nothing: ShowO A(1)
+Set W.L(1).O = Nothing: ShowV W.L(1).O
+Set s.O = Nothing: s.O.N = 7: Debug.Print s.O.N
+Set s.O = Nothing: Debug.Print s.O Is Nothing
+Set s.O = Nothing: Debug.Print TypeName(s.O)
+Set s.O = Nothing: Rest s.O
+Set s.O = Nothing: x = s: Debug.Print "copied": Debug.Print x.O.N
+With W.I
+Set .O = Nothing
+Debug.Print .O.N
+End With
+Set s.O = Nothing: Set o = s.O: Debug.Print o.N
+Set s.O = Nothing: With s.O: Debug.Print .N: End With
+Set s.O = Nothing: s.O.Go
+Set s.O = Nothing: Bump s.O: Debug.Print s.O.N
+Set A(1) = Nothing: Bump A(1): Debug.Print A(1).N
+Bump m(1): Bump l: Debug.Print m(1).N; l.N
+Debug.Print Rec.O.N
+W.L(0).O.Go: Bump W.L(0).O
+End Sub
+--- Fresh class
+Public N
+Private Sub Class_Initialize()
+Debug.Print "init"
+N = 1
+End Sub
+Public Sub Go()
+Debug.Print "go"; N
+End Sub
+--- prints
+init
+show 1 
+init
+show 1 
+init
+show 1 
+init
+show 1 
+init
+show 1 
+init
+show 1 
+init
+show 1 
+init
+show 1 
+init
+showo 1 
+init
+showo 1 
+init
+showo 1 
+init
+showv 1 
+init
+ 7 
+init
+False
+init
+Fresh
+init
+ 1 
+copied
+init
+ 1 
+init
+ 1 
+init
+ 1 
+init
+ 1 
+init
+go 1 
+init
+ 2 
+init
+ 2 
+init
+ 2  2 
+init
+ 5 
+init
+go 1 
