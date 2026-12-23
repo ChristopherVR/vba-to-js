@@ -301,8 +301,20 @@ export class CallTranslator {
 		if (b && ['hostGlobal', 'dynamic', 'documentObject'].includes(b.kind)) {
 			if (this.ctx.facts.isUserForms(b))
 				return call(member(target, 'Item'), this.args.written(e.args));
-			if (b.kind !== 'dynamic' || !this.ctx.facts.usesFallback(b.fallback))
-				return this.namedArgument(e, e.args) ?? call(target, this.args.host(e.args));
+			if (b.kind !== 'dynamic' || !this.ctx.facts.usesFallback(b.fallback)) {
+				if (e.target.kind === 'Name' && e.args.some((a) => a.name !== null)) {
+					const actual = this.args.late(e.args, e.target.name.name);
+					return this.args.withRefs(
+						actual,
+						call(this.x.helper('vbCall'), [
+							this.ctx.imports.hostObject(),
+							str(e.target.name.name),
+							...actual,
+						]),
+					);
+				}
+				return call(target, this.args.host(e.args));
+			}
 		}
 		return call(this.x.helper('vbIndex'), [target, ...this.args.late(e.args)]);
 	}
@@ -319,11 +331,8 @@ export class CallTranslator {
 		statement = false,
 	): Expr {
 		const canonical = this.ctx.facts.names.declared(name);
-		if (this.fromHost(callee))
-			return (
-				this.namedArgument(callee, args) ??
-				this.objects.call(object, canonical, this.args.host(args))
-			);
+		if (this.fromHost(callee) && !args.some((a) => a.name !== null))
+			return this.objects.call(object, canonical, this.args.host(args));
 		const group = callee.kind === 'MemberAccess' && this.ctx.facts.interfaceGroup(callee);
 		const access = statement ? 'call' : 'get';
 		if (group && group.reader) {
@@ -356,17 +365,6 @@ export class CallTranslator {
 		if (e.kind.endsWith('Literal')) return true;
 		const b = e.kind === 'Name' ? this.ctx.bound.binding(e) : undefined;
 		return (b?.kind === 'variable' && !b.symbol.isNew) || b?.kind === 'param';
-	}
-
-	/** A named argument to a host object, whose parameter order nothing gives: reported. */
-	private namedArgument(callee: Expression, args: readonly Argument[]): Expr | null {
-		if (!args.some((a) => a.name !== null)) return null;
-		this.ctx.bag.warning(
-			'unsupported',
-			'Named arguments to a host object cannot be placed; the call raises error 445',
-			callee.span,
-		);
-		return call(this.x.helper('notTranslated'), [str(this.x.sourceText(callee).trim())]);
 	}
 
 	/** Whether an expression is reached from a host object (`Range("A1").Font`, `.Cells` in a With). */

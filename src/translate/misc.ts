@@ -8,16 +8,13 @@ import type {
 	VariableDeclaration,
 } from 'vba-interpreter/lang';
 import { STATIC_PROCEDURE } from '../bridge/names';
-import { call, id, member, str, type Expr, type Stmt } from '../ts/ast';
+import { call, id, member, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { readEarly } from './concatenation';
 import { at } from './context';
 import { declareVariable } from './locals';
 import { canonicalErr } from './members';
 import { textOperand, variantExpr } from './numeric-variant';
-
-/** The parameters of `Collection.Add`, for named arguments. */
-const COLLECTION_ADD = ['item', 'key', 'before', 'after'];
 
 export class MiscTranslator {
 	constructor(private readonly body: BodyTranslator) {}
@@ -73,8 +70,6 @@ export class MiscTranslator {
 			const object = calls.objectOf(callee);
 			if (!object) return this.x.notValue(callee, 'is not a procedure that can be called');
 			const name = b?.kind === 'member' ? b.name : callee.member.name;
-			if (s.args.some((a) => a.name !== null) && calls.fromHost(callee))
-				return this.namedMemberCall(s, object, name);
 			return calls.lateCall(object, name, callee, s.args, true);
 		}
 		const target = this.x.expr(callee);
@@ -83,25 +78,6 @@ export class MiscTranslator {
 			target,
 			calls.fromHost(callee) ? calls.args.host(s.args) : calls.args.written(s.args),
 		);
-	}
-
-	/** A late-bound call with named arguments: Collection.Add is known, others are reported. */
-	private namedMemberCall(s: CallStatement, object: Expr, name: string): Expr | null {
-		if (name.toLowerCase() === 'add') {
-			const args: Expr[] = [];
-			s.args.forEach((a, i) => {
-				const at = a.name ? COLLECTION_ADD.indexOf(a.name.name.toLowerCase()) : i;
-				if (at >= 0 && a.value) args[at] = this.x.expr(a.value);
-			});
-			const filled = Array.from({ length: args.length }, (_, i) => args[i] ?? id('undefined'));
-			return call(member(object, 'Add'), filled);
-		}
-		this.ctx.bag.warning(
-			'unsupported',
-			`Named arguments to the late-bound ${name} cannot be placed; the call raises error 445`,
-			s.span,
-		);
-		return call(this.x.helper('notTranslated'), [str(this.x.sourceText(s).trim())]);
 	}
 
 	/** `Debug.Assert condition`; any other member of `Debug` is reported. */

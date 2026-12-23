@@ -147,16 +147,19 @@ export class IndexedStores {
 		const element = this.x.typeOf(target);
 		const base = target.target;
 		const type = this.x.typeOf(base);
-		if (
-			inv?.kind !== 'index' &&
-			(type.kind === 'object' || type.kind === 'variant') &&
-			!this.x.calls.fromHost(base)
-		) {
-			const member =
-				base.kind === 'MemberAccess' && this.ctx.bound.binding(base)?.kind === 'member'
-					? base
+		if (inv?.kind !== 'index' && (type.kind === 'object' || type.kind === 'variant')) {
+			const binding = this.ctx.bound.binding(base);
+			const hostGlobal =
+				base.kind === 'Name' &&
+				(binding?.kind === 'hostGlobal' || binding?.kind === 'documentObject')
+					? base.name.name
 					: null;
-			const receiver = member ? this.x.calls.objectOf(member) : this.x.expr(base);
+			const member = base.kind === 'MemberAccess' && binding?.kind === 'member' ? base : null;
+			const receiver = hostGlobal
+				? this.ctx.imports.hostObject()
+				: member
+					? this.x.calls.objectOf(member)
+					: this.x.expr(base);
 			if (receiver) {
 				const access = s.assignment === 'Set' ? 'set' : 'let';
 				const group = member && this.ctx.facts.interfaceGroup(member);
@@ -170,7 +173,6 @@ export class IndexedStores {
 					const store = this.x.calls.store(group, access, object, args, value);
 					return [stmt(this.x.calls.args.withRefs(args, store), s)];
 				}
-				const binding = this.ctx.bound.binding(base);
 				const basic =
 					this.ctx.module.basic &&
 					type.kind === 'variant' &&
@@ -183,14 +185,16 @@ export class IndexedStores {
 					: access === 'set'
 						? this.x.expr(s.value)
 						: this.assign.given(s.value, VARIANT);
-				const args = member
-					? this.x.calls.args.late(target.args)
-					: this.x.calls.args.written(target.args);
+				const memberName = hostGlobal ?? member?.member.name ?? '';
+				const args =
+					hostGlobal || member
+						? this.x.calls.args.late(target.args)
+						: this.x.calls.args.written(target.args);
 				const store = call(this.x.helper('vbStoreIndex'), [
 					member
 						? this.x.calls.lateReceiver(receiver, [...target.args.map((a) => a.value), s.value])
 						: receiver,
-					str(member?.member.name ?? ''),
+					str(memberName),
 					str(basic ? 'basic' : access),
 					...args,
 					value,

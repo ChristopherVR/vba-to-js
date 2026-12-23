@@ -154,6 +154,17 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 			}
 			throw new VbaRuntimeError(451);
 		}
+		// Plain JavaScript host method returning an object with a default property (e.g. Range("A1") = 42).
+		if (access === 'let' && name !== '') {
+			const found = find(target, [name]);
+			if (found !== undefined) {
+				const m = read(target, found);
+				if (typeof m === 'function') {
+					const result = vbCall(target, name, ...args);
+					if (isObject(result)) return vbLetDefault(result, value);
+				}
+			}
+		}
 	}
 	const held = name === '' ? target : vbMember(target, name);
 	if (name && arrayStore(held)) return refuseIndices(target as object, name);

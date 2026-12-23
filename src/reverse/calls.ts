@@ -497,6 +497,8 @@ export class CallWriter {
 	/** A helper's explicit receiver may be the temporary introduced for a With block. */
 	lateMember(e: B.CallExpression): string {
 		const [receiver, method] = e.arguments;
+		if (receiver?.type === 'Identifier' && this.ctx.hosts.has(receiver.name))
+			return this.memberName(e, method);
 		const prefix = this.isWithSubject(receiver)
 			? ''
 			: wrap(receiver ? this.x.write(receiver) : atom('Empty'), PREC.atom);
