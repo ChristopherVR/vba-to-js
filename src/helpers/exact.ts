@@ -8,6 +8,7 @@ import {
 	curToString,
 	decFromString,
 	decToString,
+	escape,
 	letAs,
 	vDec,
 	type Value,
@@ -93,11 +94,17 @@ export function exactVariant(value: Variant, type?: ExactType): Variant {
 	return exactOf(typed(value, type)) ?? nativeVariant(value);
 }
 
+/** What a copy for JavaScript holds, out of the count of references. */
+function kept(v: Value): Variant {
+	escape(v);
+	return fromStored(v);
+}
+
 /** The elements of an array from its lower bound up, one nested JavaScript array per dimension. */
 function elements(
 	store: VbaArray,
 	at: readonly number[],
-	exact: (v: Value) => Variant = (v) => exactOf(v) ?? exactVariant(fromStored(v)),
+	exact: (v: Value) => Variant = (v) => exactOf(v) ?? exactVariant(kept(v)),
 ): Variant[] {
 	const bound = store.bounds[at.length];
 	const out: Variant[] = [];
