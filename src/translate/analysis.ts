@@ -39,6 +39,7 @@ import { NullText } from './null-facts';
 import { restsUsedAsValues } from './rest-arrays';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
+import { lockedStores } from './loop-locks';
 import { aliasedParams, inheritsErr } from './run-facts';
 import { rewritten } from './stable';
 
@@ -90,6 +91,8 @@ export class ProgramFacts {
 	readonly addresses: AddressFacts;
 	/** The procedures that may start with an error in Err, which their On Error clears. */
 	readonly inheritsErr: ReadonlySet<BoundProcedure>;
+	/** The stores into a variable whose array a For Each may be walking. */
+	readonly lockedStores: ReturnType<typeof lockedStores>;
 	/** A With block over a field that is a record, which a store into the field must not replace. */
 	recordPlaces = false;
 	/** The String places that tell the null string from "". */
@@ -116,6 +119,7 @@ export class ProgramFacts {
 		for (const p of this.addresses.refParams) this.refParams.add(p);
 		for (const p of aliasedParams(bound)) this.refParams.add(p);
 		this.inheritsErr = inheritsErr(bound);
+		this.lockedStores = lockedStores(bound);
 		for (const local of this.addresses.cells) this.cells.add(local);
 		for (const proc of bound.procedures()) {
 			for (const p of proc.params) if (writesItself(p)) this.refParams.add(p);

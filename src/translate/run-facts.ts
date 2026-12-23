@@ -22,7 +22,7 @@ const visitAll = (body: readonly Statement[], visit: (n: Node) => void): void =>
 };
 
 /** The procedures that `start` can run, and `start` themselves. */
-function reachable(start: Iterable<BoundProcedure>): Set<BoundProcedure> {
+export function reachable(start: Iterable<BoundProcedure>): Set<BoundProcedure> {
 	const out = new Set(start);
 	for (const p of out) for (const callee of p.facts.callees) out.add(callee);
 	return out;

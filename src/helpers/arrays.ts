@@ -102,6 +102,12 @@ export function ReDimPreserve(array: Variant[], ...bounds: ArrayBound[]): void {
 	storeOf(array).redim(toBounds(bounds), true);
 }
 
+/** `value` for a variable that holds `held`: error 10 while a `For Each` walks the array it holds. */
+export function unlocked<T>(held: unknown, value: T): T {
+	if (arrayStore(held)?.locked) throw new VbaRuntimeError(10);
+	return value;
+}
+
 /** `Erase a`: a dynamic array is deallocated, a fixed one reset to its initial values. */
 export function Erase(array: Variant[]): void {
 	storeOf(array).erase();

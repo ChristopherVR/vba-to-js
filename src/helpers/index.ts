@@ -50,6 +50,7 @@ export {
 	ReDim,
 	ReDimPreserve,
 	ReDimPreserveVariant,
+	unlocked,
 	UBound,
 	asByteArray,
 	copy,

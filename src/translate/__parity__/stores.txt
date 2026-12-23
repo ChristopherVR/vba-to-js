@@ -570,3 +570,176 @@ True
  13 
  13 
  0 
+=== variant assigned in for each
+--- M standard
+Sub Main()
+Dim v, x
+v = Array(1, 2, 3)
+On Error Resume Next
+For Each x In v
+Debug.Print x;
+v = 5: Debug.Print Err.Number: Err.Clear
+Next
+Debug.Print TypeName(v)
+v = 7: Debug.Print v
+End Sub
+--- prints
+ 1  10 
+ 2  10 
+ 3  10 
+Variant()
+ 7 
+=== foreach locks
+--- M standard
+Private gV, gW
+Function Five()
+Debug.Print "five": Five = 5
+End Function
+Sub Change()
+On Error Resume Next
+gV = 8: Debug.Print "ch"; Err.Number: Err.Clear
+gW = 8: Debug.Print "ch"; Err.Number: Err.Clear
+End Sub
+Sub Later()
+gV = 8
+End Sub
+Sub Walk(p)
+Dim x
+On Error Resume Next
+For Each x In p
+p = 3: Debug.Print "p"; Err.Number: Err.Clear
+Set p = New Collection: Debug.Print "p"; Err.Number: Err.Clear
+Next
+End Sub
+Sub Main()
+Dim v, x, a(), y
+v = Array(1, 2)
+On Error Resume Next
+For Each x In v
+v = Five(): Debug.Print Err.Number: Err.Clear
+Set v = New Collection: Debug.Print Err.Number: Err.Clear
+v = Array(5): Debug.Print Err.Number: Err.Clear
+ReDim v(3): Debug.Print Err.Number: Err.Clear
+Erase v: Debug.Print Err.Number: Err.Clear
+v(0) = 9: Debug.Print Err.Number: Err.Clear
+ReDim Preserve v(3): Debug.Print Err.Number: Err.Clear
+For Each y In v
+v = 1: Debug.Print Err.Number: Err.Clear
+Next
+Next
+Debug.Print v(0)
+gV = Array(1): gW = Array(2)
+For Each x In gV
+Change
+Next
+Debug.Print TypeName(gV); TypeName(gW)
+v = Array(1)
+Walk v
+Debug.Print TypeName(v)
+v = Array(1, 2)
+For Each x In v
+For x = 1 To 1: Next
+Exit For
+Next
+v = 4: Debug.Print v; Err.Number
+gV = Array(1)
+For Each x In gV
+Exit For
+Next
+gV = 6: Debug.Print gV
+Later: Debug.Print gV
+End Sub
+--- prints
+five
+ 10 
+ 10 
+ 10 
+ 10 
+ 10 
+ 0 
+ 10 
+ 10 
+ 10 
+five
+ 10 
+ 10 
+ 10 
+ 10 
+ 10 
+ 0 
+ 10 
+ 10 
+ 10 
+ 9 
+ch 10 
+ch 0 
+Variant()Integer
+p 10 
+p 10 
+Variant()
+ 4  0 
+ 6 
+ 6 
+=== foreach locks trapped
+--- M standard
+Sub Main()
+Dim v, x
+v = Array(1, 2)
+On Error GoTo h
+For Each x In v
+Debug.Print x
+v = "s"
+Next
+Exit Sub
+h: Debug.Print Err.Number; Err.Description; TypeName(v)
+v = "t": Debug.Print Err.Number; v
+End Sub
+--- prints
+ 1 
+ 10 This array is fixed or temporarily lockedVariant()
+ 10 t
+=== foreach array variable
+--- M standard
+Sub Main()
+Dim a() As Long, b() As Long, x
+ReDim a(1): ReDim b(2)
+On Error Resume Next
+For Each x In a
+a = b: Debug.Print Err.Number: Err.Clear
+Next
+Debug.Print UBound(a)
+Other
+Keep
+End Sub
+--- N standard
+Public Total
+--- P standard
+Sub Other()
+Dim x
+Total = Array(1, 2)
+On Error Resume Next
+For Each x In Total
+Total = 5: Debug.Print Err.Number: Err.Clear
+Set Total = New Collection: Debug.Print Err.Number: Err.Clear
+Next
+End Sub
+Sub Keep()
+Dim list, x
+list = Array(1, 2)
+For Each x In list
+Debug.Print x
+Next
+list = Array(3)
+Debug.Print list(0)
+End Sub
+--- prints
+ 0 
+ 0 
+ 2 
+ 10 
+ 10 
+ 10 
+ 10 
+ 1 
+ 2 
+ 3 

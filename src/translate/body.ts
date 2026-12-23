@@ -2,10 +2,10 @@
 // comment trailing it on its line, and the blank lines between statements, so the output keeps
 // the shape of the source. Every statement kind either translates or reports a diagnostic and
 // becomes a `notTranslated(...)` call that raises error 445 when it runs.
-import type { Statement } from 'vba-interpreter/lang';
+import type { Expression, Statement } from 'vba-interpreter/lang';
 import { PRAGMA } from '../bridge/names';
 import type { SourceComment } from '../front/comments';
-import { call, exprStmt, str, type Stmt } from '../ts/ast';
+import { call, exprStmt, str, type Expr, type Stmt } from '../ts/ast';
 import { AssignTranslator } from './assign';
 import { StorageStatements } from './storage';
 import { at, type ProcedureContext } from './context';
@@ -143,10 +143,25 @@ export class BodyTranslator {
 		return this.proc.objectSlots ? [exprStmt(call(this.x.helper('syncObjects')))] : [];
 	}
 
+	/** `v = unlocked(v, value)`: a store while a For Each walks the array in `target` raises 10. */
+	unlocked(node: Statement | Expression, target: Expression, out: Stmt[]): Stmt[] {
+		if (!this.ctx.facts.lockedStores.has(node)) return out;
+		const checked = (value: Expr): Expr =>
+			call(this.x.helper('unlocked'), [this.x.expr(target), value]);
+		return out.map((s) => {
+			if (s.kind !== 'expr') return s;
+			const { expr } = s;
+			if (expr.kind === 'assign') return { ...s, expr: { ...expr, value: checked(expr.value) } };
+			// The setter of a variable of another module.
+			if (expr.kind !== 'call' || expr.args.length !== 1) return s;
+			return { ...s, expr: { ...expr, args: [checked(expr.args[0] as Expr)] } };
+		});
+	}
+
 	private translate(s: Statement): Stmt[] {
 		switch (s.kind) {
 			case 'Assignment':
-				return this.assign.assignment(s);
+				return this.unlocked(s, s.target, this.assign.assignment(s));
 			case 'Call':
 				return this.misc.callStatement(s);
 			case 'If':
