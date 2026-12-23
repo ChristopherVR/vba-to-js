@@ -602,8 +602,8 @@ Variant()b
 Variant()b
 Variant()q 0 
 Variant()q 0 
-Integer() 0 
-Integer() 0 
+Variant() 13 
+Variant() 13 
 === a ReDim of an element's array takes its bounds first
 --- M standard
 Private Type R
@@ -1466,19 +1466,17 @@ Attribute c.VB_UserMemId = 0
 Debug.Print "def": c = 1
 End Property
 --- prints
- 438 
-def
+ 91 
  91 
  438 
- 438 
- 438 
-def
+ 91 
+ 91 
  91 
  13 
  13 
 def
  13 
- 438 
+ 91 
  438 
 === Nothing for a late call, undeclared variables
 --- M standard
@@ -1496,9 +1494,9 @@ End Sub
 Sub H(ByVal x As Integer, ByVal y As Long)
 End Sub
 --- prints
- 438 
  91 
- 438 
+ 91 
+ 91 
 === Nothing for a late call in a loop
 --- M standard
 Sub Main()
@@ -1514,9 +1512,9 @@ End Sub
 Sub G(x As Integer, ByVal y As Long)
 End Sub
 --- prints
- 438 
- 438 
- 438 
+ 91 
+ 91 
+ 91 
 === Nothing for a late call of what a call made
 --- M standard
 Sub Main()
@@ -1532,7 +1530,7 @@ End Function
 Sub G(x As Integer, ByVal y As Long)
 End Sub
 --- prints
- 438 
+ 91 
 === a For Each over the variable that is its element
 --- M standard
 Sub Main()
@@ -1555,9 +1553,10 @@ Public N
 --- prints
 a
 h 10 
-inNothing
-inInteger
-outInteger
+h 10 
+h 10 
+inVariant()
+outVariant()
 === a record parameter given what is no record
 --- M standard
 Type T

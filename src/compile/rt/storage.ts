@@ -187,6 +187,8 @@ export class Storage {
 	/** Whole-array assignment to an array variable (`a = b`); the old array's objects go. */
 	readonly assignArr = (elemVt: number, v: Value, old?: VbaArray): VbaArray => {
 		if (old?.fixed) throw new VbaRuntimeError(13, "Can't assign to array");
+		// The element types have to match, so an array of Variants takes no other kind of array.
+		if (v.vt === 8192 && v.v.elemVt !== elemVt) throw new VbaRuntimeError(13);
 		const next = assignArray(elemVt, v, this.env, old?.fixedStringLength);
 		if (!this.counting) return next;
 		next.retain();

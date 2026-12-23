@@ -817,3 +817,124 @@ q
 i 1 ak 
 i 1 qk  
  9 
+=== a property that can only be read gives no object
+--- M standard
+Property Get Q()
+Debug.Print "q": Q = 5
+End Property
+Function F()
+Debug.Print "f": F = 5
+End Function
+Property Get N()
+Dim o As Object
+Set N = o
+End Property
+Function S(k)
+Debug.Print "s"; k: S = k
+End Function
+Sub Main()
+Dim c As New K
+On Error Resume Next
+Q = S(1): Debug.Print Err.Number: Err.Clear
+F = S(2): Debug.Print Err.Number: Err.Clear
+N = S(3): Debug.Print Err.Number: Err.Clear
+c.R(S(4)) = S(5): Debug.Print Err.Number: Err.Clear
+c.O = S(6): Debug.Print Err.Number; c.V: Err.Clear
+End Sub
+--- K class
+Public V
+Property Get R(i)
+Debug.Print "r"; i: R = 5
+End Property
+Property Get O()
+Set O = Me
+End Property
+Property Get D()
+Attribute D.VB_UserMemId = 0
+D = V
+End Property
+Property Let D(x)
+V = x
+End Property
+--- prints
+q
+s 1 
+ 451 
+f
+s 2 
+ 0 
+s 3 
+ 91 
+s 4 
+r 4 
+s 5 
+ 451 
+s 6 
+ 0  6 
+=== a jump back into a For Each holds its array again
+--- M standard
+Sub Main()
+Dim v, x
+v = Array(1, 2)
+On Error GoTo h
+For Each x In v
+If x = 1 Then Err.Raise 5
+On Error Resume Next
+v = Empty: Debug.Print x; Err.Number: Err.Clear
+Next
+Debug.Print TypeName(v)
+Jump
+Exit Sub
+h:
+Debug.Print "h"
+Resume Next
+End Sub
+Sub Jump()
+Dim v, x
+v = Array(1, 2)
+On Error Resume Next
+For Each x In v
+If x = 1 Then GoTo out
+back:
+v = Empty: Debug.Print x; Err.Number: Err.Clear
+Next
+v = Empty: Debug.Print TypeName(v)
+Exit Sub
+out:
+Debug.Print "out"
+GoTo back
+End Sub
+--- prints
+h
+ 1  10 
+ 2  10 
+Variant()
+out
+ 1  10 
+ 2  10 
+Empty
+=== Nothing is the first error of a late-bound call
+--- M standard
+Sub Main()
+Dim n As Object, c As Object, v, o
+Set v = Nothing: Set c = New K: Set o = New K
+On Error Resume Next
+o.Vl n, c: Debug.Print Err.Number: Err.Clear
+o.Vl c, n: Debug.Print Err.Number: Err.Clear
+o.Vl v, c: Debug.Print Err.Number: Err.Clear
+o.Rf n, c: Debug.Print Err.Number: Err.Clear
+o.Rf c, n: Debug.Print Err.Number: Err.Clear
+o.Rf v, c: Debug.Print Err.Number: Err.Clear
+End Sub
+--- K class
+Sub Vl(ByVal x As Long, ByVal y As Integer)
+End Sub
+Sub Rf(x As Long, y As Integer)
+End Sub
+--- prints
+ 91 
+ 438 
+ 91 
+ 91 
+ 438 
+ 91 

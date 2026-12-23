@@ -6,6 +6,7 @@
 import {
 	Cell,
 	copyValue,
+	MISSING_CODE,
 	resolveDefaultMaybe,
 	type Awaits,
 	type MaybePromise,
@@ -62,7 +63,8 @@ function taken(p: ParamSig | undefined, a: LateArg, convert: Convert): LateArg {
 	const place = isRef(a) && isPlace(a);
 	const v = isRef(a) ? a.get() : a;
 	if (!isScalar(p)) return byVal && place ? copyValue(v) : a;
-	if (v.vt === 9 || v.vt === 10) return a;
+	if (v.vt === 10 && v.v === MISSING_CODE) return a;
+	// One that does not convert, Nothing included, is the error of the call, whatever comes after it.
 	const converted = convert(p.vt, v);
 	return byVal || !place ? converted : a;
 }

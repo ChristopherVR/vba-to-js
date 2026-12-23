@@ -71,21 +71,28 @@ raises error 429, and a host offers its own objects through `globals` instead.
 - `VarPtr`, `StrPtr`, `ObjPtr` and `AddressOf` give numbers that can be compared and tested for
   zero. Nothing can read memory through them.
 - A few rare statements do not do what vba-interpreter does. None of these differences was compared
-  with Office. Compiled code differs in five:
+  with Office. Compiled code differs in three:
   - `Mid(o.Name, 1, 1) = "x"`, `LSet o.Name = x` and `RSet o.Name = x`, `o` an object, store the new
     string in the member, where the interpreter leaves it as it was. Microsoft's reference speaks
     of a variable only.
   - The objects made for a late-bound property store such as `Make(1).Item(Make(2), Make(3)) = Make(4)`
     terminate in another order when the store fails or takes two of them as arguments.
-  - A call given Nothing for one typed parameter and an object without a default member for a later one
-    raises error 91, where the interpreter raises 438. A late-bound call raises 438 in both.
-  - `list = v`, with `Dim list() As Variant` and an array of Longs in `v`, is accepted by both. A later
-    `list = Array(1, 2)` works in compiled code and raises error 13 in the interpreter.
   - A member of your object that starts a run of the program and does not wait for it goes on as soon
     as a procedure of that run can wait. In the interpreter it goes on when the run waits or ends.
 
   Translated code differs in more places, listed
   [with their reasons](../translation#what-does-not-translate-and-why).
+
+- Compiled code follows five rules that vba-interpreter 0.2.119 does not have yet:
+  - `Mid(list(F()), G()) = H()` runs `F` first ([below](#order-of-evaluation)).
+  - An array variable takes only an array of its own element type, as Microsoft's reference says:
+    `list = v`, with `Dim list() As Variant` and an array of Longs in `v`, raises error 13.
+  - `obj.Total = 5`, `Total` a Property Get without a Property Let whose Variant holds no object,
+    raises error 451. The interpreter does nothing.
+  - A call given Nothing for one typed parameter and an object without a default member for a later one
+    raises error 91, also when it is late-bound. The interpreter raises 438.
+  - `For Each x In v` keeps `v` from taking another value (error 10) again after an error handler, or
+    another jump, went back into the loop.
 
 - Nothing limits how many objects a run makes. A loop that links new objects in a chain fills the
   memory until `maxMillis` ends the run (roughly 250 MB a second), so give untrusted code a low time
@@ -106,6 +113,8 @@ variable to another copies its fields into the existing record.
 
 `Mid(list(F()), G(), N()) = H()` runs `F`, `G`, `N`, then `H`, as desktop Excel was seen to do, and
 `MidB` is the same. An index out of bounds raises error 9 before `G` runs, and the element is read
-after `H`, so a change that `H` makes to it counts. vba-interpreter 0.2.119 runs `F` last.
+after `H`, so a change that `H` makes to it counts. A record's field in an element
+(`Mid(rows(F()).Name, G()) = H()`) follows the same order, which was not compared with Excel.
+vba-interpreter 0.2.119 runs `F` last in both.
 
 Next: [the architecture](../architecture).

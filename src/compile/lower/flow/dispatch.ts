@@ -47,8 +47,9 @@ import type { HeldCursor, Instr, LabelName } from './instructions';
 /** The deepest GoSub nesting allowed before error 28 (Out of stack space). */
 export const MAX_GOSUB_DEPTH = 1024;
 
-/** Leaving the loop of this cursor by a jump (`ForEachCursor.jumped`). */
-const leaveCursor = (id: JsId): JsStmt => exprStmt(bin('&&', id, method(id, 'jumped', lit(-1))));
+/** A jump out of the loop of this cursor, or back into it (`LockingCursor.jumped`). */
+const jumpCursor = (id: JsId, into: boolean): JsStmt =>
+	exprStmt(bin('&&', id, method(id, 'jumped', lit(into ? 0 : -1))));
 
 export class ControlFlowError extends Error {
 	override readonly name = 'ControlFlowError';
@@ -115,24 +116,46 @@ export class ControlFlowLowerer {
 		return [exprStmt(assign(PC, target)), continueStmt(DISPATCH)];
 	}
 
-	/** A jump from instruction `i`: the For Each loops it leaves let go of the Variant they walk. */
+	private inside(pc: number, c: HeldCursor): boolean {
+		return pc >= this.pc(c.from) && pc < this.pc(c.to);
+	}
+
+	private readonly within = (pc: JsExpr, c: HeldCursor): JsExpr =>
+		bin('&&', bin('>=', pc, lit(this.pc(c.from))), bin('<', pc, lit(this.pc(c.to))));
+
+	/**
+	 * A jump from instruction `i`: the For Each loops it leaves let go of the Variant they walk, and
+	 * one it goes back into takes hold of it again.
+	 */
 	private jump(i: number, label: LabelName): JsStmt[] {
 		const target = this.pc(label);
-		const left = this.cursors.filter((c) => {
-			const inside = (pc: number) => pc >= this.pc(c.from) && pc < this.pc(c.to);
-			return inside(i) && !inside(target);
-		});
-		return [...left.map((c) => leaveCursor(c.id)), ...this.goto(lit(target))];
+		const crossed = this.cursors.filter((c) => this.inside(i, c) !== this.inside(target, c));
+		return [
+			...crossed.map((c) => jumpCursor(c.id, this.inside(target, c))),
+			...this.goto(lit(target)),
+		];
 	}
 
 	/** The same for a jump from the failed instruction to the handler. */
 	private handlerJump(): JsStmt[] {
-		const within = (pc: JsExpr, c: HeldCursor): JsExpr =>
-			bin('&&', bin('>=', pc, lit(this.pc(c.from))), bin('<', pc, lit(this.pc(c.to))));
-		const left = this.cursors.map((c) =>
-			ifStmt(bin('&&', within(AT, c), not(within(HANDLER, c))), [leaveCursor(c.id)]),
+		const crossed = this.cursors.map((c) =>
+			ifStmt(
+				this.within(AT, c),
+				[ifStmt(not(this.within(HANDLER, c)), [jumpCursor(c.id, false)])],
+				[ifStmt(this.within(HANDLER, c), [jumpCursor(c.id, true)])],
+			),
 		);
-		return [...left, exprStmt(assign(PC, HANDLER)), continueStmt(DISPATCH)];
+		return [...crossed, ...this.goto(HANDLER)];
+	}
+
+	/** The same for a jump from `i` that only the run can tell the target of: Return and Resume. */
+	private jumpBack(i: number, target: JsExpr): JsStmt[] {
+		const crossed = this.cursors.map((c) => {
+			const from = this.inside(i, c);
+			const to = this.within(PC, c);
+			return ifStmt(from ? not(to) : to, [jumpCursor(c.id, !from)]);
+		});
+		return [exprStmt(assign(PC, target)), ...crossed, continueStmt(DISPATCH)];
 	}
 
 	private at(i: number): JsStmt {
@@ -164,7 +187,7 @@ export class ControlFlowLowerer {
 				return [
 					this.at(i),
 					ifStmt(bin('===', prop(GOSUB, 'length'), lit(0)), [exprStmt(rtCall('raise', lit(3)))]),
-					...this.goto(method(GOSUB, 'pop')),
+					...this.jumpBack(i, method(GOSUB, 'pop')),
 				];
 			case 'ongoto':
 				return this.onGoTo(ins, i);
@@ -224,9 +247,9 @@ export class ControlFlowLowerer {
 		];
 		switch (ins.mode) {
 			case 'retry':
-				return [...leave, ...this.goto(FAILED)];
+				return [...leave, ...this.jumpBack(i, FAILED)];
 			case 'next':
-				return [...leave, ...this.goto(bin('+', FAILED, lit(1)))];
+				return [...leave, ...this.jumpBack(i, bin('+', FAILED, lit(1)))];
 			case 'label':
 				return [...leave, ...this.jump(i, ins.target ?? '')];
 		}

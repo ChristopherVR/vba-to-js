@@ -29,7 +29,15 @@ import { setReference } from './object-checks';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
 import { isScalar, needsObject } from './statements';
-import { refuseIndices, storedAs, vbLetDefault, vbSetMember, vbStoreIndex } from './stores';
+import {
+	refuseIndices,
+	storedAs,
+	takesValue,
+	vbLetDefault,
+	vbSetMember,
+	vbStoreIndex,
+	type ReadResult,
+} from './stores';
 import { toValue, type Variant } from './values';
 
 /** Calls the Property Let or Set method `name` of a class of the project. */
@@ -187,9 +195,9 @@ export async function vbLetDefaultAsync(
 	target: Variant,
 	value: Variant,
 	member?: string,
-	result?: 'result',
+	result?: ReadResult,
 ): Promise<void> {
-	if (result && toValue(target).vt !== VT.Object) return;
+	if (!takesValue(target, result)) return;
 	if (target === null) throw new VbaRuntimeError(91);
 	const bridge = runtimeObject(target);
 	if (bridge) return await bridge.store('let', member ?? '', [], value);

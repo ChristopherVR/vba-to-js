@@ -356,7 +356,8 @@ export class AssignmentLowerer {
 		if (inv.kind !== 'call') throw new LowerError('This call cannot be assigned to', node.span);
 		if (inv.throughResult) {
 			const result = this.L.coerce.toValue(this.L.calls.value(node, target, args));
-			return [exprStmt(this.L.settle(rtCall('ldefR', result, value)))];
+			const property = inv.group.method ? [] : [lit(true)];
+			return [exprStmt(this.L.settle(rtCall('ldefR', result, value, ...property)))];
 		}
 		if (!inv.indexResult)
 			return this.props.store(target, inv.group, inv.site, value, set, this.source);

@@ -251,14 +251,24 @@ function memberKey(target: object, name: string): string {
 	return find(target, [setter ?? name], 'set') ?? noMember(name);
 }
 
+/** What a store to something that can only be read assigns to: a Function's result, or a property. */
+export type ReadResult = 'result' | 'property';
+
+/** Whether a result takes a value: no object does not, which is error 451 for a property. */
+export function takesValue(target: Variant, result: ReadResult | undefined): boolean {
+	if (!result || toValue(target).vt === VT.Object) return true;
+	if (result === 'property') throw new VbaRuntimeError(451);
+	return false;
+}
+
 /** `obj = value`: Let through the declared default setter or the host's conventional name. */
 export function vbLetDefault(
 	target: Variant,
 	value: Variant,
 	member?: string,
-	result?: 'result',
+	result?: ReadResult,
 ): void {
-	if (result && !isObject(target)) return;
+	if (!takesValue(target, result)) return;
 	if (target === null) throw new VbaRuntimeError(91);
 	const bridge = runtimeObject(target);
 	if (bridge) return bridge.store('let', member ?? '', [], value);

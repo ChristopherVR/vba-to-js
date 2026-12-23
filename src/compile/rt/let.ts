@@ -10,6 +10,7 @@ import {
 	isCountingStore,
 	letDefault,
 	letValue,
+	VbaRuntimeError,
 	type Awaits,
 	type LetPort,
 	type MaybePromise,
@@ -64,9 +65,11 @@ export class Lets {
 			: letDefault(target, value, this.port);
 
 	/**
-	 * `F = value` for a function (`$.ldefR`): its result's default member; a result without one takes
-	 * nothing.
+	 * `F = value` for a function or a property without a Let (`$.ldefR`): its result's default member.
+	 * A function's result that is no object takes nothing; a property's raises error 451.
 	 */
-	readonly ldefR = (result: Value, value: Value): MaybePromise<void> =>
-		result.vt === 9 ? this.ldef(result, value) : undefined;
+	readonly ldefR = (result: Value, value: Value, property?: boolean): MaybePromise<void> => {
+		if (result.vt === 9) return this.ldef(result, value);
+		if (property) throw new VbaRuntimeError(451);
+	};
 }
