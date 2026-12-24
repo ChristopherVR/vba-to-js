@@ -15638,3 +15638,178 @@ End Sub
  1  2 
  1  2 
  1  2 
+=== objects without a default member beside operands that run
+--- M standard
+Function R(n)
+Debug.Print "R" & n;: R = n
+End Function
+Function Bad() As Long
+Debug.Print "Bad";: Err.Raise 1000
+End Function
+Sub P()
+Debug.Print " "; Err.Number: Err.Clear
+End Sub
+Sub Main()
+Dim o As Object, c As New N, v, w, x, z As Collection, s As String, l As Long
+Set o = c: Set v = c: Set w = Nothing
+On Error Resume Next
+x = v + R(1): P
+x = o + R(2): P
+x = w + R(4): P
+x = v & R(6): P
+x = o & R(7): P
+x = v = R(8): P
+x = o = R(9): P
+x = v And R(10): P
+x = v + Bad(): P
+x = o + Bad(): P
+x = v = Bad(): P
+x = v & Bad(): P
+x = v.T + R(11): P
+x = o.Me2 + R(13): P
+x = o.Me2 & R(14): P
+x = v.Me2 = R(15): P
+x = v.Me2 & R(16): P
+x = R(17) + v + R(18): P
+x = v + v + R(19): P
+x = -v + R(20): P
+x = (v) + R(21): P
+x = v < R(22): P
+x = o Like R(24): P
+End Sub
+--- N class
+Public T As Long
+Public Function Me2() As Variant
+Set Me2 = Me
+End Function
+--- prints
+R1  438 
+  438 
+R4  13 
+R6  438 
+  438 
+R8  438 
+  438 
+R10  438 
+Bad  1000 
+  438 
+Bad  1000 
+Bad  1000 
+R11  0 
+R13  438 
+R14  438 
+R15  438 
+R16  438 
+R17  438 
+  438 
+  438 
+R21  438 
+R22  438 
+  438 
+=== GoSub routines that store into the array of a loop
+--- M standard
+Sub Main()
+Dim v, x, n As Long
+v = Array(1, 2, 3)
+On Error Resume Next
+For Each x In v
+n = n + 1: If n > 5 Then Exit For
+GoSub Lab1
+Debug.Print x; Err.Number: Err.Clear
+Next
+Debug.Print TypeName(v)
+v = 5: Debug.Print v; Err.Number
+v = Array(1, 2)
+For Each x In v
+GoSub Lab2: Debug.Print x; Err.Number; UBound(v): Err.Clear
+Next
+Exit Sub
+Lab1: v = 9
+Return
+Lab2: ReDim Preserve v(5)
+Return
+End Sub
+--- prints
+ 1  10 
+ 2  10 
+ 3  10 
+Variant()
+ 5  0 
+ 1  10  1 
+ 2  10  1 
+=== a GoSub routine refused a new value
+--- M standard
+Sub Main()
+Dim v, x
+v = Array(1, 2, 3)
+For Each x In v
+Debug.Print x
+GoSub Lab1
+Next
+Exit Sub
+Lab1:
+Debug.Print "put"
+v = 9
+Debug.Print "after"
+Return
+End Sub
+--- prints
+ 1 
+put
+error 10
+=== a GoSub routine outside the loop
+--- M standard
+Sub Main()
+Dim v, x
+v = Array(1, 2, 3)
+GoSub Lab1
+Debug.Print UBound(v)
+For Each x In v
+Debug.Print x;
+Next
+GoSub Lab1
+Debug.Print UBound(v)
+Exit Sub
+Lab1:
+v = Array(1, 2)
+Return
+End Sub
+--- prints
+ 1 
+ 1  2  1 
+=== Erase of records inside a With block
+--- M standard
+Type R
+ A As Long
+ S As String
+ O As Object
+End Type
+Dim mr(2) As R
+Sub Main()
+Dim r(2) As R, b As Long
+r(1).A = 5: r(1).S = "x"
+On Error Resume Next
+With r(1)
+Erase r
+Debug.Print Err.Number: Err.Clear
+Debug.Print .A; .S; r(1).A; r(1).S
+.A = 7: .S = "q"
+Debug.Print .A; .S; r(1).A; r(1).S
+End With
+mr(1).A = 5: Set mr(1).O = New Collection
+With mr(1)
+E
+Debug.Print Err.Number; .A; mr(1).A; .O Is Nothing: Err.Clear
+.A = 7
+Debug.Print .A; mr(1).A
+End With
+End Sub
+Sub E()
+Erase mr
+End Sub
+--- prints
+ 0 
+ 0  0 
+ 7 q 7 q
+ 0  0  0 True
+ 7  7 

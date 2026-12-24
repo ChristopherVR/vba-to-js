@@ -1,7 +1,7 @@
 // The parts of a statement whose order can show, in the order Office evaluates them (`src/order`)
 // and in the order the TypeScript written for it does.
 import { forEachChild, type Argument, type Expression } from 'vba-interpreter/lang';
-import type { BoundProgram } from 'vba-interpreter/semantic';
+import type { BoundProgram, Invocation } from 'vba-interpreter/semantic';
 import { callsCode, callsIn, isPlain, leftWaits, waiting, type Reads } from '../order/deferred';
 import { isCall } from '../order/runs-code';
 
@@ -21,7 +21,12 @@ export const divides = (e: Expression): boolean =>
 	['/', '\\', 'Mod'].includes(e.operator) &&
 	!(e.right.kind === 'NumberLiteral' && e.right.value !== 0);
 
+/** A call of a procedure of the project, whose parameters convert what they are given. */
+export type ProcedureCall = Extract<Invocation, { kind: 'call' }>;
+
 export class Sequence {
+	/** The calls of procedures among the parts. */
+	readonly calls: ProcedureCall[] = [];
 	private readonly out: Expression[] = [];
 	private readonly done = new Set<Expression>();
 	/** Variables that are read when the call has all its arguments. */
@@ -58,6 +63,7 @@ export class Sequence {
 	call(node: Expression | null, callee: Expression, args: readonly Argument[]): this {
 		const inv = this.bound.invocation((node ?? callee) as Expression);
 		const base = this.base(callee, inv?.kind);
+		if (inv?.kind === 'call' && !inv.indexResult) this.calls.push(inv);
 		if (!this.office) {
 			this.add(base);
 			// Named arguments are evaluated in the order of the parameters.

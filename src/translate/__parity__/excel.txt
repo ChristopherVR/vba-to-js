@@ -266,3 +266,103 @@ Integer 400  0
 Integer 400  0
 Long 8000000  0
 Integer-200  0
+=== arguments convert once all of them have run
+--- M standard
+Function R(n)
+Debug.Print "R" & n;: R = n
+End Function
+Function Bad() As Long
+Debug.Print "Bad";: Err.Raise 1000
+End Function
+Sub P()
+Debug.Print " "; Err.Number: Err.Clear
+End Sub
+Sub T2(ByVal a As Long, ByVal b As Long)
+Debug.Print "T2";
+End Sub
+Sub T3(ByVal a As Object, ByVal b As Long)
+Debug.Print "T3";
+End Sub
+Sub T4(ByVal a As D, ByVal b As Long)
+Debug.Print "T4";
+End Sub
+Sub T5(ByVal a As String, ByVal b As Date, ByVal c As Byte)
+Debug.Print "T5"; a; b; c;
+End Sub
+Function F2(ByVal a As Long, ByVal b As Long) As Long
+Debug.Print "F2";: F2 = a + b
+End Function
+Sub Main()
+Dim v, c As New D, o As Object, x, a(2) As Long, n As Long
+On Error Resume Next
+v = "x"
+T2 v, R(1): P
+T2 "x" & R(2), R(3): P
+T2 v, Bad(): P
+T2 R(4) & "x", v: P
+T3 v, R(5): P
+Set v = New Collection
+T4 v, R(6): P
+T2 c, c: P
+T2 c, R(7): P
+T2 c, Bad(): P
+T5 c, 5, R(300): P
+n = 70000: T5 n, 5, R(3): P
+x = F2("x" & R(8), R(9)): P
+v = "x"
+n = a(v) + R(10): P
+a(v) = R(11): P
+a(5) = R(12): P
+x = Left(v, "x") & R(13): P
+x = Mid(R(14), "x", R(15)): P
+Set o = New D
+o.M1 v, R(16): P
+o.M1 c, R(17): P
+c.M1 v, R(18): P
+c.M1 c, R(19): P
+o.M1 c, Bad(): P
+c.M1 c, Bad(): P
+v = 99999999999#
+T2 v, R(20): P
+v = Null: T2 v, R(21): P
+v = 5: T2 v, Chg(v): P
+End Sub
+Function Chg(z)
+z = 7: Chg = 1: Debug.Print "chg";
+End Function
+--- D class
+Public Property Get Value() As Long
+Attribute Value.VB_UserMemId = 0
+Debug.Print "V";
+Value = 3
+End Property
+Public Sub M1(ByVal a As Long, ByVal b As Long)
+Debug.Print "M1"; a; b;
+End Sub
+--- prints
+R1  13
+R2R3  13
+Bad  1000
+R4  13
+R5  424
+R6  13
+VVT2  0
+VR7T2  0
+VBad  1000
+VR300  6
+R3T5700001/4/1900  3   0
+R8R9  13
+  13
+R11  13
+R12  9
+  13
+R14R15  13
+R16  13
+R17VM1 3  17   0
+R18  13
+VR19M1 3  19   0
+Bad  1000
+VBad  1000
+R20  6
+R21  94
+chgT2  0

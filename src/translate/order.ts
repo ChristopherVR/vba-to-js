@@ -8,6 +8,7 @@ import { aheadOf, aheadOfCall, aheadOfStore } from '../order/ahead';
 import { isCall, isInert } from '../order/runs-code';
 import { call, id, type Expr, type Stmt } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
+import { calledBeforeConversions } from './conversions';
 import { callsOut } from './lifetime';
 import { divides, Sequence, type Forms } from './sequence';
 import { withName } from './stable';
@@ -150,11 +151,11 @@ export class OrderTranslator implements Forms {
 		const list = (office: boolean) => {
 			const q = new Sequence(this.bound, this, office);
 			fill(q, office);
-			return q.parts;
+			return q;
 		};
-		const office = list(true);
+		const { parts: office, calls } = list(true);
 		if (office.length < 2) return [];
-		const at = new Map(list(false).map((e, i) => [e, i]));
+		const at = new Map(list(false).parts.map((e, i) => [e, i]));
 		const parts = office.filter((e) => at.has(e));
 		const inside = (a: Expression, b: Expression) => within(b, a);
 		const first = new Set<Expression>();
@@ -164,6 +165,11 @@ export class OrderTranslator implements Forms {
 		parts.forEach((b, j) => {
 			for (const a of before(j)) if (at.get(a)! > at.get(b)!) first.add(a);
 		});
+		const { proc, ctx } = this.x;
+		if (calls.length > 0 && checksOrder({ ctx, proc }))
+			for (const c of calls)
+				for (const e of calledBeforeConversions(this.bound, ctx.facts.effects, c))
+					if (at.has(e)) first.add(e);
 		for (let changed = first.size > 0; changed;) {
 			changed = false;
 			parts.forEach((b, j) => {

@@ -57,6 +57,12 @@ export class Effects {
 		return (active(x) && (active(y) || y.reads)) || (active(y) && x.reads);
 	}
 
+	/** Whether it shows outside `e` that it ran. */
+	shows(e: Expression): boolean {
+		const effect = this.of(e);
+		return effect.outward || effect.writes.size > 0;
+	}
+
 	/** What evaluating `e` does, everything in it included. */
 	private of(e: Expression): Effect {
 		let effect = this.nodes.get(e);
