@@ -108,7 +108,7 @@ End Sub`,
 	expect(code).toContain('For i = 9007199254740992^ To 9007199254740993^');
 });
 
-it('keeps precise internal function results and converts to numbers at JS boundaries', async () => {
+it('keeps precise internal function results and rounds at JS boundaries when asked to', async () => {
 	const received: unknown[] = [];
 	const activeCell = { Value: undefined };
 	const source = `Public Function Price() As Currency
@@ -122,10 +122,16 @@ Public Function Main() As LongLong
     Application.Record v
     Main = "9007199254740993"
 End Function`;
-	const run = await translateAndRun([{ name: 'M', source, kind: 'standard' }], 'M', 'Main', {
-		ActiveCell: activeCell,
-		Application: { Record: (value: unknown) => received.push(value) },
-	});
+	const run = await translateAndRun(
+		[{ name: 'M', source, kind: 'standard' }],
+		'M',
+		'Main',
+		{
+			ActiveCell: activeCell,
+			Application: { Record: (value: unknown) => received.push(value) },
+		},
+		{ roundNumbers: true },
+	);
 	expect(run.result.diagnostics).toEqual([]);
 	expect(run.error).toBeNull();
 	expect(run.printed).toEqual(['900000000000000.0001']);

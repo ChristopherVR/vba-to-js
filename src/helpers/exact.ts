@@ -17,7 +17,7 @@ import {
 import { arrayStore, readElement } from './array-store';
 import { EXACT_MEMBERS } from '../bridge/names';
 import { boundary } from './boundary';
-import { owners } from './references';
+import { projectClasses } from './lookup';
 import { session } from './session';
 import { trapMembers } from './trapped';
 import type { Ref } from './types';
@@ -31,8 +31,6 @@ export type ExactInput = bigint | number | string;
 export type ExactType = 'LongLong' | 'Currency' | 'Decimal';
 
 let form: ExactForm | undefined;
-/** The project's own classes, whose members take numbers as translated code holds them. */
-const translated = new WeakSet<object>();
 
 /**
  * Written at the end of each module of a project translated with `exactNumbers`: the form its
@@ -46,11 +44,8 @@ export function useExactNumbers(
 	form = as;
 	for (const c of classes)
 		if (Object.hasOwn(c, EXACT_MEMBERS)) trapMembers(c.prototype as object);
-		else translated.add(c);
-	boundary.exact = (target, value, usual) =>
-		translated.has(target.constructor) || owners.has(target)
-			? usual
-			: (exactOf(value) ?? nativeVariant(usual));
+		else projectClasses.add(c);
+	boundary.exact = exactOf;
 }
 
 /** The exact form of a number JavaScript would round, undefined for any other value. */

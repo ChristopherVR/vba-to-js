@@ -28,7 +28,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { DEFAULT_GET, DEFAULT_LET, DISPATCH_PREFIX, RESULT_TYPES } from '../bridge/names';
 import { arrayStore, wrapArray, type ElementCodec } from './array-store';
-import { boundary, outgoing } from './boundary';
+import { nativeNumber, outgoing } from './boundary';
 import { isForm } from './form-registry';
 import { defaultNames, dispatchName, find, read, terminatorOf } from './lookup';
 import { runtimeObject, runtimeView } from './runtime-object';
@@ -38,9 +38,14 @@ import { Null, VbDate, VbErrorValue, type Variant } from './value-types';
 
 export * from './value-types';
 
+/** The text Node's `console.log` shows for an object. */
+const INSPECT = Symbol.for('nodejs.util.inspect.custom');
+
 /**
  * Numeric Variant payloads keep the VBA tag (and exact fixed point data) between
  * runtime calls. Large typed values can use the same representation until a JS boundary.
+ * JavaScript that reads one from a variable or a field can calculate with it as with a number
+ * and gets every digit as text; where a number would lose digits, that is error 6.
  */
 export class NumericVariant {
 	readonly #value: VNum;
@@ -54,7 +59,14 @@ export class NumericVariant {
 		return this.valueOf();
 	}
 	valueOf(): number {
-		return fromValue(this.#value) as number;
+		return nativeNumber(this.#value);
+	}
+	/** `${total}` is text with every digit; `total + 1` and `total > 1` calculate. */
+	[Symbol.toPrimitive](hint: string): number | string {
+		return hint === 'string' ? this.toString() : this.valueOf();
+	}
+	[INSPECT](): string {
+		return this.toString();
 	}
 	toString(): string {
 		return toStr(this.#value, session());
@@ -72,7 +84,7 @@ class ByteString {
 /** The null string in a Variant, where the program can tell it from "". */
 export const nullStringValue: Variant = new ByteString(NULL_STR);
 
-/** Pass an ordinary number across a native JavaScript boundary. */
+/** Pass an ordinary number across a native JavaScript boundary: error 6 if it lost digits. */
 export function nativeVariant(value: Variant): Variant {
 	return value instanceof NumericVariant ? value.valueOf() : value;
 }
@@ -159,9 +171,7 @@ class NativeObject implements VbaObject {
 			// A translated class takes numbers with their VBA types.
 			const keeps = dispatchName(this.target, `${DISPATCH_PREFIX}params:${key.toLowerCase()}`);
 			const given =
-				keeps === undefined
-					? (a: Value) => outgoing(this.target, a, boundary.exact ? fromStored(a) : fromValue(a))
-					: fromStored;
+				keeps === undefined ? (a: Value) => outgoing(this.target, a, fromStored(a)) : fromStored;
 			if (name === '' && args.length < value.length)
 				throw new VbaRuntimeError(dispatchName(this.target, DEFAULT_GET) ? 449 : 450);
 			const result = (value as (...a: unknown[]) => unknown).apply(this.target, args.map(given));

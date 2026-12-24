@@ -25,14 +25,7 @@ import { CBool, CByte, CDate, CInt, CLng, CSng, CStr } from './library-text';
 import { session } from './session';
 import { setReference } from './object-checks';
 import { vbCall } from './statements';
-import {
-	fromStored,
-	nativeVariant,
-	readDefault,
-	toValue,
-	type Variant,
-	type VbDate,
-} from './values';
+import { fromStored, readDefault, toValue, type Variant, type VbDate } from './values';
 
 /** A value stored into a `Boolean`. */
 export const asBoolean = CBool;
@@ -133,7 +126,7 @@ export function basicLocal(host: object, name: string): Ref<Variant> {
 
 /** What the host object gets; a form passes a value on to its own object, exact where asked for. */
 export const hostValue = (host: object, value: Variant): Variant =>
-	isForm(host) ? value : outgoing(host, toValue(value), nativeVariant(value));
+	isForm(host) ? value : outgoing(host, toValue(value), value);
 
 /** The object and the member each cell of {@link basicLocal} stands for, unless it is a local. */
 export const hostMembers = new WeakMap<object, readonly [host: object, key: string]>();

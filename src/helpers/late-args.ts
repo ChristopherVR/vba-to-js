@@ -2,7 +2,7 @@
 // method with a writable ByRef parameter may receive the caller's storage.
 import { letAs, placeArguments, VbaRuntimeError, VT, type Value } from 'vba-interpreter/runtime';
 import { DISPATCH_PREFIX, FIELD_MEMBER, NO_RESULT } from '../bridge/names';
-import { boundary, outgoing } from './boundary';
+import { outgoing } from './boundary';
 import { sameType, type Converted } from './byref';
 import { dispatchName, memberClasses } from './lookup';
 import { NamedArgument } from './runtime-object';
@@ -44,7 +44,7 @@ export function hostArgument(arg: Variant): Variant {
 
 /** A value for a late-bound member of an object known only now. */
 export function lateValue(target: object, value: Variant): Variant {
-	if (!boundary.exact || value === undefined) return value;
+	if (value === undefined) return value;
 	if (value instanceof NamedArgument)
 		return new NamedArgument(value.name, lateValue(target, value.value));
 	return outgoing(target, toValue(value), value);

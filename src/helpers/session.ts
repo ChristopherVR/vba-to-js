@@ -30,8 +30,17 @@ export interface FormHost {
 	readonly unloadUserForm?: (form: string, object: object) => boolean | Promise<boolean>;
 }
 
+/** What JavaScript gets for a number that has more digits than its own can hold. */
+export interface NumberOptions {
+	/**
+	 * Rounds a LongLong, a Currency or a Decimal that JavaScript cannot hold where it leaves
+	 * translated code. By default that raises error 6, so that no digit is lost in silence.
+	 */
+	readonly roundNumbers?: boolean;
+}
+
 /** What `configureHelpers` accepts: the runtime's session options and the form objects. */
-export interface HelperOptions extends SessionOptions, FormHost {}
+export interface HelperOptions extends SessionOptions, FormHost, NumberOptions {}
 
 /** `Debug.Print x;` keeps its line open for the next one, as VBA does. */
 const open = (options: SessionOptions): VbaSession =>
@@ -40,13 +49,19 @@ const open = (options: SessionOptions): VbaSession =>
 /** Holds the current session. */
 class HelperSession {
 	private current: VbaSession = open({});
-	forms: FormHost = {};
+	forms: FormHost & NumberOptions = {};
 
 	/** Starts a new session with these settings (a fresh Err, Rnd seed and caches). */
-	configure({ createUserForm, unloadUserForm, ...options }: HelperOptions): VbaSession {
+	configure({
+		createUserForm,
+		unloadUserForm,
+		roundNumbers,
+		...options
+	}: HelperOptions): VbaSession {
 		this.forms = {
 			...(createUserForm ? { createUserForm } : {}),
 			...(unloadUserForm ? { unloadUserForm } : {}),
+			...(roundNumbers ? { roundNumbers } : {}),
 		};
 		// What an unfinished `Debug.Print x;` left goes to the sink that was there for it.
 		flushDebug(this.current);
@@ -73,5 +88,5 @@ export const configureHelpers = (options: HelperOptions = {}): VbaSession =>
 /** The session translated code runs on. */
 export const session = (): VbaSession => shared.session;
 
-/** The objects behind UserForms, as configured. */
-export const formHost = (): FormHost => shared.forms;
+/** The objects behind UserForms and the rounding of numbers, as configured. */
+export const formHost = (): FormHost & NumberOptions => shared.forms;

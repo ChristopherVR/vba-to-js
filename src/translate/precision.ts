@@ -42,14 +42,14 @@ function operand(x: ExpressionTranslator, e: Expression): Expr {
 		: expr;
 }
 
-/** An operand that is a plain number: an operation on wide numbers gives one with its type. */
+/** An operand that is a Double: an operation on wide numbers gives one with its type, rounded here. */
 function primitive(x: ExpressionTranslator, e: Expression): Expr {
 	const { expr } = x.value(e);
 	let inner = e;
 	while (inner.kind === 'Paren') inner = inner.expression;
 	const operation = inner.kind === 'Unary' || inner.kind === 'Binary';
 	return operation && wideNumber(x.typeOf(inner)) && expr.kind === 'call'
-		? call(x.helper('nativeVariant'), [expr])
+		? call(x.helper('asDouble'), [expr])
 		: expr;
 }
 

@@ -94,8 +94,9 @@ describe('exactNumbers', () => {
 		// Members whose values cannot lose digits have no exact form.
 		expect('Name1' in M.exact).toBe(false);
 		expect('Label' in M.exact).toBe(false);
-		// The ordinary members are what they are without the option.
-		expect(M.Count()).toBe(9007199254740992);
+		// The ordinary members are what they are without the option: they never round in silence.
+		expect(() => M.Count()).toThrow(expect.objectContaining({ number: 6 }));
+		expect(M.Small()).toBe(5);
 	});
 
 	it('stores what JavaScript gives, and refuses what the type cannot hold', async () => {

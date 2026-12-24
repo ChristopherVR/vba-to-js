@@ -14,7 +14,7 @@ import { formHost, session } from './session';
 import { vbLetDefault } from './stores';
 import { runNow, runSteps, type Steps } from './steps';
 import { ref } from './types';
-import { nativeVariant, toValue, type Variant } from './values';
+import { toValue, type Variant } from './values';
 
 type State = 'loading' | 'loaded' | 'closing' | 'unloaded';
 type FormClass = new () => object;
@@ -64,7 +64,7 @@ function controlOf(form: object, name: string, value: unknown): object | undefin
 
 /** What the host object receives, which counts no references. */
 const given = (object: object, value: Variant): Variant =>
-	hostReference(object, outgoing(object, toValue(value), nativeVariant(value)));
+	hostReference(object, outgoing(object, toValue(value), value));
 
 const members: ProxyHandler<VbForm> = {
 	get(form, name, receiver) {

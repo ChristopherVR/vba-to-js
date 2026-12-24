@@ -20,6 +20,7 @@ import { callsOut, holdsObject } from './lifetime';
 import { nullableStore } from './null-text';
 import { nativeNumber, variantExpr } from './numeric-variant';
 import { checksOrder, valueFirst } from './value-first';
+import { wideNumber } from './wide';
 
 const SETTERS: Readonly<Record<string, string>> = {
 	setDate: 'SetDate',
@@ -70,7 +71,8 @@ export class AssignTranslator {
 				receiver?.kind !== 'udt' &&
 				!(receiver?.kind === 'object' && receiver.classModule && !this.x.calls.fromHost(s.target))
 			)
-				return this.ctx.options.exactNumbers && !this.x.calls.fromHost(s.target)
+				return !this.x.calls.fromHost(s.target) &&
+					(this.ctx.options.exactNumbers || (wideNumber(source) && this.lateStore(s)))
 					? variantExpr(this.x, s.value)
 					: nativeNumber(this.x, this.x.expr(s.value), source);
 			if (source.kind === 'variant' && this.x.calls.fromHost(s.target))
@@ -129,6 +131,7 @@ export class AssignTranslator {
 		// Late-bound scalar writes on a named object must preserve VBA property errors.
 		return (
 			this.ctx.options.exactNumbers !== undefined ||
+			wideNumber(this.x.typeOf(s.value)) ||
 			(this.x.typeOf(s.value).kind === 'scalar' && target.object?.kind === 'Name')
 		);
 	}

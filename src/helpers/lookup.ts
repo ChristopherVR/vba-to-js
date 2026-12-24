@@ -13,6 +13,9 @@ import {
 } from '../bridge/names';
 import { formObjects, isForm } from './form-registry';
 
+/** What the names of the fields start with that the translator adds to a class. */
+const PROJECT_FIELD = '@vba:';
+
 const protoOf = (o: object): object | null => Object.getPrototypeOf(o) as object | null;
 const own = Object.getOwnPropertyDescriptor;
 
@@ -176,6 +179,19 @@ function classField(target: object, field: string): unknown {
 export function dispatchName(target: object, field: string): string | undefined {
 	const key = classField(target, field);
 	return typeof key === 'string' ? key : undefined;
+}
+
+/** Classes of the project that say so themselves (`useExactNumbers`). */
+export const projectClasses = new WeakSet<object>();
+
+/** Whether the class of an object is one the translator wrote for late-bound code. */
+export function isProjectObject(target: object): boolean {
+	const ctor: unknown = protoOf(target) && own(protoOf(target)!, 'constructor')?.value;
+	return (
+		typeof ctor === 'function' &&
+		(projectClasses.has(ctor) ||
+			Object.getOwnPropertyNames(ctor).some((name) => name.startsWith(PROJECT_FIELD)))
+	);
 }
 
 type AnyClass = abstract new (...args: never[]) => object;

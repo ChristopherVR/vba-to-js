@@ -27,7 +27,7 @@ import { Collection } from './objects';
 import { NamedArgument, runtimeObject } from './runtime-object';
 import { indexTuple, isScalar, needsObject, vbCall, vbIndex, vbMember } from './statements';
 import { elementRef } from './types';
-import { fromStored, fromVariant, nativeVariant, toValue, type Variant } from './values';
+import { fromStored, fromVariant, toValue, type Variant } from './values';
 
 /**
  * How a value is stored. `basic` keeps an object, as plain Basic does; `value` is a Let whose
@@ -260,7 +260,7 @@ export function vbSetMember(
 	if (as === undefined) {
 		// An object of the host: it takes plain JavaScript numbers, unless they lose digits.
 		if (how === 'let') value = letValue(value);
-		value = boundary.exact ? lateValue(target, value) : nativeVariant(value);
+		value = lateValue(target, value);
 	} else if (as.startsWith(STORED_FIELD)) {
 		const vt = as.slice(STORED_FIELD.length);
 		if (vt && access === 'set' && as !== STORED_OBJECT) throw new VbaRuntimeError(451);
