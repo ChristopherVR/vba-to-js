@@ -1,0 +1,84 @@
+// What the calls of a program pass: the most arguments of one, and where `undefined` may be among
+// them, in a variable or as the result of a call (`f(ages.get('ann'))`): the parameter then takes its
+// default, as it does when the argument is left out.
+import type * as B from '@babel/types';
+import { visitAll } from '../function-shape';
+
+const MAYBE = /^(?:find|findLast|pop|shift|get|at)$/;
+
+const hasUndefined = (t: B.Node | null | undefined): boolean =>
+	t?.type === 'TSUndefinedKeyword' || (t?.type === 'TSUnionType' && t.types.some(hasUndefined));
+
+const annotation = (n: { typeAnnotation?: B.Node | null }): B.Node | null | undefined =>
+	n.typeAnnotation?.type === 'TSTypeAnnotation' ? n.typeAnnotation.typeAnnotation : null;
+
+export class CallArguments {
+	/** The most arguments a call has. */
+	most = 0;
+	/** Names of variables and members that can be undefined. */
+	private readonly maybe = new Set<string>();
+	/** `name:place` of the arguments that can be undefined. */
+	private readonly undefinedAt = new Set<string>();
+
+	constructor(files: Iterable<B.Node>) {
+		const all = [...files];
+		visitAll(all, (n) => {
+			if (n.type === 'Identifier' && (n.optional || hasUndefined(annotation(n))))
+				this.maybe.add(n.name);
+			else if (
+				(n.type === 'TSPropertySignature' || n.type === 'ClassProperty') &&
+				n.key.type === 'Identifier' &&
+				(n.optional || hasUndefined(annotation(n)))
+			)
+				this.maybe.add(n.key.name);
+			else if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && this.can(n.init))
+				this.maybe.add(n.id.name);
+		});
+		visitAll(all, (n) => {
+			if (n.type !== 'CallExpression') return;
+			this.most = Math.max(this.most, n.arguments.length);
+			const { callee } = n;
+			const name =
+				callee.type === 'Identifier'
+					? callee.name
+					: callee.type === 'MemberExpression' && callee.property.type === 'Identifier'
+						? callee.property.name
+						: null;
+			n.arguments.forEach((a, i) => {
+				if (name !== null && a.type !== 'Identifier' ? this.can(a) : this.isMaybe(a))
+					this.undefinedAt.add(`${name}:${i}`);
+			});
+		});
+	}
+
+	/** Whether a call of a name can give `undefined`, written in another way, for a parameter. */
+	mayBeUndefined(name: string, place: number): boolean {
+		return this.undefinedAt.has(`${name}:${place}`);
+	}
+
+	private isMaybe(e: B.Node): boolean {
+		return e.type === 'Identifier' && this.maybe.has(e.name);
+	}
+
+	private can(e: B.Node | null | undefined): boolean {
+		switch (e?.type) {
+			case 'Identifier':
+				return e.name === 'undefined' || this.maybe.has(e.name);
+			case 'OptionalCallExpression':
+			case 'OptionalMemberExpression':
+				return true;
+			case 'ConditionalExpression':
+				return this.can(e.consequent) || this.can(e.alternate);
+			case 'MemberExpression':
+				return e.property.type === 'Identifier' && !e.computed && this.maybe.has(e.property.name);
+			case 'CallExpression':
+				return (
+					e.callee.type === 'MemberExpression' &&
+					e.callee.property.type === 'Identifier' &&
+					MAYBE.test(e.callee.property.name)
+				);
+			default:
+				return false;
+		}
+	}
+}

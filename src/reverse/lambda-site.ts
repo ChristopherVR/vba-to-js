@@ -11,11 +11,12 @@
 // A closure's environment is a generated class too, `<Module>Env`, with a field per captured
 // variable and the enclosing environment as `Parent` (see substitutes/capture.ts).
 import type * as B from '@babel/types';
-import { vbaIdentifier } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import type { ModuleContext } from './context';
 import type { GeneratedClass } from './generated';
 import { COM_MEMBERS } from './legal-names';
 import { NameAllocator } from './names-alloc';
+import type { Parameters } from './value-functions';
 import {
 	analyseCaptures,
 	type Binding,
@@ -28,7 +29,7 @@ interface Target {
 	readonly id: number;
 	/** The qualified procedure name (`Module1.MainLambda`, `Self.MainLambda`). */
 	readonly procedure: string;
-	readonly params: number;
+	readonly params: Parameters;
 	readonly returns: boolean;
 	readonly env: boolean;
 }
@@ -77,18 +78,22 @@ export class LambdaSite {
 	}
 
 	/** Adds a procedure the dispatcher can call; returns its Id. */
-	addTarget(procedure: string, params: number, returns: boolean, env: boolean): number {
+	addTarget(procedure: string, params: Parameters, returns: boolean, env: boolean): number {
 		void this.className;
 		// What Apply keeps a result with.
 		if (returns) this.ctx.generated.support.call('LetAny');
 		const id = this.targets.length + 1;
 		this.targets.push({ id, procedure, params, returns, env });
-		this.maxArgs = Math.max(this.maxArgs, params);
+		this.maxArgs = Math.max(this.maxArgs, params.count);
+		if (params.rest) {
+			this.maxArgs = Math.max(this.maxArgs, this.ctx.program.functions.given.most);
+			this.ctx.generated.support.call('RestItems');
+		}
 		return id;
 	}
 
 	/** The Id of a module-level function used as a value (made on first use). */
-	namedTarget(name: string, procedure: string, params: number, returns: boolean): number {
+	namedTarget(name: string, procedure: string, params: Parameters, returns: boolean): number {
 		const key = name.toLowerCase();
 		const known = this.named.get(key);
 		if (known !== undefined) return known;
@@ -120,6 +125,8 @@ export class LambdaSite {
 		const i = this.ctx.options.indent;
 		const support = this.ctx.generated.support.name;
 		const args = Array.from({ length: this.maxArgs }, (_, k) => `a${k + 1}`);
+		// (An array that a function changes is the caller's.)
+		const changed = new Set(this.targets.flatMap((t) => t.params.changed));
 		const out = [
 			'Option Explicit',
 			"' A function value: Apply calls the procedure Id names, with the environment it was made in.",
@@ -128,12 +135,15 @@ export class LambdaSite {
 		];
 		if (this.ctx.isClass) out.push(`Public Self As ${this.ctx.info.name}`);
 		out.push(
-			`Public Function Apply(${args.map((a) => `Optional ByVal ${a} As Variant`).join(', ')}) As Variant`,
+			`Public Function Apply(${args.map((a, k) => `Optional ${changed.has(k) ? 'ByRef' : 'ByVal'} ${a} As Variant`).join(', ')}) As Variant`,
 			`${i}Dim result As Variant`,
 			`${i}Select Case Id`,
 		);
 		for (const t of this.targets) {
-			const list = [...(t.env ? ['Env'] : []), ...args.slice(0, t.params)].join(', ');
+			const { count, rest } = t.params;
+			const own = args.slice(0, rest ? count - 1 : count);
+			if (rest) own.push(`${support}.RestItems(${args.slice(count - 1).join(', ')})`);
+			const list = [...(t.env ? ['Env'] : []), ...own].join(', ');
 			out.push(`${i.repeat(2)}Case ${t.id}`);
 			out.push(
 				t.returns

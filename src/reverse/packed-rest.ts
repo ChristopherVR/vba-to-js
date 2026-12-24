@@ -2,10 +2,11 @@
 // and one after an optional parameter, which VBA does not allow. Such a parameter is one array
 // argument, and each call packs its items into an array.
 import type * as B from '@babel/types';
-import { vbaIdentifier } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import type { ExpressionWriter } from './expressions';
 import type { ModuleContext } from './context';
 import { declaredFunction, visitAll } from './function-shape';
+import { isValue } from './value-functions';
 
 const isOptional = (p: B.Node): boolean =>
 	p.type === 'AssignmentPattern' || (p.type === 'Identifier' && p.optional === true);
@@ -44,13 +45,16 @@ export function passesOn(rest: B.RestElement, body: B.Node): boolean {
 const packedCache = new WeakMap<readonly B.Statement[], Set<B.Node>>();
 
 /** The rest parameters of the module's functions that take one array argument. */
-export function packedRests(body: readonly B.Statement[]): Set<B.Node> {
+export function packedRests(body: readonly B.Statement[], ctx: ModuleContext): Set<B.Node> {
 	const known = packedCache.get(body);
 	if (known) return known;
 	const out = new Set<B.Node>();
 	for (const s of body) {
 		const d = s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s;
-		if (d.type === 'FunctionDeclaration' && restAfterOptional(d.params))
+		if (
+			d.type === 'FunctionDeclaration' &&
+			(restAfterOptional(d.params) || (d.params.at(-1)?.type === 'RestElement' && isValue(d, ctx)))
+		)
 			out.add(d.params.at(-1) as B.Node);
 	}
 	visitAll(body, (n) => {
@@ -99,7 +103,8 @@ export function packedArguments(
 ): string | null {
 	const called = target(x.ctx, callee);
 	const rest = called?.fn.params.at(-1);
-	if (!called || rest?.type !== 'RestElement' || !packedRests(called.body).has(rest)) return null;
+	if (!called || rest?.type !== 'RestElement' || !packedRests(called.body, x.ctx).has(rest))
+		return null;
 	const from = called.fn.params.length - 1;
 	const before = list.slice(0, from);
 	const items = { type: 'ArrayExpression', elements: list.slice(from) } as B.ArrayExpression;

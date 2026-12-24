@@ -1,0 +1,417 @@
+' warning substitute 10:9 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 14:36 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 15:36 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 16:15 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 17:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 17:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 17:41 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 17:63 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 18:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 18:59 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 18:81 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 19:34 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 19:68 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 19:12 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 21:17 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 21:23 An increment used as a value is written as a statement before this one
+' warning substitute 21:37 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 21:43 An increment used as a value is written as a statement before this one
+' warning substitute 21:12 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 23:39 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 23:53 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 23:72 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 24:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 26:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 27:15 map is a loop over the array, with the callback written in place
+' warning substitute 27:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 27:26 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 27:51 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 28:14 map is a loop over the array, with the callback written in place
+' warning substitute 16:38 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' ==== ObjectSpreads.bas
+Attribute VB_Name = "ObjectSpreads"
+' `{ ...a, x: 1, ...b }`: what comes later wins, and everything runs from left to right.
+
+Private log As String
+Private Function item(ByVal name As String, ByVal v As Double) As Double
+    log = log & name
+    item = v
+End Function
+Private Function part(ByVal name As String, ByVal x As Double) As Object
+    log = log & name
+    Set part = TsSupport.NewObject("x", x)
+End Function
+
+Public Sub main()
+    Dim a As Object
+    Set a = TsSupport.NewObject("x", 1, "y", 2)
+    Dim b As Object
+    Set b = TsSupport.NewObject("x", 10, "z", 30)
+    Dim text As Object
+    Set text = TsSupport.MakeFunction(New ObjectSpreadsFn, 1, Nothing)
+    Debug.Print TsSupport.ToText(text.Apply(TsSupport.MergeObjects(a, TsSupport.NewObject("x", 5)))) & " " & TsSupport.ToText(text.Apply(TsSupport.MergeObjects(TsSupport.NewObject("x", 5), a))) & " " & TsSupport.ToText(text.Apply(TsSupport.MergeObjects(a, TsSupport.NewObject("x", 5), b)))
+    Debug.Print TsSupport.ToText(text.Apply(TsSupport.MergeObjects(TsSupport.NewObject("x", 0), a, TsSupport.NewObject("y", 7), b, TsSupport.NewObject("z", 8)))) & " " & TsSupport.ToText(text.Apply(TsSupport.MergeObjects(a, b, TsSupport.NewObject()))) & " " & TsSupport.ToText(text.Apply(TsSupport.MergeObjects(a, TsSupport.NewObject())))
+    Dim kept4 As Object
+    Dim kept3 As Double
+    Dim kept2 As Object
+    Dim kept As Double
+    kept = item("p", 1)
+    Set kept2 = TsSupport.MergeObjects(part("q", 2), TsSupport.NewObject())
+    kept3 = item("r", 3)
+    Set kept4 = TsSupport.MergeObjects(part("s", 4), TsSupport.NewObject())
+    Dim o As Object
+    Set o = TsSupport.MergeObjects(TsSupport.NewObject("p", kept), kept2, TsSupport.NewObject("r", kept3), kept4, TsSupport.NewObject("x", item("t", 5)))
+    Debug.Print TsSupport.ToText(text.Apply(o)) & " " & log
+    Dim kept6 As Object
+    Dim old As Variant
+    Dim kept5 As Object
+    Set kept5 = TsSupport.MergeObjects(a, TsSupport.NewObject())
+    old = TsSupport.DictGet(a, "x")
+    a("x") = TsSupport.DictGet(a, "x") + 1
+    Set kept6 = TsSupport.MergeObjects(a, TsSupport.NewObject())
+    a("y") = TsSupport.DictGet(a, "y") + 1
+    Dim c As Object
+    Set c = TsSupport.MergeObjects(kept5, TsSupport.NewObject("n", old), kept6, TsSupport.NewObject("m", TsSupport.DictGet(a, "y")))
+    Debug.Print TsSupport.ToText(text.Apply(c)) & " " & TsSupport.ToText(text.Apply(a))
+    Dim choice As Object
+    If TsSupport.DictGet(a, "x") > 1 Then
+        Set choice = TsSupport.NewObject("big", 1, "w", 0)
+    Else
+        Set choice = TsSupport.NewObject()
+    End If
+    Dim more As Object
+    Set more = choice
+    Debug.Print TsSupport.ToText(text.Apply(TsSupport.MergeObjects(TsSupport.NewObject("v", 1), more, TsSupport.NewObject("w", 2))))
+    Const key As String = "x"
+    Debug.Print TsSupport.ToText(text.Apply(TsSupport.MergeObjects(TsSupport.NewObject(CStr(key), 1), b, TsSupport.NewObject(CStr(key & "y"), 2), part("u", 3))))
+    Dim items As Variant
+    items = Array(TsSupport.NewObject("w", 1), TsSupport.NewObject("w", 2))
+    Dim mapped As Variant
+    Dim result As Object
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
+    For i2 = LBound(items) To UBound(items)
+        Dim e As Object
+        Set e = items(i2)
+        Dim i As Long
+        i = i2 - LBound(items)
+        Set result = TsSupport.MergeObjects(TsSupport.NewObject("i", i), e, TsSupport.NewObject("x", e("w") + i))
+        Set mapped(i2 - LBound(items)) = result
+    Next
+    Dim list
+    list = mapped
+    Dim mapped2 As Variant
+    Dim result2 As Variant
+    Dim i3 As Long
+    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(list))
+    For i3 = LBound(list) To UBound(list)
+        Dim e2 As Variant
+        TsSupport.LetAny e2, list(i3)
+        TsSupport.LetAny result2, text.Apply(e2)
+        If IsObject(result2) Then Set mapped2(i3 - LBound(list)) = result2 Else mapped2(i3 - LBound(list)) = result2
+    Next
+    Debug.Print Join(mapped2, " ") & " " & TsSupport.ToText(text.Apply(b))
+End Sub
+
+Public Function TsLambdamaintext(ByVal o As Object) As String
+    TsLambdamaintext = TsSupport.JsonText(o)
+End Function
+' ==== ObjectSpreadsFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ObjectSpreadsFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, ObjectSpreads.TsLambdamaintext(a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' A new Dictionary with the items of each given Dictionary in turn ({ ...a, ...b }).
+Public Function MergeObjects(ParamArray parts() As Variant) As Object
+    Dim out As Object, i As Long
+    Set out = CreateObject("Scripting.Dictionary")
+    For i = LBound(parts) To UBound(parts)
+        AssignObject out, parts(i)
+    Next
+    Set MergeObjects = out
+End Function
+
+' Copies the items of each source Dictionary into the target (Object.assign(target, ...sources)).
+Public Function AssignObject(ByVal target As Object, ParamArray sources() As Variant) As Object
+    Dim i As Long, key As Variant
+    For i = LBound(sources) To UBound(sources)
+        If IsObject(sources(i)) Then
+            If Not sources(i) Is Nothing Then
+                For Each key In sources(i).Keys
+                    If IsObject(sources(i)(key)) Then Set target(key) = sources(i)(key) Else target(key) = sources(i)(key)
+                Next
+            End If
+        End If
+    Next
+    Set AssignObject = target
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).
+Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Variant = "", Optional ByVal margin As String = "") As Variant
+    Dim inner As String, brk As String, out As String, item As Variant, key As Variant, i As Long
+    If VarType(indent) <> vbString Then indent = Space$(IIf(indent > 10, 10, indent))
+    inner = margin & indent
+    If Len(indent) > 0 Then brk = vbLf
+    If IsObject(value) Then
+        If value Is Nothing Then
+            JsonText = "null"
+            Exit Function
+        End If
+        If TypeName(value) <> "Dictionary" Then
+            JsonText = JsonText(JsonObject(value), indent, margin)
+            Exit Function
+        End If
+        For Each key In value.Keys
+            item = JsonText(value(key), indent, inner)
+            If Not IsEmpty(item) Then
+                If Len(out) > 0 Then out = out & "," & brk
+                out = out & IIf(Len(indent) > 0, inner, "") & JsonQuote(CStr(key)) & ":" & IIf(Len(indent) > 0, " ", "") & item
+            End If
+        Next
+        If Len(out) = 0 Then JsonText = "{}" Else JsonText = "{" & brk & out & brk & IIf(Len(indent) > 0, margin, "") & "}"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            item = JsonText(value(i), indent, inner)
+            If IsEmpty(item) Then item = "null"
+            If i > LBound(value) Then out = out & "," & brk
+            out = out & IIf(Len(indent) > 0, inner, "") & item
+        Next
+        If Len(out) = 0 Then JsonText = "[]" Else JsonText = "[" & brk & out & brk & IIf(Len(indent) > 0, margin, "") & "]"
+    ElseIf IsNull(value) Then
+        JsonText = "null"
+    ElseIf VarType(value) = vbString Then
+        JsonText = JsonQuote(value)
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then JsonText = "true" Else JsonText = "false"
+    ElseIf VarType(value) = vbDate Then
+        Err.Raise 5, , "A Date is local time, which JSON has no text for: write its fields"
+    ElseIf VarType(value) = vbDecimal Then
+        Err.Raise 13, , "A BigInt has no JSON"
+    ElseIf Not IsEmpty(value) Then
+        JsonText = JsonNumber(value)
+    End If
+End Function
+
+' Text as a JSON string.
+Public Function JsonQuote(ByVal text As String) As String
+    Dim i As Long, c As String, out As String
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        Select Case AscW(c)
+            Case 34, 92: out = out & "\" & c
+            Case 8: out = out & "\b"
+            Case 9: out = out & "\t"
+            Case 10: out = out & "\n"
+            Case 12: out = out & "\f"
+            Case 13: out = out & "\r"
+            Case 0 To 31: out = out & "\u" & LCase$(Right$("000" & Hex$(AscW(c)), 4))
+            Case Else: out = out & c
+        End Select
+    Next
+    JsonQuote = """" & out & """"
+End Function
+
+' A number as TypeScript writes it: the shortest text that reads back as the same number.
+Public Function JsonNumber(ByVal value As Variant) As String
+    Dim x As Double, s As String, digits As String, point As Long, n As Long
+    x = Abs(CDbl(value))
+    If x = Fix(x) And x < 1E+15 Then
+        JsonNumber = Format$(value, "0")
+        Exit Function
+    End If
+    ' The first 15 digits, and where the decimal point stands after them.
+    s = Trim$(Str$(x))
+    n = InStr(s, "E")
+    If n > 0 Then
+        point = CLng(Mid$(s, n + 1))
+        s = Left$(s, n - 1)
+    End If
+    n = InStr(s, ".")
+    If n = 0 Then n = Len(s) + 1
+    point = point + n - 1
+    digits = Replace(s, ".", "")
+    Do While Left$(digits, 1) = "0"
+        digits = Mid$(digits, 2)
+        point = point - 1
+    Loop
+    ' Most need no more; a very small number has fewer digits, the largest cannot be rounded up.
+    If x < 1E-307 Or x > 1.797693134862315E+308 Then
+        ExactDigits x, digits, point
+    ElseIf Val("." & digits & "E" & point) <> x Then
+        ExactDigits x, digits, point
+    End If
+    Do While Right$(digits, 1) = "0"
+        digits = Left$(digits, Len(digits) - 1)
+    Loop
+    n = Len(digits)
+    If n <= point And point <= 21 Then
+        s = digits & String$(point - n, "0")
+    ElseIf point > 0 And point <= 21 Then
+        s = Left$(digits, point) & "." & Mid$(digits, point + 1)
+    ElseIf point > -6 And point <= 0 Then
+        s = "0." & String$(-point, "0") & digits
+    Else
+        s = Left$(digits, 1) & IIf(n > 1, "." & Mid$(digits, 2), "") & "e" & IIf(point > 0, "+", "-") & Abs(point - 1)
+    End If
+    JsonNumber = IIf(value < 0, "-", "") & s
+End Function
+
+' The fewest digits that read back as x, and where the decimal point stands after them.
+Public Sub ExactDigits(ByVal x As Double, ByRef digits As String, ByRef point As Long)
+    Dim m As Double, power As Long, high As Double, all As Variant, part As Variant, scaled As Variant, exponent As Long, partExponent As Long, n As Long, k As Long, t As Variant, size As Long
+    ' x is m * 2 ^ power, m a whole number.
+    power = Int(Log(x) / Log(2#)) - 52
+    If power < -1074 Then power = -1074
+    If power < -500 Then m = x * 2# ^ 500 / 2# ^ (power + 500) Else m = x / 2# ^ power
+    If m <> Fix(m) Then
+        m = m * 2
+        power = power - 1
+    End If
+    high = Fix(m / 67108864#)
+    all = CDec(high) * CDec(67108864) + CDec(m - high * 67108864#)
+    ' 2 ^ power as a number from 1 to 10 and a power of ten, to 27 digits.
+    scaled = CDec(1)
+    part = CDec(IIf(power < 0, 5, 2))
+    If power < 0 Then partExponent = -1
+    n = Abs(power)
+    Do While n > 0
+        If n Mod 2 = 1 Then
+            scaled = scaled * part
+            exponent = exponent + partExponent
+            If scaled >= 10 Then
+                scaled = scaled / CDec(10)
+                exponent = exponent + 1
+            End If
+        End If
+        part = part * part
+        partExponent = 2 * partExponent
+        If part >= 10 Then
+            part = part / CDec(10)
+            partExponent = partExponent + 1
+        End If
+        n = n \ 2
+    Loop
+    all = all * scaled
+    size = Len(CStr(Fix(all)))
+    For n = IIf(x < 1E-307, 1, 16) To 17
+        If size > n Then t = all / CDec(10 ^ (size - n)) Else t = all * CDec(10 ^ (n - size))
+        ' (Halfway between two, the even one.)
+        If t - Fix(t) = CDec(0.5) Then t = 2 * Fix((t + CDec(1)) / 2) Else t = Fix(t + CDec(0.5))
+        For k = 0 To 2
+            digits = CStr(t + Choose(k + 1, 0, 1, -1))
+            point = size + exponent + Len(digits) - n
+            ' (Rounded up, the largest number has no such text of 16 digits.)
+            If Not (point = 309 And Left$(digits & "0", 17) > "17976931348623158") Then
+                If Val("." & digits & "E" & point) = x Then Exit Sub
+            End If
+        Next
+    Next
+End Sub
+
+' What an object that is no Dictionary has for JSON.
+Public Function JsonObject(ByVal value As Object) As Variant
+    Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
+End Function

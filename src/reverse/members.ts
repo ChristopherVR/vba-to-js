@@ -4,7 +4,8 @@
 // `a[i][j]` is `a(i, j)`. Members with a substitute (`xs.length`, `Math.PI`, `obj.key` of a
 // Dictionary, `s[i]` of a string) are asked of the substitutes first.
 import type * as B from '@babel/types';
-import { vbaIdentifier, vbaMember } from '../bridge/names';
+import { vbaMember } from '../bridge/names';
+import { declaredNames, vbaIdentifier } from './own-names';
 import type { ExpressionWriter } from './expressions';
 import { PREC, atom, wrap, type Out } from './syntax';
 
@@ -70,7 +71,9 @@ export class MemberWriter {
 			const members = this.ctx.program.enums.get(lower(o.name));
 			if (members && !v) {
 				const ambiguous =
-					(this.ctx.program.enumMembers.get(lower(prop)) ?? 0) > 1 || this.proc.lookup(prop);
+					(this.ctx.program.enumMembers.get(lower(prop)) ?? 0) > 1 ||
+					this.proc.lookup(prop) ||
+					this.isDeclared(prop);
 				return atom(
 					ambiguous ? `${vbaIdentifier(o.name)}.${vbaMember(prop)}` : vbaIdentifier(prop),
 				);
@@ -103,6 +106,12 @@ export class MemberWriter {
 		)
 			return this.x.write(o);
 		return atom(`${this.owner(o)}.${vbaMember(prop)}`);
+	}
+
+	/** Whether a function of a hand-written file has a variable of a name, which hides an enum's. */
+	private isDeclared(name: string): boolean {
+		const { program } = this.ctx.info.source;
+		return this.ctx.handwritten && !!program && declaredNames(program).has(lower(name));
 	}
 
 	/** The object a member is read from: `new C()` needs a variable, as `(New C).m` is no VBA. */

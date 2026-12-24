@@ -7,7 +7,8 @@
 // closure) is a substitute: it writes the statements it needs before the statement being
 // written (`before`), into the procedure's prelude, and stands for a temporary.
 import type * as B from '@babel/types';
-import { vbaIdentifier, vbaMember } from '../bridge/names';
+import { vbaMember } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import { CallWriter } from './calls';
 import type { ProcedureContext } from './context';
 import { TypeInference } from './inference';

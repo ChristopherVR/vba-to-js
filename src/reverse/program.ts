@@ -11,6 +11,7 @@ import { GeneratedModules } from './generated';
 import { legalNames, type Planned } from './legal-names';
 import { ModuleWriter } from './module';
 import { identifiersIn, NameAllocator } from './names-alloc';
+import { qualifyLibrary, withoutMarks } from './own-names';
 import { verifyVbaOutput } from './output';
 import type {
 	ResolvedReverseOptions,
@@ -141,7 +142,8 @@ function written(
 		}
 		report.push(...parse, ...bag.items);
 	}
-	if (program.needsOwnRegexps && !program.regexps.own) return written(inputs, options, { own: true });
+	if (program.needsOwnRegexps && !program.regexps.own)
+		return written(inputs, options, { own: true });
 	// A file that gave no module still reports its parse errors.
 	inputs.forEach((_, k) => {
 		if (!reported.has(k)) (byFile[k] as Diagnostic[]).push(...(bags[k] as DiagnosticBag).items);
@@ -149,6 +151,12 @@ function written(
 	const diagnostics: Diagnostic[] = byFile.flat();
 	try {
 		modules.push(...generated.modules());
+		ownNames(modules, program, generated.support.name);
+		for (const [name, list] of planned)
+			planned.set(
+				name,
+				list.map((p) => ({ ...p, name: withoutMarks(p.name) })),
+			);
 		diagnostics.push(...legalNames(modules, program, names, planned));
 	} catch (error) {
 		if (!(error instanceof InvalidVbaOutput)) throw error;
@@ -156,7 +164,21 @@ function written(
 		bag.error('subset', `The project was not written: ${error.message}`, START);
 		return { modules: [], diagnostics: [...diagnostics, ...bag.items] };
 	}
-	return { modules, diagnostics };
+	return { modules, diagnostics: diagnostics.map(plainMessage) };
+}
+
+const plainMessage = <T extends { readonly message: string }>(d: T): T => {
+	const message = withoutMarks(d.message);
+	return message === d.message ? d : { ...d, message };
+};
+
+/** Names the library where a name of the program hides it (own-names.ts). */
+function ownNames(modules: ReversedModule[], program: ProgramInfo, support: string): void {
+	const translated = new Set(program.files.filter((m) => !m.handwritten).map((m) => m.name));
+	const code = qualifyLibrary(modules, support, translated);
+	modules.forEach((m, i) => {
+		modules[i] = { ...m, code: code[i] as string, diagnostics: m.diagnostics.map(plainMessage) };
+	});
 }
 
 /**

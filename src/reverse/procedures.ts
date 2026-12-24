@@ -7,10 +7,12 @@
 // handlers follow them. A closure's body is written by the same writer, with the extra
 // parameters and bindings its spec gives.
 import type * as B from '@babel/types';
-import { STATIC_PROCEDURE, vbaIdentifier } from '../bridge/names';
+import { STATIC_PROCEDURE } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import { shortType } from './declaration-style';
 import { ProcedureContext, type ModuleContext } from './context';
-import { bodyOf, isGoSubTarget } from './function-shape';
+import { bodyOf, isGoSubTarget, type FunctionLike } from './function-shape';
+import { isValue } from './value-functions';
 import { unwrapLifetimes } from './lifetimes';
 import { MachineWriter } from './machine';
 import { hasMachine, unwrapMachineCleanup } from './machine-shape';
@@ -26,6 +28,14 @@ import { readShadows } from './shadows';
 import { isNumber } from './substitutes/numbers';
 import { VARIANT } from './types';
 import { declare } from './variables';
+
+/** What calls name a function; '' for a constructor and for a function without a name. */
+function calledAs(node: FunctionLike): string {
+	if (node.type === 'FunctionDeclaration') return node.id?.name ?? '';
+	return node.type === 'ClassMethod' && node.kind === 'method' && node.key.type === 'Identifier'
+		? node.key.name
+		: '';
+}
 
 export class ProcedureWriter {
 	constructor(private readonly ctx: ModuleContext) {}
@@ -56,6 +66,8 @@ export class ProcedureWriter {
 			node.params,
 			node.body,
 			node.type === 'ClassMethod' && node.kind === 'constructor',
+			isValue(node, this.ctx),
+			calledAs(node),
 		);
 		const list = [...(spec.leading ?? []), ...node.params.map((p) => params.param(p))].join(', ');
 		const isStatic =
@@ -100,6 +112,7 @@ export class ProcedureWriter {
 				const { flag, sub } = this.ctx.generated.initialiser(home.name);
 				st.emit(`If Not ${home.name}.${flag} Then ${home.name}.${sub}`);
 			}
+			st.x.sub.lambdas.procedureOpens(node);
 			for (const s of params.setup) s(st);
 			spec.prologue?.(st);
 			st.flush();

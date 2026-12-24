@@ -1,0 +1,453 @@
+' warning substitute 4:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 6:27 An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty
+' warning substitute 6:34 An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty
+' warning substitute 10:31 The rest parameter of a function that is a value is one array argument
+' warning substitute 16:16 The rest parameter of a function that is a value is one array argument
+' warning substitute 34:16 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 35:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 36:16 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 38:16 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 40:15 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 41:13 This type has no single VBA type; the variable is a Variant, which holds any of its values
+' warning substitute 45:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 46:15 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 48:14 A function used as a value is an object whose Apply method calls it
+' warning substitute 49:15 A function used as a value is an object whose Apply method calls it
+' warning substitute 51:20 A function used as a value is an object whose Apply method calls it
+' warning substitute 51:34 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 51:67 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 52:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 53:15 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 61:31 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 61:63 A function used as a value is an object whose Apply method calls it
+' warning substitute 62:17 A function used as a value is an object whose Apply method calls it
+' warning substitute 63:53 map is a loop over the array, with the callback written in place
+' warning substitute 65:15 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 67:14 map is a loop over the array, with the callback written in place
+' warning substitute 67:25 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 67:78 map is a loop over the array, with the callback written in place
+' warning substitute 67:89 A function used as a value is an object whose Apply method calls it
+' warning substitute 34:17 An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty
+' warning substitute 34:24 An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty
+' warning substitute 36:28 An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty
+' warning substitute 36:37 An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty
+' warning substitute 36:47 An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty
+' warning substitute 38:55 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 45:15 The rest parameter of a function that is a value is one array argument
+' warning substitute 45:43 reduce is a loop over the array, with the callback written in place
+' warning substitute 46:30 The rest parameter of a function that is a value is one array argument
+' warning substitute 51:38 An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty
+' warning substitute 55:3 sort is an insertion sort written in place (stable, as in TypeScript)
+' warning substitute 65:16 An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty
+' warning substitute 65:29 An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty
+' warning substitute 65:20 An increment used as a value is written as a statement before this one
+' warning substitute 67:32 An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty
+' ==== FunctionValues.bas
+Attribute VB_Name = "FunctionValues"
+' Functions called through a value: defaults, optional and rest parameters, `undefined` for one of
+' them, and arrays that they change.
+
+Public Function named(ByVal x As Double, Optional ByVal y As Variant, Optional ByVal s As Variant) As String
+    If IsMissing(y) Or IsEmpty(y) Then y = 5
+    If IsMissing(s) Or IsEmpty(s) Then s = "n"
+    named = x & ":" & TsSupport.ToText(y) & ":" & TsSupport.ToText(s)
+End Function
+
+Public Function total(ByVal first As Double, ByVal rest As Variant) As Double
+    Dim t As Double
+    t = first
+    Dim r As Variant
+    For Each r In rest
+        t = t * 10 + r
+    Next
+    total = t
+End Function
+
+Public Function count(ByVal all As Variant) As Double
+    count = TsSupport.ArrayLength(all)
+End Function
+
+Public Function fill(ByRef list As Variant, ByVal v As Double) As Double
+    TsSupport.ArrayPush list, v, v
+    fill = TsSupport.ArrayLength(list)
+End Function
+
+Private Function apply(ByVal f As Object) As String
+    apply = TsSupport.ToText(f.Apply(1)) & " " & TsSupport.ToText(f.Apply(1, 2)) & " " & TsSupport.ToText(f.Apply(1))
+End Function
+
+Private Function grown(ByVal f As Object, ByRef list As Variant) As String
+    grown = TsSupport.ToText(f.Apply(list, 7)) & "/" & TsSupport.ArrayLength(list)
+End Function
+
+Public Sub main()
+    Dim env As FunctionValuesEnv
+    Set env = New FunctionValuesEnv
+    Dim plain As Object
+    Set plain = TsSupport.MakeFunction(New FunctionValuesFn, 1, Nothing)
+    Debug.Print TsSupport.ToText(plain.Apply()) & " " & TsSupport.ToText(plain.Apply(1)) & " " & TsSupport.ToText(plain.Apply(1, 2)) & " " & TsSupport.ToText(plain.Apply(, 3)) & " " & TsSupport.ToText(plain.Apply(4))
+    Dim mixed As Object
+    Set mixed = TsSupport.MakeFunction(New FunctionValuesFn, 2, Nothing)
+    Debug.Print TsSupport.ToText(mixed.Apply("a")) & " " & TsSupport.ToText(mixed.Apply("a", "z")) & " " & TsSupport.ToText(mixed.Apply("a", , False)) & " " & TsSupport.ToText(mixed.Apply("a", "q", False, "d"))
+    Dim maybe As Object
+    Set maybe = TsSupport.MakeFunction(New FunctionValuesFn, 3, Nothing)
+    Debug.Print TsSupport.ToText(maybe.Apply(1)) & " " & TsSupport.ToText(maybe.Apply(2, "!")) & " " & TsSupport.ToText(maybe.Apply(3))
+    Dim ages As Object
+    Set ages = TsSupport.MapFromEntries(Array(Array("ann", 3)))
+    Dim unset As Variant
+    Debug.Print TsSupport.ToText(plain.Apply(TsSupport.DictGet(ages, "ann"), TsSupport.DictGet(ages, "bob"))) & " " & TsSupport.ToText(plain.Apply(unset)) & " " & named(1, TsSupport.DictGet(ages, "bob"))
+    unset = 9
+    Debug.Print TsSupport.ToText(plain.Apply(unset)) & " " & named(2, unset) & " " & named(3, , "x")
+    Dim sum As Object
+    Set sum = TsSupport.MakeFunction(New FunctionValuesFn, 4, Nothing)
+    Dim tail As Object
+    Set tail = TsSupport.MakeFunction(New FunctionValuesFn, 5, Nothing)
+    Debug.Print TsSupport.ToText(sum.Apply()) & " " & TsSupport.ToText(sum.Apply(1)) & " " & TsSupport.ToText(sum.Apply(1, 2, 3, 4, 5)) & " " & TsSupport.ToText(tail.Apply("h")) & " " & TsSupport.ToText(tail.Apply("h", "a", "b"))
+    Dim all As Object
+    Set all = TsSupport.MakeFunction(New FunctionValuesFn, 6, Nothing)
+    Dim join As Object
+    Set join = TsSupport.MakeFunction(New FunctionValuesFn, 7, Nothing)
+    Debug.Print TsSupport.ToText(all.Apply()) & " " & TsSupport.ToText(all.Apply(1, "b", Nothing, 4)) & " " & TsSupport.ToText(join.Apply(1)) & " " & TsSupport.ToText(join.Apply(1, 2, 3, 4)) & " " & CStr(total(1, Array(2))) & " " & CStr(count(Array(1, 2, 3)))
+    Debug.Print apply(TsSupport.MakeFunction(New FunctionValuesFn, 8, Nothing)) & " " & apply(TsSupport.MakeFunction(New FunctionValuesFn, 9, Nothing)) & " " & apply(TsSupport.MakeFunction(New FunctionValuesFn, 10, Nothing))
+    Dim add As Object
+    Set add = TsSupport.MakeFunction(New FunctionValuesFn, 11, Nothing)
+    Dim wipe As Object
+    Set wipe = TsSupport.MakeFunction(New FunctionValuesFn, 12, Nothing)
+    Dim xs
+    xs = Array(1)
+    Debug.Print TsSupport.ToText(add.Apply(xs)) & " " & TsSupport.ToText(add.Apply(xs)) & " " & VBA.Join(xs, ",")
+    wipe.Apply xs, 8
+    add.Apply xs
+    Debug.Print VBA.Join(xs, ",") & " " & grown(TsSupport.MakeFunction(New FunctionValuesFn, 13, Nothing), xs) & " " & grown(TsSupport.MakeFunction(New FunctionValuesFn, 14, Nothing), xs) & " " & VBA.Join(xs, ",")
+    Dim filled As Object
+    Set filled = TsSupport.MakeFunction(New FunctionValuesFn, 14, Nothing)
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i2 As Long
+    Dim kept3 As Variant
+    Dim kept2 As Double
+    Dim kept As Variant
+    TsSupport.LetAny kept, filled.Apply(xs, 0)
+    kept2 = TsSupport.ArrayLength(xs)
+    TsSupport.LetAny kept3, add.Apply(Array(1, 2))
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
+    For i2 = LBound(xs) To UBound(xs)
+        Dim v As Double
+        v = xs(i2)
+        Dim i As Long
+        i = i2 - LBound(xs)
+        TsSupport.LetAny result, v * i
+        If IsObject(result) Then Set mapped(i2 - LBound(xs)) = result Else mapped(i2 - LBound(xs)) = result
+    Next
+    Debug.Print TsSupport.ToText(kept) & " " & CStr(kept2) & " " & TsSupport.ToText(kept3) & " " & VBA.Join(mapped, ",")
+    env.calls = 0
+    Dim lazy As Object
+    Set lazy = TsSupport.MakeFunction(New FunctionValuesFn, 15, env)
+    Debug.Print TsSupport.ToText(lazy.Apply()) & " " & TsSupport.ToText(lazy.Apply(5)) & " " & TsSupport.ToText(lazy.Apply()) & " " & TsSupport.ToText(lazy.Apply(1, 1)) & " " & CStr(env.calls)
+    Dim items2 As Variant
+    Dim items As Variant
+    items = Array(1, 2)
+    Dim mapped2 As Variant
+    Dim result2 As Variant
+    Dim i3 As Long
+    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(items))
+    For i3 = LBound(items) To UBound(items)
+        TsSupport.LetAny result2, TsSupport.MakeFunction(New FunctionValuesFn, 16, Nothing).Apply(items(i3), i3 - LBound(items), items)
+        If IsObject(result2) Then Set mapped2(i3 - LBound(items)) = result2 Else mapped2(i3 - LBound(items)) = result2
+    Next
+    items2 = Array(3, 4)
+    Dim mapped3 As Variant
+    Dim result3 As Variant
+    Dim i4 As Long
+    mapped3 = TsSupport.NewArray(TsSupport.ArrayLength(items2))
+    For i4 = LBound(items2) To UBound(items2)
+        TsSupport.LetAny result3, TsSupport.MakeFunction(New FunctionValuesFn, 6, Nothing).Apply(items2(i4), i4 - LBound(items2), items2)
+        If IsObject(result3) Then Set mapped3(i4 - LBound(items2)) = result3 Else mapped3(i4 - LBound(items2)) = result3
+    Next
+    Debug.Print VBA.Join(mapped2, ",") & " " & VBA.Join(mapped3, ",")
+End Sub
+
+Public Function TsLambdamainplain(Optional ByVal x As Variant, Optional ByVal y As Variant) As String
+    If IsMissing(x) Or IsEmpty(x) Then x = 5
+    If IsMissing(y) Or IsEmpty(y) Then y = 6
+    TsLambdamainplain = TsSupport.ToText(x) & "-" & TsSupport.ToText(y)
+End Function
+
+Public Function TsLambdamainmixed(ByVal a As String, Optional ByVal b As Variant, Optional ByVal c As Variant, Optional ByVal d As Variant) As String
+    If IsMissing(b) Or IsEmpty(b) Then b = "b"
+    If IsMissing(c) Or IsEmpty(c) Then c = True
+    If IsMissing(d) Or IsEmpty(d) Then d = a & b
+    TsLambdamainmixed = a & TsSupport.ToText(b) & TsSupport.ToText(c) & TsSupport.ToText(d)
+End Function
+
+Public Function TsLambdamainmaybe(ByVal x As Double, Optional ByVal note As Variant) As String
+    If IsMissing(note) Then note = Empty
+    Dim choice As String
+    If IsEmpty(note) Then
+        choice = CStr(x)
+    Else
+        choice = x & TsSupport.ToText(note)
+    End If
+    TsLambdamainmaybe = choice
+End Function
+
+Public Function TsLambdamainsum(ByVal ns As Variant) As Double
+    Dim result As Variant
+    Dim i2 As Long
+    result = 0
+    For i2 = LBound(ns) To UBound(ns)
+        Dim a As Variant
+        TsSupport.LetAny a, result
+        Dim b As Double
+        b = ns(i2)
+        TsSupport.LetAny result, a + b
+    Next
+    TsLambdamainsum = result
+End Function
+
+Public Function TsLambdamaintail(ByVal head As String, ByVal rest As Variant) As String
+    TsLambdamaintail = head & "(" & Join(rest, ",") & ")" & TsSupport.ArrayLength(rest)
+End Function
+
+Public Function TsLambdamainLambda(ByVal a As Variant, Optional ByVal b As Variant) As Variant
+    If IsMissing(b) Or IsEmpty(b) Then b = 8
+    TsLambdamainLambda = CStr(TsSupport.ToText(a + b))
+End Function
+
+Public Function TsLambdamainLambda2(ByVal a As Variant) As Variant
+    TsLambdamainLambda2 = CStr(TsSupport.ToText(a))
+End Function
+
+Public Function TsLambdamainadd(ByRef l As Variant) As Double
+    TsLambdamainadd = TsSupport.ArrayPush(l, TsSupport.ArrayLength(l))
+End Function
+
+Public Sub TsLambdamainwipe(ByRef l As Variant, ByVal v As Double)
+    l(0) = v
+    Dim current As Variant
+    Dim j As Long
+    Dim result As Variant
+    Dim i2 As Long
+    For i2 = LBound(l) + 1 To UBound(l)
+        TsSupport.LetAny current, l(i2)
+        j = i2 - 1
+        Do While j >= LBound(l)
+            Dim a As Double
+            a = l(j)
+            Dim b As Double
+            b = current
+            TsSupport.LetAny result, b - a
+            If result <= 0 Then Exit Do
+            TsSupport.LetAny l(j + 1), l(j)
+            j = j - 1
+        Loop
+        TsSupport.LetAny l(j + 1), current
+    Next
+End Sub
+
+Public Function TsLambdamainLambda3(ByRef l As Variant, ByVal v As Variant) As Double
+    TsLambdamainLambda3 = TsSupport.ArrayPush(l, v)
+End Function
+
+Public Function TsLambdamainlazy(ByVal env As FunctionValuesEnv, Optional ByVal n As Variant, Optional ByVal m As Variant) As Double
+    If IsMissing(n) Or IsEmpty(n) Then
+        env.calls = env.calls + 1
+        n = env.calls
+    End If
+    If IsMissing(m) Or IsEmpty(m) Then TsSupport.LetAny m, n * 2
+    TsLambdamainlazy = n + m
+End Function
+
+Public Function TsLambdamainLambda4(ByVal v As Variant, ByVal i As Variant, Optional ByVal whole As Variant) As Variant
+    If IsMissing(whole) Or IsEmpty(whole) Then whole = Array(9)
+    Dim value As Variant
+    TsSupport.LetAny value, v + i + TsSupport.ArrayLength(whole)
+    If IsObject(value) Then Set TsLambdamainLambda4 = value Else TsLambdamainLambda4 = value
+End Function
+' ==== FunctionValuesEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "FunctionValuesEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public calls As Variant
+' ==== FunctionValuesFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "FunctionValuesFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByRef a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant, Optional ByVal a4 As Variant, Optional ByVal a5 As Variant, Optional ByVal a6 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, FunctionValues.TsLambdamainplain(a1, a2)
+        Case 2
+            TsSupport.LetAny result, FunctionValues.TsLambdamainmixed(a1, a2, a3, a4)
+        Case 3
+            TsSupport.LetAny result, FunctionValues.TsLambdamainmaybe(a1, a2)
+        Case 4
+            TsSupport.LetAny result, FunctionValues.TsLambdamainsum(TsSupport.RestItems(a1, a2, a3, a4, a5, a6))
+        Case 5
+            TsSupport.LetAny result, FunctionValues.TsLambdamaintail(a1, TsSupport.RestItems(a2, a3, a4, a5, a6))
+        Case 6
+            TsSupport.LetAny result, FunctionValues.count(TsSupport.RestItems(a1, a2, a3, a4, a5, a6))
+        Case 7
+            TsSupport.LetAny result, FunctionValues.total(a1, TsSupport.RestItems(a2, a3, a4, a5, a6))
+        Case 8
+            TsSupport.LetAny result, FunctionValues.named(a1, a2, a3)
+        Case 9
+            TsSupport.LetAny result, FunctionValues.TsLambdamainLambda(a1, a2)
+        Case 10
+            TsSupport.LetAny result, FunctionValues.TsLambdamainLambda2(a1)
+        Case 11
+            TsSupport.LetAny result, FunctionValues.TsLambdamainadd(a1)
+        Case 12
+            FunctionValues.TsLambdamainwipe a1, a2
+        Case 13
+            TsSupport.LetAny result, FunctionValues.TsLambdamainLambda3(a1, a2)
+        Case 14
+            TsSupport.LetAny result, FunctionValues.fill(a1, a2)
+        Case 15
+            TsSupport.LetAny result, FunctionValues.TsLambdamainlazy(Env, a1, a2)
+        Case 16
+            TsSupport.LetAny result, FunctionValues.TsLambdamainLambda4(a1, a2, a3)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).
+Public Function MapFromEntries(ByVal entries As Variant) As Object
+    Dim out As Object, pair As Variant
+    Set out = CreateObject("Scripting.Dictionary")
+    For Each pair In entries
+        If IsObject(pair(LBound(pair) + 1)) Then
+            Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        Else
+            out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        End If
+    Next
+    Set MapFromEntries = out
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' What a rest parameter gets: the arguments given, without the missing ones at the end.
+Public Function RestItems(ParamArray items() As Variant) As Variant
+    Dim out As Variant, n As Long, i As Long
+    n = UBound(items)
+    Do While n >= 0
+        If Not IsMissing(items(n)) Then Exit Do
+        n = n - 1
+    Loop
+    out = Array()
+    For i = 0 To n
+        If IsMissing(items(i)) Then ArrayPush out, Empty Else ArrayPush out, items(i)
+    Next
+    RestItems = out
+End Function

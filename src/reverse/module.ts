@@ -8,7 +8,7 @@
 // declarations are put in VBA's order and initialised (module-init.ts). The procedures a
 // substitute adds (a closure's body) follow the declaration that needed them.
 import type * as B from '@babel/types';
-import { vbaIdentifier } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import { ClassWriter } from './classes';
 import { ModuleInit } from './module-init';
 import { moduleScope } from './module-scope';

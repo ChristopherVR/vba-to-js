@@ -3,6 +3,7 @@
 // `NameAllocator` knows every name already taken, in VBA's case-insensitive sense, and hands
 // out `base`, `base2`, `base3`, ... skipping those and VBA's keywords.
 import { isVbaKeyword } from '../bridge/vba-names';
+import { withoutMarks } from './own-names';
 
 /** At most this many nodes are visited when collecting names. */
 const BUDGET = 2_000_000;
@@ -73,6 +74,8 @@ export class NameAllocator {
 			const candidate = n === 1 ? stem : `${stem}${n}`;
 			if (candidate.length > 255) return this.fresh('tmp');
 			if (this.has(candidate) || isVbaKeyword(candidate)) continue;
+			// (`joinMARK2` ends up as `join2`.)
+			if (n > 1 && this.has(withoutMarks(candidate))) continue;
 			this.next.set(key, n + 1);
 			this.reserve(candidate);
 			return candidate;

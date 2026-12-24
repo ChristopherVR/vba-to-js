@@ -1,5 +1,5 @@
 import type * as B from '@babel/types';
-import { vbaIdentifier } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import type { StatementWriter } from './statements';
 
 /** An On GoSub to local subroutines is a switch over the checked branch number.

@@ -11,9 +11,9 @@ import {
 	LIBRARY_OF_TS,
 	OPERATOR_OF_HELPER,
 	isImplicitConversion,
-	vbaIdentifier,
 	vbaMember,
 } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import { vbaName, vbaNameProblem } from '../bridge/vba-names';
 import { isLibraryProcedure } from '../front/library';
 import { declaredLengthCall } from './declared-length';

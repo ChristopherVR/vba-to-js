@@ -6,6 +6,8 @@ class Box {
 	n = 1;
 	items: number[] = [1, 2, 3, 4, 5, 6];
 	log = '';
+	left = 3;
+	mid(a: number, len = this.left): number { this.left = a; return len; }
 	up(): number { this.n += 1; return this.n; }
 	mark(s: string): string { this.log += s; return s; }
 	size(): number { return this.items.length * 10 + this.n; }
@@ -19,9 +21,10 @@ function next(): number { g += 1; return g; }
 function put(v: number): number { g = v; return v; }
 function peek(): number { return g; }
 function show(a: number, b: number, c: number): string { return \`\${a}/\${b}/\${c}\`; }
+function replace(split: number, round = split + g, ...rest: number[]): number { return split - round * 2 + rest.length; }
 function extra(a: number, b = a + g): number { return a * 3 + b; }
 function sum(a: number, b: number): number { return a + 2 * b; }
-function glue(a: string, b: string): string { return a + '-' + b; }
+function join(a: string, b: string): string { return a + '-' + b; }
 function grow(list: number[], v: number): number { list.push(v); return list.length; }
 function total(list: number[], k: number): number { let t = k; for (const v of list) t += v; return t; }
 function touch(box: Box, v: number): number { box.n = v; return v + 1; }
@@ -37,10 +40,15 @@ const STATE = `	let i = 1;
 	const ages = new Map<string, number>([['k', 1], ['a', 2]]);
 	const bag: { list?: number[] } = { list: [1, 2] };
 	const tick = (): number => { c += 1; return c; };
+	const right = (a = tick(), chr = a + 1, ...rest: number[]): number => a * 100 + chr * 10 + rest.length;
+	const trim = (a: number, b?: number): number => (b === undefined ? a : a - b);
+	const rec: Record<string, number> = { x: 1, y: 2 };
+	let err = 4;
+	let unset: number | undefined;
 	g = 1;`;
 
 const REST =
-	'i, j, s, c, xs.join(), o.n, o.m, b.n, b.items.join(), b.log, g, [...ages.values()].join(), bag.list!.join()';
+	'i, j, s, c, xs.join(), o.n, o.m, b.n, b.items.join(), b.log, g, [...ages.values()].join(), bag.list!.join(), err, b.left, Object.values(rec).join()';
 
 class Generator {
 	constructor(private state: number) {}
@@ -106,6 +114,12 @@ class Generator {
 					'++b.twice',
 					'ages.size',
 					'bag.list!.length',
+					'err',
+					'err++',
+					'b.left',
+					'(b.left += 2)',
+					"rec['x']!",
+					"rec['y']!++",
 				],
 			]);
 		const n = (): string => this.number(depth - 1);
@@ -129,6 +143,16 @@ class Generator {
 			() => `(ages.get('k')! + ${n()})`,
 			() => `(bag.list?.push(${n()}) ?? 0)`,
 			() => `extra(${n()})`,
+			() => `replace(${n()})`,
+			() => `replace(${n()}, ${n()}, ${n()}, ${n()})`,
+			() => `right()`,
+			() => `right(${n()})`,
+			() => `right(undefined, ${n()})`,
+			() => `right(${n()}, unset, ${n()})`,
+			() => `trim(${n()}, ${this.one(['unset', 'undefined', '2', 'err--'])})`,
+			() => `b.mid(${n()})`,
+			() => `b.mid(${n()}, ${n()})`,
+			() => `(err = ${n()})`,
 			() => `(xs[${this.index(depth - 1)}] = ${n()})`,
 			() => `(xs[${this.index(depth - 1)}] += ${n()})`,
 			() => `xs[${this.index(depth - 1)}]`,
@@ -184,12 +208,14 @@ class Generator {
 			() => `(${t()} + ${t()})`,
 			() => `(${t()} + ${n()})`,
 			() => `\`\${${n()}} \${${t()}} \${${n()}}\``,
-			() => `glue(${t()}, ${t()})`,
+			() => `join(${t()}, ${t()})`,
 			() => `show(${n()}, ${n()}, ${n()})`,
 			() => `show(...[${n()}, ${n()}, ${n()}])`,
 			() => `[${n()}, ${n()}, ${n()}].join()`,
 			() => `[${n()}, ...xs, ${n()}].join()`,
 			() => `Object.values({ a: ${n()}, b: ${n()}, c: ${n()} }).join()`,
+			() => `Object.values({ ...rec, y: ${n()}, ...rec }).join()`,
+			() => `JSON.stringify({ x: ${n()}, ...rec, z: ${n()}, ...{ y: ${n()} } })`,
 			() => `(s = ${t()})`,
 			() => `b.mark(${t()})`,
 			() => `xs.splice(${this.index(depth - 1)}, 1, ${n()}).join()`,

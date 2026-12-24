@@ -191,12 +191,22 @@ export function visitOwn(root: unknown, visit: (n: B.Node) => boolean | void): v
 	}
 }
 
+/** Whether a function is declared to give something back. */
+function saysResult(fn: FunctionLike): boolean {
+	const type = fn.returnType?.type === 'TSTypeAnnotation' ? fn.returnType.typeAnnotation : null;
+	return !!type && !/^TS(?:Void|Undefined|Never)Keyword$/.test(type.type);
+}
+
 /** The statements of a function's body (an expression body is `return expression`). */
 export function bodyOf(fn: FunctionLike): B.Statement[] {
 	if (fn.body.type === 'BlockStatement') return fn.body.body;
-	if (isStatementLike(fn.body) && fn.body.type === 'CallExpression')
+	if (isStatementLike(fn.body) && fn.body.type === 'CallExpression' && !saysResult(fn))
 		return [
-			{ type: 'ExpressionStatement', expression: fn.body, loc: fn.body.loc } as B.ExpressionStatement,
+			{
+				type: 'ExpressionStatement',
+				expression: fn.body,
+				loc: fn.body.loc,
+			} as B.ExpressionStatement,
 		];
 	const ret: B.ReturnStatement = {
 		type: 'ReturnStatement',
@@ -222,7 +232,7 @@ export function returnsValue(fn: FunctionLike): boolean {
 /**
  * An arrow expression whose value is deliberately discarded or is normally unused.
  */
-function isStatementLike(e: B.Expression): boolean {
+export function isStatementLike(e: B.Expression): boolean {
 	if (e.type === 'UnaryExpression' && e.operator === 'void') return true;
 	if (e.type !== 'CallExpression') return false;
 	const c = e.callee;

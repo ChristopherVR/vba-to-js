@@ -4,7 +4,8 @@
 // `return` (`Exit Sub`, or `F = x` in a Function).
 import type * as B from '@babel/types';
 import { bare } from './substitutes/bare';
-import { vbaIdentifier, vbaMember } from '../bridge/names';
+import { vbaMember } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import { basicStore, unknownStore, variantStore } from './basic';
 import { fileText } from './files';
 import { propertyStore, variantInvocation } from './function-shape';

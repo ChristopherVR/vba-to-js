@@ -228,6 +228,7 @@ export class Substitutes {
 	call(e: B.CallExpression): Out | null {
 		const refused = refusedGlobal(this.x, e.callee);
 		if (refused) return this.x.unsupported(e, refused);
+		if (this.isOfModule(e.callee)) return null;
 		return (
 			this.support.call(e) ??
 			this.responses.call(e) ??
@@ -242,10 +243,24 @@ export class Substitutes {
 		);
 	}
 
+	/** `lib.join(a)` of a module imported whole: its own function, not a method of an array. */
+	private isOfModule(callee: B.Node): boolean {
+		if (callee.type !== 'MemberExpression' || callee.object.type !== 'Identifier') return false;
+		const { name } = callee.object;
+		return (
+			this.ctx.handwritten &&
+			this.ctx.namespaces.has(name) &&
+			!this.x.proc.lookup(name) &&
+			callee.property.type === 'Identifier' &&
+			this.x.functions.named(callee.property.name).some((f) => f.type === 'FunctionDeclaration')
+		);
+	}
+
 	/** A call written as a statement with a substitute's statement form, or null. */
 	callStatement(e: B.CallExpression): string[] | null {
 		const refused = refusedGlobal(this.x, e.callee);
 		if (refused) return this.discard(this.x.unsupported(e, refused));
+		if (this.isOfModule(e.callee)) return null;
 		const lines =
 			this.support.callStatement(e) ??
 			this.lambdas.callStatement(e) ??

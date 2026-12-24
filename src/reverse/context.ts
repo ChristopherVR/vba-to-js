@@ -4,7 +4,8 @@
 // the statement being written (`prelude`).
 import type * as B from '@babel/types';
 import { vbaNameOf } from '../bridge/identifiers';
-import { vbaIdentifier, vbaMember } from '../bridge/names';
+import { vbaMember } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import { vbaNameProblem } from '../bridge/vba-names';
 import type { DiagnosticBag } from '../front/diagnostics';
 import { CommentCursor } from './comments';

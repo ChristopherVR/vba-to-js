@@ -16,10 +16,13 @@ export interface Callback {
 	call(args: readonly string[], result: string | null): void;
 	/** The type of what it returns, when known. */
 	readonly resultType: VbaType | null;
+	/** Whether it may use the last argument an array method gives: the array. */
+	readonly takesArray: boolean;
 }
 
 /** A function expression written in place. */
 export class InlineCallback implements Callback {
+	readonly takesArray = true;
 	readonly resultType: VbaType | null;
 
 	constructor(
@@ -105,6 +108,7 @@ export class InlineCallback implements Callback {
 
 /** A callback that is a value: a module function called by name, or a function value. */
 export class ValueCallback implements Callback {
+	readonly takesArray: boolean;
 	readonly resultType: VbaType | null = null;
 
 	constructor(
@@ -115,7 +119,9 @@ export class ValueCallback implements Callback {
 			readonly params: number | null;
 			readonly direct: boolean;
 		},
-	) {}
+	) {
+		this.takesArray = target.params !== null || x.functions.takesMany;
+	}
 
 	call(args: readonly string[], result: string | null): void {
 		const used = this.target.params === null ? args : args.slice(0, this.target.params);

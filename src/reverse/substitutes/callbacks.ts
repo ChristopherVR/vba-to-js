@@ -176,7 +176,8 @@ export class CallbackWriter {
 			});
 			st.w.line('Next');
 		};
-		const call = (fn: Callback, args: string[], into: string | null): void => fn.call(args, into);
+		const call = (fn: Callback, args: string[], into: string | null): void =>
+			fn.call(fn.takesArray ? [...args, a] : args, into);
 		let out: Out = atom('Empty');
 		switch (name) {
 			case 'forEach':

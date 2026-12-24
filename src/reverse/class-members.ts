@@ -6,7 +6,7 @@
 //   the constructor sets;
 // - an interface with methods is a class module of empty procedures that classes `Implements`.
 import type * as B from '@babel/types';
-import { vbaIdentifier } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import type { ModuleContext } from './context';
 import { interfaceMethod } from './interface-members';
 import { ProcedureWriter } from './procedures';

@@ -99,6 +99,23 @@ Public Function ArrayShift(ByRef arr As Variant) As Variant
 	End If
 End Function`,
 	),
+	RestItems: P(
+		['ArrayPush'],
+		`' What a rest parameter gets: the arguments given, without the missing ones at the end.
+Public Function RestItems(ParamArray items() As Variant) As Variant
+	Dim out As Variant, n As Long, i As Long
+	n = UBound(items)
+	Do While n >= 0
+		If Not IsMissing(items(n)) Then Exit Do
+		n = n - 1
+	Loop
+	out = Array()
+	For i = 0 To n
+		If IsMissing(items(i)) Then ArrayPush out, Empty Else ArrayPush out, items(i)
+	Next
+	RestItems = out
+End Function`,
+	),
 	ArrayUnshift: P(
 		['ArrayConcat', 'ArrayLength'],
 		`' Puts items at the start of an array (xs.unshift(a, b)) and gives back its new length.

@@ -6,7 +6,7 @@
 // `Keys` and `Items`; a Set is a Dictionary whose keys are its values. `Object.keys(o)`,
 // `Object.values(o)`, `Object.entries(o)` and `Object.assign` work on the Dictionary too.
 import type * as B from '@babel/types';
-import { vbaIdentifier } from '../../bridge/names';
+import { vbaIdentifier } from '../own-names';
 import { parameterisedConstructor } from '../function-shape';
 import type { ExpressionWriter } from '../expressions';
 import { JsonPlaces } from './json-places';
@@ -41,11 +41,15 @@ export class CollectionWriter {
 
 	/** `{ a: 1, b }` as a Dictionary. */
 	object(e: B.ObjectExpression): Out {
-		const args: string[] = [];
-		const spreads: string[] = [];
+		let args: string[] = [];
+		// What is spread, and the items between: later ones win.
+		const parts: string[] = [];
+		const made = (): string => `${this.support.call('NewObject')}(${args.join(', ')})`;
 		for (const p of e.properties) {
 			if (p.type === 'SpreadElement') {
-				spreads.push(this.x.text(p.argument));
+				if (args.length > 0) parts.push(made());
+				args = [];
+				parts.push(this.x.text(p.argument));
 				continue;
 			}
 			if (p.type === 'ObjectMethod') {
@@ -69,9 +73,10 @@ export class CollectionWriter {
 			e,
 			'An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)',
 		);
-		const made = `${this.support.call('NewObject')}(${args.join(', ')})`;
-		if (spreads.length === 0) return atom(made);
-		return atom(`${this.support.call('MergeObjects')}(${[...spreads, made].join(', ')})`);
+		if (parts.length === 0) return atom(made());
+		const isSpreads = e.properties.every((p) => p.type === 'SpreadElement');
+		if (args.length > 0 || isSpreads) parts.push(made());
+		return atom(`${this.support.call('MergeObjects')}(${parts.join(', ')})`);
 	}
 
 	/** `o.a` of a Dictionary-backed object, `m.size`, `s.size`. */

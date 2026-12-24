@@ -2,6 +2,7 @@
 // `#private` members, generators, local classes and tagged templates, rewritten in the syntax tree
 // before anything reads it. The writers then meet only what they have a VBA form for, and what a
 // pass leaves alone is refused where it is written.
+import { arrowResults } from './arrow-results';
 import { localClasses } from './local-classes';
 import { caught } from './caught';
 import { classValues } from './class-values';
@@ -68,6 +69,7 @@ export function desugar(
 	const regexps = regexpForms(project, least);
 	fetches(project);
 	promises(project);
+	arrowResults(project);
 	plainCalls(project);
 	plainTargets(project);
 	generators(project);

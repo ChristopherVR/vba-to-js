@@ -8,7 +8,7 @@
 // - a `const` object of constants is one constant per property (`Limits.max` is `Limits_max`);
 // - a string enum is one constant per member.
 import type * as B from '@babel/types';
-import { vbaIdentifier } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import type { ModuleContext } from './context';
 import { declarationOf } from './program-info';
 import type { StatementWriter } from './statements';

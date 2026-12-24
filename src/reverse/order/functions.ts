@@ -4,6 +4,7 @@
 import type * as B from '@babel/types';
 import { find, isFunction, keyName } from '../desugar/rewrite';
 import type { ProgramInfo } from '../program-info';
+import { CallArguments } from './arguments';
 import {
 	EffectFinder,
 	ofItsOwn,
@@ -30,7 +31,7 @@ const add = <K, V>(map: Map<K, V[]>, key: K, value: V): void => {
 const NONE: readonly B.Node[] = [];
 
 /** The names a pattern or a parameter declares. */
-function namesIn(p: B.Node | null | undefined): string[] {
+export function namesIn(p: B.Node | null | undefined): string[] {
 	switch (p?.type) {
 		case 'Identifier':
 			return [p.name];
@@ -71,11 +72,15 @@ export class ProgramFunctions implements Callables {
 	private readonly namespaces = new Set<string>();
 	private readonly renamed = new Map<string, string>();
 
+	/** What the calls of the program pass. */
+	readonly given: CallArguments;
+
 	constructor(program: ProgramInfo) {
 		const files = new Set(
 			program.files.flatMap((f) => (f.source.program ? [f.source.program] : [])),
 		);
 		for (const file of files) this.collect(file);
+		this.given = new CallArguments(files);
 		for (const name of this.passed)
 			for (const f of [...this.named(name), ...this.method(name)])
 				if (!this.held.includes(f)) this.held.push(f);
@@ -105,6 +110,24 @@ export class ProgramFunctions implements Callables {
 
 	values(): readonly B.Node[] {
 		return this.held;
+	}
+
+	/** Whether a function of a name is used as a value. */
+	isPassed(name: string): boolean {
+		if (this.passed.has(name)) return true;
+		for (const [local, own] of this.renamed)
+			if (own === name && this.passed.has(local)) return true;
+		return false;
+	}
+
+	/** Whether a function value has a third parameter, or takes all it is given. */
+	get takesMany(): boolean {
+		return this.held.some(
+			(f) =>
+				isFunction(f) &&
+				'params' in f &&
+				(f.params.length > 2 || f.params.at(-1)?.type === 'RestElement'),
+		);
 	}
 
 	/** What evaluating an expression of a procedure does, with all it calls. */

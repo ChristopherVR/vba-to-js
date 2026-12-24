@@ -19,8 +19,8 @@ import {
 	RESULT_TYPES,
 	STORED_MEMBERS,
 	WATCHED_FIELDS,
-	vbaIdentifier,
 } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import { setterOf } from './class-info';
 import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';

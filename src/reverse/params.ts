@@ -6,10 +6,11 @@
 // is a ByRef Variant (the array literal it gets is a Variant array, and TypeScript callers see
 // what the callee does to it); a function parameter is an Object (a function value).
 import type * as B from '@babel/types';
-import { vbaIdentifier } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import type { ModuleContext, ProcedureContext } from './context';
 import { shortType } from './declaration-style';
 import { packedRests, passesOn, restAfterOptional } from './packed-rest';
+import { checkpoint } from './order/checkpoint';
 import type { StatementWriter } from './statements';
 import { VARIANT, heldArray, listType, type VbaType } from './types';
 import { isConstant, isDefault } from './variables';
@@ -92,6 +93,10 @@ export class ParameterWriter {
 		private readonly body: B.Node | null = null,
 		/** A constructor, which the function that stands for `new` calls with what it was given. */
 		private readonly passedOn = false,
+		/** Whether the function is called through a value, which gives it every argument. */
+		private readonly isValue = false,
+		/** What the calls name the function. */
+		private readonly name = '',
 	) {}
 
 	/** A parameter as VBA. */
@@ -108,11 +113,15 @@ export class ParameterWriter {
 			const left = node.left;
 			const t = left.type === 'Identifier' ? annotated(left, this.ctx) : VARIANT;
 			const constant = isConstant(right, this.st.x) && !t.object && !t.list;
-			if (this.ctx.handwritten && left.type === 'Identifier' && (!constant || this.passedOn)) {
+			if (
+				this.ctx.handwritten &&
+				left.type === 'Identifier' &&
+				(!constant || this.passedOn || this.isValue || this.mayBeUndefined(p))
+			) {
 				const own = property
 					? this.proc.names.fresh(`${vbaIdentifier(left.name)}Value`)
 					: vbaIdentifier(left.name);
-				return this.missingDefault(left, right, t, own);
+				return this.missingDefault(left, right, t, own, this.isValue || this.mayBeUndefined(p));
 			}
 			// A default that is the type's own initial value is VBA's default anyway.
 			const missing = missingInitializer(right, this.ctx);
@@ -129,7 +138,8 @@ export class ParameterWriter {
 			this.proc.declare(id, { vbaName: name, type, ref: false }, node.argument);
 			if (this.ctx.handwritten) {
 				const optional = restAfterOptional(this.list);
-				const packed = packedRests(this.ctx.info.source.program?.body ?? []).has(node);
+				const packed =
+					this.isValue || packedRests(this.ctx.info.source.program?.body ?? [], this.ctx).has(node);
 				if (optional && !packed)
 					this.ctx.unsupported(
 						node,
@@ -138,9 +148,11 @@ export class ParameterWriter {
 				else if (packed)
 					this.ctx.substitute(
 						node,
-						optional
-							? 'VBA has no ParamArray after an Optional parameter: the rest parameter is one array argument, and each call passes its items as an array'
-							: 'A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each call passes its items as an array',
+						this.isValue
+							? 'The rest parameter of a function that is a value is one array argument'
+							: optional
+								? 'VBA has no ParamArray after an Optional parameter: the rest parameter is one array argument, and each call passes its items as an array'
+								: 'A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each call passes its items as an array',
 					);
 				if (packed || optional) return `${optional ? 'Optional ' : ''}ByVal ${name} As Variant`;
 				if (this.body && passesOn(node, this.body)) {
@@ -190,6 +202,12 @@ export class ParameterWriter {
 		return `${optional ? 'Optional ' : ''}${passing}${name}${clause}${def}`;
 	}
 
+	/** Whether a call gives a parameter `undefined` that VBA does not see as left out. */
+	private mayBeUndefined(p: B.Node): boolean {
+		const { given } = this.ctx.program.functions;
+		return this.name !== '' && given.mayBeUndefined(this.name, this.list.indexOf(p));
+	}
+
 	/** Drop only the translator's leading normalization of a matching parameter. */
 	dropOptionalSetup(body: B.Statement[]): B.Statement[] {
 		if (this.ctx.handwritten) return body;
@@ -224,18 +242,37 @@ export class ParameterWriter {
 		right: B.Expression,
 		t: VbaType,
 		name: string,
+		maybeEmpty: boolean,
 	): string {
+		// `whole = [9]` says what it is as well as a type does.
+		const given = left.typeAnnotation ? null : this.st.x.kindOf(right);
+		if (given?.object || given?.list) t = given;
 		const type: VbaType = t.object || t.list ? t : VARIANT;
 		this.proc.declare(left.name, { vbaName: name, type, ref: false }, left);
 		this.ctx.substitute(
 			left,
 			this.passedOn
 				? 'The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on'
-				: 'A default VBA cannot hold as a constant: the parameter is an Optional Variant, given its default when IsMissing',
+				: maybeEmpty
+					? 'An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty'
+					: 'A default VBA cannot hold as a constant: the parameter is an Optional Variant, given its default when IsMissing',
 		);
 		this.setup.push((st) => {
+			const test = maybeEmpty ? `IsMissing(${name}) Or IsEmpty(${name})` : `IsMissing(${name})`;
+			const back = checkpoint(st.x);
 			const value = st.x.text(right);
-			st.emit(`If IsMissing(${name}) Then ${st.x.store(name, right, value, t.object ? t : null)}`);
+			if (st.proc.prelude.length === 0) {
+				st.emit(`If ${test} Then ${st.x.store(name, right, value, t.object ? t : null)}`);
+				return;
+			}
+			// What the default needs first runs only for the default.
+			back();
+			st.emit(`If ${test} Then`);
+			st.nested(() => {
+				const text = st.x.text(right);
+				st.emit(st.x.store(name, right, text, t.object ? t : null));
+			});
+			st.w.line('End If');
 		});
 		return `Optional ByVal ${name} As Variant`;
 	}

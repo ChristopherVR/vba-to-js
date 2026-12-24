@@ -3,7 +3,8 @@
 // `parse` takes goes over the parsed value (`JsonRevived`). An object of a class is what its `toJSON`
 // gives, else a Dictionary of its fields, which `JsonObject` reads for each class of the program.
 import type * as B from '@babel/types';
-import { vbaIdentifier, vbaMember } from '../../bridge/names';
+import { vbaMember } from '../../bridge/names';
+import { vbaIdentifier } from '../own-names';
 import type { ExpressionWriter } from '../expressions';
 import { P, type SupportProcedure } from '../support-procedure';
 import { atom, stringOut, type Out } from '../syntax';

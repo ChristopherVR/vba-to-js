@@ -9,6 +9,7 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { functionKind, resultTypeOf } from '../procedure-spec';
 import { NameAllocator } from '../names-alloc';
+import { vbaIdentifier } from '../own-names';
 import type { StatementWriter } from '../statements';
 import { atom, type Out } from '../syntax';
 import { CALLABLE, type VbaType } from '../types';
@@ -17,7 +18,8 @@ import { Environments } from './environments';
 import { patternIds } from './capture';
 import { immediateFunction } from './inline-callbacks';
 import { LambdaSite, type LambdaProcedure } from '../lambda-site';
-import type { FunctionLike } from '../function-shape';
+import { declaredFunction, type FunctionLike } from '../function-shape';
+import { parametersOf, type Parameters } from '../value-functions';
 
 /** What every object has, besides its own items. */
 const OBJECT_METHODS: ReadonlySet<string> = new Set([
@@ -67,11 +69,16 @@ export class LambdaWriter {
 		return this.ctx.lambdas;
 	}
 
+	/** Before the defaults of a procedure: how it reaches the variables it shares. */
+	procedureOpens(node: FunctionLike): void {
+		const hoisted = this.ctx.lambdas?.hoisted.get(node);
+		if (hoisted || needsAnalysis(node))
+			this.env.begin(node, this.site.analysis(node), hoisted?.envParam ?? null);
+	}
+
 	/** At the start of a procedure's body: its environment, captured parameters, nested functions. */
 	procedureStart(node: FunctionLike, st: StatementWriter): void {
-		const hoisted = this.ctx.lambdas?.hoisted.get(node);
-		if (!hoisted && !needsAnalysis(node)) return;
-		this.env.begin(node, this.site.analysis(node), hoisted?.envParam ?? null);
+		if (!this.ctx.lambdas?.hoisted.has(node) && !needsAnalysis(node)) return;
 		this.env.startOwner(
 			node,
 			st,
@@ -103,8 +110,8 @@ export class LambdaWriter {
 	private moduleFunctionValue(e: B.Identifier): Out | null {
 		const fn = this.moduleFunction(e.name);
 		if (!fn) return null;
-		const name = this.x.name(e.name);
 		const target = this.ctx.imported.get(e.name);
+		const name = target ? vbaIdentifier(target.name) : this.x.name(e.name);
 		const home = this.ctx.program.files.find(
 			(m) => m.file === this.ctx.info.file && m.kind !== 'class',
 		);
@@ -115,16 +122,21 @@ export class LambdaWriter {
 	}
 
 	/** A top-level function of this module (or an imported one) by name. */
-	private moduleFunction(name: string): { params: number; returns: boolean } | null {
+	private moduleFunction(name: string): { params: Parameters; returns: boolean } | null {
 		for (const s of this.ctx.info.source.program?.body ?? []) {
 			const d = s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s;
 			if (d.type === 'FunctionDeclaration' && d.id?.name === name)
-				return { params: d.params.length, returns: functionKind(d, this.ctx) === 'Function' };
+				return { params: parametersOf(d), returns: functionKind(d, this.ctx) === 'Function' };
 		}
 		const from = this.ctx.imported.get(name);
 		if (from) {
 			const t = this.ctx.functionType(name);
-			if (t !== undefined) return { params: 3, returns: t !== null };
+			const fn = declaredFunction(
+				this.ctx.program.modules.get(from.module.toLowerCase())?.source.program?.body ?? [],
+				from.name,
+			);
+			const params = fn ? parametersOf(fn) : { count: 3, rest: false, changed: [] };
+			if (t !== undefined) return { params, returns: t !== null };
 		}
 		return null;
 	}
@@ -133,7 +145,8 @@ export class LambdaWriter {
 	moduleCallee(e: B.Identifier): { text: string; params: number } | null {
 		if (this.x.proc.lookup(e.name) || this.analysis?.references.get(e)) return null;
 		const fn = this.moduleFunction(e.name);
-		return fn ? { text: this.x.name(e.name), params: fn.params } : null;
+		// (Every argument goes into a rest parameter: the dispatcher makes the array.)
+		return fn && !fn.params.rest ? { text: this.x.name(e.name), params: fn.params.count } : null;
 	}
 
 	/** Whether a name is a function of the module, which a value of it would be a function value. */
@@ -185,7 +198,7 @@ export class LambdaWriter {
 		const name = this.ctx.names.fresh(`TsLambda${this.rootName()}${base}`.replace(/_/g, ''));
 		const kind = functionKind(fn, this.ctx);
 		const procedure = this.ctx.isClass ? `Self.${name}` : `${this.ctx.info.name}.${name}`;
-		const id = site.addTarget(procedure, fn.params.length, kind === 'Function', needsEnv);
+		const id = site.addTarget(procedure, parametersOf(fn), kind === 'Function', needsEnv);
 		const entry: LambdaProcedure = { name, id, envParam };
 		site.hoisted.set(fn, entry);
 		const parent = a.parent.get(fn);

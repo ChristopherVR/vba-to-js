@@ -7,7 +7,7 @@
 // types is their common type.
 import type * as B from '@babel/types';
 import { fixedStringAliasWidth } from '../bridge/fixed-string';
-import { vbaIdentifier } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import { VBA_TYPE_OF_TS } from '../bridge/types';
 
 /** What a Dictionary stands for: a `Map`, a `Set` or an object with string keys. */

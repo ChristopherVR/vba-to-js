@@ -3,7 +3,7 @@
 // interface the Private procedure `Implements` asks for, which passes on to it. Those procedures are
 // written from the interface's own declaration, as VBA wants the very same signature.
 import type * as B from '@babel/types';
-import { vbaIdentifier } from '../bridge/names';
+import { vbaIdentifier } from './own-names';
 import { declarationOf } from './file-header';
 import type { ModuleContext, ProcedureKind } from './context';
 import { annotated } from './params';
