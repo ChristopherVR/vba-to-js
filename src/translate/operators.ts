@@ -14,7 +14,7 @@ import { binary, call, id, lit, str, type Expr } from '../ts/ast';
 import { ComparisonTranslator } from './comparisons';
 import { concatenation, readEarly } from './concatenation';
 import type { ExpressionTranslator, TExpr } from './expressions';
-import { operandValue } from './operand-value';
+import { isSmallOperation, operandValue, smallOperand, widens } from './operand-value';
 import { isNumber } from './types';
 import { ARITHMETIC, involvesWide, subtypeOf, variantExpr } from './numeric-variant';
 import { wideNumber } from './wide';
@@ -77,7 +77,7 @@ export class OperatorTranslator {
 			case '-':
 				return isNumber(v.cat)
 					? this.checked(e, { kind: 'unary', op: '-', operand: v.expr })
-					: call(this.x.helper('vbNeg'), [v.expr, ...(v.cat === 'object' ? [str('typed')] : [])]);
+					: call(this.x.helper('vbNeg'), [v.expr, ...this.objectMode(v, e.operand)]);
 			case 'Not':
 				if (this.x.typeOf(e.operand).kind === 'array')
 					return call(this.x.helper('vbNotArray'), [v.expr]);
@@ -92,10 +92,16 @@ export class OperatorTranslator {
 				if (v.cat === 'int') return { kind: 'unary', op: '~', operand: v.expr };
 				return call(this.x.helper('vbNot'), [
 					v.expr,
-					...(v.cat === 'object' ? [str('typed')] : []),
+					...this.objectMode(v, e.operand),
 					...(v.cat === 'string' && this.isTyped(v) ? [str('strict')] : []),
 				]);
 		}
+	}
+
+	/** What a unary operator is told of an object, whose default member may have a declared type. */
+	private objectMode({ cat }: TExpr, e: Expression): Expr[] {
+		if (cat !== 'object') return [];
+		return [str(widens(this.x.ctx.bound, e) ? 'object' : 'typed')];
 	}
 
 	binary(e: BinaryExpression): Expr {
@@ -135,13 +141,19 @@ export class OperatorTranslator {
 		// What a Variant holds decides whether a Single is widened, or read as its decimal text.
 		const args = [l, r].map((v) => (!numbers && this.isSingle(v) ? this.tagged(v) : v.expr));
 		// The default value of a declared object overflows as a declared number does.
-		if (
-			['+', '-', '*'].includes(e.operator) &&
-			(l.cat === 'object' || r.cat === 'object') &&
-			l.cat !== 'variant' &&
-			r.cat !== 'variant'
-		)
-			args.push(str('strict'));
+		const { bound } = this.x.ctx;
+		if (['+', '-', '*'].includes(e.operator)) {
+			if (isSmallOperation(bound, e.left, e.right)) {
+				args[0] = smallOperand(this.x, l.expr, e.left);
+				args[1] = smallOperand(this.x, r.expr, e.right);
+				args.push(str('strict'));
+			} else if (
+				(l.cat === 'object' || r.cat === 'object') &&
+				l.cat !== 'variant' &&
+				r.cat !== 'variant'
+			)
+				args.push(str(widens(bound, e.left, e.right) ? 'value' : 'strict'));
+		}
 		// A typed Date outside the representable year range raises error 6 before assignment.
 		if (
 			(e.operator === '+' || e.operator === '-') &&
@@ -238,7 +250,12 @@ export class OperatorTranslator {
 		const text = (v: TExpr) => v.cat === 'string' || v.cat === 'object';
 		const strict = (text(l) || text(r)) && this.isTyped(l) && this.isTyped(r);
 		// The default value of an object has a type of its own, which the result keeps.
-		const mode = l.cat === 'object' || r.cat === 'object' ? 'typed' : 'strict';
+		const objects = l.cat === 'object' || r.cat === 'object';
+		const mode = !objects
+			? 'strict'
+			: widens(this.x.ctx.bound, l.source, r.source)
+				? 'object'
+				: 'typed';
 		return this.helperCall(op, [l.expr, r.expr, ...(strict ? [str(mode)] : [])]);
 	}
 

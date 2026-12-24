@@ -1,0 +1,268 @@
+=== a default member of type Variant widens
+--- M standard
+Sub P(v)
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+End Sub
+Sub Main()
+    Dim o As Object, c As K, v, n As Collection, d As Double, s As String
+    On Error Resume Next
+    v = 0: v = o * 2: P v
+    v = 0: v = c * 2: P v
+    v = 0: v = 2 + o: P v
+    d = 0: d = o + 1: P d
+    v = 0: v = -o: P v
+    v = 0: v = v * o: P v
+    Set c = New K: Set o = c
+    c.Value = "12": v = 0: v = o + 1: P v
+    v = 0: v = o + "1": P v
+    s = "1": v = 0: v = o + s: P v
+    v = 0: v = c + s: P v
+    c.Value = "True": v = 0: v = o + 1: P v
+    v = 0: v = c And 1: P v
+    c.Value = True: v = 0: v = o + 1: P v
+    c.Value = CSng(1E+38): v = 0: v = o * 10: P v
+    v = 0: v = o * CSng(10): P v
+    c.Value = CDate(2958465): v = 0: v = o + 1: P v
+    v = 0: v = c + 1: P v
+    c.Value = CByte(255): v = 0: v = o + CByte(1): P v
+    v = 0: v = o \ CByte(2): P v
+    c.Value = Empty: v = 0: v = o + 1: P v
+    c.Value = Null: v = 0: v = o + 1: P v
+    Dim x As Single: x = 1E+38: c.Value = x: v = 0: v = c * x: P v
+    c.Value = 2147483647: v = 0: v = c * 2: P v
+    v = 0: v = c + c: P v
+    Debug.Print c * 2; o + 1; 2 * c: P 0
+    d = c * 2: P d
+End Sub
+--- K class
+Private m
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+If IsObject(m) Then Set Value = m Else Value = m
+End Property
+Public Property Let Value(ByVal x)
+m = x
+End Property
+--- prints
+Integer 0  91
+Integer 0  91
+Integer 0  91
+Double 0  91
+Integer 0  91
+Integer 0  91
+Double 13  0
+String121 0
+String121 0
+String121 0
+Integer 0  13
+Integer 1  0
+Integer 0  0
+Double 9.99999968028569E+38  0
+Double 9.99999968028569E+38  0
+Double 2958466  0
+Double 2958466  0
+Integer 256  0
+Byte 127  0
+Integer 1  0
+NullNull 0
+Double 9.9999993605714E+75  0
+Double 4294967294  0
+Double 4294967294  0
+ 4294967294  2147483648  4294967294
+Integer 0  0
+Double 4294967294  0
+=== a default member of type Byte has its own range
+--- M standard
+Sub P(v)
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+End Sub
+Sub Main()
+    Dim o As Object, c As K, v, i As Integer, b As Byte, y As Boolean
+    Set c = New K: Set o = c: i = 200: b = 2: y = True
+    On Error Resume Next
+    v = 0: v = c + b: P v
+    v = 0: v = c * b: P v
+    v = 0: v = c * y: P v
+    v = 0: v = c * i: P v
+    v = 0: v = c + c: P v
+    v = 0: v = o + c: P v
+    v = 0: v = o + b: P v
+    v = 0: v = c - 201: P v
+    v = 0: v = b - c: P v
+    v = 0: v = c + 1&: P v
+    v = 0: v = c \ b: P v
+    v = 0: v = b / c: P v
+    v = 0: v = c * 1.5: P v
+    v = 0: v = c And b: P v
+    v = 0: v = (c) + b: P v
+    v = 0: v = c + "1": P v
+End Sub
+--- K class
+Public Property Get Value() As Byte
+Attribute Value.VB_UserMemId = 0
+Value = 200
+End Property
+--- prints
+Byte 202  0
+Integer 0  6
+Integer-200  0
+Integer 0  6
+Integer 0  6
+Integer 400  0
+Byte 202  0
+Integer-1  0
+Integer 0  6
+Long 201  0
+Byte 100  0
+Double 0.01  0
+Double 300  0
+Byte 0  0
+Byte 202  0
+Double 201  0
+=== a default member of type Integer, early and late bound
+--- M standard
+Sub P(v)
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+End Sub
+Sub Main()
+    Dim c As K, o As Object, i As Integer, b As Byte, l As Long, v, x As Long
+    Set c = New K
+    Set o = c
+    On Error Resume Next
+    v = 0: v = c * 32767: P v
+    v = 0: v = o * 32767: P v
+    v = 0: v = c + 32767: P v
+    v = 0: v = o + 32767: P v
+    i = 32767
+    v = 0: v = c * i: P v
+    v = 0: v = o * i: P v
+    v = 0: v = c.Value * 32767: P v
+    v = 0: v = c * 40000: P v
+    x = 0: x = c * 32767: P x
+    x = 0: x = 32767 * c: P x
+    x = 0: x = o * 32767: P x
+    Debug.Print c * 32767; Err.Number: Err.Clear
+    Debug.Print CStr(c * 32767); Err.Number: Err.Clear
+    If c * 32767 > 5 Then Debug.Print "then"; Err.Number: Err.Clear
+    Debug.Print c * c; Err.Number: Err.Clear
+    Debug.Print c * 2 * 20000; Err.Number: Err.Clear
+    Debug.Print (c * 2) + 32767; Err.Number: Err.Clear
+    Debug.Print -c - 32767 - 32767; Err.Number: Err.Clear
+End Sub
+--- K class
+Public Property Get Value() As Integer
+Attribute Value.VB_UserMemId = 0
+Value = 2
+End Property
+--- prints
+Integer 0  6
+Long 65534  0
+Integer 0  6
+Long 32769  0
+Integer 0  6
+Long 65534  0
+Integer 0  6
+Long 80000  0
+Long 0  6
+Long 0  6
+Long 65534  0
+then 6
+ 4  0
+=== a default member of type Long
+--- M standard
+Sub P(v)
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+End Sub
+Sub Main()
+    Dim c As K, o As Object, i As Integer, b As Byte, l As Long, v, x As Long
+    Set c = New K
+    Set o = c
+    On Error Resume Next
+    v = 0: v = c * 2: P v
+    v = 0: v = o * 2: P v
+    v = 0: v = c + 2147483647: P v
+    v = 0: v = c * CByte(2): P v
+    v = 0: v = c - 2 - 2147483647: P v
+    x = 0: x = c * 2: P x
+    Debug.Print c * 2; Err.Number: Err.Clear
+    Debug.Print 2 * c; Err.Number: Err.Clear
+End Sub
+--- K class
+Public Property Get Value() As Long
+Attribute Value.VB_UserMemId = 0
+Value = 2147483647
+End Property
+--- prints
+Integer 0  6
+Double 4294967294  0
+Integer 0  6
+Integer 0  6
+Long-2  0
+Long 0  6
+=== whole numbers beside a Variant default member
+--- M standard
+Function ActiveCellX() As Object
+  Set ActiveCellX = New K
+End Function
+Sub Main()
+    Dim cell As K, o As Object, v, i As Integer
+    Set cell = New K
+    Set o = cell
+    On Error Resume Next
+    cell.Value = 2
+    Debug.Print cell * 32767; Err.Number: Err.Clear
+    v = cell * 32767
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+    cell.Value = 2.5
+    v = cell * 32767
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+    cell.Value = CInt(2)
+    v = o * 32767
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+    v = cell + 32767
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+    v = 32767 + cell
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+    v = cell - 32767 - 32767
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+    i = 32767
+    v = cell * i
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+    v = o * i
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+    cell.Value = CByte(200)
+    v = cell * 2
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+    v = cell * CByte(2)
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+    v = o + CByte(200)
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+    v = cell * 40000
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+    v = -cell
+    Debug.Print TypeName(v); v; Err.Number: Err.Clear
+End Sub
+--- K class
+Private m
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+Value = m
+End Property
+Public Property Let Value(ByVal x)
+m = x
+End Property
+--- prints
+ 65534  0
+Long 65534  0
+Double 81917.5  0
+Long 65534  0
+Long 32769  0
+Long 32769  0
+Long-65532  0
+Long 65534  0
+Long 65534  0
+Integer 400  0
+Integer 400  0
+Integer 400  0
+Long 8000000  0
+Integer-200  0

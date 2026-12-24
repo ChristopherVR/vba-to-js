@@ -265,7 +265,7 @@ export class CallWriter {
 				op !== '&' &&
 				args.length === 3 &&
 				mode?.type === 'StringLiteral' &&
-				['variant', 'typed', 'strict'].includes(mode.value);
+				['variant', 'typed', 'strict', 'object', 'value'].includes(mode.value);
 			const operands = COMPARISONS.has(op) || numericMode ? args.slice(0, 2) : args;
 			return operands.slice(1).reduce((acc, _, i) => binaryOut(op, acc, arg(i + 1)), arg(0));
 		}

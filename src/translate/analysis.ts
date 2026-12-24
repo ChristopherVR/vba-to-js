@@ -37,6 +37,7 @@ import { isUserForms, listsForms } from './user-forms';
 import { LateCalls } from './late-calls';
 import { ArrayRanks } from './array-ranks';
 import { NullText } from './null-facts';
+import { defaultMemberType } from './operand-value';
 import { restsUsedAsValues } from './rest-arrays';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
@@ -242,6 +243,8 @@ export class ProgramFacts {
 					if (!this.ofProjectClass(e)) this.late.read(b.name);
 				}
 			}
+			if (first && e.kind === 'Binary') this.readsDefaults(e.left, e.right);
+			if (first && e.kind === 'Unary') this.readsDefaults(e.operand);
 			if (e.kind === 'CallOrIndex') this.site(e, first, proc.module);
 			forEachChild(e, visitExpr as never);
 		};
@@ -277,6 +280,14 @@ export class ProgramFacts {
 			}
 			forEachChild(s, visitExpr as never);
 		});
+	}
+
+	/** An operator needs the type of the number a default member gives. */
+	private readsDefaults(...operands: readonly Expression[]): void {
+		for (const e of operands) {
+			const member = defaultMemberType(this.bound, e);
+			if (member) this.late.read(member.name);
+		}
 	}
 
 	/** Marks the locals a call passes to written ByRef parameters. */

@@ -26,7 +26,12 @@ type Relation = (
  */
 type OperandTyping = Extract<rt.ComparisonTyping, string>;
 
-type NumericMode = 'variant' | 'typed' | 'strict';
+/**
+ * How the operands are declared: some as a Variant, none (`'typed'`, `'strict'`), or none but with
+ * an object whose default member is a Variant (`'object'`, `'value'`), which must be an object and
+ * then widens as a Variant does. The result of the second of each pair is a plain number.
+ */
+type NumericMode = 'variant' | 'typed' | 'strict' | 'object' | 'value';
 
 const arith =
 	(op: Arith) =>
@@ -38,12 +43,13 @@ const arith =
 /** Nothing in a Variant is no operand (error 13); an object variable without one is error 91. */
 function operand(v: Variant, mode?: NumericMode): Value {
 	const value = toValue(v);
-	if (!isStrict(mode) && value.vt === 9 && value.v === null) throw new rt.VbaRuntimeError(13);
+	if (!(mode && mode !== 'variant') && value.vt === 9 && value.v === null)
+		throw new rt.VbaRuntimeError(13);
 	return value;
 }
 
 const arithmeticResult = (result: Value, mode?: NumericMode): Variant =>
-	(mode && mode !== 'strict' ? fromVariant : fromResult)(result);
+	(mode && mode !== 'strict' && mode !== 'value' ? fromVariant : fromResult)(result);
 
 /** Neither operand is a Variant: a String is read as a number, never as the name of a Boolean. */
 const isStrict = (mode?: NumericMode): boolean => mode === 'typed' || mode === 'strict';

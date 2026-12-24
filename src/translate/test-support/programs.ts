@@ -50,3 +50,6 @@ export const outcome = (printed: readonly string[], error: unknown): string =>
 
 /** Programs that are also translated with `exactNumbers`, and back from that. */
 export const TRANSLATED_PROGRAMS: readonly Program[] = read('../__parity__/translated.txt');
+
+/** Programs with the output of Excel, which the interpreter the compiler runs on does not give yet. */
+export const EXCEL_PROGRAMS: readonly Program[] = read('../__parity__/excel.txt');

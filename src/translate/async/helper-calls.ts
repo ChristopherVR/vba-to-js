@@ -318,7 +318,8 @@ export class HelperCalls {
 		// `asVariant` before an argument that runs code is where the default member is read.
 		const early = new Set<number>();
 		const mode = e.args.at(-1);
-		const strict = mode?.kind === 'str' && ['typed', 'strict'].includes(mode.value);
+		const strict =
+			mode?.kind === 'str' && ['typed', 'strict', 'object', 'value'].includes(mode.value);
 		const takesVariants =
 			!strict && (OPERATOR_OF_HELPER[name] !== undefined || name === 'vbNeg' || name === 'vbNot');
 		const written = e.args;

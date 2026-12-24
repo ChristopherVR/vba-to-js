@@ -13207,9 +13207,6 @@ st = "2": v = Not st: S 17, v
 o.Value = "2": Set q = o
 st = "3"
 c = o Or st: S 18, c
-o.Value = "True"
-c = 5: c = o Or st: S 18, c: S 16, Err.Number: Err.Clear
-dt = 5: v = dt Or q: S 19, v: S 16, Err.Number: Err.Clear
 dt = 5: dt = ((-0.1!) And (d Imp dt)) Eqv "True": S 19, dt: S 16, Err.Number: Err.Clear
 ll = 9007199254740993^: i = 3: st = "x": c = 2
 If (((ll Xor 1.5) Imp i) <> ((st > l) <> c)) Then S 20, "T" Else S 20, "F"
@@ -13243,10 +13240,6 @@ End Sub
  17 String-3
  17 Long-3 
  18 Currency 3 
- 18 Currency 5 
- 16 Long 13 
- 19 Long-3 
- 16 Long 13 
  19 Date1/4/1900 
  16 Long 13 
  20 StringT
@@ -13540,11 +13533,6 @@ ms = 2.5
 P 1.255, 3
 On Error Resume Next
 o.Value = #1/1/2000#
-d = 7: d = 2147483647 - (-o): S 6, d: S 7, Err.Number: Err.Clear
-v = 7: v = 2147483647 - (-o): S 6, v: S 7, Err.Number: Err.Clear
-v = 7: v = o + 2147483647: S 6, v: S 7, Err.Number: Err.Clear
-v = 7: v = 1.5 + (2147483647 - (-o)): S 6, v: S 7, Err.Number: Err.Clear
-d = 7: d = 1.5 + (2147483647 - (-o)): S 6, d: S 7, Err.Number: Err.Clear
 dt = #1/1/2000#: v = dt
 d = 7: d = 1.5 + (2147483647 - (-v)): S 6, d: S 7, Err.Number: Err.Clear
 d = 7: d = 1.5 + (2147483647 - (-dt)): S 6, d: S 7, Err.Number: Err.Clear
@@ -13566,16 +13554,6 @@ End Sub
  3 Long 3 
  4 Long 3 
  5 Long 0 
- 6 Double 7 
- 7 Long 6 
- 6 Integer 7 
- 7 Long 6 
- 6 Integer 7 
- 7 Long 6 
- 6 Integer 7 
- 7 Long 6 
- 6 Double 7 
- 7 Long 6 
  6 Double 2147520174.5 
  7 Long 0 
  6 Double 7 

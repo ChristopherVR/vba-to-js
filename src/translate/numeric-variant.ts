@@ -8,7 +8,7 @@ import { NUMERIC_TYPES } from '../bridge/types';
 import { call, lit, str, type Expr } from '../ts/ast';
 import { nullVariant } from './null-text';
 import type { ExpressionTranslator } from './expressions';
-import { operandValue } from './operand-value';
+import { isTyped, operandValue } from './operand-value';
 import { currencyValue, extendedValue } from './precision';
 import { wideNumber } from './wide';
 
@@ -41,7 +41,9 @@ export const ARITHMETIC = new Set([
 
 /** Use the binder's declared operand types for overflow, before any JS optimizations. */
 function mode(x: ExpressionTranslator, ...operands: Expression[]): Expr {
-	return str(operands.every((e) => x.ctx.bound.typeOf(e).kind !== 'variant') ? 'typed' : 'variant');
+	const { bound } = x.ctx;
+	if (isTyped(bound, ...operands)) return str('typed');
+	return str(operands.some((e) => bound.typeOf(e).kind === 'variant') ? 'variant' : 'object');
 }
 
 /**

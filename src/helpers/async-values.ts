@@ -8,7 +8,7 @@ import { copyArray } from './arrays';
 import { defaultNames, dispatchName, find, read } from './lookup';
 import { isPart } from './objects';
 import { runtimeObject } from './runtime-object';
-import { fromVariant, toValue, type Variant } from './values';
+import { fromVariant, toValue, typedResult, type Variant } from './values';
 
 /** How many default members deep a value is read before error 443, as in the runtime. */
 const MAX_DEFAULT_DEPTH = 16;
@@ -25,10 +25,14 @@ export async function readDefaultAsync(target: object): Promise<Variant> {
 	const key = dispatchName(target, DEFAULT_GET);
 	const name = find(target, defaultNames(target, DEFAULT_GET)) ?? noMember('');
 	const member: unknown = await read(target, name);
-	if (typeof member !== 'function') return fromVariant(toValue(member));
+	if (typeof member !== 'function') return typed(target, name, member);
 	if (member.length > 0) throw new VbaRuntimeError(key ? 449 : 450);
-	return fromVariant(toValue(await Reflect.apply(member, target, [])));
+	return typed(target, name, await Reflect.apply(member, target, []));
 }
+
+/** What the member gave, a number with the type it is declared with. */
+const typed = (target: object, name: string, value: unknown): Variant =>
+	fromVariant(toValue(typedResult(target, name, value)));
 
 /** The simple value of `x`: an object's default member, and its own in turn; 91 for Nothing. */
 export async function readValue(x: Variant): Promise<Variant> {
