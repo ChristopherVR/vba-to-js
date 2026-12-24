@@ -223,15 +223,17 @@ End Function`,
 	writeFileSync(
 		script,
 		`import assert from 'node:assert/strict';
-import { exactLongLongResult } from './vba-helpers.js';
+import { configureHelpers, exactLongLongResult } from './vba-helpers.js';
 import { Total, NegativeTotal, DefaultTotal, IncrementedTotal } from './Conformance.js';
-assert.equal(Total(), Number('9223372036854775807'));
+assert.throws(() => Total(), { number: 6 });
 assert.equal(exactLongLongResult(Total), '9223372036854775807');
 assert.equal(exactLongLongResult(NegativeTotal), '-9223372036854775808');
 assert.equal(exactLongLongResult(DefaultTotal), '0');
 assert.equal(IncrementedTotal(), '-9223372036854775807');
 assert.throws(() => exactLongLongResult(() => 9007199254740992), TypeError);
-assert.equal(typeof Total(), 'number');
+assert.equal(DefaultTotal(), 0);
+configureHelpers({ roundNumbers: true });
+assert.equal(Total(), Number('9223372036854775807'));
 `,
 	);
 	execFileSync(process.execPath, [script]);
