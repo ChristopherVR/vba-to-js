@@ -64,7 +64,13 @@ export function each(
 }
 
 /** The cursor of a loop that did not start; `keeps` when an unallocated array is why. */
-export type BrokenCursor = ForEachCursor & { keeps?: boolean };
+export type BrokenCursor = ForEachCursor & { keeps?: boolean; code?: number };
+
+/** The variable of the loop is one of another type: error 13, and again at the Next. */
+export function refuseElements(broken?: BrokenCursor): never {
+	if (broken) Object.assign(broken, { keeps: true, code: 13 });
+	throw new VbaRuntimeError(13);
+}
 
 function started(v: Value | VbaArray, holds: boolean, object: boolean): ForEachCursor {
 	if (!('vt' in v)) return new ForEachCursor(v);
@@ -74,9 +80,9 @@ function started(v: Value | VbaArray, holds: boolean, object: boolean): ForEachC
 	return holds && v.vt === 8192 ? new LockingCursor(v, v.v) : new ForEachCursor(v);
 }
 
-/** What a failed start leaves: the body runs once, then its Next, which raises error 92. */
-export function brokenEach(): ForEachCursor {
-	const cursor = ForEachCursor.broken();
+/** What a failed start leaves: the body runs once, then its Next, which raises error `code`. */
+export function brokenEach(): BrokenCursor {
+	const cursor: BrokenCursor = ForEachCursor.broken();
 	let ran = false;
 	cursor.next = () => {
 		if (ran) return false;

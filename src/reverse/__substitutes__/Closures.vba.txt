@@ -1,4 +1,3 @@
-' warning substitute 2:15 A function expression is an object whose Invoke method runs its body, hoisted into a procedure
 ' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 6:9 A closure is an object whose Invoke method runs its body; the variables it shares live in an environment object
 ' warning substitute 37:2 A function expression is an object whose Invoke method runs its body, hoisted into a procedure
@@ -15,17 +14,12 @@ Private initialised As Boolean
 ' Function values: a hoisted procedure when nothing is captured, a closure object when it is.
 Private twice As Object
 
-Public Function TsLambdaClosurestwice(ByVal f As Object, ByVal n As Double) As Double
-    If Not initialised Then Initialise
-    TsLambdaClosurestwice = f.Invoke(f.Invoke(n))
-End Function
-
 Private Function makeCounter() As Object
     If Not initialised Then Initialise
     Dim env As ClosuresEnv
     Set env = New ClosuresEnv
     env.count = 0
-    Set makeCounter = TsSupport.MakeFunction(New ClosuresFn, 2, env)
+    Set makeCounter = TsSupport.MakeFunction(New ClosuresFn, 1, env)
 End Function
 
 Public Function TsLambdamakeCounterLambda(ByVal env As ClosuresEnv) As Variant
@@ -41,14 +35,14 @@ Public Sub main()
     Dim env As ClosuresEnv2
     Set env = New ClosuresEnv2
     Dim shout As Object
-    Set shout = TsSupport.MakeFunction(New ClosuresFn, 3, Nothing)
+    Set shout = TsSupport.MakeFunction(New ClosuresFn, 2, Nothing)
     Dim inc As Object
-    Set inc = TsSupport.MakeFunction(New ClosuresFn, 4, Nothing)
+    Set inc = TsSupport.MakeFunction(New ClosuresFn, 3, Nothing)
     Debug.Print TsSupport.ToText(twice.Invoke(inc, 5))
 
     env.step2 = 10
     Dim add As Object
-    Set add = TsSupport.MakeFunction(New ClosuresFn, 5, env)
+    Set add = TsSupport.MakeFunction(New ClosuresFn, 4, env)
     Debug.Print TsSupport.ToText(twice.Invoke(add, 1))
     env.step2 = 100
     Debug.Print TsSupport.ToText(add.Invoke(1))
@@ -67,7 +61,7 @@ Public Sub main()
         Set env2 = New ClosuresEnv3
         Set env2.Parent = env
         env2.i = i
-        TsSupport.ArrayPush fns, TsSupport.MakeFunction(New ClosuresFn, 6, env2)
+        TsSupport.ArrayPush fns, TsSupport.MakeFunction(New ClosuresFn, 5, env2)
         i = env2.i
     Next
     Dim mapped As Variant
@@ -117,8 +111,27 @@ End Function
 
 Private Sub Initialise()
     initialised = True
-    Set twice = TsSupport.MakeFunction(New ClosuresFn, 1, Nothing)
+    Set twice = TsSupport.MakeFunction(New ClosuresFn, 6, Nothing)
 End Sub
+
+Public Function TsLambdaClosurestwice(ByVal f As Object, ByVal n As Double) As Double
+    If Not initialised Then Initialise
+    TsLambdaClosurestwice = f.Invoke(f.Invoke(n))
+End Function
+' ==== ClosuresEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ClosuresEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public count As Variant
 ' ==== ClosuresFn.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -137,34 +150,20 @@ Public Function Invoke(Optional ByVal a1 As Variant, Optional ByVal a2 As Varian
     Dim result As Variant
     Select Case Id
         Case 1
-            TsSupport.LetAny result, Closures.TsLambdaClosurestwice(a1, a2)
-        Case 2
             TsSupport.LetAny result, Closures.TsLambdamakeCounterLambda(Env)
-        Case 3
+        Case 2
             TsSupport.LetAny result, Closures.TsLambdamainshout(a1)
-        Case 4
+        Case 3
             TsSupport.LetAny result, Closures.TsLambdamaininc(a1)
-        Case 5
+        Case 4
             TsSupport.LetAny result, Closures.TsLambdamainadd(Env, a1)
-        Case 6
+        Case 5
             TsSupport.LetAny result, Closures.TsLambdamainLambda(Env)
+        Case 6
+            TsSupport.LetAny result, Closures.TsLambdaClosurestwice(a1, a2)
     End Select
     If IsObject(result) Then Set Invoke = result Else Invoke = result
 End Function
-' ==== ClosuresEnv.cls
-VERSION 1.0 CLASS
-BEGIN
-  MultiUse = -1  'True
-END
-Attribute VB_Name = "ClosuresEnv"
-Attribute VB_GlobalNameSpace = False
-Attribute VB_Creatable = False
-Attribute VB_PredeclaredId = False
-Attribute VB_Exposed = False
-Option Explicit
-' The variables a closure shares with the procedure that made it.
-Public Parent As Object
-Public count As Variant
 ' ==== ClosuresEnv2.cls
 VERSION 1.0 CLASS
 BEGIN

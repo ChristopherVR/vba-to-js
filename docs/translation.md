@@ -827,6 +827,12 @@ procedures it uses.
 | `async` functions and `await`                                                                                                                                       | ordinary procedures; `await f()` is the call                                                                                                              | VBA runs them synchronously                                                                               |
 | `x << n`, `x >> n`                                                                                                                                                  | a multiplication or `\` by a power of 2                                                                                                                   | no 32-bit wrap-around                                                                                     |
 | `debugger`                                                                                                                                                          | `Stop`                                                                                                                                                    | none                                                                                                      |
+| `class B extends A`, `super`, abstract classes                                                                                                                      | `B` written with the members of `A`; a replaced one, and the constructor of `A`, as Private members of `B`                                                | what is declared as an `A` is `As Object`                                                                 |
+| static members, `static { }`                                                                                                                                        | variables and procedures of the module (`Account.count` is `Account_count`), set by its `Initialise`                                                      | none                                                                                                      |
+| `#count`                                                                                                                                                            | a `Private` member                                                                                                                                        | `Public` when another object of the class uses it                                                         |
+| generators (`function*`, `yield`, `yield*`)                                                                                                                         | a function that returns its values in an array                                                                                                            | runs to its end before the first value is used                                                            |
+| `` tag`a${x}b` ``, `String.raw`, `Promise.all`, `Promise.resolve`                                                                                                   | a call of the tag; the text; the values themselves                                                                                                        | none                                                                                                      |
+| object literals with accessors or methods that use `this`, class expressions, classes and enums in functions                                                        | classes and enums of the module                                                                                                                           | none                                                                                                      |
 
 <!-- #endregion substitutes -->
 
@@ -876,18 +882,18 @@ message says why and what to write instead:
 
 <!-- #region refusals -->
 
-| TypeScript                                                            | Why it has no VBA form                              | Write instead                                                                              |
-| --------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| generators, `yield`                                                   | VBA cannot suspend a procedure                      | return an array or Collection of the values                                                |
-| `eval`, `new Function`                                                | VBA cannot run code made at run time                | the code itself, or `Application.Run` a procedure by name                                  |
-| `Symbol`, `Proxy`, `Reflect`, `WeakRef`, `globalThis`, `require`      | VBA has no such objects                             | a String key; a class with Property procedures; `CallByName`                               |
-| `JSON`, `Promise`, `setTimeout`, `fetch`, `Intl`                      | no VBA library for them                             | `&` from the Dictionary; the call itself; `Application.OnTime`; `MSXML2.XMLHTTP`; `Format` |
-| dynamic `import()`                                                    | all modules of a VBA project are loaded together    | call the module directly                                                                   |
-| decorators                                                            | VBA runs no code when a class is declared           | call the function on the object after it is created                                        |
-| getters, setters and methods in object literals                       | a Dictionary item cannot run code                   | a class with Property procedures and methods                                               |
-| `class B extends A`                                                   | VBA classes have no inheritance                     | `implements` an interface and delegate to a field                                          |
-| static members, `#private`, static blocks                             | a class module has no shared state or private names | module variables and procedures; `private x`                                               |
-| `BigInt`, regular expression literals, tagged templates, `new.target` | no VBA type or syntax for them                      | `CDec`; `Like`, `InStr` or `VBScript.RegExp`; a call; an argument                          |
+| TypeScript                                                                               | Why it has no VBA form                           | Write instead                                                                              |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| async or endless generators, `next()`, the value of `yield`                              | VBA cannot suspend a procedure                   | return an array or Collection of the values                                                |
+| `eval`, `new Function`                                                                   | VBA cannot run code made at run time             | the code itself, or `Application.Run` a procedure by name                                  |
+| `Symbol`, `Proxy`, `Reflect`, `WeakRef`, `globalThis`, `require`                         | VBA has no such objects                          | a String key; a class with Property procedures; `CallByName`                               |
+| `JSON`, `new Promise`, `setTimeout`, `fetch`, `Intl`                                     | no VBA library for them                          | `&` from the Dictionary; the call itself; `Application.OnTime`; `MSXML2.XMLHTTP`; `Format` |
+| dynamic `import()`                                                                       | all modules of a VBA project are loaded together | call the module directly                                                                   |
+| decorators                                                                               | VBA runs no code when a class is declared        | call the function on the object after it is created                                        |
+| an object literal with methods or accessors that captures a variable given another value | its class takes what it uses when it is made     | a class with Property procedures and methods                                               |
+| `class B extends Error`, `Map`, `Array`                                                  | VBA's own objects cannot be extended             | a class that holds one in a field                                                          |
+| computed static members                                                                  | a VBA name is fixed                              | a Dictionary in a module variable                                                          |
+| `BigInt`, regular expression literals, `new.target`                                      | no VBA type or syntax for them                   | `CDec`; `Like`, `InStr` or `VBScript.RegExp`; an argument                                  |
 
 <!-- #endregion refusals -->
 
@@ -896,13 +902,13 @@ the reverse reports as a `name` error.
 
 ## How close the round trip comes
 
-Over the vba-interpreter conformance corpus (254 cases, 339 program modules besides the harness),
+Over the vba-interpreter conformance corpus (281 cases, 395 program modules besides the harness),
 VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
-| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 68      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 271     |
+| **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 69      |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 326     |
 | **different**                                                                      | 0       |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
@@ -911,9 +917,9 @@ chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Vari
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
 Both known-difference lists in `src/reverse/roundtrip-known.json` are empty.
-Run back through the interpreter, all 254 round-tripped programs print what Excel printed.
+Run back through the interpreter, all 281 round-tripped programs print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
-Excel in all 254 cases, including numeric Variant subtypes. The expected differences list
+Excel in all 281 cases, including numeric Variant subtypes. The expected differences list
 in `src/translate/semantic-known.json` is empty. These results cover the captured programs
 and leave the object model and language limitations described above.

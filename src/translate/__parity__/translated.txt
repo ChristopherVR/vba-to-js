@@ -3562,3 +3562,242 @@ E
  438 
 F
  438 
+=== for each into a parameter lent an object, a number or an array
+--- D class
+Public N
+--- M standard
+Sub T(v, c)
+On Error Resume Next
+For Each v In c
+Debug.Print TypeName(v); Err.Number
+Next
+Debug.Print "end"; Err.Number; TypeName(v)
+End Sub
+Sub Main()
+Dim c As New Collection, o As Object, d As D, x, e As New Collection, b As New D
+c.Add New D: c.Add New D
+T o, c: Debug.Print TypeName(o)
+T d, c: Debug.Print TypeName(d)
+T x, c: Debug.Print TypeName(x)
+Set o = b: T o, c: Debug.Print TypeName(o)
+Set o = b: T o, e: Debug.Print TypeName(o)
+Dim n As Long: n = 4: T n, e: Debug.Print n
+Dim ar() As Long: ReDim ar(1): T ar, c
+Dim z(1 To 1): z(1) = 9: n = 4: T n, z: Debug.Print n
+End Sub
+--- prints
+Nothing 13 
+end 13 Nothing
+Nothing
+Nothing 13 
+end 13 Nothing
+Nothing
+D 0 
+D 0 
+end 0 Empty
+Empty
+D 13 
+end 13 D
+D
+D 13 
+end 13 D
+D
+Long 13 
+end 13 Long
+ 4 
+Long() 13 
+end 13 Long()
+Long 13 
+end 13 Long
+ 4 
+=== for each into a parameter passed on twice
+--- M standard
+Sub U(v)
+T v
+End Sub
+Sub T(v)
+On Error Resume Next
+Dim c As New Collection: c.Add 7: c.Add 8
+For Each v In c
+Debug.Print v; Err.Number
+Next
+Debug.Print "end"; Err.Number
+End Sub
+Sub W(v)
+Dim c As New Collection: c.Add 7: c.Add 8
+For Each v In c
+Debug.Print v
+Next
+End Sub
+Sub Main()
+Dim n As Long, k As Integer, x
+U n: Debug.Print n
+U x: Debug.Print x
+For k = 1 To 1
+U k
+Next
+On Error Resume Next
+W n: Debug.Print Err.Number; n
+End Sub
+--- prints
+ 0  13 
+end 13 
+ 0 
+ 7  0 
+ 8  0 
+end 0 
+
+ 1  13 
+end 13 
+ 13  0 
+=== with over an object in parentheses
+--- E class
+Public N
+--- D class
+Private m
+Public N
+Public Property Get V() As Object
+Attribute V.VB_UserMemId = 0
+Debug.Print "get";: Set V = m
+End Property
+Public Sub Init()
+Set m = New E: m.N = 77
+End Sub
+--- M standard
+Sub Main()
+Dim d As New D, o As Object, e As New E, eo As Object, nn As Object, nd As D
+d.Init: d.N = 1: Set o = d: Set eo = e
+On Error Resume Next
+With (o)
+Debug.Print "in"; .N; Err.Number
+End With
+Debug.Print Err.Number: Err.Clear
+With (eo)
+Debug.Print "in"; Err.Number
+End With
+Debug.Print Err.Number: Err.Clear
+With (nn)
+Debug.Print "in"; Err.Number
+End With
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+getin 77  0 
+ 0 
+in 438 
+ 438 
+in 91 
+ 91 
+=== with over a variant in parentheses
+--- D class
+Public N
+--- M standard
+Sub Main()
+Dim d As New D, vd
+Set vd = d: d.N = 9
+On Error Resume Next
+With (vd)
+Debug.Print "in"; .N; Err.Number
+End With
+Debug.Print Err.Number: Err.Clear
+Set vd = Nothing
+With (vd)
+Debug.Print "in"
+End With
+Debug.Print Err.Number
+End Sub
+--- prints
+in 9  0 
+ 0 
+in
+ 0 
+=== lengths of places in parentheses
+--- M standard
+Sub Main()
+Dim v, c As Currency, si As Single, ll As LongLong, a(2) As Long, dd As Double
+v = 12
+Debug.Print Len((c)); Len((si)); Len((v)); Len((ll)); Len((a(1))); Len((dd))
+Debug.Print TypeName(Len((v))); TypeName(Len((a(1)))); TypeName(Len(a(1))); TypeName(Len((ll)))
+Debug.Print LenB((c)); LenB((v)); LenB((a(1)))
+End Sub
+--- prints
+ 8  4  2  8  4  8 
+LongIntegerIntegerInteger
+ 8  4  4 
+=== length of an element reads nothing
+--- M standard
+Private Type R
+A As Long
+B As Integer
+S As String
+F As String * 7
+V As Variant
+End Type
+Function F()
+Debug.Print "F";: F = 1
+End Function
+Sub Q(z As Long, y, w() As Double)
+Debug.Print Len(z); TypeName(Len(z)); Len(w(1)); TypeName(Len(y))
+End Sub
+Sub Main()
+Dim n As Integer, l As Long, s As String, b As Byte, d As Date, a(3) As Long, r1 As R, c As Currency, x, w() As Double, sa(2) As String, va(2)
+ReDim w(2): n = 4: s = "abc": sa(1) = "xy": va(1) = 12345: r1.S = "pq": r1.V = 123&
+On Error Resume Next
+Debug.Print Len(a(F())); Err.Number
+End Sub
+--- prints
+ 4  0 
+=== lengths of fields
+--- M standard
+Private Type R
+A As Long
+B As Integer
+S As String
+F As String * 7
+V As Variant
+End Type
+Function F()
+Debug.Print "F";: F = 1
+End Function
+Sub Q(z As Long, y, w() As Double)
+Debug.Print Len(z); TypeName(Len(z)); Len(w(1)); TypeName(Len(y))
+End Sub
+Sub Main()
+Dim n As Integer, l As Long, s As String, b As Byte, d As Date, a(3) As Long, r1 As R, c As Currency, x, w() As Double, sa(2) As String, va(2)
+ReDim w(2): n = 4: s = "abc": sa(1) = "xy": va(1) = 12345: r1.S = "pq": r1.V = 123&
+On Error Resume Next
+Debug.Print Len(r1.S); Len(r1.F); Len(r1.V); TypeName(Len(r1.V)); Len(r1.B)
+End Sub
+--- prints
+ 2  7  3 Long 2 
+=== lengths of parameters
+--- M standard
+Private Type R
+A As Long
+B As Integer
+S As String
+F As String * 7
+V As Variant
+End Type
+Function F()
+Debug.Print "F";: F = 1
+End Function
+Sub Q(z As Long, y, w() As Double)
+Debug.Print Len(z); TypeName(Len(z)); Len(w(1)); TypeName(Len(y))
+End Sub
+Sub Main()
+Dim n As Integer, l As Long, s As String, b As Byte, d As Date, a(3) As Long, r1 As R, c As Currency, x, w() As Double, sa(2) As String, va(2)
+ReDim w(2): n = 4: s = "abc": sa(1) = "xy": va(1) = 12345: r1.S = "pq": r1.V = 123&
+On Error Resume Next
+Q l, n, w
+End Sub
+--- prints
+ 4 Integer 8 Long
+=== length in two parentheses
+--- M standard
+Sub Main()
+Dim n As Integer
+Debug.Print Len(((n)))
+End Sub
+--- prints
+ 2 

@@ -174,6 +174,8 @@ export const RT_MEMBER_LIST = [
 	// loops
 	'each',
 	'eachBroken',
+	'eachTakes',
+	'eachFails',
 	'forCont',
 	'forStep',
 	'forType',

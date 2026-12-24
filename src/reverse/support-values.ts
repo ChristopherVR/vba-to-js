@@ -32,6 +32,16 @@ Public Function IsTruthy(ByVal value As Variant) As Boolean
 	End If
 End Function`,
 	),
+	IsInstance: P(
+		[],
+		`' Whether a value is an object of one of the classes named (instanceof a class others extend).
+Public Function IsInstance(ByVal value As Variant, ParamArray classes() As Variant) As Boolean
+	Dim i As Long
+	For i = LBound(classes) To UBound(classes)
+		If TypeName(value) = classes(i) Then IsInstance = True
+	Next
+End Function`,
+	),
 	LetAny: P(
 		[],
 		`' Stores a value of any kind: with Set when it is an object.

@@ -18,9 +18,10 @@ import type {
 	ReverseResult,
 	TsModuleInput,
 } from './options';
+import { desugar, moduleName, type HandFile } from './desugar';
 import { dropExactMembers } from './exact';
 import { ProgramInfo } from './program-info';
-import { parseTs } from './source';
+import { parseTs, type TsSource } from './source';
 import { InvalidVbaOutput } from './writer';
 
 const EXTENSIONS = { standard: 'bas', class: 'cls', form: 'frm' } as const;
@@ -39,6 +40,19 @@ function resolve(options: ReverseOptions): ResolvedReverseOptions {
 		indent: options.indent ?? '    ',
 		newline: options.newline ?? '\r\n',
 	};
+}
+
+/** The files that are plain TypeScript, not the translator's output. */
+function handWritten(
+	files: readonly { fileName: string; readonly source: TsSource }[],
+	bags: readonly DiagnosticBag[],
+	helpersModule: string,
+): HandFile[] {
+	return files.flatMap((f, i) => {
+		const { program } = f.source;
+		if (!program || fileHeader(f.source, helpersModule).translated) return [];
+		return [Object.assign(f, { program, bag: bags[i] as DiagnosticBag })];
+	});
 }
 
 /**
@@ -66,12 +80,15 @@ export function reverseModules(
 			if (source.program) restoreOrder(source.program, resolved.helpersModule);
 		}
 
-	const program = new ProgramInfo(files, resolved.helpersModule);
 	// Names a substitute makes up must not be any name the program uses.
 	const used = new Set<string>();
 	for (const f of files) identifiersIn(f.source.program, used);
-	for (const m of program.files) used.add(m.name.toLowerCase());
-	const generated = new GeneratedModules(new NameAllocator(used), resolved);
+	for (const f of files) used.add(moduleName(f.fileName).toLowerCase());
+	const names = new NameAllocator(used);
+	const bases = desugar(handWritten(files, bags, resolved.helpersModule), names);
+	const program = new ProgramInfo(files, resolved.helpersModule, bases);
+	for (const m of program.files) names.reserve(m.name);
+	const generated = new GeneratedModules(names, resolved);
 	const seen = new Set<string>();
 	const modules: ReversedModule[] = [];
 	const written = new Set<number>();

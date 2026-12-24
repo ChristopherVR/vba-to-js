@@ -1,0 +1,433 @@
+' warning substitute 4:2 #made is a Public member: another object of the class uses it, which VBA keeps from a Private one
+' warning substitute 6:2 #secret is a Public member: another object of the class uses it, which VBA keeps from a Private one
+' warning substitute 55:2 #cents is a Private member
+' warning substitute 68:2 #double is a Private member
+' warning substitute 3:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 4:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 21:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 24:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 56:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 57:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 58:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 59:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 28:19 VBA classes have no inheritance: Dog is written with the members of Animal, and a variable declared as Animal is an Object
+' warning substitute 41:21 VBA classes have no inheritance: Puppy is written with the members of Dog, and a variable declared as Dog is an Object
+' warning substitute 49:19 VBA classes have no inheritance: Cat is written with the members of Animal, and a variable declared as Animal is an Object
+' warning substitute 56:2 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 57:2 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 58:2 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 59:2 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 2:1 A VBA class is a module of its own: Animal is written as a class module beside this one
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 25:10 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 25:27 VBA's New takes no arguments: TsSupport.NewDog makes the Dog and calls its Init
+' warning substitute 25:45 VBA's New takes no arguments: TsSupport.NewCat makes the Cat and calls its Init2
+' warning substitute 28:1 A VBA class is a module of its own: Dog is written as a class module beside this one
+' warning substitute 41:1 A VBA class is a module of its own: Puppy is written as a class module beside this one
+' warning substitute 49:1 A VBA class is a module of its own: Cat is written as a class module beside this one
+' warning substitute 54:1 A VBA class is a module of its own: Money is written as a class module beside this one
+' warning substitute 76:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 79:25 VBA's New takes no arguments: TsSupport.NewDog makes the Dog and calls its Init
+' warning substitute 79:41 VBA's New takes no arguments: TsSupport.NewCat makes the Cat and calls its Init2
+' warning substitute 79:57 VBA's New takes no arguments: TsSupport.NewPuppy makes the Puppy and calls its Init3
+' warning substitute 85:12 VBA's New takes no arguments: TsSupport.NewMoney makes the Money and calls its Init4
+' warning substitute 56:25 VBA's New takes no arguments: TsSupport.NewMoney makes the Money and calls its Init4
+' warning substitute 7:14 A parameter property is a field, set by the constructor
+' warning substitute 5:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 6:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 7:2 VBA's New takes no arguments: the constructor is Init5, and new Animal(...) is a support function that makes the object and calls it
+' warning substitute 5:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 6:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 29:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 30:2 VBA's New takes no arguments: the constructor is Init, and new Dog(...) is a support function that makes the object and calls it
+' warning substitute 5:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 6:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 29:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 30:2 VBA's New takes no arguments: the constructor is Init3, and new Puppy(...) is a support function that makes the object and calls it
+' warning substitute 7:14 A parameter property is a field, set by the constructor
+' warning substitute 5:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 6:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 7:2 VBA's New takes no arguments: the constructor is Init2, and new Cat(...) is a support function that makes the object and calls it
+' warning substitute 62:2 VBA's New takes no arguments: the constructor is Init4, and new Money(...) is a support function that makes the object and calls it
+' ==== Inheritance.bas
+Attribute VB_Name = "Inheritance"
+Public initialised As Boolean
+Public Money_zero As Money
+Public Const Money_unit = "EUR"
+Public Money_rate As Double
+Public Money_started As Boolean
+Public Animal_count As Double
+Public Animal_made As Variant
+Public Function Animal_list() As String
+    If Not initialised Then Initialise
+    Animal_list = Join(Animal_made, ",")
+End Function
+Public Function Animal_create(ByVal kind As String) As Object
+    If Not initialised Then Initialise
+    Dim choice As Variant
+    If kind = "dog" Then
+        Set choice = TsSupport.NewDog("made")
+    Else
+        Set choice = TsSupport.NewCat("made")
+    End If
+    Set Animal_create = choice
+End Function
+Public Function Money_start() As Boolean
+    If Not initialised Then Initialise
+    Money_rate = Money_rate * 2
+    Money_start = True
+End Function
+Public Sub show(ByVal a As Object)
+    If Not initialised Then Initialise
+    Debug.Print a.speak & " " & a.label & " " & TsSupport.ToText(TsSupport.IsInstance(a, "Dog", "Puppy")) & " " & TsSupport.ToText(TsSupport.IsInstance(a, "Animal", "Dog", "Puppy", "Cat")) & " " & TsSupport.ToText(TypeOf a Is Puppy)
+End Sub
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim all As Variant
+    all = Array(TsSupport.NewDog("Rex"), TsSupport.NewCat("Tom"), TsSupport.NewPuppy("Bit"))
+    Dim a As Variant
+    For Each a In all
+        show a
+    Next
+    Debug.Print CStr(Animal_count) & " " & Animal_list
+    Debug.Print all(0).reveal(all(1))
+    Dim d As Object
+    Set d = Animal_create("dog")
+    Debug.Print d.speak & " " & CStr(Animal_count)
+    Dim m As Money
+    Set m = TsSupport.NewMoney(5)
+    Debug.Print CStr(m.cents) & " " & CStr(m.twice) & " " & CStr(Money_zero.cents) & " " & Money_unit & " " & CStr(Money_rate)
+End Sub
+
+Public Sub Initialise()
+    initialised = True
+    Animal_made = Array()
+    Set Money_zero = TsSupport.NewMoney(0)
+    Money_rate = 2
+    Money_started = Money_start
+End Sub
+' ==== Animal.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Animal"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Classes that extend others, static members and blocks, and private names.
+Public name As String
+Private legs As Double
+Public secret As String
+
+Private Sub Class_Initialize()
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    legs = 4
+    secret = "x"
+End Sub
+Public Sub Init5(ByVal nameValue As String)
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    name = nameValue
+    Inheritance.Animal_count = Inheritance.Animal_count + 1
+    Dim items As Variant
+    items = Inheritance.Animal_made
+    TsSupport.ArrayPush items, nameValue
+    Inheritance.Animal_made = items
+End Sub
+Public Function sound() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+End Function
+Public Function speak() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    speak = name & " says " & sound
+End Function
+Public Property Get label() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    label = "[" & name & "]"
+End Property
+Public Function reveal(ByVal other As Object) As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    reveal = secret & other.secret & legs
+End Function
+' ==== Dog.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Dog"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private legs As Double
+Public secret As String
+Public name As String
+Public tricks As Variant
+
+Private Sub Class_Initialize()
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    legs = 4
+    secret = "x"
+    tricks = Array()
+End Sub
+Public Sub Init(ByVal name As String)
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    AnimalConstructor name & "!"
+    TsSupport.ArrayPush tricks, "sit"
+End Sub
+Public Function sound() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    sound = "woof"
+End Function
+Public Function speak() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    speak = AnimalSpeak & " (" & TsSupport.ArrayLength(tricks) & ")"
+End Function
+Private Function AnimalSpeak() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    AnimalSpeak = name & " says " & sound
+End Function
+Public Property Get label() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    label = "[" & name & "]"
+End Property
+Public Function reveal(ByVal other As Object) As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    reveal = secret & other.secret & legs
+End Function
+Private Sub AnimalConstructor(ByVal name As String)
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    Me.name = name
+    Inheritance.Animal_count = Inheritance.Animal_count + 1
+    Dim items As Variant
+    items = Inheritance.Animal_made
+    TsSupport.ArrayPush items, name
+    Inheritance.Animal_made = items
+End Sub
+' ==== Puppy.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Puppy"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private legs As Double
+Public secret As String
+Public name As String
+Public tricks As Variant
+Public Function sound() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    sound = "yip " & DogSound
+End Function
+Public Property Get label() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    label = "puppy " & DogLabel
+End Property
+
+Private Sub Class_Initialize()
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    legs = 4
+    secret = "x"
+    tricks = Array()
+End Sub
+Public Sub Init3(ByVal name As String)
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    AnimalConstructor name & "!"
+    TsSupport.ArrayPush tricks, "sit"
+End Sub
+Private Function DogSound() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    DogSound = "woof"
+End Function
+Public Function speak() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    speak = AnimalSpeak & " (" & TsSupport.ArrayLength(tricks) & ")"
+End Function
+Private Function AnimalSpeak() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    AnimalSpeak = name & " says " & sound
+End Function
+Private Property Get DogLabel() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    DogLabel = "[" & name & "]"
+End Property
+Public Function reveal(ByVal other As Object) As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    reveal = secret & other.secret & legs
+End Function
+Private Sub AnimalConstructor(ByVal name As String)
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    Me.name = name
+    Inheritance.Animal_count = Inheritance.Animal_count + 1
+    Dim items As Variant
+    items = Inheritance.Animal_made
+    TsSupport.ArrayPush items, name
+    Inheritance.Animal_made = items
+End Sub
+' ==== Cat.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Cat"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Private legs As Double
+Public secret As String
+Public Function sound() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    sound = "meow"
+End Function
+
+Private Sub Class_Initialize()
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    legs = 4
+    secret = "x"
+End Sub
+Public Sub Init2(ByVal nameValue As String)
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    name = nameValue
+    Inheritance.Animal_count = Inheritance.Animal_count + 1
+    Dim items As Variant
+    items = Inheritance.Animal_made
+    TsSupport.ArrayPush items, nameValue
+    Inheritance.Animal_made = items
+End Sub
+Public Function speak() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    speak = name & " says " & sound
+End Function
+Public Property Get label() As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    label = "[" & name & "]"
+End Property
+Public Function reveal(ByVal other As Object) As String
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    reveal = secret & other.secret & legs
+End Function
+' ==== Money.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Money"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private centsValue As Double
+Public Sub Init4(ByVal cents As Double)
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    centsValue = cents
+End Sub
+Public Property Get cents() As Double
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    cents = centsValue
+End Property
+Private Function [double]() As Double
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    [double] = centsValue * Inheritance.Money_rate
+End Function
+Public Function twice() As Double
+    If Not Inheritance.initialised Then Inheritance.Initialise
+    twice = [double]
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is an object of one of the classes named (instanceof a class others extend).
+Public Function IsInstance(ByVal value As Variant, ParamArray classes() As Variant) As Boolean
+    Dim i As Long
+    For i = LBound(classes) To UBound(classes)
+        If TypeName(value) = classes(i) Then IsInstance = True
+    Next
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new Dog, made with the arguments of its TypeScript constructor (new Dog(...)).
+Public Function NewDog(ByVal a1 As Variant) As Dog
+    Set NewDog = New Dog
+    NewDog.Init a1
+End Function
+
+' A new Cat, made with the arguments of its TypeScript constructor (new Cat(...)).
+Public Function NewCat(ByVal a1 As Variant) As Cat
+    Set NewCat = New Cat
+    NewCat.Init2 a1
+End Function
+
+' A new Puppy, made with the arguments of its TypeScript constructor (new Puppy(...)).
+Public Function NewPuppy(ByVal a1 As Variant) As Puppy
+    Set NewPuppy = New Puppy
+    NewPuppy.Init3 a1
+End Function
+
+' A new Money, made with the arguments of its TypeScript constructor (new Money(...)).
+Public Function NewMoney(ByVal a1 As Variant) As Money
+    Set NewMoney = New Money
+    NewMoney.Init4 a1
+End Function

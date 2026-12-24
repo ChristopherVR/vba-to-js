@@ -15,7 +15,7 @@ import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
 import { forBounds } from './for-bounds';
 import { likeBroken } from './broken-loop';
-import { each, type EachMode } from './loops';
+import { each, takesElements, type EachMode } from './loops';
 import {
 	indexable,
 	indexTuple,
@@ -199,8 +199,10 @@ export async function eachSource(
 	target: Variant,
 	resumeItem?: readonly [Variant],
 	mode?: EachMode,
+	into?: Ref<Variant>,
 ): Promise<Iterable<Variant> | AsyncIterable<Variant>> {
 	let source: Variant = target;
+	if (!takesElements(into)) return each(target, resumeItem, mode, into);
 	if (isTarget(target) && !runtimeObject(target) && !arrayStore(target)) {
 		const name = dispatchName(target, NEW_ENUM);
 		if (name) source = await vbMemberAsync(target, name);
@@ -215,12 +217,13 @@ export function eachAsync(
 	target: Variant,
 	resumeItem?: readonly [Variant],
 	mode?: EachMode,
+	into?: Ref<Variant>,
 ): AsyncGenerator<Variant, void, undefined> {
 	const loop = walk();
 	return loop;
 
 	async function* walk(): AsyncGenerator<Variant, void, undefined> {
-		const source = await eachSource(await target, resumeItem, mode);
+		const source = await eachSource(await target, resumeItem, mode, into);
 		likeBroken(loop, source);
 		yield* source;
 	}

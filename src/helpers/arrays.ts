@@ -16,7 +16,7 @@ import { copyFields, heldFields } from './record-fields';
 import { validFixedStringWidth } from '../bridge/fixed-string';
 import { arrayStore, classesOf, setClasses, wrapArray } from './array-store';
 import { session } from './session';
-import { LOCATION, type Located, type Ref } from './types';
+import { DECLARED, LOCATION, type Located, type Ref } from './types';
 import { codec, toValue, type Variant } from './values';
 
 /** One dimension: the upper bound (lower bound 0) or `[lower, upper]`. */
@@ -247,10 +247,11 @@ export function asArray(value: Variant, type: VbaTypeName): any[] {
  * The array variable behind `place`, for a ByRef Variant parameter: it takes an array of its own
  * type, no object (error 13) and no other value (error 458).
  */
-export function arrayRef(place: Ref<any>): Ref<any> {
+export function arrayRef(place: Ref<any>): Located<any> {
 	const at = place as Located<any>;
 	return {
 		...(at[LOCATION] ? { [LOCATION]: at[LOCATION] } : {}),
+		[DECLARED]: VT.Array,
 		get value() {
 			return place.value;
 		},

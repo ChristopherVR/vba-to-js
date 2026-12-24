@@ -87,6 +87,11 @@ export class MemberWriter {
 			if (local?.isStatic && local.ref) return atom(local.vbaName);
 		}
 		if (o.type === 'ThisExpression') {
+			if (this.ctx.handwritten && prop === 'constructor')
+				return this.x.unsupported(
+					e,
+					'this.constructor has no VBA form in a class that others extend: name the class',
+				);
 			return this.own(prop);
 		}
 		// `refIndex(v, 0).value`: the value of an element whose array the call locks.

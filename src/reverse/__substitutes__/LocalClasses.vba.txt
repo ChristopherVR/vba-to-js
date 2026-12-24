@@ -1,0 +1,152 @@
+' warning substitute 12:2 VBA has no local classes or enums: this one is declared by the module
+' warning substitute 18:2 VBA has no local classes or enums: this one is declared by the module
+' warning substitute 23:18 An object with methods or accessors is an object of a class of its own, CounterClass
+' warning substitute 18:2 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 2:1 A VBA class is a module of its own: Point is written as a class module beside this one
+' warning substitute 23:18 VBA's New takes no arguments: TsSupport.NewCounterClass makes the CounterClass and calls its Init
+' warning substitute 38:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 40:25 VBA's New takes no arguments: TsSupport.NewBox makes the Box and calls its Init2
+' warning substitute 40:56 VBA's New takes no arguments: TsSupport.NewPoint makes the Point and calls its Init3
+' warning substitute 12:2 A VBA class is a module of its own: Box is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: CounterClass is written as a class module beside this one
+' warning substitute 4:3 A parameter property is a field, set by the constructor
+' warning substitute 5:3 A parameter property is a field, set by the constructor
+' warning substitute 3:2 VBA's New takes no arguments: the constructor is Init3, and new Point(...) is a support function that makes the object and calls it
+' warning substitute 13:15 A parameter property is a field, set by the constructor
+' warning substitute 13:3 VBA's New takes no arguments: the constructor is Init2, and new Box(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new CounterClass(...) is a support function that makes the object and calls it
+' ==== LocalClasses.bas
+Attribute VB_Name = "LocalClasses"
+Private Enum Level
+    Low = 1
+    High = 5
+End Enum
+Public Sub main()
+    Const base = 10
+    Dim counter As CounterClass
+    Set counter = TsSupport.NewCounterClass(0, "c", base)
+    counter.inc
+    Debug.Print TsSupport.ToText(counter.inc) & " " & TsSupport.ToText(counter.twice) & " " & counter.name
+    counter.value = 3
+    Debug.Print CStr(counter.n) & " " & CStr(TsSupport.NewBox(4).area) & " " & TsSupport.ToText(High) & " " & CStr(TsSupport.NewPoint(1, 2).sum)
+End Sub
+' ==== Point.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Point"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Class expressions, classes and enums inside functions, and objects with methods and accessors.
+Public x As Double
+Public y As Double
+Public Sub Init3(ByVal xValue As Double, ByVal yValue As Double)
+    x = xValue
+    y = yValue
+End Sub
+Public Function sum() As Double
+    sum = x + y
+End Function
+' ==== Box.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Box"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public w As Double
+Public Sub Init2(ByVal wValue As Double)
+    w = wValue
+End Sub
+Public Function area() As Double
+    area = w * w
+End Function
+' ==== CounterClass.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "CounterClass"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public n As Double
+Public name As String
+Private baseGiven As Variant
+Public Function inc() As Variant
+    n = n + baseGiven
+    inc = n
+End Function
+Public Property Get twice() As Variant
+    Dim value2 As Variant
+    TsSupport.LetAny value2, n * 2
+    If IsObject(value2) Then Set twice = value2 Else twice = value2
+End Property
+Public Property Let value(ByVal v As Double)
+    n = v
+End Property
+Public Sub Init(ByVal nValue As Double, ByVal nameValue As String, ByVal baseGivenValue As Variant)
+    n = nValue
+    name = nameValue
+    TsSupport.LetAny baseGiven, baseGivenValue
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A new CounterClass, made with the arguments of its TypeScript constructor (new CounterClass(...)).
+Public Function NewCounterClass(ByVal a1 As Variant, ByVal a2 As Variant, ByVal a3 As Variant) As CounterClass
+    Set NewCounterClass = New CounterClass
+    NewCounterClass.Init a1, a2, a3
+End Function
+
+' A new Box, made with the arguments of its TypeScript constructor (new Box(...)).
+Public Function NewBox(ByVal a1 As Variant) As Box
+    Set NewBox = New Box
+    NewBox.Init2 a1
+End Function
+
+' A new Point, made with the arguments of its TypeScript constructor (new Point(...)).
+Public Function NewPoint(ByVal a1 As Variant, ByVal a2 As Variant) As Point
+    Set NewPoint = New Point
+    NewPoint.Init3 a1, a2
+End Function

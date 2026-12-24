@@ -21,8 +21,12 @@ export interface TsSource {
 const ORIGIN = { line: 1, column: 1, offset: 0 };
 
 /** The span of a node (or comment) of the tree. */
-export function spanOf(n: { readonly loc?: B.SourceLocation | null | undefined }): Span {
-	const loc = n.loc;
+export function spanOf(n: {
+	readonly loc?: B.SourceLocation | null | undefined;
+	/** Where a node made by a desugaring pass comes from. */
+	readonly from?: B.SourceLocation | null | undefined;
+}): Span {
+	const loc = n.loc ?? n.from;
 	if (!loc) return { start: ORIGIN, end: ORIGIN };
 	return {
 		start: { line: loc.start.line, column: loc.start.column + 1, offset: loc.start.index },

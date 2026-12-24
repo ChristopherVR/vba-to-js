@@ -8,21 +8,21 @@ import { atom, type Out } from '../syntax';
 /** Why an expression of each kind has no VBA form, and what to write instead. */
 const EXPRESSIONS: Readonly<Record<string, string>> = {
 	YieldExpression:
-		'yield has no VBA form (VBA cannot suspend a procedure): collect the values in an array or Collection and return it',
+		'yield has no VBA form (VBA cannot suspend a procedure) unless the generator ends and each yield is a statement of its own: collect the values in an array and return it',
 	TaggedTemplateExpression:
-		'A tagged template has no VBA form: call the tag function with the strings and the values',
+		'A tagged template has no VBA form when its tag is no plain name or reads strings.raw: call the tag function with the strings and the values',
 	Import:
 		'A dynamic import has no VBA form (all modules of a VBA project are loaded together): call the module directly',
 	ImportExpression:
 		'A dynamic import has no VBA form (all modules of a VBA project are loaded together): call the module directly',
 	MetaProperty: 'import.meta and new.target have no VBA form: pass what you need as an argument',
 	ClassExpression:
-		'A class expression has no VBA form: declare the class at the top level (it becomes a class module)',
+		'A class expression inside other code has no VBA form: declare the class at the top level (it becomes a class module)',
 	RegExpLiteral:
 		'A regular expression has no VBA literal: use Like or InStr, or CreateObject("VBScript.RegExp") with its Pattern (Windows only)',
 	BigIntLiteral: 'BigInt has no VBA type: use a Double, or a Decimal through CDec',
 	Super:
-		'VBA classes have no inheritance, so super has no VBA form: implement an interface (Implements) and delegate to a contained object',
+		'super has no VBA form where the base is no class of the program: keep an object of the base class in a field',
 	DoExpression: 'A do expression has no VBA form: move its statements before this one',
 	RecordExpression: 'A record literal has no VBA form: use an object literal (a Dictionary)',
 	TupleExpression: 'A tuple literal has no VBA form: use an array literal',
@@ -41,7 +41,7 @@ export function refuseExpression(x: ExpressionWriter, e: B.Node): Out {
 /** Why a statement of each kind has no VBA form. */
 const STATEMENTS: Readonly<Record<string, string>> = {
 	ClassDeclaration:
-		'A class declared inside a function has no VBA form: declare it at the top level (it becomes a class module)',
+		'A class that uses variables of the function around it has no VBA form: give it what it needs through its constructor',
 	WithStatement: "JavaScript's with has no VBA form: name the object's members in full",
 	ImportDeclaration: 'An import inside a function has no VBA form',
 	ExportNamedDeclaration: 'An export inside a function has no VBA form',

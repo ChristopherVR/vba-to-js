@@ -18,8 +18,8 @@ import { countAs, countedType, counterVt } from './for-bounds';
 import { dropLoop, syncObjects } from './lifetime';
 import { refusedElement, type AnyClass } from './object-checks';
 import { session } from './session';
-import { keeping, ofArray } from './broken-loop';
-import { each, type EachMode } from './loops';
+import { brokenCursor, keeping } from './broken-loop';
+import { checkVariable, each, type EachMode } from './loops';
 import type { Ref } from './types';
 import { fromStored, fromVariant, toValue, type Variant } from './values';
 
@@ -49,8 +49,9 @@ class MachineState {
 
 	/** Array cursors own the runtime's ReDim lock. Project enumerators use
 	 * the same lookup as structured For Each loops, including _NewEnum. */
-	openEach(slot: number, collection: Variant, mode?: EachMode): void {
+	openEach(slot: number, collection: Variant, mode?: EachMode, into?: Ref<Variant>): void {
 		try {
+			checkVariable(into);
 			const value = toValue(collection);
 			const cursor =
 				value.vt < VT.Array
@@ -59,9 +60,7 @@ class MachineState {
 			this.cursors.set(slot, cursor);
 		} catch (error) {
 			dropLoop(collection);
-			const cursor = ForEachCursor.broken();
-			if (ofArray(error)) keeping.add(cursor);
-			this.cursors.set(slot, cursor);
+			this.cursors.set(slot, brokenCursor(error));
 			throw error;
 		}
 	}

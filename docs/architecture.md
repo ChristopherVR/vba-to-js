@@ -168,6 +168,13 @@ state-machine writers, `ExpressionWriter` and `CallWriter` turn expressions and 
 into VBA, with `TypeInference` deciding `&` against `+`, `Is` against `=` and `Set` against a
 plain store. `// @vba` comments (`CommentCursor`) come back as the VBA lines they hold.
 
+A hand-written file is first rewritten in its syntax tree by `reverse/desugar/`, before `ProgramInfo`
+reads it: a pass each for inheritance (`inherit.ts` copies the members of the base), static members
+(`statics.ts` moves them to the module), `#private` names, generators that end, local classes and
+objects with methods, and tagged templates. What a pass leaves alone is refused by the writers.
+`module-uses.ts` finds the variables of a file that its classes or other files use, so that they are
+Public and set before their first use.
+
 What VBA has no form for goes through `Substitutes` (`reverse/substitutes/`), one small class per
 construct family, each reporting a `substitute` warning: `IterationWriter` (`for ... in`, `for ...
 of`), `LambdaWriter` and `Environments` (function values and closures, with `capture.ts`

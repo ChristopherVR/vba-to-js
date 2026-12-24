@@ -1,5 +1,6 @@
 // The end of a `For Each`: VBA empties the variable once the loop has gone through every element.
 // The translation says so only where something can read the variable afterwards.
+import { takesLent } from '../order/lent-element';
 import type { Expression, ForEachStatement, Statement } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import { assign, call, id, lit, str, type Expr } from '../ts/ast';
@@ -54,10 +55,14 @@ export function walksItself(
 /** What `each` and `openEach` are told of `s` (`EachMode`), if anything. */
 export function eachMode(body: BodyTranslator, s: ForEachStatement): Expr[] {
 	const { x, ctx } = body;
-	if (walksItself(x, s)) return [lit('true')];
+	const { bound, module } = ctx;
+	const lent =
+		!module.basic && takesLent(bound, s) ? [body.x.calls.args.refs.reference(s.element)] : [];
+	if (walksItself(x, s)) return [lit('true'), ...lent];
 	// Only a Variant can turn out to hold no object to walk.
 	const object = x.typeOf(s.element).kind === 'object' && x.typeOf(s.collection).kind === 'variant';
-	return object && checksOrder(body) && !ctx.module.basic ? [str('object')] : [];
+	const mode = object && checksOrder(body) && !module.basic ? [str('object')] : [];
+	return lent.length ? [id('undefined'), ...lent] : mode;
 }
 
 /** What the variable of `s` holds once the loop has ended. */

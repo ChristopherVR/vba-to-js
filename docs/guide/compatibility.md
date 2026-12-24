@@ -72,8 +72,15 @@ raises error 429, and a host offers its own objects through `globals` instead.
   zero. Nothing can read memory through them.
 - Excel ends the objects a procedure's variables hold in an order that depends on the names of the
   variables. Here they end in the reverse order of their declarations.
-- `With (item)` works on the object. Excel takes its default member, and raises error 438 when it has none.
-- `date + number` past the last date (31 December 9999) raises error 6. Excel gives a Double.
+- A typed Long or Integer plus a typed Date past the last date (31 December 9999) raises error 6. Excel
+  stores a Date it cannot print.
+- `(v) + 1`, `(v) & "a"` and the like, `v` a Variant that holds an object, use the default member's value.
+  Excel drops the operator and gives that value alone.
+- `Len` and `LenB` of a record give a Long, and `Len(x) * 10000` counts in Long. Both are an Integer in
+  Excel, where the product raises error 6 past 32,767.
+- `Len` of an expression that is no variable, such as `Len(5)`, works. Excel refuses to compile it.
+- `sg = 1E+39`, `sg` a Single, leaves `sg` as it was under `On Error Resume Next`. Excel leaves infinity.
+- `Select Case "-1"` matches `Case (a = b)` when the comparison is True. Excel compares them as text.
 - A few rare statements do not do what vba-interpreter does. Compiled code differs in two:
   - The objects made for a late-bound property store such as `Make(1).Item(Make(2), Make(3)) = Make(4)`
     terminate in another order when the store fails or takes two of them as arguments.
@@ -83,8 +90,6 @@ raises error 429, and a host offers its own objects through `globals` instead.
   Translated code differs in more places, listed
   [with their reasons](../translation#what-does-not-translate-and-why).
 
-- `For Each v In list`, `v` a ByRef Variant parameter given a variable of another type, stores the
-  elements in that variable, where Excel raises error 13.
 - In a standalone module, [the debugger](./running#a-standalone-program) evaluates only the names of
   variables: other expressions and assignments need the compiler, which the module does not carry.
 - The limits of the shared language engine (`LSet` between different records that hold references,

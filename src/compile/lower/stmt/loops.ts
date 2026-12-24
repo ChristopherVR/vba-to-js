@@ -6,6 +6,7 @@ import type {
 	ForStatement,
 	WhileStatement,
 } from 'vba-interpreter/lang';
+import { takesLent } from '../../../order/lent-element';
 import { assign, bin, exprStmt, ifStmt, lit, method, not, prop, rtCall, seq } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import { pauseIn } from '../debug';
@@ -52,6 +53,19 @@ export class LoopLowerer {
 		const close = method(cursor, 'close');
 		// A counted loop's cursor is released with the procedure's variables instead.
 		const plain = exprStmt(ctx.flat || ctx.lifetime ? bin('&&', cursor, close) : close);
+		// A ByRef Variant parameter given a variable of another type.
+		const lent =
+			!ctx.module.basic && takesLent(ctx.bound, s)
+				? [
+						exprStmt(
+							rtCall(
+								'eachTakes',
+								this.L.calls.args.reference(s.element),
+								...(group ? [cursor] : []),
+							),
+						),
+					]
+				: [];
 		const cleanup =
 			ctx.flat || ctx.lifetime ? [plain, exprStmt(assign(cursor, lit(undefined)))] : [plain];
 		if (ctx.lifetime) ctx.heldEach.push(cursor);
@@ -64,6 +78,7 @@ export class LoopLowerer {
 			...(group
 				? [plain, exprStmt(assign(cursor, rtCall('eachBroken'))), exprStmt(assign(group, holder))]
 				: []),
+			...lent,
 			start,
 			...endHeader(this.scope, pins),
 		]);
@@ -91,7 +106,7 @@ export class LoopLowerer {
 		const cleared = (): JsExpr =>
 			seq(
 				bin('||', stays, element.assign(this.L.coerce.toRepr(none, element.repr))),
-				...(ctx.flat ? [bin('&&', prop(cursor, 'broken'), rtCall('raise', lit(92)))] : []),
+				...(ctx.flat ? [bin('&&', prop(cursor, 'broken'), rtCall('eachFails', cursor))] : []),
 				lit(false),
 			);
 		const going = (): JsExpr => (ctx.module.basic ? more : bin('||', more, cleared()));

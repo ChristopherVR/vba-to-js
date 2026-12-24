@@ -16,6 +16,31 @@ const isUndefined = (a: B.Node): boolean => a.type === 'Identifier' && a.name ==
 export const restAfterOptional = (params: readonly B.Node[]): boolean =>
 	params.at(-1)?.type === 'RestElement' && params.some(isOptional);
 
+/** What a ParamArray can do where it stands; VBA lets no procedure take one ByRef. */
+const IN_PLACE: ReadonlySet<string> = new Set([
+	...['join', 'map', 'filter', 'reduce', 'forEach', 'some', 'every', 'find', 'findIndex'],
+]);
+
+/** Whether the function does more with its rest parameter than read the items in place. */
+export function passesOn(rest: B.RestElement, body: B.Node): boolean {
+	if (rest.argument.type !== 'Identifier') return false;
+	const { name } = rest.argument;
+	let uses = 0;
+	let inPlace = 0;
+	visitAll([body], (n) => {
+		if (n.type === 'Identifier' && n.name === name) uses++;
+		const { object, property, computed } = n as B.MemberExpression;
+		const reads =
+			(n.type === 'MemberExpression' &&
+				object.type === 'Identifier' &&
+				object.name === name &&
+				(computed || (property.type === 'Identifier' && IN_PLACE.has(property.name)))) ||
+			(n.type === 'ForOfStatement' && n.right.type === 'Identifier' && n.right.name === name);
+		if (reads) inPlace++;
+	});
+	return uses > inPlace;
+}
+
 const packedCache = new WeakMap<readonly B.Statement[], Set<B.Node>>();
 
 /** The rest parameters of the module's functions that take one array argument. */

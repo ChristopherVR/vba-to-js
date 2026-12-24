@@ -1,0 +1,195 @@
+' warning substitute 2:1 A VBA class is a module of its own: P is written as a class module beside this one
+' warning substitute 17:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 17:14 VBA's New takes no arguments: TsSupport.NewP makes the P and calls its Init
+' warning substitute 17:29 VBA's New takes no arguments: TsSupport.NewP makes the P and calls its Init
+' warning substitute 17:45 VBA's New takes no arguments: TsSupport.NewP makes the P and calls its Init
+' warning substitute 18:14 VBA's New takes no arguments: TsSupport.NewP makes the P and calls its Init
+' warning substitute 18:28 A function expression is an object whose Invoke method runs its body, hoisted into a procedure
+' warning substitute 4:14 A parameter property is a field, set by the constructor
+' warning substitute 4:29 A parameter property is a field, set by the constructor
+' warning substitute 3:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 4:2 VBA's New takes no arguments: the constructor is Init, and new P(...) is a support function that makes the object and calls it
+' warning substitute 4:22 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
+' warning substitute 4:36 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
+' warning substitute 13:10 reduce is a loop over the array, with the callback written in place
+' warning substitute 13:10 map is a loop over the array, with the callback written in place
+' ==== Constructors.bas
+Attribute VB_Name = "Constructors"
+Public Sub main()
+    Debug.Print TsSupport.NewP().get & " " & TsSupport.NewP(5).get & " " & TsSupport.NewP(6, "q", 7).get
+    Debug.Print CStr(TsSupport.NewP(1).each(TsSupport.MakeFunction(New ConstructorsFn, 1, Nothing)))
+End Sub
+
+Public Function TsLambdamainLambda(ByVal n As Variant) As Variant
+    Dim value As Variant
+    TsSupport.LetAny value, n * 10
+    If IsObject(value) Then Set TsLambdamainLambda = value Else TsLambdamainLambda = value
+End Function
+' ==== P.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "P"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Constructor defaults, and private members with the names of locals.
+Private x As Variant
+Public label As Variant
+Private log As Variant
+
+Private Sub Class_Initialize()
+    log = Array()
+End Sub
+Public Sub Init(Optional ByVal xValue3 As Variant, Optional ByVal labelValue As Variant, Optional ByVal y As Variant)
+    If IsMissing(xValue3) Then xValue3 = 3
+    If IsMissing(labelValue) Then labelValue = "p"
+    If IsMissing(y) Then y = Empty
+    TsSupport.LetAny x, xValue3
+    TsSupport.LetAny label, labelValue
+    TsSupport.ArrayPush log, TsSupport.ToText(xValue3) & labelValue & IIf(IsEmpty(y), "none", y)
+End Sub
+Public Function [get]() As String
+    Dim xValue
+    TsSupport.LetAny xValue, x + 1
+    Dim logValue
+    logValue = log
+    [get] = xValue & Join(logValue, "|") & label
+End Function
+Public Function [each](ByVal f As Object) As Double
+    Dim result2 As Variant
+    Dim i2 As Long
+    Dim items As Variant
+    items = Array(1, 2)
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
+    For i = LBound(items) To UBound(items)
+        Dim xValue2 As Long
+        xValue2 = items(i)
+        TsSupport.LetAny result, f.Invoke(xValue2) + x
+        If IsObject(result) Then Set mapped(i - LBound(items)) = result Else mapped(i - LBound(items)) = result
+    Next
+    result2 = 0
+    For i2 = LBound(mapped) To UBound(mapped)
+        Dim a As Variant
+        TsSupport.LetAny a, result2
+        Dim b As Variant
+        TsSupport.LetAny b, mapped(i2)
+        TsSupport.LetAny result2, a + b
+    Next
+    [each] = result2
+End Function
+' ==== ConstructorsFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ConstructorsFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Invoke calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Invoke(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, Constructors.TsLambdamainLambda(a1)
+    End Select
+    If IsObject(result) Then Set Invoke = result Else Invoke = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new P, made with the arguments of its TypeScript constructor (new P(...)).
+Public Function NewP(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As P
+    Set NewP = New P
+    NewP.Init a1, a2, a3
+End Function

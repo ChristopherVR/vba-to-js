@@ -1,6 +1,7 @@
 // Calls of VBA library functions (`Len`, `Format`, `Mid$`): the helper of the same name with the
 // written arguments, the `Text` form under Option Compare Text, and a diagnostic for a function
 // the helpers do not provide.
+import { declaredLengthVt } from '../order/declared-length';
 import type { Argument, CallOrIndex, CallStatement, Expression, Span } from 'vba-interpreter/lang';
 import { BASIC_FUNCTIONS, type Invocation, type LibraryFunction } from 'vba-interpreter/semantic';
 import { libraryTsName } from '../bridge/names';
@@ -88,7 +89,7 @@ export class LibraryCalls {
 		node: CallOrIndex | CallStatement,
 		variant = false,
 	): Expr {
-		const { entry, site, typedLength } = invocation;
+		const { entry, site } = invocation;
 		const { name } = entry;
 		const basic = BASIC_FUNCTIONS.includes(entry);
 		// `VBA.Width 1, 5` is the statement `Width #1, 5`.
@@ -106,6 +107,10 @@ export class LibraryCalls {
 			if (layout)
 				return call(member(this.x.helper('VbaFiles'), name), [this.x.expr(operand), layout]);
 		}
+		const { bound, module } = this.x.ctx;
+		const typedLength = module.basic
+			? invocation.typedLength
+			: declaredLengthVt(bound, name, operand);
 		if (typedLength !== undefined && operand) {
 			// VBA only asks for the declared size. Keep the source operand for reverse translation
 			// without evaluating the variable or parameter.

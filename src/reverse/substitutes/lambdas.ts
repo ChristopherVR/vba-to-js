@@ -133,7 +133,7 @@ export class LambdaWriter {
 		if (e.generator)
 			return this.x.unsupported(
 				e,
-				'A generator has no VBA form (VBA cannot suspend a procedure): return an array or Collection of the values instead',
+				'A generator has no VBA form (VBA cannot suspend a procedure) when it is asynchronous, may never end, or its caller uses next or the value of yield: return an array of the values instead',
 			);
 		const p = this.hoist(e);
 		const parent = this.analysis?.parent.get(e) ?? null;

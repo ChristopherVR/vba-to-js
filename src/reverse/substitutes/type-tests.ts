@@ -103,11 +103,17 @@ export class TypeTests {
 				return atom(`IsObject(${v.text})`);
 			case 'String':
 				return { text: `VarType(${v.text}) = vbString`, prec: PREC.compare };
-			default:
+			default: {
+				const classes = this.x.ctx.program.classesOf(name);
+				if (classes.length > 1)
+					return atom(
+						`${this.support.call('IsInstance')}(${[v.text, ...classes.map((c) => stringOut(c).text)].join(', ')})`,
+					);
 				return {
 					text: `TypeOf ${wrap(v, PREC.compare + 1)} Is ${this.x.text(right as B.Expression)}`,
 					prec: PREC.compare,
 				};
+			}
 		}
 	}
 }

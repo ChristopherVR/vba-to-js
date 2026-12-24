@@ -13118,8 +13118,8 @@ End Sub
  7 String-5
  8 Double-5 
  9 Long-5 
- 10 Long 18 
- 11 Long 13 
+ 10 Integer 12 
+ 11 Integer 16 
  12 LongLong 7 
  13 Long 6 
  12 Long 7 
@@ -13551,18 +13551,18 @@ d = 7: d = 1.5 + (2147483647 - (-dt)): S 6, d: S 7, Err.Number: Err.Clear
 d = 7: d = 2147483647 + dt: S 6, d: S 7, Err.Number: Err.Clear
 End Sub
 --- prints
- 1 Long 8 
- 2 Long 1 
+ 1 Integer 4 
+ 2 Integer 4 
  3 Long 0 
  4 Long 9 
  5 Long 6 
- 1 Long 8 
- 2 Long 1 
+ 1 Integer 4 
+ 2 Integer 4 
  3 Long 3 
  4 Long 3 
  5 Long 0 
- 1 Long 10 
- 2 Long 3 
+ 1 Integer 4 
+ 2 Integer 4 
  3 Long 3 
  4 Long 3 
  5 Long 0 

@@ -8,14 +8,17 @@
 // methods (VBA's interfaces are classes whose procedures are empty). Each such module reads only
 // the comments in its own lines.
 import type * as B from '@babel/types';
+import type { Bases } from './desugar';
 import { recordFactory } from './record-factory';
-import { classInfoOf, isMethodInterface, type ClassInfo } from './class-info';
+import { classInfoOf, initialType, isMethodInterface, type ClassInfo } from './class-info';
 import type { ReversedModuleKind } from './options';
 import { declarationOf, fileHeader } from './file-header';
 import type { TsSource } from './source';
 
+import { ModuleUses } from './module-uses';
+
 export { declarationOf, isHelpersSource } from './file-header';
-import { VARIANT, vbaTypeOf, type TypeNames, type VbaType } from './types';
+import { heldArray, VARIANT, vbaTypeOf, type TypeNames, type VbaType } from './types';
 
 export type { ClassInfo, MemberInfo } from './class-info';
 
@@ -49,6 +52,9 @@ const isRecordAlias = (d: B.TSTypeAliasDeclaration): boolean =>
 	d.typeAnnotation.members.length > 0 &&
 	d.typeAnnotation.members.every((m) => m.type === 'TSPropertySignature');
 
+/** The type of a variable as other modules see it. */
+const shared = (t: VbaType, handwritten: boolean): VbaType => (handwritten ? heldArray(t) : t);
+
 /** A class on the helpers' `VbForm` is a form module. */
 const extendsForm = (d: B.ClassDeclaration): boolean =>
 	d.superClass?.type === 'Identifier' && d.superClass.name === 'VbForm';
@@ -71,10 +77,13 @@ export class ProgramInfo implements TypeNames {
 	/** Type aliases that stand for another type (`type Id = number`), by lower-case name. */
 	private readonly aliases = new Map<string, B.TSType>();
 	private readonly classNames = new Set<string>();
+	/** What the modules of hand-written files use of each other's variables. */
+	readonly uses: ModuleUses;
 
 	constructor(
 		files: readonly { readonly fileName: string; readonly source: TsSource }[],
 		private readonly helpersModule: string,
+		private readonly bases: Bases = new Map(),
 	) {
 		// Pass 1: the names of classes, records and enums, which the types below depend on.
 		for (const f of files) {
@@ -90,6 +99,7 @@ export class ProgramInfo implements TypeNames {
 				if (info.cls) this.classes.set(lower(info.cls.name), info.cls);
 			}
 		});
+		this.uses = new ModuleUses(this.files);
 	}
 
 	/**
@@ -162,6 +172,15 @@ export class ProgramInfo implements TypeNames {
 		return this.classNames.has(lower(name)) || !this.records.has(lower(name));
 	}
 
+	isBase(name: string): boolean {
+		return this.bases.has(lower(name));
+	}
+
+	/** The classes `x instanceof name` is true of. */
+	classesOf(name: string): readonly string[] {
+		return [name, ...(this.bases.get(lower(name)) ?? [])];
+	}
+
 	isRecordOrEnum(name: string): boolean {
 		return this.records.has(lower(name));
 	}
@@ -186,6 +205,9 @@ export class ProgramInfo implements TypeNames {
 		const functions = new Map<string, VbaType | null>();
 		const variables = new Map<string, VbaType>();
 		const publicConstants = new Set<string>();
+		// The translator marks its output with `// @vba` lines (Option Explicit, the module's
+		// attributes); a file without one is hand-written TypeScript.
+		const handwritten = !head.translated;
 		const classes: B.ClassDeclaration[] = [];
 		const interfaces: B.TSInterfaceDeclaration[] = [];
 		let others = false;
@@ -203,7 +225,10 @@ export class ProgramInfo implements TypeNames {
 						v.id.typeAnnotation?.type === 'TSTypeAnnotation'
 							? v.id.typeAnnotation.typeAnnotation
 							: null;
-					const type = this.typeOf(t) ?? VARIANT;
+					const type =
+						this.typeOf(t) && t
+							? shared(this.typeOf(t) ?? VARIANT, handwritten)
+							: ((handwritten ? initialType(v.init) : null) ?? VARIANT);
 					variables.set(lower(v.id.name), type);
 					if (
 						s.type === 'ExportNamedDeclaration' &&
@@ -218,9 +243,6 @@ export class ProgramInfo implements TypeNames {
 			} else if (d.type === 'ClassDeclaration' && d.id) classes.push(d);
 			else if (d.type === 'TSInterfaceDeclaration' && isMethodInterface(d)) interfaces.push(d);
 		}
-		// The translator marks its output with `// @vba` lines (Option Explicit, the module's
-		// attributes); a file without one is hand-written TypeScript.
-		const handwritten = !head.translated;
 		const common = { source, file, handwritten, publicConstants };
 		// A file that holds one class and nothing else is that class's module.
 		const lone =

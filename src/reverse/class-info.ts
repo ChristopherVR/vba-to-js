@@ -80,7 +80,10 @@ export function classInfoOf(
 ): ClassInfo {
 	const members = new Map<string, MemberInfo>();
 	const add = (name: string, kind: MemberInfo['kind'], type: VbaType | null): void => {
-		if (!members.has(lower(name))) members.set(lower(name), { name, kind, type });
+		const known = members.get(lower(name));
+		if (!known) members.set(lower(name), { name, kind, type });
+		// A setter may come before the getter that says the type.
+		else if (!known.type && type && handwritten) members.set(lower(name), { ...known, type });
 	};
 	if (d.type === 'TSInterfaceDeclaration') {
 		for (const m of d.body.body) {
@@ -118,7 +121,8 @@ export function classInfoOf(
 			m.kind !== 'constructor'
 		) {
 			const accessor = /^(get|let|set)_(.+)$/.exec(m.key.name);
-			const type = returnType(m.returnType, types);
+			const p = m.kind === 'set' && handwritten ? m.params[0] : undefined;
+			const type = returnType(p?.type === 'Identifier' ? p.typeAnnotation : m.returnType, types);
 			if (m.kind === 'get' || m.kind === 'set') {
 				add(m.key.name, 'property', type);
 				const member = members.get(lower(m.key.name));

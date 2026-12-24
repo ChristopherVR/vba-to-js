@@ -1,0 +1,182 @@
+' warning substitute 37:14 A tagged template is a call of the tag with the strings and the values
+' warning substitute 2:1 A generator is a function that returns all its values in an array: it runs to its end before the first one is used
+' warning substitute 8:1 A generator is a function that returns all its values in an array: it runs to its end before the first one is used
+' warning substitute 16:2 A generator is a function that returns all its values in an array: it runs to its end before the first one is used
+' warning substitute 4:16 continue is a GoTo to a label at the end of the loop body
+' warning substitute 14:1 A VBA class is a module of its own: Tree is written as a class module beside this one
+' warning substitute 28:1 An async function runs synchronously in VBA: each await waits for its value where it stands
+' warning substitute 31:8 An async function runs synchronously in VBA: each await waits for its value where it stands
+' warning substitute 34:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 34:19 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 34:39 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 35:18 VBA's New takes no arguments: TsSupport.NewTree makes the Tree and calls its Init
+' warning substitute 38:14 await is written as the value itself: VBA runs the call synchronously
+' warning substitute 38:32 map is a loop over the array, with the callback written in place
+' warning substitute 39:29 await is written as the value itself: VBA runs the call synchronously
+' warning substitute 15:14 A parameter property is a field, set by the constructor
+' warning substitute 15:2 VBA's New takes no arguments: the constructor is Init, and new Tree(...) is a support function that makes the object and calls it
+' ==== Generators.bas
+Attribute VB_Name = "Generators"
+' Generators, tagged templates and Promise.all.
+Public Function range(ByVal from As Double, ByVal [to] As Double) As Variant
+    Dim yielded As Variant
+    yielded = Array()
+    Dim i As Long
+    For i = from To [to] - 1
+        If i = 3 Then
+            GoTo Continue
+        End If
+        TsSupport.ArrayPush yielded, i
+Continue:
+    Next
+    range = yielded
+End Function
+Public Function both(Optional ByVal n As Variant = 2) As Variant
+    Dim yielded2 As Variant
+    yielded2 = Array()
+    Dim item As Variant
+    For Each item In range(0, 3)
+        TsSupport.ArrayPush yielded2, item
+    Next
+    TsSupport.ArrayPush yielded2, 100
+    If n > 1 Then
+        both = yielded2
+        Exit Function
+    End If
+    TsSupport.ArrayPush yielded2, 5
+    both = yielded2
+End Function
+Public Function tag(ByRef strings As Variant, ParamArray valuesGiven() As Variant) As String
+    Dim values As Variant
+    values = valuesGiven
+    Dim out As String
+    Dim i As Long
+    For i = 0 To TsSupport.ArrayLength(strings) - 1
+        out = out & strings(i)
+        If i < TsSupport.ArrayLength(values) Then
+            out = out & ("<" & values(i) & ">")
+        End If
+    Next
+    tag = out
+End Function
+Public Function later(ByVal n As Double) As Double
+    later = n * 2
+End Function
+Public Sub main()
+    Dim sum As Double
+    Dim n As Variant
+    For Each n In range(1, 6)
+        sum = sum + n
+    Next
+    Debug.Print CStr(sum) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(both))) & " " & Join(TsSupport.ArrayConcat(range(0, 5)), "-")
+    Dim s As Variant
+    For Each s In TsSupport.NewTree(Array("a", "b")).walk
+        Debug.Print s
+    Next
+    Const v = 7
+    Debug.Print tag(Array("a", "b", "c"), v, v + 1) & " " & ("x\n" & v)
+    Dim items2 As Variant
+    items2 = Array(1, 2, 3)
+    Dim mapped As Variant
+    Dim result As Double
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items2))
+    For i2 = LBound(items2) To UBound(items2)
+        Dim n2 As Long
+        n2 = items2(i2)
+        result = later(n2)
+        mapped(i2 - LBound(items2)) = result
+    Next
+    Dim all
+    all = mapped
+    Debug.Print Join(all, ",") & " " & CStr(4)
+End Sub
+' ==== Tree.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Tree"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private items As Variant
+Public Sub Init(ByRef itemsValue As Variant)
+    items = itemsValue
+End Sub
+Public Function walk() As Variant
+    Dim yielded3 As Variant
+    yielded3 = Array()
+    Dim i As Variant
+    For Each i In items
+        TsSupport.ArrayPush yielded3, UCase$(i)
+    Next
+    walk = yielded3
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' A new Tree, made with the arguments of its TypeScript constructor (new Tree(...)).
+Public Function NewTree(ByVal a1 As Variant) As Tree
+    Set NewTree = New Tree
+    NewTree.Init a1
+End Function

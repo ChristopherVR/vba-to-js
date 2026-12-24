@@ -1,0 +1,345 @@
+' warning substitute 33:2 #n is a Public member: another object of the class uses it, which VBA keeps from a Private one
+' warning substitute 33:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 34:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 37:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 40:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 43:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 20:22 VBA classes have no inheritance: Square is written with the members of Shape, and a variable declared as Shape is an Object
+' warning substitute 31:19 VBA classes have no inheritance: Tri is written with the members of Shape, and a variable declared as Shape is an Object
+' warning substitute 43:2 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 2:1 A VBA class is a module of its own: Shape is written as a class module beside this one
+' warning substitute 20:1 A VBA class is a module of its own: Square is written as a class module beside this one
+' warning substitute 31:1 A VBA class is a module of its own: Tri is written as a class module beside this one
+' warning substitute 32:1 A VBA class is a module of its own: Cfg is written as a class module beside this one
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 35:10 An increment used as a value is written as a statement before this one
+' warning substitute 47:9 VBA's New takes no arguments: TsSupport.NewTri makes the Tri and calls its Init
+' warning substitute 52:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 52:23 VBA's New takes no arguments: TsSupport.NewTri makes the Tri and calls its Init
+' warning substitute 54:26 VBA's New takes no arguments: TsSupport.NewTri makes the Tri and calls its Init
+' warning substitute 55:14 map is a loop over the array, with the callback written in place
+' warning substitute 60:45 VBA's New takes no arguments: TsSupport.NewTri makes the Tri and calls its Init
+' warning substitute 60:40 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 63:28 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
+' warning substitute 43:17 reduce is a loop over the array, with the callback written in place
+' warning substitute 4:2 VBA's New takes no arguments: the constructor is Init2, and new Shape(...) is a support function that makes the object and calls it
+' warning substitute 4:14 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
+' warning substitute 17:10 VBA's New takes no arguments: TsSupport.NewShape makes the Shape and calls its Init2
+' warning substitute 17:10 VBA's New takes no arguments: TsSupport.NewShape makes the Shape and calls its Init2
+' warning substitute 4:2 VBA's New takes no arguments: the constructor is Init, and new Tri(...) is a support function that makes the object and calls it
+' warning substitute 4:14 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
+' warning substitute 17:10 VBA's New takes no arguments: TsSupport.NewShape makes the Shape and calls its Init2
+' ==== Overrides.bas
+Attribute VB_Name = "Overrides"
+Private initialised As Boolean
+Public Cfg_total
+Public Cfg_n As Double
+Public Function Cfg_next() As Double
+    If Not initialised Then Initialise
+    Dim old As Double
+    old = Cfg_n
+    Cfg_n = Cfg_n + 1
+    Cfg_next = old
+End Function
+Public Function getCfg_peek() As Double
+    If Not initialised Then Initialise
+    getCfg_peek = Cfg_n
+End Function
+Public Sub setCfg_peek(ByVal v As Double)
+    If Not initialised Then Initialise
+    Cfg_n = v
+End Sub
+Public Function build(ByVal k As Double) As Object
+    If Not initialised Then Initialise
+    If k = 4 Then
+        Set build = New Square
+        Exit Function
+    End If
+    Set build = TsSupport.NewTri()
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim s As Square
+    Set s = New Square
+    s.count = 5
+    Debug.Print CStr(s.count) & " " & CStr(TsSupport.NewTri().count) & " " & TsSupport.ToText(s.same(build(4))) & " " & CStr(build(3).clone.count)
+    Dim list As Variant
+    list = Array()
+    TsSupport.ArrayPush list, New Square, TsSupport.NewTri()
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(list))
+    For i = LBound(list) To UBound(list)
+        Dim x As Object
+        Set x = list(i)
+        result = x.count
+        If IsObject(result) Then Set mapped(i - LBound(list)) = result Else mapped(i - LBound(list)) = result
+    Next
+    Debug.Print Join(mapped, ",") & " " & CStr(TsSupport.ArrayLength(list))
+    Debug.Print CStr(Cfg_next) & " " & CStr(Cfg_next) & " " & CStr(getCfg_peek) & " " & TsSupport.ToText(Cfg_total)
+    setCfg_peek 10
+    setCfg_peek getCfg_peek + 5
+    Debug.Print CStr(Cfg_next) & " " & CStr(getCfg_peek)
+    Dim byName As Object
+    Set byName = TsSupport.NewObject("a", TsSupport.NewTri())
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(byName, "a").count)
+    Dim best As Object
+    Set best = Nothing
+    Dim x2 As Variant
+    For Each x2 In list
+        Dim test As Boolean
+        test = True
+        If Not Not TsSupport.IsTruthy(best) Then
+            test = x2.count > best.count
+        End If
+        If test Then
+            Set best = x2
+        End If
+    Next
+    Debug.Print CStr(best.count) & " " & TsSupport.ToText(TypeOf best Is Square)
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    Cfg_n = 1
+    Dim items As Variant
+    items = Array(1, 2, 3)
+    Dim result As Variant
+    Dim i As Long
+    result = 0
+    For i = LBound(items) To UBound(items)
+        Dim a As Variant
+        TsSupport.LetAny a, result
+        Dim b As Long
+        b = items(i)
+        TsSupport.LetAny result, a + b
+    Next
+    TsSupport.LetAny Cfg_total, result
+End Sub
+' ==== Shape.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Shape"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Overridden accessors, inherited constructors, and static members changed from outside.
+Private sides As Double
+Public Sub Init2(Optional ByVal sidesValue As Variant)
+    If IsMissing(sidesValue) Then sidesValue = 3
+    sides = sidesValue
+End Sub
+Public Property Let count(ByVal v As Double)
+    sides = v
+End Property
+Public Property Get count() As Double
+    count = sides
+End Property
+Public Function same(ByVal o As Object) As Boolean
+    same = o.count = sides
+End Function
+Public Function clone() As Object
+    Set clone = TsSupport.NewShape(sides)
+End Function
+' ==== Square.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Square"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private sides As Double
+Private Sub Class_Initialize()
+    ShapeConstructor 4
+End Sub
+Public Property Let count(ByVal v As Double)
+    ShapeCount = v * 2
+End Property
+Public Property Get count() As Double
+    count = ShapeCount
+End Property
+Private Property Let ShapeCount(ByVal v As Double)
+    sides = v
+End Property
+Private Property Get ShapeCount() As Double
+    ShapeCount = sides
+End Property
+Public Function same(ByVal o As Object) As Boolean
+    same = o.count = sides
+End Function
+Public Function clone() As Object
+    Set clone = TsSupport.NewShape(sides)
+End Function
+Private Sub ShapeConstructor(Optional ByVal sidesValue2 As Variant = 3)
+    sides = sidesValue2
+End Sub
+' ==== Tri.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Tri"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private sides As Double
+Public Sub Init(Optional ByVal sidesValue3 As Variant)
+    If IsMissing(sidesValue3) Then sidesValue3 = 3
+    sides = sidesValue3
+End Sub
+Public Property Let count(ByVal v As Double)
+    sides = v
+End Property
+Public Property Get count() As Double
+    count = sides
+End Property
+Public Function same(ByVal o As Object) As Boolean
+    same = o.count = sides
+End Function
+Public Function clone() As Object
+    Set clone = TsSupport.NewShape(sides)
+End Function
+' ==== Cfg.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Cfg"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new Tri, made with the arguments of its TypeScript constructor (new Tri(...)).
+Public Function NewTri(Optional ByVal a1 As Variant) As Tri
+    Set NewTri = New Tri
+    NewTri.Init a1
+End Function
+
+' A new Shape, made with the arguments of its TypeScript constructor (new Shape(...)).
+Public Function NewShape(Optional ByVal a1 As Variant) As Shape
+    Set NewShape = New Shape
+    NewShape.Init2 a1
+End Function

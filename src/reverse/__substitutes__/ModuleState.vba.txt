@@ -1,0 +1,95 @@
+' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 3:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 4:1 A VBA class is a module of its own: Reg is written as a class module beside this one
+' warning substitute 16:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 2:18 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' ==== ModuleState.bas
+Attribute VB_Name = "ModuleState"
+Public initialised As Boolean
+' A class that uses the variables of its file.
+Public registry As Object
+Public names As Variant
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim r As Reg
+    Set r = New Reg
+    r.add "a", 1
+    Debug.Print CStr(r.size)
+End Sub
+
+Public Sub Initialise()
+    initialised = True
+    Set registry = TsSupport.NewObject()
+    names = Array()
+End Sub
+' ==== Reg.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Reg"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public Sub add(ByVal n As String, ByVal v As Double)
+    If Not ModuleState.initialised Then ModuleState.Initialise
+    ModuleState.registry(n) = v
+    Dim items As Variant
+    items = ModuleState.names
+    TsSupport.ArrayPush items, n
+    ModuleState.names = items
+End Sub
+Public Function size() As Double
+    If Not ModuleState.initialised Then ModuleState.Initialise
+    size = ModuleState.registry.Count + TsSupport.ArrayLength(ModuleState.names)
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function

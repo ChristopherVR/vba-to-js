@@ -120,12 +120,12 @@ programs rather than the text. A module comes back
   `Dim` statements, `x.Item(k)` and `x(k)`, a one-line and a block `If`);
 - **different**: anything else.
 
-All 339 program modules in the current corpus come back exact or equivalent. The suite
+All 395 program modules in the current corpus come back exact or equivalent. The suite
 tracks structural differences in the following list.
 
 <!--@include: ../_generated/roundtrip-different.md-->
 
-All 254 round-tripped cases match the recorded Excel results. The suite tracks any
+All 281 round-tripped cases match the recorded Excel results. The suite tracks any
 remaining differences in output separately.
 
 <!--@include: ../_generated/roundtrip-behaviour.md-->

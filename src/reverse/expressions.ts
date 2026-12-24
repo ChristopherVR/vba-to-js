@@ -194,7 +194,7 @@ export class ExpressionWriter {
 		if (as === 'Object' || (as !== undefined && this.ctx.program.classes.has(as.toLowerCase())))
 			return `Set ${target} = ${text}`;
 		if (as && as !== 'Variant') return `${target} = ${text}`;
-		if (/^[A-Za-z_]\w*$/.test(target))
+		if (/^[A-Za-z_]\w*$/.test(target) && !this.isOwnProperty(target))
 			return `${this.ctx.generated.support.call('LetAny')} ${target}, ${text}`;
 		// A field or a Dictionary item: passed ByRef it would be a copy, so the test is written here.
 		let v = text;
@@ -203,6 +203,13 @@ export class ExpressionWriter {
 			this.before(() => this.st.emit(`${this.ctx.generated.support.call('LetAny')} ${v}, ${text}`));
 		}
 		return `If IsObject(${v}) Then Set ${target} = ${v} Else ${target} = ${v}`;
+	}
+
+	/** Whether a bare name is a property of the class, whose value is no variable to pass ByRef. */
+	private isOwnProperty(name: string): boolean {
+		const key = name.toLowerCase();
+		const member = this.ctx.info.cls?.members.get(key);
+		return member?.kind === 'property' && !this.proc.locals.has(key);
 	}
 
 	/** Whether an expression is a string, as far as the types tell. */

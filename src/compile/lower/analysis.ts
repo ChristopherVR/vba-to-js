@@ -10,6 +10,7 @@
 //   which procedures take part: those that can hold, create or drop an object, or call one that
 //   does. Code that never touches objects is compiled exactly as without lifetimes.
 // Every fact is a fixpoint over `facts.callees`, so the cost is linear in calls times rounds.
+import { takesLent } from '../../order/lent-element';
 import {
 	forEachChild,
 	type AssignmentStatement,
@@ -121,9 +122,9 @@ export class ProgramAnalysis {
 	readonly walked = new Set<VariableSymbol | ParamSymbol>();
 	/**
 	 * Some class has a typed ByRef parameter, which a late-bound call can give a Variant: references
-	 * to Variants say that they are.
+	 * to Variants say that they are. A For Each into a ByRef Variant parameter asks them too.
 	 */
-	readonly marksVariants: boolean;
+	marksVariants = false;
 	/** A class of the program has a default member: reading an object's can run any of its code. */
 	readonly ownDefaults: boolean;
 	/** Some procedure uses VarPtr or StrPtr: references carry their variable's key. */
@@ -169,7 +170,7 @@ export class ProgramAnalysis {
 		this.solveByValue(procs);
 		const converts = (q: ParamSymbol): boolean =>
 			q.passing === 'ByRef' && isTyped(q) && !this.byValueParams.has(q);
-		this.marksVariants = procs.some((p) => p.module.hasMe && p.params.some(converts));
+		this.marksVariants ||= procs.some((p) => p.module.hasMe && p.params.some(converts));
 	}
 
 	private scan(p: BoundProcedure): ProcScan {
@@ -197,7 +198,10 @@ export class ProgramAnalysis {
 	}
 
 	private visit(node: AnyNode, out: ProcScan, basic: boolean): void {
-		if (node.kind === 'ForEach' && !basic) this.walks((node as ForEachStatement).collection);
+		if (node.kind === 'ForEach' && !basic) {
+			this.walks((node as ForEachStatement).collection);
+			this.marksVariants ||= takesLent(this.bound, node as ForEachStatement);
+		}
 		if (waitsOnPlatform(node)) out.waits = true;
 		// `Me = x`, or `F(1) = x` for a function: a default member, whichever class has it.
 		if (node.kind === 'Assignment' && this.reachesDefault((node as AssignmentStatement).target))

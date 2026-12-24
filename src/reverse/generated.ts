@@ -55,6 +55,19 @@ export class GeneratedModules {
 		return name;
 	}
 
+	private readonly initialisers = new Map<string, { flag: string; sub: string }>();
+
+	/** The initialiser of a hand-written module: its flag and its procedure. */
+	initialiser(module: string): { readonly flag: string; readonly sub: string } {
+		const key = module.toLowerCase();
+		let names = this.initialisers.get(key);
+		if (!names) {
+			names = { flag: this.names.fresh('initialised'), sub: this.names.fresh('Initialise') };
+			this.initialisers.set(key, names);
+		}
+		return names;
+	}
+
 	/** Adds a class module; `preferred` is the name it gets unless that name is taken. */
 	addClass(
 		preferred: string,

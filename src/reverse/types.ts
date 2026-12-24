@@ -21,6 +21,8 @@ export interface VbaType {
 	readonly declarationStyle?: 'suffix' | 'default';
 	/** A `NullableString`, which starts as the null string rather than "". */
 	readonly nullText?: boolean;
+	/** The class of an object declared As Object, as one of a class that extends it may be there. */
+	readonly base?: string;
 	/** Whether it is an array of `name` (`Dim a() As Long`). */
 	readonly array: boolean;
 	/** The rank of an array (`T[][]` is 2), 0 when not an array. */
@@ -72,6 +74,8 @@ export interface TypeNames {
 	isClass(name: string): boolean;
 	/** Whether `name` is a user-defined type or an enum of the program. */
 	isRecordOrEnum(name: string): boolean;
+	/** Whether other classes of the program extend the class `name`. */
+	isBase?(name: string): boolean;
 	/** Whether `name` is an enum of strings (its members are String constants). */
 	isStringEnum?(name: string): boolean;
 	/** The type a type alias stands for, when it is not a class or record name. */
@@ -183,6 +187,11 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 			const e = inner(params[0]).type ?? VARIANT;
 			return { type: { ...e, array: true, rank: e.rank + 1 }, unsupported: false };
 		}
+		if (name === 'TemplateStringsArray')
+			return { type: { ...scalar('String'), array: true, rank: 1 }, unsupported: false };
+		// An array, a Dictionary or the values of a generator.
+		if (/^(?:Async)?(?:Iterable|IterableIterator|Generator)$/.test(name))
+			return { type: VARIANT, unsupported: false };
 		if (name === 'Promise' && params.length === 1) return inner(params[0]);
 		const dict = DICTIONARIES[name];
 		if (dict) return { type: dictType(dict), unsupported: false };
@@ -203,6 +212,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		if (aliased) return inner(aliased);
 		if (names.isStringEnum?.(name)) return { type: scalar('String'), unsupported: false };
 		if (names.isRecordOrEnum(name)) return { type: scalar(vbaTypeName(name)), unsupported: false };
+		if (names.isBase?.(name))
+			return { type: { ...scalar('Object', true), base: name }, unsupported: false };
 		// A class of the program, or a host class (`Range`, `Collection`, `Dictionary`).
 		return { type: scalar(vbaTypeName(name), true), unsupported: false };
 	}

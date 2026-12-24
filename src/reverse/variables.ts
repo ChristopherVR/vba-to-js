@@ -232,6 +232,8 @@ export function declare(
 	x: ExpressionWriter,
 	proc: ProcedureContext,
 	vbaName?: string,
+	/** The initialiser of the module sets the value: `assign` is not written here. */
+	later = false,
 ): Declared {
 	const id = d.id as B.Identifier;
 	const type = declaredType(d, x);
@@ -318,6 +320,7 @@ export function declare(
 				: redim;
 		return { text, assign: null, redim: r };
 	}
+	if (later) return { text, assign: name, redim: null };
 	const value = valueNode ? x.text(valueNode as B.Expression) : 'Empty';
 	if (x.ctx.handwritten && valueNode) {
 		const known = type.name === 'Variant' && !type.list ? null : type;

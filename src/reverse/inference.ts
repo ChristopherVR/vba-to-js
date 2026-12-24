@@ -220,6 +220,6 @@ export class TypeInference {
 	/** The class of an object expression, when its type names one of the program. */
 	classOf(e: B.Node): ClassInfo | null {
 		const t = this.kindOf(e);
-		return t?.object ? (this.ctx.program.classes.get(lower(t.name)) ?? null) : null;
+		return t?.object ? (this.ctx.program.classes.get(lower(t.base ?? t.name)) ?? null) : null;
 	}
 }

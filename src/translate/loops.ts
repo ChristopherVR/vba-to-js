@@ -25,6 +25,10 @@ import { categoryOf } from './types';
 export const isLoopUntil = (c: NonNullable<DoLoopStatement['condition']>): boolean =>
 	c.position === 'post' && c.mode === 'Until';
 
+/** `v`, or `v.value` for a variable that is a reference: reading it runs nothing. */
+const isVariable = (e: Expr): boolean =>
+	e.kind === 'id' || (e.kind === 'member' && e.object.kind === 'id' && e.name === 'value');
+
 export class LoopTranslator {
 	constructor(private readonly body: BodyTranslator) {}
 
@@ -283,10 +287,10 @@ export class LoopTranslator {
 		const t = this.x.typeOf(s.collection);
 		const { source, release } = heldCollection(this.x, s);
 		const resumeItem: Expr[] =
-			this.body.wrap && element.kind === 'id' ? [{ kind: 'array', items: [element] }] : [];
+			this.body.wrap && isVariable(element) ? [{ kind: 'array', items: [element] }] : [];
 		const mode = eachMode(this.body, s);
 		const iterable =
-			t.kind === 'object' && t.className?.toLowerCase() === 'collection' && !checksOrder(this.body)
+			t.kind === 'object' && t.className?.toLowerCase() === 'collection' && !checksOrder(this.body) && !mode.length
 				? source
 				: call(this.x.helper('each'), [
 						source,
@@ -298,7 +302,7 @@ export class LoopTranslator {
 		const items = this.body.proc.jumps.items(
 			s.collection,
 			iterable,
-			element.kind === 'id' ? element : undefined,
+			isVariable(element) ? element : undefined,
 		);
 		const right = eachOf(this.body, s, items, left);
 		const loop = this.loop('For', () => ({

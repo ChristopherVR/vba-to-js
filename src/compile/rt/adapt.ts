@@ -59,6 +59,18 @@ export function fits(ref: Ref, vt: number): boolean {
 	return !(ref instanceof SettledRef);
 }
 
+/** Whether a ByRef Variant parameter stands for a variable of the caller of another type. */
+export function ofOtherType(ref: Ref): boolean {
+	if (ref instanceof VariableRef) return !ref.variant;
+	if (ref instanceof ElementRef) {
+		const own = ref.array instanceof ParamArray ? ref.array.variable(ref.at) : null;
+		return own ? ofOtherType(own) : ref.array.elemVt !== 12;
+	}
+	if (ref instanceof FieldRef) return ref.type?.vt !== 12;
+	if (ref instanceof SettledRef) return ofOtherType(ref.ref);
+	return ref instanceof ConvertedRef && ref.vt !== 12;
+}
+
 /** Errors of a value that has no simple value of its own: Nothing, no default member, Null. */
 const NO_VALUE: ReadonlySet<number> = new Set([91, 94, 438]);
 

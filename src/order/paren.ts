@@ -28,14 +28,13 @@ export const givesValue = (bound: BoundProgram, e: Expression): boolean =>
 function find(bound: BoundProgram): WeakSet<Expression> {
 	const out = new WeakSet<Expression>();
 	const variants = new WeakSet<Expression>();
-	// Excel compiles no member, loop or TypeOf over parentheses, and a With keeps the object.
+	// Excel compiles no member, loop or TypeOf over parentheses.
 	const places = new WeakSet<Expression>();
 	const place = (e: Expression | null | undefined): void => void (e && places.add(e));
 	const visit = (node: AnyNode): void => {
 		const n = node as unknown as Record<string, Expression>;
 		if (node.kind === 'MemberAccess' || node.kind === 'DictionaryAccess') place(n.object);
 		else if (node.kind === 'ForEach') place(n.collection);
-		else if (node.kind === 'With') place(n.object);
 		else if (node.kind === 'TypeOf') place(n.expression);
 		for (const e of early(bound, node)) variants.add(innermost(e));
 		const e = node as Expression;

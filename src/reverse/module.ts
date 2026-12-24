@@ -49,6 +49,7 @@ export class ModuleWriter {
 		const info = this.ctx.info;
 		const all = info.source.program?.body ?? [];
 		readImports(this.ctx, all);
+		this.readHome();
 		const body = all.filter((s) => !setsUpHelpers(s, this.ctx));
 		writeHeader(this.ctx);
 		if (info.only) {
@@ -87,6 +88,23 @@ export class ModuleWriter {
 		this.init.finish();
 		this.drain();
 		for (const c of this.ctx.comments.rest()) this.st.comment(c);
+	}
+
+	/** A class of a hand-written file names the file's variables and functions as an import would. */
+	private readHome(): void {
+		const { info, program, imported } = this.ctx;
+		const home = program.uses.homeOf(info);
+		if (!home) return;
+		for (const s of info.source.program?.body ?? []) {
+			const d = declarationOf(s);
+			const names =
+				d.type === 'VariableDeclaration'
+					? d.declarations.flatMap((v) => (v.id.type === 'Identifier' ? [v.id.name] : []))
+					: d.type === 'FunctionDeclaration' && d.id
+						? [d.id.name]
+						: [];
+			for (const name of names) imported.set(name, { module: home.name, name });
+		}
 	}
 
 	/** Writes the procedures the substitutes asked for (and those they ask for in turn). */
@@ -219,6 +237,11 @@ export class ModuleWriter {
 		moved: boolean,
 	): void {
 		const lines: string[] = [];
+		const { info, program } = this.ctx;
+		const used = d.declarations.some(
+			(v) => v.id.type === 'Identifier' && program.uses.isUsed(info, v.id.name),
+		);
+		if (used) visibility = 'Public';
 		for (const v of d.declarations) {
 			if (v.id.type !== 'Identifier') {
 				this.ctx.unsupported(
@@ -239,7 +262,8 @@ export class ModuleWriter {
 			)
 				continue;
 			const isConst = d.kind === 'const' && !!v.init && isConstant(v.init, this.st.x);
-			const r = declare(visibility, v, isConst, this.st.x, this.top);
+			const later = this.init.procedure !== null;
+			const r = declare(visibility, v, isConst, this.st.x, this.top, undefined, later);
 			lines.push(r.text);
 			if ((r.assign || r.redim) && this.init.procedure && v.init) {
 				this.init.add(

@@ -187,7 +187,7 @@ export class ClassWriter {
 		if (d.superClass && !this.ctx.isForm)
 			this.ctx.unsupported(
 				d.superClass,
-				'VBA classes have no inheritance: implement an interface (implements) and keep the base class in a field to delegate to',
+				'Only a class of the program can be extended, as VBA classes have no inheritance: keep an object of the base class in a field',
 			);
 		for (const dec of [
 			...(d.decorators ?? []),
@@ -259,7 +259,7 @@ export class ClassWriter {
 		if (m.key.type !== 'Identifier' || m.static) {
 			this.ctx.unsupported(
 				m,
-				'A static field has no VBA form (a class module has no shared state): use a module variable',
+				'A static field whose name is not a plain one has no VBA form: use a module variable',
 			);
 			return;
 		}
@@ -338,7 +338,7 @@ export class ClassWriter {
 		if (m.key.type !== 'Identifier' || m.static) {
 			this.ctx.unsupported(
 				m,
-				'A static method has no VBA form (a class module has no shared procedures): use a module function',
+				'A static method whose name is not a plain one has no VBA form: use a module function',
 			);
 			return;
 		}

@@ -20,6 +20,7 @@ interface Initial {
 	readonly target: string;
 	readonly value: B.Expression;
 	readonly type: VbaType | null;
+	readonly node: B.Node;
 }
 
 /** Whether every mention of `name` (but `decl`) reads one of `keys` with a dot. */
@@ -77,6 +78,7 @@ const isDeclaration = (d: B.Node): boolean =>
 
 export class ModuleInit {
 	private readonly initials: Initial[] = [];
+	private visibility: 'Public' | 'Private' = 'Private';
 	private names: { flag: string; sub: string } | null = null;
 
 	constructor(
@@ -130,11 +132,13 @@ export class ModuleInit {
 				)
 			);
 		});
-		if (!needs) return;
-		const names = this.ctx.names;
-		this.names = { flag: names.fresh('initialised'), sub: names.fresh('Initialise') };
+		const { info, program, generated } = this.ctx;
+		const shared = program.uses.isCalled(info);
+		if (!needs && !shared) return;
+		this.names = generated.initialiser(info.name);
+		this.visibility = shared ? 'Public' : 'Private';
 		this.ctx.moduleInit = this.names;
-		this.ctx.writer.line(`Private ${this.names.flag} As Boolean`);
+		this.ctx.writer.line(`${this.visibility} ${this.names.flag} As Boolean`);
 	}
 
 	/** Whether a module-level declarator is written as constants (a `Const`, or a const object's). */
@@ -157,6 +161,8 @@ export class ModuleInit {
 		}
 		// Only an object read property by property (`Limits.max`) is its constants; one used as a
 		// value (walked, indexed, passed) is a Dictionary like any other object.
+		const { info, program } = this.ctx;
+		if (program.uses.isUsed(info, v.id.name)) return null;
 		const keys = new Set(props.map((p) => (p.key as B.Identifier).name));
 		const body = this.ctx.info.source.program?.body ?? [];
 		return onlyMembers(body, v.id.name, keys, v.id) ? props : null;
@@ -186,7 +192,7 @@ export class ModuleInit {
 	/** A module variable whose value the initialiser sets. */
 	add(target: string, value: B.Expression, type: VbaType | null, node: B.Node): void {
 		if (!this.names) return;
-		this.initials.push({ target, value, type });
+		this.initials.push({ target, value, type, node });
 		this.ctx.substitute(
 			node,
 			`A module variable cannot have an initial value in VBA: ${this.names.sub} sets it, and each procedure of the module calls it first`,
@@ -199,15 +205,27 @@ export class ModuleInit {
 		const w = this.ctx.writer;
 		const st = this.st;
 		w.blank();
-		this.ctx.procedures.push({ name: this.names.sub, kind: 'Sub', scope: 'Private' });
-		w.line(`Private Sub ${this.names.sub}()`);
+		this.ctx.procedures.push({ name: this.names.sub, kind: 'Sub', scope: this.visibility });
+		w.line(`${this.visibility} Sub ${this.names.sub}()`);
 		w.nested(() => {
 			st.emit(`${this.names?.flag} = True`);
-			for (const i of this.initials)
+			// In the order of the file, not that of the declarations.
+			const place = this.places();
+			const at = (i: Initial): number => place.get(i.node) ?? 0;
+			for (const i of [...this.initials].sort((a, b) => at(a) - at(b)))
 				st.emit(st.x.store(i.target, i.value, st.x.text(i.value), i.type));
 			st.flush();
 		});
 		w.line('End Sub');
+	}
+
+	private places(): Map<B.Node, number> {
+		const out = new Map<B.Node, number>();
+		for (const s of this.ctx.info.source.program?.body ?? []) {
+			const d = declarationOf(s);
+			if (d.type === 'VariableDeclaration') for (const v of d.declarations) out.set(v, out.size);
+		}
+		return out;
 	}
 
 	/** A string enum: one constant per member. */

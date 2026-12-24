@@ -1,0 +1,82 @@
+// The hand-written files of a project as the desugaring passes see them, and what they say about
+// the changes they make.
+import type * as B from '@babel/types';
+import type { DiagnosticBag } from '../../front/diagnostics';
+import type { NameAllocator } from '../names-alloc';
+import { spanOf } from '../source';
+import { exported, isNode } from './rewrite';
+
+export interface HandFile {
+	/** The file, which names its module: a pass can give it another name. */
+	fileName: string;
+	readonly program: B.Program;
+	readonly bag: DiagnosticBag;
+}
+
+/** A class of the project, with the statement that declares it. */
+export interface ClassPlace {
+	readonly file: HandFile;
+	readonly node: B.ClassDeclaration;
+	readonly name: string;
+}
+
+export const moduleName = (fileName: string): string =>
+	fileName.replace(/^.*[\\/]/, '').replace(/\.[^.]*$/, '');
+
+export class Project {
+	constructor(
+		readonly files: readonly HandFile[],
+		/** Every name of the project; a pass takes the ones it makes up from here. */
+		readonly names: NameAllocator,
+	) {}
+
+	classes(): ClassPlace[] {
+		return this.files.flatMap((file) =>
+			file.program.body.flatMap((s) => {
+				const node = declared(s);
+				return node.type === 'ClassDeclaration' && node.id
+					? [{ file, node, name: node.id.name }]
+					: [];
+			}),
+		);
+	}
+
+	note(file: HandFile, node: B.Node, message: string): void {
+		file.bag.warning('substitute', message, spanOf(node));
+	}
+
+	/** Makes the names `file` declares at its top level known to `user`, a file that needs them. */
+	share(file: HandFile, user: HandFile, names: readonly string[]): void {
+		if (file === user) return;
+		const known = new Set(
+			user.program.body.flatMap((s) =>
+				s.type === 'ImportDeclaration' ? s.specifiers.map((x) => x.local.name) : [],
+			),
+		);
+		const missing = names.filter((name) => !known.has(name));
+		if (!missing.length) return;
+		file.program.body = file.program.body.map((s) =>
+			(s.type === 'FunctionDeclaration' && s.id && missing.includes(s.id.name)) ||
+			(s.type === 'VariableDeclaration' &&
+				s.declarations.some((v) => v.id.type === 'Identifier' && missing.includes(v.id.name)))
+				? Object.assign(exported(s), { loc: s.loc })
+				: s,
+		);
+		user.program.body.unshift({
+			type: 'ImportDeclaration',
+			source: { type: 'StringLiteral', value: `./${moduleName(file.fileName)}` },
+			specifiers: missing.map((name) => ({
+				type: 'ImportSpecifier',
+				local: { type: 'Identifier', name },
+				imported: { type: 'Identifier', name },
+			})),
+		} as unknown as B.ImportDeclaration);
+	}
+}
+
+/** The declaration a top-level statement holds. */
+export const declared = (s: B.Statement): B.Statement =>
+	(s.type === 'ExportNamedDeclaration' || s.type === 'ExportDefaultDeclaration') &&
+	isNode(s.declaration)
+		? (s.declaration as B.Statement)
+		: s;

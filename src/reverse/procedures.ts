@@ -44,11 +44,18 @@ export class ProcedureWriter {
 		if (node.generator)
 			this.ctx.unsupported(
 				node,
-				'A generator has no VBA form (VBA cannot suspend a procedure): return an array or Collection of the values instead',
+				'A generator has no VBA form (VBA cannot suspend a procedure) when it is asynchronous, may never end, or its caller uses next or the value of yield: return an array of the values instead',
 			);
 		spec.bind?.(proc);
 		restoreValueParameter(node, this.ctx);
-		const params = new ParameterWriter(this.ctx, proc, st, node.params);
+		const params = new ParameterWriter(
+			this.ctx,
+			proc,
+			st,
+			node.params,
+			node.body,
+			node.type === 'ClassMethod' && node.kind === 'constructor',
+		);
 		const list = [...(spec.leading ?? []), ...node.params.map((p) => params.param(p))].join(', ');
 		const isStatic =
 			node.body.type === 'BlockStatement' &&
@@ -88,6 +95,10 @@ export class ProcedureWriter {
 			for (const local of spec.statics) this.staticLocal(local, spec, st, isStatic);
 			const init = this.ctx.moduleInit;
 			if (init && spec.name !== init.sub) st.emit(`If Not ${init.flag} Then ${init.sub}`);
+			for (const home of this.ctx.program.uses.initialisersFor(this.ctx.info)) {
+				const { flag, sub } = this.ctx.generated.initialiser(home.name);
+				st.emit(`If Not ${home.name}.${flag} Then ${home.name}.${sub}`);
+			}
 			for (const s of params.setup) s(st);
 			spec.prologue?.(st);
 			st.flush();

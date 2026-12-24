@@ -108,7 +108,10 @@ describe('hand-written TypeScript', () => {
 
 	it('refuses what has no VBA form, saying why and what to write instead', () => {
 		const cases: [string, RegExp][] = [
-			['export function* g(): Generator<number> {\n\tyield 1;\n}\n', /generator has no VBA form/],
+			[
+				'export function* g(): Generator<number> {\n\twhile (true) yield 1;\n}\n',
+				/generator has no VBA form/,
+			],
 			["export function f(): void {\n\teval('1');\n}\n", /eval has no VBA form/],
 			["export function f(): void {\n\tconst s = Symbol('x');\n}\n", /Symbol has no VBA form/],
 			['export function f(o: object): void {\n\tconst p = new Proxy(o, {});\n}\n', /Proxy has no/],
@@ -116,7 +119,7 @@ describe('hand-written TypeScript', () => {
 			["export async function f(): Promise<void> {\n\tawait import('./x');\n}\n", /dynamic import/],
 			['function d(t: unknown): void {}\n@d\nexport class C {}\n', /decorator has no VBA form/],
 			[
-				'export function f(): void {\n\tconst o = { get a() { return 1; } };\n}\n',
+				'export function f(): void {\n\tconst o: { a: number } = { get a() { return 1; } };\n}\n',
 				/getter or setter/,
 			],
 		];

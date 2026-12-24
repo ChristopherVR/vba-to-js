@@ -9,9 +9,9 @@ import type * as B from '@babel/types';
 import { vbaIdentifier } from '../bridge/names';
 import type { ModuleContext, ProcedureContext } from './context';
 import { shortType } from './declaration-style';
-import { packedRests, restAfterOptional } from './packed-rest';
+import { packedRests, passesOn, restAfterOptional } from './packed-rest';
 import type { StatementWriter } from './statements';
-import { VARIANT, heldArray, type VbaType } from './types';
+import { VARIANT, heldArray, listType, type VbaType } from './types';
 import { isConstant, isDefault } from './variables';
 
 /** The type a TypeScript parameter or return annotation declares. */
@@ -89,6 +89,9 @@ export class ParameterWriter {
 		private readonly proc: ProcedureContext,
 		private readonly st: StatementWriter,
 		private readonly list: readonly B.Node[] = [],
+		private readonly body: B.Node | null = null,
+		/** A constructor, which the function that stands for `new` calls with what it was given. */
+		private readonly passedOn = false,
 	) {}
 
 	/** A parameter as VBA. */
@@ -105,8 +108,11 @@ export class ParameterWriter {
 			const left = node.left;
 			const t = left.type === 'Identifier' ? annotated(left, this.ctx) : VARIANT;
 			const constant = isConstant(right, this.st.x) && !t.object && !t.list;
-			if (this.ctx.handwritten && left.type === 'Identifier' && !constant) {
-				return this.missingDefault(left, right, t);
+			if (this.ctx.handwritten && left.type === 'Identifier' && (!constant || this.passedOn)) {
+				const own = property
+					? this.proc.names.fresh(`${vbaIdentifier(left.name)}Value`)
+					: vbaIdentifier(left.name);
+				return this.missingDefault(left, right, t, own);
 			}
 			// A default that is the type's own initial value is VBA's default anyway.
 			const missing = missingInitializer(right, this.ctx);
@@ -137,6 +143,16 @@ export class ParameterWriter {
 							: 'A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each call passes its items as an array',
 					);
 				if (packed || optional) return `${optional ? 'Optional ' : ''}ByVal ${name} As Variant`;
+				if (this.body && passesOn(node, this.body)) {
+					// VBA passes no ParamArray on: the variable is a copy of it.
+					const given = this.proc.names.fresh(`${name}Given`);
+					this.proc.declare(id, { vbaName: name, type: listType(), ref: false }, node.argument);
+					this.setup.push((st) => {
+						st.emit(`Dim ${name} As Variant`);
+						st.emit(`${name} = ${given}`);
+					});
+					return `ParamArray ${given}() As Variant`;
+				}
 			}
 			return `ParamArray ${name}() As Variant`;
 		}
@@ -197,13 +213,19 @@ export class ParameterWriter {
 	}
 
 	/** `b = a * 2`: `Optional ByVal b As Variant`, and `If IsMissing(b) Then b = a * 2` first. */
-	private missingDefault(left: B.Identifier, right: B.Expression, t: VbaType): string {
-		const name = vbaIdentifier(left.name);
+	private missingDefault(
+		left: B.Identifier,
+		right: B.Expression,
+		t: VbaType,
+		name: string,
+	): string {
 		const type: VbaType = t.object || t.list ? t : VARIANT;
 		this.proc.declare(left.name, { vbaName: name, type, ref: false }, left);
 		this.ctx.substitute(
 			left,
-			'A default VBA cannot hold as a constant: the parameter is an Optional Variant, given its default when IsMissing',
+			this.passedOn
+				? 'The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on'
+				: 'A default VBA cannot hold as a constant: the parameter is an Optional Variant, given its default when IsMissing',
 		);
 		this.setup.push((st) => {
 			const value = st.x.text(right);

@@ -1,8 +1,8 @@
 // The awaited forms of the helpers that run a translated function (`On Error Resume Next`, named
 // arguments, a Property Let after its value), create an object, raise an event or keep a loop's
 // place, and the call depth of procedures that wait.
-import { brokenLoop, keeping, ofArray } from './broken-loop';
-import type { EachMode } from './loops';
+import { brokenCursor, brokenLoop, keeping } from './broken-loop';
+import { checkVariable, type EachMode } from './loops';
 import {
 	debugPrint,
 	flushDebug,
@@ -247,8 +247,14 @@ class MachineStateAsync {
 		return this.state.advance(slot, place, type, steps);
 	}
 
-	async openEach(slot: number, collection: Variant, mode?: EachMode): Promise<void> {
+	async openEach(
+		slot: number,
+		collection: Variant,
+		mode?: EachMode,
+		into?: Ref<Variant>,
+	): Promise<void> {
 		try {
+			checkVariable(into);
 			const value = toValue(collection);
 			if (value.vt < 8192 && value.vt !== 9 && mode === 'object') throw new VbaRuntimeError(424);
 			if (value.vt !== 9 || !value.v) {
@@ -262,9 +268,7 @@ class MachineStateAsync {
 			);
 		} catch (error) {
 			dropLoop(collection);
-			const cursor = ForEachCursor.broken();
-			if (ofArray(error)) keeping.add(cursor);
-			this.cursors.set(slot, cursor);
+			this.cursors.set(slot, brokenCursor(error));
 			throw error;
 		}
 	}

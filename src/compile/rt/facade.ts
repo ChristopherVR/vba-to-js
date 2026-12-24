@@ -41,14 +41,29 @@ import {
 import { VbaCompileError } from 'vba-interpreter/exec';
 import type { RtMember } from '../abi/runtime-abi';
 import { decodeSig } from '../abi/signature';
-import { Adapter, isRef, type LateArg, type LateNamed, type NativeProc } from './adapt';
+import {
+	Adapter,
+	isRef,
+	ofOtherType,
+	type LateArg,
+	type LateNamed,
+	type NativeProc,
+} from './adapt';
 import { classFacts, eachBad, instanceOf, setv } from './class-values';
 import type { ClassInstance } from './classes';
 import { errHostObject } from './errors';
 import type { Handler } from './event-calls';
 import { EventSlot, raiseEvent } from './events';
 import { byName } from './call-by-name';
-import { brokenEach, each, forBound, forContinues, forType } from './loops';
+import {
+	type BrokenCursor,
+	brokenEach,
+	refuseElements,
+	each,
+	forBound,
+	forContinues,
+	forType,
+} from './loops';
 import type { Reach } from './let';
 import { ConvertedRef, LentRef, writeBack } from './held-cell';
 import { isObjectPlace } from './addresses';
@@ -348,6 +363,10 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		handlers: (entries: readonly unknown[]) => handlerMap(s.adapter, entries),
 		each,
 		eachBroken: () => brokenEach(),
+		eachFails: ({ code = 92 }: BrokenCursor) => er.raise(code),
+		eachTakes: (ref: Ref, broken?: BrokenCursor) => {
+			if (ofOtherType(ref)) refuseElements(broken);
+		},
 		forCont: (counter: Value, end: Value, step: Value, basic?: boolean) =>
 			forContinues(ops.cmp, counter, end, ops.cmp(step, ZERO, 2) ?? 0, basic),
 		forType,
