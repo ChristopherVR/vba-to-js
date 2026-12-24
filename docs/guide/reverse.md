@@ -74,6 +74,9 @@ classes into `<Module>Fn` and `<Module>Env` class modules. Every substitute is t
 the VBA in vba-interpreter and comparing what it prints with what the TypeScript prints. The programs are
 also run in Excel before a release.
 
+Functions, variables and class members can have the names of VBA's own (`join`, `left`, `format`): the generated
+code writes `VBA.Join` where it means the library.
+
 Variables named `kept` hold a value that a later part of the same expression changes, so that it is read in
 TypeScript's order. Writing the change as a statement of its own in TypeScript removes them.
 
