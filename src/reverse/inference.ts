@@ -106,19 +106,20 @@ export class TypeInference {
 				return null;
 			}
 			case 'MemberExpression':
-			case 'OptionalMemberExpression':
 				return this.member(e);
-			case 'CallExpression':
+			case 'OptionalMemberExpression':
+				return this.maybe(this.member(e));
 			case 'OptionalCallExpression':
 				e = this.x.sub.inside.call(e);
-				return (
-					this.x.sub.resultType(e as B.CallExpression) ??
-					this.x.calls.resultType(e as B.CallExpression)
-				);
+				return this.maybe(this.x.calls.resultType(e as unknown as B.CallExpression));
+			case 'CallExpression':
+				e = this.x.sub.inside.call(e);
+				return this.x.sub.resultType(e) ?? this.x.calls.resultType(e as B.CallExpression);
 			case 'UnaryExpression':
 				if (e.operator === 'typeof') return STRING;
 				if (e.operator === '!' || e.operator === 'delete') return BOOLEAN;
 				if (e.operator === '-' || e.operator === '+') return this.kindOf(e.argument);
+				if (e.operator === '~') return this.kindOf(e.argument)?.big ? BIGINT : null;
 				return null;
 			case 'BinaryExpression':
 				if (e.operator === '+')
@@ -135,14 +136,20 @@ export class TypeInference {
 			case 'UpdateExpression':
 				return this.kindOf(e.argument);
 			case 'LogicalExpression':
-				return e.operator === '??' ? this.kindOf(e.left) : this.same(e.left, e.right);
+				return this.present(
+					e.operator === '??' ? this.kindOf(e.left) : this.same(e.left, e.right),
+					e.operator === '&&' ? null : e.right,
+				);
 			case 'ConditionalExpression':
 				return this.same(e.consequent, e.alternate);
 			case 'AwaitExpression':
 				return this.kindOf(e.argument);
 			case 'TSAsExpression':
 				return this.cast(e);
-			case 'TSNonNullExpression':
+			case 'TSNonNullExpression': {
+				const t = this.kindOf(e.expression);
+				return t?.missing ? { ...t, missing: false } : t;
+			}
 			case 'TSSatisfiesExpression':
 			case 'ParenthesizedExpression':
 				return this.kindOf(e.expression);
@@ -178,6 +185,8 @@ export class TypeInference {
 	private member(at: B.MemberExpression | B.OptionalMemberExpression): VbaType | null {
 		const e = this.named(at);
 		const object = this.kindOf(e.object);
+		if (object?.match && (object.match.place || e.computed)) return this.x.sub.regexps.partType(e);
+		if (this.x.sub.regexps.regexOf(e)) return this.x.sub.regexps.propertyType(e);
 		if (object?.json)
 			return !e.computed && e.property.type === 'Identifier' && e.property.name === 'length'
 				? typeNamed('Long')
@@ -263,12 +272,27 @@ export class TypeInference {
 		);
 	}
 
+	/** What an optional chain gives: undefined when a value before `?.` is missing. */
+	private maybe(t: VbaType | null): VbaType | null {
+		if (!t || !this.ctx.handwritten || t.object || t.array || t.list || t.name === 'Variant')
+			return t;
+		return { ...t, missing: true };
+	}
+
+	/** The type of `a ?? b`: it can be undefined only when `b` can. */
+	private present(t: VbaType | null, otherwise: B.Node | null): VbaType | null {
+		if (!t?.missing || !otherwise) return t;
+		const other = this.kindOf(otherwise);
+		return other?.name === t.name && !other.missing ? { ...t, missing: false } : t;
+	}
+
 	/** The type two branches share, if they share one. */
 	private same(a: B.Node, b: B.Node): VbaType | null {
 		const ta = this.kindOf(a);
 		const tb = this.kindOf(b);
 		if (!ta || !tb) return ta?.object && b.type === 'NullLiteral' ? ta : null;
-		if (ta.name === tb.name && !!ta.list === !!tb.list && ta.array === tb.array) return ta;
+		if (ta.name === tb.name && !!ta.list === !!tb.list && ta.array === tb.array)
+			return tb.missing ? tb : ta;
 		if (NUMBERS.includes(ta.name) && NUMBERS.includes(tb.name)) return typeNamed('Double');
 		return null;
 	}
@@ -277,12 +301,21 @@ export class TypeInference {
 	private common(items: readonly (B.Node | null)[]): VbaType {
 		let t: VbaType | null = null;
 		for (const i of items) {
-			if (!i || i.type === 'SpreadElement') return VARIANT;
-			const k = this.kindOf(i);
-			if (!k || (t && k.name !== t.name)) return VARIANT;
+			if (!i) return VARIANT;
+			const k =
+				i.type === 'SpreadElement' ? (this.kindOf(i.argument)?.list ?? null) : this.kindOf(i);
+			// Two Variants are of one kind only when both are BigInts.
+			if (k?.name === 'Variant' && !k.big && items.length > 1) return VARIANT;
+			if (t && !!t.big !== !!k?.big) return VARIANT;
+			if (!k || (t && k.name !== t.name && !this.numbers(k, t))) return VARIANT;
 			t = k;
 		}
-		return t ?? VARIANT;
+		// `[1, 2]` may get 2.5 later.
+		return t && NUMBERS.includes(t.name) ? typeNamed('Double') : (t ?? VARIANT);
+	}
+
+	private numbers(a: VbaType, b: VbaType): boolean {
+		return NUMBERS.includes(a.name) && NUMBERS.includes(b.name);
 	}
 
 	/** The class of an object expression, when its type names one of the program. */

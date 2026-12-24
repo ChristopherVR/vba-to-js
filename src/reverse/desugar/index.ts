@@ -23,6 +23,7 @@ import { ownNames } from './own-names';
 import { promises } from './promises';
 import { privateNames } from './private-names';
 import { proxies } from './proxies';
+import { regexpForms, type RegexpForms } from './regexps';
 import { restConstructors } from './rest-constructors';
 import { Statics } from './statics';
 import { symbols } from './symbols';
@@ -33,6 +34,7 @@ import type { NameAllocator } from '../names-alloc';
 export { moduleName, type HandFile } from './files';
 export type { CollectionKind, Collections, HeldCollection } from './collections';
 export type { Bases } from './inherit';
+export type { RegexpForms } from './regexps';
 
 /** What the passes found out about the program. */
 export interface Desugared {
@@ -42,10 +44,16 @@ export interface Desugared {
 	readonly collections: Collections;
 	/** The class `Error` became, in a program that has errors as objects. */
 	readonly errorClass: string | null;
+	readonly regexps: RegexpForms;
 }
 
-export function desugar(files: readonly HandFile[], names: NameAllocator): Desugared {
-	if (!files.length) return { bases: new Map(), collections: new Map(), errorClass: null };
+export function desugar(
+	files: readonly HandFile[],
+	names: NameAllocator,
+	least: RegexpForms = {},
+): Desugared {
+	if (!files.length)
+		return { bases: new Map(), collections: new Map(), errorClass: null, regexps: {} };
 	const project = new Project(files, names);
 	caseNames(project);
 	typeParameters(project);
@@ -57,6 +65,7 @@ export function desugar(files: readonly HandFile[], names: NameAllocator): Desug
 	symbols(project);
 	proxies(project);
 	formatters(project);
+	const regexps = regexpForms(project, least);
 	fetches(project);
 	promises(project);
 	plainCalls(project);
@@ -83,5 +92,5 @@ export function desugar(files: readonly HandFile[], names: NameAllocator): Desug
 		fieldsFirst(c);
 	}
 	madeReceivers(project);
-	return { bases, collections, errorClass };
+	return { bases, collections, errorClass, regexps };
 }

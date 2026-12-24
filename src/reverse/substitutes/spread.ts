@@ -31,7 +31,8 @@ export class SpreadWriter {
 		for (const i of items) {
 			if (i?.type === 'SpreadElement') {
 				end();
-				parts.push(this.items(this.x.sub.inside.inside(i.argument)));
+				const from = this.x.sub.inside.inside(i.argument);
+				parts.push(this.x.sub.regexps.items(from) ?? this.items(from));
 			} else run.push(i ? this.x.text(i as B.Expression) : 'Empty');
 		}
 		end();

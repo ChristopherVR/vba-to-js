@@ -122,6 +122,10 @@ export class TypeTests {
 					text: `TypeName(${v.text}) = "Dictionary"`,
 					prec: PREC.compare,
 				});
+			case 'RegExp': {
+				if (!this.x.ctx.handwritten || this.x.ctx.program.classDeclaration(name)) break;
+				return this.x.sub.regexps.isRegExp(v);
+			}
 			case 'Date':
 				return { text: `VarType(${v.text}) = vbDate`, prec: PREC.compare };
 			case 'Error': {
@@ -137,19 +141,19 @@ export class TypeTests {
 				return atom(`IsObject(${v.text})`);
 			case 'String':
 				return { text: `VarType(${v.text}) = vbString`, prec: PREC.compare };
-			default: {
-				const classes = this.x.ctx.program.classesOf(name);
-				// What was thrown need not be an object, which TypeOf asks for.
-				const isAny = this.x.ctx.program.errorClass !== null && !this.x.isObject(left);
-				if (classes.length > 1 || isAny)
-					return atom(
-						`${this.support.call('IsInstance')}(${[v.text, ...classes.map((c) => stringOut(c).text)].join(', ')})`,
-					);
-				return {
-					text: `TypeOf ${wrap(v, PREC.compare + 1)} Is ${this.x.text(right as B.Expression)}`,
-					prec: PREC.compare,
-				};
-			}
+			default:
+				break;
 		}
+		const classes = this.x.ctx.program.classesOf(name);
+		// What was thrown need not be an object, which TypeOf asks for.
+		const isAny = this.x.ctx.program.errorClass !== null && !this.x.isObject(left);
+		if (classes.length > 1 || isAny)
+			return atom(
+				`${this.support.call('IsInstance')}(${[v.text, ...classes.map((c) => stringOut(c).text)].join(', ')})`,
+			);
+		return {
+			text: `TypeOf ${wrap(v, PREC.compare + 1)} Is ${this.x.text(right as B.Expression)}`,
+			prec: PREC.compare,
+		};
 	}
 }

@@ -129,36 +129,30 @@ export class Substitutes {
 			e,
 			'An increment used as a value is written as a statement before this one',
 		);
-		const held = this.held.update(e);
-		if (held) return this.heldUpdate(e, held);
+		const step = this.step(e);
 		const target = this.x.text(e.argument);
-		const op = e.operator === '++' ? '+' : '-';
 		if (e.prefix) {
-			this.x.before(() => this.x.st.emit(`${target} = ${target} ${op} 1`));
+			this.x.before(() => step.forEach((line) => this.x.st.emit(line)));
 			return atom(target);
 		}
 		const t = this.x.temp('old', this.x.kindOf(e.argument));
 		this.x.before(() => {
 			this.x.st.emit(`${t} = ${target}`);
-			this.x.st.emit(`${target} = ${target} ${op} 1`);
+			for (const line of step) this.x.st.emit(line);
 		});
 		return atom(t);
 	}
 
-	/** The same for an item of an array another object holds. */
-	private heldUpdate(e: B.UpdateExpression, held: B.AssignmentExpression): Out {
-		const store = (): void =>
-			this.x.before(() => {
-				for (const line of this.x.st.simple.assignment(held).split('\n')) this.x.st.emit(line);
-			});
-		if (e.prefix) {
-			store();
-			return this.x.write(e.argument);
-		}
-		const old = this.x.temp('old', this.x.kindOf(e.argument));
-		this.x.before(() => this.x.st.emit(`${old} = ${this.x.text(e.argument)}`));
-		store();
-		return atom(old);
+	/** `i++` as a statement. */
+	step(e: B.UpdateExpression): string[] {
+		const own = this.bigints.step(e);
+		if (own) return [own];
+		const held = this.held.update(e);
+		if (held) return this.x.st.simple.assignment(held).split('\n');
+		const part = this.collections.json.update(e);
+		if (part !== null) return part ? part.split('\n') : [];
+		const target = this.x.text(e.argument);
+		return [`${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`];
 	}
 
 	/** A member with a substitute (`xs.length`, `o.key` of a Dictionary, `Math.PI`), or null. */
@@ -199,7 +193,12 @@ export class Substitutes {
 			return this.conditional.shortCircuit(e);
 		}
 		if (e.operator === 'in') return this.collections.has(e);
-		return this.dates.binary(e) ?? this.types.binary(e) ?? this.bigints.binary(e);
+		return (
+			this.dates.binary(e) ??
+			this.types.binary(e) ??
+			this.bigints.binary(e) ??
+			this.regexps.binary(e)
+		);
 	}
 
 	/** A binary operator with no VBA spelling (shifts, `>>>`). */
@@ -232,6 +231,7 @@ export class Substitutes {
 		const lines =
 			this.support.callStatement(e) ??
 			this.lambdas.callStatement(e) ??
+			this.regexps.callStatement(e) ??
 			this.callbacks.callStatement(e) ??
 			this.collections.callStatement(e) ??
 			this.library.callStatement(e);
@@ -263,12 +263,8 @@ export class Substitutes {
 				return this.x.st.simple.assignment(e).split('\n');
 			case 'CallExpression':
 				return this.callStatement(e) ?? [this.x.text(e).replace(/^[A-Za-z_][\w.]*\(/, 'Call $&')];
-			case 'UpdateExpression': {
-				const held = this.held.update(e);
-				if (held) return this.x.st.simple.assignment(held).split('\n');
-				const target = this.x.text(e.argument);
-				return [`${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`];
-			}
+			case 'UpdateExpression':
+				return this.step(e);
 			case 'UnaryExpression':
 				if (e.operator === 'delete') return this.collections.deleteStatement(e);
 				if (e.operator === 'void') return this.effect(e.argument, s);
@@ -313,6 +309,8 @@ export class Substitutes {
 			this.dates.type(e) ??
 			this.lambdas.resultType(e) ??
 			this.regexps.resultType(e) ??
+			this.bigints.resultType(e) ??
+			this.collections.json.resultType(e) ??
 			this.callbacks.resultType(e) ??
 			this.collections.resultType(e) ??
 			this.library.resultType(e)

@@ -9,6 +9,7 @@ import type * as B from '@babel/types';
 import { vbaIdentifier } from '../../bridge/names';
 import { parameterisedConstructor } from '../function-shape';
 import type { ExpressionWriter } from '../expressions';
+import { JsonPlaces } from './json-places';
 import { objectStatic } from './object-statics';
 import { atom, PREC, stringOut, wrap, type Out } from '../syntax';
 import { dictType, listType, typeNamed, type VbaType } from '../types';
@@ -23,7 +24,12 @@ const STRONG =
 	'that holds strong references: what is in it lives until it is removed or the collection goes';
 
 export class CollectionWriter {
-	constructor(private readonly x: ExpressionWriter) {}
+	/** Stores into the parts of a parsed JSON value. */
+	readonly json: JsonPlaces;
+
+	constructor(private readonly x: ExpressionWriter) {
+		this.json = new JsonPlaces(x);
+	}
 
 	private get support() {
 		return this.x.ctx.generated.support;
@@ -77,6 +83,10 @@ export class CollectionWriter {
 			if (name === 'length') return atom(`${this.support.call('Length')}(${from})`);
 			return atom(`${this.support.call('DictGet')}(${from}, ${stringOut(name).text})`);
 		}
+		if (this.x.kindOf(e.object)?.json && !this.x.isString(e.property))
+			return atom(
+				`${this.support.call('JsonItem')}(${this.x.text(e.object)}, ${this.x.text(e.property as B.Expression)})`,
+			);
 		const kind = this.dictOf(e.object);
 		if (!kind) {
 			if (!e.computed || !this.x.ctx.handwritten || !this.x.classOf(e.object)) return null;
@@ -96,28 +106,19 @@ export class CollectionWriter {
 		);
 	}
 
-	/** Where a store into a part of a parsed JSON value goes: `o("a")("b")`; null for another target. */
-	place(e: B.Node): string | null {
-		if (e.type !== 'MemberExpression' || !this.x.kindOf(e.object)?.json) return null;
-		const object = this.place(e.object) ?? this.x.text(e.object);
-		const name = memberName(e);
-		if (name !== null) return `${object}(${stringOut(name).text})`;
-		if (e.object.type !== 'Identifier')
-			return this.x.unsupported(
-				e,
-				'A store into an array inside a parsed JSON value has no VBA form (VBA would change a copy): take the array into a variable, change it, and store it back',
-			).text;
-		return `${object}(${this.x.text(e.property as B.Expression)})`;
-	}
-
 	/** An assignment with a substitute target: `xs.length = 0`, `o[k] = v` of a record. */
 	assignment(e: B.AssignmentExpression): string | null {
 		const t = e.left;
-		if (t.type !== 'MemberExpression') return null;
-		if (t.computed && this.x.ctx.handwritten && this.x.classOf(t.object)) return this.byName(e, t);
-		if (e.operator !== '=') return null;
-		const place = this.place(t);
-		if (place) return this.x.store(place, e.right, this.x.text(e.right));
+		if (
+			t.type === 'MemberExpression' &&
+			t.computed &&
+			this.x.ctx.handwritten &&
+			this.x.classOf(t.object)
+		)
+			return this.byName(e, t);
+		const parsed = this.json.assignment(e);
+		if (parsed !== null) return parsed;
+		if (t.type !== 'MemberExpression' || e.operator !== '=') return null;
 		if (memberName(t) === 'length' && this.x.kindOf(t.object)?.list) {
 			if (e.right.type === 'NumericLiteral' && e.right.value === 0)
 				return `${this.x.text(t.object)} = Array()`;
@@ -182,6 +183,7 @@ export class CollectionWriter {
 
 	private deleteTarget(e: B.UnaryExpression): { object: string; key: string } | null {
 		const a = e.argument;
+		if (this.json.isPart(e.argument)) return this.json.removal(e.argument);
 		if (a.type !== 'MemberExpression' || this.dictOf(a.object) !== 'record') return null;
 		const name = memberName(a);
 		return {

@@ -40,12 +40,8 @@ export class SimpleWriter {
 		switch (e.type) {
 			case 'AssignmentExpression':
 				return this.assignment(e).split('\n');
-			case 'UpdateExpression': {
-				const held = this.x.sub.held.update(e);
-				if (held) return this.assignment(held).split('\n');
-				const target = this.x.text(e.argument);
-				return [`${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`];
-			}
+			case 'UpdateExpression':
+				return this.x.sub.step(e);
 			case 'CallExpression':
 				e = this.x.sub.inside.call(e);
 				return this.x.sub.callStatement(e) ?? this.call(e);
@@ -384,8 +380,9 @@ export class SimpleWriter {
 		if (basic) return [basic];
 		const proc = this.st.proc;
 		const t = this.x.kindOf(arg);
+		// (A value of type `any` can be an object as well.)
 		const known =
-			(!!t && (t.name !== 'Variant' || !!t.list || !!t.array || !!t.big)) ||
+			(!!t && (t.name !== 'Variant' || t.array || !!t.list || !!t.big)) ||
 			(proc.resultType !== null && proc.resultType.name !== 'Variant');
 		const set =
 			this.isSetReference(arg) ||

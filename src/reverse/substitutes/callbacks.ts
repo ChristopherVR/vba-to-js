@@ -6,7 +6,7 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, type Out } from '../syntax';
-import { arrayElement, listType, typeNamed, VARIANT, type VbaType } from '../types';
+import { arrayElement, BIGINT, listType, typeNamed, VARIANT, type VbaType } from '../types';
 import { CALLBACK_METHODS, type InlineFunction } from './inline-callbacks';
 import { callbackOf, InlineCallback, type Callback } from './invoke';
 
@@ -73,7 +73,7 @@ export class CallbackWriter {
 		const t = this.x.kindOf(m.subject);
 		switch (m.name) {
 			case 'map':
-				return listType(VARIANT);
+				return listType(this.givesBigInts(m.fn, arrayElement(t)) ? BIGINT : VARIANT);
 			case 'filter':
 			case 'sort':
 				return t ?? listType(VARIANT);
@@ -85,6 +85,19 @@ export class CallbackWriter {
 			default:
 				return null;
 		}
+	}
+
+	/** Whether `(x) => x * 2n` gives BigInts, which other array methods must know. */
+	private givesBigInts(fn: B.Node | undefined, item: VbaType | null): boolean {
+		if (fn?.type !== 'ArrowFunctionExpression' || fn.body.type === 'BlockStatement') return false;
+		const [p] = fn.params;
+		let big = false;
+		this.x.proc.scoped(() => {
+			if (p?.type === 'Identifier')
+				this.x.proc.bind(p.name, { vbaName: p.name, type: item ?? VARIANT, ref: false });
+			big = this.x.kindOf(fn.body)?.big === true;
+		});
+		return big;
 	}
 
 	private write(
@@ -134,7 +147,9 @@ export class CallbackWriter {
 		this.st.emit(`${t} = ${text}`);
 		// Only what can be stored to gets the sorted array back; a computed array is the result.
 		if (e.type === 'MemberExpression' || e.type === 'OptionalMemberExpression')
-			this.after.push(`${text} = ${t}`);
+			this.after.push(
+				this.x.sub.collections.json.putBack(e, this.x.alias(t, listType()), t) ?? `${text} = ${t}`,
+			);
 		return t;
 	}
 

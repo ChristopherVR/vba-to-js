@@ -42,8 +42,11 @@ export class InlineCallback implements Callback {
 		proc.scoped(() => {
 			const params = fn.params as B.Identifier[];
 			params.forEach((p, i) => {
-				const t = p.typeAnnotation ? annotated(p, x.ctx) : (this.parameterTypes[i] ?? VARIANT);
-				const asType = t.name === 'Variant' || t.list ? 'Variant' : t.name;
+				const given = this.parameterTypes[i] ?? VARIANT;
+				const own = p.typeAnnotation ? annotated(p, x.ctx) : given;
+				// `(row: any) => row.id` over a parsed JSON value: still a Dictionary.
+				const t = own.name === 'Variant' && (given.json || given.match) ? given : own;
+				const asType = t.name === 'Variant' || t.list || t.missing ? 'Variant' : t.name;
 				const { name, dim } = proc.localName(p.name, asType);
 				if (dim) st.emit(`Dim ${name} As ${asType}`);
 				const arg = args[i] ?? 'Empty';

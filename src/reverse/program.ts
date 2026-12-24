@@ -19,7 +19,7 @@ import type {
 	ReverseResult,
 	TsModuleInput,
 } from './options';
-import { desugar, moduleName, type HandFile } from './desugar';
+import { desugar, moduleName, type HandFile, type RegexpForms } from './desugar';
 import { dropExactMembers } from './exact';
 import { ProgramInfo } from './program-info';
 import { parseTs, type TsSource } from './source';
@@ -65,6 +65,15 @@ export function reverseModules(
 	inputs: readonly TsModuleInput[],
 	options: ReverseOptions = {},
 ): ReverseResult {
+	return written(inputs, options, {});
+}
+
+/** One try; `least` is how regular expressions must be written, as the try before found out. */
+function written(
+	inputs: readonly TsModuleInput[],
+	options: ReverseOptions,
+	least: RegexpForms,
+): ReverseResult {
 	if (inputs.length > MAX_FILES)
 		throw new RangeError(`At most ${MAX_FILES} files can be reversed at once`);
 	const resolved = resolve(options);
@@ -86,21 +95,21 @@ export function reverseModules(
 	for (const f of files) identifiersIn(f.source.program, used);
 	for (const f of files) used.add(moduleName(f.fileName).toLowerCase());
 	const names = new NameAllocator(used);
-	const found = desugar(handWritten(files, bags, resolved.helpersModule), names);
+	const found = desugar(handWritten(files, bags, resolved.helpersModule), names, least);
 	const program = new ProgramInfo(files, resolved.helpersModule, found);
 	for (const m of program.files) names.reserve(m.name);
 	const generated = new GeneratedModules(names, resolved);
 	const seen = new Set<string>();
 	const modules: ReversedModule[] = [];
-	const written = new Set<number>();
+	const reported = new Set<number>();
 	const planned: Planned = new Map();
 	const byFile: Diagnostic[][] = inputs.map(() => []);
 	for (const info of program.files) {
 		const fileBag = bags[info.file] as DiagnosticBag;
 		const bag = new DiagnosticBag(fileBag.module);
 		// The file's parse errors go with its first module.
-		const parse = written.has(info.file) ? [] : fileBag.items;
-		written.add(info.file);
+		const parse = reported.has(info.file) ? [] : fileBag.items;
+		reported.add(info.file);
 		const report = byFile[info.file] as Diagnostic[];
 		// The module name becomes a file name: a bad one, or one another file has, is not written.
 		const problem =
@@ -132,9 +141,10 @@ export function reverseModules(
 		}
 		report.push(...parse, ...bag.items);
 	}
+	if (program.needsOwnRegexps && !program.regexps.own) return written(inputs, options, { own: true });
 	// A file that gave no module still reports its parse errors.
 	inputs.forEach((_, k) => {
-		if (!written.has(k)) (byFile[k] as Diagnostic[]).push(...(bags[k] as DiagnosticBag).items);
+		if (!reported.has(k)) (byFile[k] as Diagnostic[]).push(...(bags[k] as DiagnosticBag).items);
 	});
 	const diagnostics: Diagnostic[] = byFile.flat();
 	try {

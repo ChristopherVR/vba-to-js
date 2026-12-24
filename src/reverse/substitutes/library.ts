@@ -184,7 +184,12 @@ export class LibraryWriter {
 		if (isGlobal(this.x, c.object, 'Number')) return name.startsWith('is') ? BOOLEAN : DOUBLE;
 		if (isGlobal(this.x, c.object, 'String')) return STRING;
 		if (isGlobal(this.x, c.object, 'JSON')) return name === 'stringify' ? STRING : JSON_VALUE;
-		if (isGlobal(this.x, c.object, 'Array')) return name === 'isArray' ? BOOLEAN : null;
+		if (isGlobal(this.x, c.object, 'Array')) {
+			if (name === 'isArray') return BOOLEAN;
+			const from = name === 'from' && e.arguments.length === 1 ? e.arguments[0] : null;
+			const items = from && this.x.kindOf(from)?.list;
+			return items ? listType(items) : null;
+		}
 		if (isGlobal(this.x, c.object, 'Object')) {
 			if (name === 'fromEntries' || name === 'assign' || name === 'freeze' || name === 'seal')
 				return dictType('record');
@@ -228,6 +233,8 @@ export class LibraryWriter {
 			return atom(`${this.support.call('NewArray')}(${this.x.text(length.value as B.Expression)})`);
 		}
 		const t = this.x.kindOf(a);
+		const items = this.x.sub.regexps.items(a);
+		if (items) return atom(items);
 		if (t?.dict === 'map' && this.x.ctx.handwritten)
 			return atom(`${this.support.call('Entries')}(${this.x.text(a)})`);
 		if (t?.dict) return atom(`${wrap(this.x.write(a), PREC.atom)}.Keys`);
@@ -242,9 +249,10 @@ export class LibraryWriter {
 		const date = this.x.sub.dates.refused(e, 'text');
 		if (date) return date;
 		const o = this.x.write(e);
-		if (isString(t) && !t?.list) return o;
-		if (t?.big) return atom(`CStr(${o.text})`);
-		if (t && isNumber(t.name) && !t.array && !t.list) return atom(`CStr(${o.text})`);
+		if (isString(t) && !t?.list && !this.x.sub.regexps.mayBeMissing(e)) return o;
+		if (t?.regex) return this.x.sub.regexps.text(o);
+		if (t?.big) return this.x.sub.bigints.text(o);
+		if (t && isNumber(t.name) && !t.array && !t.list && !t.missing) return atom(`CStr(${o.text})`);
 		if (this.handwritten && (!t || t.object || t.name === 'Variant') && !t?.dict && !t?.list)
 			if (this.x.ctx.program.hasToString)
 				return atom(`${this.support.call('ObjectText')}(${o.text})`);
@@ -254,8 +262,8 @@ export class LibraryWriter {
 	/** A value inside a template literal: itself when it is text or a number, else `ToText`. */
 	templatePart(e: B.Expression): Out {
 		const t = this.x.kindOf(e);
-		if (!this.handwritten || (t && (isNumber(t.name) || isString(t)) && !t.list && !t.array))
-			return this.x.write(e);
+		const plain = t && (isNumber(t.name) || isString(t)) && !t.list && !t.array;
+		if (!this.handwritten || (plain && !this.x.sub.regexps.mayBeMissing(e))) return this.x.write(e);
 		return this.text(e);
 	}
 

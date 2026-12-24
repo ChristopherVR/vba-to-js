@@ -1,0 +1,395 @@
+' warning substitute 2:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 5:32 A regular expression is a VBScript.RegExp object (Windows only) (reported at its first use in the module)
+' warning substitute 5:54 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 10:9 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 13:14 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 13:29 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 13:29 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 13:60 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 13:60 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 15:8 Destructuring is a temporary and one assignment per part
+' warning substitute 16:75 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 17:44 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 22:9 This type has no single VBA type; the variable is a Variant, which holds any of its values
+' ==== MatchPositions.bas
+Attribute VB_Name = "MatchPositions"
+' The position of a match, with VBScript.RegExp.
+Private Function hits(ByVal text As String) As Variant
+    Dim out As Variant
+    out = Array()
+    Dim m As Variant
+    For Each m In TsSupport.StrMatchPlaces(text, TsSupport.NewRegExp("[a-z]+", "gi"))
+        TsSupport.ArrayPush out, TsSupport.NewObject("at", m("index"), "word", m(0))
+    Next
+    hits = out
+End Function
+Public Sub main()
+    Dim m
+    TsSupport.LetAny m, TsSupport.RegExpMatch(TsSupport.NewRegExp("(\w+)-(\d+)?"), "see ab-12")
+    If TsSupport.IsTruthy(m) Then
+        Debug.Print CStr(m("index")) & " " & m("input") & " " & m(1) & " " & TsSupport.ToText(m(2)) & " " & CStr(m("length"))
+    End If
+    Dim h As Variant
+    For Each h In hits("one two  Three")
+        Debug.Print TsSupport.ToText(h("at")) & " " & TsSupport.ToText(h("word"))
+    Next
+    Dim none
+    TsSupport.LetAny none, TsSupport.StrMatchPlace("abc", TsSupport.NewRegExp("z"))
+    Dim value5 As Variant
+    Dim subject2 As Variant
+    Dim value4 As Long
+    Dim value3 As Variant
+    Dim subject As Variant
+    Dim value2 As Long
+    value3 = Empty
+    Dim part As Variant
+    TsSupport.LetAny part, TsSupport.StrMatchPlace("abc", TsSupport.NewRegExp("c"))
+    If Not TsSupport.IsNullish(part) Then
+        value3 = part("index")
+    End If
+    subject = value3
+    If TsSupport.IsNullish(subject) Then
+        value2 = -1
+    Else
+        value2 = subject
+    End If
+    value5 = Empty
+    Dim part2 As Variant
+    TsSupport.LetAny part2, none
+    If Not TsSupport.IsNullish(part2) Then
+        value5 = part2("index")
+    End If
+    subject2 = value5
+    If TsSupport.IsNullish(subject2) Then
+        value4 = -1
+    Else
+        value4 = subject2
+    End If
+    Debug.Print TsSupport.ToText(TsSupport.IsNullish(none)) & " " & CStr(value2) & " " & CStr(value4)
+    Dim found
+    TsSupport.LetAny found, TsSupport.StrMatchPlace("k=v", TsSupport.NewRegExp("(\w)=(\w)(!)?"))
+    Dim key As Variant
+    key = found(1)
+    Dim value As Variant
+    value = found(2)
+    Dim bang As Variant
+    bang = found(3)
+    Debug.Print TsSupport.ToText(key) & " " & TsSupport.ToText(value) & " " & TsSupport.ToText(IsEmpty(bang)) & " " & Join(TsSupport.ArraySlice(TsSupport.MatchItems(found), 1, 3), "+") & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.MatchItems(found))))
+    Debug.Print TsSupport.NewRegExp(".").Replace("a.b", "$$_$$+$$") & " " & TsSupport.ToText(TsSupport.IsNullish(TsSupport.StrMatchPlace("x" & ChrW(8232) & "y", TsSupport.NewRegExp("x.y")))) & " " & CStr(TsSupport.ArrayLength(TsSupport.StrSplitBy("a b", TsSupport.NewRegExp("\s"))))
+    Debug.Print Join(TsSupport.ArraySlice(TsSupport.StrSplitBy("a-b-c", TsSupport.NewRegExp("-")), 0, 2), ",") & " " & TsSupport.ToText(TypeName(TsSupport.NewRegExp("a.c")) = "RegExp")
+    Dim at As Double
+    Dim words As Object
+    Set words = TsSupport.NewRegExp("\w+", "g")
+    Const text = "to be or"
+    Dim w As Variant
+    For Each w In TsSupport.StrMatchPlaces(text, words)
+        at = at + w("index")
+    Next
+    Debug.Print CStr(at)
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsMatch(value) Then value = MatchItems(value)
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' A copy of part of an array (xs.slice(start, end)); a negative position counts from the end.
+Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+    Dim out As Variant, n As Long, s As Long, e As Long, i As Long
+    out = Array()
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    e = Position(endAt, n, n)
+    For i = s To e - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    ArraySlice = out
+End Function
+
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+        Exit Function
+    End If
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
+End Function
+
+' A regular expression (/pattern/flags), as a VBScript.RegExp.
+Public Function NewRegExp(ByVal pattern As String, Optional ByVal flags As String = "") As Object
+    Dim r As Object
+    Set r = CreateObject("VBScript.RegExp")
+    r.Pattern = RegExpPattern(pattern)
+    r.Global = InStr(flags, "g") > 0
+    r.IgnoreCase = InStr(flags, "i") > 0
+    r.Multiline = InStr(flags, "m") > 0
+    Set NewRegExp = r
+End Function
+
+' A pattern for VBScript.RegExp, whose . takes the end of a line and whose \s misses some spaces.
+Public Function RegExpPattern(ByVal pattern As String) As String
+    Const SPACES = "\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+    Dim i As Long, c As String, inside As Boolean
+    For i = 1 To Len(pattern)
+        c = Mid$(pattern, i, 1)
+        If c = "\" Then
+            i = i + 1
+            c = c & Mid$(pattern, i, 1)
+            If c = "\s" Then c = IIf(inside, SPACES, "[" & SPACES & "]")
+            If c = "\S" And Not inside Then c = "[^" & SPACES & "]"
+        ElseIf c = "[" Then
+            inside = True
+        ElseIf c = "]" Then
+            inside = False
+        ElseIf c = "." And Not inside Then
+            c = "[^\r\n\u2029\u2028]"
+        End If
+        RegExpPattern = RegExpPattern & c
+    Next
+End Function
+
+' One match as an array: the text matched, then what each group matched (Empty for none).
+Public Function MatchParts(ByVal found As Object) As Variant
+    Dim parts() As Variant, i As Long
+    ReDim parts(0 To found.SubMatches.Count)
+    parts(0) = found.Value
+    For i = 1 To found.SubMatches.Count
+        parts(i) = found.SubMatches(i - 1)
+    Next
+    MatchParts = parts
+End Function
+
+' r.exec(s): the first match and its groups, or Null.
+Public Function RegExpExec(ByVal r As Object, ByVal str As String) As Variant
+    Dim found As Object
+    Set found = r.Execute(str)
+    If found.Count = 0 Then RegExpExec = Null Else RegExpExec = MatchParts(found(0))
+End Function
+
+' s.match(r): every match of a global expression, else the first and its groups; Null for none.
+Public Function StrMatch(ByVal str As String, ByVal r As Object) As Variant
+    Dim found As Object, all() As Variant, i As Long
+    If Not r.Global Then
+        StrMatch = RegExpExec(r, str)
+        Exit Function
+    End If
+    Set found = r.Execute(str)
+    If found.Count = 0 Then
+        StrMatch = Null
+        Exit Function
+    End If
+    ReDim all(0 To found.Count - 1)
+    For i = 0 To found.Count - 1
+        all(i) = found(i).Value
+    Next
+    StrMatch = all
+End Function
+
+' s.split(r): the parts between the matches, with what the groups matched.
+Public Function StrSplitBy(ByVal str As String, ByVal r As Object) As Variant
+    Dim every As Object, one As Object, parts As Variant, at As Long, i As Long
+    Set every = NewRegExp(r.Pattern, "g" & IIf(r.IgnoreCase, "i", "") & IIf(r.Multiline, "m", ""))
+    parts = Array()
+    For Each one In every.Execute(str)
+        If one.Length > 0 Or (one.FirstIndex > at And one.FirstIndex < Len(str)) Then
+            ArrayPush parts, Mid$(str, at + 1, one.FirstIndex - at)
+            For i = 0 To one.SubMatches.Count - 1
+                ArrayPush parts, one.SubMatches(i)
+            Next
+            at = one.FirstIndex + one.Length
+        End If
+    Next
+    If Len(str) > 0 Or every.Execute(str).Count = 0 Then ArrayPush parts, Mid$(str, at + 1)
+    StrSplitBy = parts
+End Function
+
+' A match: its text and groups by number, and where it is.
+Public Function NewMatch(ByVal parts As Variant, ByVal index As Long, ByVal str As String) As Object
+    Dim m As Object, i As Long
+    Set m = CreateObject("Scripting.Dictionary")
+    For i = 0 To UBound(parts)
+        m(i) = parts(i)
+    Next
+    m("length") = UBound(parts) + 1
+    m("index") = index
+    m("input") = str
+    Set NewMatch = m
+End Function
+
+' Whether a value is a match of a regular expression.
+Public Function IsMatch(ByVal value As Variant) As Boolean
+    If TypeName(value) = "Dictionary" Then IsMatch = value.Exists("input") And value.Exists("index") And value.Exists("length") And value.Exists(0)
+End Function
+
+' The text of a match and its groups as an array.
+Public Function MatchItems(ByVal m As Variant) As Variant
+    Dim out() As Variant, i As Long
+    If Not IsMatch(m) Then
+        MatchItems = m
+        Exit Function
+    End If
+    ReDim out(0 To m("length") - 1)
+    For i = 0 To UBound(out)
+        out(i) = m(i)
+    Next
+    MatchItems = out
+End Function
+
+' r.exec(s) with its position: the first match, or Null.
+Public Function RegExpMatch(ByVal r As Object, ByVal str As String) As Variant
+    Dim found As Object
+    Set found = r.Execute(str)
+    If found.Count = 0 Then RegExpMatch = Null Else Set RegExpMatch = NewMatch(MatchParts(found(0)), found(0).FirstIndex, str)
+End Function
+
+' s.match(r): every match of a global expression, else the first with its position; Null for none.
+Public Function StrMatchPlace(ByVal str As String, ByVal r As Object) As Variant
+    Dim m As Variant
+    If r.Global Then
+        StrMatchPlace = StrMatch(str, r)
+    Else
+        m = Array(RegExpMatch(r, str))
+        If IsObject(m(0)) Then Set StrMatchPlace = m(0) Else StrMatchPlace = Null
+    End If
+End Function
+
+' s.matchAll(r): an array of the matches with their positions.
+Public Function StrMatchPlaces(ByVal str As String, ByVal r As Object) As Variant
+    Dim found As Object, all() As Variant, i As Long
+    Set found = r.Execute(str)
+    If found.Count = 0 Then
+        StrMatchPlaces = Array()
+        Exit Function
+    End If
+    ReDim all(0 To found.Count - 1)
+    For i = 0 To found.Count - 1
+        Set all(i) = NewMatch(MatchParts(found(i)), found(i).FirstIndex, str)
+    Next
+    StrMatchPlaces = all
+End Function

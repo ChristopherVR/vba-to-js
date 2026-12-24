@@ -22,7 +22,7 @@ Public Sub main()
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
     For i2 = LBound(xs) To UBound(xs)
-        Dim x As Long
+        Dim x As Double
         x = xs(i2)
         TsSupport.LetAny result, x * 2
         If IsObject(result) Then Set mapped(i2 - LBound(xs)) = result Else mapped(i2 - LBound(xs)) = result
@@ -121,10 +121,10 @@ Public Sub main()
         TsSupport.LetAny current, items(i10)
         j = i10 - 1
         Do While j >= LBound(items)
-            Dim a As Variant
-            TsSupport.LetAny a, items(j)
-            Dim b As Variant
-            TsSupport.LetAny b, current
+            Dim a As Double
+            a = items(j)
+            Dim b As Double
+            b = current
             TsSupport.LetAny result8, a - b
             If result8 <= 0 Then Exit Do
             TsSupport.LetAny items(j + 1), items(j)

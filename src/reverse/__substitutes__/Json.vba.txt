@@ -2,19 +2,19 @@
 ' warning substitute 8:48 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 8:12 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 9:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
-' warning substitute 9:14 JSON.stringify writes Dictionaries, arrays and values, a Map as the object of its keys, and numbers with 15 digits
-' warning substitute 10:14 JSON.stringify writes Dictionaries, arrays and values, a Map as the object of its keys, and numbers with 15 digits
-' warning substitute 11:14 JSON.stringify writes Dictionaries, arrays and values, a Map as the object of its keys, and numbers with 15 digits
-' warning substitute 11:34 JSON.stringify writes Dictionaries, arrays and values, a Map as the object of its keys, and numbers with 15 digits
+' warning substitute 9:14 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 10:14 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 11:14 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 11:34 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 11:49 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 11:54 JSON.stringify writes Dictionaries, arrays and values, a Map as the object of its keys, and numbers with 15 digits
-' warning substitute 11:75 JSON.stringify writes Dictionaries, arrays and values, a Map as the object of its keys, and numbers with 15 digits
-' warning substitute 11:104 JSON.stringify writes Dictionaries, arrays and values, a Map as the object of its keys, and numbers with 15 digits
+' warning substitute 11:54 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 11:75 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 11:104 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 11:124 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 12:12 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
 ' warning substitute 13:61 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 14:21 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
-' warning substitute 15:68 JSON.stringify writes Dictionaries, arrays and values, a Map as the object of its keys, and numbers with 15 digits
+' warning substitute 15:68 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 16:15 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
 ' warning substitute 17:14 map is a loop over the array, with the callback written in place
 ' warning substitute 17:48 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
@@ -22,7 +22,7 @@
 ' warning substitute 19:3 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
 ' warning substitute 20:4 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
 ' warning substitute 26:15 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
-' warning substitute 26:26 JSON.stringify writes Dictionaries, arrays and values, a Map as the object of its keys, and numbers with 15 digits
+' warning substitute 26:26 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' ==== Json.bas
 Attribute VB_Name = "Json"
 ' JSON.stringify and JSON.parse.
@@ -34,7 +34,7 @@ Public Sub main()
     Debug.Print TsSupport.JsonText(Array()) & " " & TsSupport.JsonText(TsSupport.NewObject()) & " " & TsSupport.JsonText("s") & " " & TsSupport.JsonText(Array(Empty)) & " " & TsSupport.JsonText(Array(Array(), TsSupport.NewObject()), vbTab)
     Dim p
     TsSupport.LetAny p, TsSupport.JsonParse("{""name"": ""n"", ""tags"": [""x"", ""y""], ""deep"": {""k"": [1.5, -2e3, false, null]}, ""u"": ""\u0041\n""}")
-    Debug.Print TsSupport.ToText(TsSupport.DictGet(p, "name")) & " " & TsSupport.ToText(TsSupport.DictGet(p, "tags")(1)) & " " & CStr(TsSupport.Length(TsSupport.DictGet(p, "tags"))) & " " & TsSupport.ToText(TsSupport.DictGet(TsSupport.DictGet(p, "deep"), "k")(1)) & " " & TsSupport.ToText(TsSupport.IsNullish(TsSupport.DictGet(TsSupport.DictGet(p, "deep"), "k")(3))) & " " & TsSupport.ToText(TsSupport.DictGet(p, "u"))
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(p, "name")) & " " & TsSupport.ToText(TsSupport.JsonItem(TsSupport.DictGet(p, "tags"), 1)) & " " & CStr(TsSupport.Length(TsSupport.DictGet(p, "tags"))) & " " & TsSupport.ToText(TsSupport.JsonItem(TsSupport.DictGet(TsSupport.DictGet(p, "deep"), "k"), 1)) & " " & TsSupport.ToText(TsSupport.IsNullish(TsSupport.JsonItem(TsSupport.DictGet(TsSupport.DictGet(p, "deep"), "k"), 3))) & " " & TsSupport.ToText(TsSupport.DictGet(p, "u"))
     Dim item As Object
     Set item = TsSupport.JsonParse("{""name"":""z"",""tags"":[""t""]}")
     Debug.Print TsSupport.ToText(item("name")) & " " & TsSupport.ToText(TsSupport.Length(item("tags"))) & " " & TsSupport.ToText(IsEmpty(item("size"))) & " " & TsSupport.JsonText(item)
@@ -200,7 +200,10 @@ Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Varian
             JsonText = "null"
             Exit Function
         End If
-        If TypeName(value) <> "Dictionary" Then Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
+        If TypeName(value) <> "Dictionary" Then
+            JsonText = JsonText(JsonObject(value), indent, margin)
+            Exit Function
+        End If
         For Each key In value.Keys
             item = JsonText(value(key), indent, inner)
             If Not IsEmpty(item) Then
@@ -223,11 +226,12 @@ Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Varian
         JsonText = JsonQuote(value)
     ElseIf VarType(value) = vbBoolean Then
         If value Then JsonText = "true" Else JsonText = "false"
+    ElseIf VarType(value) = vbDate Then
+        Err.Raise 5, , "A Date is local time, which JSON has no text for: write its fields"
+    ElseIf VarType(value) = vbDecimal Then
+        Err.Raise 13, , "A BigInt has no JSON"
     ElseIf Not IsEmpty(value) Then
-        out = Trim$(Str$(value))
-        If Left$(out, 1) = "." Then out = "0" & out
-        If Left$(out, 2) = "-." Then out = "-0" & Mid$(out, 2)
-        JsonText = out
+        JsonText = JsonNumber(value)
     End If
 End Function
 
@@ -370,4 +374,119 @@ Public Function JsonString(ByRef text As String, ByRef at As Long) As String
     Loop
     at = at + 1
     JsonString = out
+End Function
+
+' A number as TypeScript writes it: the shortest text that reads back as the same number.
+Public Function JsonNumber(ByVal value As Variant) As String
+    Dim x As Double, s As String, digits As String, point As Long, n As Long
+    x = Abs(CDbl(value))
+    If x = Fix(x) And x < 1E+15 Then
+        JsonNumber = Format$(value, "0")
+        Exit Function
+    End If
+    ' The first 15 digits, and where the decimal point stands after them.
+    s = Trim$(Str$(x))
+    n = InStr(s, "E")
+    If n > 0 Then
+        point = CLng(Mid$(s, n + 1))
+        s = Left$(s, n - 1)
+    End If
+    n = InStr(s, ".")
+    If n = 0 Then n = Len(s) + 1
+    point = point + n - 1
+    digits = Replace(s, ".", "")
+    Do While Left$(digits, 1) = "0"
+        digits = Mid$(digits, 2)
+        point = point - 1
+    Loop
+    ' Most need no more; a very small number has fewer digits, the largest cannot be rounded up.
+    If x < 1E-307 Or x > 1.797693134862315E+308 Then
+        ExactDigits x, digits, point
+    ElseIf Val("." & digits & "E" & point) <> x Then
+        ExactDigits x, digits, point
+    End If
+    Do While Right$(digits, 1) = "0"
+        digits = Left$(digits, Len(digits) - 1)
+    Loop
+    n = Len(digits)
+    If n <= point And point <= 21 Then
+        s = digits & String$(point - n, "0")
+    ElseIf point > 0 And point <= 21 Then
+        s = Left$(digits, point) & "." & Mid$(digits, point + 1)
+    ElseIf point > -6 And point <= 0 Then
+        s = "0." & String$(-point, "0") & digits
+    Else
+        s = Left$(digits, 1) & IIf(n > 1, "." & Mid$(digits, 2), "") & "e" & IIf(point > 0, "+", "-") & Abs(point - 1)
+    End If
+    JsonNumber = IIf(value < 0, "-", "") & s
+End Function
+
+' The fewest digits that read back as x, and where the decimal point stands after them.
+Public Sub ExactDigits(ByVal x As Double, ByRef digits As String, ByRef point As Long)
+    Dim m As Double, power As Long, high As Double, all As Variant, part As Variant, scaled As Variant, exponent As Long, partExponent As Long, n As Long, k As Long, t As Variant, size As Long
+    ' x is m * 2 ^ power, m a whole number.
+    power = Int(Log(x) / Log(2#)) - 52
+    If power < -1074 Then power = -1074
+    If power < -500 Then m = x * 2# ^ 500 / 2# ^ (power + 500) Else m = x / 2# ^ power
+    If m <> Fix(m) Then
+        m = m * 2
+        power = power - 1
+    End If
+    high = Fix(m / 67108864#)
+    all = CDec(high) * CDec(67108864) + CDec(m - high * 67108864#)
+    ' 2 ^ power as a number from 1 to 10 and a power of ten, to 27 digits.
+    scaled = CDec(1)
+    part = CDec(IIf(power < 0, 5, 2))
+    If power < 0 Then partExponent = -1
+    n = Abs(power)
+    Do While n > 0
+        If n Mod 2 = 1 Then
+            scaled = scaled * part
+            exponent = exponent + partExponent
+            If scaled >= 10 Then
+                scaled = scaled / CDec(10)
+                exponent = exponent + 1
+            End If
+        End If
+        part = part * part
+        partExponent = 2 * partExponent
+        If part >= 10 Then
+            part = part / CDec(10)
+            partExponent = partExponent + 1
+        End If
+        n = n \ 2
+    Loop
+    all = all * scaled
+    size = Len(CStr(Fix(all)))
+    For n = IIf(x < 1E-307, 1, 16) To 17
+        If size > n Then t = all / CDec(10 ^ (size - n)) Else t = all * CDec(10 ^ (n - size))
+        ' (Halfway between two, the even one.)
+        If t - Fix(t) = CDec(0.5) Then t = 2 * Fix((t + CDec(1)) / 2) Else t = Fix(t + CDec(0.5))
+        For k = 0 To 2
+            digits = CStr(t + Choose(k + 1, 0, 1, -1))
+            point = size + exponent + Len(digits) - n
+            ' (Rounded up, the largest number has no such text of 16 digits.)
+            If Not (point = 309 And Left$(digits & "0", 17) > "17976931348623158") Then
+                If Val("." & digits & "E" & point) = x Then Exit Sub
+            End If
+        Next
+    Next
+End Sub
+
+' What an object that is no Dictionary has for JSON.
+Public Function JsonObject(ByVal value As Object) As Variant
+    Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
+End Function
+
+' value[key] of a parsed JSON value: an item of an array or of a Dictionary, whose keys are
+' texts; Empty for none.
+Public Function JsonItem(ByVal value As Variant, ByVal key As Variant) As Variant
+    If IsObject(value) Then
+        If Not value.Exists(CStr(key)) Then Exit Function
+        If IsObject(value(CStr(key))) Then Set JsonItem = value(CStr(key)) Else JsonItem = value(CStr(key))
+    ElseIf VarType(value) = vbString Then
+        If key >= 0 And key < Len(value) Then JsonItem = Mid$(value, key + 1, 1)
+    ElseIf key >= LBound(value) And key <= UBound(value) Then
+        If IsObject(value(key)) Then Set JsonItem = value(key) Else JsonItem = value(key)
+    End If
 End Function

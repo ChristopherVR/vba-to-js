@@ -5,7 +5,18 @@
 import type * as B from '@babel/types';
 import type { StatementWriter } from './statements';
 import { PREC, binaryOut, unaryOut, wrap, type Out } from './syntax';
-import { VARIANT } from './types';
+import { isNumber } from './substitutes/numbers';
+import { asClause, VARIANT, type VbaType } from './types';
+
+/** Whether a number is plainly not a whole one, or a quotient that may not be. */
+const isFraction = (e: B.Node): boolean =>
+	e.type === 'ParenthesizedExpression'
+		? isFraction(e.expression)
+		: e.type === 'NumericLiteral'
+			? !Number.isInteger(e.value)
+			: e.type === 'BinaryExpression' &&
+				(e.operator === '/' ||
+					(/^[-+*]$/.test(e.operator) && (isFraction(e.left) || isFraction(e.right))));
 
 /** A `For` header's parts, as VBA text. */
 export interface ForShape {
@@ -48,29 +59,40 @@ export class ForHeader {
 				: null;
 			const type =
 				t ??
+				this.held(d.init) ??
 				(d.init?.type === 'NumericLiteral' && !Number.isInteger(d.init.value)
 					? { ...VARIANT, name: 'Double' }
 					: { ...VARIANT, name: 'Long' });
 			const local = this.st.proc.localName(d.id.name, type.name);
 			this.st.proc.declare(d.id.name, { vbaName: local.name, type, ref: false }, d.id);
-			if (local.dim) this.st.w.line(`Dim ${local.name} As ${type.name}`);
-			if (!declarationOnly && d.init) this.st.emit(`${local.name} = ${this.x.text(d.init)}`);
+			if (local.dim) this.st.w.line(`Dim ${local.name}${asClause(type)}`);
+			if (!declarationOnly && d.init)
+				this.st.emit(this.x.store(local.name, d.init, this.x.text(d.init), type));
 		}
+	}
+
+	/** The type of a variable that starts as something other than a number: `let t = next()`. */
+	private held(init: B.Expression | null | undefined): VbaType | null {
+		const t = init && this.st.ctx.handwritten ? this.x.kindOf(init) : null;
+		if (!t && this.st.ctx.handwritten && init?.type === 'CallExpression') return VARIANT;
+		return t && (t.missing || t.list || t.array || !isNumber(t.name)) ? t : null;
 	}
 
 	/** An update expression as a statement (`i++` is `i = i + 1`). */
 	update(e: B.Expression): void {
-		this.st.emit(this.updateText(e));
+		for (const line of this.updateText(e).split('\n')) this.st.emit(line);
 	}
 
 	private updateText(e: B.Expression): string {
-		if (e.type === 'UpdateExpression') {
-			const t = this.x.text(e.argument);
-			return `${t} = ${t} ${e.operator === '++' ? '+' : '-'} 1`;
-		}
+		if (e.type === 'UpdateExpression') return this.x.sub.step(e).join('\n');
 		if (e.type === 'AssignmentExpression') {
 			const t = this.x.text(e.left as B.Expression);
-			if (e.operator === '=') return `${t} = ${this.x.text(e.right)}`;
+			if (e.operator === '=')
+				return this.st.ctx.handwritten
+					? this.x.store(t, e.right, this.x.text(e.right), this.x.kindOf(e.left))
+					: `${t} = ${this.x.text(e.right)}`;
+			const big = this.x.sub.bigints.compound(e);
+			if (big) return `${t} = ${big}`;
 			return `${t} = ${t} ${e.operator === '+=' ? '+' : '-'} ${wrap(this.x.write(e.right), PREC.add + 1)}`;
 		}
 		if (e.type === 'SequenceExpression') {
@@ -124,6 +146,8 @@ export class ForHeader {
 			}
 		}
 		if (!counterNode || !startNode || !s.test || !s.update) return null;
+		// A For counts with VBA's own arithmetic, which a large BigInt has not.
+		if (this.x.kindOf(startNode)?.big) return null;
 		const counterNodeText = this.x.probe(counterNode);
 		const counter = counterNode.type === 'Identifier' ? counterNode.name : counterNodeText;
 		const same = (e: B.Node): boolean =>
@@ -189,6 +213,9 @@ export class ForHeader {
 				(t.operator === '<' && up && u.type === 'UpdateExpression') ||
 				(t.operator === '>' && !up && u.type === 'UpdateExpression');
 			if (!fits) return null;
+			// One short of a limit is the last turn only among whole numbers.
+			if (/^[<>]$/.test(t.operator) && this.st.ctx.handwritten)
+				if (isFraction(startNode) || isFraction(t.right)) return null;
 			const r = this.bound(t.right as B.Expression);
 			if (t.operator === '<') end = binaryOut('-', r, { text: '1', prec: PREC.atom });
 			else if (t.operator === '>') end = binaryOut('+', r, { text: '1', prec: PREC.atom });

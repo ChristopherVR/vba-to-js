@@ -43,23 +43,15 @@ describe('names Office refuses', () => {
 	});
 });
 
-describe('patterns VBScript.RegExp has no form for', () => {
+describe('patterns no VBA form is written for', () => {
 	it.each([
-		['/(?<=a)b/', 'lookbehind'],
-		['/a/y', 'y flag'],
-		['/\\p{L}/u', 'Unicode property'],
-		['/\\u{1F600}/u', 'code point'],
+		['/[\\q{ab|c}]/v', 'text of several characters'],
+		['/\\p{RGI_Emoji}/v', 'several characters long'],
+		['/(?:(?<n>a)|(?<n>b))\\k<n>/', 'a name that two groups have'],
 	])('%s', (pattern, reason) => {
 		const { errors } = write(
 			`export function f(s: string): boolean {\n\treturn ${pattern}.test(s);\n}\n`,
 		);
 		expect(errors.join('\n')).toContain(reason);
-	});
-
-	it('refuses the position of a match and exec that goes on', () => {
-		const { errors } = write(
-			'const r = /a/g;\nexport function f(s: string): number {\n\tconst m = r.exec(s);\n\treturn /b/.exec(s)!.index;\n}\n',
-		);
-		expect(errors.join('\n')).toMatch(/goes on after the last match[^]*index of a match/);
 	});
 });

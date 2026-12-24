@@ -83,7 +83,7 @@ Public Sub main()
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(items2))
     For i2 = LBound(items2) To UBound(items2)
-        Dim n2 As Long
+        Dim n2 As Double
         n2 = items2(i2)
         result = later(n2)
         mapped(i2 - LBound(items2)) = result

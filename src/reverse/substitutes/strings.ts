@@ -124,8 +124,11 @@ export class StringMethods {
 				return atom(`${this.support.call(helper)}(${str}${has(0) ? `, ${a(0)}` : ''})`);
 			}
 			case 'charCodeAt':
-				return atom(
-					`AscW(Mid$(${str}, ${has(0) ? this.plusOne(args[0] as B.Expression) : '1'}, 1))`,
+				// AscW is negative from U+8000 on.
+				return binaryOut(
+					'And',
+					atom(`AscW(Mid$(${str}, ${has(0) ? this.plusOne(args[0] as B.Expression) : '1'}, 1))`),
+					atom('&HFFFF&'),
 				);
 			case 'split': {
 				const sep = args[0];

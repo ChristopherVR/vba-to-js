@@ -85,7 +85,8 @@ export class DestructureWriter {
 			pattern.elements.forEach((el, i) => {
 				if (!el) return;
 				if (el.type === 'RestElement') {
-					const rest = `${this.support.call('ArraySlice')}(${source}, ${i})`;
+					const items = this.x.sub.regexps.items(holder) ?? source;
+					const rest = `${this.support.call('ArraySlice')}(${items}, ${i})`;
 					this.target(el.argument, this.x.alias(rest, null), rest, declared);
 					return;
 				}
@@ -121,7 +122,7 @@ export class DestructureWriter {
 				continue;
 			}
 			taken.push(key);
-			const known = type?.dict || this.x.classOf(holder);
+			const known = type?.dict || type?.match || type?.json || this.x.classOf(holder);
 			const read: B.Expression = known
 				? ({
 						type: 'MemberExpression',
@@ -174,15 +175,18 @@ export class DestructureWriter {
 			this.st.emit(this.x.store(this.x.text(target), value, text, this.x.kindOf(target)));
 			return;
 		}
+		// The variable is a Variant, but what is known of an object in it still tells its members.
+		const known = this.x.kindOf(value);
+		const type = known?.dict || known?.regex || known?.match || known?.json ? known : VARIANT;
 		const captured = this.x.sub.lambdas.env.capturedField(target);
 		if (captured) {
-			this.x.proc.bind(target.name, { vbaName: captured, type: VARIANT, ref: false });
+			this.x.proc.bind(target.name, { vbaName: captured, type, ref: false });
 			this.st.emit(this.x.store(captured, value, text, null));
 			return;
 		}
 		const { name, dim } = this.x.proc.localName(target.name, 'Variant');
 		if (dim) this.st.emit(`Dim ${name} As Variant`);
-		this.x.proc.bind(target.name, { vbaName: name, type: VARIANT, ref: false });
+		this.x.proc.bind(target.name, { vbaName: name, type, ref: false });
 		this.st.emit(this.x.store(name, value, text, null));
 	}
 }

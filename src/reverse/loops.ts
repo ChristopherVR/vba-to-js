@@ -170,8 +170,11 @@ export class LoopWriter {
 				return;
 			}
 			if (s.init?.type === 'VariableDeclaration') this.header.init(s.init, true);
+			// (The declaration may have given the counter a name of its own.)
+			const own = s.init?.type === 'VariableDeclaration' ? s.init.declarations[0]?.id : null;
+			const counter = own?.type === 'Identifier' ? this.x.name(own.name) : shape.counter;
 			this.st.emit(
-				`For ${shape.counter} = ${shape.start} To ${shape.end}${shape.step ? ` Step ${shape.step}` : ''}`,
+				`For ${counter} = ${shape.start} To ${shape.end}${shape.step ? ` Step ${shape.step}` : ''}`,
 			);
 			this.st.ctx.comments.reached(s.loc?.start.line ?? 0);
 			this.inside(frame, s.body, undefined, turn);

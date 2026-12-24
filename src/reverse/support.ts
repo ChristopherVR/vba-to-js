@@ -15,11 +15,14 @@ import { JSON_PROCEDURES } from './support-json';
 import { FETCH_PROCEDURES } from './support-fetch';
 import { LOCALE_PROCEDURES } from './support-locale';
 import { MATH_PROCEDURES } from './support-math';
+import { MATCHER_PROCEDURES } from './support-matcher';
+import { PATTERN_PROCEDURES } from './support-pattern';
 import type { SupportProcedure } from './support-procedure';
 import { PROXY_PROCEDURES } from './support-proxies';
 import { SYMBOL_PROCEDURES } from './support-symbols';
 import { JOB_PROCEDURES } from './support-jobs';
 import { PROMISE_PROCEDURES } from './support-promises';
+import { refined, refinementUses } from './support-refine';
 import { REGEXP_PROCEDURES } from './support-regexp';
 import { STRING_PROCEDURES } from './support-strings';
 import { VALUE_PROCEDURES } from './support-values';
@@ -32,6 +35,8 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...ARRAY_PROCEDURES,
 	...STRING_PROCEDURES,
 	...REGEXP_PROCEDURES,
+	...PATTERN_PROCEDURES,
+	...MATCHER_PROCEDURES,
 	...JSON_PROCEDURES,
 	...BIGINT_PROCEDURES,
 	...JOB_PROCEDURES,
@@ -49,7 +54,16 @@ export class SupportLibrary {
 	/** Factories made for this program's classes: class (lower case) to procedure. */
 	private readonly factories = new Map<string, { name: string; procedure: SupportProcedure }>();
 
+	/** Procedures of the table whose text this program decides (see `provide`). */
+	private readonly provided = new Map<string, () => SupportProcedure>();
+
 	constructor(private readonly names: NameAllocator) {}
+
+	/** Gives a procedure of the table the text this program needs, asked for at the end. */
+	provide(procedure: string, text: () => SupportProcedure): void {
+		this.provided.set(procedure, text);
+		this.use(procedure);
+	}
 
 	/** The support module's name (taken on first use). */
 	get name(): string {
@@ -115,6 +129,8 @@ export class SupportLibrary {
 	/** The module's lines, or null when nothing used it. */
 	render(indent: string): string[] | null {
 		if (this.used.size === 0 && this.factories.size === 0) return null;
+		for (const [, text] of this.provided) for (const u of text().uses) this.use(u);
+		for (const u of refinementUses(this.used)) this.use(u);
 		const out = [
 			`Attribute VB_Name = "${this.name}"`,
 			"' Procedures the reverse translator's substitutes call (vba-to-js).",
@@ -123,7 +139,9 @@ export class SupportLibrary {
 		const procedures = [
 			...Object.entries(PROCEDURES)
 				.filter(([name]) => this.used.has(name))
-				.map(([name, p]) => this.replaced[name] ?? p),
+				.map(([name, p]) =>
+					refined(name, this.replaced[name] ?? this.provided.get(name)?.() ?? p, this.used),
+				),
 			...[...this.factories.values()].map((f) => f.procedure),
 		];
 		for (const p of procedures) out.push(...(p.declares ?? []));

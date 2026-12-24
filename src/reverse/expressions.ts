@@ -177,7 +177,7 @@ export class ExpressionWriter {
 	/** A temporary variable of a type (Variant when unknown), declared in the prelude. */
 	temp(base: string, type: VbaType | null): string {
 		const t = type && !type.array && !type.list && !type.dict && !type.callable ? type.name : null;
-		const as = t ?? (type?.object ? 'Object' : 'Variant');
+		const as = type?.missing ? 'Variant' : (t ?? (type?.object ? 'Object' : 'Variant'));
 		const name = this.proc.temp(base, as);
 		this.before(() => this.st.w.line(`Dim ${name} As ${as}`));
 		return name;
@@ -230,6 +230,11 @@ export class ExpressionWriter {
 	/** Whether an expression is a string, as far as the types tell. */
 	isString(e: B.Node): boolean {
 		return this.types.isString(e);
+	}
+
+	/** Whether an expression is an array. */
+	isArray(e: B.Node): boolean {
+		return this.types.isArray(e);
 	}
 
 	/** Whether an expression is an object reference (so `=` is `Is` and a store is `Set`). */

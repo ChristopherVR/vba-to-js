@@ -70,7 +70,7 @@ Public Function eachValue(ByVal f As Object) As Double
     Dim i As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
     For i = LBound(items) To UBound(items)
-        Dim xValue2 As Long
+        Dim xValue2 As Double
         xValue2 = items(i)
         TsSupport.LetAny result, f.Apply(xValue2) + x
         If IsObject(result) Then Set mapped(i - LBound(items)) = result Else mapped(i - LBound(items)) = result

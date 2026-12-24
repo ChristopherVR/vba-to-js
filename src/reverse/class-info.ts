@@ -3,7 +3,16 @@
 import type * as B from '@babel/types';
 import { setterKind, SETTER_KIND } from '../bridge/names';
 import type { VbaType } from './types';
-import { CALLABLE, dictType, heldArray, listType, typeNamed, VARIANT } from './types';
+import {
+	BIGINT,
+	CALLABLE,
+	dictType,
+	heldArray,
+	listType,
+	regexType,
+	typeNamed,
+	VARIANT,
+} from './types';
 
 /** What `new` makes of the library that is no object of a class in VBA. */
 const LIBRARY = new Set(['Date', 'RegExp', 'Error', 'Promise', 'String', 'Number', 'Boolean']);
@@ -17,6 +26,7 @@ export function initialType(v: B.Expression | null | undefined): VbaType | null 
 			if (name === 'Set' || name === 'WeakSet') return dictType('set');
 			if (name === 'Object') return dictType('record');
 			if (name === 'Array') return listType(VARIANT);
+			if (name === 'RegExp') return regexType();
 			return name && !LIBRARY.has(name) ? { ...typeNamed(name), object: true } : null;
 		}
 		case 'ObjectExpression':
@@ -33,6 +43,10 @@ export function initialType(v: B.Expression | null | undefined): VbaType | null 
 		case 'ArrowFunctionExpression':
 		case 'FunctionExpression':
 			return CALLABLE;
+		case 'BigIntLiteral':
+			return BIGINT;
+		case 'RegExpLiteral':
+			return regexType({ flags: v.flags });
 		default:
 			return null;
 	}
@@ -154,7 +168,14 @@ export function classInfoOf(
 			} else if (accessor)
 				add(accessor[2] as string, 'property', accessor[1] === 'get' ? type : null);
 			else add(m.key.name, 'method', type);
-		}
+		} else if (m.type === 'ClassMethod' && handwritten)
+			for (const p of m.params) {
+				if (p.type !== 'TSParameterProperty') continue;
+				const id = p.parameter.type === 'AssignmentPattern' ? p.parameter.left : p.parameter;
+				if (id.type !== 'Identifier') continue;
+				const type = returnType(id.typeAnnotation, types);
+				add(id.name, 'field', type && heldArray(type));
+			}
 	}
 	const implementsList = (d.implements ?? []).flatMap((i) =>
 		i.type === 'TSExpressionWithTypeArguments' && i.expression.type === 'Identifier'

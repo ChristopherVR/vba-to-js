@@ -112,7 +112,7 @@ Private Sub Initialise()
     For i = LBound(items) To UBound(items)
         Dim a As Variant
         TsSupport.LetAny a, result
-        Dim b As Long
+        Dim b As Double
         b = items(i)
         TsSupport.LetAny result, a + b
     Next

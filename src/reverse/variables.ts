@@ -8,6 +8,7 @@ import { OPERATOR_OF_HELPER, isImplicitConversion } from '../bridge/names';
 import type { ProcedureContext } from './context';
 import { shortType } from './declaration-style';
 import type { ExpressionWriter } from './expressions';
+import { stringOut } from './syntax';
 import { VARIANT, asClause, heldArray, typeNamed, type VbaType } from './types';
 
 /** A statement that gives a variable the value a new one of its type has (in a loop). */
@@ -57,15 +58,23 @@ export function boundsText(x: ExpressionWriter, bounds: readonly B.Node[]): stri
 		.join(', ');
 }
 
+/** Whether a string can be written without a call of Chr or ChrW, which no Const can have. */
+const isConstantText = (value: string): boolean =>
+	!/Chr/.test(stringOut(value).text.replace(/"[^"]*"/g, ''));
+
 /** Whether an expression is a compile-time constant (literals, operators on them, enum members). */
 export function isConstant(e: B.Node, x: ExpressionWriter): boolean {
 	switch (e.type) {
 		case 'NumericLiteral':
-		case 'StringLiteral':
 		case 'BooleanLiteral':
 			return true;
+		case 'StringLiteral':
+			return isConstantText(e.value);
 		case 'TemplateLiteral':
-			return e.expressions.every((p) => isConstant(p, x));
+			return (
+				e.quasis.every((q) => isConstantText(q.value.cooked ?? '')) &&
+				e.expressions.every((p) => isConstant(p, x))
+			);
 		case 'UnaryExpression':
 			return isConstant(e.argument, x);
 		case 'BinaryExpression':
@@ -192,6 +201,11 @@ export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaT
 				annotation,
 				'This type has no single VBA type; the variable is a Variant, which holds any of its values',
 			);
+		// `const p: any = JSON.parse(s)`: the parts of the value are still a Dictionary's.
+		if (annotation.type === 'TSAnyKeyword' && init) {
+			const given = x.kindOf(init);
+			if (given?.json || given?.match) return given;
+		}
 		return typed(t);
 	}
 	if (init?.type === 'CallExpression' && init.callee.type === 'Identifier') {

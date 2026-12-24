@@ -50,6 +50,8 @@ export class OperatorWriter {
 			const refused = this.x.sub.dates.refused(e.argument, 'number');
 			if (refused) return refused;
 		}
+		const big = this.x.sub.bigints.unary(e);
+		if (big) return big;
 		switch (e.operator) {
 			case '-':
 				return unaryOut('-', this.x.write(e.argument));

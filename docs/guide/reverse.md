@@ -89,6 +89,10 @@ Classes can extend `Error`, `Map`, `Set` and `Array`, use `new.target` and compu
 carry decorators that are functions of the program. A caught error is the object that was thrown; an error
 VBA raises itself is a plain `Error`.
 
+Regular expressions become `VBScript.RegExp` objects. When a program uses something that object lacks, such as
+lookbehind, `\p{...}` or `lastIndex`, the support module brings a matcher of its own. BigInts have any size, and
+JSON keeps every digit of a number.
+
 Promises and timers run from a queue in `TsSupport`. A procedure that VBA calls runs what is left in the
 queue before it ends, so it returns after its last timer.
 

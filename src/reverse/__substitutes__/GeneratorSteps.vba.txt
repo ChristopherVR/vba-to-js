@@ -294,7 +294,7 @@ Public Function moveNext() As Boolean
                 Dim i2 As Long
                 mapped = TsSupport.NewArray(TsSupport.ArrayLength(items4))
                 For i2 = LBound(items4) To UBound(items4)
-                    Dim x As Long
+                    Dim x As Double
                     x = items4(i2)
                     TsSupport.LetAny result2, x * total
                     If IsObject(result2) Then Set mapped(i2 - LBound(items4)) = result2 Else mapped(i2 - LBound(items4)) = result2

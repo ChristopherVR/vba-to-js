@@ -137,14 +137,15 @@ export class IterationWriter {
 			right = right.arguments[0] as B.Expression;
 		right = this.x.sub.inside.inside(right);
 		const t = this.x.kindOf(right);
-		const value = this.x.text(right);
-		if (t?.dict === 'map') {
+		const value = this.x.sub.regexps.items(right) ?? this.x.text(right);
+		if (t?.dict === 'map' && !t.array) {
 			this.x.ctx.substitute(right, 'A Map is walked by its keys; each item is Array(key, value)');
 			const k = this.keyTemp();
 			const m = this.once(value, t, right);
 			return { header: `For Each ${k} In ${m}.Keys`, item: `Array(${k}, ${m}(${k}))`, kind: 'For' };
 		}
-		if (t?.dict) return { header: `For Each ${element} In ${value}.Keys`, item: null, kind: 'For' };
+		if (t?.dict && !t.array && !t.list)
+			return { header: `For Each ${element} In ${value}.Keys`, item: null, kind: 'For' };
 		if (isString(t) && !t?.list && !t?.array) {
 			const i = this.counter();
 			const s = this.once(value, t, right);

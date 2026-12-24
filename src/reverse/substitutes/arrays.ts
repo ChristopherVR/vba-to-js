@@ -7,6 +7,7 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, PREC, type Out } from '../syntax';
 import { listType, typeNamed, VARIANT, type VbaType } from '../types';
+import { bare } from './json-places';
 
 const LONG = typeNamed('Long');
 const BOOLEAN = typeNamed('Boolean');
@@ -54,8 +55,12 @@ export class ArrayMethods {
 			case 'fill':
 				return receiver?.list ? receiver : listType();
 			case 'pop':
-			case 'shift':
-				return receiver?.list && receiver.list.name !== 'Variant' ? receiver.list : null;
+			case 'shift': {
+				// Nothing is left of an empty array: undefined, which no String or Double holds.
+				const item = receiver?.list;
+				if (!item || item.name === 'Variant') return null;
+				return item.object || item.list || item.array ? item : { ...item, missing: true };
+			}
 			default:
 				return null;
 		}
@@ -121,7 +126,14 @@ export class ArrayMethods {
 		value: boolean,
 	): Out | null {
 		const st = this.x.st;
-		const target = this.x.sub.collections.place(subject) ?? this.x.text(subject);
+		const { json } = this.x.sub.collections;
+		// `(o[k] ??= []).push(x)`: the assignment, then the change to where it stored.
+		const assigned = bare(subject);
+		if (assigned.type === 'AssignmentExpression') {
+			for (const l of this.x.sub.expressionStatement(assigned, assigned)) st.emit(l);
+			return this.mutate(name, assigned.left as B.Expression, args, value);
+		}
+		const target = this.x.text(subject);
 		const plain = /^[A-Za-z_]\w*$/.test(target);
 		let xs = target;
 		if (!plain) {
@@ -174,7 +186,8 @@ export class ArrayMethods {
 				call('ArrayReverse');
 				break;
 		}
-		if (!plain) st.emit(`${target} = ${xs}`);
+		if (!plain)
+			st.emit(json.putBack(subject, this.x.alias(xs, listType()), xs) ?? `${target} = ${xs}`);
 		return result ? atom(result) : null;
 	}
 

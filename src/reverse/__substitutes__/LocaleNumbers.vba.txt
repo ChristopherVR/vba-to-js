@@ -25,8 +25,8 @@ Public Sub main()
     Dim i As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
     For i = LBound(items) To UBound(items)
-        Dim v As Variant
-        TsSupport.LetAny v, items(i)
+        Dim v As Double
+        v = items(i)
         result = TsSupport.NumberText(v, 0, 3, ".", ",")
         mapped(i - LBound(items)) = result
     Next
@@ -41,15 +41,6 @@ End Sub
 Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
 Option Explicit
-
-' Stores a value of any kind: with Set when it is an object.
-Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
-    If IsObject(value) Then
-        Set target = value
-    Else
-        target = value
-    End If
-End Sub
 
 ' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
 Public Function NewObject(ParamArray pairs() As Variant) As Object

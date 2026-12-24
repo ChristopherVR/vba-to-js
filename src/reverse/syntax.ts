@@ -92,6 +92,10 @@ const CONTROL: Readonly<Record<string, string>> = {
 	'\0': 'vbNullChar',
 };
 
+/** Half of a character such as an emoji, or a line end: no code page a module is kept in has it. */
+const beyondAnsi = (code: number): boolean =>
+	code === 0x2028 || code === 0x2029 || (code >= 0xd800 && code <= 0xdfff);
+
 /** A string as a VBA expression: `"a""b"`, with control characters joined in (`"a" & vbLf`). */
 export function stringOut(value: string): Out {
 	const parts: string[] = [];
@@ -101,7 +105,7 @@ export function stringOut(value: string): Out {
 		const ch = value[i] as string;
 		const named = CONTROL[pair] ?? CONTROL[ch];
 		const code = ch.charCodeAt(0);
-		if (named || code < 32 || code === 0x85 || code === 0x2028 || code === 0x2029) {
+		if (named || code < 32 || code === 0x85 || beyondAnsi(code)) {
 			if (text) parts.push(`"${text}"`);
 			text = '';
 			parts.push(named ?? `${code < 32 ? 'Chr' : 'ChrW'}(${code})`);

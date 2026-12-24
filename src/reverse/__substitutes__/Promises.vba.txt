@@ -98,8 +98,8 @@ Public Function TsLambdaTsLambdarowsLambdaturn(ByVal env As PromisesEnv2) As Var
     Set env2 = New PromisesEnv3
     Set env2.Parent = env
     If env.index < TsSupport.ArrayLength(env.items) Then
-        Dim id
-        TsSupport.LetAny id, env.items(env.index)
+        Dim id As Double
+        id = env.items(env.index)
         env.index = env.index + 1
         env2.kept = env.total
         Set TsLambdaTsLambdarowsLambdaturn = TsSupport.PromiseContinue(env.promise4, loadStarted(id), TsSupport.MakeFunction(New PromisesFn, 6, env2))

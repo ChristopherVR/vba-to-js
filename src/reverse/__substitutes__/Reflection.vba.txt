@@ -50,14 +50,14 @@ Public Sub main()
     Debug.Print CStr(p.sum)
     Dim ref As Point
     Set ref = p
-    Dim value As Double
+    Dim value As Variant
     value = Empty
     Dim part As Point
     Set part = ref
     If Not TsSupport.IsNullish(part) Then
         value = part.x
     End If
-    Debug.Print CStr(value) & " " & TsSupport.ToText(Not ref Is Nothing)
+    Debug.Print TsSupport.ToText(value) & " " & TsSupport.ToText(Not ref Is Nothing)
     cache(p) = "cached"
     seen(p) = True
     Debug.Print TsSupport.ToText(TsSupport.DictGet(cache, p)) & " " & TsSupport.ToText(cache.Exists(TsSupport.NewPoint(3, 4))) & " " & TsSupport.ToText(seen.Exists(p))

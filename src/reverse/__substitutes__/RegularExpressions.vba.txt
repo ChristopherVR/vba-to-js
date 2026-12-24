@@ -59,15 +59,15 @@ Public Sub main()
     Dim m2 As Variant
     Const s = "1a2b"
     For Each m2 In TsSupport.StrMatchAll(s, re)
-        Debug.Print m2(0) & " " & m2(2)
+        Debug.Print m2(0) & " " & TsSupport.ToText(m2(2))
     Next
     Dim f
     f = first("q")
-    Debug.Print f(1) & " " & TsSupport.ToText(IsEmpty(f(2)))
+    Debug.Print TsSupport.ToText(f(1)) & " " & TsSupport.ToText(IsEmpty(f(2)))
     Debug.Print TsSupport.ToText(TsSupport.NewFinder(TsSupport.NewRegExp("^a.c$", "i")).has("ABC")) & " " & TsSupport.ToText(TsSupport.NewFinder(TsSupport.NewRegExp("a[\s\S]c")).has("a" & vbLf & "c")) & " " & TsSupport.ToText(TsSupport.NewRegExp("b+").Test("abb"))
     Dim dyn As Object
     Set dyn = TsSupport.NewRegExp("x" & "y", "gi")
-    Debug.Print dyn.Replace("XYxy", ".") & " " & TsSupport.ToText(dyn.Pattern) & " " & TsSupport.ToText(dyn.Global)
+    Debug.Print dyn.Replace("XYxy", ".") & " " & TsSupport.RegExpSource(dyn) & " " & TsSupport.ToText(dyn.Global)
     Dim subject As Variant
     Dim value As Variant
     subject = TsSupport.StrMatch("2025-01", DATEValue)
@@ -268,11 +268,43 @@ End Function
 Public Function NewRegExp(ByVal pattern As String, Optional ByVal flags As String = "") As Object
     Dim r As Object
     Set r = CreateObject("VBScript.RegExp")
-    r.Pattern = pattern
+    r.Pattern = RegExpPattern(pattern)
     r.Global = InStr(flags, "g") > 0
     r.IgnoreCase = InStr(flags, "i") > 0
     r.Multiline = InStr(flags, "m") > 0
     Set NewRegExp = r
+End Function
+
+' A pattern for VBScript.RegExp, whose . takes the end of a line and whose \s misses some spaces.
+Public Function RegExpPattern(ByVal pattern As String) As String
+    Const SPACES = "\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+    Dim i As Long, c As String, inside As Boolean
+    For i = 1 To Len(pattern)
+        c = Mid$(pattern, i, 1)
+        If c = "\" Then
+            i = i + 1
+            c = c & Mid$(pattern, i, 1)
+            If c = "\s" Then c = IIf(inside, SPACES, "[" & SPACES & "]")
+            If c = "\S" And Not inside Then c = "[^" & SPACES & "]"
+        ElseIf c = "[" Then
+            inside = True
+        ElseIf c = "]" Then
+            inside = False
+        ElseIf c = "." And Not inside Then
+            c = "[^\r\n\u2029\u2028]"
+        End If
+        RegExpPattern = RegExpPattern & c
+    Next
+End Function
+
+' r.source: the pattern without what RegExpPattern put in.
+Public Function RegExpSource(ByVal r As Object) As String
+    Const SPACES = "\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+    RegExpSource = Replace(r.Pattern, "[^\r\n\u2029\u2028]", ".")
+    RegExpSource = Replace(RegExpSource, "[^" & SPACES & "]", "\S")
+    RegExpSource = Replace(RegExpSource, "[" & SPACES & "]", "\s")
+    RegExpSource = Replace(RegExpSource, SPACES, "\s")
+    If RegExpSource = "" Then RegExpSource = "(?:)"
 End Function
 
 ' Text as a pattern that matches just that text.

@@ -34,10 +34,6 @@ export class HeldArrays {
 		return false;
 	}
 
-	private isModule(e: B.Node): boolean {
-		return e.type === 'Identifier' && !this.x.proc.lookup(e.name);
-	}
-
 	/** `()` before the index of an item that is read through a late-bound member. */
 	gap(base: B.Node, text: string): string {
 		if (!this.x.ctx.handwritten || text.endsWith(')')) return '';
@@ -54,27 +50,21 @@ export class HeldArrays {
 	private holder(target: B.Node): B.Expression | null {
 		let e = bare(target);
 		if (e.type !== 'MemberExpression' || !e.computed) return null;
-		// `o.rows[0]` of a Dictionary: its item is the place.
-		do e = bare(e.object);
-		while (e.type === 'MemberExpression' && e.computed && !this.x.kindOf(e.object)?.dict);
+		while (e.type === 'MemberExpression' && e.computed) e = bare(e.object);
 		const kind = this.x.kindOf(e);
 		if (kind && (kind.dict || kind.json || (kind.object && !kind.array && !kind.list))) return null;
 		if (e.type === 'Identifier')
 			return /^\w+(?:\.Parent)*\.\w+$/.test(this.x.probe(e)) && !this.x.ctx.imported.has(e.name)
 				? e
 				: null;
-		if (e.type !== 'MemberExpression') return null;
-		if (e.computed) return e;
-		if (e.property.type !== 'Identifier' || e.object.type === 'Super') return null;
+		if (e.type !== 'MemberExpression' || e.property.type !== 'Identifier') return null;
 		if (bare(e.object).type === 'ThisExpression')
 			return this.x.ctx.info.cls?.members.get(lower(e.property.name))?.kind === 'property'
 				? e
 				: null;
-		if (kind?.list || kind?.array || this.isMember(e.property.name)) return e;
-		// Any other object: what is a variable of a module is changed where it is.
-		return !this.x.classOf(e) && /[.)]/.test(this.x.probe(e)) && !this.isModule(e.object)
-			? e
-			: null;
+		// What a Dictionary or an untyped value holds is stored by `JsonPlaces`.
+		if (this.x.kindOf(e.object)?.dict) return null;
+		return kind?.list || kind?.array || this.isMember(e.property.name) ? e : null;
 	}
 
 	/** A store into an item of such an array: the copy, the store and the store back. */
@@ -94,7 +84,7 @@ export class HeldArrays {
 		}
 		const known = x.kindOf(held);
 		const isArray = !!known && (!!known.list || known.array);
-		const from = x.sub.collections.place(held) ?? x.text(held);
+		const from = x.text(held);
 		const items = x.temp('items', listType());
 		x.before(() =>
 			x.st.emit(isArray ? `${items} = ${from}` : `${support.call('LetAny')} ${items}, ${from}`),

@@ -1,0 +1,1165 @@
+' warning substitute 44:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 44:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 45:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 45:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 46:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 46:5 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 63:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 63:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 2:43 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 2:48 A BigInt is a Decimal up to 28 digits and an array of its bits past that; the Big procedures of the support module do its arithmetic (reported at its first use in the module)
+' warning substitute 3:58 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 16:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 28:32 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)
+' warning substitute 32:12 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 36:2 sort is an insertion sort written in place (stable, as in TypeScript)
+' warning substitute 36:21 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 37:14 map is a loop over the array, with the callback written in place
+' warning substitute 39:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 40:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 41:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 47:1 A VBA class is a module of its own: Acc is written as a class module beside this one
+' warning substitute 66:12 VBA's New takes no arguments: TsSupport.NewAcc makes the Acc and calls its Init
+' warning substitute 69:21 reduce is a loop over the array, with the callback written in place
+' warning substitute 69:54 map is a loop over the array, with the callback written in place
+' warning substitute 69:84 filter is a loop over the array, with the callback written in place
+' warning substitute 70:39 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 73:15 A Set is a Scripting.Dictionary whose keys are its values (Windows only)
+' warning substitute 76:40 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 76:57 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)
+' warning substitute 77:9 This type has no single VBA type; the variable is a Variant, which holds any of its values
+' warning substitute 78:6 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 83:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 63:13 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 63:86 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 49:14 A parameter property is a field, set by the constructor
+' warning substitute 48:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 49:2 VBA's New takes no arguments: the constructor is Init, and new Acc(...) is a support function that makes the object and calls it
+' warning substitute 48:10 A BigInt is a Decimal up to 28 digits and an array of its bits past that; the Big procedures of the support module do its arithmetic (reported at its first use in the module)
+' warning substitute 49:31 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
+' warning substitute 1:1 Visual Basic refuses step as the name of something a project declares: it is stepValue2
+' ==== LargeBigIntegers.bas
+Attribute VB_Name = "LargeBigIntegers"
+Public initialised As Boolean
+Private MASK
+Private PRIME
+Public calls
+Private fib As Object
+' BigInts of any size, their bit operators, and text in other bases.
+Public Function fact(ByVal n As Variant) As Variant
+    If Not initialised Then Initialise
+    Dim choice As Variant
+    If TsSupport.BigCompare(n, CDec(1)) <= 0 Then
+        choice = CDec(1)
+    Else
+        choice = TsSupport.BigMultiply(n, fact(TsSupport.BigSubtract(n, CDec(1))))
+    End If
+    fact = choice
+End Function
+Public Function gcd(ByVal a As Variant, ByVal b As Variant) As Variant
+    If Not initialised Then Initialise
+    Do While TsSupport.IsTruthy(b)
+        Dim parts As Variant
+        parts = Array(b, TsSupport.BigRemainder(a, b))
+        a = parts(0)
+        b = parts(1)
+    Loop
+    gcd = a
+End Function
+Public Function powmod(ByVal b As Variant, ByVal e As Variant, ByVal m As Variant) As Variant
+    If Not initialised Then Initialise
+    Dim r
+    r = CDec(1)
+    b = TsSupport.BigRemainder(b, m)
+    Do While TsSupport.BigCompare(e, CDec(0)) > 0
+        If TsSupport.IsTruthy(TsSupport.BigBits(e, "&", CDec(1))) Then
+            r = TsSupport.BigRemainder(TsSupport.BigMultiply(r, b), m)
+        End If
+        b = TsSupport.BigRemainder(TsSupport.BigMultiply(b, b), m)
+        e = TsSupport.BigShift(e, TsSupport.BigNegate(CDec(1)))
+    Loop
+    powmod = r
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    programs
+    Debug.Print TsSupport.BigText(fact(CDec(30))) & " " & TsSupport.BigText(fact(CDec(50))) & " " & CStr(TsSupport.BigText(fact(CDec(25))))
+    Debug.Print TsSupport.BigText(TsSupport.BigPower(CDec(2), CDec(200))) & " " & TsSupport.BigText(TsSupport.BigSubtract(TsSupport.BigPower(CDec(2), CDec(128)), CDec(1)), 16) & " " & TsSupport.BigText(TsSupport.BigPower(CDec(2), CDec(70)), 2) & " " & TsSupport.BigText(TsSupport.ToBigInt("12345678901234567890123456789012"), 36)
+    Debug.Print TsSupport.BigText(TsSupport.ToBigInt("340282366920938463463374607431768211455")) & " " & TsSupport.BigText(CDec(11)) & " " & TsSupport.BigText(CDec(511)) & " " & TsSupport.BigText(CDec(1000))
+    Debug.Print TsSupport.BigText(TsSupport.BigDivide(-CDec(7), CDec(2))) & " " & TsSupport.BigText(TsSupport.BigRemainder(-CDec(7), CDec(2))) & " " & TsSupport.BigText(TsSupport.BigDivide(CDec(7), -CDec(2))) & " " & TsSupport.BigText(TsSupport.BigShift(-CDec(7), TsSupport.BigNegate(CDec(1)))) & " " & TsSupport.BigText(TsSupport.BigShift(-CDec(1), TsSupport.BigNegate(CDec(100)))) & " " & TsSupport.BigText(TsSupport.BigShift(CDec(1), CDec(100))) & " " & TsSupport.BigText(TsSupport.BigShift(CDec(5), -CDec(1)))
+    Debug.Print TsSupport.BigText(TsSupport.BigBits(TsSupport.ToBigInt("19089326685789807457832707092720"), "&", CDec(255))) & " " & TsSupport.BigText(TsSupport.BigBits(-CDec(1), "&", TsSupport.ToBigInt("20282409603651670423947251286015"))) & " " & TsSupport.BigText(TsSupport.BigBits(-CDec(5), "|", CDec(3))) & " " & TsSupport.BigText(TsSupport.BigBits(-CDec(5), "^", CDec(12))) & " " & TsSupport.BigText(TsSupport.BigNot(CDec(5))) & " " & TsSupport.BigText(TsSupport.BigNot(-CDec(6)))
+    Debug.Print TsSupport.BigText(TsSupport.BigWrap(8, CDec(255), True)) & " " & TsSupport.BigText(TsSupport.BigWrap(8, -CDec(1), False)) & " " & TsSupport.BigText(TsSupport.BigWrap(64, -CDec(1), False)) & " " & TsSupport.BigText(TsSupport.BigWrap(64, TsSupport.BigPower(CDec(2), CDec(63)), True)) & " " & TsSupport.BigText(TsSupport.BigWrap(0, CDec(5), False))
+    Debug.Print TsSupport.ToText(TsSupport.BigCompare(CDec(2), 1) > 0) & " " & TsSupport.ToText(TsSupport.BigCompare(CDec(2), 2) = 0) & " " & TsSupport.ToText(TsSupport.BigCompare(CDec(1), 1.5) < 0) & " " & TsSupport.ToText(TsSupport.BigCompare(TsSupport.BigPower(CDec(10), CDec(30)), 1E+30) > 0) & " " & TsSupport.ToText(TsSupport.BigSame(TsSupport.BigPower(CDec(10), CDec(30)), TsSupport.BigPower(CDec(10), CDec(30)))) & " " & IIf(TsSupport.IsTruthy(TsSupport.BigSubtract(CDec(2), CDec(2))), "y", "n") & " " & TsSupport.ToText(TsSupport.BigCompare(TsSupport.BigPower(CDec(10), CDec(40)), 5) > 0) & " " & TsSupport.ToText(TsSupport.BigCompare(3, CDec(3)) >= 0)
+    Debug.Print TsSupport.ToText(TsSupport.BigToNumber(TsSupport.BigPower(CDec(2), CDec(64))) = 2 ^ 64) & " " & TsSupport.ToText(TsSupport.BigToNumber(TsSupport.BigAdd(TsSupport.BigPower(CDec(2), CDec(53)), CDec(1))) = 2 ^ 53) & " " & TsSupport.ToText(TsSupport.BigToNumber(TsSupport.BigNegate(TsSupport.BigPower(CDec(3), CDec(60)))) = -3 ^ 60)
+    Debug.Print TsSupport.BigText(TsSupport.ToBigInt("123456789012345678901234567890")) & " " & TsSupport.BigText(TsSupport.ToBigInt(1E+21)) & " " & TsSupport.BigText(TsSupport.ToBigInt("0xff")) & " " & TsSupport.BigText(TsSupport.ToBigInt(" 42 ")) & " " & TsSupport.BigText(TsSupport.ToBigInt(True))
+    Debug.Print TsSupport.BigText(gcd(fact(CDec(30)), TsSupport.BigPower(CDec(2), CDec(100)))) & " " & TsSupport.BigText(powmod(CDec(3), CDec(1000), TsSupport.BigAdd(TsSupport.BigPower(CDec(10), CDec(30)), CDec(7))))
+    Dim x
+    x = CDec(1)
+    Dim i As Variant
+    i = CDec(1)
+    Do While TsSupport.BigCompare(i, CDec(40)) <= 0
+        x = TsSupport.BigMultiply(x, i)
+        i = TsSupport.BigAdd(i, CDec(1))
+    Loop
+    Debug.Print TsSupport.BigText(x) & " " & TsSupport.TypeOfValue(x)
+    x = TsSupport.BigAdd(x, CDec(1))
+    x = TsSupport.BigSubtract(x, CDec(2))
+    Debug.Print TsSupport.BigText(x) & " " & TsSupport.BigText(TsSupport.BigNegate(x)) & " " & CStr(Len(TsSupport.BigText(x)))
+    Dim m As Object
+    Set m = TsSupport.NewObject()
+    m(CDec(5)) = "five"
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(m, CDec(5))) & " " & TsSupport.ToText(m.Exists(CDec(6)))
+    Dim xs
+    xs = Array(CDec(3), TsSupport.BigPower(CDec(10), CDec(35)), -CDec(4))
+    Dim current As Variant
+    Dim j As Long
+    Dim result As Long
+    Dim i2 As Long
+    For i2 = LBound(xs) + 1 To UBound(xs)
+        TsSupport.LetAny current, xs(i2)
+        j = i2 - 1
+        Do While j >= LBound(xs)
+            Dim a As Variant
+            TsSupport.LetAny a, xs(j)
+            Dim b As Variant
+            TsSupport.LetAny b, current
+            Dim choice As Long
+            If TsSupport.BigCompare(a, b) < 0 Then
+                choice = -1
+            Else
+                choice = IIf(TsSupport.BigCompare(a, b) > 0, 1, 0)
+            End If
+            result = choice
+            If result <= 0 Then Exit Do
+            TsSupport.LetAny xs(j + 1), xs(j)
+            j = j - 1
+        Loop
+        TsSupport.LetAny xs(j + 1), current
+    Next
+    Dim mapped As Variant
+    Dim result2 As String
+    Dim i3 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
+    For i3 = LBound(xs) To UBound(xs)
+        Dim v As Variant
+        TsSupport.LetAny v, xs(i3)
+        result2 = TsSupport.BigText(v)
+        mapped(i3 - LBound(xs)) = result2
+    Next
+    Debug.Print Join(mapped, ",")
+    Select Case True
+        Case TsSupport.BigSame(x, CDec(5))
+            Debug.Print "five"
+        Case Else
+            Debug.Print "other"
+    End Select
+    On Error GoTo Catch
+    Debug.Print TsSupport.BigText(TsSupport.ToBigInt("abc"))
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Resume Caught
+Caught:
+    On Error GoTo 0
+    Debug.Print "bad"
+Tried:
+    On Error GoTo Catch2
+    Debug.Print TsSupport.BigText(TsSupport.ToBigInt(1.5))
+    On Error GoTo 0
+    GoTo Tried2
+Catch2:
+    Resume Caught2
+Caught2:
+    On Error GoTo 0
+    Debug.Print "bad"
+Tried2:
+    On Error GoTo Catch3
+    Debug.Print TsSupport.BigText(TsSupport.BigDivide(CDec(5), TsSupport.BigSubtract(x, x)))
+    On Error GoTo 0
+    GoTo Tried3
+Catch3:
+    Resume Caught3
+Caught3:
+    On Error GoTo 0
+    Debug.Print "zero"
+Tried3:
+End Sub
+
+Public Function fnv(ByVal s As String) As Variant
+    If Not initialised Then Initialise
+    Dim h
+    h = CDec("14695981039346656037")
+    Dim i As Long
+    For i = 0 To Len(s) - 1
+        h = TsSupport.BigBits(h, "^", TsSupport.ToBigInt(AscW(Mid$(s, i + 1, 1)) And &HFFFF&))
+        h = TsSupport.BigBits(TsSupport.BigMultiply(h, PRIME), "&", MASK)
+    Next
+    fnv = h
+End Function
+Public Function isqrt(ByVal n As Variant) As Variant
+    If Not initialised Then Initialise
+    If TsSupport.BigCompare(n, CDec(2)) < 0 Then
+        isqrt = n
+        Exit Function
+    End If
+    Dim x
+    x = TsSupport.BigShift(CDec(1), TsSupport.ToBigInt(-Int(-(Len(TsSupport.BigText(n, 2)) / 2))))
+    Do
+        Dim y
+        y = TsSupport.BigShift(TsSupport.BigAdd(x, TsSupport.BigDivide(n, x)), TsSupport.BigNegate(CDec(1)))
+        If TsSupport.BigCompare(y, x) >= 0 Then
+            isqrt = x
+            Exit Function
+        End If
+        x = y
+    Loop
+End Function
+Public Sub programs()
+    If Not initialised Then Initialise
+    Debug.Print TsSupport.BigText(fnv("hello"), 16) & " " & TsSupport.BigText(isqrt(TsSupport.BigPower(CDec(10), CDec(60)))) & " " & TsSupport.BigText(fib.Apply(200))
+    Dim a As Acc
+    Set a = TsSupport.NewAcc(TsSupport.BigPower(CDec(10), CDec(20))).add(5).add(TsSupport.BigPower(CDec(7), CDec(30)))
+    Debug.Print TsSupport.BigText(a.total) & " " & CStr(a.digits) & " " & TsSupport.BigText(calls)
+    Dim xs
+    xs = Array(CDec(1), TsSupport.BigPower(CDec(2), CDec(100)), CDec(3))
+    Dim kept As Variant
+    Dim result3 As Boolean
+    Dim i4 As Long
+    Dim mapped As Variant
+    Dim result2 As Variant
+    Dim i3 As Long
+    Dim result As Variant
+    Dim i2 As Long
+    result = CDec(0)
+    For i2 = LBound(xs) To UBound(xs)
+        Dim p As Variant
+        TsSupport.LetAny p, result
+        Dim q As Variant
+        TsSupport.LetAny q, xs(i2)
+        result = TsSupport.BigAdd(p, q)
+    Next
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
+    For i3 = LBound(xs) To UBound(xs)
+        Dim x As Variant
+        TsSupport.LetAny x, xs(i3)
+        result2 = TsSupport.BigMultiply(x, CDec(2))
+        mapped(i3 - LBound(xs)) = result2
+    Next
+    kept = Array()
+    For i4 = LBound(xs) To UBound(xs)
+        TsSupport.LetAny x, xs(i4)
+        result3 = TsSupport.BigCompare(x, CDec(2)) > 0
+        If result3 Then TsSupport.ArrayPush kept, xs(i4)
+    Next
+    Debug.Print TsSupport.ToText(result) & " " & Join(TsSupport.BigTexts(mapped), ",") & " " & CStr(TsSupport.ArrayLength(kept)) & " " & TsSupport.ToText(TsSupport.ArrayIndexOf(xs, CDec(3)) >= 0) & " " & CStr(TsSupport.ArrayIndexOf(xs, TsSupport.BigPower(CDec(2), CDec(100))))
+    Dim r As Object
+    Set r = TsSupport.NewObject("id", TsSupport.BigPower(CDec(2), CDec(70)), "n", 1)
+    r("id") = TsSupport.BigAdd(r("id"), CDec(1))
+    Debug.Print CStr(TsSupport.ToText(r("id"))) & " " & TsSupport.ToText(r("id") > 5) & " " & TsSupport.ToText(TsSupport.BigSame(r("id"), TsSupport.BigAdd(TsSupport.BigPower(CDec(2), CDec(70)), CDec(1)))) & " " & Join(TsSupport.BigTexts(Array(TsSupport.BigPower(CDec(2), CDec(65)), CDec(7))), "+")
+    Dim seen As Object
+    Set seen = TsSupport.NewSet()
+    seen(TsSupport.BigText(TsSupport.BigPower(CDec(2), CDec(90)))) = True
+    Debug.Print TsSupport.ToText(seen.Exists(TsSupport.BigText(TsSupport.BigPower(CDec(2), CDec(90)))))
+    Dim big
+    big = TsSupport.BigPower(CDec(10), CDec(40))
+    Dim value As Variant
+    value = big
+    If TsSupport.IsTruthy(value) Then
+        value = 1
+    End If
+    Debug.Print IIf(TsSupport.IsTruthy(big), "yes", "no") & " " & TsSupport.ToText(Not TsSupport.IsTruthy(big)) & " " & TsSupport.ToText(value) & " " & TsSupport.TypeOfValue(big) & " " & TsSupport.ToText(TsSupport.BigSame(big, big)) & " " & TsSupport.ToText(Not TsSupport.BigSame(big, CDec(1))) & " " & TsSupport.ToText(TsSupport.BigCompare(TsSupport.BigNegate(big), CDec(0)) < 0) & " " & TsSupport.ToText(TsSupport.BigSame(TsSupport.BigRemainder(big, CDec(7)), CDec(4)))
+    Dim v As Variant
+    Set v = Nothing
+    Dim value2 As Variant
+    If TsSupport.IsNullish(v) Then
+        value2 = TsSupport.BigPower(CDec(5), CDec(50))
+    Else
+        value2 = v
+    End If
+    v = value2
+    Debug.Print TsSupport.BigText(v) & " " & TsSupport.ToText(TsSupport.BigToNumber(v) > 1E+30) & " " & TsSupport.ToText(TsSupport.IsInteger(TsSupport.BigToNumber(CDec(3)))) & " " & TsSupport.ToText(TsSupport.MaxOf(TsSupport.BigToNumber(CDec(4)), 2))
+    Dim k
+    k = CDec(2)
+    k = TsSupport.BigPower(k, CDec(100))
+    k = TsSupport.BigSubtract(k, CDec(1))
+    k = TsSupport.BigDivide(k, CDec(3))
+    k = TsSupport.BigBits(k, "|", TsSupport.BigShift(CDec(1), CDec(120)))
+    k = TsSupport.BigShift(k, CDec(3))
+    k = TsSupport.BigShift(k, TsSupport.BigNegate(CDec(1)))
+    k = TsSupport.BigRemainder(k, TsSupport.BigPower(CDec(10), CDec(35)))
+    k = TsSupport.BigSubtract(k, CDec(1))
+    Debug.Print TsSupport.BigText(k) & " " & TsSupport.BigText(TsSupport.BigAdd(TsSupport.ToBigInt(9007199254740991), CDec(2))) & " " & TsSupport.BigText(TsSupport.BigAdd(TsSupport.BigAdd(TsSupport.ToBigInt("0b101"), TsSupport.ToBigInt("0o17")), TsSupport.ToBigInt("")))
+    Dim n As Variant
+    n = CDec(5)
+    Debug.Print TsSupport.ToText(TsSupport.BigSame(TsSupport.BigAdd(n, CDec(1)), CDec(6))) & " " & (TsSupport.BigText(TsSupport.BigMultiply(n, CDec(2))) & "n")
+    On Error GoTo Catch
+    Debug.Print TsSupport.BigText(TsSupport.BigAdd(TsSupport.BigPower(CDec(2), CDec(80)), 1))
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Resume Caught
+Caught:
+    On Error GoTo 0
+    Debug.Print "mix"
+Tried:
+    Debug.Print TsSupport.BigText(TsSupport.BigPower(-CDec(5), CDec(3))) & " " & TsSupport.BigText(CDec(255), 16) & " " & TsSupport.BigText(-CDec(255), 2) & " " & TsSupport.BigText(TsSupport.BigMultiply(CDec(0), -CDec(1))) & " " & TsSupport.BigText(TsSupport.BigNegate(TsSupport.BigPower(CDec(2), CDec(96))))
+End Sub
+
+Public Sub Initialise()
+    initialised = True
+    MASK = TsSupport.BigSubtract(TsSupport.BigShift(CDec(1), CDec(64)), CDec(1))
+    PRIME = CDec("1099511628211")
+    calls = CDec(0)
+    Set fib = TsSupport.MakeFunction(New LargeBigIntegersFn, 1, Nothing)
+End Sub
+
+Public Function TsLambdaLargeBigIntegersfib(ByVal n As Double) As Variant
+    If Not initialised Then Initialise
+    Dim a
+    a = CDec(0)
+    Dim b
+    b = CDec(1)
+    Dim i As Long
+    For i = 0 To n - 1
+        Dim parts As Variant
+        parts = Array(b, TsSupport.BigAdd(a, b))
+        a = parts(0)
+        b = parts(1)
+    Next
+    TsLambdaLargeBigIntegersfib = a
+End Function
+' ==== Acc.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Acc"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private stepValue2 As Variant
+Public total As Variant
+
+Private Sub Class_Initialize()
+    If Not LargeBigIntegers.initialised Then LargeBigIntegers.Initialise
+    total = CDec(0)
+End Sub
+Public Sub Init(Optional ByVal stepValue As Variant)
+    If Not LargeBigIntegers.initialised Then LargeBigIntegers.Initialise
+    If IsMissing(stepValue) Then stepValue = CDec(1)
+    If IsObject(stepValue) Then Set stepValue2 = stepValue Else stepValue2 = stepValue
+End Sub
+Public Function add(ByVal n As Variant) As Acc
+    If Not LargeBigIntegers.initialised Then LargeBigIntegers.Initialise
+    total = TsSupport.BigAdd(total, TsSupport.BigMultiply(TsSupport.ToBigInt(n), stepValue2))
+    LargeBigIntegers.calls = TsSupport.BigAdd(LargeBigIntegers.calls, CDec(1))
+    Set add = Me
+End Function
+Public Property Get digits() As Double
+    If Not LargeBigIntegers.initialised Then LargeBigIntegers.Initialise
+    digits = Len(TsSupport.BigText(total))
+End Property
+' ==== LargeBigIntegersFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LargeBigIntegersFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, LargeBigIntegers.TsLambdaLargeBigIntegersfib(a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A Scripting.Dictionary whose keys are the items given (new Set(items)).
+Public Function NewSet(Optional ByVal items As Variant) As Object
+    Dim d As Object, item As Variant
+    Set d = CreateObject("Scripting.Dictionary")
+    If Not IsMissing(items) Then
+        For Each item In items
+            d(item) = Empty
+        Next
+    End If
+    Set NewSet = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' What TypeScript's typeof gives for a value.
+Public Function TypeOfValue(ByVal value As Variant) As String
+    If IsBig(value) Then
+        TypeOfValue = "bigint"
+        Exit Function
+    End If
+    If IsObject(value) Then
+        TypeOfValue = "object"
+    ElseIf IsArray(value) Or IsNull(value) Then
+        TypeOfValue = "object"
+    Else
+        Select Case VarType(value)
+            Case vbEmpty
+                TypeOfValue = "undefined"
+            Case vbString
+                TypeOfValue = "string"
+            Case vbBoolean
+                TypeOfValue = "boolean"
+            Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency
+                TypeOfValue = "number"
+            Case vbDecimal
+                TypeOfValue = "bigint"
+            Case Else
+                TypeOfValue = "object"
+        End Select
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsBig(value) Then
+        ToText = BigText(value)
+        Exit Function
+    End If
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' Whether a value is a whole number (Number.isInteger(x)).
+Public Function IsInteger(ByVal value As Variant) As Boolean
+    If IsNumeric(value) And VarType(value) <> vbString And VarType(value) <> vbBoolean Then IsInteger = (value = Int(value))
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' The position of the first match at or after fromIndex, or -1.
+Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant, Optional ByVal fromIndex As Variant) As Long
+    Dim i As Long, size As Long
+    ArrayIndexOf = -1
+    size = ArrayLength(arr)
+    If size = 0 Then Exit Function
+    For i = Position(fromIndex, size, 0) To size - 1
+        If SameValue(arr(LBound(arr) + i), value) Then
+            ArrayIndexOf = i
+            Exit Function
+        End If
+    Next
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsBig(a) Or IsBig(b) Then
+        SameValue = BigSame(a, b)
+        Exit Function
+    End If
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
+End Function
+
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+        Exit Function
+    End If
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
+End Function
+
+' The largest of the values (Math.max), looking inside arrays; Empty when there are none.
+Public Function MaxOf(ParamArray values() As Variant) As Variant
+    Dim v As Variant, item As Variant, started As Boolean
+    For Each v In values
+        If IsArray(v) Then
+            For Each item In v
+                If Not started Or item > MaxOf Then MaxOf = item: started = True
+            Next
+        ElseIf Not started Or v > MaxOf Then
+            MaxOf = v: started = True
+        End If
+    Next
+End Function
+
+' BigInt(x): a whole number, or text that writes one (0x, 0o and 0b too). Up to 28 digits it is a
+' Decimal, past that an array of its bits that the Big procedures read.
+Public Function ToBigInt(ByVal value As Variant) As Variant
+    Dim text As String, radix As Long, i As Long, limbs() As Long, x As Double, rest As Double
+    If IsBig(value) Then
+        ToBigInt = value
+        Exit Function
+    End If
+    Select Case VarType(value)
+        Case vbString
+            text = value
+            Do While Len(text) > 0
+                If InStr(" " & vbTab & vbCr & vbLf, Left$(text, 1)) = 0 Then Exit Do
+                text = Mid$(text, 2)
+            Loop
+            Do While Len(text) > 0
+                If InStr(" " & vbTab & vbCr & vbLf, Right$(text, 1)) = 0 Then Exit Do
+                text = Left$(text, Len(text) - 1)
+            Loop
+            radix = 10
+            If LCase$(Left$(text, 2)) = "0x" Then radix = 16
+            If LCase$(Left$(text, 2)) = "0o" Then radix = 8
+            If LCase$(Left$(text, 2)) = "0b" Then radix = 2
+            If radix <> 10 Then
+                text = Mid$(text, 3)
+                If text = "" Then text = "?"
+            ElseIf text Like "[-+]?*" Then
+                i = 1
+            End If
+            limbs = BigDigits(Mid$(text, i + 1), radix)
+            ToBigInt = BigPack(limbs, 1)
+            If i = 1 And Left$(text, 1) = "-" Then ToBigInt = BigNegate(ToBigInt)
+        Case vbBoolean
+            ToBigInt = CDec(Abs(value))
+        Case vbByte, vbInteger, vbLong, 20
+            ToBigInt = CDec(value)
+        Case vbSingle, vbDouble, vbCurrency
+            ' CDec would keep 15 digits only.
+            x = value
+            If x <> Fix(x) Then Err.Raise 5, , "The number is no whole number, so it cannot be a BigInt"
+            rest = Abs(x)
+            ReDim limbs(0 To 42)
+            Do While rest > 0
+                limbs(i) = rest - Fix(rest / 16777216#) * 16777216#
+                rest = Fix(rest / 16777216#)
+                i = i + 1
+            Loop
+            ToBigInt = BigPack(limbs, IIf(x < 0, -1, 1))
+        Case Else
+            Err.Raise 13, , "The value cannot be a BigInt"
+    End Select
+End Function
+
+' Whether a value is a BigInt.
+Public Function IsBig(ByVal value As Variant) As Boolean
+    If VarType(value) = vbDecimal Then
+        IsBig = True
+    ElseIf VarType(value) = vbArray + vbLong Then
+        IsBig = LBound(value) = -1
+    End If
+End Function
+
+' a + b of two BigInts.
+Public Function BigAdd(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        BigAdd = a + b
+        If Abs(BigAdd) < CDec("10000000000000000000000000000") Then Exit Function
+    End If
+    BigAdd = BigAddLimbs(a, b)
+End Function
+
+' a - b of two BigInts.
+Public Function BigSubtract(ByVal a As Variant, ByVal b As Variant) As Variant
+    BigSubtract = BigAdd(a, BigNegate(b))
+End Function
+
+' -a of a BigInt.
+Public Function BigNegate(ByVal a As Variant) As Variant
+    If IsArray(a) Then a(-1) = -a(-1) Else a = CDec(0) - a
+    BigNegate = a
+End Function
+
+' a * b of two BigInts.
+Public Function BigMultiply(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        If Abs(CDbl(a)) * Abs(CDbl(b)) < 9.9E+27 Then
+            BigMultiply = a * b
+            Exit Function
+        End If
+    End If
+    BigMultiply = BigMultiplyLimbs(a, b)
+End Function
+
+' a / b of two BigInts: the whole part of the quotient, and what is left over.
+Public Function BigDivide(ByVal a As Variant, ByVal b As Variant, Optional ByRef remainder As Variant) As Variant
+    Dim q As Variant
+    If VarType(b) = vbDecimal Then
+        If b = 0 Then Err.Raise 11
+    End If
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        q = Fix(a / b)
+        ' The quotient is rounded to 28 digits, which can carry it to the next whole number.
+        If Abs(q * b) > Abs(a) Then q = q - Sgn(a) * Sgn(b)
+        remainder = a - q * b
+        BigDivide = q
+    Else
+        BigDivide = BigDivideLimbs(a, b, remainder)
+    End If
+End Function
+
+' a % b of two BigInts.
+Public Function BigRemainder(ByVal a As Variant, ByVal b As Variant) As Variant
+    Dim q As Variant, r As Variant
+    q = BigDivide(a, b, r)
+    BigRemainder = r
+End Function
+
+' a ** n of two BigInts.
+Public Function BigPower(ByVal a As Variant, ByVal n As Variant) As Variant
+    Dim k As Long
+    If IsArray(n) Then Err.Raise 6
+    If n < 0 Then Err.Raise 5, , "The exponent of a BigInt cannot be negative"
+    k = n
+    BigPower = CDec(1)
+    Do While k > 0
+        If k Mod 2 = 1 Then BigPower = BigMultiply(BigPower, a)
+        k = k \ 2
+        If k > 0 Then a = BigMultiply(a, a)
+    Loop
+End Function
+
+' a << n of two BigInts; a >> -n for a negative n.
+Public Function BigShift(ByVal a As Variant, ByVal n As Variant) As Variant
+    Dim q As Variant, r As Variant, negative As Boolean
+    If IsArray(n) Then Err.Raise 6
+    If n >= 0 Then
+        BigShift = BigMultiply(a, BigPower(CDec(2), n))
+    Else
+        If IsArray(a) Then negative = a(-1) < 0 Else negative = a < 0
+        q = BigDivide(a, BigPower(CDec(2), -n), r)
+        If negative Then
+            ' The lost bits of a negative number round down.
+            If IsArray(r) Then q = BigSubtract(q, CDec(1)) Else If r <> 0 Then q = BigSubtract(q, CDec(1))
+        End If
+        BigShift = q
+    End If
+End Function
+
+' ~a of a BigInt.
+Public Function BigNot(ByVal a As Variant) As Variant
+    BigNot = BigSubtract(BigNegate(a), CDec(1))
+End Function
+
+' a & b, a | b and a ^ b of two BigInts, on their bits in two's complement.
+Public Function BigBits(ByVal a As Variant, ByVal op As String, ByVal b As Variant) As Variant
+    Dim x() As Long, y() As Long, sx As Long, sy As Long, n As Long, i As Long
+    x = BigLimbs(a, sx)
+    y = BigLimbs(b, sy)
+    n = IIf(UBound(x) > UBound(y), UBound(x), UBound(y)) + 1
+    ReDim Preserve x(0 To n)
+    ReDim Preserve y(0 To n)
+    If sx < 0 Then BigTwos x
+    If sy < 0 Then BigTwos y
+    For i = 0 To n
+        Select Case op
+            Case "&": x(i) = x(i) And y(i)
+            Case "|": x(i) = x(i) Or y(i)
+            Case Else: x(i) = x(i) Xor y(i)
+        End Select
+    Next
+    sx = 1
+    If x(n) >= 8388608 Then
+        BigTwos x
+        sx = -1
+    End If
+    BigBits = BigPack(x, sx)
+End Function
+
+' BigInt.asUintN(bits, a), and BigInt.asIntN(bits, a) for a signed one.
+Public Function BigWrap(ByVal bits As Long, ByVal a As Variant, ByVal signed As Boolean) As Variant
+    BigWrap = BigBits(a, "&", BigSubtract(BigPower(CDec(2), CDec(bits)), CDec(1)))
+    If signed And bits > 0 Then
+        If BigCompare(BigWrap, BigPower(CDec(2), CDec(bits - 1))) >= 0 Then BigWrap = BigSubtract(BigWrap, BigPower(CDec(2), CDec(bits)))
+    End If
+End Function
+
+' -1, 0 or 1 as a is less than, equal to or greater than b: BigInts, or one of them with a number.
+Public Function BigCompare(ByVal a As Variant, ByVal b As Variant) As Long
+    Dim d As Variant, x As Double, y As Double
+    If Not IsBig(a) Then
+        If VarType(a) <> vbString Then x = CDbl(a) - Int(CDbl(a)): a = Int(CDbl(a))
+        a = ToBigInt(a)
+    End If
+    If Not IsBig(b) Then
+        If VarType(b) <> vbString Then y = CDbl(b) - Int(CDbl(b)): b = Int(CDbl(b))
+        b = ToBigInt(b)
+    End If
+    d = BigSubtract(a, b)
+    If IsArray(d) Then BigCompare = d(-1) Else BigCompare = Sgn(d)
+    If BigCompare = 0 Then BigCompare = Sgn(x - y)
+End Function
+
+' a === b where one is a BigInt: only the same BigInt is equal to it.
+Public Function BigSame(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsBig(a) And IsBig(b) Then BigSame = BigCompare(a, b) = 0
+End Function
+
+' The digits of a BigInt (b.toString(radix)).
+Public Function BigText(ByVal value As Variant, Optional ByVal radix As Long = 10) As String
+    If radix < 2 Or radix > 36 Then Err.Raise 5, , "The radix must be from 2 to 36"
+    If radix = 10 And Not IsArray(value) Then BigText = CStr(value) Else BigText = BigTextLimbs(value, radix)
+End Function
+
+' An array of BigInts as text, for Join.
+Public Function BigTexts(ByVal values As Variant) As Variant
+    Dim out As Variant, i As Long
+    out = values
+    For i = LBound(out) To UBound(out)
+        If Not IsEmpty(out(i)) And Not IsNull(out(i)) Then out(i) = BigText(out(i))
+    Next
+    BigTexts = out
+End Function
+
+' Number(b) of a BigInt: the nearest Double.
+Public Function BigToNumber(ByVal value As Variant) As Double
+    If IsEmpty(value) Or IsNull(value) Then Err.Raise 13
+    If Not IsArray(value) Then
+        If Abs(value) < CDec("9007199254740992") Then
+            BigToNumber = CDbl(value)
+            Exit Function
+        End If
+    End If
+    BigToNumber = BigNumberLimbs(value)
+End Function
+
+' The size of a BigInt in parts of 24 bits, the lowest first, and its sign.
+Public Function BigLimbs(ByVal value As Variant, ByRef sign As Long) As Long()
+    Dim out() As Long, i As Long, q As Variant, r As Variant
+    If VarType(value) = vbArray + vbLong Then
+        sign = value(-1)
+        ReDim out(0 To UBound(value))
+        For i = 0 To UBound(value)
+            out(i) = value(i)
+        Next
+    ElseIf VarType(value) = vbDecimal Then
+        sign = Sgn(value)
+        value = Abs(value)
+        ReDim out(0 To 4)
+        For i = 0 To 4
+            q = Fix(value / 16777216)
+            r = value - q * 16777216
+            ' The quotient is rounded to 28 digits, which can carry it to the next whole number.
+            If r < 0 Then
+                q = q - 1
+                r = r + 16777216
+            End If
+            out(i) = r
+            value = q
+        Next
+    Else
+        Err.Raise 13, , "A BigInt can only be combined with another BigInt"
+    End If
+    BigLimbs = out
+End Function
+
+' The BigInt of a size and a sign: a Decimal when 28 digits hold it.
+Public Function BigPack(ByRef limbs() As Long, ByVal sign As Long) As Variant
+    Dim n As Long, i As Long, d As Variant, out() As Long
+    n = UBound(limbs)
+    Do While n > 0
+        If limbs(n) <> 0 Then Exit Do
+        n = n - 1
+    Loop
+    If n < 4 Then
+        d = CDec(0)
+        For i = n To 0 Step -1
+            d = d * 16777216 + limbs(i)
+        Next
+        If d < CDec("10000000000000000000000000000") Then
+            If sign < 0 Then BigPack = CDec(0) - d Else BigPack = d
+            Exit Function
+        End If
+    End If
+    ReDim out(-1 To n)
+    out(-1) = sign
+    For i = 0 To n
+        out(i) = limbs(i)
+    Next
+    BigPack = out
+End Function
+
+' Compares two sizes: -1, 0 or 1.
+Public Function BigSize(ByRef x() As Long, ByRef y() As Long) As Long
+    Dim i As Long, a As Long, b As Long
+    For i = IIf(UBound(x) > UBound(y), UBound(x), UBound(y)) To 0 Step -1
+        a = 0
+        b = 0
+        If i <= UBound(x) Then a = x(i)
+        If i <= UBound(y) Then b = y(i)
+        If a <> b Then
+            BigSize = Sgn(a - b)
+            Exit Function
+        End If
+    Next
+End Function
+
+' a + b where the sum may need more than 28 digits.
+Public Function BigAddLimbs(ByVal a As Variant, ByVal b As Variant) As Variant
+    Dim x() As Long, y() As Long, z() As Long, sx As Long, sy As Long, n As Long, i As Long, t As Long, carry As Long
+    x = BigLimbs(a, sx)
+    y = BigLimbs(b, sy)
+    If sx = 0 Then sx = sy
+    If sy = 0 Then sy = sx
+    If sx <> sy And BigSize(x, y) < 0 Then
+        z = x: x = y: y = z
+        sx = sy
+        sy = -sx
+    End If
+    n = IIf(UBound(x) > UBound(y), UBound(x), UBound(y)) + 1
+    ReDim Preserve x(0 To n)
+    ReDim Preserve y(0 To n)
+    For i = 0 To n
+        If sx = sy Then t = x(i) + y(i) + carry Else t = x(i) - y(i) + carry
+        If t < 0 Then
+            x(i) = t + 16777216
+            carry = -1
+        Else
+            x(i) = t And 16777215
+            carry = t \ 16777216
+        End If
+    Next
+    BigAddLimbs = BigPack(x, sx)
+End Function
+
+' a * b where the product may need more than 28 digits.
+Public Function BigMultiplyLimbs(ByVal a As Variant, ByVal b As Variant) As Variant
+    Dim x() As Long, y() As Long, z() As Long, sx As Long, sy As Long, i As Long, j As Long, t As Double, carry As Double
+    x = BigLimbs(a, sx)
+    y = BigLimbs(b, sy)
+    ReDim z(0 To UBound(x) + UBound(y) + 1)
+    For i = 0 To UBound(x)
+        If x(i) <> 0 Then
+            carry = 0
+            For j = 0 To UBound(y)
+                t = CDbl(x(i)) * y(j) + z(i + j) + carry
+                carry = Int(t / 16777216#)
+                z(i + j) = t - carry * 16777216#
+            Next
+            z(i + j) = carry
+        End If
+    Next
+    BigMultiplyLimbs = BigPack(z, sx * sy)
+End Function
+
+' Multiplies a size by a small number and adds another; what does not fit is given back.
+Public Function BigScale(ByRef x() As Long, ByVal factor As Double, ByVal carry As Double) As Double
+    Dim i As Long, t As Double
+    For i = 0 To UBound(x)
+        t = x(i) * factor + carry
+        carry = Int(t / 16777216#)
+        x(i) = t - carry * 16777216#
+    Next
+    BigScale = carry
+End Function
+
+' Divides a size by a small number; the remainder is given back.
+Public Function BigSplit(ByRef x() As Long, ByVal divisor As Double) As Double
+    Dim i As Long, t As Double, r As Double
+    For i = UBound(x) To 0 Step -1
+        t = r * 16777216# + x(i)
+        x(i) = Int(t / divisor)
+        r = t - x(i) * divisor
+    Next
+    BigSplit = r
+End Function
+
+' a / b where one has more than 28 digits: long division, a part of 24 bits at a time.
+Public Function BigDivideLimbs(ByVal a As Variant, ByVal b As Variant, ByRef remainder As Variant) As Variant
+    Dim u() As Long, v() As Long, q() As Long, su As Long, sv As Long, n As Long, m As Long, i As Long, j As Long
+    Dim d As Double, guess As Double, rest As Double, t As Double, carry As Double, lost As Double
+    u = BigLimbs(a, su)
+    v = BigLimbs(b, sv)
+    n = UBound(v)
+    Do While v(n) = 0
+        n = n - 1
+    Loop
+    ReDim Preserve v(0 To n)
+    If n = 0 Then
+        v(0) = BigSplit(u, v(0))
+        BigDivideLimbs = BigPack(u, su * sv)
+        remainder = BigPack(v, su)
+        Exit Function
+    End If
+    ' With a large first part of the divisor, the guess of each part is at most 2 too high.
+    d = Int(16777216# / (v(n) + 1))
+    m = UBound(u) + 1
+    ReDim Preserve u(0 To m)
+    lost = BigScale(u, d, 0)
+    lost = BigScale(v, d, 0)
+    ReDim q(0 To m)
+    For j = m - n - 1 To 0 Step -1
+        t = u(j + n + 1) * 16777216# + u(j + n)
+        guess = Int(t / v(n))
+        If guess > 16777215# Then guess = 16777215#
+        rest = t - guess * v(n)
+        Do While rest < 16777216#
+            If guess * v(n - 1) <= rest * 16777216# + u(j + n - 1) Then Exit Do
+            guess = guess - 1
+            rest = rest + v(n)
+        Loop
+        carry = 0
+        For i = 0 To n + 1
+            t = u(i + j) + carry
+            If i <= n Then t = t - guess * v(i)
+            carry = Int(t / 16777216#)
+            u(i + j) = t - carry * 16777216#
+        Next
+        If carry < 0 Then
+            guess = guess - 1
+            carry = 0
+            For i = 0 To n + 1
+                t = u(i + j) + carry
+                If i <= n Then t = t + v(i)
+                carry = Int(t / 16777216#)
+                u(i + j) = t - carry * 16777216#
+            Next
+        End If
+        q(j) = guess
+    Next
+    lost = BigSplit(u, d)
+    BigDivideLimbs = BigPack(q, su * sv)
+    remainder = BigPack(u, su)
+End Function
+
+' The two's complement of a size, in place.
+Public Sub BigTwos(ByRef x() As Long)
+    Dim i As Long, t As Long, carry As Long
+    carry = 1
+    For i = 0 To UBound(x)
+        t = 16777215 - x(i) + carry
+        x(i) = t And 16777215
+        carry = t \ 16777216
+    Next
+End Sub
+
+' The size that digits write.
+Public Function BigDigits(ByVal text As String, ByVal radix As Long) As Long()
+    Dim out() As Long, at As Long, i As Long, run As Long, part As Double, factor As Double, digit As Long, carry As Double
+    run = Int(Log(16777216#) / Log(radix) + 0.000001)
+    ReDim out(0 To 0)
+    at = 1
+    Do While at <= Len(text)
+        part = 0
+        factor = 1
+        For i = at To at + run - 1
+            If i > Len(text) Then Exit For
+            digit = InStr("0123456789abcdefghijklmnopqrstuvwxyz", LCase$(Mid$(text, i, 1))) - 1
+            If digit < 0 Or digit >= radix Then Err.Raise 5, , "The text is no whole number, so it cannot be a BigInt"
+            part = part * radix + digit
+            factor = factor * radix
+        Next
+        at = i
+        carry = BigScale(out, factor, part)
+        If carry > 0 Then
+            ReDim Preserve out(0 To UBound(out) + 1)
+            out(UBound(out)) = carry
+        End If
+    Loop
+    BigDigits = out
+End Function
+
+' The digits of a BigInt of any size in any radix.
+Public Function BigTextLimbs(ByVal value As Variant, ByVal radix As Long) As String
+    Dim x() As Long, sign As Long, n As Long, i As Long, run As Long, part As Long, digits As String, out As String
+    x = BigLimbs(value, sign)
+    run = Int(Log(16777216#) / Log(radix) + 0.000001)
+    Do
+        n = UBound(x)
+        Do While n > 0
+            If x(n) <> 0 Then Exit Do
+            n = n - 1
+        Loop
+        ReDim Preserve x(0 To n)
+        part = BigSplit(x, radix ^ run)
+        digits = ""
+        For i = 1 To run
+            digits = Mid$("0123456789abcdefghijklmnopqrstuvwxyz", part Mod radix + 1, 1) & digits
+            part = part \ radix
+        Next
+        out = digits & out
+    Loop While n > 0 Or x(0) > 0
+    Do While Len(out) > 1 And Left$(out, 1) = "0"
+        out = Mid$(out, 2)
+    Loop
+    BigTextLimbs = IIf(sign < 0, "-", "") & out
+End Function
+
+' The Double nearest to a BigInt: its first 53 bits, rounded by the bits after them.
+Public Function BigNumberLimbs(ByVal value As Variant) As Double
+    Dim x() As Long, sign As Long, n As Long, i As Long, k As Long, m As Double, t As Double, rest As Double, bits As Long, more As Boolean
+    x = BigLimbs(value, sign)
+    n = UBound(x)
+    Do While n > 0
+        If x(n) <> 0 Then Exit Do
+        n = n - 1
+    Loop
+    m = x(n)
+    bits = 1
+    Do While 2# ^ bits <= m
+        bits = bits + 1
+    Loop
+    For i = n - 1 To 0 Step -1
+        If bits >= 53 Then
+            If k = 0 Then
+                rest = x(i) / 16777216#
+            ElseIf x(i) <> 0 Then
+                more = True
+            End If
+            k = k + 24
+        ElseIf bits + 24 <= 53 Then
+            m = m * 16777216# + x(i)
+            bits = bits + 24
+        Else
+            t = 2# ^ (24 - (53 - bits))
+            m = m * 2# ^ (53 - bits) + Int(x(i) / t)
+            rest = (x(i) - Int(x(i) / t) * t) / t
+            k = 24 - (53 - bits)
+            bits = 53
+        End If
+    Next
+    If rest > 0.5 Or (rest = 0.5 And (more Or m - 2 * Int(m / 2) = 1)) Then m = m + 1
+    BigNumberLimbs = sign * m * 2# ^ k
+End Function
+
+' A new Acc, made with the arguments of its TypeScript constructor (new Acc(...)).
+Public Function NewAcc(Optional ByVal a1 As Variant) As Acc
+    Set NewAcc = New Acc
+    NewAcc.Init a1
+End Function

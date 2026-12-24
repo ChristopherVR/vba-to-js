@@ -1,9 +1,10 @@
 // The support module's JSON: `JSON.stringify` and `JSON.parse` over Dictionaries, arrays and values.
+import { JSON_VALUE_PROCEDURES } from './support-json-values';
 import { P, type SupportProcedure } from './support-procedure';
 
 export const JSON_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	JsonText: P(
-		['JsonQuote'],
+		['JsonQuote', 'JsonNumber', 'JsonObject'],
 		`' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).
 Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Variant = "", Optional ByVal margin As String = "") As Variant
 	Dim inner As String, brk As String, out As String, item As Variant, key As Variant, i As Long
@@ -15,7 +16,10 @@ Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Varian
 			JsonText = "null"
 			Exit Function
 		End If
-		If TypeName(value) <> "Dictionary" Then Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
+		If TypeName(value) <> "Dictionary" Then
+			JsonText = JsonText(JsonObject(value), indent, margin)
+			Exit Function
+		End If
 		For Each key In value.Keys
 			item = JsonText(value(key), indent, inner)
 			If Not IsEmpty(item) Then
@@ -38,11 +42,12 @@ Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Varian
 		JsonText = JsonQuote(value)
 	ElseIf VarType(value) = vbBoolean Then
 		If value Then JsonText = "true" Else JsonText = "false"
+	ElseIf VarType(value) = vbDate Then
+		Err.Raise 5, , "A Date is local time, which JSON has no text for: write its fields"
+	ElseIf VarType(value) = vbDecimal Then
+		Err.Raise 13, , "A BigInt has no JSON"
 	ElseIf Not IsEmpty(value) Then
-		out = Trim$(Str$(value))
-		If Left$(out, 1) = "." Then out = "0" & out
-		If Left$(out, 2) = "-." Then out = "-0" & Mid$(out, 2)
-		JsonText = out
+		JsonText = JsonNumber(value)
 	End If
 End Function`,
 	),
@@ -197,4 +202,5 @@ Public Function JsonString(ByRef text As String, ByRef at As Long) As String
 	JsonString = out
 End Function`,
 	),
+	...JSON_VALUE_PROCEDURES,
 };

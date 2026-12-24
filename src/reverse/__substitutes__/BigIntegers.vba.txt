@@ -1,17 +1,16 @@
 ' warning substitute 3:9 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
-' warning substitute 3:14 A BigInt is a Decimal: it holds 28 digits, and a larger result raises an Overflow error (reported at its first use in the module)
+' warning substitute 3:14 A BigInt is a Decimal up to 28 digits and an array of its bits past that; the Big procedures of the support module do its arithmetic (reported at its first use in the module)
 ' warning substitute 11:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
-' warning substitute 13:65 Number(x) is CDbl(x), which fails on text that is not a number (TypeScript: NaN)
 ' warning substitute 13:89 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)
 ' ==== BigIntegers.bas
 Attribute VB_Name = "BigIntegers"
 ' BigInt arithmetic.
 Private Function fact(ByVal n As Variant) As Variant
     Dim choice As Variant
-    If n <= CDec(1) Then
+    If TsSupport.BigCompare(n, CDec(1)) <= 0 Then
         choice = CDec(1)
     Else
-        choice = n * fact(n - CDec(1))
+        choice = TsSupport.BigMultiply(n, fact(TsSupport.BigSubtract(n, CDec(1))))
     End If
     fact = choice
 End Function
@@ -20,24 +19,24 @@ Public Sub main()
     big = CDec("9007199254740993")
     Dim t
     t = CDec(10)
-    t = t + CDec(5)
-    t = t * CDec(2)
+    t = TsSupport.BigAdd(t, CDec(5))
+    t = TsSupport.BigMultiply(t, CDec(2))
     t = TsSupport.BigDivide(t, CDec(4))
-    Debug.Print CStr(big + CDec(1)) & " " & CStr(t) & " " & CStr(fact(CDec(20)))
-    Debug.Print CStr(big) & "n" & " " & (CStr(-t) & "n") & " " & (CStr(TsSupport.BigDivide(CDec(7), CDec(2))) & "n") & " " & (CStr(TsSupport.BigDivide(-CDec(7), CDec(2))) & "n") & " " & (CStr(TsSupport.BigRemainder(-CDec(7), CDec(3))) & "n") & " " & (CStr(TsSupport.BigPower(CDec(2), CDec(64))) & "n") & " " & (CStr((CDec(1)) * TsSupport.BigPower(CDec(2), CDec(40))) & "n")
-    Debug.Print CStr(TsSupport.ToBigInt("123456789012345678901234567") + TsSupport.ToBigInt(1)) & "n" & " " & TsSupport.ToText(CDbl(t) + 0.5) & " " & TsSupport.TypeOfValue(t)
-    Debug.Print TsSupport.ToText(big > CDec(5)) & " " & TsSupport.ToText(big = CDec("9007199254740993")) & " " & CStr(big) & " " & TsSupport.ToText(CStr(big)) & " " & TsSupport.ToText(CStr(TsSupport.BigDivide(CDec("12345678901234567890123"), CDec(3))))
-    t = t + 1
+    Debug.Print TsSupport.BigText(TsSupport.BigAdd(big, CDec(1))) & " " & TsSupport.BigText(t) & " " & TsSupport.BigText(fact(CDec(20)))
+    Debug.Print TsSupport.BigText(big) & "n" & " " & (TsSupport.BigText(TsSupport.BigNegate(t)) & "n") & " " & (TsSupport.BigText(TsSupport.BigDivide(CDec(7), CDec(2))) & "n") & " " & (TsSupport.BigText(TsSupport.BigDivide(-CDec(7), CDec(2))) & "n") & " " & (TsSupport.BigText(TsSupport.BigRemainder(-CDec(7), CDec(3))) & "n") & " " & (TsSupport.BigText(TsSupport.BigPower(CDec(2), CDec(64))) & "n") & " " & (TsSupport.BigText(TsSupport.BigShift(CDec(1), CDec(40))) & "n")
+    Debug.Print TsSupport.BigText(TsSupport.BigAdd(TsSupport.ToBigInt("123456789012345678901234567"), TsSupport.ToBigInt(1))) & "n" & " " & TsSupport.ToText(TsSupport.BigToNumber(t) + 0.5) & " " & TsSupport.TypeOfValue(t)
+    Debug.Print TsSupport.ToText(TsSupport.BigCompare(big, CDec(5)) > 0) & " " & TsSupport.ToText(TsSupport.BigSame(big, CDec("9007199254740993"))) & " " & TsSupport.BigText(big) & " " & TsSupport.BigText(big) & " " & TsSupport.BigText(TsSupport.BigDivide(CDec("12345678901234567890123"), CDec(3)))
+    t = TsSupport.BigAdd(t, CDec(1))
     Dim xs As Variant
     xs = Array(CDec(1), CDec(2), CDec(3))
     Dim sum
     sum = CDec(0)
     Dim x As Variant
     For Each x In xs
-        sum = sum + x
+        sum = TsSupport.BigAdd(sum, x)
     Next
-    Debug.Print CStr(sum) & "n" & " " & (CStr(t) & "n")
-    Debug.Print TsSupport.ToText(CStr(TsSupport.BigDivide(CDec("99999999999999999999999999"), CDec("100000000000000000000000000"))))
+    Debug.Print TsSupport.BigText(sum) & "n" & " " & (TsSupport.BigText(t) & "n")
+    Debug.Print TsSupport.BigText(TsSupport.BigDivide(CDec("99999999999999999999999999"), CDec("100000000000000000000000000")))
 End Sub
 ' ==== TsSupport.bas
 Attribute VB_Name = "TsSupport"
@@ -46,6 +45,10 @@ Option Explicit
 
 ' What TypeScript's typeof gives for a value.
 Public Function TypeOfValue(ByVal value As Variant) As String
+    If IsBig(value) Then
+        TypeOfValue = "bigint"
+        Exit Function
+    End If
     If IsObject(value) Then
         TypeOfValue = "object"
     ElseIf IsArray(value) Or IsNull(value) Then
@@ -72,6 +75,10 @@ End Function
 ' joined by commas, [object Object] for an object.
 Public Function ToText(ByVal value As Variant) As String
     Dim i As Long
+    If IsBig(value) Then
+        ToText = BigText(value)
+        Exit Function
+    End If
     If IsObject(value) Then
         If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
     ElseIf IsArray(value) Then
@@ -90,33 +97,477 @@ Public Function ToText(ByVal value As Variant) As String
     End If
 End Function
 
-' BigInt(x): a whole number as a Decimal (up to 28 digits).
+' BigInt(x): a whole number, or text that writes one (0x, 0o and 0b too). Up to 28 digits it is a
+' Decimal, past that an array of its bits that the Big procedures read.
 Public Function ToBigInt(ByVal value As Variant) As Variant
-    If VarType(value) = vbBoolean Then value = Abs(value)
-    ToBigInt = CDec(value)
-    If ToBigInt <> Fix(ToBigInt) Then Err.Raise 5, , "The number is no whole number, so it cannot be a BigInt"
+    Dim text As String, radix As Long, i As Long, limbs() As Long, x As Double, rest As Double
+    If IsBig(value) Then
+        ToBigInt = value
+        Exit Function
+    End If
+    Select Case VarType(value)
+        Case vbString
+            text = value
+            Do While Len(text) > 0
+                If InStr(" " & vbTab & vbCr & vbLf, Left$(text, 1)) = 0 Then Exit Do
+                text = Mid$(text, 2)
+            Loop
+            Do While Len(text) > 0
+                If InStr(" " & vbTab & vbCr & vbLf, Right$(text, 1)) = 0 Then Exit Do
+                text = Left$(text, Len(text) - 1)
+            Loop
+            radix = 10
+            If LCase$(Left$(text, 2)) = "0x" Then radix = 16
+            If LCase$(Left$(text, 2)) = "0o" Then radix = 8
+            If LCase$(Left$(text, 2)) = "0b" Then radix = 2
+            If radix <> 10 Then
+                text = Mid$(text, 3)
+                If text = "" Then text = "?"
+            ElseIf text Like "[-+]?*" Then
+                i = 1
+            End If
+            limbs = BigDigits(Mid$(text, i + 1), radix)
+            ToBigInt = BigPack(limbs, 1)
+            If i = 1 And Left$(text, 1) = "-" Then ToBigInt = BigNegate(ToBigInt)
+        Case vbBoolean
+            ToBigInt = CDec(Abs(value))
+        Case vbByte, vbInteger, vbLong, 20
+            ToBigInt = CDec(value)
+        Case vbSingle, vbDouble, vbCurrency
+            ' CDec would keep 15 digits only.
+            x = value
+            If x <> Fix(x) Then Err.Raise 5, , "The number is no whole number, so it cannot be a BigInt"
+            rest = Abs(x)
+            ReDim limbs(0 To 42)
+            Do While rest > 0
+                limbs(i) = rest - Fix(rest / 16777216#) * 16777216#
+                rest = Fix(rest / 16777216#)
+                i = i + 1
+            Loop
+            ToBigInt = BigPack(limbs, IIf(x < 0, -1, 1))
+        Case Else
+            Err.Raise 13, , "The value cannot be a BigInt"
+    End Select
 End Function
 
-' a / b of two BigInts: the whole part of the quotient.
-Public Function BigDivide(ByVal a As Variant, ByVal b As Variant) As Variant
+' Whether a value is a BigInt.
+Public Function IsBig(ByVal value As Variant) As Boolean
+    If VarType(value) = vbDecimal Then
+        IsBig = True
+    ElseIf VarType(value) = vbArray + vbLong Then
+        IsBig = LBound(value) = -1
+    End If
+End Function
+
+' a + b of two BigInts.
+Public Function BigAdd(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        BigAdd = a + b
+        If Abs(BigAdd) < CDec("10000000000000000000000000000") Then Exit Function
+    End If
+    BigAdd = BigAddLimbs(a, b)
+End Function
+
+' a - b of two BigInts.
+Public Function BigSubtract(ByVal a As Variant, ByVal b As Variant) As Variant
+    BigSubtract = BigAdd(a, BigNegate(b))
+End Function
+
+' -a of a BigInt.
+Public Function BigNegate(ByVal a As Variant) As Variant
+    If IsArray(a) Then a(-1) = -a(-1) Else a = CDec(0) - a
+    BigNegate = a
+End Function
+
+' a * b of two BigInts.
+Public Function BigMultiply(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        If Abs(CDbl(a)) * Abs(CDbl(b)) < 9.9E+27 Then
+            BigMultiply = a * b
+            Exit Function
+        End If
+    End If
+    BigMultiply = BigMultiplyLimbs(a, b)
+End Function
+
+' a / b of two BigInts: the whole part of the quotient, and what is left over.
+Public Function BigDivide(ByVal a As Variant, ByVal b As Variant, Optional ByRef remainder As Variant) As Variant
     Dim q As Variant
-    q = Fix(a / b)
-    ' The quotient is rounded to 28 digits, which can carry it to the next whole number.
-    If Abs(q * b) > Abs(a) Then q = q - Sgn(a) * Sgn(b)
-    BigDivide = q
+    If VarType(b) = vbDecimal Then
+        If b = 0 Then Err.Raise 11
+    End If
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        q = Fix(a / b)
+        ' The quotient is rounded to 28 digits, which can carry it to the next whole number.
+        If Abs(q * b) > Abs(a) Then q = q - Sgn(a) * Sgn(b)
+        remainder = a - q * b
+        BigDivide = q
+    Else
+        BigDivide = BigDivideLimbs(a, b, remainder)
+    End If
 End Function
 
 ' a % b of two BigInts.
 Public Function BigRemainder(ByVal a As Variant, ByVal b As Variant) As Variant
-    BigRemainder = a - BigDivide(a, b) * b
+    Dim q As Variant, r As Variant
+    q = BigDivide(a, b, r)
+    BigRemainder = r
 End Function
 
 ' a ** n of two BigInts.
 Public Function BigPower(ByVal a As Variant, ByVal n As Variant) As Variant
-    Dim i As Long
+    Dim k As Long
+    If IsArray(n) Then Err.Raise 6
     If n < 0 Then Err.Raise 5, , "The exponent of a BigInt cannot be negative"
+    k = n
     BigPower = CDec(1)
-    For i = 1 To n
-        BigPower = BigPower * a
+    Do While k > 0
+        If k Mod 2 = 1 Then BigPower = BigMultiply(BigPower, a)
+        k = k \ 2
+        If k > 0 Then a = BigMultiply(a, a)
+    Loop
+End Function
+
+' a << n of two BigInts; a >> -n for a negative n.
+Public Function BigShift(ByVal a As Variant, ByVal n As Variant) As Variant
+    Dim q As Variant, r As Variant, negative As Boolean
+    If IsArray(n) Then Err.Raise 6
+    If n >= 0 Then
+        BigShift = BigMultiply(a, BigPower(CDec(2), n))
+    Else
+        If IsArray(a) Then negative = a(-1) < 0 Else negative = a < 0
+        q = BigDivide(a, BigPower(CDec(2), -n), r)
+        If negative Then
+            ' The lost bits of a negative number round down.
+            If IsArray(r) Then q = BigSubtract(q, CDec(1)) Else If r <> 0 Then q = BigSubtract(q, CDec(1))
+        End If
+        BigShift = q
+    End If
+End Function
+
+' -1, 0 or 1 as a is less than, equal to or greater than b: BigInts, or one of them with a number.
+Public Function BigCompare(ByVal a As Variant, ByVal b As Variant) As Long
+    Dim d As Variant, x As Double, y As Double
+    If Not IsBig(a) Then
+        If VarType(a) <> vbString Then x = CDbl(a) - Int(CDbl(a)): a = Int(CDbl(a))
+        a = ToBigInt(a)
+    End If
+    If Not IsBig(b) Then
+        If VarType(b) <> vbString Then y = CDbl(b) - Int(CDbl(b)): b = Int(CDbl(b))
+        b = ToBigInt(b)
+    End If
+    d = BigSubtract(a, b)
+    If IsArray(d) Then BigCompare = d(-1) Else BigCompare = Sgn(d)
+    If BigCompare = 0 Then BigCompare = Sgn(x - y)
+End Function
+
+' a === b where one is a BigInt: only the same BigInt is equal to it.
+Public Function BigSame(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsBig(a) And IsBig(b) Then BigSame = BigCompare(a, b) = 0
+End Function
+
+' The digits of a BigInt (b.toString(radix)).
+Public Function BigText(ByVal value As Variant, Optional ByVal radix As Long = 10) As String
+    If radix < 2 Or radix > 36 Then Err.Raise 5, , "The radix must be from 2 to 36"
+    If radix = 10 And Not IsArray(value) Then BigText = CStr(value) Else BigText = BigTextLimbs(value, radix)
+End Function
+
+' Number(b) of a BigInt: the nearest Double.
+Public Function BigToNumber(ByVal value As Variant) As Double
+    If IsEmpty(value) Or IsNull(value) Then Err.Raise 13
+    If Not IsArray(value) Then
+        If Abs(value) < CDec("9007199254740992") Then
+            BigToNumber = CDbl(value)
+            Exit Function
+        End If
+    End If
+    BigToNumber = BigNumberLimbs(value)
+End Function
+
+' The size of a BigInt in parts of 24 bits, the lowest first, and its sign.
+Public Function BigLimbs(ByVal value As Variant, ByRef sign As Long) As Long()
+    Dim out() As Long, i As Long, q As Variant, r As Variant
+    If VarType(value) = vbArray + vbLong Then
+        sign = value(-1)
+        ReDim out(0 To UBound(value))
+        For i = 0 To UBound(value)
+            out(i) = value(i)
+        Next
+    ElseIf VarType(value) = vbDecimal Then
+        sign = Sgn(value)
+        value = Abs(value)
+        ReDim out(0 To 4)
+        For i = 0 To 4
+            q = Fix(value / 16777216)
+            r = value - q * 16777216
+            ' The quotient is rounded to 28 digits, which can carry it to the next whole number.
+            If r < 0 Then
+                q = q - 1
+                r = r + 16777216
+            End If
+            out(i) = r
+            value = q
+        Next
+    Else
+        Err.Raise 13, , "A BigInt can only be combined with another BigInt"
+    End If
+    BigLimbs = out
+End Function
+
+' The BigInt of a size and a sign: a Decimal when 28 digits hold it.
+Public Function BigPack(ByRef limbs() As Long, ByVal sign As Long) As Variant
+    Dim n As Long, i As Long, d As Variant, out() As Long
+    n = UBound(limbs)
+    Do While n > 0
+        If limbs(n) <> 0 Then Exit Do
+        n = n - 1
+    Loop
+    If n < 4 Then
+        d = CDec(0)
+        For i = n To 0 Step -1
+            d = d * 16777216 + limbs(i)
+        Next
+        If d < CDec("10000000000000000000000000000") Then
+            If sign < 0 Then BigPack = CDec(0) - d Else BigPack = d
+            Exit Function
+        End If
+    End If
+    ReDim out(-1 To n)
+    out(-1) = sign
+    For i = 0 To n
+        out(i) = limbs(i)
     Next
+    BigPack = out
+End Function
+
+' Compares two sizes: -1, 0 or 1.
+Public Function BigSize(ByRef x() As Long, ByRef y() As Long) As Long
+    Dim i As Long, a As Long, b As Long
+    For i = IIf(UBound(x) > UBound(y), UBound(x), UBound(y)) To 0 Step -1
+        a = 0
+        b = 0
+        If i <= UBound(x) Then a = x(i)
+        If i <= UBound(y) Then b = y(i)
+        If a <> b Then
+            BigSize = Sgn(a - b)
+            Exit Function
+        End If
+    Next
+End Function
+
+' a + b where the sum may need more than 28 digits.
+Public Function BigAddLimbs(ByVal a As Variant, ByVal b As Variant) As Variant
+    Dim x() As Long, y() As Long, z() As Long, sx As Long, sy As Long, n As Long, i As Long, t As Long, carry As Long
+    x = BigLimbs(a, sx)
+    y = BigLimbs(b, sy)
+    If sx = 0 Then sx = sy
+    If sy = 0 Then sy = sx
+    If sx <> sy And BigSize(x, y) < 0 Then
+        z = x: x = y: y = z
+        sx = sy
+        sy = -sx
+    End If
+    n = IIf(UBound(x) > UBound(y), UBound(x), UBound(y)) + 1
+    ReDim Preserve x(0 To n)
+    ReDim Preserve y(0 To n)
+    For i = 0 To n
+        If sx = sy Then t = x(i) + y(i) + carry Else t = x(i) - y(i) + carry
+        If t < 0 Then
+            x(i) = t + 16777216
+            carry = -1
+        Else
+            x(i) = t And 16777215
+            carry = t \ 16777216
+        End If
+    Next
+    BigAddLimbs = BigPack(x, sx)
+End Function
+
+' a * b where the product may need more than 28 digits.
+Public Function BigMultiplyLimbs(ByVal a As Variant, ByVal b As Variant) As Variant
+    Dim x() As Long, y() As Long, z() As Long, sx As Long, sy As Long, i As Long, j As Long, t As Double, carry As Double
+    x = BigLimbs(a, sx)
+    y = BigLimbs(b, sy)
+    ReDim z(0 To UBound(x) + UBound(y) + 1)
+    For i = 0 To UBound(x)
+        If x(i) <> 0 Then
+            carry = 0
+            For j = 0 To UBound(y)
+                t = CDbl(x(i)) * y(j) + z(i + j) + carry
+                carry = Int(t / 16777216#)
+                z(i + j) = t - carry * 16777216#
+            Next
+            z(i + j) = carry
+        End If
+    Next
+    BigMultiplyLimbs = BigPack(z, sx * sy)
+End Function
+
+' Multiplies a size by a small number and adds another; what does not fit is given back.
+Public Function BigScale(ByRef x() As Long, ByVal factor As Double, ByVal carry As Double) As Double
+    Dim i As Long, t As Double
+    For i = 0 To UBound(x)
+        t = x(i) * factor + carry
+        carry = Int(t / 16777216#)
+        x(i) = t - carry * 16777216#
+    Next
+    BigScale = carry
+End Function
+
+' Divides a size by a small number; the remainder is given back.
+Public Function BigSplit(ByRef x() As Long, ByVal divisor As Double) As Double
+    Dim i As Long, t As Double, r As Double
+    For i = UBound(x) To 0 Step -1
+        t = r * 16777216# + x(i)
+        x(i) = Int(t / divisor)
+        r = t - x(i) * divisor
+    Next
+    BigSplit = r
+End Function
+
+' a / b where one has more than 28 digits: long division, a part of 24 bits at a time.
+Public Function BigDivideLimbs(ByVal a As Variant, ByVal b As Variant, ByRef remainder As Variant) As Variant
+    Dim u() As Long, v() As Long, q() As Long, su As Long, sv As Long, n As Long, m As Long, i As Long, j As Long
+    Dim d As Double, guess As Double, rest As Double, t As Double, carry As Double, lost As Double
+    u = BigLimbs(a, su)
+    v = BigLimbs(b, sv)
+    n = UBound(v)
+    Do While v(n) = 0
+        n = n - 1
+    Loop
+    ReDim Preserve v(0 To n)
+    If n = 0 Then
+        v(0) = BigSplit(u, v(0))
+        BigDivideLimbs = BigPack(u, su * sv)
+        remainder = BigPack(v, su)
+        Exit Function
+    End If
+    ' With a large first part of the divisor, the guess of each part is at most 2 too high.
+    d = Int(16777216# / (v(n) + 1))
+    m = UBound(u) + 1
+    ReDim Preserve u(0 To m)
+    lost = BigScale(u, d, 0)
+    lost = BigScale(v, d, 0)
+    ReDim q(0 To m)
+    For j = m - n - 1 To 0 Step -1
+        t = u(j + n + 1) * 16777216# + u(j + n)
+        guess = Int(t / v(n))
+        If guess > 16777215# Then guess = 16777215#
+        rest = t - guess * v(n)
+        Do While rest < 16777216#
+            If guess * v(n - 1) <= rest * 16777216# + u(j + n - 1) Then Exit Do
+            guess = guess - 1
+            rest = rest + v(n)
+        Loop
+        carry = 0
+        For i = 0 To n + 1
+            t = u(i + j) + carry
+            If i <= n Then t = t - guess * v(i)
+            carry = Int(t / 16777216#)
+            u(i + j) = t - carry * 16777216#
+        Next
+        If carry < 0 Then
+            guess = guess - 1
+            carry = 0
+            For i = 0 To n + 1
+                t = u(i + j) + carry
+                If i <= n Then t = t + v(i)
+                carry = Int(t / 16777216#)
+                u(i + j) = t - carry * 16777216#
+            Next
+        End If
+        q(j) = guess
+    Next
+    lost = BigSplit(u, d)
+    BigDivideLimbs = BigPack(q, su * sv)
+    remainder = BigPack(u, su)
+End Function
+
+' The size that digits write.
+Public Function BigDigits(ByVal text As String, ByVal radix As Long) As Long()
+    Dim out() As Long, at As Long, i As Long, run As Long, part As Double, factor As Double, digit As Long, carry As Double
+    run = Int(Log(16777216#) / Log(radix) + 0.000001)
+    ReDim out(0 To 0)
+    at = 1
+    Do While at <= Len(text)
+        part = 0
+        factor = 1
+        For i = at To at + run - 1
+            If i > Len(text) Then Exit For
+            digit = InStr("0123456789abcdefghijklmnopqrstuvwxyz", LCase$(Mid$(text, i, 1))) - 1
+            If digit < 0 Or digit >= radix Then Err.Raise 5, , "The text is no whole number, so it cannot be a BigInt"
+            part = part * radix + digit
+            factor = factor * radix
+        Next
+        at = i
+        carry = BigScale(out, factor, part)
+        If carry > 0 Then
+            ReDim Preserve out(0 To UBound(out) + 1)
+            out(UBound(out)) = carry
+        End If
+    Loop
+    BigDigits = out
+End Function
+
+' The digits of a BigInt of any size in any radix.
+Public Function BigTextLimbs(ByVal value As Variant, ByVal radix As Long) As String
+    Dim x() As Long, sign As Long, n As Long, i As Long, run As Long, part As Long, digits As String, out As String
+    x = BigLimbs(value, sign)
+    run = Int(Log(16777216#) / Log(radix) + 0.000001)
+    Do
+        n = UBound(x)
+        Do While n > 0
+            If x(n) <> 0 Then Exit Do
+            n = n - 1
+        Loop
+        ReDim Preserve x(0 To n)
+        part = BigSplit(x, radix ^ run)
+        digits = ""
+        For i = 1 To run
+            digits = Mid$("0123456789abcdefghijklmnopqrstuvwxyz", part Mod radix + 1, 1) & digits
+            part = part \ radix
+        Next
+        out = digits & out
+    Loop While n > 0 Or x(0) > 0
+    Do While Len(out) > 1 And Left$(out, 1) = "0"
+        out = Mid$(out, 2)
+    Loop
+    BigTextLimbs = IIf(sign < 0, "-", "") & out
+End Function
+
+' The Double nearest to a BigInt: its first 53 bits, rounded by the bits after them.
+Public Function BigNumberLimbs(ByVal value As Variant) As Double
+    Dim x() As Long, sign As Long, n As Long, i As Long, k As Long, m As Double, t As Double, rest As Double, bits As Long, more As Boolean
+    x = BigLimbs(value, sign)
+    n = UBound(x)
+    Do While n > 0
+        If x(n) <> 0 Then Exit Do
+        n = n - 1
+    Loop
+    m = x(n)
+    bits = 1
+    Do While 2# ^ bits <= m
+        bits = bits + 1
+    Loop
+    For i = n - 1 To 0 Step -1
+        If bits >= 53 Then
+            If k = 0 Then
+                rest = x(i) / 16777216#
+            ElseIf x(i) <> 0 Then
+                more = True
+            End If
+            k = k + 24
+        ElseIf bits + 24 <= 53 Then
+            m = m * 16777216# + x(i)
+            bits = bits + 24
+        Else
+            t = 2# ^ (24 - (53 - bits))
+            m = m * 2# ^ (53 - bits) + Int(x(i) / t)
+            rest = (x(i) - Int(x(i) / t) * t) / t
+            k = 24 - (53 - bits)
+            bits = 53
+        End If
+    Next
+    If rest > 0.5 Or (rest = 0.5 And (more Or m - 2 * Int(m / 2) = 1)) Then m = m + 1
+    BigNumberLimbs = sign * m * 2# ^ k
 End Function

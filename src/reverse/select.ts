@@ -64,13 +64,14 @@ export class SelectWriter {
 			return;
 		}
 		this.st.lead(s);
-		this.st.emit(`Select Case ${this.x.text(s.discriminant)}`);
+		const big = this.x.sub.bigints.subject(s.discriminant);
+		this.st.emit(`Select Case ${big ? 'True' : this.x.text(s.discriminant)}`);
 		this.st.ctx.comments.reached(s.loc?.start.line ?? 0);
 		const groups: { tests: string[] | null; body: B.Statement[]; end: number | undefined }[] = [];
 		let tests: string[] = [];
 		let isElse = false;
 		s.cases.forEach((c) => {
-			if (c.test) tests.push(this.x.text(c.test));
+			if (c.test) tests.push(big ? this.x.sub.bigints.same(big, c.test) : this.x.text(c.test));
 			else isElse = true;
 			if (c.consequent.length === 0) return;
 			groups.push({
@@ -120,8 +121,10 @@ export class SelectWriter {
 		let fallback = done;
 		for (const { node, target } of cases) {
 			if (node.test) {
-				const test = this.x.text(node.test);
-				this.st.emit(`If ${subject} = ${test} Then GoTo ${target}`);
+				const test = this.x.kindOf(s.discriminant)?.big
+					? this.x.sub.bigints.same(subject, node.test)
+					: `${subject} = ${this.x.text(node.test)}`;
+				this.st.emit(`If ${test} Then GoTo ${target}`);
 			} else fallback = target;
 		}
 		this.st.emit(`GoTo ${fallback}`);

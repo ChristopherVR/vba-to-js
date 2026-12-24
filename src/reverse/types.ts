@@ -51,6 +51,8 @@ export interface VbaType {
 	readonly regex?: PatternFacts;
 	/** What a regular expression matched, an array of the text and its groups. */
 	readonly match?: PatternFacts;
+	/** A value that TypeScript may have as undefined, which only a Variant can hold. */
+	readonly missing?: boolean;
 	/** A function value: an object whose `Apply` method calls the function. */
 	readonly callable?: boolean;
 }
@@ -59,6 +61,10 @@ export interface PatternFacts {
 	readonly flags?: string;
 	/** The name of each group, null for one without. */
 	readonly groups?: readonly (string | null)[];
+	/** The numbers of the groups that may have no part in a match, when the pattern is known. */
+	readonly loose?: readonly number[];
+	/** Of a match: a Dictionary that has its position too, not an array. */
+	readonly place?: boolean;
 }
 
 export const VARIANT: VbaType = {
@@ -94,17 +100,18 @@ export const regexType = (regex: PatternFacts = {}): VbaType => ({
 	regex,
 });
 
-/** The array of a match of `regex`. */
-export const matchType = (match: PatternFacts): VbaType => ({
-	...VARIANT,
-	list: scalar('String'),
-	match,
-});
+/** What a group matched: undefined when it had no part in the match. */
+export const MISSING_STRING: VbaType = { ...scalar('String'), missing: true };
+
+/** A match of `regex`: an array of its text and groups, or a Dictionary with its place besides. */
+export const matchType = (match: PatternFacts, place = false): VbaType =>
+	place ? { ...VARIANT, match: { ...match, place } } : { ...VARIANT, list: MISSING_STRING, match };
 
 /** Types of TypeScript's library, as `desugar/type-names.ts` spells them. */
 const LIBRARY: Readonly<Record<string, VbaType>> = {
 	' RegExp': regexType(),
 	' RegExpMatch': matchType({}),
+	' RegExpPlace': matchType({}, true),
 	' bigint': BIGINT,
 	' Promise': PROMISE,
 	' Error': ERROR_VALUE,
@@ -121,6 +128,7 @@ export const listType = (item: VbaType = VARIANT): VbaType => ({ ...VARIANT, lis
 export function arrayElement(type: VbaType | null): VbaType | null {
 	if (!type) return null;
 	if (type.list) return type.list;
+	if (type.json) return type;
 	if (!type.array) return null;
 	return { ...type, array: type.rank > 1, rank: type.rank - 1 };
 }
@@ -285,6 +293,7 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 
 /** The `As` clause of a type (` As Long`), without the array parentheses. */
 export function asClause(t: VbaType): string {
+	if (t.missing && !t.list && !t.array) return ' As Variant';
 	return ` As ${t.name}${t.fixedStringWidth === undefined ? '' : ` * ${t.fixedStringWidth}`}`;
 }
 

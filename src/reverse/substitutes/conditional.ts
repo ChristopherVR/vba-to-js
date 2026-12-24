@@ -224,9 +224,13 @@ export class ConditionalWriter {
 		this.x.ctx.substitute(e, `${e.operator} is an If around the assignment`);
 		this.x.before(() => {
 			this.st.emit(`If ${test} Then`);
-			this.st.nested(() =>
-				this.st.emit(this.x.store(lhs, e.right, this.x.text(e.right), this.x.kindOf(target))),
-			);
+			this.st.nested(() => {
+				const text = this.x.text(e.right);
+				this.st.emit(
+					this.x.sub.collections.json.putBack(target, e.right, text) ??
+						this.x.store(lhs, e.right, text, this.x.kindOf(target)),
+				);
+			});
 			this.st.w.line('End If');
 		});
 		return '';

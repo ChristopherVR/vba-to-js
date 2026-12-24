@@ -8,7 +8,7 @@
 // methods (VBA's interfaces are classes whose procedures are empty). Each such module reads only
 // the comments in its own lines.
 import type * as B from '@babel/types';
-import type { Bases, CollectionKind, Collections, Desugared } from './desugar';
+import type { Bases, CollectionKind, Collections, Desugared, RegexpForms } from './desugar';
 import { recordFactory } from './record-factory';
 import { classInfoOf, initialType, isMethodInterface, type ClassInfo } from './class-info';
 import type { ReversedModuleKind } from './options';
@@ -77,6 +77,8 @@ export class ProgramInfo implements TypeNames {
 	/** Type aliases that stand for another type (`type Id = number`), by lower-case name. */
 	private readonly aliases = new Map<string, B.TSType>();
 	private readonly classNames = new Set<string>();
+	/** Set where the writers find that VBScript.RegExp will not do: the program is written again. */
+	needsOwnRegexps = false;
 	/** What the modules of hand-written files use of each other's variables. */
 	readonly uses: ModuleUses;
 	private readonly bases: Bases;
@@ -84,6 +86,7 @@ export class ProgramInfo implements TypeNames {
 	readonly collections: Collections;
 	/** The class of errors that are objects, in a program that has them. */
 	readonly errorClass: string | null;
+	readonly regexps: RegexpForms;
 
 	constructor(
 		files: readonly { readonly fileName: string; readonly source: TsSource }[],
@@ -93,6 +96,7 @@ export class ProgramInfo implements TypeNames {
 		this.bases = found.bases ?? new Map();
 		this.collections = found.collections ?? new Map();
 		this.errorClass = found.errorClass ?? null;
+		this.regexps = found.regexps ?? {};
 		// Pass 1: the names of classes, records and enums, which the types below depend on.
 		for (const f of files) {
 			const handwritten = !fileHeader(f.source, helpersModule).translated;
