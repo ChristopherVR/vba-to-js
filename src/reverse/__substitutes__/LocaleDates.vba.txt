@@ -4,7 +4,7 @@
 Attribute VB_Name = "LocaleDates"
 ' Dates of the local time, their fields, and their text as a locale writes it.
 Private Function show(ByVal d As Date) As String
-    show = Year(d) & "-" & Month(d) - 1 + 1 & "-" & Day(d)
+    show = Year(d) & "-" & TsSupport.ToText(Month(d) - 1 + 1) & "-" & Day(d)
 End Function
 Public Sub main()
     Dim d As Date
@@ -21,6 +21,34 @@ End Sub
 Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
 Option Explicit
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbDate Then
+        Err.Raise 5, , "A Date has no text of its own here: write it with toLocaleString or its fields"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
 
 ' A date in parts, each a field and the text after it: y, yy, M, MM, N (the month's name), d, dd, E
 ' (the day's name), H, HH, h, hh, m, mm, s, ss, a. The names are those of the months, of the days from

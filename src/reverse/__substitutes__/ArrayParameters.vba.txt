@@ -67,7 +67,7 @@ Attribute VB_Name = "ArrayParameters"
 Private calls As Double
 Public Function kept(ByRef l As Variant) As Double
     Dim l2 As Variant
-    l2 = l
+    TsSupport.LetAny l2, l
     Dim ownL As Boolean
     If TsSupport.IsNullish(l2) Then
         l2 = Array()
@@ -75,7 +75,7 @@ Public Function kept(ByRef l As Variant) As Double
     End If
     TsSupport.ArrayPush l2, 1
     If Not ownL Then
-        l = l2
+        TsSupport.LetAny l, l2
     End If
     kept = TsSupport.ArrayLength(l2)
 End Function
@@ -97,7 +97,7 @@ End Function
 Public Function kept3(ByRef l As Variant) As Double
     Dim l2 As Variant
     If Not TsSupport.IsNullish(l) Then
-        l2 = l
+        TsSupport.LetAny l2, l
     ElseIf Not IsEmpty(l) Then
         Set l2 = Nothing
     End If
@@ -108,7 +108,7 @@ Public Function kept3(ByRef l As Variant) As Double
     End If
     l2(0) = l2(0) + 1
     If Not ownL Then
-        l = l2
+        TsSupport.LetAny l, l2
     End If
     kept3 = l2(0)
 End Function
@@ -244,7 +244,7 @@ Public Function rows(ByRef l As Variant, ByRef all As Variant) As Double
     l2 = l
     Dim item As Variant
     For Each item In all
-        l2 = item
+        TsSupport.LetAny l2, item
         t = t + TsSupport.ArrayLength(l2)
     Next
     rows = t + TsSupport.ArrayLength(l2)
@@ -468,7 +468,7 @@ Public Function grid(ByRef g As Variant, ByVal c As Boolean) As String
         result = Join(r, "-")
         mapped(i - LBound(g2)) = result
     Next
-    grid = Join(mapped, ",")
+    grid = TsSupport.JoinText(mapped, ",")
 End Function
 Public Function outer(ByRef l As Variant, ByVal c As Boolean) As String
     Dim env As ArrayParametersEnv3
@@ -602,7 +602,7 @@ Public Sub main()
         result = Join(r, "-")
         mapped(i - LBound(g)) = result
     Next
-    kept5 = Join(mapped, ",")
+    kept5 = TsSupport.JoinText(mapped, ",")
     kept6 = grid(g, False)
     mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(g))
     For i2 = LBound(g) To UBound(g)
@@ -610,7 +610,7 @@ Public Sub main()
         result2 = Join(r, "-")
         mapped2(i2 - LBound(g)) = result2
     Next
-    Debug.Print kept4 & " " & kept5 & " " & kept6 & " " & Join(mapped2, ",")
+    Debug.Print kept4 & " " & kept5 & " " & kept6 & " " & TsSupport.JoinText(mapped2, ",")
     Debug.Print outer(a, True) & " " & Join(a, ",") & " " & outer(a, False) & " " & Join(a, ",")
     Debug.Print tryIt(a, True) & " " & Join(a, ",") & " " & tryIt(a, False) & " " & Join(a, ",")
     Debug.Print rest(Array(1, 2, 3)) & " " & rest(TsSupport.ArrayConcat(a)) & " " & Join(a, ",")
@@ -797,7 +797,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -808,6 +812,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' A function value: the object (of a module's Fn class) set to call procedure id with its environment.

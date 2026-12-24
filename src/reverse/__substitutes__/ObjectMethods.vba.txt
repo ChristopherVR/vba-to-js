@@ -75,7 +75,7 @@ Public Function pair() As Variant
     Set o = TsSupport.NewOClass(aShared, bShared)
     aShared.value = 10
     bShared.value = "y"
-    pair = Join(Array(o.bump, o.both, aShared.value, bShared.value), " ")
+    pair = TsSupport.JoinText(Array(o.bump, o.both, aShared.value, bShared.value), " ")
 End Function
 Public Function list() As String
     If Not initialised Then Initialise
@@ -96,7 +96,7 @@ Public Function list() As String
     items3(0) = "r"
     itemsShared.value = items3
     log.add "s"
-    list = Join(itemsShared.value, ",") & log.last & log.size & TsSupport.DictGet(seen, "s")
+    list = Join(itemsShared.value, ",") & TsSupport.ToText(log.last) & log.size & TsSupport.ToText(TsSupport.DictGet(seen, "s"))
 End Function
 Public Function loops() As String
     If Not initialised Then Initialise
@@ -115,7 +115,7 @@ Public Function loops() As String
     Dim out As String
     Dim o2 As Variant
     For Each o2 In all
-        out = out & (o2.getValue & ";")
+        out = out & (TsSupport.ToText(o2.getValue) & ";")
     Next
     loops = out
 End Function
@@ -143,7 +143,7 @@ Public Function nested() As String
     Dim a As AClass
     Set a = TsSupport.NewAClass(depthShared)
     depthShared.value = 5
-    nested = a.openValue & "/" & depthShared.value
+    nested = TsSupport.ToText(a.openValue) & "/" & depthShared.value
 End Function
 Public Function withClosure() As Double
     If Not initialised Then Initialise
@@ -591,7 +591,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -602,6 +606,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' A function value: the object (of a module's Fn class) set to call procedure id with its environment.

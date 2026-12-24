@@ -123,7 +123,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 			const only = inner(rest[0]);
 			const nullable = rest.length < t.types.length;
 			const { type } = only;
-			if (!nullable || !type || type.object || type.array || type.match || type.big) return only;
+			if (nullable && type?.array) return { ...only, type: { ...type, nullable: true } };
+			if (!nullable || !type || type.object || type.match || type.big) return only;
 			return { type: VARIANT, unsupported: true };
 		}
 		const either = unionShape(rest.map(read));

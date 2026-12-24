@@ -138,7 +138,7 @@ Tried:
         GoTo Finally
     End If
     If TsSupport.IsInstance(e3, "AssertionFailed") Then
-        returnValue = TsSupport.GetMember(e3, "message") & e3.expected + e3.actual
+        returnValue = TsSupport.GetMember(e3, "message") & TsSupport.ObjectText(e3.expected + e3.actual)
         returning = True
         GoTo Finally
     End If
@@ -147,7 +147,7 @@ Tried:
         returning = True
         GoTo Finally
     End If
-    returnValue = "code " & TsSupport.MemberOf(e3, "code")
+    returnValue = "code " & TsSupport.ObjectText(TsSupport.MemberOf(e3, "code"))
     returning = True
     GoTo Finally
     On Error GoTo 0
@@ -305,7 +305,7 @@ Public Sub main()
         result3 = TypeOf e Is HttpError
         If result3 Then TsSupport.ArrayPush kept, errors(i3)
     Next
-    Debug.Print Join(mapped, ",") & " " & CStr(TsSupport.ArrayLength(kept))
+    Debug.Print TsSupport.JoinText(mapped, ",") & " " & CStr(TsSupport.ArrayLength(kept))
     On Error GoTo Catch
     On Error GoTo Catch2
     TsSupport.ThrowValue TsSupport.NewHttpError(9, "nine")
@@ -429,7 +429,7 @@ End Function
 Private Sub Class_Initialize()
     name = "Error"
     TsErrorConstructor2
-    message = "area " & area
+    message = "area " & TsSupport.ObjectText(area)
 End Sub
 Public Function toString() As String
     If message = "" Then
@@ -596,7 +596,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -607,6 +611,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' Whether an object keeps its members as items: a Dictionary, or a proxy of one.

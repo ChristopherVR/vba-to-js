@@ -95,7 +95,7 @@ Public Sub main()
     all = parts2(0)
     Dim rest As Variant
     TsSupport.LetAny rest, TsSupport.ArraySlice(TsSupport.MatchItems(parts2), 1)
-    Debug.Print all & " " & TsSupport.ToText(Join(rest, ",")) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.MatchItems(TsSupport.PatternExec(TsSupport.NewPattern("(\d)(\d)"), "34")))))
+    Debug.Print all & " " & TsSupport.ToText(TsSupport.JoinText(rest, ",")) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.MatchItems(TsSupport.PatternExec(TsSupport.NewPattern("(\d)(\d)"), "34")))))
     Debug.Print TsSupport.PatternReplaceWith("aaa", TsSupport.NewPattern("a", "g"), TsSupport.MakeFunction(New PatternMatchingFn, 1, Nothing), 2)
 End Sub
 
@@ -168,7 +168,7 @@ Public Sub classes()
             result = value
             If IsObject(result) Then Set mapped(i - LBound(items)) = result Else mapped(i - LBound(items)) = result
         Next
-        Debug.Print whole & " " & user & " " & host & " " & TsSupport.ToText(tld) & " " & TsSupport.ToText(IsEmpty(tld)) & " " & Join(TsSupport.ArraySlice(TsSupport.MatchItems(parts), 1, 3), "+") & " " & Join(mapped, ",")
+        Debug.Print whole & " " & user & " " & host & " " & TsSupport.ToText(tld) & " " & TsSupport.ToText(IsEmpty(tld)) & " " & TsSupport.JoinText(TsSupport.ArraySlice(TsSupport.MatchItems(parts), 1, 3), "+") & " " & TsSupport.JoinText(mapped, ",")
         Dim index As Variant
         index = parts("index")
         Dim inputValue As Variant
@@ -202,12 +202,12 @@ Public Sub classes()
         result2 = m(2) & m(1) & m("index")
         If IsObject(result2) Then Set mapped2(i2 - LBound(all)) = result2 Else mapped2(i2 - LBound(all)) = result2
     Next
-    Debug.Print CStr(TsSupport.ArrayLength(all)) & " " & Join(mapped2, ",")
+    Debug.Print CStr(TsSupport.ArrayLength(all)) & " " & TsSupport.JoinText(mapped2, ",")
     Dim parts2 As Variant
     TsSupport.LetAny parts2, TsSupport.PatternExec(TsSupport.NewPattern("(?<a>x)(?<b>y)?"), "xx")
     Dim groups As Variant
     Set groups = parts2("groups")
-    Debug.Print TsSupport.ToText(groups("a")) & " " & TsSupport.ToText(IsEmpty(groups("b"))) & " " & Join(groups.Keys, ",")
+    Debug.Print TsSupport.ToText(groups("a")) & " " & TsSupport.ToText(IsEmpty(groups("b"))) & " " & TsSupport.JoinText(groups.Keys, ",")
 End Sub
 
 Private Sub Initialise()
@@ -341,7 +341,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -352,6 +356,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' A function value: the object (of a module's Fn class) set to call procedure id with its environment.

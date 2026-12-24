@@ -4,6 +4,7 @@
 // not run) go to the substitutes.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from './expressions';
+import { isNumber } from './substitutes/numbers';
 import { PREC, atom, binaryOut, stringOut, unaryOut, wrap, type Out } from './syntax';
 
 /** JavaScript binary operators and their VBA spelling (`===` and `+` are decided per use). */
@@ -68,6 +69,18 @@ export class OperatorWriter {
 		}
 	}
 
+	/** Whether `+` joins texts. */
+	private isText(e: B.BinaryExpression | B.LogicalExpression): boolean {
+		return this.x.isString(e.left as B.Expression) || this.x.isString(e.right);
+	}
+
+	/** What `text + value` joins: a value that is no text or number as TypeScript writes it. */
+	private joined(e: B.Expression): Out {
+		const t = this.x.kindOf(e);
+		const plain = t && !t.list && !t.array && (isNumber(t.name) || t.name === 'String');
+		return plain ? this.x.write(e) : this.x.sub.library.text(e);
+	}
+
 	binary(e: B.BinaryExpression | B.LogicalExpression): Out {
 		if (e.left.type === 'PrivateName')
 			return this.x.unsupported(
@@ -76,6 +89,8 @@ export class OperatorWriter {
 			);
 		const substituted = this.x.sub.binary(e);
 		if (substituted) return substituted;
+		if (this.x.ctx.handwritten && e.operator === '+' && this.isText(e))
+			return binaryOut('&', this.joined(e.left), this.joined(e.right));
 		const l = this.x.write(e.left);
 		const r = this.x.write(e.right);
 		if (e.operator === '%' && this.x.ctx.handwritten) {
@@ -88,7 +103,7 @@ export class OperatorWriter {
 		}
 		switch (e.operator) {
 			case '+':
-				return binaryOut(this.x.isString(e.left) || this.x.isString(e.right) ? '&' : '+', l, r);
+				return binaryOut(this.isText(e) ? '&' : '+', l, r);
 			case '===':
 			case '==':
 			case '!==':

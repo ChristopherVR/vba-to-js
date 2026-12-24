@@ -98,7 +98,7 @@ Public Sub main()
         TsSupport.LetAny v, items7(key3)
         Dim k2 As String
         k2 = key3
-        Debug.Print k2 & "=" & v
+        Debug.Print k2 & "=" & TsSupport.ToText(v)
     Next
     TsSupport.DictDelete r.items2, "A"
     Debug.Print Join(TsSupport.ArrayConcat(r.items2.Keys), ",") & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.Entries(r.items2)))) & " " & TsSupport.ToText(TypeName(r) = "Dictionary" Or TsSupport.IsInstance(r, "Registry", "Sorted", "Counter")) & " " & TsSupport.ToText(TsSupport.IsInstance(r, "Registry", "Sorted"))
@@ -117,7 +117,7 @@ Public Sub main()
         TsSupport.LetAny result, TsSupport.MakeFunction(New CollectionClassesFn, 1, Nothing).Apply(items8(i2), i2 - LBound(items8))
         If IsObject(result) Then Set mapped(i2 - LBound(items8)) = result Else mapped(i2 - LBound(items8)) = result
     Next
-    Debug.Print TsSupport.ToText(TsSupport.DictGet(c.items3, "x")) & " " & CStr(c.items3.Count) & " " & CStr(size(c.items3)) & " " & Join(mapped, ",")
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(c.items3, "x")) & " " & CStr(c.items3.Count) & " " & CStr(size(c.items3)) & " " & TsSupport.JoinText(mapped, ",")
     Dim t As Tags
     Set t = TsSupport.NewTags("one").addAll("two", "one", "three")
     Debug.Print t.text & " " & TsSupport.ToText(t.items4.Exists("two")) & " " & TsSupport.ToText(TypeName(t) = "Dictionary" Or TsSupport.IsInstance(t, "Tags")) & " " & TsSupport.ToText(TsSupport.Length(t.items4.Keys))
@@ -130,7 +130,7 @@ Public Sub main()
     TsSupport.ArrayPush items9, 1, 2, 3
     s.items5 = items9
     s.swap
-    Debug.Print TsSupport.ToText(s.peek) & " " & TsSupport.ToText(s.items5()(0)) & " " & CStr(TsSupport.ArrayLength(s.items5)) & " " & Join(s.items5, "-") & " " & TsSupport.ToText(True) & " " & TsSupport.ToText(True)
+    Debug.Print TsSupport.ToText(s.peek) & " " & TsSupport.ToText(s.items5()(0)) & " " & CStr(TsSupport.ArrayLength(s.items5)) & " " & TsSupport.JoinText(s.items5, "-") & " " & TsSupport.ToText(True) & " " & TsSupport.ToText(True)
     Dim items10 As Variant
     items10 = s.items5
     items10(1) = 20
@@ -162,7 +162,7 @@ Public Sub main()
         TsSupport.LetAny result3, x * 2
         If IsObject(result3) Then Set mapped2(i3 - LBound(items13)) = result3 Else mapped2(i3 - LBound(items13)) = result3
     Next
-    Debug.Print TsSupport.ToText(first) & " " & TsSupport.ToText(second) & " " & TsSupport.ToText(result2) & " " & CStr(TsSupport.ArrayLength(s.items5)) & " " & Join(mapped2, ",") & " " & CStr(sumOf(s.items5))
+    Debug.Print TsSupport.ToText(first) & " " & TsSupport.ToText(second) & " " & TsSupport.ToText(result2) & " " & CStr(TsSupport.ArrayLength(s.items5)) & " " & TsSupport.JoinText(mapped2, ",") & " " & CStr(sumOf(s.items5))
     For Each x In s.items5
         Debug.Print TsSupport.ToText(x)
     Next
@@ -171,7 +171,7 @@ Public Sub main()
     Dim l As Loud
     Set l = TsSupport.NewLoud(Array(4, 5))
     l.push 6
-    Debug.Print CStr(l.sum) & " " & TsSupport.ToText(l.peek) & " " & Join(TsSupport.ArrayConcat(l.items5, Array(7)), ",") & " " & TsSupport.ToText(TsSupport.ArrayIndexOf(l.items5, 5) >= 0) & " " & CStr(TsSupport.ArrayIndexOf(l.items5, 6)) & " " & TsSupport.ToText(TsSupport.MaxOf(l.items5))
+    Debug.Print CStr(l.sum) & " " & TsSupport.ToText(l.peek) & " " & TsSupport.JoinText(TsSupport.ArrayConcat(l.items5, Array(7)), ",") & " " & TsSupport.ToText(TsSupport.ArrayIndexOf(l.items5, 5) >= 0) & " " & CStr(TsSupport.ArrayIndexOf(l.items5, 6)) & " " & TsSupport.ToText(TsSupport.MaxOf(l.items5))
     Dim o As Sorted
     Set o = TsSupport.NewSorted()
     o.setValue "q", 3
@@ -318,7 +318,7 @@ Public Function addAll(ParamArray items() As Variant) As Tags
     Set addAll = Me
 End Function
 Public Function text() As String
-    text = Join(TsSupport.ArrayConcat(items4), "|") & "#" & items4.Count
+    text = TsSupport.JoinText(TsSupport.ArrayConcat(items4), "|") & "#" & items4.Count
 End Function
 ' ==== Stack.cls
 VERSION 1.0 CLASS
@@ -655,7 +655,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -666,6 +670,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' A function value: the object (of a module's Fn class) set to call procedure id with its environment.

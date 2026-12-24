@@ -74,7 +74,7 @@ Public Sub main()
     value = found(2)
     Dim bang As Variant
     bang = found(3)
-    Debug.Print key & " " & value & " " & TsSupport.ToText(IsEmpty(bang)) & " " & Join(TsSupport.ArraySlice(TsSupport.MatchItems(found), 1, 3), "+") & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.MatchItems(found))))
+    Debug.Print key & " " & value & " " & TsSupport.ToText(IsEmpty(bang)) & " " & TsSupport.JoinText(TsSupport.ArraySlice(TsSupport.MatchItems(found), 1, 3), "+") & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.MatchItems(found))))
     Debug.Print TsSupport.NewRegExp(".").Replace("a.b", "$$_$$+$$") & " " & TsSupport.ToText(TsSupport.IsNullish(TsSupport.StrMatchPlace("x" & ChrW(8232) & "y", TsSupport.NewRegExp("x.y")))) & " " & CStr(TsSupport.ArrayLength(TsSupport.StrSplitBy("a b", TsSupport.NewRegExp("\s"))))
     Debug.Print Join(TsSupport.ArraySlice(TsSupport.StrSplitBy("a-b-c", TsSupport.NewRegExp("-")), 0, 2), ",") & " " & TsSupport.ToText(TypeName(TsSupport.NewRegExp("a.c")) = "RegExp")
     Dim at As Double
@@ -149,7 +149,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -160,6 +164,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).

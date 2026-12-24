@@ -8,6 +8,7 @@ import type { ExpressionWriter } from '../expressions';
 import { atom, PREC, type Out } from '../syntax';
 import { listType, typeNamed, VARIANT, type VbaType } from '../types';
 import { bare } from './json-places';
+import { isNumber } from './numbers';
 
 const LONG = typeNamed('Long');
 const BOOLEAN = typeNamed('Boolean');
@@ -66,6 +67,15 @@ export class ArrayMethods {
 		}
 	}
 
+	/** The items as one text. `Join` writes only text and numbers as TypeScript does. */
+	private join(subject: B.Node, items: string, separator: string): Out {
+		const item = this.x.kindOf(subject)?.list;
+		const plain = item && !item.object && !item.list && !item.array && !item.missing && !item.big;
+		if (!this.x.ctx.handwritten || (plain && (isNumber(item.name) || item.name === 'String')))
+			return atom(`Join(${items}, ${separator})`);
+		return atom(`${this.support.call('JoinText')}(${items}, ${separator})`);
+	}
+
 	/** An array method as a value, or null when the name is not one. */
 	call(e: B.CallExpression, name: string, subject: B.Expression): Out | null {
 		const args = e.arguments;
@@ -82,7 +92,7 @@ export class ArrayMethods {
 		const searchArgs = (): string => this.x.calls.args(args, undefined, true);
 		switch (name) {
 			case 'join':
-				return atom(`Join(${xs}, ${args[0] ? this.x.text(args[0] as B.Expression) : '","'})`);
+				return this.join(subject, xs, args[0] ? this.x.text(args[0] as B.Expression) : '","');
 			case 'indexOf':
 				return atom(`${this.support.call('ArrayIndexOf')}(${xs}, ${searchArgs()})`);
 			case 'lastIndexOf':
@@ -105,7 +115,7 @@ export class ArrayMethods {
 				return atom(`${this.support.call('ArrayAt')}(${xs}${params ? `, ${params}` : ''})`);
 			}
 			case 'toString':
-				return atom(`Join(${xs}, ",")`);
+				return this.join(subject, xs, '","');
 			default:
 				return null;
 		}

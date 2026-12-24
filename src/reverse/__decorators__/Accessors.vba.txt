@@ -156,7 +156,7 @@ Public Sub Init3(ByVal nameValue As String, Optional ByVal pagesValue As Variant
     TsSupport.LetAny pages, pagesValue
 End Sub
 Public Function describe() As String
-    describe = name & "/" & pages
+    describe = name & "/" & TsSupport.ToText(pages)
 End Function
 ' ==== Report.cls
 VERSION 1.0 CLASS
@@ -186,7 +186,7 @@ Public Function describe() As String
     describe = "v" & version & " " & ReportOriginalDescribe
 End Function
 Private Function ReportOriginalDescribe() As String
-    ReportOriginalDescribe = name & "/" & pages
+    ReportOriginalDescribe = name & "/" & TsSupport.ToText(pages)
 End Function
 Private Sub ReportOriginalConstructor(ByVal name As String, Optional ByVal pages As Variant = 1)
     Me.name = name
@@ -238,7 +238,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"

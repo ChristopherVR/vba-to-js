@@ -185,7 +185,7 @@ Public Sub main()
         w = steps5.current
         Debug.Print w
     Loop
-    Debug.Print Join(listOf(args(TsSupport.NewObject("lo", 1, "hi", 2), 3, 4)), ",")
+    Debug.Print TsSupport.JoinText(listOf(args(TsSupport.NewObject("lo", 1, "hi", 2), 3, 4)), ",")
     Dim steps6 As SquaresSteps
     Set steps6 = squares.Apply(3)
     Do While steps6.moveNext
@@ -201,7 +201,7 @@ End Sub
 
 Public Function TsLambdamainLambda(ByVal x As Variant) As Variant
     If Not initialised Then Initialise
-    TsLambdamainLambda = "m" & x
+    TsLambdamainLambda = "m" & TsSupport.ToText(x)
 End Function
 
 Public Function stepsOf(ByVal values As Variant) As Object
@@ -855,7 +855,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -866,6 +870,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' A function value: the object (of a module's Fn class) set to call procedure id with its environment.

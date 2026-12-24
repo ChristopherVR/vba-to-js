@@ -307,7 +307,7 @@ Public Sub main()
         TsSupport.LetAny result2, TsSupport.MakeFunction(New OptionalPartsFn, 1, Nothing).Apply(items4(i2), i2 - LBound(items4))
         If IsObject(result2) Then Set mapped(i2 - LBound(items4)) = result2 Else mapped(i2 - LBound(items4)) = result2
     Next
-    Debug.Print CStr(TsSupport.ArrayLength(TsSupport.DictGet(e, "x")("c"))) & " " & Join(mapped, ",")
+    Debug.Print CStr(TsSupport.ArrayLength(TsSupport.DictGet(e, "x")("c"))) & " " & TsSupport.JoinText(mapped, ",")
     Dim u As Variant
     Set u = TsSupport.NewObject("a", TsSupport.NewObject("q", 1))
     Debug.Print TsSupport.ToText(TsSupport.GetMember(TsSupport.MemberOf(u, "a"), "q"))
@@ -330,7 +330,7 @@ Public Sub main()
         TsSupport.LetAny result3, TsSupport.MakeFunction(New OptionalPartsFn, 2, Nothing).Apply(items5(i3), i3 - LBound(items5))
         If IsObject(result3) Then Set mapped2(i3 - LBound(items5)) = result3 Else mapped2(i3 - LBound(items5)) = result3
     Next
-    Debug.Print CStr(TsSupport.DictGet(by, "k")("d")("e")) & " " & CStr(TsSupport.ArrayConcat(by.Items)(0)("d")("e")) & " " & Join(mapped2, ",")
+    Debug.Print CStr(TsSupport.DictGet(by, "k")("d")("e")) & " " & CStr(TsSupport.ArrayConcat(by.Items)(0)("d")("e")) & " " & TsSupport.JoinText(mapped2, ",")
     On Error GoTo Catch
     Dim z2 As Variant
     Debug.Print TsSupport.ToText(TsSupport.GetMember(TsSupport.GetMember(z2, "a"), "b"))
@@ -542,7 +542,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -553,6 +557,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' A function value: the object (of a module's Fn class) set to call procedure id with its environment.

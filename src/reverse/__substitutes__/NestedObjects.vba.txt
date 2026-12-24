@@ -152,7 +152,7 @@ Public Sub main()
         result = x("inner")("name")
         If IsObject(result) Then Set mapped(i2 - LBound(items2)) = result Else mapped(i2 - LBound(items2)) = result
     Next
-    Debug.Print CStr(config("db")("port")("main")) & " " & CStr(config("db")("port")("alt")) & " " & config("users")(1)("inner")("name") & " " & Join(mapped, ",")
+    Debug.Print CStr(config("db")("port")("main")) & " " & CStr(config("db")("port")("alt")) & " " & config("users")(1)("inner")("name") & " " & TsSupport.JoinText(mapped, ",")
     Dim p As Object
     Set p = plain(3)
     p("at")("y")("z") = p("at")("y")("z") + 1
@@ -174,7 +174,7 @@ Public Sub main()
         result2 = l("tags")(0)
         If IsObject(result2) Then Set mapped2(i3 - LBound(items3)) = result2 Else mapped2(i3 - LBound(items3)) = result2
     Next
-    Debug.Print CStr(h.state("pos")("x")) & " " & CStr(h.pos("y")) & " " & h.state("log")(1)("name") & " " & CStr(TsSupport.ArrayLength(h.state("log"))) & " " & Join(mapped2, ",")
+    Debug.Print CStr(h.state("pos")("x")) & " " & CStr(h.pos("y")) & " " & h.state("log")(1)("name") & " " & CStr(TsSupport.ArrayLength(h.state("log"))) & " " & TsSupport.JoinText(mapped2, ",")
     Set h.by("a") = make.Apply("A", 1)
     TsSupport.DictGet(h.by, "a")("n") = 4
     Debug.Print CStr(TsSupport.DictGet(h.by, "a")("n")) & " " & TsSupport.DictGet(h.by, "a")("tags")(1)
@@ -246,7 +246,7 @@ Public Sub main()
         result4 = i("name")
         If IsObject(result4) Then Set mapped3(i5 - LBound(kept)) = result4 Else mapped3(i5 - LBound(kept)) = result4
     Next
-    Debug.Print TsSupport.ToText(TsSupport.GetMember(first(page), "name")) & " " & Join(mapped3, ",") & " " & CStr(page("meta")("total")) & " " & TsSupport.ToText(TsSupport.IsNullish(page("next")))
+    Debug.Print TsSupport.ToText(TsSupport.GetMember(first(page), "name")) & " " & TsSupport.JoinText(mapped3, ",") & " " & CStr(page("meta")("total")) & " " & TsSupport.ToText(TsSupport.IsNullish(page("next")))
     Dim parts As Variant
     Set parts = config("db")
     Dim port As Variant
@@ -347,7 +347,7 @@ Public Sub main()
         TsSupport.LetAny result9, TsSupport.MakeFunction(New NestedObjectsFn, 1, Nothing).Apply(sorted(i12), i12 - LBound(sorted))
         If IsObject(result9) Then Set mapped4(i12 - LBound(sorted)) = result9 Else mapped4(i12 - LBound(sorted)) = result9
     Next
-    Debug.Print TsSupport.ToText(total) & " " & sorted(0)("name") & " " & Join(mapped4, ",")
+    Debug.Print TsSupport.ToText(total) & " " & sorted(0)("name") & " " & TsSupport.JoinText(mapped4, ",")
     Dim grid
     grid = Array(Array(TsSupport.NewObject("c", TsSupport.NewObject("d", 1))), Array(TsSupport.NewObject("c", TsSupport.NewObject("d", 2))))
     grid(1)(0)("c")("d") = 6
@@ -361,7 +361,7 @@ Public Sub main()
         result10 = r(0)("c")("d")
         If IsObject(result10) Then Set mapped5(i13 - LBound(grid)) = result10 Else mapped5(i13 - LBound(grid)) = result10
     Next
-    Debug.Print CStr(grid(1)(0)("c")("d")) & " " & Join(mapped5, ",")
+    Debug.Print CStr(grid(1)(0)("c")("d")) & " " & TsSupport.JoinText(mapped5, ",")
     Dim mapped6 As Variant
     Dim result11 As Object
     Dim i14 As Long
@@ -388,7 +388,7 @@ Public Sub main()
     Next
     Dim e
     e = mapped7
-    Debug.Print Join(e, ",") & " " & TsSupport.NewObject("q", make.Apply("v", 5)).Items()(0)("name")
+    Debug.Print TsSupport.JoinText(e, ",") & " " & TsSupport.NewObject("q", make.Apply("v", 5)).Items()(0)("name")
     Dim copy As Object
     Set copy = TsSupport.MergeObjects(p, TsSupport.NewObject("extra", TsSupport.NewObject("t", 1)))
     copy("at")("x") = 77
@@ -403,7 +403,7 @@ Public Sub main()
         End If
         TsSupport.DictGet(rec, w)("hits") = TsSupport.DictGet(rec, w)("hits") + 1
     Next
-    Debug.Print CStr(TsSupport.DictGet(rec, "a")("hits")) & " " & CStr(TsSupport.DictGet(rec, "b")("hits")) & " " & Join(rec.Keys, ",")
+    Debug.Print CStr(TsSupport.DictGet(rec, "a")("hits")) & " " & CStr(TsSupport.DictGet(rec, "b")("hits")) & " " & TsSupport.JoinText(rec.Keys, ",")
     Dim fns As Object
     Set fns = TsSupport.NewObject("go", TsSupport.NewObject("run", TsSupport.MakeFunction(New NestedObjectsFn, 3, Nothing)))
     Debug.Print TsSupport.ToText(fns("go")("run").Apply(4))
@@ -568,7 +568,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -579,6 +583,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' A function value: the object (of a module's Fn class) set to call procedure id with its environment.

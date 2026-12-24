@@ -139,7 +139,7 @@ Public Sub main()
         TsSupport.LetAny result, v * i
         If IsObject(result) Then Set mapped(i2 - LBound(xs)) = result Else mapped(i2 - LBound(xs)) = result
     Next
-    Debug.Print TsSupport.ToText(kept) & " " & CStr(kept2) & " " & TsSupport.ToText(kept3) & " " & VBA.Join(mapped, ",")
+    Debug.Print TsSupport.ToText(kept) & " " & CStr(kept2) & " " & TsSupport.ToText(kept3) & " " & TsSupport.JoinText(mapped, ",")
     env.calls = 0
     Dim lazy As Object
     Set lazy = TsSupport.MakeFunction(New FunctionValuesFn, 15, env)
@@ -164,7 +164,7 @@ Public Sub main()
         TsSupport.LetAny result3, TsSupport.MakeFunction(New FunctionValuesFn, 6, Nothing).Apply(items2(i4), i4 - LBound(items2), items2)
         If IsObject(result3) Then Set mapped3(i4 - LBound(items2)) = result3 Else mapped3(i4 - LBound(items2)) = result3
     Next
-    Debug.Print VBA.Join(mapped2, ",") & " " & VBA.Join(mapped3, ",")
+    Debug.Print TsSupport.JoinText(mapped2, ",") & " " & TsSupport.JoinText(mapped3, ",")
 End Sub
 
 Public Function TsLambdamainplain(Optional ByVal x As Variant, Optional ByVal y As Variant) As String
@@ -176,7 +176,7 @@ End Function
 Public Function TsLambdamainmixed(ByVal a As String, Optional ByVal b As Variant, Optional ByVal c As Variant, Optional ByVal d As Variant) As String
     If IsMissing(b) Or IsEmpty(b) Then b = "b"
     If IsMissing(c) Or IsEmpty(c) Then c = True
-    If IsMissing(d) Or IsEmpty(d) Then d = a & b
+    If IsMissing(d) Or IsEmpty(d) Then d = a & TsSupport.ToText(b)
     TsLambdamainmixed = a & TsSupport.ToText(b) & TsSupport.ToText(c) & TsSupport.ToText(d)
 End Function
 
@@ -365,7 +365,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -376,6 +380,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' A function value: the object (of a module's Fn class) set to call procedure id with its environment.

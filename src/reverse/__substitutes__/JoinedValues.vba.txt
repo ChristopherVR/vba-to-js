@@ -1,0 +1,87 @@
+' warning substitute 4:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 14:14 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 1:1 Visual Basic refuses on as the name of something a project declares: it is onValue
+' ==== JoinedValues.bas
+Attribute VB_Name = "JoinedValues"
+' Values joined as text: items that are no text, null, arrays in arrays, and arrays that may be null.
+Private Function pick(ByVal onValue As Boolean) As Variant
+    pick = Array(onValue, Not onValue)
+End Function
+Public Sub main()
+    Debug.Print TsSupport.JoinText(Array(True, False), ",") & " " & TsSupport.JoinText(pick(True), "-")
+    Dim mixed As Variant
+    mixed = Array("a", 1, True, Nothing, Empty, 2.5)
+    Debug.Print TsSupport.JoinText(mixed, "|")
+    Debug.Print TsSupport.ToText(mixed) & " " & CStr(TsSupport.ToText(pick(False)))
+    Debug.Print Join(Array(0.1, 7, -0.5), " ") & " " & TsSupport.JoinText(Array(Array(1, 2), Array(3)), ";")
+    Debug.Print TsSupport.ToText(TsSupport.JoinText(Array(), ",") = "") & " " & TsSupport.ToText(TsSupport.JoinText(Array(Nothing), "x") = "")
+    Dim n As Variant
+    n = Array(0.25, 3)
+    Debug.Print Join(n, "/") & " " & ("v" & TsSupport.ToText(n))
+    Dim nul As Variant
+    Set nul = Nothing
+    Dim k As Variant
+    TsSupport.LetAny k, nul
+    Debug.Print TsSupport.ToText(TsSupport.IsNullish(k))
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
+End Function

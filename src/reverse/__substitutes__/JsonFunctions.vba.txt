@@ -203,7 +203,7 @@ Public Function dates(ByVal k As String, ByVal v As Variant) As Variant
     If Not initialised Then Initialise
     Dim choice As Variant
     If k = "when" Then
-        choice = "at " & v
+        choice = "at " & TsSupport.ToText(v)
     Else
         TsSupport.LetAny choice, v
     End If
@@ -327,7 +327,7 @@ Public Sub parts()
         result2 = TsSupport.Length(TsSupport.DictGet(r, "v")) > 1
         If result2 Then TsSupport.ArrayPush kept, items3(i3)
     Next
-    Debug.Print Join(mapped, ",") & " " & CStr(TsSupport.Length(kept)) & " " & TsSupport.ToText(IsEmpty(TsSupport.JsonItem(TsSupport.DictGet(d, "rows"), 5))) & " " & TsSupport.ToText(TsSupport.JsonItem(d, 2020)) & " " & TsSupport.ToText(TsSupport.JsonItem(TsSupport.DictGet(TsSupport.JsonItem(TsSupport.DictGet(d, "rows"), 0), "v"), 1))
+    Debug.Print TsSupport.JoinText(mapped, ",") & " " & CStr(TsSupport.Length(kept)) & " " & TsSupport.ToText(IsEmpty(TsSupport.JsonItem(TsSupport.DictGet(d, "rows"), 5))) & " " & TsSupport.ToText(TsSupport.JsonItem(d, 2020)) & " " & TsSupport.ToText(TsSupport.JsonItem(TsSupport.DictGet(TsSupport.JsonItem(TsSupport.DictGet(d, "rows"), 0), "v"), 1))
     Dim items4 As Variant
     items4 = TsSupport.DictGet(d, "rows")
     Dim i4 As Long
@@ -355,7 +355,7 @@ Public Sub parts()
     Const key = "rows"
     Dim i6 As Long
     For i6 = 0 To TsSupport.Length(d(key)) - 1
-        d(key)(i6)("id") = TsSupport.DictGet(TsSupport.JsonItem(d(key), i6), "id") & "!"
+        d(key)(i6)("id") = TsSupport.ToText(TsSupport.DictGet(TsSupport.JsonItem(d(key), i6), "id")) & "!"
     Next
     Debug.Print TsSupport.JsonText(d(key))
     Dim k As Variant
@@ -602,7 +602,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -613,6 +617,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' A function value: the object (of a module's Fn class) set to call procedure id with its environment.

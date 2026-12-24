@@ -51,14 +51,14 @@ Public Sub Init(Optional ByVal xValue3 As Variant, Optional ByVal labelValue As 
     If IsMissing(y) Then y = Empty
     TsSupport.LetAny x, xValue3
     TsSupport.LetAny label, labelValue
-    TsSupport.ArrayPush log, TsSupport.ToText(xValue3) & labelValue & IIf(IsEmpty(y), "none", y)
+    TsSupport.ArrayPush log, TsSupport.ToText(xValue3) & TsSupport.ToText(labelValue) & TsSupport.ToText(IIf(IsEmpty(y), "none", y))
 End Sub
 Public Function getValue() As String
     Dim xValue
     TsSupport.LetAny xValue, x + 1
     Dim logValue
     logValue = log
-    getValue = xValue & Join(logValue, "|") & label
+    getValue = TsSupport.ToText(xValue) & Join(logValue, "|") & TsSupport.ToText(label)
 End Function
 Public Function eachValue(ByVal f As Object) As Double
     Dim result2 As Variant
@@ -130,7 +130,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"

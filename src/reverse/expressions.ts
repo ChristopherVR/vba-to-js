@@ -222,17 +222,19 @@ export class ExpressionWriter {
 		const t = type ?? this.kindOf(value);
 		const object = !!t?.object && !t.array && !t.list;
 		const missing = object && this.mayMiss(value, t);
-		if (value.type === 'NullLiteral' || (object && !missing)) return `Set ${target} = ${text}`;
+		if (bare(value).type === 'NullLiteral' || (object && !missing))
+			return `Set ${target} = ${text}`;
 		// A variable or field for an object cannot hold Empty; a Dictionary's item can.
 		if (missing && type && !type.missing && !target.endsWith(')'))
 			return `Set ${target} = ${this.asObject(value, atom(text)).text}`;
-		if (!missing && t && (t.name !== 'Variant' || t.list || t.array || t.big))
+		const nullable = this.ctx.handwritten && !!this.kindOf(value)?.nullable;
+		if (!missing && !nullable && t && (t.name !== 'Variant' || t.list || t.array || t.big))
 			return `${target} = ${text}`;
 		// A local declared with a type of its own takes a plain store (LetAny needs a Variant).
 		const as = /^[A-Za-z_]\w*$/.test(target) ? this.proc.declaredAs(target) : undefined;
 		if (as === 'Object' || (as !== undefined && this.ctx.program.classes.has(as.toLowerCase())))
 			return `Set ${target} = ${this.asObject(value, atom(text)).text}`;
-		if (as && as !== 'Variant') return `${target} = ${text}`;
+		if (as && !/^Variant(?:\[\])?$/.test(as)) return `${target} = ${text}`;
 		if (/^[A-Za-z_]\w*$/.test(target) && !this.isOwnProperty(target))
 			return `${this.ctx.generated.support.call('LetAny')} ${target}, ${text}`;
 		// A field or a Dictionary item: passed ByRef it would be a copy, so the test is written here.

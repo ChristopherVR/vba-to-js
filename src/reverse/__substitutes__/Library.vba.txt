@@ -46,7 +46,7 @@ Public Sub main()
         TsSupport.LetAny result, i * i
         If IsObject(result) Then Set mapped(i2 - LBound(items)) = result Else mapped(i2 - LBound(items)) = result
     Next
-    Debug.Print TsSupport.ToText(TsSupport.ArrayAt(xs, -1)) & " " & Join(mapped, ",")
+    Debug.Print TsSupport.ToText(TsSupport.ArrayAt(xs, -1)) & " " & TsSupport.JoinText(mapped, ",")
 
     Debug.Print TsSupport.ToText(TsSupport.MaxOf(1, 5, 3)) & " " & TsSupport.ToText(TsSupport.MinOf(4, 2)) & " " & CStr(Abs(-3)) & " " & CStr(Int(2.7)) & " " & CStr(-Int(-2.1))
     Debug.Print CStr(TsSupport.JsRound(2.5)) & " " & CStr(TsSupport.JsRound(3.5)) & " " & CStr(Sqr(16)) & " " & CStr(2 ^ 10) & " " & TsSupport.ToText(2 ^ 3)
@@ -84,7 +84,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -95,6 +99,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' Whether a value is a whole number (Number.isInteger(x)).

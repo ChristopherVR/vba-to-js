@@ -77,7 +77,7 @@ Public Sub main()
         result = x.count
         If IsObject(result) Then Set mapped(i - LBound(list)) = result Else mapped(i - LBound(list)) = result
     Next
-    Debug.Print Join(mapped, ",") & " " & CStr(TsSupport.ArrayLength(list))
+    Debug.Print TsSupport.JoinText(mapped, ",") & " " & CStr(TsSupport.ArrayLength(list))
     Debug.Print CStr(Cfg_next) & " " & CStr(Cfg_next) & " " & CStr(getCfg_peek) & " " & TsSupport.ToText(Cfg_total)
     setCfg_peek 10
     setCfg_peek getCfg_peek + 5
@@ -280,7 +280,11 @@ Public Function ToText(ByVal value As Variant) As String
     ElseIf IsArray(value) Then
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
         Next
     ElseIf IsEmpty(value) Then
         ToText = "undefined"
@@ -291,6 +295,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).

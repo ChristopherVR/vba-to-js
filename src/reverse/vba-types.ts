@@ -32,6 +32,8 @@ export interface VbaType {
 	readonly declarationStyle?: 'suffix' | 'default';
 	/** A `NullableString`, which starts as the null string rather than "". */
 	readonly nullText?: boolean;
+	/** An array that may be null or undefined, so a store has to ask whether it is Nothing. */
+	readonly nullable?: boolean;
 	/** The class of an object declared As Object, as one of a class that extends it may be there. */
 	readonly base?: string;
 	/** Whether it is an array of `name` (`Dim a() As Long`). */
@@ -179,6 +181,10 @@ export const isString = (t: VbaType | null | undefined): boolean =>
  */
 export function heldArray(t: VbaType): VbaType {
 	if (!t.array || t.ref) return t;
-	const item: VbaType = t.rank > 1 ? { ...t, rank: t.rank - 1 } : { ...t, array: false, rank: 0 };
-	return listType(t.rank > 1 ? heldArray(item) : item);
+	const item: VbaType =
+		t.rank > 1
+			? { ...t, rank: t.rank - 1, nullable: false }
+			: { ...t, array: false, rank: 0, nullable: false };
+	const held = listType(t.rank > 1 ? heldArray(item) : item);
+	return t.nullable ? { ...held, nullable: true } : held;
 }

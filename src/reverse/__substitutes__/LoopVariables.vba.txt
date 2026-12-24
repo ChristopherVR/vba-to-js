@@ -45,7 +45,7 @@ Public Sub main()
     r = Array()
     Dim item5 As Variant
     For Each item5 In Array(Array(1), Array(2, 3))
-        r = item5
+        TsSupport.LetAny r, item5
         Debug.Print CStr(TsSupport.ArrayLength(r))
     Next
     Debug.Print CStr(TsSupport.ArrayLength(r))
