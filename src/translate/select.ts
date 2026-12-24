@@ -2,7 +2,7 @@
 // (`switch` compares with `===`, which is VBA's `=` for those), else an `if`/`else if` chain on
 // the subject, kept in a const for a Case range or an expression (VBA evaluates it once).
 import type { CaseTest, Expression, SelectCaseStatement } from 'vba-interpreter/lang';
-import { VARIANT } from 'vba-interpreter/semantic';
+import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import { READ_VALUE } from '../bridge/async';
 import { binary, call, castTo, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
@@ -16,6 +16,8 @@ import { mayBeNull } from './nullable';
 import { isNumber } from './types';
 import { textOperand } from './numeric-variant';
 import { wideNumber } from './wide';
+
+const STRING = scalarType('String');
 
 export class Selection {
 	constructor(private readonly body: BodyTranslator) {}
@@ -130,8 +132,16 @@ export class Selection {
 	}
 
 	private matches(subject: TExpr, t: CaseTest): Expr {
+		// Beside a subject declared as a String every value is text.
+		const text = subject.cat === 'string' && !this.x.ctx.module.basic;
+		const other = (of: Expression): TExpr => {
+			const value = this.x.value(of);
+			return text && value.cat !== 'string'
+				? { ...value, expr: this.x.coerced(of, STRING), type: STRING, cat: 'string', read: true }
+				: value;
+		};
 		const compare = (op: string, of: Expression): Expr =>
-			this.x.ops.comparisons.condition(op, subject, this.x.value(of));
+			this.x.ops.comparisons.condition(op, subject, other(of));
 		switch (t.kind) {
 			case 'CaseValue':
 				return compare('=', t.value);

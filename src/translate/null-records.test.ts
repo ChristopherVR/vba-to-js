@@ -27,6 +27,6 @@ End Sub`;
 			{ platform },
 		);
 		expect(error).toBeNull();
-		expect(printed).toEqual(['True 6 ', ' 5  0 True']);
+		expect(printed).toEqual(['True 12 ', ' 5  0 True']);
 	});
 });

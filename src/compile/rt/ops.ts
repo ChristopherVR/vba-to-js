@@ -10,6 +10,7 @@ import {
 	cond,
 	div,
 	eq,
+	toBool,
 	eqv,
 	ge,
 	gt,
@@ -33,7 +34,6 @@ import {
 	VbaRuntimeError,
 	xor,
 	type CompareMode,
-	type ComparisonTyping,
 	type Value,
 	type VbaEnv,
 } from 'vba-interpreter/runtime';
@@ -41,11 +41,23 @@ import { COMPARISON_TYPINGS } from '../abi/comparison';
 
 type Arith = (a: Value, b: Value, strict: boolean) => Value;
 /** `mode` is the lowering's comparison flags: bit 0 Option Compare Text, then the typing's index. */
+/** Text that is no Boolean differs from one and is greater, as beside a number (no error 13). */
+function besideBoolean(a: Value, b: Value, env: VbaEnv): boolean | 'literal' {
+	const text = a.vt === 8 ? a : b.vt === 8 ? b : undefined;
+	if (!text) return true;
+	try {
+		toBool(text, env);
+		return true;
+	} catch {
+		return 'literal';
+	}
+}
+
 type Rel = (a: Value, b: Value, mode: number) => Value;
 type Logic = (a: Value, b: Value, strict: boolean) => Value;
 
 const compareOf = (mode: number): CompareMode => (mode & 1 ? 1 : 0);
-const typedOf = (mode: number): ComparisonTyping =>
+const typedOf = (mode: number): (typeof COMPARISON_TYPINGS)[number] =>
 	mode < 2 ? false : (COMPARISON_TYPINGS[mode >> 1] ?? false);
 
 /** `a + b` (`sign` 1) or `a - b`, `b` a typed Date and `a` a typed number: a Date of any value. */
@@ -90,10 +102,14 @@ export class Operators {
 	constructor(private readonly env: VbaEnv) {
 		const e = env;
 		this.toDate = (a, b, sign) => dateFrom(a, b, sign, e);
+		const typing = (a: Value, b: Value, m: number) => {
+			const typed = typedOf(m);
+			return typed === 'boolean' ? besideBoolean(a, b, e) : typed;
+		};
 		const rel =
 			(f: typeof eq): Rel =>
 			(a, b, m) =>
-				f(a, b, compareOf(m), typedOf(m), e);
+				f(a, b, compareOf(m), typing(a, b, m), e);
 		this.add = (a, b, s) => add(a, b, s, e);
 		this.sub = (a, b, s) => sub(a, b, s, e);
 		this.mul = (a, b, s) => mul(a, b, s, e);
@@ -117,7 +133,7 @@ export class Operators {
 		this.not = (a, s) => not(a, s, e);
 		this.like = (a, b, text) => like(a, b, text ? 1 : 0, e);
 		this.cond = (v) => cond(v, e);
-		this.cmp = (a, b, m) => cmp(a, b, compareOf(m), typedOf(m), e);
+		this.cmp = (a, b, m) => cmp(a, b, compareOf(m), typing(a, b, m), e);
 	}
 
 	/** `a & b` on two raw Strings, within the string length limit (error 14). */

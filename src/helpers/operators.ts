@@ -22,9 +22,10 @@ type Relation = (
 
 /**
  * What a comparison of a Variant knows of its other operand: a String (`'string'`: both compare as
- * text), or a numeric literal or constant (`'literal'`: numeric text compares as a number).
+ * text), a number, a numeric constant or a Date (`'literal'`: numeric text compares as a number), or
+ * a Boolean (`'boolean'`: its text may be the name of one).
  */
-type OperandTyping = Extract<rt.ComparisonTyping, string>;
+type OperandTyping = Extract<rt.ComparisonTyping, string> | 'boolean';
 
 /**
  * How the operands are declared: some as a Variant, none (`'typed'`, `'strict'`), or none but with
@@ -66,7 +67,24 @@ const arithmeticResult = (result: Value, mode?: NumericMode): Variant =>
 	(mode && mode !== 'strict' && mode !== 'value' ? fromVariant : fromResult)(result);
 
 /** Neither operand is a Variant: a String is read as a number, never as the name of a Boolean. */
-const isStrict = (mode?: NumericMode): boolean => mode !== undefined && mode !== 'variant';
+const isStrict = (mode?: NumericMode): boolean => mode === 'typed' || mode === 'strict';
+
+/** Text that is no Boolean differs from one and is greater, as beside a number (no error 13). */
+function typingOf(
+	typing: rt.ComparisonTyping | 'boolean',
+	a: Variant,
+	b: Variant,
+): rt.ComparisonTyping {
+	if (typing !== 'boolean') return typing;
+	const text = [toValue(a), toValue(b)].find((v) => v.vt === 8);
+	if (!text) return true;
+	try {
+		rt.toBool(text, session());
+		return true;
+	} catch {
+		return 'literal';
+	}
+}
 
 const relation =
 	(op: Relation) =>
@@ -74,12 +92,12 @@ const relation =
 		a: Variant,
 		b: Variant,
 		compare: rt.CompareMode | OperandTyping = 0,
-		typed: rt.ComparisonTyping = false,
+		typed: rt.ComparisonTyping | 'boolean' = false,
 	): Variant =>
 		fromValue(
 			typeof compare === 'string'
-				? op(toValue(a), toValue(b), 0, compare, session())
-				: op(toValue(a), toValue(b), compare, typed, session()),
+				? op(toValue(a), toValue(b), 0, typingOf(compare, a, b), session())
+				: op(toValue(a), toValue(b), compare, typingOf(typed, a, b), session()),
 		);
 
 /** `a + b`. */

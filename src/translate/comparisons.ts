@@ -1,6 +1,7 @@
 // VBA's comparison operators as TypeScript: the native operator for two typed numbers, two typed
 // strings or two Booleans, else a helper of the runtime, told what the operands were declared as
 // (a JavaScript number does not say whether it was a Single, a literal or the value of a Variant).
+import { typingOf } from '../order/comparison-typing';
 import type { Expression } from 'vba-interpreter/lang';
 import { VARIANT_OPERATORS } from '../bridge/names';
 import { binary, call, castTo, lit, str, type Expr } from '../ts/ast';
@@ -45,7 +46,12 @@ export class ComparisonTranslator {
 		const args = [this.operand(l, r), this.operand(r, l)];
 		if (this.x.ctx.compareText && !numbers) args.push(this.x.helper('vbTextCompare'));
 		// The shared binder knows how a number and text compare from what is declared.
-		const typing = canMixText(l, r) && this.x.ctx.bound.comparisonTyping(l.source, r.source);
+		const { bound, module } = this.x.ctx;
+		const typing =
+			canMixText(l, r) &&
+			(module.basic
+				? bound.comparisonTyping(l.source, r.source)
+				: typingOf(bound, l.source, r.source));
 		if (typing === true) {
 			if (args.length === 2) args.push(this.x.helper('vbBinaryCompare'));
 			args.push(lit('true'));

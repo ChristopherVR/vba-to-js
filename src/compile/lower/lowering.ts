@@ -16,6 +16,7 @@ import { OrderLowerer } from './order';
 import { PlaceResolver } from './places';
 import { settle } from './settle';
 import { givesValue } from '../../order/paren';
+import { typingOf } from '../../order/comparison-typing';
 import { lengthArithmetic } from '../../order/declared-length';
 import { reprOf, type Lowered, type Repr } from './repr';
 
@@ -155,6 +156,12 @@ export class Lowering {
 		const { bound } = this.ctx;
 		if (givesValue(bound, e)) return VARIANT;
 		return (this.ctx.module.basic ? undefined : lengthArithmetic(bound, e)) ?? bound.typeOf(e);
+	}
+
+	/** What a comparison of the two knows before it runs. */
+	typing(left: Expression, right: Expression): ReturnType<typeof typingOf> {
+		const { bound, module } = this.ctx;
+		return module.basic ? bound.comparisonTyping(left, right) : typingOf(bound, left, right);
 	}
 
 	reprOfType(t: StaticType): Repr {

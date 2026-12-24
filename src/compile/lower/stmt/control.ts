@@ -35,6 +35,8 @@ const CALLS = new Set([
 /** Assigning to a place of these types leaves arrays and records where they are. */
 const STAYS = new Set(['scalar', 'object']);
 
+const STRING = { kind: 'raw', vt: 8 } as const;
+
 export class ControlLowerer {
 	constructor(private readonly scope: StatementScope) {}
 
@@ -98,8 +100,13 @@ export class ControlLowerer {
 	private test(subject: Lowered, of: Expression, t: CaseTest): JsExpr {
 		const ops = this.L.exprs.operators;
 		const cond = (l: Lowered): JsExpr => this.L.coerce.toCondition(l);
+		const { module } = this.L.ctx;
+		// Beside a subject declared as a String every value is text.
+		const text = subject.type.kind === 'scalar' && subject.type.vt === 8 && !module.basic;
+		const other = (e: Expression): Lowered =>
+			text ? { expr: this.L.stored(e, STRING), repr: STRING, type: subject.type } : this.L.expr(e);
 		const rel = (op: '=' | '<>' | '<' | '>' | '<=' | '>=', e: Expression): JsExpr =>
-			cond(ops.relation(op, subject, this.L.expr(e), this.L.ctx.bound.comparisonTyping(of, e)));
+			cond(ops.relation(op, subject, other(e), text ? false : this.L.typing(of, e)));
 		switch (t.kind) {
 			case 'CaseValue':
 				return rel('=', t.value);

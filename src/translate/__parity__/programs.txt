@@ -9307,9 +9307,9 @@ T F F F F T T T |T F F F F T F T |T F T F T T T
 F F T T F T F F |F F T T F T F F |F T T T T F T 
 F F F F T T F F |F F F F T T F F |F F T F T F T 
 F T T F F T F F |F T T F F T F F |F T T F T F T 
-13 13 13 13 13 13 F 13 |13 13 13 13 13 13 F 13 |F F F F 13 13 13 
-13 13 13 13 13 13 F 13 |13 13 13 13 13 13 F 13 |F F F F 13 13 13 
-13 13 13 13 13 T F 13 |13 13 13 13 13 T F 13 |F F F F T 13 13 
+13 13 13 13 13 13 F 13 |F F F F F F F F |F F F F F 13 13 
+13 13 13 13 13 13 F 13 |F F F F F F F F |F F F F F 13 13 
+13 13 13 13 13 T F 13 |F F F F F T F F |F F F F T 13 13 
 T F F F F F F T F |T T F T T |threethree 0 
 T F F F F F F T F |T T F T T |threethree 0 
 F T T T F F F F F |T T F T T |elseelse 0 
@@ -12687,8 +12687,8 @@ T
  13 
 c1
  13 
-c1
- 13 
+c2
+ 0 
 c1
  13 
 c1
@@ -13068,7 +13068,7 @@ l = 7: l = 1E+300: S 12, l: S 13, Err.Number: Err.Clear
 ll = 7: ll = 1E+19: S 12, ll: S 13, Err.Number: Err.Clear
 ll = 7: ll = 9.3E+18: S 12, ll: S 13, Err.Number: Err.Clear
 c = 7: c = 1E+19: S 12, c: S 13, Err.Number: Err.Clear
-sg = 7: sg = 1E+39: S 12, sg: S 13, Err.Number: Err.Clear
+sg = 7: sg = 1E+39: S 12, sg > 1E+38: S 13, Err.Number: Err.Clear
 dt = 7: dt = 1E+19: S 12, dt: S 13, Err.Number: Err.Clear
 l = 0: l = -l: Debug.Print l; -l; CStr(-l): i = 0: S 20, -i: c = 0: S 20, -c
 Set q = New C
@@ -13130,7 +13130,7 @@ End Sub
  13 Long 6 
  12 Currency 7 
  13 Long 6 
- 12 Single 7 
+ 12 BooleanTrue
  13 Long 6 
  12 Date1/6/1900 
  13 Long 6 
@@ -13162,7 +13162,7 @@ False
  18 String1-15
  19 Integer 2 
  19 Integer 1 
- 19 Integer 1 
+ 19 Integer 2 
  19 Integer 1 
  19 Integer 2 
 === null dates, single with decimals and bitwise objects
@@ -13556,10 +13556,10 @@ End Sub
  5 Long 0 
  6 Double 2147520174.5 
  7 Long 0 
- 6 Double 7 
- 7 Long 6 
- 6 Double 7 
- 7 Long 6 
+ 6 Double 2147520174.5 
+ 7 Long 0 
+ 6 Double 2147520173 
+ 7 Long 0 
 === text of booleans in arithmetic
 --- M standard
 Sub Main()
@@ -13875,8 +13875,8 @@ End Sub
  17 String3.333334E-02
  18 String0.1
  19 String0.1
- 20 Integer 2 
- 21 Long 13 
+ 20 Integer 3 
+ 21 Long 0 
  22 Integer 1 
  23 Long 13 
  24 Integer 1 
@@ -15888,7 +15888,7 @@ On Error Resume Next
 Res = g
 Err.Clear
 End Function
-Sub Ref(ByRef s As Single, ByVal g As Double)
+Sub Fill(ByRef s As Single, ByVal g As Double)
 s = g
 End Sub
 Sub Main()
@@ -15905,7 +15905,7 @@ ms = g: Look "module", ms
 r1.S = g: Look "field", r1.S
 r1.A(1) = g: Look "array field", r1.A(1)
 a(1) = g: Look "element", a(1)
-s = 1: Ref s, g: Look "ByRef", s
+s = 1: Fill s, g: Look "ByRef", s
 Look "result", Res(g)
 o.S = g: Look "member", o.S
 o.Fill g: Look "own field", o.S

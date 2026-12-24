@@ -17,7 +17,7 @@ import {
 	type DoublePlan,
 	type StaticType,
 } from 'vba-interpreter/semantic';
-import type { ComparisonTyping } from 'vba-interpreter/runtime';
+import type { Typing } from '../../../order/comparison-typing';
 import { COMPARISON_TYPINGS } from '../../abi/comparison';
 import { callsCode, callsIn, leftWaits } from '../../../order/deferred';
 import { givesAnyDate } from '../../../order/wide-date';
@@ -194,18 +194,13 @@ export class OperatorLowerer {
 		op: '=' | '<>' | '<' | '>' | '<=' | '>=',
 		a: Lowered,
 		b: Lowered,
-		typed: ComparisonTyping,
+		typed: Typing,
 	): Lowered {
 		return this.compare(COMPARE[op] as BinaryOp, a, b) ?? this.genericRelation(op, a, b, typed);
 	}
 
 	/** What the declared types say about comparing a number with text. */
-	private genericRelation(
-		op: BinaryOperator,
-		a: Lowered,
-		b: Lowered,
-		typed: ComparisonTyping,
-	): Lowered {
+	private genericRelation(op: BinaryOperator, a: Lowered, b: Lowered, typed: Typing): Lowered {
 		const text = this.L.ctx.module.options.compareText ? 1 : 0;
 		const v = rtCall(
 			GENERIC[op],
@@ -326,7 +321,7 @@ export class OperatorLowerer {
 			return value(rtCall(fn, va, vb, lit(strict)), result);
 		}
 		if (COMPARE[op]) {
-			return this.genericRelation(op, a, b, this.L.ctx.bound.comparisonTyping(e.left, e.right));
+			return this.genericRelation(op, a, b, this.L.typing(e.left, e.right));
 		}
 		if (op === 'Like') {
 			return value(rtCall('like', va, vb, lit(this.L.ctx.module.options.compareText)), result);
