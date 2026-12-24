@@ -31,6 +31,6 @@ export function createStandalone(
 		load,
 		options,
 		'',
-		(services) => new DebugSession(host ?? IDLE, table, services, plainWatches(table)),
+		(services) => new DebugSession(host ?? IDLE, table, services, plainWatches(table, services)),
 	);
 }

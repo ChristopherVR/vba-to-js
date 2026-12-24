@@ -4,7 +4,12 @@
 // vba-interpreter's debugger does: once per statement, at every condition of an If, a Case or a
 // loop, never at a label, a declaration or Next. Without a debugger nothing here is emitted.
 import type { Span } from 'vba-interpreter/lang';
-import type { BoundProgram, ParamSymbol, VariableSymbol } from 'vba-interpreter/semantic';
+import type {
+	BoundProcedure,
+	BoundProgram,
+	ParamSymbol,
+	VariableSymbol,
+} from 'vba-interpreter/semantic';
 import type { DebugField, DebugPoint, DebugTable } from '../abi/debug-table';
 import {
 	array,
@@ -48,7 +53,13 @@ export class DebugBuild {
 			const list = m.variables.map((v): DebugField => {
 				const r = reprOf(v.type);
 				const vt = r.kind === 'array' ? r.elemVt : r.vt;
-				return { name: v.name, key: fields.get(v) as string, repr: r.kind, vt };
+				return {
+					name: v.name,
+					key: fields.get(v) as string,
+					repr: r.kind,
+					vt,
+					...(v.isNew ? { isNew: true as const } : {}),
+				};
 			});
 			classes.set(m.name.toLowerCase(), list);
 		}
@@ -56,9 +67,29 @@ export class DebugBuild {
 			module: ctx.module.name,
 			procedure: ctx.proc.name,
 			variables,
+			types: [...ctx.proc.params, ...slotsOf(ctx.proc), ...ctx.proc.statics].map(declaredVt),
+			...(ctx.proc.module.hasMe ? { me: true as const } : {}),
+			...(ctx.proc.consts.length > 0
+				? { constants: ctx.proc.consts.map((c) => c.name.toLowerCase()) }
+				: {}),
+			...(ctx.module.options.compareText ? { compareText: true as const } : {}),
 		}));
 		return { points: this.points, procedures, classes };
 	}
+}
+
+const slotsOf = (proc: BoundProcedure): readonly VariableSymbol[] => [
+	...(proc.result ? [proc.result] : []),
+	...proc.locals,
+];
+
+/** `DebugProcedure.types` of one variable. */
+function declaredVt(s: ParamSymbol | VariableSymbol): number {
+	const { type } = s;
+	if ('paramArray' in s && s.paramArray) return 0;
+	if (type.kind === 'variant') return 12;
+	if (type.kind === 'object') return type.className === null ? 9 : -9;
+	return type.kind === 'scalar' && !type.fixedLength ? type.vt : 0;
 }
 
 interface Located {
@@ -99,7 +130,7 @@ export function debugFrame(ctx: ProcContext, L: Lowering, body: readonly JsStmt[
 	if (!build) return [...body];
 	const { proc, program } = ctx;
 	const local = (s: ParamSymbol | VariableSymbol): JsId => ctx.frame.get(s) as JsId;
-	const slots = [...(proc.result ? [proc.result] : []), ...proc.locals];
+	const slots = slotsOf(proc);
 	const values = [
 		...(proc.module.hasMe ? [ME] : []),
 		...ctx.withTemps.values(),

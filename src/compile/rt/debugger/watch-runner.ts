@@ -13,7 +13,8 @@ export interface CompiledWatch {
 		readonly from: 'frameRef' | 'frameValue' | 'programRef' | 'programValue';
 		readonly index: number;
 	}[];
-	readonly run: (...args: readonly unknown[]) => MaybePromise<Value>;
+	/** Gives the value, or why there is none. */
+	readonly run: (...args: readonly unknown[]) => MaybePromise<Value | string>;
 }
 
 /** Compiles what the user typed for frame-table entry `procedure`, or answers why it cannot. */

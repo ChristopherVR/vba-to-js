@@ -14,6 +14,17 @@ export interface DebugProcedure {
 	readonly procedure: string;
 	/** Parameters, the result, locals, then Static variables. */
 	readonly variables: readonly string[];
+	/**
+	 * The VarType each variable is declared with: 12 for a Variant, 9 for Object, -9 for a class,
+	 * 0 for an array, a record or a String of a fixed length.
+	 */
+	readonly types: readonly number[];
+	/** It has `Me`, the first of the frame's values. */
+	readonly me?: true;
+	/** Its constants, in lower case, which hide the fields of the class. */
+	readonly constants?: readonly string[];
+	/** Its module says Option Compare Text. */
+	readonly compareText?: true;
 }
 
 /** A module-level variable of a class module, as its instances hold it. */
@@ -23,6 +34,8 @@ export interface DebugField {
 	readonly repr: 'raw' | 'value' | 'array';
 	/** Its VarType; an array's is its elements'. */
 	readonly vt: number;
+	/** Declared As New: reading it can make its object. */
+	readonly isNew?: true;
 }
 
 export interface DebugTable {

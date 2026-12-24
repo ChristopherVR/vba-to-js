@@ -86,6 +86,25 @@ function indices(a: VbaArray, offset: number): number[] {
 	});
 }
 
+function read(o: ClassInstance, { key, repr, vt }: DebugField, adapter: Adapter): Value {
+	const x = o.f[key];
+	if (repr === 'raw') return adapter.box(vt, x);
+	return repr === 'array' ? vArr(x as VbaArray) : (x as Value);
+}
+
+/** What the variable `name` of the class of `o` holds, if it has one and it needs no object made. */
+export function fieldValue(
+	o: ClassInstance,
+	name: string,
+	classes: DebugTable['classes'],
+	adapter: Adapter,
+): Value | undefined {
+	const fields = classes.get(o.cls.options.name.toLowerCase());
+	const field = fields?.find((f) => f.name.toLowerCase() === name);
+	const value = field && read(o, field, adapter);
+	return field?.isNew && value?.vt === 9 && value.v === null ? undefined : value;
+}
+
 export class ValueReader {
 	private readonly own = new WeakSet<Ref>();
 
@@ -169,12 +188,7 @@ export class ValueReader {
 			fields.length,
 			depth,
 			(i) => (fields[i] as DebugField).name,
-			(i) => {
-				const { key, repr, vt } = fields[i] as DebugField;
-				const x = o.f[key];
-				if (repr === 'raw') return this.adapter.box(vt, x);
-				return repr === 'array' ? vArr(x as VbaArray) : (x as Value);
-			},
+			(i) => read(o, fields[i] as DebugField, this.adapter),
 		);
 	}
 
