@@ -224,6 +224,22 @@ Public Function KeysOf(ByVal value As Variant) As Variant
 	End If
 End Function`,
 	),
+	ItemsOf: P(
+		['ArrayPush'],
+		`' What For Each walks in a value, as an array.
+Public Function ItemsOf(ByVal value As Variant) As Variant
+	Dim out As Variant, item As Variant
+	If IsArray(value) Then
+		ItemsOf = value
+		Exit Function
+	End If
+	out = Array()
+	For Each item In value
+		ArrayPush out, item
+	Next
+	ItemsOf = out
+End Function`,
+	),
 	MergeObjects: P(
 		['AssignObject'],
 		`' A new Dictionary with the items of each given Dictionary in turn ({ ...a, ...b }).

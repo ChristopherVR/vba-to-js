@@ -5,6 +5,8 @@
 ' warning substitute 16:15 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' warning substitute 19:28 A Map is walked by its keys; each item is Array(key, value)
 ' warning substitute 21:15 A Set is a Scripting.Dictionary whose keys are its values (Windows only)
+' warning substitute 28:9 The loop walks the array by its index: For Each would keep the array locked (error 10)
+' warning substitute 29:3 The loop walks the array by its index: For Each would keep the array locked (error 10)
 ' warning substitute 30:17 continue is a GoTo to a label at the end of the loop body
 ' warning substitute 31:17 This break is a GoTo to a label after the block it leaves
 ' warning substitute 2:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -71,9 +73,17 @@ Public Sub main()
     Debug.Print letters
 
     Dim a As Variant
-    For Each a In Array(1, 2, 3)
+    Dim i4 As Long
+    Dim items2 As Variant
+    items2 = Array(1, 2, 3)
+    For i4 = LBound(items2) To UBound(items2)
+        TsSupport.LetAny a, items2(i4)
         Dim b As Variant
-        For Each b In Array(1, 2, 3)
+        Dim i5 As Long
+        Dim items3 As Variant
+        items3 = Array(1, 2, 3)
+        For i5 = LBound(items3) To UBound(items3)
+            TsSupport.LetAny b, items3(i5)
             If b = 2 Then
                 GoTo Continue
             End If

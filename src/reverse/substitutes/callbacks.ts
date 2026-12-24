@@ -306,8 +306,17 @@ export class CallbackWriter {
 		const d = this.once(subject);
 		const k = this.x.temp('key', null);
 		const f = callbackOf(this.x, fn);
-		st.emit(`For Each ${k} In ${d}.Keys`);
+		// An error that a catch around a loop takes would leave the keys locked.
+		const { traps, loops } = this.x.proc;
+		const locked = this.x.ctx.handwritten && traps.length > 0 && loops.length > 0;
+		const keys = locked ? this.x.temp('keys', null) : '';
+		const i = locked ? this.x.temp('i', LONG) : '';
+		if (locked) st.emit(`${keys} = ${d}.Keys`);
+		st.emit(
+			locked ? `For ${i} = LBound(${keys}) To UBound(${keys})` : `For Each ${k} In ${d}.Keys`,
+		);
 		st.nested(() => {
+			if (locked) st.emit(`${this.support.call('LetAny')} ${k}, ${keys}(${i})`);
 			f.call(isSet ? [k, k] : [`${d}(${k})`, k], null);
 			st.flush();
 		});

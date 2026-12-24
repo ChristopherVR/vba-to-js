@@ -8,6 +8,7 @@
 // The loop variable is a Variant (`For Each` needs one), declared in the procedure.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
+import { walkingOf } from './locked-loops';
 import type { TurnHooks } from '../loops';
 import { stringOut } from '../syntax';
 import { arrayElement, isString, typeNamed, VARIANT, type VbaType } from '../types';
@@ -17,6 +18,8 @@ interface Walk {
 	readonly header: string;
 	readonly item: string | null;
 	readonly kind: 'For' | 'Do';
+	/** The line each turn starts with. */
+	readonly step?: string;
 }
 
 export class IterationWriter {
@@ -85,10 +88,11 @@ export class IterationWriter {
 				element = proc.temp('item');
 				st.emit(`Dim ${element} As Variant`);
 			}
-			const w = walk(element);
+			const w = this.unlocked(s, label, element, walk(element));
 			const frame = proc.loop(w.kind, label);
 			const turn = this.x.sub.lambdas.env.loopTurn(s);
 			const start = (): void => {
+				if (w.step) st.emit(w.step);
 				if (w.item !== null) st.emit(`${this.support.call('LetAny')} ${element}, ${w.item}`);
 				if (!direct && (!id || (known && left.type !== 'VariableDeclaration')))
 					this.assignTo(pattern, element, left.type === 'VariableDeclaration');
@@ -102,6 +106,49 @@ export class IterationWriter {
 			st.w.line(w.kind === 'For' ? 'Next' : 'Loop');
 			st.loops.ended(frame);
 		});
+	}
+
+	/** The walk by index of a loop that `For Each` would leave with its array locked. */
+	private unlocked(
+		s: B.ForOfStatement | B.ForInStatement,
+		label: string | null,
+		element: string,
+		w: Walk,
+	): Walk {
+		const over = /^For Each (\w+) In (.+)$/s.exec(w.header);
+		if (!over) return w;
+		const [, walked = element, value = ''] = over;
+		const how = walkingOf(this.x, s, label);
+		const t = this.x.kindOf(s.right);
+		const isArray = !!t?.list || !!t?.array;
+		if (how === 'each' || (how === 'live' && !isArray)) return w;
+		this.x.ctx.substitute(
+			s,
+			'The loop walks the array by its index: For Each would keep the array locked (error 10)',
+		);
+		const i = this.counter();
+		const read = (items: string): string =>
+			w.item === null
+				? `${items}(${i})`
+				: w.item.replace(new RegExp(`\\b${walked}\\b`, 'g'), () => `${items}(${i})`);
+		if (how === 'live') {
+			this.st.emit(`${i} = -1`);
+			return {
+				header: `Do While ${i} < ${this.support.call('ArrayLength')}(${value}) - 1`,
+				item: read(value),
+				kind: 'Do',
+				step: `${i} = ${i} + 1`,
+			};
+		}
+		const items = this.x.proc.temp('items');
+		this.st.emit(`Dim ${items} As Variant`);
+		const known = isArray || /\.Keys$|^Array\(/.test(value);
+		this.st.emit(`${items} = ${known ? value : `${this.support.call('ItemsOf')}(${value})`}`);
+		return {
+			header: `For ${i} = LBound(${items}) To UBound(${items})`,
+			item: read(items),
+			kind: 'For',
+		};
 	}
 
 	/** `item.value` of a variable declared As New, or of a ByRef parameter. */
