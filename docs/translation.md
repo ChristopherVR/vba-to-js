@@ -25,7 +25,8 @@ the helpers, thin wrappers over the same runtime the compiler uses.
   depends on the vba-to-js package.
 
 `configureHelpers({ locale, debug, ui })` sets the regional settings, the `Debug.Print` sink and
-the dialogs (`MsgBox`, `InputBox`).
+the dialogs (`MsgBox`, `InputBox`). `roundNumbers: true` rounds numbers that JavaScript cannot hold instead of
+raising error 6.
 
 Options: `hostImport` (default `./host.js`), `hostGlobals` (names read from the host object),
 `naming: 'camelCase'` (lower-cases procedures, variables and parameters; does not translate back
@@ -566,26 +567,23 @@ The members of `exact` raise VBA's errors only: a use of Nothing is error 91, ne
 
 The form belongs to the helpers module: projects that share one `vba-to-js/helpers` must use the
 same setting, while the standalone layout gives each its own. A late-bound call would otherwise have
-to say which form its project uses. The ordinary exports are unchanged,
-since translated modules use them. A class that others
+to say which form its project uses. The ordinary exports still give numbers, and
+raise error 6 for one that does not fit, since translated modules use them. A class that others
 implement as an interface has no `exact`. The reverse translator leaves these members out.
 
 ## What does not translate, and why
 
 Each of these gets a diagnostic at its VBA span; the output raises error 445 where it cannot run.
 
-- **Numeric precision and JavaScript callers.** Translated code keeps large `Currency`
-  and `LongLong` values and `CDec` results in tagged storage for arithmetic, comparisons
-  and calls between translated procedures. Standard module functions return JavaScript
-  numbers to native callers, and calls to known host methods pass numbers. Both can
-  lose low digits, for example `9007199254740993^` becomes `9007199254740992`.
-  Direct reads of exported variables, fields and arrays, and late-bound members, can expose tagged
-  values although the TypeScript alias is `number`: translated modules read the same exports and
-  need the type. Without `exactNumbers`, an argument of `CallByName` is rounded when the class
-  method takes only ByVal Variants. Translate with `exactNumbers` for every digit
-  ([Exact numbers](#exact-numbers-for-javascript)). Without it, pass text and convert inside VBA,
-  return `CStr(value)`, or call a `LongLong` function through `exactLongLongResult(() => Total())`,
-  which gives decimal text.
+- **Numeric precision and JavaScript callers.** Translated code keeps large `Currency` and `LongLong` values
+  and `CDec` results in tagged storage. A function result or a host argument that a JavaScript number holds
+  exactly is a plain number; any other raises error 6 instead of losing digits. Only the decimal places
+  of a `Decimal` past the precision of a Double are rounded (`CDec(1) / 3`), as Office does when it stores one
+  in a Double. Translate with `exactNumbers` and use the `exact` members
+  ([Exact numbers](#exact-numbers-for-javascript)), return `CStr(value)`, or accept rounding with
+  `configureHelpers({ roundNumbers: true })`. Direct reads of exported variables, fields and arrays, and class
+  members, can give a tagged value although the TypeScript alias is `number`: `String(value)` gives every
+  digit, and arithmetic, comparison and JSON raise error 6 when digits would be lost.
 - **Object lifetimes**. Objects that refer to each other in a cycle are never terminated, because
   VBA counts references and does not collect cycles: break the cycle with `Set x = Nothing`, as in
   VBA. A reference given to JavaScript (a host member, a property of a host object, the result of a
@@ -595,29 +593,19 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   variable is set to another object or to Nothing: turning the count on for such projects would add
   its calls to every procedure. Generated code writes `tested(...)` around a condition that
   can drop an object, which terminates before the body runs.
-  Terminations of one statement come in the interpreter's order, except that:
-  - an operand held with `heldOperand` goes when the whole statement ends, where the interpreter lets
-    it go with the call it was for, so two objects a statement drops can change places;
-  - when a call fails that is itself an argument of an argument, what the outer calls were to be
-    given goes in the order it was evaluated, not innermost call first;
-  - when a call fails that was given an array for a ByVal parameter and a temporary for a ByRef
-    one, the array's objects go first.
+  Terminations of one statement can come in another order than in Office when it drops several objects:
+  Office lets go of what an inner call was given before what the outer call was, also when the inner call
+  fails.
 - **A ByRef parameter that its procedure never writes** is an ordinary JavaScript parameter, unless
   the procedure reads it after something it runs has set the caller's variable by name.
-- **When arguments are read and converted.** Each argument is converted to the type of its parameter
-  where it is written, so an argument that does not convert stops the call before the ones after it
-  run; the interpreter runs them all first, then converts from left to right. A variable given to a
+- **When arguments are read and converted.** Each argument is converted where it is written. Where the
+  procedure handles errors and a conversion can fail, later arguments that have effects run first, as in
+  Office. When two arguments do not convert, Office reports the last one and translated code the first. A variable given to a
   late-bound ByVal parameter has its value taken there too, also when a later argument changes it, and
   an `As New` field or element given to a ParamArray gets its object then. The
   alternative is a function around each argument.
-- **Arrays in use.** A `For Each` over an array in a Variant refuses a new value for the Variant (error 10,
-  `v = unlocked(v, value)`) where the loop or a procedure it calls assigns it by name. A
-  `GoSub` routine that the loop calls can give the Variant a new value, which the interpreter refuses.
-  `Erase` of a fixed array of records inside a `With` over one of its elements leaves the block with the
-  old record.
-- **Which error comes first.** The right operand of an operator runs before error 91 or 438 for a
-  Variant or an unknown member on the left that holds an object, in a project whose classes have no
-  default member.
+- **Missing members.** In a project without a class module, a member that a host object in a Variant does
+  not have reads as undefined instead of raising error 438.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
@@ -626,11 +614,9 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **`LSet` between records that hold references** (see above).
 - **Addresses.** Nothing can read or write through the numbers `VarPtr`, `StrPtr`, `ObjPtr` and
   `AddressOf` give. `VarPtr` of a value that is no variable, element or field is reported. The null
-  string is kept apart from `""` in variables, parameters, array elements, fields and the results of
-  functions and properties that no late-bound call, interface or default member reaches. `StrPtr`
-  of anything else that can hold text (an item of a Collection or a Dictionary, `IIf(...)`) is
-  reported and gives 0 for any empty string; a String variable that gets its text from one is
-  reported too, and is never the null string because of it.
+  string is kept apart from `""` in variables, parameters, array elements, fields, function results and
+  late-bound members, and never comes from an item of a Collection or a Dictionary, or `IIf`, as in Office.
+  A default member or a member of an interface does not keep it apart, which is reported.
 - **A form's layout** and the other host options of a compiled program (`lazyUserForms`, document
   events): use the compiled back end. Synchronous code raises error 445 for a form object that
   `createUserForm` gives as a Promise: translate with `async: true`.
@@ -643,7 +629,7 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **A negative zero** (`-d` when `d` is 0) prints as `0` where VBA prints `-0`: JavaScript's whole
   numbers have one too, which must not show.
 - **Integer overflow** in native arithmetic without `overflowChecks`. A whole number beside an
-  object's value counts as a Long (`cell * 32767`).
+  object's value follows the declared type of the default member, as in Office.
 
 The output type-checks (TypeScript 7) with `strict`, `noUncheckedIndexedAccess`,
 `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `isolatedModules`, `noImplicitOverride`,

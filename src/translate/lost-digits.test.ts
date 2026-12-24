@@ -90,14 +90,21 @@ describe('numbers a JavaScript number cannot hold', () => {
 		expect(() => M.Whole('9007199254740993')).toThrow(overflow);
 		expect(() => M.Whole('-9223372036854775807')).toThrow(/9223372036854775807/);
 		expect(() => M.Money('900719925474099.3')).toThrow(overflow);
-		expect(() => M.Dec('0.3333333333333333333333333333')).toThrow(overflow);
+		expect(() => M.Dec('9007199254740993.5')).toThrow(overflow);
+		expect(() => M.Dec('9007199254740993')).toThrow(overflow);
+	});
+
+	it('gives a Decimal the precision of a Double, as Office does in a cell', async () => {
+		const M = await load();
+		expect(M.Dec('0.3333333333333333333333333333')).toBe(1 / 3);
+		expect(M.Dec('-66.66666666666666666666666667')).toBe(-200 / 3);
 	});
 
 	it('rounds where the project asks for it', async () => {
 		const M = await load();
 		configureHelpers({ roundNumbers: true });
 		expect(M.Whole('9007199254740993')).toBe(9007199254740992);
-		expect(M.Dec('0.3333333333333333333333333333')).toBe(0.3333333333333333);
+		expect(M.Dec('9007199254740993')).toBe(9007199254740992);
 	});
 
 	it('lets nobody calculate with a rounded variable or element', async () => {

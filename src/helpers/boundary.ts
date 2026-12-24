@@ -39,6 +39,7 @@ const isNumber = (value: Value): value is VNum => NUMBERS.has(value.vt);
 
 /** Fifteen digits always come back from a JavaScript number. */
 const SAFE = 999_999_999_999_999n;
+const within = (m: bigint): boolean => m >= -SAFE && m <= SAFE;
 
 /** The exact value `m / 10^s` of a number that may have more digits than JavaScript's. */
 function exactParts(v: VNum): readonly [m: bigint, s: number] | undefined {
@@ -78,13 +79,15 @@ function nearest(v: VNum): number {
 	}
 }
 
-/** A number for JavaScript: error 6 where digits would be lost. */
+/** A number for JavaScript: error 6 where digits would be lost, but for a Decimal's last places. */
 export function nativeNumber(v: VNum): number {
 	const n = nearest(v);
 	const parts = exactParts(v);
 	if (!parts) return n;
 	const [m, s] = parts;
-	if ((m >= -SAFE && m <= SAFE) || formHost().roundNumbers || same(n, m, s)) return n;
+	if (within(m) || formHost().roundNumbers || same(n, m, s)) return n;
+	// The digits a quotient such as CDec(1) / 3 has past those of a Double: Office rounds them too.
+	if (v.vt === VT.Decimal && m / 10n ** BigInt(s) !== m && within(m / 10n ** BigInt(s))) return n;
 	const text = v.vt === VT.LongLong ? String(m) : v.vt === VT.Currency ? curToString(m) : undefined;
 	throw new VbaRuntimeError(
 		6,

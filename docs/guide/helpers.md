@@ -46,7 +46,9 @@ The [API reference](/api/helpers/) lists every helper with its signature.
 
 `configureHelpers(options)` (exported by `vba-helpers.js` too) sets what the helpers share: where `Debug.Print` writes, the MsgBox
 and InputBox dialogs (`ui`), the regional settings (`locale`, which `Format`, `CDate` and `Str`
-follow), the clock and time zone, and `Environ`. It starts a fresh session each time: `Err` is
+follow), the clock and time zone, and `Environ`. A `LongLong` or `Currency` that a
+JavaScript number cannot hold raises error 6 where it leaves translated code; `roundNumbers: true` rounds it
+instead. It starts a fresh session each time: `Err` is
 cleared and `Rnd` starts again from VBA's initial seed, so a test can call it before each case.
 
 By default `Debug.Print` writes nowhere and MsgBox has no dialog to show; a program that needs

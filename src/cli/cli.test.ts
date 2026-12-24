@@ -115,10 +115,10 @@ describe('runCli', () => {
 		expect(back.code).toBe(0);
 		expect(readFileSync(join(out, 'vba', 'Counter.cls'), 'latin1')).toContain('VERSION 1.0 CLASS');
 
-		writeFileSync(join(src, 'Odd.ts'), "export function f(): void {\n\teval('1');\n}\n");
+		writeFileSync(join(src, 'Odd.ts'), "export function f(s: string): void {\n\teval(s);\n}\n");
 		const bad = await run('reverse', join(src, 'Odd.ts'));
 		expect(bad.code).toBe(1);
-		expect(bad.err).toMatch(/^Odd\.ts:2:\d+: error subset: eval has no VBA form/m);
+		expect(bad.err).toMatch(/^Odd\.ts:2:\d+: error subset: eval has a VBA form for a constant text/m);
 	});
 
 	it('translates an exported form and back to a .frm', async () => {
