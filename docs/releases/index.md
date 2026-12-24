@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.156](./0.1.156) | 2026-12-24 | Error numbers and evaluation order of stores, loops and late-bound calls.              |
 | [0.1.152](./0.1.152) | 2026-12-23 | More Excel behaviours, Mid order, array types and properties without a Let.            |
 | [0.1.151](./0.1.151) | 2026-12-23 | Asynchronous hosts, late-bound class checks, fewer differences in translated code.     |
 | [0.1.150](./0.1.150) | 2026-12-22 | Class_Terminate for objects in arrays and records, class checks on stores, loop fixes. |

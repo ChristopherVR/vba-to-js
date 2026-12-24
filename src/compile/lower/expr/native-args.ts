@@ -107,7 +107,7 @@ export class NativeArgumentLowerer {
 		if (sigs.byRef(p)) {
 			const objects = holdsObjects(p.type);
 			if (arg.passing === 'ref') {
-				const value = this.args.reference(e, objects);
+				const value = this.args.passed(e, objects);
 				return { source: e, value, conversion: this.args.checkedRef(p, e, backs), plain };
 			}
 			const cur = this.L.exprs.operators.currency(e, p.type);

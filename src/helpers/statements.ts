@@ -13,17 +13,17 @@ import {
 	notSupported,
 	placeArgs,
 } from 'vba-interpreter/runtime';
-import { DEFAULT_GET, DISPATCH_PREFIX } from '../bridge/names';
+import { DEFAULT_GET, DISPATCH_PREFIX, FIELD_MEMBER, NO_RESULT } from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
 import { CLng } from './library-text';
 import { hostArgument, memberArguments } from './late-args';
-import { dispatchName, find, read } from './lookup';
+import { defaultNames, dispatchName, find, isGetter, read } from './lookup';
 import { Collection } from './objects';
 import { NamedArgument, runtimeObject, splitArguments } from './runtime-object';
 import { hostReference } from './lifetime';
 import { session } from './session';
-import { Converted, refItem } from './byref';
-import { elementRef, ref, type Ref } from './types';
+import { Converted } from './byref';
+import { elementRef, type Ref } from './types';
 import { codec, fromValue, fromVariant, toValue, typedResult, type Variant } from './values';
 
 const midSetter =
@@ -98,8 +98,8 @@ export function vbIndex(target: Variant, ...indices: Variant[]): Variant {
 		return out;
 	}
 	if (typeof target === 'object' && target !== null && !isScalar(target)) {
-		const key = dispatchName(target, DEFAULT_GET);
-		const name = find(target, key ? [key] : ['Item', 'Value', '_Default']) ?? noMember('');
+		const names = defaultNames(target, DEFAULT_GET, ['Item', 'Value', '_Default']);
+		const name = find(target, names) ?? noMember('');
 		if (target instanceof Collection && indices.length !== 1) throw new VbaRuntimeError(450);
 		const m = read(target, name);
 		if (typeof m === 'function') return invokeMember(target, name, m, indices);
@@ -128,10 +128,22 @@ export function needsObject(target: Variant, name: string): asserts target is ob
 	if (toValue(target).vt !== VT.Object) throw new VbaRuntimeError(424);
 }
 
-/** The object of a late-bound call whose arguments run code: checked before they run. */
-export function vbReceiver<T extends Variant>(target: T): NonNullable<T> {
-	needsObject(target, '');
-	return target;
+/** Stands for Nothing in a call: error 91 once the arguments, or the value of a store, have run. */
+const NOTHING_RECEIVER: object = new Proxy(Object.freeze({}), {
+	get: () => () => {
+		throw new VbaRuntimeError(91);
+	},
+	set: () => {
+		throw new VbaRuntimeError(91);
+	},
+});
+
+/**
+ * The object of a call or a store whose arguments run code: VBA evaluates them before it finds that
+ * the object is Nothing, JavaScript after.
+ */
+export function vbReceiver<T>(target: T): NonNullable<T> {
+	return target ?? (NOTHING_RECEIVER as NonNullable<T>);
 }
 
 /** A statically bound VBA member still requires an assigned object receiver. */
@@ -146,16 +158,6 @@ export function indexTuple(indices: readonly Variant[]): number[] {
 	return indices.map((index) => CLng(index));
 }
 
-/** A late-bound index is a ByRef place only when it addresses one of our VBA arrays. */
-export function refIndex(target: Variant, ...indices: Variant[]): Ref<Variant> {
-	const array = arrayStore(target);
-	if (!array) return ref(vbIndex(target, ...indices));
-	const tuple = indexTuple(indices);
-	// Validate before entering the callee, even if it never reads or writes the argument.
-	array.offset(tuple);
-	return refItem(target, ...tuple);
-}
-
 /**
  * `obj.Name(args)` on an object known only at run time: calls the method `Name`, or reads the
  * property and indexes it with the arguments (a Collection or an array). Error 438 when the
@@ -164,6 +166,36 @@ export function refIndex(target: Variant, ...indices: Variant[]): Ref<Variant> {
 export function vbCall(target: Variant, name: string, ...args: Variant[]): Variant {
 	const bridge = runtimeObject(target);
 	if (bridge) return bridge.invoke('get', name, args.map(hostArgument));
+	return callMember(target, name, args, true);
+}
+
+/**
+ * Whether a member of a class of the project has no parameters, so that the arguments it is given
+ * are for the object it returns (`o.List(1)`). Error 451 for a Sub, which returns nothing; as a
+ * statement, 438 for a variable and 450 for a Property Get and for arguments too many.
+ */
+export function takesNoArguments(
+	target: object,
+	key: string,
+	args: readonly unknown[],
+	value: boolean,
+): boolean {
+	const params = dispatchName(target, `${DISPATCH_PREFIX}params:${key.toLowerCase()}`);
+	if (!value && params === FIELD_MEMBER) throw new VbaRuntimeError(438);
+	if (!args.length || (params !== '' && params !== NO_RESULT && params !== FIELD_MEMBER))
+		return false;
+	if (!value) throw new VbaRuntimeError(450);
+	if (params === NO_RESULT) throw new VbaRuntimeError(451);
+	return true;
+}
+
+/** What such a member returned, which takes the arguments when it is an object. */
+export function indexedResult(value: Variant): object {
+	if (toValue(value).vt !== VT.Object) throw new VbaRuntimeError(451);
+	return (value as object | null) ?? noMember('');
+}
+
+function callMember(target: Variant, name: string, args: Variant[], value: boolean): Variant {
 	needsObject(target, name);
 	const hasNames = args.some((arg) => arg instanceof NamedArgument);
 	const getter = dispatchName(target, DISPATCH_PREFIX + 'get:' + name.toLowerCase());
@@ -190,11 +222,16 @@ export function vbCall(target: Variant, name: string, ...args: Variant[]): Varia
 	)
 		return notSupported('Named arguments on a native object');
 	const found = find(target, [getter ?? name]) ?? noMember(name);
+	// A Property Get of a class of the project can only be read.
+	if (!value && isGetter(target, found)) throw new VbaRuntimeError(450);
+	const own = takesNoArguments(target, found, args, value);
 	const m = read(target, found);
-	if (typeof m === 'function')
-		return typedResult(target, found, invokeMember(target, found, m, args));
+	if (typeof m === 'function') {
+		if (!own) return typedResult(target, found, invokeMember(target, found, m, args));
+		return vbIndex(indexedResult(invokeMember(target, found, m, [])), ...args.map(hostArgument));
+	}
 	if (args.length === 0) return typedResult(target, found, m);
-	return vbIndex(indexable(m as Variant), ...args.map(hostArgument));
+	return vbIndex(own ? indexedResult(m) : indexable(m as Variant), ...args.map(hostArgument));
 }
 
 export function invokeMember(
@@ -217,7 +254,7 @@ export function invokeMember(
 export function vbInvoke(target: Variant, name: string, ...args: Variant[]): void {
 	const bridge = runtimeObject(target);
 	if (bridge) bridge.invoke('call', name, args.map(hostArgument));
-	else vbCall(target, name, ...args);
+	else callMember(target, name, args, false);
 }
 
 /**

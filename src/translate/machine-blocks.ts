@@ -1,6 +1,7 @@
 // Only procedures with jumps into a block or nonlocal error recovery need
 // these states. Keep them in source order so ordinary execution falls through.
 import type { Statement, Expression } from 'vba-interpreter/lang';
+import { convertsBound } from './for-bounds';
 import {
 	assign,
 	binary,
@@ -14,7 +15,9 @@ import {
 	type Stmt,
 } from '../ts/ast';
 import type { BodyTranslator } from './body';
+import { declaredClasses } from './coerce';
 import { at } from './context';
+import { noElement, walksItself } from './each-end';
 import { isHelper } from './held';
 import { dropsObjects, endTest, heldCollection, holdsObject } from './lifetime';
 import { variantExpr } from './numeric-variant';
@@ -203,14 +206,21 @@ export class MachineBlocks {
 		const first = this.name('body');
 		const slot = lit(String(this.slots++));
 		const type = this.x.typeOf(s.counter);
-		const value = (e: Expression) => variantExpr(this.x, e);
+		const typed = type.kind === 'scalar' && !this.body.ctx.module.basic;
+		// Each bound is converted before the next one is evaluated.
+		const bound = (e: Expression) => {
+			const value = variantExpr(this.x, e);
+			return typed && convertsBound(this.body, e, type)
+				? call(this.x.helper('loopBound'), [value, str(type.name)])
+				: value;
+		};
 		const begin = call(member(this.flow, 'begin'), [
 			slot,
 			this.x.calls.args.refs.reference(s.counter),
 			str(type.kind === 'scalar' ? type.name : 'Variant'),
-			value(s.start),
-			value(s.end),
-			...(s.step ? [value(s.step)] : []),
+			bound(s.start),
+			bound(s.end),
+			...(s.step ? [bound(s.step)] : []),
 		]);
 		this.branch(this.name('for'), endTest(this.x, begin, s.start, s.end, s.step), end);
 		this.step(first);
@@ -219,7 +229,16 @@ export class MachineBlocks {
 		this.exits.pop();
 		this.branch(
 			this.name(s.nextCounter ? 'nextNamed' : 'next'),
-			call(member(this.flow, 'advance'), [slot]),
+			call(member(this.flow, 'advance'), [
+				slot,
+				...(typed
+					? [
+							this.x.calls.args.refs.reference(s.counter),
+							str(type.name),
+							...(s.step ? [lit('true')] : []),
+						]
+					: []),
+			]),
 			first,
 			true,
 		);
@@ -229,6 +248,7 @@ export class MachineBlocks {
 	private each(s: Extract<Statement, { kind: 'ForEach' }>) {
 		const end = this.name('endEach');
 		const fetch = this.name('fetch');
+		const first = this.name('body');
 		const slot = lit(String(this.slots++));
 		const close = () => exprStmt(call(member(this.flow, 'closeEach'), [slot]));
 		this.cleanup ??= exprStmt(call(member(this.flow, 'closeAll')));
@@ -236,18 +256,31 @@ export class MachineBlocks {
 		// A jump back to the header releases the previous cursor before the
 		// collection expression executes. A retry in the body retains it.
 		this.step(this.name('each'), [
-			close(),
+			// A collection that cannot be evaluated leaves a loop that runs its body once.
+			exprStmt(call(member(this.flow, 'closeEach'), [slot, lit('true')])),
 			exprStmt(call(member(this.flow, 'openEach'), [slot, source])),
 		]);
-		this.branch(
-			fetch,
-			call(member(this.flow, 'fetch'), [slot, this.x.calls.args.refs.reference(s.element)]),
-			end,
-		);
+		const type = this.x.typeOf(s.element);
+		// A variable declared as an object ends as Nothing and takes no other value.
+		const held =
+			type.kind === 'object' && !this.body.ctx.module.basic
+				? [noElement(this.body, s), ...declaredClasses(this.x, type)]
+				: [];
+		const target = this.x.calls.args.refs.reference(s.element);
+		// Nothing else in the loop can give its own array another value: the element is refused (10).
+		const more = () =>
+			call(member(this.flow, 'fetch'), [
+				slot,
+				walksItself(this.x, s) ? call(this.x.helper('lockedRef'), [target]) : target,
+				...held,
+			]);
+		this.branch(fetch, more(), end);
+		this.step(first);
 		this.exits.push({ kind: 'For', target: end });
 		this.list(s.body);
 		this.exits.pop();
-		this.step(this.name(s.nextCounter ? 'nextEachNamed' : 'nextEach'), this.go(fetch));
+		// An element the Next cannot store leaves the loop, so it is the Next that fetches it.
+		this.branch(this.name(s.nextCounter ? 'nextEachNamed' : 'nextEach'), more(), first, true);
 		this.step(end, [close(), ...release, ...this.body.endObjects()]);
 	}
 

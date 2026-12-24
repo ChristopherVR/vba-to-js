@@ -6,6 +6,8 @@
 import type * as B from '@babel/types';
 import {
 	ASSIGN_MEMBER,
+	EACH_OF,
+	PUT_REF,
 	ENTER_CALL,
 	INSPECT_VALUE,
 	LEAVE_CALL,
@@ -104,7 +106,7 @@ class Synchronous {
 				return;
 			case 'ForOfStatement':
 				node.await = false;
-				return;
+				return this.throughEnd(node);
 			case 'ClassMethod': {
 				const key = node.key as B.Identifier;
 				if (node.async && key.name === 'Class_Initialize') {
@@ -120,6 +122,16 @@ class Synchronous {
 			default:
 				return;
 		}
+	}
+
+	/** `for (x of eachOf(items, ...))` is a plain For Each: VBA empties the variable at its end. */
+	private throughEnd(node: Any): void {
+		const { right } = node as { right?: Any };
+		if (right?.type !== 'CallExpression') return;
+		const { callee, arguments: args } = right as unknown as B.CallExpression;
+		if (callee.type !== 'Identifier') return;
+		const name = this.renamed.get(callee.name) ?? this.helpers.get(callee.name);
+		if (name === EACH_OF && args[0]) node.right = args[0];
 	}
 
 	private synchronous(node: Any): void {
@@ -233,6 +245,20 @@ class Synchronous {
 						computed: false,
 					},
 					right: third,
+				};
+			else if (call.helper === PUT_REF && second)
+				return {
+					...place(out),
+					type: 'AssignmentExpression',
+					operator: '=',
+					left: {
+						...place(out),
+						type: 'MemberExpression',
+						object: first,
+						property: { ...place(first), type: 'Identifier', name: 'value' },
+						computed: false,
+					},
+					right: second,
 				};
 			else return out;
 		}

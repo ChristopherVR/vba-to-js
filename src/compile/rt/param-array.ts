@@ -16,6 +16,8 @@ import {
 } from 'vba-interpreter/runtime';
 import { isRef, type LateArg } from './late-arg';
 import { isLazy, readRef } from './lazy';
+import { putRef } from './object-let';
+import { isP } from './promise';
 
 /** A variable's value: only a read of the element itself makes the object of an As New one. */
 const valueOf = (ref: Ref): Value => (isLazy(ref) ? ref.peek() : ref.get());
@@ -79,6 +81,11 @@ export class ParamArray extends VbaArray {
 		}
 	}
 
+	/** The variable of the caller that an element stands for. */
+	variable(indices: readonly number[]): Ref | null {
+		return this.link(indices)?.ref ?? null;
+	}
+
 	private link(indices: readonly number[]): { ref: Ref; at: number } | null {
 		const at = this.offset(indices);
 		const ref = this.links[at];
@@ -105,6 +112,17 @@ export class ParamArray extends VbaArray {
 		if (!link) return super.set(indices, value);
 		link.ref.set(value);
 		this.data[link.at] = valueOf(link.ref);
+	}
+
+	/** `set`, waiting for the property a value goes to when the variable is declared as an object. */
+	storeAt(indices: readonly number[], value: Value): MaybePromise<void> {
+		const link = this.link(indices);
+		if (!link) return super.set(indices, value);
+		const stored = (): void => {
+			this.data[link.at] = valueOf(link.ref);
+		};
+		const done = putRef(link.ref, value);
+		return isP(done) ? done.then(stored) : stored();
 	}
 
 	override set1(index: number, value: Value): void {

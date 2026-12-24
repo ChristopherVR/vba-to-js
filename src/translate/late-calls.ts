@@ -25,6 +25,8 @@ export class LateCalls {
 	/** The public variables and properties of the project's classes. */
 	private readonly typed = new Set<string>();
 	private readonly methods = new Map<string, BoundProcedure[]>();
+	/** Names called as a statement, or given arguments: a variable of a class takes neither. */
+	private readonly calls = new Set<string>();
 	private readonly assignments = new WeakMap<Expression, Access>();
 
 	constructor(private readonly bound: BoundProgram) {
@@ -57,6 +59,11 @@ export class LateCalls {
 	name(name?: string): void {
 		if (name === undefined) this.anyName = true;
 		else this.names.add(name.toLowerCase());
+	}
+
+	/** Whether late-bound code may call a member of this name. */
+	callsName(name: string): boolean {
+		return this.calls.has(name.toLowerCase());
 	}
 
 	/** `o.Name = v` on an object of unknown class; without a name, any member (CallByName). */
@@ -108,6 +115,7 @@ export class LateCalls {
 		byRef: (place: Expression, param: ParamSymbol) => boolean,
 	): void {
 		const access = target && this.assignments.get(target);
+		if (!group && (!target || args.length)) this.calls.add(name.toLowerCase());
 		const contract = access ? group?.forAccess(access) : group?.reader;
 		const candidates = contract ? [contract] : this.methods.get(name.toLowerCase());
 		for (const proc of candidates ?? []) {

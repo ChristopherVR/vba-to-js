@@ -1,13 +1,14 @@
 // A variable of a declared type passed ByRef for a Variant parameter. The parameter is that
 // variable: what the procedure stores converts to its type, and a read gives a Variant of that type.
-import { letAs, VbaRuntimeError, VT } from 'vba-interpreter/runtime';
+import { letAs, VT } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
-import { arrayStore } from './array-store';
-import { isRecord } from './arrays';
+import { arrayStore, classesOf } from './array-store';
 import { asObject, type AnyClass } from './object-checks';
 import { session } from './session';
-import { typeNumber } from './byref';
-import { DECLARED, LOCATION, type Located, type Ref } from './types';
+import { indexTuple, vbIndex } from './statements';
+import { vbLetDefault } from './stores';
+import { refItem, typeNumber } from './byref';
+import { DECLARED, LOCATION, ref, type Located, type Ref } from './types';
 import { asNumericVariant, fromStored, toValue, type Variant } from './values';
 
 type StoredType = Exclude<VbaTypeName, 'Variant'>;
@@ -17,16 +18,10 @@ const NUMBERS: ReadonlySet<string> = new Set([
 	...['Single', 'Double', 'Currency', 'Decimal'],
 ]);
 
-/** Whether `place` is an element of an array or a field of a record. */
-function isPart(place: Located<unknown>): boolean {
-	const at = place[LOCATION];
-	return !!at && 'owner' in at && (arrayStore(at.owner) !== undefined || isRecord(at.owner));
-}
-
 /**
  * `place`, a variable declared `As type`, as a Variant parameter reads and writes it. An object
- * variable takes objects only, of one of its `classes` when its type names one (error 13; an
- * element of an array or a field of a record that is given a value raises 424).
+ * variable takes objects of one of its `classes` when its type names one (error 13), and a value
+ * that is no object goes to the default member of the object it holds, as `o = value` does.
  */
 export function typedRef(
 	place: Ref<any>,
@@ -36,7 +31,6 @@ export function typedRef(
 	const vt = typeNumber(type);
 	const convert = (value: Variant): Variant => {
 		if (vt !== VT.Object) return fromStored(letAs(vt, toValue(value), session()));
-		if (toValue(value).vt !== VT.Object && isPart(place)) throw new VbaRuntimeError(424);
 		return asObject(value, ...classes);
 	};
 	return {
@@ -49,7 +43,20 @@ export function typedRef(
 				: value;
 		},
 		set value(value: Variant) {
-			place.value = convert(value);
+			if (vt === VT.Object && toValue(value).vt !== VT.Object) vbLetDefault(place.value, value);
+			else place.value = convert(value);
 		},
 	};
+}
+
+/** A late-bound index is a ByRef place only when it addresses one of our VBA arrays. */
+export function refIndex(target: Variant, ...indices: Variant[]): Ref<Variant> {
+	const array = arrayStore(target);
+	if (!array) return ref(vbIndex(target, ...indices));
+	const tuple = indexTuple(indices);
+	// Validate before entering the callee, even if it never reads or writes the argument.
+	array.offset(tuple);
+	const place = refItem<Variant>(target, ...tuple);
+	// An element declared as an object gives a value stored there to its default member.
+	return array.elemVt === VT.Object ? typedRef(place, 'Object', ...classesOf(array)) : place;
 }

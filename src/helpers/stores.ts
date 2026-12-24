@@ -2,19 +2,13 @@
 // gives a place the value of an object, read through its default member, but a Property Let that
 // takes a Variant or an object receives the object itself; a member of a class of the project
 // converts what it is given to its declared type, which the class names in its metadata.
-import {
-	letAs,
-	letDefault,
-	noMember,
-	notSupported,
-	VbaRuntimeError,
-	VT,
-} from 'vba-interpreter/runtime';
+import { letDefault, noMember, notSupported, VbaRuntimeError, VT } from 'vba-interpreter/runtime';
 import {
 	DEFAULT_GET,
 	DEFAULT_LET,
 	DEFAULT_SET,
 	DISPATCH_PREFIX,
+	FIELD_MEMBER,
 	STORED_FIELD,
 	STORED_MEMBERS,
 	STORED_OBJECT,
@@ -24,13 +18,12 @@ import { arrayStore, classesOf } from './array-store';
 import { isRecord, storeRecord } from './arrays';
 import { boundary } from './boundary';
 import { asVariant } from './implicit';
-import { hostArgument, lateValue, memberArguments } from './late-args';
+import { hostArgument, lateLet, lateValue, memberArguments } from './late-args';
 import { hostReference } from './lifetime';
 import { dispatchName, find, isClassMethod, memberClasses, read } from './lookup';
 import { setReference } from './object-checks';
 import { Collection } from './objects';
 import { NamedArgument, runtimeObject } from './runtime-object';
-import { session } from './session';
 import { indexTuple, isScalar, needsObject, vbCall, vbIndex, vbMember } from './statements';
 import { elementRef } from './types';
 import { fromStored, fromVariant, nativeVariant, toValue, type Variant } from './values';
@@ -60,7 +53,7 @@ export function vbStoreArray(value: unknown, target: unknown[], ...indices: numb
  * Early binding evaluates the right side before the property indices. An object that something has
  * to be evaluated for comes first: `vbStoreProperty(Make(), v, (object, value) => ...)`.
  */
-export function vbStoreProperty<T>(value: T, store: (value: T) => void): void;
+export function vbStoreProperty<const T>(value: T, store: (value: T) => void): void;
 export function vbStoreProperty<O, T>(
 	object: O,
 	value: T,
@@ -112,11 +105,14 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 		);
 	}
 	if (target === null) throw new VbaRuntimeError(91);
-	if (how === 'set' && !isObject(value)) throw new VbaRuntimeError(424);
+	if (how === 'set' && !isObject(value))
+		throw new VbaRuntimeError(
+			name && typeof target === 'object' && !hasMember(target, name) ? 438 : 424,
+		);
 	if (target instanceof Collection && (!name || name.toLowerCase() === 'item')) {
-		// Item is read-only: error 424, also where the item is an object with a default member.
-		if (access === 'set') throw new VbaRuntimeError(383);
-		letValue(value);
+		// Item is read-only: an object it gives takes the value, and for any other item error 424.
+		const item = vbIndex(target, ...args.map(hostArgument));
+		if (access === 'let' && isObject(item)) return vbLetDefault(item, value);
 		throw new VbaRuntimeError(424);
 	}
 	if (typeof target === 'object') {
@@ -168,13 +164,16 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 	}
 	const held = name === '' ? target : vbMember(target, name);
 	if (name && arrayStore(held)) return refuseIndices(target as object, name);
+	if (name && typeof target === 'object' && ownsMember(target, name) && held instanceof Collection)
+		throw new VbaRuntimeError(451);
 	if (name && held !== null && typeof held === 'object' && !isScalar(held))
 		return vbStoreIndex(held, '', how, ...args.map(hostArgument), value);
 	if (!name && isScalar(target)) throw new VbaRuntimeError(13);
 	// An object without a default member.
 	if (!name) return noMember('');
 	// Nothing, or a value that takes no arguments.
-	throw new VbaRuntimeError(held === null ? 91 : 450);
+	if (held === null) throw new VbaRuntimeError(91);
+	throw new VbaRuntimeError(typeof target === 'object' && ownsMember(target, name) ? 451 : 450);
 }
 
 /**
@@ -188,7 +187,20 @@ export function refuseIndices(target: object, name: string): never {
 	const found = at && Object.getOwnPropertyDescriptor(at, key);
 	// A Property Get that waits is a method.
 	const reads = found?.get ? !found.set : typeof found?.value === 'function';
-	throw new VbaRuntimeError(reads ? 451 : 450);
+	throw new VbaRuntimeError(reads || ownsMember(target, key) ? 451 : 450);
+}
+
+/** Whether an object has a member `name` in any form: a property with arguments has its own names. */
+const hasMember = (target: object, name: string): boolean =>
+	find(target, [name], 'set') !== undefined ||
+	['get', 'let', 'set'].some(
+		(kind) => dispatchName(target, `${DISPATCH_PREFIX}${kind}:${name.toLowerCase()}`) !== undefined,
+	);
+
+/** Whether `name` is a variable of a class of the project, or a property that takes no arguments. */
+export function ownsMember(target: Variant, name: string): boolean {
+	const params = dispatchName(target as object, `${DISPATCH_PREFIX}params:${name.toLowerCase()}`);
+	return params === '' || params === FIELD_MEMBER;
 }
 
 /** How a class of the project stores into its member `name`. */
@@ -201,16 +213,21 @@ export function storedAs(target: object, name: string): string | undefined {
 /** The value a field or a Property of type `vt` receives, converted as VBA converts it. */
 export function converted(vt: string, value: Variant): Variant {
 	if (!vt) return value;
-	const stored = letAs(Number(vt), toValue(value), session());
+	const stored = lateLet(Number(vt), value);
 	return boundary.exact ? fromVariant(stored) : fromStored(stored);
 }
 
 /** Stores a value that needs no conversion into the member `key`. */
 function assignMember(target: object, key: string, value: Variant, access: 'let' | 'set'): void {
-	// Collection has methods and Count, a property that cannot be set.
-	if (target instanceof Collection) throw new VbaRuntimeError(key === 'Count' ? 383 : 438);
-	if (isClassMethod(target, key) || !Reflect.set(target, key, hostReference(target, value)))
-		throw new VbaRuntimeError(access === 'set' ? 450 : 451);
+	// Collection has methods and Count, which only gives a value.
+	if (target instanceof Collection) throw new VbaRuntimeError(438);
+	if (isClassMethod(target, key)) throw new VbaRuntimeError(450);
+	if (Reflect.set(target, key, hostReference(target, value))) return;
+	if (access === 'set') throw new VbaRuntimeError(450);
+	// Without a Property Let, the object that the Property Get returns takes the value.
+	const held = read(target, key);
+	if (!isObject(held)) throw new VbaRuntimeError(451);
+	vbLetDefault(held, value);
 }
 
 /**
@@ -225,12 +242,16 @@ export function vbSetMember(
 ): void {
 	const access = how === 'set' ? 'set' : 'let';
 	const bridge = runtimeObject(target);
-	if (bridge) return bridge.store(access, name, [], how === 'let' ? letValue(value) : value);
+	if (bridge) {
+		if (access === 'set') setReference(value);
+		return bridge.store(access, name, [], how === 'let' ? letValue(value) : value);
+	}
 	needsObject(target, name);
 	const lower = name.toLowerCase();
 	if (dispatchName(target, `${DISPATCH_PREFIX}${access}:${lower}`))
 		return vbStoreIndex(target, name, how, value);
 	const key = memberKey(target, name);
+	if (access === 'set') setReference(value);
 	const as = storedAs(target, name);
 	if (as === undefined) {
 		// An object of the host: it takes plain JavaScript numbers, unless they lose digits.
@@ -238,6 +259,7 @@ export function vbSetMember(
 		value = boundary.exact ? lateValue(target, value) : nativeVariant(value);
 	} else if (as.startsWith(STORED_FIELD)) {
 		const vt = as.slice(STORED_FIELD.length);
+		if (vt && access === 'set' && as !== STORED_OBJECT) throw new VbaRuntimeError(451);
 		if (as === STORED_OBJECT) {
 			if (access === 'let') return vbLetDefault(read(target, key), value);
 		} else value = vt || how !== 'let' ? converted(vt, value) : letValue(value);

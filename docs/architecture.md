@@ -463,8 +463,8 @@ Order of evaluation follows Office: a store into a declared array or an early-bo
 evaluates the right side before the indexes; a Variant holding an array and a late-bound Let
 evaluate the indexes first. All arguments of a call are evaluated before the first is converted to
 its parameter's type, from left to right (`NativeArgumentLowerer`); generated code stores them only
-when a conversion can show, which `lower/runs-code.ts` answers. A late store through Nothing raises
-91 before its indexes and value run. A ReDim converts its bounds before it looks up the array. `Mid`
+when a conversion can show, which `lower/runs-code.ts` answers. A store through Nothing raises
+91 once its indexes and value have run. A ReDim converts its bounds before it looks up the array. `Mid`
 and `MidB` find the array element they change, which raises error 9 when there is none, before their
 operands run, and read it after them (`MiscLowerer.slotFirst`), and the same goes for a record's
 field in an element. Any other target of theirs, and that of `LSet` and `RSet`, is looked up after

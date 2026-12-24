@@ -50,6 +50,7 @@ export {
 	ReDim,
 	ReDimPreserve,
 	ReDimPreserveVariant,
+	lockedRef,
 	unlocked,
 	UBound,
 	asByteArray,
@@ -61,6 +62,8 @@ export {
 	newObjectArray,
 	redimmed,
 	redimmedLike,
+	asArray,
+	arrayRef,
 	type ArrayBound,
 	type ElementType,
 } from './arrays';
@@ -159,7 +162,6 @@ export {
 	MidSetRef,
 	RSet,
 	RSetRef,
-	refIndex,
 	refMidItem,
 	vbCall,
 	vbIndex,
@@ -169,7 +171,9 @@ export {
 	vbRequireObject,
 } from './statements';
 export { vbLetDefault, vbSetMember, vbStoreArray, vbStoreIndex, vbStoreProperty } from './stores';
-export { each, loopBound, nextCounter, onBranch, popReturn } from './loops';
+export { forBounds, loopBound } from './for-bounds';
+export { eachOf, eachOfAsync } from './each-of';
+export { each, nextCounter, onBranch, popReturn } from './loops';
 // The awaited forms asynchronous translations use (`async: true`). They come last, so that a
 // project translated without them gets the same helpers file as before.
 export { VbaFilesAsync } from './async-files';
@@ -180,13 +184,21 @@ export {
 	asVariantAsync,
 	basicValueAsync,
 	eachAsync,
+	forBoundsAsync,
 	refIndexAsync,
 	vbCallAsync,
 	vbIndexAsync,
 	vbInvokeAsync,
 	vbMemberAsync,
 } from './async-members';
-export { vbAssign, vbLetDefaultAsync, vbSetMemberAsync, vbStoreIndexAsync } from './async-stores';
+export {
+	putRef,
+	vbAssign,
+	vbLetDefaultAsync,
+	vbSetMemberAsync,
+	vbStoreArrayAsync,
+	vbStoreIndexAsync,
+} from './async-stores';
 export { inspectValue, readItems, readValue, readValues, readValuesAt } from './async-values';
 export { nullText, nullTextRef, nullVariant, textRef } from './null-text';
-export { typedRef } from './typed-ref';
+export { refIndex, typedRef } from './typed-ref';

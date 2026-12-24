@@ -1,6 +1,7 @@
 // VBA's built-in objects for translated code: `Err` (over the session's Err object, so Raise and
 // the trapped-error bookkeeping are the runtime's), `Debug` (Print with VBA's print zones) and
 // `Collection` (over the runtime's CollectionState: 1-based, text-compare keys, VBA's errors).
+import { brokenLoop } from './broken-loop';
 import {
 	CollectionState,
 	VbaAbort,
@@ -166,13 +167,17 @@ export const Err = {
 			return null as T;
 		}
 	},
-	/** On Error Resume Next skips a For Each whose collection cannot be evaluated. */
-	resumeItems<T>(items: () => Iterable<T>, recover?: () => void): Iterable<T> {
+	/** On Error Resume Next runs the body of a For Each whose collection fails once, with `item`. */
+	resumeItems<T>(
+		items: () => Iterable<T>,
+		recover?: () => void,
+		item: readonly T[] = [],
+	): Iterable<T> {
 		try {
 			return items();
 		} catch (e) {
 			Err.capture(e, recover);
-			return [];
+			return brokenLoop(item);
 		}
 	},
 };

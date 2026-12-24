@@ -30,7 +30,7 @@ import { DEFAULT_GET, DEFAULT_LET, DISPATCH_PREFIX, RESULT_TYPES } from '../brid
 import { arrayStore, wrapArray, type ElementCodec } from './array-store';
 import { boundary, outgoing } from './boundary';
 import { isForm } from './form-registry';
-import { DEFAULT_MEMBER_NAMES, dispatchName, find, read, terminatorOf } from './lookup';
+import { defaultNames, dispatchName, find, read, terminatorOf } from './lookup';
 import { runtimeObject, runtimeView } from './runtime-object';
 import { session } from './session';
 import { Instance, owners } from './references';
@@ -147,8 +147,9 @@ class NativeObject implements VbaObject {
 
 	/** The key of member `name` (`''`: the default member), found as `vbMember` finds it. */
 	private member(name: string): string {
-		const key = name || dispatchName(this.target, DEFAULT_GET);
-		return find(this.target, key ? [key] : DEFAULT_MEMBER_NAMES) ?? noMember(name);
+		return (
+			find(this.target, name ? [name] : defaultNames(this.target, DEFAULT_GET)) ?? noMember(name)
+		);
 	}
 
 	get(name: string, args: readonly Value[]): Value {
@@ -185,7 +186,8 @@ class NativeObject implements VbaObject {
 		const key = name || dispatchName(this.target, DEFAULT_LET);
 		// A Property Set cannot perform a Let. The runtime tries the getter's result instead.
 		if (!key && dispatchName(this.target, DEFAULT_GET)) throw new VbaRuntimeError(451);
-		const member = find(this.target, key ? [key] : ['Value', '_Default']) ?? noMember(name);
+		const names = key ? [key] : defaultNames(this.target, DEFAULT_LET, ['Value', '_Default']);
+		const member = find(this.target, names) ?? noMember(name);
 		if (!Reflect.set(this.target, member, outgoing(this.target, value, fromVariant(value))))
 			throw new VbaRuntimeError(451);
 	}
@@ -232,7 +234,7 @@ function adapt(target: object): NativeObject {
 
 /**
  * The default member of a native object, read once as a value (`_Default`, `Value` or `Item`, see
- * `DEFAULT_MEMBER_NAMES`): error 438 when it has none, 450 when it is a method that needs
+ * `defaultNames`): error 438 when it has none, 450 when it is a method that needs
  * arguments.
  */
 export function readDefault(target: object): unknown {

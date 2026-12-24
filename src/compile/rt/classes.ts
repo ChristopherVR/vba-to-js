@@ -21,7 +21,8 @@ import {
 	type VbaObject,
 	type VObj,
 } from 'vba-interpreter/runtime';
-import { LATE_TARGET, type LateArg, type LateNamed, type LateProc, type LateTarget } from './adapt';
+import type { LateArg, LateNamed, LateProc } from './adapt';
+import { LATE_TARGET, type LateTarget } from './late-target';
 import { readWithArgs, storeWithArgs } from './held-args';
 import { withValues } from './host-arguments';
 import { invokeHost, type HostFacts } from './objects';
@@ -39,6 +40,8 @@ interface Accessor {
 	readonly required: number;
 	/** A procedure without parameters. */
 	readonly bare: boolean;
+	/** What the member is, when it is no Function: that decides the error of a call. */
+	readonly is?: 'sub' | 'field';
 	/** The class does not compile (`ClassOptions.broken`). */
 	readonly broken?: () => never;
 }
@@ -92,6 +95,7 @@ export class CompiledClass {
 		required = 0,
 		bare = false,
 		broken?: () => never,
+		is?: 'sub' | 'field',
 	): void {
 		const table = isPublic ? this.members : this.interfaceMembers;
 		const key = name.toLowerCase();
@@ -103,6 +107,7 @@ export class CompiledClass {
 			required: setter ? Math.max(0, required - 1) : required,
 			bare,
 			...(broken ? { broken } : {}),
+			...(is ? { is } : {}),
 		};
 		table.set(key, m);
 	}
@@ -195,20 +200,40 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 			return this.awaiting(
 				invokeHost(this.fallback(), kind, name, args, named, this.cls.options.host),
 			);
-		const method = kind === 'get' ? (m.get ?? m.call) : (m.call ?? m.get);
-		if (!method) throw new VbaRuntimeError(this.cls.hides(name, 'get') ? 438 : 451);
+		const method = kind === 'get' ? (m.get ?? m.call) : m.call;
+		if (!method) {
+			(m.get ?? m.let ?? m.set)?.broken?.();
+			throw new VbaRuntimeError(this.refusal(name, m));
+		}
 		if (method.bare && args.length > 0) {
 			method.broken?.();
-			// `obj.Items(1)` where Items takes no arguments: index what it returns.
+			// The arguments are read before the call fails, which makes the object of one As New.
+			const refuse = (number: number) =>
+				withValues(args, named, (): Value => {
+					throw new VbaRuntimeError(number);
+				});
+			if (kind === 'call') return refuse(method.is === 'field' ? 438 : 450);
+			if (method.is === 'sub') return refuse(451);
+			// `obj.Items(1)` where Items takes no arguments: they are for the object it returns.
 			const facts = this.cls.options.host;
+			const index = (v: Value) => {
+				if (v.vt !== 9) return refuse(451);
+				if (v.v === null) return refuse(438);
+				return readWithArgs(v, args, facts);
+			};
 			const r = method.proc([], this);
-			return isP(r) ? r.then((v) => readWithArgs(v, args, facts)) : readWithArgs(r, args, facts);
+			return isP(r) ? r.then(index) : index(r);
 		}
 		const slots = named?.size
 			? placeArguments<LateArg>(args, named, method.names, MISSING, method.required)
 			: args;
 		method.broken?.();
 		return method.proc(slots, this);
+	}
+
+	/** The error of a member that cannot be read, or that a statement calls and is no procedure. */
+	private refusal(name: string, m: ClassMember): number {
+		return (m.get ? m.get.is === 'field' : this.cls.hides(name, 'get')) ? 438 : 450;
 	}
 
 	let(name: string, args: readonly Value[], value: Value): MaybePromise<void> {
@@ -231,12 +256,15 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 			const host = this.fallback();
 			return withValues(args, named, (given, names) => {
 				if (kind === 'let') return this.awaiting(host.let(name, given, value, names));
-				if (value.vt !== 9) throw new VbaRuntimeError(424);
+				if (value.vt !== 9) throw new VbaRuntimeError(this.host ? 424 : 438);
 				return this.awaiting(host.set(name, given, value, names));
 			});
 		}
+		if (kind === 'set' && value.vt !== 9) throw new VbaRuntimeError(424);
 		const setter = m[kind];
 		if (!setter) {
+			// A Sub or a Function, which nothing is assigned to, does not run.
+			if (name && m.call) throw new VbaRuntimeError(450);
 			if (this.cls.hides(name, kind)) throw new VbaRuntimeError(438);
 			const getter = m.get;
 			// `obj.Items(1) = x` where only a Get without arguments exists.
@@ -256,6 +284,12 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 		while (slots.length < setter.names.length) slots.push(MISSING);
 		slots.push(value);
 		return done(setter.proc(slots, this));
+	}
+
+	/** Whether `obj.name(args) = value` was already tried on what the member returns. */
+	storesResult(name: string): boolean {
+		const m = this.cls.lookup(name);
+		return !!m?.get?.bare && !m.let;
 	}
 
 	call(name: string, args: readonly Value[], named?: NamedArgs): MaybePromise<Value> {

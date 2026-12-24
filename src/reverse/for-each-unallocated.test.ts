@@ -50,7 +50,7 @@ it('resumes once without replacing the item when a managed array is not allocate
 		'92 untouched',
 		'92 1',
 		'92 2 untouched',
-		'0 untouched',
+		'0',
 		'first',
 		'second',
 		'0',

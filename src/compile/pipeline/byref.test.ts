@@ -262,7 +262,7 @@ End Sub`;
 		expect(await printed(src)).toEqual(['[abc] 3 ', '[x  ] 3 ']);
 	});
 
-	it('makes the object of an As New argument when the callee uses it', async () => {
+	it('makes the object of an As New argument for the call', async () => {
 		const main = `Sub P(x As D, ByVal use)
 If use Then Debug.Print TypeName(x)
 Debug.Print "p"
@@ -273,6 +273,6 @@ P n, False
 P n, True
 End Sub`;
 		const d = cls('D', 'Private Sub Class_Initialize()\nDebug.Print "init"\nEnd Sub');
-		expect(await printed([mod(main), d])).toEqual(['p', 'init', 'D', 'p']);
+		expect(await printed([mod(main), d])).toEqual(['init', 'p', 'D', 'p']);
 	});
 });

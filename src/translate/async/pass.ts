@@ -3,7 +3,7 @@
 // wait is awaited where VBA evaluates it, and says to the plan who waits and who calls whom.
 // Helper calls are in `helper-calls.ts`; a project is passed over until the plan is settled.
 import type { BoundModule } from 'vba-interpreter/semantic';
-import { ASSIGN_MEMBER, asyncName, NEW_OBJECT, OWN_CELL, READY } from '../../bridge/async';
+import { ASSIGN_MEMBER, asyncName, NEW_OBJECT, OWN_CELL, PUT_REF, READY } from '../../bridge/async';
 import { tsName } from '../../bridge/identifiers';
 import { call, str, type ClassMember, type Expr, type Stmt } from '../../ts/ast';
 import type { ModuleContext } from '../context';
@@ -260,6 +260,11 @@ export class AwaitPass {
 		return e.kind === 'postfix' ? { ...e, operand: this.place(e.operand) } : this.expr(e);
 	}
 
+	/** Whether a store may be a Let to an object's default member that waits. */
+	puts(e: Expr): boolean {
+		return (this.tags.puts.get(e) ?? []).map((p) => this.plan.calls(this.unit, p)).includes(true);
+	}
+
 	private assignment(e: Extract<Expr, { kind: 'assign' }>): Expr {
 		const { target } = e;
 		const cell = this.tags.hostCells.has(target);
@@ -274,6 +279,9 @@ export class AwaitPass {
 				]),
 			);
 		}
+		// `x.value = v` where `x` can be an object variable whose default member waits.
+		if (target.kind === 'member' && this.puts(e))
+			return this.wait(call(this.helper(PUT_REF), [target.object, this.expr(e.value)]));
 		const out: Expr = { ...e, target: this.place(target), value: this.expr(e.value) };
 		const proc = this.tags.calls.get(e);
 		return proc ? this.waitIf(this.plan.calls(this.unit, proc), out) : out;

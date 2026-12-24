@@ -17,10 +17,11 @@ import {
 	type VbaSession,
 } from 'vba-interpreter/runtime';
 import { ensured, type LazyPlace } from './lazy';
+import { letHeld, type PutPlace } from './object-let';
 import { sy } from './promise';
 
 /** An array element passed by reference. */
-export class ElementRef implements Ref {
+export class ElementRef implements PutPlace {
 	readonly at: readonly number[];
 	constructor(
 		readonly array: VbaArray,
@@ -32,6 +33,10 @@ export class ElementRef implements Ref {
 		return this.array.get(this.at);
 	}
 	set(value: Value): void {
+		sy(this.put(value));
+	}
+	put(value: Value): MaybePromise<void> {
+		if (this.array.elemVt === 9 && value.vt !== 9) return letHeld(this.get(), value);
 		this.array.set(this.at, value);
 	}
 }
@@ -58,7 +63,7 @@ export class LazyElementRef extends ElementRef implements LazyPlace {
 }
 
 /** A field of a record passed by reference. */
-export class FieldRef implements LazyPlace {
+export class FieldRef implements LazyPlace, PutPlace {
 	constructor(
 		readonly record: Udt,
 		readonly field: string,
@@ -82,6 +87,10 @@ export class FieldRef implements LazyPlace {
 		return create ? ensured(this, create) : v;
 	}
 	set(value: Value): void {
+		sy(this.put(value));
+	}
+	put(value: Value): MaybePromise<void> {
+		if (value.vt !== 9 && this.type?.vt === 9) return letHeld(this.get(), value);
 		this.record.set(this.field, value);
 	}
 }

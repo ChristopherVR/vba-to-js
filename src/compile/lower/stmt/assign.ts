@@ -16,7 +16,6 @@ import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import { isNumeric } from '../coerce';
-import { checkedReceiver } from '../expr/receiver';
 import { PropertyStoreLowerer } from './property-store';
 import { ValueStoreLowerer } from './value-store';
 import { isInert } from '../runs-code';
@@ -82,7 +81,14 @@ export class AssignmentLowerer {
 		const group = b?.kind === 'procedure' ? b.group : called ? invocation.group : null;
 		const taken = group?.set?.params.at(-1)?.type;
 		const type = checks ? VARIANT : (taken ?? this.L.typeOf(s.target));
-		return this.store(s.target, rhs, set ? this.L.objectFor(type, s.value, raw) : null, set);
+		// A member known only at run time is found before its value is seen to be no object, and a
+		// Property Set that takes a Variant is given any value.
+		const open =
+			(taken && isVariant(taken)) ||
+			invocation?.kind === 'member' ||
+			(b?.kind === 'member' && !this.L.calls.field(s.target));
+		const object = open ? raw : this.L.objectFor(type, s.value, raw);
+		return this.store(s.target, rhs, set ? object : null, set);
 	}
 
 	/**
@@ -128,7 +134,7 @@ export class AssignmentLowerer {
 			case 'CallOrIndex':
 				return this.indexed(target, value, set, false, rhs.type);
 			case 'MemberAccess':
-				return this.member(target, b, value, set);
+				return this.member(target, b, value, set, rhs.type);
 			case 'DictionaryAccess': {
 				// `obj!key = value` stores through the default member with the key as a String.
 				const key = array([rtCall('vStr', lit(target.key.name))]);
@@ -259,6 +265,11 @@ export class AssignmentLowerer {
 				const arr = this.L.calls.arrayOf(target.target);
 				const at = this.L.calls.args.indices(target.args);
 				// A record element is storage, as a record variable is.
+				const list = this.L.ctx.bound.binding(target.target);
+				if (list?.kind === 'param' && list.symbol.paramArray) {
+					const stored = reads ? this.stored(t.ref, element) : t.ref;
+					return [...t.pre, exprStmt(this.L.settle(rtCall('wrAt', arr, at, stored)))];
+				}
 				const store =
 					element.kind === 'udt'
 						? rtCall('udtInto', method(arr, 'get', at), t.ref)
@@ -280,12 +291,14 @@ export class AssignmentLowerer {
 						),
 					];
 				}
-				const given = [...target.args.map((a) => a.value), this.source];
+				// A variable of the class is read, and its copy takes the value, as in Office.
+				if (this.L.calls.isField(target.target)) {
+					const copy = rtCall('copy', this.L.value(target.target));
+					const args = this.L.calls.args.late(target.args, false, this.source);
+					return this.values.item(this.based(copy, target.args), args, value, set, basic);
+				}
 				const called = this.props.object(target.target);
-				// The value of a Set is checked after the object of the call.
-				const checks = set && this.source && this.L.typeOf(this.source).kind !== 'object';
-				const on = checks ? rtCall('recv', called) : checkedReceiver(this.L, called, given);
-				const object = this.lent(on, target.args);
+				const object = this.lent(called, target.args);
 				const contract =
 					tb?.kind === 'member' && tb.objectType.kind === 'object' && tb.objectType.classModule
 						? this.L.ctx.bound
@@ -371,6 +384,7 @@ export class AssignmentLowerer {
 		b: Binding | null,
 		value: JsExpr,
 		set: boolean,
+		from: StaticType,
 	): JsStmt[] {
 		switch (b?.kind) {
 			case 'udtField': {
@@ -390,18 +404,25 @@ export class AssignmentLowerer {
 			case 'errMember': {
 				const object =
 					b.kind === 'errMember' ? rt('errObj') : this.lent(this.L.exprs.names.object(target));
+				const field = !set && b.kind === 'member' ? this.fieldType(target) : null;
 				const store = rtCall(
 					set ? 'mset' : 'mlet',
 					object,
 					lit(this.L.memberName(target, b.name)),
 					array([]),
-					value,
+					field ? this.converted(value, field, from) : value,
 				);
 				return [exprStmt(b.kind === 'errMember' ? store : this.L.settle(store))];
 			}
 			default:
 				return this.named(target, b, value, set);
 		}
+	}
+
+	/** The type of a variable of a class of the project, which a value converts to before the store. */
+	private fieldType(target: Expression): StaticType | null {
+		const type = this.L.calls.field(target)?.type;
+		return type?.kind === 'scalar' && !type.fixedLength ? type : null;
 	}
 
 	private named(target: Expression, b: Binding | null, value: JsExpr, set: boolean): JsStmt[] {

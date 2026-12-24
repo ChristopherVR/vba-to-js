@@ -19,8 +19,9 @@ import {
 	type VObj,
 } from 'vba-interpreter/runtime';
 import { settleArguments, settleMember } from './library-arguments';
-import { isLateTarget, type LateArg, type LateNamed } from './adapt';
-import type { Lets } from './let';
+import type { LateArg, LateNamed } from './late-arg';
+import { isLateTarget } from './late-target';
+import { isCollection, refuseSet, type Lets } from './let';
 import { whileAllHeld } from './holding';
 import { hostValue, objectsOf, withValues } from './host-arguments';
 import { heldBy } from './pins';
@@ -171,10 +172,12 @@ export function letMemberOf(
 					: withValues(indices, names(target, key), (values, given) =>
 							facts.lets.host(target, key, values, rhs, given),
 						),
-			get: (target, key, indices) =>
-				isLateTarget(target)
-					? target.invoke('get', key, indices, names(target, key))
-					: invokeHost(target, 'get', key, indices, names(target, key), facts),
+			get: (target, key, indices) => {
+				if (!isLateTarget(target))
+					return invokeHost(target, 'get', key, indices, names(target, key), facts);
+				if (indices.length > 0 && target.storesResult(key)) throw new VbaRuntimeError(451);
+				return target.invoke('get', key, indices, names(target, key));
+			},
 			awaits: facts.awaits,
 		});
 	if (value.vt !== 9 || !facts.counting) return store();
@@ -234,11 +237,16 @@ export class ObjectAccess {
 		value: Value,
 		named?: LateNamed,
 	): MaybePromise<void> => {
-		if (value.vt !== 9) throw new VbaRuntimeError(424);
+		// The object and its member are found before the value is seen to be no object.
 		const target = objectOf(o);
 		return isLateTarget(target)
 			? target.storeMember('set', name, args, value, named)
-			: withValues(args, named, (values, names) => setMember(target, name, values, value, names));
+			: withValues(args, named, (values, names) => {
+					if (value.vt !== 9) throw new VbaRuntimeError(424);
+					return isCollection(target)
+						? refuseSet(target, name, values, this.facts.awaits)
+						: setMember(target, name, values, value, names);
+				});
 	};
 
 	/**
@@ -307,11 +315,19 @@ export class ObjectAccess {
 		ix: (a: Value) => number,
 		named?: LateNamed,
 	): MaybePromise<void> => {
-		if (value.vt !== 9) throw new VbaRuntimeError(424);
+		if (value.vt !== 9) {
+			if (v.vt === 9) objectOf(v);
+			throw new VbaRuntimeError(424);
+		}
 		if (named && v.vt === 9) return this.mset(v, '', args, value, named);
 		if (v.vt === 8192)
 			return indexed(args, ix, (at) => v.v.set(at, value), this.facts.awaits, v, value);
-		if (v.vt === 9) return setMember(objectOf(v), '', args, value);
+		if (v.vt === 9) {
+			const target = objectOf(v);
+			return isCollection(target)
+				? refuseSet(target, '', args, this.facts.awaits)
+				: setMember(target, '', args, value);
+		}
 		throw new VbaRuntimeError(13);
 	};
 

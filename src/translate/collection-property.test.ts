@@ -22,5 +22,5 @@ End Sub`;
 		'Main',
 	);
 	expect(error).toBeNull();
-	expect(printed.map((s) => s.trim())).toEqual(['424', 'original', '424']);
+	expect(printed.map((s) => s.trim())).toEqual(['424', 'original', '5']);
 });

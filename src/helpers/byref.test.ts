@@ -48,7 +48,7 @@ describe('what a call lends its ByRef parameters', () => {
 		expect(() => withArrayRefs(() => convertedRef(refIndex(list, 0), 'Long'))).toThrow(
 			'Type mismatch',
 		);
-		expect(() => withArrayRefs(() => convertedRef(ref(5), 'Object'))).toThrow('Type mismatch');
+		expect(() => withArrayRefs(() => convertedRef(ref(5), 'Object'))).toThrow('Object required');
 	});
 
 	it('keeps an array from being resized while an element is lent', () => {

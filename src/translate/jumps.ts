@@ -82,10 +82,15 @@ export class JumpTranslator {
 		return this.body.wrap && !safe ? this.resumed('resumeSubject', subject) : subject;
 	}
 
-	/** In a Resume Next region, a For Each whose collection fails is skipped. */
-	items(e: Expression, items: Expr): Expr {
+	/** In a Resume Next region, a For Each whose collection fails runs its body once. */
+	items(e: Expression, items: Expr, element?: Expr): Expr {
 		const safe = e.kind === 'Name' && this.body.ctx.bound.binding(e)?.kind !== 'procedure';
-		return this.body.wrap && !safe ? this.resumed('resumeItems', items) : items;
+		if (!this.body.wrap || safe) return items;
+		const read = this.resumed('resumeItems', items);
+		if (!element || read.kind !== 'call') return read;
+		// The body runs once with the element as it is.
+		const recover = read.args.length > 1 ? [] : [id('undefined')];
+		return { ...read, args: [...read.args, ...recover, { kind: 'array', items: [element] }] };
 	}
 
 	private resumed(helper: string, body: Expr): Expr {

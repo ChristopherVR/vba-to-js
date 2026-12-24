@@ -44,7 +44,7 @@ export function conversionTo(
 	const name = L.checkedClass(p.type, type);
 	const value = (x: JsExpr): JsExpr => L.coerce.toValue({ ...from, expr: x });
 	if (p.type.kind === 'object' && type.kind !== 'object') {
-		const take = (x: JsExpr): JsExpr => rtCall('putObject', value(x), lit(name ?? undefined));
+		const take = (x: JsExpr): JsExpr => rtCall('setv', value(x), lit(name ?? undefined));
 		return { take, checks: true, fails: true };
 	}
 	const record = recordFrom(L, p.type, type);

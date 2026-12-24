@@ -1,5 +1,5 @@
 // What a variable or parameter that holds an object takes: the errors of a Set and of a call.
-import { VbaRuntimeError, VT } from 'vba-interpreter/runtime';
+import { VbaRuntimeError } from 'vba-interpreter/runtime';
 import { toValue } from './values';
 
 export type AnyClass = abstract new (...args: never[]) => object;
@@ -22,11 +22,9 @@ export function setReference(value: unknown, ...classes: readonly AnyClass[]): u
 }
 
 /**
- * A Variant given for a parameter that takes an object: error 91 for Empty and 13 for any other
- * value that is no object, or for one that is of none of the `classes` the declared type allows.
+ * A Variant given for a parameter that takes an object: error 424 for a value that is no object (13
+ * in a late-bound call), and 13 for one of none of the `classes` the declared type allows.
  */
 export function asObject<T>(value: unknown, ...classes: readonly AnyClass[]): T {
-	const v = toValue(value);
-	if (v.vt !== VT.Object) throw new VbaRuntimeError(v.vt === VT.Empty ? 91 : 13);
 	return setReference(value, ...classes) as T;
 }

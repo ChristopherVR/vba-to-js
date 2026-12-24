@@ -19,10 +19,17 @@ import {
 	type VObj,
 } from 'vba-interpreter/runtime';
 import { decodeSig, type ProcSig } from '../abi/signature';
-import { isRef, type Adapter, type LateArg, type LateProc, type NativeProc } from './adapt';
+import {
+	converting,
+	isRef,
+	type Adapter,
+	type LateArg,
+	type LateProc,
+	type NativeProc,
+} from './adapt';
 import { ofClass, setv } from './class-values';
 import type { HostFacts } from './objects';
-import { readWithArgs, storeWithArgs } from './held-args';
+import { storeWithArgs } from './held-args';
 import { isP } from './promise';
 import { ClassInstance, CompiledClass, type ClassMember } from './classes';
 import type { RunEntry } from './entry';
@@ -160,6 +167,7 @@ export class ProgramRegistry {
 			required,
 			decoded.params.length === 0,
 			cls.options.broken,
+			decoded.returns ? undefined : 'sub',
 		);
 	};
 
@@ -212,26 +220,13 @@ export class ProgramRegistry {
 		};
 		const valueOf = (x: LateArg | undefined): Value =>
 			x === undefined ? EMPTY : isRef(x) ? x.get() : x;
-		const item = (v: Value, args: readonly LateArg[]): MaybePromise<Value> => {
-			// `obj.Items(1)`: an element of an array field, or the default member of an object field.
-			return args.length === 0 ? v : readWithArgs(v, args, this.host);
-		};
 		const withArgs = (self: unknown, kind: 'let' | 'set', args: readonly LateArg[]) => {
 			const store = (v: Value) =>
 				storeWithArgs(v, kind, args.slice(0, -1), valueOf(args.at(-1)), this.host);
 			const held = read(self);
 			return done(isP(held) ? held.then(store) : store(held));
 		};
-		cls.add(
-			name,
-			'get',
-			(args, self) => {
-				const field = read(self);
-				return isP(field) ? field.then((v) => item(v, args)) : item(field, args);
-			},
-			[],
-			true,
-		);
+		cls.add(name, 'get', (_, self) => read(self), [], true, 0, true, undefined, 'field');
 		cls.add(
 			name,
 			'let',
@@ -241,10 +236,11 @@ export class ProgramRegistry {
 				// The field takes the value as a variable would, except that an object field passes
 				// the value's default member read once on to its own object's default member (Office
 				// calls the field's Let with that value).
-				if (kind !== 'object')
-					return done(
-						letInto({ get: () => stored(self), set: (x) => write(self, x) }, kind, value),
-					);
+				if (kind !== 'object') {
+					const place = { get: () => stored(self), set: (x: Value) => write(self, x) };
+					const store = () => done(letInto(place, kind, value));
+					return kind === 'typed' ? converting(store) : store();
+				}
 				const toObject = (x: Value): MaybePromise<Value> => {
 					const target = read(self);
 					return done(
@@ -266,6 +262,7 @@ export class ProgramRegistry {
 				const value = valueOf(args[args.length - 1]);
 				if (value.vt !== 9) throw new VbaRuntimeError(424);
 				if (args.length > 1) return withArgs(self, 'set', args);
+				if (repr === 'array' || (vt !== 9 && vt !== 12)) throw new VbaRuntimeError(451);
 				write(self, checked(value));
 				if (slot && handlers) (fieldOf(self)[slot] as EventSlot).bind(value, handlers(), self);
 				return EMPTY;

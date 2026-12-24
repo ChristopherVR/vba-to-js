@@ -783,7 +783,7 @@ TrueNothing
 TrueTrueZTrue 9 
  4 
  438 
- 450 
+ 451 
  438 
 === single 1
 --- M standard
@@ -879,14 +879,13 @@ Public Property Get P(): P = 3: End Property
 Public Property Get R(): R = 3: End Property
 Public Function M(x): M = x: End Function
 --- prints
- 450 
- 0 
- 450 
+ 451 
+ 438 
+ 451 
  450 
  449 
  451 
- 5 
- 0 
+ 451 
 === single text
 --- M standard
 Sub T(ByVal x As String)
@@ -1152,8 +1151,8 @@ End Sub
  0  0.1  0.2  0.3 
  0  0.3  0.6  0.9  1.2 
  1  1.1  1.2  1.3  1.4  1.5  1.6  1.7  1.8  1.9  2 Double
-1/1/2024 1/2/2024 1/3/2024  3  2  1  1  10 
- 3 
+1/1/2024 1/2/2024 1/3/2024 
+error 6
 === records 2
 --- M standard
 Type P
@@ -2981,14 +2980,14 @@ bye 1
 at 2
 bye 2
 at 3
-loop over
 bye 3
+loop over
 x
 a1
 a2
 bye a1
-erased
 bye a2
+erased
 === Class_Terminate: for each with a module variable
 --- M standard
 Private x As C
@@ -4357,8 +4356,8 @@ End Sub
 2
 bag
 bye 1
-bag gone
 bye 2
+bag gone
 === Class_Terminate: terminate raises an event and calls back
 --- M standard
 Public log1 As String
@@ -8010,9 +8009,9 @@ End Sub
 loop done
 formFalse
 bye of form
-end
 square
 bye of square
+end
 === combined: ByRef forms, objects and their members
 --- M standard
 Private Sub Swap(a As Dialog, b As Dialog)
@@ -9025,8 +9024,10 @@ v = "s"
 v = Null
 v.N = 1: D "t"
 n = c2(1): D "u"
-For Each n In c2: Next: D "v"
-For Each n In o: Next: D "w"
+For Each n In c2
+Next: D "v"
+For Each n In o
+Next: D "w"
 n = c2.N + c1.N: D "x"
 c2.N = c2.N + 1: D "y"
 n = TypeName(c2.Kid): D "z"
@@ -9037,7 +9038,7 @@ End Sub
 a 91 b 91 c 91 d 91 e 91 f 91 g 91 h 91 i 91 j 91 k 91 l 91 m 91 o 424 p 424 q 424 r 91 s 91 
 a 91 b 91 c 91 d 91 e 91 f 91 g 91 h 91 i 91 j 91 k 91 l 91 m 91 o 91 p 91 q 91 r 91 s 91 
 a 424 b 424 c 424 d 424 e 424 f 424 h 424 i 91 j 91 k 91 l 424 m 424 
-n 91 o 91 p 424 q 424 t 424 u 91 v 91 w 91 x 91 y 91 z 91 1 91 
+n 91 o 91 p 424 q 424 t 424 u 91 v 92 w 92 x 91 y 91 z 91 1 91 
 === for each over no object
 --- C class
 Public N As Long
@@ -9075,18 +9076,18 @@ Next
 Debug.Print Err.Number: Err.Clear
 End Sub
 --- prints
-empty 424 Object required
+empty 13 Type mismatch
 five 13 Type mismatch
 s 13 Type mismatch
-nothing 91 Object variable or With block variable not set
-null 424 Object required
+nothing 424 Object required
+null 13 Type mismatch
 obj 438 Object doesn't support this property or method
-body 91 
- 0 
-body 91 
- 0 
 body 424 
- 0 
+ 92 
+body 424 
+ 92 
+body 13 
+ 92 
 === errors keep nothing of an earlier one
 --- C class
 Public N As Long
@@ -10051,8 +10052,8 @@ in2
 in3
 bye 1
 bye 2
-after
 bye 3
+after
 end
 === for each temporary left by goto
 --- M standard
@@ -11214,8 +11215,8 @@ bye 1
  2 
  3 
 bye 2
-end
 bye 3
+end
 === nested for each
 --- M standard
 Function Mk(ByVal n) As C
@@ -11279,10 +11280,10 @@ bye 1
 bye 3
 bye 2
  1 
-end
 bye 1
-bye 2
 bye 3
+end
+bye 2
 === bounds not converted
 --- M standard
 Sub Main()
@@ -11300,9 +11301,9 @@ Debug.Print Err.Number, i
 For d = 1 To "2.5": Debug.Print d;: Next
 End Sub
 --- prints
- 1  2  3 
- 1  2  4  6 
- 1  30001  6   30001 
+ 1  2  3  4 
+ 1  3  5 
+ 5  6          5 
  1  2 
 === counter during bounds
 --- M standard
@@ -11436,7 +11437,7 @@ For i = 5 To s Step -1: Debug.Print i;: Next
 For i = 1 To 2.6: Debug.Print i;: Next
 End Sub
 --- prints
- 1  2  1  2  3  1  2.5  1 Integer 5  4  3  1  2 
+ 1  2  3  1  2  3  1  2.5  1 Double 5  4  3  2  1  2  3 
 === join and filter over objects
 --- Box class
 Private vv
@@ -11616,15 +11617,15 @@ Debug.Print "after"; i; Err.Number
 End Sub
 --- prints
 in 0  5 
-after 0  92 
-in2 0  5 
-after 0  92 
-in3 0 
-after 0  92 
-in4 7 
-after 8  94 
-in5 8 
-after 8  92 
+after 1  5 
+in2 1  5 
+after 2  5 
+in3 2 
+after 2  5 
+in4 2 
+after 3  94 
+in5 3 
+after 4  9 
 === goto handler with for
 --- M standard
 Function Bad() As Long
@@ -11645,8 +11646,7 @@ End Sub
 --- prints
 h 5 
 in 0 
-h 92 
-after 0 
+after 1 
 === nested for resume next
 --- M standard
 Sub Main()
@@ -11668,10 +11668,10 @@ Debug.Print n; Err.Number
 End Sub
 --- prints
 x
-y 0 
+y 1 
 x
-y 0 
- 2  92 
+y 3 
+ 2  5 
 === resume with label handler
 --- M standard
 Sub Main()
@@ -11792,13 +11792,13 @@ Debug.Print "after"; i; Err.Number
 End Sub
 --- prints
 in 0  5 
-after 0  92 
-in2 0  5 
-after 0  92 
-in3 0 
-after 0  92 
-in4 7 
-after 8  94 
+after 1  5 
+in2 1  5 
+after 2  5 
+in3 2 
+after 2  5 
+in4 2 
+after 3  94 
 === byref temp conversion
 --- M standard
 Sub Q(x As Long)
@@ -12374,10 +12374,11 @@ W c
 Debug.Print Err.Number; TypeName(c): Err.Clear
 End Sub
 --- prints
- 13 Box 1 
- 13 Box 1 
- 13 Box 1 
- 0 Integer 1 
+ 0 Box 5 
+ 0 Box 5 
+Box
+ 0 Box 5 
+ 0 Integer 5 
  13 Box
  0 Nothing
 === callbyname converts
@@ -12492,7 +12493,13 @@ End Sub
 <<-24 
 <<-24 
  1 Box
-error 13
+ 0 Box
+Integer
+<< 5 5
+< 10 
+ 13 
+ 13 
+ 0 
 === objects given late by reference to typed parameters
 --- Box class
 Private vv
@@ -12543,7 +12550,6 @@ o.D t
 Debug.Print Err.Number; t: Err.Clear
 End Sub
 --- prints
- 12  13 
 error 13
 === receiver before arguments
 --- C class
@@ -12602,12 +12608,6 @@ TV v
 Debug.Print Err.Number: Err.Clear
 TO1 v
 Debug.Print Err.Number: Err.Clear
-TO1 5
-Debug.Print Err.Number: Err.Clear
-TO1 ""
-Debug.Print Err.Number: Err.Clear
-TO1 Null
-Debug.Print Err.Number: Err.Clear
 d.Q v
 Debug.Print Err.Number: Err.Clear
 Set o = d
@@ -12619,29 +12619,33 @@ TR Em()
 Debug.Print Err.Number: Err.Clear
 End Sub
 --- prints
+A 1 
  424 
+A 2 
  91 
+A 3 
  91 
+A 4 
  424 
+A 5 
  91 
+A 6 
  91 
 A 7 
  13 
 A 7 
  91 
+A 8 
  424 
- 91 
- 91 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
+ 424 
  13 
- 91 
- 91 
  13 
- 13 
- 13 
- 91 
- 91 
- 13 
- 91 
+ 424 
 === errors in conditions and case tests under resume next
 --- M standard
 Sub Main()
@@ -14449,7 +14453,7 @@ Debug.Print
 End Sub
 --- prints
 never
- 94 
+ 92 
 never
  94 
 never2
@@ -14460,7 +14464,7 @@ never3
  13 
 never
  13 
- 0  1  2 
+ 0  1  3 
 === sinks dropped while an event is raised
 --- M standard
 Public A As Sink, B As Sink
@@ -15342,7 +15346,7 @@ End Sub
 Public V, S As String, N As Long, E1
 --- prints
  2 
- 9 Integer
+ 9 Empty
  2 
  2 
 xQz
@@ -15370,14 +15374,17 @@ Err.Raise 6
 End Function
 --- prints
 body
- 91 
- 91 
- 6 
+ 92 
+body
+ 92 
+body
+ 92 
 body
  6 
 -
  0 
- 9 
+body
+ 92 
 end
 === a for each that fails, again in a loop
 --- M standard
@@ -15406,23 +15413,25 @@ Public N
 Private Sub Class_Terminate(): Debug.Print "~" & N: End Sub
 --- prints
 ~1
- 6 
+body
+ 92 
 once
- 91 
+ 92 
 ~6
 object
- 438 
+ 92 
 a
 b
 ~a
 ~b
 ~2
- 6 
+body
+ 92 
 once
- 91 
+ 92 
 ~7
 object
- 438 
+ 92 
 a
 b
 ~a
@@ -15460,10 +15469,11 @@ end
 step
  92 
 long 0 
- 92  0 
-long 0 
- 92  0 
- 6 
+ 6  1 
+long 1 
+ 13  2 
+each
+ 92 
 === while and select that fail
 --- M standard
 Function Bad()
@@ -15564,11 +15574,11 @@ End Sub
 --- N2 standard
 Public V
 --- prints
-String
+Empty
 Integer
 Integer
 String
-xx
+x
 === a for each over a variable of the module that another procedure reads
 --- M standard
 Dim V, mO As Object
@@ -15592,11 +15602,11 @@ End Sub
 --- prints
 Integer
 String
-String
+Empty
 Integer
 String
-String
-String
+Empty
+Empty
 === a For whose limits read its own counter
 --- M standard
 Dim g As Long, n

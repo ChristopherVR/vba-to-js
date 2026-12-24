@@ -5,7 +5,6 @@ import {
 	letAs,
 	noMember,
 	scalar,
-	toDbl,
 	toInt,
 	vInt,
 	VbaRuntimeError,
@@ -14,6 +13,7 @@ import {
 } from 'vba-interpreter/runtime';
 import { NEW_ENUM } from '../bridge/names';
 import { arrayStore } from './array-store';
+import { brokenLoop } from './broken-loop';
 import { dropLoop } from './lifetime';
 import { dispatchName } from './lookup';
 import { runtimeObject } from './runtime-object';
@@ -22,18 +22,24 @@ import { isScalar, needsObject, vbMember } from './statements';
 import { fromStored, fromVariant, toValue, type Variant } from './values';
 
 /**
- * `For Each x In obj`: arrays and iterables as they are. An unallocated array raises 92, Nothing 91
- * and a value without elements 13, 424 or 438. With inline Resume Next, a simple control variable
- * retains its value and the body runs once on the broken loop.
+ * `For Each x In obj`: arrays and iterables as they are. An unallocated array raises 92, Nothing
+ * 424, another value 13 and an object without elements 438. With inline Resume Next, a simple control variable
+ * retains its value and the body runs once on the broken loop. `itself` is `For Each v In v`: the
+ * first element would replace the array, which the loop keeps locked (error 10).
  */
-export function each(target: Variant, resumeItem?: readonly [Variant]): Iterable<Variant> {
+export function each(
+	target: Variant,
+	resumeItem?: readonly [Variant],
+	itself = false,
+): Iterable<Variant> {
 	try {
+		if (itself && arrayStore(target)?.data.length) throw new VbaRuntimeError(10);
 		return elementsOf(target);
 	} catch (error) {
 		dropLoop(target);
 		if (!resumeItem || !(error instanceof VbaRuntimeError)) throw error;
 		session().err.capture(error);
-		return resumeItem;
+		return brokenLoop(resumeItem, itself && error.number === 10 ? 10 : 92);
 	}
 }
 
@@ -44,8 +50,8 @@ function elementsOf(target: Variant): Iterable<Variant> {
 	if (store?.rank === 0) throw new VbaRuntimeError(92);
 	if (store) return locking(store, target as Iterable<Variant>);
 	if (Array.isArray(target)) return target;
-	if (target === undefined || toValue(target).vt === VT.Null) throw new VbaRuntimeError(424);
-	if (target !== null && isScalar(target)) throw new VbaRuntimeError(13);
+	if (target === null) throw new VbaRuntimeError(424);
+	if (isScalar(target)) throw new VbaRuntimeError(13);
 	needsObject(target, '_NewEnum');
 	const name = dispatchName(target, NEW_ENUM);
 	const values = name ? vbMember(target, name) : target;
@@ -76,19 +82,6 @@ export function popReturn(stack: Pick<string[], 'pop'>): string {
 	const to = stack.pop();
 	if (to === undefined) throw new VbaRuntimeError(3);
 	return to;
-}
-
-/**
- * A bound of a For loop from a Variant, for JavaScript to compare: Empty is 0, a String its number
- * (`start` keeps it, as the counter does), and Null raises 94.
- */
-export function loopBound(value: Variant, start?: 'start'): Variant {
-	const v = scalar(toValue(value));
-	if (v.vt === VT.Null) throw new VbaRuntimeError(94);
-	if (v.vt === VT.Empty) return 0;
-	if (v.vt !== VT.String) return value;
-	const number = toDbl(v, session());
-	return start ? value : number;
 }
 
 /** Next adds the frozen Step to the value currently in the loop variable. */

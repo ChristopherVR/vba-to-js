@@ -1,6 +1,12 @@
 // The Variant `For` loop test, and the `For Each` cursor that holds the Variant it walks. (The
 // cursors are the runtime's `ForEachCursor`.)
-import { ForEachCursor, VbaRuntimeError, type Value, type VbaArray } from 'vba-interpreter/runtime';
+import {
+	ForEachCursor,
+	VbaRuntimeError,
+	type VbaSession,
+	type Value,
+	type VbaArray,
+} from 'vba-interpreter/runtime';
 
 /**
  * The cursor of an array a Variant holds, which takes no other value inside the loop. Generated
@@ -36,8 +42,24 @@ class LockingCursor extends ForEachCursor {
 }
 
 /** The cursor of a loop; with `holds`, the Variant that holds the array takes no other value. */
-export const each = (v: Value | VbaArray, holds = false): ForEachCursor =>
-	holds && 'vt' in v && v.vt === 8192 ? new LockingCursor(v, v.v) : new ForEachCursor(v);
+export function each(v: Value | VbaArray, holds = false): ForEachCursor {
+	if (!('vt' in v)) return new ForEachCursor(v);
+	if (v.vt === 9 && v.v === null) throw new VbaRuntimeError(424);
+	if (v.vt < 2) throw new VbaRuntimeError(13);
+	return holds && v.vt === 8192 ? new LockingCursor(v, v.v) : new ForEachCursor(v);
+}
+
+/** What a failed start leaves: the body runs once, and its Next raises error 92. */
+export function brokenEach(session: VbaSession): ForEachCursor {
+	const cursor = ForEachCursor.broken();
+	const { next } = cursor;
+	let runs = 0;
+	cursor.next = () => {
+		if (runs++ === 1) session.err.capture(new VbaRuntimeError(92));
+		return next();
+	};
+	return cursor;
+}
 
 /**
  * The test of a `For` loop over Variants: is `counter` still within `end`, given the sign of
@@ -56,4 +78,36 @@ export function forContinues(
 		throw new VbaRuntimeError(94);
 	}
 	return stepSign >= 0 ? c <= 0 : c >= 0;
+}
+
+/** How wide each type is as the bound of a Variant counter, and what the loop counts in. */
+const COUNTED: Readonly<Record<number, number>> = {
+	0: 17,
+	2: 2,
+	3: 3,
+	4: 5,
+	5: 5,
+	6: 6,
+	7: 7,
+	8: 5,
+	11: 2,
+	14: 14,
+	17: 17,
+	20: 20,
+};
+const WIDER: readonly number[] = [17, 2, 3, 20, 5, 6, 7, 14];
+
+/**
+ * The type a `For` loop with a Variant counter counts in: the widest of its bounds, a Single or a
+ * String as a Double. A Decimal start with any other end counts in Dates, as Excel does.
+ */
+export function forType(start: Value, end: Value, step: Value | null): number {
+	const [first, last, by] = [start, end, step].map((v) => {
+		if (!v) return 17;
+		const vt = COUNTED[v.vt];
+		if (vt === undefined) throw new VbaRuntimeError(v.vt === 1 ? 94 : 13);
+		return vt;
+	}) as [number, number, number];
+	const wider = (a: number, b: number): number => (WIDER.indexOf(a) >= WIDER.indexOf(b) ? a : b);
+	return wider(first === 14 && last !== 14 ? 7 : wider(first, last), by);
 }

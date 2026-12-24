@@ -18,9 +18,57 @@ import {
 	type Value,
 	type VbaObject,
 } from 'vba-interpreter/runtime';
-import { isLateTarget } from './adapt';
+import { isLateTarget } from './late-target';
+import { settleMember } from './library-arguments';
 import { whileAllHeld } from './holding';
 import { isP } from './promise';
+
+/** Whether `o` is the runtime's Collection. */
+export const isCollection = (o: VbaObject): boolean =>
+	isCountingStore(o) && o.typeName() === 'Collection';
+
+/** Reads an item of a Collection, an object given as its index through its default member. */
+function itemOf(
+	o: VbaObject,
+	name: string,
+	args: readonly Value[],
+	awaits: Awaits,
+): MaybePromise<Value> {
+	const given = settleMember(o, name, args, undefined, awaits);
+	return isP(given) ? given.then((a) => o.get(name, a.args)) : o.get(name, given.args);
+}
+
+/** Gives `value` to the object an item of a Collection is; any other item raises `refused`. */
+export function letItem(
+	o: VbaObject,
+	name: string,
+	args: readonly Value[],
+	value: Value,
+	lets: Lets,
+	refused: 424 | 451,
+): MaybePromise<void> {
+	const store = (item: Value): MaybePromise<void> => {
+		if (item.vt !== 9) throw new VbaRuntimeError(refused);
+		return lets.ldef(item, value);
+	};
+	const item = itemOf(o, name, args, lets.awaits);
+	return isP(item) ? item.then(store) : store(item);
+}
+
+/** `Set c(i) = o` on a Collection: its Item cannot be set (424), once it is found (9 or 5). */
+export function refuseSet(
+	o: VbaObject,
+	name: string,
+	args: readonly Value[],
+	awaits: Awaits,
+): MaybePromise<never> {
+	const refuse = (): never => {
+		throw new VbaRuntimeError(424);
+	};
+	if (!/^(?:item)?$/i.test(name)) throw new VbaRuntimeError(438);
+	const item = itemOf(o, name, args, awaits);
+	return isP(item) ? item.then(refuse) : refuse();
+}
 
 /** `Let` for one program: `awaits` sees each host Promise the runtime waits on itself. */
 export class Lets {
@@ -48,6 +96,13 @@ export class Lets {
 		value: Value,
 		named?: NamedArgs,
 	): MaybePromise<void> {
+		// Only a Collection's items take a value: Count and its methods are no properties to set.
+		if (isCollection(o) && /^count$/i.test(name)) throw new VbaRuntimeError(438);
+		if (isCollection(o) && /^(?:item)?$/i.test(name) && args.length > 0 && !named) {
+			if (args.length > 1) throw new VbaRuntimeError(450);
+			// Item is read-only: an object it gives takes the value, and for any other item error 424.
+			return letItem(o, name, args, value, this, 424);
+		}
 		const keep = isCountingStore(o) ? undefined : escape;
 		return hostLet(o, name, args, value, keep, named, this.awaits);
 	}

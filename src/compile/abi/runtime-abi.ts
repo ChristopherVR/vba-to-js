@@ -114,6 +114,9 @@ export const RT_MEMBER_LIST = [
 	'fieldRef',
 	'fieldN',
 	'refN',
+	'refO',
+	'wr',
+	'wrAt',
 	'rd',
 	'elN',
 	'ix',
@@ -128,8 +131,9 @@ export const RT_MEMBER_LIST = [
 	'redimV',
 	'lb',
 	'ub',
-	'bnd',
+	'made',
 	'assignArr',
+	'arrFor',
 	'udt',
 	'newUdt',
 	// errors
@@ -172,6 +176,7 @@ export const RT_MEMBER_LIST = [
 	'eachBroken',
 	'forCont',
 	'forStep',
+	'forType',
 	'hs',
 	// late-bound names
 	'global',
@@ -185,8 +190,7 @@ export const RT_MEMBER_LIST = [
 	// the VBA library, and the class instance behind an object value
 	'self',
 	'setv',
-	'putObject',
-	'recv',
+	'callOn',
 	'nuls',
 	'midSet',
 	'midBSet',

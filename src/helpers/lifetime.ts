@@ -115,7 +115,15 @@ function endStatement(locals: unknown[] = []): undefined | Promise<void> {
 	// What a call was lent goes when it returns, before the statement stores what it gave.
 	frame.giveBack();
 	look();
-	return due.size ? collect(activity.depth, frame.since) : undefined;
+	const { failing } = activity;
+	activity.failing = false;
+	if (!due.size) return undefined;
+	// What a failed statement drops terminates before its error reaches Err.
+	const restore = failing ? session().err.save() : undefined;
+	const collected = collect(activity.depth, frame.since);
+	if (collected) return collected.then(restore);
+	restore?.();
+	return undefined;
 }
 
 /** Ends a statement: what it dropped terminates. */

@@ -136,6 +136,18 @@ export function coerceLet(
 		return call(x.helper('asByteArray'), args);
 	}
 	const source = x.typeOf(e);
+	if (target.kind === 'array' && source.kind === 'variant' && !x.calls.fromHost(e)) {
+		const of = target.element;
+		const type =
+			of.kind === 'scalar'
+				? of.name
+				: of.kind === 'variant'
+					? 'Variant'
+					: of.kind === 'object'
+						? 'Object'
+						: null;
+		if (type) return call(x.helper('asArray'), [x.expr(e), str(type)]);
+	}
 	if (target.kind === 'variant' && source.kind !== 'object') {
 		const result = variantExpr(x, e);
 		if (source.kind !== 'array' && source.kind !== 'variant') return result;

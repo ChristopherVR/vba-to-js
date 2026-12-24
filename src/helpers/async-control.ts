@@ -1,6 +1,7 @@
 // The awaited forms of the helpers that run a translated function (`On Error Resume Next`, named
 // arguments, a Property Let after its value), create an object, raise an event or keep a loop's
 // place, and the call depth of procedures that wait.
+import { brokenLoop } from './broken-loop';
 import {
 	debugPrint,
 	flushDebug,
@@ -17,6 +18,7 @@ import { dropLoop, syncObjectsAsync } from './lifetime';
 import { machineState } from './machine-state';
 import { Debug, flushLater, printParts } from './objects';
 import { orderedArgs } from './runtime-object';
+import { setReference, type AnyClass } from './object-checks';
 import { session } from './session';
 import type { Ref } from './types';
 import { fromVariant, toValue, type Variant } from './values';
@@ -88,12 +90,16 @@ export const ErrAsync = {
 		}
 	},
 	/** `Err.resumeItems` with a collection or a handler that waits. */
-	async resumeItems<T>(items: () => T | Promise<T>, recover?: () => unknown): Promise<T | never[]> {
+	async resumeItems<T>(
+		items: () => Iterable<T> | Promise<Iterable<T>>,
+		recover?: () => unknown,
+		item: readonly NoInfer<T>[] = [],
+	): Promise<Iterable<T>> {
 		try {
 			return await items();
 		} catch (e) {
 			await ErrAsync.capture(e, recover);
-			return [];
+			return brokenLoop(item);
 		}
 	},
 };
@@ -110,7 +116,7 @@ export async function boundArgsAsync<const T extends readonly string[]>(
 }
 
 /** The right side of an assignment, then the indices of a store that waits. */
-export async function vbStorePropertyAsync<T>(
+export async function vbStorePropertyAsync<const T>(
 	value: T,
 	store: (value: T) => unknown,
 ): Promise<void>;
@@ -236,8 +242,8 @@ class MachineStateAsync {
 		return this.state.begin(slot, place, type, ...range);
 	}
 
-	advance(slot: number): boolean {
-		return this.state.advance(slot);
+	advance(slot: number, place?: Ref<Variant>, type?: VbaTypeName, steps?: boolean): boolean {
+		return this.state.advance(slot, place, type, steps);
 	}
 
 	async openEach(slot: number, collection: Variant): Promise<void> {
@@ -259,29 +265,43 @@ class MachineStateAsync {
 		}
 	}
 
-	async fetch(slot: number, target: Ref<Variant>): Promise<boolean> {
-		const more = await this.next(slot, target);
+	async fetch(
+		slot: number,
+		target: Ref<Variant>,
+		none?: null,
+		...classes: readonly AnyClass[]
+	): Promise<boolean> {
+		const more = await this.next(slot, target, none, classes);
 		await syncObjectsAsync();
 		return more;
 	}
 
-	private async next(slot: number, target: Ref<Variant>): Promise<boolean> {
+	private async next(
+		slot: number,
+		target: Ref<Variant>,
+		none: null | undefined,
+		classes: readonly AnyClass[],
+	): Promise<boolean> {
 		const cursor = this.cursors.get(slot);
 		if (!cursor) return false;
+		const held = (item: Variant): Variant =>
+			none === null ? setReference(item, ...classes) : item;
 		if (cursor instanceof ForEachCursor) {
 			const more = await cursor.next();
-			if (more && !cursor.broken) target.value = fromVariant(cursor.current);
+			if (!more && cursor.broken) session().err.capture(new VbaRuntimeError(92));
+			if (cursor.broken) return more;
+			target.value = more ? held(fromVariant(cursor.current)) : none;
 			return more;
 		}
 		const result = await cursor.next();
-		if (result.done) return false;
-		target.value = await result.value;
-		return true;
+		target.value = result.done ? none : held(await result.value);
+		return !result.done;
 	}
 
-	async closeEach(slot: number): Promise<void> {
+	async closeEach(slot: number, opens = false): Promise<void> {
 		const cursor = this.cursors.get(slot);
-		this.cursors.delete(slot);
+		if (opens) this.cursors.set(slot, ForEachCursor.broken());
+		else this.cursors.delete(slot);
 		if (cursor instanceof ForEachCursor) cursor.close();
 		else await cursor?.return?.();
 	}

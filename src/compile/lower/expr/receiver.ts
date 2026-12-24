@@ -1,15 +1,26 @@
-// The object of a late-bound call. What is no object raises its error before the arguments run.
+// The call of a method on an object. Office evaluates the arguments before it finds out that the
+// object is Nothing, which matters when they run code.
 import type { Expression } from 'vba-interpreter/lang';
-import { rtCall } from '../../ir/build';
+import { array, call, rtCall } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import type { Lowering } from '../lowering';
 import { isInert } from '../runs-code';
 
-/** `object`, checked first when evaluating `args` can run code. */
-export function checkedReceiver(
+/** `method(receiver, ...args)`, where `receiver` is `$.self(object)`, `$me` or null. */
+export function callMethod(
 	L: Lowering,
-	object: JsExpr,
-	args: readonly (Expression | null)[],
+	method: JsExpr,
+	receiver: JsExpr | null,
+	args: readonly JsExpr[],
+	sources: readonly (Expression | null | undefined)[],
 ): JsExpr {
-	return args.every((e) => !e || isInert(L.ctx.bound, e)) ? object : rtCall('recv', object);
+	const object =
+		receiver?.k === 'call' && receiver.callee.k === 'rt' && receiver.callee.member === 'self'
+			? receiver.args[0]
+			: undefined;
+	// A conversion can fail too, which is then the error of the call.
+	const inert = args.every((a) => a.k === 'lit' || a.k === 'id');
+	if (object && !(inert && sources.every((e) => !e || isInert(L.ctx.bound, e))))
+		return rtCall('callOn', method, object, array([...args]));
+	return call(method, ...(receiver ? [receiver] : []), ...args);
 }

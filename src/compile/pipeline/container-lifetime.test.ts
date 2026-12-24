@@ -220,7 +220,7 @@ const CASES: [name: string, body: string, expected: string, more?: string][] = [
 	[
 		'For Each over an array nothing else holds',
 		'Dim e: For Each e In Array(Mk("a"), Mk("b")): Say e.N: Next: Say 1: Set e = Nothing: Say 2',
-		'a b ta 1 tb 2',
+		'a b ta tb 1 2',
 	],
 	[
 		'With over a record nothing else holds',
@@ -245,7 +245,7 @@ const CASES: [name: string, body: string, expected: string, more?: string][] = [
 	[
 		'arguments of a call that fails',
 		'Dim h As New Holder: On Error Resume Next: h.Take Mk("a"), 5: Say Err.Number: h.Take Mk("b"), Mk(1 / 0): Say Err.Number',
-		'ta 13 tb 11',
+		'ta 424 tb 11',
 	],
 	[
 		'an error that leaves a procedure',

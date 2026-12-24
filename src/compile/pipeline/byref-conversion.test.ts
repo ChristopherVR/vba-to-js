@@ -43,17 +43,18 @@ async function run(
 	return out;
 }
 
+// A late-bound call converts nothing: a variable of another type than the parameter's is error 13.
 describe('ByRef arguments of another type', () => {
 	it.each([
-		['Dim i As Integer: i = 1: o.Add i, 1: Debug.Print TypeName(i) & i', ['Long2', 'Integer2']],
-		['Dim i As Integer: i = 1: o.Add i, 40000', ['Long40001', 'Overflow']],
+		['Dim i As Integer: i = 1: o.Add i, 1: Debug.Print TypeName(i) & i', ['Type mismatch']],
+		['Dim i As Integer: i = 1: o.Add i, 40000', ['Type mismatch']],
 		['Dim l As Long: l = 1: o.Add l, 1: Debug.Print l', ['Long2', '2']],
-		['Dim v: v = "3": o.Add v, 1: Debug.Print TypeName(v) & v', ['Long4', 'Long4']],
-		['Dim a(1) As Integer: a(1) = 1: o.Add a(1), 1: Debug.Print a(1)', ['Long2', '2']],
-		['Dim s: s = 5: o.Text s: Debug.Print TypeName(s) & s', ['String5!']],
+		['Dim v: v = "3": o.Add v, 1: Debug.Print TypeName(v) & v', ['Type mismatch']],
+		['Dim a(1) As Integer: a(1) = 1: o.Add a(1), 1: Debug.Print a(1)', ['Type mismatch']],
+		['Dim s: s = 5: o.Text s: Debug.Print TypeName(s) & s', ['Type mismatch']],
 		['Dim s: s = "x": o.Add s, 1', ['Type mismatch']],
 		['Dim i As Integer: i = 1: On Error Resume Next: o.Fails i: Debug.Print i', ['1']],
-		['Dim v: Set v = New K: o.Swap v: Debug.Print v Is Nothing', ['K', 'True']],
+		['Dim v: Set v = New K: o.Swap v: Debug.Print v Is Nothing', ['Type mismatch']],
 		['Dim v: v = 5: o.Swap v', ['Type mismatch']],
 	])('%s', async (body, expected) => {
 		expect(await run(body)).toEqual(expected);
@@ -71,7 +72,7 @@ describe('ByRef arguments of another type', () => {
 		expect(await run('Dim v: Set v = o: S v', sub)).toEqual(refused);
 		expect(await run('Dim n As Long: S n', sub)).toEqual(refused);
 		expect(await run('S o: S (o): Dim v: Set v = o: S (v)', sub)).toEqual([]);
-		expect(await run('Dim v: v = Array(5): S v(0)', sub)).toEqual(['Type mismatch']);
+		expect(await run('Dim v: v = Array(5): S v(0)', sub)).toEqual(['Object required']);
 	});
 });
 

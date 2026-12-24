@@ -60,7 +60,13 @@ export class IterationWriter {
 					: false;
 			let element: string;
 			// An existing variable, also one of another module, is the loop's own (`For Each x In xs`).
-			const direct = known && id && /^[A-Za-z]\w*$/.test(this.x.text(id)) ? this.x.text(id) : null;
+			// So is a module's variable in translated code (`for (this.Row of rows)`).
+			const own =
+				pattern.type === 'MemberExpression' &&
+				pattern.object.type === 'ThisExpression' &&
+				!this.x.ctx.handwritten;
+			const named = (known && id) || own ? this.x.text(pattern as B.Expression) : '';
+			const direct = /^[A-Za-z]\w*$/.test(named) ? named : null;
 			if (direct) element = direct;
 			else if (id && (left.type === 'VariableDeclaration' || !known)) {
 				const { name, dim } = proc.localName(id.name, 'Variant');

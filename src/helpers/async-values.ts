@@ -5,7 +5,7 @@ import { VbaRuntimeError, VT, noMember } from 'vba-interpreter/runtime';
 import { DEFAULT_GET } from '../bridge/names';
 import { arrayStore } from './array-store';
 import { copyArray } from './arrays';
-import { DEFAULT_MEMBER_NAMES, dispatchName, find, read } from './lookup';
+import { defaultNames, dispatchName, find, read } from './lookup';
 import { isPart } from './objects';
 import { runtimeObject } from './runtime-object';
 import { fromVariant, toValue, type Variant } from './values';
@@ -23,7 +23,7 @@ export async function readDefaultAsync(target: object): Promise<Variant> {
 	const bridge = runtimeObject(target);
 	if (bridge) return await bridge.invoke('get', '', []);
 	const key = dispatchName(target, DEFAULT_GET);
-	const name = find(target, key ? [key] : DEFAULT_MEMBER_NAMES) ?? noMember('');
+	const name = find(target, defaultNames(target, DEFAULT_GET)) ?? noMember('');
 	const member: unknown = await read(target, name);
 	if (typeof member !== 'function') return fromVariant(toValue(member));
 	if (member.length > 0) throw new VbaRuntimeError(key ? 449 : 450);

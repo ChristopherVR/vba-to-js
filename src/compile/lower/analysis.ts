@@ -66,6 +66,12 @@ const readsPlaces = (p: BoundProcedure): boolean =>
 			(q.passing === 'ByRef' && (q.type.kind === 'object' || q.type.kind === 'variant')),
 	);
 
+/** Whether `p` can store through a reference to a variable declared as an object. */
+const storesThrough = (p: BoundProcedure): boolean =>
+	p.params.some(
+		(q) => q.paramArray || (q.passing === 'ByRef' && q.type.kind === 'variant' && q.usage.written),
+	);
+
 const LOOPS = new Set<string>(['DoLoop', 'While', 'For', 'ForEach']);
 
 type AnyNode = Parameters<typeof forEachChild>[0];
@@ -127,6 +133,11 @@ export class ProgramAnalysis {
 	 * makes the object where it is read, so what reads one waits too.
 	 */
 	lazyWaits = false;
+	/**
+	 * An object variable can be given to a ByRef Variant: a value stored there goes to the default
+	 * member of its object, which may wait.
+	 */
+	letsThrough: boolean;
 	private readonly lazyClasses = new Set<BoundModule>();
 	private readonly terminators: BoundProcedure[] = [];
 	private listsForms = false;
@@ -144,6 +155,7 @@ export class ProgramAnalysis {
 			if (t) this.terminators.push(t);
 		}
 		this.ownDefaults = bound.modules.some((m) => m.hasMe && m.defaultMember != null);
+		this.letsThrough = this.ownDefaults;
 		this.usesAddresses = procs.some((p) => [...p.facts.library].some((e) => ADDRESS.has(e.name)));
 		// `UserForms` lists a form until its last reference goes, and an object handles events until
 		// then.
@@ -223,13 +235,16 @@ export class ProgramAnalysis {
 			if (!proc) continue;
 			const given = (p: ParamSymbol, i: number): boolean => {
 				const e = inv.site.params[i]?.expression;
+				if (e && p.type.kind === 'variant' && this.bound.typeOf(e).kind === 'object')
+					this.letsThrough ||= p.passing === 'ByRef';
 				if (p.type.kind !== 'scalar') return false;
 				// The last parameter of a Property Let is given the value assigned.
 				if (!e) return proc === inv.group.let && i === proc.params.length - 1;
 				const { kind } = this.bound.typeOf(e);
 				return kind === 'object' || kind === 'variant';
 			};
-			if (proc.params.some(given)) this.asked.add(proc);
+			// Every parameter is looked at: `given` also notes the objects a Variant is given.
+			if (proc.params.map(given).includes(true)) this.asked.add(proc);
 		}
 	}
 
@@ -376,7 +391,8 @@ export class ProgramAnalysis {
 				scan.interfaceCall ||
 				scan.waits ||
 				f.implicitCalls ||
-				[...f.library].some((e) => e.async)
+				[...f.library].some((e) => e.async) ||
+				(this.letsThrough && storesThrough(p))
 			) {
 				this.asyncProcs.add(p);
 			}

@@ -90,6 +90,16 @@ export class ForHeader {
 			const v = this.bounds.get(e.name);
 			if (v) return this.x.write(v);
 		}
+		// `bounds.last` of `const bounds = forBounds(first, last, step)`.
+		if (e.type === 'MemberExpression' && !e.computed && e.object.type === 'Identifier') {
+			const v = this.bounds.get(e.object.name);
+			if (v?.type === 'CallExpression' && this.x.calls.helperName(v.callee) === 'forBounds') {
+				const at = ['first', 'last', 'step'].indexOf((e.property as B.Identifier).name);
+				const given = v.arguments[at];
+				if (given) return this.x.write(given as B.Expression);
+				if (at === 2) return { text: '', prec: PREC.atom };
+			}
+		}
 		return this.x.write(e);
 	}
 
@@ -134,6 +144,7 @@ export class ForHeader {
 			const [target, , delta] = u.right.arguments;
 			if (!target || !same(target)) return null;
 			if (delta) step = this.bound(delta as B.Expression);
+			if (step?.text === '') step = null;
 			up = s.test.type !== 'BinaryExpression' || s.test.operator !== '>=';
 		} else if (u.type === 'UpdateExpression' && same(u.argument)) up = u.operator === '++';
 		else if (

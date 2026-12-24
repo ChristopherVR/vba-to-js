@@ -27,6 +27,10 @@ export const WATCHED_FIELDS = '@vba:events';
 export const EXACT_MEMBERS = '@vba:exact';
 /** Indexed property methods and ByRef positions, keyed by lower-case member name. */
 export const DISPATCH_PREFIX = '@vba:dispatch:';
+/** The parameters of a Sub that has none, in place of the empty list of a function. */
+export const NO_RESULT = '!';
+/** The parameters of a public variable that late-bound code calls or gives arguments. */
+export const FIELD_MEMBER = '=';
 /**
  * How late-bound code stores into the members it names, `total=field:3,rate=let:5,owner=set`: a
  * variable of type Long, a Property Let that takes a Double and one with a Property Set only. The

@@ -1,6 +1,7 @@
 // References to the variables of the program, as generated code passes them.
 import { copyValue, type MaybePromise, type Ref, type Value } from 'vba-interpreter/runtime';
 import { ensured, type LazyPlace } from './lazy';
+import { letHeld, type PutPlace } from './object-let';
 import { sy } from './promise';
 
 /** A variable of the program given by reference. */
@@ -17,8 +18,18 @@ export class VariableRef implements Ref {
 	}
 }
 
+/** A variable declared as an object: a value that is none goes to its object's default member. */
+export class ObjectRef extends VariableRef implements PutPlace {
+	override set(v: Value): void {
+		sy(this.put(v));
+	}
+	put(v: Value): MaybePromise<void> {
+		return v.vt === 9 ? super.set(v) : letHeld(this.get(), v);
+	}
+}
+
 /** A variable declared As New: `peek` is what it holds without making its object. */
-export class LazyRef extends VariableRef implements LazyPlace {
+export class LazyRef extends ObjectRef implements LazyPlace {
 	constructor(
 		readonly peek: () => Value,
 		store: (v: Value) => void,

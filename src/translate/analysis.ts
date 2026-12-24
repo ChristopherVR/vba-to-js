@@ -72,6 +72,8 @@ export class ProgramFacts {
 	setsElements = false;
 	/** A Single is declared, written or converted to somewhere, so a Variant may hold one. */
 	usesSingles = false;
+	/** The program asks for the type of a value (`TypeName`, `VarType`). */
+	namesTypes = false;
 	readonly refParams = new Set<ParamSymbol>();
 	/** ParamArrays whose elements the procedure writes: the caller's variables change. */
 	readonly writtenRests = new Set<ParamSymbol>();
@@ -217,6 +219,7 @@ export class ProgramFacts {
 			if (first && !this.usesByteStrings && isByteArray(this.bound.typeOf(e)))
 				this.usesByteStrings = true;
 			if (first && !this.usesSingles) this.usesSingles = isSingle(this.bound.typeOf(e));
+			if (first && e.kind === 'Name') this.namesTypes ||= /^(typename|vartype)$/i.test(e.name.name);
 			if (first && e.kind === 'MemberAccess') {
 				const b = this.bound.binding(e);
 				if (b?.kind === 'member' && !this.interfaceGroup(e)) {
@@ -281,6 +284,8 @@ export class ProgramFacts {
 				node.args,
 				this.interfaceGroup(target),
 				(place, param) => {
+					// A variable of another type is an error, which only a reference to it shows.
+					if (first && this.isOtherType(place, param)) this.refParams.add(param);
 					this.byRef(place, param, first, module);
 					return !first && this.written(param);
 				},
@@ -303,6 +308,13 @@ export class ProgramFacts {
 		}
 	}
 
+	private isOtherType(place: Expression, { type }: ParamSymbol): boolean {
+		const given = this.bound.typeOf(place);
+		if (type.kind === 'object') return given.kind !== 'object';
+		if (type.kind !== 'scalar') return false;
+		return given.kind !== 'scalar' || given.vt !== type.vt;
+	}
+
 	/** The types of the members this may store into must be known when it runs. */
 	private lateStore(target: Expression): void {
 		if (target.kind !== 'MemberAccess' || this.bound.binding(target)?.kind !== 'member') return;
@@ -314,6 +326,17 @@ export class ProgramFacts {
 		const receiver = e.object ?? this.bound.withBlock(e)?.statement.object;
 		const type = receiver && refinedType(this.bound, receiver);
 		return type?.kind === 'object' && !!type.classModule;
+	}
+
+	/** Whether `object.Member` is a variable of a class of the project, known when it is translated. */
+	isField(e: Expression): boolean {
+		if (e.kind !== 'MemberAccess') return false;
+		const receiver = e.object ?? this.bound.withBlock(e)?.statement.object;
+		const type = receiver && refinedType(this.bound, receiver);
+		const module =
+			type?.kind === 'object' && type.classModule && this.bound.module(type.classModule);
+		const name = e.member.name.toLowerCase();
+		return !!module && module.variables.some((v) => v.isPublic && v.name.toLowerCase() === name);
 	}
 
 	/** `CallByName o, "Name", kind`: a member of that name, or any when the name is computed. */

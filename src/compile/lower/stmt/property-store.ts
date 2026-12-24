@@ -11,13 +11,13 @@ import {
 	type PropertyGroup,
 } from 'vba-interpreter/semantic';
 import { interfaceMember as qualified } from '../../abi/interface-member';
-import { array, assign, call, exprStmt, lit, rt, rtCall } from '../../ir/build';
+import { array, assign, exprStmt, lit, rt, rtCall } from '../../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../../ir/nodes';
 import { holdsObjects } from '../analysis';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import { recordFrom, type Conversion } from '../expr/conversion';
-import { checkedReceiver } from '../expr/receiver';
+import { callMethod } from '../expr/receiver';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
 
@@ -47,7 +47,7 @@ export class PropertyStoreLowerer {
 				return a?.expression ? this.L.value(a.expression) : rt('MISSING');
 			});
 			const name = lit(qualified(proc.module.name, proc.name));
-			const object = held.lend(this.receiverOf(target, given, source), [...given, source]);
+			const object = held.lend(this.object(target), [...given, source]);
 			const indices = array(held.list(given.slice(0, values.length), values, source));
 			const store = rtCall(set ? 'mset' : 'mlet', object, name, indices, value);
 			return [exprStmt(this.L.settle(store))];
@@ -60,14 +60,22 @@ export class PropertyStoreLowerer {
 		const last = { source, value: t.ref, conversion: this.valueConversion(proc, source) };
 		const { args, drops } = this.L.calls.native.lower(proc, site, backs, last);
 		const receiver = this.receiver(target, proc, [...given, source], drops);
-		const r = receiver && receiver !== ME ? this.hoist(receiver) : { pre: [], ref: receiver };
-		const callExpr = call(id, ...(r.ref ? [r.ref] : []), ...args);
+		const r = this.evaluated(receiver);
+		const callExpr = callMethod(this.L, id, r.ref, args, [...given, source]);
 		const called = this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc));
 		return [
 			...r.pre,
 			...t.pre,
 			exprStmt(backs.length > 0 ? rtCall('back', called, ...backs) : called),
 		];
+	}
+
+	/** The object of the call evaluated first, and found to be Nothing last. */
+	private evaluated(receiver: JsExpr | null): { pre: JsStmt[]; ref: JsExpr | null } {
+		const object = receiver?.k === 'call' ? receiver.args[0] : undefined;
+		if (!object) return { pre: [], ref: receiver };
+		const { pre, ref } = this.hoist(object);
+		return { pre, ref: rtCall('self', ref) };
 	}
 
 	/** Evaluates `e` now into a temporary, so what follows is evaluated after it. */
@@ -130,21 +138,6 @@ export class PropertyStoreLowerer {
 		if (target.kind === 'MemberAccess')
 			return rtCall('self', this.L.held.lend(this.object(target), later, drops));
 		return ME;
-	}
-
-	/** The object of a member of an interface: with arguments, it is checked before they run. */
-	private receiverOf(
-		target: Expression,
-		given: readonly (Expression | null | undefined)[],
-		source: Expression | null,
-	): JsExpr {
-		const object = this.object(target);
-		if (given.length === 0) return object;
-		return checkedReceiver(
-			this.L,
-			object,
-			[...given, source].map((e) => e ?? null),
-		);
 	}
 
 	object(target: Expression): JsExpr {

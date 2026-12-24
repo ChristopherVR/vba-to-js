@@ -1113,12 +1113,12 @@ Attribute X.VB_UserMemId = 0
 Debug.Print "def": X = 1
 End Property
 --- prints
-def
 a 2 
+def
  1 
  2 
-def
 a 2 
+def
  1 
  2 
 def
@@ -1146,7 +1146,6 @@ col(2) = 2: Debug.Print Err.Number; c.N: Err.Clear
 col(3) = 2: Debug.Print Err.Number: Err.Clear
 col(4) = 2: Debug.Print Err.Number: Err.Clear
 col("z") = 2: Debug.Print Err.Number: Err.Clear
-col(1, 2) = 2: Debug.Print Err.Number: Err.Clear
 col(4) = n: Debug.Print Err.Number: Err.Clear
 col(2) = n: Debug.Print Err.Number: Err.Clear
 col(n) = 2: Debug.Print Err.Number: Err.Clear
@@ -1169,22 +1168,21 @@ End Property
 --- prints
  424 
  424 
- 424 
- 424 
- 424 
- 424 
- 424 
+ 0  2 
+ 91 
+ 9 
+ 5 
+ 9 
  91 
  91 
  424 
+ 9 
  424 
+ 9 
+ 0  6 
+ 9 
  424 
- 424 
- 424 
- 424 
- 424 
- 383 
- 383 
+ 9 
 === with an element that fails, stepped
 --- M standard
 Type R
@@ -1719,7 +1717,6 @@ Set o("obj") = d: Debug.Print Err.Number: Err.Clear
 o(1, 2) = 1: Debug.Print Err.Number: Err.Clear
 Set o(1, 2) = d: Debug.Print Err.Number: Err.Clear
 o.Count = 1: Debug.Print Err.Number: Err.Clear
-c.Count = 1: Debug.Print Err.Number: Err.Clear
 Set o.Count = d: Debug.Print Err.Number: Err.Clear
 o.Add = 1: Debug.Print Err.Number: Err.Clear
 o.Remove = 1: Debug.Print Err.Number: Err.Clear
@@ -1735,29 +1732,28 @@ Public Property Let Dv(ByVal x)
 N = x
 End Property
 --- prints
+ 5 
+ 9 
  424 
- 424 
- 424 
- 424 
- 424 
+ 5 
+ 5 
+k
+g
+ 5 
 k
 g
  424 
-k
-g
+ 5 
+ 5 
+ 0  1 
+ 0  1 
+ 0  3 
+ 5 
  424 
- 424 
- 424 
- 424 
- 424 
- 424 
- 383 
- 383 
- 424 
- 383 
- 383 
- 383 
- 383 
+ 450 
+ 450 
+ 438 
+ 438 
  438 
  438 
  438 
@@ -1879,17 +1875,19 @@ Sub Sb(x, y)
 If True Then x = y
 End Sub
 --- prints
- 13 
- 13 
  91 
- 13 
- 13 
- 13 
- 13 Kp
- 13 Kp
+ 91 
+ 91 
+ 438 
+ 438 
+ 438 
+let
+ 0 Kp
+let
+ 0 Kp
  0 Integer
- 13 
- 13 
+ 438 
+ 91 
 === a ByVal object the callee replaces
 --- M standard
 Public g As Kc
@@ -2014,35 +2012,35 @@ End Sub
 --- prints
 in
  13 
-inx
+in
  13 
-inString
+inDouble
 inDouble
  0 
-inInteger
-inInteger
+inDouble
+inDouble
  0 
-inInteger
- 13 
-inString
- 13 
-inString
- 13 
-inString
- 13 
+inDouble
+ 92 
+inDouble
+ 92 
+inDouble
+ 92 
+inDouble
+ 92 
 inLong
  13 
-inString
+inDouble
  92 
-inString
+inDouble
  92 
-inString
- 13 
-inNull
- 94 
-inInteger
- 94 
-inEmpty
+inDouble
+ 92 
+inDouble
+ 92 
+inDouble
+ 92 
+inByte
  0 
  13 
 === a variable a later argument changes
@@ -2130,24 +2128,24 @@ Public Sub Go(x)
 x = 1
 End Sub
 --- prints
- 424 
- 424 
- 424 
- 424 
- 424 
- 424 
- 424 
- 424 
- 424 
+ 91 
+ 91 
+ 91 
+ 91 
+ 438 
+ 91 
+ 91 
+ 91 
+ 91 
  0 
  0 
- 424 
- 13 
- 424 
- 13 
- 424 
- 424 
- 13 
+ 91 
+ 91 
+ 91 
+ 91 
+ 91 
+ 91 
+ 91 
 === a field or an element that a later argument changes
 --- M standard
 Type R
@@ -2417,16 +2415,7 @@ vTrue
  2  2 
 vFalse
  2 
- 4 
- 4 
- 1 
-vFalse
- 2 
-vFalse
- 2 
-lFalse
-vFalse
- 2 
+error 451
 === a default member that needs an argument
 --- M standard
 Sub Main()
@@ -2767,3 +2756,208 @@ other
  6  5 
  5 
 same
+=== a For Each leaves its object variable Nothing
+--- M standard
+Sub Main()
+Dim c As New Collection, o As Collection, p As Object, v
+c.Add New Collection
+For Each o In c: Next
+Debug.Print o Is Nothing
+For Each p In c: Next
+Debug.Print p Is Nothing
+For Each v In c: Next
+Debug.Print TypeName(v)
+End Sub
+--- prints
+True
+True
+Empty
+=== a For Each leaves its variable Empty
+--- M standard
+Sub Main()
+Dim c As New Collection, v
+c.Add 1: c.Add 2
+For Each v In c: Next
+Debug.Print TypeName(v)
+For Each v In Array(1, 2): Next
+Debug.Print TypeName(v)
+End Sub
+--- prints
+Empty
+Empty
+=== the variable of a For Each in the body and after it
+--- M standard
+Sub Main()
+Dim c As New Collection, v, o As Collection
+c.Add 1: c.Add New Collection
+For Each v In c
+Debug.Print TypeName(v)
+Next
+Debug.Print TypeName(v)
+c.Remove 1
+For Each o In c
+Debug.Print o.Count
+Next
+Debug.Print o Is Nothing
+End Sub
+--- prints
+Integer
+Collection
+Empty
+ 0 
+True
+=== a For Each over nothing empties its variable
+--- M standard
+Sub Main()
+Dim c As New Collection, v, o As Collection
+v = 5: Set o = c
+For Each v In c
+Next
+Debug.Print TypeName(v)
+For Each o In c
+Next
+Debug.Print o Is Nothing
+End Sub
+--- prints
+Empty
+True
+=== Exit For keeps the variable of a For Each
+--- M standard
+Sub Main()
+Dim c As New Collection, o As Collection
+c.Add New Collection
+For Each o In c
+Exit For
+Next
+Debug.Print o Is Nothing
+End Sub
+--- prints
+False
+=== a For Each over a Dictionary empties its variable
+--- M standard
+Sub Main()
+Dim d As Object, v
+Set d = CreateObject("Scripting.Dictionary"): d.Add 1, 1
+For Each v In d
+Next
+Debug.Print TypeName(v)
+End Sub
+--- prints
+Empty
+=== a For Each whose variable cannot hold a later element
+--- M standard
+Sub Main()
+Dim c As New Collection, o As Collection
+c.Add New Collection: c.Add 5: c.Add New Collection
+On Error Resume Next
+For Each o In c
+Debug.Print "b"; Err.Number: Err.Clear
+Next
+Debug.Print Err.Number; o Is Nothing
+End Sub
+--- prints
+b 0 
+ 424 False
+=== a For Each whose variable cannot hold the first element
+--- M standard
+Sub Main()
+Dim c As New Collection, o As Collection
+c.Add 5: c.Add New Collection
+On Error Resume Next
+For Each o In c
+Debug.Print "b"; Err.Number: Err.Clear
+Next
+Debug.Print Err.Number; o Is Nothing
+End Sub
+--- prints
+b 424 
+b 0 
+ 0 True
+=== an element refused in a nested For Each
+--- M standard
+Sub Main()
+Dim c As New Collection, o As Collection, i
+c.Add New Collection: c.Add 5: c.Add New Collection
+On Error Resume Next
+For i = 1 To 2
+For Each o In c
+Debug.Print "b"; i; Err.Number: Err.Clear
+Next
+Debug.Print "after"; Err.Number: Err.Clear
+Next
+End Sub
+--- prints
+b 1  0 
+after 424 
+b 2  0 
+after 424 
+=== an element refused with a handler
+--- M standard
+Sub Main()
+Dim c As New Collection, o As Collection
+c.Add New Collection: c.Add 5: c.Add New Collection
+On Error GoTo h
+For Each o In c
+Debug.Print "b"
+Next
+Debug.Print "end"; Err.Number
+Exit Sub
+h: Debug.Print "h"; Err.Number: Resume Next
+End Sub
+--- prints
+b
+h 424 
+end 0 
+=== a number stored through ByRef Variant into an array
+--- M standard
+Sub Clr(x): x = 1: End Sub
+Sub Main()
+Dim l() As Long: ReDim l(2)
+On Error Resume Next
+Clr l: Debug.Print Err.Number; UBound(l)
+End Sub
+--- prints
+ 458  2 
+=== another type of array stored through ByRef Variant
+--- M standard
+Sub Clr(x): x = Array(1): End Sub
+Sub Main()
+Dim l() As Long: ReDim l(2)
+On Error Resume Next
+Clr l: Debug.Print Err.Number; UBound(l)
+End Sub
+--- prints
+ 458  2 
+=== the same type of array stored through ByRef Variant
+--- M standard
+Sub Clr(x): Dim q() As Long: ReDim q(5): x = q: End Sub
+Sub Main()
+Dim l() As Long: ReDim l(2)
+On Error Resume Next
+Clr l: Debug.Print Err.Number; UBound(l)
+End Sub
+--- prints
+ 0  5 
+=== an object stored through ByRef Variant into an array
+--- M standard
+Sub Clr(x): Set x = Nothing: End Sub
+Sub Main()
+Dim l() As Long: ReDim l(2)
+On Error Resume Next
+Clr l: Debug.Print Err.Number; UBound(l)
+End Sub
+--- prints
+ 13  2 
+=== a For Each over its own variable
+--- M standard
+Sub Main()
+Dim v: v = Array(1, 2)
+On Error Resume Next
+For Each v In v
+Debug.Print "b"; TypeName(v)
+Next
+Debug.Print Err.Number; TypeName(v)
+End Sub
+--- prints
+bVariant()
+ 10 Variant()

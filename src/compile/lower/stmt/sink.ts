@@ -180,12 +180,17 @@ export class FlatSink implements FlowSink {
 			this.flat.push({ k: 'next', update: spec.update(), test: spec.pre(), top, line: -1 });
 		} else {
 			this.flat.label(top);
+			const body = this.flat.fresh('body');
 			if (spec.pre) this.flat.branch(spec.pre(), end, -1);
+			this.flat.label(body);
 			spec.body();
 			// A test after the body that fails under Resume Next leaves the loop, as Next does.
 			if (spec.post) this.flat.push({ k: 'next', update: [], test: spec.post(), top, line: -1 });
 			if (spec.again) this.flat.code(spec.again, -1);
-			if (!spec.post) this.flat.jump(top);
+			// The Next of a For Each that cannot store the element leaves the loop.
+			if (spec.kind === 'For' && spec.pre)
+				this.flat.push({ k: 'next', update: [], test: spec.pre(), top: body, line: -1 });
+			else if (!spec.post) this.flat.jump(top);
 		}
 		this.loops.pop();
 		this.flat.label(end);

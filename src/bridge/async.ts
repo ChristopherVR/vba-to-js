@@ -20,7 +20,7 @@ export const WAITING_FORMS: ReadonlySet<string> = new Set(['Load', 'Unload']);
 /** Late-bound accesses: they wait unless the first argument is known not to (an array). */
 export const WAITING_ACCESS: ReadonlySet<string> = new Set([
 	...['vbCall', 'vbInvoke', 'vbMember', 'vbIndex', 'refIndex'],
-	...['vbSetMember', 'vbStoreIndex', 'vbLetDefault', 'asVariant', 'basicValue'],
+	...['vbSetMember', 'vbStoreIndex', 'vbLetDefault', 'asVariant', 'basicValue', 'forBounds'],
 ]);
 
 /** Helpers that call back into the procedure: they wait when the function they are given does. */
@@ -40,8 +40,16 @@ export const ASYNC_FORMS: ReadonlySet<string> = new Set([
 	...WAITING_CALLBACK,
 	...WAITING_LIFETIME,
 	...WAITING_FORMS,
-	...['each', 'machineState', 'autoNew', 'predeclared', 'defaultForm', 'exactLongLongResult'],
-	...['Err', 'Debug', 'VbaFiles', 'VbEvent'],
+	...[
+		'each',
+		'eachOf',
+		'machineState',
+		'autoNew',
+		'predeclared',
+		'defaultForm',
+		'exactLongLongResult',
+	],
+	...['Err', 'Debug', 'VbaFiles', 'VbEvent', 'vbStoreArray'],
 ]);
 
 /** The plain name of an awaited helper (`MsgBox` for `MsgBoxAsync`), or undefined. */
@@ -50,6 +58,8 @@ export function plainName(helper: string): string | undefined {
 	return ASYNC_FORMS.has(name) ? name : undefined;
 }
 
+/** A For Each that empties its variable when it ends. */
+export const EACH_OF = 'eachOf';
 /** Reads the default members of a helper's arguments before it runs. */
 export const READ_VALUE = 'readValue';
 export const READ_VALUES = 'readValues';
@@ -66,6 +76,8 @@ export const NEW_LATER = 'vbNewLater';
 export const READY = 'ready';
 /** `await vbAssign(range, 'Value', x)`: a store into a member that may wait. */
 export const ASSIGN_MEMBER = 'vbAssign';
+/** `await putRef(x, value)`: a store through a parameter that can stand for an object variable. */
+export const PUT_REF = 'putRef';
 /** `await ownCell(cell)`: an As New variable passed ByRef, once its object exists. */
 export const OWN_CELL = 'ownCell';
 /** The call depth of a procedure, kept while it waits. */
@@ -86,8 +98,11 @@ export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 	...[
 		'ReDimPreserve',
 		'ReDimPreserveVariant',
+		'lockedRef',
 		'unlocked',
 		'asByteArray',
+		'asArray',
+		'arrayRef',
 		'copy',
 		'copyArray',
 		'copyArgument',
@@ -128,7 +143,17 @@ export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 	...['dateLit', 'numericLiteral', 'foldedDouble', 'namedArg', 'orderedArgs', 'lateRef'],
 	...['machineState', 'nextCounter', 'popReturn', 'refMidItem', 'vbRequireObject'],
 	...['vbReceiver', 'asObject', 'typedRef', 'convertedRef'],
-	...['vbStoreArray', 'ref', 'refCopy', 'refTo', 'refItem', 'refProp', 'elementRef', 'each'],
+	...[
+		'vbStoreArray',
+		'ref',
+		'refCopy',
+		'refTo',
+		'refItem',
+		'refProp',
+		'elementRef',
+		'each',
+		'eachOf',
+	],
 	...[
 		'heldObject',
 		'heldOperand',

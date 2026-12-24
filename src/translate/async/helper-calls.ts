@@ -81,6 +81,8 @@ export class HelperCalls {
 				const { expr, waits } = this.pass.arrow(first as Extract<Expr, { kind: 'arrow' }>);
 				return { ...(waits ? this.named(e, asyncName(name)) : e), args: [expr] };
 			}
+			case 'vbStoreArray':
+				return this.pass.puts(e) ? this.twin(e, name) : this.plain(e);
 			case 'predeclared':
 			case 'defaultForm': {
 				const module = first && this.pass.classOf(first);
@@ -139,7 +141,10 @@ export class HelperCalls {
 		const { natures, plan, unit } = this.pass;
 		const target = e.args[0];
 		const coerces = name === 'asVariant' || name === 'basicValue';
-		const quick = target && (coerces ? natures.plain(target) : natures.steady(target));
+		// An item of a Collection can be an object of the project, which takes the value.
+		const items = name === 'vbStoreIndex' && this.pass.tags.lets.length > 0;
+		const known = coerces || items;
+		const quick = target && (known ? natures.plain(target) : natures.steady(target));
 		const unread = name === 'vbStoreIndex' && this.letsObject(e);
 		if (unread) e = { ...e, args: e.args.map((a, i) => (i === 2 ? str('object') : a)) };
 		if (quick && !unread && !(name === 'vbStoreIndex' && this.pass.tags.mayHoldObjects(target)))
@@ -252,8 +257,12 @@ export class HelperCalls {
 
 	/** `for await (x of eachAsync(source))`, or undefined when the loop does not wait. */
 	each(e: Expr): Expr | undefined {
-		if (e.kind !== 'call' || helperCallee(e.callee, this.imports)?.name !== 'each')
-			return undefined;
+		const name = e.kind === 'call' ? helperCallee(e.callee, this.imports)?.name : undefined;
+		if (e.kind !== 'call' || (name !== 'each' && name !== 'eachOf')) return undefined;
+		if (name === 'eachOf') {
+			const items = e.args[0] && this.each(e.args[0]);
+			return items && { ...this.named(e, asyncName('eachOf')), args: [items, ...e.args.slice(1)] };
+		}
 		if (e.args[0] && this.pass.natures.steady(e.args[0])) return undefined;
 		this.pass.plan.reaches(this.pass.unit, '');
 		const out = this.named(e, asyncName('each'));

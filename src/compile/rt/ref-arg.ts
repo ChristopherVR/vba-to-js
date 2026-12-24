@@ -9,7 +9,7 @@ import {
 	type Value,
 } from 'vba-interpreter/runtime';
 import { fits, type Adapter } from './adapt';
-import { putObject } from './class-values';
+import { setv } from './class-values';
 import { isLazy } from './lazy';
 import { isP } from './promise';
 
@@ -30,7 +30,7 @@ export function refArgument(
 		// Declared As New: it holds no other class, and its object is made when it is first read.
 		if (isLazy(ref) && !converts) return ref;
 		if (!converts && className === undefined && !checked && !(ref instanceof Cell)) return ref;
-		const v = putObject(ref.get(), className);
+		const v = setv(ref.get(), className);
 		return converts ? adapter.converted(ref, vt, v) : ref;
 	}
 	if (!converts && !checked && !(ref instanceof Cell)) return ref;

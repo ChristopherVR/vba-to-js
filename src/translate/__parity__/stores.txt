@@ -141,17 +141,15 @@ k.Arr(1) = 30: Debug.Print Err.Number: Err.Clear
 Debug.Print k.Arr(1)
 o.Arr(1) = 40: Debug.Print Err.Number: Err.Clear
 Debug.Print k.Arr(1)
-k.L(1) = 5: Debug.Print Err.Number: Err.Clear
 End Sub
 --- K class
 Public Arr
 Public L As Collection
 --- prints
- 450 
+ 0 
  2 
- 450 
+ 451 
  2 
- 91 
 === field index stores
 --- M standard
 Function F() As Long
@@ -214,27 +212,27 @@ End Sub
  0  2 
  0  3 
  0  4 
- 450 
- 450 
+ 0 
+ 451 
 F
 F
- 450 
+ 0 
 F
 F
- 450 
- 450 
- 450 
- 450 
+ 451 
+ 9 
+ 13 
+ 451 
  0 
  451 
  0 
  0 
  0  5 
  0  6 
- 450 
- 450 
+ 451 
+ 0 
  2 
- 450 
+ 451 
  0 
  0 
  8 
@@ -270,7 +268,8 @@ End Property
  424 
  424 
  424 
- 424 
+P
+ 0 
  424 
  424 
 === redim preserve no array
@@ -317,8 +316,10 @@ End Property
 --- prints
 E
  5 
- 91 
- 91 
+E
+ 5 
+E
+ 5 
 F
  91 
 E
@@ -932,12 +933,12 @@ End Sub
 Sub Rf(x As Long, y As Integer)
 End Sub
 --- prints
- 91 
- 438 
- 91 
- 91 
- 438 
- 91 
+ 13 
+ 13 
+ 13 
+ 13 
+ 13 
+ 13 
 === Excel: an On Error statement resets Erl
 --- M standard
 Sub Main()

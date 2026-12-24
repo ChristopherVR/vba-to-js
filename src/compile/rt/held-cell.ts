@@ -7,6 +7,7 @@ import {
 	type Ref,
 	type Value,
 } from 'vba-interpreter/runtime';
+import { putRef } from './object-let';
 import { isP } from './promise';
 
 /**
@@ -80,6 +81,9 @@ export class SettledRef implements Ref {
 	}
 	set(v: Value): void {
 		this.ref.set(v);
+	}
+	put(v: Value): MaybePromise<void> {
+		return putRef(this.ref, v);
 	}
 	static of(ref: Ref, value: MaybePromise<Value>): MaybePromise<Ref> {
 		return isP(value) ? value.then((v) => new SettledRef(ref, v)) : new SettledRef(ref, value);

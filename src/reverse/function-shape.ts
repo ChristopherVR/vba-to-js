@@ -51,6 +51,22 @@ export function boundArguments(
 	return out;
 }
 
+/** `vbStoreProperty([G()], (next) => ReDim(rows[F()].Items, ...next))`: the bounds put back. */
+function spreadBounds(
+	store: B.ArrowFunctionExpression,
+	bounds: B.Node,
+): B.CallExpression | B.AssignmentExpression | null {
+	const { body } = store;
+	const resize = body.type === 'AssignmentExpression' ? body.right : body;
+	if (bounds.type !== 'ArrayExpression' || resize.type !== 'CallExpression') return null;
+	const last = resize.arguments.at(-1);
+	if (last?.type !== 'SpreadElement' || last.argument.type !== 'Identifier') return null;
+	if (last.argument.name !== (store.params[0] as B.Identifier).name) return null;
+	const items = bounds.elements as B.CallExpression['arguments'];
+	const out = { ...resize, arguments: [...resize.arguments.slice(0, -1), ...items] };
+	return body.type === 'AssignmentExpression' ? { ...body, right: out } : out;
+}
+
 /** The right side of a generated indexed property store is evaluated outside its setter. */
 export function propertyStore(
 	e: B.CallExpression,
@@ -66,6 +82,8 @@ export function propertyStore(
 		!store.params.every((p) => p.type === 'Identifier')
 	)
 		return null;
+	const spread = object ? null : spreadBounds(store, value);
+	if (spread) return spread;
 	if (store.body.type === 'AssignmentExpression') {
 		// `rows[Next()].Total = nextValue`: the place of an array element or of a field of one.
 		const { left, right, operator } = store.body;
@@ -109,7 +127,15 @@ export function propertyStore(
 	if (!object) return { ...setter, arguments: [...indices, value] };
 	const [on] = store.params as B.Identifier[];
 	const { callee } = setter;
-	if (callee.object.type !== 'Identifier' || callee.object.name !== on?.name) return null;
+	// `vbReceiver(object).set_Item(...)`: the object is found to be Nothing after the arguments.
+	const receiver = callee.object;
+	const checked =
+		receiver.type === 'CallExpression' &&
+		receiver.callee.type === 'Identifier' &&
+		/^(?:vba\d*_)?vbReceiver$/.test(receiver.callee.name)
+			? receiver.arguments[0]
+			: receiver;
+	if (checked?.type !== 'Identifier' || checked.name !== on?.name) return null;
 	return {
 		...setter,
 		callee: { ...callee, object: object as B.Expression },

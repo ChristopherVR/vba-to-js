@@ -57,6 +57,8 @@ export class Lifetimes {
 		private readonly err: ErrObject,
 	) {}
 
+	private failing = false;
+
 	/** An object whose last counted reference went (or a new one nobody holds yet). */
 	queue(o: Terminable): void {
 		if (this.on) this.slot.q.push(o, this.slot.g.depth);
@@ -130,8 +132,19 @@ export class Lifetimes {
 	 * began at queue position `since`: the runtime's shared loop, so errors in a Terminate are dropped
 	 * with Err restored, while Stop, End and aborts still end the run.
 	 */
-	readonly gc = (depth: number, since: number): MaybePromise<void> =>
-		collectTerminations(this.slot.q, depth, since, this.err, this.terminate, escapesTerminate);
+	readonly gc = (depth: number, since: number): MaybePromise<void> => {
+		const { q } = this.slot;
+		// What a failed statement drops terminates before its error reaches Err.
+		const restore = this.failing ? this.err.save() : null;
+		this.failing = false;
+		const r = collectTerminations(q, depth, since, this.err, this.terminate, escapesTerminate);
+		return isP(r) ? r.then(() => restore?.()) : restore?.();
+	};
+
+	/** An error was trapped: what its statement dropped is still to terminate. */
+	trapped(): void {
+		this.failing = this.slot.q.size > 0;
+	}
 
 	/**
 	 * Runs one Class_Terminate. An error that leaves it is dropped, so the level the interrupted

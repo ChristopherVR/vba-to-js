@@ -9,6 +9,8 @@ import {
 } from 'vba-interpreter/semantic';
 import {
 	DEFAULT_GET,
+	FIELD_MEMBER,
+	NO_RESULT,
 	DEFAULT_LET,
 	DEFAULT_SET,
 	DISPATCH_PREFIX,
@@ -60,6 +62,9 @@ export class ClassMetadata {
 			// The interface class can itself be instantiated and accessed through Object.
 			this.dispatch.set(`${DISPATCH_PREFIX}${kind === 'set' ? 'alias' : 'get'}:${name}`, member);
 		}
+		// `o.Items(1)` gives the arguments to what the property returns.
+		if (kind === 'get' && bp.isPublic && this.ctx.facts.late.callsName(bp.name))
+			this.dispatch.set(`${DISPATCH_PREFIX}params:${member.toLowerCase()}`, '');
 		if (kind === 'method' && bp.isPublic && bp.declaration.scope !== 'Friend') {
 			// JavaScript method names alone don't describe indexed properties or Ref cells.
 			if (bp.kind.startsWith('Property')) {
@@ -68,6 +73,8 @@ export class ClassMetadata {
 			}
 			if (this.ctx.facts.late.members.has(bp) || this.isIndexed(bp)) {
 				const names = bp.params.map((p) => p.name + (p.paramArray ? '*' : p.optional ? '?' : ''));
+				// What a Sub gives takes no arguments, which shows before it runs.
+				if (bp.kind === 'Sub' && !names.length) names.push(NO_RESULT);
 				this.dispatch.set(`${DISPATCH_PREFIX}params:${member.toLowerCase()}`, names.join(','));
 			}
 			if (bp.kind.startsWith('Property') || this.ctx.facts.late.members.has(bp)) {
@@ -178,6 +185,12 @@ export class ClassMetadata {
 		const { defaultMember, newEnum } = this.ctx.module;
 		const fields: ClassMember[] = [];
 		const stored = this.storedMembers();
+		for (const v of this.ctx.module.variables)
+			if (v.isPublic && this.ctx.facts.late.callsName(v.name))
+				this.dispatch.set(
+					`${DISPATCH_PREFIX}params:${this.ctx.valueName(v.name).toLowerCase()}`,
+					FIELD_MEMBER,
+				);
 		if (stored.length) this.dispatch.set(STORED_MEMBERS, stored.join(','));
 		const results = this.results();
 		if (results.length) this.dispatch.set(RESULT_TYPES, results.join(','));
@@ -222,6 +235,17 @@ export class ClassMetadata {
 			const form = accessorForm(group, proc, (n) => this.ctx.valueName(n), this.ctx.generated());
 			fields.push({ kind: 'field', name, static: true, readonly: true, init: str(form.name) });
 		}
+		// A member that only has the name of a default member is none.
+		const { module } = this.ctx;
+		const named = (n: { name: string }) => /^(?:_default|value|item)$/i.test(n.name);
+		if (!defaultMember && (module.variables.some(named) || [...module.groups.values()].some(named)))
+			fields.push({
+				kind: 'field',
+				name: DEFAULT_GET,
+				static: true,
+				readonly: true,
+				init: str(''),
+			});
 		if (this.friendMembers.length > 0)
 			fields.push({
 				kind: 'field',

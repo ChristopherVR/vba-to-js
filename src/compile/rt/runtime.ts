@@ -113,7 +113,7 @@ export class RuntimeServices {
 		const host = { counting: this.life.on, awaits, lets: this.lets };
 		this.objects = new ObjectAccess(host);
 		this.storage = new Storage(this.conv, env, this.life.on);
-		this.errors = new ErrorFlow(this.session.err);
+		this.errors = new ErrorFlow(this.session.err, () => this.life.trapped());
 		this.debug = new DebugOutput(this.session, () => this.debugger?.assertion());
 		this.events = new EventCalls(this.errors);
 		const forms = new FormInstances(

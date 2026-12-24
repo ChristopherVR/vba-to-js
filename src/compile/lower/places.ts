@@ -81,7 +81,7 @@ class SlotPlace implements Place {
 		const v = this.ctx.temp('v');
 		const asValue = coercer.toValue({ expr: this.target, repr: this.repr, type: this.type });
 		return rtCall(
-			create ? 'refN' : 'ref',
+			create ? 'refN' : this.type.kind === 'object' ? 'refO' : 'ref',
 			arrow([], asValue),
 			arrow([v], [exprStmt(assign(this.target, this.counted(this.incoming(v), true)))]),
 			...(create ? [create] : []),
@@ -114,9 +114,9 @@ class SlotPlace implements Place {
 	 */
 	private incoming(v: JsExpr): JsExpr {
 		if (this.repr.kind === 'array')
-			return rtCall('assignArr', lit(this.repr.elemVt), v, this.target);
+			return rtCall('assignArr', lit(this.repr.elemVt), v, this.target, lit(true));
 		if (this.type.kind === 'object')
-			return rtCall('putObject', v, lit(checkedClass(this.type) ?? undefined));
+			return rtCall('setv', v, lit(checkedClass(this.type) ?? undefined));
 		if (this.type.kind !== 'scalar' || this.type.fixedLength === null)
 			return fromValue(v, this.repr);
 		const text = coercer.toRaw({ expr: v, repr: { kind: 'value', vt: 12 }, type: this.type }, 8);
@@ -170,6 +170,8 @@ export class RefPlace implements Place {
 		readonly type: StaticType,
 		/** The procedure, when the variable may be one declared As New whose object has to wait. */
 		private readonly waits: ProcContext | null = null,
+		/** The procedure, when a store may be a Let to an object's default member that has to wait. */
+		private readonly puts: ProcContext | null = null,
 	) {}
 
 	read(): JsExpr {
@@ -185,11 +187,10 @@ export class RefPlace implements Place {
 
 	/** Stores through the reference; the expression's value is the stored Value. */
 	assign(value: JsExpr): JsExpr {
-		return method(
-			this.id,
-			'set',
-			coercer.toValue({ expr: value, repr: this.repr, type: this.type }),
-		);
+		const given = coercer.toValue({ expr: value, repr: this.repr, type: this.type });
+		const own = reprOf(this.type);
+		const v = own.kind === 'array' ? rtCall('arrFor', lit(own.elemVt), given) : given;
+		return this.puts ? settle(this.puts, rtCall('wr', this.id, v)) : method(this.id, 'set', v);
 	}
 
 	ref(): JsExpr {
@@ -225,7 +226,15 @@ export class PlaceResolver {
 		if (this.ctx.watched) return new WatchPlace(id, boundaryReprOf(p.type), p.type);
 		if (sigs.byRef(p)) {
 			const waits = this.ctx.program.analysis.lazyWaits && this.ctx.isAsync && holdsLazy(p.type);
-			return new RefPlace(id, boundaryReprOf(p.type), p.type, waits ? this.ctx : null);
+			const puts =
+				this.ctx.program.analysis.letsThrough && this.ctx.isAsync && p.type.kind === 'variant';
+			return new RefPlace(
+				id,
+				boundaryReprOf(p.type),
+				p.type,
+				waits ? this.ctx : null,
+				puts ? this.ctx : null,
+			);
 		}
 		return new SlotPlace(id, sigs.repr(p), p.type, this.ctx, p, true);
 	}

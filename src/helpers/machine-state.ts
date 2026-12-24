@@ -14,7 +14,9 @@ import {
 	type Value,
 } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
+import { countedType, counterVt } from './for-bounds';
 import { dropLoop, syncObjects } from './lifetime';
+import { setReference, type AnyClass } from './object-checks';
 import { session } from './session';
 import { each } from './loops';
 import type { Ref } from './types';
@@ -25,7 +27,6 @@ interface Counter {
 	readonly vt: number;
 	readonly end: Value;
 	readonly step: Value;
-	readonly ascending: boolean;
 }
 
 function store(loop: Counter, value: Value): boolean {
@@ -36,7 +37,7 @@ function store(loop: Counter, value: Value): boolean {
 	const order = cmp(current, loop.end, 0, true, s);
 	// The counter keeps its value when the end is Null.
 	if (order === null) throw new VbaRuntimeError(94);
-	return loop.ascending ? order <= 0 : order >= 0;
+	return toDbl(loop.step, s) >= 0 ? order <= 0 : order >= 0;
 }
 
 /** Values saved across the switch iterations of a resumable procedure. */
@@ -51,9 +52,7 @@ class MachineState {
 		try {
 			const value = toValue(collection);
 			const cursor =
-				value.vt === VT.Object && value.v
-					? each(collection)[Symbol.iterator]()
-					: new ForEachCursor(value);
+				value.vt < VT.Array ? each(collection)[Symbol.iterator]() : new ForEachCursor(value);
 			this.cursors.set(slot, cursor);
 		} catch (error) {
 			dropLoop(collection);
@@ -62,30 +61,41 @@ class MachineState {
 		}
 	}
 
-	fetch(slot: number, target: Ref<Variant>): boolean {
-		const more = this.next(slot, target);
+	fetch(slot: number, target: Ref<Variant>, none?: null, ...classes: readonly AnyClass[]): boolean {
+		const more = this.next(slot, target, none, classes);
 		syncObjects();
 		return more;
 	}
 
-	private next(slot: number, target: Ref<Variant>): boolean {
+	private next(
+		slot: number,
+		target: Ref<Variant>,
+		none: null | undefined,
+		classes: readonly AnyClass[],
+	): boolean {
 		const cursor = this.cursors.get(slot);
 		if (!cursor) return false;
+		const held = (item: Variant): Variant =>
+			none === null ? setReference(item, ...classes) : item;
 		if (cursor instanceof ForEachCursor) {
 			const more = cursor.next();
+			// The Next of a loop that did not start; the program goes on after it.
+			if (!more && cursor.broken) session().err.capture(new VbaRuntimeError(92));
 			if (more instanceof Promise) return notSupported('Asynchronous For Each');
-			if (more && !cursor.broken) target.value = fromVariant(cursor.current);
+			if (cursor.broken) return more;
+			target.value = more ? held(fromVariant(cursor.current)) : none;
 			return more;
 		}
 		const result = cursor.next();
-		if (result.done) return false;
-		target.value = result.value;
-		return true;
+		target.value = result.done ? none : held(result.value);
+		return !result.done;
 	}
 
-	closeEach(slot: number): void {
+	/** Ends a loop, or makes place for one that is about to start (`opens`). */
+	closeEach(slot: number, opens = false): void {
 		const cursor = this.cursors.get(slot);
-		this.cursors.delete(slot);
+		if (opens) this.cursors.set(slot, ForEachCursor.broken());
+		else this.cursors.delete(slot);
 		if (cursor instanceof ForEachCursor) cursor.close();
 		else cursor?.return?.();
 	}
@@ -102,17 +112,34 @@ class MachineState {
 		last: Variant,
 		delta?: Variant,
 	): boolean {
+		const s = session();
 		const start = scalar(toValue(first));
 		const end = scalar(toValue(last));
-		const step = arguments.length < 6 ? vInt(1) : scalar(toValue(delta));
-		const vt = type === 'LongPtr' ? VT.LongLong : VT[type];
-		const counter = { place, vt, end, step, ascending: toDbl(step, session()) >= 0 };
+		const by = arguments.length < 6 ? undefined : scalar(toValue(delta));
+		const variant = type === 'Variant';
+		const vt = variant ? countedType(start, end, by) : counterVt(type);
+		// The counter of a Variant has its start before the other bounds are converted.
+		const from = letAs(vt, start, s);
+		if (variant) place.value = fromVariant(from);
+		const to = letAs(vt, end, s);
+		const step = letAs(vt, by ?? vInt(1), s);
+		const counter = { place, vt: variant ? VT.Variant : vt, end: to, step };
 		this.counters.set(slot, counter);
-		return store(counter, start);
+		return store(counter, from);
 	}
 
-	advance(slot: number): boolean {
-		const counter = this.counters.get(slot);
+	/**
+	 * `Next`. A loop whose start failed, or that a jump entered, has no bounds: a Variant counter
+	 * raises 92, a declared one counts to 0, by 0 unless it is a whole number without a Step.
+	 */
+	advance(slot: number, place?: Ref<Variant>, type?: VbaTypeName, steps = false): boolean {
+		let counter = this.counters.get(slot);
+		if (!counter && place && type) {
+			const vt = counterVt(type);
+			const by = !steps && (vt === VT.Integer || vt === VT.Long) ? 1 : 0;
+			const [end, step] = [0, by].map((n) => letAs(vt, vInt(n), session())) as [Value, Value];
+			counter = { place, vt, end, step };
+		}
 		if (!counter) throw new VbaRuntimeError(92);
 		const s = session();
 		const variant = counter.vt === VT.Variant;

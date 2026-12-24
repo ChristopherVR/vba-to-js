@@ -4,6 +4,8 @@
 // clone, a `vm` context) stops at its own realm's prototypes too.
 import { noMember, VbaRuntimeError } from 'vba-interpreter/runtime';
 import {
+	DEFAULT_GET,
+	DISPATCH_PREFIX,
 	FRIEND_METADATA,
 	INTERFACE_MEMBERS,
 	isUnsafeMember,
@@ -147,7 +149,20 @@ export function findOwn(
  * The names an object's default member is looked up by when its class is not known (a host
  * object, or a translated class reached through a Variant), in order.
  */
-export const DEFAULT_MEMBER_NAMES: readonly string[] = ['_Default', 'Value', 'Item'];
+const DEFAULT_MEMBER_NAMES: readonly string[] = ['_Default', 'Value', 'Item'];
+
+/**
+ * The names the default member of `target` can have: the one its class marks, none for a class of
+ * the project that marks none, and `names`, the conventional ones, for an object of the host.
+ */
+export function defaultNames(
+	target: object,
+	field: string,
+	names: readonly string[] = DEFAULT_MEMBER_NAMES,
+): readonly string[] {
+	const key = dispatchName(target, field) ?? (dispatchName(target, DEFAULT_GET) === '' ? '' : null);
+	return key === null ? names : key ? [key] : [];
+}
 
 /** Read only a translated class's own metadata, never an instance's constructor property. */
 function classField(target: object, field: string): unknown {
@@ -241,15 +256,20 @@ function classMember(target: object, key: string): PropertyDescriptor | undefine
 export const isClassMethod = (target: object, key: string): boolean =>
 	typeof classMember(target, key)?.value === 'function';
 
+/** Whether `key` is a Property Get of a class that marks its properties for late-bound code. */
+export const isGetter = (target: object, key: string): boolean =>
+	dispatchName(target, `${DISPATCH_PREFIX}params:${key.toLowerCase()}`) !== undefined &&
+	classMember(target, key)?.get !== undefined;
+
 /**
- * Reads member `key` of `target` (through its getter): error 438 for a forbidden value, 451 for a
+ * Reads member `key` of `target` (through its getter): error 438 for a forbidden value, 450 for a
  * property that can only be set.
  */
 export function read(target: object, key: string): unknown {
 	const value: unknown = Reflect.get(target, key);
 	if (value === undefined) {
 		const d = classMember(target, key);
-		if (d?.set && !d.get) throw new VbaRuntimeError(451);
+		if (d?.set && !d.get) throw new VbaRuntimeError(450);
 	}
 	return isForbidden(value) ? noMember(key) : value;
 }

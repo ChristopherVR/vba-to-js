@@ -9,20 +9,24 @@ import { copyArray } from './arrays';
 import { readDefaultAsync, readValue, readValues } from './async-values';
 import { setReference } from './object-checks';
 import { Converted } from './byref';
-import { hostArgument, memberArguments, Unread } from './late-args';
-import { dispatchName, find, read } from './lookup';
+import { hostArgument, memberArguments, refusing, Unread } from './late-args';
+import { defaultNames, dispatchName, find, read } from './lookup';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
+import { forBounds } from './for-bounds';
+import { likeBroken } from './broken-loop';
 import { each } from './loops';
 import {
 	indexable,
 	indexTuple,
 	invokeMember,
 	isScalar,
-	refIndex,
 	vbCall,
 	vbIndex,
+	indexedResult,
+	takesNoArguments,
 } from './statements';
+import { refIndex } from './typed-ref';
 import { ref, type Ref } from './types';
 import { fromVariant, toValue, typedResult, type Variant } from './values';
 
@@ -40,7 +44,8 @@ export async function vbIndexAsync(target: Variant, ...indices: Variant[]): Prom
 	if (native || runtimeObject(target) || target instanceof Collection)
 		return await vbIndex(target, ...indices);
 	const key = dispatchName(target, DEFAULT_GET);
-	const name = find(target, key ? [key] : ['Item', 'Value', '_Default']) ?? noMember('');
+	const names = defaultNames(target, DEFAULT_GET, ['Item', 'Value', '_Default']);
+	const name = find(target, names) ?? noMember('');
 	const member: unknown = await read(target, name);
 	if (typeof member === 'function') {
 		if (!key || !indices.length || !takesNothing(target, name))
@@ -73,10 +78,14 @@ export async function vbCallAsync(
 			if (typeof member === 'function')
 				return typedResult(target, found, await invokeMember(target, found, member, args));
 			if (args.length === 0) return typedResult(target, found, member);
-			return vbIndexAsync(indexable(member), ...args.map(hostArgument));
+			const own = takesNoArguments(target, found, args, true);
+			return vbIndexAsync(
+				own ? indexedResult(member) : indexable(member),
+				...args.map(hostArgument),
+			);
 		}
 		if (found !== undefined && args.length && getter === found && takesNothing(target, found))
-			return vbIndexAsync(indexable(await vbCall(target, name)), ...args.map(hostArgument));
+			return vbIndexAsync(indexedResult(await vbCall(target, name)), ...args.map(hostArgument));
 		if (found !== undefined && dispatched(target, 'types', found)) {
 			const method = read(target, found) as (...given: Variant[]) => Variant;
 			const result = await awaitedCall(target, found, method, args);
@@ -106,7 +115,12 @@ export async function vbInvokeAsync(
 ): Promise<void> {
 	const bridge = runtimeObject(target);
 	if (bridge) await bridge.invoke('call', name, args.map(hostArgument));
-	else await vbCallAsync(target, name, ...args);
+	else {
+		// A variable is no statement (438), and what takes no arguments is given none (450).
+		if (isTarget(target) && !(target instanceof Collection))
+			takesNoArguments(target, name, args, false);
+		await vbCallAsync(target, name, ...args);
+	}
 }
 
 /** `obj.Name` read by name. */
@@ -122,6 +136,17 @@ export function takesNothing(target: object, getter: string): boolean {
 	);
 }
 
+/** What an object given to a typed parameter stands for: error 13 when it has no value. */
+async function readLate(value: Variant): Promise<Variant> {
+	try {
+		return await readValue(value);
+	} catch (e) {
+		return refusing(() => {
+			throw e;
+		});
+	}
+}
+
 /** Calls a member, each object that a typed parameter takes the value of read in order. */
 export async function awaitedCall(
 	target: object,
@@ -134,7 +159,7 @@ export async function awaitedCall(
 	return converted.duringAsync(async () => {
 		const given = memberArguments(target, key, args, converted, setter, true);
 		for (const [i, arg] of given.entries())
-			if (arg instanceof Unread) given[i] = arg.convert(await readValue(arg.value));
+			if (arg instanceof Unread) given[i] = arg.convert(await readLate(arg.value));
 		return (await Reflect.apply(method, target, given)) as Variant;
 	});
 }
@@ -163,6 +188,7 @@ export async function basicValueAsync(
 export async function eachSource(
 	target: Variant,
 	resumeItem?: readonly [Variant],
+	itself = false,
 ): Promise<Iterable<Variant> | AsyncIterable<Variant>> {
 	let source: Variant = target;
 	if (isTarget(target) && !runtimeObject(target) && !arrayStore(target)) {
@@ -171,13 +197,29 @@ export async function eachSource(
 		if (isTarget(source) && Symbol.asyncIterator in source) return source as AsyncIterable<Variant>;
 		if (name && !(isTarget(source) && Symbol.iterator in source)) return noMember('_NewEnum');
 	}
-	return each(source, resumeItem);
+	return each(source, resumeItem, itself);
 }
 
 /** `For Each x In obj`: `for await (x of eachAsync(obj))`. */
-export async function* eachAsync(
+export function eachAsync(
 	target: Variant,
 	resumeItem?: readonly [Variant],
+	itself = false,
 ): AsyncGenerator<Variant, void, undefined> {
-	yield* await eachSource(await target, resumeItem);
+	const loop = walk();
+	return loop;
+
+	async function* walk(): AsyncGenerator<Variant, void, undefined> {
+		const source = await eachSource(await target, resumeItem, itself);
+		likeBroken(loop, source);
+		yield* source;
+	}
+}
+
+/** `forBounds` of a loop whose start can be an object: it is read once the other bounds are known. */
+export async function forBoundsAsync(
+	first: Variant,
+	...rest: [last: Variant, step?: Variant]
+): Promise<ReturnType<typeof forBounds>> {
+	return forBounds(await asVariantAsync(first), ...rest);
 }

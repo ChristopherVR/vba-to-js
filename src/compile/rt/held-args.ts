@@ -6,7 +6,9 @@ import {
 	type MaybePromise,
 	type Value,
 } from 'vba-interpreter/runtime';
-import { isLateTarget, type LateArg } from './adapt';
+import type { LateArg } from './late-arg';
+import { isLateTarget } from './late-target';
+import { isCollection, letItem } from './let';
 import { withValues } from './host-arguments';
 import { indexed, objectOf, ownCall, setMember, type HostFacts } from './objects';
 
@@ -41,10 +43,15 @@ export function storeWithArgs(
 	value: Value,
 	facts: HostFacts,
 ): MaybePromise<void> {
-	if (held.vt !== 9) throw new VbaRuntimeError(450);
+	if (held.vt !== 9)
+		return withValues(args, undefined, () => {
+			throw new VbaRuntimeError(451);
+		});
 	const o = objectOf(held);
 	if (isLateTarget(o)) return o.storeMember(kind, '', args, value);
 	return withValues(args, undefined, (list) => {
+		// Found late, an item that is no object is read-only (451).
+		if (kind === 'let' && isCollection(o)) return letItem(o, '', list, value, facts.lets, 451);
 		if (kind === 'let') return facts.lets.host(o, '', list, value);
 		if (value.vt !== 9) throw new VbaRuntimeError(424);
 		return setMember(o, '', list, value);

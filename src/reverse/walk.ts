@@ -29,7 +29,11 @@ export function mentions(node: unknown, names: ReadonlySet<string>): boolean {
 		}
 		const o = n as Record<string, unknown>;
 		if (o.type === 'Identifier' && names.has(o.name as string)) return true;
-		stack.push(...children(o));
+		// `bounds.last` and `{ last: 1 }` name a member, no variable.
+		if (/^(?:Optional)?MemberExpression$/.test(o.type as string) && !o.computed)
+			stack.push(o.object);
+		else if (o.type === 'ObjectProperty' && !o.computed) stack.push(o.value);
+		else stack.push(...children(o));
 	}
 	return false;
 }

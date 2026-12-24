@@ -21,6 +21,17 @@ function holder(bound: BoundProgram, e: Expression | null): Holder | undefined {
 	return b.symbol.type.kind === 'variant' ? b.symbol : undefined;
 }
 
+/** Whether a GoSub leaves `body` for a while. */
+function jumpsOut(body: readonly Statement[]): boolean {
+	let found = false;
+	const visit = (n: Node): void => {
+		found ||= n.kind === 'GoSub' || (n.kind === 'OnGoTo' && n.gosub);
+		if (!found) forEachChild(n as never, visit as never);
+	};
+	body.forEach(visit);
+	return found;
+}
+
 /** The `x = value`, `Set x = value` and `ReDim x(...)` that may run inside a loop over `x`. */
 export function lockedStores(bound: BoundProgram): ReadonlySet<Node> {
 	const out = new Set<Node>();
@@ -57,7 +68,8 @@ export function lockedStores(bound: BoundProgram): ReadonlySet<Node> {
 	function locks(proc: BoundProcedure, loop: ForEachStatement): void {
 		const symbol = holder(bound, loop.collection);
 		if (!symbol) return;
-		within(loop.body, symbol);
+		// A GoSub of the body can go anywhere in the procedure; `unlocked` checks when it runs.
+		within(jumpsOut(loop.body) ? proc.declaration.body : loop.body, symbol);
 		if (!('scope' in symbol)) return;
 		if (symbol.scope !== 'module' && symbol.scope !== 'instance') return;
 		for (const callee of reachable(proc.facts.callees)) within(callee.declaration.body, symbol);

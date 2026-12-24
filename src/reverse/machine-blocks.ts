@@ -139,20 +139,14 @@ export class MachineBlocks {
 			case 'each': {
 				const close = this.method(first, 'closeEach');
 				const open = this.method(body[1], 'openEach');
-				if (
-					body.length !== 2 ||
-					!open ||
-					open.args.length !== 1 ||
-					close?.slot !== open.slot ||
-					close.args.length
-				)
+				if (body.length !== 2 || !open || open.args.length !== 1 || close?.slot !== open.slot)
 					return bad();
 				this.collection = { slot: open.slot, source: x.text(open.args[0]!) };
 				return true;
 			}
 			case 'fetch': {
 				const fetch = this.method(test, 'fetch');
-				if (!fetch || fetch.args.length !== 1 || fetch.slot !== this.collection?.slot) return bad();
+				if (!fetch || fetch.args.length < 1 || fetch.slot !== this.collection?.slot) return bad();
 				const element = x.text(fetch.args[0]!);
 				this.start('Each', 'For Each ' + element + ' In ' + this.collection.source, element);
 				this.stack.at(-1)!.slot = fetch.slot;
@@ -161,7 +155,7 @@ export class MachineBlocks {
 			}
 			case 'nextEach':
 			case 'nextEachNamed':
-				if (!edge || top?.kind !== 'Each') return bad();
+				if (this.method(branch, 'fetch')?.slot !== top?.slot || top?.kind !== 'Each') return bad();
 				this.st.w.dedent();
 				this.st.emit(role === 'nextEachNamed' ? 'Next ' + top.value : 'Next');
 				return true;

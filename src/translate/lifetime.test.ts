@@ -479,7 +479,7 @@ End Sub
 		expect(code).toContain('throw failObjects(e, item, ...rest);');
 	});
 
-	it('checks the object of a store before its arguments and value run', async () => {
+	it('checks the object of a store once its arguments and value have run', async () => {
 		const { printed } = await run(`${owners}Sub Main()
     On Error Resume Next
     Dim v As Variant, t As Trace
@@ -492,6 +492,9 @@ End Sub
     Debug.Print Err.Number; t.Tag
 End Sub
 `);
-		expect(printed).toEqual([' 91 ', 'new', ' 424 kept', 'release kept']);
+		expect(printed).toEqual([
+			...['new', 'new', 'release index', 'release value'],
+			...[' 91 ', 'new', ' 424 kept', 'release kept'],
+		]);
 	});
 });

@@ -8,7 +8,7 @@ import type {
 	CallSite,
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
-import { array, assign, lit, prop, rt, rtCall, seq } from '../../ir/build';
+import { array, assign, lit, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr, JsId } from '../../ir/nodes';
 import { holdsObjects } from '../analysis';
 import type { Lowering } from '../lowering';
@@ -28,17 +28,34 @@ export class ArgumentLowerer {
 	/** A ParamArray's arguments: references to the caller's variables, values otherwise. */
 	rest(site: CallSite): Extract<JsExpr, { k: 'array' }> {
 		const items = site.rest.map((e, i) =>
-			e && site.restPassing?.[i] === 'ref' ? this.restReference(e) : this.L.restValue(e),
+			e && site.restPassing?.[i] === 'ref' ? this.passed(e) : this.L.restValue(e),
 		);
 		return { k: 'array', items };
 	}
 
-	/** A variable of the caller; one declared As New gets its object here, as a Variant holds it. */
-	private restReference(e: Expression): JsExpr {
-		const b = this.L.ctx.bound.binding(e);
-		const place = b ? this.L.exprs.names.place(b) : null;
-		const isNew = (b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.isNew;
-		return place && isNew ? seq(this.L.value(e), place.ref()) : this.reference(e);
+	/**
+	 * A variable of the caller for a parameter. One declared As New gets its object here, whether or
+	 * not the procedure uses it.
+	 */
+	passed(e: Expression, objects?: boolean): JsExpr {
+		const ref = this.reference(e, objects);
+		if (!this.isNew(e)) return ref;
+		const made = rtCall('made', ref);
+		return this.L.ctx.program.analysis.lazyWaits ? this.L.settle(made) : made;
+	}
+
+	/** Whether `e` names a variable, a field or an element declared As New. */
+	private isNew(e: Expression): boolean {
+		const { bound } = this.L.ctx;
+		if (e.kind === 'CallOrIndex')
+			return (
+				bound.invocation(e)?.kind === 'index' &&
+				this.L.calls.newElement(e.target, this.L.typeOf(e)) !== undefined
+			);
+		if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return false;
+		const b = bound.binding(e);
+		if (b?.kind === 'udtField') return b.field.isNew === true;
+		return (b?.kind === 'variable' || b?.kind === 'implicit') && b.symbol.isNew;
 	}
 
 	/**
@@ -198,7 +215,7 @@ export class ArgumentLowerer {
 				? e.target
 				: e;
 		if (!this.isReference(target)) return this.L.value(e);
-		const ref = this.reference(target);
+		const ref = this.passed(target);
 		if (!a.name) return ref;
 		const named = rtCall('namedRef', ref);
 		return this.L.ctx.program.analysis.lazyWaits ? this.L.settle(named) : named;

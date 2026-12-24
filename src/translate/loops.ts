@@ -7,13 +7,16 @@ import type {
 	ForStatement,
 	WhileStatement,
 } from 'vba-interpreter/lang';
+import { convertsBound, counterLiteral, mixesTypes } from './for-bounds';
 import { mayBeNull } from './nullable';
-import { scalarType, VARIANT } from 'vba-interpreter/semantic';
-import { binary, call, id, lit, str, type Expr, type Stmt } from '../ts/ast';
+import { scalarType, VARIANT, type StaticType } from 'vba-interpreter/semantic';
+import { binary, call, id, lit, member, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at, type LoopFrame } from './context';
-import { dropsObjects, endTest, heldCollection, holdsObject } from './lifetime';
+import { callsOut, dropsObjects, endTest, heldCollection, holdsObject } from './lifetime';
 import { variantExpr } from './numeric-variant';
+import { eachOf, walksItself } from './each-end';
+import { checksOrder } from './value-first';
 import { wideNumber } from './wide';
 import { isStable, literalNumber } from './stable';
 import { categoryOf } from './types';
@@ -39,14 +42,21 @@ export class LoopTranslator {
 		const counter = this.x.expr(s.counter);
 		const target = this.x.calls.args.refs.target(s.counter);
 		const counterType = this.x.typeOf(s.counter);
+		const mixed =
+			counterType.kind === 'variant' &&
+			!this.body.ctx.module.basic &&
+			(mixesTypes(this.body, s) || this.readsLate(s));
+		if (mixed) return this.mixedLoop(s, counter, target);
 		let start = this.x.coerced(s.start, counterType);
 		// A Variant counter takes an object's value, as every typed one does.
 		if (counterType.kind === 'variant' && this.mayBeObject(s.start))
 			start = call(this.x.helper('asVariant'), [start]);
-		if (counterType.kind === 'variant' && this.unchecked(s.start))
-			start = call(this.x.helper('loopBound'), [start, str('start')]);
+		if (counterType.kind === 'variant' && this.unchecked(s.start)) {
+			const value = call(this.x.helper('loopBound'), [start]);
+			start = value;
+		}
 		const end = this.once(s.end, s, 'End', pre);
-		const stepValue0 = s.step ? literalNumber(s.step) : 1;
+		const stepValue0 = s.step ? this.literalFor(s.step, counterType) : 1;
 		// VBA evaluates start, end and step in that order: hoisting end or step hoists start too.
 		const reads = !isStable(s.start, s.body, this.body) || this.mayBeObject(s.start);
 		if ((pre.length > 0 || stepValue0 === undefined) && reads) {
@@ -112,7 +122,12 @@ export class LoopTranslator {
 			// Falling past the final bound still stores the incremented value. The
 			// runtime checks overflow and keeps the subtype of a Variant counter.
 			if (!delta && s.step)
-				delta = checked === 'Variant' ? variantExpr(this.x, s.step) : this.x.expr(s.step);
+				delta =
+					checked === 'Variant'
+						? variantExpr(this.x, s.step)
+						: counterType.kind === 'scalar'
+							? lit(String(stepValue0))
+							: this.x.expr(s.step);
 			update = {
 				kind: 'assign',
 				op: '=',
@@ -135,6 +150,60 @@ export class LoopTranslator {
 			at: at(s.span),
 		}));
 		return [...pre, ...loop];
+	}
+
+	/** A constant step as the counter takes it, if it fits. */
+	private literalFor(e: Expression, type: StaticType): number | undefined {
+		const value = literalNumber(e);
+		if (value === undefined || type.kind !== 'scalar' || this.body.ctx.module.basic) return value;
+		return counterLiteral(type.name, value);
+	}
+
+	/** The start is an object whose value is read after another bound has run code. */
+	private readsLate(s: ForStatement): boolean {
+		const { ctx } = this.body;
+		return (
+			this.mayBeObject(s.start) &&
+			[s.end, ...(s.step ? [s.step] : [])].some((e) => callsOut(ctx.bound, e))
+		);
+	}
+
+	/** A Variant counter whose bounds are of several types: it counts in the widest. */
+	private mixedLoop(s: ForStatement, counter: Expr, target: Expr): Stmt[] {
+		const name = this.body.proc.fresh('bounds');
+		const given = [s.start, s.end, ...(s.step ? [s.step] : [])].map((e, i) => {
+			const value = variantExpr(this.x, e);
+			// `forBounds` reads an object given for the start, once the other bounds are known.
+			return this.mayBeObject(e) && i > 0 ? call(this.x.helper('asVariant'), [value]) : value;
+		});
+		const bounds: Stmt = {
+			kind: 'var',
+			keyword: 'const',
+			name,
+			init: call(this.x.helper('forBounds'), given),
+			at: at(s.start.span),
+		};
+		const part = (key: string): Expr => member(id(name), key);
+		const compare = (helper: string): Expr => call(this.x.helper(helper), [counter, part('last')]);
+		const step = s.step ? literalNumber(s.step) : 1;
+		const test: Expr =
+			step === undefined
+				? { kind: 'cond', test: part('up'), then: compare('vbLe'), else: compare('vbGe') }
+				: compare(step >= 0 ? 'vbLe' : 'vbGe');
+		const next = call(this.x.helper('nextCounter'), [counter, str('Variant'), part('step')]);
+		const loop = this.loop('For', () => ({
+			kind: 'for',
+			init: { kind: 'assign', op: '=', target, value: part('first') },
+			test,
+			update: { kind: 'assign', op: '=', target, value: next },
+			body: this.body.list(s.body, s.span.end.offset, s.span.start.line),
+			at: at(s.span),
+		}));
+		return [
+			bounds,
+			...(dropsObjects(this.x, s.start, s.end, s.step) ? this.body.endObjects() : []),
+			...loop,
+		];
 	}
 
 	/** Whether a bound may be Null, Empty or text, which JavaScript compares in its own way. */
@@ -167,6 +236,21 @@ export class LoopTranslator {
 		force = false,
 		preserveSubtype = false,
 	): Expr {
+		const type = this.x.typeOf(counter);
+		if (type.kind === 'scalar' && !this.body.ctx.module.basic) {
+			const literal = this.literalFor(e, type);
+			// One the counter takes as it is stays as it was written.
+			if (literal !== undefined && literal !== literalNumber(e)) return lit(String(literal));
+			if (convertsBound(this.body, e, type)) {
+				const value = this.x.expr(e);
+				const read = this.mayBeObject(e) ? call(this.x.helper('asVariant'), [value]) : value;
+				const name = this.body.proc.fresh(role === 'End' ? 'last' : 'step');
+				const init = call(this.x.helper('loopBound'), [read, str(type.name)]);
+				pre.push({ kind: 'var', keyword: 'const', name, init, at: at(e.span) });
+				this.body.ctx.waits?.like(id(name), init);
+				return id(name);
+			}
+		}
 		const text = categoryOf(this.x.typeOf(e)) === 'string';
 		// JavaScript would compare text letter by letter, and join it to the counter.
 		const written = text
@@ -195,13 +279,26 @@ export class LoopTranslator {
 		const resumeItem: Expr[] =
 			this.body.wrap && element.kind === 'id' ? [{ kind: 'array', items: [element] }] : [];
 		const iterable =
-			t.kind === 'object' && t.className?.toLowerCase() === 'collection'
+			t.kind === 'object' && t.className?.toLowerCase() === 'collection' && !checksOrder(this.body)
 				? source
-				: call(this.x.helper('each'), [source, ...resumeItem]);
+				: call(this.x.helper('each'), [
+						source,
+						...resumeItem,
+						...(walksItself(this.x, s)
+							? [...(resumeItem.length ? [] : [id('undefined')]), lit('true')]
+							: []),
+					]);
+		const left = this.x.calls.args.refs.target(s.element);
+		const items = this.body.proc.jumps.items(
+			s.collection,
+			iterable,
+			element.kind === 'id' ? element : undefined,
+		);
+		const right = eachOf(this.body, s, items, left);
 		const loop = this.loop('For', () => ({
 			kind: 'forOf',
-			left: this.x.calls.args.refs.target(s.element),
-			right: this.body.proc.jumps.items(s.collection, iterable),
+			left,
+			right,
 			body: [
 				...(this.body.proc.objectSlots && holdsObject(t.kind === 'array' ? t.element : VARIANT)
 					? this.body.endObjects()

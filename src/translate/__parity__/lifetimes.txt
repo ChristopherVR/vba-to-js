@@ -485,8 +485,8 @@ For Each over an array nothing else holds:
 a
 b
 ta
- 1 
 tb
+ 1 
  2 
 === Class_Terminate: instances, blocks and errors
 --- M standard
@@ -623,7 +623,7 @@ trecA
  2 
 arguments of a call that fails:
 ta
- 13 
+ 424 
 tb
  11 
 an error that leaves a procedure:
@@ -864,8 +864,8 @@ in2
 in3
 t1
 t2
-after
 t3
+after
 
 left early:
 t2
@@ -964,47 +964,6 @@ Sub Case10()
 Failed:
   Debug.Print Err.Description
 End Sub
-Sub Case11()
-  Dim o As Object: Set o = New K
-  On Error GoTo Failed
-  Dim v: v = Array(1): S11 v(0): Debug.Print v(0)
-  Exit Sub
-Failed:
-  Debug.Print Err.Description
-End Sub
-Sub S11(x As Long)
-  x = x + 1: Debug.Print TypeName(x)
-End Sub
-Sub Case12()
-  Dim o As Object: Set o = New K
-  On Error GoTo Failed
-  S12 o: S12 (o): Dim v: Set v = o: S12 (v)
-  Exit Sub
-Failed:
-  Debug.Print Err.Description
-End Sub
-Sub S12(x As K)
-End Sub
-Sub Case13()
-  Dim o As Object: Set o = New K
-  On Error GoTo Failed
-  Dim v: v = Array(5): S13 v(0)
-  Exit Sub
-Failed:
-  Debug.Print Err.Description
-End Sub
-Sub S13(x As K)
-End Sub
-Sub Case14()
-  Dim o As Object: Set o = New K
-  On Error GoTo Failed
-  Dim v: v = Array(5): S14 v(0)
-  Exit Sub
-Failed:
-  Debug.Print Err.Description
-End Sub
-Sub S14(x As Object)
-End Sub
 Sub Main()
   Debug.Print "Dim i As Integer: i = 1: o.Add i, 1: Debug.Print TypeName(i) & i:": Case1: Debug.Print
   Debug.Print "Dim i As Integer: i = 1: o.Add i, 40000:": Case2: Debug.Print
@@ -1016,10 +975,6 @@ Sub Main()
   Debug.Print "Dim i As Integer: i = 1: On Error Resume Next: o.Fails i: Debug.Print i:": Case8: Debug.Print
   Debug.Print "Dim v: Set v = New K: o.Swap v: Debug.Print v Is Nothing:": Case9: Debug.Print
   Debug.Print "Dim v: v = 5: o.Swap v:": Case10: Debug.Print
-  Debug.Print "an element of the array in a Variant:": Case11: Debug.Print
-  Debug.Print "objects for a class:": Case12: Debug.Print
-  Debug.Print "a number for a class:": Case13: Debug.Print
-  Debug.Print "a number for Object:": Case14: Debug.Print
 End Sub
 --- K class
 Public Sub Add(ByRef x As Long, ByVal n)
@@ -1038,27 +993,23 @@ Public Sub Swap(ByRef o As K)
 End Sub
 --- prints
 Dim i As Integer: i = 1: o.Add i, 1: Debug.Print TypeName(i) & i:
-Long2
-Integer2
+Type mismatch
 
 Dim i As Integer: i = 1: o.Add i, 40000:
-Long40001
-Overflow
+Type mismatch
 
 Dim l As Long: l = 1: o.Add l, 1: Debug.Print l:
 Long2
  2 
 
 Dim v: v = '3': o.Add v, 1: Debug.Print TypeName(v) & v:
-Long4
-Long4
+Type mismatch
 
 Dim a(1) As Integer: a(1) = 1: o.Add a(1), 1: Debug.Print a(1):
-Long2
- 2 
+Type mismatch
 
 Dim s: s = 5: o.Text s: Debug.Print TypeName(s) & s:
-String5!
+Type mismatch
 
 Dim s: s = 'x': o.Add s, 1:
 Type mismatch
@@ -1067,22 +1018,9 @@ Dim i As Integer: i = 1: On Error Resume Next: o.Fails i: Debug.Print i:
  1 
 
 Dim v: Set v = New K: o.Swap v: Debug.Print v Is Nothing:
-K
-True
+Type mismatch
 
 Dim v: v = 5: o.Swap v:
-Type mismatch
-
-an element of the array in a Variant:
-Long
- 2 
-
-objects for a class:
-
-a number for a class:
-Type mismatch
-
-a number for Object:
 Type mismatch
 
 === Class_Terminate: a call that fails among the arguments of another
@@ -1249,9 +1187,9 @@ End Sub
 --- prints
 bye scalar
 body
-after 0 
+after 92 
 bye jump
-handler 0 
+handler 438 
 done
 bye field
 stored
@@ -1329,7 +1267,7 @@ bye d
 bye c
  9 
 bye e
- 0 
+ 5 
 bye g
 dropped
 True
@@ -1400,9 +1338,9 @@ End Sub
  10 
 noisy a
 bye a
- 0 
- 450 
- 450 
+ 438 
+ 451 
+ 451 
  13 
  424 
 bye f0

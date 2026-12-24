@@ -22,10 +22,10 @@ import type { ParamSig, ProcSig, ReturnSig } from '../abi/signature';
 import { ElementRef, FieldRef } from './addresses';
 import type { Conversions } from './convert';
 import { ConvertedRef, SettledRef, writeBack } from './held-cell';
-import { isRef, type LateArg, type LateNamed } from './late-arg';
+import { isRef, type LateArg } from './late-arg';
 import { isPlace, mustAsk, settled } from './late-settle';
 import { isLazy } from './lazy';
-import { paramArray } from './param-array';
+import { ParamArray, paramArray } from './param-array';
 import { isP } from './promise';
 import type { Pins } from './pins';
 import { VariableRef } from './variable-ref';
@@ -38,28 +38,6 @@ export type NativeProc = (...args: unknown[]) => unknown;
 /** A procedure callable with `LateArg`s, answering a `Value` (Empty for a Sub). */
 export type LateProc = (args: readonly LateArg[], self?: unknown) => MaybePromise<Value>;
 
-/** Marks objects that take late-bound arguments with references (compiled class instances). */
-export const LATE_TARGET: unique symbol = Symbol('vba-to-js.lateTarget');
-
-export interface LateTarget {
-	readonly [LATE_TARGET]: true;
-	invoke(
-		kind: 'get' | 'call',
-		name: string,
-		args: readonly LateArg[],
-		named?: LateNamed,
-	): MaybePromise<Value>;
-	storeMember(
-		kind: 'let' | 'set',
-		name: string,
-		args: readonly LateArg[],
-		value: Value,
-		named?: LateNamed,
-	): MaybePromise<void>;
-}
-
-export const isLateTarget = (o: object): o is LateTarget => LATE_TARGET in o;
-
 const isMissing = (v: Value): boolean => v.vt === 10 && v.v === MISSING_CODE;
 
 /**
@@ -71,10 +49,36 @@ export function fits(ref: Ref, vt: number): boolean {
 	if (vt === 12 || vt === 8192 || vt === 36) return true;
 	if (ref instanceof VariableRef)
 		return !ref.variant && (isLazy(ref) ? ref.peek() : ref.get()).vt === vt;
-	if (ref instanceof ElementRef) return ref.array.elemVt === vt;
+	if (ref instanceof ElementRef) {
+		// An element of a ParamArray is the caller's variable.
+		const own = ref.array instanceof ParamArray ? ref.array.variable(ref.at) : null;
+		return own ? fits(own, vt) : ref.array.elemVt === vt;
+	}
 	if (ref instanceof FieldRef) return ref.type?.vt === vt;
 	if (ref instanceof ConvertedRef) return ref.vt === vt;
 	return !(ref instanceof SettledRef);
+}
+
+/** Errors of a value that has no simple value of its own: Nothing, no default member, Null. */
+const NO_VALUE: ReadonlySet<number> = new Set([91, 94, 438]);
+
+/**
+ * Converts a value for a late-bound call. The call itself refuses one that does not convert with
+ * error 13; only a number too large keeps its own. One that `reads` default members meets those that
+ * need arguments (450) as well.
+ */
+export function converting<T>(convert: () => T, reads = false): T {
+	const refuse = (e: unknown): never => {
+		throw e instanceof VbaRuntimeError && (NO_VALUE.has(e.number) || (reads && e.number === 450))
+			? new VbaRuntimeError(13)
+			: e;
+	};
+	try {
+		const r = convert();
+		return isP(r) ? (r.catch(refuse) as T) : r;
+	} catch (e) {
+		return refuse(e);
+	}
 }
 
 export class Adapter {
@@ -154,7 +158,7 @@ export class Adapter {
 		const rest = sig.params.findIndex((p) => p.paramArray);
 		const typed = sig.params.some((p) => p.byRef && ![12, 8192, 36].includes(p.vt));
 		const run = (args: readonly LateArg[], self: unknown): MaybePromise<Value> => {
-			const native = this.nativeArgs(sig, args, rest);
+			const native = converting(() => this.nativeArgs(sig, args, rest));
 			const refs = places.length > 0 ? this.backs(sig, places, args, native) : native;
 			const converts = typed || refs !== native;
 			if (withSelf) native.unshift(self);
@@ -165,7 +169,7 @@ export class Adapter {
 		return (args, self) => {
 			if (!mustAsk(sig, args)) return run(args, self);
 			if (rest < 0 && args.length > sig.params.length) throw new VbaRuntimeError(450);
-			const ask = () => settled(sig, args, this.conv.letAs, this.awaits);
+			const ask = () => converting(() => settled(sig, args, this.conv.letAs, this.awaits), true);
 			const { pins } = this;
 			if (!pins?.counting) {
 				const given = ask();
@@ -195,7 +199,7 @@ export class Adapter {
 			const settled = a instanceof SettledRef;
 			if (v.vt === vt && !settled) continue;
 			const ref = settled ? a.ref : a;
-			if (!isPlace(ref)) continue;
+			if (!isPlace(ref) || fits(ref, vt)) continue;
 			(out ??= [...native]).push(this.converted(ref, vt, v));
 		}
 		return out ?? native;
@@ -232,6 +236,11 @@ export class Adapter {
 		// A variable that holds no array is found out where the procedure uses it.
 		if (p.vt === 8192 && !(isRef(a) && isPlace(a)) && (isRef(a) ? a.get() : a).vt !== 8192)
 			throw new VbaRuntimeError(13);
+		// A variable is passed as it is: one of another type is not converted.
+		if (p.byRef || p.back) {
+			const ref = a instanceof SettledRef ? a.ref : a;
+			if (isRef(ref) && isPlace(ref) && !fits(ref, p.vt)) throw new VbaRuntimeError(13);
+		}
 		if (p.byRef) {
 			if (isRef(a) && !fits(a, p.vt))
 				return this.converted(a instanceof SettledRef ? a.ref : a, p.vt, a.get());

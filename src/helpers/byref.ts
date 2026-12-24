@@ -14,10 +14,21 @@ import { fromStored, toValue, type Variant } from './values';
 export const typeNumber = (type: Exclude<VbaTypeName, 'Variant'>): number =>
 	type === 'LongPtr' ? VT.LongLong : VT[type];
 
+/** The caller's variable that an element of a ParamArray stands for. */
+export const VARIABLE_AT = Symbol('variable');
+
+export function variableOf(array: object, indices: readonly number[]): Ref<unknown> | null {
+	if (!(VARIABLE_AT in array)) return null;
+	return (array[VARIABLE_AT] as (at: readonly number[]) => Ref<unknown> | null)(indices);
+}
+
 /** The type of the storage behind a reference: a Variant's when nothing else is known. */
 function declaredType(place: Located<unknown>): number {
 	const at = place[LOCATION];
 	const array = at && 'owner' in at && Array.isArray(at.key) ? arrayStore(at.owner) : undefined;
+	// An element of a ParamArray is the caller's variable.
+	const own = array && at && variableOf(array, (at as { readonly key: unknown }).key as number[]);
+	if (own) return declaredType(own);
 	return place[DECLARED] ?? array?.elemVt ?? VT.Variant;
 }
 

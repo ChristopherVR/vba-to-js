@@ -49,6 +49,7 @@ export class ReferenceTranslator {
 			const classes = declaredClasses(this.x, type);
 			return call(this.x.helper('typedRef'), [reference, str('Object'), ...classes]);
 		}
+		if (type.kind === 'array') return call(this.x.helper('arrayRef'), [reference]);
 		if (type.kind !== 'scalar' || widthExpression(this.x, type) !== undefined) return reference;
 		const name = type.enumName !== null ? 'Long' : type.name;
 		return call(this.x.helper('typedRef'), [reference, str(name)]);

@@ -3,6 +3,7 @@
 // are plain elements. ReDim and Erase break the link, and a copy holds values.
 import { release, retain, VbaArray, type Bound, type Value } from 'vba-interpreter/runtime';
 import { wrapArray } from './array-store';
+import { VARIABLE_AT } from './byref';
 import { hostArgument, LateReference } from './late-args';
 import { session } from './session';
 import type { Ref } from './types';
@@ -49,6 +50,11 @@ class LinkedArray extends VbaArray {
 		this.links.forEach((ref, i) => {
 			if (ref) this.data[i] = toValue(ref.value);
 		});
+	}
+
+	/** The variable of the caller that an element stands for. */
+	[VARIABLE_AT](indices: readonly number[]): Ref<Variant> | null {
+		return this.links[this.offset(indices)] ?? null;
 	}
 
 	override get(indices: readonly number[]): Value {

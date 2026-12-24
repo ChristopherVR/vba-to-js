@@ -9,12 +9,14 @@ import {
 	arrayOf,
 	assignArray,
 	type Bound,
+	type Value,
 } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
 import { copyFields, heldFields } from './record-fields';
 import { validFixedStringWidth } from '../bridge/fixed-string';
 import { arrayStore, classesOf, setClasses, wrapArray } from './array-store';
 import { session } from './session';
+import { LOCATION, type Located, type Ref } from './types';
 import { codec, toValue, type Variant } from './values';
 
 /** One dimension: the upper bound (lower bound 0) or `[lower, upper]`. */
@@ -108,9 +110,34 @@ export function unlocked<T>(held: unknown, value: T): T {
 	return value;
 }
 
+/** The variable of `For Each v In v`: it takes no element while the loop walks the array it holds. */
+export const lockedRef = (place: Ref<Variant>): Ref<Variant> => ({
+	get value() {
+		return place.value;
+	},
+	set value(value: Variant) {
+		place.value = unlocked(place.value, value);
+	},
+});
+
 /** `Erase a`: a dynamic array is deallocated, a fixed one reset to its initial values. */
 export function Erase(array: Variant[]): void {
-	storeOf(array).erase();
+	const store = storeOf(array);
+	const records = store.fixed ? store.data.map((v) => recordOf(v)) : [];
+	store.erase();
+	// A With block or a reference over a record of a fixed array sees it cleared.
+	records.forEach((held, i) => {
+		const empty = recordOf(store.data[i]);
+		if (!held || !empty) return;
+		storeRecord(held, empty);
+		store.put(i, toValue(held));
+	});
+}
+
+/** The record that an element of an array of records is. */
+function recordOf(v: Value | undefined): Record<string, unknown> | undefined {
+	const held = v?.vt === VT.Object && v.v ? codec.fromValue(v) : undefined;
+	return isRecord(held) ? held : undefined;
 }
 
 /** `LBound(a, dimension)`. A plain JavaScript array has lower bound 0. */
@@ -204,6 +231,40 @@ export function copyArray<T>(
 	const out = copied(value, false);
 	setClasses(storeOf(out), classes.length > 0 ? classes : classesOf(store));
 	return out;
+}
+
+/**
+ * `list = v`, where `v` is a Variant: a copy of the array it holds, whose elements must be of the
+ * type of those of `list` (error 13).
+ */
+export function asArray(value: Variant, type: VbaTypeName): any[] {
+	const store = arrayStore(value);
+	if (store?.elemVt !== VTS[type]) throw new VbaRuntimeError(13);
+	return copy(value as Variant[]);
+}
+
+/**
+ * The array variable behind `place`, for a ByRef Variant parameter: it takes an array of its own
+ * type, no object (error 13) and no other value (error 458).
+ */
+export function arrayRef(place: Ref<any>): Ref<any> {
+	const at = place as Located<any>;
+	return {
+		...(at[LOCATION] ? { [LOCATION]: at[LOCATION] } : {}),
+		get value() {
+			return place.value;
+		},
+		set value(value: Variant) {
+			const held = arrayStore(place.value);
+			const given = arrayStore(value);
+			if (held && given?.elemVt !== held.elemVt)
+				throw new VbaRuntimeError(toValue(value).vt === VT.Object ? 13 : 458);
+			if (held?.fixed && given) {
+				if (given.data.length !== held.data.length) throw new VbaRuntimeError(13);
+				storeElements(held, given);
+			} else place.value = value;
+		},
+	};
 }
 
 /** `ReDim v(bounds)` on a Variant: a new dynamic array of Variants (it can be resized again). */

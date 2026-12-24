@@ -35,6 +35,8 @@ export class WaitTags {
 	readonly hostCells = new WeakSet<Expr>();
 	/** Local variables nothing but the statements of their procedure can change. */
 	readonly locals = new WeakSet<Expr>();
+	/** Stores through a ByRef Variant, with the Property Lets one can call: a default member. */
+	readonly puts = new WeakMap<Expr, readonly BoundProcedure[]>();
 	/** Assignments that Set wrote. */
 	readonly sets = new WeakSet<Expr>();
 	/** `this.Changed.raise(...)`. */
@@ -44,10 +46,22 @@ export class WaitTags {
 	/** The bodies of members that only pass on to a procedure: they wait when it does. */
 	readonly wrappers = new WeakSet<readonly Stmt[]>();
 
+	/** The Property Lets of default members, and the Gets that make them methods when they wait. */
+	readonly lets: readonly BoundProcedure[];
+
 	constructor(
 		private readonly bound: BoundProgram,
 		private readonly flow: ObjectFlow,
-	) {}
+	) {
+		this.lets = bound.modules.flatMap(({ defaultMember: d }) =>
+			d?.let ? [d.let, ...(d.get ? [d.get] : [])] : [],
+		);
+	}
+
+	/** Notes a store that may be a Let to the default member of an object of the project. */
+	putsInto(out: Expr): void {
+		if (this.lets.length > 0) this.puts.set(out, this.lets);
+	}
 
 	/** Notes the value of a translated VBA expression. */
 	value(out: Expr, e: Expression, known: StaticType): void {

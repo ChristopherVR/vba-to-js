@@ -8,7 +8,7 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { throughResult } from './through-result';
-import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
+import { assign, call, id, present, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { basicStore, coerceLet, storeReference } from './coerce';
 import { spanned as stmt } from './context';
@@ -195,7 +195,7 @@ export class AssignTranslator {
 				nullableStore(this.x, this.ctx.facts.nullText.stored(target), s.value) ??
 				this.given(s.value, param);
 			const access = s.assignment === 'Set' ? 'set' : 'let';
-			// `obj.Total = Sum()`: an object that is Nothing fails before `Sum` runs.
+			// `obj.Total = Sum()`: an object that is Nothing fails once `Sum` has run.
 			const checked =
 				b?.kind === 'procedure' &&
 				b.receiver === 'object' &&
@@ -207,7 +207,7 @@ export class AssignTranslator {
 					this.x.calls.store(
 						group,
 						access,
-						checked ? call(this.x.helper('vbRequireObject'), [receiver]) : receiver,
+						checked ? call(this.x.helper('vbReceiver'), [receiver]) : receiver,
 						proc ? this.indexed.indices(proc, []) : [],
 						s.assignment === 'Set' ? this.indexed.reference(s.value, param) : value,
 					),
@@ -277,7 +277,8 @@ export class AssignTranslator {
 						call(this.x.helper('vbSetMember'), [
 							object,
 							str(name),
-							this.lateValue(s, t),
+							// The member is found before its value is seen to be no object.
+							s.assignment === 'Set' ? present(this.x.expr(s.value)) : this.lateValue(s, t),
 							...(s.assignment === 'Set' ? [str('set')] : []),
 						]),
 						s,
@@ -293,6 +294,8 @@ export class AssignTranslator {
 		const place = this.x.place(target);
 		const value = this.storedValue(s, t);
 		const plain = store(place, value, this.x, isSet);
+		if (b?.kind === 'param' && b.symbol.passing === 'ByRef' && t.kind === 'variant')
+			this.ctx.waits?.putsInto(plain);
 		const field = b?.kind === 'udtField' && plain.kind === 'assign';
 		const out = field ? valueFirst(this.body, s, place, value) : plain;
 		return [stmt(this.stored(s, out), s)];

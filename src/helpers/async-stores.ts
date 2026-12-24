@@ -9,6 +9,7 @@ import {
 	STORED_OBJECT,
 } from '../bridge/names';
 import { arrayStore } from './array-store';
+import { variableOf } from './byref';
 import {
 	asVariantAsync,
 	awaitedCall,
@@ -24,20 +25,23 @@ import { readDefaultAsync, readValue, readValues } from './async-values';
 import { formObjects, isForm } from './form-registry';
 import { hostMembers, hostValue } from './implicit';
 import { hostArgument } from './late-args';
-import { dispatchName, find, findOwn, memberClasses, read } from './lookup';
+import { defaultNames, dispatchName, find, findOwn, memberClasses, read } from './lookup';
 import { setReference } from './object-checks';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
 import { isScalar, needsObject } from './statements';
 import {
+	ownsMember,
 	refuseIndices,
 	storedAs,
 	takesValue,
 	vbLetDefault,
 	vbSetMember,
+	vbStoreArray,
 	vbStoreIndex,
 	type ReadResult,
 } from './stores';
+import { DECLARED, type Located, type Ref } from './types';
 import { toValue, type Variant } from './values';
 
 /** Calls the Property Let or Set method `name` of a class of the project. */
@@ -80,6 +84,28 @@ export async function vbSetMemberAsync(
 	if (object && (as === undefined || as === STORED_FIELD)) value = await asVariantAsync(value);
 	else if (object && /\d$/.test(as ?? '')) value = await readValue(value);
 	vbSetMember(target, name, value, access === 'set' ? 'set' : 'value');
+}
+
+/**
+ * `x = value` through a ByRef Variant: one that stands for an object variable gives a value that is
+ * no object to the default member of its object.
+ */
+export async function putRef(place: Ref<Variant>, value: Variant): Promise<void> {
+	const { [DECLARED]: declared } = place as Located<Variant>;
+	if (declared !== VT.Object || toValue(value).vt === VT.Object) place.value = value;
+	else await vbLetDefaultAsync(place.value, value);
+}
+
+/** `args(0) = value` of a ParamArray, whose elements stand for the caller's variables. */
+export async function vbStoreArrayAsync(
+	value: Variant,
+	target: Variant[],
+	...indices: number[]
+): Promise<void> {
+	const array = arrayStore(target);
+	const place = array && variableOf(array, indices);
+	if (place) await putRef(place as Ref<Variant>, value);
+	else vbStoreArray(value, target, ...indices);
 }
 
 /** The object behind a form when it has `name`, which the form's module does not declare. */
@@ -148,6 +174,12 @@ export async function vbStoreIndexAsync(
 		return vbLetDefaultAsync(await vbIndexAsync(target, ...args.slice(0, -1)), args.at(-1));
 	if (bridge || array || !isTarget(target) || target instanceof Collection) {
 		if (array) args = [...(await readValues(...args.slice(0, -1))), await given()];
+		if (target instanceof Collection && access !== 'set' && /^(?:item)?$/i.test(name)) {
+			// An object the Collection gives takes the value; any other item is read-only.
+			const item: Variant = await vbIndexAsync(target, ...args.slice(0, -1));
+			if (toValue(item).vt === VT.Object) return vbLetDefaultAsync(item, args.at(-1));
+			throw new VbaRuntimeError(424);
+		}
 		// A Collection's item is read-only, which `vbStoreIndex` reports once the value is read.
 		if (target instanceof Collection && access !== 'set')
 			args = [...args.slice(0, -1), await asVariantAsync(args.at(-1))];
@@ -180,6 +212,8 @@ export async function vbStoreIndexAsync(
 	const held: Variant = await vbMemberAsync(target, name);
 	if (held === null) throw new VbaRuntimeError(91);
 	if (arrayStore(held)) return refuseIndices(target, read ?? name);
+	if (ownsMember(target, name) && (isScalar(held) || held instanceof Collection))
+		throw new VbaRuntimeError(451);
 	if (isScalar(held)) throw new VbaRuntimeError(450);
 	return vbStoreIndexAsync(
 		held,
@@ -212,9 +246,11 @@ export async function vbLetDefaultAsync(
 		if (hasMethod(target, key)) return callSetter(target, setter, [value]);
 		if (Reflect.set(target, key, value)) return;
 	} else if (!dispatchName(target, DEFAULT_GET)) {
+		const own = defaultNames(target, DEFAULT_LET, ['Value', '_Default']);
+		if (!own.length) return noMember('');
 		const slow = find(target, ['let_Value', 'let__Default']);
 		if (slow) return callSetter(target, slow, [value]);
-		const key = find(target, ['Value', '_Default'], 'set') ?? noMember('');
+		const key = find(target, own, 'set') ?? noMember('');
 		if (Reflect.set(target, key, value)) return;
 	}
 	const inner: Variant = await readDefaultAsync(target);

@@ -8,7 +8,10 @@ import type { BodyTranslator } from './body';
 import { callsOut, makesObject } from './lifetime';
 
 /** The subscripts of declared arrays that `place` is reached through. */
-function subscripts(e: Expression | null, isIndex: (e: Expression) => boolean): Expression[] {
+export function subscripts(
+	e: Expression | null,
+	isIndex: (e: Expression) => boolean,
+): Expression[] {
 	const out: Expression[] = [];
 	for (let at = e; at;) {
 		if (at.kind === 'CallOrIndex' && isIndex(at)) {
@@ -50,7 +53,7 @@ export function orderShows(
 
 /**
  * Whether it shows that `rows[i].Total = Sum()` finds the row before `Sum` runs: a row that does not
- * exist raises error 9 then, not after. For an index that may exist, `overflowChecks` asks for it.
+ * exist raises error 9 then, not after.
  */
 function failureShows(
 	{ ctx }: BodyTranslator,
@@ -58,26 +61,28 @@ function failureShows(
 	isIndex: (e: Expression) => boolean,
 ): boolean {
 	if (!callsOut(ctx.bound, s.value)) return false;
-	if (ctx.options.overflowChecks) return subscripts(s.target, isIndex).length > 0;
 	for (let at: Expression | null = s.target; at;) {
 		if (at.kind === 'CallOrIndex' && isIndex(at)) {
-			if (isOutside(ctx.bound, at)) return true;
+			if (!isInside(ctx.bound, at)) return true;
 			at = at.target;
 		} else at = at.kind === 'MemberAccess' ? at.object : null;
 	}
 	return false;
 }
 
-/** Whether a literal subscript is outside the literal bounds its array is declared with. */
-function isOutside(bound: BoundProgram, e: Extract<Expression, { kind: 'CallOrIndex' }>): boolean {
+/** Whether every subscript is a literal inside the literal bounds its array is declared with. */
+function isInside(bound: BoundProgram, e: Extract<Expression, { kind: 'CallOrIndex' }>): boolean {
 	const b = e.target.kind === 'Name' ? bound.binding(e.target) : undefined;
 	const bounds = b?.kind === 'variable' ? (b.symbol.bounds ?? []) : [];
 	const number = (n: Expression | null | undefined) =>
 		n?.kind === 'NumberLiteral' ? n.value : undefined;
-	return bounds.some(({ lower, upper }, i) => {
-		const at = number(e.args[i]?.value) ?? NaN;
-		return at > (number(upper) ?? NaN) || at < (number(lower) ?? NaN);
-	});
+	return (
+		bounds.length > 0 &&
+		bounds.every(({ lower, upper }, i) => {
+			const at = number(e.args[i]?.value) ?? NaN;
+			return at <= (number(upper) ?? NaN) && at >= (lower ? (number(lower) ?? NaN) : 0);
+		})
+	);
 }
 
 /** `vbStoreProperty(value, (nextValue) => store(nextValue))`. */
@@ -98,7 +103,8 @@ export function valueFirst(
 	value: Expr,
 ): Expr {
 	const isIndex = (e: Expression) => body.ctx.bound.invocation(e)?.kind === 'index';
-	return orderShows(body, s.value, subscripts(s.target, isIndex)) || failureShows(body, s, isIndex)
-		? storeLater(body, value, (next) => assign(place, next))
-		: assign(place, value);
+	const later =
+		orderShows(body, s.value, subscripts(s.target, isIndex)) ||
+		(checksOrder(body) && failureShows(body, s, isIndex));
+	return later ? storeLater(body, value, (next) => assign(place, next)) : assign(place, value);
 }

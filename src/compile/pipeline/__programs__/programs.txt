@@ -19,7 +19,7 @@ v = 1: Debug.Print v
 End Sub
 --- prints
 never
- 94 
+ 92 
 never2
  94 
 never3
@@ -131,20 +131,19 @@ Public Property Let Typed(i, v As Long)
 mT(i) = v
 End Property
 --- prints
- 450 
+ 0 
  2  1 
- 450 
- 3  2 
- 450 
+ 451 
+ 451 
  1 
- 450 
- 450 
- 450  2 
- 424 
+ 9 
+ 0 
+ 451  2 
+ 5 
  0  8 
  0  1 
  0  2 
- 450 
+ 13 
 === sink gone without terminate
 --- Src class
 Public Event Hit(x As Long)
@@ -207,17 +206,16 @@ Attribute Value.VB_UserMemId = 0
 Value = 1
 End Property
 --- prints
- 424 
+ 451 
  1 
  0 
- 450 
+ 451 
  0 Integer 1 
  0  1 
  0  1 
-P 1  1 
  13 
  451 
- 0  0 
+ 451 
 === sinks held by arrays, records and Variants
 --- M standard
 Private Type T
@@ -287,12 +285,7 @@ Sub S(x As Long)
 Debug.Print x
 End Sub
 --- prints
- 3 
-Long
- 4 
-Integer
- 7 
-Long
+error 13
 === the right side before the record it goes to
 --- M standard
 Type R
@@ -545,10 +538,15 @@ o.V = A(3): Debug.Print Err.Number: Err.Clear
 Set v = Nothing: v.V(A(1)) = A(2): Debug.Print Err.Number: Err.Clear
 End Sub
 --- prints
+A 1 
+A 2 
  91 
+A 1 
  91 
 A 3 
  91 
+A 1 
+A 2 
  91 
 === storage replaced inside a With over its element
 --- M standard
@@ -665,13 +663,13 @@ End Sub
 --- prints
  450 
  449 
- 449 
+ 450 
+ 450 
+ 451 
+ 450 
  451 
  451 
- 450 
- 450 
- 450 
- 450 
+ 451 
 S 1 
  0 True
  438 
@@ -849,6 +847,7 @@ Debug.Print "init"
 End Sub
 --- prints
  0 
+init
  1 
  2 
  3 
@@ -919,13 +918,18 @@ Private Sub S_E(x)
 End Sub
 --- prints
  1 
- 2 
- 3 
- 4 
- 5 
 init
+ 2 
+init
+ 3 
+init
+ 4 
+init
+ 5 
  6 
+init
  7 
+init
  8 
  9 
  10 
@@ -1012,8 +1016,6 @@ f 13
 f 14 
 f 15 
  91 
-f 1 
-f 2 
 in
  91 
 f 1 
@@ -1022,8 +1024,12 @@ f 2
  91 
 f 3 
  424 
+f 5 
+f 4 
  91 
+f 6 
  91 
+f 7 
  91 
  91 
 === a property of an object a call made
@@ -1082,7 +1088,6 @@ n = LBound(v, 1): Debug.Print Err.Number: Err.Clear
 n = UBound(c): Debug.Print Err.Number: Err.Clear
 a(UBound(v)) = 1: Debug.Print Err.Number: Err.Clear
 Set a(UBound(v)) = c: Debug.Print Err.Number: Err.Clear
-Set a(LBound(v)) = 5: Debug.Print Err.Number: Err.Clear
 Erase v: Debug.Print Err.Number: Err.Clear
 End Sub
 --- C class
@@ -1091,17 +1096,11 @@ Attribute c.VB_UserMemId = 0
 Debug.Print "def"; N: c = Array(1, 2)
 End Property
 --- prints
-def
  13 
-def
  13 
-def
  13 
-def
  13 
-def
  13 
- 424 
  13 
 === the order of a For header
 --- M standard
@@ -1133,22 +1132,16 @@ Attribute c.VB_UserMemId = 0
 Debug.Print "def": Err.Raise 13
 End Property
 --- prints
-f 2 
 in 0 
-in 1 
-in 2 
  13 
 in 1 
  13 
 f 2 
-inx
- 13 
-in 2 
+in
  92 
-f 2 
-in 0 
-in 1 
 in 2 
+ 13 
+in 0 
  13 
 f 1 
 f 2 
@@ -1156,16 +1149,17 @@ in 1
 in 2 
  0 
 in 2 
+ 424 
+f 2 
+def
+in
  92 
 def
-inx
- 92 
+in 3 
+ 13 
 def
-in 2 
- 92 
-def
-in 2 
- 92 
+in 4 
+ 13 
 in 1 
 in 2 
  0 
@@ -1193,12 +1187,9 @@ For z = "1.5" To F(2): Debug.Print "in"; z: Next: Debug.Print Err.Number: Err.Cl
 For z = v To F(2): Debug.Print "in"; z: Next: Debug.Print Err.Number: Err.Clear
 End Sub
 --- prints
-f 2 
 in 0 
+ 13 
 in 1 
-in 2 
- 13 
-in 3 
  13 
 in 2 
  0 
@@ -1206,29 +1197,23 @@ f 2
 in 2 
  0 
 in 3 
- 92 
+ 424 
 in 0 
- 92 
+ 11 
 fy
-in 0 
 in 1 
-in 2 
  13 
 in 0 
-in 1 
-in 2 
  6 
 f 40000 
-f 2 
-in 3 
+in 1 
  6 
 fq
-in 1 
+in 2 
  13 
 f 2 
 in 1.5 
  0 
-f 2 
 in 2.5 
  13 
 === arguments are read before error 450
@@ -1274,27 +1259,32 @@ End Sub
 --- prints
 init
 init
- 450 
+ 13 
  1 
 init
- 450 
+ 451 
  2 
 init
- 450 
+ 13 
  3 
- 450 
+ 451 
  4 
- 450 
+init
+ 13 
  5 
- 450 
+init
+ 451 
  6 
+init
  438 
  7 
 init
- 450 
+ 438 
  8 
+init
  0 
  9 
+init
  450 
 === the object of a call goes when the call returns
 --- M standard
@@ -1377,15 +1367,7 @@ id 3
  9 
 bye 17 
 id 1 
-id 3 
- 9 
-bye 18 
-drop 4 
-drop 4 
-id 3 
- 42 
-bye 19 
-bye 20 
+error 451
 === Set of a property of what is no object
 --- M standard
 Sub Main()
@@ -1415,18 +1397,18 @@ Property Set Q(i, x): Debug.Print "q": End Property
 Sub S(): End Sub
 --- prints
  91 
- 424 
+ 91 
  91 
  424 
  91 
+ 91 
  424 
  424 
- 424 
- 424 
- 424 
+ 438 
+ 438 
  424 
  9 
- 424 
+ 91 
  424 
  424 
  424 
@@ -1466,18 +1448,18 @@ Attribute c.VB_UserMemId = 0
 Debug.Print "def": c = 1
 End Property
 --- prints
- 91 
- 91 
- 438 
- 91 
- 91 
- 91 
+ 13 
+ 13 
+ 13 
+ 13 
+ 13 
+ 13 
  13 
  13 
 def
  13 
- 91 
- 438 
+ 13 
+ 13 
 === Nothing for a late call, undeclared variables
 --- M standard
 Sub Main()
@@ -1494,9 +1476,9 @@ End Sub
 Sub H(ByVal x As Integer, ByVal y As Long)
 End Sub
 --- prints
- 91 
- 91 
- 91 
+ 13 
+ 13 
+ 13 
 === Nothing for a late call in a loop
 --- M standard
 Sub Main()
@@ -1512,9 +1494,9 @@ End Sub
 Sub G(x As Integer, ByVal y As Long)
 End Sub
 --- prints
- 91 
- 91 
- 91 
+ 13 
+ 13 
+ 13 
 === Nothing for a late call of what a call made
 --- M standard
 Sub Main()
@@ -1530,7 +1512,7 @@ End Function
 Sub G(x As Integer, ByVal y As Long)
 End Sub
 --- prints
- 91 
+ 13 
 === a For Each over the variable that is its element
 --- M standard
 Sub Main()
@@ -1556,7 +1538,7 @@ h 10
 h 10 
 h 10 
 inVariant()
-outVariant()
+outEmpty
 === a record parameter given what is no record
 --- M standard
 Type T

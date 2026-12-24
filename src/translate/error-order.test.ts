@@ -48,9 +48,8 @@ const code = (handler: string, statement: string, options: TranslateOptions = {}
 	translateModules(program(handler, statement), options).modules[0]!.code;
 
 describe('the error a store raises first', () => {
-	it('is 91 for the property of an object that is Nothing, where errors are handled', async () => {
-		expect(await printed('item.Total = Sum()')).toBe('91');
-		// A field is found once the value is there.
+	it('is 91 for a member of an object that is Nothing once the value is there', async () => {
+		expect(await printed('item.Total = Sum()')).toBe('sum, 91');
 		expect(await printed('item.Field = Sum()')).toBe('sum, 91');
 		expect(code('', 'item.Total = Sum()')).toContain('item.Total = Sum();');
 	});

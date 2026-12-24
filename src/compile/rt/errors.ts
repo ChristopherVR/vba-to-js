@@ -87,7 +87,11 @@ export class ErrorFlow {
 	/** Errors that left an event handler: unhandled, whatever On Error says. */
 	readonly untrappable = new WeakSet<object>();
 
-	constructor(private readonly err: ErrObject) {}
+	constructor(
+		private readonly err: ErrObject,
+		/** Told of each error a procedure handles. */
+		private readonly trapped: () => void = () => undefined,
+	) {}
 
 	private traps(e: unknown): boolean {
 		return isTrappable(e) && !(typeof e === 'object' && e !== null && this.untrappable.has(e));
@@ -97,8 +101,12 @@ export class ErrorFlow {
 	readonly oeState = (): OnErrorState => onErrorState();
 
 	/** What a trapped exception means here: `'next'`, `'handler'` or `'propagate'`. */
-	readonly onError = (state: OnErrorState, e: unknown): 'next' | 'handler' | 'propagate' =>
-		this.traps(e) ? onError(state, this.err, e) : 'propagate';
+	readonly onError = (state: OnErrorState, e: unknown): 'next' | 'handler' | 'propagate' => {
+		if (!this.traps(e)) return 'propagate';
+		const next = onError(state, this.err, e);
+		if (next !== 'propagate') this.trapped();
+		return next;
+	};
 
 	/** `On Error GoTo label | Resume Next | GoTo 0`: sets the mode and clears Err. */
 	readonly onErrorSet = (

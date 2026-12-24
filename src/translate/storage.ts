@@ -12,6 +12,7 @@ import type { BodyTranslator } from './body';
 import { spanned as stmt } from './context';
 import { callsOut } from './lifetime';
 import { recordArguments } from './records';
+import { orderShows, storeLater, subscripts } from './value-first';
 
 /** The bindings of a name that is a variable. */
 const VARIABLES: ReadonlySet<string> = new Set(['variable', 'param']);
@@ -35,10 +36,26 @@ export class StorageStatements {
 		return s.clauses.flatMap((c) => this.body.unlocked(c.target, c.target, [this.resized(s, c)]));
 	}
 
+	private subscripts(e: Expression): Expression[] {
+		return subscripts(e, (at) => this.ctx.bound.invocation(at)?.kind === 'index');
+	}
+
+	/** The bounds run before the subscripts of the array: `ReDim rows(F()).Items(G())`. */
 	private resized(s: ReDimStatement, c: ReDimStatement['clauses'][number]): Stmt {
+		const places = this.subscripts(c.target);
+		const bounds = c.bounds.flatMap((b) => (b.lower ? [b.lower, b.upper] : [b.upper]));
+		const dims = this.x.bounds(c.bounds);
+		if (!bounds.some((b) => orderShows(this.body, b, places))) return this.resize(s, c, dims);
+		const store = (next: Expr): Expr => {
+			const out = this.resize(s, c, [{ kind: 'spread', operand: next }]);
+			return out.kind === 'expr' ? out.expr : next;
+		};
+		return stmt(storeLater(this.body, { kind: 'array', items: dims }, store), c);
+	}
+
+	private resize(s: ReDimStatement, c: ReDimStatement['clauses'][number], dims: Expr[]): Stmt {
 		const t = this.x.typeOf(c.target);
 		const target = this.x.expr(c.target);
-		const dims = this.x.bounds(c.bounds);
 		if (s.preserve) {
 			if (t.kind !== 'variant')
 				return stmt(call(this.x.helper('ReDimPreserve'), [target, ...dims]), c);
@@ -165,8 +182,13 @@ export class StorageStatements {
 			);
 		}
 		const element = this.placeOnce(s.target, [s.value]);
-		if (element)
-			return [stmt(call(this.x.helper(`${s.kind}Ref`), [element, this.x.expr(s.value)]), s)];
+		if (element) {
+			// The value runs before the subscripts of the place.
+			const value = this.x.expr(s.value);
+			const store = (v: Expr) => call(this.x.helper(`${s.kind}Ref`), [element, v]);
+			const later = orderShows(this.body, s.value, this.subscripts(s.target));
+			return [stmt(later ? storeLater(this.body, value, store) : store(value), s)];
+		}
 		const text = call(this.x.helper(s.kind), [target, this.x.expr(s.value)]);
 		return [stmt(assign(this.written(s.target), text), s)];
 	}

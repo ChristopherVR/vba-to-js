@@ -14,7 +14,7 @@ export const due = new TerminationQueue<Instance>();
  * Translated procedures in progress, and the run they belong to: `End` leaves the objects of a
  * run as they are, and none of them terminates afterwards.
  */
-export const activity = { depth: 0, run: 0 };
+export const activity = { depth: 0, run: 0, failing: false };
 
 /** Counts the references to an instance of a translated class, and runs its Class_Terminate. */
 export class Instance implements Counted {

@@ -9,6 +9,7 @@ import type {
 import { assign, bin, exprStmt, ifStmt, lit, method, not, prop, rtCall, seq } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import { pauseIn } from '../debug';
+import { constantValue } from '../expr/literals';
 import { endHeader, endTest, type StatementScope } from './context';
 import { counterPlace, ForLowerer } from './for-loop';
 
@@ -43,18 +44,13 @@ export class LoopLowerer {
 			ctx.flat || ctx.lifetime ? [plain, exprStmt(assign(cursor, lit(undefined)))] : [plain];
 		if (ctx.lifetime) ctx.heldEach.push(cursor);
 		// Under On Error the cursor first holds a broken one, which a failed start leaves in place: the
-		// body then runs once. A group that cannot be evaluated leaves no cursor, and no loop.
+		// body then runs once.
 		// A transfer back to the header closes the previous cursor before evaluating
 		// the group. Cursor.close is idempotent after normal completion or Exit For.
 		this.scope.sink.code([
 			...pre,
 			...(group
-				? [
-						plain,
-						exprStmt(assign(cursor, lit(undefined))),
-						exprStmt(assign(group, holder)),
-						exprStmt(assign(cursor, rtCall('eachBroken'))),
-					]
+				? [plain, exprStmt(assign(cursor, rtCall('eachBroken'))), exprStmt(assign(group, holder))]
 				: []),
 			start,
 			...endHeader(this.scope, pins),
@@ -71,15 +67,24 @@ export class LoopLowerer {
 			const name = this.L.checkedClass(element.type, null);
 			return element.assign(name === null ? item : rtCall('setv', item, lit(name)));
 		};
+		// A loop that comes to its end leaves its variable Empty or Nothing; Exit For does not, nor does
+		// a loop that did not start.
+		const none = constantValue(element.type.kind === 'variant' ? 'E' : 'NOTHING');
+		const cleared = (): JsExpr =>
+			seq(
+				bin('||', prop(cursor, 'broken'), element.assign(this.L.coerce.toRepr(none, element.repr))),
+				lit(false),
+			);
+		const going = (): JsExpr => (ctx.module.basic ? more : bin('||', more, cleared()));
 		// Moving on and storing the element are one step: a Resume after a store that failed goes on
 		// with the next element.
 		const step = (): JsExpr => {
 			const stored = seq(bin('||', prop(cursor, 'broken'), store()), lit(true));
-			return bin('&&', bin('&&', cursor, more), stored);
+			return bin('&&', bin('&&', cursor, going()), stored);
 		};
 		this.scope.sink.loop({
 			kind: 'For',
-			pre: () => (ctx.flat ? step() : more),
+			pre: () => (ctx.flat ? step() : going()),
 			body: () => {
 				this.scope.sink.code([
 					...(ctx.flat ? [] : [exprStmt(store())]),

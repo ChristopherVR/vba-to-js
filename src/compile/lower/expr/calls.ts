@@ -10,6 +10,7 @@ import type {
 	Invocation,
 	LibraryFunction,
 	PropertyGroup,
+	VariableSymbol,
 } from 'vba-interpreter/semantic';
 import { lenOfType } from 'vba-interpreter/runtime';
 import { scalarType, VARIANT } from 'vba-interpreter/semantic';
@@ -20,7 +21,7 @@ import type { JsExpr, JsId } from '../../ir/nodes';
 import { listsObjects } from '../analysis';
 import { ME } from '../context';
 import { LowerError } from '../errors';
-import { checkedReceiver } from './receiver';
+import { callMethod } from './receiver';
 import { ERL_AT_ERROR } from '../internal';
 import type { Lowering } from '../lowering';
 import { storageVtOf, type Lowered } from '../repr';
@@ -149,7 +150,8 @@ export class CallLowerer {
 		const backs: JsId[] = [];
 		const { args: native, drops } = this.native.lower(proc, site, backs);
 		const receiver = this.receiver(target, binding, proc, site, drops, use);
-		const callExpr = call(id, ...(receiver ? [receiver] : []), ...native);
+		const given = [...site.params.map((a) => a?.expression), ...site.rest];
+		const callExpr = callMethod(this.L, id, receiver, native, given);
 		const called = this.L.held.returned(
 			receiver,
 			this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc)),
@@ -253,16 +255,12 @@ export class CallLowerer {
 		if (target.kind !== 'MemberAccess')
 			throw new LowerError('Late call without object', target.span);
 		const given = site.params.map((a) => a?.expression ?? null);
-		const object = this.on(
-			checkedReceiver(this.L, this.L.exprs.names.object(target), given),
-			[...given, ...site.rest],
-			use,
-		);
+		const object = this.on(this.L.exprs.names.object(target), [...given, ...site.rest], use);
 		const items = proc.params.flatMap((p, i) => {
 			if (p.paramArray) return [...this.args.rest(site).items];
 			const a = site.params[i];
 			if (!a?.expression) return [rt('MISSING')];
-			return [a.passing === 'ref' ? this.args.reference(a.expression) : this.L.value(a.expression)];
+			return [a.passing === 'ref' ? this.args.passed(a.expression) : this.L.value(a.expression)];
 		});
 		const sources = proc.params.flatMap((p, i) =>
 			p.paramArray ? [...site.rest] : [given[i] ?? null],
@@ -350,8 +348,8 @@ export class CallLowerer {
 				if (!a) return rtCall('raise', lit(449));
 				const l = this.L.expr(a);
 				const value = l.repr.kind === 'array' ? null : this.L.coerce.toValue(l);
-				const asks = ['object', 'variant'].includes(this.L.typeOf(a).kind);
-				const holder = value && asks ? this.L.settle(rtCall('bnd', value)) : (value ?? l.expr);
+				// An object is a type mismatch, also one whose default member gives an array.
+				const holder = value ?? l.expr;
 				const dim = arg(1);
 				const fn = entry.name.toLowerCase() === 'lbound' ? 'lb' : 'ub';
 				return dim ? rtCall(fn, holder, this.L.simpleValue(dim)) : rtCall(fn, holder);
@@ -438,6 +436,11 @@ export class CallLowerer {
 					? this.L.exprs.names.object(target)
 					: null;
 		if (!object) return this.dynamic(target, args, use);
+		// `score.Items(1)`, a variable of the class: its value is read first, then indexed.
+		if (args.length > 0 && use !== 'statement' && this.isField(target)) {
+			const { values, named } = this.args.late(args);
+			return this.item(this.L.coerce.toValue(this.L.expr(target)), args, values, named);
+		}
 		const fn = use === 'statement' ? 'mcall' : 'mget';
 		const key = lit(this.L.memberName(target, name));
 		if (
@@ -460,13 +463,27 @@ export class CallLowerer {
 		}
 		const { values, named } = this.args.late(args, true);
 		const given = args.map((a) => a.value);
-		const on =
-			b?.kind === 'errMember'
-				? object
-				: this.on(checkedReceiver(this.L, object, given), given, use);
+		const on = b?.kind === 'errMember' ? object : this.on(object, given, use);
 		const callExpr = named ? rtCall(fn, on, key, values, named) : rtCall(fn, on, key, values);
 		if (b?.kind === 'errMember' && args.length === 0) return variant(callExpr);
 		return variant(this.L.held.returned(on, this.L.settle(callExpr)));
+	}
+
+	/** Whether `object.Member` is a variable of a class of the project, by the type of `object`. */
+	isField(e: Expression): boolean {
+		return this.field(e) !== undefined;
+	}
+
+	/** The variable of a class of the project that `object.Member` names. */
+	field(e: Expression): VariableSymbol | undefined {
+		if (e.kind !== 'MemberAccess') return undefined;
+		const { bound } = this.L.ctx;
+		const receiver = e.object ?? bound.withBlock(e)?.statement.object;
+		const type = receiver && this.L.typeOf(receiver);
+		const module = type?.kind === 'object' && type.classModule && bound.module(type.classModule);
+		const name = e.member.name.toLowerCase();
+		if (!module) return undefined;
+		return module.variables.find((v) => v.isPublic && v.name.toLowerCase() === name);
 	}
 
 	/** A Variant indexed or called, or a name the host resolves at run time. */

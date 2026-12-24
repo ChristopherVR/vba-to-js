@@ -21,6 +21,19 @@ import { ObjectMembers } from './object-members';
 /** Why a member of a qualifier that is not an object (`Debug.Foo(1)`) is reported. */
 const NO_OBJECT = 'has no object to look the member up on';
 
+/** Whether evaluating an argument can call something. */
+function runsCode(e: Expr): boolean {
+	switch (e.kind) {
+		case 'id':
+		case 'lit':
+		case 'str':
+		case 'member':
+			return e.kind === 'member' && runsCode(e.object);
+		default:
+			return true;
+	}
+}
+
 export class CallTranslator {
 	readonly args: ArgumentTranslator;
 	readonly libraries: LibraryCalls;
@@ -76,14 +89,23 @@ export class CallTranslator {
 		}
 		if (form.style === 'accessor')
 			return this.noted(this.objects.get(target, form.name, true), proc);
-		const receiver =
-			access === 'call' && !(target.kind === 'id' && target.name === 'this')
-				? this.required(target)
-				: target;
+		const own = target.kind === 'id' && target.name === 'this';
+		const receiver = own
+			? target
+			: args.some(runsCode) && (access === 'call' || this.checksOrder())
+				? call(this.x.helper('vbReceiver'), [target])
+				: access === 'call'
+					? this.required(target)
+					: target;
 		return this.args.withRefs(
 			args,
 			this.noted(this.objects.call(receiver, form.name, args, true), proc),
 		);
+	}
+
+	/** Whether an error may be handled here, so that what ran before it counts. */
+	private checksOrder(): boolean {
+		return this.ctx.options.overflowChecks ?? this.x.proc?.jumps?.trapsErrors ?? false;
 	}
 
 	/** The object of a call, error 91 for Nothing; a form's default instance always exists. */
@@ -336,35 +358,16 @@ export class CallTranslator {
 		const group = callee.kind === 'MemberAccess' && this.ctx.facts.interfaceGroup(callee);
 		const access = statement ? 'call' : 'get';
 		if (group && group.reader) {
-			const receiver = statement ? object : this.required(object);
-			return this.invoke(group, access, receiver, this.args.forInterface(group.reader, args));
+			return this.invoke(group, access, object, this.args.forInterface(group.reader, args));
 		}
+		// `score.Items(1)`, a variable of the class: its value is read first, then indexed.
+		if (args.length && !statement && this.ctx.facts.isField(callee))
+			return call(this.x.helper('vbIndex'), [this.x.expr(callee), ...this.args.late(args)]);
 		const actual = this.args.late(args, name);
 		return this.args.withRefs(
 			actual,
-			call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [
-				this.lateReceiver(
-					object,
-					args.map((a) => a.value),
-				),
-				str(canonical),
-				...actual,
-			]),
+			call(this.x.helper(statement ? 'vbInvoke' : 'vbCall'), [object, str(canonical), ...actual]),
 		);
-	}
-
-	/** `object` of a late-bound call, checked before any of `sources` runs code. */
-	lateReceiver(object: Expr, sources: readonly (Expression | null | undefined)[]): Expr {
-		return sources.every((e) => !e || this.isInert(e))
-			? object
-			: call(this.x.helper('vbReceiver'), [object]);
-	}
-
-	/** A literal, or a variable whose reading creates no object: evaluating it runs no code. */
-	private isInert(e: Expression): boolean {
-		if (e.kind.endsWith('Literal')) return true;
-		const b = e.kind === 'Name' ? this.ctx.bound.binding(e) : undefined;
-		return (b?.kind === 'variable' && !b.symbol.isNew) || b?.kind === 'param';
 	}
 
 	/** Whether an expression is reached from a host object (`Range("A1").Font`, `.Cells` in a With). */

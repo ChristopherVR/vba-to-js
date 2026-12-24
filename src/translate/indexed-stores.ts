@@ -8,7 +8,7 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { LET_VARIANT } from '../bridge/names';
-import { assign, call, id, str, type Expr, type Stmt } from '../ts/ast';
+import { assign, call, id, present, str, type Expr, type Stmt } from '../ts/ast';
 import type { AssignTranslator } from './assign';
 import type { BodyTranslator } from './body';
 import { storeReference } from './coerce';
@@ -42,8 +42,9 @@ export class IndexedStores {
 		return [...out, ...Array.from({ length: Math.max(0, omitted) }, () => id('undefined'))];
 	}
 
-	/** What `Set` gives a property: error 424 for a value that is no object. */
+	/** What `Set` gives a property: one that takes a Variant is given any value, others an object (424). */
 	reference(e: Expression, type: StaticType): Expr {
+		if (type.kind === 'variant') return present(this.x.expr(e));
 		return storeReference(this.x, e, type, this.x.expr(e));
 	}
 
@@ -116,21 +117,26 @@ export class IndexedStores {
 				this.ctx.imports.reserveLocal(name);
 				// In a project with a Class_Terminate, when the object is made or dropped shows.
 				const source = callee.kind === 'MemberAccess' ? callee.object : null;
+				const given = target.args.flatMap((a) => (a.value ? [a.value] : []));
 				const runs = (e: Expression) => callsOut(this.ctx.bound, e);
-				// An object that is Nothing fails before the value runs, one a call makes comes first.
+				// The object a call makes comes first; that it is Nothing shows last.
 				const first =
 					source !== null &&
 					((dropsObjects(this.x, source, s.value) && this.x.proc?.operands.has(source)) ||
-						(runs(s.value) && (runs(source) || checksOrder(this.body))));
+						(runs(s.value) && runs(source)));
 				const object = first ? this.body.proc.fresh('object', true) : null;
 				if (object) this.ctx.imports.reserveLocal(object);
-				const on = object ? id(object) : receiver;
+				const late = checksOrder(this.body) && [s.value, ...given].some(runs);
+				const found = object ? id(object) : receiver;
+				const on = late ? call(this.x.helper('vbReceiver'), [found]) : found;
 				const body = this.x.calls.store(inv.group, access, on, args, id(name));
 				const params = [...(object ? [{ name: object }] : []), { name }];
 				return [
 					stmt(
 						call(this.x.helper('vbStoreProperty'), [
-							...(object ? [call(this.x.helper('vbRequireObject'), [receiver])] : []),
+							...(object
+								? [late ? receiver : call(this.x.helper('vbRequireObject'), [receiver])]
+								: []),
 							value,
 							{ kind: 'arrow', params, body },
 						]),
@@ -185,15 +191,19 @@ export class IndexedStores {
 					: access === 'set'
 						? this.x.expr(s.value)
 						: this.assign.given(s.value, VARIANT);
-				const memberName = hostGlobal ?? member?.member.name ?? '';
+				// A variable of the class is read, and its copy takes the value, as in Office.
+				const field = member && this.ctx.facts.isField(member) ? member : null;
+				const memberName = field ? '' : (hostGlobal ?? member?.member.name ?? '');
 				const args =
 					hostGlobal || member
 						? this.x.calls.args.late(target.args)
 						: this.x.calls.args.written(target.args);
 				const store = call(this.x.helper('vbStoreIndex'), [
-					member
-						? this.x.calls.lateReceiver(receiver, [...target.args.map((a) => a.value), s.value])
-						: receiver,
+					field
+						? call(this.x.helper('copyArray'), [this.x.expr(field)])
+						: member
+							? receiver
+							: receiver,
 					str(memberName),
 					str(basic ? 'basic' : access),
 					...args,
@@ -215,16 +225,14 @@ export class IndexedStores {
 			if (unread) return [stmt(unread, s)];
 			// An early-bound array Let evaluates and coerces its value before any subscript.
 			const indices = subscripts.map((index) => this.x.long(index));
-			return [
-				stmt(
-					call(this.x.helper('vbStoreArray'), [
-						this.assign.storedValue(s, element),
-						this.x.expr(target.target),
-						...indices,
-					]),
-					s,
-				),
-			];
+			const store = call(this.x.helper('vbStoreArray'), [
+				this.assign.storedValue(s, element),
+				this.x.expr(target.target),
+				...indices,
+			]);
+			const list = this.ctx.bound.binding(target.target);
+			if (list?.kind === 'param' && list.symbol.paramArray) this.ctx.waits?.putsInto(store);
+			return [stmt(store, s)];
 		}
 		const place =
 			inv?.kind === 'index' || this.x.typeOf(target.target).kind !== 'object'

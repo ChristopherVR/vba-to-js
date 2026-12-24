@@ -25,9 +25,9 @@ export function classFacts(o: VbaObject): ClassFacts | null {
 	return { name: opts.name, implements: opts.form ? [...list, 'UserForm'] : list };
 }
 
-/** What an object parameter takes, or a ByRef Variant one stores: error 13 for no object, 91 for Empty. */
+/** What a late-bound call gives an object parameter: error 13 for a value that is no object. */
 export function putObject(v: Value, className?: string): Value {
-	if (v.vt !== 9) throw new VbaRuntimeError(v.vt === 0 ? 91 : 13);
+	if (v.vt !== 9) throw new VbaRuntimeError(13);
 	return setv(v, className);
 }
 

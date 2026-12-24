@@ -1,7 +1,7 @@
 // Arguments to an Object call have already run in source order. Only a translated
 // method with a writable ByRef parameter may receive the caller's storage.
-import { letAs, placeArguments, VbaRuntimeError, VT } from 'vba-interpreter/runtime';
-import { DISPATCH_PREFIX } from '../bridge/names';
+import { letAs, placeArguments, VbaRuntimeError, VT, type Value } from 'vba-interpreter/runtime';
+import { DISPATCH_PREFIX, FIELD_MEMBER, NO_RESULT } from '../bridge/names';
 import { boundary, outgoing } from './boundary';
 import { sameType, type Converted } from './byref';
 import { dispatchName, memberClasses } from './lookup';
@@ -69,6 +69,25 @@ function place(args: Variant[], params: string[]): Variant[] {
 	return slots;
 }
 
+/** Errors of a value that has no simple value of its own: Nothing, no default member, Null. */
+const NO_VALUE: ReadonlySet<number> = new Set([91, 94, 438, 450]);
+
+/**
+ * `value` for a member of type `vt`, which a late-bound call converts itself: error 13 for one that
+ * does not convert, where only a number too large keeps its own.
+ */
+export function lateLet(vt: number, value: Variant): Value {
+	return refusing(() => letAs(vt, toValue(value), session()));
+}
+
+export function refusing<T>(convert: () => T): T {
+	try {
+		return convert();
+	} catch (e) {
+		throw e instanceof VbaRuntimeError && NO_VALUE.has(e.number) ? new VbaRuntimeError(13) : e;
+	}
+}
+
 /** An object given for a typed parameter, whose value an awaited call reads before it converts. */
 export class Unread {
 	constructor(
@@ -78,8 +97,8 @@ export class Unread {
 }
 
 /** Resolve names and types against the selected method. A different class with the
- * same method name can have different argument names and ByRef positions. `converted` gives a ByRef
- * parameter of another type than its variable. With `defer`, an object a typed parameter takes the
+ * same method name can have different argument names and ByRef positions. `converted` holds the
+ * values given to ByRef parameters. With `defer`, an object a typed parameter takes the
  * value of comes back as an {@link Unread}. */
 export function memberArguments(
 	target: object,
@@ -92,7 +111,12 @@ export function memberArguments(
 	const metadata = (key: string) =>
 		dispatchName(target, DISPATCH_PREFIX + key + ':' + name.toLowerCase());
 	const signature = metadata('params');
-	const params = signature === undefined ? undefined : signature ? signature.split(',') : [];
+	const params =
+		signature === undefined
+			? undefined
+			: signature && signature !== NO_RESULT && signature !== FIELD_MEMBER
+				? signature.split(',')
+				: [];
 	if (params && setter) {
 		const value = args.pop();
 		const indices = params.slice(0, -1);
@@ -116,20 +140,18 @@ export function memberArguments(
 		const place = writable && arg instanceof LateReference ? arg.place : undefined;
 		if (place && !vt) return place;
 		const value = place ? place.value : hostArgument(arg);
+		if (vt === VT.Object && toValue(value).vt !== VT.Object) throw new VbaRuntimeError(13);
 		if (vt === VT.Object) asObject(value, ...memberClasses(target, name, at));
 		if (place && sameType(place, vt)) return place;
+		// A late-bound call passes the variable as it is: one of another type is not converted.
+		if (place && vt) throw new VbaRuntimeError(13);
 		if (vt && vt !== VT.Object) {
 			const convert = (from: Variant): Variant => {
-				const typed = fromStored(letAs(vt, toValue(from), session()));
-				return place
-					? converted.parameter(place, typed)
-					: writable
-						? converted.temporary(typed)
-						: typed;
+				const typed = fromStored(lateLet(vt, from));
+				return writable ? converted.temporary(typed) : typed;
 			};
 			return defer && toValue(value).vt === VT.Object ? new Unread(value, convert) : convert(value);
 		}
-		if (place) return converted.parameter(place, value);
 		if (writable) return converted.temporary(value);
 		return params?.[i]?.endsWith('?') && value === undefined ? optionalValue(value) : value;
 	});

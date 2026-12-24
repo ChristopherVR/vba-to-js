@@ -2,7 +2,6 @@
 // (`runtime.ts`) and frozen. Its members are exactly the ABI list (`abi/runtime-abi.ts`);
 // `runtime.test.ts` checks that.
 import {
-	ForEachCursor,
 	extendedDouble,
 	negateDouble,
 	intrinsicDouble,
@@ -35,6 +34,7 @@ import {
 	type MaybePromise,
 	type Ref,
 	type Value,
+	type VbaArray,
 	lsetRecord,
 	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
@@ -42,12 +42,12 @@ import { VbaCompileError } from 'vba-interpreter/exec';
 import type { RtMember } from '../abi/runtime-abi';
 import { decodeSig } from '../abi/signature';
 import { Adapter, isRef, type LateArg, type LateNamed, type NativeProc } from './adapt';
-import { classFacts, instanceOf, putObject, setv } from './class-values';
+import { classFacts, instanceOf, setv } from './class-values';
 import type { ClassInstance } from './classes';
 import { errHostObject } from './errors';
 import type { Handler } from './event-calls';
 import { EventSlot, raiseEvent } from './events';
-import { each, forContinues } from './loops';
+import { brokenEach, each, forContinues, forType } from './loops';
 import { ConvertedRef, writeBack } from './held-cell';
 import { hs } from './lifetime';
 import { whileAllHeld } from './holding';
@@ -55,9 +55,11 @@ import { heldBy } from './pins';
 import { named, namedRef } from './host-arguments';
 import { indexed, ObjectAccess, isP, objectOf, sy } from './objects';
 import { readRef } from './lazy';
+import { putRef } from './object-let';
+import { ParamArray } from './param-array';
 import { createLibrary } from './library';
 import { newLibraryObject } from './library-objects';
-import { arrayArgument, ownObject } from './library-arguments';
+import { ownObject } from './library-arguments';
 import { refArgument } from './ref-arg';
 import { StringStatements } from './strings';
 import type { RuntimeServices } from './runtime';
@@ -252,7 +254,11 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		// A debugger may read what generated code points at, never what a host passes.
 		ref: debug ? (...args: Parameters<typeof st.ref>) => debug.own(st.ref(...args)) : st.ref,
 		refN: debug ? (...args: Parameters<typeof st.refN>) => debug.own(st.refN(...args)) : st.refN,
+		refO: debug ? (...args: Parameters<typeof st.refO>) => debug.own(st.refO(...args)) : st.refO,
 		rd: readRef,
+		wr: putRef,
+		wrAt: (a: VbaArray, at: readonly number[], v: Value): MaybePromise<void> =>
+			a instanceof ParamArray ? a.storeAt(at, v) : a.set(at, v),
 		elN: st.elN,
 		tmp: st.tmp,
 		refArg: (ref: Ref, vt: number, name: string | undefined, checked: boolean) =>
@@ -272,6 +278,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		redim: st.redim,
 		redimV: st.redimV,
 		assignArr: st.assignArr,
+		arrFor: st.arrFor,
 		udt: st.udt,
 		newUdt: st.newUdt,
 		errObj,
@@ -315,9 +322,10 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		eventSlot: () => new EventSlot(s.entry, s.events, s.connections),
 		handlers: (entries: readonly unknown[]) => handlerMap(s.adapter, entries),
 		each,
-		eachBroken: () => ForEachCursor.broken(),
+		eachBroken: () => brokenEach(s.session),
 		forCont: (counter: Value, end: Value, step: Value, basic?: boolean) =>
 			forContinues(ops.cmp, counter, end, ops.cmp(step, ZERO, 2) ?? 0, basic),
+		forType,
 		/** A step has to be a number before the loop starts (94 for Null). */
 		forStep: (step: Value): Value => {
 			conv.toDbl(step);
@@ -339,11 +347,9 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			return vStr('\0'.repeat(n));
 		},
 		setv,
-		putObject,
-		recv: (v: Value): Value => {
-			objectOf(v);
-			return v;
-		},
+		/** Calls a method of `v`, found to be no object only once the arguments have run. */
+		callOn: <T>(method: (...args: unknown[]) => T, v: Value, args: readonly unknown[]): T =>
+			method(instanceOf(v), ...args),
 		global: g.global,
 		gget: reach(g.gget),
 		gcall: reach(g.gcall),
@@ -374,7 +380,10 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		unload: s.forms.unload,
 		hostEvents: s.hostEvents.deliver,
 		lb: st.lb,
-		bnd: reach((v: Value) => arrayArgument(v, s.guard.awaits)),
+		made: reach((ref: Ref): MaybePromise<Ref> => {
+			const v = readRef(ref);
+			return isP(v) ? v.then(() => ref) : ref;
+		}),
 		ub: st.ub,
 		self: instanceOf,
 		newColl: () => vObj(ownObject(collectionObject(s.session), 'collection')),

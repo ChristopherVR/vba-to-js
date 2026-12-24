@@ -24,7 +24,7 @@ import {
 } from 'vba-interpreter/runtime';
 import type { Conversions } from './convert';
 import { ElementRef, FieldRef, LazyElementRef } from './addresses';
-import { LazyRef, VariableRef } from './variable-ref';
+import { LazyRef, ObjectRef, VariableRef } from './variable-ref';
 import type { LateArg } from './late-arg';
 import { ofClass } from './class-values';
 import { ParamArray, paramArray, whole } from './param-array';
@@ -66,6 +66,8 @@ export class Storage {
 	/** A reference over a getter and setter (a variable passed ByRef). */
 	readonly ref = (get: () => Value, set: (v: Value) => void, variant?: boolean): Ref =>
 		new VariableRef(get, set, variant);
+	/** A reference to a variable declared as an object. */
+	readonly refO = (get: () => Value, set: (v: Value) => void): Ref => new ObjectRef(get, set);
 	/** A reference to a variable declared As New: whoever reads it without an object makes one. */
 	readonly refN = (
 		peek: () => Value,
@@ -184,8 +186,20 @@ export class Storage {
 		);
 	};
 
-	/** Whole-array assignment to an array variable (`a = b`); the old array's objects go. */
-	readonly assignArr = (elemVt: number, v: Value, old?: VbaArray): VbaArray => {
+	/** What a parameter declared as an array takes: an array, or text for one of Bytes (13 otherwise). */
+	readonly arrFor = (elemVt: number, v: Value): Value => {
+		if (v.vt === 8192) return v;
+		if (elemVt !== 17 || v.vt !== 8) throw new VbaRuntimeError(13);
+		return { vt: 8192, v: assignArray(elemVt, v, this.env) };
+	};
+
+	/**
+	 * Whole-array assignment to an array variable (`a = b`); the old array's objects go. Through a
+	 * ByRef Variant (`lent`), any value but an object and an array of the same type is error 458.
+	 */
+	readonly assignArr = (elemVt: number, v: Value, old?: VbaArray, lent = false): VbaArray => {
+		if (lent && v.vt !== 9 && (v.vt !== 8192 || v.v.elemVt !== elemVt))
+			throw new VbaRuntimeError(458);
 		if (old?.fixed) throw new VbaRuntimeError(13, "Can't assign to array");
 		// The element types have to match, so an array of Variants takes no other kind of array.
 		if (v.vt === 8192 && v.v.elemVt !== elemVt) throw new VbaRuntimeError(13);
