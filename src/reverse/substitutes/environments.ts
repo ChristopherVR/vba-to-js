@@ -43,6 +43,7 @@ export class Environments {
 		this.current = fn;
 		this.covering = analysis;
 		this.envParam = envParam;
+		if (envParam) this.x.proc.names.reserve(envParam);
 	}
 
 	/** Makes an owner's environment (if it has one) and moves its header bindings into it. */

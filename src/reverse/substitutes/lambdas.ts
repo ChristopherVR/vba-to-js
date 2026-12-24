@@ -266,6 +266,9 @@ export class LambdaWriter {
 			const value =
 				b?.callable || v?.type.callable || (this.ctx.handwritten && (b || v) && variant);
 			if (value) return this.x.text(c);
+			// A function held in a variable of another module.
+			if (!b && !v && !this.isFunctionName(c.name) && this.x.kindOf(c)?.callable)
+				return this.x.text(c);
 			if (!b && !v) this.callees.add(c);
 			return null;
 		}

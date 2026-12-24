@@ -3,7 +3,7 @@
 import type * as B from '@babel/types';
 import { setterKind, SETTER_KIND } from '../bridge/names';
 import type { VbaType } from './types';
-import { dictType, heldArray, listType, typeNamed, VARIANT } from './types';
+import { CALLABLE, dictType, heldArray, listType, typeNamed, VARIANT } from './types';
 
 /** The type a hand-written field without an annotation has from its initial value. */
 export function initialType(v: B.Expression | null | undefined): VbaType | null {
@@ -26,6 +26,9 @@ export function initialType(v: B.Expression | null | undefined): VbaType | null 
 			return typeNamed('Double');
 		case 'BooleanLiteral':
 			return typeNamed('Boolean');
+		case 'ArrowFunctionExpression':
+		case 'FunctionExpression':
+			return CALLABLE;
 		default:
 			return null;
 	}

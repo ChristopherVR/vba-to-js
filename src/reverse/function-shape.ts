@@ -15,6 +15,10 @@ export type FunctionLike =
 
 const BUDGET = 1_000_000;
 
+/** Procedures of the support module that give nothing back (desugar/support-call.ts). */
+const SUPPORT_SUBS =
+	/^ support (?:PromiseResolve|PromiseReject|QueueJob|TimerStop|JobsStart|JobsRun)$/;
+
 /** A statically bound named call runs its argument callbacks synchronously in
  * the calling procedure. Restore the written order without introducing closures. */
 export function boundArguments(
@@ -190,6 +194,10 @@ export function visitOwn(root: unknown, visit: (n: B.Node) => boolean | void): v
 /** The statements of a function's body (an expression body is `return expression`). */
 export function bodyOf(fn: FunctionLike): B.Statement[] {
 	if (fn.body.type === 'BlockStatement') return fn.body.body;
+	if (isStatementLike(fn.body) && fn.body.type === 'CallExpression')
+		return [
+			{ type: 'ExpressionStatement', expression: fn.body, loc: fn.body.loc } as B.ExpressionStatement,
+		];
 	const ret: B.ReturnStatement = {
 		type: 'ReturnStatement',
 		argument: fn.body,
@@ -218,6 +226,7 @@ function isStatementLike(e: B.Expression): boolean {
 	if (e.type === 'UnaryExpression' && e.operator === 'void') return true;
 	if (e.type !== 'CallExpression') return false;
 	const c = e.callee;
+	if (c.type === 'Identifier' && SUPPORT_SUBS.test(c.name)) return true;
 	if (
 		c.type === 'MemberExpression' &&
 		c.object.type === 'Identifier' &&

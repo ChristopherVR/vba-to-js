@@ -19,6 +19,7 @@ import { ModuleConstants } from './constants';
 import { RegularExpressions } from './regexp';
 import { refuseExpression, refusedGlobal, refuseStatement } from './refusals';
 import { SpreadWriter } from './spread';
+import { SupportCalls } from './support-calls';
 import { ErrorSubstitutes } from './try';
 import { TypeTests } from './type-tests';
 
@@ -36,6 +37,7 @@ export class Substitutes {
 	readonly constants: ModuleConstants;
 	readonly regexps: RegularExpressions;
 	readonly bigints: BigInts;
+	readonly support: SupportCalls;
 
 	constructor(private readonly x: ExpressionWriter) {
 		this.conditional = new ConditionalWriter(x);
@@ -51,6 +53,7 @@ export class Substitutes {
 		this.constants = new ModuleConstants(x);
 		this.regexps = new RegularExpressions(x);
 		this.bigints = new BigInts(x);
+		this.support = new SupportCalls(x);
 	}
 
 	private get ctx() {
@@ -128,6 +131,7 @@ export class Substitutes {
 		return (
 			this.constants.member(e) ??
 			this.errors.member(e) ??
+			this.support.member(e) ??
 			this.collections.member(e) ??
 			this.regexps.member(e) ??
 			this.library.member(e)
@@ -169,6 +173,7 @@ export class Substitutes {
 		const refused = refusedGlobal(this.x, e.callee);
 		if (refused) return this.x.unsupported(e, refused);
 		return (
+			this.support.call(e) ??
 			this.lambdas.call(e) ??
 			this.regexps.call(e) ??
 			this.bigints.call(e) ??
@@ -183,6 +188,7 @@ export class Substitutes {
 		const refused = refusedGlobal(this.x, e.callee);
 		if (refused) return this.discard(this.x.unsupported(e, refused));
 		const lines =
+			this.support.callStatement(e) ??
 			this.lambdas.callStatement(e) ??
 			this.callbacks.callStatement(e) ??
 			this.collections.callStatement(e) ??
@@ -252,6 +258,7 @@ export class Substitutes {
 	resultType(e: B.CallExpression | B.OptionalCallExpression): VbaType | null {
 		if (e.type === 'OptionalCallExpression') return null;
 		return (
+			this.support.resultType(e) ??
 			this.lambdas.resultType(e) ??
 			this.regexps.resultType(e) ??
 			this.callbacks.resultType(e) ??

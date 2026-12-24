@@ -5,9 +5,16 @@ export interface SupportProcedure {
 	/** What the procedure calls in this module. */
 	readonly uses: readonly string[];
 	readonly lines: readonly string[];
+	/** Variables of the module the procedures share, written before the first of them. */
+	readonly declares?: readonly string[];
 }
 
-export const P = (uses: readonly string[], text: string): SupportProcedure => ({
+export const P = (
+	uses: readonly string[],
+	text: string,
+	declares?: readonly string[],
+): SupportProcedure => ({
 	uses,
 	lines: text.split('\n'),
+	...(declares && { declares }),
 });

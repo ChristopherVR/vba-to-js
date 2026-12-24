@@ -6,7 +6,7 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from './expressions';
 import type { ClassInfo } from './program-info';
 import { RegularExpressions } from './substitutes/regexp';
-import { BIGINT, CALLABLE, JSON_VALUE, VARIANT, dictType, listType, type VbaType } from './types';
+import { BIGINT, CALLABLE, ERROR_VALUE, JSON_VALUE, VARIANT, dictType, listType, type VbaType } from './types';
 
 const lower = (s: string): string => s.toLowerCase();
 const typeNamed = (name: string, object = false): VbaType => ({ ...VARIANT, name, object });
@@ -73,6 +73,7 @@ export class TypeInference {
 				if (name === 'Map' || name === 'WeakMap') return dictType('map');
 				if (name === 'Set' || name === 'WeakSet') return dictType('set');
 				if (name === 'Array') return listType();
+				if (this.x.sub.support.isNewError(e)) return ERROR_VALUE;
 				if (name === 'RegExp' && this.ctx.handwritten) return RegularExpressions.typeOf(e);
 				return typeNamed(name, true);
 			}
@@ -157,7 +158,7 @@ export class TypeInference {
 			const record = this.proc.subjects.get(e.object.name + '.value');
 			if (record) return record;
 		}
-		const constant = this.x.sub.constantType(e);
+		const constant = this.x.sub.constantType(e) ?? this.x.sub.support.memberType(e);
 		if (constant) return constant;
 		if (object && !object.object && !object.array) {
 			const field = this.ctx.program.fieldType(object.name, prop);

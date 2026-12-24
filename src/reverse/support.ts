@@ -13,6 +13,7 @@ import { BIGINT_PROCEDURES } from './support-bigint';
 import { JSON_PROCEDURES } from './support-json';
 import { MATH_PROCEDURES } from './support-math';
 import type { SupportProcedure } from './support-procedure';
+import { PROMISE_PROCEDURES } from './support-promises';
 import { REGEXP_PROCEDURES } from './support-regexp';
 import { STRING_PROCEDURES } from './support-strings';
 import { VALUE_PROCEDURES } from './support-values';
@@ -27,6 +28,7 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...REGEXP_PROCEDURES,
 	...JSON_PROCEDURES,
 	...BIGINT_PROCEDURES,
+	...PROMISE_PROCEDURES,
 };
 
 export class SupportLibrary {
@@ -98,6 +100,7 @@ export class SupportLibrary {
 				.map(([, p]) => p),
 			...[...this.factories.values()].map((f) => f.procedure),
 		];
+		for (const p of procedures) out.push(...(p.declares ?? []));
 		for (const p of procedures) {
 			out.push('');
 			for (const l of p.lines) out.push(l.replace(/^\t+/, (t) => indent.repeat(t.length)));
@@ -109,6 +112,10 @@ export class SupportLibrary {
 		return [
 			...Object.keys(PROCEDURES).filter((name) => this.used.has(name)),
 			...[...this.factories.values()].map(({ name }) => name),
-		].map((name) => ({ name, kind: name === 'LetAny' ? 'Sub' : 'Function', scope: 'Public' }));
+		].map((name) => ({
+			name,
+			kind: PROCEDURES[name]?.lines.some((l) => l.startsWith('Public Sub ')) ? 'Sub' : 'Function',
+			scope: 'Public',
+		}));
 	}
 }

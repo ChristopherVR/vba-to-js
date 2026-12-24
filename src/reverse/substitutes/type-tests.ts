@@ -99,6 +99,15 @@ export class TypeTests {
 				return { text: `TypeName(${v.text}) = "Dictionary"`, prec: PREC.compare };
 			case 'Date':
 				return { text: `VarType(${v.text}) = vbDate`, prec: PREC.compare };
+			case 'Error': {
+				// What a catch or a rejection gives is an Error's message.
+				const t = this.x.kindOf(left);
+				if (this.x.ctx.handwritten && (t?.error || t?.name === 'String')) return atom('True');
+				return this.x.unsupported(
+					right,
+					'instanceof Error has no VBA form for this value (an Error is kept as its message): test the message',
+				);
+			}
 			case 'Object':
 				return atom(`IsObject(${v.text})`);
 			case 'String':

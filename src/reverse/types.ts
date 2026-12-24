@@ -37,6 +37,10 @@ export interface VbaType {
 	readonly list?: VbaType;
 	/** A BigInt: a Decimal in a Variant. */
 	readonly big?: boolean;
+	/** A promise of the support module. */
+	readonly promise?: boolean;
+	/** What a promise was rejected with, or an Error held as a value: its message. */
+	readonly error?: boolean;
 	/** What JSON.parse gave, or a part of it: a Dictionary, an array or a value. */
 	readonly json?: boolean;
 	/** A VBScript.RegExp, with its flags and group names when they are known. */
@@ -75,6 +79,12 @@ export const BIGINT: VbaType = { ...VARIANT, big: true };
 /** What JSON.parse gives. */
 export const JSON_VALUE: VbaType = { ...VARIANT, json: true };
 
+/** A promise. */
+export const PROMISE: VbaType = { ...scalar('Object', true), promise: true };
+
+/** An Error held as a value. */
+export const ERROR_VALUE: VbaType = { ...VARIANT, error: true };
+
 export const regexType = (regex: PatternFacts = {}): VbaType => ({
 	...scalar('Object', true),
 	regex,
@@ -92,6 +102,8 @@ const LIBRARY: Readonly<Record<string, VbaType>> = {
 	' RegExp': regexType(),
 	' RegExpMatch': matchType({}),
 	' bigint': BIGINT,
+	' Promise': PROMISE,
+	' Error': ERROR_VALUE,
 };
 
 /** A function value. */
