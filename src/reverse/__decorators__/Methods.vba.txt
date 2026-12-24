@@ -75,7 +75,7 @@ Public Function bump(ByVal by As Double) As Variant
         Call bumpOriginal(by)
         TsSupport.LetAny last, Empty
     Next
-    bump = last
+    If IsObject(last) Then Set bump = last Else bump = last
 End Function
 Private Sub bumpOriginal(ByVal by As Double)
     If Not Methods.initialised Then Methods.Initialise
@@ -180,7 +180,7 @@ Public Function bump(ByVal by As Double) As Variant
         Call bumpOriginal(by)
         TsSupport.LetAny last, Empty
     Next
-    bump = last
+    If IsObject(last) Then Set bump = last Else bump = last
 End Function
 Private Sub bumpOriginal(ByVal by As Double)
     If Not Methods.initialised Then Methods.Initialise

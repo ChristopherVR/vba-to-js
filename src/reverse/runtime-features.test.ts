@@ -52,7 +52,7 @@ describe('run-time features without a VBA form', () => {
 		['other methods of Reflect', inMain('Reflect.getPrototypeOf({});'), /This use of Reflect/],
 		[
 			'a member named by a symbol',
-			"const K = Symbol('k');\nexport class A { [K]() { return 1; } }",
+			"const K = Symbol('k');\nexport class A { [K]() { return 1; } }\nexport const key = K;",
 			/named by a symbol/,
 		],
 		['a module that is not of the program', inMain("require('fs');"), /require has a VBA form/],
