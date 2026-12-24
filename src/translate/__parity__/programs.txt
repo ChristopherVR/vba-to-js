@@ -15813,3 +15813,29 @@ End Sub
  7 q 7 q
  0  0  0 True
  7  7 
+=== a member that no class has, read from a Variant
+--- M standard
+Function R(ByVal n As Long) As Long
+Debug.Print "R" & n;: R = n
+End Function
+Sub P(ByVal s As String)
+Debug.Print s; Err.Number: Err.Clear
+End Sub
+Sub Main()
+Dim v As Variant, o As Object, x
+Set v = New K: Set o = v
+On Error Resume Next
+x = 0: x = v.Nope + R(1): P "a"
+x = 0: x = o.Nope + R(2): P "b"
+x = 0: x = v.Nope: P "c"
+x = 0: x = R(3) + v.Nope: P "d"
+x = 0: x = v.T + R(4): P "e"
+End Sub
+--- K class
+Public T As Long
+--- prints
+a 438 
+b 438 
+c 438 
+R3d 438 
+R4e 0 

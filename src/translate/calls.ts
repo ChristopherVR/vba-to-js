@@ -206,7 +206,10 @@ export class CallTranslator {
 				const late =
 					type?.kind === 'object'
 						? type.className === null
-						: type?.kind === 'variant' && this.ctx.facts.late.declares(b.name);
+						: type?.kind === 'variant' &&
+							// Only an object of the project is known to lack a member no class declares.
+							(this.ctx.facts.late.declares(b.name) ||
+								this.ctx.bound.modules.some((m) => m.kind === 'class'));
 				return late && !this.fromHost(e)
 					? call(this.x.helper('vbMember'), [object, str(name)])
 					: this.objects.get(object, name);
