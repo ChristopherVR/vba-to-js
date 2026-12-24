@@ -12,8 +12,8 @@ const result = reverseModule({
 		'\tconst twice = (n: number) => n * 2;',
 		'\treturn twice(total);',
 		'}',
-		'export function Later(): void {',
-		'\teval("Total");',
+		'export function Later(code: string): void {',
+		'\teval(code);',
 		'}',
 	].join('\n'),
 });

@@ -85,6 +85,9 @@ unit; either receiver returns Empty (TypeScript `undefined`) outside its bounds.
 
 <!--@include: ../translation.md#substitutes-->
 
+Promises and timers run from a queue in `TsSupport`. A procedure that VBA calls runs what is left in the
+queue before it ends, so it returns after its last timer.
+
 ## What stays an error
 
 A construct with no meaningful VBA rendering is a `subset` error with the TypeScript line and
