@@ -45,7 +45,7 @@ export class ProcedureWriter {
 		if (node.generator)
 			this.ctx.unsupported(
 				node,
-				'A generator has no VBA form (VBA cannot suspend a procedure) when it is asynchronous, may never end, or its caller uses next or the value of yield: return an array of the values instead',
+				'A generator has no VBA form (VBA cannot suspend a procedure) where its body or its place cannot be written as a class: declare it as a function or a method, or return an array of the values',
 			);
 		spec.bind?.(proc);
 		restoreValueParameter(node, this.ctx);

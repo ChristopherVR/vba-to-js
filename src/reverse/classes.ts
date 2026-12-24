@@ -293,7 +293,9 @@ export class ClassWriter {
 			t.array &&
 			this.st.x.calls.helperName(v.callee) === 'newObjectArray';
 		const isNew =
-			autoArray || (v?.type === 'NewExpression' && !(this.ctx.handwritten && (t.dict || t.list)))
+			autoArray ||
+			(v?.type === 'NewExpression' &&
+				!(this.ctx.handwritten && (t.dict || t.list || v.arguments.length > 0)))
 				? 'New '
 				: '';
 		// `0 as Color`, for an Enum that has no such member.

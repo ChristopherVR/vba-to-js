@@ -130,6 +130,18 @@ export class MemberWriter {
 			base = base.object;
 			if (base.type === 'TSNonNullExpression') base = base.expression;
 		}
-		return atom(`${wrap(this.x.write(base), PREC.atom)}(${indices.join(', ')})`);
+		// Late bound, `o.items(0)` gives the member an argument (error 451): `o.items()(0)` reads it first.
+		const text = wrap(this.x.write(base), PREC.atom);
+		const read = this.isLateMember(base) && /\.\w+$/.test(text) ? '()' : '';
+		return atom(`${text}${read}(${indices.join(', ')})`);
+	}
+
+	private isLateMember(e: B.Expression): boolean {
+		if (!this.ctx.handwritten || e.type !== 'MemberExpression' || e.computed) return false;
+		const { object } = e;
+		if (object.type === 'ThisExpression' || object.type === 'Super') return false;
+		if (object.type === 'Identifier' && !this.proc.lookup(object.name)) return false;
+		const t = this.x.kindOf(object);
+		return !t || (!t.dict && (t.name === 'Object' || t.name === 'Variant'));
 	}
 }

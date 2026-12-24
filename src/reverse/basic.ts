@@ -48,7 +48,9 @@ export function unknownStore(
 	let v = text;
 	const plainVariable = x.ctx.options.vbaOnly
 		? arg.type === 'Identifier' && /^[A-Za-z_]\w*$/.test(text)
-		: /^[A-Za-z_][\w.]*$/.test(text);
+		: /^[A-Za-z_][\w.]*$/.test(text) &&
+			// `x.take` is a call without arguments, which must run once.
+			!(x.ctx.handwritten && /Call|Await|New/.test(arg.type));
 	if (!plainVariable) {
 		v = x.temp('value', null);
 		x.before(() => x.st.emit(x.store(v, arg, text)));

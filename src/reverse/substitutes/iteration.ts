@@ -140,13 +140,13 @@ export class IterationWriter {
 		if (t?.dict === 'map') {
 			this.x.ctx.substitute(right, 'A Map is walked by its keys; each item is Array(key, value)');
 			const k = this.keyTemp();
-			const m = this.once(value, t);
+			const m = this.once(value, t, right);
 			return { header: `For Each ${k} In ${m}.Keys`, item: `Array(${k}, ${m}(${k}))`, kind: 'For' };
 		}
 		if (t?.dict) return { header: `For Each ${element} In ${value}.Keys`, item: null, kind: 'For' };
 		if (isString(t) && !t?.list && !t?.array) {
 			const i = this.counter();
-			const s = this.once(value, t);
+			const s = this.once(value, t, right);
 			return { header: `For ${i} = 1 To Len(${s})`, item: `Mid$(${s}, ${i}, 1)`, kind: 'For' };
 		}
 		return { header: `For Each ${element} In ${value}`, item: null, kind: 'For' };
@@ -181,7 +181,7 @@ export class IterationWriter {
 		}
 		if (t?.list || t?.array || (isString(t) && !t?.list)) {
 			const i = this.counter();
-			const a = this.once(value, t);
+			const a = this.once(value, t, right);
 			this.x.ctx.substitute(
 				s,
 				'for ... in over an array or string is a For over its indexes, given as text as TypeScript gives them',
@@ -213,8 +213,8 @@ export class IterationWriter {
 	}
 
 	/** A value walked more than once: a variable as it is, else a temporary holding it. */
-	private once(value: string, t: VbaType | null): string {
-		if (/^[A-Za-z_]\w*$/.test(value)) return value;
+	private once(value: string, t: VbaType | null, from: B.Expression): string {
+		if (this.x.isVariable(from, value)) return value;
 		const v = this.x.proc.temp('items');
 		this.st.emit(
 			`Dim ${v} As ${t?.dict ? 'Object' : isString(t) && !t?.list ? 'String' : 'Variant'}`,

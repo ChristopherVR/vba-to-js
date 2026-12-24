@@ -6,6 +6,7 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, type Out } from '../syntax';
+import { isString } from '../types';
 
 export class SpreadWriter {
 	constructor(private readonly x: ExpressionWriter) {}
@@ -30,11 +31,20 @@ export class SpreadWriter {
 		for (const i of items) {
 			if (i?.type === 'SpreadElement') {
 				end();
-				parts.push(this.x.text(i.argument));
+				parts.push(this.items(i.argument));
 			} else run.push(i ? this.x.text(i as B.Expression) : 'Empty');
 		}
 		end();
 		return atom(`${this.x.ctx.generated.support.call('ArrayConcat')}(${parts.join(', ')})`);
+	}
+
+	/** What `...e` puts in an array: a string gives its characters, a Map its entries. */
+	private items(e: B.Expression): string {
+		const t = this.x.ctx.handwritten ? this.x.kindOf(e) : null;
+		const { support } = this.x.ctx.generated;
+		if (t?.dict === 'map') return `${support.call('Entries')}(${this.x.text(e)})`;
+		if (isString(t)) return `${support.call('StrSplit')}(${this.x.text(e)}, "")`;
+		return this.x.text(e);
 	}
 
 	/** A spread argument as the argument texts it stands for. */

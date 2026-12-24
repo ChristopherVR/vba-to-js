@@ -5,6 +5,9 @@ import { setterKind, SETTER_KIND } from '../bridge/names';
 import type { VbaType } from './types';
 import { CALLABLE, dictType, heldArray, listType, typeNamed, VARIANT } from './types';
 
+/** What `new` makes of the library that is no object of a class in VBA. */
+const LIBRARY = new Set(['Date', 'RegExp', 'Error', 'Promise', 'String', 'Number', 'Boolean']);
+
 /** The type a hand-written field without an annotation has from its initial value. */
 export function initialType(v: B.Expression | null | undefined): VbaType | null {
 	switch (v?.type) {
@@ -13,7 +16,8 @@ export function initialType(v: B.Expression | null | undefined): VbaType | null 
 			if (name === 'Map' || name === 'WeakMap') return dictType('map');
 			if (name === 'Set' || name === 'WeakSet') return dictType('set');
 			if (name === 'Object') return dictType('record');
-			return name === 'Array' ? listType(VARIANT) : null;
+			if (name === 'Array') return listType(VARIANT);
+			return name && !LIBRARY.has(name) ? { ...typeNamed(name), object: true } : null;
 		}
 		case 'ObjectExpression':
 			return dictType('record');

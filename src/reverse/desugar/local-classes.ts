@@ -6,15 +6,16 @@ import type * as B from '@babel/types';
 import { declared, type HandFile, type Project } from './files';
 import { find, id, isFunction, keyName, member, rewrite, run, self, store } from './rewrite';
 
-export function localClasses(project: Project): void {
+/** `chosen` lifts, everywhere, only the objects it accepts. */
+export function localClasses(project: Project, chosen?: (o: B.ObjectExpression) => boolean): void {
 	for (const file of project.files) {
 		const top = file.program.body;
-		file.program.body = top.map((s) => named(s) ?? s);
+		if (!chosen) file.program.body = top.map((s) => named(s) ?? s);
 		const lifted: B.Statement[] = [];
 		for (const s of file.program.body) {
 			const d = declared(s);
-			if (d.type === 'ClassDeclaration') continue;
-			lift(project, file, d, lifted);
+			if (d.type === 'ClassDeclaration' && !chosen) continue;
+			lift(project, file, d, lifted, chosen);
 		}
 		file.program.body.push(...lifted);
 	}
@@ -32,9 +33,15 @@ function named(s: B.Statement): B.Statement | null {
 	return { ...s, declaration: cls } as B.ExportNamedDeclaration;
 }
 
-function lift(project: Project, file: HandFile, root: B.Statement, out: B.Statement[]): void {
+function lift(
+	project: Project,
+	file: HandFile,
+	root: B.Statement,
+	out: B.Statement[],
+	chosen?: (o: B.ObjectExpression) => boolean,
+): void {
 	rewrite(root, (n, parent) => {
-		if ((n.type === 'ClassDeclaration' || n.type === 'TSEnumDeclaration') && parent) {
+		if (!chosen && (n.type === 'ClassDeclaration' || n.type === 'TSEnumDeclaration') && parent) {
 			if (n.type === 'ClassDeclaration' && free(n, root).length) return false;
 			project.note(
 				file,
@@ -44,7 +51,7 @@ function lift(project: Project, file: HandFile, root: B.Statement, out: B.Statem
 			out.push({ ...n } as B.Statement);
 			return { type: 'EmptyStatement' } as B.EmptyStatement;
 		}
-		if (n.type !== 'ObjectExpression' || !acts(n)) return;
+		if (n.type !== 'ObjectExpression' || !(chosen ?? acts)(n)) return;
 		return objectClass(project, file, n, root, parent, out) ?? undefined;
 	});
 }

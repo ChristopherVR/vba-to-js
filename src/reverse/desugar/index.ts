@@ -3,7 +3,7 @@
 // before anything reads it. The writers then meet only what they have a VBA form for, and what a
 // pass leaves alone is refused where it is written.
 import { localClasses } from './local-classes';
-import { plainCalls } from './calls';
+import { madeReceivers, plainCalls, plainTargets } from './calls';
 import { Project, type HandFile } from './files';
 import { caseNames } from './case-names';
 import { constantCode } from './constant-code';
@@ -40,6 +40,7 @@ export function desugar(files: readonly HandFile[], names: NameAllocator): Bases
 	fetches(project);
 	promises(project);
 	plainCalls(project);
+	plainTargets(project);
 	generators(project);
 	localClasses(project);
 	const classes = project.classes();
@@ -51,5 +52,6 @@ export function desugar(files: readonly HandFile[], names: NameAllocator): Bases
 		dropDeclarations(c);
 		ownNames(project, c);
 	}
+	madeReceivers(project);
 	return bases;
 }

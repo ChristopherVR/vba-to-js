@@ -5,6 +5,7 @@
 // is not known is read with `TsSupport.Prop`, which reads a Dictionary's item or an object's
 // property by name. Everything is written before the statement, in order.
 import type * as B from '@babel/types';
+import { heldElement } from '../element-store';
 import type { ExpressionWriter } from '../expressions';
 import { stringOut } from '../syntax';
 import { VARIANT, type VbaType } from '../types';
@@ -58,8 +59,8 @@ export class DestructureWriter {
 	private hold(e: B.Expression, always = false): { text: string; type: VbaType | null } {
 		const type = this.x.kindOf(e);
 		const text = this.x.text(e);
-		if (!always && /^[A-Za-z_]\w*$/.test(text)) return { text, type };
-		const t = this.x.temp('parts', type?.object && !type.list ? type : null);
+		if (!always && this.x.isVariable(e, text)) return { text, type };
+		const t = this.x.temp('parts', type?.object && !type.list && !type.array ? type : null);
 		this.st.emit(this.x.store(t, e, text, type));
 		this.x.proc.bind(t, { vbaName: t, type: type ?? VARIANT, ref: false });
 		return { text: t, type };
@@ -154,7 +155,10 @@ export class DestructureWriter {
 	/** Stores a part into a new local (or a closure's field) or an existing target. */
 	private target(target: B.LVal, value: B.Expression, text: string, declared: boolean): void {
 		if (target.type !== 'Identifier') {
-			this.st.emit(this.x.store(this.x.text(target as B.Expression), value, text, null));
+			const held = heldElement(this.x, target);
+			const place = this.x.text((held?.target ?? target) as B.Expression);
+			this.st.emit(this.x.store(place, value, text, null));
+			if (held) this.st.emit(held.after);
 			return;
 		}
 		if (!declared) {

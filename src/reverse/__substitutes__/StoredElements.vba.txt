@@ -1,0 +1,154 @@
+' warning substitute 2:1 A VBA class is a module of its own: Box is written as a class module beside this one
+' warning substitute 3:1 A VBA class is a module of its own: Outer is written as a class module beside this one
+' warning substitute 13:2 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 14:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 15:2 sort is an insertion sort written in place (stable, as in TypeScript)
+' warning substitute 2:13 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 2:49 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 2:87 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 2:101 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 2:133 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' ==== StoredElements.bas
+Attribute VB_Name = "StoredElements"
+Public Sub main()
+    Dim b As Box
+    Set b = New Box
+    Dim items2 As Variant
+    items2 = b.items
+    items2(0) = 9
+    b.items = items2
+    Dim items3 As Variant
+    items3 = b.items
+    items3(1) = items3(1) + 1
+    b.items = items3
+    Dim items4 As Variant
+    items4 = b.items
+    items4(2) = items4(2) + 5
+    b.items = items4
+    Dim items5 As Variant
+    items5 = b.grid
+    items5(1)(0) = 7
+    b.grid = items5
+    b.m("a") = 1
+    Dim o As Outer
+    Set o = New Outer
+    Dim items6 As Variant
+    items6 = o.box.items
+    items6(1) = 4
+    o.box.items = items6
+    Dim parts As Variant
+    parts = Array(b.items(1), b.items(0))
+    Dim items7 As Variant
+    items7 = b.items
+    items7(0) = parts(0)
+    b.items = items7
+    Dim items8 As Variant
+    items8 = b.items
+    items8(1) = parts(1)
+    b.items = items8
+    Debug.Print Join(b.items, ",") & " " & TsSupport.ToText(b.grid(1)(0)) & " " & CStr(b.m.Count) & " " & Join(o.box.items, ",")
+    Dim items9 As Variant
+    items9 = b.items
+    Dim current As Variant
+    Dim j As Long
+    Dim result As Variant
+    Dim i As Long
+    For i = LBound(items9) + 1 To UBound(items9)
+        TsSupport.LetAny current, items9(i)
+        j = i - 1
+        Do While j >= LBound(items9)
+            Dim x As Double
+            x = items9(j)
+            Dim y As Double
+            y = current
+            TsSupport.LetAny result, x - y
+            If result <= 0 Then Exit Do
+            TsSupport.LetAny items9(j + 1), items9(j)
+            j = j - 1
+        Loop
+        TsSupport.LetAny items9(j + 1), current
+    Next
+    b.items = items9
+End Sub
+' ==== Box.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Box"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' An element of an array that is a member of another object.
+Public items As Variant
+Public grid As Variant
+Public n As Double
+Public m As Object
+
+Private Sub Class_Initialize()
+    items = Array(1, 2, 3)
+    grid = Array(Array(1), Array(2))
+    n = 1
+    Set m = TsSupport.NewObject()
+End Sub
+' ==== Outer.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Outer"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public box As New Box
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function

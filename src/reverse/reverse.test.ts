@@ -109,8 +109,8 @@ describe('hand-written TypeScript', () => {
 	it('refuses what has no VBA form, saying why and what to write instead', () => {
 		const cases: [string, RegExp][] = [
 			[
-				'export function* g(): Generator<number> {\n\twhile (true) yield 1;\n}\n',
-				/generator has no VBA form/,
+				'export function* g(): Generator<number> {\n\twhile (true) yield arguments.length;\n}\n',
+				/arguments has no VBA form in a generator/,
 			],
 			['export function f(s: string): void {\n\teval(s);\n}\n', /made at run time has none/],
 			['export function f(): void {\n\tconst s = Symbol.iterator;\n}\n', /Symbol has no VBA form/],

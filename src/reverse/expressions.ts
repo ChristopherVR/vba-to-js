@@ -16,7 +16,7 @@ import { OperatorWriter } from './operators';
 import type { ClassInfo } from './program-info';
 import type { StatementWriter } from './statements';
 import { Substitutes } from './substitutes/index';
-import { atom, numberOut, stringOut, type Out } from './syntax';
+import { atom, isCall, numberOut, stringOut, type Out } from './syntax';
 import { VARIANT, type VbaType } from './types';
 
 const lower = (s: string): string => s.toLowerCase();
@@ -116,6 +116,9 @@ export class ExpressionWriter {
 		if (helper) return this.calls.helperTarget(ts, helper);
 		const from = this.ctx.imported.get(ts);
 		if (from) {
+			// A class is a module of its own in VBA, not a member of the file's.
+			if (this.ctx.handwritten && this.ctx.program.classes.has(lower(from.name)))
+				return vbaIdentifier(from.name);
 			// In VBA, even a local declared later can capture an unqualified imported name.
 			const needsQualifier =
 				this.ctx.handwritten ||
@@ -198,11 +201,23 @@ export class ExpressionWriter {
 			return `${this.ctx.generated.support.call('LetAny')} ${target}, ${text}`;
 		// A field or a Dictionary item: passed ByRef it would be a copy, so the test is written here.
 		let v = text;
-		if (!/^[A-Za-z_][\w.]*$/.test(text) && !/^"[^"]*"$/.test(text) && !/^-?[\d.]+$/.test(text)) {
+		// `box.take` of a call without arguments is run each time it is read.
+		const runs = value.type === 'CallExpression' || value.type === 'OptionalCallExpression';
+		if (
+			(runs || !/^[A-Za-z_][\w.]*$/.test(text)) &&
+			!/^"[^"]*"$/.test(text) &&
+			!/^-?[\d.]+$/.test(text)
+		) {
 			v = this.temp('value', null);
 			this.before(() => this.st.emit(`${this.ctx.generated.support.call('LetAny')} ${v}, ${text}`));
 		}
 		return `If IsObject(${v}) Then Set ${target} = ${v} Else ${target} = ${v}`;
+	}
+
+	/** Whether a text is a variable, which gives its value again: a bare name may also be a call. */
+	isVariable(e: B.Expression, text: string): boolean {
+		if (!/^[A-Za-z_]\w*$/.test(text)) return false;
+		return !isCall(e) || this.proc.declaredAs(text) !== undefined;
 	}
 
 	/** Whether a bare name is a property of the class, whose value is no variable to pass ByRef. */

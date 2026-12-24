@@ -1,6 +1,7 @@
 // VBA expression text: operator precedence, parentheses and literals. Every expression the
 // reverse translator writes is an `Out`, its text with the precedence of its outermost operator,
 // so a parent adds parentheses only where VBA needs them.
+import type * as B from '@babel/types';
 
 /** VBA operator precedence ([MS-VBAL] 5.6.9), higher binds tighter. */
 export const PREC = {
@@ -28,6 +29,16 @@ export interface Out {
 	readonly text: string;
 	readonly prec: number;
 }
+
+/** Whether an expression runs a call, which VBA may write as a bare name. */
+export const isCall = (e: B.Node): boolean =>
+	e.type === 'CallExpression' ||
+	e.type === 'OptionalCallExpression' ||
+	((e.type === 'TSNonNullExpression' ||
+		e.type === 'TSAsExpression' ||
+		e.type === 'ParenthesizedExpression') &&
+		isCall(e.expression)) ||
+	(e.type === 'AwaitExpression' && isCall(e.argument));
 
 export const atom = (text: string): Out => ({ text, prec: PREC.atom });
 

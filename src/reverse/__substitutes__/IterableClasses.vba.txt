@@ -1,0 +1,1114 @@
+' warning substitute 56:9 An iterator written as an object is an object of a class of its own, ValueSteps
+' warning substitute 7:10 An iterator written as an object is an object of a class of its own, ValueSteps2
+' warning substitute 48:15 An object with methods or accessors is an object of a class of its own, EvensClass
+' warning substitute 29:2 #items is a Private member
+' warning substitute 67:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
+' warning substitute 83:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
+' warning substitute 84:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
+' warning substitute 87:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
+' warning substitute 100:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
+' warning substitute 41:2 A generator is a function that returns all its values in an array: it runs to its end before the first one is used
+' warning substitute 50:2 VBA cannot suspend a procedure: the generator makes an object of the class EvensClassSteps, whose moveNext runs to the next yield
+' warning substitute 72:2 VBA cannot suspend a procedure: the generator makes an object of the class IdsSteps, whose moveNext runs to the next yield
+' warning substitute 35:2 VBA cannot suspend a procedure: the generator makes an object of the class BagSteps, whose moveNext runs to the next yield
+' warning substitute 2:1 A VBA class is a module of its own: Range is written as a class module beside this one
+' warning substitute 17:1 A VBA class is a module of its own: Counter is written as a class module beside this one
+' warning substitute 28:1 A VBA class is a module of its own: Bag is written as a class module beside this one
+' warning substitute 48:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 56:9 VBA's New takes no arguments: TsSupport.NewValueSteps makes the ValueSteps and calls its Init
+' warning substitute 1:1 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
+' warning substitute 72:2 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewHeldNumber makes the HeldNumber and calls its Init2
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIdsSteps makes the IdsSteps and calls its Init3
+' warning substitute 83:18 VBA's New takes no arguments: TsSupport.NewRange makes the Range and calls its Init4
+' warning substitute 1:1 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
+' warning substitute 83:35 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 84:18 VBA's New takes no arguments: TsSupport.NewRange makes the Range and calls its Init4
+' warning substitute 1:1 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
+' warning substitute 85:56 VBA's New takes no arguments: TsSupport.NewRange makes the Range and calls its Init4
+' warning substitute 88:14 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 88:68 A Set is a Scripting.Dictionary whose keys are its values (Windows only)
+' warning substitute 89:49 VBA's New takes no arguments: TsSupport.NewRange makes the Range and calls its Init4
+' warning substitute 89:94 A Set is a Scripting.Dictionary whose keys are its values (Windows only)
+' warning substitute 92:8 Destructuring is a temporary and one assignment per part
+' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 96:16 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 1:1 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
+' warning substitute 101:14 map is a loop over the array, with the callback written in place
+' warning substitute 1:1 A VBA class is a module of its own: ValueSteps is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: ValueSteps2 is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: EvensClass is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: HeldNumber is written as a class module beside this one
+' warning substitute 50:2 A VBA class is a module of its own: EvensClassSteps is written as a class module beside this one
+' warning substitute 72:2 A VBA class is a module of its own: IdsSteps is written as a class module beside this one
+' warning substitute 35:2 A VBA class is a module of its own: BagSteps is written as a class module beside this one
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init5
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init5
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init5
+' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 1:1 A VBA class is a module of its own: ListSteps is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: IteratorStep is written as a class module beside this one
+' warning substitute 48:15 VBA's New takes no arguments: TsSupport.NewEvensClass makes the EvensClass and calls its Init6
+' warning substitute 3:14 A parameter property is a field, set by the constructor
+' warning substitute 3:36 A parameter property is a field, set by the constructor
+' warning substitute 3:2 VBA's New takes no arguments: the constructor is Init4, and new Range(...) is a support function that makes the object and calls it
+' warning substitute 7:10 VBA's New takes no arguments: TsSupport.NewValueSteps2 makes the ValueSteps2 and calls its Init7
+' warning substitute 21:26 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init8
+' warning substitute 22:10 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init8
+' warning substitute 29:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewBagSteps makes the BagSteps and calls its Init9
+' warning substitute 58:11 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 58:19 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init8
+' warning substitute 58:28 An increment used as a value is written as a statement before this one
+' warning substitute 58:49 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init8
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new ValueSteps(...) is a support function that makes the object and calls it
+' warning substitute 9:5 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 9:16 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init8
+' warning substitute 9:25 An increment used as a value is written as a statement before this one
+' warning substitute 9:47 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init8
+' warning substitute 11:5 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 12:12 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init8
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init7, and new ValueSteps2(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewEvensClassSteps makes the EvensClassSteps and calls its Init10
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init6, and new EvensClass(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new HeldNumber(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init10, and new EvensClassSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init8
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new IdsSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init8
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init9, and new BagSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init8
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new ListSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init8
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init8, and new IteratorStep(...) is a support function that makes the object and calls it
+' warning substitute 1:1 Visual Basic refuses to as the name of something a project declares: it is toValue2
+' warning substitute 1:1 Visual Basic refuses end as the name of something a project declares: it is endValue
+' warning substitute 1:1 Visual Basic refuses step as the name of something a project declares: it is stepValue
+' ==== IterableClasses.bas
+Attribute VB_Name = "IterableClasses"
+Private initialised As Boolean
+Private evens As EvensClass
+Public Function countdown(ByVal from As Double) As Variant
+    If Not initialised Then Initialise
+    Dim n As Double
+    n = from
+    Set countdown = TsSupport.NewValueSteps(n)
+End Function
+Public Function total(ByVal xs As Variant) As Double
+    If Not initialised Then Initialise
+    Dim sum As Double
+    Dim steps As Object
+    Set steps = stepsOf(xs)
+    Dim pending As Boolean
+    pending = False
+    Dim errNumber As Long
+    Dim errSource As String
+    Dim errDescription As String
+    On Error GoTo Catch
+    Do While TsSupport.IsTruthy(steps.moveNext)
+        Dim x
+        TsSupport.LetAny x, steps.current
+        sum = sum + x
+    Loop
+    On Error GoTo 0
+    GoTo Finally
+Catch:
+    errNumber = Err.Number
+    errSource = Err.Source
+    errDescription = Err.Description
+    pending = True
+    Resume Finally
+Finally:
+    On Error GoTo 0
+    steps.finish
+    If pending Then Err.Raise errNumber, errSource, errDescription
+    total = sum
+End Function
+Public Function makeIds(ByVal prefix As String) As Object
+    If Not initialised Then Initialise
+    Dim env As IterableClassesEnv
+    Set env = New IterableClassesEnv
+    env.prefix = prefix
+    Dim ids As Object
+    Set ids = TsSupport.MakeFunction(New IterableClassesFn, 1, env)
+    Set env.madeHeld = TsSupport.NewHeldNumber(0)
+    Dim first
+    TsSupport.LetAny first, ids.Apply()
+    first.takeNext
+    Set makeIds = ids.Apply()
+End Function
+
+Public Function TsLambdamakeIdsids(ByVal env As IterableClassesEnv) As IdsSteps
+    If Not initialised Then Initialise
+    Set TsLambdamakeIdsids = TsSupport.NewIdsSteps(env.madeHeld, env.prefix)
+End Function
+
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim steps2 As Object
+    Set steps2 = TsSupport.NewRange(1, 4).iterate
+    Dim pending As Boolean
+    pending = False
+    Dim errNumber As Long
+    Dim errSource As String
+    Dim errDescription As String
+    On Error GoTo Catch
+    Do While TsSupport.IsTruthy(steps2.moveNext)
+        Dim x
+        TsSupport.LetAny x, steps2.current
+        Debug.Print TsSupport.ToText(x)
+    Loop
+    On Error GoTo 0
+    GoTo Finally
+Catch:
+    errNumber = Err.Number
+    errSource = Err.Source
+    errDescription = Err.Description
+    pending = True
+    Resume Finally
+Finally:
+    On Error GoTo 0
+    steps2.finish
+    If pending Then Err.Raise errNumber, errSource, errDescription
+    Dim steps3 As Object
+    Set steps3 = TsSupport.NewRange(1, 9).iterate
+    Dim pending2 As Boolean
+    pending2 = False
+    Dim errNumber2 As Long
+    Dim errSource2 As String
+    Dim errDescription2 As String
+    On Error GoTo Catch2
+    Do While TsSupport.IsTruthy(steps3.moveNext)
+        TsSupport.LetAny x, steps3.current
+        If x = 3 Then
+            Exit Do
+        End If
+    Loop
+    On Error GoTo 0
+    GoTo Finally2
+Catch2:
+    errNumber2 = Err.Number
+    errSource2 = Err.Source
+    errDescription2 = Err.Description
+    pending2 = True
+    Resume Finally2
+Finally2:
+    On Error GoTo 0
+    steps3.finish
+    If pending2 Then Err.Raise errNumber2, errSource2, errDescription2
+    Debug.Print TsSupport.ToText(Join(listOf(New Counter), " ")) & " " & TsSupport.ToText(TsSupport.MaxOf(listOf(TsSupport.NewRange(2, 6).iterate)))
+    Dim bag
+    TsSupport.LetAny bag, TsSupport.NewBag.add("p").add("q")
+    Dim steps4
+    TsSupport.LetAny steps4, bag.iterate
+    Do While TsSupport.IsTruthy(steps4.moveNext)
+        Dim s As String
+        s = steps4.current
+        Debug.Print s & " " & TsSupport.ToText(bag.count)
+    Loop
+    Debug.Print Join(TsSupport.ArrayConcat(bag.reversed), "") & " " & TsSupport.ToText(TsSupport.Length(TsSupport.ArraySlice(listOf(bag.iterate)))) & " " & CStr(TsSupport.NewSet(listOf(bag.iterate)).Count)
+    Debug.Print CStr(total(evens)) & " " & CStr(total(Array(1, 2))) & " " & CStr(total(TsSupport.NewRange(1, 4))) & " " & CStr(total(countdown(4))) & " " & CStr(total(TsSupport.NewSet(Array(5, 6))))
+    Dim ids As Object
+    Set ids = makeIds("id")
+    Debug.Print TsSupport.ToText(ids.takeNext.value) & " " & TsSupport.ToText(ids.takeNext.value)
+    Dim parts As Variant
+    parts = firstOf(countdown(5), 3)
+    Dim a As Variant
+    TsSupport.LetAny a, parts(0)
+    Dim c As Variant
+    TsSupport.LetAny c, parts(2)
+    Debug.Print TsSupport.ToText(a) & " " & TsSupport.ToText(c)
+    Dim it As Object
+    Set it = stepsOf(Array(10, 20))
+    Debug.Print TsSupport.ToText(it.takeNext.value) & " " & TsSupport.ToText(it.takeNext.value) & " " & TsSupport.ToText(it.takeNext.done)
+    Dim names As Object
+    Set names = stepsOf(TsSupport.ArrayConcat(TsSupport.MapFromEntries(Array(Array("k", 1))).Keys))
+    Debug.Print TsSupport.ToText(names.takeNext.value)
+    Dim i2
+    TsSupport.LetAny i2, bag.iterate
+    i2.takeNext
+    Dim pending3 As Boolean
+    pending3 = False
+    Dim errNumber3 As Long
+    Dim errSource3 As String
+    Dim errDescription3 As String
+    On Error GoTo Catch3
+    Do While TsSupport.IsTruthy(i2.moveNext)
+        Dim rest
+        TsSupport.LetAny rest, i2.current
+        Debug.Print "rest" & " " & TsSupport.ToText(rest)
+    Loop
+    On Error GoTo 0
+    GoTo Finally3
+Catch3:
+    errNumber3 = Err.Number
+    errSource3 = Err.Source
+    errDescription3 = Err.Description
+    pending3 = True
+    Resume Finally3
+Finally3:
+    On Error GoTo 0
+    i2.finish
+    If pending3 Then Err.Raise errNumber3, errSource3, errDescription3
+    Dim items2 As Variant
+    items2 = TsSupport.ArraySlice(listOf(countdown(3)))
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i3 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items2))
+    For i3 = LBound(items2) To UBound(items2)
+        TsSupport.LetAny x, items2(i3)
+        TsSupport.LetAny result, x * 2
+        If IsObject(result) Then Set mapped(i3 - LBound(items2)) = result Else mapped(i3 - LBound(items2)) = result
+    Next
+    Debug.Print Join(mapped, ",")
+End Sub
+Public Function stepsOf(ByVal values As Variant) As Object
+    If Not initialised Then Initialise
+    If VarType(values) = vbString Then
+        Dim text As String
+        text = values
+        Set stepsOf = TsSupport.NewListSteps(TsSupport.StrSplit(text, ""))
+        Exit Function
+    End If
+    If IsArray(values) Then
+        Set stepsOf = TsSupport.NewListSteps(values)
+        Exit Function
+    End If
+    If TypeOf values Is Counter Then
+        Dim found As Counter
+        Set found = values
+        Set stepsOf = found
+        Exit Function
+    End If
+    If TypeOf values Is ValueSteps Then
+        Dim found2 As ValueSteps
+        Set found2 = values
+        Set stepsOf = found2
+        Exit Function
+    End If
+    If TypeOf values Is ValueSteps2 Then
+        Dim found3 As ValueSteps2
+        Set found3 = values
+        Set stepsOf = found3
+        Exit Function
+    End If
+    If TypeOf values Is BagSteps Then
+        Dim found4 As BagSteps
+        Set found4 = values
+        Set stepsOf = found4
+        Exit Function
+    End If
+    If TypeOf values Is IdsSteps Then
+        Dim found5 As IdsSteps
+        Set found5 = values
+        Set stepsOf = found5
+        Exit Function
+    End If
+    If TypeOf values Is EvensClassSteps Then
+        Dim found6 As EvensClassSteps
+        Set found6 = values
+        Set stepsOf = found6
+        Exit Function
+    End If
+    If TypeOf values Is ListSteps Then
+        Dim found7 As ListSteps
+        Set found7 = values
+        Set stepsOf = found7
+        Exit Function
+    End If
+    If TypeOf values Is Range Then
+        Dim found8 As Range
+        Set found8 = values
+        Set stepsOf = found8.iterate
+        Exit Function
+    End If
+    If TypeOf values Is Bag Then
+        Dim found9 As Bag
+        Set found9 = values
+        Set stepsOf = found9.iterate
+        Exit Function
+    End If
+    If TypeOf values Is EvensClass Then
+        Dim found10 As EvensClass
+        Set found10 = values
+        Set stepsOf = found10.iterate
+        Exit Function
+    End If
+    Set stepsOf = TsSupport.NewListSteps(TsSupport.ArrayConcat(values))
+End Function
+Public Function listOf(ByVal steps As Object) As Variant
+    If Not initialised Then Initialise
+    Dim list As Variant
+    list = Array()
+    Do While TsSupport.IsTruthy(steps.moveNext)
+        TsSupport.ArrayPush list, steps.current
+    Loop
+    listOf = list
+End Function
+Public Function firstOf(ByVal steps As Object, ByVal count As Double) As Variant
+    If Not initialised Then Initialise
+    Dim list As Variant
+    list = Array()
+    Do While TsSupport.ArrayLength(list) < count
+        Dim value As Variant
+        value = Empty
+        If TsSupport.IsTruthy(steps.moveNext) Then
+            TsSupport.LetAny value, steps.current
+        End If
+        TsSupport.ArrayPush list, value
+    Loop
+    steps.finish
+    firstOf = list
+End Function
+
+Private Sub Initialise()
+    initialised = True
+    Set evens = TsSupport.NewEvensClass(6)
+End Sub
+' ==== Range.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Range"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Iterators and iterables: classes with [Symbol.iterator], and generators over them.
+Private from As Double
+Private toValue2 As Double
+Public Sub Init4(ByVal fromValue As Double, ByVal toValue As Double)
+    from = fromValue
+    toValue2 = toValue
+End Sub
+Public Function iterate() As Object
+    Dim at
+    TsSupport.LetAny at, from
+    Dim value2 As Variant
+    TsSupport.LetAny value2, toValue2
+    Dim endValue
+    If IsObject(value2) Then Set endValue = value2 Else endValue = value2
+    Set iterate = TsSupport.NewValueSteps2(at, endValue)
+End Function
+' ==== Counter.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Counter"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private n As Double
+Public current As Variant
+Public Function takeNext() As IteratorStep
+    n = n + 1
+    If n > 3 Then
+        Set takeNext = TsSupport.NewIteratorStep(True)
+        Exit Function
+    End If
+    Set takeNext = TsSupport.NewIteratorStep(False, n)
+End Function
+Public Function iterate() As Variant
+    Set iterate = Me
+End Function
+Public Function moveNext() As Boolean
+    Dim stepValue As IteratorStep
+    Set stepValue = takeNext
+    TsSupport.LetAny current, stepValue.value
+    moveNext = Not stepValue.done
+End Function
+Public Function finish() As Boolean
+End Function
+' ==== Bag.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Bag"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items As Variant
+Public hits As Double
+Public Function add(ByVal s As String) As Variant
+    TsSupport.ArrayPush items, s
+    Set add = Me
+End Function
+Public Function iterate() As BagSteps
+    Set iterate = TsSupport.NewBagSteps(Me)
+End Function
+Public Function reversed() As Variant
+    Dim yielded As Variant
+    yielded = Array()
+    Dim i As Long
+    For i = TsSupport.ArrayLength(items) - 1 To 0 Step -1
+        TsSupport.ArrayPush yielded, items(i)
+    Next
+    reversed = yielded
+End Function
+Public Property Get count() As Double
+    count = hits
+End Property
+
+Private Sub Class_Initialize()
+    items = Array()
+End Sub
+' ==== ValueSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ValueSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public n As Double
+Public current As Variant
+Public Function takeNext() As Variant
+    Dim choice As IteratorStep
+    If n > 0 Then
+        Dim old As Double
+        old = n
+        n = n - 1
+        Set choice = TsSupport.NewIteratorStep(False, old)
+    Else
+        Set choice = TsSupport.NewIteratorStep(True, 0)
+    End If
+    Set takeNext = choice
+End Function
+Public Function iterate() As Variant
+    Set iterate = Me
+End Function
+Public Sub Init(ByVal nGiven As Double)
+    n = nGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim stepValue As IteratorStep
+    Set stepValue = takeNext
+    TsSupport.LetAny current, stepValue.value
+    moveNext = Not stepValue.done
+End Function
+Public Function finish() As Boolean
+End Function
+' ==== ValueSteps2.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ValueSteps2"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public at As Double
+Public endValue As Double
+Public current As Variant
+Private finished As Boolean
+Public Function takeNext() As IteratorStep
+    Dim choice As IteratorStep
+    If at < endValue Then
+        Dim old As Double
+        old = at
+        at = at + 1
+        Set choice = TsSupport.NewIteratorStep(False, old)
+    Else
+        Set choice = TsSupport.NewIteratorStep(True)
+    End If
+    Set takeNext = choice
+End Function
+Public Function takeReturn() As IteratorStep
+    Debug.Print "left at" & " " & CStr(at)
+    Set takeReturn = TsSupport.NewIteratorStep(True)
+End Function
+Public Sub Init7(ByVal atGiven As Double, ByVal endGiven As Double)
+    at = atGiven
+    endValue = endGiven
+End Sub
+Public Function moveNext() As Boolean
+    finished = True
+    Dim stepValue As IteratorStep
+    Set stepValue = takeNext
+    finished = stepValue.done
+    TsSupport.LetAny current, stepValue.value
+    moveNext = Not stepValue.done
+End Function
+Public Function finish() As Boolean
+    If Not finished Then
+        finished = True
+        takeReturn
+    End If
+End Function
+' ==== EvensClass.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "EvensClass"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public limit As Double
+Public Function iterate() As EvensClassSteps
+    Set iterate = TsSupport.NewEvensClassSteps(Me)
+End Function
+Public Sub Init6(ByVal limitValue As Double)
+    limit = limitValue
+End Sub
+' ==== HeldNumber.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "HeldNumber"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public value As Double
+Public Sub Init2(ByVal given As Double)
+    value = given
+End Sub
+' ==== EvensClassSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "EvensClassSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private owner As EvensClass
+Private i As Double
+Public current As Variant
+Private state As Double
+Public returned As Variant
+Public Sub Init10(ByVal ownerGiven As EvensClass)
+    Set owner = ownerGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                i = 0
+                at = 1
+            Case 1
+                If i <= owner.limit Then
+                    current = i
+                    state = 2
+                    moveNext = True
+                    Exit Function
+                End If
+                TsSupport.LetAny current, Empty
+                moveNext = False
+                Exit Function
+            Case 2
+                i = i + 2
+                at = 1
+            Case Else
+                TsSupport.LetAny current, Empty
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+    TsSupport.LetAny current, returned
+End Function
+Public Function takeNext() As IteratorStep
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+' ==== IdsSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "IdsSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private madeHeld As HeldNumber
+Private prefix As String
+Public current As Variant
+Private state As Double
+Public returned As Variant
+Public Sub Init3(ByVal madeHeldGiven As HeldNumber, ByVal prefixGiven As String)
+    Set madeHeld = madeHeldGiven
+    prefix = prefixGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Select Case at
+        Case 0
+            If madeHeld.value < 100 Then
+                madeHeld.value = madeHeld.value + 1
+                current = prefix & madeHeld.value
+                state = 0
+                moveNext = True
+                Exit Function
+            End If
+            TsSupport.LetAny current, Empty
+            moveNext = False
+        Case Else
+            TsSupport.LetAny current, Empty
+            moveNext = False
+    End Select
+End Function
+Public Function finish() As Boolean
+    state = -1
+    TsSupport.LetAny current, returned
+End Function
+Public Function takeNext() As IteratorStep
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+' ==== BagSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "BagSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private owner As Bag
+Private position As Double
+Private i As Variant
+Public current As Variant
+Private state As Double
+Public returned As Variant
+Public Sub Init9(ByVal ownerGiven As Bag)
+    Set owner = ownerGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                position = 0
+                at = 1
+            Case 1
+                If position < TsSupport.ArrayLength(owner.items) Then
+                    i = owner.items(position)
+                    owner.hits = owner.hits + 1
+                    TsSupport.LetAny current, i
+                    state = 2
+                    moveNext = True
+                    Exit Function
+                End If
+                TsSupport.LetAny current, Empty
+                moveNext = False
+                Exit Function
+            Case 2
+                position = position + 1
+                at = 1
+            Case Else
+                TsSupport.LetAny current, Empty
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+    TsSupport.LetAny current, returned
+End Function
+Public Function takeNext() As IteratorStep
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+' ==== ListSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ListSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public current As Variant
+Private list As Variant
+Private position As Double
+Public Sub Init5(ByRef listGiven As Variant)
+    list = listGiven
+End Sub
+Public Function moveNext() As Boolean
+    If position >= TsSupport.ArrayLength(list) Then
+        TsSupport.LetAny current, Empty
+        moveNext = False
+        Exit Function
+    End If
+    TsSupport.LetAny current, list(position)
+    position = position + 1
+    moveNext = True
+End Function
+Public Function finish() As Boolean
+    position = TsSupport.ArrayLength(list)
+    TsSupport.LetAny current, Empty
+End Function
+Public Function takeNext() As IteratorStep
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+' ==== IteratorStep.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "IteratorStep"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public value As Variant
+Public done As Boolean
+Public Sub Init8(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
+    If IsMissing(valueGiven) Then valueGiven = Empty
+    TsSupport.LetAny value, valueGiven
+    done = doneGiven
+End Sub
+' ==== IterableClassesEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "IterableClassesEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public prefix As Variant
+Public madeHeld As Variant
+' ==== IterableClassesFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "IterableClassesFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, IterableClasses.TsLambdamakeIdsids(Env)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary whose keys are the items given (new Set(items)).
+Public Function NewSet(Optional ByVal items As Variant) As Object
+    Dim d As Object, item As Variant
+    Set d = CreateObject("Scripting.Dictionary")
+    If Not IsMissing(items) Then
+        For Each item In items
+            d(item) = Empty
+        Next
+    End If
+    Set NewSet = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).
+Public Function MapFromEntries(ByVal entries As Variant) As Object
+    Dim out As Object, pair As Variant
+    Set out = CreateObject("Scripting.Dictionary")
+    For Each pair In entries
+        If IsObject(pair(LBound(pair) + 1)) Then
+            Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        Else
+            out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        End If
+    Next
+    Set MapFromEntries = out
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' The length of a string, or the number of items of an array, Collection or Dictionary.
+Public Function Length(ByRef value As Variant) As Long
+    If IsArray(value) Then
+        Length = ArrayLength(value)
+    ElseIf IsObject(value) Then
+        Length = value.Count
+    Else
+        Length = Len(value)
+    End If
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' A copy of part of an array (xs.slice(start, end)); a negative position counts from the end.
+Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+    Dim out As Variant, n As Long, s As Long, e As Long, i As Long
+    out = Array()
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    e = Position(endAt, n, n)
+    For i = s To e - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    ArraySlice = out
+End Function
+
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+        Exit Function
+    End If
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
+End Function
+
+' The largest of the values (Math.max), looking inside arrays; Empty when there are none.
+Public Function MaxOf(ParamArray values() As Variant) As Variant
+    Dim v As Variant, item As Variant, started As Boolean
+    For Each v In values
+        If IsArray(v) Then
+            For Each item In v
+                If Not started Or item > MaxOf Then MaxOf = item: started = True
+            Next
+        ElseIf Not started Or v > MaxOf Then
+            MaxOf = v: started = True
+        End If
+    Next
+End Function
+
+' A string split at a separator (s.split(sep)); an empty separator gives each character.
+Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsMissing(sep) Then
+        out = Array(s)
+    ElseIf Len(sep) = 0 Then
+        out = Array()
+        If Len(s) > 0 Then
+            ReDim out(0 To Len(s) - 1)
+            For i = 1 To Len(s)
+                out(i - 1) = Mid$(s, i, 1)
+            Next
+        End If
+    Else
+        out = Split(s, sep)
+    End If
+    If Not IsMissing(limit) Then
+        If UBound(out) - LBound(out) + 1 > limit Then
+            If limit <= 0 Then out = Array() Else ReDim Preserve out(LBound(out) To LBound(out) + limit - 1)
+        End If
+    End If
+    StrSplit = out
+End Function
+
+' A new ValueSteps, made with the arguments of its TypeScript constructor (new ValueSteps(...)).
+Public Function NewValueSteps(ByVal a1 As Variant) As ValueSteps
+    Set NewValueSteps = New ValueSteps
+    NewValueSteps.Init a1
+End Function
+
+' A new HeldNumber, made with the arguments of its TypeScript constructor (new HeldNumber(...)).
+Public Function NewHeldNumber(ByVal a1 As Variant) As HeldNumber
+    Set NewHeldNumber = New HeldNumber
+    NewHeldNumber.Init2 a1
+End Function
+
+' A new IdsSteps, made with the arguments of its TypeScript constructor (new IdsSteps(...)).
+Public Function NewIdsSteps(ByVal a1 As Variant, ByVal a2 As Variant) As IdsSteps
+    Set NewIdsSteps = New IdsSteps
+    NewIdsSteps.Init3 a1, a2
+End Function
+
+' A new Range, made with the arguments of its TypeScript constructor (new Range(...)).
+Public Function NewRange(ByVal a1 As Variant, ByVal a2 As Variant) As Range
+    Set NewRange = New Range
+    NewRange.Init4 a1, a2
+End Function
+
+' A new Bag, for a use of one of its members where it is made (VBA has no (New C).Member).
+Public Function NewBag() As Bag
+    Set NewBag = New Bag
+End Function
+
+' A new ListSteps, made with the arguments of its TypeScript constructor (new ListSteps(...)).
+Public Function NewListSteps(ByVal a1 As Variant) As ListSteps
+    Set NewListSteps = New ListSteps
+    NewListSteps.Init5 a1
+End Function
+
+' A new EvensClass, made with the arguments of its TypeScript constructor (new EvensClass(...)).
+Public Function NewEvensClass(ByVal a1 As Variant) As EvensClass
+    Set NewEvensClass = New EvensClass
+    NewEvensClass.Init6 a1
+End Function
+
+' A new ValueSteps2, made with the arguments of its TypeScript constructor (new ValueSteps2(...)).
+Public Function NewValueSteps2(ByVal a1 As Variant, ByVal a2 As Variant) As ValueSteps2
+    Set NewValueSteps2 = New ValueSteps2
+    NewValueSteps2.Init7 a1, a2
+End Function
+
+' A new IteratorStep, made with the arguments of its TypeScript constructor (new IteratorStep(...)).
+Public Function NewIteratorStep(ByVal a1 As Variant, Optional ByVal a2 As Variant) As IteratorStep
+    Set NewIteratorStep = New IteratorStep
+    NewIteratorStep.Init8 a1, a2
+End Function
+
+' A new BagSteps, made with the arguments of its TypeScript constructor (new BagSteps(...)).
+Public Function NewBagSteps(ByVal a1 As Variant) As BagSteps
+    Set NewBagSteps = New BagSteps
+    NewBagSteps.Init9 a1
+End Function
+
+' A new EvensClassSteps, made with the arguments of its TypeScript constructor (new EvensClassSteps(...)).
+Public Function NewEvensClassSteps(ByVal a1 As Variant) As EvensClassSteps
+    Set NewEvensClassSteps = New EvensClassSteps
+    NewEvensClassSteps.Init10 a1
+End Function

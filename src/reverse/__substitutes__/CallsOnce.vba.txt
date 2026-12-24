@@ -1,0 +1,124 @@
+' warning substitute 5:61 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 7:29 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 8:8 Destructuring is a temporary and one assignment per part
+' warning substitute 9:8 Destructuring is a temporary and one assignment per part
+' warning substitute 10:14 map is a loop over the array, with the callback written in place
+' ==== CallsOnce.bas
+Attribute VB_Name = "CallsOnce"
+' A call without arguments whose value is read more than once runs once.
+Private made As Double
+Private Function letters() As String
+    made = made + 1
+    letters = "ab"
+End Function
+Private Function list() As Variant
+    made = made + 1
+    list = Array(1, 2, 3)
+End Function
+Private Function first() As Object
+    made = made + 1
+    Set first = TsSupport.NewObject("a", 1, "b", 2)
+End Function
+Public Sub main()
+    Dim c As Variant
+    Dim i As Long
+    Dim items As String
+    items = letters
+    For i = 1 To Len(items)
+        TsSupport.LetAny c, Mid$(items, i, 1)
+        Debug.Print TsSupport.ToText(c)
+    Next
+    Dim parts As Variant
+    parts = list
+    Dim x As Variant
+    x = parts(0)
+    Dim y As Variant
+    y = parts(1)
+    Dim parts2 As Object
+    Set parts2 = first
+    Dim a As Variant
+    TsSupport.LetAny a, parts2("a")
+    Dim b As Variant
+    TsSupport.LetAny b, parts2("b")
+    Dim items2 As Variant
+    items2 = list
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items2))
+    For i2 = LBound(items2) To UBound(items2)
+        Dim n As Double
+        n = items2(i2)
+        TsSupport.LetAny result, n * 2
+        If IsObject(result) Then Set mapped(i2 - LBound(items2)) = result Else mapped(i2 - LBound(items2)) = result
+    Next
+    Debug.Print Join(mapped, ",") & " " & TsSupport.ToText(x) & " " & TsSupport.ToText(y) & " " & TsSupport.ToText(a) & " " & TsSupport.ToText(b)
+    Debug.Print CStr(made)
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function

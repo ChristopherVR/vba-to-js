@@ -8,7 +8,7 @@ import { atom, type Out } from '../syntax';
 /** Why an expression of each kind has no VBA form, and what to write instead. */
 const EXPRESSIONS: Readonly<Record<string, string>> = {
 	YieldExpression:
-		'yield has no VBA form (VBA cannot suspend a procedure) unless the generator ends and each yield is a statement of its own: collect the values in an array and return it',
+		'yield has no VBA form (VBA cannot suspend a procedure) in a generator that cannot be written as a class: declare the generator as a function or a method, or return an array of the values',
 	TaggedTemplateExpression:
 		'A tagged template has no VBA form when its tag is no plain name or reads strings.raw: call the tag function with the strings and the values',
 	Import:

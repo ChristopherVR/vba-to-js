@@ -4,6 +4,7 @@
 // value-semantics `copy(x)` is just `x`, `dateLit(2024, 1, 2)` is `#1/2/2024#`. Other calls keep
 // their shape, with VBA's empty argument slots for `undefined`.
 import type * as B from '@babel/types';
+import { isReceiver } from './desugar/calls';
 import { parseExpression } from 'vba-interpreter/lang';
 import {
 	CONVERSION_OF_TYPE,
@@ -597,6 +598,16 @@ export class CallWriter {
 			e.callee.type === 'Identifier'
 				? this.x.name(e.callee.name)
 				: (this.namespacedClass(e.callee) ?? this.x.text(e.callee as B.Expression));
+		// VBA has no `(New C).Member`: a function makes the object (desugar/calls.ts).
+		if (isReceiver(e) && e.callee.type === 'Identifier' && /^\w+$/.test(name))
+			return atom(
+				this.ctx.generated.support.factory(
+					this.ctx.imported.get(e.callee.name)?.name ?? e.callee.name,
+					'',
+					0,
+					0,
+				),
+			);
 		return { text: `New ${name}`, prec: PREC.new };
 	}
 
@@ -669,7 +680,10 @@ export class CallWriter {
 			const owner =
 				callee.object.type === 'ThisExpression' ? this.ctx.info.cls : this.x.classOf(callee.object);
 			const prop = callee.property.name.replace(/^get_/, '');
-			return owner?.members.get(lower(prop))?.type ?? null;
+			const member = owner?.members.get(lower(prop));
+			// A call of a function that a field holds gives what that function gives, not a function.
+			if (member?.kind === 'field' && member.type?.callable) return null;
+			return member?.type ?? null;
 		}
 		return null;
 	}

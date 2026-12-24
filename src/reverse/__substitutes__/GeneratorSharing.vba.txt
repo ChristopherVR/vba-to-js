@@ -1,0 +1,608 @@
+' warning substitute 42:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
+' warning substitute 47:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
+' warning substitute 53:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
+' warning substitute 58:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
+' warning substitute 60:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
+' warning substitute 63:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
+' warning substitute 35:2 VBA cannot suspend a procedure: the generator makes an object of the class GoSteps, whose moveNext runs to the next yield
+' warning substitute 22:2 VBA cannot suspend a procedure: the generator makes an object of the class StoreLiveSteps, whose moveNext runs to the next yield
+' warning substitute 15:2 VBA cannot suspend a procedure: the generator makes an object of the class StoreEachSteps, whose moveNext runs to the next yield
+' warning substitute 8:1 VBA cannot suspend a procedure: the generator makes an object of the class RowsSteps, whose moveNext runs to the next yield
+' warning substitute 2:1 VBA cannot suspend a procedure: the generator makes an object of the class DrainSteps, whose moveNext runs to the next yield
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewDrainSteps makes the DrainSteps and calls its Init
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewRowsSteps makes the RowsSteps and calls its Init2
+' warning substitute 12:1 A VBA class is a module of its own: Store is written as a class module beside this one
+' warning substitute 35:2 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewHeldList makes the HeldList and calls its Init3
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewHeldNumber makes the HeldNumber and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewGoSteps makes the GoSteps and calls its Init5
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewHeldList makes the HeldList and calls its Init3
+' warning substitute 48:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewHeldList makes the HeldList and calls its Init3
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewHeldList makes the HeldList and calls its Init3
+' warning substitute 1:1 A VBA class is a module of its own: HeldList is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: HeldNumber is written as a class module beside this one
+' warning substitute 35:2 A VBA class is a module of its own: GoSteps is written as a class module beside this one
+' warning substitute 22:2 A VBA class is a module of its own: StoreLiveSteps is written as a class module beside this one
+' warning substitute 15:2 A VBA class is a module of its own: StoreEachSteps is written as a class module beside this one
+' warning substitute 8:1 A VBA class is a module of its own: RowsSteps is written as a class module beside this one
+' warning substitute 2:1 A VBA class is a module of its own: DrainSteps is written as a class module beside this one
+' warning substitute 13:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 14:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewStoreEachSteps makes the StoreEachSteps and calls its Init6
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewStoreLiveSteps makes the StoreLiveSteps and calls its Init7
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new HeldList(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new HeldNumber(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new GoSteps(...) is a support function that makes the object and calls it
+' warning substitute 39:10 An increment used as a value is written as a statement before this one
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init7, and new StoreLiveSteps(...) is a support function that makes the object and calls it
+' warning substitute 24:4 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init6, and new StoreEachSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new RowsSteps(...) is a support function that makes the object and calls it
+' warning substitute 9:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new DrainSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 Visual Basic refuses each as the name of something a project declares: it is eachValue
+' ==== GeneratorSharing.bas
+Attribute VB_Name = "GeneratorSharing"
+' Arrays that a generator and what calls it both change.
+Public Function drain(ByVal queue As HeldList) As DrainSteps
+    Set drain = TsSupport.NewDrainSteps(queue)
+End Function
+Public Function rows(ByVal xs As HeldList) As RowsSteps
+    Set rows = TsSupport.NewRowsSteps(xs)
+End Function
+Public Function collect() As String
+    Dim env As GeneratorSharingEnv
+    Set env = New GeneratorSharingEnv
+    Dim go As Object
+    Set go = TsSupport.MakeFunction(New GeneratorSharingFn, 1, env)
+    Set env.outHeld = TsSupport.NewHeldList(Array())
+    Set env.lastHeld = TsSupport.NewHeldNumber(0)
+    Dim steps
+    TsSupport.LetAny steps, go.Apply(3)
+    Do While TsSupport.IsTruthy(steps.moveNext)
+        Dim x As Double
+        x = steps.current
+        Dim items2 As Variant
+        items2 = env.outHeld.value
+        TsSupport.ArrayPush items2, x * 100
+        env.outHeld.value = items2
+    Loop
+    collect = Join(env.outHeld.value, ",") & " " & env.lastHeld.value
+End Function
+
+Public Function TsLambdacollectgo(ByVal env As GeneratorSharingEnv, ByVal n As Double) As GoSteps
+    Set TsLambdacollectgo = TsSupport.NewGoSteps(env.outHeld, env.lastHeld, n)
+End Function
+
+Public Sub main()
+    Dim qHeld As HeldList
+    Set qHeld = TsSupport.NewHeldList(Array(1, 2))
+    Dim steps2 As DrainSteps
+    Set steps2 = drain(qHeld)
+    Do While steps2.moveNext
+        Dim x As Double
+        x = steps2.current
+        Debug.Print CStr(x)
+        If x < 3 Then
+            Dim items2 As Variant
+            items2 = qHeld.value
+            TsSupport.ArrayPush items2, x + 2
+            qHeld.value = items2
+        End If
+    Loop
+    Debug.Print CStr(TsSupport.ArrayLength(qHeld.value))
+    Dim xsHeld As HeldList
+    Set xsHeld = TsSupport.NewHeldList(Array(1))
+    Dim steps3 As RowsSteps
+    Set steps3 = rows(xsHeld)
+    Do While steps3.moveNext
+        Dim r As String
+        r = steps3.current
+        Debug.Print r
+        If TsSupport.ArrayLength(xsHeld.value) < 3 Then
+            Dim items3 As Variant
+            items3 = xsHeld.value
+            TsSupport.ArrayPush items3, TsSupport.ArrayLength(xsHeld.value) + 1
+            xsHeld.value = items3
+        End If
+    Loop
+    Dim s As Store
+    Set s = New Store
+    Dim steps4 As StoreEachSteps
+    Set steps4 = s.eachValue
+    Do While steps4.moveNext
+        Dim e As Double
+        e = steps4.current
+        Debug.Print CStr(e)
+    Loop
+    Debug.Print s.text
+    Dim steps5 As StoreLiveSteps
+    Set steps5 = s.live
+    Do While steps5.moveNext
+        e = steps5.current
+        If TsSupport.ArrayLength(s.items) < 4 Then
+            Dim items4 As Variant
+            items4 = s.items
+            TsSupport.ArrayPush items4, e * 10
+            s.items = items4
+        End If
+    Loop
+    Debug.Print s.text
+    Debug.Print collect
+    Dim steps6 As DrainSteps
+    Set steps6 = drain(TsSupport.NewHeldList(Array(5, 6)))
+    Do While steps6.moveNext
+        x = steps6.current
+        Debug.Print CStr(x)
+    Loop
+End Sub
+' ==== Store.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Store"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items As Variant
+Public log As Variant
+Public Function eachValue() As StoreEachSteps
+    Set eachValue = TsSupport.NewStoreEachSteps(Me)
+End Function
+Public Function live() As StoreLiveSteps
+    Set live = TsSupport.NewStoreLiveSteps(Me)
+End Function
+Public Function text() As String
+    text = Join(log, ",") & " " & Join(items, ",")
+End Function
+
+Private Sub Class_Initialize()
+    items = Array(1, 2)
+    log = Array()
+End Sub
+' ==== HeldList.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "HeldList"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public value As Variant
+Public Sub Init3(ByRef given As Variant)
+    value = given
+End Sub
+' ==== HeldNumber.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "HeldNumber"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public value As Double
+Public Sub Init4(ByVal given As Double)
+    value = given
+End Sub
+' ==== GoSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "GoSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private outHeld As HeldList
+Private lastHeld As HeldNumber
+Private n As Double
+Public current As Double
+Private state As Double
+Public Sub Init5(ByVal outHeldGiven As HeldList, ByVal lastHeldGiven As HeldNumber, ByVal nGiven As Double)
+    Set outHeld = outHeldGiven
+    Set lastHeld = lastHeldGiven
+    n = nGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Select Case at
+        Case 0
+            If n > 0 Then
+                Dim items2 As Variant
+                items2 = outHeld.value
+                TsSupport.ArrayPush items2, n
+                outHeld.value = items2
+                lastHeld.value = n
+                Dim old As Double
+                old = n
+                n = n - 1
+                current = old
+                state = 0
+                moveNext = True
+                Exit Function
+            End If
+            moveNext = False
+        Case Else
+            moveNext = False
+    End Select
+End Function
+' ==== StoreLiveSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "StoreLiveSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private owner As Store
+Private position As Double
+Private x As Variant
+Public current As Double
+Private state As Double
+Public Sub Init7(ByVal ownerGiven As Store)
+    Set owner = ownerGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                position = 0
+                at = 1
+            Case 1
+                If position < TsSupport.ArrayLength(owner.items) Then
+                    x = owner.items(position)
+                    Debug.Print "at" & " " & TsSupport.ToText(x)
+                    current = x
+                    state = 2
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case 2
+                position = position + 1
+                at = 1
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+' ==== StoreEachSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "StoreEachSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private owner As Store
+Private i As Double
+Public current As Double
+Private state As Double
+Public Sub Init6(ByVal ownerGiven As Store)
+    Set owner = ownerGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                i = 0
+                at = 1
+            Case 1
+                If i < TsSupport.ArrayLength(owner.items) Then
+                    Dim items2 As Variant
+                    items2 = owner.items
+                    items2(i) = owner.items(i) * 2
+                    owner.items = items2
+                    Dim items3 As Variant
+                    items3 = owner.log
+                    TsSupport.ArrayPush items3, "e" & i
+                    owner.log = items3
+                    current = owner.items(i)
+                    state = 2
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case 2
+                i = i + 1
+                at = 1
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+' ==== RowsSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "RowsSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private xs As HeldList
+Private position As Double
+Private x As Variant
+Public current As String
+Private state As Double
+Public Sub Init2(ByVal xsGiven As HeldList)
+    Set xs = xsGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                Debug.Print "rows"
+                position = 0
+                at = 1
+            Case 1
+                If position < TsSupport.ArrayLength(xs.value) Then
+                    TsSupport.LetAny x, xs.value(position)
+                    current = "r" & x
+                    state = 2
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case 2
+                position = position + 1
+                at = 1
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+' ==== DrainSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "DrainSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private queue As HeldList
+Private n As Variant
+Public current As Double
+Private state As Double
+Public Sub Init(ByVal queueGiven As HeldList)
+    Set queue = queueGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Select Case at
+        Case 0
+            If TsSupport.ArrayLength(queue.value) > 0 Then
+                Dim items2 As Variant
+                items2 = queue.value
+                Dim result As Variant
+                TsSupport.LetAny result, TsSupport.ArrayShift(items2)
+                queue.value = items2
+                TsSupport.LetAny n, result
+                current = n
+                state = 0
+                moveNext = True
+                Exit Function
+            End If
+            moveNext = False
+        Case Else
+            moveNext = False
+    End Select
+End Function
+' ==== GeneratorSharingEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "GeneratorSharingEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public outHeld As Variant
+Public lastHeld As Variant
+' ==== GeneratorSharingFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "GeneratorSharingFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, GeneratorSharing.TsLambdacollectgo(Env, a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Removes the first item of an array (xs.shift()) and gives it back (Empty when there is none).
+Public Function ArrayShift(ByRef arr As Variant) As Variant
+    Dim n As Long, i As Long
+    n = ArrayLength(arr)
+    If n = 0 Then Exit Function
+    If IsObject(arr(LBound(arr))) Then Set ArrayShift = arr(LBound(arr)) Else ArrayShift = arr(LBound(arr))
+    For i = LBound(arr) To UBound(arr) - 1
+        If IsObject(arr(i + 1)) Then Set arr(i) = arr(i + 1) Else arr(i) = arr(i + 1)
+    Next
+    If n = 1 Then
+        arr = Array()
+    Else
+        ReDim Preserve arr(LBound(arr) To UBound(arr) - 1)
+    End If
+End Function
+
+' A new DrainSteps, made with the arguments of its TypeScript constructor (new DrainSteps(...)).
+Public Function NewDrainSteps(ByVal a1 As Variant) As DrainSteps
+    Set NewDrainSteps = New DrainSteps
+    NewDrainSteps.Init a1
+End Function
+
+' A new RowsSteps, made with the arguments of its TypeScript constructor (new RowsSteps(...)).
+Public Function NewRowsSteps(ByVal a1 As Variant) As RowsSteps
+    Set NewRowsSteps = New RowsSteps
+    NewRowsSteps.Init2 a1
+End Function
+
+' A new HeldList, made with the arguments of its TypeScript constructor (new HeldList(...)).
+Public Function NewHeldList(ByVal a1 As Variant) As HeldList
+    Set NewHeldList = New HeldList
+    NewHeldList.Init3 a1
+End Function
+
+' A new HeldNumber, made with the arguments of its TypeScript constructor (new HeldNumber(...)).
+Public Function NewHeldNumber(ByVal a1 As Variant) As HeldNumber
+    Set NewHeldNumber = New HeldNumber
+    NewHeldNumber.Init4 a1
+End Function
+
+' A new GoSteps, made with the arguments of its TypeScript constructor (new GoSteps(...)).
+Public Function NewGoSteps(ByVal a1 As Variant, ByVal a2 As Variant, ByVal a3 As Variant) As GoSteps
+    Set NewGoSteps = New GoSteps
+    NewGoSteps.Init5 a1, a2, a3
+End Function
+
+' A new StoreEachSteps, made with the arguments of its TypeScript constructor (new StoreEachSteps(...)).
+Public Function NewStoreEachSteps(ByVal a1 As Variant) As StoreEachSteps
+    Set NewStoreEachSteps = New StoreEachSteps
+    NewStoreEachSteps.Init6 a1
+End Function
+
+' A new StoreLiveSteps, made with the arguments of its TypeScript constructor (new StoreLiveSteps(...)).
+Public Function NewStoreLiveSteps(ByVal a1 As Variant) As StoreLiveSteps
+    Set NewStoreLiveSteps = New StoreLiveSteps
+    NewStoreLiveSteps.Init7 a1
+End Function

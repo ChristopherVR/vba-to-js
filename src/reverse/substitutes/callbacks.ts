@@ -119,7 +119,7 @@ export class CallbackWriter {
 	/** The array as a variable it can be read from (a temporary unless it is one). */
 	private once(e: B.Expression): string {
 		const text = this.x.text(e);
-		if (/^[A-Za-z_]\w*$/.test(text)) return text;
+		if (this.x.isVariable(e, text)) return text;
 		const t = this.x.temp('items', null);
 		this.st.emit(`${t} = ${text}`);
 		return t;
@@ -128,7 +128,7 @@ export class CallbackWriter {
 	/** The array as a variable sort can write to: a field or item is copied out and back. */
 	private writable(e: B.Expression): string {
 		const text = this.x.text(e);
-		if (/^[A-Za-z_]\w*$/.test(text)) return text;
+		if (this.x.isVariable(e, text)) return text;
 		const t = this.x.temp('items', null);
 		this.st.emit(`${t} = ${text}`);
 		// Only what can be stored to gets the sorted array back; a computed array is the result.

@@ -84,7 +84,7 @@ export class SupportLibrary {
 
 	/**
 	 * The factory of a class whose constructor takes arguments: `NewC(a, b)` makes a `C` and
-	 * calls its `init` procedure with them. The last `optional` of them may be left out.
+	 * calls its `init` procedure with them (when it has one). The last `optional` of them may be left out.
 	 */
 	factory(cls: string, init: string, params: number, optional: number): string {
 		const key = cls.toLowerCase();
@@ -96,10 +96,14 @@ export class SupportLibrary {
 			.map((a, i) => `${i >= params - optional ? 'Optional ' : ''}ByVal ${a} As Variant`)
 			.join(', ');
 		const lines = [
-			`' A new ${cls}, made with the arguments of its TypeScript constructor (new ${cls}(...)).`,
+			`' A new ${cls}, ${
+				init
+					? `made with the arguments of its TypeScript constructor (new ${cls}(...))`
+					: 'for a use of one of its members where it is made (VBA has no (New C).Member)'
+			}.`,
 			`Public Function ${name}(${list}) As ${cls}`,
 			`\tSet ${name} = New ${cls}`,
-			`\t${name}.${init} ${args.join(', ')}`,
+			...(init ? [`\t${name}.${init} ${args.join(', ')}`] : []),
 			'End Function',
 		];
 		this.factories.set(key, { name, procedure: { uses: [], lines } });

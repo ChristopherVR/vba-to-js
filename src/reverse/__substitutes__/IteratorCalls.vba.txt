@@ -1,0 +1,1042 @@
+' warning substitute 30:2 #kids is a Private member
+' warning substitute 37:2 #walk is a Public member: another object of the class uses it, which VBA keeps from a Private one
+' warning substitute 65:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
+' warning substitute 37:2 A generator is a function that returns all its values in an array: it runs to its end before the first one is used
+' warning substitute 41:2 A generator is a function that returns all its values in an array: it runs to its end before the first one is used
+' warning substitute 44:2 VBA cannot suspend a procedure: the generator makes an object of the class TreeRangeSteps, whose moveNext runs to the next yield
+' warning substitute 19:1 VBA cannot suspend a procedure: the generator makes an object of the class TidySteps, whose moveNext runs to the next yield
+' warning substitute 14:1 VBA cannot suspend a procedure: the generator makes an object of the class OuterSteps, whose moveNext runs to the next yield
+' warning substitute 2:1 VBA cannot suspend a procedure: the generator makes an object of the class InnerSteps, whose moveNext runs to the next yield
+' warning substitute 44:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 29:1 A VBA class is a module of its own: Tree is written as a class module beside this one
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTreeRangeSteps makes the TreeRangeSteps and calls its Init
+' warning substitute 54:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 63:15 VBA's New takes no arguments: TsSupport.NewTree makes the Tree and calls its Init2
+' warning substitute 63:33 VBA's New takes no arguments: TsSupport.NewTree makes the Tree and calls its Init2
+' warning substitute 63:51 VBA's New takes no arguments: TsSupport.NewTree makes the Tree and calls its Init2
+' warning substitute 63:71 VBA's New takes no arguments: TsSupport.NewTree makes the Tree and calls its Init2
+' warning substitute 1:1 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
+' warning substitute 66:8 Destructuring is a temporary and one assignment per part
+' warning substitute 1:1 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 44:2 A VBA class is a module of its own: TreeRangeSteps is written as a class module beside this one
+' warning substitute 19:1 A VBA class is a module of its own: TidySteps is written as a class module beside this one
+' warning substitute 14:1 A VBA class is a module of its own: OuterSteps is written as a class module beside this one
+' warning substitute 2:1 A VBA class is a module of its own: InnerSteps is written as a class module beside this one
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init3
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init3
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init3
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init3
+' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 1:1 A VBA class is a module of its own: ListSteps is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: IteratorStep is written as a class module beside this one
+' warning substitute 32:14 A parameter property is a field, set by the constructor
+' warning substitute 30:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 31:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 32:2 VBA's New takes no arguments: the constructor is Init2, and new Tree(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new TreeRangeSteps(...) is a support function that makes the object and calls it
+' warning substitute 48:10 An increment used as a value is written as a statement before this one
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 24:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 1:1 throw is Err.Raise (number vbObjectError + 513); what is thrown is kept as the error's Description, as text
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 16:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 1:1 throw is Err.Raise (number vbObjectError + 513); what is thrown is kept as the error's Description, as text
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 10:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 1:1 throw is Err.Raise (number vbObjectError + 513); what is thrown is kept as the error's Description, as text
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new ListSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new IteratorStep(...) is a support function that makes the object and calls it
+' ==== IteratorCalls.bas
+Attribute VB_Name = "IteratorCalls"
+' return() and throw() through yield*, a finally with a yield, private and static generators.
+Public Function inner() As InnerSteps
+    Set inner = New InnerSteps
+End Function
+Public Function outer() As OuterSteps
+    Set outer = New OuterSteps
+End Function
+Public Function tidy() As TidySteps
+    Set tidy = New TidySteps
+End Function
+Public Function Tree_range(ByVal n As Double) As TreeRangeSteps
+    Set Tree_range = TsSupport.NewTreeRangeSteps(n)
+End Function
+Public Sub main()
+    Dim g As OuterSteps
+    Set g = outer
+    Debug.Print TsSupport.ToText(g.takeNext.value)
+    Debug.Print TsSupport.ToText(g.takeThrow("boom").value)
+    Debug.Print TsSupport.ToText(g.takeNext.value)
+    Debug.Print TsSupport.ToText(g.takeNext.done)
+    Dim t As TidySteps
+    Set t = tidy
+    t.takeNext
+    Dim r As IteratorStep
+    Set r = t.takeReturn(7)
+    Debug.Print TsSupport.ToText(r.value) & " " & TsSupport.ToText(r.done)
+    Debug.Print TsSupport.ToText(t.takeNext.done)
+    Dim tree As Tree
+    Set tree = TsSupport.NewTree("r").add(TsSupport.NewTree("x").add(TsSupport.NewTree("y"))).add(TsSupport.NewTree("z"))
+    Dim s As Variant
+    For Each s In tree.iterate
+        Debug.Print s
+    Next
+    Dim steps As Object
+    Set steps = stepsOf(Tree_range(3))
+    Dim pending2 As Boolean
+    pending2 = False
+    Dim errNumber As Long
+    Dim errSource As String
+    Dim errDescription As String
+    On Error GoTo Catch
+    Do While TsSupport.IsTruthy(steps.moveNext)
+        Dim n
+        TsSupport.LetAny n, steps.current
+        Debug.Print TsSupport.ToText(n)
+    Loop
+    On Error GoTo 0
+    GoTo Finally
+Catch:
+    errNumber = Err.Number
+    errSource = Err.Source
+    errDescription = Err.Description
+    pending2 = True
+    Resume Finally
+Finally:
+    On Error GoTo 0
+    steps.finish
+    If pending2 Then Err.Raise errNumber, errSource, errDescription
+    Dim parts As Variant
+    parts = firstOf(stepsOf(Tree_range(2)), 3)
+    Dim a As Variant
+    TsSupport.LetAny a, parts(0)
+    Dim subject As Variant
+    Dim value2 As Variant
+    TsSupport.LetAny subject, parts(2)
+    If TsSupport.IsNullish(subject) Then
+        TsSupport.LetAny value2, 5
+    Else
+        TsSupport.LetAny value2, subject
+    End If
+    Dim c As Variant
+    TsSupport.LetAny c, value2
+    Debug.Print TsSupport.ToText(a) & " " & TsSupport.ToText(c)
+End Sub
+Public Function stepsOf(ByVal values As Variant) As Object
+    If VarType(values) = vbString Then
+        Dim text As String
+        text = values
+        Set stepsOf = TsSupport.NewListSteps(TsSupport.StrSplit(text, ""))
+        Exit Function
+    End If
+    If IsArray(values) Then
+        Set stepsOf = TsSupport.NewListSteps(values)
+        Exit Function
+    End If
+    If TypeOf values Is InnerSteps Then
+        Dim found As InnerSteps
+        Set found = values
+        Set stepsOf = found
+        Exit Function
+    End If
+    If TypeOf values Is OuterSteps Then
+        Dim found2 As OuterSteps
+        Set found2 = values
+        Set stepsOf = found2
+        Exit Function
+    End If
+    If TypeOf values Is TidySteps Then
+        Dim found3 As TidySteps
+        Set found3 = values
+        Set stepsOf = found3
+        Exit Function
+    End If
+    If TypeOf values Is TreeRangeSteps Then
+        Dim found4 As TreeRangeSteps
+        Set found4 = values
+        Set stepsOf = found4
+        Exit Function
+    End If
+    If TypeOf values Is ListSteps Then
+        Dim found5 As ListSteps
+        Set found5 = values
+        Set stepsOf = found5
+        Exit Function
+    End If
+    If TypeOf values Is Tree Then
+        Dim found6 As Tree
+        Set found6 = values
+        Set stepsOf = TsSupport.NewListSteps(found6.iterate)
+        Exit Function
+    End If
+    Set stepsOf = TsSupport.NewListSteps(TsSupport.ArrayConcat(values))
+End Function
+Public Function firstOf(ByVal steps As Object, ByVal count As Double) As Variant
+    Dim list As Variant
+    list = Array()
+    Do While TsSupport.ArrayLength(list) < count
+        Dim value As Variant
+        value = Empty
+        If TsSupport.IsTruthy(steps.moveNext) Then
+            TsSupport.LetAny value, steps.current
+        End If
+        TsSupport.ArrayPush list, value
+    Loop
+    steps.finish
+    firstOf = list
+End Function
+' ==== Tree.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Tree"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Private kids As Variant
+Private secret As String
+
+Private Sub Class_Initialize()
+    kids = Array()
+    secret = "s"
+End Sub
+Public Sub Init2(ByVal nameValue As String)
+    name = nameValue
+End Sub
+Public Function add(ByVal t As Tree) As Tree
+    TsSupport.ArrayPush kids, t
+    Set add = Me
+End Function
+Public Function walk(ByVal d As Double) As Variant
+    Dim yielded As Variant
+    yielded = Array()
+    TsSupport.ArrayPush yielded, secret & d & name
+    Dim k As Variant
+    For Each k In kids
+        Dim item As Variant
+        For Each item In k.walk(d + 1)
+            TsSupport.ArrayPush yielded, item
+        Next
+    Next
+    walk = yielded
+End Function
+Public Function iterate() As Variant
+    Dim yielded2 As Variant
+    yielded2 = Array()
+    Dim item2 As Variant
+    For Each item2 In walk(0)
+        TsSupport.ArrayPush yielded2, item2
+    Next
+    iterate = yielded2
+End Function
+' ==== TreeRangeSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TreeRangeSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private n As Double
+Private i As Double
+Public current As Variant
+Private state As Double
+Public returned As Variant
+Public Sub Init(ByVal nGiven As Double)
+    n = nGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                i = 0
+                at = 1
+            Case 1
+                If i >= n Then
+                    TsSupport.LetAny current, Empty
+                    moveNext = False
+                    Exit Function
+                End If
+                Dim old As Double
+                old = i
+                i = i + 1
+                TsSupport.LetAny current, old
+                state = 1
+                moveNext = True
+                Exit Function
+            Case Else
+                TsSupport.LetAny current, Empty
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+    TsSupport.LetAny current, returned
+End Function
+Public Function fail(ByVal message As String) As Boolean
+    state = -1
+    Err.Raise vbObjectError + 513, , message
+End Function
+Public Function takeNext() As IteratorStep
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
+    If IsMissing(value) Then value = Empty
+    TsSupport.LetAny returned, value
+    Dim more As Boolean
+    more = finish
+    Set takeReturn = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeThrow(ByVal message As String) As IteratorStep
+    Dim more As Boolean
+    more = fail(message)
+    Set takeThrow = TsSupport.NewIteratorStep(Not more, current)
+End Function
+' ==== TidySteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TidySteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private pending As String
+Private after As Double
+Public current As Variant
+Private state As Double
+Private handler As Double
+Private failure As String
+Private closing As Boolean
+Private failing As Boolean
+Public returned As Variant
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        On Error GoTo Catch
+        Select Case at
+            Case 0
+                handler = 2
+                current = 1
+                state = 4
+                On Error GoTo 0
+                moveNext = True
+                Exit Function
+            Case 1
+                handler = 0
+                TsSupport.LetAny current, Empty
+                On Error GoTo 0
+                moveNext = False
+                Exit Function
+            Case 2
+                handler = 0
+                pending = failure
+                after = 8
+                at = 3
+            Case 3
+                Debug.Print "a"
+                current = 99
+                state = 9
+                On Error GoTo 0
+                moveNext = True
+                Exit Function
+            Case 4
+                If failing Then
+                    failing = False
+                    Err.Raise vbObjectError + 513, , failure
+                End If
+                If closing Then
+                    at = 5
+                Else
+                    current = 2
+                    state = 7
+                    On Error GoTo 0
+                    moveNext = True
+                    Exit Function
+                End If
+            Case 5
+                closing = False
+                after = 6
+                handler = 0
+                at = 3
+            Case 6
+                handler = 0
+                TsSupport.LetAny current, returned
+                On Error GoTo 0
+                moveNext = False
+                Exit Function
+            Case 7
+                If failing Then
+                    failing = False
+                    Err.Raise vbObjectError + 513, , failure
+                End If
+                If closing Then
+                    at = 5
+                Else
+                    after = 1
+                    handler = 0
+                    at = 3
+                End If
+            Case 8
+                handler = 0
+                Err.Raise vbObjectError + 513, , pending
+            Case 9
+                Debug.Print "b"
+                at = after
+            Case Else
+                TsSupport.LetAny current, Empty
+                On Error GoTo 0
+                moveNext = False
+                Exit Function
+        End Select
+        On Error GoTo 0
+        GoTo Tried
+Catch:
+        Dim errorMessage As String
+        Dim errorNumber As Long
+        errorMessage = Err.Description
+        errorNumber = Err.Number
+        Resume Caught
+Caught:
+        On Error GoTo 0
+        If handler = 0 Then
+            Err.Raise errorNumber, , errorMessage
+        End If
+        failure = errorMessage
+        at = handler
+Tried:
+    Loop
+End Function
+Public Function finish() As Boolean
+    Select Case state
+        Case 4, 7
+            closing = True
+            finish = moveNext
+            Exit Function
+    End Select
+    state = -1
+    TsSupport.LetAny current, returned
+End Function
+Public Function fail(ByVal message As String) As Boolean
+    Select Case state
+        Case 4, 7
+            failure = message
+            failing = True
+            fail = moveNext
+            Exit Function
+    End Select
+    state = -1
+    Err.Raise vbObjectError + 513, , message
+End Function
+Public Function takeNext() As IteratorStep
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
+    If IsMissing(value) Then value = Empty
+    TsSupport.LetAny returned, value
+    Dim more As Boolean
+    more = finish
+    Set takeReturn = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeThrow(ByVal message As String) As IteratorStep
+    Dim more As Boolean
+    more = fail(message)
+    Set takeThrow = TsSupport.NewIteratorStep(Not more, current)
+End Function
+' ==== OuterSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "OuterSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private r As Variant
+Private inner2 As Variant
+Private result As Variant
+Private more As Variant
+Private thrown As Variant
+Private pending As String
+Private after As Double
+Private errorMessage2 As String
+Public current As Variant
+Private state As Double
+Private handler As Double
+Private failure As String
+Private closing As Boolean
+Private failing As Boolean
+Public returned As Variant
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        On Error GoTo Catch
+        Select Case at
+            Case 0
+                Set inner2 = IteratorCalls.inner
+                handler = 2
+                TsSupport.LetAny more, inner2.moveNext
+                at = 4
+            Case 1
+                handler = 0
+                TsSupport.LetAny r, result
+                Debug.Print "got " & r
+                current = "o"
+                state = 10
+                On Error GoTo 0
+                moveNext = True
+                Exit Function
+            Case 2
+                handler = 0
+                pending = failure
+                after = 9
+                at = 3
+            Case 3
+                inner2.finish
+                at = after
+            Case 4
+                If TsSupport.IsTruthy(more) Then
+                    TsSupport.LetAny thrown, Empty
+                    handler = 6
+                    TsSupport.LetAny current, inner2.current
+                    state = 7
+                    On Error GoTo 0
+                    moveNext = True
+                    Exit Function
+                End If
+                TsSupport.LetAny result, inner2.current
+                after = 1
+                handler = 0
+                at = 3
+            Case 5
+                If IsEmpty(thrown) Then
+                    TsSupport.LetAny more, inner2.moveNext
+                Else
+                    TsSupport.LetAny more, inner2.fail(thrown)
+                End If
+                at = 4
+            Case 6
+                handler = 2
+                errorMessage2 = failure
+                thrown = errorMessage2
+                at = 5
+            Case 7
+                If failing Then
+                    failing = False
+                    Err.Raise vbObjectError + 513, , failure
+                End If
+                If closing Then
+                    closing = False
+                    after = 8
+                    handler = 0
+                    at = 3
+                Else
+                    handler = 2
+                    at = 5
+                End If
+            Case 8
+                handler = 0
+                TsSupport.LetAny current, returned
+                On Error GoTo 0
+                moveNext = False
+                Exit Function
+            Case 9
+                handler = 0
+                Err.Raise vbObjectError + 513, , pending
+            Case 10
+                TsSupport.LetAny current, Empty
+                On Error GoTo 0
+                moveNext = False
+                Exit Function
+            Case Else
+                TsSupport.LetAny current, Empty
+                On Error GoTo 0
+                moveNext = False
+                Exit Function
+        End Select
+        On Error GoTo 0
+        GoTo Tried
+Catch:
+        Dim errorMessage As String
+        Dim errorNumber As Long
+        errorMessage = Err.Description
+        errorNumber = Err.Number
+        Resume Caught
+Caught:
+        On Error GoTo 0
+        If handler = 0 Then
+            Err.Raise errorNumber, , errorMessage
+        End If
+        failure = errorMessage
+        at = handler
+Tried:
+    Loop
+End Function
+Public Function finish() As Boolean
+    Select Case state
+        Case 7
+            closing = True
+            finish = moveNext
+            Exit Function
+    End Select
+    state = -1
+    TsSupport.LetAny current, returned
+End Function
+Public Function fail(ByVal message As String) As Boolean
+    Select Case state
+        Case 7
+            failure = message
+            failing = True
+            fail = moveNext
+            Exit Function
+    End Select
+    state = -1
+    Err.Raise vbObjectError + 513, , message
+End Function
+Public Function takeNext() As IteratorStep
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
+    If IsMissing(value) Then value = Empty
+    TsSupport.LetAny returned, value
+    Dim more As Boolean
+    more = finish
+    Set takeReturn = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeThrow(ByVal message As String) As IteratorStep
+    Dim more As Boolean
+    more = fail(message)
+    Set takeThrow = TsSupport.NewIteratorStep(Not more, current)
+End Function
+' ==== InnerSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "InnerSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private pending As String
+Private after As Double
+Private eMessage As String
+Public current As Variant
+Private state As Double
+Private handler As Double
+Private failure As String
+Private closing As Boolean
+Private failing As Boolean
+Public returned As Variant
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        On Error GoTo Catch
+        Select Case at
+            Case 0
+                handler = 4
+                current = "i1"
+                state = 5
+                On Error GoTo 0
+                moveNext = True
+                Exit Function
+            Case 1
+                handler = 0
+                current = "ret"
+                On Error GoTo 0
+                moveNext = False
+                Exit Function
+            Case 2
+                handler = 0
+                pending = failure
+                after = 10
+                at = 3
+            Case 3
+                Debug.Print "inner finally"
+                at = after
+            Case 4
+                handler = 2
+                eMessage = failure
+                Debug.Print "inner caught " & eMessage
+                current = "recovered"
+                state = 9
+                On Error GoTo 0
+                moveNext = True
+                Exit Function
+            Case 5
+                If failing Then
+                    failing = False
+                    Err.Raise vbObjectError + 513, , failure
+                End If
+                If closing Then
+                    at = 6
+                Else
+                    current = "i2"
+                    state = 8
+                    On Error GoTo 0
+                    moveNext = True
+                    Exit Function
+                End If
+            Case 6
+                closing = False
+                after = 7
+                handler = 0
+                at = 3
+            Case 7
+                handler = 0
+                TsSupport.LetAny current, returned
+                On Error GoTo 0
+                moveNext = False
+                Exit Function
+            Case 8
+                If failing Then
+                    failing = False
+                    Err.Raise vbObjectError + 513, , failure
+                End If
+                If closing Then
+                    at = 6
+                Else
+                    after = 1
+                    handler = 0
+                    at = 3
+                End If
+            Case 9
+                If failing Then
+                    failing = False
+                    Err.Raise vbObjectError + 513, , failure
+                End If
+                If closing Then
+                    closing = False
+                    after = 7
+                    handler = 0
+                    at = 3
+                Else
+                    after = 1
+                    handler = 0
+                    at = 3
+                End If
+            Case 10
+                handler = 0
+                Err.Raise vbObjectError + 513, , pending
+            Case Else
+                TsSupport.LetAny current, Empty
+                On Error GoTo 0
+                moveNext = False
+                Exit Function
+        End Select
+        On Error GoTo 0
+        GoTo Tried
+Catch:
+        Dim errorMessage As String
+        Dim errorNumber As Long
+        errorMessage = Err.Description
+        errorNumber = Err.Number
+        Resume Caught
+Caught:
+        On Error GoTo 0
+        If handler = 0 Then
+            Err.Raise errorNumber, , errorMessage
+        End If
+        failure = errorMessage
+        at = handler
+Tried:
+    Loop
+End Function
+Public Function finish() As Boolean
+    Select Case state
+        Case 5, 8, 9
+            closing = True
+            finish = moveNext
+            Exit Function
+    End Select
+    state = -1
+    TsSupport.LetAny current, returned
+End Function
+Public Function fail(ByVal message As String) As Boolean
+    Select Case state
+        Case 5, 8, 9
+            failure = message
+            failing = True
+            fail = moveNext
+            Exit Function
+    End Select
+    state = -1
+    Err.Raise vbObjectError + 513, , message
+End Function
+Public Function takeNext() As IteratorStep
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
+    If IsMissing(value) Then value = Empty
+    TsSupport.LetAny returned, value
+    Dim more As Boolean
+    more = finish
+    Set takeReturn = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeThrow(ByVal message As String) As IteratorStep
+    Dim more As Boolean
+    more = fail(message)
+    Set takeThrow = TsSupport.NewIteratorStep(Not more, current)
+End Function
+' ==== ListSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ListSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public current As Variant
+Private list As Variant
+Private position As Double
+Public Sub Init3(ByRef listGiven As Variant)
+    list = listGiven
+End Sub
+Public Function moveNext() As Boolean
+    If position >= TsSupport.ArrayLength(list) Then
+        TsSupport.LetAny current, Empty
+        moveNext = False
+        Exit Function
+    End If
+    TsSupport.LetAny current, list(position)
+    position = position + 1
+    moveNext = True
+End Function
+Public Function finish() As Boolean
+    position = TsSupport.ArrayLength(list)
+    TsSupport.LetAny current, Empty
+End Function
+Public Function takeNext() As IteratorStep
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
+    If IsMissing(value) Then value = Empty
+    finish
+    Set takeReturn = TsSupport.NewIteratorStep(True, value)
+End Function
+Public Function takeThrow(ByVal message As String) As IteratorStep
+    Dim more As Boolean
+    more = fail(message)
+    Set takeThrow = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function fail(ByVal message As String) As Boolean
+    finish
+    Err.Raise vbObjectError + 513, , message
+End Function
+' ==== IteratorStep.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "IteratorStep"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public value As Variant
+Public done As Boolean
+Public Sub Init4(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
+    If IsMissing(valueGiven) Then valueGiven = Empty
+    TsSupport.LetAny value, valueGiven
+    done = doneGiven
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' A string split at a separator (s.split(sep)); an empty separator gives each character.
+Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsMissing(sep) Then
+        out = Array(s)
+    ElseIf Len(sep) = 0 Then
+        out = Array()
+        If Len(s) > 0 Then
+            ReDim out(0 To Len(s) - 1)
+            For i = 1 To Len(s)
+                out(i - 1) = Mid$(s, i, 1)
+            Next
+        End If
+    Else
+        out = Split(s, sep)
+    End If
+    If Not IsMissing(limit) Then
+        If UBound(out) - LBound(out) + 1 > limit Then
+            If limit <= 0 Then out = Array() Else ReDim Preserve out(LBound(out) To LBound(out) + limit - 1)
+        End If
+    End If
+    StrSplit = out
+End Function
+
+' A new TreeRangeSteps, made with the arguments of its TypeScript constructor (new TreeRangeSteps(...)).
+Public Function NewTreeRangeSteps(ByVal a1 As Variant) As TreeRangeSteps
+    Set NewTreeRangeSteps = New TreeRangeSteps
+    NewTreeRangeSteps.Init a1
+End Function
+
+' A new Tree, made with the arguments of its TypeScript constructor (new Tree(...)).
+Public Function NewTree(ByVal a1 As Variant) As Tree
+    Set NewTree = New Tree
+    NewTree.Init2 a1
+End Function
+
+' A new ListSteps, made with the arguments of its TypeScript constructor (new ListSteps(...)).
+Public Function NewListSteps(ByVal a1 As Variant) As ListSteps
+    Set NewListSteps = New ListSteps
+    NewListSteps.Init3 a1
+End Function
+
+' A new IteratorStep, made with the arguments of its TypeScript constructor (new IteratorStep(...)).
+Public Function NewIteratorStep(ByVal a1 As Variant, Optional ByVal a2 As Variant) As IteratorStep
+    Set NewIteratorStep = New IteratorStep
+    NewIteratorStep.Init4 a1, a2
+End Function

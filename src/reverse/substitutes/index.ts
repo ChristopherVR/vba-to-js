@@ -4,6 +4,7 @@
 // warning at its TypeScript span saying how its VBA behaves differently, if at all; what has no
 // meaningful VBA form is a `subset` error saying why and what to write instead (refusals.ts).
 import type * as B from '@babel/types';
+import { heldElement } from '../element-store';
 import type { ExpressionWriter } from '../expressions';
 import { atom, type Out } from '../syntax';
 import type { VbaType } from '../types';
@@ -122,16 +123,21 @@ export class Substitutes {
 			e,
 			'An increment used as a value is written as a statement before this one',
 		);
-		const target = this.x.text(e.argument);
+		const held = heldElement(this.x, e.argument);
+		const target = this.x.text(held?.target ?? e.argument);
 		const op = e.operator === '++' ? '+' : '-';
 		if (e.prefix) {
-			this.x.before(() => this.x.st.emit(`${target} = ${target} ${op} 1`));
+			this.x.before(() => {
+				this.x.st.emit(`${target} = ${target} ${op} 1`);
+				if (held) this.x.st.emit(held.after);
+			});
 			return atom(target);
 		}
 		const t = this.x.temp('old', this.x.kindOf(e.argument));
 		this.x.before(() => {
 			this.x.st.emit(`${t} = ${target}`);
 			this.x.st.emit(`${target} = ${target} ${op} 1`);
+			if (held) this.x.st.emit(held.after);
 		});
 		return atom(t);
 	}
@@ -238,8 +244,10 @@ export class Substitutes {
 			case 'CallExpression':
 				return this.callStatement(e) ?? [this.x.text(e)];
 			case 'UpdateExpression': {
-				const target = this.x.text(e.argument);
-				return [`${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`];
+				const held = heldElement(this.x, e.argument);
+				const target = this.x.text(held?.target ?? e.argument);
+				const step = `${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`;
+				return held ? [step, held.after] : [step];
 			}
 			case 'UnaryExpression':
 				if (e.operator === 'delete') return this.collections.deleteStatement(e);

@@ -5,6 +5,7 @@
 import type * as B from '@babel/types';
 import { vbaIdentifier, vbaMember } from '../bridge/names';
 import { basicStore, unknownStore, variantStore } from './basic';
+import { heldElement } from './element-store';
 import { fileText } from './files';
 import { propertyStore, variantInvocation } from './function-shape';
 import { returnedValue } from './procedure-spec';
@@ -40,7 +41,10 @@ export class SimpleWriter {
 			case 'AssignmentExpression':
 				return this.assignment(e).split('\n');
 			case 'UpdateExpression': {
-				const target = this.x.text(e.argument);
+				const held = heldElement(this.x, e.argument);
+				const target = this.x.text(held?.target ?? e.argument);
+				const step = `${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`;
+				if (held) return [step, held.after];
 				return [`${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`];
 			}
 			case 'CallExpression':
@@ -57,6 +61,8 @@ export class SimpleWriter {
 			const lines = this.x.sub.destructure.assignment(e);
 			return lines.join('\n');
 		}
+		const held = heldElement(this.x, target);
+		if (held) return `${this.assignment({ ...e, left: held.target })}\n${held.after}`;
 		const substituted = this.x.sub.assignment(e);
 		if (substituted !== null) return substituted;
 		const value = this.unchecked(e.right);
@@ -379,7 +385,9 @@ export class SimpleWriter {
 		if (basic) return [basic];
 		const proc = this.st.proc;
 		const t = this.x.kindOf(arg);
-		const known = !!t || (proc.resultType !== null && proc.resultType.name !== 'Variant');
+		const known =
+			(!!t && (t.name !== 'Variant' || !!t.list || !!t.array || !!t.big)) ||
+			(proc.resultType !== null && proc.resultType.name !== 'Variant');
 		const set =
 			this.isSetReference(arg) ||
 			this.x.isObject(arg) ||

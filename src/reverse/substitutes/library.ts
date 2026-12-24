@@ -220,6 +220,8 @@ export class LibraryWriter {
 			return atom(`${this.support.call('NewArray')}(${this.x.text(length.value as B.Expression)})`);
 		}
 		const t = this.x.kindOf(a);
+		if (t?.dict === 'map' && this.x.ctx.handwritten)
+			return atom(`${this.support.call('Entries')}(${this.x.text(a)})`);
 		if (t?.dict) return atom(`${wrap(this.x.write(a), PREC.atom)}.Keys`);
 		if (isString(t)) return atom(`${this.support.call('StrSplit')}(${this.x.text(a)}, "")`);
 		return atom(`${this.support.call('ArraySlice')}(${this.x.text(a)})`);
