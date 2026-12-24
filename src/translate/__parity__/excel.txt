@@ -366,3 +366,61 @@ VBad  1000
 R20  6
 R21  94
 chgT2  0
+=== objects of which only a member is read live until the statement ends
+--- M standard
+Public G As Collection
+Public O As Object
+Function Make(t) As K
+Set Make = New K: Make.T = t
+End Function
+Function NextG(t) As Long
+Set G = New Collection: G.Add Make("n" & t)
+Set O = Make("o" & t)
+NextG = t
+End Function
+Function First() As K
+Set First = G(1)
+End Function
+Function Show(ByVal t As String, ByVal n As Long) As Long
+Debug.Print t; n;
+End Function
+Sub Main()
+Dim x, s As String
+x = NextG(0)
+Debug.Print G(1).T; NextG(1): Debug.Print
+Debug.Print First().T; NextG(2): Debug.Print
+Debug.Print O.T; NextG(3): Debug.Print
+s = G(1).T & NextG(4): Debug.Print s
+s = First().T & NextG(5): Debug.Print s
+x = Show(G(1).T, NextG(6)): Debug.Print
+x = Show(First().T, NextG(7)): Debug.Print
+x = Show(G.Item(1).T, NextG(8)): Debug.Print
+If G(1).T <> CStr(NextG(9)) Then Debug.Print "ne";
+Debug.Print
+Debug.Print O.Me2().T; NextG(10): Debug.Print
+Set G = Nothing: Set O = Nothing
+End Sub
+--- K class
+Public T As String
+Public Function Me2() As K
+Set Me2 = Me
+End Function
+Private Sub Class_Terminate()
+Debug.Print "~" & T;
+End Sub
+--- prints
+~o0n0 1
+~n0
+~o1n1 2
+~n1
+~n2~o2o2 3
+
+~o3~n3n34
+~o4~n4n45
+~o5n5 6 ~n5
+~o6n6 7 ~n6
+~o7n7 8 ~n7
+~o8~n8ne
+~n9o9 10
+~o9
+~n10~o10

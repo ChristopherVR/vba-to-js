@@ -101,7 +101,14 @@ class Operands {
 		else if (n.kind === 'CallOrIndex') this.call(n.target, n.args, this.bound.invocation(n));
 		else if (n.kind === 'Binary') {
 			// Both sides are evaluated, and then compared or read.
-			if (this.runs(n.right, n.operator !== 'Is')) this.hold(n.left);
+			if (this.runs(n.right, n.operator !== 'Is')) {
+				this.hold(n.left);
+				this.receivers(n.left);
+			}
+		} else if (n.kind === 'Print') {
+			const items = n.items.map((i) => i.value);
+			const last = items.map((e) => this.runs(e, true)).lastIndexOf(true);
+			for (const e of items.slice(0, Math.max(0, last))) if (e) this.receivers(e);
 		}
 		forEachChild(n, (child) => this.visit(child as Expression | Statement));
 	}
@@ -201,7 +208,24 @@ class Operands {
 		// Named arguments run in the order they are written.
 		if (named && runs.includes(true)) last = sources.length;
 		// The parameter that stands for a variable has what that holds when it is read.
-		sources.slice(0, last).forEach((e, i) => !(byRef[i] && this.stands(e, late)) && this.hold(e));
+		sources.slice(0, last).forEach((e, i) => {
+			if (byRef[i] && this.stands(e, late)) return;
+			this.hold(e);
+			if (e) this.receivers(e);
+		});
+	}
+
+	/**
+	 * An object that a call or a Collection gave lives until the statement ends, also when only a
+	 * member of it was read: `list(1).Name`. One that a variable or an element holds does not.
+	 */
+	private receivers(e: Expression): void {
+		if (e.kind === 'MemberAccess' && e.object?.kind === 'CallOrIndex') {
+			const kind = this.bound.invocation(e.object)?.kind;
+			const item = kind === 'dynamic' && this.x.typeOf(e.object.target).kind === 'object';
+			if (item || kind === 'call' || kind === 'member') this.hold(e.object);
+		}
+		forEachChild(e, (child) => this.receivers(child as Expression));
 	}
 
 	private isField(e: Expression | null | undefined): boolean {
