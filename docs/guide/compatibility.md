@@ -92,6 +92,9 @@ raises error 429, and a host offers its own objects through `globals` instead.
 
 - In a standalone module, [the debugger](./running#a-standalone-program) evaluates only the names of
   variables: other expressions and assignments need the compiler, which the module does not carry.
+- VBA written from TypeScript uses `Scripting.Dictionary` and often `VBScript.RegExp`, which only Windows has.
+  Translated `fetch` uses `MSXML2.ServerXMLHTTP.6.0`: to run it in the interpreter, add that class to the
+  platform's `objects`.
 - The limits of the shared language engine (`LSet` between different records that hold references,
   `GetStandardStream` without a console) are on
   [vba-interpreter's page](https://christophervr.github.io/vba-interpreter/guide/compatibility).

@@ -71,7 +71,8 @@ class for the variables it shares, `for ... in` a `For Each` over the keys, `xs.
 Procedures a substitute needs (`TsSupport.MakeFunction`, `TsSupport.ArrayPush`, ...) go into a
 `TsSupport` module written beside the program, with only the ones it uses, and a closure's
 classes into `<Module>Fn` and `<Module>Env` class modules. Every substitute is tested by running
-the VBA in vba-interpreter and comparing what it prints with what the TypeScript prints.
+the VBA in vba-interpreter and comparing what it prints with what the TypeScript prints. The programs are
+also run in Excel before a release.
 
 For dense typed arrays, `indexOf`, `includes` and `lastIndexOf` accept a finite numeric
 starting index. Negative positions count from the end, and fractions truncate toward zero.
@@ -87,7 +88,8 @@ unit; either receiver returns Empty (TypeScript `undefined`) outside its bounds.
 
 Classes can extend `Error`, `Map`, `Set` and `Array`, use `new.target` and computed names that are constants, and
 carry decorators that are functions of the program. A caught error is the object that was thrown; an error
-VBA raises itself is a plain `Error`.
+VBA raises itself is a plain `Error`. Decorators are applied when the class is translated; those from a library,
+those on parameters and the older experimental form are reported.
 
 Regular expressions become `VBScript.RegExp` objects. When a program uses something that object lacks, such as
 lookbehind, `\p{...}` or `lastIndex`, the support module brings a matcher of its own. BigInts have any size, and
