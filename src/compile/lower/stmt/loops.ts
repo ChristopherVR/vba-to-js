@@ -41,7 +41,7 @@ export class LoopLowerer {
 			source.repr.kind !== 'array' &&
 			!this.L.calls.args.isReference(s.collection);
 		const kept = keeps ? ctx.declare(ctx.temp('walked')) : null;
-		if (kept) ctx.heldGroups.push(kept);
+		if (kept) ctx.holdBlock(kept, this.L.typeOf(s.collection));
 		const holder = kept ? assign(kept, rtCall('ws', walked, kept)) : walked;
 		const group = ctx.flat ? ctx.declare(ctx.temp('group')) : null;
 		const object = element.type.kind === 'object' && !ctx.module.basic;
@@ -68,7 +68,7 @@ export class LoopLowerer {
 				: [];
 		const cleanup =
 			ctx.flat || ctx.lifetime ? [plain, exprStmt(assign(cursor, lit(undefined)))] : [plain];
-		if (ctx.lifetime) ctx.heldEach.push(cursor);
+		if (ctx.lifetime) ctx.holdBlock(cursor, this.L.typeOf(s.collection), !kept);
 		// Under On Error the cursor first holds a broken one, which a failed start leaves in place: the
 		// body then runs once.
 		// A transfer back to the header closes the previous cursor before evaluating

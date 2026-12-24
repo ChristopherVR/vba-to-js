@@ -14,10 +14,11 @@ import {
 	VbaRuntimeError,
 } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
+import { copyArray } from './arrays';
 import { drop, hold, isCell, peek } from './counted';
 import { read, terminatorOf } from './lookup';
-import { ObjectFrame, Variables, type Slots } from './object-frame';
-import { activity, due, owners } from './references';
+import { atCaller, isHolding, ObjectFrame, Variables, type Slots } from './object-frame';
+import { activity, due, goneWithCalls, owners } from './references';
 import { runtimeObject } from './runtime-object';
 import { session } from './session';
 import { runLater, runNow, type Steps } from './steps';
@@ -46,17 +47,19 @@ function collect(depth: number, since: number): undefined | Promise<void> {
 /**
  * Starts a procedure that can hold objects: `slots` reads its result, its ByVal parameters and its
  * variables, `me` is the instance a method runs on, which stays alive until the method ends, and
- * `cells` are the ByRef parameters that JavaScript can call the procedure with.
+ * `cells` are the ByRef parameters that JavaScript can call the procedure with. A `basic` one leaves
+ * what it drops to its caller's statement.
  */
 export function beginObjects(
 	slots: Slots = () => [],
 	me: object | null = null,
 	cells: readonly (Ref<any> | undefined)[] = [],
+	basic = false,
 ): void {
 	if (frames.length >= session().limits.maxCallDepth) throw new VbaRuntimeError(28);
 	activity.depth++;
 	if (!frames.length) given = cells.filter((c) => c !== undefined && !isCell(c)) as Ref<unknown>[];
-	const frame = new ObjectFrame(slots, me);
+	const frame = new ObjectFrame(slots, me, basic);
 	frames.at(-1)?.handOver(frame);
 	frames.push(frame);
 }
@@ -115,6 +118,7 @@ function endStatement(locals: unknown[] = []): undefined | Promise<void> {
 	// What a call was lent goes when it returns, before the statement stores what it gave.
 	frame.giveBack();
 	look();
+	frame.replaced(goneWithCalls());
 	const { failing } = activity;
 	activity.failing = false;
 	if (!due.size) return undefined;
@@ -151,18 +155,27 @@ export async function testedAsync<T>(value: T): Promise<T> {
 	return value;
 }
 
-/** An object made for an argument lives until the calling statement ends. */
-export function heldObject<T>(value: T): T {
-	frames.at(-1)?.borrow(value);
-	return value;
+/**
+ * An object made for an argument lives until the calling statement ends. The one made for a
+ * `variant` parameter, a ByVal Variant, ends after those of the others.
+ */
+export function heldObject<T>(value: T, variant = false): T {
+	const frame = frames.at(-1);
+	frame?.borrow(value);
+	if (!variant || !frame) return value;
+	frame.madeForVariant(value);
+	// The statement holds an array as it does an object: the parameter is a copy.
+	return isHolding(value) ? copyArray(value) : value;
 }
 
 /**
  * `Take(heldOperand(list), Next())`: what a statement has evaluated lives until it ends, whatever
- * the rest of it drops.
+ * the rest of it drops. A `variant` parameter, a ByVal Variant, then holds it by itself.
  */
-export function heldOperand<T>(value: T): T {
-	frames.at(-1)?.keep(value);
+export function heldOperand<T>(value: T, variant = false): T {
+	const frame = frames.at(-1);
+	frame?.keep(value);
+	if (variant) frame?.forVariant(value);
 	return value;
 }
 
@@ -217,7 +230,11 @@ function* leaving(result: unknown): Steps<void> {
 		escapeGiven();
 		for (const module of modules) module.update();
 		if (outermost) escapeResult(result);
+		// The result goes to the caller's statement.
+		const gives = !frame.basic && !frame.failed;
+		if (gives) hold(result);
 		frame.leave();
+		if (gives) atCaller(() => drop(result));
 		// What the failed procedure was given goes with it, before a caller's handler runs.
 		if (frame.failed && !aborted) frames.at(-2)?.takeBack(frame.given, frame.refs);
 		if (aborted) return;
@@ -231,8 +248,15 @@ function* leaving(result: unknown): Steps<void> {
 			}
 		}
 		// The run ends with an error nothing handled: what the terminated objects held stays.
-		if (!outermost || frame.failed) return;
+		if (frame.failed) return;
+		const collects = !frame.basic && due.size > 0;
+		if (!outermost) {
+			// The procedure's own objects are gone before the caller goes on.
+			if (collects) yield collect(activity.depth, frame.since);
+			return;
+		}
 		try {
+			if (collects) yield collect(activity.depth, frame.since);
 			yield collect(0, 0);
 		} catch (error) {
 			// An `End` in the last Class_Terminate has nothing left to stop: the call is over.

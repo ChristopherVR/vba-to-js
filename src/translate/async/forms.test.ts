@@ -100,9 +100,9 @@ it('awaits the object, the handlers and the end of a form', async () => {
 	const { log, options } = hosted(['OK_Click', 'Other_Click']);
 	const { printed, error } = await run(project('Dialog.Show\nDebug.Print "next"', FORM), options);
 	expect(outcome(printed, error).split('\n')).toEqual([
-		// What a handler drops ends with the statement that called the host, as in the compiled one.
-		...['query made', 'deactivate', 'unloaded', 'form', 'bye field', 'gone field'],
-		...['bye click', 'gone click', 'next'],
+		// What a handler holds ends when it leaves, before the host goes on.
+		...['bye click', 'gone click', 'query made', 'deactivate', 'unloaded'],
+		...['form', 'bye field', 'gone field', 'next'],
 	]);
 	expect(log).toEqual(['create Dialog', 'OK_Click 7', 'unload Dialog', 'Other_Click 0', 'shown']);
 });

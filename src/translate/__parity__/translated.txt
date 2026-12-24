@@ -1231,8 +1231,8 @@ Private Sub Class_Terminate()
 Debug.Print "bye"; N
 End Sub
 --- prints
-bye 1 
 bye 2 
+bye 1 
 error 5
 === With subjects and locals after Exit Sub
 --- M standard
@@ -1255,10 +1255,10 @@ Private Sub Class_Terminate()
 Debug.Print "bye"; N
 End Sub
 --- prints
-bye 3 
-bye 1 
 bye 2 
 bye 4 
+bye 1 
+bye 3 
 === With subjects and locals of a For Each
 --- M standard
 Sub Main()
@@ -1280,10 +1280,10 @@ Private Sub Class_Terminate()
 Debug.Print "bye"; N
 End Sub
 --- prints
-bye 1 
 bye 2 
-bye 5 
 bye 6 
+bye 1 
+bye 5 
 error 5
 === As New objects of a With whose block fails
 --- M standard
@@ -1306,8 +1306,8 @@ Private Sub Class_Terminate()
 Debug.Print "bye"; N
 End Sub
 --- prints
-bye 1 
 bye 0 
+bye 1 
 error 91
 === an As New object made by a With
 --- M standard
@@ -1329,8 +1329,8 @@ Private Sub Class_Terminate()
 Debug.Print "bye"; N
 End Sub
 --- prints
-bye 1 
 bye 0 
+bye 1 
 error 5
 === new in statement that fails
 --- M standard
@@ -1381,11 +1381,11 @@ bye 1
 bye 0 
 bye 1 
  3 
-bye 0 
 bye 1 
+bye 0 
  4 
-bye 0 
 bye 1 
+bye 0 
 === temporaries for parameters of late calls
 --- M standard
 
@@ -1644,37 +1644,37 @@ Set a = Mk("a2")
 Set b = Mk("b2")
 End Sub
 --- prints
-put q
 bye 
+put q
 bye q
-put r
 bye m
+put r
 bye r
-put q
 bye 
+put q
 bye q
-put r
 bye m
+put r
 bye r
 bye in
 put s
 bye s
 bye 
 bye b
-bye b2
 bye a2
+bye b2
 bye a
 bye 
-bye b2
 bye a2
+bye b2
 bye 
 bye b
-bye b2
 bye a2
+bye b2
 bye a
 bye 
-bye b2
 bye a2
+bye b2
 === collection stores
 --- M standard
 Function G(): Debug.Print "g": G = 5: End Function
@@ -1908,8 +1908,8 @@ End Sub
 --- prints
 bye 4 
 bye 8 
-bye 5 
 bye 9 
+bye 5 
 bye 4 
 bye 10 
 bye

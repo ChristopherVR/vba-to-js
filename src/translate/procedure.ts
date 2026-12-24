@@ -224,7 +224,11 @@ export class ProcedureTranslator {
 				args: [value],
 				typeArgs: [base],
 			};
-			return { name, type, init: objects ? call(this.x.helper('heldObject'), [cell]) : cell };
+			return {
+				name,
+				type,
+				init: objects ? this.x.calls.args.refs.held(cell, true, p.type.kind === 'variant') : cell,
+			};
 		}
 		if (!p.optional) return { name, type: base };
 		if (p.defaultValue) return { name, type: base, init: this.defaultValue(p, p.defaultValue) };

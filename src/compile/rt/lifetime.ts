@@ -28,6 +28,7 @@ import {
 	type ErrObject,
 	type MaybePromise,
 	type Ref,
+	type TerminationQueue,
 	type Value,
 } from 'vba-interpreter/runtime';
 import { EventSlot } from './events';
@@ -88,6 +89,11 @@ export class Lifetimes {
 		return v;
 	};
 
+	/** What the end of a call takes from a variable ends before the temporaries of the statement. */
+	readonly replaced = (v: Value): void => {
+		if (this.on) this.slot.q.rank(v, 0.5);
+	};
+
 	/**
 	 * The object `v` of a call, evaluated since `mark`, after the arguments, though it stands before
 	 * them: they end with it, but `stored`, the value of a property, after the others.
@@ -133,40 +139,89 @@ export class Lifetimes {
 
 	/**
 	 * What an activation holds of its arguments: its own copy of each value and, until it is over,
-	 * the objects its caller passed, whatever the parameters are set to.
+	 * the objects its caller passed, whatever the parameters are set to. For the ByVal ones that are
+	 * `variants` (bits) the caller keeps only an object that nothing else holds, and for a ByRef one
+	 * an object made for a late-bound call. In plain
+	 * Basic (-1) it keeps them all.
 	 */
-	readonly hold = (...params: (Value | Ref | undefined)[]): Held | null => {
+	readonly hold = (variants: number, ...params: (Value | Ref | undefined)[]): Held | null => {
+		const { pins } = this.slot;
+		const basic = variants < 0;
+		const late = basic || pins.late;
+		const variant = (i: number): boolean => !basic && i < 31 && ((variants >> i) & 1) === 1;
+		pins.late = false;
 		let held: Held | null = null;
-		for (const p of params) {
+		let shared: Set<unknown> | null = null;
+		const made: Value[] | null = basic ? null : [];
+		for (const [i, p] of params.entries()) {
 			if (p === undefined) continue;
 			if (!isRef(p)) {
 				if (!isHeld(p)) continue;
+				const lent = !variant(i) || !isShared(p);
 				retain(p);
-				if (p.vt === 9) (held ??= new Held()).keep(p);
-				else if (p.vt === 8192 && p.v instanceof ParamArray) {
-					for (const v of p.v.temporaries) (held ??= new Held()).keep(v);
+				if (lent && p.vt === 9) (held ??= new Held()).keep(p);
+				if (made) this.taken(p, variant(i) && !late, made);
+				if (!lent && p.vt === 9) (shared ??= new Set()).add(p.v);
+				if (p.vt === 8192 && p.v instanceof ParamArray) {
+					if (late) for (const v of p.v.temporaries) (held ??= new Held()).keep(v);
 					for (const ref of p.v.variables)
 						if (ref instanceof HeldCell && ref.adopt()) (held ??= new Held()).linked.push(ref);
 				}
 			} else if (p instanceof HeldCell && p.adopt()) {
 				(held ??= new Held()).cells.push(p);
-				if (!(p instanceof ConvertedRef)) held.keep(p.get());
+				const own = p.get();
+				if (late && !(p instanceof ConvertedRef)) held.keep(own);
+				if (made) this.taken(own, variant(i) && !late, made);
 			}
 		}
+		if (made?.length) this.slot.q.follow(made);
+		if (held && made)
+			held.made = shared ? made.filter((x) => x.vt === 9 && !shared?.has(x.v)) : made;
 		return held;
 	};
 
+	/**
+	 * An object made for a parameter ends with the statement: in the order the calls start, those an
+	 * early-bound call gives to Variants after the others.
+	 */
+	private taken(v: Value, variant: boolean, made: Value[]): void {
+		for (const x of v.vt === 8192 ? v.v.data : [v]) {
+			made.push(x);
+			if (variant) this.slot.q.rank(x, 1.5);
+		}
+	}
+
 	/** Releases a parameter: a copy, or what a reference's temporary holds when it is this activation's. */
-	readonly rlArg = (held: Held | null, p: unknown): void => {
+	readonly rlArg = (held: Held | null, p: unknown, lent = false): void => {
 		const own =
 			p instanceof HeldCell ? (held?.cells.includes(p) ? p.get() : null) : isValue(p) ? p : null;
-		if (own) this.releaseGiven(own);
+		if (!own) return;
+		if (lent && own.vt !== 8192) this.rlUp(own);
+		else this.releaseGiven(own);
+	};
+
+	/** What goes with the caller's statement: the result, the object a method runs on. */
+	readonly rlUp = (v: Parameters<Lifetimes['rl']>[0], held?: Held | null): void => {
+		this.atCaller(() => void this.rl(v));
+		if (!held?.lent || this.slot.q.size === 0) return;
+		// A result nobody takes ends after what the call was given.
+		const own = v instanceof HeldCell ? v.get() : isValue(v) ? v : null;
+		if (own?.vt === 9) this.slot.q.follow([own]);
 	};
 
 	private releaseGiven(v: Value): void {
 		// An array made for the call goes with the caller's statement, as the objects it lent do.
-		if (v.vt === 8192) this.atCaller(() => release(v));
+		if (v.vt === 8192) this.atCaller(() => this.releaseArray(v));
 		else release(v);
+	}
+
+	/** What a ParamArray holds goes in the order of its elements. */
+	private releaseArray(v: Extract<Value, { vt: 8192 }>): void {
+		const made = v.v instanceof ParamArray ? v.v.temporaries : [];
+		release(v);
+		this.slot.q.follow(made);
+		// Whatever the procedure called them for.
+		for (const x of made) this.slot.q.rank(x, 1);
 	}
 
 	/** What the caller lent goes with the caller's statement. */
@@ -185,7 +240,7 @@ export class Lifetimes {
 		if (v instanceof ForEachCursor) v.close();
 		else if (v instanceof HeldCell) release(v.get());
 		else if (v instanceof Held) {
-			this.atCaller(() => v.release());
+			this.atCaller(() => v.release(this.slot.q));
 		} else if (v instanceof VbaArray) v.release();
 		else release(v);
 		return null;
@@ -279,13 +334,20 @@ class Held {
 	/** The cells of variables a ParamArray stands for. */
 	readonly linked: HeldCell[] = [];
 	private readonly values: Value[] = [];
+	/** What the call was given, in the order it ends. */
+	made: readonly Value[] | null = null;
+	/** Whether the caller made an object for the call. */
+	get lent(): boolean {
+		return this.values.length > 0;
+	}
 	keep(v: Value): void {
 		if (v.vt !== 9) return;
 		retain(v);
 		this.values.push(v);
 	}
-	release(): void {
+	release(q: TerminationQueue<Terminable>): void {
 		for (const v of this.values) release(v);
+		q.follow(this.made ?? this.values);
 		for (const cell of this.linked) release(cell.get());
 	}
 }
@@ -321,5 +383,9 @@ export function releaseFields(
 export function variantFields(fields: Readonly<Record<string, unknown>>): ReadonlySet<string> {
 	return new Set(Object.keys(fields).filter((key) => fields[key] === EMPTY));
 }
+
+/** Whether a variable, or anything else that counts, holds the object `v`. */
+const isShared = (v: Value): boolean =>
+	v.vt === 9 && (v.v as { shared?: boolean } | null)?.shared === true;
 
 const isValue = (x: unknown): x is Value => typeof x === 'object' && x !== null && 'vt' in x;

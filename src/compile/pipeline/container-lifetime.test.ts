@@ -168,7 +168,7 @@ const CASES: [name: string, body: string, expected: string, more?: string][] = [
 	[
 		'ByVal arrays',
 		'Dim v: v = Array(Mk("a")): S v: Say 2: S Arr("b"): Say 3: v = 0',
-		'x 2 tb x 3 ta',
+		'x 2 x tb 3 ta',
 		'Sub S(ByVal p)\np = Empty: Say "x"\nEnd Sub',
 	],
 	[
@@ -192,7 +192,7 @@ const CASES: [name: string, body: string, expected: string, more?: string][] = [
 	[
 		'ParamArray temporaries',
 		'S Mk("a"), Mk("b"): Say 1',
-		'in ta tb 1',
+		'ta in tb 1',
 		'Sub S(ParamArray p())\nSet p(0) = p(1): Say "in"\nEnd Sub',
 	],
 	[

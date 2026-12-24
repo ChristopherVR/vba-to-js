@@ -2746,8 +2746,8 @@ Private Sub Class_Terminate()
 Debug.Print "bye " & Tag
 End Sub
 --- prints
-bye e
 bye d
+bye e
 bye mid
 caught 5 
 bye m
@@ -4518,8 +4518,8 @@ End Sub
 --- prints
 put p
 bye p
-put q
 bye 
+put q
 bye q
 put r
 bye r
@@ -4591,8 +4591,8 @@ End Sub
 stored
 a0
 q0
-bye q0
 bye a0
+bye q0
 === Class_Terminate: module variable replaced during the statement that reads it
 --- M standard
 Private m As C
@@ -4895,9 +4895,9 @@ named
 True
 na
 nb
+bye nb
 named
 bye na
-bye nb
 end
 === Class_Terminate: omitted ByRef object
 --- M standard
@@ -4951,8 +4951,8 @@ End Sub
 missing 3 
 bye o
 in gv
-bye v
 bye g
+bye v
 middle
 missing 3 
 bye o
@@ -5985,13 +5985,13 @@ wg
 opt
 bye opt
 opt
-bye 1
 bye opt
+bye 1
 opt
 bye opt
 opt
-bye 1
 bye opt
+bye 1
 bye 
 eg
 #0
@@ -6016,23 +6016,23 @@ nothing
 #9
 take
 #10
-bye 4
 bye o
 bye 9
+bye 4
 bye a
 work done
 wg
 opt
 bye opt
 opt
-bye 1
 bye opt
+bye 1
 bye 
 opt
 bye opt
 opt
-bye 1
 bye opt
+bye 1
 bye 
 eg
 #0
@@ -6057,9 +6057,9 @@ nothing
 #9
 take
 #10
-bye 4
 bye o
 bye 9
+bye 4
 bye a
 work done
 main end
@@ -6210,9 +6210,9 @@ End Sub
 #0
 w2
 bye z
+bye 2
 bye o
 bye a
-bye 2
 error 7
 === Class_Terminate: generated program 3
 --- M standard
@@ -6366,9 +6366,9 @@ r2
 #0
 w2
 bye z
+bye 2
 bye o
 bye a
-bye 2
 error 7
 === null strings
 --- M standard
@@ -7455,11 +7455,11 @@ bye case
 yes
 bye arg
 new arg
-bye local f
 bye f
+bye local f
  5 True
-bye local g
 bye g
+bye local g
 x
 bye new arg
 end
@@ -7942,8 +7942,8 @@ End Sub
 make
 init
 used
-form 1 
 bye two
+form 1 
 end
 === combined: a form that implements an interface and counts
 --- M standard
@@ -10235,19 +10235,19 @@ made
 made
 made
 made
-bye k
-bye 1
 bye 2
 bye 3
+bye k
+bye 1
 back
 made
 made
 made
 made
-bye k
-bye 1
 bye 2
 bye 3
+bye k
+bye 1
 end
 === through a returned object
 --- M standard
@@ -10907,8 +10907,8 @@ made
 5
 made
 end
-bye b
 bye a2
+bye b
 === as new without a handler
 --- M standard
 Function Mk(ByVal n) As C
@@ -12103,13 +12103,13 @@ End Sub
 --- prints
  1  2  3 
 in
+bye 1 
 bye 2 
 bye 3 
-bye 1 
 True
  4 
-in
 bye 4 
+in
  1 took
 bye 6 
  0 took
@@ -14737,13 +14737,13 @@ a
 1
 tt
 2
-d
 tu
+d
 to
 3
 r
-tw
 td0
+tw
 4
 o2
 x

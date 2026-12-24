@@ -2,7 +2,7 @@
 // temporary cell for any other expression.
 import type { Expression } from 'vba-interpreter/lang';
 import type { StaticType, VariableSymbol } from 'vba-interpreter/semantic';
-import { call, id, member, str, type Expr } from '../ts/ast';
+import { call, id, lit, member, str, type Expr } from '../ts/ast';
 import { declaredClasses } from './coerce';
 import type { ExpressionTranslator } from './expressions';
 import { isHeldOperand } from './held';
@@ -15,18 +15,19 @@ export class ReferenceTranslator {
 	constructor(private readonly x: ExpressionTranslator) {}
 
 	/** A cell for an expression passed ByRef, which holds what the callee stores in it too. */
-	temporary(e: Expression, value: Expr, objects: boolean): Expr {
+	temporary(e: Expression, value: Expr, objects: boolean, variant = false): Expr {
 		// `(item)` that reads a default member is a copy already.
 		const copy = e.kind === 'Paren' && !givesValue(this.x.ctx.bound, e);
 		if (!objects || !this.x.proc?.objectSlots)
 			return call(this.x.helper(copy ? 'refCopy' : 'ref'), [value]);
-		return this.held(call(this.x.helper(copy ? 'objectRefCopy' : 'objectRef'), [value]), true);
+		const cell = call(this.x.helper(copy ? 'objectRefCopy' : 'objectRef'), [value]);
+		return this.held(cell, true, variant);
 	}
 
-	/** An object made for an argument lives until the calling statement ends. */
-	held(value: Expr, object: boolean): Expr {
+	/** An object made for an argument, a ByVal `variant` or another, lives until the statement ends. */
+	held(value: Expr, object: boolean, variant = false): Expr {
 		return object && this.x.proc?.objectSlots && !isHeldOperand(this.x, value)
-			? call(this.x.helper('heldObject'), [value])
+			? call(this.x.helper('heldObject'), variant ? [value, lit('true')] : [value])
 			: value;
 	}
 
@@ -47,7 +48,9 @@ export class ReferenceTranslator {
 	/** `typed` for the parameter of a call, which `withArrayRefs` ends: an object is lent to it. */
 	lent(e: Expression, reference: Expr): Expr {
 		const type = this.x.typeOf(e);
-		if (type.kind !== 'object' || this.x.ctx.module.basic) return this.typed(e, reference);
+		// One declared As Object is the parameter itself.
+		if (type.kind !== 'object' || type.className === null || this.x.ctx.module.basic)
+			return this.typed(e, reference);
 		return call(this.x.helper('lentRef'), [reference, ...declaredClasses(this.x, type)]);
 	}
 

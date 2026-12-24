@@ -308,8 +308,8 @@ ta
 ByVal arrays:
 x
  2 
-tb
 x
+tb
  3 
 ta
 === Class_Terminate: arguments, Collections and Dictionaries
@@ -1015,34 +1015,34 @@ Private Sub Class_Terminate()
 Debug.Print "bye "; N
 End Sub
 --- prints
-bye local
 bye result
+bye local
 bye a
 bye b
  5 
-bye local
 bye result
+bye local
 bye first
 bye outer
 bye a
 bye b
  5 
-bye local
 bye result
-bye c
+bye local
 bye a
 bye b
+bye c
  5 
-bye local
 bye result
+bye local
 bye b
  5 
-bye local
 bye result
+bye local
 bye b
  5 kept
-bye local
 bye result
+bye local
 bye first
 bye outer
 bye a
@@ -1291,3 +1291,527 @@ bye b
  424 
 bye f0
 bye x
+=== arrays made for ByVal Variant parameters
+--- M standard
+Private Type R
+O As C
+End Type
+Function Mk(n) As C
+Set Mk = New C: Mk.N = n
+End Function
+Function MkA(n) As Variant
+MkA = Array(Mk(n))
+End Function
+Function MkT(n) As C()
+Dim a(0) As C
+Set a(0) = Mk(n)
+MkT = a
+End Function
+Sub U1(ByVal b As Variant, ByVal a As C, ByVal z)
+Dim q As C: Set q = Mk("q")
+b = Empty
+Debug.Print "in"
+End Sub
+Sub U2(b As Variant, ByVal a As C, ByVal z)
+Dim q As C: Set q = Mk("q")
+b = Empty
+Debug.Print "in"
+End Sub
+Sub U3(ByVal b As Variant, ByVal a As C, ByVal z)
+Dim q As C: Set q = Mk("q")
+End Sub
+Sub U4(ByVal b As Variant, ByVal bb As Variant, ByVal z)
+Dim q As C: Set q = Mk("q")
+End Sub
+Sub Main()
+    U1 Array(Mk("a")), Mk("c"), Mk("z")
+    Debug.Print "1"
+    U1 MkA("a"), Mk("c"), Mk("z")
+    Debug.Print "2"
+    U1 MkT("a"), Mk("c"), Mk("z")
+    Debug.Print "3"
+    U2 Array(Mk("a")), Mk("c"), Mk("z")
+    Debug.Print "4"
+    U2 MkA("a"), Mk("c"), Mk("z")
+    Debug.Print "5"
+    U3 Array(Mk("a")), Mk("c"), Mk("z")
+    Debug.Print "6"
+    U3 MkA("a"), Mk("c"), Mk("z")
+    Debug.Print "7"
+    U3 MkT("a"), Mk("c"), Mk("z")
+    Debug.Print "8"
+    U4 Array(Mk("a")), Mk("b"), Array(Mk("z"))
+    Debug.Print "9"
+    U4 Array(Mk("a"), Mk("a2")), MkA("b"), Mk("z")
+    Debug.Print "10"
+    Dim v: v = Array(Mk("v"))
+    U1 v, Mk("c"), Mk("z")
+    Debug.Print "11"
+    v = Empty
+    Debug.Print "12"
+    Dim o As Object: Set o = New C: o.N = "o"
+    o.L1 Array(Mk("a")), Mk("c"), Mk("z")
+    Debug.Print "13"
+    o.L1 MkA("a"), Mk("c"), Mk("z")
+    Debug.Print "14"
+End Sub
+--- C class
+Public N
+Sub L1(ByVal b As Variant, ByVal a As C, ByVal z)
+Dim q As C: Set q = Mk("q")
+b = Empty
+Debug.Print "in"
+End Sub
+Private Sub Class_Terminate()
+Debug.Print "bye "; N
+End Sub
+--- prints
+in
+bye q
+bye c
+bye a
+bye z
+1
+in
+bye q
+bye c
+bye a
+bye z
+2
+in
+bye q
+bye c
+bye a
+bye z
+3
+bye a
+in
+bye q
+bye c
+bye z
+4
+bye a
+in
+bye q
+bye c
+bye z
+5
+bye q
+bye c
+bye a
+bye z
+6
+bye q
+bye c
+bye a
+bye z
+7
+bye q
+bye c
+bye a
+bye z
+8
+bye q
+bye a
+bye b
+bye z
+9
+bye q
+bye a
+bye a2
+bye b
+bye z
+10
+in
+bye q
+bye c
+bye z
+11
+bye v
+12
+in
+bye q
+bye a
+bye c
+bye z
+13
+in
+bye q
+bye a
+bye c
+bye z
+14
+bye o
+=== objects made for ByRef parameters and a ParamArray
+--- M standard
+Public Log As String
+Public ga As Object, gk As K, gv As Variant
+Function Mk(s As String) As K
+Set Mk = New K: Mk.N = s
+End Function
+Function MkV(s As String) As Variant
+Set MkV = New K: MkV.N = s
+End Function
+Function MkO(s As String) As Object
+Set MkO = New K: MkO.N = s
+End Function
+Function Cl(a As String) As Collection
+Set Cl = New Collection: Cl.Add Mk(a & "1"): Cl.Add Mk(a & "2")
+End Function
+Function ClV(a As String) As Variant
+Set ClV = Cl(a)
+End Function
+Sub S(t As String)
+Debug.Print t; Log: Log = ""
+End Sub
+
+Sub B(ByRef a As Variant, ByRef b As K, ByRef c As Object)
+Log = Log & " in"
+Set a = Nothing
+Log = Log & " a"
+Set b = Nothing
+Log = Log & " b"
+Set c = Nothing
+Log = Log & " c"
+End Sub
+Sub B2(ByRef c As Object, ByRef a As Variant, ByRef b As K, ByRef a2 As Variant)
+End Sub
+Sub B3(ByRef c As Object, ByRef a As Variant, ByRef b As K, ByRef a2 As Variant)
+Dim z
+Set z = Mk("z")
+Set a = Mk("na"): Set c = Mk("nc"): Set b = Mk("nb"): Set a2 = Mk("na2")
+End Sub
+Sub P(ParamArray q() As Variant)
+Log = Log & " in"
+Set q(0) = Nothing
+Log = Log & " a"
+Set q(1) = Mk("n")
+Log = Log & " b"
+End Sub
+Sub D(ByVal a As Variant, ParamArray q() As Variant)
+Dim z
+Set z = Mk("z")
+End Sub
+Sub W(a)
+Log = Log & " in"
+Set a = Nothing
+Log = Log & " a"
+End Sub
+Sub Main()
+Call B(Mk("a"), Mk("b"), Mk("c")): S "B"
+Call B(MkV("a"), MkO("b"), MkO("c")): S "Bv"
+Call B(b:=Mk("b"), a:=Mk("a"), c:=Mk("c")): S "Bn"
+Call B2(Mk("c"), Mk("a"), Mk("b"), Mk("a2")): S "B2"
+Call B2(MkO("c"), MkV("a"), Mk("b"), MkV("a2")): S "B2v"
+Call B3(Mk("c"), Mk("a"), Mk("b"), Mk("a2")): S "B3"
+Call B3(MkO("c"), MkV("a"), Mk("b"), MkV("a2")): S "B3v"
+Call P(Mk("p0"), Mk("p1"), Mk("p2")): S "P"
+Call P(MkV("p0"), MkV("p1"), MkV("p2")): S "Pv"
+Call D(Mk("a"), Mk("p1"), Mk("p2")): S "D"
+Call D(MkV("a"), MkV("p1"), MkV("p2")): S "Dv"
+Call W(Mk("a")): S "W"
+Call W(MkV("a")): S "Wv"
+Call W(New K): S "Wn"
+Dim o As Object, k7 As K
+Set o = Mk("o"): Set k7 = o
+Call o.LB(Mk("a"), Mk("b"), MkO("c")): S "LB"
+Call k7.LB(Mk("a"), Mk("b"), Mk("c")): S "EB"
+Call k7.LB(MkV("a"), Mk("b"), MkO("c")): S "EBv"
+End Sub
+--- K class
+Public N As String
+Sub LB(ByRef a, ByRef b As K, ByRef c As Object)
+Log = Log & " in"
+Set a = Nothing
+Log = Log & " a"
+Set b = Nothing
+Log = Log & " b"
+Set c = Nothing
+Log = Log & " c"
+End Sub
+Private Sub Class_Terminate()
+Log = Log & " " & N
+End Sub
+--- prints
+B in a a b b c c
+Bv in a a b c c b
+Bn in a a b b c c
+B2 c b a a2
+B2v c b a a2
+B3 a c b a2 z nc nb na na2
+B3v a c b a2 z nc nb na na2
+P in p0 a p1 b n p2
+Pv in p0 a p1 b n p2
+D z p1 p2 a
+Dv z p1 p2 a
+W in a a
+Wv in a a
+Wn in  a
+LB in a b c a b c
+EB in a a b b c c
+EBv in a a b b c c
+=== blocks and temporaries at the end of a procedure
+--- M standard
+Public Log As String
+Public ga As Object, gk As K, gv As Variant
+Function Mk(s As String) As K
+Set Mk = New K: Mk.N = s
+End Function
+Function MkV(s As String) As Variant
+Set MkV = New K: MkV.N = s
+End Function
+Function MkO(s As String) As Object
+Set MkO = New K: MkO.N = s
+End Function
+Function Cl(a As String) As Collection
+Set Cl = New Collection: Cl.Add Mk(a & "1"): Cl.Add Mk(a & "2")
+End Function
+Function ClV(a As String) As Variant
+Set ClV = Cl(a)
+End Function
+Sub S(t As String)
+Debug.Print t; Log: Log = ""
+End Sub
+
+Sub A1()
+With MkV("w1")
+With Mk("w2")
+With MkO("w3")
+With MkV("w4")
+With New K
+.N = "w5"
+Exit Sub
+End With
+End With
+End With
+End With
+End With
+End Sub
+Sub A2()
+Dim v, w, i
+For Each v In Array(Mk("a1"), Mk("a2"))
+For Each w In Cl("c")
+For Each i In ClV("d")
+With Mk("w")
+Exit Sub
+End With
+Next
+Next
+Next
+End Sub
+Sub A3()
+Dim o As K, v As Variant, ob As Object, h As K
+Set o = Mk("o"): Set v = Mk("v"): Set ob = Mk("ob"): Set h = Mk("h")
+With v
+With o
+With ob
+Set v = Nothing: Set o = Nothing: Set ob = Nothing
+Exit Sub
+End With
+End With
+End With
+End Sub
+Sub A4()
+With MkV("w1")
+With Mk("w2")
+Err.Raise 5
+End With
+End With
+End Sub
+Sub A5()
+Dim v, w, i
+For Each v In Array(Mk("a1"), Mk("a2"))
+Exit For
+Next
+For Each w In Cl("c")
+Exit For
+Next
+Set v = Nothing
+Set w = Nothing
+End Sub
+Sub Main()
+Call A1: S "A1"
+Call A2: S "A2"
+Call A3: S "A3"
+Call A5: S "A5"
+On Error Resume Next
+Call A4: S "A4"
+End Sub
+--- K class
+Public N As String
+Sub LB(ByRef a, ByRef b As K, ByRef c As Object)
+Log = Log & " in"
+Set a = Nothing
+Log = Log & " a"
+Set b = Nothing
+Log = Log & " b"
+Set c = Nothing
+Log = Log & " c"
+End Sub
+Private Sub Class_Terminate()
+Log = Log & " " & N
+End Sub
+--- prints
+A1 w2 w3 w5 w1 w4
+A2 c2 w a2 d2 d1 c1 a1
+A3 v o ob h
+A5 c1 c2 a1 a2
+A4 w2 w1
+=== objects given to ByVal parameters in turn
+--- M standard
+Public Log As String
+Public ga As Object, gk As K, gv As Variant
+Function Mk(s As String) As K
+Set Mk = New K: Mk.N = s
+End Function
+Function MkV(s As String) As Variant
+Set MkV = New K: MkV.N = s
+End Function
+Function MkO(s As String) As Object
+Set MkO = New K: MkO.N = s
+End Function
+Function Cl(a As String) As Collection
+Set Cl = New Collection: Cl.Add Mk(a & "1"): Cl.Add Mk(a & "2")
+End Function
+Function ClV(a As String) As Variant
+Set ClV = Cl(a)
+End Function
+Sub S(t As String)
+Debug.Print t; Log: Log = ""
+End Sub
+
+Sub A1(ByVal a As Variant, ByVal b As K, ByVal c As Object, ByVal d As Variant)
+End Sub
+Sub A2(ByVal a As Variant)
+Log = Log & " in"
+Set a = Nothing
+Log = Log & " a"
+End Sub
+Sub A3(ByVal a As Object)
+Log = Log & " in"
+Set a = Nothing
+Log = Log & " a"
+End Sub
+Sub A4(ByVal a As K)
+Log = Log & " in"
+Set a = Nothing
+Log = Log & " a"
+End Sub
+Sub Main()
+Call A1(MkV("a"), Mk("b"), MkO("c"), MkV("d")): S "A1"
+Call A1(MkO("a"), Mk("b"), Mk("c"), New K): S "A1b"
+Call A2(MkV("a")): S "A2v"
+Call A2(Mk("a")): S "A2"
+Call A2(MkO("a")): S "A2o"
+Call A3(MkV("a")): S "A3v"
+Call A3(Mk("a")): S "A3"
+Call A3(MkO("a")): S "A3o"
+Call A4(MkO("a")): S "A4o"
+Call A4(Mk("a")): S "A4"
+Dim c As New Collection
+c.Add Mk("i")
+Call A2(c(1)): S "Ac"
+Call A3(c(1)): S "Ac3"
+Set gv = c(1): c.Remove 1
+Call A2(gv): S "Agv"
+End Sub
+--- K class
+Public N As String
+Sub LB(ByRef a, ByRef b As K, ByRef c As Object)
+Log = Log & " in"
+Set a = Nothing
+Log = Log & " a"
+Set b = Nothing
+Log = Log & " b"
+Set c = Nothing
+Log = Log & " c"
+End Sub
+Private Sub Class_Terminate()
+Log = Log & " " & N
+End Sub
+--- prints
+A1 b c a d
+A1b b c a 
+A2v in a a
+A2 in a a
+A2o in a a
+A3v in a a
+A3 in a a
+A3o in a a
+A4o in a a
+A4 in a a
+Ac in a
+Ac3 in a
+Agv in a
+=== locals and parameters end in the order of their names
+--- M standard
+Public Log As String
+Type Rec
+F1 As Object
+F2 As K
+F3 As Object
+End Type
+Function Mk(s As String) As K
+Set Mk = New K: Mk.N = s
+End Function
+
+Sub A1()
+Dim a As Object, b As Variant, c As K, d(1) As Object, e As Rec, f As Variant, g() As K, h As New K, i As Object, j As Variant, l(1) As Variant
+Set a = Mk("a"): Set b = Mk("b"): Set c = Mk("c"): Set d(0) = Mk("d0"): Set d(1) = Mk("d1"): Set e.F1 = Mk("e1"): Set e.F2 = Mk("e2"): Set e.F3 = Mk("e3")
+f = Array(Mk("f0"), Mk("f1")): ReDim g(1): Set g(0) = Mk("g0"): Set g(1) = Mk("g1"): h.N = "h": Set i = Mk("i"): Set j = Mk("j"): Set l(0) = Mk("k0"): Set l(1) = Mk("k1")
+End Sub
+Sub A2(ByVal a As K, ByVal m As Object, ByVal z As Variant, ByVal c As Object)
+Dim b As K, d As K, j As K, i As K
+Set b = Mk("b"): Set d = Mk("d"): Set j = Mk("j"): Set i = Mk("i")
+End Sub
+Function A3(ByVal c As Object, ByVal a As K) As K
+Dim b As K, d As K, j As K, i As K
+Set b = Mk("b"): Set d = Mk("d"): Set j = Mk("j"): Set i = Mk("i"): Set A3 = Mk("res")
+End Function
+Function A4(ByVal c As Object, ByVal a As K) As K
+Dim b As K, d As K, j As K, i As K
+Set b = Mk("b"): Set d = Mk("d"): Set j = Mk("j"): Set i = Mk("i"): Set A4 = Mk("res")
+Err.Raise 5
+End Function
+Sub A5()
+Set b = Mk("b"): Set d = Mk("d"): Set j = Mk("j"): Set i = Mk("i"): Set q = Mk("q"): Set r = Mk("r")
+End Sub
+Sub A6()
+Set r = Mk("r"): Set q = Mk("q"): Set b = Mk("b")
+End Sub
+Sub A7()
+Dim b As K, r As K
+Set q = Mk("q")
+Set r = Mk("r"): Set b = Mk("b")
+Set a = Mk("a")
+End Sub
+Sub A8(ByRef r As K)
+Dim b As K
+Set b = Mk("b")
+End Sub
+Sub Main()
+Call A1: Debug.Print "A1"; Log: Log = ""
+A2 Mk("a"), Mk("m"), Mk("z"), Mk("c"): Debug.Print "A2"; Log: Log = ""
+A3 Mk("c"), Mk("a"): Debug.Print "A3"; Log: Log = ""
+On Error Resume Next
+A4 Mk("c"), Mk("a"): Debug.Print "A4"; Log: Log = ""
+On Error GoTo 0
+Call A5: Debug.Print "A5"; Log: Log = ""
+Call A6: Debug.Print "A6"; Log: Log = ""
+Call A7: Debug.Print "A7"; Log: Log = ""
+A8 Mk("r"): Debug.Print "A8"; Log: Log = ""
+End Sub
+--- K class
+Public N As String
+Private Sub Class_Terminate()
+Log = Log & " " & N
+End Sub
+--- prints
+A1 i j k0 k1 a b c d0 d1 e1 e2 e3 f0 f1 g0 g1 h
+A2 i j b d a m c z
+A3 i j b d c a res
+A4 res i j b d c a
+A5 i j q r b d
+A6 q b r
+A7 a q r b
+A8 b r

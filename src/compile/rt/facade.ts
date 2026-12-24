@@ -456,6 +456,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		tmpO: s.life.tmpO,
 		hold: s.life.hold,
 		rlArg: s.life.rlArg,
+		rlUp: s.life.rlUp,
 		gc: s.life.gc,
 		gcErr: s.life.gcErr,
 		hdr: s.life.hdr,
@@ -474,6 +475,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		pinE: s.guard.pins.elem,
 		pinF: s.guard.pins.field,
 		hw: s.guard.pins.lend,
+		uh: s.guard.pins.unlend,
+		ha: s.guard.pins.array,
 		hc: s.guard.pins.receiver,
 		hx: s.guard.pins.returned,
 		hv: s.guard.pins.argument,
@@ -484,7 +487,9 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		lk: s.guard.pins.relock,
 		fr: s.guard.pins.called,
 		back: <T>(result: T, ref: unknown, ...more: readonly unknown[]): T =>
-			more.length > 0 || ref instanceof ConvertedRef ? writeBack(result, [ref, ...more]) : result,
+			more.length > 0 || ref instanceof ConvertedRef
+				? writeBack(result, [ref, ...more], s.life.replaced)
+				: result,
 		autoEl: st.autoEl,
 		pinN: s.guard.pins.elem,
 		// Only debug builds use these.

@@ -11,7 +11,7 @@ import {
 	type CallSite,
 	type Invocation,
 } from 'vba-interpreter/semantic';
-import { call, type Expr } from '../ts/ast';
+import { call, lit, type Expr } from '../ts/ast';
 import { declaresDefault } from './concatenation';
 import type { ExpressionTranslator } from './expressions';
 import { callsOut, holdsObject } from './lifetime';
@@ -30,9 +30,11 @@ export const isHelper = (
 	value.callee.kind === 'id' &&
 	x.ctx.imports.helperOf(value.callee.name) === name;
 
-/** `value`, held until the statement ends. */
-export const heldOperand = (x: ExpressionTranslator, value: Expr): Expr =>
-	isHeldOperand(x, value) ? value : call(x.helper('heldOperand'), [value]);
+/** `value`, held until the statement ends, or until the ByVal `variant` it is given to has it. */
+export const heldOperand = (x: ExpressionTranslator, value: Expr, variant = false): Expr =>
+	isHeldOperand(x, value)
+		? value
+		: call(x.helper('heldOperand'), variant ? [value, lit('true')] : [value]);
 
 /** Whether something of the statement holds `value` already. */
 export const isHeldOperand = (x: ExpressionTranslator, value: Expr): boolean =>

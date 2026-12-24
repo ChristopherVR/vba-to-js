@@ -88,6 +88,16 @@ export class HeldLowerer {
 		return e != null && this.L.typeOf(e).kind !== 'scalar';
 	}
 
+	/** `value` of `e`, which is no variable, for a ByVal Variant: an array made for it is held. */
+	made(e: Expression, value: JsExpr): JsExpr {
+		const { ctx } = this.L;
+		if (!ctx.lifetime || ctx.module.basic) return value;
+		const type = this.L.typeOf(e);
+		if (type.kind !== 'variant' && type.kind !== 'array') return value;
+		ctx.pins++;
+		return rtCall('ha', value);
+	}
+
 	/**
 	 * An element passed ByRef locks its array while the procedure runs (error 10 for a ReDim), not
 	 * while the arguments after it are evaluated: those that run code do it with the locks off.

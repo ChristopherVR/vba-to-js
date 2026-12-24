@@ -64,6 +64,9 @@ const isOperand = (x: Borrow): x is Value =>
 		x instanceof Due
 	);
 
+/** Whether two values are one object, array or record. */
+const same = (a: Value, b: Value): boolean => 'v' in a && 'v' in b && a.v === b.v;
+
 /** What of an argument has to be held: a value, or what a reference to a place depends on. */
 export function heldBy(x: Value | Ref): Value | null {
 	if (!isRef(x)) return x;
@@ -76,6 +79,9 @@ export class Pins {
 	private readonly held: Borrow[] = [];
 	/** How many of them are `Due`. */
 	private due = 0;
+
+	/** A late-bound call starts its procedure. */
+	late = false;
 
 	/** Objects are counted, so the array of a ByRef element is held as well. */
 	counting = false;
@@ -140,6 +146,29 @@ export class Pins {
 		return v;
 	};
 
+	/**
+	 * An array made for a ByVal Variant: the statement holds it, as it does an object, and the
+	 * procedure gets a copy. One without objects is the parameter's alone.
+	 */
+	readonly array = (v: Value): Value => {
+		if (v.vt !== 8192 || !v.v.data.some(isHeld)) return v;
+		const own: Value = { vt: 8192, v: v.v.shallowCopy() };
+		this.lend(v);
+		return own;
+	};
+
+	/** What a call takes of what was held until the statement ends: `v`. */
+	readonly unlend = (v: Value): Value => {
+		for (let i = this.held.length - 1; i >= 0; i--) {
+			const x = this.held[i];
+			if (!(x instanceof Lent) || x instanceof Receiver || !same(x.value, v)) continue;
+			this.held.splice(i, 1);
+			release(v);
+			break;
+		}
+		return v;
+	};
+
 	/** An object a call returned, held until the statement ends when something else holds it too. */
 	readonly keep = <T>(v: T): T => {
 		const { queue } = this;
@@ -171,9 +200,16 @@ export class Pins {
 		return result;
 	};
 
-	/** Holds an argument until `taken`. A reference to a variable is held by the variable. */
-	readonly argument = <T extends Value | Ref>(x: T): T => {
+	/** Arrays held for a ParamArray. */
+	private readonly rest = new WeakSet<object>();
+
+	/**
+	 * Holds an argument until `taken`, or an element of a ParamArray (`rest`). A reference to a
+	 * variable is held by the variable.
+	 */
+	readonly argument = <T extends Value | Ref>(x: T, rest = false): T => {
 		const v = heldBy(x) ?? EMPTY;
+		if (rest && v.vt === 8192) this.rest.add(v.v);
 		retain(v);
 		this.held.push(v);
 		return x;
@@ -311,13 +347,13 @@ export class Pins {
 
 	/**
 	 * Arguments are still held, so a later one failed: what is in an array among them ends after the
-	 * argument that follows it (conformance case failed_arguments).
+	 * argument that follows it (conformance case failed_arguments), but not in a ParamArray.
 	 */
 	private failedList(queue: TerminationQueue<unknown>, mark: number): void {
 		const given = this.held.slice(mark).filter(isOperand);
 		given.forEach((v, i) => {
 			const next = given[i + 1];
-			if (v.vt === 8192 && next) queue.follow(v.v.data, [next]);
+			if (v.vt === 8192 && next && !this.rest.has(v.v)) queue.follow(v.v.data, [next]);
 		});
 	}
 

@@ -37,12 +37,18 @@ export class ArgumentLowerer {
 			// An element stays what it was when a later argument clears its array.
 			if (refersToElement(ref) && callsCode(this.L.ctx.bound, site.rest.slice(i + 1)))
 				return rtCall('keptEl', ref, this.holder(e));
-			if (!backs || this.L.typeOf(e).kind !== 'object') return ref;
+			if (!backs || !this.lends(e)) return ref;
 			const back = this.L.ctx.declare(this.L.ctx.temp('ref'));
 			backs.push(back);
 			return assign(back, rtCall('lent', ref));
 		});
 		return { k: 'array', items };
+	}
+
+	/** A Variant parameter given `e`, declared as a class, is a copy that the call gives back. */
+	lends(e: Expression): boolean {
+		const type = this.L.typeOf(e);
+		return type.kind === 'object' && type.className !== null;
 	}
 
 	/**
@@ -272,7 +278,7 @@ export class ArgumentLowerer {
 			e.kind === 'CallOrIndex' && !e.args.length && this.L.typeOf(e.target).kind === 'array'
 				? e.target
 				: e;
-		if (!this.isReference(target)) return this.L.value(e);
+		if (!this.isReference(target)) return this.L.held.made(e, this.L.value(e));
 		const ref = this.passed(target);
 		if (!a.name) return ref;
 		const named = rtCall('namedRef', ref);

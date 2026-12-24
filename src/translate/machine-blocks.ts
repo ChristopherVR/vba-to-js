@@ -20,7 +20,7 @@ import { declaredClasses } from './coerce';
 import { at } from './context';
 import { eachMode, noElement, walksItself } from './each-end';
 import { isHelper } from './held';
-import { dropsObjects, endTest, heldCollection, holdsObject } from './lifetime';
+import { dropsObjects, endTest, heldCollection, holdsObject, subjectSlot } from './lifetime';
 import { variantExpr } from './numeric-variant';
 
 interface Step {
@@ -316,7 +316,7 @@ export class MachineBlocks {
 		const begin = [exprStmt(assign(id(name), subject))];
 		const end = [exprStmt(assign(id(name), none))];
 		if (this.body.proc.objectSlots && holdsObject(this.x.typeOf(s.object))) {
-			const slot = lit(String(s.span.start.offset));
+			const slot = subjectSlot(this.x, s.span.start.offset, s.object);
 			const hold = this.x.helper('withSubject');
 			begin.push(exprStmt(call(hold, [slot, alias])));
 			if (dropsObjects(this.x, s.object)) begin.push(...this.body.endObjects());

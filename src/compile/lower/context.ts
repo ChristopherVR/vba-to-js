@@ -10,6 +10,7 @@ import {
 	type DeclareSymbol,
 	type EnumMemberSymbol,
 	type ParamSymbol,
+	type StaticType,
 	type UdtSymbol,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
@@ -100,12 +101,12 @@ export class ProcContext {
 	readonly flat: boolean;
 	/** Counts references, releases its locals on exit and collects at the end of statements. */
 	readonly lifetime: boolean;
-	/** With temporaries holding a counted subject, released when the procedure leaves. */
-	readonly heldWith: JsId[] = [];
-	/** What its For Each loops walk that no variable holds, until the loop starts again. */
-	readonly heldGroups: JsId[] = [];
-	/** The cursors of its For Each loops, closed when the procedure leaves. */
-	readonly heldEach: JsId[] = [];
+	/**
+	 * What its blocks hold, in source order, let go when the procedure leaves: the subjects of With
+	 * blocks, the cursors of For Each loops and what they walk that no variable holds. What comes
+	 * from a variable or an object expression goes before what an expression gives as a Variant.
+	 */
+	private readonly blocks: { readonly id: JsId; readonly object: boolean }[] = [];
 	/** Borrows (`$.pinE`, `$.hw`) lowered so far: a statement that adds some gives them back. */
 	pins = 0;
 	/** References to array elements lowered so far: a call that adds some locks their arrays. */
@@ -131,6 +132,15 @@ export class ProcContext {
 		const f = procedure?.facts;
 		this.flat = f ? f.hasGoTo || f.hasGoSub || f.hasOnGoTo || f.hasOnError || f.hasResume : false;
 		this.lifetime = procedure ? program.analysis.lifetimeProcs.has(procedure) : false;
+	}
+
+	holdBlock(id: JsId, type: StaticType, variable = false): void {
+		this.blocks.push({ id, object: variable || type.kind === 'object' });
+	}
+
+	get heldBlocks(): JsId[] {
+		const objects = this.blocks.filter((b) => b.object);
+		return [...objects, ...this.blocks.filter((b) => !b.object)].map((b) => b.id);
 	}
 
 	/** The procedure being lowered, or null at module level. */

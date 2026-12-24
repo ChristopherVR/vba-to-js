@@ -5,7 +5,7 @@ import type { VbaTypeName } from '../bridge/types';
 import { arrayStore } from './array-store';
 import { drop, objectRef, peek } from './counted';
 import { asObject, type AnyClass } from './object-checks';
-import { activity } from './references';
+import { activity, replacedByCall } from './references';
 import { session } from './session';
 import { DECLARED, elementRef, LOCATION, type Located, type Ref } from './types';
 import { fromStored, toValue, type Variant } from './values';
@@ -65,6 +65,8 @@ export class Converted {
 		let failure: { readonly error: unknown } | undefined;
 		for (const { to, from } of this.copies)
 			try {
+				const old: Variant = to.value;
+				if (old !== from.value) replacedByCall(old);
 				to.value = from.value;
 			} catch (error) {
 				failure ??= { error };
@@ -79,8 +81,8 @@ export class Converted {
 		this.values = [];
 		this.cells = [];
 		for (const { from } of copies) drop(peek(from));
-		// What the call left in its parameters goes in the reverse order, as `giveBack` does.
-		for (const cell of [...cells.reverse(), ...values]) drop(peek(cell));
+		// What the call left in its parameters goes first, in their order, as `giveBack` does.
+		for (const cell of [...cells, ...values]) drop(peek(cell));
 	}
 
 	/** Runs the call, which has returned once a Promise it gives has an answer. */

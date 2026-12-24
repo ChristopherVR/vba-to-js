@@ -169,12 +169,16 @@ export class Adapter {
 		// A Variant, an array or a record takes any variable as it is.
 		const rest = sig.params.findIndex((p) => p.paramArray);
 		const typed = sig.params.some((p) => p.byRef && ![12, 8192, 36].includes(p.vt));
+		const objects = sig.params.some((p) => p.vt === 9 || p.vt === 12);
 		const run = (args: readonly LateArg[], self: unknown): MaybePromise<Value> => {
 			const native = converting(() => this.nativeArgs(sig, args, rest));
 			const refs = places.length > 0 ? this.backs(sig, places, args, native) : native;
 			const converts = typed || refs !== native;
 			if (withSelf) native.unshift(self);
+			const { pins } = this;
+			if (pins) pins.late = objects;
 			const r = fn(...native);
+			if (pins) pins.late = false;
 			if (isP(r)) return r.then((x) => this.result(sig.returns, converts ? writeBack(x, refs) : x));
 			return this.result(sig.returns, converts ? writeBack(r, refs) : r);
 		};

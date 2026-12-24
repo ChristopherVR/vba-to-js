@@ -1,6 +1,6 @@
 // What one activation of a translated procedure holds, and what a module does: the variables that
 // can hold an object, looked at after each statement, and what the statement in progress borrowed.
-import { VbaArray, type Value } from 'vba-interpreter/runtime';
+import { VbaArray, VT, type Value } from 'vba-interpreter/runtime';
 import { arrayStore } from './array-store';
 import { isRecord } from './arrays';
 import { variableOf } from './byref';
@@ -26,6 +26,21 @@ const waiting = (value: unknown): Value => ({
 	v: ((typeof value === 'object' && value !== null && owners.get(value)) || null) as never,
 });
 
+/** The objects in an array, or `value` itself. */
+const objectsOf = (value: unknown): readonly Value[] =>
+	arrayStore(value)?.data.map((x) => waiting(fromValue(x))) ?? [waiting(value)];
+
+/** Whether `value` is an array with objects in it. */
+export const isHolding = (value: unknown): boolean =>
+	arrayStore(value)?.data.some((x) => x.vt === VT.Object) === true;
+
+/** What the caller lent goes with the caller's statement. */
+export function atCaller(work: () => void): void {
+	activity.depth--;
+	work();
+	activity.depth++;
+}
+
 export type Slots = () => readonly unknown[];
 
 /** The variables of a procedure or a module, with the references they were last seen to hold. */
@@ -48,10 +63,19 @@ export class Variables {
 		for (let i = 0; i < old.length; i++) if (next[i] !== old[i] && !isCell(old[i])) drop(old[i]);
 	}
 
-	/** Leaving releases the variables in reverse order. */
-	leave(): void {
+	/** Leaving releases the variables from the last to the first. */
+	leave(basic: boolean): void {
 		this.update();
-		for (const value of this.held.reverse()) drop(peek(value));
+		for (const value of this.held.reverse()) {
+			if (!isParamArray(value)) {
+				drop(peek(value));
+				continue;
+			}
+			const objects = basic ? [] : objectsOf(value);
+			atCaller(() => drop(value));
+			// What a ParamArray holds goes in the order of its elements.
+			due.follow(objects);
+		}
 	}
 }
 
@@ -68,21 +92,27 @@ export class ObjectFrame {
 	private borrowed: unknown[] = [];
 	/** What the caller holds of what it was given. */
 	readonly given: unknown[] = [];
+	/** What was held for ByVal Variant parameters, and which of it was made for one. */
+	private readonly variants = new Set<unknown>();
+	private readonly made = new Set<unknown>();
 	private cells: { cell: unknown; first: unknown }[] = [];
 	/** Its ByRef parameters, once it has failed. */
 	refs: readonly unknown[] = [];
 	failure: unknown;
-	/** What a ParamArray stood for when the procedure started, which lives as long as it runs. */
+	/** Plain Basic: what a ParamArray stood for at the start, which lives as long as it runs. */
 	private readonly lent: unknown[] = [];
 	failed = false;
 
 	constructor(
 		slots: Slots,
 		private readonly me: unknown,
+		/** A procedure of plain Basic, whose blocks give up what they hold after its variables. */
+		readonly basic = false,
 	) {
 		this.variables = new Variables(slots);
 		hold(me);
 		this.variables.update();
+		if (!basic) return;
 		for (const value of slots())
 			if (isParamArray(value))
 				for (let i = 0; i < value.length; i++) {
@@ -106,22 +136,51 @@ export class ObjectFrame {
 			if (isStorage(value) && last !== undefined && storage(last) === storage(value)) return;
 			return this.keep(value);
 		}
-		if (!isStorage(first)) this.keep(first);
+		if (this.basic && !isStorage(first)) this.keep(first);
 		this.cells.push({ cell: value, first });
+	}
+
+	/** `value` was held for a ByVal Variant parameter. */
+	forVariant(value: unknown): void {
+		if (typeof value === 'object' && value !== null) this.variants.add(value);
+	}
+
+	/** `value`, an object or the cell of one, was made for a Variant parameter. */
+	madeForVariant(value: unknown): void {
+		this.variants.add(value);
+		this.made.add(value);
+		for (const object of objectsOf(peek(value))) due.rank(object, 1.5);
 	}
 
 	/** Finds what this frame holds of what it calls `to` with. */
 	handOver(to: ObjectFrame): void {
 		if (!this.borrowed.length) return;
-		const given = to.variables.slots().flatMap((v) => (isParamArray(v) ? [...v] : [v]));
-		for (const value of given) {
-			if (typeof value !== 'object' || value === null) continue;
-			const at = this.borrowed.findIndex((held) => storage(held) === storage(value));
-			if (at < 0) continue;
-			// An array or a record that reached a parameter of its own is that parameter's alone.
-			if (isStorage(value)) drop(this.borrowed.splice(at, 1)[0]);
-			else to.given.push(this.borrowed[at]);
+		const given = new Map<unknown, number>();
+		for (const slot of to.variables.slots())
+			for (const value of isParamArray(slot) ? slot : [slot])
+				if (typeof value === 'object' && value !== null)
+					given.set(storage(value), (given.get(storage(value)) ?? 0) + 1);
+		const made: unknown[] = [];
+		for (let i = this.borrowed.length - 1; i >= 0 && given.size > 0; i--) {
+			const value = this.borrowed[i];
+			const times = given.get(storage(value));
+			// The parameter is a copy of an array the statement holds.
+			if (times === undefined && this.made.has(value) && isHolding(value)) made.push(value);
+			if (times === undefined) continue;
+			if (times > 1) given.set(storage(value), times - 1);
+			else given.delete(storage(value));
+			// An array or a record that reached a parameter of its own is that parameter's alone, and so
+			// is what a Variant took from a variable of the caller.
+			if (isStorage(value) || (this.variants.has(value) && !this.made.has(value)))
+				drop(this.borrowed.splice(i, 1)[0]);
+			else made.push(value);
 		}
+		// What was made for it ends in the order the calls start, for Variants after the others.
+		made.reverse();
+		to.given.push(...made);
+		due.follow(made.flatMap(objectsOf));
+		for (const value of made)
+			if (this.variants.has(value)) for (const object of objectsOf(value)) due.rank(object, 1.5);
 	}
 
 	/**
@@ -159,20 +218,40 @@ export class ObjectFrame {
 		this.borrowed.push(value);
 	}
 
-	/** What the callee left in the cells goes in the reverse order, then what it was given. */
-	giveBack(): void {
-		const values = [...this.cells.reverse().map((c) => peek(c.cell)), ...this.borrowed];
+	/** What variables held before a call stored in them ends before the temporaries of the statement. */
+	replaced(values: readonly unknown[]): void {
+		if (!this.basic) for (const value of values) due.rank(waiting(value), 0.5);
+	}
+
+	/** What the callee left in the cells of its parameters, those that are Variants last. */
+	private left(): unknown[] {
+		if (this.basic) return this.cells.reverse().map((c) => peek(c.cell));
+		const isVariant = (c: { cell: unknown }): boolean => this.variants.has(c.cell);
+		const variants = this.cells.filter(isVariant).map((c) => peek(c.cell));
+		return [...this.cells.filter((c) => !isVariant(c)).map((c) => peek(c.cell)), ...variants];
+	}
+
+	/** What the callee left in the cells goes first, then what it was given. */
+	giveBack(leaving = false): void {
+		const values = [...this.left(), ...this.borrowed];
 		const given = this.borrowed;
 		const first = received();
+		const variants = [...this.variants];
+		const made = this.made.size > 0 ? [...this.made] : [];
+		this.variants.clear();
+		this.made.clear();
 		this.borrowed = [];
 		this.cells = [];
 		for (const value of values) drop(value);
 		if (due.size === 0) return;
 		for (const value of first) due.rank(waiting(value), 0);
-		// What is in an array given to a call that failed ends after the argument that follows it.
+		// The procedure that made them is over: they are no more than what its statement dropped.
+		if (leaving) for (const value of made) for (const x of objectsOf(peek(value))) due.rank(x, 1);
+		// What is in an array given to a ByVal Variant ends after the argument that follows it when
+		// the call failed; what a ParamArray was given stays in order.
 		if (activity.failing)
 			given.forEach((value, i) => {
-				const items = arrayStore(value)?.data;
+				const items = variants.includes(value) ? arrayStore(value)?.data : undefined;
 				if (items && i + 1 < given.length)
 					due.follow(
 						items.map((item) => waiting(fromValue(item))),
@@ -191,23 +270,32 @@ export class ObjectFrame {
 	}
 
 	leave(): void {
-		this.giveBack();
-		// What no variable held of the groups that loops walked goes first.
-		for (const [slot, over] of this.kept) {
-			if (!over) continue;
-			drop(this.subjects.get(slot));
-			this.subjects.delete(slot);
-		}
-		this.variables.leave();
-		// With blocks in source order, then the loops, whose slots are negative.
+		this.giveBack(!this.basic);
+		if (this.basic) return this.leaveBasic();
+		// What its blocks still hold goes first, in source order (the slots of loops are negative),
+		// what an expression gave as a Variant after the rest (a slot that is no whole number).
+		const order = (slot: number): number =>
+			(slot % 1 === 0 ? 0 : Number.MAX_SAFE_INTEGER / 2) + Math.abs(slot);
+		const slots = [...this.subjects].sort(([a], [b]) => order(a) - order(b));
+		for (const [, subject] of slots) drop(subject);
+		this.variables.leave(this.basic);
+		if (this.failed) drop(this.me);
+		else atCaller(() => drop(this.me));
+		this.leaveLent();
+	}
+
+	private leaveBasic(): void {
+		this.variables.leave(this.basic);
+		// With blocks in source order, then the loops.
 		const order = (slot: number): number =>
 			(slot < 0 ? Number.MAX_SAFE_INTEGER / 2 : 0) + Math.abs(slot);
 		const slots = [...this.subjects].sort(([a], [b]) => order(a) - order(b));
 		for (const [, subject] of slots) drop(subject);
 		drop(this.me);
-		if (!this.lent.length) return;
-		activity.depth--;
-		for (const item of this.lent) drop(item);
-		activity.depth++;
+		this.leaveLent();
+	}
+
+	private leaveLent(): void {
+		atCaller(() => this.lent.forEach(drop));
 	}
 }

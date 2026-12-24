@@ -387,7 +387,9 @@ End Sub
 		expect(code).toContain('countedRecord(');
 		expect(code).toMatch(/Take\(t, Clear\(\)\)/);
 		expect(code).toMatch(/Take\(heldObject\(list\[0\]!\), 1\)/);
-		expect(code).toMatch(/Show\(heldOperand\(copyArray\(vbIndex\(items, .*\)\)\), Clear\(\)\)/);
+		expect(code).toMatch(
+			/Show\(heldObject\(copyArray\(vbIndex\(items, .*\)\), true\), Clear\(\)\)/,
+		);
 		expect(await runVba(reversed, 'Main')).toEqual({ lines: printed, error: null });
 	});
 

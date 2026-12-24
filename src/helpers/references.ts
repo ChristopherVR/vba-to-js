@@ -25,6 +25,23 @@ export function receive(value: unknown): void {
 		receivers.push({ value, depth: activity.depth });
 }
 
+/** What the end of a call took from variables of the caller. */
+let replaced: { readonly value: unknown; readonly depth: number }[] = [];
+
+/** `value` is what a variable held before the end of a call stored in it. */
+export function replacedByCall(value: unknown): void {
+	if (activity.depth > 0 && typeof value === 'object' && value !== null)
+		replaced.push({ value, depth: activity.depth });
+}
+
+/** The values that the calls of the statement at this depth replaced, now that they are gone. */
+export function goneWithCalls(): unknown[] {
+	if (replaced.length === 0) return [];
+	const own = replaced.filter((r) => r.depth >= activity.depth);
+	replaced = replaced.filter((r) => r.depth < activity.depth);
+	return own.map((r) => r.value);
+}
+
 /** The objects of the calls that the statement at this depth made, once it has let go of them. */
 export function received(): unknown[] {
 	if (receivers.length === 0) return [];

@@ -7,10 +7,10 @@ import type {
 	SelectCaseStatement,
 	WithStatement,
 } from 'vba-interpreter/lang';
-import { call, exprStmt, id, lit, type Expr, type IfStmt, type Stmt } from '../ts/ast';
+import { call, exprStmt, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { at } from './context';
-import { dropsObjects, endTest, holdsObject } from './lifetime';
+import { dropsObjects, endTest, holdsObject, subjectSlot } from './lifetime';
 import { Selection } from './select';
 import { isStable, withName } from './stable';
 
@@ -100,7 +100,7 @@ export class ControlTranslator {
 	/** The block holds its subject until End With; Exit keeps it until the procedure leaves. */
 	private holdSubject(s: WithStatement, subject: Expr, body: Stmt[]): Stmt[] {
 		if (!this.body.proc.objectSlots || !holdsObject(this.x.typeOf(s.object))) return body;
-		const slot = lit(String(s.span.start.offset));
+		const slot = subjectSlot(this.x, s.span.start.offset, s.object);
 		const hold = this.x.helper('withSubject');
 		const entered = dropsObjects(this.x, s.object) ? this.body.endObjects() : [];
 		return [

@@ -34,6 +34,8 @@ interface Item {
 	readonly conversion: Conversion;
 	/** It holds nothing whatever its source: a scalar, a reference. */
 	readonly plain: boolean;
+	/** An element of a ParamArray. */
+	readonly rest?: boolean;
 	/** The temporary `value` already assigns, if any. */
 	readonly temp?: JsId;
 	/** Read when the call takes it, as the reference it is declared to be would be. */
@@ -103,7 +105,7 @@ export class NativeArgumentLowerer {
 			const { items: values } = this.args.rest(site, backs);
 			values.forEach((value, n) => {
 				const plain = site.restPassing?.[n] === 'ref';
-				items.push({ source: site.rest[n] ?? null, value, conversion: SAME, plain });
+				items.push({ source: site.rest[n] ?? null, value, conversion: SAME, plain, rest: true });
 			});
 		});
 		if (given) items.push({ ...given, plain: false, done: true });
@@ -128,9 +130,8 @@ export class NativeArgumentLowerer {
 			if (arg.passing === 'ref') {
 				const variant = isVariant(p.type) && !this.L.ctx.module.basic;
 				const ref = this.args.passed(e, objects, variant && this.args.inVariant(e));
-				// A variable declared as an object lends what it holds, and takes it back.
-				const lends =
-					variant && this.L.typeOf(e).kind === 'object' && (p.usage.written || p.usage.passedByRef);
+				// A variable declared as a class lends what it holds, and takes it back.
+				const lends = variant && this.args.lends(e);
 				const back = lends ? this.L.ctx.declare(this.L.ctx.temp('ref')) : null;
 				if (back) backs.push(back);
 				const value = back ? assign(back, rtCall('lent', ref)) : ref;
@@ -138,7 +139,8 @@ export class NativeArgumentLowerer {
 			}
 			const cur = this.L.exprs.operators.currency(e, p.type);
 			if (cur) return { source: e, value: rtCall('tmp', cur.expr), conversion: SAME, plain };
-			const from = this.L.expr(e);
+			const read = this.L.expr(e);
+			const from = objects ? { ...read, expr: this.made(p, e, read.expr) } : read;
 			const to = conversionTo(this.L, p, from, e);
 			const cell = (x: JsExpr): JsExpr =>
 				this.args.cell(
@@ -154,8 +156,28 @@ export class NativeArgumentLowerer {
 		const cur = this.L.exprs.operators.currency(e, p.type);
 		if (cur && p.type.kind === 'scalar' && p.type.name === 'Currency')
 			return { source: e, value: cur.expr, conversion: SAME, plain };
-		const from = this.L.expr(e);
+		const read = this.L.expr(e);
+		const makes = isVariant(p.type) && arg.passing !== 'ref' && !this.args.isReference(e);
+		const from = makes ? { ...read, expr: this.L.held.made(e, read.expr) } : read;
 		return { source: e, value: from.expr, conversion: conversionTo(this.L, p, from, e), plain };
+	}
+
+	/**
+	 * An object made for a ByRef parameter is the parameter's alone: the statement holds only one
+	 * that is converted to the class the parameter is declared as.
+	 */
+	private made(p: ParamSymbol, e: Expression, value: JsExpr): JsExpr {
+		const { ctx, order, held } = this.L;
+		if (!ctx.lifetime || ctx.module.basic) return value;
+		const from = this.L.typeOf(e);
+		const converts =
+			p.type.kind === 'object' &&
+			p.type.className !== null &&
+			(from.kind === 'variant' || (from.kind === 'object' && from.className === null));
+		const ahead = order.result(e) !== undefined;
+		if (ahead === converts || !held.holds(e)) return value;
+		ctx.pins++;
+		return rtCall(converts ? 'hw' : 'uh', value);
 	}
 
 	/** A variable a later argument may change before a ByRef parameter that travels by value has it. */
@@ -222,7 +244,7 @@ export class NativeArgumentLowerer {
 			if (x.plain && !x.conversion.asks) return value;
 			if (!runsAfter(i)) return value;
 			held++;
-			return rtCall('hv', value);
+			return x.rest ? rtCall('hv', value, lit(true)) : rtCall('hv', value);
 		};
 		const element = items.findIndex((x) => refersToElement(x.value));
 		const first: JsExpr[] = [];

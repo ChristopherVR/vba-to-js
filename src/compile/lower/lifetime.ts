@@ -2,15 +2,17 @@
 // compiled form of what VBA does when an activation begins and ends:
 // - on entry it reads the run's termination queue and its position, and holds the objects it is
 //   given and `Me` (a method's object is not terminated while the method runs);
-// - every exit releases its locals in reverse order of declaration, then its result, its
-//   parameters, the With subjects and For Each cursors it still holds, the temporaries its caller
-//   made for it and `Me`; the caller's statement end collects what that leaves unreferenced;
+// - every exit releases, as Excel does, what its With and For Each blocks still hold, in source
+//   order, then its locals and its copies of ByVal parameters in the order of their names
+//   (`src/order/release.ts`), and collects what that leaves unreferenced; the result, the
+//   temporaries its caller made for it and `Me` go with the caller's statement;
 // - an error leaving it releases the same, then collects at its own depth, so its objects terminate
 //   before a caller's handler runs.
 // The pass runs before `LimitInstrumenter`, so the depth is still the procedure's own when the
 // releases queue objects.
-import type { BoundProcedure, ParamSymbol } from 'vba-interpreter/semantic';
-import { exprStmt, method, prop, rtCall, throwStmt } from '../ir/build';
+import type { BoundProcedure, ParamSymbol, VariableSymbol } from 'vba-interpreter/semantic';
+import { isVariant } from 'vba-interpreter/semantic';
+import { exprStmt, lit, method, prop, rtCall, throwStmt } from '../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
 import { holdsObjects } from './analysis';
 import { ME, type ProcContext } from './context';
@@ -26,6 +28,8 @@ import {
 	THROWN,
 } from './internal';
 import type { Lowering } from './lowering';
+import { collectQueue } from './stmt/context';
+import { releaseOrder } from '../../order/release';
 
 const constant = (id: JsId, init: JsExpr): JsStmt => ({ k: 'let', kind: 'const', id, init });
 
@@ -44,8 +48,11 @@ export class LifetimeInstrumenter {
 				: [];
 		if (!this.ctx.lifetime) return mark;
 		out.push(constant(QUEUE, prop(GUARD, 'q')), constant(QUEUE_MARK, prop(QUEUE, 'mark')));
-		const params = this.objectParams().map((p) => this.ctx.frame.get(p) as JsId);
-		if (params.length > 0) out.push(constant(HELD_ARGS, rtCall('hold', ...params)));
+		const params = this.objectParams();
+		if (params.length > 0) {
+			const ids = params.map((p) => this.ctx.frame.get(p) as JsId);
+			out.push(constant(HELD_ARGS, rtCall('hold', lit(this.variants(params)), ...ids)));
+		}
 		if (this.hasMe()) out.push(exprStmt(rtCall('hd', prop(ME, 'value'))));
 		if (this.ctx.program.analysis.asked.has(this.ctx.proc)) out.push(exprStmt(rtCall('bd')));
 		// What was held for the parameters is no longer among the borrows.
@@ -55,7 +62,7 @@ export class LifetimeInstrumenter {
 	/** The body with releases before every return and an error exit that collects. */
 	wrap(body: readonly JsStmt[]): JsStmt[] {
 		if (!this.ctx.lifetime) return [...body];
-		const release = this.releases();
+		const release = this.releases(false);
 		const block = this.block(body, release);
 		const handler: JsStmt[] = [
 			exprStmt(method(RUN_GUARD, 'fail', THROWN, DEPTH)),
@@ -63,11 +70,17 @@ export class LifetimeInstrumenter {
 			...(this.ctx.pins > 0 && !this.ctx.flat
 				? [exprStmt(method(prop(GUARD, 'pins'), 'unpin', PIN_MARK))]
 				: []),
-			...release,
+			...this.releases(true),
 			exprStmt(this.L.settle(rtCall('gcErr', THROWN, DEPTH, QUEUE_MARK))),
 			throwStmt(THROWN),
 		];
 		return [{ k: 'try', block, param: THROWN, handler, finalizer: null }];
+	}
+
+	/** Which of `params` are Variants, as bits, or -1 in plain Basic, where all are held alike. */
+	private variants(params: readonly ParamSymbol[]): number {
+		if (this.ctx.module.basic) return -1;
+		return params.reduce((bits, p, i) => (isVariant(p.type) && i < 31 ? bits | (1 << i) : bits), 0);
 	}
 
 	/** The parameters that can be given an object. */
@@ -85,8 +98,39 @@ export class LifetimeInstrumenter {
 		return this.ctx.module.perInstance;
 	}
 
-	/** What leaving releases, in VBA's order. */
-	private releases(): JsStmt[] {
+	/** What leaving releases, in Excel's order, `failed` with an error. */
+	private releases(failed: boolean): JsStmt[] {
+		if (this.ctx.module.basic) return this.basicReleases();
+		const { result, locals } = this.ctx.proc;
+		const own = (v: VariableSymbol | ParamSymbol): JsId => this.ctx.frame.get(v) as JsId;
+		const params = this.objectParams();
+		const byRef = (p: ParamSymbol): boolean => p.paramArray || p.passing !== 'ByVal';
+		const named = releaseOrder<VariableSymbol | ParamSymbol>([
+			...params.filter((p) => !byRef(p)),
+			...locals.filter((v) => holdsObjects(v.type)),
+		]);
+		const isObject = (p: ParamSymbol): boolean => p.type.kind === 'object';
+		const refs = params.filter(byRef);
+		const given = [...refs.filter(isObject), ...refs.filter((p) => !isObject(p))];
+		const up = (e: JsExpr): JsStmt => exprStmt(rtCall('rlUp', e));
+		const rl = (e: JsExpr): JsStmt => exprStmt(rtCall('rl', e));
+		const holdsResult = result !== null && holdsObjects(result.type);
+		return [
+			...this.ctx.heldBlocks.map(rl),
+			...(holdsResult && failed ? [rl(own(result))] : []),
+			...named.map((v) => rl(own(v))),
+			...given.map((p) => exprStmt(rtCall('rlArg', HELD_ARGS, own(p), lit(true)))),
+			...(params.length > 0 ? [rl(HELD_ARGS)] : []),
+			...(holdsResult && !failed
+				? [exprStmt(rtCall('rlUp', own(result), ...(params.length > 0 ? [HELD_ARGS] : [])))]
+				: []),
+			...(this.hasMe() ? [failed ? rl(prop(ME, 'value')) : up(prop(ME, 'value'))] : []),
+			...(failed ? [] : [collectQueue(this.L)]),
+		];
+	}
+
+	/** Plain Basic lets go of its locals from the last declared to the first. */
+	private basicReleases(): JsStmt[] {
 		const proc: BoundProcedure = this.ctx.proc;
 		const variables = [...(proc.result ? [proc.result] : []), ...proc.locals].filter((v) =>
 			holdsObjects(v.type),
@@ -94,10 +138,9 @@ export class LifetimeInstrumenter {
 		const rl = (e: JsExpr): JsExpr => rtCall('rl', e);
 		const params = this.objectParams();
 		return [
-			...this.ctx.heldGroups.map(rl),
 			...variables.reverse().map((v) => rl(this.ctx.frame.get(v) as JsId)),
 			...[...params].reverse().map((p) => this.releaseParam(p)),
-			...[...this.ctx.heldWith, ...this.ctx.heldEach].map(rl),
+			...this.ctx.heldBlocks.map(rl),
 			...(params.length > 0 ? [rl(HELD_ARGS)] : []),
 			...(this.hasMe() ? [rl(prop(ME, 'value'))] : []),
 		].map(exprStmt);

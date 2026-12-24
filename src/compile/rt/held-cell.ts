@@ -55,8 +55,9 @@ export class ConvertedRef extends HeldCell {
 }
 
 /**
- * A ByRef Variant parameter given the variable `to`, declared as an object: `p = 5` is a Let to the
- * object it holds, and `to` takes what it holds when the call ends.
+ * A ByRef Variant parameter given the variable `to`, declared as a class: `p = 5` is a Let to the
+ * object it holds, and `to` takes what it holds when the call ends. (One declared As Object is the
+ * parameter itself.)
  */
 export class LentRef extends ConvertedRef {
 	constructor(to: Ref, value: Value) {
@@ -97,14 +98,21 @@ export class KeptRef implements Ref {
 
 /**
  * Ends a call that returned `result`: the variables of another type than their ByRef parameters
- * take the parameters' values. Each is stored; the first error is the caller's.
+ * take the parameters' values. Each is stored; the first error is the caller's. `replaced` is given
+ * the values that go.
  */
-export function writeBack<T>(result: T, refs: readonly unknown[]): T {
+export function writeBack<T>(
+	result: T,
+	refs: readonly unknown[],
+	replaced?: (old: Value) => void,
+): T {
 	let failure: { readonly error: unknown } | undefined;
 	for (const ref of refs) {
 		if (!(ref instanceof ConvertedRef)) continue;
+		const old = replaced && ref.vt === 9 ? ref.to.get() : null;
 		try {
 			ref.to.set(ref.get());
+			if (old) replaced?.(old);
 		} catch (error) {
 			failure ??= { error };
 		}

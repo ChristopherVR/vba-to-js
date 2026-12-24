@@ -12,6 +12,7 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { OWNED_FIELDS } from '../bridge/names';
+import { releaseOrder } from '../order/release';
 import { call, exprStmt, id, lit, str, type ClassMember, type Expr, type Stmt } from '../ts/ast';
 import type { ModuleContext, ProcedureContext } from './context';
 import type { ExpressionTranslator } from './expressions';
@@ -79,20 +80,27 @@ function touchesObjects(bound: BoundProgram, p: BoundProcedure): boolean {
 }
 
 /**
- * What a procedure holds while it runs, in the reverse of the order it gives them up: its ByVal
- * parameters, its result and its variables. A cell counts for itself; naming it here releases it.
- * Only once its body is translated (`complete`) is it known which undeclared names are variables.
+ * What a procedure holds while it runs, in the reverse of the order it gives them up: its result
+ * first, when it fails, then its variables in the order of their names (`src/order/release.ts`),
+ * then its ByVal object parameters, which its caller keeps meanwhile. One that is given another
+ * object, and a Variant, is a variable like the others. A cell counts for itself; naming it here
+ * releases it. Only once its body is translated (`complete`) is it known which undeclared names are
+ * variables.
  */
 export function objectSlots(proc: ProcedureContext, complete = false): Expr[] | undefined {
 	const bp = proc.procedure;
 	if (!proc.ctx.facts.counting.has(bp)) return undefined;
-	const slots: Expr[] = [];
-	for (const p of bp.params)
-		if (
-			p.paramArray ? proc.ctx.facts.arrayRests.has(p) : p.passing === 'ByVal' && holdsObject(p.type)
-		)
-			slots.push(id(proc.localName(p)));
-	if (proc.resultName && bp.result && holdsObject(bp.result.type)) slots.push(id(proc.resultName));
+	const { basic } = proc.ctx.module;
+	const given: Expr[] = [];
+	const named: { readonly name: string; readonly slot: Expr }[] = [];
+	for (const p of bp.params) {
+		const slot = id(proc.localName(p));
+		if (p.paramArray) {
+			if (proc.ctx.facts.arrayRests.has(p)) given.push(slot);
+		} else if (p.passing !== 'ByVal' || !holdsObject(p.type)) continue;
+		else if (basic || (p.type.kind === 'object' && !p.usage.setWritten)) given.push(slot);
+		else named.push({ name: p.name, slot });
+	}
 	for (const local of bp.locals) {
 		if (local.scope !== 'local' || !holdsObject(local.type)) continue;
 		// A name that only the host object answers for has no variable.
@@ -104,9 +112,13 @@ export function objectSlots(proc: ProcedureContext, complete = false): Expr[] | 
 		)
 			continue;
 		proc.hoisted.add(local);
-		slots.push(id(proc.localName(local)));
+		named.push({ name: local.name, slot: id(proc.localName(local)) });
 	}
-	return slots;
+	const result =
+		proc.resultName && bp.result && holdsObject(bp.result.type) ? [id(proc.resultName)] : [];
+	if (basic) return [...given, ...result, ...named.map((v) => v.slot)];
+	const released = releaseOrder(named).map((v) => v.slot);
+	return [...given.reverse(), ...released.reverse(), ...result];
 }
 
 /** Whether evaluating `e` can make an object or run a procedure, and so drop an object. */
@@ -170,6 +182,16 @@ export function untested(x: ExpressionTranslator, test: Expr): Expr | undefined 
 const isVariable = (x: ExpressionTranslator, e: Expression): boolean =>
 	x.order.isPlace(e) || (e.kind === 'Name' && x.ctx.bound.binding(e)?.kind === 'variable');
 
+/**
+ * What tells a block's subject from the others of its procedure, which gives up those of variables
+ * and object expressions in source order, then the others (`.5`). A loop's is negative.
+ */
+export function subjectSlot(x: ExpressionTranslator, offset: number, subject: Expression): Expr {
+	const object =
+		x.ctx.module.basic || x.typeOf(subject).kind === 'object' || isVariable(x, subject);
+	return lit(`${offset}${object ? '' : '.5'}`);
+}
+
 /** What a For Each walks: held at least until the loop ends, whatever a variable is set to. */
 export function heldCollection(
 	x: ExpressionTranslator,
@@ -181,7 +203,7 @@ export function heldCollection(
 	const locked = type.kind === 'array' && s.collection.kind === 'Name';
 	if (!x.proc?.objectSlots || locked || !holdsObject(type)) return { source, release: [] };
 	const hold = x.helper('withSubject');
-	const slot = lit(String(-s.span.start.offset));
+	const slot = subjectSlot(x, -s.span.start.offset, s.collection);
 	// What no variable holds lives until the loop starts again or the procedure ends.
 	const kept = !x.ctx.module.basic && !isVariable(x, s.collection);
 	const held = call(hold, [slot, source, ...(kept ? [lit('true')] : [])]);
@@ -205,6 +227,10 @@ export function countObjects(
 	);
 	const begin = [slots.length ? read : none, proc.ctx.isClass ? id('this') : none];
 	if (cells.length) begin.push({ kind: 'array', items: cells.map((p) => id(proc.localName(p))) });
+	if (proc.ctx.module.basic) {
+		while (begin.length < 3) begin.push(none);
+		begin.push(lit('true'));
+	}
 	while (begin.at(-1) === none) begin.pop();
 	const lent = params.flatMap((p): Expr[] => {
 		const name = id(proc.localName(p));

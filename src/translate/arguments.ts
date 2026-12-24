@@ -14,7 +14,7 @@ import { checkedClasses, declaredClasses } from './coerce';
 import { nullableStore, warnPlain } from './null-text';
 import { call, castTo, id, present, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
-import { heldOperand, isHelper } from './held';
+import { heldOperand, isHeldOperand, isHelper } from './held';
 import { holdsObject } from './lifetime';
 import { ReferenceTranslator } from './references';
 
@@ -105,7 +105,11 @@ export class ArgumentTranslator {
 				// Preserve explicit parentheses even for scalar temporaries on reversal.
 				if (a.value?.kind === 'Paren' && !givesValue(this.x.ctx.bound, a.value))
 					value = call(this.x.helper('copyArgument'), [value]);
-				if (a.value && keeps) value = this.refs.held(value, this.makesObject(a.value));
+				if (a.value && keeps) value = this.kept(value, a.value);
+				// The statement holds an array made for the call, whose parameter is a copy.
+				const array = a.value && ['variant', 'array'].includes(this.x.typeOf(a.value).kind);
+				if (array && !this.x.ctx.module.basic && isHeldOperand(this.x, value))
+					value = call(this.x.helper('copyArray'), [value]);
 			}
 			const out = a.name ? call(this.x.helper('namedArg'), [str(a.name.name), value]) : value;
 			if (value !== out && this.arrayRefs.has(value)) this.arrayRefs.add(out);
@@ -166,7 +170,7 @@ export class ArgumentTranslator {
 					// An element of the array a Variant holds.
 					(e.kind === 'CallOrIndex' && site.restPassing?.[i] === 'ref' ? e : undefined));
 			if (place) return this.lateReference(place, true);
-			const value = this.erased(e, site.rest.slice(i + 1)) ?? this.kept(variantExpr(this.x, e), e);
+			const value = this.erased(e, site.rest.slice(i + 1)) ?? this.element(e, linked);
 			// Parentheses keep the variable from what the procedure stores.
 			return linked && e.kind === 'Paren' && !givesValue(this.x.ctx.bound, e)
 				? call(this.x.helper('copyArgument'), [value])
@@ -319,18 +323,26 @@ export class ArgumentTranslator {
 			const value = this.x.ctx.facts.indexedVariantRefs.has(param)
 				? this.copyVariantArray(e, param, expr)
 				: expr;
-			return this.refs.temporary(e, value, holdsObject(param.type));
+			return this.refs.temporary(
+				e,
+				this.converts(e, param) ? this.refs.held(value, true) : value,
+				holdsObject(param.type),
+				param.type.kind === 'variant',
+			);
 		}
 		// The parameter is given a copy of an array, which is then what lives while the rest runs.
-		const copied = param.passing === 'ByVal' && param.type.kind !== 'object';
+		const copied =
+			param.type.kind !== 'object' && (param.passing === 'ByVal' || this.makesObject(e));
 		const waits = copied && this.x.proc?.operands.delete(e) === true;
 		const given = nullableStore(this.x, param, e) ?? this.x.coerced(e, param.type);
 		const coerced = param.type.kind === 'object' ? this.objectGiven(e, param, given) : given;
 		const own = param.passing === 'ByVal' ? this.copyVariantArray(e, param, coerced) : coerced;
-		const value = this.refs.held(
-			waits ? heldOperand(this.x, own) : own,
-			holdsObject(param.type) && (this.makesObject(e) || this.isReplaced(param)),
-		);
+		const made = holdsObject(param.type) && (this.makesObject(e) || this.isReplaced(param));
+		const variant = param.type.kind === 'variant';
+		const value =
+			waits && !(variant && made)
+				? heldOperand(this.x, own, variant)
+				: this.refs.held(own, made, variant);
 		return param.optional && param.type.kind === 'variant'
 			? call(this.x.helper('optionalValue'), [value])
 			: value;
@@ -353,14 +365,31 @@ export class ArgumentTranslator {
 			: call(this.x.helper('asObject'), [value, ...classes]);
 	}
 
+	/** A ParamArray that is written to holds what is made for it by itself. */
+	private element(e: Expression, linked: boolean): Expr {
+		if (!linked || this.x.ctx.module.basic || !this.makesObject(e))
+			return this.kept(variantExpr(this.x, e), e);
+		this.x.proc?.operands.delete(e);
+		const value = variantExpr(this.x, e);
+		return this.x.proc?.objectSlots ? heldOperand(this.x, value, true) : value;
+	}
+
 	/** `value`, the translated `e`, for a procedure that `CallByName` calls. */
 	kept(value: Expr, e: Expression | null | undefined): Expr {
 		return this.refs.held(value, !!e && this.makesObject(e));
 	}
 
+	/** An object made for a ByRef parameter is its own: the statement holds one it converts to a class. */
+	private converts(e: Expression, param: ParamSymbol): boolean {
+		if (this.x.ctx.module.basic || param.type.kind !== 'object') return false;
+		const from = this.x.typeOf(e);
+		const other = from.kind === 'variant' || (from.kind === 'object' && from.className === null);
+		return param.type.className !== null && other && this.makesObject(e);
+	}
+
 	/** A ByVal parameter that is given another object: what it was called with waits for the call. */
 	private isReplaced(param: ParamSymbol): boolean {
-		return param.passing === 'ByVal' && param.usage.setWritten;
+		return param.passing === 'ByVal' && param.type.kind === 'object' && param.usage.setWritten;
 	}
 
 	/** Whether `e` can give an object that nothing else holds. */

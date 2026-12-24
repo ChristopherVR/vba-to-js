@@ -127,7 +127,7 @@ export class ControlLowerer {
 		// The block holds its subject: entering it again (GoTo) replaces it, End With releases it, and
 		// leaving by Exit or GoTo keeps it until the procedure leaves.
 		const held = holds ? (place ? ctx.declare(ctx.temp('subject')) : temp) : null;
-		if (held) ctx.heldWith.push(held);
+		if (held) ctx.holdBlock(held, block.subjectType, L.calls.args.isReference(s.object));
 		const enter: JsStmt[] = [];
 		if (place) {
 			ctx.withRefs.add(block.id);
