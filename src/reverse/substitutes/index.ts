@@ -85,7 +85,10 @@ export class Substitutes {
 				return this.x.write(e.argument);
 			case 'SequenceExpression': {
 				const last = e.expressions.at(-1) as B.Expression;
-				for (const p of e.expressions.slice(0, -1)) this.x.before(() => this.effect(p, p));
+				for (const p of e.expressions.slice(0, -1))
+					this.x.before(() => {
+						for (const line of this.effect(p, p)) this.x.st.emit(line);
+					});
 				return this.x.write(last);
 			}
 			case 'AssignmentExpression': {

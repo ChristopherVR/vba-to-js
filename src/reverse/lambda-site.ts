@@ -14,6 +14,7 @@ import type * as B from '@babel/types';
 import { vbaIdentifier } from '../bridge/names';
 import type { ModuleContext } from './context';
 import type { GeneratedClass } from './generated';
+import { COM_MEMBERS } from './legal-names';
 import { NameAllocator } from './names-alloc';
 import {
 	analyseCaptures,
@@ -98,7 +99,7 @@ export class LambdaSite {
 	envClass(owner: Owner, a: CaptureAnalysis): { name: string; fields: Map<Binding, string> } {
 		const known = this.envClasses.get(owner);
 		if (known) return known;
-		const names = new NameAllocator(['Parent']);
+		const names = new NameAllocator(['Parent', ...COM_MEMBERS]);
 		const fields = new Map<Binding, string>();
 		for (const b of a.fields.get(owner) ?? []) fields.set(b, names.fresh(vbaIdentifier(b.name)));
 		const cls = this.ctx.generated.addClass(`${this.ctx.info.name}Env`, () => [

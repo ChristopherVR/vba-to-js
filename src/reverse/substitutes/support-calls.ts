@@ -3,12 +3,13 @@
 import type * as B from '@babel/types';
 import { supportName, type SupportCall } from '../desugar/support-call';
 import type { ExpressionWriter } from '../expressions';
+import { proxyClass } from './proxies';
 import { atom, stringOut, type Out } from '../syntax';
 import { PROMISE, heldArray, typeNamed, type VbaType } from '../types';
 
 /** Procedures that give a promise. */
 const PROMISES = /^Promise(?:New|Start|Continue|Then|Last|Join|Of|Rejected)$/;
-const RESULTS: Readonly<Record<string, string>> = { TimerStart: 'Long', IsPromise: 'Boolean' };
+const RESULTS: Readonly<Record<string, string>> = { TimerStart: 'Long', IsPromise: 'Boolean', ReflectSet: 'Boolean', ReflectDelete: 'Boolean' };
 
 const isErrorType = (t: B.TSType): boolean =>
 	t.type === 'TSTypeReference' &&
@@ -28,10 +29,23 @@ export class SupportCalls {
 				? 'Empty'
 				: this.x.text(a as B.Expression);
 		});
-		return { name: this.x.ctx.generated.support.call(name), args: args.join(', ') };
+		const { generated, options } = this.x.ctx;
+		if (name === 'ProxyNew') {
+			const [target] = e.arguments;
+			const t = target ? this.x.kindOf(target) : null;
+			if (t && t.dict !== 'record' && !t.json && (t.object || t.array || t.list || t.dict))
+				this.x.ctx.unsupported(
+					e,
+					'A Proxy has a VBA form for an object literal, a record or a function: write a class whose Property procedures do the work',
+				);
+			args.unshift(`New ${proxyClass(generated, options.indent)}`);
+		}
+		return { name: generated.support.call(name), args: args.join(', ') };
 	}
 
 	call(e: B.CallExpression): Out | null {
+		const symbol = this.symbolCall(e);
+		if (symbol) return symbol;
 		const c = this.written(e);
 		return c && atom(`${c.name}(${c.args})`);
 	}
@@ -53,9 +67,26 @@ export class SupportCalls {
 		return RESULTS[name] ? typeNamed(RESULTS[name]) : null;
 	}
 
+	/** `s.toString()` of a symbol. */
+	private symbolCall(e: B.CallExpression): Out | null {
+		const c = e.callee;
+		if (c.type !== 'MemberExpression' || c.computed || c.property.type !== 'Identifier') return null;
+		if (c.property.name !== 'toString' || !this.x.kindOf(c.object)?.symbol) return null;
+		return this.symbolText(c.object);
+	}
+
+	/** A symbol as text: `Symbol(description)`. */
+	symbolText(e: B.Expression): Out {
+		return atom(`${this.x.ctx.generated.support.call('SymbolText')}(${this.x.text(e)})`);
+	}
+
 	/** `e.message` of a rejection's reason or of a value taken as an Error: the value itself. */
 	member(e: B.MemberExpression | B.OptionalMemberExpression): Out | null {
 		if (e.computed || e.property.type !== 'Identifier' || !this.x.ctx.handwritten) return null;
+		if (e.property.name === 'description' && this.x.kindOf(e.object)?.symbol)
+			return atom(
+				`${this.x.ctx.generated.support.call('SymbolDescription')}(${this.x.text(e.object)})`,
+			);
 		if (!this.isError(e.object)) return null;
 		if (e.property.name === 'message') return this.x.sub.library.text(e.object);
 		return e.property.name === 'name' ? stringOut('Error') : null;

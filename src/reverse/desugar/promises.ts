@@ -8,6 +8,7 @@
 // - one that is started and left to go on gives a promise and is divided at its awaits (suspend.ts);
 // - a procedure that no other calls runs what is left in the queue before it ends.
 import type * as B from '@babel/types';
+import { NameAllocator } from '../names-alloc';
 import { spanOf } from '../source';
 import { AsyncNames, locals, promised, returned, targetOf, unmark, type Routine } from './async-names';
 import { declared, type HandFile, type Project } from './files';
@@ -258,6 +259,8 @@ class Promises {
 		if (node.returnType) node.returnType = typed(typeRef(' Promise'));
 		let whole: B.ArrowFunctionExpression;
 		try {
+			// Tried on a copy, as a body that cannot be divided stays as it is.
+			new Divider(new NameAllocator()).divide(copyOf(statements));
 			whole = new Divider(this.project.names).divide(statements);
 		} catch (error) {
 			if (!(error instanceof NotDivided)) throw error;

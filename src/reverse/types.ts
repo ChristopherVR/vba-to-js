@@ -41,6 +41,8 @@ export interface VbaType {
 	readonly promise?: boolean;
 	/** What a promise was rejected with, or an Error held as a value: its message. */
 	readonly error?: boolean;
+	/** A symbol: a text no other value has. */
+	readonly symbol?: boolean;
 	/** What JSON.parse gave, or a part of it: a Dictionary, an array or a value. */
 	readonly json?: boolean;
 	/** A VBScript.RegExp, with its flags and group names when they are known. */
@@ -104,6 +106,7 @@ const LIBRARY: Readonly<Record<string, VbaType>> = {
 	' bigint': BIGINT,
 	' Promise': PROMISE,
 	' Error': ERROR_VALUE,
+	' Symbol': { ...scalar('String'), symbol: true },
 };
 
 /** A function value. */

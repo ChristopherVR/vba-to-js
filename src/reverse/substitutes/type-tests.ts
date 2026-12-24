@@ -20,6 +20,7 @@ export class TypeTests {
 
 	/** `typeof x` as a value. */
 	typeOf(arg: B.Expression): Out {
+		if (this.x.kindOf(arg)?.symbol) return stringOut('symbol');
 		this.x.ctx.substitute(
 			arg,
 			'typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)',
@@ -61,7 +62,10 @@ export class TypeTests {
 	/** `typeof x === kind`. */
 	private typeIs(arg: B.Expression, kind: string): Out {
 		const v = this.x.text(arg);
+		if (this.x.kindOf(arg)?.symbol) return atom(kind === 'symbol' ? 'True' : 'False');
 		switch (kind) {
+			case 'symbol':
+				return atom(`${this.support.call('IsSymbol')}(${v})`);
 			case 'string':
 				return { text: `VarType(${v}) = vbString`, prec: PREC.compare };
 			case 'boolean':

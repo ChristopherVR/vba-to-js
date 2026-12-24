@@ -5,12 +5,16 @@
 import { localClasses } from './local-classes';
 import { plainCalls } from './calls';
 import { Project, type HandFile } from './files';
+import { constantCode } from './constant-code';
+import { globals } from './globals';
 import { generators } from './generators';
 import { basesOf, dropDeclarations, Inheritance, type Bases } from './inherit';
 import { ownNames } from './own-names';
 import { promises } from './promises';
 import { privateNames } from './private-names';
+import { proxies } from './proxies';
 import { Statics } from './statics';
+import { symbols } from './symbols';
 import { libraryTypes } from './type-names';
 import type { NameAllocator } from '../names-alloc';
 
@@ -22,6 +26,10 @@ export function desugar(files: readonly HandFile[], names: NameAllocator): Bases
 	if (!files.length) return new Map();
 	const project = new Project(files, names);
 	libraryTypes(project);
+	constantCode(project);
+	globals(project);
+	symbols(project);
+	proxies(project);
 	promises(project);
 	plainCalls(project);
 	generators(project);

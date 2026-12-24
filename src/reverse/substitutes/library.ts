@@ -228,6 +228,7 @@ export class LibraryWriter {
 	/** A value as text, as TypeScript writes it (`true`, `undefined`, `1,2`). */
 	text(e: B.Expression): Out {
 		const t = this.x.kindOf(e);
+		if (t?.symbol) return this.x.sub.support.symbolText(e);
 		const o = this.x.write(e);
 		if (isString(t) && !t?.list) return o;
 		if (t?.big) return atom(`CStr(${o.text})`);

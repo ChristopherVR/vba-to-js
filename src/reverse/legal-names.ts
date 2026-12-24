@@ -11,7 +11,7 @@ import type { ProgramInfo } from './program-info';
 import { isVbaKeyword } from '../bridge/vba-names';
 
 /** Members every object of COM has, which a class module cannot declare. */
-const COM_MEMBERS: ReadonlySet<string> = new Set([
+export const COM_MEMBERS: ReadonlySet<string> = new Set([
 	...['queryinterface', 'addref', 'release', 'invoke'],
 	...['gettypeinfo', 'gettypeinfocount', 'getidsofnames'],
 ]);

@@ -13,6 +13,8 @@ import { BIGINT_PROCEDURES } from './support-bigint';
 import { JSON_PROCEDURES } from './support-json';
 import { MATH_PROCEDURES } from './support-math';
 import type { SupportProcedure } from './support-procedure';
+import { PROXY_PROCEDURES } from './support-proxies';
+import { SYMBOL_PROCEDURES } from './support-symbols';
 import { PROMISE_PROCEDURES } from './support-promises';
 import { REGEXP_PROCEDURES } from './support-regexp';
 import { STRING_PROCEDURES } from './support-strings';
@@ -29,6 +31,8 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...JSON_PROCEDURES,
 	...BIGINT_PROCEDURES,
 	...PROMISE_PROCEDURES,
+	...SYMBOL_PROCEDURES,
+	...PROXY_PROCEDURES,
 };
 
 export class SupportLibrary {
@@ -51,12 +55,22 @@ export class SupportLibrary {
 		return `${this.name}.${procedure}`;
 	}
 
+	/** Procedures written in another form for this project. */
+	private replaced: Readonly<Record<string, SupportProcedure>> = {};
+
+	/** Writes procedures in another form, those used so far too. */
+	replace(procedures: Readonly<Record<string, SupportProcedure>>): void {
+		this.replaced = { ...this.replaced, ...procedures };
+		for (const [name, { uses }] of Object.entries(procedures))
+			if (this.used.has(name)) for (const u of uses) this.use(u);
+	}
+
 	/** The names of every procedure the module can hold. */
 	static readonly all: readonly string[] = Object.keys(PROCEDURES);
 
 	private use(procedure: string): void {
 		if (this.used.has(procedure)) return;
-		const p = PROCEDURES[procedure];
+		const p = this.replaced[procedure] ?? PROCEDURES[procedure];
 		if (!p) throw new Error(`No support procedure ${procedure}`);
 		this.used.add(procedure);
 		for (const u of p.uses) this.use(u);
@@ -97,7 +111,7 @@ export class SupportLibrary {
 		const procedures = [
 			...Object.entries(PROCEDURES)
 				.filter(([name]) => this.used.has(name))
-				.map(([, p]) => p),
+				.map(([name, p]) => this.replaced[name] ?? p),
 			...[...this.factories.values()].map((f) => f.procedure),
 		];
 		for (const p of procedures) out.push(...(p.declares ?? []));
