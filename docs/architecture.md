@@ -181,6 +181,10 @@ refuses to have declared: keywords, which the writers put in brackets, and COM's
 operand reads and changes, and `OperandOrder` keeps an operand in a temporary when a later one would change it.
 An expression is written once, taken back with `checkpoint.ts`, and written again only when two operands meet.
 
+`reverse/aliases/` finds the arrays a program holds under several names, which VBA would copy, and says what to
+store back after a change, or reports an error. `static-types.ts`, `object-types.ts` and `shapes.ts` give nested
+objects their types.
+
 What VBA has no form for goes through `Substitutes` (`reverse/substitutes/`), one small class per
 construct family, each reporting a `substitute` warning: `IterationWriter` (`for ... in`, `for ...
 of`), `LambdaWriter` and `Environments` (function values and closures, with `capture.ts`
