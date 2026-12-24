@@ -242,7 +242,7 @@ Public Function moveNext() As Boolean
     Select Case at
         Case 0
             nHeld.value = nHeld.value - 1
-            TsSupport.LetAny current, nHeld.value
+            current = nHeld.value
             state = 0
             moveNext = True
         Case Else
@@ -283,7 +283,7 @@ Public Function moveNext() As Boolean
     Select Case at
         Case 0
             nHeld.value = nHeld.value + 1
-            TsSupport.LetAny current, nHeld.value
+            current = nHeld.value
             state = 0
             moveNext = True
         Case Else

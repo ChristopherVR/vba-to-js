@@ -73,6 +73,7 @@ export class Environments {
 			const plain = v?.vbaName ?? this.x.name(b.name);
 			const path = `${local}.${cls.fields.get(b)}`;
 			st.emit(this.x.store(path, id, plain, v?.type ?? null));
+			if (v) b.type = v.type;
 			this.x.proc.bind(b.name, { vbaName: path, type: v?.type ?? VARIANT, ref: false });
 			copied.push({ plain, path });
 		}
@@ -152,11 +153,8 @@ export class Environments {
 				? this.ctx.program.typeOf(annotation.typeAnnotation)
 				: null;
 		const type = declared ?? (d.init ? this.x.kindOf(d.init) : null) ?? VARIANT;
-		this.x.proc.bind(d.id.name, {
-			vbaName: p,
-			type: this.ctx.handwritten ? heldArray(type) : type,
-			ref: false,
-		});
+		b.type = this.ctx.handwritten ? heldArray(type) : type;
+		this.x.proc.bind(d.id.name, { vbaName: p, type: b.type, ref: false });
 		if (d.init) lines.push(this.x.store(p, d.init, this.x.text(d.init), declared));
 		return true;
 	}

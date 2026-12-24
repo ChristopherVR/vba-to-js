@@ -1,6 +1,7 @@
 // The model of the capture analysis (capture.ts): the scopes it resolves names in, the bindings
 // they declare, and what the analysis records for the writers.
 import type * as B from '@babel/types';
+import type { VbaType } from '../types';
 
 /** A function or a loop: what owns an environment. */
 export type Owner = B.Node;
@@ -19,6 +20,8 @@ export interface Binding {
 	/** A function: a nested function declaration, or a variable made from a function expression. */
 	readonly callable: boolean;
 	captured: boolean;
+	/** The type it was declared with, once its declaration is written. */
+	type?: VbaType;
 }
 
 export interface CaptureAnalysis {

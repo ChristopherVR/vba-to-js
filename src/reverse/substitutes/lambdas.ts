@@ -19,6 +19,12 @@ import { immediateFunction } from './inline-callbacks';
 import { LambdaSite, type LambdaProcedure } from '../lambda-site';
 import type { FunctionLike } from '../function-shape';
 
+/** What every object has, besides its own items. */
+const OBJECT_METHODS: ReadonlySet<string> = new Set([
+	...['hasOwnProperty', 'toString', 'valueOf', 'toLocaleString', 'isPrototypeOf'],
+	'propertyIsEnumerable',
+]);
+
 const isFunctionNode = (
 	n: B.Node,
 ): n is B.ArrowFunctionExpression | B.FunctionExpression | B.FunctionDeclaration =>
@@ -65,6 +71,11 @@ export class LambdaWriter {
 			for (const s of node.body.body)
 				if (s.type === 'FunctionDeclaration' && this.isValueFunction(s))
 					this.makeLocalFunction(s, st);
+	}
+
+	/** The type of a variable that a closure shares with the function around it. */
+	capturedType(e: B.Identifier): VbaType | null {
+		return this.analysis?.references.get(e)?.type ?? null;
 	}
 
 	/** An identifier that is a captured variable (its field) or a module function used as a value. */
@@ -194,6 +205,23 @@ export class LambdaWriter {
 		return null;
 	}
 
+	/** The function a `const` of the module holds, when it says what it returns. */
+	private moduleValue(name: string): B.ArrowFunctionExpression | B.FunctionExpression | null {
+		if (this.x.proc.locals.has(name.toLowerCase())) return null;
+		for (const s of this.ctx.info.source.program?.body ?? []) {
+			const d = s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s;
+			if (d.type !== 'VariableDeclaration' || d.kind !== 'const') continue;
+			for (const { id, init } of d.declarations)
+				if (id.type === 'Identifier' && id.name === name)
+					return (init?.type === 'ArrowFunctionExpression' ||
+						init?.type === 'FunctionExpression') &&
+						init.returnType
+						? init
+						: null;
+		}
+		return null;
+	}
+
 	/** The name hoisted procedures start with: the procedure they come from. */
 	private rootName(): string {
 		const own = this.env.fn ? this.ctx.lambdas?.hoisted.get(this.env.fn) : undefined;
@@ -273,7 +301,17 @@ export class LambdaWriter {
 		}
 		if (c.type === 'MemberExpression' || c.type === 'CallExpression') {
 			const t = this.x.kindOf(c);
-			if (t?.callable) return this.x.text(c);
+			// `o.add(1)` of an object literal: the item is a function.
+			if (
+				c.type === 'MemberExpression' &&
+				this.ctx.handwritten &&
+				this.x.kindOf(c.object)?.dict === 'record' &&
+				!(c.property.type === 'Identifier' && OBJECT_METHODS.has(c.property.name) && !c.computed)
+			)
+				return this.x.text(c);
+			// What a call gives is called only when it is a function.
+			if (t?.callable || (c.type === 'CallExpression' && !t && this.ctx.handwritten))
+				return this.x.text(c);
 		}
 		return null;
 	}
@@ -282,7 +320,9 @@ export class LambdaWriter {
 	resultType(e: B.CallExpression): VbaType | null {
 		const inline = immediateFunction(e);
 		if (inline) return resultTypeOf(inline, this.ctx);
-		return null;
+		if (e.callee.type !== 'Identifier' || !this.ctx.handwritten) return null;
+		const made = this.x.proc.lookup(e.callee.name) && this.moduleValue(e.callee.name);
+		return made ? resultTypeOf(made, this.ctx) : null;
 	}
 }
 

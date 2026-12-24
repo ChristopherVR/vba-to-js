@@ -8,7 +8,7 @@
 // methods (VBA's interfaces are classes whose procedures are empty). Each such module reads only
 // the comments in its own lines.
 import type * as B from '@babel/types';
-import type { Bases } from './desugar';
+import type { Bases, CollectionKind, Collections, Desugared } from './desugar';
 import { recordFactory } from './record-factory';
 import { classInfoOf, initialType, isMethodInterface, type ClassInfo } from './class-info';
 import type { ReversedModuleKind } from './options';
@@ -79,12 +79,20 @@ export class ProgramInfo implements TypeNames {
 	private readonly classNames = new Set<string>();
 	/** What the modules of hand-written files use of each other's variables. */
 	readonly uses: ModuleUses;
+	private readonly bases: Bases;
+	/** The classes that extend Map, Set or Array, and hold one. */
+	readonly collections: Collections;
+	/** The class of errors that are objects, in a program that has them. */
+	readonly errorClass: string | null;
 
 	constructor(
 		files: readonly { readonly fileName: string; readonly source: TsSource }[],
 		private readonly helpersModule: string,
-		private readonly bases: Bases = new Map(),
+		found: Partial<Desugared> = {},
 	) {
+		this.bases = found.bases ?? new Map();
+		this.collections = found.collections ?? new Map();
+		this.errorClass = found.errorClass ?? null;
 		// Pass 1: the names of classes, records and enums, which the types below depend on.
 		for (const f of files) {
 			const handwritten = !fileHeader(f.source, helpersModule).translated;
@@ -168,12 +176,35 @@ export class ProgramInfo implements TypeNames {
 		return null;
 	}
 
+	/** Whether an object of the program may say itself what it is as text. */
+	get hasToString(): boolean {
+		return [...this.classes.values()].some((c) => c.members.has('tostring'));
+	}
+
 	isClass(name: string): boolean {
 		return this.classNames.has(lower(name)) || !this.records.has(lower(name));
 	}
 
 	isBase(name: string): boolean {
 		return this.bases.has(lower(name));
+	}
+
+	/** The function a name stands for in a hand-written file. */
+	functionDeclaration(name: string): B.FunctionDeclaration | null {
+		for (const m of this.files) {
+			if (!m.handwritten) continue;
+			for (const st of m.source.program?.body ?? []) {
+				const d = declarationOf(st);
+				if (d.type === 'FunctionDeclaration' && d.id?.name === name) return d;
+			}
+		}
+		return null;
+	}
+
+	/** The classes that extend a collection. */
+	collectionClasses(kind: CollectionKind): readonly string[] {
+		const held = [...this.collections].filter(([, c]) => c.kind === kind);
+		return held.map(([name]) => this.classes.get(name)?.name ?? name);
 	}
 
 	/** The classes `x instanceof name` is true of. */

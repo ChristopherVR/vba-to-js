@@ -558,13 +558,11 @@ Public Function moveNext() As Boolean
                     Else
                         current = i
                         state = 10
-                        On Error GoTo 0
                         moveNext = True
                         Exit Function
                     End If
                 Else
                     TsSupport.LetAny current, Empty
-                    On Error GoTo 0
                     moveNext = False
                     Exit Function
                 End If
@@ -626,7 +624,6 @@ Public Function moveNext() As Boolean
             Case 11
                 handler = 0
                 TsSupport.LetAny current, returned
-                On Error GoTo 0
                 moveNext = False
                 Exit Function
             Case 12
@@ -647,7 +644,6 @@ Public Function moveNext() As Boolean
                 Err.Raise vbObjectError + 513, , pending
             Case Else
                 TsSupport.LetAny current, Empty
-                On Error GoTo 0
                 moveNext = False
                 Exit Function
         End Select
@@ -745,14 +741,12 @@ Public Function moveNext() As Boolean
                 handler = 4
                 current = "in"
                 state = 5
-                On Error GoTo 0
                 moveNext = True
                 Exit Function
             Case 1
                 handler = 0
                 current = "after"
                 state = 12
-                On Error GoTo 0
                 moveNext = True
                 Exit Function
             Case 2
@@ -763,7 +757,6 @@ Public Function moveNext() As Boolean
             Case 3
                 current = "finally"
                 state = 11
-                On Error GoTo 0
                 moveNext = True
                 Exit Function
             Case 4
@@ -771,7 +764,6 @@ Public Function moveNext() As Boolean
                 eMessage = failure
                 current = "caught " & eMessage
                 state = 9
-                On Error GoTo 0
                 moveNext = True
                 Exit Function
             Case 5
@@ -787,7 +779,6 @@ Public Function moveNext() As Boolean
                     End If
                     current = "ok"
                     state = 8
-                    On Error GoTo 0
                     moveNext = True
                     Exit Function
                 End If
@@ -799,7 +790,6 @@ Public Function moveNext() As Boolean
             Case 7
                 handler = 0
                 TsSupport.LetAny current, returned
-                On Error GoTo 0
                 moveNext = False
                 Exit Function
             Case 8
@@ -837,12 +827,10 @@ Public Function moveNext() As Boolean
                 at = after
             Case 12
                 current = "ret"
-                On Error GoTo 0
                 moveNext = False
                 Exit Function
             Case Else
                 TsSupport.LetAny current, Empty
-                On Error GoTo 0
                 moveNext = False
                 Exit Function
         End Select
@@ -958,7 +946,6 @@ Public Function moveNext() As Boolean
                     TsSupport.LetAny current, inner.current
                     TsSupport.LetAny sent, Empty
                     state = 4
-                    On Error GoTo 0
                     moveNext = True
                     Exit Function
                 End If
@@ -967,7 +954,6 @@ Public Function moveNext() As Boolean
                 current = "seen " & n
                 TsSupport.LetAny sent, Empty
                 state = 5
-                On Error GoTo 0
                 moveNext = True
                 Exit Function
             Case 2
@@ -1001,7 +987,6 @@ Public Function moveNext() As Boolean
                     current = "k" & k
                     TsSupport.LetAny sent, Empty
                     state = 7
-                    On Error GoTo 0
                     moveNext = True
                     Exit Function
                 End If
@@ -1019,7 +1004,6 @@ Public Function moveNext() As Boolean
                     TsSupport.LetAny current, key
                     TsSupport.LetAny sent, Empty
                     state = 9
-                    On Error GoTo 0
                     moveNext = True
                     Exit Function
                 End If
@@ -1038,7 +1022,6 @@ Public Function moveNext() As Boolean
                     current = TsSupport.ToText(name) & TsSupport.ToText(size)
                     TsSupport.LetAny sent, Empty
                     state = 11
-                    On Error GoTo 0
                     moveNext = True
                     Exit Function
                 End If
@@ -1054,12 +1037,10 @@ Public Function moveNext() As Boolean
                     current = c
                     TsSupport.LetAny sent, Empty
                     state = 13
-                    On Error GoTo 0
                     moveNext = True
                     Exit Function
                 End If
                 TsSupport.LetAny current, Empty
-                On Error GoTo 0
                 moveNext = False
                 Exit Function
             Case 13
@@ -1067,7 +1048,6 @@ Public Function moveNext() As Boolean
                 at = 12
             Case Else
                 TsSupport.LetAny current, Empty
-                On Error GoTo 0
                 moveNext = False
                 Exit Function
         End Select

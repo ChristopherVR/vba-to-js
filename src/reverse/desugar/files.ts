@@ -41,6 +41,26 @@ export class Project {
 		);
 	}
 
+	/** The function a name stands for at the top level of any file. */
+	functionNamed(name: string): B.FunctionDeclaration | undefined {
+		for (const { program } of this.files)
+			for (const s of program.body) {
+				const d = declared(s);
+				if (d.type === 'FunctionDeclaration' && d.id?.name === name) return d;
+			}
+		return undefined;
+	}
+
+	/** What a type alias stands for. */
+	aliasNamed(name: string): B.TSType | null {
+		for (const { program } of this.files)
+			for (const s of program.body) {
+				const d = declared(s);
+				if (d.type === 'TSTypeAliasDeclaration' && d.id.name === name) return d.typeAnnotation;
+			}
+		return null;
+	}
+
 	note(file: HandFile, node: B.Node, message: string): void {
 		file.bag.warning('substitute', message, spanOf(node));
 	}

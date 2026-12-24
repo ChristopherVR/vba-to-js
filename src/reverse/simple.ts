@@ -3,9 +3,9 @@
 // statement helpers (`Debug.Print`, `ReDim`, `Erase`, `RaiseEvent`, property setters) and
 // `return` (`Exit Sub`, or `F = x` in a Function).
 import type * as B from '@babel/types';
+import { bare } from './substitutes/bare';
 import { vbaIdentifier, vbaMember } from '../bridge/names';
 import { basicStore, unknownStore, variantStore } from './basic';
-import { heldElement } from './element-store';
 import { fileText } from './files';
 import { propertyStore, variantInvocation } from './function-shape';
 import { returnedValue } from './procedure-spec';
@@ -41,13 +41,13 @@ export class SimpleWriter {
 			case 'AssignmentExpression':
 				return this.assignment(e).split('\n');
 			case 'UpdateExpression': {
-				const held = heldElement(this.x, e.argument);
-				const target = this.x.text(held?.target ?? e.argument);
-				const step = `${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`;
-				if (held) return [step, held.after];
+				const held = this.x.sub.held.update(e);
+				if (held) return this.assignment(held).split('\n');
+				const target = this.x.text(e.argument);
 				return [`${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`];
 			}
 			case 'CallExpression':
+				e = this.x.sub.inside.call(e);
 				return this.x.sub.callStatement(e) ?? this.call(e);
 			default:
 				return this.x.sub.expressionStatement(e, s);
@@ -55,14 +55,13 @@ export class SimpleWriter {
 	}
 
 	/** An assignment as a VBA statement (`x = 1`, `Set o = New C`, `o("key") = v`). */
-	assignment(e: B.AssignmentExpression): string {
+	assignment(at: B.AssignmentExpression): string {
+		const e = { ...at, left: this.x.types.named(bare(at.left) as B.LVal) };
 		const target = e.left;
 		if (target.type !== 'Identifier' && target.type !== 'MemberExpression') {
 			const lines = this.x.sub.destructure.assignment(e);
 			return lines.join('\n');
 		}
-		const held = heldElement(this.x, target);
-		if (held) return `${this.assignment({ ...e, left: held.target })}\n${held.after}`;
 		const substituted = this.x.sub.assignment(e);
 		if (substituted !== null) return substituted;
 		const value = this.unchecked(e.right);

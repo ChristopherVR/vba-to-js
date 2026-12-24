@@ -26,6 +26,7 @@ import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';
 import { shortType } from './declaration-style';
 import { isFriendMetadata } from './friend-metadata';
+import { InterfaceMembers } from './interface-members';
 import { hookedFields, newFields, staticFields } from './module-scan';
 import type { RecordFactory } from './record-factory';
 import { functionKind, type ProcedureSpec, type StaticLocal } from './procedure-spec';
@@ -113,6 +114,10 @@ function formConstructor(d: B.ClassDeclaration): B.ClassMethod | undefined {
 		: undefined;
 }
 
+/** Whether `f = new C(...)` needs more than `As New C`: arguments, or a class others extend. */
+const needsSet = (v: B.NewExpression, t: VbaType): boolean =>
+	!!t.dict || !!t.list || !!t.base || t.name === 'Variant' || v.arguments.length > 0;
+
 export class ClassWriter {
 	constructor(
 		private readonly ctx: ModuleContext,
@@ -175,7 +180,9 @@ export class ClassWriter {
 		this.st.lead(s);
 		this.ctx.comments.reached(d.body.loc?.start.line ?? 0);
 		const interfaces = new Map<string, string>();
-		for (const i of this.ctx.info.cls?.implements ?? []) {
+		const contracts = this.ctx.handwritten ? new InterfaceMembers(this.ctx) : null;
+		for (const i of contracts?.implemented() ?? []) this.w.line(`Implements ${i.id.name}`);
+		for (const i of contracts ? [] : (this.ctx.info.cls?.implements ?? [])) {
 			const pragma = this.ctx.info.source.comments.some((c) =>
 				new RegExp(`^ ?${PRAGMA} Implements ${i}\\s*$`, 'i').test(c.value),
 			);
@@ -187,7 +194,7 @@ export class ClassWriter {
 		if (d.superClass && !this.ctx.isForm)
 			this.ctx.unsupported(
 				d.superClass,
-				'Only a class of the program can be extended, as VBA classes have no inheritance: keep an object of the base class in a field',
+				'Only a class of the program, Error (or another of its kind), Map, Set and Array can be extended, as VBA classes have no inheritance: keep an object of the base class in a field',
 			);
 		for (const dec of [
 			...(d.decorators ?? []),
@@ -252,10 +259,12 @@ export class ClassWriter {
 			}
 		}
 		this.sub.initialize();
+		contracts?.write();
 		this.st.close(d.loc?.end.line ?? 0);
 	}
 
 	private property(m: B.ClassProperty, hooked: ReadonlySet<string>): void {
+		if (m.computed) return this.computed(m);
 		if (m.key.type !== 'Identifier' || m.static) {
 			this.ctx.unsupported(
 				m,
@@ -295,7 +304,7 @@ export class ClassWriter {
 		const isNew =
 			autoArray ||
 			(v?.type === 'NewExpression' &&
-				!(this.ctx.handwritten && (t.dict || t.list || v.arguments.length > 0)))
+				!(this.ctx.handwritten && (v.arguments.length > 0 || needsSet(v, t))))
 				? 'New '
 				: '';
 		// `0 as Color`, for an Enum that has no such member.
@@ -309,7 +318,7 @@ export class ClassWriter {
 			(zero.type === 'NumericLiteral' && zero.value === 0) ||
 			(v.type === 'StringLiteral' && v.value === '') ||
 			(v.type === 'BooleanLiteral' && !v.value) ||
-			v.type === 'CallExpression';
+			(v.type === 'CallExpression' && !this.ctx.handwritten);
 		if (
 			(!defaults || (v && !isNew && this.ctx.handwritten && v.type === 'NewExpression')) &&
 			!this.sub.fieldValue(m, name, t)
@@ -321,6 +330,13 @@ export class ClassWriter {
 		this.st.line(
 			m,
 			`${visibility} ${withEvents}${vbaIdentifier(name)}${dimsOf(v, t, this.st)}${isNew ? ` As ${isNew}${t.name}` : (shortType(this.ctx, name, t) ?? asClause(t))}`,
+		);
+	}
+
+	private computed(m: B.Node): void {
+		this.ctx.unsupported(
+			m,
+			'A member whose name is only known when the program runs has no VBA form (VBA fixes the names of a class): give it a name, or keep its value in a Map',
 		);
 	}
 
@@ -337,6 +353,7 @@ export class ClassWriter {
 		interfaces: ReadonlyMap<string, string>,
 		statics: readonly StaticLocal[],
 	): void {
+		if (m.computed) return this.computed(m);
 		if (m.key.type !== 'Identifier' || m.static) {
 			this.ctx.unsupported(
 				m,

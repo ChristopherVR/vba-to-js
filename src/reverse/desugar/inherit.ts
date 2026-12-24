@@ -3,8 +3,8 @@
 // is the constructor of A. What is declared as an A may hold a B, so it is declared As Object
 // (`ProgramInfo.isBase`), and `x instanceof A` asks for each class that extends A.
 import type * as B from '@babel/types';
-import type { ClassPlace, HandFile, Project } from './files';
-import { declared } from './files';
+import type { ClassPlace, Project } from './files';
+import { needs } from './needs';
 import { block, copyOf, find, id, keyName, member, rewrite, run, self, store } from './rewrite';
 
 type Member = B.ClassBody['body'][number];
@@ -66,6 +66,8 @@ export class Inheritance {
 		for (const m of inherited) {
 			if (isConstructor(m)) continue;
 			const key = keyName(m);
+			// `get name()` of a class whose base has a field `name`.
+			if (isField(m) && ['get', 'set'].some((k) => replaced.has(`${k}${slot(m)}`))) continue;
 			if (!replaced.has(slot(m))) kept.push(m);
 			else if (key !== null && isMethod(m) && this.usesSuper(own, key)) {
 				const name = renamed.get(key) ?? this.project.names.fresh(base.name + capital(key));
@@ -76,7 +78,7 @@ export class Inheritance {
 		this.constructors(c, base, constructorOf(inherited), kept);
 		for (const m of own) this.superUses(m, renamed);
 		// What a member of the base needs of its file is imported where the member now is too.
-		this.needs(base.file, c.file, kept);
+		needs(this.project, base.file, c.file, kept);
 		c.node.body.body = [...kept.filter((m) => m.type === 'ClassProperty'), ...own];
 		c.node.body.body.push(...kept.filter((m) => m.type !== 'ClassProperty'));
 		c.node.superClass = null;
@@ -142,35 +144,6 @@ export class Inheritance {
 			if (key !== undefined && renamed.has(key)) n.property = id(renamed.get(key) as string);
 		});
 	}
-
-	private needs(from: HandFile, to: HandFile, members: readonly Member[]): void {
-		if (from === to) return;
-		const used = new Set(
-			members
-				.flatMap((m) => find(m, (n): n is B.Identifier => n.type === 'Identifier'))
-				.map((n) => n.name),
-		);
-		const own = from.program.body.flatMap((s) => {
-			const d = declared(s);
-			if (d.type === 'FunctionDeclaration' && d.id) return [d.id.name];
-			if (d.type !== 'VariableDeclaration') return [];
-			return d.declarations.flatMap((v) => (v.id.type === 'Identifier' ? [v.id.name] : []));
-		});
-		const names = own.filter((name) => used.has(name));
-		if (names.length) this.project.share(from, to, names);
-		for (const s of from.program.body) {
-			if (s.type !== 'ImportDeclaration') continue;
-			const known = new Set(
-				to.program.body.flatMap((x) =>
-					x.type === 'ImportDeclaration' ? x.specifiers.map((y) => y.local.name) : [],
-				),
-			);
-			const specifiers = s.specifiers.filter(
-				(x) => used.has(x.local.name) && !known.has(x.local.name),
-			);
-			if (specifiers.length) to.program.body.unshift({ ...copyOf(s), specifiers });
-		}
-	}
 }
 
 const isSuperMember = (n: B.Node): n is B.MemberExpression =>
@@ -215,6 +188,15 @@ export function dropDeclarations({ node }: ClassPlace): void {
 			{ ...m, type: 'ClassMethod', abstract: false, body: block([]) } as unknown as B.ClassMethod,
 		];
 	});
+}
+
+/** VBA wants the variables of a class before its first procedure. */
+export function fieldsFirst({ node }: ClassPlace): void {
+	const isVariable = (m: Member): boolean => m.type === 'ClassProperty';
+	const { body } = node.body;
+	const last = body.map(isVariable).lastIndexOf(true);
+	if (body.slice(0, last).every(isVariable)) return;
+	node.body.body = [...body.filter(isVariable), ...body.filter((m) => !isVariable(m))];
 }
 
 /** Each class that others extend, by lower-case name, with all that extend it. */

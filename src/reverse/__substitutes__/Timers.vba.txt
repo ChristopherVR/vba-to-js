@@ -43,7 +43,7 @@ End Sub
 
 Public Sub TsLambdamainLambda4(ByVal env As TimersEnv)
     env.ticks = env.ticks + 1
-    Debug.Print "tick" & " " & TsSupport.ToText(env.ticks)
+    Debug.Print "tick" & " " & CStr(env.ticks)
     If env.ticks = 2 Then
         TsSupport.TimerStop env.timer
     End If

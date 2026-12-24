@@ -5,7 +5,6 @@
 // is not known is read with `TsSupport.Prop`, which reads a Dictionary's item or an object's
 // property by name. Everything is written before the statement, in order.
 import type * as B from '@babel/types';
-import { heldElement } from '../element-store';
 import type { ExpressionWriter } from '../expressions';
 import { stringOut } from '../syntax';
 import { VARIANT, type VbaType } from '../types';
@@ -32,7 +31,7 @@ export class DestructureWriter {
 		this.x.ctx.substitute(d.id, 'Destructuring is a temporary and one assignment per part');
 		const init = d.init;
 		this.x.before(() => {
-			const source = this.hold(init);
+			const source = this.hold(init, d.id.type === 'ArrayPattern');
 			this.unpack(d.id as B.ObjectPattern | B.ArrayPattern, source.text, source.type, true);
 		});
 	}
@@ -49,14 +48,19 @@ export class DestructureWriter {
 			'A destructuring assignment is a temporary and one assignment per part',
 		);
 		this.x.before(() => {
-			const source = this.hold(e.right, true);
+			const source = this.hold(e.right, pattern.type === 'ArrayPattern', true);
 			this.unpack(pattern, source.text, source.type, false);
 		});
 		return [];
 	}
 
 	/** A value read more than once: a variable as it is, else a temporary holding it. */
-	private hold(e: B.Expression, always = false): { text: string; type: VbaType | null } {
+	private hold(
+		e: B.Expression,
+		isArray: boolean,
+		always = false,
+	): { text: string; type: VbaType | null } {
+		if (isArray) e = this.x.sub.inside.inside(e);
 		const type = this.x.kindOf(e);
 		const text = this.x.text(e);
 		if (!always && this.x.isVariable(e, text)) return { text, type };
@@ -155,10 +159,15 @@ export class DestructureWriter {
 	/** Stores a part into a new local (or a closure's field) or an existing target. */
 	private target(target: B.LVal, value: B.Expression, text: string, declared: boolean): void {
 		if (target.type !== 'Identifier') {
-			const held = heldElement(this.x, target);
-			const place = this.x.text((held?.target ?? target) as B.Expression);
-			this.st.emit(this.x.store(place, value, text, null));
-			if (held) this.st.emit(held.after);
+			const held = this.x.sub.held.assignment({
+				type: 'AssignmentExpression',
+				operator: '=',
+				left: target,
+				right: value,
+				loc: target.loc,
+			} as B.AssignmentExpression);
+			const stored = held ?? this.x.store(this.x.text(target as B.Expression), value, text, null);
+			for (const line of stored.split('\n')) this.st.emit(line);
 			return;
 		}
 		if (!declared) {

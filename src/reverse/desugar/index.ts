@@ -3,19 +3,27 @@
 // before anything reads it. The writers then meet only what they have a VBA form for, and what a
 // pass leaves alone is refused where it is written.
 import { localClasses } from './local-classes';
+import { caught } from './caught';
+import { classValues } from './class-values';
+import { CollectionClasses, type Collections } from './collections';
+import { ConstantKeys } from './constant-keys';
 import { madeReceivers, plainCalls, plainTargets } from './calls';
 import { Project, type HandFile } from './files';
 import { caseNames } from './case-names';
 import { constantCode } from './constant-code';
+import { Decorators } from './decorators';
+import { ErrorObjects } from './errors';
 import { fetches } from './fetches';
 import { formatters } from './formatters';
 import { globals } from './globals';
 import { generators } from './generators';
-import { basesOf, dropDeclarations, Inheritance, type Bases } from './inherit';
+import { basesOf, dropDeclarations, fieldsFirst, Inheritance, type Bases } from './inherit';
+import { OwnClass } from './own-class';
 import { ownNames } from './own-names';
 import { promises } from './promises';
 import { privateNames } from './private-names';
 import { proxies } from './proxies';
+import { restConstructors } from './rest-constructors';
 import { Statics } from './statics';
 import { symbols } from './symbols';
 import { typeParameters } from './type-parameters';
@@ -23,17 +31,29 @@ import { libraryTypes } from './type-names';
 import type { NameAllocator } from '../names-alloc';
 
 export { moduleName, type HandFile } from './files';
+export type { CollectionKind, Collections, HeldCollection } from './collections';
 export type { Bases } from './inherit';
 
-/** Gives the classes others extend, each with those that extend it, by lower-case name. */
-export function desugar(files: readonly HandFile[], names: NameAllocator): Bases {
-	if (!files.length) return new Map();
+/** What the passes found out about the program. */
+export interface Desugared {
+	/** The classes others extend, each with those that extend it, by lower-case name. */
+	readonly bases: Bases;
+	/** The classes that extend Map, Set or Array, and hold one instead. */
+	readonly collections: Collections;
+	/** The class `Error` became, in a program that has errors as objects. */
+	readonly errorClass: string | null;
+}
+
+export function desugar(files: readonly HandFile[], names: NameAllocator): Desugared {
+	if (!files.length) return { bases: new Map(), collections: new Map(), errorClass: null };
 	const project = new Project(files, names);
 	caseNames(project);
 	typeParameters(project);
 	libraryTypes(project);
 	constantCode(project);
 	globals(project);
+	// Before the symbols that are values: one that only names members is a name.
+	new ConstantKeys(project).apply();
 	symbols(project);
 	proxies(project);
 	formatters(project);
@@ -42,16 +62,26 @@ export function desugar(files: readonly HandFile[], names: NameAllocator): Bases
 	plainCalls(project);
 	plainTargets(project);
 	generators(project);
+	new Decorators(project).apply();
 	localClasses(project);
+	const errorClass = new ErrorObjects(project).apply();
+	if (errorClass) caught(project, errorClass);
 	const classes = project.classes();
+	restConstructors(project, classes);
+	const collections = new CollectionClasses(project, classes).apply();
 	const bases = basesOf(classes);
 	for (const c of classes) privateNames(project, c);
-	new Statics(project).move(classes);
+	const statics = new Statics(project);
+	statics.move(classes);
 	new Inheritance(project, classes).flatten();
+	new OwnClass(project, classes).apply();
+	statics.again();
+	classValues(project, classes);
 	for (const c of classes) {
 		dropDeclarations(c);
 		ownNames(project, c);
+		fieldsFirst(c);
 	}
 	madeReceivers(project);
-	return bases;
+	return { bases, collections, errorClass };
 }

@@ -197,14 +197,14 @@ Finally2:
     steps3.finish
     If pending2 Then Err.Raise errNumber2, errSource2, errDescription2
     Debug.Print TsSupport.ToText(Join(listOf(New Counter), " ")) & " " & TsSupport.ToText(TsSupport.MaxOf(listOf(TsSupport.NewRange(2, 6).iterate)))
-    Dim bag
-    TsSupport.LetAny bag, TsSupport.NewBag.add("p").add("q")
-    Dim steps4
-    TsSupport.LetAny steps4, bag.iterate
-    Do While TsSupport.IsTruthy(steps4.moveNext)
+    Dim bag As Bag
+    Set bag = TsSupport.NewBag.add("p").add("q")
+    Dim steps4 As BagSteps
+    Set steps4 = bag.iterate
+    Do While steps4.moveNext
         Dim s As String
         s = steps4.current
-        Debug.Print s & " " & TsSupport.ToText(bag.count)
+        Debug.Print s & " " & CStr(bag.count)
     Loop
     Debug.Print Join(TsSupport.ArrayConcat(bag.reversed), "") & " " & TsSupport.ToText(TsSupport.Length(TsSupport.ArraySlice(listOf(bag.iterate)))) & " " & CStr(TsSupport.NewSet(listOf(bag.iterate)).Count)
     Debug.Print CStr(total(evens)) & " " & CStr(total(Array(1, 2))) & " " & CStr(total(TsSupport.NewRange(1, 4))) & " " & CStr(total(countdown(4))) & " " & CStr(total(TsSupport.NewSet(Array(5, 6))))
@@ -224,8 +224,8 @@ Finally2:
     Dim names As Object
     Set names = stepsOf(TsSupport.ArrayConcat(TsSupport.MapFromEntries(Array(Array("k", 1))).Keys))
     Debug.Print TsSupport.ToText(names.takeNext.value)
-    Dim i2
-    TsSupport.LetAny i2, bag.iterate
+    Dim i2 As BagSteps
+    Set i2 = bag.iterate
     i2.takeNext
     Dim pending3 As Boolean
     pending3 = False
@@ -233,7 +233,7 @@ Finally2:
     Dim errSource3 As String
     Dim errDescription3 As String
     On Error GoTo Catch3
-    Do While TsSupport.IsTruthy(i2.moveNext)
+    Do While i2.moveNext
         Dim rest
         TsSupport.LetAny rest, i2.current
         Debug.Print "rest" & " " & TsSupport.ToText(rest)
@@ -384,12 +384,10 @@ Public Sub Init4(ByVal fromValue As Double, ByVal toValue As Double)
     toValue2 = toValue
 End Sub
 Public Function iterate() As Object
-    Dim at
-    TsSupport.LetAny at, from
-    Dim value2 As Variant
-    TsSupport.LetAny value2, toValue2
-    Dim endValue
-    If IsObject(value2) Then Set endValue = value2 Else endValue = value2
+    Dim at As Double
+    at = from
+    Dim endValue As Double
+    endValue = toValue2
     Set iterate = TsSupport.NewValueSteps2(at, endValue)
 End Function
 ' ==== Counter.cls
@@ -435,7 +433,7 @@ Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Public items As Variant
 Public hits As Double
-Public Function add(ByVal s As String) As Variant
+Public Function add(ByVal s As String) As Bag
     TsSupport.ArrayPush items, s
     Set add = Me
 End Function
@@ -709,7 +707,7 @@ Public Function moveNext() As Boolean
                 at = 1
             Case 1
                 If position < TsSupport.ArrayLength(owner.items) Then
-                    i = owner.items(position)
+                    i = owner.items()(position)
                     owner.hits = owner.hits + 1
                     TsSupport.LetAny current, i
                     state = 2

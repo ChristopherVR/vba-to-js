@@ -169,7 +169,13 @@ export class ParameterWriter {
 			optional = true;
 			// `x?: T` is undefined when left out: a Variant that is Empty then, as IsNullish expects.
 			if (this.ctx.handwritten && !t.array) {
-				t = { ...VARIANT, ...(t.list ? { list: t.list } : {}) };
+				const cls = t.base ?? (this.ctx.program.classes.has(t.name.toLowerCase()) ? t.name : null);
+				t = {
+					...VARIANT,
+					...(t.list && { list: t.list }),
+					...(t.dict && { dict: t.dict }),
+					...(cls && { base: cls }),
+				};
 				this.setup.push((st) => st.emit(`If IsMissing(${name}) Then ${name} = Empty`));
 			}
 		}

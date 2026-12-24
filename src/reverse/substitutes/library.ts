@@ -54,6 +54,14 @@ const STRING_ONLY = new Set([
 	'localeCompare',
 ]);
 
+/** Methods that strings and arrays share, with what decides when it runs. */
+const AMBIGUOUS: ReadonlyMap<string, string> = new Map([
+	['includes', 'Includes'],
+	['indexOf', 'IndexOf'],
+	['slice', 'Slice'],
+	['concat', 'Concat'],
+]);
+
 export class LibraryWriter {
 	readonly strings: StringMethods;
 	readonly arrays: ArrayMethods;
@@ -134,9 +142,8 @@ export class LibraryWriter {
 
 	/** A method that strings and arrays share, on a value of unknown type. */
 	private ambiguous(name: string, o: B.Expression, args: readonly B.Expression[]): Out | null {
-		const proc = { includes: 'Includes', indexOf: 'IndexOf', slice: 'Slice', concat: 'Concat' }[
-			name
-		];
+		if (name === 'toString' && !args.length) return this.text(o);
+		const proc = AMBIGUOUS.get(name);
 		if (!proc) return null;
 		const list = [this.x.text(o), ...args.map((a) => this.x.text(a))].join(', ');
 		const out = atom(`${this.support.call(proc)}(${list})`);
@@ -196,8 +203,9 @@ export class LibraryWriter {
 	}
 
 	private arrayStatic(name: string, args: readonly B.Expression[]): Out | null {
-		const a = args[0];
-		if (name === 'isArray' && a) return atom(`IsArray(${this.x.text(a)})`);
+		const [given] = args;
+		const a = given && this.x.sub.inside.inside(given);
+		if (name === 'isArray' && given) return this.x.sub.types.isArray(given, this.x.write(given));
 		if (name === 'of') return atom(`Array(${this.x.calls.args(args)})`);
 		if (name === 'from' && a) return this.arrayFrom(a);
 		return null;
@@ -237,6 +245,9 @@ export class LibraryWriter {
 		if (isString(t) && !t?.list) return o;
 		if (t?.big) return atom(`CStr(${o.text})`);
 		if (t && isNumber(t.name) && !t.array && !t.list) return atom(`CStr(${o.text})`);
+		if (this.handwritten && (!t || t.object || t.name === 'Variant') && !t?.dict && !t?.list)
+			if (this.x.ctx.program.hasToString)
+				return atom(`${this.support.call('ObjectText')}(${o.text})`);
 		return atom(`${this.support.call('ToText')}(${o.text})`);
 	}
 

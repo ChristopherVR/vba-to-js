@@ -86,8 +86,8 @@ export function reverseModules(
 	for (const f of files) identifiersIn(f.source.program, used);
 	for (const f of files) used.add(moduleName(f.fileName).toLowerCase());
 	const names = new NameAllocator(used);
-	const bases = desugar(handWritten(files, bags, resolved.helpersModule), names);
-	const program = new ProgramInfo(files, resolved.helpersModule, bases);
+	const found = desugar(handWritten(files, bags, resolved.helpersModule), names);
+	const program = new ProgramInfo(files, resolved.helpersModule, found);
 	for (const m of program.files) names.reserve(m.name);
 	const generated = new GeneratedModules(names, resolved);
 	const seen = new Set<string>();

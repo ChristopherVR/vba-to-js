@@ -37,7 +37,7 @@ Public Sub main()
     items6(1) = 4
     o.box.items = items6
     Dim parts As Variant
-    parts = Array(b.items(1), b.items(0))
+    parts = Array(b.items()(1), b.items()(0))
     Dim items7 As Variant
     items7 = b.items
     items7(0) = parts(0)
@@ -46,7 +46,7 @@ Public Sub main()
     items8 = b.items
     items8(1) = parts(1)
     b.items = items8
-    Debug.Print Join(b.items, ",") & " " & TsSupport.ToText(b.grid(1)(0)) & " " & CStr(b.m.Count) & " " & Join(o.box.items, ",")
+    Debug.Print Join(b.items, ",") & " " & TsSupport.ToText(b.grid()(1)(0)) & " " & CStr(b.m.Count) & " " & Join(o.box.items, ",")
     Dim items9 As Variant
     items9 = b.items
     Dim current As Variant

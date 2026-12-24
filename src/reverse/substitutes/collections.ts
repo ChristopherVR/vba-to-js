@@ -113,7 +113,9 @@ export class CollectionWriter {
 	/** An assignment with a substitute target: `xs.length = 0`, `o[k] = v` of a record. */
 	assignment(e: B.AssignmentExpression): string | null {
 		const t = e.left;
-		if (t.type !== 'MemberExpression' || e.operator !== '=') return null;
+		if (t.type !== 'MemberExpression') return null;
+		if (t.computed && this.x.ctx.handwritten && this.x.classOf(t.object)) return this.byName(e, t);
+		if (e.operator !== '=') return null;
 		const place = this.place(t);
 		if (place) return this.x.store(place, e.right, this.x.text(e.right));
 		if (memberName(t) === 'length' && this.x.kindOf(t.object)?.list) {
@@ -126,6 +128,24 @@ export class CollectionWriter {
 			return this.x.store(target, e.right, this.x.text(e.right));
 		}
 		return null;
+	}
+
+	/** `o[k] = v` of a class instance: the member is stored by its name. */
+	private byName(e: B.AssignmentExpression, t: B.MemberExpression): string {
+		const value =
+			e.operator === '='
+				? e.right
+				: ({
+						type: 'BinaryExpression',
+						operator: e.operator.slice(0, -1),
+						left: t,
+						right: e.right,
+						loc: e.loc,
+					} as B.BinaryExpression);
+		this.x.ctx.substitute(e, 'A store into a member of a class instance by name is CallByName');
+		const call = this.x.isObject(e.right) ? 'VbSet' : 'VbLet';
+		const key = this.x.text(t.property as B.Expression);
+		return `CallByName ${this.x.text(t.object)}, ${key}, ${call}, ${this.x.text(value)}`;
 	}
 
 	/** `k in o`. */
@@ -183,7 +203,7 @@ export class CollectionWriter {
 						? `A WeakMap is a Scripting.Dictionary (Windows only) ${STRONG}`
 						: 'A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)',
 				);
-				const init = args[0];
+				const init = args[0] && this.x.sub.inside.walked(args[0]);
 				if (!init) return atom(`${this.support.call('NewObject')}()`);
 				return atom(`${this.support.call('MapFromEntries')}(${this.x.text(init)})`);
 			}
@@ -195,7 +215,9 @@ export class CollectionWriter {
 						? `A WeakSet is a Scripting.Dictionary whose keys are its values (Windows only) ${STRONG}`
 						: 'A Set is a Scripting.Dictionary whose keys are its values (Windows only)',
 				);
-				return atom(`${this.support.call('NewSet')}(${args[0] ? this.x.text(args[0]) : ''})`);
+				return atom(
+					`${this.support.call('NewSet')}(${args[0] ? this.x.text(this.x.sub.inside.walked(args[0])) : ''})`,
+				);
 			case 'RegExp':
 				if (!this.x.ctx.handwritten) return null;
 				return this.x.sub.regexps.create(e);
@@ -229,7 +251,9 @@ export class CollectionWriter {
 			e,
 			`VBA's New takes no arguments: ${factory} makes the ${name} and calls its ${init}`,
 		);
-		return atom(`${factory}(${this.x.calls.args(e.arguments)})`);
+		return atom(
+			`${factory}(${this.x.calls.args(this.x.sub.inside.made(e, ctor.params).arguments)})`,
+		);
 	}
 
 	/** Map and Set methods, and `Object.keys`/`values`/`entries`/`assign`/`freeze`. */

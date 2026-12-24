@@ -15,7 +15,7 @@ const EXPRESSIONS: Readonly<Record<string, string>> = {
 		"A dynamic import has a VBA form for a module of the program named by a constant path ('./x'): all modules of a VBA project are loaded together, so call the module directly",
 	ImportExpression:
 		"A dynamic import has a VBA form for a module of the program named by a constant path ('./x'): all modules of a VBA project are loaded together, so call the module directly",
-	MetaProperty: 'import.meta and new.target have no VBA form: pass what you need as an argument',
+	MetaProperty: 'import.meta has no VBA form: pass what you need as an argument',
 	ClassExpression:
 		'A class expression inside other code has no VBA form: declare the class at the top level (it becomes a class module)',
 	Super:

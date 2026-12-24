@@ -1,0 +1,438 @@
+' warning substitute 3:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 4:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 20:29 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 16:22 VBA classes have no inheritance: Square is written with the members of Shape, and a variable declared as Shape is an Object
+' warning substitute 20:20 VBA classes have no inheritance: Tile is written with the members of Square, and a variable declared as Square is an Object
+' warning substitute 25:20 VBA classes have no inheritance: Impl is written with the members of Base, and a variable declared as Base is an Object
+' warning substitute 1:1 VBA classes have no inheritance: TsTypeError is written with the members of TsError, and a variable declared as TsError is an Object
+' warning substitute 2:1 A VBA class is a module of its own: Shape is written as a class module beside this one
+' warning substitute 16:1 A VBA class is a module of its own: Square is written as a class module beside this one
+' warning substitute 20:1 A VBA class is a module of its own: Tile is written as a class module beside this one
+' warning substitute 21:1 A VBA class is a module of its own: Base is written as a class module beside this one
+' warning substitute 25:1 A VBA class is a module of its own: Impl is written as a class module beside this one
+' warning substitute 28:12 VBA's New takes no arguments: TsSupport.NewSquare makes the Square and calls its Init
+' warning substitute 30:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 31:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init2
+' warning substitute 32:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init2
+' warning substitute 34:62 The name of the class of an object is its TypeName, as TypeScript names it
+' warning substitute 35:14 The name of the class of an object is its TypeName, as TypeScript names it
+' warning substitute 1:1 A VBA class is a module of its own: TsError is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: TsTypeError is written as a class module beside this one
+' warning substitute 17:14 A parameter property is a field, set by the constructor
+' warning substitute 17:2 VBA's New takes no arguments: the constructor is Init, and new Square(...) is a support function that makes the object and calls it
+' warning substitute 17:75 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 22:43 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
+' warning substitute 22:49 VBA's New takes no arguments: TsSupport.NewTsTypeError makes the TsTypeError and calls its Init3
+' warning substitute 25:27 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsTypeError(...) is a support function that makes the object and calls it
+' ==== NewTarget.bas
+Attribute VB_Name = "NewTarget"
+Public initialised As Boolean
+Public Shape_count As Double
+Public Const Shape_kind As String = "shape"
+Public Const Tile_kind = "tile"
+Public Function Legacy() As String
+    If Not initialised Then Initialise
+    Legacy = IIf(TsSupport.IsTruthy(Empty), "new", "plain")
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim s As Square
+    Set s = TsSupport.NewSquare(2)
+    Dim t As Tile
+    Set t = New Tile
+    Debug.Print s.label & " " & t.label & " " & TsSupport.ToText(s.isPlain) & " " & TsSupport.ToText(t.isPlain) & " " & CStr(t.area) & " " & CStr(Shape_count)
+    On Error GoTo Catch
+    With New Shape
+    End With
+    Debug.Print "no"
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Dim e2 As Variant
+    Dim eMessage As String
+    eMessage = Err.Description
+    If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+    Resume Caught
+Caught:
+    On Error GoTo 0
+    Debug.Print e2.message
+Tried:
+    On Error GoTo Catch2
+    With New Base
+    End With
+    Debug.Print "no"
+    On Error GoTo 0
+    GoTo Tried2
+Catch2:
+    Dim e3 As Variant
+    Dim eMessage2 As String
+    eMessage2 = Err.Description
+    If Not TsSupport.TakeThrown(e3, Err.Number, Err.Source, eMessage2) Then Set e3 = TsSupport.NewTsError(eMessage2)
+    Resume Caught2
+Caught2:
+    On Error GoTo 0
+    Debug.Print e3.message & " " & TsSupport.ToText(TsSupport.IsInstance(e3, "TsTypeError"))
+Tried2:
+    Dim i As Impl
+    Set i = TsSupport.NewImpl.clone
+    Debug.Print CStr(i.x) & " " & TsSupport.ToText(TypeOf i Is Impl) & " " & TsSupport.ToText(TypeName(i) = "Impl") & " " & TsSupport.ObjectText(TsSupport.ClassNameOf(i)) & " " & "Tile"
+    Debug.Print TsSupport.ObjectText(TsSupport.ClassNameOf(s)) & " " & s.kindOf & " " & t.kindOf
+    Debug.Print Legacy
+End Sub
+
+Public Sub Initialise()
+    initialised = True
+End Sub
+' ==== Shape.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Shape"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' new.target and this.constructor
+Public name As String
+Private Sub Class_Initialize()
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    Err.Raise vbObjectError + 513, , "Shape is abstract"
+    name = "Shape"
+    NewTarget.Shape_count = NewTarget.Shape_count + 1
+End Sub
+Public Function label() As String
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    label = "Shape" & ":" & name
+End Function
+Public Function isPlain() As Boolean
+    If Not NewTarget.initialised Then NewTarget.Initialise
+End Function
+Public Function kindOf() As String
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    kindOf = NewTarget.Shape_kind
+End Function
+Public Function area() As Double
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    Err.Raise vbObjectError + 513, , "no area"
+End Function
+' ==== Square.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Square"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public side As Double
+Public name As String
+Public Sub Init(ByVal sideValue As Double)
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    side = sideValue
+    ShapeConstructor
+End Sub
+Public Function area() As Double
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    area = side ^ 2
+End Function
+Public Function label() As String
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    label = "Square" & ":" & name
+End Function
+Public Function isPlain() As Boolean
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    isPlain = True
+End Function
+Public Function kindOf() As String
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    kindOf = NewTarget.Shape_kind
+End Function
+Private Sub ShapeConstructor()
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    name = "Square"
+    NewTarget.Shape_count = NewTarget.Shape_count + 1
+End Sub
+' ==== Tile.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Tile"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public side As Double
+Private Sub Class_Initialize()
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    SquareConstructor 3
+End Sub
+Public Function area() As Double
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    area = side ^ 2
+End Function
+Public Function label() As String
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    label = "Tile" & ":" & name
+End Function
+Public Function isPlain() As Boolean
+    If Not NewTarget.initialised Then NewTarget.Initialise
+End Function
+Public Function kindOf() As String
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    kindOf = NewTarget.Tile_kind
+End Function
+Private Sub ShapeConstructor()
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    name = "Tile"
+    NewTarget.Shape_count = NewTarget.Shape_count + 1
+End Sub
+Private Sub SquareConstructor(ByVal side As Double)
+    If Not NewTarget.initialised Then NewTarget.Initialise
+    Me.side = side
+    ShapeConstructor
+    Debug.Print "derived" & " " & "Tile"
+End Sub
+' ==== Base.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Base"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private Sub Class_Initialize()
+    TsSupport.ThrowValue TsSupport.NewTsTypeError("abstract!")
+End Sub
+Public Function clone() As Object
+    Set clone = New Base
+End Function
+' ==== Impl.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Impl"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public x As Double
+Private Sub Class_Initialize()
+    x = 5
+End Sub
+Public Function clone() As Object
+    Set clone = New Impl
+End Function
+' ==== TsError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public message As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init2(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== TsTypeError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsTypeError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public message As String
+Public name As String
+
+Private Sub Class_Initialize()
+    name = "TypeError"
+End Sub
+Public Sub Init3(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Whether a value is an object of one of the classes named (instanceof a class others extend).
+Public Function IsInstance(ByVal value As Variant, ParamArray classes() As Variant) As Boolean
+    Dim i As Long
+    For i = LBound(classes) To UBound(classes)
+        If TypeName(value) = classes(i) Then IsInstance = True
+    Next
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
+Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
+    Dim source As String, description As String
+    If number = 0 Then number = vbObjectError + 513
+    source = TypeName(value)
+    description = ErrorText(value)
+    ErrorHeld True, value, number, source, description
+    Err.Raise number, source, description
+End Sub
+
+' Whether the error a handler has comes from ThrowValue; target is then the value thrown.
+Public Function TakeThrown(ByRef target As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    TakeThrown = ErrorHeld(False, target, number, source, description)
+End Function
+
+' Keeps the value being thrown, or gives it back (once) for the error that carries it.
+Private Function ErrorHeld(ByVal keep As Boolean, ByRef value As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    Static held As Variant, heldNumber As Long, heldSource As String, heldDescription As String
+    If keep Then
+        If IsObject(value) Then Set held = value Else held = value
+        heldNumber = number
+        heldSource = source
+        heldDescription = description
+    Else
+        If heldNumber <> 0 And number = heldNumber And source = heldSource And description = heldDescription Then
+            If IsObject(held) Then Set value = held Else value = held
+            ErrorHeld = True
+        End If
+        held = Empty
+        heldNumber = 0
+    End If
+End Function
+
+' The Description of an error that carries a value: its message, or the value as text.
+Private Function ErrorText(ByVal value As Variant) As String
+    If Not IsObject(value) Then
+        ErrorText = ToText(value)
+        Exit Function
+    End If
+    ErrorText = TypeName(value)
+    On Error Resume Next
+    If ErrorText = "Dictionary" Then
+        If value.Exists("message") Then ErrorText = value("message")
+    Else
+        ErrorText = value.message
+    End If
+End Function
+
+' The name of the class of a value (x.constructor.name).
+Public Function ClassNameOf(ByVal value As Variant) As String
+    ClassNameOf = TypeName(value)
+    If IsArray(value) Then
+        ClassNameOf = "Array"
+        Exit Function
+    End If
+    Select Case ClassNameOf
+        Case "Dictionary"
+            ClassNameOf = "Object"
+        Case "Double", "Long", "Integer", "Single", "Currency"
+            ClassNameOf = "Number"
+        Case "TsError", "TsTypeError", "TsRangeError", "TsSyntaxError", "TsReferenceError", "TsEvalError", "TsURIError"
+            ClassNameOf = Mid$(ClassNameOf, 3)
+    End Select
+End Function
+
+' A value as text, where an object may have a toString of its own.
+Public Function ObjectText(ByVal value As Variant) As String
+    ObjectText = ToText(value)
+    If Not IsObject(value) Then Exit Function
+    If value Is Nothing Then Exit Function
+    If TypeName(value) = "Dictionary" Then Exit Function
+    On Error Resume Next
+    ObjectText = value.toString()
+End Function
+
+' A new Square, made with the arguments of its TypeScript constructor (new Square(...)).
+Public Function NewSquare(ByVal a1 As Variant) As Square
+    Set NewSquare = New Square
+    NewSquare.Init a1
+End Function
+
+' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
+Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
+    Set NewTsError = New TsError
+    NewTsError.Init2 a1
+End Function
+
+' A new Impl, for a use of one of its members where it is made (VBA has no (New C).Member).
+Public Function NewImpl() As Impl
+    Set NewImpl = New Impl
+End Function
+
+' A new TsTypeError, made with the arguments of its TypeScript constructor (new TsTypeError(...)).
+Public Function NewTsTypeError(Optional ByVal a1 As Variant) As TsTypeError
+    Set NewTsTypeError = New TsTypeError
+    NewTsTypeError.Init3 a1
+End Function

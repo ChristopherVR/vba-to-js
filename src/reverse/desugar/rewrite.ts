@@ -5,9 +5,11 @@ import type * as B from '@babel/types';
 
 type Any = B.Node & Record<string, unknown>;
 
-/** A node made by a pass: `from` is the location of what it was made from. */
+/** What a pass says of a node: `from` is the location of what it was made from. */
 export interface Made {
 	from?: B.SourceLocation | null | undefined;
+	/** The member a constant key names, if the object is one of a class (constant-keys.ts). */
+	named?: string;
 }
 
 const SKIPPED: ReadonlySet<string> = new Set([

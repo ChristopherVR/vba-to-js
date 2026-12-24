@@ -265,7 +265,7 @@ Public Function moveNext() As Boolean
                 at = 1
             Case 1
                 If position < TsSupport.ArrayLength(owner.items) Then
-                    x = owner.items(position)
+                    x = owner.items()(position)
                     Debug.Print "at" & " " & TsSupport.ToText(x)
                     current = x
                     state = 2
@@ -313,13 +313,13 @@ Public Function moveNext() As Boolean
                 If i < TsSupport.ArrayLength(owner.items) Then
                     Dim items2 As Variant
                     items2 = owner.items
-                    items2(i) = owner.items(i) * 2
+                    items2(i) = owner.items()(i) * 2
                     owner.items = items2
                     Dim items3 As Variant
                     items3 = owner.log
                     TsSupport.ArrayPush items3, "e" & i
                     owner.log = items3
-                    current = owner.items(i)
+                    current = owner.items()(i)
                     state = 2
                     moveNext = True
                     Exit Function
@@ -365,7 +365,7 @@ Public Function moveNext() As Boolean
                 at = 1
             Case 1
                 If position < TsSupport.ArrayLength(xs.value) Then
-                    TsSupport.LetAny x, xs.value(position)
+                    TsSupport.LetAny x, xs.value()(position)
                     current = "r" & x
                     state = 2
                     moveNext = True

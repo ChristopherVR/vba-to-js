@@ -1,0 +1,305 @@
+// An object literal with methods or accessors is the one object of a class of its own: its plain
+// properties are fields, and what its methods use of the function around it is given to the class
+// when the object is made. A variable that changes afterwards is shared (shared-variables.ts), and
+// the name of the object itself is `this`.
+import type * as B from '@babel/types';
+import { analyseCaptures, type Binding, type CaptureAnalysis } from '../substitutes/capture';
+import { annotate, annotationOf, interfaceNamed, valueType } from './annotations';
+import { spanOf } from '../source';
+import type { HandFile, Project } from './files';
+import { find, id, isFunction, keyName, member, rewrite, run, self, store } from './rewrite';
+import {
+	asMethod,
+	held,
+	methodNames,
+	named,
+	replace,
+	signatures,
+	usesThis,
+} from './object-members';
+import { place, SharedVariables, sharesArray } from './shared-variables';
+
+type Uses = ReadonlyMap<string, { readonly binding: Binding; readonly uses: Set<B.Identifier> }>;
+
+/** A literal, with the nodes around it, innermost last. */
+interface Literal {
+	readonly node: B.ObjectExpression;
+	readonly around: readonly B.Node[];
+}
+
+/** Whether an object literal has code of its own: a method or an accessor. */
+const acts = (o: B.ObjectExpression): boolean =>
+	o.properties.some((p) => p.type === 'ObjectMethod' && !p.computed);
+
+export class ObjectClasses {
+	private readonly shared: SharedVariables;
+
+	constructor(
+		private readonly project: Project,
+		private readonly file: HandFile,
+		private readonly out: B.Statement[],
+		/** Takes only the literals this accepts. */
+		private readonly chosen?: (o: B.ObjectExpression) => boolean,
+	) {
+		this.shared = new SharedVariables(project, out);
+	}
+
+	/** Gives each literal inside `root` its class, the innermost first. */
+	lift(root: B.Statement): void {
+		for (let guard = 0; guard < 10_000; guard++) {
+			const next = this.literals(root).find((l) => !this.kept.has(l.node));
+			if (!next) return;
+			this.kept.add(next.node);
+			const made = this.classFor(next);
+			if (made) rewrite(root, (n) => (n === next.node ? made : undefined));
+		}
+	}
+
+	/** Literals already looked at. */
+	private readonly kept = new Set<B.Node>();
+
+	/** The literals with code, an inner one before the one it is in. */
+	private literals(root: B.Statement): Literal[] {
+		const out: Literal[] = [];
+		const walk = (n: B.Node, around: readonly B.Node[]): void => {
+			const inside = [...around, n];
+			const children: B.Node[] = [];
+			rewrite(n, (c) => {
+				children.push(c);
+				return false;
+			});
+			for (const c of children) walk(c, inside);
+			const isObject = n.type === 'ObjectExpression';
+			if (
+				isObject &&
+				(this.chosen
+					? this.chosen(n)
+					: acts(n) ||
+						this.givenBack(n, around) ||
+						methodNames(this.project, this.context(n, around)))
+			)
+				out.push({ node: n, around });
+		};
+		walk(root, []);
+		return out;
+	}
+
+	private classFor({ node: o, around }: Literal): B.Expression | null {
+		const declared = methodNames(this.project, this.context(o, around));
+		const untyped = this.givenBack(o, around);
+		if (declared || untyped)
+			o.properties = o.properties.map((p) =>
+				p.type === 'ObjectProperty' && (untyped || declared?.has(keyName(p) ?? ''))
+					? (asMethod(p) ?? p)
+					: p,
+			);
+		const methods = o.properties.filter((p): p is B.ObjectMethod => p.type === 'ObjectMethod');
+		if (!methods.length) return null;
+		if (!this.chosen && methods.some((m) => m.generator)) return null;
+		if (o.properties.some((p) => p.type === 'SpreadElement' || p.computed || keyName(p) === null))
+			return null;
+		const context = this.context(o, around);
+		const contract = this.contract(context);
+		const declares = methodNames(this.project, context);
+		if (context && !declares) {
+			// A Dictionary, as its type says: a method that needs no `this` is a function it holds.
+			if (methods.some((m) => m.kind !== 'method' || usesThis(m))) return null;
+			o.properties = o.properties.map((p) => (p.type === 'ObjectMethod' ? held(p) : p));
+			return null;
+		}
+		const parent = around.at(-1);
+		const own =
+			parent?.type === 'VariableDeclarator' && parent.init === o && parent.id.type === 'Identifier'
+				? parent.id
+				: null;
+		const fn = around.find(isFunction) ?? null;
+		signatures(this.project, context, methods);
+		const made = place(o);
+		let uses = this.captured(fn, methods);
+		for (let next; (next = this.changing(uses, own, fn, made)); uses = this.captured(fn, methods))
+			if (!fn || !uses.analysis || !this.shared.share(next, uses.analysis, fn, made)) {
+				this.file.bag.error(
+					'subset',
+					`${next.name} changes while the object uses it, in a loop header or pattern that VBA cannot share with a class: copy it into a variable of the loop's body first`,
+					spanOf(o),
+				);
+				return null;
+			}
+		// Within its methods the object is `this`, as nothing gives its name another value.
+		const itself = own && [...uses.used].find(([, u]) => u.binding.id === own)?.[1];
+		const isConst =
+			!!own &&
+			(around.at(-2) as B.VariableDeclaration | undefined)?.kind === 'const' &&
+			parent?.type === 'VariableDeclarator';
+		if (itself) replace(methods, itself.uses, () => self());
+		else if (own && isConst && !fn) replace(methods, named(methods, own.name), () => self());
+		return this.declare(o, methods, own, uses, fn, contract?.id.name ?? null);
+	}
+
+	/** A captured variable that has to be shared, as what it holds changes. */
+	private changing(
+		{ used, analysis: a }: { used: Uses; analysis: CaptureAnalysis | null },
+		own: B.Identifier | null,
+		fn: B.Function | null,
+		made: number,
+	): Binding | undefined {
+		if (!fn || !a) return undefined;
+		return [...used.values()].find(({ binding }) => {
+			if (binding.id === own) return false;
+			const all = new Set([...a.references].flatMap(([i, b]) => (b === binding ? [i] : [])));
+			return (
+				this.shared.changes(binding, a, fn, made) ||
+				sharesArray(this.shared.typeOf(binding, a, fn), fn, all)
+			);
+		})?.binding;
+	}
+
+	/** What the methods use of the functions around the literal. */
+	private captured(
+		fn: B.Function | null,
+		methods: readonly B.ObjectMethod[],
+	): { used: Uses; analysis: CaptureAnalysis | null } {
+		const used = new Map<string, { binding: Binding; uses: Set<B.Identifier> }>();
+		if (!fn) return { used, analysis: null };
+		const analysis = analyseCaptures(fn, new Map());
+		const inside = new Set(methods.flatMap((m) => find(m, (_): _ is B.Node => true)));
+		for (const [use, binding] of analysis.references) {
+			if (!inside.has(use) || inside.has(binding.id)) continue;
+			const entry = used.get(binding.name) ?? { binding, uses: new Set() };
+			entry.uses.add(use);
+			used.set(binding.name, entry);
+		}
+		return { used, analysis };
+	}
+
+	/**
+	 * Whether a function that does not say what it returns gives the literal back, with functions in
+	 * it: its caller, who sees no type, calls them as the methods of an object.
+	 */
+	private givenBack(o: B.ObjectExpression, around: readonly B.Node[]): boolean {
+		const parent = around.at(-1);
+		if (parent?.type !== 'ReturnStatement' && parent?.type !== 'ArrowFunctionExpression')
+			return false;
+		return (
+			!this.context(o, around) &&
+			o.properties.some(
+				(p) => p.type === 'ObjectProperty' && !p.computed && keyName(p) !== null && asMethod(p),
+			)
+		);
+	}
+
+	/** The type the place of the literal gives it: an annotation, or what the function returns. */
+	private context(o: B.Node, around: readonly B.Node[]): B.TSType | null {
+		const parent = around.at(-1);
+		if (parent?.type === 'VariableDeclarator') return annotationOf(parent.id);
+		const last = [...around].reverse().find(isFunction);
+		const returned =
+			parent?.type === 'ReturnStatement' ||
+			(last?.type === 'ArrowFunctionExpression' && last.body === o);
+		if (returned && last?.returnType?.type === 'TSTypeAnnotation')
+			return last.returnType.typeAnnotation.type === 'TSTypePredicate'
+				? null
+				: last.returnType.typeAnnotation;
+		if (parent?.type === 'TSAsExpression' || parent?.type === 'TSSatisfiesExpression')
+			return parent.typeAnnotation;
+		if (parent?.type === 'CallExpression' && parent.callee.type === 'Identifier') {
+			const p = this.project.functionNamed(parent.callee.name)?.params[
+				parent.arguments.indexOf(o as B.Expression)
+			];
+			return p?.type === 'Identifier' ? annotationOf(p) : null;
+		}
+		return null;
+	}
+
+	/** The interface with methods a type names, which VBA writes as a class to implement. */
+	private contract(t: B.TSType | null): B.TSInterfaceDeclaration | null {
+		const d =
+			t?.type === 'TSTypeReference' && t.typeName.type === 'Identifier'
+				? interfaceNamed(this.project, t.typeName.name)
+				: null;
+		return d?.body.body.some((m) => m.type === 'TSMethodSignature') ? d : null;
+	}
+
+	private declare(
+		o: B.ObjectExpression,
+		methods: readonly B.ObjectMethod[],
+		own: B.Identifier | null,
+		{ used, analysis }: { used: Uses; analysis: CaptureAnalysis | null },
+		fn: B.Function | null,
+		contract: string | null,
+	): B.Expression {
+		const base = own?.name ?? contract ?? 'Object';
+		const { names } = this.project;
+		const name = names.fresh(`${base.charAt(0).toUpperCase()}${base.slice(1)}Class`);
+		const params: B.Identifier[] = [];
+		const args: B.Expression[] = [];
+		const body: B.ClassBody['body'] = [];
+		const setup: B.Statement[] = [];
+		const field = (
+			key: string,
+			value: B.Expression,
+			isPrivate: boolean,
+			t: B.TSType | null,
+		): void => {
+			const param = names.fresh(`${key}Value`);
+			body.push({
+				type: 'ClassProperty',
+				key: id(key),
+				value: null,
+				accessibility: isPrivate ? 'private' : 'public',
+				...annotate(t),
+			} as unknown as B.ClassProperty);
+			params.push({ ...id(param), ...annotate(t) } as B.Identifier);
+			args.push(value);
+			setup.push(run(store(member(self(), key), id(param))));
+		};
+		for (const p of o.properties)
+			if (p.type === 'ObjectProperty')
+				field(
+					keyName(p) as string,
+					p.value as B.Expression,
+					false,
+					valueType(p.value, this.project),
+				);
+		for (const [local, { binding, uses }] of used) {
+			if (binding.id === own) continue;
+			const key = names.fresh(`${local}Given`);
+			field(
+				key,
+				id(local),
+				true,
+				fn && analysis ? this.shared.typeOf(binding, analysis, fn) : null,
+			);
+			replace(methods, uses, () => member(self(), key));
+		}
+		for (const m of methods)
+			body.push({ ...m, type: 'ClassMethod', static: false } as unknown as B.ClassMethod);
+		if (params.length)
+			body.push({
+				type: 'ClassMethod',
+				kind: 'constructor',
+				key: id('constructor'),
+				params,
+				body: { type: 'BlockStatement', body: setup, directives: [] },
+			} as unknown as B.ClassMethod);
+		this.project.note(
+			this.file,
+			o,
+			`An object with methods or accessors is an object of a class of its own, ${name}`,
+		);
+		this.out.push({
+			type: 'ClassDeclaration',
+			id: id(name),
+			superClass: null,
+			body: { type: 'ClassBody', body },
+			...(contract && {
+				implements: [{ type: 'TSExpressionWithTypeArguments', expression: id(contract) }],
+			}),
+		} as unknown as B.ClassDeclaration);
+		return {
+			type: 'NewExpression',
+			callee: id(name),
+			arguments: args,
+		} as unknown as B.NewExpression;
+	}
+}

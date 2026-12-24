@@ -85,6 +85,10 @@ unit; either receiver returns Empty (TypeScript `undefined`) outside its bounds.
 
 <!--@include: ../translation.md#substitutes-->
 
+Classes can extend `Error`, `Map`, `Set` and `Array`, use `new.target` and computed names that are constants, and
+carry decorators that are functions of the program. A caught error is the object that was thrown; an error
+VBA raises itself is a plain `Error`.
+
 Promises and timers run from a queue in `TsSupport`. A procedure that VBA calls runs what is left in the
 queue before it ends, so it returns after its last timer.
 

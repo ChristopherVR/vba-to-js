@@ -24,6 +24,7 @@ import type { ExpressionWriter } from '../expressions';
 import type { ExitFrame } from '../frames';
 import { atom, stringOut, type Out } from '../syntax';
 import { typeNamed } from '../types';
+import { ThrownValues } from './thrown';
 
 const STRING = typeNamed('String');
 
@@ -37,7 +38,11 @@ export class ErrorSubstitutes {
 	/** Catch variables in scope, by TypeScript name. */
 	private readonly caught = new Map<string, Caught>();
 
-	constructor(private readonly x: ExpressionWriter) {}
+	private readonly thrown: ThrownValues;
+
+	constructor(private readonly x: ExpressionWriter) {
+		this.thrown = new ThrownValues(x, (base, type) => this.declare(base, type));
+	}
 
 	private get st() {
 		return this.x.st;
@@ -62,6 +67,8 @@ export class ErrorSubstitutes {
 			o.type === 'TSTypeAssertion'
 		)
 			o = o.expression;
+		const part = this.thrown.member(e);
+		if (part) return part;
 		if (o.type !== 'Identifier' || e.computed || e.property.type !== 'Identifier') return null;
 		const c = this.caught.get(o.name);
 		if (!c || this.proc.lookup(o.name)?.vbaName !== c.message) return null;
@@ -87,6 +94,7 @@ export class ErrorSubstitutes {
 			st.line(s, `Err.Raise vbObjectError + 513${message}`);
 			return;
 		}
+		if (this.thrown.used) return this.thrown.throwStatement(s);
 		if (caught && this.proc.lookup((v as B.Identifier).name)?.vbaName === caught.message) {
 			line = `Err.Raise ${caught.number}, , ${caught.message}`;
 		} else {
@@ -130,6 +138,11 @@ export class ErrorSubstitutes {
 					description: this.declare('errDescription', 'String'),
 				}
 			: null;
+		const waiting = finalizer && this.thrown.used ? this.thrown.wait() : null;
+		const keep = (): void => {
+			if (waiting) this.thrown.save(waiting);
+			this.save(saved, pending);
+		};
 		let returning: string | null = null;
 		let returnValue: string | null = null;
 		let anyValue = false;
@@ -141,7 +154,7 @@ export class ErrorSubstitutes {
 			jumpOut: () => (finalizer ? null : [`On Error GoTo ${outer}`]),
 			writeReturn: (r, value) => {
 				if (!finalizer) {
-					st.emit(`On Error GoTo ${outer}`);
+					// The value is worked out with this handler in place; leaving the procedure ends it.
 					this.delegateReturn(frame, r);
 					return;
 				}
@@ -166,7 +179,7 @@ export class ErrorSubstitutes {
 		st.emit(`GoTo ${finallyLabel}`);
 		st.label(catchLabel);
 		if (!handler) {
-			this.save(saved, pending);
+			keep();
 			st.emit(`Resume ${finallyLabel}`);
 		}
 		const rethrow = finalizer && handler ? names.fresh('Rethrow') : null;
@@ -174,7 +187,8 @@ export class ErrorSubstitutes {
 			const caughtLabel = names.fresh('Caught');
 			proc.scoped(() => {
 				const param = handler.param;
-				if (param?.type === 'Identifier') {
+				if (param?.type === 'Identifier' && this.thrown.used) this.thrown.take(param, handler.body);
+				else if (param?.type === 'Identifier') {
 					const c = {
 						message: this.declare(`${param.name}Message`, 'String'),
 						number: this.declare(`${param.name}Number`, 'Long'),
@@ -201,7 +215,7 @@ export class ErrorSubstitutes {
 		}
 		if (rethrow) {
 			st.label(rethrow);
-			this.save(saved, pending);
+			keep();
 			st.emit(`Resume ${finallyLabel}`);
 		}
 		proc.exits.pop();
@@ -209,6 +223,7 @@ export class ErrorSubstitutes {
 		if (finalizer) {
 			st.emit(`On Error GoTo ${outer}`);
 			st.list(finalizer.body, false, finalizer.loc?.end.line);
+			if (waiting && pending && saved) this.thrown.again(waiting, pending, saved.number);
 			if (pending && saved)
 				st.emit(
 					`If ${pending} Then Err.Raise ${saved.number}, ${saved.source}, ${saved.description}`,

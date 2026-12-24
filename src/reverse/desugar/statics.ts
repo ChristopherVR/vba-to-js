@@ -4,6 +4,7 @@
 import type * as B from '@babel/types';
 import type { ClassPlace, HandFile, Project } from './files';
 import { moduleName } from './files';
+import { spanOf } from '../source';
 import {
 	bindsThis,
 	block,
@@ -57,7 +58,47 @@ export class Statics {
 			const at = body.findIndex((s) => s === place.node || holds(s, place.node));
 			body.splice(at + 1, 0, ...made);
 		}
-		for (const file of this.project.files) this.uses(file);
+		this.again();
+	}
+
+	/** `Box.made++` of an accessor. */
+	private stepped(
+		file: HandFile,
+		n: B.UpdateExpression,
+		parent: B.Node | null,
+		set: B.Identifier,
+	): B.Expression {
+		if (parent?.type !== 'ExpressionStatement' && parent?.type !== 'ForStatement')
+			file.bag.error(
+				'subset',
+				`${n.operator} of a static accessor has no VBA form as a value: write it as a statement of its own`,
+				spanOf(n),
+			);
+		const next = {
+			type: 'BinaryExpression',
+			operator: n.operator === '++' ? '+' : '-',
+			left: n.argument,
+			right: { type: 'NumericLiteral', value: 1 },
+		} as B.BinaryExpression;
+		return call(set, [next]);
+	}
+
+	/** The uses that show once a class has what it inherits: `this.constructor.count`. */
+	again(): void {
+		if (this.of.size) for (const file of this.project.files) this.uses(file);
+	}
+
+	/** `Tile.count = 1` with a `count` of Shape makes a new one in TypeScript, for Tile alone. */
+	private inherited(file: HandFile, target: B.Node): void {
+		if (target.type !== 'MemberExpression' || target.object.type !== 'Identifier') return;
+		const name = target.property.type === 'Identifier' && !target.computed && target.property.name;
+		const cls = target.object.name;
+		if (!name || !this.member(cls, name) || this.of.get(cls)?.has(name)) return;
+		file.bag.error(
+			'subset',
+			`A store into ${cls}.${name} gives ${cls} a static member of its own, which has no VBA form: declare it in ${cls}, or store into the class that has it`,
+			spanOf(target),
+		);
 	}
 
 	private name({ file, node, name }: ClassPlace): void {
@@ -159,8 +200,14 @@ export class Statics {
 			n.property.type === 'Identifier'
 				? this.member(n.object.name, n.property.name)
 				: undefined;
-		rewrite(file.program, (n) => {
+		rewrite(file.program, (n, parent) => {
+			if (n.type === 'UpdateExpression') {
+				this.inherited(file, n.argument);
+				const s = place(n.argument);
+				if (s?.set && s.get) return this.stepped(file, n, parent, named(s, s.set));
+			}
 			if (n.type === 'AssignmentExpression') {
+				this.inherited(file, n.left);
 				const s = place(n.left);
 				if (!s?.set) return;
 				const value =

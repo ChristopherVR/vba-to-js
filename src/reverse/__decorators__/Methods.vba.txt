@@ -1,0 +1,312 @@
+' ==== Methods.bas
+Attribute VB_Name = "Methods"
+Public initialised As Boolean
+Private calls As Variant
+Public Calc_count2 As Double
+Public Calc_cache2 As Object
+Public Calc_started As Boolean
+Public Function Calc_make(ByVal n As Double) As Object
+    If Not initialised Then Initialise
+    Set Calc_make = TsSupport.NewCalc(n)
+End Function
+Public Function Calc_start() As Boolean
+    If Not initialised Then Initialise
+    TsSupport.ArrayPush calls, "method:make:true"
+    TsSupport.ArrayPush calls, "three@bump"
+    TsSupport.ArrayPush calls, "methodname"
+    TsSupport.ArrayPush calls, "method:plain:false"
+    Calc_start = True
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    Debug.Print Join(calls, " ")
+    Dim c As Object
+    Set c = Calc_make(1)
+    Debug.Print CStr(c.add(2, 3)) & " " & CStr(c.total)
+    c.bump 10
+    Debug.Print CStr(c.total) & " " & c.name & " " & c.name
+    Debug.Print CStr(c.slow(4)) & " " & CStr(c.slow(4)) & " " & CStr(c.slow(5)) & " " & c.plain
+    Debug.Print CStr(TsSupport.NewMore(5).add(1, 1))
+End Sub
+
+Public Sub Initialise()
+    initialised = True
+    calls = Array()
+    Set Calc_cache2 = TsSupport.NewObject()
+    Calc_started = Calc_start
+End Sub
+' ==== Calc.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Calc"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public start As Double
+Public total As Double
+Public Sub Init(ByVal startValue As Double)
+    If Not Methods.initialised Then Methods.Initialise
+    start = startValue
+    total = startValue
+End Sub
+Public Function add(ByVal a As Double, ByVal b As Double) As Double
+    If Not Methods.initialised Then Methods.Initialise
+    Dim args
+    args = Array(a, b)
+    Debug.Print "enter " & "add" & " " & TsSupport.ArrayLength(args)
+    Dim result As Double
+    result = addOriginal(a, b)
+    Debug.Print "exit add"
+    add = result
+End Function
+Private Function addOriginal(ByVal a As Double, ByVal b As Double) As Double
+    If Not Methods.initialised Then Methods.Initialise
+    total = total + (a + b)
+    addOriginal = total
+End Function
+Public Function bump(ByVal by As Double) As Variant
+    If Not Methods.initialised Then Methods.Initialise
+    Dim last As Variant
+    Dim i As Long
+    For i = 0 To 3 - 1
+        Call bumpOriginal(by)
+        TsSupport.LetAny last, Empty
+    Next
+    bump = last
+End Function
+Private Sub bumpOriginal(ByVal by As Double)
+    If Not Methods.initialised Then Methods.Initialise
+    total = total + by
+End Sub
+Public Function name() As String
+    If Not Methods.initialised Then Methods.Initialise
+    Methods.Calc_count2 = Methods.Calc_count2 + 1
+    Debug.Print "name#" & Methods.Calc_count2
+    name = nameOriginal2
+End Function
+Private Function nameOriginal2() As String
+    If Not Methods.initialised Then Methods.Initialise
+    Dim args
+    args = Array()
+    Debug.Print "enter " & "name" & " " & TsSupport.ArrayLength(args)
+    Dim result As String
+    result = nameOriginal
+    Debug.Print "exit name"
+    nameOriginal2 = result
+End Function
+Private Function nameOriginal() As String
+    If Not Methods.initialised Then Methods.Initialise
+    nameOriginal = "calc" & start
+End Function
+Public Function slow(ByVal n As Double) As Double
+    If Not Methods.initialised Then Methods.Initialise
+    Dim args
+    args = Array(n)
+    Dim key As String
+    key = Join(args, ",")
+    If Methods.Calc_cache2.Exists(key) Then
+        slow = TsSupport.DictGet(Methods.Calc_cache2, key)
+        Exit Function
+    End If
+    Dim value As Double
+    value = slowOriginal(n)
+    Methods.Calc_cache2(key) = value
+    slow = value
+End Function
+Private Function slowOriginal(ByVal n As Double) As Double
+    If Not Methods.initialised Then Methods.Initialise
+    Debug.Print "slow" & " " & CStr(n)
+    slowOriginal = n * 2 + start
+End Function
+Public Function plain() As String
+    If Not Methods.initialised Then Methods.Initialise
+    plain = "plain"
+End Function
+' ==== More.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "More"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Method decorators: a wrapper, a factory, state, several of them, and what they do once.
+Public start As Double
+Public total As Double
+Public Function add(ByVal a As Double, ByVal b As Double) As Double
+    If Not Methods.initialised Then Methods.Initialise
+    Dim args
+    args = Array(a, b)
+    Debug.Print "enter " & "add" & " " & TsSupport.ArrayLength(args)
+    Dim result As Double
+    result = addOriginal2(a, b)
+    Debug.Print "exit add"
+    add = result
+End Function
+Private Function addOriginal2(ByVal a As Double, ByVal b As Double) As Double
+    If Not Methods.initialised Then Methods.Initialise
+    addOriginal2 = CalcAdd(a, b) * 2
+End Function
+Public Sub Init2(ByVal startValue As Double)
+    If Not Methods.initialised Then Methods.Initialise
+    start = startValue
+    total = startValue
+End Sub
+Private Function CalcAdd(ByVal a As Double, ByVal b As Double) As Double
+    If Not Methods.initialised Then Methods.Initialise
+    Dim args
+    args = Array(a, b)
+    Debug.Print "enter " & "add" & " " & TsSupport.ArrayLength(args)
+    Dim result As Double
+    result = addOriginal(a, b)
+    Debug.Print "exit add"
+    CalcAdd = result
+End Function
+Private Function addOriginal(ByVal a As Double, ByVal b As Double) As Double
+    If Not Methods.initialised Then Methods.Initialise
+    total = total + (a + b)
+    addOriginal = total
+End Function
+Public Function bump(ByVal by As Double) As Variant
+    If Not Methods.initialised Then Methods.Initialise
+    Dim last As Variant
+    Dim i As Long
+    For i = 0 To 3 - 1
+        Call bumpOriginal(by)
+        TsSupport.LetAny last, Empty
+    Next
+    bump = last
+End Function
+Private Sub bumpOriginal(ByVal by As Double)
+    If Not Methods.initialised Then Methods.Initialise
+    total = total + by
+End Sub
+Public Function name() As String
+    If Not Methods.initialised Then Methods.Initialise
+    Methods.Calc_count2 = Methods.Calc_count2 + 1
+    Debug.Print "name#" & Methods.Calc_count2
+    name = nameOriginal2
+End Function
+Private Function nameOriginal2() As String
+    If Not Methods.initialised Then Methods.Initialise
+    Dim args
+    args = Array()
+    Debug.Print "enter " & "name" & " " & TsSupport.ArrayLength(args)
+    Dim result As String
+    result = nameOriginal
+    Debug.Print "exit name"
+    nameOriginal2 = result
+End Function
+Private Function nameOriginal() As String
+    If Not Methods.initialised Then Methods.Initialise
+    nameOriginal = "calc" & start
+End Function
+Public Function slow(ByVal n As Double) As Double
+    If Not Methods.initialised Then Methods.Initialise
+    Dim args
+    args = Array(n)
+    Dim key As String
+    key = Join(args, ",")
+    If Methods.Calc_cache2.Exists(key) Then
+        slow = TsSupport.DictGet(Methods.Calc_cache2, key)
+        Exit Function
+    End If
+    Dim value As Double
+    value = slowOriginal(n)
+    Methods.Calc_cache2(key) = value
+    slow = value
+End Function
+Private Function slowOriginal(ByVal n As Double) As Double
+    If Not Methods.initialised Then Methods.Initialise
+    Debug.Print "slow" & " " & CStr(n)
+    slowOriginal = n * 2 + start
+End Function
+Public Function plain() As String
+    If Not Methods.initialised Then Methods.Initialise
+    plain = "plain"
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new Calc, made with the arguments of its TypeScript constructor (new Calc(...)).
+Public Function NewCalc(ByVal a1 As Variant) As Calc
+    Set NewCalc = New Calc
+    NewCalc.Init a1
+End Function
+
+' A new More, made with the arguments of its TypeScript constructor (new More(...)).
+Public Function NewMore(ByVal a1 As Variant) As More
+    Set NewMore = New More
+    NewMore.Init2 a1
+End Function

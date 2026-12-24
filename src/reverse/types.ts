@@ -206,6 +206,9 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		return inner(t.typeAnnotation);
 	if (t.type === 'TSFunctionType' || t.type === 'TSConstructorType')
 		return { type: CALLABLE, unsupported: false };
+	// An object with methods is one of a class, which a literal gets (desugar/object-classes.ts).
+	if (t.type === 'TSTypeLiteral' && t.members.some((m) => m.type === 'TSMethodSignature'))
+		return { type: scalar('Object', true), unsupported: false };
 	if (t.type === 'TSTypeLiteral') return { type: dictType('record'), unsupported: false };
 	if (t.type === 'TSLiteralType') return { type: literalType(t) ?? VARIANT, unsupported: false };
 	if (t.type === 'TSUnionType') {

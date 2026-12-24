@@ -1,0 +1,888 @@
+' warning substitute 2:24 A VBA class cannot extend Map: Registry holds one in items2, and what it does not have itself is asked of items2
+' warning substitute 9:26 A VBA class cannot extend Map: Counter holds one in items3, and what it does not have itself is asked of items3
+' warning substitute 12:20 A VBA class cannot extend Set: Tags holds one in items4, and what it does not have itself is asked of items4
+' warning substitute 17:24 A VBA class cannot extend Array: Stack holds one in items5, and what it does not have itself is asked of items5 (map, filter and slice give a plain array)
+' warning substitute 21:20 VBA classes have no inheritance: Loud is written with the members of Stack, and a variable declared as Stack is an Object
+' warning substitute 25:22 VBA classes have no inheritance: Sorted is written with the members of Registry, and a variable declared as Registry is an Object
+' warning substitute 2:1 A VBA class is a module of its own: Registry is written as a class module beside this one
+' warning substitute 9:1 A VBA class is a module of its own: Counter is written as a class module beside this one
+' warning substitute 12:1 A VBA class is a module of its own: Tags is written as a class module beside this one
+' warning substitute 17:1 A VBA class is a module of its own: Stack is written as a class module beside this one
+' warning substitute 21:1 A VBA class is a module of its own: Loud is written as a class module beside this one
+' warning substitute 25:1 A VBA class is a module of its own: Sorted is written as a class module beside this one
+' warning substitute 29:12 VBA's New takes no arguments: TsSupport.NewRegistry makes the Registry and calls its Init
+' warning substitute 31:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 32:23 A Map is walked by its keys; each item is Array(key, value)
+' warning substitute 33:2 forEach is a loop over the array, with the callback written in place
+' warning substitute 35:14 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 35:36 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 35:64 A Map is a Scripting.Dictionary: instanceof Map is TypeName(x) = "Dictionary", which an object literal (a Dictionary too) also passes
+' warning substitute 38:43 map is a loop over the array, with the callback written in place
+' warning substitute 38:64 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 38:43 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 39:12 VBA's New takes no arguments: TsSupport.NewTags makes the Tags and calls its Init2
+' warning substitute 40:51 A Set is a Scripting.Dictionary: instanceof Set is TypeName(x) = "Dictionary", which an object literal (a Dictionary too) also passes
+' warning substitute 43:12 VBA's New takes no arguments: TsSupport.NewStack makes the Stack and calls its Init3
+' warning substitute 49:8 Destructuring is a temporary and one assignment per part
+' warning substitute 50:48 map is a loop over the array, with the callback written in place
+' warning substitute 54:12 VBA's New takes no arguments: TsSupport.NewLoud makes the Loud and calls its Init4
+' warning substitute 56:33 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 57:12 VBA's New takes no arguments: TsSupport.NewSorted makes the Sorted and calls its Init5
+' warning substitute 59:35 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 59:93 A Map is a Scripting.Dictionary: instanceof Map is TypeName(x) = "Dictionary", which an object literal (a Dictionary too) also passes
+' warning substitute 38:65 A destructured parameter is one argument whose parts are copied to locals at the start
+' warning substitute 2:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 2:1 VBA's New takes no arguments: the constructor is Init, and new Registry(...) is a support function that makes the object and calls it
+' warning substitute 2:1 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 5:45 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 7:80 A Map is walked by its keys; each item is Array(key, value)
+' warning substitute 9:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 10:36 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 9:1 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 12:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 13:2 VBA's New takes no arguments: the constructor is Init2, and new Tags(...) is a support function that makes the object and calls it
+' warning substitute 12:1 A Set is a Scripting.Dictionary whose keys are its values (Windows only)
+' warning substitute 15:26 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 17:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 17:1 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 17:1 new Array(n) is an array of n Empty items
+' warning substitute 17:1 VBA's New takes no arguments: the constructor is Init3, and new Stack(...) is a support function that makes the object and calls it
+' warning substitute 17:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 22:43 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 23:25 reduce is a loop over the array, with the callback written in place
+' warning substitute 17:1 VBA's New takes no arguments: the constructor is Init4, and new Loud(...) is a support function that makes the object and calls it
+' warning substitute 17:1 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 17:1 new Array(n) is an array of n Empty items
+' warning substitute 2:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 2:1 VBA's New takes no arguments: the constructor is Init5, and new Sorted(...) is a support function that makes the object and calls it
+' warning substitute 2:1 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 5:45 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 1:1 A Map is walked by its keys; each item is Array(key, value)
+' warning substitute 1:1 Visual Basic refuses set as the name of something a project declares: it is setValue
+' warning substitute 1:1 Visual Basic refuses get as the name of something a project declares: it is getValue
+' ==== CollectionClasses.bas
+Attribute VB_Name = "CollectionClasses"
+Public Function size(ByVal m As Object) As Double
+    size = m.Count
+End Function
+Public Function sumOf(ByRef xs As Variant) As Double
+    Dim t As Double
+    Dim x As Variant
+    For Each x In xs
+        t = t + x
+    Next
+    sumOf = t
+End Function
+Public Sub main()
+    Dim r As Registry
+    Set r = TsSupport.NewRegistry(Array(Array("z", 9)))
+    r.setValue("a", 1).setValue "b", 5
+    Debug.Print CStr(r.items2.Count) & " " & CStr(r.getValue("a")) & " " & CStr(r.getValue("nope")) & " " & TsSupport.ToText(r.items2.Exists("B")) & " " & CStr(r.total) & " " & r.largest & " " & CStr(r.hits)
+    Dim item2 As Variant
+    Dim key2 As Variant
+    Dim items6 As Object
+    Set items6 = r.items2
+    For Each key2 In items6.Keys
+        TsSupport.LetAny item2, Array(key2, items6(key2))
+        Dim k As Variant
+        TsSupport.LetAny k, item2(0)
+        Dim v As Variant
+        TsSupport.LetAny v, item2(1)
+        Debug.Print TsSupport.ToText(k) & " " & TsSupport.ToText(v)
+    Next
+    Dim items7 As Object
+    Set items7 = r.items2
+    Dim key3 As Variant
+    For Each key3 In items7.Keys
+        TsSupport.LetAny v, items7(key3)
+        TsSupport.LetAny k, key3
+        Debug.Print k & "=" & v
+    Next
+    TsSupport.DictDelete r.items2, "A"
+    Debug.Print Join(TsSupport.ArrayConcat(r.items2.Keys), ",") & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.Entries(r.items2)))) & " " & TsSupport.ToText(TypeName(r) = "Dictionary" Or TsSupport.IsInstance(r, "Registry", "Sorted", "Counter")) & " " & TsSupport.ToText(TsSupport.IsInstance(r, "Registry", "Sorted"))
+    Dim c As Counter
+    Set c = New Counter
+    c.add "x"
+    c.add "x"
+    c.add "y"
+    Dim items8 As Variant
+    items8 = TsSupport.ArrayConcat(TsSupport.Entries(c.items3))
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items8))
+    For i2 = LBound(items8) To UBound(items8)
+        TsSupport.LetAny result, TsSupport.MakeFunction(New CollectionClassesFn, 1, Nothing).Apply(items8(i2), i2 - LBound(items8))
+        If IsObject(result) Then Set mapped(i2 - LBound(items8)) = result Else mapped(i2 - LBound(items8)) = result
+    Next
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(c.items3, "x")) & " " & CStr(c.items3.Count) & " " & CStr(size(c.items3)) & " " & Join(mapped, ",")
+    Dim t As Tags
+    Set t = TsSupport.NewTags("one").addAll("two", "one", "three")
+    Debug.Print t.text & " " & TsSupport.ToText(t.items4.Exists("two")) & " " & TsSupport.ToText(TypeName(t) = "Dictionary" Or TsSupport.IsInstance(t, "Tags")) & " " & TsSupport.ToText(TsSupport.Length(t.items4.Keys))
+    t.items4.RemoveAll
+    Debug.Print CStr(t.items4.Count)
+    Dim s As Stack
+    Set s = TsSupport.NewStack()
+    Dim items9 As Variant
+    items9 = s.items5
+    TsSupport.ArrayPush items9, 1, 2, 3
+    s.items5 = items9
+    s.swap
+    Debug.Print TsSupport.ToText(s.peek) & " " & TsSupport.ToText(s.items5()(0)) & " " & CStr(TsSupport.ArrayLength(s.items5)) & " " & Join(s.items5, "-") & " " & TsSupport.ToText(True) & " " & TsSupport.ToText(True)
+    Dim items10 As Variant
+    items10 = s.items5
+    items10(1) = 20
+    s.items5 = items10
+    Dim items11 As Variant
+    items11 = s.items5
+    items11(1) = items11(1) + 2
+    s.items5 = items11
+    Dim parts As Variant
+    parts = s.items5
+    Dim first As Variant
+    TsSupport.LetAny first, parts(0)
+    Dim second As Variant
+    TsSupport.LetAny second, parts(1)
+    Dim items13 As Variant
+    Dim items12 As Variant
+    items12 = s.items5
+    Dim result2 As Variant
+    TsSupport.LetAny result2, TsSupport.ArrayPop(items12)
+    s.items5 = items12
+    items13 = s.items5
+    Dim mapped2 As Variant
+    Dim result3 As Variant
+    Dim i3 As Long
+    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(items13))
+    For i3 = LBound(items13) To UBound(items13)
+        Dim x As Variant
+        TsSupport.LetAny x, items13(i3)
+        TsSupport.LetAny result3, x * 2
+        If IsObject(result3) Then Set mapped2(i3 - LBound(items13)) = result3 Else mapped2(i3 - LBound(items13)) = result3
+    Next
+    Debug.Print TsSupport.ToText(first) & " " & TsSupport.ToText(second) & " " & TsSupport.ToText(result2) & " " & CStr(TsSupport.ArrayLength(s.items5)) & " " & Join(mapped2, ",") & " " & CStr(sumOf(s.items5))
+    For Each x In s.items5
+        Debug.Print TsSupport.ToText(x)
+    Next
+    s.items5 = Array()
+    Debug.Print CStr(TsSupport.ArrayLength(s.items5)) & " " & TsSupport.ToText(IsEmpty(TsSupport.ArrayAt(s.items5, -1)))
+    Dim l As Loud
+    Set l = TsSupport.NewLoud(Array(4, 5))
+    l.push 6
+    Debug.Print CStr(l.sum) & " " & TsSupport.ToText(l.peek) & " " & Join(TsSupport.ArrayConcat(l.items5, Array(7)), ",") & " " & TsSupport.ToText(TsSupport.ArrayIndexOf(l.items5, 5) >= 0) & " " & CStr(TsSupport.ArrayIndexOf(l.items5, 6)) & " " & TsSupport.ToText(TsSupport.MaxOf(l.items5))
+    Dim o As Sorted
+    Set o = TsSupport.NewSorted()
+    o.setValue "q", 3
+    Debug.Print CStr(o.items2.Count) & " " & CStr(o.getValue("sq")) & " " & Join(TsSupport.ArrayConcat(o.items2.Keys), ",") & " " & TsSupport.ToText(TsSupport.IsInstance(o, "Registry", "Sorted")) & " " & TsSupport.ToText(TypeName(o) = "Dictionary" Or TsSupport.IsInstance(o, "Registry", "Sorted", "Counter"))
+End Sub
+
+Public Function TsLambdamainLambda(ByVal arg As Variant) As Variant
+    Dim k As Variant
+    TsSupport.LetAny k, arg(0)
+    Dim v As Variant
+    TsSupport.LetAny v, arg(1)
+    TsLambdamainLambda = TsSupport.ToText(k) & TsSupport.ToText(v)
+End Function
+' ==== Registry.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Registry"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Classes that extend Map, Set and Array.
+Public items2 As Object
+Public hits As Double
+Private Sub items2Fill(ByVal entries As Variant)
+    If TsSupport.IsTruthy(entries) Then
+        Dim entry As Variant
+        For Each entry In entries
+            setValue entry(0), entry(1)
+        Next
+    End If
+End Sub
+
+Private Sub Class_Initialize()
+    Set items2 = TsSupport.NewObject()
+End Sub
+Public Sub Init(Optional ByVal entries As Variant)
+    If IsMissing(entries) Then entries = Empty
+    If TsSupport.IsTruthy(entries) Then
+        items2Fill entries
+    End If
+    hits = 0
+End Sub
+Public Function setValue(ByVal key As String, ByVal value As Double) As Object
+    hits = hits + 1
+    items2(UCase$(key)) = value
+    Set setValue = Me
+End Function
+Public Function getValue(ByVal key As String) As Double
+    Dim subject As Variant
+    Dim value2 As Variant
+    TsSupport.LetAny subject, TsSupport.DictGet(items2, UCase$(key))
+    If TsSupport.IsNullish(subject) Then
+        value2 = -1
+    Else
+        TsSupport.LetAny value2, subject
+    End If
+    getValue = value2
+End Function
+Public Function total() As Double
+    Dim t As Double
+    Dim v As Variant
+    For Each v In items2.Items
+        t = t + v
+    Next
+    total = t
+End Function
+Public Function largest() As String
+    Dim best As String
+    Dim most
+    TsSupport.LetAny most, -Infinity
+    Dim item2 As Variant
+    Dim key2 As Variant
+    For Each key2 In items2.Keys
+        TsSupport.LetAny item2, Array(key2, items2(key2))
+        Dim k As Variant
+        TsSupport.LetAny k, item2(0)
+        Dim v As Variant
+        TsSupport.LetAny v, item2(1)
+        If v > most Then
+            TsSupport.LetAny most, v
+            best = k
+        End If
+    Next
+    largest = best
+End Function
+' ==== Counter.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Counter"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items3 As Object
+Public Function add(ByVal item As Variant) As Double
+    Dim subject As Variant
+    Dim value2 As Variant
+    TsSupport.LetAny subject, TsSupport.DictGet(items3, item)
+    If TsSupport.IsNullish(subject) Then
+        value2 = 0
+    Else
+        TsSupport.LetAny value2, subject
+    End If
+    Dim n
+    TsSupport.LetAny n, value2 + 1
+    If IsObject(n) Then Set items3(item) = n Else items3(item) = n
+    add = n
+End Function
+
+Private Sub Class_Initialize()
+    Set items3 = TsSupport.NewObject()
+End Sub
+' ==== Tags.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Tags"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items4 As Object
+
+Private Sub Class_Initialize()
+    Set items4 = TsSupport.NewSet()
+End Sub
+Public Sub Init2(Optional ByVal first As Variant)
+    If IsMissing(first) Then first = Empty
+    If TsSupport.IsTruthy(first) Then
+        items4(first) = True
+    End If
+End Sub
+Public Function addAll(ParamArray items() As Variant) As Tags
+    Dim i As Variant
+    For Each i In items
+        items4(i) = True
+    Next
+    Set addAll = Me
+End Function
+Public Function text() As String
+    text = Join(TsSupport.ArrayConcat(items4), "|") & "#" & items4.Count
+End Function
+' ==== Stack.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Stack"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items5 As Variant
+Private Sub items5Fill(ByRef given As Variant)
+    Dim test As Boolean
+    test = False
+    If TsSupport.ArrayLength(given) = 1 Then
+        test = TsSupport.TypeOfValue(given(0)) = "number"
+    End If
+    If test Then
+        items5 = TsSupport.NewArray(given(0))
+    Else
+        items5 = TsSupport.ArraySlice(given)
+    End If
+End Sub
+
+Private Sub Class_Initialize()
+    items5 = Array()
+End Sub
+Public Sub Init3(Optional ByRef given As Variant)
+    If IsMissing(given) Then given = Empty
+    If TsSupport.IsTruthy(given) Then
+        items5Fill given
+    End If
+End Sub
+Public Function peek() As Variant
+    Dim value2 As Variant
+    TsSupport.LetAny value2, items5(TsSupport.ArrayLength(items5) - 1)
+    If IsObject(value2) Then Set peek = value2 Else peek = value2
+End Function
+Public Sub swap()
+    Dim a
+    TsSupport.LetAny a, items5(0)
+    Dim value2 As Variant
+    TsSupport.LetAny value2, items5(TsSupport.ArrayLength(items5) - 1)
+    If IsObject(value2) Then Set items5(0) = value2 Else items5(0) = value2
+    If IsObject(a) Then Set items5(TsSupport.ArrayLength(items5) - 1) = a Else items5(TsSupport.ArrayLength(items5) - 1) = a
+End Sub
+' ==== Loud.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Loud"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items5 As Variant
+Public Function push(ParamArray xsGiven() As Variant) As Double
+    Dim xs As Variant
+    xs = xsGiven
+    Debug.Print "push" & " " & CStr(TsSupport.ArrayLength(xs))
+    Dim result As Long
+    items5 = TsSupport.ArrayConcat(items5, TsSupport.ArrayConcat(xs))
+    result = TsSupport.ArrayLength(items5)
+    push = result
+End Function
+Public Function sum() As Double
+    Dim result As Variant
+    Dim i2 As Long
+    result = 0
+    For i2 = LBound(items5) To UBound(items5)
+        Dim a As Variant
+        TsSupport.LetAny a, result
+        Dim b As Variant
+        TsSupport.LetAny b, items5(i2)
+        TsSupport.LetAny result, a + b
+    Next
+    sum = result
+End Function
+
+Private Sub Class_Initialize()
+    items5 = Array()
+End Sub
+Public Sub Init4(Optional ByRef given As Variant)
+    If IsMissing(given) Then given = Empty
+    If TsSupport.IsTruthy(given) Then
+        items5Fill given
+    End If
+End Sub
+Private Sub items5Fill(ByRef given As Variant)
+    Dim test As Boolean
+    test = False
+    If TsSupport.ArrayLength(given) = 1 Then
+        test = TsSupport.TypeOfValue(given(0)) = "number"
+    End If
+    If test Then
+        items5 = TsSupport.NewArray(given(0))
+    Else
+        items5 = TsSupport.ArraySlice(given)
+    End If
+End Sub
+Public Function peek() As Variant
+    Dim value2 As Variant
+    TsSupport.LetAny value2, items5(TsSupport.ArrayLength(items5) - 1)
+    If IsObject(value2) Then Set peek = value2 Else peek = value2
+End Function
+Public Sub swap()
+    Dim a
+    TsSupport.LetAny a, items5(0)
+    Dim value2 As Variant
+    TsSupport.LetAny value2, items5(TsSupport.ArrayLength(items5) - 1)
+    If IsObject(value2) Then Set items5(0) = value2 Else items5(0) = value2
+    If IsObject(a) Then Set items5(TsSupport.ArrayLength(items5) - 1) = a Else items5(TsSupport.ArrayLength(items5) - 1) = a
+End Sub
+' ==== Sorted.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Sorted"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items2 As Object
+Public hits As Double
+Public Function setValue(ByVal key As String, ByVal value As Double) As Sorted
+    Set setValue = RegistrySet("s" & key, value * 2)
+End Function
+
+Private Sub Class_Initialize()
+    Set items2 = TsSupport.NewObject()
+End Sub
+Public Sub Init5(Optional ByVal entries As Variant)
+    If IsMissing(entries) Then entries = Empty
+    If TsSupport.IsTruthy(entries) Then
+        items2Fill entries
+    End If
+    hits = 0
+End Sub
+Private Sub items2Fill(ByVal entries As Variant)
+    If TsSupport.IsTruthy(entries) Then
+        Dim entry As Variant
+        For Each entry In entries
+            setValue entry(0), entry(1)
+        Next
+    End If
+End Sub
+Private Function RegistrySet(ByVal key As String, ByVal value As Double) As Object
+    hits = hits + 1
+    items2(UCase$(key)) = value
+    Set RegistrySet = Me
+End Function
+Public Function getValue(ByVal key As String) As Double
+    Dim subject As Variant
+    Dim value2 As Variant
+    TsSupport.LetAny subject, TsSupport.DictGet(items2, UCase$(key))
+    If TsSupport.IsNullish(subject) Then
+        value2 = -1
+    Else
+        TsSupport.LetAny value2, subject
+    End If
+    getValue = value2
+End Function
+Public Function total() As Double
+    Dim t As Double
+    Dim v As Variant
+    For Each v In items2.Items
+        t = t + v
+    Next
+    total = t
+End Function
+Public Function largest() As String
+    Dim best As String
+    Dim most
+    TsSupport.LetAny most, -Infinity
+    Dim item2 As Variant
+    Dim key2 As Variant
+    For Each key2 In items2.Keys
+        TsSupport.LetAny item2, Array(key2, items2(key2))
+        Dim k As Variant
+        TsSupport.LetAny k, item2(0)
+        Dim v As Variant
+        TsSupport.LetAny v, item2(1)
+        If v > most Then
+            TsSupport.LetAny most, v
+            best = k
+        End If
+    Next
+    largest = best
+End Function
+' ==== CollectionClassesFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "CollectionClassesFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, CollectionClasses.TsLambdamainLambda(a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Whether a value is an object of one of the classes named (instanceof a class others extend).
+Public Function IsInstance(ByVal value As Variant, ParamArray classes() As Variant) As Boolean
+    Dim i As Long
+    For i = LBound(classes) To UBound(classes)
+        If TypeName(value) = classes(i) Then IsInstance = True
+    Next
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A Scripting.Dictionary whose keys are the items given (new Set(items)).
+Public Function NewSet(Optional ByVal items As Variant) As Object
+    Dim d As Object, item As Variant
+    Set d = CreateObject("Scripting.Dictionary")
+    If Not IsMissing(items) Then
+        For Each item In items
+            d(item) = Empty
+        Next
+    End If
+    Set NewSet = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' Removes a key of a Dictionary (m.delete(k)); whether it was there.
+Public Function DictDelete(ByVal d As Object, ByVal key As Variant) As Boolean
+    If Not d.Exists(key) Then Exit Function
+    d.Remove key
+    DictDelete = True
+End Function
+
+' What TypeScript's typeof gives for a value.
+Public Function TypeOfValue(ByVal value As Variant) As String
+    If IsObject(value) Then
+        TypeOfValue = "object"
+    ElseIf IsArray(value) Or IsNull(value) Then
+        TypeOfValue = "object"
+    Else
+        Select Case VarType(value)
+            Case vbEmpty
+                TypeOfValue = "undefined"
+            Case vbString
+                TypeOfValue = "string"
+            Case vbBoolean
+                TypeOfValue = "boolean"
+            Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency
+                TypeOfValue = "number"
+            Case vbDecimal
+                TypeOfValue = "bigint"
+            Case Else
+                TypeOfValue = "object"
+        End Select
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' A Dictionary's items as an array of Array(key, value) pairs (Object.entries(o), m.entries()).
+Public Function Entries(ByVal d As Object) As Variant
+    Dim out As Variant, key As Variant
+    out = Array()
+    For Each key In d.Keys
+        ArrayPush out, Array(key, d(key))
+    Next
+    Entries = out
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' The length of a string, or the number of items of an array, Collection or Dictionary.
+Public Function Length(ByRef value As Variant) As Long
+    If IsArray(value) Then
+        Length = ArrayLength(value)
+    ElseIf IsObject(value) Then
+        Length = value.Count
+    Else
+        Length = Len(value)
+    End If
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Removes the last item of an array (xs.pop()) and gives it back (Empty when there is none).
+Public Function ArrayPop(ByRef arr As Variant) As Variant
+    Dim n As Long
+    n = ArrayLength(arr)
+    If n = 0 Then Exit Function
+    If IsObject(arr(UBound(arr))) Then
+        Set ArrayPop = arr(UBound(arr))
+    Else
+        ArrayPop = arr(UBound(arr))
+    End If
+    If n = 1 Then
+        arr = Array()
+    Else
+        ReDim Preserve arr(LBound(arr) To UBound(arr) - 1)
+    End If
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' A copy of part of an array (xs.slice(start, end)); a negative position counts from the end.
+Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+    Dim out As Variant, n As Long, s As Long, e As Long, i As Long
+    out = Array()
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    e = Position(endAt, n, n)
+    For i = s To e - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    ArraySlice = out
+End Function
+
+' The position of the first match at or after fromIndex, or -1.
+Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant, Optional ByVal fromIndex As Variant) As Long
+    Dim i As Long, size As Long
+    ArrayIndexOf = -1
+    size = ArrayLength(arr)
+    If size = 0 Then Exit Function
+    For i = Position(fromIndex, size, 0) To size - 1
+        If SameValue(arr(LBound(arr) + i), value) Then
+            ArrayIndexOf = i
+            Exit Function
+        End If
+    Next
+End Function
+
+' The item at a position of an array (xs.at(i)); Empty when out of range.
+Public Function ArrayAt(ByRef arr As Variant, Optional ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), True)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayAt = arr(LBound(arr) + i) Else ArrayAt = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
+End Function
+
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+        Exit Function
+    End If
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
+End Function
+
+' The largest of the values (Math.max), looking inside arrays; Empty when there are none.
+Public Function MaxOf(ParamArray values() As Variant) As Variant
+    Dim v As Variant, item As Variant, started As Boolean
+    For Each v In values
+        If IsArray(v) Then
+            For Each item In v
+                If Not started Or item > MaxOf Then MaxOf = item: started = True
+            Next
+        ElseIf Not started Or v > MaxOf Then
+            MaxOf = v: started = True
+        End If
+    Next
+End Function
+
+' A new Registry, made with the arguments of its TypeScript constructor (new Registry(...)).
+Public Function NewRegistry(Optional ByVal a1 As Variant) As Registry
+    Set NewRegistry = New Registry
+    NewRegistry.Init a1
+End Function
+
+' A new Tags, made with the arguments of its TypeScript constructor (new Tags(...)).
+Public Function NewTags(Optional ByVal a1 As Variant) As Tags
+    Set NewTags = New Tags
+    NewTags.Init2 a1
+End Function
+
+' A new Stack, made with the arguments of its TypeScript constructor (new Stack(...)).
+Public Function NewStack(Optional ByVal a1 As Variant) As Stack
+    Set NewStack = New Stack
+    NewStack.Init3 a1
+End Function
+
+' A new Loud, made with the arguments of its TypeScript constructor (new Loud(...)).
+Public Function NewLoud(Optional ByVal a1 As Variant) As Loud
+    Set NewLoud = New Loud
+    NewLoud.Init4 a1
+End Function
+
+' A new Sorted, made with the arguments of its TypeScript constructor (new Sorted(...)).
+Public Function NewSorted(Optional ByVal a1 As Variant) As Sorted
+    Set NewSorted = New Sorted
+    NewSorted.Init5 a1
+End Function

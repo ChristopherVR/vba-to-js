@@ -1,0 +1,334 @@
+' ==== Accessors.bas
+Attribute VB_Name = "Accessors"
+Private initialised As Boolean
+Public Report_started As Boolean
+Private registry As Object
+Private order As Variant
+Public Box_started As Boolean
+Public Box_madeStored As Double
+Public Function getBox_made() As Double
+    If Not initialised Then Initialise
+    getBox_made = Box_madeStored
+End Function
+Public Sub setBox_made(ByVal given2 As Double)
+    If Not initialised Then Initialise
+    Box_madeStored = given2
+End Sub
+Public Function Box_start() As Boolean
+    If Not initialised Then Initialise
+    TsSupport.ArrayPush order, "field size"
+    registry("Box") = registry.Count
+    Box_start = True
+End Function
+Public Function Report_start() As Boolean
+    If Not initialised Then Initialise
+    registry("Report") = registry.Count
+    Report_start = True
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim b As Box
+    Set b = New Box
+    b.width = 50
+    Debug.Print CStr(b.width) & " " & b.title & " " & CStr(b.size) & " " & b.label
+    b.width = -5
+    Debug.Print CStr(b.width)
+    b.depth = 9
+    b.low = -4
+    Debug.Print CStr(b.depth) & " " & CStr(b.low) & " " & b.plain
+    b.plain = "q"
+    setBox_made getBox_made + 1
+    Debug.Print b.plain & " " & CStr(getBox_made) & " " & Join(TsSupport.ArrayConcat(registry.Keys), ",") & " " & Join(order, ",")
+    Dim r As Report
+    Set r = TsSupport.NewReport("annual", 5)
+    Debug.Print r.describe & " " & TsSupport.ToText(TypeOf r Is Report)
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    Set registry = TsSupport.NewObject()
+    order = Array()
+    Box_started = Box_start
+    Report_started = Report_start
+End Sub
+' ==== Box.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Box"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private widthValue As Double
+Public size As Double
+Public label As String
+Private depthStored As Double
+Private lowStored As Double
+Private plainStored As String
+Public Property Get depth() As Double
+    depth = depthStored
+End Property
+Public Property Let depth(ByVal value As Double)
+    Debug.Print "set" & " " & "depth" & " " & CStr(value)
+    depthStored = value
+End Property
+Public Property Get low() As Double
+    low = lowRead
+End Property
+Public Property Let low(ByVal value As Double)
+    Debug.Print "set" & " " & "low" & " " & CStr(value)
+    lowWrite value
+End Property
+Public Property Get plain() As String
+    plain = plainStored
+End Property
+Public Property Let plain(ByVal given As String)
+    plainStored = given
+End Property
+Public Property Get width() As Double
+    width = widthValue
+End Property
+Public Property Let width(ByVal v As Double)
+    widthOriginal TsSupport.MinOf(10, TsSupport.MaxOf(0, v))
+End Property
+Private Sub widthOriginal(ByVal v As Double)
+    widthValue = v
+End Sub
+Public Property Get title() As String
+    title = "title" & "=" & UCase$(titleOriginal)
+End Property
+Private Function titleOriginal() As String
+    titleOriginal = "box " & widthValue
+End Function
+Private Function sizeInitial(ByVal initial As Double) As Double
+    sizeInitial = initial * 2
+End Function
+Private Function labelInitial(ByVal initial As Variant) As String
+    Dim value2 As Variant
+    If TsSupport.IsNullish(initial) Then
+        TsSupport.LetAny value2, "none"
+    Else
+        TsSupport.LetAny value2, initial
+    End If
+    labelInitial = value2
+End Function
+Private Function depthInitial(ByVal value As Double) As Double
+    Debug.Print "init" & " " & "depth" & " " & CStr(value)
+    depthInitial = value
+End Function
+Private Function lowRead() As Double
+    lowRead = lowStored
+End Function
+Private Sub lowWrite(ByVal v As Double)
+    lowStored = IIf(v < 0, 0, v)
+End Sub
+Private Function lowInitial(ByVal value As Double) As Double
+    Debug.Print "init" & " " & "low" & " " & CStr(value)
+    lowInitial = value
+End Function
+
+Private Sub Class_Initialize()
+    widthValue = 1
+    size = sizeInitial(4)
+    label = labelInitial(Empty)
+    depthStored = depthInitial(7)
+    lowStored = lowInitial(1)
+    plainStored = "p"
+End Sub
+' ==== ReportOriginal.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ReportOriginal"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Decorators of accessors, fields, accessor fields and classes.
+Public name As String
+Public pages As Variant
+Public Sub Init3(ByVal nameValue As String, Optional ByVal pagesValue As Variant)
+    If IsMissing(pagesValue) Then pagesValue = 1
+    name = nameValue
+    TsSupport.LetAny pages, pagesValue
+End Sub
+Public Function describe() As String
+    describe = name & "/" & pages
+End Function
+' ==== Report.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Report"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public pages As Variant
+Public version As Double
+
+Private Sub Class_Initialize()
+    version = 3
+End Sub
+Public Sub Init2(ByVal name2 As String, Optional ByVal pages2 As Variant)
+    If IsMissing(pages2) Then pages2 = 1
+    ReportOriginalConstructor name2, pages2
+    Dim args
+    args = Array(name2, pages2)
+    Debug.Print "made v" & 3 & " " & CStr(TsSupport.ArrayLength(args))
+End Sub
+Public Function describe() As String
+    describe = "v" & version & " " & ReportOriginalDescribe
+End Function
+Private Function ReportOriginalDescribe() As String
+    ReportOriginalDescribe = name & "/" & pages
+End Function
+Private Sub ReportOriginalConstructor(ByVal name As String, Optional ByVal pages As Variant = 1)
+    Me.name = name
+    If IsObject(pages) Then Set Me.pages = pages Else Me.pages = pages
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' The largest of the values (Math.max), looking inside arrays; Empty when there are none.
+Public Function MaxOf(ParamArray values() As Variant) As Variant
+    Dim v As Variant, item As Variant, started As Boolean
+    For Each v In values
+        If IsArray(v) Then
+            For Each item In v
+                If Not started Or item > MaxOf Then MaxOf = item: started = True
+            Next
+        ElseIf Not started Or v > MaxOf Then
+            MaxOf = v: started = True
+        End If
+    Next
+End Function
+
+' The smallest of the values (Math.min), looking inside arrays; Empty when there are none.
+Public Function MinOf(ParamArray values() As Variant) As Variant
+    Dim v As Variant, item As Variant, started As Boolean
+    For Each v In values
+        If IsArray(v) Then
+            For Each item In v
+                If Not started Or item < MinOf Then MinOf = item: started = True
+            Next
+        ElseIf Not started Or v < MinOf Then
+            MinOf = v: started = True
+        End If
+    Next
+End Function
+
+' A new Report, made with the arguments of its TypeScript constructor (new Report(...)).
+Public Function NewReport(ByVal a1 As Variant, Optional ByVal a2 As Variant) As Report
+    Set NewReport = New Report
+    NewReport.Init2 a1, a2
+End Function

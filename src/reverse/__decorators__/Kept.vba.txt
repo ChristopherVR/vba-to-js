@@ -1,0 +1,573 @@
+' ==== Kept.bas
+Attribute VB_Name = "Kept"
+Public initialised As Boolean
+Public Account_started As Boolean
+Public Account_countValue As Double
+Public Savings_started As Boolean
+Private handlers As Variant
+Private Const PREFIX = "on"
+Public Account_fallback2 As Long
+Public Function Account_describe2(ByVal e As Variant) As String
+    If Not initialised Then Initialise
+    Account_describe2 = "withdraw" & " failed: " & e.message
+End Function
+Public Function Account_describe3(ByVal e As Variant) As String
+    If Not initialised Then Initialise
+    Account_describe3 = "#secret" & " failed: " & e.message
+End Function
+Public Function Account_describe4(ByVal e As Variant) As String
+    If Not initialised Then Initialise
+    Account_describe4 = "count" & " failed: " & e.message
+End Function
+Public Function Account_count() As Double
+    If Not initialised Then Initialise
+    Dim i As Long
+    For i = 0 To 1
+        On Error GoTo Catch
+        Account_count = Account_countOriginal
+        Exit Function
+        On Error GoTo 0
+        GoTo Tried
+Catch:
+        Dim e2 As Variant
+        Dim eMessage As String
+        eMessage = Err.Description
+        If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+        Resume Caught
+Caught:
+        On Error GoTo 0
+        Debug.Print Account_describe4(e2) & " " & CStr(i)
+Tried:
+    Next
+    Account_count = 7
+End Function
+Public Function Account_countOriginal() As Double
+    If Not initialised Then Initialise
+    Account_countOriginal = Account_countValue
+End Function
+Public Function Account_start() As Boolean
+    If Not initialised Then Initialise
+    Dim value As Long
+    If TsSupport.IsNullish(2) Then
+        value = 0
+    Else
+        value = 2
+    End If
+    TsSupport.ArrayPush handlers, TsSupport.NewObject("name", PREFIX & "deposit", "order", value)
+    Account_start = True
+End Function
+Public Function Savings_start() As Boolean
+    If Not initialised Then Initialise
+    TsSupport.ArrayPush handlers, TsSupport.NewObject("name", "s:Savings", "order", 9)
+    Savings_start = True
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim a As Account
+    Set a = TsSupport.NewAccount(10)
+    Debug.Print CStr(a.deposit(5)) & " " & CStr(a.withdraw(3)) & " " & CStr(a.withdraw(100, "rent")) & " " & CStr(a.withdraw(100))
+    On Error GoTo Catch
+    a.deposit -1
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Dim e2 As Variant
+    Dim eMessage As String
+    eMessage = Err.Description
+    If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+    Resume Caught
+Caught:
+    On Error GoTo 0
+    Dim choice As String
+    If TsSupport.IsInstance(e2, "DbError") Then
+        choice = e2.message & e2.inner
+    Else
+        choice = "no"
+    End If
+    Debug.Print choice
+Tried:
+    Debug.Print CStr(a.openValue(1)) & " " & CStr(a.openValue(2)) & " " & a.greet & " " & CStr(Account_count)
+    Dim mapped As Variant
+    Dim result As String
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(handlers))
+    For i2 = LBound(handlers) To UBound(handlers)
+        Dim h As Object
+        Set h = handlers(i2)
+        result = TsSupport.ObjectText(h("name")) & TsSupport.ObjectText(h("order"))
+        mapped(i2 - LBound(handlers)) = result
+    Next
+    Debug.Print CStr(TsSupport.NewSavings(1).deposit(1)) & " " & Join(mapped, ",")
+End Sub
+
+Public Sub Initialise()
+    initialised = True
+    handlers = Array()
+    Account_fallback2 = -1
+    Account_started = Account_start
+    Savings_started = Savings_start
+End Sub
+' ==== DbError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "DbError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Decorators that keep things, catch errors, use private and static members, and extend classes.
+Public inner As String
+Public name As String
+Public message As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init5(ByVal m As String, ByVal innerValue As String)
+    inner = innerValue
+    TsErrorConstructor m
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+Private Sub TsErrorConstructor(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+' ==== Account.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Account"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private greetPrepared As Boolean
+Public log As Variant
+Private balance As Double
+
+Private Sub Class_Initialize()
+    If Not Kept.initialised Then Kept.Initialise
+    greetPrepared = greetPrepare
+    log = Array()
+End Sub
+Public Sub Init3(ByVal balanceValue As Double)
+    If Not Kept.initialised Then Kept.Initialise
+    balance = balanceValue
+    Kept.Account_countValue = Kept.Account_countValue + 1
+End Sub
+Public Function deposit(ByVal amount As Double) As Double
+    If Not Kept.initialised Then Kept.Initialise
+    If amount < 0 Then
+        TsSupport.ThrowValue TsSupport.NewDbError("negative", CStr(amount))
+    End If
+    deposit = depositOriginal(amount)
+End Function
+Private Function depositOriginal(ByVal amount As Double) As Double
+    If Not Kept.initialised Then Kept.Initialise
+    balance = balance + amount
+    depositOriginal = balance
+End Function
+Public Function withdraw(ByVal amount As Double, Optional ByVal why As Variant = "none") As Double
+    If Not Kept.initialised Then Kept.Initialise
+    Dim i As Long
+    For i = 0 To 1
+        On Error GoTo Catch
+        withdraw = withdrawOriginal(amount, why)
+        Exit Function
+        On Error GoTo 0
+        GoTo Tried
+Catch:
+        Dim e2 As Variant
+        Dim eMessage As String
+        eMessage = Err.Description
+        If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+        Resume Caught
+Caught:
+        On Error GoTo 0
+        Debug.Print Kept.Account_describe2(e2) & " " & CStr(i)
+Tried:
+    Next
+    withdraw = Kept.Account_fallback2
+End Function
+Private Function withdrawOriginal(ByVal amount As Double, Optional ByVal why As Variant = "none") As Double
+    If Not Kept.initialised Then Kept.Initialise
+    If amount > balance Then
+        Err.Raise vbObjectError + 513, , "too much for " & why
+    End If
+    balance = balance - amount
+    withdrawOriginal = balance
+End Function
+Private Function secret(ByVal n As Double) As Double
+    If Not Kept.initialised Then Kept.Initialise
+    Dim i As Long
+    For i = 0 To 0
+        On Error GoTo Catch
+        secret = secretOriginal(n)
+        Exit Function
+        On Error GoTo 0
+        GoTo Tried
+Catch:
+        Dim e2 As Variant
+        Dim eMessage As String
+        eMessage = Err.Description
+        If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+        Resume Caught
+Caught:
+        On Error GoTo 0
+        Debug.Print Kept.Account_describe3(e2) & " " & CStr(i)
+Tried:
+    Next
+End Function
+Private Function secretOriginal(ByVal n As Double) As Double
+    If Not Kept.initialised Then Kept.Initialise
+    If n > 1 Then
+        Err.Raise vbObjectError + 513, , "secret"
+    End If
+    secretOriginal = n
+End Function
+Public Function openValue(ByVal n As Double) As Double
+    If Not Kept.initialised Then Kept.Initialise
+    openValue = secret(n)
+End Function
+Public Function greet() As String
+    If Not Kept.initialised Then Kept.Initialise
+    greet = "hi"
+End Function
+Private Function greetPrepare() As Boolean
+    If Not Kept.initialised Then Kept.Initialise
+    Debug.Print "ready greet"
+    greetPrepare = True
+End Function
+' ==== Savings.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Savings"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Decorators that keep things, catch errors, use private and static members, and extend classes.
+Private greetPrepared As Boolean
+Public log As Variant
+Private balance As Double
+Public Function deposit(ByVal amount As Double) As Double
+    If Not Kept.initialised Then Kept.Initialise
+    If amount < 0 Then
+        TsSupport.ThrowValue TsSupport.NewDbError("negative", CStr(amount))
+    End If
+    deposit = depositOriginal2(amount)
+End Function
+Private Function depositOriginal2(ByVal amount As Double) As Double
+    If Not Kept.initialised Then Kept.Initialise
+    depositOriginal2 = AccountDeposit(amount) + 0.5
+End Function
+
+Private Sub Class_Initialize()
+    If Not Kept.initialised Then Kept.Initialise
+    greetPrepared = greetPrepare
+    log = Array()
+End Sub
+Public Sub Init4(ByVal balanceValue2 As Double)
+    If Not Kept.initialised Then Kept.Initialise
+    balance = balanceValue2
+    Kept.Account_countValue = Kept.Account_countValue + 1
+End Sub
+Private Function AccountDeposit(ByVal amount As Double) As Double
+    If Not Kept.initialised Then Kept.Initialise
+    If amount < 0 Then
+        TsSupport.ThrowValue TsSupport.NewDbError("negative", CStr(amount))
+    End If
+    AccountDeposit = depositOriginal(amount)
+End Function
+Private Function depositOriginal(ByVal amount As Double) As Double
+    If Not Kept.initialised Then Kept.Initialise
+    balance = balance + amount
+    depositOriginal = balance
+End Function
+Public Function withdraw(ByVal amount As Double, Optional ByVal why As Variant = "none") As Double
+    If Not Kept.initialised Then Kept.Initialise
+    Dim i As Long
+    For i = 0 To 1
+        On Error GoTo Catch
+        withdraw = withdrawOriginal(amount, why)
+        Exit Function
+        On Error GoTo 0
+        GoTo Tried
+Catch:
+        Dim e2 As Variant
+        Dim eMessage As String
+        eMessage = Err.Description
+        If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+        Resume Caught
+Caught:
+        On Error GoTo 0
+        Debug.Print Kept.Account_describe2(e2) & " " & CStr(i)
+Tried:
+    Next
+    withdraw = Kept.Account_fallback2
+End Function
+Private Function withdrawOriginal(ByVal amount As Double, Optional ByVal why As Variant = "none") As Double
+    If Not Kept.initialised Then Kept.Initialise
+    If amount > balance Then
+        Err.Raise vbObjectError + 513, , "too much for " & why
+    End If
+    balance = balance - amount
+    withdrawOriginal = balance
+End Function
+Private Function secret(ByVal n As Double) As Double
+    If Not Kept.initialised Then Kept.Initialise
+    Dim i As Long
+    For i = 0 To 0
+        On Error GoTo Catch
+        secret = secretOriginal(n)
+        Exit Function
+        On Error GoTo 0
+        GoTo Tried
+Catch:
+        Dim e2 As Variant
+        Dim eMessage As String
+        eMessage = Err.Description
+        If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+        Resume Caught
+Caught:
+        On Error GoTo 0
+        Debug.Print Kept.Account_describe3(e2) & " " & CStr(i)
+Tried:
+    Next
+End Function
+Private Function secretOriginal(ByVal n As Double) As Double
+    If Not Kept.initialised Then Kept.Initialise
+    If n > 1 Then
+        Err.Raise vbObjectError + 513, , "secret"
+    End If
+    secretOriginal = n
+End Function
+Public Function openValue(ByVal n As Double) As Double
+    If Not Kept.initialised Then Kept.Initialise
+    openValue = secret(n)
+End Function
+Public Function greet() As String
+    If Not Kept.initialised Then Kept.Initialise
+    greet = "hi"
+End Function
+Private Function greetPrepare() As Boolean
+    If Not Kept.initialised Then Kept.Initialise
+    Debug.Print "ready greet"
+    greetPrepare = True
+End Function
+' ==== TsError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public message As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init2(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether a value is an object of one of the classes named (instanceof a class others extend).
+Public Function IsInstance(ByVal value As Variant, ParamArray classes() As Variant) As Boolean
+    Dim i As Long
+    For i = LBound(classes) To UBound(classes)
+        If TypeName(value) = classes(i) Then IsInstance = True
+    Next
+End Function
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
+Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
+    Dim source As String, description As String
+    If number = 0 Then number = vbObjectError + 513
+    source = TypeName(value)
+    description = ErrorText(value)
+    ErrorHeld True, value, number, source, description
+    Err.Raise number, source, description
+End Sub
+
+' Whether the error a handler has comes from ThrowValue; target is then the value thrown.
+Public Function TakeThrown(ByRef target As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    TakeThrown = ErrorHeld(False, target, number, source, description)
+End Function
+
+' Keeps the value being thrown, or gives it back (once) for the error that carries it.
+Private Function ErrorHeld(ByVal keep As Boolean, ByRef value As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    Static held As Variant, heldNumber As Long, heldSource As String, heldDescription As String
+    If keep Then
+        If IsObject(value) Then Set held = value Else held = value
+        heldNumber = number
+        heldSource = source
+        heldDescription = description
+    Else
+        If heldNumber <> 0 And number = heldNumber And source = heldSource And description = heldDescription Then
+            If IsObject(held) Then Set value = held Else value = held
+            ErrorHeld = True
+        End If
+        held = Empty
+        heldNumber = 0
+    End If
+End Function
+
+' The Description of an error that carries a value: its message, or the value as text.
+Private Function ErrorText(ByVal value As Variant) As String
+    If Not IsObject(value) Then
+        ErrorText = ToText(value)
+        Exit Function
+    End If
+    ErrorText = TypeName(value)
+    On Error Resume Next
+    If ErrorText = "Dictionary" Then
+        If value.Exists("message") Then ErrorText = value("message")
+    Else
+        ErrorText = value.message
+    End If
+End Function
+
+' A value as text, where an object may have a toString of its own.
+Public Function ObjectText(ByVal value As Variant) As String
+    ObjectText = ToText(value)
+    If Not IsObject(value) Then Exit Function
+    If value Is Nothing Then Exit Function
+    If TypeName(value) = "Dictionary" Then Exit Function
+    On Error Resume Next
+    ObjectText = value.toString()
+End Function
+
+' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
+Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
+    Set NewTsError = New TsError
+    NewTsError.Init2 a1
+End Function
+
+' A new Account, made with the arguments of its TypeScript constructor (new Account(...)).
+Public Function NewAccount(ByVal a1 As Variant) As Account
+    Set NewAccount = New Account
+    NewAccount.Init3 a1
+End Function
+
+' A new Savings, made with the arguments of its TypeScript constructor (new Savings(...)).
+Public Function NewSavings(ByVal a1 As Variant) As Savings
+    Set NewSavings = New Savings
+    NewSavings.Init4 a1
+End Function
+
+' A new DbError, made with the arguments of its TypeScript constructor (new DbError(...)).
+Public Function NewDbError(ByVal a1 As Variant, ByVal a2 As Variant) As DbError
+    Set NewDbError = New DbError
+    NewDbError.Init5 a1, a2
+End Function

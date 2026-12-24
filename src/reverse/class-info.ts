@@ -64,6 +64,15 @@ const lower = (s: string): string => s.toLowerCase();
 export const isMethodInterface = (d: B.TSInterfaceDeclaration): boolean =>
 	d.body.body.some((m) => m.type === 'TSMethodSignature');
 
+/** The type of a field without an annotation: also a class, for `log = new Log()`. */
+function valueType(v: B.Expression | null | undefined, types: TypeReader): VbaType | null {
+	const known = initialType(v);
+	if (known || v?.type !== 'NewExpression' || v.callee.type !== 'Identifier') return known;
+	const t = { type: 'TSTypeReference', typeName: v.callee } as B.TSTypeReference;
+	const type = types.typeOf(t);
+	return type?.object ? type : null;
+}
+
 const returnType = (
 	t: B.TSTypeAnnotation | B.TypeAnnotation | B.Noop | null | undefined,
 	types: TypeReader,
@@ -109,14 +118,21 @@ export function classInfoOf(
 		return { name: d.id.name, members, implements: ext };
 	}
 	for (const m of d.body.body) {
-		if (m.type === 'ClassProperty' && m.key.type === 'Identifier') {
+		for (const p of handwritten && m.type === 'ClassMethod' ? m.params : []) {
+			const own = p.type === 'TSParameterProperty' ? p.parameter : null;
+			const id = own?.type === 'AssignmentPattern' ? own.left : own;
+			if (id?.type !== 'Identifier') continue;
+			add(id.name, 'field', heldArray(returnType(id.typeAnnotation, types) ?? VARIANT));
+		}
+		if (m.type === 'ClassProperty' && !m.computed && m.key.type === 'Identifier') {
 			const isEvent =
 				m.value?.type === 'NewExpression' &&
 				m.value.callee.type === 'Identifier' &&
 				m.value.callee.name === 'VbEvent';
 			const t =
 				m.typeAnnotation?.type === 'TSTypeAnnotation' ? m.typeAnnotation.typeAnnotation : null;
-			const declared = (t ? types.typeOf(t) : handwritten ? initialType(m.value) : null) ?? VARIANT;
+			const declared =
+				(t ? types.typeOf(t) : handwritten ? valueType(m.value, types) : null) ?? VARIANT;
 			add(
 				m.key.name,
 				isEvent ? 'event' : 'field',
@@ -124,6 +140,7 @@ export function classInfoOf(
 			);
 		} else if (
 			m.type === 'ClassMethod' &&
+			!m.computed &&
 			m.key.type === 'Identifier' &&
 			m.kind !== 'constructor'
 		) {

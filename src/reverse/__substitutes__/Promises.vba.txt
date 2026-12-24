@@ -12,23 +12,27 @@
 ' warning substitute 22:26 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 23:17 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 30:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init
 ' warning substitute 36:14 map is a loop over the array, with the callback written in place
 ' warning substitute 37:48 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 37:76 A function expression is an object whose Apply method runs its body, hoisted into a procedure
-' warning substitute 38:48 An Error that is not thrown at once is its message, as text
+' warning substitute 38:48 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init
 ' warning substitute 40:9 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 41:10 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 42:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 1:1 A VBA class is a module of its own: TsError is written as a class module beside this one
 ' warning substitute 2:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 2:57 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 2:81 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new TsError(...) is a support function that makes the object and calls it
 ' ==== Promises.bas
 Attribute VB_Name = "Promises"
 Private initialised As Boolean
 ' Promises settled later, and what waits for them, in the order TypeScript runs it.
 Private wait As Object
 
-Private Function load(ByVal id As Double) As Double
+Public Function load(ByVal id As Double) As Double
     If Not initialised Then Initialise
     Debug.Print "start " & id
     TsSupport.PromiseAwait wait.Apply(10 * id)
@@ -38,7 +42,7 @@ Private Function load(ByVal id As Double) As Double
     Debug.Print "loaded " & id
     load = id * 2
 End Function
-Private Function loadStarted(ByVal id As Double) As Object
+Public Function loadStarted(ByVal id As Double) As Object
     If Not initialised Then Initialise
     Dim env As PromisesEnv
     Set env = New PromisesEnv
@@ -48,22 +52,22 @@ End Function
 
 Public Function TsLambdaloadStartedLambda(ByVal env As PromisesEnv, ByVal promise3 As Variant) As Variant
     If Not initialised Then Initialise
-    Debug.Print "start " & TsSupport.ToText(env.id)
+    Debug.Print "start " & env.id
     Set TsLambdaloadStartedLambda = TsSupport.PromiseContinue(promise3, wait.Apply(10 * env.id), TsSupport.MakeFunction(New PromisesFn, 2, env))
 End Function
 
 Public Function TsLambdaTsLambdaloadStartedLambdaLambda(ByVal env As PromisesEnv) As Variant
     If Not initialised Then Initialise
     If env.id > 5 Then
-        Err.Raise vbObjectError + 513, , "no " & TsSupport.ToText(env.id)
+        Err.Raise vbObjectError + 513, , "no " & env.id
     End If
-    Debug.Print "loaded " & TsSupport.ToText(env.id)
+    Debug.Print "loaded " & env.id
     Dim value2 As Variant
     TsSupport.LetAny value2, env.id * 2
     If IsObject(value2) Then Set TsLambdaTsLambdaloadStartedLambdaLambda = value2 Else TsLambdaTsLambdaloadStartedLambdaLambda = value2
 End Function
 
-Private Function rows() As Object
+Public Function rows() As Object
     If Not initialised Then Initialise
     Set rows = TsSupport.PromiseStart(TsSupport.MakeFunction(New PromisesFn, 3, Nothing))
 End Function
@@ -85,7 +89,7 @@ End Function
 
 Public Function TsLambdaTsLambdarowsLambdaafterLoop(ByVal env As PromisesEnv2) As Variant
     If Not initialised Then Initialise
-    If IsObject(env.total) Then Set TsLambdaTsLambdarowsLambdaafterLoop = env.total Else TsLambdaTsLambdarowsLambdaafterLoop = env.total
+    TsLambdaTsLambdarowsLambdaafterLoop = env.total
 End Function
 
 Public Function TsLambdaTsLambdarowsLambdaturn(ByVal env As PromisesEnv2) As Variant
@@ -93,29 +97,25 @@ Public Function TsLambdaTsLambdarowsLambdaturn(ByVal env As PromisesEnv2) As Var
     Dim env2 As PromisesEnv3
     Set env2 = New PromisesEnv3
     Set env2.Parent = env
-    If env.index < TsSupport.Length(env.items) Then
+    If env.index < TsSupport.ArrayLength(env.items) Then
         Dim id
         TsSupport.LetAny id, env.items(env.index)
-        Dim value2 As Variant
-        TsSupport.LetAny value2, env.index + 1
-        If IsObject(value2) Then Set env.index = value2 Else env.index = value2
-        If IsObject(env.total) Then Set env2.kept = env.total Else env2.kept = env.total
+        env.index = env.index + 1
+        env2.kept = env.total
         Set TsLambdaTsLambdarowsLambdaturn = TsSupport.PromiseContinue(env.promise4, loadStarted(id), TsSupport.MakeFunction(New PromisesFn, 6, env2))
     Else
-        Dim value3 As Variant
-        TsSupport.LetAny value3, env.afterLoop.Apply()
-        If IsObject(value3) Then Set TsLambdaTsLambdarowsLambdaturn = value3 Else TsLambdaTsLambdarowsLambdaturn = value3
+        Dim value2 As Variant
+        TsSupport.LetAny value2, env.afterLoop.Apply()
+        If IsObject(value2) Then Set TsLambdaTsLambdarowsLambdaturn = value2 Else TsLambdaTsLambdarowsLambdaturn = value2
     End If
 End Function
 
 Public Function TsLambdaTsLambdaTsLambdarowsLambdaturnLambda(ByVal env As PromisesEnv3, ByVal awaited As Variant) As Variant
     If Not initialised Then Initialise
+    env.Parent.total = env.kept + awaited
     Dim value2 As Variant
-    TsSupport.LetAny value2, env.kept + awaited
-    If IsObject(value2) Then Set env.Parent.total = value2 Else env.Parent.total = value2
-    Dim value3 As Variant
-    TsSupport.LetAny value3, env.Parent.turn.Apply()
-    If IsObject(value3) Then Set TsLambdaTsLambdaTsLambdarowsLambdaturnLambda = value3 Else TsLambdaTsLambdaTsLambdarowsLambdaturnLambda = value3
+    TsSupport.LetAny value2, env.Parent.turn.Apply()
+    If IsObject(value2) Then Set TsLambdaTsLambdaTsLambdarowsLambdaturnLambda = value2 Else TsLambdaTsLambdaTsLambdarowsLambdaturnLambda = value2
 End Function
 
 Public Sub main()
@@ -133,19 +133,19 @@ Public Sub main()
     Debug.Print "goes on"
     Debug.Print CStr(TsSupport.PromiseAwait(later))
     On Error GoTo Catch2
-    load(6)
+    Call load(6)
     TsSupport.PromiseAwait
     On Error GoTo 0
     GoTo Tried
 Catch2:
+    Dim e2 As Variant
     Dim eMessage As String
-    Dim eNumber As Long
     eMessage = Err.Description
-    eNumber = Err.Number
+    If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
     Resume Caught
 Caught:
     On Error GoTo 0
-    Debug.Print "caught" & " " & TsSupport.ToText(eMessage)
+    Debug.Print "caught" & " " & e2.message
 Tried:
     Dim settled
     settled = TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(loadStarted(1), loadStarted(7)), "allSettled"))
@@ -161,7 +161,7 @@ Tried:
     Next
     Debug.Print Join(mapped, " ")
     Debug.Print TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(TsSupport.PromiseThen(wait.Apply(20), TsSupport.MakeFunction(New PromisesFn, 9, Nothing)), TsSupport.PromiseThen(wait.Apply(5), TsSupport.MakeFunction(New PromisesFn, 10, Nothing))), "race"))
-    Debug.Print TsSupport.ToText(TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(TsSupport.PromiseRejected("x"), TsSupport.PromiseOf(8)), "any")))
+    Debug.Print TsSupport.ObjectText(TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(TsSupport.PromiseRejected(TsSupport.NewTsError("x")), TsSupport.PromiseOf(8)), "any")))
     TsSupport.PromiseAwait TsSupport.PromiseLast(TsSupport.PromiseThen(TsSupport.PromiseThen(loadStarted(8), TsSupport.MakeFunction(New PromisesFn, 11, Nothing)), Nothing, TsSupport.MakeFunction(New PromisesFn, 12, Nothing)), TsSupport.MakeFunction(New PromisesFn, 13, Nothing))
     TsSupport.JobsRun
 End Sub
@@ -195,7 +195,7 @@ End Function
 
 Public Sub TsLambdamainLambda6(ByVal e As Variant)
     If Not initialised Then Initialise
-    Debug.Print "failed" & " " & TsSupport.ToText(e)
+    Debug.Print "failed" & " " & TsSupport.ObjectText(e)
 End Sub
 
 Public Sub TsLambdamainLambda7()
@@ -229,6 +229,33 @@ Public Sub TsLambdaTsLambdaTsLambdaPromiseswaitLambdaLambda(ByVal env As Promise
     If Not initialised Then Initialise
     TsSupport.PromiseResolve env.promise2, value
 End Sub
+' ==== TsError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public message As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
 ' ==== PromisesEnv.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -432,17 +459,6 @@ Public Function ArrayLength(ByRef arr As Variant) As Long
     Exit Function
 NoBounds:
     ArrayLength = 0
-End Function
-
-' The length of a string, or the number of items of an array, Collection or Dictionary.
-Public Function Length(ByRef value As Variant) As Long
-    If IsArray(value) Then
-        Length = ArrayLength(value)
-    ElseIf IsObject(value) Then
-        Length = value.Count
-    Else
-        Length = Len(value)
-    End If
 End Function
 
 ' A new array of n Empty items (new Array(n), the result of xs.map).
@@ -857,3 +873,42 @@ Public Sub PromiseJoined(ByVal group As Object, ByVal index As Long, ByVal state
     Next
     PromiseResolve group("promise"), all
 End Sub
+
+' Whether the error a handler has comes from ThrowValue; target is then the value thrown.
+Public Function TakeThrown(ByRef target As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    TakeThrown = ErrorHeld(False, target, number, source, description)
+End Function
+
+' Keeps the value being thrown, or gives it back (once) for the error that carries it.
+Private Function ErrorHeld(ByVal keep As Boolean, ByRef value As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    Static held As Variant, heldNumber As Long, heldSource As String, heldDescription As String
+    If keep Then
+        If IsObject(value) Then Set held = value Else held = value
+        heldNumber = number
+        heldSource = source
+        heldDescription = description
+    Else
+        If heldNumber <> 0 And number = heldNumber And source = heldSource And description = heldDescription Then
+            If IsObject(held) Then Set value = held Else value = held
+            ErrorHeld = True
+        End If
+        held = Empty
+        heldNumber = 0
+    End If
+End Function
+
+' A value as text, where an object may have a toString of its own.
+Public Function ObjectText(ByVal value As Variant) As String
+    ObjectText = ToText(value)
+    If Not IsObject(value) Then Exit Function
+    If value Is Nothing Then Exit Function
+    If TypeName(value) = "Dictionary" Then Exit Function
+    On Error Resume Next
+    ObjectText = value.toString()
+End Function
+
+' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
+Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
+    Set NewTsError = New TsError
+    NewTsError.Init a1
+End Function

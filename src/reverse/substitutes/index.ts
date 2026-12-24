@@ -4,8 +4,9 @@
 // warning at its TypeScript span saying how its VBA behaves differently, if at all; what has no
 // meaningful VBA form is a `subset` error saying why and what to write instead (refusals.ts).
 import type * as B from '@babel/types';
-import { heldElement } from '../element-store';
 import type { ExpressionWriter } from '../expressions';
+import { HeldCollections } from './held-collections';
+import { className } from './constructor-of';
 import { atom, type Out } from '../syntax';
 import type { VbaType } from '../types';
 import { BigInts } from './bigint';
@@ -13,6 +14,7 @@ import { CallbackWriter } from './callbacks';
 import { CollectionWriter } from './collections';
 import { ConditionalWriter } from './conditional';
 import { DestructureWriter } from './destructure';
+import { HeldArrays } from './held-arrays';
 import { IterationWriter } from './iteration';
 import { LambdaWriter } from './lambdas';
 import { LibraryWriter } from './library';
@@ -35,6 +37,7 @@ export class Substitutes {
 	readonly lambdas: LambdaWriter;
 	readonly iteration: IterationWriter;
 	readonly errors: ErrorSubstitutes;
+	readonly inside: HeldCollections;
 	readonly destructure: DestructureWriter;
 	readonly spread: SpreadWriter;
 	readonly types: TypeTests;
@@ -45,6 +48,7 @@ export class Substitutes {
 	readonly responses: Responses;
 	readonly dates: Dates;
 	readonly locale: LocaleTexts;
+	readonly held: HeldArrays;
 
 	constructor(private readonly x: ExpressionWriter) {
 		this.conditional = new ConditionalWriter(x);
@@ -54,6 +58,7 @@ export class Substitutes {
 		this.lambdas = new LambdaWriter(x);
 		this.iteration = new IterationWriter(x);
 		this.errors = new ErrorSubstitutes(x);
+		this.inside = new HeldCollections(x);
 		this.destructure = new DestructureWriter(x);
 		this.spread = new SpreadWriter(x);
 		this.types = new TypeTests(x);
@@ -64,6 +69,7 @@ export class Substitutes {
 		this.responses = new Responses(x);
 		this.dates = new Dates(x);
 		this.locale = new LocaleTexts(x);
+		this.held = new HeldArrays(x);
 	}
 
 	private get ctx() {
@@ -123,23 +129,36 @@ export class Substitutes {
 			e,
 			'An increment used as a value is written as a statement before this one',
 		);
-		const held = heldElement(this.x, e.argument);
-		const target = this.x.text(held?.target ?? e.argument);
+		const held = this.held.update(e);
+		if (held) return this.heldUpdate(e, held);
+		const target = this.x.text(e.argument);
 		const op = e.operator === '++' ? '+' : '-';
 		if (e.prefix) {
-			this.x.before(() => {
-				this.x.st.emit(`${target} = ${target} ${op} 1`);
-				if (held) this.x.st.emit(held.after);
-			});
+			this.x.before(() => this.x.st.emit(`${target} = ${target} ${op} 1`));
 			return atom(target);
 		}
 		const t = this.x.temp('old', this.x.kindOf(e.argument));
 		this.x.before(() => {
 			this.x.st.emit(`${t} = ${target}`);
 			this.x.st.emit(`${target} = ${target} ${op} 1`);
-			if (held) this.x.st.emit(held.after);
 		});
 		return atom(t);
+	}
+
+	/** The same for an item of an array another object holds. */
+	private heldUpdate(e: B.UpdateExpression, held: B.AssignmentExpression): Out {
+		const store = (): void =>
+			this.x.before(() => {
+				for (const line of this.x.st.simple.assignment(held).split('\n')) this.x.st.emit(line);
+			});
+		if (e.prefix) {
+			store();
+			return this.x.write(e.argument);
+		}
+		const old = this.x.temp('old', this.x.kindOf(e.argument));
+		this.x.before(() => this.x.st.emit(`${old} = ${this.x.text(e.argument)}`));
+		store();
+		return atom(old);
 	}
 
 	/** A member with a substitute (`xs.length`, `o.key` of a Dictionary, `Math.PI`), or null. */
@@ -147,6 +166,7 @@ export class Substitutes {
 		const refused = refusedGlobal(this.x, e);
 		if (refused) return this.x.unsupported(e, refused);
 		return (
+			className(this.x, e) ??
 			this.constants.member(e) ??
 			this.errors.member(e) ??
 			this.support.member(e) ??
@@ -242,12 +262,12 @@ export class Substitutes {
 			case 'AssignmentExpression':
 				return this.x.st.simple.assignment(e).split('\n');
 			case 'CallExpression':
-				return this.callStatement(e) ?? [this.x.text(e)];
+				return this.callStatement(e) ?? [this.x.text(e).replace(/^[A-Za-z_][\w.]*\(/, 'Call $&')];
 			case 'UpdateExpression': {
-				const held = heldElement(this.x, e.argument);
-				const target = this.x.text(held?.target ?? e.argument);
-				const step = `${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`;
-				return held ? [step, held.after] : [step];
+				const held = this.held.update(e);
+				if (held) return this.x.st.simple.assignment(held).split('\n');
+				const target = this.x.text(e.argument);
+				return [`${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`];
 			}
 			case 'UnaryExpression':
 				if (e.operator === 'delete') return this.collections.deleteStatement(e);
@@ -257,6 +277,9 @@ export class Substitutes {
 				break;
 		}
 		const out = this.x.write(e);
+		// `new Task();` makes an object only for what its constructor does.
+		if (e.type === 'NewExpression' && /^New \w+$/.test(out.text) && this.ctx.handwritten)
+			return [`With ${out.text}`, 'End With'];
 		return this.discard(out);
 	}
 
@@ -269,7 +292,9 @@ export class Substitutes {
 
 	/** An assignment with a substitute form (`a ??= b`, `xs.length = 0`), or null. */
 	assignment(e: B.AssignmentExpression): string | null {
-		return this.conditional.assignment(e) ?? this.collections.assignment(e);
+		return (
+			this.conditional.assignment(e) ?? this.held.assignment(e) ?? this.collections.assignment(e)
+		);
 	}
 
 	/** A statement the ordinary writer has no case for. */

@@ -8,6 +8,7 @@
 import type * as B from '@babel/types';
 import { vbaIdentifier } from '../bridge/names';
 import type { ModuleContext } from './context';
+import { interfaceMethod } from './interface-members';
 import { ProcedureWriter } from './procedures';
 import { annotated, arraySuffix } from './params';
 import type { StatementWriter } from './statements';
@@ -38,7 +39,7 @@ export class ClassSubstitutes {
 			const id = p.parameter.type === 'AssignmentPattern' ? p.parameter.left : p.parameter;
 			if (id.type !== 'Identifier') continue;
 			const t = annotated(id, this.ctx);
-			const visibility = p.accessibility === 'public' ? 'Public' : 'Private';
+			const visibility = /^pr/.test(p.accessibility ?? '') ? 'Private' : 'Public';
 			this.ctx.globals.set(id.name.toLowerCase(), {
 				vbaName: vbaIdentifier(id.name),
 				type: t,
@@ -139,21 +140,14 @@ export class ClassSubstitutes {
 				const t = m.typeAnnotation
 					? (this.ctx.program.typeOf(m.typeAnnotation.typeAnnotation) ?? VARIANT)
 					: VARIANT;
-				w.line(`Public ${vbaIdentifier(m.key.name)}${arraySuffix(t)} As ${t.name}`);
+				w.line(`Public ${vbaIdentifier(m.key.name)} As ${t.array ? 'Variant' : t.name}`);
 			} else if (m.type === 'TSMethodSignature' && m.key.type === 'Identifier') {
-				const params = m.parameters.map((p) => {
-					const id = p.type === 'RestElement' ? null : p;
-					const t = id && id.type === 'Identifier' ? annotated(id, this.ctx) : VARIANT;
-					const name = id && id.type === 'Identifier' ? vbaIdentifier(id.name) : 'args';
-					return `ByVal ${name} As ${t.name}`;
-				});
-				const ret = m.typeAnnotation
-					? this.ctx.program.typeOf(m.typeAnnotation.typeAnnotation)
-					: null;
-				const kind = ret ? 'Function' : 'Sub';
-				w.line(
-					`Public ${kind} ${vbaIdentifier(m.key.name)}(${params.join(', ')})${ret ? ` As ${ret.name}` : ''}`,
-				);
+				const { params, result } = interfaceMethod(m, this.ctx);
+				const list = params.map((p) => `ByVal ${p.name} As ${p.type.name}`).join(', ');
+				const kind = result ? 'Function' : 'Sub';
+				const name = vbaIdentifier(m.key.name);
+				this.ctx.procedures.push({ name, kind, scope: 'Public' });
+				w.line(`Public ${kind} ${name}(${list})${result ? ` As ${result.name}` : ''}`);
 				w.line(`End ${kind}`);
 			} else this.ctx.unsupported(m, 'Only fields and methods of an interface have a VBA form');
 			this.ctx.comments.reached(m.loc?.end.line ?? 0);

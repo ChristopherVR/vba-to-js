@@ -28,7 +28,7 @@ Private Function logged(ByVal o As Object, ByVal name As String) As Object
 End Function
 
 Public Function TsLambdaloggedLambda(ByVal env As ProxiesEnv, ByVal target As Object, ByVal key As String, ByVal unused As Object) As Variant
-    Debug.Print TsSupport.ToText(env.name) & " " & "get" & " " & key
+    Debug.Print env.name & " " & "get" & " " & key
     Dim value2 As Variant
     TsSupport.LetAny value2, TsSupport.DictGet(target, key)
     If IsObject(value2) Then Set TsLambdaloggedLambda = value2 Else TsLambdaloggedLambda = value2
@@ -39,7 +39,7 @@ Public Function TsLambdaloggedLambda2(ByVal env As ProxiesEnv, ByVal target As O
         TsLambdaloggedLambda2 = False
         Exit Function
     End If
-    Debug.Print TsSupport.ToText(env.name) & " " & "set" & " " & key & " " & TsSupport.ToText(value)
+    Debug.Print env.name & " " & "set" & " " & key & " " & TsSupport.ToText(value)
     If IsObject(value) Then Set target(key) = value Else target(key) = value
     TsLambdaloggedLambda2 = True
 End Function

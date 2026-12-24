@@ -131,7 +131,7 @@ Public Sub Init(ByVal reValue As Object)
     Set re = reValue
 End Sub
 Public Function has(ByVal s As String) As Boolean
-    has = re.test(s)
+    has = re.Test(s)
 End Function
 ' ==== RegularExpressionsFn.cls
 VERSION 1.0 CLASS

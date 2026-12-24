@@ -120,8 +120,9 @@ export class CallbackWriter {
 	private once(e: B.Expression): string {
 		const text = this.x.text(e);
 		if (this.x.isVariable(e, text)) return text;
-		const t = this.x.temp('items', null);
-		this.st.emit(`${t} = ${text}`);
+		const type = this.x.kindOf(e);
+		const t = this.x.temp('items', type?.dict ? type : null);
+		this.st.emit(`${type?.dict ? 'Set ' : ''}${t} = ${text}`);
 		return t;
 	}
 

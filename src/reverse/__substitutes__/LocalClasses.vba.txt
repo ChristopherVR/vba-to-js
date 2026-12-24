@@ -79,7 +79,7 @@ Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Public n As Double
 Public name As String
-Private baseGiven As Variant
+Private baseGiven As Double
 Public Function inc() As Variant
     n = n + baseGiven
     inc = n
@@ -92,10 +92,10 @@ End Property
 Public Property Let value(ByVal v As Double)
     n = v
 End Property
-Public Sub Init(ByVal nValue As Double, ByVal nameValue As String, ByVal baseGivenValue As Variant)
+Public Sub Init(ByVal nValue As Double, ByVal nameValue As String, ByVal baseGivenValue As Double)
     n = nValue
     name = nameValue
-    TsSupport.LetAny baseGiven, baseGivenValue
+    baseGiven = baseGivenValue
 End Sub
 ' ==== TsSupport.bas
 Attribute VB_Name = "TsSupport"

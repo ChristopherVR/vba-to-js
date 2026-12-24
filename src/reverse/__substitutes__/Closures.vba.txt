@@ -24,10 +24,8 @@ End Function
 
 Public Function TsLambdamakeCounterLambda(ByVal env As ClosuresEnv) As Variant
     If Not initialised Then Initialise
-    Dim value As Variant
-    TsSupport.LetAny value, env.count + 1
-    If IsObject(value) Then Set env.count = value Else env.count = value
-    If IsObject(env.count) Then Set TsLambdamakeCounterLambda = env.count Else TsLambdamakeCounterLambda = env.count
+    env.count = env.count + 1
+    TsLambdamakeCounterLambda = env.count
 End Function
 
 Public Sub main()
@@ -38,12 +36,12 @@ Public Sub main()
     Set shout = TsSupport.MakeFunction(New ClosuresFn, 2, Nothing)
     Dim inc As Object
     Set inc = TsSupport.MakeFunction(New ClosuresFn, 3, Nothing)
-    Debug.Print TsSupport.ToText(twice.Apply(inc, 5))
+    Debug.Print CStr(twice.Apply(inc, 5))
 
     env.step2 = 10
     Dim add As Object
     Set add = TsSupport.MakeFunction(New ClosuresFn, 4, env)
-    Debug.Print TsSupport.ToText(twice.Apply(add, 1))
+    Debug.Print CStr(twice.Apply(add, 1))
     env.step2 = 100
     Debug.Print TsSupport.ToText(add.Apply(1))
 

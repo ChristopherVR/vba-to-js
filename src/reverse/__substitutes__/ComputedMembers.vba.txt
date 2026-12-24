@@ -1,0 +1,325 @@
+' warning substitute 15:2 VBA has no member named "a b": it is a_b
+' warning substitute 16:2 VBA has no member named "2": it is member
+' warning substitute 22:2 VBA has no member named "do-step": it is do_step
+' warning substitute 23:2 VBA has no member named "say hi": it is say_hi
+' warning substitute 42:12 An object with methods or accessors is an object of a class of its own, OClass
+' warning substitute 12:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 13:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 27:21 VBA classes have no inheritance: Child is written with the members of Box, and a variable declared as Box is an Object
+' warning substitute 3:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 4:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 5:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 6:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 7:1 A string enum is one constant per member (Color.Red is Color_Red)
+' warning substitute 11:1 A VBA class is a module of its own: Box is written as a class module beside this one
+' warning substitute 13:41 VBA's New takes no arguments: TsSupport.NewBox makes the Box and calls its Init
+' warning substitute 27:1 A VBA class is a module of its own: Child is written as a class module beside this one
+' warning substitute 32:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 38:12 VBA's New takes no arguments: TsSupport.NewChild makes the Child and calls its Init2
+' warning substitute 42:12 VBA's New takes no arguments: TsSupport.NewOClass makes the OClass and calls its Init3
+' warning substitute 44:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 53:2 A store into a member of a class instance by name is CallByName
+' warning substitute 54:9 A member of a class instance by name is CallByName
+' warning substitute 1:1 A VBA class is a module of its own: OClass is written as a class module beside this one
+' warning substitute 6:15 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 18:14 A parameter property is a field, set by the constructor
+' warning substitute 14:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 15:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 16:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 17:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 18:2 VBA's New takes no arguments: the constructor is Init, and new Box(...) is a support function that makes the object and calls it
+' warning substitute 18:14 A parameter property is a field, set by the constructor
+' warning substitute 14:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 15:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 16:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 17:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 18:2 VBA's New takes no arguments: the constructor is Init2, and new Child(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new OClass(...) is a support function that makes the object and calls it
+' warning substitute 1:1 Visual Basic refuses call as the name of something a project declares: it is callValue
+' ==== ComputedMembers.bas
+Attribute VB_Name = "ComputedMembers"
+Public initialised As Boolean
+' Members named by expressions whose value the program says.
+Private Const PREFIX = "get"
+Private COUNT As String
+Private NAME As String
+Private MAKE As String
+Private Names As Object
+Private Const Slot_First = "first"
+Private Const Slot_Second = "second"
+Private Enum Level
+    Low = 1
+    High
+End Enum
+Public Box_getCount As Double
+Public Function Box_make(ByVal n As Double) As Object
+    If Not initialised Then Initialise
+    Set Box_make = TsSupport.NewBox(n)
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    Debug.Print dyn
+    Dim b As Object
+    Set b = Box_make(4)
+    Debug.Print b.getName & " " & CStr(b.total) & " " & CStr(b.do_step(3)) & " " & TsSupport.ToText(b.say_hi)
+    b.total = 20
+    b.tagMember = "other"
+    Debug.Print CStr(b.total) & " " & TsSupport.ToText(b.callValue) & " " & TsSupport.ToText(b.hiddenMember) & " " & CStr(Box_getCount)
+    Dim s As Child
+    Set s = TsSupport.NewChild(1)
+    Debug.Print CStr(s.do_step(2)) & " " & TsSupport.ToText(s.callValue) & " " & b.first & " " & s.first
+    Const key = "total"
+    Debug.Print CStr(b.total)
+    Dim o As OClass
+    Set o = TsSupport.NewOClass(5)
+    Debug.Print TsSupport.ToText(o.do_step(1)) & " " & CStr(o.x1) & " " & CStr(o.a_b)
+    Dim plain As Object
+    Set plain = TsSupport.NewObject("a-b", 1, CStr(Names("total")), 2)
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(plain, "a-b")) & " " & TsSupport.ToText(TsSupport.DictGet(plain, Names("total"))) & " " & TsSupport.ToText(plain("total"))
+End Sub
+Public Function dyn() As String
+    If Not initialised Then Initialise
+    Dim b As Object
+    Set b = Box_make(1)
+    Dim out As String
+    Dim k As Variant
+    For Each k In Array("first", "a b")
+        out = out & Len(k)
+    Next
+    Dim f As String
+    f = "first"
+    Dim g As String
+    g = Array(f, "total")(0)
+    CallByName b, g, VbLet, "z"
+    out = out & CallByName(b, g, VbGet)
+    dyn = out
+End Function
+
+Public Sub Initialise()
+    initialised = True
+    COUNT = PREFIX & "Count"
+    NAME = PREFIX & "Name"
+    MAKE = "make"
+    Set Names = TsSupport.NewObject("total", "total", "step", "do-step")
+End Sub
+' ==== Box.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Box"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private n As Double
+Public first As String
+Public a_b As Double
+Public member As String
+Public tagMember As String
+
+Private Sub Class_Initialize()
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    first = "one"
+    a_b = 7
+    member = "high"
+    tagMember = "tagged"
+End Sub
+Public Sub Init(ByVal nValue As Double)
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    n = nValue
+    ComputedMembers.Box_getCount = ComputedMembers.Box_getCount + 1
+End Sub
+Public Function getName() As String
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    getName = "box" & n
+End Function
+Public Property Get total() As Double
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    total = n * 2
+End Property
+Public Property Let total(ByVal v As Double)
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    n = v / 2
+End Property
+Public Function do_step(ByVal by As Double) As Double
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    n = n + by
+    do_step = n
+End Function
+Public Function say_hi() As Variant
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    say_hi = "hi " & a_b
+End Function
+Public Function hiddenMember() As Variant
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    hiddenMember = tagMember & "!"
+End Function
+Public Function callValue() As Variant
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    callValue = hiddenMember & first & member
+End Function
+' ==== Child.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Child"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private n As Double
+Public first As String
+Public a_b As Double
+Public member As String
+Public tagMember As String
+Public Function do_step(ByVal by As Double) As Double
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    do_step = BoxDo_step(by * 10)
+End Function
+Public Function hiddenMember() As Variant
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    hiddenMember = "sub " & BoxHiddenMember
+End Function
+
+Private Sub Class_Initialize()
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    first = "one"
+    a_b = 7
+    member = "high"
+    tagMember = "tagged"
+End Sub
+Public Sub Init2(ByVal nValue As Double)
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    n = nValue
+    ComputedMembers.Box_getCount = ComputedMembers.Box_getCount + 1
+End Sub
+Public Function getName() As String
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    getName = "box" & n
+End Function
+Public Property Get total() As Double
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    total = n * 2
+End Property
+Public Property Let total(ByVal v As Double)
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    n = v / 2
+End Property
+Private Function BoxDo_step(ByVal by As Double) As Double
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    n = n + by
+    BoxDo_step = n
+End Function
+Public Function say_hi() As Variant
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    say_hi = "hi " & a_b
+End Function
+Private Function BoxHiddenMember() As Variant
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    BoxHiddenMember = tagMember & "!"
+End Function
+Public Function callValue() As Variant
+    If Not ComputedMembers.initialised Then ComputedMembers.Initialise
+    callValue = hiddenMember & first & member
+End Function
+' ==== OClass.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "OClass"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public x1 As Double
+Public Function do_step(ByVal n As Double) As Variant
+    Dim value As Variant
+    TsSupport.LetAny value, n + 1
+    If IsObject(value) Then Set do_step = value Else do_step = value
+End Function
+Public Property Get a_b() As Double
+    a_b = x1
+End Property
+Public Sub Init3(ByVal x1Value As Double)
+    x1 = x1Value
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A new Box, made with the arguments of its TypeScript constructor (new Box(...)).
+Public Function NewBox(ByVal a1 As Variant) As Box
+    Set NewBox = New Box
+    NewBox.Init a1
+End Function
+
+' A new Child, made with the arguments of its TypeScript constructor (new Child(...)).
+Public Function NewChild(ByVal a1 As Variant) As Child
+    Set NewChild = New Child
+    NewChild.Init2 a1
+End Function
+
+' A new OClass, made with the arguments of its TypeScript constructor (new OClass(...)).
+Public Function NewOClass(ByVal a1 As Variant) As OClass
+    Set NewOClass = New OClass
+    NewOClass.Init3 a1
+End Function

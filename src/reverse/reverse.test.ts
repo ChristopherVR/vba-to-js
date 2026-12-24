@@ -120,7 +120,10 @@ describe('hand-written TypeScript', () => {
 			],
 			['export function f(o: object): void {\n\tReflect.getPrototypeOf(o);\n}\n', /Reflect has no/],
 			["export async function f(): Promise<void> {\n\tawait import('./x');\n}\n", /dynamic import/],
-			['function d(t: unknown): void {}\n@d\nexport class C {}\n', /decorator has no VBA form/],
+			[
+				"import { d } from './d';\n@d\nexport class C {}\n",
+				/decorator has no VBA form here, as d is not a function of the program/,
+			],
 			[
 				'export function f(): void {\n\tconst o: { a: number } = { get a() { return 1; } };\n}\n',
 				/getter or setter/,

@@ -1,0 +1,717 @@
+' warning substitute 6:3 Nothing is written for this: a VBA object has neither a prototype to set nor a stack to capture
+' warning substitute 2:24 VBA classes have no inheritance: AppError is written with the members of TsError, and a variable declared as TsError is an Object
+' warning substitute 10:24 VBA classes have no inheritance: NotFound is written with the members of AppError, and a variable declared as AppError is an Object
+' warning substitute 18:21 VBA classes have no inheritance: Plain is written with the members of TsError, and a variable declared as TsError is an Object
+' warning substitute 1:1 VBA classes have no inheritance: TsTypeError is written with the members of TsError, and a variable declared as TsError is an Object
+' warning substitute 19:21 VBA classes have no inheritance: Named is written with the members of TsTypeError, and a variable declared as TsTypeError is an Object
+' warning substitute 2:1 A VBA class is a module of its own: AppError is written as a class module beside this one
+' warning substitute 10:1 A VBA class is a module of its own: NotFound is written as a class module beside this one
+' warning substitute 18:1 A VBA class is a module of its own: Plain is written as a class module beside this one
+' warning substitute 19:1 A VBA class is a module of its own: Named is written as a class module beside this one
+' warning substitute 22:20 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
+' warning substitute 22:26 VBA's New takes no arguments: TsSupport.NewNotFound makes the NotFound and calls its Init
+' warning substitute 23:26 VBA's New takes no arguments: TsSupport.NewPlain makes the Plain and calls its Init2
+' warning substitute 24:26 VBA's New takes no arguments: TsSupport.NewTsTypeError makes the TsTypeError and calls its Init3
+' warning substitute 25:26 VBA's New takes no arguments: TsSupport.NewNamed makes the Named and calls its Init4
+' warning substitute 28:26 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
+' warning substitute 32:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
+' warning substitute 43:2 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
+' warning substitute 46:9 VBA's New takes no arguments: TsSupport.NewAppError makes the AppError and calls its Init6
+' warning substitute 47:14 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 50:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
+' warning substitute 51:24 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 55:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 55:25 VBA's New takes no arguments: TsSupport.NewNotFound makes the NotFound and calls its Init
+' warning substitute 56:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
+' warning substitute 57:21 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 62:3 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
+' warning substitute 67:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 67:26 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
+' warning substitute 68:21 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 71:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
+' warning substitute 71:39 Destructuring is a temporary and one assignment per part
+' warning substitute 78:34 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 80:15 VBA's New takes no arguments: TsSupport.NewNotFound makes the NotFound and calls its Init
+' warning substitute 1:1 A VBA class is a module of its own: TsError is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: TsTypeError is written as a class module beside this one
+' warning substitute 3:31 A parameter property is a field, set by the constructor
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 3:2 VBA's New takes no arguments: the constructor is Init6, and new AppError(...) is a support function that makes the object and calls it
+' warning substitute 3:40 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 12:2 VBA's New takes no arguments: the constructor is Init, and new NotFound(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new Plain(...) is a support function that makes the object and calls it
+' warning substitute 19:33 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new Named(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsTypeError(...) is a support function that makes the object and calls it
+' ==== Errors.bas
+Attribute VB_Name = "Errors"
+
+Public Function find(ByVal path As String) As String
+    If path = "x" Then
+        TsSupport.ThrowValue TsSupport.NewNotFound(path)
+    End If
+    If path = "p" Then
+        TsSupport.ThrowValue TsSupport.NewPlain("plain")
+    End If
+    If path = "t" Then
+        TsSupport.ThrowValue TsSupport.NewTsTypeError("bad type")
+    End If
+    If path = "n" Then
+        TsSupport.ThrowValue TsSupport.NewNamed("named")
+    End If
+    If path = "e" Then
+        Err.Raise vbObjectError + 513, , "ordinary"
+    End If
+    If path = "s" Then
+        TsSupport.ThrowValue "text"
+    End If
+    If path = "0" Then
+        TsSupport.ThrowValue TsSupport.NewTsError()
+    End If
+    find = path & "!"
+End Function
+Public Function kind(ByVal path As String) As String
+    On Error GoTo Catch
+    kind = find(path)
+    Exit Function
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Dim e3 As Variant
+    Dim eMessage As String
+    eMessage = Err.Description
+    If Not TsSupport.TakeThrown(e3, Err.Number, Err.Source, eMessage) Then Set e3 = TsSupport.NewTsError(eMessage)
+    Resume Caught2
+Caught2:
+    On Error GoTo 0
+    If TsSupport.IsInstance(e3, "NotFound") Then
+        kind = "missing " & e3.path & " " & TsSupport.ObjectText(e3.code + 1) & " " & e3.describe
+        Exit Function
+    End If
+    If TsSupport.IsInstance(e3, "AppError", "NotFound") Then
+        kind = "app " & e3.code
+        Exit Function
+    End If
+    If TsSupport.IsInstance(e3, "TsTypeError", "Named") Then
+        kind = "type " & e3.name & " " & e3.message
+        Exit Function
+    End If
+    If TsSupport.IsInstance(e3, "TsError", "AppError", "NotFound", "Plain", "Named", "TsTypeError") Then
+        kind = "error " & e3.name & " """ & e3.message & """ " & TsSupport.ObjectText(e3)
+        Exit Function
+    End If
+    kind = "value " & e3
+    Exit Function
+Tried:
+End Function
+Public Sub wrap(ByVal path As String)
+    Dim pending As Boolean
+    pending = False
+    Dim errNumber As Long
+    Dim errSource As String
+    Dim errDescription As String
+    Dim errValue As Variant
+    Dim errThrown As Boolean
+    errThrown = False
+    On Error GoTo Catch
+    find path
+    On Error GoTo 0
+    GoTo Finally
+Catch:
+    Dim e3 As Variant
+    Dim eMessage As String
+    Dim eNumber As Long
+    eNumber = Err.Number
+    eMessage = Err.Description
+    If Not TsSupport.TakeThrown(e3, eNumber, Err.Source, eMessage) Then Set e3 = TsSupport.NewTsError(eMessage)
+    Resume Caught2
+Caught2:
+    On Error GoTo Rethrow
+    If Not TsSupport.IsInstance(e3, "AppError", "NotFound") Then
+        TsSupport.ThrowValue e3, eNumber
+    End If
+    TsSupport.ThrowValue TsSupport.NewAppError("wrapped " & e3.message, e3.code * 2)
+    On Error GoTo 0
+    GoTo Finally
+Rethrow:
+    errThrown = TsSupport.TakeThrown(errValue, Err.Number, Err.Source, Err.Description)
+    errNumber = Err.Number
+    errSource = Err.Source
+    errDescription = Err.Description
+    pending = True
+    Resume Finally
+Finally:
+    On Error GoTo 0
+    Debug.Print "done " & path
+    If pending And errThrown Then TsSupport.ThrowValue errValue, errNumber
+    If pending Then Err.Raise errNumber, errSource, errDescription
+End Sub
+Public Function outer(ByVal path As String) As String
+    On Error GoTo Catch
+    wrap path
+    outer = "ok"
+    Exit Function
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Dim err2 As Variant
+    Dim errMessage As String
+    errMessage = Err.Description
+    If Not TsSupport.TakeThrown(err2, Err.Number, Err.Source, errMessage) Then Set err2 = TsSupport.NewTsError(errMessage)
+    Resume Caught2
+Caught2:
+    On Error GoTo 0
+    Dim choice As String
+    If TsSupport.IsInstance(err2, "AppError", "NotFound") Then
+        choice = "A" & err2.code
+    Else
+        choice = "O"
+    End If
+    outer = choice & " " & err2.message
+    Exit Function
+Tried:
+End Function
+Public Function text(ByVal x As Double) As String
+    Dim xs As Variant
+    xs = Array(1)
+    On Error GoTo Catch
+    If x > 0 Then
+        TsSupport.ThrowValue TsSupport.NewNotFound("gone") ' nothing
+    End If
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Resume Caught2
+Caught2:
+    On Error GoTo 0
+Tried:
+    On Error GoTo Catch2
+    If x > 1 Then
+        Err.Raise vbObjectError + 513, , "later"
+    End If
+    text = "none"
+    Exit Function
+    On Error GoTo 0
+    GoTo Tried2
+Catch2:
+    Dim e3 As Variant
+    Dim eMessage As String
+    eMessage = Err.Description
+    If Not TsSupport.TakeThrown(e3, Err.Number, Err.Source, eMessage) Then Set e3 = TsSupport.NewTsError(eMessage)
+    Resume Caught3
+Caught3:
+    On Error GoTo 0
+    Dim choice As String
+    If TsSupport.IsInstance(e3, "AppError", "NotFound") Then
+        choice = "wrong"
+    Else
+        choice = e3.message & TsSupport.ArrayLength(xs)
+    End If
+    text = choice
+    Exit Function
+Tried2:
+End Function
+Public Function last() As Object
+    Dim kept As Object
+    Set kept = Nothing
+    Dim p As Variant
+    For Each p In Array("a", "x", "p")
+        On Error GoTo Catch
+        find p
+        On Error GoTo 0
+        GoTo Tried
+Catch:
+        Dim e3 As Variant
+        Dim eMessage As String
+        eMessage = Err.Description
+        If Not TsSupport.TakeThrown(e3, Err.Number, Err.Source, eMessage) Then Set e3 = TsSupport.NewTsError(eMessage)
+        Resume Caught2
+Caught2:
+        On Error GoTo 0
+        Set kept = e3
+Tried:
+    Next
+    Set last = kept
+End Function
+Public Function later() As Object
+    Dim env As ErrorsEnv
+    Set env = New ErrorsEnv
+    On Error GoTo Catch
+    find "x"
+    Set later = TsSupport.MakeFunction(New ErrorsFn, 1, Nothing)
+    Exit Function
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Dim e22 As Variant
+    Dim e2Message As String
+    e2Message = Err.Description
+    If Not TsSupport.TakeThrown(e22, Err.Number, Err.Source, e2Message) Then Set e22 = TsSupport.NewTsError(e2Message)
+    Resume Caught2
+Caught2:
+    On Error GoTo 0
+    If IsObject(e22) Then Set env.e = e22 Else env.e = e22
+    Set later = TsSupport.MakeFunction(New ErrorsFn, 2, env)
+    Exit Function
+Tried:
+End Function
+
+Public Function TsLambdalaterLambda() As Variant
+    TsLambdalaterLambda = ""
+End Function
+
+Public Function TsLambdalaterLambda2(ByVal env As ErrorsEnv) As Variant
+    TsLambdalaterLambda2 = env.e.path & "/" & env.e.message
+End Function
+
+Public Function parts() As String
+    On Error GoTo Catch
+    find "n"
+    parts = ""
+    Exit Function
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Dim caught3 As Variant
+    Dim caughtMessage As String
+    caughtMessage = Err.Description
+    If Not TsSupport.TakeThrown(caught3, Err.Number, Err.Source, caughtMessage) Then Set caught3 = TsSupport.NewTsError(caughtMessage)
+    Resume Caught2
+Caught2:
+    On Error GoTo 0
+    Dim message As Variant
+    message = caught3.message
+    Dim name As Variant
+    name = caught3.name
+    parts = message + name
+    Exit Function
+Tried:
+End Function
+Public Sub main()
+    Dim p As Variant
+    For Each p In Array("a", "x", "p", "t", "n", "e", "s", "0")
+        Debug.Print kind(p)
+    Next
+    Debug.Print outer("a") & " " & outer("x") & " " & outer("e") & " " & outer("p")
+    Debug.Print text(1) & " " & text(2)
+    Dim k As Object
+    Set k = last
+    Dim value As Variant
+    value = Not k Is Nothing
+    If TsSupport.IsTruthy(value) Then
+        value = k.message
+    End If
+    Debug.Print TsSupport.ToText(TypeOf k Is Plain) & " " & TsSupport.ObjectText(value) & " " & TsSupport.ToText(TsSupport.IsInstance(k, "TsError", "AppError", "NotFound", "Plain", "Named", "TsTypeError"))
+    Debug.Print TsSupport.ObjectText(later.Apply()) & " " & parts
+    Dim made As NotFound
+    Set made = TsSupport.NewNotFound("m")
+    Debug.Print made.message & " " & TsSupport.ToText(TsSupport.IsInstance(made, "TsError", "AppError", "NotFound", "Plain", "Named", "TsTypeError")) & " " & TsSupport.ToText(TypeOf made Is Plain) & " " & TsSupport.ObjectText(made) & " " & made.toString
+End Sub
+' ==== AppError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "AppError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Errors as objects: classes that extend Error, what catch is given, and errors VBA raises.
+Public code As Double
+Public name As String
+Public message As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init6(ByVal message As String, Optional ByVal codeValue As Variant)
+    If IsMissing(codeValue) Then codeValue = 1
+    TsSupport.LetAny code, codeValue
+    TsErrorConstructor message
+    name = "AppError"
+End Sub
+Public Function describe() As String
+    describe = name & "#" & code & ": " & message
+End Function
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+Private Sub TsErrorConstructor(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+' ==== NotFound.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "NotFound"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public message As String
+Public code As Double
+Public path As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init(ByVal path As String)
+    AppErrorConstructor "no " & path, 404
+    name = "NotFound"
+    Me.path = path
+End Sub
+Public Function describe() As String
+    describe = name & "#" & code & ": " & message
+End Function
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+Private Sub TsErrorConstructor(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Private Sub AppErrorConstructor(ByVal message As String, Optional ByVal code As Double = 1)
+    Me.code = code
+    TsErrorConstructor message
+    name = "AppError"
+End Sub
+' ==== Plain.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Plain"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public message As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init2(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== Named.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Named"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public message As String
+Public name As String
+
+Private Sub Class_Initialize()
+    name = "Named"
+End Sub
+Public Sub Init4(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== TsError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public message As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init5(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== TsTypeError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsTypeError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public message As String
+Public name As String
+
+Private Sub Class_Initialize()
+    name = "TypeError"
+End Sub
+Public Sub Init3(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== ErrorsEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ErrorsEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public e As Variant
+' ==== ErrorsFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ErrorsFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, Errors.TsLambdalaterLambda()
+        Case 2
+            TsSupport.LetAny result, Errors.TsLambdalaterLambda2(Env)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Whether a value is an object of one of the classes named (instanceof a class others extend).
+Public Function IsInstance(ByVal value As Variant, ParamArray classes() As Variant) As Boolean
+    Dim i As Long
+    For i = LBound(classes) To UBound(classes)
+        If TypeName(value) = classes(i) Then IsInstance = True
+    Next
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
+Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
+    Dim source As String, description As String
+    If number = 0 Then number = vbObjectError + 513
+    source = TypeName(value)
+    description = ErrorText(value)
+    ErrorHeld True, value, number, source, description
+    Err.Raise number, source, description
+End Sub
+
+' Whether the error a handler has comes from ThrowValue; target is then the value thrown.
+Public Function TakeThrown(ByRef target As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    TakeThrown = ErrorHeld(False, target, number, source, description)
+End Function
+
+' Keeps the value being thrown, or gives it back (once) for the error that carries it.
+Private Function ErrorHeld(ByVal keep As Boolean, ByRef value As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    Static held As Variant, heldNumber As Long, heldSource As String, heldDescription As String
+    If keep Then
+        If IsObject(value) Then Set held = value Else held = value
+        heldNumber = number
+        heldSource = source
+        heldDescription = description
+    Else
+        If heldNumber <> 0 And number = heldNumber And source = heldSource And description = heldDescription Then
+            If IsObject(held) Then Set value = held Else value = held
+            ErrorHeld = True
+        End If
+        held = Empty
+        heldNumber = 0
+    End If
+End Function
+
+' The Description of an error that carries a value: its message, or the value as text.
+Private Function ErrorText(ByVal value As Variant) As String
+    If Not IsObject(value) Then
+        ErrorText = ToText(value)
+        Exit Function
+    End If
+    ErrorText = TypeName(value)
+    On Error Resume Next
+    If ErrorText = "Dictionary" Then
+        If value.Exists("message") Then ErrorText = value("message")
+    Else
+        ErrorText = value.message
+    End If
+End Function
+
+' A value as text, where an object may have a toString of its own.
+Public Function ObjectText(ByVal value As Variant) As String
+    ObjectText = ToText(value)
+    If Not IsObject(value) Then Exit Function
+    If value Is Nothing Then Exit Function
+    If TypeName(value) = "Dictionary" Then Exit Function
+    On Error Resume Next
+    ObjectText = value.toString()
+End Function
+
+' A new NotFound, made with the arguments of its TypeScript constructor (new NotFound(...)).
+Public Function NewNotFound(ByVal a1 As Variant) As NotFound
+    Set NewNotFound = New NotFound
+    NewNotFound.Init a1
+End Function
+
+' A new Plain, made with the arguments of its TypeScript constructor (new Plain(...)).
+Public Function NewPlain(Optional ByVal a1 As Variant) As Plain
+    Set NewPlain = New Plain
+    NewPlain.Init2 a1
+End Function
+
+' A new TsTypeError, made with the arguments of its TypeScript constructor (new TsTypeError(...)).
+Public Function NewTsTypeError(Optional ByVal a1 As Variant) As TsTypeError
+    Set NewTsTypeError = New TsTypeError
+    NewTsTypeError.Init3 a1
+End Function
+
+' A new Named, made with the arguments of its TypeScript constructor (new Named(...)).
+Public Function NewNamed(Optional ByVal a1 As Variant) As Named
+    Set NewNamed = New Named
+    NewNamed.Init4 a1
+End Function
+
+' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
+Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
+    Set NewTsError = New TsError
+    NewTsError.Init5 a1
+End Function
+
+' A new AppError, made with the arguments of its TypeScript constructor (new AppError(...)).
+Public Function NewAppError(ByVal a1 As Variant, Optional ByVal a2 As Variant) As AppError
+    Set NewAppError = New AppError
+    NewAppError.Init6 a1, a2
+End Function

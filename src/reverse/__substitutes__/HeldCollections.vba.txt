@@ -1,0 +1,644 @@
+' warning substitute 16:14 A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each new Path passes its items as an array
+' warning substitute 2:19 A VBA class cannot extend Set: Bag holds one in items2, and what it does not have itself is asked of items2
+' warning substitute 7:32 A VBA class cannot extend Map: LimitedMap holds one in items3, and what it does not have itself is asked of items3
+' warning substitute 15:20 A VBA class cannot extend Array: Path holds one in items4, and what it does not have itself is asked of items4 (map, filter and slice give a plain array)
+' warning substitute 21:20 A VBA class cannot extend Array: Nums holds one in items5, and what it does not have itself is asked of items5 (map, filter and slice give a plain array)
+' warning substitute 8:2 #max is a Private member
+' warning substitute 2:1 A VBA class is a module of its own: Bag is written as a class module beside this one
+' warning substitute 7:1 A VBA class is a module of its own: LimitedMap is written as a class module beside this one
+' warning substitute 15:1 A VBA class is a module of its own: Path is written as a class module beside this one
+' warning substitute 21:1 A VBA class is a module of its own: Nums is written as a class module beside this one
+' warning substitute 22:1 A VBA class is a module of its own: Holder is written as a class module beside this one
+' warning substitute 23:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 24:47 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 26:12 VBA's New takes no arguments: TsSupport.NewBag makes the Bag and calls its Init
+' warning substitute 27:21 VBA's New takes no arguments: TsSupport.NewBag makes the Bag and calls its Init
+' warning substitute 28:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 29:12 VBA's New takes no arguments: TsSupport.NewLimitedMap makes the LimitedMap and calls its Init2
+' warning substitute 31:14 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 41:12 VBA's New takes no arguments: TsSupport.NewNums makes the Nums and calls its Init3
+' warning substitute 42:24 VBA's New takes no arguments: TsSupport.NewNums makes the Nums and calls its Init3
+' warning substitute 42:47 VBA's New takes no arguments: TsSupport.NewNums makes the Nums and calls its Init3
+' warning substitute 43:24 VBA's New takes no arguments: TsSupport.NewPath makes the Path and calls its Init4
+' warning substitute 43:44 VBA's New takes no arguments: TsSupport.NewPath makes the Path and calls its Init4
+' warning substitute 45:14 map is a loop over the array, with the callback written in place
+' warning substitute 45:48 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 45:56 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 45:70 A Set is a Scripting.Dictionary whose keys are its values (Windows only)
+' warning substitute 46:15 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 23:16 VBA's New takes no arguments: TsSupport.NewBag makes the Bag and calls its Init
+' warning substitute 2:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 3:2 VBA's New takes no arguments: the constructor is Init, and new Bag(...) is a support function that makes the object and calls it
+' warning substitute 2:1 A Set is a Scripting.Dictionary whose keys are its values (Windows only)
+' warning substitute 4:34 VBA's New takes no arguments: TsSupport.NewBag makes the Bag and calls its Init
+' warning substitute 5:33 forEach is a loop over the array, with the callback written in place
+' warning substitute 7:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 9:2 VBA's New takes no arguments: the constructor is Init2, and new LimitedMap(...) is a support function that makes the object and calls it
+' warning substitute 7:1 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 11:7 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 11:63 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 15:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 15:1 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 15:1 new Array(n) is an array of n Empty items
+' warning substitute 16:2 VBA's New takes no arguments: the constructor is Init4, and new Path(...) is a support function that makes the object and calls it
+' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 18:34 VBA's New takes no arguments: TsSupport.NewPath makes the Path and calls its Init4
+' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 21:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 21:1 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 21:1 new Array(n) is an array of n Empty items
+' warning substitute 21:1 VBA's New takes no arguments: the constructor is Init3, and new Nums(...) is a support function that makes the object and calls it
+' warning substitute 22:16 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 22:55 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 22:20 VBA's New takes no arguments: TsSupport.NewLimitedMap makes the LimitedMap and calls its Init2
+' warning substitute 22:62 VBA's New takes no arguments: TsSupport.NewPath makes the Path and calls its Init4
+' warning substitute 1:1 Visual Basic refuses shared as the name of something a project declares: it is sharedValue
+' warning substitute 1:1 Visual Basic refuses set as the name of something a project declares: it is setValue
+' warning substitute 1:1 Visual Basic refuses each as the name of something a project declares: it is eachValue
+' ==== HeldCollections.bas
+Attribute VB_Name = "HeldCollections"
+Private initialised As Boolean
+Private sharedValue As Bag
+Public Function lazy(ByVal p As Path) As Object
+    If Not initialised Then Initialise
+    Dim env As HeldCollectionsEnv
+    Set env = New HeldCollectionsEnv
+    Set env.p = p
+    Set lazy = TsSupport.MakeFunction(New HeldCollectionsFn, 1, env)
+End Function
+
+Public Function TsLambdalazyLambda(ByVal env As HeldCollectionsEnv) As Variant
+    If Not initialised Then Initialise
+    Dim value As Variant
+    TsSupport.LetAny value, TsSupport.ArrayLength(env.p.items4) + Len(env.p.items4()(0))
+    If IsObject(value) Then Set TsLambdalazyLambda = value Else TsLambdalazyLambda = value
+End Function
+
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim a As Bag
+    Set a = TsSupport.NewBag(Array(1, 2, 2))
+    Dim b As Bag
+    Set b = a.union2(TsSupport.NewBag(Array(3)))
+    Debug.Print CStr(a.items2.Count) & " " & CStr(b.items2.Count) & " " & CStr(b.sum) & " " & TsSupport.ToText(b.items2.Exists(3))
+    Dim m As LimitedMap
+    Set m = TsSupport.NewLimitedMap(2)
+    m.setValue "a", 1
+    m.setValue "b", 2
+    m.setValue "c", 3
+    Debug.Print Join(TsSupport.ArrayConcat(m.items3.Keys), ",") & " " & TsSupport.ObjectText(TsSupport.DictGet(m.items3, "c")) & " " & TsSupport.ToText(IsEmpty(TsSupport.DictGet(m.items3, "a")))
+    Dim h As Holder
+    Set h = New Holder
+    h.m.setValue "k", 5
+    Dim items6 As Variant
+    items6 = h.path.items4
+    TsSupport.ArrayPush items6, "b"
+    h.path.items4 = items6
+    Debug.Print TsSupport.ObjectText(TsSupport.DictGet(h.m.items3, "k")) & " " & CStr(TsSupport.ArrayLength(h.path.items4)) & " " & h.path.items4()(1) & " " & h.path.toString & " " & CStr(TsSupport.ObjectText(h.path))
+    Dim p As Path
+    Set p = h.path.child("c")
+    Dim items7 As Variant
+    items7 = p.items4
+    items7(0) = "zz"
+    p.items4 = items7
+    Debug.Print p.toString & " " & h.path.toString & " " & p.eachValue & " " & TsSupport.ObjectText(lazy(p).Apply())
+    sharedValue.items2(4) = True
+    Debug.Print CStr(sharedValue.items2.Count) & " " & CStr(sharedValue.sum)
+    Dim n As Nums
+    Set n = TsSupport.NewNums(Array(3))
+    Debug.Print CStr(TsSupport.ArrayLength(n.items5)) & " " & CStr(TsSupport.ArrayLength(TsSupport.NewNums(Array(1, 2)).items5)) & " " & CStr(TsSupport.ArrayLength(TsSupport.NewNums().items5))
+    Dim list As Variant
+    list = Array(TsSupport.NewPath(Array("x", "y")), TsSupport.NewPath(Array("q")))
+    Dim q As Variant
+    For Each q In list
+        Debug.Print CStr(TsSupport.ArrayLength(q.items4)) & " " & Join(q.items4, "+")
+    Next
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(list))
+    For i2 = LBound(list) To UBound(list)
+        Dim q2 As Path
+        Set q2 = list(i2)
+        result = TsSupport.ArrayLength(q2.items4)
+        If IsObject(result) Then Set mapped(i2 - LBound(list)) = result Else mapped(i2 - LBound(list)) = result
+    Next
+    Debug.Print Join(mapped, ",") & " " & CStr(TsSupport.MapFromEntries(TsSupport.ArrayConcat(TsSupport.Entries(m.items3))).Count) & " " & CStr(TsSupport.NewSet(a.items2).Count)
+    Dim copy
+    copy = TsSupport.ArrayConcat(p.items4)
+    TsSupport.ArrayPush copy, "n"
+    Debug.Print CStr(TsSupport.ArrayLength(copy)) & " " & CStr(TsSupport.ArrayLength(p.items4)) & " " & CStr(TsSupport.ArrayIndexOf(p.items4, "c")) & " " & TsSupport.ToText(TsSupport.ArrayIndexOf(p.items4, "a") >= 0) & " " & Join(TsSupport.ArraySlice(p.items4, 1), ",")
+    m.items3.RemoveAll
+    Debug.Print CStr(m.items3.Count) & " " & CStr(1)
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    Set sharedValue = TsSupport.NewBag(Array(1))
+End Sub
+' ==== Bag.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Bag"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' More of collections: closures, Object-typed, base classes, unknown receivers, fields that hold one.
+Public items2 As Object
+Private Sub items2Fill(ByVal entries As Variant)
+    If TsSupport.IsTruthy(entries) Then
+        Dim entry As Variant
+        For Each entry In entries
+            items2(entry) = True
+        Next
+    End If
+End Sub
+
+Private Sub Class_Initialize()
+    Set items2 = TsSupport.NewSet()
+End Sub
+Public Sub Init(Optional ByVal items As Variant)
+    If IsMissing(items) Then items = Empty
+    items2Fill items
+End Sub
+Public Function union2(ByVal o As Bag) As Bag
+    Dim b As Bag
+    Set b = TsSupport.NewBag(items2)
+    Dim x As Variant
+    For Each x In o.items2.Keys
+        b.items2(x) = True
+    Next
+    Set union2 = b
+End Function
+Public Property Get sum() As Double
+    Dim s As Double
+    Dim key As Variant
+    For Each key In items2.Keys
+        Dim x As Variant
+        TsSupport.LetAny x, key
+        s = s + x
+    Next
+    sum = s
+End Property
+' ==== LimitedMap.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LimitedMap"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items3 As Object
+Private max As Double
+
+Private Sub Class_Initialize()
+    Set items3 = TsSupport.NewObject()
+End Sub
+Public Sub Init2(ByVal maxValue As Double)
+    max = maxValue
+End Sub
+Public Function setValue(ByVal k As Variant, ByVal v As Variant) As LimitedMap
+    Dim test As Boolean
+    test = False
+    If items3.Count >= max Then
+        test = Not items3.Exists(k)
+    End If
+    If test Then
+        Dim first
+        TsSupport.LetAny first, TsSupport.ArrayConcat(items3.Keys)(0)
+        TsSupport.DictDelete items3, first
+    End If
+    If IsObject(v) Then Set items3(k) = v Else items3(k) = v
+    Set setValue = Me
+End Function
+' ==== Path.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Path"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items4 As Variant
+Private Sub items4Fill(ByRef given As Variant)
+    Dim test As Boolean
+    test = False
+    If TsSupport.ArrayLength(given) = 1 Then
+        test = TsSupport.TypeOfValue(given(0)) = "number"
+    End If
+    If test Then
+        items4 = TsSupport.NewArray(given(0))
+    Else
+        items4 = TsSupport.ArraySlice(given)
+    End If
+End Sub
+
+Private Sub Class_Initialize()
+    items4 = Array()
+End Sub
+Public Sub Init4(ByRef parts As Variant)
+    items4Fill TsSupport.ArrayConcat(parts)
+End Sub
+Public Function toString() As String
+    toString = "/" & Join(items4, "/")
+End Function
+Public Function child(ByVal p As String) As Path
+    Set child = TsSupport.NewPath(TsSupport.ArrayConcat(items4, Array(p)))
+End Function
+Public Function eachValue() As String
+    Dim out As String
+    Dim i As Long
+    For i = 0 To TsSupport.ArrayLength(items4) - 1
+        out = out & Len(items4(i))
+    Next
+    eachValue = out
+End Function
+' ==== Nums.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Nums"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items5 As Variant
+Private Sub items5Fill(ByRef given As Variant)
+    Dim test As Boolean
+    test = False
+    If TsSupport.ArrayLength(given) = 1 Then
+        test = TsSupport.TypeOfValue(given(0)) = "number"
+    End If
+    If test Then
+        items5 = TsSupport.NewArray(given(0))
+    Else
+        items5 = TsSupport.ArraySlice(given)
+    End If
+End Sub
+
+Private Sub Class_Initialize()
+    items5 = Array()
+End Sub
+Public Sub Init3(Optional ByRef given As Variant)
+    If IsMissing(given) Then given = Empty
+    If TsSupport.IsTruthy(given) Then
+        items5Fill given
+    End If
+End Sub
+' ==== Holder.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Holder"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public m As LimitedMap
+Public path As Path
+
+Private Sub Class_Initialize()
+    Set m = TsSupport.NewLimitedMap(2)
+    Set path = TsSupport.NewPath(Array("a"))
+End Sub
+' ==== HeldCollectionsEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "HeldCollectionsEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public p As Variant
+' ==== HeldCollectionsFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "HeldCollectionsFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, HeldCollections.TsLambdalazyLambda(Env)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A Scripting.Dictionary whose keys are the items given (new Set(items)).
+Public Function NewSet(Optional ByVal items As Variant) As Object
+    Dim d As Object, item As Variant
+    Set d = CreateObject("Scripting.Dictionary")
+    If Not IsMissing(items) Then
+        For Each item In items
+            d(item) = Empty
+        Next
+    End If
+    Set NewSet = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' Removes a key of a Dictionary (m.delete(k)); whether it was there.
+Public Function DictDelete(ByVal d As Object, ByVal key As Variant) As Boolean
+    If Not d.Exists(key) Then Exit Function
+    d.Remove key
+    DictDelete = True
+End Function
+
+' What TypeScript's typeof gives for a value.
+Public Function TypeOfValue(ByVal value As Variant) As String
+    If IsObject(value) Then
+        TypeOfValue = "object"
+    ElseIf IsArray(value) Or IsNull(value) Then
+        TypeOfValue = "object"
+    Else
+        Select Case VarType(value)
+            Case vbEmpty
+                TypeOfValue = "undefined"
+            Case vbString
+                TypeOfValue = "string"
+            Case vbBoolean
+                TypeOfValue = "boolean"
+            Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency
+                TypeOfValue = "number"
+            Case vbDecimal
+                TypeOfValue = "bigint"
+            Case Else
+                TypeOfValue = "object"
+        End Select
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).
+Public Function MapFromEntries(ByVal entries As Variant) As Object
+    Dim out As Object, pair As Variant
+    Set out = CreateObject("Scripting.Dictionary")
+    For Each pair In entries
+        If IsObject(pair(LBound(pair) + 1)) Then
+            Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        Else
+            out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        End If
+    Next
+    Set MapFromEntries = out
+End Function
+
+' A Dictionary's items as an array of Array(key, value) pairs (Object.entries(o), m.entries()).
+Public Function Entries(ByVal d As Object) As Variant
+    Dim out As Variant, key As Variant
+    out = Array()
+    For Each key In d.Keys
+        ArrayPush out, Array(key, d(key))
+    Next
+    Entries = out
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' A copy of part of an array (xs.slice(start, end)); a negative position counts from the end.
+Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+    Dim out As Variant, n As Long, s As Long, e As Long, i As Long
+    out = Array()
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    e = Position(endAt, n, n)
+    For i = s To e - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    ArraySlice = out
+End Function
+
+' The position of the first match at or after fromIndex, or -1.
+Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant, Optional ByVal fromIndex As Variant) As Long
+    Dim i As Long, size As Long
+    ArrayIndexOf = -1
+    size = ArrayLength(arr)
+    If size = 0 Then Exit Function
+    For i = Position(fromIndex, size, 0) To size - 1
+        If SameValue(arr(LBound(arr) + i), value) Then
+            ArrayIndexOf = i
+            Exit Function
+        End If
+    Next
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
+End Function
+
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+        Exit Function
+    End If
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
+End Function
+
+' A value as text, where an object may have a toString of its own.
+Public Function ObjectText(ByVal value As Variant) As String
+    ObjectText = ToText(value)
+    If Not IsObject(value) Then Exit Function
+    If value Is Nothing Then Exit Function
+    If TypeName(value) = "Dictionary" Then Exit Function
+    On Error Resume Next
+    ObjectText = value.toString()
+End Function
+
+' A new Bag, made with the arguments of its TypeScript constructor (new Bag(...)).
+Public Function NewBag(Optional ByVal a1 As Variant) As Bag
+    Set NewBag = New Bag
+    NewBag.Init a1
+End Function
+
+' A new LimitedMap, made with the arguments of its TypeScript constructor (new LimitedMap(...)).
+Public Function NewLimitedMap(ByVal a1 As Variant) As LimitedMap
+    Set NewLimitedMap = New LimitedMap
+    NewLimitedMap.Init2 a1
+End Function
+
+' A new Nums, made with the arguments of its TypeScript constructor (new Nums(...)).
+Public Function NewNums(Optional ByVal a1 As Variant) As Nums
+    Set NewNums = New Nums
+    NewNums.Init3 a1
+End Function
+
+' A new Path, made with the arguments of its TypeScript constructor (new Path(...)).
+Public Function NewPath(ByVal a1 As Variant) As Path
+    Set NewPath = New Path
+    NewPath.Init4 a1
+End Function

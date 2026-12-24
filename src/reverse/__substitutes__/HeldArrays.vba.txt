@@ -1,0 +1,176 @@
+' warning substitute 2:1 A VBA class is a module of its own: B is written as a class module beside this one
+' warning substitute 3:45 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 6:12 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 9:12 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 9:54 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 2:11 A field cannot have an initial value in VBA: Class_Initialize sets it
+' ==== HeldArrays.bas
+Attribute VB_Name = "HeldArrays"
+Public Sub show(ByVal b As B)
+    Dim items2 As Variant
+    items2 = b.items
+    items2(1) = 7
+    b.items = items2
+    Debug.Print CStr(b.items()(1))
+End Sub
+Public Sub main()
+    Dim env As HeldArraysEnv
+    Set env = New HeldArraysEnv
+    env.xs = Array(1, 2)
+    Dim f As Object
+    Set f = TsSupport.MakeFunction(New HeldArraysFn, 1, env)
+    f.Apply
+    Debug.Print CStr(env.xs(0))
+    Dim g As Object
+    Set g = TsSupport.MakeFunction(New HeldArraysFn, 2, env)
+    Debug.Print TsSupport.ToText(g.Apply().Apply()) & " " & CStr(env.xs(1))
+    Dim b As Variant
+    Set b = New b
+    Debug.Print TsSupport.ToText(b.items()(1))
+    show b
+    Dim x As Variant
+    For Each x In Array(New b)
+        Dim items2 As Variant
+        items2 = x.items
+        items2(0) = 3
+        x.items = items2
+        Debug.Print CStr(x.items()(0))
+    Next
+End Sub
+
+Public Sub TsLambdamainf(ByVal env As HeldArraysEnv)
+    Dim items2 As Variant
+    items2 = env.xs
+    items2(0) = 5
+    env.xs = items2
+End Sub
+
+Public Function TsLambdamaing(ByVal env As HeldArraysEnv) As Object
+    Dim env2 As HeldArraysEnv2
+    Set env2 = New HeldArraysEnv2
+    Set env2.Parent = env
+    env2.k = 0
+    Set TsLambdamaing = TsSupport.MakeFunction(New HeldArraysFn, 3, env2)
+End Function
+
+Public Function TsLambdaTsLambdamaingLambda(ByVal env As HeldArraysEnv2) As Variant
+    env.k = env.k + 1
+    Dim items2 As Variant
+    items2 = env.Parent.xs
+    items2(1) = 6 + env.k
+    env.Parent.xs = items2
+    TsLambdaTsLambdamaingLambda = env.Parent.xs()(1)
+End Function
+' ==== B.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "B"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Arrays that another object holds: a store into an item reaches the object.
+Public items As Variant
+
+Private Sub Class_Initialize()
+    items = Array(1, 2)
+End Sub
+' ==== HeldArraysEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "HeldArraysEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public xs As Variant
+' ==== HeldArraysFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "HeldArraysFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            HeldArrays.TsLambdamainf Env
+        Case 2
+            TsSupport.LetAny result, HeldArrays.TsLambdamaing(Env)
+        Case 3
+            TsSupport.LetAny result, HeldArrays.TsLambdaTsLambdamaingLambda(Env)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== HeldArraysEnv2.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "HeldArraysEnv2"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public k As Variant
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function

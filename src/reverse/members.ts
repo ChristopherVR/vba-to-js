@@ -21,7 +21,8 @@ export class MemberWriter {
 		return this.x.ctx;
 	}
 
-	member(e: B.MemberExpression | B.OptionalMemberExpression): Out {
+	member(at: B.MemberExpression | B.OptionalMemberExpression): Out {
+		const e = this.x.types.named(at);
 		const substituted = this.x.sub.member(e);
 		if (substituted) return substituted;
 		if (e.computed) return this.index(e);
@@ -101,7 +102,16 @@ export class MemberWriter {
 			this.x.calls.helperName(o.callee) === 'refIndex'
 		)
 			return this.x.write(o);
-		return atom(`${wrap(this.x.write(o), PREC.atom)}.${vbaMember(prop)}`);
+		return atom(`${this.owner(o)}.${vbaMember(prop)}`);
+	}
+
+	/** The object a member is read from: `new C()` needs a variable, as `(New C).m` is no VBA. */
+	private owner(o: B.Expression | B.Super): string {
+		const object = this.x.write(o);
+		if (!this.ctx.handwritten || !/^New \w+$/.test(object.text)) return wrap(object, PREC.atom);
+		const made = this.x.temp('made', this.x.kindOf(o));
+		this.x.before(() => this.x.st.emit(`Set ${made} = ${object.text}`));
+		return made;
 	}
 
 	/** A member of the instance itself, which `Me.` reaches only when it is Public. */
@@ -132,7 +142,8 @@ export class MemberWriter {
 		}
 		// Late bound, `o.items(0)` gives the member an argument (error 451): `o.items()(0)` reads it first.
 		const text = wrap(this.x.write(base), PREC.atom);
-		const read = this.isLateMember(base) && /\.\w+$/.test(text) ? '()' : '';
+		const late = this.isLateMember(base) && /\.\w+$/.test(text);
+		const read = late ? '()' : this.x.sub.held.gap(base, text);
 		return atom(`${text}${read}(${indices.join(', ')})`);
 	}
 

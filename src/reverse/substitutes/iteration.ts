@@ -135,6 +135,7 @@ export class IterationWriter {
 		// `each(c)` and `each(c, [x])`: the optional previous item is not VBA syntax.
 		if (right.type === 'CallExpression' && this.x.calls.helperName(right.callee) === 'each')
 			right = right.arguments[0] as B.Expression;
+		right = this.x.sub.inside.inside(right);
 		const t = this.x.kindOf(right);
 		const value = this.x.text(right);
 		if (t?.dict === 'map') {

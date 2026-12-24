@@ -186,9 +186,9 @@ Public Sub main()
         Debug.Print w
     Loop
     Debug.Print TsSupport.ToText(Join(listOf(args(TsSupport.NewObject("lo", 1, "hi", 2), 3, 4)), ","))
-    Dim steps6
-    TsSupport.LetAny steps6, squares.Apply(3)
-    Do While TsSupport.IsTruthy(steps6.moveNext)
+    Dim steps6 As SquaresSteps
+    Set steps6 = squares.Apply(3)
+    Do While steps6.moveNext
         Dim s2 As Double
         s2 = steps6.current
         Debug.Print CStr(s2)

@@ -31,7 +31,7 @@ export class SpreadWriter {
 		for (const i of items) {
 			if (i?.type === 'SpreadElement') {
 				end();
-				parts.push(this.items(i.argument));
+				parts.push(this.items(this.x.sub.inside.inside(i.argument)));
 			} else run.push(i ? this.x.text(i as B.Expression) : 'Empty');
 		}
 		end();
@@ -49,7 +49,7 @@ export class SpreadWriter {
 
 	/** A spread argument as the argument texts it stands for. */
 	argument(a: B.SpreadElement): string[] {
-		const arg = a.argument;
+		const arg = this.x.sub.inside.inside(a.argument);
 		if (arg.type === 'ArrayExpression' && !arg.elements.some((i) => i?.type === 'SpreadElement')) {
 			this.x.ctx.substitute(a, 'A spread of an array literal is its items as arguments');
 			return arg.elements.map((i) => (i ? this.x.text(i as B.Expression) : ''));

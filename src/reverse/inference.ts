@@ -3,6 +3,7 @@
 // decides `&` against `+`, `Is` against `=` and `Set` against a plain store, and which substitute
 // a member or method stands for (`xs.length` of an array, `m.get(k)` of a Map).
 import type * as B from '@babel/types';
+import type { Made } from './desugar/rewrite';
 import type { ExpressionWriter } from './expressions';
 import type { ClassInfo } from './program-info';
 import { RegularExpressions } from './substitutes/regexp';
@@ -93,6 +94,8 @@ export class TypeInference {
 				if (e.name === 'undefined') return null;
 				const v = this.proc.lookup(e.name);
 				if (v) return v.type;
+				const captured = this.x.sub.lambdas.capturedType(e);
+				if (captured) return captured;
 				const subject = this.proc.subjects.get(e.name);
 				if (subject) return subject;
 				const from = this.ctx.imported.get(e.name);
@@ -107,7 +110,11 @@ export class TypeInference {
 				return this.member(e);
 			case 'CallExpression':
 			case 'OptionalCallExpression':
-				return this.x.sub.resultType(e) ?? this.x.calls.resultType(e as B.CallExpression);
+				e = this.x.sub.inside.call(e);
+				return (
+					this.x.sub.resultType(e as B.CallExpression) ??
+					this.x.calls.resultType(e as B.CallExpression)
+				);
 			case 'UnaryExpression':
 				if (e.operator === 'typeof') return STRING;
 				if (e.operator === '!' || e.operator === 'delete') return BOOLEAN;
@@ -123,6 +130,10 @@ export class TypeInference {
 				if (this.x.sub.bigints.gives(e)) return BIGINT;
 				if (COMPARISONS.includes(e.operator)) return BOOLEAN;
 				return null;
+			case 'AssignmentExpression':
+				return (e.operator === '=' ? this.kindOf(e.right) : null) ?? this.kindOf(e.left);
+			case 'UpdateExpression':
+				return this.kindOf(e.argument);
 			case 'LogicalExpression':
 				return e.operator === '??' ? this.kindOf(e.left) : this.same(e.left, e.right);
 			case 'ConditionalExpression':
@@ -130,6 +141,7 @@ export class TypeInference {
 			case 'AwaitExpression':
 				return this.kindOf(e.argument);
 			case 'TSAsExpression':
+				return this.cast(e);
 			case 'TSNonNullExpression':
 			case 'TSSatisfiesExpression':
 			case 'ParenthesizedExpression':
@@ -139,7 +151,32 @@ export class TypeInference {
 		}
 	}
 
-	private member(e: B.MemberExpression | B.OptionalMemberExpression): VbaType | null {
+	/** `e as NotFound`: the class the program says, for a value VBA knows nothing of. */
+	private cast(e: B.TSAsExpression): VbaType | null {
+		const own = this.kindOf(e.expression);
+		if (!this.ctx.handwritten || own?.dict || own?.list || own?.array) return own;
+		if (own && own.name !== 'Variant' && own.name !== 'Object' && !own.object) return own;
+		const said = this.ctx.program.typeOf(e.typeAnnotation);
+		return said?.object && this.ctx.program.classes.has(lower(said.base ?? said.name)) ? said : own;
+	}
+
+	/** `box['size']` as `box.size`, when the key is a member of the object's class. */
+	named<T extends B.Node>(e: T): T {
+		const { named } = e as Made;
+		if (named === undefined) return this.x.sub.inside.member(e);
+		const { object } = e as unknown as B.MemberExpression;
+		const cls = object.type === 'ThisExpression' ? this.ctx.info.cls : this.classOf(object);
+		if (!cls?.members.has(lower(named))) return e;
+		return {
+			...e,
+			computed: false,
+			property: { type: 'Identifier', name: named },
+			named: undefined,
+		};
+	}
+
+	private member(at: B.MemberExpression | B.OptionalMemberExpression): VbaType | null {
+		const e = this.named(at);
 		const object = this.kindOf(e.object);
 		if (object?.json)
 			return !e.computed && e.property.type === 'Identifier' && e.property.name === 'length'
@@ -210,7 +247,8 @@ export class TypeInference {
 	}
 
 	/** How the property a member access stores into is written, when its class is known. */
-	setterOf(e: B.Node): 'let' | 'set' | undefined {
+	setterOf(at: B.Node): 'let' | 'set' | undefined {
+		const e = this.named(at);
 		if (e.type !== 'MemberExpression' || e.computed || e.property.type !== 'Identifier')
 			return undefined;
 		// `d.value` of a cell is the variable itself, not a member of the object that it holds.
@@ -250,6 +288,8 @@ export class TypeInference {
 	/** The class of an object expression, when its type names one of the program. */
 	classOf(e: B.Node): ClassInfo | null {
 		const t = this.kindOf(e);
-		return t?.object ? (this.ctx.program.classes.get(lower(t.base ?? t.name)) ?? null) : null;
+		return t?.object || t?.base
+			? (this.ctx.program.classes.get(lower(t.base ?? t.name)) ?? null)
+			: null;
 	}
 }

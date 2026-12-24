@@ -186,6 +186,7 @@ export class CallWriter {
 		const callee = e.callee;
 		const helper = this.helperName(callee);
 		if (helper) return this.helperCall(helper, e);
+		e = this.x.sub.inside.call(e);
 		const substituted = this.x.sub.call(e);
 		if (substituted) return substituted;
 		if (

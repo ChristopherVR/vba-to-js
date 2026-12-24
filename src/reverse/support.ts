@@ -10,6 +10,7 @@ import type { PlannedProcedure } from './output';
 import { ARRAY_PROCEDURES } from './support-arrays';
 import { BASIC_PROCEDURES } from './support-basic';
 import { BIGINT_PROCEDURES } from './support-bigint';
+import { ERROR_PROCEDURES } from './support-errors';
 import { JSON_PROCEDURES } from './support-json';
 import { FETCH_PROCEDURES } from './support-fetch';
 import { LOCALE_PROCEDURES } from './support-locale';
@@ -39,6 +40,7 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...PROXY_PROCEDURES,
 	...FETCH_PROCEDURES,
 	...LOCALE_PROCEDURES,
+	...ERROR_PROCEDURES,
 };
 
 export class SupportLibrary {
@@ -136,10 +138,13 @@ export class SupportLibrary {
 		return [
 			...Object.keys(PROCEDURES).filter((name) => this.used.has(name)),
 			...[...this.factories.values()].map(({ name }) => name),
-		].map((name) => ({
-			name,
-			kind: PROCEDURES[name]?.lines.some((l) => l.startsWith('Public Sub ')) ? 'Sub' : 'Function',
-			scope: 'Public',
-		}));
+		].map((name) => {
+			const text = PROCEDURES[name]?.lines.join('\n') ?? '';
+			return {
+				name,
+				kind: /^Public Sub /m.test(text) ? 'Sub' : 'Function',
+				scope: /^Private /m.test(text) ? 'Private' : 'Public',
+			};
+		});
 	}
 }
