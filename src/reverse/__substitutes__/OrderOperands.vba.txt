@@ -70,7 +70,7 @@ End Function
 
 Public Sub main()
     Dim box As Box
-    Set box = New box
+    Set box = New Box
     Dim items2 As Variant
     Dim kept As String
     kept = Join(box.items, ",")
@@ -109,12 +109,12 @@ Public Sub main()
     Debug.Print s
     Dim o As Object
     Set o = TsSupport.NewObject("n", 1, "m", 5)
-    Dim old2 As Variant
-    Dim kept6 As Variant
-    TsSupport.LetAny kept6, o("n")
+    Dim old2 As Double
+    Dim kept6 As Double
+    kept6 = o("n")
     old2 = o("n")
     o("n") = o("n") + 1
-    Debug.Print TsSupport.ToText(kept6) & " " & TsSupport.ToText(old2) & " " & TsSupport.ToText(o("n"))
+    Debug.Print CStr(kept6) & " " & CStr(old2) & " " & CStr(o("n"))
     Dim xs
     xs = Array(1, 2, 3)
     Dim kept7 As Double
@@ -170,7 +170,7 @@ Public Sub main()
     i = i + 1
     Dim made As Object
     Set made = TsSupport.NewObject("x", kept17, "y", old7, "z", i)
-    Debug.Print TsSupport.ToText(made("x")) & " " & TsSupport.ToText(made("y")) & " " & TsSupport.ToText(made("z"))
+    Debug.Print CStr(made("x")) & " " & CStr(made("y")) & " " & CStr(made("z"))
     Dim kept18 As Variant
     kept18 = xs
     Debug.Print Join(TsSupport.ArrayConcat(kept18, Array(TsSupport.ArrayPush(xs, 4)), xs), ",")

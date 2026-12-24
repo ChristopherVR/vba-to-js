@@ -2,6 +2,18 @@
 // empty procedures that other classes `Implements`), with their types.
 import type * as B from '@babel/types';
 import { setterKind, SETTER_KIND } from '../bridge/names';
+import { argumentsOf, dictionaryType } from './object-types';
+import {
+	bothShapes,
+	collectionOf,
+	fieldsShape,
+	joinTypes,
+	isStructured,
+	keyOf,
+	part,
+	tupleType,
+	type Shape,
+} from './shapes';
 import type { VbaType } from './types';
 import {
 	BIGINT,
@@ -18,21 +30,47 @@ import {
 const LIBRARY = new Set(['Date', 'RegExp', 'Error', 'Promise', 'String', 'Number', 'Boolean']);
 
 /** The type a hand-written field without an annotation has from its initial value. */
-export function initialType(v: B.Expression | null | undefined): VbaType | null {
+export function initialType(
+	v: B.Expression | null | undefined,
+	types?: TypeReader,
+	read = (e: B.Node | null): VbaType | null => initialType(e as B.Expression | null, types),
+): VbaType | null {
+	const inside = (e: B.Node | null): VbaType | null => part(read(e));
 	switch (v?.type) {
 		case 'NewExpression': {
 			const name = v.callee.type === 'Identifier' ? v.callee.name : '';
-			if (name === 'Map' || name === 'WeakMap') return dictType('map');
-			if (name === 'Set' || name === 'WeakSet') return dictType('set');
+			const args = argumentsOf(v);
+			const given = args.length && types && dictionaryType(name, args, (t) => types.typeOf(t));
+			if (given) return given;
+			if (/^(?:Weak)?(?:Map|Set)$/.test(name)) {
+				const dict = name.endsWith('Map') ? 'map' : 'set';
+				const from = v.arguments[0] ? read(v.arguments[0]) : null;
+				return from?.dict === dict ? from : collectionOf(dict, part(from?.list));
+			}
 			if (name === 'Object') return dictType('record');
 			if (name === 'Array') return listType(VARIANT);
 			if (name === 'RegExp') return regexType();
 			return name && !LIBRARY.has(name) ? { ...typeNamed(name), object: true } : null;
 		}
 		case 'ObjectExpression':
-			return dictType('record');
-		case 'ArrayExpression':
-			return listType(VARIANT);
+			return literalType(v, inside);
+		case 'ArrayExpression': {
+			// What a number or a text is may change: only the objects inside tell something.
+			const items = v.elements.map((e) =>
+				e?.type === 'SpreadElement' ? part(read(e.argument)?.list) : inside(e),
+			);
+			const pairs = pairsOf(v, inside);
+			const item = pairs ?? (items.length ? items.reduce(joinTypes) : null);
+			return listType(item && (item.object || item.list) ? item : VARIANT);
+		}
+		case 'TSAsExpression': {
+			const said = types && !isConstType(v.typeAnnotation) && types.typeOf(v.typeAnnotation);
+			return said ? heldArray(said) : read(v.expression);
+		}
+		case 'TSNonNullExpression':
+		case 'TSSatisfiesExpression':
+		case 'ParenthesizedExpression':
+			return read(v.expression);
 		case 'StringLiteral':
 		case 'TemplateLiteral':
 			return typeNamed('String');
@@ -50,6 +88,51 @@ export function initialType(v: B.Expression | null | undefined): VbaType | null 
 		default:
 			return null;
 	}
+}
+
+/** The type of the pairs of `[['k', { a: 1 }], ['l', b]]`, whose items have types of their own. */
+export function pairsOf(
+	e: B.ArrayExpression,
+	typeOf: (e: B.Node) => VbaType | null,
+): VbaType | null {
+	const pairs = e.elements.map((p) =>
+		p?.type === 'ArrayExpression' &&
+		p.elements.length === 2 &&
+		p.elements.every((i) => i && i.type !== 'SpreadElement')
+			? p.elements.map((i) => typeOf(i as B.Expression))
+			: null,
+	);
+	if (!pairs.length || !pairs.every((p) => p)) return null;
+	const at = (i: number): VbaType | null => pairs.map((p) => p?.[i] ?? null).reduce(joinTypes);
+	const [key, value] = [at(0), at(1)];
+	return isStructured(value) ? tupleType([key, value]) : null;
+}
+
+/** `as const`. */
+export const isConstType = (t: B.TSType): boolean =>
+	t.type === 'TSTypeReference' && t.typeName.type === 'Identifier' && t.typeName.name === 'const';
+
+/** The Dictionary an object literal is, with what each property holds. */
+export function literalType(o: B.ObjectExpression, typeOf: (e: B.Node) => VbaType | null): VbaType {
+	const fields = new Map<string, VbaType | null>();
+	const spread: Shape[] = [];
+	for (const p of o.properties) {
+		if (p.type === 'SpreadElement') {
+			const from = typeOf(p.argument);
+			if (from?.shape) spread.unshift(from.shape);
+			else spread.length = 0;
+			// What is spread later replaces what is there.
+			for (const name of fields.keys())
+				if (!from?.shape || from.shape.field(name)) fields.set(name, null);
+			continue;
+		}
+		const name = keyOf(p.key, p.computed);
+		if (name === null) continue;
+		const t = p.type === 'ObjectProperty' ? typeOf(p.value) : null;
+		fields.set(name, p.type === 'ObjectProperty' && p.value.type === 'NullLiteral' ? null : t);
+	}
+	const own = fieldsShape(fields);
+	return { ...dictType('record'), shape: spread.length ? bothShapes([own, ...spread]) : own };
 }
 
 export interface MemberInfo {
@@ -80,7 +163,7 @@ export const isMethodInterface = (d: B.TSInterfaceDeclaration): boolean =>
 
 /** The type of a field without an annotation: also a class, for `log = new Log()`. */
 function valueType(v: B.Expression | null | undefined, types: TypeReader): VbaType | null {
-	const known = initialType(v);
+	const known = initialType(v, types);
 	if (known || v?.type !== 'NewExpression' || v.callee.type !== 'Identifier') return known;
 	const t = { type: 'TSTypeReference', typeName: v.callee } as B.TSTypeReference;
 	const type = types.typeOf(t);

@@ -653,7 +653,7 @@ End Sub
 Public Sub PromiseResolve(ByVal p As Object, Optional ByVal value As Variant)
     If p("locked") Then Exit Sub
     p("locked") = True
-    If IsMissing(value) Then
+    If IsMissing(value) And TypeName(value) = "Error" Then
         PromiseSettle p, 1, Empty
     ElseIf Not IsPromise(value) Then
         PromiseSettle p, 1, value
@@ -667,13 +667,13 @@ End Sub
 ' reject(reason).
 Public Sub PromiseReject(ByVal p As Object, Optional ByVal reason As Variant)
     If p("locked") Then Exit Sub
-    If IsMissing(reason) Then reason = Empty
+    If IsMissing(reason) And TypeName(reason) = "Error" Then reason = Empty
     PromiseSettle p, 2, reason
 End Sub
 
 ' Promise.resolve(value): the value itself when it is a promise.
 Public Function PromiseOf(Optional ByVal value As Variant) As Object
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     If IsPromise(value) Then
         Set PromiseOf = value
     Else

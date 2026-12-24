@@ -29,21 +29,21 @@ Attribute VB_Name = "Expressions"
 Private Function describe(ByVal p As Object) As String
     Dim value2 As Variant
     Dim subject As Variant
-    Dim value As Variant
+    Dim value As String
     value2 = Empty
     Dim part As Object
     Set part = p
     If Not TsSupport.IsNullish(part) Then
-        TsSupport.LetAny value2, part("label")
+        value2 = TsSupport.DictGet(part, "label")
     End If
-    TsSupport.LetAny subject, value2
+    subject = value2
     If TsSupport.IsNullish(subject) Then
         value = "unnamed"
     Else
-        TsSupport.LetAny value, subject
+        value = subject
     End If
-    Dim name
-    TsSupport.LetAny name, value
+    Dim name As String
+    name = value
     Dim value6 As Variant
     Dim subject3 As Variant
     Dim value5 As Variant
@@ -54,27 +54,27 @@ Private Function describe(ByVal p As Object) As String
     Dim part2 As Object
     Set part2 = p
     If Not TsSupport.IsNullish(part2) Then
-        TsSupport.LetAny value4, part2("x")
+        value4 = part2("x")
     End If
-    TsSupport.LetAny subject2, value4
+    subject2 = value4
     If TsSupport.IsNullish(subject2) Then
         value3 = 0
     Else
-        TsSupport.LetAny value3, subject2
+        value3 = subject2
     End If
     value6 = Empty
     Dim part3 As Object
     Set part3 = p
     If Not TsSupport.IsNullish(part3) Then
-        TsSupport.LetAny value6, part3("y")
+        value6 = part3("y")
     End If
-    TsSupport.LetAny subject3, value6
+    subject3 = value6
     If TsSupport.IsNullish(subject3) Then
         value5 = 0
     Else
-        TsSupport.LetAny value5, subject3
+        value5 = subject3
     End If
-    describe = TsSupport.ToText(name) & " at " & TsSupport.ToText(value3) & "," & TsSupport.ToText(value5)
+    describe = name & " at " & TsSupport.ToText(value3) & "," & TsSupport.ToText(value5)
 End Function
 
 Private Function sum(ByVal values As Variant) As Double
@@ -111,9 +111,9 @@ Public Sub main()
     Debug.Print "picked" & " " & CStr(picked)
 
     Dim x As Variant
-    TsSupport.LetAny x, p("x")
+    x = p("x")
     Dim y As Variant
-    TsSupport.LetAny y, p("y")
+    y = p("y")
     Debug.Print TsSupport.ToText(x + y)
     Dim parts As Variant
     parts = Array(1, 2, Empty, 4, 5)
@@ -218,6 +218,16 @@ Public Function NewObject(ParamArray pairs() As Variant) As Object
         End If
     Next
     Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
 End Function
 
 ' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items

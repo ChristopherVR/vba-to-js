@@ -10,6 +10,7 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { walkingOf } from './locked-loops';
 import type { TurnHooks } from '../loops';
+import { iteratedOf } from '../shapes';
 import { stringOut } from '../syntax';
 import { arrayElement, isString, typeNamed, VARIANT, type VbaType } from '../types';
 
@@ -81,7 +82,7 @@ export class IterationWriter {
 						type:
 							s.type === 'ForInStatement'
 								? typeNamed('String')
-								: (arrayElement(this.x.kindOf(s.right)) ?? VARIANT),
+								: (this.element(s.right) ?? VARIANT),
 						ref: false,
 					});
 			} else {
@@ -94,8 +95,10 @@ export class IterationWriter {
 			const start = (): void => {
 				if (w.step) st.emit(w.step);
 				if (w.item !== null) st.emit(`${this.support.call('LetAny')} ${element}, ${w.item}`);
-				if (!direct && (!id || (known && left.type !== 'VariableDeclaration')))
-					this.assignTo(pattern, element, left.type === 'VariableDeclaration');
+				if (!direct && (!id || (known && left.type !== 'VariableDeclaration'))) {
+					const type = s.type === 'ForOfStatement' ? this.element(s.right) : typeNamed('String');
+					this.assignTo(pattern, element, left.type === 'VariableDeclaration', type);
+				}
 				turn.start?.();
 			};
 			st.flush();
@@ -151,6 +154,12 @@ export class IterationWriter {
 		};
 	}
 
+	/** What `for ... of` gives of a value: an item, a pair of a Map or a value of a Set. */
+	private element(right: B.Expression): VbaType | null {
+		const t = this.x.kindOf(this.x.sub.inside.inside(right));
+		return t?.dict && this.x.ctx.handwritten ? iteratedOf(t) : arrayElement(t);
+	}
+
 	/** `item.value` of a variable declared As New, or of a ByRef parameter. */
 	private isCellValue({ object, property }: B.MemberExpression): boolean {
 		return (
@@ -162,7 +171,12 @@ export class IterationWriter {
 	}
 
 	/** Stores the item in the loop's target: a pattern to unpack, or an existing variable. */
-	private assignTo(pattern: B.LVal, element: string, declared: boolean): void {
+	private assignTo(
+		pattern: B.LVal,
+		element: string,
+		declared: boolean,
+		type: VbaType | null = null,
+	): void {
 		if (pattern.type === 'Identifier') {
 			const target = this.x.text(pattern);
 			this.st.emit(
@@ -171,7 +185,7 @@ export class IterationWriter {
 			return;
 		}
 		if (pattern.type === 'ObjectPattern' || pattern.type === 'ArrayPattern') {
-			this.x.sub.destructure.unpack(pattern, element, VARIANT, declared);
+			this.x.sub.destructure.unpack(pattern, element, type ?? VARIANT, declared);
 			return;
 		}
 		this.st.emit(this.x.store(this.x.text(pattern as B.Expression), pattern, element, null));

@@ -1,0 +1,205 @@
+' warning substitute 1:1 A VBA class is a module of its own: Box is written as a class module beside this one
+' warning substitute 6:57 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 6:37 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 7:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 9:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 9:18 A function used as a value is an object whose Apply method calls it
+' warning substitute 11:16 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 1:13 A field cannot have an initial value in VBA: Class_Initialize sets it
+' ==== LentToValues.bas
+Attribute VB_Name = "LentToValues"
+Public Function grow(ByRef xs As Variant, ByVal n As Double) As Double
+    TsSupport.ArrayPush xs, n
+    grow = TsSupport.ArrayLength(xs)
+End Function
+Public Function run(ByVal f As Object, ByRef xs As Variant) As Double
+    run = f.Apply(xs, 9)
+End Function
+Public Function sum(ByVal a As Double, ByVal b As Double) As Double
+    sum = a * 10 + b
+End Function
+Public Sub main()
+    Dim env As LentToValuesEnv
+    Set env = New LentToValuesEnv
+    Set env.box = New Box
+    Set env.rec = TsSupport.NewObject("list", Array(1, 2), "in", TsSupport.NewObject("deep", Array(3)))
+    Set env.add = TsSupport.MakeFunction(New LentToValuesFn, 1, Nothing)
+    Dim items2 As Variant
+    items2 = env.box.items
+    env.add.Apply items2, 5
+    env.box.items = items2
+    Dim items3 As Variant
+    items3 = env.rec("in")("deep")
+    env.add.Apply items3, 6
+    env.rec("in")("deep") = items3
+    Dim items5 As Variant
+    Dim items4 As Variant
+    items4 = env.rec("list")
+    Dim result As Double
+    result = run(TsSupport.MakeFunction(New LentToValuesFn, 2, Nothing), items4)
+    env.rec("list") = items4
+    items5 = env.box.items
+    Dim result2 As Double
+    result2 = run(env.add, items5)
+    env.box.items = items5
+    Debug.Print CStr(result) & " " & CStr(result2) & " " & Join(env.box.items, ",") & " " & Join(env.rec("list"), ",") & " " & Join(env.rec("in")("deep"), ",")
+    Dim items7 As Variant
+    Dim items6 As Variant
+    items6 = env.box.items
+    Dim result3 As Double
+    result3 = grow(items6, 1)
+    env.box.items = items6
+    items7 = env.rec("in")("deep")
+    Dim result4 As Variant
+    TsSupport.LetAny result4, env.add.Apply(items7, 2)
+    env.rec("in")("deep") = items7
+    Debug.Print CStr(sum(result3, result4)) & " " & Join(env.box.items, ",") & " " & Join(env.rec("in")("deep"), ",")
+    Dim inner As Object
+    Set inner = TsSupport.MakeFunction(New LentToValuesFn, 3, env)
+    inner.Apply
+    Debug.Print Join(env.rec("list"), ",") & " " & Join(env.box.items, ",")
+    Dim plain
+    plain = Array(1)
+    env.add.Apply plain, 2
+    run env.add, plain
+    Debug.Print Join(plain, ",")
+End Sub
+
+Public Function TsLambdamainadd(ByRef xs As Variant, ByVal n As Double) As Double
+    TsSupport.ArrayPush xs, n
+    TsLambdamainadd = TsSupport.ArrayLength(xs)
+End Function
+
+Public Sub TsLambdamaininner(ByVal env As LentToValuesEnv)
+    Dim items2 As Variant
+    items2 = env.rec("list")
+    grow items2, 7
+    env.rec("list") = items2
+    Dim items3 As Variant
+    items3 = env.box.items
+    env.add.Apply items3, 8
+    env.box.items = items3
+End Sub
+' ==== Box.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Box"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items As Variant
+
+Private Sub Class_Initialize()
+    items = Array(1)
+End Sub
+' ==== LentToValuesEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LentToValuesEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public box As Variant
+Public rec As Variant
+Public add As Variant
+' ==== LentToValuesFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LentToValuesFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByRef a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, LentToValues.TsLambdamainadd(a1, a2)
+        Case 2
+            TsSupport.LetAny result, LentToValues.grow(a1, a2)
+        Case 3
+            LentToValues.TsLambdamaininner Env
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function

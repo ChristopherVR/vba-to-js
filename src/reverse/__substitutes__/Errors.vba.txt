@@ -16,6 +16,7 @@
 ' warning substitute 28:26 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
 ' warning substitute 32:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
+' warning substitute 37:48 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
 ' warning substitute 43:2 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
 ' warning substitute 46:9 VBA's New takes no arguments: TsSupport.NewAppError makes the AppError and calls its Init6
@@ -105,11 +106,11 @@ Caught2:
         Exit Function
     End If
     If TsSupport.IsInstance(e3, "TsTypeError", "Named") Then
-        kind = "type " & e3.name & " " & e3.message
+        kind = "type " & TsSupport.GetMember(e3, "name") & " " & TsSupport.GetMember(e3, "message")
         Exit Function
     End If
     If TsSupport.IsInstance(e3, "TsError", "AppError", "NotFound", "Plain", "Named", "TsTypeError") Then
-        kind = "error " & e3.name & " """ & e3.message & """ " & TsSupport.ObjectText(e3)
+        kind = "error " & TsSupport.GetMember(e3, "name") & " """ & TsSupport.GetMember(e3, "message") & """ " & TsSupport.ObjectText(e3)
         Exit Function
     End If
     kind = "value " & e3
@@ -142,7 +143,7 @@ Caught2:
     If Not TsSupport.IsInstance(e3, "AppError", "NotFound") Then
         TsSupport.ThrowValue e3, eNumber
     End If
-    TsSupport.ThrowValue TsSupport.NewAppError("wrapped " & e3.message, e3.code * 2)
+    TsSupport.ThrowValue TsSupport.NewAppError("wrapped " & TsSupport.GetMember(e3, "message"), e3.code * 2)
     On Error GoTo 0
     GoTo Finally
 Rethrow:
@@ -179,7 +180,7 @@ Caught2:
     Else
         choice = "O"
     End If
-    outer = choice & " " & err2.message
+    outer = choice & " " & TsSupport.GetMember(err2, "message")
     Exit Function
 Tried:
 End Function
@@ -217,7 +218,7 @@ Caught3:
     If TsSupport.IsInstance(e3, "AppError", "NotFound") Then
         choice = "wrong"
     Else
-        choice = e3.message & TsSupport.ArrayLength(xs)
+        choice = TsSupport.GetMember(e3, "message") & TsSupport.ArrayLength(xs)
     End If
     text = choice
     Exit Function
@@ -273,7 +274,7 @@ Public Function TsLambdalaterLambda() As Variant
 End Function
 
 Public Function TsLambdalaterLambda2(ByVal env As ErrorsEnv) As Variant
-    TsLambdalaterLambda2 = env.e.path & "/" & env.e.message
+    TsLambdalaterLambda2 = env.e.path & "/" & TsSupport.GetMember(env.e, "message")
 End Function
 
 Public Function parts() As String
@@ -295,7 +296,7 @@ Caught2:
     message = caught3.message
     Dim name As Variant
     name = caught3.name
-    parts = message + name
+    parts = message & name
     Exit Function
 Tried:
 End Function
@@ -582,6 +583,16 @@ Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
     End If
 End Sub
 
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
 ' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
 ' joined by commas, [object Object] for an object.
 Public Function ToText(ByVal value As Variant) As String
@@ -610,6 +621,29 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
     Set fn.Env = env
     If Not self Is Nothing Then Set fn.Self = self
     Set MakeFunction = fn
+End Function
+
+' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
+Public Function IsRecord(ByVal value As Object) As Boolean
+    IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
+End Function
+
+' value.name where the kind of the value is not known: Empty for a key that is not there.
+Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
+    Dim out As Variant
+    If IsObject(value) Then
+        If value Is Nothing Then Err.Raise 91
+        If IsRecord(value) Then
+            LetAny out, DictGet(value, name)
+        Else
+            LetAny out, CallByName(value, name, VbGet)
+        End If
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        Err.Raise 91
+    ElseIf name = "length" Then
+        If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
+    End If
+    If IsObject(out) Then Set GetMember = out Else GetMember = out
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).

@@ -20,7 +20,7 @@ Private Function greet(ByVal name As String, Optional ByVal greeting As Variant 
 End Function
 
 Private Function scaled(ByVal value As Double, Optional ByVal factor As Variant) As Double
-    If IsMissing(factor) Then TsSupport.LetAny factor, value * 2
+    If IsMissing(factor) And TypeName(factor) = "Error" Then TsSupport.LetAny factor, value * 2
     scaled = value * factor
 End Function
 
@@ -30,17 +30,17 @@ End Function
 
 Private Function area(ByVal arg As Object) As Double
     Dim w As Variant
-    TsSupport.LetAny w, arg("w")
+    w = arg("w")
     Dim h As Variant
-    TsSupport.LetAny h, arg("h")
+    h = arg("h")
     area = w * h
 End Function
 
 Private Function head(ByVal arg As Variant) As Double
     Dim first As Variant
-    TsSupport.LetAny first, arg(0)
+    first = arg(0)
     Dim second As Variant
-    TsSupport.LetAny second, arg(1)
+    second = arg(1)
     head = first * 10 + second
 End Function
 

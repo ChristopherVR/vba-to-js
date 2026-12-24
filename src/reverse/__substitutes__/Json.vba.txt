@@ -37,7 +37,7 @@ Public Sub main()
     Debug.Print TsSupport.ToText(TsSupport.DictGet(p, "name")) & " " & TsSupport.ToText(TsSupport.JsonItem(TsSupport.DictGet(p, "tags"), 1)) & " " & CStr(TsSupport.Length(TsSupport.DictGet(p, "tags"))) & " " & TsSupport.ToText(TsSupport.JsonItem(TsSupport.DictGet(TsSupport.DictGet(p, "deep"), "k"), 1)) & " " & TsSupport.ToText(TsSupport.IsNullish(TsSupport.JsonItem(TsSupport.DictGet(TsSupport.DictGet(p, "deep"), "k"), 3))) & " " & TsSupport.ToText(TsSupport.DictGet(p, "u"))
     Dim item As Object
     Set item = TsSupport.JsonParse("{""name"":""z"",""tags"":[""t""]}")
-    Debug.Print TsSupport.ToText(item("name")) & " " & TsSupport.ToText(TsSupport.Length(item("tags"))) & " " & TsSupport.ToText(IsEmpty(item("size"))) & " " & TsSupport.JsonText(item)
+    Debug.Print item("name") & " " & CStr(TsSupport.ArrayLength(item("tags"))) & " " & TsSupport.ToText(IsEmpty(TsSupport.DictGet(item, "size"))) & " " & TsSupport.JsonText(item)
     Dim list
     TsSupport.LetAny list, TsSupport.JsonParse("[1, 2, 3]")
     Dim mapped As Variant
@@ -68,7 +68,7 @@ Tried:
     Dim copy
     TsSupport.LetAny copy, TsSupport.JsonParse(TsSupport.JsonText(o))
     copy("a") = 2
-    Debug.Print TsSupport.ToText(o("a")) & " " & TsSupport.ToText(TsSupport.DictGet(copy, "a"))
+    Debug.Print CStr(o("a")) & " " & TsSupport.ToText(TsSupport.DictGet(copy, "a"))
 End Sub
 ' ==== TsSupport.bas
 Attribute VB_Name = "TsSupport"

@@ -15,6 +15,7 @@ import { CollectionWriter } from './collections';
 import { ConditionalWriter } from './conditional';
 import { DestructureWriter } from './destructure';
 import { HeldArrays } from './held-arrays';
+import { LentArrays } from './lent-arrays';
 import { IterationWriter } from './iteration';
 import { LambdaWriter } from './lambdas';
 import { LibraryWriter } from './library';
@@ -28,6 +29,7 @@ import { SpreadWriter } from './spread';
 import { SupportCalls } from './support-calls';
 import { ErrorSubstitutes } from './try';
 import { TypeTests } from './type-tests';
+import { UnknownMembers } from './unknown-members';
 
 export class Substitutes {
 	readonly conditional: ConditionalWriter;
@@ -49,6 +51,8 @@ export class Substitutes {
 	readonly dates: Dates;
 	readonly locale: LocaleTexts;
 	readonly held: HeldArrays;
+	readonly lent: LentArrays;
+	readonly unknown: UnknownMembers;
 
 	constructor(private readonly x: ExpressionWriter) {
 		this.conditional = new ConditionalWriter(x);
@@ -70,6 +74,8 @@ export class Substitutes {
 		this.dates = new Dates(x);
 		this.locale = new LocaleTexts(x);
 		this.held = new HeldArrays(x);
+		this.lent = new LentArrays(x);
+		this.unknown = new UnknownMembers(x);
 	}
 
 	private get ctx() {
@@ -146,28 +152,29 @@ export class Substitutes {
 			} as B.Node);
 		}
 		e = this.x.order.targets.store(e, true);
-		const step = this.step(e);
-		const target = this.x.text(e.argument);
+		const step = (): void =>
+			this.x.before(() => {
+				for (const line of this.step(e)) this.x.st.emit(line);
+			});
 		if (e.prefix) {
-			this.x.before(() => step.forEach((line) => this.x.st.emit(line)));
-			return atom(target);
+			step();
+			return atom(this.x.text(e.argument));
 		}
 		const t = this.x.temp('old', this.x.kindOf(e.argument));
-		this.x.before(() => {
-			this.x.st.emit(`${t} = ${target}`);
-			for (const line of step) this.x.st.emit(line);
-		});
+		this.x.before(() => this.x.st.emit(`${t} = ${this.x.text(e.argument)}`));
+		step();
 		return atom(t);
 	}
 
 	/** `i++` as a statement. */
 	step(at: B.UpdateExpression): string[] {
 		const e = this.x.order.targets.store(at);
-		const own = this.bigints.step(e);
+		const { json } = this.collections;
+		const own = json.isItem(e.argument) ? null : this.bigints.step(e);
 		if (own) return [own];
 		const held = this.held.update(e);
 		if (held) return this.x.st.simple.assignment(held).split('\n');
-		const part = this.collections.json.update(e);
+		const part = json.update(e);
 		if (part !== null) return part ? part.split('\n') : [];
 		const target = this.x.text(e.argument);
 		return [`${target} = ${target} ${e.operator === '++' ? '+' : '-'} 1`];
@@ -185,7 +192,8 @@ export class Substitutes {
 			this.responses.member(e) ??
 			this.collections.member(e) ??
 			this.regexps.member(e) ??
-			this.library.member(e)
+			this.library.member(e) ??
+			this.unknown.read(e)
 		);
 	}
 
@@ -239,7 +247,9 @@ export class Substitutes {
 			this.bigints.call(e) ??
 			this.callbacks.call(e) ??
 			this.collections.call(e) ??
-			this.library.call(e)
+			this.library.call(e) ??
+			this.unknown.call(e)?.value ??
+			null
 		);
 	}
 
@@ -269,6 +279,8 @@ export class Substitutes {
 			this.collections.callStatement(e) ??
 			this.library.callStatement(e);
 		if (lines) return lines;
+		const unknown = this.unknown.call(e);
+		if (unknown) return [unknown.statement];
 		const out = this.call(e);
 		return out ? this.discard(out) : null;
 	}

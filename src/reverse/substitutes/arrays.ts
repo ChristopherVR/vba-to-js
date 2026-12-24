@@ -133,10 +133,13 @@ export class ArrayMethods {
 			for (const l of this.x.sub.expressionStatement(assigned, assigned)) st.emit(l);
 			return this.mutate(name, assigned.left as B.Expression, args, value);
 		}
+		subject = json.settled(subject) as B.Expression;
 		const target = this.x.text(subject);
-		const plain = /^[A-Za-z_]\w*$/.test(target);
+		// `o.list?.push(x)`: the array is in a temporary, and goes back where it came from.
+		const origin = this.x.origin(subject);
+		const plain = /^[A-Za-z_]\w*$/.test(target) && !origin;
 		let xs = target;
-		if (!plain) {
+		if (!plain && !origin) {
 			xs = this.x.temp('items', listType());
 			st.emit(`${xs} = ${target}`);
 		}
@@ -190,7 +193,8 @@ export class ArrayMethods {
 				call('ArrayReverse');
 				break;
 		}
-		if (!plain)
+		if (origin) for (const l of json.returned(origin, xs)) st.emit(l);
+		else if (!plain)
 			st.emit(json.putBack(subject, this.x.alias(xs, listType()), xs) ?? `${target} = ${xs}`);
 		return result ? atom(result) : null;
 	}

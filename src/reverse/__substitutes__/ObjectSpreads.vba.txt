@@ -105,9 +105,8 @@ Public Sub main()
     Dim i3 As Long
     mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(list))
     For i3 = LBound(list) To UBound(list)
-        Dim e2 As Variant
-        TsSupport.LetAny e2, list(i3)
-        TsSupport.LetAny result2, text.Apply(e2)
+        Set e = list(i3)
+        TsSupport.LetAny result2, text.Apply(e)
         If IsObject(result2) Then Set mapped2(i3 - LBound(list)) = result2 Else mapped2(i3 - LBound(list)) = result2
     Next
     Debug.Print Join(mapped2, " ") & " " & TsSupport.ToText(text.Apply(b))

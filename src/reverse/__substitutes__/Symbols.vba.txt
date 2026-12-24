@@ -33,7 +33,7 @@ Public Sub main()
     Dim bag As Object
     Set bag = TsSupport.NewObject("name", "n", CStr(KEY), 5)
     bag(OTHER) = 6
-    Debug.Print TsSupport.ToText(TsSupport.DictGet(bag, KEY)) & " " & TsSupport.ToText(TsSupport.DictGet(bag, OTHER)) & " " & TsSupport.ToText(bag("name"))
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(bag, KEY)) & " " & TsSupport.ToText(TsSupport.DictGet(bag, OTHER)) & " " & TsSupport.ToText(TsSupport.DictGet(bag, "name"))
     Debug.Print TsSupport.ToText(KEY = OTHER) & " " & TsSupport.ToText(KEY = KEY) & " " & TsSupport.ToText(TsSupport.SymbolFor("a") = TsSupport.SymbolFor("a"))
     Debug.Print TsSupport.SymbolText(KEY) & " " & TsSupport.ToText(TsSupport.SymbolDescription(KEY)) & " " & TsSupport.SymbolText(OTHER) & " " & TsSupport.ToText(TsSupport.SymbolDescription(TsSupport.SymbolNew()))
     Debug.Print Join(TsSupport.PlainKeys(bag), ",") & " " & CStr(TsSupport.ArrayLength(TsSupport.PlainValues(bag))) & " " & CStr(TsSupport.ArrayLength(TsSupport.PlainEntries(bag)))
@@ -46,8 +46,8 @@ Public Sub main()
     Debug.Print TsSupport.ToText(bag.Exists(KEY)) & " " & CStr(TsSupport.ArrayLength(TsSupport.SymbolKeys(bag)))
     Dim states As Object
     Set states = TsSupport.NewObject("on", TsSupport.SymbolNew("on"), "off", TsSupport.SymbolNew("off"))
-    Dim s
-    TsSupport.LetAny s, states("on")
+    Dim s As String
+    s = states("on")
     Select Case s
         Case states("off")
             Debug.Print "off"
@@ -67,15 +67,6 @@ Attribute VB_Name = "TsSupport"
 Option Explicit
 ' How many symbols were made.
 Private symbolCount As Long
-
-' Stores a value of any kind: with Set when it is an object.
-Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
-    If IsObject(value) Then
-        Set target = value
-    Else
-        target = value
-    End If
-End Sub
 
 ' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
 Public Function NewObject(ParamArray pairs() As Variant) As Object

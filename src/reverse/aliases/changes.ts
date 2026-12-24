@@ -1,0 +1,241 @@
+// Notes the changes of arrays: who has not seen each one, and what gives a variable another array.
+import type * as B from '@babel/types';
+import { isFunction } from '../desugar/rewrite';
+import { patternNames } from '../desugar/steps/bindings';
+import { ROOT, plain, type Change } from './events';
+import { family, keyOf, NOTHING, overlaps, type Holder, type Value } from './heap';
+import { PlaceReader } from './places';
+
+/** Tells the holders of an array of its changes. */
+export abstract class ChangeTracker extends PlaceReader {
+	/** A change of the array `target` is, or (with `value`) a store into the member it is. */
+	protected change(target: B.Node, value: Value | null, how: string, node: B.Node): void {
+		const at = plain(target);
+		let way: Holder[][];
+		let changed: Value;
+		if (how === 'store') {
+			const part = this.part(at);
+			if (!part) return;
+			this.key(at);
+			changed = this.eval(part.object);
+			way = this.way(part.object);
+			for (const n of changed) {
+				if (part.step.startsWith('k:') && Number.isNaN(Number(part.step.slice(2)))) {
+					if (this.kinds.get(n) === 'unknown') this.kinds.set(n, 'object');
+				}
+				const h = { node: n, step: part.step };
+				const own = node.type === 'AssignmentExpression' ? this.place(node.right) : null;
+				if (value && !(own && this.s.isNear(own, h))) this.s.repeat(h, value);
+				this.write(h, value ?? NOTHING);
+			}
+			changed = new Set(
+				[...changed].filter(
+					(n) => this.isArray(n) || (this.kinds.get(n) === 'unknown' && this.byIndex(at)),
+				),
+			);
+		} else {
+			way = this.way(at);
+			changed = this.eval(at);
+			for (const n of changed) if (this.kinds.get(n) === 'unknown') this.kinds.set(n, 'array');
+		}
+		if (!changed.size) return;
+		const change = this.note(node);
+		if (!change) return;
+		for (const n of changed) change.touched.add(n);
+		if (!way.length && how !== 'store' && this.direct)
+			change.instead ??= this.paths.instead(at, this.s, changed);
+		this.spread(change, changed, way.at(-1) ?? []);
+		// The array an array is in is a copy too, wherever else it is.
+		for (let i = way.length - 1; i > 0; i--) {
+			const inside = (way[i] ?? []).flatMap(({ node }) => (node && this.isArray(node) ? node : []));
+			if (!inside.length) break;
+			this.spread(change, new Set(inside), way[i - 1] ?? []);
+		}
+	}
+
+	protected byIndex(e: B.Node): boolean {
+		if (e.type !== 'MemberExpression' || !e.computed) return false;
+		const t = this.model.types.of(e.property);
+		return e.property.type === 'NumericLiteral' || t?.name === 'Double' || t?.name === 'Long';
+	}
+
+	/** Every holder of the array but the one it was changed through has not seen the change. */
+	protected spread(change: Change, changed: Value, through: readonly Holder[]): void {
+		const own = new Map(through.map((h) => [keyOf(h), h]));
+		const mine = [...changed];
+		// The array is in one of several objects: another of them may have it too.
+		const shared = (h: Holder, held: Value): boolean =>
+			through.some(
+				(o) => keyOf(o) !== keyOf(h) && [...(this.s.value(o) ?? NOTHING)].some((n) => held.has(n)),
+			);
+		for (const [h, held] of [...this.s.holders()]) {
+			const key = keyOf(h);
+			if (!held.size) continue;
+			const { node } = h;
+			if (
+				own.has(key) &&
+				!shared(h, held) &&
+				!(node && this.s.many.has(node) && this.s.isTwice(node))
+			)
+				continue;
+			const beside =
+				node !== null && through.some((o) => o.node !== null && family(o.node) === family(node));
+			if (beside && !own.has(key) && !this.s.isTwice(node)) continue;
+			if (node !== null && through.some((o) => o.node === null && this.s.hasLeft(o, node)))
+				continue;
+			const shares = mine.some(
+				(n) => held.has(n) || [...held].some((m) => m !== n && this.maybeSame(m, n)),
+			);
+			if (shares) this.s.mark(key, change);
+		}
+	}
+
+	/** `g[i]` and `g[j]` may be one item. */
+	protected maybeSame(a: string, b: string): boolean {
+		const [i, j] = [a.lastIndexOf('.'), b.lastIndexOf('.')];
+		if (i < 0 || a.slice(0, i) !== b.slice(0, j) || a.slice(0, i) === ROOT) return false;
+		return overlaps(a.slice(i + 1), b.slice(j + 1));
+	}
+
+	protected note(node: B.Node): Change | null {
+		const { site, direct } = this;
+		if (!site) return null;
+		const all = this.changes.get(node) ?? [];
+		const known = all.find((c) => c.site.statement === site.statement && c.site.part === site.part);
+		if (known) return known;
+		const change: Change = {
+			node,
+			site,
+			direct,
+			instead: null,
+			repairs: new Map(),
+			needed: new Set(),
+			names: new Map(),
+			touched: new Set(),
+			counted: new Set(),
+		};
+		this.changes.set(node, [...all, change]);
+		return change;
+	}
+
+	/** At the end of a statement: what would show each holder the changes it has not seen. */
+	protected settle(): void {
+		if (this.dead) return;
+		for (const [key, changes] of this.s.stale) {
+			for (const c of changes.keys()) {
+				if (c.site.statement !== this.site?.statement || c.site.part !== this.site.part) continue;
+				const [node, step] = [key.slice(0, key.indexOf('|')), key.slice(key.indexOf('|') + 1)];
+				const h: Holder = { node: node || null, step };
+				const repair = this.paths.repair(h, this.s, c.counted);
+				const known = c.repairs.get(key);
+				const same = known === undefined || (known && repair && this.paths.isSame(known, repair));
+				c.repairs.set(key, same ? repair : null);
+				if (!c.names.has(key)) c.names.set(key, this.paths.describe(h, this.s));
+			}
+		}
+	}
+
+	/** Notes that a variable has the array of the place it was given: `const xs = o.list`. */
+	protected linked(target: B.Node, from: B.Node): void {
+		const cell = target.type === 'Identifier' ? this.cellOf(target) : null;
+		if (!cell) return;
+		const p = plain(from);
+		// `const list = groups[key] ?? []`
+		const taken =
+			p.type === 'CallExpression' && p.callee.type === 'MemberExpression' ? p.callee : null;
+		if (
+			taken &&
+			taken.property.type === 'Identifier' &&
+			/^(?:pop|shift)$/.test(taken.property.name)
+		) {
+			if (this.model.kind(taken.object) !== 'array') return;
+			for (const node of this.quietly(taken.object)) this.s.leave(cell, node);
+			return;
+		}
+		const [old, made] =
+			p.type === 'LogicalExpression' && p.operator !== '&&'
+				? [p.left, plain(p.right)]
+				: p.type === 'ConditionalExpression'
+					? plain(p.consequent).type === 'ArrayExpression'
+						? [p.alternate, plain(p.consequent)]
+						: [p.consequent, plain(p.alternate)]
+					: [null, null];
+		if (old && made?.type === 'ArrayExpression') {
+			const item = this.place(old);
+			if (item && item.node !== null) this.s.approach(cell, item);
+			return;
+		}
+		const last = this.place(from);
+		if (!last) return;
+		if (last.step !== '*' && keyOf(last) !== keyOf(cell)) this.s.link(cell, last);
+	}
+
+	protected declare(p: B.Node, value: Value | null, from: B.Node | null = null): void {
+		if (p.type === 'TSParameterProperty') {
+			this.declare(p.parameter, value);
+			const self = this.frames.at(-1)?.self;
+			for (const id of self ? patternNames(p) : [])
+				for (const node of this.get(self as Holder))
+					this.write({ node, step: `k:${id.name}` }, this.eval(id));
+			return;
+		}
+		if (p.type === 'Identifier') {
+			const b = this.model.binding(p);
+			if (!b) return;
+			const cell = this.model.cell(b);
+			this.refs.delete(cell);
+			this.sure.delete(cell);
+			if (from && isFunction(plain(from))) this.closures.set(cell, plain(from) as B.Function);
+			this.write(
+				{ node: null, step: cell },
+				value ?? this.fresh(`${ROOT}.${cell}`, this.model.kind(p)),
+			);
+			this.moved(cell);
+			return;
+		}
+		this.assignTo(p, value ?? this.fresh(`${ROOT}.p${this.idOf(p)}`, 'unknown'), null);
+	}
+
+	/** Stores a value into a target: a variable, a member or a pattern. */
+	protected assignTo(target: B.Node, value: Value, from: B.Node | null): void {
+		const p = plain(target);
+		switch (p.type) {
+			case 'VariableDeclaration':
+				for (const d of p.declarations) this.assignTo(d.id, value, null);
+				return;
+			case 'Identifier': {
+				const b = this.model.binding(p);
+				if (!b) return;
+				const h = this.cellOf(p);
+				if (h) this.write(h, value);
+				this.sure.delete(this.model.cell(b));
+				this.moved(this.model.cell(b));
+				return;
+			}
+			case 'MemberExpression': {
+				this.change(p, value, 'store', from ?? p);
+				return;
+			}
+			case 'AssignmentPattern':
+				this.eval(p.right);
+				return this.assignTo(p.left, value, null);
+			case 'RestElement':
+				return this.assignTo(p.argument, NOTHING, null);
+			case 'TSParameterProperty':
+				return this.declare(p, value);
+			case 'ArrayPattern':
+				p.elements.forEach((x, i) => {
+					if (x) this.assignTo(x, this.read(value, `k:${i}`, x), null);
+				});
+				return;
+			case 'ObjectPattern':
+				for (const x of p.properties) {
+					if (x.type === 'RestElement') continue;
+					const key = x.computed ? null : this.name(x.key);
+					this.assignTo(x.value, this.read(value, key === null ? '*' : `k:${key}`, x.value), null);
+				}
+				return;
+			default:
+		}
+	}
+}

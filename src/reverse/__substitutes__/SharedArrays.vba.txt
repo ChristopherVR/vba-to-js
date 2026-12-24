@@ -1,0 +1,505 @@
+' warning substitute 6:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 6:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 2:1 A VBA class is a module of its own: Stack is written as a class module beside this one
+' warning substitute 3:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 9:37 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 9:53 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 9:15 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 10:33 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 18:35 map is a loop over the array, with the callback written in place
+' warning substitute 19:76 map is a loop over the array, with the callback written in place
+' warning substitute 20:2 forEach is a loop over the array, with the callback written in place
+' warning substitute 20:46 map is a loop over the array, with the callback written in place
+' warning substitute 22:28 A Map is walked by its keys; each item is Array(key, value)
+' warning substitute 25:44 Remainder uses Double arithmetic. A zero divisor raises a VBA error
+' warning substitute 26:14 map is a loop over the array, with the callback written in place
+' warning substitute 27:12 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 31:24 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 31:12 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 32:39 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 32:90 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 33:40 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 2:15 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 2:37 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 Visual Basic refuses shared as the name of something a project declares: it is sharedValue
+' ==== SharedArrays.bas
+Attribute VB_Name = "SharedArrays"
+Private initialised As Boolean
+Private sharedValue As Variant
+Public Sub add(ByRef xs As Variant, ByVal v As Double)
+    If Not initialised Then Initialise
+    TsSupport.ArrayPush xs, v
+End Sub
+Public Function both(ByVal o As Object) As Double
+    If Not initialised Then Initialise
+    Dim a
+    a = o("list")
+    TsSupport.ArrayPush a, 1
+    o("list") = a
+    both = TsSupport.ArrayLength(o("list"))
+End Function
+Public Function reg() As Double
+    If Not initialised Then Initialise
+    Dim s
+    s = sharedValue
+    TsSupport.ArrayPush s, 4
+    sharedValue = s
+    reg = TsSupport.ArrayLength(sharedValue)
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim env As SharedArraysEnv
+    Set env = New SharedArraysEnv
+    Dim o As Object
+    Set o = TsSupport.NewObject("list", Array(1, 2), "deep", TsSupport.NewObject("xs", Array(1)), "m", TsSupport.NewObject())
+    env.xs = o("list")
+    Dim items2 As Variant
+    items2 = env.xs
+    TsSupport.ArrayPush items2, 3
+    env.xs = items2
+    o("list") = env.xs
+    Debug.Print Join(o("list"), ",") & " " & Join(env.xs, ",")
+    Dim items3 As Variant
+    items3 = o("list")
+    TsSupport.ArrayPush items3, 4
+    o("list") = items3
+    env.xs = o("list")
+    Debug.Print Join(env.xs, ",")
+    Dim ys
+    ys = env.xs
+    ys(0) = 9
+    env.xs = ys
+    o("list") = ys
+    Debug.Print Join(env.xs, ",") & " " & Join(o("list"), ",")
+    Dim d As Object
+    Set d = o("deep")
+    Dim z
+    z = d("xs")
+    TsSupport.ArrayPush z, 2
+    d("xs") = z
+    Debug.Print Join(o("deep")("xs"), ",")
+    Dim items4 As Variant
+    items4 = o("list")
+    add items4, 5
+    o("list") = items4
+    env.xs = o("list")
+    Debug.Print Join(o("list"), ",")
+    Debug.Print CStr(TsSupport.ArrayLength(env.xs))
+    Debug.Print CStr(both(o))
+    env.xs = o("list")
+    Debug.Print Join(o("list"), ",")
+    o("m")("k") = Array()
+    Dim k
+    k = TsSupport.DictGet(o("m"), "k")
+    TsSupport.ArrayPush k, 1
+    o("m")("k") = k
+    Debug.Print CStr(TsSupport.ArrayLength(TsSupport.DictGet(o("m"), "k")))
+    Dim s As Stack
+    Set s = New Stack
+    s.push 1
+    s.push 2
+    Debug.Print Join(s.items, ",")
+    Dim items5 As Variant
+    items5 = s.items
+    TsSupport.ArrayPush items5, 3
+    s.items = items5
+    Debug.Print Join(s.items, ",")
+    s.snap
+    s.push 7
+    Dim items6 As Variant
+    items6 = s.log
+    Dim mapped As Variant
+    Dim result2 As String
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items6))
+    For i2 = LBound(items6) To UBound(items6)
+        Dim l As Variant
+        TsSupport.LetAny l, items6(i2)
+        result2 = Join(l, "+")
+        mapped(i2 - LBound(items6)) = result2
+    Next
+    Debug.Print Join(mapped, ",") & " " & Join(s.items, ",")
+    Dim grid
+    grid = Array(Array(1), Array(2))
+    Dim index As Long
+    For index = 0 To TsSupport.ArrayLength(grid) - 1
+        Dim row
+        row = grid(index)
+        TsSupport.ArrayPush row, 0
+        grid(index) = row
+    Next
+    Dim mapped2 As Variant
+    Dim result3 As String
+    Dim i3 As Long
+    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(grid))
+    For i3 = LBound(grid) To UBound(grid)
+        Dim r As Variant
+        TsSupport.LetAny r, grid(i3)
+        result3 = Join(r, "+")
+        mapped2(i3 - LBound(grid)) = result3
+    Next
+    Debug.Print Join(mapped2, ",")
+    Dim i4 As Long
+    For i4 = LBound(grid) To UBound(grid)
+        TsSupport.LetAny r, grid(i4)
+        Dim index2 As Long
+        index2 = i4 - LBound(grid)
+        Dim result As Long
+        result = TsSupport.ArrayPush(r, 5)
+        grid(index2) = r
+    Next
+    Dim mapped3 As Variant
+    Dim result4 As String
+    Dim i5 As Long
+    mapped3 = TsSupport.NewArray(TsSupport.ArrayLength(grid))
+    For i5 = LBound(grid) To UBound(grid)
+        TsSupport.LetAny r, grid(i5)
+        result4 = Join(r, "+")
+        mapped3(i5 - LBound(grid)) = result4
+    Next
+    Debug.Print Join(mapped3, ",")
+    Dim r0
+    r0 = grid(0)
+    r0(0) = 100
+    grid(0) = r0
+    Debug.Print Join(grid(0), ",")
+    Dim item As Variant
+    Dim key2 As Variant
+    Dim items7 As Object
+    Set items7 = o("m")
+    For Each key2 In items7.Keys
+        TsSupport.LetAny item, Array(key2, items7(key2))
+        Dim key As Variant
+        key = item(0)
+        Dim list As Variant
+        list = item(1)
+        TsSupport.ArrayPush list, Len(key)
+        o("m")(key) = list
+    Next
+    Debug.Print Join(TsSupport.DictGet(o("m"), "k"), ",")
+    For Each list In o("m").Items
+        TsSupport.ArrayPush list, 8
+        o("m")("k") = list
+    Next
+    Debug.Print Join(TsSupport.DictGet(o("m"), "k"), ",")
+    Dim groups As Variant
+    groups = Array()
+    Dim cur As Variant
+    Set cur = Nothing
+    Dim i As Long
+    For i = 0 To 5 - 1
+        If Not TsSupport.IsTruthy(cur) Or TsSupport.JsRemainder(i, 2) = 0 Then
+            cur = Array()
+            TsSupport.ArrayPush groups, cur
+        End If
+        TsSupport.ArrayPush cur, i
+        groups(TsSupport.ArrayLength(groups) - 1) = cur
+    Next
+    Dim mapped4 As Variant
+    Dim result5 As String
+    Dim i6 As Long
+    mapped4 = TsSupport.NewArray(TsSupport.ArrayLength(groups))
+    For i6 = LBound(groups) To UBound(groups)
+        Dim g As Variant
+        TsSupport.LetAny g, groups(i6)
+        result5 = Join(g, "+")
+        mapped4(i6 - LBound(groups)) = result5
+    Next
+    Debug.Print Join(mapped4, ",")
+    Dim f As Object
+    Set f = TsSupport.MakeFunction(New SharedArraysFn, 1, env)
+    f.Apply 1
+    o("list") = env.xs
+    Debug.Print Join(o("list"), ",")
+    Debug.Print CStr(reg) & " " & Join(sharedValue, ",")
+    Dim items8 As Variant
+    items8 = env.xs
+    Dim result6 As Variant
+    TsSupport.LetAny result6, TsSupport.ArrayPop(items8)
+    env.xs = items8
+    Dim last As Variant
+    last = result6
+    o("list") = env.xs
+    Debug.Print TsSupport.ToText(last) & " " & CStr(TsSupport.ArrayLength(o("list")))
+    Dim same
+    same = Array(env.xs, env.xs)
+    Dim items9 As Variant
+    items9 = same(0)
+    TsSupport.ArrayPush items9, 6
+    same(0) = items9
+    same(1) = same(0)
+    env.xs = same(0)
+    o("list") = same(0)
+    Debug.Print CStr(TsSupport.ArrayLength(same(1))) & " " & CStr(TsSupport.ArrayLength(env.xs))
+    Dim h As Object
+    Set h = TsSupport.NewObject("a", env.xs, "b", TsSupport.NewObject("c", env.xs))
+    Dim items10 As Variant
+    items10 = h("a")
+    TsSupport.ArrayPush items10, 2
+    h("a") = items10
+    h("b")("c") = h("a")
+    env.xs = h("a")
+    o("list") = h("a")
+    Debug.Print CStr(TsSupport.ArrayLength(h("b")("c"))) & " " & CStr(TsSupport.ArrayLength(env.xs)) & " " & CStr(TsSupport.ArrayLength(o("list")))
+    Dim by As Object
+    Set by = TsSupport.NewObject()
+    Dim w As Variant
+    For Each w In Array("a", "b", "a")
+        Dim subject As Variant
+        Dim value As Variant
+        subject = TsSupport.DictGet(by, w)
+        If TsSupport.IsNullish(subject) Then
+            value = Array()
+        Else
+            value = subject
+        End If
+        Dim arr
+        arr = value
+        TsSupport.ArrayPush arr, Len(w)
+        by(w) = arr
+    Next
+    Debug.Print CStr(TsSupport.ArrayLength(TsSupport.DictGet(by, "a")))
+    Dim by2 As Object
+    Set by2 = TsSupport.NewObject()
+    For Each w In Array("a", "b", "a")
+        arr = TsSupport.DictGet(by2, w)
+        If Not TsSupport.IsTruthy(arr) Then
+            arr = Array()
+            by2(w) = arr
+        End If
+        TsSupport.ArrayPush arr, 1
+        by2(w) = arr
+    Next
+    Debug.Print CStr(TsSupport.ArrayLength(TsSupport.DictGet(by2, "a"))) & " " & CStr(TsSupport.ArrayLength(TsSupport.DictGet(by2, "b")))
+End Sub
+
+Public Sub TsLambdamainf(ByVal env As SharedArraysEnv, ByVal n As Double)
+    If Not initialised Then Initialise
+    Dim items2 As Variant
+    items2 = env.xs
+    TsSupport.ArrayPush items2, n
+    env.xs = items2
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    sharedValue = Array()
+End Sub
+' ==== Stack.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Stack"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' An array under several names, changed through one and read through another.
+Public items As Variant
+Public log As Variant
+Public Sub push(ByVal n As Double)
+    Dim xs
+    xs = items
+    TsSupport.ArrayPush xs, n
+    items = xs
+End Sub
+Public Function all() As Variant
+    all = items
+End Function
+Public Sub snap()
+    TsSupport.ArrayPush log, items
+    items = Array()
+End Sub
+
+Private Sub Class_Initialize()
+    items = Array()
+    log = Array()
+End Sub
+' ==== SharedArraysEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "SharedArraysEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public xs As Variant
+' ==== SharedArraysFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "SharedArraysFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            SharedArrays.TsLambdamainf Env, a1
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
+    JsRemainder = a - Fix(a / b) * b
+End Function
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Removes the last item of an array (xs.pop()) and gives it back (Empty when there is none).
+Public Function ArrayPop(ByRef arr As Variant) As Variant
+    Dim n As Long
+    n = ArrayLength(arr)
+    If n = 0 Then Exit Function
+    If IsObject(arr(UBound(arr))) Then
+        Set ArrayPop = arr(UBound(arr))
+    Else
+        ArrayPop = arr(UBound(arr))
+    End If
+    If n = 1 Then
+        arr = Array()
+    Else
+        ReDim Preserve arr(LBound(arr) To UBound(arr) - 1)
+    End If
+End Function

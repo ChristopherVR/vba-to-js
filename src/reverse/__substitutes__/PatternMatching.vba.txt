@@ -66,7 +66,7 @@ End Function
 Public Sub main()
     If Not initialised Then Initialise
     classes
-    Debug.Print TsSupport.ToText(Join(tokens("12 + 34*x"), "|"))
+    Debug.Print Join(tokens("12 + 34*x"), "|")
     Debug.Print TsSupport.ToText(TsSupport.PatternTest(G, "a1a2")) & " " & CStr(G("lastIndex")) & " " & TsSupport.ToText(TsSupport.PatternTest(G, "a1a2")) & " " & CStr(G("lastIndex")) & " " & TsSupport.ToText(TsSupport.PatternTest(G, "a1a2")) & " " & CStr(G("lastIndex"))
     Dim m
     TsSupport.LetAny m, TsSupport.PatternExec(TsSupport.NewPattern("b(c)?"), "abd")
@@ -84,7 +84,7 @@ Public Sub main()
     Next
     Dim d
     TsSupport.LetAny d, TsSupport.PatternExec(TsSupport.NewPattern("(b)(x)?", "d"), "abc")
-    Debug.Print Join(d("indices")(0), ",") & " " & TsSupport.ToText(d("indices")(1)(1)) & " " & TsSupport.ToText(IsEmpty(d("indices")(2)))
+    Debug.Print Join(d("indices")(0), ",") & " " & CStr(d("indices")(1)(1)) & " " & TsSupport.ToText(IsEmpty(d("indices")(2)))
     Debug.Print Join(TsSupport.PatternSplit("aBc", TsSupport.NewPattern("(?=[A-Z])")), ",") & " " & Join(TsSupport.PatternSplit("a1b2c3", TsSupport.NewPattern("\d"), 2), ",") & " " & TsSupport.ToText(TsSupport.PatternTest(TsSupport.NewPattern("\p{Set2}", "v"), "a")) & " " & TsSupport.ToText(TsSupport.PatternTest(TsSupport.NewPattern("\p{Set2}", "v"), "A"))
     Dim r As Object
     Set r = TsSupport.NewPattern("a.c", "gis")
@@ -95,7 +95,7 @@ Public Sub main()
     all = parts2(0)
     Dim rest As Variant
     TsSupport.LetAny rest, TsSupport.ArraySlice(TsSupport.MatchItems(parts2), 1)
-    Debug.Print TsSupport.ToText(all) & " " & TsSupport.ToText(Join(rest, ",")) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.MatchItems(TsSupport.PatternExec(TsSupport.NewPattern("(\d)(\d)"), "34")))))
+    Debug.Print all & " " & TsSupport.ToText(Join(rest, ",")) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.MatchItems(TsSupport.PatternExec(TsSupport.NewPattern("(\d)(\d)"), "34")))))
     Debug.Print TsSupport.PatternReplaceWith("aaa", TsSupport.NewPattern("a", "g"), TsSupport.MakeFunction(New PatternMatchingFn, 1, Nothing), 2)
 End Sub
 
@@ -129,7 +129,7 @@ Public Sub classes()
         Debug.Print TsSupport.ToText(t)
         TsSupport.LetAny t, l.nextValue
     Loop
-    Debug.Print TsSupport.ToText(Join(eachValue(TsSupport.NewPattern("a|$", "g"), "banana"), ",")) & " " & TsSupport.ToText(Join(eachValue(TsSupport.NewPattern("(?:)", "g"), "ab"), ","))
+    Debug.Print Join(eachValue(TsSupport.NewPattern("a|$", "g"), "banana"), ",") & " " & Join(eachValue(TsSupport.NewPattern("(?:)", "g"), "ab"), ",")
     Dim parts
     TsSupport.LetAny parts, TsSupport.PatternExec(TsSupport.NewPattern("(\w+)@(\w+)(\.com)?"), "me@home")
     If TsSupport.IsTruthy(parts) Then
@@ -168,12 +168,12 @@ Public Sub classes()
             result = value
             If IsObject(result) Then Set mapped(i - LBound(items)) = result Else mapped(i - LBound(items)) = result
         Next
-        Debug.Print TsSupport.ToText(whole) & " " & TsSupport.ToText(user) & " " & TsSupport.ToText(host) & " " & TsSupport.ToText(tld) & " " & TsSupport.ToText(IsEmpty(tld)) & " " & Join(TsSupport.ArraySlice(TsSupport.MatchItems(parts), 1, 3), "+") & " " & Join(mapped, ",")
+        Debug.Print whole & " " & user & " " & host & " " & TsSupport.ToText(tld) & " " & TsSupport.ToText(IsEmpty(tld)) & " " & Join(TsSupport.ArraySlice(TsSupport.MatchItems(parts), 1, 3), "+") & " " & Join(mapped, ",")
         Dim index As Variant
         index = parts("index")
         Dim inputValue As Variant
         inputValue = parts("input")
-        Debug.Print TsSupport.ToText(index) & " " & TsSupport.ToText(inputValue) & " " & TsSupport.JsonText(TsSupport.MatchItems(parts))
+        Debug.Print CStr(index) & " " & inputValue & " " & TsSupport.JsonText(TsSupport.MatchItems(parts))
     End If
     Dim g
     g = TsSupport.PatternMatchText("x1y22", TsSupport.NewPattern("\d+", "g"))

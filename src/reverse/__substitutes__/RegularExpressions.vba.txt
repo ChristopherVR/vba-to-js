@@ -80,7 +80,7 @@ Public Sub main()
     y = value(1)
     Dim mo As Variant
     mo = value(2)
-    Debug.Print TsSupport.ToText(y) & " " & TsSupport.ToText(mo)
+    Debug.Print y & " " & mo
     Debug.Print TsSupport.NewRegExp("/", "g").Replace("a/b", "-") & " " & TsSupport.NewRegExp("\D", "g").Replace("tel: 5", "")
 End Sub
 

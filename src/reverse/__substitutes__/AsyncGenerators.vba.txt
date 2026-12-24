@@ -185,7 +185,7 @@ Public Sub main()
         w = steps5.current
         Debug.Print w
     Loop
-    Debug.Print TsSupport.ToText(Join(listOf(args(TsSupport.NewObject("lo", 1, "hi", 2), 3, 4)), ","))
+    Debug.Print Join(listOf(args(TsSupport.NewObject("lo", 1, "hi", 2), 3, 4)), ",")
     Dim steps6 As SquaresSteps
     Set steps6 = squares.Apply(3)
     Do While steps6.moveNext
@@ -195,7 +195,7 @@ Public Sub main()
     Loop
     Dim p2 As Variant
     For Each p2 In perms(Array(1, 2, 3))
-        Debug.Print TsSupport.ToText(Join(p2, ""))
+        Debug.Print Join(p2, "")
     Next
 End Sub
 
@@ -775,7 +775,7 @@ Attribute VB_Exposed = False
 Public value As Variant
 Public done As Boolean
 Public Sub Init9(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
-    If IsMissing(valueGiven) Then valueGiven = Empty
+    If IsMissing(valueGiven) And TypeName(valueGiven) = "Error" Then valueGiven = Empty
     TsSupport.LetAny value, valueGiven
     done = doneGiven
 End Sub

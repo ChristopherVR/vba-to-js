@@ -50,9 +50,11 @@ export class TypeTests {
 			if (!this.x.ctx.handwritten) continue;
 			if (isUndefined(v) || isNull(v)) {
 				const subject = this.x.write(t);
-				if (this.x.isObject(t))
+				const may = this.x.kindOf(t)?.missing === true;
+				if (this.x.isObject(t) && !may)
 					return not({ text: `${wrap(subject, PREC.compare + 1)} Is Nothing`, prec: PREC.compare });
-				if (strict && isUndefined(v)) return not(atom(`IsEmpty(${subject.text})`));
+				if (strict && isUndefined(v) && !(may && this.x.isObject(t)))
+					return not(atom(`IsEmpty(${subject.text})`));
 				this.x.ctx.substitute(
 					e,
 					'A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing',

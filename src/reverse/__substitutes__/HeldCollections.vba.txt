@@ -161,7 +161,7 @@ Private Sub Class_Initialize()
     Set items2 = TsSupport.NewSet()
 End Sub
 Public Sub Init(Optional ByVal items As Variant)
-    If IsMissing(items) Then items = Empty
+    If IsMissing(items) And TypeName(items) = "Error" Then items = Empty
     items2Fill items
 End Sub
 Public Function union2(ByVal o As Bag) As Bag
@@ -177,8 +177,8 @@ Public Property Get sum() As Double
     Dim s As Double
     Dim key As Variant
     For Each key In items2.Keys
-        Dim x As Variant
-        TsSupport.LetAny x, key
+        Dim x As Double
+        x = key
         s = s + x
     Next
     sum = s
@@ -288,7 +288,7 @@ Private Sub Class_Initialize()
     items5 = Array()
 End Sub
 Public Sub Init3(Optional ByRef given As Variant)
-    If IsMissing(given) Then given = Empty
+    If IsMissing(given) And TypeName(given) = "Error" Then given = Empty
     If TsSupport.IsTruthy(given) Then
         items5Fill given
     End If

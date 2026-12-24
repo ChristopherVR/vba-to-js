@@ -46,7 +46,7 @@ Public Sub main()
     items8 = b.items
     items8(1) = parts(1)
     b.items = items8
-    Debug.Print Join(b.items, ",") & " " & TsSupport.ToText(b.grid()(1)(0)) & " " & CStr(b.m.Count) & " " & Join(o.box.items, ",")
+    Debug.Print Join(b.items, ",") & " " & CStr(b.grid()(1)(0)) & " " & CStr(b.m.Count) & " " & Join(o.box.items, ",")
     Dim items9 As Variant
     items9 = b.items
     Dim current As Variant
@@ -129,26 +129,4 @@ Public Function NewObject(ParamArray pairs() As Variant) As Object
         End If
     Next
     Set NewObject = d
-End Function
-
-' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
-' joined by commas, [object Object] for an object.
-Public Function ToText(ByVal value As Variant) As String
-    Dim i As Long
-    If IsObject(value) Then
-        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
-    ElseIf IsArray(value) Then
-        For i = LBound(value) To UBound(value)
-            If i > LBound(value) Then ToText = ToText & ","
-            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
-        Next
-    ElseIf IsEmpty(value) Then
-        ToText = "undefined"
-    ElseIf IsNull(value) Then
-        ToText = "null"
-    ElseIf VarType(value) = vbBoolean Then
-        If value Then ToText = "true" Else ToText = "false"
-    Else
-        ToText = CStr(value)
-    End If
 End Function

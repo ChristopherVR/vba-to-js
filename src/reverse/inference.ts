@@ -6,6 +6,10 @@ import type * as B from '@babel/types';
 import type { Made } from './desugar/rewrite';
 import type { ExpressionWriter } from './expressions';
 import type { ClassInfo } from './program-info';
+import { isConstType, literalType, pairsOf } from './class-info';
+import { argumentsOf, dictionaryType } from './object-types';
+import { collectionOf, fieldOf, isPlain, itemOf, joinTypes, keyOf, maybe, part } from './shapes';
+import { bare } from './substitutes/bare';
 import { RegularExpressions } from './substitutes/regexp';
 import {
 	BIGINT,
@@ -14,6 +18,7 @@ import {
 	JSON_VALUE,
 	VARIANT,
 	dictType,
+	heldArray,
 	listType,
 	type VbaType,
 } from './types';
@@ -24,6 +29,14 @@ const STRING = typeNamed('String');
 const BOOLEAN = typeNamed('Boolean');
 const COMPARISONS = ['===', '!==', '==', '!=', '<', '<=', '>', '>=', 'instanceof', 'in'];
 const NUMBERS = ['Long', 'Double', 'Integer', 'Single', 'Currency', 'Byte'];
+
+/** What a property keeps of the type of its first value: a number may be 2.5 later. */
+const widened = (t: VbaType | null): VbaType | null =>
+	t && !t.array && !t.list && NUMBERS.includes(t.name) ? typeNamed('Double') : t && part(t);
+
+/** An object of which not even the kind is known. */
+const isSomeObject = (t: VbaType): boolean =>
+	!(t.dict || t.list || t.array || t.callable || t.promise || t.regex || t.response || t.base);
 
 export class TypeInference {
 	constructor(private readonly x: ExpressionWriter) {}
@@ -72,16 +85,19 @@ export class TypeInference {
 			case 'ThisExpression':
 				return typeNamed('Object', true);
 			case 'ObjectExpression':
-				return dictType('record');
+				return this.ctx.handwritten
+					? literalType(e, (p) => widened(this.kindOf(p)))
+					: dictType('record');
 			case 'ArrayExpression':
-				return this.ctx.handwritten ? listType(this.common(e.elements)) : null;
+				return this.ctx.handwritten
+					? listType(pairsOf(e, (i) => widened(this.kindOf(i))) ?? this.common(e.elements))
+					: null;
 			case 'ArrowFunctionExpression':
 			case 'FunctionExpression':
-				return CALLABLE;
+				return { ...CALLABLE, returns: () => this.ctx.program.statics.result(e as B.Function) };
 			case 'NewExpression': {
 				const name = e.callee.type === 'Identifier' ? e.callee.name : 'Object';
-				if (name === 'Map' || name === 'WeakMap') return dictType('map');
-				if (name === 'Set' || name === 'WeakSet') return dictType('set');
+				if (/^(?:Weak)?(?:Map|Set)$/.test(name)) return this.collection(e, name);
 				if (name === 'Array') return listType();
 				if (this.x.sub.support.isNewError(e)) return ERROR_VALUE;
 				const date = this.x.sub.dates.type(e);
@@ -108,10 +124,10 @@ export class TypeInference {
 			case 'MemberExpression':
 				return this.member(e);
 			case 'OptionalMemberExpression':
-				return this.maybe(this.member(e));
+				return this.chained(this.member(e));
 			case 'OptionalCallExpression':
 				e = this.x.sub.inside.call(e);
-				return this.maybe(this.x.calls.resultType(e as unknown as B.CallExpression));
+				return this.chained(this.x.calls.resultType(e as unknown as B.CallExpression));
 			case 'CallExpression':
 				e = this.x.sub.inside.call(e);
 				return this.x.sub.resultType(e) ?? this.x.calls.resultType(e as B.CallExpression);
@@ -158,10 +174,60 @@ export class TypeInference {
 		}
 	}
 
+	/** `new Map<string, Inner>()`, `new Map([['a', inner]])`, `new Set(list)`. */
+	private collection(e: B.NewExpression, name: string): VbaType {
+		const said = dictionaryType(name, argumentsOf(e), (t) => this.ctx.program.typeOf(t));
+		if (said?.shape) return said;
+		const [from] = e.arguments;
+		const dict = name.endsWith('Map') ? 'map' : 'set';
+		const given = from && this.ctx.handwritten ? this.kindOf(from) : null;
+		if (given?.dict === dict) return given;
+		return collectionOf(dict, given ? part(given.list) : null);
+	}
+
+	/** Whether nothing tells what a value is: a Dictionary, an object of a class or anything else. */
+	isUnknown(at: B.Node): boolean {
+		const e = bare(at);
+		if (!this.ctx.handwritten || /^(?:ThisExpression|Super|NullLiteral)$/.test(e.type))
+			return false;
+		if (e.type === 'Identifier' && !this.isValue(e)) return false;
+		if (this.isForeign(e)) return false;
+		const t = this.kindOf(e);
+		if (!t) return true;
+		return t.name === 'Object' ? isSomeObject(t) : isPlain(t);
+	}
+
+	/** Whether a value comes from the host (`host.ActiveSheet.Range(...)`): its objects are not the program's. */
+	isForeign(at: B.Node): boolean {
+		const e = bare(at);
+		if (e.type === 'MemberExpression' || e.type === 'OptionalMemberExpression')
+			return this.isForeign(e.object);
+		if (e.type === 'CallExpression' || e.type === 'OptionalCallExpression')
+			return this.isForeign(e.callee);
+		if (e.type !== 'Identifier') return false;
+		const known = this.proc.lookup(e.name)?.type ?? this.x.sub.lambdas.capturedType(e);
+		return known ? !!known.foreign : this.ctx.hosts.has(e.name);
+	}
+
+	/** Whether a name is a variable, not a module, a class or something of the library. */
+	private isValue(e: B.Identifier): boolean {
+		if (this.proc.lookup(e.name) || this.x.sub.lambdas.capturedType(e)) return true;
+		const from = this.ctx.imported.get(e.name);
+		const home = from && this.ctx.program.modules.get(lower(from.module));
+		return !!from && !!home?.variables.has(lower(from.name));
+	}
+
 	/** `e as NotFound`: the class the program says, for a value VBA knows nothing of. */
 	private cast(e: B.TSAsExpression): VbaType | null {
 		const own = this.kindOf(e.expression);
-		if (!this.ctx.handwritten || own?.dict || own?.list || own?.array) return own;
+		if (!this.ctx.handwritten || own?.json) return own;
+		if (own?.dict || own?.list || own?.array) {
+			// `{} as Config`, `[] as Item[]`: the same kind of value, of which the type says more.
+			if (isConstType(e.typeAnnotation)) return own;
+			const said = this.ctx.program.typeOf(e.typeAnnotation);
+			const held = said && heldArray(said);
+			return held && (held.dict ? held.dict === own.dict : held.list && own.list) ? held : own;
+		}
 		if (own && own.name !== 'Variant' && own.name !== 'Object' && !own.object) return own;
 		const said = this.ctx.program.typeOf(e.typeAnnotation);
 		return said?.object && this.ctx.program.classes.has(lower(said.base ?? said.name)) ? said : own;
@@ -192,7 +258,8 @@ export class TypeInference {
 				? typeNamed('Long')
 				: JSON_VALUE;
 		if (e.computed) {
-			if (object?.list) return object.list.name === 'Variant' ? null : object.list;
+			if (object?.list) return itemOf(object, e.property);
+			if (object?.dict === 'record') return this.field(object, keyOf(e.property));
 			if (object?.name === 'String' && !object.array) return STRING;
 			return object?.array
 				? object.rank > 1
@@ -215,6 +282,10 @@ export class TypeInference {
 			const record = this.proc.subjects.get(e.object.name + '.value');
 			if (record) return record;
 		}
+		if (object?.dict === 'record' && this.ctx.handwritten) {
+			const constant = this.x.sub.constantType(e);
+			return constant ?? this.field(object, prop);
+		}
 		const constant =
 			this.x.sub.constantType(e) ??
 			this.x.sub.support.memberType(e) ??
@@ -226,6 +297,11 @@ export class TypeInference {
 		}
 		const owner = e.object.type === 'ThisExpression' ? this.ctx.info.cls : this.classOf(e.object);
 		return owner?.members.get(lower(prop))?.type ?? null;
+	}
+
+	/** What a field of an object holds; one that may be left out is Empty then. */
+	private field(object: VbaType, name: string | null): VbaType | null {
+		return fieldOf(object, name)?.type ?? null;
 	}
 
 	/** The type of the variable, element or field that `refTo`, `refItem` or `refProp` refers to. */
@@ -273,7 +349,8 @@ export class TypeInference {
 	}
 
 	/** What an optional chain gives: undefined when a value before `?.` is missing. */
-	private maybe(t: VbaType | null): VbaType | null {
+	private chained(t: VbaType | null): VbaType | null {
+		if (t?.dict && this.ctx.handwritten) return maybe(t);
 		if (!t || !this.ctx.handwritten || t.object || t.array || t.list || t.name === 'Variant')
 			return t;
 		return { ...t, missing: true };
@@ -305,10 +382,10 @@ export class TypeInference {
 			const k =
 				i.type === 'SpreadElement' ? (this.kindOf(i.argument)?.list ?? null) : this.kindOf(i);
 			// Two Variants are of one kind only when both are BigInts.
-			if (k?.name === 'Variant' && !k.big && items.length > 1) return VARIANT;
+			if (k?.name === 'Variant' && !k.big && !k.list && items.length > 1) return VARIANT;
 			if (t && !!t.big !== !!k?.big) return VARIANT;
 			if (!k || (t && k.name !== t.name && !this.numbers(k, t))) return VARIANT;
-			t = k;
+			t = t && (t.dict || k.dict || t.list || k.list) ? (joinTypes(t, k) ?? VARIANT) : k;
 		}
 		// `[1, 2]` may get 2.5 later.
 		return t && NUMBERS.includes(t.name) ? typeNamed('Double') : (t ?? VARIANT);

@@ -1,15 +1,23 @@
 // Stores into arrays that VBA reads as copies: one inside a parsed JSON value, in a Dictionary or in
 // a field of another object. `JsonStore` changes the copy and puts it back where it came from.
 import type * as B from '@babel/types';
+import { find } from '../desugar/rewrite';
 import type { ExpressionWriter } from '../expressions';
+import { fieldOf } from '../shapes';
 import { stringOut } from '../syntax';
-import { JSON_VALUE, typeNamed, VARIANT, type VbaType } from '../types';
+import { JSON_VALUE, listType, typeNamed, VARIANT, type VbaType } from '../types';
 
 const isMember = (e: B.Node): e is B.MemberExpression => e.type === 'MemberExpression';
 
-/** An expression without the casts and parentheses around it. */
+/** Whether an expression does more than read variables and fields. */
+const acts = (e: B.Node): boolean =>
+	find(e, (n): n is B.Node =>
+		/^(?:Call|New|Await|Assignment|Update|Optional\w*Call)Expression$/.test(n.type),
+	).length > 0;
+
+/** An expression without the casts, assertions and parentheses around it. */
 export const bare = (e: B.Node): B.Node =>
-	/^(?:ParenthesizedExpression|TS(?:As|Satisfies)Expression|TSTypeAssertion)$/.test(e.type)
+	/^(?:ParenthesizedExpression|TS(?:As|Satisfies|NonNull)Expression|TSTypeAssertion)$/.test(e.type)
 		? bare((e as B.ParenthesizedExpression).expression)
 		: e;
 
@@ -39,7 +47,26 @@ export class JsonPlaces {
 	}
 
 	private isRecord(e: B.Node): boolean {
-		return this.isJson(e) || this.x.kindOf(e)?.dict === 'record';
+		const dict = this.x.kindOf(e)?.dict;
+		return this.isJson(e) || dict === 'record' || dict === 'map';
+	}
+
+	/** An expression as the place it is: `m.get(k)` of a Map is its item `m(k)`. */
+	private at(from: B.Node): B.Node {
+		const e = bare(from);
+		if (e.type !== 'CallExpression' || !this.x.ctx.handwritten) return e;
+		const { callee, arguments: args } = e;
+		const [key] = args;
+		if (!key || !isMember(callee) || callee.computed || callee.property.type !== 'Identifier')
+			return e;
+		if (callee.property.name !== 'get' || this.x.kindOf(callee.object)?.dict !== 'map') return e;
+		return {
+			type: 'MemberExpression',
+			object: callee.object,
+			property: key,
+			computed: true,
+			loc: e.loc,
+		} as B.MemberExpression;
 	}
 
 	/**
@@ -48,35 +75,44 @@ export class JsonPlaces {
 	 */
 	isCopied(e: B.Node): e is B.MemberExpression {
 		if (!isMember(e) || this.named(e) || !this.x.ctx.handwritten) return false;
-		let at = bare(e.object);
+		let at = this.at(e.object);
 		while (isMember(at)) {
 			const { object } = at;
 			if (object.type === 'ThisExpression') return this.x.probe(at).includes('.');
 			if (this.isRecord(object) || this.x.classOf(object) || this.isUnknown(object)) return true;
 			if (!this.x.isArray(object)) return false;
-			at = bare(object);
+			at = this.at(object);
 		}
 		return false;
 	}
 
+	/** `rows[0]` where closures share `rows`, which is a field of their environment then. */
+	private isShared(e: B.Node): e is B.MemberExpression {
+		if (!isMember(e) || this.named(e) || !this.x.ctx.handwritten) return false;
+		let at = this.at(e.object);
+		while (isMember(at) && this.x.isArray(at.object)) at = this.at(at.object);
+		return at.type === 'Identifier' && this.x.isArray(at) && this.x.probe(at).includes('.');
+	}
+
 	/** Whether nothing tells what a value is: an array, a Dictionary or an object of a class. */
 	private isUnknown(e: B.Node): boolean {
-		const at = bare(e);
-		const { namespaces, hosts, imported } = this.x.ctx;
-		if (at.type === 'Identifier')
-			if (namespaces.has(at.name) || hosts.has(at.name) || imported.has(at.name)) return false;
-			else if (!this.x.proc.lookup(at.name)) return false;
-		const t = this.x.kindOf(at);
-		return !t || (t.name === 'Variant' && !t.array && !t.list && !t.match && !t.big);
+		return this.x.types.isUnknown(e);
 	}
 
 	private isInside(e: B.MemberExpression): boolean {
-		return this.isPart(e) || this.isCopied(e);
+		return this.isPart(e) || this.isCopied(e) || this.x.sub.unknown.takes(e);
 	}
 
 	/** `counts[word]` of a record, which is read through a function VBA cannot store to. */
-	private isItem(e: B.MemberExpression): boolean {
-		return e.computed && this.isRecord(e.object);
+	isItem(e: B.Node): e is B.MemberExpression {
+		return isMember(e) && this.isRecord(e.object) && (e.computed || this.isLoose(e));
+	}
+
+	/** Whether a record may be without the field that `o.name` reads. */
+	isLoose(e: B.MemberExpression | B.OptionalMemberExpression): boolean {
+		const t = this.x.kindOf(e.object);
+		if (!t?.shape || !this.x.ctx.handwritten || e.property.type !== 'Identifier') return false;
+		return fieldOf(t, e.computed ? null : e.property.name)?.optional === true;
 	}
 
 	/** The key of a part as VBA text. */
@@ -88,27 +124,27 @@ export class JsonPlaces {
 
 	/** Whether the key is a name, so what holds the part is a Dictionary. */
 	private named(e: B.MemberExpression): boolean {
-		return !e.computed || this.x.isString(e.property);
+		return !e.computed || this.x.isString(e.property) || !!this.x.kindOf(e.object)?.dict;
 	}
 
 	/** `o("a")(1)`: a place a plain store reaches, as each part on the way is an object. */
 	private direct(e: B.MemberExpression): string {
-		const from = bare(e.object);
+		const from = this.at(e.object);
 		const object = this.isPart(from) ? this.direct(from) : this.x.text(e.object);
 		return `${object}(${this.key(e)})`;
 	}
 
 	/** The statement that stores a value (its text and node) into a part. */
 	store(e: B.MemberExpression, value: B.Expression, text: string): string {
-		if (this.named(e)) return this.x.store(this.direct(e), value, text);
+		if (this.named(e)) return this.put(this.direct(e), value, text);
 		const path = [this.key(e)];
-		let at = bare(e.object) as B.Expression;
+		let at = this.at(e.object) as B.Expression;
 		while (
 			at.type === 'MemberExpression' &&
 			(this.isRecord(at.object) || this.x.isArray(at.object) || this.isUnknown(at.object))
 		) {
 			path.unshift(this.key(at));
-			at = bare(at.object) as B.Expression;
+			at = this.at(at.object) as B.Expression;
 		}
 		const call = this.x.ctx.generated.support.call('JsonStore');
 		const target = this.x.text(at);
@@ -119,26 +155,87 @@ export class JsonPlaces {
 			this.x.st.emit(this.x.store(copy, at, target, VARIANT));
 			this.x.st.emit(`${call} ${copy}, ${text}, ${path.join(', ')}`);
 		});
-		return isMember(at) ? `If Not IsObject(${copy}) Then ${target} = ${copy}` : '';
+		const isField = isMember(at) || (at.type === 'Identifier' && target.includes('.'));
+		return isField ? `If Not IsObject(${copy}) Then ${target} = ${copy}` : '';
 	}
 
 	/** Stores a changed copy of an array back where it came from; null when a plain store does it. */
 	putBack(place: B.Expression, array: B.Expression, text: string): string | null {
-		const e = bare(place);
+		const e = this.at(place);
 		const member = isMember(e) && this.isRecord(e.object) ? e : null;
-		if (this.isPart(e) || this.isCopied(e)) return this.store(e, array, text);
-		return member && this.x.store(this.direct(member), array, text);
+		if (this.x.sub.unknown.takes(e)) return this.x.sub.unknown.store(e, text);
+		if (this.isPart(e) || this.isCopied(e) || this.isShared(e)) return this.store(e, array, text);
+		return member && this.put(this.direct(member), array, text);
+	}
+
+	/** The statements that store a changed array back where it was read; none for a new array. */
+	returned(place: B.Expression, items: string): string[] {
+		const at = this.at(place);
+		if (at.type !== 'Identifier' && !isMember(at)) return [];
+		const back = this.putBack(place, this.x.alias(items, listType()), items);
+		return [back ?? `${this.x.text(place)} = ${items}`];
+	}
+
+	/** A place whose calls run once: what it reads and what it stores to are the same item. */
+	settled(place: B.Node): B.Node {
+		const e = bare(place);
+		if (!this.x.ctx.handwritten) return place;
+		if (isMember(e)) {
+			const object = this.settled(e.object) as B.Expression;
+			const property = e.computed ? this.held(e.property as B.Expression) : e.property;
+			if (object === e.object && property === e.property) return place;
+			return { ...e, object, property } as B.MemberExpression;
+		}
+		if (e.type !== 'CallExpression') return place;
+		const at = this.at(e);
+		if (!isMember(at) || e.callee.type !== 'MemberExpression') {
+			const t = this.x.kindOf(e);
+			return t?.dict || this.x.classOf(e) ? this.held(e) : place;
+		}
+		const object = this.settled(at.object) as B.Expression;
+		const key = this.held(at.property as B.Expression);
+		if (object === at.object && key === at.property) return place;
+		return { ...e, callee: { ...e.callee, object }, arguments: [key] } as B.CallExpression;
+	}
+
+	/** An expression as it is, or a temporary with its value when it calls something. */
+	private held(e: B.Expression): B.Expression {
+		if (!acts(e)) return e;
+		const type = this.x.kindOf(e);
+		const t = this.x.temp('place', type);
+		this.x.before(() => this.x.st.emit(this.x.store(t, e, this.x.text(e), type)));
+		return this.x.alias(t, type);
+	}
+
+	/** `o.list.length = n`: the first items of the array, stored back. */
+	private shortened(e: B.AssignmentExpression, array: B.Expression): string {
+		const n = e.right.type === 'NumericLiteral' ? e.right.value : null;
+		const { support } = this.x.ctx.generated;
+		const items =
+			n === 0
+				? 'Array()'
+				: `${support.call('ArraySlice')}(${this.x.text(array)}, 0, ${this.x.text(e.right)})`;
+		const back = this.putBack(array, this.x.alias(items, listType()), items);
+		return back ?? `${this.x.text(array)} = ${items}`;
+	}
+
+	private put(place: string, value: B.Expression, text: string): string {
+		// What an operator gives is no object.
+		if (value.type === 'BinaryExpression') return `${place} = ${text}`;
+		return this.x.store(place, value, text);
 	}
 
 	/** `p.n = v`, `p.list[0] += v`; null for another target or operator. */
 	assignment(e: B.AssignmentExpression): string | null {
 		if (!isMember(e.left) || /^(?:\?\?|\|\||&&)=$/.test(e.operator)) return null;
-		if (!this.isInside(e.left) && (e.operator === '=' || !this.isItem(e.left))) return null;
-		if (!e.left.computed && this.key(e.left) === '"length"')
-			return this.x.unsupported(
-				e,
-				'The length of an array inside a parsed JSON value cannot be set in place: take the array into a variable, change it, and store it back',
-			).text;
+		if (this.setsLength(e.left) && e.operator === '=')
+			return this.shortened(e, this.settled(e.left.object) as B.Expression);
+		if (e.operator !== '=') e = { ...e, left: this.settled(e.left) as B.MemberExpression };
+		if (!isMember(e.left)) return null;
+		const item =
+			e.operator === '=' ? !e.left.computed && this.isLoose(e.left) : this.isItem(e.left);
+		if (!item && !this.isInside(e.left)) return null;
+
 		const value =
 			e.operator === '='
 				? e.right
@@ -152,15 +249,28 @@ export class JsonPlaces {
 		return this.putBack(e.left, value, this.x.text(value));
 	}
 
+	/** Whether a store sets the length of an array. */
+	private setsLength(e: B.MemberExpression): boolean {
+		if (e.computed || e.property.type !== 'Identifier' || e.property.name !== 'length')
+			return false;
+		const t = this.x.kindOf(e.object);
+		if (t?.list || t?.json) return true;
+		return this.isUnknown(e.object) && !this.x.ctx.program.keys.isKey('length');
+	}
+
 	/** `p.n++` as a statement, or null. */
-	update(e: B.UpdateExpression): string | null {
+	update(at: B.UpdateExpression): string | null {
+		if (!isMember(at.argument)) return null;
+		const e = { ...at, argument: this.settled(at.argument) } as B.UpdateExpression;
 		if (!isMember(e.argument)) return null;
 		if (!this.isInside(e.argument) && !this.isItem(e.argument)) return null;
 		const next = {
 			type: 'BinaryExpression',
 			operator: e.operator === '++' ? '+' : '-',
 			left: e.argument,
-			right: { type: 'NumericLiteral', value: 1 },
+			right: this.x.kindOf(e.argument)?.big
+				? { type: 'BigIntLiteral', value: '1' }
+				: { type: 'NumericLiteral', value: 1 },
 			loc: e.loc,
 		} as B.BinaryExpression;
 		return this.putBack(e.argument, this.x.alias('', typeNamed('Double')), this.x.text(next));

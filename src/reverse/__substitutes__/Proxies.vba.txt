@@ -63,11 +63,11 @@ Public Sub main()
     Dim p As Object
     Set p = logged(raw, "P")
     p("a") = 10
-    Debug.Print TsSupport.ToText(p("a") + TsSupport.DictGet(p, "b"))
-    p("a") = p("a") + 5
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(p, "a") + TsSupport.DictGet(p, "b"))
+    p("a") = TsSupport.DictGet(p, "a") + 5
     Const k = "zz"
     p(k) = "dyn"
-    Debug.Print TsSupport.ToText(TsSupport.DictGet(p, k)) & " " & TsSupport.ToText(raw("zz")) & " " & TsSupport.ToText(p.Exists("a")) & " " & TsSupport.ToText(p.Exists("q"))
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(p, k)) & " " & TsSupport.ToText(TsSupport.DictGet(raw, "zz")) & " " & TsSupport.ToText(p.Exists("a")) & " " & TsSupport.ToText(p.Exists("q"))
     TsSupport.DictDelete p, "b"
     Debug.Print Join(p.Keys, ",")
     On Error GoTo Catch
@@ -86,7 +86,7 @@ Caught:
 Tried:
     Dim d As Object
     Set d = TsSupport.ProxyNew(New TsProxy, raw, TsSupport.MakeFunction(New ProxiesFn, 5, Nothing), Nothing, Nothing, Nothing, Nothing)
-    Debug.Print TsSupport.ToText(d("a")) & " " & TsSupport.ToText(d("missing"))
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(d, "a")) & " " & TsSupport.ToText(TsSupport.DictGet(d, "missing"))
     Dim traced As Object
     Set traced = TsSupport.MakeFunction(New ProxiesFn, 6, Nothing)
     Debug.Print TsSupport.ToText(traced.Apply(2, 3))

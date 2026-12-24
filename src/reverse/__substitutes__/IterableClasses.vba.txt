@@ -196,7 +196,7 @@ Finally2:
     On Error GoTo 0
     steps3.finish
     If pending2 Then Err.Raise errNumber2, errSource2, errDescription2
-    Debug.Print TsSupport.ToText(Join(listOf(New Counter), " ")) & " " & TsSupport.ToText(TsSupport.MaxOf(listOf(TsSupport.NewRange(2, 6).iterate)))
+    Debug.Print Join(listOf(New Counter), " ") & " " & TsSupport.ToText(TsSupport.MaxOf(listOf(TsSupport.NewRange(2, 6).iterate)))
     Dim bag As Bag
     Set bag = TsSupport.NewBag.add("p").add("q")
     Dim steps4 As BagSteps
@@ -206,7 +206,7 @@ Finally2:
         s = steps4.current
         Debug.Print s & " " & CStr(bag.count)
     Loop
-    Debug.Print Join(TsSupport.ArrayConcat(bag.reversed), "") & " " & TsSupport.ToText(TsSupport.Length(TsSupport.ArraySlice(listOf(bag.iterate)))) & " " & CStr(TsSupport.NewSet(listOf(bag.iterate)).Count)
+    Debug.Print Join(TsSupport.ArrayConcat(bag.reversed), "") & " " & CStr(TsSupport.ArrayLength(TsSupport.ArraySlice(listOf(bag.iterate)))) & " " & CStr(TsSupport.NewSet(listOf(bag.iterate)).Count)
     Debug.Print CStr(total(evens)) & " " & CStr(total(Array(1, 2))) & " " & CStr(total(TsSupport.NewRange(1, 4))) & " " & CStr(total(countdown(4))) & " " & CStr(total(TsSupport.NewSet(Array(5, 6))))
     Dim ids As Object
     Set ids = makeIds("id")
@@ -784,7 +784,7 @@ Attribute VB_Exposed = False
 Public value As Variant
 Public done As Boolean
 Public Sub Init8(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
-    If IsMissing(valueGiven) Then valueGiven = Empty
+    If IsMissing(valueGiven) And TypeName(valueGiven) = "Error" Then valueGiven = Empty
     TsSupport.LetAny value, valueGiven
     done = doneGiven
 End Sub
@@ -918,17 +918,6 @@ Public Function ArrayLength(ByRef arr As Variant) As Long
     Exit Function
 NoBounds:
     ArrayLength = 0
-End Function
-
-' The length of a string, or the number of items of an array, Collection or Dictionary.
-Public Function Length(ByRef value As Variant) As Long
-    If IsArray(value) Then
-        Length = ArrayLength(value)
-    ElseIf IsObject(value) Then
-        Length = value.Count
-    Else
-        Length = Len(value)
-    End If
 End Function
 
 ' A new array of n Empty items (new Array(n), the result of xs.map).

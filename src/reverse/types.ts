@@ -9,103 +9,23 @@ import type * as B from '@babel/types';
 import { fixedStringAliasWidth } from '../bridge/fixed-string';
 import { vbaIdentifier } from './own-names';
 import { VBA_TYPE_OF_TS } from '../bridge/types';
+import { objectType, unionShape } from './object-types';
+import { membersShape } from './shapes';
+import {
+	BIGINT,
+	CALLABLE,
+	dictType,
+	ERROR_VALUE,
+	matchType,
+	PROMISE,
+	regexType,
+	scalar,
+	VARIANT,
+	type TypeNames,
+	type VbaType,
+} from './vba-types';
 
-/** What a Dictionary stands for: a `Map`, a `Set` or an object with string keys. */
-export type DictKind = 'map' | 'set' | 'record';
-
-/** A VBA type as the reverse translator tracks it. */
-export interface VbaType {
-	/** `Long`, `String`, `Variant`, `Object`, a class, a user-defined type or an enum. */
-	readonly name: string;
-	readonly fixedStringWidth?: number | string;
-	readonly declarationStyle?: 'suffix' | 'default';
-	/** A `NullableString`, which starts as the null string rather than "". */
-	readonly nullText?: boolean;
-	/** The class of an object declared As Object, as one of a class that extends it may be there. */
-	readonly base?: string;
-	/** Whether it is an array of `name` (`Dim a() As Long`). */
-	readonly array: boolean;
-	/** The rank of an array (`T[][]` is 2), 0 when not an array. */
-	readonly rank: number;
-	/** Whether a value of the type is an object reference (assigned with `Set`). */
-	readonly object: boolean;
-	/** Whether the TypeScript type was `Ref<T>`: a ByRef parameter or a reference cell. */
-	readonly ref: boolean;
-	/** A Scripting.Dictionary standing for a Map, Set or object. */
-	readonly dict?: DictKind;
-	/** A TypeScript array held in a Variant (`Array(...)`), with its items' type when known. */
-	readonly list?: VbaType;
-	/** A BigInt: a Decimal in a Variant. */
-	readonly big?: boolean;
-	/** A promise of the support module. */
-	readonly promise?: boolean;
-	/** What a promise was rejected with, or an Error held as a value: its message. */
-	readonly error?: boolean;
-	/** A symbol: a text no other value has. */
-	readonly symbol?: boolean;
-	/** What fetch answers: the request object. */
-	readonly response?: boolean;
-	/** What JSON.parse gave, or a part of it: a Dictionary, an array or a value. */
-	readonly json?: boolean;
-	/** A VBScript.RegExp, with its flags and group names when they are known. */
-	readonly regex?: PatternFacts;
-	/** What a regular expression matched, an array of the text and its groups. */
-	readonly match?: PatternFacts;
-	/** A value that TypeScript may have as undefined, which only a Variant can hold. */
-	readonly missing?: boolean;
-	/** A function value: an object whose `Apply` method calls the function. */
-	readonly callable?: boolean;
-}
-
-export interface PatternFacts {
-	readonly flags?: string;
-	/** The name of each group, null for one without. */
-	readonly groups?: readonly (string | null)[];
-	/** The numbers of the groups that may have no part in a match, when the pattern is known. */
-	readonly loose?: readonly number[];
-	/** Of a match: a Dictionary that has its position too, not an array. */
-	readonly place?: boolean;
-}
-
-export const VARIANT: VbaType = {
-	name: 'Variant',
-	array: false,
-	rank: 0,
-	object: false,
-	ref: false,
-};
-
-const scalar = (name: string, object = false): VbaType => ({ ...VARIANT, name, object });
-
-/** A value type by its VBA name (`Long`, `String`). */
-export const typeNamed = (name: string): VbaType => scalar(name);
-
-/** A Dictionary-backed type. */
-export const dictType = (dict: DictKind): VbaType => ({ ...scalar('Object', true), dict });
-
-/** A BigInt. */
-export const BIGINT: VbaType = { ...VARIANT, big: true };
-
-/** What JSON.parse gives. */
-export const JSON_VALUE: VbaType = { ...VARIANT, json: true };
-
-/** A promise. */
-export const PROMISE: VbaType = { ...scalar('Object', true), promise: true };
-
-/** An Error held as a value. */
-export const ERROR_VALUE: VbaType = { ...VARIANT, error: true };
-
-export const regexType = (regex: PatternFacts = {}): VbaType => ({
-	...scalar('Object', true),
-	regex,
-});
-
-/** What a group matched: undefined when it had no part in the match. */
-export const MISSING_STRING: VbaType = { ...scalar('String'), missing: true };
-
-/** A match of `regex`: an array of its text and groups, or a Dictionary with its place besides. */
-export const matchType = (match: PatternFacts, place = false): VbaType =>
-	place ? { ...VARIANT, match: { ...match, place } } : { ...VARIANT, list: MISSING_STRING, match };
+export * from './vba-types';
 
 /** Types of TypeScript's library, as `desugar/type-names.ts` spells them. */
 const LIBRARY: Readonly<Record<string, VbaType>> = {
@@ -119,34 +39,6 @@ const LIBRARY: Readonly<Record<string, VbaType>> = {
 	' Symbol': { ...scalar('String'), symbol: true },
 };
 
-/** A function value. */
-export const CALLABLE: VbaType = { ...scalar('Object', true), callable: true };
-
-/** A TypeScript array held in a Variant, with the type of its items. */
-export const listType = (item: VbaType = VARIANT): VbaType => ({ ...VARIANT, list: item });
-
-export function arrayElement(type: VbaType | null): VbaType | null {
-	if (!type) return null;
-	if (type.list) return type.list;
-	if (type.json) return type;
-	if (!type.array) return null;
-	return { ...type, array: type.rank > 1, rank: type.rank - 1 };
-}
-
-/** What a name stands for, as far as the types go. */
-export interface TypeNames {
-	/** Whether `name` is a class of the program (or a host class such as `Range`). */
-	isClass(name: string): boolean;
-	/** Whether `name` is a user-defined type or an enum of the program. */
-	isRecordOrEnum(name: string): boolean;
-	/** Whether other classes of the program extend the class `name`. */
-	isBase?(name: string): boolean;
-	/** Whether `name` is an enum of strings (its members are String constants). */
-	isStringEnum?(name: string): boolean;
-	/** The type a type alias stands for, when it is not a class or record name. */
-	alias?(name: string): B.TSType | null;
-}
-
 const KEYWORDS: Readonly<Record<string, string>> = {
 	TSStringKeyword: 'string',
 	TSNumberKeyword: 'number',
@@ -157,16 +49,8 @@ const KEYWORDS: Readonly<Record<string, string>> = {
 	TSBigIntKeyword: 'bigint',
 };
 
-/** Generic types with a Dictionary substitute. */
-const DICTIONARIES: Readonly<Record<string, DictKind>> = {
-	Map: 'map',
-	WeakMap: 'map',
-	ReadonlyMap: 'map',
-	Set: 'set',
-	WeakSet: 'set',
-	ReadonlySet: 'set',
-	Record: 'record',
-};
+/** An object type, with the interfaces it extends. */
+export type ObjectLiteralType = B.TSTypeLiteral & { readonly extends?: readonly B.TSType[] };
 
 /** The last part of a type name (`Mod.Class` is `Class`). */
 function typeName(n: B.TSEntityName): string {
@@ -212,12 +96,22 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 	}
 	if (t.type === 'TSParenthesizedType' || t.type === 'TSTypeOperator')
 		return inner(t.typeAnnotation);
-	if (t.type === 'TSFunctionType' || t.type === 'TSConstructorType')
-		return { type: CALLABLE, unsupported: false };
+	if (t.type === 'TSFunctionType') {
+		const gives = t.typeAnnotation?.typeAnnotation;
+		return { type: { ...CALLABLE, returns: () => inner(gives).type }, unsupported: false };
+	}
+	if (t.type === 'TSConstructorType') return { type: CALLABLE, unsupported: false };
 	// An object with methods is one of a class, which a literal gets (desugar/object-classes.ts).
 	if (t.type === 'TSTypeLiteral' && t.members.some((m) => m.type === 'TSMethodSignature'))
 		return { type: scalar('Object', true), unsupported: false };
-	if (t.type === 'TSTypeLiteral') return { type: dictType('record'), unsupported: false };
+	const read = (x: B.TSType | null | undefined): VbaType | null => inner(x).type;
+	if (t.type === 'TSTypeLiteral') {
+		const bases = ((t as ObjectLiteralType).extends ?? []).map((b) => () => read(b));
+		const shape = membersShape(t.members, bases, read);
+		return { type: { ...dictType('record'), shape }, unsupported: false };
+	}
+	const object = objectType(t, names, read);
+	if (object) return { type: object, unsupported: false };
 	if (t.type === 'TSLiteralType') return { type: literalType(t) ?? VARIANT, unsupported: false };
 	if (t.type === 'TSUnionType') {
 		// `T | null` and `T | undefined` are T for an object type (Nothing is the missing value),
@@ -232,6 +126,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 			if (!nullable || !type || type.object || type.array || type.match || type.big) return only;
 			return { type: VARIANT, unsupported: true };
 		}
+		const either = unionShape(rest.map(read));
+		if (either) return { type: either, unsupported: false };
 		const kinds = new Set(rest.map((x) => inner(x).type?.name ?? 'void'));
 		const only = kinds.size === 1 ? inner(rest[0]).type : null;
 		if (only && !only.array && only.name !== 'Variant') return { type: only, unsupported: false };
@@ -264,8 +160,6 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		if (/^(?:Async)?(?:Iterable|IterableIterator|Generator)$/.test(name))
 			return { type: VARIANT, unsupported: false };
 		if (name === 'Promise' && params.length === 1) return inner(params[0]);
-		const dict = DICTIONARIES[name];
-		if (dict) return { type: dictType(dict), unsupported: false };
 		if (name === 'Function') return { type: CALLABLE, unsupported: false };
 		if (name === 'NullableString')
 			return { type: { ...scalar('String'), nullText: true }, unsupported: false };
@@ -280,6 +174,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 			aliased?.type === 'TSStringKeyword'
 		)
 			return { type: { ...scalar('String'), fixedStringWidth: width }, unsupported: false };
+		// Its fields are read by name when the program runs: an object of a class may be there.
+		if (names.isImplemented?.(name)) return { type: scalar('Object', true), unsupported: false };
 		if (aliased) return inner(aliased);
 		if (names.isStringEnum?.(name)) return { type: scalar('String'), unsupported: false };
 		if (names.isRecordOrEnum(name)) return { type: scalar(vbaTypeName(name)), unsupported: false };
@@ -289,25 +185,4 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		return { type: scalar(vbaTypeName(name), true), unsupported: false };
 	}
 	return { type: VARIANT, unsupported: true };
-}
-
-/** The `As` clause of a type (` As Long`), without the array parentheses. */
-export function asClause(t: VbaType): string {
-	if (t.missing && !t.list && !t.array) return ' As Variant';
-	return ` As ${t.name}${t.fixedStringWidth === undefined ? '' : ` * ${t.fixedStringWidth}`}`;
-}
-
-/** Whether a type is a string type. */
-export const isString = (t: VbaType | null | undefined): boolean =>
-	!!t && !t.array && !t.list && t.name === 'String';
-
-/**
- * A hand-written module's array type as the Variant that holds it (`Dim xs As Variant`,
- * `xs = Array(1, 2)`): a TypeScript array literal is a Variant array, which a typed VBA array
- * cannot take.
- */
-export function heldArray(t: VbaType): VbaType {
-	if (!t.array || t.ref) return t;
-	const item: VbaType = t.rank > 1 ? { ...t, rank: t.rank - 1 } : { ...t, array: false, rank: 0 };
-	return listType(t.rank > 1 ? heldArray(item) : item);
 }

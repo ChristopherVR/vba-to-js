@@ -86,18 +86,19 @@ Public Sub main()
     For Each key2 In items6.Keys
         TsSupport.LetAny item2, Array(key2, items6(key2))
         Dim k As Variant
-        TsSupport.LetAny k, item2(0)
+        k = item2(0)
         Dim v As Variant
         TsSupport.LetAny v, item2(1)
-        Debug.Print TsSupport.ToText(k) & " " & TsSupport.ToText(v)
+        Debug.Print k & " " & TsSupport.ToText(v)
     Next
     Dim items7 As Object
     Set items7 = r.items2
     Dim key3 As Variant
     For Each key3 In items7.Keys
         TsSupport.LetAny v, items7(key3)
-        TsSupport.LetAny k, key3
-        Debug.Print k & "=" & v
+        Dim k2 As String
+        k2 = key3
+        Debug.Print k2 & "=" & v
     Next
     TsSupport.DictDelete r.items2, "A"
     Debug.Print Join(TsSupport.ArrayConcat(r.items2.Keys), ",") & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.Entries(r.items2)))) & " " & TsSupport.ToText(TypeName(r) = "Dictionary" Or TsSupport.IsInstance(r, "Registry", "Sorted", "Counter")) & " " & TsSupport.ToText(TsSupport.IsInstance(r, "Registry", "Sorted"))
@@ -210,7 +211,7 @@ Private Sub Class_Initialize()
     Set items2 = TsSupport.NewObject()
 End Sub
 Public Sub Init(Optional ByVal entries As Variant)
-    If IsMissing(entries) Then entries = Empty
+    If IsMissing(entries) And TypeName(entries) = "Error" Then entries = Empty
     If TsSupport.IsTruthy(entries) Then
         items2Fill entries
     End If
@@ -249,7 +250,7 @@ Public Function largest() As String
     For Each key2 In items2.Keys
         TsSupport.LetAny item2, Array(key2, items2(key2))
         Dim k As Variant
-        TsSupport.LetAny k, item2(0)
+        k = item2(0)
         Dim v As Variant
         TsSupport.LetAny v, item2(1)
         If v > most Then
@@ -347,7 +348,7 @@ Private Sub Class_Initialize()
     items5 = Array()
 End Sub
 Public Sub Init3(Optional ByRef given As Variant)
-    If IsMissing(given) Then given = Empty
+    If IsMissing(given) And TypeName(given) = "Error" Then given = Empty
     If TsSupport.IsTruthy(given) Then
         items5Fill given
     End If
@@ -403,7 +404,7 @@ Private Sub Class_Initialize()
     items5 = Array()
 End Sub
 Public Sub Init4(Optional ByRef given As Variant)
-    If IsMissing(given) Then given = Empty
+    If IsMissing(given) And TypeName(given) = "Error" Then given = Empty
     If TsSupport.IsTruthy(given) Then
         items5Fill given
     End If
@@ -453,7 +454,7 @@ Private Sub Class_Initialize()
     Set items2 = TsSupport.NewObject()
 End Sub
 Public Sub Init5(Optional ByVal entries As Variant)
-    If IsMissing(entries) Then entries = Empty
+    If IsMissing(entries) And TypeName(entries) = "Error" Then entries = Empty
     If TsSupport.IsTruthy(entries) Then
         items2Fill entries
     End If
@@ -500,7 +501,7 @@ Public Function largest() As String
     For Each key2 In items2.Keys
         TsSupport.LetAny item2, Array(key2, items2(key2))
         Dim k As Variant
-        TsSupport.LetAny k, item2(0)
+        k = item2(0)
         Dim v As Variant
         TsSupport.LetAny v, item2(1)
         If v > most Then

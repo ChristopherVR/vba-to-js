@@ -1,0 +1,432 @@
+' warning substitute 2:1 A VBA class is a module of its own: Pt is written as a class module beside this one
+' warning substitute 3:41 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 3:50 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 3:69 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 3:96 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 3:45 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 6:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 6:14 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
+' warning substitute 8:31 k in o is Dictionary.Exists
+' warning substitute 8:41 k in o is Dictionary.Exists
+' warning substitute 10:14 k in o is Dictionary.Exists
+' warning substitute 17:10 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 19:28 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 19:23 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 20:38 map is a loop over the array, with the callback written in place
+' warning substitute 20:54 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 22:8 Destructuring is a temporary and one assignment per part
+' warning substitute 23:14 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 23:14 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 2:12 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 2:19 A field cannot have an initial value in VBA: Class_Initialize sets it
+' ==== UnknownMembers.bas
+Attribute VB_Name = "UnknownMembers"
+Public Function anyOf(ByVal k As Double) As Variant
+    Dim choice As Variant
+    If k Then
+        Set choice = TsSupport.NewObject("a", TsSupport.NewObject("b", 2), "x", 5, "f", TsSupport.MakeFunction(New UnknownMembersFn, 1, Nothing), "add", TsSupport.MakeFunction(New UnknownMembersFn, 2, Nothing), "list", Array(1, 2))
+    Else
+        Set choice = New Pt
+    End If
+    If IsObject(choice) Then Set anyOf = choice Else anyOf = choice
+End Function
+
+Public Function TsLambdaanyOfLambda(ByVal n As Double) As Variant
+    Dim value As Variant
+    TsSupport.LetAny value, n + 1
+    If IsObject(value) Then Set TsLambdaanyOfLambda = value Else TsLambdaanyOfLambda = value
+End Function
+
+Public Function TsLambdaanyOfLambda2(ByVal n As Double) As Variant
+    TsLambdaanyOfLambda2 = "fn" & n
+End Function
+
+Public Sub main()
+    Dim u
+    TsSupport.LetAny u, anyOf(1)
+    Dim c
+    TsSupport.LetAny c, anyOf(0)
+    Debug.Print TsSupport.ToText(TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b")) & " " & TsSupport.ToText(TsSupport.GetMember(u, "x")) & " " & TsSupport.ToText(TsSupport.GetMember(c, "x")) & " " & TsSupport.ToText(c.dbl) & " " & TsSupport.ToText(TsSupport.CallMember(u, "f", 3)) & " " & TsSupport.ToText(TsSupport.CallMember(u, "add", 1)) & " " & TsSupport.ToText(TsSupport.CallMember(c, "add", 2)) & " " & TsSupport.ToText(IsEmpty(TsSupport.GetMember(u, "nope")))
+    TsSupport.SetMember TsSupport.GetMember(u, "a"), "b", 1
+    TsSupport.SetMember u, "x", 6
+    TsSupport.SetMember c, "x", 9
+    TsSupport.SetMember TsSupport.GetMember(u, "a"), "b", TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b") + 1
+    TsSupport.SetMember TsSupport.GetMember(u, "a"), "b", TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b") + 5
+    TsSupport.SetMember c, "x", TsSupport.GetMember(c, "x") + 1
+    Debug.Print TsSupport.ToText(TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b")) & " " & TsSupport.ToText(TsSupport.GetMember(u, "x")) & " " & TsSupport.ToText(TsSupport.GetMember(c, "x")) & " " & TsSupport.ToText(u.Exists("a")) & " " & TsSupport.ToText(u.Exists("zz"))
+    TsSupport.DictDelete u, "a"
+    Debug.Print TsSupport.ToText(u.Exists("a")) & " " & TsSupport.ToText(IsEmpty(TsSupport.GetMember(u, "a"))) & " " & TsSupport.ToText(TsSupport.Length(TsSupport.GetMember(u, "list"))) & " " & TsSupport.ToText(TsSupport.GetMember(u, "list")(1))
+    TsSupport.JsonStore u, 7, "list", 1
+    Dim items As Variant
+    items = TsSupport.GetMember(u, "list")
+    TsSupport.ArrayPush items, 8
+    TsSupport.SetMember u, "list", items
+    Dim items2 As Variant
+    items2 = c.kids
+    TsSupport.ArrayPush items2, 4
+    c.kids = items2
+    Dim items3 As Variant
+    TsSupport.LetAny items3, c.kids
+    items3(0) = 3
+    If Not IsObject(items3) Then c.kids = items3
+    Debug.Print Join(TsSupport.GetMember(u, "list"), ",") & " " & Join(c.kids, ",")
+    Const k = "x"
+    Debug.Print TsSupport.ToText(TsSupport.GetMember(u, k)) & " " & TsSupport.ToText(TsSupport.GetMember(c, k))
+    TsSupport.SetMember u, k, 1
+    TsSupport.SetMember c, k, 2
+    TsSupport.SetMember u, "y" & 1, 3
+    Debug.Print TsSupport.ToText(TsSupport.GetMember(u, k)) & " " & TsSupport.ToText(TsSupport.GetMember(c, k)) & " " & TsSupport.ToText(TsSupport.GetMember(u, "y1"))
+    TsSupport.SetMember u, "obj", TsSupport.NewObject("d", 1)
+    TsSupport.SetMember TsSupport.GetMember(u, "obj"), "d", 2
+    TsSupport.SetMember u, "pt", c
+    Debug.Print TsSupport.ToText(TsSupport.GetMember(TsSupport.GetMember(u, "obj"), "d")) & " " & TsSupport.ToText(TsSupport.GetMember(TsSupport.GetMember(u, "pt"), "x")) & " " & TsSupport.ToText(TsSupport.CallMember(TsSupport.GetMember(u, "pt"), "add", 1))
+    Dim list As Variant
+    list = Array(TsSupport.NewObject("n", TsSupport.NewObject("m", 1)), New Pt)
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(list))
+    For i = LBound(list) To UBound(list)
+        Dim q As Variant
+        TsSupport.LetAny q, list(i)
+        Dim subject As Variant
+        Dim value As Variant
+        TsSupport.LetAny subject, TsSupport.GetMember(q, "x")
+        If TsSupport.IsNullish(subject) Then
+            value = "none"
+        Else
+            TsSupport.LetAny value, subject
+        End If
+        TsSupport.LetAny result, value
+        If IsObject(result) Then Set mapped(i - LBound(list)) = result Else mapped(i - LBound(list)) = result
+    Next
+    Debug.Print TsSupport.ToText(TsSupport.GetMember(TsSupport.GetMember(list(0), "n"), "m")) & " " & TsSupport.ToText(TsSupport.GetMember(list(1), "x")) & " " & Join(mapped, ",")
+    TsSupport.CallMember u, "add", 3
+    TsSupport.CallMember c, "add", 4
+    Dim x As Variant
+    TsSupport.LetAny x, TsSupport.Prop(u, "x")
+    Dim obj As Variant
+    TsSupport.LetAny obj, TsSupport.Prop(u, "obj")
+    Debug.Print TsSupport.ToText(x) & " " & TsSupport.ToText(TsSupport.GetMember(obj, "d")) & " " & TsSupport.ToText(TsSupport.GetMember(c, "x"))
+    Dim value3 As Variant
+    Dim subject2 As Variant
+    Dim value2 As Variant
+    value3 = Empty
+    Dim part As Variant
+    TsSupport.LetAny part, TsSupport.GetMember(u, "a")
+    If Not TsSupport.IsNullish(part) Then
+        TsSupport.LetAny value3, TsSupport.GetMember(part, "b")
+    End If
+    TsSupport.LetAny subject2, value3
+    If TsSupport.IsNullish(subject2) Then
+        value2 = "gone"
+    Else
+        TsSupport.LetAny value2, subject2
+    End If
+    Debug.Print TsSupport.ToText(value2) & " " & TsSupport.ToText(TsSupport.GetMember(c, "x"))
+End Sub
+' ==== Pt.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Pt"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Members of values of which nothing is known: a Dictionary or an object of a class at run time.
+Public x As Double
+Public kids As Variant
+Public Property Get dbl() As Variant
+    Dim value As Variant
+    TsSupport.LetAny value, x * 2
+    If IsObject(value) Then Set dbl = value Else dbl = value
+End Property
+Public Function add(ByVal n As Double) As Variant
+    x = x + n
+    add = x
+End Function
+
+Private Sub Class_Initialize()
+    x = 1
+    kids = Array(1)
+End Sub
+' ==== UnknownMembersFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "UnknownMembersFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, UnknownMembers.TsLambdaanyOfLambda(a1)
+        Case 2
+            TsSupport.LetAny result, UnknownMembers.TsLambdaanyOfLambda2(a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' Removes a key of a Dictionary (m.delete(k)); whether it was there.
+Public Function DictDelete(ByVal d As Object, ByVal key As Variant) As Boolean
+    If Not d.Exists(key) Then Exit Function
+    d.Remove key
+    DictDelete = True
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' A property of an object read by name: a Dictionary's item, or an object's property.
+Public Function Prop(ByVal o As Object, ByVal name As String) As Variant
+    If TypeName(o) = "Dictionary" Then
+        If o.Exists(name) Then
+            If IsObject(o(name)) Then Set Prop = o(name) Else Prop = o(name)
+        End If
+    ElseIf IsObject(CallByName(o, name, VbGet)) Then
+        Set Prop = CallByName(o, name, VbGet)
+    Else
+        Prop = CallByName(o, name, VbGet)
+    End If
+End Function
+
+' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
+Public Function IsRecord(ByVal value As Object) As Boolean
+    IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
+End Function
+
+' value.name where the kind of the value is not known: Empty for a key that is not there.
+Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
+    Dim out As Variant
+    If IsObject(value) Then
+        If value Is Nothing Then Err.Raise 91
+        If IsRecord(value) Then
+            LetAny out, DictGet(value, name)
+        Else
+            LetAny out, CallByName(value, name, VbGet)
+        End If
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        Err.Raise 91
+    ElseIf name = "length" Then
+        If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
+    End If
+    If IsObject(out) Then Set GetMember = out Else GetMember = out
+End Function
+
+' value.name = item where the kind of the value is not known.
+Public Sub SetMember(ByVal value As Variant, ByVal name As Variant, ByVal item As Variant)
+    If Not IsObject(value) Then Err.Raise 424
+    If value Is Nothing Then Err.Raise 91
+    If Not IsRecord(value) Then
+        If IsObject(item) Then CallByName value, name, VbSet, item Else CallByName value, name, VbLet, item
+    ElseIf IsObject(item) Then
+        Set value(name) = item
+    Else
+        value(name) = item
+    End If
+End Sub
+
+' value.name(args) where the kind of the value is not known: a function that a Dictionary holds, or
+' a method.
+Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamArray args() As Variant) As Variant
+    Dim out As Variant, target As Object, method As String
+    If Not IsObject(value) Then Err.Raise 424
+    If value Is Nothing Then Err.Raise 91
+    Set target = value
+    method = name
+    If IsRecord(value) Then
+        Set target = GetMember(value, name)
+        method = "Apply"
+    End If
+    Select Case UBound(args)
+        Case -1: LetAny out, CallByName(target, method, VbMethod)
+        Case 0: LetAny out, CallByName(target, method, VbMethod, args(0))
+        Case 1: LetAny out, CallByName(target, method, VbMethod, args(0), args(1))
+        Case 2: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2))
+        Case 3: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3))
+        Case 4: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3), args(4))
+        Case 5: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3), args(4), args(5))
+        Case Else: Err.Raise 5, , "A call by name takes at most 6 arguments"
+    End Select
+    If IsObject(out) Then Set CallMember = out Else CallMember = out
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' The length of a string, or the number of items of an array, Collection or Dictionary.
+Public Function Length(ByRef value As Variant) As Long
+    If IsArray(value) Then
+        Length = ArrayLength(value)
+    ElseIf IsObject(value) Then
+        Length = value.Count
+    Else
+        Length = Len(value)
+    End If
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Stores a value into a part of a parsed value (p.list[0] = value): the names and indexes to it.
+Public Sub JsonStore(ByRef target As Variant, ByVal value As Variant, ParamArray path() As Variant)
+    Dim steps As Variant
+    steps = path
+    JsonStoreAt target, value, steps, 0
+End Sub
+
+' An array read from another value is a copy, so it is changed and put back.
+Public Sub JsonStoreAt(ByRef target As Variant, ByRef value As Variant, ByRef steps As Variant, ByVal at As Long)
+    Dim inner As Variant, n As Long, key As Variant
+    If IsObject(target) Then
+        If TypeName(target) <> "Dictionary" Then
+            ' A field of an object of a class.
+            If IsObject(CallByName(target, steps(at), VbGet)) Then Set inner = CallByName(target, steps(at), VbGet) Else inner = CallByName(target, steps(at), VbGet)
+            JsonStoreAt inner, value, steps, at + 1
+            If Not IsObject(inner) Then CallByName target, steps(at), VbLet, inner
+            Exit Sub
+        End If
+        ' The keys of parsed JSON are texts, those of other Dictionaries can be numbers.
+        key = steps(at)
+        If Not target.Exists(key) Then key = CStr(key)
+    End If
+    If at = UBound(steps) Then
+        If IsArray(target) Then
+            ' A store past the end makes the array longer.
+            n = steps(at)
+            If n > UBound(target) Then
+                If UBound(target) < 0 Then ReDim target(0 To n) Else ReDim Preserve target(0 To n)
+            End If
+            If IsObject(value) Then Set target(n) = value Else target(n) = value
+        Else
+            If IsObject(value) Then Set target(key) = value Else target(key) = value
+        End If
+        Exit Sub
+    End If
+    If IsArray(target) Then
+        If IsObject(target(steps(at))) Then Set inner = target(steps(at)) Else inner = target(steps(at))
+        JsonStoreAt inner, value, steps, at + 1
+        If Not IsObject(inner) Then target(steps(at)) = inner
+    Else
+        If IsObject(target(key)) Then Set inner = target(key) Else inner = target(key)
+        If IsEmpty(inner) Then Err.Raise 5, , "The parsed value has no part named " & steps(at)
+        JsonStoreAt inner, value, steps, at + 1
+        If Not IsObject(inner) Then target(key) = inner
+    End If
+End Sub

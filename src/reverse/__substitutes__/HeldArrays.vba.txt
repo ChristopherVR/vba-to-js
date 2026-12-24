@@ -25,11 +25,11 @@ Public Sub main()
     Set g = TsSupport.MakeFunction(New HeldArraysFn, 2, env)
     Debug.Print TsSupport.ToText(g.Apply().Apply()) & " " & CStr(env.xs(1))
     Dim b As Variant
-    Set b = New b
+    Set b = New B
     Debug.Print TsSupport.ToText(b.items()(1))
     show b
     Dim x As Variant
-    For Each x In Array(New b)
+    For Each x In Array(New B)
         Dim items2 As Variant
         items2 = x.items
         items2(0) = 3

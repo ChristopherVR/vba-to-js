@@ -1,0 +1,479 @@
+' warning substitute 4:1 A VBA class is a module of its own: Box is written as a class module beside this one
+' warning substitute 8:53 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 8:36 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 9:21 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 15:12 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 16:62 An increment used as a value is written as a statement before this one
+' warning substitute 16:90 An increment used as a value is written as a statement before this one
+' warning substitute 16:122 map is a loop over the array, with the callback written in place
+' warning substitute 19:41 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 20:12 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 21:55 map is a loop over the array, with the callback written in place
+' warning substitute 4:13 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 4:36 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 4:76 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 4:62 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' ==== LentArrays.bas
+Attribute VB_Name = "LentArrays"
+' Functions that change an array they are given from a field, a record, a Map or a closure.
+Public Function grow(ByRef xs As Variant, ByVal n As Double) As Double
+    TsSupport.ArrayPush xs, n
+    grow = TsSupport.ArrayLength(xs)
+End Function
+Public Function twice(ByRef xs As Variant, ByVal n As Double) As Double
+    Dim kept As Double
+    kept = grow(xs, n)
+    twice = kept + grow(xs, n)
+End Function
+Public Sub main()
+    Dim env As LentArraysEnv
+    Set env = New LentArraysEnv
+    Set env.bx = New Box
+    Dim rec As Object
+    Set rec = TsSupport.NewObject("list", Array(1), "in", TsSupport.NewObject("list", Array(2), "rows", Array(Array(1), Array(2))))
+    Dim items2 As Variant
+    items2 = env.bx.items
+    grow items2, 5
+    env.bx.items = items2
+    Debug.Print Join(env.bx.items, ",")
+    Dim items3 As Variant
+    items3 = rec("list")
+    grow items3, 2
+    rec("list") = items3
+    Dim items4 As Variant
+    items4 = rec("in")("list")
+    grow items4, 3
+    rec("in")("list") = items4
+    Debug.Print Join(rec("list"), ",") & " " & Join(rec("in")("list"), ",")
+    Dim items6 As Variant
+    Dim kept As Double
+    Dim items5 As Variant
+    items5 = env.bx.rec("list")
+    Dim result As Double
+    result = grow(items5, 7)
+    env.bx.rec("list") = items5
+    kept = TsSupport.ArrayLength(env.bx.rec("list"))
+    items6 = rec("in")("list")
+    Dim result2 As Double
+    result2 = twice(items6, 9)
+    rec("in")("list") = items6
+    Debug.Print CStr(result) & " " & CStr(kept) & " " & CStr(result2) & " " & Join(rec("in")("list"), ",")
+    Debug.Print CStr(env.bx.add(3)) & " " & Join(env.bx.items, ",")
+    Dim items8 As Variant
+    Dim items7 As Variant
+    items7 = rec("list")
+    Dim result3 As Box
+    Set result3 = env.bx.fill(items7, 8)
+    rec("list") = items7
+    items8 = rec("list")
+    result3.fill items8, 9
+    rec("list") = items8
+    Debug.Print Join(rec("list"), ",")
+    Dim items9 As Variant
+    items9 = rec("in")("rows")(1)
+    grow items9, 6
+    TsSupport.JsonStore rec, items9, "in", "rows", 1
+    Debug.Print Join(rec("in")("rows")(1), ",")
+    Dim m As Object
+    Set m = TsSupport.MapFromEntries(Array(Array("a", Array(1))))
+    Dim items10 As Variant
+    items10 = TsSupport.DictGet(m, "a")
+    grow items10, 4
+    m("a") = items10
+    Debug.Print Join(TsSupport.DictGet(m, "a"), ",")
+    Dim i As Double
+    Dim boxes
+    boxes = Array(New Box, New Box)
+    Dim items11 As Variant
+    Dim kept2 As Box
+    Dim old As Double
+    old = i
+    i = i + 1
+    Set kept2 = boxes(old)
+    items11 = kept2.items
+    grow items11, i
+    kept2.items = items11
+    Dim items12 As Variant
+    Dim kept3 As Box
+    Dim old2 As Double
+    old2 = i
+    i = i + 1
+    Set kept3 = boxes(old2)
+    items12 = kept3.items
+    grow items12, i
+    kept3.items = items12
+    Dim mapped As Variant
+    Dim result4 As String
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(boxes))
+    For i2 = LBound(boxes) To UBound(boxes)
+        Dim b As Box
+        Set b = boxes(i2)
+        result4 = Join(b.items, "+")
+        mapped(i2 - LBound(boxes)) = result4
+    Next
+    Debug.Print CStr(i) & " " & Join(mapped, ",")
+    Dim items14 As Variant
+    Dim items13 As Variant
+    items13 = rec("list")
+    Dim result5 As Double
+    result5 = grow(items13, 1)
+    rec("list") = items13
+    items14 = rec("list")
+    Dim result6 As Double
+    result6 = grow(items14, result5)
+    rec("list") = items14
+    Debug.Print CStr(result6) & " " & Join(rec("list"), ",")
+    Dim items16 As Variant
+    Dim items15 As Variant
+    items15 = env.bx.items
+    Dim result7 As Double
+    result7 = grow(items15, 1)
+    env.bx.items = items15
+    items16 = env.bx.items
+    Dim result8 As Double
+    result8 = grow(items16, 2)
+    env.bx.items = items16
+    Debug.Print TsSupport.ToText(TsSupport.MaxOf(result7, result8)) & " " & Join(env.bx.items, ",")
+    env.caught = Array()
+    Dim f As Object
+    Set f = TsSupport.MakeFunction(New LentArraysFn, 1, env)
+    f.Apply
+    f.Apply
+    Debug.Print CStr(TsSupport.ArrayLength(env.caught))
+    Dim h As Object
+    Set h = TsSupport.MakeFunction(New LentArraysFn, 2, env)
+    Debug.Print TsSupport.ToText(h.Apply()) & " " & CStr(TsSupport.ArrayLength(env.bx.items))
+    Dim b2 As Variant
+    For Each b2 In boxes
+        Dim items17 As Variant
+        items17 = b2.items
+        grow items17, 0
+        b2.items = items17
+    Next
+    Dim mapped2 As Variant
+    Dim result9 As String
+    Dim i3 As Long
+    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(boxes))
+    For i3 = LBound(boxes) To UBound(boxes)
+        Set b = boxes(i3)
+        result9 = Join(b.items, "+")
+        mapped2(i3 - LBound(boxes)) = result9
+    Next
+    Debug.Print Join(mapped2, ",")
+    Dim al
+    al = env.bx.items
+    Dim items18 As Variant
+    items18 = env.bx.items
+    grow items18, 77
+    env.bx.items = items18
+    al = env.bx.items
+    Debug.Print TsSupport.ToText(TsSupport.ArrayLength(al) = TsSupport.ArrayLength(env.bx.items))
+    Dim items19 As Variant
+    items19 = rec("list")
+    Dim result10 As Double
+    result10 = grow(items19, 3)
+    rec("list") = items19
+    If result10 > 2 Then
+        Debug.Print "big" & " " & CStr(TsSupport.ArrayLength(rec("list")))
+    End If
+    Dim pl
+    pl = Array(1)
+    Dim items20 As Variant
+    Dim kept5 As String
+    Dim kept4 As Double
+    kept4 = fresh(pl)
+    kept5 = Join(pl, ",")
+    items20 = env.bx.items
+    Dim result11 As Double
+    result11 = fresh(items20)
+    env.bx.items = items20
+    Debug.Print CStr(kept4) & " " & kept5 & " " & CStr(result11) & " " & CStr(TsSupport.ArrayLength(env.bx.items))
+    Do
+        Dim items21 As Variant
+        items21 = rec("list")
+        Dim result12 As Double
+        result12 = grow(items21, 0)
+        rec("list") = items21
+        If Not result12 < 12 Then Exit Do
+    Loop
+    Debug.Print CStr(TsSupport.ArrayLength(rec("list")))
+End Sub
+
+Public Function TsLambdamainf(ByVal env As LentArraysEnv) As Variant
+    Dim items2 As Variant
+    items2 = env.caught
+    Dim result As Double
+    result = grow(items2, 1)
+    env.caught = items2
+    TsLambdamainf = result
+End Function
+
+Public Function TsLambdamainh(ByVal env As LentArraysEnv) As Variant
+    Dim items2 As Variant
+    items2 = env.bx.items
+    Dim result As Double
+    result = grow(items2, 8)
+    env.bx.items = items2
+    TsLambdamainh = result
+End Function
+
+Public Function fresh(ByRef given As Variant) As Double
+    Dim xs
+    xs = given
+    TsSupport.ArrayPush xs, 1
+    given = xs
+    xs = Array(9, 9)
+    TsSupport.ArrayPush xs, 2
+    fresh = TsSupport.ArrayLength(xs)
+End Function
+' ==== Box.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Box"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items As Variant
+Public rec As Object
+Private own As Variant
+Public Function add(ByVal n As Double) As Double
+    Dim kept2 As Variant
+    Dim kept As Double
+    kept = LentArrays.grow(items, n)
+    TsSupport.LetAny kept2, kept + LentArrays.grow(own, n)
+    add = kept2 + TsSupport.ArrayLength(own)
+End Function
+Public Function fill(ByRef xs As Variant, ByVal n As Double) As Box
+    TsSupport.ArrayPush xs, n
+    Set fill = Me
+End Function
+
+Private Sub Class_Initialize()
+    items = Array(1)
+    Set rec = TsSupport.NewObject("list", Array())
+    own = Array()
+End Sub
+' ==== LentArraysEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LentArraysEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public bx As Variant
+Public caught As Variant
+' ==== LentArraysFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LentArraysFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, LentArrays.TsLambdamainf(Env)
+        Case 2
+            TsSupport.LetAny result, LentArrays.TsLambdamainh(Env)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).
+Public Function MapFromEntries(ByVal entries As Variant) As Object
+    Dim out As Object, pair As Variant
+    Set out = CreateObject("Scripting.Dictionary")
+    For Each pair In entries
+        If IsObject(pair(LBound(pair) + 1)) Then
+            Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        Else
+            out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        End If
+    Next
+    Set MapFromEntries = out
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' The largest of the values (Math.max), looking inside arrays; Empty when there are none.
+Public Function MaxOf(ParamArray values() As Variant) As Variant
+    Dim v As Variant, item As Variant, started As Boolean
+    For Each v In values
+        If IsArray(v) Then
+            For Each item In v
+                If Not started Or item > MaxOf Then MaxOf = item: started = True
+            Next
+        ElseIf Not started Or v > MaxOf Then
+            MaxOf = v: started = True
+        End If
+    Next
+End Function
+
+' Stores a value into a part of a parsed value (p.list[0] = value): the names and indexes to it.
+Public Sub JsonStore(ByRef target As Variant, ByVal value As Variant, ParamArray path() As Variant)
+    Dim steps As Variant
+    steps = path
+    JsonStoreAt target, value, steps, 0
+End Sub
+
+' An array read from another value is a copy, so it is changed and put back.
+Public Sub JsonStoreAt(ByRef target As Variant, ByRef value As Variant, ByRef steps As Variant, ByVal at As Long)
+    Dim inner As Variant, n As Long, key As Variant
+    If IsObject(target) Then
+        If TypeName(target) <> "Dictionary" Then
+            ' A field of an object of a class.
+            If IsObject(CallByName(target, steps(at), VbGet)) Then Set inner = CallByName(target, steps(at), VbGet) Else inner = CallByName(target, steps(at), VbGet)
+            JsonStoreAt inner, value, steps, at + 1
+            If Not IsObject(inner) Then CallByName target, steps(at), VbLet, inner
+            Exit Sub
+        End If
+        ' The keys of parsed JSON are texts, those of other Dictionaries can be numbers.
+        key = steps(at)
+        If Not target.Exists(key) Then key = CStr(key)
+    End If
+    If at = UBound(steps) Then
+        If IsArray(target) Then
+            ' A store past the end makes the array longer.
+            n = steps(at)
+            If n > UBound(target) Then
+                If UBound(target) < 0 Then ReDim target(0 To n) Else ReDim Preserve target(0 To n)
+            End If
+            If IsObject(value) Then Set target(n) = value Else target(n) = value
+        Else
+            If IsObject(value) Then Set target(key) = value Else target(key) = value
+        End If
+        Exit Sub
+    End If
+    If IsArray(target) Then
+        If IsObject(target(steps(at))) Then Set inner = target(steps(at)) Else inner = target(steps(at))
+        JsonStoreAt inner, value, steps, at + 1
+        If Not IsObject(inner) Then target(steps(at)) = inner
+    Else
+        If IsObject(target(key)) Then Set inner = target(key) Else inner = target(key)
+        If IsEmpty(inner) Then Err.Raise 5, , "The parsed value has no part named " & steps(at)
+        JsonStoreAt inner, value, steps, at + 1
+        If Not IsObject(inner) Then target(key) = inner
+    End If
+End Sub

@@ -3,6 +3,7 @@
 import { HELPERS_MODULE } from '../bridge/names';
 import { moduleNameProblem } from '../bridge/vba-names';
 import { DiagnosticBag, START, type Diagnostic } from '../front/diagnostics';
+import { SharedArrays } from './aliases';
 import { withoutWaiting } from './async';
 import { restoreOrder } from './first';
 import { ModuleContext } from './context';
@@ -96,8 +97,11 @@ function written(
 	for (const f of files) identifiersIn(f.source.program, used);
 	for (const f of files) used.add(moduleName(f.fileName).toLowerCase());
 	const names = new NameAllocator(used);
-	const found = desugar(handWritten(files, bags, resolved.helpersModule), names, least);
-	const program = new ProgramInfo(files, resolved.helpersModule, found);
+	const byHand = handWritten(files, bags, resolved.helpersModule);
+	const found = desugar(byHand, names, least);
+	let program = new ProgramInfo(files, resolved.helpersModule, found);
+	if (new SharedArrays(program, names, byHand).run())
+		program = new ProgramInfo(files, resolved.helpersModule, found);
 	for (const m of program.files) names.reserve(m.name);
 	const generated = new GeneratedModules(names, resolved);
 	const seen = new Set<string>();

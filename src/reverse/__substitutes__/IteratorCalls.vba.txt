@@ -129,7 +129,7 @@ Finally:
     Dim value2 As Variant
     TsSupport.LetAny subject, parts(2)
     If TsSupport.IsNullish(subject) Then
-        TsSupport.LetAny value2, 5
+        value2 = 5
     Else
         TsSupport.LetAny value2, subject
     End If
@@ -308,7 +308,7 @@ Public Function takeNext() As IteratorStep
     Set takeNext = TsSupport.NewIteratorStep(Not more, current)
 End Function
 Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny returned, value
     Dim more As Boolean
     more = finish
@@ -458,7 +458,7 @@ Public Function takeNext() As IteratorStep
     Set takeNext = TsSupport.NewIteratorStep(Not more, current)
 End Function
 Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny returned, value
     Dim more As Boolean
     more = finish
@@ -623,7 +623,7 @@ Public Function takeNext() As IteratorStep
     Set takeNext = TsSupport.NewIteratorStep(Not more, current)
 End Function
 Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny returned, value
     Dim more As Boolean
     more = finish
@@ -791,7 +791,7 @@ Public Function takeNext() As IteratorStep
     Set takeNext = TsSupport.NewIteratorStep(Not more, current)
 End Function
 Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny returned, value
     Dim more As Boolean
     more = finish
@@ -838,7 +838,7 @@ Public Function takeNext() As IteratorStep
     Set takeNext = TsSupport.NewIteratorStep(Not more, current)
 End Function
 Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     finish
     Set takeReturn = TsSupport.NewIteratorStep(True, value)
 End Function
@@ -864,7 +864,7 @@ Attribute VB_Exposed = False
 Public value As Variant
 Public done As Boolean
 Public Sub Init4(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
-    If IsMissing(valueGiven) Then valueGiven = Empty
+    If IsMissing(valueGiven) And TypeName(valueGiven) = "Error" Then valueGiven = Empty
     TsSupport.LetAny value, valueGiven
     done = doneGiven
 End Sub

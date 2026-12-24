@@ -48,17 +48,17 @@ Public Sub main()
     For Each key In ages.Keys
         TsSupport.LetAny item, Array(key, ages(key))
         Dim name As Variant
-        TsSupport.LetAny name, item(0)
+        name = item(0)
         Dim age As Variant
         TsSupport.LetAny age, item(1)
-        Debug.Print TsSupport.ToText(name) & " " & TsSupport.ToText(age)
+        Debug.Print name & " " & TsSupport.ToText(age)
     Next
 
     Dim seen As Object
     Set seen = TsSupport.NewSet(Array("a", "b", "a"))
     Dim s As Variant
     For Each s In seen.Keys
-        Debug.Print "seen" & " " & TsSupport.ToText(s)
+        Debug.Print "seen" & " " & s
     Next
 
     Dim letters As String

@@ -22,7 +22,9 @@ import type { ExpressionWriter } from './expressions';
 import { packedArguments } from './packed-rest';
 import { refusedGlobal } from './substitutes/refusals';
 import { PREC, atom, binaryOut, dateOut, unaryOut, wrap, type Out } from './syntax';
-import { typeNamed, type VbaType } from './types';
+import { objectParameters } from './object-arguments';
+import { isStructured } from './shapes';
+import { heldArray, typeNamed, type VbaType } from './types';
 import { isConstant } from './variables';
 
 const lower = (s: string): string => s.toLowerCase();
@@ -152,6 +154,7 @@ export class CallWriter {
 				? `(${text})`
 				: text;
 		};
+		const objects = objectParameters(this.x, callee);
 		const texts = list.flatMap((a, i) => {
 			if (a.type === 'CallExpression' && this.helperName(a.callee) === 'namedArg') {
 				const [name, value] = a.arguments;
@@ -165,10 +168,11 @@ export class CallWriter {
 				return [`${this.memberName(a, name)}:=${argument(value)}`];
 			}
 			if (a.type === 'Identifier' && a.name === 'undefined' && !preserveUndefined)
-				return [required[i] ? 'Empty' : ''];
+				return [objects[i] ? 'Nothing' : required[i] ? 'Empty' : ''];
 			if (a.type === 'Identifier' && this.ctx.helpers.get(a.name) === 'Missing') return [''];
 			if (a.type === 'SpreadElement') return this.x.sub.spread.argument(a);
-			return [argument(a as B.Expression)];
+			const text = argument(a as B.Expression);
+			return [objects[i] ? this.x.asObject(a, atom(text)).text : text];
 		});
 		while (texts.length > 0 && texts.at(-1) === '') texts.pop();
 		return texts.join(', ');
@@ -187,7 +191,7 @@ export class CallWriter {
 		const helper = this.helperName(callee);
 		if (helper) return this.helperCall(helper, e);
 		e = this.x.sub.inside.call(e);
-		const substituted = this.x.sub.call(e);
+		const substituted = this.x.sub.lent.call(e) ?? this.x.sub.call(e);
 		if (substituted) return substituted;
 		if (
 			callee.type === 'MemberExpression' &&
@@ -581,6 +585,13 @@ export class CallWriter {
 		return this.x.ctx.member(arg.value, arg);
 	}
 
+	/** A class of a hand-written program, which a variable can be named after: `const box = new Box()`. */
+	private ownClass(ts: string): string | null {
+		const own = this.ctx.imported.get(ts)?.name ?? ts;
+		const found = this.ctx.handwritten && this.ctx.program.classes.get(own.toLowerCase());
+		return found && found.name === own ? vbaIdentifier(own) : null;
+	}
+
 	/** `new Collection()`: `New Collection`. */
 	newObject(e: B.NewExpression): Out {
 		const refused = refusedGlobal(this.x, e.callee);
@@ -597,7 +608,7 @@ export class CallWriter {
 			);
 		const name =
 			e.callee.type === 'Identifier'
-				? this.x.name(e.callee.name)
+				? (this.ownClass(e.callee.name) ?? this.x.name(e.callee.name))
 				: (this.namespacedClass(e.callee) ?? this.x.text(e.callee as B.Expression));
 		// VBA has no `(New C).Member`: a function makes the object (desugar/calls.ts).
 		if (isReceiver(e) && e.callee.type === 'Identifier' && /^\w+$/.test(name))
@@ -623,6 +634,12 @@ export class CallWriter {
 
 	/** The VBA type a call returns, when known. */
 	resultType(e: B.CallExpression): VbaType | null {
+		const t = this.returned(e);
+		// The array a hand-written function gives is in a Variant.
+		return t && this.ctx.handwritten ? heldArray(t) : t;
+	}
+
+	private returned(e: B.CallExpression): VbaType | null {
 		const callee = e.callee;
 		const helper = this.helperName(callee);
 		if (helper) {
@@ -661,8 +678,7 @@ export class CallWriter {
 			return null;
 		}
 		if (callee.type === 'Identifier') {
-			const v = this.ctx.functionType(callee.name);
-			return v ?? null;
+			return this.ctx.functionType(callee.name) ?? this.given(this.x.kindOf(callee));
 		}
 		if (callee.type === 'MemberExpression' && callee.property.type === 'Identifier') {
 			if (
@@ -683,10 +699,16 @@ export class CallWriter {
 			const prop = callee.property.name.replace(/^get_/, '');
 			const member = owner?.members.get(lower(prop));
 			// A call of a function that a field holds gives what that function gives, not a function.
-			if (member?.kind === 'field' && member.type?.callable) return null;
-			return member?.type ?? null;
+			if (member?.kind === 'field' && member.type?.callable) return this.given(member.type);
+			return member ? member.type : this.given(this.x.kindOf(callee));
 		}
 		return null;
+	}
+
+	/** The object that calling a function value gives; of a basic value nothing is said. */
+	private given(t: VbaType | null): VbaType | null {
+		const gives = t?.callable && this.ctx.handwritten ? t.returns?.() : null;
+		return isStructured(gives) && !gives.promise ? gives : null;
 	}
 }
 

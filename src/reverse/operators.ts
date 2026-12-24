@@ -97,7 +97,7 @@ export class OperatorWriter {
 				const bool = (n: B.Node): boolean => this.x.kindOf(n)?.name === 'Boolean';
 				if (negated && bool(e.left) && bool(e.right)) return binaryOut('Xor', l, r);
 				if (this.x.isObject(e.left) || this.x.isObject(e.right)) {
-					const is = binaryOut('Is', l, r);
+					const is = binaryOut('Is', this.x.asObject(e.left, l), this.x.asObject(e.right, r));
 					return negated ? unaryOut('Not', is) : is;
 				}
 				return binaryOut(negated ? '<>' : '=', l, r);

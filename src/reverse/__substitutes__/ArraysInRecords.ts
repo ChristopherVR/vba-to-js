@@ -1,0 +1,56 @@
+// Arrays in records, Maps and arrays of arrays, changed where they are.
+class Shelf { by: Record<string, number[]> = {}; m = new Map<string, number[]>(); grid: number[][] = [[1], [2]]; }
+let ticks = 0;
+const next = () => 'k' + (ticks++ % 2);
+export function main(): void {
+	const rows: Record<string, number[]> = { a: [3, 1, 2], b: [] };
+	const items = [4, 5];
+	rows['c'] = items;
+	rows.a!.sort((x, y) => x - y);
+	rows['b']!.push(7, 8);
+	rows['b']!.push(...[9, 10]);
+	rows['b']!.unshift(6);
+	console.log(rows['a']!.join(), rows.b!.join(), rows.b!.pop(), rows.b!.shift(), rows.b!.join());
+	console.log(rows['b']!.splice(1, 1).join(), rows['b']!.join());
+	rows['a']!.reverse();
+	console.log(rows['a']!.join(), rows['a']!.length);
+	rows['a']!.length = 1; console.log(rows['a']!.join());
+	rows['a']!.length = 0; console.log(rows['a']!.length);
+	const m = new Map<string, number[]>();
+	m.set('k', [1]);
+	m.get('k')!.push(2); m.get('k')!.push(3, 4);
+	m.get('k')![0] = 9; m.get('k')![1]! += 5; m.get('k')![2]!++;
+	console.log(m.get('k')!.join(), m.get('k')!.length, m.get('k')!.pop());
+	m.get('k')!.sort((a, b) => a - b); m.get('k')!.reverse();
+	m.get('k')?.push(77);
+	m.get('zz')?.push(1);
+	console.log(m.get('k')!.join(), m.has('zz'));
+	m.get('k')!.length = 0; console.log(m.get('k')!.length);
+	const o = { list: [1, 2], deep: { grid: [[1, 2], [3]] } };
+	o.list.push(3); o.list[0] = 5; o.deep.grid[1]!.push(4); o.deep.grid[0]![1] = 8; o.deep.grid.push([5]);
+	o.deep.grid[2]!.push(6); o.deep.grid[0]!.sort((a, b) => b - a);
+	console.log(o.list.join(), o.deep.grid.map((r) => r.join('+')).join(), o.deep.grid[1]!.pop(), o.deep.grid[1]!.length);
+	o.list.length = 0; o.list.push(1); console.log(o.list.join());
+	const s = new Shelf();
+	s.by['q'] = []; s.by['q']!.push(1); s.by.q!.push(2); s.m.set('w', []); s.m.get('w')!.push(5);
+	s.grid[0]!.push(3); s.grid[1]![0] = 7;
+	console.log(s.by['q']!.join(), s.m.get('w')!.join(), s.grid.map((r) => r.join('+')).join());
+	const r2: Record<string, number[]> = { k0: [], k1: [] };
+	r2[next()]!.push(1); r2[next()]!.push(2); r2[next()]!.push(3);
+	r2[next()]![0]! += 10;
+	console.log(r2['k0']!.join(), r2['k1']!.join(), ticks);
+	const n = r2['k0']!.push(9); console.log(n, r2['k0']!.join());
+	(rows['new'] ??= []).push(1); (rows['new'] ??= []).push(2); console.log(rows['new']!.join());
+	const mm = new Map<string, Map<string, number[]>>([['a', new Map([['b', [1]]])]]);
+	mm.get('a')!.get('b')!.push(2); mm.get('a')!.get('b')![0] = 4; console.log(mm.get('a')!.get('b')!.join());
+	const list = [{ tags: ['x'] }, { tags: ['y'] }];
+	list[1]!.tags.push('z'); list[0]!.tags[0] = 'w';
+	for (const l of list) l.tags.push('!');
+	list.forEach((l) => l.tags.push('?'));
+	console.log(list.map((l) => l.tags.join('')).join());
+	const objs: Record<string, { n: number }[]> = { a: [{ n: 1 }] };
+	objs['a']![0]!.n = 5; objs['a']!.push({ n: 2 }); console.log(objs['a']!.map((x) => x.n).join());
+	rows['a'] = rows['b']!.filter((x) => x > 7).concat([1]); console.log(rows['a']!.join());
+	rows['a']!.fill(3); console.log(rows['a']!.join());
+	[rows['a']![0], rows['b']![0]] = [rows['b']![0]!, rows['a']![0]!]; console.log(rows['a']!.join(), rows['b']!.join());
+}

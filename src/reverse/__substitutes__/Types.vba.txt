@@ -55,7 +55,7 @@ Public Sub main()
     Const id As Variant = 42
     Dim s As Object
     Set s = TsSupport.NewObject("kind", "square", "size", 3)
-    Debug.Print TsSupport.ToText(id) & " " & TsSupport.ToText(s("kind")) & " " & CStr(s("size"))
+    Debug.Print TsSupport.ToText(id) & " " & s("kind") & " " & CStr(s("size"))
     Debug.Print TsSupport.ToText(Up) & " " & TsSupport.ToText(Left)
     Debug.Print Color_Green
     Debug.Print TsSupport.ToText(Limits_max - Limits_min)

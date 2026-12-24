@@ -12,7 +12,8 @@ import type { ExpressionWriter } from '../expressions';
 import { JsonPlaces } from './json-places';
 import { objectStatic } from './object-statics';
 import { atom, PREC, stringOut, wrap, type Out } from '../syntax';
-import { dictType, listType, typeNamed, type VbaType } from '../types';
+import { maybe, tupleType, valuesOf } from '../shapes';
+import { dictType, listType, typeNamed, VARIANT, type VbaType } from '../types';
 
 const BOOLEAN = typeNamed('Boolean');
 
@@ -105,6 +106,9 @@ export class CollectionWriter {
 		const name = memberName(e);
 		if (kind !== 'record' && name === 'size') return atom(`${object}.Count`);
 		if (kind !== 'record') return null;
+		// A key that is not there must not be added by reading it.
+		if (name !== null && this.json.isLoose(e))
+			return atom(`${this.support.call('DictGet')}(${object}, ${stringOut(name).text})`);
 		if (name !== null) return atom(`${object}(${stringOut(name).text})`);
 		return atom(
 			`${this.support.call('DictGet')}(${object}, ${this.x.text(e.property as B.Expression)})`,
@@ -189,7 +193,8 @@ export class CollectionWriter {
 	private deleteTarget(e: B.UnaryExpression): { object: string; key: string } | null {
 		const a = e.argument;
 		if (this.json.isPart(e.argument)) return this.json.removal(e.argument);
-		if (a.type !== 'MemberExpression' || this.dictOf(a.object) !== 'record') return null;
+		if (a.type !== 'MemberExpression') return null;
+		if (this.dictOf(a.object) !== 'record' && !this.x.types.isUnknown(a.object)) return null;
 		const name = memberName(a);
 		return {
 			object: this.x.text(a.object),
@@ -340,15 +345,26 @@ export class CollectionWriter {
 			return null;
 		const name = c.property.name;
 		if (c.object.type === 'Identifier' && c.object.name === 'Object') {
-			if (name === 'keys' || name === 'values' || name === 'entries') return listType();
-			if (name === 'assign') return dictType('record');
+			const [of] = e.arguments;
+			const from = of && this.x.ctx.handwritten ? this.x.kindOf(of) : null;
+			if (name === 'keys') return listType();
+			if (name === 'values') return listType((from?.dict && valuesOf(from)) || VARIANT);
+			if (name === 'entries')
+				return from?.dict ? listType(tupleType([typeNamed('String'), valuesOf(from)])) : listType();
+			if (name === 'assign') return from?.dict ? from : dictType('record');
 			return null;
 		}
-		const kind = this.dictOf(c.object);
-		if (!kind) return null;
+		const type = this.x.kindOf(c.object);
+		const kind = type?.dict;
+		if (!kind || !type) return null;
 		if (name === 'has' || name === 'delete' || name === 'hasOwnProperty') return BOOLEAN;
-		if (name === 'keys' || name === 'values' || name === 'entries') return listType();
-		if (name === 'set' || name === 'add') return dictType(kind);
+		const item = type.shape?.item?.() ?? null;
+		const key = type.shape?.key?.() ?? null;
+		if (name === 'get' && kind === 'map') return maybe(item);
+		if (name === 'keys') return listType(key ?? VARIANT);
+		if (name === 'values') return listType((kind === 'set' ? key : item) ?? VARIANT);
+		if (name === 'entries') return listType(tupleType(kind === 'set' ? [key, key] : [key, item]));
+		if (name === 'set' || name === 'add') return type;
 		return null;
 	}
 }

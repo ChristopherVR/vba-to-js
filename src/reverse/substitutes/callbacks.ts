@@ -6,6 +6,8 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, type Out } from '../syntax';
+import { isFunction } from '../desugar/rewrite';
+import { isStructured, maybe, part } from '../shapes';
 import { arrayElement, BIGINT, listType, typeNamed, VARIANT, type VbaType } from '../types';
 import { CALLBACK_METHODS, type InlineFunction } from './inline-callbacks';
 import { callbackOf, InlineCallback, type Callback } from './invoke';
@@ -73,7 +75,7 @@ export class CallbackWriter {
 		const t = this.x.kindOf(m.subject);
 		switch (m.name) {
 			case 'map':
-				return listType(this.givesBigInts(m.fn, arrayElement(t)) ? BIGINT : VARIANT);
+				return listType(this.gives(m.fn, arrayElement(t)));
 			case 'filter':
 			case 'sort':
 				return t ?? listType(VARIANT);
@@ -82,9 +84,23 @@ export class CallbackWriter {
 				return BOOLEAN;
 			case 'findIndex':
 				return LONG;
+			case 'find': {
+				// Undefined when there is none, which only a Variant (or an Object) holds.
+				const item = t?.list && part(t.list);
+				return item && (item.dict || item.list) ? maybe(item) : null;
+			}
 			default:
 				return null;
 		}
+	}
+
+	/** What a callback gives: `(x) => x * 2n` BigInts, `(x) => ({ x })` objects, or anything. */
+	private gives(fn: B.Node | undefined, item: VbaType | null): VbaType {
+		if (this.givesBigInts(fn, item)) return BIGINT;
+		if (!fn || !this.x.ctx.handwritten) return VARIANT;
+		const { statics } = this.x.ctx.program;
+		const t = isFunction(fn) ? statics.result(fn) : statics.of(fn)?.returns?.();
+		return isStructured(t) ? t : VARIANT;
 	}
 
 	/** Whether `(x) => x * 2n` gives BigInts, which other array methods must know. */
@@ -140,16 +156,17 @@ export class CallbackWriter {
 	}
 
 	/** The array as a variable sort can write to: a field or item is copied out and back. */
-	private writable(e: B.Expression): string {
+	private writable(at: B.Expression): string {
+		const { json } = this.x.sub.collections;
+		const e = json.settled(at) as B.Expression;
 		const text = this.x.text(e);
+		const origin = this.x.origin(e);
+		if (origin) this.after.push(...json.returned(origin, text));
 		if (this.x.isVariable(e, text)) return text;
 		const t = this.x.temp('items', null);
 		this.st.emit(`${t} = ${text}`);
 		// Only what can be stored to gets the sorted array back; a computed array is the result.
-		if (e.type === 'MemberExpression' || e.type === 'OptionalMemberExpression')
-			this.after.push(
-				this.x.sub.collections.json.putBack(e, this.x.alias(t, listType()), t) ?? `${text} = ${t}`,
-			);
+		this.after.push(...json.returned(e, t));
 		return t;
 	}
 
@@ -306,7 +323,9 @@ export class CallbackWriter {
 		const st = this.st;
 		const d = this.once(subject);
 		const k = this.x.temp('key', null);
-		const f = callbackOf(this.x, fn);
+		const { shape } = this.x.kindOf(subject) ?? {};
+		const key = shape?.key?.() ?? null;
+		const f = callbackOf(this.x, fn, [isSet ? key : (shape?.item?.() ?? null), key]);
 		// An error that a catch around a loop takes would leave the keys locked.
 		const { traps, loops } = this.x.proc;
 		const locked = this.x.ctx.handwritten && traps.length > 0 && loops.length > 0;

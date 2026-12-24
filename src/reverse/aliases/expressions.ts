@@ -1,0 +1,218 @@
+// Follows expressions: what each gives, and what it changes on the way.
+import type * as B from '@babel/types';
+import { isFunction } from '../desugar/rewrite';
+import { STEPS, plain, type State } from './events';
+import { either, Heap, NOTHING, type Value } from './heap';
+import { ChangeTracker } from './changes';
+
+/** What expressions give. */
+export abstract class ExpressionFlow extends ChangeTracker {
+	/** What `if (items)` finds for a parameter, where the call tells; null when it does not. */
+	protected truth(test: B.Node): boolean | null {
+		const e = plain(test);
+		if (e.type === 'UnaryExpression' && e.operator === '!') {
+			const inner = this.truth(e.argument);
+			return inner === null ? null : !inner;
+		}
+		if (e.type === 'BinaryExpression' && /^[!=]==?$/.test(e.operator)) {
+			const none = plain(e.right);
+			if (none.type !== 'Identifier' || none.name !== 'undefined') return null;
+			const found = this.truth(e.left);
+			return found === null ? null : found === e.operator.startsWith('!');
+		}
+		const b = e.type === 'Identifier' ? this.model.binding(e) : undefined;
+		return (b && this.sure.get(this.model.cell(b))) ?? null;
+	}
+
+	protected branches(all: readonly (() => void)[]): void {
+		const start = this.s;
+		const ends: State[] = [];
+		for (const run of all) {
+			this.s = start.clone();
+			this.dead = false;
+			run();
+			if (!this.dead) ends.push(this.s);
+		}
+		this.dead = true;
+		this.meet(ends);
+	}
+
+	/** Goes on from where the paths that lead here meet. */
+	protected meet(states: readonly State[]): void {
+		for (const state of states) {
+			this.s = this.dead ? state : this.join(this.s, state);
+			this.dead = false;
+		}
+	}
+
+	protected join(a: State, b: State): State {
+		return Heap.join(a, b, (h) => this.initial(h));
+	}
+
+	/** What an expression gives. */
+	protected eval(e: B.Node): Value {
+		if (++this.steps > STEPS || this.dead) return NOTHING;
+		switch (e.type) {
+			case 'Identifier': {
+				const h = this.cellOf(e);
+				if (!h) return NOTHING;
+				const b = this.model.binding(e);
+				if (b?.kind === 'function') return NOTHING;
+				const v = this.get(h, this.model.kind(e));
+				this.readHolder(h);
+				return v;
+			}
+			case 'ThisExpression': {
+				const self = this.frames.at(-1)?.self;
+				return self ? this.get(self, 'object') : NOTHING;
+			}
+			case 'MemberExpression':
+			case 'OptionalMemberExpression': {
+				const getter = this.model.getter(e);
+				if (getter) return this.enter(getter, [], this.eval(e.object), null, false);
+				const part = this.part(e);
+				const object = this.eval(e.object);
+				if (e.computed) this.eval(e.property);
+				return part ? this.read(object, part.step, e) : NOTHING;
+			}
+			case 'ParenthesizedExpression':
+			case 'TSAsExpression':
+			case 'TSNonNullExpression':
+			case 'TSSatisfiesExpression':
+			case 'TSTypeAssertion':
+			case 'AwaitExpression':
+				return this.eval(e.type === 'AwaitExpression' ? e.argument : e.expression);
+			case 'ArrayExpression': {
+				const items = e.elements.map((x) =>
+					!x
+						? NOTHING
+						: x.type === 'SpreadElement'
+							? this.items(this.eval(x.argument))
+							: this.eval(x),
+				);
+				const node = this.make(e, 'array');
+				const known = !e.elements.some((x) => x?.type === 'SpreadElement');
+				items.forEach((v, i) => this.put(node, known ? `k:${i}` : '*', v));
+				return new Set([node]);
+			}
+			case 'ObjectExpression':
+				return this.object(e);
+			case 'ConditionalExpression': {
+				this.eval(e.test);
+				const truth = this.truth(e.test);
+				if (truth !== null) return this.eval(truth ? e.consequent : e.alternate);
+				return this.choose([e.consequent, e.alternate]);
+			}
+			case 'LogicalExpression': {
+				const left = this.eval(e.left);
+				if (e.operator !== '&&' && this.truth(e.left)) return left;
+				return either(e.operator === '&&' ? NOTHING : left, this.choose([e.right, null]));
+			}
+			case 'SequenceExpression':
+				return e.expressions.map((x) => this.eval(x)).at(-1) ?? NOTHING;
+			case 'AssignmentExpression':
+				return this.assignment(e);
+			case 'UpdateExpression': {
+				this.eval(e.argument);
+				this.assignTo(e.argument, NOTHING, e);
+				return NOTHING;
+			}
+			case 'BinaryExpression':
+				this.eval(e.left);
+				this.eval(e.right);
+				return NOTHING;
+			case 'UnaryExpression':
+				this.eval(e.argument);
+				return NOTHING;
+			case 'TemplateLiteral':
+				for (const x of e.expressions) this.deep(this.eval(x));
+				return NOTHING;
+			case 'CallExpression':
+			case 'OptionalCallExpression':
+				return this.call(e);
+			case 'NewExpression':
+				return this.construct(e);
+			default:
+				return NOTHING;
+		}
+	}
+
+	protected choose(all: readonly (B.Node | null)[]): Value {
+		let out = NOTHING;
+		this.branches(all.map((e) => () => void (out = either(out, e ? this.eval(e) : NOTHING))));
+		return out;
+	}
+
+	protected object(e: B.ObjectExpression): Value {
+		const fields: [string, Value][] = [];
+		for (const p of e.properties) {
+			if (p.type === 'SpreadElement') {
+				const from = this.eval(p.argument);
+				for (const node of from) {
+					const names = new Set(this.s.items.get(node)?.keys() ?? []);
+					for (const n of this.model.types.of(p.argument)?.shape?.names ?? []) names.add(`k:${n}`);
+					for (const step of names) fields.push([step, this.read(new Set([node]), step, null)]);
+				}
+			} else if (p.type === 'ObjectProperty') {
+				const name = p.computed ? null : this.name(p.key);
+				fields.push([
+					name === null ? this.paths.step(p.key, null) : `k:${name}`,
+					this.eval(p.value),
+				]);
+			}
+		}
+		const node = this.make(e, 'record');
+		for (const [step, v] of fields) this.put(node, step, v);
+		return new Set([node]);
+	}
+
+	protected assignment(e: B.AssignmentExpression): Value {
+		const left = plain(e.left);
+		if (e.operator !== '=') {
+			const was = this.eval(left);
+			if (!/^(?:\?\?|\|\||&&)=$/.test(e.operator)) {
+				this.eval(e.right);
+				this.assignTo(left, NOTHING, e);
+				return NOTHING;
+			}
+			let out = was;
+			this.branches([
+				() => {
+					const v = this.eval(e.right);
+					this.assignTo(left, v, e);
+					out = either(out, v);
+				},
+				() => {},
+			]);
+			return out;
+		}
+		if (left.type === 'MemberExpression' && !left.computed && left.property.type === 'Identifier')
+			if (left.property.name === 'length' && this.model.kind(left.object) !== 'object') {
+				this.eval(e.right);
+				this.collapse(this.eval(left.object));
+				this.change(left.object, null, 'length', e);
+				return NOTHING;
+			}
+		const v = this.eval(e.right);
+		if (left.type === 'Identifier' && isFunction(plain(e.right))) {
+			const b = this.model.binding(left);
+			if (b) this.closures.set(this.model.cell(b), plain(e.right) as B.Function);
+		}
+		this.assignTo(left, v, e);
+		this.linked(left, e.right);
+		return v;
+	}
+
+	protected abstract call(e: B.CallExpression | B.OptionalCallExpression): Value;
+
+	protected abstract construct(e: B.NewExpression): Value;
+
+	/** Follows a function of the program from a call of it. */
+	protected abstract enter(
+		fn: B.Function,
+		args: readonly B.Node[],
+		self: Value | null,
+		call: B.CallExpression | B.NewExpression | null,
+		byRef: boolean,
+	): Value;
+}

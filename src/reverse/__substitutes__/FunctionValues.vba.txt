@@ -254,12 +254,12 @@ Public Function TsLambdamainlazy(ByVal env As FunctionValuesEnv, Optional ByVal 
         env.calls = env.calls + 1
         n = env.calls
     End If
-    If IsMissing(m) Or IsEmpty(m) Then TsSupport.LetAny m, n * 2
+    If IsMissing(m) And TypeName(m) = "Error" Or IsEmpty(m) Then TsSupport.LetAny m, n * 2
     TsLambdamainlazy = n + m
 End Function
 
 Public Function TsLambdamainLambda4(ByVal v As Variant, ByVal i As Variant, Optional ByVal whole As Variant) As Variant
-    If IsMissing(whole) Or IsEmpty(whole) Then whole = Array(9)
+    If IsMissing(whole) And TypeName(whole) = "Error" Or IsEmpty(whole) Then whole = Array(9)
     Dim value As Variant
     TsSupport.LetAny value, v + i + TsSupport.ArrayLength(whole)
     If IsObject(value) Then Set TsLambdamainLambda4 = value Else TsLambdamainLambda4 = value
@@ -442,12 +442,12 @@ Public Function RestItems(ParamArray items() As Variant) As Variant
     Dim out As Variant, n As Long, i As Long
     n = UBound(items)
     Do While n >= 0
-        If Not IsMissing(items(n)) Then Exit Do
+        If Not IsMissing(items(n)) Or TypeName(items(n)) <> "Error" Then Exit Do
         n = n - 1
     Loop
     out = Array()
     For i = 0 To n
-        If IsMissing(items(i)) Then ArrayPush out, Empty Else ArrayPush out, items(i)
+        If IsMissing(items(i)) And TypeName(items(i)) = "Error" Then ArrayPush out, Empty Else ArrayPush out, items(i)
     Next
     RestItems = out
 End Function

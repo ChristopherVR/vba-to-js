@@ -1,0 +1,53 @@
+// The names that keys of a program's Dictionaries can have. A member of a value of which nothing is
+// known is read by name when the program runs only if a Dictionary may be what holds it; a name
+// that only classes have is read as a member, as VBA does it itself.
+import type * as B from '@babel/types';
+import type { ClassInfo } from './class-info';
+import { isNode, rewrite } from './desugar/rewrite';
+import { keyOf } from './shapes';
+
+const lower = (s: string): string => s.toLowerCase();
+
+const calls = (n: B.Node, object: string, name: string): boolean =>
+	n.type === 'CallExpression' &&
+	n.callee.type === 'MemberExpression' &&
+	n.callee.object.type === 'Identifier' &&
+	n.callee.object.name === object &&
+	n.callee.property.type === 'Identifier' &&
+	n.callee.property.name === name;
+
+export class KeyNames {
+	private readonly keys = new Set<string>();
+	/** Whether keys come from text that is read when the program runs. */
+	private open = false;
+
+	constructor(
+		programs: readonly (B.Program | null | undefined)[],
+		private readonly classes: ReadonlyMap<string, ClassInfo>,
+	) {
+		for (const program of programs)
+			if (program)
+				rewrite(program, (n) => {
+					if (n.type === 'ObjectProperty' || n.type === 'TSPropertySignature') {
+						if (!isNode(n.key)) return;
+						const name = keyOf(n.key, n.computed);
+						if (name !== null) this.keys.add(name);
+					}
+					if (calls(n, 'JSON', 'parse') || calls(n, 'Object', 'fromEntries')) this.open = true;
+				});
+	}
+
+	/** Whether the program writes a key of that name, or reads keys when it runs. */
+	isKey(name: string): boolean {
+		return this.open || this.keys.has(name);
+	}
+
+	/** Whether a member of that name may be an item of a Dictionary. */
+	mayBeKey(name: string): boolean {
+		if (this.isKey(name)) return true;
+		// What a caught value is asked for.
+		if (/^(?:message|name|stack|cause)$/.test(name)) return false;
+		for (const { members } of this.classes.values()) if (members.has(lower(name))) return false;
+		return true;
+	}
+}

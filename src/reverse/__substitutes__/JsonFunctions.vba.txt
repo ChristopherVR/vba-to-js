@@ -152,7 +152,7 @@ Public Sub main()
     Dim o As Object
     Set o = TsSupport.NewObject("tags", Array(1, 2, 3), "n", 1)
     TsSupport.JsonStore o, 9, "tags", 0
-    Debug.Print TsSupport.JsonText(o) & " " & TsSupport.ToText(o("tags")(0))
+    Debug.Print TsSupport.JsonText(o) & " " & CStr(o("tags")(0))
 End Sub
 
 Public Function TsLambdamainLambda(ByVal k2 As String, ByVal x As Variant) As Variant
@@ -227,9 +227,7 @@ Public Sub functions()
     items2 = TsSupport.DictGet(TsSupport.JsonItem(TsSupport.DictGet(back, "items"), 0), "tags")
     TsSupport.ArrayPush items2, "w"
     back("items")(0)("tags") = items2
-    Dim value As Variant
-    TsSupport.LetAny value, TsSupport.DictGet(TsSupport.JsonItem(TsSupport.DictGet(back, "items"), 0), "id") + 41
-    If IsObject(value) Then Set back("items")(0)("id") = value Else back("items")(0)("id") = value
+    back("items")(0)("id") = TsSupport.DictGet(TsSupport.JsonItem(TsSupport.DictGet(back, "items"), 0), "id") + 41
     Dim items3 As Variant
     items3 = TsSupport.DictGet(back, "items")
     TsSupport.ArrayPush items3, TsSupport.NewObject("id", 2, "name", "m", "tags", Array())
@@ -247,9 +245,7 @@ Public Sub functions()
     TsSupport.LetAny m, TsSupport.JsonParse("{""a"":[{""v"":1},{""v"":2}]}")
     Dim x As Variant
     For Each x In TsSupport.DictGet(m, "a")
-        Dim value2 As Variant
-        TsSupport.LetAny value2, TsSupport.DictGet(x, "v") * 10
-        If IsObject(value2) Then Set x("v") = value2 Else x("v") = value2
+        x("v") = TsSupport.DictGet(x, "v") * 10
     Next
     m("a")(0)("v") = TsSupport.DictGet(TsSupport.JsonItem(TsSupport.DictGet(m, "a"), 0), "v") + 1
     Dim items5 As Variant
@@ -378,7 +374,7 @@ Public Sub parts()
     TsSupport.JsonStore typed, 5, "a", 0
     typed("b") = Array(1)
     Dim items6 As Variant
-    items6 = typed("b")
+    items6 = TsSupport.DictGet(typed, "b")
     TsSupport.ArrayPush items6, 3
     typed("b") = items6
     Debug.Print TsSupport.JsonText(typed)

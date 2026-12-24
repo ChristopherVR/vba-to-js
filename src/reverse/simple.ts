@@ -11,7 +11,7 @@ import { fileText } from './files';
 import { propertyStore, variantInvocation } from './function-shape';
 import { returnedValue } from './procedure-spec';
 import type { StatementWriter } from './statements';
-import { PREC, wrap } from './syntax';
+import { atom, PREC, wrap } from './syntax';
 import { VARIANT } from './types';
 import { boundsText, isDefault } from './variables';
 
@@ -36,6 +36,11 @@ export class SimpleWriter {
 		else this.st.line(s);
 	}
 
+	/** The lines of a call as a statement. */
+	lines(e: B.CallExpression): string[] {
+		return this.text(e, e) ?? [];
+	}
+
 	/** The VBA lines of an expression statement; null writes nothing (the trailing pragma, if any). */
 	private text(e: B.Expression, s: B.Node): string[] | null {
 		switch (e.type) {
@@ -46,7 +51,8 @@ export class SimpleWriter {
 			case 'CallExpression':
 				return this.x.order.run(e, (n) => {
 					const call = this.x.sub.inside.call(n);
-					return this.x.sub.callStatement(call) ?? this.call(call);
+					const { sub } = this.x;
+					return sub.lent.statement(call) ?? sub.callStatement(call) ?? this.call(call);
 				});
 			default:
 				return this.x.sub.expressionStatement(e, s);
@@ -395,7 +401,12 @@ export class SimpleWriter {
 			this.x.isObject(arg) ||
 			(!!proc.resultType?.object && !proc.resultType.list);
 		const text = this.x.text(arg);
-		if (known || !this.ctx.handwritten || set) return [`${set ? 'Set ' : ''}${target} = ${text}`];
+		const { resultType } = proc;
+		// An object that may be undefined: Nothing in a Function As Object, Empty in a Variant.
+		if (set && this.x.kindOf(arg)?.missing && !resultType?.object)
+			return [unknownStore(this.x, target, arg, text)];
+		if (set) return [`Set ${target} = ${this.x.asObject(arg, atom(text)).text}`];
+		if (known || !this.ctx.handwritten) return [`${target} = ${text}`];
 		return [unknownStore(this.x, target, arg, text)];
 	}
 }

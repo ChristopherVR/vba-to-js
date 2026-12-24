@@ -96,7 +96,7 @@ Tried:
     For i2 = LBound(handlers) To UBound(handlers)
         Dim h As Object
         Set h = handlers(i2)
-        result = TsSupport.ObjectText(h("name")) & TsSupport.ObjectText(h("order"))
+        result = h("name") & h("order")
         mapped(i2 - LBound(handlers)) = result
     Next
     Debug.Print CStr(kept2) & " " & Join(mapped, ",")
@@ -538,16 +538,6 @@ Private Function ErrorText(ByVal value As Variant) As String
     Else
         ErrorText = value.message
     End If
-End Function
-
-' A value as text, where an object may have a toString of its own.
-Public Function ObjectText(ByVal value As Variant) As String
-    ObjectText = ToText(value)
-    If Not IsObject(value) Then Exit Function
-    If value Is Nothing Then Exit Function
-    If TypeName(value) = "Dictionary" Then Exit Function
-    On Error Resume Next
-    ObjectText = value.toString()
 End Function
 
 ' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).

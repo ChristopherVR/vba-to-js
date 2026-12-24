@@ -88,10 +88,10 @@ End Function
 Public Function str(ByVal value As Object) As String
     If Not initialised Then Initialise
     Dim left As Variant
-    TsSupport.LetAny left, value("left")
+    left = value("left")
     Dim join As Variant
-    TsSupport.LetAny join, value("join")
-    str = TsSupport.ToText(left) & TsSupport.ToText(join) & TsSupport.JsonText(value)
+    join = value("join")
+    str = left & join & TsSupport.JsonText(value)
 End Function
 
 Public Sub main()
@@ -104,7 +104,7 @@ Public Sub main()
     Dim timer As Timer
     Set timer = TsSupport.NewTimer("cat")
     timer.round = 2
-    Debug.Print CStr(timer.round) & " " & CStr(timer.left) & " " & timer.replace("u") & " " & TsSupport.ToText(VBA.Join(timer.split, "/")) & " " & TsSupport.ToText(timer.isObject(timer))
+    Debug.Print CStr(timer.round) & " " & CStr(timer.left) & " " & timer.replace("u") & " " & VBA.Join(timer.split, "/") & " " & TsSupport.ToText(timer.isObject(timer))
     Dim c As Collection
     Set c = New Collection
     Debug.Print CStr(c.add(4)) & " " & VBA.Join(c.items, ",")

@@ -42,7 +42,7 @@ Public Sub main()
     Dim o As Object
     Set o = TsSupport.NewObject("a", 1)
     o("b") = 2
-    Debug.Print TsSupport.ToText(TsSupport.DictGet(o, "b")) & " " & TsSupport.ToText(o.Exists("a")) & " " & CStr(TsSupport.ArrayLength(TsSupport.KeysOf(o))) & " " & TsSupport.ToText(TsSupport.ReflectSet(o, "c", 3)) & " " & TsSupport.ToText(o("c"))
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(o, "b")) & " " & TsSupport.ToText(o.Exists("a")) & " " & CStr(TsSupport.ArrayLength(TsSupport.KeysOf(o))) & " " & TsSupport.ToText(TsSupport.ReflectSet(o, "c", 3)) & " " & TsSupport.ToText(TsSupport.DictGet(o, "c"))
     Debug.Print TsSupport.ToText(TsSupport.ReflectDelete(o, "a")) & " " & TsSupport.ToText(o.Exists("a"))
     Debug.Print CStr(two(5, 3)) & " " & CStr(TsSupport.NewPoint(1, 2).x)
     Dim p As Point

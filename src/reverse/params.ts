@@ -11,6 +11,7 @@ import type { ModuleContext, ProcedureContext } from './context';
 import { shortType } from './declaration-style';
 import { packedRests, passesOn, restAfterOptional } from './packed-rest';
 import { checkpoint } from './order/checkpoint';
+import { isPlain, isStructured } from './shapes';
 import type { StatementWriter } from './statements';
 import { VARIANT, heldArray, listType, type VbaType } from './types';
 import { isConstant, isDefault } from './variables';
@@ -24,6 +25,25 @@ export function annotated(
 	if (t?.type !== 'TSTypeAnnotation') return VARIANT;
 	const v = ctx.program.typeOf(t.typeAnnotation) ?? VARIANT;
 	return ctx.handwritten ? heldArray(v) : v;
+}
+
+/** What a callback's parameter without an annotation is given: a Variant that holds an object. */
+function contextual(n: B.Node, t: VbaType, ctx: ModuleContext): VbaType {
+	if (!ctx.handwritten || !isPlain(t) || (n as B.Identifier).typeAnnotation) return t;
+	const given = ctx.program.statics.given(n);
+	return isStructured(given) && !given.promise ? heldInVariant(given, ctx) : t;
+}
+
+/** The same type, of a Variant that need not hold the object. */
+function heldInVariant(t: VbaType, ctx: ModuleContext): VbaType {
+	const cls = t.base ?? (ctx.program.classes.has(t.name.toLowerCase()) ? t.name : null);
+	return {
+		...VARIANT,
+		...(t.list && { list: t.list }),
+		...(t.dict && { dict: t.dict }),
+		...(t.shape && { shape: t.shape }),
+		...(cls && { base: cls }),
+	};
 }
 
 export const arraySuffix = (t: VbaType): string => (t.array ? '()' : '');
@@ -45,6 +65,15 @@ function missingInitializer(node: B.Node | undefined, ctx: ModuleContext): boole
 		node.arguments[0]?.type === 'Identifier' &&
 		ctx.helpers.get(node.arguments[0].name) === 'Missing'
 	);
+}
+
+/**
+ * Whether an argument was left out. To Excel an empty array is missing too: `IsMissing(Array())`.
+ * TypeName, unlike IsArray, does not ask an object for its default member.
+ */
+function isMissing(name: string, t: VbaType): string {
+	const known = t.name !== 'Variant' || t.dict || t.object || t.callable || t.big;
+	return `IsMissing(${name})${known && !t.list ? '' : ` And TypeName(${name}) = "Error"`}`;
 }
 
 /** Events of a UserForm that declare every parameter ByRef, which their handlers must match. */
@@ -181,17 +210,13 @@ export class ParameterWriter {
 			optional = true;
 			// `x?: T` is undefined when left out: a Variant that is Empty then, as IsNullish expects.
 			if (this.ctx.handwritten && !t.array) {
-				const cls = t.base ?? (this.ctx.program.classes.has(t.name.toLowerCase()) ? t.name : null);
-				t = {
-					...VARIANT,
-					...(t.list && { list: t.list }),
-					...(t.dict && { dict: t.dict }),
-					...(cls && { base: cls }),
-				};
-				this.setup.push((st) => st.emit(`If IsMissing(${name}) Then ${name} = Empty`));
+				const missing = isMissing(name, t);
+				t = heldInVariant(t, this.ctx);
+				this.setup.push((st) => st.emit(`If ${missing} Then ${name} = Empty`));
 			}
 		}
-		this.proc.declare(node.name, { vbaName: name, type: t, ref: t.ref }, node);
+		const type = contextual(node, t, this.ctx);
+		this.proc.declare(node.name, { vbaName: name, type, ref: t.ref }, node);
 		// Arrays and user-defined types are always passed ByRef in VBA.
 		const named = t.name.toLowerCase();
 		const byRefOnly =
@@ -258,7 +283,10 @@ export class ParameterWriter {
 					: 'A default VBA cannot hold as a constant: the parameter is an Optional Variant, given its default when IsMissing',
 		);
 		this.setup.push((st) => {
-			const test = maybeEmpty ? `IsMissing(${name}) Or IsEmpty(${name})` : `IsMissing(${name})`;
+			// Without a type, the parameter has that of its default.
+			const known = left.typeAnnotation || t.list ? t : (st.x.kindOf(right) ?? t);
+			const missing = isMissing(name, known);
+			const test = maybeEmpty ? `${missing} Or IsEmpty(${name})` : missing;
 			const back = checkpoint(st.x);
 			const value = st.x.text(right);
 			if (st.proc.prelude.length === 0) {
@@ -280,7 +308,7 @@ export class ParameterWriter {
 	/** `{ a, b }: Point`: one parameter, unpacked into locals at the start of the body. */
 	private unpacked(node: B.ObjectPattern | B.ArrayPattern): string {
 		const name = this.proc.temp('arg');
-		const t = annotated(node, this.ctx);
+		const t = contextual(node, annotated(node, this.ctx), this.ctx);
 		this.proc.declare(name, { vbaName: name, type: t, ref: false });
 		this.ctx.substitute(
 			node,

@@ -75,7 +75,7 @@ Public Sub main()
     Debug.Print TsSupport.ToText(o.do_step(1)) & " " & CStr(o.x1) & " " & CStr(o.a_b)
     Dim plain As Object
     Set plain = TsSupport.NewObject("a-b", 1, CStr(Names("total")), 2)
-    Debug.Print TsSupport.ToText(TsSupport.DictGet(plain, "a-b")) & " " & TsSupport.ToText(TsSupport.DictGet(plain, Names("total"))) & " " & TsSupport.ToText(plain("total"))
+    Debug.Print CStr(TsSupport.DictGet(plain, "a-b")) & " " & TsSupport.ToText(TsSupport.DictGet(plain, Names("total"))) & " " & TsSupport.ToText(plain("total"))
 End Sub
 Public Function dyn() As String
     If Not initialised Then Initialise

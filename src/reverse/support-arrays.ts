@@ -106,12 +106,12 @@ Public Function RestItems(ParamArray items() As Variant) As Variant
 	Dim out As Variant, n As Long, i As Long
 	n = UBound(items)
 	Do While n >= 0
-		If Not IsMissing(items(n)) Then Exit Do
+		If Not IsMissing(items(n)) Or TypeName(items(n)) <> "Error" Then Exit Do
 		n = n - 1
 	Loop
 	out = Array()
 	For i = 0 To n
-		If IsMissing(items(i)) Then ArrayPush out, Empty Else ArrayPush out, items(i)
+		If IsMissing(items(i)) And TypeName(items(i)) = "Error" Then ArrayPush out, Empty Else ArrayPush out, items(i)
 	Next
 	RestItems = out
 End Function`,

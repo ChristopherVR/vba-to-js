@@ -13,6 +13,7 @@
 // the target of an assignment. Both write nothing unless two operands use the same place and one changes
 // it (`effects.ts`), so other code stays as it is.
 import type * as B from '@babel/types';
+import { isLentTo } from '../aliases/lent';
 import type { ExpressionWriter } from '../expressions';
 import { bare } from '../substitutes/bare';
 import { isNumber } from '../substitutes/numbers';
@@ -143,6 +144,7 @@ export class OperandOrder {
 			isObject: (n) => this.places.isObject(n),
 			isPlace: (n) => CHANGES_ARRAY.test(method) && !this.places.isObject(n),
 			isLent: (n) => {
+				if (isLentTo(e, n)) return true;
 				const at = bare(n);
 				if (!lends || at.type !== 'MemberExpression' || !at.computed) return false;
 				const t = x.kindOf(at);
@@ -250,7 +252,7 @@ export class OperandOrder {
 	}
 
 	/** An operand evaluated now: a name for the temporary it is in. */
-	private hold(e: B.Expression, asText = false): B.Expression {
+	hold(e: B.Expression, asText = false): B.Expression {
 		const { x } = this;
 		const type = x.kindOf(e);
 		const plain = !!type && !type.list && !type.array && !type.big;
@@ -272,6 +274,17 @@ export class OperandOrder {
 	/** Whether an expression does something besides giving its value. */
 	changesAnything(e: B.Node): boolean {
 		return this.places.active && this.places.effects(e).writes.size > 0;
+	}
+
+	writesOf(e: B.Node): ReadonlySet<string> {
+		return this.places.effects(e).writes;
+	}
+
+	/** The names of the place an expression is, for `writesOf`. */
+	placesOf(e: B.Expression): ReadonlySet<string> {
+		const at = bare(e);
+		if (at.type !== 'MemberExpression') return new Set();
+		return new Set(this.x.functions.placesOf(at, this.places.surroundings));
 	}
 
 	/** Whether the declarations before one have to be written first. */

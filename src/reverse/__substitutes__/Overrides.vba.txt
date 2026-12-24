@@ -84,7 +84,7 @@ Public Sub main()
     Debug.Print CStr(Cfg_next) & " " & CStr(getCfg_peek)
     Dim byName As Object
     Set byName = TsSupport.NewObject("a", TsSupport.NewTri())
-    Debug.Print TsSupport.ToText(TsSupport.DictGet(byName, "a").count)
+    Debug.Print CStr(TsSupport.DictGet(byName, "a").count)
     Dim best As Object
     Set best = Nothing
     Dim x2 As Variant

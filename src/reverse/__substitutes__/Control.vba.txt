@@ -104,7 +104,7 @@ Private Function find(ByRef grid As Variant, ByVal wanted As Double) As String
     Dim r As Long
     For r = 0 To TsSupport.ArrayLength(grid) - 1
         Dim c As Long
-        For c = 0 To TsSupport.Length(grid(r)) - 1
+        For c = 0 To TsSupport.ArrayLength(grid(r)) - 1
             If grid(r)(c) = wanted Then
                 found = r & "," & c
                 GoTo Done
@@ -205,15 +205,4 @@ Public Function ArrayLength(ByRef arr As Variant) As Long
     Exit Function
 NoBounds:
     ArrayLength = 0
-End Function
-
-' The length of a string, or the number of items of an array, Collection or Dictionary.
-Public Function Length(ByRef value As Variant) As Long
-    If IsArray(value) Then
-        Length = ArrayLength(value)
-    ElseIf IsObject(value) Then
-        Length = value.Count
-    Else
-        Length = Len(value)
-    End If
 End Function

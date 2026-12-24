@@ -122,7 +122,7 @@ export class DestructureWriter {
 				continue;
 			}
 			taken.push(key);
-			const known = type?.dict || type?.match || type?.json || this.x.classOf(holder);
+			const known = type?.dict || type?.match || type?.json || type?.base || this.x.classOf(holder);
 			const read: B.Expression = known
 				? ({
 						type: 'MemberExpression',
@@ -167,7 +167,11 @@ export class DestructureWriter {
 				right: value,
 				loc: target.loc,
 			} as B.AssignmentExpression);
-			const stored = held ?? this.x.store(this.x.text(target as B.Expression), value, text, null);
+			const { json } = this.x.sub.collections;
+			const stored =
+				held ??
+				json.putBack(target as B.Expression, value, text) ??
+				this.x.store(this.x.text(target as B.Expression), value, text, null);
 			for (const line of stored.split('\n')) this.st.emit(line);
 			return;
 		}
@@ -177,7 +181,7 @@ export class DestructureWriter {
 		}
 		// The variable is a Variant, but what is known of an object in it still tells its members.
 		const known = this.x.kindOf(value);
-		const type = known?.dict || known?.regex || known?.match || known?.json ? known : VARIANT;
+		const type = known && !known.array ? known : VARIANT;
 		const captured = this.x.sub.lambdas.env.capturedField(target);
 		if (captured) {
 			this.x.proc.bind(target.name, { vbaName: captured, type, ref: false });

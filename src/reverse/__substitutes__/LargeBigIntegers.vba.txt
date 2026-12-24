@@ -255,7 +255,7 @@ Public Sub programs()
     Dim r As Object
     Set r = TsSupport.NewObject("id", TsSupport.BigPower(CDec(2), CDec(70)), "n", 1)
     r("id") = TsSupport.BigAdd(r("id"), CDec(1))
-    Debug.Print CStr(TsSupport.ToText(r("id"))) & " " & TsSupport.ToText(r("id") > 5) & " " & TsSupport.ToText(TsSupport.BigSame(r("id"), TsSupport.BigAdd(TsSupport.BigPower(CDec(2), CDec(70)), CDec(1)))) & " " & Join(TsSupport.BigTexts(Array(TsSupport.BigPower(CDec(2), CDec(65)), CDec(7))), "+")
+    Debug.Print CStr(TsSupport.BigText(r("id"))) & " " & TsSupport.ToText(TsSupport.BigCompare(r("id"), 5) > 0) & " " & TsSupport.ToText(TsSupport.BigSame(r("id"), TsSupport.BigAdd(TsSupport.BigPower(CDec(2), CDec(70)), CDec(1)))) & " " & Join(TsSupport.BigTexts(Array(TsSupport.BigPower(CDec(2), CDec(65)), CDec(7))), "+")
     Dim seen As Object
     Set seen = TsSupport.NewSet()
     seen(TsSupport.BigText(TsSupport.BigPower(CDec(2), CDec(90)))) = True

@@ -15,6 +15,7 @@ import { JSON_PROCEDURES } from './support-json';
 import { FETCH_PROCEDURES } from './support-fetch';
 import { LOCALE_PROCEDURES } from './support-locale';
 import { MATH_PROCEDURES } from './support-math';
+import { MEMBER_PROCEDURES } from './support-members';
 import { MATCHER_PROCEDURES } from './support-matcher';
 import { PATTERN_PROCEDURES } from './support-pattern';
 import type { SupportProcedure } from './support-procedure';
@@ -32,6 +33,7 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...MATH_PROCEDURES,
 	...BASIC_PROCEDURES,
 	...VALUE_PROCEDURES,
+	...MEMBER_PROCEDURES,
 	...ARRAY_PROCEDURES,
 	...STRING_PROCEDURES,
 	...REGEXP_PROCEDURES,

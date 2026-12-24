@@ -1,0 +1,704 @@
+' warning substitute 2:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 3:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 4:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 5:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 6:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 7:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 8:53 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 8:42 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 8:81 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 8:76 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 8:36 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 9:1 A VBA class is a module of its own: Holder is written as a class module beside this one
+' warning substitute 18:15 A destructured parameter is one argument whose parts are copied to locals at the start
+' warning substitute 18:95 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 18:95 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 21:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 21:84 map is a loop over the array, with the callback written in place
+' warning substitute 28:80 map is a loop over the array, with the callback written in place
+' warning substitute 32:23 A Map is walked by its keys; each item is Array(key, value)
+' warning substitute 34:2 forEach is a loop over the array, with the callback written in place
+' warning substitute 35:10 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 36:48 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 36:48 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 36:83 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 37:51 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 37:116 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 37:86 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 37:21 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 39:90 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 39:28 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 40:14 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
+' warning substitute 40:32 map is a loop over the array, with the callback written in place
+' warning substitute 40:32 filter is a loop over the array, with the callback written in place
+' warning substitute 40:110 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 41:8 Destructuring is a temporary and one assignment per part
+' warning substitute 44:8 Destructuring is a temporary and one assignment per part
+' warning substitute 46:2 forEach is a loop over the array, with the callback written in place
+' warning substitute 47:28 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 47:28 find is a loop over the array, with the callback written in place
+' warning substitute 47:82 some is a loop over the array, with the callback written in place
+' warning substitute 48:16 reduce is a loop over the array, with the callback written in place
+' warning substitute 49:17 sort is an insertion sort written in place (stable, as in TypeScript)
+' warning substitute 49:17 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 50:38 map is a loop over the array, with the callback written in place
+' warning substitute 50:49 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 51:22 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 51:17 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 51:41 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 51:36 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 53:32 map is a loop over the array, with the callback written in place
+' warning substitute 54:15 map is a loop over the array, with the callback written in place
+' warning substitute 54:45 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 54:36 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 56:12 map is a loop over the array, with the callback written in place
+' warning substitute 56:71 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 56:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 57:38 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 58:30 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 58:15 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 60:36 k in o is Dictionary.Exists
+' warning substitute 61:48 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 62:37 ??= is an If around the assignment
+' warning substitute 62:48 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 64:27 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 64:20 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 64:14 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 66:15 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 66:46 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 66:35 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 50:50 A destructured parameter is one argument whose parts are copied to locals at the start
+' warning substitute 56:72 A destructured parameter is one argument whose parts are copied to locals at the start
+' warning substitute 6:41 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 6:22 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 6:81 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 6:72 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 6:108 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 6:99 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 6:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 7:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 7:51 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 10:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 11:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 10:17 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 10:10 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 11:27 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' ==== NestedObjects.bas
+Attribute VB_Name = "NestedObjects"
+Public initialised As Boolean
+' Members of objects in objects: from literals, types, functions, fields, callbacks and patterns.
+Private config As Object
+Public make As Object
+Public Function plain(ByVal n As Double) As Variant
+    If Not initialised Then Initialise
+    Set plain = TsSupport.NewObject("at", TsSupport.NewObject("x", n, "y", TsSupport.NewObject("z", n * 2)), "list", Array(TsSupport.NewObject("v", TsSupport.NewObject("w", n))))
+End Function
+Public Function sum(ByVal t As Object) As Double
+    If Not initialised Then Initialise
+    Dim s As Double
+    s = t("value")("n")
+    Dim k As Variant
+    For Each k In t("kids")
+        s = s + sum(k)
+    Next
+    sum = s
+End Function
+Public Function first(ByVal p As Object) As Variant
+    If Not initialised Then Initialise
+    Dim value2 As Variant
+    TsSupport.LetAny value2, p("items")(0)
+    If IsObject(value2) Then Set first = value2 Else first = value2
+End Function
+Public Function show(ByVal arg As Object) As String
+    If Not initialised Then Initialise
+    Dim parts As Variant
+    Set parts = arg("first")
+    Dim name As Variant
+    name = parts("name")
+    Dim tags As Variant
+    tags = parts("tags")
+    Dim second As Variant
+    TsSupport.LetAny second, TsSupport.DictGet(arg, "second")
+    Dim value3 As Variant
+    Dim subject As Variant
+    Dim value2 As String
+    value3 = Empty
+    Dim part As Variant
+    TsSupport.LetAny part, second
+    If Not TsSupport.IsNullish(part) Then
+        value3 = part("name")
+    End If
+    subject = value3
+    If TsSupport.IsNullish(subject) Then
+        value2 = "-"
+    Else
+        value2 = subject
+    End If
+    show = name & TsSupport.ArrayLength(tags) & value2
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    config("db")("port")("main") = 5
+    config("db")("port")("alt") = config("db")("port")("alt") + 1
+    Dim items2 As Variant
+    items2 = config("users")
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items2))
+    For i2 = LBound(items2) To UBound(items2)
+        Dim x As Object
+        Set x = items2(i2)
+        result = x("inner")("name")
+        If IsObject(result) Then Set mapped(i2 - LBound(items2)) = result Else mapped(i2 - LBound(items2)) = result
+    Next
+    Debug.Print CStr(config("db")("port")("main")) & " " & CStr(config("db")("port")("alt")) & " " & config("users")(1)("inner")("name") & " " & Join(mapped, ",")
+    Dim p As Object
+    Set p = plain(3)
+    p("at")("y")("z") = p("at")("y")("z") + 1
+    Debug.Print CStr(p("at")("x")) & " " & TsSupport.ToText(p("at")("y")("z")) & " " & CStr(p("list")(0)("v")("w")) & " " & TsSupport.ToText(plain(4)("at")("y")("z"))
+    Dim h As Holder
+    Set h = New Holder
+    h.move 2
+    h.move 3
+    h.state("pos")("y") = 9
+    Dim items3 As Variant
+    items3 = h.state("log")
+    Dim mapped2 As Variant
+    Dim result2 As Variant
+    Dim i3 As Long
+    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(items3))
+    For i3 = LBound(items3) To UBound(items3)
+        Dim l As Object
+        Set l = items3(i3)
+        result2 = l("tags")(0)
+        If IsObject(result2) Then Set mapped2(i3 - LBound(items3)) = result2 Else mapped2(i3 - LBound(items3)) = result2
+    Next
+    Debug.Print CStr(h.state("pos")("x")) & " " & CStr(h.pos("y")) & " " & h.state("log")(1)("name") & " " & CStr(TsSupport.ArrayLength(h.state("log"))) & " " & Join(mapped2, ",")
+    Set h.by("a") = make.Apply("A", 1)
+    TsSupport.DictGet(h.by, "a")("n") = 4
+    Debug.Print CStr(TsSupport.DictGet(h.by, "a")("n")) & " " & TsSupport.DictGet(h.by, "a")("tags")(1)
+    Dim item As Variant
+    Dim key As Variant
+    Dim items4 As Object
+    Set items4 = h.by
+    For Each key In items4.Keys
+        TsSupport.LetAny item, Array(key, items4(key))
+        Dim k As Variant
+        k = item(0)
+        Dim v As Variant
+        Set v = item(1)
+        Debug.Print k & " " & v("name") & " " & CStr(TsSupport.ArrayLength(v("tags")))
+    Next
+    For Each v In h.by.Items
+        Debug.Print CStr(v("n"))
+    Next
+    Dim items5 As Object
+    Set items5 = h.by
+    Dim key2 As Variant
+    For Each key2 In items5.Keys
+        Dim v2 As Object
+        Set v2 = items5(key2)
+        Dim k2 As String
+        k2 = key2
+        Debug.Print k2 & " " & v2("name")
+    Next
+    Set h.opt = TsSupport.NewObject("first", make.Apply("f", 1))
+    Dim value3 As Variant
+    Dim subject As Variant
+    Dim value2 As String
+    value3 = Empty
+    Dim part As Variant
+    TsSupport.LetAny part, TsSupport.DictGet(h.opt, "second")
+    If Not TsSupport.IsNullish(part) Then
+        value3 = part("name")
+    End If
+    subject = value3
+    If TsSupport.IsNullish(subject) Then
+        value2 = "none"
+    Else
+        value2 = subject
+    End If
+    Debug.Print show(h.opt) & " " & h.opt("first")("tags")(0) & " " & value2 & " " & show(TsSupport.NewObject("first", make.Apply("g", 1), "second", make.Apply("s", 2)))
+    Dim tree As Object
+    Set tree = TsSupport.NewObject("value", make.Apply("t", 1), "kids", Array(TsSupport.NewObject("value", make.Apply("k", 2), "kids", Array()), TsSupport.NewObject("value", make.Apply("k", 3), "kids", Array(TsSupport.NewObject("value", make.Apply("q", 4), "kids", Array())))))
+    Debug.Print CStr(sum(tree)) & " " & tree("kids")(1)("kids")(0)("value")("name")
+    Dim page As Object
+    Set page = TsSupport.NewObject("items", Array(make.Apply("i", 7), make.Apply("j", 8)), "next", Empty, "meta", TsSupport.NewObject("total", 2))
+    Dim mapped3 As Variant
+    Dim result4 As Variant
+    Dim i5 As Long
+    Dim items6 As Variant
+    items6 = page("items")
+    Dim kept As Variant
+    Dim result3 As Boolean
+    Dim i4 As Long
+    kept = Array()
+    For i4 = LBound(items6) To UBound(items6)
+        Dim i As Object
+        Set i = items6(i4)
+        result3 = i("n") > 7
+        If result3 Then TsSupport.ArrayPush kept, items6(i4)
+    Next
+    mapped3 = TsSupport.NewArray(TsSupport.ArrayLength(kept))
+    For i5 = LBound(kept) To UBound(kept)
+        Set i = kept(i5)
+        result4 = i("name")
+        If IsObject(result4) Then Set mapped3(i5 - LBound(kept)) = result4 Else mapped3(i5 - LBound(kept)) = result4
+    Next
+    Debug.Print TsSupport.ToText(TsSupport.GetMember(first(page), "name")) & " " & Join(mapped3, ",") & " " & CStr(page("meta")("total")) & " " & TsSupport.ToText(TsSupport.IsNullish(page("next")))
+    Dim parts As Variant
+    Set parts = config("db")
+    Dim port As Variant
+    Set port = parts("port")
+    Dim users As Variant
+    users = config("users")
+    port("main") = 11
+    Debug.Print CStr(config("db")("port")("main")) & " " & users(0)("inner")("name")
+    Dim parts2 As Variant
+    Set parts2 = p("at")
+    Dim y As Variant
+    Set y = parts2("y")
+    y("z") = 100
+    Debug.Print TsSupport.ToText(p("at")("y")("z"))
+    Dim names As Variant
+    names = Array()
+    Dim i6 As Long
+    For i6 = LBound(users) To UBound(users)
+        Dim u As Object
+        Set u = users(i6)
+        Dim i7 As Long
+        i7 = i6 - LBound(users)
+        TsSupport.ArrayPush names, u("inner")("name") & i7
+    Next
+    Dim found2 As Boolean
+    Dim result6 As Boolean
+    Dim i9 As Long
+    Dim value4 As Variant
+    value4 = Empty
+    Dim found As Variant
+    Dim result5 As Boolean
+    Dim i8 As Long
+    Dim part2 As Variant
+    found = Empty
+    For i8 = LBound(users) To UBound(users)
+        Set u = users(i8)
+        result5 = u("inner")("name") = "u1"
+        If result5 Then
+            TsSupport.LetAny found, users(i8)
+            Exit For
+        End If
+    Next
+    TsSupport.LetAny part2, found
+    If Not TsSupport.IsNullish(part2) Then
+        value4 = part2("inner")("name")
+    End If
+    found2 = False
+    For i9 = LBound(users) To UBound(users)
+        Set u = users(i9)
+        result6 = u("inner")("name") = "zz"
+        If result6 Then
+            found2 = True
+            Exit For
+        End If
+    Next
+    Debug.Print Join(names, ",") & " " & TsSupport.ToText(value4) & " " & TsSupport.ToText(found2)
+    Dim items7 As Variant
+    items7 = page("items")
+    Dim result7 As Variant
+    Dim i10 As Long
+    result7 = 0
+    For i10 = LBound(items7) To UBound(items7)
+        Dim s As Variant
+        TsSupport.LetAny s, result7
+        Set i = items7(i10)
+        TsSupport.LetAny result7, s + i("n")
+    Next
+    Dim total
+    TsSupport.LetAny total, result7
+    Dim items8 As Variant
+    items8 = TsSupport.ArrayConcat(page("items"))
+    Dim current As Variant
+    Dim j As Long
+    Dim result8 As Variant
+    Dim i11 As Long
+    For i11 = LBound(items8) + 1 To UBound(items8)
+        TsSupport.LetAny current, items8(i11)
+        j = i11 - 1
+        Do While j >= LBound(items8)
+            Dim a As Object
+            Set a = items8(j)
+            Dim b As Object
+            Set b = current
+            TsSupport.LetAny result8, b("n") - a("n")
+            If result8 <= 0 Then Exit Do
+            TsSupport.LetAny items8(j + 1), items8(j)
+            j = j - 1
+        Loop
+        TsSupport.LetAny items8(j + 1), current
+    Next
+    Dim sorted
+    sorted = items8
+    Dim mapped4 As Variant
+    Dim result9 As Variant
+    Dim i12 As Long
+    mapped4 = TsSupport.NewArray(TsSupport.ArrayLength(sorted))
+    For i12 = LBound(sorted) To UBound(sorted)
+        TsSupport.LetAny result9, TsSupport.MakeFunction(New NestedObjectsFn, 1, Nothing).Apply(sorted(i12), i12 - LBound(sorted))
+        If IsObject(result9) Then Set mapped4(i12 - LBound(sorted)) = result9 Else mapped4(i12 - LBound(sorted)) = result9
+    Next
+    Debug.Print TsSupport.ToText(total) & " " & sorted(0)("name") & " " & Join(mapped4, ",")
+    Dim grid
+    grid = Array(Array(TsSupport.NewObject("c", TsSupport.NewObject("d", 1))), Array(TsSupport.NewObject("c", TsSupport.NewObject("d", 2))))
+    grid(1)(0)("c")("d") = 6
+    Dim mapped5 As Variant
+    Dim result10 As Variant
+    Dim i13 As Long
+    mapped5 = TsSupport.NewArray(TsSupport.ArrayLength(grid))
+    For i13 = LBound(grid) To UBound(grid)
+        Dim r As Variant
+        TsSupport.LetAny r, grid(i13)
+        result10 = r(0)("c")("d")
+        If IsObject(result10) Then Set mapped5(i13 - LBound(grid)) = result10 Else mapped5(i13 - LBound(grid)) = result10
+    Next
+    Debug.Print CStr(grid(1)(0)("c")("d")) & " " & Join(mapped5, ",")
+    Dim mapped6 As Variant
+    Dim result11 As Object
+    Dim i14 As Long
+    mapped6 = TsSupport.NewArray(TsSupport.ArrayLength(users))
+    For i14 = LBound(users) To UBound(users)
+        Set u = users(i14)
+        Dim i15 As Long
+        i15 = i14 - LBound(users)
+        Set result11 = TsSupport.NewObject("u", u, "at", TsSupport.NewObject("i", i15))
+        Set mapped6(i14 - LBound(users)) = result11
+    Next
+    Dim wrap
+    wrap = mapped6
+    Debug.Print TsSupport.ToText(wrap(1)("at")("i")) & " " & wrap(1)("u")("inner")("name")
+    Dim items9 As Variant
+    items9 = TsSupport.Entries(TsSupport.NewObject("a", make.Apply("ea", 1), "b", make.Apply("eb", 2)))
+    Dim mapped7 As Variant
+    Dim result12 As Variant
+    Dim i16 As Long
+    mapped7 = TsSupport.NewArray(TsSupport.ArrayLength(items9))
+    For i16 = LBound(items9) To UBound(items9)
+        TsSupport.LetAny result12, TsSupport.MakeFunction(New NestedObjectsFn, 2, Nothing).Apply(items9(i16), i16 - LBound(items9))
+        If IsObject(result12) Then Set mapped7(i16 - LBound(items9)) = result12 Else mapped7(i16 - LBound(items9)) = result12
+    Next
+    Dim e
+    e = mapped7
+    Debug.Print Join(e, ",") & " " & TsSupport.NewObject("q", make.Apply("v", 5)).Items()(0)("name")
+    Dim copy As Object
+    Set copy = TsSupport.MergeObjects(p, TsSupport.NewObject("extra", TsSupport.NewObject("t", 1)))
+    copy("at")("x") = 77
+    copy("extra")("t") = 2
+    Debug.Print CStr(p("at")("x")) & " " & CStr(copy("extra")("t")) & " " & TsSupport.ToText(copy.Exists("at"))
+    Dim rec As Object
+    Set rec = TsSupport.NewObject()
+    Dim w As Variant
+    For Each w In Array("a", "b", "a")
+        If TsSupport.IsNullish(TsSupport.DictGet(rec, w)) Then
+            Set rec(w) = TsSupport.NewObject("hits", 0)
+        End If
+        TsSupport.DictGet(rec, w)("hits") = TsSupport.DictGet(rec, w)("hits") + 1
+    Next
+    Debug.Print CStr(TsSupport.DictGet(rec, "a")("hits")) & " " & CStr(TsSupport.DictGet(rec, "b")("hits")) & " " & Join(rec.Keys, ",")
+    Dim fns As Object
+    Set fns = TsSupport.NewObject("go", TsSupport.NewObject("run", TsSupport.MakeFunction(New NestedObjectsFn, 3, Nothing)))
+    Debug.Print TsSupport.ToText(fns("go")("run").Apply(4))
+    Dim choice As Object
+    If p("at")("x") > 5 Then
+        Set choice = p("at")
+    Else
+        Set choice = TsSupport.NewObject("x", 0, "y", TsSupport.NewObject("z", 0))
+    End If
+    Dim cond As Object
+    Set cond = choice
+    Debug.Print TsSupport.ToText(cond("y")("z"))
+End Sub
+
+Public Function TsLambdamainLambda(ByVal arg As Variant) As Variant
+    If Not initialised Then Initialise
+    Dim name As Variant
+    name = arg("name")
+    Dim n As Variant
+    n = arg("n")
+    TsLambdamainLambda = name & n
+End Function
+
+Public Function TsLambdamainLambda2(ByVal arg As Variant) As Variant
+    If Not initialised Then Initialise
+    Dim k As Variant
+    k = arg(0)
+    Dim v As Variant
+    Set v = arg(1)
+    TsLambdamainLambda2 = k & v("name") & v("n")
+End Function
+
+Public Function TsLambdamainLambda3(ByVal x As Double) As Variant
+    If Not initialised Then Initialise
+    Dim value2 As Variant
+    TsSupport.LetAny value2, x * 2
+    If IsObject(value2) Then Set TsLambdamainLambda3 = value2 Else TsLambdamainLambda3 = value2
+End Function
+
+Public Sub Initialise()
+    initialised = True
+    Set config = TsSupport.NewObject("db", TsSupport.NewObject("host", "h", "port", TsSupport.NewObject("main", 1, "alt", 2)), "users", Array(TsSupport.NewObject("inner", TsSupport.NewObject("name", "u0")), TsSupport.NewObject("inner", TsSupport.NewObject("name", "u1"))))
+    Set make = TsSupport.MakeFunction(New NestedObjectsFn, 4, Nothing)
+End Sub
+
+Public Function TsLambdaNestedObjectsmake(ByVal name As String, ByVal n As Double) As Object
+    If Not initialised Then Initialise
+    Set TsLambdaNestedObjectsmake = TsSupport.NewObject("name", name, "n", n, "tags", Array(name & "1", name & "2"))
+End Function
+' ==== Holder.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Holder"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public state As Object
+Public by As Object
+Public opt As Object
+Public Sub move(ByVal d As Double)
+    If Not NestedObjects.initialised Then NestedObjects.Initialise
+    state("pos")("x") = state("pos")("x") + d
+    Dim items2 As Variant
+    items2 = state("log")
+    TsSupport.ArrayPush items2, NestedObjects.make.Apply("m" & d, d)
+    state("log") = items2
+End Sub
+Public Property Get pos() As Variant
+    If Not NestedObjects.initialised Then NestedObjects.Initialise
+    Set pos = state("pos")
+End Property
+
+Private Sub Class_Initialize()
+    If Not NestedObjects.initialised Then NestedObjects.Initialise
+    Set state = TsSupport.NewObject("pos", TsSupport.NewObject("x", 1, "y", 2), "log", Array())
+    Set by = TsSupport.NewObject()
+End Sub
+' ==== NestedObjectsFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "NestedObjectsFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, NestedObjects.TsLambdamainLambda(a1)
+        Case 2
+            TsSupport.LetAny result, NestedObjects.TsLambdamainLambda2(a1)
+        Case 3
+            TsSupport.LetAny result, NestedObjects.TsLambdamainLambda3(a1)
+        Case 4
+            TsSupport.LetAny result, NestedObjects.TsLambdaNestedObjectsmake(a1, a2)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' A new Dictionary with the items of each given Dictionary in turn ({ ...a, ...b }).
+Public Function MergeObjects(ParamArray parts() As Variant) As Object
+    Dim out As Object, i As Long
+    Set out = CreateObject("Scripting.Dictionary")
+    For i = LBound(parts) To UBound(parts)
+        AssignObject out, parts(i)
+    Next
+    Set MergeObjects = out
+End Function
+
+' Copies the items of each source Dictionary into the target (Object.assign(target, ...sources)).
+Public Function AssignObject(ByVal target As Object, ParamArray sources() As Variant) As Object
+    Dim i As Long, key As Variant
+    For i = LBound(sources) To UBound(sources)
+        If IsObject(sources(i)) Then
+            If Not sources(i) Is Nothing Then
+                For Each key In sources(i).Keys
+                    If IsObject(sources(i)(key)) Then Set target(key) = sources(i)(key) Else target(key) = sources(i)(key)
+                Next
+            End If
+        End If
+    Next
+    Set AssignObject = target
+End Function
+
+' A Dictionary's items as an array of Array(key, value) pairs (Object.entries(o), m.entries()).
+Public Function Entries(ByVal d As Object) As Variant
+    Dim out As Variant, key As Variant
+    out = Array()
+    For Each key In d.Keys
+        ArrayPush out, Array(key, d(key))
+    Next
+    Entries = out
+End Function
+
+' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
+Public Function IsRecord(ByVal value As Object) As Boolean
+    IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
+End Function
+
+' value.name where the kind of the value is not known: Empty for a key that is not there.
+Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
+    Dim out As Variant
+    If IsObject(value) Then
+        If value Is Nothing Then Err.Raise 91
+        If IsRecord(value) Then
+            LetAny out, DictGet(value, name)
+        Else
+            LetAny out, CallByName(value, name, VbGet)
+        End If
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        Err.Raise 91
+    ElseIf name = "length" Then
+        If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
+    End If
+    If IsObject(out) Then Set GetMember = out Else GetMember = out
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function

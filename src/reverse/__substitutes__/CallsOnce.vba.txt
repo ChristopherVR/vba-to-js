@@ -37,9 +37,9 @@ Public Sub main()
     Dim parts2 As Object
     Set parts2 = first
     Dim a As Variant
-    TsSupport.LetAny a, parts2("a")
+    a = parts2("a")
     Dim b As Variant
-    TsSupport.LetAny b, parts2("b")
+    b = parts2("b")
     Dim items2 As Variant
     items2 = list
     Dim mapped As Variant
@@ -52,7 +52,7 @@ Public Sub main()
         TsSupport.LetAny result, n * 2
         If IsObject(result) Then Set mapped(i2 - LBound(items2)) = result Else mapped(i2 - LBound(items2)) = result
     Next
-    Debug.Print Join(mapped, ",") & " " & TsSupport.ToText(x) & " " & TsSupport.ToText(y) & " " & TsSupport.ToText(a) & " " & TsSupport.ToText(b)
+    Debug.Print Join(mapped, ",") & " " & CStr(x) & " " & CStr(y) & " " & CStr(a) & " " & CStr(b)
     Debug.Print CStr(made)
 End Sub
 ' ==== TsSupport.bas

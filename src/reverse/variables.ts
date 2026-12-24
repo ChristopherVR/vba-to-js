@@ -8,6 +8,7 @@ import { OPERATOR_OF_HELPER, isImplicitConversion } from '../bridge/names';
 import type { ProcedureContext } from './context';
 import { shortType } from './declaration-style';
 import type { ExpressionWriter } from './expressions';
+import { isPlain } from './shapes';
 import { stringOut } from './syntax';
 import { VARIANT, asClause, heldArray, typeNamed, type VbaType } from './types';
 
@@ -205,6 +206,7 @@ export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaT
 		if (annotation.type === 'TSAnyKeyword' && init) {
 			const given = x.kindOf(init);
 			if (given?.json || given?.match) return given;
+			if (x.types.isForeign(init)) return FOREIGN;
 		}
 		return typed(t);
 	}
@@ -225,7 +227,7 @@ export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaT
 	// A TypeScript number is a Double: `let total = 0` may hold 2.5 later.
 	if (x.ctx.handwritten && init?.type === 'NumericLiteral' && t.name === 'Long')
 		return typeNamed('Double');
-	return t;
+	return isPlain(t) && x.ctx.handwritten && init && x.types.isForeign(init) ? FOREIGN : t;
 }
 
 /** The parameter `refTo(() => x, ...)` stands for as the value of a local. */
@@ -237,6 +239,9 @@ function ownPlace(init: B.CallExpression, x: ExpressionWriter): string | null {
 		? get.body.name
 		: null;
 }
+
+/** A value of the host, of which only its own documentation tells what it is. */
+const FOREIGN: VbaType = { ...VARIANT, foreign: true };
 
 /** A declarator as VBA: the declaration and what its initial value needs. */
 export function declare(

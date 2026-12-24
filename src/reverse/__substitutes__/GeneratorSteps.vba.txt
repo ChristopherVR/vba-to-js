@@ -334,14 +334,14 @@ Public Function fail2(ByVal message As String) As Boolean
     Err.Raise vbObjectError + 513, , message
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
     Set takeNext = TsSupport.NewIteratorStep(Not more, current)
 End Function
 Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny returned, value
     Dim more As Boolean
     more = finish
@@ -492,14 +492,14 @@ Public Function fail2(ByVal message As String) As Boolean
     Err.Raise vbObjectError + 513, , message
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
     Set takeNext = TsSupport.NewIteratorStep(Not more, current)
 End Function
 Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny returned, value
     Dim more As Boolean
     more = finish
@@ -687,14 +687,14 @@ Public Function fail2(ByVal message As String) As Boolean
     Err.Raise vbObjectError + 513, , message
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
     Set takeNext = TsSupport.NewIteratorStep(Not more, current)
 End Function
 Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny returned, value
     Dim more As Boolean
     more = finish
@@ -874,14 +874,14 @@ Public Function fail2(ByVal message As String) As Boolean
     Err.Raise vbObjectError + 513, , message
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
     Set takeNext = TsSupport.NewIteratorStep(Not more, current)
 End Function
 Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny returned, value
     Dim more As Boolean
     more = finish
@@ -1085,14 +1085,14 @@ Public Function fail2(ByVal message As String) As Boolean
     Err.Raise vbObjectError + 513, , message
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
     Set takeNext = TsSupport.NewIteratorStep(Not more, current)
 End Function
 Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny returned, value
     Dim more As Boolean
     more = finish
@@ -1152,7 +1152,7 @@ Public Function moveNext() As Boolean
                 at = 1
             Case 1
                 If position < TsSupport.ArrayLength(rows) Then
-                    TsSupport.LetAny row, rows(position)
+                    row = rows(position)
                     position2 = 0
                     at = 4
                 Else
@@ -1221,14 +1221,14 @@ Public Function fail2(ByVal message As String) As Boolean
     Err.Raise vbObjectError + 513, , message
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
     Set takeNext = TsSupport.NewIteratorStep(Not more, current)
 End Function
 Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny returned, value
     Dim more As Boolean
     more = finish
@@ -1252,7 +1252,7 @@ Attribute VB_Exposed = False
 Public value As Variant
 Public done As Boolean
 Public Sub Init3(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
-    If IsMissing(valueGiven) Then valueGiven = Empty
+    If IsMissing(valueGiven) And TypeName(valueGiven) = "Error" Then valueGiven = Empty
     TsSupport.LetAny value, valueGiven
     done = doneGiven
 End Sub

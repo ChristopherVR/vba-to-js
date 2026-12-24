@@ -31,7 +31,7 @@ Public Sub main()
     End If
     Dim h As Variant
     For Each h In hits("one two  Three")
-        Debug.Print TsSupport.ToText(h("at")) & " " & TsSupport.ToText(h("word"))
+        Debug.Print CStr(h("at")) & " " & h("word")
     Next
     Dim none
     TsSupport.LetAny none, TsSupport.StrMatchPlace("abc", TsSupport.NewRegExp("z"))
@@ -74,7 +74,7 @@ Public Sub main()
     value = found(2)
     Dim bang As Variant
     bang = found(3)
-    Debug.Print TsSupport.ToText(key) & " " & TsSupport.ToText(value) & " " & TsSupport.ToText(IsEmpty(bang)) & " " & Join(TsSupport.ArraySlice(TsSupport.MatchItems(found), 1, 3), "+") & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.MatchItems(found))))
+    Debug.Print key & " " & value & " " & TsSupport.ToText(IsEmpty(bang)) & " " & Join(TsSupport.ArraySlice(TsSupport.MatchItems(found), 1, 3), "+") & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.MatchItems(found))))
     Debug.Print TsSupport.NewRegExp(".").Replace("a.b", "$$_$$+$$") & " " & TsSupport.ToText(TsSupport.IsNullish(TsSupport.StrMatchPlace("x" & ChrW(8232) & "y", TsSupport.NewRegExp("x.y")))) & " " & CStr(TsSupport.ArrayLength(TsSupport.StrSplitBy("a b", TsSupport.NewRegExp("\s"))))
     Debug.Print Join(TsSupport.ArraySlice(TsSupport.StrSplitBy("a-b-c", TsSupport.NewRegExp("-")), 0, 2), ",") & " " & TsSupport.ToText(TypeName(TsSupport.NewRegExp("a.c")) = "RegExp")
     Dim at As Double

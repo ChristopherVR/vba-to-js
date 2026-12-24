@@ -158,16 +158,14 @@ Public Sub main()
     old9 = i
     i = i + 1
     grid(old8)(kept21) = old9
-    Dim value3 As Variant
     Dim old10 As Double
-    Dim kept23 As Variant
+    Dim kept23 As Double
     Dim kept22 As Variant
     TsSupport.LetAny kept22, i - 1
-    TsSupport.LetAny kept23, grid(kept22)(0)
+    kept23 = grid(kept22)(0)
     old10 = i
     i = i - 1
-    TsSupport.LetAny value3, kept23 + old10
-    If IsObject(value3) Then Set grid(kept22)(0) = value3 Else grid(kept22)(0) = value3
+    grid(kept22)(0) = kept23 + old10
     Dim mapped As Variant
     Dim result As String
     Dim i2 As Long
@@ -184,12 +182,12 @@ Public Sub main()
     p = nextValue
     Set parts = both(p)
     Dim b As Variant
-    TsSupport.LetAny b, parts("b")
+    b = parts("b")
     Dim c As Variant
-    TsSupport.LetAny c, parts("c")
+    c = parts("c")
     Dim q As Double
     q = nextValue
-    Debug.Print CStr(p) & " " & TsSupport.ToText(b) & " " & TsSupport.ToText(c) & " " & CStr(q)
+    Debug.Print CStr(p) & " " & CStr(b) & " " & CStr(c) & " " & CStr(q)
     Dim old11 As Double
     Dim r2 As Double
     r2 = i
@@ -210,7 +208,7 @@ Public Sub main()
     TsSupport.ArrayPush xs, (xs(0))
     Debug.Print CStr(TsSupport.ArrayPush(xs, (xs(1)), TsSupport.ArrayLength(xs))) & " " & Join(xs, ",")
     Dim tally As Tally
-    Set tally = New tally
+    Set tally = New Tally
     tally.run
     Debug.Print Join(tally.log, ",") & " " & Join(tally.counts, ",") & " " & CStr(tally.at)
     Dim items2 As Variant

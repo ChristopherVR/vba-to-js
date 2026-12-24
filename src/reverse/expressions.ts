@@ -19,6 +19,7 @@ import type { ProgramFunctions } from './order/functions';
 import type { ClassInfo } from './program-info';
 import type { StatementWriter } from './statements';
 import { Substitutes } from './substitutes/index';
+import { bare } from './substitutes/bare';
 import { atom, isCall, numberOut, stringOut, type Out } from './syntax';
 import { VARIANT, type VbaType } from './types';
 
@@ -189,6 +190,19 @@ export class ExpressionWriter {
 	}
 
 	private aliases = 0;
+	private readonly origins = new Map<string, B.Expression>();
+
+	/** Says where the value of an alias was read, for an array that is changed there. */
+	comesFrom(alias: B.Identifier, e: B.Expression): B.Identifier {
+		this.origins.set(alias.name, e);
+		return alias;
+	}
+
+	/** Where the value of an alias was read. */
+	origin(e: B.Node): B.Expression | undefined {
+		const at = bare(e);
+		return at.type === 'Identifier' ? this.origins.get(at.name) : undefined;
+	}
 
 	/** A temporary variable of a type (Variant when unknown), declared in the prelude. */
 	temp(base: string, type: VbaType | null): string {
@@ -206,13 +220,18 @@ export class ExpressionWriter {
 	 */
 	store(target: string, value: B.Node, text: string, type: VbaType | null = null): string {
 		const t = type ?? this.kindOf(value);
-		if (value.type === 'NullLiteral' || (t?.object && !t.array && !t.list))
-			return `Set ${target} = ${text}`;
-		if (t && (t.name !== 'Variant' || t.list || t.array || t.big)) return `${target} = ${text}`;
+		const object = !!t?.object && !t.array && !t.list;
+		const missing = object && this.mayMiss(value, t);
+		if (value.type === 'NullLiteral' || (object && !missing)) return `Set ${target} = ${text}`;
+		// A variable or field for an object cannot hold Empty; a Dictionary's item can.
+		if (missing && type && !type.missing && !target.endsWith(')'))
+			return `Set ${target} = ${this.asObject(value, atom(text)).text}`;
+		if (!missing && t && (t.name !== 'Variant' || t.list || t.array || t.big))
+			return `${target} = ${text}`;
 		// A local declared with a type of its own takes a plain store (LetAny needs a Variant).
 		const as = /^[A-Za-z_]\w*$/.test(target) ? this.proc.declaredAs(target) : undefined;
 		if (as === 'Object' || (as !== undefined && this.ctx.program.classes.has(as.toLowerCase())))
-			return `Set ${target} = ${text}`;
+			return `Set ${target} = ${this.asObject(value, atom(text)).text}`;
 		if (as && as !== 'Variant') return `${target} = ${text}`;
 		if (/^[A-Za-z_]\w*$/.test(target) && !this.isOwnProperty(target))
 			return `${this.ctx.generated.support.call('LetAny')} ${target}, ${text}`;
@@ -229,6 +248,19 @@ export class ExpressionWriter {
 			this.before(() => this.st.emit(`${this.ctx.generated.support.call('LetAny')} ${v}, ${text}`));
 		}
 		return `If IsObject(${v}) Then Set ${target} = ${v} Else ${target} = ${v}`;
+	}
+
+	/** Whether a value that is an object may be undefined, which is Empty and no object. */
+	private mayMiss(e: B.Node, t: VbaType | null = this.kindOf(e)): boolean {
+		if (!this.ctx.handwritten) return false;
+		if (e.type === 'Identifier' && e.name === 'undefined') return true;
+		return !!t?.missing || !!this.kindOf(e)?.missing;
+	}
+
+	/** An object where VBA wants one: Nothing for one that is undefined. */
+	asObject(e: B.Node, out: Out): Out {
+		if (!this.isObject(e) || !this.mayMiss(e)) return out;
+		return atom(`${this.ctx.generated.support.call('ObjectOf')}(${out.text})`);
 	}
 
 	/** Whether a text is a variable, which gives its value again: a bare name may also be a call. */

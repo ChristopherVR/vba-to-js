@@ -16,9 +16,15 @@ import { declarationOf, fileHeader } from './file-header';
 import { ProgramFunctions } from './order/functions';
 import type { TsSource } from './source';
 
+import { KeyNames } from './key-names';
+import { isPlain, isStructured } from './shapes';
+import { StaticTypes } from './static-types';
 import { ModuleUses } from './module-uses';
 
 export { declarationOf, isHelpersSource } from './file-header';
+import { asType, type Generics } from './desugar/type-parameters';
+import { find } from './desugar/rewrite';
+import type { Generic } from './shapes';
 import { heldArray, VARIANT, vbaTypeOf, type TypeNames, type VbaType } from './types';
 
 export type { ClassInfo, MemberInfo } from './class-info';
@@ -77,9 +83,16 @@ export class ProgramInfo implements TypeNames {
 	readonly enumMembers = new Map<string, number>();
 	/** Type aliases that stand for another type (`type Id = number`), by lower-case name. */
 	private readonly aliases = new Map<string, B.TSType>();
+	private readonly generics = new Map<string, Generic>();
+	/** What the classes of the program say they implement. */
+	private readonly implemented = new Set<string>();
 	private readonly classNames = new Set<string>();
 	/** Set where the writers find that VBScript.RegExp will not do: the program is written again. */
 	needsOwnRegexps = false;
+	/** The keys the objects of hand-written files have. */
+	readonly keys: KeyNames;
+	/** The types of hand-written files, read before they are written. */
+	readonly statics: StaticTypes;
 	/** What the modules of hand-written files use of each other's variables. */
 	readonly uses: ModuleUses;
 	private readonly bases: Bases;
@@ -103,6 +116,8 @@ export class ProgramInfo implements TypeNames {
 			const handwritten = !fileHeader(f.source, helpersModule).translated;
 			for (const s of f.source.program?.body ?? []) this.name(s, handwritten);
 		}
+		for (const f of files)
+			if (!fileHeader(f.source, helpersModule).translated) this.localTypes(f.source.program);
 		// Pass 2: each module.
 		files.forEach((f, i) => {
 			for (const info of this.module(f.fileName, f.source, i)) {
@@ -113,6 +128,40 @@ export class ProgramInfo implements TypeNames {
 			}
 		});
 		this.uses = new ModuleUses(this.files);
+		const byHand = this.files.filter((m) => m.handwritten).map((m) => m.source.program);
+		this.keys = new KeyNames([...new Set(byHand)], this.classes);
+		this.statics = new StaticTypes(
+			this,
+			[...new Set(byHand)].filter((p) => !!p),
+		);
+		for (const m of this.files) if (m.handwritten) this.infer(m);
+	}
+
+	/** Adds what functions, methods and variables without an annotation give, for objects. */
+	private infer(m: ModuleInfo): void {
+		for (const s of m.source.program?.body ?? []) {
+			const d = declarationOf(s);
+			if (d.type === 'FunctionDeclaration' && d.id && m.functions.get(lower(d.id.name)) === null) {
+				const t = d.returnType ? null : this.statics.result(d);
+				if (isStructured(t)) m.functions.set(lower(d.id.name), t);
+			}
+			if (d.type === 'VariableDeclaration')
+				for (const v of d.declarations) {
+					if (v.id.type !== 'Identifier' || v.id.typeAnnotation || !v.init) continue;
+					const known = m.variables.get(lower(v.id.name));
+					const t = known && isPlain(known) ? this.statics.of(v.init) : null;
+					if (isStructured(t)) m.variables.set(lower(v.id.name), t);
+				}
+			if (d.type !== 'ClassDeclaration' || !d.id) continue;
+			const members = this.classes.get(lower(d.id.name))?.members;
+			for (const f of d.body.body) {
+				if (f.type !== 'ClassMethod' || f.computed || f.key.type !== 'Identifier') continue;
+				const known = members?.get(lower(f.key.name));
+				if (!known || known.type || f.returnType || f.kind === 'set') continue;
+				const t = this.statics.result(f);
+				if (isStructured(t)) members?.set(lower(f.key.name), { ...known, type: t });
+			}
+		}
 	}
 
 	/**
@@ -122,14 +171,19 @@ export class ProgramInfo implements TypeNames {
 	 */
 	private name(s: B.Statement, handwritten: boolean): void {
 		const d = declarationOf(s);
-		if (d.type === 'ClassDeclaration' && d.id) this.classNames.add(lower(d.id.name));
+		if (d.type === 'ClassDeclaration' && d.id) {
+			this.classNames.add(lower(d.id.name));
+			for (const i of handwritten ? (d.implements ?? []) : [])
+				if (i.type === 'TSExpressionWithTypeArguments' && i.expression.type === 'Identifier')
+					this.implemented.add(lower(i.expression.name));
+		}
+		if (d.type === 'TSInterfaceDeclaration' || d.type === 'TSTypeAliasDeclaration') {
+			const { generic } = d as Generics;
+			if (generic) this.generics.set(lower(d.id.name), generic);
+		}
 		if (d.type === 'TSInterfaceDeclaration') {
 			if (isMethodInterface(d)) this.classNames.add(lower(d.id.name));
-			else if (handwritten)
-				this.aliases.set(lower(d.id.name), {
-					type: 'TSTypeLiteral',
-					members: d.body.body,
-				} as B.TSTypeLiteral);
+			else if (handwritten) this.aliases.set(lower(d.id.name), asType(d));
 			else this.record(d.id.name, d.body.body);
 		}
 		if (d.type === 'TSTypeAliasDeclaration') {
@@ -153,6 +207,22 @@ export class ProgramInfo implements TypeNames {
 			for (const m of members)
 				this.enumMembers.set(lower(m), (this.enumMembers.get(lower(m)) ?? 0) + 1);
 		}
+	}
+
+	/** The types that functions declare, where the name stands for one of them only. */
+	private localTypes(program: B.Program | null | undefined): void {
+		const local = new Map<string, B.TSType | null>();
+		const top = new Set<B.Node>((program?.body ?? []).map(declarationOf));
+		const isType = (n: B.Node): n is B.TSInterfaceDeclaration | B.TSTypeAliasDeclaration =>
+			n.type === 'TSInterfaceDeclaration' || n.type === 'TSTypeAliasDeclaration';
+		for (const d of find(program, isType)) {
+			const key = lower(d.id.name);
+			if (top.has(d) || (d.type === 'TSInterfaceDeclaration' && isMethodInterface(d))) continue;
+			local.set(key, local.has(key) ? null : asType(d));
+		}
+		for (const [key, type] of local)
+			if (!this.aliases.has(key) && !this.classNames.has(key) && !this.records.has(key))
+				this.aliases.set(key, type ?? ({ type: 'TSAnyKeyword' } as B.TSAnyKeyword));
 	}
 
 	private record(name: string, fields: readonly B.Node[]): void {
@@ -237,6 +307,14 @@ export class ProgramInfo implements TypeNames {
 		return this.aliases.get(lower(name)) ?? null;
 	}
 
+	generic(name: string): Generic | null {
+		return this.generics.get(lower(name)) ?? null;
+	}
+
+	isImplemented(name: string): boolean {
+		return this.implemented.has(lower(name)) && this.aliases.has(lower(name));
+	}
+
 	/** The type of a TypeScript annotation (Variant when absent or unsupported). */
 	typeOf(t: B.TSType | null | undefined): VbaType | null {
 		return vbaTypeOf(t, this).type;
@@ -272,7 +350,7 @@ export class ProgramInfo implements TypeNames {
 					const type =
 						this.typeOf(t) && t
 							? shared(this.typeOf(t) ?? VARIANT, handwritten)
-							: ((handwritten ? initialType(v.init) : null) ?? VARIANT);
+							: ((handwritten ? initialType(v.init, this) : null) ?? VARIANT);
 					variables.set(lower(v.id.name), type);
 					if (
 						s.type === 'ExportNamedDeclaration' &&

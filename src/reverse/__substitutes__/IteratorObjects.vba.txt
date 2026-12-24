@@ -103,7 +103,7 @@ Finally:
     On Error GoTo 0
     steps.finish
     If pending Then Err.Raise errNumber, errSource, errDescription
-    Debug.Print TsSupport.ToText(Join(listOf(TsSupport.NewCount(3)), ","))
+    Debug.Print Join(listOf(TsSupport.NewCount(3)), ",")
     Debug.Print TsSupport.ToText(TsSupport.MaxOf(listOf(TsSupport.NewCount(4))))
     Dim parts As Variant
     parts = pair
@@ -313,7 +313,7 @@ Attribute VB_Exposed = False
 Public value As Variant
 Public done As Boolean
 Public Sub Init5(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
-    If IsMissing(valueGiven) Then valueGiven = Empty
+    If IsMissing(valueGiven) And TypeName(valueGiven) = "Error" Then valueGiven = Empty
     TsSupport.LetAny value, valueGiven
     done = doneGiven
 End Sub

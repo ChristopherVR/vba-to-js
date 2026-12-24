@@ -88,13 +88,13 @@ Public Sub main()
         Dim n As Variant
         Dim i2 As Long
         Dim items As Variant
-        items = TsSupport.ItemsOf(row)
+        items = row
         For i2 = LBound(items) To UBound(items)
             TsSupport.LetAny n, items(i2)
             If TsSupport.JsRemainder(n, 2) = 0 Then
                 GoTo Continue
             End If
-            Debug.Print "odd" & " " & TsSupport.ToText(n)
+            Debug.Print "odd" & " " & CStr(n)
         Next
 Continue:
     Next
@@ -129,13 +129,13 @@ Continue:
             items3 = pairs.Keys
             For i4 = LBound(items3) To UBound(items3)
                 TsSupport.LetAny item, Array(items3(i4), pairs(items3(i4)))
-                TsSupport.LetAny k, item(0)
+                k = item(0)
                 Dim list As Variant
-                TsSupport.LetAny list, item(1)
+                list = item(1)
                 If k = "q" And i > 0 Then
                     GoTo Continue2
                 End If
-                Debug.Print CStr(i) & " " & TsSupport.ToText(s) & " " & TsSupport.ToText(k) & " " & TsSupport.ToText(Join(list, "+"))
+                Debug.Print CStr(i) & " " & s & " " & k & " " & Join(list, "+")
             Next
         Next
 Continue2:
@@ -180,11 +180,12 @@ Continue2:
         keys = names.Keys
         For i8 = LBound(keys) To UBound(keys)
             TsSupport.LetAny key2, keys(i8)
-            TsSupport.LetAny s, key2
-            If s = "y" Then
-                Err.Raise vbObjectError + 513, , "no " & TsSupport.ToText(s) & i
+            Dim s2 As String
+            s2 = key2
+            If s2 = "y" Then
+                Err.Raise vbObjectError + 513, , "no " & s2 & i
             End If
-            Debug.Print TsSupport.ToText(s)
+            Debug.Print s2
         Next
         On Error GoTo 0
         GoTo Tried
@@ -264,20 +265,6 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
-End Function
-
-' What For Each walks in a value, as an array.
-Public Function ItemsOf(ByVal value As Variant) As Variant
-    Dim out As Variant, item As Variant
-    If IsArray(value) Then
-        ItemsOf = value
-        Exit Function
-    End If
-    out = Array()
-    For Each item In value
-        ArrayPush out, item
-    Next
-    ItemsOf = out
 End Function
 
 ' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).

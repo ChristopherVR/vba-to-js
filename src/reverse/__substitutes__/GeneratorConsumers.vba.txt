@@ -92,7 +92,7 @@ Public Sub main()
         End If
         Debug.Print CStr(n)
     Loop
-    Debug.Print TsSupport.ToText(Join(listOf(take(3, naturals(10))), ",")) & " " & TsSupport.ToText(Join(listOf(take(2, Array(7, 8, 9))), ","))
+    Debug.Print Join(listOf(take(3, naturals(10))), ",") & " " & Join(listOf(take(2, Array(7, 8, 9))), ",")
     Dim steps3 As NoisySteps
     Set steps3 = noisy
     Do While steps3.moveNext
@@ -322,7 +322,7 @@ Public Function finish() As Boolean
     TsSupport.LetAny current, returned
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
@@ -446,7 +446,7 @@ Public Function finish() As Boolean
     TsSupport.LetAny current, returned
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
@@ -503,7 +503,7 @@ Public Function finish() As Boolean
     TsSupport.LetAny current, returned
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
@@ -552,7 +552,7 @@ Public Function finish() As Boolean
     TsSupport.LetAny current, returned
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
@@ -684,7 +684,7 @@ Public Function finish() As Boolean
     TsSupport.LetAny current, returned
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
@@ -738,7 +738,7 @@ Public Function finish() As Boolean
     TsSupport.LetAny current, returned
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
@@ -776,7 +776,7 @@ Public Function finish() As Boolean
     TsSupport.LetAny current, Empty
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
@@ -795,7 +795,7 @@ Attribute VB_Exposed = False
 Public value As Variant
 Public done As Boolean
 Public Sub Init5(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
-    If IsMissing(valueGiven) Then valueGiven = Empty
+    If IsMissing(valueGiven) And TypeName(valueGiven) = "Error" Then valueGiven = Empty
     TsSupport.LetAny value, valueGiven
     done = doneGiven
 End Sub

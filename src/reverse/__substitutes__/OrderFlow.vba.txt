@@ -253,42 +253,42 @@ Continue2:
     Dim o As Object
     Set o = TsSupport.NewObject("n", 1)
     Dim value2 As Variant
-    Dim kept9 As Variant
-    TsSupport.LetAny kept9, o("n")
+    Dim kept9 As Double
+    kept9 = o("n")
     value2 = Empty
     Dim part As Variant
-    TsSupport.LetAny part, o("list")
+    part = TsSupport.DictGet(o, "list")
     If Not TsSupport.IsNullish(part) Then
         Dim items As Variant
-        items = o("list")
+        items = TsSupport.DictGet(o, "list")
         Dim result2 As Long
-        Dim old6 As Variant
+        Dim old6 As Double
         old6 = o("n")
         o("n") = o("n") + 1
         result2 = TsSupport.ArrayPush(items, old6)
         o("list") = items
         value2 = result2
     End If
-    Debug.Print TsSupport.ToText(kept9) & " " & TsSupport.ToText(value2) & " " & TsSupport.ToText(o("n"))
+    Debug.Print CStr(kept9) & " " & TsSupport.ToText(value2) & " " & CStr(o("n"))
     o("list") = Array(1)
     Dim value3 As Variant
-    Dim kept10 As Variant
-    TsSupport.LetAny kept10, o("n")
+    Dim kept10 As Double
+    kept10 = o("n")
     value3 = Empty
     Dim part2 As Variant
-    TsSupport.LetAny part2, o("list")
+    part2 = TsSupport.DictGet(o, "list")
     If Not TsSupport.IsNullish(part2) Then
         Dim items2 As Variant
-        items2 = o("list")
+        items2 = TsSupport.DictGet(o, "list")
         Dim result3 As Long
-        Dim old7 As Variant
+        Dim old7 As Double
         old7 = o("n")
         o("n") = o("n") + 1
         result3 = TsSupport.ArrayPush(items2, old7)
         o("list") = items2
         value3 = result3
     End If
-    Debug.Print TsSupport.ToText(kept10) & " " & TsSupport.ToText(value3) & " " & TsSupport.ToText(o("n")) & " " & Join(o("list"), ",")
+    Debug.Print CStr(kept10) & " " & TsSupport.ToText(value3) & " " & CStr(o("n")) & " " & Join(TsSupport.DictGet(o, "list"), ",")
 End Sub
 
 Public Function TsLambdamainbump(ByVal env As OrderFlowEnv) As Double
@@ -395,7 +395,7 @@ Public Function moveNext() As Boolean
     Loop
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
-    If IsMissing(value) Then value = Empty
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
     TsSupport.LetAny sent, value
     Dim more As Boolean
     more = moveNext
@@ -418,7 +418,7 @@ Attribute VB_Exposed = False
 Public value As Variant
 Public done As Boolean
 Public Sub Init(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
-    If IsMissing(valueGiven) Then valueGiven = Empty
+    If IsMissing(valueGiven) And TypeName(valueGiven) = "Error" Then valueGiven = Empty
     TsSupport.LetAny value, valueGiven
     done = doneGiven
 End Sub
@@ -497,6 +497,16 @@ Public Function NewObject(ParamArray pairs() As Variant) As Object
         End If
     Next
     Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
 End Function
 
 ' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items

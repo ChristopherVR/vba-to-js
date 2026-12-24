@@ -37,6 +37,8 @@ export class HeldArrays {
 	/** `()` before the index of an item that is read through a late-bound member. */
 	gap(base: B.Node, text: string): string {
 		if (!this.x.ctx.handwritten || text.endsWith(')')) return '';
+		// `Object.keys(o)[0]`: the index would go to the method of the Dictionary.
+		if (/\.(?:Keys|Items)$/.test(text)) return '()';
 		const e = bare(base);
 		if (e.type === 'Identifier') return /\.Parent\.\w+$/.test(text) ? '()' : '';
 		if (e.type !== 'MemberExpression' && e.type !== 'OptionalMemberExpression') return '';

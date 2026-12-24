@@ -34,6 +34,7 @@
 ' warning substitute 86:15 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 88:12 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 89:14 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 89:14 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
 ' warning substitute 89:31 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 89:31 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
 ' warning substitute 27:17 A field cannot have an initial value in VBA: Class_Initialize sets it
@@ -83,10 +84,10 @@ Public Sub groups()
         TsSupport.LetAny current, items4(i2)
         j = i2 - 1
         Do While j >= LBound(items4)
-            Dim x As Variant
-            TsSupport.LetAny x, items4(j)
-            Dim y As Variant
-            TsSupport.LetAny y, current
+            Dim x As String
+            x = items4(j)
+            Dim y As String
+            y = current
             Dim choice As Long
             If x < y Then
                 choice = -1
@@ -102,7 +103,7 @@ Public Sub groups()
     Next
     by("a") = items4
     Dim items5 As Variant
-    items5 = by("a")
+    items5 = TsSupport.DictGet(by, "a")
     TsSupport.ArrayReverse items5
     by("a") = items5
     Dim items6 As Variant
@@ -110,8 +111,8 @@ Public Sub groups()
     Dim result2 As Variant
     TsSupport.LetAny result2, TsSupport.ArrayPop(items6)
     by("a") = items6
-    Dim n
-    TsSupport.LetAny n, result2
+    Dim n As Variant
+    n = result2
     Dim items7 As Variant
     items7 = TsSupport.DictGet(by, "b")
     Dim current2 As Variant
@@ -128,7 +129,7 @@ Public Sub groups()
         TsSupport.LetAny items7(j2 + 1), current2
     Next
     by("b") = items7
-    Debug.Print TsSupport.JsonText(by) & " " & TsSupport.ToText(n) & " " & TsSupport.ToText(TsSupport.Length(TsSupport.DictGet(by, "c")))
+    Debug.Print TsSupport.JsonText(by) & " " & TsSupport.ToText(n) & " " & CStr(TsSupport.ArrayLength(TsSupport.DictGet(by, "c")))
     Dim p
     TsSupport.LetAny p, TsSupport.JsonParse("{""x"":{""l"":[3,1,2]},""rows"":[[2,1]]}")
     Dim items8 As Variant
@@ -209,17 +210,11 @@ Public Sub counts()
             c(w) = 0
         End If
         c(w) = TsSupport.DictGet(c, w) + 1
-        Dim value As Variant
-        TsSupport.LetAny value, TsSupport.DictGet(c, w) + 2
-        If IsObject(value) Then Set c(w) = value Else c(w) = value
-        Dim value2 As Variant
-        TsSupport.LetAny value2, TsSupport.DictGet(c, w) - 1
-        If IsObject(value2) Then Set c(w) = value2 Else c(w) = value2
+        c(w) = TsSupport.DictGet(c, w) + 2
+        c(w) = TsSupport.DictGet(c, w) - 1
     Next
-    Dim value3 As Variant
-    TsSupport.LetAny value3, TsSupport.DictGet(c, "a") * 3
-    If IsObject(value3) Then Set c("a") = value3 Else c("a") = value3
-    c("a") = c("a") - 1
+    c("a") = TsSupport.DictGet(c, "a") * 3
+    c("a") = TsSupport.DictGet(c, "a") - 1
     Const k = "b"
     c(k) = TsSupport.DictGet(c, k) - 1
     Debug.Print TsSupport.JsonText(c)
@@ -231,14 +226,14 @@ Public Sub counts()
     Set s = TsSupport.NewObject()
     For Each w In Array("x", "y")
         Dim subject As Variant
-        Dim value4 As Variant
+        Dim value As Variant
         TsSupport.LetAny subject, TsSupport.DictGet(s, w)
         If TsSupport.IsNullish(subject) Then
-            value4 = ""
+            value = ""
         Else
-            TsSupport.LetAny value4, subject
+            TsSupport.LetAny value, subject
         End If
-        s(w) = value4 & w
+        s(w) = value & w
         s(w) = TsSupport.DictGet(s, w) & "!"
     Next
     Debug.Print TsSupport.JsonText(s)
@@ -249,7 +244,7 @@ Public Sub casts()
     Set o = TsSupport.NewObject("tags", Array(1, 2), "m", TsSupport.NewObject("a", Array(1)))
     TsSupport.JsonStore o, 5, "tags", 0
     TsSupport.JsonStore o, 6, "tags", 1
-    TsSupport.JsonStore o, o("tags")(1) + 1, "tags", 1
+    TsSupport.JsonStore o, TsSupport.DictGet(o, "tags")(1) + 1, "tags", 1
     TsSupport.JsonStore o, 9, "m", "a", 0
     Dim h As Holder
     Set h = New Holder
@@ -379,13 +374,13 @@ Public Sub numbers()
     Dim part As Variant
     TsSupport.LetAny part, s
     If Not TsSupport.IsNullish(part) Then
-        TsSupport.LetAny value, part.length
+        TsSupport.LetAny value, TsSupport.GetMember(part, "length")
     End If
     value3 = Empty
     Dim part2 As Variant
     TsSupport.LetAny part2, s
     If Not TsSupport.IsNullish(part2) Then
-        TsSupport.LetAny value3, part2.length
+        TsSupport.LetAny value3, TsSupport.GetMember(part2, "length")
     End If
     TsSupport.LetAny subject, value3
     If TsSupport.IsNullish(subject) Then
@@ -436,9 +431,7 @@ Public Sub bump(ByVal k As String)
     TsSupport.LetAny value2, value + 1
     If IsObject(value2) Then Set n(k) = value2 Else n(k) = value2
     n(k) = TsSupport.DictGet(n, k) + 1
-    Dim value3 As Variant
-    TsSupport.LetAny value3, TsSupport.DictGet(n, k) + 10
-    If IsObject(value3) Then Set n(k) = value3 Else n(k) = value3
+    n(k) = TsSupport.DictGet(n, k) + 10
 End Sub
 
 Private Sub Class_Initialize()
@@ -609,6 +602,29 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
     Set MakeFunction = fn
 End Function
 
+' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
+Public Function IsRecord(ByVal value As Object) As Boolean
+    IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
+End Function
+
+' value.name where the kind of the value is not known: Empty for a key that is not there.
+Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
+    Dim out As Variant
+    If IsObject(value) Then
+        If value Is Nothing Then Err.Raise 91
+        If IsRecord(value) Then
+            LetAny out, DictGet(value, name)
+        Else
+            LetAny out, CallByName(value, name, VbGet)
+        End If
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        Err.Raise 91
+    ElseIf name = "length" Then
+        If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
+    End If
+    If IsObject(out) Then Set GetMember = out Else GetMember = out
+End Function
+
 ' The number of items of an array (0 for one without bounds yet).
 Public Function ArrayLength(ByRef arr As Variant) As Long
     If Not IsArray(arr) Then Exit Function
@@ -617,17 +633,6 @@ Public Function ArrayLength(ByRef arr As Variant) As Long
     Exit Function
 NoBounds:
     ArrayLength = 0
-End Function
-
-' The length of a string, or the number of items of an array, Collection or Dictionary.
-Public Function Length(ByRef value As Variant) As Long
-    If IsArray(value) Then
-        Length = ArrayLength(value)
-    ElseIf IsObject(value) Then
-        Length = value.Count
-    Else
-        Length = Len(value)
-    End If
 End Function
 
 ' A new array of n Empty items (new Array(n), the result of xs.map).

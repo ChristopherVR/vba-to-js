@@ -1,0 +1,184 @@
+// The VBA types the reverse translator knows: a VBA type name, whether it is an array and how
+// many dimensions, whether it is a class (its values are stored with `Set`), whether a parameter of
+// it is ByRef, and what the substitutes know of what it holds.
+import type * as B from '@babel/types';
+
+export interface Field {
+	/** Null when nothing tells what the field holds. */
+	readonly type: VbaType | null;
+	/** Whether the field may be left out. */
+	readonly optional: boolean;
+}
+
+export interface Shape {
+	/** A field by name; undefined for a name the shape does not tell. */
+	field(name: string): Field | undefined;
+	/** The names of the fields that are known. */
+	readonly names: readonly string[];
+	/** What every key gives (a Record, a Map, an index signature). */
+	readonly item?: () => VbaType | null;
+	/** What the keys of a Map or the values of a Set are. */
+	readonly key?: () => VbaType | null;
+}
+
+/** What a Dictionary stands for: a `Map`, a `Set` or an object with string keys. */
+export type DictKind = 'map' | 'set' | 'record';
+
+/** A VBA type as the reverse translator tracks it. */
+export interface VbaType {
+	/** `Long`, `String`, `Variant`, `Object`, a class, a user-defined type or an enum. */
+	readonly name: string;
+	readonly fixedStringWidth?: number | string;
+	readonly declarationStyle?: 'suffix' | 'default';
+	/** A `NullableString`, which starts as the null string rather than "". */
+	readonly nullText?: boolean;
+	/** The class of an object declared As Object, as one of a class that extends it may be there. */
+	readonly base?: string;
+	/** Whether it is an array of `name` (`Dim a() As Long`). */
+	readonly array: boolean;
+	/** The rank of an array (`T[][]` is 2), 0 when not an array. */
+	readonly rank: number;
+	/** Whether a value of the type is an object reference (assigned with `Set`). */
+	readonly object: boolean;
+	/** Whether the TypeScript type was `Ref<T>`: a ByRef parameter or a reference cell. */
+	readonly ref: boolean;
+	/** A Scripting.Dictionary standing for a Map, Set or object. */
+	readonly dict?: DictKind;
+	/** What a Dictionary or a tuple holds, as far as it is known. */
+	readonly shape?: Shape;
+	/** A TypeScript array held in a Variant (`Array(...)`), with its items' type when known. */
+	readonly list?: VbaType;
+	/** A BigInt: a Decimal in a Variant. */
+	readonly big?: boolean;
+	/** A promise of the support module. */
+	readonly promise?: boolean;
+	/** What a promise was rejected with, or an Error held as a value: its message. */
+	readonly error?: boolean;
+	/** A symbol: a text no other value has. */
+	readonly symbol?: boolean;
+	/** What fetch answers: the request object. */
+	readonly response?: boolean;
+	/** What JSON.parse gave, or a part of it: a Dictionary, an array or a value. */
+	readonly json?: boolean;
+	/** A VBScript.RegExp, with its flags and group names when they are known. */
+	readonly regex?: PatternFacts;
+	/** What a regular expression matched, an array of the text and its groups. */
+	readonly match?: PatternFacts;
+	/** A value that TypeScript may have as undefined, which only a Variant can hold. */
+	readonly missing?: boolean;
+	/** A function value: an object whose `Apply` method calls the function. */
+	readonly callable?: boolean;
+	/** What calling the function gives. */
+	readonly returns?: () => VbaType | null;
+	/** A value the host gives. */
+	readonly foreign?: boolean;
+}
+
+export interface PatternFacts {
+	readonly flags?: string;
+	/** The name of each group, null for one without. */
+	readonly groups?: readonly (string | null)[];
+	/** The numbers of the groups that may have no part in a match, when the pattern is known. */
+	readonly loose?: readonly number[];
+	/** Of a match: a Dictionary that has its position too, not an array. */
+	readonly place?: boolean;
+}
+
+export const VARIANT: VbaType = {
+	name: 'Variant',
+	array: false,
+	rank: 0,
+	object: false,
+	ref: false,
+};
+
+export const scalar = (name: string, object = false): VbaType => ({ ...VARIANT, name, object });
+
+/** A value type by its VBA name (`Long`, `String`). */
+export const typeNamed = (name: string): VbaType => scalar(name);
+
+/** A Dictionary-backed type. */
+export const dictType = (dict: DictKind): VbaType => ({ ...scalar('Object', true), dict });
+
+/** A BigInt. */
+export const BIGINT: VbaType = { ...VARIANT, big: true };
+
+/** What JSON.parse gives. */
+export const JSON_VALUE: VbaType = { ...VARIANT, json: true };
+
+/** A promise. */
+export const PROMISE: VbaType = { ...scalar('Object', true), promise: true };
+
+/** An Error held as a value. */
+export const ERROR_VALUE: VbaType = { ...VARIANT, error: true };
+
+export const regexType = (regex: PatternFacts = {}): VbaType => ({
+	...scalar('Object', true),
+	regex,
+});
+
+/** What a group matched: undefined when it had no part in the match. */
+export const MISSING_STRING: VbaType = { ...scalar('String'), missing: true };
+
+/** A match of `regex`: an array of its text and groups, or a Dictionary with its place besides. */
+export const matchType = (match: PatternFacts, place = false): VbaType =>
+	place ? { ...VARIANT, match: { ...match, place } } : { ...VARIANT, list: MISSING_STRING, match };
+
+/** A function value. */
+export const CALLABLE: VbaType = { ...scalar('Object', true), callable: true };
+
+/** A TypeScript array held in a Variant, with the type of its items. */
+export const listType = (item: VbaType = VARIANT): VbaType => ({ ...VARIANT, list: item });
+
+export function arrayElement(type: VbaType | null): VbaType | null {
+	if (!type) return null;
+	if (type.list) return type.list;
+	if (type.json) return type;
+	if (!type.array) return null;
+	return { ...type, array: type.rank > 1, rank: type.rank - 1 };
+}
+
+/** What a generic interface or alias was written as, for `Box<number>`. */
+export interface Generic {
+	readonly names: readonly string[];
+	readonly type: B.TSType;
+}
+
+/** What a name stands for, as far as the types go. */
+export interface TypeNames {
+	/** Whether `name` is a class of the program (or a host class such as `Range`). */
+	isClass(name: string): boolean;
+	/** Whether `name` is a user-defined type or an enum of the program. */
+	isRecordOrEnum(name: string): boolean;
+	/** Whether other classes of the program extend the class `name`. */
+	isBase?(name: string): boolean;
+	/** Whether `name` is an enum of strings (its members are String constants). */
+	isStringEnum?(name: string): boolean;
+	/** The type a type alias stands for, when it is not a class or record name. */
+	alias?(name: string): B.TSType | null;
+	/** An interface or alias with type parameters, as it was written. */
+	generic?(name: string): Generic | null;
+	/** Whether a class of the program implements the interface of fields `name`. */
+	isImplemented?(name: string): boolean;
+}
+
+/** The `As` clause of a type (` As Long`), without the array parentheses. */
+export function asClause(t: VbaType): string {
+	if (t.missing && !t.list && !t.array) return ' As Variant';
+	return ` As ${t.name}${t.fixedStringWidth === undefined ? '' : ` * ${t.fixedStringWidth}`}`;
+}
+
+/** Whether a type is a string type. */
+export const isString = (t: VbaType | null | undefined): boolean =>
+	!!t && !t.array && !t.list && t.name === 'String';
+
+/**
+ * A hand-written module's array type as the Variant that holds it (`Dim xs As Variant`,
+ * `xs = Array(1, 2)`): a TypeScript array literal is a Variant array, which a typed VBA array
+ * cannot take.
+ */
+export function heldArray(t: VbaType): VbaType {
+	if (!t.array || t.ref) return t;
+	const item: VbaType = t.rank > 1 ? { ...t, rank: t.rank - 1 } : { ...t, array: false, rank: 0 };
+	return listType(t.rank > 1 ? heldArray(item) : item);
+}

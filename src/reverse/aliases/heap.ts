@@ -1,0 +1,372 @@
+// What the variables, fields and items of a program hold while it runs, as far as arrays go. VBA
+// copies an array where TypeScript shares it, so each variable, field and item that holds an array
+// is a holder of its own copy; a holder is stale once the array was changed through another one.
+
+export type Kind = 'array' | 'record' | 'map' | 'set' | 'object' | 'unknown';
+
+/** A place that holds a value: a variable (`node` is null), or a field or item of a node. */
+export interface Holder {
+	readonly node: string | null;
+	/** The variable, or the key: `k:name`, `x:` and an expression, `last`, `e:` and a loop, or `*`. */
+	readonly step: string;
+}
+
+export const keyOf = (h: Holder): string => `${h.node ?? ''}|${h.step}`;
+
+/** The arrays and objects a value may be; empty for a basic value, undefined and null. */
+export type Value = ReadonlySet<string>;
+
+export const NOTHING: Value = new Set();
+
+export const either = (a: Value, b: Value): Value =>
+	!b.size || a === b ? a : !a.size ? b : new Set([...a, ...b]);
+
+/** Whether two keys can be of the same item. */
+export function overlaps(a: string, b: string): boolean {
+	if (a === b) return true;
+	return !(a.startsWith('k:') && b.startsWith('k:'));
+}
+
+/** An object and the older ones of the same place in the program. */
+export const family = (node: string): string => node.replace(/'$/, '');
+
+/** The key of what is in a list no more. */
+const GONE = 'gone';
+
+const pair = (a: string, b: string): string => (a < b ? `${a} = ${b}` : `${b} = ${a}`);
+
+/** The holders at one point of the program, with what each holds. `E` tells changes apart. */
+export class Heap<E> {
+	readonly cells = new Map<string, Value>();
+	readonly items = new Map<string, Map<string, Value>>();
+	/** The changes a holder has not seen, by its key, with the key it had at the change. */
+	readonly stale = new Map<string, Map<E, string>>();
+	/** Holders known to have the same array, or both none, where paths of the program met. */
+	private readonly same = new Set<string>();
+	/** A variable and an item: the variable has the array of the item, or one that is not in the list. */
+	private readonly near = new Set<string>();
+	/** A parameter and the places its array may have been taken from, which have it still. */
+	private readonly taken = new Set<string>();
+	/** Nodes that stand for several objects. */
+	readonly many = new Set<string>();
+	/** Lists and objects that may hold one array under two keys. */
+	readonly twice = new Set<string>();
+
+	clone(): Heap<E> {
+		const out = new Heap<E>();
+		for (const [k, v] of this.cells) out.cells.set(k, v);
+		for (const [k, v] of this.items) out.items.set(k, new Map(v));
+		for (const [k, v] of this.stale) out.stale.set(k, new Map(v));
+		for (const p of this.same) out.same.add(p);
+		for (const p of this.near) out.near.add(p);
+		for (const p of this.taken) out.taken.add(p);
+		for (const m of this.many) out.many.add(m);
+		for (const t of this.twice) out.twice.add(t);
+		return out;
+	}
+
+	get(h: Holder): Value | undefined {
+		return h.node === null ? this.cells.get(h.step) : this.items.get(h.node)?.get(h.step);
+	}
+
+	/**
+	 * What a holder gives when it is read: `rows[i]` is also what was stored since in `rows[j]`, as
+	 * the keys may be of the same item. Undefined for an item that was not looked at yet.
+	 */
+	value(h: Holder): Value | undefined {
+		const own = this.get(h);
+		if (h.node === null || (own === undefined && h.step !== '*')) return own;
+		let out = own ?? NOTHING;
+		let later = h.step === '*';
+		for (const [step, held] of this.items.get(h.node) ?? [])
+			if (step === h.step) later = true;
+			else if (later && overlaps(step, h.step)) out = either(out, held);
+		return out;
+	}
+
+	/** Stores a value; it takes the place of the old one unless the holder may be another. */
+	set(h: Holder, value: Value): void {
+		const key = keyOf(h);
+		if (h.node === null) {
+			const old = this.cells.get(h.step);
+			// The array it had already, with a change it had not seen.
+			const kept = old?.size === value.size && [...value].every((n) => old.has(n));
+			const taken = kept ? [...this.taken].filter((p) => p.split(' = ').includes(key)) : [];
+			this.cells.set(h.step, value);
+			this.forget(key);
+			for (const p of taken) this.taken.add(p);
+			return;
+		}
+		const fields = this.fields(h.node);
+		const was = fields.get(h.step);
+		const weak = h.step === '*' || this.many.has(h.node);
+		// The same array as before: it is shown a change, and so is the item by another key.
+		const again = !!was && was.size === value.size && [...value].every((n) => was.has(n));
+		const shown = weak ? null : this.stale.get(key);
+		for (const step of fields.keys()) {
+			if (step === h.step || !overlaps(step, h.step)) continue;
+			const other = keyOf({ node: h.node, step });
+			if (!again) this.unpair(other);
+			if (!this.isTwice(h.node))
+				for (const c of shown?.keys() ?? []) this.stale.get(other)?.delete(c);
+		}
+		if (!again) fields.delete(h.step);
+		fields.set(h.step, weak ? either(was ?? NOTHING, value) : value);
+		if (weak) this.unpair(key);
+		else this.forget(key);
+	}
+
+	/** Says that a variable was just given what a holder has. */
+	link(a: Holder, b: Holder): void {
+		this.same.add(pair(keyOf(a), keyOf(b)));
+	}
+
+	/** Says that a parameter has the array of one of some places. */
+	take(param: Holder, places: readonly Holder[]): void {
+		for (const h of places) this.taken.add(pair(keyOf(param), keyOf(h)));
+	}
+
+	/**
+	 * Stores the array of a parameter back in the place it was taken from, with the changes that it has
+	 * seen. False when nothing changed, or when something else may be in the place now.
+	 */
+	putBack(places: readonly Holder[], from: Holder): boolean {
+		if (!places.every((h) => this.taken.has(pair(keyOf(from), keyOf(h))))) return false;
+		const seen = this.stale.get(keyOf(from));
+		let done = false;
+		for (const h of places) {
+			const twice = h.node !== null && this.isTwice(h.node);
+			const held = this.value(h) ?? NOTHING;
+			const others = places.some(
+				(o) => o !== h && [...(this.value(o) ?? NOTHING)].some((n) => held.has(n)),
+			);
+			if (others) continue;
+			for (const [key, changes] of this.stale) {
+				const at = key.indexOf('|');
+				const [node, step] = [key.slice(0, at) || null, key.slice(at + 1)];
+				const own = node === h.node && step === h.step;
+				const beside = node !== null && node === h.node && !twice && overlaps(step, h.step);
+				if (own ? twice && (step === '*' || this.many.has(node as string)) : !beside) continue;
+				for (const c of changes.keys())
+					if (!seen?.has(c)) {
+						changes.delete(c);
+						done = true;
+					}
+			}
+		}
+		return done;
+	}
+
+	/** Says that a variable has what an item has, or an array that is nowhere in the list. */
+	approach(cell: Holder, item: Holder): void {
+		this.near.add(pair(keyOf(cell), keyOf(item)));
+	}
+
+	/** Says that a variable has an array that was just taken out of a list. */
+	leave(cell: Holder, node: string): void {
+		this.approach(cell, { node, step: GONE });
+	}
+
+	/** Says that the array of a variable is the last item of the list it was taken out of. */
+	back(cell: Holder, node: string): void {
+		this.near.delete(pair(keyOf(cell), keyOf({ node, step: GONE })));
+		this.link(cell, { node, step: 'last' });
+	}
+
+	/** Whether the array of a variable was taken out of a list, and not put back since. */
+	hasLeft(cell: Holder, node: string): boolean {
+		return this.near.has(pair(keyOf(cell), keyOf({ node, step: GONE }))) && !this.isTwice(node);
+	}
+
+	/** Whether giving an item the array of a variable leaves the list without a second of it. */
+	isNear(cell: Holder, item: Holder): boolean {
+		if (item.step === '*') return false;
+		const p = pair(keyOf(cell), keyOf(item));
+		if (this.same.has(p) || this.near.has(p) || this.isSame(cell, item)) return true;
+		const v = this.value(cell) ?? NOTHING;
+		return ![...(this.items.get(item.node ?? '') ?? [])].some(([, held]) =>
+			[...held].some((n) => v.has(n)),
+		);
+	}
+
+	/** Gives a holder what it held from the start. */
+	init(h: Holder, value: Value): void {
+		if (h.node === null) return void this.cells.set(h.step, value);
+		const fields = this.fields(h.node);
+		if (fields.has(h.step)) return void fields.set(h.step, value);
+		// Before the items stored since, which may be the same one by another key.
+		const rest = [...fields];
+		fields.clear();
+		for (const [k, v] of [[h.step, value] as const, ...rest]) fields.set(k, v);
+	}
+
+	fields(node: string): Map<string, Value> {
+		let fields = this.items.get(node);
+		if (!fields) this.items.set(node, (fields = new Map()));
+		return fields;
+	}
+
+	private unpair(key: string): void {
+		for (const pairs of [this.same, this.near, this.taken])
+			for (const p of pairs) if (p.split(' = ').includes(key)) pairs.delete(p);
+	}
+
+	private forget(key: string): void {
+		this.stale.delete(key);
+		this.unpair(key);
+	}
+
+	/** Ends a variable. */
+	drop(cell: string): void {
+		this.cells.delete(cell);
+		this.forget(keyOf({ node: null, step: cell }));
+	}
+
+	*holders(): Iterable<[Holder, Value]> {
+		for (const [step, v] of this.cells) yield [{ node: null, step }, v];
+		for (const [node, fields] of this.items)
+			for (const [step, v] of fields) yield [{ node, step }, v];
+	}
+
+	private one(v: Value | undefined): string | null {
+		const [first] = v ?? [];
+		return v?.size === 1 && !this.many.has(first as string) ? (first as string) : null;
+	}
+
+	/** Whether two holders hold the same array for certain (or both hold none). */
+	isSame(a: Holder, b: Holder): boolean {
+		if (this.same.has(pair(keyOf(a), keyOf(b)))) return true;
+		for (const h of [a, b])
+			if (h.step === '*' || (h.node !== null && this.many.has(h.node))) return false;
+		const [x, y] = [this.value(a), this.value(b)];
+		if (!x?.size && !y?.size) return true;
+		const node = this.one(x);
+		return node !== null && node === this.one(y);
+	}
+
+	/** Items whose key no longer says which one they are: all of them, or those `test` names. */
+	blur(node: string, test: (step: string) => boolean): void {
+		const fields = this.items.get(node);
+		if (!fields) return;
+		for (const [step, held] of [...fields]) {
+			if (step === '*' || !test(step)) continue;
+			const [from, to] = [keyOf({ node, step }), keyOf({ node, step: '*' })];
+			fields.delete(step);
+			fields.set('*', either(fields.get('*') ?? NOTHING, held));
+			const changes = this.stale.get(from);
+			for (const [c, at] of changes ?? []) this.mark(to, c, at);
+			this.forget(from);
+		}
+	}
+
+	mark(key: string, change: E, at = key): void {
+		let known = this.stale.get(key);
+		if (!known) this.stale.set(key, (known = new Map()));
+		if (!known.has(change)) known.set(change, at);
+	}
+
+	/** Whether an array may be under two keys of a list, or in two objects made in one place. */
+	isTwice(node: string): boolean {
+		return this.twice.has(family(node));
+	}
+
+	/** Notes that `value` goes into an object where it may be under another key already. */
+	repeat(h: Holder, value: Value): void {
+		if (h.node === null || !value.size) return;
+		for (const p of this.near) {
+			const [x = '', y = ''] = p.split(' = ');
+			const [cell, gone] = x.endsWith(`|${GONE}`) ? [y, x] : [x, y];
+			if (gone !== keyOf({ node: h.node, step: GONE })) continue;
+			if ([...(this.cells.get(cell.slice(1)) ?? [])].some((n) => value.has(n))) this.near.delete(p);
+		}
+		if (this.isTwice(h.node)) return;
+		const base = family(h.node);
+		const held = [base, `${base}'`].some((node) =>
+			[...(this.items.get(node) ?? [])].some(
+				([step, v]) =>
+					(step !== h.step || step === '*' || node !== h.node) && [...v].some((n) => value.has(n)),
+			),
+		);
+		if (held || [...value].some((n) => this.many.has(n))) this.twice.add(base);
+	}
+
+	/** Makes an object of the same place in the program an older one: `node` is about to be new. */
+	age(node: string): void {
+		const old = `${node}'`;
+		const seen = this.items.has(node) || [...this.holders()].some(([, v]) => v.has(node));
+		if (!seen) return;
+		const swap = (v: Value): Value =>
+			v.has(node) ? new Set([...v].map((n) => (n === node ? old : n))) : v;
+		for (const [k, v] of this.cells) this.cells.set(k, swap(v));
+		for (const fields of this.items.values()) for (const [k, v] of fields) fields.set(k, swap(v));
+		const fields = this.items.get(node);
+		this.items.delete(node);
+		const into = this.fields(old);
+		for (const [step, v] of fields ?? []) into.set(step, either(into.get(step) ?? NOTHING, v));
+		for (const [key, changes] of [...this.stale])
+			if (key.startsWith(`${node}|`)) {
+				this.stale.delete(key);
+				for (const [c, at] of changes) this.mark(`${old}|${key.slice(node.length + 1)}`, c, at);
+			}
+		for (const pairs of [this.same, this.near, this.taken])
+			for (const p of pairs)
+				if (p.split(' = ').some((k) => k.startsWith(`${node}|`))) pairs.delete(p);
+		this.many.add(old);
+	}
+
+	/** What an item that was not looked at may hold: whatever is there under a key that may be its. */
+	private under(h: Holder): Value {
+		let out = NOTHING;
+		if (h.node === null || h.step === '*') return out;
+		for (const [step, held] of this.items.get(h.node) ?? [])
+			if (overlaps(step, h.step)) out = either(out, held);
+		return out;
+	}
+
+	/** What holds where two paths meet. `initial` gives what an item not looked at yet holds. */
+	static join<E>(a: Heap<E>, b: Heap<E>, initial: (h: Holder) => Value): Heap<E> {
+		const out = a.clone();
+		for (const m of b.many) out.many.add(m);
+		for (const t of b.twice) out.twice.add(t);
+		const holders = new Map<string, Holder>();
+		for (const from of [a, b]) for (const [h] of from.holders()) holders.set(keyOf(h), h);
+		const byNode = new Map<string, Holder[]>();
+		for (const h of holders.values()) {
+			const [x, y] = [
+				a.get(h) ?? either(initial(h), a.under(h)),
+				b.get(h) ?? either(initial(h), b.under(h)),
+			];
+			const v = either(x, y);
+			a.init(h, x);
+			b.init(h, y);
+			out.init(h, v);
+			for (const n of v) byNode.set(n, [...(byNode.get(n) ?? []), h]);
+		}
+		for (const [key, changes] of b.stale) for (const [c, at] of changes) out.mark(key, c, at);
+		out.near.clear();
+		for (const p of new Set([...a.same, ...a.near, ...b.same, ...b.near])) {
+			const [x, y] = p.split(' = ').map((k) => holders.get(k));
+			const [cell, item] = x?.node === null ? [x, y] : [y, x];
+			if (cell?.node === null && item && item.node !== null)
+				if (a.isNear(cell, item) && b.isNear(cell, item)) out.near.add(p);
+		}
+		out.same.clear();
+		for (const p of a.same) if (b.same.has(p)) out.same.add(p);
+		for (const p of a.taken) if (!b.taken.has(p)) out.taken.delete(p);
+		for (const [, group] of byNode)
+			for (const [i, h] of group.slice(0, 12).entries())
+				for (const other of group.slice(i + 1, 12))
+					if (a.isSame(h, other) && b.isSame(h, other)) out.same.add(pair(keyOf(h), keyOf(other)));
+		return out;
+	}
+
+	/** A text that is the same for heaps that hold the same. */
+	signature(): string {
+		const lines: string[] = [];
+		for (const [h, v] of this.holders()) lines.push(`${keyOf(h)}:${[...v].sort().join()}`);
+		for (const [k, v] of this.stale) lines.push(`!${k}${v.size}`);
+		return [...lines, ...this.same, '', ...this.near, '', ...this.taken, ...this.twice]
+			.sort()
+			.join('\n');
+	}
+}

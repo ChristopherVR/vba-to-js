@@ -143,7 +143,10 @@ export class ModuleWriter {
 						vbaName: vbaIdentifier(v.id.name),
 						type,
 						ref: type.ref,
-						constant: d.kind === 'const',
+						// `const xs = []` is a variable that the initialiser of the module sets.
+						constant:
+							d.kind === 'const' &&
+							(!this.ctx.handwritten || (!!v.init && isConstant(v.init, this.st.x))),
 					});
 			}
 		}

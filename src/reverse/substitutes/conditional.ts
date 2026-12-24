@@ -284,7 +284,7 @@ export class ConditionalWriter {
 				base = base.callee;
 			} else break;
 		}
-		let current = base as B.Expression;
+		let current = this.x.sub.collections.json.settled(base) as B.Expression;
 		let depth = 0;
 		links.forEach((link, i) => {
 			if (link.optional) {
@@ -294,7 +294,7 @@ export class ConditionalWriter {
 				this.st.w.indent();
 				depth++;
 				if (!this.x.order.targets.changesInPlace(link.node, current))
-					current = this.x.alias(v, this.x.kindOf(current));
+					current = this.x.comesFrom(this.x.alias(v, this.x.kindOf(current)), current);
 			}
 			current = rebuild(link.node, current);
 			if (i === links.length - 1) last(current);
