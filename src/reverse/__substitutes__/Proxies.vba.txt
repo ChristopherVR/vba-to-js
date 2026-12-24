@@ -104,12 +104,14 @@ Public Function TsLambdamainLambda(ByVal t As Object, ByVal k As String, ByVal r
 End Function
 
 Public Function TsLambdamaintraced(ByVal arg As Double, ByVal arg2 As Double) As Variant
+    Dim value2 As Variant
     Dim result As Variant
     Dim args As Variant
     TsSupport.LetAny args, Array(arg, arg2)
     Debug.Print "call" & " " & CStr(TsSupport.ArrayLength(args))
     TsSupport.LetAny result, add(args(0), args(1)) * 2
-    TsLambdamaintraced = result
+    TsSupport.LetAny value2, result
+    If IsObject(value2) Then Set TsLambdamaintraced = value2 Else TsLambdamaintraced = value2
 End Function
 
 Public Function TsLambdamainLambda2(ByVal t As Object) As Variant

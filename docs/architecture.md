@@ -170,7 +170,7 @@ plain store. `// @vba` comments (`CommentCursor`) come back as the VBA lines the
 
 A hand-written file is first rewritten in its syntax tree by `reverse/desugar/`, before `ProgramInfo`
 reads it: a pass each for inheritance (`inherit.ts` copies the members of the base), static members
-(`statics.ts` moves them to the module), `#private` names, generators that end, local classes and
+(`statics.ts` moves them to the module), `#private` names, generators and iterators (`generators.ts` for those that can be a list, `steps/` for a class that stops at each `yield`: `decide.ts` chooses, `machine.ts` takes the body apart into states, `stepper.ts` writes the class, `consumers.ts` the loops and calls that use it), local classes and
 objects with methods, and tagged templates. What a pass leaves alone is refused by the writers.
 `module-uses.ts` finds the variables of a file that its classes or other files use, so that they are
 Public and set before their first use. Last, `legal-names.ts` renames in the written text what Office
