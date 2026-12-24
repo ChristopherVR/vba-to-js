@@ -74,6 +74,9 @@ classes into `<Module>Fn` and `<Module>Env` class modules. Every substitute is t
 the VBA in vba-interpreter and comparing what it prints with what the TypeScript prints. The programs are
 also run in Excel before a release.
 
+Variables named `kept` hold a value that a later part of the same expression changes, so that it is read in
+TypeScript's order. Writing the change as a statement of its own in TypeScript removes them.
+
 For dense typed arrays, `indexOf`, `includes` and `lastIndexOf` accept a finite numeric
 starting index. Negative positions count from the end, and fractions truncate toward zero.
 An omitted `lastIndexOf` start searches from the end; explicitly passing `undefined`

@@ -111,4 +111,7 @@ variable to another copies its fields into the existing record.
 after `H`, so a change that `H` makes to it counts. A record's field in an element
 (`Mid(rows(F()).Name, G()) = H()`) follows the same order, which was not compared with Excel.
 
+Office reads a bare variable after the calls to its right (`d & Inc(d)` shows the new `d`) and can run the
+right-hand call of an arithmetic operator or a comparison first. VBA written from TypeScript depends on neither.
+
 Next: [the architecture](../architecture).
