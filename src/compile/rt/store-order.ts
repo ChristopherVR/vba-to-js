@@ -40,20 +40,21 @@ export class StoreOrder {
 
 	/** The store ran: what it was given ends in order. */
 	ran(args: readonly unknown[], value: unknown): void {
-		this.follow([...args, value].flatMap(objects));
+		this.follow([...args, value].flatMap(objects), 1.5);
 	}
 
 	/** A statement failed at `depth`. */
 	failed(depth = this.depth()): void {
 		const order = this.failing[depth];
 		this.failing.length = Math.min(this.failing.length, depth);
-		if (order) this.follow(order);
+		// What the procedure held, when the error leaves it, stays after them.
+		if (order) this.follow(order, 1, order);
 	}
 
-	private follow(values: readonly Value[]): void {
+	private follow(values: readonly Value[], rank: number, others?: readonly Value[]): void {
 		const queue = this.queue();
 		if (queue.size === 0) return;
-		for (const v of values) queue.rank(v, 1.5);
-		queue.follow(values);
+		for (const v of values) queue.rank(v, rank);
+		queue.follow(values, others);
 	}
 }
