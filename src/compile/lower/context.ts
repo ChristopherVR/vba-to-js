@@ -134,6 +134,11 @@ export class ProcContext {
 		this.lifetime = procedure ? program.analysis.lifetimeProcs.has(procedure) : false;
 	}
 
+	/** What the procedure's statements do: jump, trap errors. */
+	get procFacts(): BoundProcedure['facts'] | undefined {
+		return this.procedure?.facts;
+	}
+
 	holdBlock(id: JsId, type: StaticType, variable = false): void {
 		this.blocks.push({ id, object: variable || type.kind === 'object' });
 	}

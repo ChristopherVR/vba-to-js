@@ -21,6 +21,9 @@ import { nullableStore } from './null-text';
 import { nativeNumber, variantExpr } from './numeric-variant';
 import { checksOrder, valueFirst } from './value-first';
 import { wideNumber } from './wide';
+import { isHelper } from './held';
+import { isInert } from '../order/runs-code';
+import { isStorage, seenAfter, singleSource } from '../order/single-store';
 
 const SETTERS: Readonly<Record<string, string>> = {
 	setDate: 'SetDate',
@@ -51,8 +54,34 @@ export class AssignTranslator {
 		return this.body.ctx;
 	}
 
+	/** The assignments whose value is `roundSingle(...)`, which `checkSingle()` follows. */
+	private readonly rounded = new Set<AssignmentStatement>();
+
 	/** The value stored into a place of type `t`: coerced for Let, copied for records and arrays. */
 	storedValue(s: AssignmentStatement, t: StaticType): Expr {
+		const value = this.converted(s, t);
+		if (!isHelper(this.x, value, 'asSingle') && !isHelper(this.x, value, 'CSng')) return value;
+		if (!this.overflowsLate(s, t) || value.args.length !== 1) return value;
+		this.rounded.add(s);
+		return call(this.x.helper('roundSingle'), value.args);
+	}
+
+	/** Whether Excel stores what overflows a Single before the error, and code here can see it. */
+	private overflowsLate(s: AssignmentStatement, t: StaticType): boolean {
+		const { target } = s;
+		const { bound, module } = this.ctx;
+		if (module.basic || s.assignment === 'Set' || t.kind !== 'scalar') return false;
+		const element = target.kind === 'CallOrIndex';
+		if (element && !target.args.every((a) => a.value && isInert(bound, a.value))) return false;
+		const b = bound.binding(element ? target.target : target);
+		return (
+			isStorage(b) &&
+			singleSource(bound, s.value) !== null &&
+			seenAfter(bound, b, checksOrder(this.body))
+		);
+	}
+
+	private converted(s: AssignmentStatement, t: StaticType): Expr {
 		const basic = basicStore(this.x, s, t);
 		if (s.assignment === 'Set' || basic) {
 			const ref = basic ?? storeReference(this.x, s.value, t, this.x.expr(s.value));
@@ -166,6 +195,12 @@ export class AssignTranslator {
 	}
 
 	assignment(s: AssignmentStatement): Stmt[] {
+		const out = this.store(s);
+		if (!this.rounded.delete(s)) return out;
+		return [...out, stmt(call(this.x.helper('checkSingle'), []), s)];
+	}
+
+	private store(s: AssignmentStatement): Stmt[] {
 		const target = s.target;
 		const through = throughResult(this.x, s);
 		if (through) return [stmt(through, s)];

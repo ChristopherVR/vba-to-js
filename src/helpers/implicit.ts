@@ -17,7 +17,7 @@ import { copyArray } from './arrays';
 import { outgoing } from './boundary';
 import { objectRef } from './counted';
 import { isForm } from './form-registry';
-import { DECLARED, LOCATION, ref, refTo, type Located, type Ref } from './types';
+import { DECLARED, LOCATION, ref, refTo, type Located, type Ref, type Single } from './types';
 import { hostReference } from './lifetime';
 import { find } from './lookup';
 import { VariantMath } from './library-adapter';
@@ -40,7 +40,14 @@ export const asLongLong = VariantMath.CLngLng;
 /** A value stored into a `LongPtr`. */
 export const asLongPtr = VariantMath.CLngPtr;
 /** A value stored into a `Single`. */
-export const asSingle = CSng;
+export function asSingle(value: Variant): Single {
+	const { vt, v } = toValue(value) as { vt: number; v: unknown };
+	if (vt !== VT.Double || !Number.isFinite(v)) return CSng(value);
+	// A Double that rounds to the largest Single is in range.
+	const single = Math.fround(v as number);
+	if (!Number.isFinite(single)) throw new VbaRuntimeError(6);
+	return single;
+}
 /** A value stored into a `Double`. */
 export function asDouble(value: Variant): number {
 	const s = session();

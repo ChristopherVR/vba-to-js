@@ -5,9 +5,10 @@ import type * as B from '@babel/types';
 export function declaredLengthCall(
 	call: B.CallExpression,
 ): { readonly form: string; readonly operand: B.Expression } | null {
-	const [form, type, operand] = call.arguments;
+	const [form, type, operand, bytes] = call.arguments;
 	if (
-		call.arguments.length !== 3 ||
+		call.arguments.length > 4 ||
+		(bytes && bytes.type !== 'NumericLiteral') ||
 		form?.type !== 'StringLiteral' ||
 		!/^(?:VBA\.)?(?:Strings\.)?LenB?$/.test(form.value) ||
 		type?.type !== 'NumericLiteral' ||

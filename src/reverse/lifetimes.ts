@@ -9,7 +9,7 @@ import { isFunction, visitOwn } from './function-shape';
 const BOUNDARIES = new Set(['syncObjects', 'holdObjects', 'withSubject']);
 
 /** The helper a statement calls, when it is one call of a helper. */
-function helperCall(s: B.Node | undefined, ctx: ModuleContext): string | undefined {
+export function helperCall(s: B.Node | undefined, ctx: ModuleContext): string | undefined {
 	return s?.type === 'ExpressionStatement' &&
 		s.expression.type === 'CallExpression' &&
 		s.expression.callee.type === 'Identifier'

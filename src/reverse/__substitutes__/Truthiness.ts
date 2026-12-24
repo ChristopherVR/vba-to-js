@@ -18,6 +18,9 @@ export function main(): void {
 	if (cfg.s && cfg.list.length > 2) console.log('ok');
 	const m = /(a)|(b)/.exec('b')!;
 	console.log(m[1] === undefined, m[2], m.length);
-	console.log('aBc'.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase()), 'x-y'.split('-').length);
+	console.log(
+		'aBc'.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase()),
+		'x-y'.split('-').length,
+	);
 	console.log('1,234'.replace(/,/g, '').length, ' trim '.replace(/^\s+|\s+$/g, '') + '|');
 }

@@ -15839,3 +15839,105 @@ b 438
 c 438 
 R3d 438 
 R4e 0 
+=== a number plus a Date past the calendar
+--- M standard
+Private Type R
+D As Date
+End Type
+Dim last As Date, first As Date
+Function Sh(x) As String
+Sh = TypeName(x) & " " & CDbl(x)
+End Function
+Sub Main()
+Dim l As Long, i As Integer, b As Boolean, c As Currency, s As String, v, r As R, a(1) As Date
+last = #12/31/9999#: first = -657434: l = 7: i = -5: b = True: c = 2.5: s = "7"
+On Error Resume Next
+Debug.Print Sh(l + last), Sh(i + first), Sh(b + first), Sh(c + last), Sh(1 + last), Sh(l - last), Sh(s - last)
+v = l + last: Debug.Print Err.Number, VarType(v), v > last: Err.Clear
+r.D = l + last: a(1) = i + first: Debug.Print Err.Number, CDbl(r.D), CDbl(a(1)): Err.Clear
+v = 0: v = last + l: Debug.Print Err.Number, v: Err.Clear
+v = last + 1: Debug.Print Err.Number, v: Err.Clear
+v = s + last: Debug.Print Err.Number, v: Err.Clear
+v = (l + last) + 1: Debug.Print Err.Number, v: Err.Clear
+v = 1 + (l + last): Debug.Print Err.Number, Sh(v): Err.Clear
+Debug.Print Sh(CVar(l) + CVar(last)), Sh(last - 1)
+End Sub
+--- prints
+Date 2958472  Date -657439  Date -657435  Date 2958467.5              Date 2958466  Date -2958458 Date -2958458
+ 0             7            True
+ 0             2958472      -657439 
+ 6             0 
+ 6             0 
+ 6             0 
+ 6             0 
+ 0            Date 2958473
+Double 2958472              Date 2958464
+=== numbers past the range of a Single
+--- M standard
+Private Type R
+S As Single
+A(2) As Single
+End Type
+Dim ms As Single
+Sub Look(ByVal what, ByVal x As Single)
+Dim n As Long: n = Err.Number: Err.Clear
+Debug.Print what; n; x > 1E+38; x < -1E+38
+End Sub
+Function Res(ByVal g As Double) As Single
+On Error Resume Next
+Res = g
+Err.Clear
+End Function
+Sub Ref(ByRef s As Single, ByVal g As Double)
+s = g
+End Sub
+Sub Main()
+Dim s As Single, big As Single, g As Double, v, r1 As R, a(2) As Single, o As New K
+g = 1E+39: v = g: big = 3E+38
+On Error Resume Next
+s = g: Look "Double", s
+s = 1: s = -1E+39: Look "literal", s
+s = 1: s = big * 10: Look "product", s
+s = 1: s = CSng(g): Look "CSng", s
+s = 1: s = v: Look "Variant", s
+s = 1: s = CStr(g): Look "String", s
+ms = g: Look "module", ms
+r1.S = g: Look "field", r1.S
+r1.A(1) = g: Look "array field", r1.A(1)
+a(1) = g: Look "element", a(1)
+s = 1: Ref s, g: Look "ByRef", s
+Look "result", Res(g)
+o.S = g: Look "member", o.S
+o.Fill g: Look "own field", o.S
+s = 3.4028235E+38: Look "largest", s
+s = 1: s = 3.4028236E+38: Look "past it", s
+On Error GoTo Trap
+s = 1: s = g / 2
+Exit Sub
+Trap:
+Look "trapped", s
+End Sub
+--- K class
+Public S As Single
+Public Sub Fill(ByVal g As Double)
+On Error Resume Next
+S = g
+End Sub
+--- prints
+Double 6 TrueFalse
+literal 6 FalseTrue
+product 6 TrueFalse
+CSng 6 TrueFalse
+Variant 6 FalseFalse
+String 6 FalseFalse
+module 6 TrueFalse
+field 6 TrueFalse
+array field 6 TrueFalse
+element 6 TrueFalse
+ByRef 6 TrueFalse
+result 0 TrueFalse
+member 6 FalseFalse
+own field 6 TrueFalse
+largest 0 TrueFalse
+past it 6 TrueFalse
+trapped 6 TrueFalse

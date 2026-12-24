@@ -31,12 +31,26 @@ type OperandTyping = Extract<rt.ComparisonTyping, string>;
  * an object whose default member is a Variant (`'object'`, `'value'`), which must be an object and
  * then widens as a Variant does. The result of the second of each pair is a plain number.
  */
-type NumericMode = 'variant' | 'typed' | 'strict' | 'object' | 'value';
+type NumericMode = 'variant' | 'typed' | 'strict' | 'object' | 'value' | 'date';
+
+const plus: Arith = (a, b, strict, env) => rt.add(a, b, strict, env);
+const minus: Arith = (a, b, strict, env) => rt.sub(a, b, strict, env);
+
+/** The sum or the difference of a number and a Date, unchecked. */
+const wideDate = (op: Arith, a: Value, b: Value): Value => {
+	const right = rt.toDbl(b, session());
+	const serial = rt.toDbl(a, session()) + (op === minus ? -right : right);
+	if (!Number.isFinite(serial)) throw new rt.VbaRuntimeError(6);
+	return rt.vDate(serial);
+};
 
 const arith =
 	(op: Arith) =>
 	(a: Variant, b: Variant, mode?: NumericMode): Variant => {
-		const result = op(operand(a, mode), operand(b, mode), isStrict(mode), session());
+		const result =
+			mode === 'date'
+				? wideDate(op, toValue(a), toValue(b))
+				: op(operand(a, mode), operand(b, mode), isStrict(mode), session());
 		return arithmeticResult(result, mode);
 	};
 
@@ -52,7 +66,7 @@ const arithmeticResult = (result: Value, mode?: NumericMode): Variant =>
 	(mode && mode !== 'strict' && mode !== 'value' ? fromVariant : fromResult)(result);
 
 /** Neither operand is a Variant: a String is read as a number, never as the name of a Boolean. */
-const isStrict = (mode?: NumericMode): boolean => mode === 'typed' || mode === 'strict';
+const isStrict = (mode?: NumericMode): boolean => mode !== undefined && mode !== 'variant';
 
 const relation =
 	(op: Relation) =>
@@ -69,9 +83,9 @@ const relation =
 		);
 
 /** `a + b`. */
-export const vbAdd = arith(rt.add);
+export const vbAdd = arith(plus);
 /** `a - b`. */
-export const vbSub = arith(rt.sub);
+export const vbSub = arith(minus);
 /** `a * b`. */
 export const vbMul = arith(rt.mul);
 /** `a / b`. */

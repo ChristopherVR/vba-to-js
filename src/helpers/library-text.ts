@@ -55,8 +55,10 @@ export function declaredLength(
 	_form: `${'' | 'VBA.' | 'Strings.' | 'VBA.Strings.'}${'Len' | 'LenB'}`,
 	vt: number,
 	_operand: () => unknown,
+	/** The size of a record or a fixed-length String, which its declaration tells. */
+	bytes?: number,
 ): Long {
-	return fromValue(lenOfType(vt)) as Long;
+	return bytes ?? (fromValue(lenOfType(vt)) as Long);
 }
 
 export const LTrim = lib<(s: V) => V>('LTrim');

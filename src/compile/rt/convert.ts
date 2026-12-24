@@ -15,6 +15,7 @@ import {
 	toStr,
 	VbaRuntimeError,
 	vDbl,
+	vSng,
 	type Value,
 	type VbaEnv,
 } from 'vba-interpreter/runtime';
@@ -27,6 +28,15 @@ const LNG_MAX = 2_147_483_647;
 const overflow = (): never => {
 	throw new VbaRuntimeError(6);
 };
+
+/** A declared Double as a Single, infinite past its range: the store comes before the error. */
+export const narrowed = (x: number): Value => vSng(x);
+
+/** Raises error 6 for the infinite number `narrowed` gave. */
+export function checkSingle(v: Value): Value {
+	if (v.vt === 4 && !Number.isFinite(v.v)) throw new VbaRuntimeError(6);
+	return v;
+}
 
 /** Raw conversions bound to one environment (the session: locale, limits and clock). */
 export class Conversions {
@@ -49,6 +59,11 @@ export class Conversions {
 		v.vt === 11 ? v.v : toBool(v.vt === 9 ? scalar(v) : v, this.loc);
 	/** Let-coercion to a declared type (`VT.*`). */
 	/** `typed`: the source is a literal or declared non-Variant (only changes Date range errors). */
+	/** A value stored in a Single. A Double that rounds to its largest number is in range. */
+	readonly letSng = (v: Value): Value => {
+		if (v.vt === 5 && Number.isFinite(v.v)) return checkSingle(narrowed(v.v));
+		return letAs(4, v, this.loc);
+	};
 	readonly letAs = (vt: number, v: Value, typed = false): Value => letAs(vt, v, this.loc, typed);
 
 	/** A JS double stored into an Integer: rounded half to even, error 6 out of range. */

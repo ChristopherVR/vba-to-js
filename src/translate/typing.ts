@@ -2,8 +2,8 @@
 // the binder says Variant but the translator knows better (a library function's result, a
 // comparison of typed values, arithmetic on them, `Err.Number`). A refined type lets the
 // operators use native JavaScript instead of the Variant helpers.
-import { declaredLengthVt } from '../order/declared-length';
-import type { BinaryExpression, CallOrIndex, Expression } from 'vba-interpreter/lang';
+import { lengthArithmetic, sizeType } from '../order/declared-length';
+import type { BinaryExpression, Expression } from 'vba-interpreter/lang';
 import {
 	VARIANT,
 	scalarType,
@@ -78,17 +78,12 @@ function whole(bound: BoundProgram, e: BinaryExpression): ReturnType<typeof scal
 	return scalarType(wide ? 'LongLong' : 'Long');
 }
 
-/** `Len(n)` of a place with a declared size. */
-function isSize(bound: BoundProgram, e: CallOrIndex): boolean {
-	const inv = bound.invocation(e);
-	if (inv?.kind !== 'library') return false;
-	return declaredLengthVt(bound, inv.entry.name, inv.site.params[0]?.expression) !== undefined;
-}
-
 export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 	const t = bound.typeOf(e);
 	if (e.kind === 'Paren') return readsValue(bound, e) ? VARIANT : refinedType(bound, e.expression);
-	if (e.kind === 'CallOrIndex' && isSize(bound, e)) return scalarType('Integer');
+	const size =
+		e.kind === 'Binary' || e.kind === 'Unary' ? lengthArithmetic(bound, e) : sizeType(bound, e);
+	if (size) return size;
 	// Only a sum with a date, or what is left of one, is a Date again.
 	const isDate = (type: StaticType) => type.kind === 'scalar' && type.name === 'Date';
 	if (e.kind === 'Unary' && e.operator === 'Not' && t.kind === 'scalar') {

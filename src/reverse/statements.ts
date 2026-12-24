@@ -12,6 +12,7 @@ import type { ProcedureContext } from './context';
 import { ErrorWriter, isErrCall } from './errors';
 import { ExpressionWriter } from './expressions';
 import { onGoSub } from './gosub';
+import { helperCall } from './lifetimes';
 import { LoopWriter } from './loops';
 import type { MachineWriter } from './machine';
 import { SelectWriter } from './select';
@@ -171,6 +172,8 @@ export class StatementWriter {
 				this.declaration(s);
 				return 1;
 			case 'ExpressionStatement':
+				// The end of a store into a Single, which the store says already.
+				if (helperCall(s, this.ctx) === 'checkSingle') return 1;
 				this.simple.expression(s);
 				return 1;
 			case 'IfStatement':

@@ -28,6 +28,8 @@ import {
 	pow,
 	strCompare,
 	sub,
+	toDbl,
+	vDate,
 	VbaRuntimeError,
 	xor,
 	type CompareMode,
@@ -46,9 +48,18 @@ const compareOf = (mode: number): CompareMode => (mode & 1 ? 1 : 0);
 const typedOf = (mode: number): ComparisonTyping =>
 	mode < 2 ? false : (COMPARISON_TYPINGS[mode >> 1] ?? false);
 
+/** `a + b` (`sign` 1) or `a - b`, `b` a typed Date and `a` a typed number: a Date of any value. */
+export function dateFrom(a: Value, b: Value, sign: 1 | -1, env: VbaEnv): Value {
+	const serial = toDbl(a, env) + sign * toDbl(b, env);
+	if (!Number.isFinite(serial)) throw new VbaRuntimeError(6);
+	return vDate(serial);
+}
+
 export class Operators {
 	readonly add: Arith;
 	readonly sub: Arith;
+	/** `a + b` and `a - b` of a number and a Date, both declared: Excel checks no range then. */
+	readonly toDate: (a: Value, b: Value, sign: 1 | -1) => Value;
 	readonly mul: Arith;
 	readonly div: Arith;
 	readonly idiv: Arith;
@@ -78,6 +89,7 @@ export class Operators {
 	/** `env` is the session: locale, limits and clock of every value operation. */
 	constructor(private readonly env: VbaEnv) {
 		const e = env;
+		this.toDate = (a, b, sign) => dateFrom(a, b, sign, e);
 		const rel =
 			(f: typeof eq): Rel =>
 			(a, b, m) =>

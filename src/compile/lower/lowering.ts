@@ -16,6 +16,7 @@ import { OrderLowerer } from './order';
 import { PlaceResolver } from './places';
 import { settle } from './settle';
 import { givesValue } from '../../order/paren';
+import { lengthArithmetic } from '../../order/declared-length';
 import { reprOf, type Lowered, type Repr } from './repr';
 
 export class Lowering {
@@ -152,7 +153,8 @@ export class Lowering {
 
 	typeOf(e: Expression): StaticType {
 		const { bound } = this.ctx;
-		return givesValue(bound, e) ? VARIANT : bound.typeOf(e);
+		if (givesValue(bound, e)) return VARIANT;
+		return (this.ctx.module.basic ? undefined : lengthArithmetic(bound, e)) ?? bound.typeOf(e);
 	}
 
 	reprOfType(t: StaticType): Repr {

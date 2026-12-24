@@ -74,6 +74,7 @@ export { machineState } from './machine-state';
 export { LSetRecord } from './record';
 export { Text, VariantMath } from './library-adapter';
 export * from './implicit';
+export { checkSingle, roundSingle } from './single';
 export { asObject, setReference } from './object-checks';
 export * from './library-text';
 export * from './library-other';

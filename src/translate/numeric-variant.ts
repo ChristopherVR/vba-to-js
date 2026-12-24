@@ -1,9 +1,10 @@
 // A numeric Variant carries a VBA subtype. Translate only its producing expression
 // with subtype information. Ordinary typed assignments keep native TypeScript math.
-import type { Expression } from 'vba-interpreter/lang';
+import type { BinaryExpression, Expression } from 'vba-interpreter/lang';
 import type { BoundProcedure, StaticType } from 'vba-interpreter/semantic';
 import { VARIANT_OPERATORS } from '../bridge/names';
 import { readsValue } from '../order/paren';
+import { givesAnyDate } from '../order/wide-date';
 import { NUMERIC_TYPES } from '../bridge/types';
 import { call, lit, str, type Expr } from '../ts/ast';
 import { nullVariant } from './null-text';
@@ -38,6 +39,10 @@ export const ARITHMETIC = new Set([
 	'Eqv',
 	'Imp',
 ]);
+
+/** `'date'` for a number and a Date, both declared, whose sum Excel does not check. */
+export const dateMode = (x: ExpressionTranslator, e: BinaryExpression): Expr | undefined =>
+	!x.ctx.module.basic && givesAnyDate(x.ctx.bound, e) ? str('date') : undefined;
 
 /** Use the binder's declared operand types for overflow, before any JS optimizations. */
 function mode(x: ExpressionTranslator, ...operands: Expression[]): Expr {
@@ -83,7 +88,7 @@ export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 				operandValue(x, variantExpr(x, e.left), e.left, e.right, true),
 			(add ? currencyValue(x, e.right, x.ctx.bound.typeOf(e.left)) : undefined) ??
 				operandValue(x, variantExpr(x, e.right), e.right, e.left, false),
-			mode(x, e.left, e.right),
+			dateMode(x, e) ?? mode(x, e.left, e.right),
 		]);
 	}
 	if (e.kind === 'Unary') {

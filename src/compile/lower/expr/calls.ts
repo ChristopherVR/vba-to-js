@@ -1,7 +1,7 @@
 // Calls and indexes, lowered from the semantic invocation of each node: a compiled procedure
 // called natively (with its receiver), a library function, an array element, a late-bound member
 // of an object, a default member, or a name only the host knows.
-import { declaredLengthVt } from '../../../order/declared-length';
+import { declaredLength, lengthTypeOf } from '../../../order/declared-length';
 import type { AddressOfExpression, Argument, Expression, Statement } from 'vba-interpreter/lang';
 import type {
 	Binding,
@@ -301,16 +301,17 @@ export class CallLowerer {
 		facts: { readonly typedLength?: number; readonly typedArgument?: boolean },
 	): Lowered {
 		const { ctx } = this.L;
-		const typedLength = ctx.module.basic
-			? facts.typedLength
-			: declaredLengthVt(ctx.bound, entry.name, site.params[0]?.expression);
-		if (typedLength !== undefined) {
+		if (ctx.module.basic && facts.typedLength !== undefined) {
 			// `Len(v)` of a variable declared numeric, Boolean or Date: the byte size of its type.
-			return {
-				expr: lit((lenOfType(typedLength) as { v: number }).v),
-				repr: { kind: 'raw', vt: ctx.module.basic ? 3 : 2 },
-				type: scalarType(ctx.module.basic ? 'Long' : 'Integer'),
-			};
+			const { v } = lenOfType(facts.typedLength) as { v: number };
+			return { expr: lit(v), repr: { kind: 'raw', vt: 3 }, type: scalarType('Long') };
+		}
+		const size = ctx.module.basic
+			? undefined
+			: declaredLength(ctx.bound, entry.name, site.params[0]?.expression);
+		if (size) {
+			const type = lengthTypeOf(size);
+			return { expr: lit(size.bytes), repr: { kind: 'raw', vt: type.vt as 2 | 3 }, type };
 		}
 		// An argument that may be an object has its default member read, which may answer later.
 		const mayRead =

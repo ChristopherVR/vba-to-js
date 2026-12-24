@@ -24,6 +24,8 @@ export interface Lowered {
 	readonly type: StaticType;
 	/** Known never to be an object, so reading its simple value needs no default member. */
 	readonly simple?: true;
+	/** A Double narrowed to a Single, which is stored before its range is checked. */
+	readonly narrowed?: true;
 }
 
 export const VALUE: Repr = { kind: 'value', vt: 12 };

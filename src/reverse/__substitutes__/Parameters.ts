@@ -29,7 +29,12 @@ export function main(): void {
 	console.log(greet('Cy', 'Hey', '!'));
 	console.log(scaled(3), scaled(3, 1));
 	console.log(joinAll('-', 'a', 'b', 'c'), joinAll('-'));
-	console.log(labelled('a'), labelled('b', '+'), labelled('c', '+', 1, 2), labelled('d', undefined, 3));
+	console.log(
+		labelled('a'),
+		labelled('b', '+'),
+		labelled('c', '+', 1, 2),
+		labelled('d', undefined, 3),
+	);
 	console.log(area({ w: 4, h: 5 }));
 	console.log(head([7, 8, 9]));
 }

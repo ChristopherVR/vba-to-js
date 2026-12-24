@@ -53,6 +53,7 @@ import { classFacts, eachBad, instanceOf, setv } from './class-values';
 import type { ClassInstance } from './classes';
 import { errHostObject } from './errors';
 import type { Handler } from './event-calls';
+import { checkSingle, narrowed } from './convert';
 import { EventSlot, raiseEvent } from './events';
 import { byName } from './call-by-name';
 import {
@@ -140,6 +141,9 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		toStr: conv.toStr,
 		toBool: conv.toBool,
 		letAs: conv.letAs,
+		letSng: conv.letSng,
+		sgD: narrowed,
+		ckSng: checkSingle,
 		dToInt: conv.dToInt,
 		dToLng: conv.dToLng,
 		ckInt: conv.ckInt,
@@ -161,6 +165,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		unbox: s.adapter.unbox,
 		add: ops.add,
 		sub: ops.sub,
+		toDate: ops.toDate,
 		mul: ops.mul,
 		div: ops.div,
 		idiv: ops.idiv,

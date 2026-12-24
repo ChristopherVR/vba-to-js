@@ -11,7 +11,7 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { libraryKey } from '../../abi/library-key';
-import { array, call, exprStmt, lit, method, prop, rt, rtCall } from '../../ir/build';
+import { array, bin, call, exprStmt, lit, method, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
@@ -20,6 +20,7 @@ import { PropertyStoreLowerer } from './property-store';
 import { reachOf, ValueStoreLowerer } from './value-store';
 import { callsCode, isPlain } from '../../../order/deferred';
 import { isInert } from '../../../order/runs-code';
+import { isStorage, seenAfter, singleSource } from '../../../order/single-store';
 import { foundLast, objectLast } from '../expr/receiver';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
@@ -48,6 +49,8 @@ export class AssignmentLowerer {
 		const invocation = bound.invocation(s.target);
 		const basic = basicAssignment(module, s, b, invocation);
 		const set = s.assignment === 'Set' || basic === 'object';
+		const single = set || basic ? null : this.single(s);
+		if (single) return single;
 		const cur = !set
 			? this.L.exprs.operators.currency(s.value, this.L.typeOf(s.target))
 			: undefined;
@@ -91,6 +94,27 @@ export class AssignmentLowerer {
 			(b?.kind === 'member' && !this.L.calls.field(s.target));
 		const object = open ? raw : this.L.objectFor(type, s.value, raw);
 		return this.store(s.target, rhs, set ? object : null, set);
+	}
+
+	/** A Double that overflows a Single is stored before the error, where that can be seen. */
+	private single(s: AssignmentStatement): JsStmt[] | null {
+		const { bound, module, procFacts } = this.L.ctx;
+		const type = this.L.typeOf(s.target);
+		if (module.basic || type.kind !== 'scalar' || type.vt !== 4) return null;
+		const index = s.target.kind === 'CallOrIndex' ? s.target : null;
+		if (index && bound.invocation(index)?.kind !== 'index') return null;
+		const b = bound.binding(index ? index.target : s.target);
+		if (!isStorage(b)) return null;
+		const source = singleSource(bound, s.value);
+		if (!source || !seenAfter(bound, b, procFacts?.hasOnError ?? false)) return null;
+		const number =
+			'value' in source
+				? this.L.raw(source.value, 5)
+				: bin(source.op, this.L.raw(source.left, 5), this.L.raw(source.right, 5));
+		const { pre, ref } = this.props.hoist(rtCall('sgD', number));
+		const narrowed: Lowered = { expr: ref, repr: { kind: 'value', vt: 4 }, type, narrowed: true };
+		const store = this.store(s.target, narrowed, null, false);
+		return [...pre, ...store, exprStmt(rtCall('ckSng', ref))];
 	}
 
 	/**

@@ -16,7 +16,7 @@ import { concatenation, readEarly } from './concatenation';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { isSmallOperation, operandValue, smallOperand, widens } from './operand-value';
 import { isNumber } from './types';
-import { ARITHMETIC, involvesWide, subtypeOf, variantExpr } from './numeric-variant';
+import { ARITHMETIC, dateMode, involvesWide, subtypeOf, variantExpr } from './numeric-variant';
 import { wideNumber } from './wide';
 
 export class OperatorTranslator {
@@ -161,7 +161,7 @@ export class OperatorTranslator {
 			this.x.ctx.bound.typeOf(e.left).kind !== 'variant' &&
 			this.x.ctx.bound.typeOf(e.right).kind !== 'variant'
 		)
-			return this.helperCall(e.operator, [l.expr, r.expr, str('typed')]);
+			return this.helperCall(e.operator, [l.expr, r.expr, dateMode(this.x, e) ?? str('typed')]);
 		switch (e.operator) {
 			case '+':
 				if (numbers) return this.checked(e, binary('+', l.expr, r.expr));

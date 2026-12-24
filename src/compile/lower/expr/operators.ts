@@ -20,6 +20,7 @@ import {
 import type { ComparisonTyping } from 'vba-interpreter/runtime';
 import { COMPARISON_TYPINGS } from '../../abi/comparison';
 import { callsCode, callsIn, leftWaits } from '../../../order/deferred';
+import { givesAnyDate } from '../../../order/wide-date';
 import { assign, bin, lit, not, rtCall, seq, unary } from '../../ir/build';
 import type { BinaryOp, JsExpr } from '../../ir/nodes';
 import type { Lowering } from '../lowering';
@@ -317,6 +318,8 @@ export class OperatorLowerer {
 		const va = this.L.coerce.toValue(a);
 		const vb = this.L.coerce.toValue(b);
 		const result = this.L.typeOf(e);
+		if (!this.L.ctx.module.basic && givesAnyDate(this.L.ctx.bound, e))
+			return value(rtCall('toDate', va, vb, lit(op === '+' ? 1 : -1)), result);
 		if (STRICT.has(op)) {
 			// A comparison with a Variant is a Variant, though it is held as a Boolean.
 			const strict = !isVariant(this.L.typeOf(e.left)) && !isVariant(this.L.typeOf(e.right));

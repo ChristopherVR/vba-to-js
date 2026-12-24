@@ -1,7 +1,11 @@
 // Constructor defaults, and private members with the names of locals.
 class P {
 	private log: string[] = [];
-	constructor(private x = 3, public label = 'p', y?: number) {
+	constructor(
+		private x = 3,
+		public label = 'p',
+		y?: number,
+	) {
 		this.log.push(String(x) + label + (y === undefined ? 'none' : y));
 	}
 	get(): string {

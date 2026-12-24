@@ -35,6 +35,9 @@ export const RT_MEMBER_LIST = [
 	'toStr',
 	'toBool',
 	'letAs',
+	'letSng',
+	'sgD',
+	'ckSng',
 	'dToInt',
 	'dToLng',
 	'ckInt',
@@ -57,6 +60,7 @@ export const RT_MEMBER_LIST = [
 	// operators
 	'add',
 	'sub',
+	'toDate',
 	'mul',
 	'div',
 	'idiv',

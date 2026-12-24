@@ -11,7 +11,13 @@ export function main(): void {
 	console.log(`${big + 1n} ${t} ${fact(20n)}`);
 	console.log(big, -t, 7n / 2n, -7n / 2n, -7n % 3n, 2n ** 64n, 1n << 40n);
 	console.log(BigInt('123456789012345678901234567') + BigInt(1), Number(t) + 0.5, typeof t);
-	console.log(big > 5n, big === 9007199254740993n, String(big), big.toString(), (12345678901234567890123n / 3n).toString());
+	console.log(
+		big > 5n,
+		big === 9007199254740993n,
+		String(big),
+		big.toString(),
+		(12345678901234567890123n / 3n).toString(),
+	);
 	t++;
 	const xs: bigint[] = [1n, 2n, 3n];
 	let sum = 0n;
