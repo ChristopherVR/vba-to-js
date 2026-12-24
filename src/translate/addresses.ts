@@ -45,10 +45,13 @@ export function addressCall(
 	if (!text && mayHoldNull(x, e)) {
 		bag.warning(
 			'semantics',
-			`${source}: only variables, parameters, array elements, fields and the results of functions and properties keep the null string apart from ""; an empty string here counts as null`,
+			`${source}: a default member and a member of an interface do not keep the null string apart from ""; an empty string here counts as null`,
 			node.span,
 		);
 		how.push(EMPTY_IS_NULL);
 	}
-	return call(x.helper('StrPtr'), [text ?? x.expr(e), ...how]);
+	// A Variant read from an object is a copy, whose null string is an empty one.
+	const copied = !text && facts.nullText.isCopy(e);
+	const value = copied ? call(x.helper('asString'), [x.expr(e)]) : (text ?? x.expr(e));
+	return call(x.helper('StrPtr'), [value, ...how]);
 }

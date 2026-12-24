@@ -86,22 +86,64 @@ End Sub`;
 		expect(run.printed).toEqual(['TrueFalseTrueFalse']);
 	});
 
-	it('reports where an empty string counts as null', async () => {
+	// The output of Excel: copies of a Variant lose the null string, Strings and results keep it.
+	it('knows that copies hold no null string', async () => {
 		const source = `Sub Main()
-Dim items As New Collection
-items.Add ""
-Debug.Print StrPtr(items(1)) = 0;
-items.Add "a": Debug.Print StrPtr(items(2)) = 0
+Dim items As New Collection, d As Object, s As String, k As New Box, o As Object
+items.Add vbNullString: items.Add "a"
+Debug.Print StrPtr(items(1)) = 0; StrPtr(items(2)) = 0;
+Set d = CreateObject("Scripting.Dictionary"): d("k") = vbNullString
+Debug.Print StrPtr(d("k")) = 0; StrPtr(IIf(True, vbNullString, "a")) = 0; StrPtr(Choose(1, vbNullString)) = 0
+s = items(1): Debug.Print StrPtr(s) = 0;
+s = IIf(True, vbNullString, "a"): Debug.Print StrPtr(s) = 0;
+s = "": s = CStr(k.Text): Debug.Print StrPtr(s) = 0; StrPtr(CStr(s)) = 0
+Set o = k
+Debug.Print StrPtr(k.Text) = 0; StrPtr(k.Held) = 0; StrPtr(o.Text) = 0; StrPtr(k.Made()) = 0; StrPtr(o.Made()) = 0
+s = "": s = o.Made(): Debug.Print StrPtr(s) = 0;
+s = "": s = o.Text: Debug.Print StrPtr(s) = 0
 End Sub`;
-		const { code, messages } = translate(source);
-		expect(code).toContain("StrPtr(items.value.Item(1), 'empty')");
-		expect(messages).toHaveLength(2);
-		expect(messages[0]).toMatch(/^StrPtr\(items\(1\)\): .* an empty string here counts as null$/);
-		const run = await translateAndRun([{ name: 'M', kind: 'standard', source }], 'M', 'Main');
-		expect(run.printed).toEqual(['TrueFalse']);
+		const box = `Public Text As String
+Public Held As Variant
+Public Function Made() As String
+End Function
+Private Sub Class_Initialize()
+Held = vbNullString
+End Sub`;
+		const modules = [
+			{ name: 'M', kind: 'standard' as const, source },
+			{ name: 'Box', kind: 'class' as const, source: box },
+		];
+		const run = await translateAndRun(modules, 'M', 'Main');
+		expect(run.result.diagnostics).toEqual([]);
+		expect(run.error).toBeNull();
+		expect(run.printed).toEqual([
+			'FalseFalseFalseFalseFalse',
+			'FalseFalseTrueTrue',
+			'TrueFalseTrueTrueTrue',
+			'TrueTrue',
+		]);
 	});
 
-	it('reports a tracked String that gets its text from a place without the null string', () => {
+	it('reports a default member, where an empty string counts as null', () => {
+		const { diagnostics } = translateModules([
+			{
+				name: 'M',
+				kind: 'standard',
+				source: 'Sub Main()\nDim k As New Box\nDebug.Print StrPtr(k.Text) = 0\nEnd Sub',
+			},
+			{
+				name: 'Box',
+				kind: 'class',
+				source:
+					'Public Property Get Text() As String\nAttribute Text.VB_UserMemId = 0\nEnd Property',
+			},
+		]);
+		expect(diagnostics.map((d) => d.message)).toEqual([
+			expect.stringMatching(/^StrPtr\(k\.Text\): .* an empty string here counts as null$/),
+		]);
+	});
+
+	it('reports no source of a tracked String that keeps the null string, or never has it', () => {
 		const { messages } = translate(`Private Sub Take(s As String)
 If StrPtr(s) = 0 Then s = "x"
 End Sub
@@ -113,10 +155,7 @@ Take items(1): Take s
 Debug.Print StrPtr(s) = 0
 End Sub`);
 		// An element and a Variant keep it.
-		expect(messages.map((m) => m.split(': the null string')[0])).toEqual([
-			'CStr(v)',
-			'IIf(n, vbNullString, "x")',
-		]);
+		expect(messages).toEqual([]);
 	});
 
 	it('reports VarPtr of a value', () => {

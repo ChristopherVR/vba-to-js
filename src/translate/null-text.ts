@@ -41,9 +41,16 @@ export function nullableText(x: ExpressionTranslator, e: Expression): Expr | und
 	if (e.kind === 'Paren') return nullableText(x, e.expression);
 	if (x.ctx.facts.nullText.reads(e)) return x.place(e);
 	if (x.ctx.facts.nullText.holds(e)) return call(x.helper('nullText'), held(x, e));
+	if (x.ctx.facts.nullText.holdsLate(e)) return call(x.helper('nullText'), [x.expr(e)]);
 	const { bound } = x.ctx;
 	if (e.kind === 'CallOrIndex') {
 		const inv = bound.invocation(e);
+		// These pass the null string on.
+		const passed =
+			inv?.kind === 'library' && /^(CStr|CVar)$/.test(inv.entry.name)
+				? inv.site.params[0]?.expression
+				: undefined;
+		if (passed) return nullableText(x, passed);
 		if (inv?.kind === 'library' && inv.entry.name === 'InputBox') {
 			const asked = x.expr(e);
 			if (asked.kind === 'call') return call(x.helper('InputBoxText'), asked.args);
@@ -67,17 +74,18 @@ export function mayHoldNull(x: ExpressionTranslator, e: Expression): boolean {
 			return mayHoldNull(x, e.expression);
 		case 'CallOrIndex': {
 			const inv = bound.invocation(e);
-			if (inv?.kind !== 'library') return !x.calls.fromHost(e);
-			// These give back one of their arguments.
-			return (
-				/^(CStr|IIf|Choose|Switch)$/.test(inv.entry.name) &&
-				[...inv.site.params.map((p) => p?.expression), ...inv.site.rest].some(
-					(arg) => !!arg && mayHoldNull(x, arg),
-				)
-			);
+			if (inv?.kind === 'library') {
+				// A String keeps the null string; IIf, Choose and Switch give a copy, which does not.
+				const arg = inv.site.params[0]?.expression;
+				return /^(CStr|CVar)$/.test(inv.entry.name) && !!arg && mayHoldNull(x, arg);
+			}
+			if (x.calls.fromHost(e)) return false;
+			if (inv?.kind === 'member') return x.ctx.facts.nullText.lateSlots(e).length > 0;
+			// What an object gives for `o(1)`: an item of a Collection or a Dictionary is a copy.
+			return inv?.kind !== 'dynamic' || x.ctx.facts.nullText.defaultMayBeNull(e.target);
 		}
 		case 'DictionaryAccess':
-			return true;
+			return x.ctx.facts.nullText.defaultMayBeNull(e.object ?? e);
 		case 'Name':
 		case 'MemberAccess': {
 			const b = bound.binding(e);
@@ -93,6 +101,11 @@ export function mayHoldNull(x: ExpressionTranslator, e: Expression): boolean {
 				case 'dynamic':
 					// Without Option Explicit an undeclared name is a variable.
 					return !x.ctx.module.options.explicit;
+				case 'member':
+					// A Variant of an object is copied when it is read.
+					return x.ctx.facts.isField(e)
+						? isString(x.typeOf(e))
+						: x.ctx.facts.nullText.lateSlots(e).length > 0;
 				default:
 					return !x.calls.fromHost(e);
 			}

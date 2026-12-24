@@ -15,6 +15,8 @@ import {
 import type { LateCalls } from './late-calls';
 import { implementedBy } from './members';
 
+type MemberAccess = Extract<Expression, { kind: 'MemberAccess' }>;
+
 /** A place of the project that can hold the null string. */
 export type TextSlot = VariableSymbol | ParamSymbol | UdtFieldSymbol;
 
@@ -58,7 +60,7 @@ export class NullText {
 			if (mayBeVariant(slot.type)) this.inVariants = true;
 			return true;
 		};
-		for (const e of taken) add(this.slotOf(e));
+		for (const e of taken) for (const slot of [this.slotOf(e), ...this.lateSlots(e)]) add(slot);
 		for (let changed = true; changed;) {
 			changed = false;
 			for (const [to, from] of this.flows) if (this.slots.has(to) && add(from)) changed = true;
@@ -83,8 +85,58 @@ export class NullText {
 	/** Whether an expression reads an array element or a Variant that can hold the null string. */
 	holds(e: Expression): boolean {
 		if (this.slots.size === 0 || this.bound.typeOf(e).kind === 'array') return false;
+		// Reading a Variant of an object copies it, which makes the null string an empty one.
+		if (e.kind === 'MemberAccess' && this.bound.binding(e)?.kind === 'member') return false;
 		const slot = this.slotOf(e);
 		return !!slot && !isString(slot.type) && this.slots.has(slot);
+	}
+
+	/**
+	 * The Strings and results of the project's classes that a member may be, read from an object of
+	 * unknown class. A Variant that is a variable of a class comes as a copy without the null string.
+	 */
+	lateSlots(e: Expression): TextSlot[] {
+		if (e.kind === 'Paren') return this.lateSlots(e.expression);
+		if (e.kind === 'CallOrIndex')
+			return this.bound.invocation(e)?.kind === 'member' ? this.lateSlots(e.target) : [];
+		if (e.kind !== 'MemberAccess' || this.bound.binding(e)?.kind !== 'member') return [];
+		if (this.moduleOf(e)) return [];
+		const name = e.member.name.toLowerCase();
+		return this.bound.modules.flatMap((m): TextSlot[] => {
+			if (!m.perInstance) return [];
+			const field = m.variables.find((v) => v.isPublic && v.name.toLowerCase() === name);
+			if (field) return isString(field.type) ? [field] : [];
+			const reader = m.groups.get(name)?.reader;
+			return reader?.isPublic && reader.result && holdsText(reader.result.type)
+				? [reader.result]
+				: [];
+		});
+	}
+
+	/** Whether an expression reads a Variant that is a public variable of a class, from an object. */
+	isCopy(e: Expression): boolean {
+		if (e.kind !== 'MemberAccess' || this.bound.binding(e)?.kind !== 'member') return false;
+		const name = e.member.name.toLowerCase();
+		const module = this.moduleOf(e);
+		return (module ? [module] : this.bound.modules.filter((m) => m.perInstance)).some((m) =>
+			m.variables.some((v) => v.isPublic && v.name.toLowerCase() === name && mayBeVariant(v.type)),
+		);
+	}
+
+	/** Whether what a late-bound read gives tells the null string apart. */
+	holdsLate(e: Expression): boolean {
+		const slots = this.lateSlots(e);
+		return slots.length > 0 && slots.every((slot) => this.slots.has(slot));
+	}
+
+	/** Whether an object of unknown class can give the null string where it is indexed or called. */
+	defaultMayBeNull(target: Expression): boolean {
+		const type = this.bound.typeOf(target);
+		if (type.kind === 'object' && type.className !== null && !type.classModule) return false;
+		return this.bound.modules.some((m) => {
+			const result = m.perInstance ? m.defaultMember?.reader?.result : undefined;
+			return !!result && holdsText(result.type);
+		});
 	}
 
 	/** Whether a Variant of the project can hold the null string. */
@@ -139,12 +191,18 @@ export class NullText {
 		}
 	}
 
-	/** The public variable that `object.Name` reads, for an object of a class of the project. */
-	private fieldOf(e: Extract<Expression, { kind: 'MemberAccess' }>): TextSlot | undefined {
+	/** The class of the project that the object of `object.Name` is declared as. */
+	private moduleOf(e: MemberAccess): BoundModule | undefined {
 		const receiver = e.object ?? this.bound.withBlock(e)?.statement.object;
 		const type = receiver && this.bound.typeOf(receiver);
-		const module =
-			type?.kind === 'object' && type.classModule && this.bound.module(type.classModule);
+		return type?.kind === 'object' && type.classModule
+			? (this.bound.module(type.classModule) ?? undefined)
+			: undefined;
+	}
+
+	/** The public variable that `object.Name` reads, for an object of a class of the project. */
+	private fieldOf(e: MemberAccess): TextSlot | undefined {
+		const module = this.moduleOf(e);
 		const name = e.member.name.toLowerCase();
 		return module
 			? module.variables.find((v) => v.isPublic && v.name.toLowerCase() === name)
@@ -173,11 +231,9 @@ export class NullText {
 		if (!module.perInstance) return true;
 		if (implementedBy(module, name) || this.interfaces.has(module)) return false;
 		const key = name.toLowerCase();
-		if (
-			proc.isPublic &&
-			(this.late.reaches(name) || module.defaultMember?.name.toLowerCase() === key)
-		)
-			return false;
+		if (proc.isPublic && module.defaultMember?.name.toLowerCase() === key) return false;
+		// What a member gives says that it can be null; a parameter takes what VBA passes.
+		if (proc.isPublic && this.late.reaches(name) && slot !== proc.result) return false;
 		// An event of the form, a control or a WithEvents variable calls `Source_Event`.
 		return !name.includes('_');
 	}
@@ -210,7 +266,10 @@ export class NullText {
 		};
 		forEachStatement(proc.declaration.body, (s) => {
 			if (s.kind === 'Call') site(s);
-			if (s.kind === 'Assignment') this.flow(this.targetOf(s.target), this.slotOf(s.value));
+			if (s.kind === 'Assignment') {
+				const to = this.targetOf(s.target);
+				for (const from of [this.slotOf(s.value), ...this.lateSlots(s.value)]) this.flow(to, from);
+			}
 			forEachChild(s, visit as never);
 		});
 	}

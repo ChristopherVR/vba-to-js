@@ -290,7 +290,10 @@ export class LoopTranslator {
 			this.body.wrap && isVariable(element) ? [{ kind: 'array', items: [element] }] : [];
 		const mode = eachMode(this.body, s);
 		const iterable =
-			t.kind === 'object' && t.className?.toLowerCase() === 'collection' && !checksOrder(this.body) && !mode.length
+			t.kind === 'object' &&
+			t.className?.toLowerCase() === 'collection' &&
+			!checksOrder(this.body) &&
+			!mode.length
 				? source
 				: call(this.x.helper('each'), [
 						source,

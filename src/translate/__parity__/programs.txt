@@ -9718,7 +9718,7 @@ r2 = r: Debug.Print StrPtr(r2.S) = 0; r2.S = ""; r2.S = r.S
 With r: .S = "": Debug.Print StrPtr(.S) = 0;: .S = vbNullString: Debug.Print StrPtr(.S) = 0; .S & "x"; Len(.S): End With
 Set l = o: Debug.Print TypeName(l.T); Len(l.T); l.T = ""; l.T & "y"
 l.T = "z": Debug.Print o.T; StrPtr(o.T) = 0
-o.V = vbNullString: Debug.Print StrPtr(o.V) = 0;: o.V = "": Debug.Print StrPtr(o.V) = 0;: o.V = 3: Debug.Print o.V + 1
+o.V = "": Debug.Print StrPtr(o.V) = 0;: o.V = 3: Debug.Print o.V + 1
 r.V = vbNullString: Debug.Print StrPtr(r.V) = 0;: r.V = "": Debug.Print StrPtr(r.V) = 0
 v = vbNullString: Debug.Print v = ""; v & "q"; IsEmpty(v); TypeName(v); IIf(v = "", 1, 2)
 Select Case v
@@ -9742,7 +9742,7 @@ TrueTrueTrue
 FalseTruex 0 
 String 0 Truey
 zFalse
-TrueFalse 4 
+False 4 
 TrueFalse
 TrueqFalseString 1 
 empty
