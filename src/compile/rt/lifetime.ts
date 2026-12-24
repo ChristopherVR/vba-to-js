@@ -38,6 +38,7 @@ import { isRef } from './late-arg';
 import type { RunSlot } from './guard';
 import { ParamArray } from './param-array';
 import { isP } from './promise';
+import { StoreOrder } from './store-order';
 
 /** An object whose Class_Terminate may be due: it checks its count again before running it. */
 export interface Terminable {
@@ -64,6 +65,11 @@ export class Lifetimes {
 	) {}
 
 	private failing = false;
+	/** The order of what a property store was given. */
+	readonly stores = new StoreOrder(
+		() => this.slot.q,
+		() => this.slot.g.depth,
+	);
 
 	/** An object of the project is about to be made: one too many for the run is error 7. */
 	making(): void {
@@ -267,6 +273,7 @@ export class Lifetimes {
 
 	/** An error was trapped: what its statement dropped is still to terminate. */
 	trapped(): void {
+		if (this.slot.q.size > 0) this.stores.failed();
 		this.failing = this.slot.q.size > 0;
 	}
 
@@ -312,6 +319,7 @@ export class Lifetimes {
 	 */
 	readonly gcErr = (e: unknown, depth: number, since: number): MaybePromise<void> => {
 		if (!isTrappable(e) || this.slot.q.size === 0) return undefined;
+		this.stores.failed(depth);
 		this.slot.g.depth = depth - 1;
 		return this.gc(depth, since);
 	};

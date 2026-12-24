@@ -2234,3 +2234,648 @@ Debug.Print Len(((n)))
 End Sub
 --- prints
  2 
+=== objects of a property store with no such property
+--- M standard
+Function Make(n) As Object
+Set Make = New K: Make.N = n
+End Function
+Function MK(n) As K
+Set MK = New K: MK.N = n
+End Function
+Function MV(n)
+Set MV = New K: MV.N = n
+End Function
+Sub D0()
+Dim x
+On Error Resume Next
+Make(1).Item(Make(2), Make(3)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D1()
+Dim x
+On Error Resume Next
+Make(1).Item(Make(2), Make(3)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D2()
+Dim x
+On Error Resume Next
+Make(1).Item(Make(2), Make(3)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D3()
+Dim x
+On Error Resume Next
+Make(1).Item(MK(2), MK(3)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D4()
+Dim x
+On Error Resume Next
+Make(1).Item(MK(2), MK(3)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D5()
+Dim x
+On Error Resume Next
+Make(1).Item(MK(2), MK(3)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D6()
+Dim x
+On Error Resume Next
+Make(1).Item(MV(2), MV(3)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D7()
+Dim x
+On Error Resume Next
+Make(1).Item(MV(2), MV(3)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D8()
+Dim x
+On Error Resume Next
+Make(1).Item(MV(2), MV(3)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D9()
+Dim x
+On Error Resume Next
+MV(1).Item(Make(2), Make(3)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D10()
+Dim x
+On Error Resume Next
+MV(1).Item(Make(2), Make(3)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D11()
+Dim x
+On Error Resume Next
+MV(1).Item(Make(2), Make(3)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D12()
+Dim x
+On Error Resume Next
+MV(1).Item(MK(2), MK(3)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D13()
+Dim x
+On Error Resume Next
+MV(1).Item(MK(2), MK(3)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D14()
+Dim x
+On Error Resume Next
+MV(1).Item(MK(2), MK(3)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D15()
+Dim x
+On Error Resume Next
+MV(1).Item(MV(2), MV(3)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D16()
+Dim x
+On Error Resume Next
+MV(1).Item(MV(2), MV(3)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D17()
+Dim x
+On Error Resume Next
+MV(1).Item(MV(2), MV(3)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub Main()
+Debug.Print "#Make(1).Item(Make(2), Make(3)) = Make(4):";: D0
+Debug.Print "#Make(1).Item(Make(2), Make(3)) = MK(4):";: D1
+Debug.Print "#Make(1).Item(Make(2), Make(3)) = MV(4):";: D2
+Debug.Print "#Make(1).Item(MK(2), MK(3)) = Make(4):";: D3
+Debug.Print "#Make(1).Item(MK(2), MK(3)) = MK(4):";: D4
+Debug.Print "#Make(1).Item(MK(2), MK(3)) = MV(4):";: D5
+Debug.Print "#Make(1).Item(MV(2), MV(3)) = Make(4):";: D6
+Debug.Print "#Make(1).Item(MV(2), MV(3)) = MK(4):";: D7
+Debug.Print "#Make(1).Item(MV(2), MV(3)) = MV(4):";: D8
+Debug.Print "#MV(1).Item(Make(2), Make(3)) = Make(4):";: D9
+Debug.Print "#MV(1).Item(Make(2), Make(3)) = MK(4):";: D10
+Debug.Print "#MV(1).Item(Make(2), Make(3)) = MV(4):";: D11
+Debug.Print "#MV(1).Item(MK(2), MK(3)) = Make(4):";: D12
+Debug.Print "#MV(1).Item(MK(2), MK(3)) = MK(4):";: D13
+Debug.Print "#MV(1).Item(MK(2), MK(3)) = MV(4):";: D14
+Debug.Print "#MV(1).Item(MV(2), MV(3)) = Make(4):";: D15
+Debug.Print "#MV(1).Item(MV(2), MV(3)) = MK(4):";: D16
+Debug.Print "#MV(1).Item(MV(2), MV(3)) = MV(4):";: D17
+End Sub
+--- K class
+Public N
+Public X As Long
+Private Sub Class_Terminate()
+Debug.Print " t"; N;
+End Sub
+Public Property Get Item(ByVal i, ByVal j): End Property
+Public Property Let RO(ByVal i, ByVal v): Debug.Print "ro": Err.Raise 5: End Property
+Public Property Let LL(ByVal i As Long, ByVal v): Debug.Print "ll": End Property
+Public Property Set PS(ByVal i, ByVal v): Debug.Print "ps": Err.Raise 5: End Property
+Public Sub Mt(ByVal a, ByVal b): Debug.Print "mt": Err.Raise 5: End Sub
+Public Function Fn(ByVal a, ByVal b): Debug.Print "fn": End Function
+Public Property Let OK(ByVal i, ByVal v): Debug.Print "ok": End Property
+Public Property Let OR2(i, v): Debug.Print "or": End Property
+--- prints
+#Make(1).Item(Make(2), Make(3)) = Make(4): t 1  t 2  t 3  t 4 e 451 #Make(1).Item(Make(2), Make(3)) = MK(4): t 1  t 2  t 3  t 4 e 451 #Make(1).Item(Make(2), Make(3)) = MV(4): t 1  t 4  t 2  t 3 e 451 #Make(1).Item(MK(2), MK(3)) = Make(4): t 1  t 2  t 3  t 4 e 451 #Make(1).Item(MK(2), MK(3)) = MK(4): t 1  t 2  t 3  t 4 e 451 #Make(1).Item(MK(2), MK(3)) = MV(4): t 1  t 4  t 2  t 3 e 451 #Make(1).Item(MV(2), MV(3)) = Make(4): t 1  t 2  t 3  t 4 e 451 #Make(1).Item(MV(2), MV(3)) = MK(4): t 1  t 2  t 3  t 4 e 451 #Make(1).Item(MV(2), MV(3)) = MV(4): t 1  t 4  t 2  t 3 e 451 #MV(1).Item(Make(2), Make(3)) = Make(4): t 1  t 2  t 3  t 4 e 451 #MV(1).Item(Make(2), Make(3)) = MK(4): t 1  t 2  t 3  t 4 e 451 #MV(1).Item(Make(2), Make(3)) = MV(4): t 4  t 1  t 2  t 3 e 451 #MV(1).Item(MK(2), MK(3)) = Make(4): t 1  t 2  t 3  t 4 e 451 #MV(1).Item(MK(2), MK(3)) = MK(4): t 1  t 2  t 3  t 4 e 451 #MV(1).Item(MK(2), MK(3)) = MV(4): t 4  t 1  t 2  t 3 e 451 #MV(1).Item(MV(2), MV(3)) = Make(4): t 2  t 3  t 1  t 4 e 451 #MV(1).Item(MV(2), MV(3)) = MK(4): t 2  t 3  t 1  t 4 e 451 #MV(1).Item(MV(2), MV(3)) = MV(4): t 4  t 2  t 3  t 1 e 451 
+=== objects of a property store that fails
+--- M standard
+Function Make(n) As Object
+Set Make = New K: Make.N = n
+End Function
+Function MK(n) As K
+Set MK = New K: MK.N = n
+End Function
+Function MV(n)
+Set MV = New K: MV.N = n
+End Function
+Sub D0()
+Dim x
+On Error Resume Next
+Make(1).RO(Make(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D1()
+Dim x
+On Error Resume Next
+Make(1).RO(Make(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D2()
+Dim x
+On Error Resume Next
+Make(1).RO(Make(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D3()
+Dim x
+On Error Resume Next
+Make(1).RO(MK(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D4()
+Dim x
+On Error Resume Next
+Make(1).RO(MK(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D5()
+Dim x
+On Error Resume Next
+Make(1).RO(MK(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D6()
+Dim x
+On Error Resume Next
+Make(1).RO(MV(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D7()
+Dim x
+On Error Resume Next
+Make(1).RO(MV(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D8()
+Dim x
+On Error Resume Next
+Make(1).RO(MV(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D9()
+Dim x
+On Error Resume Next
+MK(1).RO(Make(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D10()
+Dim x
+On Error Resume Next
+MK(1).RO(Make(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D11()
+Dim x
+On Error Resume Next
+MK(1).RO(Make(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D12()
+Dim x
+On Error Resume Next
+MK(1).RO(MK(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D13()
+Dim x
+On Error Resume Next
+MK(1).RO(MK(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D14()
+Dim x
+On Error Resume Next
+MK(1).RO(MK(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D15()
+Dim x
+On Error Resume Next
+MK(1).RO(MV(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D16()
+Dim x
+On Error Resume Next
+MK(1).RO(MV(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D17()
+Dim x
+On Error Resume Next
+MK(1).RO(MV(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D18()
+Dim x
+On Error Resume Next
+MV(1).RO(Make(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D19()
+Dim x
+On Error Resume Next
+MV(1).RO(Make(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D20()
+Dim x
+On Error Resume Next
+MV(1).RO(Make(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D21()
+Dim x
+On Error Resume Next
+MV(1).RO(MK(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D22()
+Dim x
+On Error Resume Next
+MV(1).RO(MK(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D23()
+Dim x
+On Error Resume Next
+MV(1).RO(MK(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D24()
+Dim x
+On Error Resume Next
+MV(1).RO(MV(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D25()
+Dim x
+On Error Resume Next
+MV(1).RO(MV(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D26()
+Dim x
+On Error Resume Next
+MV(1).RO(MV(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub Main()
+Debug.Print "#Make(1).RO(Make(2)) = Make(4):";: D0
+Debug.Print "#Make(1).RO(Make(2)) = MK(4):";: D1
+Debug.Print "#Make(1).RO(Make(2)) = MV(4):";: D2
+Debug.Print "#Make(1).RO(MK(2)) = Make(4):";: D3
+Debug.Print "#Make(1).RO(MK(2)) = MK(4):";: D4
+Debug.Print "#Make(1).RO(MK(2)) = MV(4):";: D5
+Debug.Print "#Make(1).RO(MV(2)) = Make(4):";: D6
+Debug.Print "#Make(1).RO(MV(2)) = MK(4):";: D7
+Debug.Print "#Make(1).RO(MV(2)) = MV(4):";: D8
+Debug.Print "#MK(1).RO(Make(2)) = Make(4):";: D9
+Debug.Print "#MK(1).RO(Make(2)) = MK(4):";: D10
+Debug.Print "#MK(1).RO(Make(2)) = MV(4):";: D11
+Debug.Print "#MK(1).RO(MK(2)) = Make(4):";: D12
+Debug.Print "#MK(1).RO(MK(2)) = MK(4):";: D13
+Debug.Print "#MK(1).RO(MK(2)) = MV(4):";: D14
+Debug.Print "#MK(1).RO(MV(2)) = Make(4):";: D15
+Debug.Print "#MK(1).RO(MV(2)) = MK(4):";: D16
+Debug.Print "#MK(1).RO(MV(2)) = MV(4):";: D17
+Debug.Print "#MV(1).RO(Make(2)) = Make(4):";: D18
+Debug.Print "#MV(1).RO(Make(2)) = MK(4):";: D19
+Debug.Print "#MV(1).RO(Make(2)) = MV(4):";: D20
+Debug.Print "#MV(1).RO(MK(2)) = Make(4):";: D21
+Debug.Print "#MV(1).RO(MK(2)) = MK(4):";: D22
+Debug.Print "#MV(1).RO(MK(2)) = MV(4):";: D23
+Debug.Print "#MV(1).RO(MV(2)) = Make(4):";: D24
+Debug.Print "#MV(1).RO(MV(2)) = MK(4):";: D25
+Debug.Print "#MV(1).RO(MV(2)) = MV(4):";: D26
+End Sub
+--- K class
+Public N
+Public X As Long
+Private Sub Class_Terminate()
+Debug.Print " t"; N;
+End Sub
+Public Property Get Item(ByVal i, ByVal j): End Property
+Public Property Let RO(ByVal i, ByVal v): Debug.Print "ro": Err.Raise 5: End Property
+Public Property Let LL(ByVal i As Long, ByVal v): Debug.Print "ll": End Property
+Public Property Set PS(ByVal i, ByVal v): Debug.Print "ps": Err.Raise 5: End Property
+Public Sub Mt(ByVal a, ByVal b): Debug.Print "mt": Err.Raise 5: End Sub
+Public Function Fn(ByVal a, ByVal b): Debug.Print "fn": End Function
+Public Property Let OK(ByVal i, ByVal v): Debug.Print "ok": End Property
+Public Property Let OR2(i, v): Debug.Print "or": End Property
+--- prints
+#Make(1).RO(Make(2)) = Make(4):ro
+ t 1  t 2  t 4 e 5 #Make(1).RO(Make(2)) = MK(4):ro
+ t 1  t 2  t 4 e 5 #Make(1).RO(Make(2)) = MV(4):ro
+ t 1  t 4  t 2 e 5 #Make(1).RO(MK(2)) = Make(4):ro
+ t 1  t 2  t 4 e 5 #Make(1).RO(MK(2)) = MK(4):ro
+ t 1  t 2  t 4 e 5 #Make(1).RO(MK(2)) = MV(4):ro
+ t 1  t 4  t 2 e 5 #Make(1).RO(MV(2)) = Make(4):ro
+ t 1  t 2  t 4 e 5 #Make(1).RO(MV(2)) = MK(4):ro
+ t 1  t 2  t 4 e 5 #Make(1).RO(MV(2)) = MV(4):ro
+ t 1  t 4  t 2 e 5 #MK(1).RO(Make(2)) = Make(4):ro
+ t 1  t 2  t 4 e 5 #MK(1).RO(Make(2)) = MK(4):ro
+ t 1  t 2  t 4 e 5 #MK(1).RO(Make(2)) = MV(4):ro
+ t 1  t 4  t 2 e 5 #MK(1).RO(MK(2)) = Make(4):ro
+ t 1  t 2  t 4 e 5 #MK(1).RO(MK(2)) = MK(4):ro
+ t 1  t 2  t 4 e 5 #MK(1).RO(MK(2)) = MV(4):ro
+ t 1  t 4  t 2 e 5 #MK(1).RO(MV(2)) = Make(4):ro
+ t 1  t 2  t 4 e 5 #MK(1).RO(MV(2)) = MK(4):ro
+ t 1  t 2  t 4 e 5 #MK(1).RO(MV(2)) = MV(4):ro
+ t 1  t 4  t 2 e 5 #MV(1).RO(Make(2)) = Make(4):ro
+ t 1  t 2  t 4 e 5 #MV(1).RO(Make(2)) = MK(4):ro
+ t 1  t 2  t 4 e 5 #MV(1).RO(Make(2)) = MV(4):ro
+ t 4  t 1  t 2 e 5 #MV(1).RO(MK(2)) = Make(4):ro
+ t 1  t 2  t 4 e 5 #MV(1).RO(MK(2)) = MK(4):ro
+ t 1  t 2  t 4 e 5 #MV(1).RO(MK(2)) = MV(4):ro
+ t 4  t 1  t 2 e 5 #MV(1).RO(MV(2)) = Make(4):ro
+ t 2  t 1  t 4 e 5 #MV(1).RO(MV(2)) = MK(4):ro
+ t 2  t 1  t 4 e 5 #MV(1).RO(MV(2)) = MV(4):ro
+ t 4  t 2  t 1 e 5 
+=== objects of a property store that runs
+--- M standard
+Function Make(n) As Object
+Set Make = New K: Make.N = n
+End Function
+Function MK(n) As K
+Set MK = New K: MK.N = n
+End Function
+Function MV(n)
+Set MV = New K: MV.N = n
+End Function
+Sub D0()
+Dim x
+On Error Resume Next
+Make(1).OK(Make(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D1()
+Dim x
+On Error Resume Next
+Make(1).OK(Make(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D2()
+Dim x
+On Error Resume Next
+Make(1).OK(Make(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D3()
+Dim x
+On Error Resume Next
+Make(1).OK(MK(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D4()
+Dim x
+On Error Resume Next
+Make(1).OK(MK(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D5()
+Dim x
+On Error Resume Next
+Make(1).OK(MK(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D6()
+Dim x
+On Error Resume Next
+Make(1).OK(MV(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D7()
+Dim x
+On Error Resume Next
+Make(1).OK(MV(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D8()
+Dim x
+On Error Resume Next
+Make(1).OK(MV(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D9()
+Dim x
+On Error Resume Next
+MK(1).OK(Make(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D10()
+Dim x
+On Error Resume Next
+MK(1).OK(Make(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D11()
+Dim x
+On Error Resume Next
+MK(1).OK(Make(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D12()
+Dim x
+On Error Resume Next
+MK(1).OK(MK(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D13()
+Dim x
+On Error Resume Next
+MK(1).OK(MK(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D14()
+Dim x
+On Error Resume Next
+MK(1).OK(MK(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D15()
+Dim x
+On Error Resume Next
+MK(1).OK(MV(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D16()
+Dim x
+On Error Resume Next
+MK(1).OK(MV(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D17()
+Dim x
+On Error Resume Next
+MK(1).OK(MV(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D18()
+Dim x
+On Error Resume Next
+MV(1).OK(Make(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D19()
+Dim x
+On Error Resume Next
+MV(1).OK(Make(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D20()
+Dim x
+On Error Resume Next
+MV(1).OK(Make(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D21()
+Dim x
+On Error Resume Next
+MV(1).OK(MK(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D22()
+Dim x
+On Error Resume Next
+MV(1).OK(MK(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D23()
+Dim x
+On Error Resume Next
+MV(1).OK(MK(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D24()
+Dim x
+On Error Resume Next
+MV(1).OK(MV(2)) = Make(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D25()
+Dim x
+On Error Resume Next
+MV(1).OK(MV(2)) = MK(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub D26()
+Dim x
+On Error Resume Next
+MV(1).OK(MV(2)) = MV(4)
+Debug.Print "e"; Err.Number;
+End Sub
+Sub Main()
+Debug.Print "#Make(1).OK(Make(2)) = Make(4):";: D0
+Debug.Print "#Make(1).OK(Make(2)) = MK(4):";: D1
+Debug.Print "#Make(1).OK(Make(2)) = MV(4):";: D2
+Debug.Print "#Make(1).OK(MK(2)) = Make(4):";: D3
+Debug.Print "#Make(1).OK(MK(2)) = MK(4):";: D4
+Debug.Print "#Make(1).OK(MK(2)) = MV(4):";: D5
+Debug.Print "#Make(1).OK(MV(2)) = Make(4):";: D6
+Debug.Print "#Make(1).OK(MV(2)) = MK(4):";: D7
+Debug.Print "#Make(1).OK(MV(2)) = MV(4):";: D8
+Debug.Print "#MK(1).OK(Make(2)) = Make(4):";: D9
+Debug.Print "#MK(1).OK(Make(2)) = MK(4):";: D10
+Debug.Print "#MK(1).OK(Make(2)) = MV(4):";: D11
+Debug.Print "#MK(1).OK(MK(2)) = Make(4):";: D12
+Debug.Print "#MK(1).OK(MK(2)) = MK(4):";: D13
+Debug.Print "#MK(1).OK(MK(2)) = MV(4):";: D14
+Debug.Print "#MK(1).OK(MV(2)) = Make(4):";: D15
+Debug.Print "#MK(1).OK(MV(2)) = MK(4):";: D16
+Debug.Print "#MK(1).OK(MV(2)) = MV(4):";: D17
+Debug.Print "#MV(1).OK(Make(2)) = Make(4):";: D18
+Debug.Print "#MV(1).OK(Make(2)) = MK(4):";: D19
+Debug.Print "#MV(1).OK(Make(2)) = MV(4):";: D20
+Debug.Print "#MV(1).OK(MK(2)) = Make(4):";: D21
+Debug.Print "#MV(1).OK(MK(2)) = MK(4):";: D22
+Debug.Print "#MV(1).OK(MK(2)) = MV(4):";: D23
+Debug.Print "#MV(1).OK(MV(2)) = Make(4):";: D24
+Debug.Print "#MV(1).OK(MV(2)) = MK(4):";: D25
+Debug.Print "#MV(1).OK(MV(2)) = MV(4):";: D26
+End Sub
+--- K class
+Public N
+Public X As Long
+Private Sub Class_Terminate()
+Debug.Print " t"; N;
+End Sub
+Public Property Get Item(ByVal i, ByVal j): End Property
+Public Property Let RO(ByVal i, ByVal v): Debug.Print "ro": Err.Raise 5: End Property
+Public Property Let LL(ByVal i As Long, ByVal v): Debug.Print "ll": End Property
+Public Property Set PS(ByVal i, ByVal v): Debug.Print "ps": Err.Raise 5: End Property
+Public Sub Mt(ByVal a, ByVal b): Debug.Print "mt": Err.Raise 5: End Sub
+Public Function Fn(ByVal a, ByVal b): Debug.Print "fn": End Function
+Public Property Let OK(ByVal i, ByVal v): Debug.Print "ok": End Property
+Public Property Let OR2(i, v): Debug.Print "or": End Property
+--- prints
+#Make(1).OK(Make(2)) = Make(4):ok
+ t 1  t 2  t 4 e 0 #Make(1).OK(Make(2)) = MK(4):ok
+ t 1  t 2  t 4 e 0 #Make(1).OK(Make(2)) = MV(4):ok
+ t 1  t 2  t 4 e 0 #Make(1).OK(MK(2)) = Make(4):ok
+ t 1  t 2  t 4 e 0 #Make(1).OK(MK(2)) = MK(4):ok
+ t 1  t 2  t 4 e 0 #Make(1).OK(MK(2)) = MV(4):ok
+ t 1  t 2  t 4 e 0 #Make(1).OK(MV(2)) = Make(4):ok
+ t 1  t 2  t 4 e 0 #Make(1).OK(MV(2)) = MK(4):ok
+ t 1  t 2  t 4 e 0 #Make(1).OK(MV(2)) = MV(4):ok
+ t 1  t 2  t 4 e 0 #MK(1).OK(Make(2)) = Make(4):ok
+ t 1  t 2  t 4 e 0 #MK(1).OK(Make(2)) = MK(4):ok
+ t 1  t 2  t 4 e 0 #MK(1).OK(Make(2)) = MV(4):ok
+ t 1  t 2  t 4 e 0 #MK(1).OK(MK(2)) = Make(4):ok
+ t 1  t 2  t 4 e 0 #MK(1).OK(MK(2)) = MK(4):ok
+ t 1  t 2  t 4 e 0 #MK(1).OK(MK(2)) = MV(4):ok
+ t 1  t 2  t 4 e 0 #MK(1).OK(MV(2)) = Make(4):ok
+ t 1  t 2  t 4 e 0 #MK(1).OK(MV(2)) = MK(4):ok
+ t 1  t 2  t 4 e 0 #MK(1).OK(MV(2)) = MV(4):ok
+ t 1  t 2  t 4 e 0 #MV(1).OK(Make(2)) = Make(4):ok
+ t 2  t 4  t 1 e 0 #MV(1).OK(Make(2)) = MK(4):ok
+ t 2  t 4  t 1 e 0 #MV(1).OK(Make(2)) = MV(4):ok
+ t 2  t 4  t 1 e 0 #MV(1).OK(MK(2)) = Make(4):ok
+ t 2  t 4  t 1 e 0 #MV(1).OK(MK(2)) = MK(4):ok
+ t 2  t 4  t 1 e 0 #MV(1).OK(MK(2)) = MV(4):ok
+ t 2  t 4  t 1 e 0 #MV(1).OK(MV(2)) = Make(4):ok
+ t 2  t 4  t 1 e 0 #MV(1).OK(MV(2)) = MK(4):ok
+ t 2  t 4  t 1 e 0 #MV(1).OK(MV(2)) = MV(4):ok
+ t 2  t 4  t 1 e 0 

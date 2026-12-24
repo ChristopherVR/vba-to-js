@@ -409,13 +409,25 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			args: readonly unknown[],
 			mark: number,
 			v: Value,
-			stores: boolean,
+			stores: number,
 		): T => {
-			s.life.receiver(v, stores ? args.slice(0, -1) : args, mark, stores ? args.at(-1) : undefined);
-			return method(instanceOf(v), ...args);
+			if (stores < 0 || !s.life.on) {
+				s.life.receiver(v, args, mark);
+				return method(instanceOf(v), ...args);
+			}
+			const given = args.slice(0, -1);
+			const value = args.at(-1);
+			s.life.receiver(v, given, mark, value);
+			s.life.stores.begin(v, given, value, stores);
+			const result = method(instanceOf(v), ...args);
+			const ran = (r: unknown): unknown => (s.life.stores.ran(given, value), r);
+			return (isP(result) ? result.then(ran) : ran(result)) as T;
 		},
-		last: (args: readonly unknown[], mark: number, v: Value): Value =>
-			s.life.receiver(v, args, mark),
+		last: (args: readonly unknown[], mark: number, v: Value, value?: Value, stores = 0): Value => {
+			s.life.receiver(v, args, mark);
+			if (value) s.life.stores.begin(v, args, value, stores);
+			return v;
+		},
 		mk: () => s.life.mark,
 		global: g.global,
 		gget: reach(g.gget),

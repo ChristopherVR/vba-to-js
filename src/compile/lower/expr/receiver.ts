@@ -27,8 +27,26 @@ export function evaluatedFirst(
 }
 
 /** The object of a late-bound call, evaluated after `args`: what it makes ends before them. */
-export const foundLast = (L: Lowering, object: JsExpr, args: JsExpr): JsExpr =>
-	L.ctx.lifetime ? rtCall('last', args, rtCall('mk'), object) : object;
+export const foundLast = (
+	L: Lowering,
+	object: JsExpr,
+	args: JsExpr,
+	/** The value a property store gives, and `storeKinds`. */
+	...stored: readonly JsExpr[]
+): JsExpr => (L.ctx.lifetime ? rtCall('last', args, rtCall('mk'), object, ...stored) : object);
+
+/** Which operands of a property store are Variants that calls give (`rt/store-order.ts`). */
+export function storeKinds(
+	L: Lowering,
+	on: Expression | null | undefined,
+	args: readonly (Expression | null | undefined)[],
+	value: Expression | null | undefined,
+): JsExpr {
+	const gives = (e: Expression | null | undefined): boolean =>
+		!!e && L.typeOf(e).kind === 'variant' && callsCode(L.ctx.bound, [e]);
+	const bits = [on, value, ...args.slice(0, 28)].map(gives);
+	return lit(bits.reduce((sum, bit, i) => (bit ? sum | (1 << i) : sum), 0));
+}
 
 /** `method(receiver, ...args)`, where `receiver` is `$.self(object)`, `$me` or null. */
 export function callMethod(
@@ -45,7 +63,14 @@ export function callMethod(
 			? receiver.args[0]
 			: undefined;
 	if (object && objectLast(L, sources))
-		return rtCall('callLast', method, array([...args]), rtCall('mk'), object, lit(stores));
+		return rtCall(
+			'callLast',
+			method,
+			array([...args]),
+			rtCall('mk'),
+			object,
+			stores ? storeKinds(L, null, sources.slice(0, -1), sources.at(-1)) : lit(-1),
+		);
 	// A conversion can fail too, which is then the error of the call.
 	const inert = args.every((a) => a.k === 'lit' || a.k === 'id');
 	if (object && !(inert && sources.every((e) => !e || isInert(L.ctx.bound, e))))

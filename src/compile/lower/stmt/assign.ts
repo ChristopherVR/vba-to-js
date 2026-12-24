@@ -21,7 +21,7 @@ import { reachOf, ValueStoreLowerer } from './value-store';
 import { callsCode, isPlain } from '../../../order/deferred';
 import { isInert } from '../../../order/runs-code';
 import { isStorage, seenAfter, singleSource } from '../../../order/single-store';
-import { foundLast, objectLast } from '../expr/receiver';
+import { foundLast, storeKinds, objectLast } from '../expr/receiver';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
 
@@ -388,7 +388,13 @@ export class AssignmentLowerer {
 						...at.pre,
 						...given.pre,
 						store(
-							foundLast(this.L, called, at.ref),
+							foundLast(
+								this.L,
+								called,
+								at.ref,
+								given.ref,
+								storeKinds(this.L, owner, sources, this.source),
+							),
 							keeps ? rtCall('stand', at.ref) : at.ref,
 							given.ref,
 							null,
@@ -528,7 +534,8 @@ export class AssignmentLowerer {
 				if (b.kind === 'member' && this.source && objectLast(this.L, [this.source])) {
 					const { pre, ref } = this.props.hoist(this.L.held.lend(given, [target.object]));
 					const found = this.L.exprs.names.object(target);
-					const on = foundLast(this.L, found, array([]));
+					const kinds = storeKinds(this.L, target.object, [], this.source);
+					const on = foundLast(this.L, found, array([]), ref, kinds);
 					const name = lit(this.L.memberName(target, b.name));
 					const late = rtCall(set ? 'mset' : 'mlet', on, name, array([]), ref);
 					return [...pre, exprStmt(this.L.settle(late))];
