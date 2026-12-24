@@ -143,7 +143,9 @@ export class BodyTranslator {
 
 	/** One statement (several TypeScript statements, or none). */
 	statement(s: Statement): Stmt[] {
-		const translated = this.translate(s);
+		const ordered = this.x.order.statement(s, () => this.translate(s));
+		// `Set Kept.S(Drop()) = v(0)`: the array of the element is locked while the rest runs.
+		const translated = s.kind === 'Assignment' ? this.whileLent(s.value, ordered) : ordered;
 		const out = translated.every(assignable)
 			? translated
 			: this.untranslated(
@@ -172,6 +174,12 @@ export class BodyTranslator {
 			if (expr.kind !== 'call' || expr.args.length !== 1) return s;
 			return { ...s, expr: { ...expr, args: [checked(expr.args[0] as Expr)] } };
 		});
+	}
+
+	private whileLent(value: Expression, out: Stmt[]): Stmt[] {
+		return out.map((s) =>
+			s.kind === 'expr' ? { ...s, expr: this.x.calls.args.withLocks([value], s.expr) } : s,
+		);
 	}
 
 	private translate(s: Statement): Stmt[] {

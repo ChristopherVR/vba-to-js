@@ -17,7 +17,7 @@ import { holdsObjects } from '../analysis';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import { recordFrom, type Conversion } from '../expr/conversion';
-import { callMethod } from '../expr/receiver';
+import { callMethod, objectLast } from '../expr/receiver';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
 
@@ -55,13 +55,15 @@ export class PropertyStoreLowerer {
 		const id = this.L.ctx.program.procs.get(proc);
 		if (!id) throw new LowerError(`No code for ${proc.qualifiedName}`, target.span);
 		// Early bound, Office evaluates the object, then the right side, then the arguments.
-		const t = this.hoist(held.lend(value, given));
+		const last = objectLast(this.L, [...given, source]);
+		const found = target.kind === 'MemberAccess' ? target.object : null;
+		const t = this.hoist(held.lend(value, last ? [...given, found] : given));
 		const backs: JsId[] = [];
-		const last = { source, value: t.ref, conversion: this.valueConversion(proc, source) };
-		const { args, drops } = this.L.calls.native.lower(proc, site, backs, last);
+		const stored = { source, value: t.ref, conversion: this.valueConversion(proc, source) };
+		const { args, drops } = this.L.calls.native.lower(proc, site, backs, stored);
 		const receiver = this.receiver(target, proc, [...given, source], drops);
-		const r = this.evaluated(receiver);
-		const callExpr = callMethod(this.L, id, r.ref, args, [...given, source]);
+		const r = last ? { pre: [], ref: receiver } : this.evaluated(receiver);
+		const callExpr = callMethod(this.L, id, r.ref, args, [...given, source], true);
 		const called = this.L.settleProc(callExpr, this.L.ctx.program.isAsync(proc));
 		return [
 			...r.pre,
@@ -136,7 +138,12 @@ export class PropertyStoreLowerer {
 			return this.L.exprs.names.document(module);
 		}
 		if (target.kind === 'MemberAccess')
-			return rtCall('self', this.L.held.lend(this.object(target), later, drops));
+			return rtCall(
+				'self',
+				objectLast(this.L, later)
+					? this.object(target)
+					: this.L.held.lend(this.object(target), later, drops),
+			);
 		return ME;
 	}
 

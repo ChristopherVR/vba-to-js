@@ -16,6 +16,23 @@ export const due = new TerminationQueue<Instance>();
  */
 export const activity = { depth: 0, run: 0, failing: false };
 
+/** The objects of calls in progress, with the depth of the procedure whose statement has them. */
+let receivers: { readonly value: unknown; readonly depth: number }[] = [];
+
+/** `value` is the object of a call: it terminates before other temporary objects of the statement. */
+export function receive(value: unknown): void {
+	if (activity.depth > 0 && typeof value === 'object' && value !== null)
+		receivers.push({ value, depth: activity.depth });
+}
+
+/** The objects of the calls that the statement at this depth made, once it has let go of them. */
+export function received(): unknown[] {
+	if (receivers.length === 0) return [];
+	const own = receivers.filter((r) => r.depth >= activity.depth);
+	receivers = receivers.filter((r) => r.depth < activity.depth);
+	return own.filter((r) => r.depth === activity.depth).map((r) => r.value);
+}
+
 /** Counts the references to an instance of a translated class, and runs its Class_Terminate. */
 export class Instance implements Counted {
 	private refs = 0;

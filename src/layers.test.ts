@@ -26,11 +26,13 @@ interface LayerRule {
 
 /** Layer -> what it may import. */
 const RULES: Readonly<Record<string, LayerRule>> = {
+	// The order Office evaluates the parts of a statement in, for the compiler and the translator.
+	order: { layers: [], packages: FRONT_PACKAGES },
 	// The execution compiler: VBA to sandboxed JavaScript on the runtime.
 	'compile/abi': { layers: [], packages: NONE },
 	'compile/ir': { layers: [], packages: NONE },
 	'compile/rt': { layers: ['compile/abi'], packages: COMPILE_PACKAGES },
-	'compile/lower': { layers: ['compile/abi', 'compile/ir'], packages: COMPILE_PACKAGES },
+	'compile/lower': { layers: ['order', 'compile/abi', 'compile/ir'], packages: COMPILE_PACKAGES },
 	'compile/emit': { layers: ['compile/abi', 'compile/ir'], packages: COMPILE_PACKAGES },
 	'compile/load': {
 		layers: ['compile/abi', 'compile/ir', 'compile/emit', 'compile/rt'],
@@ -71,7 +73,7 @@ const RULES: Readonly<Record<string, LayerRule>> = {
 	helpers: { layers: ['bridge', 'browser'], packages: /^vba-interpreter\/(?:runtime|semantic)$/ },
 	front: { layers: ['bridge'], packages: FRONT_PACKAGES },
 	ts: { layers: ['bridge'], packages: NONE },
-	translate: { layers: ['bridge', 'front', 'ts', 'standalone'], packages: FRONT_PACKAGES },
+	translate: { layers: ['order', 'bridge', 'front', 'ts', 'standalone'], packages: FRONT_PACKAGES },
 	// `@babel/types` only for types (checked below): it is the parser's AST, erased at build.
 	reverse: {
 		layers: ['bridge', 'front'],

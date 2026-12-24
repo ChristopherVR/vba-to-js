@@ -21,13 +21,14 @@ import type { JsExpr, JsId } from '../../ir/nodes';
 import { listsObjects } from '../analysis';
 import { ME } from '../context';
 import { LowerError } from '../errors';
-import { callMethod } from './receiver';
+import { callMethod, evaluatedFirst, foundLast, objectLast } from './receiver';
 import { ERL_AT_ERROR } from '../internal';
 import type { Lowering } from '../lowering';
 import { storageVtOf, type Lowered } from '../repr';
 import { ArgumentLowerer } from './args';
 import { NativeArgumentLowerer } from './native-args';
 import { createObject } from './objects';
+import { runsMore } from '../../../order/runs-code';
 
 type Use = 'value' | 'statement';
 
@@ -36,6 +37,15 @@ const variant = (expr: JsExpr): Lowered => ({
 	repr: { kind: 'value', vt: 12 },
 	type: VARIANT,
 });
+
+/** Library parameters that are Variants: an element given to one locks the array it is in. */
+const TAKES_VARIANT: Readonly<Record<string, readonly number[]>> = {
+	Left: [0],
+	Right: [0],
+	Mid: [0],
+	Round: [0],
+	IIf: [1, 2],
+};
 
 /** The call site of a procedure invoked without arguments. */
 const NO_ARGS: CallSite = { params: [], rest: [] };
@@ -159,7 +169,17 @@ export class CallLowerer {
 		const settled = backs.length > 0 ? rtCall('back', called, ...backs) : called;
 		const ret = this.L.ctx.program.sigs.returns(proc);
 		if (!ret) return variant(settled);
-		return { expr: settled, repr: ret, type: proc.returnType ?? VARIANT };
+		return { expr: this.kept(settled, proc), repr: ret, type: proc.returnType ?? VARIANT };
+	}
+
+	/** An object a call returned lives until the statement ends, whatever variable lets go of it. */
+	private kept(result: JsExpr, proc: BoundProcedure): JsExpr {
+		const { lifetime, statement, bound } = this.L.ctx;
+		const type = proc.returnType;
+		if (!lifetime || !statement || type?.kind === 'scalar' || !runsMore(bound, statement))
+			return result;
+		this.L.ctx.pins++;
+		return rtCall('keep', result);
 	}
 
 	/**
@@ -227,7 +247,9 @@ export class CallLowerer {
 		}
 		if (b?.kind === 'procedure' && b.receiver === 'object' && target.kind === 'MemberAccess') {
 			const later = [...site.params.map((a) => a?.expression), ...site.rest];
-			return rtCall('self', this.on(this.L.exprs.names.object(target), later, use, drops));
+			const object = this.L.exprs.names.object(target);
+			if (objectLast(this.L, later)) return rtCall('self', object);
+			return rtCall('self', this.on(object, later, use, drops));
 		}
 		return ME;
 	}
@@ -314,10 +336,31 @@ export class CallLowerer {
 		// `VBA.Width 1, 5` is the statement `Width #1, 5`.
 		if (entry.runtime === 'fileWidth')
 			return result(rtCall('fWidth', ...this.args.library(site, through)));
+		if (entry.name === 'CallByName' && !this.L.ctx.module.basic) {
+			const [object, name, type] = site.params.map((a) => a?.expression);
+			if (object && name && type) {
+				const { items } = this.args.rest({
+					...site,
+					restPassing: site.rest.map((e) => (e && this.args.isReference(e) ? 'ref' : 'temp')),
+				} as CallSite);
+				const values = array(this.L.held.list(site.rest, items));
+				return variant(
+					this.L.settle(
+						rtCall(
+							'callBy',
+							this.L.value(object),
+							this.L.simpleValue(name),
+							this.L.simpleValue(type),
+							values,
+						),
+					),
+				);
+			}
+		}
 		if (entry.convention === 'special') return result(this.special(entry, site, target));
 		const args = entry.paramArray
 			? this.args.libraryRest(site, entry.params.length - 1, through)
-			: this.args.library(site, through);
+			: this.args.library(site, through, TAKES_VARIANT[entry.name]);
 		const fn = prop(rt('B'), libraryKey(entry.runtime ?? ''));
 		// CDate(3000000) raises 6 from a literal or typed operand, 13 from a Variant.
 		if (entry.convention === 'conversion' && facts.typedArgument) args.push(lit(true));
@@ -405,6 +448,16 @@ export class CallLowerer {
 		// A variable declared As New may stand behind an element of a ParamArray.
 		const waits =
 			b?.kind === 'param' && b.symbol.paramArray && this.L.ctx.program.analysis.lazyWaits;
+		if (!waits && target.kind !== 'Name') {
+			const given = args.map((a) => a.value);
+			// The array of a record is found once its indexes have run.
+			if (objectLast(this.L, given))
+				return {
+					expr: evaluatedFirst(this.L, this.args.indices(args), (at) => method(arr, 'get', at)),
+					repr: { kind: 'value', vt },
+					type: elementType,
+				};
+		}
 		return {
 			expr: waits
 				? this.L.settle(rtCall('elN', arr, this.args.indices(args)))
@@ -439,6 +492,13 @@ export class CallLowerer {
 		// `score.Items(1)`, a variable of the class: its value is read first, then indexed.
 		if (args.length > 0 && use !== 'statement' && this.isField(target)) {
 			const { values, named } = this.args.late(args);
+			const given = args.map((a) => a.value);
+			if (!named && objectLast(this.L, given)) {
+				const held = this.L.coerce.toValue(this.L.expr(target));
+				return variant(
+					evaluatedFirst(this.L, values, (t) => this.L.settle(rtCall('idx', held, t))),
+				);
+			}
 			return this.item(this.L.coerce.toValue(this.L.expr(target)), args, values, named);
 		}
 		const fn = use === 'statement' ? 'mcall' : 'mget';
@@ -461,8 +521,17 @@ export class CallLowerer {
 				return variant(this.L.held.returned(lent, this.L.settle(rtCall(fn, lent, key, slots))));
 			}
 		}
-		const { values, named } = this.args.late(args, true);
 		const given = args.map((a) => a.value);
+		if (b?.kind !== 'errMember' && !args.some((a) => a.name) && objectLast(this.L, given)) {
+			const owner = target.kind === 'MemberAccess' ? target.object : null;
+			const { values } = this.args.late(args, true, owner);
+			return variant(
+				evaluatedFirst(this.L, values, (t) =>
+					this.L.settle(rtCall(fn, foundLast(this.L, object, t), key, t)),
+				),
+			);
+		}
+		const { values, named } = this.args.late(args, true);
 		const on = b?.kind === 'errMember' ? object : this.on(object, given, use);
 		const callExpr = named ? rtCall(fn, on, key, values, named) : rtCall(fn, on, key, values);
 		if (b?.kind === 'errMember' && args.length === 0) return variant(callExpr);
@@ -497,6 +566,8 @@ export class CallLowerer {
 		}
 		const v = this.L.value(target);
 		const { values, named } = this.args.late(args);
+		if (this.args.baseLast(target, args))
+			return variant(evaluatedFirst(this.L, values, (t) => this.L.settle(rtCall('idx', v, t))));
 		if (args.length === 0) {
 			return variant(
 				use === 'statement'

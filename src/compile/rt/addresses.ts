@@ -19,6 +19,7 @@ import {
 import { ensured, type LazyPlace } from './lazy';
 import { letHeld, type PutPlace } from './object-let';
 import { sy } from './promise';
+import { ObjectRef } from './variable-ref';
 
 /** An array element passed by reference. */
 export class ElementRef implements PutPlace {
@@ -93,6 +94,13 @@ export class FieldRef implements LazyPlace, PutPlace {
 		if (value.vt !== 9 && this.type?.vt === 9) return letHeld(this.get(), value);
 		this.record.set(this.field, value);
 	}
+}
+
+/** A variable, element or field declared as an object. */
+export function isObjectPlace(ref: Ref): boolean {
+	if (ref instanceof ObjectRef) return true;
+	if (ref instanceof ElementRef) return ref.array.elemVt === 9;
+	return ref instanceof FieldRef && ref.type?.vt === 9;
 }
 
 export class Addresses {

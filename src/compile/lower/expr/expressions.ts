@@ -2,6 +2,7 @@
 // Adding an expression kind means adding one entry here and one method in the owning class.
 import type { Expression } from 'vba-interpreter/lang';
 import { LowerError } from '../errors';
+import { readsValue } from '../../../order/paren';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
 import { NameLowerer } from './bindings';
@@ -41,7 +42,12 @@ export class ExpressionLowerer {
 			DictionaryAccess: (e) => this.objects.dictionary(e),
 			CallOrIndex: (e) => this.operators.extended(e) ?? this.L.calls.value(e, e.target, e.args),
 			Me: (e) => this.objects.me(e),
-			Paren: (e) => this.lower(e.expression),
+			Paren: (e) => {
+				const value = this.lower(e.expression);
+				if (!readsValue(this.L.ctx.bound, e)) return value;
+				const { expr, repr, type } = value;
+				return this.L.letOnce({ expr, repr, type });
+			},
 			Unary: (e) => this.operators.unary(e),
 			Binary: (e) => this.operators.binary(e),
 			TypeOf: (e) => this.objects.typeOf(e),
@@ -56,6 +62,6 @@ export class ExpressionLowerer {
 	}
 
 	lower(e: Expression): Lowered {
-		return (this.table[e.kind] as Handler<typeof e.kind>)(e as never);
+		return this.L.order.result(e) ?? (this.table[e.kind] as Handler<typeof e.kind>)(e as never);
 	}
 }

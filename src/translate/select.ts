@@ -29,7 +29,10 @@ export class Selection {
 	 * tests, as each of them would read it again.
 	 */
 	subject(s: SelectCaseStatement): { readonly value: TExpr; readonly read: boolean } {
-		const plain = this.x.value(s.subject);
+		let plain = this.x.value(s.subject);
+		const expr = this.x.order.alone(s.subject, () => this.x.value(s.subject).expr);
+		this.x.ctx.waits?.like(expr, plain.expr);
+		plain = { ...plain, expr };
 		const value =
 			plain.type.kind === 'variant'
 				? { ...plain, expr: textOperand(this.x, s.subject, plain.expr) }

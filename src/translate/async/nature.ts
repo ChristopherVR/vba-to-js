@@ -84,6 +84,10 @@ export class Natures {
 				arrow?.kind === 'arrow' && !Array.isArray(arrow.body) && this.plain(arrow.body as Expr)
 			);
 		}
+		if (helper.name === 'vbFirst') {
+			const rest = e.args.at(-1);
+			return rest?.kind === 'arrow' && !Array.isArray(rest.body) && this.plain(rest.body as Expr);
+		}
 		if (['IIf', 'Choose', 'Switch'].includes(helper.name))
 			return e.args.every((a) => this.plain(a));
 		return !MAY_GIVE_OBJECT.has(helper.name);

@@ -21,6 +21,10 @@ import { wideNumber } from './wide';
 import { isStable, literalNumber } from './stable';
 import { categoryOf } from './types';
 
+/** `Loop Until`, whose test runs where it stands. */
+export const isLoopUntil = (c: NonNullable<DoLoopStatement['condition']>): boolean =>
+	c.position === 'post' && c.mode === 'Until';
+
 export class LoopTranslator {
 	constructor(private readonly body: BodyTranslator) {}
 
@@ -47,7 +51,7 @@ export class LoopTranslator {
 			!this.body.ctx.module.basic &&
 			(mixesTypes(this.body, s) || this.readsLate(s));
 		if (mixed) return this.mixedLoop(s, counter, target);
-		let start = this.x.coerced(s.start, counterType);
+		let start = this.x.order.alone(s.start, () => this.x.coerced(s.start, counterType));
 		// A Variant counter takes an object's value, as every typed one does.
 		if (counterType.kind === 'variant' && this.mayBeObject(s.start))
 			start = call(this.x.helper('asVariant'), [start]);
@@ -242,7 +246,7 @@ export class LoopTranslator {
 			// One the counter takes as it is stays as it was written.
 			if (literal !== undefined && literal !== literalNumber(e)) return lit(String(literal));
 			if (convertsBound(this.body, e, type)) {
-				const value = this.x.expr(e);
+				const value = this.x.order.alone(e, () => this.x.expr(e));
 				const read = this.mayBeObject(e) ? call(this.x.helper('asVariant'), [value]) : value;
 				const name = this.body.proc.fresh(role === 'End' ? 'last' : 'step');
 				const init = call(this.x.helper('loopBound'), [read, str(type.name)]);
@@ -253,11 +257,13 @@ export class LoopTranslator {
 		}
 		const text = categoryOf(this.x.typeOf(e)) === 'string';
 		// JavaScript would compare text letter by letter, and join it to the counter.
-		const written = text
-			? this.x.coerced(e, scalarType('Double'))
-			: preserveSubtype
-				? variantExpr(this.x, e)
-				: this.x.expr(e);
+		const written = this.x.order.alone(e, () =>
+			text
+				? this.x.coerced(e, scalarType('Double'))
+				: preserveSubtype
+					? variantExpr(this.x, e)
+					: this.x.expr(e),
+		);
 		const object = this.mayBeObject(e);
 		const read = object ? call(this.x.helper('asVariant'), [written]) : written;
 		const check = this.unchecked(e);
@@ -314,7 +320,7 @@ export class LoopTranslator {
 		const c = s.condition;
 		const test = (): Expr => {
 			if (!c) return lit('true');
-			const t = this.body.control.test(c.expression);
+			const t = this.body.control.test(c.expression, !isLoopUntil(c));
 			const not = (operand: Expr): Expr => ({ kind: 'unary', op: '!', operand });
 			const { jumps } = this.body.proc;
 			if (c.position === 'pre') return jumps.condition(c.mode === 'While' ? t : not(t));

@@ -18,7 +18,7 @@ trapped:
     Resume Next
 End Sub`,
 		{},
-		['92', 'unchanged', 'done'],
+		['92', 'unchanged', '92', 'done'],
 	);
 });
 

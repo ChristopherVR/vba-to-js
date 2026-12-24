@@ -54,8 +54,8 @@ export class ControlTranslator {
 	}
 
 	/** A condition, after which what it dropped terminates. */
-	test(e: Expression): Expr {
-		return endTest(this.x, this.x.cond(e), e);
+	test(e: Expression, ahead = true): Expr {
+		return endTest(this.x, this.x.cond(e, ahead), e);
 	}
 
 	selectCase(s: SelectCaseStatement): Stmt[] {

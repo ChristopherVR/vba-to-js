@@ -19,7 +19,8 @@ import {
 } from 'vba-interpreter/semantic';
 import type { ComparisonTyping } from 'vba-interpreter/runtime';
 import { COMPARISON_TYPINGS } from '../../abi/comparison';
-import { bin, lit, not, rtCall, unary } from '../../ir/build';
+import { callsCode, callsIn, leftWaits } from '../../../order/deferred';
+import { assign, bin, lit, not, rtCall, seq, unary } from '../../ir/build';
 import type { BinaryOp, JsExpr } from '../../ir/nodes';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
@@ -89,6 +90,16 @@ export class OperatorLowerer {
 	constructor(private readonly L: Lowering) {}
 
 	binary(e: BinaryExpression): Lowered {
+		const { ctx } = this.L;
+		if (ctx.module.basic || !leftWaits(ctx.bound, e)) return this.operation(e);
+		// A variable on the left is read once the calls on the right have run.
+		const { before, result } = this.L.order.after(callsIn(ctx.bound, e.right), () =>
+			this.operation(e),
+		);
+		return { ...result, expr: seq(...before, result.expr) };
+	}
+
+	private operation(e: BinaryExpression): Lowered {
 		// Keep VBA's intermediate precision up to the edge of a constant subtree.
 		const folded = this.L.ctx.program.doubles.fold(e);
 		if (folded !== undefined) return raw(lit(folded), 5, DOUBLE);
@@ -99,7 +110,24 @@ export class OperatorLowerer {
 			(add ? this.currency(e.left, this.L.typeOf(e.right)) : undefined) ?? this.L.expr(e.left);
 		const b =
 			(add ? this.currency(e.right, this.L.typeOf(e.left)) : undefined) ?? this.L.expr(e.right);
-		return this.fast(e, a, b) ?? this.generic(e, a, b);
+		const fast = this.fast(e, a, b);
+		if (fast) return fast;
+		if (e.operator === 'Is' || !this.readLater(e, a)) return this.generic(e, a, b);
+		// The default member of an object in a Variant is read once both operands are evaluated.
+		const { ctx, held } = this.L;
+		const left = ctx.declare(ctx.temp('left'));
+		const right = ctx.declare(ctx.temp('right'));
+		const result = this.generic(e, { ...a, expr: left }, { ...b, expr: right });
+		return {
+			...result,
+			expr: seq(assign(left, held.lend(a.expr, [e.right])), assign(right, b.expr), result.expr),
+		};
+	}
+
+	/** Whether the left operand may be an object in a Variant, and the right one runs code. */
+	private readLater(e: BinaryExpression, left: Lowered): boolean {
+		if (this.L.ctx.module.basic || left.simple || left.repr.kind !== 'value') return false;
+		return isVariant(left.type) && callsCode(this.L.ctx.bound, [e.right]);
 	}
 
 	currency(e: Expression, target?: StaticType): Lowered | undefined {
@@ -142,7 +170,7 @@ export class OperatorLowerer {
 	unary(e: UnaryExpression): Lowered {
 		if (e.operator === 'Not' && this.L.typeOf(e.operand).kind === 'array')
 			return value(rtCall('notArr', this.L.calls.arrayOf(e.operand)), this.L.typeOf(e));
-		const a = this.L.scalar(this.L.expr(e.operand));
+		const a = this.L.scalar(this.L.expr(e.operand), true);
 		if (e.operator === '+') return a;
 		const vt = rawVt(a);
 		if (e.operator === '-') {
@@ -282,8 +310,9 @@ export class OperatorLowerer {
 	private generic(e: BinaryExpression, left: Lowered, right: Lowered): Lowered {
 		const op = e.operator;
 		// Operands are read for their simple values, except the object references `Is` compares.
-		const a = op === 'Is' ? left : this.L.scalar(left);
-		const b = op === 'Is' ? right : this.L.scalar(right);
+		const number = STRICT.has(op) || op === '^';
+		const a = op === 'Is' ? left : this.L.scalar(left, number);
+		const b = op === 'Is' ? right : this.L.scalar(right, number);
 		const fn = GENERIC[op];
 		const va = this.L.coerce.toValue(a);
 		const vb = this.L.coerce.toValue(b);

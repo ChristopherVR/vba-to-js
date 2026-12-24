@@ -1,12 +1,18 @@
 // Stores decided at run time: an element or the default member of a value, and a name only the
 // host knows.
-import type { Binding } from 'vba-interpreter/semantic';
+import { VARIANT, type Binding, type StaticType } from 'vba-interpreter/semantic';
 import { array, arrow, exprStmt, lit, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import type { LateArguments } from '../expr/args';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
+
+/** How `$.mlet` and the like are told that a Collection is not declared as one (`Reach`). */
+export function reachOf(type: StaticType): 1 | 2 | null {
+	if (type.kind === 'variant') return 2;
+	return type.kind === 'object' && type.className === null ? 1 : null;
+}
 
 export class ValueStoreLowerer {
 	constructor(private readonly L: Lowering) {}
@@ -24,11 +30,14 @@ export class ValueStoreLowerer {
 		value: JsExpr,
 		set: boolean,
 		basic: boolean,
+		/** The type of what is indexed, for a Collection reached as something else. */
+		from: StaticType = VARIANT,
 	): JsStmt[] {
-		const names = named ? [named] : [];
+		const reach = this.L.ctx.module.basic ? null : reachOf(from);
+		const more = reach === null ? (named ? [named] : []) : [named ?? lit(undefined), lit(reach)];
 		const store = set
-			? rtCall('idxSet', v, values, value, ...names)
-			: rtCall('idxLet', v, values, value, ...(basic || named ? [lit(basic)] : []), ...names);
+			? rtCall('idxSet', v, values, value, ...more)
+			: rtCall('idxLet', v, values, value, ...(basic || more.length ? [lit(basic)] : []), ...more);
 		return [exprStmt(this.L.settle(store))];
 	}
 

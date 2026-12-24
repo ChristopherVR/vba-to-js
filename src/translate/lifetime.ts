@@ -166,7 +166,11 @@ export function untested(x: ExpressionTranslator, test: Expr): Expr | undefined 
 		: undefined;
 }
 
-/** What a For Each walks: held until the loop ends, whatever its variable is set to meanwhile. */
+/** Whether `e` is a variable of any kind, or an element or field of one. */
+const isVariable = (x: ExpressionTranslator, e: Expression): boolean =>
+	x.order.isPlace(e) || (e.kind === 'Name' && x.ctx.bound.binding(e)?.kind === 'variable');
+
+/** What a For Each walks: held at least until the loop ends, whatever a variable is set to. */
 export function heldCollection(
 	x: ExpressionTranslator,
 	s: ForEachStatement,
@@ -178,7 +182,9 @@ export function heldCollection(
 	if (!x.proc?.objectSlots || locked || !holdsObject(type)) return { source, release: [] };
 	const hold = x.helper('withSubject');
 	const slot = lit(String(-s.span.start.offset));
-	const held = call(hold, [slot, source]);
+	// What no variable holds lives until the loop starts again or the procedure ends.
+	const kept = !x.ctx.module.basic && !isVariable(x, s.collection);
+	const held = call(hold, [slot, source, ...(kept ? [lit('true')] : [])]);
 	x.ctx.waits?.like(held, source);
 	return { source: held, release: [exprStmt(call(hold, [slot]))] };
 }

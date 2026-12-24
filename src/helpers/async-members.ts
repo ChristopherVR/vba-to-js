@@ -71,6 +71,8 @@ export async function vbCallAsync(
 	if (isTarget(target) && !runtimeObject(target) && !(target instanceof Collection)) {
 		const getter = dispatched(target, 'get', name);
 		const found = find(target, [getter ?? name]);
+		if (found === undefined && ['let', 'set'].some((kind) => dispatched(target, kind, name)))
+			throw new VbaRuntimeError(450);
 		// A property is read once: its value may answer later, and then take the arguments.
 		const field = found !== undefined && !hasMethod(target, found);
 		if (field) {
@@ -85,6 +87,14 @@ export async function vbCallAsync(
 			);
 		}
 		if (found !== undefined && args.length && getter === found && takesNothing(target, found))
+			return vbIndexAsync(indexedResult(await vbCall(target, name)), ...args.map(hostArgument));
+		// A function without parameters: the arguments are for the object it returns.
+		if (
+			found !== undefined &&
+			!getter &&
+			args.length &&
+			takesNoArguments(target, found, args, true)
+		)
 			return vbIndexAsync(indexedResult(await vbCall(target, name)), ...args.map(hostArgument));
 		if (found !== undefined && dispatched(target, 'types', found)) {
 			const method = read(target, found) as (...given: Variant[]) => Variant;

@@ -25,7 +25,7 @@ export const WAITING_ACCESS: ReadonlySet<string> = new Set([
 
 /** Helpers that call back into the procedure: they wait when the function they are given does. */
 export const WAITING_CALLBACK: ReadonlySet<string> = new Set([
-	...['variantCall', 'withArrayRefs', 'boundArgs', 'vbStoreProperty'],
+	...['variantCall', 'withArrayRefs', 'boundArgs', 'vbStoreProperty', 'vbFirst', 'unlent'],
 ]);
 
 /** The end of an object's life: they wait when a Class_Terminate of the project does. */
@@ -62,6 +62,8 @@ export function plainName(helper: string): string | undefined {
 export const EACH_OF = 'eachOf';
 /** Reads the default members of a helper's arguments before it runs. */
 export const READ_VALUE = 'readValue';
+/** The same for a Variant that an operator takes. */
+export const READ_OPERAND = 'readOperand';
 export const READ_VALUES = 'readValues';
 export const READ_VALUES_AT = 'readValuesAt';
 export const INSPECT_VALUE = 'inspectValue';
@@ -142,7 +144,7 @@ export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 	],
 	...['dateLit', 'numericLiteral', 'foldedDouble', 'namedArg', 'orderedArgs', 'lateRef'],
 	...['machineState', 'nextCounter', 'popReturn', 'refMidItem', 'vbRequireObject'],
-	...['vbReceiver', 'asObject', 'typedRef', 'convertedRef'],
+	...['vbReceiver', 'asObject', 'typedRef', 'convertedRef', 'lentRef'],
 	...[
 		'vbStoreArray',
 		'ref',

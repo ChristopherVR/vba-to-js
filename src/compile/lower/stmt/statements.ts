@@ -66,8 +66,11 @@ export class StatementLowerer implements StatementScope {
 		const misc = new MiscLowerer(this);
 		const files = new FileLowerer(this);
 		this.table = {
-			Assignment: (s) => this.assignments.lower(s),
-			Call: (s) => [exprStmt(L.calls.statement(s, s.callee, s.args))],
+			Assignment: (s) => L.order.store(s.target, s.value, () => this.assignments.lower(s)),
+			Call: (s) =>
+				L.order.called(s, s.callee, s.args, () => [
+					exprStmt(L.calls.statement(s, s.callee, s.args)),
+				]),
 			If: (s) => control.if(s),
 			SelectCase: (s) => control.selectCase(s),
 			With: (s) => control.with(s),

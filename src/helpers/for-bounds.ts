@@ -2,8 +2,10 @@
 // counter, and those of a Variant to the widest type of the three.
 import {
 	cmp,
+	isDate,
 	letAs,
 	scalar,
+	toBool,
 	toDbl,
 	vByte,
 	VbaRuntimeError,
@@ -61,6 +63,14 @@ export function loopBound(value: Variant, type?: VbaTypeName): Variant {
 	return v.vt === VT.String ? toDbl(v, session()) : value;
 }
 
+/** A bound in the type a Variant counts in. Text is a date only when it reads as one: "1" does not. */
+export function countAs(vt: number, v: Value): Value {
+	const s = session();
+	if (vt === VT.Date && v.vt === VT.String && !toBool(isDate(v, s), s))
+		throw new VbaRuntimeError(13);
+	return letAs(vt, v, s);
+}
+
 /** The bounds of a loop whose counter is a Variant, in the one type it counts in. */
 export function forBounds(
 	first: Variant,
@@ -77,7 +87,7 @@ export function forBounds(
 	// An object given for the start is read here, after the other bounds.
 	const [start, end] = [scalar(toValue(asVariant(first))), scalar(toValue(last))];
 	const vt = countedType(start, end, by);
-	const counted = (v: Value): Variant => fromVariant(letAs(vt, v, s));
+	const counted = (v: Value): Variant => fromVariant(countAs(vt, v));
 	const delta = letAs(vt, by ?? vInt(1), s);
 	return {
 		first: counted(start),

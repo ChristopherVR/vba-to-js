@@ -1,6 +1,7 @@
 // The helper calls of an asynchronous translation: which take their awaited form (`MsgBoxAsync`),
 // and which stay as they are with the default members of their arguments read before them
 // (`vbAdd(...(await readValues(a, b)))`), by the lists of `bridge/async.ts`.
+import { OPERATOR_OF_HELPER } from '../../bridge/names';
 import {
 	asyncName,
 	INSPECT_VALUE,
@@ -8,6 +9,7 @@ import {
 	KEEPS_OBJECTS,
 	NEW_LATER,
 	READ_ITEMS,
+	READ_OPERAND,
 	READ_VALUE,
 	READ_VALUES,
 	READ_VALUES_AT,
@@ -146,9 +148,17 @@ export class HelperCalls {
 		const known = coerces || items;
 		const quick = target && (known ? natures.plain(target) : natures.steady(target));
 		const unread = name === 'vbStoreIndex' && this.letsObject(e);
-		if (unread) e = { ...e, args: e.args.map((a, i) => (i === 2 ? str('object') : a)) };
+		if (unread)
+			e = {
+				...e,
+				args: e.args.map((a, i) =>
+					i === 2 && a.kind === 'str' ? str(a.value.replace('let', 'object')) : a,
+				),
+			};
 		if (quick && !unread && !(name === 'vbStoreIndex' && this.pass.tags.mayHoldObjects(target)))
-			return name === 'vbIndex' ? this.reading(e, name, (i) => i > 0) : this.plain(e);
+			return /Index$/.test(name) && name !== 'vbStoreIndex'
+				? this.reading(e, name, (i) => i > 0)
+				: this.plain(e);
 		const member = e.args[1];
 		plan.reaches(
 			unit,
@@ -171,7 +181,7 @@ export class HelperCalls {
 	private letsObject({ args }: Call): boolean {
 		const access = args[2];
 		let value = args.at(-1);
-		if (access?.kind !== 'str' || access.value !== 'let' || !value) return false;
+		if (access?.kind !== 'str' || !access.value.startsWith('let') || !value) return false;
 		if (value.kind === 'call' && this.helperName(value) === 'copyArray')
 			value = value.args[0] ?? value;
 		return !this.pass.natures.plain(value) && this.helperName(value) !== LET_VARIANT;
@@ -307,10 +317,16 @@ export class HelperCalls {
 		// Reading follows a default member to the end, past the first one a Let to a Variant reads.
 		// `asVariant` before an argument that runs code is where the default member is read.
 		const early = new Set<number>();
+		const mode = e.args.at(-1);
+		const strict = mode?.kind === 'str' && ['typed', 'strict'].includes(mode.value);
+		const takesVariants =
+			!strict && (OPERATOR_OF_HELPER[name] !== undefined || name === 'vbNeg' || name === 'vbNot');
 		const written = e.args;
 		const sources = written.map((a, i) => (reads(i) ? this.unread(a) : a));
 		sources.forEach((a, i) => {
-			if (a !== written[i] && !written.slice(i + 1).every((b) => this.settled(b))) early.add(i);
+			// An object without a value is error 91, a Variant that holds none error 13.
+			const apart = takesVariants || !written.slice(i + 1).every((b) => this.settled(b));
+			if (a !== written[i] && apart) early.add(i);
 		});
 		e = { ...e, args: sources };
 		const args = sources.map((a, i) => {
@@ -332,7 +348,11 @@ export class HelperCalls {
 		const first = at[0];
 		if (first === undefined) return { ...e, args };
 		plan.reaches(unit, '');
-		const reader = INSPECTS.has(name) ? INSPECT_VALUE : READ_VALUE;
+		const reader = INSPECTS.has(name)
+			? INSPECT_VALUE
+			: takesVariants && sources[first] === written[first]
+				? READ_OPERAND
+				: READ_VALUE;
 		if (at.length === 1 && e.args.slice(first + 1).every((a) => this.settled(a))) {
 			const value = args[first] as Expr;
 			// The reader awaits the value it is given: `await readValue(host.Count)`.

@@ -10,13 +10,14 @@ import type {
 	SelectCaseStatement,
 	WithStatement,
 } from 'vba-interpreter/lang';
-import { assign, bin, exprStmt, lit, method, rtCall, throwStmt } from '../../ir/build';
+import { aheadOf } from '../../../order/ahead';
+import { assign, bin, exprStmt, lit, method, rtCall, seq, throwStmt } from '../../ir/build';
 import { holdsObjects } from '../analysis';
 import { pauseIn } from '../debug';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { LowerError } from '../errors';
 import type { Lowered } from '../repr';
-import { runsOf } from '../runs-code';
+import { runsOf } from '../../../order/runs-code';
 import { endHeader, endTest, type StatementScope } from './context';
 
 /** Statements after which an element may be another one, or that let other code run. */
@@ -55,7 +56,14 @@ export class ControlLowerer {
 
 	selectCase(s: SelectCaseStatement): void {
 		const pins = this.L.ctx.pins;
-		const subject = this.L.scalar(this.L.expr(s.subject));
+		const { ctx } = this.L;
+		const ahead = ctx.module.basic
+			? []
+			: aheadOf(ctx.bound, s.subject, (e) => this.L.calls.args.isReference(e));
+		const { before, result } = this.L.order.after(ahead, () =>
+			this.L.scalar(this.L.expr(s.subject)),
+		);
+		const subject = before.length > 0 ? { ...result, expr: seq(...before, result.expr) } : result;
 		const end = endHeader(this.scope, pins);
 		const temp = this.L.ctx.temp('sel');
 		this.L.ctx.declare(temp);

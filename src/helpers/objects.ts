@@ -97,8 +97,14 @@ export const Err = {
 	get HelpFile(): string {
 		return session().err.helpFile;
 	},
+	set HelpFile(text: string) {
+		session().err.helpFile = text;
+	},
 	get HelpContext(): number {
 		return session().err.helpContext;
+	},
+	set HelpContext(context: number) {
+		session().err.helpContext = context;
 	},
 	get LastDllError(): number {
 		return session().err.lastDllError;

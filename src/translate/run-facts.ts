@@ -24,6 +24,22 @@ const visitAll = (body: readonly Statement[], visit: (n: Node) => void): void =>
 	for (const s of body) walkNode(s, visit);
 };
 
+/** Whether the program makes a Collection of its own. */
+export function usesCollections(bound: BoundProgram): boolean {
+	const isCollection = (name: string | null) => !!name && /^(?:vba\.)?collection$/i.test(name);
+	let found = bound.modules.some((m) =>
+		[...m.variables, ...m.procedures.flatMap((p) => [...p.locals, ...p.statics])].some(
+			({ type }) => type.kind === 'object' && isCollection(type.className),
+		),
+	);
+	for (const p of bound.procedures())
+		if (!found)
+			visitAll(p.declaration.body, (n) => {
+				found ||= n.kind === 'New' && isCollection(n.type.name);
+			});
+	return found;
+}
+
 /** The procedures that `start` can run, and `start` themselves. */
 export function reachable(start: Iterable<BoundProcedure>): Set<BoundProcedure> {
 	const out = new Set(start);

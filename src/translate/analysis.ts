@@ -27,6 +27,7 @@ import {
 	type StaticType,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
+import { Effects } from './effects';
 import { eventRefs, handlers } from './event-facts';
 import { MemberNames } from './member-names';
 import { AddressFacts } from './address-facts';
@@ -39,8 +40,8 @@ import { NullText } from './null-facts';
 import { restsUsedAsValues } from './rest-arrays';
 import { refinedType } from './typing';
 import { isByteArray } from './types';
-import { lockedStores } from './loop-locks';
-import { aliasedParams, changedArguments, inheritsErr } from './run-facts';
+import { lentElements, lockedStores } from './loop-locks';
+import { aliasedParams, changedArguments, inheritsErr, usesCollections } from './run-facts';
 import { rewritten } from './stable';
 
 /**
@@ -60,6 +61,8 @@ const isSingle = (t: StaticType): boolean => t.kind === 'scalar' && t.name === '
 
 export class ProgramFacts {
 	readonly doubles = new DoubleConstants();
+	/** What running a call can do to the rest of its statement. */
+	readonly effects: Effects;
 	readonly terminators: boolean;
 	private readonly listsForms: boolean;
 	/** The procedures that count object references. */
@@ -68,6 +71,12 @@ export class ProgramFacts {
 	usesByteStrings = false;
 	/** A Variant is given an array of a declared element type, which a ReDim of it keeps. */
 	usesTypedVariantArrays = false;
+	/** Elements of an array in a Variant that is locked while the rest of their call runs. */
+	readonly lentValues: ReadonlySet<Expression>;
+	/** ByRef parameters given an element of an array that gets another value meanwhile. */
+	readonly lentParams: ReadonlySet<ParamSymbol>;
+	/** Whether the program makes a Collection. */
+	readonly usesCollections: boolean;
 	/** An element of the array a Variant holds is given an object with Set. */
 	setsElements = false;
 	/** A Single is declared, written or converted to somewhere, so a Variant may hold one. */
@@ -111,8 +120,10 @@ export class ProgramFacts {
 
 	constructor(private readonly bound: BoundProgram) {
 		this.names = new MemberNames(bound);
+		this.effects = new Effects(bound);
 		this.late = new LateCalls(bound);
 		this.listsForms = listsForms(bound);
+		this.usesCollections = usesCollections(bound);
 		// A form leaves `UserForms` with its last reference.
 		this.terminators = this.listsForms || bound.modules.some(terminates);
 		this.counting = this.terminators ? countingProcedures(bound) : new Set();
@@ -123,7 +134,11 @@ export class ProgramFacts {
 		for (const p of this.addresses.refParams) this.refParams.add(p);
 		for (const p of aliasedParams(bound)) this.refParams.add(p);
 		this.inheritsErr = inheritsErr(bound);
-		this.lockedStores = lockedStores(bound);
+		const lent = lentElements(bound);
+		this.lockedStores = new Set([...lockedStores(bound), ...lent.stores]);
+		for (const p of lent.params) this.refParams.add(p);
+		this.lentValues = lent.values;
+		this.lentParams = lent.params;
 		for (const local of this.addresses.cells) this.cells.add(local);
 		for (const proc of bound.procedures()) {
 			for (const p of proc.params) if (writesItself(p)) this.refParams.add(p);
@@ -273,8 +288,19 @@ export class ProgramFacts {
 			/^(ChrB|InputB|LeftB|MidB|RightB|StrConv)\$?$/i.test(inv.entry.name)
 		)
 			this.usesByteStrings = true;
-		if (first && inv?.kind === 'library' && inv.entry.name === 'CallByName')
-			this.byName(node.kind === 'Call' || node.kind === 'CallOrIndex' ? node.args : []);
+		const lent = (place: Expression, param: ParamSymbol): boolean => {
+			// A variable of another type is an error, which only a reference to it shows.
+			if (first && this.isOtherType(place, param)) this.refParams.add(param);
+			this.byRef(place, param, first, module);
+			return !first && this.written(param);
+		};
+		if (inv?.kind === 'library' && inv.entry.name === 'CallByName') {
+			const args = node.kind === 'Call' || node.kind === 'CallOrIndex' ? node.args : [];
+			if (first) this.byName(args);
+			const name = args[1]?.value;
+			const known = name?.kind === 'StringLiteral' ? name.value : undefined;
+			if (!module.basic) this.late.byName(known, args.slice(3), lent);
+		}
 		if (inv?.kind === 'member' && (node.kind === 'Call' || node.kind === 'CallOrIndex')) {
 			const target = node.kind === 'Call' ? node.callee : node.target;
 			if (target.kind !== 'MemberAccess') return;
@@ -283,12 +309,7 @@ export class ProgramFacts {
 				node.kind === 'CallOrIndex' ? node : undefined,
 				node.args,
 				this.interfaceGroup(target),
-				(place, param) => {
-					// A variable of another type is an error, which only a reference to it shows.
-					if (first && this.isOtherType(place, param)) this.refParams.add(param);
-					this.byRef(place, param, first, module);
-					return !first && this.written(param);
-				},
+				lent,
 			);
 			return;
 		}

@@ -1,13 +1,15 @@
 // A variable of a declared type passed ByRef for a Variant parameter. The parameter is that
 // variable: what the procedure stores converts to its type, and a read gives a Variant of that type.
-import { letAs, VT } from 'vba-interpreter/runtime';
+import { letAs, VbaRuntimeError, VT } from 'vba-interpreter/runtime';
+import { DEFAULT_GET, DEFAULT_LET, DEFAULT_SET } from '../bridge/names';
 import type { VbaTypeName } from '../bridge/types';
 import { arrayStore, classesOf } from './array-store';
 import { asObject, type AnyClass } from './object-checks';
+import { dispatchName } from './lookup';
 import { session } from './session';
 import { indexTuple, vbIndex } from './statements';
 import { vbLetDefault } from './stores';
-import { refItem, typeNumber } from './byref';
+import { lend, refItem, typeNumber } from './byref';
 import { DECLARED, LOCATION, ref, type Located, type Ref } from './types';
 import { asNumericVariant, fromStored, toValue, type Variant } from './values';
 
@@ -47,6 +49,36 @@ export function typedRef(
 			else place.value = convert(value);
 		},
 	};
+}
+
+/** Whether all an object of the project has for a default member is a Property Set. */
+export const onlySets = (o: unknown): boolean =>
+	typeof o === 'object' &&
+	o !== null &&
+	dispatchName(o, DEFAULT_SET) !== undefined &&
+	[DEFAULT_LET, DEFAULT_GET].every((field) => dispatchName(o, field) === undefined);
+
+/**
+ * `place`, a variable declared as an object, for a ByRef Variant parameter: the parameter holds the
+ * object itself, and the variable takes what it holds when the call returns. Inside
+ * `withArrayRefs`, whose call it is for.
+ */
+export function lentRef(place: Ref<any>, ...classes: readonly AnyClass[]): Ref<Variant> {
+	const to = typedRef(place, 'Object', ...classes);
+	const from = lend(to);
+	if (!from) return to;
+	return {
+		[LOCATION]: { ref: from },
+		[DECLARED]: VT.Object,
+		get value() {
+			return from.value;
+		},
+		set value(value: Variant) {
+			if (toValue(value).vt === VT.Object) from.value = value;
+			else if (onlySets(from.value)) throw new VbaRuntimeError(450);
+			else vbLetDefault(from.value, value);
+		},
+	} as Located<Variant>;
 }
 
 /** A late-bound index is a ByRef place only when it addresses one of our VBA arrays. */

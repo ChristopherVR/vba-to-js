@@ -14,6 +14,7 @@ import { binary, call, id, lit, str, type Expr } from '../ts/ast';
 import { ComparisonTranslator } from './comparisons';
 import { concatenation, readEarly } from './concatenation';
 import type { ExpressionTranslator, TExpr } from './expressions';
+import { operandValue } from './operand-value';
 import { isNumber } from './types';
 import { ARITHMETIC, involvesWide, subtypeOf, variantExpr } from './numeric-variant';
 import { wideNumber } from './wide';
@@ -114,11 +115,20 @@ export class OperatorTranslator {
 		const native = FALSE_FOR_NULL.has(e.operator);
 		const left = this.operand(e.left, native);
 		// `cell + Total()`: the default member of the left side is read before the right side runs.
+		const arithmetic = ARITHMETIC.has(e.operator);
 		const l =
 			e.operator === 'Is'
 				? left
-				: { ...left, expr: readEarly(this.x, left.expr, e.left, [e.right]) };
-		const r = this.operand(e.right, native);
+				: {
+						...left,
+						expr: arithmetic
+							? operandValue(this.x, left.expr, e.left, e.right, true)
+							: readEarly(this.x, left.expr, e.left, [e.right]),
+					};
+		const right = this.operand(e.right, native);
+		const r = arithmetic
+			? { ...right, expr: operandValue(this.x, right.expr, e.right, e.left, false) }
+			: right;
 		const folded = this.x.ctx.facts.doubles.fold(e);
 		if (folded !== undefined) return this.constant(e, l.expr, r.expr, folded);
 		const numbers = isNumber(l.cat) && isNumber(r.cat);

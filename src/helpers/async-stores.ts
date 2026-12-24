@@ -1,5 +1,6 @@
 // The awaited forms of `stores.ts`: a member of a host is assigned through `let_Name` when its write
 // takes time, and a Property Let or Set of the project that waits is a method.
+import { checkItemStore, itemTarget, unmarked, type Marked } from './item-store';
 import { VT, VbaRuntimeError, noMember } from 'vba-interpreter/runtime';
 import {
 	DEFAULT_GET,
@@ -41,6 +42,7 @@ import {
 	vbStoreIndex,
 	type ReadResult,
 } from './stores';
+import { onlySets } from './typed-ref';
 import { DECLARED, type Located, type Ref } from './types';
 import { toValue, type Variant } from './values';
 
@@ -93,6 +95,7 @@ export async function vbSetMemberAsync(
 export async function putRef(place: Ref<Variant>, value: Variant): Promise<void> {
 	const { [DECLARED]: declared } = place as Located<Variant>;
 	if (declared !== VT.Object || toValue(value).vt === VT.Object) place.value = value;
+	else if (onlySets(place.value)) throw new VbaRuntimeError(450);
 	else await vbLetDefaultAsync(place.value, value);
 }
 
@@ -159,9 +162,10 @@ export async function vbAssign(
 export async function vbStoreIndexAsync(
 	target: Variant,
 	name: string,
-	access: 'let' | 'set' | 'basic' | 'object',
+	marked: Marked<'let' | 'set' | 'basic' | 'object'>,
 	...args: Variant[]
 ): Promise<void> {
+	let { access, reached } = unmarked<'let' | 'set' | 'basic' | 'object'>(marked);
 	const unread = access === 'object';
 	if (access === 'object') access = 'let';
 	const bridge = runtimeObject(target);
@@ -176,14 +180,15 @@ export async function vbStoreIndexAsync(
 		if (array) args = [...(await readValues(...args.slice(0, -1))), await given()];
 		if (target instanceof Collection && access !== 'set' && /^(?:item)?$/i.test(name)) {
 			// An object the Collection gives takes the value; any other item is read-only.
+			checkItemStore(access, reached, args.length - 1);
 			const item: Variant = await vbIndexAsync(target, ...args.slice(0, -1));
-			if (toValue(item).vt === VT.Object) return vbLetDefaultAsync(item, args.at(-1));
-			throw new VbaRuntimeError(424);
+			const isObject = toValue(item).vt === VT.Object;
+			return vbLetDefaultAsync(itemTarget(item, isObject, reached), args.at(-1));
 		}
 		// A Collection's item is read-only, which `vbStoreIndex` reports once the value is read.
 		if (target instanceof Collection && access !== 'set')
 			args = [...args.slice(0, -1), await asVariantAsync(args.at(-1))];
-		const how = access === 'let' ? 'value' : access;
+		const how = access === 'let' ? 'value' : access === 'set' ? (`set${reached}` as const) : access;
 		return await (vbStoreIndex(target, name, how, ...args) as void | Promise<void>);
 	}
 	if (access === 'basic') access = 'let';
@@ -206,7 +211,7 @@ export async function vbStoreIndexAsync(
 				: await vbIndexAsync(target, ...indices);
 			if (toValue(result).vt === VT.Object) return vbLetDefaultAsync(result, value);
 		}
-		throw new VbaRuntimeError(451);
+		throw new VbaRuntimeError(access === 'set' ? 450 : 451);
 	}
 	if (!name) return vbStoreIndex(target, name, access, ...args);
 	const held: Variant = await vbMemberAsync(target, name);

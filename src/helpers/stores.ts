@@ -2,6 +2,7 @@
 // gives a place the value of an object, read through its default member, but a Property Let that
 // takes a Variant or an object receives the object itself; a member of a class of the project
 // converts what it is given to its declared type, which the class names in its metadata.
+import { checkItemStore, itemTarget, unmarked, type Marked } from './item-store';
 import { letDefault, noMember, notSupported, VbaRuntimeError, VT } from 'vba-interpreter/runtime';
 import {
 	DEFAULT_GET,
@@ -81,7 +82,13 @@ function storeElement(
 }
 
 /** A default or named indexed property. Evaluate its arguments before the right side. */
-export function vbStoreIndex(target: Variant, name: string, how: Access, ...args: Variant[]): void {
+export function vbStoreIndex(
+	target: Variant,
+	name: string,
+	marked: Marked<Access>,
+	...args: Variant[]
+): void {
+	const { access: how, reached } = unmarked<Access>(marked);
 	const value = args.pop();
 	const array = name === '' ? arrayStore(target) : undefined;
 	if (array && how !== 'basic') return storeElement(target, args.map(hostArgument), value, how);
@@ -111,9 +118,10 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 		);
 	if (target instanceof Collection && (!name || name.toLowerCase() === 'item')) {
 		// Item is read-only: an object it gives takes the value, and for any other item error 424.
+		checkItemStore(access, reached, args.length);
 		const item = vbIndex(target, ...args.map(hostArgument));
-		if (access === 'let' && isObject(item)) return vbLetDefault(item, value);
-		throw new VbaRuntimeError(424);
+		if (access === 'set') throw new VbaRuntimeError(424);
+		return vbLetDefault(itemTarget(item, isObject(item), reached), value);
 	}
 	if (typeof target === 'object') {
 		const setter = name
@@ -136,12 +144,8 @@ export function vbStoreIndex(target: Variant, name: string, how: Access, ...args
 		const getter = name
 			? dispatchName(target, DISPATCH_PREFIX + 'get:' + name.toLowerCase())
 			: dispatchName(target, DEFAULT_GET);
-		if (
-			name &&
-			access === 'set' &&
-			(getter || dispatchName(target, DISPATCH_PREFIX + 'let:' + name.toLowerCase()))
-		)
-			throw new VbaRuntimeError(450);
+		const lets = name && dispatchName(target, DISPATCH_PREFIX + 'let:' + name.toLowerCase());
+		if (access === 'set' && (getter || lets)) throw new VbaRuntimeError(450);
 		if (getter) {
 			// A read-only property may return an object with its own default Let.
 			if (access === 'let') {

@@ -350,11 +350,14 @@ End Sub
 	});
 
 	it('writes a counted record and a held operand only where they are needed', async () => {
-		const { printed, reversed } = await run(`Dim list(1) As Trace
+		const { printed, reversed } = await run(`Dim list(1) As Trace, items As Variant
 ${owners}Function Clear() As Long
-    Erase list
+    items = Empty
 End Function
 Sub Take(ByVal t As Trace, ByVal n As Long)
+    Debug.Print t.Tag
+End Sub
+Sub Show(ByVal t, ByVal n As Long)
     Debug.Print t.Tag
 End Sub
 Sub Main()
@@ -363,7 +366,8 @@ Sub Main()
     Take t, Clear()
     Set list(0) = Make("element")
     Take list(0), 1
-    Take list(0), Clear()
+    items = Array(list(0)): Set list(0) = Nothing
+    Show items(0), Clear()
     Set r.O = t
 End Sub
 `);
@@ -383,7 +387,7 @@ End Sub
 		expect(code).toContain('countedRecord(');
 		expect(code).toMatch(/Take\(t, Clear\(\)\)/);
 		expect(code).toMatch(/Take\(heldObject\(list\[0\]!\), 1\)/);
-		expect(code).toMatch(/Take\(heldOperand\(list\[0\]!?\), Clear\(\)\)/);
+		expect(code).toMatch(/Show\(heldOperand\(copyArray\(vbIndex\(items, .*\)\)\), Clear\(\)\)/);
 		expect(await runVba(reversed, 'Main')).toEqual({ lines: printed, error: null });
 	});
 

@@ -351,6 +351,14 @@ VBA evaluates the right side of an assignment before the indexes of its target, 
 way round. Where that can show, the store is written
 `vbStoreProperty(Make(), (nextValue) => (list[Next()] = nextValue))`.
 
+VBA also runs the calls among the arguments of a call before it reads the variables beside them, and
+some of them before the statement starts. Where that can show, they stand in front:
+`Take n, Bump()` is `vbFirst(Bump(), (bump) => Take(n, bump))` when `Bump` changes `n`. Nothing is
+written where the order makes no difference.
+
+Parentheses around an object pass its value, not the object, as in Excel: `Show (item)` is
+`Show(copyArgument(asVariant(item)))`, which reads the default member and raises error 438 without one.
+
 ## In-memory scripting objects
 
 Translated code uses the runtime's `Scripting.Dictionary` and `VBScript.RegExp` implementations
@@ -480,7 +488,7 @@ ordinary function. Each `await` stands where VBA evaluates the value, so the ord
 `On Error` and `Err` work as in synchronous code; a rejected Promise is the error a throw would be.
 
 - `XAsync` is the awaited form of the helper `X` (`MsgBoxAsync`, `VbaFilesAsync`, `vbCallAsync`).
-  `readValue(x)` reads the default member of an object, `readValues(a, b)` those of several, and
+  `readValue(x)` reads the default member of an object (`readOperand(x)` for an operator on a Variant), `readValues(a, b)` those of several, and
   `readItems(list)` those of the objects in an array (for `Join` and `Filter`).
 - A variable, an element or a field declared `As New` whose `Class_Initialize` waits is initialized
   where it is first read (`await ready(row.Owner)`), and before the call when it is given to a ByRef
@@ -595,35 +603,21 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
   - when a call fails that was given an array for a ByVal parameter and a temporary for a ByRef
     one, the array's objects go first.
 - **A ByRef parameter that its procedure never writes** is an ordinary JavaScript parameter, unless
-  the procedure reads it after something it runs has set the caller's variable by name. An element
-  given to it is read where it is written and does not lock its array: in `Show list(1), Clear()`,
-  where `Clear` erases `list`, `Show` still gets the object, and the interpreter raises error 9. A
-  reference would be needed for every element that a call passes.
+  the procedure reads it after something it runs has set the caller's variable by name.
 - **When arguments are read and converted.** Each argument is converted to the type of its parameter
   where it is written, so an argument that does not convert stops the call before the ones after it
   run; the interpreter runs them all first, then converts from left to right. A variable given to a
   late-bound ByVal parameter has its value taken there too, also when a later argument changes it, and
   an `As New` field or element given to a ParamArray gets its object then. The
   alternative is a function around each argument.
-- **Arrays in use.** An element given to a ByRef ParamArray locks its array from the moment it is
-  evaluated, not from the call, so a later argument of the same call cannot erase or resize that array.
-  A `For Each` over an array in a Variant refuses a new value for the Variant (error 10,
+- **Arrays in use.** A `For Each` over an array in a Variant refuses a new value for the Variant (error 10,
   `v = unlocked(v, value)`) where the loop or a procedure it calls assigns it by name. A
   `GoSub` routine that the loop calls can give the Variant a new value, which the interpreter refuses.
   `Erase` of a fixed array of records inside a `With` over one of its elements leaves the block with the
   old record.
-- **Which error comes first.** `rows(i).Total = Sum()` with no row `i` raises error 9 before `Sum`
-  runs in a procedure that handles no errors: where one can be handled, or with `overflowChecks`, it
-  is written `vbStoreProperty(Sum(), (nextValue) => ((rows[i]!).Total = nextValue))`, as VBA runs
-  `Sum` first. The right operand of an operator runs before error 91 or 438 for a Variant or an unknown
-  member on the left that holds an object, in a project whose classes have no default member.
-- **The order of a place and its operands.** `ReDim rows(F()).Items(G())` runs `F` before `G`, the
-  interpreter `G` first. `Mid(list(F()), G()) = H()` runs `F`, `G` and `H`, the order seen in Excel, in
-  both. `LSet list(F()) = H()` runs `F` first
-  here and last in the other two; that one was not compared with Excel.
-- **`Mid`, `LSet`, `RSet`, `ReDim` and loop counters** need a variable, an array element or a field. A
-  property with arguments or a member known only at run time (`Mid(o.Name, 1, 1) = "x"`, `o` an
-  `Object`) is reported.
+- **Which error comes first.** The right operand of an operator runs before error 91 or 438 for a
+  Variant or an unknown member on the left that holds an object, in a project whose classes have no
+  default member.
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names

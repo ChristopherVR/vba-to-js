@@ -250,8 +250,7 @@ class MachineStateAsync {
 	async openEach(slot: number, collection: Variant, mode?: EachMode): Promise<void> {
 		try {
 			const value = toValue(collection);
-			if (value.vt < 8192 && value.vt !== 9 && mode === 'object')
-				throw new VbaRuntimeError(424);
+			if (value.vt < 8192 && value.vt !== 9 && mode === 'object') throw new VbaRuntimeError(424);
 			if (value.vt !== 9 || !value.v) {
 				this.cursors.set(slot, new ForEachCursor(value));
 				return;

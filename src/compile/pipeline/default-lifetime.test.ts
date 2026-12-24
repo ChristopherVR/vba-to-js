@@ -79,10 +79,10 @@ End Sub`,
 }
 
 const CASES: [statement: string, expected: string][] = [
-	['Show V(0), D + 1', 'tg, tv, next'],
-	['Show V(0), -D', 'tg, tv, next'],
-	['Show V(0), CStr(D)', 'tg, tv, next'],
-	['Show V(0), R.O.N', 'tv, next'],
+	['Show V(0), D + 1', 'runtime 10'],
+	['Show V(0), -D', 'runtime 10'],
+	['Show V(0), CStr(D)', 'runtime 10'],
+	['Show V(0), R.O.N', 'runtime 10'],
 	['Show V(D)', 'tg, tv, next'],
 	['Show V(CLng(D))', 'tg, tv, next'],
 	['V(D).Check', 'tg, tv, next'],

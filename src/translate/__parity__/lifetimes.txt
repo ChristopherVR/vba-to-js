@@ -439,55 +439,7 @@ tb
 x
  3 
 an element passed ByRef while its array goes:
- 1 
-ta
- 2 
-tb
- 3 
-a field passed ByRef while its record goes:
- 1 
-ta
- 2 
-tb
- 3 
-ParamArray temporaries:
-in
-ta
-tb
- 1 
-ParamArray variables:
-ta
- 1 
-tb
- 2 
- 3 
- 4 
-tc
-a ParamArray kept in a Variant:
- 1 
- 2 
-ta
- 3 
-Collection items:
- 1 
-ta
- 2 
-tb
- 3 
-Dictionary items, Items and Keys:
- 1 
-ta
-tb
- 2 
-tk
- 3 
-For Each over an array nothing else holds:
-a
-b
-ta
-tb
- 1 
- 2 
+error 10
 === Class_Terminate: instances, blocks and errors
 --- M standard
 Public G As Variant
@@ -526,7 +478,7 @@ Sub Case4()
   Dim h As New Holder: h.Fill: Set h.Items()(0) = Mk("x"): Say 1: Say h.Items()(0).N: Set h = Nothing: Say 2
 End Sub
 Sub Case5()
-  Dim h As New Holder: On Error Resume Next: h.Take Mk("a"), 5: Say Err.Number: h.Take Mk("b"), Mk(1 / 0): Say Err.Number
+  Dim h As New Holder: Dim five: five = 5: On Error Resume Next: h.Take Mk("a"), (five): Say Err.Number: h.Take Mk("b"), Mk(1 / 0): Say Err.Number
 End Sub
 Sub Case6()
   On Error Resume Next: Call S6: Say Err.Number
@@ -769,29 +721,22 @@ v
 tv
 next
 V = Array(Mk('v')): ShowRef V(0), Drop():
-dropped
-v
-tv
 next
-V = Array(Mk('v')): ShowRest V(0), Drop():
-dropped
-v
 tv
+V = Array(Mk('v')): ShowRest V(0), Drop():
+tv
+dropped
 next
 V = Array(Mk('v')): Debug.Print IIf(True, V(0), Drop()).N:
-dropped
-v
-tv
 next
+tv
 Dim x: V = Array(Mk('v')): x = Array(V, Drop()): Debug.Print x(0)(0).N:
-dropped
-v
-next
 tv
-Set G = Mk('a'): G.Take Drop():
 dropped
-take a
+next
+Set G = Mk('a'): G.Take Drop():
 ta
+dropped
 next
 Dim o As Object: Set o = New K: o.Fill: o.Late:
 dropped
@@ -799,13 +744,12 @@ take k
 tk
 next
 Set G = Mk('a'): G.P(Drop()) = 1:
-dropped
-let a
 ta
+dropped
 next
 Set G = Mk('a'): Set G.O = DropFor('b'):
-dropped
 ta
+dropped
 tb
 next
 V = Array(Mk('v')): Show V(0), 1 / 0:
@@ -862,16 +806,16 @@ to its end:
 in1
 in2
 in3
+after
 t1
 t2
 t3
-after
 
 left early:
+after
+t1
 t2
 t3
-t1
-after
 
 over what it removes:
 in1
@@ -1073,26 +1017,25 @@ End Sub
 --- prints
 bye local
 bye result
-bye b
 bye a
+bye b
  5 
 bye local
 bye result
 bye first
 bye outer
-bye b
 bye a
+bye b
  5 
 bye local
 bye result
-bye a
-bye b
 bye c
+bye a
+bye b
  5 
 bye local
 bye result
 bye b
-bye receiver
  5 
 bye local
 bye result
@@ -1102,8 +1045,8 @@ bye local
 bye result
 bye first
 bye outer
-bye b
 bye a
+bye b
 handler 5 
 bye q
  0 
@@ -1185,12 +1128,12 @@ On Error Resume Next
 Debug.Print "bye "; N
 End Sub
 --- prints
-bye scalar
 body
 after 92 
-bye jump
+bye scalar
 handler 438 
 done
+bye jump
 bye field
 stored
 handler 5 
@@ -1263,13 +1206,14 @@ y gone
 bye a
 bye b
 called
-bye d
 bye c
+bye d
  9 
-bye e
  5 
-bye g
 dropped
+g
+bye g
+rest
 True
 bye h
 assigned
@@ -1335,12 +1279,14 @@ On Error Resume Next
 Debug.Print "bye "; N
 End Sub
 --- prints
- 10 
+ 0 
 noisy a
 bye a
  438 
  451 
  451 
+noisy b
+bye b
  13 
  424 
 bye f0

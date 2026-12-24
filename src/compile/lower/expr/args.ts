@@ -8,12 +8,15 @@ import type {
 	CallSite,
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
-import { array, assign, lit, prop, rt, rtCall } from '../../ir/build';
+import { array, arrow, assign, lit, prop, rt, rtCall } from '../../ir/build';
 import type { JsExpr, JsId } from '../../ir/nodes';
 import { holdsObjects } from '../analysis';
+import { refersToElement } from '../held';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
-import { isInert } from '../runs-code';
+import { callsCode, isPlain } from '../../../order/deferred';
+import { evaluatedFirst, objectLast } from './receiver';
+import { isInert } from '../../../order/runs-code';
 import { SAME, type Conversion } from './conversion';
 
 /** Late-bound arguments: the positional ones as an array, and a map of the named ones. */
@@ -26,10 +29,19 @@ export class ArgumentLowerer {
 	constructor(private readonly L: Lowering) {}
 
 	/** A ParamArray's arguments: references to the caller's variables, values otherwise. */
-	rest(site: CallSite): Extract<JsExpr, { k: 'array' }> {
-		const items = site.rest.map((e, i) =>
-			e && site.restPassing?.[i] === 'ref' ? this.passed(e) : this.L.restValue(e),
-		);
+	rest(site: CallSite, backs?: JsId[]): Extract<JsExpr, { k: 'array' }> {
+		const items = site.rest.map((e, i) => {
+			if (!e || site.restPassing?.[i] !== 'ref') return this.L.restValue(e);
+			const ref = this.passed(e);
+			if (this.L.ctx.module.basic) return ref;
+			// An element stays what it was when a later argument clears its array.
+			if (refersToElement(ref) && callsCode(this.L.ctx.bound, site.rest.slice(i + 1)))
+				return rtCall('keptEl', ref, this.holder(e));
+			if (!backs || this.L.typeOf(e).kind !== 'object') return ref;
+			const back = this.L.ctx.declare(this.L.ctx.temp('ref'));
+			backs.push(back);
+			return assign(back, rtCall('lent', ref));
+		});
 		return { k: 'array', items };
 	}
 
@@ -37,8 +49,8 @@ export class ArgumentLowerer {
 	 * A variable of the caller for a parameter. One declared As New gets its object here, whether or
 	 * not the procedure uses it.
 	 */
-	passed(e: Expression, objects?: boolean): JsExpr {
-		const ref = this.reference(e, objects);
+	passed(e: Expression, objects?: boolean, locks = false): JsExpr {
+		const ref = this.reference(e, objects, locks);
 		if (!this.isNew(e)) return ref;
 		const made = rtCall('made', ref);
 		return this.L.ctx.program.analysis.lazyWaits ? this.L.settle(made) : made;
@@ -126,7 +138,12 @@ export class ArgumentLowerer {
 	 * A `Ref` to what `e` names: a variable or parameter, an array element, a UDT field. Anything
 	 * else is passed as a temporary (VBA passes a copy of an expression).
 	 */
-	reference(e: Expression, objects = holdsObjects(this.L.typeOf(e))): JsExpr {
+	reference(
+		e: Expression,
+		objects = holdsObjects(this.L.typeOf(e)),
+		/** For a parameter that is a Variant: an element of an array in one locks it. */
+		locks = false,
+	): JsExpr {
 		const names = this.L.exprs.names;
 		if (e.kind === 'Name' || e.kind === 'MemberAccess') {
 			const b = this.L.ctx.bound.binding(e);
@@ -154,6 +171,9 @@ export class ArgumentLowerer {
 				const arr = this.L.calls.arrayOf(e.target);
 				// An element of an `As New` array gets its object before it is referenced.
 				const create = this.L.calls.newElement(e.target, this.L.typeOf(e));
+				const given = e.args.map((a) => a.value);
+				if (!create && e.target.kind !== 'Name' && objectLast(this.L, given))
+					return evaluatedFirst(this.L, this.indices(e.args), (at) => rtCall('pinE', arr, at));
 				return create
 					? rtCall('pinN', arr, this.indices(e.args), create)
 					: rtCall('pinE', arr, this.indices(e.args));
@@ -162,6 +182,14 @@ export class ArgumentLowerer {
 			if (inv?.kind === 'dynamic' && this.L.ctx.bound.binding(e.target)?.kind !== 'dynamic') {
 				const { values, named } = this.late(e.args);
 				const names = named ? [named] : [];
+				if (this.baseLast(e.target, e.args)) {
+					this.L.ctx.pins++;
+					this.L.ctx.elements++;
+					const fn = locks ? 'idxHold' : 'idxRef';
+					return evaluatedFirst(this.L, values, (t) =>
+						this.L.settle(rtCall(fn, this.L.value(e.target), t)),
+					);
+				}
 				const base = this.L.held.base(
 					this.L.value(e.target),
 					e.args.map((a) => a.value),
@@ -169,7 +197,7 @@ export class ArgumentLowerer {
 				// Its array is locked as above.
 				this.L.ctx.pins++;
 				this.L.ctx.elements++;
-				return this.L.settle(rtCall('idxRef', base, values, ...names));
+				return this.L.settle(rtCall(locks ? 'idxHold' : 'idxRef', base, values, ...names));
 			}
 		}
 		return this.temporary(e, objects);
@@ -186,6 +214,36 @@ export class ArgumentLowerer {
 	/** A cell for a value given to a ByRef parameter. */
 	cell(value: JsExpr, objects: boolean): JsExpr {
 		return rtCall(this.L.ctx.program.lifetimes && objects ? 'tmpO' : 'tmp', value);
+	}
+
+	/** What reads the Variant again that holds the array `e` is an element of, or null. */
+	private holder(e: Expression): JsExpr {
+		if (e.kind !== 'CallOrIndex' || !this.inVariant(e) || !isPlain(this.L.ctx.bound, e.target))
+			return lit(null);
+		return arrow([], this.L.value(e.target));
+	}
+
+	/** Whether the variable an index is applied to is read only after the index has run. */
+	baseLast(target: Expression, args: readonly Argument[]): boolean {
+		const { bound } = this.L.ctx;
+		return (
+			isPlain(bound, target) &&
+			!args.some((a) => a.name) &&
+			objectLast(
+				this.L,
+				args.map((a) => a.value),
+			)
+		);
+	}
+
+	/** An element of an array in a Variant: `v(0)`, where v is a variable. */
+	inVariant(e: Expression): boolean {
+		return (
+			e.kind === 'CallOrIndex' &&
+			this.L.ctx.bound.invocation(e)?.kind === 'dynamic' &&
+			!this.L.ctx.module.basic &&
+			this.isReference(e)
+		);
 	}
 
 	/** True for an expression `reference` can point at: a variable, or an element or field of one. */
@@ -277,21 +335,43 @@ export class ArgumentLowerer {
 	}
 
 	/** Library arguments padded to the entry's parameters (`undefined` when omitted). */
-	library(site: CallSite, through = false): JsExpr[] {
+	library(site: CallSite, through = false, locks: readonly number[] = []): JsExpr[] {
 		const sources = site.params.map((a) => a?.expression);
-		const items = sources.map((e) => (e ? this.L.value(e) : lit(undefined)));
-		return through ? this.L.held.through(sources, items) : this.L.held.list(sources, items);
+		return this.L.order.list(
+			sources.map((e, i) => {
+				if (e && locks.includes(i) && this.inVariant(e)) {
+					const later = sources.slice(i + 1);
+					if (callsCode(this.L.ctx.bound, later))
+						return {
+							source: e,
+							reads: 'now',
+							lower: () => rtCall('rd', this.reference(e, undefined, true)),
+						};
+				}
+				return { source: e, reads: 'late', lower: () => (e ? this.L.value(e) : lit(undefined)) };
+			}),
+			(s, items) => (through ? this.L.held.through(s, items) : this.L.held.list(s, items)),
+		);
 	}
 
 	/** The same for a function with a ParamArray after `fixed` parameters: its items as one list. */
 	libraryRest(site: CallSite, fixed: number, through = false): JsExpr[] {
 		const params = site.params.slice(0, fixed).map((a) => a?.expression);
-		const items = [
-			...params.map((e) => (e ? this.L.value(e) : lit(undefined))),
-			...site.rest.map((e) => this.L.restValue(e)),
-		];
-		const sources = [...params, ...site.rest];
-		const held = through ? this.L.held.through(sources, items) : this.L.held.list(sources, items);
+		const held = this.L.order.list(
+			[
+				...params.map((e) => ({
+					source: e,
+					reads: 'late' as const,
+					lower: () => (e ? this.L.value(e) : lit(undefined)),
+				})),
+				...site.rest.map((e) => ({
+					source: e,
+					reads: 'place' as const,
+					lower: () => this.L.restValue(e),
+				})),
+			],
+			(s, items) => (through ? this.L.held.through(s, items) : this.L.held.list(s, items)),
+		);
 		return [...held.slice(0, params.length), array(held.slice(params.length))];
 	}
 
@@ -301,13 +381,24 @@ export class ArgumentLowerer {
 	 * parameter then writes back; host objects receive the values). `stored` is the value a store
 	 * evaluates after them.
 	 */
-	late(args: readonly Argument[], refs = false, stored: Expression | null = null): LateArguments {
+	late(
+		args: readonly Argument[],
+		refs = false,
+		stored: Expression | null = null,
+		/** Elements stay what they were when `stored` clears their array (`$.stand`). */
+		keeps = false,
+	): LateArguments {
 		const positional = args.filter((a) => !a.name);
 		const named = args.filter((a) => a.name);
 		// Variables travel as references, so a compiled class's ByRef parameter writes back.
 		const all = this.L.held.list(
 			[...positional, ...named].map((a) => a.value),
-			[...positional, ...named].map((a) => this.lateArgument(a, refs)),
+			[...positional, ...named].map((a) => {
+				const given = this.lateArgument(a, refs);
+				return keeps && a.value && refersToElement(given)
+					? rtCall('keptEl', given, this.holder(a.value))
+					: given;
+			}),
 			stored,
 		);
 		const values = array(all.slice(0, positional.length));

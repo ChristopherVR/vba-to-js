@@ -13,6 +13,7 @@ import {
 	notSupported,
 	placeArgs,
 } from 'vba-interpreter/runtime';
+import { receive } from './references';
 import { DEFAULT_GET, DISPATCH_PREFIX, FIELD_MEMBER, NO_RESULT } from '../bridge/names';
 import { arrayStore, readElement } from './array-store';
 import { CLng } from './library-text';
@@ -139,10 +140,12 @@ const NOTHING_RECEIVER: object = new Proxy(Object.freeze({}), {
 });
 
 /**
- * The object of a call or a store whose arguments run code: VBA evaluates them before it finds that
- * the object is Nothing, JavaScript after.
+ * The object of a call or a store. When arguments run code, VBA evaluates them before it finds that
+ * the object is Nothing, JavaScript after; and an object made for the call terminates before the
+ * other temporary objects of its statement.
  */
 export function vbReceiver<T>(target: T): NonNullable<T> {
+	receive(target);
 	return target ?? (NOTHING_RECEIVER as NonNullable<T>);
 }
 
@@ -248,6 +251,39 @@ export function invokeMember(
 			memberArguments(target, name, args, converted).map((arg) => hostReference(target, arg)),
 		),
 	) as Variant;
+}
+
+/** Whether `name` is a Sub or a Function of a class of the project. */
+function isMethod(target: object, name: string): boolean {
+	if (dispatchName(target, DISPATCH_PREFIX + 'get:' + name.toLowerCase())) return false;
+	const found = find(target, [name]);
+	return (
+		found !== undefined && !isGetter(target, found) && typeof read(target, found) === 'function'
+	);
+}
+
+/** `CallByName` with `vbMethod`, which finds no property, or `vbGet`, which finds no Sub or Function. */
+export function checkCallType(
+	target: object,
+	name: string,
+	method: boolean,
+	args: readonly unknown[],
+): void {
+	const callable = isMethod(target, name);
+	if (!method && callable) throw new VbaRuntimeError(450);
+	const getter = dispatchName(target, DISPATCH_PREFIX + 'get:' + name.toLowerCase());
+	const found = find(target, [getter ?? name]);
+	if (found === undefined || !method) return;
+	if (callable) return void takesNoArguments(target, found, args, false);
+	const params = dispatchName(target, `${DISPATCH_PREFIX}params:${found.toLowerCase()}`);
+	if (params === FIELD_MEMBER) throw new VbaRuntimeError(438);
+	if (getter || isGetter(target, found)) throw new VbaRuntimeError(450);
+}
+
+/** A call of a member of `target` that `CallByName` was asked for. */
+export function vbCallAs(target: object, name: string, method: boolean, args: Variant[]): Variant {
+	checkCallType(target, name, method, args);
+	return callMember(target, name, args, !method);
 }
 
 /** A late-bound call as a statement uses the object's Sub/Function dispatch. */

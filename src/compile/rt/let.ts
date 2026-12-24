@@ -55,6 +55,31 @@ export function letItem(
 	return isP(item) ? item.then(store) : store(item);
 }
 
+/** How a Collection was reached, when it is not declared as one: as Object (1), in a Variant (2). */
+export type Reach = 1 | 2;
+
+/** Whether `o.name(...)` names an item of a Collection. */
+export const ownsItems = (o: VbaObject, name: string): boolean =>
+	isCollection(o) && /^(?:item)?$/i.test(name);
+
+/** `o(i) = value` on a Collection reached so: only an object among its items takes the value. */
+export function storeItem(
+	o: VbaObject,
+	args: readonly Value[],
+	value: Value,
+	lets: Lets,
+	reach: Reach,
+): MaybePromise<void> {
+	if (reach === 2) throw new VbaRuntimeError(438);
+	const store = (item: Value): MaybePromise<void> => {
+		if (item.vt !== 9) throw new VbaRuntimeError(451);
+		if (item.v === null) throw new VbaRuntimeError(438);
+		return lets.ldef(item, value);
+	};
+	const item = itemOf(o, 'Item', args, lets.awaits);
+	return isP(item) ? item.then(store) : store(item);
+}
+
 /** `Set c(i) = o` on a Collection: its Item cannot be set (424), once it is found (9 or 5). */
 export function refuseSet(
 	o: VbaObject,

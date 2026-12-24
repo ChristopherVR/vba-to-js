@@ -2,7 +2,7 @@
 // (see vba-compare.ts for the list), as JSON.
 import { parseModule } from 'vba-interpreter/lang';
 import { isObj, type Json, type Obj } from './vba-json';
-import { assigns, selectAsIf, withExpanded, withoutDeclarations } from './vba-rewrites';
+import { assigns, isResized, selectAsIf, withExpanded, withoutDeclarations } from './vba-rewrites';
 import { withoutName } from './vba-tokens';
 
 const DROP = new Set([
@@ -244,7 +244,8 @@ class Normaliser {
 		const listed = this.list(body, true);
 		const decls: Json[] = [];
 		const rest = withoutDeclarations(listed, decls);
-		out.body = [...decls.map((d) => JSON.stringify(d)).sort(), ...(rest as Json[])];
+		const kept = decls.filter((d) => !isResized(d, rest));
+		out.body = [...kept.map((d) => JSON.stringify(d)).sort(), ...(rest as Json[])];
 		return out;
 	}
 }

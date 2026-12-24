@@ -179,9 +179,9 @@ const CASES: [name: string, body: string, expected: string, more?: string][] = [
 	],
 	[
 		'an element passed ByRef while its array goes',
-		'G = Array(Mk("a")): S G(0): Say 3',
-		'1 ta 2 tb 3',
-		'Sub S(p)\nG = Empty: Say 1: Set p = Mk("b"): Say 2\nEnd Sub',
+		'G = Array(Mk("a")): S G(0): Say 3: G = 0',
+		'10 ta 2 3 tb',
+		'Sub S(p)\nOn Error Resume Next: G = Empty: Say Err.Number: Set p = Mk("b"): Say 2\nEnd Sub',
 	],
 	[
 		'a field passed ByRef while its record goes',
@@ -198,7 +198,7 @@ const CASES: [name: string, body: string, expected: string, more?: string][] = [
 	[
 		'ParamArray variables',
 		'Dim o As C: Set o = Mk("a"): S o, Arr("b"): Say 4',
-		'ta 1 tb 2 3 4 tc',
+		'1 tb 2 3 ta 4 tc',
 		'Sub S(ParamArray p())\nSet p(0) = Nothing: Say 1: p(1) = 0: Say 2: Set p(0) = Mk("c"): Say 3\nEnd Sub',
 	],
 	[
@@ -220,7 +220,7 @@ const CASES: [name: string, body: string, expected: string, more?: string][] = [
 	[
 		'For Each over an array nothing else holds',
 		'Dim e: For Each e In Array(Mk("a"), Mk("b")): Say e.N: Next: Say 1: Set e = Nothing: Say 2',
-		'a b ta tb 1 2',
+		'a b 1 2 ta tb',
 	],
 	[
 		'With over a record nothing else holds',
@@ -244,7 +244,7 @@ const CASES: [name: string, body: string, expected: string, more?: string][] = [
 	],
 	[
 		'arguments of a call that fails',
-		'Dim h As New Holder: On Error Resume Next: h.Take Mk("a"), 5: Say Err.Number: h.Take Mk("b"), Mk(1 / 0): Say Err.Number',
+		'Dim h As New Holder: Dim five: five = 5: On Error Resume Next: h.Take Mk("a"), (five): Say Err.Number: h.Take Mk("b"), Mk(1 / 0): Say Err.Number',
 		'ta 424 tb 11',
 	],
 	[

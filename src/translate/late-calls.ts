@@ -141,6 +141,16 @@ export class LateCalls {
 		}
 	}
 
+	/** The variables `CallByName(o, name, kind, ...args)` passes by reference. */
+	byName(
+		name: string | undefined,
+		args: readonly Argument[],
+		byRef: (place: Expression, param: ParamSymbol) => boolean,
+	): void {
+		for (const key of name === undefined ? this.methods.keys() : [name.toLowerCase()])
+			this.visit(key, undefined, args, undefined, byRef);
+	}
+
 	/** `CallByName(o, name, ...)`: any method of that name, or any when it is computed. */
 	called(name?: string): void {
 		for (const [key, procs] of this.methods)

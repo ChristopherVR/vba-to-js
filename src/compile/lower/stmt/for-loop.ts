@@ -9,7 +9,7 @@ import type { JsExpr, JsId, JsStmt } from '../../ir/nodes';
 import { LowerError } from '../errors';
 import { RefPlace, type Place } from '../places';
 import { boundaryReprOf, type Lowered } from '../repr';
-import { isInert } from '../runs-code';
+import { isInert } from '../../../order/runs-code';
 import { callsOut, endHeader, type StatementScope } from './context';
 
 const CHECK: Readonly<Record<number, string>> = { 2: 'ckInt', 3: 'ckLng' };
@@ -69,7 +69,7 @@ export class ForLowerer {
 		const raw = repr.kind === 'raw';
 		const vt = repr.kind === 'array' ? 12 : repr.vt;
 		const convert = (e: Expression): JsExpr =>
-			this.L.coerce.toRepr(this.L.scalar(this.L.expr(e)), repr);
+			this.L.order.alone(e, () => this.L.coerce.toRepr(this.L.scalar(this.L.expr(e)), repr));
 		const constant = (e: Expression | null): number | null => {
 			const value = e && this.literalNumber(e);
 			return value === null ? null : constantFor(vt, value);
@@ -167,8 +167,9 @@ export class ForLowerer {
 			type: VARIANT,
 		});
 		const store = (id: JsId, value: JsExpr): JsStmt => exprStmt(assign(id, value));
-		const value = (e: Expression): JsExpr => this.L.coerce.toValue(this.L.expr(e));
-		const simple = (e: Expression): JsExpr => this.L.simpleValue(e);
+		const value = (e: Expression): JsExpr =>
+			this.L.order.alone(e, () => this.L.coerce.toValue(this.L.expr(e)));
+		const simple = (e: Expression): JsExpr => this.L.order.alone(e, () => this.L.simpleValue(e));
 		// An object given for the start is read after the other bounds.
 		const kind = this.L.typeOf(s.start).kind;
 		const late = kind === 'object' || kind === 'variant';
@@ -185,9 +186,9 @@ export class ForLowerer {
 					...bounds,
 					store(vt, rtCall('forType', from, to, by)),
 					...pre,
-					write(rtCall('letAs', vt, from)),
-					store(to, rtCall('letAs', vt, to)),
-					store(step, rtCall('letAs', vt, bin('||', by, rtCall('vInt', lit(1))))),
+					write(rtCall('forAs', vt, from)),
+					store(to, rtCall('forAs', vt, to)),
+					store(step, rtCall('forAs', vt, bin('||', by, rtCall('vInt', lit(1))))),
 					store(end, to),
 				]
 			: [

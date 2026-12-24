@@ -1,5 +1,6 @@
 // Cells for ByRef arguments that stand for no variable of the caller, or for one of another type.
 import {
+	EMPTY,
 	release,
 	retain,
 	tempRef,
@@ -7,7 +8,8 @@ import {
 	type Ref,
 	type Value,
 } from 'vba-interpreter/runtime';
-import { putRef } from './object-let';
+import type { ElementRef } from './addresses';
+import { letHeld, putRef } from './object-let';
 import { isP } from './promise';
 
 /**
@@ -49,6 +51,47 @@ export class ConvertedRef extends HeldCell {
 		value: Value,
 	) {
 		super(value);
+	}
+}
+
+/**
+ * A ByRef Variant parameter given the variable `to`, declared as an object: `p = 5` is a Let to the
+ * object it holds, and `to` takes what it holds when the call ends.
+ */
+export class LentRef extends ConvertedRef {
+	constructor(to: Ref, value: Value) {
+		super(to, 9, value);
+	}
+	put(value: Value): MaybePromise<void> {
+		return value.vt === 9 ? this.set(value) : letHeld(this.get(), value);
+	}
+}
+
+/**
+ * An array element given to a ParamArray before an argument that may clear the array: it locks and
+ * holds nothing meanwhile.
+ */
+export class KeptRef implements Ref {
+	private readonly was: Value;
+	constructor(
+		readonly element: ElementRef,
+		/** The Variant the array is in, which may take another value. */
+		private readonly holder: (() => Value) | null,
+	) {
+		this.was = element.get();
+	}
+	readonly get = (): Value => this.element.get();
+	readonly set = (v: Value): void => this.element.set(v);
+	/** Whether the element is there no more, and then what the parameter holds. */
+	left(): Value | null {
+		const { array, at } = this.element;
+		try {
+			array.offset(at);
+			const held = this.holder?.();
+			return held && !(held.vt === 8192 && held.v === array) ? EMPTY : null;
+		} catch {
+			return array.elemVt === 12 ? EMPTY : this.was;
+		}
 	}
 }
 

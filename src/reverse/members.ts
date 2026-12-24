@@ -89,6 +89,13 @@ export class MemberWriter {
 		if (o.type === 'ThisExpression') {
 			return this.own(prop);
 		}
+		// `refIndex(v, 0).value`: the value of an element whose array the call locks.
+		if (
+			prop === 'value' &&
+			o.type === 'CallExpression' &&
+			this.x.calls.helperName(o.callee) === 'refIndex'
+		)
+			return this.x.write(o);
 		return atom(`${wrap(this.x.write(o), PREC.atom)}.${vbaMember(prop)}`);
 	}
 

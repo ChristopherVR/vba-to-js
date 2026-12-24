@@ -102,6 +102,8 @@ export class ProcContext {
 	readonly lifetime: boolean;
 	/** With temporaries holding a counted subject, released when the procedure leaves. */
 	readonly heldWith: JsId[] = [];
+	/** What its For Each loops walk that no variable holds, until the loop starts again. */
+	readonly heldGroups: JsId[] = [];
 	/** The cursors of its For Each loops, closed when the procedure leaves. */
 	readonly heldEach: JsId[] = [];
 	/** Borrows (`$.pinE`, `$.hw`) lowered so far: a statement that adds some gives them back. */

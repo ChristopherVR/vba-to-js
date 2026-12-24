@@ -135,6 +135,7 @@ export class RunSlot implements WorkMeter {
 		this.g = new RunGuard(this, this.limits, this.cancel, this.now);
 		this.ln = -1;
 		this.q = new TerminationQueue<Terminable>();
+		this.pins.queue = this.q;
 		this.running = true;
 		this.computing = true;
 		this.waited = false;

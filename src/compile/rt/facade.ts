@@ -47,8 +47,11 @@ import type { ClassInstance } from './classes';
 import { errHostObject } from './errors';
 import type { Handler } from './event-calls';
 import { EventSlot, raiseEvent } from './events';
-import { brokenEach, each, forContinues, forType } from './loops';
-import { ConvertedRef, writeBack } from './held-cell';
+import { byName } from './call-by-name';
+import { brokenEach, each, forBound, forContinues, forType } from './loops';
+import type { Reach } from './let';
+import { ConvertedRef, LentRef, writeBack } from './held-cell';
+import { isObjectPlace } from './addresses';
 import { hs } from './lifetime';
 import { whileAllHeld } from './holding';
 import { heldBy } from './pins';
@@ -92,6 +95,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			s.guard.resume();
 			return use(...args);
 		};
+	const callBy = byName(s.session, s.guard.awaits);
 	const facade: Record<RtMember, unknown> = {
 		E: EMPTY,
 		NUL: NULL,
@@ -175,11 +179,11 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		// Written out, as every call to the host goes through them: gathering arguments costs more.
 		mget: (v: Value, name: string, args: readonly LateArg[], names?: LateNamed) => {
 			s.guard.resume();
-			return o.mget(v, name, args, names);
+			return o.mget(s.life.first(v), name, args, names);
 		},
 		mcall: (v: Value, name: string, args: readonly LateArg[], names?: LateNamed) => {
 			s.guard.resume();
-			return o.mcall(v, name, args, names);
+			return o.mcall(s.life.first(v), name, args, names);
 		},
 		mlet: reach(o.mlet),
 		// Reading a value reaches the host only for an object: these two are on the hot path.
@@ -197,6 +201,13 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		idxRef: reach((v: Value, args: readonly Value[], names?: LateNamed) => {
 			if (v.vt === 8192)
 				return indexed(args, st.ix, (at) => s.guard.pins.elem(v.v, at), s.guard.awaits, v);
+			const r = o.idx(v, args, st.ix, names);
+			return isP(r) ? r.then(st.tmp) : st.tmp(r);
+		}),
+		/** The same for a parameter that is a Variant, which locks the array. */
+		idxHold: reach((v: Value, args: readonly Value[], names?: LateNamed) => {
+			if (v.vt === 8192)
+				return indexed(args, st.ix, (at) => s.guard.pins.locked(v.v, at), s.guard.awaits, v);
 			const r = o.idx(v, args, st.ix, names);
 			return isP(r) ? r.then(st.tmp) : st.tmp(r);
 		}),
@@ -232,7 +243,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 				value: Parameters<ObjectAccess['idxLet']>[2],
 				basic?: boolean,
 				names?: LateNamed,
-			) => o.idxLet(v, args, value, st.ix, basic ?? false, names),
+				reached?: Reach,
+			) => o.idxLet(v, args, value, st.ix, basic ?? false, names, reached),
 		),
 		idxSet: reach(
 			(
@@ -240,7 +252,15 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 				args: Parameters<ObjectAccess['idxSet']>[1],
 				value: Parameters<ObjectAccess['idxSet']>[2],
 				names?: LateNamed,
-			) => o.idxSet(v, args, value, st.ix, names),
+				reached?: Reach,
+			) => o.idxSet(v, args, value, st.ix, names, reached),
+		),
+		dvn: (v: Value) => {
+			if (v.vt === 9) s.guard.resume();
+			return o.dvn(v);
+		},
+		callBy: reach((v: Value, name: Value, type: Value, args: readonly LateArg[]) =>
+			callBy(v, name, type, args),
 		),
 		dv: (v: Value) => {
 			if (v.vt !== 9) return v;
@@ -256,6 +276,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		refN: debug ? (...args: Parameters<typeof st.refN>) => debug.own(st.refN(...args)) : st.refN,
 		refO: debug ? (...args: Parameters<typeof st.refO>) => debug.own(st.refO(...args)) : st.refO,
 		rd: readRef,
+		/** An object variable for a ByRef Variant parameter, which the call gives it back. */
+		lent: (ref: Ref): Ref => (isObjectPlace(ref) ? new LentRef(ref, ref.get()) : ref),
 		wr: putRef,
 		wrAt: (a: VbaArray, at: readonly number[], v: Value): MaybePromise<void> =>
 			a instanceof ParamArray ? a.storeAt(at, v) : a.set(at, v),
@@ -272,7 +294,10 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		ixs: reach((args: readonly Value[]) => indexed(args, st.ix, (at) => at, s.guard.awaits)),
 		arr: st.arr,
 		arrOf: st.arrOf,
-		pArr: st.pArr,
+		pArr: (args: readonly LateArg[]) => st.pArr(args.map(s.guard.pins.standing) as LateArg[]),
+		keep: s.guard.pins.keep,
+		keptEl: s.guard.pins.kept,
+		stand: (args: readonly LateArg[]) => args.map(s.guard.pins.standing),
 		whole: st.whole,
 		arrayOf: st.arrayOf,
 		redim: st.redim,
@@ -322,10 +347,11 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		eventSlot: () => new EventSlot(s.entry, s.events, s.connections),
 		handlers: (entries: readonly unknown[]) => handlerMap(s.adapter, entries),
 		each,
-		eachBroken: () => brokenEach(s.session),
+		eachBroken: () => brokenEach(),
 		forCont: (counter: Value, end: Value, step: Value, basic?: boolean) =>
 			forContinues(ops.cmp, counter, end, ops.cmp(step, ZERO, 2) ?? 0, basic),
 		forType,
+		forAs: (vt: number, v: Value) => forBound(vt, v, s.session),
 		/** A step has to be a number before the loop starts (94 for Null). */
 		forStep: (step: Value): Value => {
 			conv.toDbl(step);
@@ -351,6 +377,20 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		/** Calls a method of `v`, found to be no object only once the arguments have run. */
 		callOn: <T>(method: (...args: unknown[]) => T, v: Value, args: readonly unknown[]): T =>
 			method(instanceOf(v), ...args),
+		/** The same, `v` having been evaluated after the arguments, since position `mark`. */
+		callLast: <T>(
+			method: (...args: unknown[]) => T,
+			args: readonly unknown[],
+			mark: number,
+			v: Value,
+			stores: boolean,
+		): T => {
+			s.life.receiver(v, stores ? args.slice(0, -1) : args, mark, stores ? args.at(-1) : undefined);
+			return method(instanceOf(v), ...args);
+		},
+		last: (args: readonly unknown[], mark: number, v: Value): Value =>
+			s.life.receiver(v, args, mark),
+		mk: () => s.life.mark,
 		global: g.global,
 		gget: reach(g.gget),
 		gcall: reach(g.gcall),
@@ -386,7 +426,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			return isP(v) ? v.then(() => ref) : ref;
 		}),
 		ub: st.ub,
-		self: instanceOf,
+		self: (v: Value) => instanceOf(s.life.first(v)),
 		newColl: () => vObj(ownObject(collectionObject(s.session), 'collection')),
 		sy,
 		sw: s.life.sw,

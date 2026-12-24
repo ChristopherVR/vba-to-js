@@ -90,32 +90,29 @@ async function output(body: string, options: Partial<CompileOptions> = {}): Prom
 
 const CASES: [statement: string, expected: string][] = [
 	['V = Array(Mk("v")): Show V(0), Drop()', 'dropped, v, tv, next'],
-	['V = Array(Mk("v")): ShowRef V(0), Drop()', 'dropped, v, tv, next'],
-	['V = Array(Mk("v")): ShowRest V(0), Drop()', 'dropped, v, tv, next'],
-	['V = Array(Mk("v")): Debug.Print IIf(True, V(0), Drop()).N', 'dropped, v, tv, next'],
-	[
-		'Dim x: V = Array(Mk("v")): x = Array(V, Drop()): Debug.Print x(0)(0).N',
-		'dropped, v, next, tv',
-	],
-	['Set G = Mk("a"): G.Take Drop()', 'dropped, take a, ta, next'],
+	['V = Array(Mk("v")): ShowRef V(0), Drop()', 'next, tv'],
+	['V = Array(Mk("v")): ShowRest V(0), Drop()', 'tv, dropped, next'],
+	['V = Array(Mk("v")): Debug.Print IIf(True, V(0), Drop()).N', 'next, tv'],
+	['Dim x: V = Array(Mk("v")): x = Array(V, Drop()): Debug.Print x(0)(0).N', 'tv, dropped, next'],
+	['Set G = Mk("a"): G.Take Drop()', 'ta, dropped, next'],
 	['Dim o As Object: Set o = New K: o.Fill: o.Late', 'dropped, take k, tk, next'],
-	['Set G = Mk("a"): G.P(Drop()) = 1', 'dropped, let a, ta, next'],
-	['Set G = Mk("a"): Set G.O = DropFor("b")', 'dropped, ta, tb, next'],
+	['Set G = Mk("a"): G.P(Drop()) = 1', 'ta, dropped, next'],
+	['Set G = Mk("a"): Set G.O = DropFor("b")', 'ta, dropped, tb, next'],
 	['V = Array(Mk("v")): Show V(0), 1 / 0', 'next, tv'],
-	['V = Array(Mk("v")): Set Kept.S(Drop()) = V(0)', 'dropped, set v, tv, next'],
+	['V = Array(Mk("v")): Set Kept.S(Drop()) = V(0)', 'next, tv'],
 	['V = Array(Mk("v")): Kept.L(Drop()) = V', 'dropped, let v, tv, next'],
 	[
 		'Dim o As Object: Set o = Kept: V = Array(Mk("v")): Set o.S(V(0)) = DropFor("b")',
-		'dropped, set b, tb, tv, next',
+		'tv, dropped, set b, tb, next',
 	],
 	['V = Array(Mk("v")): Debug.Print V(0) Is DropFor("b")', 'dropped, False, tb, tv, next'],
-	['V = Array(Mk("v")): Debug.Print V(Zero()).N', 'dropped, v, tv, next'],
+	['V = Array(Mk("v")): Debug.Print V(Zero()).N', 'tv, dropped, next'],
 	['V = Array(Mk("v")): Set Recs(Zero()).O = V(0)', 'dropped, next'],
 	[
 		'V = Array(Mk("v")): Dim a(1) As C: Set a(Zero()) = V(0): Debug.Print a(0).N',
 		'dropped, v, next, tv',
 	],
-	['V = Array(Mk("v")): ShowRef V(Zero()), 1', 'dropped, v, tv, next'],
+	['V = Array(Mk("v")): ShowRef V(Zero()), 1', 'tv, dropped, next'],
 ];
 
 describe('an evaluated operand', () => {

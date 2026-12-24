@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.158](./0.1.158) | 2026-12-24 | Evaluation order of arguments, late-bound calls and stores, asynchronous defaults.     |
 | [0.1.157](./0.1.157) | 2026-12-24 | A debugger for standalone modules, a limit on objects, For Each rules.                 |
 | [0.1.156](./0.1.156) | 2026-12-24 | Error numbers and evaluation order of stores, loops and late-bound calls.              |
 | [0.1.152](./0.1.152) | 2026-12-23 | More Excel behaviours, Mid order, array types and properties without a Let.            |

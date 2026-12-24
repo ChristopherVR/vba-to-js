@@ -23,7 +23,7 @@ export function subscripts(
 }
 
 /** Whether an error may be handled here, so that the one raised first counts. */
-export const checksOrder = ({ ctx, proc }: BodyTranslator): boolean =>
+export const checksOrder = ({ ctx, proc }: Pick<BodyTranslator, 'ctx' | 'proc'>): boolean =>
 	ctx.options.overflowChecks ?? proc.jumps.trapsErrors;
 
 /** Whether it shows that `value` is evaluated before `indices`. */

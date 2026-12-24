@@ -201,7 +201,9 @@ export class AssignTranslator {
 				b.receiver === 'object' &&
 				receiver !== null &&
 				checksOrder(this.body) &&
-				callsOut(this.ctx.bound, s.value);
+				// A setter that is awaited is a call, which looks at the object before its arguments.
+				(callsOut(this.ctx.bound, s.value) ||
+					(access === 'let' && this.ctx.waits !== undefined && value.kind === 'call'));
 			return [
 				stmt(
 					this.x.calls.store(

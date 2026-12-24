@@ -10,6 +10,7 @@ import {
 	type ScalarType,
 	type StaticType,
 } from 'vba-interpreter/semantic';
+import { readsValue } from '../order/paren';
 import { libraryResultType } from './library-types';
 import { FALSE_FOR_NULL, mayBeNull } from './nullable';
 
@@ -78,7 +79,7 @@ function whole(bound: BoundProgram, e: BinaryExpression): ReturnType<typeof scal
 
 export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 	const t = bound.typeOf(e);
-	if (e.kind === 'Paren') return refinedType(bound, e.expression);
+	if (e.kind === 'Paren') return readsValue(bound, e) ? VARIANT : refinedType(bound, e.expression);
 	// Only a sum with a date, or what is left of one, is a Date again.
 	const isDate = (type: StaticType) => type.kind === 'scalar' && type.name === 'Date';
 	if (e.kind === 'Unary' && e.operator === 'Not' && t.kind === 'scalar') {

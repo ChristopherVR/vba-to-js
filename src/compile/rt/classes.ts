@@ -277,7 +277,7 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 				const r = getter.proc([], this);
 				return isP(r) ? r.then(store) : store(r);
 			}
-			throw new VbaRuntimeError(kind === 'set' && name && (m.get || m.let) ? 450 : 451);
+			throw new VbaRuntimeError(kind === 'set' && (m.get || (name && m.let)) ? 450 : 451);
 		}
 		const slots = placeArguments<LateArg>(args, named, setter.names, MISSING, setter.required);
 		// An index too many or of the wrong type is an error of the store, one too few is not.
@@ -324,6 +324,11 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 	release(): void {
 		if (this.refs === 0 || --this.refs > 0 || this.escaped || this.terminated) return;
 		this.cls.options.life?.queue(this);
+	}
+
+	/** Whether something holds it. */
+	get shared(): boolean {
+		return this.refs > 0;
 	}
 
 	/** Now held where references are not counted: never terminated. */

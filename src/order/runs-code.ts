@@ -3,6 +3,7 @@
 // lowerers ask it what a statement has to hold or to evaluate first.
 import { forEachChild, type Expression, type Statement } from 'vba-interpreter/lang';
 import type { BoundProgram } from 'vba-interpreter/semantic';
+import { readsValue } from './paren';
 
 /** Whether an evaluation runs code: only when an object's default member is read, or surely. */
 export type Runs = 0 | 1 | 2;
@@ -41,6 +42,8 @@ function asks(bound: BoundProgram, operands: readonly Operand[]): Runs {
 
 function calls(bound: BoundProgram, e: Expression): Runs {
 	switch (e.kind) {
+		case 'Paren':
+			return readsValue(bound, e) ? DEFAULT : NOTHING;
 		case 'New':
 			return CODE;
 		case 'Binary':
@@ -68,6 +71,9 @@ function calls(bound: BoundProgram, e: Expression): Runs {
 			return NOTHING;
 	}
 }
+
+/** Whether `e` itself, not only a part of it, runs code. */
+export const isCall = (bound: BoundProgram, e: Expression): boolean => calls(bound, e) === CODE;
 
 /** Whether a statement has more than one call in it. */
 export function runsMore(bound: BoundProgram, s: Statement): boolean {

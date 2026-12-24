@@ -183,6 +183,8 @@ export class ProcedureContext {
 	objectSlots: Expr[] | undefined;
 	/** Operands that live until their statement ends, there (`held.ts`). */
 	operands = new Set<Expression>();
+	/** The objects made for a call that terminate before others of their statement. */
+	receivers = new Set<Expression>();
 	/** Locals the translated code names (an undeclared name read from the host object is not). */
 	readonly referenced = new Set<VariableSymbol>();
 	/** Set when results are returned directly (`return x`) instead of through a result variable. */

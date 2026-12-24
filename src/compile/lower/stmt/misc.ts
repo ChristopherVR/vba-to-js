@@ -17,7 +17,7 @@ import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import { InitialValues } from '../init';
-import { isInert } from '../runs-code';
+import { isInert } from '../../../order/runs-code';
 import type { StatementScope } from './context';
 import { outputParts } from './output';
 
@@ -103,10 +103,7 @@ export class MiscLowerer {
 	/** The bounds of a ReDim, evaluated before its array is looked up when that can show. */
 	private bounds(c: ReDimClause, base: number, variable: boolean, before: JsStmt[]): JsExpr {
 		const bounds = array(
-			c.bounds.flatMap((d) => [
-				d.lower ? this.L.raw(d.lower, 3) : lit(base),
-				this.L.raw(d.upper, 3),
-			]),
+			c.bounds.flatMap((d) => [d.lower ? this.bound(d.lower) : lit(base), this.bound(d.upper)]),
 		);
 		const given = c.bounds.flatMap((d) => (d.lower ? [d.lower, d.upper] : [d.upper]));
 		const early = (e: Expression) =>
@@ -116,6 +113,10 @@ export class MiscLowerer {
 		const t = this.L.ctx.declare(this.L.ctx.temp('bounds'));
 		before.push(exprStmt(assign(t, bounds)));
 		return t;
+	}
+
+	private bound(e: Expression): JsExpr {
+		return this.L.order.alone(e, () => this.L.raw(e, 3));
 	}
 
 	/** What a Variant holds after ReDim, whose `As` clause gives a new array its element type. */
@@ -167,7 +168,8 @@ export class MiscLowerer {
 	/** Whether a variable, given as such, is an array element or in the record of one. */
 	private inElement(e: Expression | null): boolean {
 		if (e?.kind === 'CallOrIndex') return true;
-		return e?.kind === 'MemberAccess' && this.inElement(e.object);
+		if (e?.kind !== 'MemberAccess') return false;
+		return this.inElement(e.object ?? this.L.ctx.bound.withBlock(e)?.statement.object ?? null);
 	}
 
 	/**

@@ -112,6 +112,6 @@ Mid(n(Say("i", 2)).Name, Say("s", 2)) = Say("v", "Z"): Debug.Print "|"; n(2).Nam
 On Error Resume Next
 Mid(n(Say("i", 3)).Name, Say("s", 2)) = Say("v", "Z"): Debug.Print Err.Number
 End Sub`;
-		expect(await printed(source)).toEqual(['isv|aZc', 'isv|aZc', 'ijsv|aZc', 'isv|aZc', 'i 9 ']);
+		expect(await printed(source)).toEqual(['isv|aZc', 'isv|aZc', 'jisv|aZc', 'isv|aZc', 'i 9 ']);
 	});
 });

@@ -25,7 +25,19 @@ export function concatenation(x: ExpressionTranslator, e: BinaryExpression): Exp
 	) {
 		return call(
 			x.helper('Concat'),
-			parts.map((p, i) => readEarly(x, textOperand(x, p), p, parts.slice(i + 1))),
+			parts.map((p, i) => {
+				const value = textOperand(x, p);
+				const early = readEarly(x, value, p, parts.slice(i + 1));
+				// An object in a Variant is read with the operator, before what follows that.
+				const reads =
+					early === value &&
+					x.typeOf(p).kind === 'variant' &&
+					!p.kind.endsWith('Literal') &&
+					declaresDefault(x.ctx.bound) &&
+					!(i === 0 && parts[1] && callsOut(x.ctx.bound, parts[1])) &&
+					parts.slice(Math.max(i + 1, 2)).some((other) => callsOut(x.ctx.bound, other));
+				return reads ? call(x.helper('asVariant'), [value]) : early;
+			}),
 		);
 	}
 	const text = values.map((v, i) =>
@@ -66,10 +78,7 @@ export function readEarly(
 ): Expr {
 	const { bound } = x.ctx;
 	const type = x.typeOf(e);
-	const object =
-		type.kind === 'object' ||
-		(type.kind === 'variant' && !e.kind.endsWith('Literal') && declaresDefault(bound));
-	return object && rest.some((other) => other && callsOut(bound, other))
+	return type.kind === 'object' && rest.some((other) => other && callsOut(bound, other))
 		? call(x.helper('asVariant'), [value])
 		: value;
 }

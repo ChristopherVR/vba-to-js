@@ -21,7 +21,7 @@ import {
 import { settleArguments, settleMember } from './library-arguments';
 import type { LateArg, LateNamed } from './late-arg';
 import { isLateTarget } from './late-target';
-import { isCollection, refuseSet, type Lets } from './let';
+import { isCollection, ownsItems, refuseSet, storeItem, type Lets, type Reach } from './let';
 import { whileAllHeld } from './holding';
 import { hostValue, objectsOf, withValues } from './host-arguments';
 import { heldBy } from './pins';
@@ -225,8 +225,14 @@ export class ObjectAccess {
 		args: readonly LateArg[],
 		value: Value,
 		named?: LateNamed,
+		reach?: Reach,
 	): MaybePromise<void> => {
-		return letMemberOf(objectOf(o), name, args, value, this.facts, named);
+		const target = objectOf(o);
+		if (reach && args.length === 1 && !named && ownsItems(target, name))
+			return withValues(args, named, (given) =>
+				storeItem(target, given, value, this.facts.lets, reach),
+			);
+		return letMemberOf(target, name, args, value, this.facts, named);
 	};
 
 	/** `Set obj.name(args) = value`. */
@@ -236,6 +242,7 @@ export class ObjectAccess {
 		args: readonly LateArg[],
 		value: Value,
 		named?: LateNamed,
+		reach?: Reach,
 	): MaybePromise<void> => {
 		// The object and its member are found before the value is seen to be no object.
 		const target = objectOf(o);
@@ -243,6 +250,7 @@ export class ObjectAccess {
 			? target.storeMember('set', name, args, value, named)
 			: withValues(args, named, (values, names) => {
 					if (value.vt !== 9) throw new VbaRuntimeError(424);
+					if (reach && args.length > 0 && ownsItems(target, name)) throw new VbaRuntimeError(438);
 					return isCollection(target)
 						? refuseSet(target, name, values, this.facts.awaits)
 						: setMember(target, name, values, value, names);
@@ -278,6 +286,7 @@ export class ObjectAccess {
 		ix: (a: Value) => number,
 		basic = false,
 		named?: LateNamed,
+		reach?: Reach,
 	): MaybePromise<void> => {
 		if (named && v.vt === 9) return this.mlet(v, '', args, value, named);
 		if (v.vt === 8192) {
@@ -300,7 +309,7 @@ export class ObjectAccess {
 				value,
 			);
 		}
-		if (v.vt === 9) return this.mlet(v, '', args, value);
+		if (v.vt === 9) return this.mlet(v, '', args, value, undefined, reach);
 		throw new VbaRuntimeError(13);
 	};
 
@@ -314,6 +323,7 @@ export class ObjectAccess {
 		value: Value,
 		ix: (a: Value) => number,
 		named?: LateNamed,
+		reach?: Reach,
 	): MaybePromise<void> => {
 		if (value.vt !== 9) {
 			if (v.vt === 9) objectOf(v);
@@ -324,11 +334,18 @@ export class ObjectAccess {
 			return indexed(args, ix, (at) => v.v.set(at, value), this.facts.awaits, v, value);
 		if (v.vt === 9) {
 			const target = objectOf(v);
+			if (reach && ownsItems(target, '')) throw new VbaRuntimeError(438);
 			return isCollection(target)
 				? refuseSet(target, '', args, this.facts.awaits)
 				: setMember(target, '', args, value);
 		}
 		throw new VbaRuntimeError(13);
+	};
+
+	/** The same for a Variant an arithmetic or logical operator is given: Nothing is no number. */
+	readonly dvn = (v: Value): MaybePromise<Value> => {
+		if (v.vt === 9 && v.v === null) throw new VbaRuntimeError(13);
+		return this.dv(v);
 	};
 
 	/** The simple value of an operand: an object's default member (possibly asynchronous). */

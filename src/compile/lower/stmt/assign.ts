@@ -17,8 +17,10 @@ import { ME } from '../context';
 import { LowerError } from '../errors';
 import { isNumeric } from '../coerce';
 import { PropertyStoreLowerer } from './property-store';
-import { ValueStoreLowerer } from './value-store';
-import { isInert } from '../runs-code';
+import { reachOf, ValueStoreLowerer } from './value-store';
+import { callsCode, isPlain } from '../../../order/deferred';
+import { isInert } from '../../../order/runs-code';
+import { foundLast, objectLast } from '../expr/receiver';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
 
@@ -49,7 +51,7 @@ export class AssignmentLowerer {
 		const cur = !set
 			? this.L.exprs.operators.currency(s.value, this.L.typeOf(s.target))
 			: undefined;
-		const rhs = cur ?? this.L.expr(s.value);
+		const rhs = this.locked(s) ?? cur ?? this.L.expr(s.value);
 		const raw = this.L.coerce.toValue(rhs);
 		if (
 			module.basic &&
@@ -89,6 +91,25 @@ export class AssignmentLowerer {
 			(b?.kind === 'member' && !this.L.calls.field(s.target));
 		const object = open ? raw : this.L.objectFor(type, s.value, raw);
 		return this.store(s.target, rhs, set ? object : null, set);
+	}
+
+	/**
+	 * An element of an array in a Variant, given to a Variant parameter of a property whose other
+	 * arguments call something: its array is locked until the property returns.
+	 */
+	private locked(s: AssignmentStatement): Lowered | undefined {
+		const { bound, module } = this.L.ctx;
+		const { args } = this.L.calls;
+		if (module.basic || s.target.kind !== 'CallOrIndex' || !args.inVariant(s.value)) return;
+		const inv = bound.invocation(s.target);
+		const taken =
+			inv?.kind === 'call'
+				? inv.group[s.assignment === 'Set' ? 'set' : 'let']?.params.at(-1)
+				: undefined;
+		const given = s.target.args.map((a) => a.value);
+		if (!taken || !isVariant(taken.type) || !callsCode(bound, given)) return;
+		const expr = rtCall('rd', args.reference(s.value, undefined, true));
+		return { expr, repr: { kind: 'value', vt: 12 }, type: VARIANT };
 	}
 
 	/**
@@ -249,13 +270,20 @@ export class AssignmentLowerer {
 				const given = set || reads ? value : this.converted(value, element, from);
 				const later = element.kind === 'scalar' ? [] : target.args.map((a) => a.value);
 				const t = this.props.hoist(this.L.held.lend(given, later));
-				if (set) {
-					const store = method(
-						this.L.calls.arrayOf(target.target),
-						'set',
-						this.L.calls.args.indices(target.args),
-						t.ref,
+				// The array of a record is found once its indexes have run.
+				const found =
+					target.target.kind !== 'Name' &&
+					(set || element.kind !== 'object') &&
+					objectLast(
+						this.L,
+						target.args.map((a) => a.value),
 					);
+				const at = found
+					? this.props.hoist(this.L.calls.args.indices(target.args))
+					: { pre: [], ref: this.L.calls.args.indices(target.args) };
+				t.pre.push(...at.pre);
+				if (set) {
+					const store = method(this.L.calls.arrayOf(target.target), 'set', at.ref, t.ref);
 					return [...t.pre, exprStmt(store)];
 				}
 				// An element of an object array (As New ones created first) assigns its object's
@@ -263,17 +291,16 @@ export class AssignmentLowerer {
 				if (element.kind === 'object')
 					return [...t.pre, this.values.letDefault(this.L.value(target), t.ref)];
 				const arr = this.L.calls.arrayOf(target.target);
-				const at = this.L.calls.args.indices(target.args);
 				// A record element is storage, as a record variable is.
 				const list = this.L.ctx.bound.binding(target.target);
 				if (list?.kind === 'param' && list.symbol.paramArray) {
 					const stored = reads ? this.stored(t.ref, element) : t.ref;
-					return [...t.pre, exprStmt(this.L.settle(rtCall('wrAt', arr, at, stored)))];
+					return [...t.pre, exprStmt(this.L.settle(rtCall('wrAt', arr, at.ref, stored)))];
 				}
 				const store =
 					element.kind === 'udt'
-						? rtCall('udtInto', method(arr, 'get', at), t.ref)
-						: method(arr, 'set', at, reads ? this.stored(t.ref, element) : t.ref);
+						? rtCall('udtInto', method(arr, 'get', at.ref), t.ref)
+						: method(arr, 'set', at.ref, reads ? this.stored(t.ref, element) : t.ref);
 				return [...t.pre, exprStmt(store)];
 			}
 			case 'call':
@@ -294,10 +321,56 @@ export class AssignmentLowerer {
 				// A variable of the class is read, and its copy takes the value, as in Office.
 				if (this.L.calls.isField(target.target)) {
 					const copy = rtCall('copy', this.L.value(target.target));
+					const from = this.L.calls.field(target.target)?.type ?? VARIANT;
+					const sources = target.args.map((a) => a.value);
+					if (!target.args.some((a) => a.name) && objectLast(this.L, [...sources, this.source])) {
+						const { values } = this.L.calls.args.late(target.args, false, this.source);
+						const at = this.props.hoist(values);
+						const given = this.props.hoist(value);
+						const args = { values: at.ref, named: null };
+						return [
+							...at.pre,
+							...given.pre,
+							...this.values.item(copy, args, given.ref, set, basic, from),
+						];
+					}
 					const args = this.L.calls.args.late(target.args, false, this.source);
-					return this.values.item(this.based(copy, target.args), args, value, set, basic);
+					const on = this.based(copy, target.args);
+					return this.values.item(on, args, value, set, basic, from);
 				}
 				const called = this.props.object(target.target);
+				const owner = target.target.kind === 'MemberAccess' ? target.target.object : null;
+				const reach = owner && !this.L.ctx.module.basic ? reachOf(this.L.typeOf(owner)) : null;
+				const store = (on: JsExpr, at: JsExpr, given: JsExpr, map: JsExpr | null): JsStmt =>
+					exprStmt(
+						this.L.settle(
+							rtCall(
+								set ? 'mset' : 'mlet',
+								on,
+								lit(this.L.memberName(target.target, inv.name)),
+								at,
+								given,
+								...(map ? [map] : reach === null ? [] : [lit(undefined), lit(reach)]),
+							),
+						),
+					);
+				const sources = target.args.map((a) => a.value);
+				if (!target.args.some((a) => a.name) && objectLast(this.L, [...sources, this.source])) {
+					const keeps = this.source !== null && callsCode(this.L.ctx.bound, [this.source]);
+					const { values } = this.L.calls.args.late(target.args, true, this.source ?? owner, keeps);
+					const at = this.props.hoist(values);
+					const given = this.props.hoist(this.L.held.lend(value, [owner]));
+					return [
+						...at.pre,
+						...given.pre,
+						store(
+							foundLast(this.L, called, at.ref),
+							keeps ? rtCall('stand', at.ref) : at.ref,
+							given.ref,
+							null,
+						),
+					];
+				}
 				const object = this.lent(called, target.args);
 				const contract =
 					tb?.kind === 'member' && tb.objectType.kind === 'object' && tb.objectType.classModule
@@ -319,18 +392,7 @@ export class AssignmentLowerer {
 					...receiver.pre,
 					...indices.pre,
 					...(map?.pre ?? []),
-					exprStmt(
-						this.L.settle(
-							rtCall(
-								set ? 'mset' : 'mlet',
-								receiver.ref,
-								lit(this.L.memberName(target.target, inv.name)),
-								indices.ref,
-								value,
-								...(map ? [map.ref] : []),
-							),
-						),
-					),
+					store(receiver.ref, indices.ref, value, map?.ref ?? null),
 				];
 			}
 			case 'dynamic': {
@@ -346,12 +408,41 @@ export class AssignmentLowerer {
 				const args = this.L.calls.args.late(target.args, false, this.source);
 				if (b?.kind === 'dynamic' && !basic)
 					return [this.values.dynamic(b, args, value, set ? 'set' : 'let')];
+				const sources = target.args.map((a) => a.value);
+				if (
+					!basic &&
+					!target.args.some((a) => a.name) &&
+					isPlain(this.L.ctx.bound, target.target) &&
+					objectLast(this.L, [...sources, this.source])
+				)
+					return this.lastBase(target, value, set);
 				const on = this.based(this.L.value(target.target), target.args);
-				return this.values.item(on, args, value, set, basic);
+				return this.values.item(on, args, value, set, basic, this.L.typeOf(target.target));
 			}
 			default:
 				throw new LowerError('This call cannot be assigned to', target.span);
 		}
+	}
+
+	/** `v(args) = value`: the indexes that run code, the value, the other indexes, then `v`. */
+	private lastBase(
+		target: Extract<Expression, { kind: 'CallOrIndex' }>,
+		value: JsExpr,
+		set: boolean,
+	): JsStmt[] {
+		const { bound } = this.L.ctx;
+		const running = target.args.flatMap(({ value: e }) => (e && !isInert(bound, e) ? [e] : []));
+		const { before, result } = this.L.order.after(running, () => {
+			const given = this.props.hoist(value);
+			const { values, named } = this.L.calls.args.late(target.args);
+			const on = this.L.value(target.target);
+			const from = this.L.typeOf(target.target);
+			return [
+				...given.pre,
+				...this.values.item(on, { values, named }, given.ref, set, false, from),
+			];
+		});
+		return [...before.map(exprStmt), ...result];
 	}
 
 	/**
@@ -389,9 +480,10 @@ export class AssignmentLowerer {
 		switch (b?.kind) {
 			case 'udtField': {
 				// The right side is evaluated before a record that has to be found (`r(f(x)).a = v`).
+				const given = set ? value : this.converted(value, b.field.type, from);
 				const { pre, ref } = this.isStored(target.object)
 					? { pre: [], ref: value }
-					: this.props.hoist(this.L.held.lend(value, [target.object]));
+					: this.props.hoist(this.L.held.lend(given, [target.object]));
 				if (!set && b.field.type.kind === 'object' && !b.field.bounds)
 					return [...pre, this.values.letDefault(this.L.value(target), ref)];
 				const v = set ? ref : this.stored(ref, b.field.type);
@@ -405,12 +497,21 @@ export class AssignmentLowerer {
 				const object =
 					b.kind === 'errMember' ? rt('errObj') : this.lent(this.L.exprs.names.object(target));
 				const field = !set && b.kind === 'member' ? this.fieldType(target) : null;
+				const given = field ? this.converted(value, field, from) : value;
+				if (b.kind === 'member' && this.source && objectLast(this.L, [this.source])) {
+					const { pre, ref } = this.props.hoist(this.L.held.lend(given, [target.object]));
+					const found = this.L.exprs.names.object(target);
+					const on = foundLast(this.L, found, array([]));
+					const name = lit(this.L.memberName(target, b.name));
+					const late = rtCall(set ? 'mset' : 'mlet', on, name, array([]), ref);
+					return [...pre, exprStmt(this.L.settle(late))];
+				}
 				const store = rtCall(
 					set ? 'mset' : 'mlet',
 					object,
 					lit(this.L.memberName(target, b.name)),
 					array([]),
-					field ? this.converted(value, field, from) : value,
+					given,
 				);
 				return [exprStmt(b.kind === 'errMember' ? store : this.L.settle(store))];
 			}

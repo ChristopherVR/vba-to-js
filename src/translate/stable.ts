@@ -36,6 +36,7 @@ export function rewritten(s: Statement): readonly Expression[] {
 	switch (s.kind) {
 		case 'ReDim':
 			return s.clauses.map((c) => c.target);
+		case 'Erase':
 		case 'Input':
 			return s.targets;
 		case 'MidAssignment':

@@ -5,7 +5,12 @@
 // the statement ends (`heldOperand`). Reading the default member of an object runs code, too. A variable that only this procedure can change needs nothing.
 import type { Argument, Expression, Statement } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
-import type { BoundProcedure, CallSite, Invocation } from 'vba-interpreter/semantic';
+import {
+	forEachStatement,
+	type BoundProcedure,
+	type CallSite,
+	type Invocation,
+} from 'vba-interpreter/semantic';
 import { call, type Expr } from '../ts/ast';
 import { declaresDefault } from './concatenation';
 import type { ExpressionTranslator } from './expressions';
@@ -42,6 +47,38 @@ export function heldOperands(x: ExpressionTranslator, p: BoundProcedure): Set<Ex
 	const operands = new Operands(x);
 	for (const s of p.declaration.body) operands.visit(s);
 	return operands.found;
+}
+
+/**
+ * The objects made for a call in a statement that makes others: `Make(2).T` in
+ * `Take Make(1), Make(2).T`. They terminate before those (`vbReceiver`).
+ */
+export function madeReceivers(x: ExpressionTranslator, p: BoundProcedure): Set<Expression> {
+	const found = new Set<Expression>();
+	const { bound } = x.ctx;
+	const nested = new Set<object>();
+	forEachStatement(p.declaration.body, (s) => void nested.add(s));
+	const makes = (e: Expression): boolean => {
+		if (e.kind === 'New') return true;
+		const kind = e.kind === 'CallOrIndex' ? bound.invocation(e)?.kind : bound.binding(e)?.kind;
+		return (kind === 'call' || kind === 'procedure') && x.typeOf(e).kind === 'object';
+	};
+	forEachStatement(p.declaration.body, (s) => {
+		const receivers: Expression[] = [];
+		let made = 0;
+		const visit = (n: Expression, called = false): void => {
+			if (!called && makes(n)) made++;
+			if (n.kind === 'MemberAccess' && n.object && makes(n.object)) receivers.push(n.object);
+			forEachChild(n, (child) =>
+				visit(child as Expression, n.kind === 'CallOrIndex' && child === n.target),
+			);
+		};
+		forEachChild(s, (child) => {
+			if (!nested.has(child)) visit(child as Expression);
+		});
+		if (made > 1) for (const e of receivers) found.add(e);
+	});
+	return found;
 }
 
 class Operands {
@@ -192,6 +229,10 @@ class Operands {
 		else if (e.kind === 'MemberAccess' && this.isField(e)) this.hold(e.object);
 	}
 
+	private isElement(e: Expression): boolean {
+		return e.kind === 'CallOrIndex' && this.bound.invocation(e)?.kind === 'dynamic';
+	}
+
 	/** `o.Member = value` and `o.Member(i) = value`: the object is evaluated first. */
 	private store(target: Expression, value: Expression, isLet: boolean): void {
 		if (target.kind === 'CallOrIndex') {
@@ -199,8 +240,10 @@ class Operands {
 			const early = invocation?.kind === 'index' || invocation?.kind === 'call';
 			if (this.runs(value, isLet)) {
 				this.base(target.target, invocation);
-				// A late-bound store evaluates its indices first.
-				if (!early) for (const a of target.args) this.hold(a.value);
+				// What a late-bound store made for an index lives while it runs.
+				if (!early)
+					for (const { value: e } of target.args)
+						if (e && !this.isElement(e) && !this.x.order.isPlace(e)) this.hold(e);
 			}
 			const reads = ({ value: e }: Argument) => !!e && (early ? this.runs(e, true) : this.gives(e));
 			if (target.args.some(reads)) this.hold(value);

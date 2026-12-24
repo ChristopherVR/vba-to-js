@@ -32,7 +32,16 @@ export class LoopLowerer {
 		const source = this.L.expr(s.collection);
 		// A Variant takes no other value while the loop walks the array it holds.
 		const holds = source.repr.kind !== 'array' && !ctx.module.basic;
-		const holder = source.repr.kind === 'array' ? source.expr : this.L.coerce.toValue(source);
+		const walked = source.repr.kind === 'array' ? source.expr : this.L.coerce.toValue(source);
+		// What no variable holds lives until the loop starts again or the procedure ends.
+		const keeps =
+			ctx.lifetime &&
+			!ctx.module.basic &&
+			source.repr.kind !== 'array' &&
+			!this.L.calls.args.isReference(s.collection);
+		const kept = keeps ? ctx.declare(ctx.temp('walked')) : null;
+		if (kept) ctx.heldGroups.push(kept);
+		const holder = kept ? assign(kept, rtCall('ws', walked, kept)) : walked;
 		const group = ctx.flat ? ctx.declare(ctx.temp('group')) : null;
 		const object = element.type.kind === 'object' && !ctx.module.basic;
 		const options =
@@ -80,7 +89,11 @@ export class LoopLowerer {
 		const stays = prop(cursor, element.type.kind === 'variant' ? 'keeps' : 'broken');
 		const none = constantValue(element.type.kind === 'variant' ? 'E' : 'NOTHING');
 		const cleared = (): JsExpr =>
-			seq(bin('||', stays, element.assign(this.L.coerce.toRepr(none, element.repr))), lit(false));
+			seq(
+				bin('||', stays, element.assign(this.L.coerce.toRepr(none, element.repr))),
+				...(ctx.flat ? [bin('&&', prop(cursor, 'broken'), rtCall('raise', lit(92)))] : []),
+				lit(false),
+			);
 		const going = (): JsExpr => (ctx.module.basic ? more : bin('||', more, cleared()));
 		// Moving on and storing the element are one step: a Resume after a store that failed goes on
 		// with the next element.
@@ -113,7 +126,9 @@ export class LoopLowerer {
 		const c = s.condition;
 		const test = (): JsExpr => {
 			if (!c) return pauseIn(this.L.ctx, s, lit(true));
-			const test = endTest(this.scope, [c.expression], () => this.L.condition(c.expression));
+			const test = endTest(this.scope, [c.expression], () =>
+				c.position === 'pre' ? this.L.condition(c.expression) : this.L.truth(c.expression),
+			);
 			const t = pauseIn(this.L.ctx, c, test);
 			return c.mode === 'While' ? t : not(t);
 		};

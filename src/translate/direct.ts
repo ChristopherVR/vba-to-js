@@ -83,13 +83,15 @@ export class DirectReturns {
 		const s = list[i] as Statement;
 		if (!this.returnable.has(s) || s.kind !== 'Assignment') return 0;
 		const result = body.proc.procedure.result;
-		const value = !result
-			? body.x.expr(s.value)
-			: s.assignment === 'Set'
-				? storeReference(body.x, s.value, result.type, body.x.coerced(s.value, result.type))
-				: (basicStore(body.x, s, result.type) ??
-					nullableStore(body.x, result, s.value) ??
-					letResult(body, s.value, result.type));
+		const translated = (): Expr =>
+			!result
+				? body.x.expr(s.value)
+				: s.assignment === 'Set'
+					? storeReference(body.x, s.value, result.type, body.x.coerced(s.value, result.type))
+					: (basicStore(body.x, s, result.type) ??
+						nullableStore(body.x, result, s.value) ??
+						letResult(body, s.value, result.type));
+		const value = body.x.order.alone(s.value, translated);
 		const native =
 			s.assignment !== 'Set' &&
 			exportedVariant(body.proc.procedure) &&

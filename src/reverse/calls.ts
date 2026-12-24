@@ -50,6 +50,7 @@ const TRANSPARENT = new Set([
 	'copyRecord',
 	'textRef',
 	'typedRef',
+	'lentRef',
 	'convertedRef',
 	'vbReceiver',
 	'asObject',
@@ -273,11 +274,12 @@ export class CallWriter {
 		if (isImplicitConversion(name) || TRANSPARENT.has(name)) {
 			return name === 'hookEvents' ? arg(2) : arg(0);
 		}
-		if (name === 'withSubject' && args.length === 2) return arg(1);
+		if (name === 'withSubject' && args.length >= 2) return arg(1);
 		switch (name) {
 			case 'Erl':
 				return atom('Erl');
 			case 'withArrayRefs':
+			case 'unlent':
 			case 'variantCall': {
 				const invoke = variantInvocation(e);
 				if (invoke) return this.x.write(invoke);
@@ -346,6 +348,7 @@ export class CallWriter {
 				// An element has its indices, as in `refItem`.
 				return args.length === 1 ? arg(0) : this.indexed(args);
 			case 'refItem':
+			case 'keptItem':
 			case 'refMidItem':
 				return this.indexed(args);
 			case 'refProp':
@@ -590,8 +593,17 @@ export class CallWriter {
 		const name =
 			e.callee.type === 'Identifier'
 				? this.x.name(e.callee.name)
-				: this.x.text(e.callee as B.Expression);
+				: (this.namespacedClass(e.callee) ?? this.x.text(e.callee as B.Expression));
 		return { text: `New ${name}`, prec: PREC.new };
+	}
+
+	/** `K.K`: the class of a module imported whole, as its name is also a variable's. */
+	private namespacedClass(callee: B.Node): string | undefined {
+		if (callee.type !== 'MemberExpression' || callee.object.type !== 'Identifier') return undefined;
+		const module = this.x.ctx.namespaces.get(callee.object.name);
+		const { property } = callee;
+		if (!module || property.type !== 'Identifier' || property.name !== module) return undefined;
+		return module;
 	}
 
 	/** The VBA type a call returns, when known. */

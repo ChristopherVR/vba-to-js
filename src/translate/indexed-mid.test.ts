@@ -98,7 +98,8 @@ End Sub`;
 		);
 		expect(modules[0]?.code).toContain(`notTranslated('Mid(o.S, 2, 1) = "x"')`);
 		expect(modules[0]?.code).toContain(`notTranslated('LSet o.S = "ab"')`);
-		expect(diagnostics.map((d) => d.code)).toEqual(Array(6).fill('unsupported'));
+		// The binder reports the ones that are compile errors in VBA.
+		expect(diagnostics.filter((d) => d.code === 'unsupported')).toHaveLength(6);
 		const back = reverseModules(modules.map(({ fileName, code }) => ({ fileName, source: code })));
 		expect(back.diagnostics).toEqual([]);
 		expect(back.modules[0]?.code).toContain('LSet o.S = "ab"');

@@ -12,6 +12,7 @@ import {
 } from 'vba-interpreter/semantic';
 import { implicitConversion, tsIdentifier } from '../bridge/names';
 import { call, id, lit, member, present, str, type Expr } from '../ts/ast';
+import { readsValue } from '../order/paren';
 import { CallTranslator } from './calls';
 import { coerce } from './coerce';
 import type { LocalBinding, ModuleContext, ProcedureContext } from './context';
@@ -21,6 +22,7 @@ import { autoInstance } from './locals';
 import { variantExpr } from './numeric-variant';
 import { plainText } from './null-text';
 import { OperatorTranslator } from './operators';
+import { OrderTranslator } from './order';
 import { currencyValue, extendedValue } from './precision';
 import { refinedType } from './typing';
 import { categoryOf, type Category } from './types';
@@ -45,6 +47,7 @@ export const texpr = (expr: Expr, type: StaticType, source: Expression): TExpr =
 export class ExpressionTranslator {
 	readonly ops: OperatorTranslator;
 	readonly calls: CallTranslator;
+	readonly order: OrderTranslator;
 	private widthBudget: number | undefined;
 
 	constructor(
@@ -53,6 +56,7 @@ export class ExpressionTranslator {
 	) {
 		this.ops = new OperatorTranslator(this);
 		this.calls = new CallTranslator(this);
+		this.order = new OrderTranslator(this);
 	}
 
 	/** A helpers export, imported on first use. */
@@ -83,13 +87,17 @@ export class ExpressionTranslator {
 
 	/** The variable an expression names, to store into or to read with the null string. */
 	place(e: Expression): Expr {
-		const out = this.read(e);
+		const out = this.order.result(e) ?? this.read(e);
 		this.ctx.waits?.value(out, e, this.typeOf(e));
 		return out;
 	}
 
 	/** The expression as a condition (`If`, `While`). */
-	cond(e: Expression): Expr {
+	cond(e: Expression, ahead = true): Expr {
+		return this.order.alone(e, () => this.truth(e), ahead);
+	}
+
+	private truth(e: Expression): Expr {
 		const v = this.value(e);
 		switch (v.cat) {
 			case 'boolean':
@@ -120,13 +128,24 @@ export class ExpressionTranslator {
 		}
 	}
 
+	/** An object made for a call: it terminates before the other ones of its statement. */
+	private received(e: Expression, value: Expr): Expr {
+		if (!this.proc?.receivers.has(e)) return value;
+		const out = call(this.helper('vbReceiver'), [value]);
+		this.ctx.waits?.value(out, e, this.typeOf(e));
+		return out;
+	}
+
 	private translate(e: Expression): Expr {
 		const plain = this.place(e);
+		// What was evaluated before is held there.
+		if (this.order.result(e)) return plain;
 		if (this.proc?.operands.has(e)) {
 			const held = heldOperand(this, plain);
 			this.ctx.waits?.value(held, e, this.typeOf(e));
-			return held;
+			return this.received(e, held);
 		}
+		if (this.proc?.receivers.has(e)) return this.received(e, plain);
 		if (e.kind === 'Paren' || !this.ctx.facts.nullText.reads(e)) return plain;
 		const text = plainText(plain);
 		this.ctx.waits?.value(text, e, this.typeOf(e));
@@ -167,6 +186,11 @@ export class ExpressionTranslator {
 			case 'NullLiteral':
 				return this.helper('Null');
 			case 'Paren':
+				// `(item)` is what the default member of the object gives, read once.
+				if (readsValue(this.ctx.bound, e))
+					return call(this.helper('copyArgument'), [
+						call(this.helper('asVariant'), [variantExpr(this, e.expression)]),
+					]);
 				return this.translate(e.expression);
 			case 'Unary':
 				return this.ops.unary(e);
@@ -184,6 +208,8 @@ export class ExpressionTranslator {
 			case 'DictionaryAccess':
 				return this.calls.member(e);
 			case 'CallOrIndex': {
+				if (this.ctx.facts.lentValues.has(e))
+					return member(this.calls.args.refs.reference(e), 'value');
 				const value = extendedValue(this, e) ?? this.calls.callOrIndex(e);
 				// A record array constructs every element, including after ReDim.
 				return this.typeOf(e).kind === 'udt' ? present(value) : value;
@@ -390,8 +416,9 @@ export class ExpressionTranslator {
 	/** Array bounds: `upper`, or `[lower, upper]` (Option Base 1 writes its lower bound). */
 	bounds(bounds: readonly ArrayBound[]): Expr[] {
 		return bounds.map((b) => {
-			const upper = this.long(b.upper);
-			if (b.lower) return { kind: 'array', items: [this.long(b.lower), upper] };
+			const bound = (e: Expression) => this.order.alone(e, () => this.long(e));
+			const upper = bound(b.upper);
+			if (b.lower) return { kind: 'array', items: [bound(b.lower), upper] };
 			return this.ctx.module.options.base === 1
 				? { kind: 'array', items: [lit('1'), upper] }
 				: upper;

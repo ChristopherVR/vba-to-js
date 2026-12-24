@@ -7,6 +7,7 @@
 // In a procedure that counts objects, an argument is held while a later one runs code, and what is
 // given to a call that reads a default member until the procedure has its parameters.
 import type { Expression } from 'vba-interpreter/lang';
+import { isVariant } from 'vba-interpreter/semantic';
 import type {
 	BoundArgument,
 	BoundProcedure,
@@ -21,7 +22,8 @@ import { holdsObjects } from '../analysis';
 import { refersToElement } from '../held';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
-import { isConstant, isInert } from '../runs-code';
+import { waiting, type Waits } from '../../../order/deferred';
+import { isConstant, isInert } from '../../../order/runs-code';
 import type { ArgumentLowerer } from './args';
 import { conversionTo, SAME, type Conversion } from './conversion';
 
@@ -38,6 +40,8 @@ interface Item {
 	readonly late?: boolean;
 	/** Evaluated before the arguments. */
 	readonly done?: boolean;
+	/** The calls in it, which run where it stands though it is read after all calls of the list. */
+	readonly before?: readonly JsExpr[];
 }
 
 export interface NativeArguments {
@@ -73,15 +77,30 @@ export class NativeArgumentLowerer {
 	): NativeArguments {
 		const items: Item[] = [];
 		const params = given ? proc.params.slice(0, -1) : proc.params;
+		const plan = this.L.ctx.module.basic
+			? null
+			: waiting(this.L.ctx.bound, [
+					...site.params.map((a) => ({
+						source: a?.expression,
+						reads: a?.passing === 'ref' ? ('place' as const) : ('late' as const),
+					})),
+					...site.rest.map((source) => ({ source, reads: 'now' as const })),
+				]);
 		let rest = -1;
 		params.forEach((p, i) => {
 			if (!p.paramArray) {
 				const arg = site.params[i] ?? null;
-				items.push(arg?.expression ? this.item(p, arg, arg.expression, site, i, backs) : OMITTED);
+				const e = arg?.expression;
+				if (!e) return void items.push(OMITTED);
+				const waits = plan?.[i];
+				const { before, result } = this.L.order.after(typeof waits === 'object' ? waits : [], () =>
+					this.item(p, arg, e, site, i, backs),
+				);
+				items.push(before.length > 0 ? { ...result, before } : result);
 				return;
 			}
 			rest = items.length;
-			const { items: values } = this.args.rest(site);
+			const { items: values } = this.args.rest(site, backs);
 			values.forEach((value, n) => {
 				const plain = site.restPassing?.[n] === 'ref';
 				items.push({ source: site.rest[n] ?? null, value, conversion: SAME, plain });
@@ -89,7 +108,7 @@ export class NativeArgumentLowerer {
 		});
 		if (given) items.push({ ...given, plain: false, done: true });
 		const drops = items.some((x) => x.conversion.asks);
-		const out = this.inOrder(proc, items, drops);
+		const out = this.inOrder(proc, items, drops, plan);
 		if (rest >= 0) out.splice(rest, 0, rtCall('pArr', array(out.splice(rest, site.rest.length))));
 		return { args: out, drops };
 	}
@@ -107,7 +126,14 @@ export class NativeArgumentLowerer {
 		if (sigs.byRef(p)) {
 			const objects = holdsObjects(p.type);
 			if (arg.passing === 'ref') {
-				const value = this.args.passed(e, objects);
+				const variant = isVariant(p.type) && !this.L.ctx.module.basic;
+				const ref = this.args.passed(e, objects, variant && this.args.inVariant(e));
+				// A variable declared as an object lends what it holds, and takes it back.
+				const lends =
+					variant && this.L.typeOf(e).kind === 'object' && (p.usage.written || p.usage.passedByRef);
+				const back = lends ? this.L.ctx.declare(this.L.ctx.temp('ref')) : null;
+				if (back) backs.push(back);
+				const value = back ? assign(back, rtCall('lent', ref)) : ref;
 				return { source: e, value, conversion: this.args.checkedRef(p, e, backs), plain };
 			}
 			const cur = this.L.exprs.operators.currency(e, p.type);
@@ -175,10 +201,15 @@ export class NativeArgumentLowerer {
 	}
 
 	/** The items as arguments whose evaluations all come before their conversions. */
-	private inOrder(proc: BoundProcedure, items: readonly Item[], drops: boolean): JsExpr[] {
+	private inOrder(
+		proc: BoundProcedure,
+		items: readonly Item[],
+		drops: boolean,
+		plan: Waits | null,
+	): JsExpr[] {
 		const { L } = this;
 		const { bound, lifetime } = L.ctx;
-		const last = this.lastEvaluated(items);
+		const last = plan ? items.length - 1 : this.lastEvaluated(items);
 		const values = L.held.unlocked(
 			items.map((x) => x.source),
 			items.map((x) => x.value),
@@ -195,7 +226,8 @@ export class NativeArgumentLowerer {
 		};
 		const element = items.findIndex((x) => refersToElement(x.value));
 		const first: JsExpr[] = [];
-		const ready = items.map((x, i): JsExpr => {
+		const ready: JsExpr[] = [];
+		const evaluate = (x: Item, i: number): JsExpr => {
 			const value = hold(x, i, values[i] as JsExpr);
 			if (
 				i > last ||
@@ -211,6 +243,15 @@ export class NativeArgumentLowerer {
 			const t = L.ctx.declare(L.ctx.temp('arg'));
 			first.push(assign(t, value));
 			return t;
+		};
+		// The calls of the list first, then what waits for them.
+		const waits = (i: number): boolean => (plan?.[i] ?? 'run') !== 'run';
+		items.forEach((x, i) => {
+			if (x.before) first.push(...x.before);
+			if (!waits(i)) ready[i] = evaluate(x, i);
+		});
+		items.forEach((x, i) => {
+			if (waits(i)) ready[i] = evaluate(x, i);
 		});
 		const asked = this.askedFirst(items, ready, first);
 		const out = items.map((x, i): JsExpr => {
@@ -218,7 +259,7 @@ export class NativeArgumentLowerer {
 			if (!ask || asked) return take(ready[i] as JsExpr);
 			const answer = ask(ready[i] as JsExpr);
 			const free = element >= 0 && element < i && L.ctx.statement !== null;
-			return take(free ? L.held.withoutLocks(answer) : answer);
+			return take(free ? L.held.withoutLocks(answer, true) : answer);
 		});
 		const end = out.length - 1;
 		if (held > 0) {

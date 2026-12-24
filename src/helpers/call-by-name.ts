@@ -6,7 +6,7 @@ import { hostArgument } from './late-args';
 import { lib } from './library-adapter';
 import { runtimeObject } from './runtime-object';
 import { session } from './session';
-import { vbCall } from './statements';
+import { vbCallAs } from './statements';
 import { vbSetMember, vbStoreIndex } from './stores';
 import { toValue, type Variant } from './values';
 
@@ -23,13 +23,14 @@ export function CallByName(
 	...args: Variant[]
 ): Variant {
 	const own = typeof object === 'object' && object !== null && !runtimeObject(object);
-	if (!own || toValue(object).vt !== VT.Object) return library(object, name, type, ...args);
+	if (!own || toValue(object).vt !== VT.Object)
+		return library(object, name, type, ...args.map(hostArgument));
 	const key = toStr(toValue(name), session());
 	const access = toLng(toValue(type), session());
 	if (access !== CALL_TYPES.VB_LET && access !== CALL_TYPES.VB_SET)
 		return access === CALL_TYPES.VB_METHOD || access === CALL_TYPES.VB_GET
-			? vbCall(object, key, ...args)
-			: library(object, key, access, ...args);
+			? vbCallAs(object, key, access === CALL_TYPES.VB_METHOD, args)
+			: library(object, key, access, ...args.map(hostArgument));
 	if (args.length === 0) return library(object, key, access);
 	const values = args.map(hostArgument);
 	const how = access === CALL_TYPES.VB_SET ? 'set' : 'let';

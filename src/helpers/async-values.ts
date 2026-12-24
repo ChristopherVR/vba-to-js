@@ -32,9 +32,16 @@ export async function readDefaultAsync(target: object): Promise<Variant> {
 
 /** The simple value of `x`: an object's default member, and its own in turn; 91 for Nothing. */
 export async function readValue(x: Variant): Promise<Variant> {
+	const value = await readOperand(x);
+	if (value === null) throw new VbaRuntimeError(91);
+	return value;
+}
+
+/** The same for a Variant an operator takes: Nothing stays as it is, which the operator refuses. */
+export async function readOperand(x: Variant): Promise<Variant> {
 	let current: unknown = await x;
 	for (let depth = 0; isReference(current); depth++) {
-		if (current === null) throw new VbaRuntimeError(91);
+		if (current === null) return current;
 		if (depth >= MAX_DEFAULT_DEPTH) throw new VbaRuntimeError(443);
 		current = await readDefaultAsync(current as object);
 	}
@@ -46,7 +53,7 @@ export async function readValues<T extends unknown[]>(
 	...args: T
 ): Promise<{ [K in keyof T]: Variant }> {
 	const out: unknown[] = [];
-	for (const x of args) out.push(await readValue(x));
+	for (const x of args) out.push(await readOperand(x));
 	return out as { [K in keyof T]: Variant };
 }
 

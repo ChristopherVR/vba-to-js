@@ -63,7 +63,7 @@ export class IterationWriter {
 			// So is a module's variable in translated code (`for (this.Row of rows)`).
 			const own =
 				pattern.type === 'MemberExpression' &&
-				pattern.object.type === 'ThisExpression' &&
+				(pattern.object.type === 'ThisExpression' || this.isCellValue(pattern)) &&
 				!this.x.ctx.handwritten;
 			const named = (known && id) || own ? this.x.text(pattern as B.Expression) : '';
 			const direct = /^[A-Za-z]\w*$/.test(named) ? named : null;
@@ -102,6 +102,16 @@ export class IterationWriter {
 			st.w.line(w.kind === 'For' ? 'Next' : 'Loop');
 			st.loops.ended(frame);
 		});
+	}
+
+	/** `item.value` of a variable declared As New, or of a ByRef parameter. */
+	private isCellValue({ object, property }: B.MemberExpression): boolean {
+		return (
+			object.type === 'Identifier' &&
+			property.type === 'Identifier' &&
+			property.name === 'value' &&
+			this.x.proc.lookup(object.name)?.ref === true
+		);
 	}
 
 	/** Stores the item in the loop's target: a pattern to unpack, or an existing variable. */

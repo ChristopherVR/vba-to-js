@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
 	ArrayOf,
 	convertedRef,
+	lentRef,
 	newArray,
 	ReDim,
 	ref,
 	refIndex,
 	refItem,
+	unlent,
 	withArrayRefs,
 } from './index';
 
@@ -62,5 +64,35 @@ describe('what a call lends its ByRef parameters', () => {
 		).toThrow('This array is fixed or temporarily locked');
 		ReDim(list, 5);
 		expect(list.length).toBe(6);
+	});
+
+	it('frees the array while a later argument is converted', () => {
+		const list = newArray('Long');
+		ReDim(list, 2);
+		withArrayRefs(() => {
+			refItem(list, 1);
+			unlent(() => ReDim(list, 3));
+			expect(() => ReDim(list, 5)).toThrow(expect.objectContaining({ number: 10 }));
+		});
+		expect(list).toHaveLength(4);
+	});
+
+	it('gives an object variable what its Variant parameter holds when the call returns', () => {
+		class Box {}
+		const [first, second] = [new Box(), new Box()];
+		let held: Box = first;
+		withArrayRefs(() => {
+			const place = lentRef({
+				get value() {
+					return held;
+				},
+				set value(box: Box) {
+					held = box;
+				},
+			});
+			place.value = second as never;
+			expect(held).toBe(first);
+		});
+		expect(held).toBe(second);
 	});
 });

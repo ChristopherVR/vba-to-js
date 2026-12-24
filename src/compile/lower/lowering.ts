@@ -12,8 +12,10 @@ import type { ProcContext } from './context';
 import { CallLowerer } from './expr/calls';
 import { ExpressionLowerer } from './expr/expressions';
 import { HeldLowerer } from './held';
+import { OrderLowerer } from './order';
 import { PlaceResolver } from './places';
 import { settle } from './settle';
+import { givesValue } from '../../order/paren';
 import { reprOf, type Lowered, type Repr } from './repr';
 
 export class Lowering {
@@ -22,12 +24,14 @@ export class Lowering {
 	readonly exprs: ExpressionLowerer;
 	readonly calls: CallLowerer;
 	readonly held: HeldLowerer;
+	readonly order: OrderLowerer;
 
 	constructor(readonly ctx: ProcContext) {
 		this.places = new PlaceResolver(ctx);
 		this.exprs = new ExpressionLowerer(this);
 		this.calls = new CallLowerer(this);
 		this.held = new HeldLowerer(this);
+		this.order = new OrderLowerer(this);
 	}
 
 	/** Lowers an expression read for its value. */
@@ -60,11 +64,13 @@ export class Lowering {
 	 * conditions, Print and stores use it; `Is`, `Set`, TypeName and arguments do not. Operands the
 	 * binder knows cannot call a default member (`mayCallDefault`) are marked `simple` by `expr`.
 	 */
-	scalar(l: Lowered): Lowered {
+	scalar(l: Lowered, number = false): Lowered {
 		if (l.repr.kind !== 'value' || l.simple) return l;
 		if (l.repr.vt !== 9 && l.repr.vt !== 12) return l;
 		if (!isVariant(l.type) && l.type.kind !== 'object') return l;
-		return { ...l, expr: this.settle(rtCall('dv', l.expr)) };
+		// A Variant that holds Nothing is no number (13); an object variable raises 91.
+		const read = number && isVariant(l.type) && !this.ctx.module.basic ? 'dvn' : 'dv';
+		return { ...l, expr: this.settle(rtCall(read, l.expr)) };
 	}
 
 	/**
@@ -94,6 +100,11 @@ export class Lowering {
 
 	/** The truth of an If/While/Until condition. */
 	condition(e: Expression): JsExpr {
+		return this.order.alone(e, () => this.truth(e));
+	}
+
+	/** The same where nothing runs ahead: the condition of `Loop Until`. */
+	truth(e: Expression): JsExpr {
 		return this.coerce.toCondition(this.scalar(this.expr(e)));
 	}
 
@@ -140,7 +151,8 @@ export class Lowering {
 	}
 
 	typeOf(e: Expression): StaticType {
-		return this.ctx.bound.typeOf(e);
+		const { bound } = this.ctx;
+		return givesValue(bound, e) ? VARIANT : bound.typeOf(e);
 	}
 
 	reprOfType(t: StaticType): Repr {

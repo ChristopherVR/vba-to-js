@@ -154,6 +154,43 @@ export async function withArrayRefsAsync<T>(invoke: () => T | Promise<T>): Promi
 	}
 }
 
+/**
+ * An argument converted to the type of its parameter, `Show V(0), D`: the arrays of the elements
+ * before it are free meanwhile, as the default member of `D` may store into them.
+ */
+export function unlent<T>(convert: () => T): T {
+	const free = loosen();
+	try {
+		return convert();
+	} finally {
+		tighten(free);
+	}
+}
+
+/** `unlent` for a default member that waits. */
+export async function unlentAsync<T>(convert: () => T | Promise<T>): Promise<T> {
+	const free = loosen();
+	try {
+		return await convert();
+	} finally {
+		tighten(free);
+	}
+}
+
+function loosen(): readonly VbaArray[] {
+	const free = [...(lent?.arrays ?? [])];
+	for (const store of free) store.locked--;
+	return free;
+}
+
+function tighten(free: readonly VbaArray[]): void {
+	for (const store of free) store.locked++;
+}
+
+/** A parameter that starts with the value of `place` and gives it back when the call returns. */
+export const lend = (place: Ref<Variant>): Ref<Variant> | undefined =>
+	lent?.converted.parameter(place, place.value);
+
 /** A reference to an element of an array: `Foo a(i)` with a ByRef parameter. */
 export function refItem<T>(array: T[], ...indices: number[]): Ref<T> {
 	const store = arrayStore(array);

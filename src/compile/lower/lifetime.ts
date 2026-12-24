@@ -78,7 +78,7 @@ export class LifetimeInstrumenter {
 	/** Releases a parameter: the procedure's own copy, or the temporary a reference is to. */
 	private releaseParam(p: ParamSymbol): JsExpr {
 		const id = this.ctx.frame.get(p) as JsId;
-		return this.ctx.program.sigs.byRef(p) ? rtCall('rlArg', HELD_ARGS, id) : rtCall('rl', id);
+		return rtCall('rlArg', HELD_ARGS, id);
 	}
 
 	private hasMe(): boolean {
@@ -94,6 +94,7 @@ export class LifetimeInstrumenter {
 		const rl = (e: JsExpr): JsExpr => rtCall('rl', e);
 		const params = this.objectParams();
 		return [
+			...this.ctx.heldGroups.map(rl),
 			...variables.reverse().map((v) => rl(this.ctx.frame.get(v) as JsId)),
 			...[...params].reverse().map((p) => this.releaseParam(p)),
 			...[...this.ctx.heldWith, ...this.ctx.heldEach].map(rl),

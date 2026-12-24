@@ -152,7 +152,15 @@ export {
 export { boundArgs, namedArg, orderedArgs } from './runtime-object';
 export { AddressOf, NullString, StrPtr, VarPtr, InputBoxText, copyRecord } from './addresses';
 export { lateRef } from './late-args';
-export { convertedRef, refItem, withArrayRefs, withArrayRefsAsync } from './byref';
+export { keptItem } from './kept-item';
+export {
+	convertedRef,
+	refItem,
+	unlent,
+	unlentAsync,
+	withArrayRefs,
+	withArrayRefsAsync,
+} from './byref';
 export {
 	LSet,
 	LSetRef,
@@ -170,6 +178,7 @@ export {
 	vbReceiver,
 	vbRequireObject,
 } from './statements';
+export { vbFirst, vbFirstAsync } from './first';
 export { vbLetDefault, vbSetMember, vbStoreArray, vbStoreIndex, vbStoreProperty } from './stores';
 export { forBounds, loopBound } from './for-bounds';
 export { eachOf, eachOfAsync } from './each-of';
@@ -199,6 +208,13 @@ export {
 	vbStoreArrayAsync,
 	vbStoreIndexAsync,
 } from './async-stores';
-export { inspectValue, readItems, readValue, readValues, readValuesAt } from './async-values';
+export {
+	inspectValue,
+	readItems,
+	readOperand,
+	readValue,
+	readValues,
+	readValuesAt,
+} from './async-values';
 export { nullText, nullTextRef, nullVariant, textRef } from './null-text';
-export { refIndex, typedRef } from './typed-ref';
+export { lentRef, refIndex, typedRef } from './typed-ref';

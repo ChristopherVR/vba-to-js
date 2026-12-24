@@ -15,6 +15,7 @@ import {
 	type Stmt,
 } from '../ts/ast';
 import type { BodyTranslator } from './body';
+import { isLoopUntil } from './loops';
 import { declaredClasses } from './coerce';
 import { at } from './context';
 import { eachMode, noElement, walksItself } from './each-end';
@@ -193,7 +194,7 @@ export class MachineBlocks {
 		if (post)
 			this.branch(
 				this.name('loop' + cond.mode),
-				this.body.control.test(cond.expression),
+				this.body.control.test(cond.expression, !isLoopUntil(cond)),
 				top,
 				cond.mode === 'While',
 			);
@@ -209,7 +210,7 @@ export class MachineBlocks {
 		const typed = type.kind === 'scalar' && !this.body.ctx.module.basic;
 		// Each bound is converted before the next one is evaluated.
 		const bound = (e: Expression) => {
-			const value = variantExpr(this.x, e);
+			const value = this.x.order.alone(e, () => variantExpr(this.x, e));
 			return typed && convertsBound(this.body, e, type)
 				? call(this.x.helper('loopBound'), [value, str(type.name)])
 				: value;

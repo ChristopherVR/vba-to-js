@@ -70,11 +70,11 @@ raises error 429, and a host offers its own objects through `globals` instead.
   object, a dynamic array) raises error 445, as it would copy pointers.
 - `VarPtr`, `StrPtr`, `ObjPtr` and `AddressOf` give numbers that can be compared and tested for
   zero. Nothing can read memory through them.
-- A few rare statements do not do what vba-interpreter does. None of these differences was compared
-  with Office. Compiled code differs in three:
-  - `Mid(o.Name, 1, 1) = "x"`, `LSet o.Name = x` and `RSet o.Name = x`, `o` an object, store the new
-    string in the member, where the interpreter leaves it as it was. Microsoft's reference speaks
-    of a variable only.
+- Excel ends the objects a procedure's variables hold in an order that depends on the names of the
+  variables. Here they end in the reverse order of their declarations.
+- `With (item)` works on the object. Excel takes its default member, and raises error 438 when it has none.
+- `date + number` past the last date (31 December 9999) raises error 6. Excel gives a Double.
+- A few rare statements do not do what vba-interpreter does. Compiled code differs in two:
   - The objects made for a late-bound property store such as `Make(1).Item(Make(2), Make(3)) = Make(4)`
     terminate in another order when the store fails or takes two of them as arguments.
   - A member of your object that starts a run of the program and does not wait for it goes on as soon

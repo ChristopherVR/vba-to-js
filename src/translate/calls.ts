@@ -9,6 +9,7 @@ import type {
 	NewExpression,
 } from 'vba-interpreter/lang';
 import type { Binding, BoundProcedure, PropertyGroup } from 'vba-interpreter/semantic';
+import { isHelper } from './held';
 import { progId } from '../bridge/library-classes';
 import { call, castTo, id, member, present, str, type Expr } from '../ts/ast';
 import { ArgumentTranslator } from './arguments';
@@ -92,7 +93,9 @@ export class CallTranslator {
 		const own = target.kind === 'id' && target.name === 'this';
 		const receiver = own
 			? target
-			: args.some(runsCode) && (access === 'call' || this.checksOrder())
+			: !isHelper(this.x, target, 'vbReceiver') &&
+				  args.some(runsCode) &&
+				  (access === 'call' || this.checksOrder())
 				? call(this.x.helper('vbReceiver'), [target])
 				: access === 'call'
 					? this.required(target)

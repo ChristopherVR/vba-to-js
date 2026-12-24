@@ -373,29 +373,22 @@ v
 tv
 next
 -1
-dropped
-v
-tv
 next
--2
-dropped
-v
 tv
+-2
+tv
+dropped
 next
 -3
-dropped
-v
-tv
 next
+tv
 -4
-dropped
-v
-next
 tv
--5
 dropped
-take a
+next
+-5
 ta
+dropped
 next
 -6
 dropped
@@ -403,33 +396,30 @@ take k
 tk
 next
 -7
-dropped
-let a
 ta
+dropped
 next
 -8
-dropped
 ta
+dropped
 tb
 next
 -9
 next
 tv
 -10
-dropped
-set v
-tv
 next
+tv
 -11
 dropped
 let v
 tv
 next
 -12
+tv
 dropped
 set b
 tb
-tv
 next
 -13
 dropped
@@ -438,9 +428,8 @@ tb
 tv
 next
 -14
-dropped
-v
 tv
+dropped
 next
 -15
 dropped
@@ -451,9 +440,8 @@ v
 next
 tv
 -17
-dropped
-v
 tv
+dropped
 next
 === what a statement evaluated lives while a default member is read
 --- M standard
@@ -633,24 +621,20 @@ Private Sub Class_Initialize()
 End Sub
 --- prints
 -0
-tg
-tv
-next
 -1
+tv
 tk
 tg
-tv
-next
 -2
+tv
 tk
 tg
-tv
-next
 -3
-tk
 tv
-next
+tk
+tg
 -4
+tv
 tk
 tg
 tg
@@ -1050,9 +1034,9 @@ Property Get P(i As Long): P = i * 2: End Property
 Property Let P(i As Long, v): Debug.Print "let"; i; v: End Property
 Sub Rest(a, ParamArray p()): Debug.Print a; UBound(p): End Sub
 --- prints
- 0 
- 0  0 
- 0 
+ 5  0 
+ 5  0 
+ 5  0 
 True 0 
  0 
 True 3 
@@ -1177,7 +1161,7 @@ End Property
  91 
  424 
  9 
- 424 
+ 451 
  9 
  0  6 
  9 
@@ -1211,6 +1195,7 @@ in 91
 in 9 
 in 91 
 f 1 
+f 0 
 in 91 
 === with an element that fails, jump
 --- M standard
@@ -1391,7 +1376,6 @@ Debug.Print "bye"; N
 End Sub
 --- prints
  1 
-bye 0 
 bye 1 
  2 
 bye 0 
@@ -1736,7 +1720,7 @@ End Property
  9 
  424 
  5 
- 5 
+ 438 
 k
 g
  5 
@@ -1749,9 +1733,9 @@ g
  0  1 
  0  3 
  5 
- 424 
+ 438 
  450 
- 450 
+ 438 
  438 
  438 
  438 
@@ -2197,7 +2181,7 @@ opt 2  2
  1  1 
  1  1 
  1  1 
- 0  1 
+ 1  1 
  4  4 
  2  2 
  6  6 
@@ -2235,18 +2219,18 @@ Sub RestB(ParamArray p()): Debug.Print p(0); p(1): End Sub
 Sub P(ByVal x, y): Debug.Print x; y: End Sub
 Sub L(ByVal x As Long, y): Debug.Print x; y: End Sub
 --- prints
- 1  2 
- 2  3 
- 0  1 
- 1  2 
- 3  4 
+ 2  2 
+ 3  3 
  1  1 
- 4  5 
- 5  6 
- 6  7  7 
- 15 89
- 2 
- 10 
+ 2  2 
+ 4  4 
+ 2  1 
+ 5  5 
+ 6  6 
+ 7  7  7 
+ 17 99
+ 1 
+ 11 
  12  12 
  12  13 
 === the default member of an operand is read before the next one runs
@@ -2290,10 +2274,10 @@ v
 f
 v
 1212
-v
 f
 v
 f
+v
  2 
 v
 f
@@ -2338,10 +2322,10 @@ Attribute V.VB_UserMemId = 0
 Debug.Print "v": V = 2
 End Property
 --- prints
-v
+f
 f
 v
-f
+v
  2  1  2  1 
 f
 v
@@ -2369,10 +2353,10 @@ Attribute V.VB_UserMemId = 0
 Debug.Print "v": V = 2
 End Property
 --- prints
-v
+f
 f
 v
-f
+v
 v
 f
 v
@@ -3160,3 +3144,421 @@ b 92 u
  92 String
 b 92 u
  92 String
+=== an array of objects erased by a later argument
+--- M standard
+Dim list(1) As Trace
+Dim dyn() As Trace
+Dim gt As Trace
+Function Clear() As Long
+Erase list
+End Function
+Function ClearD() As Long
+Erase dyn
+End Function
+Function ClearG() As Long
+Set gt = Nothing
+End Function
+Sub Take(ByVal t As Trace, ByVal n As Long)
+If t Is Nothing Then Debug.Print "nothing" Else Debug.Print t.Tag
+End Sub
+Sub TakeR(t As Trace, ByVal n As Long)
+If t Is Nothing Then Debug.Print "nothing" Else Debug.Print t.Tag
+End Sub
+Function Make(s) As Trace
+Set Make = New Trace: Make.Tag = s
+End Function
+Sub Main()
+On Error Resume Next
+ReDim dyn(1): Set dyn(0) = Make("b"): Take dyn(0), ClearD(): Debug.Print Err.Number: Err.Clear
+End Sub
+--- Trace class
+Public Tag
+Private Sub Class_Terminate()
+Debug.Print "bye"; Tag
+End Sub
+--- prints
+byeb
+ 9 
+=== an object variable cleared by a later argument
+--- M standard
+Dim list(1) As Trace
+Dim dyn() As Trace
+Dim gt As Trace
+Function Clear() As Long
+Erase list
+End Function
+Function ClearD() As Long
+Erase dyn
+End Function
+Function ClearG() As Long
+Set gt = Nothing
+End Function
+Sub Take(ByVal t As Trace, ByVal n As Long)
+If t Is Nothing Then Debug.Print "nothing" Else Debug.Print t.Tag
+End Sub
+Sub TakeR(t As Trace, ByVal n As Long)
+If t Is Nothing Then Debug.Print "nothing" Else Debug.Print t.Tag
+End Sub
+Function Make(s) As Trace
+Set Make = New Trace: Make.Tag = s
+End Function
+Sub Main()
+On Error Resume Next
+Set gt = Make("c"): Take gt, ClearG(): Debug.Print Err.Number: Err.Clear
+End Sub
+--- Trace class
+Public Tag
+Private Sub Class_Terminate()
+Debug.Print "bye"; Tag
+End Sub
+--- prints
+byec
+nothing
+ 0 
+=== arrays erased by a later argument
+--- M standard
+Dim list(1) As Long
+Dim dyn() As Long
+Dim vs(1) As Variant
+Function Clear() As Long
+Erase list: Erase vs
+End Function
+Function ClearD() As Long
+Erase dyn
+End Function
+Sub Take(ByVal t As Long, ByVal n As Long)
+Debug.Print t
+End Sub
+Sub TakeV(ByVal t, ByVal n As Long)
+Debug.Print t
+End Sub
+Sub Main()
+On Error Resume Next
+list(0) = 5: Take list(0), Clear(): Debug.Print Err.Number: Err.Clear
+vs(0) = 6: TakeV vs(0), Clear(): Debug.Print Err.Number: Err.Clear
+list(0) = 7: TakeV list(0), Clear(): Debug.Print Err.Number: Err.Clear
+ReDim dyn(1): dyn(0) = 8: Take dyn(0), ClearD(): Debug.Print Err.Number: Err.Clear
+End Sub
+--- prints
+ 0 
+ 0 
+
+ 0 
+ 0 
+ 0 
+ 9 
+=== a Set to a default property that is read-only
+--- M standard
+Sub Main()
+Dim b As New Bag, late As Object
+Set late = b
+On Error Resume Next
+late(2) = 1
+Debug.Print Err.Number: Err.Clear
+Set late(3) = Nothing
+Debug.Print Err.Number: Err.Clear
+Set late(3) = b
+Debug.Print Err.Number: Err.Clear
+Set late.Entry(3) = b
+Debug.Print Err.Number: Err.Clear
+End Sub
+--- Bag class
+Public Property Get Entry(ByVal n As Long) As Long
+Attribute Entry.VB_UserMemId = 0
+Debug.Print "read"
+Entry = n
+End Property
+--- prints
+read
+ 451 
+ 450 
+ 450 
+ 450 
+=== objects in parentheses
+--- M standard
+Sub PV(v)
+Debug.Print TypeName(v);
+End Sub
+Sub PO(o As Object)
+Debug.Print TypeName(o);
+End Sub
+Sub PA(ParamArray p())
+Debug.Print TypeName(p(0));
+End Sub
+Sub L(ByVal n As Long)
+Debug.Print n;
+End Sub
+Function RaiseIt(v)
+Debug.Print TypeName(v);
+End Function
+Sub Case4()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+o.M (v)
+Debug.Print "e"
+Debug.Print Err.Number
+End Sub
+Sub Case5()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+o.M (k)
+Debug.Print "f"
+Debug.Print Err.Number
+End Sub
+Sub Case6()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+o.M (dd)
+Debug.Print "g"
+Debug.Print Err.Number
+End Sub
+Sub Case7()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+CallByName k, "M", VbMethod, (v)
+Debug.Print "h"
+Debug.Print Err.Number
+End Sub
+Sub Case8()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+Debug.Print TypeName((v)); "i"
+Debug.Print Err.Number
+End Sub
+Sub Case11()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+PA (v), (k)
+Debug.Print "l"
+Debug.Print Err.Number
+End Sub
+Sub Case12()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+PA (vd)
+Debug.Print "m"
+Debug.Print Err.Number
+End Sub
+Sub Case13()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+c.Add (vd)
+Debug.Print "n"; TypeName(c(c.Count))
+Debug.Print Err.Number
+End Sub
+Sub Case14()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+Debug.Print IsObject((v)); "o"
+Debug.Print Err.Number
+End Sub
+Sub Case15()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+Debug.Print IsObject((k)); "p"
+Debug.Print Err.Number
+End Sub
+Sub Case16()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+k.M (v)
+Debug.Print "q"
+Debug.Print Err.Number
+End Sub
+Sub Case17()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+L (dd)
+Debug.Print "r"
+Debug.Print Err.Number
+End Sub
+Sub Case18()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+L (vd)
+Debug.Print "s"
+Debug.Print Err.Number
+End Sub
+Sub Case20()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+PV (vn)
+Debug.Print "u"
+Debug.Print Err.Number
+End Sub
+Sub Case21()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+Set x = (vd)
+Debug.Print TypeName(x); "v"
+Debug.Print Err.Number
+End Sub
+Sub Case22()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+x = Array((dd))
+Debug.Print TypeName(x(0)); "w"
+Debug.Print Err.Number
+End Sub
+Sub Case23()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+PV ((v))
+Debug.Print "x"
+Debug.Print Err.Number
+End Sub
+Sub Case24()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+PV (dd2)
+Debug.Print "y"
+Debug.Print Err.Number
+End Sub
+Sub Case25()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+Debug.Print TypeName((dd)); "z"
+Debug.Print Err.Number
+End Sub
+Sub Case26()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+Debug.Print (k) Is k; "A"
+Debug.Print Err.Number
+End Sub
+Sub Case28()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+Debug.Print TypeName((oo)); "C"
+Debug.Print Err.Number
+End Sub
+Sub Case29()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+Set k.O = (k)
+Debug.Print "D"
+Debug.Print Err.Number
+End Sub
+Sub Case30()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+PV (k.O)
+Debug.Print "E"
+Debug.Print Err.Number
+End Sub
+Sub Case31()
+Dim k As New K, dd As New D, dd2 As New E, o As Object, oo As Object, v, vd, vn, x, c As New Collection
+Set o = k: Set v = k: Set vd = dd: Set vn = Nothing: Set k.O = k: c.Add 1
+On Error Resume Next
+RaiseIt (v)
+Debug.Print "F"
+Debug.Print Err.Number
+End Sub
+Sub Main()
+Case4
+Case5
+Case6
+Case7
+Case8
+Case11
+Case12
+Case13
+Case14
+Case15
+Case16
+Case17
+Case18
+Case20
+Case21
+Case22
+Case23
+Case24
+Case25
+Case26
+Case28
+Case29
+Case30
+Case31
+End Sub
+--- K class
+Public T, O As Object
+Sub M(v)
+Debug.Print TypeName(v);
+End Sub
+--- D class
+Property Get V()
+Attribute V.VB_UserMemId = 0
+Debug.Print "get";: V = 5
+End Property
+--- E class
+Property Get V() As Object
+Attribute V.VB_UserMemId = 0
+Debug.Print "gete";: Set V = New D
+End Property
+--- prints
+Ke
+ 0 
+f
+ 438 
+getIntegerg
+ 0 
+h
+ 438 
+ 438 
+l
+ 438 
+getIntegerm
+ 0 
+getnInteger
+ 0 
+ 438 
+ 438 
+q
+ 438 
+get 5 r
+ 0 
+get 5 s
+ 0 
+u
+ 91 
+Dv
+ 0 
+getIntegerw
+ 0 
+x
+ 438 
+geteDy
+ 0 
+getIntegerz
+ 0 
+ 438 
+ 91 
+D
+ 438 
+E
+ 438 
+F
+ 438 

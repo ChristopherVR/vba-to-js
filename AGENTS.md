@@ -27,7 +27,8 @@ translator.
   VBA implementations or name them.
 - Layers depend one way only (`src/layers.test.ts` enforces it). In the compiler
   (`src/compile/`): `abi`, `ir` <- `rt`, `lower`, `emit` <- `load` <- `run` <- `pipeline` <-
-  `index.ts`. The translator: `bridge` <- `front`, `helpers`; `ts`, `standalone` <- `translate`;
+  `index.ts`. `src/order` (which calls run ahead of a statement) serves `lower` and `translate` and
+  imports neither. The translator: `bridge` <- `front`, `helpers`; `ts`, `standalone` <- `translate`;
   `bridge`, `front` <- `reverse`; `cli` on top. `host`, `browser` and `node` re-export the
   interpreter's host API and platforms; `run` and `helpers` may import `browser`, nothing
   imports `node`. Value operations of `vba-interpreter/runtime` are called only from the `rt`

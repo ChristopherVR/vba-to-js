@@ -275,7 +275,8 @@ class Analyser {
 			if (
 				callee.type === 'Identifier' &&
 				(this.helpers.get(callee.name) === 'variantCall' ||
-					this.helpers.get(callee.name) === 'withArrayRefs') &&
+					this.helpers.get(callee.name) === 'withArrayRefs' ||
+					this.helpers.get(callee.name) === 'unlent') &&
 				!scope.find(callee.name)
 			) {
 				const invoke = variantInvocation(node);

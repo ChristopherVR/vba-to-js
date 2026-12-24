@@ -61,9 +61,14 @@ describe('ByRef arguments of another type', () => {
 		expect(await run(body, '', DEBUGGED)).toEqual(expected);
 	});
 
-	it('converts an element of an array in a Variant passed to a procedure', async () => {
+	it('refuses an element of an array in a Variant for a typed parameter', async () => {
 		const sub = 'Sub S(x As Long)\nx = x + 1: Debug.Print TypeName(x)\nEnd Sub';
-		expect(await run('Dim v: v = Array(1): S v(0): Debug.Print v(0)', sub)).toEqual(['Long', '2']);
+		const refused = [expect.stringContaining('ByRef argument type mismatch')];
+		expect(await run('Dim v: v = Array(1): S v(0): Debug.Print v(0)', sub)).toEqual(refused);
+		expect(await run('Dim v: v = Array(1): S (v(0)): Debug.Print v(0)', sub)).toEqual([
+			'Long',
+			'1',
+		]);
 	});
 
 	it.each(['K', 'Object'])('refuses a Variant for a parameter As %s', async (type) => {
@@ -71,8 +76,12 @@ describe('ByRef arguments of another type', () => {
 		const refused = [expect.stringContaining('ByRef argument type mismatch')];
 		expect(await run('Dim v: Set v = o: S v', sub)).toEqual(refused);
 		expect(await run('Dim n As Long: S n', sub)).toEqual(refused);
-		expect(await run('S o: S (o): Dim v: Set v = o: S (v)', sub)).toEqual([]);
-		expect(await run('Dim v: v = Array(5): S v(0)', sub)).toEqual(['Object required']);
+		expect(await run('S o', sub)).toEqual([]);
+		// Parentheses pass the value of an object, which this one does not have.
+		const none = [expect.stringContaining("doesn't support this property or method")];
+		expect(await run('S (o)', sub)).toEqual(none);
+		expect(await run('Dim v: Set v = o: S (v)', sub)).toEqual(none);
+		expect(await run('Dim v: v = Array(5): S v(0)', sub)).toEqual(refused);
 	});
 });
 

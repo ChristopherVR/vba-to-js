@@ -2,6 +2,9 @@
 // cursors are the runtime's `ForEachCursor`.)
 import {
 	ForEachCursor,
+	isDate,
+	letAs,
+	toBool,
 	VbaRuntimeError,
 	type VbaSession,
 	type Value,
@@ -71,14 +74,13 @@ function started(v: Value | VbaArray, holds: boolean, object: boolean): ForEachC
 	return holds && v.vt === 8192 ? new LockingCursor(v, v.v) : new ForEachCursor(v);
 }
 
-/** What a failed start leaves: the body runs once, and its Next raises error 92. */
-export function brokenEach(session: VbaSession): ForEachCursor {
+/** What a failed start leaves: the body runs once, then its Next, which raises error 92. */
+export function brokenEach(): ForEachCursor {
 	const cursor = ForEachCursor.broken();
-	const { next } = cursor;
-	let runs = 0;
+	let ran = false;
 	cursor.next = () => {
-		if (runs++ === 1) session.err.capture(new VbaRuntimeError(92));
-		return next();
+		if (ran) return false;
+		return (ran = true);
 	};
 	return cursor;
 }
@@ -132,4 +134,10 @@ export function forType(start: Value, end: Value, step: Value | null): number {
 	}) as [number, number, number];
 	const wider = (a: number, b: number): number => (WIDER.indexOf(a) >= WIDER.indexOf(b) ? a : b);
 	return wider(first === 14 && last !== 14 ? 7 : wider(first, last), by);
+}
+
+/** A bound of such a loop in its type. Text is a date only when it reads as one: "1" does not. */
+export function forBound(vt: number, v: Value, session: VbaSession): Value {
+	if (vt === 7 && v.vt === 8 && !toBool(isDate(v, session), session)) throw new VbaRuntimeError(13);
+	return letAs(vt, v, session);
 }

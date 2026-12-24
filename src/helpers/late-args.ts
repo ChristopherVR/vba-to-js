@@ -130,6 +130,8 @@ export function memberArguments(
 	if (!params && !types && !refs.size)
 		return args.map(hostArgument).map((arg) => lateValue(target, arg));
 	const rest = refs.has('*') ? (params?.length ?? 0) : Infinity;
+	// Once an object is to be read, what comes after it converts later still.
+	let unread = false;
 	return args.map((arg, i) => {
 		if (arg instanceof LateReference && i >= rest) return arg;
 		if (arg === Missing) return undefined;
@@ -150,7 +152,8 @@ export function memberArguments(
 				const typed = fromStored(lateLet(vt, from));
 				return writable ? converted.temporary(typed) : typed;
 			};
-			return defer && toValue(value).vt === VT.Object ? new Unread(value, convert) : convert(value);
+			unread ||= defer && toValue(value).vt === VT.Object;
+			return unread ? new Unread(value, convert) : convert(value);
 		}
 		if (writable) return converted.temporary(value);
 		return params?.[i]?.endsWith('?') && value === undefined ? optionalValue(value) : value;

@@ -47,12 +47,12 @@ const same: [name: string, source: string, printed: string[], number?: number][]
 	['Null', sub('Q Null', LONG), [], 94],
 	['an overflow', sub('Q 70000 + 1', 'Sub Q(x As Integer)\nDebug.Print 1\nEnd Sub'), [], 6],
 	['another class', sub('Q New K', 'Sub Q(x As J)\nDebug.Print 1\nEnd Sub'), [], 13],
-	['a Collection item', sub('Dim c As New Collection\nc.Add "zz"\nQ c(1)', LONG), [], 13],
+	['a Collection item', sub('Dim c As New Collection\nc.Add "zz"\nQ (c(1))', LONG), [], 13],
 	[
 		'a Collection item of another class',
-		sub('Dim c As New Collection\nc.Add New K\nQ c(1)', 'Sub Q(x As J)\nDebug.Print 1\nEnd Sub'),
+		sub('Dim c As New Collection\nc.Add New K\nQ (c(1))', 'Sub Q(x As J)\nDebug.Print 1\nEnd Sub'),
 		[],
-		13,
+		438,
 	],
 	[
 		'values printed in the type of the parameter',
@@ -79,7 +79,7 @@ describe('ByRef arguments of a debug build', () => {
 
 	it('raises the error of an element read from a Variant where the ordinary build does', async () => {
 		const source = sub(
-			'Dim v\nv = Array("zz")\nOn Error Resume Next\nQ v(0)\nDebug.Print Err.Number',
+			'Dim v\nv = Array("zz")\nOn Error Resume Next\nQ (v(0))\nDebug.Print Err.Number',
 			LONG,
 		);
 		const ordinary = await run(compileProgram, source, false);
@@ -94,7 +94,7 @@ describe('ByRef arguments of a debug build', () => {
 		[
 			'a Collection item',
 			sub(
-				'Dim c As New Collection\nc.Add 5\nQ c(1), c.Count',
+				'Dim c As New Collection\nc.Add 5\nQ (c(1)), c.Count',
 				'Sub Q(x As Long, s As String)\nx = x + 1\nEnd Sub',
 			),
 		],
@@ -106,8 +106,8 @@ describe('ByRef arguments of a debug build', () => {
 
 	it('still writes to the variable, element or field that was passed', async () => {
 		const source = sub(
-			'Dim i As Long, a(1) As Long, v, k As New K\nv = Array(1, 2)\nQ i\nQ a(1)\nQ v(1)\nDebug.Print i; a(1); v(1)',
-			'Sub Q(x As Long)\nx = x + 5\nEnd Sub',
+			'Dim i As Long, a(1) As Long, v, k As New K\nv = Array(1, 2)\nQ i\nQ a(1)\nW v(1)\nDebug.Print i; a(1); v(1)',
+			'Sub Q(x As Long)\nx = x + 5\nEnd Sub\nSub W(x)\nx = x + 5\nEnd Sub',
 		);
 		expect((await run(compileProgram, source, true)).printed).toEqual([' 5  5  7 ']);
 	});

@@ -169,12 +169,15 @@ export class SimpleWriter {
 			case 'vbStoreIndex': {
 				const [target, member, access, ...indices] = args;
 				const value = indices.pop();
+				// `letItem` and `setVariant` say how the target is declared, too.
+				const how =
+					access?.type === 'StringLiteral' ? access.value.replace(/(Item|Variant)$/, '') : '';
 				if (
 					!target ||
 					!value ||
 					!indices.length ||
-					access?.type !== 'StringLiteral' ||
-					!['let', 'set', 'basic', 'object'].includes(access.value)
+					!how ||
+					!['let', 'set', 'basic', 'object'].includes(how)
 				)
 					return [
 						this.x.unsupported(
@@ -191,14 +194,9 @@ export class SimpleWriter {
 						? this.x.calls.withKey(target, indices)
 						: null;
 				const place = key ?? `${lhs}(${this.x.calls.args(indices)})`;
-				if (access.value === 'basic' && !this.ctx.basic)
-					return [variantStore(this.x, place, value, lhs)];
+				if (how === 'basic' && !this.ctx.basic) return [variantStore(this.x, place, value, lhs)];
 				const prefix =
-					access.value === 'set'
-						? 'Set '
-						: this.ctx.basic && /^(let|object)$/.test(access.value)
-							? 'Let '
-							: '';
+					how === 'set' ? 'Set ' : this.ctx.basic && /^(let|object)$/.test(how) ? 'Let ' : '';
 				return [`${prefix}${place} = ${this.x.text(value)}`];
 			}
 			case 'LSetRecord':

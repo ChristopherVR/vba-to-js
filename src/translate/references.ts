@@ -7,6 +7,7 @@ import { declaredClasses } from './coerce';
 import type { ExpressionTranslator } from './expressions';
 import { isHeldOperand } from './held';
 import { holdsObject } from './lifetime';
+import { givesValue } from '../order/paren';
 import { autoInstance } from './locals';
 import { widthExpression } from './types';
 
@@ -15,7 +16,8 @@ export class ReferenceTranslator {
 
 	/** A cell for an expression passed ByRef, which holds what the callee stores in it too. */
 	temporary(e: Expression, value: Expr, objects: boolean): Expr {
-		const copy = e.kind === 'Paren';
+		// `(item)` that reads a default member is a copy already.
+		const copy = e.kind === 'Paren' && !givesValue(this.x.ctx.bound, e);
 		if (!objects || !this.x.proc?.objectSlots)
 			return call(this.x.helper(copy ? 'refCopy' : 'ref'), [value]);
 		return this.held(call(this.x.helper(copy ? 'objectRefCopy' : 'objectRef'), [value]), true);
@@ -40,6 +42,13 @@ export class ReferenceTranslator {
 			return call(this.x.helper('textRef'), [place]);
 		const width = widthExpression(this.x, this.x.typeOf(e));
 		return width === undefined ? place : call(this.x.helper('fixedStringRef'), [place, width]);
+	}
+
+	/** `typed` for the parameter of a call, which `withArrayRefs` ends: an object is lent to it. */
+	lent(e: Expression, reference: Expr): Expr {
+		const type = this.x.typeOf(e);
+		if (type.kind !== 'object' || this.x.ctx.module.basic) return this.typed(e, reference);
+		return call(this.x.helper('lentRef'), [reference, ...declaredClasses(this.x, type)]);
 	}
 
 	/** `reference` for a Variant parameter: what that stores converts to the type of `e`. */

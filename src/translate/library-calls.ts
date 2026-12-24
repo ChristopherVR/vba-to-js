@@ -142,7 +142,11 @@ export class LibraryCalls {
 		if (name === 'CallByName')
 			for (let i = 3; i < args.length; i++) {
 				const value = written[i]?.value;
-				args[i] = value ? this.args.kept(args[i]!, value) : this.x.helper('Missing');
+				const lent =
+					this.x.ctx.facts.late.refs.has(written[i]!) || value?.kind === 'Paren'
+						? this.args.late([written[i]!])[0]
+						: undefined;
+				args[i] = lent ?? (value ? this.args.kept(args[i]!, value) : this.x.helper('Missing'));
 			}
 		if (basic) {
 			const helper =
@@ -193,7 +197,10 @@ export class LibraryCalls {
 		if (this.x.ctx.compareText && entry.convention === 'compare') {
 			return call(member(this.x.helper('Text'), libraryTsName(name)), args);
 		}
-		return call(this.x.helper(libraryTsName(name)), args);
+		return this.args.withLocks(
+			written.map((a) => a.value),
+			call(this.x.helper(libraryTsName(name)), args),
+		);
 	}
 
 	/**

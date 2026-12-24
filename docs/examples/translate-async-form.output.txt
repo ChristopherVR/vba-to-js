@@ -1,5 +1,5 @@
 '@vba:module:Dialog:form:-:-';
-import { asString, basicLocal, Concat, readValue, vbAssign, VbForm } from './vba-helpers.js';
+import { asString, basicLocal, Concat, readOperand, vbAssign, VbForm } from './vba-helpers.js';
 
 export class Dialog extends VbForm {
 	constructor() {
@@ -12,7 +12,7 @@ export class Dialog extends VbForm {
 		await vbAssign(Caption, 'value', 'Pick one');
 	}
 	private async OK_Click(): Promise<void> {
-		this.Answer = asString(Concat('OK on ', await readValue(this.Caption)));
+		this.Answer = asString(Concat('OK on ', await readOperand(this.Caption)));
 		await this.Hide();
 	}
 }

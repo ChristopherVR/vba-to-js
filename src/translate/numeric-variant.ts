@@ -3,10 +3,12 @@
 import type { Expression } from 'vba-interpreter/lang';
 import type { BoundProcedure, StaticType } from 'vba-interpreter/semantic';
 import { VARIANT_OPERATORS } from '../bridge/names';
+import { readsValue } from '../order/paren';
 import { NUMERIC_TYPES } from '../bridge/types';
 import { call, lit, str, type Expr } from '../ts/ast';
 import { nullVariant } from './null-text';
 import type { ExpressionTranslator } from './expressions';
+import { operandValue } from './operand-value';
 import { currencyValue, extendedValue } from './precision';
 import { wideNumber } from './wide';
 
@@ -58,7 +60,9 @@ export function subtypeOf(x: ExpressionTranslator, e: Expression): StaticType {
 
 /** Pass a value through a Variant argument, store or arithmetic expression. */
 export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
-	if (e.kind === 'Paren') return variantExpr(x, e.expression);
+	if (e.kind === 'Paren')
+		return readsValue(x.ctx.bound, e) ? x.expr(e) : variantExpr(x, e.expression);
+	if (x.order.result(e)) return tagged(x, e);
 	const text = nullVariant(x, e);
 	if (text) return text;
 	const extended = extendedValue(x, e);
@@ -74,9 +78,9 @@ export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 		const add = e.operator === '+' || e.operator === '-';
 		return call(x.helper(VARIANT_OPERATORS[e.operator]!), [
 			(add ? currencyValue(x, e.left, x.ctx.bound.typeOf(e.right)) : undefined) ??
-				variantExpr(x, e.left),
+				operandValue(x, variantExpr(x, e.left), e.left, e.right, true),
 			(add ? currencyValue(x, e.right, x.ctx.bound.typeOf(e.left)) : undefined) ??
-				variantExpr(x, e.right),
+				operandValue(x, variantExpr(x, e.right), e.right, e.left, false),
 			mode(x, e.left, e.right),
 		]);
 	}
@@ -97,6 +101,11 @@ export function variantExpr(x: ExpressionTranslator, e: Expression): Expr {
 		)
 			return x.calls.libraries.call(inv, e.args, e, true);
 	}
+	return tagged(x, e);
+}
+
+/** The value of `e` with the numeric subtype its type says. */
+function tagged(x: ExpressionTranslator, e: Expression): Expr {
 	const value = x.expr(e);
 	const type = subtypeOf(x, e);
 	if (

@@ -13,7 +13,7 @@ import type { AssignTranslator } from './assign';
 import type { BodyTranslator } from './body';
 import { storeReference } from './coerce';
 import { spanned as stmt } from './context';
-import { callsOut, dropsObjects } from './lifetime';
+import { callsOut } from './lifetime';
 import { nullableStore } from './null-text';
 import { checksOrder, orderShows, storeLater, valueFirst } from './value-first';
 
@@ -88,6 +88,16 @@ export class IndexedStores {
 		);
 	}
 
+	/**
+	 * How the target is declared, which decides the error of a store into a Collection: `Object` is
+	 * the usual case, and only an error handler can tell.
+	 */
+	private reached(type: StaticType): string {
+		if (this.ctx.module.basic || !this.body.proc.jumps.trapsErrors) return '';
+		if (type.kind === 'variant') return this.ctx.facts.usesCollections ? 'Variant' : '';
+		return type.kind === 'object' && type.className?.toLowerCase() === 'collection' ? 'Item' : '';
+	}
+
 	/** `a(i) = v`, `obj.Item(i) = v`, `Prop(i) = v`. */
 	store(s: AssignmentStatement, target: Extract<Expression, { kind: 'CallOrIndex' }>): Stmt[] {
 		const inv = this.ctx.bound.invocation(target);
@@ -115,30 +125,16 @@ export class IndexedStores {
 				// A late-bound store below instead evaluates its indices first.
 				const name = this.body.proc.fresh('nextValue', true);
 				this.ctx.imports.reserveLocal(name);
-				// In a project with a Class_Terminate, when the object is made or dropped shows.
-				const source = callee.kind === 'MemberAccess' ? callee.object : null;
 				const given = target.args.flatMap((a) => (a.value ? [a.value] : []));
-				const runs = (e: Expression) => callsOut(this.ctx.bound, e);
-				// The object a call makes comes first; that it is Nothing shows last.
-				const first =
-					source !== null &&
-					((dropsObjects(this.x, source, s.value) && this.x.proc?.operands.has(source)) ||
-						(runs(s.value) && runs(source)));
-				const object = first ? this.body.proc.fresh('object', true) : null;
-				if (object) this.ctx.imports.reserveLocal(object);
-				const late = checksOrder(this.body) && [s.value, ...given].some(runs);
-				const found = object ? id(object) : receiver;
-				const on = late ? call(this.x.helper('vbReceiver'), [found]) : found;
+				const late =
+					checksOrder(this.body) && [s.value, ...given].some((e) => callsOut(this.ctx.bound, e));
+				const on = late ? call(this.x.helper('vbReceiver'), [receiver]) : receiver;
 				const body = this.x.calls.store(inv.group, access, on, args, id(name));
-				const params = [...(object ? [{ name: object }] : []), { name }];
 				return [
 					stmt(
 						call(this.x.helper('vbStoreProperty'), [
-							...(object
-								? [late ? receiver : call(this.x.helper('vbRequireObject'), [receiver])]
-								: []),
 							value,
-							{ kind: 'arrow', params, body },
+							{ kind: 'arrow', params: [{ name }], body },
 						]),
 						s,
 					),
@@ -205,7 +201,11 @@ export class IndexedStores {
 							? receiver
 							: receiver,
 					str(memberName),
-					str(basic ? 'basic' : access),
+					str(
+						basic
+							? 'basic'
+							: access + this.reached(member?.object ? this.x.typeOf(member.object) : type),
+					),
 					...args,
 					value,
 				]);

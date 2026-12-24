@@ -21,6 +21,7 @@ import type { ElementCodec } from './array-store';
 import { hostArgument } from './late-args';
 import { argValues, libraryEntry } from './library-adapter';
 import { objects, runtimeObject, RuntimeObject, splitArguments, views } from './runtime-object';
+import { checkCallType } from './statements';
 import { session } from './session';
 import type { Integer, NullableString } from './types';
 import { codec, fromValue, toValue, type Variant } from './values';
@@ -206,10 +207,12 @@ export async function CallByNameAsync(
 	const access = toLng(toValue(kind), s);
 	const { VB_GET, VB_LET, VB_METHOD, VB_SET } = CALL_TYPES;
 	if (access === VB_METHOD || access === VB_GET) {
-		const bridge = access === VB_METHOD ? runtimeObject(object) : undefined;
-		return bridge
-			? await bridge.invoke('call', key, args.map(hostArgument))
-			: await vbCallAsync(object, key, ...args);
+		const bridge = runtimeObject(object);
+		if (bridge && access === VB_METHOD)
+			return await bridge.invoke('call', key, args.map(hostArgument));
+		if (!bridge && typeof object === 'object')
+			checkCallType(object as object, key, access === VB_METHOD, args);
+		return await vbCallAsync(object, key, ...args);
 	}
 	if (access !== VB_LET && access !== VB_SET) throw new VbaRuntimeError(5);
 	const set = access === VB_SET;

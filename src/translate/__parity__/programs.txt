@@ -4621,8 +4621,8 @@ End Sub
 bye old
 swapped
 oldnewnew
-swapped
 bye new
+swapped
 end
 === Class_Terminate: object swapped with a temporary
 --- M standard
@@ -4720,10 +4720,10 @@ aa
 bb
 a
 b
-bye a
 removed
-bye b
 end
+bye a
+bye b
 === Class_Terminate: two classes and nested ownership
 --- M standard
 Sub Main()
@@ -9169,47 +9169,47 @@ n = .N: D "x"
 End With
 Set v = Nothing
 v.Foo: D "A"
-Set x = c1.F: D "B"
+n = c1.F + 1: D "B"
 n = c1.N + 1: D "C"
 If c1.N = 0 Then D "D"
 Debug.Print c1.F; : D "E"
 End Sub
 --- prints
-a 6 Overflow|False 0 
+a 6 Overflow|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000006 
 b 13 custom|Truehelp.chm 7 
-c 11 Division by zero|False 0 
+c 11 Division by zero|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000011 
 d 1000 custom|Truehelp.chm 7 
 d2-2147221499 custom|Truehelp.chm 7 
 d3 9 mine|Truehelp.chm 7 
-d4 11 left|True 0 
-d5 11 Division by zero|False 0 
-e 91 Object variable or With block variable not set|False 0 
-f 91 Object variable or With block variable not set|False 0 
-g 91 Object variable or With block variable not set|False 0 
-h 91 Object variable or With block variable not set|False 0 
-i 91 Object variable or With block variable not set|False 0 
-j 91 Object variable or With block variable not set|False 0 
-k 91 Object variable or With block variable not set|False 0 
-l 91 Object variable or With block variable not set|False 0 
-m 91 Object variable or With block variable not set|False 0 
-n 91 Object variable or With block variable not set|False 0 
-o 91 Object variable or With block variable not set|False 0 
-p 91 Object variable or With block variable not set|False 0 
-q 91 Object variable or With block variable not set|False 0 
-r 91 Object variable or With block variable not set|False 0 
-s 91 Object variable or With block variable not set|False 0 
-t 91 Object variable or With block variable not set|False 0 
-u 424 Object required|False 0 
-v 91 Object variable or With block variable not set|False 0 
-w 91 Object variable or With block variable not set|False 0 
-x 91 Object variable or With block variable not set|False 0 
-y 91 Object variable or With block variable not set|False 0 
-z 91 Object variable or With block variable not set|False 0 
-A 91 Object variable or With block variable not set|False 0 
-B 91 Object variable or With block variable not set|False 0 
-C 91 Object variable or With block variable not set|False 0 
-D 91 Object variable or With block variable not set|False 0 
-E 91 Object variable or With block variable not set|False 0 
+d4 11 left|TrueC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000011 
+d5 11 Division by zero|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000011 
+e 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+f 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+g 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+h 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+i 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+j 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+k 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+l 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+m 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+n 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+o 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+p 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+q 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+r 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+s 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+t 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+u 424 Object required|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000424 
+v 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+w 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+x 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+y 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+z 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+A 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+B 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+C 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+D 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
+E 91 Object variable or With block variable not set|FalseC:\Program Files\Common Files\Microsoft Shared\VBA\VBA7.1\1033\VbLR6.chm 1000091 
 === end when an object goes at the end
 --- C class
 Private Sub Class_Terminate()
@@ -9810,7 +9810,7 @@ s.V New C: Debug.Print "-"
 s.R New C: Debug.Print "-"
 s.VC New C: Debug.Print "-"
 If s.F(New C) = 1 Then Debug.Print "in if"
-s.V (New C): Debug.Print "-"
+s.V New C: Debug.Print "-"
 s.Keep Make("k"): Debug.Print "kept"
 Set s.Kept = Nothing: Debug.Print "-"
 Set s.P = Make("p"): Debug.Print "-"
@@ -10050,11 +10050,11 @@ made
 in1
 in2
 in3
+after
+end
 bye 1
 bye 2
 bye 3
-after
-end
 === for each temporary left by goto
 --- M standard
 Function Mk(ByVal n) As C
@@ -10707,11 +10707,11 @@ made
 made
 made
 in1
+after
+end
+bye 1
 bye 2
 bye 3
-after
-bye 1
-end
 === with left
 --- M standard
 Function Mk(ByVal n) As C
@@ -10901,8 +10901,8 @@ made
 1
 bye a
 2
-3
 made
+3
 4
 5
 made
@@ -10959,9 +10959,7 @@ Err.Raise 1000
 End Function
 --- prints
 made
-made
 bye t
-bye 
  1000 
 === as new arrays
 --- M standard
@@ -12104,10 +12102,10 @@ CallByName o, "Take", VbMethod, Mk(8)
 End Sub
 --- prints
  1  2  3 
-bye 1 
 in
 bye 2 
 bye 3 
+bye 1 
 True
  4 
 in
@@ -12433,8 +12431,7 @@ DateBooleanFalse
  13 
  449 
  438 
- 5 6String
- 0 
+ 450 
 === objects given late to typed parameters
 --- Box class
 Private vv
@@ -12974,7 +12971,6 @@ w 91
  424 
  424 
  91 
-~
 end
 === select and with subjects under resume next
 --- M standard
@@ -14343,8 +14339,8 @@ bye d
 4
 made
 made
-bye f
 bye e
+bye f
 5
 made
 bye g
@@ -14532,9 +14528,9 @@ C              0
 dropped
 
 t
-dropped
 t
-e
+dropped
+error 13
 === records in Static variables and after trapped errors
 --- M standard
 Type R
@@ -14763,9 +14759,9 @@ a
 1
 tt
 2
-to
 d
 tu
+to
 3
 r
 tw
@@ -14827,11 +14823,7 @@ Private Sub Class_Terminate()
 Debug.Print "t"
 End Sub
 --- prints
- 1 String
- 0 Empty
- 1  5 
-t
-end
+error 9
 === a failed Terminate and what goes with an error
 --- M standard
 Public none As C
@@ -15031,7 +15023,7 @@ g 2 f 2
 f 1 g 3 
 g 4 f 1 
 g 5 f 1 
-g 6 f 1 f 2 
+g 6 f 2 f 1 
 h 7 f 1 
 h 8 f 1 
 k 9 f 1 
@@ -15417,26 +15409,26 @@ body
  92 
 once
  92 
-~6
 object
  92 
 a
 b
-~a
-~b
 ~2
 body
  92 
 once
  92 
-~7
+~6
 object
  92 
-a
-b
 ~a
 ~b
+a
+b
 end
+~7
+~a
+~b
 === for headers that fail
 --- M standard
 Function Bad()

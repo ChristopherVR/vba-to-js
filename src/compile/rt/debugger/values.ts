@@ -3,6 +3,7 @@
 // and an As New variable stays Nothing.
 import {
 	Cell,
+	EMPTY,
 	NOTHING,
 	Udt,
 	VbaArray,
@@ -106,7 +107,15 @@ export class ValueReader {
 
 	/** What a variable holds; Nothing for a reference only its host can read. */
 	stored(ref: Ref): Value {
-		if (ref instanceof ElementRef || ref instanceof FieldRef) return ref.get();
+		if (ref instanceof ElementRef) {
+			try {
+				return ref.get();
+			} catch {
+				// Its array was erased while the procedure runs.
+				return EMPTY;
+			}
+		}
+		if (ref instanceof FieldRef) return ref.get();
 		return this.variable(ref) ?? NOTHING;
 	}
 

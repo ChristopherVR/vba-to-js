@@ -77,6 +77,36 @@ export class Lifetimes {
 		if (this.on) this.slot.q.push(o, this.slot.g.depth);
 	}
 
+	/** The place in line of the next object. */
+	get mark(): number {
+		return this.on ? this.slot.q.mark : 0;
+	}
+
+	/** The object of a call ends before the other temporaries of its statement. */
+	readonly first = (v: Value): Value => {
+		if (this.on) this.slot.q.rank(v, 0);
+		return v;
+	};
+
+	/**
+	 * The object `v` of a call, evaluated since `mark`, after the arguments, though it stands before
+	 * them: they end with it, but `stored`, the value of a property, after the others.
+	 */
+	receiver(v: Value, args: readonly unknown[], mark: number, stored?: unknown): Value {
+		const { q } = this.slot;
+		if (!this.on || q.size === 0) return v;
+		// What is in an array made for them ends as they do.
+		const made = args.flatMap((a) => {
+			const v = temporary(a);
+			return v?.vt === 8192 ? v.v.data : (v ?? []);
+		});
+		q.rank(v, 0);
+		if (stored === undefined) for (const a of made) q.rank(a, 0);
+		else q.rank(temporary(stored) ?? EMPTY, 2);
+		q.precede(mark, made);
+		return v;
+	}
+
 	/** A counted store: retains what is stored, then releases what it replaces. */
 	readonly sw = (next: Value, old: Value): Value => {
 		if (old.vt === 8192) hs(next, old);
@@ -113,8 +143,11 @@ export class Lifetimes {
 				if (!isHeld(p)) continue;
 				retain(p);
 				if (p.vt === 9) (held ??= new Held()).keep(p);
-				else if (p.vt === 8192 && p.v instanceof ParamArray)
+				else if (p.vt === 8192 && p.v instanceof ParamArray) {
 					for (const v of p.v.temporaries) (held ??= new Held()).keep(v);
+					for (const ref of p.v.variables)
+						if (ref instanceof HeldCell && ref.adopt()) (held ??= new Held()).linked.push(ref);
+				}
 			} else if (p instanceof HeldCell && p.adopt()) {
 				(held ??= new Held()).cells.push(p);
 				if (!(p instanceof ConvertedRef)) held.keep(p.get());
@@ -123,10 +156,26 @@ export class Lifetimes {
 		return held;
 	};
 
-	/** Releases what a ByRef parameter's temporary holds, when it is this activation's. */
+	/** Releases a parameter: a copy, or what a reference's temporary holds when it is this activation's. */
 	readonly rlArg = (held: Held | null, p: unknown): void => {
-		if (p instanceof HeldCell && held?.cells.includes(p)) release(p.get());
+		const own =
+			p instanceof HeldCell ? (held?.cells.includes(p) ? p.get() : null) : isValue(p) ? p : null;
+		if (own) this.releaseGiven(own);
 	};
+
+	private releaseGiven(v: Value): void {
+		// An array made for the call goes with the caller's statement, as the objects it lent do.
+		if (v.vt === 8192) this.atCaller(() => release(v));
+		else release(v);
+	}
+
+	/** What the caller lent goes with the caller's statement. */
+	private atCaller(work: () => void): void {
+		const { g } = this.slot;
+		g.depth--;
+		work();
+		g.depth++;
+	}
 
 	/** Releases a variable that goes away: its object, array or record, a loop's cursor. */
 	readonly rl = (
@@ -135,7 +184,9 @@ export class Lifetimes {
 		if (!v) return null;
 		if (v instanceof ForEachCursor) v.close();
 		else if (v instanceof HeldCell) release(v.get());
-		else if (v instanceof VbaArray || v instanceof Held) v.release();
+		else if (v instanceof Held) {
+			this.atCaller(() => v.release());
+		} else if (v instanceof VbaArray) v.release();
 		else release(v);
 		return null;
 	};
@@ -215,12 +266,18 @@ export class Lifetimes {
 	}
 }
 
+/** The value an argument list made itself. */
+const temporary = (a: unknown): Value | null =>
+	a instanceof HeldCell ? a.get() : isValue(a) ? a : null;
+
 /** What leaves Class_Terminate instead of being dropped: Stop, End and aborts. */
 const escapesTerminate = (e: unknown): boolean => !isTrappable(e);
 
 /** The temporaries an activation holds for its caller. */
 class Held {
 	readonly cells: HeldCell[] = [];
+	/** The cells of variables a ParamArray stands for. */
+	readonly linked: HeldCell[] = [];
 	private readonly values: Value[] = [];
 	keep(v: Value): void {
 		if (v.vt !== 9) return;
@@ -229,6 +286,7 @@ class Held {
 	}
 	release(): void {
 		for (const v of this.values) release(v);
+		for (const cell of this.linked) release(cell.get());
 	}
 }
 

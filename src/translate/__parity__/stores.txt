@@ -347,14 +347,14 @@ Public Property Let Q(i, v As Long)
 Debug.Print "Q"
 End Property
 --- prints
+E
+E
 make
-E
-E
 Q
-make
 E
 make
 E
+make
 === goto clears err
 --- M standard
 Sub Inner()

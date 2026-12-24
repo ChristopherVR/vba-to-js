@@ -451,7 +451,7 @@ running 100k Class_Terminate calls. Keeping the caller's line for an error's sta
 
 ## Known gaps
 
-`src/compile/pipeline/conformance-known.json` lists the corpus cases that fail. All 254 cases
+`src/compile/pipeline/conformance-known.json` lists the corpus cases that fail. All 281 cases
 in the sibling vba-interpreter corpus pass. The list may only shrink.
 
 For positional calls to a late-bound compiled class, `items`, `items()` and
@@ -463,7 +463,10 @@ Order of evaluation follows Office: a store into a declared array or an early-bo
 evaluates the right side before the indexes; a Variant holding an array and a late-bound Let
 evaluate the indexes first. All arguments of a call are evaluated before the first is converted to
 its parameter's type, from left to right (`NativeArgumentLowerer`); generated code stores them only
-when a conversion can show, which `lower/runs-code.ts` answers. A store through Nothing raises
+when a conversion can show, which `src/order/runs-code.ts` answers. The calls among
+the arguments of early-bound calls run before the statement that holds them starts, as Excel does it
+(conformance cases `arguments_ahead*`): `src/order/ahead.ts` finds them for both back ends,
+`lower/order.ts` moves them for compiled code and `translate/order.ts` writes them as `vbFirst`. A store through Nothing raises
 91 once its indexes and value have run. A ReDim converts its bounds before it looks up the array. `Mid`
 and `MidB` find the array element they change, which raises error 9 when there is none, before their
 operands run, and read it after them (`MiscLowerer.slotFirst`), and the same goes for a record's

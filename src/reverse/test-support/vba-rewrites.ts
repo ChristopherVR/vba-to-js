@@ -28,6 +28,27 @@ export function assigns(body: Json, name: string): boolean {
 	return found;
 }
 
+/** `Dim a()` of an array that a `ReDim a(n)` of the procedure declares too. */
+export function isResized(declaration: Json, body: Json): boolean {
+	if (!isObj(declaration) || !Array.isArray(declaration.declarators)) return false;
+	const [only, ...more] = declaration.declarators;
+	if (!isObj(only) || more.length > 0 || !isObj(only.dimensions) || !isObj(only.name)) return false;
+	const { bounds } = only.dimensions;
+	if (!Array.isArray(bounds) || bounds.length > 0 || only.asClause !== 'as:variant') return false;
+	const name = JSON.stringify(only.name);
+	let found = false;
+	const visit = (n: Json): void => {
+		if (Array.isArray(n)) return n.forEach(visit);
+		// Statements are compared as text.
+		if (typeof n === 'string' && n.includes('"ReDim"')) return visit(JSON.parse(n) as Json);
+		if (!isObj(n)) return;
+		if (n.kind === 'ReDim') found ||= JSON.stringify(n.clauses).includes(name);
+		Object.values(n).forEach(visit);
+	};
+	visit(body);
+	return found;
+}
+
 /** Takes the `Dim` statements out of a normalised body (at any depth) into `decls`. */
 export function withoutDeclarations(n: Json, decls: Json[]): Json {
 	if (Array.isArray(n)) {

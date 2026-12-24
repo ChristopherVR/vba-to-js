@@ -14,7 +14,7 @@ import {
 	type Value,
 } from 'vba-interpreter/runtime';
 import type { VbaTypeName } from '../bridge/types';
-import { countedType, counterVt } from './for-bounds';
+import { countAs, countedType, counterVt } from './for-bounds';
 import { dropLoop, syncObjects } from './lifetime';
 import { refusedElement, type AnyClass } from './object-checks';
 import { session } from './session';
@@ -132,10 +132,11 @@ class MachineState {
 		const variant = type === 'Variant';
 		const vt = variant ? countedType(start, end, by) : counterVt(type);
 		// The counter of a Variant has its start before the other bounds are converted.
-		const from = letAs(vt, start, s);
+		const bound = (v: Value): Value => (variant ? countAs(vt, v) : letAs(vt, v, s));
+		const from = bound(start);
 		if (variant) place.value = fromVariant(from);
-		const to = letAs(vt, end, s);
-		const step = letAs(vt, by ?? vInt(1), s);
+		const to = bound(end);
+		const step = bound(by ?? vInt(1));
 		const counter = { place, vt: variant ? VT.Variant : vt, end: to, step };
 		this.counters.set(slot, counter);
 		return store(counter, from);

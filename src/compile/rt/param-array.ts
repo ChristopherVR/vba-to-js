@@ -55,6 +55,11 @@ export class ParamArray extends VbaArray {
 		return this.links.length === 0 ? this.data : this.data.filter((_, i) => !this.links[i]);
 	}
 
+	/** The variables of the caller that elements stand for. */
+	get variables(): readonly Ref[] {
+		return this.links.filter((ref) => ref !== null);
+	}
+
 	/** The arguments that are no variables of the caller. */
 	get temporaries(): readonly Value[] {
 		return this.contents;

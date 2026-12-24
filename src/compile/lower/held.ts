@@ -10,13 +10,13 @@ import type { JsExpr } from '../ir/nodes';
 import { PIN_MARK } from './internal';
 import type { Lowering } from './lowering';
 import type { Lowered } from './repr';
-import { CODE, DEFAULT, runsMore, runsOf, type Runs } from './runs-code';
+import { CODE, DEFAULT, runsMore, runsOf, type Runs } from '../../order/runs-code';
 
 type Operand = Expression | null | undefined;
 
 const RECEIVER = 'hc';
 
-const ELEMENTS = new Set(['pinE', 'pinN', 'idxRef']);
+const ELEMENTS = new Set(['pinE', 'pinN', 'idxRef', 'idxHold']);
 
 /** Whether an argument is a reference to an element, as `ArgumentLowerer.reference` makes one. */
 export function refersToElement(x: JsExpr): boolean {
@@ -104,8 +104,8 @@ export class HeldLowerer {
 	}
 
 	/** Evaluates `x` with the arrays of the elements passed so far free. */
-	withoutLocks(x: JsExpr): JsExpr {
-		return rtCall('lk', rtCall('ul', PIN_MARK), x);
+	withoutLocks(x: JsExpr, all = false): JsExpr {
+		return rtCall('lk', rtCall('ul', PIN_MARK, ...(all ? [lit(true)] : [])), x);
 	}
 
 	/**

@@ -9,11 +9,12 @@ import type {
 	ParamSymbol,
 } from 'vba-interpreter/semantic';
 import { textOperand, variantExpr, nativeNumber } from './numeric-variant';
+import { givesValue } from '../order/paren';
 import { checkedClasses, declaredClasses } from './coerce';
 import { nullableStore, warnPlain } from './null-text';
 import { call, castTo, id, present, str, type Expr } from '../ts/ast';
 import type { ExpressionTranslator } from './expressions';
-import { heldOperand } from './held';
+import { heldOperand, isHelper } from './held';
 import { holdsObject } from './lifetime';
 import { ReferenceTranslator } from './references';
 
@@ -43,6 +44,13 @@ export class ArgumentTranslator {
 	/** Release borrowed elements on return and on failures during argument evaluation. */
 	withRefs(args: Expr[], invoke: Expr): Expr {
 		return args.some((arg) => this.arrayRefs.has(arg))
+			? call(this.x.helper('withArrayRefs'), [{ kind: 'arrow', params: [], body: invoke }])
+			: invoke;
+	}
+
+	/** `withRefs` for a call that locks the array of an element it is given the value of. */
+	withLocks(values: readonly (Expression | null)[], invoke: Expr): Expr {
+		return values.some((e) => e && this.x.ctx.facts.lentValues.has(e))
 			? call(this.x.helper('withArrayRefs'), [{ kind: 'arrow', params: [], body: invoke }])
 			: invoke;
 	}
@@ -95,7 +103,8 @@ export class ArgumentTranslator {
 			} else {
 				value = a.value ? variantExpr(this.x, a.value) : this.x.helper('Missing');
 				// Preserve explicit parentheses even for scalar temporaries on reversal.
-				if (a.value?.kind === 'Paren') value = call(this.x.helper('copyArgument'), [value]);
+				if (a.value?.kind === 'Paren' && !givesValue(this.x.ctx.bound, a.value))
+					value = call(this.x.helper('copyArgument'), [value]);
 				if (a.value && keeps) value = this.refs.held(value, this.makesObject(a.value));
 			}
 			const out = a.name ? call(this.x.helper('namedArg'), [str(a.name.name), value]) : value;
@@ -105,11 +114,11 @@ export class ArgumentTranslator {
 	}
 
 	/** `lateRef(place)`: the caller's storage, for a procedure that may write to it. */
-	private lateReference(place: Expression): Expr {
-		const out = call(this.x.helper('lateRef'), [
-			this.refs.typed(place, this.refs.reference(place)),
-		]);
-		if (place.kind === 'CallOrIndex') this.arrayRefs.add(out);
+	private lateReference(place: Expression, lends = false): Expr {
+		const storage = this.refs.reference(place);
+		const given = lends ? this.refs.lent(place, storage) : this.refs.typed(place, storage);
+		const out = call(this.x.helper('lateRef'), [given]);
+		if (place.kind === 'CallOrIndex' || isHelper(this.x, given, 'lentRef')) this.arrayRefs.add(out);
 		return out;
 	}
 
@@ -137,6 +146,7 @@ export class ArgumentTranslator {
 			if (!arg || !arg.expression || !param) return UNDEFINED;
 			return this.argument(arg, param);
 		});
+		this.unlock(site, proc, out);
 		if (written.some((a) => a.name)) {
 			const named = this.namedSite(
 				site,
@@ -152,15 +162,31 @@ export class ArgumentTranslator {
 			if (!e) return this.x.helper('Missing');
 			const place =
 				linked &&
-				(this.x.ctx.facts.late.argumentPlace(e) ??
+				((this.isVariable(e, site.restPassing?.[i]) && this.x.ctx.facts.late.argumentPlace(e)) ||
 					// An element of the array a Variant holds.
 					(e.kind === 'CallOrIndex' && site.restPassing?.[i] === 'ref' ? e : undefined));
-			if (place) return this.lateReference(place);
-			const value = this.kept(variantExpr(this.x, e), e);
+			if (place) return this.lateReference(place, true);
+			const value = this.erased(e, site.rest.slice(i + 1)) ?? this.kept(variantExpr(this.x, e), e);
 			// Parentheses keep the variable from what the procedure stores.
-			return linked && e.kind === 'Paren' ? call(this.x.helper('copyArgument'), [value]) : value;
+			return linked && e.kind === 'Paren' && !givesValue(this.x.ctx.bound, e)
+				? call(this.x.helper('copyArgument'), [value])
+				: value;
 		});
 		return trim([...out, ...rest]);
+	}
+
+	/** Conversions that read a default member while an element before them is lent. */
+	private unlock(site: CallSite, proc: BoundProcedure, out: Expr[]): void {
+		const { lentParams } = this.x.ctx.facts;
+		const first = proc.params.findIndex((p) => lentParams.has(p));
+		if (first < 0) return;
+		for (let i = first + 1; i < out.length; i++) {
+			const e = site.params[i]?.expression;
+			if (!e || proc.params[i]?.type.kind !== 'scalar') continue;
+			if (!['object', 'variant'].includes(this.x.typeOf(e).kind)) continue;
+			const body = out[i] as Expr;
+			out[i] = call(this.x.helper('unlent'), [{ kind: 'arrow', params: [], body }]);
+		}
 	}
 
 	/** Match each argument to its already translated, binder-selected slot. Keep
@@ -275,9 +301,10 @@ export class ArgumentTranslator {
 					warnPlain(this.x, param, e);
 				const place =
 					param.type.kind === 'variant' || this.refs.isNarrower(e, param.type)
-						? this.refs.typed(e, reference)
+						? this.refs.lent(e, reference)
 						: this.refs.converted(e, reference, param.type);
-				if (e.kind === 'CallOrIndex') this.arrayRefs.add(place);
+				const lent = isHelper(this.x, place, 'lentRef');
+				if (lent || e.kind === 'CallOrIndex') this.arrayRefs.add(place);
 				return place;
 			}
 			// The parameter's own cell holds the value while the rest runs.
@@ -316,8 +343,13 @@ export class ArgumentTranslator {
 			this.x.typeOf(e).kind === 'object'
 				? checkedClasses(this.x, e, param.type)
 				: declaredClasses(this.x, param.type);
+		// `heldOperand(list[0]!)`: the element, not what holds it, is what may be missing.
+		const given =
+			isHelper(this.x, value, 'heldOperand') && value.args[0]
+				? { ...value, args: [present(value.args[0])] }
+				: present(value);
 		return this.x.typeOf(e).kind === 'object' && classes.length === 0
-			? present(value)
+			? given
 			: call(this.x.helper('asObject'), [value, ...classes]);
 	}
 
@@ -334,6 +366,24 @@ export class ArgumentTranslator {
 	/** Whether `e` can give an object that nothing else holds. */
 	private makesObject(e: Expression): boolean {
 		return e.kind === 'New' || (this.isCall(e) && holdsObject(this.x.typeOf(e)));
+	}
+
+	/** An element of an array of Variants that one of the `later` arguments may erase. */
+	private erased(e: Expression, later: readonly (Expression | null)[]): Expr | undefined {
+		if (e.kind !== 'CallOrIndex' || e.target.kind !== 'Name') return undefined;
+		const { bound, facts } = this.x.ctx;
+		const b = bound.invocation(e)?.kind === 'index' ? bound.binding(e.target) : undefined;
+		if (b?.kind !== 'variable' || b.symbol.bounds?.length || this.x.typeOf(e).kind !== 'variant')
+			return undefined;
+		if (!later.some((other) => other && facts.effects.changes(other, b.symbol))) return undefined;
+		const indices = e.args.map((a) => (a.value ? this.x.long(a.value) : UNDEFINED));
+		return call(this.x.helper('keptItem'), [this.x.expr(e.target), ...indices]);
+	}
+
+	/** A field of a record is given to a ParamArray by value when the binder says so. */
+	private isVariable(e: Expression, passing: string | undefined): boolean {
+		const field = e.kind === 'MemberAccess' && this.x.ctx.bound.binding(e)?.kind === 'udtField';
+		return !field || passing === 'ref';
 	}
 
 	/** `F` and `o.P` call as `F()` and `o.P()` do. */

@@ -168,12 +168,16 @@ export function heldOperand<T>(value: T): T {
 
 /**
  * Holds what a With block or a For Each works on until the block ends (`withSubject(slot)`). A jump
- * or an error out of the block keeps it until the block starts again or the procedure leaves.
+ * or an error out of the block keeps it until the block starts again or the procedure leaves, and
+ * so does a loop that `keeps` what no variable holds.
  */
 export function withSubject(slot: number): void;
-export function withSubject<T>(slot: number, subject: T): T;
-export function withSubject(slot: number, subject?: unknown): unknown {
-	const subjects = frames.at(-1)!.subjects;
+export function withSubject<T>(slot: number, subject: T, keeps?: boolean): T;
+export function withSubject(slot: number, subject?: unknown, keeps = false): unknown {
+	const { subjects, kept } = frames.at(-1)!;
+	// A loop that is over keeps its group, which then goes before the variables.
+	if (arguments.length === 1 && kept.has(slot)) return void kept.set(slot, true);
+	if (keeps) kept.set(slot, false);
 	const old = subjects.get(slot);
 	hold(subject);
 	subjects.set(slot, subject);
