@@ -3,7 +3,7 @@
 import type * as B from '@babel/types';
 import { declared, moduleName, type HandFile, type Project } from './files';
 import { find, isFunction, isNode, keyName } from './rewrite';
-import { ownAwaits } from './suspend';
+import { ownAwaits } from './suspend-shape';
 
 /** A top-level function, or a method by its name. */
 export interface Routine {
@@ -219,10 +219,14 @@ export function locals(f: B.Function): string[] {
 		for (const i of find(p, (n): n is B.Identifier => n.type === 'Identifier')) out.push(i.name);
 	};
 	for (const p of f.params) names(p);
-	find(f.body, (n): n is B.Node => {
-		if (n.type === 'VariableDeclarator') names(n.id);
-		if (n.type === 'FunctionDeclaration' && n.id) out.push(n.id.name);
-		return false;
-	}, (n) => !isFunction(n));
+	find(
+		f.body,
+		(n): n is B.Node => {
+			if (n.type === 'VariableDeclarator') names(n.id);
+			if (n.type === 'FunctionDeclaration' && n.id) out.push(n.id.name);
+			return false;
+		},
+		(n) => !isFunction(n),
+	);
 	return out;
 }

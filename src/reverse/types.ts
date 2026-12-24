@@ -43,6 +43,8 @@ export interface VbaType {
 	readonly error?: boolean;
 	/** A symbol: a text no other value has. */
 	readonly symbol?: boolean;
+	/** What fetch answers: the request object. */
+	readonly response?: boolean;
 	/** What JSON.parse gave, or a part of it: a Dictionary, an array or a value. */
 	readonly json?: boolean;
 	/** A VBScript.RegExp, with its flags and group names when they are known. */
@@ -106,6 +108,7 @@ const LIBRARY: Readonly<Record<string, VbaType>> = {
 	' bigint': BIGINT,
 	' Promise': PROMISE,
 	' Error': ERROR_VALUE,
+	' Response': { ...scalar('Object', true), response: true },
 	' Symbol': { ...scalar('String'), symbol: true },
 };
 

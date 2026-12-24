@@ -18,6 +18,9 @@ import { LibraryWriter } from './library';
 import { ModuleConstants } from './constants';
 import { RegularExpressions } from './regexp';
 import { refuseExpression, refusedGlobal, refuseStatement } from './refusals';
+import { Dates } from './dates';
+import { LocaleTexts } from './locale';
+import { Responses } from './responses';
 import { SpreadWriter } from './spread';
 import { SupportCalls } from './support-calls';
 import { ErrorSubstitutes } from './try';
@@ -38,6 +41,9 @@ export class Substitutes {
 	readonly regexps: RegularExpressions;
 	readonly bigints: BigInts;
 	readonly support: SupportCalls;
+	readonly responses: Responses;
+	readonly dates: Dates;
+	readonly locale: LocaleTexts;
 
 	constructor(private readonly x: ExpressionWriter) {
 		this.conditional = new ConditionalWriter(x);
@@ -54,6 +60,9 @@ export class Substitutes {
 		this.regexps = new RegularExpressions(x);
 		this.bigints = new BigInts(x);
 		this.support = new SupportCalls(x);
+		this.responses = new Responses(x);
+		this.dates = new Dates(x);
+		this.locale = new LocaleTexts(x);
 	}
 
 	private get ctx() {
@@ -135,6 +144,7 @@ export class Substitutes {
 			this.constants.member(e) ??
 			this.errors.member(e) ??
 			this.support.member(e) ??
+			this.responses.member(e) ??
 			this.collections.member(e) ??
 			this.regexps.member(e) ??
 			this.library.member(e)
@@ -163,7 +173,7 @@ export class Substitutes {
 			return this.conditional.shortCircuit(e);
 		}
 		if (e.operator === 'in') return this.collections.has(e);
-		return this.types.binary(e) ?? this.bigints.binary(e);
+		return this.dates.binary(e) ?? this.types.binary(e) ?? this.bigints.binary(e);
 	}
 
 	/** A binary operator with no VBA spelling (shifts, `>>>`). */
@@ -177,6 +187,9 @@ export class Substitutes {
 		if (refused) return this.x.unsupported(e, refused);
 		return (
 			this.support.call(e) ??
+			this.responses.call(e) ??
+			this.locale.call(e) ??
+			this.dates.call(e) ??
 			this.lambdas.call(e) ??
 			this.regexps.call(e) ??
 			this.bigints.call(e) ??
@@ -262,6 +275,9 @@ export class Substitutes {
 		if (e.type === 'OptionalCallExpression') return null;
 		return (
 			this.support.resultType(e) ??
+			this.responses.type(e) ??
+			this.locale.resultType(e) ??
+			this.dates.type(e) ??
 			this.lambdas.resultType(e) ??
 			this.regexps.resultType(e) ??
 			this.callbacks.resultType(e) ??

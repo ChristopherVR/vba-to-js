@@ -1,0 +1,83 @@
+' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 6:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 19:14 map is a loop over the array, with the callback written in place
+' ==== ResultNames.bas
+Attribute VB_Name = "ResultNames"
+Private initialised As Boolean
+' A variable named `result` with a value of its own, and names that differ only by case.
+Private KEY As String
+
+Private Function four() As Double
+    If Not initialised Then Initialise
+    Const result = 4
+    Debug.Print KEY
+    four = result
+End Function
+
+Private Function from(ByVal n As Double) As Double
+    If Not initialised Then Initialise
+    Dim result
+    TsSupport.LetAny result, n + 1
+    If n > 1 Then
+        TsSupport.LetAny result, result * 2
+    End If
+    from = result
+End Function
+
+Public Sub main()
+    If Not initialised Then Initialise
+    Debug.Print CStr(four) & " " & CStr(from(1)) & " " & CStr(from(2))
+    Dim key2 As Variant
+    For Each key2 In Array("a", "b")
+        Debug.Print key2 & " " & KEY
+    Next
+    Dim items As Variant
+    items = Array("x")
+    Dim mapped As Variant
+    Dim result2 As String
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
+    For i = LBound(items) To UBound(items)
+        Dim key22 As String
+        key22 = items(i)
+        result2 = key22 & KEY
+        mapped(i - LBound(items)) = result2
+    Next
+    Debug.Print Join(mapped, ",")
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    KEY = "k" & CStr(1)
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function

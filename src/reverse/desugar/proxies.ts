@@ -5,7 +5,18 @@
 import type * as B from '@babel/types';
 import { ownNamesOf } from './globals';
 import { declared, type HandFile, type Project } from './files';
-import { block, bindsThis, call, copyOf, find, id, isFunction, keyName, rewrite, typed } from './rewrite';
+import {
+	block,
+	bindsThis,
+	call,
+	copyOf,
+	find,
+	id,
+	isFunction,
+	keyName,
+	rewrite,
+	typed,
+} from './rewrite';
 import { arrow, keyword, support, typeRef } from './support-call';
 
 /** The traps, in the order the class takes them, and how many arguments each is given. */
@@ -75,9 +86,17 @@ class Handlers {
 			if (!name || !f || !isFunction(f) || !(name in TRAPS || name === 'apply')) return null;
 			if (f.async || f.generator || (p.type === 'ObjectMethod' && p.kind !== 'method')) return null;
 			if (f.params.some((q) => q.type !== 'Identifier') && name !== 'apply') return null;
-			const own = find(f.body, (n): n is B.ThisExpression => n.type === 'ThisExpression', (n) => !bindsThis(n));
+			const own = find(
+				f.body,
+				(n): n is B.ThisExpression => n.type === 'ThisExpression',
+				(n) => !bindsThis(n),
+			);
 			if (own.length && f.type !== 'ArrowFunctionExpression') return null;
-			const made = { ...arrow(f.params, f.body), loc: f.loc ?? null, returnType: f.returnType ?? null };
+			const made = {
+				...arrow(f.params, f.body),
+				loc: f.loc ?? null,
+				returnType: f.returnType ?? null,
+			};
 			out.set(name, made as B.ArrowFunctionExpression);
 		}
 		if (out.has('apply') && out.size > 1) return null;
@@ -141,14 +160,27 @@ function called(
 ): B.Expression | null {
 	const trap = traps.get('apply');
 	if (!trap || target.type !== 'Identifier') return null;
-	const f = program.body.map(declared).find((d) => d.type === 'FunctionDeclaration' && d.id?.name === target.name);
-	if (f?.type !== 'FunctionDeclaration' || f.params.some((p) => p.type !== 'Identifier')) return null;
+	const f = program.body
+		.map(declared)
+		.find((d) => d.type === 'FunctionDeclaration' && d.id?.name === target.name);
+	if (f?.type !== 'FunctionDeclaration' || f.params.some((p) => p.type !== 'Identifier'))
+		return null;
 	const [self, given] = [trap.params[1], trap.params[2]];
-	if (self?.type === 'Identifier' && find(trap.body, (n): n is B.Identifier => n.type === 'Identifier' && n.name === self.name).length)
+	if (
+		self?.type === 'Identifier' &&
+		find(trap.body, (n): n is B.Identifier => n.type === 'Identifier' && n.name === self.name)
+			.length
+	)
 		return null;
 	if (given?.type === 'Identifier')
-		given.typeAnnotation = typed({ type: 'TSArrayType', elementType: keyword('Any') } as B.TSArrayType);
-	const params = f.params.map((p) => ({ ...copyOf(p as B.Identifier), name: project.names.fresh('arg') }));
+		given.typeAnnotation = typed({
+			type: 'TSArrayType',
+			elementType: keyword('Any'),
+		} as B.TSArrayType);
+	const params = f.params.map((p) => ({
+		...copyOf(p as B.Identifier),
+		name: project.names.fresh('arg'),
+	}));
 	// The trap takes the function by its name.
 	const first = trap.params[0];
 	if (first?.type === 'Identifier') {
@@ -159,7 +191,13 @@ function called(
 			return (key === 'property' || key === 'key') && !computed ? undefined : id(target.name);
 		});
 	}
-	const list = { type: 'ArrayExpression', elements: params.map((p) => id(p.name)) } as B.ArrayExpression;
-	const run = trap.params.length > 2 ? call({ ...trap, params: [given] } as B.Expression, [list]) : call({ ...trap, params: [] } as B.Expression);
+	const list = {
+		type: 'ArrayExpression',
+		elements: params.map((p) => id(p.name)),
+	} as B.ArrayExpression;
+	const run =
+		trap.params.length > 2
+			? call({ ...trap, params: [given] } as B.Expression, [list])
+			: call({ ...trap, params: [] } as B.Expression);
 	return arrow(params, block([{ type: 'ReturnStatement', argument: run } as B.ReturnStatement]));
 }

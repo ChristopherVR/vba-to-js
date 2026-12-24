@@ -1,0 +1,357 @@
+' warning substitute 2:13 A symbol is a text no other value has
+' warning substitute 3:15 A symbol is a text no other value has
+' warning substitute 10:62 A symbol is a text no other value has
+' warning substitute 16:23 A symbol is a text no other value has
+' warning substitute 16:42 A symbol is a text no other value has
+' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 3:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 4:44 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 4:83 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)
+' warning substitute 6:44 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 8:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 13:14 JSON.stringify writes Dictionaries, arrays and values, a Map as the object of its keys, and numbers with 15 digits
+' warning substitute 15:14 k in o is Dictionary.Exists
+' warning substitute 16:17 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' ==== Symbols.bas
+Attribute VB_Name = "Symbols"
+Private initialised As Boolean
+' Symbols as keys and values: what lists the keys of an object leaves them out.
+Private KEY As String
+Private OTHER As String
+Private Function kind(ByVal x As Variant) As String
+    If Not initialised Then Initialise
+    Dim choice As String
+    If TsSupport.IsSymbol(x) Then
+        choice = "sym"
+    Else
+        choice = TsSupport.TypeOfValue(x)
+    End If
+    kind = choice
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim bag As Object
+    Set bag = TsSupport.NewObject("name", "n", CStr(KEY), 5)
+    bag(OTHER) = 6
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(bag, KEY)) & " " & TsSupport.ToText(TsSupport.DictGet(bag, OTHER)) & " " & TsSupport.ToText(bag("name"))
+    Debug.Print TsSupport.ToText(KEY = OTHER) & " " & TsSupport.ToText(KEY = KEY) & " " & TsSupport.ToText(TsSupport.SymbolFor("a") = TsSupport.SymbolFor("a"))
+    Debug.Print TsSupport.SymbolText(KEY) & " " & TsSupport.ToText(TsSupport.SymbolDescription(KEY)) & " " & TsSupport.SymbolText(OTHER) & " " & TsSupport.ToText(TsSupport.SymbolDescription(TsSupport.SymbolNew()))
+    Debug.Print Join(TsSupport.PlainKeys(bag), ",") & " " & CStr(TsSupport.ArrayLength(TsSupport.PlainValues(bag))) & " " & CStr(TsSupport.ArrayLength(TsSupport.PlainEntries(bag)))
+    Dim k As Variant
+    For Each k In TsSupport.PlainKeys(bag)
+        Debug.Print "k" & " " & TsSupport.ToText(k)
+    Next
+    Debug.Print TsSupport.JsonText(TsSupport.PlainObject(bag)) & " " & "symbol" & " " & kind(KEY) & " " & kind("Symbol(x)") & " " & kind(3)
+    Debug.Print TsSupport.ToText(TsSupport.SymbolKeyFor(TsSupport.SymbolFor("app"))) & " " & TsSupport.ToText(TsSupport.SymbolKeyFor(KEY))
+    Debug.Print TsSupport.ToText(bag.Exists(KEY)) & " " & CStr(TsSupport.ArrayLength(TsSupport.SymbolKeys(bag)))
+    Dim states As Object
+    Set states = TsSupport.NewObject("on", TsSupport.SymbolNew("on"), "off", TsSupport.SymbolNew("off"))
+    Dim s
+    TsSupport.LetAny s, states("on")
+    Select Case s
+        Case states("off")
+            Debug.Print "off"
+        Case states("on")
+            Debug.Print "on"
+    End Select
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    KEY = TsSupport.SymbolNew("key")
+    OTHER = TsSupport.SymbolNew("key")
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+' How many symbols were made.
+Private symbolCount As Long
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' What TypeScript's typeof gives for a value.
+Public Function TypeOfValue(ByVal value As Variant) As String
+    If IsObject(value) Then
+        TypeOfValue = "object"
+    ElseIf IsArray(value) Or IsNull(value) Then
+        TypeOfValue = "object"
+    Else
+        Select Case VarType(value)
+            Case vbEmpty
+                TypeOfValue = "undefined"
+            Case vbString
+                TypeOfValue = "string"
+            Case vbBoolean
+                TypeOfValue = "boolean"
+            Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency
+                TypeOfValue = "number"
+            Case vbDecimal
+                TypeOfValue = "bigint"
+            Case Else
+                TypeOfValue = "object"
+        End Select
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The keys for ... in walks: a Dictionary's keys, or an array's indexes as text.
+Public Function KeysOf(ByVal value As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsObject(value) Then
+        KeysOf = value.Keys
+    ElseIf IsArray(value) Then
+        out = Array()
+        If ArrayLength(value) > 0 Then
+            ReDim out(0 To ArrayLength(value) - 1)
+            For i = 0 To UBound(out)
+                out(i) = CStr(i)
+            Next
+        End If
+        KeysOf = out
+    Else
+        KeysOf = Array()
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).
+Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Variant = "", Optional ByVal margin As String = "") As Variant
+    Dim inner As String, brk As String, out As String, item As Variant, key As Variant, i As Long
+    If VarType(indent) <> vbString Then indent = Space$(IIf(indent > 10, 10, indent))
+    inner = margin & indent
+    If Len(indent) > 0 Then brk = vbLf
+    If IsObject(value) Then
+        If value Is Nothing Then
+            JsonText = "null"
+            Exit Function
+        End If
+        If TypeName(value) <> "Dictionary" Then Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
+        For Each key In value.Keys
+            item = JsonText(value(key), indent, inner)
+            If Not IsEmpty(item) Then
+                If Len(out) > 0 Then out = out & "," & brk
+                out = out & IIf(Len(indent) > 0, inner, "") & JsonQuote(CStr(key)) & ":" & IIf(Len(indent) > 0, " ", "") & item
+            End If
+        Next
+        If Len(out) = 0 Then JsonText = "{}" Else JsonText = "{" & brk & out & brk & IIf(Len(indent) > 0, margin, "") & "}"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            item = JsonText(value(i), indent, inner)
+            If IsEmpty(item) Then item = "null"
+            If i > LBound(value) Then out = out & "," & brk
+            out = out & IIf(Len(indent) > 0, inner, "") & item
+        Next
+        If Len(out) = 0 Then JsonText = "[]" Else JsonText = "[" & brk & out & brk & IIf(Len(indent) > 0, margin, "") & "]"
+    ElseIf IsNull(value) Then
+        JsonText = "null"
+    ElseIf VarType(value) = vbString Then
+        JsonText = JsonQuote(value)
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then JsonText = "true" Else JsonText = "false"
+    ElseIf Not IsEmpty(value) Then
+        out = Trim$(Str$(value))
+        If Left$(out, 1) = "." Then out = "0" & out
+        If Left$(out, 2) = "-." Then out = "-0" & Mid$(out, 2)
+        JsonText = out
+    End If
+End Function
+
+' Text as a JSON string.
+Public Function JsonQuote(ByVal text As String) As String
+    Dim i As Long, c As String, out As String
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        Select Case AscW(c)
+            Case 34, 92: out = out & "\" & c
+            Case 8: out = out & "\b"
+            Case 9: out = out & "\t"
+            Case 10: out = out & "\n"
+            Case 12: out = out & "\f"
+            Case 13: out = out & "\r"
+            Case 0 To 31: out = out & "\u" & LCase$(Right$("000" & Hex$(AscW(c)), 4))
+            Case Else: out = out & c
+        End Select
+    Next
+    JsonQuote = """" & out & """"
+End Function
+
+' Symbol(description): a text of its own.
+Public Function SymbolNew(Optional ByVal description As Variant) As String
+    symbolCount = symbolCount + 1
+    If IsMissing(description) Then
+        SymbolNew = "Symbol()" & vbNullChar & "?" & symbolCount
+    Else
+        SymbolNew = "Symbol(" & description & ")" & vbNullChar & "@" & symbolCount
+    End If
+End Function
+
+' Symbol.for(key): the same symbol for the same key.
+Public Function SymbolFor(ByVal key As String) As String
+    SymbolFor = "Symbol(" & key & ")" & vbNullChar & "@"
+End Function
+
+' Whether a value is a symbol.
+Public Function IsSymbol(ByVal value As Variant) As Boolean
+    If VarType(value) = vbString Then IsSymbol = value Like "Symbol(*)" & vbNullChar & "[?@]*"
+End Function
+
+' s.toString(): Symbol(description).
+Public Function SymbolText(ByVal symbol As String) As String
+    SymbolText = Left$(symbol, InStrRev(symbol, vbNullChar) - 1)
+End Function
+
+' s.description, Empty for a symbol made without one.
+Public Function SymbolDescription(ByVal symbol As String) As Variant
+    Dim last As Long
+    last = InStrRev(symbol, vbNullChar)
+    If Mid$(symbol, last + 1, 1) <> "?" Then SymbolDescription = Mid$(symbol, 8, last - 9)
+End Function
+
+' Symbol.keyFor(s): the key of a symbol of Symbol.for, else Empty.
+Public Function SymbolKeyFor(ByVal symbol As String) As Variant
+    If Right$(symbol, 1) = "@" Then SymbolKeyFor = SymbolDescription(symbol)
+End Function
+
+' The keys of an object that are no symbols (Object.keys(o), for ... in).
+Public Function PlainKeys(ByVal value As Variant) As Variant
+    Dim out As Variant, key As Variant
+    out = Array()
+    For Each key In KeysOf(value)
+        If Not IsSymbol(key) Then ArrayPush out, key
+    Next
+    PlainKeys = out
+End Function
+
+' The symbols an object has as keys (Object.getOwnPropertySymbols(o)).
+Public Function SymbolKeys(ByVal value As Variant) As Variant
+    Dim out As Variant, key As Variant
+    out = Array()
+    For Each key In KeysOf(value)
+        If IsSymbol(key) Then ArrayPush out, key
+    Next
+    SymbolKeys = out
+End Function
+
+' The values of an object, without those a symbol is the key of (Object.values(o)).
+Public Function PlainValues(ByVal o As Object) As Variant
+    Dim out As Variant, key As Variant
+    out = Array()
+    For Each key In PlainKeys(o)
+        ArrayPush out, o(key)
+    Next
+    PlainValues = out
+End Function
+
+' The keys and values of an object as pairs, without its symbols (Object.entries(o)).
+Public Function PlainEntries(ByVal o As Object) As Variant
+    Dim out As Variant, key As Variant
+    out = Array()
+    For Each key In PlainKeys(o)
+        ArrayPush out, Array(key, o(key))
+    Next
+    PlainEntries = out
+End Function
+
+' An object as JSON has it, without the symbols among its keys, at any depth.
+Public Function PlainObject(ByVal value As Variant) As Variant
+    Dim out As Object, key As Variant, i As Long
+    If IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If IsObject(value(i)) Then Set value(i) = PlainObject(value(i)) Else value(i) = PlainObject(value(i))
+        Next
+        PlainObject = value
+    ElseIf Not IsObject(value) Then
+        PlainObject = value
+    ElseIf TypeName(value) <> "Dictionary" Then
+        Set PlainObject = value
+    Else
+        Set out = CreateObject("Scripting.Dictionary")
+        For Each key In PlainKeys(value)
+            If IsObject(value(key)) Then Set out(key) = PlainObject(value(key)) Else out(key) = PlainObject(value(key))
+        Next
+        Set PlainObject = out
+    End If
+End Function

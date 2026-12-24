@@ -18,6 +18,10 @@ const BOOLEAN = typeNamed('Boolean');
 const memberName = (e: B.MemberExpression | B.OptionalMemberExpression): string | null =>
 	!e.computed && e.property.type === 'Identifier' ? e.property.name : null;
 
+/** What a weak collection of VBA does not do. */
+const STRONG =
+	'that holds strong references: what is in it lives until it is removed or the collection goes';
+
 export class CollectionWriter {
 	constructor(private readonly x: ExpressionWriter) {}
 
@@ -175,7 +179,9 @@ export class CollectionWriter {
 			case 'WeakMap': {
 				this.x.ctx.substitute(
 					e,
-					'A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)',
+					e.callee.name === 'WeakMap'
+						? `A WeakMap is a Scripting.Dictionary (Windows only) ${STRONG}`
+						: 'A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)',
 				);
 				const init = args[0];
 				if (!init) return atom(`${this.support.call('NewObject')}()`);
@@ -185,7 +191,9 @@ export class CollectionWriter {
 			case 'WeakSet':
 				this.x.ctx.substitute(
 					e,
-					'A Set is a Scripting.Dictionary whose keys are its values (Windows only)',
+					e.callee.name === 'WeakSet'
+						? `A WeakSet is a Scripting.Dictionary whose keys are its values (Windows only) ${STRONG}`
+						: 'A Set is a Scripting.Dictionary whose keys are its values (Windows only)',
 				);
 				return atom(`${this.support.call('NewSet')}(${args[0] ? this.x.text(args[0]) : ''})`);
 			case 'RegExp':

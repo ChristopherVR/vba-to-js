@@ -13,7 +13,8 @@ export function proxyClass(generated: GeneratedModules, indent: string): string 
 	if (known !== undefined) return known;
 	const { support } = generated;
 	support.replace(FOR_PROXIES);
-	for (const used of ['LetAny', 'DictGet', 'DictDelete', 'IsTruthy', 'ArrayPush']) support.call(used);
+	for (const used of ['LetAny', 'DictGet', 'DictDelete', 'IsTruthy', 'ArrayPush'])
+		support.call(used);
 	const procedures = [
 		{ name: 'Item', kind: 'Property Get' },
 		{ name: 'Item', kind: 'Property Let' },

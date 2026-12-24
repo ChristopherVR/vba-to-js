@@ -1,0 +1,54 @@
+' warning substitute 4:12 A Date is VBA's: whole seconds of the local time. A year below 100 that is only known at run time is one of 1930 to 2029 here (reported at its first use in the module)
+' warning substitute 5:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' ==== LocaleDates.bas
+Attribute VB_Name = "LocaleDates"
+' Dates of the local time, their fields, and their text as a locale writes it.
+Private Function show(ByVal d As Date) As String
+    show = Year(d) & "-" & Month(d) - 1 + 1 & "-" & Day(d)
+End Function
+Public Sub main()
+    Dim d As Date
+    d = DateSerial(2024, 1, 5) + TimeSerial(14, 3, 9)
+    Debug.Print show(d) & " " & CStr(Hour(d)) & " " & CStr(Minute(d)) & " " & CStr(Second(d)) & " " & CStr(Weekday(d, vbSunday) - 1)
+    Debug.Print TsSupport.DateText(d, "", "M", "/", "d", "/", "y") & " " & TsSupport.DateText(d, "", "d", ".", "M", ".", "y") & " " & TsSupport.DateText(d, "", "dd", "/", "MM", "/", "y")
+    Debug.Print TsSupport.DateText(d, "January|February|March|April|May|June|July|August|September|October|November|December|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday||", "E", ", ", "N", " ", "d", ", ", "y")
+    Debug.Print TsSupport.DateText(d, "Januar|Februar|M" & ChrW(228) & "rz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|||||||||", "dd", ". ", "N", " ", "y")
+    Debug.Print TsSupport.DateText(d, "", "HH", ":", "mm", ":", "ss") & " " & TsSupport.DateText(d, "1|2|3|4|5|6|7|8|9|10|11|12||||||||AM|PM", "M", "/", "d", "/", "y", ", ", "h", ":", "mm", ":", "ss", " ", "a") & " " & TsSupport.DateText(DateSerial(2024, 6, 6), "|||||||||||||||||||AM|PM", "h", ":", "mm", ":", "ss", " ", "a") & " " & TsSupport.DateText(d, "", "HH", ":", "mm")
+    Debug.Print TsSupport.DateText(d, "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|||||||||", "N", " ", "d", ", ", "y") & " " & TsSupport.DateText(DateSerial(2023, 12, 31), "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|||||||||", "N", " ", "d", ", ", "y")
+    Debug.Print show(DateSerial(2024, 2, 30))
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' A date in parts, each a field and the text after it: y, yy, M, MM, N (the month's name), d, dd, E
+' (the day's name), H, HH, h, hh, m, mm, s, ss, a. The names are those of the months, of the days from
+' Sunday, and AM and PM.
+Public Function DateText(ByVal value As Date, ByVal names As String, ParamArray parts() As Variant) As String
+    Dim name As Variant, i As Long, n As Long, field As String
+    name = Split(names, "|")
+    For i = 0 To UBound(parts)
+        field = parts(i)
+        If i Mod 2 = 1 Then
+            DateText = DateText & field
+        ElseIf field = "N" Then
+            DateText = DateText & name(Month(value) - 1)
+        ElseIf field = "E" Then
+            DateText = DateText & name(11 + Weekday(value, vbSunday))
+        ElseIf field = "a" Then
+            DateText = DateText & name(IIf(Hour(value) < 12, 19, 20))
+        ElseIf Len(field) > 0 Then
+            Select Case AscW(field)
+                Case 121: n = Year(value)
+                Case 77: n = Month(value)
+                Case 100: n = Day(value)
+                Case 72: n = Hour(value)
+                Case 104: n = (Hour(value) + 11) Mod 12 + 1
+                Case 109: n = Minute(value)
+                Case 115: n = Second(value)
+            End Select
+            If Len(field) = 2 Then DateText = DateText & Right$("0" & n, 2) Else DateText = DateText & n
+        End If
+    Next
+End Function

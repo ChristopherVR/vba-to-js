@@ -583,7 +583,10 @@ export class CallWriter {
 	newObject(e: B.NewExpression): Out {
 		const refused = refusedGlobal(this.x, e.callee);
 		if (refused) return this.x.unsupported(e, refused);
-		const substituted = this.x.sub.collections.newObject(e) ?? this.x.sub.support.newObject(e);
+		const substituted =
+			this.x.sub.collections.newObject(e) ??
+			this.x.sub.support.newObject(e) ??
+			this.x.sub.dates.newObject(e);
 		if (substituted) return substituted;
 		if (e.arguments.length > 0)
 			this.x.unsupported(

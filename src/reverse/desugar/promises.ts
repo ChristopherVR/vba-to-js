@@ -10,21 +10,18 @@
 import type * as B from '@babel/types';
 import { NameAllocator } from '../names-alloc';
 import { spanOf } from '../source';
-import { AsyncNames, locals, promised, returned, targetOf, unmark, type Routine } from './async-names';
-import { declared, type HandFile, type Project } from './files';
 import {
-	block,
-	copyOf,
-	exported,
-	find,
-	giveBack,
-	id,
-	isFunction,
-	rewrite,
-	run,
-	typed,
-	variable,
-} from './rewrite';
+	AsyncNames,
+	locals,
+	promised,
+	returned,
+	targetOf,
+	unmark,
+	type Routine,
+} from './async-names';
+import { declared, type HandFile, type Project } from './files';
+import { block, copyOf, exported, find, giveBack, id, isFunction, rewrite, typed } from './rewrite';
+import { entries, entry, touching } from './promise-entries';
 import { PromiseCalls, TIMERS } from './promise-calls';
 import { arrow, support, typeRef } from './support-call';
 import { Divider, NotDivided } from './suspend';
@@ -44,7 +41,12 @@ function needsQueue(file: HandFile, names: AsyncNames): boolean {
 		if (found) return false;
 		if (n.type === 'NewExpression' && n.callee.type === 'Identifier')
 			found ||= n.callee.name === 'Promise';
-		if (isFunction(n) && n.async === true && !n.generator && !/^(?:FunctionDeclaration|ClassMethod)$/.test(n.type))
+		if (
+			isFunction(n) &&
+			n.async === true &&
+			!n.generator &&
+			!/^(?:FunctionDeclaration|ClassMethod)$/.test(n.type)
+		)
 			found ||= find(n.body, (a): a is B.Node => a.type === 'AwaitExpression').length > 0;
 		if (!isCall(n)) return;
 		const target = targetOf(n);
@@ -82,9 +84,9 @@ class Promises {
 	}
 
 	run(): void {
-		const entries = this.entries();
+		const starts = entries(this.project);
 		this.reach();
-		const touching = this.touching();
+		const reached = touching(this.project);
 		for (const r of [...this.names.routines.values()]) if (r.async) this.forms(r);
 		for (const file of this.project.files) {
 			this.signatures(file);
@@ -94,8 +96,8 @@ class Promises {
 			});
 			this.types(file);
 		}
-		for (const { file, node } of entries)
-			if (touching.has((node.id as B.Identifier).name)) this.entry(file, node);
+		for (const { file, node } of starts)
+			if (reached.has((node.id as B.Identifier).name)) entry(this.project, file, node);
 	}
 
 	/** Which form of each async routine is needed, from the procedures VBA itself can call. */
@@ -105,7 +107,8 @@ class Promises {
 			rewrite(root, (n, parent) => {
 				if (n !== root && isFunction(n)) {
 					// Async methods and functions are walked from their calls.
-					if (!this.isRoutine(n)) walk({ type: 'File', body: [n.body] } as unknown as B.Node, false);
+					if (!this.isRoutine(n))
+						walk({ type: 'File', body: [n.body] } as unknown as B.Node, false);
 					return false;
 				}
 				const target = targetOf(n);
@@ -133,64 +136,13 @@ class Promises {
 	}
 
 	private isRoutine(n: B.Node): boolean {
-		return [...this.names.routines.values()].some((r) => r.async && r.nodes.includes(n as B.Function));
+		return [...this.names.routines.values()].some(
+			(r) => r.async && r.nodes.includes(n as B.Function),
+		);
 	}
 
 	private isExported(file: HandFile, n: B.Node): boolean {
 		return file.program.body.some((s) => s !== n && declared(s) === n);
-	}
-
-	/** The exported functions that nothing in the program mentions: where VBA starts a run. */
-	private entries(): { file: HandFile; node: B.FunctionDeclaration }[] {
-		const used = new Set<string>();
-		for (const { program } of this.project.files)
-			rewrite(program, (n, parent, key) => {
-				if (n.type === 'Identifier' && !(parent?.type === 'FunctionDeclaration' && key === 'id'))
-					used.add(n.name);
-			});
-		return this.project.files.flatMap((file) =>
-			file.program.body.flatMap((s) => {
-				const node = declared(s);
-				if (s === node || node.type !== 'FunctionDeclaration' || !node.id) return [];
-				if (node.generator || used.has(node.id.name)) return [];
-				return [{ file, node }];
-			}),
-		);
-	}
-
-	/** The top-level names whose code can leave something in the queue. */
-	private touching(): Set<string> {
-		const uses = new Map<string, Set<string>>();
-		const out = new Set<string>();
-		for (const { program } of this.project.files)
-			for (const s of program.body) {
-				const d = declared(s) as B.FunctionDeclaration;
-				const names = d.id
-					? [d.id.name]
-					: find(d, (n): n is B.VariableDeclarator => n.type === 'VariableDeclarator').flatMap((v) =>
-							v.id.type === 'Identifier' ? [v.id.name] : [],
-						);
-				const mentioned = new Set(
-					find(d, (n): n is B.Identifier => n.type === 'Identifier').map((i) => i.name),
-				);
-				const direct =
-					find(d, (n): n is B.Function => isFunction(n) && n.async === true).length > 0 ||
-					mentioned.has('Promise') ||
-					[...TIMERS].some((t) => mentioned.has(t));
-				for (const name of names) {
-					uses.set(name, mentioned);
-					if (direct) out.add(name);
-				}
-			}
-		for (let more = true; more; ) {
-			more = false;
-			for (const [name, mentioned] of uses)
-				if (!out.has(name) && [...mentioned].some((m) => out.has(m))) {
-					out.add(name);
-					more = true;
-				}
-		}
-		return out;
 	}
 
 	/** The name that gives a promise for a call of `key`. */
@@ -297,50 +249,11 @@ class Promises {
 			const name = n.typeName;
 			const last = name.type === 'Identifier' ? name.name : name.right.name;
 			const text = find(n, (i): i is B.Identifier => i.type === 'Identifier').map((i) => i.name);
-			if (/^Time(?:out|r)$/.test(last) || (last === 'ReturnType' && text.some((t) => TIMERS.has(t))))
+			if (
+				/^Time(?:out|r)$/.test(last) ||
+				(last === 'ReturnType' && text.some((t) => TIMERS.has(t)))
+			)
 				return { type: 'TSAnyKeyword' } as B.TSAnyKeyword;
 		});
-	}
-
-	/** Where VBA starts a run: an empty queue first, and what is left in it last. */
-	private entry(file: HandFile, f: B.FunctionDeclaration): void {
-		this.project.note(
-			file,
-			f.id ?? f,
-			'Promises and timers wait in a queue of the support module: this procedure, which VBA calls, runs what is left in it before it ends',
-		);
-		const start = run(support('JobsStart'));
-		const finish = run(support('JobsRun'));
-		const { body } = f.body;
-		const exits = find(
-			f.body,
-			(n): n is B.ReturnStatement => n.type === 'ReturnStatement',
-			(n) => !isFunction(n),
-		);
-		const last = body.at(-1);
-		if (!exits.length) {
-			body.unshift(start);
-			body.push(finish);
-			return;
-		}
-		const value = this.project.names.fresh('result');
-		if (exits.length === 1 && last?.type === 'ReturnStatement' && last === exits[0] && last.argument) {
-			body.splice(-1, 1, variable('const', value, last.argument, returned(f)), finish, giveBack(id(value)));
-			body.unshift(start);
-			return;
-		}
-		// Several ways out: the procedure's own statements are a function of their own.
-		const name = this.project.names.fresh(`${f.id?.name ?? 'run'}Body`);
-		const inner = { ...f, id: id(name), leadingComments: null } as B.FunctionDeclaration;
-		const args = f.params.map((p) => copyOf(p.type === 'AssignmentPattern' ? p.left : p));
-		const own = args.map((a) => (a.type === 'RestElement' ? { ...a, type: 'SpreadElement' } : id((a as B.Identifier).name)));
-		const call = { type: 'CallExpression', callee: id(name), arguments: own } as unknown as B.CallExpression;
-		f.body = block(
-			exits.some((r) => r.argument)
-				? [start, variable('const', value, call, returned(f)), finish, giveBack(id(value))]
-				: [start, run(call), finish],
-		);
-		const list = file.program.body;
-		list.splice(list.findIndex((s) => declared(s) === f) + 1, 0, inner);
 	}
 }

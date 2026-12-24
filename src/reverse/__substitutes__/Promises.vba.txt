@@ -1,0 +1,859 @@
+' warning substitute 2:45 A promise is a Dictionary that the support module settles, and what waits for it runs from a queue in the order TypeScript has
+' warning substitute 20:23 Promises and timers wait in a queue of the support module: this procedure, which VBA calls, runs what is left in it before it ends
+' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 5:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 1:1 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 1:1 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 1:1 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 1:1 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 1:1 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 1:1 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 22:26 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 23:17 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 30:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 36:14 map is a loop over the array, with the callback written in place
+' warning substitute 37:48 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 37:76 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 38:48 An Error that is not thrown at once is its message, as text
+' warning substitute 40:9 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 41:10 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 42:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 2:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 2:57 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 2:81 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' ==== Promises.bas
+Attribute VB_Name = "Promises"
+Private initialised As Boolean
+' Promises settled later, and what waits for them, in the order TypeScript runs it.
+Private wait As Object
+
+Private Function load(ByVal id As Double) As Double
+    If Not initialised Then Initialise
+    Debug.Print "start " & id
+    TsSupport.PromiseAwait wait.Apply(10 * id)
+    If id > 5 Then
+        Err.Raise vbObjectError + 513, , "no " & id
+    End If
+    Debug.Print "loaded " & id
+    load = id * 2
+End Function
+Private Function loadStarted(ByVal id As Double) As Object
+    If Not initialised Then Initialise
+    Dim env As PromisesEnv
+    Set env = New PromisesEnv
+    env.id = id
+    Set loadStarted = TsSupport.PromiseStart(TsSupport.MakeFunction(New PromisesFn, 1, env))
+End Function
+
+Public Function TsLambdaloadStartedLambda(ByVal env As PromisesEnv, ByVal promise3 As Variant) As Variant
+    If Not initialised Then Initialise
+    Debug.Print "start " & TsSupport.ToText(env.id)
+    Set TsLambdaloadStartedLambda = TsSupport.PromiseContinue(promise3, wait.Apply(10 * env.id), TsSupport.MakeFunction(New PromisesFn, 2, env))
+End Function
+
+Public Function TsLambdaTsLambdaloadStartedLambdaLambda(ByVal env As PromisesEnv) As Variant
+    If Not initialised Then Initialise
+    If env.id > 5 Then
+        Err.Raise vbObjectError + 513, , "no " & TsSupport.ToText(env.id)
+    End If
+    Debug.Print "loaded " & TsSupport.ToText(env.id)
+    Dim value2 As Variant
+    TsSupport.LetAny value2, env.id * 2
+    If IsObject(value2) Then Set TsLambdaTsLambdaloadStartedLambdaLambda = value2 Else TsLambdaTsLambdaloadStartedLambdaLambda = value2
+End Function
+
+Private Function rows() As Object
+    If Not initialised Then Initialise
+    Set rows = TsSupport.PromiseStart(TsSupport.MakeFunction(New PromisesFn, 3, Nothing))
+End Function
+
+Public Function TsLambdarowsLambda(ByVal promise4 As Variant) As Variant
+    If Not initialised Then Initialise
+    Dim env As PromisesEnv2
+    Set env = New PromisesEnv2
+    If IsObject(promise4) Then Set env.promise4 = promise4 Else env.promise4 = promise4
+    env.total = 0
+    env.items = TsSupport.ArrayConcat(Array(1, 2))
+    env.index = 0
+    Set env.afterLoop = TsSupport.MakeFunction(New PromisesFn, 4, env)
+    Set env.turn = TsSupport.MakeFunction(New PromisesFn, 5, env)
+    Dim value2 As Variant
+    TsSupport.LetAny value2, env.turn.Apply()
+    If IsObject(value2) Then Set TsLambdarowsLambda = value2 Else TsLambdarowsLambda = value2
+End Function
+
+Public Function TsLambdaTsLambdarowsLambdaafterLoop(ByVal env As PromisesEnv2) As Variant
+    If Not initialised Then Initialise
+    If IsObject(env.total) Then Set TsLambdaTsLambdarowsLambdaafterLoop = env.total Else TsLambdaTsLambdarowsLambdaafterLoop = env.total
+End Function
+
+Public Function TsLambdaTsLambdarowsLambdaturn(ByVal env As PromisesEnv2) As Variant
+    If Not initialised Then Initialise
+    Dim env2 As PromisesEnv3
+    Set env2 = New PromisesEnv3
+    Set env2.Parent = env
+    If env.index < TsSupport.Length(env.items) Then
+        Dim id
+        TsSupport.LetAny id, env.items(env.index)
+        Dim value2 As Variant
+        TsSupport.LetAny value2, env.index + 1
+        If IsObject(value2) Then Set env.index = value2 Else env.index = value2
+        If IsObject(env.total) Then Set env2.kept = env.total Else env2.kept = env.total
+        Set TsLambdaTsLambdarowsLambdaturn = TsSupport.PromiseContinue(env.promise4, loadStarted(id), TsSupport.MakeFunction(New PromisesFn, 6, env2))
+    Else
+        Dim value3 As Variant
+        TsSupport.LetAny value3, env.afterLoop.Apply()
+        If IsObject(value3) Then Set TsLambdaTsLambdarowsLambdaturn = value3 Else TsLambdaTsLambdarowsLambdaturn = value3
+    End If
+End Function
+
+Public Function TsLambdaTsLambdaTsLambdarowsLambdaturnLambda(ByVal env As PromisesEnv3, ByVal awaited As Variant) As Variant
+    If Not initialised Then Initialise
+    Dim value2 As Variant
+    TsSupport.LetAny value2, env.kept + awaited
+    If IsObject(value2) Then Set env.Parent.total = value2 Else env.Parent.total = value2
+    Dim value3 As Variant
+    TsSupport.LetAny value3, env.Parent.turn.Apply()
+    If IsObject(value3) Then Set TsLambdaTsLambdaTsLambdarowsLambdaturnLambda = value3 Else TsLambdaTsLambdaTsLambdarowsLambdaturnLambda = value3
+End Function
+
+Public Sub main()
+    If Not initialised Then Initialise
+    TsSupport.JobsStart
+    Debug.Print "a"
+    TsSupport.PromiseThen TsSupport.PromiseOf(3), TsSupport.MakeFunction(New PromisesFn, 7, Nothing)
+    TsSupport.QueueJob TsSupport.MakeFunction(New PromisesFn, 8, Nothing)
+    Debug.Print "b"
+    Dim both
+    both = TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(loadStarted(2), loadStarted(1)), "all"))
+    Debug.Print Join(both, ",")
+    Dim later As Object
+    Set later = rows
+    Debug.Print "goes on"
+    Debug.Print CStr(TsSupport.PromiseAwait(later))
+    On Error GoTo Catch2
+    load(6)
+    TsSupport.PromiseAwait
+    On Error GoTo 0
+    GoTo Tried
+Catch2:
+    Dim eMessage As String
+    Dim eNumber As Long
+    eMessage = Err.Description
+    eNumber = Err.Number
+    Resume Caught
+Caught:
+    On Error GoTo 0
+    Debug.Print "caught" & " " & TsSupport.ToText(eMessage)
+Tried:
+    Dim settled
+    settled = TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(loadStarted(1), loadStarted(7)), "allSettled"))
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(settled))
+    For i = LBound(settled) To UBound(settled)
+        Dim s As Object
+        Set s = settled(i)
+        TsSupport.LetAny result, s("status")
+        If IsObject(result) Then Set mapped(i - LBound(settled)) = result Else mapped(i - LBound(settled)) = result
+    Next
+    Debug.Print Join(mapped, " ")
+    Debug.Print TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(TsSupport.PromiseThen(wait.Apply(20), TsSupport.MakeFunction(New PromisesFn, 9, Nothing)), TsSupport.PromiseThen(wait.Apply(5), TsSupport.MakeFunction(New PromisesFn, 10, Nothing))), "race"))
+    Debug.Print TsSupport.ToText(TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(TsSupport.PromiseRejected("x"), TsSupport.PromiseOf(8)), "any")))
+    TsSupport.PromiseAwait TsSupport.PromiseLast(TsSupport.PromiseThen(TsSupport.PromiseThen(loadStarted(8), TsSupport.MakeFunction(New PromisesFn, 11, Nothing)), Nothing, TsSupport.MakeFunction(New PromisesFn, 12, Nothing)), TsSupport.MakeFunction(New PromisesFn, 13, Nothing))
+    TsSupport.JobsRun
+End Sub
+
+Public Sub TsLambdamainLambda(ByVal n As Double)
+    If Not initialised Then Initialise
+    Debug.Print "then" & " " & CStr(n)
+End Sub
+
+Public Sub TsLambdamainLambda2()
+    If Not initialised Then Initialise
+    Debug.Print "job"
+End Sub
+
+Public Function TsLambdamainLambda3() As Variant
+    If Not initialised Then Initialise
+    TsLambdamainLambda3 = "slow"
+End Function
+
+Public Function TsLambdamainLambda4() As Variant
+    If Not initialised Then Initialise
+    TsLambdamainLambda4 = "fast"
+End Function
+
+Public Function TsLambdamainLambda5(ByVal n As Double) As Variant
+    If Not initialised Then Initialise
+    Dim value2 As Variant
+    TsSupport.LetAny value2, n + 1
+    If IsObject(value2) Then Set TsLambdamainLambda5 = value2 Else TsLambdamainLambda5 = value2
+End Function
+
+Public Sub TsLambdamainLambda6(ByVal e As Variant)
+    If Not initialised Then Initialise
+    Debug.Print "failed" & " " & TsSupport.ToText(e)
+End Sub
+
+Public Sub TsLambdamainLambda7()
+    If Not initialised Then Initialise
+    Debug.Print "done"
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    Set wait = TsSupport.MakeFunction(New PromisesFn, 14, Nothing)
+End Sub
+
+Public Function TsLambdaPromiseswait(ByVal ms As Double) As Object
+    If Not initialised Then Initialise
+    Dim env As PromisesEnv4
+    Set env = New PromisesEnv4
+    env.ms = ms
+    Set TsLambdaPromiseswait = TsSupport.PromiseNew(TsSupport.MakeFunction(New PromisesFn, 15, env))
+End Function
+
+Public Sub TsLambdaTsLambdaPromiseswaitLambda(ByVal env As PromisesEnv4, ByVal promise2 As Variant)
+    If Not initialised Then Initialise
+    Dim env2 As PromisesEnv5
+    Set env2 = New PromisesEnv5
+    Set env2.Parent = env
+    If IsObject(promise2) Then Set env2.promise2 = promise2 Else env2.promise2 = promise2
+    TsSupport.TimerStart TsSupport.MakeFunction(New PromisesFn, 16, env2), env.ms, False
+End Sub
+
+Public Sub TsLambdaTsLambdaTsLambdaPromiseswaitLambdaLambda(ByVal env As PromisesEnv5, ByVal value As Variant)
+    If Not initialised Then Initialise
+    TsSupport.PromiseResolve env.promise2, value
+End Sub
+' ==== PromisesEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "PromisesEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public id As Variant
+' ==== PromisesFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "PromisesFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, Promises.TsLambdaloadStartedLambda(Env, a1)
+        Case 2
+            TsSupport.LetAny result, Promises.TsLambdaTsLambdaloadStartedLambdaLambda(Env)
+        Case 3
+            TsSupport.LetAny result, Promises.TsLambdarowsLambda(a1)
+        Case 4
+            TsSupport.LetAny result, Promises.TsLambdaTsLambdarowsLambdaafterLoop(Env)
+        Case 5
+            TsSupport.LetAny result, Promises.TsLambdaTsLambdarowsLambdaturn(Env)
+        Case 6
+            TsSupport.LetAny result, Promises.TsLambdaTsLambdaTsLambdarowsLambdaturnLambda(Env, a1)
+        Case 7
+            Promises.TsLambdamainLambda a1
+        Case 8
+            Promises.TsLambdamainLambda2
+        Case 9
+            TsSupport.LetAny result, Promises.TsLambdamainLambda3()
+        Case 10
+            TsSupport.LetAny result, Promises.TsLambdamainLambda4()
+        Case 11
+            TsSupport.LetAny result, Promises.TsLambdamainLambda5(a1)
+        Case 12
+            Promises.TsLambdamainLambda6 a1
+        Case 13
+            Promises.TsLambdamainLambda7
+        Case 14
+            TsSupport.LetAny result, Promises.TsLambdaPromiseswait(a1)
+        Case 15
+            Promises.TsLambdaTsLambdaPromiseswaitLambda Env, a1
+        Case 16
+            Promises.TsLambdaTsLambdaTsLambdaPromiseswaitLambdaLambda Env, a1
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== PromisesEnv2.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "PromisesEnv2"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public promise4 As Variant
+Public total As Variant
+Public items As Variant
+Public index As Variant
+Public afterLoop As Variant
+Public turn As Variant
+' ==== PromisesEnv3.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "PromisesEnv3"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public kept As Variant
+' ==== PromisesEnv4.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "PromisesEnv4"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public ms As Variant
+' ==== PromisesEnv5.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "PromisesEnv5"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public promise2 As Variant
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+' The jobs and timers that wait, and the promises rejected before anything handled them.
+Private waitingJobs As Collection
+Private waitingTimers As Collection
+Private rejectedPromises As Collection
+' The time of the last timer, in milliseconds since the run began, and when it began.
+Private clockTime As Double
+Private clockStart As Double
+Private lastTimer As Long
+Private stoppedTimer As Long
+Private isWaiting As Boolean
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' The length of a string, or the number of items of an array, Collection or Dictionary.
+Public Function Length(ByRef value As Variant) As Long
+    If IsArray(value) Then
+        Length = ArrayLength(value)
+    ElseIf IsObject(value) Then
+        Length = value.Count
+    Else
+        Length = Len(value)
+    End If
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' Empties the queue: a run starts without what a stopped one left.
+Public Sub JobsStart()
+    If isWaiting Then Exit Sub
+    Set waitingJobs = New Collection
+    Set waitingTimers = New Collection
+    Set rejectedPromises = New Collection
+    clockTime = 0
+    clockStart = JobsNow()
+End Sub
+
+' The time in milliseconds.
+Public Function JobsNow() As Double
+    JobsNow = CDbl(Date) * 86400000# + CDbl(Timer) * 1000#
+End Function
+
+' Puts a job at the end of the queue.
+Public Sub JobsAdd(ByVal job As Variant)
+    If waitingJobs Is Nothing Then JobsStart
+    waitingJobs.Add job
+End Sub
+
+' Runs the jobs and timers until none is left.
+Public Sub JobsRun()
+    Do While JobsStep()
+    Loop
+End Sub
+
+' Runs the next job, or the next timer when no job waits; False when nothing is left.
+Public Function JobsStep() As Boolean
+    Dim job As Variant, p As Object
+    If waitingJobs Is Nothing Then JobsStart
+    If waitingJobs.Count > 0 Then
+        job = waitingJobs(1)
+        waitingJobs.Remove 1
+        Select Case job(0)
+            Case "call"
+                job(1).Apply
+            Case "adopt"
+                PromiseReact job(2), Array("pass", job(1))
+            Case Else
+                PromiseReaction job(1), job(2)
+        End Select
+        JobsStep = True
+        Exit Function
+    End If
+    Do While rejectedPromises.Count > 0
+        Set p = rejectedPromises(1)
+        rejectedPromises.Remove 1
+        If Not p("handled") Then Err.Raise vbObjectError + 513, , ToText(p("value"))
+    Loop
+    JobsStep = TimerStep()
+End Function
+
+' Waits for the timer that is due first and runs it; False when there is none.
+Public Function TimerStep() As Boolean
+    Dim one As Variant, i As Long, first As Long
+    For i = 1 To waitingTimers.Count
+        If first = 0 Then first = i
+        If waitingTimers(i)(1) < waitingTimers(first)(1) Then first = i
+    Next
+    If first = 0 Then Exit Function
+    one = waitingTimers(first)
+    waitingTimers.Remove first
+    clockTime = one(1)
+    isWaiting = True
+    Do While JobsNow() < clockStart + clockTime
+        DoEvents
+    Loop
+    isWaiting = False
+    stoppedTimer = 0
+    CallWith one(3), one(4)
+    If one(2) > 0 And stoppedTimer <> one(0) Then
+        one(1) = clockTime + one(2)
+        waitingTimers.Add one
+    End If
+    TimerStep = True
+End Function
+
+' Calls a function value with the arguments of an array (up to three).
+Public Sub CallWith(ByVal f As Object, ByVal args As Variant)
+    Select Case UBound(args)
+        Case -1: f.Apply
+        Case 0: f.Apply args(0)
+        Case 1: f.Apply args(0), args(1)
+        Case Else: f.Apply args(0), args(1), args(2)
+    End Select
+End Sub
+
+' setTimeout, and setInterval when repeats: f runs once delay milliseconds have passed. Its number.
+Public Function TimerStart(ByVal f As Object, ByVal delay As Variant, ByVal repeats As Boolean, ParamArray args() As Variant) As Long
+    Dim ms As Double, given As Variant
+    If waitingTimers Is Nothing Then JobsStart
+    If IsNumeric(delay) Then ms = Fix(CDbl(delay))
+    If ms < 1 Or ms > 2147483647# Then ms = 1
+    given = args
+    lastTimer = lastTimer + 1
+    waitingTimers.Add Array(lastTimer, clockTime + ms, IIf(repeats, ms, 0), f, given)
+    TimerStart = lastTimer
+End Function
+
+' queueMicrotask(f).
+Public Sub QueueJob(ByVal f As Object)
+    JobsAdd Array("call", f)
+End Sub
+
+' A promise that nothing has settled: state 0, then 1 (fulfilled) or 2 (rejected).
+Public Function PromiseMake() As Object
+    Dim p As Object
+    Set p = CreateObject("Scripting.Dictionary")
+    p("[[PromiseState]]") = 0
+    p("value") = Empty
+    p("locked") = False
+    p("handled") = False
+    Set p("reactions") = New Collection
+    Set PromiseMake = p
+End Function
+
+' Whether a value is one of these promises.
+Public Function IsPromise(ByVal value As Variant) As Boolean
+    If Not IsObject(value) Then Exit Function
+    If TypeName(value) = "Dictionary" Then IsPromise = value.Exists("[[PromiseState]]")
+End Function
+
+' Gives a promise its state and value, and queues what waits for it.
+Public Sub PromiseSettle(ByVal p As Object, ByVal state As Long, ByVal value As Variant)
+    Dim reaction As Variant
+    If p("[[PromiseState]]") <> 0 Then Exit Sub
+    p("locked") = True
+    p("[[PromiseState]]") = state
+    If IsObject(value) Then Set p("value") = value Else p("value") = value
+    For Each reaction In p("reactions")
+        JobsAdd Array("react", p, reaction)
+    Next
+    Set p("reactions") = New Collection
+    If state = 2 And Not p("handled") Then
+        If rejectedPromises Is Nothing Then JobsStart
+        rejectedPromises.Add p
+    End If
+End Sub
+
+' resolve(value): a promise given as the value is waited for.
+Public Sub PromiseResolve(ByVal p As Object, Optional ByVal value As Variant)
+    If p("locked") Then Exit Sub
+    p("locked") = True
+    If IsMissing(value) Then
+        PromiseSettle p, 1, Empty
+    ElseIf Not IsPromise(value) Then
+        PromiseSettle p, 1, value
+    ElseIf value Is p Then
+        PromiseSettle p, 2, "Chaining cycle detected for promise #<Promise>"
+    Else
+        JobsAdd Array("adopt", p, value)
+    End If
+End Sub
+
+' reject(reason).
+Public Sub PromiseReject(ByVal p As Object, Optional ByVal reason As Variant)
+    If p("locked") Then Exit Sub
+    If IsMissing(reason) Then reason = Empty
+    PromiseSettle p, 2, reason
+End Sub
+
+' Promise.resolve(value): the value itself when it is a promise.
+Public Function PromiseOf(Optional ByVal value As Variant) As Object
+    If IsMissing(value) Then value = Empty
+    If IsPromise(value) Then
+        Set PromiseOf = value
+    Else
+        Set PromiseOf = PromiseMake()
+        PromiseResolve PromiseOf, value
+    End If
+End Function
+
+' Promise.reject(reason).
+Public Function PromiseRejected(Optional ByVal reason As Variant) As Object
+    Dim p As Object
+    Set p = PromiseMake()
+    PromiseReject p, reason
+    Set PromiseRejected = p
+End Function
+
+' Queues a reaction to a promise, now or when it is settled.
+Public Sub PromiseReact(ByVal p As Object, ByVal reaction As Variant)
+    p("handled") = True
+    If p("[[PromiseState]]") = 0 Then p("reactions").Add reaction Else JobsAdd Array("react", p, reaction)
+End Sub
+
+' Runs a reaction to a settled promise.
+Public Sub PromiseReaction(ByVal p As Object, ByVal reaction As Variant)
+    Dim state As Long
+    state = p("[[PromiseState]]")
+    Select Case reaction(0)
+        Case "then"
+            If reaction(state) Is Nothing Then
+                PromiseSettle reaction(3), state, p("value")
+            Else
+                PromiseCall reaction(3), reaction(state), p("value")
+            End If
+        Case "await"
+            reaction(1)("done") = True
+        Case "pass"
+            PromiseSettle reaction(1), state, p("value")
+        Case "finally"
+            PromiseFinally reaction(2), reaction(1), state, p("value")
+        Case "keep"
+            If state = 1 Then
+                PromiseSettle reaction(1), reaction(2), reaction(3)
+            Else
+                PromiseSettle reaction(1), 2, p("value")
+            End If
+        Case "join"
+            PromiseJoined reaction(1), reaction(2), state, p("value")
+    End Select
+End Sub
+
+' Settles a promise with what f gives for a value; f gives the promise itself while it goes on.
+Public Sub PromiseCall(ByVal p As Object, ByVal f As Object, ByVal value As Variant)
+    Dim result As Variant, reason As String
+    On Error GoTo Failed
+    LetAny result, f.Apply(value)
+    On Error GoTo 0
+    If IsObject(result) Then
+        If result Is p Then Exit Sub
+    End If
+    PromiseResolve p, result
+    Exit Sub
+Failed:
+    reason = Err.Description
+    Resume Rejected
+Rejected:
+    On Error GoTo 0
+    PromiseReject p, reason
+End Sub
+
+' new Promise(executor): run gets the promise and settles it.
+Public Function PromiseNew(ByVal run As Object) As Object
+    Dim p As Object, reason As String
+    Set p = PromiseMake()
+    Set PromiseNew = p
+    On Error GoTo Failed
+    run.Apply p
+    Exit Function
+Failed:
+    reason = Err.Description
+    Resume Rejected
+Rejected:
+    On Error GoTo 0
+    PromiseReject p, reason
+End Function
+
+' Starts an async function: run gets the promise that its result settles.
+Public Function PromiseStart(ByVal run As Object) As Object
+    Dim p As Object
+    Set p = PromiseMake()
+    PromiseCall p, run, p
+    Set PromiseStart = p
+End Function
+
+' The rest of an async function after an await: onValue goes on with the value awaited, onError
+' with what it was rejected with; p is the promise of the function.
+Public Function PromiseContinue(ByVal p As Object, ByVal awaited As Variant, Optional ByVal onValue As Object = Nothing, Optional ByVal onError As Object = Nothing) As Object
+    PromiseReact PromiseOf(awaited), Array("then", onValue, onError, p)
+    Set PromiseContinue = p
+End Function
+
+' p.then(onValue, onError) and p.catch(onError).
+Public Function PromiseThen(ByVal p As Variant, Optional ByVal onValue As Object = Nothing, Optional ByVal onError As Object = Nothing) As Object
+    Dim after As Object
+    Set after = PromiseMake()
+    PromiseReact PromiseOf(p), Array("then", onValue, onError, after)
+    Set PromiseThen = after
+End Function
+
+' p.finally(f).
+Public Function PromiseLast(ByVal p As Variant, ByVal f As Object) As Object
+    Dim after As Object
+    Set after = PromiseMake()
+    PromiseReact PromiseOf(p), Array("finally", f, after)
+    Set PromiseLast = after
+End Function
+
+' Runs the function of p.finally(f), then settles its promise as p was.
+Public Sub PromiseFinally(ByVal after As Object, ByVal f As Object, ByVal state As Long, ByVal value As Variant)
+    Dim result As Variant, reason As String, kept As Object
+    On Error GoTo Failed
+    LetAny result, f.Apply()
+    On Error GoTo 0
+    Set kept = PromiseMake()
+    PromiseReact PromiseOf(result), Array("keep", kept, state, value)
+    PromiseResolve after, kept
+    Exit Sub
+Failed:
+    reason = Err.Description
+    Resume Rejected
+Rejected:
+    On Error GoTo 0
+    PromiseReject after, reason
+End Sub
+
+' await value: runs what waits until the promise is settled; its value, or its reason as an error.
+Public Function PromiseAwait(Optional ByVal value As Variant) As Variant
+    Dim p As Object, mark As Object
+    Set p = PromiseOf(value)
+    Set mark = CreateObject("Scripting.Dictionary")
+    PromiseReact p, Array("await", mark)
+    Do Until mark.Exists("done")
+        If Not JobsStep() Then Err.Raise vbObjectError + 513, , "This await never ends: nothing is left that could settle its promise"
+    Loop
+    If p("[[PromiseState]]") = 2 Then Err.Raise vbObjectError + 513, , ToText(p("value"))
+    If IsObject(p("value")) Then Set PromiseAwait = p("value") Else PromiseAwait = p("value")
+End Function
+
+' Promise.all, race, any and allSettled of an array, as how says.
+Public Function PromiseJoin(ByVal items As Variant, ByVal how As String) As Object
+    Dim out As Object, group As Object, item As Variant, count As Long
+    Set out = PromiseMake()
+    Set group = CreateObject("Scripting.Dictionary")
+    If IsObject(items) Then items = items.Keys
+    group("how") = how
+    Set group("promise") = out
+    group("count") = UBound(items) - LBound(items) + 1
+    group("left") = group("count")
+    If group("count") = 0 Then
+        If how = "all" Or how = "allSettled" Then PromiseResolve out, Array()
+        If how = "any" Then PromiseReject out, "All promises were rejected"
+    End If
+    For Each item In items
+        PromiseReact PromiseOf(item), Array("join", group, count)
+        count = count + 1
+    Next
+    Set PromiseJoin = out
+End Function
+
+' One promise of a PromiseJoin is settled.
+Public Sub PromiseJoined(ByVal group As Object, ByVal index As Long, ByVal state As Long, ByVal value As Variant)
+    Dim all() As Variant, i As Long
+    Select Case group("how")
+        Case "race"
+            If state = 1 Then PromiseResolve group("promise"), value Else PromiseReject group("promise"), value
+            Exit Sub
+        Case "any"
+            If state = 1 Then PromiseResolve group("promise"), value
+        Case "all"
+            If state = 2 Then PromiseReject group("promise"), value
+            If IsObject(value) Then Set group(index) = value Else group(index) = value
+            If state = 2 Then Exit Sub
+        Case Else
+            If state = 1 Then
+                Set group(index) = NewObject("status", "fulfilled", "value", value)
+            Else
+                Set group(index) = NewObject("status", "rejected", "reason", value)
+            End If
+    End Select
+    If group("how") = "any" And state = 1 Then Exit Sub
+    group("left") = group("left") - 1
+    If group("left") > 0 Then Exit Sub
+    If group("how") = "any" Then
+        PromiseReject group("promise"), "All promises were rejected"
+        Exit Sub
+    End If
+    ReDim all(0 To group("count") - 1)
+    For i = 0 To UBound(all)
+        If IsObject(group(i)) Then Set all(i) = group(i) Else all(i) = group(i)
+    Next
+    PromiseResolve group("promise"), all
+End Sub

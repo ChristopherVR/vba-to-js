@@ -46,6 +46,10 @@ export class OperatorWriter {
 	}
 
 	unary(e: B.UnaryExpression): Out {
+		if (/^[-+~]$/.test(e.operator)) {
+			const refused = this.x.sub.dates.refused(e.argument, 'number');
+			if (refused) return refused;
+		}
 		switch (e.operator) {
 			case '-':
 				return unaryOut('-', this.x.write(e.argument));

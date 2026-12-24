@@ -12,9 +12,9 @@ const EXPRESSIONS: Readonly<Record<string, string>> = {
 	TaggedTemplateExpression:
 		'A tagged template has no VBA form when its tag is no plain name or reads strings.raw: call the tag function with the strings and the values',
 	Import:
-		'A dynamic import has no VBA form (all modules of a VBA project are loaded together): call the module directly',
+		"A dynamic import has a VBA form for a module of the program named by a constant path ('./x'): all modules of a VBA project are loaded together, so call the module directly",
 	ImportExpression:
-		'A dynamic import has no VBA form (all modules of a VBA project are loaded together): call the module directly',
+		"A dynamic import has a VBA form for a module of the program named by a constant path ('./x'): all modules of a VBA project are loaded together, so call the module directly",
 	MetaProperty: 'import.meta and new.target have no VBA form: pass what you need as an argument',
 	ClassExpression:
 		'A class expression inside other code has no VBA form: declare the class at the top level (it becomes a class module)',
@@ -84,26 +84,32 @@ export function refuseStatement(x: ExpressionWriter, s: B.Statement): void {
 
 /** Global names whose use has no VBA form, with why. */
 export const REFUSED_GLOBALS: Readonly<Record<string, string>> = {
-	eval: 'eval has no VBA form (VBA cannot run code made at run time): write the code itself, or Application.Run a procedure by name',
+	eval: 'eval has a VBA form for a constant text that is TypeScript; text made at run time has none (VBA cannot run it): write the code itself, or Application.Run a procedure by name',
 	Function:
-		'new Function has no VBA form (VBA cannot run code made at run time): write the function itself',
-	Symbol: 'Symbol has no VBA form: use a String key or a constant',
+		'new Function has a VBA form for constant texts that use only their parameters and globals; text made at run time has none (VBA cannot run it): write the function itself',
+	Symbol:
+		'This use of Symbol has no VBA form: Symbol(), Symbol.for and Symbol.keyFor have one; a well-known symbol needs a method with a plain name',
 	Proxy:
-		'Proxy has no VBA form (VBA cannot intercept member access): write a class whose Property procedures do the work',
+		'This Proxy has no VBA form (VBA cannot intercept member access): the handler must be an object literal of get, set, has, deleteProperty and ownKeys, or of apply on a function of the module. Otherwise write a class whose Property procedures do the work',
 	Reflect:
-		'Reflect has no VBA form: use CallByName to reach a member by name, or the member itself',
-	WeakRef: 'WeakRef has no VBA form: VBA objects live while something references them',
+		'This use of Reflect has no VBA form: get, set, has, deleteProperty, ownKeys, apply (with no other this) and construct (of a class of the program, with an array literal) have one',
+	WeakRef: 'This use of WeakRef has no VBA form: VBA objects live while something references them',
 	FinalizationRegistry: 'FinalizationRegistry has no VBA form: use Class_Terminate',
 	Atomics: 'Atomics has no VBA form: VBA runs one thread',
 	SharedArrayBuffer: 'SharedArrayBuffer has no VBA form: VBA runs one thread',
-	globalThis: 'globalThis has no VBA form: use the module or host object by name',
-	require: 'require has no VBA form: all modules of a VBA project are loaded together',
-	Promise: 'Promise has no VBA form (VBA runs one thread): call the function and use its value',
-	setTimeout: 'setTimeout has no VBA form: in Excel, Application.OnTime runs a procedure later',
+	globalThis:
+		'globalThis has a VBA form for a global of the language or a property the program gives it: use the module or host object by name',
+	require:
+		"require has a VBA form for a module of the program named by a constant path ('./x'): all modules of a VBA project are loaded together",
+	Promise:
+		'This use of Promise has no VBA form: new Promise, all, allSettled, any, race, resolve and reject have one',
+	setTimeout:
+		'setTimeout has a VBA form with a function and at most three arguments for it, and a text to run as code has none: give it a function',
 	setInterval:
-		'setInterval has no VBA form: in Excel, Application.OnTime runs a procedure later (schedule it again each time)',
-	fetch: 'fetch has no VBA form: use CreateObject("MSXML2.XMLHTTP") (Windows only)',
-	Intl: 'Intl has no VBA form: use Format with a pattern',
+		'setInterval has a VBA form with a function and at most three arguments for it, and a text to run as code has none: give it a function',
+	fetch:
+		'fetch has a VBA form with an object literal of method, headers and body as its options: what else a request needs has none (use CreateObject("MSXML2.ServerXMLHTTP.6.0"), Windows only)',
+	Intl: 'Intl has a VBA form for the format method of a NumberFormat or DateTimeFormat (of a value typed as a number or a Date): use Format with a pattern',
 };
 
 /** The reason a use of a global with no VBA form is refused, when `e` is one (and not a name of the program). */

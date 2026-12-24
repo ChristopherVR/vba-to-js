@@ -79,6 +79,8 @@ export class LambdaSite {
 	/** Adds a procedure the dispatcher can call; returns its Id. */
 	addTarget(procedure: string, params: number, returns: boolean, env: boolean): number {
 		void this.className;
+		// What Apply keeps a result with.
+		if (returns) this.ctx.generated.support.call('LetAny');
 		const id = this.targets.length + 1;
 		this.targets.push({ id, procedure, params, returns, env });
 		this.maxArgs = Math.max(this.maxArgs, params);

@@ -11,10 +11,13 @@ import { ARRAY_PROCEDURES } from './support-arrays';
 import { BASIC_PROCEDURES } from './support-basic';
 import { BIGINT_PROCEDURES } from './support-bigint';
 import { JSON_PROCEDURES } from './support-json';
+import { FETCH_PROCEDURES } from './support-fetch';
+import { LOCALE_PROCEDURES } from './support-locale';
 import { MATH_PROCEDURES } from './support-math';
 import type { SupportProcedure } from './support-procedure';
 import { PROXY_PROCEDURES } from './support-proxies';
 import { SYMBOL_PROCEDURES } from './support-symbols';
+import { JOB_PROCEDURES } from './support-jobs';
 import { PROMISE_PROCEDURES } from './support-promises';
 import { REGEXP_PROCEDURES } from './support-regexp';
 import { STRING_PROCEDURES } from './support-strings';
@@ -30,9 +33,12 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...REGEXP_PROCEDURES,
 	...JSON_PROCEDURES,
 	...BIGINT_PROCEDURES,
+	...JOB_PROCEDURES,
 	...PROMISE_PROCEDURES,
 	...SYMBOL_PROCEDURES,
 	...PROXY_PROCEDURES,
+	...FETCH_PROCEDURES,
+	...LOCALE_PROCEDURES,
 };
 
 export class SupportLibrary {

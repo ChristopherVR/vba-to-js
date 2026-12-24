@@ -112,10 +112,13 @@ describe('hand-written TypeScript', () => {
 				'export function* g(): Generator<number> {\n\twhile (true) yield 1;\n}\n',
 				/generator has no VBA form/,
 			],
-			["export function f(): void {\n\teval('1');\n}\n", /eval has no VBA form/],
-			["export function f(): void {\n\tconst s = Symbol('x');\n}\n", /Symbol has no VBA form/],
-			['export function f(o: object): void {\n\tconst p = new Proxy(o, {});\n}\n', /Proxy has no/],
-			["export function f(o: object): void {\n\tReflect.get(o, 'a');\n}\n", /Reflect has no/],
+			['export function f(s: string): void {\n\teval(s);\n}\n', /made at run time has none/],
+			['export function f(): void {\n\tconst s = Symbol.iterator;\n}\n', /Symbol has no VBA form/],
+			[
+				'export function f(o: object): void {\n\tconst p = new Proxy(o, { apply: 1 });\n}\n',
+				/Proxy has no/,
+			],
+			['export function f(o: object): void {\n\tReflect.getPrototypeOf(o);\n}\n', /Reflect has no/],
 			["export async function f(): Promise<void> {\n\tawait import('./x');\n}\n", /dynamic import/],
 			['function d(t: unknown): void {}\n@d\nexport class C {}\n', /decorator has no VBA form/],
 			[

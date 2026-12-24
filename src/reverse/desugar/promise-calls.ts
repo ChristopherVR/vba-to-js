@@ -9,6 +9,7 @@ import {
 	keyword,
 	listOf,
 	support,
+	supportName,
 	typeRef,
 	type SupportCall,
 } from './support-call';
@@ -27,6 +28,8 @@ type Promising = B.Node & { promises?: B.TSType | null };
 const nothing = (): B.Expression => ({ type: 'NullLiteral' }) as B.NullLiteral;
 
 export class PromiseCalls {
+	/** The requests whose place in the order is settled. */
+	private readonly requests = new WeakSet<B.Node>();
 	/** What variables are declared as, by name. */
 	private readonly variables = new Map<string, B.TSType>();
 
@@ -49,6 +52,7 @@ export class PromiseCalls {
 
 	/** Whether an expression is a promise, as far as the program tells. */
 	isPromise(e: B.Node): boolean {
+		if (supportName(e) === 'Fetch') return true;
 		if ((e as Promising).promises !== undefined) return true;
 		if (e.type === 'Identifier') return promised(this.variables.get(e.name)) !== null;
 		if (e.type === 'NewExpression')
@@ -70,6 +74,7 @@ export class PromiseCalls {
 		const known = (e as Promising).promises;
 		if (known !== undefined) return known;
 		if (e.type === 'Identifier') return promised(this.variables.get(e.name));
+		if (supportName(e) === 'Fetch') return (e as SupportCall).gives ?? null;
 		if (e.type === 'NewExpression') return e.typeParameters?.params[0] as B.TSType | null;
 		if (e.type !== 'CallExpression') return null;
 		const target = targetOf(e);
@@ -83,7 +88,11 @@ export class PromiseCalls {
 			if (name === 'allSettled') return listOf(settled());
 			return name === 'resolve' ? literalType(args[0]) : each;
 		}
-		if (name === 'then') return args[0] && isFunction(args[0]) ? this.functionGives(args[0]) : null;
+		if (name === 'then') {
+			const [f] = args;
+			if (!f || !isFunction(f)) return null;
+			return this.functionGives(f) ?? bodyText(f, this.gives(callee.object));
+		}
 		return name === 'finally' ? this.gives(callee.object) : null;
 	}
 
@@ -124,11 +133,19 @@ export class PromiseCalls {
 		if (n.type === 'AwaitExpression') return this.awaited(file, n);
 		if (n.type === 'ExpressionStatement') return this.statement(n);
 		if (n.type === 'NewExpression') {
-			if (n.callee.type === 'Identifier' && n.callee.name === 'Promise') return this.create(file, n);
+			if (n.callee.type === 'Identifier' && n.callee.name === 'Promise')
+				return this.create(file, n);
 			return;
 		}
 		if (n.type === 'ForOfStatement' && n.await) return this.each(file, n);
 		if (n.type !== 'CallExpression') return;
+		if (supportName(n) === 'Fetch') {
+			if (this.requests.has(n)) return;
+			// One that is not awaited at once: what fails is what the promise is rejected with.
+			this.requests.add(n);
+			const run = arrow([id(this.project.names.fresh('promise'))], n);
+			return keep(support('PromiseStart', [run]), typeRef(' Response'));
+		}
 		const target = targetOf(n);
 		if (target && this.names.routines.get(target)?.async) {
 			unmark(n);
@@ -164,7 +181,10 @@ export class PromiseCalls {
 			return keep(support('PromiseThen', made), gives);
 		}
 		if (name === 'catch' && args.length === 1)
-			return keep(support('PromiseThen', [object, nothing(), catches(args[0] as B.Expression)]), null);
+			return keep(
+				support('PromiseThen', [object, nothing(), catches(args[0] as B.Expression)]),
+				null,
+			);
 		if (name === 'finally' && args.length === 1)
 			return keep(support('PromiseLast', [object, args[0] as B.Expression]), this.gives(object));
 	}
@@ -183,6 +203,7 @@ export class PromiseCalls {
 
 	private awaited(file: HandFile, e: B.AwaitExpression): B.Node {
 		void file;
+		if (supportName(e.argument) === 'Fetch') this.requests.add(e.argument);
 		const gives = this.isPromise(e.argument) ? this.gives(e.argument) : this.ownResult(e.argument);
 		return support('PromiseAwait', [e.argument], gives);
 	}
@@ -209,6 +230,13 @@ export class PromiseCalls {
 		};
 	}
 
+	/** Text given where a function is wanted, which TypeScript would run as code. */
+	private isText(e: B.Expression): boolean {
+		if (e.type === 'StringLiteral' || e.type === 'TemplateLiteral') return true;
+		if (e.type === 'BinaryExpression') return true;
+		return e.type === 'Identifier' && this.variables.get(e.name)?.type === 'TSStringKeyword';
+	}
+
 	private timer(
 		n: B.CallExpression,
 		name: string,
@@ -216,7 +244,7 @@ export class PromiseCalls {
 	): B.Node | void {
 		if (!TIMERS.has(name)) return;
 		const [f, delay, ...more] = args as B.Expression[];
-		if (!f || f.type === 'StringLiteral' || f.type === 'TemplateLiteral' || more.length > 3) return;
+		if (!f || more.length > 3 || (!name.startsWith('clear') && this.isText(f))) return;
 		if (name === 'queueMicrotask') return support('QueueJob', [f]);
 		if (name.startsWith('clear')) return support('TimerStop', [f]);
 		const repeats = { type: 'BooleanLiteral', value: name === 'setInterval' } as B.BooleanLiteral;
@@ -236,7 +264,10 @@ export class PromiseCalls {
 			return arrow(
 				[id(value)],
 				block([
-					{ type: 'ExpressionStatement', expression: support(name, [id(p), id(value)]) } as B.Statement,
+					{
+						type: 'ExpressionStatement',
+						expression: support(name, [id(p), id(value)]),
+					} as B.Statement,
 				]),
 			);
 		};
@@ -282,16 +313,23 @@ export class PromiseCalls {
 			f.body.type === 'BlockStatement'
 				? f.body.body
 				: [{ type: 'ExpressionStatement', expression: f.body } as B.Statement];
-		const made = { ...f, params: [id(p)], body: { ...block([...before, ...body]), loc: f.body.loc }, expression: false };
+		const made = {
+			...f,
+			params: [id(p)],
+			body: { ...block([...before, ...body]), loc: f.body.loc },
+			expression: false,
+		};
 		return keep(support('PromiseNew', [made as unknown as B.Expression]), gives);
 	}
 }
 
 const zero = (): B.Expression => ({ type: 'NumericLiteral', value: 0 }) as B.NumericLiteral;
 
-const text = (value: string): B.StringLiteral => ({ type: 'StringLiteral', value }) as B.StringLiteral;
+const text = (value: string): B.StringLiteral =>
+	({ type: 'StringLiteral', value }) as B.StringLiteral;
 
-const keep = (call: SupportCall, promises: B.TSType | null): B.Node => Object.assign(call, { promises });
+const keep = (call: SupportCall, promises: B.TSType | null): B.Node =>
+	Object.assign(call, { promises });
 
 function promiseOf(gives: B.TSType): B.TSType {
 	return {
@@ -305,16 +343,20 @@ const settled = (): B.TSType =>
 	({ type: 'TSTypeLiteral', members: [], name: SETTLED }) as unknown as B.TSType;
 
 function literalType(e: B.Node | undefined): B.TSType | null {
-	const name = { NumericLiteral: 'Number', StringLiteral: 'String', TemplateLiteral: 'String', BooleanLiteral: 'Boolean' }[
-		e?.type as 'NumericLiteral'
-	] as 'Number' | undefined;
+	const name = {
+		NumericLiteral: 'Number',
+		StringLiteral: 'String',
+		TemplateLiteral: 'String',
+		BooleanLiteral: 'Boolean',
+	}[e?.type as 'NumericLiteral'] as 'Number' | undefined;
 	return name ? keyword(name) : null;
 }
 
 /** A callback whose first parameter takes the value a promise gives. */
 function takes(f: B.Expression, gives: B.TSType | null): B.Expression {
 	const [first] = isFunction(f) ? f.params : [];
-	if (gives && first?.type === 'Identifier' && !first.typeAnnotation) first.typeAnnotation = typed(gives);
+	if (gives && first?.type === 'Identifier' && !first.typeAnnotation)
+		first.typeAnnotation = typed(gives);
 	return isUndefined(f) ? nothing() : f;
 }
 
@@ -328,6 +370,18 @@ function catches(f: B.Expression): B.Expression {
 	const [first] = isFunction(f) ? f.params : [];
 	if (isFunction(f) && first?.type === 'Identifier') f.params[0] = typedError(first);
 	return f;
+}
+
+/** What `(r) => r.text()` gives of a Response: a text. */
+function bodyText(f: B.Function, given: B.TSType | null): B.TSType | null {
+	const { body } = f as B.ArrowFunctionExpression;
+	const last = body.type === 'BlockStatement' ? body.body.at(-1) : null;
+	const e = last ? (last.type === 'ReturnStatement' ? last.argument : null) : body;
+	const [r] = f.params;
+	if (e?.type !== 'CallExpression' || e.callee.type !== 'MemberExpression') return null;
+	if (r?.type !== 'Identifier' || !isNamed(e.callee.object, r.name)) return null;
+	if (given?.type !== 'TSTypeReference' || !isNamed(given.typeName, ' Response')) return null;
+	return isNamed(e.callee.property, 'text') ? keyword('String') : null;
 }
 
 const redeclared = (f: B.Function, name: string): boolean =>

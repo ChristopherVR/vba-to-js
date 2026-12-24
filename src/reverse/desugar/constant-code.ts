@@ -49,7 +49,8 @@ const note = (project: Project, file: HandFile, n: B.Node): void =>
 /** The text of a constant, or null. */
 function constant(e: B.Node | undefined): string | null {
 	if (e?.type === 'StringLiteral') return e.value;
-	if (e?.type === 'TemplateLiteral' && !e.expressions.length) return e.quasis[0]?.value.cooked ?? null;
+	if (e?.type === 'TemplateLiteral' && !e.expressions.length)
+		return e.quasis[0]?.value.cooked ?? null;
 	if (e?.type !== 'BinaryExpression' || e.operator !== '+') return null;
 	const [a, b] = [constant(e.left), constant(e.right)];
 	return a === null || b === null ? null : a + b;
@@ -86,7 +87,11 @@ function construction(e: B.Node): B.FunctionExpression | null {
 		parse(`(function () {\n${body}\n})`, PLUGINS);
 		const f = parseExpression(`function (${parts.join(',')}\n) {\n${body}\n}`, PLUGINS);
 		if (f.type !== 'FunctionExpression') return null;
-		const inner = find(f.body, (n): n is B.ThisExpression => n.type === 'ThisExpression', (n) => !isFunction(n));
+		const inner = find(
+			f.body,
+			(n): n is B.ThisExpression => n.type === 'ThisExpression',
+			(n) => !isFunction(n),
+		);
 		return inner.length ? null : f;
 	} catch {
 		return null;

@@ -1,0 +1,399 @@
+' warning substitute 3:9 A Proxy of an object is an object of a class with the members of a Dictionary, which call the traps
+' warning substitute 29:12 A Proxy of an object is an object of a class with the members of a Dictionary, which call the traps
+' warning substitute 31:17 A Proxy of a function is a function that calls the apply trap
+' warning substitute 33:15 A Proxy of an object is an object of a class with the members of a Dictionary, which call the traps
+' warning substitute 4:3 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 5:3 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 11:8 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 12:3 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 4:22 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 11:67 k in o is Dictionary.Exists
+' warning substitute 18:35 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 25:28 k in o is Dictionary.Exists
+' warning substitute 25:38 k in o is Dictionary.Exists
+' warning substitute 28:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 1:1 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 31:17 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 33:41 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 1:1 A function called where it is made is its body, written in place
+' warning substitute 33:48 filter is a loop over the array, with the callback written in place
+' ==== Proxies.bas
+Attribute VB_Name = "Proxies"
+' Proxies of an object, whose traps run for each member, and of a function.
+Private Function logged(ByVal o As Object, ByVal name As String) As Object
+    Dim env As ProxiesEnv
+    Set env = New ProxiesEnv
+    env.name = name
+    Set logged = TsSupport.ProxyNew(New TsProxy, o, TsSupport.MakeFunction(New ProxiesFn, 1, env), TsSupport.MakeFunction(New ProxiesFn, 2, env), TsSupport.MakeFunction(New ProxiesFn, 3, Nothing), TsSupport.MakeFunction(New ProxiesFn, 4, Nothing), Nothing)
+End Function
+
+Public Function TsLambdaloggedLambda(ByVal env As ProxiesEnv, ByVal target As Object, ByVal key As String, ByVal unused As Object) As Variant
+    Debug.Print TsSupport.ToText(env.name) & " " & "get" & " " & key
+    Dim value2 As Variant
+    TsSupport.LetAny value2, TsSupport.DictGet(target, key)
+    If IsObject(value2) Then Set TsLambdaloggedLambda = value2 Else TsLambdaloggedLambda = value2
+End Function
+
+Public Function TsLambdaloggedLambda2(ByVal env As ProxiesEnv, ByVal target As Object, ByVal key As String, ByVal value As Variant, ByVal unused2 As Object) As Variant
+    If key = "locked" Then
+        TsLambdaloggedLambda2 = False
+        Exit Function
+    End If
+    Debug.Print TsSupport.ToText(env.name) & " " & "set" & " " & key & " " & TsSupport.ToText(value)
+    If IsObject(value) Then Set target(key) = value Else target(key) = value
+    TsLambdaloggedLambda2 = True
+End Function
+
+Public Function TsLambdaloggedLambda3(ByVal target As Object, ByVal key As String) As Variant
+    Debug.Print "has" & " " & key
+    TsLambdaloggedLambda3 = target.Exists(key)
+End Function
+
+Public Function TsLambdaloggedLambda4(ByVal target As Object, ByVal key As String) As Variant
+    Debug.Print "del" & " " & key
+    TsLambdaloggedLambda4 = TsSupport.ReflectDelete(target, key)
+End Function
+
+Private Function add(ByVal a As Double, ByVal b As Double) As Double
+    add = a + b
+End Function
+Public Sub main()
+    Dim raw As Object
+    Set raw = TsSupport.NewObject("a", 1, "b", 2)
+    Dim p As Object
+    Set p = logged(raw, "P")
+    p("a") = 10
+    Debug.Print TsSupport.ToText(p("a") + TsSupport.DictGet(p, "b"))
+    p("a") = p("a") + 5
+    Const k = "zz"
+    p(k) = "dyn"
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(p, k)) & " " & TsSupport.ToText(raw("zz")) & " " & TsSupport.ToText(p.Exists("a")) & " " & TsSupport.ToText(p.Exists("q"))
+    TsSupport.DictDelete p, "b"
+    Debug.Print Join(p.Keys, ",")
+    On Error GoTo Catch
+    p("locked") = 1
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Dim eMessage As String
+    Dim eNumber As Long
+    eMessage = Err.Description
+    eNumber = Err.Number
+    Resume Caught
+Caught:
+    On Error GoTo 0
+    Debug.Print TsSupport.ToText(eMessage)
+Tried:
+    Dim d As Object
+    Set d = TsSupport.ProxyNew(New TsProxy, raw, TsSupport.MakeFunction(New ProxiesFn, 5, Nothing), Nothing, Nothing, Nothing, Nothing)
+    Debug.Print TsSupport.ToText(d("a")) & " " & TsSupport.ToText(d("missing"))
+    Dim traced As Object
+    Set traced = TsSupport.MakeFunction(New ProxiesFn, 6, Nothing)
+    Debug.Print TsSupport.ToText(traced.Apply(2, 3))
+    Dim keys As Object
+    Set keys = TsSupport.ProxyNew(New TsProxy, raw, Nothing, Nothing, Nothing, Nothing, TsSupport.MakeFunction(New ProxiesFn, 7, Nothing))
+    Debug.Print Join(keys.Keys, ",")
+End Sub
+
+Public Function TsLambdamainLambda(ByVal t As Object, ByVal k As String, ByVal r As Object) As Variant
+    Dim v
+    TsSupport.LetAny v, TsSupport.DictGet(t, k)
+    Dim value2 As Variant
+    TsSupport.LetAny value2, IIf(IsEmpty(v), "none", v)
+    If IsObject(value2) Then Set TsLambdamainLambda = value2 Else TsLambdamainLambda = value2
+End Function
+
+Public Function TsLambdamaintraced(ByVal arg As Double, ByVal arg2 As Double) As Variant
+    Dim result As Variant
+    Dim args As Variant
+    TsSupport.LetAny args, Array(arg, arg2)
+    Debug.Print "call" & " " & CStr(TsSupport.ArrayLength(args))
+    TsSupport.LetAny result, add(args(0), args(1)) * 2
+    TsLambdamaintraced = result
+End Function
+
+Public Function TsLambdamainLambda2(ByVal t As Object) As Variant
+    Dim items As Variant
+    items = t.Keys
+    Dim kept As Variant
+    Dim result As Boolean
+    Dim i As Long
+    kept = Array()
+    For i = LBound(items) To UBound(items)
+        Dim x As Variant
+        TsSupport.LetAny x, items(i)
+        result = x <> "zz"
+        If result Then TsSupport.ArrayPush kept, items(i)
+    Next
+    TsLambdamainLambda2 = kept
+End Function
+' ==== ProxiesEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ProxiesEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public name As Variant
+' ==== ProxiesFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ProxiesFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant, Optional ByVal a4 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, Proxies.TsLambdaloggedLambda(Env, a1, a2, a3)
+        Case 2
+            TsSupport.LetAny result, Proxies.TsLambdaloggedLambda2(Env, a1, a2, a3, a4)
+        Case 3
+            TsSupport.LetAny result, Proxies.TsLambdaloggedLambda3(a1, a2)
+        Case 4
+            TsSupport.LetAny result, Proxies.TsLambdaloggedLambda4(a1, a2)
+        Case 5
+            TsSupport.LetAny result, Proxies.TsLambdamainLambda(a1, a2, a3)
+        Case 6
+            TsSupport.LetAny result, Proxies.TsLambdamaintraced(a1, a2)
+        Case 7
+            TsSupport.LetAny result, Proxies.TsLambdamainLambda2(a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsProxy.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsProxy"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' An object read and written through the functions of a handler (new Proxy(target, handler)).
+Public Target As Object
+Public OnGet As Object
+Public OnSet As Object
+Public OnHas As Object
+Public OnDelete As Object
+Public OnKeys As Object
+
+Public Property Get Item(ByVal key As Variant) As Variant
+Attribute Item.VB_UserMemId = 0
+    Dim value As Variant
+    If OnGet Is Nothing Then
+        TsSupport.LetAny value, TsSupport.DictGet(Target, key)
+    Else
+        TsSupport.LetAny value, OnGet.Apply(Target, key, Me)
+    End If
+    If IsObject(value) Then Set Item = value Else Item = value
+End Property
+
+Public Property Let Item(ByVal key As Variant, ByVal value As Variant)
+    Store key, value
+End Property
+
+Public Property Set Item(ByVal key As Variant, ByVal value As Variant)
+    Store key, value
+End Property
+
+Public Function Exists(ByVal key As Variant) As Boolean
+    If OnHas Is Nothing Then Exists = Target.Exists(key) Else Exists = TsSupport.IsTruthy(OnHas.Apply(Target, key))
+End Function
+
+Public Sub Remove(ByVal key As Variant)
+    If OnDelete Is Nothing Then
+        TsSupport.DictDelete Target, key
+    ElseIf Not TsSupport.IsTruthy(OnDelete.Apply(Target, key)) Then
+        Err.Raise vbObjectError + 513, , "'deleteProperty' on proxy: trap returned falsish for property '" & key & "'"
+    End If
+End Sub
+
+Public Function Keys() As Variant
+    Dim out As Variant, key As Variant
+    If OnKeys Is Nothing Then
+        Keys = Target.Keys
+        Exit Function
+    End If
+    out = Array()
+    For Each key In OnKeys.Apply(Target)
+        If Target.Exists(key) Then TsSupport.ArrayPush out, key
+    Next
+    Keys = out
+End Function
+
+Public Function Items() As Variant
+    Dim out As Variant, key As Variant
+    out = Array()
+    For Each key In Me.Keys
+        TsSupport.ArrayPush out, Me.Item(key)
+    Next
+    Items = out
+End Function
+
+Public Property Get Count() As Long
+    Count = UBound(Me.Keys) + 1
+End Property
+
+Private Sub Store(ByVal key As Variant, ByVal value As Variant)
+    If OnSet Is Nothing Then
+        If IsObject(value) Then Set Target(key) = value Else Target(key) = value
+    ElseIf Not TsSupport.IsTruthy(OnSet.Apply(Target, key, value, Me)) Then
+        Err.Raise vbObjectError + 513, , "'set' on proxy: trap returned falsish for property '" & key & "'"
+    End If
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    Dim value As Variant
+    If TypeName(d) = "Dictionary" Then
+        If Not d.Exists(key) Then Exit Function
+    End If
+    LetAny value, d.Item(key)
+    If IsObject(value) Then Set DictGet = value Else DictGet = value
+End Function
+
+' Removes a key of a Dictionary (m.delete(k)); whether it was there.
+Public Function DictDelete(ByVal d As Object, ByVal key As Variant) As Boolean
+    If TypeName(d) = "Dictionary" Then
+        If Not d.Exists(key) Then Exit Function
+    End If
+    d.Remove key
+    DictDelete = True
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Reflect.deleteProperty(o, key) as a value: True, also for a key that is not there.
+Public Function ReflectDelete(ByVal o As Object, ByVal key As Variant) As Boolean
+    DictDelete o, key
+    ReflectDelete = True
+End Function
+
+' new Proxy(target, handler): the object of the class given, with the functions of the handler.
+Public Function ProxyNew(ByVal p As Object, ByVal target As Object, ByVal onGet As Object, ByVal onSet As Object, ByVal onHas As Object, ByVal onDelete As Object, ByVal onKeys As Object) As Object
+    Set p.Target = target
+    Set p.OnGet = onGet
+    Set p.OnSet = onSet
+    Set p.OnHas = onHas
+    Set p.OnDelete = onDelete
+    Set p.OnKeys = onKeys
+    Set ProxyNew = p
+End Function

@@ -23,6 +23,7 @@ import {
 } from './procedure-spec';
 import { StatementWriter } from './statements';
 import { readShadows } from './shadows';
+import { isNumber } from './substitutes/numbers';
 import { VARIANT } from './types';
 import { declare } from './variables';
 
@@ -141,6 +142,8 @@ export class ProcedureWriter {
 				s.declarations[0].id.name === name,
 		);
 		if (index < 0 || !allReturn(body, name, this.ctx)) return body;
+		if (this.ctx.handwritten && !startsEmpty(body[index] as B.VariableDeclaration, proc))
+			return body;
 		proc.resultVar = name;
 		proc.declare(name, { vbaName: proc.name, type: proc.resultType ?? VARIANT, ref: false });
 		return body.filter((_, i) => i !== index);
@@ -247,4 +250,15 @@ function allReturn(body: readonly B.Statement[], name: string, ctx: ModuleContex
 	};
 	visit(body);
 	return ok;
+}
+
+/** Whether a hand-written variable starts as the result of a VBA function does. */
+function startsEmpty(s: B.VariableDeclaration, proc: ProcedureContext): boolean {
+	const init = s.declarations[0]?.init;
+	const type = proc.resultType;
+	if (type?.array || type?.list || type?.object) return false;
+	if (!init) return false;
+	if (init.type === 'StringLiteral') return init.value === '' && type?.name === 'String';
+	if (init.type === 'BooleanLiteral') return !init.value && type?.name === 'Boolean';
+	return init.type === 'NumericLiteral' && init.value === 0 && !!type && isNumber(type.name);
 }

@@ -1,0 +1,136 @@
+' warning substitute 3:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 6:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 15:14 map is a loop over the array, with the callback written in place
+' warning substitute 3:14 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' ==== LocaleNumbers.bas
+Attribute VB_Name = "LocaleNumbers"
+Private initialised As Boolean
+' Numbers as a locale writes them, whatever the settings of the machine that runs the VBA.
+Private OPTS As Object
+Public Sub main()
+    If Not initialised Then Initialise
+    Const n = 1234567.891
+    Debug.Print TsSupport.NumberText(n, 0, 3, ".", ",") & " " & TsSupport.NumberText(n, 0, 3, ",", ".") & " " & TsSupport.NumberText(n, 2, 2, ".", ",")
+    Debug.Print TsSupport.ToText(TsSupport.NumberText(1234.5, 2, 2, ",", ".", "", ChrW(160) & ChrW(8364), "-", ChrW(160) & ChrW(8364)) = "1.234,50 €") & " " & CStr(Len(TsSupport.NumberText(-3, 2, 2, ",", ".", "", ChrW(160) & ChrW(8364), "-", ChrW(160) & ChrW(8364))))
+    Debug.Print TsSupport.NumberText(-1234.5, 2, 2, ".", ",", "$", "", "-$")
+    Debug.Print TsSupport.NumberText(0.256, 0, 0, ".", ",", "", "%", "-", "%", 3, 4, 1, True) & " " & TsSupport.NumberText(0.2567, 0, 1, ".", ",", "", "%", "-", "%", 3, 4, 1, True)
+    Debug.Print TsSupport.NumberText(1234567, 0, 3, ".", ",", "", "", "-", "", 2) & " " & TsSupport.NumberText(1234, 0, 3, ",", ".", "", "", "-", "", 3, 5) & " " & TsSupport.NumberText(12345, 0, 3, ",", ".", "", "", "-", "", 3, 5)
+    Debug.Print TsSupport.NumberText(2.5, 0, 0, ".", ",") & " " & TsSupport.NumberText(0, 0, 3, ".", ",") & " " & TsSupport.NumberText(-0.5, 0, 3, ".", ",")
+    Debug.Print TsSupport.NumberText(5, 0, 3, ".", ",", "", "", "-", "", 3, 4, 2) & " " & TsSupport.NumberText(1E+15, 0, 3, ".", ",") & " " & TsSupport.NumberText(1.005, 2, 2, ".", ",")
+    Debug.Print TsSupport.NumberText(1234.5, 0, 3, ".", "", "", "", "-", "", 0, 5) & " " & TsSupport.NumberText(-0.001, 2, 2, ".", ",")
+    Dim items As Variant
+    items = Array(1000, 2000.5)
+    Dim mapped As Variant
+    Dim result As String
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
+    For i = LBound(items) To UBound(items)
+        Dim v As Variant
+        TsSupport.LetAny v, items(i)
+        result = TsSupport.NumberText(v, 0, 3, ".", ",")
+        mapped(i - LBound(items)) = result
+    Next
+    Debug.Print Join(mapped, " ")
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    Set OPTS = TsSupport.NewObject("minimumFractionDigits", 2, "maximumFractionDigits", 2)
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' A number with least to most decimals, rounded half away from zero, and its groups marked. Without
+' marks of its own (decimalMark "") it takes those of the system.
+Public Function NumberText(ByVal value As Variant, ByVal least As Long, ByVal most As Long, Optional ByVal decimalMark As String = "", Optional ByVal groupMark As String = "", Optional ByVal before As String = "", Optional ByVal after As String = "", Optional ByVal beforeNegative As String = "-", Optional ByVal afterNegative As String = "", Optional ByVal size As Long = 3, Optional ByVal groupsFrom As Long = 4, Optional ByVal whole As Long = 1, Optional ByVal percent As Boolean = False) As String
+    Dim n As Variant, digits As String, decimals As String, sample As String, at As Long
+    If decimalMark = "" Then
+        decimalMark = Mid$(CStr(1.5), 2, 1)
+        sample = Format$(1000, "#,##0")
+        If Len(sample) = 5 Then groupMark = Mid$(sample, 2, 1) Else size = 0
+    End If
+    n = Abs(CDec(value))
+    If percent Then n = n * 100
+    n = Int(n * CDec("1" & String$(most, "0")) + CDec(1) / CDec(2))
+    digits = CStr(n)
+    If Len(digits) < most + whole Then digits = String$(most + whole - Len(digits), "0") & digits
+    decimals = Right$(digits, most)
+    digits = Left$(digits, Len(digits) - most)
+    Do While Len(decimals) > least And Right$(decimals, 1) = "0"
+        decimals = Left$(decimals, Len(decimals) - 1)
+    Loop
+    If size > 0 And Len(digits) >= groupsFrom Then
+        at = Len(digits) - 3
+        Do While at > 0
+            digits = Left$(digits, at) & groupMark & Mid$(digits, at + 1)
+            at = at - size
+        Loop
+    End If
+    If Len(decimals) > 0 Then digits = digits & decimalMark & decimals
+    If value < 0 Then NumberText = beforeNegative & digits & afterNegative Else NumberText = before & digits & after
+End Function

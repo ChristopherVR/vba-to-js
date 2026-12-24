@@ -2,6 +2,7 @@
 // a key of a Dictionary like any other text. Where a program gives an object a symbol as a key, what
 // lists the keys of an object leaves symbols out, as TypeScript does.
 import type * as B from '@babel/types';
+import { spanOf } from '../source';
 import { ownNamesOf } from './globals';
 import type { HandFile, Project } from './files';
 import { find, rewrite } from './rewrite';
@@ -30,11 +31,19 @@ export function symbols(project: Project): void {
 			}
 			return false;
 		});
+	const names = (e: B.Node): boolean =>
+		isSymbol(e) || (e.type === 'Identifier' && known.has(e.name));
+	for (const { node, file } of project.classes())
+		for (const m of node.body.body)
+			if ('computed' in m && m.computed && 'key' in m && names(m.key as B.Node))
+				file.bag.error(
+					'subset',
+					'A class member named by a symbol has no VBA form (a class module has names only): give it a plain name',
+					spanOf(m),
+				);
 	const asKey = (n: B.Node): boolean =>
 		(n.type === 'MemberExpression' && n.computed && names(n.property)) ||
 		(n.type === 'ObjectProperty' && !!n.computed && names(n.key));
-	const names = (e: B.Node): boolean =>
-		isSymbol(e) || (e.type === 'Identifier' && known.has(e.name));
 	if (project.files.some(({ program }) => find(program, (n): n is B.Node => asKey(n)).length))
 		for (const file of project.files) listings(file);
 }
@@ -65,7 +74,12 @@ function listings({ program }: HandFile): void {
 			const { left } = n;
 			if (left.type !== 'VariableDeclaration') return;
 			const keys = support('PlainKeys', [n.right], any);
-			return { ...n, type: 'ForOfStatement', right: keys, await: false } as unknown as B.ForOfStatement;
+			return {
+				...n,
+				type: 'ForOfStatement',
+				right: keys,
+				await: false,
+			} as unknown as B.ForOfStatement;
 		}
 		if (n.type !== 'CallExpression' || n.callee.type !== 'MemberExpression') return;
 		const { object, property } = n.callee;
@@ -79,7 +93,6 @@ function listings({ program }: HandFile): void {
 		if (object.name !== 'Object') return;
 		const procedure = { keys: 'PlainKeys', values: 'PlainValues', entries: 'PlainEntries' }[name];
 		if (procedure) return support(procedure, n.arguments, any);
-		if (name === 'getOwnPropertySymbols')
-			return support('SymbolKeys', n.arguments, any);
+		if (name === 'getOwnPropertySymbols') return support('SymbolKeys', n.arguments, any);
 	});
 }

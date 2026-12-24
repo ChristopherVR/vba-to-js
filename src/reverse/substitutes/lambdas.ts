@@ -165,7 +165,6 @@ export class LambdaWriter {
 		const kind = functionKind(fn, this.ctx);
 		const procedure = this.ctx.isClass ? `Self.${name}` : `${this.ctx.info.name}.${name}`;
 		const id = site.addTarget(procedure, fn.params.length, kind === 'Function', needsEnv);
-		if (kind === 'Function') this.ctx.generated.support.call('LetAny');
 		const entry: LambdaProcedure = { name, id, envParam };
 		site.hoisted.set(fn, entry);
 		const parent = a.parent.get(fn);

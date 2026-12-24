@@ -9,7 +9,12 @@ import { PROMISE, heldArray, typeNamed, type VbaType } from '../types';
 
 /** Procedures that give a promise. */
 const PROMISES = /^Promise(?:New|Start|Continue|Then|Last|Join|Of|Rejected)$/;
-const RESULTS: Readonly<Record<string, string>> = { TimerStart: 'Long', IsPromise: 'Boolean', ReflectSet: 'Boolean', ReflectDelete: 'Boolean' };
+const RESULTS: Readonly<Record<string, string>> = {
+	TimerStart: 'Long',
+	IsPromise: 'Boolean',
+	ReflectSet: 'Boolean',
+	ReflectDelete: 'Boolean',
+};
 
 const isErrorType = (t: B.TSType): boolean =>
 	t.type === 'TSTypeReference' &&
@@ -70,7 +75,8 @@ export class SupportCalls {
 	/** `s.toString()` of a symbol. */
 	private symbolCall(e: B.CallExpression): Out | null {
 		const c = e.callee;
-		if (c.type !== 'MemberExpression' || c.computed || c.property.type !== 'Identifier') return null;
+		if (c.type !== 'MemberExpression' || c.computed || c.property.type !== 'Identifier')
+			return null;
 		if (c.property.name !== 'toString' || !this.x.kindOf(c.object)?.symbol) return null;
 		return this.symbolText(c.object);
 	}

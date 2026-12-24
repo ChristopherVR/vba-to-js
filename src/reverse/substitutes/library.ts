@@ -229,6 +229,8 @@ export class LibraryWriter {
 	text(e: B.Expression): Out {
 		const t = this.x.kindOf(e);
 		if (t?.symbol) return this.x.sub.support.symbolText(e);
+		const date = this.x.sub.dates.refused(e, 'text');
+		if (date) return date;
 		const o = this.x.write(e);
 		if (isString(t) && !t?.list) return o;
 		if (t?.big) return atom(`CStr(${o.text})`);
