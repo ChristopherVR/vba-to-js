@@ -43,7 +43,7 @@ export function declaredLength(
 	return width ? { bytes: width * 2, vt: 8 } : undefined;
 }
 
-function isPlace(bound: BoundProgram, e: Expression): boolean {
+export function isPlace(bound: BoundProgram, e: Expression): boolean {
 	if (e.kind === 'CallOrIndex') return bound.invocation(e)?.kind === 'index';
 	if (e.kind !== 'Name' && e.kind !== 'MemberAccess') return false;
 	return PLACES.has(bound.binding(e)?.kind ?? '');

@@ -1,6 +1,7 @@
 // The translator's entry points: a whole project (so calls, types and ByRef writes across modules
 // are known) or one module, each module written as a TypeScript file with a source map and the
 // diagnostics of every construct that did not translate exactly.
+import { refusedValues } from '../order/refused-values';
 import type { BoundModule, BoundProcedure } from 'vba-interpreter/semantic';
 import { asyncName, isAwaited } from '../bridge/async';
 import { MODULE_METADATA } from '../bridge/names';
@@ -161,6 +162,8 @@ function writeModules(
 		...(resolved.constants ? { constants: resolved.constants } : {}),
 	});
 	const { bound } = project;
+	for (const d of refusedValues(bound))
+		project.diagnostics(d.module).add('error', 'semantic', d.message, d.span);
 	const facts = new ProgramFacts(bound);
 	const programNames = new ProgramNames(bound, (n) => valueName(n, resolved.naming), methods);
 	const objects = new ObjectFlow(bound, facts);

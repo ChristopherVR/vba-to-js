@@ -2,6 +2,7 @@
 // every module-level entity an identifier, emits constants and user-defined types in dependency
 // order, then each module's classes, procedures and registrations, and finally the module-state
 // initialiser. A construct it cannot lower becomes a compile diagnostic of its module.
+import { refusedValues } from '../../order/refused-values';
 import { forEachChild } from 'vba-interpreter/lang';
 import type {
 	BoundModule,
@@ -69,6 +70,7 @@ export class Compiler {
 		}
 		for (const [u, m] of new UdtOrder(bound).order())
 			guard(m, () => locate(u.declaration.span, () => out.types.push(this.udt(program, m, u))));
+		diagnostics.push(...refusedValues(bound));
 		// A module with compile errors (the binder's or the lowering's) is emitted as stubs that
 		// raise its error, so the rest of the program still runs.
 		const broken = new Set(diagnostics.map((d) => d.module));
