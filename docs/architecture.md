@@ -171,10 +171,15 @@ plain store. `// @vba` comments (`CommentCursor`) come back as the VBA lines the
 A hand-written file is first rewritten in its syntax tree by `reverse/desugar/`, before `ProgramInfo`
 reads it: a pass each for inheritance (`inherit.ts` copies the members of the base), static members
 (`statics.ts` moves them to the module), `#private` names, generators and iterators (`generators.ts` for those that can be a list, `steps/` for a class that stops at each `yield`: `decide.ts` chooses, `machine.ts` takes the body apart into states, `stepper.ts` writes the class, `consumers.ts` the loops and calls that use it), local classes and
-objects with methods, and tagged templates. What a pass leaves alone is refused by the writers.
+objects with methods, tagged templates, promises, timers, symbols, proxies, decorators, and classes that extend
+`Error`, `Map`, `Set` or `Array`. What a pass leaves alone is refused by the writers.
 `module-uses.ts` finds the variables of a file that its classes or other files use, so that they are
 Public and set before their first use. Last, `legal-names.ts` renames in the written text what Office
 refuses to have declared: keywords, which the writers put in brackets, and COM's own members.
+
+`reverse/order/` keeps TypeScript's order of evaluation: `effects.ts` and `functions.ts` work out what each
+operand reads and changes, and `OperandOrder` keeps an operand in a temporary when a later one would change it.
+An expression is written once, taken back with `checkpoint.ts`, and written again only when two operands meet.
 
 What VBA has no form for goes through `Substitutes` (`reverse/substitutes/`), one small class per
 construct family, each reporting a `substitute` warning: `IterationWriter` (`for ... in`, `for ...
@@ -182,9 +187,12 @@ of`), `LambdaWriter` and `Environments` (function values and closures, with `cap
 resolving which variables a closure shares and `lambda-site.ts` writing the `<Module>Fn` dispatcher
 and `<Module>Env` classes), `CallbackWriter` (array methods as loops), `ConditionalWriter`,
 `DestructureWriter`, `SpreadWriter`, `ErrorSubstitutes` (`try`, `throw`), `CollectionWriter`
-(Dictionaries), `LibraryWriter` (strings, arrays, numbers, `console`), `TypeTests`, and
+(Dictionaries), `LibraryWriter` (strings, arrays, numbers, `console`), `HeldArrays` and `JsonPlaces` (stores into an array or
+value that another object holds, which VBA would make in a copy), `locked-loops.ts` (loops that `For Each` would
+leave with their array locked), `TypeTests`, and
 `refusals.ts`, which gives each construct with no VBA form its reason. The procedures they need are
-collected by `SupportLibrary` (`reverse/support*.ts`) and written as one `TsSupport` module.
+collected by `SupportLibrary` (`reverse/support*.ts`) and written as one `TsSupport` module. The matcher for patterns beyond `VBScript.RegExp` (`support-pattern.ts`) and the
+queue of promises and timers (`support-promises.ts`) are part of it.
 
 ## Main classes of the compiler (under src/compile)
 
