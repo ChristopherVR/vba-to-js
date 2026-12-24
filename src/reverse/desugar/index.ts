@@ -25,6 +25,7 @@ import { OwnClass } from './own-class';
 import { ownNames } from './own-names';
 import { promises } from './promises';
 import { privateNames } from './private-names';
+import { libraryValues } from './library-values';
 import { proxies } from './proxies';
 import { regexpForms, type RegexpForms } from './regexps';
 import { restConstructors } from './rest-constructors';
@@ -63,6 +64,7 @@ export function desugar(
 	libraryTypes(project);
 	constantCode(project);
 	globals(project);
+	libraryValues(project);
 	// Before the symbols that are values: one that only names members is a name.
 	new ConstantKeys(project).apply();
 	symbols(project);

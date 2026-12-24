@@ -1,0 +1,366 @@
+' warning substitute 7:9 map is a loop over the array, with the callback written in place
+' warning substitute 7:9 map is a loop over the array, with the callback written in place
+' warning substitute 11:18 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 12:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 12:38 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 12:60 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 13:14 map is a loop over the array, with the callback written in place
+' warning substitute 1:1 Number(x) is CDbl(x), which fails on text that is not a number (TypeScript: NaN)
+' warning substitute 13:50 map is a loop over the array, with the callback written in place
+' warning substitute 14:14 filter is a loop over the array, with the callback written in place
+' warning substitute 14:60 map is a loop over the array, with the callback written in place
+' warning substitute 15:16 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 16:29 map is a loop over the array, with the callback written in place
+' warning substitute 16:64 map is a loop over the array, with the callback written in place
+' warning substitute 17:61 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 17:78 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 17:55 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 19:20 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 1:1 The rest parameter of a function that is a value is one array argument
+' warning substitute 1:1 parseInt is Fix(Val(s)): text that is not a number gives 0 (TypeScript: NaN)
+' ==== LibraryValues.bas
+Attribute VB_Name = "LibraryValues"
+' Functions of the JavaScript library used as values.
+Private Function apply(ByVal f As Object, ByVal n As Double) As Double
+    apply = f.Apply(n)
+End Function
+
+Private Function twice(ByVal Number As Object, ByRef xs As Variant) As Variant
+    Dim mapped2 As Variant
+    Dim result2 As Variant
+    Dim i2 As Long
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
+    For i = LBound(xs) To UBound(xs)
+        TsSupport.LetAny result, Number.Apply(xs(i), i - LBound(xs), xs)
+        If IsObject(result) Then Set mapped(i - LBound(xs)) = result Else mapped(i - LBound(xs)) = result
+    Next
+    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(mapped))
+    For i2 = LBound(mapped) To UBound(mapped)
+        TsSupport.LetAny result2, Number.Apply(mapped(i2), i2 - LBound(mapped), mapped)
+        If IsObject(result2) Then Set mapped2(i2 - LBound(mapped)) = result2 Else mapped2(i2 - LBound(mapped)) = result2
+    Next
+    twice = mapped2
+End Function
+
+Public Sub main()
+    Dim largest As Object
+    Set largest = TsSupport.MakeFunction(New LibraryValuesFn, 1, Nothing)
+    Debug.Print TsSupport.ToText(largest.Apply(1, 5, 3)) & " " & CStr(apply(TsSupport.MakeFunction(New LibraryValuesFn, 2, Nothing), 16)) & " " & CStr(apply(TsSupport.MakeFunction(New LibraryValuesFn, 3, Nothing), -2))
+    Dim items2 As Variant
+    Dim items As Variant
+    items = Array("1", "2.5")
+    Dim mapped As Variant
+    Dim result As Double
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
+    For i = LBound(items) To UBound(items)
+        Dim value As String
+        value = items(i)
+        result = CDbl(value)
+        mapped(i - LBound(items)) = result
+    Next
+    items2 = Array(1, 4, 9)
+    Dim mapped2 As Variant
+    Dim result2 As Double
+    Dim i2 As Long
+    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(items2))
+    For i2 = LBound(items2) To UBound(items2)
+        Dim value2 As Double
+        value2 = items2(i2)
+        result2 = Sqr(value2)
+        mapped2(i2 - LBound(items2)) = result2
+    Next
+    Debug.Print TsSupport.JoinText(mapped, ",") & " " & TsSupport.JoinText(mapped2, ",")
+    Dim items4 As Variant
+    Dim items3 As Variant
+    items3 = Array(0, "a", "", Nothing, 2)
+    Dim kept As Variant
+    Dim result3 As Boolean
+    Dim i3 As Long
+    kept = Array()
+    For i3 = LBound(items3) To UBound(items3)
+        Dim value3 As Variant
+        TsSupport.LetAny value3, items3(i3)
+        result3 = TsSupport.IsTruthy(value3)
+        If result3 Then TsSupport.ArrayPush kept, items3(i3)
+    Next
+    items4 = Array(1, True, "x")
+    Dim mapped3 As Variant
+    Dim result4 As String
+    Dim i4 As Long
+    mapped3 = TsSupport.NewArray(TsSupport.ArrayLength(items4))
+    For i4 = LBound(items4) To UBound(items4)
+        Dim value4 As Variant
+        TsSupport.LetAny value4, items4(i4)
+        result4 = TsSupport.ToText(value4)
+        mapped3(i4 - LBound(items4)) = result4
+    Next
+    Debug.Print CStr(TsSupport.ArrayLength(kept)) & " " & TsSupport.JoinText(mapped3, "|")
+    Dim parse As Object
+    Set parse = TsSupport.MakeFunction(New LibraryValuesFn, 4, Nothing)
+    Dim items6 As Variant
+    Dim items5 As Variant
+    items5 = Array(1.5, 2.5)
+    Dim mapped4 As Variant
+    Dim result5 As Double
+    Dim i5 As Long
+    mapped4 = TsSupport.NewArray(TsSupport.ArrayLength(items5))
+    For i5 = LBound(items5) To UBound(items5)
+        Dim value5 As Double
+        value5 = items5(i5)
+        result5 = Int(value5)
+        mapped4(i5 - LBound(items5)) = result5
+    Next
+    items6 = Array(Array(1), 2)
+    Dim mapped5 As Variant
+    Dim result6 As Boolean
+    Dim i6 As Long
+    mapped5 = TsSupport.NewArray(TsSupport.ArrayLength(items6))
+    For i6 = LBound(items6) To UBound(items6)
+        Dim value6 As Variant
+        TsSupport.LetAny value6, items6(i6)
+        result6 = IsArray(value6)
+        mapped5(i6 - LBound(items6)) = result6
+    Next
+    Debug.Print TsSupport.ToText(parse.Apply("12px")) & " " & TsSupport.JoinText(mapped4, ",") & " " & TsSupport.JoinText(mapped5, ",")
+    Dim table As Object
+    Set table = TsSupport.NewObject("up", TsSupport.MakeFunction(New LibraryValuesFn, 5, Nothing), "down", TsSupport.MakeFunction(New LibraryValuesFn, 6, Nothing))
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(table, "up").Apply(1.2)) & " " & TsSupport.ToText(TsSupport.DictGet(table, "down").Apply(1.8))
+    Debug.Print Join(twice(TsSupport.MakeFunction(New LibraryValuesFn, 7, Nothing), Array(1, 2)), ",")
+End Sub
+
+Public Function TsLambdamainlargest(ByVal values As Variant) As Variant
+    Dim value As Variant
+    TsSupport.LetAny value, TsSupport.MaxOf(values)
+    If IsObject(value) Then Set TsLambdamainlargest = value Else TsLambdamainlargest = value
+End Function
+
+Public Function TsLambdamainLambda(ByVal value As Double) As Variant
+    TsLambdamainLambda = Sqr(value)
+End Function
+
+Public Function TsLambdamainLambda2(ByVal value As Double) As Variant
+    TsLambdamainLambda2 = Abs(value)
+End Function
+
+Public Function TsLambdamainparse(ByVal value As Variant) As Variant
+    TsLambdamainparse = Fix(Val(value))
+End Function
+
+Public Function TsLambdamainLambda3(ByVal value As Double) As Variant
+    TsLambdamainLambda3 = -Int(-value)
+End Function
+
+Public Function TsLambdamainLambda4(ByVal value As Double) As Variant
+    TsLambdamainLambda4 = Int(value)
+End Function
+
+Public Function TsLambdamainLambda5(ByVal n As Variant) As Variant
+    Dim value As Variant
+    TsSupport.LetAny value, n * 3
+    If IsObject(value) Then Set TsLambdamainLambda5 = value Else TsLambdamainLambda5 = value
+End Function
+' ==== LibraryValuesFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LibraryValuesFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, LibraryValues.TsLambdamainlargest(TsSupport.RestItems(a1, a2, a3))
+        Case 2
+            TsSupport.LetAny result, LibraryValues.TsLambdamainLambda(a1)
+        Case 3
+            TsSupport.LetAny result, LibraryValues.TsLambdamainLambda2(a1)
+        Case 4
+            TsSupport.LetAny result, LibraryValues.TsLambdamainparse(a1)
+        Case 5
+            TsSupport.LetAny result, LibraryValues.TsLambdamainLambda3(a1)
+        Case 6
+            TsSupport.LetAny result, LibraryValues.TsLambdamainLambda4(a1)
+        Case 7
+            TsSupport.LetAny result, LibraryValues.TsLambdamainLambda5(a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' What a rest parameter gets: the arguments given, without the missing ones at the end.
+Public Function RestItems(ParamArray items() As Variant) As Variant
+    Dim out As Variant, n As Long, i As Long
+    n = UBound(items)
+    Do While n >= 0
+        If Not IsMissing(items(n)) Or TypeName(items(n)) <> "Error" Then Exit Do
+        n = n - 1
+    Loop
+    out = Array()
+    For i = 0 To n
+        If IsMissing(items(i)) And TypeName(items(i)) = "Error" Then ArrayPush out, Empty Else ArrayPush out, items(i)
+    Next
+    RestItems = out
+End Function
+
+' The largest of the values (Math.max), looking inside arrays; Empty when there are none.
+Public Function MaxOf(ParamArray values() As Variant) As Variant
+    Dim v As Variant, item As Variant, started As Boolean
+    For Each v In values
+        If IsArray(v) Then
+            For Each item In v
+                If Not started Or item > MaxOf Then MaxOf = item: started = True
+            Next
+        ElseIf Not started Or v > MaxOf Then
+            MaxOf = v: started = True
+        End If
+    Next
+End Function

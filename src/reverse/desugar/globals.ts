@@ -24,7 +24,14 @@ export const uncast = (e: B.Node): B.Node =>
 		: e;
 
 /** The names a file or a function in it declares, which hide the globals of the same name. */
-export function ownNamesOf({ program }: HandFile): Set<string> {
+export function ownNamesOf(file: HandFile): Set<string> {
+	const out = fileNamesOf(file);
+	for (const f of find(file.program, isFunction)) for (const name of locals(f)) out.add(name);
+	return out;
+}
+
+/** The names a file declares outside its functions. */
+export function fileNamesOf({ program }: HandFile): Set<string> {
 	const out = new Set<string>();
 	for (const s of program.body) {
 		const d = declared(s);
@@ -37,7 +44,6 @@ export function ownNamesOf({ program }: HandFile): Set<string> {
 				for (const i of find(v.id, (n): n is B.Identifier => n.type === 'Identifier'))
 					out.add(i.name);
 	}
-	for (const f of find(program, isFunction)) for (const name of locals(f)) out.add(name);
 	return out;
 }
 
