@@ -512,6 +512,9 @@ export class AssignmentLowerer {
 					return [...pre, this.values.letDefault(this.L.value(target), ref)];
 				const v = set ? ref : this.stored(ref, b.field.type);
 				const udt = prop(this.L.exprs.names.object(target), 'v');
+				const { walkedFields } = this.L.ctx.program.analysis;
+				if (walkedFields.has(b.field) && !this.L.ctx.module.basic)
+					return [...pre, exprStmt(rtCall('hf', udt, lit(b.field.name), v))];
 				return [...pre, exprStmt(method(udt, 'set', lit(b.field.name), v))];
 			}
 			case 'procedure':

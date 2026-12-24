@@ -7,6 +7,7 @@
 //   one case per label or per resumable operation.
 // - `broken`: an absent jump target. Report it and raise error 445 when it runs.
 import type { Expression, Span, Statement } from 'vba-interpreter/lang';
+import { leavesLocked } from '../order/left-loops';
 import { forEachStatement, type BoundProcedure, type BoundProgram } from 'vba-interpreter/semantic';
 
 export type Shape =
@@ -99,7 +100,9 @@ export function shapeOf(proc: BoundProcedure, bound: BoundProgram): Shape {
 		if (JUMPS.has(s.kind)) jumps.push(s);
 		if (s.kind === 'OnError' && s.action === 'goto') onErrors.push(s);
 	});
+	const left = !proc.module.basic && leavesLocked(bound, proc);
 	if (
+		!left &&
 		jumps.length === 0 &&
 		onErrors.length === 0 &&
 		!(numbered && next) &&
@@ -112,9 +115,16 @@ export function shapeOf(proc: BoundProcedure, bound: BoundProgram): Shape {
 		if (s.kind === 'Label') topIndex.set(labelKey(s.label.name), i);
 	});
 	const handler = handlerShape(body, jumps, onErrors, topIndex);
-	if (handler?.kind === 'handler' && !numbered && !(handler.next && complex)) return handler;
+	if (
+		handler?.kind === 'handler' &&
+		!left &&
+		!numbered &&
+		!(handler.next && complex) &&
+		(proc.module.basic || !leavesLocked(bound, proc, afterErrors(body, handler)))
+	)
+		return handler;
 	const subroutines = subroutineShape(body, jumps, onErrors, topIndex);
-	if (subroutines && jumps.length > 0 && !next) return subroutines;
+	if (subroutines && jumps.length > 0 && !next && !left) return subroutines;
 	// Top-level cases suffice unless a target or a return address is nested.
 	let interior = false;
 	for (const s of [...jumps, ...onErrors]) {
@@ -138,7 +148,9 @@ export function shapeOf(proc: BoundProcedure, bound: BoundProgram): Shape {
 	}
 	const resume = jumps.some((j) => j.kind === 'Resume');
 	const track = next || jumps.some((j) => j.kind === 'Resume' && j.action !== 'label');
-	const blocks = interior || (nested && (track || numbered || nestedDirective));
+	const caught =
+		onErrors.length > 0 && !proc.module.basic && leavesLocked(bound, proc, body, resume);
+	const blocks = interior || left || caught || (nested && (track || numbered || nestedDirective));
 	return {
 		kind: 'machine',
 		handlers: onErrors.length > 0 || next || resume || nestedDirective,
@@ -146,6 +158,12 @@ export function shapeOf(proc: BoundProcedure, bound: BoundProgram): Shape {
 		blocks,
 	};
 }
+
+/** What runs once an error has left a loop of the protected region: the handler, and the cleanup. */
+const afterErrors = (
+	body: readonly Statement[],
+	{ handler, resume }: Extract<Shape, { kind: 'handler' }>,
+): readonly Statement[] => body.slice(resume < 0 ? handler : Math.min(resume, handler));
 
 /**
  * GoSub targets as nested functions: only GoSub and Return jumps; each target a top-level label

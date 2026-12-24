@@ -698,7 +698,7 @@ End Sub
 --- prints
  1 
  10 This array is fixed or temporarily lockedVariant()
- 10 t
+error 10
 === foreach array variable
 --- M standard
 Sub Main()
@@ -734,9 +734,9 @@ list = Array(3)
 Debug.Print list(0)
 End Sub
 --- prints
- 0 
- 0 
- 2 
+ 10 
+ 10 
+ 1 
  10 
  10 
  10 

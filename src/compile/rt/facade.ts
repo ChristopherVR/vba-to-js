@@ -61,6 +61,7 @@ import {
 	brokenEach,
 	refuseElements,
 	each,
+	freeEach,
 	forBound,
 	forContinues,
 	forType,
@@ -68,7 +69,7 @@ import {
 import type { Reach } from './let';
 import { ConvertedRef, LentRef, writeBack } from './held-cell';
 import { isObjectPlace } from './addresses';
-import { hs } from './lifetime';
+import { hf, hs } from './lifetime';
 import { whileAllHeld } from './holding';
 import { heldBy } from './pins';
 import { named, namedRef } from './host-arguments';
@@ -367,7 +368,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		eventSlot: () => new EventSlot(s.entry, s.events, s.connections),
 		handlers: (entries: readonly unknown[]) => handlerMap(s.adapter, entries),
 		each,
-		eachBroken: () => brokenEach(),
+		eachBroken: brokenEach,
+		eachFree: freeEach,
 		eachFails: ({ code = 92 }: BrokenCursor) => er.raise(code),
 		eachTakes: (ref: Ref, broken?: BrokenCursor) => {
 			if (ofOtherType(ref)) refuseElements(broken);
@@ -455,6 +457,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		sy,
 		sw: s.life.sw,
 		hs,
+		hf,
 		ws: s.life.ws,
 		hd: s.life.hd,
 		rl: s.life.rl,

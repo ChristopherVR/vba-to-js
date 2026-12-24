@@ -47,6 +47,18 @@ export class MachineBlocks {
 		return { slot: args[0].value, args: args.slice(1) };
 	}
 
+	/** The collection of a For Each: `withSubject(id, flow.vacant(slot, items), true)` holds `items`. */
+	private walked(source: B.Node, copy: boolean): string {
+		const { x, ctx } = this.st;
+		const held = source.type === 'CallExpression' ? source.arguments[1] : undefined;
+		const items = (this.method(held, 'vacant')?.args[0] ?? source) as B.Expression;
+		const text = x.text(items);
+		// The loop copies what `Me.A` returns, but walks the variable `A` itself.
+		if (!copy || items.type !== 'MemberExpression' || items.object.type !== 'ThisExpression')
+			return text;
+		return ctx.info.cls?.members.get(text.toLowerCase())?.kind === 'field' ? `Me.${text}` : text;
+	}
+
 	private start(kind: Block, header: string, value = '') {
 		this.st.emit(header);
 		this.st.w.indent();
@@ -141,7 +153,10 @@ export class MachineBlocks {
 				const open = this.method(body[1], 'openEach');
 				if (body.length !== 2 || !open || open.args.length < 1 || close?.slot !== open.slot)
 					return bad();
-				this.collection = { slot: open.slot, source: x.text(open.args[0]!) };
+				this.collection = {
+					slot: open.slot,
+					source: this.walked(open.args[0]!, close?.args[0]?.type === 'StringLiteral'),
+				};
 				return true;
 			}
 			case 'fetch': {

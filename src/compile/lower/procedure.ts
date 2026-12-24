@@ -110,9 +110,9 @@ export class ProcedureCompiler {
 			const sink = new FlatSink(exitValue);
 			new StatementLowerer(L, sink).body(statements);
 			try {
-				const { instructions, flat } = sink;
+				const { instructions } = sink;
 				const collect = ctx.lifetime ? [collectQueue(L)] : [];
-				const loop = new ControlFlowLowerer(instructions, flat.cursors, collect).lower(exitValue());
+				const loop = new ControlFlowLowerer(instructions, collect).lower(exitValue());
 				const block = debugFrame(ctx, L, loop);
 				if (!sink.finalizer.length) return block;
 				return [{ k: 'try', block, param: null, handler: null, finalizer: sink.finalizer }];

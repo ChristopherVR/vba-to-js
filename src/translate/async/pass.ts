@@ -96,7 +96,11 @@ export class AwaitPass {
 		proc: Unit,
 		s: { readonly body: readonly Stmt[]; readonly returnType?: string | undefined },
 	) {
-		this.scope = { unit: proc, nested: new Map(), cursors: this.helpers.waitingCursors(s.body) };
+		this.scope = {
+			unit: proc,
+			nested: new Map(),
+			cursors: this.helpers.waitingCursors(proc, s.body),
+		};
 		const body = this.body(s.body);
 		if (!this.plan.has(proc)) return { body, returnType: s.returnType };
 		return { body, async: true, returnType: `Promise<${s.returnType ?? 'void'}>` };

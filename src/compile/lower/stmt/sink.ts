@@ -28,8 +28,6 @@ export interface LoopSpec {
 	readonly cleanup?: readonly JsStmt[];
 	/** The procedure does what `cleanup` does when it leaves the loop itself. */
 	readonly unprotected?: boolean;
-	/** Flat only: a cursor to tell when a jump leaves the loop. */
-	readonly cursor?: JsId;
 }
 
 export interface IfArm {
@@ -194,7 +192,6 @@ export class FlatSink implements FlowSink {
 		}
 		this.loops.pop();
 		this.flat.label(end);
-		if (spec.cursor) this.flat.cursors.push({ id: spec.cursor, from: top, to: end });
 		if (cleanup.length > 0) {
 			this.flat.code(cleanup, -1);
 			if (!spec.unprotected) this.finalizer.push(...cleanup);

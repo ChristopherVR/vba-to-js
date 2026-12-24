@@ -27,6 +27,7 @@ import type {
 	LibraryFunction,
 	ParamSymbol,
 	StaticType,
+	UdtFieldSymbol,
 	UdtSymbol,
 	VariableSymbol,
 } from 'vba-interpreter/semantic';
@@ -103,6 +104,8 @@ interface ProcScan {
 	fillsFromFiles: boolean;
 }
 
+const WALKED: ReadonlySet<string> = new Set(['variable', 'implicit', 'param', 'result']);
+
 export class ProgramAnalysis {
 	readonly asyncProcs = new Set<BoundProcedure>();
 	readonly byValueParams = new Set<ParamSymbol>();
@@ -120,6 +123,8 @@ export class ProgramAnalysis {
 	readonly asked = new Set<BoundProcedure>();
 	/** The Variants some For Each walks: none takes another value inside its loop (error 10). */
 	readonly walked = new Set<VariableSymbol | ParamSymbol>();
+	/** The Variant fields of records some For Each walks, which take none then either. */
+	readonly walkedFields = new Set<UdtFieldSymbol>();
 	/**
 	 * Some class has a typed ByRef parameter, which a late-bound call can give a Variant: references
 	 * to Variants say that they are. A For Each into a ByRef Variant parameter asks them too.
@@ -270,8 +275,10 @@ export class ProgramAnalysis {
 	private walks(e: Expression): void {
 		if (e.kind === 'Paren') return this.walks(e.expression);
 		const b = this.bound.binding(e);
-		if (b?.kind !== 'variable' && b?.kind !== 'implicit' && b?.kind !== 'param') return;
-		if (b.symbol.type.kind === 'variant') this.walked.add(b.symbol);
+		if (b?.kind === 'udtField') this.walkedFields.add(b.field);
+		if (!b || !('symbol' in b) || !WALKED.has(b.kind)) return;
+		const symbol = b.symbol as VariableSymbol | ParamSymbol;
+		if (symbol.type.kind === 'variant') this.walked.add(symbol);
 	}
 
 	private isLazy(module: string): boolean {

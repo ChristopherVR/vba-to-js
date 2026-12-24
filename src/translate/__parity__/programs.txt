@@ -15941,3 +15941,1057 @@ own field 6 TrueFalse
 largest 0 TrueFalse
 past it 6 TrueFalse
 trapped 6 TrueFalse
+=== a loop left by GoTo keeps its variable locked
+--- M standard
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, u() As Long, fx(2) As Long, i As Long
+ReDim t(2): ReDim u(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For Each b In ys
+If b >= 0 Then GoTo out
+Next
+out:
+E 1
+ys(1) = 9: E 2
+ys = 5: E 3
+Erase ys: E 4
+ReDim ys(4): E 5
+ReDim Preserve ys(4): E 6
+Set ys = Nothing: E 7
+Debug.Print TypeName(ys)
+c = ys: E 8
+c = 5: E 9
+c = ys: ReDim Preserve c(5): E 10
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1  0 
+ 2  0 
+ 3  10 
+ 4  10 
+ 5  10 
+ 6  10 
+ 7  10 
+Variant()
+ 8  0 
+ 9  0 
+ 10  0 
+=== a loop left by GoTo keeps a typed array locked
+--- M standard
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, u() As Long, fx(2) As Long, i As Long
+ReDim t(2): ReDim u(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For Each b In t
+If b >= 0 Then GoTo out
+Next
+out:
+E 1
+t(1) = 9: E 2
+ReDim t(4): E 3
+ReDim Preserve t(4): E 4
+Erase t: E 5
+t = u: E 6
+u = t: E 7
+ReDim u(5): E 8
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1  0 
+ 2  0 
+ 3  10 
+ 4  10 
+ 5  10 
+ 6  10 
+ 7  0 
+ 8  0 
+=== two loops over a locked variable
+--- M standard
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, u() As Long, fx(2) As Long, i As Long
+ReDim t(2): ReDim u(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For Each b In ys
+If b >= 0 Then GoTo out
+Next
+out:
+E 1
+For Each c In ys
+Debug.Print c;
+Next
+E 2
+ys = 5: E 3
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1  0 
+ 1  2  3  2  0 
+ 3  10 
+=== a left loop runs again over another variable
+--- M standard
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, u() As Long, fx(2) As Long, i As Long
+ReDim t(2): ReDim u(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For n = 1 To 4
+If n > 1 Then c = zs Else c = ys
+E 8
+For Each b In c
+If b = 2 Then GoTo o
+Debug.Print n & b;
+Next
+o:
+E n
+Next
+c = 5: E 9
+ys = 5: E 10
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 8  0 
+11 1  0 
+ 8  10 
+21 2  0 
+ 8  10 
+31 3  0 
+ 8  10 
+41 4  0 
+ 9  10 
+ 10  0 
+=== a left loop over a value cannot start again
+--- M standard
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, u() As Long, fx(2) As Long, i As Long
+ReDim t(2): ReDim u(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For n = 1 To 5
+For Each b In Array(1, 2, 3)
+If n = 2 And b = 2 Then GoTo o
+Debug.Print n & b;
+Next
+o:
+E n
+Next
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+111213 1  0 
+21 2  0 
+3233 3  10 
+414243 4  0 
+515253 5  0 
+=== a left loop over the array of a function
+--- M standard
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, u() As Long, fx(2) As Long, i As Long
+ReDim t(2): ReDim u(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For n = 1 To 4
+For Each b In Split("a,b", ",")
+If n = 1 Then GoTo o
+Debug.Print n & b;
+Next
+o:
+E n
+Next
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1  0 
+2a2b 2  10 
+3a3b 3  0 
+4a4b 4  0 
+=== a jump back into a left loop
+--- M standard
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, u() As Long, fx(2) As Long, i As Long
+ReDim t(2): ReDim u(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For Each b In ys
+If b = 2 Then GoTo o
+x:
+Debug.Print b;
+Next
+E 1
+ys = 5: E 2
+Exit Sub
+o:
+E 3
+ys = 6: E 4
+GoTo x
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1  3  0 
+ 4  10 
+ 2  3  1  0 
+ 2  0 
+=== an inner loop left again and again
+--- M standard
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, u() As Long, fx(2) As Long, i As Long
+ReDim t(2): ReDim u(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For Each a In ys
+For Each b In zs
+If b = 5 Then GoTo o
+Debug.Print a & b;
+Next
+o:
+E a
+zs = 1: E 8
+Next
+E 9
+ys = 1: E 10
+zs = 1: E 11
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+14 1  0 
+ 8  10 
+24 2  0 
+ 8  10 
+34 3  0 
+ 8  10 
+ 9  0 
+ 10  0 
+ 11  10 
+=== Exit Do out of For Each
+--- M standard
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, u() As Long, fx(2) As Long, i As Long
+ReDim t(2): ReDim u(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+Do
+For Each b In ys
+Exit Do
+Next
+Loop
+ys = 1: E 1
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1  10 
+=== Return out of For Each
+--- M standard
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, u() As Long, fx(2) As Long, i As Long
+ReDim t(2): ReDim u(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For n = 1 To 3
+GoSub g
+E n
+Next
+ys = 1: E 9
+Exit Sub
+g:
+For Each b In ys
+Debug.Print b;
+If b = 2 Then Return
+Next
+Return
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1  2  1  0 
+ 1  2  2  0 
+ 1  2  3  0 
+ 9  10 
+=== the lock of a loop ends with its procedure
+--- M standard
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, u() As Long, fx(2) As Long, i As Long
+ReDim t(2): ReDim u(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For n = 1 To 3
+Q ys: E n
+Next
+ys = 1: E 9
+For n = 1 To 3
+R ys, n: E n
+Next
+ys = 1: E 9
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+Sub Q(x)
+Dim b
+For Each b In x
+GoTo o
+Next
+o:
+x = 5: E 7
+End Sub
+Sub R(x, n)
+Static s
+Dim b
+s = x
+E 5
+For Each b In s
+If n = 1 Then GoTo o
+Next
+o:
+End Sub
+--- prints
+ 1  10 
+ 2  10 
+ 3  10 
+ 9  0 
+ 5  0 
+ 1  13 
+ 5  0 
+ 2  13 
+ 5  0 
+ 3  13 
+ 9  0 
+=== an element locked by a left loop
+--- M standard
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, u() As Long, fx(2) As Long, i As Long
+ReDim t(2): ReDim u(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+Dim w(1)
+w(0) = Array(1, 2)
+For Each b In w(0)
+If b = 1 Then GoTo o
+Next
+o:
+w(0) = 5: E 1
+w(1) = 5: E 2
+Erase w: E 3
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1  10 
+ 2  0 
+ 3  0 
+=== a left loop over one element and another
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, i As Long
+ReDim t(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+Dim w(1): w(0) = ys: w(1) = zs
+For n = 0 To 1
+For Each b In w(n)
+If b > 0 Then GoTo o
+Next
+o:
+E n
+Next
+w(0) = 5: E 8
+w(1) = 5: E 9
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 0  0 
+ 1  0 
+ 8  0 
+ 9  10 
+=== a left loop over the field of an object
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, i As Long
+ReDim t(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+Dim k As New K: k.A = ys
+For n = 1 To 3
+For Each b In k.A
+If n = 1 And b >= 1 Then GoTo o
+Debug.Print n & b;
+Next
+o:
+E n
+Next
+k.A = 1: E 9
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+
+--- K class
+Public A
+Public Property Get P()
+P = A
+End Property
+--- prints
+ 1  0 
+212223 2  10 
+313233 3  0 
+ 9  0 
+=== a left loop over the field of a record
+--- M standard
+Private Type R
+A As Variant
+End Type
+Dim r1 As R
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, i As Long
+ReDim t(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+r1.A = ys
+For Each b In r1.A
+GoTo o
+Next
+o:
+r1.A = 1: E 9
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 9  10 
+=== a left loop over a function of many kinds
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, i As Long
+ReDim t(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For n = 1 To 6
+For Each b In G(n)
+If n = 1 And b >= 1 Then GoTo o
+Debug.Print n & b;
+Next
+o:
+E n
+Next
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+Function G(n)
+Select Case n
+Case 1: G = Array(1, 2, 3)
+Case 2, 3, 4: Set G = New Collection: G.Add 7: G.Add 8
+Case 5: G = Array(4)
+Case 6: G = 5
+End Select
+End Function
+--- prints
+ 1  0 
+212223 2  10 
+3738 3  0 
+4748 4  0 
+54 5  0 
+6 6  92 
+=== a handler that resumes outside the loop
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, i As Long
+ReDim t(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error GoTo h
+For Each b In ys
+If b = 2 Then Err.Raise 5
+Debug.Print b;
+Next
+o: On Error Resume Next
+ys = 1: E 1
+Exit Sub
+h: Debug.Print "h"; Err.Number
+Resume o
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1 h 5 
+ 1  10 
+=== left loops of a recursive procedure
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, i As Long
+ReDim t(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+S ys, 3
+ys = 1: E 9
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+Sub S(x, ByVal n)
+Dim b
+On Error Resume Next
+For Each b In x
+GoTo o
+Next
+o:
+If n > 0 Then S x, n - 1
+x = 5
+E n
+End Sub
+--- prints
+ 0  10 
+ 1  10 
+ 2  10 
+ 3  10 
+ 9  0 
+=== a left loop that fails to start twice
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, i As Long
+ReDim t(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For n = 1 To 6
+For Each b In F()
+If n < 4 Then GoTo o
+Debug.Print n & b;
+Next
+o:
+E n
+Next
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1  0 
+ 2  10 
+ 3  10 
+414243 4  10 
+515253 5  0 
+616263 6  0 
+=== Exit Do inside a left loop
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, i As Long
+ReDim t(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For n = 1 To 3
+For Each b In F()
+Do
+If n = 1 Then GoTo o
+Exit Do
+Loop
+Next
+o:
+E n
+Next
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1  0 
+ 2  10 
+ 3  0 
+=== left loops in a GoSub
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, i As Long
+ReDim t(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+For n = 1 To 3
+For Each b In F()
+GoSub s
+If n = 1 Then GoTo o
+Next
+o:
+E n
+Next
+Exit Sub
+s:
+For Each c In F()
+If n = 2 Then Return
+Next
+Return
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1  0 
+ 2  10 
+ 3  10 
+=== an error leaves the loop locked for the handler
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, ys, zs, t() As Long, i As Long
+ReDim t(2): ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error GoTo h
+again:
+n = n + 1
+For Each b In ys
+If n < 3 Then Err.Raise 5
+Debug.Print b;
+Next
+ys = 1: Debug.Print "end"
+Exit Sub
+h: Debug.Print "h"; Err.Number
+ys = 2
+Resume again
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+h 5 
+error 10
+=== an error that leaves a loop keeps the lock
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, x
+a = Array(1, 2)
+For Each x In a
+On Error GoTo Done
+Err.Raise 5
+Next
+Done: a = 7
+Debug.Print a
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+error 10
+=== a handler cannot replace what the loop walks
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, x
+a = Array(1, 2)
+On Error GoTo Failed
+For Each x In a
+Debug.Print x
+If x = 1 Then Err.Raise 5
+Next
+Debug.Print a
+Exit Sub
+Failed: a = 7
+Resume Next
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+ 1 
+error 10
+=== left loops over the field of the class
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim k As New K
+k.A = Array(1, 2)
+k.T
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+
+--- K class
+Public A
+Public Sub T()
+Dim b
+On Error Resume Next
+For Each b In A
+GoTo o
+Next
+o:
+A = 5
+E 1
+For Each b In Me.A
+GoTo o2
+Next
+o2:
+A = 5
+E 2
+End Sub
+--- prints
+ 1  10 
+ 2  10 
+=== a left loop over the result of the function
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, c, n, i As Long, ys, zs
+ys = Array(1, 2, 3): zs = Array(4, 5, 6)
+On Error Resume Next
+Debug.Print TypeName(Q()): E 1
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+Function Q()
+Dim b
+On Error Resume Next
+Q = F
+For Each b In Q
+GoTo o
+Next
+o:
+Q = 5
+E 2
+End Function
+--- prints
+ 2  10 
+Variant()
+ 1  0 
+=== Exit Do out of a loop over a value
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b
+Do
+a = a + 1
+Do
+For Each b In Array(1, 2, 3)
+If b = 2 Then Exit Do
+Debug.Print a & b
+Next
+Loop
+Loop Until a = 2
+Debug.Print "end"
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+11
+error 10
+=== Exit Do out of a loop over a typed array
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim a, b, t(): ReDim t(2)
+Do
+For Each b In t
+Exit Do
+Next
+Loop
+Debug.Print "x"
+ReDim t(3)
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+--- prints
+x
+error 10
+=== a left loop over new objects
+--- M standard
+
+Function F()
+F = Array(1, 2, 3)
+End Function
+Sub Main()
+Dim b, n
+On Error Resume Next
+For n = 1 To 3
+For Each b In Array(New K, New K)
+If n = 1 Then GoTo o
+Debug.Print TypeName(b);
+Next
+o:
+E n
+Next
+Debug.Print "end"
+End Sub
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+
+--- K class
+Private Sub Class_Terminate()
+Debug.Print "bye"
+End Sub
+--- prints
+ 1  0 
+bye
+bye
+KK 2  10 
+bye
+bye
+KK 3  0 
+end
+bye
+bye
+=== a loop over an element of an array in a Variant
+--- M standard
+Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+Sub Main()
+Dim v, b, w(1), t() As Long, n, c As New Collection
+v = Array(Array(1, 2), 3): w(0) = Array(1, 2): ReDim t(1)
+On Error Resume Next
+For Each b In v(0)
+v(0) = 5: E "in v(0)"
+v = 7: E "in v"
+Next
+E "end"
+v = Array(Array(1, 2), 3)
+For Each b In v(0)
+GoTo o
+Next
+o:
+v(0) = 5: E "left v(0)"
+v = 7: E "left v"
+For Each b In w(0)
+w(0) = 5: E "in w(0)"
+Next
+For Each b In t
+t(0) = 5: E "in t(0)"
+Erase t: E "in Erase"
+Next
+End Sub
+--- prints
+in v(0) 0 
+in v 0 
+in v(0) 13 
+in v 0 
+end 0 
+left v(0) 0 
+left v 0 
+in w(0) 10 
+in w(0) 10 
+in t(0) 0 
+in Erase 10 
+in t(0) 0 
+in Erase 10 
+=== left loops over Me.A
+--- M standard
+Sub Main()
+Dim k As New K
+k.T
+End Sub
+--- K class
+Public A
+Private Sub E(s)
+Debug.Print s; Err.Number
+Err.Clear
+End Sub
+Public Sub T()
+Dim b, n
+A = Array(1, 2)
+On Error Resume Next
+For n = 1 To 3
+For Each b In Me.A
+If n = 1 Then GoTo o
+Next
+o:
+E n
+Next
+For Each b In Me.A
+GoTo o2
+Next
+o2:
+A = 4: E "Me.A"
+A = Array(1, 2)
+For n = 1 To 3
+For Each b In A
+If n = 1 Then GoTo o3
+Next
+o3:
+E n
+Next
+End Sub
+--- prints
+ 1  0 
+ 2  10 
+ 3  0 
+Me.A 0 
+ 1  0 
+ 2  0 
+ 3  0 
+=== typed arrays given another array while a loop walks them
+--- M standard
+Dim mt() As Long
+Function Q()
+Dim b
+On Error Resume Next
+Q = Array(1, 2)
+For Each b In Q
+Q = 5: Debug.Print "q"; Err.Number: Err.Clear
+Next
+Debug.Print TypeName(Q)
+End Function
+Sub P(x() As Long, y() As Long)
+Dim b
+On Error Resume Next
+For Each b In x
+x = y: Debug.Print "p"; Err.Number; UBound(x): Err.Clear
+Next
+End Sub
+Function G() As Long()
+Dim r(4) As Long
+G = r
+End Function
+Sub Main()
+Dim t() As Long, u() As Long, b, v, w(1), i
+ReDim t(1): ReDim u(2): ReDim mt(1)
+On Error Resume Next
+For Each b In t
+t = u: Debug.Print "a"; Err.Number; UBound(t): Err.Clear
+t = t: Debug.Print "b"; Err.Number; UBound(t): Err.Clear
+t = G(): Debug.Print "c"; Err.Number; UBound(t): Err.Clear
+Next
+For Each b In mt
+mt = u: Debug.Print "d"; Err.Number; UBound(mt): Err.Clear
+Next
+P t, u
+Q
+t = u: Debug.Print "e"; Err.Number; UBound(t)
+End Sub
+--- prints
+a 10  1 
+b 0  1 
+c 10  1 
+a 10  1 
+b 0  1 
+c 10  1 
+d 10  1 
+d 10  1 
+p 10  1 
+p 10  1 
+q 10 
+q 10 
+Variant()
+e 0  2 

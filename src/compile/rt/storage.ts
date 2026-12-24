@@ -203,6 +203,11 @@ export class Storage {
 		if (old?.fixed) throw new VbaRuntimeError(13, "Can't assign to array");
 		// The element types have to match, so an array of Variants takes no other kind of array.
 		if (v.vt === 8192 && v.v.elemVt !== elemVt) throw new VbaRuntimeError(13);
+		if (old && old.held > 0) {
+			// Error 10 while a For Each walks it, unless it is given itself.
+			if (v.vt !== 8192 || v.v !== old) throw new VbaRuntimeError(10);
+			return old;
+		}
 		const next = assignArray(elemVt, v, this.env, old?.fixedStringLength);
 		if (!this.counting) return next;
 		next.retain();

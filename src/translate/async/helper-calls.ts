@@ -24,6 +24,7 @@ import {
 import { LET_VARIANT } from '../../bridge/names';
 import { call, lit, str, type Expr, type Stmt } from '../../ts/ast';
 import { helperCallee, type HelperCallee } from './nature';
+import type { Unit } from './plan';
 import type { AwaitPass } from './pass';
 
 type Call = Extract<Expr, { kind: 'call' }>;
@@ -280,8 +281,8 @@ export class HelperCalls {
 		return out;
 	}
 
-	/** The `machineState()` constants of a body that a For Each over an object uses. */
-	waitingCursors(body: readonly Stmt[]): ReadonlySet<string> {
+	/** The `machineState()` constants of the body of `unit` that a For Each waiting for objects uses. */
+	waitingCursors(unit: Unit, body: readonly Stmt[]): ReadonlySet<string> {
 		const out = new Set<string>();
 		const visit = (n: unknown): void => {
 			if (typeof n !== 'object' || n === null) return;
@@ -290,6 +291,11 @@ export class HelperCalls {
 				const { object } = e.callee;
 				if (object.kind === 'id' && e.args[1] && !this.pass.natures.steady(e.args[1]))
 					out.add(object.name);
+			}
+			// Starting such a loop again drops the objects the last run held.
+			if (e.kind === 'call' && e.callee.kind === 'member' && e.callee.name === 'vacant') {
+				const { object } = e.callee;
+				if (object.kind === 'id' && this.pass.plan.terminates(unit)) out.add(object.name);
 			}
 			for (const child of Object.values(n)) visit(child);
 		};

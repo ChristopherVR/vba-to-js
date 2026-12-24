@@ -1,6 +1,7 @@
 // Only procedures with jumps into a block or nonlocal error recovery need
 // these states. Keep them in source order so ordinary execution falls through.
 import type { Statement, Expression } from 'vba-interpreter/lang';
+import { walksCopy } from '../order/left-loops';
 import { convertsBound } from './for-bounds';
 import {
 	assign,
@@ -246,6 +247,12 @@ export class MachineBlocks {
 		this.step(end, this.body.endObjects());
 	}
 
+	private vacant(slot: Expr, value: Expr): Expr {
+		const out = call(member(this.flow, 'vacant'), [slot, value]);
+		this.body.ctx.waits?.like(out, value);
+		return out;
+	}
+
 	private each(s: Extract<Statement, { kind: 'ForEach' }>) {
 		const end = this.name('endEach');
 		const fetch = this.name('fetch');
@@ -254,15 +261,25 @@ export class MachineBlocks {
 		const close = () => exprStmt(call(member(this.flow, 'closeEach'), [slot]));
 		this.cleanup ??= exprStmt(call(member(this.flow, 'closeAll')));
 		const { source, release } = heldCollection(this.x, s);
-		// A jump back to the header releases the previous cursor before the
-		// collection expression executes. A retry in the body retains it.
+		const { bound, module } = this.body.ctx;
+		const copies = !module.basic && walksCopy(bound, s.collection);
+		// What the loop goes over is checked before it replaces what the loop held.
+		const checked =
+			copies && isHelper(this.x, source, 'withSubject') && source.args.length === 3
+				? {
+						...source,
+						args: source.args.map((a, i) => (i === 1 ? this.vacant(slot, a) : a)),
+					}
+				: source;
+		// A jump back to the header ends the previous walk of an object before the collection
+		// expression executes, and that of an array after it. A retry in the body retains it.
 		this.step(this.name('each'), [
 			// A collection that cannot be evaluated leaves a loop that runs its body once.
-			exprStmt(call(member(this.flow, 'closeEach'), [slot, lit('true')])),
+			exprStmt(call(member(this.flow, 'closeEach'), [slot, copies ? str('copy') : lit('true')])),
 			exprStmt(
 				call(member(this.flow, 'openEach'), [
 					slot,
-					source,
+					checked,
 					...(walksItself(this.x, s) ? [] : eachMode(this.body, s)),
 				]),
 			),

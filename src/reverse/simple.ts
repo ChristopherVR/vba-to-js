@@ -229,7 +229,9 @@ export class SimpleWriter {
 				const [value, target, ...indices] = args;
 				if (!value || !target || !indices.length) return null;
 				const place = `${wrap(this.x.write(target), PREC.atom)}(${this.x.calls.args(indices)})`;
-				return [basicStore(this.x, place, value) ?? `${place} = ${this.x.text(value)}`];
+				return [
+					basicStore(this.x, place, value) ?? `${place} = ${this.x.text(this.unchecked(value))}`,
+				];
 			}
 			case 'vbLetDefault':
 				return [

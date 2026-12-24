@@ -12,36 +12,53 @@ import {
 } from 'vba-interpreter/runtime';
 
 /**
- * The cursor of an array a Variant holds, which takes no other value inside the loop. Generated
- * code says when a jump leaves the loop (`jumped(-1)`) and when one goes back into it (`jumped(0)`).
+ * The cursor of an array, which stays locked until the loop ends or its procedure does. With
+ * `holds`, a variable holds the array and takes no other value meanwhile; with `copies`, the array
+ * is a value of the loop's own.
  */
 class LockingCursor extends ForEachCursor {
-	private locking = false;
-	private ended = false;
+	open = true;
 
 	constructor(
-		source: Value,
-		private readonly walked: VbaArray,
+		source: Value | VbaArray,
+		walked: VbaArray,
+		holds: boolean,
+		readonly copies: boolean,
 	) {
 		super(source);
-		this.lock(true);
+		if (holds) walked.held++;
 		const end = this.close;
 		this.close = () => {
-			this.lock(false);
-			this.ended = true;
+			if (!this.open) return;
+			this.open = false;
+			if (holds) walked.held--;
 			end();
 		};
 	}
 
-	override jumped(pc: number): void {
-		if (!this.ended) this.lock(pc >= 0);
+	/** The loop could not start again: its body runs with the element as it is, and then goes on. */
+	stay(): void {
+		const { next } = this;
+		this.broken = true;
+		this.next = () => {
+			this.next = () => {
+				this.broken = false;
+				this.next = next;
+				return next();
+			};
+			return true;
+		};
 	}
+}
 
-	private lock(on: boolean): void {
-		if (on === this.locking) return;
-		this.locking = on;
-		this.walked.held += on ? 1 : -1;
-	}
+const leftOpen = (cursor: ForEachCursor | undefined): cursor is LockingCursor =>
+	cursor instanceof LockingCursor && cursor.open;
+
+/** `v`, unless the loop still walks the last value it copied: it cannot take another (error 10). */
+export function freeEach<T>(cursor: ForEachCursor | undefined, v: T): T {
+	if (!leftOpen(cursor) || !cursor.copies) return v;
+	cursor.stay();
+	throw new VbaRuntimeError(10);
 }
 
 /**
@@ -54,9 +71,15 @@ export function each(
 	holds = false,
 	object = false,
 	broken?: BrokenCursor,
+	copies = false,
 ): ForEachCursor {
+	// A jump left the loop, which lets go of the variable it walked now that the new one is known.
+	if (leftOpen(broken)) {
+		broken.close();
+		breaks(broken);
+	}
 	try {
-		return started(v, holds, object);
+		return started(v, holds, object, copies);
 	} catch (e) {
 		if (broken && e instanceof VbaRuntimeError && e.number === 92) broken.keeps = true;
 		throw e;
@@ -72,17 +95,31 @@ export function refuseElements(broken?: BrokenCursor): never {
 	throw new VbaRuntimeError(13);
 }
 
-function started(v: Value | VbaArray, holds: boolean, object: boolean): ForEachCursor {
-	if (!('vt' in v)) return new ForEachCursor(v);
+function started(
+	v: Value | VbaArray,
+	holds: boolean,
+	object: boolean,
+	copies: boolean,
+): ForEachCursor {
+	if (!('vt' in v)) return new LockingCursor(v, v, true, false);
 	if (v.vt === 9 && v.v === null) throw new VbaRuntimeError(424);
 	if (object && v.vt < 8192 && v.vt !== 9) throw new VbaRuntimeError(424);
 	if (v.vt < 2) throw new VbaRuntimeError(13);
-	return holds && v.vt === 8192 ? new LockingCursor(v, v.v) : new ForEachCursor(v);
+	return v.vt === 8192 ? new LockingCursor(v, v.v, holds, copies) : new ForEachCursor(v);
 }
 
-/** What a failed start leaves: the body runs once, then its Next, which raises error `code`. */
-export function brokenEach(): BrokenCursor {
-	const cursor: BrokenCursor = ForEachCursor.broken();
+/**
+ * What a failed start leaves: the body runs once, then its Next, which raises error `code`. A loop
+ * that a jump left, `last`, goes on with its elements instead when it fails to start again.
+ */
+export function brokenEach(last?: ForEachCursor): BrokenCursor {
+	if (leftOpen(last)) return last;
+	last?.close();
+	return breaks(ForEachCursor.broken());
+}
+
+function breaks(cursor: BrokenCursor): BrokenCursor {
+	cursor.broken = true;
 	let ran = false;
 	cursor.next = () => {
 		if (ran) return false;

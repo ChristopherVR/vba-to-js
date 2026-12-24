@@ -6,6 +6,7 @@ import type {
 	ForStatement,
 	WhileStatement,
 } from 'vba-interpreter/lang';
+import { isStored, walksCopy } from '../../../order/left-loops';
 import { takesLent } from '../../../order/lent-element';
 import { assign, bin, exprStmt, ifStmt, lit, method, not, prop, rtCall, seq } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
@@ -32,7 +33,10 @@ export class LoopLowerer {
 		const cursor = ctx.declare(ctx.temp('each'));
 		const source = this.L.expr(s.collection);
 		// A Variant takes no other value while the loop walks the array it holds.
-		const holds = source.repr.kind !== 'array' && !ctx.module.basic;
+		const varies = source.repr.kind !== 'array' && !ctx.module.basic;
+		const holds = varies && isStored(ctx.bound, s.collection);
+		// A value of its own, which this loop cannot replace while it is locked.
+		const copies = ctx.flat && varies && walksCopy(ctx.bound, s.collection);
 		const walked = source.repr.kind === 'array' ? source.expr : this.L.coerce.toValue(source);
 		// What no variable holds lives until the loop starts again or the procedure ends.
 		const keeps =
@@ -42,12 +46,13 @@ export class LoopLowerer {
 			!this.L.calls.args.isReference(s.collection);
 		const kept = keeps ? ctx.declare(ctx.temp('walked')) : null;
 		if (kept) ctx.holdBlock(kept, this.L.typeOf(s.collection));
-		const holder = kept ? assign(kept, rtCall('ws', walked, kept)) : walked;
+		const free = copies ? rtCall('eachFree', cursor, walked) : walked;
+		const holder = kept ? assign(kept, rtCall('ws', free, kept)) : free;
 		const group = ctx.flat ? ctx.declare(ctx.temp('group')) : null;
 		const object = element.type.kind === 'object' && !ctx.module.basic;
 		const options =
 			group && !ctx.module.basic
-				? [lit(holds), lit(object), cursor]
+				? [lit(holds), lit(object), cursor, lit(copies)]
 				: [...(holds || object ? [lit(holds)] : []), ...(object ? [lit(true)] : [])];
 		const start = exprStmt(assign(cursor, rtCall('each', group ?? holder, ...options)));
 		const close = method(cursor, 'close');
@@ -71,12 +76,15 @@ export class LoopLowerer {
 		if (ctx.lifetime) ctx.holdBlock(cursor, this.L.typeOf(s.collection), !kept);
 		// Under On Error the cursor first holds a broken one, which a failed start leaves in place: the
 		// body then runs once.
-		// A transfer back to the header closes the previous cursor before evaluating
-		// the group. Cursor.close is idempotent after normal completion or Exit For.
+		// A cursor that a jump left keeps its array locked until the group is evaluated.
 		this.scope.sink.code([
 			...pre,
 			...(group
-				? [plain, exprStmt(assign(cursor, rtCall('eachBroken'))), exprStmt(assign(group, holder))]
+				? [
+						...(ctx.module.basic ? [plain] : []),
+						exprStmt(assign(cursor, rtCall('eachBroken', ...(ctx.module.basic ? [] : [cursor])))),
+						exprStmt(assign(group, holder)),
+					]
 				: []),
 			...lent,
 			start,
@@ -133,7 +141,6 @@ export class LoopLowerer {
 				: {}),
 			cleanup,
 			...(ctx.lifetime ? { unprotected: true } : {}),
-			...(ctx.flat && holds ? { cursor } : {}),
 		});
 	}
 

@@ -16,6 +16,7 @@ import { VbEvent } from './events';
 import { registerCell, replace } from './counted';
 import { captureError } from './errors';
 import { dropLoop, syncObjectsAsync } from './lifetime';
+import { ArrayCursor, endLast, leftOpen } from './loop-cursor';
 import { machineState } from './machine-state';
 import { Debug, flushLater, printParts } from './objects';
 import { orderedArgs } from './runtime-object';
@@ -234,6 +235,8 @@ class MachineStateAsync {
 		ForEachCursor | Iterator<Variant> | AsyncIterator<Variant>
 	>();
 
+	private readonly copying = new Set<number>();
+
 	begin(
 		slot: number,
 		place: Ref<Variant>,
@@ -253,12 +256,18 @@ class MachineStateAsync {
 		mode?: EachMode,
 		into?: Ref<Variant>,
 	): Promise<void> {
+		endLast(this.cursors.get(slot));
 		try {
 			checkVariable(into);
 			const value = toValue(collection);
 			if (value.vt < 8192 && value.vt !== 9 && mode === 'object') throw new VbaRuntimeError(424);
 			if (value.vt !== 9 || !value.v) {
-				this.cursors.set(slot, new ForEachCursor(value));
+				this.cursors.set(
+					slot,
+					value.vt === 8192
+						? new ArrayCursor(value, this.copying.has(slot))
+						: new ForEachCursor(value),
+				);
 				return;
 			}
 			const source = await eachSource(collection, undefined, mode);
@@ -271,6 +280,11 @@ class MachineStateAsync {
 			this.cursors.set(slot, brokenCursor(error));
 			throw error;
 		}
+	}
+
+	vacant(slot: number, value: Variant): Variant {
+		endLast(this.cursors.get(slot));
+		return value;
 	}
 
 	async fetch(
@@ -314,8 +328,10 @@ class MachineStateAsync {
 		return !result.done;
 	}
 
-	async closeEach(slot: number, opens = false): Promise<void> {
+	async closeEach(slot: number, opens: boolean | 'copy' = false): Promise<void> {
 		const cursor = this.cursors.get(slot);
+		if (opens === 'copy') this.copying.add(slot);
+		if (opens && leftOpen(cursor)) return;
 		if (opens) this.cursors.set(slot, ForEachCursor.broken());
 		else this.cursors.delete(slot);
 		if (cursor instanceof ForEachCursor) cursor.close();

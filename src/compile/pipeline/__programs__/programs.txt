@@ -1605,7 +1605,6 @@ v = 8: Debug.Print v; Err.Number
 End Sub
 --- prints
  1  10 
- 8  0 
 === temporaries for parameters of late calls
 --- M standard
 

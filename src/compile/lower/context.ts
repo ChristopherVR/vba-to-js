@@ -15,6 +15,7 @@ import {
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
 import type { Statement } from 'vba-interpreter/lang';
+import { leavesLocked } from '../../order/left-loops';
 import type { JsId } from '../ir/nodes';
 import { ProgramAnalysis } from './analysis';
 import { DebugBuild } from './debug';
@@ -130,7 +131,15 @@ export class ProcContext {
 		for (const block of watched?.withRefs ?? []) this.withRefs.add(block);
 		this.isAsync = procedure ? program.isAsync(procedure) : false;
 		const f = procedure?.facts;
-		this.flat = f ? f.hasGoTo || f.hasGoSub || f.hasOnGoTo || f.hasOnError || f.hasResume : false;
+		this.flat =
+			!!f &&
+			(f.hasGoTo ||
+				f.hasGoSub ||
+				f.hasOnGoTo ||
+				f.hasOnError ||
+				f.hasResume ||
+				// Only the dispatch loop can leave a For Each and keep its array locked.
+				(!module.basic && leavesLocked(program.bound, procedure as BoundProcedure)));
 		this.lifetime = procedure ? program.analysis.lifetimeProcs.has(procedure) : false;
 	}
 

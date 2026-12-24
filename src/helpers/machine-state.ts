@@ -19,6 +19,7 @@ import { dropLoop, syncObjects } from './lifetime';
 import { refusedElement, type AnyClass } from './object-checks';
 import { session } from './session';
 import { brokenCursor, keeping } from './broken-loop';
+import { ArrayCursor, endLast, leftOpen } from './loop-cursor';
 import { checkVariable, each, type EachMode } from './loops';
 import type { Ref } from './types';
 import { fromStored, fromVariant, toValue, type Variant } from './values';
@@ -46,23 +47,32 @@ class MachineState {
 	readonly selected: Variant[] = [];
 	private readonly counters = new Map<number, Counter>();
 	private readonly cursors = new Map<number, ForEachCursor | Iterator<Variant>>();
+	/** The loops over a value that no variable holds. */
+	private readonly copying = new Set<number>();
 
 	/** Array cursors own the runtime's ReDim lock. Project enumerators use
 	 * the same lookup as structured For Each loops, including _NewEnum. */
 	openEach(slot: number, collection: Variant, mode?: EachMode, into?: Ref<Variant>): void {
+		endLast(this.cursors.get(slot));
 		try {
 			checkVariable(into);
 			const value = toValue(collection);
 			const cursor =
 				value.vt < VT.Array
 					? each(collection, undefined, mode)[Symbol.iterator]()
-					: new ForEachCursor(value);
+					: new ArrayCursor(value, this.copying.has(slot));
 			this.cursors.set(slot, cursor);
 		} catch (error) {
 			dropLoop(collection);
 			this.cursors.set(slot, brokenCursor(error));
 			throw error;
 		}
+	}
+
+	/** `value`, unless the loop that is about to go over it still walks the last one (error 10). */
+	vacant(slot: number, value: Variant): Variant {
+		endLast(this.cursors.get(slot));
+		return value;
 	}
 
 	fetch(slot: number, target: Ref<Variant>, none?: null, ...classes: readonly AnyClass[]): boolean {
@@ -103,9 +113,14 @@ class MachineState {
 		return !result.done;
 	}
 
-	/** Ends a loop, or makes place for one that is about to start (`opens`). */
-	closeEach(slot: number, opens = false): void {
+	/**
+	 * Ends a loop, or makes place for one that is about to start (`opens`; `'copy'` when no variable
+	 * holds what it goes over). A loop that a jump left waits for `openEach`.
+	 */
+	closeEach(slot: number, opens: boolean | 'copy' = false): void {
 		const cursor = this.cursors.get(slot);
+		if (opens === 'copy') this.copying.add(slot);
+		if (opens && leftOpen(cursor)) return;
 		if (opens) this.cursors.set(slot, ForEachCursor.broken());
 		else this.cursors.delete(slot);
 		if (cursor instanceof ForEachCursor) cursor.close();

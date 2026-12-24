@@ -9,28 +9,63 @@ import type {
 	ParamSymbol,
 	VariableSymbol,
 } from 'vba-interpreter/semantic';
+import { forEachStatement } from 'vba-interpreter/semantic';
+import { exitsDo, isStored, rootOf } from '../order/left-loops';
+import { isInert } from '../order/runs-code';
 import { reachable } from './run-facts';
 
 type Node = Statement | Expression;
 type Holder = VariableSymbol | ParamSymbol;
 
-/** The variable or parameter `e` names, when it is a Variant. */
-function holder(bound: BoundProgram, e: Expression | null): Holder | undefined {
-	if (e?.kind !== 'Name') return undefined;
+const HOLDERS: ReadonlySet<string> = new Set(['variable', 'param', 'implicit', 'result']);
+
+/** The variable or parameter `e` names, when it is a Variant (or, for a loop, a dynamic array). */
+function holder(bound: BoundProgram, e: Expression | null, arrays = false): Holder | undefined {
+	if (e?.kind !== 'Name' && !(e?.kind === 'MemberAccess' && isStored(bound, e))) return undefined;
 	const b = bound.binding(e);
-	if (b?.kind !== 'variable' && b?.kind !== 'param' && b?.kind !== 'implicit') return undefined;
-	return b.symbol.type.kind === 'variant' ? b.symbol : undefined;
+	if (!b || !('symbol' in b) || !HOLDERS.has(b.kind)) return undefined;
+	const symbol = b.symbol as Holder;
+	const { type } = symbol;
+	return type.kind === 'variant' || (arrays && type.kind === 'array' && !type.fixed)
+		? symbol
+		: undefined;
 }
 
-/** Whether a GoSub leaves `body` for a while. */
-function jumpsOut(body: readonly Statement[]): boolean {
+/** The variable that has `e` as an element or field, reading whose subscripts runs nothing. */
+function partOf(bound: BoundProgram, e: Expression): object | undefined {
+	if (e.kind !== 'CallOrIndex' && e.kind !== 'MemberAccess') return undefined;
+	if (bound.typeOf(e).kind !== 'variant' || !isStored(bound, e)) return undefined;
+	const inert = (at: Expression | null): boolean =>
+		at?.kind === 'CallOrIndex'
+			? inert(at.target) && at.args.every((a) => !a.value || isInert(bound, a.value))
+			: at?.kind !== 'MemberAccess' || inert(at.object);
+	return inert(e) ? rootOf(bound, e) : undefined;
+}
+
+const JUMPS: ReadonlySet<string> = new Set(['GoSub', 'GoTo', 'OnGoTo', 'Return']);
+
+const some = (body: readonly Statement[], test: (s: Statement) => boolean): boolean => {
 	let found = false;
-	const visit = (n: Node): void => {
-		found ||= n.kind === 'GoSub' || (n.kind === 'OnGoTo' && n.gosub);
-		if (!found) forEachChild(n as never, visit as never);
-	};
-	body.forEach(visit);
+	forEachStatement(body, (s) => (found ||= test(s)));
 	return found;
+};
+
+/**
+ * What may run while the array is locked besides the body of the loop: a jump out of it keeps the
+ * lock, and so does an error that a handler takes.
+ */
+function whileLocked(proc: BoundProcedure, loop: ForEachStatement): readonly Statement[] {
+	const { body } = proc.declaration;
+	if (some(loop.body, (s) => JUMPS.has(s.kind)) || exitsDo(loop.body)) return body;
+	const handlers = new Set<string>();
+	forEachStatement(body, (s) => {
+		if (s.kind === 'OnError' && s.label) handlers.add(s.label.name.toLowerCase());
+	});
+	if (handlers.size === 0) return loop.body;
+	if (some(body, (s) => s.kind === 'Resume' || s.kind === 'GoTo')) return body;
+	// The handler goes on to the end of the procedure.
+	const at = body.findIndex((s) => s.kind === 'Label' && handlers.has(s.label.name.toLowerCase()));
+	return at < 0 ? body : [loop, ...body.slice(at)];
 }
 
 /** The `x = value`, `Set x = value` and `ReDim x(...)` that may run inside a loop over `x`. */
@@ -40,7 +75,9 @@ export function lockedStores(bound: BoundProgram): ReadonlySet<Node> {
 	/** Notes the stores to `symbol` in `body`, and those of the procedures it is passed to. */
 	const within = (body: readonly Statement[], symbol: Holder): void => {
 		const visit = (n: Node): void => {
-			if (n.kind === 'Assignment' && holder(bound, n.target) === symbol) out.add(n);
+			if (n.kind === 'Assignment' && holder(bound, n.target, true) === symbol) {
+				out.add(n);
+			}
 			if (n.kind === 'ReDim')
 				for (const c of n.clauses) if (holder(bound, c.target) === symbol) out.add(c.target);
 			const inv = n.kind === 'Call' || n.kind === 'CallOrIndex' ? bound.invocation(n) : undefined;
@@ -48,7 +85,8 @@ export function lockedStores(bound: BoundProgram): ReadonlySet<Node> {
 			if (inv?.kind === 'call' && callee)
 				inv.site.params.forEach((arg, i) => {
 					const param = callee.params[i];
-					if (!param || arg?.passing !== 'ref' || holder(bound, arg.expression) !== symbol) return;
+					if (!param || arg?.passing !== 'ref' || holder(bound, arg.expression, true) !== symbol)
+						return;
 					if (param.passing !== 'ByRef' || seen.has(param)) return;
 					seen.add(param);
 					within(callee.declaration.body, param);
@@ -66,11 +104,22 @@ export function lockedStores(bound: BoundProgram): ReadonlySet<Node> {
 	}
 	return out;
 
+	/** Notes the stores to elements and fields of `root`, one of which holds the array. */
+	function parts(body: readonly Statement[], root: object): void {
+		const visit = (n: Node): void => {
+			if (n.kind === 'Assignment' && partOf(bound, n.target) === root) out.add(n);
+			forEachChild(n as never, visit as never);
+		};
+		body.forEach(visit);
+	}
+
 	function locks(proc: BoundProcedure, loop: ForEachStatement): void {
-		const symbol = holder(bound, loop.collection);
+		const part = partOf(bound, loop.collection);
+		if (part) parts(whileLocked(proc, loop), part);
+		const symbol = holder(bound, loop.collection, true);
 		if (!symbol) return;
-		// A GoSub of the body can go anywhere in the procedure; `unlocked` checks when it runs.
-		within(jumpsOut(loop.body) ? proc.declaration.body : loop.body, symbol);
+		// `unlocked` checks when it runs.
+		within(whileLocked(proc, loop), symbol);
 		if (!('scope' in symbol)) return;
 		if (symbol.scope !== 'module' && symbol.scope !== 'instance') return;
 		for (const callee of reachable(proc.facts.callees)) within(callee.declaration.body, symbol);

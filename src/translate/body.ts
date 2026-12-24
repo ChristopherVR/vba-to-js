@@ -6,6 +6,8 @@ import type { Expression, Statement } from 'vba-interpreter/lang';
 import { PRAGMA } from '../bridge/names';
 import type { SourceComment } from '../front/comments';
 import { call, exprStmt, str, type Expr, type Stmt } from '../ts/ast';
+import { rootOf } from '../order/left-loops';
+import { isHelper } from './held';
 import { AssignTranslator } from './assign';
 import { StorageStatements } from './storage';
 import { at, type ProcedureContext } from './context';
@@ -164,15 +166,23 @@ export class BodyTranslator {
 	/** `v = unlocked(v, value)`: a store while a For Each walks the array in `target` raises 10. */
 	unlocked(node: Statement | Expression, target: Expression, out: Stmt[]): Stmt[] {
 		if (!this.ctx.facts.lockedStores.has(node)) return out;
+		const { bound } = this.ctx;
+		// An array that is given itself stays as it is.
+		const same =
+			node.kind === 'Assignment' &&
+			bound.typeOf(target).kind === 'array' &&
+			rootOf(bound, node.value) === rootOf(bound, target);
 		const checked = (value: Expr): Expr =>
-			call(this.x.helper('unlocked'), [this.x.expr(target), value]);
+			call(this.x.helper('unlocked'), [this.x.expr(target), same ? this.x.expr(target) : value]);
 		return out.map((s) => {
 			if (s.kind !== 'expr') return s;
 			const { expr } = s;
 			if (expr.kind === 'assign') return { ...s, expr: { ...expr, value: checked(expr.value) } };
-			// The setter of a variable of another module.
-			if (expr.kind !== 'call' || expr.args.length !== 1) return s;
-			return { ...s, expr: { ...expr, args: [checked(expr.args[0] as Expr)] } };
+			// The setter of a variable of another module, or the store of an element.
+			if (expr.kind !== 'call') return s;
+			if (expr.args.length !== 1 && !isHelper(this.x, expr, 'vbStoreArray')) return s;
+			const [value, ...rest] = expr.args;
+			return { ...s, expr: { ...expr, args: [checked(value as Expr), ...rest] } };
 		});
 	}
 

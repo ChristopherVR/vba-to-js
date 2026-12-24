@@ -29,6 +29,7 @@ import {
 	type MaybePromise,
 	type Ref,
 	type TerminationQueue,
+	type Udt,
 	type Value,
 } from 'vba-interpreter/runtime';
 import { EventSlot } from './events';
@@ -49,6 +50,10 @@ export const hs = (next: Value, old: Value): Value => {
 	if (old.vt === 8192 && old.v.held > 0) throw new VbaRuntimeError(10);
 	return next;
 };
+
+/** The same for a field of a record. */
+export const hf = (record: Udt, field: string, next: Value): void =>
+	record.set(field, hs(next, record.get(field)));
 
 export class Lifetimes {
 	constructor(

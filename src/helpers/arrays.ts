@@ -106,7 +106,7 @@ export function ReDimPreserve(array: Variant[], ...bounds: ArrayBound[]): void {
 
 /** `value` for a variable that holds `held`: error 10 while a `For Each` walks the array it holds. */
 export function unlocked<T>(held: unknown, value: T): T {
-	if (arrayStore(held)?.locked) throw new VbaRuntimeError(10);
+	if (held !== value && arrayStore(held)?.locked) throw new VbaRuntimeError(10);
 	return value;
 }
 
