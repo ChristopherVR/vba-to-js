@@ -67,36 +67,33 @@ raises error 429, and a host offers its own objects through `globals` instead.
 
 - Forms are not drawn: a form module runs as an object, and [the host shows it](./running#forms-and-document-events).
 - `LSet` between different user-defined types that hold references (a variable-length String, a Variant, an
-  object, a dynamic array) raises error 445, as it would copy pointers.
+  object, a dynamic array) does not compile, as in Excel.
 - `VarPtr`, `StrPtr`, `ObjPtr` and `AddressOf` give numbers that can be compared and tested for
   zero. Nothing can read memory through them.
-- Excel ends the objects a procedure's variables hold in an order that depends on the names of the
-  variables. Here they end in the reverse order of their declarations.
-- A typed Long or Integer plus a typed Date past the last date (31 December 9999) raises error 6. Excel
-  stores a Date it cannot print.
-- `(v) + 1`, `(v) & "a"` and the like, `v` a Variant that holds an object, use the default member's value.
-  Excel drops the operator and gives that value alone.
-- `Len` and `LenB` of a record give a Long, and `Len(x) * 10000` counts in Long. Both are an Integer in
-  Excel, where the product raises error 6 past 32,767.
-- `Len` of an expression that is no variable, such as `Len(5)`, works. Excel refuses to compile it.
-- `sg = 1E+39`, `sg` a Single, leaves `sg` as it was under `On Error Resume Next`. Excel leaves infinity.
-- `Select Case "-1"` matches `Case (a = b)` when the comparison is True. Excel compares them as text.
-- A few rare statements do not do what vba-interpreter does. Compiled code differs in two:
-  - The objects made for a late-bound property store such as `Make(1).Item(Make(2), Make(3)) = Make(4)`
-    terminate in another order when the store fails or takes two of them as arguments.
-  - A member of your object that starts a run of the program and does not wait for it goes on as soon
-    as a procedure of that run can wait. In the interpreter it goes on when the run waits or ends.
-
-  Translated code differs in more places, listed
+- `v + 1`, `(v) & "a"` and the like, `v` a Variant that holds an object of your own class, use the default
+  member's value. Excel gives results that change from run to run, or crashes. With an object of the host, such
+  as a Range, both agree.
+- A date past the last one (31 December 9999) that is turned into text raises error 6 or 13. Excel raises 5.
+- Excel prints an infinite Single as `inf`. Here it is `1.#INF`, and arithmetic with it raises error 6.
+- `Len(s + "a")`, a `+` of two texts, does not compile here. Excel accepts it; `Len(s & "a")` works in both.
+- A record that a function returns lets go of its objects as soon as it has been used. Excel keeps them until the
+  calling procedure ends.
+- vba-interpreter does not yet follow the newest rules of Excel described here: the order in which objects end,
+  arrays that stay locked after a jump out of `For Each`, variables read after a call, and the size of records.
+- A member of your object that starts a run of the program and does not wait for it goes on as soon as a procedure of that run can
+  wait. In vba-interpreter it goes on when the run waits or ends.
+- An early-bound property store whose object index cannot be converted ends its temporary objects in another
+  order than Excel. In translated code the temporary objects of any property store with several of them do.
+- Translated code differs in more places, listed
   [with their reasons](../translation#what-does-not-translate-and-why).
 
-- In a standalone module, [the debugger](./running#a-standalone-program) evaluates only the names of
-  variables: other expressions and assignments need the compiler, which the module does not carry.
+- In a standalone module, [the debugger](./running#a-standalone-program) evaluates the variables of the paused
+  procedure, members, elements, literals and simple operators, and assigns to variables. Variables of a module,
+  constants and functions need the compiler, which the module does not carry.
 - VBA written from TypeScript uses `Scripting.Dictionary` and often `VBScript.RegExp`, which only Windows has.
   Translated `fetch` uses `MSXML2.ServerXMLHTTP.6.0`: to run it in the interpreter, add that class to the
   platform's `objects`.
-- The limits of the shared language engine (`LSet` between different records that hold references,
-  `GetStandardStream` without a console) are on
+- The limits of the shared language engine (`GetStandardStream` without a console) are on
   [vba-interpreter's page](https://christophervr.github.io/vba-interpreter/guide/compatibility).
 
 ## Order of evaluation
@@ -110,6 +107,11 @@ variable to another copies its fields into the existing record.
 `MidB` is the same. An index out of bounds raises error 9 before `G` runs, and the element is read
 after `H`, so a change that `H` makes to it counts. A record's field in an element
 (`Mid(rows(F()).Name, G()) = H()`) follows the same order, which was not compared with Excel.
+
+In the list of `Print #`, `Write #` and `Debug.Print` every call runs before the variables are read. An argument
+that calls something reads its variables after its calls when another parameter follows it. Elsewhere a declared
+Integer, Long, Byte, Currency, LongLong or Boolean is read where it stands (`e = e + Inc(e)`), and other types
+after the call.
 
 Office reads a bare variable after the calls to its right (`d & Inc(d)` shows the new `d`) and can run the
 right-hand call of an arithmetic operator or a comparison first. VBA written from TypeScript depends on neither.

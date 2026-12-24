@@ -56,7 +56,7 @@ the module's handlers, also while the macro waits on a modal `Show`:
 | `takeHostEvents` | Document events your host queued while a statement waited on it. Their handlers run before the next statement. |
 | `dataStructs`    | External data types plain Basic can create with `New`, each with a function that makes one.                    |
 | `maxDataStructs` | The most of those one run may create (default 4096).                                                           |
-| `maxObjects`     | The most objects of the project's classes one run may make (default 10 million). One more raises error 7. |
+| `maxObjects`     | The most objects of the project's classes one run may make (default 10 million). One more raises error 7.      |
 
 ## Results and errors
 
@@ -156,8 +156,8 @@ there without vba-to-js installed. `compileToModule` takes only the names of the
 
 With `debugger: true` the module is a debug build, and `createProgram({ debugger })` takes the
 debugger described above: breakpoints, steps, the stack and the variables work the same. The module
-carries no compiler, so `evaluate` knows only the names of the paused procedure's variables, and
-`assign` always answers `{ ok: false }`.
+carries no compiler, so `evaluate` knows the variables of the paused procedure, `Me`, members, elements,
+literals and operators, and `assign` stores into a variable. Anything else answers with a message.
 
 The [command line](./cli) does the same with `vba-to-js compile`.
 

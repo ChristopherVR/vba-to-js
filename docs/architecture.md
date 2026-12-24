@@ -378,9 +378,12 @@ all, since a watch can drop an object anywhere.
   objects of an array or a record go with its last variable, and a copy keeps them. A host member
   argument, a value returned to the host and a default instance escape (they are never terminated).
 - `LifetimeInstrumenter` (`lower/lifetime.ts`) holds a procedure's ByVal object parameters and
-  `Me` on entry, releases its locals in reverse order of declaration, then its result, parameters,
+  `Me` on entry, releases its locals in the order Excel does, a hash of their names (`order/release.ts`), then its result, parameters,
   With subjects and `Me` on every exit, and on an error exit collects at its own depth before
   rethrowing, so its objects terminate before a caller's handler runs.
+- `rt/store-order.ts` gives the order in which a property store lets go of its temporary objects,
+  `order/left-loops.ts` finds the loops a jump can leave with their array locked, `order/deferred.ts` the
+  variables Excel reads after a call, and `order/refused-values.ts` what `Len` does not take.
 - Every statement of such a procedure, a GoTo included, ends with `if ($q.size > 0) $.gc($d, $m)`: it terminates
   what its frame queued since entry through the runtime's `collectTerminations`, the loop the
   interpreter uses: an error in Class_Terminate is dropped, and Err and the call depth are restored.

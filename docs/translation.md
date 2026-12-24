@@ -98,6 +98,7 @@ TypeScript output to pick up these distinctions.
 `Len` and `LenB` of a variable or parameter declared with a non-String scalar type
 return the storage width of that declaration, not the length of its text value.
 For example, `Len(n)` on a `Long` variable is 4 even if its value has five digits.
+`Len` and `LenB` of a record give its declared size.
 The translator uses the same [MS-VBAL Len and LenB rules](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/a4d9985a-e2cb-489c-a20a-5da09d77a59e)
 as the compiler for this case and preserves the operand and any explicit VBA library qualifier when converting back.
 String expressions, literals, and Variant values keep their existing handling.
@@ -234,6 +235,8 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   object default member still passes its value in a temporary.
   Calls passing an array element as a writable reference lock its array until the call
   returns or raises an error. Resizing a locked array raises error 10.
+  An array walked by a `For Each` stays locked when a jump or an error leaves the loop, until the loop
+  runs again or the procedure ends.
   An expression given to a ByRef parameter is converted to its declared type first
   (`Q(ref(asLong('abc')))` raises error 13), and an object is checked against the class of the
   parameter (`asObject(o, Score)`). A variable of another type that a late-bound call passes ByRef
