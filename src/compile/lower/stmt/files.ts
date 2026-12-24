@@ -24,7 +24,7 @@ import { inputKindOf, recordShapeOf } from 'vba-interpreter/exec';
 import { array, exprStmt, lit, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import type { StatementScope } from './context';
-import { outputParts } from './output';
+import { outputParts, writtenValues } from './output';
 
 export class FileLowerer {
 	constructor(private readonly scope: StatementScope) {}
@@ -64,7 +64,7 @@ export class FileLowerer {
 
 	write(s: WriteStatement): JsStmt[] {
 		const n = this.operand(s.fileNumber);
-		const values = s.items.flatMap((i) => (i.value ? [this.operand(i.value)] : []));
+		const values = writtenValues(this.L, s.items);
 		// A list that ends with a separator leaves the line open.
 		const newline = (s.items.at(-1)?.separator ?? null) === null;
 		return [exprStmt(rtCall('fWrite', n, array(values), lit(newline)))];

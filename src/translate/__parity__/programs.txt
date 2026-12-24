@@ -16995,3 +16995,818 @@ q 10
 q 10 
 Variant()
 e 0  2 
+=== arguments that read a variable their own call changes
+--- M standard
+Function St(ByRef x As Long) As Long
+x = 6: St = 1
+End Function
+Function Z(ByRef x As Long) As Long
+x = x + 10: Z = 1
+End Function
+Function SV(ByRef x As Long)
+x = 6: SV = 1
+End Function
+Sub R(s, v)
+Debug.Print s; v
+End Sub
+Sub E(s)
+Dim n: n = Err.Number: Err.Clear
+Debug.Print s; n
+End Sub
+Function Id(ByVal v)
+Id = v
+End Function
+Function Nz(v, w)
+Nz = v
+End Function
+Function Id2(ByVal v, ByVal w)
+Id2 = v: If w <> 0 Then Id2 = w
+End Function
+Function IdL(ByVal v As Long, ByVal w As Long) As Long
+IdL = v + w
+End Function
+Function IdO(ByVal v, Optional ByVal w)
+IdO = v
+End Function
+Function IdR(v, w)
+IdR = v
+End Function
+Function IdRL(v As Long, w As Long) As Long
+IdRL = v
+End Function
+Sub Main()
+Dim e1 As Long, v, k As New K, o As Object: Set o = k
+On Error Resume Next
+e1 = 1: v = "err": v = Weekday(e1 + St(e1), 2): R "L Weekday(%s, 2)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Weekday(2 + 0 * St(e1), 2): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Weekday(7 + 0 * St(e1), 2): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = FormatPercent(e1 + St(e1), 0): R "L FormatPercent(%s, 0)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = FormatPercent(2 + 0 * St(e1), 0): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = FormatPercent(7 + 0 * St(e1), 0): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = FormatPercent(e1 + St(e1)): R "E FormatPercent(%s)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = FormatPercent(2 + 0 * St(e1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = FormatPercent(7 + 0 * St(e1)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = RGB(0, e1 + St(e1), 0): R "L RGB(0, %s, 0)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = RGB(0, 2 + 0 * St(e1), 0): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = RGB(0, 7 + 0 * St(e1), 0): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = DatePart("d", e1 + St(e1), 1): R "L DatePart('d', %s, 1)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = DatePart("d", 2 + 0 * St(e1), 1): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = DatePart("d", 7 + 0 * St(e1), 1): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = UBound(Split("a,b,c,d,e,f,g,h,i", ",", e1 + St(e1))): R "L UBound(Split('a,b,c,d,e,f,g,h,i', ',', %s))|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = UBound(Split("a,b,c,d,e,f,g,h,i", ",", 2 + 0 * St(e1))): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = UBound(Split("a,b,c,d,e,f,g,h,i", ",", 7 + 0 * St(e1))): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Join(Array(1, 2), e1 + St(e1)): R "E Join(Array(1, 2), %s)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Join(Array(1, 2), 2 + 0 * St(e1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Join(Array(1, 2), 7 + 0 * St(e1)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = StrComp(e1 + St(e1), "2", 1): R "E StrComp(%s, '2', 1)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = StrComp(2 + 0 * St(e1), "2", 1): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = StrComp(7 + 0 * St(e1), "2", 1): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = StrComp("2", e1 + St(e1), 1): R "E StrComp('2', %s, 1)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = StrComp("2", 2 + 0 * St(e1), 1): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = StrComp("2", 7 + 0 * St(e1), 1): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = InStr(1, "0123456789", e1 + St(e1)): R "E InStr(1, '0123456789', %s)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = InStr(1, "0123456789", 2 + 0 * St(e1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = InStr(1, "0123456789", 7 + 0 * St(e1)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = InStr(1, e1 + St(e1), "7"): R "E InStr(1, %s, '7')|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = InStr(1, 2 + 0 * St(e1), "7"): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = InStr(1, 7 + 0 * St(e1), "7"): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = InStr(e1 + St(e1), "7", 1): R "E InStr(%s, '7', 1)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = InStr(2 + 0 * St(e1), "7", 1): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = InStr(7 + 0 * St(e1), "7", 1): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Replace("a27b27", "a", e1 + St(e1)): R "L Replace('a27b27', 'a', %s)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Replace("a27b27", "a", 2 + 0 * St(e1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Replace("a27b27", "a", 7 + 0 * St(e1)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Replace("a27b27", "b", "c", e1 + St(e1)): R "L Replace('a27b27', 'b', 'c', %s)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Replace("a27b27", "b", "c", 2 + 0 * St(e1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Replace("a27b27", "b", "c", 7 + 0 * St(e1)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Replace("a2222222222", "2", "c", 1, e1 + St(e1)): R "L Replace('a2222222222', '2', 'c', 1, %s)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Replace("a2222222222", "2", "c", 1, 2 + 0 * St(e1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Replace("a2222222222", "2", "c", 1, 7 + 0 * St(e1)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Format(e1 + St(e1), "00"): R "L Format(%s, '00')|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Format(2 + 0 * St(e1), "00"): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Format(7 + 0 * St(e1), "00"): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Right$("abcdefghi", e1 + St(e1)): R "E Right$('abcdefghi', %s)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Right$("abcdefghi", 2 + 0 * St(e1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Right$("abcdefghi", 7 + 0 * St(e1)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Left(e1 + St(e1) & "bcd", 2): R "L Left(%s & 'bcd', 2)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Left(2 + 0 * St(e1) & "bcd", 2): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Left(7 + 0 * St(e1) & "bcd", 2): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Mid(e1 + St(e1) & "bcd", 1, 2): R "L Mid(%s & 'bcd', 1, 2)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Mid(2 + 0 * St(e1) & "bcd", 1, 2): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Mid(7 + 0 * St(e1) & "bcd", 1, 2): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Mid(e1 + St(e1) & "bcd", 1): R "L Mid(%s & 'bcd', 1)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Mid(2 + 0 * St(e1) & "bcd", 1): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Mid(7 + 0 * St(e1) & "bcd", 1): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = MonthName(e1 + St(e1), False): R "L MonthName(%s, False)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = MonthName(2 + 0 * St(e1), False): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = MonthName(7 + 0 * St(e1), False): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = WeekdayName(e1 + St(e1), False): R "L WeekdayName(%s, False)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = WeekdayName(2 + 0 * St(e1), False): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = WeekdayName(7 + 0 * St(e1), False): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = WeekdayName(e1 + St(e1), True, 1): R "L WeekdayName(%s, True, 1)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = WeekdayName(2 + 0 * St(e1), True, 1): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = WeekdayName(7 + 0 * St(e1), True, 1): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = DateDiff("d", e1 + St(e1), 100): R "L DateDiff('d', %s, 100)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = DateDiff("d", 2 + 0 * St(e1), 100): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = DateDiff("d", 7 + 0 * St(e1), 100): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = DateDiff("d", e1 + St(e1), 100, 2): R "L DateDiff('d', %s, 100, 2)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = DateDiff("d", 2 + 0 * St(e1), 100, 2): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = DateDiff("d", 7 + 0 * St(e1), 100, 2): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Year(DateAdd("yyyy", e1 + St(e1), 0)): R "L Year(DateAdd('yyyy', %s, 0))|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Year(DateAdd("yyyy", 2 + 0 * St(e1), 0)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Year(DateAdd("yyyy", 7 + 0 * St(e1), 0)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Year(DateAdd("yyyy", 1, e1 + St(e1))): R "E Year(DateAdd('yyyy', 1, %s))|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Year(DateAdd("yyyy", 1, 2 + 0 * St(e1))): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Year(DateAdd("yyyy", 1, 7 + 0 * St(e1))): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Id2(e1 + St(e1), 0): R "? Id2(%s, 0)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Id2(2 + 0 * St(e1), 0): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Id2(7 + 0 * St(e1), 0): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Id2(0, e1 + St(e1)): R "? Id2(0, %s)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Id2(0, 2 + 0 * St(e1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Id2(0, 7 + 0 * St(e1)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdL(e1 + St(e1), 0): R "? IdL(%s, 0)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdL(2 + 0 * St(e1), 0): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdL(7 + 0 * St(e1), 0): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdO(e1 + St(e1)): R "? IdO(%s)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdO(2 + 0 * St(e1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdO(7 + 0 * St(e1)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdO(e1 + St(e1), 1): R "? IdO(%s, 1)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdO(2 + 0 * St(e1), 1): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdO(7 + 0 * St(e1), 1): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = k.M2(e1 + St(e1), 1): R "? k.M2(%s, 1)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = k.M2(2 + 0 * St(e1), 1): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = k.M2(7 + 0 * St(e1), 1): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = o.M2(e1 + St(e1), 1): R "? o.M2(%s, 1)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = o.M2(2 + 0 * St(e1), 1): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = o.M2(7 + 0 * St(e1), 1): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdR(e1 + St(e1), 0): R "? IdR(%s, 0)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdR(2 + 0 * St(e1), 0): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdR(7 + 0 * St(e1), 0): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdRL(e1 + St(e1), 0): R "? IdRL(%s, 0)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdRL(2 + 0 * St(e1), 0): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IdRL(7 + 0 * St(e1), 0): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Asc(Left(e1 + St(e1), 1)): R "E Asc(Left(%s, 1))|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Asc(Left(2 + 0 * St(e1), 1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Asc(Left(7 + 0 * St(e1), 1)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = InStr(e1 + St(e1), "aaaaaaaaaaaaaa", "a", 1): R "? InStr(%s, 'aaaaaaaaaaaaaa', 'a', 1)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = InStr(2 + 0 * St(e1), "aaaaaaaaaaaaaa", "a", 1): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = InStr(7 + 0 * St(e1), "aaaaaaaaaaaaaa", "a", 1): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Hour(TimeSerial(0, e1 + St(e1) * 60, 0)): R "? Hour(TimeSerial(0, %s * 60, 0))|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Hour(TimeSerial(0, 2 + 0 * St(e1) * 60, 0)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Hour(TimeSerial(0, 7 + 0 * St(e1) * 60, 0)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Len(String(e1 + St(e1), 65)): R "? Len(String(%s, 65))|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Len(String(2 + 0 * St(e1), 65)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Len(String(7 + 0 * St(e1), 65)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Partition(20, 0, 100, e1 + St(e1)): R "? Partition(20, 0, 100, %s)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Partition(20, 0, 100, 2 + 0 * St(e1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Partition(20, 0, 100, 7 + 0 * St(e1)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Val(Format$(e1 + St(e1), "0")): R "? Val(Format$(%s, '0'))|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Val(Format$(2 + 0 * St(e1), "0")): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Val(Format$(7 + 0 * St(e1), "0")): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Nz(IIf(e1 + St(e1), 1, 0), 1): R "? Nz(IIf(%s, 1, 0), 1)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Nz(IIf(2 + 0 * St(e1), 1, 0), 1): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = Nz(IIf(7 + 0 * St(e1), 1, 0), 1): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, e1 + St(e1) + 1, 0): R "L IIf(1, %s + 1, 0)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, 2 + 0 * St(e1) + 1, 0): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, 7 + 0 * St(e1) + 1, 0): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, 2 * (e1 + St(e1)), 0): R "L IIf(1, 2 * (%s), 0)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, 2 * (2 + 0 * St(e1)), 0): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, 2 * (7 + 0 * St(e1)), 0): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, CStr(e1 + St(e1)), 0): R "L IIf(1, CStr(%s), 0)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, CStr(2 + 0 * St(e1)), 0): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, CStr(7 + 0 * St(e1)), 0): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, Id(e1 + St(e1)), 0): R "E IIf(1, Id(%s), 0)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, Id(2 + 0 * St(e1)), 0): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, Id(7 + 0 * St(e1)), 0): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, -(e1 + St(e1)), 0): R "L IIf(1, -(%s), 0)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, -(2 + 0 * St(e1)), 0): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, -(7 + 0 * St(e1)), 0): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(e1 = 6, St(e1), 9): R "L IIf(e1 = 6, St(e1), 9)|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(e1 = 6, St(e1), 9): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(e1 = 6, St(e1), 9): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, e1, St(e1)): R "L IIf(1, e1, St(e1))|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, e1, St(e1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, e1, St(e1)): R "l", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, e1 + St(e1), St(e1)): R "L IIf(1, e1 + St(e1), St(e1))|x", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, e1 + St(e1), St(e1)): R "e", CStr(v): Err.Clear
+e1 = 1: v = "err": v = IIf(1, e1 + St(e1), St(e1)): R "l", CStr(v): Err.Clear
+End Sub
+--- K class
+Public Function M2(ByVal v, ByVal w): M2 = v: End Function
+--- prints
+L Weekday(%s, 2)|x6
+e1
+l6
+L FormatPercent(%s, 0)|x700%
+e200%
+l700%
+E FormatPercent(%s)|x200.00%
+e200.00%
+l700.00%
+L RGB(0, %s, 0)|x1792
+e512
+l1792
+L DatePart('d', %s, 1)|x6
+e1
+l6
+L UBound(Split('a,b,c,d,e,f,g,h,i', ',', %s))|x6
+e1
+l6
+E Join(Array(1, 2), %s)|x122
+e122
+l172
+E StrComp(%s, '2', 1)|x0
+e0
+l1
+E StrComp('2', %s, 1)|x0
+e0
+l-1
+E InStr(1, '0123456789', %s)|x3
+e3
+l8
+E InStr(1, %s, '7')|x0
+e0
+l1
+E InStr(%s, '7', 1)|x0
+e0
+l0
+L Replace('a27b27', 'a', %s)|x727b27
+e227b27
+l727b27
+L Replace('a27b27', 'b', 'c', %s)|x
+e27c27
+l
+L Replace('a2222222222', '2', 'c', 1, %s)|xaccccccc222
+eacc22222222
+laccccccc222
+L Format(%s, '00')|x07
+e02
+l07
+E Right$('abcdefghi', %s)|xhi
+ehi
+lcdefghi
+L Left(%s & 'bcd', 2)|x7b
+e2b
+l7b
+L Mid(%s & 'bcd', 1, 2)|x7b
+e2b
+l7b
+L Mid(%s & 'bcd', 1)|x7bcd
+e2bcd
+l7bcd
+L MonthName(%s, False)|xJuly
+eFebruary
+lJuly
+L WeekdayName(%s, False)|xSaturday
+eMonday
+lSaturday
+L WeekdayName(%s, True, 1)|xSat
+eMon
+lSat
+L DateDiff('d', %s, 100)|x93
+e98
+l93
+L DateDiff('d', %s, 100, 2)|x93
+e98
+l93
+L Year(DateAdd('yyyy', %s, 0))|x1906
+e1901
+l1906
+E Year(DateAdd('yyyy', 1, %s))|x1901
+e1901
+l1901
+? Id2(%s, 0)|x7
+e2
+l7
+? Id2(0, %s)|x2
+e2
+l7
+? IdL(%s, 0)|x7
+e2
+l7
+? IdO(%s)|x2
+e2
+l7
+? IdO(%s, 1)|x7
+e2
+l7
+? k.M2(%s, 1)|x7
+e2
+l7
+? o.M2(%s, 1)|x2
+e2
+l7
+? IdR(%s, 0)|x7
+e2
+l7
+? IdRL(%s, 0)|x7
+e2
+l7
+E Asc(Left(%s, 1))|x55
+e50
+l55
+? InStr(%s, 'aaaaaaaaaaaaaa', 'a', 1)|x2
+e2
+l7
+? Hour(TimeSerial(0, %s * 60, 0))|x1
+e0
+l0
+? Len(String(%s, 65))|x7
+e2
+l7
+? Partition(20, 0, 100, %s)|x 20: 21
+e 20: 21
+l 14: 20
+? Val(Format$(%s, '0'))|x7
+e2
+l7
+? Nz(IIf(%s, 1, 0), 1)|x1
+e1
+l1
+L IIf(1, %s + 1, 0)|x8
+e3
+l8
+L IIf(1, 2 * (%s), 0)|x14
+e4
+l14
+L IIf(1, CStr(%s), 0)|x7
+e2
+l7
+E IIf(1, Id(%s), 0)|x2
+e2
+l7
+L IIf(1, -(%s), 0)|x-7
+e-2
+l-7
+L IIf(e1 = 6, St(e1), 9)|x1
+e1
+l1
+L IIf(1, e1, St(e1))|x6
+e6
+l6
+L IIf(1, e1 + St(e1), St(e1))|x7
+e7
+l7
+=== print items that read variables their calls change
+--- M standard
+Dim a(20) As Long
+Function St(ByRef x As Long) As Long
+x = 6: St = 1
+End Function
+Function Z(ByRef x As Long) As Long
+x = x + 10: Z = 1
+End Function
+Function SV(ByRef x As Long)
+x = 6: SV = 1
+End Function
+Sub R(s, v)
+Debug.Print s; v
+End Sub
+Sub E(s)
+Dim n: n = Err.Number: Err.Clear
+Debug.Print s; n
+End Sub
+Function Id(ByVal v)
+Id = v
+End Function
+Function G1() As Long
+G1 = 1
+End Function
+Function S1() As Long
+a(1) = 6: S1 = 1
+End Function
+Function SX(x)
+x = 6: SX = 1
+End Function
+Sub Main()
+Dim e1 As Long, v, v1, k As New K, o As Object: Set o = k
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "one "; e1 + St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "two "; 1; e1 + St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "three "; e1 + St(e1); 1
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "comma "; 1, e1 + St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "nest "; (1 + e1) * St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "par "; (e1 + St(e1))
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "id "; Id(e1 + St(e1))
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "ids "; Id(1) + e1 + St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "two calls "; e1 + St(e1) + Z(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "two calls 2 "; e1 + St(e1) + e1 + Z(e1) + e1
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "var "; e1 + SV(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "cat "; e1 & St(e1) & e1
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "cats "; e1 & "," & St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "two items "; e1; St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "two items 2 "; e1 + 0; St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "two items 3 "; St(e1); e1
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "three items "; e1 + St(e1); e1 + Z(e1); e1
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "elem "; a(1) + S1()
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "elemi "; a(e1) + St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "str "; CStr(e1) & St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "hex "; Hex(e1) & St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "neg "; -e1 + St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "not "; (Not e1) + St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "mod "; e1 Mod St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "and "; e1 And St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "is "; e1 = St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "v "; v + St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "vst "; v1 + SX(v1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "vst1 "; 1 + v1 + SX(v1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "vst2 "; v1 & SX(v1) & v1
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "func "; G1() + e1 + St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "tab "; Tab(5); e1 + St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "obj "; k.F + k.Ch()
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "late "; o.F + o.Ch()
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "len "; Len(CStr(e1)) + e1 + St(e1)
+e1 = 1: v = 1: v1 = 1: a(1) = 1: a(6) = 60: k.F = 1: Debug.Print "iif "; IIf(True, e1, 0) + St(e1)
+End Sub
+--- K class
+Public F As Long
+Public Function Ch() As Long
+F = 6: Ch = 1
+End Function
+--- prints
+one  7 
+two  1  7 
+three  7  1 
+comma  1       7 
+nest  7 
+par  7 
+id  2 
+ids  8 
+two calls  18 
+two calls 2  50 
+var  7 
+cat 616
+cats 6,1
+two items  6  1 
+two items 2  6  1 
+two items 3  1  6 
+three items  17  17  16 
+elem  7 
+elemi  61 
+str 61
+hex 11
+neg -5 
+not -6 
+mod  0 
+and  0 
+is False
+v  2 
+vst  7 
+vst1  8 
+vst2 616
+func  8 
+tab  7 
+obj  2 
+late  2 
+len  8 
+iif  2 
+=== arguments before another parameter read variables last
+--- M standard
+Function St(ByRef x As Long) As Long
+x = 6: St = 1
+End Function
+Sub R(s, v)
+Debug.Print s; v
+End Sub
+Function Z() As Long
+Z = 0
+End Function
+Function A3(ByVal a, ByVal b, ByVal c)
+A3 = b
+End Function
+Function AP(ByVal a, ByVal b, ParamArray p())
+AP = b
+End Function
+Function AO(ByVal a, ByVal b, Optional ByVal c)
+AO = b
+End Function
+Function AL(ByVal a As Long, ByVal b As Long, Optional ByVal c As Long) As Long
+AL = b
+End Function
+Function AR(a As Long, b As Long, Optional c As Long) As Long
+AR = b
+End Function
+Function AS2(ByVal a As String, ByVal b As String)
+AS2 = a
+End Function
+Function AD(ByVal a As Double, ByVal b)
+AD = a
+End Function
+Sub S(ByVal a, ByVal b)
+R "sub", a
+End Sub
+Sub Main()
+Dim e1 As Long, v, k As New K, o As Object, a(9): Set o = k
+e1 = 1: v = A3(0, e1 + St(e1), 0): R "a3", v
+e1 = 1: v = AP(0, e1 + St(e1)): R "ap", v
+e1 = 1: v = AP(0, e1 + St(e1), 5): R "ap+", v
+e1 = 1: v = AO(0, e1 + St(e1)): R "ao", v
+e1 = 1: v = AO(0, e1 + St(e1), 1): R "ao+", v
+e1 = 1: v = AL(0, e1 + St(e1)): R "al", v
+e1 = 1: v = AR(0, e1 + St(e1)): R "ar", v
+e1 = 1: v = AS2(e1 & St(e1), 1): R "as", v
+e1 = 1: v = AS2(e1 + St(e1), 1): R "as+", v
+e1 = 1: v = AD(e1 + St(e1), 1): R "ad", v
+e1 = 1: S e1 + St(e1), 1
+e1 = 1: Call S(e1 + St(e1), 1)
+e1 = 1: v = AL(b:=1, a:=e1 + St(e1)): R "named", v
+e1 = 1: v = A3(c:=1, b:=e1 + St(e1), a:=1): R "named3", v
+e1 = 1: v = A3(e1, e1 + St(e1), e1): R "vars", v
+e1 = 1: v = A3(Z(), e1 + St(e1), e1): R "call before", v
+e1 = 1: v = A3(1, e1 + St(e1), Z()): R "call after", v
+e1 = 1: v = A3(1, e1 + St(e1) + e1, 0): R "sum", v
+e1 = 1: v = A3(1, (e1 + 1) * St(e1), 0): R "prod", v
+e1 = 1: v = A3(1, a(e1) & St(e1), 0): R "elem", v
+e1 = 1: k.Two(e1 + St(e1)) = 5: R "let", k.G
+e1 = 1: v = k.Two(e1 + St(e1)): R "get", v
+e1 = 1: v = k.Three(e1 + St(e1), 2): R "get3", v
+e1 = 1: k.Three(e1 + St(e1), 2) = 5: R "let3", k.G
+e1 = 1: k.Three(1, e1 + St(e1)) = 5: R "let3b", k.G
+e1 = 1: o.Three(e1 + St(e1), 2) = 5: R "olet3", k.G
+End Sub
+--- K class
+Public G
+Public Property Get Two(ByVal i): Two = i: End Property
+Public Property Let Two(ByVal i, ByVal v): G = i: End Property
+Public Property Get Three(ByVal i, ByVal j): Three = i: End Property
+Public Property Let Three(ByVal i, ByVal j, ByVal v)
+G = IIf(i = 1, j, i)
+End Property
+--- prints
+a3 7 
+ap 7 
+ap+ 7 
+ao 7 
+ao+ 7 
+al 7 
+ar 7 
+as61
+as+7
+ad 7 
+sub 7 
+sub 7 
+named 1 
+named3 7 
+vars 7 
+call before 7 
+call after 7 
+sum 13 
+prod 7 
+elem1
+let 2 
+get 2 
+get3 7 
+let3 7 
+let3b 7 
+olet3 2 
+=== a Long beside a call that changes it
+--- M standard
+Function Inc(ByRef x As Long) As Long
+x = x + 1
+Inc = x
+End Function
+Function St(ByRef x As Long) As Long
+x = 6: St = 1
+End Function
+Function Sb(ByRef x As Long) As Long
+Sb = 1
+x = 6
+End Function
+Function Ic(ByRef x As Long) As Long
+Ic = 1
+x = x + 5
+End Function
+Function W() As Long
+W = 1
+End Function
+Sub Q(s, v)
+Debug.Print s; v
+End Sub
+Sub T(ByVal v As Long)
+Debug.Print "t"; v
+End Sub
+Sub Main()
+Dim e As Long, z As Long, v
+e = 1: Debug.Print "dInc"; e + Inc(e)
+e = 1: Debug.Print e + Inc(e)
+e = 1: Q "qInc", e + Inc(e)
+e = 1: T e + Inc(e)
+e = 1: z = e + Inc(e): Debug.Print "zInc"; z
+e = 1: v = e + Inc(e): Debug.Print "vInc"; v
+e = 1: Debug.Print "*Inc"; e * Inc(e)
+e = 1: Debug.Print "-Inc"; e - Inc(e)
+e = 1: Debug.Print "&Inc"; e & Inc(e)
+e = 1: Debug.Print "=Inc"; e = Inc(e)
+e = 1: Debug.Print "1+Inc"; 1 + e + Inc(e)
+e = 1: Debug.Print "2Inc"; Inc(e) + e
+e = 1: Debug.Print "dSt"; e + St(e)
+e = 1: Debug.Print e + St(e)
+e = 1: Q "qSt", e + St(e)
+e = 1: T e + St(e)
+e = 1: z = e + St(e): Debug.Print "zSt"; z
+e = 1: v = e + St(e): Debug.Print "vSt"; v
+e = 1: Debug.Print "*St"; e * St(e)
+e = 1: Debug.Print "-St"; e - St(e)
+e = 1: Debug.Print "&St"; e & St(e)
+e = 1: Debug.Print "=St"; e = St(e)
+e = 1: Debug.Print "1+St"; 1 + e + St(e)
+e = 1: Debug.Print "2St"; St(e) + e
+e = 1: Debug.Print "dSb"; e + Sb(e)
+e = 1: Debug.Print e + Sb(e)
+e = 1: Q "qSb", e + Sb(e)
+e = 1: T e + Sb(e)
+e = 1: z = e + Sb(e): Debug.Print "zSb"; z
+e = 1: v = e + Sb(e): Debug.Print "vSb"; v
+e = 1: Debug.Print "*Sb"; e * Sb(e)
+e = 1: Debug.Print "-Sb"; e - Sb(e)
+e = 1: Debug.Print "&Sb"; e & Sb(e)
+e = 1: Debug.Print "=Sb"; e = Sb(e)
+e = 1: Debug.Print "1+Sb"; 1 + e + Sb(e)
+e = 1: Debug.Print "2Sb"; Sb(e) + e
+e = 1: Debug.Print "dIc"; e + Ic(e)
+e = 1: Debug.Print e + Ic(e)
+e = 1: Q "qIc", e + Ic(e)
+e = 1: T e + Ic(e)
+e = 1: z = e + Ic(e): Debug.Print "zIc"; z
+e = 1: v = e + Ic(e): Debug.Print "vIc"; v
+e = 1: Debug.Print "*Ic"; e * Ic(e)
+e = 1: Debug.Print "-Ic"; e - Ic(e)
+e = 1: Debug.Print "&Ic"; e & Ic(e)
+e = 1: Debug.Print "=Ic"; e = Ic(e)
+e = 1: Debug.Print "1+Ic"; 1 + e + Ic(e)
+e = 1: Debug.Print "2Ic"; Ic(e) + e
+End Sub
+--- prints
+dInc 4 
+ 4 
+qInc 3 
+t 3 
+zInc 3 
+vInc 3 
+*Inc 4 
+-Inc 0 
+&Inc22
+=IncTrue
+1+Inc 5 
+2Inc 4 
+dSt 7 
+ 7 
+qSt 2 
+t 2 
+zSt 2 
+vSt 2 
+*St 6 
+-St 5 
+&St61
+=StFalse
+1+St 8 
+2St 7 
+dSb 7 
+ 7 
+qSb 2 
+t 2 
+zSb 2 
+vSb 2 
+*Sb 6 
+-Sb 5 
+&Sb61
+=SbFalse
+1+Sb 8 
+2Sb 7 
+dIc 7 
+ 7 
+qIc 2 
+t 2 
+zIc 2 
+vIc 2 
+*Ic 6 
+-Ic 5 
+&Ic61
+=IcFalse
+1+Ic 8 
+2Ic 7 
+=== a Double beside a call that changes it
+--- M standard
+Function Inc(ByRef x As Double) As Double
+x = x + 1
+Inc = x
+End Function
+Function St(ByRef x As Double) As Double
+x = 6: St = 1
+End Function
+Function Sb(ByRef x As Double) As Double
+Sb = 1
+x = 6
+End Function
+Function Ic(ByRef x As Double) As Double
+Ic = 1
+x = x + 5
+End Function
+Function W() As Double
+W = 1
+End Function
+Sub Q(s, v)
+Debug.Print s; v
+End Sub
+Sub T(ByVal v As Double)
+Debug.Print "t"; v
+End Sub
+Sub Main()
+Dim e As Double, z As Double, v
+e = 1: Debug.Print "dInc"; e + Inc(e)
+e = 1: Debug.Print e + Inc(e)
+e = 1: Q "qInc", e + Inc(e)
+e = 1: T e + Inc(e)
+e = 1: z = e + Inc(e): Debug.Print "zInc"; z
+e = 1: v = e + Inc(e): Debug.Print "vInc"; v
+e = 1: Debug.Print "*Inc"; e * Inc(e)
+e = 1: Debug.Print "-Inc"; e - Inc(e)
+e = 1: Debug.Print "&Inc"; e & Inc(e)
+e = 1: Debug.Print "=Inc"; e = Inc(e)
+e = 1: Debug.Print "1+Inc"; 1 + e + Inc(e)
+e = 1: Debug.Print "2Inc"; Inc(e) + e
+e = 1: Debug.Print "dSt"; e + St(e)
+e = 1: Debug.Print e + St(e)
+e = 1: Q "qSt", e + St(e)
+e = 1: T e + St(e)
+e = 1: z = e + St(e): Debug.Print "zSt"; z
+e = 1: v = e + St(e): Debug.Print "vSt"; v
+e = 1: Debug.Print "*St"; e * St(e)
+e = 1: Debug.Print "-St"; e - St(e)
+e = 1: Debug.Print "&St"; e & St(e)
+e = 1: Debug.Print "=St"; e = St(e)
+e = 1: Debug.Print "1+St"; 1 + e + St(e)
+e = 1: Debug.Print "2St"; St(e) + e
+e = 1: Debug.Print "dSb"; e + Sb(e)
+e = 1: Debug.Print e + Sb(e)
+e = 1: Q "qSb", e + Sb(e)
+e = 1: T e + Sb(e)
+e = 1: z = e + Sb(e): Debug.Print "zSb"; z
+e = 1: v = e + Sb(e): Debug.Print "vSb"; v
+e = 1: Debug.Print "*Sb"; e * Sb(e)
+e = 1: Debug.Print "-Sb"; e - Sb(e)
+e = 1: Debug.Print "&Sb"; e & Sb(e)
+e = 1: Debug.Print "=Sb"; e = Sb(e)
+e = 1: Debug.Print "1+Sb"; 1 + e + Sb(e)
+e = 1: Debug.Print "2Sb"; Sb(e) + e
+e = 1: Debug.Print "dIc"; e + Ic(e)
+e = 1: Debug.Print e + Ic(e)
+e = 1: Q "qIc", e + Ic(e)
+e = 1: T e + Ic(e)
+e = 1: z = e + Ic(e): Debug.Print "zIc"; z
+e = 1: v = e + Ic(e): Debug.Print "vIc"; v
+e = 1: Debug.Print "*Ic"; e * Ic(e)
+e = 1: Debug.Print "-Ic"; e - Ic(e)
+e = 1: Debug.Print "&Ic"; e & Ic(e)
+e = 1: Debug.Print "=Ic"; e = Ic(e)
+e = 1: Debug.Print "1+Ic"; 1 + e + Ic(e)
+e = 1: Debug.Print "2Ic"; Ic(e) + e
+End Sub
+--- prints
+dInc 4 
+ 4 
+qInc 4 
+t 4 
+zInc 4 
+vInc 4 
+*Inc 4 
+-Inc 0 
+&Inc22
+=IncTrue
+1+Inc 5 
+2Inc 4 
+dSt 7 
+ 7 
+qSt 7 
+t 7 
+zSt 7 
+vSt 7 
+*St 6 
+-St 5 
+&St61
+=StFalse
+1+St 8 
+2St 7 
+dSb 7 
+ 7 
+qSb 7 
+t 7 
+zSb 7 
+vSb 7 
+*Sb 6 
+-Sb 5 
+&Sb61
+=SbFalse
+1+Sb 8 
+2Sb 7 
+dIc 7 
+ 7 
+qIc 7 
+t 7 
+zIc 7 
+vIc 7 
+*Ic 6 
+-Ic 5 
+&Ic61
+=IcFalse
+1+Ic 8 
+2Ic 7 

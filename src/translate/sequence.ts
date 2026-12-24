@@ -2,7 +2,17 @@
 // and in the order the TypeScript written for it does.
 import { forEachChild, type Argument, type Expression } from 'vba-interpreter/lang';
 import type { BoundProgram, Invocation } from 'vba-interpreter/semantic';
-import { callsCode, callsIn, isPlain, leftWaits, waiting, type Reads } from '../order/deferred';
+import {
+	FOLLOWS,
+	callsCode,
+	callsIn,
+	isPlain,
+	leftWaits,
+	waiting,
+	argumentsOf,
+	type ListKind,
+	type Reads,
+} from '../order/deferred';
 import { isCall } from '../order/runs-code';
 
 type Operand = Expression | null | undefined;
@@ -81,12 +91,19 @@ export class Sequence {
 			// A variable in a ParamArray is passed itself.
 			for (const [i, e] of inv.site.rest.entries())
 				if (e && (inv.site.restPassing?.[i] === 'ref' || isPlain(this.bound, e))) this.wait(e);
-			this.list([...items, ...inv.site.rest.map((source) => ({ source, reads: 'now' as const }))]);
-		} else if (inv?.kind === 'library') {
 			this.list([
-				...inv.site.params.map((a) => ({ source: a?.expression, reads: 'late' as const })),
-				...inv.site.rest.map((source) => ({ source, reads: 'place' as const })),
+				...items,
+				...inv.site.rest.map((source) => ({ source, reads: 'now' as const })),
+				...(inv.group.method?.params.at(-1)?.paramArray ? [FOLLOWS] : []),
 			]);
+		} else if (inv?.kind === 'library') {
+			this.list(
+				[
+					...inv.site.params.map((a) => ({ source: a?.expression, reads: 'late' as const })),
+					...inv.site.rest.map((source) => ({ source, reads: 'place' as const })),
+				],
+				argumentsOf(inv.entry.name),
+			);
 		}
 		// A late-bound call is handed the variables themselves, which its procedure reads.
 		if (inv?.kind === 'member')
@@ -116,8 +133,11 @@ export class Sequence {
 	}
 
 	/** A list whose variables are read after its calls. */
-	list(items: readonly { readonly source: Operand; readonly reads: Reads }[]): this {
-		const plan = this.office ? waiting(this.bound, items) : null;
+	list(
+		items: readonly { readonly source: Operand; readonly reads: Reads }[],
+		kind: ListKind = 'argument',
+	): this {
+		const plan = this.office ? waiting(this.bound, items, kind) : null;
 		const last: Operand[] = [];
 		items.forEach(({ source }, i) => {
 			const waits = plan?.[i] ?? 'run';

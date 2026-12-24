@@ -2,7 +2,7 @@
 // a list before the variables they may change (`src/order`). Each goes to a temporary, which the
 // expression lowerer then finds in place of the call.
 import type { Argument, Expression, Statement } from 'vba-interpreter/lang';
-import { waiting, type Reads } from '../../order/deferred';
+import { waiting, type ListKind, type Reads } from '../../order/deferred';
 import { aheadOf, aheadOfCall, aheadOfStore } from '../../order/ahead';
 import { assign, exprStmt, rtCall, seq } from '../ir/build';
 import type { JsExpr, JsStmt } from '../ir/nodes';
@@ -31,7 +31,8 @@ export class OrderLowerer {
 
 	/** Lowers `work` with `calls` evaluated by `before`, in order, in front of it. */
 	after<T>(calls: readonly Expression[], work: () => T): { before: JsExpr[]; result: T } {
-		const before = calls.map((call) => {
+		const waiting = calls.filter((call) => !this.done.has(call));
+		const before = waiting.map((call) => {
 			const value = this.L.expr(call);
 			const { ctx } = this.L;
 			const t = ctx.declare(ctx.temp('ahead'));
@@ -41,7 +42,7 @@ export class OrderLowerer {
 			return assign(t, held ? rtCall('hw', value.expr) : value.expr);
 		});
 		const result = work();
-		for (const call of calls) this.done.delete(call);
+		for (const call of waiting) this.done.delete(call);
 		return { before, result };
 	}
 
@@ -92,9 +93,10 @@ export class OrderLowerer {
 	list(
 		items: readonly ListItem[],
 		wrap: (sources: readonly Operand[], values: readonly JsExpr[]) => JsExpr[],
+		kind: ListKind = 'argument',
 	): JsExpr[] {
 		const { ctx } = this.L;
-		const plan = ctx.module.basic ? null : waiting(ctx.bound, items);
+		const plan = ctx.module.basic ? null : waiting(ctx.bound, items, kind);
 		if (!plan)
 			return wrap(
 				items.map((x) => x.source),

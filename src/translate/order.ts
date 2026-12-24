@@ -1,6 +1,7 @@
 // The order Office evaluates a statement in (conformance cases arguments_ahead and
 // evaluation_order), where the TypeScript would show another: `Take n, Next()` passes the `n` that
 // Next left behind, and is written `vbFirst(Next(), (next) => Take(n, next))`.
+import { FOLLOWS } from '../order/deferred';
 import { forEachChild, type Argument, type Expression, type Statement } from 'vba-interpreter/lang';
 
 import type { ParamSymbol, VariableSymbol } from 'vba-interpreter/semantic';
@@ -94,7 +95,8 @@ export class OrderTranslator implements Forms {
 					const put = (e: Expression) => (this.mayFail(e) ? q.place(e) : q.add(e));
 					if (object) for (const e of found) put(e);
 					q.add(value);
-					if (early) for (const e of args) q.add(e);
+					if (early)
+						q.list([...args.map((source) => ({ source, reads: 'late' as const })), FOLLOWS]);
 					if (property) for (const e of subscriptsOf(target)) q.add(e);
 					if (property && target.kind === 'CallOrIndex') q.object(target);
 					if (!object) for (const e of office ? found : inwards(found)) put(e);
@@ -106,9 +108,13 @@ export class OrderTranslator implements Forms {
 					this.called(q, s, s.callee, s.args);
 				};
 			case 'Print':
+			case 'Write':
 				return (q) => {
 					const items = s.items.filter((i) => i.form !== 'spc' && i.form !== 'tab');
-					q.list(items.map((i) => ({ source: i.value, reads: 'late' as const })));
+					q.list(
+						items.map((i) => ({ source: i.value, reads: 'late' as const })),
+						'printed',
+					);
 				};
 			default:
 				return undefined;

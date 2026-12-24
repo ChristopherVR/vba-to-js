@@ -1,6 +1,7 @@
 // Calls and indexes, lowered from the semantic invocation of each node: a compiled procedure
 // called natively (with its receiver), a library function, an array element, a late-bound member
 // of an object, a default member, or a name only the host knows.
+import { argumentsOf } from '../../../order/deferred';
 import { declaredLength, lengthTypeOf } from '../../../order/declared-length';
 import type { AddressOfExpression, Argument, Expression, Statement } from 'vba-interpreter/lang';
 import type {
@@ -365,7 +366,7 @@ export class CallLowerer {
 		if (entry.convention === 'special') return result(this.special(entry, site, target));
 		const args = entry.paramArray
 			? this.args.libraryRest(site, entry.params.length - 1, through)
-			: this.args.library(site, through, TAKES_VARIANT[entry.name]);
+			: this.args.library(site, through, TAKES_VARIANT[entry.name], argumentsOf(entry.name));
 		const fn = prop(rt('B'), libraryKey(entry.runtime ?? ''));
 		// CDate(3000000) raises 6 from a literal or typed operand, 13 from a Variant.
 		if (entry.convention === 'conversion' && facts.typedArgument) args.push(lit(true));

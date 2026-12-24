@@ -2353,8 +2353,8 @@ f
 f
 v
 v
-v
 f
+v
 v
 === a default member with optional parameters
 --- M standard

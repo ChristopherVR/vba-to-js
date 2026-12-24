@@ -4,6 +4,7 @@
 // made only of them, are worked out.
 import type { BinaryExpression, Expression } from 'vba-interpreter/lang';
 import { isVariant, type BoundProgram, type StaticType } from 'vba-interpreter/semantic';
+import { sizeType } from './declared-length';
 import { CODE, runsOf } from './runs-code';
 
 type Operand = Expression | null | undefined;
@@ -66,11 +67,16 @@ function operandsOf(bound: BoundProgram, e: Expression): readonly Expression[] |
 
 /** Made of variables, constants and operators alone. Depth is bounded by the parser's nesting. */
 export function isWorkedOut(bound: BoundProgram, e: Expression): boolean {
-	if (LITERALS.test(e.kind) || isPlain(bound, e)) return true;
+	if (LITERALS.test(e.kind) || isPlain(bound, e) || sizeType(bound, e)) return true;
 	const kind = bound.binding(e)?.kind;
 	if (kind === 'const' || kind === 'enumMember' || kind === 'libraryConstant') return true;
 	return operandsOf(bound, e)?.every((o) => isWorkedOut(bound, o)) ?? false;
 }
+
+/** Whether an operand is declared as an object, whose default member is read where it stands. */
+const readsObject = (bound: BoundProgram, e: Expression): boolean =>
+	operandsOf(bound, e)?.some((o) => bound.typeOf(o).kind === 'object' || readsObject(bound, o)) ??
+	false;
 
 /** Whether every value in an expression made of variables has a declared type. */
 const isTyped = (bound: BoundProgram, e: Expression): boolean =>
@@ -119,15 +125,37 @@ export type Reads = 'place' | 'late' | 'now';
  */
 export type Waits = readonly ('run' | 'wait' | readonly Expression[])[];
 
+/**
+ * Whether the last item that calls something waits for its own calls as well (`e + Inc(e)`):
+ * `printed`, always, in the lists of Print and Write; `argument` when two are given and another
+ * parameter comes after it; `apart` never, in InStr and StrComp.
+ */
+export type ListKind = 'printed' | 'argument' | 'apart';
+
+const APART: ReadonlySet<string> = new Set(['InStr', 'InStrB', 'StrComp']);
+
+/** Stands for a parameter that follows the others: a ParamArray, or the value of a Property Let. */
+export const FOLLOWS = { source: null, reads: 'now' } as const;
+
+/** The kind of the arguments of the library function `name`. */
+export const argumentsOf = (name: string): ListKind => (APART.has(name) ? 'apart' : 'argument');
+
 export function waiting(
 	bound: BoundProgram,
 	items: readonly { readonly source: Operand; readonly reads: Reads }[],
+	kind: ListKind = 'argument',
 ): Waits | null {
 	let last = items.length - 1;
-	while (last > 0 && !callsCode(bound, [items[last]?.source])) last--;
-	if (last <= 0) return null;
+	while (last >= 0 && !callsCode(bound, [items[last]?.source])) last--;
+	if (last < 0) return null;
+	const own =
+		kind === 'printed' ||
+		(kind === 'argument' &&
+			last < items.length - 1 &&
+			items.some(({ source }, i) => source && i !== last));
 	const out = items.map(({ source: e, reads }, i): Waits[number] => {
-		if (!e || i >= last || reads === 'now') return 'run';
+		if (!e || i > last || (i === last && (!own || readsObject(bound, e))) || reads === 'now')
+			return 'run';
 		if (reads === 'place' ? isPlain(bound, e) : isWorkedOut(bound, e)) return 'wait';
 		const inner = reads === 'late' ? callsIn(bound, e) : [];
 		return inner.length > 0 && inner[0] !== e ? inner : 'run';

@@ -22,7 +22,7 @@ import { holdsObjects } from '../analysis';
 import { refersToElement } from '../held';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
-import { waiting, type Waits } from '../../../order/deferred';
+import { FOLLOWS, waiting, type Waits } from '../../../order/deferred';
 import { isConstant, isInert } from '../../../order/runs-code';
 import type { ArgumentLowerer } from './args';
 import { conversionTo, SAME, type Conversion } from './conversion';
@@ -87,6 +87,7 @@ export class NativeArgumentLowerer {
 						reads: a?.passing === 'ref' ? ('place' as const) : ('late' as const),
 					})),
 					...site.rest.map((source) => ({ source, reads: 'now' as const })),
+					...(given || proc.params.at(-1)?.paramArray ? [FOLLOWS] : []),
 				]);
 		let rest = -1;
 		params.forEach((p, i) => {

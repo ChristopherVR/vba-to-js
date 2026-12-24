@@ -4,7 +4,6 @@ import type { Expression, Statement } from 'vba-interpreter/lang';
 import type { StaticType } from 'vba-interpreter/semantic';
 import { call, id, lit, member, str, exprStmt, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
-import { readEarly } from './concatenation';
 import { at } from './context';
 import { widthExpression } from './types';
 import type { ExpressionTranslator } from './expressions';
@@ -120,10 +119,7 @@ export function fileStatement(body: BodyTranslator, s: Files): Stmt[] {
 			return emit(
 				operand(s.fileNumber),
 				text(s.items.at(-1)?.separator ?? null),
-				...s.items.flatMap(({ value }, i) => {
-					const rest = s.items.slice(i + 1).map((other) => other.value);
-					return value ? [readEarly(x, variantExpr(x, value), value, rest)] : [];
-				}),
+				...s.items.flatMap(({ value }) => (value ? [variantExpr(x, value)] : [])),
 			);
 		case 'Get':
 		case 'Put': {

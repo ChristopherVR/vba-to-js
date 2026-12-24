@@ -19,7 +19,7 @@ import {
 } from 'vba-interpreter/semantic';
 import type { Typing } from '../../../order/comparison-typing';
 import { COMPARISON_TYPINGS } from '../../abi/comparison';
-import { callsCode, callsIn, leftWaits } from '../../../order/deferred';
+import { callsCode, callsIn, isPlain, leftWaits } from '../../../order/deferred';
 import { givesAnyDate } from '../../../order/wide-date';
 import { assign, bin, lit, not, rtCall, seq, unary } from '../../ir/build';
 import type { BinaryOp, JsExpr } from '../../ir/nodes';
@@ -148,7 +148,25 @@ export class OperatorLowerer {
 		if (currency) return this.finishCurrency(currency);
 		const plan = doubleExpression(this.L.ctx.bound, e);
 		if (!plan) return;
-		return raw(rtCall('finishDouble', this.intermediate(plan)), 5, DOUBLE);
+		const finish = () => rtCall('finishDouble', this.intermediate(plan));
+		const { before, result } = this.L.order.after(this.callsAfterReads(plan), finish);
+		return raw(before.length > 0 ? seq(...before, result) : result, 5, DOUBLE);
+	}
+
+	/** The operands of `plan` that call something, when a variable before one waits for them. */
+	private callsAfterReads(plan: DoublePlan): readonly Expression[] {
+		const { bound, module } = this.L.ctx;
+		if (module.basic) return [];
+		const operands: Expression[] = [];
+		const collect = (part: DoublePlan): void => {
+			if (part.kind === 'operand') operands.push(part.expression);
+			else if (part.kind === 'operation') [part.left, part.right].forEach(collect);
+			else collect(part.operand);
+		};
+		collect(plan);
+		const calls = operands.filter((e) => callsCode(bound, [e]));
+		const last = calls.length > 0 ? operands.lastIndexOf(calls.at(-1) as Expression) : 0;
+		return operands.slice(0, last).some((e) => isPlain(bound, e)) ? calls : [];
 	}
 
 	private intermediate(plan: DoublePlan): JsExpr {

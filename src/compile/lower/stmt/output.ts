@@ -7,6 +7,16 @@ import { assign, lit, rtCall, seq } from '../../ir/build';
 import type { JsExpr } from '../../ir/nodes';
 import type { Lowering } from '../lowering';
 
+/** The items of `Write #`, whose variables are read once every call of the list has run. */
+export const writtenValues = (L: Lowering, items: readonly OutputItem[]): JsExpr[] =>
+	L.order.list(
+		items.flatMap(({ value }) =>
+			value ? [{ source: value, reads: 'late' as const, lower: () => L.value(value) }] : [],
+		),
+		(_, given) => [...given],
+		'printed',
+	);
+
 export function outputParts(L: Lowering, items: readonly OutputItem[]): JsExpr[] {
 	const parts: JsExpr[] = [];
 	const printed = items.filter((x) => x.form !== 'spc' && x.form !== 'tab' && x.value);
@@ -23,6 +33,7 @@ export function outputParts(L: Lowering, items: readonly OutputItem[]): JsExpr[]
 			lower: () => (split ? L.value(value as Expression) : L.simpleValue(value as Expression)),
 		})),
 		(_, given) => [...given],
+		'printed',
 	);
 	if (split) {
 		// Every item is there before the default member of the first object is read.

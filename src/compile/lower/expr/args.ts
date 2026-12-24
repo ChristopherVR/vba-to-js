@@ -14,7 +14,7 @@ import { holdsObjects } from '../analysis';
 import { refersToElement } from '../held';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
-import { callsCode, isPlain } from '../../../order/deferred';
+import { callsCode, isPlain, type ListKind } from '../../../order/deferred';
 import { evaluatedFirst, objectLast } from './receiver';
 import { isInert } from '../../../order/runs-code';
 import { SAME, type Conversion } from './conversion';
@@ -341,7 +341,12 @@ export class ArgumentLowerer {
 	}
 
 	/** Library arguments padded to the entry's parameters (`undefined` when omitted). */
-	library(site: CallSite, through = false, locks: readonly number[] = []): JsExpr[] {
+	library(
+		site: CallSite,
+		through = false,
+		locks: readonly number[] = [],
+		kind?: ListKind,
+	): JsExpr[] {
 		const sources = site.params.map((a) => a?.expression);
 		return this.L.order.list(
 			sources.map((e, i) => {
@@ -357,6 +362,7 @@ export class ArgumentLowerer {
 				return { source: e, reads: 'late', lower: () => (e ? this.L.value(e) : lit(undefined)) };
 			}),
 			(s, items) => (through ? this.L.held.through(s, items) : this.L.held.list(s, items)),
+			kind,
 		);
 	}
 
