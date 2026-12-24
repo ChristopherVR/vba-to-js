@@ -8,6 +8,7 @@ import { restoreOrder } from './first';
 import { ModuleContext } from './context';
 import { fileHeader } from './file-header';
 import { GeneratedModules } from './generated';
+import { legalNames, type Planned } from './legal-names';
 import { ModuleWriter } from './module';
 import { identifiersIn, NameAllocator } from './names-alloc';
 import { verifyVbaOutput } from './output';
@@ -92,6 +93,7 @@ export function reverseModules(
 	const seen = new Set<string>();
 	const modules: ReversedModule[] = [];
 	const written = new Set<number>();
+	const planned: Planned = new Map();
 	const byFile: Diagnostic[][] = inputs.map(() => []);
 	for (const info of program.files) {
 		const fileBag = bags[info.file] as DiagnosticBag;
@@ -115,6 +117,7 @@ export function reverseModules(
 			new ModuleWriter(ctx).write();
 			const code = ctx.writer.text();
 			verifyVbaOutput(code, info.kind, ctx.procedures, ctx.basic);
+			planned.set(info.name, ctx.procedures);
 			modules.push({
 				...(ctx.basic && { basic: true }),
 				name: info.name,
@@ -136,6 +139,7 @@ export function reverseModules(
 	const diagnostics: Diagnostic[] = byFile.flat();
 	try {
 		modules.push(...generated.modules());
+		diagnostics.push(...legalNames(modules, program, names, planned));
 	} catch (error) {
 		if (!(error instanceof InvalidVbaOutput)) throw error;
 		const bag = new DiagnosticBag('Generated VBA');

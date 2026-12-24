@@ -9,8 +9,11 @@ import type { NameAllocator } from './names-alloc';
 import type { PlannedProcedure } from './output';
 import { ARRAY_PROCEDURES } from './support-arrays';
 import { BASIC_PROCEDURES } from './support-basic';
+import { BIGINT_PROCEDURES } from './support-bigint';
+import { JSON_PROCEDURES } from './support-json';
 import { MATH_PROCEDURES } from './support-math';
 import type { SupportProcedure } from './support-procedure';
+import { REGEXP_PROCEDURES } from './support-regexp';
 import { STRING_PROCEDURES } from './support-strings';
 import { VALUE_PROCEDURES } from './support-values';
 
@@ -21,6 +24,9 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...VALUE_PROCEDURES,
 	...ARRAY_PROCEDURES,
 	...STRING_PROCEDURES,
+	...REGEXP_PROCEDURES,
+	...JSON_PROCEDURES,
+	...BIGINT_PROCEDURES,
 };
 
 export class SupportLibrary {

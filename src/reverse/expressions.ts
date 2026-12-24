@@ -188,7 +188,7 @@ export class ExpressionWriter {
 		const t = type ?? this.kindOf(value);
 		if (value.type === 'NullLiteral' || (t?.object && !t.array && !t.list))
 			return `Set ${target} = ${text}`;
-		if (t && (t.name !== 'Variant' || t.list || t.array)) return `${target} = ${text}`;
+		if (t && (t.name !== 'Variant' || t.list || t.array || t.big)) return `${target} = ${text}`;
 		// A local declared with a type of its own takes a plain store (LetAny needs a Variant).
 		const as = /^[A-Za-z_]\w*$/.test(target) ? this.proc.declaredAs(target) : undefined;
 		if (as === 'Object' || (as !== undefined && this.ctx.program.classes.has(as.toLowerCase())))

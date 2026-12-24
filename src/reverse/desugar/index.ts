@@ -10,6 +10,7 @@ import { basesOf, dropDeclarations, Inheritance, type Bases } from './inherit';
 import { ownNames } from './own-names';
 import { privateNames } from './private-names';
 import { Statics } from './statics';
+import { libraryTypes } from './type-names';
 import type { NameAllocator } from '../names-alloc';
 
 export { moduleName, type HandFile } from './files';
@@ -19,6 +20,7 @@ export type { Bases } from './inherit';
 export function desugar(files: readonly HandFile[], names: NameAllocator): Bases {
 	if (!files.length) return new Map();
 	const project = new Project(files, names);
+	libraryTypes(project);
 	plainCalls(project);
 	generators(project);
 	localClasses(project);

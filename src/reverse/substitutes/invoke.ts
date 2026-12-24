@@ -1,7 +1,7 @@
 // One call of a callback, written in place: the callback's parameters become locals given the
 // arguments, its body is written where the call is, and a `return` stores the result and jumps
 // to a label after the body (`GoTo Returned`). A callback that is not a function expression (a
-// function value, a module function) is called: `f.Invoke(x)` or `Double(x)`.
+// function value, a module function) is called: `f.Apply(x)` or `Double(x)`.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import type { ExitFrame } from '../frames';
@@ -116,7 +116,7 @@ export class ValueCallback implements Callback {
 
 	call(args: readonly string[], result: string | null): void {
 		const used = this.target.params === null ? args : args.slice(0, this.target.params);
-		const callee = this.target.direct ? this.target.text : `${this.target.text}.Invoke`;
+		const callee = this.target.direct ? this.target.text : `${this.target.text}.Apply`;
 		const list = used.join(', ');
 		const st = this.x.st;
 		if (result)

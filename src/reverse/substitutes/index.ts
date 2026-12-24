@@ -7,6 +7,7 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, type Out } from '../syntax';
 import type { VbaType } from '../types';
+import { BigInts } from './bigint';
 import { CallbackWriter } from './callbacks';
 import { CollectionWriter } from './collections';
 import { ConditionalWriter } from './conditional';
@@ -15,6 +16,7 @@ import { IterationWriter } from './iteration';
 import { LambdaWriter } from './lambdas';
 import { LibraryWriter } from './library';
 import { ModuleConstants } from './constants';
+import { RegularExpressions } from './regexp';
 import { refuseExpression, refusedGlobal, refuseStatement } from './refusals';
 import { SpreadWriter } from './spread';
 import { ErrorSubstitutes } from './try';
@@ -32,6 +34,8 @@ export class Substitutes {
 	readonly spread: SpreadWriter;
 	readonly types: TypeTests;
 	readonly constants: ModuleConstants;
+	readonly regexps: RegularExpressions;
+	readonly bigints: BigInts;
 
 	constructor(private readonly x: ExpressionWriter) {
 		this.conditional = new ConditionalWriter(x);
@@ -45,6 +49,8 @@ export class Substitutes {
 		this.spread = new SpreadWriter(x);
 		this.types = new TypeTests(x);
 		this.constants = new ModuleConstants(x);
+		this.regexps = new RegularExpressions(x);
+		this.bigints = new BigInts(x);
 	}
 
 	private get ctx() {
@@ -62,6 +68,10 @@ export class Substitutes {
 			case 'ArrowFunctionExpression':
 			case 'FunctionExpression':
 				return this.lambdas.value(e);
+			case 'RegExpLiteral':
+				return this.regexps.create(e);
+			case 'BigIntLiteral':
+				return this.bigints.literal(e);
 			case 'ObjectExpression':
 				return this.collections.object(e);
 			case 'AwaitExpression':
@@ -119,6 +129,7 @@ export class Substitutes {
 			this.constants.member(e) ??
 			this.errors.member(e) ??
 			this.collections.member(e) ??
+			this.regexps.member(e) ??
 			this.library.member(e)
 		);
 	}
@@ -145,7 +156,7 @@ export class Substitutes {
 			return this.conditional.shortCircuit(e);
 		}
 		if (e.operator === 'in') return this.collections.has(e);
-		return this.types.binary(e);
+		return this.types.binary(e) ?? this.bigints.binary(e);
 	}
 
 	/** A binary operator with no VBA spelling (shifts, `>>>`). */
@@ -159,6 +170,8 @@ export class Substitutes {
 		if (refused) return this.x.unsupported(e, refused);
 		return (
 			this.lambdas.call(e) ??
+			this.regexps.call(e) ??
+			this.bigints.call(e) ??
 			this.callbacks.call(e) ??
 			this.collections.call(e) ??
 			this.library.call(e)
@@ -240,6 +253,7 @@ export class Substitutes {
 		if (e.type === 'OptionalCallExpression') return null;
 		return (
 			this.lambdas.resultType(e) ??
+			this.regexps.resultType(e) ??
 			this.callbacks.resultType(e) ??
 			this.collections.resultType(e) ??
 			this.library.resultType(e)

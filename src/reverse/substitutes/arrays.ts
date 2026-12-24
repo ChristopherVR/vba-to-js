@@ -121,7 +121,7 @@ export class ArrayMethods {
 		value: boolean,
 	): Out | null {
 		const st = this.x.st;
-		const target = this.x.text(subject);
+		const target = this.x.sub.collections.place(subject) ?? this.x.text(subject);
 		const plain = /^[A-Za-z_]\w*$/.test(target);
 		let xs = target;
 		if (!plain) {

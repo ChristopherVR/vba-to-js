@@ -1,7 +1,7 @@
 // Function values and closures (see lambda-site.ts for the dispatcher and capture.ts for the
 // analysis). For the procedure being written, `LambdaWriter`:
 // - writes a function expression as a function value, its body hoisted into a procedure of the
-//   module, and a call through a function value as `f.Invoke(...)`;
+//   module, and a call through a function value as `f.Apply(...)`;
 // - keeps each captured variable in its environment (environments.ts);
 // - writes a nested function declaration as a function value made where its scope starts (as
 //   TypeScript hoists it), unless it is the translator's GoSub subroutine.
@@ -88,7 +88,7 @@ export class LambdaWriter {
 			(m) => m.file === this.ctx.info.file && m.kind !== 'class',
 		);
 		const procedure = `${target?.module ?? home?.name ?? this.ctx.info.name}.${name}`;
-		this.ctx.substitute(e, 'A function used as a value is an object whose Invoke method calls it');
+		this.ctx.substitute(e, 'A function used as a value is an object whose Apply method calls it');
 		const id = this.site.namedTarget(e.name, procedure, fn.params, fn.returns);
 		return atom(this.make(id, 'Nothing'));
 	}
@@ -141,8 +141,8 @@ export class LambdaWriter {
 		this.ctx.substitute(
 			e,
 			p.envParam
-				? 'A closure is an object whose Invoke method runs its body; the variables it shares live in an environment object'
-				: 'A function expression is an object whose Invoke method runs its body, hoisted into a procedure',
+				? 'A closure is an object whose Apply method runs its body; the variables it shares live in an environment object'
+				: 'A function expression is an object whose Apply method runs its body, hoisted into a procedure',
 		);
 		return atom(this.make(p.id, env));
 	}
@@ -238,7 +238,7 @@ export class LambdaWriter {
 		if (inline) return this.x.sub.callbacks.immediate(e, inline, true);
 		const target = this.invokeTarget(e);
 		if (!target) return null;
-		return atom(`${target}.Invoke(${this.x.calls.args(e.arguments)})`);
+		return atom(`${target}.Apply(${this.x.calls.args(e.arguments)})`);
 	}
 
 	/** The same as a statement. */
@@ -251,7 +251,7 @@ export class LambdaWriter {
 		const target = this.invokeTarget(e);
 		if (!target) return null;
 		const list = this.x.calls.args(e.arguments);
-		return [`${target}.Invoke${list ? ` ${list}` : ''}`];
+		return [`${target}.Apply${list ? ` ${list}` : ''}`];
 	}
 
 	/** The function value a call goes through (`f` of `f(x)`), or null for an ordinary call. */

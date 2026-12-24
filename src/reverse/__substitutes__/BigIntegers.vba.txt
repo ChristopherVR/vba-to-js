@@ -1,0 +1,122 @@
+' warning substitute 3:9 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 3:14 A BigInt is a Decimal: it holds 28 digits, and a larger result raises an Overflow error (reported at its first use in the module)
+' warning substitute 11:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 13:65 Number(x) is CDbl(x), which fails on text that is not a number (TypeScript: NaN)
+' warning substitute 13:89 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)
+' ==== BigIntegers.bas
+Attribute VB_Name = "BigIntegers"
+' BigInt arithmetic.
+Private Function fact(ByVal n As Variant) As Variant
+    Dim choice As Variant
+    If n <= CDec(1) Then
+        choice = CDec(1)
+    Else
+        choice = n * fact(n - CDec(1))
+    End If
+    fact = choice
+End Function
+Public Sub main()
+    Dim big
+    big = CDec("9007199254740993")
+    Dim t
+    t = CDec(10)
+    t = t + CDec(5)
+    t = t * CDec(2)
+    t = TsSupport.BigDivide(t, CDec(4))
+    Debug.Print CStr(big + CDec(1)) & " " & CStr(t) & " " & CStr(fact(CDec(20)))
+    Debug.Print CStr(big) & "n" & " " & (CStr(-t) & "n") & " " & (CStr(TsSupport.BigDivide(CDec(7), CDec(2))) & "n") & " " & (CStr(TsSupport.BigDivide(-CDec(7), CDec(2))) & "n") & " " & (CStr(TsSupport.BigRemainder(-CDec(7), CDec(3))) & "n") & " " & (CStr(TsSupport.BigPower(CDec(2), CDec(64))) & "n") & " " & (CStr((CDec(1)) * TsSupport.BigPower(CDec(2), CDec(40))) & "n")
+    Debug.Print CStr(TsSupport.ToBigInt("123456789012345678901234567") + TsSupport.ToBigInt(1)) & "n" & " " & TsSupport.ToText(CDbl(t) + 0.5) & " " & TsSupport.TypeOfValue(t)
+    Debug.Print TsSupport.ToText(big > CDec(5)) & " " & TsSupport.ToText(big = CDec("9007199254740993")) & " " & CStr(big) & " " & TsSupport.ToText(CStr(big)) & " " & TsSupport.ToText(CStr(TsSupport.BigDivide(CDec("12345678901234567890123"), CDec(3))))
+    t = t + 1
+    Dim xs As Variant
+    xs = Array(CDec(1), CDec(2), CDec(3))
+    Dim sum
+    sum = CDec(0)
+    Dim x As Variant
+    For Each x In xs
+        sum = sum + x
+    Next
+    Debug.Print CStr(sum) & "n" & " " & (CStr(t) & "n")
+    Debug.Print TsSupport.ToText(CStr(TsSupport.BigDivide(CDec("99999999999999999999999999"), CDec("100000000000000000000000000"))))
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' What TypeScript's typeof gives for a value.
+Public Function TypeOfValue(ByVal value As Variant) As String
+    If IsObject(value) Then
+        TypeOfValue = "object"
+    ElseIf IsArray(value) Or IsNull(value) Then
+        TypeOfValue = "object"
+    Else
+        Select Case VarType(value)
+            Case vbEmpty
+                TypeOfValue = "undefined"
+            Case vbString
+                TypeOfValue = "string"
+            Case vbBoolean
+                TypeOfValue = "boolean"
+            Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency
+                TypeOfValue = "number"
+            Case vbDecimal
+                TypeOfValue = "bigint"
+            Case Else
+                TypeOfValue = "object"
+        End Select
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' BigInt(x): a whole number as a Decimal (up to 28 digits).
+Public Function ToBigInt(ByVal value As Variant) As Variant
+    If VarType(value) = vbBoolean Then value = Abs(value)
+    ToBigInt = CDec(value)
+    If ToBigInt <> Fix(ToBigInt) Then Err.Raise 5, , "The number is no whole number, so it cannot be a BigInt"
+End Function
+
+' a / b of two BigInts: the whole part of the quotient.
+Public Function BigDivide(ByVal a As Variant, ByVal b As Variant) As Variant
+    Dim q As Variant
+    q = Fix(a / b)
+    ' The quotient is rounded to 28 digits, which can carry it to the next whole number.
+    If Abs(q * b) > Abs(a) Then q = q - Sgn(a) * Sgn(b)
+    BigDivide = q
+End Function
+
+' a % b of two BigInts.
+Public Function BigRemainder(ByVal a As Variant, ByVal b As Variant) As Variant
+    BigRemainder = a - BigDivide(a, b) * b
+End Function
+
+' a ** n of two BigInts.
+Public Function BigPower(ByVal a As Variant, ByVal n As Variant) As Variant
+    Dim i As Long
+    If n < 0 Then Err.Raise 5, , "The exponent of a BigInt cannot be negative"
+    BigPower = CDec(1)
+    For i = 1 To n
+        BigPower = BigPower * a
+    Next
+End Function

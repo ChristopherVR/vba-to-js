@@ -5,7 +5,8 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from './expressions';
 import type { ClassInfo } from './program-info';
-import { CALLABLE, VARIANT, dictType, listType, type VbaType } from './types';
+import { RegularExpressions } from './substitutes/regexp';
+import { BIGINT, CALLABLE, JSON_VALUE, VARIANT, dictType, listType, type VbaType } from './types';
 
 const lower = (s: string): string => s.toLowerCase();
 const typeNamed = (name: string, object = false): VbaType => ({ ...VARIANT, name, object });
@@ -53,6 +54,10 @@ export class TypeInference {
 				return typeNamed(Number.isInteger(e.value) ? 'Long' : 'Double');
 			case 'BooleanLiteral':
 				return BOOLEAN;
+			case 'BigIntLiteral':
+				return BIGINT;
+			case 'RegExpLiteral':
+				return RegularExpressions.typeOf(e);
 			case 'NullLiteral':
 			case 'ThisExpression':
 				return typeNamed('Object', true);
@@ -68,6 +73,7 @@ export class TypeInference {
 				if (name === 'Map' || name === 'WeakMap') return dictType('map');
 				if (name === 'Set' || name === 'WeakSet') return dictType('set');
 				if (name === 'Array') return listType();
+				if (name === 'RegExp' && this.ctx.handwritten) return RegularExpressions.typeOf(e);
 				return typeNamed(name, true);
 			}
 			case 'Identifier': {
@@ -97,7 +103,12 @@ export class TypeInference {
 				return null;
 			case 'BinaryExpression':
 				if (e.operator === '+')
-					return this.isString(e.left) || this.isString(e.right) ? STRING : null;
+					return this.isString(e.left) || this.isString(e.right)
+						? STRING
+						: this.x.sub.bigints.gives(e)
+							? BIGINT
+							: null;
+				if (this.x.sub.bigints.gives(e)) return BIGINT;
 				if (COMPARISONS.includes(e.operator)) return BOOLEAN;
 				return null;
 			case 'LogicalExpression':
@@ -118,6 +129,10 @@ export class TypeInference {
 
 	private member(e: B.MemberExpression | B.OptionalMemberExpression): VbaType | null {
 		const object = this.kindOf(e.object);
+		if (object?.json)
+			return !e.computed && e.property.type === 'Identifier' && e.property.name === 'length'
+				? typeNamed('Long')
+				: JSON_VALUE;
 		if (e.computed) {
 			if (object?.list) return object.list.name === 'Variant' ? null : object.list;
 			if (object?.name === 'String' && !object.array) return STRING;

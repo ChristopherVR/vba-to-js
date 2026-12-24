@@ -10,6 +10,7 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, PREC, wrap, type Out } from '../syntax';
 import { VARIANT } from '../types';
+import { isNumber } from './numbers';
 
 /** A literal or a variable: evaluating it twice, or when not needed, does nothing. */
 const isPlain = (e: B.Node): boolean =>
@@ -79,7 +80,7 @@ export class ConditionalWriter {
 		const type = this.x.kindOf(e);
 		const t = this.x.temp('choice', type);
 		this.x.before(() => {
-			this.st.emit(`If ${this.x.text(e.test)} Then`);
+			this.st.emit(`If ${this.test(e.test)} Then`);
 			this.st.nested(() =>
 				this.st.emit(this.x.store(t, e.consequent, this.x.text(e.consequent), type)),
 			);
@@ -94,7 +95,7 @@ export class ConditionalWriter {
 
 	private iif(e: B.ConditionalExpression): Out {
 		return atom(
-			`IIf(${this.x.text(e.test)}, ${this.x.text(e.consequent)}, ${this.x.text(e.alternate)})`,
+			`IIf(${this.test(e.test)}, ${this.x.text(e.consequent)}, ${this.x.text(e.alternate)})`,
 		);
 	}
 
@@ -169,12 +170,19 @@ export class ConditionalWriter {
 		return atom(`${this.support.call('IsTruthy')}(${value.text})`);
 	}
 
+	/** The test of an `if`, a loop or a conditional: text, objects and unknown values as truthy or not. */
+	test(e: B.Expression): string {
+		const t = this.x.kindOf(e);
+		const plain = t && !t.list && !t.array && (t.name === 'Boolean' || isNumber(t.name));
+		return plain ? this.x.text(e) : this.truthy(e).text;
+	}
+
 	/** `a && f();`, `c ? f() : g();` as statements: an `If` around what runs. */
 	statement(e: B.LogicalExpression | B.ConditionalExpression): string[] {
 		this.x.ctx.substitute(e, 'A conditional used as a statement is an If around what it runs');
 		this.x.before(() => {
 			if (e.type === 'ConditionalExpression') {
-				this.st.emit(`If ${this.x.text(e.test)} Then`);
+				this.st.emit(`If ${this.test(e.test)} Then`);
 				this.branch(e.consequent);
 				this.st.w.line('Else');
 				this.branch(e.alternate);

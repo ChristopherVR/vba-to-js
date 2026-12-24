@@ -95,8 +95,10 @@ Public Function TypeOfValue(ByVal value As Variant) As String
                 TypeOfValue = "string"
             Case vbBoolean
                 TypeOfValue = "boolean"
-            Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency, vbDecimal
+            Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency
                 TypeOfValue = "number"
+            Case vbDecimal
+                TypeOfValue = "bigint"
             Case Else
                 TypeOfValue = "object"
         End Select

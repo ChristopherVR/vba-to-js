@@ -4,7 +4,7 @@
 ' warning substitute 17:29 VBA's New takes no arguments: TsSupport.NewP makes the P and calls its Init
 ' warning substitute 17:45 VBA's New takes no arguments: TsSupport.NewP makes the P and calls its Init
 ' warning substitute 18:14 VBA's New takes no arguments: TsSupport.NewP makes the P and calls its Init
-' warning substitute 18:28 A function expression is an object whose Invoke method runs its body, hoisted into a procedure
+' warning substitute 18:28 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 4:14 A parameter property is a field, set by the constructor
 ' warning substitute 4:29 A parameter property is a field, set by the constructor
 ' warning substitute 3:2 A field cannot have an initial value in VBA: Class_Initialize sets it
@@ -13,11 +13,13 @@
 ' warning substitute 4:36 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
 ' warning substitute 13:10 reduce is a loop over the array, with the callback written in place
 ' warning substitute 13:10 map is a loop over the array, with the callback written in place
+' warning substitute 1:1 Visual Basic refuses get as the name of something a project declares: it is getValue
+' warning substitute 1:1 Visual Basic refuses each as the name of something a project declares: it is eachValue
 ' ==== Constructors.bas
 Attribute VB_Name = "Constructors"
 Public Sub main()
-    Debug.Print TsSupport.NewP().get & " " & TsSupport.NewP(5).get & " " & TsSupport.NewP(6, "q", 7).get
-    Debug.Print CStr(TsSupport.NewP(1).each(TsSupport.MakeFunction(New ConstructorsFn, 1, Nothing)))
+    Debug.Print TsSupport.NewP().getValue & " " & TsSupport.NewP(5).getValue & " " & TsSupport.NewP(6, "q", 7).getValue
+    Debug.Print CStr(TsSupport.NewP(1).eachValue(TsSupport.MakeFunction(New ConstructorsFn, 1, Nothing)))
 End Sub
 
 Public Function TsLambdamainLambda(ByVal n As Variant) As Variant
@@ -51,14 +53,14 @@ Public Sub Init(Optional ByVal xValue3 As Variant, Optional ByVal labelValue As 
     TsSupport.LetAny label, labelValue
     TsSupport.ArrayPush log, TsSupport.ToText(xValue3) & labelValue & IIf(IsEmpty(y), "none", y)
 End Sub
-Public Function [get]() As String
+Public Function getValue() As String
     Dim xValue
     TsSupport.LetAny xValue, x + 1
     Dim logValue
     logValue = log
-    [get] = xValue & Join(logValue, "|") & label
+    getValue = xValue & Join(logValue, "|") & label
 End Function
-Public Function [each](ByVal f As Object) As Double
+Public Function eachValue(ByVal f As Object) As Double
     Dim result2 As Variant
     Dim i2 As Long
     Dim items As Variant
@@ -70,7 +72,7 @@ Public Function [each](ByVal f As Object) As Double
     For i = LBound(items) To UBound(items)
         Dim xValue2 As Long
         xValue2 = items(i)
-        TsSupport.LetAny result, f.Invoke(xValue2) + x
+        TsSupport.LetAny result, f.Apply(xValue2) + x
         If IsObject(result) Then Set mapped(i - LBound(items)) = result Else mapped(i - LBound(items)) = result
     Next
     result2 = 0
@@ -81,7 +83,7 @@ Public Function [each](ByVal f As Object) As Double
         TsSupport.LetAny b, mapped(i2)
         TsSupport.LetAny result2, a + b
     Next
-    [each] = result2
+    eachValue = result2
 End Function
 ' ==== ConstructorsFn.cls
 VERSION 1.0 CLASS
@@ -94,16 +96,16 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Option Explicit
-' A function value: Invoke calls the procedure Id names, with the environment it was made in.
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
 Public Id As Long
 Public Env As Object
-Public Function Invoke(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
     Dim result As Variant
     Select Case Id
         Case 1
             TsSupport.LetAny result, Constructors.TsLambdamainLambda(a1)
     End Select
-    If IsObject(result) Then Set Invoke = result Else Invoke = result
+    If IsObject(result) Then Set Apply = result Else Apply = result
 End Function
 ' ==== TsSupport.bas
 Attribute VB_Name = "TsSupport"

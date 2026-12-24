@@ -61,7 +61,7 @@ a `name` warning, and two variables that would become one VBA name in the same s
 
 TypeScript that VBA has no form for, but whose job VBA can do in another shape, is written as
 that substitute, with a `substitute` warning at its TypeScript line and column that names any
-difference in behaviour. A closure becomes an object with an `Invoke` method and an environment
+difference in behaviour. A closure becomes an object with an `Apply` method and an environment
 class for the variables it shares, `for ... in` a `For Each` over the keys, `xs.map(f)` a loop:
 
 <<< @/examples/reverse-outside.ts

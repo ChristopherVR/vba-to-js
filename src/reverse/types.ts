@@ -3,7 +3,7 @@
 // interfaces (user-defined types) and enums of the program. The table of spellings is shared with
 // the translator (`bridge/types`). A few TypeScript types have a substitute: `Map`, `Set`,
 // `Record` and object types are a `Scripting.Dictionary` (an `Object`), a function type is a
-// function object (`Object` with an `Invoke` method), `Promise<T>` is `T`, and a union of literal
+// function object (`Object` with an `Apply` method), `Promise<T>` is `T`, and a union of literal
 // types is their common type.
 import type * as B from '@babel/types';
 import { fixedStringAliasWidth } from '../bridge/fixed-string';
@@ -35,8 +35,22 @@ export interface VbaType {
 	readonly dict?: DictKind;
 	/** A TypeScript array held in a Variant (`Array(...)`), with its items' type when known. */
 	readonly list?: VbaType;
-	/** A function value: an object whose `Invoke` method calls the function. */
+	/** A BigInt: a Decimal in a Variant. */
+	readonly big?: boolean;
+	/** What JSON.parse gave, or a part of it: a Dictionary, an array or a value. */
+	readonly json?: boolean;
+	/** A VBScript.RegExp, with its flags and group names when they are known. */
+	readonly regex?: PatternFacts;
+	/** What a regular expression matched, an array of the text and its groups. */
+	readonly match?: PatternFacts;
+	/** A function value: an object whose `Apply` method calls the function. */
 	readonly callable?: boolean;
+}
+
+export interface PatternFacts {
+	readonly flags?: string;
+	/** The name of each group, null for one without. */
+	readonly groups?: readonly (string | null)[];
 }
 
 export const VARIANT: VbaType = {
@@ -54,6 +68,31 @@ export const typeNamed = (name: string): VbaType => scalar(name);
 
 /** A Dictionary-backed type. */
 export const dictType = (dict: DictKind): VbaType => ({ ...scalar('Object', true), dict });
+
+/** A BigInt. */
+export const BIGINT: VbaType = { ...VARIANT, big: true };
+
+/** What JSON.parse gives. */
+export const JSON_VALUE: VbaType = { ...VARIANT, json: true };
+
+export const regexType = (regex: PatternFacts = {}): VbaType => ({
+	...scalar('Object', true),
+	regex,
+});
+
+/** The array of a match of `regex`. */
+export const matchType = (match: PatternFacts): VbaType => ({
+	...VARIANT,
+	list: scalar('String'),
+	match,
+});
+
+/** Types of TypeScript's library, as `desugar/type-names.ts` spells them. */
+const LIBRARY: Readonly<Record<string, VbaType>> = {
+	' RegExp': regexType(),
+	' RegExpMatch': matchType({}),
+	' bigint': BIGINT,
+};
 
 /** A function value. */
 export const CALLABLE: VbaType = { ...scalar('Object', true), callable: true };
@@ -160,7 +199,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		if (rest.length === 1) {
 			const only = inner(rest[0]);
 			const nullable = rest.length < t.types.length;
-			if (!nullable || !only.type || only.type.object || only.type.array) return only;
+			const { type } = only;
+			if (!nullable || !type || type.object || type.array || type.match || type.big) return only;
 			return { type: VARIANT, unsupported: true };
 		}
 		const kinds = new Set(rest.map((x) => inner(x).type?.name ?? 'void'));
@@ -171,6 +211,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 	if (t.type === 'TSTypeReference') {
 		const name = typeName(t.typeName);
 		const params = t.typeParameters?.params ?? [];
+		const library = LIBRARY[name];
+		if (library) return { type: library, unsupported: false };
 		if ((name === 'VbaSuffix' || name === 'VbaDefType') && params.length === 1) {
 			const value = inner(params[0]);
 			if (!value.type || value.type.object || value.type.array) return value;

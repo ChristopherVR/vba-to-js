@@ -236,13 +236,13 @@ export class StatementWriter {
 
 	/** `If ... ElseIf ... Else ... End If`; a test that needs a prelude nests in the `Else`. */
 	private ifStatement(s: B.IfStatement, tail: boolean, test?: string): void {
-		this.emit(`If ${test ?? this.x.text(s.test)} Then`);
+		this.emit(`If ${test ?? this.x.sub.conditional.test(s.test)} Then`);
 		this.ctx.comments.reached(s.loc?.start.line ?? 0);
 		this.body(s.consequent, tail);
 		let alt = s.alternate;
 		while (alt) {
 			if (alt.type === 'IfStatement') {
-				const test = this.x.text(alt.test);
+				const test = this.x.sub.conditional.test(alt.test);
 				if (this.proc.prelude.length > 0) {
 					this.w.line('Else');
 					const nested = alt;

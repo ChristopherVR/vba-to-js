@@ -15,14 +15,15 @@
 ' warning substitute 39:29 await is written as the value itself: VBA runs the call synchronously
 ' warning substitute 15:14 A parameter property is a field, set by the constructor
 ' warning substitute 15:2 VBA's New takes no arguments: the constructor is Init, and new Tree(...) is a support function that makes the object and calls it
+' warning substitute 1:1 Visual Basic refuses to as the name of something a project declares: it is toValue
 ' ==== Generators.bas
 Attribute VB_Name = "Generators"
 ' Generators, tagged templates and Promise.all.
-Public Function range(ByVal from As Double, ByVal [to] As Double) As Variant
+Public Function range(ByVal from As Double, ByVal toValue As Double) As Variant
     Dim yielded As Variant
     yielded = Array()
     Dim i As Long
-    For i = from To [to] - 1
+    For i = from To toValue - 1
         If i = 3 Then
             GoTo Continue
         End If

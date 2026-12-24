@@ -14,24 +14,24 @@ const reverse = (source: string, fileName = 'M.ts') => reverseModules([{ fileNam
 const procedures = (code: string): string[] => listProcedures(code).map((p) => p.name);
 
 describe('names written as VBA', () => {
-	it('brackets and repairs string-keyed enum members instead of writing them as code', () => {
+	it('repairs string-keyed enum members instead of writing them as code', () => {
 		const r = reverse(
 			"export enum E { 'A = 1\\r\\nEnd Enum\\r\\nPublic Sub AutoOpen()\\r\\n    Shell \"calc.exe\"\\r\\nEnd Sub\\r\\nPublic Enum E2\\r\\nB' = 2, 'b c' = 3 }\n",
 		);
 		const code = r.modules[0]?.code ?? '';
 		expect(procedures(code)).toEqual([]);
-		expect(code).toContain('    [b c] = 3');
+		expect(code).toContain('    bc = 3');
 		expect(r.diagnostics.map((d) => d.code)).toContain('name');
 	});
 
-	it('brackets names VBA reads as keywords', () => {
+	it('gives names VBA reads as keywords another name', () => {
 		const code =
 			reverse(
 				'export function Main() {\n\tlet End: Long = 4;\n\tlet Rem: Long = 5;\n\tDebug.Print(End, Rem);\n}\n',
 			).modules[0]?.code ?? '';
-		expect(code).toContain('Dim [End] As Long');
-		expect(code).toContain('[Rem] = 5');
-		expect(code).toContain('Debug.Print [End], [Rem]');
+		expect(code).toContain('Dim EndValue As Long');
+		expect(code).toContain('RemValue = 5');
+		expect(code).toContain('Debug.Print EndValue, RemValue');
 	});
 
 	it('refuses a number beyond the range of a Double', () => {

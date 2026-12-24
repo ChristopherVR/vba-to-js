@@ -143,7 +143,7 @@ export class LoopWriter {
 			if (!shape) {
 				// No For form: `init` then `Do While test ... update ... Loop`.
 				if (s.init) this.header.init(s.init);
-				const test = s.test ? this.x.text(s.test) : null;
+				const test = s.test ? this.test(s.test) : null;
 				const pre = this.takePrelude();
 				this.st.flush();
 				this.w.line(test && pre.length === 0 ? `Do While ${test}` : 'Do');
@@ -180,12 +180,17 @@ export class LoopWriter {
 		});
 	}
 
+	/** The test of a loop, which can stand after Not. */
+	private test(e: B.Expression): string {
+		return this.x.sub.conditional.truthy(e).text;
+	}
+
 	private whileLoop(s: B.WhileStatement, label: string | null): void {
 		this.st.lead(s);
 		const t = s.test;
 		const frame = this.st.proc.loop('Do', label);
 		const forever = t.type === 'BooleanLiteral' && t.value;
-		const test = forever ? '' : isNot(t) ? this.x.text(t.argument) : this.x.text(t);
+		const test = forever ? '' : this.test(isNot(t) ? t.argument : t);
 		const pre = this.takePrelude();
 		const turn = this.x.sub.lambdas.env.loopTurn(s);
 		if (forever) this.w.line('Do');
@@ -223,7 +228,7 @@ export class LoopWriter {
 			frame,
 			s.body,
 			() => {
-				const test = isNot(t) ? this.x.text(t.argument) : this.x.text(t);
+				const test = this.test(isNot(t) ? t.argument : t);
 				if (this.st.proc.prelude.length === 0) {
 					tail = isNot(t) ? `Loop Until ${test}` : `Loop While ${test}`;
 					return;

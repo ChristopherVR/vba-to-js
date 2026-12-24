@@ -6,8 +6,17 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, binaryOut, PREC, stringOut, wrap, type Out } from '../syntax';
-import { dictType, isString, listType, typeNamed, type VbaType } from '../types';
+import {
+	BIGINT,
+	JSON_VALUE,
+	dictType,
+	isString,
+	listType,
+	typeNamed,
+	type VbaType,
+} from '../types';
 import { ARRAY_ONLY, ArrayMethods } from './arrays';
+import { jsonCall } from './json';
 import { isNumber, NumberFunctions } from './numbers';
 import { StringMethods } from './strings';
 
@@ -100,7 +109,8 @@ export class LibraryWriter {
 		if (isGlobal(this.x, o, 'Number')) return this.numbers.number(name, args);
 		if (isGlobal(this.x, o, 'String')) return this.strings.staticCall(name, args);
 		if (isGlobal(this.x, o, 'Array')) return this.arrayStatic(name, args);
-		if (isGlobal(this.x, o, 'console') || isGlobal(this.x, o, 'JSON')) return null;
+		if (isGlobal(this.x, o, 'console')) return null;
+		if (isGlobal(this.x, o, 'JSON')) return jsonCall(this.x, e, name, args);
 		const t = this.x.kindOf(o);
 		if (t?.dict || this.x.classOf(o)) return null;
 		if (isString(t) && !t?.list) return this.strings.call(e, name, this.x.write(o));
@@ -155,6 +165,7 @@ export class LibraryWriter {
 		if (c.type === 'Identifier') {
 			if (['parseInt', 'parseFloat', 'Number'].includes(c.name)) return DOUBLE;
 			if (c.name === 'String') return STRING;
+			if (c.name === 'BigInt') return BIGINT;
 			if (c.name === 'isNaN' || c.name === 'isFinite' || c.name === 'Boolean') return BOOLEAN;
 			return null;
 		}
@@ -165,6 +176,7 @@ export class LibraryWriter {
 			return name === 'random' ? DOUBLE : name === 'max' || name === 'min' ? null : DOUBLE;
 		if (isGlobal(this.x, c.object, 'Number')) return name.startsWith('is') ? BOOLEAN : DOUBLE;
 		if (isGlobal(this.x, c.object, 'String')) return STRING;
+		if (isGlobal(this.x, c.object, 'JSON')) return name === 'stringify' ? STRING : JSON_VALUE;
 		if (isGlobal(this.x, c.object, 'Array')) return name === 'isArray' ? BOOLEAN : null;
 		if (isGlobal(this.x, c.object, 'Object')) {
 			if (name === 'fromEntries' || name === 'assign' || name === 'freeze' || name === 'seal')
@@ -218,6 +230,7 @@ export class LibraryWriter {
 		const t = this.x.kindOf(e);
 		const o = this.x.write(e);
 		if (isString(t) && !t?.list) return o;
+		if (t?.big) return atom(`CStr(${o.text})`);
 		if (t && isNumber(t.name) && !t.array && !t.list) return atom(`CStr(${o.text})`);
 		return atom(`${this.support.call('ToText')}(${o.text})`);
 	}
@@ -240,7 +253,9 @@ export class LibraryWriter {
 		const parts = (e.arguments as B.Node[]).map((a) =>
 			a.type === 'SpreadElement'
 				? atom(`Join(${this.x.text(a.argument)}, " ")`)
-				: this.text(a as B.Expression),
+				: this.x.kindOf(a)?.big
+					? binaryOut('&', this.text(a as B.Expression), stringOut('n'))
+					: this.text(a as B.Expression),
 		);
 		if (parts.length === 0) return ['Debug.Print'];
 		const joined = parts

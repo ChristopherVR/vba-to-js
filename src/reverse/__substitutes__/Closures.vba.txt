@@ -1,13 +1,13 @@
 ' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
-' warning substitute 6:9 A closure is an object whose Invoke method runs its body; the variables it shares live in an environment object
-' warning substitute 37:2 A function expression is an object whose Invoke method runs its body, hoisted into a procedure
-' warning substitute 13:14 A function expression is an object whose Invoke method runs its body, hoisted into a procedure
+' warning substitute 6:9 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 37:2 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 13:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 14:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
-' warning substitute 17:14 A closure is an object whose Invoke method runs its body; the variables it shares live in an environment object
-' warning substitute 28:39 A closure is an object whose Invoke method runs its body; the variables it shares live in an environment object
+' warning substitute 17:14 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 28:39 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 29:14 map is a loop over the array, with the callback written in place
 ' warning substitute 31:17 A function called where it is made is its body, written in place
-' warning substitute 2:15 A function expression is an object whose Invoke method runs its body, hoisted into a procedure
+' warning substitute 2:15 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' ==== Closures.bas
 Attribute VB_Name = "Closures"
 Private initialised As Boolean
@@ -38,20 +38,20 @@ Public Sub main()
     Set shout = TsSupport.MakeFunction(New ClosuresFn, 2, Nothing)
     Dim inc As Object
     Set inc = TsSupport.MakeFunction(New ClosuresFn, 3, Nothing)
-    Debug.Print TsSupport.ToText(twice.Invoke(inc, 5))
+    Debug.Print TsSupport.ToText(twice.Apply(inc, 5))
 
     env.step2 = 10
     Dim add As Object
     Set add = TsSupport.MakeFunction(New ClosuresFn, 4, env)
-    Debug.Print TsSupport.ToText(twice.Invoke(add, 1))
+    Debug.Print TsSupport.ToText(twice.Apply(add, 1))
     env.step2 = 100
-    Debug.Print TsSupport.ToText(add.Invoke(1))
+    Debug.Print TsSupport.ToText(add.Apply(1))
 
     Dim counter As Object
     Set counter = makeCounter
-    counter.Invoke
-    counter.Invoke
-    Debug.Print "count" & " " & TsSupport.ToText(counter.Invoke())
+    counter.Apply
+    counter.Apply
+    Debug.Print "count" & " " & TsSupport.ToText(counter.Apply())
 
     Dim fns As Variant
     fns = Array()
@@ -71,7 +71,7 @@ Public Sub main()
     For i2 = LBound(fns) To UBound(fns)
         Dim f As Object
         Set f = fns(i2)
-        TsSupport.LetAny result, f.Invoke()
+        TsSupport.LetAny result, f.Apply()
         If IsObject(result) Then Set mapped(i2 - LBound(fns)) = result Else mapped(i2 - LBound(fns)) = result
     Next
     Debug.Print Join(mapped, ",")
@@ -84,7 +84,7 @@ Public Sub main()
 
     Dim say As Object
     Set say = shout
-    Debug.Print TsSupport.ToText(say.Invoke("hi"))
+    Debug.Print TsSupport.ToText(say.Apply("hi"))
 End Sub
 
 Public Function TsLambdamainshout(ByVal s As String) As String
@@ -116,7 +116,7 @@ End Sub
 
 Public Function TsLambdaClosurestwice(ByVal f As Object, ByVal n As Double) As Double
     If Not initialised Then Initialise
-    TsLambdaClosurestwice = f.Invoke(f.Invoke(n))
+    TsLambdaClosurestwice = f.Apply(f.Apply(n))
 End Function
 ' ==== ClosuresEnv.cls
 VERSION 1.0 CLASS
@@ -143,10 +143,10 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Option Explicit
-' A function value: Invoke calls the procedure Id names, with the environment it was made in.
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
 Public Id As Long
 Public Env As Object
-Public Function Invoke(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
     Dim result As Variant
     Select Case Id
         Case 1
@@ -162,7 +162,7 @@ Public Function Invoke(Optional ByVal a1 As Variant, Optional ByVal a2 As Varian
         Case 6
             TsSupport.LetAny result, Closures.TsLambdaClosurestwice(a1, a2)
     End Select
-    If IsObject(result) Then Set Invoke = result Else Invoke = result
+    If IsObject(result) Then Set Apply = result Else Apply = result
 End Function
 ' ==== ClosuresEnv2.cls
 VERSION 1.0 CLASS

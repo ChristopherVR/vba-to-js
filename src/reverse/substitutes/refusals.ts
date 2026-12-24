@@ -18,9 +18,6 @@ const EXPRESSIONS: Readonly<Record<string, string>> = {
 	MetaProperty: 'import.meta and new.target have no VBA form: pass what you need as an argument',
 	ClassExpression:
 		'A class expression inside other code has no VBA form: declare the class at the top level (it becomes a class module)',
-	RegExpLiteral:
-		'A regular expression has no VBA literal: use Like or InStr, or CreateObject("VBScript.RegExp") with its Pattern (Windows only)',
-	BigIntLiteral: 'BigInt has no VBA type: use a Double, or a Decimal through CDec',
 	Super:
 		'super has no VBA form where the base is no class of the program: keep an object of the base class in a field',
 	DoExpression: 'A do expression has no VBA form: move its statements before this one',
@@ -101,7 +98,6 @@ export const REFUSED_GLOBALS: Readonly<Record<string, string>> = {
 	SharedArrayBuffer: 'SharedArrayBuffer has no VBA form: VBA runs one thread',
 	globalThis: 'globalThis has no VBA form: use the module or host object by name',
 	require: 'require has no VBA form: all modules of a VBA project are loaded together',
-	JSON: 'JSON has no VBA form: build the text with & from the Dictionary, or add a JSON parser module to the project',
 	Promise: 'Promise has no VBA form (VBA runs one thread): call the function and use its value',
 	setTimeout: 'setTimeout has no VBA form: in Excel, Application.OnTime runs a procedure later',
 	setInterval:

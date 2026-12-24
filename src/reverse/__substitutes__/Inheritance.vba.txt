@@ -52,6 +52,7 @@
 ' warning substitute 6:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 7:2 VBA's New takes no arguments: the constructor is Init2, and new Cat(...) is a support function that makes the object and calls it
 ' warning substitute 62:2 VBA's New takes no arguments: the constructor is Init4, and new Money(...) is a support function that makes the object and calls it
+' warning substitute 1:1 Visual Basic refuses double as the name of something a project declares: it is doubleValue
 ' ==== Inheritance.bas
 Attribute VB_Name = "Inheritance"
 Public initialised As Boolean
@@ -334,13 +335,13 @@ Public Property Get cents() As Double
     If Not Inheritance.initialised Then Inheritance.Initialise
     cents = centsValue
 End Property
-Private Function [double]() As Double
+Private Function doubleValue() As Double
     If Not Inheritance.initialised Then Inheritance.Initialise
-    [double] = centsValue * Inheritance.Money_rate
+    doubleValue = centsValue * Inheritance.Money_rate
 End Function
 Public Function twice() As Double
     If Not Inheritance.initialised Then Inheritance.Initialise
-    twice = [double]
+    twice = doubleValue
 End Function
 ' ==== TsSupport.bas
 Attribute VB_Name = "TsSupport"

@@ -173,7 +173,8 @@ reads it: a pass each for inheritance (`inherit.ts` copies the members of the ba
 (`statics.ts` moves them to the module), `#private` names, generators that end, local classes and
 objects with methods, and tagged templates. What a pass leaves alone is refused by the writers.
 `module-uses.ts` finds the variables of a file that its classes or other files use, so that they are
-Public and set before their first use.
+Public and set before their first use. Last, `legal-names.ts` renames in the written text what Office
+refuses to have declared: keywords, which the writers put in brackets, and COM's own members.
 
 What VBA has no form for goes through `Substitutes` (`reverse/substitutes/`), one small class per
 construct family, each reporting a `substitute` warning: `IterationWriter` (`for ... in`, `for ...

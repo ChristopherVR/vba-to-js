@@ -5,6 +5,7 @@
 ' warning substitute 36:3 Number(x) is CDbl(x), which fails on text that is not a number (TypeScript: NaN)
 ' warning substitute 37:3 parseInt is Fix(Val(s)): text that is not a number gives 0 (TypeScript: NaN)
 ' warning substitute 38:3 parseFloat is Val: text that is not a number gives 0 (TypeScript: NaN)
+' warning substitute 1:1 Visual Basic refuses _ as the name of something a project declares: it is unusedValue
 ' ==== Library.bas
 Attribute VB_Name = "Library"
 ' String, array, Math and Number methods.
@@ -38,8 +39,8 @@ Public Sub main()
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
     For i2 = LBound(items) To UBound(items)
-        Dim [_] As Variant
-        TsSupport.LetAny [_], items(i2)
+        Dim unusedValue As Variant
+        TsSupport.LetAny unusedValue, items(i2)
         Dim i As Long
         i = i2 - LBound(items)
         TsSupport.LetAny result, i * i

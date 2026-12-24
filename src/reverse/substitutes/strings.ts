@@ -137,15 +137,6 @@ export class StringMethods {
 			}
 			case 'replace':
 			case 'replaceAll': {
-				if (
-					args[0]?.type === 'RegExpLiteral' ||
-					args[1]?.type === 'ArrowFunctionExpression' ||
-					args[1]?.type === 'FunctionExpression'
-				)
-					return this.x.unsupported(
-						e,
-						'replace with a regular expression or a function has no VBA form: use Replace with a string, or VBScript.RegExp (Windows only)',
-					);
 				const count = name === 'replace' ? ', 1, 1' : '';
 				return atom(`Replace(${str}, ${a(0)}, ${a(1)}${count})`);
 			}

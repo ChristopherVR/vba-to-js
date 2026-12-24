@@ -66,6 +66,13 @@ export class CollectionWriter {
 
 	/** `o.a` of a Dictionary-backed object, `m.size`, `s.size`. */
 	member(e: B.MemberExpression | B.OptionalMemberExpression): Out | null {
+		if (this.x.kindOf(e.object)?.json && !e.computed) {
+			const name = memberName(e);
+			if (name === null) return null;
+			const from = this.x.text(e.object);
+			if (name === 'length') return atom(`${this.support.call('Length')}(${from})`);
+			return atom(`${this.support.call('DictGet')}(${from}, ${stringOut(name).text})`);
+		}
 		const kind = this.dictOf(e.object);
 		if (!kind) {
 			if (!e.computed || !this.x.ctx.handwritten || !this.x.classOf(e.object)) return null;
@@ -85,10 +92,26 @@ export class CollectionWriter {
 		);
 	}
 
+	/** Where a store into a part of a parsed JSON value goes: `o("a")("b")`; null for another target. */
+	place(e: B.Node): string | null {
+		if (e.type !== 'MemberExpression' || !this.x.kindOf(e.object)?.json) return null;
+		const object = this.place(e.object) ?? this.x.text(e.object);
+		const name = memberName(e);
+		if (name !== null) return `${object}(${stringOut(name).text})`;
+		if (e.object.type !== 'Identifier')
+			return this.x.unsupported(
+				e,
+				'A store into an array inside a parsed JSON value has no VBA form (VBA would change a copy): take the array into a variable, change it, and store it back',
+			).text;
+		return `${object}(${this.x.text(e.property as B.Expression)})`;
+	}
+
 	/** An assignment with a substitute target: `xs.length = 0`, `o[k] = v` of a record. */
 	assignment(e: B.AssignmentExpression): string | null {
 		const t = e.left;
 		if (t.type !== 'MemberExpression' || e.operator !== '=') return null;
+		const place = this.place(t);
+		if (place) return this.x.store(place, e.right, this.x.text(e.right));
 		if (memberName(t) === 'length' && this.x.kindOf(t.object)?.list) {
 			if (e.right.type === 'NumericLiteral' && e.right.value === 0)
 				return `${this.x.text(t.object)} = Array()`;
@@ -165,6 +188,9 @@ export class CollectionWriter {
 					'A Set is a Scripting.Dictionary whose keys are its values (Windows only)',
 				);
 				return atom(`${this.support.call('NewSet')}(${args[0] ? this.x.text(args[0]) : ''})`);
+			case 'RegExp':
+				if (!this.x.ctx.handwritten) return null;
+				return this.x.sub.regexps.create(e);
 			case 'Object':
 				if (args.length > 0) return null;
 				return atom(`${this.support.call('NewObject')}()`);

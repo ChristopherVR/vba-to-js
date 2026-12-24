@@ -1,10 +1,10 @@
 // A module's function values. VBA has no function values, so each one is an object of one
 // generated class per module, `<Module>Fn`, that knows which procedure it stands for (`Id`), the
 // environment it was made in (`Env`, a closure's captured variables) and, in a class module, the
-// object it belongs to (`Self`). Its `Invoke` method calls the procedure:
+// object it belongs to (`Self`). Its `Apply` method calls the procedure:
 //
 //   Set f = TsSupport.MakeFunction(New Module1Fn, 2, env)   ' const f = (x) => x + n
-//   y = f.Invoke(1)                                          ' f(1)
+//   y = f.Apply(1)                                          ' f(1)
 //
 // The procedures are the functions' bodies, hoisted into the module: `Public` in a standard
 // module (the dispatcher calls them), `Friend` in a class module (through its typed `Self`).
@@ -70,7 +70,7 @@ export class LambdaSite {
 		this.dispatcher ??= this.ctx.generated.addClass(
 			`${this.ctx.info.name}Fn`,
 			() => this.render(),
-			[{ name: 'Invoke', kind: 'Function', scope: 'Public' }],
+			[{ name: 'Apply', kind: 'Function', scope: 'Public' }],
 		);
 		return this.dispatcher.name;
 	}
@@ -119,13 +119,13 @@ export class LambdaSite {
 		const args = Array.from({ length: this.maxArgs }, (_, k) => `a${k + 1}`);
 		const out = [
 			'Option Explicit',
-			"' A function value: Invoke calls the procedure Id names, with the environment it was made in.",
+			"' A function value: Apply calls the procedure Id names, with the environment it was made in.",
 			'Public Id As Long',
 			'Public Env As Object',
 		];
 		if (this.ctx.isClass) out.push(`Public Self As ${this.ctx.info.name}`);
 		out.push(
-			`Public Function Invoke(${args.map((a) => `Optional ByVal ${a} As Variant`).join(', ')}) As Variant`,
+			`Public Function Apply(${args.map((a) => `Optional ByVal ${a} As Variant`).join(', ')}) As Variant`,
 			`${i}Dim result As Variant`,
 			`${i}Select Case Id`,
 		);
@@ -140,7 +140,7 @@ export class LambdaSite {
 		}
 		out.push(
 			`${i}End Select`,
-			`${i}If IsObject(result) Then Set Invoke = result Else Invoke = result`,
+			`${i}If IsObject(result) Then Set Apply = result Else Apply = result`,
 			'End Function',
 		);
 		return out;
