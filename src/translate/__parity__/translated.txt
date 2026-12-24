@@ -2961,3 +2961,202 @@ End Sub
 --- prints
 bVariant()
  10 Variant()
+=== a For Each over a class that meets a number
+--- M standard
+Sub Main()
+Dim c As New Collection, k As K
+c.Add New K: c.Add 5
+On Error Resume Next
+For Each k In c
+Next
+Debug.Print Err.Number; k Is Nothing
+End Sub
+--- K class
+Public X
+Public S As String
+--- prints
+ 424 False
+=== a For Each that meets an object of another class
+--- M standard
+Sub Main()
+Dim c As New Collection, k As K
+c.Add New K: c.Add New Collection
+On Error Resume Next
+For Each k In c
+Next
+Debug.Print Err.Number; k Is Nothing
+End Sub
+--- K class
+Public X
+Public S As String
+--- prints
+ 13 True
+=== a For Each over objects that meets a number
+--- M standard
+Sub Main()
+Dim c As New Collection, k As Object
+c.Add New K: c.Add 5
+On Error Resume Next
+For Each k In c
+Next
+Debug.Print Err.Number; k Is Nothing
+End Sub
+--- K class
+Public X
+Public S As String
+--- prints
+ 424 True
+=== a For Each that starts with an object of another class
+--- M standard
+Sub Main()
+Dim c As New Collection, k As K
+Set k = New K: c.Add New Collection
+On Error Resume Next
+For Each k In c
+Debug.Print "b"; Err.Number; k Is Nothing: Err.Clear
+Next
+Debug.Print Err.Number; k Is Nothing
+End Sub
+--- K class
+Public X
+Public S As String
+--- prints
+b 13 True
+ 0 True
+=== a For Each over objects that starts with a number
+--- M standard
+Sub Main()
+Dim c As New Collection, k As Object
+Set k = New K: c.Add 5
+On Error Resume Next
+For Each k In c
+Debug.Print "b"; Err.Number; k Is Nothing: Err.Clear
+Next
+Debug.Print Err.Number; k Is Nothing
+End Sub
+--- K class
+Public X
+Public S As String
+--- prints
+b 424 True
+ 0 True
+=== a For Each that cannot start empties a Variant
+--- M standard
+Sub Main()
+Dim v, w: v = 7
+On Error Resume Next
+For Each v In w
+Debug.Print "b"; Err.Number; TypeName(v): Err.Clear
+Next
+Debug.Print Err.Number; TypeName(v)
+End Sub
+--- K class
+Public X
+Public S As String
+--- prints
+b 13 Integer
+ 92 Empty
+=== a For Each that cannot start keeps its object
+--- M standard
+Sub Main()
+Dim c As Collection, k As K: Set k = New K
+On Error Resume Next
+For Each k In c
+Debug.Print "b"; Err.Number; k Is Nothing: Err.Clear
+Next
+Debug.Print Err.Number; k Is Nothing
+End Sub
+--- K class
+Public X
+Public S As String
+--- prints
+b 424 False
+ 92 False
+=== an object of another class with a handler
+--- M standard
+Sub Main()
+Dim c As New Collection, k As K
+c.Add New K: c.Add New Collection
+On Error GoTo h
+For Each k In c
+Next
+Exit Sub
+h: Debug.Print Err.Number; k Is Nothing
+End Sub
+--- K class
+Public X
+Public S As String
+--- prints
+ 13 True
+=== a For Each over a number with an object variable
+--- M standard
+Sub Main()
+Dim w, z, v As Object: z = 0
+Set v = New K
+w = 5
+On Error Resume Next
+For Each v In w
+Debug.Print "b"; Err.Number: Err.Clear
+Next
+Debug.Print Err.Number; v Is Nothing
+End Sub
+--- K class
+Public X
+--- prints
+b 424 
+ 92 False
+=== a For Each over an object without elements
+--- M standard
+Sub Main()
+Dim w, z, v As Variant: z = 0
+v = "u"
+Set w = New K
+On Error Resume Next
+For Each v In w
+Debug.Print "b"; Err.Number: Err.Clear
+Next
+Debug.Print Err.Number; TypeName(v)
+End Sub
+--- K class
+Public X
+--- prints
+b 438 
+ 92 Empty
+=== a For Each over a function that fails
+--- M standard
+Function F(): Err.Raise 11: End Function
+Function G() As String(): End Function
+Sub Main()
+Dim v: v = "u"
+On Error Resume Next
+For Each v In F(): Debug.Print "b"; Err.Number: Err.Clear
+Next
+Debug.Print Err.Number; TypeName(v): Err.Clear
+v = "u"
+For Each v In G(): Debug.Print "b"; Err.Number: Err.Clear
+Next
+Debug.Print Err.Number; TypeName(v)
+End Sub
+--- prints
+b 11 
+ 92 Empty
+b 92 
+ 92 String
+=== a For Each over an array without elements keeps its variable
+--- M standard
+Sub Main()
+Dim w() As String, v, b: v = "u"
+On Error Resume Next
+For Each v In w: Debug.Print "b"; Err.Number; v: Err.Clear
+Next
+Debug.Print Err.Number; TypeName(v): Err.Clear
+v = "u": b = w
+For Each v In b: Debug.Print "b"; Err.Number; v: Err.Clear
+Next
+Debug.Print Err.Number; TypeName(v)
+End Sub
+--- prints
+b 92 u
+ 92 String
+b 92 u
+ 92 String

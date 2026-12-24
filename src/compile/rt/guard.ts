@@ -42,6 +42,8 @@ const TRACED = 64;
 export class RunGuard extends LimitGuard {
 	/** By call depth: the line-table index of the statement running when the level was entered. */
 	private readonly callers: number[] = [-1];
+	/** Objects of the project's classes made and not known to have terminated. */
+	objects = 0;
 	private trace: { readonly error: unknown; readonly lines: readonly number[] } | null = null;
 
 	constructor(
@@ -85,9 +87,17 @@ export class RunGuard extends LimitGuard {
 	}
 }
 
+/** The `maxObjects` option. */
+export function objectLimit(limit = 10_000_000): number {
+	if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError('Invalid maxObjects');
+	return limit;
+}
+
 export class RunSlot implements WorkMeter {
 	/** The guard of the run in progress (or of the last one, closed). */
 	g: RunGuard;
+	/** The most objects of the project's classes a run may make. */
+	maxObjects = objectLimit();
 	/** The line-table index of the statement running (for error locations); -1 when unknown. */
 	ln = -1;
 	/** True while a run executes JavaScript; false while it waits on its host or yields. */

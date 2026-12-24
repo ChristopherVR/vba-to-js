@@ -139,7 +139,7 @@ export class MachineBlocks {
 			case 'each': {
 				const close = this.method(first, 'closeEach');
 				const open = this.method(body[1], 'openEach');
-				if (body.length !== 2 || !open || open.args.length !== 1 || close?.slot !== open.slot)
+				if (body.length !== 2 || !open || open.args.length < 1 || close?.slot !== open.slot)
 					return bad();
 				this.collection = { slot: open.slot, source: x.text(open.args[0]!) };
 				return true;

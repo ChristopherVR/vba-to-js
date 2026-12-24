@@ -41,10 +41,32 @@ class LockingCursor extends ForEachCursor {
 	}
 }
 
-/** The cursor of a loop; with `holds`, the Variant that holds the array takes no other value. */
-export function each(v: Value | VbaArray, holds = false): ForEachCursor {
+/**
+ * The cursor of a loop; with `holds`, the Variant that holds the array takes no other value. With
+ * `object`, for a variable declared as an object, a value to walk that is none is error 424, not 13.
+ * `broken` stands for the loop meanwhile.
+ */
+export function each(
+	v: Value | VbaArray,
+	holds = false,
+	object = false,
+	broken?: BrokenCursor,
+): ForEachCursor {
+	try {
+		return started(v, holds, object);
+	} catch (e) {
+		if (broken && e instanceof VbaRuntimeError && e.number === 92) broken.keeps = true;
+		throw e;
+	}
+}
+
+/** The cursor of a loop that did not start; `keeps` when an unallocated array is why. */
+export type BrokenCursor = ForEachCursor & { keeps?: boolean };
+
+function started(v: Value | VbaArray, holds: boolean, object: boolean): ForEachCursor {
 	if (!('vt' in v)) return new ForEachCursor(v);
 	if (v.vt === 9 && v.v === null) throw new VbaRuntimeError(424);
+	if (object && v.vt < 8192 && v.vt !== 9) throw new VbaRuntimeError(424);
 	if (v.vt < 2) throw new VbaRuntimeError(13);
 	return holds && v.vt === 8192 ? new LockingCursor(v, v.v) : new ForEachCursor(v);
 }

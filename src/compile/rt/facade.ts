@@ -42,7 +42,7 @@ import { VbaCompileError } from 'vba-interpreter/exec';
 import type { RtMember } from '../abi/runtime-abi';
 import { decodeSig } from '../abi/signature';
 import { Adapter, isRef, type LateArg, type LateNamed, type NativeProc } from './adapt';
-import { classFacts, instanceOf, setv } from './class-values';
+import { classFacts, eachBad, instanceOf, setv } from './class-values';
 import type { ClassInstance } from './classes';
 import { errHostObject } from './errors';
 import type { Handler } from './event-calls';
@@ -347,6 +347,7 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 			return vStr('\0'.repeat(n));
 		},
 		setv,
+		eachBad,
 		/** Calls a method of `v`, found to be no object only once the arguments have run. */
 		callOn: <T>(method: (...args: unknown[]) => T, v: Value, args: readonly unknown[]): T =>
 			method(instanceOf(v), ...args),

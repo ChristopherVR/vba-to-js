@@ -8,7 +8,7 @@ import type { MaybePromise, Value, VbaObject } from 'vba-interpreter/runtime';
 export interface HostedProgram extends VbaProgram {
 	/** `takeHostEvents` may chain events (`HostEvent.next`) while a statement waits. */
 	readonly supportsHostEventContinuation: true;
-	/** The `debugger` option can pause its runs: false for a standalone module's program. */
+	/** The `debugger` option can pause its runs: false for a standalone module compiled without it. */
 	readonly supportsDebugger: boolean;
 }
 
@@ -52,6 +52,11 @@ export interface HostOptions {
 	readonly dataStructs?: Readonly<Record<string, () => VbaObject>>;
 	/** The most data structures one run may create (default 4096). */
 	readonly maxDataStructs?: number;
+	/**
+	 * The most objects of the project's classes one run may make (default 10 million): one more is
+	 * error 7. In a project with a Class_Terminate, terminated objects do not count.
+	 */
+	readonly maxObjects?: number;
 	/**
 	 * Takes the document events waiting after a statement that waited on the host, before the next
 	 * statement runs. They share the run's time, step and depth limits.

@@ -329,9 +329,7 @@ describe('debug builds', () => {
 		expect(await program.run('Main')).toMatchObject({ value: vLng(3) });
 	});
 
-	it('is refused for a standalone module, which says it has no debugger', async () => {
-		const input = { modules, debugger: { onPause: () => 'continue' as const } };
-		await expect(compileToModule(input)).rejects.toThrow('does not take a debugger');
+	it('is not there in a standalone module compiled without it', async () => {
 		expect(compileProgram({ modules }).supportsDebugger).toBe(true);
 		const { code } = await compileToModule({ modules });
 		const url = `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;

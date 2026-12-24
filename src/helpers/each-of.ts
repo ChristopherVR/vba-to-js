@@ -2,7 +2,8 @@
 // that comes to its end leaves it Empty or Nothing (Exit For does not), and a variable declared as
 // an object takes no other value.
 import { VbaRuntimeError } from 'vba-interpreter/runtime';
-import { isBroken } from './broken-loop';
+import { isBroken, keepsVariable } from './broken-loop';
+import { refusedElement, type AnyClass } from './object-checks';
 import { session } from './session';
 import type { Variant } from './values';
 
@@ -12,7 +13,7 @@ class Steps {
 
 	constructor(
 		private readonly end: () => void,
-		private readonly check: ((item: Variant) => Variant) | undefined,
+		private readonly classes: readonly AnyClass[] | undefined,
 		private readonly held: (() => Variant) | undefined,
 	) {}
 
@@ -23,31 +24,32 @@ class Steps {
 	take(item: Variant): { readonly value: Variant } | undefined {
 		const first = !this.started;
 		this.started = true;
-		try {
-			return { value: this.check ? this.check(item) : item };
-		} catch (error) {
-			if (!this.held || !(error instanceof VbaRuntimeError)) throw error;
-			session().err.capture(error);
-			return first ? { value: this.held() } : undefined;
-		}
+		const refused = this.classes && refusedElement(item, this.classes);
+		if (!refused) return { value: item };
+		if (refused.clears) this.end();
+		const error = new VbaRuntimeError(refused.number);
+		if (!this.held) throw error;
+		session().err.capture(error);
+		return first ? { value: this.held() } : undefined;
 	}
 
 	done(items: object): void {
-		if (!isBroken(items)) this.end();
+		// A loop that could not start empties a Variant only.
+		if (!isBroken(items) || (!this.classes && !keepsVariable(items))) this.end();
 	}
 }
 
 /**
- * `for (x of eachOf(items, () => (x = undefined)))`: the loop's end empties the variable. `check`
- * refuses an element the variable cannot hold.
+ * `for (x of eachOf(items, () => (x = undefined)))`: the loop's end empties the variable. `classes`
+ * are those an object variable takes, any when there are none.
  */
 export function* eachOf(
 	items: Iterable<Variant>,
 	end: () => void,
-	check?: (item: Variant) => Variant,
+	classes?: readonly AnyClass[],
 	held?: () => Variant,
 ): Generator<Variant, void, undefined> {
-	const steps = new Steps(end, check, held);
+	const steps = new Steps(end, classes, held);
 	for (const item of items) {
 		const taken = steps.take(item);
 		if (!taken) return;
@@ -60,10 +62,10 @@ export function* eachOf(
 export async function* eachOfAsync(
 	items: Iterable<Variant> | AsyncIterable<Variant>,
 	end: () => void,
-	check?: (item: Variant) => Variant,
+	classes?: readonly AnyClass[],
 	held?: () => Variant,
 ): AsyncGenerator<Variant, void, undefined> {
-	const steps = new Steps(end, check, held);
+	const steps = new Steps(end, classes, held);
 	for await (const item of items) {
 		const taken = steps.take(item);
 		if (!taken) return;

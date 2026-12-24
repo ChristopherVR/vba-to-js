@@ -35,7 +35,7 @@ import { ErrorFlow } from './errors';
 import { FileStatements } from './files';
 import { GlobalScope } from './globals';
 import { Lifetimes } from './lifetime';
-import { RunSlot } from './guard';
+import { objectLimit, RunSlot } from './guard';
 import { adoptPlatform } from './platform';
 import { Lets } from './let';
 import { ObjectAccess } from './objects';
@@ -102,6 +102,7 @@ export class RuntimeServices {
 			meter: this.guard,
 		});
 		const env = this.session;
+		this.guard.maxObjects = objectLimit(options.maxObjects);
 		this.structs = new DataStructs(options.dataStructs, options.maxDataStructs);
 		this.guard.onBegin = () => this.structs.begin();
 		this.conv = new Conversions(env);

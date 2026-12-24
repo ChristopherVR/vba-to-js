@@ -28,3 +28,19 @@ export function setReference(value: unknown, ...classes: readonly AnyClass[]): u
 export function asObject<T>(value: unknown, ...classes: readonly AnyClass[]): T {
 	return setReference(value, ...classes) as T;
 }
+
+/**
+ * Why a For Each variable declared as an object cannot take `item`, if so: 424 for a value that is no
+ * object, 13 for one of another class. Either leaves the variable Nothing, but for a value given to
+ * a variable of a class.
+ */
+export function refusedElement(
+	item: unknown,
+	classes: readonly AnyClass[],
+): { readonly number: 13 | 424; readonly clears: boolean } | undefined {
+	const v = toValue(item);
+	if (v.vt !== 9) return { number: 424, clears: classes.length === 0 };
+	if (classes.length === 0 || v.v === null || classes.some((c) => item instanceof c))
+		return undefined;
+	return { number: 13, clears: true };
+}

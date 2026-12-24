@@ -56,6 +56,7 @@ the module's handlers, also while the macro waits on a modal `Show`:
 | `takeHostEvents` | Document events your host queued while a statement waited on it. Their handlers run before the next statement. |
 | `dataStructs`    | External data types plain Basic can create with `New`, each with a function that makes one.                    |
 | `maxDataStructs` | The most of those one run may create (default 4096).                                                           |
+| `maxObjects`     | The most objects of the project's classes one run may make (default 10 million). One more raises error 7. |
 
 ## Results and errors
 
@@ -97,7 +98,7 @@ not tell whether its document is locked.
 A program with a debugger is compiled as a debug build: each statement checks for a pause and every
 procedure is asynchronous, so it runs slower. Without the option the generated code is unchanged.
 `program.supportsDebugger` tells a host whether the option was there to use: `true` from
-`compileProgram`, `false` in a standalone module.
+`compileProgram` and in a standalone module compiled with `debugger: true`, else `false`.
 
 | Setting        | What it does                                                                                                                                                                                 |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -137,8 +138,8 @@ error 51, which `On Error` does not trap. Do not wait for another run of the sam
 `onPause`: it queues behind the paused one.
 
 Every procedure of a debug build can wait, so no pause is marked `synchronous` or deferred, as some
-are in the interpreter; `deferSynchronous` is accepted and changes nothing. `compileToModule` does
-not take a debugger, because evaluating an expression needs the compiler.
+are in the interpreter; `deferSynchronous` is accepted and changes nothing. `compileToModule`
+takes [`debugger: true`](#a-standalone-program).
 
 ## A standalone program
 
@@ -152,6 +153,11 @@ there without vba-to-js installed. `compileToModule` takes only the names of the
 <<< @/examples/compile-to-module.ts
 
 <<< @/examples/compile-to-module.output.txt [output]
+
+With `debugger: true` the module is a debug build, and `createProgram({ debugger })` takes the
+debugger described above: breakpoints, steps, the stack and the variables work the same. The module
+carries no compiler, so `evaluate` knows only the names of the paused procedure's variables, and
+`assign` always answers `{ ok: false }`.
 
 The [command line](./cli) does the same with `vba-to-js compile`.
 

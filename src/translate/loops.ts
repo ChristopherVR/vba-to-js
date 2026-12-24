@@ -15,7 +15,7 @@ import type { BodyTranslator } from './body';
 import { at, type LoopFrame } from './context';
 import { callsOut, dropsObjects, endTest, heldCollection, holdsObject } from './lifetime';
 import { variantExpr } from './numeric-variant';
-import { eachOf, walksItself } from './each-end';
+import { eachMode, eachOf } from './each-end';
 import { checksOrder } from './value-first';
 import { wideNumber } from './wide';
 import { isStable, literalNumber } from './stable';
@@ -278,15 +278,15 @@ export class LoopTranslator {
 		const { source, release } = heldCollection(this.x, s);
 		const resumeItem: Expr[] =
 			this.body.wrap && element.kind === 'id' ? [{ kind: 'array', items: [element] }] : [];
+		const mode = eachMode(this.body, s);
 		const iterable =
 			t.kind === 'object' && t.className?.toLowerCase() === 'collection' && !checksOrder(this.body)
 				? source
 				: call(this.x.helper('each'), [
 						source,
 						...resumeItem,
-						...(walksItself(this.x, s)
-							? [...(resumeItem.length ? [] : [id('undefined')]), lit('true')]
-							: []),
+						...(mode.length && !resumeItem.length ? [id('undefined')] : []),
+						...mode,
 					]);
 		const left = this.x.calls.args.refs.target(s.element);
 		const items = this.body.proc.jumps.items(

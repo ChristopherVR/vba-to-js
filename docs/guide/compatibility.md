@@ -83,12 +83,10 @@ raises error 429, and a host offers its own objects through `globals` instead.
   Translated code differs in more places, listed
   [with their reasons](../translation#what-does-not-translate-and-why).
 
-- Nothing limits how many objects a run makes. A loop that links new objects in a chain fills the
-  memory until `maxMillis` ends the run (roughly 250 MB a second), so give untrusted code a low time
-  limit or a process of its own. Strings, arrays and collections have limits of their own.
-
-- [The debugger](./running#interactive-debugging) works with `compileProgram`; a standalone module
-  (`compileToModule`) cannot be paused.
+- `For Each v In list`, `v` a ByRef Variant parameter given a variable of another type, stores the
+  elements in that variable, where Excel raises error 13.
+- In a standalone module, [the debugger](./running#a-standalone-program) evaluates only the names of
+  variables: other expressions and assignments need the compiler, which the module does not carry.
 - The limits of the shared language engine (`LSet` between different records that hold references,
   `GetStandardStream` without a console) are on
   [vba-interpreter's page](https://christophervr.github.io/vba-interpreter/guide/compatibility).

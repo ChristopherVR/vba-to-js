@@ -15,7 +15,7 @@ import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
 import { forBounds } from './for-bounds';
 import { likeBroken } from './broken-loop';
-import { each } from './loops';
+import { each, type EachMode } from './loops';
 import {
 	indexable,
 	indexTuple,
@@ -188,7 +188,7 @@ export async function basicValueAsync(
 export async function eachSource(
 	target: Variant,
 	resumeItem?: readonly [Variant],
-	itself = false,
+	mode?: EachMode,
 ): Promise<Iterable<Variant> | AsyncIterable<Variant>> {
 	let source: Variant = target;
 	if (isTarget(target) && !runtimeObject(target) && !arrayStore(target)) {
@@ -197,20 +197,20 @@ export async function eachSource(
 		if (isTarget(source) && Symbol.asyncIterator in source) return source as AsyncIterable<Variant>;
 		if (name && !(isTarget(source) && Symbol.iterator in source)) return noMember('_NewEnum');
 	}
-	return each(source, resumeItem, itself);
+	return each(source, resumeItem, mode);
 }
 
 /** `For Each x In obj`: `for await (x of eachAsync(obj))`. */
 export function eachAsync(
 	target: Variant,
 	resumeItem?: readonly [Variant],
-	itself = false,
+	mode?: EachMode,
 ): AsyncGenerator<Variant, void, undefined> {
 	const loop = walk();
 	return loop;
 
 	async function* walk(): AsyncGenerator<Variant, void, undefined> {
-		const source = await eachSource(await target, resumeItem, itself);
+		const source = await eachSource(await target, resumeItem, mode);
 		likeBroken(loop, source);
 		yield* source;
 	}

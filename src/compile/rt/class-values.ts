@@ -57,3 +57,17 @@ export function setv(v: Value, className?: string): Value {
 		return v;
 	throw new VbaRuntimeError(13);
 }
+
+/**
+ * Whether a For Each variable declared as an object is Nothing once it has refused `v` (`$.eachBad`):
+ * one of a class (`className`) keeps what it has when `v` is no object at all.
+ */
+export function eachBad(v: Value, className?: string): boolean {
+	if (v.vt !== 9) return className === undefined;
+	try {
+		setv(v, className);
+		return false;
+	} catch {
+		return true;
+	}
+}

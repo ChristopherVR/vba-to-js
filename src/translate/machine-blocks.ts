@@ -17,7 +17,7 @@ import {
 import type { BodyTranslator } from './body';
 import { declaredClasses } from './coerce';
 import { at } from './context';
-import { noElement, walksItself } from './each-end';
+import { eachMode, noElement, walksItself } from './each-end';
 import { isHelper } from './held';
 import { dropsObjects, endTest, heldCollection, holdsObject } from './lifetime';
 import { variantExpr } from './numeric-variant';
@@ -258,7 +258,13 @@ export class MachineBlocks {
 		this.step(this.name('each'), [
 			// A collection that cannot be evaluated leaves a loop that runs its body once.
 			exprStmt(call(member(this.flow, 'closeEach'), [slot, lit('true')])),
-			exprStmt(call(member(this.flow, 'openEach'), [slot, source])),
+			exprStmt(
+				call(member(this.flow, 'openEach'), [
+					slot,
+					source,
+					...(walksItself(this.x, s) ? [] : eachMode(this.body, s)),
+				]),
+			),
 		]);
 		const type = this.x.typeOf(s.element);
 		// A variable declared as an object ends as Nothing and takes no other value.

@@ -139,8 +139,9 @@ export class CompiledClass {
 
 	/** `New Class`: fields, then Class_Initialize. `made` sees the instance before that runs. */
 	create(made?: (o: VObj) => void): MaybePromise<VObj> {
-		const inst = new ClassInstance(this, undefined);
 		const life = this.options.life;
+		life?.making();
+		const inst = new ClassInstance(this, undefined);
 		if (life?.on) {
 			counted(inst);
 			life.queue(inst);
@@ -334,6 +335,7 @@ export class ClassInstance implements VbaObject, LateTarget, Terminable {
 	terminate(left: () => void): MaybePromise<void> {
 		if (this.terminated || this.escaped || this.refs > 0) return undefined;
 		this.terminated = true;
+		this.cls.options.life?.unmade();
 		const done = (): undefined => {
 			this.cls.clear(this);
 			this.onTerminated?.();

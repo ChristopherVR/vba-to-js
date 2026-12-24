@@ -53,7 +53,7 @@ try {
 	]) {
 		assert(!/^\s*import\s|\bimport\(|\brequire\(/m.test(text), `${name} still imports something`);
 	}
-	// The module around the runner calls `instantiate` by its local name and exports the rest
+	// The module around the runner calls `createStandalone` by its local name and exports the rest
 	// (the host API) from the runtime it carries.
 	const ast = parse(runnerJs, { ecmaVersion: 'latest', sourceType: 'module' });
 	const exports = ast.body.filter((s) => s.type === 'ExportNamedDeclaration');
@@ -62,10 +62,10 @@ try {
 		local: s.local.name,
 		exported: s.exported.name,
 	}));
-	const instantiate = specs.find((s) => s.exported === 'instantiate')?.local;
-	assert(instantiate, 'runner.js does not export instantiate');
+	const instantiate = specs.find((s) => s.exported === 'createStandalone')?.local;
+	assert(instantiate, 'runner.js does not export createStandalone');
 	const hostExports = specs
-		.filter((s) => s.exported !== 'instantiate')
+		.filter((s) => s.exported !== 'createStandalone')
 		.map((s) => (s.local === s.exported ? s.local : `${s.local} as ${s.exported}`));
 	runnerJs =
 		runnerJs.slice(0, exports[0].start).trimEnd() + `\n\nexport { ${hostExports.join(', ')} };\n`;
@@ -78,7 +78,7 @@ try {
 					: [],
 		),
 	);
-	assert(declared.has(instantiate), 'runner.js does not declare instantiate');
+	assert(declared.has(instantiate), 'runner.js does not declare createStandalone');
 	for (const name of RESERVED) assert(!declared.has(name), `runner.js declares ${name}`);
 
 	const header = (what) =>

@@ -177,7 +177,7 @@ export const Err = {
 			return items();
 		} catch (e) {
 			Err.capture(e, recover);
-			return brokenLoop(item);
+			return brokenLoop(item, e);
 		}
 	},
 };

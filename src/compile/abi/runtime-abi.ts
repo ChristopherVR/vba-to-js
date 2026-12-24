@@ -190,6 +190,7 @@ export const RT_MEMBER_LIST = [
 	// the VBA library, and the class instance behind an object value
 	'self',
 	'setv',
+	'eachBad',
 	'callOn',
 	'nuls',
 	'midSet',
@@ -279,6 +280,7 @@ export const RT_MEMBERS: ReadonlySet<string> = new Set(RT_MEMBER_LIST);
 export const VALUE_PROPERTIES: ReadonlySet<string> = new Set([
 	'v',
 	'broken',
+	'keeps',
 	'vt',
 	's',
 	'value',

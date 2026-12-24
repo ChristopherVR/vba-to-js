@@ -2,7 +2,7 @@
 // The translation says so only where something can read the variable afterwards.
 import type { Expression, ForEachStatement, Statement } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
-import { assign, call, id, type Expr } from '../ts/ast';
+import { assign, call, id, lit, str, type Expr } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { declaredClasses } from './coerce';
 import type { ExpressionTranslator } from './expressions';
@@ -51,6 +51,15 @@ export function walksItself(
 	return a !== undefined && a === b;
 }
 
+/** What `each` and `openEach` are told of `s` (`EachMode`), if anything. */
+export function eachMode(body: BodyTranslator, s: ForEachStatement): Expr[] {
+	const { x, ctx } = body;
+	if (walksItself(x, s)) return [lit('true')];
+	// Only a Variant can turn out to hold no object to walk.
+	const object = x.typeOf(s.element).kind === 'object' && x.typeOf(s.collection).kind === 'variant';
+	return object && checksOrder(body) && !ctx.module.basic ? [str('object')] : [];
+}
+
 /** What the variable of `s` holds once the loop has ended. */
 export const noElement = ({ x }: BodyTranslator, s: ForEachStatement): Expr =>
 	x.typeOf(s.element).kind === 'object' ? x.helper('Nothing') : id('undefined');
@@ -62,17 +71,10 @@ export function eachOf(body: BodyTranslator, s: ForEachStatement, items: Expr, l
 	const type = x.typeOf(s.element);
 	const checks = type.kind === 'object' && checksOrder(body);
 	if (!checks && !outlives(body, s)) return items;
-	const arrow = (value: Expr, params: { name: string }[] = []): Expr => ({
-		kind: 'arrow',
-		params,
-		body: value,
-	});
+	const arrow = (value: Expr): Expr => ({ kind: 'arrow', params: [], body: value });
 	const args = [items, arrow(assign(left, noElement(body, s)))];
 	if (checks) {
-		const name = body.proc.fresh('item', true);
-		ctx.imports.reserveLocal(name);
-		const set = call(x.helper('setReference'), [id(name), ...declaredClasses(x, type)]);
-		args.push(arrow(set, [{ name }]));
+		args.push({ kind: 'array', items: declaredClasses(x, type) });
 		if (wrap) args.push(arrow(left));
 	}
 	return call(x.helper('eachOf'), args);

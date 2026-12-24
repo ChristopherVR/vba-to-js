@@ -59,6 +59,19 @@ export class Lifetimes {
 
 	private failing = false;
 
+	/** An object of the project is about to be made: one too many for the run is error 7. */
+	making(): void {
+		const { g, maxObjects } = this.slot;
+		if (++g.objects > maxObjects) {
+			g.objects--;
+			throw new VbaRuntimeError(7);
+		}
+	}
+
+	unmade(): void {
+		this.slot.g.objects--;
+	}
+
 	/** An object whose last counted reference went (or a new one nobody holds yet). */
 	queue(o: Terminable): void {
 		if (this.on) this.slot.q.push(o, this.slot.g.depth);

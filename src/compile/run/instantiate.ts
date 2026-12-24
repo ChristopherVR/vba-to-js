@@ -39,6 +39,7 @@ function hostOptions(o: HostOptions): HostOptions {
 		...(o.createUserForm ? { createUserForm: o.createUserForm } : {}),
 		...(o.dataStructs ? { dataStructs: o.dataStructs } : {}),
 		...(o.maxDataStructs !== undefined ? { maxDataStructs: o.maxDataStructs } : {}),
+		...(o.maxObjects !== undefined ? { maxObjects: o.maxObjects } : {}),
 		...(o.takeHostEvents ? { takeHostEvents: o.takeHostEvents } : {}),
 	};
 }

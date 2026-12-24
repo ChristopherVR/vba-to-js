@@ -16,9 +16,10 @@ import {
 import type { VbaTypeName } from '../bridge/types';
 import { countedType, counterVt } from './for-bounds';
 import { dropLoop, syncObjects } from './lifetime';
-import { setReference, type AnyClass } from './object-checks';
+import { refusedElement, type AnyClass } from './object-checks';
 import { session } from './session';
-import { each } from './loops';
+import { keeping, ofArray } from './broken-loop';
+import { each, type EachMode } from './loops';
 import type { Ref } from './types';
 import { fromStored, fromVariant, toValue, type Variant } from './values';
 
@@ -48,15 +49,19 @@ class MachineState {
 
 	/** Array cursors own the runtime's ReDim lock. Project enumerators use
 	 * the same lookup as structured For Each loops, including _NewEnum. */
-	openEach(slot: number, collection: Variant): void {
+	openEach(slot: number, collection: Variant, mode?: EachMode): void {
 		try {
 			const value = toValue(collection);
 			const cursor =
-				value.vt < VT.Array ? each(collection)[Symbol.iterator]() : new ForEachCursor(value);
+				value.vt < VT.Array
+					? each(collection, undefined, mode)[Symbol.iterator]()
+					: new ForEachCursor(value);
 			this.cursors.set(slot, cursor);
 		} catch (error) {
 			dropLoop(collection);
-			this.cursors.set(slot, ForEachCursor.broken());
+			const cursor = ForEachCursor.broken();
+			if (ofArray(error)) keeping.add(cursor);
+			this.cursors.set(slot, cursor);
 			throw error;
 		}
 	}
@@ -75,14 +80,22 @@ class MachineState {
 	): boolean {
 		const cursor = this.cursors.get(slot);
 		if (!cursor) return false;
-		const held = (item: Variant): Variant =>
-			none === null ? setReference(item, ...classes) : item;
+		const held = (item: Variant): Variant => {
+			const refused = none === null ? refusedElement(item, classes) : undefined;
+			if (refused?.clears) target.value = none;
+			if (refused) throw new VbaRuntimeError(refused.number);
+			return item;
+		};
 		if (cursor instanceof ForEachCursor) {
 			const more = cursor.next();
 			// The Next of a loop that did not start; the program goes on after it.
 			if (!more && cursor.broken) session().err.capture(new VbaRuntimeError(92));
 			if (more instanceof Promise) return notSupported('Asynchronous For Each');
-			if (cursor.broken) return more;
+			if (cursor.broken) {
+				// It empties a Variant only.
+				if (!more && none === undefined && !keeping.has(cursor)) target.value = undefined;
+				return more;
+			}
 			target.value = more ? held(fromVariant(cursor.current)) : none;
 			return more;
 		}

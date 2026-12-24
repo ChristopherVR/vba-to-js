@@ -1,7 +1,8 @@
 // The awaited forms of the helpers that run a translated function (`On Error Resume Next`, named
 // arguments, a Property Let after its value), create an object, raise an event or keep a loop's
 // place, and the call depth of procedures that wait.
-import { brokenLoop } from './broken-loop';
+import { brokenLoop, keeping, ofArray } from './broken-loop';
+import type { EachMode } from './loops';
 import {
 	debugPrint,
 	flushDebug,
@@ -18,7 +19,7 @@ import { dropLoop, syncObjectsAsync } from './lifetime';
 import { machineState } from './machine-state';
 import { Debug, flushLater, printParts } from './objects';
 import { orderedArgs } from './runtime-object';
-import { setReference, type AnyClass } from './object-checks';
+import { refusedElement, type AnyClass } from './object-checks';
 import { session } from './session';
 import type { Ref } from './types';
 import { fromVariant, toValue, type Variant } from './values';
@@ -99,7 +100,7 @@ export const ErrAsync = {
 			return await items();
 		} catch (e) {
 			await ErrAsync.capture(e, recover);
-			return brokenLoop(item);
+			return brokenLoop(item, e);
 		}
 	},
 };
@@ -246,21 +247,25 @@ class MachineStateAsync {
 		return this.state.advance(slot, place, type, steps);
 	}
 
-	async openEach(slot: number, collection: Variant): Promise<void> {
+	async openEach(slot: number, collection: Variant, mode?: EachMode): Promise<void> {
 		try {
 			const value = toValue(collection);
+			if (value.vt < 8192 && value.vt !== 9 && mode === 'object')
+				throw new VbaRuntimeError(424);
 			if (value.vt !== 9 || !value.v) {
 				this.cursors.set(slot, new ForEachCursor(value));
 				return;
 			}
-			const source = await eachSource(collection);
+			const source = await eachSource(collection, undefined, mode);
 			this.cursors.set(
 				slot,
 				Symbol.asyncIterator in source ? source[Symbol.asyncIterator]() : source[Symbol.iterator](),
 			);
 		} catch (error) {
 			dropLoop(collection);
-			this.cursors.set(slot, ForEachCursor.broken());
+			const cursor = ForEachCursor.broken();
+			if (ofArray(error)) keeping.add(cursor);
+			this.cursors.set(slot, cursor);
 			throw error;
 		}
 	}
@@ -284,12 +289,20 @@ class MachineStateAsync {
 	): Promise<boolean> {
 		const cursor = this.cursors.get(slot);
 		if (!cursor) return false;
-		const held = (item: Variant): Variant =>
-			none === null ? setReference(item, ...classes) : item;
+		const held = (item: Variant): Variant => {
+			const refused = none === null ? refusedElement(item, classes) : undefined;
+			if (refused?.clears) target.value = none;
+			if (refused) throw new VbaRuntimeError(refused.number);
+			return item;
+		};
 		if (cursor instanceof ForEachCursor) {
 			const more = await cursor.next();
 			if (!more && cursor.broken) session().err.capture(new VbaRuntimeError(92));
-			if (cursor.broken) return more;
+			if (cursor.broken) {
+				// It empties a Variant only.
+				if (!more && none === undefined && !keeping.has(cursor)) target.value = undefined;
+				return more;
+			}
 			target.value = more ? held(fromVariant(cursor.current)) : none;
 			return more;
 		}

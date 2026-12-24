@@ -21,29 +21,32 @@ import { session } from './session';
 import { isScalar, needsObject, vbMember } from './statements';
 import { fromStored, fromVariant, toValue, type Variant } from './values';
 
+/** `true` for `For Each v In v`, `'object'` for a variable declared as an object (424, not 13). */
+export type EachMode = true | 'object' | undefined;
+
 /**
  * `For Each x In obj`: arrays and iterables as they are. An unallocated array raises 92, Nothing
  * 424, another value 13 and an object without elements 438. With inline Resume Next, a simple control variable
- * retains its value and the body runs once on the broken loop. `itself` is `For Each v In v`: the
+ * retains its value and the body runs once on the broken loop. The mode `true` is `For Each v In v`: the
  * first element would replace the array, which the loop keeps locked (error 10).
  */
 export function each(
 	target: Variant,
 	resumeItem?: readonly [Variant],
-	itself = false,
+	mode?: EachMode,
 ): Iterable<Variant> {
 	try {
-		if (itself && arrayStore(target)?.data.length) throw new VbaRuntimeError(10);
-		return elementsOf(target);
+		if (mode === true && arrayStore(target)?.data.length) throw new VbaRuntimeError(10);
+		return elementsOf(target, mode === 'object');
 	} catch (error) {
 		dropLoop(target);
 		if (!resumeItem || !(error instanceof VbaRuntimeError)) throw error;
 		session().err.capture(error);
-		return brokenLoop(resumeItem, itself && error.number === 10 ? 10 : 92);
+		return brokenLoop(resumeItem, error, error.number === 10 ? 10 : 92);
 	}
 }
 
-function elementsOf(target: Variant): Iterable<Variant> {
+function elementsOf(target: Variant, object: boolean): Iterable<Variant> {
 	const bridge = runtimeObject(target);
 	if (bridge) return bridge.each();
 	const store = arrayStore(target);
@@ -51,7 +54,7 @@ function elementsOf(target: Variant): Iterable<Variant> {
 	if (store) return locking(store, target as Iterable<Variant>);
 	if (Array.isArray(target)) return target;
 	if (target === null) throw new VbaRuntimeError(424);
-	if (isScalar(target)) throw new VbaRuntimeError(13);
+	if (isScalar(target)) throw new VbaRuntimeError(object ? 424 : 13);
 	needsObject(target, '_NewEnum');
 	const name = dispatchName(target, NEW_ENUM);
 	const values = name ? vbMember(target, name) : target;

@@ -34,9 +34,12 @@ export class LoopLowerer {
 		const holds = source.repr.kind !== 'array' && !ctx.module.basic;
 		const holder = source.repr.kind === 'array' ? source.expr : this.L.coerce.toValue(source);
 		const group = ctx.flat ? ctx.declare(ctx.temp('group')) : null;
-		const start = exprStmt(
-			assign(cursor, rtCall('each', group ?? holder, ...(holds ? [lit(true)] : []))),
-		);
+		const object = element.type.kind === 'object' && !ctx.module.basic;
+		const options =
+			group && !ctx.module.basic
+				? [lit(holds), lit(object), cursor]
+				: [...(holds || object ? [lit(holds)] : []), ...(object ? [lit(true)] : [])];
+		const start = exprStmt(assign(cursor, rtCall('each', group ?? holder, ...options)));
 		const close = method(cursor, 'close');
 		// A counted loop's cursor is released with the procedure's variables instead.
 		const plain = exprStmt(ctx.flat || ctx.lifetime ? bin('&&', cursor, close) : close);
@@ -65,16 +68,19 @@ export class LoopLowerer {
 			};
 			const item = this.L.coerce.toRepr(cur, element.repr);
 			const name = this.L.checkedClass(element.type, null);
-			return element.assign(name === null ? item : rtCall('setv', item, lit(name)));
+			const stored = element.assign(name === null ? item : rtCall('setv', item, lit(name)));
+			if (!ctx.flat || ctx.module.basic || element.type.kind !== 'object') return stored;
+			// An element it refuses can leave the variable Nothing.
+			const nothing = this.L.coerce.toRepr(constantValue('NOTHING'), element.repr);
+			const bad = rtCall('eachBad', cur.expr, ...(name === null ? [] : [lit(name)]));
+			return seq(bin('&&', bad, element.assign(nothing)), stored);
 		};
-		// A loop that comes to its end leaves its variable Empty or Nothing; Exit For does not, nor does
-		// a loop that did not start.
+		// A loop that comes to its end leaves its variable Empty or Nothing; Exit For does not. One that
+		// did not start empties a Variant only, and not when an unallocated array is why.
+		const stays = prop(cursor, element.type.kind === 'variant' ? 'keeps' : 'broken');
 		const none = constantValue(element.type.kind === 'variant' ? 'E' : 'NOTHING');
 		const cleared = (): JsExpr =>
-			seq(
-				bin('||', prop(cursor, 'broken'), element.assign(this.L.coerce.toRepr(none, element.repr))),
-				lit(false),
-			);
+			seq(bin('||', stays, element.assign(this.L.coerce.toRepr(none, element.repr))), lit(false));
 		const going = (): JsExpr => (ctx.module.basic ? more : bin('||', more, cleared()));
 		// Moving on and storing the element are one step: a Resume after a store that failed goes on
 		// with the next element.

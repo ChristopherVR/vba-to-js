@@ -3,7 +3,13 @@
 // in the same process (`compileProgram`) or later, inside a standalone module the compiler wrote
 // (`compileToModule`), where no compiler or parser is loaded.
 import type { VbaProcedure, VbaProgramDiagnostic } from 'vba-interpreter/exec';
+import type { DebugField, DebugTable } from '../abi/debug-table';
 import type { LineEntry } from '../abi/line-table';
+
+/** `DebugTable` as JSON holds it. */
+export interface PreparedDebug extends Omit<DebugTable, 'classes'> {
+	readonly classes: readonly (readonly [string, readonly DebugField[]])[];
+}
 
 export interface PreparedProgram {
 	readonly diagnostics: readonly VbaProgramDiagnostic[];
@@ -12,6 +18,8 @@ export interface PreparedProgram {
 	readonly procedures: readonly VbaProcedure[];
 	/** Whether generated code tracks object lifetimes (Class_Terminate). */
 	readonly lifetimes: boolean;
+	/** Of a debug build: what its debugger reads. */
+	readonly debug?: PreparedDebug;
 	/** Per module (lower-case name), the compile error that keeps it from running. */
 	readonly moduleErrors: Readonly<Record<string, VbaProgramDiagnostic>>;
 	/**
