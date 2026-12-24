@@ -116,6 +116,15 @@ export class ModuleContext {
 
 	private readonly noted = new Set<string>();
 
+	/** Remembers what was reported once; the function given back forgets what was since. */
+	mark(): () => void {
+		const noted = [...this.noted];
+		return () => {
+			this.noted.clear();
+			for (const message of noted) this.noted.add(message);
+		};
+	}
+
 	/** A substitute reported at its first use in the module only (console.log, ...). */
 	substituteOnce(node: Located, message: string): void {
 		if (this.noted.has(message)) return;
@@ -306,6 +315,20 @@ export class ProcedureContext {
 			return { name, dim: true };
 		}
 		return this.dimName(this.shadowNames.get(tsName) ?? tsName, asType);
+	}
+
+	/** Remembers the names of the procedure; the function given back forgets those made since. */
+	mark(): () => void {
+		const names = this.names.mark();
+		const dims = [...this.dims];
+		const vbaNames = [...this.vbaNames];
+		return () => {
+			names();
+			this.dims.clear();
+			for (const [name, as] of dims) this.dims.set(name, as);
+			this.vbaNames.clear();
+			for (const [vba, ts] of vbaNames) this.vbaNames.set(vba, ts);
+		};
 	}
 
 	/** A temporary variable: a fresh name, declared by the caller (as `asType`, when given). */

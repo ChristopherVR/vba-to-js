@@ -13,6 +13,7 @@ import { recordFactory } from './record-factory';
 import { classInfoOf, initialType, isMethodInterface, type ClassInfo } from './class-info';
 import type { ReversedModuleKind } from './options';
 import { declarationOf, fileHeader } from './file-header';
+import { ProgramFunctions } from './order/functions';
 import type { TsSource } from './source';
 
 import { ModuleUses } from './module-uses';
@@ -168,6 +169,14 @@ export class ProgramInfo implements TypeNames {
 		}
 		return null;
 	}
+
+	/** What the functions of the program do (worked out when first asked for). */
+	get functions(): ProgramFunctions {
+		this.does ??= new ProgramFunctions(this);
+		return this.does;
+	}
+
+	private does: ProgramFunctions | null = null;
 
 	/** The declaration of a class of the program, by name. */
 	classDeclaration(name: string): B.ClassDeclaration | null {

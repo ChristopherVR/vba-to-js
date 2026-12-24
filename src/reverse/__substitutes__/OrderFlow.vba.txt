@@ -1,0 +1,575 @@
+' warning substitute 49:1 VBA cannot suspend a procedure: the generator makes an object of the class CounterSteps, whose moveNext runs to the next yield
+' warning substitute 16:27 An increment used as a value is written as a statement before this one
+' warning substitute 21:2 A case that needs statements first is tested before the cases
+' warning substitute 22:8 An increment used as a value is written as a statement before this one
+' warning substitute 32:2 A case that needs statements first is tested before the cases
+' warning substitute 33:8 An increment used as a value is written as a statement before this one
+' warning substitute 36:8 An increment used as a value is written as a statement before this one
+' warning substitute 40:8 An increment used as a value is written as a statement before this one
+' warning substitute 35:4 This break is a GoTo to a label after the block it leaves
+' warning substitute 39:4 This break is a GoTo to a label after the block it leaves
+' warning substitute 42:4 This break is a GoTo to a label after the block it leaves
+' warning substitute 58:1 An async function runs synchronously in VBA: each await waits for its value where it stands
+' warning substitute 63:1 An async function runs synchronously in VBA: each await waits for its value where it stands
+' warning substitute 65:21 await is written as the value itself: VBA runs the call synchronously
+' warning substitute 65:33 An increment used as a value is written as a statement before this one
+' warning substitute 66:20 await is written as the value itself: VBA runs the call synchronously
+' warning substitute 66:33 An assignment used as a value is written as a statement before this one
+' warning substitute 70:8 An async function runs synchronously in VBA: each await waits for its value where it stands
+' warning substitute 71:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 72:6 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 74:9 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 74:18 An increment used as a value is written as a statement before this one
+' warning substitute 75:16 continue is a GoTo to a label at the end of the loop body
+' warning substitute 81:16 continue is a GoTo to a label at the end of the loop body
+' warning substitute 83:11 An increment used as a value is written as a statement before this one
+' warning substitute 85:31 An assignment used as a value is written as a statement before this one
+' warning substitute 85:38 An increment used as a value is written as a statement before this one
+' warning substitute 86:28 An increment used as a value is written as a statement before this one
+' warning substitute 89:15 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 91:16 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 92:23 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 93:14 map is a loop over the array, with the callback written in place
+' warning substitute 93:35 An increment used as a value is written as a statement before this one
+' warning substitute 97:14 await is written as the value itself: VBA runs the call synchronously
+' warning substitute 98:44 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 99:19 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 99:32 An increment used as a value is written as a statement before this one
+' warning substitute 101:19 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 101:32 An increment used as a value is written as a statement before this one
+' warning substitute 89:29 An increment used as a value is written as a statement before this one
+' warning substitute 92:29 An increment used as a value is written as a statement before this one
+' warning substitute 49:1 A VBA class is a module of its own: CounterSteps is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: IteratorStep is written as a class module beside this one
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 51:30 An increment used as a value is written as a statement before this one
+' warning substitute 53:19 An increment used as a value is written as a statement before this one
+' warning substitute 55:20 An increment used as a value is written as a statement before this one
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new IteratorStep(...) is a support function that makes the object and calls it
+' ==== OrderFlow.bas
+Attribute VB_Name = "OrderFlow"
+' The order of evaluation in conditions, loops, switch, closures, generators and async functions.
+
+Private trace As String
+Public Function mark(ByVal s As String, ByVal v As Double) As Double
+    trace = trace & s
+    mark = v
+End Function
+Public Function flush() As String
+    Dim t As String
+    t = trace
+    trace = ""
+    flush = t
+End Function
+
+Public Function pick(ByRef list As Variant) As String
+    Dim i As Double
+    Dim kept3 As Double
+    kept3 = list(i)
+    i = i + 1
+    pick = kept3 & list(i) & i
+End Function
+
+Public Function kind(ByVal n As Double) As String
+    Dim k As Double
+    k = n
+    Dim selected As Double
+    selected = k
+    Dim old As Double
+    old = k
+    k = k + 1
+    If selected = old Then GoTo SwitchCase
+    GoTo SwitchCase2
+SwitchCase:
+        kind = "same " & k
+        Exit Function
+SwitchCase2:
+        kind = "never"
+        Exit Function
+Done:
+End Function
+
+Public Function find(ByVal n As Double) As String
+    Dim k As Double
+    Dim out As String
+    Dim selected As Double
+    selected = n
+    k = k + 1
+    If selected = k Then GoTo SwitchCase
+    k = k + 1
+    If selected = k Then GoTo SwitchCase2
+    If selected = mark("x", 7) Then GoTo SwitchCase3
+    k = k + 1
+    If selected = k Then GoTo SwitchCase4
+    GoTo SwitchCase5
+SwitchCase:
+        out = out & "one"
+        GoTo Done
+SwitchCase2:
+SwitchCase3:
+        out = out & "then"
+        GoTo Done
+SwitchCase4:
+        out = out & "three"
+        GoTo Done
+SwitchCase5:
+        out = out & "none"
+Done:
+    find = out & " " & k & " " & flush
+End Function
+
+Public Function counter() As CounterSteps
+    Set counter = New CounterSteps
+End Function
+
+Public Function later(ByVal v As Double) As Double
+    mark "<" & v & ">", v
+    later = v
+End Function
+
+Public Function sum() As String
+    Dim i As Double
+    i = 1
+    Dim old As Double
+    Dim kept3 As Double
+    kept3 = i
+    old = i
+    i = i + 1
+    Dim total
+    TsSupport.LetAny total, kept3 + later(old) + i
+    Dim kept4 As Double
+    kept4 = i
+    i = 5
+    Dim parts
+    parts = Array(kept4, later(i), i)
+    sum = TsSupport.ToText(total) & " " & Join(parts, ",") & " " & flush
+End Function
+
+Public Sub main()
+    Dim env As OrderFlowEnv
+    Set env = New OrderFlowEnv
+    Debug.Print pick(Array(3, 4)) & " " & kind(2) & " " & find(1) & " " & find(2) & " " & find(3) & " " & find(4)
+    Dim kept3 As Double
+    Dim test As Boolean
+    kept3 = mark("l", 1)
+    test = False
+    If kept3 < mark("r", 2) Then
+        Dim kept4 As Double
+        kept4 = mark("a", 1)
+        test = kept4 + mark("b", 1) = 2
+    End If
+    If test Then
+        Debug.Print flush
+    End If
+    Dim i As Double
+    Do
+        Dim test2 As Boolean
+        test2 = False
+        If i < 5 Then
+            Dim old As Double
+            old = i
+            i = i + 1
+            test2 = old < 3
+        End If
+        If Not test2 Then Exit Do
+        If i = 2 Then
+            GoTo Continue
+        End If
+        Debug.Print "while" & " " & CStr(i) & " " & TsSupport.ToText(i * 2)
+Continue:
+    Loop
+    Debug.Print CStr(i)
+    Dim n As Double
+    Do
+        If n = 1 Then
+            GoTo Continue2
+        End If
+        Debug.Print "do" & " " & CStr(n)
+Continue2:
+        Dim old2 As Double
+        old2 = n
+        n = n + 1
+        If Not (old2 < 2 And i > 0) Then Exit Do
+    Loop
+    Dim xs
+    xs = Array(4, 5, 6, 0, 9)
+    Dim k As Long
+    k = 0
+    Dim v As Long
+    v = xs(k)
+    Do
+        Dim old3 As Long
+        old3 = k
+        k = k + 1
+        v = xs(old3)
+        If Not v <> 0 Then Exit Do
+        Debug.Print "for" & " " & CStr(k) & " " & CStr(v)
+    Loop
+    k = 0
+    Do While k < 3
+        Debug.Print CStr(xs(k))
+        Dim old4 As Long
+        old4 = k
+        k = k + 1
+        xs(old4) = k
+    Loop
+    Debug.Print Join(xs, ",")
+    env.c = 10
+    Dim bump As Object
+    Set bump = TsSupport.MakeFunction(New OrderFlowFn, 1, env)
+    Dim kept8 As Double
+    Dim kept7 As Double
+    Dim kept6 As Variant
+    Dim kept5 As Double
+    kept5 = env.c
+    TsSupport.LetAny kept6, bump.Apply()
+    kept7 = env.c
+    kept8 = env.c
+    Debug.Print CStr(kept5) & " " & TsSupport.ToText(kept6) & " " & CStr(kept7) & " " & TsSupport.ToText(kept8 + bump.Apply() * env.c)
+    Dim twice As Object
+    Set twice = TsSupport.MakeFunction(New OrderFlowFn, 2, Nothing)
+    Debug.Print CStr(env.c) & " " & TsSupport.ToText(twice.Apply(TsSupport.MakeFunction(New OrderFlowFn, 3, env))) & " " & CStr(env.c)
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
+    For i2 = LBound(xs) To UBound(xs)
+        Dim v2 As Double
+        v2 = xs(i2)
+        k = i2 - LBound(xs)
+        Dim old5 As Long
+        old5 = env.c
+        env.c = env.c + 1
+        TsSupport.LetAny result, v2 + old5 - env.c + k
+        If IsObject(result) Then Set mapped(i2 - LBound(xs)) = result Else mapped(i2 - LBound(xs)) = result
+    Next
+    Debug.Print Join(mapped, ",") & " " & CStr(env.c)
+    Dim g As CounterSteps
+    Set g = counter
+    Debug.Print TsSupport.ToText(g.takeNext(0).value) & " " & TsSupport.ToText(g.takeNext(10).value) & " " & TsSupport.ToText(g.takeNext(0).value) & " " & TsSupport.ToText(g.takeNext(0).value)
+    Debug.Print TsSupport.ToText(g.takeNext(0).value) & " " & TsSupport.ToText(g.takeNext(0).value) & " " & TsSupport.ToText(g.takeNext(100).value)
+    Debug.Print sum
+    Dim o As Object
+    Set o = TsSupport.NewObject("n", 1)
+    Dim value2 As Variant
+    Dim kept9 As Variant
+    TsSupport.LetAny kept9, o("n")
+    value2 = Empty
+    Dim part As Variant
+    TsSupport.LetAny part, o("list")
+    If Not TsSupport.IsNullish(part) Then
+        Dim items As Variant
+        items = o("list")
+        Dim result2 As Long
+        Dim old6 As Variant
+        old6 = o("n")
+        o("n") = o("n") + 1
+        result2 = TsSupport.ArrayPush(items, old6)
+        o("list") = items
+        value2 = result2
+    End If
+    Debug.Print TsSupport.ToText(kept9) & " " & TsSupport.ToText(value2) & " " & TsSupport.ToText(o("n"))
+    o("list") = Array(1)
+    Dim value3 As Variant
+    Dim kept10 As Variant
+    TsSupport.LetAny kept10, o("n")
+    value3 = Empty
+    Dim part2 As Variant
+    TsSupport.LetAny part2, o("list")
+    If Not TsSupport.IsNullish(part2) Then
+        Dim items2 As Variant
+        items2 = o("list")
+        Dim result3 As Long
+        Dim old7 As Variant
+        old7 = o("n")
+        o("n") = o("n") + 1
+        result3 = TsSupport.ArrayPush(items2, old7)
+        o("list") = items2
+        value3 = result3
+    End If
+    Debug.Print TsSupport.ToText(kept10) & " " & TsSupport.ToText(value3) & " " & TsSupport.ToText(o("n")) & " " & Join(o("list"), ",")
+End Sub
+
+Public Function TsLambdamainbump(ByVal env As OrderFlowEnv) As Double
+    env.c = env.c + 1
+    TsLambdamainbump = env.c
+End Function
+
+Public Function TsLambdamaintwice(ByVal f As Object) As Double
+    Dim kept3 As Variant
+    TsSupport.LetAny kept3, f.Apply() * 100
+    TsLambdamaintwice = kept3 + f.Apply()
+End Function
+
+Public Function TsLambdamainLambda(ByVal env As OrderFlowEnv) As Variant
+    Dim old As Long
+    old = env.c
+    env.c = env.c + 1
+    TsLambdamainLambda = old
+End Function
+' ==== CounterSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "CounterSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private i As Double
+Private got As Variant
+Private kept As Variant
+Private pair As Variant
+Private item As Variant
+Private position As Double
+Private kept2 As Variant
+Public current As Variant
+Public sent As Variant
+Private state As Double
+Public returned As Variant
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                i = 1
+                kept = i
+                current = i
+                TsSupport.LetAny sent, Empty
+                state = 1
+                moveNext = True
+                Exit Function
+            Case 1
+                Dim old As Double
+                old = i
+                i = i + 1
+                TsSupport.LetAny got, kept + sent + old
+                TsSupport.LetAny current, got + i
+                TsSupport.LetAny sent, Empty
+                state = 2
+                moveNext = True
+                Exit Function
+            Case 2
+                Dim old2 As Double
+                Dim kept3 As Double
+                kept3 = i
+                old2 = i
+                i = i + 1
+                pair = Array(kept3, old2, i)
+                position = 0
+                at = 3
+            Case 3
+                If position < TsSupport.ArrayLength(pair) Then
+                    item = pair(position)
+                    TsSupport.LetAny current, item
+                    TsSupport.LetAny sent, Empty
+                    state = 4
+                    moveNext = True
+                    Exit Function
+                End If
+                kept2 = i
+                Dim old3 As Double
+                old3 = i
+                i = i + 1
+                current = old3
+                TsSupport.LetAny sent, Empty
+                state = 5
+                moveNext = True
+                Exit Function
+            Case 4
+                position = position + 1
+                at = 3
+            Case 5
+                TsSupport.LetAny current, kept2 + sent + i
+                moveNext = False
+                Exit Function
+            Case Else
+                TsSupport.LetAny current, Empty
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
+    If IsMissing(value) Then value = Empty
+    TsSupport.LetAny sent, value
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+
+Private Sub Class_Initialize()
+    pair = Array()
+End Sub
+' ==== IteratorStep.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "IteratorStep"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public value As Variant
+Public done As Boolean
+Public Sub Init(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
+    If IsMissing(valueGiven) Then valueGiven = Empty
+    TsSupport.LetAny value, valueGiven
+    done = doneGiven
+End Sub
+' ==== OrderFlowEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "OrderFlowEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public c As Variant
+' ==== OrderFlowFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "OrderFlowFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, OrderFlow.TsLambdamainbump(Env)
+        Case 2
+            TsSupport.LetAny result, OrderFlow.TsLambdamaintwice(a1)
+        Case 3
+            TsSupport.LetAny result, OrderFlow.TsLambdamainLambda(Env)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new IteratorStep, made with the arguments of its TypeScript constructor (new IteratorStep(...)).
+Public Function NewIteratorStep(ByVal a1 As Variant, Optional ByVal a2 As Variant) As IteratorStep
+    Set NewIteratorStep = New IteratorStep
+    NewIteratorStep.Init a1, a2
+End Function

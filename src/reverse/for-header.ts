@@ -85,7 +85,10 @@ export class ForHeader {
 
 	private updateText(e: B.Expression): string {
 		if (e.type === 'UpdateExpression') return this.x.sub.step(e).join('\n');
+		if (e.type === 'AssignmentExpression' && e.left.type === 'MemberExpression')
+			return this.st.simple.assignment(e);
 		if (e.type === 'AssignmentExpression') {
+			e = this.x.order.targets.store(e) as B.AssignmentExpression;
 			const t = this.x.text(e.left as B.Expression);
 			if (e.operator === '=')
 				return this.st.ctx.handwritten

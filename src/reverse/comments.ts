@@ -46,6 +46,15 @@ export class CommentCursor {
 		private readonly lines: readonly string[],
 	) {}
 
+	/** Remembers the place; the function given back returns to it. */
+	mark(): () => void {
+		const { next, lastLine } = this;
+		return () => {
+			this.next = next;
+			this.lastLine = lastLine;
+		};
+	}
+
 	/** Comments that end before `line`, not yet taken. */
 	before(line: number): VbaComment[] {
 		const out: VbaComment[] = [];

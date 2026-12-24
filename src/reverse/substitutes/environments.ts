@@ -38,6 +38,15 @@ export class Environments {
 		return this.covering;
 	}
 
+	/** Remembers the live environments; the function given back returns to them. */
+	mark(): () => void {
+		const locals = [...this.envLocals];
+		return () => {
+			this.envLocals.clear();
+			for (const [owner, name] of locals) this.envLocals.set(owner, name);
+		};
+	}
+
 	/** Starts a procedure that has function values: its analysis and environment parameter. */
 	begin(fn: B.Node, analysis: CaptureAnalysis, envParam: string | null): void {
 		this.current = fn;

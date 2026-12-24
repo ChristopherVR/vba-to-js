@@ -90,6 +90,8 @@ Tried:
     Dim mapped As Variant
     Dim result As String
     Dim i2 As Long
+    Dim kept2 As Double
+    kept2 = TsSupport.NewSavings(1).deposit(1)
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(handlers))
     For i2 = LBound(handlers) To UBound(handlers)
         Dim h As Object
@@ -97,7 +99,7 @@ Tried:
         result = TsSupport.ObjectText(h("name")) & TsSupport.ObjectText(h("order"))
         mapped(i2 - LBound(handlers)) = result
     Next
-    Debug.Print CStr(TsSupport.NewSavings(1).deposit(1)) & " " & Join(mapped, ",")
+    Debug.Print CStr(kept2) & " " & Join(mapped, ",")
 End Sub
 
 Public Sub Initialise()

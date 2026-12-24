@@ -141,7 +141,11 @@ export class ArrayMethods {
 			st.emit(`${xs} = ${target}`);
 		}
 		const spread = name === 'push' && args.some((a) => a.type === 'SpreadElement');
-		const list = spread ? '' : name === 'splice' ? this.spliceArgs(args) : this.x.calls.args(args);
+		const list = spread
+			? ''
+			: name === 'splice'
+				? this.spliceArgs(args)
+				: this.items(name, args, xs);
 		const proc = PROCEDURE_OF[name];
 		if (plain && value && !spread && proc) {
 			// A variable: the support procedure changes it and gives the value, in place, so what
@@ -189,6 +193,19 @@ export class ArrayMethods {
 		if (!plain)
 			st.emit(json.putBack(subject, this.x.alias(xs, listType()), xs) ?? `${target} = ${xs}`);
 		return result ? atom(result) : null;
+	}
+
+	/**
+	 * What is added to an array. An item of the same array goes in as its value, `(xs(0))`: a
+	 * ParamArray takes the item itself, and VBA keeps an array as it is while an item of it is taken.
+	 */
+	private items(name: string, args: readonly B.Node[], xs: string): string {
+		if (name !== 'push' && name !== 'unshift') return this.x.calls.args(args);
+		if (args.some((a) => a.type === 'SpreadElement')) return this.x.calls.args(args);
+		return args
+			.map((a) => this.x.calls.args([a]))
+			.map((text) => (text.startsWith(`${xs}(`) ? `(${text})` : text))
+			.join(', ');
 	}
 
 	/** `splice(start, count, a, b)`: the items to insert are one array, as VBA has no ParamArray after an Optional. */

@@ -46,6 +46,18 @@ export class NameAllocator {
 		return this.used.has(key) || (this.parent?.has(key) ?? false);
 	}
 
+	/** Remembers the names taken; the function given back forgets those taken since. */
+	mark(): () => void {
+		const used = [...this.used];
+		const next = [...this.next];
+		return () => {
+			this.used.clear();
+			for (const name of used) this.used.add(name);
+			this.next.clear();
+			for (const [base, n] of next) this.next.set(base, n);
+		};
+	}
+
 	/** Marks a name as taken. */
 	reserve(name: string): void {
 		this.used.add(name.toLowerCase());

@@ -293,7 +293,8 @@ export class ConditionalWriter {
 				this.st.emit(`If Not ${this.support.call('IsNullish')}(${v}) Then`);
 				this.st.w.indent();
 				depth++;
-				current = this.x.alias(v, this.x.kindOf(current));
+				if (!this.x.order.targets.changesInPlace(link.node, current))
+					current = this.x.alias(v, this.x.kindOf(current));
 			}
 			current = rebuild(link.node, current);
 			if (i === links.length - 1) last(current);

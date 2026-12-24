@@ -1,0 +1,367 @@
+' warning substitute 3:1 A VBA class is a module of its own: Tally is written as a class module beside this one
+' warning substitute 33:9 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 40:13 An increment used as a value is written as a statement before this one
+' warning substitute 41:5 An increment used as a value is written as a statement before this one
+' warning substitute 42:5 An increment used as a value is written as a statement before this one
+' warning substitute 43:10 An assignment used as a value is written as a statement before this one
+' warning substitute 44:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 46:5 An increment used as a value is written as a statement before this one
+' warning substitute 46:17 An increment used as a value is written as a statement before this one
+' warning substitute 50:15 An assignment used as a value is written as a statement before this one
+' warning substitute 50:42 An increment used as a value is written as a statement before this one
+' warning substitute 50:59 An increment used as a value is written as a statement before this one
+' warning substitute 52:7 An increment used as a value is written as a statement before this one
+' warning substitute 53:18 An assignment used as a value is written as a statement before this one
+' warning substitute 53:24 An assignment used as a value is written as a statement before this one
+' warning substitute 57:36 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 59:12 An assignment used as a value is written as a statement before this one
+' warning substitute 60:14 An assignment used as a value is written as a statement before this one
+' warning substitute 67:7 An increment used as a value is written as a statement before this one
+' warning substitute 67:18 An increment used as a value is written as a statement before this one
+' warning substitute 68:22 An increment used as a value is written as a statement before this one
+' warning substitute 69:14 map is a loop over the array, with the callback written in place
+' warning substitute 71:3 Destructuring is a temporary and one assignment per part
+' warning substitute 75:7 An increment used as a value is written as a statement before this one
+' warning substitute 78:16 An increment used as a value is written as a statement before this one
+' warning substitute 4:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 5:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 19:26 An increment used as a value is written as a statement before this one
+' warning substitute 1:1 Visual Basic refuses next as the name of something a project declares: it is nextValue
+' warning substitute 1:1 Visual Basic refuses step as the name of something a project declares: it is stepValue
+' ==== OrderTargets.bas
+Attribute VB_Name = "OrderTargets"
+
+Private seen As Double
+Public Function nextValue() As Double
+    seen = seen + 1
+    nextValue = seen
+End Function
+Public Function reset(ByVal v As Double) As Double
+    seen = v
+    reset = v
+End Function
+Public Function both(ByVal n As Double) As Object
+    Set both = TsSupport.NewObject("b", n + seen, "c", n)
+End Function
+
+Public Sub main()
+    Dim xs
+    xs = Array(0, 0, 0, 0, 0, 0)
+    Dim ys
+    ys = Array(5, 6, 7, 8)
+    Dim i As Double
+    Dim old As Double
+    Dim kept As Double
+    kept = i
+    old = i
+    i = i + 1
+    xs(kept) = ys(old)
+    Dim old2 As Double
+    old2 = i
+    i = i + 1
+    xs(old2) = i
+    Dim old3 As Double
+    old3 = i
+    i = i + 1
+    xs(old3) = xs(old3) + i
+    Dim kept2 As Double
+    kept2 = i
+    i = 4
+    xs(kept2) = i
+    Debug.Print Join(xs, ",") & " " & CStr(i)
+    i = 0
+    Dim old5 As Double
+    Dim kept3 As Double
+    Dim old4 As Double
+    old4 = i
+    i = i + 1
+    kept3 = xs(old4)
+    old5 = i
+    i = i + 1
+    xs(old4) = kept3 + ys(old5)
+    Dim kept5 As Double
+    Dim kept4 As Double
+    kept4 = nextValue
+    kept5 = xs(kept4)
+    xs(kept4) = kept5 + nextValue
+    Dim kept6 As Double
+    kept6 = nextValue
+    xs(kept6) = xs(kept6) + 1
+    Debug.Print Join(xs, ",") & " " & CStr(i) & " " & CStr(seen)
+    Dim kept12 As Double
+    Dim kept11 As Double
+    Dim old6 As Double
+    Dim kept10 As Double
+    Dim kept9 As Double
+    Dim kept8 As Double
+    Dim kept7 As Double
+    kept7 = nextValue
+    xs(kept7) = 9
+    kept8 = xs(kept7)
+    kept9 = xs(seen)
+    kept10 = reset(0)
+    old6 = xs(kept10)
+    xs(kept10) = xs(kept10) + 1
+    kept11 = nextValue
+    xs(kept11) = xs(kept11) - 1
+    kept12 = xs(kept11)
+    Debug.Print CStr(kept8) & " " & CStr(kept9) & " " & CStr(old6) & " " & CStr(kept12) & " " & Join(xs, ",")
+    i = 1
+    Dim old7 As Double
+    Dim kept13 As Double
+    kept13 = i
+    old7 = i
+    i = i + 1
+    i = kept13 + (old7 + i)
+    Dim kept15 As Double
+    Dim kept14 As Double
+    kept14 = i
+    kept15 = i
+    i = 10
+    i = kept15 - i
+    Debug.Print CStr(kept14) & " " & CStr(i) & " " & CStr(i)
+    seen = 5
+    Dim kept16 As Double
+    kept16 = seen
+    seen = kept16 + reset(1)
+    Debug.Print CStr(seen)
+    Dim o As Object
+    Set o = TsSupport.NewObject("a", 1, "b", 2)
+    Dim key As String
+    key = "a"
+    Dim value As Variant
+    Dim kept18 As Double
+    Dim kept17 As String
+    kept17 = key
+    key = "b"
+    kept18 = Len(key)
+    TsSupport.LetAny value, kept18 + TsSupport.DictGet(o, key)
+    If IsObject(value) Then Set o(kept17) = value Else o(kept17) = value
+    Dim value2 As Variant
+    Dim kept20 As Variant
+    Dim kept19 As String
+    kept19 = key
+    TsSupport.LetAny kept20, TsSupport.DictGet(o, kept19)
+    key = "a"
+    TsSupport.LetAny value2, kept20 + Len(key)
+    If IsObject(value2) Then Set o(kept19) = value2 Else o(kept19) = value2
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(o, "a")) & " " & TsSupport.ToText(TsSupport.DictGet(o, "b")) & " " & key
+    Dim grid
+    grid = Array(Array(1, 2), Array(3, 4))
+    i = 0
+    Dim old9 As Double
+    Dim kept21 As Double
+    Dim old8 As Double
+    old8 = i
+    i = i + 1
+    kept21 = i
+    old9 = i
+    i = i + 1
+    grid(old8)(kept21) = old9
+    Dim value3 As Variant
+    Dim old10 As Double
+    Dim kept23 As Variant
+    Dim kept22 As Variant
+    TsSupport.LetAny kept22, i - 1
+    TsSupport.LetAny kept23, grid(kept22)(0)
+    old10 = i
+    i = i - 1
+    TsSupport.LetAny value3, kept23 + old10
+    If IsObject(value3) Then Set grid(kept22)(0) = value3 Else grid(kept22)(0) = value3
+    Dim mapped As Variant
+    Dim result As String
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(grid))
+    For i2 = LBound(grid) To UBound(grid)
+        Dim r As Variant
+        TsSupport.LetAny r, grid(i2)
+        result = Join(r, ",")
+        mapped(i2 - LBound(grid)) = result
+    Next
+    Debug.Print Join(mapped, " ") & " " & CStr(i)
+    Dim parts As Object
+    Dim p As Double
+    p = nextValue
+    Set parts = both(p)
+    Dim b As Variant
+    TsSupport.LetAny b, parts("b")
+    Dim c As Variant
+    TsSupport.LetAny c, parts("c")
+    Dim q As Double
+    q = nextValue
+    Debug.Print CStr(p) & " " & TsSupport.ToText(b) & " " & TsSupport.ToText(c) & " " & CStr(q)
+    Dim old11 As Double
+    Dim r2 As Double
+    r2 = i
+    old11 = i
+    i = i + 1
+    Dim u As Double
+    u = old11
+    Dim v As Double
+    v = i
+    Debug.Print CStr(r2) & " " & CStr(u) & " " & CStr(v)
+    Dim old12 As Double
+    r2 = i
+    old12 = i
+    i = i + 1
+    u = old12
+    v = i
+    Debug.Print CStr(r2) & " " & CStr(u) & " " & CStr(v)
+    TsSupport.ArrayPush xs, (xs(0))
+    Debug.Print CStr(TsSupport.ArrayPush(xs, (xs(1)), TsSupport.ArrayLength(xs))) & " " & Join(xs, ",")
+    Dim tally As Tally
+    Set tally = New tally
+    tally.run
+    Debug.Print Join(tally.log, ",") & " " & Join(tally.counts, ",") & " " & CStr(tally.at)
+    Dim items2 As Variant
+    Dim items As Variant
+    items = tally.log
+    Dim result2 As Long
+    result2 = TsSupport.ArrayPush(items, 7)
+    tally.log = items
+    items2 = tally.log
+    TsSupport.ArrayPush items2, result2
+    tally.log = items2
+    Debug.Print Join(tally.log, ",")
+End Sub
+' ==== Tally.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Tally"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' The target of an assignment is worked out before its value, and once.
+
+Public counts As Variant
+Public log As Variant
+Public at As Double
+Public Function stepValue() As Double
+    at = at + 1
+    stepValue = at
+End Function
+Public Function work(ByVal v As Double) As Double
+    TsSupport.ArrayPush log, v
+    work = v * 2
+End Function
+Public Sub run()
+    TsSupport.ArrayPush log, work(1)
+    TsSupport.ArrayPush log, work(2), work(3)
+    Dim kept2 As Double
+    Dim kept As Double
+    kept = stepValue
+    kept2 = counts(kept)
+    counts(kept) = kept2 + stepValue
+    Dim old As Double
+    Dim kept3 As Double
+    kept3 = at
+    old = at
+    at = at + 1
+    counts(kept3) = old
+End Sub
+
+Private Sub Class_Initialize()
+    counts = Array(0, 0, 0, 0)
+    log = Array()
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function

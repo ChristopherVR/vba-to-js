@@ -13,6 +13,8 @@ import type { ProcedureContext } from './context';
 import { TypeInference } from './inference';
 import { MemberWriter } from './members';
 import { OperatorWriter } from './operators';
+import { OperandOrder } from './order';
+import type { ProgramFunctions } from './order/functions';
 import type { ClassInfo } from './program-info';
 import type { StatementWriter } from './statements';
 import { Substitutes } from './substitutes/index';
@@ -27,6 +29,10 @@ export class ExpressionWriter {
 	readonly members: MemberWriter;
 	readonly operators: OperatorWriter;
 	readonly sub: Substitutes;
+	/** Keeps operands in the order TypeScript evaluates them. */
+	readonly order = new OperandOrder(this);
+	/** The names of the temporaries made here, which are stored to once. */
+	readonly temps = new Set<string>();
 	/** Set while an expression is written only to learn its text (nothing it needs is kept). */
 	probing = false;
 
@@ -51,6 +57,15 @@ export class ExpressionWriter {
 	}
 
 	write(e: B.Node): Out {
+		return this.order.record(e, () => this.order.run(e, (n) => this.written(n)));
+	}
+
+	/** What the functions of the program do. */
+	get functions(): ProgramFunctions {
+		return this.ctx.program.functions;
+	}
+
+	private written(e: B.Node): Out {
 		switch (e.type) {
 			case 'NumericLiteral':
 				if (!Number.isFinite(e.value))
@@ -179,6 +194,7 @@ export class ExpressionWriter {
 		const t = type && !type.array && !type.list && !type.dict && !type.callable ? type.name : null;
 		const as = type?.missing ? 'Variant' : (t ?? (type?.object ? 'Object' : 'Variant'));
 		const name = this.proc.temp(base, as);
+		this.temps.add(name);
 		this.before(() => this.st.w.line(`Dim ${name} As ${as}`));
 		return name;
 	}

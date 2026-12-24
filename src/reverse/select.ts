@@ -5,6 +5,7 @@
 // a chain on a plain variable stays an `If`, which VBA evaluates the same way.
 import type * as B from '@babel/types';
 import { OPERATOR_OF_HELPER } from '../bridge/names';
+import { checkpoint } from './order/checkpoint';
 import type { StatementWriter } from './statements';
 
 const JS_COMPARE: Readonly<Record<string, string>> = {
@@ -42,6 +43,11 @@ function caseBody(body: readonly B.Statement[]): B.Statement[] {
 	return isBreak(flat.at(-1)) ? flat.slice(0, -1) : [...flat];
 }
 
+/** `Kind.Open`, and names alone. */
+const isConstantName = (e: B.Expression): boolean =>
+	e.type === 'Identifier' ||
+	(e.type === 'MemberExpression' && !e.computed && e.object.type === 'Identifier');
+
 export class SelectWriter {
 	constructor(private readonly st: StatementWriter) {}
 
@@ -61,6 +67,10 @@ export class SelectWriter {
 	switchStatement(s: B.SwitchStatement, tail: boolean, label: string | null = null): void {
 		if (s.cases.slice(0, -1).some((c) => c.consequent.length > 0 && !ends(c.consequent))) {
 			this.fallThrough(s, label);
+			return;
+		}
+		if (this.needsLines(s)) {
+			this.fallThrough(s, label, 'A case that needs statements first is tested before the cases');
 			return;
 		}
 		this.st.lead(s);
@@ -101,9 +111,25 @@ export class SelectWriter {
 		this.st.ctx.comments.reached(s.loc?.end.line ?? 0);
 	}
 
+	/** Whether the test of a case needs lines before it, which only run when no case before fits. */
+	private needsLines(s: B.SwitchStatement): boolean {
+		const tests = s.cases.flatMap((c) => (c.test && !/Literal$/.test(c.test.type) ? [c.test] : []));
+		if (!this.st.ctx.handwritten || tests.every(isConstantName)) return false;
+		const back = checkpoint(this.x);
+		const before = this.st.proc.prelude.length;
+		for (const t of tests) this.x.text(t);
+		const needs = this.st.proc.prelude.length > before;
+		back();
+		return needs;
+	}
+
 	/** Dispatch to a label, then write each case body once, in source order. */
-	private fallThrough(s: B.SwitchStatement, label: string | null): void {
-		this.st.ctx.substitute(s, 'Switch fall-through uses labels so each case can run into the next');
+	private fallThrough(
+		s: B.SwitchStatement,
+		label: string | null,
+		reason = 'Switch fall-through uses labels so each case can run into the next',
+	): void {
+		this.st.ctx.substitute(s, reason);
 		this.st.lead(s);
 		const proc = this.st.proc;
 		const frame = proc.loop('Select', label);

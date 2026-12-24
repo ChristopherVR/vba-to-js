@@ -12,7 +12,7 @@ import type * as B from '@babel/types';
 import { jumpText, type LoopFrame } from './frames';
 import type { StatementWriter } from './statements';
 import { ForHeader } from './for-header';
-import { PREC, wrap, type Out } from './syntax';
+import { atom, PREC, wrap, type Out } from './syntax';
 import { mentions } from './walk';
 import type { CapturedLine } from './writer';
 
@@ -146,12 +146,12 @@ export class LoopWriter {
 				const test = s.test ? this.test(s.test) : null;
 				const pre = this.takePrelude();
 				this.st.flush();
-				this.w.line(test && pre.length === 0 ? `Do While ${test}` : 'Do');
+				this.w.line(test && pre.length === 0 ? `Do While ${test.text}` : 'Do');
 				this.st.ctx.comments.reached(s.loc?.start.line ?? 0);
 				const start = (): void => {
 					if (pre.length === 0 || !test) return;
 					this.w.replay(pre);
-					this.w.line(`If Not ${wrap({ text: test, prec: PREC.compare }, PREC.not)} Then Exit Do`);
+					this.w.line(`If Not ${wrap(test, PREC.not)} Then Exit Do`);
 				};
 				this.inside(
 					frame,
@@ -184,8 +184,8 @@ export class LoopWriter {
 	}
 
 	/** The test of a loop, which can stand after Not. */
-	private test(e: B.Expression): string {
-		return this.x.sub.conditional.truthy(e).text;
+	private test(e: B.Expression): Out {
+		return this.x.sub.conditional.truthy(e);
 	}
 
 	private whileLoop(s: B.WhileStatement, label: string | null): void {
@@ -193,21 +193,22 @@ export class LoopWriter {
 		const t = s.test;
 		const frame = this.st.proc.loop('Do', label);
 		const forever = t.type === 'BooleanLiteral' && t.value;
-		const test = forever ? '' : this.test(isNot(t) ? t.argument : t);
+		const test = forever ? atom('') : this.test(isNot(t) ? t.argument : t);
 		const pre = this.takePrelude();
 		const turn = this.x.sub.lambdas.env.loopTurn(s);
 		if (forever) this.w.line('Do');
 		else if (pre.length > 0) this.w.line('Do');
-		else if (isNot(t)) this.w.line(`Do Until ${test}`);
-		else this.w.line(`Do While ${test}`);
+		else if (isNot(t)) this.w.line(`Do Until ${test.text}`);
+		else this.w.line(`Do While ${test.text}`);
 		this.st.ctx.comments.reached(s.loc?.start.line ?? 0);
 		this.inside(frame, s.body, undefined, {
 			start: () => {
 				if (pre.length > 0) {
 					this.w.replay(pre);
-					const out: Out = { text: test, prec: PREC.compare };
 					this.w.line(
-						isNot(t) ? `If ${test} Then Exit Do` : `If Not ${wrap(out, PREC.not)} Then Exit Do`,
+						isNot(t)
+							? `If ${test.text} Then Exit Do`
+							: `If Not ${wrap(test, PREC.not)} Then Exit Do`,
 					);
 				}
 				turn.start?.();
@@ -233,13 +234,12 @@ export class LoopWriter {
 			() => {
 				const test = this.test(isNot(t) ? t.argument : t);
 				if (this.st.proc.prelude.length === 0) {
-					tail = isNot(t) ? `Loop Until ${test}` : `Loop While ${test}`;
+					tail = `Loop ${isNot(t) ? 'Until' : 'While'} ${test.text}`;
 					return;
 				}
 				this.st.flush();
-				const out: Out = { text: test, prec: PREC.compare };
 				this.w.line(
-					isNot(t) ? `If ${test} Then Exit Do` : `If Not ${wrap(out, PREC.not)} Then Exit Do`,
+					isNot(t) ? `If ${test.text} Then Exit Do` : `If Not ${wrap(test, PREC.not)} Then Exit Do`,
 				);
 			},
 			this.x.sub.lambdas.env.loopTurn(s),

@@ -7,8 +7,8 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { HeldCollections } from './held-collections';
 import { className } from './constructor-of';
-import { atom, type Out } from '../syntax';
-import type { VbaType } from '../types';
+import { atom, PREC, type Out } from '../syntax';
+import { VARIANT, type VbaType } from '../types';
 import { BigInts } from './bigint';
 import { CallbackWriter } from './callbacks';
 import { CollectionWriter } from './collections';
@@ -113,8 +113,13 @@ export class Substitutes {
 					e,
 					'An assignment used as a value is written as a statement before this one',
 				);
-				this.x.before(() => this.x.st.emit(this.x.st.simple.assignment(e)));
-				return this.x.write(e.left);
+				const stored = this.x.order.targets.store(e, true);
+				this.x.before(() => {
+					for (const line of this.x.st.simple.assignment(stored).split('\n')) this.x.st.emit(line);
+				});
+				return this.x.write(
+					this.x.order.targets.hasSetter(stored.left) ? stored.right : stored.left,
+				);
 			}
 			case 'UpdateExpression':
 				return this.update(e);
@@ -129,6 +134,18 @@ export class Substitutes {
 			e,
 			'An increment used as a value is written as a statement before this one',
 		);
+		if (e.prefix && this.x.order.targets.hasSetter(e.argument)) {
+			const right = { type: 'NumericLiteral', value: 1, loc: e.loc };
+			const operator = e.operator === '++' ? '+=' : '-=';
+			return this.x.write({
+				...e,
+				type: 'AssignmentExpression',
+				operator,
+				left: e.argument,
+				right,
+			} as B.Node);
+		}
+		e = this.x.order.targets.store(e, true);
 		const step = this.step(e);
 		const target = this.x.text(e.argument);
 		if (e.prefix) {
@@ -144,7 +161,8 @@ export class Substitutes {
 	}
 
 	/** `i++` as a statement. */
-	step(e: B.UpdateExpression): string[] {
+	step(at: B.UpdateExpression): string[] {
+		const e = this.x.order.targets.store(at);
 		const own = this.bigints.step(e);
 		if (own) return [own];
 		const held = this.held.update(e);
@@ -258,11 +276,19 @@ export class Substitutes {
 				this.ctx.substitute(e, 'await is written as the call itself: VBA runs it synchronously');
 				return this.effect(e.argument, s);
 			case 'SequenceExpression':
-				return e.expressions.flatMap((p) => this.effect(p, p));
+				// Each part is written before the next, which may need lines of its own.
+				for (const p of e.expressions.slice(0, -1))
+					this.x.before(() => {
+						for (const line of this.effect(p, p)) this.x.st.emit(line);
+					});
+				return this.effect(e.expressions.at(-1) as B.Expression, s);
 			case 'AssignmentExpression':
 				return this.x.st.simple.assignment(e).split('\n');
 			case 'CallExpression':
-				return this.callStatement(e) ?? [this.x.text(e).replace(/^[A-Za-z_][\w.]*\(/, 'Call $&')];
+				return this.x.order.run(
+					e,
+					(n) => this.callStatement(n) ?? [this.x.text(n).replace(/^[A-Za-z_][\w.]*\(/, 'Call $&')],
+				);
 			case 'UpdateExpression':
 				return this.step(e);
 			case 'UnaryExpression':
@@ -276,6 +302,12 @@ export class Substitutes {
 		// `new Task();` makes an object only for what its constructor does.
 		if (e.type === 'NewExpression' && /^New \w+$/.test(out.text) && this.ctx.handwritten)
 			return [`With ${out.text}`, 'End With'];
+		// `f() + g()` for what the calls do: VBA evaluates it only to store it.
+		if (out.prec < PREC.atom && this.ctx.handwritten) {
+			if (!this.x.order.changesAnything(e)) return [];
+			const t = this.x.temp('unused', VARIANT);
+			return [`${t} = ${out.text}`];
+		}
 		return this.discard(out);
 	}
 

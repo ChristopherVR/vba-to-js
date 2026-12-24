@@ -38,10 +38,20 @@ export class LambdaWriter {
 	/** Module function names written as callees (not values). */
 	private readonly callees = new WeakSet<B.Node>();
 	/** Nested function declarations already made into values. */
-	private readonly made = new WeakSet<B.Node>();
+	private made = new Set<B.Node>();
 
 	constructor(private readonly x: ExpressionWriter) {
 		this.env = new Environments(x, () => this.site);
+	}
+
+	/** Remembers what was made; the function given back forgets what was since. */
+	mark(): () => void {
+		const made = new Set(this.made);
+		const env = this.env.mark();
+		return () => {
+			this.made = made;
+			env();
+		};
 	}
 
 	private get analysis(): CaptureAnalysis | null {

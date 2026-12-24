@@ -43,8 +43,10 @@ export class SimpleWriter {
 			case 'UpdateExpression':
 				return this.x.sub.step(e);
 			case 'CallExpression':
-				e = this.x.sub.inside.call(e);
-				return this.x.sub.callStatement(e) ?? this.call(e);
+				return this.x.order.run(e, (n) => {
+					const call = this.x.sub.inside.call(n);
+					return this.x.sub.callStatement(call) ?? this.call(call);
+				});
 			default:
 				return this.x.sub.expressionStatement(e, s);
 		}
@@ -52,7 +54,10 @@ export class SimpleWriter {
 
 	/** An assignment as a VBA statement (`x = 1`, `Set o = New C`, `o("key") = v`). */
 	assignment(at: B.AssignmentExpression): string {
-		const e = { ...at, left: this.x.types.named(bare(at.left) as B.LVal) };
+		const e = this.x.order.targets.store({
+			...at,
+			left: this.x.types.named(bare(at.left) as B.LVal),
+		});
 		const target = e.left;
 		if (target.type !== 'Identifier' && target.type !== 'MemberExpression') {
 			const lines = this.x.sub.destructure.assignment(e);

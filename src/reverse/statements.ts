@@ -216,7 +216,12 @@ export class StatementWriter {
 	/** `let` and `const` in a body: `Dim`, or `Const` for a constant value. */
 	private declaration(s: B.VariableDeclaration): void {
 		const lines: string[] = [];
-		for (const d of s.declarations) {
+		for (const [i, d] of s.declarations.entries()) {
+			// What a declaration needs first must not run before the ones on its left.
+			if (lines.length > 0 && this.x.order.declares(s.declarations.slice(0, i), d))
+				this.x.before(() => {
+					for (const l of lines.splice(0)) if (l !== '') this.emit(l);
+				});
 			if (d.id.type !== 'Identifier') {
 				this.x.sub.destructure.declaration(s, d, lines);
 				continue;

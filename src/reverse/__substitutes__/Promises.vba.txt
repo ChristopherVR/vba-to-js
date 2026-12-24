@@ -160,7 +160,9 @@ Tried:
         If IsObject(result) Then Set mapped(i - LBound(settled)) = result Else mapped(i - LBound(settled)) = result
     Next
     Debug.Print Join(mapped, " ")
-    Debug.Print TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(TsSupport.PromiseThen(wait.Apply(20), TsSupport.MakeFunction(New PromisesFn, 9, Nothing)), TsSupport.PromiseThen(wait.Apply(5), TsSupport.MakeFunction(New PromisesFn, 10, Nothing))), "race"))
+    Dim kept2 As Object
+    Set kept2 = TsSupport.PromiseThen(wait.Apply(20), TsSupport.MakeFunction(New PromisesFn, 9, Nothing))
+    Debug.Print TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(kept2, TsSupport.PromiseThen(wait.Apply(5), TsSupport.MakeFunction(New PromisesFn, 10, Nothing))), "race"))
     Debug.Print TsSupport.ObjectText(TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(TsSupport.PromiseRejected(TsSupport.NewTsError("x")), TsSupport.PromiseOf(8)), "any")))
     TsSupport.PromiseAwait TsSupport.PromiseLast(TsSupport.PromiseThen(TsSupport.PromiseThen(loadStarted(8), TsSupport.MakeFunction(New PromisesFn, 11, Nothing)), Nothing, TsSupport.MakeFunction(New PromisesFn, 12, Nothing)), TsSupport.MakeFunction(New PromisesFn, 13, Nothing))
     TsSupport.JobsRun
