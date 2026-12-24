@@ -2,6 +2,8 @@
 // one that was left out arrives as a missing Variant, which takes no default of VBA's; a rest parameter
 // is one array of what is left; and an array that the function changes is passed ByRef on the whole way.
 import type * as B from '@babel/types';
+import { changesOf } from './array-changes';
+import type { Made } from './desugar/rewrite';
 import type { ModuleContext } from './context';
 import type { FunctionLike } from './function-shape';
 import { visitAll } from './function-shape';
@@ -15,28 +17,19 @@ export interface Parameters {
 	readonly changed: readonly number[];
 }
 
-const CHANGES = /^(?:push|pop|shift|unshift|reverse|splice|fill|sort|copyWithin)$/;
-
-/** Whether a function may change the items of a parameter: in a call it is passed to as well. */
-export function changes(fn: FunctionLike, name: string): boolean {
+/** Whether a function may change an array it gets, or gives the caller's variable another one. */
+export function changes(fn: Pick<FunctionLike, 'body'>, name: string): boolean {
+	const isIt = (e: B.Node): boolean => e.type === 'Identifier' && e.name === name;
+	const calls = changesOf(
+		fn.body,
+		isIt,
+		(call, _, whole) => whole && call.callee.type === 'Identifier',
+	);
+	if (calls.length) return true;
+	// (Only a store back into the parameter is left: see desugar/array-parameters.ts.)
 	let found = false;
-	const isIt = (e: B.Node | null | undefined): boolean =>
-		(e?.type === 'Identifier' && e.name === name) ||
-		(e?.type === 'TSNonNullExpression' && isIt(e.expression));
-	const isPart = (e: B.Node): boolean => e.type === 'MemberExpression' && isIt(e.object);
 	visitAll(fn.body, (n) => {
-		if (n.type === 'AssignmentExpression' && isPart(n.left)) found = true;
-		else if (n.type === 'UpdateExpression' && isPart(n.argument)) found = true;
-		else if (n.type === 'CallExpression') {
-			const { callee } = n;
-			if (callee.type === 'Identifier') found ||= n.arguments.some(isIt);
-			else if (
-				callee.type === 'MemberExpression' &&
-				isIt(callee.object) &&
-				callee.property.type === 'Identifier'
-			)
-				found ||= CHANGES.test(callee.property.name);
-		}
+		found ||= n.type === 'AssignmentExpression' && isIt(n.left);
 	});
 	return found;
 }
@@ -48,15 +41,17 @@ export const isArrayType = (t: B.Node | null | undefined): boolean =>
 		t.typeName.type === 'Identifier' &&
 		t.typeName.name === 'Array');
 
-export function parametersOf(fn: FunctionLike): Parameters {
-	const changed = fn.params.flatMap((p, i) =>
-		p.type === 'Identifier' &&
-		p.typeAnnotation?.type === 'TSTypeAnnotation' &&
-		isArrayType(p.typeAnnotation.typeAnnotation) &&
-		changes(fn, p.name)
+export function parametersOf(fn: Pick<FunctionLike, 'params' | 'body'>): Parameters {
+	const changed = fn.params.flatMap((p, i) => {
+		const own = p.type === 'TSParameterProperty' ? p.parameter : p;
+		if (own.type !== 'Identifier') return [];
+		if ((own as Made).changed) return [i];
+		return own.typeAnnotation?.type === 'TSTypeAnnotation' &&
+			isArrayType(own.typeAnnotation.typeAnnotation) &&
+			changes(fn, own.name)
 			? [i]
-			: [],
-	);
+			: [];
+	});
 	return { count: fn.params.length, rest: fn.params.at(-1)?.type === 'RestElement', changed };
 }
 

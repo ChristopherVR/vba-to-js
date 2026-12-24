@@ -20,9 +20,16 @@ export class CallArguments {
 	/** `name:place` of the arguments that can be undefined. */
 	private readonly undefinedAt = new Set<string>();
 
+	/** The first place at which a function type lets a call leave an argument out. */
+	private leftOut = Infinity;
+
 	constructor(files: Iterable<B.Node>) {
 		const all = [...files];
 		visitAll(all, (n) => {
+			if (n.type === 'TSFunctionType') {
+				const at = n.parameters.findIndex((p) => p.type === 'RestElement' || !!p.optional);
+				if (at >= 0) this.leftOut = Math.min(this.leftOut, at);
+			}
 			if (n.type === 'Identifier' && (n.optional || hasUndefined(annotation(n))))
 				this.maybe.add(n.name);
 			else if (
@@ -49,6 +56,11 @@ export class CallArguments {
 					this.undefinedAt.add(`${name}:${i}`);
 			});
 		});
+	}
+
+	/** Whether a call of a function value may have no argument at a place. */
+	mayBeLeftOut(place: number): boolean {
+		return place >= this.leftOut;
 	}
 
 	/** Whether a call of a name can give `undefined`, written in another way, for a parameter. */

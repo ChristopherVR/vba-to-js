@@ -116,6 +116,15 @@ Public Function RestItems(ParamArray items() As Variant) As Variant
 	RestItems = out
 End Function`,
 	),
+	GivenItem: P(
+		['ArrayLength', 'LetAny'],
+		`' One argument of a call whose arguments are an array (f(...xs)): missing when there are fewer.
+Public Function GivenItem(ByRef items As Variant, ByVal at As Long, Optional ByVal none As Variant) As Variant
+	Dim out As Variant
+	If at < ArrayLength(items) Then LetAny out, items(LBound(items) + at) Else out = none
+	If IsObject(out) Then Set GivenItem = out Else GivenItem = out
+End Function`,
+	),
 	ArrayUnshift: P(
 		['ArrayConcat', 'ArrayLength'],
 		`' Puts items at the start of an array (xs.unshift(a, b)) and gives back its new length.

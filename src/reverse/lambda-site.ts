@@ -16,6 +16,7 @@ import type { ModuleContext } from './context';
 import type { GeneratedClass } from './generated';
 import { COM_MEMBERS } from './legal-names';
 import { NameAllocator } from './names-alloc';
+import type { PlannedProcedure } from './output';
 import type { Parameters } from './value-functions';
 import {
 	analyseCaptures,
@@ -54,6 +55,9 @@ export class LambdaSite {
 	/** Module-level functions referenced as values, by lower-case name, with their Id. */
 	private readonly named = new Map<string, number>();
 	private maxArgs = 3;
+	private readonly members: PlannedProcedure[] = [
+		{ name: 'Apply', kind: 'Function', scope: 'Public' },
+	];
 
 	constructor(private readonly ctx: ModuleContext) {}
 
@@ -69,11 +73,14 @@ export class LambdaSite {
 
 	/** The dispatcher class's name. */
 	get className(): string {
-		this.dispatcher ??= this.ctx.generated.addClass(
-			`${this.ctx.info.name}Fn`,
-			() => this.render(),
-			[{ name: 'Apply', kind: 'Function', scope: 'Public' }],
-		);
+		if (!this.dispatcher) {
+			this.dispatcher = this.ctx.generated.addClass(
+				`${this.ctx.info.name}Fn`,
+				() => this.render(),
+				this.members,
+			);
+			this.ctx.generated.support.functionClass(this.dispatcher.name);
+		}
 		return this.dispatcher.name;
 	}
 
@@ -122,7 +129,6 @@ export class LambdaSite {
 
 	/** The dispatcher's lines. */
 	private render(): string[] {
-		const i = this.ctx.options.indent;
 		const support = this.ctx.generated.support.name;
 		const args = Array.from({ length: this.maxArgs }, (_, k) => `a${k + 1}`);
 		// (An array that a function changes is the caller's.)
@@ -135,14 +141,44 @@ export class LambdaSite {
 		];
 		if (this.ctx.isClass) out.push(`Public Self As ${this.ctx.info.name}`);
 		out.push(
-			`Public Function Apply(${args.map((a, k) => `Optional ${changed.has(k) ? 'ByRef' : 'ByVal'} ${a} As Variant`).join(', ')}) As Variant`,
+			...this.calls(
+				`Apply(${args.map((a, k) => `Optional ${changed.has(k) ? 'ByRef' : 'ByVal'} ${a} As Variant`).join(', ')})`,
+				(k) => args[k] as string,
+				(from) => `${support}.RestItems(${args.slice(from).join(', ')})`,
+			),
+		);
+		if (!this.ctx.generated.support.appliesAll) return out;
+		this.members.push({ name: 'ApplyAll', kind: 'Function', scope: 'Public' });
+		for (const name of ['LetAny', 'GivenItem', 'ArraySlice']) this.ctx.generated.support.call(name);
+		out.push(
+			"' The same with the arguments in one array: f(...items).",
+			...this.calls(
+				'ApplyAll(ByVal items As Variant)',
+				(k) => `${support}.GivenItem(items, ${k})`,
+				(from) => `${support}.ArraySlice(items, ${from})`,
+			),
+		);
+		return out;
+	}
+
+	/** A member of the dispatcher: `item` gives an argument, and `items` those from a place on. */
+	private calls(
+		head: string,
+		item: (at: number) => string,
+		items: (from: number) => string,
+	): string[] {
+		const i = this.ctx.options.indent;
+		const support = this.ctx.generated.support.name;
+		const name = head.replace(/\(.*/s, '');
+		const out = [
+			`Public Function ${head} As Variant`,
 			`${i}Dim result As Variant`,
 			`${i}Select Case Id`,
-		);
+		];
 		for (const t of this.targets) {
 			const { count, rest } = t.params;
-			const own = args.slice(0, rest ? count - 1 : count);
-			if (rest) own.push(`${support}.RestItems(${args.slice(count - 1).join(', ')})`);
+			const own = Array.from({ length: rest ? count - 1 : count }, (_, k) => item(k));
+			if (rest) own.push(items(count - 1));
 			const list = [...(t.env ? ['Env'] : []), ...own].join(', ');
 			out.push(`${i.repeat(2)}Case ${t.id}`);
 			out.push(
@@ -153,7 +189,7 @@ export class LambdaSite {
 		}
 		out.push(
 			`${i}End Select`,
-			`${i}If IsObject(result) Then Set Apply = result Else Apply = result`,
+			`${i}If IsObject(result) Then Set ${name} = result Else ${name} = result`,
 			'End Function',
 		);
 		return out;

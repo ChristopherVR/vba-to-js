@@ -1,0 +1,993 @@
+' warning substitute 8:14 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 17:8 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 23:15 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 32:15 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 37:16 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 42:16 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 47:17 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 52:18 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 57:17 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 62:16 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 72:16 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 84:15 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 84:28 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 91:15 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 96:16 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 109:15 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 113:15 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 119:17 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 125:16 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 132:15 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 136:27 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 142:14 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 148:15 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 153:15 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 160:17 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 167:16 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 4:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 6:1 A VBA class is a module of its own: Pile is written as a class module beside this one
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 58:6 sort is an insertion sort written in place (stable, as in TypeScript)
+' warning substitute 66:29 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 74:6 This type has no single VBA type; the variable is a Variant, which holds any of its values
+' warning substitute 75:10 An assignment used as a value is written as a statement before this one
+' warning substitute 85:2 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 89:2 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 115:2 forEach is a loop over the array, with the callback written in place
+' warning substitute 120:12 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 127:12 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 149:12 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 149:18 An assignment used as a value is written as a statement before this one
+' warning substitute 157:9 map is a loop over the array, with the callback written in place
+' warning substitute 160:16 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 168:2 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
+' warning substitute 171:7 An increment used as a value is written as a statement before this one
+' warning substitute 179:15 A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each call passes its items as an array
+' warning substitute 186:12 VBA's New takes no arguments: TsSupport.NewPile makes the Pile and calls its Init
+' warning substitute 187:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 189:13 VBA's New takes no arguments: TsSupport.NewPile makes the Pile and calls its Init
+' warning substitute 236:3 map is a loop over the array, with the callback written in place
+' warning substitute 238:3 map is a loop over the array, with the callback written in place
+' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 7:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 8:2 VBA's New takes no arguments: the constructor is Init, and new Pile(...) is a support function that makes the object and calls it
+' warning substitute 19:7 filter is a loop over the array, with the callback written in place
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 1:1 Visual Basic refuses each as the name of something a project declares: it is eachValue
+' ==== ArrayParameters.bas
+Attribute VB_Name = "ArrayParameters"
+' Array parameters that get another array: the caller keeps its own, and sees the changes made to it
+' before that, or where the parameter kept it (`l ?? []`, `c ? l : []`).
+
+Private calls As Double
+Public Function kept(ByRef l As Variant) As Double
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If TsSupport.IsNullish(l2) Then
+        l2 = Array()
+        ownL = True
+    End If
+    TsSupport.ArrayPush l2, 1
+    If Not ownL Then
+        l = l2
+    End If
+    kept = TsSupport.ArrayLength(l2)
+End Function
+Public Function kept2(Optional ByRef l As Variant) As Double
+    If IsMissing(l) And TypeName(l) = "Error" Then l = Empty
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If TsSupport.IsNullish(l2) Then
+        l2 = Array()
+        ownL = True
+    End If
+    TsSupport.ArrayPush l2, 1
+    If Not ownL Then
+        l = l2
+    End If
+    kept2 = TsSupport.ArrayLength(l2)
+End Function
+Public Function kept3(ByRef l As Variant) As Double
+    Dim l2 As Variant
+    If Not TsSupport.IsNullish(l) Then
+        l2 = l
+    ElseIf Not IsEmpty(l) Then
+        Set l2 = Nothing
+    End If
+    Dim ownL As Boolean
+    If TsSupport.IsNullish(l2) Then
+        l2 = Array(8)
+        ownL = True
+    End If
+    l2(0) = l2(0) + 1
+    If Not ownL Then
+        l = l2
+    End If
+    kept3 = l2(0)
+End Function
+Public Function choose(ByRef l As Variant, ByVal c As Boolean) As String
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If Not c Then
+        l2 = Array()
+        ownL = True
+    End If
+    TsSupport.ArrayPush l2, 7
+    If Not ownL Then
+        l = l2
+    End If
+    choose = Join(l2, ",")
+End Function
+Public Function choose2(ByRef l As Variant, ByVal c As Boolean) As String
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If c Then
+        l2 = Array(1)
+        ownL = True
+    End If
+    TsSupport.ArrayUnshift l2, 7
+    If Not ownL Then
+        l = l2
+    End If
+    choose2 = Join(l2, ",")
+End Function
+Public Function sorted(ByRef l As Variant) As String
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    Dim current As Variant
+    Dim j As Long
+    Dim result As Variant
+    Dim i As Long
+    For i = LBound(l2) + 1 To UBound(l2)
+        TsSupport.LetAny current, l2(i)
+        j = i - 1
+        Do While j >= LBound(l2)
+            Dim a As Double
+            a = l2(j)
+            Dim b As Double
+            b = current
+            TsSupport.LetAny result, b - a
+            If result <= 0 Then Exit Do
+            TsSupport.LetAny l2(j + 1), l2(j)
+            j = j - 1
+        Loop
+        TsSupport.LetAny l2(j + 1), current
+    Next
+    If Not ownL Then
+        l = l2
+    End If
+    TsSupport.ArrayPush l2, 0
+    If Not ownL Then
+        l = l2
+    End If
+    sorted = Join(l2, ",")
+End Function
+Public Function loops(ByRef l As Variant) As String
+    Dim out As String
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    Do While TsSupport.ArrayLength(l2) > 1
+        out = out & TsSupport.ToText(TsSupport.ArrayPop(l2))
+        If Not ownL Then
+            l = l2
+        End If
+        If Len(out) = 3 Then
+            l2 = TsSupport.ArrayConcat(l2, Array(9))
+            ownL = True
+        ElseIf TsSupport.ArrayLength(l2) = 1 Then
+            l2 = Array(4)
+            ownL = True
+        End If
+    Loop
+    TsSupport.ArrayPush l2, 5
+    If Not ownL Then
+        l = l2
+    End If
+    loops = out & Join(l2, ",")
+End Function
+Public Function drain(ByRef l As Variant, ByVal limit As Double) As Double
+    Dim t As Double
+    Dim x As Variant
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    Do
+        x = TsSupport.ArrayShift(l2)
+        Dim value As Boolean
+        value = Not IsEmpty(x)
+        If Not ownL Then
+            l = l2
+        End If
+        If Not value Then
+            Exit Do
+        End If
+        t = t + x
+        If t > limit Then
+            l2 = Array(1, 2)
+            ownL = True
+            limit = 1000
+        End If
+    Loop
+    drain = t
+End Function
+Public Function swap(ByRef l As Variant, ByRef m As Variant) As String
+    Dim l2 As Variant
+    l2 = l
+    Dim m2 As Variant
+    m2 = m
+    Dim parts As Variant
+    parts = Array(m2, l2)
+    l2 = parts(0)
+    m2 = parts(1)
+    swap = Join(l2, ",") & "/" & Join(m2, ",")
+End Function
+Public Sub swapItems(ByRef l As Variant)
+    Dim parts As Variant
+    parts = Array(l(1), l(0))
+    l(0) = parts(0)
+    l(1) = parts(1)
+End Sub
+Public Function rows(ByRef l As Variant, ByRef all As Variant) As Double
+    Dim t As Double
+    Dim l2 As Variant
+    l2 = l
+    Dim item As Variant
+    For Each item In all
+        l2 = item
+        t = t + TsSupport.ArrayLength(l2)
+    Next
+    rows = t + TsSupport.ArrayLength(l2)
+End Function
+Public Function first(ByRef l As Variant, ByVal c As Boolean) As Double
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If c Then
+        l2 = Array(3)
+        ownL = True
+    End If
+    Dim value2 As Boolean
+    value2 = TsSupport.ArrayPop(l2) = 3
+    If Not ownL Then
+        l = l2
+    End If
+    If value2 Then
+        first = 1
+        Exit Function
+    End If
+    Select Case TsSupport.ArrayLength(l2)
+        Case 1
+            TsSupport.ArrayPush l2, 8
+            If Not ownL Then
+                l = l2
+            End If
+        Case Else
+            l2 = Array()
+            ownL = True
+            TsSupport.ArrayPush l2, 1
+            If Not ownL Then
+                l = l2
+            End If
+    End Select
+    first = TsSupport.ArrayLength(l2)
+End Function
+Public Function tail(ByRef l As Variant, ByVal c As Boolean) As Double
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If c Then
+        l2 = Array(1, 2)
+        ownL = True
+    End If
+    Dim value3 As Long
+    value3 = TsSupport.ArrayPush(l2, 4)
+    If Not ownL Then
+        l = l2
+    End If
+    tail = value3
+End Function
+Public Function eachValue(ByRef l As Variant, ByVal c As Boolean) As String
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If c Then
+        l2 = Array()
+        ownL = True
+    End If
+    Dim items2 As Variant
+    items2 = Array(7, 8)
+    Dim i As Long
+    For i = LBound(items2) To UBound(items2)
+        Dim v As Double
+        v = items2(i)
+        TsSupport.ArrayPush l2, v
+    Next
+    If Not ownL Then
+        l = l2
+    End If
+    Dim v2 As Variant
+    For Each v2 In Array(1, 2)
+        TsSupport.ArrayPush l2, v2
+        If Not ownL Then
+            l = l2
+        End If
+    Next
+    eachValue = Join(l2, ",")
+End Function
+Public Function closed(ByRef l As Variant) As String
+    Dim env As ArrayParametersEnv
+    Set env = New ArrayParametersEnv
+    env.l2 = l
+    Dim f As Object
+    Set f = TsSupport.MakeFunction(New ArrayParametersFn, 1, env)
+    Dim n
+    TsSupport.LetAny n, f.Apply()
+    env.l2 = Array(1, 2, 3, 4, 5)
+    closed = TsSupport.ToText(n) & TsSupport.ToText(f.Apply())
+End Function
+
+Public Function TsLambdaclosedf(ByVal env As ArrayParametersEnv) As Double
+    TsLambdaclosedf = TsSupport.ArrayLength(env.l2)
+End Function
+
+Public Function after(ByRef l As Variant) As String
+    Dim env As ArrayParametersEnv2
+    Set env = New ArrayParametersEnv2
+    env.l2 = TsSupport.ArraySlice(l)
+    Dim f As Object
+    Set f = TsSupport.MakeFunction(New ArrayParametersFn, 2, env)
+    f.Apply
+    f.Apply
+    after = Join(env.l2, ",")
+End Function
+
+Public Function TsLambdaafterf(ByVal env As ArrayParametersEnv2) As Double
+    Dim items2 As Variant
+    items2 = env.l2
+    Dim result As Long
+    result = TsSupport.ArrayPush(items2, 1)
+    env.l2 = items2
+    TsLambdaafterf = result
+End Function
+
+Public Function dflt(Optional ByRef l As Variant, Optional ByVal n As Variant = 2) As Double
+    If IsMissing(l) And TypeName(l) = "Error" Then l = Empty
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If TsSupport.IsNullish(l2) Then
+        l2 = Array(1)
+        ownL = True
+    End If
+    TsSupport.ArrayPush l2, n
+    If Not ownL Then
+        l = l2
+    End If
+    dflt = TsSupport.ArrayLength(l2)
+End Function
+Public Function dflt2(ByVal n As Double, Optional ByRef l As Variant) As Double
+    If IsMissing(l) And TypeName(l) = "Error" Then l = Empty
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If TsSupport.IsNullish(l2) Then
+        l2 = Array(1)
+        ownL = True
+    End If
+    TsSupport.ArrayPush l2, n
+    If Not ownL Then
+        l = l2
+    End If
+    If n > 5 Then
+        l2 = Array(0)
+        ownL = True
+    End If
+    TsSupport.ArrayPush l2, n
+    If Not ownL Then
+        l = l2
+    End If
+    dflt2 = TsSupport.ArrayLength(l2)
+End Function
+Public Function cut(ByRef l As Variant) As String
+    Dim c As Boolean
+    c = TsSupport.ArrayLength(l) > 2
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If c Then
+        Dim value4 As Variant
+        value4 = TsSupport.ArraySplice(l2, 1, 1)
+        If Not ownL Then
+            l = l2
+        End If
+        l2 = value4
+        ownL = True
+    End If
+    TsSupport.ArrayPush l2, 3
+    If Not ownL Then
+        l = l2
+    End If
+    cut = Join(l2, ",")
+End Function
+Public Function expr(ByRef l As Variant, ByVal c As Boolean) As String
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    Dim value5 As Variant
+    value5 = c
+    If TsSupport.IsTruthy(value5) Then
+        ownL = True
+        l2 = Array(2)
+        TsSupport.LetAny value5, TsSupport.Length(l2)
+    End If
+    Dim n
+    TsSupport.LetAny n, value5
+    TsSupport.ArrayPush l2, 6
+    If Not ownL Then
+        l = l2
+    End If
+    expr = TsSupport.ToText(n) & Join(l2, ",")
+End Function
+Public Function grid(ByRef g As Variant, ByVal c As Boolean) As String
+    Dim g2 As Variant
+    g2 = g
+    Dim ownG As Boolean
+    If c Then
+        g2 = Array(Array(1))
+        ownG = True
+    End If
+    Dim items2 As Variant
+    items2 = g2(0)
+    TsSupport.ArrayPush items2, 5
+    g2(0) = items2
+    If Not ownG Then
+        g = g2
+    End If
+    g2(0)(0) = 3
+    If Not ownG Then
+        g = g2
+    End If
+    Dim mapped As Variant
+    Dim result As String
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(g2))
+    For i = LBound(g2) To UBound(g2)
+        Dim r As Variant
+        TsSupport.LetAny r, g2(i)
+        result = Join(r, "-")
+        mapped(i - LBound(g2)) = result
+    Next
+    grid = Join(mapped, ",")
+End Function
+Public Function outer(ByRef l As Variant, ByVal c As Boolean) As String
+    Dim env As ArrayParametersEnv3
+    Set env = New ArrayParametersEnv3
+    env.c = c
+    Dim inner As Object
+    Set inner = TsSupport.MakeFunction(New ArrayParametersFn, 3, env)
+    outer = TsSupport.ToText(inner.Apply(l)) & Join(l, ",")
+End Function
+
+Public Function TsLambdaouterinner(ByVal env As ArrayParametersEnv3, ByRef k As Variant) As Double
+    Dim k2 As Variant
+    k2 = k
+    Dim ownK As Boolean
+    If env.c Then
+        k2 = Array()
+        ownK = True
+    End If
+    TsSupport.ArrayPush k2, 1
+    If Not ownK Then
+        k = k2
+    End If
+    TsLambdaouterinner = TsSupport.ArrayLength(k2)
+End Function
+
+Public Function tryIt(ByRef l As Variant, ByVal c As Boolean) As String
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    Dim pending As Boolean
+    pending = False
+    Dim errNumber As Long
+    Dim errSource As String
+    Dim errDescription As String
+    On Error GoTo Catch
+    If c Then
+        l2 = Array()
+        ownL = True
+    End If
+    TsSupport.ArrayPush l2, 1
+    If Not ownL Then
+        l = l2
+    End If
+    Dim old As Double
+    old = calls
+    calls = calls + 1
+    If old >= 0 Then
+        Err.Raise vbObjectError + 513, , "x"
+    End If
+    On Error GoTo 0
+    GoTo Finally
+Catch:
+    Resume Caught
+Caught:
+    On Error GoTo Rethrow
+    TsSupport.ArrayPush l2, 2
+    If Not ownL Then
+        l = l2
+    End If
+    On Error GoTo 0
+    GoTo Finally
+Rethrow:
+    errNumber = Err.Number
+    errSource = Err.Source
+    errDescription = Err.Description
+    pending = True
+    Resume Finally
+Finally:
+    On Error GoTo 0
+    TsSupport.ArrayPush l2, 3
+    If Not ownL Then
+        l = l2
+    End If
+    If pending Then Err.Raise errNumber, errSource, errDescription
+    tryIt = Join(l2, ",")
+End Function
+Public Function rest(ByVal l As Variant) As String
+    l = TsSupport.ArraySlice(l, 1)
+    TsSupport.ArrayPush l, 1
+    rest = Join(l, ",")
+End Function
+Public Sub main()
+    Dim a
+    a = Array(3, 1, 2)
+    Dim p As Pile
+    Set p = TsSupport.NewPile(a)
+    Debug.Print Join(p.items, ",") & " " & Join(a, ",")
+    Dim b
+    b = Array(1, 2)
+    Dim p2 As Pile
+    Set p2 = TsSupport.NewPile(b)
+    Debug.Print CStr(TsSupport.ArrayLength(p2.items)) & " " & Join(b, ",")
+    Debug.Print CStr(p.twice(b)) & " " & Join(b, ",") & " " & p.all(b) & " " & Join(b, ",")
+    Debug.Print CStr(kept(b)) & " " & Join(b, ",") & " " & CStr(kept2(b)) & " " & Join(b, ",") & " " & CStr(kept3(b)) & " " & Join(b, ",") & " " & CStr(kept(Empty)) & " " & CStr(kept2) & " " & CStr(kept3(Nothing))
+    Debug.Print choose(b, True) & " " & Join(b, ",") & " " & choose(b, False) & " " & Join(b, ",")
+    Debug.Print choose2(b, True) & " " & Join(b, ",") & " " & choose2(b, False) & " " & Join(b, ",")
+    Debug.Print sorted(a) & " " & Join(a, ",")
+    a = Array(1, 2, 3, 4, 5)
+    Debug.Print loops(a) & " " & Join(a, ",")
+    a = Array(1, 2, 3, 4, 5)
+    Debug.Print CStr(drain(a, 4)) & " " & Join(a, ",") & " " & CStr(drain(a, 100)) & " " & Join(a, ",")
+    a = Array(1, 2, 3)
+    Debug.Print swap(a, b) & " " & Join(a, ",") & " " & Join(b, ",")
+    swapItems a
+    Debug.Print Join(a, ",") & " " & CStr(rows(a, Array(Array(1), Array(2, 3)))) & " " & Join(a, ",")
+    Debug.Print CStr(first(a, False)) & " " & Join(a, ",") & " " & CStr(first(a, True)) & " " & Join(a, ",") & " " & CStr(first(a, False)) & " " & Join(a, ",")
+    Debug.Print CStr(tail(a, True)) & " " & Join(a, ",") & " " & CStr(tail(a, False)) & " " & Join(a, ",")
+    Debug.Print eachValue(a, True) & " " & Join(a, ",") & " " & eachValue(a, False) & " " & Join(a, ",")
+    Debug.Print closed(a) & " " & Join(a, ",") & " " & after(a) & " " & Join(a, ",")
+    Debug.Print CStr(dflt(a)) & " " & Join(a, ",") & " " & CStr(dflt) & " " & CStr(dflt(, 5)) & " " & CStr(dflt2(1, a)) & " " & Join(a, ",") & " " & CStr(dflt2(7, a)) & " " & Join(a, ",") & " " & CStr(dflt2(7))
+    Dim u As Variant
+    Debug.Print CStr(dflt(u)) & " " & TsSupport.ToText(IsEmpty(u))
+    Debug.Print cut(a) & " " & Join(a, ",")
+    Debug.Print expr(a, True) & " " & Join(a, ",") & " " & expr(a, False) & " " & Join(a, ",")
+    Dim g
+    g = Array(Array(1, 2), Array(3))
+    Dim mapped2 As Variant
+    Dim result2 As String
+    Dim i2 As Long
+    Dim kept6 As String
+    Dim kept5 As String
+    Dim mapped As Variant
+    Dim result As String
+    Dim i As Long
+    Dim kept4 As String
+    kept4 = grid(g, True)
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(g))
+    For i = LBound(g) To UBound(g)
+        Dim r As Variant
+        TsSupport.LetAny r, g(i)
+        result = Join(r, "-")
+        mapped(i - LBound(g)) = result
+    Next
+    kept5 = Join(mapped, ",")
+    kept6 = grid(g, False)
+    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(g))
+    For i2 = LBound(g) To UBound(g)
+        TsSupport.LetAny r, g(i2)
+        result2 = Join(r, "-")
+        mapped2(i2 - LBound(g)) = result2
+    Next
+    Debug.Print kept4 & " " & kept5 & " " & kept6 & " " & Join(mapped2, ",")
+    Debug.Print outer(a, True) & " " & Join(a, ",") & " " & outer(a, False) & " " & Join(a, ",")
+    Debug.Print tryIt(a, True) & " " & Join(a, ",") & " " & tryIt(a, False) & " " & Join(a, ",")
+    Debug.Print rest(Array(1, 2, 3)) & " " & rest(TsSupport.ArrayConcat(a)) & " " & Join(a, ",")
+End Sub
+' ==== Pile.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Pile"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items As Variant
+
+Private Sub Class_Initialize()
+    items = Array()
+End Sub
+Public Sub Init(ByRef l As Variant)
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If TsSupport.ArrayLength(l2) > 2 Then
+        l2 = Array(5)
+        ownL = True
+    End If
+    TsSupport.ArrayPush l2, 6
+    If Not ownL Then
+        l = l2
+    End If
+    items = l2
+End Sub
+Public Function add(ByRef l As Variant, ByVal v As Double) As Double
+    TsSupport.ArrayPush l, v
+    add = TsSupport.ArrayLength(l)
+End Function
+Public Function twice(ByRef l As Variant) As Double
+    add l, 1
+    Dim kept4 As Variant
+    Dim result As Boolean
+    Dim i As Long
+    kept4 = Array()
+    For i = LBound(l) To UBound(l)
+        Dim v As Double
+        v = l(i)
+        result = v > 1
+        If result Then TsSupport.ArrayPush kept4, l(i)
+    Next
+    Dim l2 As Variant
+    l2 = kept4
+    add l2, 2
+    twice = TsSupport.ArrayLength(l2)
+End Function
+Private Sub keep(ByRef l As Variant)
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If TsSupport.IsNullish(l2) Then
+        l2 = Array()
+        ownL = True
+    End If
+    add l2, 3
+    If Not ownL Then
+        l = l2
+    End If
+End Sub
+Public Function all(ByRef l As Variant) As String
+    keep l
+    all = Join(l, ",")
+End Function
+' ==== ArrayParametersEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ArrayParametersEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public l2 As Variant
+' ==== ArrayParametersFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ArrayParametersFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByRef a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, ArrayParameters.TsLambdaclosedf(Env)
+        Case 2
+            TsSupport.LetAny result, ArrayParameters.TsLambdaafterf(Env)
+        Case 3
+            TsSupport.LetAny result, ArrayParameters.TsLambdaouterinner(Env, a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== ArrayParametersEnv2.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ArrayParametersEnv2"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public l2 As Variant
+' ==== ArrayParametersEnv3.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ArrayParametersEnv3"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public c As Variant
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If Not IsEmpty(value(i)) And Not IsNull(value(i)) Then ToText = ToText & ToText(value(i))
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' The length of a string, or the number of items of an array, Collection or Dictionary.
+Public Function Length(ByRef value As Variant) As Long
+    If IsArray(value) Then
+        Length = ArrayLength(value)
+    ElseIf IsObject(value) Then
+        Length = value.Count
+    Else
+        Length = Len(value)
+    End If
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Removes the last item of an array (xs.pop()) and gives it back (Empty when there is none).
+Public Function ArrayPop(ByRef arr As Variant) As Variant
+    Dim n As Long
+    n = ArrayLength(arr)
+    If n = 0 Then Exit Function
+    If IsObject(arr(UBound(arr))) Then
+        Set ArrayPop = arr(UBound(arr))
+    Else
+        ArrayPop = arr(UBound(arr))
+    End If
+    If n = 1 Then
+        arr = Array()
+    Else
+        ReDim Preserve arr(LBound(arr) To UBound(arr) - 1)
+    End If
+End Function
+
+' Removes the first item of an array (xs.shift()) and gives it back (Empty when there is none).
+Public Function ArrayShift(ByRef arr As Variant) As Variant
+    Dim n As Long, i As Long
+    n = ArrayLength(arr)
+    If n = 0 Then Exit Function
+    If IsObject(arr(LBound(arr))) Then Set ArrayShift = arr(LBound(arr)) Else ArrayShift = arr(LBound(arr))
+    For i = LBound(arr) To UBound(arr) - 1
+        If IsObject(arr(i + 1)) Then Set arr(i) = arr(i + 1) Else arr(i) = arr(i + 1)
+    Next
+    If n = 1 Then
+        arr = Array()
+    Else
+        ReDim Preserve arr(LBound(arr) To UBound(arr) - 1)
+    End If
+End Function
+
+' Puts items at the start of an array (xs.unshift(a, b)) and gives back its new length.
+Public Function ArrayUnshift(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim front As Variant
+    front = items
+    arr = ArrayConcat(front, arr)
+    ArrayUnshift = ArrayLength(arr)
+End Function
+
+' Removes count items from position start of an array, puts items there (xs.splice(start,
+' count, ...items)), and gives back the removed items. The items are one array.
+Public Function ArraySplice(ByRef arr As Variant, ByVal startAt As Long, Optional ByVal count As Variant, Optional ByVal items As Variant) As Variant
+    Dim n As Long, s As Long, c As Long, i As Long, removed As Variant, out As Variant
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    If IsMissing(count) Then c = n - s Else c = count
+    If c < 0 Then c = 0
+    If c > n - s Then c = n - s
+    removed = Array()
+    out = Array()
+    For i = 0 To s - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    For i = s To s + c - 1
+        ArrayPush removed, arr(LBound(arr) + i)
+    Next
+    If Not IsMissing(items) Then
+        For i = LBound(items) To UBound(items)
+            ArrayPush out, items(i)
+        Next
+    End If
+    For i = s + c To n - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    arr = out
+    ArraySplice = removed
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' A copy of part of an array (xs.slice(start, end)); a negative position counts from the end.
+Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+    Dim out As Variant, n As Long, s As Long, e As Long, i As Long
+    out = Array()
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    e = Position(endAt, n, n)
+    For i = s To e - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    ArraySlice = out
+End Function
+
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+        Exit Function
+    End If
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
+End Function
+
+' A new Pile, made with the arguments of its TypeScript constructor (new Pile(...)).
+Public Function NewPile(ByRef a1 As Variant) As Pile
+    Set NewPile = New Pile
+    NewPile.Init a1
+End Function

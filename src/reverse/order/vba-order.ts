@@ -2,7 +2,8 @@
 // Excel). A bare variable, an item of an array in one, and what is worked out from them in place
 // (`Len(s)`, `x + 1`) can be read after a call that stands further right: `i & Inc(i)` reads the new
 // `i`. A call of a function keeps its place in a concatenation or a list of arguments; the calls inside
-// the arguments of another call can run ahead of it, and so can the right side of arithmetic.
+// the arguments of another call can run ahead of it, and so can the right side of arithmetic: `f() + b.n`
+// reads the member `b.n` of a typed object before `f` runs, and `f() & b.n` after it.
 import { parseExpression, type Expression } from 'vba-interpreter/lang';
 
 /** Functions Office works out in place, so their operand is read as late as a variable. */
@@ -91,8 +92,20 @@ function calls(e: Expression, isVariable: IsVariable): boolean {
 	return within.some((p) => calls(p, isVariable));
 }
 
+/** Whether a value reads a member of an object, which arithmetic can do before a call on its left. */
+export function hasMembers(text: string): boolean {
+	const has = (e: Expression): boolean => e.kind === 'MemberAccess' || parts(e).some(has);
+	const e = read(text);
+	return !e || has(e);
+}
+
 /** Whether the calls of a value run where the value stands, not ahead of the calls on its left. */
-export function isInPlace(text: string, isVariable: IsVariable): boolean {
+export function isInPlace(
+	text: string,
+	isVariable: IsVariable,
+	/** Whether a procedure has several parameters, whatever a call gives it. */
+	takesMany: (name: string) => boolean = () => false,
+): boolean {
 	// (A member can be a property, which is a call.)
 	const runs = (e: Expression): boolean =>
 		calls(e, isVariable) || e.kind === 'MemberAccess' || parts(e).some(runs);
@@ -102,7 +115,11 @@ export function isInPlace(text: string, isVariable: IsVariable): boolean {
 			const args = within.slice(1);
 			const method = e.target.kind === 'MemberAccess' && e.target.object;
 			if (method && method.kind !== 'Name' && runs(method) && args.some(runs)) return false;
-			if (args.length > 1 && args.some(runs)) return false;
+			// (The object of a method is a parameter as well, and so is one that is left out.)
+			const isMethod = method && method.kind === 'Name' && isVariable(method.name.name);
+			const name = e.target.kind === 'MemberAccess' ? e.target.member.name : nameOf(e.target);
+			const many = args.length > 1 || isMethod || (name !== null && takesMany(name));
+			if (many && args.some(runs)) return false;
 		}
 		if (e.kind === 'Binary' && ARITHMETIC.test(e.operator) && within.some(runs)) return false;
 		return within.every(inPlace);

@@ -9,7 +9,7 @@
 ' warning substitute 71:16 VBA's New takes no arguments: TsSupport.NewTimer makes the Timer and calls its Init
 ' warning substitute 82:23 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 83:17 A function expression is an object whose Apply method runs its body, hoisted into a procedure
-' warning substitute 85:49 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)
+' warning substitute 85:49 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"
 ' warning substitute 85:59 Number(x) is CDbl(x), which fails on text that is not a number (TypeScript: NaN)
 ' warning substitute 86:18 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' warning substitute 87:14 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
@@ -23,7 +23,6 @@
 ' warning substitute 12:2 VBA's New takes no arguments: the constructor is Init, and new Timer(...) is a support function that makes the object and calls it
 ' warning substitute 14:10 Math.round uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved
 ' warning substitute 26:10 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
-' warning substitute 26:17 typeof ... === 'object' is IsObject: VBA objects, function values and class instances alike
 ' warning substitute 31:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 1:1 Visual Basic refuses len as the name of something a project declares: it is lenValue
 ' warning substitute 1:1 Visual Basic refuses ubound as the name of something a project declares: it is uboundValue
@@ -219,7 +218,7 @@ End Function
 Public Function isObject(ByVal v As Variant) As Boolean
     Dim test As Boolean
     test = False
-    If VBA.IsObject(v) Then
+    If TsSupport.TypeOfValue(v) = "object" Then
         test = TsSupport.ArrayLength(split) > 0
     End If
     isObject = test
@@ -321,6 +320,10 @@ End Function
 
 ' What TypeScript's typeof gives for a value.
 Public Function TypeOfValue(ByVal value As Variant) As String
+    If IsFunction(value) Then
+        TypeOfValue = "function"
+        Exit Function
+    End If
     If IsObject(value) Then
         TypeOfValue = "object"
     ElseIf IsArray(value) Or IsNull(value) Then
@@ -371,6 +374,14 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
     Set fn.Env = env
     If Not self Is Nothing Then Set fn.Self = self
     Set MakeFunction = fn
+End Function
+
+' Whether a value is a function value: an object of a class made for them.
+Public Function IsFunction(ByVal value As Variant) As Boolean
+    Select Case TypeName(value)
+        Case "LibraryNamesFn"
+            IsFunction = True
+    End Select
 End Function
 
 ' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).

@@ -17,14 +17,16 @@ import { isLentTo } from '../aliases/lent';
 import type { ExpressionWriter } from '../expressions';
 import { bare } from '../substitutes/bare';
 import { isNumber } from '../substitutes/numbers';
+import { withoutMarks } from '../own-names';
 import type { Out } from '../syntax';
+import { SupportLibrary } from '../support';
 import { typeNamed } from '../types';
 import { checkpoint } from './checkpoint';
 import { conflict, overlap } from './effects';
 import { CHANGES_ARRAY, isValue, Places, type Slot } from './places';
 import { HAS_OPERANDS, withOperands, type CallShape } from './slots';
 import { TargetOrder } from './targets';
-import { hasCalls, isInPlace, isLate, isSettled } from './vba-order';
+import { hasCalls, hasMembers, isInPlace, isLate, isSettled } from './vba-order';
 
 interface Frame {
 	readonly slots: Map<B.Node, Slot>;
@@ -187,11 +189,16 @@ export class OperandOrder {
 		const isVariable = (name: string): boolean =>
 			proc.declaredAs(name) !== undefined || this.variableNames().has(name.toLowerCase());
 		if (this.isSettled(a)) return true;
-		if (b.effects.writes.size === 0 && !hasCalls(b.text, isVariable)) return true;
+		const adds = e.type === 'BinaryExpression' && !(e.operator === '+' && this.x.isString(e));
+		if (b.effects.writes.size === 0 && !hasCalls(b.text, isVariable))
+			return !adds || !hasMembers(b.text) || !(hasMembers(a.text) || hasCalls(a.text, isVariable));
 		if (isLate(a.text, isVariable)) return false;
 		if (this.isPrint(e)) return true;
-		if (e.type === 'BinaryExpression' && !(e.operator === '+' && this.x.isString(e))) return false;
-		return isInPlace(b.text, isVariable);
+		if (adds) return false;
+		return isInPlace(b.text, isVariable, (name) => {
+			const own = withoutMarks(name);
+			return SupportLibrary.takesMany(own) || this.x.functions.hasSeveral(own);
+		});
 	}
 
 	/** The VBA names of the variables in scope. */

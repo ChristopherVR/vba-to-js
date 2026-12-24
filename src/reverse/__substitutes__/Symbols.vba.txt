@@ -6,7 +6,7 @@
 ' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 3:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 4:44 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
-' warning substitute 4:83 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)
+' warning substitute 4:83 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"
 ' warning substitute 6:44 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 8:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 13:14 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
@@ -94,6 +94,10 @@ End Function
 
 ' What TypeScript's typeof gives for a value.
 Public Function TypeOfValue(ByVal value As Variant) As String
+    If IsSymbol(value) Then
+        TypeOfValue = "symbol"
+        Exit Function
+    End If
     If IsObject(value) Then
         TypeOfValue = "object"
     ElseIf IsArray(value) Or IsNull(value) Then

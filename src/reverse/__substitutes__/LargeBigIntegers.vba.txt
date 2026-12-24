@@ -10,7 +10,7 @@
 ' warning substitute 2:48 A BigInt is a Decimal up to 28 digits and an array of its bits past that; the Big procedures of the support module do its arithmetic (reported at its first use in the module)
 ' warning substitute 3:58 A destructuring assignment is a temporary and one assignment per part
 ' warning substitute 16:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
-' warning substitute 28:32 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)
+' warning substitute 28:32 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"
 ' warning substitute 32:12 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' warning substitute 36:2 sort is an insertion sort written in place (stable, as in TypeScript)
 ' warning substitute 36:21 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
@@ -26,7 +26,7 @@
 ' warning substitute 70:39 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 73:15 A Set is a Scripting.Dictionary whose keys are its values (Windows only)
 ' warning substitute 76:40 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
-' warning substitute 76:57 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)
+' warning substitute 76:57 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"
 ' warning substitute 77:9 This type has no single VBA type; the variable is a Variant, which holds any of its values
 ' warning substitute 78:6 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 83:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
@@ -462,6 +462,10 @@ Public Function TypeOfValue(ByVal value As Variant) As String
         TypeOfValue = "bigint"
         Exit Function
     End If
+    If IsFunction(value) Then
+        TypeOfValue = "function"
+        Exit Function
+    End If
     If IsObject(value) Then
         TypeOfValue = "object"
     ElseIf IsArray(value) Or IsNull(value) Then
@@ -521,6 +525,14 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
     Set fn.Env = env
     If Not self Is Nothing Then Set fn.Self = self
     Set MakeFunction = fn
+End Function
+
+' Whether a value is a function value: an object of a class made for them.
+Public Function IsFunction(ByVal value As Variant) As Boolean
+    Select Case TypeName(value)
+        Case "LargeBigIntegersFn"
+            IsFunction = True
+    End Select
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).

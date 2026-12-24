@@ -1,6 +1,6 @@
 // Follows statements, with what is known where the ways through them part and meet.
 import type * as B from '@babel/types';
-import { run as statementOf } from '../desugar/rewrite';
+import { find, run as statementOf, type Made } from '../desugar/rewrite';
 import { patternNames } from '../desugar/steps/bindings';
 import { STEPS, plain, type Jumps, type Site, type State } from './events';
 import { NOTHING, type Value } from './heap';
@@ -100,6 +100,7 @@ export abstract class StatementFlow extends CallFlow {
 			case 'BlockStatement':
 				return this.list(s.body);
 			case 'IfStatement': {
+				if (this.storedBack(s)) return;
 				this.test(s.test, site, 'test');
 				const then = (): void => this.single(s.consequent, s, 'consequent');
 				const other = (): void => this.single(s.alternate, s, 'alternate');
@@ -191,6 +192,20 @@ export abstract class StatementFlow extends CallFlow {
 				return;
 			default:
 		}
+	}
+
+	/** `if (!ownL) l = l2`: the parameter has seen what was done to the array it still shares. */
+	private storedBack(s: B.IfStatement & Made): boolean {
+		if (!s.storesBack) return false;
+		const [e] = find(
+			s.consequent,
+			(n): n is B.AssignmentExpression => n.type === 'AssignmentExpression',
+		);
+		const [to, from] = e
+			? [this.cellOf(e.left as B.Identifier), this.cellOf(e.right as B.Identifier)]
+			: [];
+		if (to && from) this.s.show(to, from);
+		return true;
 	}
 
 	protected loop(

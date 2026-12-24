@@ -5,7 +5,7 @@ import type * as B from '@babel/types';
 import { spanOf } from '../source';
 import { ownNamesOf } from './globals';
 import type { HandFile, Project } from './files';
-import { find, rewrite } from './rewrite';
+import { find, rewrite, type Made } from './rewrite';
 import { keyword, support, typeRef } from './support-call';
 
 export function symbols(project: Project): void {
@@ -21,6 +21,9 @@ export function symbols(project: Project): void {
 			return written;
 		});
 	if (!made) return;
+	for (const { program } of project.files)
+		for (const n of find(program, (x): x is B.UnaryExpression => x.type === 'UnaryExpression'))
+			if (n.operator === 'typeof') (n as Made).symbols = true;
 	for (const { program } of project.files)
 		find(program, (n): n is B.Node => {
 			if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && isSymbol(n.init))

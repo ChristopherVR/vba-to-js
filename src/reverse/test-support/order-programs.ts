@@ -26,6 +26,11 @@ function extra(a: number, b = a + g): number { return a * 3 + b; }
 function sum(a: number, b: number): number { return a + 2 * b; }
 function join(a: string, b: string): string { return a + '-' + b; }
 function grow(list: number[], v: number): number { list.push(v); return list.length; }
+function given(list: number[], v: number): number { if (v > 4) list = [v, 1]; list.push(v); return list.length * 10 + list[0]!; }
+function fresh(list: number[], v: number): number { list.push(v); list = list.filter((x) => x > 1); list[0] = v; return list.length; }
+function kept(list: number[] | undefined, v: number): number { list = list ?? []; list.unshift(v); return list.length; }
+function taken(v: number, list: number[] = [v]): number { const n = list.shift(); while (list.length > 5) { if (list.pop() === v) list = [n!, v]; } list.push(v); return list.length; }
+function kind(v: unknown): string { return \`\${typeof v}\${typeof v === 'object' ? 'o' : ''}\${typeof v === 'function' ? 'f' : ''}\`; }
 function total(list: number[], k: number): number { let t = k; for (const v of list) t += v; return t; }
 function touch(box: Box, v: number): number { box.n = v; return v + 1; }
 `;
@@ -42,6 +47,8 @@ const STATE = `	let i = 1;
 	const tick = (): number => { c += 1; return c; };
 	const right = (a = tick(), chr = a + 1, ...rest: number[]): number => a * 100 + chr * 10 + rest.length;
 	const trim = (a: number, b?: number): number => (b === undefined ? a : a - b);
+	const add = (l: number[], v = 2): number => { if (v > 5) l = l.slice(1); l.push(v); return l.length; };
+	const all = (...ns: number[]): number => ns.reduce((a, v) => a * 2 + v, 0) % 1000;
 	const rec: Record<string, number> = { x: 1, y: 2 };
 	let err = 4;
 	let unset: number | undefined;
@@ -161,6 +168,15 @@ class Generator {
 			() => `put(${n()})`,
 			() => `touch(b, ${n()})`,
 			() => `grow(xs, ${n()})`,
+			() => `given(xs, ${n()})`,
+			() => `fresh(xs, ${n()})`,
+			() => `kept(${this.one(['xs', 'undefined'])}, ${n()})`,
+			() => `taken(${n()}, xs)`,
+			() => `taken(${n()})`,
+			() => `add(xs, ${n()})`,
+			() => `add(xs)`,
+			() => `all(...xs, ${n()})`,
+			() => `all(${n()}, ...b.items.slice(${this.index(depth - 1)}))`,
 			() => `total(xs, ${n()})`,
 			() => `xs.push(${n()})`,
 			() => `b.items.push(${n()})`,
@@ -209,6 +225,8 @@ class Generator {
 			() => `(${t()} + ${n()})`,
 			() => `\`\${${n()}} \${${t()}} \${${n()}}\``,
 			() => `join(${t()}, ${t()})`,
+			() =>
+				`kind(${this.one([t, n, () => 'xs', () => 'o', () => 'tick', () => 'unset', () => 'b.items'])()})`,
 			() => `show(${n()}, ${n()}, ${n()})`,
 			() => `show(...[${n()}, ${n()}, ${n()}])`,
 			() => `[${n()}, ${n()}, ${n()}].join()`,

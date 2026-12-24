@@ -7,6 +7,7 @@ import { DEPTH, ROOT, plain, type Frame } from './events';
 import { either, NOTHING, type Holder, type Kind, type Value } from './heap';
 import { lend } from './lent';
 import { LibraryFlow } from './library';
+import { isReplaced } from './model';
 
 /** What calls of the program do to arrays. */
 export abstract class CallFlow extends LibraryFlow {
@@ -170,7 +171,7 @@ export abstract class CallFlow extends LibraryFlow {
 			this.frames.pop();
 			if (b && call) this.supplied(b, p, args[i]);
 			if (!b || !call || !byRef || !this.isGiven(p, b, fn)) return;
-			const from = this.places(args[i] as B.Node);
+			const from = args[i] ? this.places(args[i] as B.Node) : [];
 			if (!from.length) return;
 			const param = { node: null, step: this.model.cell(b) };
 			if (from.length === 1) this.s.link(param, from[0] as Holder);
@@ -217,7 +218,7 @@ export abstract class CallFlow extends LibraryFlow {
 	/** Whether a parameter is the array of the caller all along: it is given no other, nor kept. */
 	protected isGiven(p: B.Node, b: Binding, fn: B.Function): boolean {
 		if (!this.paths.isList(p, fn) || this.model.isCaptured(b)) return false;
-		return this.model.given.has(b.name) || !b.uses.some((u) => u.write);
+		return this.model.given.has(b.name) || !isReplaced(b);
 	}
 
 	/** The variable or own field that VBA passes by reference; null for what it copies. */

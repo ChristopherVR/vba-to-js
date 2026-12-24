@@ -2,12 +2,14 @@
 // `#private` members, generators, local classes and tagged templates, rewritten in the syntax tree
 // before anything reads it. The writers then meet only what they have a VBA form for, and what a
 // pass leaves alone is refused where it is written.
+import { arrayParameters } from './array-parameters';
 import { arrowResults } from './arrow-results';
 import { localClasses } from './local-classes';
 import { caught } from './caught';
 import { classValues } from './class-values';
 import { CollectionClasses, type Collections } from './collections';
 import { ConstantKeys } from './constant-keys';
+import { loopVariables } from './loop-variables';
 import { madeReceivers, plainCalls, plainTargets } from './calls';
 import { Project, type HandFile } from './files';
 import { caseNames } from './case-names';
@@ -70,6 +72,8 @@ export function desugar(
 	fetches(project);
 	promises(project);
 	arrowResults(project);
+	arrayParameters(project);
+	loopVariables(project);
 	plainCalls(project);
 	plainTargets(project);
 	generators(project);

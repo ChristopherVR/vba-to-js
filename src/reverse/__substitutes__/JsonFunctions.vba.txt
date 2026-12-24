@@ -90,7 +90,7 @@
 ' warning substitute 77:38 find is a loop over the array, with the callback written in place
 ' warning substitute 80:14 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 81:2 for ... in over a value of unknown type walks TsSupport.KeysOf: a Dictionary's keys or an array's indexes
-' warning substitute 82:64 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)
+' warning substitute 82:64 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"
 ' warning substitute 83:42 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
 ' warning substitute 85:14 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 86:24 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
@@ -567,6 +567,10 @@ End Function
 
 ' What TypeScript's typeof gives for a value.
 Public Function TypeOfValue(ByVal value As Variant) As String
+    If IsFunction(value) Then
+        TypeOfValue = "function"
+        Exit Function
+    End If
     If IsObject(value) Then
         TypeOfValue = "object"
     ElseIf IsArray(value) Or IsNull(value) Then
@@ -617,6 +621,14 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
     Set fn.Env = env
     If Not self Is Nothing Then Set fn.Self = self
     Set MakeFunction = fn
+End Function
+
+' Whether a value is a function value: an object of a class made for them.
+Public Function IsFunction(ByVal value As Variant) As Boolean
+    Select Case TypeName(value)
+        Case "JsonFunctionsFn"
+            IsFunction = True
+    End Select
 End Function
 
 ' The keys for ... in walks: a Dictionary's keys, or an array's indexes as text.

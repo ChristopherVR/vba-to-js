@@ -218,6 +218,7 @@ Continue2:
     env.c = 10
     Dim bump As Object
     Set bump = TsSupport.MakeFunction(New OrderFlowFn, 1, env)
+    Dim kept9 As Variant
     Dim kept8 As Double
     Dim kept7 As Double
     Dim kept6 As Variant
@@ -226,7 +227,8 @@ Continue2:
     TsSupport.LetAny kept6, bump.Apply()
     kept7 = env.c
     kept8 = env.c
-    Debug.Print CStr(kept5) & " " & TsSupport.ToText(kept6) & " " & CStr(kept7) & " " & TsSupport.ToText(kept8 + bump.Apply() * env.c)
+    TsSupport.LetAny kept9, bump.Apply()
+    Debug.Print CStr(kept5) & " " & TsSupport.ToText(kept6) & " " & CStr(kept7) & " " & TsSupport.ToText(kept8 + kept9 * env.c)
     Dim twice As Object
     Set twice = TsSupport.MakeFunction(New OrderFlowFn, 2, Nothing)
     Debug.Print CStr(env.c) & " " & TsSupport.ToText(twice.Apply(TsSupport.MakeFunction(New OrderFlowFn, 3, env))) & " " & CStr(env.c)
@@ -253,8 +255,8 @@ Continue2:
     Dim o As Object
     Set o = TsSupport.NewObject("n", 1)
     Dim value2 As Variant
-    Dim kept9 As Double
-    kept9 = o("n")
+    Dim kept10 As Double
+    kept10 = o("n")
     value2 = Empty
     Dim part As Variant
     part = TsSupport.DictGet(o, "list")
@@ -269,11 +271,11 @@ Continue2:
         o("list") = items
         value2 = result2
     End If
-    Debug.Print CStr(kept9) & " " & TsSupport.ToText(value2) & " " & CStr(o("n"))
+    Debug.Print CStr(kept10) & " " & TsSupport.ToText(value2) & " " & CStr(o("n"))
     o("list") = Array(1)
     Dim value3 As Variant
-    Dim kept10 As Double
-    kept10 = o("n")
+    Dim kept11 As Double
+    kept11 = o("n")
     value3 = Empty
     Dim part2 As Variant
     part2 = TsSupport.DictGet(o, "list")
@@ -288,7 +290,7 @@ Continue2:
         o("list") = items2
         value3 = result3
     End If
-    Debug.Print CStr(kept10) & " " & TsSupport.ToText(value3) & " " & CStr(o("n")) & " " & Join(TsSupport.DictGet(o, "list"), ",")
+    Debug.Print CStr(kept11) & " " & TsSupport.ToText(value3) & " " & CStr(o("n")) & " " & Join(TsSupport.DictGet(o, "list"), ",")
 End Sub
 
 Public Function TsLambdamainbump(ByVal env As OrderFlowEnv) As Double

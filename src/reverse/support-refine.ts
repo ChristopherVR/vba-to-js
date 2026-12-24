@@ -6,6 +6,8 @@ import type { SupportProcedure } from './support-procedure';
 interface Refinement {
 	/** The program has such values when it uses this procedure. */
 	readonly when: string;
+	/** Only for a program that asks for the type of a value itself. */
+	readonly asked?: boolean;
 	readonly procedure: string;
 	readonly uses: readonly string[];
 	/** What follows the procedure's declaration (and its `Dim` lines). */
@@ -35,6 +37,22 @@ const REFINEMENTS: readonly Refinement[] = [
 			'\tEnd If',
 		],
 	},
+	...['MakeFunction', 'SymbolNew', 'SymbolFor'].map((when) => {
+		const [is, kind] =
+			when === 'MakeFunction' ? ['IsFunction', 'function'] : ['IsSymbol', 'symbol'];
+		return {
+			when,
+			asked: true,
+			procedure: 'TypeOfValue',
+			uses: [is],
+			lines: [
+				`\tIf ${is}(value) Then`,
+				`\t\tTypeOfValue = "${kind}"`,
+				'\t\tExit Function',
+				'\tEnd If',
+			],
+		};
+	}),
 	{
 		when: 'BigPack',
 		procedure: 'SameValue',
@@ -71,8 +89,11 @@ const REFINEMENTS: readonly Refinement[] = [
 	},
 ];
 
+/** What a program with a `typeof` of its own has among its procedures. */
+export const ASKED = 'typeof';
+
 const uses = (r: Refinement, used: ReadonlySet<string>): boolean =>
-	used.has(r.when) && used.has(r.procedure);
+	used.has(r.when) && used.has(r.procedure) && (!r.asked || used.has(ASKED));
 
 /** What the refinements of the procedures used so far call besides. */
 export const refinementUses = (used: ReadonlySet<string>): string[] =>
@@ -84,14 +105,20 @@ export function refined(
 	procedure: SupportProcedure,
 	used: ReadonlySet<string>,
 ): SupportProcedure {
-	const added = REFINEMENTS.filter((r) => r.procedure === name && uses(r, used));
-	if (!added.length) return procedure;
+	const added = new Set(
+		REFINEMENTS.filter((r) => r.procedure === name && uses(r, used)).map((r) => r.lines.join('\n')),
+	);
+	if (!added.size) return procedure;
 	const { lines } = procedure;
 	const start = lines.findIndex((l) => l.startsWith('Public '));
 	let at = start + 1;
 	while (lines[at]?.startsWith('\tDim ')) at++;
 	return {
 		...procedure,
-		lines: [...lines.slice(0, at), ...added.flatMap((r) => r.lines), ...lines.slice(at)],
+		lines: [
+			...lines.slice(0, at),
+			...[...added].flatMap((text) => text.split('\n')),
+			...lines.slice(at),
+		],
 	};
 }

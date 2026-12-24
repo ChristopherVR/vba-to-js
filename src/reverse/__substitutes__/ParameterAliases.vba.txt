@@ -1,0 +1,187 @@
+' warning substitute 9:19 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 15:18 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 22:19 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 28:18 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 34:19 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
+' warning substitute 2:1 A VBA class is a module of its own: Box is written as a class module beside this one
+' warning substitute 6:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 7:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 44:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 7:39 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 3:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' ==== ParameterAliases.bas
+Attribute VB_Name = "ParameterAliases"
+Private initialised As Boolean
+
+Private store As Variant
+Private rec As Object
+
+Public Function ofModule(ByRef l As Variant) As Double
+    If Not initialised Then Initialise
+    Dim l2 As Variant
+    l2 = store
+    TsSupport.ArrayPush l2, 1
+    store = l2
+    ofModule = TsSupport.ArrayLength(l2)
+End Function
+
+Public Function ofField(ByRef l As Variant, ByVal b As Box) As Double
+    If Not initialised Then Initialise
+    TsSupport.ArrayPush l, 7
+    Dim l2 As Variant
+    l2 = b.items
+    TsSupport.ArrayPush l2, 8
+    b.items = l2
+    ofField = TsSupport.ArrayLength(l2)
+End Function
+
+Public Function ofRecord(ByRef l As Variant) As Double
+    If Not initialised Then Initialise
+    Dim l2 As Variant
+    l2 = TsSupport.DictGet(rec, "k")
+    TsSupport.ArrayPush l2, 8
+    rec("k") = l2
+    ofRecord = TsSupport.ArrayLength(l2)
+End Function
+
+Public Function ofOther(ByRef l As Variant, ByRef m As Variant) As Double
+    If Not initialised Then Initialise
+    Dim l2 As Variant
+    l2 = m
+    TsSupport.ArrayPush l2, 5
+    m = l2
+    ofOther = TsSupport.ArrayLength(m)
+End Function
+
+Public Function maybeOwn(ByRef l As Variant, ByVal fresh As Boolean) As Double
+    If Not initialised Then Initialise
+    Dim l2 As Variant
+    l2 = l
+    Dim ownL As Boolean
+    If fresh Then
+        l2 = Array(0)
+        ownL = True
+    End If
+    TsSupport.ArrayPush l2, 6
+    If Not ownL Then
+        l = l2
+    End If
+    maybeOwn = TsSupport.ArrayLength(l2)
+End Function
+
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim a
+    a = Array(1)
+    Dim b As Box
+    Set b = New Box
+    Dim m
+    m = Array(3)
+    Debug.Print CStr(ofModule(a)) & " " & Join(a, ",") & " " & Join(store, ",")
+    Debug.Print CStr(ofField(a, b)) & " " & Join(a, ",") & " " & Join(b.items, ",")
+    Debug.Print CStr(ofRecord(a)) & " " & Join(a, ",") & " " & Join(TsSupport.DictGet(rec, "k"), ",")
+    Debug.Print CStr(ofOther(a, m)) & " " & Join(a, ",") & " " & Join(m, ",")
+    ' The caller has a second name for its array, and arrays in fields.
+    Dim again
+    again = a
+    Dim n As Double
+    n = maybeOwn(a, True)
+    again = a
+    Debug.Print CStr(n) & " " & Join(a, ",") & " " & Join(again, ",")
+    n = maybeOwn(a, False)
+    again = a
+    Debug.Print CStr(n) & " " & Join(a, ",") & " " & Join(again, ",")
+    Dim items2 As Variant
+    items2 = b.items
+    Dim result As Double
+    result = maybeOwn(items2, True)
+    b.items = items2
+    Debug.Print CStr(result) & " " & Join(b.items, ",")
+    Dim items3 As Variant
+    items3 = b.items
+    Dim result2 As Double
+    result2 = maybeOwn(items3, False)
+    b.items = items3
+    Debug.Print CStr(result2) & " " & Join(b.items, ",")
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    store = Array(1)
+    Set rec = TsSupport.NewObject("k", Array(1))
+End Sub
+' ==== Box.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Box"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' An array parameter that gets an array something else holds too, which then sees its changes.
+Public items As Variant
+
+Private Sub Class_Initialize()
+    items = Array(1)
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function

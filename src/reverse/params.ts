@@ -215,6 +215,14 @@ export class ParameterWriter {
 				this.setup.push((st) => st.emit(`If ${missing} Then ${name} = Empty`));
 			}
 		}
+		// `(a, n) => ...` where the type of its place says that `n` may be left out.
+		else if (
+			this.isValue &&
+			t.name === 'Variant' &&
+			!t.list &&
+			this.ctx.program.functions.given.mayBeLeftOut(this.list.indexOf(p))
+		)
+			this.setup.push((st) => st.emit(`If ${isMissing(name, t)} Then ${name} = Empty`));
 		const type = contextual(node, t, this.ctx);
 		this.proc.declare(node.name, { vbaName: name, type, ref: t.ref }, node);
 		// Arrays and user-defined types are always passed ByRef in VBA.

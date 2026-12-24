@@ -330,7 +330,8 @@ export class Substitutes {
 		if (e.type === 'NewExpression' && /^New \w+$/.test(out.text) && this.ctx.handwritten)
 			return [`With ${out.text}`, 'End With'];
 		// `f() + g()` for what the calls do: VBA evaluates it only to store it.
-		if (out.prec < PREC.atom && this.ctx.handwritten) {
+		// A place is only read, and `Call xs(0)` is no VBA.
+		if ((out.prec < PREC.atom || e.type === 'MemberExpression') && this.ctx.handwritten) {
 			if (!this.x.order.changesAnything(e)) return [];
 			const t = this.x.temp('unused', VARIANT);
 			return [`${t} = ${out.text}`];

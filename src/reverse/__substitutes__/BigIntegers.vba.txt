@@ -1,7 +1,7 @@
 ' warning substitute 3:9 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 3:14 A BigInt is a Decimal up to 28 digits and an array of its bits past that; the Big procedures of the support module do its arithmetic (reported at its first use in the module)
 ' warning substitute 11:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
-' warning substitute 13:89 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined" and "object" (a function value is an object in VBA)
+' warning substitute 13:89 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"
 ' ==== BigIntegers.bas
 Attribute VB_Name = "BigIntegers"
 ' BigInt arithmetic.

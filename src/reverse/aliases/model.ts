@@ -2,7 +2,7 @@
 // variables, what a call runs, and what the methods of arrays do.
 import type * as B from '@babel/types';
 import type { ProgramInfo } from '../program-info';
-import { find, isFunction } from '../desugar/rewrite';
+import { find, isFunction, type Made } from '../desugar/rewrite';
 import { patternNames, type Binding } from '../desugar/steps/bindings';
 import type { StaticTypes } from '../static-types';
 import type { VbaType } from '../types';
@@ -56,6 +56,10 @@ export interface Callee {
 }
 
 type Hidden = B.ClassProperty | B.TSParameterProperty;
+
+/** Whether a variable is given another array than the one it has. */
+export const isReplaced = (b: Binding): boolean =>
+	b.uses.some((u) => u.write && !(u.parent as Made).sameArray);
 
 export class Model {
 	private readonly ids = new Map<Binding, string>();

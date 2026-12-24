@@ -12,7 +12,7 @@ import { StaticTypes } from '../static-types';
 import { changeInPlace, count, insertAfter } from './edits';
 import type { Change, Site } from './events';
 import { Flow } from './flow';
-import { Model } from './model';
+import { isReplaced, Model } from './model';
 import { Paths } from './paths';
 
 /** At most this many times the program is looked at again after it was changed. */
@@ -84,7 +84,7 @@ export class SharedArrays {
 			if (body.type !== 'BlockStatement') continue;
 			fn.params.forEach((p, i) => {
 				const b = p.type === 'Identifier' && paths.isList(p, null) ? model.binding(p) : undefined;
-				if (!b?.uses.some((u) => u.write)) return;
+				if (!b || !isReplaced(b)) return;
 				const given = this.names.fresh('given');
 				this.given.add(given);
 				const own = p as B.Identifier;

@@ -188,6 +188,12 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
 	Set MakeFunction = fn
 End Function`,
 	),
+	IsFunction: P(
+		[],
+		`' Whether a value is a function value.
+Public Function IsFunction(ByVal value As Variant) As Boolean
+End Function`,
+	),
 	Prop: P(
 		[],
 		`' A property of an object read by name: a Dictionary's item, or an object's property.

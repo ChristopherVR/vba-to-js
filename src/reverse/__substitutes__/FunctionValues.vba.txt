@@ -246,6 +246,7 @@ Public Sub TsLambdamainwipe(ByRef l As Variant, ByVal v As Double)
 End Sub
 
 Public Function TsLambdamainLambda3(ByRef l As Variant, ByVal v As Variant) As Double
+    If IsMissing(v) And TypeName(v) = "Error" Then v = Empty
     TsLambdamainLambda3 = TsSupport.ArrayPush(l, v)
 End Function
 
@@ -259,6 +260,7 @@ Public Function TsLambdamainlazy(ByVal env As FunctionValuesEnv, Optional ByVal 
 End Function
 
 Public Function TsLambdamainLambda4(ByVal v As Variant, ByVal i As Variant, Optional ByVal whole As Variant) As Variant
+    If IsMissing(i) And TypeName(i) = "Error" Then i = Empty
     If IsMissing(whole) And TypeName(whole) = "Error" Or IsEmpty(whole) Then whole = Array(9)
     Dim value As Variant
     TsSupport.LetAny value, v + i + TsSupport.ArrayLength(whole)

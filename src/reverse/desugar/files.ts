@@ -65,6 +65,11 @@ export class Project {
 		file.bag.warning('substitute', message, spanOf(node));
 	}
 
+	/** Says that a node has no VBA form. */
+	refuse(file: HandFile, node: B.Node, message: string): void {
+		file.bag.error('unsupported', message, spanOf(node));
+	}
+
 	/** Makes the names `file` declares at its top level known to `user`, a file that needs them. */
 	share(file: HandFile, user: HandFile, names: readonly string[]): void {
 		if (file === user) return;

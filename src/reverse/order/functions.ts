@@ -72,6 +72,8 @@ export class ProgramFunctions implements Callables {
 	private readonly namespaces = new Set<string>();
 	private readonly renamed = new Map<string, string>();
 
+	private several: Set<string> | null = null;
+
 	/** What the calls of the program pass. */
 	readonly given: CallArguments;
 
@@ -110,6 +112,21 @@ export class ProgramFunctions implements Callables {
 
 	values(): readonly B.Node[] {
 		return this.held;
+	}
+
+	/** Whether a function or a method has several parameters, by its name in any case. */
+	hasSeveral(name: string): boolean {
+		this.several ??= new Set(
+			[...this.names, ...this.methods].flatMap(([own, all]) =>
+				all.some((f) => {
+					const params = isFunction(f) && 'params' in f ? f.params : [];
+					return params.length > 1 || params.at(-1)?.type === 'RestElement';
+				})
+					? [own.toLowerCase()]
+					: [],
+			),
+		);
+		return this.several.has(name.toLowerCase());
 	}
 
 	/** Whether a function of a name is used as a value. */

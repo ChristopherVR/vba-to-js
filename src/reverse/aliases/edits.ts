@@ -1,7 +1,16 @@
 // Writes what shows a change of an array to the other names of it: a statement after the one that
 // makes the change, a variable for an argument that VBA would copy, or a loop by index.
 import type * as B from '@babel/types';
-import { block, copyOf, giveBack, id, member, rewrite, variable } from '../desugar/rewrite';
+import {
+	block,
+	copyOf,
+	giveBack,
+	id,
+	member,
+	rewrite,
+	variable,
+	type Made,
+} from '../desugar/rewrite';
 import {
 	arrayPattern,
 	binaryExpression,
@@ -37,6 +46,8 @@ function replace(site: Site, by: B.Statement[]): boolean {
 export function insertAfter(site: Site, repairs: readonly B.Statement[], names: Named): boolean {
 	const s = site.statement as B.Statement;
 	const made = repairs.map((r) => Object.assign(copyOf(r), { from: s.loc ?? null }));
+	for (const r of made)
+		if (r.type === 'ExpressionStatement') (r.expression as Made).sameArray = true;
 	const { part, owner } = site;
 	if (!site.list && owner.type === 'ArrowFunctionExpression' && site.key === 'body') {
 		const value = id(names.fresh('result'));

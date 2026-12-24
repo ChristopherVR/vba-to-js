@@ -1,3 +1,4 @@
+' warning substitute 27:16 VBA passes an array ByRef: a parameter that gets another array is kept in a variable, so that the caller keeps its own
 ' warning substitute 4:1 A VBA class is a module of its own: Box is written as a class module beside this one
 ' warning substitute 8:53 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 8:36 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -218,14 +219,12 @@ Public Function TsLambdamainh(ByVal env As LentArraysEnv) As Variant
     TsLambdamainh = result
 End Function
 
-Public Function fresh(ByRef given As Variant) As Double
-    Dim xs
-    xs = given
+Public Function fresh(ByRef xs As Variant) As Double
     TsSupport.ArrayPush xs, 1
-    given = xs
-    xs = Array(9, 9)
-    TsSupport.ArrayPush xs, 2
-    fresh = TsSupport.ArrayLength(xs)
+    Dim xs2 As Variant
+    xs2 = Array(9, 9)
+    TsSupport.ArrayPush xs2, 2
+    fresh = TsSupport.ArrayLength(xs2)
 End Function
 ' ==== Box.cls
 VERSION 1.0 CLASS

@@ -7,6 +7,7 @@
 //   array or string as text ("0", "1", ...), as TypeScript gives them.
 // The loop variable is a Variant (`For Each` needs one), declared in the procedure.
 import type * as B from '@babel/types';
+import type { Made } from '../desugar/rewrite';
 import type { ExpressionWriter } from '../expressions';
 import { walkingOf } from './locked-loops';
 import type { TurnHooks } from '../loops';
@@ -70,7 +71,12 @@ export class IterationWriter {
 				(pattern.object.type === 'ThisExpression' || this.isCellValue(pattern)) &&
 				!this.x.ctx.handwritten;
 			const named = (known && id) || own ? this.x.text(pattern as B.Expression) : '';
-			const direct = /^[A-Za-z]\w*$/.test(named) ? named : null;
+			// (For Each takes only a Variant, and empties it when the loop has ended.)
+			const stores =
+				!!id &&
+				this.x.ctx.handwritten &&
+				(!!(s as Made).keepsLast || !proc.declaredAs(named)?.startsWith('Variant'));
+			const direct = !stores && /^[A-Za-z]\w*$/.test(named) ? named : null;
 			if (direct) element = direct;
 			else if (id && (left.type === 'VariableDeclaration' || !known)) {
 				const { name, dim } = proc.localName(id.name, 'Variant');

@@ -12,7 +12,7 @@ import { NameAllocator } from '../names-alloc';
 import { vbaIdentifier } from '../own-names';
 import type { StatementWriter } from '../statements';
 import { atom, type Out } from '../syntax';
-import { CALLABLE, type VbaType } from '../types';
+import { arrayElement, CALLABLE, type VbaType } from '../types';
 import type { CaptureAnalysis } from './capture';
 import { Environments } from './environments';
 import { patternIds } from './capture';
@@ -288,7 +288,10 @@ export class LambdaWriter {
 		if (inline) return this.x.sub.callbacks.immediate(e, inline, true);
 		const target = this.invokeTarget(e);
 		if (!target) return null;
-		return atom(`${target}.Apply(${this.x.calls.args(e.arguments)})`);
+		const all = this.allArguments(e);
+		return atom(
+			all ? `${target}.ApplyAll(${all})` : `${target}.Apply(${this.x.calls.args(e.arguments)})`,
+		);
 	}
 
 	/** The same as a statement. */
@@ -300,8 +303,41 @@ export class LambdaWriter {
 		}
 		const target = this.invokeTarget(e);
 		if (!target) return null;
+		const all = this.allArguments(e);
+		if (all) return [`${target}.ApplyAll ${all}`];
 		const list = this.x.calls.args(e.arguments);
 		return [`${target}.Apply${list ? ` ${list}` : ''}`];
+	}
+
+	/** `f(1, ...xs)`: the arguments as one array, when their number is only known when it runs. */
+	private allArguments(e: B.CallExpression): string | null {
+		const isOpen = (a: B.Node): boolean =>
+			a.type === 'SpreadElement' &&
+			(a.argument.type !== 'ArrayExpression' ||
+				a.argument.elements.some((i) => i?.type === 'SpreadElement'));
+		if (!this.ctx.handwritten || !e.arguments.some(isOpen)) return null;
+		this.ctx.generated.support.appliesAll = true;
+		this.ctx.substitute(
+			e,
+			'A spread in a call of a function value: ApplyAll takes the arguments as one array',
+		);
+		const isList = (a: B.Node): boolean => {
+			const t = this.x.kindOf(a.type === 'SpreadElement' ? a.argument : a);
+			const own = a.type === 'SpreadElement' ? arrayElement(t) : t;
+			return !!(own?.list || own?.array);
+		};
+		if (e.arguments.some(isList))
+			this.ctx.semantics(
+				e,
+				'An array among the arguments of such a call is a copy in VBA: the caller does not see what the function changes in it',
+			);
+		const [only] = e.arguments;
+		if (e.arguments.length === 1 && only?.type === 'SpreadElement') {
+			const t = this.x.kindOf(only.argument);
+			if ((t?.list || t?.array) && !t.match) return this.x.text(only.argument);
+		}
+		const items = { type: 'ArrayExpression', elements: e.arguments, loc: e.loc };
+		return this.x.text(items as B.ArrayExpression);
 	}
 
 	/** The function value a call goes through (`f` of `f(x)`), or null for an ordinary call. */

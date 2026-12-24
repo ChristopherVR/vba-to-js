@@ -1,0 +1,107 @@
+' warning substitute 22:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 6:20 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 8:12 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 12:12 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 12:2 for ... in over an object or Map is For Each over the Dictionary's Keys
+' warning substitute 1:1 Visual Basic refuses mod as the name of something a project declares: it is modValue
+' ==== LoopVariables.bas
+Attribute VB_Name = "LoopVariables"
+Private g As Double
+' `for ... of` and `for ... in` with a variable declared before the loop, which keeps the last item.
+
+Public Sub main()
+    other
+    Dim x As Double
+    Dim item As Variant
+    For Each item In Array(1, 2)
+        x = item
+        Debug.Print CStr(x)
+    Next
+    Debug.Print CStr(x)
+    Dim o As Object
+    Set o = TsSupport.NewObject("n", 0)
+    Dim item2 As Variant
+    For Each item2 In Array(3, 4)
+        o("n") = item2
+        Debug.Print CStr(o("n"))
+    Next
+    Debug.Print CStr(o("n"))
+    Dim k As String
+    Dim item3 As Variant
+    For Each item3 In TsSupport.NewObject("a", 1, "b", 2).Keys
+        k = item3
+        Debug.Print k
+    Next
+    Debug.Print k
+    Dim item4 As Variant
+    For Each item4 In Array(5, 6)
+        x = item4
+        If x = 5 Then
+            Exit For
+        End If
+    Next
+    Debug.Print CStr(x)
+    Dim r As Variant
+    r = Array()
+    Dim item5 As Variant
+    For Each item5 In Array(Array(1), Array(2, 3))
+        r = item5
+        Debug.Print CStr(TsSupport.ArrayLength(r))
+    Next
+    Debug.Print CStr(TsSupport.ArrayLength(r))
+End Sub
+Private Sub modValue()
+    Dim item As Variant
+    For Each item In Array(7, 8)
+        TsSupport.LetAny g, item
+        If g > 7 Then
+            Exit For
+        End If
+    Next
+    Dim item2 As Variant
+    For Each item2 In Array(7, 9)
+        TsSupport.LetAny g, item2
+        g = g + 1
+    Next
+End Sub
+Public Sub other()
+    modValue
+    Debug.Print CStr(g)
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function

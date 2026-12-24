@@ -209,7 +209,9 @@ Public Function watch() As Variant
     w.hit
     hits = callsShared.value
     Dim value As Variant
-    TsSupport.LetAny value, w.hit + callsShared.value
+    Dim kept As Variant
+    TsSupport.LetAny kept, w.hit
+    TsSupport.LetAny value, kept + callsShared.value
     If IsObject(value) Then Set watch = value Else watch = value
 End Function
 ' ==== SharedNumber.cls
@@ -430,7 +432,9 @@ Public Function openValue() As Variant
     Dim inner As InnerClass
     Set inner = TsSupport.NewInnerClass(depthSharedGiven2)
     Dim value As Variant
-    TsSupport.LetAny value, inner.closeValue + depthSharedGiven2.value
+    Dim kept As Variant
+    TsSupport.LetAny kept, inner.closeValue
+    TsSupport.LetAny value, kept + depthSharedGiven2.value
     If IsObject(value) Then Set openValue = value Else openValue = value
 End Function
 Public Sub Init6(ByVal depthSharedGiven2Value As SharedNumber)

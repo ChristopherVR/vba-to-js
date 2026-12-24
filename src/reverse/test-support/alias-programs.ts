@@ -19,6 +19,10 @@ function drop(xs: number[]): number { return xs.pop() ?? -1; }
 function pick(r: Rec, n: number): number[] { return n % 2 ? r.list : r.rows[0]!; }
 function widen(rows: number[][], n: number): void { for (const r of rows) r.push(n); }
 function put(r: Rec, n: number): void { const xs = r.list; if (n > 3) xs.push(n); else r.list = [n]; }
+function renew(xs: number[], n: number): number { if (n > 4) xs = [n]; xs.push(n); return xs.length; }
+function both(xs: number[], n: number): number { xs.push(n); xs = n % 2 ? [n] : xs; if (xs.length > 1) xs[1] = n; return xs.length; }
+function other(xs: number[], ys: number[], n: number): number { xs = ys; xs.push(n); return ys.length; }
+function last(xs: number[], rows: number[][], n: number): void { xs.push(n); xs = rows[0]!; xs.push(n + 1); }
 function sum(xs: number[]): number { let t = 0; for (const x of xs) t += x; return t; }
 `;
 
@@ -67,6 +71,10 @@ export function aliasProgram(seed: number, count: number): string {
 			`if (${at}.length > 3) { ${at}.pop(); }`,
 			`console.log(${at}.push(${n()}));`,
 			`${at}.splice(0, 1);`,
+			`renew(${at}, ${n()});`,
+			`both(${at}, ${n()});`,
+			`other(${place()}, ${at}, ${n()});`,
+			`last(${at}, ${one(['g', 'r.rows', 'x.rows'])}, ${n()});`,
 		]);
 	const show = (): string =>
 		"console.log(a.join(), b.join(), r.list.join(), r.rows.map((q) => q.join('+')).join(), r.m.get('k')!.join(), x.items.join(), y.items.join(), x.rows.map((q) => q.join('+')).join(), g.map((q) => q.join('+')).join(), Object.values(by).map((q) => q.join('+')).join());";

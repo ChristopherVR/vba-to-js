@@ -1,7 +1,7 @@
 // The holders of arrays as expressions of the program: which key a member access names, and the
 // statement that stores an array where a copy of it is out of date (`o.list = xs`).
 import type * as B from '@babel/types';
-import { copyOf, id, member, run, store } from '../desugar/rewrite';
+import { copyOf, id, member, run, store, type Made } from '../desugar/rewrite';
 import {
 	binaryExpression,
 	callExpression,
@@ -57,7 +57,8 @@ export class Paths {
 
 	/** Whether a function changes a parameter, or gives it to something that may. */
 	mayChange(b: Binding): boolean {
-		return b.uses.some(({ parent: p, id }) => {
+		return b.uses.some(({ parent: p, id, write }) => {
+			if (write) return !!(p as Made).sameArray;
 			if (p.type === 'CallExpression') return p.callee !== id;
 			if (p.type !== 'MemberExpression' || p.object !== id) return false;
 			return p.computed || (p.property.type === 'Identifier' && CHANGING.has(p.property.name));

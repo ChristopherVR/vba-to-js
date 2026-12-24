@@ -10,6 +10,16 @@ export interface Made {
 	from?: B.SourceLocation | null | undefined;
 	/** The member a constant key names, if the object is one of a class (constant-keys.ts). */
 	named?: string;
+	/** An array parameter that the function changes for its caller (array-parameters.ts). */
+	changed?: boolean;
+	/** An assignment that gives a variable the array it has already, with what was done to it. */
+	sameArray?: boolean;
+	/** `if (!ownL) l = l2`: shows the parameter what was done to the array that it shares. */
+	storesBack?: boolean;
+	/** A loop whose variable is read once it has ended (loop-variables.ts). */
+	keepsLast?: boolean;
+	/** A `typeof` in a program with symbols, which are texts. */
+	symbols?: boolean;
 }
 
 const SKIPPED: ReadonlySet<string> = new Set([

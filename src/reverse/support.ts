@@ -23,7 +23,7 @@ import { PROXY_PROCEDURES } from './support-proxies';
 import { SYMBOL_PROCEDURES } from './support-symbols';
 import { JOB_PROCEDURES } from './support-jobs';
 import { PROMISE_PROCEDURES } from './support-promises';
-import { refined, refinementUses } from './support-refine';
+import { ASKED, refined, refinementUses } from './support-refine';
 import { REGEXP_PROCEDURES } from './support-regexp';
 import { STRING_PROCEDURES } from './support-strings';
 import { VALUE_PROCEDURES } from './support-values';
@@ -61,6 +61,36 @@ export class SupportLibrary {
 
 	constructor(private readonly names: NameAllocator) {}
 
+	/** `TypeOfValue` for a `typeof` of the program, which tells functions and symbols too. */
+	typeOf(): string {
+		this.used.add(ASKED);
+		return this.call('TypeOfValue');
+	}
+
+	/** Whether a call gives a function value its arguments as one array: `f(...xs)`. */
+	appliesAll = false;
+
+	/** The classes of function values, one for each module that has some. */
+	private readonly functionClasses: string[] = [];
+
+	/** Adds a class of function values, which `IsFunction` knows. */
+	functionClass(name: string): void {
+		this.functionClasses.push(name);
+		this.provided.set('IsFunction', () => {
+			const names = this.functionClasses.map((c) => `"${c}"`).join(', ');
+			const lines = [
+				"' Whether a value is a function value: an object of a class made for them.",
+				'Public Function IsFunction(ByVal value As Variant) As Boolean',
+				'\tSelect Case TypeName(value)',
+				`\t\tCase ${names}`,
+				'\t\t\tIsFunction = True',
+				'\tEnd Select',
+				'End Function',
+			];
+			return { uses: [], lines };
+		});
+	}
+
 	/** Gives a procedure of the table the text this program needs, asked for at the end. */
 	provide(procedure: string, text: () => SupportProcedure): void {
 		this.provided.set(procedure, text);
@@ -92,6 +122,13 @@ export class SupportLibrary {
 	/** The names of every procedure the module can hold. */
 	static readonly all: readonly string[] = Object.keys(PROCEDURES);
 
+	/** Whether a procedure of the module has several parameters. */
+	static takesMany(procedure: string): boolean {
+		const { lines = [] } = Object.hasOwn(PROCEDURES, procedure) ? PROCEDURES[procedure]! : {};
+		const head = lines.find((l) => l.startsWith('Public ')) ?? '';
+		return head.includes(',') || head.includes('ParamArray');
+	}
+
 	private use(procedure: string): void {
 		if (this.used.has(procedure)) return;
 		const p = this.replaced[procedure] ?? PROCEDURES[procedure];
@@ -102,16 +139,26 @@ export class SupportLibrary {
 
 	/**
 	 * The factory of a class whose constructor takes arguments: `NewC(a, b)` makes a `C` and
-	 * calls its `init` procedure with them (when it has one). The last `optional` of them may be left out.
+	 * calls its `init` procedure with them (when it has one). The last `optional` of them may be left
+	 * out, and those at the places `changed` are arrays that the constructor changes.
 	 */
-	factory(cls: string, init: string, params: number, optional: number): string {
+	factory(
+		cls: string,
+		init: string,
+		params: number,
+		optional: number,
+		changed: readonly number[] = [],
+	): string {
 		const key = cls.toLowerCase();
 		const known = this.factories.get(key);
 		if (known) return `${this.name}.${known.name}`;
 		const name = this.names.fresh(`New${cls}`);
 		const args = Array.from({ length: params }, (_, i) => `a${i + 1}`);
 		const list = args
-			.map((a, i) => `${i >= params - optional ? 'Optional ' : ''}ByVal ${a} As Variant`)
+			.map(
+				(a, i) =>
+					`${i >= params - optional ? 'Optional ' : ''}${changed.includes(i) ? 'ByRef' : 'ByVal'} ${a} As Variant`,
+			)
 			.join(', ');
 		const lines = [
 			`' A new ${cls}, ${

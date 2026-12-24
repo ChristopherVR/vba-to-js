@@ -157,6 +157,13 @@ export class Heap<E> {
 		return done;
 	}
 
+	/** A holder gets the changes of its array that another one has seen. */
+	show(to: Holder, from: Holder): void {
+		const seen = this.stale.get(keyOf(from));
+		const missed = this.stale.get(keyOf(to));
+		for (const c of missed?.keys() ?? []) if (!seen?.has(c)) missed?.delete(c);
+	}
+
 	/** Says that a variable has what an item has, or an array that is nowhere in the list. */
 	approach(cell: Holder, item: Holder): void {
 		this.near.add(pair(keyOf(cell), keyOf(item)));

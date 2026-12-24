@@ -14,6 +14,7 @@ import { objectStatic } from './object-statics';
 import { atom, PREC, stringOut, wrap, type Out } from '../syntax';
 import { maybe, tupleType, valuesOf } from '../shapes';
 import { dictType, listType, typeNamed, VARIANT, type VbaType } from '../types';
+import { parametersOf } from '../value-functions';
 
 const BOOLEAN = typeNamed('Boolean');
 
@@ -258,7 +259,8 @@ export class CollectionWriter {
 				optional++;
 			else break;
 		}
-		const factory = this.support.factory(vbaIdentifier(name), init, ctor.params.length, optional);
+		const { count, changed } = parametersOf(ctor);
+		const factory = this.support.factory(vbaIdentifier(name), init, count, optional, changed);
 		this.x.ctx.substitute(
 			e,
 			`VBA's New takes no arguments: ${factory} makes the ${name} and calls its ${init}`,
