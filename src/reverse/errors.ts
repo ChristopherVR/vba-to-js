@@ -7,7 +7,6 @@
 //   resumed at the label that follows the `try`.
 // Any other `try` is written by the substitutes (substitutes/try.ts).
 import type * as B from '@babel/types';
-import type { VbaComment } from './comments';
 import type { StatementWriter } from './statements';
 
 /** `Err.<name>(...)` as a statement. */
@@ -54,7 +53,8 @@ export class ErrorWriter {
 		const name = pragma && /^On Error GoTo ([A-Za-z][A-Za-z0-9_]*)$/i.exec(pragma.text)?.[1];
 		if (!name || !pragma || pragma.line < (s.loc?.start.line ?? 0) - 1) return false;
 		const end = s.loc?.end.line ?? 0;
-		this.pendingComments.set(name, this.st.ctx.comments.within(end));
+		this.st.ctx.comments.within(end);
+		this.regions.set(name, fn.body.loc);
 		this.st.ctx.comments.reached(end);
 		this.st.proc.handlers.push({ label: name, body: fn.body.body, resume: 'Next' });
 		return true;
@@ -85,8 +85,8 @@ export class ErrorWriter {
 	private handlerTry(s: B.TryStatement, label: string): void {
 		this.st.list(s.block.body, false, s.block.loc?.end.line);
 		const end = s.loc?.end.line ?? 0;
-		// Comments inside the catch belong to the handler: take them now, write them there.
-		const inCatch = this.st.ctx.comments.within(end);
+		// Comments inside the catch belong to the handler: they are written there.
+		this.st.ctx.comments.within(end);
 		this.st.ctx.comments.reached(end);
 		const next = this.st.ctx.comments.peek();
 		const resume =
@@ -98,11 +98,11 @@ export class ErrorWriter {
 		);
 		if (isErrCall(body.at(-1), 'Clear', this.st)) body = body.slice(0, -1);
 		this.st.proc.handlers.push({ label, body, resume });
-		this.pendingComments.set(label, inCatch);
+		this.regions.set(label, s.handler?.body.loc);
 	}
 
-	/** Comments that were inside each handler's `catch`. */
-	private readonly pendingComments = new Map<string, VbaComment[]>();
+	/** Where each handler's body is, whose comments are written with it. */
+	private readonly regions = new Map<string, B.Node['loc']>();
 
 	/** Writes the handlers after the procedure's statements. */
 	writeHandlers(): void {
@@ -110,15 +110,14 @@ export class ErrorWriter {
 		for (const h of proc.handlers) {
 			this.st.w.line(`Exit ${proc.exitKeyword}`);
 			this.st.w.line(`${h.label}:`, true);
-			for (const c of this.pendingComments.get(h.label) ?? []) {
-				if (c.kind === 'pragma') this.st.w.line(c.text);
-				else this.st.w.comment(c.text);
-			}
+			const region = this.regions.get(h.label);
+			const back = region ? this.st.ctx.comments.from(region.start.line) : null;
 			proc.inHandler = true;
 			try {
-				this.st.list(h.body, !h.resume);
+				this.st.list(h.body, !h.resume, region?.end.line);
 			} finally {
 				proc.inHandler = false;
+				back?.();
 			}
 			if (h.resume) this.st.w.line(`Resume ${h.resume}`);
 		}

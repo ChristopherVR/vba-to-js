@@ -21,6 +21,9 @@ import { declare, defaultStore, isConstant } from './variables';
 
 const LABEL = /^(?:[A-Za-z][A-Za-z0-9_]*|\d+):$/;
 
+/** The statements that end with a line of their own in VBA (`Next`, `End If`). */
+const BLOCK = /^(If|For|ForOf|ForIn|While|DoWhile|Switch|Try|Block|Labeled)Statement$/;
+
 export class StatementWriter {
 	readonly x: ExpressionWriter;
 	readonly loops = new LoopWriter(this);
@@ -74,6 +77,8 @@ export class StatementWriter {
 		if (declaration) {
 			this.w.line(declaration);
 			this.nestedStatics.delete(c.text);
+		} else if (c.kind === 'conditional') {
+			this.w.conditional(c.text);
 		} else if (c.kind === 'pragma') {
 			this.w.line(c.text, LABEL.test(c.text.trim()));
 			this.lastPragma = { text: c.text.trim(), line: c.endLine };
@@ -94,6 +99,18 @@ export class StatementWriter {
 		this.ctx.comments.reached(endLine);
 	}
 
+	/** The comment after the `{` on `line`, on the header just written; `first` is what the block starts with. */
+	heading(line: number | undefined, first: B.Node | undefined): void {
+		if (line !== undefined && first?.loc?.start.line !== line) this.beside(line);
+	}
+
+	/** The comment after the code on `line`, on the VBA line just written. */
+	beside(line: number | undefined): void {
+		if (line === undefined || this.ctx.comments.peekTrailing(line)?.kind !== 'comment') return;
+		const c = this.ctx.comments.trailing(line);
+		if (c) this.w.appendComment(c.text);
+	}
+
 	/** Writes the lines of a simple statement, with its trailing comment (a pragma replaces it). */
 	line(n: B.Node, ...lines: string[]): void {
 		this.lead(n);
@@ -112,7 +129,11 @@ export class StatementWriter {
 
 	/** A block of statements; `tail` when the block ends the procedure. */
 	list(stmts: readonly B.Statement[], tail: boolean, endLine?: number): void {
-		for (let i = 0; i < stmts.length;) i += this.statement(stmts, i, tail);
+		for (let i = 0; i < stmts.length;) {
+			i += this.statement(stmts, i, tail);
+			const last = stmts[i - 1];
+			if (last && BLOCK.test(last.type)) this.beside(last.loc?.end.line);
+		}
 		if (endLine !== undefined) this.close(endLine);
 	}
 
@@ -128,6 +149,7 @@ export class StatementWriter {
 
 	/** A statement body (a block or a single statement) one level deeper, in its own scope. */
 	body(s: B.Statement, tail: boolean, start?: () => void): void {
+		if (s.type === 'BlockStatement') this.heading(s.loc?.start.line, s.body[0]);
 		this.nested(() =>
 			this.proc.scoped(() => {
 				start?.();
@@ -292,6 +314,7 @@ export class StatementWriter {
 		}
 		this.lead(s);
 		this.emit(`With ${this.x.text(d.init)}`);
+		this.heading(s.loc?.start.line, first);
 		this.ctx.comments.reached(first.loc?.end.line ?? 0);
 		this.proc.withs.push(d.id.name);
 		try {

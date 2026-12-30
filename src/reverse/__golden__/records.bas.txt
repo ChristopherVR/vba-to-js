@@ -9,7 +9,6 @@ Public Enum Shape
 End Enum
 
 Public Type Point
-
     X As Double
     Y As Double
 End Type

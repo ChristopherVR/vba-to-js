@@ -9,6 +9,7 @@ import type {
 } from 'vba-interpreter/lang';
 import { call, exprStmt, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
+import { commentText } from './comments';
 import { at } from './context';
 import { dropsObjects, endTest, holdsObject, subjectSlot } from './lifetime';
 import { Selection } from './select';
@@ -26,28 +27,27 @@ export class ControlTranslator {
 	}
 
 	ifStatement(s: IfStatement): Stmt[] {
-		const header = this.body.ctx.comments.trailingOn(s.span.start.line);
+		const { comments } = this.body.ctx;
+		const single = s.span.start.line === s.span.end.line;
+		const whole = single ? comments.trailingOn(s.span.start.line) : undefined;
 		const build = (i: number): IfStmt => {
 			const branch = s.branches[i];
 			if (!branch) throw new Error('if without branches');
-			const nextStart =
-				s.branches[i + 1]?.span.start.offset ??
-				s.elseBody?.[0]?.span.start.offset ??
-				s.span.end.offset;
-			const then = this.body.list(branch.body, nextStart, branch.span.start.line);
-			const rest =
-				i + 1 < s.branches.length
-					? build(i + 1)
-					: s.elseBody
-						? this.body.list(s.elseBody, s.span.end.offset, s.elseBody[0]?.span.start.line ?? 0)
-						: undefined;
+			const last = i + 1 >= s.branches.length;
+			const end = last
+				? this.body.elseStart(branch.body, branch.condition.span.end.offset, s)
+				: (s.branches[i + 1] as typeof branch).span.start.offset;
+			const heading = whole ?? this.body.heading(branch.body, end);
+			const then = this.body.list(branch.body, end, branch.span.start.line);
+			const other = last && s.elseBody ? this.body.elseList(s.elseBody, s) : undefined;
 			return {
 				kind: 'if',
 				test: this.body.proc.jumps.condition(this.test(branch.condition)),
 				then,
-				else: rest,
+				else: last ? other?.body : build(i + 1),
+				elseHeading: other?.heading,
 				at: at(branch.span),
-				trailing: i === 0 && header ? header.text : undefined,
+				heading: heading && commentText(heading),
 			};
 		};
 		return [build(0)];
@@ -68,6 +68,8 @@ export class ControlTranslator {
 		// A variable the block does not assign is its own alias; anything else is evaluated once.
 		const simple =
 			s.object.kind === 'Name' &&
+			// The lines that are not compiled need the block for their `.Member`.
+			!this.body.ctx.comments.isConditional(s.span.start.offset, s.span.end.offset) &&
 			// A record is reached through its variable in VBA, so the alias follows reassignment.
 			(this.x.typeOf(s.object).kind === 'udt' ||
 				(subject.kind === 'id' &&

@@ -8,6 +8,7 @@ import type {
 	EnumDeclaration,
 	EventDeclaration,
 	Parameter,
+	Span,
 	TypeDeclaration,
 	VariableDeclaration,
 } from 'vba-interpreter/lang';
@@ -16,6 +17,7 @@ import { tsIdentifier } from '../bridge/names';
 import { assign, call, id, member, str, type ClassMember, type Expr, type Stmt } from '../ts/ast';
 import { at, type ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
+import { commentText } from './comments';
 import { pragma } from './jumps';
 import { holdsObject } from './lifetime';
 import { NULL_TEXT } from './null-text';
@@ -50,12 +52,28 @@ export class DeclarationTranslator {
 			kind: 'enum',
 			name: tsName(d.name.name),
 			exported: exported && d.scope !== 'Private',
+			heading: this.heading(d.members[0]?.span ?? d.span),
 			members: d.members.map((m) => ({
 				name: m.name.name,
 				value: m.value ? this.x.expr(m.value) : undefined,
+				...this.beside(m.span),
 			})),
+			after: this.ctx.comments.before(d.span.end.offset).map(commentText),
 			at: at(d.span),
 		};
+	}
+
+	/** The comment on the first line of a Type or an Enum, before its first item. */
+	private heading(item: Span): string | undefined {
+		const c = this.ctx.comments.heading(item.start.offset);
+		return c && commentText(c);
+	}
+
+	/** The comments above an item of a Type or an Enum, and the one beside it. */
+	private beside(item: Span): { before: string[]; trailing: string | undefined } {
+		const before = this.ctx.comments.before(item.start.offset).map(commentText);
+		const c = this.ctx.comments.trailingOn(item.end.line);
+		return { before, trailing: c && commentText(c) };
 	}
 
 	/**
@@ -66,10 +84,13 @@ export class DeclarationTranslator {
 		const udt = this.ctx.module.udts.find((u) => u.declaration === d);
 		if (!udt) return [];
 		const isExported = exported && d.scope !== 'Private';
-		const fields = udt.fields.map((f) => ({
+		const heading = this.heading(d.members[0]?.span ?? d.span);
+		const fields = udt.fields.map((f, i) => ({
 			name: f.name,
 			type: slotType(this.x, f, this.ctx.types.ts(this.ctx.facts.ranks.typed(f))),
+			...this.beside(d.members[i]?.span ?? d.span),
 		}));
+		const after = this.ctx.comments.before(d.span.end.offset).map(commentText);
 		const object: Expr = {
 			kind: 'object',
 			entries: udt.fields.map((f) => {
@@ -105,7 +126,9 @@ export class DeclarationTranslator {
 				kind: 'interface',
 				name: tsName(d.name.name),
 				exported: isExported,
+				heading,
 				fields,
+				after,
 				at: at(d.span),
 			},
 			{

@@ -10,6 +10,9 @@ export const HELPERS_MODULE = 'vba-to-js/helpers';
 /** The comment prefix that carries a VBA line through TypeScript verbatim (`// @vba Option Explicit`). */
 export const PRAGMA = '@vba';
 
+/** Marks a line that conditional compilation leaves out (`// @vba:off Dim h As Long`). */
+export const INACTIVE = '@vba:off';
+
 /** A reserved static class field for VBA project visibility, which TypeScript cannot declare. */
 export const FRIEND_METADATA = '@vba:friend';
 

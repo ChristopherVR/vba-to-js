@@ -290,14 +290,16 @@ export class ModuleWriter {
 		this.st.lead(s);
 		const w = this.ctx.writer;
 		w.line(`${visibility} Enum ${vbaIdentifier(d.id.name)}`);
+		this.st.heading(d.loc?.start.line, d.members[0]);
 		this.ctx.comments.reached(d.loc?.start.line ?? 0);
 		w.nested(() => {
 			for (const m of d.members) {
 				const name = this.ctx.name(m.id.type === 'Identifier' ? m.id.name : m.id.value, m.id);
 				this.st.line(m, m.initializer ? `${name} = ${this.st.x.text(m.initializer)}` : name);
 			}
+			this.st.close(d.loc?.end.line ?? 0);
 		});
-		this.st.close(d.loc?.end.line ?? 0);
 		w.line('End Enum');
+		this.st.beside(d.loc?.end.line);
 	}
 }

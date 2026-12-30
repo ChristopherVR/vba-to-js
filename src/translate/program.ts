@@ -256,7 +256,9 @@ export function translateModules(
 			module.basic ||
 			ctx.isForm ||
 			module.kind === 'document' ||
-			(ctx.isClass && module.consts.length > 0) ||
+			(ctx.isClass &&
+				(module.consts.length > 0 ||
+					module.ast.members.some((m) => m.kind === 'DeclareStatement'))) ||
 			ctx.scopeMembers.size ||
 			nameAttribute ||
 			base ||

@@ -116,6 +116,35 @@ continues reading the original pragmas when present and restores missing options
 directive. Other comment-carried information still requires preserving those comments; this
 does not imply reversal of general emitted JavaScript or minified bundles.
 
+## Comments and conditional compilation
+
+Every comment is written once, where it was: before a statement, at the end of its line, on the
+first or last line of a block (`If`, `Else`, `Case`, `For`, `Loop`, `End With`), or beside a
+member of an `Enum` or `Type`. It comes back at the same place. A comment on a line that has no
+TypeScript of its own, such as `Exit Sub ' done` before an error handler, moves to the nearest
+line that has.
+
+Only one branch of a `#If` block is compiled, for the constants given (`constants`, by default those
+of 64-bit Office on Windows). The rest of the block stays beside it as comments, and VBA written
+from the translation has every branch again:
+
+```ts
+// @vba #If VBA7 Then
+let handle: LongPtr = 0;
+// @vba #Else
+// @vba:off Private handle As Long
+// @vba #End If
+```
+
+A `// @vba:off` line is a line of VBA that was not compiled. Neither translation reads it: after a
+change to the code beside it, change it too. The lines of a block become ordinary comments, and
+only the branch that is compiled is code, when they can no longer stand around what they held:
+
+- the block holds a `Static` variable or a declaration that moves, together with other statements;
+- it begins or ends between the `Exit Sub` and the label of an error handler, or around `Resume`;
+- the program was translated with `constants` of its own, which the VBA text does not have;
+- the TypeScript was edited so that the lines no longer give the same program.
+
 ## Types
 
 | VBA                                                                              | TypeScript                                                    |

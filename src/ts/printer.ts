@@ -14,6 +14,7 @@ export interface PrintResult {
 
 interface Trailed {
 	readonly trailing?: string | undefined;
+	readonly heading?: string | undefined;
 }
 
 const typed = (type: string | undefined): string => (type ? `: ${typeText(type)}` : '');
@@ -32,11 +33,15 @@ export class TsPrinter {
 
 	/** A line, then the comment trailing it: its first line at the end, the rest below. */
 	private line(text: string, s: Trailed, at?: SourceAt): void {
-		if (s.trailing === undefined) {
+		this.ended(text, s.trailing, at);
+	}
+
+	private ended(text: string, comment: string | undefined, at?: SourceAt): void {
+		if (comment === undefined) {
 			this.w.line(text, at);
 			return;
 		}
-		const [first, ...rest] = commentLines(s.trailing);
+		const [first, ...rest] = commentLines(comment);
 		this.w.line(`${text} //${first}`, at);
 		for (const more of rest) this.w.line(`//${more}`);
 	}
@@ -51,13 +56,35 @@ export class TsPrinter {
 	}
 
 	/** `{`, the body indented, `}` and what follows it. */
-	private block(head: string, body: readonly Stmt[], at?: SourceAt, tail = '}'): void {
-		this.w.line(head === '' ? '{' : `${head} {`, at);
+	private block(
+		head: string,
+		body: readonly Stmt[],
+		at?: SourceAt,
+		s: Trailed = {},
+		tail = '}',
+	): void {
+		this.ended(head === '' ? '{' : `${head} {`, s.heading, at);
 		this.w.indent();
 		this.statements(body);
 		this.w.trimBlank();
 		this.w.dedent();
-		this.w.line(tail);
+		this.line(tail, s);
+	}
+
+	/** The lines of an interface or an enum, each with its comments. */
+	private listed<T extends { readonly before?: readonly string[] | undefined } & Trailed>(
+		s: Trailed & { readonly after?: readonly string[] | undefined },
+		items: readonly T[],
+		text: (item: T) => string,
+	): void {
+		this.w.indent();
+		for (const item of items) {
+			for (const c of item.before ?? []) this.comment(c);
+			this.line(text(item), item);
+		}
+		for (const c of s.after ?? []) this.comment(c);
+		this.w.dedent();
+		this.line('}', s);
 	}
 
 	private statement(s: Stmt): void {
@@ -93,6 +120,7 @@ export class TsPrinter {
 							`${head} = ${printExpr(s.init.callee)}(${fn.async ? 'async ' : ''}(${printParams(fn.params)}) =>`,
 							fn.body,
 							at,
+							s,
 							'});',
 						);
 						return;
@@ -112,6 +140,7 @@ export class TsPrinter {
 						: 'for (;;)',
 					s.body,
 					at,
+					s,
 				);
 				return;
 			case 'forOf':
@@ -119,13 +148,14 @@ export class TsPrinter {
 					`for ${s.await ? 'await ' : ''}(${printExpr(s.left)} of ${printExpr(s.right)})`,
 					s.body,
 					at,
+					s,
 				);
 				return;
 			case 'while':
-				this.block(`while (${printExpr(s.test)})`, s.body, at);
+				this.block(`while (${printExpr(s.test)})`, s.body, at, s);
 				return;
 			case 'doWhile':
-				this.block('do', s.body, at, `} while (${printExpr(s.test)});`);
+				this.block('do', s.body, at, s, `} while (${printExpr(s.test)});`);
 				return;
 			case 'switch':
 				this.switchStatement(s);
@@ -144,11 +174,11 @@ export class TsPrinter {
 				this.tryStatement(s);
 				return;
 			case 'block':
-				this.block('', s.body, at);
+				this.block('', s.body, at, s);
 				return;
 			case 'labeled':
 				this.w.line(`${binding(s.label)}:`, at);
-				this.statement(s.body);
+				this.statement(s.trailing === undefined ? s.body : ({ ...s.body, trailing: s.trailing } as Stmt));
 				return;
 			case 'comment':
 				this.comment(s.text, at);
@@ -161,6 +191,7 @@ export class TsPrinter {
 					`${exported(s)}${s.async ? 'async ' : ''}function ${binding(s.name)}(${printParams(s.params)})${typed(s.returnType)}`,
 					s.body,
 					at,
+					s,
 				);
 				return;
 			case 'class':
@@ -170,19 +201,16 @@ export class TsPrinter {
 				this.line(`${exported(s)}type ${binding(s.name)} = ${typeText(s.type)};`, s, at);
 				return;
 			case 'interface':
-				this.w.line(`${exported(s)}interface ${binding(s.name)} {`, at);
-				this.w.indent();
-				for (const f of s.fields) this.w.line(`${propertyKey(f.name)}${typed(f.type)};`);
-				this.w.dedent();
-				this.w.line('}');
+				this.ended(`${exported(s)}interface ${binding(s.name)} {`, s.heading, at);
+				this.listed(s, s.fields, (f) => `${propertyKey(f.name)}${typed(f.type)};`);
 				return;
 			case 'enum':
-				this.w.line(`${exported(s)}enum ${binding(s.name)} {`, at);
-				this.w.indent();
-				for (const m of s.members)
-					this.w.line(`${propertyKey(m.name)}${m.value ? ` = ${printExpr(m.value, 2)}` : ''},`);
-				this.w.dedent();
-				this.w.line('}');
+				this.ended(`${exported(s)}enum ${binding(s.name)} {`, s.heading, at);
+				this.listed(
+					s,
+					s.members,
+					(m) => `${propertyKey(m.name)}${m.value ? ` = ${printExpr(m.value, 2)}` : ''},`,
+				);
 				return;
 			case 'import':
 				this.importDeclaration(s);
@@ -190,36 +218,38 @@ export class TsPrinter {
 		}
 	}
 
-	private ifStatement(s: IfStmt, keyword: string): void {
-		this.line(`${keyword} (${printExpr(s.test)}) {`, s, s.at);
+	/** An `if`; the comment after the last `}` of the chain is the first one's. */
+	private ifStatement(s: IfStmt, keyword: string, end: Trailed = s): void {
+		this.ended(`${keyword} (${printExpr(s.test)}) {`, s.heading, s.at);
 		this.w.indent();
 		this.statements(s.then);
 		this.w.trimBlank();
 		this.w.dedent();
 		const other = s.else;
 		if (other === undefined) {
-			this.w.line('}');
+			this.line('}', end);
 		} else if (!Array.isArray(other)) {
-			this.ifStatement(other as IfStmt, '} else if');
+			this.ifStatement(other as IfStmt, '} else if', end);
 		} else {
-			this.w.line('} else {');
+			this.ended('} else {', s.elseHeading);
 			this.w.indent();
 			this.statements(other as readonly Stmt[]);
 			this.w.trimBlank();
 			this.w.dedent();
-			this.w.line('}');
+			this.line('}', end);
 		}
 	}
 
 	private switchStatement(s: Extract<Stmt, { kind: 'switch' }>): void {
-		this.w.line(`switch (${printExpr(s.subject)}) {`, s.at);
+		this.ended(`switch (${printExpr(s.subject)}) {`, s.heading, s.at);
 		this.w.indent();
 		for (const c of s.cases) {
-			if (c.tests.length === 0) this.w.line('default: {');
+			if (c.tests.length === 0) this.ended('default: {', c.heading);
 			else {
-				c.tests.forEach((t, i) =>
-					this.w.line(`case ${printExpr(t)}:${i === c.tests.length - 1 ? ' {' : ''}`),
-				);
+				c.tests.forEach((t, i) => {
+					const last = i === c.tests.length - 1;
+					this.ended(`case ${printExpr(t)}:${last ? ' {' : ''}`, last ? c.heading : undefined);
+				});
 			}
 			this.w.indent();
 			this.statements(c.body);
@@ -228,7 +258,7 @@ export class TsPrinter {
 			this.w.line('}');
 		}
 		this.w.dedent();
-		this.w.line('}');
+		this.line('}', s);
 	}
 
 	private tryStatement(s: Extract<Stmt, { kind: 'try' }>): void {
@@ -251,7 +281,7 @@ export class TsPrinter {
 			this.w.trimBlank();
 			this.w.dedent();
 		}
-		this.w.line('}');
+		this.line('}', s);
 	}
 
 	private classDeclaration(s: Extract<Stmt, { kind: 'class' }>): void {
@@ -289,6 +319,7 @@ export class TsPrinter {
 					`${head}(${printParams(m.params as readonly Param[])})${typed(m.returnType)}`,
 					m.body,
 					m.at,
+					m,
 				);
 			}
 		}

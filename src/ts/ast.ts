@@ -14,6 +14,15 @@ interface Located {
 	readonly at?: SourceAt | undefined;
 	/** A `//` comment written after the node on its last line (without the slashes). */
 	readonly trailing?: string | undefined;
+	/** A `//` comment after the `{` of a block. */
+	readonly heading?: string | undefined;
+}
+
+/** A field of an interface or a member of an enum, with the comments of its own lines. */
+interface Listed {
+	readonly name: string;
+	readonly before?: readonly string[] | undefined;
+	readonly trailing?: string | undefined;
 }
 
 export type Expr =
@@ -90,12 +99,15 @@ export interface IfStmt extends Located {
 	readonly then: readonly Stmt[];
 	/** The else part: statements, or an `else if`. */
 	readonly else?: readonly Stmt[] | IfStmt | undefined;
+	/** A `//` comment after `else {`. */
+	readonly elseHeading?: string | undefined;
 }
 
 export interface SwitchCase {
 	/** The case values; empty for `default`. */
 	readonly tests: readonly Expr[];
 	readonly body: readonly Stmt[];
+	readonly heading?: string | undefined;
 }
 
 export type Stmt =
@@ -164,13 +176,16 @@ export type Stmt =
 			readonly kind: 'interface';
 			readonly name: string;
 			readonly exported?: boolean | undefined;
-			readonly fields: readonly { readonly name: string; readonly type: string }[];
+			readonly fields: readonly (Listed & { readonly type: string })[];
+			/** Comments after the last field. */
+			readonly after?: readonly string[] | undefined;
 	  })
 	| (Located & {
 			readonly kind: 'enum';
 			readonly name: string;
 			readonly exported?: boolean | undefined;
-			readonly members: readonly { readonly name: string; readonly value?: Expr | undefined }[];
+			readonly members: readonly (Listed & { readonly value?: Expr | undefined })[];
+			readonly after?: readonly string[] | undefined;
 	  })
 	| (Located & {
 			readonly kind: 'typeAlias';

@@ -83,9 +83,9 @@ export class ProcedureWriter {
 		w.line(
 			`${spec.visibility ? `${spec.visibility} ` : ''}${isStatic ? 'Static ' : ''}${kind} ${spec.name}${suffix ?? ''}(${list})${returns}`,
 		);
-		this.ctx.comments.reached(
-			node.body.type === 'BlockStatement' ? (node.body.loc?.start.line ?? 0) : 0,
-		);
+		const opens = node.body.type === 'BlockStatement' ? node.body : null;
+		if (opens) st.heading(opens.loc?.start.line, opens.body[0]);
+		this.ctx.comments.reached(opens?.loc?.start.line ?? 0);
 
 		let body = params.dropOptionalSetup(unwrapLifetimes(bodyOf(node), this.ctx));
 		body = unwrapMachineCleanup(body, this.ctx);
@@ -121,9 +121,10 @@ export class ProcedureWriter {
 			// return in the main body may therefore fall through to that exit.
 			st.list(body, proc.handlers.length === 0);
 			if (nested.length === 0) st.errors.writeHandlers();
+			if (nested.length === 0 && opens) st.close(opens.loc?.end.line ?? 0);
 		});
 		if (nested.length > 0) this.subroutines(nested, proc, st);
-		if (node.body.type === 'BlockStatement') st.close(node.body.loc?.end.line ?? 0);
+		if (opens) st.close(opens.loc?.end.line ?? 0);
 		// A formatter may have moved a marker into a trailing comment. Never
 		// drop the storage declaration, even when its marker was not consumed.
 		if (st.nestedStatics.size)
@@ -131,6 +132,7 @@ export class ProcedureWriter {
 				for (const line of st.nestedStatics.values()) w.line(line);
 			});
 		w.line(`End ${proc.exitKeyword}`);
+		st.beside(node.loc?.end.line);
 		this.ctx.comments.reached(node.loc?.end.line ?? 0);
 	}
 

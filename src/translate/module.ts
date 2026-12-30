@@ -6,7 +6,7 @@ import type { ModuleMember, Span } from 'vba-interpreter/lang';
 import type { BoundProcedure } from 'vba-interpreter/semantic';
 import { PRAGMA } from '../bridge/names';
 import { call, exprStmt, id, str, type ClassMember, type Stmt } from '../ts/ast';
-import { commentStmt } from './body';
+import { commentStmt, commentText } from './comments';
 import { ClassMetadata } from './class-metadata';
 import { at, type ModuleContext } from './context';
 import { DeclarationTranslator } from './declarations';
@@ -43,6 +43,7 @@ export class ModuleTranslator {
 		const module = this.ctx.module;
 		const ast = module.ast;
 		if (ast.header) this.push(pragmaLines(this.x.sourceText(ast.header)), ast.header.span, true);
+		if (this.ctx.isClass) this.settleSplit();
 		for (const m of ast.members) this.member(m);
 		const rest = this.ctx.comments.rest().map(commentStmt);
 		const exact = this.exact.write();
@@ -129,12 +130,35 @@ export class ModuleTranslator {
 			into.push({ kind: 'blank' });
 		const trailing = this.ctx.comments.trailingOn(span.end.line);
 		const list = [...items];
-		const last = list.at(-1);
-		if (trailing && last && last.kind !== 'blank')
-			list[list.length - 1] = { ...last, trailing: trailing.text } as Item;
-		else if (trailing) list.push(commentStmt(trailing));
+		if (trailing) {
+			// A setter, a factory or accessors come after the declaration the comment is about.
+			const made = (i: Item): boolean => ['function', 'get', 'set'].includes(i.kind);
+			const isProcedure = list.some((i) => made(i) && 'at' in i && i.at?.line === span.start.line);
+			let own = list.length - 1;
+			while (!isProcedure && own > 0 && made(list[own] as Item)) own--;
+			const item = list[own];
+			if (item && item.kind !== 'blank' && item.kind !== 'comment')
+				list[own] = { ...item, trailing: commentText(trailing) } as Item;
+			else list.push(commentStmt(trailing));
+		}
 		into.push(...list);
 		this.lastLine = span.end.line;
+		const next = this.ctx.module.ast.members.find((m) => m.span.start.offset > span.start.offset);
+		for (const c of this.ctx.comments.closing(next?.span.start.offset ?? Number.POSITIVE_INFINITY)) {
+			into.push(commentStmt(c));
+			this.lastLine = c.span.end.line;
+		}
+	}
+
+	/** A `#If` block with members of the class and declarations beside it is not one place here. */
+	private settleSplit(): void {
+		const members = new Set(['VariableDeclaration', 'EventDeclaration', 'ProcedureDeclaration']);
+		for (const { from, to } of this.ctx.comments.outermost) {
+			const held = this.ctx.module.ast.members
+				.filter((m) => m.span.start.offset > from && m.span.end.offset < to)
+				.map((m) => members.has(m.kind));
+			if (held.includes(true) && held.includes(false)) this.ctx.comments.settle(from + 1, -1);
+		}
 	}
 
 	private member(m: ModuleMember): void {
@@ -215,6 +239,7 @@ export class ModuleTranslator {
 					body: t.body,
 					exported: bp.isPublic,
 					at: where,
+					heading: t.heading,
 				},
 			];
 		}
@@ -223,7 +248,14 @@ export class ModuleTranslator {
 		if (!this.ctx.isForm && name === 'class_initialize' && bp.params.length === 0) {
 			return [
 				...statics,
-				{ kind: 'constructor', name: 'constructor', params: [], body: t.body, at: where },
+				{
+					kind: 'constructor',
+					name: 'constructor',
+					params: [],
+					body: t.body,
+					at: where,
+					heading: t.heading,
+				},
 			];
 		}
 		const kind = form.style === 'accessor' ? (bp.kind === 'PropertyGet' ? 'get' : 'set') : 'method';
@@ -239,6 +271,7 @@ export class ModuleTranslator {
 				body: t.body,
 				access,
 				at: where,
+				heading: t.heading,
 			},
 		];
 	}

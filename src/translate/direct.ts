@@ -7,6 +7,7 @@ import type { Expression, Statement } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import type { BoundProcedure, BoundProgram, StaticType } from 'vba-interpreter/semantic';
 import { call, type Expr, type Stmt } from '../ts/ast';
+import type { CommentIndex } from '../front/comments';
 import type { BodyTranslator } from './body';
 import { basicStore, coerceLet, storeReference } from './coerce';
 import { at } from './context';
@@ -51,7 +52,11 @@ export class DirectReturns {
 	private constructor(private readonly returnable: ReadonlySet<Statement>) {}
 
 	/** Direct returns for the procedure, or null when it needs a result variable. */
-	static for(bound: BoundProgram, proc: BoundProcedure): DirectReturns | null {
+	static for(
+		bound: BoundProgram,
+		proc: BoundProcedure,
+		comments: CommentIndex,
+	): DirectReturns | null {
 		if (proc.kind !== 'Function' && proc.kind !== 'PropertyGet') return null;
 		const returnable = new Set<Statement>();
 		let ok = true;
@@ -62,6 +67,13 @@ export class DirectReturns {
 				// variable to distinguish that from explicitly returning zero.
 				const previous = list[i - 1];
 				if (isExit(s) && (!previous || !assignsResult(bound, previous))) ok = false;
+				// One `return` cannot be half in a `#If` block.
+				if (
+					isExit(s) &&
+					previous &&
+					comments.isConditional(previous.span.end.offset, s.span.start.offset)
+				)
+					ok = false;
 				if (assignsResult(bound, s)) {
 					if ((last && tail) || isExit(list[i + 1])) returnable.add(s);
 					else ok = false;
@@ -103,12 +115,7 @@ export class DirectReturns {
 		});
 		if (isExit(list[i + 1])) {
 			const trailing = body.ctx.comments.trailingOn(s.span.end.line);
-			if (trailing)
-				out.push({
-					kind: 'comment',
-					text: trailing.text,
-					at: at(trailing.span),
-				});
+			if (trailing) body.attachTrailing(out, trailing);
 			return 2;
 		}
 		return 1;

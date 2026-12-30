@@ -17,10 +17,13 @@ export interface CapturedLine {
 	readonly depth: number;
 	readonly text: string;
 	readonly atColumnOne: boolean;
+	readonly conditional?: boolean;
 }
 
 export class VbaWriter {
 	private readonly out: string[] = [];
+	/** The lines of conditional compilation, by their place in `out`. */
+	private readonly conditions = new Set<number>();
 	private depth = 0;
 	/** Set after a comment that continues onto the next line. */
 	private open = false;
@@ -44,6 +47,32 @@ export class VbaWriter {
 			this.out.push(`${this.unit.repeat(this.depth)}'`);
 		this.open = text.trimStart().startsWith("'") && CONTINUES.test(text);
 		this.out.push(text === '' ? '' : (atColumnOne ? '' : this.unit.repeat(this.depth)) + text);
+	}
+
+	/** Writes a line of conditional compilation, or one that it leaves out, as it was. */
+	conditional(text: string): void {
+		const capture = this.captures.at(-1);
+		if (capture) {
+			capture.lines.push({ depth: 0, text, atColumnOne: true, conditional: true });
+			return;
+		}
+		this.line(text, true);
+		this.conditions.add(this.out.length - 1);
+		this.open = false;
+	}
+
+	/** The outermost `#If` blocks (and the lines between them), each as the places of its lines. */
+	conditionalBlocks(): number[][] {
+		const blocks: number[][] = [];
+		let depth = 0;
+		for (const i of this.conditions) {
+			const line = (this.out[i] ?? '').trim();
+			if (depth === 0) blocks.push([]);
+			blocks.at(-1)?.push(i);
+			if (/^#If\b/i.test(line)) depth++;
+			else if (/^#End\s*If\b/i.test(line) && depth > 0) depth--;
+		}
+		return blocks;
 	}
 
 	/** Writes a blank line, unless the last line is blank or nothing was written yet. */
@@ -115,16 +144,22 @@ export class VbaWriter {
 		try {
 			for (const l of lines) {
 				this.depth = base + l.depth;
-				this.line(l.text, l.atColumnOne);
+				if (l.conditional) this.conditional(l.text);
+				else this.line(l.text, l.atColumnOne);
 			}
 		} finally {
 			this.depth = base;
 		}
 	}
 
-	/** The text written, with a final line break and no trailing blank lines. */
-	text(): string {
+	/**
+	 * The text written, with a final line break and no trailing blank lines; the lines at the places
+	 * `settled` are comments.
+	 */
+	text(settled: readonly number[] = []): string {
 		while (this.out.at(-1) === '') this.out.pop();
-		return this.out.join(this.newline) + this.newline;
+		const out = [...this.out];
+		for (const i of settled) out[i] = `' ${out[i] ?? ''}`.trimEnd();
+		return out.join(this.newline) + this.newline;
 	}
 }

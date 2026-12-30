@@ -145,6 +145,11 @@ export class JumpTranslator {
 		const label = statements[h] as Extract<Statement, { kind: 'Label' }>;
 		const regionEnd = resume >= 0 ? resume : h - 1;
 		const offsetOf = (i: number): number => (statements[i] as Statement).span.start.offset;
+		// `Exit Sub`, the label and `Resume` have no lines of their own: a `#If` block around one
+		// of them cannot stand anywhere.
+		const { comments } = this.body.ctx;
+		comments.settleBetween(offsetOf(h - 1), offsetOf(h));
+		if (resume >= 0 || shape.next) comments.settleBetween(offsetOf(statements.length - 1), endOffset);
 		const out = this.body.list(statements.slice(0, k), offsetOf(k));
 		const text = this.x.sourceText(onError).trim();
 		// `Err.nextHandler` clears it itself.
@@ -166,7 +171,7 @@ export class JumpTranslator {
 			this.recovery = [];
 			const recovery = this.body.list(
 				statements.slice(h + 1, -1),
-				offsetOf(statements.length - 1),
+				endOffset,
 				label.span.end.line,
 			);
 			out.push(
@@ -188,6 +193,9 @@ export class JumpTranslator {
 			offsetOf(regionEnd),
 			onError.span.end.line,
 		);
+		// Before the handler, as in the source: comments are handed out in that order.
+		const cleanup =
+			resume >= 0 ? this.body.list(statements.slice(resume, h - 1), exit.span.start.offset) : [];
 		const handlerBody = statements.slice(h + 1, resume >= 0 ? -1 : undefined);
 		const prefix = this.body.proc.exitPrefix;
 		this.body.proc.exitPrefix = () => [this.errCall('Clear')];
@@ -199,7 +207,7 @@ export class JumpTranslator {
 			...this.body.endObjects(),
 			...this.body.list(
 				handlerBody,
-				resume >= 0 ? (statements.at(-1) as Statement).span.start.offset : endOffset,
+				endOffset,
 				label.span.end.line,
 			),
 		];
@@ -212,9 +220,7 @@ export class JumpTranslator {
 			handler: handled,
 			at: at(onError.span),
 		});
-		if (resume >= 0) {
-			out.push(...this.body.list(statements.slice(resume, h - 1), exit.span.start.offset));
-		}
+		out.push(...cleanup);
 		return out;
 	}
 

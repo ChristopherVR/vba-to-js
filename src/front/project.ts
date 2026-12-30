@@ -89,7 +89,7 @@ export class VbaProject {
 		const key = module.name.toLowerCase();
 		let index = this.comments.get(key);
 		if (!index) {
-			index = new CommentIndex(module.ast.trivia, this.source(module.name));
+			index = new CommentIndex(module.ast, this.source(module.name));
 			this.comments.set(key, index);
 		}
 		return index;

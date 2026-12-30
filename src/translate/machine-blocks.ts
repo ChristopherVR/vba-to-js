@@ -18,6 +18,7 @@ import {
 import type { BodyTranslator } from './body';
 import { isLoopUntil } from './loops';
 import { declaredClasses } from './coerce';
+import { BLOCKS } from './comments';
 import { at } from './context';
 import { eachMode, noElement, walksItself } from './each-end';
 import { isHelper } from './held';
@@ -94,7 +95,23 @@ export class MachineBlocks {
 		}
 	}
 
+	/** The comments before `offset`, as a step of their own: they stay where they are. */
+	private remarks(offset: number) {
+		const out: Stmt[] = [];
+		this.body.leading(offset, 0, out);
+		if (out.length) this.step(this.name(), out);
+	}
+
+	/** The statements of a block, with the comments up to where it ends. */
+	private inside(statements: readonly Statement[], end: number) {
+		this.list(statements);
+		this.remarks(end);
+	}
+
 	private statement(s: Statement) {
+		if (s.kind in BLOCKS || s.kind === 'If' || s.kind === 'Label') {
+			this.remarks(s.span.start.offset);
+		}
 		switch (s.kind) {
 			case 'Label':
 				this.steps.push({
@@ -169,12 +186,16 @@ export class MachineBlocks {
 							.reduce((l, r) => binary('||', l, r));
 			const next = tests[i + 1] ?? otherwise;
 			this.branch(tests[i]!, test, next);
-			this.list(branch.body);
+			this.inside(
+				branch.body,
+				branches[i + 1]?.span.start.offset ??
+					this.body.elseStart(branch.body, branch.span.start.offset, s),
+			);
 			if (next !== end) this.step(this.name('join'), this.go(end));
 		});
 		if (s.elseBody) {
 			this.step(otherwise);
-			this.list(s.elseBody);
+			this.inside(s.elseBody, s.span.end.offset);
 		}
 		this.step(end, this.body.endObjects());
 	}
@@ -190,7 +211,7 @@ export class MachineBlocks {
 			this.branch(top, this.body.control.test(cond.expression), end, cond.mode === 'Until');
 		else this.step(top);
 		if (s.kind === 'DoLoop') this.exits.push({ kind: 'Do', target: end });
-		this.list(s.body);
+		this.inside(s.body, s.span.end.offset);
 		if (s.kind === 'DoLoop') this.exits.pop();
 		if (post)
 			this.branch(
@@ -227,7 +248,7 @@ export class MachineBlocks {
 		this.branch(this.name('for'), endTest(this.x, begin, s.start, s.end, s.step), end);
 		this.step(first);
 		this.exits.push({ kind: 'For', target: end });
-		this.list(s.body);
+		this.inside(s.body, s.span.end.offset);
 		this.exits.pop();
 		this.branch(
 			this.name(s.nextCounter ? 'nextNamed' : 'next'),
@@ -301,7 +322,7 @@ export class MachineBlocks {
 		this.branch(fetch, more(), end);
 		this.step(first);
 		this.exits.push({ kind: 'For', target: end });
-		this.list(s.body);
+		this.inside(s.body, s.span.end.offset);
 		this.exits.pop();
 		// An element the Next cannot store leaves the loop, so it is the Next that fetches it.
 		this.branch(this.name(s.nextCounter ? 'nextEachNamed' : 'nextEach'), more(), first, true);
@@ -340,7 +361,7 @@ export class MachineBlocks {
 			end.push(exprStmt(call(hold, [slot])));
 		}
 		this.step(this.name(record ? 'withRecord' : 'with'), begin);
-		this.list(s.body);
+		this.inside(s.body, s.span.end.offset);
 		this.step(this.name('endWith'), [...end, ...this.body.endObjects()]);
 	}
 }

@@ -13,7 +13,7 @@ import { legalNames, type Planned } from './legal-names';
 import { ModuleWriter } from './module';
 import { identifiersIn, NameAllocator } from './names-alloc';
 import { qualifyLibrary, withoutMarks } from './own-names';
-import { verifyVbaOutput } from './output';
+import { conditionalText, verifyVbaOutput } from './output';
 import type {
 	ResolvedReverseOptions,
 	ReversedModule,
@@ -129,7 +129,7 @@ function written(
 		const ctx = new ModuleContext(info, program, bag, resolved, generated);
 		try {
 			new ModuleWriter(ctx).write();
-			const code = ctx.writer.text();
+			const code = conditionalText(ctx.writer, ctx.basic);
 			verifyVbaOutput(code, info.kind, ctx.procedures, ctx.basic);
 			planned.set(info.name, ctx.procedures);
 			modules.push({

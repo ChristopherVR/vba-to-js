@@ -76,8 +76,15 @@ export class SelectWriter {
 		this.st.lead(s);
 		const big = this.x.sub.bigints.subject(s.discriminant);
 		this.st.emit(`Select Case ${big ? 'True' : this.x.text(s.discriminant)}`);
+		this.st.heading(s.loc?.start.line, s.cases[0]);
 		this.st.ctx.comments.reached(s.loc?.start.line ?? 0);
-		const groups: { tests: string[] | null; body: B.Statement[]; end: number | undefined }[] = [];
+		const groups: {
+			tests: string[] | null;
+			body: B.Statement[];
+			end: number | undefined;
+			/** The case that opens the body. */
+			from: B.SwitchCase;
+		}[] = [];
 		let tests: string[] = [];
 		let isElse = false;
 		s.cases.forEach((c) => {
@@ -88,6 +95,7 @@ export class SelectWriter {
 				tests: isElse ? null : tests,
 				body: caseBody(c.consequent),
 				end: c.loc?.end.line,
+				from: c,
 			});
 			tests = [];
 			isElse = false;
@@ -100,6 +108,7 @@ export class SelectWriter {
 			for (const g of groups) {
 				this.st.nested(() => {
 					this.w.line(g.tests ? `Case ${g.tests.join(', ')}` : 'Case Else');
+					this.st.heading(g.from.loc?.start.line, g.body[0]);
 					this.st.nested(() => this.st.proc.scoped(() => this.st.list(g.body, tail, g.end)));
 				});
 			}
@@ -239,15 +248,18 @@ export class SelectWriter {
 			this.x.ctx.info.functions.has(subject.callee.name.toLowerCase()) &&
 			!text.endsWith(')');
 		this.w.line(`Select Case ${text}${call ? '()' : ''}`);
+		for (const c of this.st.ctx.comments.before(end.loc?.start.line ?? 0)) this.st.comment(c);
 		this.st.ctx.comments.reached(end.loc?.start.line ?? 0);
 		for (const b of branches) {
 			this.st.nested(() => {
 				this.w.line(b.tests ? `Case ${b.tests.join(', ')}` : 'Case Else');
 				const body = b.body.type === 'BlockStatement' ? b.body.body : [b.body];
+				this.st.heading(b.body.loc?.start.line, body[0]);
 				this.inCase(body, tail, b.body.loc?.end.line);
 			});
 		}
 		this.w.line('End Select');
+		this.st.beside(end.loc?.end.line);
 		this.st.ctx.comments.reached(end.loc?.end.line ?? 0);
 		return true;
 	}

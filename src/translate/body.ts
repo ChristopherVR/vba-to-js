@@ -9,6 +9,7 @@ import { call, exprStmt, str, type Expr, type Stmt } from '../ts/ast';
 import { rootOf } from '../order/left-loops';
 import { isHelper } from './held';
 import { AssignTranslator } from './assign';
+import { BLOCKS, commentStmt, commentText } from './comments';
 import { StorageStatements } from './storage';
 import { at, type ProcedureContext } from './context';
 import { ControlTranslator } from './control';
@@ -32,17 +33,6 @@ const SAME_OBJECTS = new Set<Statement['kind']>([
 	'End',
 	'AttributeStatement',
 ]);
-
-/** Both apostrophes and Rem introduce ordinary comments. Escape a leading
- * pragma so the reverse translator keeps it as comment text. */
-const commentText = (c: SourceComment): string =>
-	/^ ?@vba\b/i.test(c.text) ? `  ${c.text}` : c.text;
-
-export const commentStmt = (c: SourceComment): Stmt => ({
-	kind: 'comment',
-	text: commentText(c),
-	at: at(c.span),
-});
 
 /** Whether what a statement itself writes to is a place JavaScript can assign to. */
 function assignable(s: Stmt): boolean {
@@ -119,7 +109,14 @@ export class BodyTranslator {
 				out.splice(before, 0, { kind: 'blank' });
 			const skip = this.proc.direct ? this.proc.direct.returnAt(statements, i, out, this) : 0;
 			if (skip > 0) i += skip - 1;
-			else out.push(...this.statement(s));
+			else {
+				const body = 'body' in s && s.kind in BLOCKS ? s.body : 'cases' in s ? s.cases : null;
+				const heading =
+					body && this.ctx.comments.heading(body[0]?.span.start.offset ?? s.span.end.offset);
+				const made = this.statement(s);
+				if (heading) this.attachHeading(made, heading, s);
+				out.push(...made);
+			}
 			const trailing = this.ctx.comments.trailingOn(s.span.end.line);
 			if (trailing) this.attachTrailing(out, trailing);
 			line = s.span.end.line;
@@ -128,7 +125,52 @@ export class BodyTranslator {
 		return out;
 	}
 
-	private attachTrailing(out: Stmt[], c: SourceComment): void {
+	/** The comment on the header line of a block with `body`, which ends at `end`. */
+	heading(body: readonly Statement[], end: number): SourceComment | undefined {
+		return this.ctx.comments.heading(Math.min(body[0]?.span.start.offset ?? end, end));
+	}
+
+	/** Where the last branch before an `Else` ends: at the Else line, or at the end of the block. */
+	elseStart(
+		body: readonly Statement[],
+		header: number,
+		s: { readonly elseBody: readonly Statement[] | null; readonly span: Statement['span'] },
+	): number {
+		const end = s.span.end.offset;
+		if (!s.elseBody) return end;
+		const from = body.at(-1)?.span.end.offset ?? header;
+		return this.ctx.comments.elseBefore(from, s.elseBody[0]?.span.start.offset ?? end);
+	}
+
+	/** The statements after `Else` or `Case Else`, and the comment beside that word. */
+	elseList(
+		body: readonly Statement[],
+		s: { readonly span: Statement['span'] },
+	): { readonly body: Stmt[]; readonly heading: string | undefined } {
+		const end = s.span.end.offset;
+		const heading = this.heading(body, end);
+		return {
+			body: this.list(body, end, body[0]?.span.start.line ?? 0),
+			heading: heading && commentText(heading),
+		};
+	}
+
+	/** Puts a header's comment on the block a statement became, or before what it became. */
+	private attachHeading(made: Stmt[], c: SourceComment, s: Statement): void {
+		const kinds = BLOCKS[s.kind] ?? [];
+		for (let i = made.length - 1; i >= 0; i--) {
+			const one = made[i] as Stmt;
+			const inner = one.kind === 'labeled' ? one.body : one;
+			if (!kinds.includes(inner.kind)) continue;
+			const headed = { ...inner, heading: commentText(c) } as Stmt;
+			made[i] = one.kind === 'labeled' ? { ...one, body: headed } : headed;
+			return;
+		}
+		made.unshift(commentStmt(c));
+	}
+
+	/** Puts the comment on a statement's last line after what it became. */
+	attachTrailing(out: Stmt[], c: SourceComment): void {
 		const last = out[out.length - 1];
 		const text = commentText(c);
 		if (

@@ -151,6 +151,8 @@ export class ClassWriter {
 	): void {
 		this.st.lead(s);
 		this.w.line(`${visibility} Type ${vbaIdentifier(d.id.name)}`);
+		this.st.heading(d.body.loc?.start.line, d.body.body[0]);
+		this.ctx.comments.reached(d.loc?.start.line ?? 0);
 		this.w.nested(() => {
 			for (const m of d.body.body) {
 				if (m.type !== 'TSPropertySignature' || m.key.type !== 'Identifier') {
@@ -170,9 +172,10 @@ export class ClassWriter {
 				const clause = auto && t.object ? ` As New ${t.name}` : asClause(t);
 				this.st.line(m, `${vbaIdentifier(name)}${dimsOf(init, t, this.st)}${clause}`);
 			}
+			this.st.close(d.loc?.end.line ?? 0);
 		});
-		this.st.close(d.loc?.end.line ?? 0);
 		this.w.line('End Type');
+		this.st.beside(d.loc?.end.line);
 	}
 
 	/** A class: the members of a class module. */

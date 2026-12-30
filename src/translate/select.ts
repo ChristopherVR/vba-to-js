@@ -4,8 +4,9 @@
 import type { CaseTest, Expression, SelectCaseStatement } from 'vba-interpreter/lang';
 import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import { READ_VALUE } from '../bridge/async';
-import { binary, call, castTo, id, type Expr, type IfStmt, type Stmt } from '../ts/ast';
+import { binary, call, castTo, id, type Expr, type IfStmt, type Stmt, type SwitchCase } from '../ts/ast';
 import type { BodyTranslator } from './body';
+import { commentStmt, commentText } from './comments';
 import { at } from './context';
 import { endsAbruptly } from './jumps';
 import { endTest } from './lifetime';
@@ -64,7 +65,13 @@ export class Selection {
 				? { type: VARIANT, cat: 'variant' as const }
 				: {}),
 		};
-		if (this.switchable(s, subject)) return this.asSwitch(s, subject);
+		const { comments } = this.body.ctx;
+		const { start, end: stop } = s.span;
+		const first = s.cases[0]?.span.start.offset ?? stop.offset;
+		// What is above the first Case, which can be `#Else`, another Select Case and `#End If`.
+		const split = comments.isConditional(start.offset, first);
+		const above = comments.before(first).map(commentStmt);
+		if (!split && this.switchable(s, subject)) return [...above, ...this.asSwitch(s, subject)];
 		const pre: Stmt[] = [];
 		let value = subject;
 		// A Case expression can mutate even a plain variable used as the selector.
@@ -72,7 +79,9 @@ export class Selection {
 		const hasDynamicTest = s.cases.some((clause) =>
 			clause.tests.some((test) => test.kind === 'CaseRange' || !this.isConstant(test.value)),
 		);
-		if (hasDynamicTest || read || !isPlain(s.subject)) {
+		// The lines that are not compiled have a Case, so the block comes back as Select Case.
+		const conditional = comments.isConditional(start.offset, stop.offset);
+		if (hasDynamicTest || read || conditional || !isPlain(s.subject)) {
 			const name = this.body.proc.fresh('selected');
 			// A constant's type is its literal, and TypeScript narrows a Boolean to the value it was
 			// given: neither may be compared with another value.
@@ -90,18 +99,20 @@ export class Selection {
 			value = { ...subject, expr: id(name) };
 			this.body.ctx.waits?.like(value.expr, subject.expr);
 		}
+		pre.push(...above);
 		const clauses = s.cases;
+		let elseHeading: string | undefined;
 		const build = (i: number): IfStmt | Stmt[] | undefined => {
 			const clause = clauses[i];
 			if (!clause) {
-				return s.elseBody
-					? this.body.list(s.elseBody, s.span.end.offset, s.elseBody[0]?.span.start.line ?? 0)
-					: undefined;
+				const other = s.elseBody && this.body.elseList(s.elseBody, s);
+				elseHeading = other?.heading;
+				return other?.body;
 			}
 			const end =
 				clauses[i + 1]?.span.start.offset ??
-				s.elseBody?.[0]?.span.start.offset ??
-				s.span.end.offset;
+				this.body.elseStart(clause.body, clause.span.start.offset, s);
+			const heading = this.body.heading(clause.body, end);
 			const tests = clause.tests.map((t) => this.test({ ...value, read: true }, t));
 			const joined = tests.reduce((a, b) => binary('||', a, b));
 			// Resuming after an error in a Case test goes on with the statements of that clause.
@@ -112,12 +123,16 @@ export class Selection {
 			});
 			const test =
 				native && subject.cat !== 'variant' ? joined : this.body.proc.jumps.condition(joined);
+			const then = this.body.list(clause.body, end, clause.span.start.line);
+			const other = build(i + 1);
 			return {
 				kind: 'if',
 				test,
-				then: this.body.list(clause.body, end, clause.span.start.line),
-				else: build(i + 1),
+				then,
+				else: other,
+				elseHeading: Array.isArray(other) ? elseHeading : undefined,
 				at: at(clause.span),
+				heading: heading && commentText(heading),
 			};
 		};
 		const chain = build(0);
@@ -186,11 +201,11 @@ export class Selection {
 
 	private asSwitch(s: SelectCaseStatement, subject: TExpr): Stmt[] {
 		this.body.proc.breakables.push('switch');
-		const cases = s.cases.map((c, i) => {
+		const cases = s.cases.map((c, i): SwitchCase => {
 			const end =
 				s.cases[i + 1]?.span.start.offset ??
-				s.elseBody?.[0]?.span.start.offset ??
-				s.span.end.offset;
+				this.body.elseStart(c.body, c.span.start.offset, s);
+			const heading = this.body.heading(c.body, end);
 			const body = this.body.list(c.body, end, c.span.start.line);
 			return {
 				tests: c.tests.map((t) =>
@@ -202,17 +217,15 @@ export class Selection {
 					),
 				),
 				body: endsAbruptly(body) ? body : [...body, { kind: 'break' } as Stmt],
+				heading: heading && commentText(heading),
 			};
 		});
 		if (s.elseBody) {
-			const body = this.body.list(
-				s.elseBody,
-				s.span.end.offset,
-				s.elseBody[0]?.span.start.line ?? 0,
-			);
+			const { body, heading } = this.body.elseList(s.elseBody, s);
 			cases.push({
 				tests: [],
 				body: endsAbruptly(body) ? body : [...body, { kind: 'break' } as Stmt],
+				heading,
 			});
 		}
 		this.body.proc.breakables.pop();

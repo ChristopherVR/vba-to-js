@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.202](./0.1.202) | 2026-12-31 | Document modules, events, comments and `#If` blocks come back as they were.            |
 | [0.1.161](./0.1.161) | 2026-12-24 | Most of the TypeScript that had no VBA form, and no silently rounded numbers.          |
 | [0.1.160](./0.1.160) | 2026-12-24 | Regular expressions, JSON and BigInt back to VBA, and names Office accepts.            |
 | [0.1.159](./0.1.159) | 2026-12-24 | Inheritance, static members, generators and local classes back to VBA.                 |
