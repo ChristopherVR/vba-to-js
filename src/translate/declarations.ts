@@ -17,6 +17,7 @@ import { tsIdentifier } from '../bridge/names';
 import { assign, call, id, member, str, type ClassMember, type Expr, type Stmt } from '../ts/ast';
 import { at, type ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
+import { impliedType } from '../order/event-params';
 import { commentText } from './comments';
 import { pragma } from './jumps';
 import { holdsObject } from './lifetime';
@@ -273,7 +274,8 @@ export class DeclarationTranslator {
 	/** The TypeScript type of a parameter written in a declaration with no bound symbol. */
 	private paramType(p: Parameter): string {
 		const t = p.asClause?.type;
-		const type = t ? this.ctx.types.named(t) : this.ctx.imports.type('Variant');
+		const { types } = this.ctx;
+		const type = t ? types.named(t) : types.declaration(impliedType(this.ctx.module, p), p);
 		return p.isArray ? `${type}[]` : type;
 	}
 }

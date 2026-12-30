@@ -1,0 +1,30 @@
+import { type LongPtr, Debug } from './vba-helpers.js';
+
+// @vba #If VBA7 Then
+let handle: LongPtr = 0;
+// @vba #Else
+// @vba:off Private handle As Long ' before Office 2010
+// @vba #End If
+export function Main() {
+	// @vba     #If Mac Then
+	// @vba:off         Debug.Print "Mac"
+	// @vba     #Else
+	Debug.Print('Windows', handle); // the default
+	// @vba     #End If
+}
+
+Attribute VB_Name = "Module1"
+
+#If VBA7 Then
+Private handle As LongPtr
+#Else
+Private handle As Long ' before Office 2010
+#End If
+Public Sub Main()
+    #If Mac Then
+        Debug.Print "Mac"
+    #Else
+    Debug.Print "Windows"; handle ' the default
+    #End If
+End Sub
+

@@ -7,6 +7,7 @@ import type {
 	BoundProcedure,
 	CallSite,
 	ParamSymbol,
+	StaticType,
 } from 'vba-interpreter/semantic';
 import { textOperand, variantExpr, nativeNumber } from './numeric-variant';
 import { givesValue } from '../order/paren';
@@ -346,6 +347,19 @@ export class ArgumentTranslator {
 		return param.optional && param.type.kind === 'variant'
 			? call(this.x.helper('optionalValue'), [value])
 			: value;
+	}
+
+	/** An argument of RaiseEvent, for a parameter of `type` (null: one that takes no conversion). */
+	raised(e: Expression, type: StaticType | null, ref: boolean): Expr {
+		if (!ref) return type ? this.x.coerced(e, type) : this.x.expr(e);
+		const reference = this.refs.reference(e);
+		if (!type) return reference;
+		// A value that is no variable is converted in a cell of its own.
+		if (isHelper(this.x, reference, 'ref') || isHelper(this.x, reference, 'refCopy'))
+			return this.refs.temporary(e, this.x.coerced(e, type), false);
+		return type.kind === 'variant' || this.refs.isNarrower(e, type)
+			? this.refs.lent(e, reference)
+			: this.refs.converted(e, reference, type);
 	}
 
 	/** An object parameter takes no other value, which a Variant can turn out to be. */

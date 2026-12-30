@@ -128,13 +128,9 @@ Only one branch of a `#If` block is compiled, for the constants given (`constant
 of 64-bit Office on Windows). The rest of the block stays beside it as comments, and VBA written
 from the translation has every branch again:
 
-```ts
-// @vba #If VBA7 Then
-let handle: LongPtr = 0;
-// @vba #Else
-// @vba:off Private handle As Long
-// @vba #End If
-```
+<<< @/examples/translate-conditional.ts
+
+<<< @/examples/translate-conditional.output.txt [output]
 
 A `// @vba:off` line is a line of VBA that was not compiled. Neither translation reads it: after a
 change to the code beside it, change it too. The lines of a block become ordinary comments, and

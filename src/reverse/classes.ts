@@ -349,6 +349,8 @@ export class ClassWriter {
 		const t =
 			this.ctx.program.typeOf(e.type === 'TSNamedTupleMember' ? e.elementType : e) ?? VARIANT;
 		const passing = t.ref || t.byRef || t.array ? '' : 'ByVal ';
+		const short = shortType(this.ctx, label, t);
+		if (short !== undefined) return `${passing}${vbaIdentifier(label)}${short}`;
 		return `${passing}${vbaIdentifier(label)}${t.array ? '()' : ''} As ${t.name}`;
 	}
 

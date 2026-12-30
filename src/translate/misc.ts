@@ -9,6 +9,7 @@ import type {
 } from 'vba-interpreter/lang';
 import { STATIC_PROCEDURE } from '../bridge/names';
 import { call, id, member, type Expr, type Stmt } from '../ts/ast';
+import { eventParamType } from '../order/event-params';
 import type { BodyTranslator } from './body';
 import { at } from './context';
 import { declareVariable } from './locals';
@@ -134,7 +135,9 @@ export class MiscTranslator {
 		const refs = (event && this.ctx.facts.eventRefs.get(event)) ?? new Set<number>();
 		const args = s.args.map((a, i) => {
 			if (!a.value) return id('undefined');
-			return refs.has(i) ? this.x.calls.args.refs.reference(a.value) : this.x.expr(a.value);
+			const p = event?.parameters[i];
+			const type = p ? eventParamType(this.ctx.bound, this.ctx.module, p) : null;
+			return this.x.calls.args.raised(a.value, type, refs.has(i));
 		});
 		const raise = call(member(this.x.calls.objects.get(id('this'), name, true), 'raise'), args);
 		this.ctx.waits?.raises.add(raise);

@@ -11,12 +11,14 @@ import type {
 	ReDimClause,
 	ReDimStatement,
 } from 'vba-interpreter/lang';
+import { vtOfScalar, type StaticType } from 'vba-interpreter/semantic';
 import { storageVtOf } from '../repr';
 import { array, assign, exprStmt, lit, method, prop, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
 import { LowerError } from '../errors';
 import { InitialValues } from '../init';
+import { eventParamType } from '../../../order/event-params';
 import { isInert } from '../../../order/runs-code';
 import type { StatementScope } from './context';
 import { outputParts } from './output';
@@ -36,9 +38,15 @@ export class MiscLowerer {
 
 	raiseEvent(s: RaiseEventStatement): JsStmt[] {
 		const sources = s.args.map((a) => a.value);
-		const refs = s.args.map((a) =>
-			a.value ? this.L.calls.args.reference(a.value) : rtCall('tmp', lit(null)),
-		);
+		const { bound, module } = this.L.ctx;
+		const name = s.name.name.toLowerCase();
+		const event = module.events.find((e) => e.name.toLowerCase() === name);
+		const refs = s.args.map((a, i) => {
+			if (!a.value) return rtCall('tmp', lit(null));
+			const p = event?.parameters[i];
+			const type = p ? eventParamType(bound, module, p) : null;
+			return this.raised(a.value, type, p?.passing === 'ByVal');
+		});
 		return [
 			exprStmt(
 				this.L.settle(
@@ -46,6 +54,14 @@ export class MiscLowerer {
 				),
 			),
 		];
+	}
+
+	/** An argument of RaiseEvent: a variable, or a value converted to the parameter's type. */
+	private raised(e: Expression, type: StaticType | null, byVal: boolean): JsExpr {
+		const { args } = this.L.calls;
+		if (type?.kind !== 'scalar' || (!byVal && args.isReference(e))) return args.reference(e);
+		const value = this.L.scalar(this.L.expr(e));
+		return args.cell(this.L.coerce.toStoredValue(value, vtOfScalar(type.name)), false);
 	}
 
 	error(s: ErrorStatement): JsStmt[] {
