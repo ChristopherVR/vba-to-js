@@ -137,8 +137,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 	if (t.type === 'TSTypeReference') {
 		const name = typeName(t.typeName);
 		const params = t.typeParameters?.params ?? [];
-		const library = LIBRARY[name];
-		if (library) return { type: library, unsupported: false };
+		const known = LIBRARY[name];
+		if (known) return { type: known, unsupported: false };
 		if ((name === 'VbaSuffix' || name === 'VbaDefType') && params.length === 1) {
 			const value = inner(params[0]);
 			if (!value.type || value.type.object || value.type.array) return value;
@@ -146,6 +146,15 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 				...value,
 				type: { ...value.type, declarationStyle: name === 'VbaSuffix' ? 'suffix' : 'default' },
 			};
+		}
+		if (
+			(name === 'ByRef' || name === 'WithEvents') &&
+			params.length === 1 &&
+			!names.alias?.(name)
+		) {
+			const r = inner(params[0]);
+			const mark = name === 'ByRef' ? { byRef: true } : { withEvents: true };
+			return { type: { ...(r.type ?? VARIANT), ...mark }, unsupported: r.unsupported };
 		}
 		if (name === 'Ref' && params.length === 1) {
 			const r = inner(params[0]);
@@ -182,6 +191,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		if (names.isRecordOrEnum(name)) return { type: scalar(vbaTypeName(name)), unsupported: false };
 		if (names.isBase?.(name))
 			return { type: { ...scalar('Object', true), base: name }, unsupported: false };
+		const library = names.libraryClass?.(name);
+		if (library) return { type: scalar(library, true), unsupported: false };
 		// A class of the program, or a host class (`Range`, `Collection`, `Dictionary`).
 		return { type: scalar(vbaTypeName(name), true), unsupported: false };
 	}

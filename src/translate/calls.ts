@@ -10,7 +10,7 @@ import type {
 } from 'vba-interpreter/lang';
 import type { Binding, BoundProcedure, PropertyGroup } from 'vba-interpreter/semantic';
 import { isHelper } from './held';
-import { progId } from '../bridge/library-classes';
+import { isScriptingClass } from '../bridge/library-classes';
 import { call, castTo, id, member, present, str, type Expr } from '../ts/ast';
 import { ArgumentTranslator } from './arguments';
 import type { ExpressionTranslator } from './expressions';
@@ -425,11 +425,12 @@ export class CallTranslator {
 		) {
 			return { kind: 'new', callee: this.x.helper('Collection'), args: [] };
 		}
-		this.ctx.bag.warning(
-			'unsupported',
-			`New ${e.type.name}: the class is not in the project; it is created with CreateObject`,
-			e.span,
-		);
-		return call(this.x.helper('CreateObject'), [str(progId(e.type.name))]);
+		if (!isScriptingClass(e.type.name))
+			this.ctx.bag.warning(
+				'unsupported',
+				`New ${e.type.name}: the class is not in the project; the host makes the object, as for CreateObject`,
+				e.span,
+			);
+		return call(this.x.helper('newObject'), [str(e.type.name)]);
 	}
 }

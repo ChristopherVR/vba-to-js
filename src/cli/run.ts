@@ -110,7 +110,14 @@ function vbaInputs(cmd: CliCommand): VbaModuleInput[] {
 		const isClass = extension === '.cls' || /^VERSION\s+[\d.]+\s+CLASS/im.test(source);
 		return {
 			name: vbaModuleName(path, source),
-			kind: extension === '.frm' ? 'form' : isClass ? 'class' : 'standard',
+			kind:
+				extension === '.frm'
+					? 'form'
+					: /^Attribute\s+VB_Base\s*=/im.test(source)
+						? 'document'
+						: isClass
+							? 'class'
+							: 'standard',
 			source,
 		};
 	});

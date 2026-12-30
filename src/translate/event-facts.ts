@@ -1,11 +1,26 @@
 // Which parameters of the project's events are passed as a `Ref`.
+import { implementedBy } from './members';
 import type {
 	BoundModule,
 	BoundProcedure,
 	BoundProgram,
 	EventSymbol,
 	ParamSymbol,
+	StaticType,
 } from 'vba-interpreter/semantic';
+
+/** Whether VBA lets a parameter of the type be ByVal: an array and a record never are. */
+export const isPassedByValue = (t: StaticType): boolean => t.kind !== 'array' && t.kind !== 'udt';
+
+/**
+ * Whether the code of an application or a library may call a procedure by what it is named after
+ * (`Workbook_BeforeClose`, `mBook_BeforeSave`): VBA refuses a handler whose parameters are not
+ * passed as the event declares them, so its ByRef parameters say so even when it writes none.
+ */
+export const answersOutside = (proc: BoundProcedure): boolean =>
+	proc.module.hasMe &&
+	proc.name.includes('_') &&
+	implementedBy(proc.module, proc.name) === undefined;
 
 /** The handlers of each event: `<variable>_<Event>` Subs of modules with a WithEvents variable. */
 export function handlers(bound: BoundProgram): [EventSymbol, BoundProcedure][] {

@@ -13,14 +13,13 @@ import type {
 } from 'vba-interpreter/lang';
 import { tsName } from '../bridge/identifiers';
 import { tsIdentifier } from '../bridge/names';
-import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
 import { assign, call, id, member, str, type ClassMember, type Expr, type Stmt } from '../ts/ast';
 import { at, type ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
 import { pragma } from './jumps';
 import { holdsObject } from './lifetime';
 import { NULL_TEXT } from './null-text';
-import { slotType, autoInstance, autoNew, declareVariable, newInstance } from './locals';
+import { slotType, autoInstance, autoNew, declareVariable, hooked, newInstance } from './locals';
 
 type ClassField = Extract<ClassMember, { kind: 'field' }>;
 
@@ -153,7 +152,7 @@ export class DeclarationTranslator {
 					kind: 'function',
 					name: this.ctx.generated().setter(name),
 					params: [{ name: value, type }],
-					body: [{ kind: 'expr', expr: assign(id(name), id(value)) }],
+					body: [{ kind: 'expr', expr: assign(id(name), hooked(this.x, sym, id(value))) }],
 					exported: true,
 				});
 			}
@@ -210,7 +209,9 @@ export class DeclarationTranslator {
 		const params = d.parameters
 			.map((p, i) => {
 				const type = this.paramType(p);
-				return `${tsIdentifier(p.name.name)}: ${refs.has(i) ? `${this.ctx.imports.type('Ref')}<${type}>` : type}`;
+				// Its handlers must pass each parameter as the event does.
+				const passing = refs.has(i) ? 'Ref' : p.passing === 'ByVal' || p.isArray ? null : 'ByRef';
+				return `${tsIdentifier(p.name.name)}: ${passing ? `${this.ctx.imports.type(passing)}<${type}>` : type}`;
 			})
 			.join(', ');
 		return {
@@ -249,16 +250,7 @@ export class DeclarationTranslator {
 	/** The TypeScript type of a parameter written in a declaration with no bound symbol. */
 	private paramType(p: Parameter): string {
 		const t = p.asClause?.type;
-		if (!t) return this.ctx.imports.type('Variant');
-		const builtin = t.builtin as VbaTypeName | null;
-		const spelling = builtin ? TYPE_SPELLINGS[builtin] : undefined;
-		if (spelling) {
-			if (spelling.imports.includes(spelling.ts)) this.ctx.imports.type(spelling.ts);
-			return spelling.ts;
-		}
-		const module = this.ctx.bound.module(t.name);
-		if (module && this.ctx.isOther(module.name))
-			this.ctx.imports.fromModule(module.name, module.name);
-		return module ? module.name : this.ctx.imports.type('VbObject');
+		const type = t ? this.ctx.types.named(t) : this.ctx.imports.type('Variant');
+		return p.isArray ? `${type}[]` : type;
 	}
 }

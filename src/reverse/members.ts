@@ -65,9 +65,17 @@ export class MemberWriter {
 			)
 				return atom(this.x.name(o.name));
 			if (this.proc.withs.at(-1) === o.name) return atom(`.${vbaMember(prop)}`);
-			if (this.ctx.hosts.has(o.name)) return atom(vbaIdentifier(prop));
+			if (this.ctx.hosts.has(o.name))
+				return atom(
+					this.ctx.isDocument && lower(prop) === lower(this.ctx.info.name)
+						? 'Me'
+						: vbaIdentifier(prop),
+				);
 			const ns = this.ctx.namespaces.get(o.name);
-			if (ns && (!this.ctx.handwritten || !v)) return atom(`${ns}.${vbaMember(prop)}`);
+			if (ns && (!this.ctx.handwritten || !v)) {
+				const own = this.ctx.isDocument && ns === this.ctx.info.name;
+				return atom(`${own ? 'Me' : ns}.${vbaMember(prop)}`);
+			}
 			const members = this.ctx.program.enums.get(lower(o.name));
 			if (members && !v) {
 				const ambiguous =

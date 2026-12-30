@@ -11,6 +11,7 @@ import {
 	setTime,
 	vLLng,
 } from 'vba-interpreter/runtime';
+import { progId } from '../bridge/library-classes';
 import { arrayStore, isVbArray } from './array-store';
 import { lib, VariantMath } from './library-adapter';
 import { CDbl, InStr, Replace, StrComp } from './library-text';
@@ -145,6 +146,8 @@ export const Shell = lib<(path: V, style?: V) => V>('Shell');
 export const SendKeys = lib<(keys: V, wait?: V) => void>('SendKeys');
 export const AppActivate = lib<(title: V, wait?: V) => void>('AppActivate');
 export const CreateObject = lib<(className: V, server?: V) => V>('CreateObject');
+/** `New ADODB.Recordset`: an object of a class of a library, which the host makes. */
+export const newObject = (className: string): V => CreateObject(progId(className));
 export const GetObject = lib<(path?: V, className?: V) => V>('GetObject');
 export const GetSetting = lib<(app: V, section: V, key: V, fallback?: V) => V>('GetSetting');
 export const SaveSetting = lib<(app: V, section: V, key: V, setting: V) => void>('SaveSetting');

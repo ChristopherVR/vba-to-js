@@ -16,6 +16,7 @@ import { declarationOf, fileHeader } from './file-header';
 import { ProgramFunctions } from './order/functions';
 import type { TsSource } from './source';
 
+import { vbaName, vbaNameProblem } from '../bridge/vba-names';
 import { KeyNames } from './key-names';
 import { isPlain, isStructured } from './shapes';
 import { StaticTypes } from './static-types';
@@ -84,6 +85,8 @@ export class ProgramInfo implements TypeNames {
 	/** Type aliases that stand for another type (`type Id = number`), by lower-case name. */
 	private readonly aliases = new Map<string, B.TSType>();
 	private readonly generics = new Map<string, Generic>();
+	/** The classes of libraries that aliases stand for, by lower-case name. */
+	private readonly libraries = new Map<string, string>();
 	/** What the classes of the program say they implement. */
 	private readonly implemented = new Set<string>();
 	private readonly classNames = new Set<string>();
@@ -191,7 +194,7 @@ export class ProgramInfo implements TypeNames {
 			if (handwritten) this.aliases.set(lower(d.id.name), t);
 			else if (isRecordAlias(d)) this.record(d.id.name, (t as B.TSTypeLiteral).members);
 			// `type Range = VbObject`: the translator's host classes keep their own name.
-			else if (t.type === 'TSTypeReference') this.classNames.add(lower(d.id.name));
+			else if (t.type === 'TSTypeReference') this.libraryType(d.id.name, t);
 			else this.aliases.set(lower(d.id.name), t);
 		}
 		if (d.type === 'TSEnumDeclaration') {
@@ -207,6 +210,21 @@ export class ProgramInfo implements TypeNames {
 			for (const m of members)
 				this.enumMembers.set(lower(m), (this.enumMembers.get(lower(m)) ?? 0) + 1);
 		}
+	}
+
+	/** `type DAO_Recordset = VbObject<'DAO.Recordset'>`, or `type VbMsgBoxResult = Long`, an Enum. */
+	private libraryType(name: string, t: B.TSTypeReference): void {
+		if (t.typeName.type === 'Identifier' && t.typeName.name === 'Long') {
+			this.records.add(lower(name));
+			if (!this.enums.has(lower(name))) this.enums.set(lower(name), []);
+			return;
+		}
+		this.classNames.add(lower(name));
+		const [cls] = t.typeParameters?.params ?? [];
+		if (cls?.type !== 'TSLiteralType' || cls.literal.type !== 'StringLiteral') return;
+		const parts = cls.literal.value.split('.');
+		if (parts.some(vbaNameProblem)) return;
+		this.libraries.set(lower(name), parts.map((part, i) => vbaName(part, i > 0)).join('.'));
 	}
 
 	/** The types that functions declare, where the name stands for one of them only. */
@@ -311,6 +329,10 @@ export class ProgramInfo implements TypeNames {
 		return this.generics.get(lower(name)) ?? null;
 	}
 
+	libraryClass(name: string): string | null {
+		return this.libraries.get(lower(name)) ?? null;
+	}
+
 	isImplemented(name: string): boolean {
 		return this.implemented.has(lower(name)) && this.aliases.has(lower(name));
 	}
@@ -392,7 +414,7 @@ export class ProgramInfo implements TypeNames {
 		const own: ModuleInfo = {
 			...common,
 			name,
-			kind: 'standard',
+			kind: head.isDocument ? 'document' : 'standard',
 			comments: this.outside(source, split),
 			only: null,
 			split,

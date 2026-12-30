@@ -28,6 +28,10 @@ export type NullableString = string | null;
 export type VbaSuffix<T> = T;
 /** A declaration whose type follows the module's DefInt, DefStr or other DefType statement. */
 export type VbaDefType<T> = T;
+/** A parameter that VBA declares ByRef and the procedure never writes: the value is enough. */
+export type ByRef<T> = T;
+/** A `WithEvents` variable of a sheet's or workbook's module: `name_Event` functions handle it. */
+export type WithEvents<T> = T;
 
 /**
  * A ByRef parameter the procedure writes: the caller passes a `Ref` and sees the writes. A

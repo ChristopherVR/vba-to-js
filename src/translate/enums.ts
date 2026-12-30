@@ -1,7 +1,12 @@
 // Numbers that a variable of an Enum type holds without being one of its members. VBA stores any
 // Long there; TypeScript takes a literal only from the enum, so another one is written `5 as Color`.
 import type { Expression } from 'vba-interpreter/lang';
-import type { BoundProgram, EnumMemberSymbol, StaticType } from 'vba-interpreter/semantic';
+import {
+	libraryEnum,
+	type BoundProgram,
+	type EnumMemberSymbol,
+	type StaticType,
+} from 'vba-interpreter/semantic';
 import { castTo, type Expr } from '../ts/ast';
 import type { TypeMapper } from './types';
 
@@ -33,7 +38,7 @@ export function enumLiteral(
 	expr: Expr,
 	t: StaticType,
 ): Expr {
-	if (t.kind !== 'scalar' || t.enumName === null) return expr;
+	if (t.kind !== 'scalar' || t.enumName === null || libraryEnum(t.enumName)) return expr;
 	const literal = expr.kind === 'unary' && expr.op === '-' ? expr.operand : expr;
 	if (literal.kind !== 'lit') return expr;
 	const value = Number(literal.text) * (literal === expr ? 1 : -1);

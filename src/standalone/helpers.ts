@@ -26,6 +26,7 @@ const ALWAYS = ['configureHelpers'];
 const FILE_HELPERS: ReadonlySet<string> = new Set([
 	'VbaFiles',
 	'CreateObject',
+	'newObject',
 	'ChDir',
 	'ChDrive',
 	'CurDir',

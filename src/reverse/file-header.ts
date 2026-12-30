@@ -29,7 +29,13 @@ export const isHelpersSource = (source: string, helpersModule: string): boolean 
 export function fileHeader(
 	source: TsSource,
 	helpersModule: string,
-): { name: string | null; isClass: boolean; isForm: boolean; translated: boolean } {
+): {
+	name: string | null;
+	isClass: boolean;
+	isForm: boolean;
+	isDocument: boolean;
+	translated: boolean;
+} {
 	const marker = moduleMetadata(source.program);
 	let name: string | null = marker?.name ?? null;
 	let isClass = marker?.isClass ?? false;
@@ -55,5 +61,12 @@ export function fileHeader(
 		if (vbName) name = vbName[1] as string;
 		if (/^VERSION\s+[\d.]+\s+CLASS/i.test(text)) isClass = true;
 	}
-	return { name, isClass, isForm: marker?.isForm ?? false, translated };
+	const isDocument = marker?.isDocument ?? false;
+	return {
+		name,
+		isClass: isClass && !isDocument,
+		isForm: marker?.isForm ?? false,
+		isDocument,
+		translated,
+	};
 }

@@ -27,6 +27,7 @@ import { alwaysReturns, DirectReturns } from './direct';
 import { ExpressionTranslator } from './expressions';
 import { JumpTranslator } from './jumps';
 import { heldOperands, madeReceivers } from './held';
+import { answersOutside, isPassedByValue } from './event-facts';
 import { countObjects, holdsObject, objectSlots } from './lifetime';
 import { declareVariable, initialValue, slotType } from './locals';
 import { accessorForm } from './members';
@@ -202,12 +203,17 @@ export class ProcedureTranslator {
 		const name = this.proc.localName(p);
 		if (p.paramArray) return { name, type: `${this.ctx.imports.type('Variant')}[]`, rest: true };
 		const nullable = this.ctx.facts.nullText.has(p);
-		const base = slotType(
+		const declared = slotType(
 			this.x,
 			p,
 			this.ctx.types.declaration(this.ctx.facts.ranks.typed(p), p.declaration),
 		);
-		if (this.ctx.facts.refParams.has(p)) {
+		const written = this.ctx.facts.refParams.has(p);
+		const base =
+			!written && p.passing === 'ByRef' && isPassedByValue(p.type) && answersOutside(this.bp)
+				? `${this.ctx.imports.type('ByRef')}<${declared}>`
+				: declared;
+		if (written) {
 			const type = `${this.ctx.imports.type('Ref')}<${base}>`;
 			if (!p.optional) return { name, type };
 			// An omitted Optional ByRef parameter has its own cell.

@@ -8,13 +8,13 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { throughResult } from './through-result';
-import { assign, call, id, present, str, type Expr, type Stmt } from '../ts/ast';
+import { assign, call, present, str, type Expr, type Stmt } from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { basicStore, coerceLet, storeReference } from './coerce';
 import { spanned as stmt } from './context';
 import { IndexedStores } from './indexed-stores';
 import { accessorForm, isWatched } from './members';
-import { autoInstance } from './locals';
+import { autoInstance, hooked } from './locals';
 import { isByteArray } from './types';
 import { callsOut, holdsObject } from './lifetime';
 import { nullableStore } from './null-text';
@@ -270,14 +270,10 @@ export class AssignTranslator {
 		if (
 			b?.kind === 'variable' &&
 			b.symbol.withEvents &&
-			!isWatched(b.symbol) &&
+			!(this.ctx.isClass && isWatched(b.symbol)) &&
 			s.assignment === 'Set'
 		) {
-			const hook = call(this.x.helper('hookEvents'), [
-				id('this'),
-				str(this.ctx.valueName(b.symbol.name)),
-				this.x.expr(s.value),
-			]);
+			const hook = hooked(this.x, b.symbol, this.x.expr(s.value));
 			return [stmt(assign(this.x.variable(b.symbol), hook), s)];
 		}
 		if (target.kind === 'CallOrIndex') return this.indexed.store(s, target);

@@ -44,6 +44,10 @@ export interface VbaType {
 	readonly object: boolean;
 	/** Whether the TypeScript type was `Ref<T>`: a ByRef parameter or a reference cell. */
 	readonly ref: boolean;
+	/** A parameter that is ByRef although the procedure never writes it (`ByRef<T>`). */
+	readonly byRef?: boolean;
+	/** A module variable declared `WithEvents` (`WithEvents<T>`). */
+	readonly withEvents?: boolean;
 	/** A Scripting.Dictionary standing for a Map, Set or object. */
 	readonly dict?: DictKind;
 	/** What a Dictionary or a tuple holds, as far as it is known. */
@@ -158,6 +162,8 @@ export interface TypeNames {
 	isStringEnum?(name: string): boolean;
 	/** The type a type alias stands for, when it is not a class or record name. */
 	alias?(name: string): B.TSType | null;
+	/** The class of a library an alias of `VbObject` stands for (`DAO.Recordset`). */
+	libraryClass?(name: string): string | null;
 	/** An interface or alias with type parameters, as it was written. */
 	generic?(name: string): Generic | null;
 	/** Whether a class of the program implements the interface of fields `name`. */

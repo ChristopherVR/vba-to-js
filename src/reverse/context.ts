@@ -85,7 +85,17 @@ export class ModuleContext {
 	}
 
 	get isClass(): boolean {
-		return this.info.kind !== 'standard';
+		return this.info.kind === 'class' || this.info.kind === 'form';
+	}
+
+	/** Whether a module is a sheet's or a workbook's: its members need its name before them. */
+	isDocumentModule(name: string): boolean {
+		return this.program.modules.get(lower(name))?.kind === 'document';
+	}
+
+	/** The module of a sheet or a workbook, whose host object is `Me`. */
+	get isDocument(): boolean {
+		return this.info.kind === 'document';
 	}
 
 	get isForm(): boolean {

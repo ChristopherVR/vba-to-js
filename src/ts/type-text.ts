@@ -1,8 +1,11 @@
 // The gate for type annotations. The tree carries types as text (`Ref<Long>`, `Variant[]`,
 // `(a: Long) => void`), so before the printer writes one it checks that the text is a type and
 // nothing else: names joined by `.`, type arguments, `[]`, unions and function types. Text that
-// could close the annotation and start code (`;`, `=`, braces, quotes, line breaks) never passes.
+// could close the annotation and start code (`;`, `=`, braces, line breaks) never passes. The one
+// quoted text is the dotted name of a class of a library as a type argument
+// (`VbObject<'DAO.Recordset'>`), which holds letters, digits, `_` and `.` only.
 
+const CLASS_NAME = /^'\p{L}[\p{L}\p{N}_]*(?:\.\p{L}[\p{L}\p{N}_]*)+'/u;
 const NAME = /^[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*/u;
 
 /** Thrown when the tree holds text that is not safe to print; the translator reports it. */
@@ -43,6 +46,14 @@ class TypeReader {
 		return true;
 	}
 
+	/** `'DAO.Recordset'`. */
+	private className(): boolean {
+		this.skip();
+		const m = CLASS_NAME.exec(this.text.slice(this.at));
+		this.at += m?.[0].length ?? 0;
+		return m !== null;
+	}
+
 	private type(): boolean {
 		if (!this.postfix()) return false;
 		while (this.eat('|')) if (!this.postfix()) return false;
@@ -62,7 +73,7 @@ class TypeReader {
 		if (!this.name()) return false;
 		while (this.eat('.')) if (!this.name()) return false;
 		if (this.eat('<')) {
-			do if (!this.type()) return false;
+			do if (!this.className() && !this.type()) return false;
 			while (this.eat(','));
 			return this.eat('>');
 		}

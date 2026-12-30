@@ -4,10 +4,10 @@ import type {
 	ArrayBound,
 	Parameter,
 	ProcedureDeclaration,
+	TypeRef,
 	VariableDeclarator,
 } from 'vba-interpreter/lang';
-import type { BoundProgram, StaticType } from 'vba-interpreter/semantic';
-import { progId } from '../bridge/library-classes';
+import { libraryEnum, type BoundProgram, type StaticType } from 'vba-interpreter/semantic';
 import { fixedStringAlias, validFixedStringWidth } from '../bridge/fixed-string';
 import { tsName } from '../bridge/identifiers';
 import { TYPE_SPELLINGS, type VbaTypeName } from '../bridge/types';
@@ -49,6 +49,9 @@ export type Category =
 	| 'array'
 	| 'udt';
 
+/** A class with the library that declares it, as it is written in a type literal. */
+const LIBRARY_CLASS = /^\p{L}[\p{L}\p{N}_]*(?:\.\p{L}[\p{L}\p{N}_]*)+$/u;
+
 const INT = new Set(['Byte', 'Integer', 'Long', 'LongLong', 'LongPtr']);
 
 export const isByteArray = (t: StaticType): boolean =>
@@ -78,8 +81,11 @@ export const isNumber = (c: Category): boolean => c === 'int' || c === 'float';
 
 /** Translates the binder's types for one module, recording the imports they need. */
 export class TypeMapper {
-	/** Host classes named in `As` clauses (`Range`), declared as aliases of `VbObject`. */
-	readonly hostTypes = new Set<string>();
+	/**
+	 * Types of libraries named in `As` clauses, and what each is an alias of: `Range` of
+	 * `VbObject`, `DAO_Recordset` of `VbObject<'DAO.Recordset'>`, `VbMsgBoxResult` of `Long`.
+	 */
+	readonly hostTypes = new Map<string, string>();
 	readonly fixedStringAliases = new Set<string>();
 
 	constructor(
@@ -131,7 +137,7 @@ export class TypeMapper {
 			case 'scalar': {
 				if (t.enumName !== null) {
 					const owner = this.enumOwner(t.enumName);
-					return owner ? this.declared(t.enumName, owner) : this.imports.type('Long');
+					return owner ? this.declared(t.enumName, owner) : this.libraryEnum(t.enumName);
 				}
 				const width = fixedWidth(this.bound, t);
 				if (width !== undefined) {
@@ -144,7 +150,7 @@ export class TypeMapper {
 				return spelling.ts;
 			}
 			case 'object':
-				return this.objectType(t.className, t.classModule);
+				return this.objectType(t.className, t.classModule, t.qualifiedName);
 			case 'udt':
 				return this.declared(t.udt.name, t.udt.module, true);
 			case 'array': {
@@ -155,17 +161,78 @@ export class TypeMapper {
 		}
 	}
 
-	private objectType(className: string | null, classModule: string | null): string {
+	/** An enumeration of a library (`As VbMsgBoxResult`), whose values are Long. */
+	private libraryEnum(name: string): string {
+		const type = this.imports.type('Long');
+		const alias = this.libraryAlias(name);
+		this.hostTypes.set(alias, type);
+		return alias;
+	}
+
+	/** The alias a type of a library is declared as, which no type of the project has. */
+	private libraryAlias(name: string): string {
+		let alias = tsName(name.replaceAll('.', '_'));
+		while (this.ownTypes.has(alias.toLowerCase())) alias += '_';
+		return alias;
+	}
+
+	/** The names of the project's own types, in lower case. */
+	private get ownTypes(): ReadonlySet<string> {
+		this.own ??= new Set(
+			this.bound.modules.flatMap((m) =>
+				[m.name, ...m.enums.map((e) => e.name), ...m.udts.map((u) => u.name)].map((name) =>
+					name.toLowerCase(),
+				),
+			),
+		);
+		return this.own;
+	}
+
+	private own: ReadonlySet<string> | undefined;
+
+	private objectType(
+		className: string | null,
+		classModule: string | null,
+		qualifiedName?: string,
+	): string {
 		if (className === null) return this.imports.type('VbObject');
 		if (classModule !== null) return this.declared(classModule, classModule);
 		if (className.toLowerCase() === 'collection') {
 			this.imports.helper('Collection');
 			return 'Collection';
 		}
-		const name = className.split('.').at(-1) as string;
-		this.imports.type('VbObject');
-		this.hostTypes.add(name);
-		return tsName(name);
+		const object = this.imports.type('VbObject');
+		// The library is part of what the name means: ADODB and DAO both have a Recordset.
+		const library = LIBRARY_CLASS.test(qualifiedName ?? '') ? qualifiedName : undefined;
+		const alias = library
+			? this.libraryAlias(library)
+			: tsName(className.split('.').at(-1) as string);
+		this.hostTypes.set(alias, library ? `${object}<'${library}'>` : object);
+		return alias;
+	}
+
+	/** The type an `As` clause that declares no symbol names (the parameter of an Event). */
+	named(t: TypeRef): string {
+		if (t.builtin) {
+			if (t.builtin === 'Any' || t.builtin === 'Variant') return this.imports.type('Variant');
+			const { ts, imports } = TYPE_SPELLINGS[t.builtin as VbaTypeName];
+			if (imports.includes(ts)) this.imports.type(ts);
+			return ts;
+		}
+		const last = t.parts.at(-1)?.name ?? t.name;
+		const same = (x: { readonly name: string }) => x.name.toLowerCase() === last.toLowerCase();
+		const module = this.bound.modules.find((m) => m.perInstance && same(m));
+		if (module) return this.objectType(module.name, module.name);
+		const own = this.bound.modules.find((m) => m.name.toLowerCase() === this.module.toLowerCase());
+		for (const m of [...(own ? [own] : []), ...this.bound.modules]) {
+			const declared = m.enums.find(same);
+			if (declared) return this.declared(declared.name, m.name);
+			const record = m.udts.find(same);
+			if (record) return this.declared(record.name, m.name, true);
+		}
+		const listed = libraryEnum(last);
+		if (listed) return this.libraryEnum(listed);
+		return this.objectType(last, null, t.parts.length > 1 ? t.name : undefined);
 	}
 
 	/** The element type `newArray` takes: a VBA type name, or a UDT factory. */
@@ -201,7 +268,8 @@ export class TypeMapper {
 			case 'variant':
 				return undefined;
 			case 'scalar': {
-				if (t.enumName !== null) return enumLiteral(this.bound, this, lit('0'), t);
+				if (t.enumName !== null && this.enumOwner(t.enumName))
+					return enumLiteral(this.bound, this, lit('0'), t);
 				const width = widthExpression(x, t);
 				if (width !== undefined) return call(this.imports.helper('fixedString'), [width]);
 				const spelling = TYPE_SPELLINGS[t.name as VbaTypeName];
@@ -221,7 +289,7 @@ export class TypeMapper {
 					return { kind: 'new', callee: this.imports.helper('Collection'), args: [] };
 				}
 				if (isNew && t.className !== null)
-					return call(this.imports.helper('CreateObject'), [str(progId(t.className))]);
+					return call(this.imports.helper('newObject'), [str(t.qualifiedName ?? t.className)]);
 				return this.imports.helper('Nothing');
 			case 'udt':
 				return call(this.factory(t.udt.name, t.udt.module));

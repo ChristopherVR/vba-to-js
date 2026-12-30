@@ -55,6 +55,7 @@ describe('the identifier gate', () => {
 describe('the type gate', () => {
 	it('accepts the types the translator writes', () => {
 		for (const t of [
+			"VbObject<'DAO.Recordset'>",
 			'Long',
 			'Ref<Long>',
 			'Variant[][]',
@@ -69,6 +70,9 @@ describe('the type gate', () => {
 
 	it('refuses text that could end the annotation', () => {
 		for (const t of [
+			"VbObject<'DAO.Recordset; x'>",
+			"VbObject<'a' | b()>",
+			"VbObject<'DAO.\\'x'>",
 			'Long; globalThis.x = 1',
 			'Long = 1',
 			"Long'",

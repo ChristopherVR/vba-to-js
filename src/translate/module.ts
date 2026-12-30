@@ -144,14 +144,21 @@ export class ModuleTranslator {
 			case 'OptionBase':
 			case 'OptionCompare':
 			case 'OptionPrivateModule':
-			case 'AttributeStatement':
 			case 'DefTypeStatement':
 			case 'ImplementsStatement':
 				return this.push([pragma(this.x.sourceText(m).trim(), m)], m.span, true);
+			case 'AttributeStatement': {
+				// `Attribute App.VB_VarHelpID = -1` stays after the variable it is about.
+				const [variable, attribute] = m.name.toLowerCase().split('.');
+				const ofField =
+					attribute !== undefined &&
+					this.ctx.module.variables.some((v) => v.name.toLowerCase() === variable);
+				return this.push([pragma(this.x.sourceText(m).trim(), m)], m.span, !ofField);
+			}
 			case 'ConstDeclaration':
 				return this.push(() => this.decls.constants(m, !isClass), m.span, true);
 			case 'EnumDeclaration':
-				return this.push(() => [this.decls.enumeration(m, !isClass)], m.span, true);
+				return this.push(() => [this.decls.enumeration(m, true)], m.span, true);
 			case 'TypeDeclaration':
 				return this.push(() => this.decls.record(m, !isClass), m.span, true);
 			case 'DeclareStatement':

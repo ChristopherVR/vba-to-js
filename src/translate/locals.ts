@@ -73,11 +73,16 @@ export function declareVariable(
 			]),
 		};
 	}
-	const type = slotType(
+	const declared = slotType(
 		x,
 		sym,
 		x.ctx.types.declaration(x.ctx.facts.ranks.typed(sym), sym.declaration),
 	);
+	// A class connects the events of its fields; a document's module has this type to say so.
+	const type =
+		sym.withEvents && !x.ctx.isClass
+			? `${x.ctx.imports.type('WithEvents')}<${declared}>`
+			: declared;
 	const init = initialValue(x, sym);
 	const where = sym.declaration ? at(sym.declaration.span) : undefined;
 	if (autoInstance(sym) && init) {
@@ -109,4 +114,31 @@ export function declareVariable(
 		exported: options.exported,
 		at: where,
 	};
+}
+
+/**
+ * `value` stored in a `WithEvents` variable: `hookEvents` connects its events to the class's
+ * methods, or to the functions of a sheet's or workbook's module through the module's object.
+ */
+export function hooked(x: ExpressionTranslator, sym: VariableSymbol, value: Expr): Expr {
+	if (!sym.withEvents) return value;
+	const { ctx } = x;
+	let owner: Expr = id('this');
+	if (!ctx.isClass) {
+		const handlers = [...(ctx.module.eventHandlers.get(sym.name.toLowerCase())?.values() ?? [])];
+		const places = handlers.map((p) => ctx.qualified(ctx.valueName(p.name), 'procedure'));
+		const first = places[0];
+		if (!first) return value;
+		owner =
+			first.kind === 'member'
+				? first.object
+				: {
+						kind: 'object',
+						entries: handlers.map((p) => {
+							const name = ctx.valueName(p.name);
+							return { name, value: id(name) };
+						}),
+					};
+	}
+	return call(x.helper('hookEvents'), [owner, str(ctx.valueName(sym.name)), value]);
 }

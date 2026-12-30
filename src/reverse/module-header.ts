@@ -67,19 +67,20 @@ export function writeHeader(ctx: ModuleContext): void {
 	const comments = ctx.info.source.comments;
 	if (comments.some((c) => new RegExp(`^ ?${PRAGMA} Attribute VB_Name`, 'i').test(c.value))) return;
 	const w = ctx.writer;
-	if (ctx.isClass && !ctx.isForm) {
+	const { isDocument } = ctx;
+	if (isDocument || (ctx.isClass && !ctx.isForm)) {
 		w.line('VERSION 1.0 CLASS');
 		w.line('BEGIN');
 		w.line("  MultiUse = -1  'True");
 		w.line('END');
 	}
 	w.line(`Attribute VB_Name = "${ctx.info.name}"`);
-	if (ctx.isClass) {
+	if (isDocument || ctx.isClass) {
 		for (const a of [
 			'VB_GlobalNameSpace = False',
 			'VB_Creatable = False',
-			`VB_PredeclaredId = ${ctx.isForm ? 'True' : 'False'}`,
-			'VB_Exposed = False',
+			`VB_PredeclaredId = ${isDocument || ctx.isForm ? 'True' : 'False'}`,
+			`VB_Exposed = ${isDocument ? 'True' : 'False'}`,
 		])
 			w.line(`Attribute ${a}`);
 	}

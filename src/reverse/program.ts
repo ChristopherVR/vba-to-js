@@ -27,7 +27,7 @@ import { ProgramInfo } from './program-info';
 import { parseTs, type TsSource } from './source';
 import { InvalidVbaOutput } from './writer';
 
-const EXTENSIONS = { standard: 'bas', class: 'cls', form: 'frm' } as const;
+const EXTENSIONS = { standard: 'bas', class: 'cls', form: 'frm', document: 'cls' } as const;
 
 /** At most this many files in one call. */
 export const MAX_FILES = 10_000;

@@ -24,8 +24,8 @@ export interface ReverseOptions {
 	readonly newline?: string;
 }
 
-/** The kind of VBA module a file becomes. */
-export type ReversedModuleKind = 'standard' | 'class' | 'form';
+/** The kind of VBA module a file becomes; `document` is the module of a sheet or a workbook. */
+export type ReversedModuleKind = 'standard' | 'class' | 'form' | 'document';
 
 /** One VBA module written from a TypeScript file. */
 export interface ReversedModule {
@@ -33,7 +33,7 @@ export interface ReversedModule {
 	readonly basic?: boolean;
 	/** The VBA module name. */
 	readonly name: string;
-	/** The export file name: `Name.bas` or `Name.cls`. */
+	/** The export file name: `Name.bas`, `Name.cls` or `Name.frm`. */
 	readonly fileName: string;
 	readonly kind: ReversedModuleKind;
 	/** Exported VBA source, or plain Basic source with `Option VBASupport 0` when basic is true. */

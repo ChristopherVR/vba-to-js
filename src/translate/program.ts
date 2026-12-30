@@ -224,10 +224,10 @@ export function translateModules(
 				{ kind: 'blank' },
 			);
 		}
-		const aliases: Stmt[] = [...types.hostTypes].sort().map((name) => ({
+		const aliases: Stmt[] = [...types.hostTypes.keys()].sort().map((name) => ({
 			kind: 'typeAlias',
 			name,
-			type: imports.type('VbObject'),
+			type: types.hostTypes.get(name) as string,
 		}));
 		for (const name of imports.helperNames()) used.add(name);
 		for (const proc of module.perInstance ? [] : module.procedures) {
@@ -255,6 +255,7 @@ export function translateModules(
 		if (
 			module.basic ||
 			ctx.isForm ||
+			module.kind === 'document' ||
 			(ctx.isClass && module.consts.length > 0) ||
 			ctx.scopeMembers.size ||
 			nameAttribute ||
@@ -270,7 +271,7 @@ export function translateModules(
 				value?.kind === 'StringLiteral' && !moduleNameProblem(value.value)
 					? value.value
 					: module.name;
-			const kind = ctx.isForm ? 'form' : ctx.isClass ? 'class' : 'standard';
+			const { kind } = module;
 			const dialect = module.basic ? (module.ast.basicCompatible ? ':compatible' : ':basic') : '';
 			statements.unshift(
 				exprStmt(

@@ -323,7 +323,9 @@ export class SimpleWriter {
 	private qualify(module: string, name: string): string {
 		const clash =
 			this.ctx.globals.has(name.toLowerCase()) || this.ctx.info.functions.has(name.toLowerCase());
-		return clash ? `${module}.${vbaMember(name)}` : vbaIdentifier(name);
+		return clash || this.ctx.isDocumentModule(module)
+			? `${module}.${vbaMember(name)}`
+			: vbaIdentifier(name);
 	}
 
 	/** `Foo a, b`: a call as a statement, without parentheses. */

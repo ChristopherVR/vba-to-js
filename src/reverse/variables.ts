@@ -323,7 +323,8 @@ export function declare(
 		return { text: dimmed(`${keyword} ${name} As New ${type.name}`), assign: null, redim: null };
 	}
 	const clause = helper === 'newObjectArray' && type.object ? ` As New ${type.name}` : asType;
-	const text = dimmed(`${keyword} ${name}${dims}${clause}`);
+	const events = type.withEvents ? 'WithEvents ' : '';
+	const text = dimmed(`${keyword} ${events}${name}${dims}${clause}`);
 	if (
 		isDefault(init, type, x) ||
 		dims !== '' ||

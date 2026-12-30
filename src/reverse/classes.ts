@@ -345,7 +345,8 @@ export class ClassWriter {
 		const label = e.type === 'TSNamedTupleMember' ? e.label.name : `arg${i + 1}`;
 		const t =
 			this.ctx.program.typeOf(e.type === 'TSNamedTupleMember' ? e.elementType : e) ?? VARIANT;
-		return `${t.ref ? '' : 'ByVal '}${vbaIdentifier(label)} As ${t.name}`;
+		const passing = t.ref || t.byRef || t.array ? '' : 'ByVal ';
+		return `${passing}${vbaIdentifier(label)}${t.array ? '()' : ''} As ${t.name}`;
 	}
 
 	private method(

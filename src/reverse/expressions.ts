@@ -139,6 +139,7 @@ export class ExpressionWriter {
 			// In VBA, even a local declared later can capture an unqualified imported name.
 			const needsQualifier =
 				this.ctx.handwritten ||
+				this.ctx.isDocumentModule(from.module) ||
 				from.name !== ts ||
 				this.ctx.globals.has(lower(from.name)) ||
 				this.ctx.info.functions.has(lower(from.name));

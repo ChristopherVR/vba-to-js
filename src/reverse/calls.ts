@@ -314,6 +314,13 @@ export class CallWriter {
 				const type = typeName.map((part, i) => vbaName(part, i > 0)).join('.');
 				return { text: `TypeOf ${wrap(arg(0), PREC.compare + 1)} Is ${type}`, prec: PREC.compare };
 			}
+			case 'newObject': {
+				const parts = args[0]?.type === 'StringLiteral' ? args[0].value.split('.') : [];
+				if (args.length !== 1 || !parts.length || parts.some(vbaNameProblem))
+					return this.x.unsupported(e, 'newObject needs the literal name of a class');
+				const cls = parts.map((part, i) => vbaName(part, i > 0)).join('.');
+				return { text: `New ${cls}`, prec: PREC.new };
+			}
 			case 'typedCDate':
 				return args.length === 1
 					? this.applied('CDate', args)
@@ -654,6 +661,7 @@ export class CallWriter {
 			)
 				return typeNamed('Boolean');
 			if (helper === 'declaredLength') return typeNamed('Long');
+			if (helper === 'newObject') return { ...typeNamed('Object'), object: true };
 			if (helper === 'asByteArray') return { ...typeNamed('Byte'), array: true, rank: 1 };
 			if (helper === 'finishCurrency' || helper === 'intrinsicCCur') return typeNamed('Currency');
 			if (helper === 'foldedDouble' || helper === 'finishDouble' || helper === 'intrinsicCDbl')

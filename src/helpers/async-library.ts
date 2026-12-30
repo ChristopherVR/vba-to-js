@@ -13,6 +13,7 @@ import {
 	type VbaObject,
 	type VbaSession,
 } from 'vba-interpreter/runtime';
+import { progId } from '../bridge/library-classes';
 import { vbCallAsync } from './async-members';
 import { vbSetMemberAsync, vbStoreIndexAsync } from './async-stores';
 import { readValue, readValues } from './async-values';
@@ -168,8 +169,13 @@ export async function CreateObjectAsync(className: Given, server?: Given): Promi
 	return scripting(toStr(toValue(name), session()), made.v);
 }
 
+/** `New ADODB.Recordset`, which waits for the host. */
+export const newObjectAsync = (className: string): Promise<Given> =>
+	CreateObjectAsync(progId(className));
+
 /** `New Dictionary` of a variable, field or element declared As New, which nothing waits for. */
-export function newLibraryObject(className: string): object {
+export function newLibraryObject(name: string): object {
+	const className = progId(name);
 	const made = runtime.createObject(session(), toValue(className));
 	if (made.vt !== VT.Object || !made.v) throw new VbaRuntimeError(429);
 	return scripting(className, made.v) as object;

@@ -11,7 +11,7 @@ export const WAITING_LIBRARY: ReadonlySet<string> = new Set([
 	...['MsgBox', 'InputBox', 'DoEvents', 'CallByName', 'Shell', 'SendKeys', 'AppActivate'],
 	...['CreateObject', 'GetObject', 'GetSetting', 'SaveSetting', 'DeleteSetting', 'GetAllSettings'],
 	...['Dir', 'Dir$', 'FileDateTime', 'FileLen', 'GetAttr', 'ChDir', 'FileCopy', 'Kill', 'MkDir'],
-	...['RmDir', 'SetAttr', 'Reset', 'InputBoxText'],
+	...['RmDir', 'SetAttr', 'Reset', 'InputBoxText', 'newObject'],
 ]);
 
 /** `Load` and `Unload` of a form, whose handlers and host object may wait. */
@@ -211,6 +211,7 @@ export function readsArgument(helper: string, i: number): boolean {
 /** Helpers whose result may be an object with a default member to read. */
 export const MAY_GIVE_OBJECT: ReadonlySet<string> = new Set([
 	...['vbCall', 'vbMember', 'vbIndex', 'CallByName', 'CreateObject', 'GetObject', 'predeclared'],
+	'newObject',
 	...['defaultForm', 'IIf', 'Choose', 'Switch', 'vbRequireObject', 'withArrayRefs', 'hookEvents'],
 	...['vbReceiver', 'asObject', 'loadedForms', 'heldOperand'],
 ]);

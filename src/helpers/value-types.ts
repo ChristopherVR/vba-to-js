@@ -6,9 +6,12 @@ import { session } from './session';
 /** VBA's Variant: any value. Variant code is late bound, as it is in VBA. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Variant = any;
-/** VBA's `Object`: any object, members bound at run time. */
+/**
+ * VBA's `Object`: any object, members bound at run time. `VbObject<'ADODB.Recordset'>` says which
+ * class of which library the VBA names.
+ */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type VbObject = any;
+export type VbObject<_Class extends string = string> = any;
 
 /** VBA's `Nothing`: the object reference to no object. */
 export const Nothing: VbObject = null;

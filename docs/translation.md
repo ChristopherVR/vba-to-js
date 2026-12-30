@@ -140,6 +140,11 @@ original position of a nested `Static` declaration. Scalar aliases `VbaSuffix<T>
 If the `Def` line is removed or edited, reverse translation writes an explicit `As` clause
 whenever the current default would change the declared type.
 
+A type of a library keeps its library: `As DAO.Recordset` is an alias
+`type DAO_Recordset = VbObject<'DAO.Recordset'>`, and an enumeration of a library is a number
+(`type VbMsgBoxResult = Long`). `New ADODB.Connection` is `newObject('ADODB.Connection')`, which the
+host answers as it does `CreateObject`. All of them come back as they were written.
+
 A declaration such as `Dim code As String * 4` starts with four NUL characters.
 The width can also be the simple name of a declared constant. For example,
 `Private Const CodeSize As Long = Sizes.BaseSize + 1` followed by
@@ -293,6 +298,13 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   which other modules can set, and one that nothing sets, the class calls
   `watchEvents(this, 'Source')`: a store from anywhere then connects the handlers. Both come back
   as `WithEvents`.
+- The module of a sheet or a workbook (`kind: 'document'`, or a file with `VB_Base`) is a file of
+  functions, and `Me` its host object. Its marker says `document`, so it comes back as a `.cls` file
+  with the header Office exports and with `Me`. A `WithEvents` variable has the type `WithEvents<T>`
+  there, and its handlers are found through an object with the module's functions.
+- A handler that an application calls by name (`Workbook_BeforeClose`) must pass each parameter as
+  the event declares it. One that VBA declares ByRef and the procedure never writes has the type
+  `ByRef<T>`, which is `T`, and comes back as `ByRef`.
 - A class member with `VB_UserMemId = -4` provides the enumerator for `For Each`.
   For example, a class can return a Collection's `[_NewEnum]` for each new loop.
 - `Dim score As New Score` in a procedure or standard module becomes a reference cell from
@@ -612,8 +624,8 @@ Each of these gets a diagnostic at its VBA span; the output raises error 445 whe
 - **Late-bound calls**. Project class methods can update a scalar, a declared array
   element or an entire array passed by name or position. An explicit `(items)`
   passes a copy. Generic native JavaScript objects still lack VBA parameter names
-  and writable ByRef slots. Calls through a host require its own member contract, and a named
-  argument to a host object is reported, since the order of its parameters is not known.
+  and writable ByRef slots. Calls through a host require its own member contract. A named argument
+  to a host object is given as `namedArg('What', value)`, for the host to match with its parameters.
 - **`LSet` between records that hold references** (see above).
 - **Addresses.** Nothing can read or write through the numbers `VarPtr`, `StrPtr`, `ObjPtr` and
   `AddressOf` give. `VarPtr` of a value that is no variable, element or field is reported. The null
