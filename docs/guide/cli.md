@@ -22,7 +22,9 @@ folder runs with nothing installed ([run the translation](./translate#run-the-tr
 A standalone module with no imports can also be printed to standard output. When the translation
 needs support files, use `--out`. To print one module that intentionally depends on the installed
 package, opt into `--import-helpers`. `compile` writes the
-program [`compileToModule`](./running#a-standalone-program) produces.
+program [`compileToModule`](./running#a-standalone-program) produces. An Excel, Word or PowerPoint
+macro usually needs `--global-object`, because it names members of its application directly.
+Without it, such a name is reported as not defined, as a misspelled one is.
 
 A folder is read as one project, so calls, types and ByRef arguments across its modules are known
 (as with [`translateModules`](./translate#a-whole-project)). Folders are searched recursively for

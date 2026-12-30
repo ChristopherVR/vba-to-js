@@ -81,6 +81,14 @@ export async function runCli(argv: readonly string[], output: CliOutput): Promis
 		);
 	}
 	let failed = result.diagnostics.some((d) => d.severity === 'error');
+	if (
+		cmd.command === 'compile' &&
+		!cmd.globalObject &&
+		result.diagnostics.some((d) => UNDECLARED.has(d.code))
+	)
+		output.stderr(
+			'compile: if these names belong to the application (Range, xlUp), give --global-object\n',
+		);
 	const out = cmd.out;
 	if (out === null) output.stdout(result.files[0]?.code ?? '');
 	else {
@@ -98,6 +106,12 @@ export async function runCli(argv: readonly string[], output: CliOutput): Promis
 	}
 	return failed ? 1 : 0;
 }
+
+/** The errors of a name the project does not declare. */
+const UNDECLARED: ReadonlySet<string> = new Set([
+	'variable-not-defined',
+	'sub-or-function-not-defined',
+]);
 
 /** Text for the terminal: control characters (escape sequences, line breaks) shown as `?`. */
 const printable = (text: string): string => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, '?');
@@ -154,7 +168,11 @@ function reverse(cmd: CliCommand): Result {
 }
 
 async function compile(cmd: CliCommand): Promise<Result> {
-	const compiled = await compileToModule({ modules: vbaInputs(cmd), globals: cmd.globals });
+	const compiled = await compileToModule({
+		modules: vbaInputs(cmd),
+		globals: cmd.globals,
+		...(cmd.globalObject ? { globalObject: true } : {}),
+	});
 	return {
 		files: [{ fileName: 'program.js', code: compiled.code }],
 		support: [],

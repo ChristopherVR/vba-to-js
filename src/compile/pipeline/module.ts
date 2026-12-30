@@ -4,6 +4,7 @@
 // imports nothing, so it runs in any ES2022 engine (Node, Deno, Bun, a browser or a Worker)
 // without vba-to-js or anything else installed.
 import type { VbaProgramDiagnostic } from 'vba-interpreter/exec';
+import { hostClass } from 'vba-interpreter/runtime';
 import { commentText } from '../emit/emitter';
 import { SandboxValidator } from '../load/validator';
 import { prepare, type CompileOptions } from './compile';
@@ -25,6 +26,11 @@ export interface CompiledModule {
  */
 export type ModuleCompileOptions = Omit<CompileOptions, NamedOption | 'debugger'> & {
 	readonly globals?: readonly string[] | CompileOptions['globals'];
+	/**
+	 * `true`: `createProgram` will be given one, whose members the code names directly (`Range`,
+	 * `xlUp`). A name declared nowhere is then looked up when it runs, not refused.
+	 */
+	readonly globalObject?: true | CompileOptions['globalObject'];
 	readonly documentObjects?: readonly string[] | CompileOptions['documentObjects'];
 	readonly dataStructs?: readonly string[] | CompileOptions['dataStructs'];
 	/** `true`: `createProgram` will be given one. */
@@ -37,6 +43,7 @@ export type ModuleCompileOptions = Omit<CompileOptions, NamedOption | 'debugger'
 
 type NamedOption =
 	| 'globals'
+	| 'globalObject'
 	| 'documentObjects'
 	| 'dataStructs'
 	| 'createUserForm'
@@ -47,6 +54,9 @@ function named<T>(names: readonly string[] | T | undefined, value: unknown = {})
 	if (!Array.isArray(names)) return names as T | undefined;
 	return Object.fromEntries(names.map((n: string) => [n, value])) as T;
 }
+
+/** Stands for the global object, of which only whether there is one matters here. */
+const NO_MEMBERS = hostClass({ name: 'Global', members: {} })(null);
 
 const notHere = (): never => {
 	throw new Error('Only named while compiling');
@@ -74,6 +84,7 @@ function badName(name: string): VbaProgramDiagnostic {
 export async function compileToModule(input: ModuleCompileOptions): Promise<CompiledModule> {
 	const {
 		globals,
+		globalObject,
 		documentObjects,
 		dataStructs,
 		createUserForm,
@@ -92,6 +103,7 @@ export async function compileToModule(input: ModuleCompileOptions): Promise<Comp
 		...rest,
 		modules,
 		...(g ? { globals: g } : {}),
+		...(globalObject ? { globalObject: globalObject === true ? NO_MEMBERS : globalObject } : {}),
 		...(d ? { documentObjects: d } : {}),
 		...(data ? { dataStructs: data } : {}),
 		...(createUserForm ? { createUserForm: () => undefined } : {}),

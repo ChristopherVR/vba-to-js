@@ -148,7 +148,10 @@ imports nothing: it carries the part of the runtime it uses, and exports `create
 the same host API as `vba-to-js/host`. Ship it to a browser, a Worker or a server and run it
 there without vba-to-js installed. `compileToModule` takes only the names of the host objects
 (`globals: ['Application']`, and `documentObjects` and `dataStructs` likewise; `true` for
-`createUserForm` and `takeHostEvents`); `createProgram` takes the objects:
+`createUserForm`, `takeHostEvents` and `globalObject`); `createProgram` takes the objects. A macro
+that names members of its application directly (`Range("A1")`, `ActiveSheet`, `xlUp`) needs
+`globalObject: true`: a name declared nowhere is then looked up on that object when it runs, where
+it is otherwise a compile error:
 
 <<< @/examples/compile-to-module.ts
 

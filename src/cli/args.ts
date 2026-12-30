@@ -23,11 +23,13 @@ export interface CliCommand {
 	readonly importHelpers: boolean;
 	/** `--global Name` (repeated): host objects the compiled program may name (compile only). */
 	readonly globals: readonly string[];
+	/** `--global-object`: names declared nowhere are members of the host's (compile only). */
+	readonly globalObject: boolean;
 }
 
 export const USAGE = `Usage:
   vba-to-js translate <file.bas|file.cls|file.frm|dir>... [--out dir] [--import-helpers] [--helpers spec] [--host spec] [--camel-case] [--exact-numbers form] [--async]
-  vba-to-js compile <file.bas|file.cls|file.frm|dir>... [--out dir] [--global Name]...
+  vba-to-js compile <file.bas|file.cls|file.frm|dir>... [--out dir] [--global Name]... [--global-object]
   vba-to-js reverse <file.ts|dir>... [--out dir] [--helpers spec]
 
 translate  VBA modules to readable TypeScript (one .ts per module).
@@ -47,6 +49,8 @@ compile    VBA modules to one fast, standalone JavaScript module (program.js) th
   --async           write async functions that await the host, dialogs and files, where VBA needs them
   --global Name     a host object the compiled program may name (Application, Sheet1); repeat it for
                     each. The objects themselves are given to createProgram when the program runs
+  --global-object   the program names members of its application directly (Range, ActiveSheet, xlUp):
+                    a name declared nowhere is looked up on the globalObject given to createProgram
 `;
 
 /** A command line that cannot be run, with the reason. */
@@ -65,6 +69,7 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 		async: false,
 		importHelpers: false,
 		globals: [],
+		globalObject: false,
 	};
 	if (command === undefined || command === 'help' || command === '--help' || command === '-h') {
 		return { command: 'help', ...none };
@@ -77,7 +82,7 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 		helpers: null,
 		host: null,
 	};
-	const flags = { camelCase: false, async: false, importHelpers: false };
+	const flags = { camelCase: false, async: false, importHelpers: false, globalObject: false };
 	let exactNumbers: CliCommand['exactNumbers'] = null;
 	const globals: string[] = [];
 	for (let i = 0; i < rest.length; i++) {
@@ -116,6 +121,7 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 		} else if (arg === '--camel-case' && command === 'translate') flags.camelCase = true;
 		else if (arg === '--async' && command === 'translate') flags.async = true;
 		else if (arg === '--import-helpers' && command === 'translate') flags.importHelpers = true;
+		else if (arg === '--global-object' && command === 'compile') flags.globalObject = true;
 		else if (arg.startsWith('--')) throw new UsageError(`Unknown option: ${arg}`);
 		else inputs.push(arg);
 	}

@@ -123,6 +123,8 @@ export function vbStoreIndex(
 		if (access === 'set') throw new VbaRuntimeError(424);
 		return vbLetDefault(itemTarget(item, isObject(item), reached), value);
 	}
+	// A member read here is not read again: a Property Get may run code.
+	let given: { readonly value: Variant } | undefined;
 	if (typeof target === 'object') {
 		const setter = name
 			? dispatchName(target, DISPATCH_PREFIX + access + ':' + name.toLowerCase())
@@ -159,14 +161,15 @@ export function vbStoreIndex(
 			const found = find(target, [name]);
 			if (found !== undefined) {
 				const m = read(target, found);
-				if (typeof m === 'function') {
+				if (typeof m !== 'function') given = { value: m as Variant };
+				else {
 					const result = vbCall(target, name, ...args);
 					if (isObject(result)) return vbLetDefault(result, value);
 				}
 			}
 		}
 	}
-	const held = name === '' ? target : vbMember(target, name);
+	const held = name === '' ? target : given ? given.value : vbMember(target, name);
 	if (name && arrayStore(held)) return refuseIndices(target as object, name);
 	if (name && typeof target === 'object' && ownsMember(target, name) && held instanceof Collection)
 		throw new VbaRuntimeError(451);
