@@ -5,12 +5,15 @@
 import type * as B from '@babel/types';
 import type { LiteralPart } from './class-origin';
 import { analyseCaptures, type Binding, type CaptureAnalysis } from '../substitutes/capture';
-import { annotate, annotationOf, interfaceNamed, valueType } from './annotations';
+import { annotate, interfaceNamed, valueType } from './annotations';
 import { spanOf } from '../source';
 import type { HandFile, Project } from './files';
 import { find, id, isFunction, keyName, member, rewrite, run, self, store } from './rewrite';
 import {
 	asMethod,
+	handOver,
+	methodOf,
+	ownerOf,
 	held,
 	methodNames,
 	named,
@@ -18,6 +21,7 @@ import {
 	signatures,
 	usesThis,
 } from './object-members';
+import { placeType } from './object-places';
 import { place, SharedVariables, sharesArray } from './shared-variables';
 
 type Uses = ReadonlyMap<string, { readonly binding: Binding; readonly uses: Set<B.Identifier> }>;
@@ -31,6 +35,12 @@ interface Literal {
 /** Whether an object literal has code of its own: a method or an accessor. */
 const acts = (o: B.ObjectExpression): boolean =>
 	o.properties.some((p) => p.type === 'ObjectMethod' && !p.computed);
+
+/** The class whose `this` a literal's arrows mean, and the field that holds its object. */
+interface Owner {
+	name: string;
+	key: string;
+}
 
 export class ObjectClasses {
 	private readonly shared: SharedVariables;
@@ -88,6 +98,7 @@ export class ObjectClasses {
 	private classFor({ node: o, around }: Literal): B.Expression | null {
 		const declared = methodNames(this.project, this.context(o, around));
 		const untyped = this.givenBack(o, around);
+		const owner = declared ? this.owner(o, around, declared) : null;
 		if (declared || untyped)
 			o.properties = o.properties.map((p) =>
 				p.type === 'ObjectProperty' && (untyped || declared?.has(keyName(p) ?? ''))
@@ -95,7 +106,7 @@ export class ObjectClasses {
 					: p,
 			);
 		const methods = o.properties.filter((p): p is B.ObjectMethod => p.type === 'ObjectMethod');
-		if (!methods.length) return null;
+		if (!methods.length && !this.contract(this.context(o, around))) return null;
 		if (!this.chosen && methods.some((m) => m.generator)) return null;
 		if (o.properties.some((p) => p.type === 'SpreadElement' || p.computed || keyName(p) === null))
 			return null;
@@ -134,7 +145,36 @@ export class ObjectClasses {
 			parent?.type === 'VariableDeclarator';
 		if (itself) replace(methods, itself.uses, () => self());
 		else if (own && isConst && !fn) replace(methods, named(methods, own.name), () => self());
-		return this.declare(o, methods, own, uses, fn, contract?.id.name ?? null);
+		return this.declare(o, methods, own, uses, fn, contract?.id.name ?? null, owner);
+	}
+
+	/** Arrows that mean the `this` around the literal: the object holds that one in a field. */
+	private owner(
+		o: B.ObjectExpression,
+		around: readonly B.Node[],
+		declared: ReadonlySet<string>,
+	): Owner | null {
+		if (o.properties.some((p) => p.type === 'SpreadElement' || p.computed || keyName(p) === null))
+			return null;
+		const arrows = o.properties.flatMap((p) =>
+			p.type === 'ObjectProperty' &&
+			p.value.type === 'ArrowFunctionExpression' &&
+			declared.has(keyName(p) ?? '') &&
+			usesThis(p.value)
+				? [p.value]
+				: [],
+		);
+		const c = arrows.length ? ownerOf(arrows, around) : null;
+		if (!c?.id) return null;
+		const key = this.project.names.fresh('owner');
+		handOver(arrows, c, key);
+		// (`this` is the object of the new class from here on, so the arrows are methods of it.)
+		o.properties = o.properties.map((p) =>
+			p.type === 'ObjectProperty' && arrows.includes(p.value as B.ArrowFunctionExpression)
+				? methodOf(p)
+				: p,
+		);
+		return { name: c.id.name, key };
 	}
 
 	/** A captured variable that has to be shared, as what it holds changes. */
@@ -191,25 +231,7 @@ export class ObjectClasses {
 
 	/** The type the place of the literal gives it: an annotation, or what the function returns. */
 	private context(o: B.Node, around: readonly B.Node[]): B.TSType | null {
-		const parent = around.at(-1);
-		if (parent?.type === 'VariableDeclarator') return annotationOf(parent.id);
-		const last = [...around].reverse().find(isFunction);
-		const returned =
-			parent?.type === 'ReturnStatement' ||
-			(last?.type === 'ArrowFunctionExpression' && last.body === o);
-		if (returned && last?.returnType?.type === 'TSTypeAnnotation')
-			return last.returnType.typeAnnotation.type === 'TSTypePredicate'
-				? null
-				: last.returnType.typeAnnotation;
-		if (parent?.type === 'TSAsExpression' || parent?.type === 'TSSatisfiesExpression')
-			return parent.typeAnnotation;
-		if (parent?.type === 'CallExpression' && parent.callee.type === 'Identifier') {
-			const p = this.project.functionNamed(parent.callee.name)?.params[
-				parent.arguments.indexOf(o as B.Expression)
-			];
-			return p?.type === 'Identifier' ? annotationOf(p) : null;
-		}
-		return null;
+		return placeType(this.project, o, around);
 	}
 
 	/** The interface with methods a type names, which VBA writes as a class to implement. */
@@ -228,6 +250,7 @@ export class ObjectClasses {
 		{ used, analysis }: { used: Uses; analysis: CaptureAnalysis | null },
 		fn: B.Function | null,
 		contract: string | null,
+		owner: Owner | null,
 	): B.Expression {
 		const base = own?.name ?? contract ?? 'Object';
 		const { names } = this.project;
@@ -272,6 +295,10 @@ export class ObjectClasses {
 				fn && analysis ? this.shared.typeOf(binding, analysis, fn) : null,
 			);
 			replace(methods, uses, () => member(self(), key));
+		}
+		if (owner) {
+			const t = { type: 'TSTypeReference', typeName: id(owner.name) } as B.TSTypeReference;
+			field(owner.key, self(), true, t);
 		}
 		for (const m of methods)
 			body.push({ ...m, type: 'ClassMethod', static: false } as unknown as B.ClassMethod);

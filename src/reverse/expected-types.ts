@@ -19,6 +19,31 @@ export interface KnownTypes {
 
 type Call = B.CallExpression | B.OptionalCallExpression | B.NewExpression;
 
+const leaves = (s: B.Statement): boolean =>
+	s.type === 'BlockStatement'
+		? !!s.body.at(-1) && leaves(s.body.at(-1) as B.Statement)
+		: /^(?:Return|Throw|Continue|Break)Statement$/.test(s.type);
+
+/** Whether a variable is a number once a test has given `value`. */
+function saysNumber(test: B.Node, name: string, value: boolean): boolean {
+	if (test.type === 'LogicalExpression')
+		return (
+			test.operator === (value ? '&&' : '||') &&
+			[test.left, test.right].some((t) => saysNumber(t, name, value))
+		);
+	if (test.type !== 'BinaryExpression' || !/^[!=]==?$/.test(test.operator)) return false;
+	const { left: l, right: r } = test;
+	return (
+		l.type === 'UnaryExpression' &&
+		l.operator === 'typeof' &&
+		l.argument.type === 'Identifier' &&
+		l.argument.name === name &&
+		r.type === 'StringLiteral' &&
+		r.value === 'number' &&
+		test.operator.startsWith('=') === value
+	);
+}
+
 export class ExpectedTypes {
 	private readonly parents = new WeakMap<B.Node, B.Node>();
 
@@ -79,6 +104,26 @@ export class ExpectedTypes {
 			default:
 				return null;
 		}
+	}
+
+	/** Whether `typeof v === 'number'` holds where the variable `v` is read. */
+	isTestedNumber(e: B.Node): boolean {
+		if (e.type !== 'Identifier') return false;
+		let from: B.Node = e;
+		for (let at = this.parents.get(e); at; from = at, at = this.parents.get(at)) {
+			if (at.type === 'ConditionalExpression' || at.type === 'IfStatement') {
+				if (at.consequent === from && saysNumber(at.test, e.name, true)) return true;
+				if (at.alternate === from && saysNumber(at.test, e.name, false)) return true;
+			} else if (at.type === 'LogicalExpression' && at.right === from) {
+				if (at.operator !== '??' && saysNumber(at.left, e.name, at.operator === '&&')) return true;
+			} else if (at.type === 'BlockStatement') {
+				// `if (typeof v !== 'number') return ...;` ahead of it.
+				for (const s of at.body.slice(0, at.body.indexOf(from as B.Statement)))
+					if (s.type === 'IfStatement' && !s.alternate && saysNumber(s.test, e.name, false))
+						if (leaves(s.consequent)) return true;
+			}
+		}
+		return false;
 	}
 
 	/** What a function should give. */

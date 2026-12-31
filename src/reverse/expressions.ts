@@ -163,7 +163,9 @@ export class ExpressionWriter {
 
 	/** An expression's text, without keeping anything it needs written (for comparisons). */
 	probe(e: B.Node): string {
-		const prelude = this.proc.prelude.length;
+		const { prelude } = this.proc;
+		// (What is written on trial may write out what waits.)
+		this.proc.prelude = [];
 		const reported = this.ctx.bag.items.length;
 		const was = this.probing;
 		// (What is declared in lines that nobody keeps is not declared.)
@@ -177,7 +179,7 @@ export class ExpressionWriter {
 		} finally {
 			this.probing = was;
 			forget();
-			this.proc.prelude.length = prelude;
+			this.proc.prelude = prelude;
 			this.ctx.bag.items.length = reported;
 		}
 		return text;

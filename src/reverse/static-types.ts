@@ -308,6 +308,11 @@ export class StaticTypes {
 		return { ...VARIANT, nul: true, ...(isPlain && { plain: true }) };
 	}
 
+	/** Whether a `typeof` around a variable says that it is a number. */
+	isTestedNumber(e: B.Node): boolean {
+		return this.expected.isTestedNumber(e);
+	}
+
 	/** What a parameter without an annotation is given, by the call its function is an argument of. */
 	given(p: B.Node): VbaType | null {
 		const [first] = patternNames(p);
@@ -319,6 +324,9 @@ export class StaticTypes {
 	private argument({ fn, node }: Binding): VbaType | null {
 		if (!fn) return null;
 		const at = (fn as B.Function).params.indexOf(node as B.FunctionParameter);
+		// `(...z) => ...` gets a list of what the call gives from there on.
+		if (node.type === 'RestElement')
+			return listType(this.expected.of(fn)?.takes?.(at) ?? undefined);
 		return this.walked(fn, at) ?? this.expected.of(fn)?.takes?.(at) ?? null;
 	}
 

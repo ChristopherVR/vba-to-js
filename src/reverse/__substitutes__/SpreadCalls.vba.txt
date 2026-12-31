@@ -182,8 +182,8 @@ Public Function TsLambdaTsLambdamainwrapLambda(ByVal env As SpreadCallsEnv2, ByV
 End Function
 
 Public Function TsLambdaTsLambdamainmemLambda(ByVal env As SpreadCallsEnv3, ByVal a As Variant) As Variant
-    Dim k
-    TsSupport.LetAny k, TsSupport.JoinText(a, ",")
+    Dim k As String
+    k = TsSupport.JoinText(a, ",")
     If Not env.Parent.memo.Exists(k) Then
         Dim value As Variant
         TsSupport.LetAny value, env.f.ApplyAll(a)

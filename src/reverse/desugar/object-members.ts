@@ -3,7 +3,17 @@
 import type * as B from '@babel/types';
 import { interfaceNamed } from './annotations';
 import type { Project } from './files';
-import { block, copyOf, find, giveBack, isFunction, keyName, rewrite } from './rewrite';
+import {
+	block,
+	copyOf,
+	find,
+	giveBack,
+	isFunction,
+	keyName,
+	rewrite,
+	member,
+	self,
+} from './rewrite';
 
 export const usesThis = (m: B.Node): boolean =>
 	find(m, (n): n is B.ThisExpression => n.type === 'ThisExpression').length > 0;
@@ -41,7 +51,7 @@ export function replace(
 }
 
 /** What a type declares, when it is an interface or an object type. */
-function membersOf(project: Project, t: B.TSType | null): readonly B.TSTypeElement[] {
+export function membersOf(project: Project, t: B.TSType | null): readonly B.TSTypeElement[] {
 	if (t?.type === 'TSTypeLiteral') return t.members;
 	if (t?.type !== 'TSTypeReference' || t.typeName.type !== 'Identifier') return [];
 	const { name } = t.typeName;
@@ -56,11 +66,9 @@ export function methodNames(project: Project, t: B.TSType | null): Set<string> |
 	return names.length ? new Set(names) : null;
 }
 
-/** `inc: () => { ... }` as a method, unless it needs the `this` around the literal. */
-export function asMethod(p: B.ObjectProperty): B.ObjectMethod | null {
-	const f = p.value;
-	if (f.type !== 'ArrowFunctionExpression' && f.type !== 'FunctionExpression') return null;
-	if (f.type === 'ArrowFunctionExpression' && usesThis(f)) return null;
+/** `inc: () => { ... }` as a method. */
+export const methodOf = (p: B.ObjectProperty): B.ObjectMethod => {
+	const f = p.value as B.ArrowFunctionExpression | B.FunctionExpression;
 	return {
 		type: 'ObjectMethod',
 		kind: 'method',
@@ -73,6 +81,63 @@ export function asMethod(p: B.ObjectProperty): B.ObjectMethod | null {
 		returnType: f.returnType ?? null,
 		loc: p.loc,
 	} as unknown as B.ObjectMethod;
+};
+
+/** The same, unless it needs the `this` around the literal. */
+export function asMethod(p: B.ObjectProperty): B.ObjectMethod | null {
+	const f = p.value;
+	if (f.type !== 'ArrowFunctionExpression' && f.type !== 'FunctionExpression') return null;
+	if (f.type === 'ArrowFunctionExpression' && usesThis(f)) return null;
+	return methodOf(p);
+}
+
+/** The class whose `this` the arrows of a literal mean, if a class of the literal can hold it. */
+export function ownerOf(
+	arrows: readonly B.Node[],
+	around: readonly B.Node[],
+): B.ClassDeclaration | null {
+	const outwards = [...around].reverse();
+	const at = outwards.findIndex(
+		(n) =>
+			n.type === 'ClassMethod' ||
+			n.type === 'ClassProperty' ||
+			(isFunction(n) && n.type !== 'ArrowFunctionExpression'),
+	);
+	const m = outwards[at];
+	const c = outwards.slice(at + 1).find((n) => n.type === 'ClassDeclaration');
+	if ((m?.type !== 'ClassMethod' && m?.type !== 'ClassProperty') || m.static || !c) return null;
+	const isBound = (n: B.Node): boolean =>
+		n.type === 'Super' ||
+		n.type === 'PrivateName' ||
+		(isFunction(n) && n.type !== 'ArrowFunctionExpression' && usesThis(n));
+	return arrows.some((a) => find(a, (n): n is B.Node => isBound(n)).length)
+		? null
+		: (c as B.ClassDeclaration);
+}
+
+/** Puts something else for the `this` of arrows, whose class lets others use what they use. */
+export function handOver(arrows: readonly B.Node[], c: B.ClassDeclaration, key: string): void {
+	const used = new Set<string>();
+	const made = new Set<B.Node>();
+	for (const a of arrows)
+		rewrite(a, (n, parent, at) => {
+			if (n.type !== 'ThisExpression' || made.has(n)) return undefined;
+			if (at === 'object' && parent?.type === 'MemberExpression')
+				used.add(keyName({ key: parent.property } as B.Node) ?? '');
+			const own = self();
+			made.add(own);
+			return member(own, key);
+		});
+	for (const m of c.body.body) {
+		if (m.type === 'ClassProperty' || m.type === 'ClassMethod')
+			if (used.has(keyName(m) ?? '') && m.accessibility) m.accessibility = 'public';
+		if (m.type !== 'ClassMethod' || m.kind !== 'constructor') continue;
+		for (const p of m.params) {
+			if (p.type !== 'TSParameterProperty') continue;
+			const own = p.parameter.type === 'AssignmentPattern' ? p.parameter.left : p.parameter;
+			if (own.type === 'Identifier' && used.has(own.name)) p.accessibility = 'public';
+		}
+	}
 }
 
 /** `inc() { ... }` as the property `inc: () => { ... }`. */

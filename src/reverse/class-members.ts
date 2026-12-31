@@ -8,11 +8,11 @@
 import type * as B from '@babel/types';
 import { vbaIdentifier } from './own-names';
 import type { ModuleContext } from './context';
-import { declared, interfaceMethod } from './interface-members';
+import { declared, interfaceMethod, propertyType } from './interface-members';
 import { ProcedureWriter } from './procedures';
 import { annotated, arraySuffix } from './params';
 import type { StatementWriter } from './statements';
-import { VARIANT, type VbaType } from './types';
+import { type VbaType } from './types';
 
 export class ClassSubstitutes {
 	constructor(
@@ -156,10 +156,8 @@ export class ClassSubstitutes {
 			if (moved) for (const c of above.get(m) ?? []) this.st.comment(c);
 			else this.st.lead(m);
 			if (m.type === 'TSPropertySignature' && m.key.type === 'Identifier') {
-				const t = m.typeAnnotation
-					? (this.ctx.program.typeOf(m.typeAnnotation.typeAnnotation) ?? VARIANT)
-					: VARIANT;
-				w.line(`Public ${vbaIdentifier(m.key.name)} As ${t.array ? 'Variant' : t.name}`);
+				const { name } = propertyType(m, this.ctx);
+				w.line(`Public ${vbaIdentifier(m.key.name)} As ${name}`);
 			} else if (m.type === 'TSMethodSignature' && m.key.type === 'Identifier') {
 				const { params, result } = interfaceMethod(m, this.ctx);
 				const list = params.map(declared).join(', ');

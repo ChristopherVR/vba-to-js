@@ -153,7 +153,11 @@ export class ParameterWriter {
 		if (node.type === 'RestElement') {
 			const t = annotated(node, this.ctx);
 			const id = node.argument.type === 'Identifier' ? node.argument.name : 'args';
-			const type: VbaType = t.list ? t : { ...VARIANT, array: true, rank: 1 };
+			const type: VbaType = t.list
+				? t
+				: this.ctx.handwritten && !node.typeAnnotation
+					? listType()
+					: { ...VARIANT, array: true, rank: 1 };
 			const name = vbaIdentifier(this.proc.shadowNames.get(id) ?? id);
 			this.proc.declare(id, { vbaName: name, type, ref: false }, node.argument);
 			if (this.ctx.handwritten) {

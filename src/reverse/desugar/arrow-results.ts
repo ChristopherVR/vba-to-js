@@ -1,10 +1,12 @@
 // `const add = (l: number[]) => l.push(1)`: an arrow whose body is such a call mostly runs for what it
 // does, and is written as a Sub. Where its value is used, it says so: with the type the variable or
-// the parameter that it goes to has, or the one the method gives.
+// the parameter that it goes to has, or the one the method gives. A function that is given back or
+// held in an object (`() => handlers.delete(run)`) says so too, unless its place says it gives nothing.
 import type * as B from '@babel/types';
 import { isStatementLike, visitAll } from '../function-shape';
 import { changes, isArrayType } from '../value-functions';
 import type { Project } from './files';
+import { find, isFunction } from './rewrite';
 
 const RESULTS: Readonly<Record<string, B.TSType['type']>> = {
 	push: 'TSNumberKeyword',
@@ -26,8 +28,12 @@ function functionType(n: B.Node | null | undefined, project: Project): B.TSFunct
 		n?.type === 'Identifier' && n.typeAnnotation?.type === 'TSTypeAnnotation'
 			? n.typeAnnotation.typeAnnotation
 			: null;
+	return type && typeNamed(type, project);
+}
+
+function typeNamed(type: B.TSType, project: Project): B.TSFunctionType | null {
 	const own =
-		type?.type === 'TSTypeReference' && type.typeName.type === 'Identifier'
+		type.type === 'TSTypeReference' && type.typeName.type === 'Identifier'
 			? project.aliasNamed(type.typeName.name)
 			: type;
 	return own?.type === 'TSFunctionType' ? own : null;
@@ -52,6 +58,36 @@ function informed(fn: B.Node | null | undefined, type: B.TSFunctionType | null):
 	});
 }
 
+/** The type that the method an arrow calls gives. */
+function ownResult(fn: B.ArrowFunctionExpression): B.TSType | null {
+	const { callee } = fn.body as B.CallExpression;
+	if (callee.type !== 'MemberExpression' || callee.property.type !== 'Identifier') return null;
+	const { name } = callee.property;
+	const type = Object.hasOwn(RESULTS, name) ? RESULTS[name] : undefined;
+	return type ? ({ type } as B.TSType) : null;
+}
+
+/** The arrows that a function gives back, and the type it says they have. */
+function returned(n: B.Node): [B.Node, B.TSType | null][] {
+	if (!isFunction(n)) return [];
+	const said = n.returnType?.type === 'TSTypeAnnotation' ? n.returnType.typeAnnotation : null;
+	if (n.body.type !== 'BlockStatement') return [[n.body, said]];
+	return find(
+		n.body,
+		(r): r is B.ReturnStatement => r.type === 'ReturnStatement' && !!r.argument,
+		(x) => !isFunction(x),
+	).map((r) => [r.argument as B.Node, said]);
+}
+
+/** Gives an arrow that is kept the result it has, unless what keeps it says it has none. */
+function keptResult(fn: B.Node, type: B.TSType | null, project: Project): void {
+	if (!isQuiet(fn)) return;
+	const own = type && typeNamed(type, project);
+	if (own) return informed(fn, own);
+	const result = ownResult(fn);
+	if (result?.type === 'TSBooleanKeyword') says(fn, result);
+}
+
 export function arrowResults(project: Project): void {
 	for (const { program } of project.files) {
 		/** Names called for their value. */
@@ -65,14 +101,13 @@ export function arrowResults(project: Project): void {
 				used.add(n.callee.name);
 		});
 		visitAll(program, (n) => {
+			for (const [fn, type] of returned(n)) keptResult(fn, type, project);
+			if (n.type === 'ObjectProperty') keptResult(n.value, null, project);
 			if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') {
 				informed(n.init, functionType(n.id, project));
 				if (!isQuiet(n.init) || !used.has(n.id.name)) return;
-				const { callee } = n.init.body as B.CallExpression;
-				if (callee.type !== 'MemberExpression') return;
-				const name = callee.property.type === 'Identifier' ? callee.property.name : '';
-				const result = Object.hasOwn(RESULTS, name) ? RESULTS[name] : undefined;
-				if (result) says(n.init, { type: result } as B.TSType);
+				const result = ownResult(n.init);
+				if (result) says(n.init, result);
 			} else if (n.type === 'CallExpression' && n.callee.type === 'Identifier') {
 				if (!n.arguments.some((a) => a.type === 'ArrowFunctionExpression')) return;
 				const fn = project.functionNamed(n.callee.name);

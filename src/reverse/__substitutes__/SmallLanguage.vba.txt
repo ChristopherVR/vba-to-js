@@ -308,7 +308,7 @@ Public Function TsLambdaSmallLanguageLambda7(ByVal xs As Variant) As Variant
         a = result
         Dim b As Variant
         TsSupport.LetAny b, xs(i)
-        TsSupport.LetAny result, TsSupport.Add(a, b)
+        TsSupport.LetAny result, a + b
     Next
     TsLambdaSmallLanguageLambda7 = result
 End Function
@@ -814,6 +814,18 @@ Public Function ObjectOf(ByVal value As Variant) As Object
     If IsObject(value) Then Set ObjectOf = value
 End Function
 
+' A member of an object of a class: Empty where the class has none of that name.
+Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
+    Dim number As Long
+    Dim text As String
+    On Error Resume Next
+    LetAny ReadProperty, CallByName(value, name, VbGet)
+    number = Err.Number
+    text = Err.Description
+    On Error GoTo 0
+    If number <> 0 And number <> 438 Then Err.Raise number, , text
+End Function
+
 ' value.name where the kind of the value is not known: Empty for a key that is not there.
 Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
     Dim out As Variant
@@ -822,7 +834,7 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
         If IsRecord(value) Then
             If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
-            LetAny out, CallByName(value, OwnName(name), VbGet)
+            LetAny out, ReadProperty(value, OwnName(name))
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91
@@ -1312,60 +1324,6 @@ Public Function ObjectText(ByVal value As Variant) As String
     If TypeName(value) = "Dictionary" Then Exit Function
     On Error Resume Next
     ObjectText = value.toString()
-End Function
-
-' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
-Public Function ToNumber(ByVal value As Variant) As Double
-    Dim text As String
-    If IsObject(value) Then
-        If value Is Nothing Then Exit Function
-        Err.Raise 13
-    ElseIf VarType(value) = vbBoolean Then
-        If value Then ToNumber = 1
-    ElseIf VarType(value) = vbString Then
-        text = Trim$(value)
-        If text = "" Then Exit Function
-        If Not IsNumberText(text) Then Err.Raise 13
-        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
-    ElseIf Not IsNull(value) Then
-        ToNumber = CDbl(value)
-    End If
-End Function
-
-' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
-Private Function IsNumberText(ByVal text As String) As Boolean
-    Dim i As Long, digits As Long, state As Long, c As String
-    If LCase$(Left$(text, 2)) = "0x" Then
-        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
-        Exit Function
-    End If
-    For i = 1 To Len(text)
-        c = Mid$(text, i, 1)
-        If c Like "#" Then
-            digits = digits + 1
-        ElseIf c = "." And state = 0 Then
-            state = 1
-        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
-            state = 2
-            digits = 0
-        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
-            Exit Function
-        End If
-    Next
-    IsNumberText = digits > 0
-End Function
-
-' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
-Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
-    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
-        Add = a + b
-    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
-        Add = ToText(a) & ToText(b)
-    ElseIf IsNull(a) Or IsNull(b) Then
-        Add = Null
-    Else
-        Add = ToNumber(a) + ToNumber(b)
-    End If
 End Function
 
 ' A new TsReferenceError, made with the arguments of its TypeScript constructor (new TsReferenceError(...)).

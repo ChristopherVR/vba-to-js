@@ -47,7 +47,7 @@ export class CallbackWriter {
 		if (fn && fn.type === 'SpreadElement') return null;
 		const t = this.x.kindOf(c.object);
 		if (t?.dict) return name === 'forEach' ? { name, subject: c.object, fn: fn as B.Node } : null;
-		if (this.x.classOf(c.object)) return null;
+		if (c.object.type === 'ThisExpression' || this.x.classOf(c.object)) return null;
 		if (!this.x.ctx.handwritten && !t?.list && !t?.array) return null;
 		if (name === 'forEach' && this.x.types.isUnknown(c.object)) {
 			const { unknown } = this.x.sub;

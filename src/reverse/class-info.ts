@@ -256,7 +256,8 @@ export function classInfoOf(
 			else if (m.type === 'TSPropertySignature') {
 				const t = m.typeAnnotation?.typeAnnotation;
 				const type = types.typeOf(t) ?? VARIANT;
-				add(m.key.name, 'property', handwritten ? heldArray(type) : type);
+				const held = handwritten ? heldArray(type) : type;
+				add(m.key.name, 'property', handwritten && m.optional ? leftOut(held) : held);
 			}
 		}
 		const ext = (d.extends ?? []).flatMap((i) =>

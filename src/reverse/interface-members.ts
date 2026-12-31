@@ -38,7 +38,19 @@ export function interfaceMethod(
 }
 
 /** An array is a Variant in a hand-written module. */
-const plain = (t: VbaType): VbaType => (t.array || t.list ? VARIANT : t);
+const plain = (t: VbaType): VbaType =>
+	t.array || t.list || (t.missing && !t.object) ? VARIANT : t;
+
+/** Whether a variable of a type holds no object, but for what may be undefined: a Variant. */
+const isPlain = (t: VbaType | null | undefined): boolean =>
+	!!t && !t.object && !t.missing && !t.undef && t.name !== 'Variant' && !t.array && !t.list;
+
+/** The type of a property of an interface: one that may be left out can be undefined. */
+export function propertyType(m: B.TSPropertySignature, ctx: ModuleContext): VbaType {
+	const said = m.typeAnnotation ? ctx.program.typeOf(m.typeAnnotation.typeAnnotation) : null;
+	const t = plain(said ?? VARIANT);
+	return m.optional && !t.object ? VARIANT : t;
+}
 
 function interfaceNamed(ctx: ModuleContext, name: string): B.TSInterfaceDeclaration | null {
 	for (const { source } of ctx.program.files)
@@ -94,10 +106,7 @@ export class InterfaceMembers {
 	}
 
 	private property(d: B.TSInterfaceDeclaration, key: string, m: B.TSPropertySignature): void {
-		const t = plain(
-			(m.typeAnnotation ? this.ctx.program.typeOf(m.typeAnnotation.typeAnnotation) : null) ??
-				VARIANT,
-		);
+		const t = propertyType(m, this.ctx);
 		const name = `${d.id.name}_${key}`;
 		const own = `Me.${vbaIdentifier(key)}`;
 		// Excel takes only ByRef for a Public variable of type Variant, and ByVal for other types.
@@ -110,7 +119,15 @@ export class InterfaceMembers {
 		this.procedure('Property Get', name, `() As ${t.name}`, [this.give(name, own, t)]);
 		if (!t.object) this.procedure('Property Let', name, given, store(`${own} = value`, 'set'));
 		if (t.object || t.name === 'Variant')
-			this.procedure('Property Set', name, given, store(`Set ${own} = value`, 'let'));
+			this.procedure(
+				'Property Set',
+				name,
+				given,
+				// `priority = 5` in the class is a Double, which holds no object.
+				member?.kind === 'field' && isPlain(member.type)
+					? ['Err.Raise 13']
+					: store(`Set ${own} = value`, 'let'),
+			);
 	}
 
 	/** The result of a procedure, stored with Set when it is an object. */

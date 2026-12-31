@@ -10,6 +10,8 @@ import { datePattern, numberPattern, type DateKind, type Options } from './local
 import { isNumber } from './numbers';
 
 const METHODS = /^toLocale(?:Date|Time)?String$/;
+/** Options that only the text of a number has. */
+const DIGITS = /^(?:m(?:in|ax)imum(?:Integer|Fraction|Significant)Digits|style|useGrouping|currency)$/;
 const REFUSED =
 	'needs a constant locale and constant options that say the same for every value (no unit, currency name, compact or scientific notation, other digits, time zone or era): build the text with Format';
 
@@ -69,7 +71,17 @@ export class LocaleTexts {
 		if (type?.array || type?.list) return null;
 		if (type?.name === 'Date') return 'date';
 		if (type && isNumber(type.name)) return method === 'toLocaleString' ? 'number' : null;
-		return !type?.object && method !== 'toLocaleString' ? 'date' : null;
+		if (type?.object) return null;
+		if (method !== 'toLocaleString') return 'date';
+		// `string | number`, told apart by a `typeof`: only a number has digits to choose.
+		const value = (e.callee as B.MemberExpression).object;
+		const isDigits = (n: B.Node): boolean =>
+			n.type === 'ObjectProperty' && n.key.type === 'Identifier' && DIGITS.test(n.key.name);
+		const [, options] = e.arguments;
+		return (options?.type === 'ObjectExpression' && options.properties.some(isDigits)) ||
+			this.x.ctx.program.statics.isTestedNumber(value)
+			? 'number'
+			: null;
 	}
 
 	private number(value: string, locale: string, options: Options): Out | null {

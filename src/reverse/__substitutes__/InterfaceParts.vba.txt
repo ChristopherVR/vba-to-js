@@ -1,0 +1,1312 @@
+' warning substitute 16:17 An object with methods or accessors is an object of a class of its own, ClockClass
+' warning substitute 22:23 An object with methods or accessors is an object of a class of its own, LogClass
+' warning substitute 43:3 An object with methods or accessors is an object of a class of its own, LogClass2
+' warning substitute 52:12 An object with methods or accessors is an object of a class of its own, ClockClass2
+' warning substitute 52:40 An object with methods or accessors is an object of a class of its own, LogClass3
+' warning substitute 53:3 An object with methods or accessors is an object of a class of its own, LogClass4
+' warning substitute 55:53 An object with methods or accessors is an object of a class of its own, ClockClass3
+' warning substitute 57:36 An object with methods or accessors is an object of a class of its own, ClockClass4
+' warning substitute 60:8 An object with methods or accessors is an object of a class of its own, ClockClass5
+' warning substitute 63:58 An object with methods or accessors is an object of a class of its own, ClockClass6
+' warning substitute 132:22 An object with methods or accessors is an object of a class of its own, KClass
+' warning substitute 37:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 37:5 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 9:1 A VBA class is a module of its own: Fake is written as a class module beside this one
+' warning substitute 15:1 A VBA class is a module of its own: Deps is written as a class module beside this one
+' warning substitute 41:12 VBA's New takes no arguments: TsSupport.NewDeps makes the Deps and calls its Init
+' warning substitute 42:12 VBA's New takes no arguments: TsSupport.NewFake makes the Fake and calls its Init2
+' warning substitute 42:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 49:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 51:12 VBA's New takes no arguments: TsSupport.NewDeps makes the Deps and calls its Init
+' warning substitute 52:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 55:28 VBA's New takes no arguments: TsSupport.NewFake makes the Fake and calls its Init2
+' warning substitute 57:24 VBA's New takes no arguments: TsSupport.NewFake makes the Fake and calls its Init2
+' warning substitute 59:3 map is a loop over the array, with the callback written in place
+' warning substitute 61:8 VBA's New takes no arguments: TsSupport.NewFake makes the Fake and calls its Init2
+' warning substitute 63:15 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 63:39 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 63:43 VBA's New takes no arguments: TsSupport.NewFake makes the Fake and calls its Init2
+' warning substitute 73:1 A VBA class is a module of its own: Plain is written as a class module beside this one
+' warning substitute 78:1 A VBA class is a module of its own: Closing is written as a class module beside this one
+' warning substitute 94:15 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 98:36 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 113:1 A VBA class is a module of its own: Named is written as a class module beside this one
+' warning substitute 132:22 VBA's New takes no arguments: TsSupport.NewKClass makes the KClass and calls its Init3
+' warning substitute 1:1 A VBA class is a module of its own: ClockClass is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: LogClass is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: LogClass2 is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: ClockClass2 is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: LogClass3 is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: LogClass4 is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: ClockClass3 is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: ClockClass4 is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: ClockClass5 is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: ClockClass6 is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: KClass is written as a class module beside this one
+' warning substitute 10:14 A parameter property is a field, set by the constructor
+' warning substitute 10:2 VBA's New takes no arguments: the constructor is Init2, and new Fake(...) is a support function that makes the object and calls it
+' warning substitute 10:22 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
+' warning substitute 12:10 An increment used as a value is written as a statement before this one
+' warning substitute 19:3 A parameter property is a field, set by the constructor
+' warning substitute 16:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 18:2 VBA's New takes no arguments: the constructor is Init, and new Deps(...) is a support function that makes the object and calls it
+' warning substitute 33:3 An optional call is an If that makes the call only when the value before ?. is not Empty, Null or Nothing
+' warning substitute 75:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 80:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 114:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 119:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 22:39 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 45:5 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 52:25 An increment used as a value is written as a statement before this one
+' warning substitute 52:64 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new KClass(...) is a support function that makes the object and calls it
+' warning substitute 2:1 An interface with methods is a class module of empty procedures that classes Implements
+' warning substitute 5:1 An interface with methods is a class module of empty procedures that classes Implements
+' warning substitute 67:1 An interface with methods is a class module of empty procedures that classes Implements
+' warning substitute 102:1 An interface with methods is a class module of empty procedures that classes Implements
+' warning substitute 107:1 An interface with methods is a class module of empty procedures that classes Implements
+' warning substitute 110:1 An interface with methods is a class module of empty procedures that classes Implements
+' warning substitute 1:1 Visual Basic refuses optional as the name of something a project declares: it is optionalValue
+' warning substitute 1:1 Visual Basic refuses write as the name of something a project declares: it is writeValue
+' warning substitute 1:1 Visual Basic refuses close as the name of something a project declares: it is closeValue
+' warning substitute 1:1 Visual Basic refuses on as the name of something a project declares: it is onValue2
+' ==== InterfaceParts.bas
+Attribute VB_Name = "InterfaceParts"
+Public initialised As Boolean
+Public base As Double
+Public Function read(ByVal c As Clock) As Variant
+    If Not initialised Then Initialise
+    read = c.now
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    optionalValue
+    inherited
+    Dim d As Deps
+    Set d = TsSupport.NewDeps(TsSupport.NewObject("clock", TsSupport.NewFake()), New LogClass2)
+    Debug.Print CStr(d.at) & " " & CStr(d.at)
+    d.say "x"
+    Dim e As Deps
+    Set e = TsSupport.NewDeps(TsSupport.NewObject("clock", New ClockClass2, "log", New LogClass3), New LogClass4)
+    Debug.Print CStr(e.at) & " " & CStr(e.use(TsSupport.NewFake(5)).at) & " " & CStr(e.use(New ClockClass3).at)
+    e.say "y"
+    Dim all As Variant
+    all = Array(TsSupport.NewFake(), New ClockClass4)
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(all))
+    For i = LBound(all) To UBound(all)
+        Dim c As Clock
+        Set c = all(i)
+        result = c.now
+        If IsObject(result) Then Set mapped(i - LBound(all)) = result Else mapped(i - LBound(all)) = result
+    Next
+    Debug.Print TsSupport.ShowText(mapped) & " " & TsSupport.ToText(read(New ClockClass5)) & " " & TsSupport.ToText(read(TsSupport.NewFake(8)))
+    Dim pick As Object
+    Set pick = TsSupport.MakeFunction(New InterfacePartsFn, 1, Nothing)
+    Debug.Print CStr(pick.Apply(True).now) & " " & CStr(pick.Apply(False).now)
+End Sub
+
+Public Function TsLambdamainpick(ByVal b As Boolean) As Clock
+    If Not initialised Then Initialise
+    Dim choice As Variant
+    If b Then
+        Set choice = TsSupport.NewFake(20)
+    Else
+        Set choice = New ClockClass6
+    End If
+    Set TsLambdamainpick = choice
+End Function
+
+Public Sub optionalValue()
+    If Not initialised Then Initialise
+    Dim l As Variant
+    For Each l In Array(New Plain, New Closing)
+        l.writeValue "a"
+        l.closeValue
+        If l.hasClose Then
+            Debug.Print "can close"
+        End If
+        Dim subject As Variant
+        Dim value As Variant
+        TsSupport.LetAny subject, l.size
+        If TsSupport.IsNullish(subject) Then
+            value = "no size"
+        Else
+            TsSupport.LetAny value, subject
+        End If
+        Debug.Print TsSupport.ToText(value) & " " & TsSupport.ToText(l.hasClose) & " " & TsSupport.ToText(Not l.hasSize) & " " & TsSupport.ShowText(l)
+    Next
+    Dim m As Sink
+    Set m = New Plain
+    m.closeValue
+    Dim subject2 As Variant
+    Dim value2 As Double
+    subject2 = m.level
+    If TsSupport.IsNullish(subject2) Then
+        value2 = 3
+    Else
+        value2 = subject2
+    End If
+    Debug.Print TsSupport.ToText(m.size) & " " & TsSupport.ToText(Not m.hasClose) & " " & CStr(value2)
+    m.level = 5
+    Debug.Print TsSupport.ToText(m.level)
+End Sub
+Public Function nm(ByVal b As Base) As String
+    If Not initialised Then Initialise
+    nm = b.name
+End Function
+Public Function dp(ByVal m As Mid) As Double
+    If Not initialised Then Initialise
+    dp = m.depth
+End Function
+Public Sub inherited()
+    If Not initialised Then Initialise
+    Dim l As NamedLog
+    Set l = New Named
+    l.writeValue l.name
+    Debug.Print TsSupport.ToText(l.id)
+    l.closeValue
+    Debug.Print nm(l) & " " & CStr(dp(l)) & " " & TsSupport.ShowText(l)
+    Dim k As NamedLog
+    Set k = TsSupport.NewKClass("k")
+    Debug.Print CStr(dp(k)) & " " & nm(k)
+End Sub
+
+Public Sub Initialise()
+    initialised = True
+    base = 100
+End Sub
+' ==== Fake.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Fake"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Clock
+Private t As Variant
+Public Sub Init2(Optional ByVal tValue As Variant)
+    If IsMissing(tValue) Then tValue = 1
+    TsSupport.LetAny t, tValue
+End Sub
+Public Function now() As Double
+    t = t + 1
+    now = t
+End Function
+Private Function Clock_now() As Double
+    Clock_now = Me.now()
+End Function
+' What console.log prints of the object.
+Public Function ShownFields() As Object
+    Set ShownFields = TsSupport.NewObject("t", t)
+End Function
+' ==== Deps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Deps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public onValue2 As Object
+Public clock As Clock
+Public logs As Variant
+
+Private Sub Class_Initialize()
+    Set clock = New ClockClass
+End Sub
+Public Sub Init(ByVal onValue As Object, ByVal extra As Log)
+    Set onValue2 = onValue
+    logs = Array(extra, New LogClass)
+End Sub
+Public Function use(ByVal c As Clock) As Deps
+    Set clock = c
+    Set use = Me
+End Function
+Public Function at() As Double
+    Dim kept As Double
+    kept = clock.now
+    at = kept + onValue2("clock").now
+End Function
+Public Sub say(ByVal s As String)
+    Dim l As Variant
+    For Each l In logs
+        l.writeValue s
+    Next
+    Dim part As Variant
+    TsSupport.LetAny part, TsSupport.DictGet(onValue2, "log")
+    If Not TsSupport.IsNullish(part) Then
+        Call part.writeValue(s)
+    End If
+End Sub
+' ==== Plain.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Plain"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Sink
+Public hasClose As Boolean
+Public hasSize As Boolean
+Public level As Variant
+Public Sub writeValue(ByVal s As String)
+    Debug.Print s
+End Sub
+Public Sub closeValue()
+End Sub
+Public Function size() As Variant
+End Function
+Private Sub Sink_writeValue(ByVal s As String)
+    Me.writeValue s
+End Sub
+Private Sub Sink_closeValue()
+    Me.closeValue
+End Sub
+Private Function Sink_size() As Variant
+    TsSupport.LetAny Sink_size, Me.size()
+End Function
+Private Property Get Sink_level() As Variant
+    TsSupport.LetAny Sink_level, Me.level
+End Property
+Private Property Let Sink_level(ByRef value As Variant)
+    Me.level = value
+End Property
+Private Property Set Sink_level(ByRef value As Variant)
+    Set Me.level = value
+End Property
+Private Property Get Sink_hasClose() As Boolean
+    Sink_hasClose = Me.hasClose
+End Property
+Private Property Let Sink_hasClose(ByVal value As Boolean)
+    Me.hasClose = value
+End Property
+Private Property Get Sink_hasSize() As Boolean
+    Sink_hasSize = Me.hasSize
+End Property
+Private Property Let Sink_hasSize(ByVal value As Boolean)
+    Me.hasSize = value
+End Property
+' ==== Closing.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Closing"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Sink
+Public hasClose As Boolean
+Public hasSize As Boolean
+Public level As Variant
+Public Sub writeValue(ByVal s As String)
+    Debug.Print s
+End Sub
+Public Sub closeValue()
+    Debug.Print "closed"
+End Sub
+Public Function size() As Double
+    size = 4
+End Function
+
+Private Sub Class_Initialize()
+    hasClose = True
+    hasSize = True
+End Sub
+Private Sub Sink_writeValue(ByVal s As String)
+    Me.writeValue s
+End Sub
+Private Sub Sink_closeValue()
+    Me.closeValue
+End Sub
+Private Function Sink_size() As Variant
+    TsSupport.LetAny Sink_size, Me.size()
+End Function
+Private Property Get Sink_level() As Variant
+    TsSupport.LetAny Sink_level, Me.level
+End Property
+Private Property Let Sink_level(ByRef value As Variant)
+    Me.level = value
+End Property
+Private Property Set Sink_level(ByRef value As Variant)
+    Set Me.level = value
+End Property
+Private Property Get Sink_hasClose() As Boolean
+    Sink_hasClose = Me.hasClose
+End Property
+Private Property Let Sink_hasClose(ByVal value As Boolean)
+    Me.hasClose = value
+End Property
+Private Property Get Sink_hasSize() As Boolean
+    Sink_hasSize = Me.hasSize
+End Property
+Private Property Let Sink_hasSize(ByVal value As Boolean)
+    Me.hasSize = value
+End Property
+' ==== Named.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Named"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements NamedLog
+Implements Mid
+Implements Base
+Public name As String
+Public id As Variant
+Public hasClose As Boolean
+Public Function depth() As Double
+    depth = 2
+End Function
+Public Sub writeValue(ByVal s As String)
+    Debug.Print s
+End Sub
+Public Sub closeValue()
+End Sub
+
+Private Sub Class_Initialize()
+    name = "n"
+End Sub
+Private Sub NamedLog_writeValue(ByVal s As String)
+    Me.writeValue s
+End Sub
+Private Function NamedLog_depth() As Double
+    NamedLog_depth = Me.depth()
+End Function
+Private Property Get NamedLog_id() As Variant
+    TsSupport.LetAny NamedLog_id, Me.id
+End Property
+Private Property Let NamedLog_id(ByRef value As Variant)
+    Me.id = value
+End Property
+Private Property Set NamedLog_id(ByRef value As Variant)
+    Set Me.id = value
+End Property
+Private Sub NamedLog_closeValue()
+    Me.closeValue
+End Sub
+Private Property Get NamedLog_name() As String
+    NamedLog_name = Me.name
+End Property
+Private Property Let NamedLog_name(ByVal value As String)
+    Me.name = value
+End Property
+Private Property Get NamedLog_hasClose() As Boolean
+    NamedLog_hasClose = Me.hasClose
+End Property
+Private Property Let NamedLog_hasClose(ByVal value As Boolean)
+    Me.hasClose = value
+End Property
+Private Function Mid_depth() As Double
+    Mid_depth = Me.depth()
+End Function
+Private Property Get Mid_id() As Variant
+    TsSupport.LetAny Mid_id, Me.id
+End Property
+Private Property Let Mid_id(ByRef value As Variant)
+    Me.id = value
+End Property
+Private Property Set Mid_id(ByRef value As Variant)
+    Set Me.id = value
+End Property
+Private Sub Mid_closeValue()
+    Me.closeValue
+End Sub
+Private Property Get Mid_name() As String
+    Mid_name = Me.name
+End Property
+Private Property Let Mid_name(ByVal value As String)
+    Me.name = value
+End Property
+Private Property Get Mid_hasClose() As Boolean
+    Mid_hasClose = Me.hasClose
+End Property
+Private Property Let Mid_hasClose(ByVal value As Boolean)
+    Me.hasClose = value
+End Property
+Private Property Get Base_id() As Variant
+    TsSupport.LetAny Base_id, Me.id
+End Property
+Private Property Let Base_id(ByRef value As Variant)
+    Me.id = value
+End Property
+Private Property Set Base_id(ByRef value As Variant)
+    Set Me.id = value
+End Property
+Private Sub Base_closeValue()
+    Me.closeValue
+End Sub
+Private Property Get Base_name() As String
+    Base_name = Me.name
+End Property
+Private Property Let Base_name(ByVal value As String)
+    Me.name = value
+End Property
+Private Property Get Base_hasClose() As Boolean
+    Base_hasClose = Me.hasClose
+End Property
+Private Property Let Base_hasClose(ByVal value As Boolean)
+    Me.hasClose = value
+End Property
+' ==== ClockClass.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ClockClass"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Clock
+Public Function now() As Double
+    now = 1
+End Function
+Private Function Clock_now() As Double
+    Clock_now = Me.now()
+End Function
+' ==== LogClass.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LogClass"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Log
+Public lines As Variant
+Public Sub writeValue(ByVal s As String)
+    Debug.Print "second" & " " & s
+End Sub
+Private Sub Log_writeValue(ByVal s As String)
+    Me.writeValue s
+End Sub
+Private Property Get Log_lines() As Variant
+    TsSupport.LetAny Log_lines, Me.lines
+End Property
+Private Property Let Log_lines(ByRef value As Variant)
+    Me.lines = value
+End Property
+Private Property Set Log_lines(ByRef value As Variant)
+    Set Me.lines = value
+End Property
+' ==== LogClass2.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LogClass2"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Log
+Public lines As Variant
+Public Sub writeValue(ByVal s As String)
+    Debug.Print "first" & " " & s
+End Sub
+Private Sub Log_writeValue(ByVal s As String)
+    Me.writeValue s
+End Sub
+Private Property Get Log_lines() As Variant
+    TsSupport.LetAny Log_lines, Me.lines
+End Property
+Private Property Let Log_lines(ByRef value As Variant)
+    Me.lines = value
+End Property
+Private Property Set Log_lines(ByRef value As Variant)
+    Set Me.lines = value
+End Property
+' ==== ClockClass2.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ClockClass2"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Clock
+Public Function now() As Double
+    If Not InterfaceParts.initialised Then InterfaceParts.Initialise
+    Dim old As Double
+    old = base
+    base = base + 1
+    now = old
+End Function
+Private Function Clock_now() As Double
+    Clock_now = Me.now()
+End Function
+' ==== LogClass3.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LogClass3"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Log
+Public lines As Variant
+Public Sub writeValue(ByVal s As String)
+    Debug.Print "log" & " " & s
+End Sub
+Private Sub Log_writeValue(ByVal s As String)
+    Me.writeValue s
+End Sub
+Private Property Get Log_lines() As Variant
+    TsSupport.LetAny Log_lines, Me.lines
+End Property
+Private Property Let Log_lines(ByRef value As Variant)
+    Me.lines = value
+End Property
+Private Property Set Log_lines(ByRef value As Variant)
+    Set Me.lines = value
+End Property
+' ==== LogClass4.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LogClass4"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Log
+Public lines As Variant
+Public Sub writeValue(ByVal s As String)
+End Sub
+Private Sub Log_writeValue(ByVal s As String)
+    Me.writeValue s
+End Sub
+Private Property Get Log_lines() As Variant
+    TsSupport.LetAny Log_lines, Me.lines
+End Property
+Private Property Let Log_lines(ByRef value As Variant)
+    Me.lines = value
+End Property
+Private Property Set Log_lines(ByRef value As Variant)
+    Set Me.lines = value
+End Property
+' ==== ClockClass3.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ClockClass3"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Clock
+Public Function now() As Double
+    now = 7
+End Function
+Private Function Clock_now() As Double
+    Clock_now = Me.now()
+End Function
+' ==== ClockClass4.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ClockClass4"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Clock
+Public Function now() As Double
+    now = 3
+End Function
+Private Function Clock_now() As Double
+    Clock_now = Me.now()
+End Function
+' ==== ClockClass5.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ClockClass5"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Clock
+Public Function now() As Double
+    now = 4
+End Function
+Private Function Clock_now() As Double
+    Clock_now = Me.now()
+End Function
+' ==== ClockClass6.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ClockClass6"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements Clock
+Public Function now() As Double
+    now = -1
+End Function
+Private Function Clock_now() As Double
+    Clock_now = Me.now()
+End Function
+' ==== KClass.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "KClass"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements NamedLog
+Implements Mid
+Implements Base
+Public name As String
+Public id As Variant
+Public hasClose As Boolean
+Public Function depth() As Double
+    depth = 3
+End Function
+Public Sub writeValue(ByVal s As String)
+End Sub
+Public Sub Init3(ByVal nameValue As String)
+    name = nameValue
+End Sub
+Public Sub closeValue()
+End Sub
+Private Sub NamedLog_writeValue(ByVal s As String)
+    Me.writeValue s
+End Sub
+Private Function NamedLog_depth() As Double
+    NamedLog_depth = Me.depth()
+End Function
+Private Property Get NamedLog_id() As Variant
+    TsSupport.LetAny NamedLog_id, Me.id
+End Property
+Private Property Let NamedLog_id(ByRef value As Variant)
+    Me.id = value
+End Property
+Private Property Set NamedLog_id(ByRef value As Variant)
+    Set Me.id = value
+End Property
+Private Sub NamedLog_closeValue()
+    Me.closeValue
+End Sub
+Private Property Get NamedLog_name() As String
+    NamedLog_name = Me.name
+End Property
+Private Property Let NamedLog_name(ByVal value As String)
+    Me.name = value
+End Property
+Private Property Get NamedLog_hasClose() As Boolean
+    NamedLog_hasClose = Me.hasClose
+End Property
+Private Property Let NamedLog_hasClose(ByVal value As Boolean)
+    Me.hasClose = value
+End Property
+Private Function Mid_depth() As Double
+    Mid_depth = Me.depth()
+End Function
+Private Property Get Mid_id() As Variant
+    TsSupport.LetAny Mid_id, Me.id
+End Property
+Private Property Let Mid_id(ByRef value As Variant)
+    Me.id = value
+End Property
+Private Property Set Mid_id(ByRef value As Variant)
+    Set Me.id = value
+End Property
+Private Sub Mid_closeValue()
+    Me.closeValue
+End Sub
+Private Property Get Mid_name() As String
+    Mid_name = Me.name
+End Property
+Private Property Let Mid_name(ByVal value As String)
+    Me.name = value
+End Property
+Private Property Get Mid_hasClose() As Boolean
+    Mid_hasClose = Me.hasClose
+End Property
+Private Property Let Mid_hasClose(ByVal value As Boolean)
+    Me.hasClose = value
+End Property
+Private Property Get Base_id() As Variant
+    TsSupport.LetAny Base_id, Me.id
+End Property
+Private Property Let Base_id(ByRef value As Variant)
+    Me.id = value
+End Property
+Private Property Set Base_id(ByRef value As Variant)
+    Set Me.id = value
+End Property
+Private Sub Base_closeValue()
+    Me.closeValue
+End Sub
+Private Property Get Base_name() As String
+    Base_name = Me.name
+End Property
+Private Property Let Base_name(ByVal value As String)
+    Me.name = value
+End Property
+Private Property Get Base_hasClose() As Boolean
+    Base_hasClose = Me.hasClose
+End Property
+Private Property Let Base_hasClose(ByVal value As Boolean)
+    Me.hasClose = value
+End Property
+' ==== Clock.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Clock"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Optional members of interfaces, interfaces that extend others, and objects in place of classes.
+Public Function now() As Double
+End Function
+' ==== Log.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Log"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public lines As Variant
+Public Sub writeValue(ByVal s As String)
+End Sub
+' ==== Sink.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Sink"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public level As Variant
+Public hasClose As Boolean
+Public hasSize As Boolean
+Public Sub writeValue(ByVal s As String)
+End Sub
+Public Sub closeValue()
+End Sub
+Public Function size() As Variant
+End Function
+' ==== Base.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Base"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public id As Variant
+Public name As String
+Public hasClose As Boolean
+Public Sub closeValue()
+End Sub
+' ==== Mid.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Mid"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public id As Variant
+Public name As String
+Public hasClose As Boolean
+Public Function depth() As Double
+End Function
+Public Sub closeValue()
+End Sub
+' ==== NamedLog.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "NamedLog"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public id As Variant
+Public name As String
+Public hasClose As Boolean
+Public Sub writeValue(ByVal s As String)
+End Sub
+Public Function depth() As Double
+End Function
+Public Sub closeValue()
+End Sub
+' ==== InterfacePartsFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "InterfacePartsFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, InterfaceParts.TsLambdamainpick(a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+Private shownDepth As Long
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' Whether a value is a function value: an object of a class made for them.
+Public Function IsFunction(ByVal value As Variant) As Boolean
+    Select Case TypeName(value)
+        Case "InterfacePartsFn"
+            IsFunction = True
+    End Select
+End Function
+
+' What console.log prints of a value: a text as it is, an array or an object with its parts.
+Public Function ShowText(ByVal value As Variant, Optional ByVal kind As String) As String
+    shownDepth = 0
+    If IsObject(value) Then
+        ShowText = ShowValue(value, 0, 0, kind)
+    ElseIf VarType(value) = vbString Then
+        ShowText = value
+    Else
+        ShowText = ShowValue(value, 0, 0, kind)
+    End If
+End Function
+
+' A value inside what console.log prints. Below the third level only the kind of an object is said.
+Private Function ShowValue(ByVal value As Variant, ByVal depth As Long, ByVal indent As Long, Optional ByVal kind As String) As String
+    Dim parts() As String, label As String, opening As String, closing As String, brk As String
+    Dim fields As Object, key As Variant, size As Long, n As Long, i As Long, total As Long, isNumbers As Boolean
+    If IsObject(value) Then
+        If value Is Nothing Then
+            ShowValue = "null"
+            Exit Function
+        ElseIf IsFunction(value) Then
+            ShowValue = "[Function (anonymous)]"
+            Exit Function
+        End If
+        opening = "{"
+        closing = "}"
+        If TypeName(value) = "Dictionary" Then
+            Set fields = value
+            label = IIf(kind = "", "Object", kind)
+            If kind <> "" Then opening = kind & "(" & fields.Count & ") {"
+        Else
+            Set fields = ShowFields(value, label)
+            If fields Is Nothing Then
+                If label = "Error" Then ShowValue = value.toString() Else ShowValue = ToText(value)
+                If label = "Error" And depth > 0 Then ShowValue = "[" & ShowValue & "]"
+                Exit Function
+            End If
+            If label <> "Object" Then opening = label & " {"
+        End If
+        size = fields.Count
+    ElseIf IsArray(value) Then
+        label = "Array"
+        opening = "["
+        closing = "]"
+        size = ArrayLength(value)
+    Else
+        Select Case VarType(value)
+            Case vbString: ShowValue = ShowQuoted(value, indent)
+            Case vbDate: ShowValue = IsoText(value)
+            Case vbDecimal: ShowValue = CStr(value) & "n"
+            Case Else: ShowValue = ToText(value)
+        End Select
+        Exit Function
+    End If
+    If size = 0 Then
+        ShowValue = opening & closing
+        Exit Function
+    ElseIf depth > 2 Then
+        ShowValue = "[" & label & "]"
+        Exit Function
+    End If
+    shownDepth = depth
+    n = size
+    If n > 100 And (label = "Array" Or kind <> "") Then n = 101
+    ReDim parts(1 To n)
+    If label = "Array" Then
+        isNumbers = True
+        For i = 1 To size
+            If i <= 100 Then parts(i) = ShowValue(value(LBound(value) + i - 1), depth + 1, indent + 2)
+            If isNumbers Then isNumbers = IsShownNumber(value(LBound(value) + i - 1))
+        Next
+    Else
+        i = 0
+        For Each key In fields.Keys
+            i = i + 1
+            If i > 100 And kind <> "" Then Exit For
+            If kind = "Set" Then
+                parts(i) = ShowValue(key, depth + 1, indent + 2)
+            ElseIf kind = "Map" Then
+                parts(i) = ShowValue(key, depth + 1, indent + 2) & " => "
+                parts(i) = parts(i) & ShowValue(fields(key), depth + 1, indent + 2)
+            Else
+                If key Like "*[!A-Za-z0-9_]*" Or key Like "[0-9]*" Or key = "" Then parts(i) = ShowQuoted(key, 0) Else parts(i) = key
+                parts(i) = parts(i) & ": " & ShowValue(fields(key), depth + 1, indent + 2)
+            End If
+        Next
+    End If
+    If n = 101 And size > 100 And (label = "Array" Or kind <> "") Then parts(101) = "... " & size - 100 & " more item" & IIf(size > 101, "s", "")
+    If label = "Array" And n > 6 Then ShowColumns parts, IIf(size > 100, 100, n), indent, isNumbers
+    If shownDepth - depth < 3 And UBound(parts) = n Then
+        ShowValue = Join(parts, ", ")
+        total = Len(ShowValue) + indent + Len(opening) + 12
+        If total <= 80 And InStr(ShowValue, vbLf) = 0 Then
+            ShowValue = opening & " " & ShowValue & " " & closing
+            Exit Function
+        End If
+    End If
+    brk = vbLf & Space$(indent)
+    ShowValue = opening & brk & "  " & Join(parts, "," & brk & "  ") & brk & closing
+End Function
+
+' Whether console.log puts an item to the right of its column.
+Private Function IsShownNumber(ByVal value As Variant) As Boolean
+    If IsObject(value) Or IsArray(value) Then Exit Function
+    Select Case VarType(value)
+        Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency, vbDecimal: IsShownNumber = True
+    End Select
+End Function
+
+' Puts more than six items of an array in columns, a row in each part, where they are short enough.
+Private Sub ShowColumns(ByRef parts() As String, ByVal n As Long, ByVal indent As Long, ByVal isNumbers As Boolean)
+    Dim rows() As String, widths(0 To 14) As Long, total As Long, longest As Long, wide As Double
+    Dim columns As Long, i As Long, column As Long, r As Long, part As String
+    For i = 1 To n
+        total = total + Len(parts(i)) + 2
+        If Len(parts(i)) > longest Then longest = Len(parts(i))
+    Next
+    If (longest + 2) * 3 + indent >= 80 Then Exit Sub
+    If total / (longest + 2) <= 5 And longest > 6 Then Exit Sub
+    wide = longest - 1 - Sqr(longest + 2 - total / UBound(parts))
+    If wide < 1 Then wide = 1
+    columns = Int(Sqr(2.5 * wide * n) / wide + 0.5)
+    If columns > Int((80 - indent) / (longest + 2)) Then columns = Int((80 - indent) / (longest + 2))
+    If columns > 12 Then columns = 12
+    If columns <= 1 Then Exit Sub
+    For i = 1 To n
+        column = (i - 1) Mod columns
+        If Len(parts(i)) > widths(column) Then widths(column) = Len(parts(i))
+    Next
+    ReDim rows(1 To (n + columns - 1) \ columns + UBound(parts) - n)
+    For i = 1 To n
+        column = (i - 1) Mod columns
+        r = (i - 1) \ columns + 1
+        part = parts(i)
+        If isNumbers Then part = Space$(widths(column) - Len(part)) & part
+        If column < columns - 1 And i < n Then
+            part = part & ", "
+            If Not isNumbers Then part = part & Space$(widths(column) + 2 - Len(part))
+        End If
+        rows(r) = rows(r) & part
+    Next
+    If UBound(parts) > n Then rows(UBound(rows)) = parts(UBound(parts))
+    parts = rows
+End Sub
+
+' A text inside what console.log prints: 'a', or "it's". A long one of several lines has a line each.
+' (After vbNullChar it is no text of the program: [Function: f].)
+Private Function ShowQuoted(ByVal value As String, ByVal indent As Long) As String
+    Dim q As String, c As String, i As Long, code As Long, lines As Variant
+    If Left$(value, 1) = vbNullChar Then
+        ShowQuoted = VBA.Mid$(value, 2)
+        Exit Function
+    End If
+    If Len(value) > 16 And Len(value) > 76 - indent And InStr(value, vbLf) > 0 Then
+        lines = Split(value, vbLf)
+        For i = 0 To UBound(lines)
+            If i < UBound(lines) Then
+                ShowQuoted = ShowQuoted & ShowQuoted(lines(i) & vbLf, -1000000)
+                If i < UBound(lines) - 1 Or lines(UBound(lines)) <> "" Then ShowQuoted = ShowQuoted & " +" & vbLf & Space$(indent + 2)
+            ElseIf lines(i) <> "" Then
+                ShowQuoted = ShowQuoted & ShowQuoted(lines(i), -1000000)
+            End If
+        Next
+        Exit Function
+    End If
+    q = "'"
+    If InStr(value, "'") > 0 Then
+        If InStr(value, """") = 0 Then
+            q = """"
+        ElseIf InStr(value, "`") = 0 And InStr(value, "${") = 0 Then
+            q = "`"
+        End If
+    End If
+    For i = 1 To Len(value)
+        c = VBA.Mid$(value, i, 1)
+        code = AscW(c)
+        If c = "\" Or (c = "'" And q = "'") Then
+            c = "\" & c
+        ElseIf code >= 0 And code < 32 Or code = 127 Then
+            Select Case code
+                Case 8 To 13: c = "\" & VBA.Mid$("btnvfr", code - 7, 1)
+                Case Else: c = "\x" & Right$("0" & Hex$(code), 2)
+            End Select
+        End If
+        ShowQuoted = ShowQuoted & c
+    Next
+    ShowQuoted = q & ShowQuoted & q
+End Function
+
+' The fields of an object of a class of the program, or Nothing for another object.
+Private Function ShowFields(ByVal value As Object, ByRef label As String) As Object
+    label = TypeName(value)
+    Select Case label
+        Case "Fake"
+            Set ShowFields = value.ShownFields()
+        Case "Deps"
+            Set ShowFields = NewObject("on", value.onValue2, "clock", value.clock, "logs", value.logs)
+        Case "Plain"
+            Set ShowFields = NewObject()
+        Case "Closing"
+            Set ShowFields = NewObject()
+        Case "Named"
+            Set ShowFields = NewObject("name", value.name)
+        Case "ClockClass"
+            label = "Object"
+            Set ShowFields = NewObject("now", vbNullChar & "[Function: now]")
+        Case "LogClass"
+            label = "Object"
+            Set ShowFields = NewObject("write", vbNullChar & "[Function: write]")
+        Case "LogClass2"
+            label = "Object"
+            Set ShowFields = NewObject("write", vbNullChar & "[Function: write]")
+        Case "ClockClass2"
+            label = "Object"
+            Set ShowFields = NewObject("now", vbNullChar & "[Function: now]")
+        Case "LogClass3"
+            label = "Object"
+            Set ShowFields = NewObject("write", vbNullChar & "[Function: write]")
+        Case "LogClass4"
+            label = "Object"
+            Set ShowFields = NewObject("write", vbNullChar & "[Function: write]")
+        Case "ClockClass3"
+            label = "Object"
+            Set ShowFields = NewObject("now", vbNullChar & "[Function: now]")
+        Case "ClockClass4"
+            label = "Object"
+            Set ShowFields = NewObject("now", vbNullChar & "[Function: now]")
+        Case "ClockClass5"
+            label = "Object"
+            Set ShowFields = NewObject("now", vbNullChar & "[Function: now]")
+        Case "ClockClass6"
+            label = "Object"
+            Set ShowFields = NewObject("now", vbNullChar & "[Function: now]")
+        Case "KClass"
+            label = "Object"
+            Set ShowFields = NewObject("name", value.name, "depth", vbNullChar & "[Function: depth]", "write", vbNullChar & "[Function: write]")
+    End Select
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' The milliseconds from 1970 to a date (d.getTime()); Null for an invalid one.
+Public Function DateMs(ByVal value As Date) As Variant
+    Dim days As Double
+    days = CDbl(value)
+    If days = -657434 Then
+        DateMs = Null
+    Else
+        DateMs = (Fix(days) - 25569) * 86400000# + Round(Abs(days - Fix(days)) * 86400000#)
+    End If
+End Function
+
+' The date a number of milliseconds after 1970 (new Date(ms)). VBA has the years 100 to 9999.
+Public Function DateFromMs(ByVal ms As Variant) As Date
+    Dim days As Double, rest As Double, seconds As Long, part As Double
+    DateFromMs = CDate(-657434)
+    If IsNull(ms) Then Exit Function
+    ms = Fix(CDbl(ms))
+    days = Int(ms / 86400000#)
+    If days < -683002 Or days > 2932896 Then Exit Function
+    rest = ms - days * 86400000#
+    seconds = Int(rest / 1000)
+    part = CDbl(TimeSerial(seconds \ 3600, (seconds \ 60) Mod 60, seconds Mod 60)) + (rest - seconds * 1000#) / 86400000#
+    days = days + 25569
+    If days < 0 Then DateFromMs = CDate(days - part) Else DateFromMs = CDate(days + part)
+End Function
+
+' A date without its milliseconds: Hour, Second and the like round to the nearest second.
+Public Function WholeSecond(ByVal value As Date) As Date
+    WholeSecond = DateFromMs(Int(DateMs(value) / 1000) * 1000)
+End Function
+
+' A date as text for data: 2024-03-05T14:30:00.000Z (d.toISOString()).
+Public Function IsoText(ByVal value As Date) As String
+    Dim ms As Variant
+    ms = DateMs(value)
+    If IsNull(ms) Then Err.Raise 5, , "Invalid time value"
+    value = WholeSecond(value)
+    IsoText = Format$(Year(value), "0000") & "-" & Format$(Month(value), "00") & "-" & Format$(Day(value), "00")
+    IsoText = IsoText & "T" & Format$(Hour(value), "00") & ":" & Format$(Minute(value), "00") & ":" & Format$(Second(value), "00")
+    IsoText = IsoText & "." & Format$(ms - Int(ms / 1000) * 1000, "000") & "Z"
+End Function
+
+' A new Deps, made with the arguments of its TypeScript constructor (new Deps(...)).
+Public Function NewDeps(ByVal a1 As Variant, ByVal a2 As Variant) As Deps
+    Set NewDeps = New Deps
+    NewDeps.Init a1, a2
+End Function
+
+' A new Fake, made with the arguments of its TypeScript constructor (new Fake(...)).
+Public Function NewFake(Optional ByVal a1 As Variant) As Fake
+    Set NewFake = New Fake
+    NewFake.Init2 a1
+End Function
+
+' A new KClass, made with the arguments of its TypeScript constructor (new KClass(...)).
+Public Function NewKClass(ByVal a1 As Variant) As KClass
+    Set NewKClass = New KClass
+    NewKClass.Init3 a1
+End Function

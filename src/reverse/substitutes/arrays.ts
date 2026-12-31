@@ -226,6 +226,9 @@ export class ArrayMethods {
 	 * ParamArray takes the item itself, and VBA keeps an array as it is while an item of it is taken.
 	 */
 	private items(name: string, args: readonly B.Node[], xs: string): string {
+		// `fill(undefined)`: the value is Empty, not an argument that is left out.
+		if (name === 'fill' && args[0]?.type === 'Identifier' && args[0].name === 'undefined')
+			return ['Empty', this.x.calls.args(args.slice(1))].filter(Boolean).join(', ');
 		if (name !== 'push' && name !== 'unshift') return this.x.calls.args(args);
 		if (args.some((a) => a.type === 'SpreadElement')) return this.x.calls.args(args);
 		return args

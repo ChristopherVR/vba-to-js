@@ -118,7 +118,14 @@ function formConstructor(d: B.ClassDeclaration): B.ClassMethod | undefined {
 
 /** Whether `f = new C(...)` needs more than `As New C`: arguments, or a class others extend. */
 const needsSet = (v: B.NewExpression, t: VbaType): boolean =>
-	!!t.dict || !!t.list || !!t.base || t.name === 'Variant' || v.arguments.length > 0;
+	!!t.dict ||
+	!!t.list ||
+	!!t.base ||
+	t.name === 'Variant' ||
+	v.arguments.length > 0 ||
+	// `clock: Clock = new FixedClock()`: `As New Clock` would make an empty one of the interface.
+	(v.callee.type === 'Identifier' &&
+		vbaIdentifier(v.callee.name).toLowerCase() !== t.name.toLowerCase());
 
 export class ClassWriter {
 	constructor(
