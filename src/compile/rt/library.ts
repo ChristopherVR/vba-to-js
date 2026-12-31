@@ -9,6 +9,7 @@ import { BASIC_FUNCTIONS, LIBRARY_FUNCTIONS, type LibraryFunction } from 'vba-in
 import { libraryKey } from '../abi/library-key';
 import { settleArguments } from './library-arguments';
 import { isP } from './promise';
+import { yieldToHost } from './yield-to-host';
 
 type Fn = (...args: unknown[]) => unknown;
 type Given = readonly (Value | undefined)[];
@@ -63,6 +64,7 @@ export function createLibrary(session: VbaSession, awaits?: Awaits): Readonly<Re
 				table[key] = answered(entry, f);
 		}
 	}
+	table[libraryKey('doEvents')] = () => yieldToHost().then(() => runtime.vInt(0));
 	table[libraryKey('error')] = (n?: unknown) =>
 		runtime.error(n === undefined ? runtime.vLng(session.err.number) : (n as Value), session);
 	table[libraryKey('basicDimArray')] = (upper, base) =>

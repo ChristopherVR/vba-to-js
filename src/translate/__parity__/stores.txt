@@ -2040,3 +2040,51 @@ Public Function newPoint() As point
 End Function
 --- prints
  4  1  8  77 
+=== empty given to an optional parameter
+--- M standard
+Sub Main()
+    Dim k As New K, o As Object, v As Variant, c As New Collection
+    Set o = k
+    o.Run v: o.Run Empty: o.Run: o.Run Null
+    k.Run v: k.Run
+    Debug.Print o.Give(v); o.Give(); o.Give(c.Count)
+    o.Val v: o.Val
+    Debug.Print CallByName(o, "Give", VbMethod, v)
+End Sub
+--- K class
+Public Sub Run(Optional a As Variant)
+    Debug.Print IsMissing(a); IsEmpty(a); TypeName(a)
+End Sub
+Public Sub Val(Optional ByVal a As Variant = 7)
+    Debug.Print IsEmpty(a); a
+End Sub
+Public Function Give(Optional ByVal a As Variant) As String
+    If IsMissing(a) Then Give = "none " Else Give = "[" & a & "] "
+End Function
+--- prints
+FalseTrueEmpty
+FalseTrueEmpty
+TrueFalseError
+FalseFalseNull
+FalseTrueEmpty
+TrueFalseError
+[] none [0] 
+True
+False 7 
+[] 
+=== DoEvents in a loop
+--- M standard
+Sub Main()
+    Dim i As Long, t As Single, n As Integer
+    For i = 1 To 2000
+        If i Mod 2 = 0 Then DoEvents
+    Next
+    t = Timer
+    Do While Timer < t + 0.05
+        DoEvents
+    Loop
+    n = DoEvents
+    Debug.Print i; n; DoEvents(); TypeName(DoEvents())
+End Sub
+--- prints
+ 2001  0  0 Integer

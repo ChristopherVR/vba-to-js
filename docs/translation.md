@@ -518,6 +518,8 @@ sandboxed executor. A memory file system alone cannot isolate JavaScript.
 
 ## Asynchronous hosts
 
+In synchronous code `DoEvents` returns 0 at once, since nothing else can run until the program ends.
+
 Translated procedures are synchronous unless you set `async: true` (`--async` on the command
 line). Then the members of the host, its default members and enumerables, `MsgBox` and `InputBox`,
 and the file system may answer with Promises:

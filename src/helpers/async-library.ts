@@ -89,8 +89,13 @@ export const ResetAsync = awaited<() => void>('Reset');
 
 /** `DoEvents`: lets the other work of the page or the program run, then goes on. */
 export async function DoEventsAsync(): Promise<Integer> {
-	const timer = (globalThis as { setTimeout?: (f: () => void, ms: number) => unknown }).setTimeout;
-	await new Promise<void>((resolve) => (timer ? timer(resolve, 0) : resolve()));
+	type Later = (task: () => void, ms?: number) => unknown;
+	const { setImmediate: soon, setTimeout: timer } = globalThis as {
+		setImmediate?: Later;
+		setTimeout?: Later;
+	};
+	// The timer comes only with the next tick of the system's, 15 ms later on Windows.
+	await new Promise<void>((resolve) => (soon ?? timer ?? ((task) => task()))(resolve));
 	return 0;
 }
 

@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.208](./0.1.208) | 2026-12-31 | `DoEvents` works in translated code and is quick in compiled code.                     |
 | [0.1.207](./0.1.207) | 2026-12-31 | Functions that ignore an error before their result work again when translated.          |
 | [0.1.206](./0.1.206) | 2026-12-31 | Compiled code no longer loses what a With block writes to a record.                    |
 | [0.1.205](./0.1.205) | 2026-12-31 | Set and stores into a Collection raise the errors Excel raises.                        |

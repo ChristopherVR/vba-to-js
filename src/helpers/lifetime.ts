@@ -24,7 +24,7 @@ import { session } from './session';
 import { runLater, runNow, type Steps } from './steps';
 import { trappedError } from './trapped';
 import type { Located, Ref } from './types';
-import { fromValue, toValue } from './values';
+import { fromValue, toValue, unwrapOptionalValue, type Variant } from './values';
 
 const modules: Variables[] = [];
 
@@ -91,7 +91,8 @@ export function endLifetimes(): void {
 
 /** An object kept where references are not counted, which never terminates. */
 export function escapeReference<T>(value: T): T {
-	escape(toValue(value));
+	// An Empty given to an Optional parameter is marked, so that it does not take the default.
+	escape(toValue(unwrapOptionalValue(value as Variant)));
 	return value;
 }
 

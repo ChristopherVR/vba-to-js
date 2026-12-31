@@ -125,7 +125,8 @@ export const Environ$ = lib<(e: V) => string>('Environ$');
 export const MsgBox =
 	lib<(prompt: V, buttons?: V, title?: V, helpFile?: V, context?: V) => V>('MsgBox');
 export const InputBox = lib<(prompt: V, title?: V, defaultText?: V, ...rest: V[]) => V>('InputBox');
-export const DoEvents = lib<() => Integer>('DoEvents');
+/** `DoEvents`: synchronous code cannot let other work run, so it goes on (0 open forms). */
+export const DoEvents = (): Integer => 0;
 export const Command = lib<() => V>('Command');
 export const Command$ = lib<() => string>('Command$');
 export const Beep = lib<() => void>('Beep');
