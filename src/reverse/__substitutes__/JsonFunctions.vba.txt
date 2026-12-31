@@ -1,5 +1,3 @@
-' warning substitute 37:1 VBA declares module variables before its procedures: this declaration is written at the top
-' warning substitute 37:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 2:1 A VBA class is a module of its own: Money is written as a class module beside this one
 ' warning substitute 3:1 A VBA class is a module of its own: Point is written as a class module beside this one
 ' warning substitute 4:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
@@ -50,6 +48,7 @@
 ' warning substitute 41:14 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 41:45 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 41:29 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 41:68 A function used as a value is an object whose Apply method calls it
 ' warning substitute 42:14 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 42:29 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 42:52 A function used as a value is an object whose Apply method calls it
@@ -95,7 +94,6 @@
 ' warning substitute 85:14 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 86:24 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
 ' warning substitute 88:26 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
-' warning substitute 37:16 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 2:27 A parameter property is a field, set by the constructor
 ' warning substitute 2:50 A parameter property is a field, set by the constructor
 ' warning substitute 2:15 VBA's New takes no arguments: the constructor is Init, and new Money(...) is a support function that makes the object and calls it
@@ -110,10 +108,7 @@
 ' warning substitute 1:1 Visual Basic refuses _k as the name of something a project declares: it is k2
 ' ==== JsonFunctions.bas
 Attribute VB_Name = "JsonFunctions"
-Private initialised As Boolean
-Private redact As Object
 Public Sub main()
-    If Not initialised Then Initialise
     functions
     Dim v As Object
     Set v = TsSupport.NewObject("a", 1, "b", "x", "c", Array(1, 2, TsSupport.NewObject("d", 3)), "e", Nothing, "f", True)
@@ -156,7 +151,6 @@ Public Sub main()
 End Sub
 
 Public Function TsLambdamainLambda(ByVal k2 As String, ByVal x As Variant) As Variant
-    If Not initialised Then Initialise
     Dim choice As Variant
     If TsSupport.TypeOfValue(x) = "number" Then
         TsSupport.LetAny choice, x * 2
@@ -167,7 +161,6 @@ Public Function TsLambdamainLambda(ByVal k2 As String, ByVal x As Variant) As Va
 End Function
 
 Public Function TsLambdamainLambda2(ByVal k As String, ByVal x As Variant) As Variant
-    If Not initialised Then Initialise
     Dim choice As Variant
     If k = "b" Then
         TsSupport.LetAny choice, Empty
@@ -178,7 +171,6 @@ Public Function TsLambdamainLambda2(ByVal k As String, ByVal x As Variant) As Va
 End Function
 
 Public Function TsLambdamainLambda3(ByVal k2 As String, ByVal x As Variant) As Variant
-    If Not initialised Then Initialise
     Dim choice As Variant
     If TsSupport.TypeOfValue(x) = "number" Then
         TsSupport.LetAny choice, x + 1
@@ -189,7 +181,6 @@ Public Function TsLambdamainLambda3(ByVal k2 As String, ByVal x As Variant) As V
 End Function
 
 Public Function TsLambdamainLambda4(ByVal k As String, ByVal x As Variant) As Variant
-    If Not initialised Then Initialise
     Dim choice As Variant
     If k = "a" Then
         TsSupport.LetAny choice, Empty
@@ -199,8 +190,12 @@ Public Function TsLambdamainLambda4(ByVal k As String, ByVal x As Variant) As Va
     If IsObject(choice) Then Set TsLambdamainLambda4 = choice Else TsLambdamainLambda4 = choice
 End Function
 
+Public Function redact(ByVal k As String, ByVal v As Variant) As Variant
+    Dim value As Variant
+    TsSupport.LetAny value, IIf(k = "secret", "***", v)
+    If IsObject(value) Then Set redact = value Else redact = value
+End Function
 Public Function dates(ByVal k As String, ByVal v As Variant) As Variant
-    If Not initialised Then Initialise
     Dim choice As Variant
     If k = "when" Then
         choice = "at " & TsSupport.ToText(v)
@@ -210,12 +205,11 @@ Public Function dates(ByVal k As String, ByVal v As Variant) As Variant
     If IsObject(choice) Then Set dates = choice Else dates = choice
 End Function
 Public Sub functions()
-    If Not initialised Then Initialise
     Dim env As JsonFunctionsEnv
     Set env = New JsonFunctionsEnv
     parts
-    Debug.Print TsSupport.JsonText(TsSupport.JsonReplaced("", TsSupport.NewObject("secret", 1, "a", TsSupport.NewObject("secret", 2, "b", 3)), redact, 2))
-    Debug.Print TsSupport.JsonText(TsSupport.JsonReplaced("", TsSupport.NewObject("when", "x", "l", Array(1)), TsSupport.MakeFunction(New JsonFunctionsFn, 5, Nothing), 2), 1)
+    Debug.Print TsSupport.JsonText(TsSupport.JsonReplaced("", TsSupport.NewObject("secret", 1, "a", TsSupport.NewObject("secret", 2, "b", 3)), TsSupport.NamedFunction(New JsonFunctionsFn, 5, "JsonFunctions.redact"), 2))
+    Debug.Print TsSupport.JsonText(TsSupport.JsonReplaced("", TsSupport.NewObject("when", "x", "l", Array(1)), TsSupport.NamedFunction(New JsonFunctionsFn, 6, "JsonFunctions.dates"), 2), 1)
     Dim b As Bag
     Set b = New Bag
     b.add TsSupport.NewObject("id", 1, "name", "n", "tags", Array("x", "y"))
@@ -239,7 +233,7 @@ Public Sub functions()
     TsSupport.DictDelete back, "none"
     Debug.Print TsSupport.JsonText(back) & " " & CStr(TsSupport.Length(TsSupport.DictGet(back, "items")))
     env.t = 0
-    Call TsSupport.JsonRevived("", TsSupport.JsonParse("[1,2,[3,4]]"), TsSupport.MakeFunction(New JsonFunctionsFn, 6, env), 2)
+    Call TsSupport.JsonRevived("", TsSupport.JsonParse("[1,2,[3,4]]"), TsSupport.MakeFunction(New JsonFunctionsFn, 7, env), 2)
     Debug.Print CStr(env.t)
     Dim m
     TsSupport.LetAny m, TsSupport.JsonParse("{""a"":[{""v"":1},{""v"":2}]}")
@@ -293,7 +287,6 @@ Tried2:
 End Sub
 
 Public Function TsLambdafunctionsLambda(ByVal env As JsonFunctionsEnv, ByVal k2 As String, ByVal v As Variant) As Variant
-    If Not initialised Then Initialise
     If TsSupport.TypeOfValue(v) = "number" Then
         env.t = env.t + v
     End If
@@ -301,7 +294,6 @@ Public Function TsLambdafunctionsLambda(ByVal env As JsonFunctionsEnv, ByVal k2 
 End Function
 
 Public Sub parts()
-    If Not initialised Then Initialise
     Dim d
     TsSupport.LetAny d, TsSupport.JsonParse("{""2020"":""y"",""rows"":[{""id"":1,""v"":[1,2]},{""id"":2,""v"":[3]}]}")
     Dim items3 As Variant
@@ -384,18 +376,6 @@ Public Sub parts()
     TsSupport.ArrayPush arr, 4
     Debug.Print CStr(TsSupport.ArrayLength(arr)) & " " & TsSupport.JsonText(arr)
 End Sub
-
-Private Sub Initialise()
-    initialised = True
-    Set redact = TsSupport.MakeFunction(New JsonFunctionsFn, 7, Nothing)
-End Sub
-
-Public Function TsLambdaJsonFunctionsredact(ByVal k As String, ByVal v As Variant) As Variant
-    If Not initialised Then Initialise
-    Dim value As Variant
-    TsSupport.LetAny value, IIf(k = "secret", "***", v)
-    If IsObject(value) Then Set TsLambdaJsonFunctionsredact = value Else TsLambdaJsonFunctionsredact = value
-End Function
 ' ==== Money.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -498,11 +478,11 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
         Case 4
             TsSupport.LetAny result, JsonFunctions.TsLambdamainLambda4(a1, a2)
         Case 5
-            TsSupport.LetAny result, JsonFunctions.dates(a1, a2)
+            TsSupport.LetAny result, JsonFunctions.redact(a1, a2)
         Case 6
-            TsSupport.LetAny result, JsonFunctions.TsLambdafunctionsLambda(Env, a1, a2)
+            TsSupport.LetAny result, JsonFunctions.dates(a1, a2)
         Case 7
-            TsSupport.LetAny result, JsonFunctions.TsLambdaJsonFunctionsredact(a1, a2)
+            TsSupport.LetAny result, JsonFunctions.TsLambdafunctionsLambda(Env, a1, a2)
     End Select
     If IsObject(result) Then Set Apply = result Else Apply = result
 End Function
@@ -638,6 +618,21 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
     Set fn.Env = env
     If Not self Is Nothing Then Set fn.Self = self
     Set MakeFunction = fn
+End Function
+
+' The function value of a procedure: the one made first, so that a function equals itself.
+Public Function NamedFunction(ByVal fn As Object, ByVal id As Long, ByVal name As String) As Object
+    Static made As Collection
+    Dim item As Variant
+    If made Is Nothing Then Set made = New Collection
+    For Each item In made
+        If item(0) = name Then
+            Set NamedFunction = item(1)
+            Exit Function
+        End If
+    Next
+    Set NamedFunction = MakeFunction(fn, id, Nothing)
+    made.Add Array(name, fn)
 End Function
 
 ' Whether a value is a function value: an object of a class made for them.

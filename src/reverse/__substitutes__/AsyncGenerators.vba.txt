@@ -6,7 +6,7 @@
 ' warning substitute 81:2 for ... of over a generator or an iterator asks it for one value at a time (moveNext and current)
 ' warning substitute 25:1 A generator is a function that returns all its values in an array: it runs to its end before the first one is used
 ' warning substitute 54:1 A generator is a function that returns all its values in an array: it runs to its end before the first one is used
-' warning substitute 50:17 VBA cannot suspend a procedure: the generator makes an object of the class SquaresSteps, whose moveNext runs to the next yield
+' warning substitute 50:1 VBA cannot suspend a procedure: the generator makes an object of the class SquaresSteps, whose moveNext runs to the next yield
 ' warning substitute 44:1 VBA cannot suspend a procedure: the generator makes an object of the class ArgsSteps, whose moveNext runs to the next yield
 ' warning substitute 39:2 VBA cannot suspend a procedure: the generator makes an object of the class DogSpeakSteps, whose moveNext runs to the next yield
 ' warning substitute 31:2 VBA cannot suspend a procedure: the generator makes an object of the class AnimalSpeakSteps, whose moveNext runs to the next yield
@@ -14,8 +14,6 @@
 ' warning substitute 14:2 VBA cannot suspend a procedure: the generator makes an object of the class FeedSteps, whose moveNext runs to the next yield
 ' warning substitute 5:1 VBA cannot suspend a procedure: the generator makes an object of the class PagesSteps, whose moveNext runs to the next yield
 ' warning substitute 38:19 VBA classes have no inheritance: Dog is written with the members of Animal, and a variable declared as Animal is an Object
-' warning substitute 50:1 VBA declares module variables before its procedures: this declaration is written at the top
-' warning substitute 50:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 2:1 An async function runs synchronously in VBA: each await waits for its value where it stands
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewPagesSteps makes the PagesSteps and calls its Init
 ' warning substitute 12:1 A VBA class is a module of its own: Feed is written as a class module beside this one
@@ -24,6 +22,7 @@
 ' warning substitute 29:1 A VBA class is a module of its own: Animal is written as a class module beside this one
 ' warning substitute 38:1 A VBA class is a module of its own: Dog is written as a class module beside this one
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewArgsSteps makes the ArgsSteps and calls its Init3
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewSquaresSteps makes the SquaresSteps and calls its Init4
 ' warning substitute 60:16 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 61:38 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 64:8 An async function runs synchronously in VBA: each await waits for its value where it stands
@@ -36,28 +35,26 @@
 ' warning substitute 77:90 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 77:22 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 80:23 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 50:17 A VBA class is a module of its own: SquaresSteps is written as a class module beside this one
+' warning substitute 50:1 A VBA class is a module of its own: SquaresSteps is written as a class module beside this one
 ' warning substitute 44:1 A VBA class is a module of its own: ArgsSteps is written as a class module beside this one
 ' warning substitute 39:2 A VBA class is a module of its own: DogSpeakSteps is written as a class module beside this one
 ' warning substitute 31:2 A VBA class is a module of its own: AnimalSpeakSteps is written as a class module beside this one
 ' warning substitute 21:1 A VBA class is a module of its own: MappedSteps is written as a class module beside this one
 ' warning substitute 14:2 A VBA class is a module of its own: FeedSteps is written as a class module beside this one
 ' warning substitute 5:1 A VBA class is a module of its own: PagesSteps is written as a class module beside this one
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init4
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init4
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init5
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init5
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init5
 ' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 1:1 A VBA class is a module of its own: ListSteps is written as a class module beside this one
 ' warning substitute 1:1 A VBA class is a module of its own: IteratorStep is written as a class module beside this one
-' warning substitute 50:17 A function expression is an object whose Apply method runs its body, hoisted into a procedure
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewSquaresSteps makes the SquaresSteps and calls its Init5
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewFeedSteps makes the FeedSteps and calls its Init6
 ' warning substitute 30:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewAnimalSpeakSteps makes the AnimalSpeakSteps and calls its Init7
 ' warning substitute 30:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewDogSpeakSteps makes the DogSpeakSteps and calls its Init8
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewAnimalSpeakSteps makes the AnimalSpeakSteps and calls its Init7
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new SquaresSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new SquaresSteps(...) is a support function that makes the object and calls it
 ' warning substitute 51:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init9
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
@@ -78,28 +75,22 @@
 ' warning substitute 7:16 await is written as the value itself: VBA runs the call synchronously
 ' warning substitute 8:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init9
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new ListSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new ListSteps(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init9
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init9, and new IteratorStep(...) is a support function that makes the object and calls it
 ' ==== AsyncGenerators.bas
 Attribute VB_Name = "AsyncGenerators"
-Private initialised As Boolean
-Private squares As Object
 ' Asynchronous generators, recursion through yield*, and generators of classes that others extend.
 Public Function load(ByVal n As Double) As Double
-    If Not initialised Then Initialise
     load = n * 10
 End Function
 Public Function pages(ByVal count As Double) As PagesSteps
-    If Not initialised Then Initialise
     Set pages = TsSupport.NewPagesSteps(count)
 End Function
 Public Function mapped(ByVal source As Variant, ByVal f As Object) As MappedSteps
-    If Not initialised Then Initialise
     Set mapped = TsSupport.NewMappedSteps(source, f)
 End Function
 Public Function visit(ByVal e As Object, Optional ByVal depth As Variant = 0) As Variant
-    If Not initialised Then Initialise
     Dim yielded As Variant
     yielded = Array()
     TsSupport.ArrayPush yielded, TsSupport.StrRepeat("-", depth) & e("name")
@@ -113,13 +104,14 @@ Public Function visit(ByVal e As Object, Optional ByVal depth As Variant = 0) As
     visit = yielded
 End Function
 Public Function args(ByVal given1 As Variant, ParamArray moreGiven() As Variant) As ArgsSteps
-    If Not initialised Then Initialise
     Dim more As Variant
     more = moreGiven
     Set args = TsSupport.NewArgsSteps(given1, more)
 End Function
+Public Function squares(ByVal n As Double) As SquaresSteps
+    Set squares = TsSupport.NewSquaresSteps(n)
+End Function
 Public Function perms(ByRef xs As Variant) As Variant
-    If Not initialised Then Initialise
     Dim yielded2 As Variant
     yielded2 = Array()
     If TsSupport.ArrayLength(xs) <= 1 Then
@@ -139,7 +131,6 @@ Public Function perms(ByRef xs As Variant) As Variant
     perms = yielded2
 End Function
 Public Sub main()
-    If Not initialised Then Initialise
     Dim steps2 As PagesSteps
     Set steps2 = pages(3)
     Do While steps2.moveNext
@@ -187,7 +178,7 @@ Public Sub main()
     Loop
     Debug.Print TsSupport.JoinText(listOf(args(TsSupport.NewObject("lo", 1, "hi", 2), 3, 4)), ",")
     Dim steps6 As SquaresSteps
-    Set steps6 = squares.Apply(3)
+    Set steps6 = squares(3)
     Do While steps6.moveNext
         Dim s2 As Double
         s2 = steps6.current
@@ -200,12 +191,10 @@ Public Sub main()
 End Sub
 
 Public Function TsLambdamainLambda(ByVal x As Variant) As Variant
-    If Not initialised Then Initialise
     TsLambdamainLambda = "m" & TsSupport.ToText(x)
 End Function
 
 Public Function stepsOf(ByVal values As Variant) As Object
-    If Not initialised Then Initialise
     If VarType(values) = vbString Then
         Dim text As String
         text = values
@@ -273,23 +262,12 @@ Public Function stepsOf(ByVal values As Variant) As Object
     Set stepsOf = TsSupport.NewListSteps(TsSupport.ArrayConcat(values))
 End Function
 Public Function listOf(ByVal steps As Object) As Variant
-    If Not initialised Then Initialise
     Dim list As Variant
     list = Array()
     Do While TsSupport.IsTruthy(steps.moveNext)
         TsSupport.ArrayPush list, steps.current
     Loop
     listOf = list
-End Function
-
-Private Sub Initialise()
-    initialised = True
-    Set squares = TsSupport.MakeFunction(New AsyncGeneratorsFn, 2, Nothing)
-End Sub
-
-Public Function TsLambdaAsyncGeneratorssquares(ByVal n As Double) As SquaresSteps
-    If Not initialised Then Initialise
-    Set TsLambdaAsyncGeneratorssquares = TsSupport.NewSquaresSteps(n)
 End Function
 ' ==== Feed.cls
 VERSION 1.0 CLASS
@@ -362,7 +340,7 @@ Private i As Double
 Public current As Variant
 Private state As Double
 Public returned As Variant
-Public Sub Init5(ByVal nGiven As Double)
+Public Sub Init4(ByVal nGiven As Double)
     n = nGiven
 End Sub
 Public Function moveNext() As Boolean
@@ -744,7 +722,7 @@ Attribute VB_Exposed = False
 Public current As Variant
 Private list As Variant
 Private position As Double
-Public Sub Init4(ByRef listGiven As Variant)
+Public Sub Init5(ByRef listGiven As Variant)
     list = listGiven
 End Sub
 Public Function moveNext() As Boolean
@@ -798,8 +776,6 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
     Select Case Id
         Case 1
             TsSupport.LetAny result, AsyncGenerators.TsLambdamainLambda(a1)
-        Case 2
-            TsSupport.LetAny result, AsyncGenerators.TsLambdaAsyncGeneratorssquares(a1)
     End Select
     If IsObject(result) Then Set Apply = result Else Apply = result
 End Function
@@ -1045,6 +1021,12 @@ Public Function NewArgsSteps(ByVal a1 As Variant, ByVal a2 As Variant) As ArgsSt
     NewArgsSteps.Init3 a1, a2
 End Function
 
+' A new SquaresSteps, made with the arguments of its TypeScript constructor (new SquaresSteps(...)).
+Public Function NewSquaresSteps(ByVal a1 As Variant) As SquaresSteps
+    Set NewSquaresSteps = New SquaresSteps
+    NewSquaresSteps.Init4 a1
+End Function
+
 ' A new Feed, for a use of one of its members where it is made (VBA has no (New C).Member).
 Public Function NewFeed() As Feed
     Set NewFeed = New Feed
@@ -1058,13 +1040,7 @@ End Function
 ' A new ListSteps, made with the arguments of its TypeScript constructor (new ListSteps(...)).
 Public Function NewListSteps(ByVal a1 As Variant) As ListSteps
     Set NewListSteps = New ListSteps
-    NewListSteps.Init4 a1
-End Function
-
-' A new SquaresSteps, made with the arguments of its TypeScript constructor (new SquaresSteps(...)).
-Public Function NewSquaresSteps(ByVal a1 As Variant) As SquaresSteps
-    Set NewSquaresSteps = New SquaresSteps
-    NewSquaresSteps.Init5 a1
+    NewListSteps.Init5 a1
 End Function
 
 ' A new FeedSteps, made with the arguments of its TypeScript constructor (new FeedSteps(...)).

@@ -69,7 +69,7 @@ Public Sub main()
     Set two = TsSupport.MakeFunction(New SpreadCallsFn, 2, Nothing)
     Dim opt As Object
     Set opt = TsSupport.MakeFunction(New SpreadCallsFn, 3, Nothing)
-    Debug.Print TsSupport.ToText(sum.ApplyAll(xs)) & " " & TsSupport.ToText(sum.ApplyAll(TsSupport.ArrayConcat(Array(1), xs, Array(2)))) & " " & CStr(run(sum, xs)) & " " & CStr(run(TsSupport.MakeFunction(New SpreadCallsFn, 4, Nothing), xs)) & " " & CStr(run(TsSupport.MakeFunction(New SpreadCallsFn, 5, Nothing), xs))
+    Debug.Print TsSupport.ToText(sum.ApplyAll(xs)) & " " & TsSupport.ToText(sum.ApplyAll(TsSupport.ArrayConcat(Array(1), xs, Array(2)))) & " " & CStr(run(sum, xs)) & " " & CStr(run(TsSupport.NamedFunction(New SpreadCallsFn, 4, "SpreadCalls.total"), xs)) & " " & CStr(run(TsSupport.MakeFunction(New SpreadCallsFn, 5, Nothing), xs))
     Dim one
     one = Array(9)
     Debug.Print TsSupport.ToText(two.ApplyAll(one)) & " " & TsSupport.ToText(two.ApplyAll(TsSupport.ArrayConcat(Array(4), one))) & " " & TsSupport.ToText(opt.ApplyAll(one)) & " " & TsSupport.ToText(sum.Apply()) & " " & TsSupport.ToText(sum.Apply(1, 2))
@@ -506,6 +506,21 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
     Set fn.Env = env
     If Not self Is Nothing Then Set fn.Self = self
     Set MakeFunction = fn
+End Function
+
+' The function value of a procedure: the one made first, so that a function equals itself.
+Public Function NamedFunction(ByVal fn As Object, ByVal id As Long, ByVal name As String) As Object
+    Static made As Collection
+    Dim item As Variant
+    If made Is Nothing Then Set made = New Collection
+    For Each item In made
+        If item(0) = name Then
+            Set NamedFunction = item(1)
+            Exit Function
+        End If
+    Next
+    Set NamedFunction = MakeFunction(fn, id, Nothing)
+    made.Add Array(name, fn)
 End Function
 
 ' Whether a value is a function value: an object of a class made for them.

@@ -1,4 +1,3 @@
-' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 6:9 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 37:2 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 13:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
@@ -7,15 +6,14 @@
 ' warning substitute 28:39 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 29:14 map is a loop over the array, with the callback written in place
 ' warning substitute 31:17 A function called where it is made is its body, written in place
-' warning substitute 2:15 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' ==== Closures.bas
 Attribute VB_Name = "Closures"
-Private initialised As Boolean
 ' Function values: a hoisted procedure when nothing is captured, a closure object when it is.
-Private twice As Object
+Private Function twice(ByVal f As Object, ByVal n As Double) As Double
+    twice = f.Apply(f.Apply(n))
+End Function
 
 Private Function makeCounter() As Object
-    If Not initialised Then Initialise
     Dim env As ClosuresEnv
     Set env = New ClosuresEnv
     env.count = 0
@@ -23,25 +21,23 @@ Private Function makeCounter() As Object
 End Function
 
 Public Function TsLambdamakeCounterLambda(ByVal env As ClosuresEnv) As Variant
-    If Not initialised Then Initialise
     env.count = env.count + 1
     TsLambdamakeCounterLambda = env.count
 End Function
 
 Public Sub main()
-    If Not initialised Then Initialise
     Dim env As ClosuresEnv2
     Set env = New ClosuresEnv2
     Dim shout As Object
     Set shout = TsSupport.MakeFunction(New ClosuresFn, 2, Nothing)
     Dim inc As Object
     Set inc = TsSupport.MakeFunction(New ClosuresFn, 3, Nothing)
-    Debug.Print CStr(twice.Apply(inc, 5))
+    Debug.Print CStr(twice(inc, 5))
 
     env.step2 = 10
     Dim add As Object
     Set add = TsSupport.MakeFunction(New ClosuresFn, 4, env)
-    Debug.Print CStr(twice.Apply(add, 1))
+    Debug.Print CStr(twice(add, 1))
     env.step2 = 100
     Debug.Print TsSupport.ToText(add.Apply(1))
 
@@ -86,35 +82,21 @@ Public Sub main()
 End Sub
 
 Public Function TsLambdamainshout(ByVal s As String) As String
-    If Not initialised Then Initialise
     TsLambdamainshout = UCase$(s) & "!"
 End Function
 
 Public Function TsLambdamaininc(ByVal n As Double) As Double
-    If Not initialised Then Initialise
     TsLambdamaininc = n + 1
 End Function
 
 Public Function TsLambdamainadd(ByVal env As ClosuresEnv2, ByVal n As Double) As Double
-    If Not initialised Then Initialise
     TsLambdamainadd = n + env.step2
 End Function
 
 Public Function TsLambdamainLambda(ByVal env As ClosuresEnv3) As Variant
-    If Not initialised Then Initialise
     Dim value As Variant
     TsSupport.LetAny value, env.i * env.i
     If IsObject(value) Then Set TsLambdamainLambda = value Else TsLambdamainLambda = value
-End Function
-
-Private Sub Initialise()
-    initialised = True
-    Set twice = TsSupport.MakeFunction(New ClosuresFn, 6, Nothing)
-End Sub
-
-Public Function TsLambdaClosurestwice(ByVal f As Object, ByVal n As Double) As Double
-    If Not initialised Then Initialise
-    TsLambdaClosurestwice = f.Apply(f.Apply(n))
 End Function
 ' ==== ClosuresEnv.cls
 VERSION 1.0 CLASS
@@ -157,8 +139,6 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
             TsSupport.LetAny result, Closures.TsLambdamainadd(Env, a1)
         Case 5
             TsSupport.LetAny result, Closures.TsLambdamainLambda(Env)
-        Case 6
-            TsSupport.LetAny result, Closures.TsLambdaClosurestwice(a1, a2)
     End Select
     If IsObject(result) Then Set Apply = result Else Apply = result
 End Function

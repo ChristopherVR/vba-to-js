@@ -14,11 +14,15 @@ export class ObjectMembers {
 		private readonly waits?: WaitTags,
 	) {}
 
-	/** `obj.name` read, or `vbMember(obj, 'name')` for a guarded name. */
-	get(object: Expr, name: string, known = false): Expr {
-		return this.guarded(name, known)
-			? call(this.helper('vbMember'), [object, str(name)])
-			: this.noted(member(present(object), name), object, name, known);
+	/**
+	 * `obj.name` read, or `vbMember(obj, 'name')` for a guarded name. A name that VBA has in
+	 * brackets (`[A1]`, which Excel evaluates) is `obj['name']`, and comes back with them.
+	 */
+	get(object: Expr, name: string, known = false, quoted = false): Expr {
+		if (this.guarded(name, known)) return call(this.helper('vbMember'), [object, str(name)]);
+		const plain = member(present(object), name);
+		const out: Expr = quoted && plain.kind === 'member' ? { ...plain, quoted } : plain;
+		return this.noted(out, object, name, known);
 	}
 
 	/** `obj.name(args)`, or `vbCall(obj, 'name', args)` for a guarded name. */

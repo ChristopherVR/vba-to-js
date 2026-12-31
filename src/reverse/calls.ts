@@ -14,7 +14,7 @@ import {
 	vbaMember,
 } from '../bridge/names';
 import { vbaIdentifier } from './own-names';
-import { vbaName, vbaNameProblem } from '../bridge/vba-names';
+import { isCellAddress, vbaName, vbaNameProblem } from '../bridge/vba-names';
 import { isLibraryProcedure } from '../front/library';
 import { declaredLengthCall } from './declared-length';
 import { boundArguments, declaredFunction, variantInvocation } from './function-shape';
@@ -520,11 +520,20 @@ export class CallWriter {
 	lateMember(e: B.CallExpression): string {
 		const [receiver, method] = e.arguments;
 		if (receiver?.type === 'Identifier' && this.ctx.hosts.has(receiver.name))
-			return this.memberName(e, method);
+			return this.cellName(this.memberName(e, method));
 		const prefix = this.isWithSubject(receiver)
 			? ''
 			: wrap(receiver ? this.x.write(receiver) : atom('Empty'), PREC.atom);
-		return `${prefix}.${this.memberName(e, method)}`;
+		return `${prefix}.${this.cellName(this.memberName(e, method))}`;
+	}
+
+	/** `[C1]`, which a sheet evaluates: a cell is no member by its bare name. */
+	private cellName(name: string): string {
+		const cell = isCellAddress(name) && !this.ctx.handwritten;
+		const declared = [...this.ctx.program.classes.values()].some((c) =>
+			c.members.has(name.toLowerCase()),
+		);
+		return cell && !declared ? `[${name}]` : name;
 	}
 
 	private lateBoundCall(e: B.CallExpression, indexed = false): Out {

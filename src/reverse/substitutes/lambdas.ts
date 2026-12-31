@@ -11,7 +11,7 @@ import { functionKind, resultTypeOf } from '../procedure-spec';
 import { NameAllocator } from '../names-alloc';
 import { vbaIdentifier } from '../own-names';
 import type { StatementWriter } from '../statements';
-import { atom, type Out } from '../syntax';
+import { atom, stringOut, type Out } from '../syntax';
 import { arrayElement, CALLABLE, type VbaType } from '../types';
 import type { CaptureAnalysis } from './capture';
 import { Environments } from './environments';
@@ -118,7 +118,11 @@ export class LambdaWriter {
 		const procedure = `${target?.module ?? home?.name ?? this.ctx.info.name}.${name}`;
 		this.ctx.substitute(e, 'A function used as a value is an object whose Apply method calls it');
 		const id = this.site.namedTarget(e.name, procedure, fn.params, fn.returns);
-		return atom(this.make(id, 'Nothing'));
+		// The same function is the same object everywhere: `list.filter((g) => g !== f)`.
+		const { support } = this.ctx.generated;
+		return atom(
+			`${support.call('NamedFunction')}(New ${this.site.className}, ${id}, ${stringOut(procedure).text})`,
+		);
 	}
 
 	/** A top-level function of this module (or an imported one) by name. */

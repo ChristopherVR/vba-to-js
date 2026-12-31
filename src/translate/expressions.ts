@@ -27,6 +27,9 @@ import { currencyValue, extendedValue } from './precision';
 import { refinedType } from './typing';
 import { categoryOf, type Category } from './types';
 
+/** Whether a name is written `[in brackets]`. */
+const inBrackets = (e: Expression): boolean => e.kind === 'Name' && e.name.bracketed;
+
 /** A translated expression with its VBA type and category. */
 export interface TExpr {
 	readonly expr: Expr;
@@ -301,7 +304,7 @@ export class ExpressionTranslator {
 			}
 			case 'hostGlobal':
 				if (this.ctx.facts.isUserForms(b)) return this.userForms();
-				return this.calls.objects.get(this.ctx.imports.hostObject(), b.name);
+				return this.calls.objects.get(this.ctx.imports.hostObject(), b.name, false, inBrackets(e));
 			case 'documentObject':
 				return this.calls.objects.get(this.ctx.imports.hostObject(), b.module.name);
 			case 'me':
@@ -312,6 +315,8 @@ export class ExpressionTranslator {
 				return this.calls.objects.get(
 					this.ctx.isForm ? id('this') : this.ctx.imports.hostObject(),
 					b.name,
+					false,
+					inBrackets(e),
 				);
 			case 'procedure':
 			case 'libraryFunction':

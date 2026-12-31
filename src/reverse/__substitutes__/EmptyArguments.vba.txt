@@ -1,59 +1,44 @@
 ' warning substitute 9:17 Promises and timers wait in a queue of the support module: this procedure, which VBA calls, runs what is left in it before it ends
-' warning substitute 8:1 VBA declares module variables before its procedures: this declaration is written at the top
-' warning substitute 8:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 2:1 A VBA class is a module of its own: Bag is written as a class module beside this one
 ' warning substitute 6:15 A default VBA cannot hold as a constant: the parameter is an Optional Variant, given its default when IsMissing
+' warning substitute 8:16 The rest parameter of a function that is a value is one array argument
+' warning substitute 10:16 A function used as a value is an object whose Apply method calls it
 ' warning substitute 10:23 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 11:14 VBA's New takes no arguments: TsSupport.NewBag makes the Bag and calls its Init
 ' warning substitute 11:38 VBA's New takes no arguments: TsSupport.NewBag makes the Bag and calls its Init
 ' warning substitute 11:64 VBA's New takes no arguments: TsSupport.NewBag makes the Bag and calls its Init
 ' warning substitute 14:39 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 14:78 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
-' warning substitute 8:15 A function expression is an object whose Apply method runs its body, hoisted into a procedure
-' warning substitute 8:16 The rest parameter of a function that is a value is one array argument
 ' warning substitute 3:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 4:2 VBA's New takes no arguments: the constructor is Init, and new Bag(...) is a support function that makes the object and calls it
 ' ==== EmptyArguments.bas
 Attribute VB_Name = "EmptyArguments"
-Private initialised As Boolean
-Private count As Object
 Public Function size(Optional ByVal xs As Variant) As Double
-    If Not initialised Then Initialise
     If IsMissing(xs) And TypeName(xs) = "Error" Then xs = Array(1, 2)
     size = TsSupport.ArrayLength(xs)
 End Function
 Public Function kind(Optional ByVal x As Variant) As String
-    If Not initialised Then Initialise
     If IsMissing(x) And TypeName(x) = "Error" Then x = Empty
     kind = IIf(IsEmpty(x), "none", "some")
 End Function
+Public Function count(ByVal rest As Variant) As Double
+    count = TsSupport.ArrayLength(rest)
+End Function
 Public Sub main()
-    If Not initialised Then Initialise
     TsSupport.JobsStart
     Dim tally As Object
-    Set tally = count
+    Set tally = TsSupport.NamedFunction(New EmptyArgumentsFn, 1, "EmptyArguments.count")
     Debug.Print TsSupport.ToText(tally.Apply(Array(1), Array())) & " " & TsSupport.ToText(tally.Apply(Array(), Array(2)))
     Debug.Print CStr(TsSupport.ArrayLength(TsSupport.NewBag().items)) & " " & CStr(TsSupport.ArrayLength(TsSupport.NewBag(Array()).items)) & " " & CStr(TsSupport.ArrayLength(TsSupport.NewBag(Array(5, 6)).items))
     Debug.Print CStr(size) & " " & CStr(size(Array())) & " " & CStr(size(Array(3)))
     Debug.Print kind & " " & kind(Array()) & " " & kind(0)
-    TsSupport.PromiseThen TsSupport.PromiseOf(Array()), TsSupport.MakeFunction(New EmptyArgumentsFn, 1, Nothing)
+    TsSupport.PromiseThen TsSupport.PromiseOf(Array()), TsSupport.MakeFunction(New EmptyArgumentsFn, 2, Nothing)
     TsSupport.JobsRun
 End Sub
 
 Public Sub TsLambdamainLambda(ByVal xs As Variant)
-    If Not initialised Then Initialise
     Debug.Print TsSupport.ToText(IsArray(xs)) & " " & TsSupport.ToText(TsSupport.GetMember(xs, "length"))
 End Sub
-
-Private Sub Initialise()
-    initialised = True
-    Set count = TsSupport.MakeFunction(New EmptyArgumentsFn, 2, Nothing)
-End Sub
-
-Public Function TsLambdaEmptyArgumentscount(ByVal rest As Variant) As Double
-    If Not initialised Then Initialise
-    TsLambdaEmptyArgumentscount = TsSupport.ArrayLength(rest)
-End Function
 ' ==== Bag.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -94,9 +79,9 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
     Dim result As Variant
     Select Case Id
         Case 1
-            EmptyArguments.TsLambdamainLambda a1
+            TsSupport.LetAny result, EmptyArguments.count(TsSupport.RestItems(a1, a2, a3))
         Case 2
-            TsSupport.LetAny result, EmptyArguments.TsLambdaEmptyArgumentscount(TsSupport.RestItems(a1, a2, a3))
+            EmptyArguments.TsLambdamainLambda a1
     End Select
     If IsObject(result) Then Set Apply = result Else Apply = result
 End Function
@@ -195,6 +180,21 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
     Set fn.Env = env
     If Not self Is Nothing Then Set fn.Self = self
     Set MakeFunction = fn
+End Function
+
+' The function value of a procedure: the one made first, so that a function equals itself.
+Public Function NamedFunction(ByVal fn As Object, ByVal id As Long, ByVal name As String) As Object
+    Static made As Collection
+    Dim item As Variant
+    If made Is Nothing Then Set made = New Collection
+    For Each item In made
+        If item(0) = name Then
+            Set NamedFunction = item(1)
+            Exit Function
+        End If
+    Next
+    Set NamedFunction = MakeFunction(fn, id, Nothing)
+    made.Add Array(name, fn)
 End Function
 
 ' Whether an object keeps its members as items: a Dictionary, or a proxy of one.

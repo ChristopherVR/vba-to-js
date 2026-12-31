@@ -5,6 +5,7 @@
 // Dictionary, `s[i]` of a string) are asked of the substitutes first.
 import type * as B from '@babel/types';
 import { vbaMember } from '../bridge/names';
+import { isCellAddress } from '../bridge/vba-names';
 import { declaredNames, vbaIdentifier } from './own-names';
 import type { ExpressionWriter } from './expressions';
 import { PREC, atom, wrap, type Out } from './syntax';
@@ -26,6 +27,8 @@ export class MemberWriter {
 		const e = this.x.types.named(at);
 		const substituted = this.x.sub.member(e);
 		if (substituted) return substituted;
+		const evaluated = this.evaluated(e);
+		if (evaluated) return evaluated;
 		if (e.computed) return this.index(e);
 		const prop =
 			e.property.type === 'Identifier'
@@ -156,6 +159,18 @@ export class MemberWriter {
 		const undeclared =
 			this.ctx.isForm && !this.ctx.info.cls?.members.has(lower(prop)) && !this.ctx.handwritten;
 		return atom(shadowed || undeclared ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
+	}
+
+	/** `host['A1']`, `sheet['Rate']`: a name for the application to evaluate, `[A1]` in VBA. */
+	private evaluated(e: B.MemberExpression | B.OptionalMemberExpression): Out | null {
+		const { object: o, property: p } = e;
+		if (this.ctx.handwritten || o.type === 'Super') return null;
+		if (e.computed)
+			return p.type === 'StringLiteral' && !/[[\]\r\n]/.test(p.value)
+				? atom(`${this.x.calls.qualifier(o)}[${p.value}]`)
+				: null;
+		const host = o.type === 'Identifier' && this.ctx.hosts.has(o.name) && !this.proc.lookup(o.name);
+		return host && p.type === 'Identifier' && isCellAddress(p.name) ? atom(`[${p.name}]`) : null;
 	}
 
 	/** `a[i][j]` is `a(i, j)`: nested indexes of a translated array are one multi-index. */

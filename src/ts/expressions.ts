@@ -139,7 +139,7 @@ function printBare(e: Expr): string {
 			// The translator reaches these through vbMember, vbSetMember and vbCall; one written as a
 			// plain member is a path it missed, refused rather than printed.
 			if (isJsMachinery(e.name)) throw new UnsafeOutputError('the member name', e.name);
-			return isPlainProperty(e.name)
+			return isPlainProperty(e.name) && !e.quoted
 				? `${printExpr(e.object, CALL)}.${e.name}`
 				: `${printExpr(e.object, CALL)}[${quote(e.name)}]`;
 		case 'index':

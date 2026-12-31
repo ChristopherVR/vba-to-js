@@ -57,3 +57,6 @@ export function moduleNameProblem(name: string): string | null {
 	if (isVbaKeyword(name)) return 'a module name must not be a VBA keyword';
 	return null;
 }
+
+/** Whether a name is the address of a cell, which Excel evaluates in brackets only (`[A1]`). */
+export const isCellAddress = (name: string): boolean => /^[A-Za-z]{1,3}[1-9]\d{0,6}$/.test(name);

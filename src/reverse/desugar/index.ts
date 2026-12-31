@@ -15,9 +15,11 @@ import { Project, type HandFile } from './files';
 import { caseNames } from './case-names';
 import { constantCode } from './constant-code';
 import { Decorators } from './decorators';
+import { defaultPatterns } from './default-patterns';
 import { ErrorObjects } from './errors';
 import { fetches } from './fetches';
 import { formatters } from './formatters';
+import { functionConstants } from './function-constants';
 import { globals } from './globals';
 import { generators } from './generators';
 import { basesOf, dropDeclarations, fieldsFirst, Inheritance, type Bases } from './inherit';
@@ -59,6 +61,7 @@ export function desugar(
 	if (!files.length)
 		return { bases: new Map(), collections: new Map(), errorClass: null, regexps: {} };
 	const project = new Project(files, names);
+	defaultPatterns(project);
 	caseNames(project);
 	typeParameters(project);
 	libraryTypes(project);
@@ -74,6 +77,7 @@ export function desugar(
 	fetches(project);
 	promises(project);
 	arrowResults(project);
+	functionConstants(project);
 	arrayParameters(project);
 	loopVariables(project);
 	plainCalls(project);

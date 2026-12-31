@@ -122,7 +122,8 @@ export class ConditionalWriter {
 	private once(e: B.Expression): { text: string; node: B.Expression } {
 		if (isPlain(e)) return { text: this.x.text(e), node: e };
 		const type = this.x.kindOf(e);
-		const v = this.x.temp('subject', type);
+		// What may be missing needs a Variant: a Double would hold 0 for it.
+		const v = this.x.temp('subject', type?.object || type?.list ? type : null);
 		const text = this.x.text(e);
 		this.x.before(() => this.st.emit(this.x.store(v, e, text, type)));
 		return { text: v, node: this.x.alias(v, type) };

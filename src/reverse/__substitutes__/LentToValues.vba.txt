@@ -36,7 +36,7 @@ Public Sub main()
     Dim items4 As Variant
     items4 = env.rec("list")
     Dim result As Double
-    result = run(TsSupport.MakeFunction(New LentToValuesFn, 2, Nothing), items4)
+    result = run(TsSupport.NamedFunction(New LentToValuesFn, 2, "LentToValues.grow"), items4)
     env.rec("list") = items4
     items5 = env.box.items
     Dim result2 As Double
@@ -171,6 +171,21 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
     Set fn.Env = env
     If Not self Is Nothing Then Set fn.Self = self
     Set MakeFunction = fn
+End Function
+
+' The function value of a procedure: the one made first, so that a function equals itself.
+Public Function NamedFunction(ByVal fn As Object, ByVal id As Long, ByVal name As String) As Object
+    Static made As Collection
+    Dim item As Variant
+    If made Is Nothing Then Set made = New Collection
+    For Each item In made
+        If item(0) = name Then
+            Set NamedFunction = item(1)
+            Exit Function
+        End If
+    Next
+    Set NamedFunction = MakeFunction(fn, id, Nothing)
+    made.Add Array(name, fn)
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).

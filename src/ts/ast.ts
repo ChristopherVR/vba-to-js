@@ -53,7 +53,13 @@ export type Expr =
 			readonly args: readonly Expr[];
 			readonly typeArgs?: readonly string[] | undefined;
 	  }
-	| { readonly kind: 'member'; readonly object: Expr; readonly name: string }
+	| {
+			readonly kind: 'member';
+			readonly object: Expr;
+			readonly name: string;
+			/** Written as `object['name']` though it could be `object.name`. */
+			readonly quoted?: boolean;
+	  }
 	| { readonly kind: 'index'; readonly object: Expr; readonly index: Expr }
 	| { readonly kind: 'assign'; readonly op: string; readonly target: Expr; readonly value: Expr }
 	| { readonly kind: 'cond'; readonly test: Expr; readonly then: Expr; readonly else: Expr }

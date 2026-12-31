@@ -3,7 +3,7 @@
 ' warning substitute 4:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
 ' warning substitute 5:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
 ' warning substitute 6:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
-' warning substitute 7:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 7:51 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 8:53 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 8:42 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 8:81 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -76,8 +76,6 @@
 ' warning substitute 6:108 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 6:99 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 6:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 7:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
-' warning substitute 7:51 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 10:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 11:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 10:17 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -85,10 +83,13 @@
 ' warning substitute 11:27 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' ==== NestedObjects.bas
 Attribute VB_Name = "NestedObjects"
-Public initialised As Boolean
+Private initialised As Boolean
 ' Members of objects in objects: from literals, types, functions, fields, callbacks and patterns.
 Private config As Object
-Public make As Object
+Public Function make(ByVal name As String, ByVal n As Double) As Object
+    If Not initialised Then Initialise
+    Set make = TsSupport.NewObject("name", name, "n", n, "tags", Array(name & "1", name & "2"))
+End Function
 Public Function plain(ByVal n As Double) As Variant
     If Not initialised Then Initialise
     Set plain = TsSupport.NewObject("at", TsSupport.NewObject("x", n, "y", TsSupport.NewObject("z", n * 2)), "list", Array(TsSupport.NewObject("v", TsSupport.NewObject("w", n))))
@@ -175,7 +176,7 @@ Public Sub main()
         If IsObject(result2) Then Set mapped2(i3 - LBound(items3)) = result2 Else mapped2(i3 - LBound(items3)) = result2
     Next
     Debug.Print CStr(h.state("pos")("x")) & " " & CStr(h.pos("y")) & " " & h.state("log")(1)("name") & " " & CStr(TsSupport.ArrayLength(h.state("log"))) & " " & TsSupport.JoinText(mapped2, ",")
-    Set h.by("a") = make.Apply("A", 1)
+    Set h.by("a") = make("A", 1)
     TsSupport.DictGet(h.by, "a")("n") = 4
     Debug.Print CStr(TsSupport.DictGet(h.by, "a")("n")) & " " & TsSupport.DictGet(h.by, "a")("tags")(1)
     Dim item As Variant
@@ -203,7 +204,7 @@ Public Sub main()
         k2 = key2
         Debug.Print k2 & " " & v2("name")
     Next
-    Set h.opt = TsSupport.NewObject("first", make.Apply("f", 1))
+    Set h.opt = TsSupport.NewObject("first", make("f", 1))
     Dim value3 As Variant
     Dim subject As Variant
     Dim value2 As String
@@ -219,12 +220,12 @@ Public Sub main()
     Else
         value2 = subject
     End If
-    Debug.Print show(h.opt) & " " & h.opt("first")("tags")(0) & " " & value2 & " " & show(TsSupport.NewObject("first", make.Apply("g", 1), "second", make.Apply("s", 2)))
+    Debug.Print show(h.opt) & " " & h.opt("first")("tags")(0) & " " & value2 & " " & show(TsSupport.NewObject("first", make("g", 1), "second", make("s", 2)))
     Dim tree As Object
-    Set tree = TsSupport.NewObject("value", make.Apply("t", 1), "kids", Array(TsSupport.NewObject("value", make.Apply("k", 2), "kids", Array()), TsSupport.NewObject("value", make.Apply("k", 3), "kids", Array(TsSupport.NewObject("value", make.Apply("q", 4), "kids", Array())))))
+    Set tree = TsSupport.NewObject("value", make("t", 1), "kids", Array(TsSupport.NewObject("value", make("k", 2), "kids", Array()), TsSupport.NewObject("value", make("k", 3), "kids", Array(TsSupport.NewObject("value", make("q", 4), "kids", Array())))))
     Debug.Print CStr(sum(tree)) & " " & tree("kids")(1)("kids")(0)("value")("name")
     Dim page As Object
-    Set page = TsSupport.NewObject("items", Array(make.Apply("i", 7), make.Apply("j", 8)), "next", Empty, "meta", TsSupport.NewObject("total", 2))
+    Set page = TsSupport.NewObject("items", Array(make("i", 7), make("j", 8)), "next", Empty, "meta", TsSupport.NewObject("total", 2))
     Dim mapped3 As Variant
     Dim result4 As Variant
     Dim i5 As Long
@@ -377,7 +378,7 @@ Public Sub main()
     wrap = mapped6
     Debug.Print TsSupport.ToText(wrap(1)("at")("i")) & " " & wrap(1)("u")("inner")("name")
     Dim items9 As Variant
-    items9 = TsSupport.Entries(TsSupport.NewObject("a", make.Apply("ea", 1), "b", make.Apply("eb", 2)))
+    items9 = TsSupport.Entries(TsSupport.NewObject("a", make("ea", 1), "b", make("eb", 2)))
     Dim mapped7 As Variant
     Dim result12 As Variant
     Dim i16 As Long
@@ -388,7 +389,7 @@ Public Sub main()
     Next
     Dim e
     e = mapped7
-    Debug.Print TsSupport.JoinText(e, ",") & " " & TsSupport.NewObject("q", make.Apply("v", 5)).Items()(0)("name")
+    Debug.Print TsSupport.JoinText(e, ",") & " " & TsSupport.NewObject("q", make("v", 5)).Items()(0)("name")
     Dim copy As Object
     Set copy = TsSupport.MergeObjects(p, TsSupport.NewObject("extra", TsSupport.NewObject("t", 1)))
     copy("at")("x") = 77
@@ -443,16 +444,10 @@ Public Function TsLambdamainLambda3(ByVal x As Double) As Variant
     If IsObject(value2) Then Set TsLambdamainLambda3 = value2 Else TsLambdamainLambda3 = value2
 End Function
 
-Public Sub Initialise()
+Private Sub Initialise()
     initialised = True
     Set config = TsSupport.NewObject("db", TsSupport.NewObject("host", "h", "port", TsSupport.NewObject("main", 1, "alt", 2)), "users", Array(TsSupport.NewObject("inner", TsSupport.NewObject("name", "u0")), TsSupport.NewObject("inner", TsSupport.NewObject("name", "u1"))))
-    Set make = TsSupport.MakeFunction(New NestedObjectsFn, 4, Nothing)
 End Sub
-
-Public Function TsLambdaNestedObjectsmake(ByVal name As String, ByVal n As Double) As Object
-    If Not initialised Then Initialise
-    Set TsLambdaNestedObjectsmake = TsSupport.NewObject("name", name, "n", n, "tags", Array(name & "1", name & "2"))
-End Function
 ' ==== Holder.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -467,20 +462,17 @@ Public state As Object
 Public by As Object
 Public opt As Object
 Public Sub move(ByVal d As Double)
-    If Not NestedObjects.initialised Then NestedObjects.Initialise
     state("pos")("x") = state("pos")("x") + d
     Dim items2 As Variant
     items2 = state("log")
-    TsSupport.ArrayPush items2, NestedObjects.make.Apply("m" & d, d)
+    TsSupport.ArrayPush items2, NestedObjects.make("m" & d, d)
     state("log") = items2
 End Sub
 Public Property Get pos() As Variant
-    If Not NestedObjects.initialised Then NestedObjects.Initialise
     Set pos = state("pos")
 End Property
 
 Private Sub Class_Initialize()
-    If Not NestedObjects.initialised Then NestedObjects.Initialise
     Set state = TsSupport.NewObject("pos", TsSupport.NewObject("x", 1, "y", 2), "log", Array())
     Set by = TsSupport.NewObject()
 End Sub
@@ -507,8 +499,6 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
             TsSupport.LetAny result, NestedObjects.TsLambdamainLambda2(a1)
         Case 3
             TsSupport.LetAny result, NestedObjects.TsLambdamainLambda3(a1)
-        Case 4
-            TsSupport.LetAny result, NestedObjects.TsLambdaNestedObjectsmake(a1, a2)
     End Select
     If IsObject(result) Then Set Apply = result Else Apply = result
 End Function

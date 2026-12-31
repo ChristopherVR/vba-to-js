@@ -333,6 +333,8 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   import them, and they come back Private. Its marker says `document`, so it comes back as a `.cls` file
   with the header Office exports and with `Me`. A `WithEvents` variable has the type `WithEvents<T>`
   there, and its handlers are found through an object with the module's functions.
+- What Excel evaluates in brackets (`[A1]`, `[SUM(A1:A3)]`, `ws.[Rate]`) is a member of the host object
+  by that text: `host['A1']`, `ws['Rate']`. The index form brings the brackets back, which VBA needs.
 - A handler that an application calls by name (`Workbook_BeforeClose`) must pass each parameter as
   the event declares it. One that VBA declares ByRef and the procedure never writes has the type
   `ByRef<T>`, which is `T`, and comes back as `ByRef`.
@@ -787,7 +789,11 @@ The reverse reads every TypeScript file with `@babel/parser` and writes `.bas` (
 It reads two dialects. A file with VBA metadata, a `// @vba` pragma, or helper imports is the
 translator's own: its types are the helpers' VBA types and it comes back as the VBA it came from.
 Any other file is plain TypeScript, read with TypeScript's semantics: `number` is a Double, an
-array is a Variant holding a VBA array, an object literal is a Dictionary.
+array is a Variant holding a VBA array, an object literal is a Dictionary. Such a file can share
+its declarations in any way: `export` before them, `export { a, b as c }`, `export default`, or from
+another file (`export * from './shapes'`). In VBA each is Public under its own name, and what
+imports it under another name uses that one. A file whose name VBA has no module for gets another
+(`user-service.ts` is `userService`, `Circle.ts` is `CircleModule`), with a message.
 
 Plain TypeScript named imports such as `import { rate } from './Config'` are written as
 `Config.rate`, with or without an import alias. VBA ignores case, so the qualifier keeps a local

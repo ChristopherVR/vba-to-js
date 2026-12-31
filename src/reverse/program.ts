@@ -23,6 +23,7 @@ import type {
 } from './options';
 import { desugar, moduleName, type HandFile, type RegexpForms } from './desugar';
 import { dropExactMembers } from './exact';
+import { PlainExports } from './exports';
 import { ProgramInfo } from './program-info';
 import { parseTs, type TsSource } from './source';
 import { InvalidVbaOutput } from './writer';
@@ -98,6 +99,7 @@ function written(
 	for (const f of files) used.add(moduleName(f.fileName).toLowerCase());
 	const names = new NameAllocator(used);
 	const byHand = handWritten(files, bags, resolved.helpersModule);
+	new PlainExports(byHand, names).run();
 	const found = desugar(byHand, names, least);
 	let program = new ProgramInfo(files, resolved.helpersModule, found);
 	if (new SharedArrays(program, names, byHand).run())

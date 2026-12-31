@@ -1,5 +1,6 @@
 ' warning substitute 2:1 A VBA class is a module of its own: Shelf is written as a class module beside this one
-' warning substitute 4:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 4:27 An increment used as a value is written as a statement before this one
+' warning substitute 4:27 Remainder uses Double arithmetic. A zero divisor raises a VBA error
 ' warning substitute 6:41 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 9:2 sort is an insertion sort written in place (stable, as in TypeScript)
 ' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
@@ -28,9 +29,6 @@
 ' warning substitute 52:63 map is a loop over the array, with the callback written in place
 ' warning substitute 53:14 filter is a loop over the array, with the callback written in place
 ' warning substitute 55:2 A destructuring assignment is a temporary and one assignment per part
-' warning substitute 4:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
-' warning substitute 4:27 An increment used as a value is written as a statement before this one
-' warning substitute 4:27 Remainder uses Double arithmetic. A zero divisor raises a VBA error
 ' warning substitute 2:15 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 2:50 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 2:83 A field cannot have an initial value in VBA: Class_Initialize sets it
@@ -39,11 +37,14 @@
 ' warning substitute 1:1 Visual Basic refuses next as the name of something a project declares: it is nextValue
 ' ==== ArraysInRecords.bas
 Attribute VB_Name = "ArraysInRecords"
-Private initialised As Boolean
 Private ticks As Double
-Private nextValue As Object
+Public Function nextValue() As Variant
+    Dim old As Double
+    old = ticks
+    ticks = ticks + 1
+    nextValue = "k" & TsSupport.ToText(TsSupport.JsRemainder(old, 2))
+End Function
 Public Sub main()
-    If Not initialised Then Initialise
     Dim rows As Object
     Set rows = TsSupport.NewObject("a", Array(3, 1, 2), "b", Array())
     Dim items
@@ -293,24 +294,24 @@ Public Sub main()
     Set r2 = TsSupport.NewObject("k0", Array(), "k1", Array())
     Dim items31 As Variant
     Dim place As Variant
-    TsSupport.LetAny place, nextValue.Apply()
+    TsSupport.LetAny place, nextValue
     items31 = TsSupport.DictGet(r2, place)
     TsSupport.ArrayPush items31, 1
     r2(place) = items31
     Dim items32 As Variant
     Dim place2 As Variant
-    TsSupport.LetAny place2, nextValue.Apply()
+    TsSupport.LetAny place2, nextValue
     items32 = TsSupport.DictGet(r2, place2)
     TsSupport.ArrayPush items32, 2
     r2(place2) = items32
     Dim items33 As Variant
     Dim place3 As Variant
-    TsSupport.LetAny place3, nextValue.Apply()
+    TsSupport.LetAny place3, nextValue
     items33 = TsSupport.DictGet(r2, place3)
     TsSupport.ArrayPush items33, 3
     r2(place3) = items33
     Dim kept7 As Variant
-    TsSupport.LetAny kept7, nextValue.Apply()
+    TsSupport.LetAny kept7, nextValue
     TsSupport.JsonStore r2, TsSupport.DictGet(r2, kept7)(0) + 10, kept7, 0
     Debug.Print Join(TsSupport.DictGet(r2, "k0"), ",") & " " & Join(TsSupport.DictGet(r2, "k1"), ",") & " " & CStr(ticks)
     Dim items34 As Variant
@@ -424,19 +425,6 @@ Public Sub main()
     TsSupport.JsonStore rows, parts(1), "b", 0
     Debug.Print Join(TsSupport.DictGet(rows, "a"), ",") & " " & Join(TsSupport.DictGet(rows, "b"), ",")
 End Sub
-
-Private Sub Initialise()
-    initialised = True
-    Set nextValue = TsSupport.MakeFunction(New ArraysInRecordsFn, 1, Nothing)
-End Sub
-
-Public Function TsLambdaArraysInRecordsnext() As Variant
-    If Not initialised Then Initialise
-    Dim old As Double
-    old = ticks
-    ticks = ticks + 1
-    TsLambdaArraysInRecordsnext = "k" & TsSupport.ToText(TsSupport.JsRemainder(old, 2))
-End Function
 ' ==== Shelf.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -457,28 +445,6 @@ Private Sub Class_Initialize()
     Set m = TsSupport.NewObject()
     grid = Array(Array(1), Array(2))
 End Sub
-' ==== ArraysInRecordsFn.cls
-VERSION 1.0 CLASS
-BEGIN
-  MultiUse = -1  'True
-END
-Attribute VB_Name = "ArraysInRecordsFn"
-Attribute VB_GlobalNameSpace = False
-Attribute VB_Creatable = False
-Attribute VB_PredeclaredId = False
-Attribute VB_Exposed = False
-Option Explicit
-' A function value: Apply calls the procedure Id names, with the environment it was made in.
-Public Id As Long
-Public Env As Object
-Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
-    Dim result As Variant
-    Select Case Id
-        Case 1
-            TsSupport.LetAny result, ArraysInRecords.TsLambdaArraysInRecordsnext()
-    End Select
-    If IsObject(result) Then Set Apply = result Else Apply = result
-End Function
 ' ==== TsSupport.bas
 Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
@@ -567,14 +533,6 @@ Public Function JoinText(ByVal items As Variant, ByVal separator As String) As S
             JoinText = JoinText & ToText(items(i))
         End If
     Next
-End Function
-
-' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
-Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
-    fn.Id = id
-    Set fn.Env = env
-    If Not self Is Nothing Then Set fn.Self = self
-    Set MakeFunction = fn
 End Function
 
 ' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).

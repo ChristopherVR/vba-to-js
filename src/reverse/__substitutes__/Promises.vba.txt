@@ -1,6 +1,7 @@
 ' warning substitute 2:45 A promise is a Dictionary that the support module settles, and what waits for it runs from a queue in the order TypeScript has
 ' warning substitute 20:23 Promises and timers wait in a queue of the support module: this procedure, which VBA calls, runs what is left in it before it ends
-' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 2:57 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 2:81 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 5:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 1:1 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 1:1 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
@@ -21,21 +22,33 @@
 ' warning substitute 41:10 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 42:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 1:1 A VBA class is a module of its own: TsError is written as a class module beside this one
-' warning substitute 2:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
-' warning substitute 2:57 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
-' warning substitute 2:81 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new TsError(...) is a support function that makes the object and calls it
 ' ==== Promises.bas
 Attribute VB_Name = "Promises"
-Private initialised As Boolean
 ' Promises settled later, and what waits for them, in the order TypeScript runs it.
-Private wait As Object
+Public Function wait(ByVal ms As Double) As Object
+    Dim env As PromisesEnv
+    Set env = New PromisesEnv
+    env.ms = ms
+    Set wait = TsSupport.PromiseNew(TsSupport.MakeFunction(New PromisesFn, 1, env))
+End Function
+
+Public Sub TsLambdawaitLambda(ByVal env As PromisesEnv, ByVal promise2 As Variant)
+    Dim env2 As PromisesEnv2
+    Set env2 = New PromisesEnv2
+    Set env2.Parent = env
+    If IsObject(promise2) Then Set env2.promise2 = promise2 Else env2.promise2 = promise2
+    TsSupport.TimerStart TsSupport.MakeFunction(New PromisesFn, 2, env2), env.ms, False
+End Sub
+
+Public Sub TsLambdaTsLambdawaitLambdaLambda(ByVal env As PromisesEnv2, ByVal value As Variant)
+    TsSupport.PromiseResolve env.promise2, value
+End Sub
 
 Public Function load(ByVal id As Double) As Double
-    If Not initialised Then Initialise
     Debug.Print "start " & id
-    TsSupport.PromiseAwait wait.Apply(10 * id)
+    TsSupport.PromiseAwait wait(10 * id)
     If id > 5 Then
         Err.Raise vbObjectError + 513, , "no " & id
     End If
@@ -43,21 +56,18 @@ Public Function load(ByVal id As Double) As Double
     load = id * 2
 End Function
 Public Function loadStarted(ByVal id As Double) As Object
-    If Not initialised Then Initialise
-    Dim env As PromisesEnv
-    Set env = New PromisesEnv
+    Dim env As PromisesEnv3
+    Set env = New PromisesEnv3
     env.id = id
-    Set loadStarted = TsSupport.PromiseStart(TsSupport.MakeFunction(New PromisesFn, 1, env))
+    Set loadStarted = TsSupport.PromiseStart(TsSupport.MakeFunction(New PromisesFn, 3, env))
 End Function
 
-Public Function TsLambdaloadStartedLambda(ByVal env As PromisesEnv, ByVal promise3 As Variant) As Variant
-    If Not initialised Then Initialise
+Public Function TsLambdaloadStartedLambda(ByVal env As PromisesEnv3, ByVal promise3 As Variant) As Variant
     Debug.Print "start " & env.id
-    Set TsLambdaloadStartedLambda = TsSupport.PromiseContinue(promise3, wait.Apply(10 * env.id), TsSupport.MakeFunction(New PromisesFn, 2, env))
+    Set TsLambdaloadStartedLambda = TsSupport.PromiseContinue(promise3, wait(10 * env.id), TsSupport.MakeFunction(New PromisesFn, 4, env))
 End Function
 
-Public Function TsLambdaTsLambdaloadStartedLambdaLambda(ByVal env As PromisesEnv) As Variant
-    If Not initialised Then Initialise
+Public Function TsLambdaTsLambdaloadStartedLambdaLambda(ByVal env As PromisesEnv3) As Variant
     If env.id > 5 Then
         Err.Raise vbObjectError + 513, , "no " & env.id
     End If
@@ -68,41 +78,37 @@ Public Function TsLambdaTsLambdaloadStartedLambdaLambda(ByVal env As PromisesEnv
 End Function
 
 Public Function rows() As Object
-    If Not initialised Then Initialise
-    Set rows = TsSupport.PromiseStart(TsSupport.MakeFunction(New PromisesFn, 3, Nothing))
+    Set rows = TsSupport.PromiseStart(TsSupport.MakeFunction(New PromisesFn, 5, Nothing))
 End Function
 
 Public Function TsLambdarowsLambda(ByVal promise4 As Variant) As Variant
-    If Not initialised Then Initialise
-    Dim env As PromisesEnv2
-    Set env = New PromisesEnv2
+    Dim env As PromisesEnv4
+    Set env = New PromisesEnv4
     If IsObject(promise4) Then Set env.promise4 = promise4 Else env.promise4 = promise4
     env.total = 0
     env.items = TsSupport.ArrayConcat(Array(1, 2))
     env.index = 0
-    Set env.afterLoop = TsSupport.MakeFunction(New PromisesFn, 4, env)
-    Set env.turn = TsSupport.MakeFunction(New PromisesFn, 5, env)
+    Set env.afterLoop = TsSupport.MakeFunction(New PromisesFn, 6, env)
+    Set env.turn = TsSupport.MakeFunction(New PromisesFn, 7, env)
     Dim value2 As Variant
     TsSupport.LetAny value2, env.turn.Apply()
     If IsObject(value2) Then Set TsLambdarowsLambda = value2 Else TsLambdarowsLambda = value2
 End Function
 
-Public Function TsLambdaTsLambdarowsLambdaafterLoop(ByVal env As PromisesEnv2) As Variant
-    If Not initialised Then Initialise
+Public Function TsLambdaTsLambdarowsLambdaafterLoop(ByVal env As PromisesEnv4) As Variant
     TsLambdaTsLambdarowsLambdaafterLoop = env.total
 End Function
 
-Public Function TsLambdaTsLambdarowsLambdaturn(ByVal env As PromisesEnv2) As Variant
-    If Not initialised Then Initialise
-    Dim env2 As PromisesEnv3
-    Set env2 = New PromisesEnv3
+Public Function TsLambdaTsLambdarowsLambdaturn(ByVal env As PromisesEnv4) As Variant
+    Dim env2 As PromisesEnv5
+    Set env2 = New PromisesEnv5
     Set env2.Parent = env
     If env.index < TsSupport.ArrayLength(env.items) Then
         Dim id As Double
         id = env.items(env.index)
         env.index = env.index + 1
         env2.kept = env.total
-        Set TsLambdaTsLambdarowsLambdaturn = TsSupport.PromiseContinue(env.promise4, loadStarted(id), TsSupport.MakeFunction(New PromisesFn, 6, env2))
+        Set TsLambdaTsLambdarowsLambdaturn = TsSupport.PromiseContinue(env.promise4, loadStarted(id), TsSupport.MakeFunction(New PromisesFn, 8, env2))
     Else
         Dim value2 As Variant
         TsSupport.LetAny value2, env.afterLoop.Apply()
@@ -110,8 +116,7 @@ Public Function TsLambdaTsLambdarowsLambdaturn(ByVal env As PromisesEnv2) As Var
     End If
 End Function
 
-Public Function TsLambdaTsLambdaTsLambdarowsLambdaturnLambda(ByVal env As PromisesEnv3, ByVal awaited As Variant) As Variant
-    If Not initialised Then Initialise
+Public Function TsLambdaTsLambdaTsLambdarowsLambdaturnLambda(ByVal env As PromisesEnv5, ByVal awaited As Variant) As Variant
     env.Parent.total = env.kept + awaited
     Dim value2 As Variant
     TsSupport.LetAny value2, env.Parent.turn.Apply()
@@ -119,11 +124,10 @@ Public Function TsLambdaTsLambdaTsLambdarowsLambdaturnLambda(ByVal env As Promis
 End Function
 
 Public Sub main()
-    If Not initialised Then Initialise
     TsSupport.JobsStart
     Debug.Print "a"
-    TsSupport.PromiseThen TsSupport.PromiseOf(3), TsSupport.MakeFunction(New PromisesFn, 7, Nothing)
-    TsSupport.QueueJob TsSupport.MakeFunction(New PromisesFn, 8, Nothing)
+    TsSupport.PromiseThen TsSupport.PromiseOf(3), TsSupport.MakeFunction(New PromisesFn, 9, Nothing)
+    TsSupport.QueueJob TsSupport.MakeFunction(New PromisesFn, 10, Nothing)
     Debug.Print "b"
     Dim both
     both = TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(loadStarted(2), loadStarted(1)), "all"))
@@ -161,75 +165,41 @@ Tried:
     Next
     Debug.Print TsSupport.JoinText(mapped, " ")
     Dim kept2 As Object
-    Set kept2 = TsSupport.PromiseThen(wait.Apply(20), TsSupport.MakeFunction(New PromisesFn, 9, Nothing))
-    Debug.Print TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(kept2, TsSupport.PromiseThen(wait.Apply(5), TsSupport.MakeFunction(New PromisesFn, 10, Nothing))), "race"))
+    Set kept2 = TsSupport.PromiseThen(wait(20), TsSupport.MakeFunction(New PromisesFn, 11, Nothing))
+    Debug.Print TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(kept2, TsSupport.PromiseThen(wait(5), TsSupport.MakeFunction(New PromisesFn, 12, Nothing))), "race"))
     Debug.Print TsSupport.ObjectText(TsSupport.PromiseAwait(TsSupport.PromiseJoin(Array(TsSupport.PromiseRejected(TsSupport.NewTsError("x")), TsSupport.PromiseOf(8)), "any")))
-    TsSupport.PromiseAwait TsSupport.PromiseLast(TsSupport.PromiseThen(TsSupport.PromiseThen(loadStarted(8), TsSupport.MakeFunction(New PromisesFn, 11, Nothing)), Nothing, TsSupport.MakeFunction(New PromisesFn, 12, Nothing)), TsSupport.MakeFunction(New PromisesFn, 13, Nothing))
+    TsSupport.PromiseAwait TsSupport.PromiseLast(TsSupport.PromiseThen(TsSupport.PromiseThen(loadStarted(8), TsSupport.MakeFunction(New PromisesFn, 13, Nothing)), Nothing, TsSupport.MakeFunction(New PromisesFn, 14, Nothing)), TsSupport.MakeFunction(New PromisesFn, 15, Nothing))
     TsSupport.JobsRun
 End Sub
 
 Public Sub TsLambdamainLambda(ByVal n As Double)
-    If Not initialised Then Initialise
     Debug.Print "then" & " " & CStr(n)
 End Sub
 
 Public Sub TsLambdamainLambda2()
-    If Not initialised Then Initialise
     Debug.Print "job"
 End Sub
 
 Public Function TsLambdamainLambda3() As Variant
-    If Not initialised Then Initialise
     TsLambdamainLambda3 = "slow"
 End Function
 
 Public Function TsLambdamainLambda4() As Variant
-    If Not initialised Then Initialise
     TsLambdamainLambda4 = "fast"
 End Function
 
 Public Function TsLambdamainLambda5(ByVal n As Double) As Variant
-    If Not initialised Then Initialise
     Dim value2 As Variant
     TsSupport.LetAny value2, n + 1
     If IsObject(value2) Then Set TsLambdamainLambda5 = value2 Else TsLambdamainLambda5 = value2
 End Function
 
 Public Sub TsLambdamainLambda6(ByVal e As Variant)
-    If Not initialised Then Initialise
     Debug.Print "failed" & " " & TsSupport.ObjectText(e)
 End Sub
 
 Public Sub TsLambdamainLambda7()
-    If Not initialised Then Initialise
     Debug.Print "done"
-End Sub
-
-Private Sub Initialise()
-    initialised = True
-    Set wait = TsSupport.MakeFunction(New PromisesFn, 14, Nothing)
-End Sub
-
-Public Function TsLambdaPromiseswait(ByVal ms As Double) As Object
-    If Not initialised Then Initialise
-    Dim env As PromisesEnv4
-    Set env = New PromisesEnv4
-    env.ms = ms
-    Set TsLambdaPromiseswait = TsSupport.PromiseNew(TsSupport.MakeFunction(New PromisesFn, 15, env))
-End Function
-
-Public Sub TsLambdaTsLambdaPromiseswaitLambda(ByVal env As PromisesEnv4, ByVal promise2 As Variant)
-    If Not initialised Then Initialise
-    Dim env2 As PromisesEnv5
-    Set env2 = New PromisesEnv5
-    Set env2.Parent = env
-    If IsObject(promise2) Then Set env2.promise2 = promise2 Else env2.promise2 = promise2
-    TsSupport.TimerStart TsSupport.MakeFunction(New PromisesFn, 16, env2), env.ms, False
-End Sub
-
-Public Sub TsLambdaTsLambdaTsLambdaPromiseswaitLambdaLambda(ByVal env As PromisesEnv5, ByVal value As Variant)
-    If Not initialised Then Initialise
-    TsSupport.PromiseResolve env.promise2, value
 End Sub
 ' ==== TsError.cls
 VERSION 1.0 CLASS
@@ -271,7 +241,7 @@ Attribute VB_Exposed = False
 Option Explicit
 ' The variables a closure shares with the procedure that made it.
 Public Parent As Object
-Public id As Variant
+Public ms As Variant
 ' ==== PromisesFn.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -290,37 +260,35 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
     Dim result As Variant
     Select Case Id
         Case 1
-            TsSupport.LetAny result, Promises.TsLambdaloadStartedLambda(Env, a1)
+            Promises.TsLambdawaitLambda Env, a1
         Case 2
-            TsSupport.LetAny result, Promises.TsLambdaTsLambdaloadStartedLambdaLambda(Env)
+            Promises.TsLambdaTsLambdawaitLambdaLambda Env, a1
         Case 3
-            TsSupport.LetAny result, Promises.TsLambdarowsLambda(a1)
+            TsSupport.LetAny result, Promises.TsLambdaloadStartedLambda(Env, a1)
         Case 4
-            TsSupport.LetAny result, Promises.TsLambdaTsLambdarowsLambdaafterLoop(Env)
+            TsSupport.LetAny result, Promises.TsLambdaTsLambdaloadStartedLambdaLambda(Env)
         Case 5
-            TsSupport.LetAny result, Promises.TsLambdaTsLambdarowsLambdaturn(Env)
+            TsSupport.LetAny result, Promises.TsLambdarowsLambda(a1)
         Case 6
-            TsSupport.LetAny result, Promises.TsLambdaTsLambdaTsLambdarowsLambdaturnLambda(Env, a1)
+            TsSupport.LetAny result, Promises.TsLambdaTsLambdarowsLambdaafterLoop(Env)
         Case 7
-            Promises.TsLambdamainLambda a1
+            TsSupport.LetAny result, Promises.TsLambdaTsLambdarowsLambdaturn(Env)
         Case 8
-            Promises.TsLambdamainLambda2
+            TsSupport.LetAny result, Promises.TsLambdaTsLambdaTsLambdarowsLambdaturnLambda(Env, a1)
         Case 9
-            TsSupport.LetAny result, Promises.TsLambdamainLambda3()
+            Promises.TsLambdamainLambda a1
         Case 10
-            TsSupport.LetAny result, Promises.TsLambdamainLambda4()
+            Promises.TsLambdamainLambda2
         Case 11
-            TsSupport.LetAny result, Promises.TsLambdamainLambda5(a1)
+            TsSupport.LetAny result, Promises.TsLambdamainLambda3()
         Case 12
-            Promises.TsLambdamainLambda6 a1
+            TsSupport.LetAny result, Promises.TsLambdamainLambda4()
         Case 13
-            Promises.TsLambdamainLambda7
+            TsSupport.LetAny result, Promises.TsLambdamainLambda5(a1)
         Case 14
-            TsSupport.LetAny result, Promises.TsLambdaPromiseswait(a1)
+            Promises.TsLambdamainLambda6 a1
         Case 15
-            Promises.TsLambdaTsLambdaPromiseswaitLambda Env, a1
-        Case 16
-            Promises.TsLambdaTsLambdaTsLambdaPromiseswaitLambdaLambda Env, a1
+            Promises.TsLambdamainLambda7
     End Select
     If IsObject(result) Then Set Apply = result Else Apply = result
 End Function
@@ -337,12 +305,7 @@ Attribute VB_Exposed = False
 Option Explicit
 ' The variables a closure shares with the procedure that made it.
 Public Parent As Object
-Public promise4 As Variant
-Public total As Variant
-Public items As Variant
-Public index As Variant
-Public afterLoop As Variant
-Public turn As Variant
+Public promise2 As Variant
 ' ==== PromisesEnv3.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -356,7 +319,7 @@ Attribute VB_Exposed = False
 Option Explicit
 ' The variables a closure shares with the procedure that made it.
 Public Parent As Object
-Public kept As Variant
+Public id As Variant
 ' ==== PromisesEnv4.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -370,7 +333,12 @@ Attribute VB_Exposed = False
 Option Explicit
 ' The variables a closure shares with the procedure that made it.
 Public Parent As Object
-Public ms As Variant
+Public promise4 As Variant
+Public total As Variant
+Public items As Variant
+Public index As Variant
+Public afterLoop As Variant
+Public turn As Variant
 ' ==== PromisesEnv5.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -384,7 +352,7 @@ Attribute VB_Exposed = False
 Option Explicit
 ' The variables a closure shares with the procedure that made it.
 Public Parent As Object
-Public promise2 As Variant
+Public kept As Variant
 ' ==== TsSupport.bas
 Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).

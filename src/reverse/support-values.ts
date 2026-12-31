@@ -207,6 +207,23 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
 	Set MakeFunction = fn
 End Function`,
 	),
+	NamedFunction: P(
+		['MakeFunction'],
+		`' The function value of a procedure: the one made first, so that a function equals itself.
+Public Function NamedFunction(ByVal fn As Object, ByVal id As Long, ByVal name As String) As Object
+	Static made As Collection
+	Dim item As Variant
+	If made Is Nothing Then Set made = New Collection
+	For Each item In made
+		If item(0) = name Then
+			Set NamedFunction = item(1)
+			Exit Function
+		End If
+	Next
+	Set NamedFunction = MakeFunction(fn, id, Nothing)
+	made.Add Array(name, fn)
+End Function`,
+	),
 	IsFunction: P(
 		[],
 		`' Whether a value is a function value.

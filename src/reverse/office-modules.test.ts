@@ -202,3 +202,42 @@ it('keeps the attributes of a variable after it', () => {
 	expect(vba.K).toMatch(/Public N As Long\nAttribute N\.VB_VarDescription = "How many"\n/);
 	expect(vba.K).toMatch(/WithEvents App As Application\nAttribute App\.VB_VarHelpID = -1\n/);
 });
+
+it('keeps the brackets of what the application evaluates', () => {
+	const lines = [
+		'Option Explicit',
+		'Public Sub Main()',
+		'    Dim ws As Worksheet',
+		'    Dim o As Object',
+		'    Dim p As Spot',
+		'    [A1] = 5',
+		'    [A3].Value = [SUM(A1:A2)] + [TaxPct]',
+		'    ws.[B1] = ws.[Rate 2]',
+		'    With Worksheets(1)',
+		'        .[A2] = .[TaxPct]',
+		'    End With',
+		'    Set o = [A1:B2]',
+		'    o.[C1] = o.[C2]',
+		'    Set o = p',
+		'    o.X1 = p.X1',
+		'End Sub',
+	];
+	const { ts, vba } = around(
+		module('M', 'standard', ...lines),
+		module('Spot', 'class', 'Public X1 As Long'),
+	);
+	expect(ts.M).toContain("host['A1'] = ");
+	expect(ts.M).toContain("host['SUM(A1:A2)']");
+	expect(vba.M).toContain(lines.join('\n'));
+});
+
+it('reads a cell written without brackets by an earlier version', () => {
+	const source = `'@vba:module:M:standard:-:-';
+import { host } from './host.js';
+export function Main() {
+	host.D1 = host.Rate;
+}
+`;
+	const back = reverseModules([{ fileName: 'M.ts', source }]);
+	expect(back.modules[0]?.code).toContain('    [D1] = Rate');
+});

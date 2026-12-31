@@ -185,7 +185,10 @@ export class CallTranslator {
 			if (!object) return this.x.notValue(e, NO_OBJECT);
 			return call(this.x.helper('vbIndex'), [object, str(e.key.name)]);
 		}
-		if (!b) return object ? this.objects.get(object, e.member.name) : this.x.notValue(e, NO_OBJECT);
+		if (!b)
+			return object
+				? this.objects.get(object, e.member.name, false, e.member.bracketed)
+				: this.x.notValue(e, NO_OBJECT);
 		switch (b.kind) {
 			case 'procedure':
 				return this.invoke(b.group, 'get', this.receiver(b.group, b.receiver, object), [], true);
@@ -212,7 +215,7 @@ export class CallTranslator {
 								this.ctx.bound.modules.some((m) => m.kind === 'class'));
 				return late && !this.fromHost(e)
 					? call(this.x.helper('vbMember'), [object, str(name)])
-					: this.objects.get(object, name);
+					: this.objects.get(object, name, false, e.member.bracketed);
 			}
 			case 'variable':
 				if (b.symbol.scope === 'instance' && object) {
