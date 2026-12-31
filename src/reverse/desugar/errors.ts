@@ -4,6 +4,7 @@
 // the object beside Err, and `catch` finds it there (substitutes/thrown.ts).
 import type * as B from '@babel/types';
 import type { HandFile, Project } from './files';
+import type { ClassOrigin } from './class-origin';
 import { classOf } from './parts';
 import { find, id, rewrite } from './rewrite';
 
@@ -175,6 +176,7 @@ export class ErrorObjects {
 		for (const [name, cls] of this.classes)
 			if (cls !== base)
 				out.push(classOf(`class ${cls} extends ${base} { name: string = '${name}'; }`));
+		for (const s of out) if (s.type === 'ClassDeclaration') (s.body as ClassOrigin).ofError = true;
 		return out;
 	}
 }

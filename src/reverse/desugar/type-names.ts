@@ -74,6 +74,8 @@ export function libraryTypes(project: Project): void {
 				return inner;
 			}
 			if (n.type === 'TSBigIntKeyword') return reference(' bigint');
+			// An array is an object too, and no Object of VBA.
+			if (n.type === 'TSObjectKeyword') return copyOf(ANY);
 			return n.type === 'TSTypeReference' ? typeOf(project, n, own) : undefined;
 		});
 	}

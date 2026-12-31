@@ -3,6 +3,7 @@
 // when the object is made. A variable that changes afterwards is shared (shared-variables.ts), and
 // the name of the object itself is `this`.
 import type * as B from '@babel/types';
+import type { LiteralPart } from './class-origin';
 import { analyseCaptures, type Binding, type CaptureAnalysis } from '../substitutes/capture';
 import { annotate, annotationOf, interfaceNamed, valueType } from './annotations';
 import { spanOf } from '../source';
@@ -291,7 +292,7 @@ export class ObjectClasses {
 			type: 'ClassDeclaration',
 			id: id(name),
 			superClass: null,
-			body: { type: 'ClassBody', body },
+			body: { type: 'ClassBody', body, ofLiteral: partsOf(o) },
 			...(contract && {
 				implements: [{ type: 'TSExpressionWithTypeArguments', expression: id(contract) }],
 			}),
@@ -303,3 +304,19 @@ export class ObjectClasses {
 		} as unknown as B.NewExpression;
 	}
 }
+
+function partsOf(o: B.ObjectExpression): LiteralPart[] {
+	const parts = new Map<string, string | null>();
+	for (const p of o.properties) {
+		const name = p.type === 'SpreadElement' ? null : keyName(p);
+		if (name === null || p.type === 'SpreadElement') continue;
+		const before = parts.get(name);
+		if (p.type === 'ObjectProperty') parts.set(name, isFunction(p.value) ? called(name) : null);
+		else if (p.kind === 'method') parts.set(name, called(name));
+		else if (before === '[Getter]' || before === '[Setter]') parts.set(name, '[Getter/Setter]');
+		else parts.set(name, p.kind === 'get' ? '[Getter]' : '[Setter]');
+	}
+	return [...parts].map(([name, says]) => ({ name, says }));
+}
+
+const called = (name: string): string => `[Function: ${name}]`;

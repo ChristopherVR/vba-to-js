@@ -21,6 +21,7 @@ import {
 	dictType,
 	heldArray,
 	listType,
+	plainer,
 	type VbaType,
 } from './types';
 
@@ -414,7 +415,7 @@ export class TypeInference {
 		const tb = this.kindOf(b);
 		if (!ta || !tb) return ta?.object && b.type === 'NullLiteral' ? ta : null;
 		if (ta.name === tb.name && !!ta.list === !!tb.list && ta.array === tb.array)
-			return tb.missing ? tb : ta;
+			return tb.missing ? tb : plainer(ta, tb);
 		if (NUMBERS.includes(ta.name) && NUMBERS.includes(tb.name)) return typeNamed('Double');
 		return null;
 	}

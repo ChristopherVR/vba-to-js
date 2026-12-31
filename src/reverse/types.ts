@@ -21,6 +21,8 @@ import {
 	PROMISE,
 	regexType,
 	scalar,
+	isPlainValue,
+	PLAIN,
 	VARIANT,
 	type TypeNames,
 	type VbaType,
@@ -127,7 +129,7 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 			const { type } = only;
 			if (nullable && type?.array) return { ...only, type: { ...type, nullable: true } };
 			if (!nullable || !type || type.object || type.match || type.big) return only;
-			return { type: VARIANT, unsupported: true };
+			return { type: isPlainValue(type) ? PLAIN : VARIANT, unsupported: true };
 		}
 		const either = unionShape(rest.map(read));
 		if (either) return { type: either, unsupported: false };
@@ -139,7 +141,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		);
 		const only = kinds.size === 1 ? inner(rest[0]).type : null;
 		if (only && !only.array && only.name !== 'Variant') return { type: only, unsupported: false };
-		return { type: VARIANT, unsupported: true };
+		const isPlain = rest.length > 0 && rest.every((x) => isPlainValue(inner(x).type));
+		return { type: isPlain ? PLAIN : VARIANT, unsupported: true };
 	}
 	if (t.type === 'TSTypeReference') {
 		const name = typeName(t.typeName);

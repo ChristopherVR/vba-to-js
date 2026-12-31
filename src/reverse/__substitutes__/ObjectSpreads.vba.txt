@@ -112,7 +112,7 @@ Public Sub main()
     Debug.Print TsSupport.JoinText(mapped2, " ") & " " & TsSupport.ToText(text.Apply(b))
 End Sub
 
-Public Function TsLambdamaintext(ByVal o As Object) As String
+Public Function TsLambdamaintext(ByVal o As Variant) As String
     TsLambdamaintext = TsSupport.JsonText(o)
 End Function
 ' ==== ObjectSpreadsFn.cls
@@ -133,6 +133,7 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
     Dim result As Variant
     Select Case Id
         Case 1
+            If IsMissing(a1) Then a1 = Empty
             TsSupport.LetAny result, ObjectSpreads.TsLambdamaintext(a1)
     End Select
     If IsObject(result) Then Set Apply = result Else Apply = result

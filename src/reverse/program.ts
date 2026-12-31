@@ -29,6 +29,8 @@ import { namespaceNames } from './desugar/namespace-names';
 import { plainSources } from './exports-file';
 import { PlainExports } from './exports';
 import { ProgramInfo } from './program-info';
+import { markClasses } from './desugar/class-origin';
+import { addShownFields } from './substitutes/shown-fields';
 import { parseTs, type TsSource } from './source';
 import { InvalidVbaOutput } from './writer';
 
@@ -109,6 +111,7 @@ function written(
 	new PlainExports(byHand, names).run();
 	// What a file exports of another one is known now.
 	namespaceNames(byHand, names);
+	markClasses(byHand.map((f) => f.program));
 	const found = desugar(byHand, names, least);
 	let program = new ProgramInfo(files, resolved.helpersModule, found);
 	if (new SharedArrays(program, names, byHand).run())
@@ -169,6 +172,7 @@ function written(
 	});
 	const diagnostics: Diagnostic[] = byFile.flat();
 	try {
+		addShownFields(modules, program, generated, planned, resolved);
 		modules.push(...generated.modules());
 		ownNames(modules, program, generated.support.name);
 		for (const [name, list] of planned)

@@ -13,8 +13,9 @@ async function vba(files: Record<string, string>, entry: string) {
 }
 
 it('keeps the error object a promise is rejected with', async () => {
-	const { printed } = await vba({
-		'main.ts': `class HttpError extends Error { constructor(readonly status: number, m: string) { super(m); } }
+	const { printed } = await vba(
+		{
+			'main.ts': `class HttpError extends Error { constructor(readonly status: number, m: string) { super(m); } }
 async function load(id: number): Promise<string> {
 	if (id > 1) throw new HttpError(404, \`no \${id}\`);
 	return \`item \${id}\`;
@@ -28,7 +29,9 @@ export async function run(): Promise<void> {
 	await Promise.resolve(1).then((n) => { if (n) throw new HttpError(500, 'boom'); }).catch((e) => console.log(e instanceof HttpError, e.status)).finally(() => console.log('end'));
 }
 `,
-	}, 'main.run');
+		},
+		'main.run',
+	);
 	expect(printed).toEqual({
 		lines: ['item 1', '404 no 2', 'caught 404', 'item 1', 'no 5', 'true 500', 'end'],
 		error: null,
@@ -36,8 +39,9 @@ export async function run(): Promise<void> {
 });
 
 it('gives a handler the error of Promise.reject, in a class of a file named like its field', async () => {
-	const { modules, printed } = await vba({
-		'jobs.ts': `const later = (n: number): Promise<number> => new Promise((resolve) => setTimeout(() => resolve(n), n));
+	const { modules, printed } = await vba(
+		{
+			'jobs.ts': `const later = (n: number): Promise<number> => new Promise((resolve) => setTimeout(() => resolve(n), n));
 interface Job { name: string; run: () => Promise<number>; retries?: number }
 class Queue {
 	private readonly done: string[] = [];
@@ -68,14 +72,17 @@ export async function run(): Promise<void> {
 	console.log(q.report);
 }
 `,
-	}, 'jobsModule.run');
+		},
+		'jobsModule.run',
+	);
 	expect(printed).toEqual({ lines: ['flaky 0 no', 'bad 0 never', 'flaky:2'], error: null });
 	expect(modules.map((m) => m.name)).toContain('jobsModule');
 });
 
 it('reads state changes, an emitter and lists that cannot change', async () => {
-	const { modules, printed } = await vba({
-		'state.ts': `export const LEVELS = ['debug', 'info', 'error'] as const;
+	const { modules, printed } = await vba(
+		{
+			'state.ts': `export const LEVELS = ['debug', 'info', 'error'] as const;
 export interface State { readonly items: Readonly<Record<string, number>>; readonly log: readonly string[] }
 export function remove(state: State, id: string): State {
 	const { [id]: gone, ...items } = state.items;
@@ -95,7 +102,7 @@ export class Emitter<T extends Record<string, unknown>> {
 	}
 }
 `,
-		'start.ts': `import { Emitter, LEVELS, remove } from './state';
+			'start.ts': `import { Emitter, LEVELS, remove } from './state';
 export function run(): void {
 	const end = remove({ items: { a: 5, b: 1 }, log: ['+a'] }, 'b');
 	console.log(Object.keys(end.items).join(), end.log.join(' '));
@@ -111,11 +118,14 @@ export function run(): void {
 	console.log([1, 2, 3].reverse().join(), none.length);
 }
 `,
-	}, 'start.run');
+		},
+		'start.run',
+	);
 	expect(printed).toEqual({
 		lines: ['a +a -b1', 'log HEY', '1 1', '0 2', 'Debug,Info,Error', '3,2,1 0'],
 		error: null,
 	});
 	// \`x = Array\` without brackets is a syntax error in Excel.
-	for (const m of modules) expect(m.code).not.toMatch(/(?<!\.)\bArray\b(?!\()/);
+	for (const m of modules)
+		expect(m.code.replace(/"[^"\n]*"/g, '')).not.toMatch(/(?<!\.)\bArray\b(?!\()/);
 });

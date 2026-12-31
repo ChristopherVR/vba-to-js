@@ -68,6 +68,9 @@ export class GeneratedModules {
 		return names;
 	}
 
+	/** The function that gives the fields of an object to console.log, null while nothing prints one. */
+	shownFields: string | null = null;
+
 	/** The most arguments that a call through a function value passes. */
 	applied = 3;
 

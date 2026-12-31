@@ -8,6 +8,8 @@ import {
 	dictType,
 	heldArray,
 	listType,
+	isPlainValue,
+	plainer,
 	VARIANT,
 	type Field,
 	type Generic,
@@ -65,13 +67,15 @@ export function membersShape(
 		const t = said ? part(read(said)) : null;
 		return allowsNothing(said) ? maybe(t) : t;
 	};
+	const holdsPlain = (m: B.TSPropertySignature | B.TSIndexSignature): boolean =>
+		isPlainValue(read(m.typeAnnotation?.typeAnnotation as B.TSType | undefined));
 	return {
 		get names() {
 			return [...fields.keys(), ...inherited().flatMap((s) => s.names)];
 		},
 		field(name) {
 			const m = fields.get(name);
-			if (m) return { type: typeOf(m), optional: !!m.optional };
+			if (m) return { type: typeOf(m), optional: !!m.optional, plain: holdsPlain(m) };
 			for (const s of inherited()) {
 				const f = s.field(name);
 				if (f) return f;
@@ -81,6 +85,7 @@ export function membersShape(
 		...(index && {
 			item: () => loose(typeOf(index as B.TSIndexSignature)),
 			hasNumbers: () => isDouble(typeOf(index as B.TSIndexSignature)),
+			isPlain: () => holdsPlain(index as B.TSIndexSignature),
 		}),
 	};
 }
@@ -95,7 +100,13 @@ export function keyOf(key: B.Node, computed?: boolean | null): string | null {
 export const fieldsShape = (fields: ReadonlyMap<string, VbaType | null>): Shape => ({
 	names: [...fields.keys()],
 	field: (name) =>
-		fields.has(name) ? { type: fields.get(name) ?? null, optional: false } : undefined,
+		fields.has(name)
+			? {
+					type: fields.get(name) ?? null,
+					optional: false,
+					plain: isPlainValue(fields.get(name) ?? null),
+				}
+			: undefined,
 });
 
 /** A Record, a Map or a Set: every key gives an `item`. */
@@ -104,6 +115,7 @@ export const itemShape = (item: () => VbaType | null, key?: () => VbaType | null
 	field: () => undefined,
 	item: () => loose(part(item())),
 	hasNumbers: () => isDouble(part(item())),
+	isPlain: () => isPlainValue(item()),
 	...(key && { key: () => part(key()) }),
 });
 
@@ -138,7 +150,7 @@ export const withOptional = (shape: Shape, optional: boolean): Shape => ({
 	...shape,
 	field(name) {
 		const f = shape.field(name);
-		return f && { type: optional ? loose(f.type) : f.type, optional };
+		return f && { ...f, type: optional ? loose(f.type) : f.type, optional };
 	},
 });
 
@@ -156,7 +168,7 @@ export function joinTypes(a: VbaType | null, b: VbaType | null): VbaType | null 
 	return a.name === b.name && !!a.list === !!b.list && !!a.big === !!b.big && !!a.json === !!b.json
 		? b.missing
 			? b
-			: a
+			: plainer(a, b)
 		: null;
 }
 
@@ -168,11 +180,16 @@ const joinShapes = (a: Shape, b: Shape): Shape => ({
 		const [x, y] = [a.field(name), b.field(name)];
 		if (!x || !y) {
 			const only = x ?? y;
-			return only && { type: loose(only.type), optional: true };
+			return only && { ...only, type: loose(only.type), optional: true };
 		}
-		return { type: joinTypes(x.type, y.type), optional: x.optional || y.optional };
+		return {
+			type: joinTypes(x.type, y.type),
+			optional: x.optional || y.optional,
+			plain: !!x.plain && !!y.plain,
+		};
 	},
 	...(a.item && b.item && { item: () => joinTypes(a.item?.() ?? null, b.item?.() ?? null) }),
+	isPlain: () => !!a.isPlain?.() && !!b.isPlain?.(),
 	...(a.key && b.key && { key: () => joinTypes(a.key?.() ?? null, b.key?.() ?? null) }),
 });
 

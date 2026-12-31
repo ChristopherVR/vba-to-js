@@ -5,7 +5,8 @@
 // `Debug.Print` with the values as TypeScript would print them (`true`, not `True`).
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
-import { atom, binaryOut, PREC, stringOut, wrap, type Out } from '../syntax';
+import { consoleCall } from './console';
+import { atom, binaryOut, PREC, wrap, type Out } from '../syntax';
 import {
 	BIGINT,
 	JSON_VALUE,
@@ -180,7 +181,8 @@ export class LibraryWriter {
 		if (c.type !== 'MemberExpression' || c.computed || c.property.type !== 'Identifier')
 			return null;
 		const o = c.object;
-		if (isGlobal(this.x, o, 'console')) return this.console(e, c.property.name);
+		if (isGlobal(this.x, o, 'console')) 
+			return consoleCall(this.x, e, c.property.name, (a) => this.text(a));
 		const t = this.x.kindOf(o);
 		if (t?.dict || this.x.classOf(o) || isString(t)) return null;
 		if (
@@ -292,27 +294,6 @@ export class LibraryWriter {
 		const plain = t && (isNumber(t.name) || isString(t)) && !t.list && !t.array;
 		if (!this.handwritten || (plain && !this.x.sub.regexps.mayBeMissing(e))) return this.x.write(e);
 		return this.text(e);
-	}
-
-	/** `console.log(a, b)`: `Debug.Print` of the values joined by spaces. */
-	private console(e: B.CallExpression, name: string): string[] | null {
-		if (!['log', 'info', 'warn', 'error', 'debug'].includes(name)) return null;
-		this.x.ctx.substituteOnce(
-			e,
-			`console.${name} is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator)`,
-		);
-		const parts = (e.arguments as B.Node[]).map((a) =>
-			a.type === 'SpreadElement'
-				? atom(`Join(${this.x.text(a.argument)}, " ")`)
-				: this.x.kindOf(a)?.big
-					? binaryOut('&', this.text(a as B.Expression), stringOut('n'))
-					: this.text(a as B.Expression),
-		);
-		if (parts.length === 0) return ['Debug.Print'];
-		const joined = parts
-			.slice(1)
-			.reduce((acc, p) => binaryOut('&', binaryOut('&', acc, stringOut(' ')), p), parts[0] as Out);
-		return [`Debug.Print ${joined.text}`];
 	}
 
 	/** `a << b`, `a >> b`, `a >>> b`: multiplication and division by powers of 2. */

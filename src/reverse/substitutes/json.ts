@@ -5,6 +5,7 @@
 import type * as B from '@babel/types';
 import { vbaMember } from '../../bridge/names';
 import { vbaIdentifier } from '../own-names';
+import type { Unlisted } from '../desugar/private-names';
 import type { ExpressionWriter } from '../expressions';
 import { P, type SupportProcedure } from '../support-procedure';
 import { atom, stringOut, type Out } from '../syntax';
@@ -136,7 +137,7 @@ End Function`,
 	);
 
 /** The fields of an object of a class in TypeScript's order: parameter properties, then the declared. */
-function fieldsOf(d: B.ClassDeclaration): { name: string; hidden: boolean }[] {
+export function fieldsOf(d: B.ClassDeclaration): { name: string; hidden: boolean }[] {
 	const out: { name: string; hidden: boolean }[] = [];
 	const isHidden = (a: string | null | undefined): boolean => a === 'private' || a === 'protected';
 	for (const m of d.body.body) {
@@ -152,7 +153,12 @@ function fieldsOf(d: B.ClassDeclaration): { name: string; hidden: boolean }[] {
 		}
 	}
 	for (const m of d.body.body)
-		if (m.type === 'ClassProperty' && own(m) && m.key.type === 'Identifier')
+		if (
+			m.type === 'ClassProperty' &&
+			own(m) &&
+			m.key.type === 'Identifier' &&
+			!(m as Unlisted).unlisted
+		)
 			out.push({ name: m.key.name, hidden: isHidden(m.accessibility) });
 	return out;
 }

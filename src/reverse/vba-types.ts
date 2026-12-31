@@ -8,6 +8,8 @@ export interface Field {
 	readonly type: VbaType | null;
 	/** Whether the field may be left out. */
 	readonly optional: boolean;
+	/** Whether it holds a text, a number or a boolean, where it is there. */
+	readonly plain?: boolean;
 }
 
 export interface Shape {
@@ -19,6 +21,8 @@ export interface Shape {
 	readonly item?: () => VbaType | null;
 	/** Whether the items are numbers, where they are there. */
 	readonly hasNumbers?: () => boolean;
+	/** Whether the items are texts, numbers and booleans, where they are there. */
+	readonly isPlain?: () => boolean;
 	/** What the keys of a Map or the values of a Set are. */
 	readonly key?: () => VbaType | null;
 }
@@ -74,6 +78,8 @@ export interface VbaType {
 	readonly match?: PatternFacts;
 	/** A value that TypeScript may have as undefined, which only a Variant can hold. */
 	readonly missing?: boolean;
+	/** A Variant that holds no object and no array: `string | number | undefined`. */
+	readonly plain?: boolean;
 	/** A number that may be NaN, which is Null, or Infinity, which is the largest Double. */
 	readonly nan?: boolean;
 	/** A function value: an object whose `Apply` method calls the function. */
@@ -201,3 +207,19 @@ export function heldArray(t: VbaType): VbaType {
 	const held = listType(t.rank > 1 ? heldArray(item) : item);
 	return t.nullable ? { ...held, nullable: true } : held;
 }
+
+/** A Variant of texts, numbers and booleans. */
+export const PLAIN: VbaType = { ...VARIANT, plain: true };
+
+/** One of two types of the same name: what holds of either. */
+export const plainer = (a: VbaType, b: VbaType): VbaType => (a.plain && !b.plain ? b : a);
+
+/** Whether a value of a type is a text, a number, a boolean or missing. */
+export const isPlainValue = (t: VbaType | null): boolean =>
+	!!t &&
+	!t.object &&
+	!t.array &&
+	!t.list &&
+	!t.big &&
+	!t.symbol &&
+	(!!t.plain || (t.name !== 'Variant' && t.name !== 'Date'));

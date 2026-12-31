@@ -27,6 +27,7 @@ import { DATE_PROCEDURES } from './support-dates';
 import { LIBRARY_PROCEDURES } from './support-library';
 import { ASKED, refined, refinementUses } from './support-refine';
 import { REGEXP_PROCEDURES } from './support-regexp';
+import { SHOW_PROCEDURES } from './support-show';
 import { STRING_PROCEDURES } from './support-strings';
 import { VALUE_PROCEDURES } from './support-values';
 
@@ -35,6 +36,7 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...MATH_PROCEDURES,
 	...BASIC_PROCEDURES,
 	...VALUE_PROCEDURES,
+	...SHOW_PROCEDURES,
 	...MEMBER_PROCEDURES,
 	...ARRAY_PROCEDURES,
 	...STRING_PROCEDURES,
@@ -184,7 +186,7 @@ export class SupportLibrary {
 		if (this.used.size === 0 && this.factories.size === 0) return null;
 		for (const [, text] of this.provided) for (const u of text().uses) this.use(u);
 		// What one refinement calls may be what another waits for.
-		for (let known = -1; known !== this.used.size; ) {
+		for (let known = -1; known !== this.used.size;) {
 			known = this.used.size;
 			for (const u of refinementUses(this.used)) this.use(u);
 		}

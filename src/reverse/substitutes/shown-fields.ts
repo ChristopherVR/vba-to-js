@@ -1,0 +1,133 @@
+// What `console.log` prints of an object of a class: its name and its fields. `ShowFields` of the
+// support module reads them; a private field can only be read by the class itself in VBA, so a class
+// that has one gets a function that gives its fields, once every module is written (`addShownFields`).
+import type * as B from '@babel/types';
+import { vbaMember } from '../../bridge/names';
+import type { ModuleContext } from '../context';
+import type { GeneratedModules } from '../generated';
+import type { ReversedModule } from '../options';
+import type { ClassOrigin } from '../desugar/class-origin';
+import { vbaIdentifier } from '../own-names';
+import type { PlannedProcedure } from '../output';
+import type { ProgramInfo } from '../program-info';
+import { P, type SupportProcedure } from '../support-procedure';
+import { stringOut } from '../syntax';
+import { fieldsOf } from './json';
+
+/** Makes `ShowFields` know the classes of the program. */
+export function classFields({ program, generated }: ModuleContext): void {
+	if (generated.shownFields !== null) return;
+	const classes = classesOf(program);
+	generated.shownFields = generated.names.fresh('ShownFields');
+	if (!classes.length) return;
+	generated.support.call('NewObject');
+	generated.support.provide('ShowFields', () => showFields(classes, generated.shownFields ?? ''));
+}
+
+interface Shown {
+	readonly name: string;
+	readonly declaration: B.ClassDeclaration;
+	readonly origin: ClassOrigin;
+	readonly fields: readonly { name: string; hidden: boolean }[];
+}
+
+function classesOf(program: ProgramInfo): Shown[] {
+	return program.files.flatMap(({ name, kind, handwritten }) => {
+		const declaration = kind === 'class' && handwritten ? program.classDeclaration(name) : null;
+		if (!declaration) return [];
+		return [{ name, declaration, origin: declaration.body, fields: fieldsOf(declaration) }];
+	});
+}
+
+/** The fields, and the functions of an object literal, as arguments of `NewObject`. */
+function pairs({ fields, origin }: Shown, of: (name: string) => string, tabs: string): string {
+	const parts = origin.ofLiteral ?? fields.map((f) => ({ name: f.name, says: null }));
+	const items = parts.map(
+		({ name, says }) =>
+			`${stringOut(name).text}, ${says === null ? of(name) : `vbNullChar & ${stringOut(says).text}`}`,
+	);
+	const lines: string[] = [];
+	for (let i = 0; i < items.length; i += 4) lines.push(items.slice(i, i + 4).join(', '));
+	return lines.join(`, _\n${tabs}`);
+}
+
+/** Whether the class itself has to give its fields. */
+const isHidden = (c: Shown): boolean =>
+	!!c.origin.ofProgram && !c.origin.ofError && c.fields.some((f) => f.hidden);
+
+/** What a generator gives for each value: `{ value: 1, done: false }`. */
+const isStep = (c: Shown): boolean =>
+	!c.origin.ofProgram && c.fields.map((f) => f.name).join() === 'value,done';
+
+function showFields(classes: readonly Shown[], hidden: string): SupportProcedure {
+	const made: string[] = [];
+	const errors: string[] = [];
+	const cases = classes.flatMap((c) => {
+		const name = stringOut(vbaIdentifier(c.name)).text;
+		if (c.origin.ofError) {
+			errors.push(name);
+			return [];
+		}
+		const isObject = !!c.origin.ofLiteral || isStep(c);
+		if (!c.origin.ofProgram && !isObject) {
+			made.push(name);
+			return [];
+		}
+		return [
+			`\t\tCase ${name}`,
+			...(isObject ? ['\t\t\tlabel = "Object"'] : []),
+			isHidden(c)
+				? `\t\t\tSet ShowFields = value.${hidden}()`
+				: `\t\t\tSet ShowFields = NewObject(${pairs(c, (f) => `value.${vbaMember(f)}`, '\t\t\t\t')})`,
+		];
+	});
+	if (errors.length) cases.push(`\t\tCase ${errors.join(', ')}`, '\t\t\tlabel = "Error"');
+	if (made.length)
+		cases.push(
+			`\t\tCase ${made.join(', ')}`,
+			'\t\t\tlabel = "Object [Generator]"',
+			'\t\t\tSet ShowFields = NewObject()',
+		);
+	return P(
+		['NewObject'],
+		`' The fields of an object of a class of the program, or Nothing for another object.
+Private Function ShowFields(ByVal value As Object, ByRef label As String) As Object
+	label = TypeName(value)
+	Select Case label
+${cases.join('\n')}
+	End Select
+End Function`,
+	);
+}
+
+/** Adds the function that gives the fields to each class with private ones, where they are printed. */
+export function addShownFields(
+	modules: ReversedModule[],
+	program: ProgramInfo,
+	generated: GeneratedModules,
+	planned: Map<string, readonly PlannedProcedure[]>,
+	options: { readonly newline: string; readonly indent: string },
+): void {
+	const { shownFields: name, support } = generated;
+	if (name === null) return;
+	for (const c of classesOf(program)) {
+		const at = modules.findIndex((m) => m.name === c.name);
+		const module = modules[at];
+		if (!module || !isHidden(c)) continue;
+		const lines = [
+			"' What console.log prints of the object.",
+			`Public Function ${name}() As Object`,
+			`\tSet ${name} = ${support.call('NewObject')}(${pairs(c, vbaIdentifier, '\t\t')})`,
+			'End Function',
+		];
+		const text = lines
+			.join('\n')
+			.replace(/^\t+/gm, (t) => options.indent.repeat(t.length))
+			.replaceAll('\n', options.newline);
+		modules[at] = { ...module, code: module.code + text + options.newline };
+		planned.set(c.name, [
+			...(planned.get(c.name) ?? []),
+			{ name, kind: 'Function', scope: 'Public' },
+		]);
+	}
+}

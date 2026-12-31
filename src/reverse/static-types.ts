@@ -84,6 +84,14 @@ export class StaticTypes {
 		return undefined;
 	}
 
+	/** The value of a variable that nothing changes and no annotation describes. */
+	constantValue(id: B.Node): B.Expression | null {
+		const b = this.binding(id);
+		if (b?.node.type !== 'VariableDeclarator' || b.uses.some((u) => u.write)) return null;
+		const { id: name, init } = b.node;
+		return name.type === 'Identifier' && !name.typeAnnotation ? (init ?? null) : null;
+	}
+
 	/** The variable or function an import names, in the file that declares it. */
 	private imported(b: Binding): Binding | undefined {
 		if (b.node.type !== 'ImportSpecifier') return undefined;

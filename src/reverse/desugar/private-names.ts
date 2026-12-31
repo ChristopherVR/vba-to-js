@@ -38,7 +38,8 @@ export function privateNames(project: Project, { file, node, name }: ClassPlace)
 			type: m.type === 'ClassPrivateProperty' ? 'ClassProperty' : 'ClassMethod',
 			key: id(names.get(own) ?? own),
 			accessibility: shared.has(own) ? 'public' : 'private',
-		} as B.ClassProperty;
+			unlisted: true,
+		} as Unlisted;
 	});
 	rewrite(node, (n) => {
 		if (isPrivateUse(n)) {
@@ -50,6 +51,9 @@ export function privateNames(project: Project, { file, node, name }: ClassPlace)
 			return { ...n, left: n.right, operator: 'instanceof', right: id(name) } as B.BinaryExpression;
 	});
 }
+
+/** A field that was `#count`: neither JSON nor console.log shows it. */
+export type Unlisted = B.ClassProperty & { unlisted?: true };
 
 const isPrivate = (m: B.Node): boolean =>
 	m.type === 'ClassPrivateProperty' || m.type === 'ClassPrivateMethod';
