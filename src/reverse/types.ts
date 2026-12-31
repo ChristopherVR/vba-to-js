@@ -13,6 +13,7 @@ import { objectType, unionShape } from './object-types';
 import { membersShape } from './shapes';
 import {
 	BIGINT,
+	NOT_NUMBER,
 	CALLABLE,
 	dictType,
 	ERROR_VALUE,
@@ -36,6 +37,7 @@ const LIBRARY: Readonly<Record<string, VbaType>> = {
 	' Promise': PROMISE,
 	' Error': ERROR_VALUE,
 	' Response': { ...scalar('Object', true), response: true },
+	' NaN': NOT_NUMBER,
 	' Symbol': { ...scalar('String'), symbol: true },
 };
 

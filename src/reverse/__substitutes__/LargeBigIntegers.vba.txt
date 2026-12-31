@@ -498,9 +498,9 @@ Public Function JoinText(ByVal items As Variant, ByVal separator As String) As S
     Next
 End Function
 
-' Whether a value is a whole number (Number.isInteger(x)).
+' Whether a value is a whole number (Number.isInteger(x)), which the largest, for Infinity, is not.
 Public Function IsInteger(ByVal value As Variant) As Boolean
-    If IsNumeric(value) And VarType(value) <> vbString And VarType(value) <> vbBoolean Then IsInteger = (value = Int(value))
+    If IsNumeric(value) And VarType(value) <> vbString And VarType(value) <> vbBoolean Then IsInteger = (value = Int(value) And Abs(value) < 1.79769313486231E+308)
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).
@@ -607,18 +607,23 @@ Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback
     End If
 End Function
 
-' The largest of the values (Math.max), looking inside arrays; Empty when there are none.
+' The largest of the values (Math.max), looking inside arrays. Of none it is the smallest number,
+' for -Infinity; with a Null among them it is Null, for NaN.
 Public Function MaxOf(ParamArray values() As Variant) As Variant
     Dim v As Variant, item As Variant, started As Boolean
     For Each v In values
         If IsArray(v) Then
             For Each item In v
+                If IsNull(item) Then MaxOf = Null: Exit Function
                 If Not started Or item > MaxOf Then MaxOf = item: started = True
             Next
+        ElseIf IsNull(v) Then
+            MaxOf = Null: Exit Function
         ElseIf Not started Or v > MaxOf Then
             MaxOf = v: started = True
         End If
     Next
+    If Not started Then MaxOf = -1.79769313486231E+308
 End Function
 
 ' BigInt(x): a whole number, or text that writes one (0x, 0o and 0b too). Up to 28 digits it is a

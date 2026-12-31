@@ -13,6 +13,7 @@ import { bare } from './substitutes/bare';
 import { RegularExpressions } from './substitutes/regexp';
 import {
 	BIGINT,
+	NOT_NUMBER,
 	CALLABLE,
 	ERROR_VALUE,
 	JSON_VALUE,
@@ -173,16 +174,18 @@ export class TypeInference {
 						: this.x.sub.bigints.gives(e)
 							? BIGINT
 							: this.isNumber(e.left) && this.isNumber(e.right)
-								? typeNamed('Double')
+								? this.kindOf(e.left)?.nan || this.kindOf(e.right)?.nan
+									? NOT_NUMBER
+									: typeNamed('Double')
 								: null;
 				if (this.x.sub.bigints.gives(e)) return BIGINT;
 				if (COMPARISONS.includes(e.operator)) return BOOLEAN;
 				if (this.ctx.handwritten && BITWISE.has(e.operator))
 					return this.isNumber(e.left) && this.isNumber(e.right) ? typeNamed('Double') : null;
 				// (With a number on one side it cannot be a BigInt.)
-				return ARITHMETIC.has(e.operator) && (this.isNumber(e.left) || this.isNumber(e.right))
-					? typeNamed('Double')
-					: null;
+				if (!ARITHMETIC.has(e.operator)) return null;
+				if (this.kindOf(e.left)?.nan || this.kindOf(e.right)?.nan) return NOT_NUMBER;
+				return this.isNumber(e.left) || this.isNumber(e.right) ? typeNamed('Double') : null;
 			}
 			case 'AssignmentExpression':
 				return (e.operator === '=' ? this.kindOf(e.right) : null) ?? this.kindOf(e.left);

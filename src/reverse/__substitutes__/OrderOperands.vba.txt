@@ -476,16 +476,21 @@ Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
     ArrayConcat = out
 End Function
 
-' The largest of the values (Math.max), looking inside arrays; Empty when there are none.
+' The largest of the values (Math.max), looking inside arrays. Of none it is the smallest number,
+' for -Infinity; with a Null among them it is Null, for NaN.
 Public Function MaxOf(ParamArray values() As Variant) As Variant
     Dim v As Variant, item As Variant, started As Boolean
     For Each v In values
         If IsArray(v) Then
             For Each item In v
+                If IsNull(item) Then MaxOf = Null: Exit Function
                 If Not started Or item > MaxOf Then MaxOf = item: started = True
             Next
+        ElseIf IsNull(v) Then
+            MaxOf = Null: Exit Function
         ElseIf Not started Or v > MaxOf Then
             MaxOf = v: started = True
         End If
     Next
+    If Not started Then MaxOf = -1.79769313486231E+308
 End Function

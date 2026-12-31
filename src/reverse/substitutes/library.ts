@@ -278,6 +278,7 @@ export class LibraryWriter {
 		if (isString(t) && !t?.list && !this.x.sub.regexps.mayBeMissing(e)) return o;
 		if (t?.regex) return this.x.sub.regexps.text(o);
 		if (t?.big) return this.x.sub.bigints.text(o);
+		if (t?.nan) return atom(`${this.support.call('TextOfNumber')}(${o.text})`);
 		if (t && isNumber(t.name) && !t.array && !t.list && !t.missing) return atom(`CStr(${o.text})`);
 		if (this.handwritten && (!t || t.object || t.name === 'Variant') && !t?.dict && !t?.list)
 			if (this.x.ctx.program.hasToString)

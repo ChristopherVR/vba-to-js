@@ -412,7 +412,7 @@ export class SimpleWriter {
 		const t = this.x.kindOf(arg);
 		// (A value of type `any` can be an object as well.)
 		const known =
-			(!!t && (t.name !== 'Variant' || t.array || !!t.list || !!t.big)) ||
+			(!!t && (t.name !== 'Variant' || t.array || !!t.list || !!t.big || !!t.nan)) ||
 			(proc.resultType !== null && proc.resultType.name !== 'Variant');
 		const set =
 			this.isSetReference(arg) ||

@@ -7,7 +7,7 @@ import { isNumber } from './substitutes/numbers';
 import type { VbaType } from './types';
 
 export const isPlainNumber = (t: VbaType | null): boolean =>
-	!!t && isNumber(t.name) && !t.list && !t.array;
+	!!t && (isNumber(t.name) || !!t.nan) && !t.list && !t.array;
 
 export function isNumeric(e: B.Node, x: ExpressionWriter): boolean {
 	switch (e.type) {

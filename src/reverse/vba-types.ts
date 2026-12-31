@@ -74,6 +74,8 @@ export interface VbaType {
 	readonly match?: PatternFacts;
 	/** A value that TypeScript may have as undefined, which only a Variant can hold. */
 	readonly missing?: boolean;
+	/** A number that may be NaN, which is Null, or Infinity, which is the largest Double. */
+	readonly nan?: boolean;
 	/** A function value: an object whose `Apply` method calls the function. */
 	readonly callable?: boolean;
 	/** What calling the function gives. */
@@ -104,6 +106,9 @@ export const scalar = (name: string, object = false): VbaType => ({ ...VARIANT, 
 
 /** A value type by its VBA name (`Long`, `String`). */
 export const typeNamed = (name: string): VbaType => scalar(name);
+
+/** A number that may be NaN. */
+export const NOT_NUMBER: VbaType = { ...VARIANT, nan: true };
 
 /** A Dictionary-backed type. */
 export const dictType = (dict: DictKind): VbaType => ({ ...scalar('Object', true), dict });

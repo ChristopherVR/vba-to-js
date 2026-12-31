@@ -232,7 +232,7 @@ export class ExpressionWriter {
 		if (missing && type && !type.missing && !target.endsWith(')'))
 			return `Set ${target} = ${this.asObject(value, atom(text)).text}`;
 		const nullable = this.ctx.handwritten && !!this.kindOf(value)?.nullable;
-		if (!missing && !nullable && t && (t.name !== 'Variant' || t.list || t.array || t.big))
+		if (!missing && !nullable && t && (t.name !== 'Variant' || t.list || t.array || t.big || t.nan))
 			return `${target} = ${text}`;
 		// A local declared with a type of its own takes a plain store (LetAny needs a Variant).
 		const as = /^[A-Za-z_]\w*$/.test(target) ? this.proc.declaredAs(target) : undefined;

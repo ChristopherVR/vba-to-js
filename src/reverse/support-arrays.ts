@@ -354,34 +354,44 @@ End Function`,
 	),
 	MaxOf: P(
 		[],
-		`' The largest of the values (Math.max), looking inside arrays; Empty when there are none.
+		`' The largest of the values (Math.max), looking inside arrays. Of none it is the smallest number,
+' for -Infinity; with a Null among them it is Null, for NaN.
 Public Function MaxOf(ParamArray values() As Variant) As Variant
 	Dim v As Variant, item As Variant, started As Boolean
 	For Each v In values
 		If IsArray(v) Then
 			For Each item In v
+				If IsNull(item) Then MaxOf = Null: Exit Function
 				If Not started Or item > MaxOf Then MaxOf = item: started = True
 			Next
+		ElseIf IsNull(v) Then
+			MaxOf = Null: Exit Function
 		ElseIf Not started Or v > MaxOf Then
 			MaxOf = v: started = True
 		End If
 	Next
+	If Not started Then MaxOf = -1.79769313486231E+308
 End Function`,
 	),
 	MinOf: P(
 		[],
-		`' The smallest of the values (Math.min), looking inside arrays; Empty when there are none.
+		`' The smallest of the values (Math.min), looking inside arrays. Of none it is the largest number,
+' for Infinity; with a Null among them it is Null, for NaN.
 Public Function MinOf(ParamArray values() As Variant) As Variant
 	Dim v As Variant, item As Variant, started As Boolean
 	For Each v In values
 		If IsArray(v) Then
 			For Each item In v
+				If IsNull(item) Then MinOf = Null: Exit Function
 				If Not started Or item < MinOf Then MinOf = item: started = True
 			Next
+		ElseIf IsNull(v) Then
+			MinOf = Null: Exit Function
 		ElseIf Not started Or v < MinOf Then
 			MinOf = v: started = True
 		End If
 	Next
+	If Not started Then MinOf = 1.79769313486231E+308
 End Function`,
 	),
 };

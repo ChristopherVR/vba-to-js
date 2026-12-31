@@ -119,6 +119,129 @@ Public Function JsHypot(ParamArray values() As Variant) As Double
 	JsHypot = largest * Sqr(total)
 End Function`,
 	),
+	Calculate: P(
+		['IsNotNumber', 'Add', 'JsRemainder'],
+		`' a / b, a * b and so on in code that asks whether the result is a number: Null stands for NaN
+' and the largest number for Infinity.
+Public Function Calculate(ByVal a As Variant, ByVal operation As String, ByVal b As Variant) As Variant
+	Const Largest As Double = 1.79769313486231E+308
+	Dim x As Double, y As Double, sign As Double, endless As Boolean
+	If operation = "+" And (VarType(a) = vbString Or VarType(b) = vbString) Then
+		Calculate = Add(a, b)
+		Exit Function
+	End If
+	Calculate = Null
+	If IsNotNumber(a) Or IsNotNumber(b) Then Exit Function
+	x = CDbl(a)
+	y = CDbl(b)
+	If VarType(a) = vbBoolean Then x = Abs(x)
+	If VarType(b) = vbBoolean Then y = Abs(y)
+	If operation = "-" Then
+		y = -y
+		operation = "+"
+	End If
+	endless = Abs(x) >= Largest Or Abs(y) >= Largest
+	sign = Sgn(x) * Sgn(y)
+	On Error GoTo TooLarge
+	Select Case operation
+	Case "+"
+		sign = Sgn(x)
+		If Not endless Then
+			Calculate = x + y
+		ElseIf Abs(x) < Largest Then
+			Calculate = y
+		ElseIf Abs(y) < Largest Or x = y Then
+			Calculate = x
+		End If
+	Case "*"
+		If Not endless Then
+			Calculate = x * y
+		ElseIf sign <> 0 Then
+			Calculate = sign * Largest
+		End If
+	Case "/"
+		If y = 0 Then
+			If x <> 0 Then Calculate = Sgn(x) * Largest
+		ElseIf Not endless Then
+			Calculate = x / y
+		ElseIf Abs(x) < Largest Then
+			Calculate = 0#
+		ElseIf Abs(y) < Largest Then
+			Calculate = sign * Largest
+		End If
+	Case "%"
+		If y <> 0 And Abs(x) < Largest Then
+			If endless Then Calculate = x Else Calculate = JsRemainder(x, y)
+		End If
+	Case "**"
+		sign = 1
+		If x < 0 And y / 2 <> Int(y / 2) Then sign = -1
+		If y = 0 Then
+			Calculate = 1#
+		ElseIf x = 0 Then
+			If y < 0 Then Calculate = Largest Else Calculate = 0#
+		ElseIf x > 0 Or y = Int(y) Then
+			If Not (endless And Abs(x) = 1) Then Calculate = x ^ y
+		End If
+	End Select
+	Exit Function
+TooLarge:
+	If Err.Number <> 6 Then Err.Raise Err.Number
+	Calculate = sign * Largest
+End Function`,
+	),
+	SquareRoot: P(
+		['IsNotNumber'],
+		`' Math.sqrt(value) in code that asks whether it is NaN, which Null stands for.
+Public Function SquareRoot(ByVal value As Variant) As Variant
+	SquareRoot = Null
+	If IsNotNumber(value) Then Exit Function
+	If value >= 1.79769313486231E+308 Then
+		SquareRoot = value
+	ElseIf value >= 0 Then
+		SquareRoot = Sqr(value)
+	End If
+End Function`,
+	),
+	Logarithm: P(
+		['IsNotNumber'],
+		`' Math.log(value) in code that asks whether it is a number: Null for NaN, the largest for Infinity.
+Public Function Logarithm(ByVal value As Variant) As Variant
+	Logarithm = Null
+	If IsNotNumber(value) Then Exit Function
+	If value = 0 Then
+		Logarithm = -1.79769313486231E+308
+	ElseIf value >= 1.79769313486231E+308 Then
+		Logarithm = value
+	ElseIf value > 0 Then
+		Logarithm = Log(value)
+	End If
+End Function`,
+	),
+	RoundNumber: P(
+		['JsRound', 'IsNotNumber'],
+		`' Math.round(value) in code that asks whether it is NaN, which Null stands for.
+Public Function RoundNumber(ByVal value As Variant) As Variant
+	If IsNotNumber(value) Then RoundNumber = Null Else RoundNumber = JsRound(value)
+End Function`,
+	),
+	TextOfNumber: P(
+		[],
+		`' A number as text where Null stands for NaN and the largest number for Infinity.
+Public Function TextOfNumber(ByVal value As Variant) As String
+	If IsNull(value) Then
+		TextOfNumber = "NaN"
+	ElseIf IsEmpty(value) Then
+		TextOfNumber = "undefined"
+	ElseIf Abs(value) < 1.79769313486231E+308 Then
+		TextOfNumber = CStr(value)
+	ElseIf value > 0 Then
+		TextOfNumber = "Infinity"
+	Else
+		TextOfNumber = "-Infinity"
+	End If
+End Function`,
+	),
 	JsRemainder: P(
 		[],
 		`Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double

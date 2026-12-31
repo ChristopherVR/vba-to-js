@@ -199,9 +199,9 @@ End Function`,
 	),
 	IsInteger: P(
 		[],
-		`' Whether a value is a whole number (Number.isInteger(x)).
+		`' Whether a value is a whole number (Number.isInteger(x)), which the largest, for Infinity, is not.
 Public Function IsInteger(ByVal value As Variant) As Boolean
-	If IsNumeric(value) And VarType(value) <> vbString And VarType(value) <> vbBoolean Then IsInteger = (value = Int(value))
+	If IsNumeric(value) And VarType(value) <> vbString And VarType(value) <> vbBoolean Then IsInteger = (value = Int(value) And Abs(value) < 1.79769313486231E+308)
 End Function`,
 	),
 	MakeFunction: P(
