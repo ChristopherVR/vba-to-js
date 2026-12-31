@@ -242,15 +242,16 @@ export class Bindings {
 		const computed = (parent as { computed?: boolean } | null)?.computed;
 		if ((key === 'property' || key === 'key') && !computed) return;
 		if (key === 'id' && parent && /^(?:Class|Function)/.test(parent.type)) return;
-		for (let at: Scope | null = scope; at; at = at.parent) {
-			const b = at.names.get(id.name);
-			if (!b) continue;
-			this.byUse.set(id, b);
-			const write = writes(parent, key) ? (update && update === b.loop ? 'header' : 'body') : null;
-			b.uses.push({ id, parent: parent ?? id, write, fns: scope.fns });
+		let at: Scope | null = scope;
+		while (at && !at.names.has(id.name)) at = at.parent;
+		const b = at?.names.get(id.name);
+		if (!b) {
+			this.free.add(id.name);
 			return;
 		}
-		this.free.add(id.name);
+		this.byUse.set(id, b);
+		const write = writes(parent, key) ? (update && update === b.loop ? 'header' : 'body') : null;
+		b.uses.push({ id, parent: parent ?? id, write, fns: scope.fns });
 	}
 }
 

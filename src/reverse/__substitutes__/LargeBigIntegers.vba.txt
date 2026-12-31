@@ -34,7 +34,6 @@
 ' warning substitute 49:2 VBA's New takes no arguments: the constructor is Init, and new Acc(...) is a support function that makes the object and calls it
 ' warning substitute 48:10 A BigInt is a Decimal up to 28 digits and an array of its bits past that; the Big procedures of the support module do its arithmetic (reported at its first use in the module)
 ' warning substitute 49:31 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
-' warning substitute 1:1 Visual Basic refuses step as the name of something a project declares: it is stepValue2
 ' ==== LargeBigIntegers.bas
 Attribute VB_Name = "LargeBigIntegers"
 Public initialised As Boolean
@@ -332,7 +331,7 @@ Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
-Private stepValue2 As Variant
+Private step As Variant
 Public total As Variant
 
 Private Sub Class_Initialize()
@@ -342,11 +341,11 @@ End Sub
 Public Sub Init(Optional ByVal stepValue As Variant)
     If Not LargeBigIntegers.initialised Then LargeBigIntegers.Initialise
     If IsMissing(stepValue) Then stepValue = CDec(1)
-    If IsObject(stepValue) Then Set stepValue2 = stepValue Else stepValue2 = stepValue
+    TsSupport.LetAny step, stepValue
 End Sub
 Public Function add(ByVal n As Variant) As Acc
     If Not LargeBigIntegers.initialised Then LargeBigIntegers.Initialise
-    total = TsSupport.BigAdd(total, TsSupport.BigMultiply(TsSupport.ToBigInt(n), stepValue2))
+    total = TsSupport.BigAdd(total, TsSupport.BigMultiply(TsSupport.ToBigInt(n), step))
     LargeBigIntegers.calls = TsSupport.BigAdd(LargeBigIntegers.calls, CDec(1))
     Set add = Me
 End Function

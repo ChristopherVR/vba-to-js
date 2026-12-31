@@ -10,6 +10,8 @@ import { copyOf, id, rewrite } from './rewrite';
 export function typeParameters(project: Project): void {
 	for (const { program } of project.files)
 		rewrite(program, (n) => {
+			// `keyof T`: the name of a member.
+			if (n.type === 'TSTypeOperator' && n.operator === 'keyof') return copyOf(ANY);
 			// `put(v: T): this`: an object of the class.
 			if (n.type === 'ClassDeclaration' && n.id) {
 				const { name } = n.id;

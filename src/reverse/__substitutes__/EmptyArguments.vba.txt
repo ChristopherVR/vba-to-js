@@ -458,7 +458,7 @@ End Sub
 
 ' Settles a promise with what f gives for a value; f gives the promise itself while it goes on.
 Public Sub PromiseCall(ByVal p As Object, ByVal f As Object, ByVal value As Variant)
-    Dim result As Variant, reason As String
+    Dim result As Variant, reason As Variant
     On Error GoTo Failed
     LetAny result, f.Apply(value)
     On Error GoTo 0
@@ -468,7 +468,7 @@ Public Sub PromiseCall(ByVal p As Object, ByVal f As Object, ByVal value As Vari
     PromiseResolve p, result
     Exit Sub
 Failed:
-    reason = Err.Description
+    LetAny reason, ReasonOf(Err.Number, Err.Source, Err.Description)
     Resume Rejected
 Rejected:
     On Error GoTo 0
@@ -485,7 +485,7 @@ End Function
 
 ' Runs the function of p.finally(f), then settles its promise as p was.
 Public Sub PromiseFinally(ByVal after As Object, ByVal f As Object, ByVal state As Long, ByVal value As Variant)
-    Dim result As Variant, reason As String, kept As Object
+    Dim result As Variant, reason As Variant, kept As Object
     On Error GoTo Failed
     LetAny result, f.Apply()
     On Error GoTo 0
@@ -494,12 +494,18 @@ Public Sub PromiseFinally(ByVal after As Object, ByVal f As Object, ByVal state 
     PromiseResolve after, kept
     Exit Sub
 Failed:
-    reason = Err.Description
+    LetAny reason, ReasonOf(Err.Number, Err.Source, Err.Description)
     Resume Rejected
 Rejected:
     On Error GoTo 0
     PromiseReject after, reason
 End Sub
+
+' What a promise is rejected with for an error: its message, or the value thrown.
+Private Function ReasonOf(ByVal number As Long, ByVal source As String, ByVal description As String) As Variant
+    Dim given As Variant
+    ReasonOf = description
+End Function
 
 ' One promise of a PromiseJoin is settled.
 Public Sub PromiseJoined(ByVal group As Object, ByVal index As Long, ByVal state As Long, ByVal value As Variant)

@@ -43,7 +43,6 @@
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init5
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new IteratorStep(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 Visual Basic refuses end as the name of something a project declares: it is endValue2
-' warning substitute 1:1 Visual Basic refuses step as the name of something a project declares: it is stepValue
 ' ==== IteratorObjects.bas
 Attribute VB_Name = "IteratorObjects"
 Public Function pair() As Variant
@@ -192,11 +191,11 @@ Public Function iterate() As Object
 End Function
 Public Function moveNext() As Boolean
     finished = True
-    Dim stepValue As IteratorStep
-    Set stepValue = takeNext
-    finished = stepValue.done
-    TsSupport.LetAny current, stepValue.value
-    moveNext = Not stepValue.done
+    Dim step As IteratorStep
+    Set step = takeNext
+    finished = step.done
+    TsSupport.LetAny current, step.value
+    moveNext = Not step.done
 End Function
 Public Function finish() As Boolean
     If Not finished Then

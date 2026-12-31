@@ -100,11 +100,11 @@ export class DestructureWriter {
 			});
 			return;
 		}
+		/** The keys read so far, as VBA. */
 		const taken: string[] = [];
 		for (const p of pattern.properties) {
 			if (p.type === 'RestElement') {
-				const keys = taken.map((k) => stringOut(k).text);
-				const rest = `${this.support.call('ObjectWithout')}(${[source, ...keys].join(', ')})`;
+				const rest = `${this.support.call('ObjectWithout')}(${[source, ...taken].join(', ')})`;
 				this.target(p.argument, this.x.alias(rest, null), rest, declared);
 				continue;
 			}
@@ -115,13 +115,15 @@ export class DestructureWriter {
 						? p.key.value
 						: null;
 			if (key === null) {
-				this.x.ctx.unsupported(
-					p,
-					'A computed key in a destructuring pattern has no VBA form: read the property itself',
-				);
+				// `{ [id]: gone, ...rest }`: the key is read once, before the part.
+				const at = this.x.temp('key', null);
+				this.st.emit(this.x.store(at, p.key, this.x.text(p.key as B.Expression), null));
+				taken.push(at);
+				const read = this.x.alias(`${this.support.call('Prop')}(${source}, ${at})`, null);
+				this.part(p.value as B.LVal, read, declared);
 				continue;
 			}
-			taken.push(key);
+			taken.push(stringOut(key).text);
 			const known = type?.dict || type?.match || type?.json || type?.base || this.x.classOf(holder);
 			const read: B.Expression = known
 				? ({

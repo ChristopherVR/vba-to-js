@@ -133,10 +133,10 @@ Public Sub PromiseReaction(ByVal p As Object, ByVal reaction As Variant)
 End Sub`,
 	),
 	PromiseCall: P(
-		['LetAny', 'PromiseResolve', 'PromiseReject'],
+		['LetAny', 'PromiseResolve', 'PromiseReject', 'ReasonOf'],
 		`' Settles a promise with what f gives for a value; f gives the promise itself while it goes on.
 Public Sub PromiseCall(ByVal p As Object, ByVal f As Object, ByVal value As Variant)
-	Dim result As Variant, reason As String
+	Dim result As Variant, reason As Variant
 	On Error GoTo Failed
 	LetAny result, f.Apply(value)
 	On Error GoTo 0
@@ -146,7 +146,7 @@ Public Sub PromiseCall(ByVal p As Object, ByVal f As Object, ByVal value As Vari
 	PromiseResolve p, result
 	Exit Sub
 Failed:
-	reason = Err.Description
+	LetAny reason, ReasonOf(Err.Number, Err.Source, Err.Description)
 	Resume Rejected
 Rejected:
 	On Error GoTo 0
@@ -154,17 +154,17 @@ Rejected:
 End Sub`,
 	),
 	PromiseNew: P(
-		['PromiseMake', 'PromiseReject'],
+		['PromiseMake', 'PromiseReject', 'ReasonOf', 'LetAny'],
 		`' new Promise(executor): run gets the promise and settles it.
 Public Function PromiseNew(ByVal run As Object) As Object
-	Dim p As Object, reason As String
+	Dim p As Object, reason As Variant
 	Set p = PromiseMake()
 	Set PromiseNew = p
 	On Error GoTo Failed
 	run.Apply p
 	Exit Function
 Failed:
-	reason = Err.Description
+	LetAny reason, ReasonOf(Err.Number, Err.Source, Err.Description)
 	Resume Rejected
 Rejected:
 	On Error GoTo 0
@@ -211,10 +211,10 @@ Public Function PromiseLast(ByVal p As Variant, ByVal f As Object) As Object
 End Function`,
 	),
 	PromiseFinally: P(
-		['LetAny', 'PromiseMake', 'PromiseOf', 'PromiseReact', 'PromiseResolve', 'PromiseReject'],
+		['LetAny', 'PromiseMake', 'PromiseOf', 'PromiseReact', 'PromiseResolve', 'PromiseReject', 'ReasonOf'],
 		`' Runs the function of p.finally(f), then settles its promise as p was.
 Public Sub PromiseFinally(ByVal after As Object, ByVal f As Object, ByVal state As Long, ByVal value As Variant)
-	Dim result As Variant, reason As String, kept As Object
+	Dim result As Variant, reason As Variant, kept As Object
 	On Error GoTo Failed
 	LetAny result, f.Apply()
 	On Error GoTo 0
@@ -223,15 +223,30 @@ Public Sub PromiseFinally(ByVal after As Object, ByVal f As Object, ByVal state 
 	PromiseResolve after, kept
 	Exit Sub
 Failed:
-	reason = Err.Description
+	LetAny reason, ReasonOf(Err.Number, Err.Source, Err.Description)
 	Resume Rejected
 Rejected:
 	On Error GoTo 0
 	PromiseReject after, reason
 End Sub`,
 	),
+	ReasonOf: P(
+		[],
+		`' What a promise is rejected with for an error: its message, or the value thrown.
+Private Function ReasonOf(ByVal number As Long, ByVal source As String, ByVal description As String) As Variant
+	Dim given As Variant
+	ReasonOf = description
+End Function`,
+	),
+	RaiseReason: P(
+		['ErrorText'],
+		`' Raises what a promise was rejected with, for the await that waits for it.
+Private Sub RaiseReason(ByVal reason As Variant)
+	Err.Raise vbObjectError + 513, , ErrorText(reason)
+End Sub`,
+	),
 	PromiseAwait: P(
-		['PromiseOf', 'PromiseReact', 'JobsStep', 'ToText'],
+		['PromiseOf', 'PromiseReact', 'JobsStep', 'ToText', 'RaiseReason'],
 		`' await value: runs what waits until the promise is settled; its value, or its reason as an error.
 Public Function PromiseAwait(Optional ByVal value As Variant) As Variant
 	Dim p As Object, mark As Object
@@ -241,7 +256,7 @@ Public Function PromiseAwait(Optional ByVal value As Variant) As Variant
 	Do Until mark.Exists("done")
 		If Not JobsStep() Then Err.Raise vbObjectError + 513, , "This await never ends: nothing is left that could settle its promise"
 	Loop
-	If p("[[PromiseState]]") = 2 Then Err.Raise vbObjectError + 513, , ToText(p("value"))
+	If p("[[PromiseState]]") = 2 Then RaiseReason p("value")
 	If IsObject(p("value")) Then Set PromiseAwait = p("value") Else PromiseAwait = p("value")
 End Function`,
 	),

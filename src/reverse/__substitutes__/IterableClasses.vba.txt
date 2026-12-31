@@ -83,7 +83,6 @@
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init8, and new IteratorStep(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 Visual Basic refuses to as the name of something a project declares: it is toValue2
 ' warning substitute 1:1 Visual Basic refuses end as the name of something a project declares: it is endValue
-' warning substitute 1:1 Visual Basic refuses step as the name of something a project declares: it is stepValue
 ' ==== IterableClasses.bas
 Attribute VB_Name = "IterableClasses"
 Private initialised As Boolean
@@ -414,10 +413,10 @@ Public Function iterate() As Variant
     Set iterate = Me
 End Function
 Public Function moveNext() As Boolean
-    Dim stepValue As IteratorStep
-    Set stepValue = takeNext
-    TsSupport.LetAny current, stepValue.value
-    moveNext = Not stepValue.done
+    Dim step As IteratorStep
+    Set step = takeNext
+    TsSupport.LetAny current, step.value
+    moveNext = Not step.done
 End Function
 Public Function finish() As Boolean
 End Function
@@ -487,10 +486,10 @@ Public Sub Init(ByVal nGiven As Double)
     n = nGiven
 End Sub
 Public Function moveNext() As Boolean
-    Dim stepValue As IteratorStep
-    Set stepValue = takeNext
-    TsSupport.LetAny current, stepValue.value
-    moveNext = Not stepValue.done
+    Dim step As IteratorStep
+    Set step = takeNext
+    TsSupport.LetAny current, step.value
+    moveNext = Not step.done
 End Function
 Public Function finish() As Boolean
 End Function
@@ -530,11 +529,11 @@ Public Sub Init7(ByVal atGiven As Double, ByVal endGiven As Double)
 End Sub
 Public Function moveNext() As Boolean
     finished = True
-    Dim stepValue As IteratorStep
-    Set stepValue = takeNext
-    finished = stepValue.done
-    TsSupport.LetAny current, stepValue.value
-    moveNext = Not stepValue.done
+    Dim step As IteratorStep
+    Set step = takeNext
+    finished = step.done
+    TsSupport.LetAny current, step.value
+    moveNext = Not step.done
 End Function
 Public Function finish() As Boolean
     If Not finished Then

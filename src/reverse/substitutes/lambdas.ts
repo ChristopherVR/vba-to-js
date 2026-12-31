@@ -362,6 +362,7 @@ export class LambdaWriter {
 			if (!b && !v) this.callees.add(c);
 			return null;
 		}
+		if (c.type === 'MemberExpression' && this.isMethod(c)) return null;
 		if (c.type === 'MemberExpression' || c.type === 'CallExpression') {
 			const t = this.x.kindOf(c);
 			// `o.add(1)` of an object literal: the item is a function.
@@ -377,6 +378,14 @@ export class LambdaWriter {
 				return this.x.text(c);
 		}
 		return null;
+	}
+
+	/** `bus.on(...)`, a method: what it gives may be a function, but the call is the method's. */
+	private isMethod(c: B.MemberExpression): boolean {
+		if (c.computed || c.property.type !== 'Identifier') return false;
+		const cls =
+			c.object.type === 'ThisExpression' ? this.ctx.info.cls : this.x.classOf(c.object);
+		return cls?.members.get(c.property.name.toLowerCase())?.kind === 'method';
 	}
 
 	/** The result type of a call of a function made in place. */

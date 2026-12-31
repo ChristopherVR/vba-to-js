@@ -327,7 +327,9 @@ export function declare(
 	}
 	const clause = helper === 'newObjectArray' && type.object ? ` As New ${type.name}` : asType;
 	const events = type.withEvents ? 'WithEvents ' : '';
-	const text = dimmed(`${keyword} ${events}${name}${dims}${clause}`);
+	// `Private property As Long` starts a property procedure for VBA; `Dim` declares the same variable.
+	const how = keyword === 'Private' && name.toLowerCase() === 'property' ? 'Dim' : keyword;
+	const text = dimmed(`${how} ${events}${name}${dims}${clause}`);
 	if (
 		isDefault(init, type, x) ||
 		dims !== '' ||

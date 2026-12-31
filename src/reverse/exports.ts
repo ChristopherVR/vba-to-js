@@ -18,6 +18,7 @@ import {
 	word,
 	type Origin,
 } from './exports-file';
+import { namesInside } from './names-inside';
 
 export class PlainExports {
 	private readonly files: readonly FileExports[];
@@ -38,7 +39,8 @@ export class PlainExports {
 				}),
 			),
 		);
-		for (const f of this.files) this.legalName(f, classes);
+		const hiding = namesInside(this.files.map((f) => f.file));
+		for (const f of this.files) this.legalName(f, classes, hiding);
 		for (const f of this.files) this.defaults(f);
 		for (const f of this.files) this.lists(f);
 		for (const f of this.files) this.imports(f);
@@ -61,20 +63,42 @@ export class PlainExports {
 	 * `user-service.ts` is the module userService: VBA has no such name as the file's. A file named
 	 * like a class is another module than the class (`stack.ts` with `class Stack`, and more).
 	 */
-	private legalName({ file, module }: FileExports, classes: ReadonlySet<string>): void {
-		const isTaken = classes.has(module.toLowerCase());
-		if ((moduleNameProblem(module) === null && !isTaken) || (isTaken && isClassAlone(file))) return;
+	private legalName(
+		f: FileExports,
+		classes: ReadonlySet<string>,
+		hiding: ReadonlySet<string>,
+	): void {
+		const { file, module } = f;
+		const isClass = classes.has(module.toLowerCase());
+		if (isClass && isClassAlone(file)) return;
+		const isHidden = hiding.has(module.toLowerCase()) && this.isNamedByOthers(f);
+		const isTaken = isClass || isHidden;
+		if (moduleNameProblem(module) === null && !isTaken) return;
 		const letters = module
 			.normalize('NFD')
 			.replace(/[^A-Za-z0-9_]+(.)?/g, (_, next?: string) => next?.toUpperCase() ?? '')
 			.replace(/^[\d_]+/, '');
-		const isUsable = moduleNameProblem(letters) === null && !classes.has(letters.toLowerCase());
+		const isUsable =
+			!isTaken && moduleNameProblem(letters) === null && !classes.has(letters.toLowerCase());
 		const name = this.names.fresh(isUsable ? letters : `${letters || 'File'}Module`);
 		file.fileName = `${name}.ts`;
 		const message = isTaken
-			? `A class has the name ${module}: the module of the rest of ${module}.ts is ${name}`
+			? `${isClass ? 'A class' : 'A member, a parameter or a local'} has the name ${module}: the module of ${module}.ts is ${name}`
 			: `VBA has no module name ${JSON.stringify(module)}: it is ${name}`;
 		file.bag.warning('substitute', message, START);
+	}
+
+	/** Whether other modules name the module: those of files that import it, and of its classes. */
+	private isNamedByOthers(f: FileExports): boolean {
+		const { body } = f.file.program;
+		if (body.some((s) => declared(s).type === 'ClassDeclaration')) return true;
+		return this.files.some(
+			(other) =>
+				other !== f &&
+				other.file.program.body.some(
+					(s) => s.type === 'ImportDeclaration' && this.find(s.source.value) === f,
+				),
+		);
 	}
 
 	/** `export default` and `export =`, as a declaration with a name. */

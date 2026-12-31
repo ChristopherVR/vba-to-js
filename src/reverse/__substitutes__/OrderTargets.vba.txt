@@ -27,7 +27,6 @@
 ' warning substitute 5:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 19:26 An increment used as a value is written as a statement before this one
 ' warning substitute 1:1 Visual Basic refuses next as the name of something a project declares: it is nextValue
-' warning substitute 1:1 Visual Basic refuses step as the name of something a project declares: it is stepValue
 ' ==== OrderTargets.bas
 Attribute VB_Name = "OrderTargets"
 
@@ -237,9 +236,9 @@ Attribute VB_Exposed = False
 Public counts As Variant
 Public log As Variant
 Public at As Double
-Public Function stepValue() As Double
+Public Function step() As Double
     at = at + 1
-    stepValue = at
+    step = at
 End Function
 Public Function work(ByVal v As Double) As Double
     TsSupport.ArrayPush log, v
@@ -250,9 +249,9 @@ Public Sub run()
     TsSupport.ArrayPush log, work(2), work(3)
     Dim kept2 As Double
     Dim kept As Double
-    kept = stepValue
+    kept = step
     kept2 = counts(kept)
-    counts(kept) = kept2 + stepValue
+    counts(kept) = kept2 + step
     Dim old As Double
     Dim kept3 As Double
     kept3 = at

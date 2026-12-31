@@ -179,7 +179,11 @@ export class SupportLibrary {
 	render(indent: string): string[] | null {
 		if (this.used.size === 0 && this.factories.size === 0) return null;
 		for (const [, text] of this.provided) for (const u of text().uses) this.use(u);
-		for (const u of refinementUses(this.used)) this.use(u);
+		// What one refinement calls may be what another waits for.
+		for (let known = -1; known !== this.used.size; ) {
+			known = this.used.size;
+			for (const u of refinementUses(this.used)) this.use(u);
+		}
 		const out = [
 			`Attribute VB_Name = "${this.name}"`,
 			"' Procedures the reverse translator's substitutes call (vba-to-js).",
@@ -209,7 +213,7 @@ export class SupportLibrary {
 			const text = PROCEDURES[name]?.lines.join('\n') ?? '';
 			return {
 				name,
-				kind: /^Public Sub /m.test(text) ? 'Sub' : 'Function',
+				kind: /^(?:Public|Private) Sub /m.test(text) ? 'Sub' : 'Function',
 				scope: /^Private /m.test(text) ? 'Private' : 'Public',
 			};
 		});

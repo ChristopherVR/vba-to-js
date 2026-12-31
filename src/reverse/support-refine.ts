@@ -16,6 +16,23 @@ interface Refinement {
 
 const REFINEMENTS: readonly Refinement[] = [
 	{
+		when: 'ThrowValue',
+		procedure: 'ReasonOf',
+		uses: ['TakeThrown'],
+		lines: [
+			'\tIf TakeThrown(given, number, source, description) Then',
+			'\t\tIf IsObject(given) Then Set ReasonOf = given Else ReasonOf = given',
+			'\t\tExit Function',
+			'\tEnd If',
+		],
+	},
+	{
+		when: 'TakeThrown',
+		procedure: 'RaiseReason',
+		uses: ['ThrowValue'],
+		lines: ['\tThrowValue reason'],
+	},
+	{
 		when: 'BigPack',
 		procedure: 'ToText',
 		uses: ['IsBig', 'BigText'],
@@ -110,7 +127,7 @@ export function refined(
 	);
 	if (!added.size) return procedure;
 	const { lines } = procedure;
-	const start = lines.findIndex((l) => l.startsWith('Public '));
+	const start = lines.findIndex((l) => /^(?:Public|Private) /.test(l));
 	let at = start + 1;
 	while (lines[at]?.startsWith('\tDim ')) at++;
 	return {

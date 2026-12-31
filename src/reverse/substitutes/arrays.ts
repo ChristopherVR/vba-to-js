@@ -204,7 +204,7 @@ export class ArrayMethods {
 				break;
 		}
 		if (origin) for (const l of json.returned(origin, xs)) st.emit(l);
-		else if (!plain)
+		else if (!plain && isPlace(subject))
 			st.emit(json.putBack(subject, this.x.alias(xs, listType()), xs) ?? `${target} = ${xs}`);
 		return result ? atom(result) : null;
 	}
@@ -230,4 +230,19 @@ export class ArrayMethods {
 		const items = { type: 'ArrayExpression', elements: args.slice(2) } as B.ArrayExpression;
 		return `${this.x.calls.args(place)}, ${this.x.sub.spread.array(items).text}`;
 	}
+}
+
+/**
+ * Whether an array came from a variable, a property or an item (`m.get(k)`), which gets the changed
+ * one back. What a literal or another call gives is held nowhere.
+ */
+function isPlace(e: B.Node): boolean {
+	const from = bare(e);
+	if (from.type !== 'CallExpression') return !/^(?:Array|New)Expression$/.test(from.type);
+	const { callee } = from;
+	return (
+		callee.type === 'MemberExpression' &&
+		callee.property.type === 'Identifier' &&
+		callee.property.name === 'get'
+	);
 }

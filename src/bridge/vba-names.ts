@@ -6,7 +6,11 @@
 
 import { tokenize } from 'vba-interpreter/lang';
 
-const CONTEXTUAL_WORDS = new Set(['lib', 'property', 'ptrsafe', 'rem', 'step']);
+/**
+ * Words with a meaning of their own in some places. Excel takes them as names all the same (`Dim
+ * step As Long`) and refuses them in brackets, so only new names avoid them.
+ */
+const CONTEXTUAL_WORDS = new Set(['lib', 'property', 'ptrsafe', 'step']);
 const keywordCache = new Map<string, boolean>();
 
 const PLAIN = /^[A-Za-z][A-Za-z0-9_]*$/;
@@ -29,19 +33,23 @@ export function isVbaKeyword(name: string): boolean {
 	const known = keywordCache.get(key);
 	if (known !== undefined) return known;
 	const token = tokenize(key).tokens[0];
-	const keyword = CONTEXTUAL_WORDS.has(key) || (token?.kind === 'word' && token.keyword !== null);
+	const keyword =
+		key === 'rem' ||
+		CONTEXTUAL_WORDS.has(key) ||
+		(token?.kind === 'word' && token.keyword !== null);
 	if (keywordCache.size >= 4096) keywordCache.clear();
 	keywordCache.set(key, keyword);
 	return keyword;
 }
 
 /**
- * A name as VBA text: plain names as they are, keywords and other characters bracketed, and
+ * A name as VBA text: plain names as they are, reserved words and other characters bracketed, and
  * characters no bracket may hold replaced with `_` (see {@link vbaNameProblem}). `member` is for
  * the part after a dot, where keywords are names (`.End`, `.Print`).
  */
 export function vbaName(name: string, member = false): string {
-	if (PLAIN.test(name) && (member || !isVbaKeyword(name))) return name;
+	const isName = member || CONTEXTUAL_WORDS.has(name.toLowerCase()) || !isVbaKeyword(name);
+	if (PLAIN.test(name) && isName) return name;
 	const safe = name === '' ? '_' : name.replace(UNBRACKETABLE, '_');
 	return `[${safe}]`;
 }

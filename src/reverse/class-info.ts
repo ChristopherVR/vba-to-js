@@ -64,7 +64,14 @@ export function initialType(
 			return listType(item && (item.object || item.list) ? item : VARIANT);
 		}
 		case 'TSAsExpression': {
-			const said = types && !isConstType(v.typeAnnotation) && types.typeOf(v.typeAnnotation);
+			const isFixed = isConstType(v.typeAnnotation);
+			// The items of `['a', 'b'] as const` stay what they are.
+			if (isFixed && v.expression.type === 'ArrayExpression') {
+				const items = v.expression.elements.map((e) => (e?.type === 'SpreadElement' ? null : inside(e)));
+				const item = items.length ? items.reduce(joinTypes) : null;
+				if (item && !pairsOf(v.expression, inside)) return listType(item);
+			}
+			const said = types && !isFixed && types.typeOf(v.typeAnnotation);
 			return said ? heldArray(said) : read(v.expression);
 		}
 		case 'TSNonNullExpression':
