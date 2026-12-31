@@ -22,6 +22,7 @@ import { ErrorObjects } from './errors';
 import { fetches } from './fetches';
 import { formatters } from './formatters';
 import { functionConstants } from './function-constants';
+import { importedConstants } from './imported-constants';
 import { globals } from './globals';
 import { generators } from './generators';
 import { basesOf, dropDeclarations, fieldsFirst, Inheritance, type Bases } from './inherit';
@@ -70,6 +71,7 @@ export function desugar(
 	caseNames(project);
 	typeParameters(project);
 	libraryTypes(project);
+	importedConstants(project);
 	constantCode(project);
 	enumObjects(project);
 	globals(project);

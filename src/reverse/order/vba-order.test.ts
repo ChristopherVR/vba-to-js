@@ -27,4 +27,26 @@ describe('what Office reads out of order', () => {
 	it('writes nothing for an item that is only read', () => {
 		expect(written('return (xs[0], b.n);')).not.toContain('Call');
 	});
+
+	it('keeps a variable of another file that a later call changes', () => {
+		const state = `export let hits = 1;
+export const word = 'a';
+export function bump(): number { hits++; return 100; }
+export class Thing { static made = 0; constructor(readonly id: number) { Thing.made++; } }`;
+		const text = (imports: string, line: string): string => {
+			const source = `import ${imports} from './state';\nexport function f(): string { ${line} }`;
+			const files = { 'state.ts': state, 'app.ts': source };
+			const { modules } = reverseModules(
+				Object.entries(files).map(([fileName, code]) => ({ fileName, source: code })),
+			);
+			return modules.find((m) => m.name === 'app')?.code ?? '';
+		};
+		const kept = /kept = state\.hits & " "\s[^]*kept & state\.bump/;
+		expect(text('{ hits, bump }', "return hits + ' ' + bump();")).toMatch(kept);
+		expect(text('* as st', "return st.hits + ' ' + st.bump();")).toMatch(kept);
+		expect(text('{ Thing }', 'return `${Thing.made} ${new Thing(1).id}`;')).toMatch(
+			/kept = state\.Thing_made/,
+		);
+		expect(text('{ word, bump }', 'return word + bump();')).not.toContain('kept');
+	});
 });

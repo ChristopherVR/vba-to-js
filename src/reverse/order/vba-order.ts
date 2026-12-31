@@ -1,9 +1,10 @@
 // When Office reads the parts of a VBA expression, as far as an order can be relied on (observed in
 // Excel). A bare variable, an item of an array in one, and what is worked out from them in place
 // (`Len(s)`, `x + 1`) can be read after a call that stands further right: `i & Inc(i)` reads the new
-// `i`. A call of a function keeps its place in a concatenation or a list of arguments; the calls inside
-// the arguments of another call can run ahead of it, and so can the right side of arithmetic: `f() + b.n`
-// reads the member `b.n` of a typed object before `f` runs, and `f() & b.n` after it.
+// `i`, and so does `state.i & Inc(i)` with the variable of a module. A call of a function keeps its
+// place in a concatenation or a list of arguments; the calls inside the arguments of another call can
+// run ahead of it, and so can the right side of arithmetic: `f() + b.n` reads the member `b.n` of a
+// typed object before `f` runs, and `f() & b.n` after it.
 import { parseExpression, type Expression } from 'vba-interpreter/lang';
 
 /** Functions Office works out in place, so their operand is read as late as a variable. */
@@ -51,13 +52,25 @@ function parts(e: Expression): Expression[] {
 const isLiteral = (e: Expression): boolean => /Literal$/.test(e.kind);
 
 /** Whether some of a value may be read after a call on its right. */
-export function isLate(text: string, isVariable: IsVariable): boolean {
+export function isLate(
+	text: string,
+	isVariable: IsVariable,
+	/** Whether `state.hits` is the variable of a module: it is read as late as one without the module. */
+	isOfModule: (module: string, name: string) => boolean = () => false,
+): boolean {
+	const ofModule = (e: Expression): boolean => {
+		const module = e.kind === 'MemberAccess' && e.object ? nameOf(e.object) : null;
+		if (module === null || isVariable(module)) return false;
+		return e.kind === 'MemberAccess' && isOfModule(module, e.member.name);
+	};
 	const late = (e: Expression): boolean => {
+		if (ofModule(e)) return true;
 		const name = nameOf(e);
 		if (name !== null) return isVariable(name);
 		if (e.kind === 'CallOrIndex') {
 			const called = nameOf(e.target);
-			if (called === null) return late(e.target) && e.target.kind !== 'MemberAccess';
+			if (called === null)
+				return ofModule(e.target) || (late(e.target) && e.target.kind !== 'MemberAccess');
 			if (IN_PLACE.test(called)) return parts(e).slice(1).some(late);
 			return isVariable(called);
 		}

@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.221](./0.1.221) | 2026-12-31 | Hand-written TypeScript of several files converts to VBA like one file.                |
 | [0.1.220](./0.1.220) | 2026-12-31 | Object spreads, matches in generators and callbacks of hand-written TypeScript.        |
 | [0.1.219](./0.1.219) | 2026-12-31 | A division by zero gives NaN or Infinity in VBA where the TypeScript asks about it.    |
 | [0.1.218](./0.1.218) | 2026-12-31 | Bitwise operators, enums, loops and missing items of TypeScript work in VBA.           |

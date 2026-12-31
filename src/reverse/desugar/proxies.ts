@@ -160,9 +160,22 @@ function called(
 ): B.Expression | null {
 	const trap = traps.get('apply');
 	if (!trap || target.type !== 'Identifier') return null;
-	const f = program.body
-		.map(declared)
-		.find((d) => d.type === 'FunctionDeclaration' && d.id?.name === target.name);
+	const isImported = program.body.some(
+		(s) =>
+			s.type === 'ImportDeclaration' &&
+			s.specifiers.some(
+				(x) =>
+					x.type === 'ImportSpecifier' &&
+					x.local.name === target.name &&
+					x.imported.type === 'Identifier' &&
+					x.imported.name === target.name,
+			),
+	);
+	const f = isImported
+		? project.functionNamed(target.name)
+		: program.body
+				.map(declared)
+				.find((d) => d.type === 'FunctionDeclaration' && d.id?.name === target.name);
 	if (f?.type !== 'FunctionDeclaration' || f.params.some((p) => p.type !== 'Identifier'))
 		return null;
 	const [self, given] = [trap.params[1], trap.params[2]];

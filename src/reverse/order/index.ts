@@ -192,7 +192,11 @@ export class OperandOrder {
 		const adds = e.type === 'BinaryExpression' && !(e.operator === '+' && this.x.isString(e));
 		if (b.effects.writes.size === 0 && !hasCalls(b.text, isVariable))
 			return !adds || !hasMembers(b.text) || !(hasMembers(a.text) || hasCalls(a.text, isVariable));
-		if (isLate(a.text, isVariable)) return false;
+		const isOfModule = (module: string, name: string): boolean => {
+			const found = this.x.ctx.program.modules.get(module.toLowerCase());
+			return !!found && !found.functions.has(name.toLowerCase());
+		};
+		if (isLate(a.text, isVariable, isOfModule)) return false;
 		if (this.isPrint(e)) return true;
 		if (adds) return false;
 		return isInPlace(b.text, isVariable, (name) => {

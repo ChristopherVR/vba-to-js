@@ -1,0 +1,340 @@
+' warning substitute 9:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 2:1 A VBA class is a module of its own: A11 is written as a class module beside this one
+' warning substitute 13:1 A VBA class is a module of its own: B22 is written as a class module beside this one
+' warning substitute 22:1 A VBA class is a module of its own: D33 is written as a class module beside this one
+' warning substitute 27:44 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"
+' warning substitute 36:9 VBA's New takes no arguments: TsSupport.NewB22 makes the B22 and calls its Init
+' warning substitute 43:12 A function used as a value is an object whose Apply method calls it
+' warning substitute 44:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 44:43 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"
+' warning substitute 51:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 4:17 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"
+' warning substitute 7:11 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 15:2 VBA's New takes no arguments: the constructor is Init, and new B22(...) is a support function that makes the object and calls it
+' warning substitute 16:12 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 19:1 An interface with methods is a class module of empty procedures that classes Implements
+' ==== UndefinedArguments.bas
+Attribute VB_Name = "UndefinedArguments"
+Public Function A11_s(ByVal v As Variant) As String
+    A11_s = IIf(IsEmpty(v), "u", "n")
+End Function
+Public Function f44(ByVal x As Variant) As String
+    f44 = TsSupport.TypeOfValue(x)
+End Function
+Public Function f55(ByVal a As Variant, Optional ByVal b As Variant, Optional ByVal c As Variant = 3) As String
+    If IsMissing(b) Then b = Empty
+    f55 = TsSupport.JoinText(Array(IsEmpty(a), IsEmpty(b), c), ",")
+End Function
+Public Function case1() As String
+    Dim a As A11
+    Set a = New A11
+    case1 = a.d(Empty) & a.two(Empty, 1) & A11_s(Empty)
+End Function
+Public Function case2() As String
+    case2 = TsSupport.NewB22(Empty).v
+End Function
+Public Function case3() As String
+    Dim c As C33
+    Set c = New D33
+    case3 = c.go(Empty)
+End Function
+Public Function case4() As String
+    Dim g As Object
+    Set g = TsSupport.NamedFunction(New UndefinedArgumentsFn, 1, "UndefinedArguments.f44")
+    Dim h As Object
+    Set h = TsSupport.MakeFunction(New UndefinedArgumentsFn, 2, Nothing)
+    case4 = f44(Empty) & TsSupport.ToText(g.Apply()) & TsSupport.ToText(h.Apply()) & TsSupport.ToText(h.Apply())
+End Function
+
+Public Function TsLambdacase4h(Optional ByVal y As Variant) As String
+    If IsMissing(y) Then y = Empty
+    TsLambdacase4h = TsSupport.TypeOfValue(y)
+End Function
+
+Public Function case5() As String
+    case5 = f55(Empty) & f55(1, , 4) & f55(Empty)
+End Function
+Public Sub main()
+    Debug.Print case1
+    Debug.Print case2
+    Debug.Print case3
+    Debug.Print case4
+    Debug.Print case5
+End Sub
+' ==== A11.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "A11"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Undefined given to a parameter that has no default: of a method, a constructor, an interface and a function.
+Public Function d(ByVal value As Variant) As String
+    d = TsSupport.TypeOfValue(value)
+End Function
+Public Function two(ByVal a As Variant, ByVal b As Double) As String
+    Dim value2 As Variant
+    If TsSupport.IsNullish(a) Then
+        TsSupport.LetAny value2, "none"
+    Else
+        TsSupport.LetAny value2, a
+    End If
+    two = TsSupport.Add(value2, b)
+End Function
+' ==== B22.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "B22"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public v As String
+Public Sub Init(ByVal x As Variant)
+    Dim value2 As Variant
+    If TsSupport.IsNullish(x) Then
+        TsSupport.LetAny value2, "def"
+    Else
+        TsSupport.LetAny value2, x
+    End If
+    v = value2
+End Sub
+' ==== D33.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "D33"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Implements C33
+Public Function go(ByVal x As Variant) As String
+    go = IIf(IsEmpty(x), "u", "v")
+End Function
+Private Function C33_go(ByVal x As Variant) As String
+    C33_go = Me.go(x)
+End Function
+' ==== C33.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "C33"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public Function go(ByVal x As Variant) As String
+End Function
+' ==== UndefinedArgumentsFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "UndefinedArgumentsFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            If IsMissing(a1) Then a1 = Empty
+            TsSupport.LetAny result, UndefinedArguments.f44(a1)
+        Case 2
+            TsSupport.LetAny result, UndefinedArguments.TsLambdacase4h(a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' What TypeScript's typeof gives for a value.
+Public Function TypeOfValue(ByVal value As Variant) As String
+    If IsFunction(value) Then
+        TypeOfValue = "function"
+        Exit Function
+    End If
+    If IsObject(value) Then
+        TypeOfValue = "object"
+    ElseIf IsArray(value) Or IsNull(value) Then
+        TypeOfValue = "object"
+    Else
+        Select Case VarType(value)
+            Case vbEmpty
+                TypeOfValue = "undefined"
+            Case vbString
+                TypeOfValue = "string"
+            Case vbBoolean
+                TypeOfValue = "boolean"
+            Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency
+                TypeOfValue = "number"
+            Case vbDecimal
+                TypeOfValue = "bigint"
+            Case Else
+                TypeOfValue = "object"
+        End Select
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The function value of a procedure: the one made first, so that a function equals itself.
+Public Function NamedFunction(ByVal fn As Object, ByVal id As Long, ByVal name As String) As Object
+    Static made As Collection
+    Dim item As Variant
+    If made Is Nothing Then Set made = New Collection
+    For Each item In made
+        If item(0) = name Then
+            Set NamedFunction = item(1)
+            Exit Function
+        End If
+    Next
+    Set NamedFunction = MakeFunction(fn, id, Nothing)
+    made.Add Array(name, fn)
+End Function
+
+' Whether a value is a function value: an object of a class made for them.
+Public Function IsFunction(ByVal value As Variant) As Boolean
+    Select Case TypeName(value)
+        Case "UndefinedArgumentsFn"
+            IsFunction = True
+    End Select
+End Function
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
+Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        Add = a + b
+    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
+        Add = ToText(a) & ToText(b)
+    ElseIf IsNull(a) Or IsNull(b) Then
+        Add = Null
+    Else
+        Add = ToNumber(a) + ToNumber(b)
+    End If
+End Function
+
+' A new B22, made with the arguments of its TypeScript constructor (new B22(...)).
+Public Function NewB22(ByVal a1 As Variant) As B22
+    Set NewB22 = New B22
+    NewB22.Init a1
+End Function

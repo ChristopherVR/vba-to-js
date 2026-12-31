@@ -17,12 +17,12 @@ import { vbaIdentifier } from './own-names';
 import { isCellAddress, vbaName, vbaNameProblem } from '../bridge/vba-names';
 import { isLibraryProcedure } from '../front/library';
 import { declaredLengthCall } from './declared-length';
-import { boundArguments, declaredFunction, variantInvocation } from './function-shape';
+import { boundArguments, variantInvocation } from './function-shape';
 import type { ExpressionWriter } from './expressions';
 import { packedArguments } from './packed-rest';
 import { refusedGlobal } from './substitutes/refusals';
 import { PREC, atom, binaryOut, dateOut, unaryOut, wrap, type Out } from './syntax';
-import { objectParameters } from './object-arguments';
+import { isObject, parametersOf, undefinedArgument } from './object-arguments';
 import { isStructured } from './shapes';
 import { heldArray, typeNamed, type VbaType } from './types';
 import { isConstant } from './variables';
@@ -117,7 +117,13 @@ export class CallWriter {
 	 * hand-written TypeScript, `undefined` for a parameter of `callee` that is not optional is
 	 * passed as Empty (VBA cannot leave it out).
 	 */
-	args(list: readonly B.Node[], callee?: B.Node, preserveUndefined = false): string {
+	args(
+		list: readonly B.Node[],
+		callee?: B.Node,
+		preserveUndefined = false,
+		/** The parameters, where the callee does not name what is called: those of a constructor. */
+		given?: readonly B.Node[],
+	): string {
 		const spread = list[0];
 		if (
 			list.length === 1 &&
@@ -138,11 +144,6 @@ export class CallWriter {
 			)
 				return this.args(args, callee, preserveUndefined);
 		}
-		const fn =
-			callee?.type === 'Identifier' && this.ctx.handwritten
-				? declaredFunction(this.ctx.info.source.program?.body ?? [], callee.name)
-				: null;
-		const required = fn ? requiredParameters(fn) : [];
 		const packed = callee && this.ctx.handwritten ? packedArguments(this.x, callee, list) : null;
 		if (packed !== null) return packed;
 		const helper = callee && this.helperName(callee);
@@ -156,7 +157,9 @@ export class CallWriter {
 				? `(${text})`
 				: text;
 		};
-		const objects = objectParameters(this.x, callee);
+		const byHand = this.ctx.handwritten;
+		const params = given ?? (callee && byHand ? parametersOf(this.x, callee) : null);
+		const missing = undefinedArgument(this.x, callee, params);
 		const texts = list.flatMap((a, i) => {
 			if (a.type === 'CallExpression' && this.helperName(a.callee) === 'namedArg') {
 				const [name, value] = a.arguments;
@@ -170,11 +173,12 @@ export class CallWriter {
 				return [`${this.memberName(a, name)}:=${argument(value)}`];
 			}
 			if (a.type === 'Identifier' && a.name === 'undefined' && !preserveUndefined)
-				return [objects[i] ? 'Nothing' : required[i] ? 'Empty' : ''];
+				return [missing(i)];
 			if (a.type === 'Identifier' && this.ctx.helpers.get(a.name) === 'Missing') return [''];
 			if (a.type === 'SpreadElement') return this.x.sub.spread.argument(a);
 			const text = argument(a as B.Expression);
-			return [objects[i] ? this.x.asObject(a, atom(text)).text : text];
+			const isForObject = byHand && isObject(this.x, params?.[i]);
+			return [isForObject ? this.x.asObject(a, atom(text)).text : text];
 		});
 		while (texts.length > 0 && texts.at(-1) === '') texts.pop();
 		return texts.join(', ');
@@ -746,12 +750,3 @@ export class CallWriter {
 		return isStructured(gives) && !gives.promise ? gives : null;
 	}
 }
-
-/** Whether each parameter of a function must be given. */
-const requiredParameters = (fn: B.FunctionDeclaration): boolean[] =>
-	fn.params.map(
-		(p) =>
-			p.type !== 'AssignmentPattern' &&
-			p.type !== 'RestElement' &&
-			!(p.type === 'Identifier' && p.optional),
-	);

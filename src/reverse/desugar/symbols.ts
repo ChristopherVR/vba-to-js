@@ -5,7 +5,7 @@ import type * as B from '@babel/types';
 import { spanOf } from '../source';
 import { ownNamesOf } from './globals';
 import type { HandFile, Project } from './files';
-import { find, rewrite, type Made } from './rewrite';
+import { find, rewrite, typed, type Made } from './rewrite';
 import { keyword, support, typeRef } from './support-call';
 
 export function symbols(project: Project): void {
@@ -26,8 +26,11 @@ export function symbols(project: Project): void {
 			if (n.operator === 'typeof') (n as Made).symbols = true;
 	for (const { program } of project.files)
 		find(program, (n): n is B.Node => {
-			if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && isSymbol(n.init))
+			if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && isSymbol(n.init)) {
 				known.add(n.id.name);
+				// Other files see the type of a constant, not what it is given.
+				n.id.typeAnnotation ??= typed(typeRef(' Symbol'));
+			}
 			if (n.type === 'Identifier' && n.typeAnnotation?.type === 'TSTypeAnnotation') {
 				const names = find(n.typeAnnotation, (i): i is B.Identifier => i.type === 'Identifier');
 				if (names.some((i) => i.name === ' Symbol')) known.add(n.name);

@@ -34,7 +34,7 @@ const word = (n: B.Identifier | B.StringLiteral): string =>
 /** The file of the program that an import names. */
 export function fileOf(files: readonly HandFile[], source: string): HandFile | undefined {
 	if (!/^\.{0,2}\//.test(source)) return undefined;
-	const name = moduleName(`${source.replace(/\.[cm]?[jt]s$/, '')}.ts`);
+	const name = moduleName(`${source}.ts`);
 	return files.find((f) => moduleName(f.fileName) === name);
 }
 

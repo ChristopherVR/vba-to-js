@@ -272,7 +272,7 @@ export class CollectionWriter {
 			`VBA's New takes no arguments: ${factory} makes the ${name} and calls its ${init}`,
 		);
 		return atom(
-			`${factory}(${this.x.calls.args(this.x.sub.inside.made(e, ctor.params).arguments)})`,
+			`${factory}(${this.x.calls.args(this.x.sub.inside.made(e, ctor.params).arguments, undefined, false, ctor.params)})`,
 		);
 	}
 

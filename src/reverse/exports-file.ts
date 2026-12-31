@@ -21,6 +21,14 @@ export const lastOf = (path: string): string =>
 		.replace(/^.*\//, '')
 		.toLowerCase();
 
+/** Imports as `./money`, whichever of `./money.js`, `./money.ts` and `./money` the files write. */
+export function plainSources(files: readonly HandFile[]): void {
+	for (const { program } of files)
+		for (const s of program.body)
+			if ('source' in s && s.source && /^\.{1,2}\//.test(s.source.value))
+				s.source.value = s.source.value.replace(/\.(?:[cm]?[jt]s|[jt]sx)$/, '');
+}
+
 /** The names a top-level declaration declares. */
 export function namesOf(d: B.Statement): string[] {
 	if (d.type === 'VariableDeclaration')
@@ -32,7 +40,10 @@ export function namesOf(d: B.Statement): string[] {
 /** The exports and imports of one file. */
 export class FileExports {
 	/** The declarations and imports the file exports, by the name others import. */
-	readonly given = new Map<string, { local: string } | { from: FileExports; name: string | null }>();
+	readonly given = new Map<
+		string,
+		{ local: string } | { from: FileExports; name: string | null }
+	>();
 	/** The files all of whose exports are exported. */
 	readonly all: FileExports[] = [];
 	/** The names that types got in the file, which it imports under others. */

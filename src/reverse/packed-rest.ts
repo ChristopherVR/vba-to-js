@@ -42,6 +42,39 @@ export function passesOn(rest: B.RestElement, body: B.Node): boolean {
 	return uses > inPlace;
 }
 
+type FunctionOf = (callee: B.Node) => B.FunctionDeclaration | null;
+
+/** The functions of a module as another file names them: `sum`, imported, or `lib.sum`. */
+function importedFrom(
+	user: readonly B.Statement[],
+	body: readonly B.Statement[],
+	ctx: ModuleContext,
+): FunctionOf {
+	const modules = new Set(
+		ctx.program.files.flatMap((m) =>
+			m.source.program?.body === body ? [m.name.toLowerCase()] : [],
+		),
+	);
+	const names = new Map<string, string>();
+	const spaces = new Set<string>();
+	for (const s of user) {
+		if (s.type !== 'ImportDeclaration') continue;
+		const from = s.source.value.replace(/^.*\//, '');
+		if (!modules.has(from.toLowerCase())) continue;
+		for (const x of s.specifiers)
+			if (x.type === 'ImportNamespaceSpecifier') spaces.add(x.local.name);
+			else if (x.type === 'ImportSpecifier')
+				names.set(x.local.name, x.imported.type === 'Identifier' ? x.imported.name : '');
+	}
+	return (callee) => {
+		if (callee.type === 'Identifier')
+			return names.has(callee.name) ? declaredFunction(body, names.get(callee.name) ?? '') : null;
+		if (callee.type !== 'MemberExpression' || callee.object.type !== 'Identifier') return null;
+		if (!spaces.has(callee.object.name) || callee.property.type !== 'Identifier') return null;
+		return declaredFunction(body, callee.property.name);
+	};
+}
+
 const packedCache = new WeakMap<readonly B.Statement[], Set<B.Node>>();
 
 /** The rest parameters of the module's functions that take one array argument. */
@@ -57,14 +90,20 @@ export function packedRests(body: readonly B.Statement[], ctx: ModuleContext): S
 		)
 			out.add(d.params.at(-1) as B.Node);
 	}
-	visitAll(body, (n) => {
-		if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier') return;
-		const fn = declaredFunction(body, n.callee.name);
-		const rest = fn?.params.at(-1);
-		if (rest?.type !== 'RestElement') return;
-		const from = (fn as B.FunctionDeclaration).params.length - 1;
-		if (n.arguments.some((a, i) => i >= from && a.type === 'SpreadElement')) out.add(rest);
-	});
+	const spreads = (from: readonly B.Statement[], functionOf: FunctionOf): void =>
+		visitAll(from, (n) => {
+			if (n.type !== 'CallExpression') return;
+			const fn = functionOf(n.callee);
+			const rest = fn?.params.at(-1);
+			if (rest?.type !== 'RestElement') return;
+			const first = (fn as B.FunctionDeclaration).params.length - 1;
+			if (n.arguments.some((a, i) => i >= first && a.type === 'SpreadElement')) out.add(rest);
+		});
+	spreads(body, (callee) =>
+		callee.type === 'Identifier' ? declaredFunction(body, callee.name) : null,
+	);
+	for (const other of new Set(ctx.program.files.map((m) => m.source.program?.body ?? [])))
+		if (other !== body) spreads(other, importedFrom(other, body, ctx));
 	packedCache.set(body, out);
 	return out;
 }
