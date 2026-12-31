@@ -21,7 +21,8 @@ export interface TranslateOptions {
 	/**
 	 * The module specifier of the host object, a module the user supplies that exports `host` (an
 	 * object with `Application`, `Range`, `ActiveDocument`, ...). Default `./host.js` when
-	 * standalone and `./host` otherwise.
+	 * standalone and `./host` otherwise; `vba-host` takes the place of `host` in a project with a
+	 * module of that name.
 	 */
 	readonly hostImport?: string;
 	/**
@@ -109,15 +110,29 @@ export interface ResolvedOptions {
 	readonly constants: Readonly<Record<string, number | string | boolean>> | undefined;
 }
 
-export function resolveOptions(o: TranslateOptions = {}): ResolvedOptions {
+/** The host's file, and its name in a project with a module called Host: no VBA name has a `-`. */
+const HOST_FILE = 'host';
+const OTHER_HOST_FILE = 'vba-host';
+
+/** Whether a module's own file is `host.ts`, whatever its case. */
+export function hasHostModule(modules: readonly string[]): boolean {
+	return modules.some((name) => name.toLowerCase() === HOST_FILE);
+}
+
+/** `modules` are the names of the project's modules, whose files the host's must not be. */
+export function resolveOptions(
+	o: TranslateOptions = {},
+	modules: readonly string[] = [],
+): ResolvedOptions {
 	const standalone = (o.helpers ?? (o.helpersImport ? 'import' : 'standalone')) === 'standalone';
 	const importSuffix = standalone ? '.js' : '';
+	const hostFile = hasHostModule(modules) ? OTHER_HOST_FILE : HOST_FILE;
 	return {
 		standalone,
 		importSuffix,
 		helpersImport:
 			o.helpersImport ?? (standalone ? `./${STANDALONE_HELPERS}.js` : 'vba-to-js/helpers'),
-		hostImport: o.hostImport ?? `./host${importSuffix}`,
+		hostImport: o.hostImport ?? `./${hostFile}${importSuffix}`,
 		hostGlobals: o.hostGlobals ?? OFFICE_HOST_GLOBALS,
 		naming: o.naming ?? 'keep',
 		overflowChecks: o.overflowChecks,

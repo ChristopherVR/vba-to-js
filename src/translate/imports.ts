@@ -140,6 +140,11 @@ export class ImportSet {
 		return id(this.host);
 	}
 
+	/** Whether the module reads the host object. */
+	get usesHost(): boolean {
+		return this.host !== undefined;
+	}
+
 	/** The import declarations, helpers first. */
 	declarations(): Stmt[] {
 		const out: Stmt[] = [];

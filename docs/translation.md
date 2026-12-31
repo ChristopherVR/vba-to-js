@@ -28,7 +28,8 @@ the helpers, thin wrappers over the same runtime the compiler uses.
 the dialogs (`MsgBox`, `InputBox`). `roundNumbers: true` rounds numbers that JavaScript cannot hold instead of
 raising error 6.
 
-Options: `hostImport` (default `./host.js`), `hostGlobals` (names read from the host object),
+Options: `hostImport` (default `./host.js`, or `./vba-host.js` when the project has a module called
+`Host`; an `info` diagnostic says so), `hostGlobals` (names read from the host object),
 `naming: 'camelCase'` (lower-cases procedures, variables and parameters; does not translate back
 to the same VBA), `overflowChecks` (check Byte, Integer and Long arithmetic, including
 intermediate values, for error 6), `exactNumbers` (`'bigint'` or `'string'`: every digit of large

@@ -120,7 +120,8 @@ to the macro. Give translated code only host objects whose members return what V
 
 Excel's `Range`, `Worksheets` and `Application` (and Word's and PowerPoint's globals) are not part
 of VBA: they come from the application. Translated code reads them from a `host` object that you
-supply in a module of your own (`./host` by default, see the `hostImport` option). Its members
+supply in a module of your own (`./host` by default, see the `hostImport` option; `./vba-host` in a
+project that has a module called `Host`, whose own file is `Host.ts`). Its members
 are late-bound, so `host` can be a real automation bridge, a test double or an object model of
 your own.
 

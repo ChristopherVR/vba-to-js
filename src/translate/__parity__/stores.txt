@@ -1075,3 +1075,514 @@ End Sub
 --- prints
  3  0 
  2 
+=== with record 1
+--- M standard
+Private Type In1
+V As Long
+A(2) As Long
+End Type
+Private Type T
+N As Long
+S As String
+I As In1
+R() As Long
+End Type
+Sub A1(x As T)
+With x
+.N = 5
+End With
+End Sub
+Sub A2(x As T)
+With x.I
+.V = 6
+End With
+End Sub
+Sub A3(x As T)
+With x
+With .I
+.A(1) = 7
+End With
+End With
+End Sub
+Sub A4(x As T)
+With x
+ReDim .R(3)
+End With
+End Sub
+Sub A5(x As T)
+With x
+Mid$(.S, 1, 1) = "z"
+End With
+End Sub
+Sub A6(x As T)
+With x
+LSet .S = "q"
+End With
+End Sub
+Sub A7(x As T)
+With x
+For .N = 1 To 3: Next
+End With
+End Sub
+Sub A8(x As T)
+With x
+Bump .N
+End With
+End Sub
+Sub A9(x As T)
+With x
+Erase .I.A
+End With
+End Sub
+Sub Bump(n As Long)
+n = n + 100
+End Sub
+Sub B1(x() As Long)
+x(1) = 9
+End Sub
+Sub B2(x As T)
+Dim o As T
+o.N = 77
+With x
+.I = o.I
+End With
+End Sub
+Sub B3(x As T)
+With x.I
+B1 .A
+End With
+End Sub
+Sub B4(x() As T)
+With x(1)
+.N = 12
+End With
+End Sub
+Sub Main()
+Dim t As T
+t.S = "abc": A1 t: Debug.Print t.N;
+A2 t: Debug.Print t.I.V;
+A3 t: Debug.Print t.I.A(1);
+A4 t: Debug.Print UBound(t.R);
+A5 t: Debug.Print t.S;
+A6 t: Debug.Print t.S; "|";
+A7 t: Debug.Print t.N;
+A8 t: Debug.Print t.N;
+A9 t: Debug.Print t.I.A(1);
+B3 t: Debug.Print t.I.A(1);
+B2 t: Debug.Print t.I.A(1)
+Dim q(2) As T
+A1 q(1): Debug.Print q(1).N;
+B4 q: Debug.Print q(1).N
+End Sub
+--- prints
+ 5  6  7  3 zbcq  | 4  104  0  9  0 
+ 5  12 
+=== with record 2
+--- M standard
+Private Type T
+N As Long
+End Type
+Private g As T
+Private a(3) As T
+Sub F(x As T)
+With g
+.N = 5
+End With
+Debug.Print x.N;
+End Sub
+Sub G2(x As T)
+With a(1)
+.N = 8
+End With
+Debug.Print x.N;
+End Sub
+Sub Main()
+F g: Debug.Print g.N;
+G2 a(1): Debug.Print a(1).N
+End Sub
+--- prints
+ 5  5  8  8 
+=== with record 3
+--- M standard
+Private Type T
+N As Long
+End Type
+Private g As T
+Function Inc() As Long
+With g
+.N = .N + 1
+End With
+Inc = g.N
+End Function
+Function IncP(x As T) As Long
+With x
+.N = .N + 1
+End With
+IncP = x.N
+End Function
+Function Add(a, b, c) As String
+Add = a & "," & b & "," & c
+End Function
+Sub Main()
+Dim l As T
+Debug.Print g.N + Inc() * 10 + g.N
+Debug.Print Add(g.N, Inc(), g.N)
+Debug.Print l.N + IncP(l) * 10 + l.N
+Debug.Print Add(l.N, IncP(l), l.N); l.N
+Dim arr(9) As Long: arr(Inc()) = g.N: Debug.Print arr(2); arr(3); arr(4)
+Dim i As Long: For i = g.N To Inc() + g.N: Debug.Print i;: Next: Debug.Print
+If g.N = 5 Or Inc() = 5 Then Debug.Print "yes"; g.N
+End Sub
+--- prints
+ 12 
+2,2,2
+ 12 
+2,2,2 2 
+ 0  2  0 
+ 3  4  5  6  7  8 
+yes 5 
+=== with record 4
+--- M standard
+Sub Main()
+Dim k As New K
+k.Go: Debug.Print k.Total; k.Sum(k)
+End Sub
+--- K class
+Private Type R
+N As Long
+S(2) As String
+End Type
+Private m As R
+Private Sub Fill(x As R, ByVal n As Long)
+With x
+.N = n: .S(1) = "s" & n
+End With
+End Sub
+Public Sub Go()
+Fill m, 4
+With m
+.N = .N * 2
+End With
+End Sub
+Public Property Get Total()
+Total = m.N & m.S(1)
+End Property
+Public Function Sum(o As K) As Long
+With m
+.N = .N + 1
+End With
+Sum = m.N
+End Function
+--- prints
+8s4 9 
+=== with record 5
+--- M standard
+Private Type P
+X As Long
+S As String
+A(1 To 2) As Long
+End Type
+Private Type Q
+In1 As P
+L(2) As P
+V As Variant
+End Type
+Private gq As Q, gn As Long, ga(3) As Long
+Sub S1(r As Q)
+With r.L(1)
+.X = 1
+With r.In1
+.X = 2: .A(2) = 3
+End With
+.S = "k"
+End With
+End Sub
+Sub S2(v As Variant)
+v(1) = 5
+End Sub
+Sub S3(r As Q)
+With r
+.V = Array(1, 2)
+.V(1) = 9
+End With
+End Sub
+Sub S4(a() As P)
+With a(UBound(a))
+.X = -1
+End With
+End Sub
+Sub S5(n As Long, m As Long)
+n = n + 1: Debug.Print n; m;
+End Sub
+Sub S6(ByVal n As Long, m As Long)
+gn = 50: Debug.Print n; m;
+End Sub
+Sub S7(m As Long)
+ga(1) = 60: Debug.Print m;
+End Sub
+Function R1() As P
+With R1
+.X = 4: .S = "res"
+End With
+End Function
+Function R2(r As P) As P
+R2 = r
+With R2
+.X = .X + 1
+End With
+Debug.Print r.X;
+End Function
+Sub S8(r As P)
+Dim t As P: t = r
+With t
+.X = 1000
+End With
+Debug.Print r.X; t.X;
+End Sub
+Sub S9(r As P)
+Static c As P
+With c
+.X = .X + r.X
+End With
+r.S = CStr(c.X)
+End Sub
+Sub Main()
+Dim q1 As Q, a() As P, v, n As Long, p1 As P
+S1 q1: Debug.Print q1.L(1).X; q1.L(1).S; q1.In1.X; q1.In1.A(2)
+v = Array(1, 2): S2 v: Debug.Print v(1)
+S3 q1: Debug.Print q1.V(1)
+S1 gq: S3 gq: Debug.Print gq.L(1).X; gq.V(1)
+ReDim a(2): S4 a: Debug.Print a(2).X
+n = 1: S5 n, n: Debug.Print n
+gn = 1: S6 gn, gn: Debug.Print gn
+S7 ga(1): Debug.Print ga(1)
+Debug.Print R1().X; R1().S
+p1 = R1(): p1 = R2(p1): Debug.Print p1.X
+S8 p1: Debug.Print p1.X
+S9 p1: S9 p1: Debug.Print p1.S
+End Sub
+--- prints
+ 1 k 2  3 
+ 5 
+ 9 
+ 1  9 
+-1 
+ 2  2  2 
+ 1  50  50 
+ 60  60 
+ 4 res
+ 4  5 
+ 5  1000  5 
+10
+=== with record 6
+--- M standard
+Private Type P
+X As Long
+S As String * 4
+B() As Byte
+End Type
+Sub G1(r As P)
+With r
+LSet .S = "ab": Mid(.S, 2) = "Z"
+RSet .S = "c"
+End With
+End Sub
+Sub G2(r As P)
+Dim i As Long
+With r
+For i = 1 To 3
+If i = 2 Then .X = i: Exit Sub
+Next
+End With
+End Sub
+Sub G3(r As P)
+With r
+On Error Resume Next
+.X = 1 / 0
+.X = 44
+End With
+End Sub
+Sub G4(r As P)
+Select Case r.X
+Case 44
+With r: .X = 45: End With
+Case 45
+r.X = 0
+End Select
+End Sub
+Sub G5(r As P)
+If r.X = 45 Then With r: .X = 46: End With
+End Sub
+Sub G6(r As P)
+Do
+With r: .X = .X + 1: End With
+Loop While r.X < 50
+End Sub
+Sub G7(r As P)
+GoTo L
+With r
+L: r.X = 7
+End With
+End Sub
+Sub G8(r As P)
+With r
+ReDim .B(4)
+.B(2) = 9
+ReDim Preserve .B(6)
+End With
+End Sub
+Sub G9(r As P)
+With r: Swap2 .X, .X: End With
+End Sub
+Sub Swap2(a As Long, b As Long)
+a = a + 1: b = b * 2
+End Sub
+Sub Main()
+Dim r As P
+G1 r: Debug.Print "["; r.S; "]"
+G2 r: Debug.Print r.X;
+G3 r: Debug.Print r.X;
+G4 r: Debug.Print r.X;
+G6 r: Debug.Print r.X;
+G7 r: Debug.Print r.X;
+G8 r: Debug.Print UBound(r.B); r.B(2);
+G9 r: Debug.Print r.X
+End Sub
+--- prints
+[   c]
+ 2  44  45  50  7  6  9  16 
+=== with record 7
+--- M standard
+Private Type P
+X As Double
+O As Collection
+K As Thing
+End Type
+Sub A1(r As P)
+With r
+Set .O = New Collection
+.O.Add 5
+End With
+End Sub
+Sub A2(r As P)
+With r
+Set .K = New Thing
+.K.N = 3
+With .K
+.N = .N + 1
+End With
+End With
+End Sub
+Sub A3(r As P)
+With r.K
+.N = 10
+End With
+End Sub
+Sub A4(t As Thing)
+With t
+.N = 11
+End With
+Set t = Nothing
+End Sub
+Sub A5(t As Thing)
+With t.R
+.Z = 5
+End With
+Debug.Print t.R.Z;
+End Sub
+Sub Main()
+Dim r As P
+A1 r: Debug.Print r.O.Count; r.O(1);
+A2 r: Debug.Print r.K.N;
+A3 r: Debug.Print r.K.N;
+A4 r.K: Debug.Print r.K Is Nothing
+End Sub
+--- Thing class
+Public N As Long
+Public R As Object
+--- prints
+ 1  5  4  10 True
+=== given twice 1
+--- M standard
+Private Type P
+X As Long
+Y As Long
+End Type
+Sub F(n As Long, m As Long)
+n = n + 1: Debug.Print n; m;
+End Sub
+Sub F2(m As Long, n As Long)
+n = n + 1: Debug.Print n; m;
+End Sub
+Sub F3(a() As Long, m As Long)
+a(1) = 7: Debug.Print m;
+End Sub
+Sub F4(r As P, m As Long)
+r.X = 8: Debug.Print m;
+End Sub
+Sub F5(r As P, m As Long)
+With r
+.X = 9
+End With
+Debug.Print m;
+End Sub
+Sub F6(v, w)
+v = "new": Debug.Print w;
+End Sub
+Sub F7(c As Collection, d As Collection)
+Set c = Nothing: Debug.Print d Is Nothing;
+End Sub
+Sub F8(n As Long, m As Long)
+Inc n: Debug.Print m;
+End Sub
+Sub Inc(n As Long)
+n = n + 100
+End Sub
+Function F9(s As String, t As String) As String
+Mid(s, 1, 1) = "Z": F9 = t
+End Function
+Sub F10(n As Long, ByVal m As Long)
+n = 5: Debug.Print m;
+End Sub
+Sub F11(n As Long, m As Long)
+Debug.Print n + m;
+End Sub
+Sub Main()
+Dim n As Long, a(3) As Long, r As P, v, c As New Collection, s As String, i As Long
+n = 1: F n, n: F2 n, n: Debug.Print n
+F3 a, a(1): F a(1), a(1): i = 1: F a(i), a(1): F a(2), a(1): Debug.Print a(1)
+F4 r, r.X: F5 r, r.X: F r.X, r.X: F r.X, r.Y: Debug.Print r.X
+v = "old": F6 v, v: Debug.Print v
+Dim d As Collection: Set d = c: F7 d, d: Debug.Print d Is Nothing
+n = 1: F8 n, n: s = "abc": Debug.Print F9(s, s); F9(s, "k")
+n = 1: F10 n, n: F11 n, n: F (n), n: F n, (n): Debug.Print n
+End Sub
+--- prints
+ 2  2  3  3  3 
+ 7  8  8  9  9  1  9  9 
+ 8  9  10  10  11  0  11 
+newnew
+TrueTrue
+ 101 Zbck
+ 1  10  6  5  6  5  6 
+=== given twice 2
+--- M standard
+Sub Main()
+Dim k As New K, x As Long: x = 1
+k.Goo x, x: Debug.Print x
+k.Selfy
+Dim o As Object: Set o = k: o.Goo x, x: Debug.Print x
+End Sub
+--- K class
+Public V As Long
+Private p As Long
+Public Sub Goo(n As Long, m As Long)
+n = n * 10: Debug.Print m;
+End Sub
+Public Sub Selfy()
+p = 4: Goo p, p: Debug.Print p
+End Sub
+--- prints
+ 10  10 
+ 40  40 
+ 100  100 

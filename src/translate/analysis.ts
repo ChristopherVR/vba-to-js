@@ -44,6 +44,7 @@ import { isByteArray } from './types';
 import { lentElements, lockedStores } from './loop-locks';
 import { aliasedParams, changedArguments, inheritsErr, usesCollections } from './run-facts';
 import { rewritten } from './stable';
+import { givenTwice } from './given-twice';
 
 /**
  * Whether a ByRef parameter is written in its own body in a way the caller must see: assigned,
@@ -134,6 +135,7 @@ export class ProgramFacts {
 		this.recordPlaces = this.addresses.uses;
 		for (const p of this.addresses.refParams) this.refParams.add(p);
 		for (const p of aliasedParams(bound)) this.refParams.add(p);
+		for (const p of givenTwice(bound)) this.refParams.add(p);
 		this.inheritsErr = inheritsErr(bound);
 		const lent = lentElements(bound);
 		this.lockedStores = new Set([...lockedStores(bound), ...lent.stores]);

@@ -65,7 +65,7 @@ export function inheritsErr(bound: BoundProgram): ReadonlySet<BoundProcedure> {
 }
 
 /** A variable that outlives a call, or in it a field (`fields` leads there) or any element. */
-interface Place {
+export interface Place {
 	readonly variable: VariableSymbol | ParamSymbol;
 	readonly fields: string;
 }
@@ -74,7 +74,7 @@ const outlives = (v: VariableSymbol | ParamSymbol): boolean =>
 	'scope' in v && (v.scope === 'module' || v.scope === 'instance');
 
 /** The place `e` names, of a variable that outlives a call or that `of` accepts. */
-function shared(
+export function shared(
 	bound: BoundProgram,
 	e: Expression | null | undefined,
 	of: (v: VariableSymbol | ParamSymbol) => boolean = outlives,
@@ -93,11 +93,11 @@ function shared(
 }
 
 /** Whether a store into one of two places can change the other. */
-const overlap = (a: Place | undefined, b: Place): boolean =>
+export const overlap = (a: Place | undefined, b: Place): boolean =>
 	a?.variable === b.variable && (a.fields.startsWith(b.fields) || b.fields.startsWith(a.fields));
 
 /** Every call in a procedure that the binder matched, with the procedure it runs. */
-function* calls(
+export function* calls(
 	bound: BoundProgram,
 	nodes: Iterable<Node>,
 ): Iterable<{ readonly site: CallSite; readonly callee: BoundProcedure }> {

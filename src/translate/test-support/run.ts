@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { configureHelpers, type HelperOptions } from '../../helpers/index';
 import type { VbaModuleInput } from '../../front/project';
 import { translateModules, type TranslateOptions, type TranslateResult } from '../index';
+import { hasHostModule } from '../options';
 
 /** The helpers module the generated code imports (the source, so tests need no build). */
 const HELPERS = fileURLToPath(new URL('../../helpers/index.ts', import.meta.url)).replace(
@@ -37,8 +38,10 @@ export async function translateAndRun(
 	const dir = join(folder, String(++runs));
 	mkdirSync(dir, { recursive: true });
 	for (const m of result.modules) writeFileSync(join(dir, m.fileName), m.code);
+	// A project with a module called Host reads the host object from the other name.
+	const hostFile = hasHostModule(modules.map((m) => m.name)) ? 'vba-host.ts' : 'host.ts';
 	writeFileSync(
-		join(dir, 'host.ts'),
+		join(dir, hostFile),
 		'export const host: any = (globalThis as any).__vbaToJsRunHost;\n',
 	);
 	(globalThis as Record<string, unknown>).__vbaToJsRunHost = host;

@@ -20,7 +20,12 @@ import { ModuleContext, valueName } from './context';
 import { ProgramNames } from './generated';
 import { ImportSet } from './imports';
 import { ModuleTranslator } from './module';
-import { resolveOptions, type ResolvedOptions, type TranslateOptions } from './options';
+import {
+	hasHostModule,
+	resolveOptions,
+	type ResolvedOptions,
+	type TranslateOptions,
+} from './options';
 import { TypeMapper } from './types';
 import { STANDALONE_HELPERS, standaloneHelpers, type SupportFile } from '../standalone/helpers';
 
@@ -51,9 +56,11 @@ export interface TranslateResult {
 }
 
 /** The names a module declares at its top level, which helpers imports must not shadow. */
-function declaredNames(module: BoundModule): Set<string> {
+function declaredNames(module: BoundModule, modules: readonly string[]): Set<string> {
 	const names = [
 		module.name,
+		// A module called Host keeps its name; the host object is imported under another.
+		...(hasHostModule(modules) ? ['host'] : []),
 		...module.variables.map((v) => v.name),
 		...module.consts.map((c) => c.name),
 		...module.enums.map((e) => e.name),
@@ -173,7 +180,10 @@ function writeModules(
 			resolved.helpersImport,
 			resolved.hostImport,
 			resolved.importSuffix,
-			declaredNames(module),
+			declaredNames(
+				module,
+				accepted.map((m) => m.name),
+			),
 		);
 		const ctx = new ModuleContext(
 			project,
@@ -205,7 +215,9 @@ export function translateModules(
 	inputs: readonly VbaModuleInput[],
 	options: TranslateOptions = {},
 ): TranslateResult {
-	const resolved = resolveOptions(options);
+	const names = inputs.map((m) => m.name);
+	const resolved = resolveOptions(options, names);
+	const movedHost = options.hostImport === undefined && hasHostModule(names);
 	const { accepted, rejected } = acceptModules(inputs, reservedModuleNames(resolved.hostImport));
 	const written = writeModules(accepted, resolved);
 	const { programNames } = written;
@@ -229,6 +241,13 @@ export function translateModules(
 			name,
 			type: types.hostTypes.get(name) as string,
 		}));
+		if (movedHost && imports.usesHost)
+			bag.add(
+				'info',
+				'name',
+				`The project has a module called Host, so the host object is imported from ${resolved.hostImport}`,
+				START,
+			);
 		for (const name of imports.helperNames()) used.add(name);
 		for (const proc of module.perInstance ? [] : module.procedures) {
 			const type = proc.result?.type;

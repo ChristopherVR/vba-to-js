@@ -8,6 +8,7 @@ import {
 	type ParamSymbol,
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
+import { isWritten } from '../order/with-writes';
 import { reachable } from './run-facts';
 import { rewritten } from './stable';
 
@@ -124,7 +125,7 @@ export class Effects {
 		for (const target of written) this.store(target, into);
 		if (n.kind === 'Name' || n.kind === 'MemberAccess' || n.kind === 'DictionaryAccess') {
 			const b = this.bound.binding(n as Expression);
-			if (b?.kind === 'variable') into.reads ||= outlives(b.symbol) && b.symbol.usage.written;
+			if (b?.kind === 'variable') into.reads ||= outlives(b.symbol) && isWritten(this.bound, b.symbol);
 			else if (b?.kind === 'param') into.reads ||= !body && b.symbol.passing === 'ByRef';
 			else if (['member', 'dynamic', 'hostGlobal', 'documentObject'].includes(b?.kind ?? ''))
 				into.outward = true;
@@ -150,7 +151,7 @@ export class Effects {
 
 	/** Whether the procedure of a ByRef parameter may set the variable it is given. */
 	private isWritten(p: ParamSymbol): boolean {
-		return p.usage.written || p.usage.setWritten || p.usage.passedByRef || !!p.paramArray;
+		return isWritten(this.bound, p) || !!p.paramArray;
 	}
 
 	private store(target: Expression, into: Effect): void {

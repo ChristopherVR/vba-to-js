@@ -153,14 +153,25 @@ describe('names that collide in translation', () => {
 		expect(code).toContain('export function let_Total2(');
 	});
 
-	it('refuses module names that are the output files of the translation', () => {
-		const r = translateModules([
-			{ name: 'host', kind: 'standard', source: 'Sub A()\r\nEnd Sub\r\n' },
-			{ name: 'HOST', kind: 'standard', source: 'Sub B()\r\nEnd Sub\r\n' },
-			{ name: 'Helpers', kind: 'standard', source: 'Sub C()\r\nEnd Sub\r\n' },
-		]);
-		expect(r.modules.map((m) => m.fileName)).toEqual(['Helpers.ts']);
-		expect(r.diagnostics.filter((d) => d.code === 'name')).toHaveLength(2);
+	it('never writes a module over an output file of the translation', () => {
+		const modules = [
+			{
+				name: 'host',
+				kind: 'standard' as const,
+				source: 'Sub A()\r\nRange("A1").Select\r\nEnd Sub\r\n',
+			},
+			{ name: 'HOST', kind: 'standard' as const, source: 'Sub B()\r\nEnd Sub\r\n' },
+			{ name: 'Helpers', kind: 'standard' as const, source: 'Sub C()\r\nEnd Sub\r\n' },
+		];
+		// The host object moves to a file no module can have; the second `host` is refused.
+		const r = translateModules(modules);
+		expect(r.modules.map((m) => m.fileName)).toEqual(['host.ts', 'Helpers.ts']);
+		expect(r.modules[0]?.code).toContain("from './vba-host.js'");
+		expect(r.diagnostics.filter((d) => d.severity === 'error')).toHaveLength(1);
+		// A file the caller chose stays the host's: both are refused.
+		const chosen = translateModules(modules, { hostImport: './host.js' });
+		expect(chosen.modules.map((m) => m.fileName)).toEqual(['Helpers.ts']);
+		expect(chosen.diagnostics.filter((d) => d.code === 'name')).toHaveLength(2);
 		const other = translateModules(
 			[{ name: 'Glue', kind: 'standard', source: 'Sub A()\r\nEnd Sub\r\n' }],
 			{ hostImport: './glue.js' },

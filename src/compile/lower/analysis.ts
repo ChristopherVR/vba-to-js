@@ -11,6 +11,7 @@
 //   does. Code that never touches objects is compiled exactly as without lifetimes.
 // Every fact is a fixpoint over `facts.callees`, so the cost is linear in calls times rounds.
 import { takesLent } from '../../order/lent-element';
+import { isWritten } from '../../order/with-writes';
 import {
 	forEachChild,
 	type AssignmentStatement,
@@ -323,7 +324,8 @@ export class ProgramAnalysis {
 	}
 
 	private variable(v: VariableSymbol, out: ProcScan): void {
-		if (v.scope !== 'local' && v.scope !== 'result' && v.usage.written) out.sharedState = true;
+		if (v.scope !== 'local' && v.scope !== 'result' && isWritten(this.bound, v))
+			out.sharedState = true;
 		if (v.isNew) this.creates(v.type, out);
 	}
 
@@ -456,7 +458,7 @@ export class ProgramAnalysis {
 				!f.implicitCalls &&
 				!scan.fillsFromFiles &&
 				p.statics.length === 0 &&
-				!p.params.some((q) => q.passing === 'ByRef' && q.usage.written);
+				!p.params.some((q) => q.passing === 'ByRef' && isWritten(this.bound, q));
 			if (!leaf) continue;
 			for (const param of p.params) {
 				if (param.passing === 'ByRef' && !param.paramArray && !lazy.has(param)) into.add(param);

@@ -15,6 +15,24 @@ const COUNTING_CELLS = new Map([
 	['objectRefCopy', 'refCopy'],
 ]);
 
+/** The exported name an import names (`default` for a default import, null for a namespace). */
+function importedName(sp: B.ImportDeclaration['specifiers'][number]): string | null {
+	if (sp.type === 'ImportNamespaceSpecifier') return null;
+	if (sp.type !== 'ImportSpecifier') return 'default';
+	return sp.imported.type === 'Identifier' ? sp.imported.name : sp.imported.value;
+}
+
+/**
+ * Whether an import is of the host object: from `./vba-host`, or from `./host` unless that is a
+ * module of the project (`host.bas`). A hand-written `host.ts` among the files is the host's.
+ */
+function isHostImport(ctx: ModuleContext, source: string, name: string | null): boolean {
+	const file = /(?:^|\/)(vba-)?host(?:\.[jt]s)?$/.exec(source);
+	if (!file || file[1]) return !!file;
+	const module = ctx.program.modules.get('host');
+	return !module || (module.handwritten && (name === 'host' || name === 'default'));
+}
+
 /** Reads what the imports say each name means into the module context. */
 export function readImports(ctx: ModuleContext, body: readonly B.Statement[]): void {
 	for (const s of body) {
@@ -23,19 +41,14 @@ export function readImports(ctx: ModuleContext, body: readonly B.Statement[]): v
 		for (const sp of s.specifiers) {
 			const local = sp.local.name;
 			if (isHelpersSource(source, ctx.options.helpersModule)) {
-				const name =
-					sp.type === 'ImportSpecifier'
-						? sp.imported.type === 'Identifier'
-							? sp.imported.name
-							: sp.imported.value
-						: local;
+				const name = sp.type === 'ImportSpecifier' ? (importedName(sp) ?? local) : local;
 				if (!/^[A-Za-z_$][\w$]*$/.test(name)) {
 					ctx.unsupported(s, 'A helper import must have a VBA-compatible name');
 					continue;
 				}
 				// A cell that counts the objects it holds is a cell all the same.
 				ctx.helpers.set(local, COUNTING_CELLS.get(name) ?? name);
-			} else if (/(^|\/)host(\.[jt]s)?$/.test(source)) ctx.hosts.add(local);
+			} else if (isHostImport(ctx, source, importedName(sp))) ctx.hosts.add(local);
 			else if (source.startsWith('.')) {
 				const module = moduleOf(source);
 				if (moduleNameProblem(module)) {
@@ -43,15 +56,7 @@ export function readImports(ctx: ModuleContext, body: readonly B.Statement[]): v
 					continue;
 				}
 				if (sp.type === 'ImportNamespaceSpecifier') ctx.namespaces.set(local, module);
-				else {
-					const imported =
-						sp.type === 'ImportSpecifier'
-							? sp.imported.type === 'Identifier'
-								? sp.imported.name
-								: sp.imported.value
-							: 'default';
-					ctx.imported.set(local, { module, name: imported });
-				}
+				else ctx.imported.set(local, { module, name: importedName(sp) ?? 'default' });
 			} else ctx.unsupported(s, `Imports from ${source} have no VBA equivalent`);
 		}
 	}
