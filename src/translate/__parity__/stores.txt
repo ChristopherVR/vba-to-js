@@ -2212,3 +2212,73 @@ False 0
 False 0 
 False 0 
 False 0 
+=== leaving a loop from a Select Case
+--- M standard
+Private Function Skip(ByVal s As String) As Long
+    Dim p As Long
+    p = 1
+    Do While p <= Len(s)
+        Select Case Mid$(s, p, 1)
+            Case " ", vbTab: p = p + 1
+            Case Else: Exit Do
+        End Select
+    Loop
+    Skip = p
+End Function
+Private Function Find(a, ByVal x) As Long
+    Dim i As Long, n As Long
+    Find = -1
+    For i = LBound(a) To UBound(a)
+        Select Case a(i)
+            Case x: Find = i: Exit For
+            Case Is > 100
+                Select Case a(i) Mod 2
+                    Case 0: Exit For
+                    Case Else: n = n + 1
+                End Select
+            Case 50 To 60
+                Do
+                    n = n + 1
+                    Select Case n
+                        Case 3: Exit Do
+                        Case 9: Exit For
+                    End Select
+                Loop
+        End Select
+    Next
+    Debug.Print "n"; n; i;
+End Function
+Private Sub Each_(c As Collection)
+    Dim v
+    For Each v In c
+        Select Case TypeName(v)
+            Case "String": Debug.Print "s "; v;
+            Case "Integer": If v > 5 Then Exit For Else Debug.Print v;
+            Case Else: GoTo NextV
+        End Select
+        Debug.Print ".";
+NextV:
+    Next
+    Debug.Print
+End Sub
+Sub Main()
+    Dim c As New Collection, i As Integer
+    Debug.Print Skip("  x"); Skip("   "); Skip("")
+    Debug.Print Find(Array(1, 55, 7), 7); Find(Array(1, 101, 102, 3), 3); Find(Array(2, 3), 2)
+    c.Add "a": c.Add 1: c.Add 2.5: c.Add 9: c.Add "z": Each_ c
+    Do
+        i = i + 1
+        With c
+            Select Case True
+                Case i = 2: If .Count > 1 Then Exit Do
+                Case i > 5: Exit Sub
+            End Select
+        End With
+    Loop Until i > 8
+    Debug.Print "end"; i
+End Sub
+--- prints
+ 3  4  1 
+n 3  2 n 1  2 n 0  0  2 -1  0 
+s a. 1 .
+end 2 

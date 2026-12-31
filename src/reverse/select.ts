@@ -178,15 +178,6 @@ export class SelectWriter {
 		this.st.ctx.comments.reached(s.loc?.end.line ?? 0);
 	}
 
-	private inCase(body: readonly B.Statement[], tail: boolean, end: number | undefined): void {
-		this.st.proc.loops.push(this.st.proc.loop('Select', null));
-		try {
-			this.st.nested(() => this.st.list(body, tail, end));
-		} finally {
-			this.st.proc.loops.pop();
-		}
-	}
-
 	/**
 	 * `const selected = e; if (...)`, the translator's Select Case on an expression, as
 	 * `Select Case`. Returns how many statements it took (0: not this pattern).
@@ -255,7 +246,8 @@ export class SelectWriter {
 				this.w.line(b.tests ? `Case ${b.tests.join(', ')}` : 'Case Else');
 				const body = b.body.type === 'BlockStatement' ? b.body.body : [b.body];
 				this.st.heading(b.body.loc?.start.line, body[0]);
-				this.inCase(body, tail, b.body.loc?.end.line);
+				// A `break` in an `if` leaves the loop around it (`Exit Do`), not the case.
+				this.st.nested(() => this.st.list(body, tail, b.body.loc?.end.line));
 			});
 		}
 		this.w.line('End Select');
