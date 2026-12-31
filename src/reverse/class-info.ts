@@ -2,6 +2,7 @@
 // empty procedures that other classes `Implements`), with their types.
 import type * as B from '@babel/types';
 import { setterKind, SETTER_KIND } from '../bridge/names';
+import { typeRef } from './desugar/support-call';
 import { argumentsOf, dictionaryType } from './object-types';
 import {
 	bothShapes,
@@ -50,6 +51,7 @@ export function initialType(
 			if (name === 'Object') return dictType('record');
 			if (name === 'Array') return listType(VARIANT);
 			if (name === 'RegExp') return regexType();
+			if (name === 'Date' && types && !types.typeOf(typeRef('Date'))?.object) return typeNamed('Date');
 			return name && !LIBRARY.has(name) ? { ...typeNamed(name), object: true } : null;
 		}
 		case 'ObjectExpression':

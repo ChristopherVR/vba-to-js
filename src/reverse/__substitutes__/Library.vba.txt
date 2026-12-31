@@ -43,7 +43,7 @@ Public Sub main()
         TsSupport.LetAny unusedValue, items(i2)
         Dim i As Long
         i = i2 - LBound(items)
-        result = i * i
+        result = i * 1# * i
         If IsObject(result) Then Set mapped(i2 - LBound(items)) = result Else mapped(i2 - LBound(items)) = result
     Next
     Debug.Print TsSupport.ToText(TsSupport.ArrayAt(xs, -1)) & " " & TsSupport.JoinText(mapped, ",")

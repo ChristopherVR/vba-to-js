@@ -141,13 +141,17 @@ export class TypeInference {
 				if (e.operator === 'typeof') return STRING;
 				if (e.operator === '!' || e.operator === 'delete') return BOOLEAN;
 				if (e.operator === '-' || e.operator === '+') {
+					const moment = this.x.sub.dates.type(e);
+					if (moment) return moment;
 					const t = this.kindOf(e.argument);
 					// `+text` is a number.
 					return this.ctx.handwritten && t?.name === 'String' ? typeNamed('Double') : t;
 				}
 				if (e.operator === '~') return this.kindOf(e.argument)?.big ? BIGINT : null;
 				return null;
-			case 'BinaryExpression':
+			case 'BinaryExpression': {
+				const moments = this.x.sub.dates.type(e);
+				if (moments) return moments;
 				if (e.operator === '+')
 					return this.isString(e.left) || this.isString(e.right)
 						? STRING
@@ -162,6 +166,7 @@ export class TypeInference {
 				return ARITHMETIC.has(e.operator) && (this.isNumber(e.left) || this.isNumber(e.right))
 					? typeNamed('Double')
 					: null;
+			}
 			case 'AssignmentExpression':
 				return (e.operator === '=' ? this.kindOf(e.right) : null) ?? this.kindOf(e.left);
 			case 'UpdateExpression':
@@ -245,6 +250,7 @@ export class TypeInference {
 		}
 		if (own && own.name !== 'Variant' && own.name !== 'Object' && !own.object) return own;
 		const said = this.ctx.program.typeOf(e.typeAnnotation);
+		if (said?.name === 'Date') return said;
 		return said?.object && this.ctx.program.classes.has(lower(said.base ?? said.name)) ? said : own;
 	}
 

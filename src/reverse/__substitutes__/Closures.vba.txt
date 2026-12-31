@@ -94,7 +94,7 @@ Public Function TsLambdamainadd(ByVal env As ClosuresEnv2, ByVal n As Double) As
 End Function
 
 Public Function TsLambdamainLambda(ByVal env As ClosuresEnv3) As Variant
-    TsLambdamainLambda = env.i * env.i
+    TsLambdamainLambda = env.i * 1# * env.i
 End Function
 ' ==== ClosuresEnv.cls
 VERSION 1.0 CLASS

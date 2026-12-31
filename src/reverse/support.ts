@@ -23,6 +23,7 @@ import { PROXY_PROCEDURES } from './support-proxies';
 import { SYMBOL_PROCEDURES } from './support-symbols';
 import { JOB_PROCEDURES } from './support-jobs';
 import { PROMISE_PROCEDURES } from './support-promises';
+import { DATE_PROCEDURES } from './support-dates';
 import { LIBRARY_PROCEDURES } from './support-library';
 import { ASKED, refined, refinementUses } from './support-refine';
 import { REGEXP_PROCEDURES } from './support-regexp';
@@ -50,6 +51,7 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...LOCALE_PROCEDURES,
 	...ERROR_PROCEDURES,
 	...LIBRARY_PROCEDURES,
+	...DATE_PROCEDURES,
 };
 
 export class SupportLibrary {

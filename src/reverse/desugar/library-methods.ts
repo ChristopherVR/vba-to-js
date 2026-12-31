@@ -119,7 +119,7 @@ const of = <T>(table: Readonly<Record<string, T>>, name: string): T | undefined 
 	Object.hasOwn(table, name) ? table[name] : undefined;
 
 /** The names of the members that classes, interfaces and object literals of the program have. */
-function membersOf(project: Project): Set<string> {
+export function membersOf(project: Project): Set<string> {
 	const out = new Set<string>();
 	for (const { program } of project.files)
 		for (const n of find(program, (_): _ is B.Node => true)) {

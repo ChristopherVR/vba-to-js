@@ -289,7 +289,9 @@ export class ConditionalWriter {
 		let depth = 0;
 		links.forEach((link, i) => {
 			if (link.optional) {
-				const v = this.x.temp('part', this.x.kindOf(current));
+				const kind = this.x.kindOf(current);
+				// (Only a Variant holds a Date that is not there.)
+				const v = this.x.temp('part', kind?.name === 'Date' ? null : kind);
 				this.st.emit(this.x.store(v, current, this.x.text(current)));
 				this.st.emit(`If Not ${this.support.call('IsNullish')}(${v}) Then`);
 				this.st.w.indent();

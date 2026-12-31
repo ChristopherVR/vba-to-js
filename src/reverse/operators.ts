@@ -6,6 +6,7 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from './expressions';
 import { isNumber } from './substitutes/numbers';
 import { isNumeric } from './sums';
+import { wide } from './whole-numbers';
 import { PREC, atom, binaryOut, stringOut, unaryOut, wrap, type Out } from './syntax';
 
 /** JavaScript binary operators and their VBA spelling (`===` and `+` are decided per use). */
@@ -48,10 +49,8 @@ export class OperatorWriter {
 	}
 
 	unary(e: B.UnaryExpression): Out {
-		if (/^[-+~]$/.test(e.operator)) {
-			const refused = this.x.sub.dates.refused(e.argument, 'number');
-			if (refused) return refused;
-		}
+		const moment = /^[-+]$/.test(e.operator) && this.x.sub.dates.number(e.argument);
+		if (moment) return e.operator === '+' ? moment : unaryOut('-', moment);
 		const big = this.x.sub.bigints.unary(e);
 		if (big) return big;
 		switch (e.operator) {
@@ -106,8 +105,7 @@ export class OperatorWriter {
 			const add = this.x.ctx.generated.support.call('Add');
 			return atom(`${add}(${this.x.text(e.left)}, ${this.x.text(e.right)})`);
 		}
-		const l = this.x.write(e.left);
-		const r = this.x.write(e.right);
+		const [l, r] = wide(e, this.x.write(e.left), this.x.write(e.right), this.x);
 		if (e.operator === '%' && this.x.ctx.handwritten) {
 			this.x.ctx.substitute(
 				e,

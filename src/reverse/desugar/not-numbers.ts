@@ -74,6 +74,12 @@ function orNull(e: B.Node | null | undefined): B.CallExpression | null {
 				? c.property.type === 'Identifier' && !c.computed && c.property.name
 				: '';
 	const [value, radix] = e.arguments;
+	if (c.type === 'MemberExpression' && !c.computed && c.property.type === 'Identifier') {
+		// The moment of an invalid Date.
+		if (c.property.name === 'getTime') return support('DateMs', [c.object]);
+		if (c.object.type === 'Identifier' && c.object.name === 'Date' && c.property.name === 'parse')
+			return value ? support('DateMs', [support('ParseDate', [value])]) : null;
+	}
 	if (!name || !READS.has(name) || !value) return null;
 	if (name === 'Number') return support('NumberOrNull', [value]);
 	if (radix && !(radix.type === 'NumericLiteral' && radix.value === 10)) return null;

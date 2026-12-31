@@ -14,6 +14,7 @@ import { madeReceivers, plainCalls, plainTargets } from './calls';
 import { Project, type HandFile } from './files';
 import { caseNames } from './case-names';
 import { constantCode } from './constant-code';
+import { dateMethods } from './date-methods';
 import { Decorators } from './decorators';
 import { defaultPatterns } from './default-patterns';
 import { ErrorObjects } from './errors';
@@ -72,6 +73,7 @@ export function desugar(
 	notNumbers(project);
 	libraryValues(project);
 	libraryMethods(project);
+	dateMethods(project);
 	// Before the symbols that are values: one that only names members is a name.
 	new ConstantKeys(project).apply();
 	symbols(project);

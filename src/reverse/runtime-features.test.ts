@@ -84,13 +84,6 @@ describe('run-time features without a VBA form', () => {
 			/constant locale and constant options/,
 		],
 		[
-			'the milliseconds between two dates',
-			inMain(
-				'const a = new Date(2024, 1, 1), b = new Date(2024, 1, 2);\nconsole.log((b as any) - (a as any));',
-			),
-			/TypeScript counts milliseconds/,
-		],
-		[
 			'the identity of two dates',
 			inMain('const a = new Date(2024, 1, 1), b = new Date(2024, 1, 1);\nconsole.log(a === b);'),
 			/whether they are one object/,

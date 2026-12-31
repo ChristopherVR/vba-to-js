@@ -266,7 +266,7 @@ export class LibraryWriter {
 	text(e: B.Expression): Out {
 		const t = this.x.kindOf(e);
 		if (t?.symbol) return this.x.sub.support.symbolText(e);
-		const date = this.x.sub.dates.refused(e, 'text');
+		const date = this.x.sub.dates.refusedText(e);
 		if (date) return date;
 		const o = this.x.write(e);
 		if (isString(t) && !t?.list && !this.x.sub.regexps.mayBeMissing(e)) return o;
