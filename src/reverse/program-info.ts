@@ -9,7 +9,7 @@
 // the comments in its own lines.
 import type * as B from '@babel/types';
 import type { Bases, CollectionKind, Collections, Desugared, RegexpForms } from './desugar';
-import { recordFactory } from './record-factory';
+import { factoryRecord } from './record-factory';
 import { classInfoOf, initialType, isMethodInterface, type ClassInfo } from './class-info';
 import type { ReversedModuleKind } from './options';
 import { declarationOf, fileHeader } from './file-header';
@@ -80,6 +80,10 @@ export class ProgramInfo implements TypeNames {
 	readonly enums = new Map<string, readonly string[]>();
 	/** Enums of strings, written as one constant per member: enum -> member -> constant name. */
 	readonly stringEnums = new Map<string, Map<string, string>>();
+	/** The standard module each enum is in, which `Module.Color.Red` names; none for a class's. */
+	readonly enumModules = new Map<string, string>();
+	/** The factories of records, as `module.newPoint`, the module in lower case. */
+	readonly factories = new Set<string>();
 	/** How many enums declare each member name (a bare member is ambiguous past one). */
 	readonly enumMembers = new Map<string, number>();
 	/** Type aliases that stand for another type (`type Id = number`), by lower-case name. */
@@ -361,7 +365,9 @@ export class ProgramInfo implements TypeNames {
 			if (d.type === 'FunctionDeclaration' && d.id) {
 				functions.set(lower(d.id.name), this.returnType(d.returnType));
 				// A class module can declare a record, whose factory says nothing in VBA.
-				others ||= !/^new./.test(d.id.name) || !recordFactory(body, d.id.name.slice(3));
+				const record = factoryRecord(d);
+				if (record) this.factories.add(`${lower(name)}.${d.id.name}`);
+				others ||= !record;
 			} else if (d.type === 'VariableDeclaration') {
 				for (const v of d.declarations) {
 					if (v.id.type !== 'Identifier') continue;
@@ -384,7 +390,9 @@ export class ProgramInfo implements TypeNames {
 						publicConstants.add(v.id.name);
 				}
 				others = true;
-			} else if (d.type === 'ClassDeclaration' && d.id) classes.push(d);
+			} else if (d.type === 'TSEnumDeclaration' && !head.isClass)
+				this.enumModules.set(lower(d.id.name), name);
+			else if (d.type === 'ClassDeclaration' && d.id) classes.push(d);
 			else if (d.type === 'TSInterfaceDeclaration' && isMethodInterface(d)) interfaces.push(d);
 		}
 		const common = { source, file, handwritten, publicConstants };

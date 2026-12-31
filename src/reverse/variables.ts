@@ -163,8 +163,8 @@ export function isDefault(
 						init.arguments[0].value === t.fixedStringWidth)
 			);
 		// A record's factory (`newPoint()`) and an array without bounds are the default.
-		if (/^new[A-Z]/.test(name) && x.ctx.program.records.has(lower(name.slice(3))))
-			return init.arguments.length === 0;
+		const home = x.ctx.imported.get(name) ?? { module: x.ctx.info.name, name };
+		if (x.ctx.program.factories.has(`${lower(home.module)}.${home.name}`)) return true;
 		if (name === 'newArray') return init.arguments.length <= 1;
 		if (['ref', 'heldObject'].includes(x.calls.helperName(init.callee) ?? ''))
 			return isDefault(init.arguments[0], t, x);

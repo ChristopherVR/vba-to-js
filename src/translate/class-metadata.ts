@@ -29,10 +29,15 @@ import { call, id, str, type ClassMember, type Expr } from '../ts/ast';
 import { declaredClasses } from './coerce';
 import type { ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
-import { accessorForm, implementedBy, isWatched } from './members';
+import { accessorForm, isWatched, lateName } from './members';
 
 /** The type code of an object. */
 const VT_OBJECT = 9;
+
+/** Whether a store can leave out an index of a property (`cell(1) = x` with an optional column). */
+const skipsIndex = (bp: BoundProcedure): boolean =>
+	(bp.kind === 'PropertyLet' || bp.kind === 'PropertySet') &&
+	bp.params.some((p) => p.optional || p.paramArray);
 
 export class ClassMetadata {
 	readonly friendMembers: string[] = [];
@@ -52,26 +57,28 @@ export class ClassMetadata {
 		member: string,
 		kind: 'get' | 'set' | 'method',
 	): void {
-		const name = bp.name.toLowerCase();
+		const late = lateName(this.ctx.bound, bp);
+		const name = (late ?? bp.name).toLowerCase();
+		const isPublic = late !== undefined;
 		if (
 			group &&
 			this.ctx.generated().qualified.has(group) &&
-			bp.isPublic &&
+			isPublic &&
 			(kind !== 'method' || group.method)
 		) {
 			// The interface class can itself be instantiated and accessed through Object.
 			this.dispatch.set(`${DISPATCH_PREFIX}${kind === 'set' ? 'alias' : 'get'}:${name}`, member);
 		}
 		// `o.Items(1)` gives the arguments to what the property returns.
-		if (kind === 'get' && bp.isPublic && this.ctx.facts.late.callsName(bp.name))
+		if (kind === 'get' && isPublic && this.ctx.facts.late.callsName(name))
 			this.dispatch.set(`${DISPATCH_PREFIX}params:${member.toLowerCase()}`, '');
-		if (kind === 'method' && bp.isPublic && bp.declaration.scope !== 'Friend') {
+		if (kind === 'method' && isPublic && bp.declaration.scope !== 'Friend') {
 			// JavaScript method names alone don't describe indexed properties or Ref cells.
 			if (bp.kind.startsWith('Property')) {
 				const access = bp.kind.slice('Property'.length).toLowerCase();
 				this.dispatch.set(`${DISPATCH_PREFIX}${access}:${name}`, member);
 			}
-			if (this.ctx.facts.late.members.has(bp) || this.isIndexed(bp)) {
+			if (this.ctx.facts.late.members.has(bp) || this.isIndexed(bp) || skipsIndex(bp)) {
 				const names = bp.params.map((p) => p.name + (p.paramArray ? '*' : p.optional ? '?' : ''));
 				// What a Sub gives takes no arguments, which shows before it runs.
 				if (bp.kind === 'Sub' && !names.length) names.push(NO_RESULT);
@@ -81,7 +88,7 @@ export class ClassMetadata {
 				const types = bp.params.map((p) => this.takes(p.type));
 				if (types.some(Boolean))
 					this.dispatch.set(`${DISPATCH_PREFIX}types:${member.toLowerCase()}`, types.join(','));
-				if (this.ctx.facts.late.members.has(bp) || this.ctx.facts.late.stores(bp.name))
+				if (this.ctx.facts.late.members.has(bp) || this.ctx.facts.late.stores(name))
 					bp.params.forEach((p, i) => this.accepts(`${member}:${i}`, p.type));
 			}
 			this.writableParameters(bp, member);
@@ -138,13 +145,13 @@ export class ClassMetadata {
 			}
 		for (const group of module.groups.values()) {
 			const setter = group.let ?? group.set;
-			const iface = implementedBy(module, group.name);
-			if (!setter?.isPublic || iface || !facts.late.stores(group.name)) continue;
+			const name = setter && lateName(this.ctx.bound, setter);
+			if (!setter || !name || !facts.late.stores(name)) continue;
 			const form = accessorForm(group, setter, (n) => n, this.ctx.generated());
 			if (form.style !== 'accessor') continue;
 			const type = setter.params.at(-1)?.type ?? VARIANT;
-			if (group.set) this.accepts(group.name, group.set.params.at(-1)?.type ?? VARIANT);
-			out.push(`${group.name.toLowerCase()}=${group.let ? `let:${vt(type)}` : 'set'}`);
+			if (group.set) this.accepts(name, group.set.params.at(-1)?.type ?? VARIANT);
+			out.push(`${name.toLowerCase()}=${group.let ? `let:${vt(type)}` : 'set'}`);
 		}
 		return out;
 	}
@@ -168,14 +175,15 @@ export class ClassMetadata {
 			if (v.isPublic) add(v.name, this.ctx.valueName(v.name), v.type, facts.nullText.has(v));
 		for (const group of module.groups.values()) {
 			const { reader } = group;
-			if (!reader?.isPublic || implementedBy(module, group.name)) continue;
+			const late = reader && lateName(this.ctx.bound, reader);
+			if (!reader || !late) continue;
 			const { name } = accessorForm(
 				group,
 				reader,
 				(n) => this.ctx.valueName(n),
 				this.ctx.generated(),
 			);
-			add(group.name, name, reader.returnType ?? undefined, facts.nullText.has(reader.result));
+			add(late, name, reader.returnType ?? undefined, facts.nullText.has(reader.result));
 		}
 		return out;
 	}

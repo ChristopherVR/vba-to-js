@@ -76,17 +76,20 @@ export class MemberWriter {
 				const own = this.ctx.isDocument && ns === this.ctx.info.name;
 				return atom(`${own ? 'Me' : ns}.${vbaMember(prop)}`);
 			}
-			const members = this.ctx.program.enums.get(lower(o.name));
-			if (members && !v) {
-				const ambiguous =
-					(this.ctx.program.enumMembers.get(lower(prop)) ?? 0) > 1 ||
-					this.proc.lookup(prop) ||
-					this.isDeclared(prop);
-				return atom(
-					ambiguous ? `${vbaIdentifier(o.name)}.${vbaMember(prop)}` : vbaIdentifier(prop),
-				);
-			}
+			if (this.ctx.program.enums.has(lower(o.name)) && (!v || !this.proc.spelled(v, o.name)))
+				return this.enumMember(o.name, prop);
 		}
+		// `K.Mode.K_On`, where a variable `k` hides the module.
+		if (
+			o.type === 'MemberExpression' &&
+			!o.computed &&
+			o.object.type === 'Identifier' &&
+			o.property.type === 'Identifier' &&
+			this.ctx.namespaces.has(o.object.name) &&
+			this.ctx.program.enums.has(lower(o.property.name)) &&
+			this.proc.lookup(o.object.name)
+		)
+			return this.enumMember(o.property.name, prop);
 		// `this.Tick_item.value`: a Static local declared As New.
 		if (
 			prop === 'value' &&
@@ -114,6 +117,18 @@ export class MemberWriter {
 		)
 			return this.x.write(o);
 		return atom(`${this.owner(o)}.${vbaMember(prop)}`);
+	}
+
+	/** A member of an enum, by the shortest name that no variable hides. */
+	private enumMember(name: string, prop: string): Out {
+		const { enumMembers, enumModules } = this.ctx.program;
+		const ambiguous =
+			(enumMembers.get(lower(prop)) ?? 0) > 1 || this.proc.lookup(prop) || this.isDeclared(prop);
+		if (!ambiguous) return atom(vbaIdentifier(prop));
+		const member = `${vbaIdentifier(name)}.${vbaMember(prop)}`;
+		// `Dim color As Color`: the variable hides the enum, which its module names.
+		const home = this.proc.lookup(name) && enumModules.get(lower(name));
+		return atom(home ? `${home}.${member}` : member);
 	}
 
 	/** Whether a function of a hand-written file has a variable of a name, which hides an enum's. */

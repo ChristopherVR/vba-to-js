@@ -263,6 +263,11 @@ export class ProcedureContext {
 		return local ?? this.module.globals.get(key);
 	}
 
+	/** Whether TypeScript means the variable `v` by `name`, and not a type that only differs in case. */
+	spelled(v: VarInfo, name: string): boolean {
+		return (this.localSpellings.get(v) ?? v.vbaName) === name;
+	}
+
 	/** Runs `body` in a block scope: declarations in it are forgotten when it ends. */
 	scoped<T>(body: () => T): T {
 		this.scopes.push(new Map());

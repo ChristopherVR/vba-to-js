@@ -23,6 +23,7 @@ import {
 	rtCall,
 } from '../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
+import { handedInterfaces } from '../../order/handed-interfaces';
 import { holdsObjects } from './analysis';
 import { checkedClass } from './checked-class';
 import { ME, ProcContext, type ProgramContext } from './context';
@@ -262,6 +263,8 @@ export class ModuleCompiler {
 				body.push(exprStmt(assign(prop(prop(ME, 'f'), slot.field), rtCall('eventSlot'))));
 		}
 		const id = this.program.classes.get(m) as JsId;
+		const views = handedInterfaces(this.program.bound);
+		const handed = m.implements.filter((i) => views.has(i)).map((i) => lit(i.name));
 		return constStmt(
 			id,
 			rtCall(
@@ -271,8 +274,9 @@ export class ModuleCompiler {
 				lit(m.defaultMember?.name ?? null),
 				lit(m.newEnum?.name ?? null),
 				array(m.implements.map((i) => lit(i.name))),
-				...(m.kind === 'form' || broken.length > 0 ? [lit(m.kind === 'form')] : []),
-				...broken,
+				...(m.kind === 'form' || broken.length || handed.length ? [lit(m.kind === 'form')] : []),
+				...(handed.length && !broken.length ? [lit(null)] : broken),
+				...(handed.length ? [array(handed)] : []),
 			),
 		);
 	}

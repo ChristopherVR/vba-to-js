@@ -1586,3 +1586,457 @@ End Sub
  10  10 
  40  40 
  100  100 
+=== an interface in a Collection
+--- M standard
+Sub Main()
+    Dim c As New Collection, s As IShape, v As Variant, o As Object, q As Sq, a(1) As Variant
+    Set s = New Sq: s.Side = 2: c.Add s
+    Set s = New Sq: s.Side = 3: c.Add s
+    For Each v In c: Debug.Print v.Area; v.Twice(4); TypeName(v): Next
+    For Each o In c: o.Side = o.Side + 1: Debug.Print o.Area: Next
+    Debug.Print c(1).Area
+    Set a(0) = s: Debug.Print a(0).Area
+    Debug.Print Total(Array(s, c(1)))
+    Set q = c(1): Debug.Print c(1) Is q; q.Own
+End Sub
+Private Function Total(v As Variant) As Double
+    Dim e As Variant
+    For Each e In v: Total = Total + e.Area: Next
+End Function
+--- IShape class
+Public Property Get Area() As Double
+End Property
+Public Property Get Side() As Double
+End Property
+Public Property Let Side(ByVal v As Double)
+End Property
+Public Function Twice(ByVal n As Long) As Long
+End Function
+--- Sq class
+Implements IShape
+Private w As Double
+Public Property Get Own() As String
+    Own = "o"
+End Property
+Private Property Get IShape_Area() As Double
+    IShape_Area = w ^ 2
+End Property
+Private Property Get IShape_Side() As Double
+    IShape_Side = w
+End Property
+Private Property Let IShape_Side(ByVal v As Double)
+    w = v
+End Property
+Private Function IShape_Twice(ByVal n As Long) As Long
+    IShape_Twice = n * 2
+End Function
+--- prints
+ 4  8 Sq
+ 9  8 Sq
+ 9 
+ 16 
+ 9 
+ 16 
+ 25 
+Trueo
+=== Resume Next before a result
+--- M standard
+Private d As New Collection
+Private Function Get1(k As String) As Variant
+    On Error Resume Next
+    Get1 = d(k)
+End Function
+Private Function Get2(k As String) As Variant
+    On Error Resume Next
+    Set Get2 = d(k)
+End Function
+Private Function Num(k As String) As Long
+    On Error Resume Next
+    Num = CLng(k)
+End Function
+Private Function Exists(k As String) As Boolean
+    On Error Resume Next
+    Exists = Not IsEmpty(d(k))
+End Function
+Private Function Early(k As String) As Long
+    On Error Resume Next
+    If Len(k) Then Early = CLng(k): Exit Function
+    Early = 7
+End Function
+Private Property Get Prop(k As String) As String
+    On Error Resume Next
+    Prop = d(k)
+End Property
+Private Function Deep(k As String) As Long
+    Select Case Len(k)
+        Case 1
+            On Error Resume Next
+            Deep = CLng(k)
+        Case Else
+            Deep = 9
+    End Select
+End Function
+Sub Main()
+    d.Add 5, "in"
+    Debug.Print Get1("in"); IsEmpty(Get1("out")); Err.Number
+    Debug.Print IsEmpty(Get2("out")); Get2("in")
+    Debug.Print Num("12"); Num("x"); Exists("in"); Exists("out")
+    Debug.Print Early("4"); Early("x"); Early("")
+    Debug.Print "[" & Prop("in") & Prop("out") & "]"; Deep("3"); Deep("x"); Deep("xx")
+End Sub
+--- prints
+ 5 True 5 
+True
+ 12  0 TrueFalse
+ 4  0  7 
+[5] 3  0  9 
+=== members of an interface called late
+--- M standard
+Private Function Pick(o As Variant) As Variant
+    Set Pick = o
+End Function
+Sub Main()
+    Dim s As IShape, v As Variant, n As Long, o As Object, k As New Collection
+    Set s = New Sq
+    k.Add s, "one"
+    Set o = k("one")
+    n = 5
+    o.Grow n
+    Debug.Print n
+    o.Grow n, 10
+    Debug.Print n
+    o.Grow by:=100, x:=n
+    Debug.Print n
+    o.Cell(3) = "z": Debug.Print o.Cell(3); o.Cell(3, 1)
+    o.Cell(3, 2) = "y": Debug.Print o.Cell(3, 2)
+    Set o.Friend1 = o: Debug.Print TypeName(o.Friend1)
+    v = o.Size: Debug.Print TypeName(v); v
+    o.Size = "12": Debug.Print o.Size
+    With k(1)
+        .Size = .Size + 1: Debug.Print .Size
+    End With
+    Debug.Print Pick(s).Size
+    Debug.Print CallByName(Pick(s), "Size", VbGet)
+    CallByName o, "Size", VbLet, 40
+    Debug.Print s.Size
+    On Error Resume Next
+    o.Nope
+    Debug.Print Err.Number: Err.Clear
+    o.Size = "x"
+    Debug.Print Err.Number: Err.Clear
+    Debug.Print o.Hidden
+    Debug.Print Err.Number
+End Sub
+--- IShape class
+Public Sub Grow(x As Long, Optional ByVal by As Long = 1)
+End Sub
+Public Property Get Cell(ByVal r As Long, Optional ByVal c As Long = 1) As String
+End Property
+Public Property Let Cell(ByVal r As Long, Optional ByVal c As Long = 1, ByVal v As String)
+End Property
+Public Property Get Friend1() As Object
+End Property
+Public Property Set Friend1(o As Object)
+End Property
+Public Property Get Size() As Integer
+End Property
+Public Property Let Size(ByVal v As Integer)
+End Property
+--- Sq class
+Implements IShape
+Private w As Integer, f As Object, t As String
+Private Function Hidden() As Long
+    Hidden = 1
+End Function
+Private Sub IShape_Grow(x As Long, Optional ByVal by As Long = 1)
+    x = x + by
+End Sub
+Private Property Get IShape_Cell(ByVal r As Long, Optional ByVal c As Long = 1) As String
+    IShape_Cell = r & "," & c & "=" & t
+End Property
+Private Property Let IShape_Cell(ByVal r As Long, Optional ByVal c As Long = 1, ByVal v As String)
+    t = t & v & r & c
+End Property
+Private Property Get IShape_Friend1() As Object
+    Set IShape_Friend1 = f
+End Property
+Private Property Set IShape_Friend1(o As Object)
+    Set f = o
+End Property
+Private Property Get IShape_Size() As Integer
+    IShape_Size = w
+End Property
+Private Property Let IShape_Size(ByVal v As Integer)
+    w = v
+End Property
+--- prints
+ 6 
+ 16 
+ 116 
+3,1=z313,1=z31
+3,2=z31y32
+Sq
+Integer 0 
+ 12 
+ 13 
+ 13 
+ 13 
+ 40 
+ 438 
+ 13 
+ 438 
+=== an optional index left out of a store
+--- M standard
+Sub Main()
+    Dim g As New G, o As Object, v As Variant
+    Set o = g: Set v = g
+    g(1) = "a": Debug.Print g(1)
+    o(2) = "b": Debug.Print o(2)
+    v(3) = "c": Debug.Print v(3)
+    g!q = "d": Debug.Print g!q
+    o.Cell(5) = "e": Debug.Print o.Cell(5)
+    v.Cell(6, 2) = "f": Debug.Print v.Cell(6, 2)
+    g(7, 7) = "g": Debug.Print g(7, 7)
+    Set o(8) = New Collection: Debug.Print TypeName(o(8))
+    Set g(9) = New Collection: Debug.Print TypeName(g(9))
+End Sub
+--- G class
+Private d As New Collection
+Public Property Get Cell(ByVal r As Variant, Optional ByVal c As Variant = 1) As Variant
+Attribute Cell.VB_UserMemId = 0
+    If IsObject(d(r & ":" & c)) Then Set Cell = d(r & ":" & c) Else Cell = d(r & ":" & c)
+End Property
+Public Property Let Cell(ByVal r As Variant, Optional ByVal c As Variant = 1, ByVal v As Variant)
+    d.Add v, r & ":" & c
+End Property
+Public Property Set Cell(ByVal r As Variant, Optional ByVal c As Variant = 1, ByVal v As Variant)
+    d.Add v, r & ":" & c
+End Property
+--- prints
+a
+b
+c
+d
+e
+f
+g
+Collection
+Collection
+=== guards with a constructor
+--- M standard
+Option Explicit
+Private Type Rec
+    N As Long
+    S As String
+End Type
+Private log As String
+Private Function SafeDiv(a As Double, b As Double, Optional dflt As Double = -1) As Double
+    SafeDiv = dflt
+    On Error Resume Next
+    SafeDiv = a / b
+End Function
+Private Function FirstOf(c As Collection) As Variant
+    On Error Resume Next
+    If c.Count > 0 Then
+        FirstOf = c(1)
+    Else
+        FirstOf = c(2)
+    End If
+End Function
+Private Function Lookup(a() As Long, i As Long) As Long
+    On Error GoTo oops
+    Lookup = a(i)
+    Exit Function
+oops:
+    log = log & "L" & Err.Number
+    Lookup = -i
+End Function
+Private Function NewRec(ByVal s As String) As Rec
+    On Error Resume Next
+    NewRec.S = s
+    NewRec.N = CLng(s)
+    If Err.Number Then NewRec.N = -1
+End Function
+Private Function IsOpen(o As Object) As Boolean
+    On Error Resume Next
+    IsOpen = (o.Name <> "")
+    If Err Then Err.Clear
+End Function
+Private Function Bounds(v As Variant) As Long
+    On Error Resume Next
+    Bounds = -1
+    Bounds = UBound(v)
+End Function
+Private Function Chain(ByVal n As Long) As Long
+    On Error GoTo h
+    If n = 0 Then Err.Raise 1000 + n, "Chain"
+    Chain = Chain(n - 1) + 1
+    Exit Function
+h:
+    log = log & "h" & n
+    If n < 2 Then Err.Raise Err.Number + 1
+    Chain = Err.Number
+End Function
+Sub Main()
+    Dim c As New Collection, a(2) As Long, e() As Long, r As Rec
+
+    Debug.Print IsEmpty(FirstOf(c)): c.Add "x": Debug.Print FirstOf(c)
+    a(1) = 5: Debug.Print Lookup(a, 1); Lookup(a, 9); Lookup(e, 0); log
+    r = NewRec("12"): Debug.Print r.N; r.S: r = NewRec("q"): Debug.Print r.N; r.S
+    Debug.Print IsOpen(Nothing); IsOpen(c); Bounds(a); Bounds(e); Bounds(5); Err.Number
+    log = "": Debug.Print Chain(4); log
+End Sub
+--- prints
+True
+x
+ 5 -9  0 L9L9
+ 12 12
+-1 q
+FalseFalse 2 -1 -1  13 
+ 1004 h0h1h2
+=== a variable named as its enum
+--- M standard
+Option Explicit
+Private Enum St
+    stIdle = 1
+    stNum
+    stStr = 10
+    stEnd
+End Enum
+Private Type Tok
+    Kind As St
+    Text As String
+End Type
+Private Function Scan(ByVal s As String, ByRef toks() As Tok) As Long
+    Dim i As Long, ch As String, st As St, cur As String, n As Long
+    st = stIdle
+    s = s & vbNullChar
+    For i = 1 To Len(s)
+        ch = Mid$(s, i, 1)
+again:
+        Select Case st
+            Case stIdle
+                cur = ""
+                If ch Like "#" Then
+                    st = stNum: cur = ch
+                ElseIf ch = """" Then
+                    st = stStr
+                ElseIf ch = vbNullChar Then
+                    st = stEnd
+                ElseIf ch <> " " Then
+                    GoSub emit
+                End If
+            Case stNum
+                If ch Like "[0-9.]" Then cur = cur & ch Else GoSub emit: st = stIdle: GoTo again
+            Case stStr
+                If ch = """" Then GoSub emit: st = stIdle Else cur = cur & ch
+        End Select
+    Next i
+    Scan = n
+    Exit Function
+emit:
+    ReDim Preserve toks(n)
+    toks(n).Kind = st
+    toks(n).Text = IIf(st = stIdle, ch, cur)
+    n = n + 1
+    Return
+End Function
+Sub Main()
+    Dim t() As Tok, n As Long, i As Long
+    n = Scan("12+3.5*""ab c"" - 7", t)
+    For i = 0 To n - 1: Debug.Print t(i).Kind & ":" & t(i).Text & " ";: Next
+    Debug.Print n; stEnd
+End Sub
+--- prints
+2:12 1:+ 2:3.5 1:* 10:ab c 1:- 2:7  7  11 
+=== a constructor of a record
+--- M standard
+Option Explicit
+Private Type Point
+    X As Double
+    Y As Double
+    Tags(2) As String
+End Type
+Private Function NewPoint(ByVal x As Double, ByVal y As Double) As Point
+    NewPoint.X = x: NewPoint.Y = y
+End Function
+Sub Main()
+    Dim p As Point, a(1) As Point
+    p = NewPoint(1, 2): a(1) = NewPoint(3, 4)
+    p.Tags(1) = "t"
+    Debug.Print p.X; p.Y; a(1).Y; a(0).X; p.Tags(1)
+End Sub
+--- prints
+ 1  2  4  0 t
+=== enums behind variables
+--- M standard
+Option Explicit
+Enum Color
+    Red = 1
+    Green
+End Enum
+Sub Main()
+    Dim color As Color, red As Long
+    red = 9
+    color = M.Color.Red
+    Debug.Print color; M.Color.Green; M.Green
+    color = Green
+    Debug.Print color; red; N.Other; N.Kind.Other
+End Sub
+--- N standard
+Option Explicit
+Public Enum Kind
+    Other = 44
+End Enum
+--- prints
+ 1  2  2 
+ 2  9  44  44 
+=== the enum of a class behind variables
+--- M standard
+Option Explicit
+Sub Main()
+    Dim k As New K, mode As Mode
+    mode = K_On
+    Debug.Print mode; k.Test
+End Sub
+--- K class
+Option Explicit
+Public Enum Mode
+    K_Off
+    K_On
+End Enum
+Public Function Test() As Long
+    Dim mode As Mode
+    mode = K_On
+    Test = mode + K_On
+End Function
+--- prints
+ 1  2 
+=== functions named as record factories
+--- M standard
+Option Explicit
+Type point
+    X As Long
+    C As New Collection
+End Type
+Type Point2
+    Y As Long
+End Type
+Function newPoint(ByVal x As Long) As point
+    newPoint.X = x: newPoint.C.Add x
+End Function
+Function newPoint2() As Point2
+    newPoint2.Y = 8
+End Function
+Sub Main()
+    Dim a As point, b As Point2, c As point
+    a = newPoint(4): b = newPoint2(): c = N.newPoint()
+    Debug.Print a.X; a.C.Count; b.Y; c.X
+End Sub
+--- N standard
+Option Explicit
+Public Function newPoint() As point
+    newPoint.X = 77
+End Function
+--- prints
+ 4  1  8  77 

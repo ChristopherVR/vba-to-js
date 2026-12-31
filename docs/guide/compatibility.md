@@ -75,6 +75,8 @@ raises error 429, and a host offers its own objects through `globals` instead.
   as a Range, both agree.
 - A date past the last one (31 December 9999) that is turned into text raises error 6 or 13. Excel raises 5.
 - Excel prints an infinite Single as `inf`. Here it is `1.#INF`, and arithmetic with it raises error 6.
+- Under `On Error Resume Next`, `x = a / 0` or an overflow leaves a Double or Single variable `x` infinite in Excel. Here
+  `x` keeps the value it had. The error is the same, so a test of `Err.Number` behaves alike.
 - `Len(s + "a")`, a `+` of two texts, does not compile here. Excel accepts it; `Len(s & "a")` works in both.
 - A record that a function returns lets go of its objects as soon as it has been used. Excel keeps them until the
   calling procedure ends.

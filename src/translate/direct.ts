@@ -2,7 +2,8 @@
 // then leaves (an assignment followed by `Exit Function`, or in tail position: last in the body,
 // or last in a branch of an If or Select Case that is itself in tail position) translates
 // `F = x` as `return x`, with no result variable. Any other Function keeps a `result` variable
-// that `return result` gives back.
+// that `return result` gives back, and so does one with `On Error Resume Next`, where a value that
+// fails leaves the result as it is.
 import type { Expression, Statement } from 'vba-interpreter/lang';
 import { forEachChild } from 'vba-interpreter/lang';
 import type { BoundProcedure, BoundProgram, StaticType } from 'vba-interpreter/semantic';
@@ -24,6 +25,14 @@ function assignsResult(bound: BoundProgram, s: Statement): s is Assignment {
 
 const isExit = (s: Statement | undefined): boolean =>
 	s?.kind === 'Exit' && (s.target === 'Function' || s.target === 'Property');
+
+/** Whether errors are ignored somewhere in the body. */
+const resumesNext = (body: readonly Statement[]): boolean =>
+	body.some(
+		(s) =>
+			(s.kind === 'OnError' && s.action === 'resumeNext') ||
+			[...branches(s), ...loopBodies(s)].some(resumesNext),
+	);
 
 /** The branch bodies of an If or Select Case (where tail position carries on). */
 function branches(s: Statement): (readonly Statement[])[] {
@@ -58,6 +67,7 @@ export class DirectReturns {
 		comments: CommentIndex,
 	): DirectReturns | null {
 		if (proc.kind !== 'Function' && proc.kind !== 'PropertyGet') return null;
+		if (resumesNext(proc.declaration.body)) return null;
 		const returnable = new Set<Statement>();
 		let ok = true;
 		const visit = (list: readonly Statement[], tail: boolean): void => {

@@ -15,7 +15,7 @@ import { pragma } from './jumps';
 import { ExactSurface } from './exact';
 import { moduleObjects, ownedFields } from './lifetime';
 import { declareVariable } from './locals';
-import { accessorForm, implementedBy } from './members';
+import { accessorForm, implementedBy, lateName } from './members';
 import { ProcedureTranslator } from './procedure';
 
 type Item = Stmt | ClassMember;
@@ -226,7 +226,8 @@ export class ModuleTranslator {
 		});
 		const iface = implementedBy(bp.module, bp.name);
 		const isPublic = bp.isPublic || iface !== undefined;
-		if (!bp.isPublic && (iface || this.ctx.facts.late.reaches(bp.name)))
+		const hidden = iface ? lateName(this.ctx.bound, bp) === undefined : this.ctx.facts.late.reaches(bp.name);
+		if (!bp.isPublic && hidden)
 			this.metadata.interfaceMembers.add(form.name.toLowerCase());
 		if (!this.ctx.isClass) {
 			return [

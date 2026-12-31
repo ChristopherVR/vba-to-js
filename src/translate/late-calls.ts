@@ -8,6 +8,7 @@ import type {
 	PropertyGroup,
 } from 'vba-interpreter/semantic';
 import { holdsObject } from './lifetime';
+import { lateName } from './members';
 
 type Access = 'let' | 'set';
 
@@ -38,8 +39,9 @@ export class LateCalls {
 	}
 
 	register(proc: BoundProcedure): void {
-		if (!proc.module.perInstance || !proc.isPublic || proc.declaration.scope === 'Friend') return;
-		const key = proc.name.toLowerCase();
+		if (!proc.module.perInstance || proc.declaration.scope === 'Friend') return;
+		const key = lateName(this.bound, proc)?.toLowerCase();
+		if (key === undefined) return;
 		const group = this.methods.get(key) ?? [];
 		group.push(proc);
 		this.methods.set(key, group);

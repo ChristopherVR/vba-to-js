@@ -302,7 +302,9 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   leaves `Class_Terminate` still releases the fields of the object.
   A class with `VB_PredeclaredId` has a lazy default instance per session.
   `Implements IShape` becomes `implements IShape`. A receiver typed as `IShape`
-  can use `Area` without exposing that member to late-bound callers on the class.
+  can use `Area` without exposing that member to late-bound callers on the class, unless
+  the program hands an `IShape` over as an `Object` or a Variant (`shapes.Add s`): then
+  `v.Area` runs it, as in Excel, when the class has no public `Area` of its own.
   When two interfaces or an interface and a class declare the same member,
   the translator qualifies the conflicting names, for example `ILeft$Label`
   and `IRight$Label`. Both references still point to the same object. Reverse

@@ -5,11 +5,13 @@
 import type {
 	BoundModule,
 	BoundProcedure,
+	BoundProgram,
 	PropertyGroup,
 	StaticType,
 	VariableSymbol,
 } from 'vba-interpreter/semantic';
 import { isScriptingClass } from '../bridge/library-classes';
+import { handedInterfaces } from '../order/handed-interfaces';
 import type { GeneratedNames } from './generated';
 
 /** How one accessor of a group is written. */
@@ -23,6 +25,24 @@ export function implementedBy(module: BoundModule, name: string): BoundModule | 
 	return module.implements.find(
 		(i) => key.startsWith(`${i.name.toLowerCase()}_`) && i.groups.has(key.slice(i.name.length + 1)),
 	);
+}
+
+/**
+ * The name late-bound code reaches a procedure of a class by: its own when it is public, and
+ * `Area` for `IShape_Area` when the program hands an IShape over as an Object. A member the class
+ * itself has under that name goes first.
+ */
+export function lateName(bound: BoundProgram, proc: BoundProcedure): string | undefined {
+	if (proc.isPublic) return proc.name;
+	const { module } = proc;
+	const iface = implementedBy(module, proc.name);
+	if (!iface || !handedInterfaces(bound).has(iface)) return undefined;
+	const name = proc.name.slice(iface.name.length + 1);
+	const key = name.toLowerCase();
+	const own =
+		module.groups.has(key) ||
+		module.variables.some((v) => v.isPublic && v.name.toLowerCase() === key);
+	return own ? undefined : name;
 }
 
 /** The member name a procedure has in TypeScript (before accessor prefixes). */

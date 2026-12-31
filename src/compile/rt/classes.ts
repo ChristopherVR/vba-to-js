@@ -58,6 +58,8 @@ export interface ClassOptions {
 	readonly newEnum?: string;
 	/** Interfaces the class `Implements`, for `IFace_Member` fallback. */
 	readonly implementsList?: readonly string[];
+	/** The interfaces among them whose members late-bound calls reach by their own names. */
+	readonly handed?: readonly string[];
 	/** Reference counting, when some class of the program has a Class_Terminate. */
 	readonly life?: Lifetimes;
 	/** How a host's call into an instance gets a run (joins the run in progress, or a callback). */
@@ -118,12 +120,25 @@ export class CompiledClass {
 		const key = (member === '' ? (this.options.defaultMember ?? '') : member).toLowerCase();
 		if (key === '') return undefined;
 		if (iface === null || iface.toLowerCase() === this.options.name.toLowerCase()) {
-			return this.members.get(key);
+			return this.members.get(key) ?? this.implemented(key);
 		}
 		const implemented = (this.options.implementsList ?? []).some(
 			(i) => i.toLowerCase() === iface.toLowerCase(),
 		);
 		return implemented ? this.interfaceMembers.get(`${iface.toLowerCase()}_${key}`) : undefined;
+	}
+
+	/**
+	 * `Area` of an object whose class only has `IShape_Area`, in a program that hands an IShape over
+	 * as an Object: it still answers to the members of the interface.
+	 */
+	private implemented(key: string): ClassMember | undefined {
+		if (this.interfaceMembers.has(key)) return undefined;
+		for (const iface of this.options.handed ?? []) {
+			const m = this.interfaceMembers.get(`${iface.toLowerCase()}_${key}`);
+			if (m) return m;
+		}
+		return undefined;
 	}
 
 	/** Whether the accessor `kind` of a public property is declared, but not public. */

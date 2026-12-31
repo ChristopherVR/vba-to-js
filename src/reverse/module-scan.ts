@@ -5,6 +5,7 @@
 import type * as B from '@babel/types';
 import type { StaticLocal } from './procedure-spec';
 import { declarationOf, type ProgramInfo } from './program-info';
+import { factoryRecord } from './record-factory';
 
 const lower = (s: string): string => s.toLowerCase();
 
@@ -111,7 +112,8 @@ export function valueNames(program: B.Program | null): Set<string> {
 /** A function the translator wrote for TypeScript's sake: a record factory or a setter. */
 export function isSynthetic(f: B.FunctionDeclaration, program: ProgramInfo): boolean {
 	const name = f.id?.name ?? '';
-	if (/^new[A-Z_]/.test(name) && program.records.has(lower(name.slice(3)))) return true;
+	const record = factoryRecord(f);
+	if (record && program.records.has(lower(record))) return true;
 	const setter = /^let_(.+)$/.exec(name);
 	const only = f.body.body[0];
 	return (

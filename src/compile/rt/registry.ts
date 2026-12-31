@@ -120,7 +120,8 @@ export class ProgramRegistry {
 		newEnum: string | null,
 		implementsList: readonly string[],
 		form = false,
-		broken?: () => never,
+		broken?: (() => never) | null,
+		handed?: readonly string[],
 	): CompiledClass => {
 		const cls = new CompiledClass({
 			name,
@@ -128,6 +129,7 @@ export class ProgramRegistry {
 			...(defaultMember ? { defaultMember } : {}),
 			...(newEnum ? { newEnum } : {}),
 			implementsList,
+			...(handed ? { handed } : {}),
 			life: this.life,
 			host: this.host,
 			...(broken ? { broken } : {}),
