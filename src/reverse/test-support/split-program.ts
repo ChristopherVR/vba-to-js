@@ -60,3 +60,32 @@ export function splitProgram(source: string): { fileName: string; source: string
 		{ fileName: 'app.ts', source: `import { ${imports.join(', ')} } from './lib.js';\n${main}\n` },
 	];
 }
+
+/** The same program with all of `lib.ts` imported as one: `lib.area(2)`. */
+export function throughNamespace(
+	files: readonly { fileName: string; source: string }[],
+): { fileName: string; source: string }[] {
+	const [lib, app] = files as [(typeof files)[number], (typeof files)[number]];
+	const [head = '', ...rest] = app.source.split('\n');
+	const names = [...head.matchAll(/([\w$]+)(?=[,\s]+(?:type |[\w$]+[,\s]|\} from))/g)]
+		.map((m) => m[1] as string)
+		.filter((n) => n !== 'import' && n !== 'type');
+	// A name in a text or a comment is none, and neither is the key of `{ area: 2 }`.
+	const parts = rest.join('\n').split(/('(?:[^'\\\n]|\\.)*'|\/\/.*)/);
+	const code = parts.map((part, i) =>
+		i % 2
+			? part
+			: names.reduce(
+					(text, name) =>
+						text.replace(
+							new RegExp(
+								`(?<![\\w$'.]|(?<!\\.\\.)\\.)${name}(?![\\w$'])(?!\\s*:(?!:)[^?]*[,}])`,
+								'g',
+							),
+							`lib.${name}`,
+						),
+					part,
+				),
+	);
+	return [lib, { fileName: 'app.ts', source: `import * as lib from './lib';\n${code.join('')}` }];
+}

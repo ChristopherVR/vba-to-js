@@ -4,10 +4,10 @@ import { runTranslated, translateCase, type CorpusCase } from '../translate/test
 
 const source = `Option Base 1
 Sub Main()
-    Dim local As Variant, qualified As Variant
-    local = Array("a", "b")
+    Dim items As Variant, qualified As Variant
+    items = Array("a", "b")
     qualified = VBA.Array("c", "d")
-    ConformanceOutput.Add LBound(local) & ":" & UBound(local) & "," & LBound(qualified) & ":" & UBound(qualified)
+    ConformanceOutput.Add LBound(items) & ":" & UBound(items) & "," & LBound(qualified) & ":" & UBound(qualified)
 End Sub
 `;
 
@@ -33,6 +33,6 @@ it('runs translated one- and zero-based Array calls and keeps both spellings on 
 	);
 	const restored = reverseModules([{ fileName: translated.fileName, source: code }]);
 	expect(restored.modules[0]?.code).toMatch(/Option Base 1/);
-	expect(restored.modules[0]?.code).toMatch(/local = Array\("a", "b"\)/);
+	expect(restored.modules[0]?.code).toMatch(/items = Array\("a", "b"\)/);
 	expect(restored.modules[0]?.code).toMatch(/qualified = VBA\.Array\("c", "d"\)/);
 });

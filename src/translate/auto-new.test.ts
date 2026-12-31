@@ -131,15 +131,15 @@ Sub ClearScore(ByRef item As Score)
     Set item = Nothing
 End Sub
 Sub Main()
-    Dim local As New Score
+    Dim held As New Score
     Debug.Print "declared"
-    With local
+    With held
         .Label = "first"
         Debug.Print .Label
     End With
-    ClearScore local
+    ClearScore held
     Debug.Print "cleared"
-    Debug.Print "[" & local.Label & "]"
+    Debug.Print "[" & held.Label & "]"
     sharedScore = "module"
     Debug.Print sharedScore.Label
 End Sub
@@ -147,7 +147,7 @@ End Sub
 			['declared', 'init', 'first', 'cleared', 'init', '[]', 'init', 'module'],
 		);
 		expect(code).toContain('Private sharedScore As New Score');
-		expect(code).toContain('Dim local As New Score');
+		expect(code).toContain('Dim held As New Score');
 	});
 
 	it('writes through a public object field without replacing its reference', async () => {

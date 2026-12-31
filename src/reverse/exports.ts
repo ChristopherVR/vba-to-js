@@ -5,11 +5,11 @@
 import type * as B from '@babel/types';
 import { exported, rewrite } from './desugar/rewrite';
 import { declared, type HandFile } from './desugar/files';
+import { namespaceUses } from './desugar/namespace-uses';
 import type { NameAllocator } from './names-alloc';
 import { START } from '../front/diagnostics';
 import { moduleNameProblem } from '../bridge/vba-names';
 import { isStringEnum } from './program-info';
-import { visitAll } from './function-shape';
 import {
 	FileExports,
 	identifier,
@@ -253,18 +253,16 @@ export class PlainExports {
 	/** `all.start`, where `import * as all` is of a file that exports `run as start`. */
 	private members(f: FileExports, space: string, target: FileExports): B.Statement[] {
 		const added = new Map<FileExports, string>();
-		visitAll(f.file.program, (n) => {
-			if (n.type !== 'MemberExpression' || n.computed || n.property.type !== 'Identifier') return;
-			if (n.object.type !== 'Identifier' || n.object.name !== space) return;
-			const from = target.origin(n.property.name);
-			if (!from || from.name === null) return;
+		for (const use of namespaceUses(f.file.program, (name) => name === space)) {
+			const from = target.origin(use.name.name);
+			if (!from || from.name === null) continue;
 			if (from.file !== target) {
 				const name = added.get(from.file) ?? this.names.fresh(from.file.module);
 				added.set(from.file, name);
-				n.object = { ...n.object, name };
+				use.space.name = name;
 			}
-			n.property = { ...n.property, name: from.name };
-		});
+			use.name.name = from.name;
+		}
 		return [...added].map(([file, name]) =>
 			importOf(f.file.program, identifier(name), { file, name: null }),
 		);

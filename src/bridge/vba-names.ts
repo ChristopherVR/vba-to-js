@@ -11,6 +11,10 @@ import { tokenize } from 'vba-interpreter/lang';
  * step As Long`) and refuses them in brackets, so only new names avoid them.
  */
 const CONTEXTUAL_WORDS = new Set(['lib', 'property', 'ptrsafe', 'step']);
+
+/** Words that Excel refuses as names though no statement of the language has them. */
+const REFUSED_WORDS = new Set(['local']);
+
 const keywordCache = new Map<string, boolean>();
 
 const PLAIN = /^[A-Za-z][A-Za-z0-9_]*$/;
@@ -36,6 +40,7 @@ export function isVbaKeyword(name: string): boolean {
 	const keyword =
 		key === 'rem' ||
 		CONTEXTUAL_WORDS.has(key) ||
+		REFUSED_WORDS.has(key) ||
 		(token?.kind === 'word' && token.keyword !== null);
 	if (keywordCache.size >= 4096) keywordCache.clear();
 	keywordCache.set(key, keyword);
