@@ -27,6 +27,8 @@ export class MemberWriter {
 
 	member(at: B.MemberExpression | B.OptionalMemberExpression): Out {
 		const e = this.x.types.named(at);
+		// A character that may not be there (see `LooseItems`).
+		if ((e as Made).loose && this.ctx.handwritten) return this.index(e);
 		const substituted = this.x.sub.member(e);
 		if (substituted) return substituted;
 		const evaluated = this.evaluated(e);
@@ -189,7 +191,9 @@ export class MemberWriter {
 	/** `a[i][j]` is `a(i, j)`: nested indexes of a translated array are one multi-index. */
 	private index(e: B.MemberExpression | B.OptionalMemberExpression): Out {
 		if ((e as Made).loose && this.ctx.handwritten) {
-			const item = this.ctx.generated.support.call('ArrayItem');
+			const t = this.x.kindOf(e.object as B.Expression);
+			const isText = t?.plain || (t?.name === 'String' && !t.array);
+			const item = this.ctx.generated.support.call(isText && !t.list ? 'StrItem' : 'ArrayItem');
 			return atom(`${item}(${this.x.text(e.object)}, ${this.x.text(e.property as B.Expression)})`);
 		}
 		if ((e as Made).read && this.ctx.handwritten) {

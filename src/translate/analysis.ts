@@ -237,7 +237,9 @@ export class ProgramFacts {
 			if (first && !this.usesByteStrings && isByteArray(this.bound.typeOf(e)))
 				this.usesByteStrings = true;
 			if (first && !this.usesSingles) this.usesSingles = isSingle(this.bound.typeOf(e));
-			if (first && e.kind === 'Name') this.namesTypes ||= /^(typename|vartype)$/i.test(e.name.name);
+			// (`Name a As b`, a statement inside a block, is a node of that kind too.)
+			if (first && e.kind === 'Name' && 'name' in e)
+				this.namesTypes ||= /^(typename|vartype)$/i.test(e.name.name);
 			if (first && e.kind === 'MemberAccess') {
 				const b = this.bound.binding(e);
 				if (b?.kind === 'member' && !this.interfaceGroup(e)) {

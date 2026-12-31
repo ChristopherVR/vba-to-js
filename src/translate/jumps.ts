@@ -285,8 +285,19 @@ export class JumpTranslator {
 			kind: 'expr',
 			expr: call(member(this.x.helper('Err'), 'capture'), [id(this.errorName), ...this.recovery]),
 		};
-		return [{ kind: 'try', block: out, param: this.errorName, handler: [capture], at: at(s.span) }];
+		const handler = [capture, ...this.leaving(s)];
+		return [{ kind: 'try', block: out, param: this.errorName, handler, at: at(s.span) }];
 	};
+
+	/** `break` where the loop ends on the line of a statement that failed: Resume Next is past it. */
+	private leaving(s: Statement): Stmt[] {
+		const loops = this.body.ctx.leaves.get(s);
+		const frame = loops && this.body.proc.breakables.at(-loops);
+		if (!frame || frame === 'switch') return [];
+		if (loops === 1) return [{ kind: 'break' }];
+		frame.label ??= this.body.proc.label(frame.kind === 'For' ? 'for' : 'do');
+		return [{ kind: 'break', label: frame.label }];
+	}
 
 	/** A label, jump, `On Error` or `Resume` statement met inside a body. */
 	statement(s: Statement): Stmt[] {

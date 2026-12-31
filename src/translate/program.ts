@@ -1,6 +1,7 @@
 // The translator's entry points: a whole project (so calls, types and ByRef writes across modules
 // are known) or one module, each module written as a TypeScript file with a source map and the
 // diagnostics of every construct that did not translate exactly.
+import { joinedEnds } from '../order/joined-ends';
 import { refusedValues } from '../order/refused-values';
 import type { BoundModule, BoundProcedure } from 'vba-interpreter/semantic';
 import { asyncName, isAwaited } from '../bridge/async';
@@ -175,6 +176,7 @@ function writeModules(
 	const facts = new ProgramFacts(bound);
 	const programNames = new ProgramNames(bound, (n) => valueName(n, resolved.naming), methods);
 	const objects = new ObjectFlow(bound, facts);
+	const leaves = joinedEnds(bound, (module) => project.source(module));
 	const waits = resolved.async ? new WaitTags(bound, objects) : undefined;
 	const modules = project.modules.map((module): WrittenModule => {
 		const imports = new ImportSet(
@@ -198,6 +200,7 @@ function writeModules(
 			programNames,
 			objects,
 			waits,
+			leaves,
 		);
 		return { ctx, body: new ModuleTranslator(ctx).translate() };
 	});

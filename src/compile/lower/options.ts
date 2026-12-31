@@ -13,4 +13,6 @@ export interface LowerOptions {
 	readonly yields?: boolean;
 	/** Emit pause points and frames for a debugger; every procedure can then wait. */
 	readonly debug?: boolean;
+	/** The text of a module: a loop that ends on the line of its last statement is told by it. */
+	readonly sourceOf?: (module: string) => string;
 }

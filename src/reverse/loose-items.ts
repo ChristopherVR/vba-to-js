@@ -11,6 +11,7 @@ import { MovingEnds } from './moving-ends';
 import { Parents } from './parents';
 import type { ProgramInfo } from './program-info';
 import { StaticTypes } from './static-types';
+import { isString } from './vba-types';
 
 type Item = B.MemberExpression | B.OptionalMemberExpression;
 
@@ -31,6 +32,9 @@ const allowsNothing = (n: B.Node | null | undefined): boolean => {
 	if (t?.type === 'TSParenthesizedType') return allowsNothing(t.typeAnnotation);
 	return t?.type === 'TSUnionType' && t.types.some((x) => x.type === 'TSUndefinedKeyword');
 };
+
+/** `''`, which is what VBA reads past the end of a text. */
+export const isNoText = (e: B.Node): boolean => e.type === 'StringLiteral' && e.value === '';
 
 const isLength = (e: B.Node, of?: string): boolean =>
 	e.type === 'MemberExpression' &&
@@ -60,6 +64,7 @@ export class LooseItems {
 				(n): n is Item => /^(?:Optional)?MemberExpression$/.test(n.type) && (n as Item).computed,
 			);
 			for (const n of all) if (!this.isTarget(n)) (n as Made).read = true;
+			for (const n of all) if (this.isCharacter(n) && this.isAskedFor(n)) (n as Made).loose = true;
 			const items = all.filter((n) => this.isItem(n));
 			const stores = new Set<Item>();
 			for (const n of items) if (this.isStored(n)) stores.add(n);
@@ -77,6 +82,27 @@ export class LooseItems {
 		const { property: p } = n;
 		if (p.type === 'NumericLiteral' && t.shape?.field(String(p.value))) return false;
 		return p.type !== 'StringLiteral';
+	}
+
+	/** `text[i]`. */
+	private isCharacter(n: Item): boolean {
+		const t = this.types.of(n.object);
+		return isString(t) && !t?.list && !t?.array && !this.isTarget(n);
+	}
+
+	/**
+	 * Whether the program tells a character that is not there from a text: `c === undefined`,
+	 * `s[i] ?? ''`. Any other test (`s[i] === '('`, `!s[i]`) gives the same for the empty text that
+	 * VBA reads there.
+	 */
+	private isAskedFor(n: B.Node): boolean {
+		const { at, around: p } = this.outside(n);
+		if (p?.type === 'LogicalExpression' && p.left === at)
+			return p.operator === '??' && !isNoText(p.right);
+		if (p?.type === 'BinaryExpression') return this.isLookedAt(n);
+		if (p?.type === 'UnaryExpression') return p.operator === 'typeof';
+		if (p && 'test' in p && p.test === at) return false;
+		return this.isAsked(n);
 	}
 
 	/** The node around an expression, and the expression as that has it. */

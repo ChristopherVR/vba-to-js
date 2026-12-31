@@ -111,6 +111,17 @@ export class ControlFlowLowerer {
 		return [exprStmt(assign(PC, target)), continueStmt(DISPATCH)];
 	}
 
+	/** Goes on after the instruction that failed, or after the loops that end on its line. */
+	private after(failed: JsExpr): JsStmt[] {
+		const next = exprStmt(assign(PC, bin('+', failed, lit(1))));
+		const left = this.instrs.flatMap((ins, i) =>
+			ins.k === 'left'
+				? [ifStmt(bin('===', PC, lit(i)), [exprStmt(assign(PC, lit(this.pc(ins.target))))])]
+				: [],
+		);
+		return [next, ...left];
+	}
+
 	/** A For Each that the jump leaves keeps its array locked until it runs again. */
 	private jump(label: LabelName): JsStmt[] {
 		return this.goto(lit(this.pc(label)));
@@ -128,6 +139,8 @@ export class ControlFlowLowerer {
 				return ins.lineNumber === undefined ? [] : [exprStmt(assign(ERL, lit(ins.lineNumber)))];
 			case 'jump':
 				return this.jump(ins.target);
+			case 'left':
+				return [];
 			case 'branch':
 				return [this.at(i), ifStmt(not(ins.test), this.goto(lit(this.pc(ins.whenFalse))))];
 			case 'next':
@@ -209,7 +222,7 @@ export class ControlFlowLowerer {
 			case 'retry':
 				return [...leave, ...this.goto(FAILED)];
 			case 'next':
-				return [...leave, ...this.goto(bin('+', FAILED, lit(1)))];
+				return [...leave, ...this.after(FAILED), continueStmt(DISPATCH)];
 			case 'label':
 				return [...leave, ...this.jump(ins.target ?? '')];
 		}
@@ -231,7 +244,7 @@ export class ControlFlowLowerer {
 			exprStmt(assign(ERL_AT_ERROR, ERL)),
 			ifStmt(bin('===', action, lit('next')), [
 				...this.collect,
-				exprStmt(assign(PC, bin('+', AT, lit(1)))),
+				...this.after(AT),
 				continueStmt(DISPATCH),
 			]),
 			ifStmt(bin('===', action, lit('handler')), [

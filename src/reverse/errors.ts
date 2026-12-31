@@ -65,7 +65,15 @@ export class ErrorWriter {
 		this.st.lead(s);
 		const handler = s.handler;
 		const catchBody = handler?.body.body ?? [];
-		const capturesOnly = catchBody.length === 1 && isErrCall(catchBody[0], 'capture', this.st);
+		const [capture, leave] = catchBody;
+		const captures = isErrCall(capture, 'capture', this.st);
+		const capturesOnly =
+			captures &&
+			(catchBody.length === 1 ||
+				(catchBody.length === 2 &&
+					leave?.type === 'BreakStatement' &&
+					!s.finalizer &&
+					this.st.loops.leaves(leave)));
 		const pragma = this.st.lastPragma;
 		const goTo = pragma && /^On Error GoTo (\S+)$/i.exec(pragma.text);
 		const start = s.loc?.start.line ?? 0;

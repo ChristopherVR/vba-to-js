@@ -8,6 +8,10 @@
 
 /** A comment ending in a line continuation (` _`). */
 const CONTINUES = /[ \t]_[ \t]*$/;
+/** What cannot share a line: the parts of an `If` block, labels and conditional compilation. */
+const OWN_LINE = /^(?:#|End If\b|Else\b|ElseIf\b|If\b|\w+:$|\d+\s)/i;
+/** The longest line this puts together. */
+const MAX_LINE = 900;
 const LINE_BREAK = /[\r\n\u0085\u2028\u2029]/;
 
 export class InvalidVbaOutput extends Error {}
@@ -27,6 +31,8 @@ export class VbaWriter {
 	private depth = 0;
 	/** Set after a comment that continues onto the next line. */
 	private open = false;
+	/** Where the comment begins in each line of `out` that ends in one. */
+	private readonly remarks = new Map<number, number>();
 	/** The captures in progress, innermost last. */
 	private readonly captures: { lines: CapturedLine[]; base: number }[] = [];
 
@@ -103,9 +109,53 @@ export class VbaWriter {
 			return;
 		}
 		const i = this.out.length - 1;
-		if (i >= 0) this.out[i] = `${this.out[i]} '${text}`;
-		else this.out.push(`'${text}`);
+		if (i >= 0) {
+			if (!this.remarks.has(i)) this.remarks.set(i, (this.out[i] ?? '').length);
+			this.out[i] = `${this.out[i]} '${text}`;
+		} else this.out.push(`'${text}`);
 		this.open = CONTINUES.test(text);
+	}
+
+	/** The place of the line written last, for `fold`. */
+	get last(): number {
+		return (this.captures.at(-1)?.lines ?? this.out).length - 1;
+	}
+
+	/**
+	 * Writes the lines from `from` on as one (`For i = 1 To 3: c.Add i: Next`), their comments before
+	 * it. False when they cannot stand on one line.
+	 */
+	fold(from: number): boolean {
+		const capture = this.captures.at(-1);
+		const code: string[] = [];
+		const notes: string[] = [];
+		const lines = capture ? capture.lines.slice(from).map((l) => l.text) : this.out.slice(from);
+		lines.forEach((line, i) => {
+			const cut = capture ? undefined : this.remarks.get(from + i);
+			const text = line.slice(0, cut).trim();
+			if (text.startsWith("'")) notes.push(text);
+			else if (text) code.push(text);
+			if (cut !== undefined) notes.push(line.slice(cut).trim());
+		});
+		if (code.some((line) => OWN_LINE.test(line)) || notes.some((n) => CONTINUES.test(n)))
+			return false;
+		// (A line of VBA ends at 1023 characters, and continues on 24 more.)
+		if (code.length > 24 && code.join(': ').length > MAX_LINE) return false;
+		const text = code.join(code.join(': ').length > MAX_LINE ? ': _\n' : ': ');
+		const parts = [...notes, ...text.split('\n')];
+		const first = capture?.lines[from];
+		if (capture) {
+			const depth = first?.depth ?? 0;
+			capture.lines.splice(from);
+			capture.lines.push(...parts.map((t) => ({ depth, text: t, atColumnOne: false })));
+			return true;
+		}
+		for (const i of this.remarks.keys()) if (i >= from) this.remarks.delete(i);
+		const indent = /^\s*/.exec(this.out[from] ?? '')?.[0] ?? '';
+		this.out.splice(from);
+		this.out.push(...parts.map((t) => indent + t));
+		this.open = false;
+		return true;
 	}
 
 	indent(): void {

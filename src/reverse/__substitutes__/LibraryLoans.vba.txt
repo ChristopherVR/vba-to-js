@@ -1,0 +1,1185 @@
+' warning substitute 74:2 A generator is a function that returns all its values in an array: it runs to its end before the first one is used
+' warning substitute 26:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 16:28 VBA classes have no inheritance: LibraryError is written with the members of TsError, and a variable declared as TsError is an Object
+' warning substitute 34:23 VBA classes have no inheritance: Student is written with the members of Member, and a variable declared as Member is an Object
+' warning substitute 39:23 VBA classes have no inheritance: Teacher is written with the members of Member, and a variable declared as Member is an Object
+' warning substitute 2:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 3:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 10:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 16:1 A VBA class is a module of its own: LibraryError is written as a class module beside this one
+' warning substitute 25:1 A VBA class is a module of its own: Member is written as a class module beside this one
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 34:1 A VBA class is a module of its own: Student is written as a class module beside this one
+' warning substitute 39:1 A VBA class is a module of its own: Teacher is written as a class module beside this one
+' warning substitute 50:1 A VBA class is a module of its own: Library is written as a class module beside this one
+' warning substitute 96:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 97:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 98:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 100:14 VBA's New takes no arguments: TsSupport.NewStudent makes the Student and calls its Init
+' warning substitute 101:14 VBA's New takes no arguments: TsSupport.NewTeacher makes the Teacher and calls its Init2
+' warning substitute 102:14 VBA's New takes no arguments: TsSupport.NewTeacher makes the Teacher and calls its Init2
+' warning substitute 103:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 104:14 A Date is VBA's, the time of the PC, which stands for universal time: getTime, toISOString and text with a time zone give what they give where the zone is UTC (reported at its first use in the module)
+' warning substitute 113:3 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init3
+' warning substitute 118:9 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
+' warning substitute 121:70 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 126:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 127:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 128:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 1:1 A VBA class is a module of its own: TsError is written as a class module beside this one
+' warning substitute 18:3 A parameter property is a field, set by the constructor
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 17:2 VBA's New takes no arguments: the constructor is Init4, and new LibraryError(...) is a support function that makes the object and calls it
+' warning substitute 28:14 A parameter property is a field, set by the constructor
+' warning substitute 27:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 28:2 VBA's New takes no arguments: the constructor is Init5, and new Member(...) is a support function that makes the object and calls it
+' warning substitute 27:16 An increment used as a value is written as a statement before this one
+' warning substitute 28:14 A parameter property is a field, set by the constructor
+' warning substitute 27:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 28:2 VBA's New takes no arguments: the constructor is Init, and new Student(...) is a support function that makes the object and calls it
+' warning substitute 27:16 An increment used as a value is written as a statement before this one
+' warning substitute 42:3 A parameter property is a field, set by the constructor
+' warning substitute 27:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 40:2 VBA's New takes no arguments: the constructor is Init2, and new Teacher(...) is a support function that makes the object and calls it
+' warning substitute 27:16 An increment used as a value is written as a statement before this one
+' warning substitute 42:11 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
+' warning substitute 51:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 52:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 54:63 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 54:68 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 54:49 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 59:14 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
+' warning substitute 59:20 VBA's New takes no arguments: TsSupport.NewLibraryError makes the LibraryError and calls its Init4
+' warning substitute 60:16 filter is a loop over the array, with the callback written in place
+' warning substitute 61:7 filter is a loop over the array, with the callback written in place
+' warning substitute 62:10 VBA's New takes no arguments: TsSupport.NewLibraryError makes the LibraryError and calls its Init4
+' warning substitute 63:7 filter is a loop over the array, with the callback written in place
+' warning substitute 64:10 VBA's New takes no arguments: TsSupport.NewLibraryError makes the LibraryError and calls its Init4
+' warning substitute 65:49 A Date is VBA's, the time of the PC, which stands for universal time: getTime, toISOString and text with a time zone give what they give where the zone is UTC (reported at its first use in the module)
+' warning substitute 65:22 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 70:16 find is a loop over the array, with the callback written in place
+' warning substitute 70:39 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 70:39 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 72:10 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 76:8 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 79:38 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 84:10 sort is an insertion sort written in place (stable, as in TypeScript)
+' warning substitute 84:10 map is a loop over the array, with the callback written in place
+' warning substitute 84:10 filter is a loop over the array, with the callback written in place
+' warning substitute 84:10 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 87:6 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 87:7 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
+' warning substitute 88:7 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
+' warning substitute 51:18 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 Visual Basic refuses open as the name of something a project declares: it is openValue
+' ==== LibraryLoans.bas
+Attribute VB_Name = "LibraryLoans"
+Public initialised As Boolean
+' A small library system.
+Public Member_next As Double
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim library As Library
+    Set library = TsSupport.NewLibrary.add(TsSupport.NewObject("isbn", "a", "title", "Dune", "genre", "novel", "copies", 1), TsSupport.NewObject("isbn", "b", "title", "Cosmos", "genre", "science", "copies", 2, "tags", Array("space")), TsSupport.NewObject("isbn", "c", "title", "The Dunes", "genre", "art", "copies", 3))
+    Dim ann As Student
+    Set ann = TsSupport.NewStudent("Ann")
+    Dim bob As Teacher
+    Set bob = TsSupport.NewTeacher("Bob")
+    Dim eve As Teacher
+    Set eve = TsSupport.NewTeacher("Eve", 3)
+    Debug.Print TsSupport.ObjectText(ann) & " " & TsSupport.ObjectText(bob) & " " & TsSupport.ObjectText(eve)
+    Dim day As Date
+    day = TsSupport.DateFromMs(TsSupport.TimeOf(2024, 0, 20))
+    Debug.Print TsSupport.IsoText(library.lend("a", ann, day)("due"))
+    Dim item As Variant
+    For Each item In Array(Array("a", bob), Array("zz", bob), Array("b", ann), Array("c", ann), Array("c", eve))
+        Dim isbn As Variant
+        isbn = item(0)
+        Dim m As Variant
+        Set m = item(1)
+        On Error GoTo Catch
+        library.lend isbn, m, day
+        Debug.Print "ok" & " " & isbn & " " & m.name
+        On Error GoTo 0
+        GoTo Tried
+Catch:
+        Dim e2 As Variant
+        Dim eMessage As String
+        Dim eNumber As Long
+        eNumber = Err.Number
+        eMessage = Err.Description
+        If Not TsSupport.TakeThrown(e2, eNumber, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+        Resume Caught
+Caught:
+        On Error GoTo 0
+        If TsSupport.IsInstance(e2, "LibraryError") Then
+            Debug.Print e2.code & " " & e2.message & " " & e2.name
+        Else
+            TsSupport.ThrowValue e2, eNumber
+        End If
+Tried:
+    Next
+    Debug.Print TsSupport.ToText(library.giveBack("a", ann)) & " " & TsSupport.ToText(library.giveBack("a", ann)) & " " & TsSupport.ShowText(TsSupport.ArrayConcat(library.overdue(TsSupport.ParseDate("2024-02-10T00:00:00Z"))))
+    Debug.Print TsSupport.ShowText(library.stats) & " " & TsSupport.ShowText(library.find(TsSupport.NewObject("title", "dune"))) & " " & TsSupport.ShowText(library.find(TsSupport.NewObject("genre", "science"))) & " " & CStr(TsSupport.ArrayLength(library.find(TsSupport.NewObject())))
+End Sub
+
+Public Sub Initialise()
+    initialised = True
+    Member_next = 1
+End Sub
+' ==== LibraryError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LibraryError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public code As String
+Public name As String
+Public message As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init4(ByVal codeValue As String, ByVal message As String)
+    code = codeValue
+    TsErrorConstructor message
+    name = "LibraryError"
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+Private Sub TsErrorConstructor(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+' ==== Member.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Member"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public id As Variant
+
+Private Sub Class_Initialize()
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+    Dim old As Double
+    old = LibraryLoans.Member_next
+    LibraryLoans.Member_next = LibraryLoans.Member_next + 1
+    TsSupport.LetAny id, old
+End Sub
+Public Sub Init5(ByVal nameValue As String)
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+    name = nameValue
+End Sub
+Public Property Get limit() As Double
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+End Property
+Public Function toString() As String
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+    toString = name & "#" & TsSupport.ObjectText(id) & "(" & limit & ")"
+End Function
+' ==== Student.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Student"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public id As Variant
+Public Property Get limit() As Double
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+    limit = 2
+End Property
+
+Private Sub Class_Initialize()
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+    Dim old As Double
+    old = LibraryLoans.Member_next
+    LibraryLoans.Member_next = LibraryLoans.Member_next + 1
+    TsSupport.LetAny id, old
+End Sub
+Public Sub Init(ByVal nameValue As String)
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+    name = nameValue
+End Sub
+Public Function toString() As String
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+    toString = name & "#" & TsSupport.ObjectText(id) & "(" & limit & ")"
+End Function
+' ==== Teacher.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Teacher"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private extra As Variant
+Public id As Variant
+Public name As String
+
+Private Sub Class_Initialize()
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+    Dim old As Double
+    old = LibraryLoans.Member_next
+    LibraryLoans.Member_next = LibraryLoans.Member_next + 1
+    TsSupport.LetAny id, old
+End Sub
+Public Sub Init2(ByVal name As String, Optional ByVal extraValue As Variant)
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+    If IsMissing(extraValue) Then extraValue = 1
+    TsSupport.LetAny extra, extraValue
+    MemberConstructor name
+End Sub
+Public Property Get limit() As Double
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+    limit = TsSupport.Add(4, extra)
+End Property
+Public Function toString() As String
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+    toString = name & "#" & TsSupport.ObjectText(id) & "(" & limit & ")"
+End Function
+Private Sub MemberConstructor(ByVal name As String)
+    If Not LibraryLoans.initialised Then LibraryLoans.Initialise
+    Me.name = name
+End Sub
+' What console.log prints of the object.
+Public Function ShownFields() As Object
+    Set ShownFields = TsSupport.NewObject("extra", extra, "id", id, "name", name)
+End Function
+' ==== Library.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Library"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private books As Object
+Private loans As Variant
+Public Function add(ParamArray booksValue() As Variant) As Library
+    Dim b As Variant
+    For Each b In booksValue
+        Dim subject As Variant
+        Dim value As Variant
+        subject = TsSupport.DictGet(b, "tags")
+        If TsSupport.IsNullish(subject) Then
+            value = Array()
+        Else
+            value = subject
+        End If
+        Set books(b("isbn")) = TsSupport.MergeObjects(b, TsSupport.NewObject("tags", TsSupport.ArrayConcat(value)))
+    Next
+    Set add = Me
+End Function
+Public Function lend(ByVal isbn As String, ByVal m As Object, ByVal day As Date) As Object
+    Dim book As Variant
+    TsSupport.LetAny book, TsSupport.DictGet(books, isbn)
+    If Not TsSupport.IsTruthy(book) Then
+        TsSupport.ThrowValue TsSupport.NewLibraryError("NO_BOOK", "No book " & isbn)
+    End If
+    Dim kept As Variant
+    Dim result As Boolean
+    Dim i As Long
+    kept = Array()
+    For i = LBound(loans) To UBound(loans)
+        Dim l As Object
+        Set l = loans(i)
+        result = Not TsSupport.DictGet(l, "returned")
+        If result Then TsSupport.ArrayPush kept, loans(i)
+    Next
+    Dim openValue
+    openValue = kept
+    Dim items As Variant
+    items = openValue
+    Dim kept2 As Variant
+    Dim result2 As Boolean
+    Dim i2 As Long
+    kept2 = Array()
+    For i2 = LBound(items) To UBound(items)
+        Set l = items(i2)
+        result2 = TsSupport.SameValue(l("member"), m.id)
+        If result2 Then TsSupport.ArrayPush kept2, items(i2)
+    Next
+    If TsSupport.ArrayLength(kept2) >= m.limit Then
+        TsSupport.ThrowValue TsSupport.NewLibraryError("LIMIT", TsSupport.ObjectText(m) & " has enough")
+    End If
+    Dim items2 As Variant
+    items2 = openValue
+    Dim kept3 As Variant
+    Dim result3 As Boolean
+    Dim i3 As Long
+    kept3 = Array()
+    For i3 = LBound(items2) To UBound(items2)
+        Set l = items2(i3)
+        result3 = l("isbn") = isbn
+        If result3 Then TsSupport.ArrayPush kept3, items2(i3)
+    Next
+    If TsSupport.ArrayLength(kept3) >= book("copies") Then
+        TsSupport.ThrowValue TsSupport.NewLibraryError("OUT", book("title") & " is out")
+    End If
+    Dim loan As Object
+    Set loan = TsSupport.NewObject("isbn", isbn, "member", m.id, "due", TsSupport.DateFromMs(TsSupport.DateMs(day) + CDbl(14 * 86400000)))
+    TsSupport.ArrayPush loans, loan
+    Set lend = loan
+End Function
+Public Function giveBack(ByVal isbn As String, ByVal m As Object) As Boolean
+    Dim found As Variant
+    Dim result As Boolean
+    Dim i As Long
+    found = Empty
+    For i = LBound(loans) To UBound(loans)
+        Dim l As Object
+        Set l = loans(i)
+        Dim test2 As Boolean
+        Dim test As Boolean
+        test2 = False
+        If l("isbn") = isbn Then
+            test2 = TsSupport.SameValue(l("member"), m.id)
+        End If
+        test = False
+        If test2 Then
+            test = Not TsSupport.DictGet(l, "returned")
+        End If
+        result = test
+        If result Then
+            TsSupport.LetAny found, loans(i)
+            Exit For
+        End If
+    Next
+    Dim loan As Variant
+    TsSupport.LetAny loan, found
+    If TsSupport.IsTruthy(loan) Then
+        loan("returned") = True
+    End If
+    giveBack = Not TsSupport.IsNullish(loan)
+End Function
+Public Function overdue(ByVal at As Date) As Variant
+    Dim yielded As Variant
+    yielded = Array()
+    Dim l As Variant
+    For Each l In loans
+        Dim test As Boolean
+        test = False
+        If Not TsSupport.DictGet(l, "returned") Then
+            test = l("due") < at
+        End If
+        If test Then
+            TsSupport.ArrayPush yielded, TsSupport.DictGet(books, l("isbn"))("title") & " -> " & l("member")
+        End If
+    Next
+    overdue = yielded
+End Function
+Public Function stats() As Object
+    Dim out As Object
+    Set out = TsSupport.NewObject("novel", 0, "science", 0, "art", 0)
+    Dim item As Variant
+    For Each item In books.Items
+        Dim genre As Variant
+        genre = item("genre")
+        Dim copies As Variant
+        copies = item("copies")
+        out(genre) = TsSupport.DictGet(out, genre) + copies
+    Next
+    Set stats = out
+End Function
+Public Function find(ByVal q As Object) As Variant
+    Dim current2 As Variant
+    Dim j As Long
+    Dim i3 As Long
+    Dim mapped As Variant
+    Dim result2 As Variant
+    Dim i2 As Long
+    Dim items As Variant
+    items = TsSupport.ArrayConcat(books.Items)
+    Dim kept As Variant
+    Dim result As Boolean
+    Dim i As Long
+    kept = Array()
+    For i = LBound(items) To UBound(items)
+        Dim b As Object
+        Set b = items(i)
+        Dim test2 As Boolean
+        Dim test As Boolean
+        test2 = True
+        If Not IsEmpty(TsSupport.DictGet(q, "genre")) Then
+            test2 = TsSupport.SameValue(b("genre"), TsSupport.DictGet(q, "genre"))
+        End If
+        test = False
+        If test2 Then
+            Dim test3 As Boolean
+            test3 = True
+            If Not Not TsSupport.IsTruthy(TsSupport.DictGet(q, "title")) Then
+                test3 = TsSupport.StrIndexOf(LCase$(b("title")), LCase$(TsSupport.DictGet(q, "title"))) >= 0
+            End If
+            test = test3
+        End If
+        result = test
+        If result Then TsSupport.ArrayPush kept, items(i)
+    Next
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(kept))
+    For i2 = LBound(kept) To UBound(kept)
+        Set b = kept(i2)
+        result2 = b("title")
+        If IsObject(result2) Then Set mapped(i2 - LBound(kept)) = result2 Else mapped(i2 - LBound(kept)) = result2
+    Next
+    For i3 = LBound(mapped) + 1 To UBound(mapped)
+        TsSupport.LetAny current2, mapped(i3)
+        j = i3 - 1
+        Do While j >= LBound(mapped)
+            If CStr(mapped(j)) <= CStr(current2) Then Exit Do
+            TsSupport.LetAny mapped(j + 1), mapped(j)
+            j = j - 1
+        Loop
+        TsSupport.LetAny mapped(j + 1), current2
+    Next
+    find = mapped
+End Function
+
+Private Sub Class_Initialize()
+    Set books = TsSupport.NewObject()
+    loans = Array()
+End Sub
+' What console.log prints of the object.
+Public Function ShownFields() As Object
+    Set ShownFields = TsSupport.NewObject("books", books, "loans", loans)
+End Function
+' ==== TsError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public message As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init3(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+Private shownDepth As Long
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Whether a value is an object of one of the classes named (instanceof a class others extend).
+Public Function IsInstance(ByVal value As Variant, ParamArray classes() As Variant) As Boolean
+    Dim i As Long
+    For i = LBound(classes) To UBound(classes)
+        If TypeName(value) = classes(i) Then IsInstance = True
+    Next
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbDate Then
+        Err.Raise 5, , "A Date has no text of its own here: write it with toLocaleString or its fields"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' Whether a value is a function value.
+Public Function IsFunction(ByVal value As Variant) As Boolean
+End Function
+
+' A new Dictionary with the items of each given Dictionary in turn ({ ...a, ...b }).
+Public Function MergeObjects(ParamArray parts() As Variant) As Object
+    Dim out As Object, i As Long
+    Set out = CreateObject("Scripting.Dictionary")
+    For i = LBound(parts) To UBound(parts)
+        AssignObject out, parts(i)
+    Next
+    Set MergeObjects = out
+End Function
+
+' Copies the items of each source Dictionary into the target (Object.assign(target, ...sources)).
+Public Function AssignObject(ByVal target As Object, ParamArray sources() As Variant) As Object
+    Dim i As Long, key As Variant
+    For i = LBound(sources) To UBound(sources)
+        If IsObject(sources(i)) Then
+            If Not sources(i) Is Nothing Then
+                For Each key In sources(i).Keys
+                    If IsObject(sources(i)(key)) Then Set target(key) = sources(i)(key) Else target(key) = sources(i)(key)
+                Next
+            End If
+        End If
+    Next
+    Set AssignObject = target
+End Function
+
+' What console.log prints of a value: a text as it is, an array or an object with its parts.
+Public Function ShowText(ByVal value As Variant, Optional ByVal kind As String) As String
+    shownDepth = 0
+    If IsObject(value) Then
+        ShowText = ShowValue(value, 0, 0, kind)
+    ElseIf VarType(value) = vbString Then
+        ShowText = value
+    Else
+        ShowText = ShowValue(value, 0, 0, kind)
+    End If
+End Function
+
+' A value inside what console.log prints. Below the third level only the kind of an object is said.
+Private Function ShowValue(ByVal value As Variant, ByVal depth As Long, ByVal indent As Long, Optional ByVal kind As String) As String
+    Dim parts() As String, label As String, opening As String, closing As String, brk As String
+    Dim fields As Object, key As Variant, size As Long, n As Long, i As Long, total As Long, isNumbers As Boolean
+    If IsObject(value) Then
+        If value Is Nothing Then
+            ShowValue = "null"
+            Exit Function
+        ElseIf IsFunction(value) Then
+            ShowValue = "[Function (anonymous)]"
+            Exit Function
+        End If
+        opening = "{"
+        closing = "}"
+        If TypeName(value) = "Dictionary" Then
+            Set fields = value
+            label = IIf(kind = "", "Object", kind)
+            If kind <> "" Then opening = kind & "(" & fields.Count & ") {"
+        Else
+            Set fields = ShowFields(value, label)
+            If fields Is Nothing Then
+                If label = "Error" Then ShowValue = value.toString() Else ShowValue = ToText(value)
+                If label = "Error" And depth > 0 Then ShowValue = "[" & ShowValue & "]"
+                Exit Function
+            End If
+            If label <> "Object" Then opening = label & " {"
+        End If
+        size = fields.Count
+    ElseIf IsArray(value) Then
+        label = "Array"
+        opening = "["
+        closing = "]"
+        size = ArrayLength(value)
+    Else
+        Select Case VarType(value)
+            Case vbString: ShowValue = ShowQuoted(value, indent)
+            Case vbDate: ShowValue = IsoText(value)
+            Case vbDecimal: ShowValue = CStr(value) & "n"
+            Case Else: ShowValue = ToText(value)
+        End Select
+        Exit Function
+    End If
+    If size = 0 Then
+        ShowValue = opening & closing
+        Exit Function
+    ElseIf depth > 2 Then
+        ShowValue = "[" & label & "]"
+        Exit Function
+    End If
+    shownDepth = depth
+    n = size
+    If n > 100 And (label = "Array" Or kind <> "") Then n = 101
+    ReDim parts(1 To n)
+    If label = "Array" Then
+        isNumbers = True
+        For i = 1 To size
+            If i <= 100 Then parts(i) = ShowValue(value(LBound(value) + i - 1), depth + 1, indent + 2)
+            If isNumbers Then isNumbers = IsShownNumber(value(LBound(value) + i - 1))
+        Next
+    Else
+        i = 0
+        For Each key In fields.Keys
+            i = i + 1
+            If i > 100 And kind <> "" Then Exit For
+            If kind = "Set" Then
+                parts(i) = ShowValue(key, depth + 1, indent + 2)
+            ElseIf kind = "Map" Then
+                parts(i) = ShowValue(key, depth + 1, indent + 2) & " => "
+                parts(i) = parts(i) & ShowValue(fields(key), depth + 1, indent + 2)
+            Else
+                If key Like "*[!A-Za-z0-9_]*" Or key Like "[0-9]*" Or key = "" Then parts(i) = ShowQuoted(key, 0) Else parts(i) = key
+                parts(i) = parts(i) & ": " & ShowValue(fields(key), depth + 1, indent + 2)
+            End If
+        Next
+    End If
+    If n = 101 And size > 100 And (label = "Array" Or kind <> "") Then parts(101) = "... " & size - 100 & " more item" & IIf(size > 101, "s", "")
+    If label = "Array" And n > 6 Then ShowColumns parts, IIf(size > 100, 100, n), indent, isNumbers
+    If shownDepth - depth < 3 And UBound(parts) = n Then
+        ShowValue = Join(parts, ", ")
+        total = Len(ShowValue) + indent + Len(opening) + 12
+        If total <= 80 And InStr(ShowValue, vbLf) = 0 Then
+            ShowValue = opening & " " & ShowValue & " " & closing
+            Exit Function
+        End If
+    End If
+    brk = vbLf & Space$(indent)
+    ShowValue = opening & brk & "  " & Join(parts, "," & brk & "  ") & brk & closing
+End Function
+
+' Whether console.log puts an item to the right of its column.
+Private Function IsShownNumber(ByVal value As Variant) As Boolean
+    If IsObject(value) Or IsArray(value) Then Exit Function
+    Select Case VarType(value)
+        Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency, vbDecimal: IsShownNumber = True
+    End Select
+End Function
+
+' Puts more than six items of an array in columns, a row in each part, where they are short enough.
+Private Sub ShowColumns(ByRef parts() As String, ByVal n As Long, ByVal indent As Long, ByVal isNumbers As Boolean)
+    Dim rows() As String, widths(0 To 14) As Long, total As Long, longest As Long, wide As Double
+    Dim columns As Long, i As Long, column As Long, r As Long, part As String
+    For i = 1 To n
+        total = total + Len(parts(i)) + 2
+        If Len(parts(i)) > longest Then longest = Len(parts(i))
+    Next
+    If (longest + 2) * 3 + indent >= 80 Then Exit Sub
+    If total / (longest + 2) <= 5 And longest > 6 Then Exit Sub
+    wide = longest - 1 - Sqr(longest + 2 - total / UBound(parts))
+    If wide < 1 Then wide = 1
+    columns = Int(Sqr(2.5 * wide * n) / wide + 0.5)
+    If columns > Int((80 - indent) / (longest + 2)) Then columns = Int((80 - indent) / (longest + 2))
+    If columns > 12 Then columns = 12
+    If columns <= 1 Then Exit Sub
+    For i = 1 To n
+        column = (i - 1) Mod columns
+        If Len(parts(i)) > widths(column) Then widths(column) = Len(parts(i))
+    Next
+    ReDim rows(1 To (n + columns - 1) \ columns + UBound(parts) - n)
+    For i = 1 To n
+        column = (i - 1) Mod columns
+        r = (i - 1) \ columns + 1
+        part = parts(i)
+        If isNumbers Then part = Space$(widths(column) - Len(part)) & part
+        If column < columns - 1 And i < n Then
+            part = part & ", "
+            If Not isNumbers Then part = part & Space$(widths(column) + 2 - Len(part))
+        End If
+        rows(r) = rows(r) & part
+    Next
+    If UBound(parts) > n Then rows(UBound(rows)) = parts(UBound(parts))
+    parts = rows
+End Sub
+
+' A text inside what console.log prints: 'a', or "it's". A long one of several lines has a line each.
+' (After vbNullChar it is no text of the program: [Function: f].)
+Private Function ShowQuoted(ByVal value As String, ByVal indent As Long) As String
+    Dim q As String, c As String, i As Long, code As Long, lines As Variant
+    If Left$(value, 1) = vbNullChar Then
+        ShowQuoted = Mid$(value, 2)
+        Exit Function
+    End If
+    If Len(value) > 16 And Len(value) > 76 - indent And InStr(value, vbLf) > 0 Then
+        lines = Split(value, vbLf)
+        For i = 0 To UBound(lines)
+            If i < UBound(lines) Then
+                ShowQuoted = ShowQuoted & ShowQuoted(lines(i) & vbLf, -1000000)
+                If i < UBound(lines) - 1 Or lines(UBound(lines)) <> "" Then ShowQuoted = ShowQuoted & " +" & vbLf & Space$(indent + 2)
+            ElseIf lines(i) <> "" Then
+                ShowQuoted = ShowQuoted & ShowQuoted(lines(i), -1000000)
+            End If
+        Next
+        Exit Function
+    End If
+    q = "'"
+    If InStr(value, "'") > 0 Then
+        If InStr(value, """") = 0 Then
+            q = """"
+        ElseIf InStr(value, "`") = 0 And InStr(value, "${") = 0 Then
+            q = "`"
+        End If
+    End If
+    For i = 1 To Len(value)
+        c = Mid$(value, i, 1)
+        code = AscW(c)
+        If c = "\" Or (c = "'" And q = "'") Then
+            c = "\" & c
+        ElseIf code >= 0 And code < 32 Or code = 127 Then
+            Select Case code
+                Case 8 To 13: c = "\" & Mid$("btnvfr", code - 7, 1)
+                Case Else: c = "\x" & Right$("0" & Hex$(code), 2)
+            End Select
+        End If
+        ShowQuoted = ShowQuoted & c
+    Next
+    ShowQuoted = q & ShowQuoted & q
+End Function
+
+' The fields of an object of a class of the program, or Nothing for another object.
+Private Function ShowFields(ByVal value As Object, ByRef label As String) As Object
+    label = TypeName(value)
+    Select Case label
+        Case "Member"
+            Set ShowFields = NewObject("name", value.name, "id", value.id)
+        Case "Student"
+            Set ShowFields = NewObject("name", value.name, "id", value.id)
+        Case "Teacher"
+            Set ShowFields = value.ShownFields()
+        Case "Library"
+            Set ShowFields = value.ShownFields()
+        Case "LibraryError", "TsError"
+            label = "Error"
+    End Select
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
+End Function
+
+' Match from a clamped, zero-based UTF-16 position.
+Public Function StrIndexOf(ByVal s As String, ByVal t As String, Optional ByVal position As Double = 0) As Long
+    Dim offset As Long, size As Long
+    size = Len(s)
+    If position >= size Then
+        offset = size
+    ElseIf position > 0 Then
+        offset = Fix(position)
+    End If
+    If Len(t) = 0 Then
+        StrIndexOf = offset
+    ElseIf Len(t) > size - offset Then
+        StrIndexOf = -1
+    Else
+        StrIndexOf = InStr(offset + 1, s, t, vbBinaryCompare) - 1
+    End If
+End Function
+
+' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
+Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
+    Dim source As String, description As String
+    If number = 0 Then number = vbObjectError + 513
+    source = TypeName(value)
+    description = ErrorText(value)
+    ErrorHeld True, value, number, source, description
+    Err.Raise number, source, description
+End Sub
+
+' Whether the error a handler has comes from ThrowValue; target is then the value thrown.
+Public Function TakeThrown(ByRef target As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    TakeThrown = ErrorHeld(False, target, number, source, description)
+End Function
+
+' Keeps the value being thrown, or gives it back (once) for the error that carries it.
+Private Function ErrorHeld(ByVal keep As Boolean, ByRef value As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    Static held As Variant, heldNumber As Long, heldSource As String, heldDescription As String
+    If keep Then
+        If IsObject(value) Then Set held = value Else held = value
+        heldNumber = number
+        heldSource = source
+        heldDescription = description
+    Else
+        If heldNumber <> 0 And number = heldNumber And source = heldSource And description = heldDescription Then
+            If IsObject(held) Then Set value = held Else value = held
+            ErrorHeld = True
+        End If
+        held = Empty
+        heldNumber = 0
+    End If
+End Function
+
+' The Description of an error that carries a value: its message, or the value as text.
+Private Function ErrorText(ByVal value As Variant) As String
+    If Not IsObject(value) Then
+        ErrorText = ToText(value)
+        Exit Function
+    End If
+    ErrorText = TypeName(value)
+    On Error Resume Next
+    If ErrorText = "Dictionary" Then
+        If value.Exists("message") Then ErrorText = value("message")
+    Else
+        ErrorText = value.message
+    End If
+End Function
+
+' A value as text, where an object may have a toString of its own.
+Public Function ObjectText(ByVal value As Variant) As String
+    ObjectText = ToText(value)
+    If Not IsObject(value) Then Exit Function
+    If value Is Nothing Then Exit Function
+    If TypeName(value) = "Dictionary" Then Exit Function
+    On Error Resume Next
+    ObjectText = value.toString()
+End Function
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
+Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        Add = a + b
+    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
+        Add = ToText(a) & ToText(b)
+    ElseIf IsNull(a) Or IsNull(b) Then
+        Add = Null
+    Else
+        Add = ToNumber(a) + ToNumber(b)
+    End If
+End Function
+
+' The milliseconds from 1970 to a date (d.getTime()); Null for an invalid one.
+Public Function DateMs(ByVal value As Date) As Variant
+    Dim days As Double
+    days = CDbl(value)
+    If days = -657434 Then
+        DateMs = Null
+    Else
+        DateMs = (Fix(days) - 25569) * 86400000# + Round(Abs(days - Fix(days)) * 86400000#)
+    End If
+End Function
+
+' The date a number of milliseconds after 1970 (new Date(ms)). VBA has the years 100 to 9999.
+Public Function DateFromMs(ByVal ms As Variant) As Date
+    Dim days As Double, rest As Double, seconds As Long, part As Double
+    DateFromMs = CDate(-657434)
+    If IsNull(ms) Then Exit Function
+    ms = Fix(CDbl(ms))
+    days = Int(ms / 86400000#)
+    If days < -683002 Or days > 2932896 Then Exit Function
+    rest = ms - days * 86400000#
+    seconds = Int(rest / 1000)
+    part = CDbl(TimeSerial(seconds \ 3600, (seconds \ 60) Mod 60, seconds Mod 60)) + (rest - seconds * 1000#) / 86400000#
+    days = days + 25569
+    If days < 0 Then DateFromMs = CDate(days - part) Else DateFromMs = CDate(days + part)
+End Function
+
+' The milliseconds from 1970 to a year, month (from 0), day and time, any of which may run over
+' (Date.UTC(...)).
+Public Function TimeOf(ByVal y As Double, ByVal m As Double, Optional ByVal d As Double = 1, Optional ByVal h As Double = 0, Optional ByVal min As Double = 0, Optional ByVal s As Double = 0, Optional ByVal ms As Double = 0) As Variant
+    If y >= 0 And y <= 99 Then y = y + 1900
+    y = y + Int(m / 12)
+    m = m - Int(m / 12) * 12
+    TimeOf = Null
+    If y < 100 Or y > 9999 Then Exit Function
+    TimeOf = (CDbl(DateSerial(y, m + 1, 1)) - 25569 + d - 1) * 86400000# + h * 3600000# + min * 60000# + s * 1000# + ms
+End Function
+
+' A date without its milliseconds: Hour, Second and the like round to the nearest second.
+Public Function WholeSecond(ByVal value As Date) As Date
+    WholeSecond = DateFromMs(Int(DateMs(value) / 1000) * 1000)
+End Function
+
+' A date as text for data: 2024-03-05T14:30:00.000Z (d.toISOString()).
+Public Function IsoText(ByVal value As Date) As String
+    Dim ms As Variant
+    ms = DateMs(value)
+    If IsNull(ms) Then Err.Raise 5, , "Invalid time value"
+    value = WholeSecond(value)
+    IsoText = Format$(Year(value), "0000") & "-" & Format$(Month(value), "00") & "-" & Format$(Day(value), "00")
+    IsoText = IsoText & "T" & Format$(Hour(value), "00") & ":" & Format$(Minute(value), "00") & ":" & Format$(Second(value), "00")
+    IsoText = IsoText & "." & Format$(ms - Int(ms / 1000) * 1000, "000") & "Z"
+End Function
+
+' A date read from text as TypeScript reads it: 2024-03-05, with a time (T14:30:00.5) and a zone
+' (Z, +02:00), 3/5/2024 or March 5, 2024. Other text gives an invalid date.
+Public Function ParseDate(ByVal text As String) As Date
+    Dim word As Variant, y As Long, m As Long, d As Long, at As Long, clock As String, ms As Variant
+    ParseDate = DateFromMs(Null)
+    text = Trim$(text)
+    If text Like "####" Then text = text & "-01-01"
+    If text Like "####-##" Then text = text & "-01"
+    If text Like "####-##-##*" Then
+        y = CLng(Left$(text, 4))
+        m = CLng(Mid$(text, 6, 2))
+        d = CLng(Mid$(text, 9, 2))
+        clock = Mid$(text, 11)
+        If Len(clock) > 0 And Not clock Like "[Tt ]?*" Then Exit Function
+        clock = Mid$(clock, 2)
+    Else
+        For Each word In Split(Replace(text, ",", " "), " ")
+            at = 0
+            If word Like "[A-Za-z][A-Za-z][A-Za-z]*" Then at = InStr("janfebmaraprmayjunjulaugsepoctnovdec", LCase$(Left$(word, 3)))
+            If Len(word) = 0 Then
+            ElseIf word Like "*:*" Then
+                clock = word
+            ElseIf word Like "#*[/-]#*[/-]#*" Then
+                word = Split(Replace(word, "-", "/"), "/")
+                If UBound(word) <> 2 Then Exit Function
+                at = IIf(Len(word(0)) = 4, 0, 2)
+                If Not (IsNumeric(word(0)) And IsNumeric(word(1)) And word(at) Like "####") Then Exit Function
+                y = CLng(word(at))
+                m = CLng(word(IIf(at = 0, 1, 0)))
+                d = CLng(Val(word(IIf(at = 0, 2, 1))))
+            ElseIf at Mod 3 = 1 And m = 0 Then
+                m = at \ 3 + 1
+            ElseIf word Like "####" And y = 0 Then
+                y = CLng(word)
+            ElseIf (word Like "#" Or word Like "##") And d = 0 Then
+                d = CLng(word)
+            ElseIf (LCase$(word) = "am" Or LCase$(word) = "pm") And clock Like "#*:##*" Then
+                at = CLng(Val(clock)) Mod 12 + IIf(LCase$(word) = "pm", 12, 0)
+                clock = Format$(at, "00") & Mid$(clock, InStr(clock, ":"))
+            ElseIf LCase$(word) = "gmt" Or LCase$(word) = "utc" Or LCase$(word) = "z" Then
+            ElseIf InStr("sunmontuewedthufrisat", LCase$(Left$(word, 3))) Mod 3 <> 1 Then
+                Exit Function
+            End If
+        Next
+    End If
+    If m < 1 Or m > 12 Or d < 1 Or d > 31 Or y < 100 Then Exit Function
+    ms = ClockMs(clock)
+    If Not IsNull(ms) Then ParseDate = DateFromMs(TimeOf(y, m - 1, d) + ms)
+End Function
+
+' The milliseconds of a time such as 14:30:00.5+02:00 in universal time, or Null for other text.
+Public Function ClockMs(ByVal text As String) As Variant
+    Dim part As Variant, zone As Double, i As Long
+    ClockMs = 0
+    If Len(text) = 0 Then Exit Function
+    ClockMs = Null
+    If Right$(text, 1) = "Z" Or Right$(text, 1) = "z" Then text = Left$(text, Len(text) - 1)
+    If text Like "*[+-]##:##" Then text = Left$(text, Len(text) - 3) & Right$(text, 2)
+    If text Like "*[+-]####" Then
+        zone = CLng(Mid$(text, Len(text) - 3, 2)) * 60 + CLng(Right$(text, 2))
+        If Mid$(text, Len(text) - 4, 1) = "-" Then zone = -zone
+        text = Left$(text, Len(text) - 5)
+    End If
+    part = Split(text, ":")
+    If UBound(part) < 1 Or UBound(part) > 2 Then Exit Function
+    For i = 0 To UBound(part)
+        If Not (part(i) Like "#" Or part(i) Like "##" Or (i = 2 And part(i) Like "##.#*")) Then Exit Function
+    Next
+    If CLng(part(0)) > 24 Or CLng(part(1)) > 59 Then Exit Function
+    If UBound(part) = 2 Then i = Int(Val(part(2))) Else i = 0
+    If i > 59 Or (CLng(part(0)) = 24 And (CLng(part(1)) > 0 Or i > 0)) Then Exit Function
+    ClockMs = (CLng(part(0)) * 60# + CLng(part(1)) - zone) * 60000#
+    If UBound(part) = 2 Then ClockMs = ClockMs + Int(Val(part(2)) * 1000 + 0.0001)
+End Function
+
+' A new Library, for a use of one of its members where it is made (VBA has no (New C).Member).
+Public Function NewLibrary() As Library
+    Set NewLibrary = New Library
+End Function
+
+' A new Student, made with the arguments of its TypeScript constructor (new Student(...)).
+Public Function NewStudent(ByVal a1 As Variant) As Student
+    Set NewStudent = New Student
+    NewStudent.Init a1
+End Function
+
+' A new Teacher, made with the arguments of its TypeScript constructor (new Teacher(...)).
+Public Function NewTeacher(ByVal a1 As Variant, Optional ByVal a2 As Variant) As Teacher
+    Set NewTeacher = New Teacher
+    NewTeacher.Init2 a1, a2
+End Function
+
+' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
+Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
+    Set NewTsError = New TsError
+    NewTsError.Init3 a1
+End Function
+
+' A new LibraryError, made with the arguments of its TypeScript constructor (new LibraryError(...)).
+Public Function NewLibraryError(ByVal a1 As Variant, ByVal a2 As Variant) As LibraryError
+    Set NewLibraryError = New LibraryError
+    NewLibraryError.Init4 a1, a2
+End Function

@@ -12,6 +12,8 @@ export type Instr =
 	/** A jump target. `lineNumber` is set for a VBA line number (what `Erl` reports). */
 	| { readonly k: 'label'; readonly name: LabelName; readonly lineNumber?: number }
 	| { readonly k: 'jump'; readonly target: LabelName }
+	/** Does nothing when it is reached; an error that would resume here resumes at `target`. */
+	| { readonly k: 'left'; readonly target: LabelName }
 	/** `if (!test) goto whenFalse`; an error in `test` under Resume Next falls into the true path. */
 	| {
 			readonly k: 'branch';

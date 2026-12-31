@@ -5,8 +5,10 @@
 import type * as B from '@babel/types';
 import { find } from '../desugar/rewrite';
 import type { ExpressionWriter } from '../expressions';
+import { isNoText } from '../loose-items';
 import { atom, binaryOut, PREC, stringOut, wrap, type Out } from '../syntax';
 import { listType, typeNamed, VARIANT, type VbaType } from '../types';
+import { isString } from '../vba-types';
 
 const STRING = typeNamed('String');
 const LONG = typeNamed('Long');
@@ -42,6 +44,10 @@ const RESULT: Readonly<Record<string, VbaType>> = {
 	split: listType(STRING),
 };
 
+/** `i - 1` and `-1`: an index that can come before the first character. */
+const isBefore = (i: B.Node): boolean =>
+	(i.type === 'BinaryExpression' || i.type === 'UnaryExpression') && i.operator === '-';
+
 export class StringMethods {
 	constructor(private readonly x: ExpressionWriter) {}
 
@@ -55,7 +61,20 @@ export class StringMethods {
 
 	/** `s[i]`: the character at `i`. */
 	index(s: Out, i: B.Expression): Out {
+		// (`s[i - 1]` can be the one before the first, which Mid$ refuses.)
+		if (this.x.ctx.handwritten && isBefore(i))
+			return atom(`CStr(${this.support.call('StrItem')}(${s.text}, ${this.x.write(i).text}))`);
 		return atom(`Mid$(${s.text}, ${this.plusOne(i)}, 1)`);
+	}
+
+	/** `s[i] ?? ''`: past the end of a text VBA reads the empty text. */
+	orNoText(e: B.LogicalExpression): Out | null {
+		const { left, right } = e;
+		if (left.type !== 'MemberExpression' || !left.computed || !isNoText(right)) return null;
+		const t = this.x.kindOf(left.object);
+		if (!this.x.ctx.handwritten || t?.missing || !(t?.plain || isString(t))) return null;
+		if (t?.list || t?.array) return null;
+		return this.index(this.x.write(left.object), left.property as B.Expression);
 	}
 
 	/** An index as VBA's position: `i + 1`, folded for a literal. */

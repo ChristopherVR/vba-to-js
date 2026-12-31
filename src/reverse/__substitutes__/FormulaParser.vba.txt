@@ -77,10 +77,8 @@
 ' warning substitute 105:40 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init7, and new LexerSteps(...) is a support function that makes the object and calls it
 ' warning substitute 26:8 A regular expression is a VBScript.RegExp object (Windows only) (reported at its first use in the module)
-' warning substitute 32:25 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 32:60 An increment used as a value is written as a statement before this one
 ' warning substitute 33:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 36:22 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 36:57 An increment used as a value is written as a statement before this one
 ' warning substitute 37:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 40:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -527,16 +525,7 @@ Public Function moveNext() As Boolean
                     Else
                         If TsSupport.NewRegExp("[\d.]").Test(c) Then
                             v = ""
-                            Do
-                                Dim subject As Variant
-                                Dim value As String
-                                subject = Mid$(owner.s, owner.i + 1, 1)
-                                If TsSupport.IsNullish(subject) Then
-                                    value = ""
-                                Else
-                                    value = subject
-                                End If
-                                If Not TsSupport.NewRegExp("[\d.]").Test(value) Then Exit Do
+                            Do While TsSupport.NewRegExp("[\d.]").Test(Mid$(owner.s, owner.i + 1, 1))
                                 Dim old As Double
                                 old = owner.i
                                 owner.i = owner.i + 1
@@ -549,16 +538,7 @@ Public Function moveNext() As Boolean
                         End If
                         If TsSupport.NewRegExp("[a-z_]", "i").Test(c) Then
                             v2 = ""
-                            Do
-                                Dim subject2 As Variant
-                                Dim value2 As String
-                                subject2 = Mid$(owner.s, owner.i + 1, 1)
-                                If TsSupport.IsNullish(subject2) Then
-                                    value2 = ""
-                                Else
-                                    value2 = subject2
-                                End If
-                                If Not TsSupport.NewRegExp("\w").Test(value2) Then Exit Do
+                            Do While TsSupport.NewRegExp("\w").Test(Mid$(owner.s, owner.i + 1, 1))
                                 Dim old2 As Double
                                 old2 = owner.i
                                 owner.i = owner.i + 1

@@ -68,7 +68,21 @@ function boundFails(bound: BoundProgram, e: Expression | null): boolean {
 	}
 }
 
-export function shapeOf(proc: BoundProcedure, bound: BoundProgram): Shape {
+/** Whether the end of a loop can fail: a test, a counter that runs out, or nothing to go over. */
+function endFails(bound: BoundProgram, s: Statement): boolean {
+	if (s.kind === 'DoLoop') return s.condition?.position === 'post';
+	if (s.kind === 'ForEach') return bound.typeOf(s.collection).kind === 'variant';
+	if (s.kind !== 'For') return false;
+	const type = bound.typeOf(s.counter);
+	return type.kind === 'scalar' && (type.name === 'Byte' || type.name === 'Integer');
+}
+
+/** `leaves`: the statements that leave a loop when they fail (see `joinedEnds`). */
+export function shapeOf(
+	proc: BoundProcedure,
+	bound: BoundProgram,
+	leaves: ReadonlyMap<Statement, number> = new Map(),
+): Shape {
 	const body = proc.declaration.body;
 	const jumps: Statement[] = [];
 	let numbered = false;
@@ -78,6 +92,8 @@ export function shapeOf(proc: BoundProcedure, bound: BoundProgram): Shape {
 	let nestedDirective = false;
 	// `On Error Resume Next` enters the body of a For whose bounds fail, with the error at its Next.
 	let brokenFor = false;
+	// A For Each that such an error leaves keeps its array locked.
+	let leftEach = false;
 	const top = new Set(body);
 	const labels = new Set<string>();
 	const onErrors: Extract<Statement, { kind: 'OnError' }>[] = [];
@@ -97,10 +113,15 @@ export function shapeOf(proc: BoundProcedure, bound: BoundProgram): Shape {
 		if (s.kind === 'OnError' && s.action === 'resumeNext') next = true;
 		if (next && s.kind === 'For' && [s.start, s.end, s.step].some((e) => boundFails(bound, e)))
 			brokenFor = true;
+		// An error in the end of a loop leaves the loops around it that end on the same line.
+		if (leaves.has(s) && endFails(bound, s)) brokenFor = true;
+		if (s.kind === 'ForEach' && leaves.has(s.body.at(-1) as Statement)) leftEach = true;
 		if (JUMPS.has(s.kind)) jumps.push(s);
 		if (s.kind === 'OnError' && s.action === 'goto') onErrors.push(s);
 	});
-	const left = !proc.module.basic && leavesLocked(bound, proc);
+	const left =
+		!proc.module.basic &&
+		(leavesLocked(bound, proc) || (leftEach && leavesLocked(bound, proc, body)));
 	if (
 		!left &&
 		jumps.length === 0 &&

@@ -7,6 +7,8 @@ import { withoutName } from './vba-tokens';
 
 const DROP = new Set([
 	'span',
+	// Layout: where it changes what runs, the outcome of the case and the parity programs show it.
+	'oneLine',
 	'text',
 	'literalType',
 	'radix',

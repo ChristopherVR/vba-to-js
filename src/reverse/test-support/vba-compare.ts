@@ -3,7 +3,7 @@
 //   of keywords and names (VBA ignores all of these), with the same comments.
 // - `equivalent`: the same program after normalising spellings VBA treats alike: a one-line `If`
 //   and a block `If`, `Dim a, b` and two `Dim`s, `Call F(x)` and `F x`, `Next i` and `Next`,
-//   `While ... Wend` and `Do While ... Loop`, `Select Case x` and an `If` chain on `x`, a `With`
+//   a loop on one line and over several, `While ... Wend` and `Do While ... Loop`, `Select Case x` and an `If` chain on `x`, a `With`
 //   on a variable and the variable written out, `Me.x` and `x`, an implicit and an explicit
 //   `Public`/`Private`/`Variant`, ByVal and ByRef for a parameter the procedure never assigns,
 //   an `Exit Sub` where the procedure ends anyway, redundant parentheses, literal spellings.

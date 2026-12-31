@@ -126,6 +126,7 @@ export class LoopLowerer {
 		};
 		this.scope.sink.loop({
 			kind: 'For',
+			leaves: this.L.ctx.program.leaves.get(s),
 			pre: () => (ctx.flat ? step() : going()),
 			body: () => {
 				this.scope.sink.code([
@@ -156,6 +157,7 @@ export class LoopLowerer {
 		};
 		this.scope.sink.loop({
 			kind: 'Do',
+			leaves: this.L.ctx.program.leaves.get(s),
 			...(c?.position === 'pre' ? { pre: test } : {}),
 			// An empty endless loop has nothing else to pause at.
 			...(c?.position === 'post' || (!c && s.body.length === 0 && this.L.ctx.program.debug)
@@ -168,6 +170,7 @@ export class LoopLowerer {
 	while(s: WhileStatement): void {
 		this.scope.sink.loop({
 			kind: 'While',
+			leaves: this.L.ctx.program.leaves.get(s),
 			pre: () => {
 				const test = endTest(this.scope, [s.condition], () => this.L.condition(s.condition));
 				return pauseIn(this.L.ctx, s, test);

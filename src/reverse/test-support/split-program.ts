@@ -8,11 +8,14 @@ const DECLARES =
 function statements(source: string): string[] {
 	const out: string[] = [];
 	let open = false;
+	// (A line inside a template begins no statement.)
+	let text = false;
 	for (const line of source.replace(/\r/g, '').split('\n')) {
 		const above = /^(?:\/\/|@\w)/.test(line);
-		if (out.length && (open || !/^[^\s})\]/*`]/.test(line)) && !(above && !open))
+		if (out.length && (text || open || !/^[^\s})\]/*`]/.test(line)) && !(above && !open))
 			out[out.length - 1] += `\n${line}`;
 		else out.push(line);
+		if (line.replace(/\\./g, '').split('`').length % 2 === 0) text = !text;
 		open = above;
 	}
 	return out;

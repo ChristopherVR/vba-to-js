@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.231](./0.1.231) | 2027-01-01 | Resume Next in loops on one line, `Name` in blocks, characters past the end of a text. |
 | [0.1.230](./0.1.230) | 2027-01-01 | Interfaces with Public variables, classes that call their own interface members.       |
 | [0.1.229](./0.1.229) | 2027-01-01 | Changes at the end of `?.` chains, null against undefined, optional parameters.        |
 | [0.1.228](./0.1.228) | 2027-01-01 | Null, mixed types, rows of lists and private members of TypeScript work in VBA.        |

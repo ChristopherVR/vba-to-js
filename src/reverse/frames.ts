@@ -12,6 +12,9 @@ export type LoopKind = 'For' | 'Do' | 'Select';
 export class LoopFrame {
 	private continueLabel: string | null = null;
 	private breakLabel: string | null = null;
+	/** The place of its first line, and whether it has to be written on that line alone. */
+	start = -1;
+	oneLine = false;
 
 	constructor(
 		/** `Select` is a `switch` case, where a bare `break` leaves the case. */

@@ -108,6 +108,7 @@ export class LoopWriter {
 	 */
 	inside(frame: LoopFrame, body: B.Statement, after?: () => void, turn: TurnHooks = {}): void {
 		this.st.proc.loops.push(frame);
+		frame.start = this.w.last;
 		try {
 			this.st.body(body, false, turn.start);
 			const cont = frame.continueLabelUsed;
@@ -123,6 +124,7 @@ export class LoopWriter {
 
 	/** After a loop's last line: the label a `break` from inside jumps to, if one used it. */
 	ended(frame: LoopFrame): void {
+		if (frame.oneLine) this.w.fold(frame.start);
 		const done = frame.breakLabelUsed;
 		if (done) this.st.label(done);
 	}
@@ -246,6 +248,19 @@ export class LoopWriter {
 		);
 		this.w.line(tail || 'Loop');
 		this.ended(frame);
+	}
+
+	/**
+	 * `catch (e) { Err.capture(e); break; }`: the loop that a statement leaves when it fails under
+	 * Resume Next is written on one line, where VBA goes on after it.
+	 */
+	leaves(s: B.BreakStatement): boolean {
+		const { loops } = this.st.proc;
+		const name = s.label?.name;
+		const frame = name ? loops.find((f) => f.label === name) : loops.at(-1);
+		if (!frame || loops.slice(loops.indexOf(frame)).some((f) => f.kind === 'Select')) return false;
+		frame.oneLine = true;
+		return true;
 	}
 
 	/** `break` or `continue` (labelled or not): `Exit For`, `Exit Do` or a `GoTo`. */

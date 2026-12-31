@@ -28,6 +28,8 @@ export interface LoopSpec {
 	readonly cleanup?: readonly JsStmt[];
 	/** The procedure does what `cleanup` does when it leaves the loop itself. */
 	readonly unprotected?: boolean;
+	/** Flat only: how many loops around it are left with it when its end fails. */
+	readonly leaves?: number | undefined;
 }
 
 export interface IfArm {
@@ -43,6 +45,8 @@ export interface FlowSink {
 	ifElse(arms: readonly IfArm[], otherwise: (() => void) | null): void;
 	loop(spec: LoopSpec): void;
 	exitLoop(kind: 'Do' | 'For'): void;
+	/** The statement before leaves `loops` loops when it fails under Resume Next. */
+	leaves(loops: number): void;
 	exitProc(): void;
 	/** Flat only: a jump target, jumps and the other instructions of `flow/instructions.ts`. */
 	readonly flat: InstrBuilder | null;
@@ -119,6 +123,10 @@ export class StructuredSink implements FlowSink {
 		this.top.push(breakStmt(loop.label));
 	}
 
+	leaves(): void {
+		// Nothing resumes in a procedure without On Error.
+	}
+
 	exitProc(): void {
 		this.top.push(returnStmt(this.exitValue()));
 	}
@@ -135,6 +143,8 @@ export class FlatSink implements FlowSink {
 		readonly kind: LoopKind;
 		readonly end: LabelName;
 		readonly cleanup: readonly JsStmt[];
+		/** After the cleanup, when a statement that fails goes there. */
+		past?: LabelName;
 	}[] = [];
 
 	constructor(private readonly exitValue: () => JsExpr | null) {}
@@ -169,13 +179,19 @@ export class FlatSink implements FlowSink {
 		const top = this.flat.fresh('loop');
 		const end = this.flat.fresh('endloop');
 		const cleanup = spec.cleanup ?? [];
-		this.loops.push({ kind: spec.kind, end, cleanup });
+		const frame: (typeof this.loops)[number] = { kind: spec.kind, end, cleanup };
+		this.loops.push(frame);
+		// The end of a loop that fails can leave the loops around it as well.
+		const ending = (update: readonly JsStmt[], test: JsExpr, to: LabelName): void => {
+			this.flat.push({ k: 'next', update, test, top: to, line: -1 });
+			if (spec.leaves) this.leaves(spec.leaves + 1);
+		};
 		if (spec.pre && spec.update) {
 			// A For loop: the increment and the test are one instruction (see `next`).
 			this.flat.branch((spec.first ?? spec.pre)(), end, -1);
 			this.flat.label(top);
 			spec.body();
-			this.flat.push({ k: 'next', update: spec.update(), test: spec.pre(), top, line: -1 });
+			ending(spec.update(), spec.pre(), top);
 		} else {
 			this.flat.label(top);
 			const body = this.flat.fresh('body');
@@ -183,11 +199,10 @@ export class FlatSink implements FlowSink {
 			this.flat.label(body);
 			spec.body();
 			// A test after the body that fails under Resume Next leaves the loop, as Next does.
-			if (spec.post) this.flat.push({ k: 'next', update: [], test: spec.post(), top, line: -1 });
+			if (spec.post) ending([], spec.post(), top);
 			if (spec.again) this.flat.code(spec.again, -1);
 			// The Next of a For Each that cannot store the element leaves the loop.
-			if (spec.kind === 'For' && spec.pre)
-				this.flat.push({ k: 'next', update: [], test: spec.pre(), top: body, line: -1 });
+			if (spec.kind === 'For' && spec.pre) ending([], spec.pre(), body);
 			else if (!spec.post) this.flat.jump(top);
 		}
 		this.loops.pop();
@@ -196,12 +211,21 @@ export class FlatSink implements FlowSink {
 			this.flat.code(cleanup, -1);
 			if (!spec.unprotected) this.finalizer.push(...cleanup);
 		}
+		if (frame.past) this.flat.label(frame.past);
 	}
 
 	exitLoop(kind: 'Do' | 'For'): void {
 		const loop = [...this.loops].reverse().find((l) => l.kind === kind);
 		if (!loop) throw new LowerError(`Exit ${kind} not within ${kind}`, null);
 		this.flat.jump(loop.end);
+	}
+
+	leaves(loops: number): void {
+		const outer = this.loops.at(-loops);
+		if (!outer) return;
+		// (Past what closes a For Each: its array stays locked.)
+		outer.past ??= this.flat.fresh('past');
+		this.flat.push({ k: 'left', target: outer.past });
 	}
 
 	exitProc(): void {

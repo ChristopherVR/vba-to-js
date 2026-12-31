@@ -55,6 +55,13 @@ End Function`,
 	End Select
 End Function`,
 	),
+	StrItem: P(
+		[],
+		`' One UTF-16 code unit of a text (s[i]); Empty when it has none there.
+Public Function StrItem(ByVal s As String, ByVal index As Double) As Variant
+	If index >= 0 And index < Len(s) Then StrItem = Mid$(s, index + 1, 1)
+End Function`,
+	),
 	StrAt: P(
 		['ElementIndex'],
 		`' One UTF-16 code unit at a position (s.at(i)); Empty when out of range.

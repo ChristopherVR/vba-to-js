@@ -1,6 +1,8 @@
 // A For Each that On Error Resume Next goes on with although it could not start.
 import { ForEachCursor, VbaRuntimeError } from 'vba-interpreter/runtime';
 import { session } from './session';
+import type { Ref } from './types';
+import type { Variant } from './values';
 
 /** The loops that could not start, and whether each leaves its variable as it is. */
 const broken = new WeakMap<object, boolean>();
@@ -42,7 +44,21 @@ export function brokenCursor(error: unknown): ForEachCursor {
 }
 
 /** Cursors of loops that could not start and leave their variable as it is. */
-export const keeping = new WeakSet<object>();
+const keeping = new WeakSet<object>();
+
+/** Moves on; the Next of a loop that could not start raises, and empties a Variant. */
+export function nextItem(
+	cursor: ForEachCursor,
+	target: Ref<Variant>,
+	none: null | undefined,
+): ReturnType<ForEachCursor['next']> {
+	try {
+		return cursor.next();
+	} catch (error) {
+		if (cursor.broken && none === undefined && !keeping.has(cursor)) target.value = undefined;
+		throw error;
+	}
+}
 
 /** Marks `items`, made from a loop that could not start, as one itself. */
 export function likeBroken<T extends object>(items: T, source: object): T {

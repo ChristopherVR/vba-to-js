@@ -51,6 +51,9 @@ const INSTRUCTIONS = new Set<Statement['kind']>(['Return', 'OnGoTo', 'OnError', 
 
 const nothing = (): JsStmt[] => [];
 
+/** Loops leave the loops around them when their own end fails (`LoopSpec.leaves`). */
+const LOOPS: ReadonlySet<Statement['kind']> = new Set(['For', 'ForEach', 'DoLoop', 'While']);
+
 export class StatementLowerer implements StatementScope {
 	readonly assignments: AssignmentLowerer;
 	private readonly table: HandlerTable;
@@ -127,6 +130,8 @@ export class StatementLowerer implements StatementScope {
 		const outer = ctx.statement;
 		ctx.statement = s;
 		locate(s.span, () => this.lowerStatement(s));
+		const leaves = ctx.program.leaves.get(s);
+		if (leaves && !LOOPS.has(s.kind)) this.sink.leaves(leaves);
 		ctx.statement = outer;
 	}
 

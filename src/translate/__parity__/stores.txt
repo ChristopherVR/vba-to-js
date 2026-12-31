@@ -3130,3 +3130,368 @@ End Function
 nextTrue
 True
  10 
+=== one_line_s_for
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+For i = 1 To 4: n = 6 / (i - 2): Next: s = s & "a" & i
+Debug.Print s; i
+End Sub
+--- prints
+a2 2 
+=== one_line_s_for4
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+For i = 1 To 4
+s = s & i: n = 6 / (i - 2): Next: s = s & "a" & i
+Debug.Print s; i
+End Sub
+--- prints
+1234a5 5 
+=== one_line_s_do
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+Do While i < 5: i = i + 1: n = 6 / (i - 2): Loop: s = s & "a"
+Debug.Print s; i
+End Sub
+--- prints
+a 2 
+=== one_line_s_do2
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+Do: i = i + 1: n = 6 / (i - 2): Loop While i < 5: s = s & "a"
+Debug.Print s; i
+End Sub
+--- prints
+a 2 
+=== one_line_s_wend
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+While i < 5: i = i + 1: n = 6 / (i - 2): Wend: s = s & "a"
+Debug.Print s; i
+End Sub
+--- prints
+a 2 
+=== one_line_s_nest
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+For i = 1 To 3: For j = 1 To 3: n = 6 / (j - 2): Next: Next: s = s & "a"
+Debug.Print s; i; j
+End Sub
+--- prints
+a 1  2 
+=== one_line_s_nest3
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+For i = 1 To 3: For j = 1 To 3: n = 6 / (j - 2): Next: s = s & i & j: Next: s = s & "a"
+Debug.Print s; i; j
+End Sub
+--- prints
+122232a 4  2 
+=== one_line_s_two
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+For i = 1 To 4: n = 6 / (i - 2): m = 6 / (i - 3): Next: s = s & "a"
+Debug.Print s; i; Err.Number
+End Sub
+--- prints
+a 3  11 
+=== one_line_s_with3
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+For i = 1 To 3: With c: .Add i, "k": End With: Next: s = s & "a"
+Debug.Print s; i; c.Count
+End Sub
+--- prints
+a 4  1 
+=== one_line_s_sel
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+For i = 1 To 4: Select Case i
+Case 1 To 9: n = 6 / (i - 2): End Select: s = s & i: Next: s = s & "a"
+Debug.Print s; i
+End Sub
+--- prints
+1234a 5 
+=== one_line_s_empty
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+For i = 1 To 4: n = 6 / (i - 2): : Next: s = s & "a"
+Debug.Print s; i
+End Sub
+--- prints
+a 5 
+=== one_line_s_cont
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+For i = 1 To 4: n = 6 / (i - 2): _
+Next: s = s & "a"
+Debug.Print s; i
+End Sub
+--- prints
+a 2 
+=== one_line_s_call
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error Resume Next
+For i = 1 To 4: Boom i: Next: s = s & "a"
+Debug.Print s; i
+End Sub
+--- prints
+a 2 
+=== one_line_h_for
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error GoTo H
+For i = 1 To 4: n = 6 / (i - 2): Next: s = s & "a" & i
+Debug.Print s; i
+Exit Sub
+H: Resume Next
+End Sub
+--- prints
+a2 2 
+=== one_line_h_two
+--- M standard
+Sub Boom(ByVal i As Long)
+    If i = 2 Then Err.Raise 5
+End Sub
+Sub Main()
+Dim i As Long, j As Long, k As Long, m As Double, n As Double, s As String, c As New Collection
+On Error GoTo H
+For i = 1 To 4: n = 6 / (i - 2): m = 6 / (i - 3): Next: s = s & "a"
+Debug.Print s; i; Err.Number
+Exit Sub
+H: Resume Next
+End Sub
+--- prints
+a 3  0 
+=== one_line_lk_self
+--- M standard
+Sub Main()
+Dim a() As Long, x As Variant, c As New Collection
+ReDim a(3)
+On Error Resume Next
+c.Add 1, "k"
+For Each x In a: c.Add x, "k": Next
+Debug.Print x; Err.Number; c.Count
+Err.Clear
+ReDim a(5)
+Debug.Print Err.Number; UBound(a)
+End Sub
+--- prints
+ 0  457  1 
+ 10  3 
+=== one_line_lk_nest2
+--- M standard
+Sub Main()
+Dim a() As Long, b As New Collection, x As Variant, y As Variant, c As New Collection
+ReDim a(3): b.Add 1: b.Add 2
+On Error Resume Next
+c.Add 1, "k"
+For Each x In a: For Each y In b: c.Add x, "k": Next y, x
+Debug.Print x; y; Err.Number; c.Count
+Err.Clear
+Erase a
+Debug.Print Err.Number
+For Each y In b: Debug.Print y: Next
+End Sub
+--- prints
+ 0  1  457  1 
+ 10 
+ 1 
+ 2 
+=== one_line_lk_with
+--- M standard
+Sub Main()
+Dim i As Long, s As String, n As Double
+On Error GoTo H
+For i = 1 To 3: s = s & i
+With New Collection: n = 6 / (i - 2): .Add 1: End With: Next: s = s & "b"
+Debug.Print s; i
+Exit Sub
+H: s = s & "h": Resume Next
+End Sub
+--- prints
+12h3b 4 
+=== one_line_lk_head
+--- M standard
+Sub Main()
+Dim i As Long, j As Long, s As String, n As Integer, b As Byte
+On Error Resume Next
+For i = 1 To 3: For b = 254 To 255: s = s & i: Next: Next
+Debug.Print s; i; Err.Number
+s = "": Err.Clear
+For i = 1 To 3: For b = 254 To 255: s = s & i: Next
+Next
+Debug.Print s; i; Err.Number
+s = "": Err.Clear
+For i = 1 To 3: Do: s = s & i: Loop While 1 / (i - 2) > 0: Next
+Debug.Print s; i; Err.Number
+End Sub
+--- prints
+11 1  6 
+112233 4  6 
+12 2  11 
+=== one_line_n1
+--- M standard
+Sub Main()
+Dim i As Long, j As Long, k As Long, n As Double, s As String, c As New Collection, x As Variant, b As Byte, v As Variant
+v = Array(1, 2, 3)
+On Error Resume Next
+For i = 1 To 3
+For j = 1 To 3: s = s & j: n = 6 / (j - 2): Next: Next
+s = s & "a"
+Debug.Print s; i; j; k; Err.Number
+End Sub
+--- prints
+121212a 4  2  0  11 
+=== one_line_n2
+--- M standard
+Sub Main()
+Dim i As Long, j As Long, k As Long, n As Double, s As String, c As New Collection, x As Variant, b As Byte, v As Variant
+v = Array(1, 2, 3)
+On Error Resume Next
+For i = 1 To 3: For j = 1 To 3
+s = s & j: n = 6 / (j - 2): Next: Next
+s = s & "a"
+Debug.Print s; i; j; k; Err.Number
+End Sub
+--- prints
+123123123a 4  4  0  11 
+=== one_line_n5
+--- M standard
+Sub Main()
+Dim i As Long, j As Long, k As Long, n As Double, s As String, c As New Collection, x As Variant, b As Byte, v As Variant
+v = Array(1, 2, 3)
+On Error Resume Next
+For i = 1 To _
+3: s = s & i: n = 6 / (i - 2): Next: s = s & "a"
+Debug.Print s; i; j; k; Err.Number
+End Sub
+--- prints
+12a 2  0  0  11 
+=== one_line_n11
+--- M standard
+Sub Main()
+Dim i As Long, j As Long, k As Long, n As Double, s As String, c As New Collection, x As Variant, b As Byte, v As Variant
+v = Array(1, 2, 3)
+On Error Resume Next
+With c: For i = 1 To 3: s = s & i: n = 6 / (i - 2): Next: s = s & "w": End With: s = s & "a"
+Debug.Print s; i; j; k; Err.Number
+End Sub
+--- prints
+12wa 2  0  0  11 
+=== one_line_n21
+--- M standard
+Sub Main()
+Dim i As Long, j As Long, k As Long, n As Double, s As String, c As New Collection, x As Variant, b As Byte, v As Variant
+v = Array(1, 2, 3)
+On Error Resume Next
+For i = 1 To 3: For Each x In v(i): s = s & i: Next: Next: s = s & "a"
+Debug.Print s; i; j; k; Err.Number
+End Sub
+--- prints
+1a 1  0  0  92 
+=== each_fails_v_num
+--- M standard
+Sub Main()
+Dim i, v
+On Error Resume Next
+i = 3: v = 5
+For Each i In v: Debug.Print "in"; i; Err.Number: Err.Clear: Next
+Debug.Print TypeName(i); Err.Number
+Err.Clear: i = 3
+For Each i In v
+Debug.Print "in"; i; Err.Number: Err.Clear
+Next
+Debug.Print TypeName(i); Err.Number
+End Sub
+--- prints
+in 3  13 
+Empty 92 
+in 3  13 
+Empty 92 
+=== each_fails_v_empty
+--- M standard
+Sub Main()
+Dim i, v, o As Object
+On Error Resume Next
+i = 3
+For Each i In v: Debug.Print "in"; i; Err.Number: Err.Clear: Next
+Debug.Print TypeName(i); Err.Number
+Err.Clear: i = 3
+For Each i In o: Debug.Print "in"; i; Err.Number: Err.Clear: Next
+Debug.Print TypeName(i); Err.Number
+End Sub
+--- prints
+in 3  13 
+Empty 92 
+in 3  424 
+Empty 92 

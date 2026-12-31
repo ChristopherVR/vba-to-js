@@ -1,6 +1,6 @@
 // What the translators of one module share (the module context) and what the statement and
 // expression translators of one procedure share (the procedure context).
-import type { Expression, Span, WithStatement } from 'vba-interpreter/lang';
+import type { Expression, Span, Statement, WithStatement } from 'vba-interpreter/lang';
 import type {
 	BoundModule,
 	BoundProcedure,
@@ -47,6 +47,8 @@ export class ModuleContext {
 		/** Which Variants can hold an object. */
 		readonly objects: ObjectFlow,
 		readonly waits?: WaitTags | undefined,
+		/** How many loops a statement that fails under Resume Next leaves (see `joinedEnds`). */
+		readonly leaves: ReadonlyMap<Statement, number> = new Map(),
 	) {}
 
 	/** The made-up module-level names of this module (or of `module`, which owns them). */

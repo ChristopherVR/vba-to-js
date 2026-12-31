@@ -32,9 +32,16 @@ interface Step {
 	readonly line?: number;
 }
 
+/** A loop: the state past its end, where a statement on its line that fails goes on. */
+interface Turn {
+	past?: string;
+}
+
 export class MachineBlocks {
 	readonly steps: Step[] = [];
 	readonly declarations: Stmt[] = [];
+	/** The loops around the statement being written, outermost first. */
+	private readonly turns: Turn[] = [];
 	private readonly exits: { kind: 'For' | 'Do'; target: string }[] = [];
 	private serial = 0;
 	private slots = 0;
@@ -75,14 +82,9 @@ export class MachineBlocks {
 	}
 
 	/** A failed test falls through to the first statement of its body. */
-	private branch(name: string, test: Expr, target: string, when = false) {
-		this.step(name, [
-			{
-				kind: 'if',
-				test: when ? test : { kind: 'unary', op: '!', operand: test },
-				then: this.go(target),
-			},
-		]);
+	private branch(name: string, test: Expr, target: string, when = false, following?: string) {
+		const on = when ? test : ({ kind: 'unary', op: '!', operand: test } as const);
+		this.step(name, [{ kind: 'if', test: on, then: this.go(target) }], following);
 	}
 
 	list(statements: readonly Statement[]) {
@@ -145,8 +147,29 @@ export class MachineBlocks {
 			s.kind === 'GoSub' || (s.kind === 'OnGoTo' && s.gosub) ? this.name('return') : undefined;
 		if (ret) this.saveReturn(s, ret);
 		const body = this.body.list([s], s.span.end.offset);
-		if (body.length) this.step(this.name(), body);
+		if (body.length) this.step(this.name(), body, this.left(s));
 		if (ret) this.step(ret);
+	}
+
+	/** Where Resume Next goes when `s` fails, if its loop ends on its line. */
+	private left(s: Statement): string | undefined {
+		const loops = this.body.ctx.leaves.get(s);
+		const turn = loops ? this.turns.at(-loops) : undefined;
+		return turn && (turn.past ??= this.name('past'));
+	}
+
+	/** The statements of a loop. */
+	private turn(s: Extract<Statement, { kind: 'For' | 'ForEach' | 'DoLoop' | 'While' }>): Turn {
+		const turn: Turn = {};
+		this.turns.push(turn);
+		this.inside(s.body, s.span.end.offset);
+		this.turns.pop();
+		return turn;
+	}
+
+	/** Past the end of a loop: a For Each that was left there keeps its array locked. */
+	private past(turn: Turn) {
+		if (turn.past) this.step(turn.past);
 	}
 
 	private choices(s: Extract<Statement, { kind: 'If' | 'SelectCase' }>) {
@@ -211,7 +234,7 @@ export class MachineBlocks {
 			this.branch(top, this.body.control.test(cond.expression), end, cond.mode === 'Until');
 		else this.step(top);
 		if (s.kind === 'DoLoop') this.exits.push({ kind: 'Do', target: end });
-		this.inside(s.body, s.span.end.offset);
+		const turn = this.turn(s);
 		if (s.kind === 'DoLoop') this.exits.pop();
 		if (post)
 			this.branch(
@@ -219,9 +242,11 @@ export class MachineBlocks {
 				this.body.control.test(cond.expression, !isLoopUntil(cond)),
 				top,
 				cond.mode === 'While',
+				this.left(s),
 			);
 		else this.step(this.name(s.kind === 'While' ? 'wend' : 'loop'), this.go(top));
 		this.step(end, this.body.endObjects());
+		this.past(turn);
 	}
 
 	private counter(s: Extract<Statement, { kind: 'For' }>) {
@@ -248,7 +273,7 @@ export class MachineBlocks {
 		this.branch(this.name('for'), endTest(this.x, begin, s.start, s.end, s.step), end);
 		this.step(first);
 		this.exits.push({ kind: 'For', target: end });
-		this.inside(s.body, s.span.end.offset);
+		const turn = this.turn(s);
 		this.exits.pop();
 		this.branch(
 			this.name(s.nextCounter ? 'nextNamed' : 'next'),
@@ -264,8 +289,10 @@ export class MachineBlocks {
 			]),
 			first,
 			true,
+			this.left(s),
 		);
 		this.step(end, this.body.endObjects());
+		this.past(turn);
 	}
 
 	private vacant(slot: Expr, value: Expr): Expr {
@@ -322,11 +349,13 @@ export class MachineBlocks {
 		this.branch(fetch, more(), end);
 		this.step(first);
 		this.exits.push({ kind: 'For', target: end });
-		this.inside(s.body, s.span.end.offset);
+		const turn = this.turn(s);
 		this.exits.pop();
 		// An element the Next cannot store leaves the loop, so it is the Next that fetches it.
-		this.branch(this.name(s.nextCounter ? 'nextEachNamed' : 'nextEach'), more(), first, true);
+		const next = this.name(s.nextCounter ? 'nextEachNamed' : 'nextEach');
+		this.branch(next, more(), first, true, this.left(s));
 		this.step(end, [close(), ...release, ...this.body.endObjects()]);
+		this.past(turn);
 	}
 
 	private withBlock(s: Extract<Statement, { kind: 'With' }>) {

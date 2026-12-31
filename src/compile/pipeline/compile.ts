@@ -132,7 +132,9 @@ function lower(options: CompileOptions): {
 		span: d.span,
 		module: d.module,
 	}));
+	const sources = new Map(options.modules.map((m) => [m.name.toLowerCase(), m.source]));
 	const lowered = new Compiler({
+		sourceOf: (module) => sources.get(module.toLowerCase()) ?? '',
 		lineInfo: options.lineInfo ?? true,
 		lazyForms: lazy,
 		hostEvents: options.takeHostEvents !== undefined,

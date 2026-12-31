@@ -233,6 +233,7 @@ export class ForLowerer {
 	private loop(s: ForStatement, begun: JsId | null, test: JsExpr, update: () => JsStmt[]): void {
 		this.scope.sink.loop({
 			kind: 'For',
+			leaves: this.L.ctx.program.leaves.get(s),
 			pre: () => test,
 			...(begun ? { first: () => bin('||', not(begun), test) } : {}),
 			body: () => this.scope.body(s.body),

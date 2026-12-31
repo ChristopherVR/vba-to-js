@@ -15,6 +15,7 @@ import {
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
 import type { Statement } from 'vba-interpreter/lang';
+import { joinedEnds } from '../../order/joined-ends';
 import { leavesLocked } from '../../order/left-loops';
 import type { JsId } from '../ir/nodes';
 import { ProgramAnalysis } from './analysis';
@@ -57,6 +58,8 @@ export class ProgramContext {
 	readonly debug: DebugBuild | null;
 	readonly analysis: ProgramAnalysis;
 	readonly sigs: Signatures;
+	/** How many loops a statement that fails under Resume Next leaves (see `joinedEnds`). */
+	readonly leaves: ReadonlyMap<Statement, number>;
 
 	constructor(
 		readonly bound: BoundProgram,
@@ -65,6 +68,7 @@ export class ProgramContext {
 		this.debug = options.debug ? new DebugBuild() : null;
 		this.analysis = new ProgramAnalysis(bound, options);
 		this.sigs = new Signatures(this);
+		this.leaves = options.sourceOf ? joinedEnds(bound, options.sourceOf) : new Map();
 	}
 
 	/** Records a statement position; returns its index for `$c.ln`. */

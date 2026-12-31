@@ -1,0 +1,1405 @@
+' warning substitute 37:2 A static member belongs to the module, as a VBA class shares nothing between its objects
+' warning substitute 1:1 VBA classes have no inheritance: TsSyntaxError is written with the members of TsError, and a variable declared as TsError is an Object
+' warning substitute 1:1 VBA classes have no inheritance: TsReferenceError is written with the members of TsError, and a variable declared as TsError is an Object
+' warning substitute 1:1 VBA classes have no inheritance: TsTypeError is written with the members of TsError, and a variable declared as TsError is an Object
+' warning substitute 2:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 7:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 13:1 A VBA class is a module of its own: Lexer is written as a class module beside this one
+' warning substitute 35:1 A VBA class is a module of its own: Parser is written as a class module beside this one
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 104:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 111:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 122:25 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
+' warning substitute 122:31 VBA's New takes no arguments: TsSupport.NewTsReferenceError makes the TsReferenceError and calls its Init
+' warning substitute 129:18 VBA's New takes no arguments: TsSupport.NewTsTypeError makes the TsTypeError and calls its Init2
+' warning substitute 130:11 A spread in a call of a function value: ApplyAll takes the arguments as one array
+' warning substitute 130:16 map is a loop over the array, with the callback written in place
+' warning substitute 140:2 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 142:5 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 144:6 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 146:7 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 147:18 map is a loop over the array, with the callback written in place
+' warning substitute 150:14 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 162:3 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 163:16 VBA's New takes no arguments: TsSupport.NewParser makes the Parser and calls its Init3
+' warning substitute 163:27 VBA's New takes no arguments: TsSupport.NewLexer makes the Lexer and calls its Init4
+' warning substitute 164:16 map is a loop over the array, with the callback written in place
+' warning substitute 164:4 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 164:48 map is a loop over the array, with the callback written in place
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
+' warning substitute 166:19 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
+' warning substitute 169:14 map is a loop over the array, with the callback written in place
+' warning substitute 169:37 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 169:14 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 169:38 A destructured parameter is one argument whose parts are copied to locals at the start
+' warning substitute 1:1 A VBA class is a module of its own: TsError is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: TsSyntaxError is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: TsReferenceError is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: TsTypeError is written as a class module beside this one
+' warning substitute 37:57 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 105:7 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 106:7 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 107:7 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 108:7 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 109:7 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 104:65 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 112:7 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 113:7 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 114:6 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 111:58 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 1:1 The rest parameter of a function that is a value is one array argument
+' warning substitute 113:8 The rest parameter of a function that is a value is one array argument
+' warning substitute 113:18 reduce is a loop over the array, with the callback written in place
+' warning substitute 15:14 A parameter property is a field, set by the constructor
+' warning substitute 15:2 VBA's New takes no arguments: the constructor is Init4, and new Lexer(...) is a support function that makes the object and calls it
+' warning substitute 17:10 A regular expression is a VBScript.RegExp object (Windows only) (reported at its first use in the module)
+' warning substitute 19:31 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 24:33 parseFloat is Val: text that is not a number gives 0 (TypeScript: NaN)
+' warning substitute 24:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 29:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 32:10 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 38:14 A parameter property is a field, set by the constructor
+' warning substitute 38:2 VBA's New takes no arguments: the constructor is Init3, and new Parser(...) is a support function that makes the object and calls it
+' warning substitute 47:10 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 50:23 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
+' warning substitute 50:29 VBA's New takes no arguments: TsSupport.NewTsSyntaxError makes the TsSyntaxError and calls its Init6
+' warning substitute 50:71 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 63:7 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 65:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 71:8 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
+' warning substitute 73:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 81:12 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 83:33 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 91:12 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 99:54 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 99:30 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 101:9 VBA's New takes no arguments: TsSupport.NewTsSyntaxError makes the TsSyntaxError and calls its Init6
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init6, and new TsSyntaxError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new TsReferenceError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new TsTypeError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 Visual Basic refuses next as the name of something a project declares: it is nextValue
+' ==== SmallLanguage.bas
+Attribute VB_Name = "SmallLanguage"
+Public initialised As Boolean
+' Tokens, a tree and an interpreter for a small language.
+Public Parser_PREC As Object
+Private OPS As Object
+Private FNS As Object
+Public Function evaluate(ByVal e As Object, ByVal env As Object) As Double
+    If Not initialised Then Initialise
+    Select Case e("t")
+        Case "num"
+            evaluate = TsSupport.DictGet(e, "v")
+        Case "var"
+            Dim v
+            TsSupport.LetAny v, TsSupport.DictGet(env, TsSupport.DictGet(e, "n"))
+            If IsEmpty(v) Then
+                TsSupport.ThrowValue TsSupport.NewTsReferenceError(TsSupport.ObjectText(TsSupport.DictGet(e, "n")) & " is not defined")
+            End If
+            evaluate = v
+        Case "bin"
+            Dim kept3 As Double
+            Dim kept2 As Variant
+            Dim kept As Object
+            Set kept = OPS
+            TsSupport.LetAny kept2, TsSupport.DictGet(e, "op")
+            kept3 = evaluate(TsSupport.ObjectOf(TsSupport.DictGet(e, "l")), env)
+            evaluate = TsSupport.DictGet(kept, TsSupport.ToText(kept2)).Apply(kept3, evaluate(TsSupport.ObjectOf(TsSupport.DictGet(e, "r")), env))
+        Case "call"
+            Dim f As Variant
+            TsSupport.LetAny f, TsSupport.DictGet(FNS, TsSupport.ToText(TsSupport.DictGet(e, "f")))
+            If Not TsSupport.IsTruthy(f) Then
+                TsSupport.ThrowValue TsSupport.NewTsTypeError("no " & TsSupport.ObjectText(TsSupport.DictGet(e, "f")))
+            End If
+            Dim items As Variant
+            items = TsSupport.DictGet(e, "args")
+            Dim mapped As Variant
+            Dim result As Double
+            Dim i As Long
+            mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
+            For i = LBound(items) To UBound(items)
+                Dim a As Object
+                Set a = items(i)
+                result = evaluate(a, env)
+                mapped(i - LBound(items)) = result
+            Next
+            evaluate = f.ApplyAll(mapped)
+        Case "let"
+            Dim v2 As Double
+            v2 = evaluate(TsSupport.DictGet(e, "v"), env)
+            env(TsSupport.DictGet(e, "n")) = v2
+            evaluate = v2
+    End Select
+End Function
+Public Function show(ByVal e As Object) As String
+    If Not initialised Then Initialise
+    Dim choice As Variant
+    If e("t") = "num" Then
+        choice = CStr(TsSupport.ObjectText(TsSupport.DictGet(e, "v")))
+    Else
+        Dim choice2 As Variant
+        If e("t") = "var" Then
+            TsSupport.LetAny choice2, TsSupport.DictGet(e, "n")
+        Else
+            Dim choice3 As String
+            If e("t") = "bin" Then
+                choice3 = "(" & show(TsSupport.ObjectOf(TsSupport.DictGet(e, "l"))) & TsSupport.ObjectText(TsSupport.DictGet(e, "op")) & show(TsSupport.ObjectOf(TsSupport.DictGet(e, "r"))) & ")"
+            Else
+                Dim choice4 As String
+                If e("t") = "call" Then
+                    Dim items As Variant
+                    items = TsSupport.DictGet(e, "args")
+                    Dim mapped As Variant
+                    Dim result As Variant
+                    Dim i As Long
+                    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
+                    For i = LBound(items) To UBound(items)
+                        TsSupport.LetAny result, show(items(i))
+                        If IsObject(result) Then Set mapped(i - LBound(items)) = result Else mapped(i - LBound(items)) = result
+                    Next
+                    choice4 = TsSupport.ObjectText(TsSupport.DictGet(e, "f")) & "(" & TsSupport.JoinText(mapped, ", ") & ")"
+                Else
+                    choice4 = TsSupport.ObjectText(TsSupport.DictGet(e, "n")) & "=" & show(TsSupport.DictGet(e, "v"))
+                End If
+                choice3 = choice4
+            End If
+            choice2 = choice3
+        End If
+        TsSupport.LetAny choice, choice2
+    End If
+    show = choice
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim env As Object
+    Set env = TsSupport.MapFromEntries(Array(Array("pi", 3)))
+    Dim src As Variant
+    For Each src In Array("1 + 2 * 3", "x = 4; x * (x - 1)", "2 ^ 3 ^ 2", "-x + sum(1, 2, sq(3))", "max(1, pi, 2) / 2", "y + 1", "(1 + ", "nope(1)", "10 - 3 - 2")
+        On Error GoTo Catch
+        Dim ast
+        ast = TsSupport.NewParser(TsSupport.NewLexer(src)).program
+        Dim mapped2 As Variant
+        Dim result2 As Double
+        Dim i2 As Long
+        Dim kept As String
+        Dim mapped As Variant
+        Dim result As Variant
+        Dim i As Long
+        mapped = TsSupport.NewArray(TsSupport.ArrayLength(ast))
+        For i = LBound(ast) To UBound(ast)
+            TsSupport.LetAny result, show(ast(i))
+            If IsObject(result) Then Set mapped(i - LBound(ast)) = result Else mapped(i - LBound(ast)) = result
+        Next
+        kept = TsSupport.JoinText(mapped, "; ")
+        mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(ast))
+        For i2 = LBound(ast) To UBound(ast)
+            Dim e As Object
+            Set e = ast(i2)
+            result2 = evaluate(e, env)
+            mapped2(i2 - LBound(ast)) = result2
+        Next
+        Debug.Print kept & " " & "=>" & " " & TsSupport.ObjectText(TsSupport.ArrayAt(mapped2, -1))
+        On Error GoTo 0
+        GoTo Tried
+Catch:
+        Dim err2 As Variant
+        Dim errMessage As String
+        errMessage = Err.Description
+        If Not TsSupport.TakeThrown(err2, Err.Number, Err.Source, errMessage) Then Set err2 = TsSupport.NewTsError(errMessage)
+        Resume Caught
+Caught:
+        On Error GoTo 0
+        Debug.Print TsSupport.GetMember(err2, "name") & ": " & err2.message
+Tried:
+    Next
+    Dim items As Variant
+    items = TsSupport.ArrayConcat(TsSupport.Entries(env))
+    Dim mapped3 As Variant
+    Dim result3 As Variant
+    Dim i3 As Long
+    mapped3 = TsSupport.NewArray(TsSupport.ArrayLength(items))
+    For i3 = LBound(items) To UBound(items)
+        TsSupport.LetAny result3, TsSupport.MakeFunction(New SmallLanguageFn, 1, Nothing).Apply(items(i3), i3 - LBound(items), items)
+        If IsObject(result3) Then Set mapped3(i3 - LBound(items)) = result3 Else mapped3(i3 - LBound(items)) = result3
+    Next
+    Debug.Print TsSupport.JoinText(mapped3, " ")
+End Sub
+
+Public Function TsLambdamainLambda(ByVal arg As Variant) As Variant
+    If Not initialised Then Initialise
+    Dim k As Variant
+    k = arg(0)
+    Dim v As Variant
+    TsSupport.LetAny v, arg(1)
+    TsLambdamainLambda = k & "=" & TsSupport.ObjectText(v)
+End Function
+
+Public Sub Initialise()
+    initialised = True
+    Set Parser_PREC = TsSupport.NewObject("+", 1, "-", 1, "*", 2, "/", 2, "^", 3)
+    Set OPS = TsSupport.NewObject("+", TsSupport.MakeFunction(New SmallLanguageFn, 2, Nothing), "-", TsSupport.MakeFunction(New SmallLanguageFn, 3, Nothing), "*", TsSupport.MakeFunction(New SmallLanguageFn, 4, Nothing), "/", TsSupport.MakeFunction(New SmallLanguageFn, 5, Nothing), "^", TsSupport.MakeFunction(New SmallLanguageFn, 6, Nothing))
+    Set FNS = TsSupport.NewObject("max", TsSupport.MakeFunction(New SmallLanguageFn, 7, Nothing), "sum", TsSupport.MakeFunction(New SmallLanguageFn, 8, Nothing), "sq", TsSupport.MakeFunction(New SmallLanguageFn, 9, Nothing))
+End Sub
+
+Public Function TsLambdaSmallLanguageLambda(ByVal a As Variant, ByVal b As Variant) As Variant
+    If Not initialised Then Initialise
+    If IsMissing(a) And TypeName(a) = "Error" Then a = Empty
+    If IsMissing(b) And TypeName(b) = "Error" Then b = Empty
+    Dim value2 As Variant
+    TsSupport.LetAny value2, a + b
+    If IsObject(value2) Then Set TsLambdaSmallLanguageLambda = value2 Else TsLambdaSmallLanguageLambda = value2
+End Function
+
+Public Function TsLambdaSmallLanguageLambda2(ByVal a As Variant, ByVal b As Variant) As Variant
+    If Not initialised Then Initialise
+    If IsMissing(a) And TypeName(a) = "Error" Then a = Empty
+    If IsMissing(b) And TypeName(b) = "Error" Then b = Empty
+    Dim value2 As Variant
+    TsSupport.LetAny value2, a - b
+    If IsObject(value2) Then Set TsLambdaSmallLanguageLambda2 = value2 Else TsLambdaSmallLanguageLambda2 = value2
+End Function
+
+Public Function TsLambdaSmallLanguageLambda3(ByVal a As Variant, ByVal b As Variant) As Variant
+    If Not initialised Then Initialise
+    If IsMissing(a) And TypeName(a) = "Error" Then a = Empty
+    If IsMissing(b) And TypeName(b) = "Error" Then b = Empty
+    Dim value2 As Variant
+    TsSupport.LetAny value2, a * b
+    If IsObject(value2) Then Set TsLambdaSmallLanguageLambda3 = value2 Else TsLambdaSmallLanguageLambda3 = value2
+End Function
+
+Public Function TsLambdaSmallLanguageLambda4(ByVal a As Variant, ByVal b As Variant) As Variant
+    If Not initialised Then Initialise
+    If IsMissing(a) And TypeName(a) = "Error" Then a = Empty
+    If IsMissing(b) And TypeName(b) = "Error" Then b = Empty
+    Dim value2 As Variant
+    TsSupport.LetAny value2, a / b
+    If IsObject(value2) Then Set TsLambdaSmallLanguageLambda4 = value2 Else TsLambdaSmallLanguageLambda4 = value2
+End Function
+
+Public Function TsLambdaSmallLanguageLambda5(ByVal a As Variant, ByVal b As Variant) As Variant
+    If Not initialised Then Initialise
+    If IsMissing(a) And TypeName(a) = "Error" Then a = Empty
+    If IsMissing(b) And TypeName(b) = "Error" Then b = Empty
+    Dim value2 As Variant
+    TsSupport.LetAny value2, a ^ b
+    If IsObject(value2) Then Set TsLambdaSmallLanguageLambda5 = value2 Else TsLambdaSmallLanguageLambda5 = value2
+End Function
+
+Public Function TsLambdaSmallLanguageLambda6(ByVal values As Variant) As Variant
+    If Not initialised Then Initialise
+    Dim value2 As Variant
+    TsSupport.LetAny value2, TsSupport.MaxOf(values)
+    If IsObject(value2) Then Set TsLambdaSmallLanguageLambda6 = value2 Else TsLambdaSmallLanguageLambda6 = value2
+End Function
+
+Public Function TsLambdaSmallLanguageLambda7(ByVal xs As Variant) As Variant
+    If Not initialised Then Initialise
+    Dim result As Variant
+    Dim i As Long
+    result = 0
+    For i = LBound(xs) To UBound(xs)
+        Dim a As Double
+        a = result
+        Dim b As Variant
+        TsSupport.LetAny b, xs(i)
+        TsSupport.LetAny result, TsSupport.Add(a, b)
+    Next
+    TsLambdaSmallLanguageLambda7 = result
+End Function
+
+Public Function TsLambdaSmallLanguageLambda8(ByVal x As Variant) As Variant
+    If Not initialised Then Initialise
+    If IsMissing(x) And TypeName(x) = "Error" Then x = Empty
+    Dim value2 As Variant
+    TsSupport.LetAny value2, x * x
+    If IsObject(value2) Then Set TsLambdaSmallLanguageLambda8 = value2 Else TsLambdaSmallLanguageLambda8 = value2
+End Function
+' ==== Lexer.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Lexer"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private src As String
+Private pos As Double
+Public Sub Init4(ByVal srcValue As String)
+    src = srcValue
+End Sub
+Public Function nextValue() As Object
+    Do While TsSupport.NewRegExp("\s").Test(Mid$(src, pos + 1, 1))
+        pos = pos + 1
+    Loop
+    Dim c As Variant
+    c = TsSupport.StrItem(src, pos)
+    If IsEmpty(c) Then
+        Set nextValue = TsSupport.NewObject("kind", "end")
+        Exit Function
+    End If
+    Dim rest As String
+    rest = TsSupport.StrSlice(src, pos)
+    Dim num
+    num = TsSupport.RegExpExec(TsSupport.NewRegExp("^\d+(\.\d+)?"), rest)
+    If TsSupport.IsTruthy(num) Then
+        pos = pos + Len(num(0))
+        Set nextValue = TsSupport.NewObject("kind", "num", "value", Val(num(0)))
+        Exit Function
+    End If
+    Dim id
+    id = TsSupport.StrMatch(rest, TsSupport.NewRegExp("^[a-z_]\w*", "i"))
+    If TsSupport.IsTruthy(id) Then
+        pos = pos + Len(id(0))
+        Set nextValue = TsSupport.NewObject("kind", "id", "name", id(0))
+        Exit Function
+    End If
+    pos = pos + 1
+    Set nextValue = TsSupport.NewObject("kind", "op", "op", c)
+End Function
+' ==== Parser.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Parser"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private lexer As Lexer
+Private tok As Object
+Public Sub Init3(ByVal lexerValue As Lexer)
+    If Not SmallLanguage.initialised Then SmallLanguage.Initialise
+    Set lexer = lexerValue
+    Set tok = lexerValue.nextValue
+End Sub
+Private Function advance() As Object
+    If Not SmallLanguage.initialised Then SmallLanguage.Initialise
+    Dim t As Object
+    Set t = tok
+    Set tok = lexer.nextValue
+    Set advance = t
+End Function
+Private Function isOp(ByVal op As String) As Boolean
+    If Not SmallLanguage.initialised Then SmallLanguage.Initialise
+    Dim test2 As Boolean
+    test2 = False
+    If tok("kind") = "op" Then
+        test2 = TsSupport.SameValue(TsSupport.DictGet(tok, "op"), op)
+    End If
+    isOp = test2
+End Function
+Private Sub expect(ByVal op As String)
+    If Not SmallLanguage.initialised Then SmallLanguage.Initialise
+    If Not isOp(op) Then
+        TsSupport.ThrowValue TsSupport.NewTsSyntaxError("expected " & op & " but got " & TsSupport.JsonText(tok))
+    End If
+    advance
+End Sub
+Public Function program() As Variant
+    If Not SmallLanguage.initialised Then SmallLanguage.Initialise
+    Dim out As Variant
+    out = Array()
+    Do While tok("kind") <> "end"
+        TsSupport.ArrayPush out, expr
+        If isOp(";") Then
+            advance
+        End If
+    Loop
+    program = out
+End Function
+Private Function expr(Optional ByVal min As Variant = 0) As Object
+    If Not SmallLanguage.initialised Then SmallLanguage.Initialise
+    Dim left As Object
+    Set left = atom
+    Dim test2 As Boolean
+    test2 = False
+    If left("t") = "var" Then
+        test2 = isOp("=")
+    End If
+    If test2 Then
+        advance
+        Set expr = TsSupport.NewObject("t", "let", "n", TsSupport.DictGet(left, "n"), "v", expr())
+        Exit Function
+    End If
+    Do
+        If tok("kind") <> "op" Then
+            Exit Do
+        End If
+        Dim op
+        TsSupport.LetAny op, TsSupport.DictGet(tok, "op")
+        Dim p
+        TsSupport.LetAny p, TsSupport.DictGet(SmallLanguage.Parser_PREC, TsSupport.ToText(op))
+        Dim test3 As Boolean
+        test3 = True
+        If Not IsEmpty(p) Then
+            test3 = p <= min - IIf(op = "^", 1, 0)
+        End If
+        If test3 Then
+            Exit Do
+        End If
+        advance
+        Set left = TsSupport.NewObject("t", "bin", "op", op, "l", left, "r", expr(p))
+    Loop
+    Set expr = left
+End Function
+Private Function atom() As Object
+    If Not SmallLanguage.initialised Then SmallLanguage.Initialise
+    Dim t As Object
+    Set t = advance
+    Select Case t("kind")
+        Case "num"
+            Set atom = TsSupport.NewObject("t", "num", "v", TsSupport.DictGet(t, "value"))
+            Exit Function
+        Case "id"
+            If Not isOp("(") Then
+                Set atom = TsSupport.NewObject("t", "var", "n", TsSupport.DictGet(t, "name"))
+                Exit Function
+            End If
+            advance
+            Dim args As Variant
+            args = Array()
+            Do Until isOp(")")
+                TsSupport.ArrayPush args, expr
+                If isOp(",") Then
+                    advance
+                End If
+            Loop
+            expect ")"
+            Set atom = TsSupport.NewObject("t", "call", "f", TsSupport.DictGet(t, "name"), "args", args)
+            Exit Function
+        Case "op"
+            If TsSupport.SameValue(TsSupport.DictGet(t, "op"), "(") Then
+                Dim e As Object
+                Set e = expr
+                expect ")"
+                Set atom = e
+                Exit Function
+            End If
+            If TsSupport.SameValue(TsSupport.DictGet(t, "op"), "-") Then
+                Set atom = TsSupport.NewObject("t", "bin", "op", "-", "l", TsSupport.NewObject("t", "num", "v", 0), "r", expr(2))
+                Exit Function
+            End If
+    End Select
+    TsSupport.ThrowValue TsSupport.NewTsSyntaxError("unexpected " & t("kind"))
+End Function
+' ==== TsError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public message As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init5(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== TsSyntaxError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsSyntaxError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public message As String
+Public name As String
+
+Private Sub Class_Initialize()
+    name = "SyntaxError"
+End Sub
+Public Sub Init6(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== TsReferenceError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsReferenceError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public message As String
+Public name As String
+
+Private Sub Class_Initialize()
+    name = "ReferenceError"
+End Sub
+Public Sub Init(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== TsTypeError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsTypeError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public message As String
+Public name As String
+
+Private Sub Class_Initialize()
+    name = "TypeError"
+End Sub
+Public Sub Init2(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== SmallLanguageFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "SmallLanguageFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, SmallLanguage.TsLambdamainLambda(a1)
+        Case 2
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda(a1, a2)
+        Case 3
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda2(a1, a2)
+        Case 4
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda3(a1, a2)
+        Case 5
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda4(a1, a2)
+        Case 6
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda5(a1, a2)
+        Case 7
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda6(TsSupport.RestItems(a1, a2, a3))
+        Case 8
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda7(TsSupport.RestItems(a1, a2, a3))
+        Case 9
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda8(a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' The same with the arguments in one array: f(...items).
+Public Function ApplyAll(ByVal items As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, SmallLanguage.TsLambdamainLambda(TsSupport.GivenItem(items, 0))
+        Case 2
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda(TsSupport.GivenItem(items, 0), TsSupport.GivenItem(items, 1))
+        Case 3
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda2(TsSupport.GivenItem(items, 0), TsSupport.GivenItem(items, 1))
+        Case 4
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda3(TsSupport.GivenItem(items, 0), TsSupport.GivenItem(items, 1))
+        Case 5
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda4(TsSupport.GivenItem(items, 0), TsSupport.GivenItem(items, 1))
+        Case 6
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda5(TsSupport.GivenItem(items, 0), TsSupport.GivenItem(items, 1))
+        Case 7
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda6(TsSupport.ArraySlice(items, 0))
+        Case 8
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda7(TsSupport.ArraySlice(items, 0))
+        Case 9
+            TsSupport.LetAny result, SmallLanguage.TsLambdaSmallLanguageLambda8(TsSupport.GivenItem(items, 0))
+    End Select
+    If IsObject(result) Then Set ApplyAll = result Else ApplyAll = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ObjectText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ObjectText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ObjectText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ObjectText(items(i))
+        End If
+    Next
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).
+Public Function MapFromEntries(ByVal entries As Variant) As Object
+    Dim out As Object, pair As Variant
+    Set out = CreateObject("Scripting.Dictionary")
+    Set MapFromEntries = out
+    If IsNullish(entries) Then Exit Function
+    For Each pair In entries
+        If IsObject(pair(LBound(pair) + 1)) Then
+            Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        Else
+            out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        End If
+    Next
+End Function
+
+' A Dictionary's items as an array of Array(key, value) pairs (Object.entries(o), m.entries()).
+Public Function Entries(ByVal d As Object) As Variant
+    Dim out As Variant, key As Variant
+    out = Array()
+    For Each key In d.Keys
+        ArrayPush out, Array(key, d(key))
+    Next
+    Entries = out
+End Function
+
+' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
+Public Function IsRecord(ByVal value As Object) As Boolean
+    IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
+End Function
+
+' The name that a member of a class has in VBA, where Visual Basic refuses the one of TypeScript.
+Private Function OwnName(ByVal name As String) As String
+    Select Case name
+        Case "next": OwnName = "nextValue"
+        Case Else: OwnName = name
+    End Select
+End Function
+
+' An object as a variable for objects takes it: Nothing for undefined or null.
+Public Function ObjectOf(ByVal value As Variant) As Object
+    If IsObject(value) Then Set ObjectOf = value
+End Function
+
+' value.name where the kind of the value is not known: Empty for a key that is not there.
+Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
+    Dim out As Variant
+    If IsObject(value) Then
+        If value Is Nothing Then Err.Raise 91
+        If IsRecord(value) Then
+            If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
+        Else
+            LetAny out, CallByName(value, OwnName(name), VbGet)
+        End If
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        Err.Raise 91
+    ElseIf name = "length" Then
+        If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
+    End If
+    If IsObject(out) Then Set GetMember = out Else GetMember = out
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' What a rest parameter gets: the arguments given, without the missing ones at the end.
+Public Function RestItems(ParamArray items() As Variant) As Variant
+    Dim out As Variant, n As Long, i As Long
+    n = UBound(items)
+    Do While n >= 0
+        If Not IsMissing(items(n)) Or TypeName(items(n)) <> "Error" Then Exit Do
+        n = n - 1
+    Loop
+    out = Array()
+    For i = 0 To n
+        If IsMissing(items(i)) And TypeName(items(i)) = "Error" Then ArrayPush out, Empty Else ArrayPush out, items(i)
+    Next
+    RestItems = out
+End Function
+
+' One argument of a call whose arguments are an array (f(...xs)): missing when there are fewer.
+Public Function GivenItem(ByRef items As Variant, ByVal at As Long, Optional ByVal none As Variant) As Variant
+    Dim out As Variant
+    If at < ArrayLength(items) Then LetAny out, items(LBound(items) + at) Else out = none
+    If IsObject(out) Then Set GivenItem = out Else GivenItem = out
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' A copy of part of an array (xs.slice(start, end)); a negative position counts from the end.
+Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+    Dim out As Variant, n As Long, s As Long, e As Long, i As Long
+    out = Array()
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    e = Position(endAt, n, n)
+    For i = s To e - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    ArraySlice = out
+End Function
+
+' The item at a position of an array (xs.at(i)); Empty when out of range.
+Public Function ArrayAt(ByRef arr As Variant, Optional ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), True)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayAt = arr(LBound(arr) + i) Else ArrayAt = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
+End Function
+
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+        Exit Function
+    End If
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
+End Function
+
+' The largest of the values (Math.max), looking inside arrays. Of none it is the smallest number,
+' for -Infinity; with a Null among them it is Null, for NaN.
+Public Function MaxOf(ParamArray values() As Variant) As Variant
+    Dim v As Variant, item As Variant, started As Boolean
+    For Each v In values
+        If IsArray(v) Then
+            For Each item In v
+                If IsNull(item) Then MaxOf = Null: Exit Function
+                If Not started Or item > MaxOf Then MaxOf = item: started = True
+            Next
+        ElseIf IsNull(v) Then
+            MaxOf = Null: Exit Function
+        ElseIf Not started Or v > MaxOf Then
+            MaxOf = v: started = True
+        End If
+    Next
+    If Not started Then MaxOf = -1.79769313486231E+308
+End Function
+
+' One UTF-16 code unit of a text (s[i]); Empty when it has none there.
+Public Function StrItem(ByVal s As String, ByVal index As Double) As Variant
+    If index >= 0 And index < Len(s) Then StrItem = Mid$(s, index + 1, 1)
+End Function
+
+' Part of a string (s.slice(start, end)); a negative position counts from the end.
+Public Function StrSlice(ByVal s As String, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As String
+    Dim a As Long, b As Long
+    a = Position(startAt, Len(s), 0)
+    b = Position(endAt, Len(s), Len(s))
+    If b > a Then StrSlice = Mid$(s, a + 1, b - a)
+End Function
+
+' A regular expression (/pattern/flags), as a VBScript.RegExp.
+Public Function NewRegExp(ByVal pattern As String, Optional ByVal flags As String = "") As Object
+    Dim r As Object
+    Set r = CreateObject("VBScript.RegExp")
+    r.Pattern = RegExpPattern(pattern)
+    r.Global = InStr(flags, "g") > 0
+    r.IgnoreCase = InStr(flags, "i") > 0
+    r.Multiline = InStr(flags, "m") > 0
+    Set NewRegExp = r
+End Function
+
+' A pattern for VBScript.RegExp, whose . takes the end of a line and whose \s misses some spaces.
+Public Function RegExpPattern(ByVal pattern As String) As String
+    Const SPACES = "\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+    Dim i As Long, c As String, inside As Boolean
+    For i = 1 To Len(pattern)
+        c = Mid$(pattern, i, 1)
+        If c = "\" Then
+            i = i + 1
+            c = c & Mid$(pattern, i, 1)
+            If c = "\s" Then c = IIf(inside, SPACES, "[" & SPACES & "]")
+            If c = "\S" And Not inside Then c = "[^" & SPACES & "]"
+        ElseIf c = "[" Then
+            inside = True
+        ElseIf c = "]" Then
+            inside = False
+        ElseIf c = "." And Not inside Then
+            c = "[^\r\n\u2029\u2028]"
+        End If
+        RegExpPattern = RegExpPattern & c
+    Next
+End Function
+
+' One match as an array: the text matched, then what each group matched (Empty for none).
+Public Function MatchParts(ByVal found As Object) As Variant
+    Dim parts() As Variant, i As Long
+    ReDim parts(0 To found.SubMatches.Count)
+    parts(0) = found.Value
+    For i = 1 To found.SubMatches.Count
+        parts(i) = found.SubMatches(i - 1)
+    Next
+    MatchParts = parts
+End Function
+
+' r.exec(s): the first match and its groups, or Null.
+Public Function RegExpExec(ByVal r As Object, ByVal str As String) As Variant
+    Dim found As Object
+    Set found = r.Execute(str)
+    If found.Count = 0 Then RegExpExec = Null Else RegExpExec = MatchParts(found(0))
+End Function
+
+' s.match(r): every match of a global expression, else the first and its groups; Null for none.
+Public Function StrMatch(ByVal str As String, ByVal r As Object) As Variant
+    Dim found As Object, all() As Variant, i As Long
+    If Not r.Global Then
+        StrMatch = RegExpExec(r, str)
+        Exit Function
+    End If
+    Set found = r.Execute(str)
+    If found.Count = 0 Then
+        StrMatch = Null
+        Exit Function
+    End If
+    ReDim all(0 To found.Count - 1)
+    For i = 0 To found.Count - 1
+        all(i) = found(i).Value
+    Next
+    StrMatch = all
+End Function
+
+' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).
+Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Variant = "", Optional ByVal margin As String = "") As Variant
+    Dim inner As String, brk As String, out As String, item As Variant, key As Variant, i As Long
+    If VarType(indent) <> vbString Then indent = Space$(IIf(indent > 10, 10, indent))
+    inner = margin & indent
+    If Len(indent) > 0 Then brk = vbLf
+    If IsObject(value) Then
+        If value Is Nothing Then
+            JsonText = "null"
+            Exit Function
+        End If
+        If TypeName(value) <> "Dictionary" Then
+            JsonText = JsonText(JsonObject(value), indent, margin)
+            Exit Function
+        End If
+        For Each key In value.Keys
+            item = JsonText(value(key), indent, inner)
+            If Not IsEmpty(item) Then
+                If Len(out) > 0 Then out = out & "," & brk
+                out = out & IIf(Len(indent) > 0, inner, "") & JsonQuote(CStr(key)) & ":" & IIf(Len(indent) > 0, " ", "") & item
+            End If
+        Next
+        If Len(out) = 0 Then JsonText = "{}" Else JsonText = "{" & brk & out & brk & IIf(Len(indent) > 0, margin, "") & "}"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            item = JsonText(value(i), indent, inner)
+            If IsEmpty(item) Then item = "null"
+            If i > LBound(value) Then out = out & "," & brk
+            out = out & IIf(Len(indent) > 0, inner, "") & item
+        Next
+        If Len(out) = 0 Then JsonText = "[]" Else JsonText = "[" & brk & out & brk & IIf(Len(indent) > 0, margin, "") & "]"
+    ElseIf IsNull(value) Then
+        JsonText = "null"
+    ElseIf VarType(value) = vbString Then
+        JsonText = JsonQuote(value)
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then JsonText = "true" Else JsonText = "false"
+    ElseIf VarType(value) = vbDate Then
+        Err.Raise 5, , "A Date is local time, which JSON has no text for: write its fields"
+    ElseIf VarType(value) = vbDecimal Then
+        Err.Raise 13, , "A BigInt has no JSON"
+    ElseIf Not IsEmpty(value) Then
+        JsonText = JsonNumber(value)
+    End If
+End Function
+
+' Text as a JSON string.
+Public Function JsonQuote(ByVal text As String) As String
+    Dim i As Long, c As String, out As String
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        Select Case AscW(c)
+            Case 34, 92: out = out & "\" & c
+            Case 8: out = out & "\b"
+            Case 9: out = out & "\t"
+            Case 10: out = out & "\n"
+            Case 12: out = out & "\f"
+            Case 13: out = out & "\r"
+            Case 0 To 31: out = out & "\u" & LCase$(Right$("000" & Hex$(AscW(c)), 4))
+            Case Else: out = out & c
+        End Select
+    Next
+    JsonQuote = """" & out & """"
+End Function
+
+' A number as TypeScript writes it: the shortest text that reads back as the same number.
+Public Function JsonNumber(ByVal value As Variant) As String
+    Dim x As Double, s As String, digits As String, point As Long, n As Long
+    x = Abs(CDbl(value))
+    If x = Fix(x) And x < 1E+15 Then
+        JsonNumber = Format$(value, "0")
+        Exit Function
+    End If
+    ' The first 15 digits, and where the decimal point stands after them.
+    s = Trim$(Str$(x))
+    n = InStr(s, "E")
+    If n > 0 Then
+        point = CLng(Mid$(s, n + 1))
+        s = Left$(s, n - 1)
+    End If
+    n = InStr(s, ".")
+    If n = 0 Then n = Len(s) + 1
+    point = point + n - 1
+    digits = Replace(s, ".", "")
+    Do While Left$(digits, 1) = "0"
+        digits = Mid$(digits, 2)
+        point = point - 1
+    Loop
+    ' Most need no more; a very small number has fewer digits, the largest cannot be rounded up.
+    If x < 1E-307 Or x > 1.797693134862315E+308 Then
+        ExactDigits x, digits, point
+    ElseIf Val("." & digits & "E" & point) <> x Then
+        ExactDigits x, digits, point
+    End If
+    Do While Right$(digits, 1) = "0"
+        digits = Left$(digits, Len(digits) - 1)
+    Loop
+    n = Len(digits)
+    If n <= point And point <= 21 Then
+        s = digits & String$(point - n, "0")
+    ElseIf point > 0 And point <= 21 Then
+        s = Left$(digits, point) & "." & Mid$(digits, point + 1)
+    ElseIf point > -6 And point <= 0 Then
+        s = "0." & String$(-point, "0") & digits
+    Else
+        s = Left$(digits, 1) & IIf(n > 1, "." & Mid$(digits, 2), "") & "e" & IIf(point > 0, "+", "-") & Abs(point - 1)
+    End If
+    JsonNumber = IIf(value < 0, "-", "") & s
+End Function
+
+' The fewest digits that read back as x, and where the decimal point stands after them.
+Public Sub ExactDigits(ByVal x As Double, ByRef digits As String, ByRef point As Long)
+    Dim m As Double, power As Long, high As Double, all As Variant, part As Variant, scaled As Variant, exponent As Long, partExponent As Long, n As Long, k As Long, t As Variant, size As Long
+    ' x is m * 2 ^ power, m a whole number.
+    power = Int(Log(x) / Log(2#)) - 52
+    If power < -1074 Then power = -1074
+    If power < -500 Then m = x * 2# ^ 500 / 2# ^ (power + 500) Else m = x / 2# ^ power
+    If m <> Fix(m) Then
+        m = m * 2
+        power = power - 1
+    End If
+    high = Fix(m / 67108864#)
+    all = CDec(high) * CDec(67108864) + CDec(m - high * 67108864#)
+    ' 2 ^ power as a number from 1 to 10 and a power of ten, to 27 digits.
+    scaled = CDec(1)
+    part = CDec(IIf(power < 0, 5, 2))
+    If power < 0 Then partExponent = -1
+    n = Abs(power)
+    Do While n > 0
+        If n Mod 2 = 1 Then
+            scaled = scaled * part
+            exponent = exponent + partExponent
+            If scaled >= 10 Then
+                scaled = scaled / CDec(10)
+                exponent = exponent + 1
+            End If
+        End If
+        part = part * part
+        partExponent = 2 * partExponent
+        If part >= 10 Then
+            part = part / CDec(10)
+            partExponent = partExponent + 1
+        End If
+        n = n \ 2
+    Loop
+    all = all * scaled
+    size = Len(CStr(Fix(all)))
+    For n = IIf(x < 1E-307, 1, 16) To 17
+        If size > n Then t = all / CDec(10 ^ (size - n)) Else t = all * CDec(10 ^ (n - size))
+        ' (Halfway between two, the even one.)
+        If t - Fix(t) = CDec(0.5) Then t = 2 * Fix((t + CDec(1)) / 2) Else t = Fix(t + CDec(0.5))
+        For k = 0 To 2
+            digits = CStr(t + Choose(k + 1, 0, 1, -1))
+            point = size + exponent + Len(digits) - n
+            ' (Rounded up, the largest number has no such text of 16 digits.)
+            If Not (point = 309 And Left$(digits & "0", 17) > "17976931348623158") Then
+                If Val("." & digits & "E" & point) = x Then Exit Sub
+            End If
+        Next
+    Next
+End Sub
+
+' What an object of a class has for JSON: what its toJSON gives, or its fields.
+Public Function JsonObject(ByVal value As Object) As Variant
+    Dim out As Variant
+    Select Case TypeName(value)
+        Case "Lexer"
+            Err.Raise 5, , "Lexer: its field src is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "Parser"
+            Err.Raise 5, , "Parser: its field lexer is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "TsError"
+            out = Array(NewObject("name", value.name, "message", value.message))
+        Case "TsSyntaxError"
+            out = Array(NewObject("message", value.message, "name", value.name))
+        Case "TsReferenceError"
+            out = Array(NewObject("message", value.message, "name", value.name))
+        Case "TsTypeError"
+            out = Array(NewObject("message", value.message, "name", value.name))
+        Case Else
+            Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
+    End Select
+    If IsObject(out(0)) Then Set JsonObject = out(0) Else JsonObject = out(0)
+End Function
+
+' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
+Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
+    Dim source As String, description As String
+    If number = 0 Then number = vbObjectError + 513
+    source = TypeName(value)
+    description = ErrorText(value)
+    ErrorHeld True, value, number, source, description
+    Err.Raise number, source, description
+End Sub
+
+' Whether the error a handler has comes from ThrowValue; target is then the value thrown.
+Public Function TakeThrown(ByRef target As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    TakeThrown = ErrorHeld(False, target, number, source, description)
+End Function
+
+' Keeps the value being thrown, or gives it back (once) for the error that carries it.
+Private Function ErrorHeld(ByVal keep As Boolean, ByRef value As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    Static held As Variant, heldNumber As Long, heldSource As String, heldDescription As String
+    If keep Then
+        If IsObject(value) Then Set held = value Else held = value
+        heldNumber = number
+        heldSource = source
+        heldDescription = description
+    Else
+        If heldNumber <> 0 And number = heldNumber And source = heldSource And description = heldDescription Then
+            If IsObject(held) Then Set value = held Else value = held
+            ErrorHeld = True
+        End If
+        held = Empty
+        heldNumber = 0
+    End If
+End Function
+
+' The Description of an error that carries a value: its message, or the value as text.
+Private Function ErrorText(ByVal value As Variant) As String
+    If Not IsObject(value) Then
+        ErrorText = ToText(value)
+        Exit Function
+    End If
+    ErrorText = TypeName(value)
+    On Error Resume Next
+    If ErrorText = "Dictionary" Then
+        If value.Exists("message") Then ErrorText = value("message")
+    Else
+        ErrorText = value.message
+    End If
+End Function
+
+' A value as text, where an object may have a toString of its own.
+Public Function ObjectText(ByVal value As Variant) As String
+    ObjectText = ToText(value)
+    If Not IsObject(value) Then Exit Function
+    If value Is Nothing Then Exit Function
+    If TypeName(value) = "Dictionary" Then Exit Function
+    On Error Resume Next
+    ObjectText = value.toString()
+End Function
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
+Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        Add = a + b
+    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
+        Add = ToText(a) & ToText(b)
+    ElseIf IsNull(a) Or IsNull(b) Then
+        Add = Null
+    Else
+        Add = ToNumber(a) + ToNumber(b)
+    End If
+End Function
+
+' A new TsReferenceError, made with the arguments of its TypeScript constructor (new TsReferenceError(...)).
+Public Function NewTsReferenceError(Optional ByVal a1 As Variant) As TsReferenceError
+    Set NewTsReferenceError = New TsReferenceError
+    NewTsReferenceError.Init a1
+End Function
+
+' A new TsTypeError, made with the arguments of its TypeScript constructor (new TsTypeError(...)).
+Public Function NewTsTypeError(Optional ByVal a1 As Variant) As TsTypeError
+    Set NewTsTypeError = New TsTypeError
+    NewTsTypeError.Init2 a1
+End Function
+
+' A new Parser, made with the arguments of its TypeScript constructor (new Parser(...)).
+Public Function NewParser(ByVal a1 As Variant) As Parser
+    Set NewParser = New Parser
+    NewParser.Init3 a1
+End Function
+
+' A new Lexer, made with the arguments of its TypeScript constructor (new Lexer(...)).
+Public Function NewLexer(ByVal a1 As Variant) As Lexer
+    Set NewLexer = New Lexer
+    NewLexer.Init4 a1
+End Function
+
+' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
+Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
+    Set NewTsError = New TsError
+    NewTsError.Init5 a1
+End Function
+
+' A new TsSyntaxError, made with the arguments of its TypeScript constructor (new TsSyntaxError(...)).
+Public Function NewTsSyntaxError(Optional ByVal a1 As Variant) As TsSyntaxError
+    Set NewTsSyntaxError = New TsSyntaxError
+    NewTsSyntaxError.Init6 a1
+End Function

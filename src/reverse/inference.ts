@@ -332,7 +332,8 @@ export class TypeInference {
 				return (e as Made).loose && item ? { ...item, missing: true } : item;
 			}
 			if (object?.dict === 'record') return this.field(object, keyOf(e.property));
-			if ((object?.name === 'String' || object?.plain) && !object.array) return STRING;
+			if ((object?.name === 'String' || object?.plain) && !object.array)
+				return (e as Made).loose ? { ...STRING, missing: true } : STRING;
 			return object?.array
 				? object.rank > 1
 					? { ...object, rank: object.rank - 1 }

@@ -22,7 +22,9 @@ function jump(body: readonly B.Statement[], state: string): boolean {
 }
 
 export class MachineBlocks {
-	private readonly stack: { kind: Block; value: string; slot?: number }[] = [];
+	private readonly stack: { kind: Block; value: string; line: number; slot?: number }[] = [];
+	/** The first line of the block closed last. */
+	private closed = -1;
 	private collection: { slot: number; source: string } | undefined;
 	constructor(
 		private readonly st: StatementWriter,
@@ -61,13 +63,14 @@ export class MachineBlocks {
 
 	private start(kind: Block, header: string, value = '') {
 		this.st.emit(header);
+		const line = this.st.w.last;
 		this.st.w.indent();
-		this.stack.push({ kind, value });
+		this.stack.push({ kind, value, line });
 		return true;
 	}
 
 	private close(header: string) {
-		this.stack.pop();
+		this.closed = this.stack.pop()?.line ?? -1;
 		this.st.w.dedent();
 		this.st.emit(header);
 		return true;
@@ -184,7 +187,7 @@ export class MachineBlocks {
 					close.args.length
 				)
 					return bad();
-				this.stack.pop();
+				this.closed = this.stack.pop()?.line ?? -1;
 				return true;
 			}
 			case 'if':
@@ -285,6 +288,10 @@ export class MachineBlocks {
 				if (!edge) return bad();
 				this.st.emit(role === 'exitDo' ? 'Exit Do' : 'Exit For');
 				return true;
+			case 'past':
+				// Resume Next is past the loop only when it is on one line.
+				if (empty && this.closed >= 0) this.st.w.fold(this.closed);
+				return empty || bad();
 			case 'endFor':
 			case 'endDo':
 			case 'endWhile':

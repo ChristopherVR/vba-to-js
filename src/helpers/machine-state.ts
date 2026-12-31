@@ -18,7 +18,7 @@ import { countAs, countedType, counterVt } from './for-bounds';
 import { dropLoop, syncObjects } from './lifetime';
 import { refusedElement, type AnyClass } from './object-checks';
 import { session } from './session';
-import { brokenCursor, keeping } from './broken-loop';
+import { brokenCursor, nextItem } from './broken-loop';
 import { ArrayCursor, endLast, leftOpen } from './loop-cursor';
 import { checkVariable, each, type EachMode } from './loops';
 import type { Ref } from './types';
@@ -96,15 +96,10 @@ class MachineState {
 			return item;
 		};
 		if (cursor instanceof ForEachCursor) {
-			const more = cursor.next();
-			// The Next of a loop that did not start; the program goes on after it.
-			if (!more && cursor.broken) session().err.capture(new VbaRuntimeError(92));
+			const more = nextItem(cursor, target, none);
 			if (more instanceof Promise) return notSupported('Asynchronous For Each');
-			if (cursor.broken) {
-				// It empties a Variant only.
-				if (!more && none === undefined && !keeping.has(cursor)) target.value = undefined;
-				return more;
-			}
+			// The one turn of a loop that could not start has the element as it was.
+			if (cursor.broken) return more;
 			target.value = more ? held(fromVariant(cursor.current)) : none;
 			return more;
 		}

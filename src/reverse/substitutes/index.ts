@@ -218,7 +218,8 @@ export class Substitutes {
 				e.right.value === ''
 			)
 				return this.x.write(e.left);
-			if (e.operator === '??') return this.conditional.coalesce(e);
+			if (e.operator === '??')
+				return this.library.strings.orNoText(e) ?? this.conditional.coalesce(e);
 			return this.conditional.shortCircuit(e);
 		}
 		if (e.operator === 'in') return this.collections.has(e);
