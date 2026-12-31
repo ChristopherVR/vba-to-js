@@ -75,8 +75,8 @@ Public Function eachValue(ByVal f As Object) As Double
     Next
     result2 = 0
     For i2 = LBound(mapped) To UBound(mapped)
-        Dim a As Variant
-        TsSupport.LetAny a, result2
+        Dim a As Double
+        a = result2
         Dim b As Variant
         TsSupport.LetAny b, mapped(i2)
         TsSupport.LetAny result2, TsSupport.Add(a, b)

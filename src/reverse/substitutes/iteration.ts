@@ -217,7 +217,8 @@ export class IterationWriter {
 			const letters = this.support.call('StrLetters');
 			return { header: `For Each ${element} In ${letters}(${value})`, item: null, kind: 'For' };
 		}
-		return { header: `For Each ${element} In ${value}`, item: null, kind: 'For' };
+		const items = this.x.sub.unknown.walked(right, value);
+		return { header: `For Each ${element} In ${items}`, item: null, kind: 'For' };
 	}
 
 	/** How `for ... in` walks a value's keys. */

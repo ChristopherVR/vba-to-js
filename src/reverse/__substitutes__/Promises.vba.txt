@@ -398,9 +398,9 @@ Public Function ToText(ByVal value As Variant) As String
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
             If IsObject(value(i)) Then
-                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+                If Not value(i) Is Nothing Then ToText = ToText & ObjectText(value(i))
             ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
-                ToText = ToText & ToText(value(i))
+                ToText = ToText & ObjectText(value(i))
             End If
         Next
     ElseIf IsEmpty(value) Then
@@ -420,9 +420,9 @@ Public Function JoinText(ByVal items As Variant, ByVal separator As String) As S
     For i = LBound(items) To UBound(items)
         If i > LBound(items) Then JoinText = JoinText & separator
         If IsObject(items(i)) Then
-            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+            If Not items(i) Is Nothing Then JoinText = JoinText & ObjectText(items(i))
         ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
-            JoinText = JoinText & ToText(items(i))
+            JoinText = JoinText & ObjectText(items(i))
         End If
     Next
 End Function
@@ -1128,6 +1128,16 @@ Private Function ErrorText(ByVal value As Variant) As String
     Else
         ErrorText = value.message
     End If
+End Function
+
+' A value as text, where an object may have a toString of its own.
+Public Function ObjectText(ByVal value As Variant) As String
+    ObjectText = ToText(value)
+    If Not IsObject(value) Then Exit Function
+    If value Is Nothing Then Exit Function
+    If TypeName(value) = "Dictionary" Then Exit Function
+    On Error Resume Next
+    ObjectText = value.toString()
 End Function
 
 ' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).

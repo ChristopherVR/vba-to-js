@@ -32,19 +32,7 @@ export function annotated(
 function contextual(n: B.Node, t: VbaType, ctx: ModuleContext): VbaType {
 	if (!ctx.handwritten || !isPlain(t) || (n as B.Identifier).typeAnnotation) return t;
 	const given = ctx.program.statics.given(n);
-	return isStructured(given) && !given.promise ? heldInVariant(given, ctx) : t;
-}
-
-/** The same type, of a Variant that need not hold the object. */
-function heldInVariant(t: VbaType, ctx: ModuleContext): VbaType {
-	const cls = t.base ?? (ctx.program.classes.has(t.name.toLowerCase()) ? t.name : null);
-	return {
-		...VARIANT,
-		...(t.list && { list: t.list }),
-		...(t.dict && { dict: t.dict }),
-		...(t.shape && { shape: t.shape }),
-		...(cls && { base: cls }),
-	};
+	return isStructured(given) && !given.promise ? ctx.program.inVariant(given) : t;
 }
 
 export const arraySuffix = (t: VbaType): string => (t.array ? '()' : '');
@@ -214,7 +202,7 @@ export class ParameterWriter {
 			// `x?: T` is undefined when left out: a Variant that is Empty then, as IsNullish expects.
 			if (this.ctx.handwritten && !t.array) {
 				const missing = isMissing(name, t);
-				t = heldInVariant(t, this.ctx);
+				t = this.ctx.program.inVariant(t);
 				this.setup.push((st) => st.emit(`If ${missing} Then ${name} = Empty`));
 			}
 		}

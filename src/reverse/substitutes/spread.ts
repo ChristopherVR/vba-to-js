@@ -45,7 +45,7 @@ export class SpreadWriter {
 		const { support } = this.x.ctx.generated;
 		if (t?.dict === 'map') return `${support.call('Entries')}(${this.x.text(e)})`;
 		if (isString(t)) return `${support.call('StrLetters')}(${this.x.text(e)})`;
-		return this.x.text(e);
+		return this.x.sub.unknown.walked(e, this.x.text(e));
 	}
 
 	/** A spread argument as the argument texts it stands for. */

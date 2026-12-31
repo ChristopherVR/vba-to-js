@@ -120,6 +120,8 @@ export class OperatorWriter {
 		if (this.x.types.isForeign(e)) return false;
 		const t = this.x.kindOf(e);
 		if (!t || isPlain(t) || (t.missing && !t.object)) return true;
+		// A Variant that holds an object of a class or a Dictionary.
+		if (!t.object && (t.base || t.dict)) return true;
 		const at = bare(e);
 		return at.type === 'MemberExpression' && this.x.sub.collections.json.isLoose(at);
 	}

@@ -88,9 +88,16 @@ export interface VbaType {
 	readonly callable?: boolean;
 	/** What calling the function gives. */
 	readonly returns?: () => VbaType | null;
+	/** What each argument of the function is, where its type says so. */
+	readonly takes?: Takes;
+	/** The type arguments of an object of a generic class: `Store<State>`. */
+	readonly args?: readonly B.TSType[];
 	/** A value the host gives. */
 	readonly foreign?: boolean;
 }
+
+/** The type of an argument by its place. */
+export type Takes = (at: number) => VbaType | null;
 
 export interface PatternFacts {
 	readonly flags?: string;
@@ -212,6 +219,19 @@ export function heldArray(t: VbaType): VbaType {
 			: { ...t, array: false, rank: 0, nullable: false };
 	const held = listType(t.rank > 1 ? heldArray(item) : item);
 	return t.nullable ? { ...held, nullable: true } : held;
+}
+
+/** The same type, of a Variant that need not hold the object; `isClass` knows the program's classes. */
+export function heldInVariant(t: VbaType, isClass: (name: string) => boolean): VbaType {
+	const cls = t.base ?? (isClass(t.name) ? t.name : null);
+	return {
+		...VARIANT,
+		...(t.list && { list: t.list }),
+		...(t.dict && { dict: t.dict }),
+		...(t.shape && { shape: t.shape }),
+		...(cls && { base: cls }),
+		...(cls && t.args && { args: t.args }),
+	};
 }
 
 /** A Variant of texts, numbers and booleans. */

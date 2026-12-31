@@ -41,6 +41,7 @@ import { matchForms, regexpForms, type RegexpForms } from './regexps';
 import { restConstructors } from './rest-constructors';
 import { Statics } from './statics';
 import { symbols } from './symbols';
+import { filledPlaces } from './filled-places';
 import { typeParameters } from './type-parameters';
 import { libraryTypes } from './type-names';
 import type { NameAllocator } from '../names-alloc';
@@ -82,6 +83,7 @@ export function desugar(
 	libraryValues(project);
 	libraryMethods(project);
 	dateMethods(project);
+	filledPlaces(project);
 	lastItems(project);
 	firstItems(project);
 	// Before the symbols that are values: one that only names members is a name.

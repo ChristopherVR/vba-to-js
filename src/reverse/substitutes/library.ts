@@ -267,6 +267,10 @@ export class LibraryWriter {
 			return atom(`${this.support.call('Entries')}(${this.x.text(a)})`);
 		if (t?.dict) return atom(`${wrap(this.x.write(a), PREC.atom)}.Keys`);
 		if (isString(t)) return atom(`${this.support.call('StrLetters')}(${this.x.text(a)})`);
+		if (this.x.types.isUnknown(a))
+			return atom(
+				`${this.support.call('ArrayConcat')}(${this.x.sub.unknown.walked(a, this.x.text(a))})`,
+			);
 		return atom(`${this.support.call('ArraySlice')}(${this.x.text(a)})`);
 	}
 

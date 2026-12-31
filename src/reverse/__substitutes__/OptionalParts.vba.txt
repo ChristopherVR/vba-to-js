@@ -492,6 +492,7 @@ Public Function NewSet(Optional ByVal items As Variant) As Object
     Dim d As Object, item As Variant
     Set d = CreateObject("Scripting.Dictionary")
     If Not IsMissing(items) Then
+        If IsNullish(items) Then items = Array()
         For Each item In items
             d(item) = Empty
         Next
@@ -590,6 +591,8 @@ End Function
 Public Function MapFromEntries(ByVal entries As Variant) As Object
     Dim out As Object, pair As Variant
     Set out = CreateObject("Scripting.Dictionary")
+    Set MapFromEntries = out
+    If IsNullish(entries) Then Exit Function
     For Each pair In entries
         If IsObject(pair(LBound(pair) + 1)) Then
             Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
@@ -597,7 +600,6 @@ Public Function MapFromEntries(ByVal entries As Variant) As Object
             out(pair(LBound(pair))) = pair(LBound(pair) + 1)
         End If
     Next
-    Set MapFromEntries = out
 End Function
 
 ' A Dictionary's items as an array of Array(key, value) pairs (Object.entries(o), m.entries()).
@@ -813,6 +815,14 @@ Public Function IsRecord(ByVal value As Object) As Boolean
     IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
 End Function
 
+' The name that a member of a class has in VBA, where Visual Basic refuses the one of TypeScript.
+Private Function OwnName(ByVal name As String) As String
+    Select Case name
+        Case "next": OwnName = "nextValue"
+        Case Else: OwnName = name
+    End Select
+End Function
+
 ' An object as a variable for objects takes it: Nothing for undefined or null.
 Public Function ObjectOf(ByVal value As Variant) As Object
     If IsObject(value) Then Set ObjectOf = value
@@ -833,9 +843,9 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
     If IsObject(value) Then
         If value Is Nothing Then Err.Raise 91
         If IsRecord(value) Then
-            LetAny out, DictGet(value, name)
+            If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
-            LetAny out, CallByName(value, name, VbGet)
+            LetAny out, CallByName(value, OwnName(name), VbGet)
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91

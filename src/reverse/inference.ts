@@ -140,7 +140,8 @@ export class TypeInference {
 				const date = this.x.sub.dates.type(e);
 				if (date) return date;
 				if (name === 'RegExp' && this.ctx.handwritten) return RegularExpressions.typeOf(e);
-				return typeNamed(name, true);
+				const args = argumentsOf(e);
+				return { ...typeNamed(name, true), ...(args.length && { args }) };
 			}
 			case 'Identifier': {
 				if (e.name === 'Nothing') return typeNamed('Object', true);
@@ -224,6 +225,7 @@ export class TypeInference {
 			case 'AwaitExpression':
 				return this.kindOf(e.argument);
 			case 'TSAsExpression':
+			case 'TSTypeAssertion':
 				return this.cast(e);
 			case 'TSNonNullExpression': {
 				const t = this.kindOf(e.expression);
@@ -281,7 +283,7 @@ export class TypeInference {
 	}
 
 	/** `e as NotFound`: the class the program says, for a value VBA knows nothing of. */
-	private cast(e: B.TSAsExpression): VbaType | null {
+	private cast(e: B.TSAsExpression | B.TSTypeAssertion): VbaType | null {
 		const own = this.kindOf(e.expression);
 		if (!this.ctx.handwritten || own?.json) return own;
 		if (own?.dict || own?.list || own?.array) {
@@ -293,7 +295,7 @@ export class TypeInference {
 		}
 		if (own && own.name !== 'Variant' && own.name !== 'Object' && !own.object) return own;
 		const said = this.ctx.program.typeOf(e.typeAnnotation);
-		if (said?.name === 'Date') return said;
+		if (said?.name === 'Date' || said?.callable) return said;
 		return said?.object && this.ctx.program.classes.has(lower(said.base ?? said.name)) ? said : own;
 	}
 
@@ -483,9 +485,6 @@ export class TypeInference {
 
 	/** The class of an object expression, when its type names one of the program. */
 	classOf(e: B.Node): ClassInfo | null {
-		const t = this.kindOf(e);
-		return t?.object || t?.base
-			? (this.ctx.program.classes.get(lower(t.base ?? t.name)) ?? null)
-			: null;
+		return this.ctx.program.classOf(this.kindOf(e));
 	}
 }

@@ -3,6 +3,7 @@
 // (`s.indexOf(t)` is `InStr(1, s, t, vbBinaryCompare) - 1`). Comparisons are binary (case
 // sensitive), as in TypeScript.
 import type * as B from '@babel/types';
+import { find } from '../desugar/rewrite';
 import type { ExpressionWriter } from '../expressions';
 import { atom, binaryOut, PREC, stringOut, wrap, type Out } from '../syntax';
 import { listType, typeNamed, VARIANT, type VbaType } from '../types';
@@ -65,6 +66,21 @@ export class StringMethods {
 
 	private indexOf(receiver: string, needle: string, position?: string): string {
 		return `${this.support.call('StrIndexOf')}(${receiver}, ${needle}${position === undefined ? '' : `, ${position}`})`;
+	}
+
+	/** Whether a replacement may hold `$&`, `$$` and the like, which VBA's Replace takes as they are. */
+	private hasPattern(by: B.Expression): boolean {
+		const has = (n: B.Node): boolean =>
+			find(n, (c): c is B.StringLiteral | B.TemplateElement =>
+				/\$[$&`']/.test(
+					c.type === 'StringLiteral' ? c.value : c.type === 'TemplateElement' ? c.value.raw : '',
+				),
+			).length > 0;
+		if (by.type === 'StringLiteral') return has(by);
+		if (!this.x.ctx.handwritten) return false;
+		return this.x.ctx.program.files.some(
+			(m) => m.handwritten && !!m.source.program && has(m.source.program),
+		);
 	}
 
 	/** A string method call, or null when the name is not one. */
@@ -140,6 +156,10 @@ export class StringMethods {
 			}
 			case 'replace':
 			case 'replaceAll': {
+				if (args[1] && this.hasPattern(args[1]))
+					return atom(
+						`${this.support.call('StrReplace')}(${str}, ${a(0)}, ${a(1)}, ${name === 'replace' ? 'False' : 'True'})`,
+					);
 				const count = name === 'replace' ? ', 1, 1' : '';
 				return atom(`Replace(${str}, ${a(0)}, ${a(1)}${count})`);
 			}

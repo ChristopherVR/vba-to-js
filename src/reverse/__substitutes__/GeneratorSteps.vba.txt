@@ -301,8 +301,8 @@ Public Function moveNext() As Boolean
                 Next
                 result3 = 0
                 For i3 = LBound(mapped) To UBound(mapped)
-                    Dim a As Variant
-                    TsSupport.LetAny a, result3
+                    Dim a As Double
+                    a = result3
                     Dim b As Variant
                     TsSupport.LetAny b, mapped(i3)
                     TsSupport.LetAny result3, TsSupport.Add(a, b)
@@ -1303,6 +1303,15 @@ Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
     JsRemainder = a - Fix(a / b) * b
 End Function
 
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
 ' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
 Public Function IsTruthy(ByVal value As Variant) As Boolean
     If IsObject(value) Then
@@ -1400,6 +1409,8 @@ End Function
 Public Function MapFromEntries(ByVal entries As Variant) As Object
     Dim out As Object, pair As Variant
     Set out = CreateObject("Scripting.Dictionary")
+    Set MapFromEntries = out
+    If IsNullish(entries) Then Exit Function
     For Each pair In entries
         If IsObject(pair(LBound(pair) + 1)) Then
             Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
@@ -1407,7 +1418,6 @@ Public Function MapFromEntries(ByVal entries As Variant) As Object
             out(pair(LBound(pair))) = pair(LBound(pair) + 1)
         End If
     Next
-    Set MapFromEntries = out
 End Function
 
 ' A Dictionary's items as an array of Array(key, value) pairs (Object.entries(o), m.entries()).

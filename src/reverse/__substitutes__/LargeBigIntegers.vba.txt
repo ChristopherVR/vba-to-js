@@ -268,7 +268,7 @@ Public Sub programs()
     Debug.Print CStr(TsSupport.BigText(r("id"))) & " " & TsSupport.ToText(TsSupport.BigCompare(r("id"), 5) > 0) & " " & TsSupport.ToText(TsSupport.BigSame(r("id"), TsSupport.BigAdd(TsSupport.BigPower(CDec(2), CDec(70)), CDec(1)))) & " " & Join(TsSupport.BigTexts(Array(TsSupport.BigPower(CDec(2), CDec(65)), CDec(7))), "+")
     Dim seen As Object
     Set seen = TsSupport.NewSet()
-    seen(TsSupport.BigText(TsSupport.BigPower(CDec(2), CDec(90)))) = True
+    seen(TsSupport.BigText(TsSupport.BigPower(CDec(2), CDec(90)))) = Empty
     Debug.Print TsSupport.ToText(seen.Exists(TsSupport.BigText(TsSupport.BigPower(CDec(2), CDec(90)))))
     Dim big
     big = TsSupport.BigPower(CDec(10), CDec(40))
@@ -410,6 +410,7 @@ Public Function NewSet(Optional ByVal items As Variant) As Object
     Dim d As Object, item As Variant
     Set d = CreateObject("Scripting.Dictionary")
     If Not IsMissing(items) Then
+        If IsNullish(items) Then items = Array()
         For Each item In items
             d(item) = Empty
         Next

@@ -110,11 +110,11 @@ Private Sub Initialise()
     Dim i As Long
     result = 0
     For i = LBound(items) To UBound(items)
-        Dim a As Variant
-        TsSupport.LetAny a, result
+        Dim a As Double
+        a = result
         Dim b As Double
         b = items(i)
-        TsSupport.LetAny result, a + b
+        result = a + b
     Next
     Cfg_total = result
 End Sub
@@ -237,15 +237,6 @@ Public Function IsTruthy(ByVal value As Variant) As Boolean
         IsTruthy = value <> 0
     End If
 End Function
-
-' Stores a value of any kind: with Set when it is an object.
-Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
-    If IsObject(value) Then
-        Set target = value
-    Else
-        target = value
-    End If
-End Sub
 
 ' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
 Public Function NewObject(ParamArray pairs() As Variant) As Object

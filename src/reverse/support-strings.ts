@@ -64,6 +64,36 @@ Public Function StrAt(ByVal s As String, Optional ByVal index As Variant) As Var
 	If i >= 0 Then StrAt = Mid$(s, i + 1, 1)
 End Function`,
 	),
+	StrReplace: P(
+		[],
+		`' s.replace(find, by) of texts: $& in by is the text found, $$ a dollar, and $ with a quote what
+' stands before or after it.
+Public Function StrReplace(ByVal s As String, ByVal find As String, ByVal by As String, ByVal all As Boolean) As String
+	Dim at As Long, start As Long, i As Long
+	start = 1
+	at = InStr(s, find)
+	Do While at > 0
+		StrReplace = StrReplace & Mid$(s, start, at - start)
+		i = 1
+		Do While i <= Len(by)
+			Select Case Mid$(by, i, 2)
+				Case "$$": StrReplace = StrReplace & "$"
+				Case "$&": StrReplace = StrReplace & find
+				Case "$" & ChrW$(96): StrReplace = StrReplace & Left$(s, at - 1)
+				Case "$'": StrReplace = StrReplace & Mid$(s, at + Len(find))
+				Case Else
+					StrReplace = StrReplace & Mid$(by, i, 1)
+					i = i - 1
+			End Select
+			i = i + 2
+		Loop
+		start = at + Len(find)
+		If Not all Or start > Len(s) Then Exit Do
+		at = InStr(IIf(Len(find) = 0, start + 1, start), s, find)
+	Loop
+	StrReplace = StrReplace & Mid$(s, start)
+End Function`,
+	),
 	StrCharAt: P(
 		['ElementIndex'],
 		`' One UTF-16 code unit at a position (s.charAt(i)); an empty String when out of range.

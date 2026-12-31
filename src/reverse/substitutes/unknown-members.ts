@@ -11,6 +11,11 @@ type Member = B.MemberExpression | B.OptionalMemberExpression;
 /** At most this many arguments go through `CallMember`. */
 const ARGUMENTS = 6;
 
+/** Methods that a Map, a Set or an array has where nothing says what the value is. */
+const COLLECTION: ReadonlySet<string> = new Set([
+	...['has', 'get', 'set', 'add', 'delete', 'clear', 'keys', 'values', 'entries', 'forEach'],
+]);
+
 export class UnknownMembers {
 	constructor(private readonly x: ExpressionWriter) {}
 
@@ -25,7 +30,8 @@ export class UnknownMembers {
 		const key = e.property;
 		if (e.computed ? !this.x.isString(key) : key.type !== 'Identifier') return null;
 		const name = keyOf(key, e.computed);
-		if (name !== null && !this.x.ctx.program.keys.mayBeKey(name)) return null;
+		const isKnown = name === 'size' || (name !== null && COLLECTION.has(name));
+		if (name !== null && !isKnown && !this.x.ctx.program.keys.mayBeKey(name)) return null;
 		if (!this.x.types.isUnknown(e.object)) return null;
 		return { object: e.object, key: key as B.Expression };
 	}
@@ -62,6 +68,16 @@ export class UnknownMembers {
 		if (callee.type !== 'MemberExpression' || callee.computed) return null;
 		if (args.length > ARGUMENTS || args.some((a) => a.type === 'SpreadElement')) return null;
 		const at = this.lookup(callee);
+		if (
+			at &&
+			(callee.property as B.Identifier).name === 'at' &&
+			!this.x.ctx.program.keys.isKey('at')
+		) {
+			const value = atom(
+				`${this.support.call('ItemAt')}(${this.x.text(at.object)}, ${this.x.calls.args(args, undefined, true) || '0'})`,
+			);
+			return { value, statement: `Call ${value.text}` };
+		}
 		if (!at || !this.mayCall(callee)) return null;
 		this.note(callee);
 		const list = [
@@ -75,7 +91,23 @@ export class UnknownMembers {
 
 	/** Whether an object literal may hold a function of that name: else a method is meant. */
 	private mayCall(callee: B.MemberExpression): boolean {
-		return this.x.ctx.program.keys.isKey((callee.property as B.Identifier).name);
+		const { name } = callee.property as B.Identifier;
+		return COLLECTION.has(name) || this.x.ctx.program.keys.isKey(name);
+	}
+
+	/** What a loop or a spread walks of `e`, written as `text`: a Map gives its entries. */
+	walked(e: B.Expression, text: string): string {
+		return this.x.types.isUnknown(e) ? `${this.support.call('Walked')}(${text})` : text;
+	}
+
+	/** The values that `forEach` walks of `e`. */
+	values(e: B.Expression): string {
+		return `${this.support.call('ValuesOf')}(${this.x.text(e)})`;
+	}
+
+	/** The keys that go with them. */
+	places(e: B.Expression): string {
+		return `${this.support.call('PlacesOf')}(${this.x.text(e)})`;
 	}
 
 	private note(e: B.Node): void {

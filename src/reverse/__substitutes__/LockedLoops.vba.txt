@@ -210,6 +210,15 @@ Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
     JsRemainder = a - Fix(a / b) * b
 End Function
 
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
 ' Stores a value of any kind: with Set when it is an object.
 Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
     If IsObject(value) Then
@@ -238,6 +247,7 @@ Public Function NewSet(Optional ByVal items As Variant) As Object
     Dim d As Object, item As Variant
     Set d = CreateObject("Scripting.Dictionary")
     If Not IsMissing(items) Then
+        If IsNullish(items) Then items = Array()
         For Each item In items
             d(item) = Empty
         Next
@@ -275,6 +285,8 @@ End Function
 Public Function MapFromEntries(ByVal entries As Variant) As Object
     Dim out As Object, pair As Variant
     Set out = CreateObject("Scripting.Dictionary")
+    Set MapFromEntries = out
+    If IsNullish(entries) Then Exit Function
     For Each pair In entries
         If IsObject(pair(LBound(pair) + 1)) Then
             Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
@@ -282,7 +294,6 @@ Public Function MapFromEntries(ByVal entries As Variant) As Object
             out(pair(LBound(pair))) = pair(LBound(pair) + 1)
         End If
     Next
-    Set MapFromEntries = out
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).

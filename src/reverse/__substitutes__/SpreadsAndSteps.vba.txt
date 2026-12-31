@@ -53,7 +53,6 @@
 ' warning substitute 309:13 reduce is a loop over the array, with the callback written in place
 ' warning substitute 311:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 310:32 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
-' warning substitute 310:32 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
 ' warning substitute 310:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 313:9 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 317:34 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -105,6 +104,7 @@
 ' warning substitute 388:7 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 389:7 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 387:8 A destructured parameter is one argument whose parts are copied to locals at the start
+' warning substitute 388:24 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
 ' warning substitute 395:33 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 397:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 398:4 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
@@ -365,13 +365,13 @@ Public Function case4() As String
     Dim i2 As Long
     Set result = TsSupport.NewObject()
     For i2 = LBound(st) To UBound(st)
-        Dim acc As Variant
-        TsSupport.LetAny acc, result
+        Dim acc As Object
+        Set acc = result
         Dim s As String
         s = st(i2)
         Dim subject As Variant
         Dim value2 As Variant
-        TsSupport.LetAny subject, TsSupport.GetMember(acc, s)
+        TsSupport.LetAny subject, TsSupport.DictGet(acc, s)
         If TsSupport.IsNullish(subject) Then
             value2 = 0
         Else
@@ -403,13 +403,13 @@ Public Function case6() As String
     Dim i2 As Long
     Set result = TsSupport.NewObject()
     For i2 = LBound(st) To UBound(st)
-        Dim acc As Variant
-        TsSupport.LetAny acc, result
+        Dim acc As Object
+        Set acc = result
         Dim o As Object
         Set o = st(i2)
         Dim subject As Variant
         Dim value2 As Variant
-        TsSupport.LetAny subject, TsSupport.GetMember(acc, o("st"))
+        TsSupport.LetAny subject, TsSupport.DictGet(acc, o("st"))
         If TsSupport.IsNullish(subject) Then
             value2 = 0
         Else
@@ -526,13 +526,13 @@ Public Function case13() As String
     Dim i2 As Long
     Set result = TsSupport.NewObject()
     For i2 = LBound(items) To UBound(items)
-        Dim acc As Variant
-        TsSupport.LetAny acc, result
+        Dim acc As Object
+        Set acc = result
         Dim o As O13
         Set o = items(i2)
         Dim subject As Variant
         Dim value2 As Variant
-        TsSupport.LetAny subject, TsSupport.GetMember(acc, o.status)
+        TsSupport.LetAny subject, TsSupport.DictGet(acc, o.status)
         If TsSupport.IsNullish(subject) Then
             value2 = 0
         Else
@@ -871,7 +871,7 @@ Public Function stepsOf(ByVal values As Variant) As Object
         Set stepsOf = TsSupport.NewListSteps(found18.iterate)
         Exit Function
     End If
-    Set stepsOf = TsSupport.NewListSteps(TsSupport.ArrayConcat(values))
+    Set stepsOf = TsSupport.NewListSteps(TsSupport.ArrayConcat(TsSupport.Walked(values)))
 End Function
 Public Function firstOf(ByVal steps As Object, ByVal count As Double) As Variant
     If Not initialised Then Initialise
@@ -2347,6 +2347,14 @@ Public Function IsRecord(ByVal value As Object) As Boolean
     IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
 End Function
 
+' The name that a member of a class has in VBA, where Visual Basic refuses the one of TypeScript.
+Private Function OwnName(ByVal name As String) As String
+    Select Case name
+        Case "on": OwnName = "onValue"
+        Case Else: OwnName = name
+    End Select
+End Function
+
 ' An object as a variable for objects takes it: Nothing for undefined or null.
 Public Function ObjectOf(ByVal value As Variant) As Object
     If IsObject(value) Then Set ObjectOf = value
@@ -2358,9 +2366,9 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
     If IsObject(value) Then
         If value Is Nothing Then Err.Raise 91
         If IsRecord(value) Then
-            LetAny out, DictGet(value, name)
+            If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
-            LetAny out, CallByName(value, name, VbGet)
+            LetAny out, CallByName(value, OwnName(name), VbGet)
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91
@@ -2368,6 +2376,33 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
         If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
     End If
     If IsObject(out) Then Set GetMember = out Else GetMember = out
+End Function
+
+' Whether a Dictionary is a Set: its items are all Empty.
+Private Function IsSetLike(ByVal d As Object) As Boolean
+    Dim item As Variant
+    For Each item In d.Items
+        If Not IsEmpty(item) Then Exit Function
+    Next
+    IsSetLike = True
+End Function
+
+' What for ... of and [...value] walk where the kind of the value is not known: the entries of a Map,
+' the values of a Set, the characters of a text or the items of an array.
+Public Function Walked(ByVal value As Variant) As Variant
+    If VarType(value) = vbString Then
+        Walked = StrLetters(value)
+    ElseIf Not IsObject(value) Then
+        Walked = value
+    ElseIf value Is Nothing Then
+        Err.Raise 91
+    ElseIf Not IsRecord(value) Then
+        Set Walked = value
+    ElseIf IsSetLike(value) Then
+        Walked = value.Keys
+    Else
+        Walked = Entries(value)
+    End If
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).
@@ -2468,6 +2503,24 @@ Public Function IsTrimCodeUnit(ByVal unit As String) As Boolean
         Case 9 To 13, 32, 160, 5760, 8192 To 8202, 8232, 8233, 8239, 8287, 12288, 65279
             IsTrimCodeUnit = True
     End Select
+End Function
+
+' The characters of a string ([...s]): two halves of one (an emoji) stay together.
+Public Function StrLetters(ByVal s As String) As Variant
+    Dim out As Variant, i As Long, n As Long
+    out = Array()
+    If Len(s) > 0 Then ReDim out(0 To Len(s) - 1)
+    i = 1
+    Do While i <= Len(s)
+        out(n) = Mid$(s, i, 1)
+        If (AscW(out(n)) And &HFC00&) = &HD800& And i < Len(s) Then
+            If (AscW(Mid$(s, i + 1, 1)) And &HFC00&) = &HDC00& Then out(n) = Mid$(s, i, 2)
+        End If
+        i = i + Len(out(n))
+        n = n + 1
+    Loop
+    If n > 0 And n < Len(s) Then ReDim Preserve out(0 To n - 1)
+    StrLetters = out
 End Function
 
 ' A string split at a separator (s.split(sep)); an empty separator gives each character.

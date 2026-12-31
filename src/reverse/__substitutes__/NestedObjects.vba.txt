@@ -310,10 +310,10 @@ Public Sub main()
     Dim i10 As Long
     result7 = 0
     For i10 = LBound(items7) To UBound(items7)
-        Dim s As Variant
-        TsSupport.LetAny s, result7
+        Dim s As Double
+        s = result7
         Set i = items7(i10)
-        TsSupport.LetAny result7, s + i("n")
+        result7 = s + i("n")
     Next
     Dim total As Double
     total = result7
@@ -841,6 +841,11 @@ Public Function IsRecord(ByVal value As Object) As Boolean
     IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
 End Function
 
+' The name that a member of a class has in VBA, where Visual Basic refuses the one of TypeScript.
+Private Function OwnName(ByVal name As String) As String
+    OwnName = name
+End Function
+
 ' An object as a value: undefined for one that is Nothing where the TypeScript has no null.
 Public Function OrUndefined(ByVal value As Variant) As Variant
     If Not IsObject(value) Then
@@ -856,9 +861,9 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
     If IsObject(value) Then
         If value Is Nothing Then Err.Raise 91
         If IsRecord(value) Then
-            LetAny out, DictGet(value, name)
+            If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
-            LetAny out, CallByName(value, name, VbGet)
+            LetAny out, CallByName(value, OwnName(name), VbGet)
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91

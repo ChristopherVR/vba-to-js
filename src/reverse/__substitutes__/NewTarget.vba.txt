@@ -342,9 +342,9 @@ Public Function ToText(ByVal value As Variant) As String
         For i = LBound(value) To UBound(value)
             If i > LBound(value) Then ToText = ToText & ","
             If IsObject(value(i)) Then
-                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+                If Not value(i) Is Nothing Then ToText = ToText & ObjectText(value(i))
             ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
-                ToText = ToText & ToText(value(i))
+                ToText = ToText & ObjectText(value(i))
             End If
         Next
     ElseIf IsEmpty(value) Then
@@ -643,6 +643,16 @@ Public Function ClassNameOf(ByVal value As Variant) As String
         Case "TsError", "TsTypeError", "TsRangeError", "TsSyntaxError", "TsReferenceError", "TsEvalError", "TsURIError"
             ClassNameOf = Mid$(ClassNameOf, 3)
     End Select
+End Function
+
+' A value as text, where an object may have a toString of its own.
+Public Function ObjectText(ByVal value As Variant) As String
+    ObjectText = ToText(value)
+    If Not IsObject(value) Then Exit Function
+    If value Is Nothing Then Exit Function
+    If TypeName(value) = "Dictionary" Then Exit Function
+    On Error Resume Next
+    ObjectText = value.toString()
 End Function
 
 ' The milliseconds from 1970 to a date (d.getTime()); Null for an invalid one.

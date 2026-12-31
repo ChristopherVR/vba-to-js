@@ -6,7 +6,7 @@ import type * as B from '@babel/types';
 import type { HandFile, Project } from './files';
 import type { ClassOrigin } from './class-origin';
 import { classOf } from './parts';
-import { find, id, rewrite } from './rewrite';
+import { find, id, isNode, rewrite } from './rewrite';
 
 const ERRORS: ReadonlySet<string> = new Set([
 	...['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'EvalError', 'URIError'],
@@ -32,8 +32,35 @@ const reads = (project: Project, name: string): boolean =>
 			).length > 0,
 	);
 
+const CASTS = /^(?:ParenthesizedExpression|TS(?:As|NonNull|Satisfies)Expression|TSTypeAssertion)$/;
+
+/** Whether a caught error is read as a whole: `String(e)` gives its name and message. */
+function isTaken(body: B.Node, name: string): boolean {
+	let taken = false;
+	const visit = (n: B.Node, parent: B.Node | undefined, key: string): void => {
+		if (isNamed(n, name)) {
+			const isPart = /^(?:key|property|label|id|params)$/.test(key);
+			const isPlain =
+				/^(?:Optional)?MemberExpression$|^ThrowStatement$/.test(parent?.type ?? '') ||
+				(parent?.type === 'BinaryExpression' && parent.operator !== '+') ||
+				(parent?.type === 'UnaryExpression' && parent.operator !== '+');
+			if (!isPlain && !isPart) taken = true;
+			return;
+		}
+		const inside = CASTS.test(n.type) ? parent : n;
+		for (const [k, v] of Object.entries(n)) {
+			if (k === 'loc' || /Comments$/.test(k)) continue;
+			for (const c of Array.isArray(v) ? v : [v])
+				if (isNode(c)) visit(c, inside, CASTS.test(n.type) ? key : k);
+		}
+	};
+	visit(body, undefined, '');
+	return taken;
+}
+
 /** Whether more of a caught error is read than Err has. */
 const asksMore = (body: B.Node, name: string): boolean =>
+	isTaken(body, name) ||
 	find(body, (n): n is B.Node => {
 		if (n.type !== 'MemberExpression' && n.type !== 'OptionalMemberExpression') return false;
 		let o: B.Node = n.object;

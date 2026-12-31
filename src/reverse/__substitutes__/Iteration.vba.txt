@@ -103,6 +103,15 @@ Attribute VB_Name = "TsSupport"
 Option Explicit
 Private shownDepth As Long
 
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
 ' Stores a value of any kind: with Set when it is an object.
 Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
     If IsObject(value) Then
@@ -131,6 +140,7 @@ Public Function NewSet(Optional ByVal items As Variant) As Object
     Dim d As Object, item As Variant
     Set d = CreateObject("Scripting.Dictionary")
     If Not IsMissing(items) Then
+        If IsNullish(items) Then items = Array()
         For Each item In items
             d(item) = Empty
         Next

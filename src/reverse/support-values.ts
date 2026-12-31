@@ -70,12 +70,13 @@ Public Function NewObject(ParamArray pairs() As Variant) As Object
 End Function`,
 	),
 	NewSet: P(
-		[],
+		['IsNullish'],
 		`' A Scripting.Dictionary whose keys are the items given (new Set(items)).
 Public Function NewSet(Optional ByVal items As Variant) As Object
 	Dim d As Object, item As Variant
 	Set d = CreateObject("Scripting.Dictionary")
 	If Not IsMissing(items) Then
+		If IsNullish(items) Then items = Array()
 		For Each item In items
 			d(item) = Empty
 		Next
@@ -337,11 +338,13 @@ Public Function ObjectWithout(ByVal o As Object, ParamArray keys() As Variant) A
 End Function`,
 	),
 	MapFromEntries: P(
-		[],
+		['IsNullish'],
 		`' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).
 Public Function MapFromEntries(ByVal entries As Variant) As Object
 	Dim out As Object, pair As Variant
 	Set out = CreateObject("Scripting.Dictionary")
+	Set MapFromEntries = out
+	If IsNullish(entries) Then Exit Function
 	For Each pair In entries
 		If IsObject(pair(LBound(pair) + 1)) Then
 			Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
@@ -349,7 +352,6 @@ Public Function MapFromEntries(ByVal entries As Variant) As Object
 			out(pair(LBound(pair))) = pair(LBound(pair) + 1)
 		End If
 	Next
-	Set MapFromEntries = out
 End Function`,
 	),
 	Entries: P(
@@ -365,3 +367,16 @@ Public Function Entries(ByVal d As Object) As Variant
 End Function`,
 	),
 };
+
+/** `ToText` and `JoinText` in a program whose objects may have a toString of their own. */
+export function textsOfObjects(): Record<'ToText' | 'JoinText', SupportProcedure> {
+	const made = (name: 'ToText' | 'JoinText'): SupportProcedure => {
+		const p = VALUE_PROCEDURES[name] as SupportProcedure;
+		return {
+			...p,
+			uses: [...p.uses, 'ObjectText'],
+			lines: p.lines.map((l) => l.replace(/& ToText\((value|items)\(i\)\)/, '& ObjectText($1(i))')),
+		};
+	};
+	return { ToText: made('ToText'), JoinText: made('JoinText') };
+}

@@ -15,6 +15,14 @@ import { callbackOf, InlineCallback, type Callback } from './invoke';
 const LONG = typeNamed('Long');
 const BOOLEAN = typeNamed('Boolean');
 
+/** An array method with a callback; `keys` where an unknown value may be a Map. */
+interface Method {
+	readonly name: string;
+	readonly subject: B.Expression;
+	readonly fn: B.Node;
+	readonly keys?: B.Expression | undefined;
+}
+
 export class CallbackWriter {
 	constructor(private readonly x: ExpressionWriter) {}
 
@@ -27,7 +35,7 @@ export class CallbackWriter {
 	}
 
 	/** The method a call names, when it is an array method with a callback this writer handles. */
-	private method(e: B.CallExpression): { name: string; subject: B.Expression; fn: B.Node } | null {
+	private method(e: B.CallExpression): Method | null {
 		const c = e.callee;
 		if (c.type !== 'MemberExpression' || c.computed || c.property.type !== 'Identifier')
 			return null;
@@ -41,6 +49,13 @@ export class CallbackWriter {
 		if (t?.dict) return name === 'forEach' ? { name, subject: c.object, fn: fn as B.Node } : null;
 		if (this.x.classOf(c.object)) return null;
 		if (!this.x.ctx.handwritten && !t?.list && !t?.array) return null;
+		if (name === 'forEach' && this.x.types.isUnknown(c.object)) {
+			const { unknown } = this.x.sub;
+			const hasKey = !isFunction(fn as B.Node) || (fn as B.Function).params.length > 1;
+			const keys = hasKey ? this.x.alias(unknown.places(c.object), listType(VARIANT)) : undefined;
+			const subject = this.x.alias(unknown.values(c.object), listType(VARIANT));
+			return { name, subject, fn: fn as B.Node, keys };
+		}
 		return { name, subject: c.object, fn: fn as B.Node };
 	}
 
@@ -129,11 +144,7 @@ export class CallbackWriter {
 		return big;
 	}
 
-	private write(
-		e: B.CallExpression,
-		m: { name: string; subject: B.Expression; fn: B.Node },
-		value: boolean,
-	): Out {
+	private write(e: B.CallExpression, m: Method, value: boolean): Out {
 		this.x.ctx.substitute(
 			e,
 			m.name === 'sort'
@@ -149,11 +160,13 @@ export class CallbackWriter {
 				m.name === 'sort'
 					? [item, item]
 					: m.name === 'reduce' || m.name === 'reduceRight'
-						? [null, item, LONG, t]
-						: [item, LONG, t];
+						? [this.resultType(e), item, LONG, t]
+						: [item, m.keys ? VARIANT : LONG, t];
 			const callback = m.fn ? callbackOf(this.x, m.fn, parameters) : null;
 			const array = m.name === 'sort' ? this.writable(m.subject) : this.once(m.subject);
-			out = this.loop(m.name, array, callback, e.arguments[1] as B.Expression | undefined, value);
+			const keys = m.keys ? this.once(m.keys) : undefined;
+			const init = e.arguments[1] as B.Expression | undefined;
+			out = this.loop(m.name, array, callback, init, value, keys);
 		});
 		return out;
 	}
@@ -192,11 +205,12 @@ export class CallbackWriter {
 		f: Callback | null,
 		init: B.Expression | undefined,
 		value: boolean,
+		keys?: string,
 	): Out {
 		const st = this.st;
 		const i = this.x.temp('i', LONG);
 		const item = `${a}(${i})`;
-		const index = `${i} - LBound(${a})`;
+		const index = keys ? `${keys}(${i})` : `${i} - LBound(${a})`;
 		const v = f && name !== 'forEach' ? this.x.temp('result', f.resultType) : null;
 		// `findLast` and `reduceRight` start at the end.
 		const isBackward = name.startsWith('findLast') || name === 'reduceRight';

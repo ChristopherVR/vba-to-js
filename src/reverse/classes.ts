@@ -22,7 +22,7 @@ import {
 } from '../bridge/names';
 import { vbaIdentifier } from './own-names';
 import { vbaMember } from '../bridge/names';
-import { setterOf } from './class-info';
+import { setterOf, takesAny } from './class-info';
 import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';
 import { shortType } from './declaration-style';
@@ -409,7 +409,11 @@ export class ClassWriter {
 			name = `${iface}_${name}`;
 			visibility = 'Private';
 		}
-		writer.write({ node: m, kind, name: vbaIdentifier(name), visibility, statics });
+		const own = { node: m, name: vbaIdentifier(name), visibility, statics };
+		writer.write({ ...own, kind });
+		// `Set box.value = p` needs a procedure of its own.
+		if (this.ctx.handwritten && m.kind === 'set' && takesAny(m, this.ctx.program))
+			new ProcedureWriter(this.ctx).write({ ...own, kind: 'Property Set' });
 	}
 
 	/** A leading marker inside this method only; never infer a scope from arbitrary comments. */

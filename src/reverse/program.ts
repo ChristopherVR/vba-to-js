@@ -32,6 +32,7 @@ import { ProgramInfo } from './program-info';
 import { markClasses } from './desugar/class-origin';
 import { addShownFields } from './substitutes/shown-fields';
 import { reasonAsObject } from './support-promises';
+import { textsOfObjects } from './support-values';
 import { parseTs, type TsSource } from './source';
 import { InvalidVbaOutput } from './writer';
 
@@ -123,6 +124,7 @@ function written(
 	).run();
 	for (const m of program.files) names.reserve(m.name);
 	const generated = new GeneratedModules(names, resolved);
+	if (program.hasToString) generated.support.replace(textsOfObjects());
 	if (program.errorClass)
 		generated.support.replace({ ReasonOf: reasonAsObject(vbaIdentifier(program.errorClass)) });
 	const seen = new Set<string>();

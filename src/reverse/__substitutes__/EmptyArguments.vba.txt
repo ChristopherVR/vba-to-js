@@ -202,15 +202,20 @@ Public Function IsRecord(ByVal value As Object) As Boolean
     IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
 End Function
 
+' The name that a member of a class has in VBA, where Visual Basic refuses the one of TypeScript.
+Private Function OwnName(ByVal name As String) As String
+    OwnName = name
+End Function
+
 ' value.name where the kind of the value is not known: Empty for a key that is not there.
 Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
     Dim out As Variant
     If IsObject(value) Then
         If value Is Nothing Then Err.Raise 91
         If IsRecord(value) Then
-            LetAny out, DictGet(value, name)
+            If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
-            LetAny out, CallByName(value, name, VbGet)
+            LetAny out, CallByName(value, OwnName(name), VbGet)
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91

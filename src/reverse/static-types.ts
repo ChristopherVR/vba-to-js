@@ -5,6 +5,8 @@ import type * as B from '@babel/types';
 import { initialType, type ClassInfo } from './class-info';
 import { find, isFunction, rewrite } from './desugar/rewrite';
 import { Bindings, patternNames, type Binding } from './desugar/steps/bindings';
+import { ExpectedTypes } from './expected-types';
+import { argumentsOf } from './object-types';
 import {
 	fieldOf,
 	itemOf,
@@ -23,6 +25,7 @@ import { isString } from './vba-types';
 /** What the reader needs of the program. */
 export interface StaticProgram {
 	readonly classes: ReadonlyMap<string, ClassInfo>;
+	classOf(t: VbaType | null): ClassInfo | null;
 	typeOf(t: B.TSType | null | undefined): VbaType | null;
 }
 
@@ -47,12 +50,24 @@ export class StaticTypes {
 	private readonly loops = new WeakMap<B.Node, B.ForOfStatement | B.ForInStatement>();
 	private readonly known = new Map<B.Node | Binding, VbaType | null>();
 	private readonly results = new Map<B.Node | Binding, VbaType | null>();
+	private readonly expected: ExpectedTypes;
 
 	constructor(
 		private readonly program: StaticProgram,
 		programs: readonly B.Program[],
 	) {
+		this.expected = new ExpectedTypes({
+			of: (e) => this.of(e),
+			said: (n) => {
+				const t = annotationOf(n);
+				return t && this.held(t);
+			},
+			typeOf: (t) => program.typeOf(t),
+			binding: (id) => this.binding(id),
+			classOf: (t) => program.classOf(t),
+		});
 		for (const p of programs) {
+			this.expected.read(p);
 			this.bindings.push(new Bindings(p));
 			this.read(p, null);
 		}
@@ -132,9 +147,12 @@ export class StaticTypes {
 	}
 
 	classOf(t: VbaType | null): ClassInfo | null {
-		return t?.object || t?.base
-			? (this.program.classes.get(lower(t.base ?? t.name)) ?? null)
-			: null;
+		return this.program.classOf(t);
+	}
+
+	private held(t: B.TSType): VbaType | null {
+		const own = this.program.typeOf(t);
+		return own && heldArray(own);
 	}
 
 	/** The type of an expression of the files. */
@@ -178,7 +196,7 @@ export class StaticTypes {
 			case 'NewExpression': {
 				if (e.callee.type !== 'Identifier') return null;
 				const cls = this.program.classes.get(lower(e.callee.name));
-				return cls ? objectOf(e.callee.name) : initialType(e, this.program);
+				return cls ? objectOf(e.callee.name, argumentsOf(e)) : initialType(e, this.program);
 			}
 			default:
 				return initialType(e as B.Expression, this.program, (n) => this.of(n));
@@ -278,9 +296,15 @@ export class StaticTypes {
 
 	/** What the function that a parameter belongs to is given. */
 	private argument({ fn, node }: Binding): VbaType | null {
-		const call = fn && this.calls.get(fn);
-		if (!call || call.callee.type !== 'MemberExpression') return null;
+		if (!fn) return null;
 		const at = (fn as B.Function).params.indexOf(node as B.FunctionParameter);
+		return this.walked(fn, at) ?? this.expected.of(fn)?.takes?.(at) ?? null;
+	}
+
+	/** What a method of an array or a Dictionary gives its callback. */
+	private walked(fn: B.Node, at: number): VbaType | null {
+		const call = this.calls.get(fn);
+		if (call?.callee.type !== 'MemberExpression') return null;
 		const on = this.of(call.callee.object);
 		const name = keyOf(call.callee.property, call.callee.computed) ?? '';
 		if (on?.dict && name === 'forEach') {
@@ -380,7 +404,11 @@ function ends(s: B.Node | null | undefined): boolean {
 	}
 }
 
-const objectOf = (name: string): VbaType => ({ ...typeNamed(name), object: true });
+const objectOf = (name: string, args: readonly B.TSType[] = []): VbaType => ({
+	...typeNamed(name),
+	object: true,
+	...(args.length && { args }),
+});
 
 /** A variable keeps no more of a number than that it is one. */
 const widened = (t: VbaType | null): VbaType | null =>

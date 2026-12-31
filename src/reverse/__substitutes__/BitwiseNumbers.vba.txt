@@ -190,11 +190,11 @@ Private Function case15() As Variant
     Dim i2 As Long
     result = 0
     For i2 = LBound(xs) To UBound(xs)
-        Dim n As Variant
-        TsSupport.LetAny n, result
+        Dim n As Double
+        n = result
         Dim x As Boolean
         x = xs(i2)
-        TsSupport.LetAny result, n + TsSupport.ToNumber(x)
+        result = n + TsSupport.ToNumber(x)
     Next
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
     For i3 = LBound(xs) To UBound(xs)

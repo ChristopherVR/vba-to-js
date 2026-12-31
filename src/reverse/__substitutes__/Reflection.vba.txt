@@ -59,7 +59,7 @@ Public Sub main()
     End If
     Debug.Print TsSupport.ToText(value) & " " & TsSupport.ToText(Not ref Is Nothing)
     cache(p) = "cached"
-    seen(p) = True
+    seen(p) = Empty
     Debug.Print TsSupport.ToText(TsSupport.DictGet(cache, p)) & " " & TsSupport.ToText(cache.Exists(TsSupport.NewPoint(3, 4))) & " " & TsSupport.ToText(seen.Exists(p))
     Debug.Print CStr(1 + 2 * 3) & " " & CStr(p.x + 1)
     Dim q As Double
@@ -177,6 +177,7 @@ Public Function NewSet(Optional ByVal items As Variant) As Object
     Dim d As Object, item As Variant
     Set d = CreateObject("Scripting.Dictionary")
     If Not IsMissing(items) Then
+        If IsNullish(items) Then items = Array()
         For Each item In items
             d(item) = Empty
         Next

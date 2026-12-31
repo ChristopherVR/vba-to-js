@@ -8,7 +8,7 @@ import { NameAllocator } from './names-alloc';
 import type { ReversedModule } from './options';
 import { verifyVbaOutput, type PlannedProcedure } from './output';
 import type { ProgramInfo } from './program-info';
-import { isVbaKeyword } from '../bridge/vba-names';
+import { isVbaKeyword, vbaName } from '../bridge/vba-names';
 
 /** Members every object of COM has, which a class module cannot declare. */
 export const COM_MEMBERS: ReadonlySet<string> = new Set([
@@ -18,6 +18,9 @@ export const COM_MEMBERS: ReadonlySet<string> = new Set([
 
 /** Text, a comment, a bracketed name, or a word with the dot before it. */
 const TOKEN = /"(?:[^"]|"")*"|'.*$|\[([^\]\r\n]+)\]|(\.?)\b([A-Za-z]\w*)/gm;
+
+/** Whether a name is written in brackets where it is declared (`step` is not). */
+const isRefused = (name: string): boolean => vbaName(name) !== name;
 
 class LegalNames {
 	/** Lower-case name to the one that takes its place. */
@@ -54,12 +57,12 @@ class LegalNames {
 			if (COM_MEMBERS.has(key)) return this.given.has(key) ? `${dot}${this.given.get(key)}` : token;
 			// (`Debug.Print` stays beside a method called `print`.)
 			const isDebug = key === 'print' && /\bDebug$/i.test(code.slice(Math.max(0, at - 6), at));
-			if (dot && this.members.has(key) && isVbaKeyword(key) && !isDebug)
+			if (dot && this.members.has(key) && isRefused(key) && !isDebug)
 				return `.${this.rename(word)}`;
 			const [, owner, member] = /^(\w+?)_(\w+)$/.exec(word) ?? [];
 			if (!owner || !member || !this.interfaces.has(owner.toLowerCase())) return token;
 			const lower = member.toLowerCase();
-			const refused = this.given.has(lower) || (this.members.has(lower) && isVbaKeyword(lower));
+			const refused = this.given.has(lower) || (this.members.has(lower) && isRefused(lower));
 			return refused ? `${dot}${owner}_${this.rename(member)}` : token;
 		});
 	}
@@ -93,6 +96,21 @@ class LegalNames {
 /** What each module of a file declares, by the module's name. */
 export type Planned = Map<string, readonly PlannedProcedure[]>;
 
+/** Tells the support module the names that members looked up by name have now. */
+function withOwnNames(code: string, renamed: readonly (readonly [string, string])[]): string {
+	if (!renamed.length) return code;
+	return code.replace(/^([ \t]*)OwnName = name$/m, (_, indent: string) =>
+		[
+			'Select Case name',
+			...renamed.map(([from, to]) => `${indent}Case "${from}": OwnName = "${to}"`),
+			`${indent}Case Else: OwnName = name`,
+			'End Select',
+		]
+			.map((line) => indent + line)
+			.join('\r\n'),
+	);
+}
+
 /**
  * Gives the names Office refuses another one, in every module that is not the translator's (its own
  * come from VBA), and says which.
@@ -117,6 +135,9 @@ export function legalNames(
 		const plan = planned.get(m.name);
 		if (plan) verifyVbaOutput(code, m.kind, legal.procedures(plan), m.basic);
 		modules[i] = { ...m, code };
+	});
+	modules.forEach((m, i) => {
+		modules[i] = { ...m, code: withOwnNames(m.code, [...legal.renamed]) };
 	});
 	const bag = new DiagnosticBag(first.name);
 	for (const [from, to] of legal.renamed)

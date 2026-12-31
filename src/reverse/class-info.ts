@@ -9,16 +9,19 @@ import {
 	collectionOf,
 	fieldsShape,
 	joinTypes,
+	isPlain,
 	isStructured,
 	keyOf,
 	part,
 	tupleType,
 	type Shape,
 } from './shapes';
-import type { VbaType } from './types';
+import type { Said } from './desugar/type-parameters';
+import type { Takes, VbaType } from './types';
 import {
 	BIGINT,
 	CALLABLE,
+	argumentTypes,
 	dictType,
 	heldArray,
 	listType,
@@ -61,7 +64,9 @@ export function initialType(
 			if (name === 'RegExp') return regexType();
 			if (name === 'Date' && types && !types.typeOf(typeRef('Date'))?.object)
 				return typeNamed('Date');
-			return name && !LIBRARY.has(name) ? { ...typeNamed(name), object: true } : null;
+			return name && !LIBRARY.has(name)
+				? { ...typeNamed(name), object: true, ...(args.length && { args }) }
+				: null;
 		}
 		case 'ObjectExpression':
 			return literalType(v, inside);
@@ -161,6 +166,10 @@ export interface MemberInfo {
 	readonly type: VbaType | null;
 	/** How a store into a property is written, when it has a `set` accessor. */
 	setter?: 'let' | 'set';
+	/** Whether the property takes an object as well as a value: it has both procedures. */
+	takesAny?: boolean;
+	/** What the arguments of a method are. */
+	readonly takes?: Takes;
 }
 
 export interface ClassInfo {
@@ -168,6 +177,10 @@ export interface ClassInfo {
 	/** Members by lower-case name; `get_X`/`let_X`/`set_X` methods are listed as property `X`. */
 	readonly members: Map<string, MemberInfo>;
 	readonly implements: readonly string[];
+	/** What the arguments of the constructor are. */
+	readonly constructs?: Takes;
+	/** The members of a generic class as they were written, by the lower-case name they have now. */
+	readonly said?: ReadonlyMap<string, readonly NonNullable<Said['said']>[]>;
 }
 
 /** What the class reader needs of the program. */
@@ -205,6 +218,13 @@ export function setterOf(m: B.ClassMethod, types: TypeReader): 'let' | 'set' {
 	return setterKind(t?.object === true && !t.array && !t.list);
 }
 
+/** Whether a hand-written `set` accessor may be given an object where it takes a Variant. */
+export function takesAny(m: B.ClassMethod, types: TypeReader): boolean {
+	if (setterOf(m, types) === 'set') return false;
+	const t = argumentTypes(m.params, (x) => types.typeOf(x))(0) ?? VARIANT;
+	return !t.plain && (isPlain(t) || !!t.base);
+}
+
 /** The members of a class or a method interface. */
 export function classInfoOf(
 	d: B.ClassDeclaration | B.TSInterfaceDeclaration,
@@ -212,9 +232,18 @@ export function classInfoOf(
 	handwritten = false,
 ): ClassInfo {
 	const members = new Map<string, MemberInfo>();
-	const add = (name: string, kind: MemberInfo['kind'], type: VbaType | null): void => {
+	const said = saidOf(d);
+	const takes = (m: B.ClassMethod | B.TSMethodSignature): Takes =>
+		argumentTypes(m.type === 'ClassMethod' ? m.params : m.parameters, (t) => types.typeOf(t));
+	const add = (
+		name: string,
+		kind: MemberInfo['kind'],
+		type: VbaType | null,
+		method?: B.ClassMethod | B.TSMethodSignature,
+	): void => {
 		const known = members.get(lower(name));
-		if (!known) members.set(lower(name), { name, kind, type });
+		if (!known)
+			members.set(lower(name), { name, kind, type, ...(method && { takes: takes(method) }) });
 		// A setter may come before the getter that says the type.
 		else if (!known.type && type && handwritten) members.set(lower(name), { ...known, type });
 	};
@@ -223,7 +252,7 @@ export function classInfoOf(
 			if (m.type !== 'TSMethodSignature' && m.type !== 'TSPropertySignature') continue;
 			if (m.key.type !== 'Identifier') continue;
 			if (m.type === 'TSMethodSignature')
-				add(m.key.name, 'method', returnType(m.typeAnnotation, types));
+				add(m.key.name, 'method', returnType(m.typeAnnotation, types), m);
 			else if (m.type === 'TSPropertySignature') {
 				const t = m.typeAnnotation?.typeAnnotation;
 				const type = types.typeOf(t) ?? VARIANT;
@@ -233,7 +262,7 @@ export function classInfoOf(
 		const ext = (d.extends ?? []).flatMap((i) =>
 			i.expression.type === 'Identifier' ? [i.expression.name] : [],
 		);
-		return { name: d.id.name, members, implements: ext };
+		return { name: d.id.name, members, implements: ext, ...said };
 	}
 	for (const m of d.body.body) {
 		for (const p of handwritten && m.type === 'ClassMethod' ? m.params : []) {
@@ -275,10 +304,13 @@ export function classInfoOf(
 			if (m.kind === 'get' || m.kind === 'set') {
 				add(m.key.name, 'property', type && handwritten ? heldArray(type) : type);
 				const member = members.get(lower(m.key.name));
-				if (m.kind === 'set' && member) member.setter = setterOf(m, types);
+				if (m.kind === 'set' && member) {
+					member.setter = setterOf(m, types);
+					if (handwritten && takesAny(m, types)) member.takesAny = true;
+				}
 			} else if (accessor)
 				add(accessor[2] as string, 'property', accessor[1] === 'get' ? type : null);
-			else add(m.key.name, 'method', type);
+			else add(m.key.name, 'method', type, m);
 		} else if (m.type === 'ClassMethod' && handwritten)
 			for (const p of m.params) {
 				if (p.type !== 'TSParameterProperty') continue;
@@ -294,5 +326,21 @@ export function classInfoOf(
 			? [i.expression.name]
 			: [],
 	);
-	return { name: d.id?.name ?? '', members, implements: implementsList };
+	const made = d.body.body.find((m) => m.type === 'ClassMethod' && m.kind === 'constructor');
+	return {
+		...{ name: d.id?.name ?? '', members, implements: implementsList, ...said },
+		...(made && { constructs: takes(made as B.ClassMethod) }),
+	};
+}
+
+/** What the members of a generic class said of its type parameters. */
+function saidOf(d: B.ClassDeclaration | B.TSInterfaceDeclaration): Pick<ClassInfo, 'said'> | null {
+	const all = new Map<string, NonNullable<Said['said']>[]>();
+	for (const m of d.body.body) {
+		const { said } = m as Said;
+		const key = (m as { key?: B.Node }).key;
+		if (!said || key?.type !== 'Identifier') continue;
+		all.set(lower(key.name), [...(all.get(lower(key.name)) ?? []), said]);
+	}
+	return all.size ? { said: all } : null;
 }

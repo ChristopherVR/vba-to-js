@@ -241,15 +241,23 @@ export function tupleType(items: readonly (VbaType | null)[]): VbaType {
 }
 
 /** The type a generic one is with these arguments. */
-export function applied({ names, type }: Generic, args: readonly B.TSType[]): B.TSType {
-	const root = {
+export const applied = ({ names, type }: Generic, args: readonly B.TSType[]): B.TSType =>
+	({
 		type: 'TSParenthesizedType',
-		typeAnnotation: copyOf(type),
-	} as B.TSParenthesizedType;
-	rewrite(root, (t) => {
+		typeAnnotation: appliedNode(names, type, args),
+	}) as B.TSParenthesizedType;
+
+/** A copy of a type or a member with arguments in place of the type parameters `names`. */
+export function appliedNode<T extends B.Node>(
+	names: readonly string[],
+	node: T,
+	args: readonly B.TSType[],
+): T {
+	const root = { type: 'TSParenthesizedType', typeAnnotation: copyOf(node) };
+	rewrite(root as unknown as B.Node, (t) => {
 		if (t.type !== 'TSTypeReference' || t.typeName.type !== 'Identifier') return;
 		const arg = args[names.indexOf(t.typeName.name)];
 		return arg && copyOf(arg);
 	});
-	return root;
+	return root.typeAnnotation;
 }

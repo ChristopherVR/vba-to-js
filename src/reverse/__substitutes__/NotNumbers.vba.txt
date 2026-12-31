@@ -78,11 +78,11 @@ Public Function statsP(ByRef xs As Variant) As Object
     Dim i2 As Long
     result = 0
     For i2 = LBound(xs) To UBound(xs)
-        Dim a As Variant
-        TsSupport.LetAny a, result
+        Dim a As Double
+        a = result
         Dim b As Double
         b = xs(i2)
-        TsSupport.LetAny result, a + b
+        result = a + b
     Next
     Dim s As Double
     s = result
@@ -139,11 +139,11 @@ Public Function TsLambdacase2mean(ByRef xs As Variant) As Variant
     Dim i2 As Long
     result = 0
     For i2 = LBound(xs) To UBound(xs)
-        Dim a As Variant
-        TsSupport.LetAny a, result
+        Dim a As Double
+        a = result
         Dim b As Double
         b = xs(i2)
-        TsSupport.LetAny result, a + b
+        result = a + b
     Next
     TsLambdacase2mean = TsSupport.Calculate(result, "/", TsSupport.ArrayLength(xs))
 End Function
@@ -724,11 +724,11 @@ Public Function avg() As Variant
     Dim i2 As Long
     result = 0
     For i2 = LBound(t) To UBound(t)
-        Dim a As Variant
-        TsSupport.LetAny a, result
+        Dim a As Double
+        a = result
         Dim b As Double
         b = t(i2)
-        TsSupport.LetAny result, a + b
+        result = a + b
     Next
     avg = TsSupport.Calculate(result, "/", TsSupport.ArrayLength(t))
 End Function

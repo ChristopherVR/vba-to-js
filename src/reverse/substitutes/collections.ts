@@ -337,7 +337,7 @@ export class CollectionWriter {
 				return [this.x.store(`${d}(${key})`, v, this.x.text(v))];
 			}
 			case 'add':
-				return [`${d}(${this.x.text(args[0] as B.Expression)}) = True`];
+				return [`${d}(${this.x.text(args[0] as B.Expression)}) = Empty`];
 			case 'clear':
 				return [`${d}.RemoveAll`];
 			case 'delete':

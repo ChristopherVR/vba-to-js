@@ -10,6 +10,14 @@ Public Function IsRecord(ByVal value As Object) As Boolean
 	IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
 End Function`,
 	),
+	// (`legalNames` fills it in.)
+	OwnName: P(
+		[],
+		`' The name that a member of a class has in VBA, where Visual Basic refuses the one of TypeScript.
+Private Function OwnName(ByVal name As String) As String
+	OwnName = name
+End Function`,
+	),
 	ObjectOf: P(
 		[],
 		`' An object as a variable for objects takes it: Nothing for undefined or null.
@@ -29,16 +37,16 @@ Public Function OrUndefined(ByVal value As Variant) As Variant
 End Function`,
 	),
 	GetMember: P(
-		['ArrayLength', 'DictGet', 'IsRecord', 'LetAny'],
+		['ArrayLength', 'DictGet', 'IsRecord', 'LetAny', 'OwnName'],
 		`' value.name where the kind of the value is not known: Empty for a key that is not there.
 Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
 	Dim out As Variant
 	If IsObject(value) Then
 		If value Is Nothing Then Err.Raise 91
 		If IsRecord(value) Then
-			LetAny out, DictGet(value, name)
+			If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
 		Else
-			LetAny out, CallByName(value, name, VbGet)
+			LetAny out, CallByName(value, OwnName(name), VbGet)
 		End If
 	ElseIf IsEmpty(value) Or IsNull(value) Then
 		Err.Raise 91
@@ -49,13 +57,13 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
 End Function`,
 	),
 	SetMember: P(
-		['IsRecord'],
+		['IsRecord', 'OwnName'],
 		`' value.name = item where the kind of the value is not known.
 Public Sub SetMember(ByVal value As Variant, ByVal name As Variant, ByVal item As Variant)
 	If Not IsObject(value) Then Err.Raise 424
 	If value Is Nothing Then Err.Raise 91
 	If Not IsRecord(value) Then
-		If IsObject(item) Then CallByName value, name, VbSet, item Else CallByName value, name, VbLet, item
+		If IsObject(item) Then CallByName value, OwnName(name), VbSet, item Else CallByName value, OwnName(name), VbLet, item
 	ElseIf IsObject(item) Then
 		Set value(name) = item
 	Else
@@ -63,17 +71,162 @@ Public Sub SetMember(ByVal value As Variant, ByVal name As Variant, ByVal item A
 	End If
 End Sub`,
 	),
+	CollectionCall: P(
+		['ArrayPush', 'DictDelete', 'DictGet', 'Entries', 'IsSetLike', 'LetAny', 'ValuesOf'],
+		`' A method of a Map, a Set or an array where the kind of the value is not known.
+Private Function CollectionCall(ByVal value As Variant, ByVal name As String, ByVal args As Variant) As Variant
+	Dim out As Variant, key As Variant, items As Variant, i As Long
+	If IsArray(value) Then
+		out = Array()
+		For i = LBound(value) To UBound(value)
+			Select Case name
+				Case "keys": ArrayPush out, i - LBound(value)
+				Case "values": ArrayPush out, value(i)
+				Case "entries": ArrayPush out, Array(i - LBound(value), value(i))
+				Case "forEach": args(0).Apply value(i), i - LBound(value)
+				Case Else: Err.Raise 438
+			End Select
+		Next
+		If name <> "forEach" Then CollectionCall = out
+		Exit Function
+	End If
+	Select Case name
+		Case "has": CollectionCall = value.Exists(args(0))
+		Case "get": LetAny out, DictGet(value, args(0))
+		Case "set", "add"
+			If name = "add" Then
+				value(args(0)) = Empty
+			ElseIf IsObject(args(1)) Then
+				Set value(args(0)) = args(1)
+			Else
+				value(args(0)) = args(1)
+			End If
+			Set out = value
+		Case "delete": CollectionCall = DictDelete(value, args(0))
+		Case "clear": value.RemoveAll
+		Case "keys": CollectionCall = value.Keys
+		Case "values": CollectionCall = ValuesOf(value)
+		Case "entries"
+			If IsSetLike(value) Then
+				out = Array()
+				For Each key In value.Keys
+					ArrayPush out, Array(key, key)
+				Next
+			Else
+				out = Entries(value)
+			End If
+		Case "forEach"
+			items = ValuesOf(value)
+			For Each key In value.Keys
+				args(0).Apply items(i), key
+				i = i + 1
+			Next
+		Case Else: Err.Raise 438
+	End Select
+	If IsObject(out) Then
+		Set CollectionCall = out
+	ElseIf Not IsEmpty(out) Then
+		CollectionCall = out
+	End If
+End Function`,
+	),
+	IsSetLike: P(
+		[],
+		`' Whether a Dictionary is a Set: its items are all Empty.
+Private Function IsSetLike(ByVal d As Object) As Boolean
+	Dim item As Variant
+	For Each item In d.Items
+		If Not IsEmpty(item) Then Exit Function
+	Next
+	IsSetLike = True
+End Function`,
+	),
+	ItemAt: P(
+		['ArrayAt', 'StrAt'],
+		`' The item or the character at a position (u.at(i)) where the kind of the value is not known.
+Public Function ItemAt(ByVal value As Variant, ByVal index As Variant) As Variant
+	If VarType(value) = vbString Then
+		ItemAt = StrAt(value, index)
+	ElseIf IsObject(ArrayAt(value, index)) Then
+		Set ItemAt = ArrayAt(value, index)
+	Else
+		ItemAt = ArrayAt(value, index)
+	End If
+End Function`,
+	),
+	PlacesOf: P(
+		['IsRecord'],
+		`' The keys of a Map or a Set, or the indexes of an array.
+Public Function PlacesOf(ByVal value As Variant) As Variant
+	Dim out As Variant, i As Long
+	If IsObject(value) Then
+		If IsRecord(value) Then PlacesOf = value.Keys
+		Exit Function
+	End If
+	out = value
+	For i = LBound(out) To UBound(out)
+		out(i) = i - LBound(out)
+	Next
+	PlacesOf = out
+End Function`,
+	),
+	ValuesOf: P(
+		['IsRecord', 'IsSetLike'],
+		`' The values of a Map or a Set, where the value may be an array too.
+Public Function ValuesOf(ByVal value As Variant) As Variant
+	If Not IsObject(value) Then
+		ValuesOf = value
+	ElseIf Not IsRecord(value) Then
+		Set ValuesOf = value
+	ElseIf IsSetLike(value) Then
+		ValuesOf = value.Keys
+	Else
+		ValuesOf = value.Items
+	End If
+End Function`,
+	),
+	Walked: P(
+		['Entries', 'IsRecord', 'IsSetLike', 'StrLetters'],
+		`' What for ... of and [...value] walk where the kind of the value is not known: the entries of a Map,
+' the values of a Set, the characters of a text or the items of an array.
+Public Function Walked(ByVal value As Variant) As Variant
+	If VarType(value) = vbString Then
+		Walked = StrLetters(value)
+	ElseIf Not IsObject(value) Then
+		Walked = value
+	ElseIf value Is Nothing Then
+		Err.Raise 91
+	ElseIf Not IsRecord(value) Then
+		Set Walked = value
+	ElseIf IsSetLike(value) Then
+		Walked = value.Keys
+	Else
+		Walked = Entries(value)
+	End If
+End Function`,
+	),
 	CallMember: P(
-		['GetMember', 'IsRecord', 'LetAny'],
+		['CollectionCall', 'GetMember', 'IsRecord', 'LetAny', 'OwnName'],
 		`' value.name(args) where the kind of the value is not known: a function that a Dictionary holds, or
-' a method.
+' a method, also one of a Map, a Set or an array.
 Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamArray args() As Variant) As Variant
-	Dim out As Variant, target As Object, method As String
+	Dim out As Variant, target As Object, method As String, given As Variant
+	given = args
+	If IsArray(value) Then
+		LetAny out, CollectionCall(value, name, given)
+		If IsObject(out) Then Set CallMember = out Else CallMember = out
+		Exit Function
+	End If
 	If Not IsObject(value) Then Err.Raise 424
 	If value Is Nothing Then Err.Raise 91
 	Set target = value
-	method = name
+	method = OwnName(name)
 	If IsRecord(value) Then
+		If Not value.Exists(name) Then
+			LetAny out, CollectionCall(value, name, given)
+			If IsObject(out) Then Set CallMember = out Else CallMember = out
+			Exit Function
+		End If
 		Set target = GetMember(value, name)
 		method = "Apply"
 	End If

@@ -380,6 +380,13 @@ export class LambdaWriter {
 			if (t?.callable || (c.type === 'CallExpression' && !t && this.ctx.handwritten))
 				return this.x.text(c);
 		}
+		// `(table[key] as Formatter)(x)`
+		if (this.ctx.handwritten && bare(c) !== c) {
+			const inner = bare(c);
+			const isOwn = inner.type === 'MemberExpression' && this.isMethod(inner);
+			if (!isOwn && inner.type !== 'Identifier' && this.x.kindOf(c as B.Expression)?.callable)
+				return this.x.text(c as B.Expression);
+		}
 		// `(o.format ?? String)(v)`: one of several functions.
 		if (this.ctx.handwritten && /^(?:Logical|Conditional)Expression$/.test(bare(c).type))
 			return this.x.text(c as B.Expression);

@@ -131,19 +131,19 @@ Public Function totalL(ByRef steps As Variant) As Double
     Dim i As Long
     result = 0
     For i = LBound(steps) To UBound(steps)
-        Dim acc As Variant
-        TsSupport.LetAny acc, result
+        Dim acc As Double
+        acc = result
         Dim s As Object
         Set s = steps(i)
         Select Case s("op")
             Case Add
-                TsSupport.LetAny result, acc + s("n")
+                result = acc + s("n")
                 GoTo Returned
             Case SubValue
                 result = acc - s("n")
                 GoTo Returned
             Case Else
-                TsSupport.LetAny result, acc
+                result = acc
                 GoTo Returned
         End Select
 Returned:

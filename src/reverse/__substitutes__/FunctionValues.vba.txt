@@ -196,11 +196,11 @@ Public Function TsLambdamainsum(ByVal ns As Variant) As Double
     Dim i2 As Long
     result = 0
     For i2 = LBound(ns) To UBound(ns)
-        Dim a As Variant
-        TsSupport.LetAny a, result
+        Dim a As Double
+        a = result
         Dim b As Double
         b = ns(i2)
-        TsSupport.LetAny result, TsSupport.Add(a, b)
+        result = a + b
     Next
     TsLambdamainsum = result
 End Function
@@ -211,7 +211,7 @@ End Function
 
 Public Function TsLambdamainLambda(ByVal a As Variant, Optional ByVal b As Variant) As Variant
     If IsMissing(b) Or IsEmpty(b) Then b = 8
-    TsLambdamainLambda = CStr(TsSupport.ToText(TsSupport.Add(a, b)))
+    TsLambdamainLambda = CStr(TsSupport.ToText(a + b))
 End Function
 
 Public Function TsLambdamainLambda2(ByVal a As Variant) As Variant
@@ -338,6 +338,15 @@ Attribute VB_Name = "TsSupport"
 Option Explicit
 Private shownDepth As Long
 
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
 ' Stores a value of any kind: with Set when it is an object.
 Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
     If IsObject(value) Then
@@ -431,6 +440,8 @@ End Function
 Public Function MapFromEntries(ByVal entries As Variant) As Object
     Dim out As Object, pair As Variant
     Set out = CreateObject("Scripting.Dictionary")
+    Set MapFromEntries = out
+    If IsNullish(entries) Then Exit Function
     For Each pair In entries
         If IsObject(pair(LBound(pair) + 1)) Then
             Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
@@ -438,7 +449,6 @@ Public Function MapFromEntries(ByVal entries As Variant) As Object
             out(pair(LBound(pair))) = pair(LBound(pair) + 1)
         End If
     Next
-    Set MapFromEntries = out
 End Function
 
 ' What console.log prints of a value: a text as it is, an array or an object with its parts.

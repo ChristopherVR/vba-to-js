@@ -16,6 +16,11 @@ export function objectStatic(
 	if (!first) return null;
 	if (x.classOf(first))
 		return x.unsupported(e, `Object.${name} of a class instance has no VBA form: name its members`);
+	if (name === 'assign' && x.kindOf(first)?.callable)
+		return x.unsupported(
+			e,
+			'Object.assign to a function has no VBA form (a function has no properties of its own): keep them in a class or in variables',
+		);
 	const o = wrap(x.write(first), PREC.atom);
 	switch (name) {
 		case 'keys':

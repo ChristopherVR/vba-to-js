@@ -23,7 +23,9 @@ import {
 	scalar,
 	isPlainValue,
 	PLAIN,
+	heldArray,
 	VARIANT,
+	type Takes,
 	type TypeNames,
 	type VbaType,
 } from './vba-types';
@@ -64,6 +66,26 @@ function typeName(n: B.TSEntityName): string {
 /** A program or host type name as VBA (`Range`, `[My Type]`); built-in names are plain. */
 const vbaTypeName = (name: string): string => vbaIdentifier(name);
 
+/** The types that parameters say they take. */
+export function argumentTypes(
+	params: readonly B.Node[],
+	read: (t: B.TSType) => VbaType | null,
+): Takes {
+	const said = (n: B.Node | undefined): VbaType | null => {
+		if (n?.type === 'AssignmentPattern') return said(n.left);
+		if (n?.type === 'TSParameterProperty') return said(n.parameter);
+		const t = (n as B.Identifier | undefined)?.typeAnnotation;
+		const own = t?.type === 'TSTypeAnnotation' ? read(t.typeAnnotation) : null;
+		return own && heldArray(own);
+	};
+	return (at) => {
+		const last = params.at(-1);
+		return last?.type === 'RestElement' && at >= params.length - 1
+			? (said(last)?.list ?? null)
+			: said(params[at]);
+	};
+}
+
 type Result = { type: VbaType | null; unsupported: boolean };
 
 /** The type of a literal type (`'a'`, `1`, `true`). */
@@ -102,7 +124,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		return inner(t.typeAnnotation);
 	if (t.type === 'TSFunctionType') {
 		const gives = t.typeAnnotation?.typeAnnotation;
-		return { type: { ...CALLABLE, returns: () => inner(gives).type }, unsupported: false };
+		const takes = argumentTypes(t.parameters, (x) => inner(x).type);
+		return { type: { ...CALLABLE, returns: () => inner(gives).type, takes }, unsupported: false };
 	}
 	if (t.type === 'TSConstructorType') return { type: CALLABLE, unsupported: false };
 	// An object with methods is one of a class, which a literal gets (desugar/object-classes.ts).
@@ -208,12 +231,13 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		if (aliased) return inner(aliased);
 		if (names.isStringEnum?.(name)) return { type: scalar('String'), unsupported: false };
 		if (names.isRecordOrEnum(name)) return { type: scalar(vbaTypeName(name)), unsupported: false };
+		const applied = params.length > 0 && { args: params };
 		if (names.isBase?.(name))
-			return { type: { ...scalar('Object', true), base: name }, unsupported: false };
+			return { type: { ...scalar('Object', true), base: name, ...applied }, unsupported: false };
 		const library = names.libraryClass?.(name);
 		if (library) return { type: scalar(library, true), unsupported: false };
 		// A class of the program, or a host class (`Range`, `Collection`, `Dictionary`).
-		return { type: scalar(vbaTypeName(name), true), unsupported: false };
+		return { type: { ...scalar(vbaTypeName(name), true), ...applied }, unsupported: false };
 	}
 	return { type: VARIANT, unsupported: true };
 }

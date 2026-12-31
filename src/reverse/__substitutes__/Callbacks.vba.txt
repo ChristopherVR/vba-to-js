@@ -46,10 +46,10 @@ Public Sub main()
     Dim i4 As Long
     result3 = 0
     For i4 = LBound(xs) To UBound(xs)
-        Dim acc As Variant
-        TsSupport.LetAny acc, result3
+        Dim acc As Double
+        acc = result3
         x = xs(i4)
-        TsSupport.LetAny result3, acc + x
+        result3 = acc + x
     Next
     Dim sum As Double
     sum = result3

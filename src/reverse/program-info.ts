@@ -17,6 +17,7 @@ import { ProgramFunctions } from './order/functions';
 import type { TsSource } from './source';
 
 import { vbaName, vbaNameProblem } from '../bridge/vba-names';
+import { appliedClass } from './generic-classes';
 import { KeyNames } from './key-names';
 import { isPlain, isStructured } from './shapes';
 import { StaticTypes } from './static-types';
@@ -26,7 +27,14 @@ export { declarationOf, isHelpersSource } from './file-header';
 import { asType, type Generics } from './desugar/type-parameters';
 import { find } from './desugar/rewrite';
 import type { Generic } from './shapes';
-import { heldArray, VARIANT, vbaTypeOf, type TypeNames, type VbaType } from './types';
+import {
+	heldArray,
+	heldInVariant,
+	VARIANT,
+	vbaTypeOf,
+	type TypeNames,
+	type VbaType,
+} from './types';
 
 export type { ClassInfo, MemberInfo } from './class-info';
 
@@ -190,7 +198,9 @@ export class ProgramInfo implements TypeNames {
 		}
 		if (d.type === 'TSInterfaceDeclaration' || d.type === 'TSTypeAliasDeclaration') {
 			const { generic } = d as Generics;
-			if (generic) this.generics.set(lower(d.id.name), generic);
+			// (One with methods is a class.)
+			const isClass = d.type === 'TSInterfaceDeclaration' && isMethodInterface(d);
+			if (generic && !isClass) this.generics.set(lower(d.id.name), generic);
 		}
 		if (d.type === 'TSInterfaceDeclaration') {
 			if (isMethodInterface(d)) this.classNames.add(lower(d.id.name));
@@ -343,6 +353,25 @@ export class ProgramInfo implements TypeNames {
 
 	isImplemented(name: string): boolean {
 		return this.implemented.has(lower(name)) && this.aliases.has(lower(name));
+	}
+
+	/** The class of an object, with the type arguments it was given. */
+	classOf(t: VbaType | null): ClassInfo | null {
+		const cls = t?.object || t?.base ? this.classes.get(lower(t.base ?? t.name)) : undefined;
+		if (!cls?.said || !t?.args) return cls ?? null;
+		let known = this.applied.get(t.args);
+		if (!known) {
+			known = appliedClass(cls, t.args, this);
+			this.applied.set(t.args, known);
+		}
+		return known;
+	}
+
+	private readonly applied = new WeakMap<readonly B.TSType[], ClassInfo>();
+
+	/** The same type, of a Variant that need not hold the object. */
+	inVariant(t: VbaType): VbaType {
+		return heldInVariant(t, (name) => this.classes.has(lower(name)));
 	}
 
 	/** The type of a TypeScript annotation (Variant when absent or unsupported). */

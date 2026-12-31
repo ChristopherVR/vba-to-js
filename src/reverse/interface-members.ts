@@ -89,7 +89,7 @@ export class InterfaceMembers {
 		const fixed = member?.kind === 'property' && !member.setter;
 		// (A list is stored without Set, an object with it: the class has a procedure for one of them.)
 		const store = (text: string, other?: 'let' | 'set'): string[] =>
-			fixed || (other && member?.setter === other) ? ['Err.Raise 383'] : [text];
+			fixed || (other && member?.setter === other && !member.takesAny) ? ['Err.Raise 383'] : [text];
 		this.procedure('Property Get', name, `() As ${t.name}`, [this.give(name, own, t)]);
 		if (!t.object) this.procedure('Property Let', name, given, store(`${own} = value`, 'set'));
 		if (t.object || t.name === 'Variant')
