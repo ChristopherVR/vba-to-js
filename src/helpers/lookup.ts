@@ -289,3 +289,12 @@ export function read(target: object, key: string): unknown {
 	}
 	return isForbidden(value) ? noMember(key) : value;
 }
+
+/** Whether `key` is a method, found without running a getter. */
+export function hasMethod(target: object, key: string): boolean {
+	for (let o: object | null = target; o; o = Object.getPrototypeOf(o) as object | null) {
+		const d = Object.getOwnPropertyDescriptor(o, key);
+		if (d) return typeof d.value === 'function';
+	}
+	return false;
+}

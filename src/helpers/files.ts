@@ -59,9 +59,13 @@ const position = (v: unknown) => (v === undefined ? null : number(v));
 export const kind = (field: Field): InputKind =>
 	field === 'String'
 		? 'string'
-		: field === 'Date' || field === 'Boolean' || field === 'Variant'
-			? 'value'
-			: 'number';
+		: field === 'Date'
+			? 'date'
+			: field === 'Boolean'
+				? 'boolean'
+				: field === 'Variant'
+					? 'value'
+					: 'number';
 function store(ref: Ref<Variant>, type: Field, value: Value) {
 	ref.value =
 		type === 'Variant' ? fromVariant(value) : fromStored(letAs(vt(type), value, context()));

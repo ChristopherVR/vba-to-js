@@ -88,7 +88,7 @@ export class Natures {
 			const rest = e.args.at(-1);
 			return rest?.kind === 'arrow' && !Array.isArray(rest.body) && this.plain(rest.body as Expr);
 		}
-		if (['IIf', 'Choose', 'Switch'].includes(helper.name))
+		if (['IIf', 'Choose', 'Switch', 'CVar'].includes(helper.name))
 			return e.args.every((a) => this.plain(a));
 		return !MAY_GIVE_OBJECT.has(helper.name);
 	}

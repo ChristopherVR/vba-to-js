@@ -21,6 +21,7 @@ import {
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
 import type { ProgramFacts } from '../analysis';
+import { markedMember, mayHold } from '../../order/default-members';
 import { implementedBy } from '../members';
 import { refinedType } from '../typing';
 
@@ -141,7 +142,7 @@ export class ObjectFlow {
 				const { name } = inv.entry;
 				const any = () => e.args.some((a) => a.value && this.anyObject(a.value));
 				if (name === 'Array') return set === this.items && any();
-				if (name === 'IIf' || name === 'Choose' || name === 'Switch') return any();
+				if (['IIf', 'Choose', 'Switch', 'CVar'].includes(name)) return any();
 				return inv.entry.mayReturnObject;
 			}
 			case 'index':
@@ -239,8 +240,8 @@ export class ObjectFlow {
 		const known = t.kind === 'object' && t.classModule;
 		if (t.kind === 'variant' && this.place(target)) return;
 		for (const m of this.bound.modules)
-			if (m.perInstance && (!known || m === this.bound.module(known)))
-				this.mark(m.defaultMember?.let?.params.at(-1), value, items);
+			if (m.perInstance && (!known || mayHold(this.bound.module(known), m)))
+				this.mark(markedMember(m, 'defaultMember')?.group.let?.params.at(-1), value, items);
 	}
 
 	/** Marks the public fields called `name`, or every one. */

@@ -77,7 +77,7 @@ raises error 429, and a host offers its own objects through `globals` instead.
 - Excel prints an infinite Single as `inf`. Here it is `1.#INF`, and arithmetic with it raises error 6.
 - Under `On Error Resume Next`, `x = a / 0` or an overflow leaves a Double or Single variable `x` infinite in Excel. Here
   `x` keeps the value it had. The error is the same, so a test of `Err.Number` behaves alike.
-- The key constants (`vbKeyA`, `vbKeyReturn`, ...) are Longs here and Integers in Excel, where `vbKeyA * 1000` overflows.
+- `Format(v)` with an empty Variant turns `v` itself into Null in Excel. Here `v` stays Empty.
 - `Len(s + "a")`, a `+` of two texts, does not compile here. Excel accepts it; `Len(s & "a")` works in both.
 - A record that a function returns lets go of its objects as soon as it has been used. Excel keeps them until the
   calling procedure ends.

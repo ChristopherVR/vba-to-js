@@ -10,6 +10,7 @@ import type {
 	VariableSymbol,
 } from 'vba-interpreter/semantic';
 import type { Expr, Stmt } from '../../ts/ast';
+import { markedMember } from '../../order/default-members';
 import type { ObjectFlow } from './flow';
 
 /** What a value can be: never an object, an object whose members never wait, or any object. */
@@ -53,9 +54,10 @@ export class WaitTags {
 		private readonly bound: BoundProgram,
 		private readonly flow: ObjectFlow,
 	) {
-		this.lets = bound.modules.flatMap(({ defaultMember: d }) =>
-			d?.let ? [d.let, ...(d.get ? [d.get] : [])] : [],
-		);
+		this.lets = bound.modules.flatMap((m) => {
+			const d = markedMember(m, 'defaultMember')?.group;
+			return d?.let ? [d.let, ...(d.get ? [d.get] : [])] : [];
+		});
 	}
 
 	/** Notes a store that may be a Let to the default member of an object of the project. */

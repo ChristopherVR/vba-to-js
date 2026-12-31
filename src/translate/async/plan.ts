@@ -2,6 +2,7 @@
 // whether it awaits something by itself (a member of the host, a dialog, a file) and which other
 // procedures it calls; a procedure that calls a waiting one waits too, to a fixed point.
 import type { BoundModule, BoundProcedure, BoundProgram } from 'vba-interpreter/semantic';
+import { markedMember } from '../../order/default-members';
 import { implementedBy } from '../members';
 
 /** What can wait: a procedure, a nested function of one, or the end of objects' lives. */
@@ -124,7 +125,8 @@ export class WaitPlan {
 					add(group.name.toLowerCase(), p);
 					if (p) any.push(p);
 				}
-			for (const p of [m.defaultMember?.reader, m.defaultMember?.let, m.newEnum?.reader])
+			const byDefault = markedMember(m, 'defaultMember')?.group;
+			for (const p of [byDefault?.reader, byDefault?.let, markedMember(m, 'newEnum')?.group.reader])
 				add('', p);
 			for (const handlers of m.eventHandlers.values())
 				for (const [event, p] of handlers) add(`event:${event}`, p);

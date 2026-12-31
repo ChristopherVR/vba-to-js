@@ -2600,3 +2600,278 @@ End Sub
 6
 6
 0
+=== default member of an interface
+--- M standard
+Sub Main()
+    Dim x As New Scaler, f As IFunc, v
+    x.By = 3
+    Set f = x
+    Debug.Print f.Calc(2)
+    Debug.Print f(2)
+    v = Array(1, 2)
+    Debug.Print f(v(1))
+End Sub
+--- IFunc class
+Public Function Calc(ByVal a As Variant, Optional ByVal b As Variant) As Variant
+Attribute Calc.VB_UserMemId = 0
+End Function
+--- Scaler class
+Implements IFunc
+Public By As Double
+Private Function IFunc_Calc(ByVal a As Variant, Optional ByVal b As Variant) As Variant
+    IFunc_Calc = a * By
+End Function
+--- prints
+ 6 
+ 6 
+ 6 
+=== default property with an optional index
+--- M standard
+Sub Main()
+    Dim i As New Cell, o As Object, v
+    i = 5: Debug.Print i
+    i(3) = 7: Debug.Print i(3); i
+    Set o = i: o = 6: Debug.Print o; o(3): o(3) = 8: Debug.Print o(3)
+    Set v = i: v.Value = 9: Debug.Print v.Value; v.Value(3): v(4) = 1: Debug.Print v(4); i
+    i.Value = 11: Debug.Print i.Value; i.Value(4)
+End Sub
+--- Cell class
+Private x(9) As Long
+Public Property Get Value(Optional ByVal at As Long) As Long
+Attribute Value.VB_UserMemId = 0
+    Value = x(at)
+End Property
+Public Property Let Value(Optional ByVal at As Long, ByVal v As Long)
+    x(at) = v
+End Property
+--- prints
+ 5 
+ 7  5 
+ 6  7 
+ 8 
+ 9  8 
+ 1  9 
+ 11  1 
+=== default property without its index
+--- M standard
+Sub Main()
+    Dim o As Object, v, i As New Req, p As New Par
+    Set o = i: Set v = i
+    On Error Resume Next
+    o = 5: Debug.Print Err.Number: Err.Clear
+    v.Value = 5: Debug.Print Err.Number: Err.Clear
+    o(2) = 5: Debug.Print o(2); Err.Number: Err.Clear
+    Debug.Print o & "": Debug.Print Err.Number: Err.Clear
+    p = 7: Debug.Print Err.Number; p.Last: Err.Clear
+    p(1, 2) = 8: Debug.Print Err.Number; p.Last: Err.Clear
+    Set o = p: o = 9: Debug.Print Err.Number; p.Last: Err.Clear
+End Sub
+--- Req class
+Private x(9) As Long
+Public Property Get Value(ByVal at As Long) As Long
+Attribute Value.VB_UserMemId = 0
+    Value = x(at)
+End Property
+Public Property Let Value(ByVal at As Long, ByVal v As Long)
+    x(at) = v
+End Property
+--- Par class
+Public Last As String
+Public Property Get Value(ParamArray at()) As Long
+Attribute Value.VB_UserMemId = 0
+End Property
+Public Property Let Value(ParamArray at(), ByVal v As Long)
+    Last = UBound(at) & ":" & v
+End Property
+--- prints
+ 449 
+ 449 
+ 5  0 
+ 449 
+ 0 -1:7
+ 0 1:8
+ 0 -1:9
+=== default members through interfaces
+--- M standard
+Sub Main()
+    Dim f As IFunc, g As IFunc, c As New Collection, o As Object, v, n, i As ICell, k As Long
+    Set f = New Scaler: Set g = New Adder
+    Debug.Print f(2); g(2); f(2) + g(3); f(1, 2)
+    Set i = New Cell
+    i = 5: Debug.Print i: n = i: Debug.Print n; i + 1; i & "x"; TypeName(n)
+    i(3) = 7: Debug.Print i(3); i
+    k = i: Debug.Print k; i = 5; i > 6
+    c.Add f: c.Add g: c.Add i
+    Debug.Print c(1)(4); c(2)(4); c(3)(3)
+    Set o = f: Debug.Print o(5)
+    For Each v In c: Debug.Print TypeName(v);: Next: Debug.Print
+    Dim b As IBag, w: Set b = New Bag
+    For Each w In b: Debug.Print w;: Next: Debug.Print
+    Call Show(i, i)
+End Sub
+Sub Show(ByVal a As Variant, ByVal b As Long)
+    Debug.Print a; b
+End Sub
+--- IFunc class
+Public Function Calc(ByVal a As Variant, Optional ByVal b As Variant) As Variant
+Attribute Calc.VB_UserMemId = 0
+End Function
+--- Scaler class
+Implements IFunc
+Private Function IFunc_Calc(ByVal a As Variant, Optional ByVal b As Variant) As Variant
+    If IsMissing(b) Then IFunc_Calc = a * 3 Else IFunc_Calc = a * b
+End Function
+--- Adder class
+Implements IFunc
+Public Function Calc(ByVal z As Long) As String
+    Calc = "own"
+End Function
+Private Function IFunc_Calc(ByVal a As Variant, Optional ByVal b As Variant) As Variant
+    IFunc_Calc = a + 100
+End Function
+--- ICell class
+Public Property Get Value(Optional ByVal at As Long) As Long
+Attribute Value.VB_UserMemId = 0
+End Property
+Public Property Let Value(Optional ByVal at As Long, ByVal v As Long)
+End Property
+--- Cell class
+Implements ICell
+Private x(9) As Long
+Private Property Get ICell_Value(Optional ByVal at As Long) As Long
+    ICell_Value = x(at)
+End Property
+Private Property Let ICell_Value(Optional ByVal at As Long, ByVal v As Long)
+    x(at) = v
+End Property
+--- IBag class
+Public Property Get NewEnum() As IUnknown
+Attribute NewEnum.VB_UserMemId = -4
+End Property
+--- Bag class
+Implements IBag
+Private c As New Collection
+Private Property Get IBag_NewEnum() As IUnknown
+    Set c = New Collection
+    c.Add 1: c.Add 2
+    Set IBag_NewEnum = c.[_NewEnum]
+End Property
+--- prints
+ 6  102  109  2 
+ 5 
+ 5  6 5xLong
+ 7  5 
+ 5 TrueFalse
+ 12  104  7 
+ 15 
+ScalerAdderCell
+ 1  2 
+ 5  5 
+=== default property of an interface
+--- M standard
+Sub Main()
+    Dim i As IVal, v, n, b As Object
+    Set i = New Val1
+    i = 5: Debug.Print i: n = i: Debug.Print n; i + 1
+    Set v = i: Debug.Print v
+    v = 9: Debug.Print v
+End Sub
+--- IVal class
+Public Property Get V() As Variant
+Attribute V.VB_UserMemId = 0
+End Property
+Public Property Let V(ByVal n As Variant)
+End Property
+--- Val1 class
+Implements IVal
+Private x
+Private Property Get IVal_V() As Variant
+    IVal_V = x
+End Property
+Private Property Let IVal_V(ByVal n As Variant)
+    x = n
+End Property
+--- prints
+ 5 
+ 5  6 
+ 5 
+ 9 
+=== an object through CVar
+--- M standard
+Sub Main()
+    Dim c As New Collection, v, w, k As New K1
+    c.Add 1
+    Set v = CVar(c): Debug.Print TypeName(v); v Is c
+    Set w = CVar(k): Debug.Print TypeName(w); w Is k
+    w = CVar(k): Debug.Print TypeName(w); w
+    c.Add CVar(k): Debug.Print TypeName(c(2)); c(2).Value
+    Debug.Print TypeName(CVar(v)); TypeName(CVar(5))
+End Sub
+--- K1 class
+Public Property Get Value()
+Attribute Value.VB_UserMemId = 0
+    Value = 5
+End Property
+--- prints
+CollectionTrue
+K1True
+Integer 5 
+K1 5 
+CollectionInteger
+=== Input into a Date, a Boolean and a Variant
+--- M standard
+Private p As String
+Sub Main()
+    Dim t
+    p = Environ$("TEMP") & "\vbajs_r.txt"
+    For Each t In Array("#TRUE#", "#FALSE#", "5", "2.5", "abc", "#2024-01-02#", "#2024-01-02 03:04:05#", "#NULL#", "", """7""", "True", "#x#", "&H10", "#TRUE#x", "#")
+        Debug.Print t & " =>";
+        D t: B t: V t
+        Debug.Print
+    Next
+    Kill p
+End Sub
+Sub W(ByVal s As String)
+    Open p For Output As #1: Print #1, s: Close #1
+    Open p For Input As #1
+End Sub
+Sub D(ByVal s As String)
+    Dim x As Date
+    W s
+    On Error Resume Next
+    Input #1, x
+    If Err Then Debug.Print " E" & Err.Number; Else Debug.Print " " & Format$(x, "yyyy-mm-dd hh:nn:ss");
+    Close #1
+End Sub
+Sub B(ByVal s As String)
+    Dim x As Boolean
+    W s
+    On Error Resume Next
+    Input #1, x
+    If Err Then Debug.Print " E" & Err.Number; Else Debug.Print " " & x;
+    Close #1
+End Sub
+Sub V(ByVal s As String)
+    Dim x As Variant
+    W s
+    On Error Resume Next
+    Input #1, x
+    If Err Then Debug.Print " E" & Err.Number; Else Debug.Print " " & TypeName(x);
+    Close #1
+End Sub
+--- prints
+#TRUE# => E13 True Boolean
+#FALSE# => E13 False Boolean
+5 => E6 E6 Integer
+2.5 => E6 E6 Currency
+abc => 1899-12-30 00:00:00 False String
+#2024-01-02# => 2024-01-02 00:00:00 E13 Date
+#2024-01-02 03:04:05# => 2024-01-02 03:04:05 E13 Date
+#NULL# => E13 E13 Null
+ => 1899-12-30 00:00:00 False Empty
+"7" => 1899-12-30 00:00:00 False String
+True => 1899-12-30 00:00:00 False String
+#x# => E13 E13 String
+&H10 => 1900-01-15 00:00:00 True Integer
+#TRUE#x => E13 E13 String
+# => E13 E13 String

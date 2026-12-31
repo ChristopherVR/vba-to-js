@@ -23,6 +23,7 @@ import {
 	rtCall,
 } from '../ir/build';
 import type { JsExpr, JsId, JsStmt } from '../ir/nodes';
+import { markedName } from '../../order/default-members';
 import { handedInterfaces } from '../../order/handed-interfaces';
 import { holdsObjects } from './analysis';
 import { checkedClass } from './checked-class';
@@ -271,8 +272,8 @@ export class ModuleCompiler {
 				'defClass',
 				lit(m.name),
 				arrow([ME], body),
-				lit(m.defaultMember?.name ?? null),
-				lit(m.newEnum?.name ?? null),
+				lit(markedName(m, 'defaultMember')),
+				lit(markedName(m, 'newEnum')),
 				array(m.implements.map((i) => lit(i.name))),
 				...(m.kind === 'form' || broken.length || handed.length ? [lit(m.kind === 'form')] : []),
 				...(handed.length && !broken.length ? [lit(null)] : broken),

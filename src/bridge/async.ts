@@ -197,6 +197,8 @@ export function readsArgument(helper: string, i: number): boolean {
 			return i === 0;
 		case 'Switch':
 			return i % 2 === 0;
+		case 'CVar':
+			return false;
 		case 'MidSetRef':
 		case 'MidBSetRef':
 		case 'LSetRef':
@@ -213,7 +215,8 @@ export function readsArgument(helper: string, i: number): boolean {
 export const MAY_GIVE_OBJECT: ReadonlySet<string> = new Set([
 	...['vbCall', 'vbMember', 'vbIndex', 'CallByName', 'CreateObject', 'GetObject', 'predeclared'],
 	'newObject',
-	...['defaultForm', 'IIf', 'Choose', 'Switch', 'vbRequireObject', 'withArrayRefs', 'hookEvents'],
+	...['defaultForm', 'IIf', 'Choose', 'Switch', 'CVar', 'vbRequireObject', 'withArrayRefs'],
+	'hookEvents',
 	...['vbReceiver', 'asObject', 'loadedForms', 'heldOperand'],
 ]);
 

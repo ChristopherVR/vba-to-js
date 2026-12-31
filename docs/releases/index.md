@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.226](./0.1.226) | 2027-01-01 | Default members work through interfaces; Input # and CVar work as in Excel.            |
 | [0.1.225](./0.1.225) | 2026-12-31 | Long expressions convert quickly; callbacks and missing objects of TypeScript work.    |
 | [0.1.224](./0.1.224) | 2026-12-31 | Lists from accessors, `valueOf`, emoji and names that Excel refuses                    |
 | [0.1.223](./0.1.223) | 2026-12-31 | `console.log` of arrays and objects prints in VBA what Node prints.                    |

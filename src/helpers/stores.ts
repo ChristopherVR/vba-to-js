@@ -133,6 +133,7 @@ export function vbStoreIndex(
 			const key = find(target, [setter], 'set') ?? noMember(name);
 			const method = read(target, key);
 			if (typeof method !== 'function') throw new VbaRuntimeError(450);
+			if (method.length > args.length + 1) throw new VbaRuntimeError(449);
 			const converted = new Converted();
 			converted.during(() =>
 				Reflect.apply(

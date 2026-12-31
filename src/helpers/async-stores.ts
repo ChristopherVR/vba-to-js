@@ -15,7 +15,6 @@ import {
 	asVariantAsync,
 	awaitedCall,
 	dispatched,
-	hasMethod,
 	isTarget,
 	takesNothing,
 	vbCallAsync,
@@ -26,7 +25,15 @@ import { readDefaultAsync, readValue, readValues } from './async-values';
 import { formObjects, isForm } from './form-registry';
 import { hostMembers, hostValue } from './implicit';
 import { hostArgument } from './late-args';
-import { defaultNames, dispatchName, find, findOwn, memberClasses, read } from './lookup';
+import {
+	defaultNames,
+	dispatchName,
+	find,
+	hasMethod,
+	findOwn,
+	memberClasses,
+	read,
+} from './lookup';
 import { setReference } from './object-checks';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
@@ -51,6 +58,7 @@ async function callSetter(target: object, name: string, args: Variant[]): Promis
 	const key = find(target, [name], 'set') ?? noMember(name);
 	const method = read(target, key);
 	if (typeof method !== 'function') throw new VbaRuntimeError(450);
+	if (method.length > args.length) throw new VbaRuntimeError(449);
 	await awaitedCall(target, key, method, args, true);
 }
 

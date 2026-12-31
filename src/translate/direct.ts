@@ -189,3 +189,15 @@ export function alwaysReturns(body: readonly Stmt[]): boolean {
 	}
 	return false;
 }
+
+/** Whether some statement of a body, however deep, returns a value or throws. */
+export function returnsSomewhere(body: readonly Stmt[]): boolean {
+	const inside = (n: unknown): boolean => {
+		if (Array.isArray(n)) return n.some(inside);
+		if (typeof n !== 'object' || n === null) return false;
+		const { kind, value } = n as { kind?: unknown; value?: unknown };
+		if (kind === 'arrow' || kind === 'function') return false;
+		return (kind === 'return' && value !== undefined) || Object.values(n).some(inside);
+	};
+	return inside(body);
+}

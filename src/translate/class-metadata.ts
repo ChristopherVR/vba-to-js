@@ -29,6 +29,7 @@ import { call, id, str, type ClassMember, type Expr } from '../ts/ast';
 import { declaredClasses } from './coerce';
 import type { ModuleContext } from './context';
 import type { ExpressionTranslator } from './expressions';
+import { markedMember } from '../order/default-members';
 import { accessorForm, isWatched, lateName } from './members';
 
 /** The type code of an object. */
@@ -105,7 +106,7 @@ export class ClassMetadata {
 	private isIndexed(bp: BoundProcedure): boolean {
 		return (
 			this.ctx.options.async === true &&
-			this.ctx.module.defaultMember?.reader === bp &&
+			markedMember(this.ctx.module, 'defaultMember')?.group.reader === bp &&
 			bp.params.length > 0 &&
 			bp.params.every((p) => p.optional || p.paramArray)
 		);
@@ -190,7 +191,8 @@ export class ClassMetadata {
 
 	/** Keep the declared member names available through a Variant or Object reference. */
 	members(): ClassMember[] {
-		const { defaultMember, newEnum } = this.ctx.module;
+		const defaultMember = markedMember(this.ctx.module, 'defaultMember')?.group;
+		const newEnum = markedMember(this.ctx.module, 'newEnum')?.group;
 		const fields: ClassMember[] = [];
 		const stored = this.storedMembers();
 		for (const v of this.ctx.module.variables)
@@ -223,6 +225,9 @@ export class ClassMetadata {
 		for (const v of this.ctx.module.variables)
 			if (!v.isPublic && this.ctx.facts.late.reaches(v.name))
 				this.interfaceMembers.add(this.ctx.valueName(v.name).toLowerCase());
+		const marks = this.marks(defaultMember, newEnum);
+		// What answers for an object without a name is found by the name its class gives.
+		for (const [, name] of marks) this.interfaceMembers.delete(name.toLowerCase());
 		if (this.interfaceMembers.size) {
 			fields.push({
 				kind: 'field',
@@ -232,17 +237,8 @@ export class ClassMetadata {
 				init: str([...this.interfaceMembers].join(',')),
 			});
 		}
-		for (const [name, group, access] of [
-			[DEFAULT_GET, defaultMember, 'get'],
-			[DEFAULT_LET, defaultMember, 'let'],
-			[DEFAULT_SET, defaultMember, 'set'],
-			[NEW_ENUM, newEnum, 'get'],
-		] as const) {
-			const proc = group?.forAccess(access);
-			if (!group || !proc) continue;
-			const form = accessorForm(group, proc, (n) => this.ctx.valueName(n), this.ctx.generated());
-			fields.push({ kind: 'field', name, static: true, readonly: true, init: str(form.name) });
-		}
+		for (const [name, member] of marks)
+			fields.push({ kind: 'field', name, static: true, readonly: true, init: str(member) });
 		// A member that only has the name of a default member is none.
 		const { module } = this.ctx;
 		const named = (n: { name: string }) => /^(?:_default|value|item)$/i.test(n.name);
@@ -263,6 +259,26 @@ export class ClassMetadata {
 				init: { kind: 'array', items: this.friendMembers.map(str) },
 			});
 		return fields;
+	}
+
+	/** The names of the accessors of the default member and the enumerator. */
+	private marks(
+		byDefault: PropertyGroup | undefined,
+		newEnum: PropertyGroup | undefined,
+	): (readonly [string, string])[] {
+		return (
+			[
+				[DEFAULT_GET, byDefault, 'get'],
+				[DEFAULT_LET, byDefault, 'let'],
+				[DEFAULT_SET, byDefault, 'set'],
+				[NEW_ENUM, newEnum, 'get'],
+			] as const
+		).flatMap(([mark, group, access]) => {
+			const proc = group?.forAccess(access);
+			if (!group || !proc) return [];
+			const names = (n: string): string => this.ctx.valueName(n);
+			return [[mark, accessorForm(group, proc, names, this.ctx.generated()).name] as const];
+		});
 	}
 
 	/** Which parameters take a cell, for a call that finds the method at run time. */

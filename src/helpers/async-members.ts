@@ -10,7 +10,7 @@ import { readDefaultAsync, readValue, readValues } from './async-values';
 import { setReference } from './object-checks';
 import { Converted } from './byref';
 import { hostArgument, memberArguments, refusing, Unread } from './late-args';
-import { defaultNames, dispatchName, find, read } from './lookup';
+import { defaultNames, dispatchName, find, hasMethod, read } from './lookup';
 import { Collection } from './objects';
 import { runtimeObject } from './runtime-object';
 import { forBounds } from './for-bounds';
@@ -106,15 +106,6 @@ export async function vbCallAsync(
 	return isTarget(target)
 		? typedResult(target, dispatched(target, 'get', name) ?? name, result)
 		: result;
-}
-
-/** Whether `key` is a method, found without running a getter. */
-export function hasMethod(target: object, key: string): boolean {
-	for (let o: object | null = target; o; o = Object.getPrototypeOf(o) as object | null) {
-		const d = Object.getOwnPropertyDescriptor(o, key);
-		if (d) return typeof d.value === 'function';
-	}
-	return false;
 }
 
 /** A late-bound call written as a statement. */

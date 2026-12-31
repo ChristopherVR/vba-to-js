@@ -13,6 +13,7 @@ import {
 	type VariableSymbol,
 } from 'vba-interpreter/semantic';
 import type { LateCalls } from './late-calls';
+import { markedMember } from '../order/default-members';
 import { implementedBy } from './members';
 
 type MemberAccess = Extract<Expression, { kind: 'MemberAccess' }>;
@@ -134,7 +135,9 @@ export class NullText {
 		const type = this.bound.typeOf(target);
 		if (type.kind === 'object' && type.className !== null && !type.classModule) return false;
 		return this.bound.modules.some((m) => {
-			const result = m.perInstance ? m.defaultMember?.reader?.result : undefined;
+			const result = m.perInstance
+				? markedMember(m, 'defaultMember')?.group.reader?.result
+				: undefined;
 			return !!result && holdsText(result.type);
 		});
 	}

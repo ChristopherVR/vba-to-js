@@ -116,7 +116,9 @@ export class CompiledClass {
 
 	/** A member by name; `Interface.Member` reaches that interface's implementation. */
 	lookup(name: string): ClassMember | undefined {
-		const { iface, member } = splitInterfaceMember(name);
+		const { iface, member } = splitInterfaceMember(
+			name === '' ? (this.options.defaultMember ?? '') : name,
+		);
 		const key = (member === '' ? (this.options.defaultMember ?? '') : member).toLowerCase();
 		if (key === '') return undefined;
 		if (iface === null || iface.toLowerCase() === this.options.name.toLowerCase()) {

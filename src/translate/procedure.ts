@@ -25,7 +25,7 @@ import type { Block, SourceComment } from '../front/comments';
 import { BodyTranslator } from './body';
 import { commentStmt, commentText } from './comments';
 import { at, ProcedureContext, type ModuleContext } from './context';
-import { alwaysReturns, DirectReturns } from './direct';
+import { alwaysReturns, returnsSomewhere, DirectReturns } from './direct';
 import { ExpressionTranslator } from './expressions';
 import { JumpTranslator } from './jumps';
 import { heldOperands, madeReceivers } from './held';
@@ -173,6 +173,9 @@ export class ProcedureTranslator {
 		else if (this.proc.direct && !alwaysReturns(out)) {
 			const value = this.proc.returnValue();
 			if (value) out.push({ kind: 'return', value });
+			// TypeScript wants a `get` accessor to return something: a Variant is Empty.
+			else if (this.isGetter() && !returnsSomewhere(out))
+				out.push({ kind: 'return', value: id('undefined') });
 		}
 		dropTrailingReturn(out);
 		out.push(...this.proc.trailer);
@@ -220,7 +223,9 @@ export class ProcedureTranslator {
 				if (inside(s) && (s.kind !== 'VariableDeclaration' || s.keyword !== 'Dim')) only = false;
 			});
 			const locals = this.bp.locals.filter(
-				(l) => l.declaration && b.from < l.declaration.span.start.offset &&
+				(l) =>
+					l.declaration &&
+					b.from < l.declaration.span.start.offset &&
 					l.declaration.span.end.offset < b.to,
 			);
 			const last = locals.at(-1);
@@ -245,10 +250,19 @@ export class ProcedureTranslator {
 		});
 	}
 
+	/** Whether the procedure is written as `get X()`. */
+	private isGetter(): boolean {
+		return this.bp.kind === 'PropertyGet' && this.inAccessorStyle();
+	}
+
 	/** Whether the procedure is written as `set X(value)`. */
 	private isAccessor(): boolean {
+		const { kind } = this.bp;
+		return (kind === 'PropertyLet' || kind === 'PropertySet') && this.inAccessorStyle();
+	}
+
+	private inAccessorStyle(): boolean {
 		const { bp, ctx } = this;
-		if (bp.kind !== 'PropertyLet' && bp.kind !== 'PropertySet') return false;
 		const group = ctx.module.groups.get(bp.name.toLowerCase());
 		const names = ctx.generated();
 		return !!group && accessorForm(group, bp, (n) => n, names).style === 'accessor';

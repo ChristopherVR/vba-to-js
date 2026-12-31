@@ -30,7 +30,7 @@ import { DEFAULT_GET, DEFAULT_LET, DISPATCH_PREFIX, RESULT_TYPES } from '../brid
 import { arrayStore, wrapArray, type ElementCodec } from './array-store';
 import { nativeNumber, outgoing } from './boundary';
 import { isForm } from './form-registry';
-import { defaultNames, dispatchName, find, read, terminatorOf } from './lookup';
+import { defaultNames, dispatchName, find, hasMethod, read, terminatorOf } from './lookup';
 import { runtimeObject, runtimeView } from './runtime-object';
 import { session } from './session';
 import { Instance, owners } from './references';
@@ -198,8 +198,22 @@ class NativeObject implements VbaObject {
 		if (!key && dispatchName(this.target, DEFAULT_GET)) throw new VbaRuntimeError(451);
 		const names = key ? [key] : defaultNames(this.target, DEFAULT_LET, ['Value', '_Default']);
 		const member = find(this.target, names) ?? noMember(name);
+		if (hasMethod(this.target, member)) return this.passes(member, value);
 		if (!Reflect.set(this.target, member, outgoing(this.target, value, fromVariant(value))))
 			throw new VbaRuntimeError(451);
+	}
+
+	/** `cell = v` where the Property Let has indices: those that are optional are left out. */
+	private passes(member: string, value: Value): void {
+		const method = read(this.target, member) as (...args: unknown[]) => unknown;
+		const names = dispatchName(this.target, `${DISPATCH_PREFIX}params:${member.toLowerCase()}`);
+		const indices = names?.split(',').slice(0, -1) ?? [];
+		if (!names || indices.some((n) => !/[?*]$/.test(n))) throw new VbaRuntimeError(449);
+		const given = indices.filter((n) => !n.endsWith('*')).map(() => undefined);
+		Reflect.apply(method, this.target, [
+			...given,
+			outgoing(this.target, value, fromVariant(value)),
+		]);
 	}
 
 	set(name: string, args: readonly Value[], value: Value): void {
