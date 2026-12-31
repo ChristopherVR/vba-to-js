@@ -246,8 +246,11 @@ export abstract class PlaceReader {
 		const { callee, arguments: args } = e;
 		if (callee.type !== 'MemberExpression' && callee.type !== 'OptionalMemberExpression')
 			return null;
-		if (callee.property.type !== 'Identifier' || callee.property.name !== 'get' || !args[0])
-			return null;
+		if (callee.property.type !== 'Identifier' || !args[0]) return null;
+		const at = callee.property.name === 'at' ? constantOf(args[0]) : null;
+		if (at !== null && at >= -1 && this.model.kind(callee.object) === 'array')
+			return { object: callee.object as B.Expression, step: at < 0 ? 'last' : `k:${at}` };
+		if (callee.property.name !== 'get') return null;
 		if (this.model.kind(callee.object) !== 'map') return null;
 		return { object: callee.object as B.Expression, step: this.paths.step(args[0], null) };
 	}
@@ -309,4 +312,13 @@ export abstract class PlaceReader {
 
 	/** What an expression gives. */
 	protected abstract eval(e: B.Node): Value;
+}
+
+/** `2` or `-1`, written as a number. */
+function constantOf(e: B.Node): number | null {
+	if (e.type === 'UnaryExpression' && e.operator === '-') {
+		const n = constantOf(e.argument);
+		return n === null ? null : -n;
+	}
+	return e.type === 'NumericLiteral' && Number.isInteger(e.value) ? e.value : null;
 }

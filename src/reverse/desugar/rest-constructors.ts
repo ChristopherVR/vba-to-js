@@ -1,6 +1,6 @@
-// `constructor(...parts)` of a class that something makes with a spread (`new Path(...xs)`,
-// `super(...parts)`): VBA passes no array as separate arguments, so the parameter is one array and
-// each `new` and `super` gives it one.
+// `constructor(...parts)` of a class: a function of the support module stands for `new`, and VBA
+// passes neither a ParamArray on nor an array as separate arguments (`new Path(...xs)`), so the
+// parameter is one array and each `new` and `super` gives it one.
 import type * as B from '@babel/types';
 import type { ClassPlace, Project } from './files';
 import { find } from './rewrite';
@@ -41,13 +41,10 @@ export function restConstructors(project: Project, classes: readonly ClassPlace[
 		const from = params.length - 1;
 		const rest = params[from];
 		if (rest?.type !== 'RestElement' || rest.argument.type !== 'Identifier') continue;
-		const spreads = (n: Call): boolean =>
-			n.arguments.some((a, i) => i >= from && a.type === 'SpreadElement');
-		if (!made.some(spreads)) continue;
 		project.note(
 			c.file,
 			rest,
-			`A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each new ${c.name} passes its items as an array`,
+			`The function that stands for new ${c.name} cannot pass a ParamArray on: the rest parameter is one array argument, and each new ${c.name} passes its items as an array`,
 		);
 		params[from] = {
 			...rest.argument,

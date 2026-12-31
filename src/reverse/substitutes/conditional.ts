@@ -9,6 +9,7 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, PREC, wrap, type Out } from '../syntax';
+import { CHANGES_ARRAY } from '../order/places';
 import { isGrowing } from '../simple';
 import { VARIANT } from '../types';
 import { isNumber } from './numbers';
@@ -290,6 +291,11 @@ export class ConditionalWriter {
 		return [];
 	}
 
+	private isArray(e: B.Expression): boolean {
+		const t = this.x.kindOf(e);
+		return this.x.ctx.handwritten && !!(t?.list || t?.array);
+	}
+
 	/** Writes the tests of a chain's `?.` links, and `last` with the full expression inside them. */
 	private chain(e: B.Node, last: (node: B.Expression) => void): void {
 		const links: Link[] = [];
@@ -320,7 +326,9 @@ export class ConditionalWriter {
 				this.st.emit(`If Not ${this.support.call('IsNullish')}(${v}) Then`);
 				this.st.w.indent();
 				depth++;
-				if (!this.x.order.targets.changesInPlace(link.node, current))
+				if (changesItem(links.slice(i)) && this.isArray(current))
+					current = this.x.sub.collections.json.settled(current) as B.Expression;
+				else if (!this.x.order.targets.changesInPlace(link.node, current))
 					current = this.x.comesFrom(this.x.alias(v, this.x.kindOf(current)), current);
 			}
 			current = rebuild(link.node, current);
@@ -332,6 +340,25 @@ export class ConditionalWriter {
 			this.st.w.line('End If');
 		}
 	}
+}
+
+/**
+ * Whether links go to an item and change it: `?.[1]?.push(5)` of `grid[0]`. The array that the first
+ * is in is a copy when it is in a variable, so the item is named by its place.
+ */
+function changesItem(links: readonly Link[]): boolean {
+	const isMember = (n: B.Node): n is B.MemberExpression =>
+		n.type === 'MemberExpression' || n.type === 'OptionalMemberExpression';
+	for (const [i, { node }] of links.entries()) {
+		if (!isMember(node)) {
+			if (i === 0) return false;
+			continue;
+		}
+		if (node.computed) continue;
+		const name = node.property.type === 'Identifier' ? node.property.name : '';
+		if (name !== 'at') return i > 0 && CHANGES_ARRAY.test(name);
+	}
+	return false;
 }
 
 /** A link of a chain applied to a new object (or callee), as an ordinary member or call. */

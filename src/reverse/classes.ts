@@ -229,7 +229,8 @@ export class ClassWriter {
 				if (e?.type === 'StringLiteral') this.friendMembers.add(e.value);
 			}
 		}
-		const statics = staticFields(d);
+		// A field `load_count` of someone's own is no Static variable of `load`.
+		const statics = staticFields(d, !this.ctx.handwritten);
 		for (const m of d.body.body) {
 			if (
 				isFriendMetadata(m) ||

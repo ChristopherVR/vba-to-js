@@ -15,8 +15,6 @@
 ' warning substitute 18:75 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 18:45 map is a loop over the array, with the callback written in place
 ' warning substitute 18:75 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
-' warning substitute 22:6 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
-' warning substitute 23:6 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 28:3 A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each call passes its items as an array
 ' warning substitute 29:2 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 1:1 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
@@ -33,7 +31,6 @@
 ' warning substitute 90:14 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 85:18 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
 ' warning substitute 85:18 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
-' warning substitute 85:18 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 85:36 Number(x) is TsSupport.ToNumber(x), which fails on text that is not a number (TypeScript: NaN)
 ' warning substitute 37:14 A parameter property is a field, set by the constructor
 ' warning substitute 37:2 VBA's New takes no arguments: the constructor is Init, and new Table(...) is a support function that makes the object and calls it
@@ -168,11 +165,11 @@ Public Function compare(ByVal a As Variant, ByVal b As Variant) As Double
         compare = 0
         Exit Function
     End If
-    If TsSupport.IsNullish(a) Then
+    If TsSupport.IsNullValue(a) Then
         compare = 1
         Exit Function
     End If
-    If TsSupport.IsNullish(b) Then
+    If TsSupport.IsNullValue(b) Then
         compare = -1
         Exit Function
     End If
@@ -246,7 +243,7 @@ End Sub
 Public Function TsLambdamainLambda(ByVal r As Variant) As Variant
     Dim test2 As Boolean
     test2 = False
-    If Not TsSupport.IsNullish(TsSupport.GetMember(r, "qty")) Then
+    If Not TsSupport.IsNullValue(TsSupport.GetMember(r, "qty")) Then
         test2 = TsSupport.ToNumber(TsSupport.GetMember(r, "qty")) > 4
     End If
     TsLambdamainLambda = test2
@@ -528,6 +525,11 @@ Public Function IsNullish(ByVal value As Variant) As Boolean
     Else
         IsNullish = IsEmpty(value) Or IsNull(value)
     End If
+End Function
+
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
 End Function
 
 ' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".

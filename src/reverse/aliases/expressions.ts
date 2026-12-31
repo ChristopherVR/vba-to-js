@@ -24,6 +24,43 @@ export abstract class ExpressionFlow extends ChangeTracker {
 		return (b && this.sure.get(this.model.cell(b))) ?? null;
 	}
 
+	/**
+	 * What a variable cannot hold where a test came out one way: no array where `Array.isArray(x)` is
+	 * false, and nothing at all where `x === undefined` or `typeof x === 'string'` is true.
+	 */
+	protected narrow(test: B.Node, is: boolean): void {
+		const e = plain(test);
+		if (e.type === 'UnaryExpression' && e.operator === '!') return this.narrow(e.argument, !is);
+		if (e.type === 'LogicalExpression' && e.operator !== '??') {
+			if (is !== (e.operator === '&&')) return;
+			this.narrow(e.left, is);
+			return this.narrow(e.right, is);
+		}
+		const keep = (of: B.Node, test: (n: string) => boolean): void => {
+			const cell = of.type === 'Identifier' ? this.cellOf(of) : null;
+			const held = cell && cell.node === null ? this.s.cells.get(cell.step) : undefined;
+			if (cell && held?.size) this.s.cells.set(cell.step, new Set([...held].filter(test)));
+		};
+		if (e.type === 'Identifier' && !is) return keep(e, () => false);
+		if (e.type === 'CallExpression' && !is) {
+			const { callee, arguments: args } = e;
+			const isTest =
+				callee.type === 'MemberExpression' &&
+				callee.object.type === 'Identifier' &&
+				callee.object.name === 'Array' &&
+				callee.property.type === 'Identifier' &&
+				callee.property.name === 'isArray';
+			if (isTest && args[0]) keep(plain(args[0]), (n) => !this.isArray(n));
+		}
+		if (e.type !== 'BinaryExpression' || !/^[!=]==?$/.test(e.operator)) return;
+		if (is !== e.operator.startsWith('=')) return;
+		const [a, b] = [plain(e.left), plain(e.right)];
+		if (b.type === 'NullLiteral' || (b.type === 'Identifier' && b.name === 'undefined'))
+			keep(a, () => false);
+		if (a.type !== 'UnaryExpression' || a.operator !== 'typeof') return;
+		if (b.type === 'StringLiteral' && b.value !== 'object') keep(plain(a.argument), () => false);
+	}
+
 	protected branches(all: readonly (() => void)[]): void {
 		const start = this.s;
 		const ends: State[] = [];

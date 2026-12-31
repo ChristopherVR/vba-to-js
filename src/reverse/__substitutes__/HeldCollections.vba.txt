@@ -1,4 +1,4 @@
-' warning substitute 16:14 A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each new Path passes its items as an array
+' warning substitute 16:14 The function that stands for new Path cannot pass a ParamArray on: the rest parameter is one array argument, and each new Path passes its items as an array
 ' warning substitute 2:19 A VBA class cannot extend Set: Bag holds one in items2, and what it does not have itself is asked of items2
 ' warning substitute 7:32 A VBA class cannot extend Map: LimitedMap holds one in items3, and what it does not have itself is asked of items3
 ' warning substitute 15:20 A VBA class cannot extend Array: Path holds one in items4, and what it does not have itself is asked of items4 (map, filter and slice give a plain array)

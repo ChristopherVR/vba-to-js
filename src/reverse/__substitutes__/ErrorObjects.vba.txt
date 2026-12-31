@@ -21,7 +21,6 @@
 ' warning substitute 29:44 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init3
 ' warning substitute 30:27 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
-' warning substitute 34:7 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 37:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 41:53 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 41:68 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init3
@@ -142,7 +141,7 @@ Tried:
         returning = True
         GoTo Finally
     End If
-    If TsSupport.IsNullish(e3) Then
+    If TsSupport.IsNullValue(e3) Then
         returnValue = "null!"
         returning = True
         GoTo Finally
@@ -523,13 +522,9 @@ Attribute VB_Name = "TsSupport"
 Option Explicit
 Private shownDepth As Long
 
-' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
-Public Function IsNullish(ByVal value As Variant) As Boolean
-    If IsObject(value) Then
-        IsNullish = value Is Nothing
-    Else
-        IsNullish = IsEmpty(value) Or IsNull(value)
-    End If
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
 End Function
 
 ' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".

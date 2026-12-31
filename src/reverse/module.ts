@@ -64,7 +64,7 @@ export class ModuleWriter {
 		const scope = moduleScope(this.ctx, body);
 		this.globals(scope ? body.filter((s) => s !== scope) : body);
 		this.init.prepare(body);
-		const statics = translatorStatics(body);
+		const statics = translatorStatics(this.ctx.handwritten ? [] : body);
 		const own = body.filter((s) => !info.split.has(declarationOf(s)));
 		const early = this.init.early(own, (s, moved) => this.declaration(s, [], moved));
 		for (const s of body) {

@@ -43,7 +43,6 @@
 ' warning substitute 170:17 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 174:9 map is a loop over the array, with the callback written in place
 ' warning substitute 175:16 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
-' warning substitute 175:16 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 179:12 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
 ' warning substitute 180:12 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
 ' warning substitute 180:12 Remainder uses Double arithmetic. A zero divisor raises a VBA error
@@ -479,7 +478,7 @@ Public Function case26() As String
         Dim g As Variant
         TsSupport.LetAny g, items(i2)
         Dim choice As String
-        If TsSupport.IsNullish(g) Then
+        If TsSupport.IsNullValue(g) Then
             choice = "null"
         Else
             choice = Format$(g, "0.0")
@@ -913,13 +912,9 @@ Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
     JsRemainder = a - Fix(a / b) * b
 End Function
 
-' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
-Public Function IsNullish(ByVal value As Variant) As Boolean
-    If IsObject(value) Then
-        IsNullish = value Is Nothing
-    Else
-        IsNullish = IsEmpty(value) Or IsNull(value)
-    End If
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
 End Function
 
 ' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".

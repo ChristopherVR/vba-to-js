@@ -12,7 +12,13 @@ import { VARIANT, type VbaType } from './types';
 export interface InterfaceParameter {
 	readonly name: string;
 	readonly type: VbaType;
+	/** Whether a call may leave it out; it is a Variant then. */
+	readonly optional: boolean;
 }
+
+/** A parameter as the interface and the classes declare it. */
+export const declared = (p: InterfaceParameter): string =>
+	`${p.optional ? 'Optional ' : ''}ByVal ${p.name} As ${p.type.name}`;
 
 /** A method of an interface as its module and the classes write it. */
 export function interfaceMethod(
@@ -23,7 +29,8 @@ export function interfaceMethod(
 		const id = p.type === 'Identifier' ? p : null;
 		return {
 			name: id ? vbaIdentifier(id.name) : 'args',
-			type: plain(id ? annotated(id, ctx) : VARIANT),
+			type: id?.optional ? VARIANT : plain(id ? annotated(id, ctx) : VARIANT),
+			optional: !!id?.optional,
 		};
 	});
 	const result = m.typeAnnotation ? ctx.program.typeOf(m.typeAnnotation.typeAnnotation) : null;
@@ -67,13 +74,23 @@ export class InterfaceMembers {
 		const own = vbaIdentifier((m.key as B.Identifier).name);
 		const name = `${d.id.name}_${(m.key as B.Identifier).name}`;
 		const { params, result } = interfaceMethod(m, this.ctx);
-		const list = params.map((p) => `ByVal ${p.name} As ${p.type.name}`).join(', ');
-		const args = params.map((p) => p.name).join(', ');
-		if (!result)
-			return this.procedure('Sub', name, `(${list})`, [`Me.${own}${args && ` ${args}`}`]);
-		this.procedure('Function', name, `(${list}) As ${result.name}`, [
-			this.give(name, `Me.${own}(${args})`, result),
-		]);
+		const list = params.map(declared).join(', ');
+		const call = (given: readonly InterfaceParameter[]): string => {
+			const args = given.map((p) => p.name).join(', ');
+			if (!result) return `Me.${own}${args && ` ${args}`}`;
+			return this.give(name, `Me.${own}(${args})`, result);
+		};
+		// What was left out stays so: a parameter `path As String = "$"` takes no missing argument.
+		const body: string[] = [];
+		params.forEach((p, i) => {
+			if (!p.optional) return;
+			body.push(`${body.length ? 'ElseIf' : 'If'} IsMissing(${p.name}) Then`);
+			body.push(`    ${call(params.slice(0, i))}`);
+		});
+		if (body.length) body.push('Else', `    ${call(params)}`, 'End If');
+		else body.push(call(params));
+		if (result) this.procedure('Function', name, `(${list}) As ${result.name}`, body);
+		else this.procedure('Sub', name, `(${list})`, body);
 	}
 
 	private property(d: B.TSInterfaceDeclaration, key: string, m: B.TSPropertySignature): void {

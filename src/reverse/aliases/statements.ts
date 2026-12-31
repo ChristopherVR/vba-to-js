@@ -102,8 +102,14 @@ export abstract class StatementFlow extends CallFlow {
 			case 'IfStatement': {
 				if (this.storedBack(s)) return;
 				this.test(s.test, site, 'test');
-				const then = (): void => this.single(s.consequent, s, 'consequent');
-				const other = (): void => this.single(s.alternate, s, 'alternate');
+				const then = (): void => {
+					this.narrow(s.test, true);
+					this.single(s.consequent, s, 'consequent');
+				};
+				const other = (): void => {
+					this.narrow(s.test, false);
+					this.single(s.alternate, s, 'alternate');
+				};
 				const truth = this.truth(s.test);
 				return this.branches(truth === null ? [then, other] : truth ? [then] : [other]);
 			}

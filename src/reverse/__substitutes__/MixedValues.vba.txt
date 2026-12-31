@@ -3,21 +3,16 @@
 ' warning substitute 8:2 map is a loop over the array, with the callback written in place
 ' warning substitute 24:9 This type has no single VBA type; the variable is a Variant, which holds any of its values
 ' warning substitute 25:26 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
-' warning substitute 25:26 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 29:9 This type has no single VBA type; the variable is a Variant, which holds any of its values
 ' warning substitute 33:50 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
 ' warning substitute 34:39 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
 ' warning substitute 34:50 Remainder uses Double arithmetic. A zero divisor raises a VBA error
 ' warning substitute 36:2 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
 ' warning substitute 36:2 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
-' warning substitute 36:2 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 36:17 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
-' warning substitute 36:17 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 36:45 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
-' warning substitute 36:45 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 37:40 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
 ' warning substitute 39:36 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
-' warning substitute 39:36 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 42:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 58:9 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 1:1 Visual Basic refuses mod as the name of something a project declares: it is modValue
@@ -75,7 +70,7 @@ Private Function best(ByRef xs As Variant) As Variant
     For Each x In xs
         Dim test As Boolean
         test = True
-        If Not TsSupport.IsNullish(b) Then
+        If Not TsSupport.IsNullValue(b) Then
             test = x > b
         End If
         If test Then
@@ -114,10 +109,10 @@ Private Function inRange(ByVal x As Variant, ByVal lo As Variant, ByVal hi As Va
     Dim test2 As Boolean
     Dim test As Boolean
     test2 = False
-    If Not TsSupport.IsNullish(x) Then
+    If Not TsSupport.IsNullValue(x) Then
         Dim test3 As Boolean
         test3 = True
-        If Not TsSupport.IsNullish(lo) Then
+        If Not TsSupport.IsNullValue(lo) Then
             test3 = x >= lo
         End If
         test2 = test3
@@ -126,7 +121,7 @@ Private Function inRange(ByVal x As Variant, ByVal lo As Variant, ByVal hi As Va
     If test2 Then
         Dim test4 As Boolean
         test4 = True
-        If Not TsSupport.IsNullish(hi) Then
+        If Not TsSupport.IsNullValue(hi) Then
             test4 = x <= hi
         End If
         test = test4
@@ -147,7 +142,7 @@ End Function
 Private Function plus(ByVal v As Variant) As Variant
     Dim test As Boolean
     test = False
-    If Not TsSupport.IsNullish(v) Then
+    If Not TsSupport.IsNullValue(v) Then
         test = TsSupport.SameValue(TsSupport.Add(v, 1), 6)
     End If
     plus = test
@@ -176,13 +171,9 @@ Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
     JsRemainder = a - Fix(a / b) * b
 End Function
 
-' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
-Public Function IsNullish(ByVal value As Variant) As Boolean
-    If IsObject(value) Then
-        IsNullish = value Is Nothing
-    Else
-        IsNullish = IsEmpty(value) Or IsNull(value)
-    End If
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
 End Function
 
 ' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).

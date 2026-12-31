@@ -151,13 +151,17 @@ export function hookedFields(d: B.ClassDeclaration): Set<string> {
 }
 
 /** The translator's hoisted statics of methods: `private Tick_n` fields right before `Tick()`. */
-export function staticFields(d: B.ClassDeclaration): {
+export function staticFields(
+	d: B.ClassDeclaration,
+	isTranslated = true,
+): {
 	hidden: Set<B.Node>;
 	of: Map<B.Node, StaticLocal[]>;
 } {
 	const hidden = new Set<B.Node>();
 	const of = new Map<B.Node, StaticLocal[]>();
 	const members = d.body.body;
+	if (!isTranslated) return { hidden, of };
 	const accessors = newFields(d).hidden;
 	members.forEach((m, i) => {
 		if (m.type !== 'ClassMethod' || m.key.type !== 'Identifier' || accessors.has(m)) return;

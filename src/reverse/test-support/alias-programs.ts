@@ -26,6 +26,7 @@ function last(xs: number[], rows: number[][], n: number): void { xs.push(n); xs 
 function swap(rows: number[][], n: number): void { if (rows.length < 2) return; const t = rows[0]!; rows[0] = rows[1]!; rows[1] = t; for (const r of rows) { r.push(n); r[0] = n; } }
 function flip(rows: number[][]): void { for (let i = 0, j = rows.length - 1; i < j; i++, j--) [rows[i], rows[j]] = [rows[j]!, rows[i]!]; }
 function copied(rows: number[][], n: number): number[][] { const made = rows.map((r) => [...r]); if (made[0]) made[0]!.push(n); return made; }
+function maybe(xs: number[] | undefined, rows: number[][], n: number): void { if (!xs) return; xs.push(n); if (n > 5) rows.push(xs); }
 function sum(xs: number[]): number { let t = 0; for (const x of xs) t += x; return t; }
 `;
 
@@ -88,7 +89,7 @@ export function aliasProgram(seed: number, count: number): string {
 			lists.length = own;
 			return text;
 		};
-		const kind = next(depth < 2 ? 23 : 13);
+		const kind = next(depth < 2 ? 25 : 13);
 		switch (kind) {
 			case 0:
 			case 1: {
@@ -157,6 +158,20 @@ export function aliasProgram(seed: number, count: number): string {
 			}
 			case 21:
 				return `for (const e of ${one(['g', 'r.rows', 'x.rows'])}) { ${change('e')} ${change('e')} }`;
+			case 23: {
+				const rows = one(['g', 'r.rows', 'x.rows', "r.m.get('k')", "by['p']"]);
+				const isRow = rows.includes("'");
+				if (isRow) return `${rows}?.push(${n()});`;
+				return one([
+					`${rows}.at(-1)?.push(${n()});`,
+					`${rows}[${next(4)}]?.push(${n()});`,
+					`${rows}[${next(3)}]?.reverse();`,
+					`{ const q = ${rows}.at(-1); if (q) { q.push(${n()}); q[0] = ${n()}; } }`,
+					`${rows}.at(0)?.unshift(${n()});`,
+				]);
+			}
+			case 24:
+				return `maybe(${one([place(), 'undefined'])}, ${one(['g', 'r.rows', 'x.rows'])}, ${n()});`;
 			case 22:
 				return one([
 					`r.rows = copied(r.rows, ${n()});`,

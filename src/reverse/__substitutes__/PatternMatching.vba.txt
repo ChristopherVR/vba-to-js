@@ -13,7 +13,6 @@
 ' warning substitute 53:10 An assignment used as a value is written as a statement before this one
 ' warning substitute 53:9 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 57:12 VBA's New takes no arguments: TsSupport.NewLexer makes the Lexer and calls its Init
-' warning substitute 58:25 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 62:9 Destructuring is a temporary and one assignment per part
 ' warning substitute 63:87 map is a loop over the array, with the callback written in place
 ' warning substitute 63:104 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
@@ -125,7 +124,7 @@ Public Sub classes()
     Set l = TsSupport.NewLexer("foo = 12+ b")
     Dim t As Variant
     TsSupport.LetAny t, l.nextValue
-    Do While Not TsSupport.IsNullish(t)
+    Do While Not TsSupport.IsNullValue(t)
         Debug.Print TsSupport.ToText(t)
         TsSupport.LetAny t, l.nextValue
     Loop
@@ -300,6 +299,11 @@ Public Function IsNullish(ByVal value As Variant) As Boolean
     Else
         IsNullish = IsEmpty(value) Or IsNull(value)
     End If
+End Function
+
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
 End Function
 
 ' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".

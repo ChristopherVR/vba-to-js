@@ -21,7 +21,6 @@
 ' warning substitute 70:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 73:83 VBA's New takes no arguments: TsSupport.NewObj makes the Obj and calls its Init
 ' warning substitute 4:2 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 16:26 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 17:11 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 17:29 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 17:46 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -36,7 +35,6 @@
 ' warning substitute 29:10 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 32:19 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 35:19 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
-' warning substitute 16:26 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 17:11 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 17:29 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 17:46 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -57,7 +55,6 @@
 ' warning substitute 41:10 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 44:19 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 47:19 A function expression is an object whose Apply method runs its body, hoisted into a procedure
-' warning substitute 16:26 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 17:11 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 17:29 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 17:46 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -76,7 +73,6 @@
 ' warning substitute 51:2 VBA's New takes no arguments: the constructor is Init, and new Obj(...) is a support function that makes the object and calls it
 ' warning substitute 55:10 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 55:10 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
-' warning substitute 55:35 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 59:18 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 60:40 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
@@ -159,7 +155,7 @@ Private Function add(ByVal c As Object) As Object
 End Function
 Public Function parse(ByVal v As Variant, Optional ByVal at As Variant = "value") As Object
     If Not FormChecks.initialised Then FormChecks.Initialise
-    If IsEmpty(v) Or TsSupport.IsNullish(v) Then
+    If IsEmpty(v) Or TsSupport.IsNullValue(v) Then
         Dim choice As Object
         If isOptional Then
             Set choice = TsSupport.NewObject("errors", Array())
@@ -268,7 +264,7 @@ Private Function add(ByVal c As Object) As Object
 End Function
 Public Function parse(ByVal v As Variant, Optional ByVal at As Variant = "value") As Object
     If Not FormChecks.initialised Then FormChecks.Initialise
-    If IsEmpty(v) Or TsSupport.IsNullish(v) Then
+    If IsEmpty(v) Or TsSupport.IsNullValue(v) Then
         Dim choice As Object
         If isOptional Then
             Set choice = TsSupport.NewObject("errors", Array())
@@ -415,7 +411,7 @@ Private Function add(ByVal c As Object) As Object
 End Function
 Public Function parse(ByVal v As Variant, Optional ByVal at As Variant = "value") As Object
     If Not FormChecks.initialised Then FormChecks.Initialise
-    If IsEmpty(v) Or TsSupport.IsNullish(v) Then
+    If IsEmpty(v) Or TsSupport.IsNullValue(v) Then
         Dim choice As Object
         If isOptional Then
             Set choice = TsSupport.NewObject("errors", Array())
@@ -526,7 +522,7 @@ Private Function coerce(ByVal v As Variant) As Object
     Dim test2 As Boolean
     Dim choice As Variant
     test2 = False
-    If TsSupport.TypeOfValue(v) = "object" And Not TsSupport.IsNullish(v) Then
+    If TsSupport.TypeOfValue(v) = "object" And Not TsSupport.IsNullValue(v) Then
         test2 = Not IsArray(v)
     End If
     If test2 Then
@@ -699,13 +695,9 @@ Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
 Option Explicit
 
-' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
-Public Function IsNullish(ByVal value As Variant) As Boolean
-    If IsObject(value) Then
-        IsNullish = value Is Nothing
-    Else
-        IsNullish = IsEmpty(value) Or IsNull(value)
-    End If
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
 End Function
 
 ' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".

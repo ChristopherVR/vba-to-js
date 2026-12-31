@@ -1,7 +1,7 @@
 // Stores into arrays that VBA reads as copies: one inside a parsed JSON value, in a Dictionary or in
 // a field of another object. `JsonStore` changes the copy and puts it back where it came from.
 import type * as B from '@babel/types';
-import { find } from '../desugar/rewrite';
+import { find, type Made } from '../desugar/rewrite';
 import type { ExpressionWriter } from '../expressions';
 import { fieldOf } from '../shapes';
 import { stringOut } from '../syntax';
@@ -192,15 +192,44 @@ export class JsonPlaces {
 		return [back ?? `${this.x.text(place)} = ${items}`];
 	}
 
+	/** `rows.at(-1)` as the item it is, `rows[rows.length - 1]`, when that can be stored into. */
+	private lastItem(e: B.Node): B.Node {
+		if (e.type !== 'CallExpression' || e.callee.type !== 'MemberExpression') return e;
+		const { object, property } = e.callee;
+		const [key] = e.arguments;
+		if (property.type !== 'Identifier' || property.name !== 'at' || !key) return e;
+		const kind = this.x.kindOf(object);
+		if (acts(this.at(object)) || !(kind?.list || kind?.array)) return e;
+		const item = (index: B.Node): B.Node =>
+			({ type: 'MemberExpression', object, property: index, computed: true, loc: e.loc }) as B.Node;
+		if (key.type === 'NumericLiteral') return item(key);
+		if (key.type !== 'UnaryExpression' || key.operator !== '-') return e;
+		return item({
+			type: 'BinaryExpression',
+			operator: '-',
+			left: {
+				type: 'MemberExpression',
+				object,
+				property: { type: 'Identifier', name: 'length' },
+				computed: false,
+			},
+			right: key.argument,
+			loc: e.loc,
+		} as B.Node);
+	}
+
 	/** A place whose calls run once: what it reads and what it stores to are the same item. */
 	settled(place: B.Node): B.Node {
-		const e = bare(place);
 		if (!this.x.ctx.handwritten) return place;
+		const e = this.lastItem(bare(place));
 		if (isMember(e)) {
 			const object = this.settled(e.object) as B.Expression;
 			const property = e.computed ? this.held(e.property as B.Expression) : e.property;
-			if (object === e.object && property === e.property) return place;
-			return { ...e, object, property } as B.MemberExpression;
+			// What is changed is there: `rows[1]?.push(x)` is asked before.
+			const isFirm = !(e as Made).loose;
+			if (isFirm && object === e.object && property === e.property)
+				return e === bare(place) ? place : e;
+			return { ...e, object, property, loose: false } as B.MemberExpression;
 		}
 		if (e.type !== 'CallExpression') return place;
 		const at = this.at(e);

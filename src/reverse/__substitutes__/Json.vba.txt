@@ -12,7 +12,6 @@
 ' warning substitute 11:104 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 11:124 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 12:12 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
-' warning substitute 13:61 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 14:21 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
 ' warning substitute 15:68 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 16:15 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
@@ -34,7 +33,7 @@ Public Sub main()
     Debug.Print TsSupport.JsonText(Array()) & " " & TsSupport.JsonText(TsSupport.NewObject()) & " " & TsSupport.JsonText("s") & " " & TsSupport.JsonText(Array(Empty)) & " " & TsSupport.JsonText(Array(Array(), TsSupport.NewObject()), vbTab)
     Dim p
     TsSupport.LetAny p, TsSupport.JsonParse("{""name"": ""n"", ""tags"": [""x"", ""y""], ""deep"": {""k"": [1.5, -2e3, false, null]}, ""u"": ""\u0041\n""}")
-    Debug.Print TsSupport.ShowText(TsSupport.DictGet(p, "name")) & " " & TsSupport.ShowText(TsSupport.JsonItem(TsSupport.DictGet(p, "tags"), 1)) & " " & CStr(TsSupport.Length(TsSupport.DictGet(p, "tags"))) & " " & TsSupport.ShowText(TsSupport.JsonItem(TsSupport.DictGet(TsSupport.DictGet(p, "deep"), "k"), 1)) & " " & TsSupport.ToText(TsSupport.IsNullish(TsSupport.JsonItem(TsSupport.DictGet(TsSupport.DictGet(p, "deep"), "k"), 3))) & " " & TsSupport.ShowText(TsSupport.DictGet(p, "u"))
+    Debug.Print TsSupport.ShowText(TsSupport.DictGet(p, "name")) & " " & TsSupport.ShowText(TsSupport.JsonItem(TsSupport.DictGet(p, "tags"), 1)) & " " & CStr(TsSupport.Length(TsSupport.DictGet(p, "tags"))) & " " & TsSupport.ShowText(TsSupport.JsonItem(TsSupport.DictGet(TsSupport.DictGet(p, "deep"), "k"), 1)) & " " & TsSupport.ToText(TsSupport.IsNullValue(TsSupport.JsonItem(TsSupport.DictGet(TsSupport.DictGet(p, "deep"), "k"), 3))) & " " & TsSupport.ShowText(TsSupport.DictGet(p, "u"))
     Dim item As Object
     Set item = TsSupport.JsonParse("{""name"":""z"",""tags"":[""t""]}")
     Debug.Print item("name") & " " & CStr(TsSupport.ArrayLength(item("tags"))) & " " & TsSupport.ToText(IsEmpty(TsSupport.DictGet(item, "size"))) & " " & TsSupport.JsonText(item)
@@ -76,13 +75,9 @@ Attribute VB_Name = "TsSupport"
 Option Explicit
 Private shownDepth As Long
 
-' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
-Public Function IsNullish(ByVal value As Variant) As Boolean
-    If IsObject(value) Then
-        IsNullish = value Is Nothing
-    Else
-        IsNullish = IsEmpty(value) Or IsNull(value)
-    End If
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
 End Function
 
 ' Stores a value of any kind: with Set when it is an object.

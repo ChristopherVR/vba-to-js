@@ -1,6 +1,5 @@
 ' warning substitute 2:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
 ' warning substitute 14:9 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
-' warning substitute 14:28 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 19:1 A VBA class is a module of its own: PT is written as a class module beside this one
 ' warning substitute 29:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
 ' warning substitute 32:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
@@ -35,8 +34,6 @@
 ' warning substitute 170:20 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 172:9 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
 ' warning substitute 177:8 Destructuring is a temporary and one assignment per part
-' warning substitute 182:10 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
-' warning substitute 182:26 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 189:15 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 191:9 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 197:20 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
@@ -77,7 +74,7 @@ Public Function gL(ByVal x As Variant) As String
     If TsSupport.SameValue(x, 0) Then
         choice = "zero"
     Else
-        choice = IIf(TsSupport.IsNullish(x), "null", "num")
+        choice = IIf(TsSupport.IsNullValue(x), "null", "num")
     End If
     gL = choice
 End Function
@@ -388,7 +385,7 @@ End Function
 Public Function case26() As String
     Dim xs As Variant
     xs = Array(Nothing, 0)
-    case26 = TsSupport.JoinText(Array(TsSupport.IsNullish(TsSupport.ArrayItem(xs, 0)), TsSupport.IsNullish(TsSupport.ArrayItem(xs, 1)), TsSupport.SameValue(TsSupport.ArrayItem(xs, 1), 0)), ",")
+    case26 = TsSupport.JoinText(Array(TsSupport.IsNullValue(TsSupport.ArrayItem(xs, 0)), TsSupport.IsNullValue(TsSupport.ArrayItem(xs, 1)), TsSupport.SameValue(TsSupport.ArrayItem(xs, 1), 0)), ",")
 End Function
 Public Function case27() As String
     Dim d As Variant
@@ -696,6 +693,11 @@ Public Function IsNullish(ByVal value As Variant) As Boolean
     Else
         IsNullish = IsEmpty(value) Or IsNull(value)
     End If
+End Function
+
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
 End Function
 
 ' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".

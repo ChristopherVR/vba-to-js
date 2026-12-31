@@ -31,6 +31,7 @@ import { OwnClass } from './own-class';
 import { notNumbers } from './not-numbers';
 import { ownNames } from './own-names';
 import { promises } from './promises';
+import { optionalParameters } from './optional-parameters';
 import { privateNames, sharedMembers } from './private-names';
 import { firstItems } from './first-item';
 import { lastItems } from './last-items';
@@ -119,6 +120,7 @@ export function desugar(
 	new OwnClass(project, classes).apply();
 	statics.again();
 	classValues(project, classes);
+	optionalParameters(project, classes);
 	for (const c of classes) {
 		dropDeclarations(c);
 		sharedMembers(c);

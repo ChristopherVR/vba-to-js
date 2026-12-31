@@ -1,9 +1,7 @@
 ' warning substitute 2:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
 ' warning substitute 3:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
 ' warning substitute 9:1 A VBA class is a module of its own: Box is written as a class module beside this one
-' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 41:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
-' warning substitute 45:20 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 45:35 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 46:12 VBA's New takes no arguments: TsSupport.NewBox makes the Box and calls its Init
 ' warning substitute 63:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -20,11 +18,8 @@
 ' warning substitute 75:3 map is a loop over the array, with the callback written in place
 ' warning substitute 75:19 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 89:17 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
-' warning substitute 95:39 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 96:12 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
-' warning substitute 104:3 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 107:17 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
-' warning substitute 108:36 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 113:3 filter is a loop over the array, with the callback written in place
 ' warning substitute 114:3 map is a loop over the array, with the callback written in place
 ' warning substitute 116:9 This type has no single VBA type; the variable is a Variant, which holds any of its values
@@ -32,7 +27,6 @@
 ' warning substitute 123:33 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
 ' warning substitute 124:8 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 126:9 This type has no single VBA type; the variable is a Variant, which holds any of its values
-' warning substitute 129:26 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 13:14 A parameter property is a field, set by the constructor
 ' warning substitute 10:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 11:2 A field cannot have an initial value in VBA: Class_Initialize sets it
@@ -46,7 +40,7 @@ Public Function kind(ByVal x As Variant) As String
     Select Case True
         Case TsSupport.SameValue(x, 1)
             kind = "one"
-        Case TsSupport.IsNullish(x)
+        Case TsSupport.IsNullValue(x)
             kind = "null"
         Case Else
             kind = "other"
@@ -76,7 +70,7 @@ Public Sub main()
     mode = "edit"
     Debug.Print TsSupport.ToText(TsSupport.SameValue(mode, "edit")) & " " & TsSupport.ToText(TsSupport.SameValue(mode, "view"))
     Set mode = Nothing
-    Debug.Print TsSupport.ToText(mode) & " " & TsSupport.ToText(TsSupport.IsNullish(mode)) & " " & TsSupport.ToText(TsSupport.IsNullish(mode))
+    Debug.Print TsSupport.ToText(mode) & " " & TsSupport.ToText(TsSupport.IsNullValue(mode)) & " " & TsSupport.ToText(TsSupport.IsNullish(mode))
     Dim b As Box
     Set b = TsSupport.NewBox()
     Debug.Print TsSupport.ToText(TsSupport.SameValue(b.mode, "edit")) & " " & TsSupport.ToText(TsSupport.SameValue(b.size, 3)) & " " & TsSupport.ToText(Not TsSupport.SameValue(b.size, 3)) & " " & TsSupport.ToText(TsSupport.SameValue(b.name, "x")) & " " & TsSupport.ToText(b.last = "q") & " " & TsSupport.ToText(b.isValue(Nothing)) & " " & TsSupport.ToText(b.isValue("edit"))
@@ -189,13 +183,13 @@ Public Sub main()
     End If
     Debug.Print TsSupport.ToText(TsSupport.SameValue(env.cur, "a")) & " " & TsSupport.ToText(env.cur)
     change.Apply Nothing
-    Debug.Print TsSupport.ToText(TsSupport.SameValue(env.cur, "a")) & " " & TsSupport.ToText(TsSupport.SameValue(env.cur, "")) & " " & TsSupport.ToText(TsSupport.IsNullish(env.cur))
+    Debug.Print TsSupport.ToText(TsSupport.SameValue(env.cur, "a")) & " " & TsSupport.ToText(TsSupport.SameValue(env.cur, "")) & " " & TsSupport.ToText(TsSupport.IsNullValue(env.cur))
     Dim m As Object
     Set m = TsSupport.MapFromEntries(Array(Array("a", Nothing), Array("b", 2)))
-    Debug.Print TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(m, "a"), 2)) & " " & TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(m, "b"), 2)) & " " & TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(m, "c"), 2)) & " " & TsSupport.ToText(TsSupport.IsNullish(TsSupport.DictGet(m, "a"))) & " " & TsSupport.ToText(IsEmpty(TsSupport.DictGet(m, "c")))
+    Debug.Print TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(m, "a"), 2)) & " " & TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(m, "b"), 2)) & " " & TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(m, "c"), 2)) & " " & TsSupport.ToText(TsSupport.IsNullValue(TsSupport.DictGet(m, "a"))) & " " & TsSupport.ToText(IsEmpty(TsSupport.DictGet(m, "c")))
     Dim u As Variant
     TsSupport.LetAny u, TsSupport.JsonParse("{""x"":null,""y"":1}")
-    Debug.Print TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(u, "x"), 1)) & " " & TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(u, "y"), 1)) & " " & TsSupport.ToText(TsSupport.IsNullish(TsSupport.DictGet(u, "x"))) & " " & TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(u, "z"), "q"))
+    Debug.Print TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(u, "x"), 1)) & " " & TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(u, "y"), 1)) & " " & TsSupport.ToText(TsSupport.IsNullValue(TsSupport.DictGet(u, "x"))) & " " & TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(u, "z"), "q"))
     Dim xs As Variant
     xs = Array("a", Nothing, "b")
     Dim mapped2 As Variant
@@ -251,7 +245,7 @@ Public Sub main()
     Set t = Nothing
     Debug.Print TsSupport.ToText(TsSupport.SameValue(t, True))
     t = True
-    Debug.Print TsSupport.ToText(TsSupport.SameValue(t, True)) & " " & TsSupport.ToText(Not TsSupport.IsNullish(t))
+    Debug.Print TsSupport.ToText(TsSupport.SameValue(t, True)) & " " & TsSupport.ToText(Not TsSupport.IsNullValue(t))
 End Sub
 
 Public Sub TsLambdamainchange(ByVal env As NullValuesEnv, ByVal v As Variant)
@@ -332,6 +326,11 @@ Public Function IsNullish(ByVal value As Variant) As Boolean
     Else
         IsNullish = IsEmpty(value) Or IsNull(value)
     End If
+End Function
+
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
 End Function
 
 ' Stores a value of any kind: with Set when it is an object.

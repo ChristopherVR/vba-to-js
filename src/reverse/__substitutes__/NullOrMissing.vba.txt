@@ -1,0 +1,425 @@
+' warning substitute 3:9 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 3:28 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 3:59 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"
+' warning substitute 5:1 A VBA class is a module of its own: N is written as a class module beside this one
+' warning substitute 19:5 A regular expression is a VBScript.RegExp object (Windows only) (reported at its first use in the module)
+' warning substitute 12:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 16:5 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 18:5 VBA's New takes no arguments: TsSupport.NewN makes the N and calls its Init
+' warning substitute 21:5 find is a loop over the array, with the callback written in place
+' warning substitute 22:5 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 24:12 JSON.parse gives a Scripting.Dictionary for an object (Windows only), and Null for null; text that is no JSON raises error 5
+' warning substitute 30:3 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 31:3 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 7:3 A parameter property is a field, set by the constructor
+' warning substitute 8:3 A parameter property is a field, set by the constructor
+' warning substitute 6:2 VBA's New takes no arguments: the constructor is Init, and new N(...) is a support function that makes the object and calls it
+' warning substitute 8:10 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
+' warning substitute 1:1 Visual Basic refuses next as the name of something a project declares: it is nextValue2
+' ==== NullOrMissing.bas
+Attribute VB_Name = "NullOrMissing"
+' Null and undefined of values that nothing says the type of.
+Public Function f(ByVal v As Variant) As String
+    Dim choice As String
+    If TsSupport.IsNullValue(v) Then
+        choice = "n"
+    Else
+        Dim choice2 As String
+        If IsEmpty(v) Then
+            choice2 = "u"
+        Else
+            choice2 = TsSupport.TypeOfValue(v)
+        End If
+        choice = choice2
+    End If
+    f = choice
+End Function
+Public Sub main()
+    Dim items As Variant
+    Dim kept As String
+    kept = f(TsSupport.RegExpExec(TsSupport.NewRegExp("x"), "a"))
+    items = Array(1)
+    Dim found As Variant
+    Dim result As Boolean
+    Dim i As Long
+    found = Empty
+    For i = LBound(items) To UBound(items)
+        Dim x As Double
+        x = items(i)
+        result = x > 3
+        If result Then
+            TsSupport.LetAny found, items(i)
+            Exit For
+        End If
+    Next
+    Debug.Print f(Nothing) & " " & f(Empty) & " " & f(1) & " " & f(TsSupport.NewObject()) & " " & f(Array()) & " " & f(TsSupport.NewN(1).nextValue2) & " " & kept & " " & f(TsSupport.StrMatch("a", TsSupport.NewRegExp("x"))) & " " & f(found) & " " & f(TsSupport.DictGet(TsSupport.MapFromEntries(Array(Array("a", 1))), "b"))
+    Dim o
+    TsSupport.LetAny o, TsSupport.JsonParse("{""a"":null}")
+    Debug.Print TsSupport.ToText(TsSupport.IsNullValue(TsSupport.DictGet(o, "a"))) & " " & TsSupport.ToText(TsSupport.IsNullValue(TsSupport.DictGet(o, "b"))) & " " & TsSupport.ToText(IsEmpty(TsSupport.DictGet(o, "b"))) & " " & TsSupport.ToText(IsEmpty(TsSupport.DictGet(o, "a"))) & " " & TsSupport.ToText(TsSupport.IsNullish(TsSupport.DictGet(o, "a"))) & " " & TsSupport.ToText(TsSupport.IsNullish(TsSupport.DictGet(o, "b")))
+    Dim q As Variant
+    Debug.Print TsSupport.ToText(TsSupport.IsNullValue(q)) & " " & TsSupport.ToText(IsEmpty(q))
+    Set q = Nothing
+    Debug.Print TsSupport.ToText(TsSupport.IsNullValue(q)) & " " & TsSupport.ToText(Not TsSupport.IsNullValue(q)) & " " & TsSupport.ToText(IsEmpty(q))
+End Sub
+' ==== N.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "N"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public v As Double
+Public nextValue2 As N
+Public Sub Init(ByVal vValue As Double, Optional ByVal nextValue As Variant)
+    If IsMissing(nextValue) Then Set nextValue = Nothing
+    v = vValue
+    Set nextValue2 = nextValue
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' What TypeScript's typeof gives for a value.
+Public Function TypeOfValue(ByVal value As Variant) As String
+    If IsObject(value) Then
+        TypeOfValue = "object"
+    ElseIf IsArray(value) Or IsNull(value) Then
+        TypeOfValue = "object"
+    Else
+        Select Case VarType(value)
+            Case vbEmpty
+                TypeOfValue = "undefined"
+            Case vbString
+                TypeOfValue = "string"
+            Case vbBoolean
+                TypeOfValue = "boolean"
+            Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency
+                TypeOfValue = "number"
+            Case vbDecimal
+                TypeOfValue = "bigint"
+            Case Else
+                TypeOfValue = "object"
+        End Select
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).
+Public Function MapFromEntries(ByVal entries As Variant) As Object
+    Dim out As Object, pair As Variant
+    Set out = CreateObject("Scripting.Dictionary")
+    Set MapFromEntries = out
+    If IsNullish(entries) Then Exit Function
+    For Each pair In entries
+        If IsObject(pair(LBound(pair) + 1)) Then
+            Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        Else
+            out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        End If
+    Next
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A regular expression (/pattern/flags), as a VBScript.RegExp.
+Public Function NewRegExp(ByVal pattern As String, Optional ByVal flags As String = "") As Object
+    Dim r As Object
+    Set r = CreateObject("VBScript.RegExp")
+    r.Pattern = RegExpPattern(pattern)
+    r.Global = InStr(flags, "g") > 0
+    r.IgnoreCase = InStr(flags, "i") > 0
+    r.Multiline = InStr(flags, "m") > 0
+    Set NewRegExp = r
+End Function
+
+' A pattern for VBScript.RegExp, whose . takes the end of a line and whose \s misses some spaces.
+Public Function RegExpPattern(ByVal pattern As String) As String
+    Const SPACES = "\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+    Dim i As Long, c As String, inside As Boolean
+    For i = 1 To Len(pattern)
+        c = Mid$(pattern, i, 1)
+        If c = "\" Then
+            i = i + 1
+            c = c & Mid$(pattern, i, 1)
+            If c = "\s" Then c = IIf(inside, SPACES, "[" & SPACES & "]")
+            If c = "\S" And Not inside Then c = "[^" & SPACES & "]"
+        ElseIf c = "[" Then
+            inside = True
+        ElseIf c = "]" Then
+            inside = False
+        ElseIf c = "." And Not inside Then
+            c = "[^\r\n\u2029\u2028]"
+        End If
+        RegExpPattern = RegExpPattern & c
+    Next
+End Function
+
+' One match as an array: the text matched, then what each group matched (Empty for none).
+Public Function MatchParts(ByVal found As Object) As Variant
+    Dim parts() As Variant, i As Long
+    ReDim parts(0 To found.SubMatches.Count)
+    parts(0) = found.Value
+    For i = 1 To found.SubMatches.Count
+        parts(i) = found.SubMatches(i - 1)
+    Next
+    MatchParts = parts
+End Function
+
+' r.exec(s): the first match and its groups, or Null.
+Public Function RegExpExec(ByVal r As Object, ByVal str As String) As Variant
+    Dim found As Object
+    Set found = r.Execute(str)
+    If found.Count = 0 Then RegExpExec = Null Else RegExpExec = MatchParts(found(0))
+End Function
+
+' s.match(r): every match of a global expression, else the first and its groups; Null for none.
+Public Function StrMatch(ByVal str As String, ByVal r As Object) As Variant
+    Dim found As Object, all() As Variant, i As Long
+    If Not r.Global Then
+        StrMatch = RegExpExec(r, str)
+        Exit Function
+    End If
+    Set found = r.Execute(str)
+    If found.Count = 0 Then
+        StrMatch = Null
+        Exit Function
+    End If
+    ReDim all(0 To found.Count - 1)
+    For i = 0 To found.Count - 1
+        all(i) = found(i).Value
+    Next
+    StrMatch = all
+End Function
+
+' JSON.parse(text): Dictionaries, arrays, text, numbers (Double), Booleans and Null.
+Public Function JsonParse(ByVal text As String) As Variant
+    Dim at As Long, value As Variant
+    at = 1
+    JsonRead text, at, value
+    If JsonNext(text, at) <= Len(text) Then Err.Raise 5, , "Unexpected text after the JSON at position " & (at - 1)
+    If IsObject(value) Then Set JsonParse = value Else JsonParse = value
+End Function
+
+' Moves past spaces and line ends, and gives where the next part starts.
+Public Function JsonNext(ByRef text As String, ByRef at As Long) As Long
+    Do While at <= Len(text)
+        If InStr(" " & vbTab & vbCr & vbLf, Mid$(text, at, 1)) = 0 Then Exit Do
+        at = at + 1
+    Loop
+    JsonNext = at
+End Function
+
+' Reads the value that starts at a position, and moves past it.
+Public Function JsonRead(ByRef text As String, ByRef at As Long, ByRef value As Variant) As Boolean
+    Dim c As String, key As String, item As Variant, d As Object, list As Variant, start As Long, n As String
+    c = Mid$(text, JsonNext(text, at), 1)
+    start = at
+    JsonRead = True
+    Select Case c
+        Case "{"
+            Set d = CreateObject("Scripting.Dictionary")
+            at = at + 1
+            If Mid$(text, JsonNext(text, at), 1) = "}" Then
+                at = at + 1
+            Else
+                Do
+                    JsonNext text, at
+                    key = JsonString(text, at)
+                    If Mid$(text, JsonNext(text, at), 1) <> ":" Then GoTo Bad
+                    at = at + 1
+                    item = Empty
+                    JsonRead text, at, item
+                    If IsObject(item) Then Set d(key) = item Else d(key) = item
+                    c = Mid$(text, JsonNext(text, at), 1)
+                    at = at + 1
+                Loop While c = ","
+                If c <> "}" Then GoTo Bad
+            End If
+            Set value = d
+        Case "["
+            list = Array()
+            at = at + 1
+            If Mid$(text, JsonNext(text, at), 1) = "]" Then
+                at = at + 1
+            Else
+                Do
+                    item = Empty
+                    JsonRead text, at, item
+                    ArrayPush list, item
+                    c = Mid$(text, JsonNext(text, at), 1)
+                    at = at + 1
+                Loop While c = ","
+                If c <> "]" Then GoTo Bad
+            End If
+            value = list
+        Case """"
+            value = JsonString(text, at)
+        Case "-", "0" To "9"
+            Do While at <= Len(text)
+                If InStr("0123456789+-.eE", Mid$(text, at, 1)) = 0 Then Exit Do
+                at = at + 1
+            Loop
+            n = Mid$(text, start, at - start)
+            If n Like "*[!0-9]" Or n Like "0#*" Or n Like "-0#*" Or n Like "*.[!0-9]*" Then GoTo Bad
+            value = Val(n)
+        Case Else
+            If Mid$(text, at, 4) = "true" Then
+                value = True
+                at = at + 4
+            ElseIf Mid$(text, at, 5) = "false" Then
+                value = False
+                at = at + 5
+            ElseIf Mid$(text, at, 4) = "null" Then
+                value = Null
+                at = at + 4
+            Else
+                GoTo Bad
+            End If
+    End Select
+    Exit Function
+Bad:
+    Err.Raise 5, , "Unexpected text in the JSON at position " & (at - 1)
+End Function
+
+' Reads the JSON string that starts at a position, and moves past it.
+Public Function JsonString(ByRef text As String, ByRef at As Long) As String
+    Dim c As String, out As String
+    If Mid$(text, at, 1) <> """" Then Err.Raise 5, , "Unexpected text in the JSON at position " & (at - 1)
+    Do
+        at = at + 1
+        c = Mid$(text, at, 1)
+        If c = """" Then Exit Do
+        If c = "" Then Err.Raise 5, , "The JSON ends inside a string"
+        If AscW(c) >= 0 And AscW(c) < 32 Then Err.Raise 5, , "Unexpected text in the JSON at position " & (at - 1)
+        If c = "\" Then
+            at = at + 1
+            c = Mid$(text, at, 1)
+            Select Case c
+                Case "b": c = Chr$(8)
+                Case "f": c = Chr$(12)
+                Case "n": c = vbLf
+                Case "r": c = vbCr
+                Case "t": c = vbTab
+                Case "u"
+                    c = ChrW$(CLng("&H" & Mid$(text, at + 1, 4)))
+                    at = at + 4
+                Case """", "\", "/"
+                Case Else: Err.Raise 5, , "Unexpected text in the JSON at position " & (at - 1)
+            End Select
+        End If
+        out = out & c
+    Loop
+    at = at + 1
+    JsonString = out
+End Function
+
+' A new N, made with the arguments of its TypeScript constructor (new N(...)).
+Public Function NewN(ByVal a1 As Variant, Optional ByVal a2 As Variant) As N
+    Set NewN = New N
+    NewN.Init a1, a2
+End Function

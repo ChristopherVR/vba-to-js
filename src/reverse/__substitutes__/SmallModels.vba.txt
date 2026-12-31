@@ -32,7 +32,6 @@
 ' warning substitute 139:17 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 145:40 VBA's New takes no arguments: TsSupport.NewUser makes the User and calls its Init
 ' warning substitute 115:25 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
-' warning substitute 115:25 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 6:2 VBA's New takes no arguments: the constructor is Init3, and new Model(...) is a support function that makes the object and calls it
 ' warning substitute 7:13 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 7:19 An increment used as a value is written as a statement before this one
@@ -61,7 +60,6 @@
 ' warning substitute 66:15 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 67:9 Destructuring is a temporary and one assignment per part
 ' warning substitute 1:1 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
-' warning substitute 68:7 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 69:4 sort is an insertion sort written in place (stable, as in TypeScript)
 ' warning substitute 70:11 Destructuring is a temporary and one assignment per part
 ' warning substitute 71:13 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
@@ -180,7 +178,7 @@ Public Function TsLambdamainLambda(ByVal a As Variant) As Variant
     If Not initialised Then Initialise
     Dim test As Boolean
     test = False
-    If Not TsSupport.IsNullish(a) Then
+    If Not TsSupport.IsNullValue(a) Then
         test = a > 26
     End If
     TsLambdamainLambda = test
@@ -353,7 +351,7 @@ Public Function all() As Variant
     out = kept
     Dim key As Variant
     TsSupport.LetAny key, TsSupport.GetMember(Me, "key")
-    If Not TsSupport.IsNullish(key) Then
+    If Not TsSupport.IsNullValue(key) Then
         Dim current As Variant
         Dim j As Long
         Dim result2 As Variant
@@ -640,6 +638,11 @@ Public Function IsNullish(ByVal value As Variant) As Boolean
     Else
         IsNullish = IsEmpty(value) Or IsNull(value)
     End If
+End Function
+
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
 End Function
 
 ' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".

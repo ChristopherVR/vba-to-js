@@ -8,7 +8,7 @@
 import type * as B from '@babel/types';
 import { vbaIdentifier } from './own-names';
 import type { ModuleContext } from './context';
-import { interfaceMethod } from './interface-members';
+import { declared, interfaceMethod } from './interface-members';
 import { ProcedureWriter } from './procedures';
 import { annotated, arraySuffix } from './params';
 import type { StatementWriter } from './statements';
@@ -162,7 +162,7 @@ export class ClassSubstitutes {
 				w.line(`Public ${vbaIdentifier(m.key.name)} As ${t.array ? 'Variant' : t.name}`);
 			} else if (m.type === 'TSMethodSignature' && m.key.type === 'Identifier') {
 				const { params, result } = interfaceMethod(m, this.ctx);
-				const list = params.map((p) => `ByVal ${p.name} As ${p.type.name}`).join(', ');
+				const list = params.map(declared).join(', ');
 				const kind = result ? 'Function' : 'Sub';
 				const name = vbaIdentifier(m.key.name);
 				this.ctx.procedures.push({ name, kind, scope: 'Public' });

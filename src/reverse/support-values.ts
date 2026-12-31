@@ -15,6 +15,13 @@ Public Function IsNullish(ByVal value As Variant) As Boolean
 	End If
 End Function`,
 	),
+	IsNullValue: P(
+		[],
+		`' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+	If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
+End Function`,
+	),
 	IsTruthy: P(
 		[],
 		`' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".

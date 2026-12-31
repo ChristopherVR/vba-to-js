@@ -62,6 +62,9 @@ export class TypeTests {
 					return not({ text: `${wrap(subject, PREC.compare + 1)} Is Nothing`, prec: PREC.compare });
 				if (strict && isUndefined(v) && !(may && this.x.isObject(t)))
 					return not(atom(`IsEmpty(${subject.text})`));
+				// `undefined === null` is false: a value that may be either says which it is.
+				if (strict && isNull(v) && (this.x.kindOf(t)?.json || this.x.types.isUnknown(t)))
+					return not(atom(`${this.support.call('IsNullValue')}(${subject.text})`));
 				this.x.ctx.substitute(
 					e,
 					'A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing',

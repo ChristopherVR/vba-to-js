@@ -6,7 +6,6 @@
 ' warning substitute 20:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 21:3 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 21:42 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
-' warning substitute 21:42 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 25:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 26:3 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 27:6 map is a loop over the array, with the callback written in place
@@ -108,7 +107,7 @@ Public Function TsLambdacase2f(ByVal v As Variant) As String
         choice = Format$(v, "0.0")
     Else
         Dim choice2 As Variant
-        If TsSupport.IsNullish(v) Then
+        If TsSupport.IsNullValue(v) Then
             choice2 = "none"
         Else
             TsSupport.LetAny choice2, UCase$(v)
@@ -702,6 +701,11 @@ Public Function IsNullish(ByVal value As Variant) As Boolean
     Else
         IsNullish = IsEmpty(value) Or IsNull(value)
     End If
+End Function
+
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
 End Function
 
 ' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".

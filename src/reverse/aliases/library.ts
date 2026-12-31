@@ -115,7 +115,10 @@ export abstract class LibraryFlow extends ExpressionFlow {
 						v = either(v, this.isArray(n) ? this.items(new Set([n])) : new Set([n]));
 				return made(v);
 			}
-			case 'at':
+			case 'at': {
+				const part = this.part(e);
+				return part ? this.read(on, part.step, e) : this.items(on);
+			}
 			case 'find':
 				return this.items(on);
 			case 'keys':
