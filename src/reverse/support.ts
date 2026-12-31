@@ -56,6 +56,10 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...DATE_PROCEDURES,
 };
 
+/** Whether the support module may have a procedure of a name, which another module's must not hide. */
+export const isSupportName = (name: string): boolean => SUPPORT_NAMES.has(name.toLowerCase());
+const SUPPORT_NAMES = new Set(Object.keys(PROCEDURES).map((n) => n.toLowerCase()));
+
 export class SupportLibrary {
 	private moduleName: string | null = null;
 	private readonly used = new Set<string>();

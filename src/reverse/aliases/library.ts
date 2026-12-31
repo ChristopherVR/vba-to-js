@@ -1,6 +1,6 @@
 // Follows the methods of arrays, Maps, Sets and the library, with the callbacks they run in place.
 import type * as B from '@babel/types';
-import { block, isFunction } from '../desugar/rewrite';
+import { block, find, isFunction } from '../desugar/rewrite';
 import { patternNames } from '../desugar/steps/bindings';
 import { ROOT, type Frame } from './events';
 import { either, family, NOTHING, type Kind, type Value } from './heap';
@@ -207,7 +207,7 @@ export abstract class LibraryFlow extends ExpressionFlow {
 		const step = counted ? `x:${model.cell(counted)};` : `e:${this.idOf(fn)}`;
 		if (!counted) this.paths.item(step, fn);
 		const v = this.walk(fn, () => [this.read(on, step, null), NOTHING, on], step, on);
-		if (name === 'map') return made(v);
+		if (name === 'map') return this.isOwn(fn, v) ? this.several(made, v) : made(v);
 		if (name === 'flatMap') return made(this.items(v));
 		if (name === 'filter') return made(this.items(on), on);
 		return name.startsWith('find') && name !== 'findIndex' ? this.items(on) : NOTHING;
@@ -218,6 +218,7 @@ export abstract class LibraryFlow extends ExpressionFlow {
 		let out = NOTHING;
 		const outer = this.jumps.splice(0);
 		const site = this.site;
+		this.renew(fn, new Set([...on, ...(Array.isArray(args) ? args.flatMap((v) => [...v]) : [])]));
 		this.loop(
 			fn,
 			() => {},
@@ -252,6 +253,42 @@ export abstract class LibraryFlow extends ExpressionFlow {
 		this.jumps.push(...outer);
 		return out;
 	}
+
+	/**
+	 * What a callback made when it ran before is old now. Said here, it is so where the callback does
+	 * not run at all too, and what it makes next is not taken for the same.
+	 */
+	private renew(fn: B.Function, used: Value): void {
+		let ids = this.madeIn.get(fn);
+		if (!ids) {
+			const made = find(fn, (n): n is B.Node => /Expression$/.test(n.type));
+			this.madeIn.set(fn, (ids = new Set(made.map((n) => String(this.idOf(n))))));
+		}
+		const known = ids;
+		for (const node of [...this.s.items.keys()]) {
+			if (node.endsWith("'") || used.has(node) || !/^n\d/.test(node)) continue;
+			if (node.match(/\d+/g)?.some((n) => known.has(n))) this.s.age(node);
+		}
+	}
+
+	/** Whether each run of a callback gives an array of its own. */
+	private isOwn(fn: B.Function, v: Value): boolean {
+		const known = this.madeIn.get(fn);
+		return [...v].every((n) => {
+			if (n.endsWith("'") || !/^n\d/.test(n)) return false;
+			return !!n.match(/\d+/g)?.some((id) => known?.has(id));
+		});
+	}
+
+	/** The list of what a callback made: several arrays, none of which is in it twice. */
+	private several(made: (v: Value) => Value, v: Value): Value {
+		const list = made(NOTHING);
+		for (const n of v) this.s.many.add(n);
+		for (const node of list) this.s.init({ node, step: '*' }, v);
+		return list;
+	}
+
+	private readonly madeIn = new WeakMap<B.Node, ReadonlySet<string>>();
 
 	/** What functions elsewhere can see. */
 	protected others(): void {

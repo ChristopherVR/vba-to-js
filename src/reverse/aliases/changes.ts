@@ -1,6 +1,6 @@
 // Notes the changes of arrays: who has not seen each one, and what gives a variable another array.
 import type * as B from '@babel/types';
-import { isFunction } from '../desugar/rewrite';
+import { isFunction, type Made } from '../desugar/rewrite';
 import { patternNames } from '../desugar/steps/bindings';
 import { ROOT, plain, type Change } from './events';
 import { family, keyOf, NOTHING, overlaps, type Holder, type Value } from './heap';
@@ -25,8 +25,9 @@ export abstract class ChangeTracker extends PlaceReader {
 				}
 				const h = { node: n, step: part.step };
 				const own = node.type === 'AssignmentExpression' ? this.place(node.right) : null;
-				if (value && !(own && this.s.isNear(own, h))) this.s.repeat(h, value);
-				this.write(h, value ?? NOTHING);
+				const isOnce = (node as Made).swaps || (own && this.s.isNear(own, h));
+				if (value && !isOnce) this.s.repeat(h, value);
+				this.write(h, value ?? NOTHING, !!own && this.s.isSame(own, h));
 			}
 			changed = new Set(
 				[...changed].filter(
@@ -74,6 +75,8 @@ export abstract class ChangeTracker extends PlaceReader {
 	protected spread(change: Change, changed: Value, through: readonly Holder[]): void {
 		const own = new Map(through.map((h) => [keyOf(h), h]));
 		const mine = [...changed];
+		// `const r = rows[1]; r.push(1)`: no other row of a list that has each once.
+		const origins = through.flatMap((h) => (h.node === null ? this.s.origins(h) : []));
 		// The array is in one of several objects: another of them may have it too.
 		const shared = (h: Holder, held: Value): boolean =>
 			through.some(
@@ -92,6 +95,9 @@ export abstract class ChangeTracker extends PlaceReader {
 			const beside =
 				node !== null && through.some((o) => o.node !== null && family(o.node) === family(node));
 			if (beside && !own.has(key) && !this.s.isTwice(node)) continue;
+			const from = node === null ? [] : origins.filter((o) => o.node === node);
+			const isOther = from.length > 0 && !from.some((o) => overlaps(o.step, h.step));
+			if (isOther && !this.s.isTwice(node as string)) continue;
 			if (node !== null && through.some((o) => o.node === null && this.s.hasLeft(o, node)))
 				continue;
 			const shares = mine.some(
@@ -149,9 +155,15 @@ export abstract class ChangeTracker extends PlaceReader {
 
 	/** Notes that a variable has the array of the place it was given: `const xs = o.list`. */
 	protected linked(target: B.Node, from: B.Node): void {
+		const p = plain(from);
+		// `rows[i] = row`: the item has the array of the variable.
+		if (target.type === 'MemberExpression' && p.type === 'Identifier') {
+			const [held, item] = [this.cellOf(p), this.place(target)];
+			if (held && item && item.node !== null && item.step !== '*') this.s.link(held, item);
+			return;
+		}
 		const cell = target.type === 'Identifier' ? this.cellOf(target) : null;
 		if (!cell) return;
-		const p = plain(from);
 		// `const list = groups[key] ?? []`
 		const taken =
 			p.type === 'CallExpression' && p.callee.type === 'MemberExpression' ? p.callee : null;

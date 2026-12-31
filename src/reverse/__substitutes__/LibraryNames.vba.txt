@@ -194,7 +194,7 @@ Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Public format As String
 Public left As Double
-Private trim As String
+Public trim As String
 
 Private Sub Class_Initialize()
     trim = " t "
@@ -806,7 +806,7 @@ Public Function JsonObject(ByVal value As Object) As Variant
     Dim out As Variant
     Select Case TypeName(value)
         Case "Timer"
-            Err.Raise 5, , "Timer: its field trim is private, which only the class itself can read in VBA: give the class a toJSON method"
+            out = Array(NewObject("format", value.format, "left", value.left, "trim", value.trim))
         Case "CollectionClass"
             out = Array(NewObject("items", value.items))
         Case Else

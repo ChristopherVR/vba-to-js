@@ -28,7 +28,6 @@
 ' warning substitute 52:40 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 52:63 map is a loop over the array, with the callback written in place
 ' warning substitute 53:14 filter is a loop over the array, with the callback written in place
-' warning substitute 55:2 A destructuring assignment is a temporary and one assignment per part
 ' warning substitute 2:15 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 2:50 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 2:83 A field cannot have an initial value in VBA: Class_Initialize sets it
@@ -422,10 +421,10 @@ Public Sub main()
     TsSupport.ArrayFill items45, 3
     rows("a") = items45
     Debug.Print Join(TsSupport.DictGet(rows, "a"), ",")
-    Dim parts As Variant
-    parts = Array(TsSupport.DictGet(rows, "b")(0), TsSupport.DictGet(rows, "a")(0))
-    TsSupport.JsonStore rows, TsSupport.ArrayItem(parts, 0), "a", 0
-    TsSupport.JsonStore rows, TsSupport.ArrayItem(parts, 1), "b", 0
+    Dim held As Double
+    held = TsSupport.DictGet(rows, "a")(0)
+    TsSupport.JsonStore rows, TsSupport.DictGet(rows, "b")(0), "a", 0
+    TsSupport.JsonStore rows, held, "b", 0
     Debug.Print Join(TsSupport.DictGet(rows, "a"), ",") & " " & Join(TsSupport.DictGet(rows, "b"), ",")
 End Sub
 ' ==== Shelf.cls
@@ -689,14 +688,6 @@ Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
     ArrayConcat = out
 End Function
 
-' The item at an index (xs[i]); Empty when the array has no such item.
-Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
-    Dim i As Long
-    i = ElementIndex(index, ArrayLength(arr), False)
-    If i < 0 Then Exit Function
-    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
-End Function
-
 ' Gives an array n items (xs.length = n): the last ones go, or Empty ones are added.
 Public Sub ArrayResize(ByRef arr As Variant, ByVal n As Long)
     If n = 0 Then
@@ -707,15 +698,6 @@ Public Sub ArrayResize(ByRef arr As Variant, ByVal n As Long)
         ReDim Preserve arr(LBound(arr) To LBound(arr) + n - 1)
     End If
 End Sub
-
-' A finite zero-based element position, or -1 when outside the string or array.
-Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
-    Dim position As Double
-    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
-    If fromEnd And position < 0 Then position = size + position
-    ElementIndex = -1
-    If position >= 0 And position < size Then ElementIndex = position
-End Function
 
 ' Reverses the items of an array in place (xs.reverse()) and gives the array back.
 Public Function ArrayReverse(ByRef arr As Variant) As Variant

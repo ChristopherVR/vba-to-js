@@ -85,7 +85,7 @@ export class Heap<E> {
 	}
 
 	/** Stores a value; it takes the place of the old one unless the holder may be another. */
-	set(h: Holder, value: Value): void {
+	set(h: Holder, value: Value, isKnown = false): void {
 		const key = keyOf(h);
 		if (h.node === null) {
 			const old = this.cells.get(h.step);
@@ -101,7 +101,10 @@ export class Heap<E> {
 		const was = fields.get(h.step);
 		const weak = h.step === '*' || this.many.has(h.node);
 		// The same array as before: it is shown a change, and so is the item by another key.
-		const again = !!was && was.size === value.size && [...value].every((n) => was.has(n));
+		const again =
+			isKnown ||
+			(!!was &&
+				(!value.size ? !was.size : this.one(was) === this.one(value) && this.one(was) !== null));
 		const shown = weak ? null : this.stale.get(key);
 		for (const step of fields.keys()) {
 			if (step === h.step || !overlaps(step, h.step)) continue;
@@ -119,6 +122,20 @@ export class Heap<E> {
 	/** Says that a variable was just given what a holder has. */
 	link(a: Holder, b: Holder): void {
 		this.same.add(pair(keyOf(a), keyOf(b)));
+	}
+
+	/** The items that a variable has its array from, and that have it still. */
+	origins(cell: Holder): Holder[] {
+		const key = keyOf(cell);
+		const found: Holder[] = [];
+		for (const pairs of [this.same, this.taken])
+			for (const p of pairs) {
+				const [a = '', b = ''] = p.split(' = ');
+				const other = a === key ? b : b === key ? a : '|';
+				const at = other.indexOf('|');
+				if (at > 0) found.push({ node: other.slice(0, at), step: other.slice(at + 1) });
+			}
+		return found;
 	}
 
 	/** Says that a parameter has the array of one of some places. */
@@ -255,7 +272,10 @@ export class Heap<E> {
 	blur(node: string, test: (step: string) => boolean): void {
 		const fields = this.items.get(node);
 		if (!fields) return;
-		for (const [step, held] of [...fields]) {
+		const before = [...fields];
+		const isBlurred = (step: string): boolean => step === '*' || test(step);
+		const last = before.map(([step]) => isBlurred(step)).lastIndexOf(true);
+		for (const [step, held] of before) {
 			if (step === '*' || !test(step)) continue;
 			const [from, to] = [keyOf({ node, step }), keyOf({ node, step: '*' })];
 			fields.delete(step);
@@ -264,6 +284,14 @@ export class Heap<E> {
 			for (const [c, at] of changes ?? []) this.mark(to, c, at);
 			this.forget(from);
 		}
+		// What was stored before the last of them may be what it took the place of.
+		const rest = fields.get('*');
+		if (last < 0 || rest === undefined) return;
+		fields.clear();
+		before.forEach(([step, held], i) => {
+			if (i === last) fields.set('*', rest);
+			else if (!isBlurred(step)) fields.set(step, held);
+		});
 	}
 
 	mark(key: string, change: E, at = key): void {
@@ -300,6 +328,7 @@ export class Heap<E> {
 	/** Makes an object of the same place in the program an older one: `node` is about to be new. */
 	age(node: string): void {
 		const old = `${node}'`;
+		this.many.delete(node);
 		const seen = this.items.has(node) || [...this.holders()].some(([, v]) => v.has(node));
 		if (!seen) return;
 		const swap = (v: Value): Value =>
@@ -338,14 +367,16 @@ export class Heap<E> {
 		const holders = new Map<string, Holder>();
 		for (const from of [a, b]) for (const [h] of from.holders()) holders.set(keyOf(h), h);
 		const byNode = new Map<string, Holder[]>();
+		const later = (h: Holder): Value => either(a.value(h) ?? NOTHING, b.value(h) ?? NOTHING);
 		for (const h of holders.values()) {
 			const [x, y] = [
 				a.get(h) ?? either(initial(h), a.under(h)),
 				b.get(h) ?? either(initial(h), b.under(h)),
 			];
-			const v = either(x, y);
 			a.init(h, x);
 			b.init(h, y);
+			// (`rows[i]` stored on one path may be the item: the keys have no one order here.)
+			const v = either(either(x, y), h.step === '*' ? NOTHING : later(h));
 			out.init(h, v);
 			for (const n of v) byNode.set(n, [...(byNode.get(n) ?? []), h]);
 		}

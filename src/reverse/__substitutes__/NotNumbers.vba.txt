@@ -5,6 +5,7 @@
 ' warning substitute 30:12 reduce is a loop over the array, with the callback written in place
 ' warning substitute 31:9 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 40:9 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 40:9 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
 ' warning substitute 43:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 47:15 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 48:16 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
@@ -100,8 +101,13 @@ End Function
 Public Function parseQtyDx(ByVal s As String) As Variant
     Dim n As Variant
     n = TsSupport.NumberOrNull(TsSupport.StrTrim(s, True, True))
+    Dim test As Boolean
     Dim choice As Variant
-    If TsSupport.IsInteger(n) And n > 0 Then
+    test = False
+    If TsSupport.IsInteger(n) Then
+        test = n > 0
+    End If
+    If test Then
         choice = n
     Else
         TsSupport.LetAny choice, TsSupport.NotANumber()
@@ -112,8 +118,8 @@ Public Function case1() As String
     Dim f As Object
     Set f = TsSupport.MakeFunction(New NotNumbersFn, 1, Nothing)
     Dim kept As Boolean
-    kept = f.Apply(1, 0) = 1.79769313486231E+308
-    case1 = TsSupport.JoinText(Array(kept, f.Apply(-1, 0) = -1.79769313486231E+308, TsSupport.IsNotNumber(f.Apply(0, 0)), f.Apply(1, 4)), ",")
+    kept = TsSupport.SameValue(f.Apply(1, 0), 1.79769313486231E+308)
+    case1 = TsSupport.JoinText(Array(kept, TsSupport.SameValue(f.Apply(-1, 0), -1.79769313486231E+308), TsSupport.IsNotNumber(f.Apply(0, 0)), f.Apply(1, 4)), ",")
 End Function
 
 Public Function TsLambdacase1f(ByVal a As Double, ByVal b As Double) As Variant
@@ -1065,6 +1071,18 @@ Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal f
     If fromEnd And position < 0 Then position = size + position
     ElementIndex = -1
     If position >= 0 And position < size Then ElementIndex = position
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
 End Function
 
 ' The largest of the values (Math.max), looking inside arrays. Of none it is the smallest number,

@@ -130,6 +130,9 @@ export class Bits {
 
 	private shift(operator: string, left: B.Expression, right: B.Expression, by: number | null): Out {
 		const { support } = this.x.ctx.generated;
+		// (The value of a member of an Enum can call nothing of the project.)
+		if (this.inEnum && operator === '<<' && by !== null && (by & 31) < 31)
+			return binaryOut('*', this.operand(left), atom(String(2 ** (by & 31))));
 		if (operator === '>>' && by !== null) {
 			const places = by & 31;
 			if (places === 0) return this.whole(left);

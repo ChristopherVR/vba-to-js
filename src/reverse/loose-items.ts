@@ -19,7 +19,7 @@ const EQUAL = /^[!=]==?$/;
 /** An expression as a text that is the same for the same expression. */
 export const textOf = (e: B.Node): string =>
 	JSON.stringify(plain(e), (k, v: unknown) =>
-		/^(?:loc|from|start|end|extra|\w+Comments|loose|grows)$/.test(k)
+		/^(?:loc|from|start|end|extra|\w+Comments|loose|grows|read)$/.test(k)
 			? undefined
 			: isNode(v)
 				? plain(v)
@@ -55,13 +55,12 @@ export class LooseItems {
 
 	run(): void {
 		for (const program of this.programs) {
-			const items = find(
+			const all = find(
 				program,
-				(n): n is Item =>
-					/^(?:Optional)?MemberExpression$/.test(n.type) &&
-					(n as Item).computed &&
-					this.isItem(n as Item),
+				(n): n is Item => /^(?:Optional)?MemberExpression$/.test(n.type) && (n as Item).computed,
 			);
+			for (const n of all) if (!this.isTarget(n)) (n as Made).read = true;
+			const items = all.filter((n) => this.isItem(n));
 			const stores = new Set<Item>();
 			for (const n of items) if (this.isStored(n)) stores.add(n);
 			for (const n of items)
@@ -89,6 +88,19 @@ export class LooseItems {
 			around = this.parents.of(at);
 		}
 		return { at, around };
+	}
+
+	/** Whether something is stored into the item, or it is deleted. */
+	private isTarget(n: Item): boolean {
+		const { at, around: p } = this.outside(n);
+		if (p?.type === 'AssignmentExpression' || p?.type === 'AssignmentPattern') return p.left === at;
+		if (p?.type === 'ForOfStatement' || p?.type === 'ForInStatement') return p.left === at;
+		if (p?.type === 'UnaryExpression') return p.operator === 'delete';
+		// (`a[i][j] = x` stores into `a[i]` where that is held.)
+		if (p?.type === 'MemberExpression' && p.object === at) return this.isTarget(p);
+		if (p?.type === 'ObjectProperty')
+			return this.parents.of(p)?.type === 'ObjectPattern' && p.value === at;
+		return /^(?:UpdateExpression|ArrayPattern|RestElement)$/.test(p?.type ?? '');
 	}
 
 	private isStored(n: Item): boolean {

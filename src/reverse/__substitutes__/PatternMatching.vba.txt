@@ -173,7 +173,7 @@ Public Sub classes()
         index = parts("index")
         Dim inputValue As Variant
         inputValue = parts("input")
-        Debug.Print CStr(index) & " " & inputValue & " " & TsSupport.JsonText(TsSupport.MatchItems(parts))
+        Debug.Print CStr(index) & " " & inputValue & " " & TsSupport.ToText(TsSupport.JsonText(TsSupport.MatchItems(parts)))
     End If
     Dim g
     g = TsSupport.PatternMatchText("x1y22", TsSupport.NewPattern("\d+", "g"))

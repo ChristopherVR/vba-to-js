@@ -136,7 +136,7 @@ Public Function totalL(ByRef steps As Variant) As Double
         Dim s As Object
         Set s = steps(i)
         Select Case s("op")
-            Case Add
+            Case OpL.Add
                 result = acc + s("n")
                 GoTo Returned
             Case SubValue
@@ -259,7 +259,7 @@ Public Function case10() As String
 End Function
 Public Function case11() As String
     If Not initialised Then Initialise
-    case11 = totalL(Array(TsSupport.NewObject("op", Add, "n", 5), TsSupport.NewObject("op", SubValue, "n", 2))) & TsSupport.ToText(TsSupport.NewObject("op", Add, "n", 1)("op") = Add)
+    case11 = totalL(Array(TsSupport.NewObject("op", OpL.Add, "n", 5), TsSupport.NewObject("op", SubValue, "n", 2))) & TsSupport.ToText(TsSupport.NewObject("op", OpL.Add, "n", 1)("op") = OpL.Add)
 End Function
 Public Function case12() As String
     If Not initialised Then Initialise

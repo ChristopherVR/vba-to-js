@@ -383,8 +383,10 @@ export class LambdaWriter {
 		// `(table[key] as Formatter)(x)`
 		if (this.ctx.handwritten && bare(c) !== c) {
 			const inner = bare(c);
+			if (inner.type === 'Identifier')
+				return this.invokeTarget({ ...e, callee: inner } as B.CallExpression);
 			const isOwn = inner.type === 'MemberExpression' && this.isMethod(inner);
-			if (!isOwn && inner.type !== 'Identifier' && this.x.kindOf(c as B.Expression)?.callable)
+			if (!isOwn && this.x.kindOf(c as B.Expression)?.callable)
 				return this.x.text(c as B.Expression);
 		}
 		// `(o.format ?? String)(v)`: one of several functions.

@@ -305,6 +305,19 @@ Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal f
 	If position >= 0 And position < size Then ElementIndex = position
 End Function`,
 	),
+	CaseValue: P(
+		[],
+		`' What a Select Case compares: undefined and null, as Null, fit no Case.
+Public Function CaseValue(ByVal value As Variant) As Variant
+	If IsObject(value) Then
+		CaseValue = Null
+	ElseIf IsEmpty(value) Or IsArray(value) Then
+		CaseValue = Null
+	Else
+		CaseValue = value
+	End If
+End Function`,
+	),
 	SameValue: P(
 		[],
 		`' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to

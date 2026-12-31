@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.228](./0.1.228) | 2027-01-01 | Null, mixed types, rows of lists and private members of TypeScript work in VBA.        |
 | [0.1.227](./0.1.227) | 2027-01-01 | Callbacks, generic classes and values of unknown type work from TypeScript.            |
 | [0.1.226](./0.1.226) | 2027-01-01 | Default members work through interfaces; Input # and CVar work as in Excel.            |
 | [0.1.225](./0.1.225) | 2026-12-31 | Long expressions convert quickly; callbacks and missing objects of TypeScript work.    |

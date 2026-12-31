@@ -88,6 +88,13 @@ export function argumentTypes(
 
 type Result = { type: VbaType | null; unsupported: boolean };
 
+/** The type of a union that null may be a part of. */
+const orNull = (t: B.TSUnionType, held: VbaType): VbaType =>
+	t.types.some((x) => x.type === 'TSNullKeyword') ? { ...held, nul: true } : held;
+
+/** The aliases whose types are being read. */
+const open = new Set<B.TSType>();
+
 /** The type of a literal type (`'a'`, `1`, `true`). */
 function literalType(t: B.TSLiteralType): VbaType | null {
 	const l = t.literal;
@@ -159,7 +166,7 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 			)
 				return { ...only, type: { ...type, undef: true } };
 			if (!nullable || !type || type.object || type.match || type.big) return only;
-			return { type: isPlainValue(type) ? PLAIN : VARIANT, unsupported: true };
+			return { type: orNull(t, isPlainValue(type) ? PLAIN : VARIANT), unsupported: true };
 		}
 		const either = unionShape(rest.map(read));
 		if (either) return { type: either, unsupported: false };
@@ -170,9 +177,15 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 			}),
 		);
 		const only = kinds.size === 1 ? inner(rest[0]).type : null;
-		if (only && !only.array && only.name !== 'Variant') return { type: only, unsupported: false };
+		const isWhole = rest.length === t.types.length || !!only?.object;
+		if (only && isWhole && !only.array && only.name !== 'Variant')
+			return { type: only, unsupported: false };
 		const isPlain = rest.length > 0 && rest.every((x) => isPlainValue(inner(x).type));
-		return { type: isPlain ? PLAIN : VARIANT, unsupported: true };
+		const some = (at: RegExp): boolean => [...kinds].some((k) => at.test(k));
+		const isMixed =
+			isPlain && (some(/^Variant$/) || (some(/^String$/) ? kinds.size > 1 : some(/^Boolean$/)));
+		const held = isMixed && kinds.size > 1 ? { ...PLAIN, mixed: true } : isPlain ? PLAIN : VARIANT;
+		return { type: orNull(t, held), unsupported: true };
 	}
 	if (t.type === 'TSTypeReference') {
 		const name = typeName(t.typeName);
@@ -228,7 +241,16 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 			return { type: { ...scalar('String'), fixedStringWidth: width }, unsupported: false };
 		// Its fields are read by name when the program runs: an object of a class may be there.
 		if (names.isImplemented?.(name)) return { type: scalar('Object', true), unsupported: false };
-		if (aliased) return inner(aliased);
+		if (aliased) {
+			// `type Json = string | Json[]`: a value of a type inside itself can be anything.
+			if (open.has(aliased)) return { type: VARIANT, unsupported: false };
+			open.add(aliased);
+			try {
+				return inner(aliased);
+			} finally {
+				open.delete(aliased);
+			}
+		}
 		if (names.isStringEnum?.(name)) return { type: scalar('String'), unsupported: false };
 		if (names.isRecordOrEnum(name)) return { type: scalar(vbaTypeName(name)), unsupported: false };
 		const applied = params.length > 0 && { args: params };

@@ -337,7 +337,7 @@ Public Sub parts()
     found = Empty
     For i5 = LBound(items5) To UBound(items5)
         TsSupport.LetAny r, items5(i5)
-        result3 = TsSupport.DictGet(r, "id") = 2
+        result3 = TsSupport.SameValue(TsSupport.DictGet(r, "id"), 2)
         If result3 Then
             TsSupport.LetAny found, items5(i5)
             Exit For
@@ -927,6 +927,18 @@ Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) A
         End If
     Next
     ArrayPush = n
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
 End Function
 
 ' Reverses the items of an array in place (xs.reverse()) and gives the array back.

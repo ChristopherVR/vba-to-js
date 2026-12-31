@@ -1705,8 +1705,8 @@ Public Function moveNext() As Boolean
                         Exit Function
                     End If
                     p = SpreadsAndSteps.listOf(SpreadsAndSteps.stepsOf(m))
-                    TsSupport.LetAny n, p(1)
-                    TsSupport.LetAny a, p(2)
+                    TsSupport.LetAny n, TsSupport.ItemOf(p, 1)
+                    TsSupport.LetAny a, TsSupport.ItemOf(p, 2)
                     current = TsSupport.ToText(n) & TsSupport.ToText(a)
                     state = 1
                     moveNext = True
@@ -1983,7 +1983,7 @@ Public Function moveNext() As Boolean
             Case 1
                 TsSupport.LetAny m, TsSupport.PatternExec(re, "1a2")
                 If TsSupport.IsTruthy(m) Then
-                    current = m(1)
+                    current = TsSupport.ItemOf(m, 1)
                     state = 1
                     moveNext = True
                     Exit Function
@@ -2387,6 +2387,25 @@ Private Function IsSetLike(ByVal d As Object) As Boolean
     IsSetLike = True
 End Function
 
+' An item of an array, an object or a text (u[i]) where the kind of the value is not known.
+Public Function ItemOf(ByVal value As Variant, ByVal key As Variant) As Variant
+    Dim out As Variant
+    If TypeName(value) = "Dictionary" Then
+        If value.Exists(key) Then
+            LetAny out, value(key)
+        ElseIf value.Exists(ToText(key)) Then
+            LetAny out, value(ToText(key))
+        End If
+    ElseIf IsObject(value) Then
+        LetAny out, GetMember(value, ToText(key))
+    ElseIf VarType(value) = vbString Then
+        If key >= 0 Then out = StrAt(value, key)
+    Else
+        LetAny out, ArrayItem(value, key)
+    End If
+    If IsObject(out) Then Set ItemOf = out Else ItemOf = out
+End Function
+
 ' What for ... of and [...value] walk where the kind of the value is not known: the entries of a Map,
 ' the values of a Set, the characters of a text or the items of an array.
 Public Function Walked(ByVal value As Variant) As Variant
@@ -2503,6 +2522,13 @@ Public Function IsTrimCodeUnit(ByVal unit As String) As Boolean
         Case 9 To 13, 32, 160, 5760, 8192 To 8202, 8232, 8233, 8239, 8287, 12288, 65279
             IsTrimCodeUnit = True
     End Select
+End Function
+
+' One UTF-16 code unit at a position (s.at(i)); Empty when out of range.
+Public Function StrAt(ByVal s As String, Optional ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, Len(s), True)
+    If i >= 0 Then StrAt = Mid$(s, i + 1, 1)
 End Function
 
 ' The characters of a string ([...s]): two halves of one (an emoji) stay together.

@@ -287,6 +287,19 @@ export class StaticTypes {
 		});
 	}
 
+	/** What is stored into a variable that starts as null, and that no annotation describes. */
+	stored(id: B.Node): VbaType {
+		const uses = this.binding(id)?.uses.filter((u) => u.write) ?? [];
+		const given = uses.map(({ id: at, parent: p }) =>
+			p.type === 'AssignmentExpression' && p.operator === '=' && p.left === at ? p.right : at,
+		);
+		const isKnown = given.length > 0 && !given.some((e) => uses.some((u) => u.id === e));
+		const t = isKnown ? this.either([null, ...given]) : null;
+		if (t && (t.object || t.list || t.dict)) return t;
+		const isPlain = !!t && /^(?:String|Boolean|Double|Long)$/.test(t.name);
+		return { ...VARIANT, nul: true, ...(isPlain && { plain: true }) };
+	}
+
 	/** What a parameter without an annotation is given, by the call its function is an argument of. */
 	given(p: B.Node): VbaType | null {
 		const [first] = patternNames(p);

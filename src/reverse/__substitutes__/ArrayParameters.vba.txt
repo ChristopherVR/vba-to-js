@@ -35,7 +35,6 @@
 ' warning substitute 74:6 This type has no single VBA type; the variable is a Variant, which holds any of its values
 ' warning substitute 75:10 An assignment used as a value is written as a statement before this one
 ' warning substitute 85:2 A destructuring assignment is a temporary and one assignment per part
-' warning substitute 89:2 A destructuring assignment is a temporary and one assignment per part
 ' warning substitute 115:2 forEach is a loop over the array, with the callback written in place
 ' warning substitute 120:12 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 127:12 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
@@ -233,10 +232,10 @@ Public Function swap(ByRef l As Variant, ByRef m As Variant) As String
     swap = Join(l2, ",") & "/" & Join(m2, ",")
 End Function
 Public Sub swapItems(ByRef l As Variant)
-    Dim parts As Variant
-    parts = Array(l(1), l(0))
-    l(0) = TsSupport.ArrayItem(parts, 0)
-    l(1) = TsSupport.ArrayItem(parts, 1)
+    Dim held As Double
+    held = l(0)
+    l(0) = l(1)
+    l(1) = held
 End Sub
 Public Function rows(ByRef l As Variant, ByRef all As Variant) As Double
     Dim t As Double

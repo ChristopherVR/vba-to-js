@@ -53,7 +53,7 @@ Public Sub main()
     TsSupport.SetMember c, "x", TsSupport.Add(TsSupport.GetMember(c, "x"), 1)
     Debug.Print TsSupport.ShowText(TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b")) & " " & TsSupport.ShowText(TsSupport.GetMember(u, "x")) & " " & TsSupport.ShowText(TsSupport.GetMember(c, "x")) & " " & TsSupport.ToText(u.Exists("a")) & " " & TsSupport.ToText(u.Exists("zz"))
     TsSupport.DictDelete u, "a"
-    Debug.Print TsSupport.ToText(u.Exists("a")) & " " & TsSupport.ToText(IsEmpty(TsSupport.GetMember(u, "a"))) & " " & TsSupport.ToText(TsSupport.Length(TsSupport.GetMember(u, "list"))) & " " & TsSupport.ShowText(TsSupport.GetMember(u, "list")(1))
+    Debug.Print TsSupport.ToText(u.Exists("a")) & " " & TsSupport.ToText(IsEmpty(TsSupport.GetMember(u, "a"))) & " " & TsSupport.ToText(TsSupport.Length(TsSupport.GetMember(u, "list"))) & " " & TsSupport.ShowText(TsSupport.ItemOf(TsSupport.GetMember(u, "list"), 1))
     TsSupport.JsonStore u, 7, "list", 1
     Dim items As Variant
     items = TsSupport.GetMember(u, "list")
@@ -610,6 +610,25 @@ Private Function IsSetLike(ByVal d As Object) As Boolean
     IsSetLike = True
 End Function
 
+' An item of an array, an object or a text (u[i]) where the kind of the value is not known.
+Public Function ItemOf(ByVal value As Variant, ByVal key As Variant) As Variant
+    Dim out As Variant
+    If TypeName(value) = "Dictionary" Then
+        If value.Exists(key) Then
+            LetAny out, value(key)
+        ElseIf value.Exists(ToText(key)) Then
+            LetAny out, value(ToText(key))
+        End If
+    ElseIf IsObject(value) Then
+        LetAny out, GetMember(value, ToText(key))
+    ElseIf VarType(value) = vbString Then
+        If key >= 0 Then out = StrAt(value, key)
+    Else
+        LetAny out, ArrayItem(value, key)
+    End If
+    If IsObject(out) Then Set ItemOf = out Else ItemOf = out
+End Function
+
 ' The values of a Map or a Set, where the value may be an array too.
 Public Function ValuesOf(ByVal value As Variant) As Variant
     If Not IsObject(value) Then
@@ -707,6 +726,30 @@ Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) A
         End If
     Next
     ArrayPush = n
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
+End Function
+
+' One UTF-16 code unit at a position (s.at(i)); Empty when out of range.
+Public Function StrAt(ByVal s As String, Optional ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, Len(s), True)
+    If i >= 0 Then StrAt = Mid$(s, i + 1, 1)
 End Function
 
 ' Stores a value into a part of a parsed value (p.list[0] = value): the names and indexes to it.

@@ -31,7 +31,7 @@ import { OwnClass } from './own-class';
 import { notNumbers } from './not-numbers';
 import { ownNames } from './own-names';
 import { promises } from './promises';
-import { privateNames } from './private-names';
+import { privateNames, sharedMembers } from './private-names';
 import { firstItems } from './first-item';
 import { lastItems } from './last-items';
 import { libraryMethods } from './library-methods';
@@ -42,6 +42,7 @@ import { restConstructors } from './rest-constructors';
 import { Statics } from './statics';
 import { symbols } from './symbols';
 import { filledPlaces } from './filled-places';
+import { swaps } from './swaps';
 import { typeParameters } from './type-parameters';
 import { libraryTypes } from './type-names';
 import type { NameAllocator } from '../names-alloc';
@@ -84,6 +85,7 @@ export function desugar(
 	libraryMethods(project);
 	dateMethods(project);
 	filledPlaces(project);
+	swaps(project);
 	lastItems(project);
 	firstItems(project);
 	// Before the symbols that are values: one that only names members is a name.
@@ -119,6 +121,7 @@ export function desugar(
 	classValues(project, classes);
 	for (const c of classes) {
 		dropDeclarations(c);
+		sharedMembers(c);
 		ownNames(project, c);
 		fieldsFirst(c);
 	}

@@ -14,7 +14,7 @@ const plain = (e: B.Node): B.Node =>
  * An expression that can be written twice: `key`, `this.rows`, `row.id`, `'a'`, and `keyOf(x)`, which
  * the TypeScript calls more than once too.
  */
-function isPath(e: B.Node | null | undefined): boolean {
+export function isPath(e: B.Node | null | undefined): boolean {
 	const p = e && plain(e);
 	if (!p) return false;
 	if (/^(?:Identifier|ThisExpression|StringLiteral|NumericLiteral|BooleanLiteral)$/.test(p.type))
@@ -24,7 +24,7 @@ function isPath(e: B.Node | null | undefined): boolean {
 }
 
 /** Whether two paths are written alike. */
-function alike(a: B.Node, b: B.Node): boolean {
+export function alike(a: B.Node, b: B.Node): boolean {
 	const [p, q] = [plain(a), plain(b)];
 	if (p.type !== q.type) return false;
 	if (p.type === 'MemberExpression' && q.type === 'MemberExpression')

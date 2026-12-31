@@ -365,6 +365,11 @@ export class ProcedureContext {
 		return name;
 	}
 
+	/** Whether a VBA name is a variable declared here. */
+	isLocal(vbaName: string): boolean {
+		return this.dims.has(lower(vbaName));
+	}
+
 	/** The type a local was declared with (`Long`, `Variant`, `Long()`), when known. */
 	declaredAs(vbaName: string): string | undefined {
 		return this.dims.get(lower(vbaName)) || undefined;

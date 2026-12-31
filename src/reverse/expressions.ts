@@ -20,7 +20,7 @@ import type { ClassInfo } from './program-info';
 import type { StatementWriter } from './statements';
 import { Substitutes } from './substitutes/index';
 import { bare } from './substitutes/bare';
-import { atom, isCall, numberOut, stringOut, type Out } from './syntax';
+import { atom, isCall, numberOut, PREC, stringOut, wrap, type Out } from './syntax';
 import { VARIANT, type VbaType } from './types';
 
 const lower = (s: string): string => s.toLowerCase();
@@ -208,6 +208,25 @@ export class ExpressionWriter {
 		return at.type === 'Identifier' ? this.origins.get(at.name) : undefined;
 	}
 
+	/**
+	 * What an item is read from: a call without arguments keeps its parentheses, `take()("v")`, since
+	 * `take("v")` hands "v" to an optional parameter.
+	 */
+	keyed(e: B.Expression): string {
+		const text = wrap(this.write(e), PREC.atom);
+		return `${text}${this.isBareCall(e, text) ? '()' : ''}`;
+	}
+
+	/** Whether a text is a call that is written without parentheses. */
+	isBareCall(e: B.Node, text: string): boolean {
+		return (
+			this.ctx.handwritten &&
+			/^(?:Optional)?CallExpression$/.test(bare(e).type) &&
+			/^(?:.*\.)?(?:[A-Za-z_]\w*|\[\w+\])$/s.test(text) &&
+			!this.proc.isLocal(text)
+		);
+	}
+
 	/** A temporary variable of a type (Variant when unknown), declared in the prelude. */
 	temp(base: string, type: VbaType | null): string {
 		const t = type && !type.array && !type.list && !type.dict && !type.callable ? type.name : null;
@@ -260,6 +279,8 @@ export class ExpressionWriter {
 	private mayMiss(e: B.Node, t: VbaType | null = this.kindOf(e)): boolean {
 		if (!this.ctx.handwritten) return false;
 		if (e.type === 'Identifier' && e.name === 'undefined') return true;
+		if (e.type === 'ConditionalExpression')
+			return this.mayMiss(e.consequent) || this.mayMiss(e.alternate);
 		return !!t?.missing || !!this.kindOf(e)?.missing;
 	}
 
@@ -272,7 +293,7 @@ export class ExpressionWriter {
 
 	/** An object where VBA wants one: Nothing for one that is undefined. */
 	asObject(e: B.Node, out: Out): Out {
-		if (!this.isObject(e) || !this.mayMiss(e)) return out;
+		if (!(this.isObject(e) || e.type === 'ConditionalExpression') || !this.mayMiss(e)) return out;
 		return atom(`${this.ctx.generated.support.call('ObjectOf')}(${out.text})`);
 	}
 

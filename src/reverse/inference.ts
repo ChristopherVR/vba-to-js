@@ -286,6 +286,9 @@ export class TypeInference {
 	private cast(e: B.TSAsExpression | B.TSTypeAssertion): VbaType | null {
 		const own = this.kindOf(e.expression);
 		if (!this.ctx.handwritten || own?.json) return own;
+		// `null as string | null`: what the variable may hold later.
+		const whole = this.ctx.program.typeOf(e.typeAnnotation);
+		if (whole && (e.expression.type === 'NullLiteral' || whole.nul || whole.mixed)) return whole;
 		if (own?.dict || own?.list || own?.array) {
 			// `{} as Config`, `[] as Item[]`: the same kind of value, of which the type says more.
 			if (isConstType(e.typeAnnotation)) return own;
@@ -329,7 +332,7 @@ export class TypeInference {
 				return (e as Made).loose && item ? { ...item, missing: true } : item;
 			}
 			if (object?.dict === 'record') return this.field(object, keyOf(e.property));
-			if (object?.name === 'String' && !object.array) return STRING;
+			if ((object?.name === 'String' || object?.plain) && !object.array) return STRING;
 			return object?.array
 				? object.rank > 1
 					? { ...object, rank: object.rank - 1 }

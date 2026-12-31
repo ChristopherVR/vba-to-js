@@ -93,7 +93,9 @@ export class TypeTests {
 					});
 		if (t?.list || t?.array)
 			return kind === 'object' ? unaryOut('Not', atom(`IsEmpty(${v})`)) : atom('False');
-		if (t && t.name !== 'Variant' && !t.callable)
+		// (`Options | (() => Options)` is an Object that may be a function.)
+		const isOpen = t?.name === 'Object' && !t.dict && kind === 'function';
+		if (t && t.name !== 'Variant' && !t.callable && !isOpen)
 			return kind === 'function'
 				? atom('False')
 				: atom(t.name === 'Date' ? 'True' : `IsObject(${v})`);

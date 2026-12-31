@@ -439,10 +439,10 @@ Private Sub Class_Initialize()
 End Sub
 
 Friend Sub TsLambdasortgo(ByVal env As GraphEnv, ByVal n As String, ByRef path As Variant)
-    If TsSupport.DictGet(env.state, n) = 2 Then
+    If TsSupport.SameValue(TsSupport.DictGet(env.state, n), 2) Then
         Exit Sub
     End If
-    If TsSupport.DictGet(env.state, n) = 1 Then
+    If TsSupport.SameValue(TsSupport.DictGet(env.state, n), 1) Then
         Err.Raise vbObjectError + 513, , "cycle " & Join(TsSupport.ArrayConcat(path, Array(n)), ">")
     End If
     env.state(n) = 1

@@ -154,6 +154,27 @@ Public Function ItemAt(ByVal value As Variant, ByVal index As Variant) As Varian
 	End If
 End Function`,
 	),
+	ItemOf: P(
+		['ArrayItem', 'GetMember', 'LetAny', 'StrAt', 'ToText'],
+		`' An item of an array, an object or a text (u[i]) where the kind of the value is not known.
+Public Function ItemOf(ByVal value As Variant, ByVal key As Variant) As Variant
+	Dim out As Variant
+	If TypeName(value) = "Dictionary" Then
+		If value.Exists(key) Then
+			LetAny out, value(key)
+		ElseIf value.Exists(ToText(key)) Then
+			LetAny out, value(ToText(key))
+		End If
+	ElseIf IsObject(value) Then
+		LetAny out, GetMember(value, ToText(key))
+	ElseIf VarType(value) = vbString Then
+		If key >= 0 Then out = StrAt(value, key)
+	Else
+		LetAny out, ArrayItem(value, key)
+	End If
+	If IsObject(out) Then Set ItemOf = out Else ItemOf = out
+End Function`,
+	),
 	PlacesOf: P(
 		['IsRecord'],
 		`' The keys of a Map or a Set, or the indexes of an array.

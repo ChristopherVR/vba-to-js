@@ -228,6 +228,8 @@ export function declaredType(
 			return { ...VARIANT, name: element, array: true, rank };
 		}
 	}
+	if (x.ctx.handwritten && !isConst && init?.type === 'NullLiteral')
+		return x.ctx.program.statics.stored(id);
 	const t = (init ? x.kindOf(init) : null) ?? VARIANT;
 	// A TypeScript number is a Double: `let total = 0` may hold 2.5 later.
 	const isWhole = t.name === 'Long' && !t.array && !t.list;

@@ -52,6 +52,42 @@ export function privateNames(project: Project, { file, node, name }: ClassPlace)
 	});
 }
 
+/**
+ * A `private` or `protected` member that the class uses on another object (`this.x === other.x`) is
+ * Public: VBA keeps a Private one from every object but its own.
+ */
+export function sharedMembers({ node }: ClassPlace): void {
+	const used = new Set<string>();
+	find(node, (n): n is B.Node => {
+		if (/^(?:Optional)?MemberExpression$/.test(n.type)) {
+			const { object, property, computed } = n as B.MemberExpression;
+			// (`console.log` is no use of a private `log`.)
+			const isLibrary = object.type === 'Identifier' && LIBRARY.test(object.name);
+			const isOther = object.type !== 'ThisExpression' && !isLibrary;
+			if (isOther && !computed && property.type === 'Identifier') used.add(property.name);
+		}
+		if (n.type === 'ObjectPattern')
+			for (const p of n.properties)
+				if (p.type === 'ObjectProperty' && p.key.type === 'Identifier') used.add(p.key.name);
+		return false;
+	});
+	const open = (m: { accessibility?: string | null }, name: string | null): void => {
+		if (/^pr/.test(m.accessibility ?? '') && name !== null && used.has(name))
+			m.accessibility = 'public';
+	};
+	for (const m of node.body.body) {
+		if (m.type === 'ClassProperty' || m.type === 'ClassMethod') open(m, keyName(m));
+		if (m.type !== 'ClassMethod' || m.kind !== 'constructor') continue;
+		for (const p of m.params)
+			if (p.type === 'TSParameterProperty') {
+				const at = p.parameter.type === 'AssignmentPattern' ? p.parameter.left : p.parameter;
+				open(p, at.type === 'Identifier' ? at.name : null);
+			}
+	}
+}
+
+const LIBRARY = /^(?:console|Math|JSON|Object|Array|Number|String|Date|Promise|Symbol|Reflect)$/;
+
 /** A field that was `#count`: neither JSON nor console.log shows it. */
 export type Unlisted = B.ClassProperty & { unlisted?: true };
 

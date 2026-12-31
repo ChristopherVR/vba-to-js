@@ -82,6 +82,10 @@ export interface VbaType {
 	readonly undef?: boolean;
 	/** A Variant that holds no object and no array: `string | number | undefined`. */
 	readonly plain?: boolean;
+	/** A Variant that may be null, which is Nothing: VBA compares it with no text or number. */
+	readonly nul?: boolean;
+	/** A Variant whose text "5" is no number 5, as VBA has it: `string | number`. */
+	readonly mixed?: boolean;
 	/** A number that may be NaN, which is Null, or Infinity, which is the largest Double. */
 	readonly nan?: boolean;
 	/** A function value: an object whose `Apply` method calls the function. */
@@ -238,7 +242,15 @@ export function heldInVariant(t: VbaType, isClass: (name: string) => boolean): V
 export const PLAIN: VbaType = { ...VARIANT, plain: true };
 
 /** One of two types of the same name: what holds of either. */
-export const plainer = (a: VbaType, b: VbaType): VbaType => (a.plain && !b.plain ? b : a);
+export const plainer = (a: VbaType, b: VbaType): VbaType => {
+	const t = a.plain && !b.plain ? b : a;
+	if ((!b.nul || a.nul) && (!b.mixed || a.mixed) && t === a) return a;
+	return {
+		...t,
+		...((a.nul || b.nul) && { nul: true }),
+		...((a.mixed || b.mixed) && { mixed: true }),
+	};
+};
 
 /** Whether a value of a type is a text, a number, a boolean or missing. */
 export const isPlainValue = (t: VbaType | null): boolean =>

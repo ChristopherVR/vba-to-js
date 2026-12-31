@@ -14,6 +14,8 @@ export function objectStatic(
 ): Out | null {
 	const first = args[0];
 	if (!first) return null;
+	if (name === 'create' && first.type === 'NullLiteral' && args.length === 1)
+		return atom(x.ctx.generated.support.call('NewObject') + '()');
 	if (x.classOf(first))
 		return x.unsupported(e, `Object.${name} of a class instance has no VBA form: name its members`);
 	if (name === 'assign' && x.kindOf(first)?.callable)

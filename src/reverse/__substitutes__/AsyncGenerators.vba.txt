@@ -389,8 +389,8 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Private given1 As Variant
-Private lo As Double
-Private hi As Double
+Public lo As Double
+Public hi As Double
 Private more As Variant
 Private item As Variant
 Private position As Double

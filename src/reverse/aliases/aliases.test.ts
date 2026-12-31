@@ -70,6 +70,55 @@ export function count(): number { return shared.length; }`);
 	});
 });
 
+describe('rows of a list', () => {
+	const ROWS = `const rows = [[1, 2], [3]];`;
+
+	it('changes a row twice in one turn of a loop', () => {
+		const { text, errors } = inMain(
+			`${ROWS} for (const r of rows) { r.push(1); r.push(2); } console.log(rows.join());`,
+		);
+		expect(errors).toEqual([]);
+		expect(text.match(/rows\(\w+\) = r\b/g)).toHaveLength(2);
+	});
+
+	it('does not take one row that a callback made for another', () => {
+		const { text, errors } = write(`function copies(rows: number[][]): number[][] {
+	const made = rows.map((r) => [...r]); if (made[0]) made[0]!.push(9); return made; }
+export function main(): void { const o = { rows: [[1], [2]] }; o.rows = copies(o.rows);
+	grow(o.rows[1]!, 5); console.log(o.rows.join()); }`);
+		expect(errors).toEqual([]);
+		expect(text.match(/JsonStore/g)).toHaveLength(1);
+	});
+
+	it('stores back a list before the item of it that the same call changed', () => {
+		const { text, errors } =
+			write(`function both(xs: number[], rows: number[][]): void { xs.push(1); rows[0]!.push(2); }
+class Table { rows: number[][] = [[1], [2]]; }
+export function main(): void { const t = new Table(); both(t.rows[1]!, t.rows); console.log(t.rows.join()); }`);
+		expect(errors).toEqual([]);
+		const main = text.slice(text.indexOf('Sub main'));
+		expect(main.indexOf('t.rows = ')).toBeLessThan(main.indexOf('JsonStore'));
+	});
+
+	it('knows that rows which change places are each in the list once', () => {
+		const SWAPS = [
+			'[rows[0], rows[1]] = [rows[1]!, rows[0]!];',
+			'const t = rows[0]!; rows[0] = rows[1]!; rows[1] = t;',
+		];
+		for (const swap of SWAPS) {
+			const after = 'for (const r of rows) r.push(1); console.log(rows.join());';
+			expect(inMain(`${ROWS} ${swap} ${after}`).errors).toEqual([]);
+		}
+	});
+
+	it('reports a change of a row whose place in the list is no longer known', () => {
+		const { errors } = inMain(`const b = [3]; ${ROWS} rows[1] = b;
+			for (let i = 0, j = rows.length - 1; i < j; i++, j--) [rows[i], rows[j]] = [rows[j]!, rows[i]!];
+			b.push(6); console.log(rows.join());`);
+		expect(errors).not.toEqual([]);
+	});
+});
+
 describe('objects across files', () => {
 	it('knows the parts of what another file exports', () => {
 		const { modules, diagnostics } = reverseModules([

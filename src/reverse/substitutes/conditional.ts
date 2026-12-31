@@ -23,21 +23,41 @@ const isPlain = (e: B.Node): boolean =>
 	(e.type === 'Identifier' && e.name !== 'undefined') ||
 	(e.type === 'UnaryExpression' && e.operator === '-' && e.argument.type === 'NumericLiteral');
 
-/** Whether evaluating an expression can run code or fail on Nothing (calls, members, new). */
-function isSafe(e: B.Node): boolean {
+/** What fails on a kind of value: Nothing in a comparison, a text in a sum. */
+const ORDER = /^[<>]=?$/;
+const SUMS = /^(?:[-+*/%]|\*\*)$/;
+
+/**
+ * Whether evaluating an expression can neither run code nor fail (calls, members, new; `n > 1` of
+ * null; `a / b` of 0).
+ */
+function isSafe(e: B.Node, x: ExpressionWriter): boolean {
+	const safe = (n: B.Node): boolean => isSafe(n, x);
+	const holds = (n: B.Node, isSum: boolean): boolean => {
+		const t = x.kindOf(n);
+		if (!t || t.object || t.nul || t.json || t.list || t.array) return false;
+		return t.name !== 'Variant' || (!!t.plain && !(isSum && t.mixed));
+	};
 	switch (e.type) {
 		case 'UnaryExpression':
-			return e.operator !== 'delete' && isSafe(e.argument);
+			if (/^[-+~]$/.test(e.operator) && !holds(e.argument, true)) return false;
+			return e.operator !== 'delete' && safe(e.argument);
 		case 'BinaryExpression':
-			return e.left.type !== 'PrivateName' && isSafe(e.left) && isSafe(e.right);
+			if (ORDER.test(e.operator) || SUMS.test(e.operator)) {
+				const isSum = !ORDER.test(e.operator);
+				if (!holds(e.left, isSum) || !holds(e.right, isSum)) return false;
+			}
+			if (/^[/%]$/.test(e.operator) && !(e.right.type === 'NumericLiteral' && e.right.value))
+				return false;
+			return e.left.type !== 'PrivateName' && safe(e.left) && safe(e.right);
 		case 'LogicalExpression':
-			return isSafe(e.left) && isSafe(e.right);
+			return safe(e.left) && safe(e.right);
 		case 'ParenthesizedExpression':
 		case 'TSAsExpression':
 		case 'TSNonNullExpression':
-			return isSafe(e.expression);
+			return safe(e.expression);
 		case 'TemplateLiteral':
-			return e.expressions.every(isSafe);
+			return e.expressions.every(safe);
 		default:
 			return isPlain(e) || e.type === 'ThisExpression';
 	}
@@ -134,7 +154,7 @@ export class ConditionalWriter {
 	shortCircuit(e: B.LogicalExpression): Out | null {
 		if (!this.x.ctx.handwritten) return null;
 		const boolean = (n: B.Node): boolean => this.x.kindOf(n)?.name === 'Boolean';
-		if (boolean(e.left) && boolean(e.right) && isSafe(e.right)) return null;
+		if (boolean(e.left) && boolean(e.right) && isSafe(e.right, this.x)) return null;
 		this.x.ctx.substitute(
 			e,
 			`The right side of ${e.operator} runs only when needed, as in TypeScript, through an If (VBA's ${e.operator === '&&' ? 'And' : 'Or'} evaluates both)`,

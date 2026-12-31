@@ -242,6 +242,14 @@ Public Function ShiftRightZero(ByVal a As Double, ByVal b As Long) As Double
 	ShiftRightZero = Int(a / 2 ^ (b And 31))
 End Function`,
 	),
+	ToFixed: P(
+		[],
+		`' n.toFixed(digits), where the digits are not constant.
+Public Function ToFixed(ByVal n As Double, ByVal digits As Variant) As String
+	If digits < 0 Or digits > 100 Then Err.Raise 5, , "toFixed() digits argument must be between 0 and 100"
+	If Fix(digits) = 0 Then ToFixed = Format$(n, "0") Else ToFixed = Format$(n, "0." & String$(Fix(digits), "0"))
+End Function`,
+	),
 	ToPrecision: P(
 		['ToExponential'],
 		`' n.toPrecision(digits).

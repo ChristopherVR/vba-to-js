@@ -168,7 +168,9 @@ export class ProgramInfo implements TypeNames {
 				for (const v of d.declarations) {
 					if (v.id.type !== 'Identifier' || v.id.typeAnnotation || !v.init) continue;
 					const known = m.variables.get(lower(v.id.name));
-					const t = known && isPlain(known) ? this.statics.of(v.init) : null;
+					// (Only the static types tell what the functions of an object give.)
+					const isOpen = !!known && (isPlain(known) || known.dict === 'record');
+					const t = isOpen ? this.statics.of(v.init) : null;
 					if (isStructured(t)) m.variables.set(lower(v.id.name), t);
 				}
 			if (d.type !== 'ClassDeclaration' || !d.id) continue;

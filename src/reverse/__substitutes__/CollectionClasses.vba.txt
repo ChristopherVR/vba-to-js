@@ -202,7 +202,7 @@ Private Sub items2Fill(ByVal entries As Variant)
     If TsSupport.IsTruthy(entries) Then
         Dim entry As Variant
         For Each entry In TsSupport.Walked(entries)
-            setValue entry(0), entry(1)
+            setValue TsSupport.ItemOf(entry, 0), TsSupport.ItemOf(entry, 1)
         Next
     End If
 End Sub
@@ -464,7 +464,7 @@ Private Sub items2Fill(ByVal entries As Variant)
     If TsSupport.IsTruthy(entries) Then
         Dim entry As Variant
         For Each entry In TsSupport.Walked(entries)
-            setValue entry(0), entry(1)
+            setValue TsSupport.ItemOf(entry, 0), TsSupport.ItemOf(entry, 1)
         Next
     End If
 End Sub
@@ -926,6 +926,33 @@ Public Function IsRecord(ByVal value As Object) As Boolean
     IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
 End Function
 
+' The name that a member of a class has in VBA, where Visual Basic refuses the one of TypeScript.
+Private Function OwnName(ByVal name As String) As String
+    Select Case name
+        Case "set": OwnName = "setValue"
+        Case "get": OwnName = "getValue"
+        Case Else: OwnName = name
+    End Select
+End Function
+
+' value.name where the kind of the value is not known: Empty for a key that is not there.
+Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
+    Dim out As Variant
+    If IsObject(value) Then
+        If value Is Nothing Then Err.Raise 91
+        If IsRecord(value) Then
+            If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
+        Else
+            LetAny out, CallByName(value, OwnName(name), VbGet)
+        End If
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        Err.Raise 91
+    ElseIf name = "length" Then
+        If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
+    End If
+    If IsObject(out) Then Set GetMember = out Else GetMember = out
+End Function
+
 ' Whether a Dictionary is a Set: its items are all Empty.
 Private Function IsSetLike(ByVal d As Object) As Boolean
     Dim item As Variant
@@ -933,6 +960,25 @@ Private Function IsSetLike(ByVal d As Object) As Boolean
         If Not IsEmpty(item) Then Exit Function
     Next
     IsSetLike = True
+End Function
+
+' An item of an array, an object or a text (u[i]) where the kind of the value is not known.
+Public Function ItemOf(ByVal value As Variant, ByVal key As Variant) As Variant
+    Dim out As Variant
+    If TypeName(value) = "Dictionary" Then
+        If value.Exists(key) Then
+            LetAny out, value(key)
+        ElseIf value.Exists(ToText(key)) Then
+            LetAny out, value(ToText(key))
+        End If
+    ElseIf IsObject(value) Then
+        LetAny out, GetMember(value, ToText(key))
+    ElseIf VarType(value) = vbString Then
+        If key >= 0 Then out = StrAt(value, key)
+    Else
+        LetAny out, ArrayItem(value, key)
+    End If
+    If IsObject(out) Then Set ItemOf = out Else ItemOf = out
 End Function
 
 ' What for ... of and [...value] walk where the kind of the value is not known: the entries of a Map,
@@ -1136,6 +1182,13 @@ Public Function MaxOf(ParamArray values() As Variant) As Variant
         End If
     Next
     If Not started Then MaxOf = -1.79769313486231E+308
+End Function
+
+' One UTF-16 code unit at a position (s.at(i)); Empty when out of range.
+Public Function StrAt(ByVal s As String, Optional ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, Len(s), True)
+    If i >= 0 Then StrAt = Mid$(s, i + 1, 1)
 End Function
 
 ' The characters of a string ([...s]): two halves of one (an emoji) stay together.

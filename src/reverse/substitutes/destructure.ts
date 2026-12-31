@@ -136,7 +136,14 @@ export class DestructureWriter {
 				continue;
 			}
 			taken.push(stringOut(key).text);
-			const known = type?.dict || type?.match || type?.json || type?.base || this.x.classOf(holder);
+			const known =
+				// (`Me.key`: the variable that is declared hides the field.)
+				source === 'Me' ||
+				type?.dict ||
+				type?.match ||
+				type?.json ||
+				type?.base ||
+				this.x.classOf(holder);
 			const read: B.Expression = known
 				? ({
 						type: 'MemberExpression',

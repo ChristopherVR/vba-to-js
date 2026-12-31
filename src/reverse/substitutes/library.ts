@@ -210,7 +210,14 @@ export class LibraryWriter {
 			return name === 'random' ? DOUBLE : name === 'max' || name === 'min' ? null : DOUBLE;
 		if (isGlobal(this.x, c.object, 'Number')) return name.startsWith('is') ? BOOLEAN : DOUBLE;
 		if (isGlobal(this.x, c.object, 'String')) return STRING;
-		if (isGlobal(this.x, c.object, 'JSON')) return name === 'stringify' ? STRING : JSON_VALUE;
+		if (isGlobal(this.x, c.object, 'JSON')) {
+			if (name !== 'stringify') return JSON_VALUE;
+			// (`JSON.stringify(undefined)` is undefined.)
+			const given = e.arguments[0] && this.x.kindOf(e.arguments[0]);
+			const isAny =
+				given?.name === 'Variant' && !given.list && !given.dict && !given.array && !given.json;
+			return given?.missing || isAny ? { ...STRING, missing: true } : STRING;
+		}
 		if (isGlobal(this.x, c.object, 'Array')) {
 			if (name === 'isArray') return BOOLEAN;
 			const from = name === 'from' && e.arguments.length === 1 ? e.arguments[0] : null;
@@ -218,7 +225,7 @@ export class LibraryWriter {
 			return items ? listType(items) : null;
 		}
 		if (isGlobal(this.x, c.object, 'Object')) {
-			if (name === 'fromEntries' || name === 'assign' || name === 'freeze' || name === 'seal')
+			if (name === 'fromEntries' || name === 'create' || name === 'assign' || name === 'freeze' || name === 'seal')
 				return dictType('record');
 			if (name === 'keys' || name === 'values' || name === 'entries') return listType();
 			return null;
@@ -281,7 +288,7 @@ export class LibraryWriter {
 		const date = this.x.sub.dates.refusedText(e);
 		if (date) return date;
 		const o = this.x.write(e);
-		if (isString(t) && !t?.list && !this.x.sub.regexps.mayBeMissing(e)) return o;
+		if (isString(t) && !t?.list && !t?.missing && !this.x.sub.regexps.mayBeMissing(e)) return o;
 		if (t?.regex) return this.x.sub.regexps.text(o);
 		if (t?.big) return this.x.sub.bigints.text(o);
 		if (t?.nan) return atom(`${this.support.call('TextOfNumber')}(${o.text})`);
@@ -296,7 +303,7 @@ export class LibraryWriter {
 	/** A value inside a template literal: itself when it is text or a number, else `ToText`. */
 	templatePart(e: B.Expression): Out {
 		const t = this.x.kindOf(e);
-		const plain = t && (isNumber(t.name) || isString(t)) && !t.list && !t.array;
+		const plain = t && (isNumber(t.name) || isString(t)) && !t.list && !t.array && !t.missing;
 		if (!this.handwritten || (plain && !this.x.sub.regexps.mayBeMissing(e))) return this.x.write(e);
 		return this.text(e);
 	}

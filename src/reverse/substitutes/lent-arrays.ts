@@ -64,17 +64,29 @@ export class LentArrays {
 				x.unsupported(a, 'An argument that replaces an array which the same call changes');
 			args[i] = order.hold(a);
 		});
-		const back: (() => void)[] = [];
+		const back: { depth: number; store: () => void }[] = [];
 		for (const i of lent) {
 			const place = x.sub.collections.json.settled(args[i] as B.Expression) as B.Expression;
 			const items = x.temp('items', listType());
 			x.st.emit(`${items} = ${x.text(place)}`);
 			args[i] = x.alias(items, x.kindOf(place) ?? listType());
-			back.push(() => {
+			const store = (): void => {
 				for (const line of x.sub.collections.json.returned(place, items)) x.st.emit(line);
-			});
+			};
+			back.push({ depth: depthOf(place), store });
 		}
 		run({ ...e, callee, arguments: args, lent: [] } as B.CallExpression);
-		for (const b of back) b();
+		// `last(o.rows[1], o.rows)`: the list first, or it would take back what its item was given.
+		for (const { store } of back.sort((a, b) => a.depth - b.depth)) store();
 	}
 }
+
+/** How many members lead to a place: a list has fewer than its items. */
+const depthOf = (e: B.Node): number =>
+	e.type === 'MemberExpression'
+		? 1 + depthOf(e.object)
+		: e.type === 'TSNonNullExpression' ||
+			  e.type === 'TSAsExpression' ||
+			  e.type === 'ParenthesizedExpression'
+			? depthOf(e.expression)
+			: 0;

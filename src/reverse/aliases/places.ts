@@ -76,8 +76,9 @@ export abstract class PlaceReader {
 		for (const node of [...this.s.items.keys()]) this.s.blur(node, (x) => x.includes(`${cell};`));
 	}
 
-	protected write(h: Holder, value: Value): void {
-		this.s.set(h, value);
+	/** Stores a value. `isKnown`: the holder has the very same array already. */
+	protected write(h: Holder, value: Value, isKnown = false): void {
+		this.s.set(h, value, isKnown);
 	}
 
 	protected name(key: B.Node): string | null {

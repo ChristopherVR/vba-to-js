@@ -220,11 +220,10 @@ export class NumberFunctions {
 		if (name === 'toFixed') {
 			const argument = args[0];
 			const digits = argument?.type === 'NumericLiteral' ? Math.trunc(argument.value) : 0;
-			if ((argument && argument.type !== 'NumericLiteral') || !(digits >= 0 && digits <= 100))
-				return this.x.unsupported(
-					argument ?? o,
-					'toFixed needs a constant digit count from 0 to 100',
-				);
+			if (argument && argument.type !== 'NumericLiteral')
+				return atom(`${this.support.call('ToFixed')}(${this.x.text(o)}, ${this.x.text(argument)})`);
+			if (!(digits >= 0 && digits <= 100))
+				return this.x.unsupported(argument ?? o, 'toFixed takes a digit count from 0 to 100');
 			const pattern = digits > 0 ? `0.${'0'.repeat(digits)}` : '0';
 			return atom(`Format$(${this.x.text(o)}, "${pattern}")`);
 		}

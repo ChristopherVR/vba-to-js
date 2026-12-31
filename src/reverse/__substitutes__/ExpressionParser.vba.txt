@@ -141,19 +141,19 @@ Public Function evaluate(ByVal n As Object, ByVal env As Object) As Variant
             Dim b As Variant
             b = evaluate(TsSupport.ObjectOf(TsSupport.DictGet(n, "r")), env)
             Dim choice As Variant
-            If TsSupport.DictGet(n, "op") = "+" Then
+            If TsSupport.SameValue(TsSupport.DictGet(n, "op"), "+") Then
                 choice = TsSupport.Calculate(a2, "+", b)
             Else
                 Dim choice2 As Variant
-                If TsSupport.DictGet(n, "op") = "-" Then
+                If TsSupport.SameValue(TsSupport.DictGet(n, "op"), "-") Then
                     choice2 = TsSupport.Calculate(a2, "-", b)
                 Else
                     Dim choice3 As Variant
-                    If TsSupport.DictGet(n, "op") = "*" Then
+                    If TsSupport.SameValue(TsSupport.DictGet(n, "op"), "*") Then
                         choice3 = TsSupport.Calculate(a2, "*", b)
                     Else
                         Dim choice4 As Variant
-                        If TsSupport.DictGet(n, "op") = "/" Then
+                        If TsSupport.SameValue(TsSupport.DictGet(n, "op"), "/") Then
                             choice4 = TsSupport.Calculate(a2, "/", b)
                         Else
                             choice4 = TsSupport.Calculate(a2, "**", b)
@@ -503,7 +503,7 @@ Private Function atom() As Object
         Set atom = TsSupport.NewObject("t", "call", "fn", t("value"), "args", args)
         Exit Function
     End If
-    If t("value") <> "(" Then
+    If Not TsSupport.SameValue(t("value"), "(") Then
         TsSupport.ThrowValue TsSupport.NewSyntaxFault(i - 1, "Unexpected " & TsSupport.ObjectText(t("value")))
     End If
     Dim n As Object

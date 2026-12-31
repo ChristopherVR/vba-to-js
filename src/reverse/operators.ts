@@ -46,6 +46,10 @@ function isFilled(e: B.Node): boolean {
 	}
 }
 
+/** Whether VBA finds a value of another kind equal to a literal: 5 to "5", -1 to True. */
+const isAmbiguous = (e: B.Node): boolean =>
+	e.type !== 'StringLiteral' || !Number.isNaN(Number(e.value)) || /^(?:true|false)$/i.test(e.value);
+
 export class OperatorWriter {
 	constructor(private readonly x: ExpressionWriter) {}
 
@@ -94,6 +98,23 @@ export class OperatorWriter {
 		}
 	}
 
+	/**
+	 * An operand of a sum. VBA keeps more digits of a product than a Double has until the sum is
+	 * made, which shows once the product passes 2^53: `(seed * 1103515245 + 12345) % 2147483648`.
+	 */
+	private rounded(e: B.Expression): Out {
+		const out = this.x.write(e);
+		const at = bare(e);
+		if (at.type !== 'BinaryExpression' || at.operator !== '*') return out;
+		const isLarge = (n: B.Node): boolean => {
+			const value = this.x.ctx.program.statics.constantValue(n) ?? n;
+			return value.type === 'NumericLiteral' && value.value >= 2 ** 20;
+		};
+		const { left, right } = at;
+		if (isLarge(left) === isLarge(right)) return out;
+		return atom(`CDbl(${out.text})`);
+	}
+
 	/** Whether `+` joins texts. */
 	private isText(e: B.BinaryExpression | B.LogicalExpression): boolean {
 		return this.x.isString(e.left as B.Expression) || this.x.isString(e.right);
@@ -113,12 +134,12 @@ export class OperatorWriter {
 
 	/**
 	 * Whether a value may be undefined where the other one is, or may be, 0, "" or False: VBA finds
-	 * Empty equal to those.
+	 * Empty equal to those. Null is Nothing, which VBA compares with nothing at all.
 	 */
-	private isLoose(e: B.Expression, other: B.Expression): boolean {
-		if (!this.x.ctx.handwritten || isFilled(other) || isFilled(e)) return false;
-		if (this.x.types.isForeign(e)) return false;
+	isLoose(e: B.Expression, other: B.Expression): boolean {
+		if (!this.x.ctx.handwritten || isFilled(e) || this.x.types.isForeign(e)) return false;
 		const t = this.x.kindOf(e);
+		if (isFilled(other)) return !t || !!t.nul || !!t.json || (!!t.mixed && isAmbiguous(other));
 		if (!t || isPlain(t) || (t.missing && !t.object)) return true;
 		// A Variant that holds an object of a class or a Dictionary.
 		if (!t.object && (t.base || t.dict)) return true;
@@ -143,7 +164,9 @@ export class OperatorWriter {
 			const add = this.x.ctx.generated.support.call('Add');
 			return atom(`${add}(${this.x.text(e.left)}, ${this.x.text(e.right)})`);
 		}
-		const [l, r] = wide(e, this.x.write(e.left), this.x.write(e.right), this.x);
+		const isSum = this.x.ctx.handwritten && /^[-+]$/.test(e.operator);
+		const part = (n: B.Expression): Out => (isSum ? this.rounded(n) : this.x.write(n));
+		const [l, r] = wide(e, part(e.left as B.Expression), part(e.right), this.x);
 		if (e.operator === '%' && this.x.ctx.handwritten) {
 			this.x.ctx.substitute(
 				e,

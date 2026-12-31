@@ -155,7 +155,7 @@ Public Sub main()
         value3 = subject2
     End If
     Debug.Print value & " " & value3 & " " & TsSupport.ToText(TsSupport.IsNullish(TsSupport.DictGet(a, "next"))) & " " & TsSupport.ToText(TsSupport.IsNullish(a("prev"))) & " " & TsSupport.ToText(TsSupport.SameValue(TsSupport.DictGet(bb, "next"), a)) & " " & TsSupport.ToText(r.find("a") Is a) & " " & TsSupport.ToText(r.find("zz") Is Nothing)
-    Debug.Print label(r.find("bb")) & " " & label(TsSupport.ObjectOf(TsSupport.DictGet(r.items, "q"))) & " " & label(TsSupport.ObjectOf(TsSupport.DictGet(bb, "next"))) & " " & label(TsSupport.ObjectOf(TsSupport.DictGet(a, "next"))) & " " & r.latest("id") & " " & CStr(TsSupport.DictGet(r.latest, "next")("data")("v"))
+    Debug.Print label(r.find("bb")) & " " & label(TsSupport.ObjectOf(TsSupport.DictGet(r.items, "q"))) & " " & label(TsSupport.ObjectOf(TsSupport.DictGet(bb, "next"))) & " " & label(TsSupport.ObjectOf(TsSupport.DictGet(a, "next"))) & " " & r.latest()("id") & " " & CStr(TsSupport.DictGet(r.latest(), "next")("data")("v"))
     Dim f As Object
     Set f = r.find("zz")
     If Not TsSupport.IsTruthy(f) Then

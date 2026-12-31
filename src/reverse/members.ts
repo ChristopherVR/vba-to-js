@@ -9,6 +9,7 @@ import { vbaMember } from '../bridge/names';
 import { isCellAddress } from '../bridge/vba-names';
 import { declaredNames, vbaIdentifier } from './own-names';
 import type { ExpressionWriter } from './expressions';
+import { isSupportName } from './support';
 import { PREC, atom, wrap, type Out } from './syntax';
 
 const lower = (s: string): string => s.toLowerCase();
@@ -127,7 +128,10 @@ export class MemberWriter {
 	private enumMember(name: string, prop: string): Out {
 		const { enumMembers, enumModules } = this.ctx.program;
 		const ambiguous =
-			(enumMembers.get(lower(prop)) ?? 0) > 1 || this.proc.hides(prop) || this.isDeclared(prop);
+			(enumMembers.get(lower(prop)) ?? 0) > 1 ||
+			this.proc.hides(prop) ||
+			this.isDeclared(prop) ||
+			(this.ctx.handwritten && this.isShared(prop));
 		if (!ambiguous) return atom(vbaIdentifier(prop));
 		// (`LegalNames` finds the names Excel refuses by their brackets.)
 		const own = this.ctx.handwritten ? vbaIdentifier(prop) : vbaMember(prop);
@@ -135,6 +139,12 @@ export class MemberWriter {
 		// `Dim color As Color`: the variable hides the enum, which its module names.
 		const home = this.proc.hides(name) && enumModules.get(lower(name));
 		return atom(home ? `${home}.${member}` : member);
+	}
+
+	/** Whether a procedure of any module has a name, which is then ambiguous without its owner. */
+	private isShared(name: string): boolean {
+		const all = [...this.ctx.program.modules.values()];
+		return isSupportName(name) || all.some((m) => m.functions.has(lower(name)));
 	}
 
 	/** Whether a function of a hand-written file has a variable of a name, which hides an enum's. */
@@ -181,6 +191,15 @@ export class MemberWriter {
 		if ((e as Made).loose && this.ctx.handwritten) {
 			const item = this.ctx.generated.support.call('ArrayItem');
 			return atom(`${item}(${this.x.text(e.object)}, ${this.x.text(e.property as B.Expression)})`);
+		}
+		if ((e as Made).read && this.ctx.handwritten) {
+			const [object, key] = [e.object as B.Expression, e.property as B.Expression];
+			const t = this.x.kindOf(object);
+			if (t?.plain && !t.list) return this.x.sub.library.strings.index(this.x.write(object), key);
+			if (this.x.types.isUnknown(object))
+				return atom(
+					`${this.ctx.generated.support.call('ItemOf')}(${this.x.text(object)}, ${this.x.text(key)})`,
+				);
 		}
 		const indices: string[] = [];
 		let base: B.Expression = e;

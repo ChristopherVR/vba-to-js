@@ -40,6 +40,7 @@ export class HeldArrays {
 		// `Object.keys(o)[0]`: the index would go to the method of the Dictionary.
 		if (/\.(?:Keys|Items)$/.test(text)) return '()';
 		const e = bare(base);
+		if (this.x.isBareCall(e, text)) return '()';
 		if (e.type === 'Identifier') return /\.Parent\.\w+$/.test(text) ? '()' : '';
 		if (e.type !== 'MemberExpression' && e.type !== 'OptionalMemberExpression') return '';
 		if (e.computed || e.property.type !== 'Identifier' || !this.isMember(e.property.name))

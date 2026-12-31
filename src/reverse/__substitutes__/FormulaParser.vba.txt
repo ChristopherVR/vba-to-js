@@ -65,6 +65,7 @@
 ' warning substitute 59:62 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
 ' warning substitute 65:35 VBA's New takes no arguments: TsSupport.NewTsSyntaxError makes the TsSyntaxError and calls its Init8
 ' warning substitute 72:15 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 73:8 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
 ' warning substitute 75:40 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 75:8 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 81:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -174,7 +175,7 @@ Public Function TsLambdaevaluateLambda5(ByVal env2 As FormulaParserEnv, ByVal n 
     l = evaluate(TsSupport.GetMember(n, "l"), env2.env)
     Dim r As Double
     r = evaluate(TsSupport.GetMember(n, "r"), env2.env)
-    Select Case TsSupport.GetMember(n, "op")
+    Select Case TsSupport.CaseValue(TsSupport.GetMember(n, "op"))
         Case "+"
             TsLambdaevaluateLambda5 = l + r
         Case "-"
@@ -420,7 +421,12 @@ Private Function expr(ByVal min As Double) As Object
         End If
         Dim pr
         TsSupport.LetAny pr, choice
-        If IsEmpty(pr) Or pr < min Then
+        Dim test2 As Boolean
+        test2 = True
+        If Not IsEmpty(pr) Then
+            test2 = pr < min
+        End If
+        If test2 Then
             Set expr = l
             Exit Function
         End If
@@ -1097,6 +1103,17 @@ Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Varia
         ArrayPush out, arr(LBound(arr) + i)
     Next
     ArraySlice = out
+End Function
+
+' What a Select Case compares: undefined and null, as Null, fit no Case.
+Public Function CaseValue(ByVal value As Variant) As Variant
+    If IsObject(value) Then
+        CaseValue = Null
+    ElseIf IsEmpty(value) Or IsArray(value) Then
+        CaseValue = Null
+    Else
+        CaseValue = value
+    End If
 End Function
 
 ' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to

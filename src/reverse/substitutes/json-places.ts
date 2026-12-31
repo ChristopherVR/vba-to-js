@@ -146,7 +146,7 @@ export class JsonPlaces {
 	/** `o("a")(1)`: a place a plain store reaches, as each part on the way is an object. */
 	private direct(e: B.MemberExpression): string {
 		const from = this.at(e.object);
-		const object = this.isPart(from) ? this.direct(from) : this.x.text(e.object);
+		const object = this.isPart(from) ? this.direct(from) : this.x.keyed(e.object as B.Expression);
 		return `${object}(${this.key(e)})`;
 	}
 

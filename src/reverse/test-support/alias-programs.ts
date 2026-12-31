@@ -23,6 +23,9 @@ function renew(xs: number[], n: number): number { if (n > 4) xs = [n]; xs.push(n
 function both(xs: number[], n: number): number { xs.push(n); xs = n % 2 ? [n] : xs; if (xs.length > 1) xs[1] = n; return xs.length; }
 function other(xs: number[], ys: number[], n: number): number { xs = ys; xs.push(n); return ys.length; }
 function last(xs: number[], rows: number[][], n: number): void { xs.push(n); xs = rows[0]!; xs.push(n + 1); }
+function swap(rows: number[][], n: number): void { if (rows.length < 2) return; const t = rows[0]!; rows[0] = rows[1]!; rows[1] = t; for (const r of rows) { r.push(n); r[0] = n; } }
+function flip(rows: number[][]): void { for (let i = 0, j = rows.length - 1; i < j; i++, j--) [rows[i], rows[j]] = [rows[j]!, rows[i]!]; }
+function copied(rows: number[][], n: number): number[][] { const made = rows.map((r) => [...r]); if (made[0]) made[0]!.push(n); return made; }
 function sum(xs: number[]): number { let t = 0; for (const x of xs) t += x; return t; }
 `;
 
@@ -85,7 +88,7 @@ export function aliasProgram(seed: number, count: number): string {
 			lists.length = own;
 			return text;
 		};
-		const kind = next(depth < 2 ? 20 : 13);
+		const kind = next(depth < 2 ? 23 : 13);
 		switch (kind) {
 			case 0:
 			case 1: {
@@ -144,6 +147,22 @@ export function aliasProgram(seed: number, count: number): string {
 				const f = `f${names++}`;
 				return `{ const ${f} = () => { ${change(place())} }; ${f}(); ${show()} ${f}(); }`;
 			}
+			case 20: {
+				const rows = one(['g', 'r.rows', 'x.rows']);
+				return one([
+					`swap(${rows}, ${n()});`,
+					`flip(${rows});`,
+					`if (${rows}.length > 1) { [${rows}[0], ${rows}[1]] = [${rows}[1]!, ${rows}[0]!]; ${rows}[1]!.push(${n()}); }`,
+				]);
+			}
+			case 21:
+				return `for (const e of ${one(['g', 'r.rows', 'x.rows'])}) { ${change('e')} ${change('e')} }`;
+			case 22:
+				return one([
+					`r.rows = copied(r.rows, ${n()});`,
+					`x.rows = x.rows.map((e) => [...e, ${n()}]);`,
+					`for (let c${names} = 0; c${names} < 3; c${names++}++) r.rows = copied(r.rows, ${n()});`,
+				]);
 			case 19:
 				return `y = new Box(${place()});`;
 			default:

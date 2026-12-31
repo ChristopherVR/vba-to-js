@@ -7,7 +7,6 @@ import type * as B from '@babel/types';
 import { OPERATOR_OF_HELPER } from '../bridge/names';
 import { checkpoint } from './order/checkpoint';
 import type { StatementWriter } from './statements';
-import { atom, binaryOut } from './syntax';
 
 const JS_COMPARE: Readonly<Record<string, string>> = {
 	'===': '=',
@@ -76,7 +75,9 @@ export class SelectWriter {
 		}
 		this.st.lead(s);
 		const big = this.x.sub.bigints.subject(s.discriminant);
-		this.st.emit(`Select Case ${big ? 'True' : this.x.text(s.discriminant)}`);
+		const odd = big ? null : this.mayBeNothing(s);
+		const asked = big || odd?.each ? 'True' : (odd?.text ?? this.x.text(s.discriminant));
+		this.st.emit(`Select Case ${asked}`);
 		this.st.heading(s.loc?.start.line, s.cases[0]);
 		this.st.ctx.comments.reached(s.loc?.start.line ?? 0);
 		const groups: {
@@ -89,8 +90,9 @@ export class SelectWriter {
 		let tests: string[] = [];
 		let isElse = false;
 		s.cases.forEach((c) => {
-			if (c.test) tests.push(big ? this.x.sub.bigints.same(big, c.test) : this.x.text(c.test));
-			else isElse = true;
+			if (!c.test) isElse = true;
+			else if (big) tests.push(this.x.sub.bigints.same(big, c.test));
+			else tests.push(odd?.each ? this.equals(odd.each, c.test) : this.x.text(c.test));
 			if (c.consequent.length === 0) return;
 			groups.push({
 				tests: isElse ? null : tests,
@@ -119,6 +121,41 @@ export class SelectWriter {
 		this.w.line('End Select');
 		this.st.loops.ended(frame);
 		this.st.ctx.comments.reached(s.loc?.end.line ?? 0);
+	}
+
+	/** `a === b` as an expression. */
+	private equals(left: B.Expression, right: B.Expression): string {
+		return this.x.text({
+			type: 'BinaryExpression',
+			operator: '===',
+			left,
+			right,
+		} as B.BinaryExpression);
+	}
+
+	/**
+	 * A subject that may be null or undefined, which `Case 0` and `Case ""` must not fit: as a value
+	 * that fits no case. Where a case asks for null, or for 5 of what may be "5", as a variable that
+	 * each case compares.
+	 */
+	private mayBeNothing(s: B.SwitchStatement): { text?: string; each?: B.Expression } | null {
+		if (!this.st.ctx.handwritten) return null;
+		const t = this.x.kindOf(s.discriminant);
+		const mayMiss = !t || t.nul || t.plain || (t.missing && !t.object);
+		if (!mayMiss || this.x.types.isForeign(s.discriminant)) return null;
+		const isNothing = (e: B.Node | null | undefined): boolean =>
+			e?.type === 'NullLiteral' || (e?.type === 'Identifier' && e.name === 'undefined');
+		const text = this.x.text(s.discriminant);
+		const isEach = s.cases.some(
+			(c) =>
+				!!c.test &&
+				(isNothing(c.test) || (t?.mixed && this.x.operators.isLoose(s.discriminant, c.test))),
+		);
+		if (!isEach) return { text: `${this.st.ctx.generated.support.call('CaseValue')}(${text})` };
+		if (this.x.isVariable(s.discriminant, text)) return { each: s.discriminant };
+		const subject = this.x.temp('selected', null);
+		this.st.emit(`${this.st.ctx.generated.support.call('LetAny')} ${subject}, ${text}`);
+		return { each: this.x.alias(subject, t) };
 	}
 
 	/** Whether the test of a case needs lines before it, which only run when no case before fits. */
@@ -159,7 +196,7 @@ export class SelectWriter {
 			if (node.test) {
 				const test = this.x.kindOf(s.discriminant)?.big
 					? this.x.sub.bigints.same(subject, node.test)
-					: binaryOut('=', atom(subject), this.x.write(node.test)).text;
+					: this.equals(this.x.alias(subject, this.x.kindOf(s.discriminant)), node.test);
 				this.st.emit(`If ${test} Then GoTo ${target}`);
 			} else fallback = target;
 		}

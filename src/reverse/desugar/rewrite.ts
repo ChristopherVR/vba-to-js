@@ -16,10 +16,14 @@ export interface Made {
 	sameArray?: boolean;
 	/** `if (!ownL) l = l2`: shows the parameter what was done to the array that it shares. */
 	storesBack?: boolean;
+	/** A store of two items that change places: the list has each of them once when both are done. */
+	swaps?: boolean;
 	/** A loop whose variable is read once it has ended (loop-variables.ts). */
 	keepsLast?: boolean;
 	/** An item that may not be there, which gives undefined (loose-items.ts). */
 	loose?: boolean;
+	/** `u[i]` that is read and not stored into (loose-items.ts). */
+	read?: boolean;
 	/** A `for` loop whose end changes while it runs (moving-ends.ts). */
 	moves?: boolean;
 	/** An item that a store may add to the array (loose-items.ts). */

@@ -103,7 +103,7 @@ export class CollectionWriter {
 				`CallByName(${this.x.text(e.object)}, ${this.x.text(e.property as B.Expression)}, VbGet)`,
 			);
 		}
-		const object = wrap(this.x.write(e.object), PREC.atom);
+		const object = this.x.keyed(e.object as B.Expression);
 		const name = memberName(e);
 		if (kind !== 'record' && name === 'size') return atom(`${object}.Count`);
 		if (kind !== 'record') return null;
@@ -133,7 +133,7 @@ export class CollectionWriter {
 			return `${this.support.call('ArrayResize')} ${this.x.text(t.object)}, ${this.x.text(e.right)}`;
 		}
 		if (t.computed && this.dictOf(t.object) === 'record') {
-			const target = `${wrap(this.x.write(t.object), PREC.atom)}(${this.json.nameOf(t.property)})`;
+			const target = `${this.x.keyed(t.object as B.Expression)}(${this.json.nameOf(t.property)})`;
 			return this.x.store(target, e.right, this.x.text(e.right));
 		}
 		return null;
