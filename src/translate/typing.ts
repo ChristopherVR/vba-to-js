@@ -3,6 +3,7 @@
 // comparison of typed values, arithmetic on them, `Err.Number`). A refined type lets the
 // operators use native JavaScript instead of the Variant helpers.
 import { lengthArithmetic, sizeType } from '../order/declared-length';
+import { wholeType } from '../order/whole-type';
 import type { BinaryExpression, Expression } from 'vba-interpreter/lang';
 import {
 	VARIANT,
@@ -82,7 +83,9 @@ export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 	const t = bound.typeOf(e);
 	if (e.kind === 'Paren') return readsValue(bound, e) ? VARIANT : refinedType(bound, e.expression);
 	const size =
-		e.kind === 'Binary' || e.kind === 'Unary' ? lengthArithmetic(bound, e) : sizeType(bound, e);
+		e.kind === 'Binary' || e.kind === 'Unary'
+			? (lengthArithmetic(bound, e) ?? (t.kind === 'variant' ? wholeType(bound, e) : undefined))
+			: sizeType(bound, e);
 	if (size) return size;
 	// Only a sum with a date, or what is left of one, is a Date again.
 	const isDate = (type: StaticType) => type.kind === 'scalar' && type.name === 'Date';
@@ -137,6 +140,8 @@ export function refinedType(bound: BoundProgram, e: Expression): StaticType {
 	}
 	if (e.kind === 'AddressOf') return scalarType('LongPtr');
 	if (t.kind !== 'variant') return t;
+	const constant = wholeType(bound, e);
+	if (constant) return constant;
 	switch (e.kind) {
 		case 'CallOrIndex': {
 			const inv = bound.invocation(e);

@@ -16,6 +16,7 @@ import { isValue } from './value-functions';
 import { unwrapLifetimes } from './lifetimes';
 import { MachineWriter } from './machine';
 import { hasMachine, unwrapMachineCleanup } from './machine-shape';
+import type { ExpressionWriter } from './expressions';
 import { propertyRefs } from './property-refs';
 import { annotated, arraySuffix, ParameterWriter, restoreValueParameter } from './params';
 import {
@@ -28,7 +29,7 @@ import { StatementWriter } from './statements';
 import { readShadows } from './shadows';
 import { isNumber } from './substitutes/numbers';
 import { VARIANT } from './types';
-import { declare } from './variables';
+import { declare, isDefault } from './variables';
 
 /** What calls name a function; '' for a constructor and for a function without a name. */
 function calledAs(node: FunctionLike): string {
@@ -105,7 +106,7 @@ export class ProcedureWriter {
 				);
 		}
 		body = body.filter((s) => !nested.includes(s as B.FunctionDeclaration));
-		body = this.resultVariable(body, proc);
+		body = this.resultVariable(body, proc, st.x);
 		if (hasMachine(body)) st.machine = new MachineWriter(st, body);
 
 		w.nested(() => {
@@ -144,7 +145,11 @@ export class ProcedureWriter {
 	 * The translator's result variable: a `let r` that every `return` gives back (and the last
 	 * statement returns). Its declaration goes; `r` is the function name again.
 	 */
-	private resultVariable(body: B.Statement[], proc: ProcedureContext): B.Statement[] {
+	private resultVariable(
+		body: B.Statement[],
+		proc: ProcedureContext,
+		x: ExpressionWriter,
+	): B.Statement[] {
 		if (!proc.returnsValue) return body;
 		const last = body.at(-1);
 		if (last?.type !== 'ReturnStatement') return body;
@@ -161,8 +166,12 @@ export class ProcedureWriter {
 				s.declarations[0].id.name === name,
 		);
 		if (index < 0 || !allReturn(body, name, this.ctx)) return body;
-		if (this.ctx.handwritten && !startsEmpty(body[index] as B.VariableDeclaration, proc))
-			return body;
+		// One that starts with a value (`const result = 4`) is a variable or constant of the program.
+		const declaration = body[index] as B.VariableDeclaration;
+		const isEmpty = this.ctx.handwritten
+			? startsEmpty(declaration, proc)
+			: isDefault(declaration.declarations[0]?.init, proc.resultType ?? VARIANT, x);
+		if (!isEmpty) return body;
 		proc.resultVar = name;
 		proc.declare(name, { vbaName: proc.name, type: proc.resultType ?? VARIANT, ref: false });
 		return body.filter((_, i) => i !== index);

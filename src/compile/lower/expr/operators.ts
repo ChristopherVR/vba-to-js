@@ -20,6 +20,7 @@ import {
 import type { Typing } from '../../../order/comparison-typing';
 import { COMPARISON_TYPINGS } from '../../abi/comparison';
 import { callsCode, callsIn, isPlain, leftWaits } from '../../../order/deferred';
+import { wholeType } from '../../../order/whole-type';
 import { givesAnyDate } from '../../../order/wide-date';
 import { assign, bin, lit, not, rtCall, seq, unary } from '../../ir/build';
 import type { BinaryOp, JsExpr } from '../../ir/nodes';
@@ -186,6 +187,11 @@ export class OperatorLowerer {
 		return emit(plan);
 	}
 
+	/** Whether VBA knows a whole number where the binder says Variant: it does not widen then. */
+	private isWhole(e: Expression): boolean {
+		return !this.L.ctx.module.basic && wholeType(this.L.ctx.bound, e) !== undefined;
+	}
+
 	unary(e: UnaryExpression): Lowered {
 		if (e.operator === 'Not' && this.L.typeOf(e.operand).kind === 'array')
 			return value(rtCall('notArr', this.L.calls.arrayOf(e.operand)), this.L.typeOf(e));
@@ -196,7 +202,7 @@ export class OperatorLowerer {
 			if (vt === 2 || vt === 3)
 				return raw(rtCall(CHECK[vt] as string, unary('-', a.expr)), vt, a.type);
 			if (vt === 5) return raw(unary('-', a.expr), 5, a.type);
-			const strict = !isVariant(a.type);
+			const strict = !isVariant(a.type) || this.isWhole(e.operand);
 			return value(rtCall('neg', this.L.coerce.toValue(a), lit(strict)), this.L.typeOf(e));
 		}
 		if (vt === 11) return raw(not(a.expr), 11, a.type);
@@ -335,7 +341,8 @@ export class OperatorLowerer {
 			return value(rtCall('toDate', va, vb, lit(op === '+' ? 1 : -1)), result);
 		if (STRICT.has(op)) {
 			// A comparison with a Variant is a Variant, though it is held as a Boolean.
-			const strict = !isVariant(this.L.typeOf(e.left)) && !isVariant(this.L.typeOf(e.right));
+			const typed = (o: Expression) => !isVariant(this.L.typeOf(o)) || this.isWhole(o);
+			const strict = typed(e.left) && typed(e.right);
 			return value(rtCall(fn, va, vb, lit(strict)), result);
 		}
 		if (COMPARE[op]) {

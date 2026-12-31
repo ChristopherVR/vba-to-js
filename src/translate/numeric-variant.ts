@@ -1,6 +1,6 @@
 // A numeric Variant carries a VBA subtype. Translate only its producing expression
 // with subtype information. Ordinary typed assignments keep native TypeScript math.
-import { lengthArithmetic } from '../order/declared-length';
+import { wholeType } from '../order/whole-type';
 import type { BinaryExpression, Expression } from 'vba-interpreter/lang';
 import type { BoundProcedure, StaticType } from 'vba-interpreter/semantic';
 import { VARIANT_OPERATORS } from '../bridge/names';
@@ -48,9 +48,9 @@ export const dateMode = (x: ExpressionTranslator, e: BinaryExpression): Expr | u
 /** Use the binder's declared operand types for overflow, before any JS optimizations. */
 function mode(x: ExpressionTranslator, ...operands: Expression[]): Expr {
 	const { bound, module } = x.ctx;
-	// `Len(n)` is an Integer, which the binder does not say.
+	// `Len(n)` is an Integer and an untyped constant its value, which the binder does not say.
 	const typed = (e: Expression) =>
-		isTyped(bound, e) || (!module.basic && lengthArithmetic(bound, e) !== undefined);
+		isTyped(bound, e) || (!module.basic && wholeType(bound, e) !== undefined);
 	if (operands.every(typed)) return str('typed');
 	return str(operands.some((e) => bound.typeOf(e).kind === 'variant') ? 'variant' : 'object');
 }

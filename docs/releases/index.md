@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.217](./0.1.217) | 2026-12-31 | Arithmetic with constants, `Len` and `Abs` overflows where it does in Excel.           |
 | [0.1.216](./0.1.216) | 2026-12-31 | Dates of hand-written TypeScript convert, and whole numbers do not overflow.           |
 | [0.1.215](./0.1.215) | 2026-12-31 | More of the JavaScript library has a VBA form, and numbers keep their fractions.       |
 | [0.1.214](./0.1.214) | 2026-12-31 | Empty arrays and four more names compile in Excel, and errors stay objects.            |

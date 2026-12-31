@@ -2282,3 +2282,321 @@ End Sub
 n 3  2 n 1  2 n 0  0  2 -1  0 
 s a. 1 .
 end 2 
+=== whole numbers of library functions that overflow
+--- M standard
+Const KI = 300
+Const KB = True
+Const KC = 3 * 100
+Const KQ = -300
+Const KU = &H7FFF
+Const KN = (300)
+Const KH2 = KC
+Public Const Count = 300
+Enum E
+    ET = 3
+End Enum
+Const KE = ET
+Private Type R
+    a As Long
+End Type
+Sub Main()
+    Dim v As Variant, s As String, d As Date, c As New Collection, co As Collection, ob As Object, iv As Integer, lv As Long, bv As Byte, v0 As Variant, vs As Variant, v1 As Variant, sg As Single, cu As Currency, rec As R
+    s = "abc": vs = "abc": v1 = 1: iv = 300: lv = 300: bv = 200: sg = 300: cu = 300: c.Add "abc": c.Add 2: Set co = c: Set ob = c: d = DateSerial(2024, 5, 6) + TimeSerial(20, 1, 1)
+    On Error Resume Next
+    v = Empty: v = InStr(vs, "c") * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = InStr(s, vs) * 2147483647 * 2: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = InStr(1, s, "c", 1) * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = InStr(1, vs, "c") * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = InStr(v1, s, "c") * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = InStrRev(vs, "c") * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = InStrB(1, s, "c") * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = StrComp(vs, "a") * 32767 * 2: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = StrComp(s, "a", 1) * 32767 * 2: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Len(UCase(s)) * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Len(UCase$(s)) * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Len("abc") * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Len(s & v0) * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Len(c(1)) * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = LenB(vs) * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = VBA.InStr(s, "c") * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = VBA.Abs(iv) * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = VBA.Int(iv) * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = VBA.Fix(iv) * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Abs("300") * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Int("300") * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Abs(True) * 32767 * 2: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Int(True) * 32767 * 2: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = TypeName(Abs(d)): Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Int(d) * 2: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Abs(sg) * 2: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Abs(cu) * 2: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Int(cu) * 2: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Abs(iv + iv) * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Abs(iv) * v1: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Abs(Len(s)) * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Abs(Abs(iv)) * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Int(iv / 2) * 200000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = c.Count * v1 * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = co.Count * 2000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = ob.Count * 2000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = FreeFile() * 32767 * 2: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = VBA.FreeFile * 32767 * 2: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Err.Number + 2147483647 + 1: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Err.LastDllError + 2147483647 + 1: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = (Len(s) + 1) * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = -Len(s) * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Len(s) * iv * 10000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Len(s) * 1.5 * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Len(s) \ 1 * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Len(s) Mod 5 * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = (Len(s) And 3) * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Len(s) * v1 * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Second(d) + 32767 + 1: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Len(rec) * 32767: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+End Sub
+--- prints
+0Double
+0Double
+6Empty
+0Double
+6Empty
+6Empty
+6Empty
+0Long
+6Empty
+0Double
+6Empty
+6Empty
+0Double
+0Double
+0Double
+0Double
+0Long
+0Long
+0Long
+0Double
+0Double
+6Empty
+6Empty
+0String
+0Double
+0Single
+0Currency
+0Currency
+6Empty
+0Integer
+6Empty
+6Empty
+0Double
+0Long
+6Empty
+0Double
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+0Double
+0Long
+6Empty
+6Empty
+0Double
+0Long
+6Empty
+=== constants without a type that overflow
+--- M standard
+Const KI = 300
+Const KB = True
+Const KC = 3 * 100
+Const KQ = -300
+Const KU = &H7FFF
+Const KN = (300)
+Const KH2 = KC
+Public Const Count = 300
+Enum E
+    ET = 3
+End Enum
+Const KE = ET
+Private Type R
+    a As Long
+End Type
+Sub Main()
+    Dim v As Variant, s As String, d As Date, c As New Collection, co As Collection, ob As Object, iv As Integer, lv As Long, bv As Byte, v0 As Variant, vs As Variant, v1 As Variant, sg As Single, cu As Currency, rec As R
+    s = "abc": vs = "abc": v1 = 1: iv = 300: lv = 300: bv = 200: sg = 300: cu = 300: c.Add "abc": c.Add 2: Set co = c: Set ob = c: d = DateSerial(2024, 5, 6) + TimeSerial(20, 1, 1)
+    On Error Resume Next
+    v = Empty: v = Abs(KI) * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI * iv * 1: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI * 1.5 * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI \ 1 * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI Mod 301 * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = (KI And 511) * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Not KI * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI * lv * 100000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI * bv: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KB - 32767 - 5: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KC * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KQ * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KU + 32767: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KN * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Count * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = M.KI * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KH2 * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KE * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI * KI / 2: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI & KI * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = iv * KI + v1: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = (KI * v1) * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+End Sub
+--- prints
+6Empty
+6Empty
+0Double
+0Integer
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+0Long
+=== constants beside declared numbers
+--- M standard
+Const KI = 300
+Const KB = True
+Const W = 640
+Const H = 480
+Const KT2 = "c"
+Const KMIN = -32768
+Const KL = 100000
+Function t2(n As Long) As Long
+    t2 = n
+End Function
+Sub Main()
+    Dim v As Variant, s As String, iv As Integer, bv As Byte, n As Long, i As Integer, d As Double
+    s = "abc": iv = 300: bv = 200
+    On Error Resume Next
+    v = Empty: v = Abs(bv) * bv: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Abs(bv) + CByte(100): Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Int(bv) * bv: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KB And KB: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KB + KB: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI * KB * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = t2(W * H): Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Abs(iv) * bv: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Len(s) * bv * 10000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = StrComp(s, "a") * 32767 + 32767: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = -KMIN: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI - 1 - KI * 109: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI * 200&: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI * 200#: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI * 200@: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI * 200!: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = Fix(KI) * 200: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = InStr(s, KT2) * 1000000000: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KI Mod 0: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+    v = Empty: v = KL * KL: Debug.Print CStr(Err.Number); TypeName(v): Err.Clear
+End Sub
+--- prints
+6Empty
+6Empty
+6Empty
+0Boolean
+0Integer
+6Empty
+6Empty
+6Empty
+6Empty
+6Empty
+0Long
+0Integer
+0Long
+0Double
+0Currency
+0Single
+6Empty
+6Empty
+11Empty
+6Empty
+=== stores of whole numbers that overflow
+--- M standard
+Const KI = 300
+Const KB = True
+Const W = 640
+Const H = 480
+Const KT2 = "c"
+Const KMIN = -32768
+Const KL = 100000
+Function t2(n As Long) As Long
+    t2 = n
+End Function
+Sub Main()
+    Dim v As Variant, s As String, iv As Integer, bv As Byte, n As Long, i As Integer, d As Double
+    s = "abc": iv = 300: bv = 200
+    On Error Resume Next
+    n = 0: Err.Clear
+    n = W * H
+    Debug.Print CStr(Err.Number)
+    n = 0: Err.Clear
+    d = W * H
+    Debug.Print CStr(Err.Number)
+    n = 0: Err.Clear
+    n = Len(s) * 1000000000
+    Debug.Print CStr(Err.Number)
+    n = 0: Err.Clear
+    i = KI * 100
+    Debug.Print CStr(Err.Number)
+    n = 0: Err.Clear
+    i = KI * 200
+    Debug.Print CStr(Err.Number)
+    n = 0: Err.Clear
+    d = Len(s) * 1000000000
+    Debug.Print CStr(Err.Number)
+    n = 0: Err.Clear
+    n = Abs(iv) * 200
+    Debug.Print CStr(Err.Number)
+    n = 0: Err.Clear
+    If W * H > 5 Then n = 1
+    Debug.Print CStr(Err.Number)
+    n = 0: Err.Clear
+    If KI * 100 > 5 Then n = 1
+    Debug.Print CStr(Err.Number)
+    n = 0: Err.Clear
+    n = Len(s) - 1
+    Debug.Print CStr(Err.Number)
+    n = 0: Err.Clear
+    s = W * H
+    Debug.Print CStr(Err.Number)
+    n = 0: Err.Clear
+    Mid(s, KI * 200) = "x"
+    Debug.Print CStr(Err.Number)
+    n = 0: Err.Clear
+    n = CLng(W) * H
+    Debug.Print CStr(Err.Number)
+End Sub
+--- prints
+6
+6
+6
+0
+6
+6
+6
+6
+0
+0
+6
+6
+0
