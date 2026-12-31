@@ -39,6 +39,24 @@ export function thereAndBack(modules: readonly VbaModuleInput[], async: boolean)
 	};
 }
 
+/**
+ * The same without blank lines: where a procedure that waits stands for a Public variable of an
+ * interface, the blank lines around it are not those of the variable.
+ */
+function withoutBlankLines(result: ReturnType<typeof thereAndBack>) {
+	const code = result.code.map((c) => c.split(/\r?\n/).filter((line) => line.trim() !== ''));
+	return { ...result, code };
+}
+
+const hasPublicVariables = (modules: readonly VbaModuleInput[]): boolean =>
+	modules.some((m) =>
+		modules.some(
+			(i) =>
+				new RegExp(`^Implements ${i.name}\\s*$`, 'im').test(m.source) &&
+				/^Public \w+[%&!#@$^]?(?: As |\s*$)/m.test(i.source),
+		),
+	);
+
 /** How many test files share the programs, so that they run on as many workers. */
 const PARTS = 8;
 
@@ -54,7 +72,10 @@ export function describeAsyncPrograms(part: number): void {
 				const options = { async: true, hostGlobals };
 				const run = await translateAndRun(modules, 'M', 'Main', host(), filesFor(p), options);
 				expect(outcome(run.printed, run.error)).toBe(p.prints);
-				expect(thereAndBack(modules, true)).toEqual(thereAndBack(modules, false));
+				const [waiting, plain] = [thereAndBack(modules, true), thereAndBack(modules, false)];
+				if (hasPublicVariables(modules))
+					expect(withoutBlankLines(waiting)).toEqual(withoutBlankLines(plain));
+				else expect(waiting).toEqual(plain);
 			}
 		});
 	});

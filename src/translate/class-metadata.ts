@@ -18,6 +18,7 @@ import {
 	INTERFACE_MEMBERS,
 	MEMBER_CLASSES,
 	NEW_ENUM,
+	PUBLIC_FIELDS,
 	RESULT_TYPES,
 	STORED_FIELD,
 	STORED_MEMBERS,
@@ -201,6 +202,20 @@ export class ClassMetadata {
 					`${DISPATCH_PREFIX}params:${this.ctx.valueName(v.name).toLowerCase()}`,
 					FIELD_MEMBER,
 				);
+		const { name: own } = this.ctx.module;
+		const properties = this.ctx.project.interfaceFields.get(own.toLowerCase()) ?? [];
+		if (properties.length)
+			this.dispatch.set(
+				PUBLIC_FIELDS,
+				properties
+					.map(({ name, held, after, declaration }) =>
+						[
+							...[name, held, after].map((n) => (n === null ? '' : this.ctx.valueName(n))),
+							declaration,
+						].join(':'),
+					)
+					.join('\n'),
+			);
 		if (stored.length) this.dispatch.set(STORED_MEMBERS, stored.join(','));
 		const results = this.results();
 		if (results.length) this.dispatch.set(RESULT_TYPES, results.join(','));

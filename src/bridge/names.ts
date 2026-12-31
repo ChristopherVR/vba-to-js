@@ -56,6 +56,9 @@ export const RESULT_TYPES = '@vba:results';
  */
 export const MEMBER_CLASSES = '@vba:classes';
 
+/** The Public variables of an interface that are written as properties, as they were declared. */
+export const PUBLIC_FIELDS = '@vba:fields';
+
 /** Read-only compatibility with older translated files. */
 export const FRIEND_MARKER = '@vba-friend';
 

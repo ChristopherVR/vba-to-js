@@ -166,6 +166,7 @@ function writeModules(
 ): WrittenProject {
 	const project = new VbaProject(accepted, {
 		hostGlobals: resolved.hostGlobals,
+		methods,
 		...(resolved.constants ? { constants: resolved.constants } : {}),
 	});
 	const { bound } = project;

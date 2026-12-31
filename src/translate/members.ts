@@ -19,11 +19,19 @@ export type AccessorForm =
 	| { readonly style: 'method'; readonly name: string }
 	| { readonly style: 'accessor'; readonly name: string };
 
+/** The Public variable of an interface that `name` implements: `IShape_Size` for `Public Size`. */
+const fieldOf = (iface: BoundModule, name: string): string | undefined => {
+	const key = name.slice(iface.name.length + 1).toLowerCase();
+	return iface.variables.find((v) => v.isPublic && v.name.toLowerCase() === key)?.name;
+};
+
 /** The interface a member implements (`IShape_Area` of a class implementing IShape), if any. */
 export function implementedBy(module: BoundModule, name: string): BoundModule | undefined {
 	const key = name.toLowerCase();
 	return module.implements.find(
-		(i) => key.startsWith(`${i.name.toLowerCase()}_`) && i.groups.has(key.slice(i.name.length + 1)),
+		(i) =>
+			key.startsWith(`${i.name.toLowerCase()}_`) &&
+			(i.groups.has(key.slice(i.name.length + 1)) || fieldOf(i, name) !== undefined),
 	);
 }
 
@@ -55,7 +63,8 @@ function memberName(
 	const iface = implementedBy(proc.module, proc.name);
 	const declaration =
 		iface?.groups.get(proc.name.slice(iface.name.length + 1).toLowerCase()) ?? group;
-	const name = valueName(declaration.name);
+	const field = iface && declaration === group ? fieldOf(iface, proc.name) : undefined;
+	const name = valueName(field ?? declaration.name);
 	// A dollar inside an ordinary identifier cannot be confused with a VBA name.
 	return generated.qualified.has(declaration) ? `${declaration.module.name}$${name}` : name;
 }

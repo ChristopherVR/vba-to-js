@@ -32,6 +32,7 @@ import { hookedFields, newFields, staticFields } from './module-scan';
 import type { RecordFactory } from './record-factory';
 import { functionKind, type ProcedureSpec, type StaticLocal } from './procedure-spec';
 import { ProcedureWriter } from './procedures';
+import { publicFields } from './public-fields';
 import type { StatementWriter } from './statements';
 import { VARIANT, asClause, type VbaType } from './types';
 import { boundsText, isConstant } from './variables';
@@ -212,6 +213,12 @@ export class ClassWriter {
 		this.sub.parameterFields(d);
 		const hooked = hookedFields(d);
 		const created = newFields(d);
+		const variables = publicFields(d);
+		let first: readonly string[] = variables.after('');
+		const start = (): void => {
+			for (const line of first) this.w.line(line);
+			first = [];
+		};
 		for (const m of d.body.body) {
 			if (m.type === 'ClassProperty' && m.key.type === 'Identifier') {
 				const t = this.ctx.program.typeOf(annotation(m)) ?? VARIANT;
@@ -238,20 +245,26 @@ export class ClassWriter {
 				isInstanceSetup(m) ||
 				m === constructor ||
 				statics.hidden.has(m) ||
-				created.hidden.has(m)
+				created.hidden.has(m) ||
+				variables.hidden.has(m)
 			) {
 				this.st.lead(m);
+				start();
 				this.ctx.comments.reached(m.loc?.end.line ?? 0);
 				continue;
 			}
 			this.st.lead(m);
+			start();
 			const cell = created.of.get(m);
 			if (cell) {
 				const t = this.ctx.program.typeOf(annotation(m as B.ClassProperty)) ?? VARIANT;
 				const visibility = cell.isPrivate ? 'Private' : 'Public';
 				this.st.line(m, `${visibility} ${vbaIdentifier(cell.name)} As New ${t.name}`);
-			} else if (m.type === 'ClassProperty') this.property(m, hooked);
-			else if (m.type === 'ClassMethod') this.method(m, interfaces, statics.of.get(m) ?? []);
+			} else if (m.type === 'ClassProperty') {
+				this.property(m, hooked);
+				if (m.key.type === 'Identifier')
+					for (const line of variables.after(m.key.name)) this.w.line(line);
+			} else if (m.type === 'ClassMethod') this.method(m, interfaces, statics.of.get(m) ?? []);
 			else {
 				this.ctx.unsupported(
 					m,

@@ -12,6 +12,7 @@ import {
 } from 'vba-interpreter/semantic';
 import { CommentIndex } from './comments';
 import { DiagnosticBag } from './diagnostics';
+import { interfaceFields, type InterfaceField } from './interface-fields';
 
 /** One VBA module as source text. */
 export interface VbaModuleInput {
@@ -31,6 +32,8 @@ export interface ProjectOptions {
 	readonly hostGlobals: readonly string[];
 	/** `#Const` values for conditional compilation. */
 	readonly constants?: Readonly<Record<string, number | string | boolean>>;
+	/** Properties (`class.name`) that are written as methods, as their procedures wait. */
+	readonly methods?: ReadonlySet<string>;
 }
 
 /**
@@ -45,26 +48,32 @@ function takeValue(proc: BoundProcedure): void {
 
 /** A bound project and, per module, its comments and diagnostics. */
 export class VbaProject {
+	readonly inputs: readonly VbaModuleInput[];
 	readonly bound: BoundProgram;
+	/** Public variables of interfaces that are read as properties, by lower-case module name. */
+	readonly interfaceFields: ReadonlyMap<string, readonly InterfaceField[]>;
 	private readonly comments = new Map<string, CommentIndex>();
 	private readonly bags = new Map<string, DiagnosticBag>();
 
-	constructor(
-		readonly inputs: readonly VbaModuleInput[],
-		options: ProjectOptions,
-	) {
+	constructor(given: readonly VbaModuleInput[], options: ProjectOptions) {
 		// A form's Load, Unload and undeclared names (its controls, Caption) need a form object.
-		const forms = inputs.some((m) => m.kind === 'form');
-		this.bound = bindProgram(inputs, {
-			...(forms ? { userForms: true, formObjects: true } : {}),
-			...(options.constants ? { constants: options.constants } : {}),
-			globals: options.hostGlobals,
-			globalObject: true,
-			projectName: 'VBAProject',
-			documentObjects: inputs.filter((m) => m.kind === 'document').map((m) => m.name),
-		});
+		const forms = given.some((m) => m.kind === 'form');
+		const bind = (inputs: readonly VbaModuleInput[]): BoundProgram =>
+			bindProgram(inputs, {
+				...(forms ? { userForms: true, formObjects: true } : {}),
+				...(options.constants ? { constants: options.constants } : {}),
+				globals: options.hostGlobals,
+				globalObject: true,
+				projectName: 'VBAProject',
+				documentObjects: inputs.filter((m) => m.kind === 'document').map((m) => m.name),
+			});
+		const first = bind(given);
+		const properties = interfaceFields(first, given, options.methods ?? new Set());
+		this.inputs = properties?.inputs ?? given;
+		this.interfaceFields = properties?.fields ?? new Map();
+		this.bound = properties ? bind(properties.inputs) : first;
 		for (const proc of this.bound.procedures()) takeValue(proc);
-		for (const input of inputs) {
+		for (const input of given) {
 			const bag = new DiagnosticBag(input.name);
 			this.bags.set(input.name.toLowerCase(), bag);
 		}

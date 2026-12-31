@@ -164,8 +164,17 @@ export class ModuleContext {
 
 	/** Decode a qualified interface member only when the interface declares that slot. */
 	interfaceMember(name: string, self = false): string {
+		if (this.handwritten) return name;
 		const split = name.indexOf('$');
-		if (split <= 0 || this.handwritten) return name;
+		if (split <= 0) {
+			// `this.Area()` in a class with `IShape_Area`.
+			const of = self
+				? this.info.cls?.implements.filter((i) =>
+						this.program.classes.get(lower(i))?.members.has(lower(name)),
+					).at(-1)
+				: undefined;
+			return of ? `${of}_${name}` : name;
+		}
 		const owner = name.slice(0, split);
 		if (!this.program.classes.get(lower(owner))?.members.has(lower(name))) return name;
 		const member = name.slice(split + 1);

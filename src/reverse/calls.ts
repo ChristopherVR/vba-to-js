@@ -188,7 +188,10 @@ export class CallWriter {
 	private applied(target: string, args: readonly B.Node[], callee?: B.Node): Out {
 		const list = this.args(args, callee);
 		// Inside a Function, its bare name is the result: a recursive call keeps its parentheses.
-		const recursive = lower(target) === lower(this.x.proc.name);
+		// A Property Let or Set has no result: the name reads the property there.
+		const { kind, name } = this.x.proc;
+		const recursive =
+			lower(target) === lower(name) && kind !== 'Property Let' && kind !== 'Property Set';
 		// `x = Array` is a syntax error in VBA, unlike a call of any other function.
 		const isBare = list === '' && !recursive && target !== 'Array';
 		return atom(isBare ? target : `${target}(${list})`);

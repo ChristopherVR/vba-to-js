@@ -2875,3 +2875,258 @@ True => 1899-12-30 00:00:00 False String
 &H10 => 1900-01-15 00:00:00 True Integer
 #TRUE#x => E13 E13 String
 # => E13 E13 String
+=== interface with Public variables the class also has
+--- M standard
+Private Sub Grow(ByVal s As Shape, ByVal by As Double)
+    s.Size = s.Size + by
+    s.Label = s.Label & "+"
+End Sub
+Sub Main()
+    Dim s As Shape, all As New Collection, k As Variant, v As Variant, q As Sq
+    Set s = New Sq: s.Size = 3: s.Label = "a"
+    Grow s, 1.5
+    Debug.Print s.Size; s.Label; s.Area
+    With s
+        .Size = .Size * 2
+        Debug.Print .Size; .Area
+    End With
+    all.Add s
+    For Each k In all
+        Set s = k
+        Grow s, 1: Debug.Print TypeName(k); s.Size; s.Label; s.Area
+    Next
+    Set s = all(1)
+    Set s.Owner = all: Debug.Print s.Owner.Count
+    s.Extra = 5: Debug.Print s.Extra
+    Set s.Extra = all: Debug.Print s.Extra.Count
+    s.Extra = "t": Debug.Print s.Extra
+    Set q = s: Debug.Print q.Own; q.Size
+    q.Size = 99: Debug.Print q.Size; s.Size
+End Sub
+--- Shape class
+Public Size As Double
+Public Label As String
+Public Owner As Collection
+Public Extra As Variant
+Public Function Area() As Double
+    Area = -Size
+End Function
+--- Sq class
+Implements Shape
+Private side As Double, text As String, who As Collection, more As Variant
+Public Size As Long
+Private Property Get Shape_Size() As Double
+    Shape_Size = side
+End Property
+Private Property Let Shape_Size(ByVal v As Double)
+    side = v
+End Property
+Private Property Get Shape_Label() As String
+    Shape_Label = text
+End Property
+Private Property Let Shape_Label(ByVal v As String)
+    text = v
+End Property
+Private Property Get Shape_Owner() As Collection
+    Set Shape_Owner = who
+End Property
+Private Property Set Shape_Owner(ByVal v As Collection)
+    Set who = v
+End Property
+Private Property Get Shape_Extra() As Variant
+    If IsObject(more) Then Set Shape_Extra = more Else Shape_Extra = more
+End Property
+Private Property Let Shape_Extra(ByRef v As Variant)
+    more = v
+End Property
+Private Property Set Shape_Extra(ByRef v As Variant)
+    Set more = v
+End Property
+Private Function Shape_Area() As Double
+    Shape_Area = side * side
+End Function
+Public Function Own() As String
+    Own = "own" & side
+End Function
+--- prints
+ 4.5 a+ 20.25 
+ 9  81 
+Sq 10 a++ 100 
+ 1 
+ 5 
+ 1 
+t
+own10 0 
+ 99  10 
+=== interface with Public variables
+--- M standard
+Private Sub Grow(ByVal s As Shape, ByVal by As Double)
+    s.Size = s.Size + by
+    s.Label = s.Label & "+"
+End Sub
+Sub Main()
+    Dim s As Shape, all As New Collection, k As Variant, v As Variant, q As Sq
+    Set s = New Sq: s.Size = 3: s.Label = "a"
+    Grow s, 1.5
+    Debug.Print s.Size; s.Label; s.Area
+    With s
+        .Size = .Size * 2
+        Debug.Print .Size; .Area
+    End With
+    all.Add s: all.Add New Shape
+    all(2).Size = 7: all(2).Label = "plain"
+    For Each k In all
+        Set s = k
+        Grow s, 1: Debug.Print TypeName(k); s.Size; s.Label; s.Area
+    Next
+    Set s = all(1)
+    Set s.Owner = all: Debug.Print s.Owner.Count
+End Sub
+--- Shape class
+Public Size As Double
+Public Label As String
+Public Owner As Collection
+Public Function Area() As Double
+    Area = -Size
+End Function
+--- Sq class
+Implements Shape
+Private side As Double, text As String, who As Collection
+Private Property Get Shape_Size() As Double
+    Shape_Size = side
+End Property
+Private Property Let Shape_Size(ByVal v As Double)
+    side = v
+End Property
+Private Property Get Shape_Label() As String
+    Shape_Label = text
+End Property
+Private Property Let Shape_Label(ByVal v As String)
+    text = v
+End Property
+Private Property Get Shape_Owner() As Collection
+    Set Shape_Owner = who
+End Property
+Private Property Set Shape_Owner(ByVal v As Collection)
+    Set who = v
+End Property
+Private Function Shape_Area() As Double
+    Shape_Area = side * side
+End Function
+Public Function Own() As String
+    Own = "own" & side
+End Function
+--- prints
+ 4.5 a+ 20.25 
+ 9  81 
+Sq 10 a++ 100 
+Shape 8 plain+-8 
+ 2 
+=== two interfaces with the same Public variable
+--- M standard
+Private Sub Twice(ByRef n As Long)
+    n = n * 2
+End Sub
+Sub Main()
+    Dim b As Both, x As IA, y As IB
+    Set b = New Both: Set x = b: Set y = b
+    x.Id = 4: y.Id = "z": x.Rate = 2.5
+    Twice x.Id
+    Debug.Print x.Id; y.Id; x.Rate; b.Id
+    With x: .Id = .Id + 1: Debug.Print .Id: End With
+End Sub
+--- IA class
+' Two members.
+Public Id As Long ' a number
+Public Rate As Single
+--- IB class
+Public Id$
+--- Both class
+Implements IA
+Implements IB
+Private n As Long, s As String, r As Single
+Public Id As String
+Private Property Get IA_Id() As Long
+    IA_Id = n
+End Property
+Private Property Let IA_Id(ByVal v As Long)
+    n = v: Id = "own" & v
+End Property
+Private Property Get IA_Rate() As Single
+    IA_Rate = r
+End Property
+Private Property Let IA_Rate(ByVal v As Single)
+    r = v
+End Property
+Private Property Get IB_Id() As String
+    IB_Id = s
+End Property
+Private Property Let IB_Id(ByVal v As String)
+    s = v & "!"
+End Property
+--- prints
+ 4 z! 2.5 own4
+ 5 
+=== a class calls its own interface members
+--- M standard
+Sub Main()
+    Dim a As IStack, b As IStack
+    Set a = New Stk: a.Push 1: a.Push "b": a(0) = 9
+    Debug.Print a.Count; a.Pop; a.Pop; a.Count
+    Set b = a: Set b.Follow = a: Debug.Print b.Follow Is a
+    Debug.Print a.Sum(4)
+End Sub
+--- IStack class
+Public Count As Long
+Public Follow As IStack
+Public Sub Push(ByVal v As Variant)
+End Sub
+Public Function Pop() As Variant
+End Function
+Public Property Get Item(ByVal i As Long) As Variant
+Attribute Item.VB_UserMemId = 0
+End Property
+Public Property Let Item(ByVal i As Long, ByVal v As Variant)
+End Property
+Public Function Sum(ByVal n As Long) As Long
+End Function
+--- Stk class
+Implements IStack
+Private v(10) As Variant, n As Long, nx As IStack
+Private Property Get IStack_Count() As Long
+    IStack_Count = n
+End Property
+Private Property Let IStack_Count(ByVal x As Long)
+    n = x
+End Property
+Private Property Get IStack_Follow() As IStack
+    Set IStack_Follow = nx
+End Property
+Private Property Set IStack_Follow(ByVal x As IStack)
+    Set nx = x
+    Debug.Print "next"; IStack_Follow Is Me
+End Property
+Private Sub IStack_Push(ByVal x As Variant)
+    IStack_Item(IStack_Count) = x
+    IStack_Count = IStack_Count + 1
+End Sub
+Private Function IStack_Pop() As Variant
+    Dim me2 As IStack: Set me2 = Me
+    IStack_Count = IStack_Count - 1
+    IStack_Pop = IStack_Item(IStack_Count) & "/" & me2.Count
+End Function
+Private Property Get IStack_Item(ByVal i As Long) As Variant
+    IStack_Item = v(i)
+End Property
+Private Property Let IStack_Item(ByVal i As Long, ByVal x As Variant)
+    v(i) = x
+End Property
+Private Function IStack_Sum(ByVal k As Long) As Long
+    If k > 0 Then IStack_Sum = k + IStack_Sum(k - 1)
+    Call IStack_Push(k)
+End Function
+--- prints
+ 2 b/19/0 0 
+nextTrue
+True
+ 10 
