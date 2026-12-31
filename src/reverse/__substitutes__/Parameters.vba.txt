@@ -12,7 +12,7 @@ Private Function greet(ByVal name As String, Optional ByVal greeting As Variant 
     If IsMissing(punctuation) Then punctuation = Empty
     Dim value2 As Variant
     If TsSupport.IsNullish(punctuation) Then
-        TsSupport.LetAny value2, "."
+        value2 = "."
     Else
         TsSupport.LetAny value2, punctuation
     End If

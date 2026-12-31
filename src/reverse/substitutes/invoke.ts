@@ -97,9 +97,11 @@ export class InlineCallback implements Callback {
 			},
 		};
 		proc.exits.push(frame);
+		proc.callbacks++;
 		try {
 			st.list(body.body, false, body.loc?.end.line);
 		} finally {
+			proc.callbacks--;
 			proc.exits.pop();
 		}
 		if (label) st.label(label);

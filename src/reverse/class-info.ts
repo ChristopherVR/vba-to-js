@@ -32,7 +32,11 @@ const LIBRARY = new Set(['Date', 'RegExp', 'Error', 'Promise', 'String', 'Number
 
 /** The type of a field that need not have a value: only a Variant holds undefined. */
 const leftOut = (t: VbaType): VbaType =>
-	t.object || t.list || t.array || t.name === 'Variant' ? t : { ...t, missing: true };
+	t.object && !t.list
+		? { ...t, undef: true }
+		: t.list || t.array || t.name === 'Variant'
+			? t
+			: { ...t, missing: true };
 
 /** The type a hand-written field without an annotation has from its initial value. */
 export function initialType(

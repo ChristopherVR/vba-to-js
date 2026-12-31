@@ -69,7 +69,7 @@ export class CollectionWriter {
 					: p.key.type === 'StringLiteral' || p.key.type === 'NumericLiteral'
 						? stringOut(String(p.key.value)).text
 						: `CStr(${this.x.text(p.key as B.Expression)})`;
-			args.push(key, this.x.text(p.value as B.Expression));
+			args.push(key, this.x.valueText(p.value as B.Expression));
 		}
 		this.x.ctx.substitute(
 			e,

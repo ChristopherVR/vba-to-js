@@ -78,7 +78,7 @@ End Function
 Public Function two(ByVal a As Variant, ByVal b As Double) As String
     Dim value2 As Variant
     If TsSupport.IsNullish(a) Then
-        TsSupport.LetAny value2, "none"
+        value2 = "none"
     Else
         TsSupport.LetAny value2, a
     End If
@@ -98,7 +98,7 @@ Public v As String
 Public Sub Init(ByVal x As Variant)
     Dim value2 As Variant
     If TsSupport.IsNullish(x) Then
-        TsSupport.LetAny value2, "def"
+        value2 = "def"
     Else
         TsSupport.LetAny value2, x
     End If

@@ -263,6 +263,13 @@ export class ExpressionWriter {
 		return !!t?.missing || !!this.kindOf(e)?.missing;
 	}
 
+	/** The text of a value that is kept or shown: undefined, not Nothing, for an object left out. */
+	valueText(e: B.Expression): string {
+		const text = this.text(e);
+		if (!this.ctx.handwritten || !this.kindOf(e)?.undef) return text;
+		return `${this.ctx.generated.support.call('OrUndefined')}(${text})`;
+	}
+
 	/** An object where VBA wants one: Nothing for one that is undefined. */
 	asObject(e: B.Node, out: Out): Out {
 		if (!this.isObject(e) || !this.mayMiss(e)) return out;

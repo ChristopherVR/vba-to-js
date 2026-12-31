@@ -34,7 +34,7 @@ export class TypeTests {
 			arg,
 			'typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"',
 		);
-		return atom(`${this.support.typeOf()}(${this.x.text(arg)})`);
+		return atom(`${this.support.typeOf()}(${this.x.valueText(arg)})`);
 	}
 
 	/** `typeof x === 'string'`, `x === undefined`, `x instanceof Array`: VBA's own tests. */

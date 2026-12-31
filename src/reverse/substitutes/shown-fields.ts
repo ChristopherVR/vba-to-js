@@ -21,6 +21,7 @@ export function classFields({ program, generated }: ModuleContext): void {
 	generated.shownFields = generated.names.fresh('ShownFields');
 	if (!classes.length) return;
 	generated.support.call('NewObject');
+	if (classes.some((c) => c.loose.size)) generated.support.call('OrUndefined');
 	generated.support.provide('ShowFields', () => showFields(classes, generated.shownFields ?? ''));
 }
 
@@ -29,18 +30,29 @@ interface Shown {
 	readonly declaration: B.ClassDeclaration;
 	readonly origin: ClassOrigin;
 	readonly fields: readonly { name: string; hidden: boolean }[];
+	/** Fields for an object that TypeScript has as undefined where VBA has Nothing. */
+	readonly loose: ReadonlySet<string>;
 }
 
 function classesOf(program: ProgramInfo): Shown[] {
-	return program.files.flatMap(({ name, kind, handwritten }) => {
+	return program.files.flatMap(({ name, kind, handwritten, cls }) => {
 		const declaration = kind === 'class' && handwritten ? program.classDeclaration(name) : null;
 		if (!declaration) return [];
-		return [{ name, declaration, origin: declaration.body, fields: fieldsOf(declaration) }];
+		const fields = fieldsOf(declaration);
+		const isLoose = (f: string): boolean => !!cls?.members.get(f.toLowerCase())?.type?.undef;
+		const loose = new Set(fields.map((f) => f.name).filter(isLoose));
+		return [{ name, declaration, origin: declaration.body, fields, loose }];
 	});
 }
 
 /** The fields, and the functions of an object literal, as arguments of `NewObject`. */
-function pairs({ fields, origin }: Shown, of: (name: string) => string, tabs: string): string {
+function pairs(
+	{ fields, origin, loose }: Shown,
+	read: (name: string) => string,
+	tabs: string,
+	support = '',
+): string {
+	const of = (f: string): string => (loose.has(f) ? `${support}OrUndefined(${read(f)})` : read(f));
 	const parts = origin.ofLiteral ?? fields.map((f) => ({ name: f.name, says: null }));
 	const items = parts.map(
 		({ name, says }) =>
@@ -89,7 +101,7 @@ function showFields(classes: readonly Shown[], hidden: string): SupportProcedure
 			'\t\t\tSet ShowFields = NewObject()',
 		);
 	return P(
-		['NewObject'],
+		['NewObject', ...(classes.some((c) => c.loose.size) ? ['OrUndefined'] : [])],
 		`' The fields of an object of a class of the program, or Nothing for another object.
 Private Function ShowFields(ByVal value As Object, ByRef label As String) As Object
 	label = TypeName(value)
@@ -117,7 +129,7 @@ export function addShownFields(
 		const lines = [
 			"' What console.log prints of the object.",
 			`Public Function ${name}() As Object`,
-			`\tSet ${name} = ${support.call('NewObject')}(${pairs(c, vbaIdentifier, '\t\t')})`,
+			`\tSet ${name} = ${support.call('NewObject')}(${pairs(c, vbaIdentifier, '\t\t', `${support.name}.`)})`,
 			'End Function',
 		];
 		const text = lines

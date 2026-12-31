@@ -128,6 +128,13 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 			const nullable = rest.length < t.types.length;
 			const { type } = only;
 			if (nullable && type?.array) return { ...only, type: { ...type, nullable: true } };
+			if (
+				nullable &&
+				type?.object &&
+				!type.list &&
+				!t.types.some((x) => x.type === 'TSNullKeyword')
+			)
+				return { ...only, type: { ...type, undef: true } };
 			if (!nullable || !type || type.object || type.match || type.big) return only;
 			return { type: isPlainValue(type) ? PLAIN : VARIANT, unsupported: true };
 		}

@@ -163,5 +163,5 @@ function shown(x: ExpressionWriter, e: B.Expression, t: VbaType | null): Out {
 	const { support } = x.ctx.generated;
 	classFields(x.ctx);
 	const kind = t?.dict === 'map' ? ', "Map"' : t?.dict === 'set' ? ', "Set"' : '';
-	return atom(`${support.call('ShowText')}(${x.text(e)}${kind})`);
+	return atom(`${support.call('ShowText')}(${x.valueText(e)}${kind})`);
 }

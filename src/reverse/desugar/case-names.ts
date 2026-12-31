@@ -30,8 +30,46 @@ function errNames(project: Project): void {
 	if (names.size) for (const { program } of project.files) rename(program, names);
 }
 
+/** What a module declares by name: the identifiers of its functions and variables. */
+function topNames(program: B.Program): { id: B.Identifier; isFunction: boolean }[] {
+	return program.body.flatMap((s) => {
+		const d = declared(s);
+		if (d.type === 'FunctionDeclaration') return d.id ? [{ id: d.id, isFunction: true }] : [];
+		if (d.type !== 'VariableDeclaration') return [];
+		return d.declarations.flatMap(({ id, init }) =>
+			id.type === 'Identifier' ? [{ id, isFunction: !!init && isFunction(init) }] : [],
+		);
+	});
+}
+
+/** `const ROMAN = [...]` beside `const roman = (n) => ...`: one of the two gets another name. */
+function twins(project: Project): void {
+	for (const file of project.files) {
+		const seen = new Map<string, { id: B.Identifier; isFunction: boolean }>();
+		const names = new Map<string, string>();
+		for (const next of topNames(file.program)) {
+			const key = next.id.name.toLowerCase();
+			const first = seen.get(key);
+			if (!first) seen.set(key, next);
+			if (!first || first.id.name === next.id.name || names.has(next.id.name)) continue;
+			// A function keeps its name, as others may call it.
+			const { id } = first.isFunction || !next.isFunction ? next : first;
+			if (names.has(id.name)) continue;
+			names.set(id.name, project.names.fresh(`${id.name}Value`));
+			project.note(
+				file,
+				id,
+				`Visual Basic does not tell ${first.id.name} from ${next.id.name}: ${id.name} is ${names.get(id.name)}`,
+			);
+		}
+		// Other files import it by the name it has here.
+		if (names.size) for (const { program } of project.files) rename(program, names);
+	}
+}
+
 export function caseNames(project: Project): void {
 	errNames(project);
+	twins(project);
 	for (const { program } of project.files) {
 		const top = new Map<string, string>();
 		for (const s of program.body) {

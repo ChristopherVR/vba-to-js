@@ -46,10 +46,10 @@ Private Function describe(ByVal p As Object) As String
     name = value
     Dim value6 As Variant
     Dim subject3 As Variant
-    Dim value5 As Variant
+    Dim value5 As Double
     Dim value4 As Variant
     Dim subject2 As Variant
-    Dim value3 As Variant
+    Dim value3 As Double
     value4 = Empty
     Dim part2 As Object
     Set part2 = p
@@ -74,7 +74,7 @@ Private Function describe(ByVal p As Object) As String
     Else
         value5 = subject3
     End If
-    describe = name & " at " & TsSupport.ToText(value3) & "," & TsSupport.ToText(value5)
+    describe = name & " at " & value3 & "," & value5
 End Function
 
 Private Function sum(ByVal values As Variant) As Double
@@ -130,8 +130,8 @@ Public Sub main()
     Dim third As Variant
     TsSupport.LetAny third, value
     Dim rest As Variant
-    TsSupport.LetAny rest, TsSupport.ArraySlice(parts, 3)
-    Debug.Print TsSupport.ShowText(first) & " " & TsSupport.ToText(third) & " " & TsSupport.ToText(TsSupport.JoinText(rest, "+"))
+    rest = TsSupport.ArraySlice(parts, 3)
+    Debug.Print TsSupport.ShowText(first) & " " & TsSupport.ToText(third) & " " & TsSupport.JoinText(rest, "+")
     Dim a As Double
     a = 1
     Dim b As Double

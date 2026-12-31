@@ -282,10 +282,11 @@ export class LibraryWriter {
 		if (t?.big) return this.x.sub.bigints.text(o);
 		if (t?.nan) return atom(`${this.support.call('TextOfNumber')}(${o.text})`);
 		if (t && isNumber(t.name) && !t.array && !t.list && !t.missing) return atom(`CStr(${o.text})`);
+		const text = t?.undef ? this.x.valueText(e) : o.text;
 		if (this.handwritten && (!t || t.object || t.name === 'Variant') && !t?.dict && !t?.list)
 			if (this.x.ctx.program.hasToString)
-				return atom(`${this.support.call('ObjectText')}(${o.text})`);
-		return atom(`${this.support.call('ToText')}(${o.text})`);
+				return atom(`${this.support.call('ObjectText')}(${text})`);
+		return atom(`${this.support.call('ToText')}(${text})`);
 	}
 
 	/** A value inside a template literal: itself when it is text or a number, else `ToText`. */

@@ -4,6 +4,7 @@
 ' warning substitute 12:45 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 12:45 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
 ' warning substitute 15:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 15:14 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 17:14 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 17:14 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
 ' warning substitute 17:34 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
@@ -96,7 +97,7 @@ Public Function opts(Optional ByVal o As Variant) As Variant
     If IsMissing(o) Then o = Empty
     Dim value2 As Variant
     Dim subject As Variant
-    Dim value As Variant
+    Dim value As Double
     value2 = Empty
     Dim part As Variant
     TsSupport.LetAny part, o
@@ -118,7 +119,7 @@ End Function
 Public Sub main()
     Dim r As Repo
     Set r = New Repo
-    Debug.Print TsSupport.ToText(r.latest Is Nothing) & " " & label(r.find("x")) & " " & label(Nothing)
+    Debug.Print TsSupport.ToText(TsSupport.IsNullish(r.latest)) & " " & label(r.find("x")) & " " & label(Nothing)
     Dim a As Object
     Set a = r.add("a")
     Dim bb As Object
@@ -161,7 +162,7 @@ Public Sub main()
         Debug.Print "no"
     End If
     Dim g As Variant
-    Set g = TsSupport.ObjectOf(TsSupport.DictGet(r.items, "a"))
+    TsSupport.LetAny g, TsSupport.DictGet(r.items, "a")
     If TsSupport.IsTruthy(g) Then
         Dim value5 As Variant
         TsSupport.LetAny value5, TsSupport.NewObject("v", 50)
@@ -271,7 +272,7 @@ Public Sub main()
         End If
     Next
     Dim found As Variant
-    Set found = TsSupport.ObjectOf(found2)
+    TsSupport.LetAny found, found2
     Dim value15 As Variant
     Dim subject6 As Variant
     Dim value14 As String
@@ -803,7 +804,7 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
     label = TypeName(value)
     Select Case label
         Case "Repo"
-            Set ShowFields = NewObject("items", value.items, "last", value.last)
+            Set ShowFields = NewObject("items", value.items, "last", OrUndefined(value.last))
     End Select
 End Function
 
@@ -815,6 +816,15 @@ End Function
 ' An object as a variable for objects takes it: Nothing for undefined or null.
 Public Function ObjectOf(ByVal value As Variant) As Object
     If IsObject(value) Then Set ObjectOf = value
+End Function
+
+' An object as a value: undefined for one that is Nothing where the TypeScript has no null.
+Public Function OrUndefined(ByVal value As Variant) As Variant
+    If Not IsObject(value) Then
+        OrUndefined = value
+    ElseIf Not value Is Nothing Then
+        Set OrUndefined = value
+    End If
 End Function
 
 ' value.name where the kind of the value is not known: Empty for a key that is not there.

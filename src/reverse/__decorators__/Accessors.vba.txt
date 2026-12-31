@@ -108,7 +108,7 @@ End Function
 Private Function labelInitial(ByVal initial As Variant) As String
     Dim value2 As Variant
     If TsSupport.IsNullish(initial) Then
-        TsSupport.LetAny value2, "none"
+        value2 = "none"
     Else
         TsSupport.LetAny value2, initial
     End If

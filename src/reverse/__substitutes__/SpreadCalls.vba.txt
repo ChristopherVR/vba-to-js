@@ -225,7 +225,7 @@ Public Sub TsLambdafewerLambda(ByVal a As Variant, ByVal n As Variant)
     If IsMissing(n) And TypeName(n) = "Error" Then n = Empty
     Dim value As Variant
     If TsSupport.IsNullish(n) Then
-        TsSupport.LetAny value, "none"
+        value = "none"
     Else
         TsSupport.LetAny value, n
     End If

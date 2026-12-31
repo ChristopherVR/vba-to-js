@@ -47,12 +47,15 @@ class LegalNames {
 	}
 
 	text(code: string): string {
-		return code.replace(TOKEN, (token, bracketed?: string, dot?: string, word?: string) => {
+		return code.replace(TOKEN, (token, bracketed?: string, dot?: string, word?: string, at = 0) => {
 			if (bracketed !== undefined) return this.bracketed(bracketed) ?? token;
 			if (word === undefined) return token;
 			const key = word.toLowerCase();
 			if (COM_MEMBERS.has(key)) return this.given.has(key) ? `${dot}${this.given.get(key)}` : token;
-			if (dot && this.members.has(key) && isVbaKeyword(key)) return `.${this.rename(word)}`;
+			// (`Debug.Print` stays beside a method called `print`.)
+			const isDebug = key === 'print' && /\bDebug$/i.test(code.slice(Math.max(0, at - 6), at));
+			if (dot && this.members.has(key) && isVbaKeyword(key) && !isDebug)
+				return `.${this.rename(word)}`;
 			const [, owner, member] = /^(\w+?)_(\w+)$/.exec(word) ?? [];
 			if (!owner || !member || !this.interfaces.has(owner.toLowerCase())) return token;
 			const lower = member.toLowerCase();

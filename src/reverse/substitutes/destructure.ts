@@ -7,7 +7,8 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { stringOut } from '../syntax';
-import { VARIANT, type VbaType } from '../types';
+import { iteratedOf } from '../shapes';
+import { isString, listType, typeNamed, VARIANT, type VbaType } from '../vba-types';
 
 const ident = (name: string): B.Identifier => ({ type: 'Identifier', name }) as B.Identifier;
 
@@ -80,6 +81,14 @@ export class DestructureWriter {
 		type: VbaType | null,
 		declared = true,
 	): void {
+		if (pattern.type === 'ArrayPattern' && this.x.ctx.handwritten) {
+			const items = this.items(source, type);
+			if (items) {
+				source = this.x.temp('parts', null);
+				this.st.emit(`${source} = ${items.text}`);
+				type = items.type;
+			}
+		}
 		const holder = this.x.alias(source, type);
 		if (pattern.type === 'ArrayPattern') {
 			pattern.elements.forEach((el, i) => {
@@ -87,7 +96,8 @@ export class DestructureWriter {
 				if (el.type === 'RestElement') {
 					const items = this.x.sub.regexps.items(holder) ?? source;
 					const rest = `${this.support.call('ArraySlice')}(${items}, ${i})`;
-					this.target(el.argument, this.x.alias(rest, null), rest, declared);
+					const held = type?.list ? listType(type.list) : null;
+					this.target(el.argument, this.x.alias(rest, held), rest, declared);
 					return;
 				}
 				const read: B.Expression = {
@@ -137,6 +147,19 @@ export class DestructureWriter {
 				: this.x.alias(`${this.support.call('Prop')}(${source}, ${stringOut(key).text})`, null);
 			this.part(p.value as B.LVal, read, declared);
 		}
+	}
+
+	/** What `[a, b] = value` takes apart when the value is no array: letters, entries or keys. */
+	private items(source: string, type: VbaType | null): { text: string; type: VbaType } | null {
+		if (isString(type) && !type?.list && !type?.array)
+			return {
+				text: `${this.support.call('StrLetters')}(${source})`,
+				type: listType(typeNamed('String')),
+			};
+		if (type?.dict !== 'map' && type?.dict !== 'set') return null;
+		const text =
+			type.dict === 'map' ? `${this.support.call('Entries')}(${source})` : `${source}.Keys`;
+		return { text, type: listType(iteratedOf(type) ?? VARIANT) };
 	}
 
 	/** One part: a default when it is missing, a nested pattern, or a target. */

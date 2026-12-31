@@ -832,13 +832,22 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
     label = TypeName(value)
     Select Case label
         Case "Holder"
-            Set ShowFields = NewObject("state", value.state, "by", value.by, "opt", value.opt)
+            Set ShowFields = NewObject("state", value.state, "by", value.by, "opt", OrUndefined(value.opt))
     End Select
 End Function
 
 ' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
 Public Function IsRecord(ByVal value As Object) As Boolean
     IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
+End Function
+
+' An object as a value: undefined for one that is Nothing where the TypeScript has no null.
+Public Function OrUndefined(ByVal value As Variant) As Variant
+    If Not IsObject(value) Then
+        OrUndefined = value
+    ElseIf Not value Is Nothing Then
+        Set OrUndefined = value
+    End If
 End Function
 
 ' value.name where the kind of the value is not known: Empty for a key that is not there.

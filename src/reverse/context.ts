@@ -218,6 +218,8 @@ export class ProcedureContext {
 	prelude: CapturedLine[] = [];
 	/** The `On Error GoTo` target of each enclosing hand-written `try`, innermost last. */
 	readonly traps: string[] = [];
+	/** How many callbacks written in place enclose the statement: each may run many times. */
+	callbacks = 0;
 	/** Block scopes: what each declaration in them replaced, to put back when the block ends. */
 	private readonly scopes: Map<string, VarInfo | undefined>[] = [];
 	/** VBA names declared with `Dim` in the procedure, with the type they were declared as. */

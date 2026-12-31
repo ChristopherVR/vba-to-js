@@ -263,7 +263,8 @@ export function declare(
 	const id = d.id as B.Identifier;
 	const type = declaredType(d, x, isConst);
 	// A local takes a name of its own: VBA declares a name once per procedure.
-	const key = `${type.name}${type.array ? '()' : ''}${type.list ? '[]' : ''}`;
+	const held = type.missing && type.object ? 'Variant' : type.name;
+	const key = `${held}${type.array ? '()' : ''}${type.list ? '[]' : ''}`;
 	const local = vbaName === undefined && keyword === 'Dim' ? proc.localName(id.name, key) : null;
 	const name = vbaName ?? local?.name ?? x.name(id.name);
 	const dimmed = (text: string): string => (local && !local.dim ? '' : text);

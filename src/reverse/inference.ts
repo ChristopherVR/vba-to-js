@@ -85,8 +85,27 @@ export class TypeInference {
 		return (enums.get(o.name.toLowerCase())?.length ?? 0) > 0 && !this.proc.lookup(o.name);
 	}
 
+	/** The types read for the question asked now: `a.b().c()` asks about `a.b()` many times. */
+	private read: Map<B.Node, VbaType | null> | null = null;
+
 	/** The VBA type of an expression, when the declarations tell it; null when unknown. */
 	kindOf(e: B.Node): VbaType | null {
+		if (!this.read) {
+			this.read = new Map();
+			try {
+				return this.typeOf(e);
+			} finally {
+				this.read = null;
+			}
+		}
+		const known = this.read.get(e);
+		if (known !== undefined) return known;
+		const t = this.typeOf(e);
+		this.read?.set(e, t);
+		return t;
+	}
+
+	private typeOf(e: B.Node): VbaType | null {
 		switch (e.type) {
 			case 'StringLiteral':
 			case 'TemplateLiteral':
@@ -197,7 +216,7 @@ export class TypeInference {
 				return this.kindOf(e.argument);
 			case 'LogicalExpression':
 				return this.present(
-					e.operator === '??' ? this.kindOf(e.left) : this.same(e.left, e.right),
+					e.operator === '??' ? this.coalesced(e) : this.same(e.left, e.right),
 					e.operator === '&&' ? null : e.right,
 				);
 			case 'ConditionalExpression':
@@ -405,6 +424,13 @@ export class TypeInference {
 		return { ...t, missing: true };
 	}
 
+	/** What `a ?? b` holds: `found ?? 'none'` is an object or a text. */
+	private coalesced(e: B.LogicalExpression): VbaType | null {
+		const t = this.kindOf(e.left);
+		if (!this.ctx.handwritten || !t || !this.kindOf(e.right)) return t;
+		return this.same(e.left, e.right);
+	}
+
 	/** The type of `a ?? b`: it can be undefined only when `b` can. */
 	private present(t: VbaType | null, otherwise: B.Node | null): VbaType | null {
 		if (!t?.missing || !otherwise) return t;
@@ -416,7 +442,14 @@ export class TypeInference {
 	private same(a: B.Node, b: B.Node): VbaType | null {
 		const ta = this.kindOf(a);
 		const tb = this.kindOf(b);
-		if (!ta || !tb) return ta?.object && b.type === 'NullLiteral' ? ta : null;
+		if (!ta || !tb) {
+			const [t, other] = ta ? [ta, b] : [tb, a];
+			if (!t?.object || t.list) return null;
+			if (other.type === 'NullLiteral') return t;
+			// `found ? item : undefined`
+			const none = other.type === 'Identifier' && other.name === 'undefined';
+			return none && this.ctx.handwritten ? maybe(t) : null;
+		}
 		if (ta.name === tb.name && !!ta.list === !!tb.list && ta.array === tb.array)
 			return tb.missing ? tb : plainer(ta, tb);
 		if (NUMBERS.includes(ta.name) && NUMBERS.includes(tb.name)) return typeNamed('Double');
@@ -426,10 +459,12 @@ export class TypeInference {
 	/** The type every item of an array literal has, or Variant. */
 	private common(items: readonly (B.Node | null)[]): VbaType {
 		let t: VbaType | null = null;
+		let loose = false;
 		for (const i of items) {
 			if (!i) return VARIANT;
 			const k =
 				i.type === 'SpreadElement' ? (this.kindOf(i.argument)?.list ?? null) : this.kindOf(i);
+			loose ||= !!k?.object && !!(k.missing || k.undef);
 			// Two Variants are of one kind only when both are BigInts.
 			if (k?.name === 'Variant' && !k.big && !k.list && items.length > 1) return VARIANT;
 			if (t && !!t.big !== !!k?.big) return VARIANT;
@@ -437,7 +472,9 @@ export class TypeInference {
 			t = t && (t.dict || k.dict || t.list || k.list) ? (joinTypes(t, k) ?? VARIANT) : k;
 		}
 		// `[1, 2]` may get 2.5 later.
-		return t && NUMBERS.includes(t.name) ? typeNamed('Double') : (t ?? VARIANT);
+		return t && NUMBERS.includes(t.name)
+			? typeNamed('Double')
+			: ((loose ? maybe(t) : t) ?? VARIANT);
 	}
 
 	private numbers(a: VbaType, b: VbaType): boolean {

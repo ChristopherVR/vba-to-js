@@ -7,6 +7,7 @@ import { copyOf, rewrite } from './desugar/rewrite';
 import {
 	dictType,
 	heldArray,
+	kept,
 	listType,
 	isPlainValue,
 	plainer,
@@ -23,7 +24,7 @@ export type { Generic, Shape } from './vba-types';
 export function part(t: VbaType | null | undefined): VbaType | null {
 	if (!t) return null;
 	const own = heldArray(t);
-	return isPlain(own) ? null : own;
+	return isPlain(own) ? null : kept(own);
 }
 
 /** A Variant of which nothing is known. */
@@ -168,7 +169,9 @@ export function joinTypes(a: VbaType | null, b: VbaType | null): VbaType | null 
 	return a.name === b.name && !!a.list === !!b.list && !!a.big === !!b.big && !!a.json === !!b.json
 		? b.missing
 			? b
-			: plainer(a, b)
+			: a.missing && a.object
+				? a
+				: plainer(a, b)
 		: null;
 }
 

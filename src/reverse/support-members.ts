@@ -17,6 +17,17 @@ Public Function ObjectOf(ByVal value As Variant) As Object
 	If IsObject(value) Then Set ObjectOf = value
 End Function`,
 	),
+	OrUndefined: P(
+		[],
+		`' An object as a value: undefined for one that is Nothing where the TypeScript has no null.
+Public Function OrUndefined(ByVal value As Variant) As Variant
+	If Not IsObject(value) Then
+		OrUndefined = value
+	ElseIf Not value Is Nothing Then
+		Set OrUndefined = value
+	End If
+End Function`,
+	),
 	GetMember: P(
 		['ArrayLength', 'DictGet', 'IsRecord', 'LetAny'],
 		`' value.name where the kind of the value is not known: Empty for a key that is not there.

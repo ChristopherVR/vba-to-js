@@ -78,6 +78,8 @@ export interface VbaType {
 	readonly match?: PatternFacts;
 	/** A value that TypeScript may have as undefined, which only a Variant can hold. */
 	readonly missing?: boolean;
+	/** An object that TypeScript has as undefined, and never as null, where VBA has Nothing. */
+	readonly undef?: boolean;
 	/** A Variant that holds no object and no array: `string | number | undefined`. */
 	readonly plain?: boolean;
 	/** A number that may be NaN, which is Null, or Infinity, which is the largest Double. */
@@ -147,7 +149,11 @@ export const matchType = (match: PatternFacts, place = false): VbaType =>
 export const CALLABLE: VbaType = { ...scalar('Object', true), callable: true };
 
 /** A TypeScript array held in a Variant, with the type of its items. */
-export const listType = (item: VbaType = VARIANT): VbaType => ({ ...VARIANT, list: item });
+export const listType = (item: VbaType = VARIANT): VbaType => ({ ...VARIANT, list: kept(item) });
+
+/** A type as a list or an object literal holds it: Empty, not Nothing, where it is undefined. */
+export const kept = (t: VbaType): VbaType =>
+	t.undef && t.object && !t.list ? { ...t, missing: true } : t;
 
 export function arrayElement(type: VbaType | null): VbaType | null {
 	if (!type) return null;

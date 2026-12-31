@@ -18,6 +18,7 @@ import {
 } from './shapes';
 import { inlinedFunction } from './substitutes/inline-callbacks';
 import { CALLABLE, heldArray, listType, typeNamed, VARIANT, type VbaType } from './types';
+import { isString } from './vba-types';
 
 /** What the reader needs of the program. */
 export interface StaticProgram {
@@ -321,7 +322,10 @@ export class StaticTypes {
 		if (p.type === 'ArrayPattern')
 			for (const [i, x] of p.elements.entries()) {
 				if (!x || !holds(x)) continue;
-				if (x.type === 'RestElement') return t();
+				if (x.type === 'RestElement') {
+					const from = t();
+					return from && isString(from) && !from.list ? listType(from) : from;
+				}
 				const index = { type: 'NumericLiteral', value: i } as B.NumericLiteral;
 				return this.inPattern(x, name, () => {
 					const from = t();

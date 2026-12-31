@@ -79,7 +79,18 @@ function whole(bound: BoundProgram, e: BinaryExpression): ReturnType<typeof scal
 	return scalarType(wide ? 'LongLong' : 'Long');
 }
 
+/** Types by expression: a long sum asks for those of its parts again and again. */
+const refined = new WeakMap<BoundProgram, WeakMap<Expression, StaticType>>();
+
 export function refinedType(bound: BoundProgram, e: Expression): StaticType {
+	let known = refined.get(bound);
+	if (!known) refined.set(bound, (known = new WeakMap()));
+	let type = known.get(e);
+	if (!type) known.set(e, (type = refine(bound, e)));
+	return type;
+}
+
+function refine(bound: BoundProgram, e: Expression): StaticType {
 	const t = bound.typeOf(e);
 	if (e.kind === 'Paren') return readsValue(bound, e) ? VARIANT : refinedType(bound, e.expression);
 	const size =

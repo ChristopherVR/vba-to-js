@@ -144,7 +144,7 @@ export class StatementWriter {
 
 	/** Whether the statement being written is inside a loop body (VBA keeps locals across turns). */
 	get inLoop(): boolean {
-		return this.proc.loops.some((f) => f.kind !== 'Select');
+		return this.proc.callbacks > 0 || this.proc.loops.some((f) => f.kind !== 'Select');
 	}
 
 	/** A statement body (a block or a single statement) one level deeper, in its own scope. */

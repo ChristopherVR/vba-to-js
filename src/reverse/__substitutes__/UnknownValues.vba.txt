@@ -292,7 +292,7 @@ Public Function case9() As String
     Dim value As Variant
     TsSupport.LetAny subject, a.n
     If TsSupport.IsNullish(subject) Then
-        TsSupport.LetAny value, "d"
+        value = "d"
     Else
         TsSupport.LetAny value, subject
     End If

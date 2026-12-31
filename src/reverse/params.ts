@@ -14,6 +14,7 @@ import { checkpoint } from './order/checkpoint';
 import { isPlain, isStructured } from './shapes';
 import type { StatementWriter } from './statements';
 import { VARIANT, heldArray, listType, type VbaType } from './types';
+import { isString } from './vba-types';
 import { isConstant, isDefault } from './variables';
 
 /** The type a TypeScript parameter or return annotation declares. */
@@ -325,7 +326,10 @@ export class ParameterWriter {
 			node,
 			'A destructured parameter is one argument whose parts are copied to locals at the start',
 		);
-		this.setup.push((st) => st.x.sub.destructure.unpack(node, name, t));
+		// `([first, ...rest]) =>` of a callback that gets texts.
+		const given = this.ctx.handwritten ? this.ctx.program.statics.given(node) : null;
+		const from = isPlain(t) && isString(given) ? given : t;
+		this.setup.push((st) => st.x.sub.destructure.unpack(node, name, from));
 		const named = t.name.toLowerCase();
 		const byRefOnly = this.ctx.program.records.has(named) && !this.ctx.program.enums.has(named);
 		return `${byRefOnly ? '' : 'ByVal '}${name} As ${t.name}`;

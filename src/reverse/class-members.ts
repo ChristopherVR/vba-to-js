@@ -94,6 +94,13 @@ export class ClassSubstitutes {
 			const value = st.x.alias(param.vbaName, param.type);
 			// `c: string = 'E'`: the parameter is a Variant then, the field a String.
 			const field = this.ctx.info.cls?.members.get(id.name.toLowerCase())?.type;
+			const held = field?.object && !field.list && !field.array && !field.missing;
+			if (held && param.type && !param.type.object) {
+				// `up?: Node`: the parameter is a Variant, the field an object.
+				const object = this.ctx.generated.support.call('ObjectOf');
+				st.emit(`Set ${vbaIdentifier(id.name)} = ${object}(${param.vbaName})`);
+				continue;
+			}
 			const plain = field && !field.object && !field.missing && field.name !== 'Variant';
 			st.emit(st.x.store(vbaIdentifier(id.name), value, param.vbaName, plain ? field : param.type));
 		}

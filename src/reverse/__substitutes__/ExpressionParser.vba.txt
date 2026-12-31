@@ -116,7 +116,7 @@ Public Function evaluate(ByVal n As Object, ByVal env As Object) As Variant
             evaluate = -evaluate(TsSupport.ObjectOf(TsSupport.DictGet(n, "e")), env)
         Case "call"
             Dim f As Variant
-            Set f = TsSupport.ObjectOf(TsSupport.DictGet(FNS, TsSupport.ToText(TsSupport.DictGet(n, "fn"))))
+            TsSupport.LetAny f, TsSupport.DictGet(FNS, TsSupport.ToText(TsSupport.DictGet(n, "fn")))
             If Not TsSupport.IsTruthy(f) Then
                 TsSupport.ThrowValue TsSupport.NewTsTypeError("No function " & TsSupport.ObjectText(TsSupport.DictGet(n, "fn")))
             End If
@@ -471,7 +471,7 @@ Private Function atom() As Object
     old = i
     i = i + 1
     Dim t As Variant
-    Set t = TsSupport.ObjectOf(TsSupport.ArrayItem(tokens, old))
+    TsSupport.LetAny t, TsSupport.ArrayItem(tokens, old)
     If Not TsSupport.IsTruthy(t) Then
         TsSupport.ThrowValue TsSupport.NewSyntaxFault(i - 1, "Unexpected end")
     End If

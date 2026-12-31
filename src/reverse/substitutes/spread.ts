@@ -16,7 +16,7 @@ export class SpreadWriter {
 		const items = e.elements;
 		if (!items.some((i) => i?.type === 'SpreadElement'))
 			return atom(
-				`Array(${items.map((i) => (i ? this.x.text(i as B.Expression) : 'Empty')).join(', ')})`,
+				`Array(${items.map((i) => (i ? this.x.valueText(i as B.Expression) : 'Empty')).join(', ')})`,
 			);
 		this.x.ctx.substitute(
 			e,
@@ -33,7 +33,7 @@ export class SpreadWriter {
 				end();
 				const from = this.x.sub.inside.inside(i.argument);
 				parts.push(this.x.sub.regexps.items(from) ?? this.items(from));
-			} else run.push(i ? this.x.text(i as B.Expression) : 'Empty');
+			} else run.push(i ? this.x.valueText(i as B.Expression) : 'Empty');
 		}
 		end();
 		return atom(`${this.x.ctx.generated.support.call('ArrayConcat')}(${parts.join(', ')})`);

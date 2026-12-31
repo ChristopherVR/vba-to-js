@@ -317,7 +317,10 @@ export class Substitutes {
 			case 'CallExpression':
 				return this.x.order.run(
 					e,
-					(n) => this.callStatement(n) ?? [this.x.text(n).replace(/^[A-Za-z_][\w.]*\(/, 'Call $&')],
+					(n) =>
+						this.callStatement(n) ?? [
+							this.x.text(n).replace(/^(?:[A-Za-z_]|\[\w+\])[\w.[\]]*\(/, 'Call $&'),
+						],
 				);
 			case 'UpdateExpression':
 				return this.step(e);
