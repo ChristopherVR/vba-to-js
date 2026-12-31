@@ -61,7 +61,7 @@ Private initialised As Boolean
 Private errors As Variant
 Public Function check(ByVal a As Variant, ByVal b As Variant) As Variant
     If Not initialised Then Initialise
-    If a <> b Then
+    If Not TsSupport.SameValue(a, b) Then
         TsSupport.ThrowValue TsSupport.NewAssertionFailed(a, b)
     End If
 End Function
@@ -686,6 +686,18 @@ Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) A
         End If
     Next
     ArrayPush = n
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
 End Function
 
 ' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.

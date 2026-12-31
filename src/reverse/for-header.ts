@@ -3,6 +3,8 @@
 // (`for (i = a; i <= b; i++)`, `i--`, `i += k`, a `<` one short) and the body leaves the counter
 // alone. The bounds the translator hoisted into constants before the loop are put back meanwhile.
 import type * as B from '@babel/types';
+import { isPosition, isWhole, stepsWhole } from './counters';
+import type { Made } from './desugar/rewrite';
 import type { StatementWriter } from './statements';
 import { PREC, binaryOut, unaryOut, wrap, type Out } from './syntax';
 import { isNumber } from './substitutes/numbers';
@@ -47,7 +49,11 @@ export class ForHeader {
 	}
 
 	/** `let i = 0` before a loop: `Dim i As Long` (and the assignment when it is not a For). */
-	init(init: B.VariableDeclaration | B.Expression, declarationOnly = false): void {
+	init(
+		init: B.VariableDeclaration | B.Expression,
+		loop: B.ForStatement,
+		declarationOnly = false,
+	): void {
 		if (init.type !== 'VariableDeclaration') {
 			this.update(init);
 			return;
@@ -60,6 +66,7 @@ export class ForHeader {
 			const type =
 				t ??
 				this.held(d.init) ??
+				this.fraction(d, loop) ??
 				(d.init?.type === 'NumericLiteral' && !Number.isInteger(d.init.value)
 					? { ...VARIANT, name: 'Double' }
 					: { ...VARIANT, name: 'Long' });
@@ -78,6 +85,17 @@ export class ForHeader {
 		return t && (t.missing || t.list || t.array || !isNumber(t.name)) ? t : null;
 	}
 
+	/** The type of a counter that is, or becomes, no whole number: `x += 0.25`. */
+	private fraction(d: B.VariableDeclarator, loop: B.ForStatement): VbaType | null {
+		if (!this.st.ctx.handwritten || !d.init || d.id.type !== 'Identifier') return null;
+		const { name } = d.id;
+		if (stepsWhole(loop, name, this.x)) {
+			if (isWhole(d.init, this.x)) return null;
+			if (!isFraction(d.init) && isPosition(loop, name)) return null;
+		}
+		return this.x.kindOf(d.init) ? { ...VARIANT, name: 'Double' } : VARIANT;
+	}
+
 	/** An update expression as a statement (`i++` is `i = i + 1`). */
 	update(e: B.Expression): void {
 		for (const line of this.updateText(e).split('\n')) this.st.emit(line);
@@ -85,7 +103,10 @@ export class ForHeader {
 
 	private updateText(e: B.Expression): string {
 		if (e.type === 'UpdateExpression') return this.x.sub.step(e).join('\n');
-		if (e.type === 'AssignmentExpression' && e.left.type === 'MemberExpression')
+		if (
+			e.type === 'AssignmentExpression' &&
+			(this.st.ctx.handwritten || e.left.type === 'MemberExpression')
+		)
 			return this.st.simple.assignment(e);
 		if (e.type === 'AssignmentExpression') {
 			e = this.x.order.targets.store(e) as B.AssignmentExpression;
@@ -128,8 +149,14 @@ export class ForHeader {
 		return this.x.write(e);
 	}
 
+	/** Whether a counter may start between two whole numbers. */
+	private isFractional(start: B.Expression, s: B.ForStatement, name: string): boolean {
+		return isFraction(start) || !(isWhole(start, this.x) || isPosition(s, name));
+	}
+
 	/** The `For` form of a `for` statement, if it has one. */
 	shape(s: B.ForStatement): ForShape | null {
+		if ((s as Made).moves) return null;
 		const init = s.init;
 		let counterNode: B.Expression | null = null;
 		let startNode: B.Expression | null = null;
@@ -218,7 +245,7 @@ export class ForHeader {
 			if (!fits) return null;
 			// One short of a limit is the last turn only among whole numbers.
 			if (/^[<>]$/.test(t.operator) && this.st.ctx.handwritten)
-				if (isFraction(startNode) || isFraction(t.right)) return null;
+				if (this.isFractional(startNode, s, counter) || isFraction(t.right)) return null;
 			const r = this.bound(t.right as B.Expression);
 			if (t.operator === '<') end = binaryOut('-', r, { text: '1', prec: PREC.atom });
 			else if (t.operator === '>') end = binaryOut('+', r, { text: '1', prec: PREC.atom });

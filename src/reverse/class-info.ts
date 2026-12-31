@@ -30,6 +30,10 @@ import {
 /** What `new` makes of the library that is no object of a class in VBA. */
 const LIBRARY = new Set(['Date', 'RegExp', 'Error', 'Promise', 'String', 'Number', 'Boolean']);
 
+/** The type of a field that need not have a value: only a Variant holds undefined. */
+const leftOut = (t: VbaType): VbaType =>
+	t.object || t.list || t.array || t.name === 'Variant' ? t : { ...t, missing: true };
+
 /** The type a hand-written field without an annotation has from its initial value. */
 export function initialType(
 	v: B.Expression | null | undefined,
@@ -228,7 +232,8 @@ export function classInfoOf(
 			const own = p.type === 'TSParameterProperty' ? p.parameter : null;
 			const id = own?.type === 'AssignmentPattern' ? own.left : own;
 			if (id?.type !== 'Identifier') continue;
-			add(id.name, 'field', heldArray(returnType(id.typeAnnotation, types) ?? VARIANT));
+			const said = heldArray(returnType(id.typeAnnotation, types) ?? VARIANT);
+			add(id.name, 'field', id.optional ? leftOut(said) : said);
 		}
 		if (m.type === 'ClassProperty' && !m.computed && m.key.type === 'Identifier') {
 			const isEvent =
@@ -242,7 +247,13 @@ export function classInfoOf(
 			add(
 				m.key.name,
 				isEvent ? 'event' : 'field',
-				isEvent ? null : handwritten ? heldArray(declared) : declared,
+				isEvent
+					? null
+					: !handwritten
+						? declared
+						: m.optional
+							? leftOut(heldArray(declared))
+							: heldArray(declared),
 			);
 		} else if (
 			m.type === 'ClassMethod' &&
@@ -266,7 +277,8 @@ export function classInfoOf(
 				const id = p.parameter.type === 'AssignmentPattern' ? p.parameter.left : p.parameter;
 				if (id.type !== 'Identifier') continue;
 				const type = returnType(id.typeAnnotation, types);
-				add(id.name, 'field', type && heldArray(type));
+				const said = type && heldArray(type);
+				add(id.name, 'field', said && id.optional ? leftOut(said) : said);
 			}
 	}
 	const implementsList = (d.implements ?? []).flatMap((i) =>

@@ -148,6 +148,7 @@ export class LambdaSite {
 				`Apply(${args.map((a, k) => `Optional ${changed.has(k) ? 'ByRef' : 'ByVal'} ${a} As Variant`).join(', ')})`,
 				(k) => args[k] as string,
 				(from) => `${support}.RestItems(${args.slice(from).join(', ')})`,
+				(k) => `If IsMissing(${args[k]}) Then ${args[k]} = Empty`,
 			),
 		);
 		if (!this.ctx.generated.support.appliesAll) return out;
@@ -164,11 +165,15 @@ export class LambdaSite {
 		return out;
 	}
 
-	/** A member of the dispatcher: `item` gives an argument, and `items` those from a place on. */
+	/**
+	 * A member of the dispatcher: `item` gives an argument, `items` those from a place on, and
+	 * `given` the statement that makes one that was left out Empty.
+	 */
 	private calls(
 		head: string,
 		item: (at: number) => string,
 		items: (from: number) => string,
+		given?: (at: number) => string,
 	): string[] {
 		const i = this.ctx.options.indent;
 		const support = this.ctx.generated.support.name;
@@ -184,6 +189,7 @@ export class LambdaSite {
 			if (rest) own.push(items(count - 1));
 			const list = [...(t.env ? ['Env'] : []), ...own].join(', ');
 			out.push(`${i.repeat(2)}Case ${t.id}`);
+			if (given) out.push(...t.params.maybe.map((k) => i.repeat(3) + given(k)));
 			out.push(
 				t.returns
 					? `${i.repeat(3)}${support}.LetAny result, ${t.procedure}(${list})`

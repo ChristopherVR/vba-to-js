@@ -107,9 +107,9 @@ Finally:
     Dim parts As Variant
     parts = pair
     Dim u As Variant
-    Set u = parts(0)
+    TsSupport.LetAny u, TsSupport.ArrayItem(parts, 0)
     Dim d As Variant
-    Set d = parts(1)
+    TsSupport.LetAny d, TsSupport.ArrayItem(parts, 1)
     Debug.Print TsSupport.ToText(u.takeNext.value) & " " & TsSupport.ToText(u.takeNext.value) & " " & TsSupport.ToText(d.takeNext.value) & " " & TsSupport.ToText(u.takeNext.value)
     Dim v As Variant
     For Each v In later
@@ -473,6 +473,23 @@ Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) A
         End If
     Next
     ArrayPush = n
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
 End Function
 
 ' The largest of the values (Math.max), looking inside arrays; Empty when there are none.

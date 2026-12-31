@@ -4,6 +4,7 @@
 // `a[i][j]` is `a(i, j)`. Members with a substitute (`xs.length`, `Math.PI`, `obj.key` of a
 // Dictionary, `s[i]` of a string) are asked of the substitutes first.
 import type * as B from '@babel/types';
+import type { Made } from './desugar/rewrite';
 import { vbaMember } from '../bridge/names';
 import { isCellAddress } from '../bridge/vba-names';
 import { declaredNames, vbaIdentifier } from './own-names';
@@ -126,11 +127,11 @@ export class MemberWriter {
 	private enumMember(name: string, prop: string): Out {
 		const { enumMembers, enumModules } = this.ctx.program;
 		const ambiguous =
-			(enumMembers.get(lower(prop)) ?? 0) > 1 || this.proc.lookup(prop) || this.isDeclared(prop);
+			(enumMembers.get(lower(prop)) ?? 0) > 1 || this.proc.hides(prop) || this.isDeclared(prop);
 		if (!ambiguous) return atom(vbaIdentifier(prop));
 		const member = `${vbaIdentifier(name)}.${vbaMember(prop)}`;
 		// `Dim color As Color`: the variable hides the enum, which its module names.
-		const home = this.proc.lookup(name) && enumModules.get(lower(name));
+		const home = this.proc.hides(name) && enumModules.get(lower(name));
 		return atom(home ? `${home}.${member}` : member);
 	}
 
@@ -175,6 +176,10 @@ export class MemberWriter {
 
 	/** `a[i][j]` is `a(i, j)`: nested indexes of a translated array are one multi-index. */
 	private index(e: B.MemberExpression | B.OptionalMemberExpression): Out {
+		if ((e as Made).loose && this.ctx.handwritten) {
+			const item = this.ctx.generated.support.call('ArrayItem');
+			return atom(`${item}(${this.x.text(e.object)}, ${this.x.text(e.property as B.Expression)})`);
+		}
 		const indices: string[] = [];
 		let base: B.Expression = e;
 		while (

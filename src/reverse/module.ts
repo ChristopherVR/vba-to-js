@@ -158,7 +158,7 @@ export class ModuleWriter {
 			return this.skip(s);
 		const exported = s.type === 'ExportNamedDeclaration';
 		const d = declarationOf(s);
-		const visibility = exported || this.publicFunction(d) ? 'Public' : 'Private';
+		const visibility = exported || this.isPublic(d) ? 'Public' : 'Private';
 		switch (d.type) {
 			case 'FunctionDeclaration': {
 				if (!d.id || isSynthetic(d, this.ctx.program)) return this.skip(s);
@@ -228,7 +228,9 @@ export class ModuleWriter {
 	 * A hand-written function the module's own class modules or function values call: `Public`,
 	 * since a `Private` procedure is out of their reach.
 	 */
-	private publicFunction(d: B.Statement): boolean {
+	private isPublic(d: B.Statement): boolean {
+		// (No parameter of a Public procedure can be of a Private Enum, nor a member of a class.)
+		if (d.type === 'TSEnumDeclaration') return this.ctx.handwritten;
 		if (d.type !== 'FunctionDeclaration' || !d.id || !this.ctx.handwritten) return false;
 		return (
 			this.ctx.info.split.size > 0 ||
@@ -296,10 +298,12 @@ export class ModuleWriter {
 		this.st.heading(d.loc?.start.line, d.members[0]);
 		this.ctx.comments.reached(d.loc?.start.line ?? 0);
 		w.nested(() => {
+			this.st.x.sub.bits.inEnum = true;
 			for (const m of d.members) {
 				const name = this.ctx.name(m.id.type === 'Identifier' ? m.id.name : m.id.value, m.id);
 				this.st.line(m, m.initializer ? `${name} = ${this.st.x.text(m.initializer)}` : name);
 			}
+			this.st.x.sub.bits.inEnum = false;
 			this.st.close(d.loc?.end.line ?? 0);
 		});
 		w.line('End Enum');

@@ -17,7 +17,7 @@
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new CounterClass(...) is a support function that makes the object and calls it
 ' ==== LocalClasses.bas
 Attribute VB_Name = "LocalClasses"
-Private Enum Level
+Public Enum Level
     Low = 1
     High = 5
 End Enum
@@ -28,7 +28,7 @@ Public Sub main()
     counter.inc
     Debug.Print TsSupport.ToText(counter.inc) & " " & TsSupport.ToText(counter.twice) & " " & counter.name
     counter.value = 3
-    Debug.Print CStr(counter.n) & " " & CStr(TsSupport.NewBox(4).area) & " " & TsSupport.ToText(High) & " " & CStr(TsSupport.NewPoint(1, 2).sum)
+    Debug.Print CStr(counter.n) & " " & CStr(TsSupport.NewBox(4).area) & " " & CStr(High) & " " & CStr(TsSupport.NewPoint(1, 2).sum)
 End Sub
 ' ==== Point.cls
 VERSION 1.0 CLASS

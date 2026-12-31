@@ -118,10 +118,10 @@ Public Sub main()
     Dim parts As Variant
     parts = Array(1, 2, Empty, 4, 5)
     Dim first As Variant
-    TsSupport.LetAny first, parts(0)
+    TsSupport.LetAny first, TsSupport.ArrayItem(parts, 0)
     Dim subject As Variant
     Dim value As Variant
-    TsSupport.LetAny subject, parts(2)
+    TsSupport.LetAny subject, TsSupport.ArrayItem(parts, 2)
     If TsSupport.IsNullish(subject) Then
         value = 30
     Else
@@ -138,8 +138,8 @@ Public Sub main()
     b = 2
     Dim parts2 As Variant
     parts2 = Array(b, a)
-    a = parts2(0)
-    b = parts2(1)
+    a = TsSupport.ArrayItem(parts2, 0)
+    b = TsSupport.ArrayItem(parts2, 1)
     Debug.Print CStr(a) & " " & CStr(b)
 
     Dim more
@@ -353,6 +353,23 @@ Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Varia
         ArrayPush out, arr(LBound(arr) + i)
     Next
     ArraySlice = out
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
 End Function
 
 ' Truncate before interpreting a negative offset and clamp before narrowing to Long.

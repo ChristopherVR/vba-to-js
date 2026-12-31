@@ -209,6 +209,30 @@ Public Function LeadingNumber(ByVal value As Variant, ByVal whole As Boolean) As
 	End If
 End Function`,
 	),
+	ToInt32: P(
+		[],
+		`' x | 0: the number without its fraction, as 32 bits with a sign.
+Public Function ToInt32(ByVal n As Double) As Long
+	n = Fix(n)
+	n = n - Int(n / 4294967296#) * 4294967296#
+	If n >= 2147483648# Then n = n - 4294967296#
+	ToInt32 = n
+End Function`,
+	),
+	ShiftLeft: P(
+		['ToInt32'],
+		`' a << b.
+Public Function ShiftLeft(ByVal a As Double, ByVal b As Double) As Long
+	ShiftLeft = ToInt32(ToInt32(a) * 2 ^ (ToInt32(b) And 31))
+End Function`,
+	),
+	ShiftRight: P(
+		['ToInt32'],
+		`' a >> b.
+Public Function ShiftRight(ByVal a As Double, ByVal b As Double) As Long
+	ShiftRight = Int(ToInt32(a) / 2 ^ (ToInt32(b) And 31))
+End Function`,
+	),
 	ShiftRightZero: P(
 		[],
 		`' a >>> b: the number as 32 bits without a sign, moved to the right.

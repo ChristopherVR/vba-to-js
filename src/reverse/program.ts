@@ -4,6 +4,7 @@ import { HELPERS_MODULE } from '../bridge/names';
 import { moduleNameProblem } from '../bridge/vba-names';
 import { DiagnosticBag, START, type Diagnostic } from '../front/diagnostics';
 import { SharedArrays } from './aliases';
+import { LooseItems } from './loose-items';
 import { withoutWaiting } from './async';
 import { restoreOrder } from './first';
 import { ModuleContext } from './context';
@@ -104,6 +105,10 @@ function written(
 	let program = new ProgramInfo(files, resolved.helpersModule, found);
 	if (new SharedArrays(program, names, byHand).run())
 		program = new ProgramInfo(files, resolved.helpersModule, found);
+	new LooseItems(
+		program,
+		byHand.map((f) => f.program),
+	).run();
 	for (const m of program.files) names.reserve(m.name);
 	const generated = new GeneratedModules(names, resolved);
 	const seen = new Set<string>();

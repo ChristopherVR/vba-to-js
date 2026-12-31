@@ -192,13 +192,13 @@ Public Sub groups()
     Debug.Print TsSupport.JsonText(p) & " " & TsSupport.ToText(last)
     Dim byId As Object
     Set byId = TsSupport.NewObject()
-    byId(3) = Array(1)
+    byId("3") = Array(1)
     Dim items13 As Variant
-    items13 = TsSupport.DictGet(byId, 3)
+    items13 = TsSupport.DictGet(byId, "3")
     TsSupport.ArrayPush items13, 2
-    byId(3) = items13
-    TsSupport.JsonStore byId, 7, 3, 0
-    Debug.Print Join(TsSupport.DictGet(byId, 3), ",") & " " & TsSupport.ToText(byId.Exists(3))
+    byId("3") = items13
+    TsSupport.JsonStore byId, 7, "3", 0
+    Debug.Print Join(TsSupport.DictGet(byId, "3"), ",") & " " & TsSupport.ToText(byId.Exists("3"))
 End Sub
 
 Public Sub counts()

@@ -4,6 +4,8 @@
 // not run) go to the substitutes.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from './expressions';
+import { isPlain } from './shapes';
+import { bare } from './substitutes/bare';
 import { isNumber } from './substitutes/numbers';
 import { isNumeric } from './sums';
 import { wide } from './whole-numbers';
@@ -26,6 +28,22 @@ const BINARY: Readonly<Record<string, string>> = {
 	'&&': 'And',
 	'||': 'Or',
 };
+
+/** A literal that Empty is not equal to. */
+function isFilled(e: B.Node): boolean {
+	switch (e.type) {
+		case 'StringLiteral':
+			return e.value !== '';
+		case 'NumericLiteral':
+			return e.value !== 0;
+		case 'BooleanLiteral':
+			return e.value;
+		case 'UnaryExpression':
+			return e.operator === '-' && isFilled(e.argument);
+		default:
+			return false;
+	}
+}
 
 export class OperatorWriter {
 	constructor(private readonly x: ExpressionWriter) {}
@@ -66,7 +84,7 @@ export class OperatorWriter {
 			case '!':
 				return unaryOut('Not', this.x.sub.conditional.truthy(e.argument));
 			case '~':
-				return unaryOut('Not', this.x.write(e.argument));
+				return this.x.sub.bits.not(e) ?? unaryOut('Not', this.x.write(e.argument));
 			case 'void':
 				return atom('Empty');
 			default:
@@ -91,6 +109,19 @@ export class OperatorWriter {
 		return plain ? this.x.write(e) : this.x.sub.library.text(e);
 	}
 
+	/**
+	 * Whether a value may be undefined where the other one is, or may be, 0, "" or False: VBA finds
+	 * Empty equal to those.
+	 */
+	private isLoose(e: B.Expression, other: B.Expression): boolean {
+		if (!this.x.ctx.handwritten || isFilled(other) || isFilled(e)) return false;
+		if (this.x.types.isForeign(e)) return false;
+		const t = this.x.kindOf(e);
+		if (!t || isPlain(t) || (t.missing && !t.object)) return true;
+		const at = bare(e);
+		return at.type === 'MemberExpression' && this.x.sub.collections.json.isLoose(at);
+	}
+
 	binary(e: B.BinaryExpression | B.LogicalExpression): Out {
 		if (e.left.type === 'PrivateName')
 			return this.x.unsupported(
@@ -99,6 +130,8 @@ export class OperatorWriter {
 			);
 		const substituted = this.x.sub.binary(e);
 		if (substituted) return substituted;
+		const bits = this.x.sub.bits.binary(e);
+		if (bits) return bits;
 		if (this.x.ctx.handwritten && e.operator === '+' && this.isText(e))
 			return binaryOut('&', this.joined(e.left), this.joined(e.right));
 		if (this.x.ctx.handwritten && e.operator === '+' && !this.isSum(e)) {
@@ -127,6 +160,11 @@ export class OperatorWriter {
 				if (this.x.isObject(e.left) || this.x.isObject(e.right)) {
 					const is = binaryOut('Is', this.x.asObject(e.left, l), this.x.asObject(e.right, r));
 					return negated ? unaryOut('Not', is) : is;
+				}
+				if (this.isLoose(e.left, e.right) || this.isLoose(e.right, e.left)) {
+					const same = this.x.ctx.generated.support.call('SameValue');
+					const out = atom(`${same}(${l.text}, ${r.text})`);
+					return negated ? unaryOut('Not', out) : out;
 				}
 				return binaryOut(negated ? '<>' : '=', l, r);
 			}

@@ -45,9 +45,9 @@ Private COUNT As String
 Private NAME As String
 Private MAKE As String
 Private Names As Object
-Private Const Slot_First = "first"
-Private Const Slot_Second = "second"
-Private Enum Level
+Public Const Slot_First = "first"
+Public Const Slot_Second = "second"
+Public Enum Level
     Low = 1
     High
 End Enum

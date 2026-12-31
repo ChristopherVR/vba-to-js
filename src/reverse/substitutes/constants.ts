@@ -14,7 +14,10 @@ export class ModuleConstants {
 		e: B.MemberExpression | B.OptionalMemberExpression,
 	): { name: string; type: VbaType | null } | null {
 		const o = e.object;
-		if (o.type !== 'Identifier' || this.x.proc.locals.has(o.name.toLowerCase())) return null;
+		if (o.type !== 'Identifier') return null;
+		const { proc } = this.x;
+		// (`mode` hides no enum `Mode`.)
+		if (proc.locals.has(o.name.toLowerCase()) && proc.lookup(o.name)) return null;
 		const key =
 			!e.computed && e.property.type === 'Identifier'
 				? e.property.name

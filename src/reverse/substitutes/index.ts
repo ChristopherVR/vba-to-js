@@ -10,6 +10,7 @@ import { className } from './constructor-of';
 import { atom, PREC, type Out } from '../syntax';
 import { VARIANT, type VbaType } from '../types';
 import { BigInts } from './bigint';
+import { Bits } from './bits';
 import { CallbackWriter } from './callbacks';
 import { CollectionWriter } from './collections';
 import { ConditionalWriter } from './conditional';
@@ -46,6 +47,7 @@ export class Substitutes {
 	readonly constants: ModuleConstants;
 	readonly regexps: RegularExpressions;
 	readonly bigints: BigInts;
+	readonly bits: Bits;
 	readonly support: SupportCalls;
 	readonly responses: Responses;
 	readonly dates: Dates;
@@ -69,6 +71,7 @@ export class Substitutes {
 		this.constants = new ModuleConstants(x);
 		this.regexps = new RegularExpressions(x);
 		this.bigints = new BigInts(x);
+		this.bits = new Bits(x);
 		this.support = new SupportCalls(x);
 		this.responses = new Responses(x);
 		this.dates = new Dates(x);

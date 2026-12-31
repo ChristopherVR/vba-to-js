@@ -1,0 +1,665 @@
+' warning substitute 2:1 An enum is no value in VBA: ModeBMembers is a Dictionary of its members, for the code that looks one up
+' warning substitute 6:1 An enum is no value in VBA: ModeCMembers is a Dictionary of its members, for the code that looks one up
+' warning substitute 10:1 An enum is no value in VBA: ColorDMembers is a Dictionary of its members, for the code that looks one up
+' warning substitute 15:1 An enum is no value in VBA: ColorEMembers is a Dictionary of its members, for the code that looks one up
+' warning substitute 36:1 An enum is no value in VBA: LevelJMembers is a Dictionary of its members, for the code that looks one up
+' warning substitute 40:1 An enum is no value in VBA: ColorKMembers is a Dictionary of its members, for the code that looks one up
+' warning substitute 71:1 An enum is no value in VBA: SMMembers is a Dictionary of its members, for the code that looks one up
+' warning substitute 92:1 An enum is no value in VBA: ColorOMembers is a Dictionary of its members, for the code that looks one up
+' warning substitute 71:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 1:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 87:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 92:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 1:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 2:1 A string enum is one constant per member (Color.Red is Color_Red)
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 6:1 A string enum is one constant per member (Color.Red is Color_Red)
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 23:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 24:1 A string enum is one constant per member (Color.Red is Color_Red)
+' warning substitute 28:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 29:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 30:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 45:1 A VBA class is a module of its own: BoxK is written as a class module beside this one
+' warning substitute 59:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 61:2 reduce is a loop over the array, with the callback written in place
+' warning substitute 75:1 A VBA class is a module of its own: MachM is written as a class module beside this one
+' warning substitute 107:2 for ... in over an object or Map is For Each over the Dictionary's Keys
+' warning substitute 115:16 filter is a loop over the array, with the callback written in place
+' warning substitute 123:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 135:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 142:16 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 156:4 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 157:4 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 158:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 170:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 170:40 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 174:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 1:1 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 1:1 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 1:1 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 1:1 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 23:40 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 28:39 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 29:14 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 1:1 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 1:1 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 1:1 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 1:1 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 46:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 52:10 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 76:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 77:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 80:12 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 84:10 map is a loop over the array, with the callback written in place
+' warning substitute 1:1 Visual Basic refuses sub as the name of something a project declares: it is SubValue
+' warning substitute 1:1 Visual Basic refuses next as the name of something a project declares: it is nextValue
+' ==== EnumValues.bas
+Attribute VB_Name = "EnumValues"
+Public initialised As Boolean
+Public Enum SM
+    Idle
+    Busy
+End Enum
+Public SMMembers As Object
+Public Enum EN
+    X = 1
+    Y = X * 2
+    Z = Y + X
+End Enum
+Public Enum ColorO
+    Red = 1
+    Green
+    Blue
+End Enum
+Private ColorOMembers As Object
+Public Const ModeB_A = "a"
+Public Const ModeB_B = "b"
+Private ModeBMembers As Object
+Public Const ModeC_A = "a"
+Public Const ModeC_B = "b"
+Private ModeCMembers As Object
+Public Enum ColorD
+    Red
+    Green = 5
+    Blue
+End Enum
+Private ColorDMembers As Object
+Public Enum ColorE
+    Red
+    Green
+End Enum
+Private ColorEMembers As Object
+Public Enum ColorF
+    Red = 1
+    Green
+End Enum
+Private labelF As Object
+Public Const ModeG_A = "a"
+Public Const ModeG_B = "b"
+Private labelG As Object
+Private DirH As Object
+Public Enum EI
+    X = 1
+    Y = X * 2
+    Z = Y + X
+End Enum
+Public Enum LevelJ
+    Low = 1
+    High = 10
+End Enum
+Private LevelJMembers As Object
+Public Enum ColorK
+    Red = 1
+    Green
+End Enum
+Private ColorKMembers As Object
+Public Const LIMITK = 5
+Public Enum OpL
+    Add
+    SubValue
+End Enum
+Public Function totalL(ByRef steps As Variant) As Double
+    If Not initialised Then Initialise
+    Dim result As Variant
+    Dim i As Long
+    result = 0
+    For i = LBound(steps) To UBound(steps)
+        Dim acc As Variant
+        TsSupport.LetAny acc, result
+        Dim s As Object
+        Set s = steps(i)
+        Select Case s("op")
+            Case Add
+                TsSupport.LetAny result, acc + s("n")
+                GoTo Returned
+            Case SubValue
+                result = acc - s("n")
+                GoTo Returned
+            Case Else
+                TsSupport.LetAny result, acc
+                GoTo Returned
+        End Select
+Returned:
+    Next
+    totalL = result
+End Function
+Public Function case1() As String
+    If Not initialised Then Initialise
+    case1 = TsSupport.JoinText(ModeBMembers.Items, ",") & TsSupport.JoinText(ModeBMembers.Keys, ",") & TsSupport.ToText(TsSupport.ArrayIndexOf(ModeBMembers.Items, "b") >= 0)
+End Function
+Public Function case2() As String
+    If Not initialised Then Initialise
+    Dim s As String
+    Dim m As Variant
+    For Each m In ModeCMembers.Items
+        s = s & TsSupport.ToText(m)
+    Next
+    Dim k As Variant
+    For Each k In ModeCMembers.Keys
+        s = s & k
+    Next
+    case2 = s
+End Function
+Public Function case3() As String
+    If Not initialised Then Initialise
+    Const c As Long = ColorD.Blue
+    case3 = TsSupport.ToText(TsSupport.Add(TsSupport.Add(TsSupport.DictGet(ColorDMembers, CStr(c)), TsSupport.DictGet(ColorDMembers, "0")), TsSupport.DictGet(ColorDMembers, CStr(ColorD.Green)))) & TsSupport.ToText(TsSupport.DictGet(ColorDMembers, "9")) & ColorD.Red
+End Function
+Public Function case4() As String
+    If Not initialised Then Initialise
+    Dim items As Variant
+    items = ColorEMembers.Keys
+    Dim kept As Variant
+    Dim result As Boolean
+    Dim i As Long
+    kept = Array()
+    For i = LBound(items) To UBound(items)
+        Dim k As Variant
+        TsSupport.LetAny k, items(i)
+        result = TsSupport.IsNotNumber(TsSupport.NumberOrNull(k))
+        If result Then TsSupport.ArrayPush kept, items(i)
+    Next
+    Dim names
+    names = kept
+    case4 = TsSupport.JoinText(names, ",")
+End Function
+Public Function case5() As String
+    If Not initialised Then Initialise
+    Const c = ColorF.Green
+    case5 = TsSupport.Add(TsSupport.Add(TsSupport.DictGet(labelF, CStr(c)), TsSupport.DictGet(labelF, CStr(ColorF.Red))), TsSupport.ArrayLength(labelF.Keys))
+End Function
+Public Function case6() As String
+    If Not initialised Then Initialise
+    Dim f As Object
+    Set f = TsSupport.MakeFunction(New EnumValuesFn, 1, Nothing)
+    case6 = TsSupport.Add(f.Apply(ModeG_A), f.Apply(ModeG_B))
+End Function
+
+Public Function TsLambdacase6f(ByVal mode As String) As String
+    If Not initialised Then Initialise
+    Select Case mode
+        Case ModeG_A
+            TsLambdacase6f = "x" & TsSupport.ToText(TsSupport.DictGet(labelG, mode))
+        Case ModeG_B
+            TsLambdacase6f = TsSupport.DictGet(labelG, mode)
+    End Select
+End Function
+
+Public Function case7() As String
+    If Not initialised Then Initialise
+    Dim dir As Variant
+    dir = DirH("Up")
+    Dim f As Object
+    Set f = TsSupport.MakeFunction(New EnumValuesFn, 2, Nothing)
+    case7 = TsSupport.ToText(TsSupport.Add(TsSupport.Add(dir, f.Apply(dir)), f.Apply(DirH("Down")))) & Join(DirH.Items, ",")
+End Function
+
+Public Function TsLambdacase7f(ByVal d As Variant) As String
+    If Not initialised Then Initialise
+    TsLambdacase7f = IIf(TsSupport.SameValue(d, DirH("Down")), "down", "up")
+End Function
+
+Public Function case8() As String
+    If Not initialised Then Initialise
+    case8 = Join(Array(EI.X, EI.Y, EI.Z), ",")
+End Function
+Public Function case9() As String
+    If Not initialised Then Initialise
+    Dim parse As Object
+    Set parse = TsSupport.MakeFunction(New EnumValuesFn, 3, Nothing)
+    case9 = TsSupport.ToText(parse.Apply("High")) & TsSupport.ToText(parse.Apply("Nope")) & TsSupport.ToText(TsSupport.SameValue(parse.Apply("Low"), Low))
+End Function
+
+Public Function TsLambdacase9parse(ByVal s As String) As Variant
+    If Not initialised Then Initialise
+    Dim value As Variant
+    TsSupport.LetAny value, TsSupport.DictGet(LevelJMembers, s)
+    If IsObject(value) Then Set TsLambdacase9parse = value Else TsLambdacase9parse = value
+End Function
+
+Public Function case10() As String
+    If Not initialised Then Initialise
+    Dim b As BoxK
+    Set b = New BoxK
+    Dim r As Double
+    r = b.n
+    Dim d As ColorK
+    d = b.nextValue
+    Dim e As ColorK
+    e = ColorK.Red
+    e = d
+    case10 = TsSupport.JoinText(Array(r, b.n, d, e, ColorK.Green + 1, TsSupport.DictGet(ColorKMembers, CStr(b.c))), ",")
+End Function
+Public Function case11() As String
+    If Not initialised Then Initialise
+    case11 = totalL(Array(TsSupport.NewObject("op", Add, "n", 5), TsSupport.NewObject("op", SubValue, "n", 2))) & TsSupport.ToText(TsSupport.NewObject("op", Add, "n", 1)("op") = Add)
+End Function
+Public Function case12() As String
+    If Not initialised Then Initialise
+    case12 = TsSupport.NewMachM.go.go.go.text
+End Function
+Public Function case13() As String
+    If Not initialised Then Initialise
+    case13 = Join(Array(EN.X, EN.Y, EN.Z), ",")
+End Function
+Public Function case14() As String
+    If Not initialised Then Initialise
+    Const color = ColorO.Red
+    Dim c2 As ColorO
+    c2 = ColorO.Green
+    Dim f As Object
+    Set f = TsSupport.MakeFunction(New EnumValuesFn, 4, Nothing)
+    case14 = color & "," & ColorO.Green & TsSupport.ToText(c2 = ColorO.Green) & TsSupport.ToText(f.Apply(color)) & TsSupport.ToText(f.Apply(ColorO.Blue))
+End Function
+
+Public Function TsLambdacase14f(ByVal color As ColorO) As String
+    If Not initialised Then Initialise
+    Dim choice As Variant
+    If color = ColorO.Red Then
+        choice = "r"
+    Else
+        TsSupport.LetAny choice, TsSupport.DictGet(ColorOMembers, CStr(color))
+    End If
+    TsLambdacase14f = choice
+End Function
+
+Public Sub main()
+    If Not initialised Then Initialise
+    Debug.Print case1
+    Debug.Print case2
+    Debug.Print case3
+    Debug.Print case4
+    Debug.Print case5
+    Debug.Print case6
+    Debug.Print case7
+    Debug.Print case8
+    Debug.Print case9
+    Debug.Print case10
+    Debug.Print case11
+    Debug.Print case12
+    Debug.Print case13
+    Debug.Print case14
+End Sub
+
+Public Sub Initialise()
+    initialised = True
+    Set ModeBMembers = TsSupport.NewObject("A", ModeB_A, "B", ModeB_B)
+    Set ModeCMembers = TsSupport.NewObject("A", ModeC_A, "B", ModeC_B)
+    Set ColorDMembers = TsSupport.NewObject(CStr(ColorD.Red), "Red", CStr(ColorD.Green), "Green", CStr(ColorD.Blue), "Blue", "Red", ColorD.Red, "Green", ColorD.Green, "Blue", ColorD.Blue)
+    Set ColorEMembers = TsSupport.NewObject(CStr(ColorE.Red), "Red", CStr(ColorE.Green), "Green", "Red", ColorE.Red, "Green", ColorE.Green)
+    Set labelF = TsSupport.NewObject(CStr(ColorF.Red), "R", CStr(ColorF.Green), "G")
+    Set labelG = TsSupport.NewObject(CStr(ModeG_A), "first", CStr(ModeG_B), "second")
+    Set DirH = TsSupport.NewObject("Up", "u", "Down", "d")
+    Set LevelJMembers = TsSupport.NewObject(CStr(Low), "Low", CStr(High), "High", "Low", Low, "High", High)
+    Set ColorKMembers = TsSupport.NewObject(CStr(ColorK.Red), "Red", CStr(ColorK.Green), "Green", "Red", ColorK.Red, "Green", ColorK.Green)
+    Set SMMembers = TsSupport.NewObject(CStr(Idle), "Idle", CStr(Busy), "Busy", "Idle", Idle, "Busy", Busy)
+    Set ColorOMembers = TsSupport.NewObject(CStr(ColorO.Red), "Red", CStr(ColorO.Green), "Green", CStr(ColorO.Blue), "Blue", "Red", ColorO.Red, "Green", ColorO.Green, "Blue", ColorO.Blue)
+End Sub
+' ==== BoxK.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "BoxK"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public c As ColorK
+Public Property Get n() As Double
+    n = IIf(c = ColorK.Red, EnumValues.LIMITK, 0)
+End Property
+Public Function nextValue(Optional ByVal c As ColorK = ColorK.Red) As ColorK
+    Me.c = c
+    Dim choice As Long
+    If c = ColorK.Red Then
+        choice = ColorK.Green
+    Else
+        choice = ColorK.Red
+    End If
+    nextValue = choice
+End Function
+
+Private Sub Class_Initialize()
+    c = ColorK.Green
+End Sub
+' ==== MachM.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "MachM"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Enums as values: names, lists of members, keys, and variables named like their enum.
+Private s As SM
+Private log As Variant
+Public Function go() As MachM
+    If Not EnumValues.initialised Then EnumValues.Initialise
+    TsSupport.ArrayPush log, s
+    Dim choice As Long
+    If s = Idle Then
+        choice = Busy
+    Else
+        choice = Idle
+    End If
+    s = choice
+    Set go = Me
+End Function
+Public Property Get text() As String
+    If Not EnumValues.initialised Then EnumValues.Initialise
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(log))
+    For i = LBound(log) To UBound(log)
+        Dim sValue As SM
+        sValue = log(i)
+        TsSupport.LetAny result, TsSupport.DictGet(EnumValues.SMMembers, CStr(sValue))
+        If IsObject(result) Then Set mapped(i - LBound(log)) = result Else mapped(i - LBound(log)) = result
+    Next
+    text = TsSupport.JoinText(mapped, ">") & TsSupport.ToText(TsSupport.DictGet(EnumValues.SMMembers, CStr(s)))
+End Property
+
+Private Sub Class_Initialize()
+    If Not EnumValues.initialised Then EnumValues.Initialise
+    s = Idle
+    log = Array()
+End Sub
+' ==== EnumValuesFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "EnumValuesFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, EnumValues.TsLambdacase6f(a1)
+        Case 2
+            TsSupport.LetAny result, EnumValues.TsLambdacase7f(a1)
+        Case 3
+            TsSupport.LetAny result, EnumValues.TsLambdacase9parse(a1)
+        Case 4
+            TsSupport.LetAny result, EnumValues.TsLambdacase14f(a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' The position of the first match at or after fromIndex, or -1.
+Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant, Optional ByVal fromIndex As Variant) As Long
+    Dim i As Long, size As Long
+    ArrayIndexOf = -1
+    size = ArrayLength(arr)
+    If size = 0 Then Exit Function
+    For i = Position(fromIndex, size, 0) To size - 1
+        If SameValue(arr(LBound(arr) + i), value) Then
+            ArrayIndexOf = i
+            Exit Function
+        End If
+    Next
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
+End Function
+
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+        Exit Function
+    End If
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
+End Function
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' isNaN(value), where the value may be text or the Null that NumberOrNull gives.
+Public Function IsNotNumber(ByVal value As Variant) As Boolean
+    If VarType(value) = vbString Then
+        IsNotNumber = Trim$(value) <> "" And Not IsNumberText(Trim$(value))
+    Else
+        IsNotNumber = IsEmpty(value) Or Not (IsNumeric(value) Or VarType(value) = vbDate)
+    End If
+End Function
+
+' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
+Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        Add = a + b
+    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
+        Add = ToText(a) & ToText(b)
+    ElseIf IsNull(a) Or IsNull(b) Then
+        Add = Null
+    Else
+        Add = ToNumber(a) + ToNumber(b)
+    End If
+End Function
+
+' Number(value) in code that asks whether it is NaN, which Null stands for.
+Public Function NumberOrNull(ByVal value As Variant) As Variant
+    If IsNotNumber(value) Then NumberOrNull = Null Else NumberOrNull = ToNumber(value)
+End Function
+
+' A new MachM, for a use of one of its members where it is made (VBA has no (New C).Member).
+Public Function NewMachM() As MachM
+    Set NewMachM = New MachM
+End Function

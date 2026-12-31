@@ -166,6 +166,8 @@ export class ExpressionWriter {
 		const prelude = this.proc.prelude.length;
 		const reported = this.ctx.bag.items.length;
 		const was = this.probing;
+		// (What is declared in lines that nobody keeps is not declared.)
+		const forget = this.proc.mark();
 		this.probing = true;
 		let text = '';
 		try {
@@ -174,6 +176,7 @@ export class ExpressionWriter {
 			});
 		} finally {
 			this.probing = was;
+			forget();
 			this.proc.prelude.length = prelude;
 			this.ctx.bag.items.length = reported;
 		}

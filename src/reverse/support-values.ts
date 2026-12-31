@@ -113,9 +113,9 @@ Public Function FromEntries(ByVal pairs As Variant) As Object
 	For Each pair In pairs
 		lo = LBound(pair)
 		If IsObject(pair(lo + 1)) Then
-			Set d(pair(lo)) = pair(lo + 1)
+			Set d(CStr(pair(lo))) = pair(lo + 1)
 		Else
-			d(pair(lo)) = pair(lo + 1)
+			d(CStr(pair(lo))) = pair(lo + 1)
 		End If
 	Next
 	Set FromEntries = d
@@ -188,6 +188,13 @@ Public Function JoinText(ByVal items As Variant, ByVal separator As String) As S
 			JoinText = JoinText & ToText(items(i))
 		End If
 	Next
+End Function`,
+	),
+	IsFinite: P(
+		[],
+		`' Whether a value is a number (Number.isFinite(x)) other than the largest, which stands for Infinity.
+Public Function IsFinite(ByVal value As Variant) As Boolean
+	If IsNumeric(value) And VarType(value) <> vbString And VarType(value) <> vbBoolean And Not IsEmpty(value) Then IsFinite = Abs(value) < 1.79769313486231E+308
 End Function`,
 	),
 	IsInteger: P(

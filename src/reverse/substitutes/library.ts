@@ -54,6 +54,9 @@ const STRING_ONLY = new Set([
 	'localeCompare',
 ]);
 
+/** Methods only numbers have. */
+const NUMBER_ONLY = new Set(['toFixed', 'toPrecision', 'toExponential']);
+
 /** Methods that strings and arrays share, with what decides when it runs. */
 const AMBIGUOUS: ReadonlyMap<string, string> = new Map([
 	['includes', 'Includes'],
@@ -149,6 +152,8 @@ export class LibraryWriter {
 		// ones, else decided when it runs.
 		if (ARRAY_ONLY.has(name)) return this.arrays.call(e, name, o);
 		if (STRING_ONLY.has(name)) return this.strings.call(e, name, this.x.write(o));
+		if (NUMBER_ONLY.has(name) && !this.x.ctx.program.keys.isKey(name))
+			return this.numbers.method(name, o, args);
 		if (name === 'lastIndexOf') {
 			if (e.arguments.length > 2 || e.arguments.some((arg) => arg.type === 'SpreadElement'))
 				return this.x.unsupported(e, 'Dynamic lastIndexOf accepts at most two scalar arguments');
@@ -221,6 +226,7 @@ export class LibraryWriter {
 		if (t?.list || (!t && this.handwritten && ARRAY_ONLY.has(name)))
 			return this.arrays.resultType(name, t);
 		if (isNumber(t?.name ?? '') && (name === 'toFixed' || name === 'toString')) return STRING;
+		if (this.handwritten && isDynamicReceiver(t) && NUMBER_ONLY.has(name)) return STRING;
 		if (!t && this.handwritten && name === 'includes') return BOOLEAN;
 		if (!t && this.handwritten && name === 'indexOf') return LONG;
 		if (this.handwritten && name === 'lastIndexOf' && isDynamicReceiver(t)) return LONG;

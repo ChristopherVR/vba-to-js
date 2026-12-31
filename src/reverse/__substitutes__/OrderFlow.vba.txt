@@ -196,14 +196,14 @@ Continue2:
     xs = Array(4, 5, 6, 0, 9)
     Dim k As Long
     k = 0
-    Dim v As Long
+    Dim v As Double
     v = xs(k)
     Do
         Dim old3 As Long
         old3 = k
         k = k + 1
-        v = xs(old3)
-        If Not v <> 0 Then Exit Do
+        v = TsSupport.ArrayItem(xs, old3)
+        If Not Not TsSupport.SameValue(v, 0) Then Exit Do
         Debug.Print "for" & " " & CStr(k) & " " & CStr(v)
     Loop
     k = 0
@@ -237,13 +237,12 @@ Continue2:
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
     For i2 = LBound(xs) To UBound(xs)
-        Dim v2 As Double
-        v2 = xs(i2)
+        v = xs(i2)
         k = i2 - LBound(xs)
         Dim old5 As Long
         old5 = env.c
         env.c = env.c + 1
-        result = v2 + old5 - env.c + k
+        result = v + old5 - env.c + k
         If IsObject(result) Then Set mapped(i2 - LBound(xs)) = result Else mapped(i2 - LBound(xs)) = result
     Next
     Debug.Print TsSupport.JoinText(mapped, ",") & " " & CStr(env.c)
@@ -595,6 +594,35 @@ Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) A
         End If
     Next
     ArrayPush = n
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
 End Function
 
 ' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).

@@ -1,0 +1,251 @@
+// Items past the end of an array. TypeScript reads one as undefined and makes the array longer when
+// one is stored; VBA raises error 9 for both. This pass marks where a program counts on that: a read
+// whose value is tested (`xs[i] ?? 0`, `tokens[at] === '('`), and a store into an array that starts
+// empty (`xs[n] = true`). Everything else stays an index, which is plainer and tells a mistake.
+import type * as B from '@babel/types';
+import { plain } from './array-changes';
+import { find, isNode, type Made } from './desugar/rewrite';
+import type { Binding } from './desugar/steps/bindings';
+import { Emptied } from './emptied';
+import { MovingEnds } from './moving-ends';
+import { Parents } from './parents';
+import type { ProgramInfo } from './program-info';
+import { StaticTypes } from './static-types';
+
+type Item = B.MemberExpression | B.OptionalMemberExpression;
+
+const EQUAL = /^[!=]==?$/;
+
+/** An expression as a text that is the same for the same expression. */
+export const textOf = (e: B.Node): string =>
+	JSON.stringify(plain(e), (k, v: unknown) =>
+		/^(?:loc|from|start|end|extra|\w+Comments|loose|grows)$/.test(k)
+			? undefined
+			: isNode(v)
+				? plain(v)
+				: v,
+	);
+
+const allowsNothing = (n: B.Node | null | undefined): boolean => {
+	const t = n?.type === 'TSTypeAnnotation' ? n.typeAnnotation : n;
+	if (t?.type === 'TSParenthesizedType') return allowsNothing(t.typeAnnotation);
+	return t?.type === 'TSUnionType' && t.types.some((x) => x.type === 'TSUndefinedKeyword');
+};
+
+const isLength = (e: B.Node, of?: string): boolean =>
+	e.type === 'MemberExpression' &&
+	!e.computed &&
+	e.property.type === 'Identifier' &&
+	e.property.name === 'length' &&
+	(of === undefined || textOf(e.object) === of);
+
+export class LooseItems {
+	private readonly types: StaticTypes;
+	private readonly emptied: Emptied;
+	private readonly parents: Parents;
+
+	constructor(
+		program: ProgramInfo,
+		private readonly programs: readonly B.Program[],
+	) {
+		this.types = new StaticTypes(program, programs);
+		this.emptied = new Emptied(this.types, programs);
+		this.parents = new Parents(programs);
+	}
+
+	run(): void {
+		for (const program of this.programs) {
+			const items = find(
+				program,
+				(n): n is Item =>
+					/^(?:Optional)?MemberExpression$/.test(n.type) &&
+					(n as Item).computed &&
+					this.isItem(n as Item),
+			);
+			const stores = new Set<Item>();
+			for (const n of items) if (this.isStored(n)) stores.add(n);
+			for (const n of items)
+				if (!stores.has(n) && this.isAsked(n) && !this.isWithin(n, false)) (n as Made).loose = true;
+			for (const n of stores) if (this.grows(n, items)) (n as Made).grows = true;
+		}
+		new MovingEnds(this.types, this.parents, this.programs).run();
+	}
+
+	/** `xs[i]` of an array whose length its type does not tell. */
+	private isItem(n: Item): boolean {
+		const t = this.types.of(n.object);
+		if (!t?.list) return false;
+		const { property: p } = n;
+		if (p.type === 'NumericLiteral' && t.shape?.field(String(p.value))) return false;
+		return p.type !== 'StringLiteral';
+	}
+
+	/** The node around an expression, and the expression as that has it. */
+	private outside(n: B.Node): { at: B.Node; around: B.Node | undefined } {
+		let at = n;
+		let around = this.parents.of(at);
+		while (around && plain(around) !== around) {
+			at = around;
+			around = this.parents.of(at);
+		}
+		return { at, around };
+	}
+
+	private isStored(n: Item): boolean {
+		const { at, around: p } = this.outside(n);
+		return (
+			p?.type === 'AssignmentExpression' && p.left === at && /^(?:\?\?|\|\|)?=$/.test(p.operator)
+		);
+	}
+
+	/** Whether the program does something else when there is no such item. */
+	private isAsked(n: B.Node): boolean {
+		const { at, around: p } = this.outside(n);
+		switch (p?.type) {
+			case 'LogicalExpression':
+				return p.left === at || (p.operator !== '??' && this.isAsked(p));
+			case 'BinaryExpression':
+				return EQUAL.test(p.operator);
+			case 'UnaryExpression':
+				return p.operator === '!' || p.operator === 'typeof';
+			case 'IfStatement':
+			case 'WhileStatement':
+			case 'DoWhileStatement':
+			case 'ForStatement':
+			case 'ConditionalExpression':
+				return p.test === at || (p.type === 'ConditionalExpression' && this.isAsked(p));
+			case 'OptionalMemberExpression':
+				return p.object === at && p.optional;
+			case 'OptionalCallExpression':
+				return p.callee === at && p.optional;
+			case 'VariableDeclarator':
+				return p.init === at && this.isTested(p.id);
+			case 'AssignmentExpression':
+				if (p.right !== at || p.operator !== '=') return false;
+				return this.isTested(p.left) || this.isAsked(p);
+			case 'ReturnStatement':
+				return this.givesNothing(p);
+			case 'ArrowFunctionExpression':
+				return p.body === at && allowsNothing(p.returnType);
+			case 'CallExpression':
+				return this.takesNothing(p, p.arguments.indexOf(at as B.Expression));
+			default:
+				return false;
+		}
+	}
+
+	private givesNothing(n: B.Node): boolean {
+		const f = this.parents.functionOf(n) as B.FunctionDeclaration | undefined;
+		return !!f && allowsNothing(f.returnType);
+	}
+
+	/** Whether the parameter that gets an argument may be left out. */
+	private takesNothing(call: B.CallExpression, at: number): boolean {
+		const b = at < 0 ? undefined : this.types.binding(call.callee);
+		if (b?.kind !== 'function') return false;
+		const p = (b.node as B.FunctionDeclaration).params[at];
+		if (p?.type === 'AssignmentPattern') return true;
+		return p?.type === 'Identifier' && (!!p.optional || allowsNothing(p.typeAnnotation));
+	}
+
+	/** Whether a variable may have nothing: its type says so, or the program looks. */
+	private isTested(v: B.Node): boolean {
+		if (v.type !== 'Identifier') return false;
+		const b = this.types.binding(v);
+		if (!b) return false;
+		const own = b.node.type === 'VariableDeclarator' ? b.node.id : b.node;
+		if (own.type === 'Identifier' && own.typeAnnotation) return allowsNothing(own.typeAnnotation);
+		return b.uses.some((u) => !u.write && this.isLookedAt(u.id));
+	}
+
+	private isLookedAt(use: B.Node): boolean {
+		const { at, around: p } = this.outside(use);
+		if (p?.type === 'BinaryExpression') {
+			const other = plain(p.left === at ? p.right : p.left);
+			return (
+				EQUAL.test(p.operator) &&
+				(other.type === 'NullLiteral' ||
+					(other.type === 'Identifier' && other.name === 'undefined'))
+			);
+		}
+		return /^(?:Declarator|Assignment|Call|Return)/.test(p?.type ?? '') ? false : this.isAsked(use);
+	}
+
+	/**
+	 * Whether the index is the counter of a loop that ends with the array. For a store (`strict`) the
+	 * loop has to name the array; a read is also taken as inside when nothing says otherwise.
+	 */
+	private isWithin(n: Item, strict: boolean): boolean {
+		const key = plain(n.property);
+		const [counter, by] =
+			key.type === 'BinaryExpression' &&
+			/^[-+]$/.test(key.operator) &&
+			key.right.type === 'NumericLiteral'
+				? [plain(key.left), key.operator === '-' ? -key.right.value : key.right.value]
+				: [key, 0];
+		const b = counter.type === 'Identifier' ? this.types.binding(counter) : undefined;
+		const { loop } = b ?? {};
+		if (!b?.header || loop?.type !== 'ForStatement' || loop.test?.type !== 'BinaryExpression')
+			return false;
+		const { left, operator, right } = loop.test;
+		if (plain(left) !== left || left.type !== 'Identifier' || left.name !== b.name) return false;
+		if (/^>=?$/.test(operator)) return !strict && by <= 0;
+		if (!/^<=?$/.test(operator)) return false;
+		if (by < 0 && !(this.start(b) >= -by)) return false;
+		return this.endsWith(right, textOf(n.object), by + (operator === '<=' ? 1 : 0), strict);
+	}
+
+	/** Whether an index counts up in a loop. */
+	private isCounted(key: B.Node): boolean {
+		const b = key.type === 'Identifier' ? this.types.binding(key) : undefined;
+		if (!b?.header || b.loop?.type !== 'ForStatement') return false;
+		const { test } = b.loop;
+		return test?.type === 'BinaryExpression' && /^<=?$/.test(test.operator);
+	}
+
+	private start(b: Binding): number {
+		const init = b.node.type === 'VariableDeclarator' ? b.node.init : null;
+		return init?.type === 'NumericLiteral' ? init.value : -1;
+	}
+
+	private endsWith(end: B.Node, list: string, by: number, strict: boolean): boolean {
+		const e = plain(end);
+		if (isLength(e, list)) return by <= 0;
+		if (e.type === 'BinaryExpression' && e.operator === '-' && e.right.type === 'NumericLiteral')
+			return this.endsWith(e.left, list, by - e.right.value, strict);
+		if (e.type === 'Identifier') {
+			const b = this.types.binding(e);
+			const init = b?.node.type === 'VariableDeclarator' ? b.node.init : null;
+			if (init && isLength(plain(init), list)) return by <= 0;
+			if (init && isLength(plain(init))) return false;
+		}
+		return !strict && by <= 0 && !isLength(e);
+	}
+
+	/** Whether a store may be past the end of the array. */
+	private grows(n: Item, items: readonly Item[]): boolean {
+		const key = plain(n.property);
+		if (isLength(key, textOf(n.object))) return true;
+		if (this.isWithin(n, true) || this.isRead(n, items)) return false;
+		// `const fib = [0, 1]; for (let i = 2; i < n; i++) fib[i] = ...`
+		return this.emptied.isShort(n, this.isCounted(key));
+	}
+
+	/** Whether the function has read the item just before, so it is there. */
+	private isRead(n: Item, items: readonly Item[]): boolean {
+		const home = this.parents.functionOf(n);
+		const text = textOf(n);
+		const end = n.start ?? -1;
+		return items.some((r) => {
+			const start = r.start ?? Infinity;
+			if (r === n || (r as Made).loose || start >= end || this.isStored(r)) return false;
+			if (this.parents.functionOf(r) !== home || textOf(r) !== text) return false;
+			const names = find(n.property, (x): x is B.Identifier => x.type === 'Identifier');
+			return !names.some((x) =>
+				this.types
+					.binding(x)
+					?.uses.some((u) => u.write && (u.id.start ?? 0) > start && (u.id.start ?? 0) < end),
+			);
+		});
+	}
+}

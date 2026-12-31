@@ -142,9 +142,9 @@ Public Sub main()
     Dim parts As Variant
     parts = s.items5
     Dim first As Variant
-    TsSupport.LetAny first, parts(0)
+    TsSupport.LetAny first, TsSupport.ArrayItem(parts, 0)
     Dim second As Variant
-    TsSupport.LetAny second, parts(1)
+    TsSupport.LetAny second, TsSupport.ArrayItem(parts, 1)
     Dim items13 As Variant
     Dim items12 As Variant
     items12 = s.items5
@@ -335,7 +335,7 @@ Private Sub items5Fill(ByRef given As Variant)
     Dim test As Boolean
     test = False
     If TsSupport.ArrayLength(given) = 1 Then
-        test = TsSupport.TypeOfValue(given(0)) = "number"
+        test = TsSupport.TypeOfValue(TsSupport.ArrayItem(given, 0)) = "number"
     End If
     If test Then
         items5 = TsSupport.NewArray(given(0))
@@ -413,7 +413,7 @@ Private Sub items5Fill(ByRef given As Variant)
     Dim test As Boolean
     test = False
     If TsSupport.ArrayLength(given) = 1 Then
-        test = TsSupport.TypeOfValue(given(0)) = "number"
+        test = TsSupport.TypeOfValue(TsSupport.ArrayItem(given, 0)) = "number"
     End If
     If test Then
         items5 = TsSupport.NewArray(given(0))
@@ -820,6 +820,14 @@ Public Function ArrayAt(ByRef arr As Variant, Optional ByVal index As Variant) A
     i = ElementIndex(index, ArrayLength(arr), True)
     If i < 0 Then Exit Function
     If IsObject(arr(LBound(arr) + i)) Then Set ArrayAt = arr(LBound(arr) + i) Else ArrayAt = arr(LBound(arr) + i)
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
 End Function
 
 ' A finite zero-based element position, or -1 when outside the string or array.

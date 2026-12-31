@@ -15,6 +15,8 @@ export interface Parameters {
 	readonly rest: boolean;
 	/** The arrays among them that the function changes, by their place. */
 	readonly changed: readonly number[];
+	/** Those that may be undefined: a missing Variant is not Empty in VBA. */
+	readonly maybe: readonly number[];
 }
 
 /** Whether a function may change an array it gets, or gives the caller's variable another one. */
@@ -41,6 +43,13 @@ export const isArrayType = (t: B.Node | null | undefined): boolean =>
 		t.typeName.type === 'Identifier' &&
 		t.typeName.name === 'Array');
 
+/** Whether a parameter's own type lets it be undefined. */
+const mayBeUndefined = (t: B.Node | null | undefined): boolean =>
+	t?.type === 'TSUnknownKeyword' ||
+	t?.type === 'TSAnyKeyword' ||
+	t?.type === 'TSUndefinedKeyword' ||
+	(t?.type === 'TSUnionType' && t.types.some(mayBeUndefined));
+
 export function parametersOf(fn: Pick<FunctionLike, 'params' | 'body'>): Parameters {
 	const changed = fn.params.flatMap((p, i) => {
 		const own = p.type === 'TSParameterProperty' ? p.parameter : p;
@@ -52,7 +61,16 @@ export function parametersOf(fn: Pick<FunctionLike, 'params' | 'body'>): Paramet
 			? [i]
 			: [];
 	});
-	return { count: fn.params.length, rest: fn.params.at(-1)?.type === 'RestElement', changed };
+	const maybe = fn.params.flatMap((p, i) =>
+		p.type === 'Identifier' &&
+		!p.optional &&
+		p.typeAnnotation?.type === 'TSTypeAnnotation' &&
+		mayBeUndefined(p.typeAnnotation.typeAnnotation)
+			? [i]
+			: [],
+	);
+	const rest = fn.params.at(-1)?.type === 'RestElement';
+	return { count: fn.params.length, rest, changed, maybe };
 }
 
 /** Whether a function is called through a value, somewhere in the program. */

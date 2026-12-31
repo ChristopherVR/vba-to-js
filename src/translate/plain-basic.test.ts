@@ -28,6 +28,7 @@ async function check(source: string, lines: string[], vbaOnly = false) {
 	const original = await runVba(
 		modules.map((m) => ({ ...m, fileName: m.name, code: m.source, diagnostics: [] })),
 		'Main',
+		true,
 	);
 	expect(original).toEqual({ lines, error: null });
 	const run = await translateAndRun(modules, 'M', 'Main');
@@ -41,7 +42,7 @@ async function check(source: string, lines: string[], vbaOnly = false) {
 	const main = back.modules.find((m) => m.name === 'M')!;
 	expect(!!main.basic).toBe(!vbaOnly);
 	expect(back.modules.find((m) => m.name === 'Legacy')?.basic).toBeUndefined();
-	expect(await runVba(back.modules, 'Main'), main.code).toEqual(original);
+	expect(await runVba(back.modules, 'Main', true), main.code).toEqual(original);
 	return main.code;
 }
 

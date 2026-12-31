@@ -466,7 +466,7 @@ Public Function moveNext() As Boolean
                 moveNext = True
                 Exit Function
             Case 11
-                If sent <> 0 Then
+                If Not TsSupport.SameValue(sent, 0) Then
                     Debug.Print "again"
                     at = 10
                 Else
@@ -1174,7 +1174,7 @@ Public Function moveNext() As Boolean
                         Else
                             seen = seen + 1
                             selected = TsSupport.JsRemainder(cell, 3)
-                            If selected = 0 Then
+                            If TsSupport.SameValue(selected, 0) Then
                                 current = "three " & cell
                                 state = 5
                                 moveNext = True
@@ -1465,6 +1465,18 @@ Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
         End If
     Next
     ArrayConcat = out
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
 End Function
 
 ' A string split at a separator (s.split(sep)); an empty separator gives each character.

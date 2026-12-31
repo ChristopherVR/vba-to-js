@@ -213,9 +213,9 @@ Finally2:
     Dim parts As Variant
     parts = firstOf(countdown(5), 3)
     Dim a As Variant
-    TsSupport.LetAny a, parts(0)
+    TsSupport.LetAny a, TsSupport.ArrayItem(parts, 0)
     Dim c As Variant
-    TsSupport.LetAny c, parts(2)
+    TsSupport.LetAny c, TsSupport.ArrayItem(parts, 2)
     Debug.Print TsSupport.ToText(a) & " " & TsSupport.ToText(c)
     Dim it As Object
     Set it = stepsOf(Array(10, 20))
@@ -993,6 +993,23 @@ Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Varia
         ArrayPush out, arr(LBound(arr) + i)
     Next
     ArraySlice = out
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
 End Function
 
 ' Truncate before interpreting a negative offset and clamp before narrowing to Long.

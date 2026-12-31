@@ -1,0 +1,520 @@
+' warning substitute 62:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 81:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 82:13 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 86:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 98:14 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 107:16 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 117:30 Number(x) is TsSupport.ToNumber(x), which fails on text that is not a number (TypeScript: NaN)
+' warning substitute 123:7 Number(x) is TsSupport.ToNumber(x), which fails on text that is not a number (TypeScript: NaN)
+' warning substitute 131:3 reduce is a loop over the array, with the callback written in place
+' warning substitute 132:3 map is a loop over the array, with the callback written in place
+' warning substitute 1:1 Number(x) is TsSupport.ToNumber(x), which fails on text that is not a number (TypeScript: NaN)
+' warning substitute 133:3 map is a loop over the array, with the callback written in place
+' warning substitute 134:3 filter is a loop over the array, with the callback written in place
+' warning substitute 138:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' ==== BitwiseNumbers.bas
+Attribute VB_Name = "BitwiseNumbers"
+' Bitwise operators work on 32 bits: a fraction is cut off and what is past them is dropped.
+Public Enum PK
+    R = 1
+    W = 2
+    X = 4
+    All = R Or W Or X
+End Enum
+Private Function case1() As Variant
+    Const f = 2.7
+    Const g = -2.7
+    case1 = Join(Array(TsSupport.ToInt32(f), TsSupport.ToInt32(f), Not TsSupport.ToInt32(f), TsSupport.ToInt32(f), TsSupport.ToInt32(f) And 3, TsSupport.ToInt32(f) Xor 1, TsSupport.ShiftLeft(1, f), TsSupport.ShiftRightZero(f, 1), TsSupport.ToInt32(g), TsSupport.ToInt32(g), TsSupport.ToInt32(g), TsSupport.ShiftRightZero(g, 0)), ",")
+End Function
+Private Function case2() As Variant
+    Dim h As Double
+    Dim c As Variant
+    Dim i2 As Long
+    Dim items As String
+    items = "hello world, again and again"
+    For i2 = 1 To Len(items)
+        TsSupport.LetAny c, Mid$(items, i2, 1)
+        h = TsSupport.ToInt32(TsSupport.Add(TsSupport.ShiftLeft(h, 5) - h, AscW(Mid$(c, 1, 1)) And &HFFFF&))
+    Next
+    case2 = h
+End Function
+Private Function case3() As Variant
+    Dim h As Double
+    Dim i As Long
+    For i = 0 To 30 - 1
+        h = TsSupport.ToInt32(h * 31 + i)
+    Next
+    case3 = h & "," & TsSupport.ShiftRightZero(h, 0)
+End Function
+Private Function case4() As Variant
+    Dim h As Double
+    h = 2166136261
+    Dim c As Variant
+    Dim i2 As Long
+    Dim items As String
+    items = "abc"
+    For i2 = 1 To Len(items)
+        TsSupport.LetAny c, Mid$(items, i2, 1)
+        h = TsSupport.ToInt32(h) Xor TsSupport.ToInt32(AscW(Mid$(c, 1, 1)) And &HFFFF&)
+        h = h + (TsSupport.ShiftLeft(h, 1) * 1# + TsSupport.ShiftLeft(h, 4) + TsSupport.ShiftLeft(h, 7) + TsSupport.ShiftLeft(h, 8) + TsSupport.ShiftLeft(h, 24))
+    Next
+    case4 = TsSupport.ShiftRightZero(h, 0)
+End Function
+Private Function case5() As Variant
+    case5 = Join(Array(&H80000000, 1, 2, TsSupport.ToInt32(4294967295), -1 And &HFF, -1073741824, 4294967295#, 2, -3, TsSupport.ToInt32(2 ^ 40), TsSupport.ToInt32(4294967297)), ",")
+End Function
+Private Function case6() As Variant
+    Dim bit As Object
+    Set bit = TsSupport.MakeFunction(New BitwiseNumbersFn, 1, Nothing)
+    case6 = TsSupport.JoinText(Array(bit.Apply(5, 0), bit.Apply(5, 1), bit.Apply(5, 2), bit.Apply(-1, 31), bit.Apply(4294967295, 31)), ",")
+End Function
+
+Public Function TsLambdacase6bit(ByVal n As Double, ByVal k As Double) As Boolean
+    TsLambdacase6bit = (TsSupport.ToInt32(n) And TsSupport.ShiftLeft(1, k)) <> 0
+End Function
+
+Private Function case7() As Variant
+    Dim x As Double
+    x = 10.9
+    x = TsSupport.ToInt32(x)
+    Dim y As Double
+    y = 7.5
+    y = Int(TsSupport.ToInt32(y) / 2 ^ 1)
+    Dim z As Double
+    z = 3
+    z = TsSupport.ShiftLeft(z, 4)
+    Dim w As Double
+    w = -1
+    w = TsSupport.ShiftRightZero(w, 28)
+    Dim v As Double
+    v = 6.9
+    v = TsSupport.ToInt32(v) And 3
+    Dim u As Double
+    u = 5
+    u = TsSupport.ToInt32(u) Xor 3
+    case7 = Join(Array(x, y, z, w, v, u), ",")
+End Function
+Private Function case8() As Variant
+    Dim mid As Object
+    Set mid = TsSupport.MakeFunction(New BitwiseNumbersFn, 2, Nothing)
+    Dim m2 As Object
+    Set m2 = TsSupport.MakeFunction(New BitwiseNumbersFn, 3, Nothing)
+    case8 = TsSupport.JoinText(Array(mid.Apply(3, 6), m2.Apply(3, 6), mid.Apply(-3, 0), mid.Apply(2147483647, 1)), ",")
+End Function
+
+Public Function TsLambdacase8mid(ByVal lo As Double, ByVal hi As Double) As Double
+    TsLambdacase8mid = Int(TsSupport.ToInt32(lo + hi) / 2 ^ 1)
+End Function
+
+Public Function TsLambdacase8m2(ByVal lo As Double, ByVal hi As Double) As Double
+    TsLambdacase8m2 = TsSupport.ShiftRightZero(lo + hi, 1)
+End Function
+
+Private Function case9() As Variant
+    Dim rgb As Object
+    Set rgb = TsSupport.MakeFunction(New BitwiseNumbersFn, 4, Nothing)
+    Const v = &HFF8001&
+    case9 = TsSupport.ToText(TsSupport.Add(rgb.Apply(1, 2, 255), Int(TsSupport.ToInt32(v) / 2 ^ 16) And 255)) & "," & (Int(TsSupport.ToInt32(v) / 2 ^ 8) And &HFF) & "," & (TsSupport.ToInt32(v) And &HFF)
+End Function
+
+Public Function TsLambdacase9rgb(ByVal r As Double, ByVal g As Double, ByVal b As Double) As String
+    TsLambdacase9rgb = "#" & TsSupport.StrPad(LCase$(Hex$(TsSupport.ShiftLeft(r, 16) Or TsSupport.ShiftLeft(g, 8) Or TsSupport.ToInt32(b))), True, 6, "0")
+End Function
+
+Private Function case10() As Variant
+    Dim p As Double
+    p = PK.R Or PK.X
+    p = TsSupport.ToInt32(p) And Not PK.R
+    case10 = TsSupport.JoinText(Array(p, All, (All And PK.W) <> 0, IIf(TsSupport.ToInt32(p) And PK.X, "x", "-")), ",")
+End Function
+Private Function case11() As Variant
+    Dim env As BitwiseNumbersEnv
+    Set env = New BitwiseNumbersEnv
+    env.s = 12345
+    Dim rnd As Object
+    Set rnd = TsSupport.MakeFunction(New BitwiseNumbersFn, 5, env)
+    Dim kept2 As String
+    Dim kept As String
+    kept = Format$(rnd.Apply(), "0.000000")
+    kept2 = Format$(rnd.Apply(), "0.000000")
+    case11 = Join(Array(kept, kept2, Format$(rnd.Apply(), "0.000000")), ",")
+End Function
+
+Public Function TsLambdacase11rnd(ByVal env As BitwiseNumbersEnv) As Double
+    env.s = env.s Xor TsSupport.ShiftLeft(env.s, 13)
+    env.s = env.s Xor TsSupport.ToInt32(TsSupport.ShiftRightZero(env.s, 17))
+    env.s = env.s Xor TsSupport.ShiftLeft(env.s, 5)
+    TsLambdacase11rnd = TsSupport.ShiftRightZero(env.s, 0) / 4294967296
+End Function
+
+Private Function case12() As Variant
+    Dim isOdd As Object
+    Set isOdd = TsSupport.MakeFunction(New BitwiseNumbersFn, 6, Nothing)
+    Const n = 7
+    Dim c As Double
+    Dim i As Double
+    i = n
+    Do While i > 0
+        c = c + (TsSupport.ToInt32(i) And 1)
+        i = Int(TsSupport.ToInt32(i) / 2 ^ 1)
+    Loop
+    case12 = TsSupport.ToText(isOdd.Apply(3)) & "," & TsSupport.ToText(isOdd.Apply(4)) & "," & c & (TsSupport.ToInt32(n) Xor TsSupport.ToInt32(n)) & IIf(True, 1, 0)
+End Function
+
+Public Function TsLambdacase12isOdd(ByVal n As Double) As Boolean
+    TsLambdacase12isOdd = (TsSupport.ToInt32(n) And 1) = 1
+End Function
+
+Private Function case13() As Variant
+    Const a = 3
+    Const b = 3
+    Dim s As Double
+    s = TsSupport.ToNumber(a = b)
+    case13 = s + TsSupport.ToNumber(True) - TsSupport.ToNumber(False) + TsSupport.ToNumber(a > 1) + TsSupport.ToNumber(a > 1) * 5
+End Function
+Private Function case14() As Variant
+    Const t = True
+    Dim c As Double
+    c = c + TsSupport.ToNumber(t)
+    c = c + TsSupport.ToNumber(t)
+    c = c + IIf(t, 1, 0)
+    Dim f As Boolean
+    f = c > 1
+    case14 = c + TsSupport.ToNumber(f) + TsSupport.ToInt32(2.7) + TsSupport.ToNumber("3") + TsSupport.ToNumber(Not f)
+End Function
+Private Function case15() As Variant
+    Dim xs
+    xs = Array(True, False, True)
+    Dim kept As Variant
+    Dim result4 As Boolean
+    Dim i5 As Long
+    Dim mapped2 As Variant
+    Dim result3 As Double
+    Dim i4 As Long
+    Dim mapped As Variant
+    Dim result2 As Double
+    Dim i3 As Long
+    Dim result As Variant
+    Dim i2 As Long
+    result = 0
+    For i2 = LBound(xs) To UBound(xs)
+        Dim n As Variant
+        TsSupport.LetAny n, result
+        Dim x As Boolean
+        x = xs(i2)
+        TsSupport.LetAny result, n + TsSupport.ToNumber(x)
+    Next
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
+    For i3 = LBound(xs) To UBound(xs)
+        Dim value As Boolean
+        value = xs(i3)
+        result2 = TsSupport.ToNumber(value)
+        mapped(i3 - LBound(xs)) = result2
+    Next
+    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(xs))
+    For i4 = LBound(xs) To UBound(xs)
+        x = xs(i4)
+        result3 = TsSupport.ToNumber(x)
+        mapped2(i4 - LBound(xs)) = result3
+    Next
+    kept = Array()
+    For i5 = LBound(xs) To UBound(xs)
+        value = xs(i5)
+        result4 = TsSupport.IsTruthy(value)
+        If result4 Then TsSupport.ArrayPush kept, xs(i5)
+    Next
+    case15 = result & TsSupport.JoinText(mapped, ",") & TsSupport.JoinText(mapped2, ",") & TsSupport.ArrayLength(kept)
+End Function
+Public Sub main()
+    Debug.Print TsSupport.ToText(case1)
+    Debug.Print TsSupport.ToText(case2)
+    Debug.Print TsSupport.ToText(case3)
+    Debug.Print TsSupport.ToText(case4)
+    Debug.Print TsSupport.ToText(case5)
+    Debug.Print TsSupport.ToText(case6)
+    Debug.Print TsSupport.ToText(case7)
+    Debug.Print TsSupport.ToText(case8)
+    Debug.Print TsSupport.ToText(case9)
+    Debug.Print TsSupport.ToText(case10)
+    Debug.Print TsSupport.ToText(case11)
+    Debug.Print TsSupport.ToText(case12)
+    Debug.Print TsSupport.ToText(case13)
+    Debug.Print TsSupport.ToText(case14)
+    Debug.Print TsSupport.ToText(case15)
+End Sub
+' ==== BitwiseNumbersFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "BitwiseNumbersFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, BitwiseNumbers.TsLambdacase6bit(a1, a2)
+        Case 2
+            TsSupport.LetAny result, BitwiseNumbers.TsLambdacase8mid(a1, a2)
+        Case 3
+            TsSupport.LetAny result, BitwiseNumbers.TsLambdacase8m2(a1, a2)
+        Case 4
+            TsSupport.LetAny result, BitwiseNumbers.TsLambdacase9rgb(a1, a2, a3)
+        Case 5
+            TsSupport.LetAny result, BitwiseNumbers.TsLambdacase11rnd(Env)
+        Case 6
+            TsSupport.LetAny result, BitwiseNumbers.TsLambdacase12isOdd(a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== BitwiseNumbersEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "BitwiseNumbersEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public s As Variant
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Truncate the count before choosing the result, including for an empty string.
+Public Function StrRepeat(ByVal s As String, Optional ByVal repetitions As Variant) As String
+    Dim count As Double
+    If IsMissing(repetitions) Or IsEmpty(repetitions) Or IsNull(repetitions) Then Exit Function
+    If IsObject(repetitions) Then
+        If repetitions Is Nothing Then Exit Function
+    End If
+    If VarType(repetitions) = vbBoolean Then
+        If repetitions Then count = 1
+    Else
+        count = Fix(CDbl(repetitions))
+    End If
+    If count < 0 Then Err.Raise 5
+    If count = 0 Or Len(s) = 0 Then Exit Function
+    If count > Fix(2147483647# / Len(s)) Then Err.Raise 6
+    StrRepeat = Replace(Space$(CLng(count)), " ", s, 1, -1, vbBinaryCompare)
+End Function
+
+' Pad with just the required whole repetitions and UTF-16 prefix.
+Public Function StrPad(ByVal s As String, ByVal atStart As Boolean, Optional ByVal target As Variant, Optional ByVal fill As Variant) As String
+    Dim length As Double, needed As Long, width As Long, filler As String, pad As String
+    StrPad = s
+    If IsMissing(target) Or IsEmpty(target) Or IsNull(target) Or IsObject(target) Then Exit Function
+    If VarType(target) = vbBoolean Then
+        If target Then length = 1
+    ElseIf IsNumeric(target) Then
+        length = Fix(CDbl(target))
+    End If
+    If length <= Len(s) Then Exit Function
+    If IsMissing(fill) Or IsEmpty(fill) Then
+        filler = " "
+    Else
+        filler = ToText(fill)
+    End If
+    width = Len(filler)
+    If width = 0 Then Exit Function
+    If length > 2147483647# Then Err.Raise 6
+    needed = CLng(length) - Len(s)
+    pad = StrRepeat(filler, needed \ width) & Left$(filler, needed Mod width)
+    If atStart Then StrPad = pad & s Else StrPad = s & pad
+End Function
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
+Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        Add = a + b
+    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
+        Add = ToText(a) & ToText(b)
+    ElseIf IsNull(a) Or IsNull(b) Then
+        Add = Null
+    Else
+        Add = ToNumber(a) + ToNumber(b)
+    End If
+End Function
+
+' x | 0: the number without its fraction, as 32 bits with a sign.
+Public Function ToInt32(ByVal n As Double) As Long
+    n = Fix(n)
+    n = n - Int(n / 4294967296#) * 4294967296#
+    If n >= 2147483648# Then n = n - 4294967296#
+    ToInt32 = n
+End Function
+
+' a << b.
+Public Function ShiftLeft(ByVal a As Double, ByVal b As Double) As Long
+    ShiftLeft = ToInt32(ToInt32(a) * 2 ^ (ToInt32(b) And 31))
+End Function
+
+' a >>> b: the number as 32 bits without a sign, moved to the right.
+Public Function ShiftRightZero(ByVal a As Double, ByVal b As Long) As Double
+    a = Fix(a)
+    a = a - Int(a / 4294967296#) * 4294967296#
+    ShiftRightZero = Int(a / 2 ^ (b And 31))
+End Function

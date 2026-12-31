@@ -21,6 +21,8 @@ export interface Change {
 	readonly direct: boolean;
 	/** `b.items` for a change of `b.getItems()`. */
 	instead: { readonly target: B.Expression; readonly path: B.Expression } | null;
+	/** Whether it changed another array each time: `instead` would then name only one of them. */
+	isVaried: boolean;
 	/** By holder: the statement that shows it the change, or null when there is none. */
 	readonly repairs: Map<string, B.Statement | null>;
 	/** The holders that are read, or live on, without it. */

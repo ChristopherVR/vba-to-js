@@ -28,12 +28,14 @@ function wholeOf(e: B.Node, x: ExpressionWriter): Whole | null {
 		case 'TSAsExpression':
 			return wholeOf(e.expression, x);
 		case 'UnaryExpression':
+			if (e.operator === '~') return { most: LONG, isInteger: false };
 			return e.operator === '-' ? wholeOf(e.argument, x) : null;
 		case 'NumericLiteral':
 			return Number.isInteger(e.value) && e.value <= LONG
 				? { most: e.value, isInteger: e.value <= INTEGER }
 				: null;
 		case 'BinaryExpression': {
+			if (/^(?:[&|^]|<<)$/.test(e.operator)) return bitsOf(e);
 			const made = resultOf(e, x);
 			return made && fits(made) ? made : null;
 		}
@@ -45,6 +47,14 @@ function wholeOf(e: B.Node, x: ExpressionWriter): Whole | null {
 			return { most: COUNT, isInteger: false };
 		}
 	}
+}
+
+/** What a bitwise operator gives, a Long: `x & 255` is no more than 255. */
+function bitsOf(e: B.BinaryExpression): Whole {
+	const masks = [e.left, e.right].flatMap((side) =>
+		e.operator === '&' && side.type === 'NumericLiteral' && side.value <= LONG ? [side.value] : [],
+	);
+	return { most: Math.min(LONG, ...masks), isInteger: false };
 }
 
 const isGetter = (e: B.Node): boolean =>

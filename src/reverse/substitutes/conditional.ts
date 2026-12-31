@@ -9,6 +9,7 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, PREC, wrap, type Out } from '../syntax';
+import { isGrowing } from '../simple';
 import { VARIANT } from '../types';
 import { isNumber } from './numbers';
 
@@ -216,16 +217,19 @@ export class ConditionalWriter {
 		if (e.operator !== '??=' && e.operator !== '||=' && e.operator !== '&&=') return null;
 		const target = e.left as B.Expression;
 		const lhs = this.x.text(target);
+		const grows = isGrowing(target);
+		const now = grows ? this.x.text({ ...target, loose: true } as B.Expression) : lhs;
 		const test =
 			e.operator === '??='
-				? `${this.support.call('IsNullish')}(${lhs})`
+				? `${this.support.call('IsNullish')}(${now})`
 				: e.operator === '||='
-					? `Not ${this.support.call('IsTruthy')}(${lhs})`
-					: `${this.support.call('IsTruthy')}(${lhs})`;
+					? `Not ${this.support.call('IsTruthy')}(${now})`
+					: `${this.support.call('IsTruthy')}(${now})`;
 		this.x.ctx.substitute(e, `${e.operator} is an If around the assignment`);
 		this.x.before(() => {
 			this.st.emit(`If ${test} Then`);
 			this.st.nested(() => {
+				if (grows) return this.st.emit(this.st.simple.put(target, e.right));
 				const text = this.x.text(e.right);
 				this.st.emit(
 					this.x.sub.collections.json.putBack(target, e.right, text) ??

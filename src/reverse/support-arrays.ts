@@ -263,6 +263,37 @@ Public Function ArrayAt(ByRef arr As Variant, Optional ByVal index As Variant) A
 	If IsObject(arr(LBound(arr) + i)) Then Set ArrayAt = arr(LBound(arr) + i) Else ArrayAt = arr(LBound(arr) + i)
 End Function`,
 	),
+	ArrayItem: P(
+		['ArrayLength', 'ElementIndex'],
+		`' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+	Dim i As Long
+	i = ElementIndex(index, ArrayLength(arr), False)
+	If i < 0 Then Exit Function
+	If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function`,
+	),
+	ArrayPut: P(
+		['ArrayLength', 'ArrayResize'],
+		`' Stores an item (xs[i] = value), making the array longer when it has no such item yet.
+Public Sub ArrayPut(ByRef arr As Variant, ByVal index As Long, ByVal value As Variant)
+	If index >= ArrayLength(arr) Then ArrayResize arr, index + 1
+	If IsObject(value) Then Set arr(LBound(arr) + index) = value Else arr(LBound(arr) + index) = value
+End Sub`,
+	),
+	ArrayResize: P(
+		['ArrayLength'],
+		`' Gives an array n items (xs.length = n): the last ones go, or Empty ones are added.
+Public Sub ArrayResize(ByRef arr As Variant, ByVal n As Long)
+	If n = 0 Then
+		arr = Array()
+	ElseIf ArrayLength(arr) = 0 Then
+		ReDim arr(0 To n - 1)
+	Else
+		ReDim Preserve arr(LBound(arr) To LBound(arr) + n - 1)
+	End If
+End Sub`,
+	),
 	ElementIndex: P(
 		[],
 		`' A finite zero-based element position, or -1 when outside the string or array.

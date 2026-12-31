@@ -93,7 +93,7 @@ Public Function list() As String
     itemsShared.value = items2
     Dim items3 As Variant
     items3 = itemsShared.value
-    items3(0) = "r"
+    TsSupport.ArrayPut items3, 0, "r"
     itemsShared.value = items3
     log.add "s"
     list = Join(itemsShared.value, ",") & TsSupport.ToText(log.last) & log.size & TsSupport.ToText(TsSupport.DictGet(seen, "s"))
@@ -657,6 +657,23 @@ Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) A
     Next
     ArrayPush = n
 End Function
+
+' Stores an item (xs[i] = value), making the array longer when it has no such item yet.
+Public Sub ArrayPut(ByRef arr As Variant, ByVal index As Long, ByVal value As Variant)
+    If index >= ArrayLength(arr) Then ArrayResize arr, index + 1
+    If IsObject(value) Then Set arr(LBound(arr) + index) = value Else arr(LBound(arr) + index) = value
+End Sub
+
+' Gives an array n items (xs.length = n): the last ones go, or Empty ones are added.
+Public Sub ArrayResize(ByRef arr As Variant, ByVal n As Long)
+    If n = 0 Then
+        arr = Array()
+    ElseIf ArrayLength(arr) = 0 Then
+        ReDim arr(0 To n - 1)
+    Else
+        ReDim Preserve arr(LBound(arr) To LBound(arr) + n - 1)
+    End If
+End Sub
 
 ' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
 Public Function ToNumber(ByVal value As Variant) As Double

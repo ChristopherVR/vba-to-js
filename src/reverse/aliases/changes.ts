@@ -41,15 +41,26 @@ export abstract class ChangeTracker extends PlaceReader {
 		if (!changed.size) return;
 		const change = this.note(node);
 		if (!change) return;
+		if (!way.length && how !== 'store' && this.direct) this.instead(change, at, changed);
 		for (const n of changed) change.touched.add(n);
-		if (!way.length && how !== 'store' && this.direct)
-			change.instead ??= this.paths.instead(at, this.s, changed);
 		this.spread(change, changed, way.at(-1) ?? []);
 		// The array an array is in is a copy too, wherever else it is.
 		for (let i = way.length - 1; i > 0; i--) {
 			const inside = (way[i] ?? []).flatMap(({ node }) => (node && this.isArray(node) ? node : []));
 			if (!inside.length) break;
 			this.spread(change, new Set(inside), way[i - 1] ?? []);
+		}
+	}
+
+	/** Notes where the array of a call is held, if it is the same place each time. */
+	private instead(change: Change, at: B.Node, changed: Value): void {
+		if (change.isVaried) return;
+		const now = this.paths.instead(at, this.s, changed);
+		const { instead } = change;
+		if (!instead && !change.touched.size) change.instead = now;
+		else if (!instead || !now || !this.paths.isSame(instead.path, now.path)) {
+			change.isVaried = true;
+			change.instead = null;
 		}
 	}
 
@@ -108,6 +119,7 @@ export abstract class ChangeTracker extends PlaceReader {
 			site,
 			direct,
 			instead: null,
+			isVaried: false,
 			repairs: new Map(),
 			needed: new Set(),
 			names: new Map(),

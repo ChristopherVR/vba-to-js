@@ -40,11 +40,11 @@ Public Sub main()
     parts = Array(b.items()(1), b.items()(0))
     Dim items7 As Variant
     items7 = b.items
-    items7(0) = parts(0)
+    items7(0) = TsSupport.ArrayItem(parts, 0)
     b.items = items7
     Dim items8 As Variant
     items8 = b.items
-    items8(1) = parts(1)
+    items8(1) = TsSupport.ArrayItem(parts, 1)
     b.items = items8
     Debug.Print Join(b.items, ",") & " " & CStr(b.grid()(1)(0)) & " " & CStr(b.m.Count) & " " & Join(o.box.items, ",")
     Dim items9 As Variant
@@ -129,4 +129,31 @@ Public Function NewObject(ParamArray pairs() As Variant) As Object
         End If
     Next
     Set NewObject = d
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
 End Function

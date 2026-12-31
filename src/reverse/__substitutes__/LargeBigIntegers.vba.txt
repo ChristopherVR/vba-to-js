@@ -56,8 +56,8 @@ Public Function gcd(ByVal a As Variant, ByVal b As Variant) As Variant
     Do While TsSupport.IsTruthy(b)
         Dim parts As Variant
         parts = Array(b, TsSupport.BigRemainder(a, b))
-        a = parts(0)
-        b = parts(1)
+        a = TsSupport.ArrayItem(parts, 0)
+        b = TsSupport.ArrayItem(parts, 1)
     Loop
     gcd = a
 End Function
@@ -219,8 +219,8 @@ Public Function fib(ByVal n As Double) As Variant
     For i = 0 To n - 1
         Dim parts As Variant
         parts = Array(b, TsSupport.BigAdd(a, b))
-        a = parts(0)
-        b = parts(1)
+        a = TsSupport.ArrayItem(parts, 0)
+        b = TsSupport.ArrayItem(parts, 1)
     Next
     fib = a
 End Function
@@ -554,6 +554,23 @@ Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant, Optio
             Exit Function
         End If
     Next
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
 End Function
 
 ' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to

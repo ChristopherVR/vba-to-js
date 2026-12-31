@@ -111,9 +111,7 @@ export class CollectionWriter {
 		if (name !== null && this.json.isLoose(e))
 			return atom(`${this.support.call('DictGet')}(${object}, ${stringOut(name).text})`);
 		if (name !== null) return atom(`${object}(${stringOut(name).text})`);
-		return atom(
-			`${this.support.call('DictGet')}(${object}, ${this.x.text(e.property as B.Expression)})`,
-		);
+		return atom(`${this.support.call('DictGet')}(${object}, ${this.json.nameOf(e.property)})`);
 	}
 
 	/** An assignment with a substitute target: `xs.length = 0`, `o[k] = v` of a record. */
@@ -132,10 +130,10 @@ export class CollectionWriter {
 		if (memberName(t) === 'length' && this.x.kindOf(t.object)?.list) {
 			if (e.right.type === 'NumericLiteral' && e.right.value === 0)
 				return `${this.x.text(t.object)} = Array()`;
-			return `${this.x.text(t.object)} = ${this.support.call('ArraySlice')}(${this.x.text(t.object)}, 0, ${this.x.text(e.right)})`;
+			return `${this.support.call('ArrayResize')} ${this.x.text(t.object)}, ${this.x.text(e.right)}`;
 		}
 		if (t.computed && this.dictOf(t.object) === 'record') {
-			const target = `${wrap(this.x.write(t.object), PREC.atom)}(${this.x.text(t.property as B.Expression)})`;
+			const target = `${wrap(this.x.write(t.object), PREC.atom)}(${this.json.nameOf(t.property)})`;
 			return this.x.store(target, e.right, this.x.text(e.right));
 		}
 		return null;
@@ -161,7 +159,8 @@ export class CollectionWriter {
 
 	/** `k in o`. */
 	has(e: B.BinaryExpression): Out {
-		const key = this.x.text(e.left as B.Expression);
+		const isRecord = this.dictOf(e.right) === 'record';
+		const key = isRecord ? this.json.nameOf(e.left) : this.x.text(e.left as B.Expression);
 		if (this.x.classOf(e.right))
 			return this.x.unsupported(
 				e,
@@ -199,7 +198,7 @@ export class CollectionWriter {
 		const name = memberName(a);
 		return {
 			object: this.x.text(a.object),
-			key: name !== null ? stringOut(name).text : this.x.text(a.property as B.Expression),
+			key: name !== null ? stringOut(name).text : this.json.nameOf(a.property),
 		};
 	}
 

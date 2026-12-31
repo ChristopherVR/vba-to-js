@@ -6,6 +6,7 @@ import type { ExpressionWriter } from '../expressions';
 import { fieldOf } from '../shapes';
 import { stringOut } from '../syntax';
 import { JSON_VALUE, listType, typeNamed, VARIANT, type VbaType } from '../types';
+import { isNumber } from './numbers';
 
 const isMember = (e: B.Node): e is B.MemberExpression => e.type === 'MemberExpression';
 
@@ -117,9 +118,24 @@ export class JsonPlaces {
 
 	/** The key of a part as VBA text. */
 	private key(e: B.MemberExpression): string {
-		return !e.computed && e.property.type === 'Identifier'
-			? stringOut(e.property.name).text
+		if (!e.computed && e.property.type === 'Identifier') return stringOut(e.property.name).text;
+		return this.x.kindOf(e.object)?.dict === 'record'
+			? this.nameOf(e.property)
 			: this.x.text(e.property as B.Expression);
+	}
+
+	/** The key of an object, which is text in TypeScript: `o[1]` is `o["1"]`. */
+	nameOf(at: B.Node): string {
+		const e = bare(at) as B.Expression;
+		const text = this.x.text(e);
+		if (!this.x.ctx.handwritten || this.x.isString(e)) return text;
+		if (e.type === 'NumericLiteral') return stringOut(String(e.value)).text;
+		const t = this.x.kindOf(e);
+		if (t && (isNumber(t.name) || this.x.ctx.program.enums.has(t.name.toLowerCase())))
+			return `CStr(${text})`;
+		return !t || t.name === 'Variant'
+			? `${this.x.ctx.generated.support.call('ToText')}(${text})`
+			: text;
 	}
 
 	/** Whether the key is a name, so what holds the part is a Dictionary. */
@@ -209,14 +225,20 @@ export class JsonPlaces {
 
 	/** `o.list.length = n`: the first items of the array, stored back. */
 	private shortened(e: B.AssignmentExpression, array: B.Expression): string {
-		const n = e.right.type === 'NumericLiteral' ? e.right.value : null;
-		const { support } = this.x.ctx.generated;
-		const items =
-			n === 0
-				? 'Array()'
-				: `${support.call('ArraySlice')}(${this.x.text(array)}, 0, ${this.x.text(e.right)})`;
+		const from = this.x.text(array);
+		let items = 'Array()';
+		if (e.right.type !== 'NumericLiteral' || e.right.value !== 0) {
+			const resize = `${this.x.ctx.generated.support.call('ArrayResize')} `;
+			if (/^[A-Za-z_]\w*$/.test(from)) return `${resize}${from}, ${this.x.text(e.right)}`;
+			items = this.x.temp('items', listType());
+			const size = this.x.text(e.right);
+			this.x.before(() => {
+				this.x.st.emit(`${items} = ${from}`);
+				this.x.st.emit(`${resize}${items}, ${size}`);
+			});
+		}
 		const back = this.putBack(array, this.x.alias(items, listType()), items);
-		return back ?? `${this.x.text(array)} = ${items}`;
+		return back ?? `${from} = ${items}`;
 	}
 
 	private put(place: string, value: B.Expression, text: string): string {

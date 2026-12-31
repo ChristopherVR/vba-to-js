@@ -103,13 +103,13 @@ Public Sub main()
     Dim parts As Variant
     parts = firstOf(fib, 4)
     Dim x As Variant
-    TsSupport.LetAny x, parts(0)
+    TsSupport.LetAny x, TsSupport.ArrayItem(parts, 0)
     Dim y As Variant
-    TsSupport.LetAny y, parts(1)
+    TsSupport.LetAny y, TsSupport.ArrayItem(parts, 1)
     Dim z As Variant
-    TsSupport.LetAny z, parts(2)
+    TsSupport.LetAny z, TsSupport.ArrayItem(parts, 2)
     Dim w As Variant
-    TsSupport.LetAny w, parts(3)
+    TsSupport.LetAny w, TsSupport.ArrayItem(parts, 3)
     Debug.Print TsSupport.ToText(x) & " " & TsSupport.ToText(y) & " " & TsSupport.ToText(z) & " " & TsSupport.ToText(w)
     Dim steps4 As GuardedSteps
     Set steps4 = guarded
@@ -477,8 +477,8 @@ Public Function moveNext() As Boolean
             Case 0
                 Dim parts As Variant
                 parts = Array(0, 1)
-                a = parts(0)
-                b = parts(1)
+                a = TsSupport.ArrayItem(parts, 0)
+                b = TsSupport.ArrayItem(parts, 1)
                 at = 1
             Case 1
                 TsSupport.LetAny current, a
@@ -488,8 +488,8 @@ Public Function moveNext() As Boolean
             Case 2
                 Dim parts2 As Variant
                 parts2 = Array(b, TsSupport.Add(a, b))
-                TsSupport.LetAny a, parts2(0)
-                TsSupport.LetAny b, parts2(1)
+                TsSupport.LetAny a, TsSupport.ArrayItem(parts2, 0)
+                TsSupport.LetAny b, TsSupport.ArrayItem(parts2, 1)
                 at = 1
             Case Else
                 TsSupport.LetAny current, Empty
@@ -913,6 +913,23 @@ Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
         End If
     Next
     ArrayConcat = out
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
 End Function
 
 ' A string split at a separator (s.split(sep)); an empty separator gives each character.

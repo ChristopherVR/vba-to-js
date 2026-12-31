@@ -28,6 +28,7 @@ const typeNamed = (name: string, object = false): VbaType => ({ ...VARIANT, name
 const STRING = typeNamed('String');
 const BOOLEAN = typeNamed('Boolean');
 const ARITHMETIC: ReadonlySet<string> = new Set(['-', '*', '/', '%', '**']);
+const BITWISE: ReadonlySet<string> = new Set(['&', '|', '^', '<<', '>>', '>>>']);
 const COMPARISONS = ['===', '!==', '==', '!=', '<', '<=', '>', '>=', 'instanceof', 'in'];
 const NUMBERS = ['Long', 'Double', 'Integer', 'Single', 'Currency', 'Byte'];
 
@@ -73,6 +74,14 @@ export class TypeInference {
 		return !!t && (t.array || !!t.list);
 	}
 
+	/** `Color.Red` of an enum of numbers. */
+	private isEnumMember(e: B.MemberExpression): boolean {
+		const { object: o } = e;
+		if (!this.ctx.handwritten || e.computed || o.type !== 'Identifier') return false;
+		const { enums } = this.ctx.program;
+		return (enums.get(o.name.toLowerCase())?.length ?? 0) > 0 && !this.proc.lookup(o.name);
+	}
+
 	/** The VBA type of an expression, when the declarations tell it; null when unknown. */
 	kindOf(e: B.Node): VbaType | null {
 		switch (e.type) {
@@ -114,6 +123,7 @@ export class TypeInference {
 			case 'Identifier': {
 				if (e.name === 'Nothing') return typeNamed('Object', true);
 				if (e.name === 'undefined') return null;
+				if (this.x.sub.bits.inEnum) return typeNamed('Long');
 				const v = this.proc.lookup(e.name);
 				if (v) return v.type;
 				const captured = this.x.sub.lambdas.capturedType(e);
@@ -128,7 +138,7 @@ export class TypeInference {
 				return null;
 			}
 			case 'MemberExpression':
-				return this.member(e);
+				return this.isEnumMember(e) ? typeNamed('Long') : this.member(e);
 			case 'OptionalMemberExpression':
 				return this.chained(this.member(e));
 			case 'OptionalCallExpression':
@@ -145,9 +155,14 @@ export class TypeInference {
 					if (moment) return moment;
 					const t = this.kindOf(e.argument);
 					// `+text` is a number.
-					return this.ctx.handwritten && t?.name === 'String' ? typeNamed('Double') : t;
+					return this.ctx.handwritten && (e.operator === '+' || t?.name === 'String')
+						? typeNamed('Double')
+						: t;
 				}
-				if (e.operator === '~') return this.kindOf(e.argument)?.big ? BIGINT : null;
+				if (e.operator === '~') {
+					if (this.kindOf(e.argument)?.big) return BIGINT;
+					return this.ctx.handwritten && this.isNumber(e.argument) ? typeNamed('Double') : null;
+				}
 				return null;
 			case 'BinaryExpression': {
 				const moments = this.x.sub.dates.type(e);
@@ -162,6 +177,8 @@ export class TypeInference {
 								: null;
 				if (this.x.sub.bigints.gives(e)) return BIGINT;
 				if (COMPARISONS.includes(e.operator)) return BOOLEAN;
+				if (this.ctx.handwritten && BITWISE.has(e.operator))
+					return this.isNumber(e.left) && this.isNumber(e.right) ? typeNamed('Double') : null;
 				// (With a number on one side it cannot be a BigInt.)
 				return ARITHMETIC.has(e.operator) && (this.isNumber(e.left) || this.isNumber(e.right))
 					? typeNamed('Double')
@@ -279,7 +296,10 @@ export class TypeInference {
 				? typeNamed('Long')
 				: JSON_VALUE;
 		if (e.computed) {
-			if (object?.list) return itemOf(object, e.property);
+			if (object?.list) {
+				const item = itemOf(object, e.property);
+				return (e as Made).loose && item ? { ...item, missing: true } : item;
+			}
 			if (object?.dict === 'record') return this.field(object, keyOf(e.property));
 			if (object?.name === 'String' && !object.array) return STRING;
 			return object?.array

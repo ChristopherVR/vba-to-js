@@ -129,7 +129,12 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		}
 		const either = unionShape(rest.map(read));
 		if (either) return { type: either, unsupported: false };
-		const kinds = new Set(rest.map((x) => inner(x).type?.name ?? 'void'));
+		const kinds = new Set(
+			rest.map((x) => {
+				const own = inner(x).type;
+				return own ? `${own.name}${own.array || own.list ? '()' : ''}` : 'void';
+			}),
+		);
 		const only = kinds.size === 1 ? inner(rest[0]).type : null;
 		if (only && !only.array && only.name !== 'Variant') return { type: only, unsupported: false };
 		return { type: VARIANT, unsupported: true };
@@ -173,7 +178,9 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		if (name === 'Function') return { type: CALLABLE, unsupported: false };
 		if (name === 'NullableString')
 			return { type: { ...scalar('String'), nullText: true }, unsupported: false };
-		const vba = VBA_TYPE_OF_TS[name];
+		// A type of the program can have the name of one of VBA's: `type Currency = 'EUR' | 'USD'`.
+		const isOwn = !!names.alias?.(name) || names.isStringEnum?.(name) || names.isRecordOrEnum(name);
+		const vba = isOwn ? undefined : VBA_TYPE_OF_TS[name];
 		if (vba) return { type: scalar(vba, vba === 'Object'), unsupported: false };
 		const aliased = names.alias?.(name);
 		const width = fixedStringAliasWidth(name);

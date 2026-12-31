@@ -95,7 +95,9 @@ export class DestructureWriter {
 					object: holder,
 					property: { type: 'NumericLiteral', value: i } as B.NumericLiteral,
 					computed: true,
-				} as B.MemberExpression;
+					// `const [name, value] = line.split('=')`: there may be no second part.
+					loose: !!type?.list && !type.shape?.field(String(i)),
+				} as B.Node as B.MemberExpression;
 				this.part(el, read, declared);
 			});
 			return;

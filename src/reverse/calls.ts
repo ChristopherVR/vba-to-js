@@ -710,7 +710,10 @@ export class CallWriter {
 			return null;
 		}
 		if (callee.type === 'Identifier') {
-			return this.ctx.functionType(callee.name) ?? this.given(this.x.kindOf(callee));
+			const local = this.ctx.handwritten && this.x.proc.lookup(callee.name);
+			return (
+				(local ? null : this.ctx.functionType(callee.name)) ?? this.given(this.x.kindOf(callee))
+			);
 		}
 		if (callee.type === 'MemberExpression' && callee.property.type === 'Identifier') {
 			if (

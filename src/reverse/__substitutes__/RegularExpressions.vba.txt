@@ -63,7 +63,7 @@ Public Sub main()
     Next
     Dim f
     f = first("q")
-    Debug.Print TsSupport.ToText(f(1)) & " " & TsSupport.ToText(IsEmpty(f(2)))
+    Debug.Print TsSupport.ToText(f(1)) & " " & TsSupport.ToText(IsEmpty(TsSupport.ArrayItem(f, 2)))
     Debug.Print TsSupport.ToText(TsSupport.NewFinder(TsSupport.NewRegExp("^a.c$", "i")).has("ABC")) & " " & TsSupport.ToText(TsSupport.NewFinder(TsSupport.NewRegExp("a[\s\S]c")).has("a" & vbLf & "c")) & " " & TsSupport.ToText(TsSupport.NewRegExp("b+").Test("abb"))
     Dim dyn As Object
     Set dyn = TsSupport.NewRegExp("x" & "y", "gi")
@@ -77,9 +77,9 @@ Public Sub main()
         value = subject
     End If
     Dim y As Variant
-    y = value(1)
+    y = TsSupport.ArrayItem(value, 1)
     Dim mo As Variant
-    mo = value(2)
+    mo = TsSupport.ArrayItem(value, 2)
     Debug.Print y & " " & mo
     Debug.Print TsSupport.NewRegExp("/", "g").Replace("a/b", "-") & " " & TsSupport.NewRegExp("\D", "g").Replace("tel: 5", "")
 End Sub
@@ -281,6 +281,23 @@ Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) A
         End If
     Next
     ArrayPush = n
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
 End Function
 
 ' A regular expression (/pattern/flags), as a VBScript.RegExp.

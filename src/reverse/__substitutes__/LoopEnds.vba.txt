@@ -1,0 +1,531 @@
+' warning substitute 15:1 VBA declares module variables before its procedures: this declaration is written at the top
+' warning substitute 15:5 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 7:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 8:1 A VBA class is a module of its own: NL is written as a class module beside this one
+' warning substitute 13:9 An increment used as a value is written as a statement before this one
+' warning substitute 16:1 A VBA class is a module of its own: QT is written as a class module beside this one
+' warning substitute 72:51 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 78:30 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 78:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 84:12 VBA's New takes no arguments: TsSupport.NewNL makes the NL and calls its Init
+' warning substitute 85:11 VBA's New takes no arguments: TsSupport.NewNL makes the NL and calls its Init
+' warning substitute 105:7 Remainder uses Double arithmetic. A zero divisor raises a VBA error
+' warning substitute 118:12 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 150:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 10:14 A parameter property is a field, set by the constructor
+' warning substitute 10:2 VBA's New takes no arguments: the constructor is Init, and new NL(...) is a support function that makes the object and calls it
+' warning substitute 17:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 Visual Basic refuses next as the name of something a project declares: it is nextValue
+' ==== LoopEnds.bas
+Attribute VB_Name = "LoopEnds"
+Private initialised As Boolean
+Private kR As Double
+' Loops whose end moves, whose variable is not whole, or whose step is a product.
+Public Function gH(ByVal from As Double) As String
+    If Not initialised Then Initialise
+    Dim o As Variant
+    o = Array()
+    Dim x As Double
+    x = from
+    Do While x < 3
+        TsSupport.ArrayPush o, CStr(x)
+        x = x + 1
+    Loop
+    gH = Join(o, ",")
+End Function
+Public Function limR() As Double
+    If Not initialised Then Initialise
+    kR = kR - 1
+    limR = kR
+End Function
+Public Function case1() As String
+    If Not initialised Then Initialise
+    Dim o As Variant
+    o = Array()
+    Dim x As Double
+    x = 0
+    Do While x < 1
+        TsSupport.ArrayPush o, CStr(x)
+        x = x + 0.25
+    Loop
+    case1 = Join(o, ",")
+End Function
+Public Function case2() As String
+    If Not initialised Then Initialise
+    Dim o As Variant
+    o = Array()
+    Dim x As Double
+    x = 5
+    Do While x > 1
+        TsSupport.ArrayPush o, CStr(x)
+        x = x / 2
+    Loop
+    case2 = Join(o, ",")
+End Function
+Public Function case3() As String
+    If Not initialised Then Initialise
+    Const w = 5
+    Dim o As Variant
+    o = Array()
+    Dim x As Double
+    x = w / 2
+    Do While x < 5
+        TsSupport.ArrayPush o, CStr(x)
+        x = x + 1
+    Loop
+    case3 = Join(o, ",")
+End Function
+Public Function case4() As String
+    If Not initialised Then Initialise
+    Dim xs
+    xs = Array(1.5, 2.5)
+    Dim o As Variant
+    o = Array()
+    Dim x As Double
+    x = xs(0)
+    Do While x < 4
+        TsSupport.ArrayPush o, CStr(x)
+        x = x + 1
+    Loop
+    case4 = Join(o, ",")
+End Function
+Public Function case5() As String
+    If Not initialised Then Initialise
+    Dim o As Variant
+    o = Array()
+    Dim x As Double
+    x = 1
+    Do While x < 1E+12
+        TsSupport.ArrayPush o, CStr(x)
+        x = x * 1000
+    Loop
+    case5 = Join(o, ",")
+End Function
+Public Function case6() As String
+    If Not initialised Then Initialise
+    Dim o As Variant
+    o = Array()
+    Dim i As Long
+    i = 0
+    Dim s As Double
+    s = 0.5
+    Do While i < 3
+        TsSupport.ArrayPush o, CStr(s)
+        i = i + 1: s = s + 0.5
+    Loop
+    case6 = Join(o, ",")
+End Function
+Public Function case7() As String
+    If Not initialised Then Initialise
+    case7 = gH(0.5)
+End Function
+Public Function case8() As String
+    If Not initialised Then Initialise
+    Const step = 0.1
+    Dim o As Variant
+    o = Array()
+    Dim x As Double
+    x = 0
+    Do While x < 0.35
+        TsSupport.ArrayPush o, Format$(x, "0.0")
+        x = x + step
+    Loop
+    case8 = Join(o, ",")
+End Function
+Public Function case9() As String
+    If Not initialised Then Initialise
+    Dim prev As Object
+    Set prev = TsSupport.NewObject("a", Empty, "b", "a")
+    Dim p As Variant
+    p = Array()
+    Dim n As Variant
+    TsSupport.LetAny n, TsSupport.DictGet(prev, "b")
+    Do While TsSupport.IsTruthy(n)
+        TsSupport.ArrayPush p, n
+        TsSupport.LetAny n, TsSupport.DictGet(prev, TsSupport.ToText(n))
+    Loop
+    case9 = Join(p, ",")
+End Function
+Public Function case10() As String
+    If Not initialised Then Initialise
+    Dim l As Object
+    Set l = TsSupport.NewObject("v", 1, "next", TsSupport.NewObject("v", 2, "next", Nothing))
+    Dim s As Double
+    Dim n As Object
+    Set n = l
+    Do While TsSupport.IsTruthy(n)
+        s = s + n("v")
+        Set n = TsSupport.ObjectOf(n("next"))
+    Loop
+    case10 = CStr(s)
+End Function
+Public Function case11() As String
+    If Not initialised Then Initialise
+    Dim l As NL
+    Set l = TsSupport.NewNL(1)
+    Set l.nextValue = TsSupport.NewNL(2)
+    Dim s As Double
+    Dim n As NL
+    Set n = l
+    Do While Not n Is Nothing
+        s = s + n.v
+        Set n = n.nextValue
+    Loop
+    case11 = CStr(s)
+End Function
+Public Function case12() As String
+    If Not initialised Then Initialise
+    Dim q
+    q = Array(3)
+    Dim o As Variant
+    o = Array()
+    Dim i As Long
+    i = 0
+    Do While i < TsSupport.ArrayLength(q)
+        Dim n As Double
+        n = q(i)
+        TsSupport.ArrayPush o, n
+        If n > 0 Then
+            TsSupport.ArrayPush q, n - 1
+        End If
+        i = i + 1
+    Loop
+    case12 = Join(o, ",")
+End Function
+Public Function case13() As String
+    If Not initialised Then Initialise
+    Dim n As Double
+    n = 5
+    Dim c As Double
+    Dim i As Long
+    i = 0
+    Do While i < n
+        c = c + 1
+        If TsSupport.JsRemainder(i, 2) Then
+            n = n - 1
+        End If
+        i = i + 1
+    Loop
+    case13 = c & ":" & n
+End Function
+Public Function case14() As String
+    If Not initialised Then Initialise
+    Dim xs
+    xs = Array(1, 2, 2, 3)
+    Dim i As Long
+    i = 0
+    Do While i < TsSupport.ArrayLength(xs)
+        If xs(i) = 2 Then
+            TsSupport.ArraySplice xs, i, 1
+        End If
+        i = i + 1
+    Loop
+    case14 = Join(xs, ",")
+End Function
+Public Function case15() As String
+    If Not initialised Then Initialise
+    Dim o As Object
+    Set o = TsSupport.NewObject("n", 4)
+    Dim c As Double
+    Dim i As Long
+    i = 0
+    Do While i < o("n")
+        c = c + 1
+        o("n") = o("n") - 1
+        i = i + 1
+    Loop
+    case15 = CStr(c)
+End Function
+Public Function case16() As String
+    If Not initialised Then Initialise
+    Dim s As String
+    s = "ab"
+    Dim c As Double
+    Dim i As Long
+    i = 0
+    Do While i < Len(s)
+        c = c + 1
+        If c < 4 Then
+            s = s & "x"
+        End If
+        i = i + 1
+    Loop
+    case16 = CStr(c)
+End Function
+Public Function case17() As String
+    If Not initialised Then Initialise
+    Dim c As Double
+    Dim i As Long
+    i = 0
+    Do While i < limR
+        c = c + 1
+        i = i + 1
+    Loop
+    case17 = CStr(c)
+End Function
+Public Function case18() As String
+    If Not initialised Then Initialise
+    Const n = 5
+    Dim o As Variant
+    o = Array()
+    Dim i As Long
+    i = 0
+    Do While i < n / 2
+        TsSupport.ArrayPush o, i
+        i = i + 1
+    Loop
+    case18 = Join(o, ",")
+End Function
+Public Function case19() As String
+    If Not initialised Then Initialise
+    case19 = TsSupport.NewQT.run
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    Debug.Print case1
+    Debug.Print case2
+    Debug.Print case3
+    Debug.Print case4
+    Debug.Print case5
+    Debug.Print case6
+    Debug.Print case7
+    Debug.Print case8
+    Debug.Print case9
+    Debug.Print case10
+    Debug.Print case11
+    Debug.Print case12
+    Debug.Print case13
+    Debug.Print case14
+    Debug.Print case15
+    Debug.Print case16
+    Debug.Print case17
+    Debug.Print case18
+    Debug.Print case19
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    kR = 5
+End Sub
+' ==== NL.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "NL"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public v As Double
+Public nextValue As NL
+Public Sub Init(ByVal vValue As Double)
+    v = vValue
+End Sub
+' ==== QT.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "QT"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items As Variant
+Public Function run() As String
+    Dim c As String
+    Dim i As Long
+    i = 0
+    Do While i < TsSupport.ArrayLength(items)
+        c = c & items(i)
+        more items(i)
+        i = i + 1
+    Loop
+    run = c
+End Function
+Public Sub more(ByVal n As Double)
+    If n > 0 Then
+        TsSupport.ArrayPush items, n - 1
+    End If
+End Sub
+
+Private Sub Class_Initialize()
+    items = Array(3)
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
+    JsRemainder = a - Fix(a / b) * b
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' An object as a variable for objects takes it: Nothing for undefined or null.
+Public Function ObjectOf(ByVal value As Variant) As Object
+    If IsObject(value) Then Set ObjectOf = value
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Removes count items from position start of an array, puts items there (xs.splice(start,
+' count, ...items)), and gives back the removed items. The items are one array.
+Public Function ArraySplice(ByRef arr As Variant, ByVal startAt As Long, Optional ByVal count As Variant, Optional ByVal items As Variant) As Variant
+    Dim n As Long, s As Long, c As Long, i As Long, removed As Variant, out As Variant
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    If IsMissing(count) Then c = n - s Else c = count
+    If c < 0 Then c = 0
+    If c > n - s Then c = n - s
+    removed = Array()
+    out = Array()
+    For i = 0 To s - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    For i = s To s + c - 1
+        ArrayPush removed, arr(LBound(arr) + i)
+    Next
+    If Not IsMissing(items) Then
+        For i = LBound(items) To UBound(items)
+            ArrayPush out, items(i)
+        Next
+    End If
+    For i = s + c To n - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    arr = out
+    ArraySplice = removed
+End Function
+
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+        Exit Function
+    End If
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
+End Function
+
+' A new NL, made with the arguments of its TypeScript constructor (new NL(...)).
+Public Function NewNL(ByVal a1 As Variant) As NL
+    Set NewNL = New NL
+    NewNL.Init a1
+End Function
+
+' A new QT, for a use of one of its members where it is made (VBA has no (New C).Member).
+Public Function NewQT() As QT
+    Set NewQT = New QT
+End Function

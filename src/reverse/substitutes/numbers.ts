@@ -85,7 +85,7 @@ export class NumberFunctions {
 			case 'isNaN':
 				return this.isNaN(args[0] as B.Expression);
 			case 'isFinite':
-				return atom(`IsNumeric(${a(0)})`);
+				return this.isFinite(args[0] as B.Expression);
 			default:
 				return null;
 		}
@@ -193,7 +193,7 @@ export class NumberFunctions {
 			case 'isNaN':
 				return name === 'isNaN'
 					? this.isNaN(args[0] as B.Expression)
-					: atom(`IsNumeric(${v()})`);
+					: this.isFinite(args[0] as B.Expression);
 			case 'parseFloat':
 				return atom(`Val(${v()})`);
 			case 'parseInt':
@@ -201,6 +201,11 @@ export class NumberFunctions {
 			default:
 				return null;
 		}
+	}
+
+	/** `isFinite(n)`: Infinity is written as the largest number. */
+	private isFinite(e: B.Expression): Out {
+		return atom(`${this.support.call('IsFinite')}(${this.x.text(e)})`);
 	}
 
 	/** `isNaN(n)`: a Double is always a number in VBA. */

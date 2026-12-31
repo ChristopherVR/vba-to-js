@@ -260,7 +260,16 @@ export class ProcedureContext {
 		) {
 			return local && this.localSpellings.get(local) === name ? local : undefined;
 		}
-		return local ?? this.module.globals.get(key);
+		const found = local ?? this.module.globals.get(key);
+		// `const color = Color.Red`: another name in TypeScript, and the same one in VBA.
+		const { enums, stringEnums } = this.module.program;
+		const isOther = this.module.handwritten && (enums.has(key) || stringEnums.has(key));
+		return found && isOther && !this.spelled(found, name) ? undefined : found;
+	}
+
+	/** Whether a variable has a name in VBA, where upper and lower case are the same. */
+	hides(name: string): boolean {
+		return this.locals.has(lower(name)) || this.module.globals.has(lower(name));
 	}
 
 	/** Whether TypeScript means the variable `v` by `name`, and not a type that only differs in case. */

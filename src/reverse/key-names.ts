@@ -16,6 +16,18 @@ const calls = (n: B.Node, object: string, name: string): boolean =>
 	n.callee.property.type === 'Identifier' &&
 	n.callee.property.name === name;
 
+/** Methods of texts, numbers and arrays: no key, unless the program has it as one. */
+const LIBRARY: ReadonlySet<string> = new Set(
+	[String.prototype, Number.prototype, Array.prototype].flatMap((p) =>
+		Object.getOwnPropertyNames(p).filter(
+			(name) =>
+				!/^(?:constructor|length|link|big|small|sub|sup|bold|at|fill|values|keys|entries|find|search|match|anchor|blink|fixed|strike)$/.test(
+					name,
+				),
+		),
+	),
+);
+
 export class KeyNames {
 	private readonly keys = new Set<string>();
 	/** Whether keys come from text that is read when the program runs. */
@@ -39,7 +51,7 @@ export class KeyNames {
 
 	/** Whether the program writes a key of that name, or reads keys when it runs. */
 	isKey(name: string): boolean {
-		return this.open || this.keys.has(name);
+		return this.keys.has(name) || (this.open && !LIBRARY.has(name));
 	}
 
 	/** Whether a member of that name may be an item of a Dictionary. */

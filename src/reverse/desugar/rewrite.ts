@@ -18,6 +18,12 @@ export interface Made {
 	storesBack?: boolean;
 	/** A loop whose variable is read once it has ended (loop-variables.ts). */
 	keepsLast?: boolean;
+	/** An item that may not be there, which gives undefined (loose-items.ts). */
+	loose?: boolean;
+	/** A `for` loop whose end changes while it runs (moving-ends.ts). */
+	moves?: boolean;
+	/** An item that a store may add to the array (loose-items.ts). */
+	grows?: boolean;
 	/** A `typeof` in a program with symbols, which are texts. */
 	symbols?: boolean;
 }

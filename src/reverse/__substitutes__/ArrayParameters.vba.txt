@@ -228,15 +228,15 @@ Public Function swap(ByRef l As Variant, ByRef m As Variant) As String
     m2 = m
     Dim parts As Variant
     parts = Array(m2, l2)
-    l2 = parts(0)
-    m2 = parts(1)
+    l2 = TsSupport.ArrayItem(parts, 0)
+    m2 = TsSupport.ArrayItem(parts, 1)
     swap = Join(l2, ",") & "/" & Join(m2, ",")
 End Function
 Public Sub swapItems(ByRef l As Variant)
     Dim parts As Variant
     parts = Array(l(1), l(0))
-    l(0) = parts(0)
-    l(1) = parts(1)
+    l(0) = TsSupport.ArrayItem(parts, 0)
+    l(1) = TsSupport.ArrayItem(parts, 1)
 End Sub
 Public Function rows(ByRef l As Variant, ByRef all As Variant) As Double
     Dim t As Double
@@ -983,6 +983,23 @@ Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Varia
         ArrayPush out, arr(LBound(arr) + i)
     Next
     ArraySlice = out
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
 End Function
 
 ' Truncate before interpreting a negative offset and clamp before narrowing to Long.

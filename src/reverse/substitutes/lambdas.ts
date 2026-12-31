@@ -13,6 +13,7 @@ import { vbaIdentifier } from '../own-names';
 import type { StatementWriter } from '../statements';
 import { atom, stringOut, type Out } from '../syntax';
 import { arrayElement, CALLABLE, type VbaType } from '../types';
+import { bare } from './bare';
 import type { CaptureAnalysis } from './capture';
 import { Environments } from './environments';
 import { patternIds } from './capture';
@@ -139,7 +140,7 @@ export class LambdaWriter {
 				this.ctx.program.modules.get(from.module.toLowerCase())?.source.program?.body ?? [],
 				from.name,
 			);
-			const params = fn ? parametersOf(fn) : { count: 3, rest: false, changed: [] };
+			const params = fn ? parametersOf(fn) : { count: 3, rest: false, changed: [], maybe: [] };
 			if (t !== undefined) return { params, returns: t !== null };
 		}
 		return null;
@@ -379,6 +380,9 @@ export class LambdaWriter {
 			if (t?.callable || (c.type === 'CallExpression' && !t && this.ctx.handwritten))
 				return this.x.text(c);
 		}
+		// `(o.format ?? String)(v)`: one of several functions.
+		if (this.ctx.handwritten && /^(?:Logical|Conditional)Expression$/.test(bare(c).type))
+			return this.x.text(c as B.Expression);
 		return null;
 	}
 

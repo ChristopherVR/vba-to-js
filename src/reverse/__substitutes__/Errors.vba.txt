@@ -340,7 +340,7 @@ Private Sub Class_Initialize()
 End Sub
 Public Sub Init6(ByVal message As String, Optional ByVal codeValue As Variant)
     If IsMissing(codeValue) Then codeValue = 1
-    TsSupport.LetAny code, codeValue
+    code = codeValue
     TsErrorConstructor message
     name = "AppError"
 End Sub

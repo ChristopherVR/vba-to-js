@@ -3,6 +3,7 @@
 // statement helpers (`Debug.Print`, `ReDim`, `Erase`, `RaiseEvent`, property setters) and
 // `return` (`Exit Sub`, or `F = x` in a Function).
 import type * as B from '@babel/types';
+import type { Made } from './desugar/rewrite';
 import { bare } from './substitutes/bare';
 import { vbaMember } from '../bridge/names';
 import { vbaIdentifier } from './own-names';
@@ -17,6 +18,10 @@ import { boundsText, isDefault } from './variables';
 
 /** Assignment-like helpers whose result is stored back into their first argument. */
 const STRING_STATEMENTS = new Set(['MidSet', 'MidBSet', 'LSet', 'RSet']);
+
+/** Whether a store may be past the end of its array (loose-items.ts). */
+export const isGrowing = (e: B.Node): e is B.MemberExpression =>
+	e.type === 'MemberExpression' && (e as Made).grows === true;
 
 export class SimpleWriter {
 	constructor(private readonly st: StatementWriter) {}
@@ -73,6 +78,7 @@ export class SimpleWriter {
 		const substituted = this.x.sub.assignment(e);
 		if (substituted !== null) return substituted;
 		const value = this.unchecked(e.right);
+		if (e.operator === '=' && isGrowing(target)) return this.put(target, value);
 		const lhs = this.x.text(target);
 		if (e.operator !== '=') {
 			const op = e.operator.slice(0, -1);
@@ -117,6 +123,14 @@ export class SimpleWriter {
 		const setter = this.x.setterOf(target);
 		const set = setter ? setter === 'set' : this.x.isObject(target) || this.x.isObject(value);
 		return `${set ? 'Set ' : ''}${lhs} = ${this.x.text(value)}`;
+	}
+
+	/** `xs[i] = value` of an item the array may not have yet. */
+	put(target: B.MemberExpression, value: B.Expression): string {
+		const parts = [target.object, target.property as B.Expression, value].map((p) =>
+			this.x.text(p),
+		);
+		return `${this.ctx.generated.support.call('ArrayPut')} ${parts.join(', ')}`;
 	}
 
 	/** `unlocked(v, value)` checks what VBA checks itself while a For Each walks the array in `v`. */
@@ -404,8 +418,10 @@ export class SimpleWriter {
 			this.isSetReference(arg) ||
 			this.x.isObject(arg) ||
 			(!!proc.resultType?.object && !proc.resultType.list);
-		const text = this.x.text(arg);
 		const { resultType } = proc;
+		if (this.ctx.handwritten && resultType?.object && arg.type === 'Identifier')
+			if (arg.name === 'undefined') return [`Set ${target} = Nothing`];
+		const text = this.x.text(arg);
 		// An object that may be undefined: Nothing in a Function As Object, Empty in a Variant.
 		if (set && this.x.kindOf(arg)?.missing && !resultType?.object)
 			return [unknownStore(this.x, target, arg, text)];

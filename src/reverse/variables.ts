@@ -77,9 +77,9 @@ export function isConstant(e: B.Node, x: ExpressionWriter): boolean {
 				e.expressions.every((p) => isConstant(p, x))
 			);
 		case 'UnaryExpression':
-			return isConstant(e.argument, x);
+			return isConstant(e.argument, x) && x.sub.bits.isConstant(e);
 		case 'BinaryExpression':
-			return isConstant(e.left, x) && isConstant(e.right, x);
+			return isConstant(e.left, x) && isConstant(e.right, x) && x.sub.bits.isConstant(e);
 		case 'Identifier':
 		// Another constant, or a library constant such as vbCrLf.
 		{

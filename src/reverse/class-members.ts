@@ -92,7 +92,10 @@ export class ClassSubstitutes {
 			const param = st.proc.lookup(id.name);
 			if (!param) continue;
 			const value = st.x.alias(param.vbaName, param.type);
-			st.emit(st.x.store(vbaIdentifier(id.name), value, param.vbaName, param.type));
+			// `c: string = 'E'`: the parameter is a Variant then, the field a String.
+			const field = this.ctx.info.cls?.members.get(id.name.toLowerCase())?.type;
+			const plain = field && !field.object && !field.missing && field.name !== 'Variant';
+			st.emit(st.x.store(vbaIdentifier(id.name), value, param.vbaName, plain ? field : param.type));
 		}
 	}
 
@@ -134,8 +137,17 @@ export class ClassSubstitutes {
 			'An interface with methods is a class module of empty procedures that classes Implements',
 		);
 		const w = this.ctx.writer;
-		for (const m of d.body.body) {
-			this.st.lead(m);
+		// (VBA has the variables of a module before its procedures.)
+		const isField = (m: B.TSTypeElement): boolean => m.type === 'TSPropertySignature';
+		const { body } = d.body;
+		const ordered = [...body.filter(isField), ...body.filter((m) => !isField(m))];
+		const moved = ordered.some((m, i) => m !== body[i]);
+		const above = new Map(
+			moved ? body.map((m) => [m, this.ctx.comments.before(m.loc?.start.line ?? 0)]) : [],
+		);
+		for (const m of ordered) {
+			if (moved) for (const c of above.get(m) ?? []) this.st.comment(c);
+			else this.st.lead(m);
 			if (m.type === 'TSPropertySignature' && m.key.type === 'Identifier') {
 				const t = m.typeAnnotation
 					? (this.ctx.program.typeOf(m.typeAnnotation.typeAnnotation) ?? VARIANT)

@@ -11,14 +11,14 @@
 Attribute VB_Name = "Types"
 ' Interfaces and type aliases, enums, const objects, typeof and instanceof.
 
-Private Enum Direction
+Public Enum Direction
     Up = 1
     Down
     Left
 End Enum
 
-Private Const Color_Red = "red"
-Private Const Color_Green = "green"
+Public Const Color_Red = "red"
+Public Const Color_Green = "green"
 
 Private Const Limits_max = 10
 Private Const Limits_min = 2
@@ -56,7 +56,7 @@ Public Sub main()
     Dim s As Object
     Set s = TsSupport.NewObject("kind", "square", "size", 3)
     Debug.Print TsSupport.ToText(id) & " " & s("kind") & " " & CStr(s("size"))
-    Debug.Print TsSupport.ToText(Up) & " " & TsSupport.ToText(Left)
+    Debug.Print CStr(Up) & " " & CStr(Left)
     Debug.Print Color_Green
     Debug.Print CStr(Limits_max - Limits_min)
     Debug.Print describe("a") & " " & describe(1) & " " & describe(True) & " " & describe(Empty)

@@ -142,7 +142,7 @@ export class LoopWriter {
 			const turn = this.x.sub.lambdas.env.loopTurn(s);
 			if (!shape) {
 				// No For form: `init` then `Do While test ... update ... Loop`.
-				if (s.init) this.header.init(s.init);
+				if (s.init) this.header.init(s.init, s);
 				const test = s.test ? this.test(s.test) : null;
 				const pre = this.takePrelude();
 				this.st.flush();
@@ -169,7 +169,7 @@ export class LoopWriter {
 				this.ended(frame);
 				return;
 			}
-			if (s.init?.type === 'VariableDeclaration') this.header.init(s.init, true);
+			if (s.init?.type === 'VariableDeclaration') this.header.init(s.init, s, true);
 			// (The declaration may have given the counter a name of its own.)
 			const own = s.init?.type === 'VariableDeclaration' ? s.init.declarations[0]?.id : null;
 			const counter = own?.type === 'Identifier' ? this.x.name(own.name) : shape.counter;

@@ -29,14 +29,30 @@ export async function runTypeScript(entry: () => unknown): Promise<Printed> {
 	}
 }
 
-/** Compiles the modules and runs the procedure `entry` with Debug.Print captured. */
-export async function runVba(modules: readonly ReversedModule[], entry: string): Promise<Printed> {
+/** A module as the editor makes one with "Require Variable Declaration": every variable needs a Dim. */
+const strict = (code: string): string =>
+	/^Option Explicit\b/im.test(code)
+		? code
+		: code.replace(
+				/^(?:VERSION[\s\S]*?^END\r?\n)?(?:Attribute .*\r?\n)*/m,
+				'$&Option Explicit\r\n',
+			);
+
+/**
+ * Compiles the modules and runs the procedure `entry` with Debug.Print captured. `implicit` is for a
+ * program that has variables without a Dim on purpose.
+ */
+export async function runVba(
+	modules: readonly ReversedModule[],
+	entry: string,
+	implicit = false,
+): Promise<Printed> {
 	const lines: string[] = [];
 	const program = createInterpreter({
 		modules: modules.map((m) => ({
 			name: m.name,
 			kind: m.kind,
-			source: m.code,
+			source: implicit ? m.code : strict(m.code),
 			...(m.basic && { basic: true }),
 		})),
 		session: { debug: { print: (text) => lines.push(...text.split(/\r?\n/)) } },

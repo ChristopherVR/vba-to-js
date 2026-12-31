@@ -163,7 +163,9 @@ export class StaticTypes {
 					? maybe(this.of(e.right))
 					: this.present(joinTypes(this.of(e.left), this.of(e.right)), e.right);
 			case 'AssignmentExpression':
-				return e.operator === '=' ? this.of(e.right) : null;
+				if (e.operator === '=') return this.of(e.right);
+				// `(rows[i] ??= [])[0] = 1`
+				return /^(?:\?\?|\|\|)=$/.test(e.operator) ? this.of(e.left) : null;
 			case 'NewExpression': {
 				if (e.callee.type !== 'Identifier') return null;
 				const cls = this.program.classes.get(lower(e.callee.name));
@@ -217,6 +219,8 @@ export class StaticTypes {
 		}
 		const object = this.of(callee.object);
 		if (!object) return null;
+		if (object.name === 'String' && !object.array && name === 'split')
+			return listType(typeNamed('String'));
 		if (object.list) {
 			if (SAME.test(name)) return object;
 			if (/^(?:find|findLast|at|pop|shift)$/.test(name)) return maybe(part(object.list));
