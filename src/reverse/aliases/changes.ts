@@ -31,6 +31,9 @@ export abstract class ChangeTracker extends PlaceReader {
 				if (value && !isOnce) this.s.repeat(h, value);
 				this.write(h, value ?? NOTHING, !!own && this.s.isSame(own, h));
 			}
+			// `cur[k] = v` of a `{ [k: string]: unknown }` changes an object, whatever its fields hold.
+			const isObject = /^(?:record|object)$/.test(this.model.kind(part.object) ?? '');
+			if (isObject) return;
 			changed = new Set(
 				[...changed].filter(
 					(n) => this.isArray(n) || (this.kinds.get(n) === 'unknown' && this.byIndex(at)),

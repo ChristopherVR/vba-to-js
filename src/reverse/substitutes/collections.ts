@@ -258,13 +258,12 @@ export class CollectionWriter {
 		const ctor = d ? parameterisedConstructor(d) : null;
 		if (!ctor || !program.modules.get(name.toLowerCase())?.handwritten) return null;
 		const init = this.x.ctx.generated.initName(name);
-		let optional = 0;
-		for (const p of [...ctor.params].reverse()) {
+		const first = ctor.params.findIndex((p) => {
 			const inner = p.type === 'TSParameterProperty' ? p.parameter : p;
-			if (inner.type === 'AssignmentPattern' || (inner.type === 'Identifier' && inner.optional))
-				optional++;
-			else break;
-		}
+			return inner.type === 'AssignmentPattern' || (inner.type === 'Identifier' && inner.optional);
+		});
+		// (Those after an optional one are optional too, as VBA has it.)
+		const optional = first < 0 ? 0 : ctor.params.length - first;
 		const { count, changed } = parametersOf(ctor);
 		const factory = this.support.factory(vbaIdentifier(name), init, count, optional, changed);
 		this.x.ctx.substitute(

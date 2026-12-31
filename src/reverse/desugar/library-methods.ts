@@ -26,9 +26,7 @@ const METHODS: Readonly<Record<string, Rewriter>> = {
 	toSorted: (o, args) => call(member(copied(o), 'sort'), args),
 	toReversed: (o) => call(member(copied(o), 'reverse'), []),
 	toSpliced: (o, [start, count, ...items]) =>
-		start && count
-			? support('ArrayToSpliced', [o, start, count, list(items)], ANY_LIST)
-			: null,
+		start && count ? support('ArrayToSpliced', [o, start, count, list(items)], ANY_LIST) : null,
 	with: (o, args) => (args.length === 2 ? support('ArrayWith', [o, ...args], ANY_LIST) : null),
 };
 
@@ -39,8 +37,7 @@ const STATICS: Readonly<Record<string, (args: Args) => B.Node | null>> = {
 	'Object.groupBy': ([items, f]) => (items && f ? support('GroupBy', [items, f]) : null),
 	'Number.parseFloat': (args) => call(id('parseFloat'), args),
 	'Number.parseInt': (args) => call(id('parseInt'), args),
-	'Number.isSafeInteger': ([n]) =>
-		n ? support('IsSafeInteger', [n], keyword('Boolean')) : null,
+	'Number.isSafeInteger': ([n]) => (n ? support('IsSafeInteger', [n], keyword('Boolean')) : null),
 };
 
 const FUNCTIONS: Readonly<Record<string, (args: Args) => B.Node | null>> = {
@@ -94,7 +91,8 @@ export function libraryMethods(project: Project): void {
 			if (n.type === 'MemberExpression' && !n.computed && isGlobal(n.object, 'Number'))
 				return n.property.type === 'Identifier' ? constant(n.property.name) : undefined;
 			if (isGlobal(n, 'Infinity') || isGlobal(n, 'NaN')) {
-				const isName = /^(?:property|key|label)$/.test(key) && !(parent as B.MemberExpression)?.computed;
+				const isName =
+					/^(?:property|key|label)$/.test(key) && !(parent as B.MemberExpression)?.computed;
 				return isName ? undefined : constant((n as B.Identifier).name);
 			}
 			if (n.type === 'NewExpression' && isGlobal(n.callee, 'Array') && n.arguments.length > 1)
@@ -118,12 +116,42 @@ export function libraryMethods(project: Project): void {
 const of = <T>(table: Readonly<Record<string, T>>, name: string): T | undefined =>
 	Object.hasOwn(table, name) ? table[name] : undefined;
 
+/** `Object.is(a, b)`, before the passes that look for what is compared with NaN. */
+export function sameValues(project: Project): void {
+	for (const file of project.files) {
+		const names = fileNamesOf(file);
+		rewrite(file.program, (n) => {
+			if (n.type !== 'CallExpression' || n.callee.type !== 'MemberExpression') return undefined;
+			const { object, property } = n.callee;
+			if (object.type !== 'Identifier' || object.name !== 'Object' || names.has('Object'))
+				return undefined;
+			if (n.callee.computed || property.type !== 'Identifier' || property.name !== 'is')
+				return undefined;
+			const [a, b] = n.arguments;
+			return (a && b && same(a, b)) ?? undefined;
+		});
+	}
+}
+
+/** (Two that are not a number, or 0 and -0, are the only values that `===` tells otherwise.) */
+function same(a: Args[number], b: Args[number]): B.Node | null {
+	const isNaNName = (n: B.Node): boolean => n.type === 'Identifier' && n.name === 'NaN';
+	if (isNaNName(b)) return call(member(id('Number'), 'isNaN'), [a]);
+	if (isNaNName(a)) return call(member(id('Number'), 'isNaN'), [b]);
+	if ([a, b].some((n) => n.type === 'UnaryExpression' && n.operator === '-')) return null;
+	return { type: 'BinaryExpression', operator: '===', left: a, right: b } as B.BinaryExpression;
+}
+
 /** The names of the members that classes, interfaces and object literals of the program have. */
 export function membersOf(project: Project): Set<string> {
 	const out = new Set<string>();
 	for (const { program } of project.files)
 		for (const n of find(program, (_): _ is B.Node => true)) {
-			if (!/^(?:Class\w*|Object|TS)(?:Method|Property|MethodSignature|PropertySignature)$/.test(n.type))
+			if (
+				!/^(?:Class\w*|Object|TS)(?:Method|Property|MethodSignature|PropertySignature)$/.test(
+					n.type,
+				)
+			)
 				continue;
 			const { key } = n as B.ObjectProperty;
 			if (key.type === 'Identifier') out.add(key.name);

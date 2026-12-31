@@ -53,6 +53,8 @@ export class Decision {
 			rewrite(program, (n, parent) => {
 				if (parent) this.parents.set(n, parent);
 				if (n.type === 'Identifier' && ENDLESS.has(n.name)) endless = true;
+				// (Infinity is the largest number VBA has by now.)
+				if (n.type === 'NumericLiteral' && n.value > Number.MAX_SAFE_INTEGER) endless = true;
 			});
 		this.endless = endless;
 	}
@@ -103,6 +105,7 @@ export class Decision {
 
 	/** Whether some use of the generator can tell that it has run to its end. */
 	private told(s: Source): boolean {
+		if (this.isHanded(s.node as B.Node)) return true;
 		const reads = this.effects.reads(s.file, s.node as B.Node);
 		return this.calls(s).some(({ file, node }) => {
 			if (node.type !== 'CallExpression') return true;
@@ -111,6 +114,16 @@ export class Decision {
 					reads.add(i.name);
 			return this.tells(file, node, reads);
 		});
+	}
+
+	/** Whether a generator is a value from the start (`new Seq(function* () {...})`), which anything calls. */
+	private isHanded(f: B.Node): boolean {
+		if (f.type !== 'FunctionExpression') return false;
+		const parent = this.parents.get(f);
+		return (
+			parent?.type !== 'VariableDeclarator' &&
+			!(parent?.type === 'CallExpression' && parent.callee === f)
+		);
 	}
 
 	/** Every call of a generator; a use that is no call stands for itself. */

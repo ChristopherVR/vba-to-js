@@ -28,9 +28,14 @@ export class ListTypes {
 		return this.shared.has(cell.root);
 	}
 
+	/** `SharedList<T>` for a parameter that says no type. */
+	list(cell: Cell): B.TSType {
+		return this.of(this.items.get(cell.root) ?? any());
+	}
+
 	/** `SharedList<T> | undefined` for a variable that says no type. */
 	maybeList(cell: Cell): B.TSType {
-		const list = this.of(this.items.get(cell.root) ?? any());
+		const list = this.list(cell);
 		return { type: 'TSUnionType', types: [list, { type: 'TSUndefinedKeyword' }] } as B.TSUnionType;
 	}
 

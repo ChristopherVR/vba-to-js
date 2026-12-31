@@ -28,6 +28,7 @@ import { dropExactMembers } from './exact';
 import type { Unshown } from './desugar/shared-lists';
 import { openLists } from './desugar/shared-lists/open';
 import { namespaceNames } from './desugar/namespace-names';
+import { splitNamespaces } from './desugar/namespaces';
 import { plainSources } from './exports-file';
 import { PlainExports } from './exports';
 import { ProgramInfo } from './program-info';
@@ -136,6 +137,15 @@ function written(
 		source: parseTs(i.source, bags[k] as DiagnosticBag),
 	}));
 	for (const f of files) dropExactMembers(f.source.program);
+	// A namespace is a module of its own, which reports what is wrong with its file.
+	const owner = files.map((_, k) => k);
+	for (const { file, from } of splitNamespaces(
+		files.map((f) => (fileHeader(f.source, resolved.helpersModule).translated ? null : f)),
+	)) {
+		files.push(file);
+		bags.push(bags[from] as DiagnosticBag);
+		owner.push(from);
+	}
 	for (const { source } of files)
 		if (fileHeader(source, resolved.helpersModule).translated) {
 			withoutWaiting(source.program, resolved.helpersModule);
@@ -180,12 +190,13 @@ function written(
 	const planned: Planned = new Map();
 	const byFile: Diagnostic[][] = inputs.map(() => []);
 	for (const info of program.files) {
-		const fileBag = bags[info.file] as DiagnosticBag;
+		const from = owner[info.file] ?? info.file;
+		const fileBag = bags[from] as DiagnosticBag;
 		const bag = new DiagnosticBag(fileBag.module);
 		// The file's parse errors go with its first module.
-		const parse = reported.has(info.file) ? [] : fileBag.items;
-		reported.add(info.file);
-		const report = byFile[info.file] as Diagnostic[];
+		const parse = reported.has(from) ? [] : fileBag.items;
+		reported.add(from);
+		const report = byFile[from] as Diagnostic[];
 		// The module name becomes a file name: a bad one, or one another file has, is not written.
 		const problem =
 			moduleNameProblem(info.name) ??

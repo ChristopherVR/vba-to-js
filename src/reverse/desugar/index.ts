@@ -41,7 +41,7 @@ import { optionalParameters } from './optional-parameters';
 import { privateNames, sharedMembers } from './private-names';
 import { firstItems } from './first-item';
 import { lastItems } from './last-items';
-import { libraryMethods } from './library-methods';
+import { libraryMethods, sameValues } from './library-methods';
 import { libraryValues } from './library-values';
 import { proxies } from './proxies';
 import { matchForms, regexpForms, type RegexpForms } from './regexps';
@@ -96,6 +96,7 @@ export function desugar(
 	enumObjects(project);
 	enumNames(project);
 	globals(project);
+	sameValues(project);
 	notNumbers(project);
 	libraryValues(project);
 	libraryMethods(project);

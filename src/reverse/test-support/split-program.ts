@@ -2,7 +2,7 @@
 
 /** What declares a name where a statement of a file starts, with the name or the pattern of names. */
 const DECLARES =
-	/^(?:export )?(?:abstract )?(?:async )?(const enum|function\*?|class|const|let|enum|interface|type) (?:([A-Za-z_$][\w$]*)|([[{][^=]*))/;
+	/^(?:export )?(?:abstract )?(?:async )?(const enum|function\*?|class|const|let|enum|interface|namespace|type) (?:([A-Za-z_$][\w$]*)|([[{][^=]*))/;
 
 /** The statements of a file, each with the comments and decorators above it. */
 function statements(source: string): string[] {
@@ -60,7 +60,10 @@ export function splitProgram(source: string): { fileName: string; source: string
 	if (!imports.length) return null;
 	return [
 		{ fileName: 'lib.ts', source: lib.join('\n') },
-		{ fileName: 'app.ts', source: `import { ${imports.join(', ')} } from './lib.js';\n${main}\n` },
+		{
+			fileName: 'app.ts',
+			source: `import { ${[...new Set(imports)].join(', ')} } from './lib.js';\n${main}\n`,
+		},
 	];
 }
 
@@ -82,7 +85,7 @@ export function throughNamespace(
 					(text, name) =>
 						text.replace(
 							new RegExp(
-								`(?<![\\w$'.]|(?<!\\.\\.)\\.)${name}(?![\\w$'])(?!\\s*:(?!:)[^?]*[,}])`,
+								`(?<![\\w$']|(?<!\\.\\.)\\.)${name}(?![\\w$'])(?!\\s*:(?!:)[^?]*[,}])`,
 								'g',
 							),
 							`lib.${name}`,

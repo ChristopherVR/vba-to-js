@@ -98,6 +98,12 @@ export function restoreValueParameter(
 	node.params.push(d.id);
 }
 
+/** Whether a parameter is an optional one in VBA. */
+const isLeftOut = (p: B.Node): boolean => {
+	const own = p.type === 'TSParameterProperty' ? p.parameter : p;
+	return own.type === 'AssignmentPattern' || (own.type === 'Identifier' && own.optional === true);
+};
+
 export class ParameterWriter {
 	/** Statements the body starts with (defaults of missing arguments, unpacked parameters). */
 	readonly setup: ((st: StatementWriter) => void)[] = [];
@@ -121,6 +127,14 @@ export class ParameterWriter {
 
 	/** A parameter as VBA. */
 	param(p: B.Node): string {
+		const text = this.written(p);
+		// `(state = initial, action)`: VBA lets only optional ones follow, though each call gives them.
+		const follows =
+			this.ctx.handwritten && this.list.slice(0, this.list.indexOf(p)).some(isLeftOut);
+		return follows && !/^(?:Optional|ParamArray) /.test(text) ? `Optional ${text}` : text;
+	}
+
+	private written(p: B.Node): string {
 		let optional = false;
 		let def = '';
 		let node = p;

@@ -2,7 +2,7 @@
 // it is written, and `Promise.all(list)` is the list, whose calls have all run.
 import type * as B from '@babel/types';
 import { declared, type HandFile, type Project } from './files';
-import { call, find, id, rewrite } from './rewrite';
+import { call, find, id, rewrite, typed } from './rewrite';
 
 /** Objects made where one of their members is used, `new Counter().next()`. */
 const receivers = new WeakSet<B.Node>();
@@ -36,10 +36,54 @@ export function plainTargets({ files }: Project): void {
 		});
 }
 
+/** The tags that get the raw texts, as `strings.raw` is all that they read of them. */
+type RawTags = ReadonlySet<string>;
+
+/** Makes `strings.raw` of a tag its first argument, where the texts it gets can say the same. */
+function rawTags({ files }: Project): RawTags {
+	const out = new Set<string>();
+	const calls = files.flatMap(({ program }) =>
+		find(
+			program,
+			(n): n is B.TaggedTemplateExpression => n.type === 'TaggedTemplateExpression',
+		).map(({ tag, quasi }) => ({ name: tag.type === 'Identifier' ? tag.name : '', quasi })),
+	);
+	for (const s of files.flatMap(({ program }) => program.body)) {
+		const d = declared(s);
+		const [p] = d.type === 'FunctionDeclaration' ? d.params : [];
+		if (d.type !== 'FunctionDeclaration' || !d.id || p?.type !== 'Identifier') continue;
+		const { name } = d.id;
+		const isRaw = (n: B.Node): n is B.MemberExpression =>
+			n.type === 'MemberExpression' &&
+			!n.computed &&
+			n.object.type === 'Identifier' &&
+			n.object.name === p.name &&
+			n.property.type === 'Identifier' &&
+			n.property.name === 'raw';
+		const raw = find(d.body, isRaw).length;
+		const uses = find(
+			d.body,
+			(n): n is B.Identifier => n.type === 'Identifier' && n.name === p.name,
+		).length;
+		const isSame = calls
+			.filter((c) => c.name === name)
+			.every((c) => c.quasi.quasis.every((q) => q.value.raw === q.value.cooked));
+		if (!raw || (uses > raw && !isSame)) continue;
+		rewrite(d.body, (n) => (isRaw(n) ? n.object : undefined));
+		p.typeAnnotation = typed({
+			type: 'TSArrayType',
+			elementType: { type: 'TSStringKeyword' },
+		} as B.TSArrayType);
+		if (uses === raw) out.add(name);
+	}
+	return out;
+}
+
 export function plainCalls(project: Project): void {
+	const raw = rawTags(project);
 	for (const file of project.files) {
 		rewrite(file.program, (n) => {
-			if (n.type === 'TaggedTemplateExpression') return tagged(project, file, n);
+			if (n.type === 'TaggedTemplateExpression') return tagged(project, file, n, raw);
 			if (n.type !== 'CallExpression') return;
 			const { callee, arguments: args } = n as B.CallExpression;
 			if (callee.type !== 'MemberExpression' || callee.computed) return;
@@ -56,6 +100,7 @@ function tagged(
 	project: Project,
 	file: HandFile,
 	{ tag, quasi }: B.TaggedTemplateExpression,
+	raw: RawTags,
 ): B.Expression | undefined {
 	if (
 		tag.type === 'MemberExpression' &&
@@ -74,7 +119,7 @@ function tagged(
 		type: 'ArrayExpression',
 		elements: quasi.quasis.map((q) => ({
 			type: 'StringLiteral',
-			value: q.value.cooked ?? q.value.raw,
+			value: raw.has(tag.name) ? q.value.raw : (q.value.cooked ?? q.value.raw),
 		})),
 	};
 	return call(tag, [strings as B.ArrayExpression, ...(quasi.expressions as B.Expression[])]);

@@ -4,6 +4,7 @@
 // that can hold the array holds that object: `new SharedList([])`, whose `items` is the array. What
 // the program does with it goes to `items` when it is written (substitutes/held-collections.ts).
 import type * as B from '@babel/types';
+import { annotationOf } from '../annotations';
 import { declared, type Project } from '../files';
 import { exported, find, id, isFunction, rewrite, typed } from '../rewrite';
 import { code } from '../steps/code';
@@ -23,8 +24,37 @@ export const placeOf = (fileName: string, n: B.Node): string =>
 
 const HOLDERS = /^(?:Map|WeakMap|Set|WeakSet|Array|Record|Promise|String|Date|RegExp|Error)$/;
 
+/** Whether a comparison is of a variable whose type is a type parameter: anything can be in it. */
+function isGeneric(project: Project, places: Places, n: B.Node): boolean {
+	if (n.type !== 'BinaryExpression') return false;
+	const parameters = new Set(
+		project.files.flatMap(({ program }) =>
+			find(program, (x): x is B.TSTypeParameter => x.type === 'TSTypeParameter').map((x) =>
+				typeof x.name === 'string' ? x.name : (x.name as B.Identifier).name,
+			),
+		),
+	);
+	return [n.left, n.right].some((side) => {
+		const at = side.type === 'Identifier' ? places.binding(side)?.node : null;
+		const own = at?.type === 'VariableDeclarator' ? at.id : at;
+		const t = annotationOf(own?.type === 'AssignmentPattern' ? own.left : own);
+		const named = (x: B.Node): x is B.TSTypeReference =>
+			x.type === 'TSTypeReference' &&
+			x.typeName.type === 'Identifier' &&
+			parameters.has(x.typeName.name);
+		const members = t?.type === 'TSUnionType' ? t.types : t ? [t] : [];
+		return members.some(named);
+	});
+}
+
 /** The arrays to share: those that the given changes are of. */
-function cellsOf(project: Project, places: Places, unshown: Unshown | null): Set<Cell> {
+function cellsOf(
+	project: Project,
+	places: Places,
+	unshown: Unshown | null,
+	/** Gets those that values without a type hold. */
+	untyped: Set<Cell>,
+): Set<Cell> {
 	const wanted = new Set<B.Node>();
 	const later = changedLater(project, places);
 	const known = new Map<B.Node, readonly Cell[]>(places.compared);
@@ -41,13 +71,21 @@ function cellsOf(project: Project, places: Places, unshown: Unshown | null): Set
 	for (const [n, all] of known)
 		if (unshown && (wanted.size ? wanted.has(n) : places.changes.has(n))) all.forEach(add);
 	later.forEach(add);
+	// `x !== last` of values without a type that says so: VBA has nothing to tell two arrays apart.
+	for (const [n, all] of places.compared)
+		if (all.every((c) => c.root.made.size && !c.isPlain) && isGeneric(project, places, n))
+			for (const c of all) {
+				add(c);
+				untyped.add(c.root);
+			}
 	return cells;
 }
 
 /** Gives the shared arrays of a program an object to live in; the name of its class, or null. */
 export function sharedLists(project: Project, unshown: Unshown | null): string | null {
 	const places = new Places(project);
-	const cells = cellsOf(project, places, unshown);
+	const untyped = new Set<Cell>();
+	const cells = cellsOf(project, places, unshown, untyped);
 	const [home] = project.files;
 	if (!cells.size || !home) return null;
 	const name = project.names.fresh('SharedList');
@@ -114,7 +152,10 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 				}
 				const at = p.type === 'TSParameterProperty' ? p.parameter : p;
 				const target = at.type === 'AssignmentPattern' ? at.left : at;
-				if (target.type === 'Identifier') types.annotate(target, cell.parameter(i));
+				if (target.type !== 'Identifier') return;
+				const given = cell.parameter(i);
+				if (target.typeAnnotation) types.annotate(target, given);
+				else if (untyped.has(given.root)) target.typeAnnotation = typed(types.list(given));
 			});
 			return;
 		}
