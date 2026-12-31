@@ -197,6 +197,9 @@ export class TsPrinter {
 			case 'class':
 				this.classDeclaration(s);
 				return;
+			case 'exportList':
+				this.w.line(`export { ${s.names.map(binding).join(', ')} };`);
+				return;
 			case 'typeAlias':
 				this.line(`${exported(s)}type ${binding(s.name)} = ${typeText(s.type)};`, s, at);
 				return;

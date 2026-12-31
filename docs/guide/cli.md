@@ -30,6 +30,10 @@ A folder is read as one project, so calls, types and ByRef arguments across its 
 (as with [`translateModules`](./translate#a-whole-project)). Folders are searched recursively for
 `.bas`, `.cls` and `.frm` files (or `.ts` files for `reverse`), skipping `node_modules` and hidden folders.
 
+The module of a sheet, a workbook or a document (`Sheet1.cls`, `ThisWorkbook.cls`) is known by the
+attributes the editor exports: it has `VB_PredeclaredId` and `VB_Exposed` both `True`. Its `Me` is the
+sheet or workbook itself, which a compiled program is given as `documentObjects`.
+
 ## Options
 
 This is the text `vba-to-js help` prints:

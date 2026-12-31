@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.211](./0.1.211) | 2026-12-31 | The command line knows the sheet and workbook modules that Excel exports.              |
 | [0.1.210](./0.1.210) | 2026-12-31 | `Exit Do` and `Exit For` inside a `Select Case` come back from TypeScript.             |
 | [0.1.209](./0.1.209) | 2026-12-31 | `TypeOf` is False for a value that is not an object.                                   |
 | [0.1.208](./0.1.208) | 2026-12-31 | `DoEvents` works in translated code and is quick in compiled code.                     |

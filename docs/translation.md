@@ -327,8 +327,10 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   which other modules can set, and one that nothing sets, the class calls
   `watchEvents(this, 'Source')`: a store from anywhere then connects the handlers. Both come back
   as `WithEvents`.
-- The module of a sheet or a workbook (`kind: 'document'`, or a file with `VB_Base`) is a file of
-  functions, and `Me` its host object. Its marker says `document`, so it comes back as a `.cls` file
+- The module of a sheet or a workbook (`kind: 'document'`; the command line knows the files that
+  Office exports) is a file of functions, and `Me` its host object. The handlers the application
+  calls (`Worksheet_Change`) are Private in VBA; `export { Worksheet_Change };` at the end lets a host
+  import them, and they come back Private. Its marker says `document`, so it comes back as a `.cls` file
   with the header Office exports and with `Me`. A `WithEvents` variable has the type `WithEvents<T>`
   there, and its handlers are found through an object with the module's functions.
 - A handler that an application calls by name (`Workbook_BeforeClose`) must pass each parameter as

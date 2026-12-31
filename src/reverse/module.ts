@@ -153,6 +153,9 @@ export class ModuleWriter {
 	}
 
 	private declaration(s: B.Statement, statics: readonly StaticLocal[], moved = false): void {
+		// `export { Worksheet_Change };` lets a host call handlers that VBA has as Private.
+		if (s.type === 'ExportNamedDeclaration' && !s.declaration && this.ctx.isDocument)
+			return this.skip(s);
 		const exported = s.type === 'ExportNamedDeclaration';
 		const d = declarationOf(s);
 		const visibility = exported || this.publicFunction(d) ? 'Public' : 'Private';

@@ -12,6 +12,7 @@ import { at, type ModuleContext } from './context';
 import { DeclarationTranslator } from './declarations';
 import { ExpressionTranslator } from './expressions';
 import { pragma } from './jumps';
+import { isHandler } from './event-facts';
 import { ExactSurface } from './exact';
 import { moduleObjects, ownedFields } from './lifetime';
 import { declareVariable } from './locals';
@@ -29,6 +30,8 @@ export class ModuleTranslator {
 	/** Class members, for a class module. */
 	private readonly members: ClassMember[] = [];
 	private readonly metadata: ClassMetadata;
+	/** The names of the Private handlers of a document module (`Worksheet_Change`). */
+	private readonly handlers: string[] = [];
 	private lastLine = 0;
 
 	constructor(private readonly ctx: ModuleContext) {
@@ -48,7 +51,13 @@ export class ModuleTranslator {
 		const rest = this.ctx.comments.rest().map(commentStmt);
 		const exact = this.exact.write();
 		if (!this.ctx.isClass)
-			return [...this.top, ...moduleObjects(this.ctx, this.x), ...exact.after, ...rest];
+			return [
+				...this.top,
+				...moduleObjects(this.ctx, this.x),
+				...exact.after,
+				...rest,
+				...this.exportedHandlers(),
+			];
 		const implemented = module.implements.map((i) => {
 			if (this.ctx.isOther(i.name)) this.ctx.imports.fromModule(i.name, i.name);
 			return i.name;
@@ -74,6 +83,12 @@ export class ModuleTranslator {
 			},
 			...exact.after,
 		];
+	}
+
+	/** The handlers the application calls in the module of a document, which VBA has as Private. */
+	private exportedHandlers(): Stmt[] {
+		if (this.handlers.length === 0) return [];
+		return [{ kind: 'blank' }, { kind: 'exportList', names: this.handlers }];
 	}
 
 	private formBase(): string {
@@ -230,6 +245,7 @@ export class ModuleTranslator {
 		if (!bp.isPublic && hidden)
 			this.metadata.interfaceMembers.add(form.name.toLowerCase());
 		if (!this.ctx.isClass) {
+			if (bp.module.kind === 'document' && isHandler(bp)) this.handlers.push(form.name);
 			return [
 				...statics,
 				{

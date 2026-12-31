@@ -22,6 +22,13 @@ export const answersOutside = (proc: BoundProcedure): boolean =>
 	proc.name.includes('_') &&
 	implementedBy(proc.module, proc.name) === undefined;
 
+/** Whether a Private Sub is named as a handler of the application, not of a variable's events. */
+export const isHandler = (proc: BoundProcedure): boolean =>
+	proc.kind === 'Sub' &&
+	!proc.isPublic &&
+	answersOutside(proc) &&
+	!proc.module.eventHandlers.has(proc.name.slice(0, proc.name.lastIndexOf('_')).toLowerCase());
+
 /** The handlers of each event: `<variable>_<Event>` Subs of modules with a WithEvents variable. */
 export function handlers(bound: BoundProgram): [EventSymbol, BoundProcedure][] {
 	const out: [EventSymbol, BoundProcedure][] = [];

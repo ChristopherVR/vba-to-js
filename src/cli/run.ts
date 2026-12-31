@@ -1,10 +1,11 @@
 // Runs a parsed command line: reads the files, calls `translateModules`, `reverseModules` or
 // `compileToModule` (a folder is one project, so calls and types across its modules are known),
 // writes the results and prints every diagnostic as `file:line:column: severity code: message`.
-import { basename, extname } from 'node:path';
+import { basename } from 'node:path';
 import { compileToModule } from '../compile/index';
 import { reverseModules, type ReverseOptions, type TsModuleInput } from '../reverse/index';
 import { translateModules, type TranslateOptions, type VbaModuleInput } from '../translate/index';
+import { moduleKinds, type VbaFile } from './module-kind';
 import { USAGE, UsageError, parseArgs, type CliCommand } from './args';
 import { collectFiles, readText, UnsafePathError, vbaModuleName, writeText } from './files';
 
@@ -118,23 +119,12 @@ const printable = (text: string): string => text.replace(/[\u0000-\u001f\u007f-\
 
 /** The VBA modules under the command's inputs. */
 function vbaInputs(cmd: CliCommand): VbaModuleInput[] {
-	return collectFiles(cmd.inputs, ['.bas', '.cls', '.frm']).map((path): VbaModuleInput => {
+	const files = collectFiles(cmd.inputs, ['.bas', '.cls', '.frm']).map((path): VbaFile => {
 		const source = readText(path);
-		const extension = extname(path).toLowerCase();
-		const isClass = extension === '.cls' || /^VERSION\s+[\d.]+\s+CLASS/im.test(source);
-		return {
-			name: vbaModuleName(path, source),
-			kind:
-				extension === '.frm'
-					? 'form'
-					: /^Attribute\s+VB_Base\s*=/im.test(source)
-						? 'document'
-						: isClass
-							? 'class'
-							: 'standard',
-			source,
-		};
+		return { path, name: vbaModuleName(path, source), source };
 	});
+	const kinds = moduleKinds(files);
+	return files.map(({ name, source }, i) => ({ name, kind: kinds[i] ?? 'standard', source }));
 }
 
 function translate(cmd: CliCommand): Result {
@@ -168,9 +158,12 @@ function reverse(cmd: CliCommand): Result {
 }
 
 async function compile(cmd: CliCommand): Promise<Result> {
+	const modules = vbaInputs(cmd);
 	const compiled = await compileToModule({
-		modules: vbaInputs(cmd),
+		modules,
 		globals: cmd.globals,
+		// The sheets and the workbook themselves are given to createProgram.
+		documentObjects: modules.filter((m) => m.kind === 'document').map((m) => m.name),
 		...(cmd.globalObject ? { globalObject: true } : {}),
 	});
 	return {

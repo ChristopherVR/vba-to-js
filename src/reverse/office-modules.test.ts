@@ -68,7 +68,9 @@ it('handles the events of a WithEvents variable of a document module', async () 
 	const run = await translateAndRun([BELL, BOOK, RINGS], 'M', 'Main');
 	expect(run.error).toBeNull();
 	expect(run.printed).toEqual(printed);
-	const { back, vba } = around(BELL, BOOK, RINGS);
+	const { back, ts, vba } = around(BELL, BOOK, RINGS);
+	// The variable's own events reach their handlers without an export.
+	expect(ts.ThisWorkbook).not.toContain('export {');
 	expect(vba.ThisWorkbook).toContain('Private WithEvents mBell As Bell');
 	expect(vba.ThisWorkbook).toContain('Public WithEvents Other As Bell');
 	expect(vba.M).toContain('Set ThisWorkbook.Other = New Bell');
@@ -122,7 +124,8 @@ it('keeps how the events of an application pass their parameters', () => {
 		),
 	);
 	expect(ts.ThisWorkbook).toContain('Workbook_BeforeClose(Cancel: ByRef<boolean>)');
-	expect(vba.ThisWorkbook).toContain('Workbook_BeforeClose(ByRef Cancel As Boolean)');
+	expect(ts.ThisWorkbook).toContain('export { Workbook_BeforeClose, Workbook_BeforeSave };');
+	expect(vba.ThisWorkbook).toContain('Private Sub Workbook_BeforeClose(ByRef Cancel As Boolean)');
 	expect(vba.ThisWorkbook).toContain('(ByVal SaveAsUI As Boolean, ByRef Cancel As Boolean)');
 	expect(vba.K).toMatch(/Event Changed\((ByRef )?Name As String, (ByRef )?Values\(\) As Long\)/);
 	expect(vba.K).toContain('Private WithEvents mApp As Excel.Application');

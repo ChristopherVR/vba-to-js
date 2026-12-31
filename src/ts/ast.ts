@@ -203,7 +203,9 @@ export type Stmt =
 			readonly types?: readonly string[] | undefined;
 			readonly namespace?: string | undefined;
 			readonly from: string;
-	  };
+	  }
+	/** `export { name };` for declarations that do not say `export` themselves. */
+	| { readonly kind: 'exportList'; readonly names: readonly string[] };
 
 export type ClassMember =
 	| (Located & {
