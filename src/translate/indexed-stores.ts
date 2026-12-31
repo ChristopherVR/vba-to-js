@@ -206,7 +206,7 @@ export class IndexedStores {
 				const memberName = field ? '' : (hostGlobal ?? member?.member.name ?? '');
 				const args =
 					hostGlobal || member
-						? this.x.calls.args.late(target.args)
+						? this.x.calls.args.late(target.args, undefined, memberName !== '')
 						: this.x.calls.args.written(target.args);
 				const store = call(this.x.helper('vbStoreIndex'), [
 					field

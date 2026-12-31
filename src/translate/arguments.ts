@@ -94,7 +94,7 @@ export class ArgumentTranslator {
 	 * The late-bound receiver places named arguments after their expressions have run. An object
 	 * made for a ByVal parameter of a class of the project lives as long as the call.
 	 */
-	late(args: readonly Argument[], method?: string): Expr[] {
+	late(args: readonly Argument[], method?: string, member = method !== undefined): Expr[] {
 		const keeps = method !== undefined && this.x.ctx.facts.late.keepsObjects(method);
 		return args.map((a) => {
 			const place = this.x.ctx.facts.late.refs.get(a);
@@ -111,11 +111,19 @@ export class ArgumentTranslator {
 				const array = a.value && ['variant', 'array'].includes(this.x.typeOf(a.value).kind);
 				if (array && !this.x.ctx.module.basic && isHeldOperand(this.x, value))
 					value = call(this.x.helper('copyArray'), [value]);
+				if (member && a.value && this.mayBeMissing(a.value))
+					value = call(this.x.helper('passedOn'), [value]);
 			}
 			const out = a.name ? call(this.x.helper('namedArg'), [str(a.name.name), value]) : value;
 			if (value !== out && this.arrayRefs.has(value)) this.arrayRefs.add(out);
 			return out;
 		});
+	}
+
+	/** Whether an argument is an Optional Variant parameter, which may not have been given. */
+	mayBeMissing(e: Expression | null | undefined): boolean {
+		const b = e?.kind === 'Name' ? this.x.ctx.bound.binding(e) : undefined;
+		return b?.kind === 'param' && b.symbol.optional && b.symbol.type.kind === 'variant';
 	}
 
 	/** `lateRef(place)`: the caller's storage, for a procedure that may write to it. */

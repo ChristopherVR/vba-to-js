@@ -436,7 +436,8 @@ export function createFacade(s: RuntimeServices): Readonly<Record<RtMember, unkn
 		dyn: reach(g.dyn),
 		dynLet: reach(g.dynLet),
 		dynRef: reach(g.dynRef),
-		typeIs: (v: Value, name: string) => typeIs(v, name, classFacts),
+		// In Excel a Variant that holds no object is not of the class; only Nothing is an error.
+		typeIs: (v: Value, name: string) => v.vt === 9 && typeIs(v, name, classFacts),
 		B: createLibrary(s.session, s.guard.awaits),
 		fk: s.addresses.fk,
 		vk: s.addresses.vk,

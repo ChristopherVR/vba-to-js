@@ -9,7 +9,7 @@ const PASSES_ON: ReadonlySet<string> = new Set([
 	...['copy', 'copyArray', 'copyArgument', 'nativeVariant', 'asNumericVariant', 'variantResult'],
 	...['optionalValue', 'unwrapOptionalValue', 'asVariant', 'basicValue', 'setReference'],
 	...['fileNumber', 'escapeReference', 'tested', 'heldObject', 'heldOperand'],
-	'hostNumber',
+	...['hostNumber', 'passedOn'],
 ]);
 
 /** The helper a callee names, with the object it is a method of (`VariantMath`, `Err`, ...). */

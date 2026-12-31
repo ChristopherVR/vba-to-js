@@ -320,7 +320,8 @@ helpers so a JavaScript template or equality check cannot discard that byte.
   order, using the parameter names on the interface. A late-bound `Object` evaluates
   arguments in source order and then matches names on the selected class method.
   `lateRef` keeps writable storage available for a project method while a host receives
-  only values. Translating back restores argument names and explicit parentheses.
+  only values. `passedOn(v)` keeps an Optional parameter that was not given missing
+  in the procedure called. Translating back restores argument names and explicit parentheses.
   Events are `VbEvent` fields (`Changed.raise(v)`).
   `WithEvents` fields are hooked with `hookEvents` where the class sets them. For a `Public` one,
   which other modules can set, and one that nothing sets, the class calls

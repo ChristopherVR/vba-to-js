@@ -35,6 +35,10 @@ export function lateRef(
 	return new LateReference(place, type ? asNumericVariant(value, type) : value);
 }
 
+/** An Optional parameter given on: missing here, it is missing there too and takes no default. */
+export const passedOn = (value: Variant): Variant =>
+	value === Missing ? (new LateReference({ value }, value) as unknown as Variant) : value;
+
 export function hostArgument(arg: Variant): Variant {
 	if (arg instanceof LateReference) return arg.snapshot;
 	if (arg instanceof NamedArgument && arg.value instanceof LateReference)

@@ -143,6 +143,7 @@ export const KEEPS_OBJECTS: ReadonlySet<string> = new Set([
 		'replaceLocal',
 	],
 	...['dateLit', 'numericLiteral', 'foldedDouble', 'namedArg', 'orderedArgs', 'lateRef'],
+	'passedOn',
 	...['machineState', 'nextCounter', 'popReturn', 'refMidItem', 'vbRequireObject'],
 	...['vbReceiver', 'asObject', 'typedRef', 'convertedRef', 'lentRef'],
 	...[

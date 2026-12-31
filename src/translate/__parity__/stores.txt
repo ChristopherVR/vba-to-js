@@ -2088,3 +2088,127 @@ Sub Main()
 End Sub
 --- prints
  2001  0  0 Integer
+=== a missing argument given on to a late-bound call
+--- M standard
+Private Sub Fwd(o As Object, k As K, Optional v As Variant)
+    o.Def v, 5
+    k.Def v, 5
+    o.Plain v
+    o.Need v
+    Debug.Print o.Give(v); o.Give(b:=v)
+    CallByName o, "Def", VbMethod, v
+End Sub
+Private Sub Fwd2(ByVal o As Object, Optional ByVal v As Variant)
+    o.Def v
+    o.Def b:=v
+    On Error Resume Next
+    o.Typed v
+    Debug.Print Err.Number
+    v = 4
+    o.Def v
+    o.Def (v)
+End Sub
+Sub Main()
+    Dim k As New K, o As Object
+    Set o = k
+    Fwd o, k
+    Fwd o, k, 1
+    Fwd2 o
+    Fwd2 o, "s"
+End Sub
+--- K class
+Public Sub Def(Optional ByVal a As Variant = 7, Optional b As Variant)
+    Debug.Print IsMissing(a); IsMissing(b); TypeName(a)
+End Sub
+Public Sub Typed(Optional ByVal n As Long = 3)
+    Debug.Print "t"; n
+End Sub
+Public Sub Plain(Optional n As Variant)
+    Debug.Print "p"; IsMissing(n)
+    n = 9
+End Sub
+Public Sub Need(n As Variant)
+    Debug.Print "n"; IsMissing(n); TypeName(n)
+End Sub
+Public Function Give(Optional ByVal a As Variant = 1, Optional ByVal b As Variant = 2) As String
+    Give = TypeName(a) & "," & TypeName(b) & " "
+End Function
+--- prints
+TrueFalseError
+TrueFalseError
+pTrue
+nFalseInteger
+Integer,Integer Integer,Integer 
+FalseTrueInteger
+FalseFalseInteger
+FalseFalseInteger
+pFalse
+nFalseInteger
+Integer,Integer Integer,Integer 
+FalseTrueInteger
+TrueTrueError
+FalseTrueInteger
+ 13 
+FalseTrueInteger
+FalseTrueInteger
+FalseTrueString
+FalseFalseInteger
+ 13 
+FalseTrueInteger
+FalseTrueInteger
+=== TypeOf a Variant that holds no object
+--- M standard
+Private Function Give(ByVal n As Long) As Variant
+    Select Case n
+        Case 1: Give = 5
+        Case 2: Give = "s"
+        Case 3: Give = Null
+        Case 4: Give = Array(1, 2)
+        Case 5: Set Give = Nothing
+        Case 6: Set Give = New K
+        Case 7: Give = CVErr(5)
+        Case 8: Give = #1/2/2024#
+    End Select
+End Function
+Sub Main()
+    Dim v As Variant, i As Long, a(1) As Variant, c As New Collection
+    On Error Resume Next
+    For i = 0 To 8
+        v = Empty
+        If i > 4 And i < 7 Then Set v = Give(i) Else v = Give(i)
+        Debug.Print i;
+        Debug.Print TypeOf v Is K;
+        Debug.Print Err.Number;: Err.Clear
+        Debug.Print TypeOf v Is Collection;
+        Debug.Print Err.Number;: Err.Clear
+        Debug.Print TypeOf v Is Object;
+        Debug.Print Err.Number;: Err.Clear
+        Debug.Print TypeOf v Is I;
+        Debug.Print Err.Number: Err.Clear
+    Next
+    a(0) = 3: c.Add 4
+    Debug.Print TypeOf a(0) Is K; Err.Number: Err.Clear
+    Debug.Print TypeOf a(1) Is I; Err.Number: Err.Clear
+    Debug.Print TypeOf c(1) Is K; Err.Number: Err.Clear
+    Debug.Print TypeOf Give(1) Is K; Err.Number: Err.Clear
+End Sub
+--- I class
+Public Sub Foo(): End Sub
+--- K class
+Implements I
+Public N As Long
+Private Sub I_Foo(): End Sub
+--- prints
+ 0 False 0 False 0 False 0 False 0 
+ 1 False 0 False 0 False 0 False 0 
+ 2 False 0 False 0 False 0 False 0 
+ 3 False 0 False 0 False 0 False 0 
+ 4 False 0 False 0 False 0 False 0 
+ 5  91  91  91  91 
+ 6 True 0 False 0 True 0 True 0 
+ 7 False 0 False 0 False 0 False 0 
+ 8 False 0 False 0 False 0 False 0 
+False 0 
+False 0 
+False 0 
+False 0 

@@ -152,7 +152,7 @@ export {
 } from 'vba-interpreter/runtime';
 export { boundArgs, namedArg, orderedArgs } from './runtime-object';
 export { AddressOf, NullString, StrPtr, VarPtr, InputBoxText, copyRecord } from './addresses';
-export { lateRef } from './late-args';
+export { lateRef, passedOn } from './late-args';
 export { keptItem } from './kept-item';
 export {
 	convertedRef,

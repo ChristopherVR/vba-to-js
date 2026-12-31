@@ -18,7 +18,8 @@ export function parsePrograms(text: string): Program[] {
 		const modules: VbaModuleInput[] = [];
 		let prints = '';
 		for (const part of parts) {
-			const end = part.indexOf('\n');
+			// A module without any code is its heading alone.
+			const end = part.includes('\n') ? part.indexOf('\n') : part.length;
 			const [title = '', kind] = part.slice(0, end).split(' ');
 			if (kind === undefined) prints = part.slice(end + 1).replace(/\n$/, '');
 			else modules.push({ name: title, kind: kind as 'standard', source: part.slice(end + 1) });

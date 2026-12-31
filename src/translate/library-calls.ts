@@ -148,8 +148,9 @@ export class LibraryCalls {
 			for (let i = 3; i < args.length; i++) {
 				const value = written[i]?.value;
 				const lent =
+					this.args.mayBeMissing(value) ||
 					this.x.ctx.facts.late.refs.has(written[i]!) || value?.kind === 'Paren'
-						? this.args.late([written[i]!])[0]
+						? this.args.late([written[i]!], undefined, true)[0]
 						: undefined;
 				args[i] = lent ?? (value ? this.args.kept(args[i]!, value) : this.x.helper('Missing'));
 			}

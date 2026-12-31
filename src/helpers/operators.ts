@@ -152,25 +152,26 @@ export function vbTypeOfObject(value: unknown, isRecord = false): boolean {
 	return boxed.vt === 9 && rt.typeIs(boxed, 'Object');
 }
 
-/** A TypeOf test against a project class, including its declared implementers. */
+/** A TypeOf test against a project class, including its declared implementers: False for a
+ * Variant that holds no object, error 91 for Nothing. */
 export function vbTypeOfProject(
 	value: unknown,
 	_name: string,
 	classes: readonly (abstract new (...args: never[]) => object)[],
 ): boolean {
 	const boxed = toValue(value);
-	if (boxed.vt !== 9) throw new rt.VbaRuntimeError(424);
+	if (boxed.vt !== 9) return false;
 	if (boxed.v === null) throw new rt.VbaRuntimeError(91);
 	return classes.some((constructor) => value instanceof constructor);
 }
 
 /** `TypeOf value Is Name` for a named class outside the project. */
-export const vbTypeOfNamed = (value: unknown, name: string): boolean =>
-	(typeof value === 'object' &&
-		value !== null &&
-		isForm(value) &&
-		/^(msforms\.)?userform$/i.test(name)) ||
-	rt.typeIs(toValue(value), name);
+export function vbTypeOfNamed(value: unknown, name: string): boolean {
+	const form = typeof value === 'object' && value !== null && isForm(value);
+	if (form && /^(msforms\.)?userform$/i.test(name)) return true;
+	const boxed = toValue(value);
+	return boxed.vt === 9 && rt.typeIs(boxed, name);
+}
 
 /** `a And b`: logical for Booleans, bitwise for numbers; both operands are evaluated. */
 export const vbAnd = arith(rt.and);

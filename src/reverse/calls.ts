@@ -62,6 +62,7 @@ const TRANSPARENT = new Set([
 	'asArray',
 	'arrayRef',
 	'lateRef',
+	'passedOn',
 	'basicValue',
 	'basicRef',
 	'isTrue',
