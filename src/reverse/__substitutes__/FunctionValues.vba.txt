@@ -136,7 +136,7 @@ Public Sub main()
         v = xs(i2)
         Dim i As Long
         i = i2 - LBound(xs)
-        TsSupport.LetAny result, v * i
+        result = v * i
         If IsObject(result) Then Set mapped(i2 - LBound(xs)) = result Else mapped(i2 - LBound(xs)) = result
     Next
     Debug.Print TsSupport.ToText(kept) & " " & CStr(kept2) & " " & TsSupport.ToText(kept3) & " " & TsSupport.JoinText(mapped, ",")
@@ -236,7 +236,7 @@ Public Sub TsLambdamainwipe(ByRef l As Variant, ByVal v As Double)
             a = l(j)
             Dim b As Double
             b = current
-            TsSupport.LetAny result, b - a
+            result = b - a
             If result <= 0 Then Exit Do
             TsSupport.LetAny l(j + 1), l(j)
             j = j - 1
@@ -255,7 +255,7 @@ Public Function TsLambdamainlazy(ByVal env As FunctionValuesEnv, Optional ByVal 
         env.calls = env.calls + 1
         n = env.calls
     End If
-    If IsMissing(m) And TypeName(m) = "Error" Or IsEmpty(m) Then TsSupport.LetAny m, n * 2
+    If IsMissing(m) Or IsEmpty(m) Then m = n * 2
     TsLambdamainlazy = n + m
 End Function
 

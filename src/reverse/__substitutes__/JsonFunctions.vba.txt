@@ -153,7 +153,7 @@ End Sub
 Public Function TsLambdamainLambda(ByVal k2 As String, ByVal x As Variant) As Variant
     Dim choice As Variant
     If TsSupport.TypeOfValue(x) = "number" Then
-        TsSupport.LetAny choice, x * 2
+        choice = x * 2
     Else
         TsSupport.LetAny choice, x
     End If
@@ -300,14 +300,14 @@ Public Sub parts()
     Dim items2 As Variant
     items2 = TsSupport.DictGet(d, "rows")
     Dim mapped As Variant
-    Dim result As Variant
+    Dim result As Double
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(items2))
     For i2 = LBound(items2) To UBound(items2)
         Dim r As Variant
         TsSupport.LetAny r, items2(i2)
-        TsSupport.LetAny result, TsSupport.DictGet(r, "id") * 2
-        If IsObject(result) Then Set mapped(i2 - LBound(items2)) = result Else mapped(i2 - LBound(items2)) = result
+        result = TsSupport.DictGet(r, "id") * 2
+        mapped(i2 - LBound(items2)) = result
     Next
     items3 = TsSupport.DictGet(d, "rows")
     Dim kept As Variant

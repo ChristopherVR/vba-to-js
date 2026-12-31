@@ -23,9 +23,7 @@ Public Sub main()
 End Sub
 
 Public Function TsLambdamainLambda(ByVal n As Variant) As Variant
-    Dim value As Variant
-    TsSupport.LetAny value, n * 10
-    If IsObject(value) Then Set TsLambdamainLambda = value Else TsLambdamainLambda = value
+    TsLambdamainLambda = n * 10
 End Function
 ' ==== P.cls
 VERSION 1.0 CLASS

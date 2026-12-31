@@ -212,3 +212,156 @@ export function main(): void {
 ` }, 'm.main');
 	expect(printed).toEqual({ lines: ['a', 'b', 'b', 'true true true 5'], error: null });
 });
+
+it('reads text, groups it in a Map and sorts it', async () => {
+	const { printed } = await vba({
+		'text-utils.ts': `/** Splits a line of CSV. */
+export function parseLine(line: string, sep = ','): string[] {
+	const out: string[] = [];
+	let cur = '', quoted = false;
+	for (let i = 0; i < line.length; i++) {
+		const ch = line[i]!;
+		if (quoted) {
+			if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+			else if (ch === '"') quoted = false;
+			else cur += ch;
+		} else if (ch === '"') quoted = true;
+		else if (ch === sep) { out.push(cur); cur = ''; }
+		else cur += ch;
+	}
+	return [...out, cur];
+}
+export const slug = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const pad = (n: number, w = 3) => String(n).padStart(w, '0');
+export const words = (s: string): Record<string, number> =>
+	s.split(/\\s+/).filter(Boolean).reduce<Record<string, number>>((acc, w) => ({ ...acc, [w]: (acc[w] ?? 0) + 1 }), {});
+`,
+		'report.ts': `import * as text from './text-utils';
+import { slug, pad } from './text-utils';
+interface Row { name: string; qty: number; tags: string[] }
+const CSV = \`name,qty,tags
+"Smith, J",2,a|b
+Lee,10,
+"O""Neil",3,b\`;
+function rows(): Row[] {
+	const [, ...lines] = CSV.split('\\n');
+	return lines.map((l) => {
+		const [name, qty, tags] = text.parseLine(l);
+		return { name: name!, qty: Number(qty), tags: tags ? tags.split('|') : [] };
+	});
+}
+export function run(): void {
+	const all = rows();
+	const byTag = new Map<string, Row[]>();
+	for (const r of all) for (const t of r.tags) {
+		const list = byTag.get(t) ?? [];
+		list.push(r);
+		byTag.set(t, list);
+	}
+	all.sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name));
+	all.forEach((r, i) => console.log(\`\${pad(i + 1)} \${r.name.padEnd(10, '.')} \${r.qty.toFixed(1)}\`));
+	byTag.forEach((list, tag) => console.log(tag, list.map((r) => slug(r.name)).join(';')));
+	const { qty: most = 0, ...rest } = all[0]!;
+	console.log(most, Object.keys(rest).join());
+	console.log(JSON.stringify(text.words('a b a  c')), Math.max(...all.map((r) => r.qty)));
+	const total = all.reduce((s, r) => s + r.qty, 0);
+	console.log(\`avg \${(total / all.length).toFixed(2)}\`, all.some((r) => r.qty > 9) && !all.every((r) => r.tags.length));
+	outer: for (const r of all) {
+		for (const c of r.name) if (c === 'n') { console.log('n in', r.name); continue outer; }
+	}
+}
+`,
+	}, 'report.run');
+	expect(printed.error).toBeNull();
+	expect(printed.lines).toEqual([
+		'001 Lee....... 10.0',
+		'002 O"Neil.... 3.0',
+		'003 Smith, J.. 2.0',
+		'a smith-j',
+		'b smith-j;o-neil',
+		'10 name,tags',
+		'{"a":2,"b":1,"c":1} 10',
+		'avg 5.00 true',
+	]);
+});
+
+it('tells a file from a class of the same name', async () => {
+	const { printed } = await vba({
+		'stack.ts': `export abstract class Shape {
+	static count = 0;
+	protected constructor(public readonly kind: string) { Shape.count++; }
+	abstract area(): number;
+	toString(): string { return \`\${this.kind}(\${this.area().toFixed(2)})\`; }
+	get big(): boolean { return this.area() > 10; }
+}
+export class Sq extends Shape {
+	#side: number;
+	constructor(side: number) { super('sq'); this.#side = side; }
+	area(): number { return this.#side ** 2; }
+	set side(v: number) { if (v < 0) throw new RangeError('negative'); this.#side = v; }
+	get side(): number { return this.#side; }
+}
+export class Rnd extends Shape {
+	constructor(private r: number) { super('rnd'); }
+	override area(): number { return Math.PI * this.r * this.r; }
+	override toString(): string { return '~' + super.toString(); }
+}
+export class Stack<T> {
+	private items: T[] = [];
+	push(...xs: T[]): this { this.items.push(...xs); return this; }
+	pop(): T | undefined { return this.items.pop(); }
+	peek(): T | undefined { return this.items[this.items.length - 1]; }
+	get size(): number { return this.items.length; }
+	*[Symbol.iterator](): Generator<T> { for (let i = this.items.length - 1; i >= 0; i--) yield this.items[i]!; }
+}
+`,
+		'program.ts': `import { Shape, Sq, Rnd, Stack } from './stack';
+type Op = '+' | '-' | '*';
+const OPS: Record<Op, (a: number, b: number) => number> = {
+	'+': (a, b) => a + b,
+	'-': (a, b) => a - b,
+	'*': (a, b) => a * b,
+};
+function rpn(src: string): number {
+	const st = new Stack<number>();
+	for (const tok of src.split(' ')) {
+		if (tok in OPS) { const b = st.pop()!, a = st.pop()!; st.push(OPS[tok as Op](a, b)); }
+		else st.push(parseFloat(tok));
+	}
+	return st.pop() ?? NaN;
+}
+export function run(): void {
+	const shapes: Shape[] = [new Sq(2), new Rnd(3), new Sq(5)];
+	console.log(shapes.map(String).join(' '), Shape.count);
+	console.log(shapes.filter((s) => s.big).length, shapes[0] instanceof Sq, shapes[1] instanceof Sq);
+	const s = shapes[0] as Sq;
+	s.side = 6;
+	console.log(s.side, s.area(), \`\${s}\`);
+	try { s.side = -1; } catch (e) { console.log(e instanceof RangeError, (e as Error).message); }
+	console.log(rpn('3 4 + 2 *'), rpn('10 2 8 * -'));
+	const st = new Stack<string>().push('a', 'b').push('c');
+	for (const x of st) console.log(x);
+	console.log([...st].join(''), st.size, st.peek());
+	let n = 0;
+	do { n += 3; if (n % 2 === 0) continue; } while (n < 10);
+	console.log(n, n > 10 ? 'big' : 'small', typeof n, void 0 === undefined);
+	const d = new Date(2024, 1, 29);
+	console.log(d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getDay());
+}
+`,
+	}, 'program.run');
+	expect(printed.error).toBeNull();
+	expect(printed.lines).toEqual([
+		'sq(4.00) ~rnd(28.27) sq(25.00) 3',
+		'2 true false',
+		'6 36 sq(36.00)',
+		'true negative',
+		'14 -6',
+		'c',
+		'b',
+		'a',
+		'cba 3 c',
+		'12 big number true',
+		'2024 2 29 4',
+	]);
+});

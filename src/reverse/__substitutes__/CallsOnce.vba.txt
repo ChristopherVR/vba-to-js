@@ -43,14 +43,14 @@ Public Sub main()
     Dim items2 As Variant
     items2 = list
     Dim mapped As Variant
-    Dim result As Variant
+    Dim result As Double
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(items2))
     For i2 = LBound(items2) To UBound(items2)
         Dim n As Double
         n = items2(i2)
-        TsSupport.LetAny result, n * 2
-        If IsObject(result) Then Set mapped(i2 - LBound(items2)) = result Else mapped(i2 - LBound(items2)) = result
+        result = n * 2
+        mapped(i2 - LBound(items2)) = result
     Next
     Debug.Print TsSupport.JoinText(mapped, ",") & " " & CStr(x) & " " & CStr(y) & " " & CStr(a) & " " & CStr(b)
     Debug.Print CStr(made)

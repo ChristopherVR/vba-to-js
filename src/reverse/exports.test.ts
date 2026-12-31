@@ -101,3 +101,10 @@ it('keeps what no list exports Private, and says which names it cannot find', ()
 	expect(modules[0]?.code).toContain('Private Const y = 2');
 	expect(diagnostics.filter((d) => d.severity === 'error')).not.toEqual([]);
 });
+
+it('writes a constant of an enum as a Long, which VBA has no other form for', () => {
+	const { modules } = reversed({
+		'a.ts': 'export enum C { Red, Green }\nexport function f(): C {\n\tconst c: C = C.Green;\n\treturn c;\n}\n',
+	});
+	expect(modules[0]?.code).toContain('Const c As Long = Green');
+});

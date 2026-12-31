@@ -64,7 +64,7 @@ Public Sub main()
     Debug.Print TsSupport.ToText(1 + 2 * 3) & " " & TsSupport.ToText(p.x + 1)
     Dim q As Double
     q = 4
-    Debug.Print TsSupport.ToText(q * 2)
+    Debug.Print CStr(q * 2)
     Dim f As Object
     Set f = TsSupport.MakeFunction(New ReflectionFn, 1, Nothing)
     Debug.Print TsSupport.ToText(f.Apply(6, 7))

@@ -58,7 +58,7 @@ Public Sub main()
     Debug.Print TsSupport.ToText(id) & " " & s("kind") & " " & CStr(s("size"))
     Debug.Print TsSupport.ToText(Up) & " " & TsSupport.ToText(Left)
     Debug.Print Color_Green
-    Debug.Print TsSupport.ToText(Limits_max - Limits_min)
+    Debug.Print CStr(Limits_max - Limits_min)
     Debug.Print describe("a") & " " & describe(1) & " " & describe(True) & " " & describe(Empty)
     Debug.Print describe(TsSupport.NewObject()) & " " & describe(Array(1))
 End Sub

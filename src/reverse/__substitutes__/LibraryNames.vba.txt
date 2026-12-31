@@ -149,7 +149,7 @@ Public Sub main()
             space = items2(j)
             Dim uboundValue As Double
             uboundValue = current
-            TsSupport.LetAny result, space - uboundValue
+            result = space - uboundValue
             If result <= 0 Then Exit Do
             TsSupport.LetAny items2(j + 1), items2(j)
             j = j - 1
@@ -167,7 +167,7 @@ Public Sub main()
         val = sorted(i3)
         Dim hex As Long
         hex = i3 - LBound(sorted)
-        TsSupport.LetAny result2, val * hex
+        result2 = val * hex
         If IsObject(result2) Then Set mapped(i3 - LBound(sorted)) = result2 Else mapped(i3 - LBound(sorted)) = result2
     Next
     Debug.Print TsSupport.JoinText(mapped, "-") & " " & CStr(Int(2.7)) & " " & CStr(Sqr(16))

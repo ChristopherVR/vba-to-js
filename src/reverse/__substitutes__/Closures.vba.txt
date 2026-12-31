@@ -71,7 +71,7 @@ Public Sub main()
     Debug.Print TsSupport.JoinText(mapped, ",")
     Dim result2 As Variant
     Const a = 6
-    TsSupport.LetAny result2, a * 7
+    result2 = a * 7
     Dim answer
     TsSupport.LetAny answer, result2
     Debug.Print TsSupport.ToText(answer)
@@ -94,9 +94,7 @@ Public Function TsLambdamainadd(ByVal env As ClosuresEnv2, ByVal n As Double) As
 End Function
 
 Public Function TsLambdamainLambda(ByVal env As ClosuresEnv3) As Variant
-    Dim value As Variant
-    TsSupport.LetAny value, env.i * env.i
-    If IsObject(value) Then Set TsLambdamainLambda = value Else TsLambdamainLambda = value
+    TsLambdamainLambda = env.i * env.i
 End Function
 ' ==== ClosuresEnv.cls
 VERSION 1.0 CLASS

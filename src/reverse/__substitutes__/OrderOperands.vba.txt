@@ -141,7 +141,7 @@ Public Sub main()
     kept10 = a
     TsSupport.LetAny kept11, kept10 + 10 * b
     kept12 = a
-    Debug.Print TsSupport.ToText(kept11) & " " & TsSupport.ToText(kept12 - b) & " " & calls
+    Debug.Print TsSupport.ToText(kept11) & " " & CStr(kept12 - b) & " " & calls
     Dim kept13 As Double
     kept13 = i
     i = 2

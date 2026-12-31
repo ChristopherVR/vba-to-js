@@ -156,7 +156,7 @@ Public Function sorted(ByRef l As Variant) As String
             a = l2(j)
             Dim b As Double
             b = current
-            TsSupport.LetAny result, b - a
+            result = b - a
             If result <= 0 Then Exit Do
             TsSupport.LetAny l2(j + 1), l2(j)
             j = j - 1

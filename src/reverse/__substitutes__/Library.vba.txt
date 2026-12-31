@@ -43,13 +43,13 @@ Public Sub main()
         TsSupport.LetAny unusedValue, items(i2)
         Dim i As Long
         i = i2 - LBound(items)
-        TsSupport.LetAny result, i * i
+        result = i * i
         If IsObject(result) Then Set mapped(i2 - LBound(items)) = result Else mapped(i2 - LBound(items)) = result
     Next
     Debug.Print TsSupport.ToText(TsSupport.ArrayAt(xs, -1)) & " " & TsSupport.JoinText(mapped, ",")
 
     Debug.Print TsSupport.ToText(TsSupport.MaxOf(1, 5, 3)) & " " & TsSupport.ToText(TsSupport.MinOf(4, 2)) & " " & CStr(Abs(-3)) & " " & CStr(Int(2.7)) & " " & CStr(-Int(-2.1))
-    Debug.Print CStr(TsSupport.JsRound(2.5)) & " " & CStr(TsSupport.JsRound(3.5)) & " " & CStr(Sqr(16)) & " " & CStr(2 ^ 10) & " " & TsSupport.ToText(2 ^ 3)
+    Debug.Print CStr(TsSupport.JsRound(2.5)) & " " & CStr(TsSupport.JsRound(3.5)) & " " & CStr(Sqr(16)) & " " & CStr(2 ^ 10) & " " & CStr(2 ^ 3)
     Debug.Print TsSupport.ToText(CDbl("12") + 1) & " " & CStr(Fix(Val("42px"))) & " " & CStr(Val("2.5")) & " " & TsSupport.ToText(TsSupport.IsInteger(4)) & " " & Format$(3.14159, "0.00")
     Debug.Print CStr(12) & "!" & " " & LCase$(Hex$(255)) & " " & CStr(Fix(-2.5)) & " " & CStr(Sgn(-4))
 End Sub

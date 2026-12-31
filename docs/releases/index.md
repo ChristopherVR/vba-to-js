@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.213](./0.1.213) | 2026-12-31 | Hand-written files that share a name with a class, and constants of an enum.           |
 | [0.1.212](./0.1.212) | 2026-12-31 | Hand-written files can use any form of export, and any file name.                      |
 | [0.1.211](./0.1.211) | 2026-12-31 | The command line knows the sheet and workbook modules that Excel exports.              |
 | [0.1.210](./0.1.210) | 2026-12-31 | `Exit Do` and `Exit For` inside a `Select Case` come back from TypeScript.             |

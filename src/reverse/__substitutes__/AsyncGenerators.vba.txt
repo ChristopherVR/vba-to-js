@@ -355,7 +355,7 @@ Public Function moveNext() As Boolean
                 at = 1
             Case 1
                 If i <= n Then
-                    TsSupport.LetAny current, i * i
+                    current = i * i
                     state = 2
                     moveNext = True
                     Exit Function

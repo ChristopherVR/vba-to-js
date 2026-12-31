@@ -23,9 +23,7 @@ Continue:
 End Function
 
 Public Function TsLambdaTotaltwice(ByVal n As Double) As Variant
-    Dim value As Variant
-    TsSupport.LetAny value, n * 2
-    If IsObject(value) Then Set TsLambdaTotaltwice = value Else TsLambdaTotaltwice = value
+    TsLambdaTotaltwice = n * 2
 End Function
 
 Public Sub Later(ByVal code As String)

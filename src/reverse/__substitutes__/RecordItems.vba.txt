@@ -146,7 +146,7 @@ Public Sub groups()
             a = items8(j3)
             Dim b As Double
             b = current3
-            TsSupport.LetAny result3, a - b
+            result3 = a - b
             If result3 <= 0 Then Exit Do
             TsSupport.LetAny items8(j3 + 1), items8(j3)
             j3 = j3 - 1
@@ -166,7 +166,7 @@ Public Sub groups()
         Do While j4 >= LBound(items9)
             a = items9(j4)
             b = current4
-            TsSupport.LetAny result4, a - b
+            result4 = a - b
             If result4 <= 0 Then Exit Do
             TsSupport.LetAny items9(j4 + 1), items9(j4)
             j4 = j4 - 1
@@ -324,14 +324,14 @@ Public Sub numbers()
     xs = Array(1, 2)
     TsSupport.ArrayPush xs, 2.5
     Dim mapped As Variant
-    Dim result As Variant
+    Dim result As Double
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
     For i2 = LBound(xs) To UBound(xs)
         Dim x As Double
         x = xs(i2)
-        TsSupport.LetAny result, x * 2
-        If IsObject(result) Then Set mapped(i2 - LBound(xs)) = result Else mapped(i2 - LBound(xs)) = result
+        result = x * 2
+        mapped(i2 - LBound(xs)) = result
     Next
     Debug.Print TsSupport.JoinText(mapped, ",") & " " & CStr(Len(ChrW(55357) & ChrW(56832))) & " " & CStr(AscW(Mid$(ChrW(55357) & ChrW(56832), 1, 1)) And &HFFFF&)
     Const n = 5

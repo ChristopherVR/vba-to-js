@@ -290,14 +290,14 @@ Public Function moveNext() As Boolean
                 Dim items4 As Variant
                 items4 = Array(1, 2, 3)
                 Dim mapped As Variant
-                Dim result2 As Variant
+                Dim result2 As Double
                 Dim i2 As Long
                 mapped = TsSupport.NewArray(TsSupport.ArrayLength(items4))
                 For i2 = LBound(items4) To UBound(items4)
                     Dim x As Double
                     x = items4(i2)
-                    TsSupport.LetAny result2, x * total
-                    If IsObject(result2) Then Set mapped(i2 - LBound(items4)) = result2 Else mapped(i2 - LBound(items4)) = result2
+                    result2 = x * total
+                    mapped(i2 - LBound(items4)) = result2
                 Next
                 result3 = 0
                 For i3 = LBound(mapped) To UBound(mapped)
@@ -307,7 +307,7 @@ Public Function moveNext() As Boolean
                     TsSupport.LetAny b, mapped(i3)
                     TsSupport.LetAny result3, a + b
                 Next
-                TsSupport.LetAny current, result3
+                current = result3
                 state = 5
                 moveNext = True
                 Exit Function
@@ -362,9 +362,7 @@ Friend Sub TsLambdamoveNextLambda(ByVal n As Double)
 End Sub
 
 Friend Function TsLambdamoveNextLambda2(ByVal env As ClosuresStepsEnv) As Variant
-    Dim value2 As Variant
-    TsSupport.LetAny value2, env.iNow * 10
-    If IsObject(value2) Then Set TsLambdamoveNextLambda2 = value2 Else TsLambdamoveNextLambda2 = value2
+    TsLambdamoveNextLambda2 = env.iNow * 10
 End Function
 ' ==== PairsSteps.cls
 VERSION 1.0 CLASS
@@ -1175,7 +1173,7 @@ Public Function moveNext() As Boolean
                             at = 3
                         Else
                             seen = seen + 1
-                            TsSupport.LetAny selected, TsSupport.JsRemainder(cell, 3)
+                            selected = TsSupport.JsRemainder(cell, 3)
                             If selected = 0 Then
                                 current = "three " & cell
                                 state = 5

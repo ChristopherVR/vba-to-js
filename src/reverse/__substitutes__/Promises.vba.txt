@@ -72,9 +72,7 @@ Public Function TsLambdaTsLambdaloadStartedLambdaLambda(ByVal env As PromisesEnv
         Err.Raise vbObjectError + 513, , "no " & env.id
     End If
     Debug.Print "loaded " & env.id
-    Dim value2 As Variant
-    TsSupport.LetAny value2, env.id * 2
-    If IsObject(value2) Then Set TsLambdaTsLambdaloadStartedLambdaLambda = value2 Else TsLambdaTsLambdaloadStartedLambdaLambda = value2
+    TsLambdaTsLambdaloadStartedLambdaLambda = env.id * 2
 End Function
 
 Public Function rows() As Object

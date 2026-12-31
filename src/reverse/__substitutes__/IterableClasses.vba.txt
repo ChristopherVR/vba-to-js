@@ -253,13 +253,13 @@ Finally3:
     Dim items2 As Variant
     items2 = TsSupport.ArraySlice(listOf(countdown(3)))
     Dim mapped As Variant
-    Dim result As Variant
+    Dim result As Double
     Dim i3 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(items2))
     For i3 = LBound(items2) To UBound(items2)
         TsSupport.LetAny x, items2(i3)
-        TsSupport.LetAny result, x * 2
-        If IsObject(result) Then Set mapped(i3 - LBound(items2)) = result Else mapped(i3 - LBound(items2)) = result
+        result = x * 2
+        mapped(i3 - LBound(items2)) = result
     Next
     Debug.Print TsSupport.JoinText(mapped, ",")
 End Sub

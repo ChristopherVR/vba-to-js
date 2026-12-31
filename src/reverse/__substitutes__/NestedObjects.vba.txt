@@ -315,8 +315,8 @@ Public Sub main()
         Set i = items7(i10)
         TsSupport.LetAny result7, s + i("n")
     Next
-    Dim total
-    TsSupport.LetAny total, result7
+    Dim total As Double
+    total = result7
     Dim items8 As Variant
     items8 = TsSupport.ArrayConcat(page("items"))
     Dim current As Variant
@@ -331,7 +331,7 @@ Public Sub main()
             Set a = items8(j)
             Dim b As Object
             Set b = current
-            TsSupport.LetAny result8, b("n") - a("n")
+            result8 = b("n") - a("n")
             If result8 <= 0 Then Exit Do
             TsSupport.LetAny items8(j + 1), items8(j)
             j = j - 1
@@ -348,7 +348,7 @@ Public Sub main()
         TsSupport.LetAny result9, TsSupport.MakeFunction(New NestedObjectsFn, 1, Nothing).Apply(sorted(i12), i12 - LBound(sorted))
         If IsObject(result9) Then Set mapped4(i12 - LBound(sorted)) = result9 Else mapped4(i12 - LBound(sorted)) = result9
     Next
-    Debug.Print TsSupport.ToText(total) & " " & sorted(0)("name") & " " & TsSupport.JoinText(mapped4, ",")
+    Debug.Print CStr(total) & " " & sorted(0)("name") & " " & TsSupport.JoinText(mapped4, ",")
     Dim grid
     grid = Array(Array(TsSupport.NewObject("c", TsSupport.NewObject("d", 1))), Array(TsSupport.NewObject("c", TsSupport.NewObject("d", 2))))
     grid(1)(0)("c")("d") = 6
@@ -439,9 +439,7 @@ End Function
 
 Public Function TsLambdamainLambda3(ByVal x As Double) As Variant
     If Not initialised Then Initialise
-    Dim value2 As Variant
-    TsSupport.LetAny value2, x * 2
-    If IsObject(value2) Then Set TsLambdamainLambda3 = value2 Else TsLambdamainLambda3 = value2
+    TsLambdamainLambda3 = x * 2
 End Function
 
 Private Sub Initialise()

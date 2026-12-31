@@ -20,7 +20,7 @@ Private Function greet(ByVal name As String, Optional ByVal greeting As Variant 
 End Function
 
 Private Function scaled(ByVal value As Double, Optional ByVal factor As Variant) As Double
-    If IsMissing(factor) And TypeName(factor) = "Error" Then TsSupport.LetAny factor, value * 2
+    If IsMissing(factor) Then factor = value * 2
     scaled = value * factor
 End Function
 

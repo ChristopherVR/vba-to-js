@@ -85,9 +85,7 @@ Public Function inc() As Variant
     inc = n
 End Function
 Public Property Get twice() As Variant
-    Dim value2 As Variant
-    TsSupport.LetAny value2, n * 2
-    If IsObject(value2) Then Set twice = value2 Else twice = value2
+    twice = n * 2
 End Property
 Public Property Let value(ByVal v As Double)
     n = v
@@ -101,15 +99,6 @@ End Sub
 Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
 Option Explicit
-
-' Stores a value of any kind: with Set when it is an object.
-Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
-    If IsObject(value) Then
-        Set target = value
-    Else
-        target = value
-    End If
-End Sub
 
 ' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
 ' joined by commas, [object Object] for an object.

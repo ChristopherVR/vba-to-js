@@ -42,7 +42,7 @@ Public Function nextValue() As Variant
     Dim old As Double
     old = ticks
     ticks = ticks + 1
-    nextValue = "k" & TsSupport.ToText(TsSupport.JsRemainder(old, 2))
+    nextValue = "k" & TsSupport.JsRemainder(old, 2)
 End Function
 Public Sub main()
     Dim rows As Object
@@ -64,7 +64,7 @@ Public Sub main()
             x = items2(j)
             Dim y As Double
             y = current
-            TsSupport.LetAny result, x - y
+            result = x - y
             If result <= 0 Then Exit Do
             TsSupport.LetAny items2(j + 1), items2(j)
             j = j - 1
@@ -152,7 +152,7 @@ Public Sub main()
             a = items13(j2)
             Dim b As Double
             b = current2
-            TsSupport.LetAny result6, a - b
+            result6 = a - b
             If result6 <= 0 Then Exit Do
             TsSupport.LetAny items13(j2 + 1), items13(j2)
             j2 = j2 - 1
@@ -215,7 +215,7 @@ Public Sub main()
         Do While j3 >= LBound(items21)
             a = items21(j3)
             b = current3
-            TsSupport.LetAny result7, b - a
+            result7 = b - a
             If result7 <= 0 Then Exit Do
             TsSupport.LetAny items21(j3 + 1), items21(j3)
             j3 = j3 - 1

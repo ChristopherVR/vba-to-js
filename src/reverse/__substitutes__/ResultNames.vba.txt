@@ -19,7 +19,7 @@ Private Function from(ByVal n As Double) As Double
     Dim result
     TsSupport.LetAny result, n + 1
     If n > 1 Then
-        TsSupport.LetAny result, result * 2
+        result = result * 2
     End If
     from = result
 End Function

@@ -176,7 +176,7 @@ Public Sub main()
         If i = 2 Then
             GoTo Continue
         End If
-        Debug.Print "while" & " " & CStr(i) & " " & TsSupport.ToText(i * 2)
+        Debug.Print "while" & " " & CStr(i) & " " & CStr(i * 2)
 Continue:
     Loop
     Debug.Print CStr(i)
@@ -299,8 +299,8 @@ Public Function TsLambdamainbump(ByVal env As OrderFlowEnv) As Double
 End Function
 
 Public Function TsLambdamaintwice(ByVal f As Object) As Double
-    Dim kept3 As Variant
-    TsSupport.LetAny kept3, f.Apply() * 100
+    Dim kept3 As Double
+    kept3 = f.Apply() * 100
     TsLambdamaintwice = kept3 + f.Apply()
 End Function
 

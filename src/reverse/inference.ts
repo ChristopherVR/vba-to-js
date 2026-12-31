@@ -27,6 +27,7 @@ const lower = (s: string): string => s.toLowerCase();
 const typeNamed = (name: string, object = false): VbaType => ({ ...VARIANT, name, object });
 const STRING = typeNamed('String');
 const BOOLEAN = typeNamed('Boolean');
+const ARITHMETIC: ReadonlySet<string> = new Set(['-', '*', '/', '%', '**']);
 const COMPARISONS = ['===', '!==', '==', '!=', '<', '<=', '>', '>=', 'instanceof', 'in'];
 const NUMBERS = ['Long', 'Double', 'Integer', 'Single', 'Currency', 'Byte'];
 
@@ -59,6 +60,11 @@ export class TypeInference {
 	isObject(e: B.Node): boolean {
 		const t = this.kindOf(e);
 		return !!t && !t.array && !t.list && t.object;
+	}
+
+	private isNumber(e: B.Node): boolean {
+		const t = this.kindOf(e);
+		return !!t && !t.array && !t.list && !t.missing && NUMBERS.includes(t.name);
 	}
 
 	/** Whether an expression is an array (a VBA array, or a TypeScript array in a Variant). */
@@ -146,7 +152,10 @@ export class TypeInference {
 							: null;
 				if (this.x.sub.bigints.gives(e)) return BIGINT;
 				if (COMPARISONS.includes(e.operator)) return BOOLEAN;
-				return null;
+				// (With a number on one side it cannot be a BigInt.)
+				return ARITHMETIC.has(e.operator) && (this.isNumber(e.left) || this.isNumber(e.right))
+					? typeNamed('Double')
+					: null;
 			case 'AssignmentExpression':
 				return (e.operator === '=' ? this.kindOf(e.right) : null) ?? this.kindOf(e.left);
 			case 'UpdateExpression':

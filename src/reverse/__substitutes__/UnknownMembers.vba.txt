@@ -139,9 +139,7 @@ Attribute VB_Exposed = False
 Public x As Double
 Public kids As Variant
 Public Property Get dbl() As Variant
-    Dim value As Variant
-    TsSupport.LetAny value, x * 2
-    If IsObject(value) Then Set dbl = value Else dbl = value
+    dbl = x * 2
 End Property
 Public Function add(ByVal n As Double) As Variant
     x = x + n

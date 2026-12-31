@@ -153,14 +153,14 @@ Public Sub main()
     s.items5 = items12
     items13 = s.items5
     Dim mapped2 As Variant
-    Dim result3 As Variant
+    Dim result3 As Double
     Dim i3 As Long
     mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(items13))
     For i3 = LBound(items13) To UBound(items13)
         Dim x As Variant
         TsSupport.LetAny x, items13(i3)
-        TsSupport.LetAny result3, x * 2
-        If IsObject(result3) Then Set mapped2(i3 - LBound(items13)) = result3 Else mapped2(i3 - LBound(items13)) = result3
+        result3 = x * 2
+        mapped2(i3 - LBound(items13)) = result3
     Next
     Debug.Print TsSupport.ToText(first) & " " & TsSupport.ToText(second) & " " & TsSupport.ToText(result2) & " " & CStr(TsSupport.ArrayLength(s.items5)) & " " & TsSupport.JoinText(mapped2, ",") & " " & CStr(sumOf(s.items5))
     For Each x In s.items5

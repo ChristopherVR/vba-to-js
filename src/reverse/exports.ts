@@ -30,7 +30,15 @@ export class PlainExports {
 	}
 
 	run(): void {
-		for (const f of this.files) this.legalName(f);
+		const classes = new Set(
+			this.files.flatMap((f) =>
+				f.file.program.body.flatMap((s) => {
+					const d = declared(s);
+					return d.type === 'ClassDeclaration' ? namesOf(d).map((n) => n.toLowerCase()) : [];
+				}),
+			),
+		);
+		for (const f of this.files) this.legalName(f, classes);
 		for (const f of this.files) this.defaults(f);
 		for (const f of this.files) this.lists(f);
 		for (const f of this.files) this.imports(f);
@@ -49,18 +57,23 @@ export class PlainExports {
 		return indexes.length === 1 ? indexes[0] : undefined;
 	};
 
-	/** `user-service.ts` is the module userService: VBA has no such name as the file's. */
-	private legalName({ file, module }: FileExports): void {
-		if (moduleNameProblem(module) === null) return;
+	/**
+	 * `user-service.ts` is the module userService: VBA has no such name as the file's. A file named
+	 * like a class is another module than the class (`stack.ts` with `class Stack`, and more).
+	 */
+	private legalName({ file, module }: FileExports, classes: ReadonlySet<string>): void {
+		const isTaken = classes.has(module.toLowerCase());
+		if ((moduleNameProblem(module) === null && !isTaken) || (isTaken && isClassAlone(file))) return;
 		const letters = module
 			.normalize('NFD')
 			.replace(/[^A-Za-z0-9_]+(.)?/g, (_, next?: string) => next?.toUpperCase() ?? '')
 			.replace(/^[\d_]+/, '');
-		const name = this.names.fresh(
-			moduleNameProblem(letters) === null ? letters : `${letters || 'File'}Module`,
-		);
+		const isUsable = moduleNameProblem(letters) === null && !classes.has(letters.toLowerCase());
+		const name = this.names.fresh(isUsable ? letters : `${letters || 'File'}Module`);
 		file.fileName = `${name}.ts`;
-		const message = `VBA has no module name ${JSON.stringify(module)}: it is ${name}`;
+		const message = isTaken
+			? `A class has the name ${module}: the module of the rest of ${module}.ts is ${name}`
+			: `VBA has no module name ${JSON.stringify(module)}: it is ${name}`;
 		file.bag.warning('substitute', message, START);
 	}
 
@@ -248,4 +261,12 @@ function exposed(s: B.Statement, wanted: ReadonlySet<string>): B.Statement[] {
 		const shared = v.id.type === 'Identifier' && wanted.has(v.id.name);
 		return shared ? Object.assign(exported(one), { loc: s.loc }) : one;
 	});
+}
+
+/** A file that holds one class, and no more than types beside it, is the module of that class. */
+function isClassAlone({ program }: HandFile): boolean {
+	const held = program.body
+		.map((s) => (s.type === 'ExportDefaultDeclaration' ? s.declaration : declared(s)))
+		.filter((d) => !/^(?:ImportDeclaration|TSInterface|TSTypeAlias|TSEnum|Empty)/.test(d.type));
+	return held.length === 1 && held[0]?.type === 'ClassDeclaration';
 }

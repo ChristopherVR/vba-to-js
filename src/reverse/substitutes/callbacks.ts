@@ -79,6 +79,9 @@ export class CallbackWriter {
 			case 'filter':
 			case 'sort':
 				return t ?? listType(VARIANT);
+			// `reduce(..., 0)` gives a number, as TypeScript has it.
+			case 'reduce':
+				return e.arguments[1]?.type === 'NumericLiteral' ? typeNamed('Double') : null;
 			case 'some':
 			case 'every':
 				return BOOLEAN;

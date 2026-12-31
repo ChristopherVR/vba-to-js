@@ -61,7 +61,7 @@ Public Sub main()
             x = items9(j)
             Dim y As Double
             y = current
-            TsSupport.LetAny result, x - y
+            result = x - y
             If result <= 0 Then Exit Do
             TsSupport.LetAny items9(j + 1), items9(j)
             j = j - 1

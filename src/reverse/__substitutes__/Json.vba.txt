@@ -41,14 +41,14 @@ Public Sub main()
     Dim list
     TsSupport.LetAny list, TsSupport.JsonParse("[1, 2, 3]")
     Dim mapped As Variant
-    Dim result As Variant
+    Dim result As Double
     Dim i As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(list))
     For i = LBound(list) To UBound(list)
         Dim x As Variant
         TsSupport.LetAny x, list(i)
-        TsSupport.LetAny result, x * 2
-        If IsObject(result) Then Set mapped(i - LBound(list)) = result Else mapped(i - LBound(list)) = result
+        result = x * 2
+        mapped(i - LBound(list)) = result
     Next
     Debug.Print TsSupport.JoinText(mapped, ",") & " " & TsSupport.ToText(TsSupport.JsonParse(" 12 ")) & " " & TsSupport.ToText(TsSupport.JsonParse("""a"""))
     Dim bad As Variant

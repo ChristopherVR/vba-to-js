@@ -160,8 +160,8 @@ Public Sub main()
     grid(old8)(kept21) = old9
     Dim old10 As Double
     Dim kept23 As Double
-    Dim kept22 As Variant
-    TsSupport.LetAny kept22, i - 1
+    Dim kept22 As Double
+    kept22 = i - 1
     kept23 = grid(kept22)(0)
     old10 = i
     i = i - 1

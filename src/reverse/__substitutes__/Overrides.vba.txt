@@ -33,7 +33,7 @@
 ' ==== Overrides.bas
 Attribute VB_Name = "Overrides"
 Private initialised As Boolean
-Public Cfg_total
+Public Cfg_total As Double
 Public Cfg_n As Double
 Public Function Cfg_next() As Double
     If Not initialised Then Initialise
@@ -78,7 +78,7 @@ Public Sub main()
         If IsObject(result) Then Set mapped(i - LBound(list)) = result Else mapped(i - LBound(list)) = result
     Next
     Debug.Print TsSupport.JoinText(mapped, ",") & " " & CStr(TsSupport.ArrayLength(list))
-    Debug.Print CStr(Cfg_next) & " " & CStr(Cfg_next) & " " & CStr(getCfg_peek) & " " & TsSupport.ToText(Cfg_total)
+    Debug.Print CStr(Cfg_next) & " " & CStr(Cfg_next) & " " & CStr(getCfg_peek) & " " & CStr(Cfg_total)
     setCfg_peek 10
     setCfg_peek getCfg_peek + 5
     Debug.Print CStr(Cfg_next) & " " & CStr(getCfg_peek)
@@ -116,7 +116,7 @@ Private Sub Initialise()
         b = items(i)
         TsSupport.LetAny result, a + b
     Next
-    TsSupport.LetAny Cfg_total, result
+    Cfg_total = result
 End Sub
 ' ==== Shape.cls
 VERSION 1.0 CLASS

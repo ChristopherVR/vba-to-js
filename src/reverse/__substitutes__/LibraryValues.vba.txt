@@ -159,9 +159,7 @@ Public Function TsLambdamainLambda4(ByVal value As Double) As Variant
 End Function
 
 Public Function TsLambdamainLambda5(ByVal n As Variant) As Variant
-    Dim value As Variant
-    TsSupport.LetAny value, n * 3
-    If IsObject(value) Then Set TsLambdamainLambda5 = value Else TsLambdamainLambda5 = value
+    TsLambdamainLambda5 = n * 3
 End Function
 ' ==== LibraryValuesFn.cls
 VERSION 1.0 CLASS

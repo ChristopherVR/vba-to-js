@@ -18,14 +18,14 @@ Public Sub main()
     Dim xs
     xs = Array(5, 3, 8, 1)
     Dim mapped As Variant
-    Dim result As Variant
+    Dim result As Double
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
     For i2 = LBound(xs) To UBound(xs)
         Dim x As Double
         x = xs(i2)
-        TsSupport.LetAny result, x * 2
-        If IsObject(result) Then Set mapped(i2 - LBound(xs)) = result Else mapped(i2 - LBound(xs)) = result
+        result = x * 2
+        mapped(i2 - LBound(xs)) = result
     Next
     Dim doubled
     doubled = mapped
@@ -51,9 +51,9 @@ Public Sub main()
         x = xs(i4)
         TsSupport.LetAny result3, acc + x
     Next
-    Dim sum
-    TsSupport.LetAny sum, result3
-    Debug.Print "sum" & " " & TsSupport.ToText(sum)
+    Dim sum As Double
+    sum = result3
+    Debug.Print "sum" & " " & CStr(sum)
     Dim i5 As Long
     For i5 = LBound(xs) To UBound(xs)
         x = xs(i5)
@@ -125,7 +125,7 @@ Public Sub main()
             a = items(j)
             Dim b As Double
             b = current
-            TsSupport.LetAny result8, a - b
+            result8 = a - b
             If result8 <= 0 Then Exit Do
             TsSupport.LetAny items(j + 1), items(j)
             j = j - 1
