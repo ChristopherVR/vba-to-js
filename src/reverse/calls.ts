@@ -558,15 +558,23 @@ export class CallWriter {
 		return `${wrap(this.x.write(object), PREC.atom)}.`;
 	}
 
-	/** `!Key`: how a With block indexes its own subject, which VBA has no name for. */
-	withKey(source: B.Node | undefined, indices: readonly B.Node[]): string | null {
+	/**
+	 * `!Key`: how a With block indexes its own subject, which VBA has no name for. Any other object
+	 * is `named` when the original had `object!Key`.
+	 */
+	withKey(
+		source: B.Node | undefined,
+		indices: readonly B.Node[],
+		named: string | null = null,
+	): string | null {
 		const [key] = indices;
-		return source?.type === 'Identifier' &&
-			source.name === this.x.proc.withs.at(-1) &&
+		const inWith =
+			source?.type === 'Identifier' && source.name === this.x.proc.withs.at(-1);
+		return (inWith || named !== null) &&
 			indices.length === 1 &&
 			key?.type === 'StringLiteral' &&
 			/^[^\]\r\n]+$/.test(key.value)
-			? `!${/^[a-z][a-z0-9_]*$/i.test(key.value) ? vbaMember(key.value) : `[${key.value}]`}`
+			? `${inWith ? '' : named}!${/^[a-z][a-z0-9_]*$/i.test(key.value) ? vbaMember(key.value) : `[${key.value}]`}`
 			: null;
 	}
 
@@ -667,7 +675,8 @@ export class CallWriter {
 			if (helper === 'foldedDouble' || helper === 'finishDouble' || helper === 'intrinsicCDbl')
 				return typeNamed('Double');
 			if (helper === 'withSubject' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
-			if (HOLDS.has(helper) && e.arguments[0]) return this.x.kindOf(e.arguments[0]);
+			if ((HOLDS.has(helper) || helper === 'vbReceiver') && e.arguments[0])
+				return this.x.kindOf(e.arguments[0]);
 			if (helper === 'replaceLocal' && e.arguments[1]) return this.x.kindOf(e.arguments[1]);
 			if (helper === 'asNumericVariant' || helper === 'variantCall' || helper === 'variantResult')
 				return typeNamed('Variant');

@@ -17,7 +17,8 @@ import { ME } from '../context';
 import { LowerError } from '../errors';
 import { isNumeric } from '../coerce';
 import { PropertyStoreLowerer } from './property-store';
-import { reachOf, ValueStoreLowerer } from './value-store';
+import { isDeclaredVariant } from '../../../order/declared-variant';
+import { memberReachOf, ValueStoreLowerer } from './value-store';
 import { callsCode, isPlain } from '../../../order/deferred';
 import { isInert } from '../../../order/runs-code';
 import { isStorage, seenAfter, singleSource } from '../../../order/single-store';
@@ -92,7 +93,8 @@ export class AssignmentLowerer {
 			(taken && isVariant(taken)) ||
 			invocation?.kind === 'member' ||
 			(b?.kind === 'member' && !this.L.calls.field(s.target));
-		const object = open ? raw : this.L.objectFor(type, s.value, raw);
+		const variant = set && !module.basic && isDeclaredVariant(bound, s.target);
+		const object = open ? raw : this.L.objectFor(type, s.value, raw, variant);
 		return this.store(s.target, rhs, set ? object : null, set);
 	}
 
@@ -184,8 +186,13 @@ export class AssignmentLowerer {
 				// `obj!key = value` stores through the default member with the key as a String.
 				const key = array([rtCall('vStr', lit(target.key.name))]);
 				const object = this.lent(this.L.exprs.names.object(target));
+				const { bound, module } = this.L.ctx;
+				const reach = module.basic ? null : memberReachOf(bound, target);
+				const more = reach === null ? [] : [lit(undefined), lit(reach)];
 				return [
-					exprStmt(this.L.settle(rtCall(set ? 'mset' : 'mlet', object, lit(''), key, value))),
+					exprStmt(
+						this.L.settle(rtCall(set ? 'mset' : 'mlet', object, lit(''), key, value, ...more)),
+					),
 				];
 			}
 			case 'Name':
@@ -364,7 +371,10 @@ export class AssignmentLowerer {
 				}
 				const called = this.props.object(target.target);
 				const owner = target.target.kind === 'MemberAccess' ? target.target.object : null;
-				const reach = owner && !this.L.ctx.module.basic ? reachOf(this.L.typeOf(owner)) : null;
+				const reach =
+					target.target.kind === 'MemberAccess' && !this.L.ctx.module.basic
+						? memberReachOf(this.L.ctx.bound, target.target)
+						: null;
 				const store = (on: JsExpr, at: JsExpr, given: JsExpr, map: JsExpr | null): JsStmt =>
 					exprStmt(
 						this.L.settle(
@@ -497,7 +507,8 @@ export class AssignmentLowerer {
 			return this.props.store(target, inv.group, inv.site, value, set, this.source);
 		const base = this.based(this.L.coerce.toValue(this.L.calls.result(target, inv.group)), args);
 		const indices = this.L.calls.args.late(args, false, this.source);
-		return this.values.item(base, indices, value, set, false);
+		const from = inv.group.forAccess('get')?.returnType ?? VARIANT;
+		return this.values.item(base, indices, value, set, false, from);
 	}
 
 	private member(

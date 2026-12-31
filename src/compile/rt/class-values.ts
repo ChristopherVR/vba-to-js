@@ -47,10 +47,11 @@ export function ofClass(className: string): (v: Value) => Value {
 /**
  * The object a Set stores. A place declared as a class of the project (`className`) takes its
  * instances and those of a class that implements it, and a Collection takes a Collection; anything
- * else is error 13.
+ * else is error 13. So is a value that is no object for a place declared a Variant (`variant`), which
+ * is error 424 elsewhere.
  */
-export function setv(v: Value, className?: string): Value {
-	if (v.vt !== 9) throw new VbaRuntimeError(424);
+export function setv(v: Value, className?: string, variant = false): Value {
+	if (v.vt !== 9) throw new VbaRuntimeError(variant ? 13 : 424);
 	if (className === undefined || v.v === null || typeIs(v, className, classFacts)) return v;
 	// Office names a RegExp object after its interface (IRegExp2).
 	if (/^(vbscript_regexp_55\.)?regexp$/i.test(className) && /^iregexp2?$/i.test(v.v.typeName()))

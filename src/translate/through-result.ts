@@ -5,6 +5,7 @@ import { VARIANT, type PropertyGroup } from 'vba-interpreter/semantic';
 import { call, id, str, type Expr } from '../ts/ast';
 import { coerceLet } from './coerce';
 import type { ExpressionTranslator } from './expressions';
+import { reachedMark } from './reached';
 
 /** The store, or null when the group has a setter that takes the value. */
 export function throughResult(x: ExpressionTranslator, s: AssignmentStatement): Expr | null {
@@ -19,7 +20,7 @@ export function throughResult(x: ExpressionTranslator, s: AssignmentStatement): 
 		return call(x.helper('vbStoreIndex'), [
 			x.expr(callee),
 			str(''),
-			str(set ? 'set' : 'let'),
+			str((set ? 'set' : 'let') + reachedMark(x, getter.returnType ?? VARIANT)),
 			...x.calls.args.late(target.args),
 			value,
 		]);

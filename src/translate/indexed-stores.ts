@@ -8,9 +8,11 @@ import {
 	type StaticType,
 } from 'vba-interpreter/semantic';
 import { LET_VARIANT } from '../bridge/names';
+import { classVariable } from '../order/declared-variant';
 import { assign, call, id, present, str, type Expr, type Stmt } from '../ts/ast';
 import type { AssignTranslator } from './assign';
 import type { BodyTranslator } from './body';
+import { reachedMark } from './reached';
 import { storeReference } from './coerce';
 import { spanned as stmt } from './context';
 import { callsOut } from './lifetime';
@@ -57,10 +59,19 @@ export class IndexedStores {
 		if (!object) return this.body.untranslated(s as never, 'A !key outside a With block');
 		const set = s.assignment === 'Set';
 		const value = set ? this.x.expr(s.value) : this.assign.given(s.value, VARIANT);
+		const owner = target.object ?? this.ctx.bound.withBlock(target)?.statement.object;
+		const type = owner && this.x.typeOf(owner);
+		// `v!key = x` works where `v("key") = x` is refused, so the mark tells them apart.
+		const mark =
+			this.ctx.module.basic || !type
+				? ''
+				: type.kind === 'variant'
+					? 'Key'
+					: reachedMark(this.x, type);
 		const store = call(this.x.helper('vbStoreIndex'), [
 			object,
 			str(''),
-			str(set ? 'set' : 'let'),
+			str((set ? 'set' : 'let') + mark),
 			str(target.key.name),
 			value,
 		]);
@@ -88,14 +99,17 @@ export class IndexedStores {
 		);
 	}
 
-	/**
-	 * How the target is declared, which decides the error of a store into a Collection: `Object` is
-	 * the usual case, and only an error handler can tell.
-	 */
-	private reached(type: StaticType): string {
-		if (this.ctx.module.basic || !this.body.proc.jumps.trapsErrors) return '';
-		if (type.kind === 'variant') return this.ctx.facts.usesCollections ? 'Variant' : '';
-		return type.kind === 'object' && type.className?.toLowerCase() === 'collection' ? 'Item' : '';
+	/** The mark of what a store with indices is given to. */
+	private reached(base: Expression, named: boolean): string {
+		const owner =
+			named && base.kind === 'MemberAccess'
+				? (base.object ?? this.ctx.bound.withBlock(base)?.statement.object)
+				: base;
+		if (!owner) return '';
+		const type =
+			(named ? undefined : classVariable(this.ctx.bound, owner)?.type) ?? this.x.typeOf(owner);
+		// A Variant finds a member called by name as an Object does.
+		return type.kind === 'variant' && named ? '' : reachedMark(this.x, type);
 	}
 
 	/** `a(i) = v`, `obj.Item(i) = v`, `Prop(i) = v`. */
@@ -204,7 +218,7 @@ export class IndexedStores {
 					str(
 						basic
 							? 'basic'
-							: access + this.reached(member?.object ? this.x.typeOf(member.object) : type),
+							: access + this.reached(base, !!member && !field),
 					),
 					...args,
 					value,

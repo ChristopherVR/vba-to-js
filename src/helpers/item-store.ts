@@ -5,13 +5,16 @@ import { VbaRuntimeError } from 'vba-interpreter/runtime';
 /** Declared `As Collection`, in a Variant, or (without a mark) declared `As Object`. */
 type Reached = 'Item' | 'Variant' | '';
 
-/** What a store does: `letItem` and `setVariant` say how the target is declared, too. */
-export type Marked<A extends string> = A | `${A & ('let' | 'set' | 'object')}${Reached}`;
+/**
+ * What a store does: `letItem` and `setVariant` say how the target is declared, too, and `letKey`
+ * that a Variant was given `v!key = value`, which works as on an Object.
+ */
+export type Marked<A extends string> = A | `${A & ('let' | 'set' | 'object')}${Reached | 'Key'}`;
 
 /** `letItem` as `let` and `Item`. */
 export function unmarked<A extends string>(how: Marked<A>): { access: A; reached: Reached } {
-	const [, access, reached] = /^(.*?)(Item|Variant|)$/.exec(how) as unknown as string[];
-	return { access: access as A, reached: reached as Reached };
+	const [, access, reached] = /^(.*?)(Item|Variant|Key|)$/.exec(how) as unknown as string[];
+	return { access: access as A, reached: (reached === 'Key' ? '' : reached) as Reached };
 }
 
 /** Refuses a store before the item is looked for. */

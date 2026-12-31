@@ -183,8 +183,8 @@ export class SimpleWriter {
 				const [target, member, access, ...indices] = args;
 				const value = indices.pop();
 				// `letItem` and `setVariant` say how the target is declared, too.
-				const how =
-					access?.type === 'StringLiteral' ? access.value.replace(/(Item|Variant)$/, '') : '';
+				const marked = access?.type === 'StringLiteral' ? access.value : '';
+				const how = marked.replace(/(Item|Variant|Key)$/, '');
 				if (
 					!target ||
 					!value ||
@@ -204,7 +204,7 @@ export class SimpleWriter {
 						: this.x.calls.lateMember(e);
 				const key =
 					member?.type === 'StringLiteral' && member.value === ''
-						? this.x.calls.withKey(target, indices)
+						? this.x.calls.withKey(target, indices, marked.endsWith('Key') ? lhs : null)
 						: null;
 				const place = key ?? `${lhs}(${this.x.calls.args(indices)})`;
 				if (how === 'basic' && !this.ctx.basic) return [variantStore(this.x, place, value, lhs)];

@@ -239,17 +239,17 @@ F
 === set 5
 --- M standard
 Sub Main()
-Dim v, o As Object, n As Long, s
+Dim v, o As Object, n As Long, s, x
 On Error Resume Next
-Set v = 5: Debug.Print Err.Number: Err.Clear
-Set v = n: Debug.Print Err.Number: Err.Clear
+x = 5
+Set v = x: Debug.Print Err.Number: Err.Clear
 s = "x": Set v = s: Debug.Print Err.Number: Err.Clear
 Set o = s: Debug.Print Err.Number: Err.Clear
-Set v = "a" & n: Debug.Print Err.Number: Err.Clear
+Set v = s & n: Debug.Print Err.Number: Err.Clear
 Set v = Array(1): Debug.Print Err.Number: Err.Clear
-Dim a(2): Set a(1) = 5: Debug.Print Err.Number: Err.Clear
-Dim k As New K: Set k.Arr = 5: Debug.Print Err.Number: Err.Clear
-Set k.P = 5: Debug.Print Err.Number: Err.Clear
+Dim a(2): Set a(1) = x: Debug.Print Err.Number: Err.Clear
+Dim k As New K: Set k.Arr = x: Debug.Print Err.Number: Err.Clear
+Set k.P = x: Debug.Print Err.Number: Err.Clear
 Dim z As Object: Set z = k
 Set z.Arr = 5: Debug.Print Err.Number: Err.Clear
 Set z.P = 5: Debug.Print Err.Number: Err.Clear
@@ -260,14 +260,13 @@ Public Property Set P(v)
 Debug.Print "P"
 End Property
 --- prints
+ 13 
+ 13 
  424 
- 424 
- 424 
- 424 
- 424 
- 424 
- 424 
- 424 
+ 13 
+ 13 
+ 13 
+ 13 
 P
  0 
  424 

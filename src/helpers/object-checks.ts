@@ -6,16 +6,21 @@ export type AnyClass = abstract new (...args: never[]) => object;
 
 /**
  * A Set from a Variant or an Object accepts an object or Nothing and keeps the original reference.
- * `classes` are the ones the variable's declared type allows (error 13 for any other).
+ * `classes` are the ones the variable's declared type allows (error 13 for any other). A value that
+ * is no object is error 424, and 13 for a variable declared a Variant.
  */
-export function setReference<T>(value: T): T;
+export function setReference<T>(value: T, ...declared: readonly 'Variant'[]): T;
 export function setReference<T extends object>(
 	value: unknown,
 	...classes: readonly (abstract new (...args: never[]) => T)[]
 ): T;
-export function setReference(value: unknown, ...classes: readonly AnyClass[]): unknown {
+export function setReference(
+	value: unknown,
+	...declared: readonly (AnyClass | 'Variant')[]
+): unknown {
 	const v = toValue(value);
-	if (v.vt !== 9) throw new VbaRuntimeError(424);
+	const classes = declared.filter((c) => c !== 'Variant');
+	if (v.vt !== 9) throw new VbaRuntimeError(classes.length < declared.length ? 13 : 424);
 	if (classes.length > 0 && v.v !== null && !classes.some((c) => value instanceof c))
 		throw new VbaRuntimeError(13);
 	return value;

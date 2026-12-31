@@ -99,7 +99,13 @@ export class DirectReturns {
 			!result
 				? body.x.expr(s.value)
 				: s.assignment === 'Set'
-					? storeReference(body.x, s.value, result.type, body.x.coerced(s.value, result.type))
+					? storeReference(
+							body.x,
+							s.value,
+							result.type,
+							body.x.coerced(s.value, result.type),
+							result.type.kind === 'variant' && !body.ctx.module.basic,
+						)
 					: (basicStore(body.x, s, result.type) ??
 						nullableStore(body.x, result, s.value) ??
 						letResult(body, s.value, result.type));

@@ -171,8 +171,6 @@ export function vbStoreIndex(
 	}
 	const held = name === '' ? target : given ? given.value : vbMember(target, name);
 	if (name && arrayStore(held)) return refuseIndices(target as object, name);
-	if (name && typeof target === 'object' && ownsMember(target, name) && held instanceof Collection)
-		throw new VbaRuntimeError(451);
 	if (name && held !== null && typeof held === 'object' && !isScalar(held))
 		return vbStoreIndex(held, '', how, ...args.map(hostArgument), value);
 	if (!name && isScalar(target)) throw new VbaRuntimeError(13);

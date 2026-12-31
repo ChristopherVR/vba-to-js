@@ -1,5 +1,6 @@
 // Assignments (`x = v`, `Set x = v`, `obj.Prop = v`). The ones with indices are in
 // `indexed-stores.ts`.
+import { isDeclaredVariant } from '../order/declared-variant';
 import type { AssignmentStatement, Expression } from 'vba-interpreter/lang';
 import {
 	basicAssignment,
@@ -84,7 +85,8 @@ export class AssignTranslator {
 	private converted(s: AssignmentStatement, t: StaticType): Expr {
 		const basic = basicStore(this.x, s, t);
 		if (s.assignment === 'Set' || basic) {
-			const ref = basic ?? storeReference(this.x, s.value, t, this.x.expr(s.value));
+			const variant = !this.ctx.module.basic && isDeclaredVariant(this.ctx.bound, s.target);
+			const ref = basic ?? storeReference(this.x, s.value, t, this.x.expr(s.value), variant);
 			return this.escaped(s.target, ref);
 		}
 		const text = nullableStore(this.x, this.ctx.facts.nullText.stored(s.target), s.value);

@@ -1,6 +1,12 @@
 // Stores decided at run time: an element or the default member of a value, and a name only the
 // host knows.
-import { VARIANT, type Binding, type StaticType } from 'vba-interpreter/semantic';
+import type { Expression } from 'vba-interpreter/lang';
+import {
+	VARIANT,
+	type Binding,
+	type BoundProgram,
+	type StaticType,
+} from 'vba-interpreter/semantic';
 import { array, arrow, exprStmt, lit, rtCall } from '../../ir/build';
 import type { JsExpr, JsStmt } from '../../ir/nodes';
 import { ME } from '../context';
@@ -12,6 +18,15 @@ import type { Lowered } from '../repr';
 export function reachOf(type: StaticType): 1 | 2 | null {
 	if (type.kind === 'variant') return 2;
 	return type.kind === 'object' && type.className === null ? 1 : null;
+}
+
+/** The same for a member called by name, which a Variant finds as an Object does. */
+export function memberReachOf(
+	bound: BoundProgram,
+	target: Extract<Expression, { kind: 'MemberAccess' | 'DictionaryAccess' }>,
+): 1 | null {
+	const owner = target.object ?? bound.withBlock(target)?.statement.object;
+	return owner && reachOf(bound.typeOf(owner)) !== null ? 1 : null;
 }
 
 export class ValueStoreLowerer {

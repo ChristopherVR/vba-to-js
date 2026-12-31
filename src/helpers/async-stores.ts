@@ -217,8 +217,7 @@ export async function vbStoreIndexAsync(
 	const held: Variant = await vbMemberAsync(target, name);
 	if (held === null) throw new VbaRuntimeError(91);
 	if (arrayStore(held)) return refuseIndices(target, read ?? name);
-	if (ownsMember(target, name) && (isScalar(held) || held instanceof Collection))
-		throw new VbaRuntimeError(451);
+	if (ownsMember(target, name) && isScalar(held)) throw new VbaRuntimeError(451);
 	if (isScalar(held)) throw new VbaRuntimeError(450);
 	return vbStoreIndexAsync(
 		held,

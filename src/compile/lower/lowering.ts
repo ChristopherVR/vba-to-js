@@ -136,7 +136,8 @@ export class Lowering {
 	}
 
 	/** The checked object Value of `e` for a place of type `to` (`Set`): error 13 for another class. */
-	objectFor(to: StaticType, e: Expression, value: JsExpr): JsExpr {
+	objectFor(to: StaticType, e: Expression, value: JsExpr, variant = false): JsExpr {
+		if (variant) return rtCall('setv', value, lit(undefined), lit(true));
 		const name = this.checkedClass(to, this.typeOf(e));
 		return name === null ? rtCall('setv', value) : rtCall('setv', value, lit(name));
 	}
