@@ -44,7 +44,12 @@ export class HeldArrays {
 		if (e.type !== 'MemberExpression' && e.type !== 'OptionalMemberExpression') return '';
 		if (e.computed || e.property.type !== 'Identifier' || !this.isMember(e.property.name))
 			return '';
-		if (bare(e.object).type === 'ThisExpression' || !text.includes('.')) return '';
+		// `rows()(0)` reads a property of the class itself before the index.
+		if (bare(e.object).type === 'ThisExpression')
+			return this.x.ctx.info.cls?.members.get(lower(e.property.name))?.kind === 'property'
+				? '()'
+				: '';
+		if (!text.includes('.')) return '';
 		return '()';
 	}
 

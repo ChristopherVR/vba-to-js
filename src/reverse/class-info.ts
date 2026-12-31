@@ -55,7 +55,8 @@ export function initialType(
 			if (name === 'Object') return dictType('record');
 			if (name === 'Array') return listType(VARIANT);
 			if (name === 'RegExp') return regexType();
-			if (name === 'Date' && types && !types.typeOf(typeRef('Date'))?.object) return typeNamed('Date');
+			if (name === 'Date' && types && !types.typeOf(typeRef('Date'))?.object)
+				return typeNamed('Date');
 			return name && !LIBRARY.has(name) ? { ...typeNamed(name), object: true } : null;
 		}
 		case 'ObjectExpression':
@@ -73,7 +74,9 @@ export function initialType(
 			const isFixed = isConstType(v.typeAnnotation);
 			// The items of `['a', 'b'] as const` stay what they are.
 			if (isFixed && v.expression.type === 'ArrayExpression') {
-				const items = v.expression.elements.map((e) => (e?.type === 'SpreadElement' ? null : inside(e)));
+				const items = v.expression.elements.map((e) =>
+					e?.type === 'SpreadElement' ? null : inside(e),
+				);
 				const item = items.length ? items.reduce(joinTypes) : null;
 				if (item && !pairsOf(v.expression, inside)) return listType(item);
 			}
@@ -195,7 +198,7 @@ export function setterOf(m: B.ClassMethod, types: TypeReader): 'let' | 'set' {
 		else if (value.value === `${SETTER_KIND}set`) return 'set';
 	const p = m.params[0];
 	const t = p?.type === 'Identifier' ? returnType(p.typeAnnotation, types) : null;
-	return setterKind(t?.object === true);
+	return setterKind(t?.object === true && !t.array && !t.list);
 }
 
 /** The members of a class or a method interface. */
@@ -219,7 +222,8 @@ export function classInfoOf(
 				add(m.key.name, 'method', returnType(m.typeAnnotation, types));
 			else if (m.type === 'TSPropertySignature') {
 				const t = m.typeAnnotation?.typeAnnotation;
-				add(m.key.name, 'property', types.typeOf(t) ?? VARIANT);
+				const type = types.typeOf(t) ?? VARIANT;
+				add(m.key.name, 'property', handwritten ? heldArray(type) : type);
 			}
 		}
 		const ext = (d.extends ?? []).flatMap((i) =>
@@ -265,7 +269,7 @@ export function classInfoOf(
 			const p = m.kind === 'set' && handwritten ? m.params[0] : undefined;
 			const type = returnType(p?.type === 'Identifier' ? p.typeAnnotation : m.returnType, types);
 			if (m.kind === 'get' || m.kind === 'set') {
-				add(m.key.name, 'property', type);
+				add(m.key.name, 'property', type && handwritten ? heldArray(type) : type);
 				const member = members.get(lower(m.key.name));
 				if (m.kind === 'set' && member) member.setter = setterOf(m, types);
 			} else if (accessor)

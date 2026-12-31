@@ -248,7 +248,7 @@ export class CollectionWriter {
 		const text = this.x.text(this.x.sub.inside.walked(from));
 		const t = this.x.kindOf(from);
 		const isText = t?.name === 'String' && !t.list && !t.array;
-		return isText ? `${this.support.call('StrSplit')}(${text}, "")` : text;
+		return isText ? `${this.support.call('StrLetters')}(${text})` : text;
 	}
 
 	/** `new C(a, b)` of a hand-written class whose constructor takes them: its factory. */

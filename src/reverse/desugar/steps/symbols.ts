@@ -3,6 +3,7 @@
 import type * as B from '@babel/types';
 import { find, id, isFunction, keyName, rewrite } from '../rewrite';
 import { expression } from './code';
+import { isListed } from './kinds';
 import { isGenerator, type Model } from './model';
 
 const SYMBOLS = new Set(['iterator', 'asyncIterator']);
@@ -21,8 +22,21 @@ const isSymbolUse = (n: B.Node): n is B.MemberExpression => symbolOf(n) !== null
 
 const ITERATOR_TYPE = /^(?:Async)?(?:Generator|Iterator|IterableIterator|IteratorObject)$/;
 
-/** Whether a file has a generator, `Symbol.iterator` or an iterator type. */
+const isNext = (n: B.Node): n is B.CallExpression =>
+	n.type === 'CallExpression' &&
+	n.callee.type === 'MemberExpression' &&
+	!n.callee.computed &&
+	n.callee.property.type === 'Identifier' &&
+	n.callee.property.name === 'next';
+
+const isList = (n: B.Node): n is B.CallExpression => isListed(n);
+
+/**
+ * Whether a file has a generator, `Symbol.iterator` or an iterator type, or steps through the keys
+ * or the values of a list.
+ */
 export const iterates = (program: B.Program): boolean =>
+	(find(program, isNext).length > 0 && find(program, isList).length > 0) ||
 	find(
 		program,
 		(n): n is B.Node =>

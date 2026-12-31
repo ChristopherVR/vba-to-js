@@ -191,7 +191,7 @@ Public Function TsLambdamainLambda5(ByVal n As Double) As Variant
 End Function
 
 Public Sub TsLambdamainLambda6(ByVal e As Variant)
-    Debug.Print "failed" & " " & TsSupport.ObjectText(e)
+    Debug.Print "failed" & " " & e.message
 End Sub
 
 Public Sub TsLambdamainLambda7()
@@ -996,14 +996,16 @@ Rejected:
     PromiseReject after, reason
 End Sub
 
-' What a promise is rejected with for an error: its message, or the value thrown.
+' What a promise is rejected with for an error: the value thrown, or an object with its message.
 Private Function ReasonOf(ByVal number As Long, ByVal source As String, ByVal description As String) As Variant
-    Dim given As Variant
+    Dim given As Variant, made As TsError
     If TakeThrown(given, number, source, description) Then
         If IsObject(given) Then Set ReasonOf = given Else ReasonOf = given
         Exit Function
     End If
-    ReasonOf = description
+    Set made = New TsError
+    made.message = description
+    Set ReasonOf = made
 End Function
 
 ' Raises what a promise was rejected with, for the await that waits for it.
@@ -1037,7 +1039,7 @@ Public Function PromiseJoin(ByVal items As Variant, ByVal how As String) As Obje
     group("left") = group("count")
     If group("count") = 0 Then
         If how = "all" Or how = "allSettled" Then PromiseResolve out, Array()
-        If how = "any" Then PromiseReject out, "All promises were rejected"
+        If how = "any" Then PromiseReject out, ReasonOf(0, "", "All promises were rejected")
     End If
     For Each item In items
         PromiseReact PromiseOf(item), Array("join", group, count)
@@ -1070,7 +1072,7 @@ Public Sub PromiseJoined(ByVal group As Object, ByVal index As Long, ByVal state
     group("left") = group("left") - 1
     If group("left") > 0 Then Exit Sub
     If group("how") = "any" Then
-        PromiseReject group("promise"), "All promises were rejected"
+        PromiseReject group("promise"), ReasonOf(0, "", "All promises were rejected")
         Exit Sub
     End If
     ReDim all(0 To group("count") - 1)
@@ -1126,16 +1128,6 @@ Private Function ErrorText(ByVal value As Variant) As String
     Else
         ErrorText = value.message
     End If
-End Function
-
-' A value as text, where an object may have a toString of its own.
-Public Function ObjectText(ByVal value As Variant) As String
-    ObjectText = ToText(value)
-    If Not IsObject(value) Then Exit Function
-    If value Is Nothing Then Exit Function
-    If TypeName(value) = "Dictionary" Then Exit Function
-    On Error Resume Next
-    ObjectText = value.toString()
 End Function
 
 ' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).

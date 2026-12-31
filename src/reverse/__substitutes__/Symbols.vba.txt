@@ -332,6 +332,10 @@ End Sub
 ' (After vbNullChar it is no text of the program: [Function: f].)
 Private Function ShowQuoted(ByVal value As String, ByVal indent As Long) As String
     Dim q As String, c As String, i As Long, code As Long, lines As Variant
+    If IsSymbol(value) Then
+        ShowQuoted = SymbolText(value)
+        Exit Function
+    End If
     If Left$(value, 1) = vbNullChar Then
         ShowQuoted = Mid$(value, 2)
         Exit Function

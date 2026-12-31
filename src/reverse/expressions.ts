@@ -272,6 +272,7 @@ export class ExpressionWriter {
 	/** Whether a text is a variable, which gives its value again: a bare name may also be a call. */
 	isVariable(e: B.Expression, text: string): boolean {
 		if (!/^[A-Za-z_]\w*$/.test(text)) return false;
+		if (this.ctx.handwritten && this.isOwnProperty(text)) return false;
 		return !isCall(e) || this.proc.declaredAs(text) !== undefined;
 	}
 

@@ -83,14 +83,17 @@ export class InterfaceMembers {
 		);
 		const name = `${d.id.name}_${key}`;
 		const own = `Me.${vbaIdentifier(key)}`;
-		const given = `(ByVal value As ${t.name})`;
+		// Excel takes only ByRef for a Public variable of type Variant, and ByVal for other types.
+		const given = `(${t.name === 'Variant' ? 'ByRef' : 'ByVal'} value As ${t.name})`;
 		const member = this.ctx.info.cls?.members.get(key.toLowerCase());
 		const fixed = member?.kind === 'property' && !member.setter;
-		const store = (text: string): string[] => (fixed ? ['Err.Raise 383'] : [text]);
+		// (A list is stored without Set, an object with it: the class has a procedure for one of them.)
+		const store = (text: string, other?: 'let' | 'set'): string[] =>
+			fixed || (other && member?.setter === other) ? ['Err.Raise 383'] : [text];
 		this.procedure('Property Get', name, `() As ${t.name}`, [this.give(name, own, t)]);
-		if (!t.object) this.procedure('Property Let', name, given, store(`${own} = value`));
+		if (!t.object) this.procedure('Property Let', name, given, store(`${own} = value`, 'set'));
 		if (t.object || t.name === 'Variant')
-			this.procedure('Property Set', name, given, store(`Set ${own} = value`));
+			this.procedure('Property Set', name, given, store(`Set ${own} = value`, 'let'));
 	}
 
 	/** The result of a procedure, stored with Set when it is an object. */

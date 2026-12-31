@@ -113,9 +113,7 @@ Public Sub main()
     lenValue = Len(left)
     Dim asc As Double
     Dim chr As Variant
-    Dim i As Long
-    For i = 1 To Len(left)
-        TsSupport.LetAny chr, Mid$(left, i, 1)
+    For Each chr In TsSupport.StrLetters(left)
         asc = TsSupport.Add(asc, AscW(Mid$(chr, 1, 1)) And &HFFFF&)
     Next
     Debug.Print UCase$(left) & " " & CStr(lenValue) & " " & CStr(asc) & " " & CStr(now) & " " & rnd & " " & ChrW(65)
@@ -141,10 +139,10 @@ Public Sub main()
     Dim current As Variant
     Dim j As Long
     Dim result As Variant
-    Dim i2 As Long
-    For i2 = LBound(items2) + 1 To UBound(items2)
-        TsSupport.LetAny current, items2(i2)
-        j = i2 - 1
+    Dim i As Long
+    For i = LBound(items2) + 1 To UBound(items2)
+        TsSupport.LetAny current, items2(i)
+        j = i - 1
         Do While j >= LBound(items2)
             Dim space As Double
             space = items2(j)
@@ -161,15 +159,15 @@ Public Sub main()
     sorted = items2
     Dim mapped As Variant
     Dim result2 As Variant
-    Dim i3 As Long
+    Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(sorted))
-    For i3 = LBound(sorted) To UBound(sorted)
+    For i2 = LBound(sorted) To UBound(sorted)
         Dim val As Double
-        val = sorted(i3)
+        val = sorted(i2)
         Dim hex As Long
-        hex = i3 - LBound(sorted)
+        hex = i2 - LBound(sorted)
         result2 = val * hex
-        If IsObject(result2) Then Set mapped(i3 - LBound(sorted)) = result2 Else mapped(i3 - LBound(sorted)) = result2
+        If IsObject(result2) Then Set mapped(i2 - LBound(sorted)) = result2 Else mapped(i2 - LBound(sorted)) = result2
     Next
     Debug.Print TsSupport.JoinText(mapped, "-") & " " & CStr(Int(2.7)) & " " & CStr(Sqr(16))
 End Sub
@@ -596,6 +594,24 @@ Public Function StrIndexOf(ByVal s As String, ByVal t As String, Optional ByVal 
     Else
         StrIndexOf = VBA.InStr(offset + 1, s, t, vbBinaryCompare) - 1
     End If
+End Function
+
+' The characters of a string ([...s]): two halves of one (an emoji) stay together.
+Public Function StrLetters(ByVal s As String) As Variant
+    Dim out As Variant, i As Long, n As Long
+    out = Array()
+    If Len(s) > 0 Then ReDim out(0 To Len(s) - 1)
+    i = 1
+    Do While i <= Len(s)
+        out(n) = Mid$(s, i, 1)
+        If (AscW(out(n)) And &HFC00&) = &HD800& And i < Len(s) Then
+            If (AscW(Mid$(s, i + 1, 1)) And &HFC00&) = &HDC00& Then out(n) = Mid$(s, i, 2)
+        End If
+        i = i + Len(out(n))
+        n = n + 1
+    Loop
+    If n > 0 And n < Len(s) Then ReDim Preserve out(0 To n - 1)
+    StrLetters = out
 End Function
 
 ' A string split at a separator (s.split(sep)); an empty separator gives each character.

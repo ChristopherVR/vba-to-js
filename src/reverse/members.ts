@@ -129,7 +129,9 @@ export class MemberWriter {
 		const ambiguous =
 			(enumMembers.get(lower(prop)) ?? 0) > 1 || this.proc.hides(prop) || this.isDeclared(prop);
 		if (!ambiguous) return atom(vbaIdentifier(prop));
-		const member = `${vbaIdentifier(name)}.${vbaMember(prop)}`;
+		// (`LegalNames` finds the names Excel refuses by their brackets.)
+		const own = this.ctx.handwritten ? vbaIdentifier(prop) : vbaMember(prop);
+		const member = `${vbaIdentifier(name)}.${own}`;
 		// `Dim color As Color`: the variable hides the enum, which its module names.
 		const home = this.proc.hides(name) && enumModules.get(lower(name));
 		return atom(home ? `${home}.${member}` : member);

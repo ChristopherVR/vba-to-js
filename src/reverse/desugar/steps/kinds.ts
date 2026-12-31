@@ -372,6 +372,9 @@ export class Kinds {
 
 const LISTED = /^(?:values|keys|entries|matchAll)$/;
 
+/** Whether `e` is a call of a method that gives an iterator over a list. */
+export const isListed = (e: B.Node): boolean => LISTED.test(calledName(e));
+
 const calledName = (e: B.Node): string =>
 	e.type === 'CallExpression' &&
 	e.callee.type === 'MemberExpression' &&

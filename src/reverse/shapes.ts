@@ -217,6 +217,7 @@ export function valuesOf(t: VbaType): VbaType | null {
 
 /** What `for ... of` gives of a value: an item, a pair of a Map or a value of a Set. */
 export function iteratedOf(t: VbaType | null): VbaType | null {
+	if (t?.name === 'String' && !t.array && !t.list) return t;
 	if (!t?.dict) return t?.list ? part(t.list) : null;
 	const key = t.shape?.key?.() ?? null;
 	return t.dict === 'map' ? tupleType([key, t.shape?.item?.() ?? null]) : key;

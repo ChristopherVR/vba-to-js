@@ -234,6 +234,12 @@ export class StaticTypes {
 			if (/^(?:find|findLast|at|pop|shift)$/.test(name)) return maybe(part(object.list));
 			if (name === 'map' && first && isFunction(first))
 				return listType(this.result(first) ?? VARIANT);
+			if (/^reduce(?:Right)?$/.test(name)) {
+				const said =
+					e.typeParameters?.type === 'TSTypeParameterInstantiation' && e.typeParameters.params[0];
+				if (said) return this.program.typeOf(said);
+				return e.arguments[1] ? this.of(e.arguments[1]) : part(object.list);
+			}
 			return null;
 		}
 		if (object.dict === 'map' && name === 'get') return maybe(object.shape?.item?.() ?? null);

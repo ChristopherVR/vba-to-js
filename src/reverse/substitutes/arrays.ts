@@ -6,6 +6,7 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, PREC, type Out } from '../syntax';
+import { maybe } from '../shapes';
 import { listType, typeNamed, VARIANT, type VbaType } from '../types';
 import { bare } from './json-places';
 import { isNumber } from './numbers';
@@ -62,10 +63,11 @@ export class ArrayMethods {
 				return receiver?.list ? receiver : listType();
 			case 'pop':
 			case 'shift': {
-				// Nothing is left of an empty array: undefined, which no String or Double holds.
+				// Nothing is left of an empty array: undefined, which no String, Double or object holds.
 				const item = receiver?.list;
 				if (!item || item.name === 'Variant') return null;
-				return item.object || item.list || item.array ? item : { ...item, missing: true };
+				if (item.object) return maybe(item);
+				return item.list || item.array ? item : { ...item, missing: true };
 			}
 			default:
 				return null;

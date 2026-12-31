@@ -211,7 +211,15 @@ Public Function PromiseLast(ByVal p As Variant, ByVal f As Object) As Object
 End Function`,
 	),
 	PromiseFinally: P(
-		['LetAny', 'PromiseMake', 'PromiseOf', 'PromiseReact', 'PromiseResolve', 'PromiseReject', 'ReasonOf'],
+		[
+			'LetAny',
+			'PromiseMake',
+			'PromiseOf',
+			'PromiseReact',
+			'PromiseResolve',
+			'PromiseReject',
+			'ReasonOf',
+		],
 		`' Runs the function of p.finally(f), then settles its promise as p was.
 Public Sub PromiseFinally(ByVal after As Object, ByVal f As Object, ByVal state As Long, ByVal value As Variant)
 	Dim result As Variant, reason As Variant, kept As Object
@@ -271,7 +279,7 @@ Public Function PromiseReturn(ByVal value As Variant) As Variant
 End Function`,
 	),
 	PromiseJoin: P(
-		['PromiseMake', 'PromiseOf', 'PromiseReact', 'PromiseResolve', 'PromiseReject'],
+		['PromiseMake', 'PromiseOf', 'PromiseReact', 'PromiseResolve', 'PromiseReject', 'ReasonOf'],
 		`' Promise.all, race, any and allSettled of an array, as how says.
 Public Function PromiseJoin(ByVal items As Variant, ByVal how As String) As Object
 	Dim out As Object, group As Object, item As Variant, count As Long
@@ -284,7 +292,7 @@ Public Function PromiseJoin(ByVal items As Variant, ByVal how As String) As Obje
 	group("left") = group("count")
 	If group("count") = 0 Then
 		If how = "all" Or how = "allSettled" Then PromiseResolve out, Array()
-		If how = "any" Then PromiseReject out, "All promises were rejected"
+		If how = "any" Then PromiseReject out, ReasonOf(0, "", "All promises were rejected")
 	End If
 	For Each item In items
 		PromiseReact PromiseOf(item), Array("join", group, count)
@@ -294,7 +302,7 @@ Public Function PromiseJoin(ByVal items As Variant, ByVal how As String) As Obje
 End Function`,
 	),
 	PromiseJoined: P(
-		['NewObject', 'PromiseResolve', 'PromiseReject'],
+		['NewObject', 'PromiseResolve', 'PromiseReject', 'ReasonOf'],
 		`' One promise of a PromiseJoin is settled.
 Public Sub PromiseJoined(ByVal group As Object, ByVal index As Long, ByVal state As Long, ByVal value As Variant)
 	Dim all() As Variant, i As Long
@@ -319,7 +327,7 @@ Public Sub PromiseJoined(ByVal group As Object, ByVal index As Long, ByVal state
 	group("left") = group("left") - 1
 	If group("left") > 0 Then Exit Sub
 	If group("how") = "any" Then
-		PromiseReject group("promise"), "All promises were rejected"
+		PromiseReject group("promise"), ReasonOf(0, "", "All promises were rejected")
 		Exit Sub
 	End If
 	ReDim all(0 To group("count") - 1)
@@ -330,3 +338,16 @@ Public Sub PromiseJoined(ByVal group As Object, ByVal index As Long, ByVal state
 End Sub`,
 	),
 };
+
+/** `ReasonOf` in a program that has errors as objects of the class `cls`. */
+export const reasonAsObject = (cls: string): SupportProcedure =>
+	P(
+		[],
+		`' What a promise is rejected with for an error: the value thrown, or an object with its message.
+Private Function ReasonOf(ByVal number As Long, ByVal source As String, ByVal description As String) As Variant
+	Dim given As Variant, made As ${cls}
+	Set made = New ${cls}
+	made.message = description
+	Set ReasonOf = made
+End Function`,
+	);

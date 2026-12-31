@@ -79,10 +79,17 @@ export class CallbackWriter {
 			case 'filter':
 			case 'sort':
 				return t ?? listType(VARIANT);
-			// `reduce(..., 0)` gives a number, as TypeScript has it.
+			// `reduce(..., 0)` gives a number, as TypeScript has it, and an object one like the first.
 			case 'reduce':
-			case 'reduceRight':
-				return e.arguments[1]?.type === 'NumericLiteral' ? typeNamed('Double') : null;
+			case 'reduceRight': {
+				const [, first] = e.arguments;
+				if (first?.type === 'NumericLiteral') return typeNamed('Double');
+				if (!this.x.ctx.handwritten) return null;
+				const said = this.x.ctx.program.statics.of(e);
+				// `reduce<unknown>(...)` says that nothing is known.
+				const result = said ?? (first && !e.typeParameters ? this.x.kindOf(first) : null);
+				return isStructured(result) ? result : null;
+			}
 			case 'some':
 			case 'every':
 				return BOOLEAN;

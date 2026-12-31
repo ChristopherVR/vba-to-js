@@ -9,7 +9,7 @@ import { changes } from './captures';
 import { code, expression, statement } from './code';
 import { exitsOf, finishBefore } from './exits';
 import type { Helpers } from './helpers';
-import type { Kind } from './kinds';
+import { isListed, type Kind } from './kinds';
 import type { Model } from './model';
 import { isAny } from './types';
 
@@ -211,6 +211,12 @@ export class Consumers {
 			if (kind.is === 'steps') return object;
 			return kind.is === 'iterable' ? null : this.helpers.call(file, 'stepsOf', [object]);
 		}
+		// `map.keys().next()`: the list is given steps, of which this is the first.
+		if (name === 'next' && kind.is !== 'steps' && kind.is !== 'iterable' && isListed(object))
+			return this.step(
+				this.helpers.call(file, 'stepsOf', [expression('[...$list]', { list: object })]),
+				...([name, first] as const),
+			);
 		if (kind.is !== 'steps' && !(kind.is === 'maybe' && this.model.active && !this.isOwn(name)))
 			return null;
 		return this.step(object, name, first);

@@ -15,6 +15,12 @@ const CONTEXTUAL_WORDS = new Set(['lib', 'property', 'ptrsafe', 'step']);
 /** Words that Excel refuses as names though no statement of the language has them. */
 const REFUSED_WORDS = new Set(['local']);
 
+/** Words that Excel takes as names, but not of the members of an Enum, in brackets either. */
+const REFUSED_MEMBERS = new Set(['err', 'error', 'go', 'line', 'mid', 'midb', 'name', 'width']);
+
+/** Whether Excel refuses a plain name as that of a member of an Enum. */
+export const isRefusedMember = (name: string): boolean => REFUSED_MEMBERS.has(name.toLowerCase());
+
 const keywordCache = new Map<string, boolean>();
 
 const PLAIN = /^[A-Za-z][A-Za-z0-9_]*$/;

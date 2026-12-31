@@ -7,6 +7,7 @@ import type * as B from '@babel/types';
 import { OPERATOR_OF_HELPER } from '../bridge/names';
 import { checkpoint } from './order/checkpoint';
 import type { StatementWriter } from './statements';
+import { atom, binaryOut } from './syntax';
 
 const JS_COMPARE: Readonly<Record<string, string>> = {
 	'===': '=',
@@ -158,7 +159,7 @@ export class SelectWriter {
 			if (node.test) {
 				const test = this.x.kindOf(s.discriminant)?.big
 					? this.x.sub.bigints.same(subject, node.test)
-					: `${subject} = ${this.x.text(node.test)}`;
+					: binaryOut('=', atom(subject), this.x.write(node.test)).text;
 				this.st.emit(`If ${test} Then GoTo ${target}`);
 			} else fallback = target;
 		}

@@ -63,27 +63,23 @@ Public Sub main()
 
     Dim letters As String
     Dim c As Variant
-    Dim i3 As Long
-    Dim items As String
-    items = "abc"
-    For i3 = 1 To Len(items)
-        TsSupport.LetAny c, Mid$(items, i3, 1)
+    For Each c In TsSupport.StrLetters("abc")
         letters = letters & TsSupport.ToText(c) & "."
     Next
     Debug.Print letters
 
     Dim a As Variant
-    Dim i4 As Long
-    Dim items2 As Variant
-    items2 = Array(1, 2, 3)
-    For i4 = LBound(items2) To UBound(items2)
-        TsSupport.LetAny a, items2(i4)
+    Dim i3 As Long
+    Dim items As Variant
+    items = Array(1, 2, 3)
+    For i3 = LBound(items) To UBound(items)
+        TsSupport.LetAny a, items(i3)
         Dim b As Variant
-        Dim i5 As Long
-        Dim items3 As Variant
-        items3 = Array(1, 2, 3)
-        For i5 = LBound(items3) To UBound(items3)
-            TsSupport.LetAny b, items3(i5)
+        Dim i4 As Long
+        Dim items2 As Variant
+        items2 = Array(1, 2, 3)
+        For i4 = LBound(items2) To UBound(items2)
+            TsSupport.LetAny b, items2(i4)
             If b = 2 Then
                 GoTo Continue
             End If
@@ -383,6 +379,24 @@ Public Function ArrayLength(ByRef arr As Variant) As Long
     Exit Function
 NoBounds:
     ArrayLength = 0
+End Function
+
+' The characters of a string ([...s]): two halves of one (an emoji) stay together.
+Public Function StrLetters(ByVal s As String) As Variant
+    Dim out As Variant, i As Long, n As Long
+    out = Array()
+    If Len(s) > 0 Then ReDim out(0 To Len(s) - 1)
+    i = 1
+    Do While i <= Len(s)
+        out(n) = Mid$(s, i, 1)
+        If (AscW(out(n)) And &HFC00&) = &HD800& And i < Len(s) Then
+            If (AscW(Mid$(s, i + 1, 1)) And &HFC00&) = &HDC00& Then out(n) = Mid$(s, i, 2)
+        End If
+        i = i + Len(out(n))
+        n = n + 1
+    Loop
+    If n > 0 And n < Len(s) Then ReDim Preserve out(0 To n - 1)
+    StrLetters = out
 End Function
 
 ' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).

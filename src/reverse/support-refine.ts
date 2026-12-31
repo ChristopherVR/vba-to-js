@@ -70,6 +70,17 @@ const REFINEMENTS: readonly Refinement[] = [
 			],
 		};
 	}),
+	...['SymbolNew', 'SymbolFor'].map((when) => ({
+		when,
+		procedure: 'ShowQuoted',
+		uses: ['IsSymbol', 'SymbolText'],
+		lines: [
+			'\tIf IsSymbol(value) Then',
+			'\t\tShowQuoted = SymbolText(value)',
+			'\t\tExit Function',
+			'\tEnd If',
+		],
+	})),
 	{
 		when: 'BigPack',
 		procedure: 'SameValue',

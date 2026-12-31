@@ -13,7 +13,7 @@ import { GeneratedModules } from './generated';
 import { legalNames, type Planned } from './legal-names';
 import { ModuleWriter } from './module';
 import { identifiersIn, NameAllocator } from './names-alloc';
-import { qualifyLibrary, withoutMarks } from './own-names';
+import { qualifyLibrary, vbaIdentifier, withoutMarks } from './own-names';
 import { conditionalText, verifyVbaOutput } from './output';
 import type {
 	ResolvedReverseOptions,
@@ -31,6 +31,7 @@ import { PlainExports } from './exports';
 import { ProgramInfo } from './program-info';
 import { markClasses } from './desugar/class-origin';
 import { addShownFields } from './substitutes/shown-fields';
+import { reasonAsObject } from './support-promises';
 import { parseTs, type TsSource } from './source';
 import { InvalidVbaOutput } from './writer';
 
@@ -122,6 +123,8 @@ function written(
 	).run();
 	for (const m of program.files) names.reserve(m.name);
 	const generated = new GeneratedModules(names, resolved);
+	if (program.errorClass)
+		generated.support.replace({ ReasonOf: reasonAsObject(vbaIdentifier(program.errorClass)) });
 	const seen = new Set<string>();
 	const modules: ReversedModule[] = [];
 	const reported = new Set<number>();

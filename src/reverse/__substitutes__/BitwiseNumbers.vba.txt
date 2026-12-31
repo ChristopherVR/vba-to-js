@@ -29,11 +29,7 @@ End Function
 Private Function case2() As Variant
     Dim h As Double
     Dim c As Variant
-    Dim i2 As Long
-    Dim items As String
-    items = "hello world, again and again"
-    For i2 = 1 To Len(items)
-        TsSupport.LetAny c, Mid$(items, i2, 1)
+    For Each c In TsSupport.StrLetters("hello world, again and again")
         h = TsSupport.ToInt32(TsSupport.Add(TsSupport.ShiftLeft(h, 5) - h, AscW(Mid$(c, 1, 1)) And &HFFFF&))
     Next
     case2 = h
@@ -50,11 +46,7 @@ Private Function case4() As Variant
     Dim h As Double
     h = 2166136261
     Dim c As Variant
-    Dim i2 As Long
-    Dim items As String
-    items = "abc"
-    For i2 = 1 To Len(items)
-        TsSupport.LetAny c, Mid$(items, i2, 1)
+    For Each c In TsSupport.StrLetters("abc")
         h = TsSupport.ToInt32(h) Xor TsSupport.ToInt32(AscW(Mid$(c, 1, 1)) And &HFFFF&)
         h = h + (TsSupport.ShiftLeft(h, 1) * 1# + TsSupport.ShiftLeft(h, 4) + TsSupport.ShiftLeft(h, 7) + TsSupport.ShiftLeft(h, 8) + TsSupport.ShiftLeft(h, 24))
     Next
@@ -443,6 +435,24 @@ Public Function StrPad(ByVal s As String, ByVal atStart As Boolean, Optional ByV
     needed = CLng(length) - Len(s)
     pad = StrRepeat(filler, needed \ width) & Left$(filler, needed Mod width)
     If atStart Then StrPad = pad & s Else StrPad = s & pad
+End Function
+
+' The characters of a string ([...s]): two halves of one (an emoji) stay together.
+Public Function StrLetters(ByVal s As String) As Variant
+    Dim out As Variant, i As Long, n As Long
+    out = Array()
+    If Len(s) > 0 Then ReDim out(0 To Len(s) - 1)
+    i = 1
+    Do While i <= Len(s)
+        out(n) = Mid$(s, i, 1)
+        If (AscW(out(n)) And &HFC00&) = &HD800& And i < Len(s) Then
+            If (AscW(Mid$(s, i + 1, 1)) And &HFC00&) = &HDC00& Then out(n) = Mid$(s, i, 2)
+        End If
+        i = i + Len(out(n))
+        n = n + 1
+    Loop
+    If n > 0 And n < Len(s) Then ReDim Preserve out(0 To n - 1)
+    StrLetters = out
 End Function
 
 ' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).

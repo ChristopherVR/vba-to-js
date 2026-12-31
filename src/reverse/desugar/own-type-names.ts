@@ -170,7 +170,8 @@ function rename(program: B.Program, names: ReadonlyMap<string, string>): void {
 			n.shorthand = !names.has(n.value.name);
 		if (n.type !== 'Identifier' || !names.has(n.name) || key === 'imported') return undefined;
 		const isMember =
-			(key === 'property' || key === 'key') && !(parent as B.MemberExpression).computed;
+			((key === 'property' || key === 'key') && !(parent as B.MemberExpression).computed) ||
+			parent?.type === 'TSEnumMember';
 		if (!isMember && !(key === 'right' && parent?.type === 'TSQualifiedName'))
 			n.name = names.get(n.name) as string;
 		return undefined;

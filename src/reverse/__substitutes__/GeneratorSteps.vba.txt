@@ -1023,7 +1023,7 @@ Public Function moveNext() As Boolean
                     moveNext = True
                     Exit Function
                 End If
-                items3 = TsSupport.ArrayConcat(TsSupport.StrSplit("hi", ""))
+                items3 = TsSupport.ArrayConcat(TsSupport.StrLetters("hi"))
                 position3 = 0
                 at = 12
             Case 11
@@ -1690,28 +1690,22 @@ Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
     End If
 End Function
 
-' A string split at a separator (s.split(sep)); an empty separator gives each character.
-Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
-    Dim out As Variant, i As Long
-    If IsMissing(sep) Then
-        out = Array(s)
-    ElseIf Len(sep) = 0 Then
-        out = Array()
-        If Len(s) > 0 Then
-            ReDim out(0 To Len(s) - 1)
-            For i = 1 To Len(s)
-                out(i - 1) = Mid$(s, i, 1)
-            Next
+' The characters of a string ([...s]): two halves of one (an emoji) stay together.
+Public Function StrLetters(ByVal s As String) As Variant
+    Dim out As Variant, i As Long, n As Long
+    out = Array()
+    If Len(s) > 0 Then ReDim out(0 To Len(s) - 1)
+    i = 1
+    Do While i <= Len(s)
+        out(n) = Mid$(s, i, 1)
+        If (AscW(out(n)) And &HFC00&) = &HD800& And i < Len(s) Then
+            If (AscW(Mid$(s, i + 1, 1)) And &HFC00&) = &HDC00& Then out(n) = Mid$(s, i, 2)
         End If
-    Else
-        out = Split(s, sep)
-    End If
-    If Not IsMissing(limit) Then
-        If UBound(out) - LBound(out) + 1 > limit Then
-            If limit <= 0 Then out = Array() Else ReDim Preserve out(LBound(out) To LBound(out) + limit - 1)
-        End If
-    End If
-    StrSplit = out
+        i = i + Len(out(n))
+        n = n + 1
+    Loop
+    If n > 0 And n < Len(s) Then ReDim Preserve out(0 To n - 1)
+    StrLetters = out
 End Function
 
 ' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).

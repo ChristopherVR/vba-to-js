@@ -168,11 +168,7 @@ Public Function case13() As String
     Dim ok As Boolean
     ok = True
     Dim c As Variant
-    Dim i2 As Long
-    Dim items As String
-    items = "())"
-    For i2 = 1 To Len(items)
-        TsSupport.LetAny c, Mid$(items, i2, 1)
+    For Each c In TsSupport.StrLetters("())")
         If c = "(" Then
             TsSupport.ArrayPush st, c
         ElseIf TsSupport.ArrayItem(st, TsSupport.ArrayLength(st) - 1) = "(" Then
@@ -943,6 +939,24 @@ Public Function MinOf(ParamArray values() As Variant) As Variant
         End If
     Next
     If Not started Then MinOf = 1.79769313486231E+308
+End Function
+
+' The characters of a string ([...s]): two halves of one (an emoji) stay together.
+Public Function StrLetters(ByVal s As String) As Variant
+    Dim out As Variant, i As Long, n As Long
+    out = Array()
+    If Len(s) > 0 Then ReDim out(0 To Len(s) - 1)
+    i = 1
+    Do While i <= Len(s)
+        out(n) = Mid$(s, i, 1)
+        If (AscW(out(n)) And &HFC00&) = &HD800& And i < Len(s) Then
+            If (AscW(Mid$(s, i + 1, 1)) And &HFC00&) = &HDC00& Then out(n) = Mid$(s, i, 2)
+        End If
+        i = i + Len(out(n))
+        n = n + 1
+    Loop
+    If n > 0 And n < Len(s) Then ReDim Preserve out(0 To n - 1)
+    StrLetters = out
 End Function
 
 ' A string split at a separator (s.split(sep)); an empty separator gives each character.

@@ -93,7 +93,8 @@ export class SupportCalls {
 			return atom(
 				`${this.x.ctx.generated.support.call('SymbolDescription')}(${this.x.text(e.object)})`,
 			);
-		if (!this.isError(e.object)) return null;
+		// In a program that has errors as objects a promise is rejected with one of them.
+		if (this.x.ctx.program.errorClass || !this.isError(e.object)) return null;
 		if (e.property.name === 'message') return this.x.sub.library.text(e.object);
 		return e.property.name === 'name' ? stringOut('Error') : null;
 	}

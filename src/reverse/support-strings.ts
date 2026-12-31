@@ -270,6 +270,26 @@ Public Function StrLastIndexOf(ByVal s As String, ByVal t As String, Optional By
 	End If
 End Function`,
 	),
+	StrLetters: P(
+		[],
+		`' The characters of a string ([...s]): two halves of one (an emoji) stay together.
+Public Function StrLetters(ByVal s As String) As Variant
+	Dim out As Variant, i As Long, n As Long
+	out = Array()
+	If Len(s) > 0 Then ReDim out(0 To Len(s) - 1)
+	i = 1
+	Do While i <= Len(s)
+		out(n) = Mid$(s, i, 1)
+		If (AscW(out(n)) And &HFC00&) = &HD800& And i < Len(s) Then
+			If (AscW(Mid$(s, i + 1, 1)) And &HFC00&) = &HDC00& Then out(n) = Mid$(s, i, 2)
+		End If
+		i = i + Len(out(n))
+		n = n + 1
+	Loop
+	If n > 0 And n < Len(s) Then ReDim Preserve out(0 To n - 1)
+	StrLetters = out
+End Function`,
+	),
 	StrSplit: P(
 		[],
 		`' A string split at a separator (s.split(sep)); an empty separator gives each character.

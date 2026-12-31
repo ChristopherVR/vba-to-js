@@ -266,7 +266,7 @@ export class LibraryWriter {
 		if (t?.dict === 'map' && this.x.ctx.handwritten)
 			return atom(`${this.support.call('Entries')}(${this.x.text(a)})`);
 		if (t?.dict) return atom(`${wrap(this.x.write(a), PREC.atom)}.Keys`);
-		if (isString(t)) return atom(`${this.support.call('StrSplit')}(${this.x.text(a)}, "")`);
+		if (isString(t)) return atom(`${this.support.call('StrLetters')}(${this.x.text(a)})`);
 		return atom(`${this.support.call('ArraySlice')}(${this.x.text(a)})`);
 	}
 

@@ -10,6 +10,7 @@ import { isConstType, literalType, pairsOf } from './class-info';
 import { argumentsOf, dictionaryType } from './object-types';
 import { collectionOf, fieldOf, isPlain, itemOf, joinTypes, keyOf, maybe, part } from './shapes';
 import { bare } from './substitutes/bare';
+import { ofValues } from './substitutes/value-of';
 import { RegularExpressions } from './substitutes/regexp';
 import {
 	BIGINT,
@@ -150,6 +151,7 @@ export class TypeInference {
 				e = this.x.sub.inside.call(e);
 				return this.x.sub.resultType(e) ?? this.x.calls.resultType(e as B.CallExpression);
 			case 'UnaryExpression':
+				e = ofValues(this.x, e);
 				if (e.operator === 'typeof') return STRING;
 				if (e.operator === '!' || e.operator === 'delete') return BOOLEAN;
 				if (e.operator === '-' || e.operator === '+') {
@@ -167,6 +169,7 @@ export class TypeInference {
 				}
 				return null;
 			case 'BinaryExpression': {
+				e = ofValues(this.x, e);
 				const moments = this.x.sub.dates.type(e);
 				if (moments) return moments;
 				if (e.operator === '+')

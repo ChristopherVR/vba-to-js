@@ -214,9 +214,8 @@ export class IterationWriter {
 		if (t?.dict && !t.array && !t.list)
 			return { header: `For Each ${element} In ${value}.Keys`, item: null, kind: 'For' };
 		if (isString(t) && !t?.list && !t?.array) {
-			const i = this.counter();
-			const s = this.once(value, t, right);
-			return { header: `For ${i} = 1 To Len(${s})`, item: `Mid$(${s}, ${i}, 1)`, kind: 'For' };
+			const letters = this.support.call('StrLetters');
+			return { header: `For Each ${element} In ${letters}(${value})`, item: null, kind: 'For' };
 		}
 		return { header: `For Each ${element} In ${value}`, item: null, kind: 'For' };
 	}

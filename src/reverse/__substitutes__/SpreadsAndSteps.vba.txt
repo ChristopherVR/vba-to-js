@@ -379,8 +379,8 @@ Public Function case4() As String
         End If
         Set result = TsSupport.MergeObjects(acc, TsSupport.NewObject(CStr(s), TsSupport.Add(value2, 1)))
     Next
-    Dim by
-    TsSupport.LetAny by, result
+    Dim by As Object
+    Set by = result
     case4 = TsSupport.JsonText(by) & TsSupport.ArrayLength(TsSupport.Entries(by))
 End Function
 Public Function case5() As String
@@ -417,8 +417,8 @@ Public Function case6() As String
         End If
         Set result = TsSupport.MergeObjects(acc, TsSupport.NewObject(CStr(o("st")), TsSupport.Add(value2, 1)))
     Next
-    Dim by
-    TsSupport.LetAny by, result
+    Dim by As Object
+    Set by = result
     case6 = TsSupport.JsonText(by)
 End Function
 Public Function case7() As String
@@ -540,8 +540,8 @@ Public Function case13() As String
         End If
         Set result = TsSupport.MergeObjects(acc, TsSupport.NewObject(CStr(o.status), TsSupport.Add(value2, 1)))
     Next
-    Dim by
-    TsSupport.LetAny by, result
+    Dim by As Object
+    Set by = result
     case13 = TsSupport.JsonText(by) & TsSupport.ArrayLength(TsSupport.Entries(by))
 End Function
 Public Function case14() As String

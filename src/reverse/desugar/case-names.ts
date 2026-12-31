@@ -5,7 +5,33 @@ import { locals } from './async-names';
 import { declared, type Project } from './files';
 import { find, isFunction, rewrite } from './rewrite';
 
+/** `err('no')`: Excel refuses `Err` as the name of a function or a constant of a module. */
+function errNames(project: Project): void {
+	const names = new Map<string, string>();
+	for (const file of project.files)
+		for (const s of file.program.body) {
+			const d = declared(s);
+			const ids =
+				d.type === 'FunctionDeclaration'
+					? [d.id]
+					: d.type === 'VariableDeclaration'
+						? d.declarations.map((x) => x.id)
+						: [];
+			for (const i of ids) {
+				if (i?.type !== 'Identifier' || !/^err$/i.test(i.name)) continue;
+				if (!names.has(i.name)) names.set(i.name, project.names.fresh(`${i.name}Value`));
+				project.note(
+					file,
+					i,
+					`Visual Basic refuses ${i.name} as a name in a module: it is ${names.get(i.name)}`,
+				);
+			}
+		}
+	if (names.size) for (const { program } of project.files) rename(program, names);
+}
+
 export function caseNames(project: Project): void {
+	errNames(project);
 	for (const { program } of project.files) {
 		const top = new Map<string, string>();
 		for (const s of program.body) {

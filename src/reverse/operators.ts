@@ -7,6 +7,7 @@ import type { ExpressionWriter } from './expressions';
 import { isPlain } from './shapes';
 import { bare } from './substitutes/bare';
 import { isNumber } from './substitutes/numbers';
+import { ofValues } from './substitutes/value-of';
 import { isNumeric } from './sums';
 import { wide } from './whole-numbers';
 import { PREC, atom, binaryOut, stringOut, unaryOut, wrap, type Out } from './syntax';
@@ -66,7 +67,8 @@ export class OperatorWriter {
 		return parts.slice(1).reduce((acc, p) => binaryOut('&', acc, p), parts[0] as Out);
 	}
 
-	unary(e: B.UnaryExpression): Out {
+	unary(at: B.UnaryExpression): Out {
+		const e = ofValues(this.x, at);
 		const moment = /^[-+]$/.test(e.operator) && this.x.sub.dates.number(e.argument);
 		if (moment) return e.operator === '+' ? moment : unaryOut('-', moment);
 		const big = this.x.sub.bigints.unary(e);
@@ -122,7 +124,8 @@ export class OperatorWriter {
 		return at.type === 'MemberExpression' && this.x.sub.collections.json.isLoose(at);
 	}
 
-	binary(e: B.BinaryExpression | B.LogicalExpression): Out {
+	binary(at: B.BinaryExpression | B.LogicalExpression): Out {
+		const e = ofValues(this.x, at);
 		if (e.left.type === 'PrivateName')
 			return this.x.unsupported(
 				e,

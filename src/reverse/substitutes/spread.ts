@@ -44,7 +44,7 @@ export class SpreadWriter {
 		const t = this.x.ctx.handwritten ? this.x.kindOf(e) : null;
 		const { support } = this.x.ctx.generated;
 		if (t?.dict === 'map') return `${support.call('Entries')}(${this.x.text(e)})`;
-		if (isString(t)) return `${support.call('StrSplit')}(${this.x.text(e)}, "")`;
+		if (isString(t)) return `${support.call('StrLetters')}(${this.x.text(e)})`;
 		return this.x.text(e);
 	}
 
