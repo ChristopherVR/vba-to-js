@@ -140,7 +140,11 @@ export class TypeInference {
 			case 'UnaryExpression':
 				if (e.operator === 'typeof') return STRING;
 				if (e.operator === '!' || e.operator === 'delete') return BOOLEAN;
-				if (e.operator === '-' || e.operator === '+') return this.kindOf(e.argument);
+				if (e.operator === '-' || e.operator === '+') {
+					const t = this.kindOf(e.argument);
+					// `+text` is a number.
+					return this.ctx.handwritten && t?.name === 'String' ? typeNamed('Double') : t;
+				}
 				if (e.operator === '~') return this.kindOf(e.argument)?.big ? BIGINT : null;
 				return null;
 			case 'BinaryExpression':
@@ -149,7 +153,9 @@ export class TypeInference {
 						? STRING
 						: this.x.sub.bigints.gives(e)
 							? BIGINT
-							: null;
+							: this.isNumber(e.left) && this.isNumber(e.right)
+								? typeNamed('Double')
+								: null;
 				if (this.x.sub.bigints.gives(e)) return BIGINT;
 				if (COMPARISONS.includes(e.operator)) return BOOLEAN;
 				// (With a number on one side it cannot be a BigInt.)
@@ -298,6 +304,7 @@ export class TypeInference {
 		const constant =
 			this.x.sub.constantType(e) ??
 			this.x.sub.support.memberType(e) ??
+			this.x.sub.library.memberType(e) ??
 			this.x.sub.responses.type(e);
 		if (constant) return constant;
 		if (object && !object.object && !object.array) {

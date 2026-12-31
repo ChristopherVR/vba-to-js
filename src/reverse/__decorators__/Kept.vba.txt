@@ -6,7 +6,7 @@ Public Account_countValue As Double
 Public Savings_started As Boolean
 Private handlers As Variant
 Private Const PREFIX = "on"
-Public Account_fallback2 As Long
+Public Account_fallback2 As Double
 Public Function Account_describe2(ByVal e As Variant) As String
     If Not initialised Then Initialise
     Account_describe2 = "withdraw" & " failed: " & e.message

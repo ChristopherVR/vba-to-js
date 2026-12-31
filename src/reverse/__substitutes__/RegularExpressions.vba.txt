@@ -92,7 +92,7 @@ End Function
 Public Function TsLambdamainLambda2(ByVal unusedValue As String, ByVal l As Variant, ByVal n As Variant) As Variant
     If Not initialised Then Initialise
     Dim value As Variant
-    TsSupport.LetAny value, n + l
+    TsSupport.LetAny value, TsSupport.Add(n, l)
     If IsObject(value) Then Set TsLambdamainLambda2 = value Else TsLambdamainLambda2 = value
 End Function
 
@@ -440,6 +440,60 @@ Public Function StrSplitBy(ByVal str As String, ByVal r As Object) As Variant
     Next
     If Len(str) > 0 Or every.Execute(str).Count = 0 Then ArrayPush parts, Mid$(str, at + 1)
     StrSplitBy = parts
+End Function
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
+Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        Add = a + b
+    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
+        Add = ToText(a) & ToText(b)
+    ElseIf IsNull(a) Or IsNull(b) Then
+        Add = Null
+    Else
+        Add = ToNumber(a) + ToNumber(b)
+    End If
 End Function
 
 ' A new Finder, made with the arguments of its TypeScript constructor (new Finder(...)).

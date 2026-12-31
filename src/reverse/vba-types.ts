@@ -17,6 +17,8 @@ export interface Shape {
 	readonly names: readonly string[];
 	/** What every key gives (a Record, a Map, an index signature). */
 	readonly item?: () => VbaType | null;
+	/** Whether the items are numbers, where they are there. */
+	readonly hasNumbers?: () => boolean;
 	/** What the keys of a Map or the values of a Set are. */
 	readonly key?: () => VbaType | null;
 }

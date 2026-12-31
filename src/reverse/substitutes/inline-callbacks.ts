@@ -15,6 +15,9 @@ export const CALLBACK_METHODS = new Set([
 	'every',
 	'find',
 	'findIndex',
+	'findLast',
+	'findLastIndex',
+	'reduceRight',
 	'sort',
 ]);
 

@@ -197,6 +197,8 @@ export class CallWriter {
 		e = this.x.sub.inside.call(e);
 		const substituted = this.x.sub.lent.call(e) ?? this.x.sub.call(e);
 		if (substituted) return substituted;
+		const unknown = this.x.sub.library.unknown(e);
+		if (unknown) return this.x.unsupported(e, unknown);
 		if (
 			callee.type === 'MemberExpression' &&
 			!callee.computed &&

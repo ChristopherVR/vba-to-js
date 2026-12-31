@@ -115,7 +115,7 @@ Public Function TsLambdaTsLambdarowsLambdaturn(ByVal env As PromisesEnv4) As Var
 End Function
 
 Public Function TsLambdaTsLambdaTsLambdarowsLambdaturnLambda(ByVal env As PromisesEnv5, ByVal awaited As Variant) As Variant
-    env.Parent.total = env.kept + awaited
+    env.Parent.total = TsSupport.Add(env.kept, awaited)
     Dim value2 As Variant
     TsSupport.LetAny value2, env.Parent.turn.Apply()
     If IsObject(value2) Then Set TsLambdaTsLambdaTsLambdarowsLambdaturnLambda = value2 Else TsLambdaTsLambdaTsLambdarowsLambdaturnLambda = value2
@@ -187,9 +187,7 @@ Public Function TsLambdamainLambda4() As Variant
 End Function
 
 Public Function TsLambdamainLambda5(ByVal n As Double) As Variant
-    Dim value2 As Variant
-    TsSupport.LetAny value2, n + 1
-    If IsObject(value2) Then Set TsLambdamainLambda5 = value2 Else TsLambdamainLambda5 = value2
+    TsLambdamainLambda5 = n + 1
 End Function
 
 Public Sub TsLambdamainLambda6(ByVal e As Variant)
@@ -931,6 +929,60 @@ Public Function ObjectText(ByVal value As Variant) As String
     If TypeName(value) = "Dictionary" Then Exit Function
     On Error Resume Next
     ObjectText = value.toString()
+End Function
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
+Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        Add = a + b
+    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
+        Add = ToText(a) & ToText(b)
+    ElseIf IsNull(a) Or IsNull(b) Then
+        Add = Null
+    Else
+        Add = ToNumber(a) + ToNumber(b)
+    End If
 End Function
 
 ' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).

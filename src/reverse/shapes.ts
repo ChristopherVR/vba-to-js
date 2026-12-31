@@ -33,6 +33,8 @@ export const isPlain = (t: VbaType): boolean =>
 const loose = (t: VbaType | null): VbaType | null =>
 	t && (t.object || t.list || t.dict || t.json) ? t : null;
 
+const isDouble = (t: VbaType | null): boolean => t?.name === 'Double' && !t.list && !t.array;
+
 /** An object that need not be there: Empty then, so only a Variant takes it. */
 export const maybe = (t: VbaType | null): VbaType | null =>
 	t?.object && !t.list && !t.missing ? { ...t, missing: true } : t;
@@ -76,7 +78,10 @@ export function membersShape(
 			}
 			return undefined;
 		},
-		...(index && { item: () => loose(typeOf(index as B.TSIndexSignature)) }),
+		...(index && {
+			item: () => loose(typeOf(index as B.TSIndexSignature)),
+			hasNumbers: () => isDouble(typeOf(index as B.TSIndexSignature)),
+		}),
 	};
 }
 
@@ -98,6 +103,7 @@ export const itemShape = (item: () => VbaType | null, key?: () => VbaType | null
 	names: [],
 	field: () => undefined,
 	item: () => loose(part(item())),
+	hasNumbers: () => isDouble(part(item())),
 	...(key && { key: () => part(key()) }),
 });
 

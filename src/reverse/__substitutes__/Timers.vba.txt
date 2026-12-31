@@ -17,7 +17,7 @@ Public Sub main()
     TsSupport.JobsStart
     TsSupport.TimerStart TsSupport.MakeFunction(New TimersFn, 1, Nothing), 150, False
     TsSupport.TimerStart TsSupport.MakeFunction(New TimersFn, 2, Nothing), 5, False, "x"
-    Dim never As Long
+    Dim never As Double
     never = TsSupport.TimerStart(TsSupport.MakeFunction(New TimersFn, 3, Nothing), 10, False)
     TsSupport.TimerStop never
     env.ticks = 0

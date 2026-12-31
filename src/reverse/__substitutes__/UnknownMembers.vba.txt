@@ -32,9 +32,7 @@ Public Function anyOf(ByVal k As Double) As Variant
 End Function
 
 Public Function TsLambdaanyOfLambda(ByVal n As Double) As Variant
-    Dim value As Variant
-    TsSupport.LetAny value, n + 1
-    If IsObject(value) Then Set TsLambdaanyOfLambda = value Else TsLambdaanyOfLambda = value
+    TsLambdaanyOfLambda = n + 1
 End Function
 
 Public Function TsLambdaanyOfLambda2(ByVal n As Double) As Variant
@@ -50,9 +48,9 @@ Public Sub main()
     TsSupport.SetMember TsSupport.GetMember(u, "a"), "b", 1
     TsSupport.SetMember u, "x", 6
     TsSupport.SetMember c, "x", 9
-    TsSupport.SetMember TsSupport.GetMember(u, "a"), "b", TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b") + 1
-    TsSupport.SetMember TsSupport.GetMember(u, "a"), "b", TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b") + 5
-    TsSupport.SetMember c, "x", TsSupport.GetMember(c, "x") + 1
+    TsSupport.SetMember TsSupport.GetMember(u, "a"), "b", TsSupport.Add(TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b"), 1)
+    TsSupport.SetMember TsSupport.GetMember(u, "a"), "b", TsSupport.Add(TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b"), 5)
+    TsSupport.SetMember c, "x", TsSupport.Add(TsSupport.GetMember(c, "x"), 1)
     Debug.Print TsSupport.ToText(TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b")) & " " & TsSupport.ToText(TsSupport.GetMember(u, "x")) & " " & TsSupport.ToText(TsSupport.GetMember(c, "x")) & " " & TsSupport.ToText(u.Exists("a")) & " " & TsSupport.ToText(u.Exists("zz"))
     TsSupport.DictDelete u, "a"
     Debug.Print TsSupport.ToText(u.Exists("a")) & " " & TsSupport.ToText(IsEmpty(TsSupport.GetMember(u, "a"))) & " " & TsSupport.ToText(TsSupport.Length(TsSupport.GetMember(u, "list"))) & " " & TsSupport.ToText(TsSupport.GetMember(u, "list")(1))
@@ -445,3 +443,57 @@ Public Sub JsonStoreAt(ByRef target As Variant, ByRef value As Variant, ByRef st
         If Not IsObject(inner) Then target(key) = inner
     End If
 End Sub
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
+Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        Add = a + b
+    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
+        Add = ToText(a) & ToText(b)
+    ElseIf IsNull(a) Or IsNull(b) Then
+        Add = Null
+    Else
+        Add = ToNumber(a) + ToNumber(b)
+    End If
+End Function

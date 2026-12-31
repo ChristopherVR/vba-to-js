@@ -3,6 +3,7 @@
 // `Number.` functions; `n.toFixed(d)` is `Format$`, `n.toString(radix)` is `CStr`, `Hex$` or `Oct$`.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
+import type { VbaType } from '../types';
 import { atom, binaryOut, unaryOut, type Out } from '../syntax';
 
 const NUMBERS = new Set([
@@ -70,17 +71,19 @@ export class NumberFunctions {
 				);
 				return atom(`Val(${a(0)})`);
 			case 'Number':
+				if (!args[0]) return atom('0');
+				if (isPlainNumber(this.x.kindOf(args[0]))) return this.x.write(args[0]);
 				this.x.ctx.substitute(
 					e,
-					'Number(x) is CDbl(x), which fails on text that is not a number (TypeScript: NaN)',
+					'Number(x) is TsSupport.ToNumber(x), which fails on text that is not a number (TypeScript: NaN)',
 				);
-				return atom(`CDbl(${a(0)})`);
+				return atom(`${this.support.call('ToNumber')}(${a(0)})`);
 			case 'String':
 				return this.text(args[0] as B.Expression);
 			case 'Boolean':
 				return atom(`${this.support.call('IsTruthy')}(${a(0)})`);
 			case 'isNaN':
-				return unaryOut('Not', atom(`IsNumeric(${a(0)})`));
+				return this.isNaN(args[0] as B.Expression);
 			case 'isFinite':
 				return atom(`IsNumeric(${a(0)})`);
 			default:
@@ -189,7 +192,7 @@ export class NumberFunctions {
 			case 'isFinite':
 			case 'isNaN':
 				return name === 'isNaN'
-					? unaryOut('Not', atom(`IsNumeric(${v()})`))
+					? this.isNaN(args[0] as B.Expression)
 					: atom(`IsNumeric(${v()})`);
 			case 'parseFloat':
 				return atom(`Val(${v()})`);
@@ -198,6 +201,13 @@ export class NumberFunctions {
 			default:
 				return null;
 		}
+	}
+
+	/** `isNaN(n)`: a Double is always a number in VBA. */
+	private isNaN(e: B.Expression): Out {
+		const text = this.x.text(e);
+		if (isPlainNumber(this.x.kindOf(e))) return unaryOut('Not', atom(`IsNumeric(${text})`));
+		return atom(`${this.support.call('IsNotNumber')}(${text})`);
 	}
 
 	/** `n.toFixed(2)`, `n.toString()`. */
@@ -213,6 +223,11 @@ export class NumberFunctions {
 			const pattern = digits > 0 ? `0.${'0'.repeat(digits)}` : '0';
 			return atom(`Format$(${this.x.text(o)}, "${pattern}")`);
 		}
+		if (name === 'toPrecision' || name === 'toExponential') {
+			if (!args[0]) return null;
+			const helper = name === 'toPrecision' ? 'ToPrecision' : 'ToExponential';
+			return atom(`${this.support.call(helper)}(${this.x.text(o)}, ${this.x.text(args[0])})`);
+		}
 		if (name === 'toString') {
 			const radix =
 				args[0]?.type === 'NumericLiteral' ? args[0].value : args.length === 0 ? 10 : null;
@@ -225,3 +240,7 @@ export class NumberFunctions {
 		return null;
 	}
 }
+
+/** A value known to be a number, and not `number | undefined`. */
+const isPlainNumber = (t: VbaType | null): boolean =>
+	!!t && isNumber(t.name) && !t.array && !t.list && !t.missing && !t.big;

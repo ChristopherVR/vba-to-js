@@ -173,7 +173,7 @@ End Function
 Public Function TsLambdamainLambda3(ByVal k2 As String, ByVal x As Variant) As Variant
     Dim choice As Variant
     If TsSupport.TypeOfValue(x) = "number" Then
-        TsSupport.LetAny choice, x + 1
+        TsSupport.LetAny choice, TsSupport.Add(x, 1)
     Else
         TsSupport.LetAny choice, x
     End If
@@ -241,7 +241,7 @@ Public Sub functions()
     For Each x In TsSupport.DictGet(m, "a")
         x("v") = TsSupport.DictGet(x, "v") * 10
     Next
-    m("a")(0)("v") = TsSupport.DictGet(TsSupport.JsonItem(TsSupport.DictGet(m, "a"), 0), "v") + 1
+    m("a")(0)("v") = TsSupport.Add(TsSupport.DictGet(TsSupport.JsonItem(TsSupport.DictGet(m, "a"), 0), "v"), 1)
     Dim items5 As Variant
     items5 = TsSupport.DictGet(m, "a")
     TsSupport.ArrayReverse items5
@@ -272,7 +272,7 @@ Tried2:
     Dim k
     TsSupport.LetAny k, TsSupport.JsonParse("{""0"":""zero"",""list"":[0,0]}")
     Const i = 1
-    TsSupport.JsonStore k, TsSupport.JsonItem(TsSupport.DictGet(k, "list"), i) + 5, "list", i
+    TsSupport.JsonStore k, TsSupport.Add(TsSupport.JsonItem(TsSupport.DictGet(k, "list"), i), 5), "list", i
     TsSupport.JsonStore k, TsSupport.JsonItem(k("list"), 0) - 1, "list", 0
     Debug.Print TsSupport.JsonText(k) & " " & TsSupport.ToText(TsSupport.JsonItem(k, 0))
     Dim parts2 As Variant
@@ -288,7 +288,7 @@ End Sub
 
 Public Function TsLambdafunctionsLambda(ByVal env As JsonFunctionsEnv, ByVal k2 As String, ByVal v As Variant) As Variant
     If TsSupport.TypeOfValue(v) = "number" Then
-        env.t = env.t + v
+        env.t = TsSupport.Add(env.t, v)
     End If
     If IsObject(v) Then Set TsLambdafunctionsLambda = v Else TsLambdafunctionsLambda = v
 End Function
@@ -1201,6 +1201,60 @@ Public Sub JsonStoreAt(ByRef target As Variant, ByRef value As Variant, ByRef st
         If Not IsObject(inner) Then target(key) = inner
     End If
 End Sub
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
+Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        Add = a + b
+    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
+        Add = ToText(a) & ToText(b)
+    ElseIf IsNull(a) Or IsNull(b) Then
+        Add = Null
+    Else
+        Add = ToNumber(a) + ToNumber(b)
+    End If
+End Function
 
 ' A new Money, made with the arguments of its TypeScript constructor (new Money(...)).
 Public Function NewMoney(ByVal a1 As Variant, ByVal a2 As Variant) As Money

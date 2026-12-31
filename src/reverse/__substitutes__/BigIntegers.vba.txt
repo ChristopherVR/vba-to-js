@@ -24,7 +24,7 @@ Public Sub main()
     t = TsSupport.BigDivide(t, CDec(4))
     Debug.Print TsSupport.BigText(TsSupport.BigAdd(big, CDec(1))) & " " & TsSupport.BigText(t) & " " & TsSupport.BigText(fact(CDec(20)))
     Debug.Print TsSupport.BigText(big) & "n" & " " & (TsSupport.BigText(TsSupport.BigNegate(t)) & "n") & " " & (TsSupport.BigText(TsSupport.BigDivide(CDec(7), CDec(2))) & "n") & " " & (TsSupport.BigText(TsSupport.BigDivide(-CDec(7), CDec(2))) & "n") & " " & (TsSupport.BigText(TsSupport.BigRemainder(-CDec(7), CDec(3))) & "n") & " " & (TsSupport.BigText(TsSupport.BigPower(CDec(2), CDec(64))) & "n") & " " & (TsSupport.BigText(TsSupport.BigShift(CDec(1), CDec(40))) & "n")
-    Debug.Print TsSupport.BigText(TsSupport.BigAdd(TsSupport.ToBigInt("123456789012345678901234567"), TsSupport.ToBigInt(1))) & "n" & " " & TsSupport.ToText(TsSupport.BigToNumber(t) + 0.5) & " " & TsSupport.TypeOfValue(t)
+    Debug.Print TsSupport.BigText(TsSupport.BigAdd(TsSupport.ToBigInt("123456789012345678901234567"), TsSupport.ToBigInt(1))) & "n" & " " & CStr(TsSupport.BigToNumber(t) + 0.5) & " " & TsSupport.TypeOfValue(t)
     Debug.Print TsSupport.ToText(TsSupport.BigCompare(big, CDec(5)) > 0) & " " & TsSupport.ToText(TsSupport.BigSame(big, CDec("9007199254740993"))) & " " & TsSupport.BigText(big) & " " & TsSupport.BigText(big) & " " & TsSupport.BigText(TsSupport.BigDivide(CDec("12345678901234567890123"), CDec(3)))
     t = TsSupport.BigAdd(t, CDec(1))
     Dim xs As Variant

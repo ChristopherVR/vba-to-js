@@ -104,6 +104,26 @@ export class LibraryWriter {
 		return null;
 	}
 
+	/** `Math.PI` and `Math.E`. */
+	memberType(e: B.MemberExpression | B.OptionalMemberExpression): VbaType | null {
+		const isConstant = e.property.type === 'Identifier' && /^(?:PI|E)$/.test(e.property.name);
+		return isConstant && !e.computed && isGlobal(this.x, e.object, 'Math') ? DOUBLE : null;
+	}
+
+	/** Why a call of a library method that nothing has a VBA form for is refused, or null. */
+	unknown(e: B.CallExpression): string | null {
+		const c = e.callee;
+		if (!this.handwritten || c.type !== 'MemberExpression' || c.computed) return null;
+		if (c.property.type !== 'Identifier') return null;
+		const { name } = c.property;
+		for (const o of ['Object', 'Array', 'Number', 'String', 'JSON'])
+			if (isGlobal(this.x, c.object, o)) return `${o}.${name} has no VBA form`;
+		const t = this.x.kindOf(c.object);
+		if (!t || t.object || t.dict) return null;
+		const of = t.list || t.array ? 'an array' : isString(t) ? 'text' : isNumber(t.name) ? 'a number' : null;
+		return of && `The method ${name} of ${of} has no VBA form`;
+	}
+
 	/** A library call with a VBA form, or null. */
 	call(e: B.CallExpression): Out | null {
 		const c = e.callee;
@@ -295,11 +315,12 @@ export class LibraryWriter {
 			case '<<':
 				this.x.ctx.substitute(e, '<< is a multiplication by a power of 2 (no 32-bit wrap-around)');
 				return binaryOut('*', l, pow);
-			case '>>':
 			case '>>>':
+				return atom(`${this.support.call('ShiftRightZero')}(${l.text}, ${r.text})`);
+			case '>>':
 				this.x.ctx.substitute(
 					e,
-					`${e.operator} is Int of a division by a power of 2 (no 32-bit wrap-around)`,
+					'>> is Int of a division by a power of 2 (no 32-bit wrap-around)',
 				);
 				return atom(`Int(${binaryOut('/', l, pow).text})`);
 			default:

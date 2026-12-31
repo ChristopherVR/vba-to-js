@@ -19,7 +19,7 @@ export const restAfterOptional = (params: readonly B.Node[]): boolean =>
 
 /** What a ParamArray can do where it stands; VBA lets no procedure take one ByRef. */
 const IN_PLACE: ReadonlySet<string> = new Set([
-	...['join', 'map', 'filter', 'reduce', 'forEach', 'some', 'every', 'find', 'findIndex'],
+	...['filter', 'reduce', 'forEach', 'some', 'every', 'find', 'findIndex'],
 ]);
 
 /** Whether the function does more with its rest parameter than read the items in place. */

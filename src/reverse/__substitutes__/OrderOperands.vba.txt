@@ -136,16 +136,16 @@ Public Sub main()
     i = i + 1
     Debug.Print CStr(three(a, old4, b)) & " " & calls
     Dim kept12 As Double
-    Dim kept11 As Variant
+    Dim kept11 As Double
     Dim kept10 As Double
     kept10 = a
-    TsSupport.LetAny kept11, kept10 + 10 * b
+    kept11 = kept10 + 10 * b
     kept12 = a
-    Debug.Print TsSupport.ToText(kept11) & " " & CStr(kept12 - b) & " " & calls
+    Debug.Print CStr(kept11) & " " & CStr(kept12 - b) & " " & calls
     Dim kept13 As Double
     kept13 = i
     i = 2
-    Debug.Print TsSupport.ToText(kept13 + i * i) & " " & CStr(i)
+    Debug.Print CStr(kept13 + i * i) & " " & CStr(i)
     ' The array itself reaches a function that changes it.
     Dim old6 As Double
     Dim kept15 As String
@@ -266,7 +266,7 @@ Public Sub main()
     kept29 = kept28 & t & t
     kept30 = Len(t)
     t = "xyz"
-    Debug.Print kept29 & " " & TsSupport.ToText(kept30 + Len(t) + Len(t))
+    Debug.Print kept29 & " " & CStr(kept30 + Len(t) + Len(t))
 End Sub
 ' ==== Box.cls
 VERSION 1.0 CLASS

@@ -126,6 +126,8 @@ export class ParameterWriter {
 		private readonly isValue = false,
 		/** What the calls name the function. */
 		private readonly name = '',
+		/** The parameters that another procedure of the property takes ByRef. */
+		private readonly refs: ReadonlySet<number> = new Set(),
 	) {}
 
 	/** A parameter as VBA. */
@@ -230,7 +232,8 @@ export class ParameterWriter {
 		const byRefOnly =
 			t.array || (this.ctx.program.records.has(named) && !this.ctx.program.enums.has(named));
 		const byRefEvent = this.ctx.isForm && BYREF_EVENTS.test(this.proc.name);
-		const passing = byRefOnly || byRefEvent ? '' : t.ref || t.byRef || t.list ? 'ByRef ' : 'ByVal ';
+		const isRef = t.ref || t.byRef || t.list || this.refs.has(this.list.indexOf(p));
+		const passing = byRefOnly || byRefEvent ? '' : isRef ? 'ByRef ' : 'ByVal ';
 		const clause = shortType(this.ctx, name, t) ?? `${arraySuffix(t)} As ${t.name}`;
 		return `${optional ? 'Optional ' : ''}${passing}${name}${clause}${def}`;
 	}

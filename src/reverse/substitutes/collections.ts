@@ -228,9 +228,7 @@ export class CollectionWriter {
 						? `A WeakSet is a Scripting.Dictionary whose keys are its values (Windows only) ${STRONG}`
 						: 'A Set is a Scripting.Dictionary whose keys are its values (Windows only)',
 				);
-				return atom(
-					`${this.support.call('NewSet')}(${args[0] ? this.x.text(this.x.sub.inside.walked(args[0])) : ''})`,
-				);
+				return atom(`${this.support.call('NewSet')}(${this.items(args[0])})`);
 			case 'RegExp':
 				if (!this.x.ctx.handwritten) return null;
 				return this.x.sub.regexps.create(e);
@@ -243,6 +241,15 @@ export class CollectionWriter {
 			default:
 				return this.construct(e, e.callee.name);
 		}
+	}
+
+	/** What a Set starts with: the items of an array, or the letters of a text. */
+	private items(from: B.Expression | undefined): string {
+		if (!from) return '';
+		const text = this.x.text(this.x.sub.inside.walked(from));
+		const t = this.x.kindOf(from);
+		const isText = t?.name === 'String' && !t.list && !t.array;
+		return isText ? `${this.support.call('StrSplit')}(${text}, "")` : text;
 	}
 
 	/** `new C(a, b)` of a hand-written class whose constructor takes them: its factory. */

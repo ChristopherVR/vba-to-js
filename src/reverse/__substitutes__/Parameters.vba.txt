@@ -24,8 +24,10 @@ Private Function scaled(ByVal value As Double, Optional ByVal factor As Variant)
     scaled = value * factor
 End Function
 
-Private Function joinAll(ByVal sep As String, ParamArray parts() As Variant) As String
-    joinAll = Join(parts, sep)
+Private Function joinAll(ByVal sep As String, ParamArray partsGiven() As Variant) As String
+    Dim parts As Variant
+    parts = partsGiven
+    joinAll = TsSupport.JoinText(parts, sep)
 End Function
 
 Private Function area(ByVal arg As Object) As Double
@@ -119,6 +121,19 @@ Public Function ToText(ByVal value As Variant) As String
     Else
         ToText = CStr(value)
     End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).

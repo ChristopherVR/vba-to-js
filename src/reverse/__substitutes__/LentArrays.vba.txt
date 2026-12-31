@@ -240,10 +240,10 @@ Public items As Variant
 Public rec As Object
 Private own As Variant
 Public Function add(ByVal n As Double) As Double
-    Dim kept2 As Variant
+    Dim kept2 As Double
     Dim kept As Double
     kept = LentArrays.grow(items, n)
-    TsSupport.LetAny kept2, kept + LentArrays.grow(own, n)
+    kept2 = kept + LentArrays.grow(own, n)
     add = kept2 + TsSupport.ArrayLength(own)
 End Function
 Public Function fill(ByRef xs As Variant, ByVal n As Double) As Box

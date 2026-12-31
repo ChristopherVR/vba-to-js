@@ -98,7 +98,7 @@ Catch:
 Caught2:
     On Error GoTo 0
     If TsSupport.IsInstance(e3, "NotFound") Then
-        kind = "missing " & e3.path & " " & TsSupport.ObjectText(e3.code + 1) & " " & e3.describe
+        kind = "missing " & e3.path & " " & e3.code + 1 & " " & e3.describe
         Exit Function
     End If
     If TsSupport.IsInstance(e3, "AppError", "NotFound") Then

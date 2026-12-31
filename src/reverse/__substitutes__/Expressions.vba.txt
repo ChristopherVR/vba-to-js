@@ -114,7 +114,7 @@ Public Sub main()
     x = p("x")
     Dim y As Variant
     y = p("y")
-    Debug.Print TsSupport.ToText(x + y)
+    Debug.Print CStr(x + y)
     Dim parts As Variant
     parts = Array(1, 2, Empty, 4, 5)
     Dim first As Variant

@@ -2,7 +2,7 @@
 ' warning substitute 31:25 map is a loop over the array, with the callback written in place
 ' warning substitute 34:14 Math.round uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved
 ' warning substitute 34:31 Math.round uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved
-' warning substitute 36:3 Number(x) is CDbl(x), which fails on text that is not a number (TypeScript: NaN)
+' warning substitute 36:3 Number(x) is TsSupport.ToNumber(x), which fails on text that is not a number (TypeScript: NaN)
 ' warning substitute 37:3 parseInt is Fix(Val(s)): text that is not a number gives 0 (TypeScript: NaN)
 ' warning substitute 38:3 parseFloat is Val: text that is not a number gives 0 (TypeScript: NaN)
 ' warning substitute 1:1 Visual Basic refuses _ as the name of something a project declares: it is unusedValue
@@ -50,7 +50,7 @@ Public Sub main()
 
     Debug.Print TsSupport.ToText(TsSupport.MaxOf(1, 5, 3)) & " " & TsSupport.ToText(TsSupport.MinOf(4, 2)) & " " & CStr(Abs(-3)) & " " & CStr(Int(2.7)) & " " & CStr(-Int(-2.1))
     Debug.Print CStr(TsSupport.JsRound(2.5)) & " " & CStr(TsSupport.JsRound(3.5)) & " " & CStr(Sqr(16)) & " " & CStr(2 ^ 10) & " " & CStr(2 ^ 3)
-    Debug.Print TsSupport.ToText(CDbl("12") + 1) & " " & CStr(Fix(Val("42px"))) & " " & CStr(Val("2.5")) & " " & TsSupport.ToText(TsSupport.IsInteger(4)) & " " & Format$(3.14159, "0.00")
+    Debug.Print CStr(TsSupport.ToNumber("12") + 1) & " " & CStr(Fix(Val("42px"))) & " " & CStr(Val("2.5")) & " " & TsSupport.ToText(TsSupport.IsInteger(4)) & " " & Format$(3.14159, "0.00")
     Debug.Print CStr(12) & "!" & " " & LCase$(Hex$(255)) & " " & CStr(Fix(-2.5)) & " " & CStr(Sgn(-4))
 End Sub
 ' ==== TsSupport.bas
@@ -529,4 +529,45 @@ Public Function StrLastIndexOf(ByVal s As String, ByVal t As String, Optional By
         If offset > size - width Then offset = size - width
         StrLastIndexOf = InStrRev(s, t, offset + width, vbBinaryCompare) - 1
     End If
+End Function
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
 End Function

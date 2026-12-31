@@ -21,6 +21,7 @@ import {
 	WATCHED_FIELDS,
 } from '../bridge/names';
 import { vbaIdentifier } from './own-names';
+import { vbaMember } from '../bridge/names';
 import { setterOf } from './class-info';
 import { ClassSubstitutes } from './class-members';
 import type { ModuleContext, ProcedureKind } from './context';
@@ -170,7 +171,8 @@ export class ClassWriter {
 					(init?.type === 'CallExpression' &&
 						this.st.x.calls.helperName(init.callee) === 'newObjectArray');
 				const clause = auto && t.object ? ` As New ${t.name}` : asClause(t);
-				this.st.line(m, `${vbaIdentifier(name)}${dimsOf(init, t, this.st)}${clause}`);
+				// A member may have the name of a keyword, which Excel refuses in brackets here.
+				this.st.line(m, `${vbaMember(name)}${dimsOf(init, t, this.st)}${clause}`);
 			}
 			this.st.close(d.loc?.end.line ?? 0);
 		});

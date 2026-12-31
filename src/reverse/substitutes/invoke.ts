@@ -126,6 +126,7 @@ export class ValueCallback implements Callback {
 	call(args: readonly string[], result: string | null): void {
 		const used = this.target.params === null ? args : args.slice(0, this.target.params);
 		const callee = this.target.direct ? this.target.text : `${this.target.text}.Apply`;
+		if (!this.target.direct) this.x.ctx.generated.apply(used.length);
 		const list = used.join(', ');
 		const st = this.x.st;
 		if (result)

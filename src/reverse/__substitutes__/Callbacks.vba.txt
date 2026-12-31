@@ -158,7 +158,7 @@ Public Sub main()
     mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(xs))
     For i12 = LBound(xs) To UBound(xs)
         x = xs(i12)
-        TsSupport.LetAny result9, x + offset
+        result9 = x + offset
         If IsObject(result9) Then Set mapped2(i12 - LBound(xs)) = result9 Else mapped2(i12 - LBound(xs)) = result9
     Next
     Debug.Print TsSupport.JoinText(mapped2, ",")

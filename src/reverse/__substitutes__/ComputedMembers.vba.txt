@@ -236,9 +236,7 @@ Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Public x1 As Double
 Public Function do_step(ByVal n As Double) As Variant
-    Dim value As Variant
-    TsSupport.LetAny value, n + 1
-    If IsObject(value) Then Set do_step = value Else do_step = value
+    do_step = n + 1
 End Function
 Public Property Get a_b() As Double
     a_b = x1
@@ -250,15 +248,6 @@ End Sub
 Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
 Option Explicit
-
-' Stores a value of any kind: with Set when it is an object.
-Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
-    If IsObject(value) Then
-        Set target = value
-    Else
-        target = value
-    End If
-End Sub
 
 ' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
 Public Function NewObject(ParamArray pairs() As Variant) As Object

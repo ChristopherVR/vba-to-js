@@ -293,6 +293,7 @@ export class LambdaWriter {
 		const target = this.invokeTarget(e);
 		if (!target) return null;
 		const all = this.allArguments(e);
+		this.ctx.generated.apply(e.arguments.length);
 		return atom(
 			all ? `${target}.ApplyAll(${all})` : `${target}.Apply(${this.x.calls.args(e.arguments)})`,
 		);
@@ -309,6 +310,7 @@ export class LambdaWriter {
 		if (!target) return null;
 		const all = this.allArguments(e);
 		if (all) return [`${target}.ApplyAll ${all}`];
+		this.ctx.generated.apply(e.arguments.length);
 		const list = this.x.calls.args(e.arguments);
 		return [`${target}.Apply${list ? ` ${list}` : ''}`];
 	}

@@ -49,6 +49,11 @@ export class ArrayMethods {
 				return BOOLEAN;
 			case 'join':
 				return STRING;
+			case 'keys':
+				return listType(LONG);
+			case 'entries':
+				return listType();
+			case 'values':
 			case 'slice':
 			case 'concat':
 			case 'reverse':
@@ -102,6 +107,11 @@ export class ArrayMethods {
 					text: `${this.support.call('ArrayIndexOf')}(${xs}, ${searchArgs()}) >= 0`,
 					prec: PREC.compare,
 				};
+			case 'keys':
+			case 'entries':
+				return atom(`${this.support.call(name === 'keys' ? 'ArrayKeys' : 'ArrayEntries')}(${xs})`);
+			case 'values':
+				return atom(`${this.support.call('ArraySlice')}(${xs})`);
 			case 'slice':
 				return atom(
 					`${this.support.call('ArraySlice')}(${[xs, list()].filter(Boolean).join(', ')})`,

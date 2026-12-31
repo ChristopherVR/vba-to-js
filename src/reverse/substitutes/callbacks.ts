@@ -81,13 +81,16 @@ export class CallbackWriter {
 				return t ?? listType(VARIANT);
 			// `reduce(..., 0)` gives a number, as TypeScript has it.
 			case 'reduce':
+			case 'reduceRight':
 				return e.arguments[1]?.type === 'NumericLiteral' ? typeNamed('Double') : null;
 			case 'some':
 			case 'every':
 				return BOOLEAN;
 			case 'findIndex':
+			case 'findLastIndex':
 				return LONG;
-			case 'find': {
+			case 'find':
+			case 'findLast': {
 				// Undefined when there is none, which only a Variant (or an Object) holds.
 				const item = t?.list && part(t.list);
 				return item && (item.dict || item.list) ? maybe(item) : null;
@@ -188,8 +191,12 @@ export class CallbackWriter {
 		const item = `${a}(${i})`;
 		const index = `${i} - LBound(${a})`;
 		const v = f && name !== 'forEach' ? this.x.temp('result', f.resultType) : null;
-		const each = (body: () => void, from = `LBound(${a})`): void => {
-			st.emit(`For ${i} = ${from} To UBound(${a})`);
+		// `findLast` and `reduceRight` start at the end.
+		const isBackward = name.startsWith('findLast') || name === 'reduceRight';
+		const start = isBackward ? `UBound(${a})` : `LBound(${a})`;
+		const end = isBackward ? `LBound(${a}) Step -1` : `UBound(${a})`;
+		const each = (body: () => void, from = start): void => {
+			st.emit(`For ${i} = ${from} To ${end}`);
 			st.nested(() => {
 				body();
 				st.flush();
@@ -229,13 +236,14 @@ export class CallbackWriter {
 				out = atom(r);
 				break;
 			}
-			case 'reduce': {
+			case 'reduce':
+			case 'reduceRight': {
 				const acc = v as string;
-				let from = `LBound(${a})`;
+				let from = start;
 				if (init) st.emit(this.x.store(acc, init, this.x.text(init)));
 				else {
-					st.emit(`${this.support.call('LetAny')} ${acc}, ${a}(LBound(${a}))`);
-					from = `LBound(${a}) + 1`;
+					st.emit(`${this.support.call('LetAny')} ${acc}, ${a}(${start})`);
+					from = `${start} ${isBackward ? '-' : '+'} 1`;
 				}
 				each(() => call(f as Callback, [acc, item, index], acc), from);
 				out = atom(acc);
@@ -260,19 +268,17 @@ export class CallbackWriter {
 				break;
 			}
 			case 'find':
-			case 'findIndex': {
-				const r = this.x.temp(
-					name === 'find' ? 'found' : 'position',
-					name === 'find' ? null : LONG,
-				);
-				st.emit(name === 'find' ? `${r} = Empty` : `${r} = -1`);
+			case 'findIndex':
+			case 'findLast':
+			case 'findLastIndex': {
+				const isItem = name === 'find' || name === 'findLast';
+				const r = this.x.temp(isItem ? 'found' : 'position', isItem ? null : LONG);
+				st.emit(isItem ? `${r} = Empty` : `${r} = -1`);
 				each(() => {
 					call(f as Callback, [item, index], v);
 					st.emit(`If ${this.truthy(v as string, f)} Then`);
 					st.nested(() => {
-						st.emit(
-							name === 'find' ? `${this.support.call('LetAny')} ${r}, ${item}` : `${r} = ${index}`,
-						);
+						st.emit(isItem ? `${this.support.call('LetAny')} ${r}, ${item}` : `${r} = ${index}`);
 						st.emit('Exit For');
 					});
 					st.w.line('End If');

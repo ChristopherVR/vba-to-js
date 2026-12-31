@@ -69,9 +69,7 @@ End Function
 
 Public Function TsLambdalazyLambda(ByVal env As HeldCollectionsEnv) As Variant
     If Not initialised Then Initialise
-    Dim value As Variant
-    TsSupport.LetAny value, TsSupport.ArrayLength(env.p.items4) + Len(env.p.items4()(0))
-    If IsObject(value) Then Set TsLambdalazyLambda = value Else TsLambdalazyLambda = value
+    TsLambdalazyLambda = TsSupport.ArrayLength(env.p.items4) + Len(env.p.items4()(0))
 End Function
 
 Public Sub main()

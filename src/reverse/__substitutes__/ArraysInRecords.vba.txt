@@ -319,7 +319,7 @@ Public Sub main()
     Dim result11 As Long
     result11 = TsSupport.ArrayPush(items34, 9)
     r2("k0") = items34
-    Dim n As Long
+    Dim n As Double
     n = result11
     Debug.Print CStr(n) & " " & Join(TsSupport.DictGet(r2, "k0"), ",")
     If TsSupport.IsNullish(TsSupport.DictGet(rows, "new")) Then

@@ -144,7 +144,7 @@ Public Sub main()
         TsSupport.LetAny r, grid(i4)
         Dim index2 As Long
         index2 = i4 - LBound(grid)
-        Dim result As Long
+        Dim result As Double
         result = TsSupport.ArrayPush(r, 5)
         grid(index2) = r
     Next

@@ -5,6 +5,7 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from './expressions';
 import { isNumber } from './substitutes/numbers';
+import { isNumeric } from './sums';
 import { PREC, atom, binaryOut, stringOut, unaryOut, wrap, type Out } from './syntax';
 
 /** JavaScript binary operators and their VBA spelling (`===` and `+` are decided per use). */
@@ -56,8 +57,13 @@ export class OperatorWriter {
 		switch (e.operator) {
 			case '-':
 				return unaryOut('-', this.x.write(e.argument));
-			case '+':
-				return this.x.write(e.argument);
+			case '+': {
+				const t = this.x.kindOf(e.argument);
+				const isNumeric = !!t && isNumber(t.name) && !t.list && !t.array && !t.missing;
+				if (!this.x.ctx.handwritten || isNumeric) return this.x.write(e.argument);
+				const convert = this.x.ctx.generated.support.call('ToNumber');
+				return atom(`${convert}(${this.x.text(e.argument)})`);
+			}
 			case '!':
 				return unaryOut('Not', this.x.sub.conditional.truthy(e.argument));
 			case '~':
@@ -72,6 +78,11 @@ export class OperatorWriter {
 	/** Whether `+` joins texts. */
 	private isText(e: B.BinaryExpression | B.LogicalExpression): boolean {
 		return this.x.isString(e.left as B.Expression) || this.x.isString(e.right);
+	}
+
+	/** Whether `+` adds numbers for certain. */
+	private isSum(e: B.BinaryExpression | B.LogicalExpression): boolean {
+		return isNumeric(e.left, this.x) && isNumeric(e.right, this.x);
 	}
 
 	/** What `text + value` joins: a value that is no text or number as TypeScript writes it. */
@@ -91,6 +102,10 @@ export class OperatorWriter {
 		if (substituted) return substituted;
 		if (this.x.ctx.handwritten && e.operator === '+' && this.isText(e))
 			return binaryOut('&', this.joined(e.left), this.joined(e.right));
+		if (this.x.ctx.handwritten && e.operator === '+' && !this.isSum(e)) {
+			const add = this.x.ctx.generated.support.call('Add');
+			return atom(`${add}(${this.x.text(e.left)}, ${this.x.text(e.right)})`);
+		}
 		const l = this.x.write(e.left);
 		const r = this.x.write(e.right);
 		if (e.operator === '%' && this.x.ctx.handwritten) {

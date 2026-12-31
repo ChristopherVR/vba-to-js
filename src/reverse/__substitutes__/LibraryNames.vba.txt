@@ -10,7 +10,7 @@
 ' warning substitute 82:23 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 83:17 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 85:49 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"
-' warning substitute 85:59 Number(x) is CDbl(x), which fails on text that is not a number (TypeScript: NaN)
+' warning substitute 85:59 Number(x) is TsSupport.ToNumber(x), which fails on text that is not a number (TypeScript: NaN)
 ' warning substitute 86:18 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' warning substitute 87:14 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 87:77 An array literal with spread items is TsSupport.ArrayConcat of its parts
@@ -108,14 +108,14 @@ Public Sub main()
     Set c = New Collection
     Debug.Print CStr(c.add(4)) & " " & VBA.Join(c.items, ",")
     Const left = "local"
-    Dim lenValue As Long
+    Dim lenValue As Double
     lenValue = Len(left)
     Dim asc As Double
     Dim chr As Variant
     Dim i As Long
     For i = 1 To Len(left)
         TsSupport.LetAny chr, Mid$(left, i, 1)
-        asc = asc + (AscW(Mid$(chr, 1, 1)) And &HFFFF&)
+        asc = TsSupport.Add(asc, AscW(Mid$(chr, 1, 1)) And &HFFFF&)
     Next
     Debug.Print UCase$(left) & " " & CStr(lenValue) & " " & CStr(asc) & " " & CStr(now) & " " & rnd & " " & ChrW(65)
     rnd = TsSupport.StrSubstring(left, 1)
@@ -123,7 +123,7 @@ Public Sub main()
     Dim format As Object
     Set format = TsSupport.MakeFunction(New LibraryNamesFn, 1, Nothing)
     Const typename As Variant = "x"
-    Debug.Print TsSupport.ToText(format.Apply(1.25, 2)) & " " & TsSupport.ToText(format.Apply(2)) & " " & TsSupport.TypeOfValue(typename) & " " & TsSupport.ToText(CDbl("12") + 1)
+    Debug.Print TsSupport.ToText(format.Apply(1.25, 2)) & " " & TsSupport.ToText(format.Apply(2)) & " " & TsSupport.TypeOfValue(typename) & " " & CStr(TsSupport.ToNumber("12") + 1)
     Dim isempty As Object
     Set isempty = TsSupport.MapFromEntries(Array(Array("vbnullstring", 1)))
     Dim subject As Variant
@@ -795,6 +795,60 @@ Public Function JsonObject(ByVal value As Object) As Variant
             Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
     End Select
     If IsObject(out(0)) Then Set JsonObject = out(0) Else JsonObject = out(0)
+End Function
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
+Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        Add = a + b
+    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
+        Add = ToText(a) & ToText(b)
+    ElseIf IsNull(a) Or IsNull(b) Then
+        Add = Null
+    Else
+        Add = ToNumber(a) + ToNumber(b)
+    End If
 End Function
 
 ' A new Timer, made with the arguments of its TypeScript constructor (new Timer(...)).

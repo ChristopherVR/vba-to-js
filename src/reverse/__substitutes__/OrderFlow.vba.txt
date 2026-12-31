@@ -136,14 +136,14 @@ Public Function sum() As String
     kept3 = i
     old = i
     i = i + 1
-    Dim total
-    TsSupport.LetAny total, kept3 + later(old) + i
+    Dim total As Double
+    total = kept3 + later(old) + i
     Dim kept4 As Double
     kept4 = i
     i = 5
     Dim parts
     parts = Array(kept4, later(i), i)
-    sum = TsSupport.ToText(total) & " " & Join(parts, ",") & " " & flush
+    sum = total & " " & Join(parts, ",") & " " & flush
 End Function
 
 Public Sub main()
@@ -228,7 +228,7 @@ Continue2:
     kept7 = env.c
     kept8 = env.c
     TsSupport.LetAny kept9, bump.Apply()
-    Debug.Print CStr(kept5) & " " & TsSupport.ToText(kept6) & " " & CStr(kept7) & " " & TsSupport.ToText(kept8 + kept9 * env.c)
+    Debug.Print CStr(kept5) & " " & TsSupport.ToText(kept6) & " " & CStr(kept7) & " " & CStr(kept8 + kept9 * env.c)
     Dim twice As Object
     Set twice = TsSupport.MakeFunction(New OrderFlowFn, 2, Nothing)
     Debug.Print CStr(env.c) & " " & TsSupport.ToText(twice.Apply(TsSupport.MakeFunction(New OrderFlowFn, 3, env))) & " " & CStr(env.c)
@@ -243,7 +243,7 @@ Continue2:
         Dim old5 As Long
         old5 = env.c
         env.c = env.c + 1
-        TsSupport.LetAny result, v2 + old5 - env.c + k
+        result = v2 + old5 - env.c + k
         If IsObject(result) Then Set mapped(i2 - LBound(xs)) = result Else mapped(i2 - LBound(xs)) = result
     Next
     Debug.Print TsSupport.JoinText(mapped, ",") & " " & CStr(env.c)
@@ -349,8 +349,8 @@ Public Function moveNext() As Boolean
                 Dim old As Double
                 old = i
                 i = i + 1
-                TsSupport.LetAny got, kept + sent + old
-                TsSupport.LetAny current, got + i
+                TsSupport.LetAny got, TsSupport.Add(TsSupport.Add(kept, sent), old)
+                TsSupport.LetAny current, TsSupport.Add(got, i)
                 TsSupport.LetAny sent, Empty
                 state = 2
                 moveNext = True
@@ -386,7 +386,7 @@ Public Function moveNext() As Boolean
                 position = position + 1
                 at = 3
             Case 5
-                TsSupport.LetAny current, kept2 + sent + i
+                TsSupport.LetAny current, TsSupport.Add(TsSupport.Add(kept2, sent), i)
                 moveNext = False
                 Exit Function
             Case Else
@@ -595,6 +595,60 @@ Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) A
         End If
     Next
     ArrayPush = n
+End Function
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
+Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        Add = a + b
+    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
+        Add = ToText(a) & ToText(b)
+    ElseIf IsNull(a) Or IsNull(b) Then
+        Add = Null
+    Else
+        Add = ToNumber(a) + ToNumber(b)
+    End If
 End Function
 
 ' A new IteratorStep, made with the arguments of its TypeScript constructor (new IteratorStep(...)).

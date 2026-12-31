@@ -10,7 +10,7 @@ import { shortType } from './declaration-style';
 import type { ExpressionWriter } from './expressions';
 import { isPlain } from './shapes';
 import { stringOut } from './syntax';
-import { VARIANT, asClause, heldArray, typeNamed, type VbaType } from './types';
+import { VARIANT, asClause, heldArray, type VbaType } from './types';
 
 /** A statement that gives a variable the value a new one of its type has (in a loop). */
 export function defaultStore(name: string, t: VbaType | null): string {
@@ -173,7 +173,12 @@ export function isDefault(
 }
 
 /** The type a declarator declares: its annotation, else what its initial value is. */
-export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaType {
+export function declaredType(
+	d: B.VariableDeclarator,
+	x: ExpressionWriter,
+	/** A `const`, whose value stays the whole number it is. */
+	isConst = false,
+): VbaType {
 	const id = d.id as B.Identifier;
 	const annotation =
 		id.typeAnnotation?.type === 'TSTypeAnnotation' ? id.typeAnnotation.typeAnnotation : null;
@@ -225,8 +230,9 @@ export function declaredType(d: B.VariableDeclarator, x: ExpressionWriter): VbaT
 	}
 	const t = (init ? x.kindOf(init) : null) ?? VARIANT;
 	// A TypeScript number is a Double: `let total = 0` may hold 2.5 later.
-	if (x.ctx.handwritten && init?.type === 'NumericLiteral' && t.name === 'Long')
-		return typeNamed('Double');
+	const isWhole = t.name === 'Long' && !t.array && !t.list;
+	if (x.ctx.handwritten && isWhole && (!isConst || init?.type === 'NumericLiteral'))
+		return { ...t, name: 'Double' };
 	return isPlain(t) && x.ctx.handwritten && init && x.types.isForeign(init) ? FOREIGN : t;
 }
 
@@ -255,7 +261,7 @@ export function declare(
 	later = false,
 ): Declared {
 	const id = d.id as B.Identifier;
-	const type = declaredType(d, x);
+	const type = declaredType(d, x, isConst);
 	// A local takes a name of its own: VBA declares a name once per procedure.
 	const key = `${type.name}${type.array ? '()' : ''}${type.list ? '[]' : ''}`;
 	const local = vbaName === undefined && keyword === 'Dim' ? proc.localName(id.name, key) : null;

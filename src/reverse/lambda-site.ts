@@ -54,7 +54,7 @@ export class LambdaSite {
 	readonly hoisted = new Map<B.Node, LambdaProcedure>();
 	/** Module-level functions referenced as values, by lower-case name, with their Id. */
 	private readonly named = new Map<string, number>();
-	private maxArgs = 3;
+	private maxArgs = 0;
 	private readonly members: PlannedProcedure[] = [
 		{ name: 'Apply', kind: 'Function', scope: 'Public' },
 	];
@@ -130,7 +130,10 @@ export class LambdaSite {
 	/** The dispatcher's lines. */
 	private render(): string[] {
 		const support = this.ctx.generated.support.name;
-		const args = Array.from({ length: this.maxArgs }, (_, k) => `a${k + 1}`);
+		const args = Array.from(
+			{ length: Math.max(this.maxArgs, this.ctx.generated.applied) },
+			(_, k) => `a${k + 1}`,
+		);
 		// (An array that a function changes is the caller's.)
 		const changed = new Set(this.targets.flatMap((t) => t.params.changed));
 		const out = [

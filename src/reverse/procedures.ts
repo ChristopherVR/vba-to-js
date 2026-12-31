@@ -16,6 +16,7 @@ import { isValue } from './value-functions';
 import { unwrapLifetimes } from './lifetimes';
 import { MachineWriter } from './machine';
 import { hasMachine, unwrapMachineCleanup } from './machine-shape';
+import { propertyRefs } from './property-refs';
 import { annotated, arraySuffix, ParameterWriter, restoreValueParameter } from './params';
 import {
 	resultTypeOf,
@@ -68,6 +69,9 @@ export class ProcedureWriter {
 			node.type === 'ClassMethod' && node.kind === 'constructor',
 			isValue(node, this.ctx),
 			calledAs(node),
+			!this.ctx.handwritten && spec.kind.startsWith('Property')
+				? propertyRefs(this.ctx, spec.name)
+				: undefined,
 		);
 		const list = [...(spec.leading ?? []), ...node.params.map((p) => params.param(p))].join(', ');
 		const isStatic =

@@ -47,7 +47,7 @@ Public Sub main()
     For i2 = LBound(items2) To UBound(items2)
         Dim v2 As Double
         v2 = items2(i2)
-        TsSupport.LetAny result, v2 + 1
+        result = v2 + 1
         If IsObject(result) Then Set mapped(i2 - LBound(items2)) = result Else mapped(i2 - LBound(items2)) = result
     Next
     Debug.Print TsSupport.JoinText(mapped, ",") & " " & CStr(TsSupport.ArrayLength(cfg.Keys)) & " " & TsSupport.ToText(cfg.Exists("list"))

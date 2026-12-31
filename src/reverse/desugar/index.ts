@@ -24,9 +24,11 @@ import { globals } from './globals';
 import { generators } from './generators';
 import { basesOf, dropDeclarations, fieldsFirst, Inheritance, type Bases } from './inherit';
 import { OwnClass } from './own-class';
+import { notNumbers } from './not-numbers';
 import { ownNames } from './own-names';
 import { promises } from './promises';
 import { privateNames } from './private-names';
+import { libraryMethods } from './library-methods';
 import { libraryValues } from './library-values';
 import { proxies } from './proxies';
 import { regexpForms, type RegexpForms } from './regexps';
@@ -67,7 +69,9 @@ export function desugar(
 	libraryTypes(project);
 	constantCode(project);
 	globals(project);
+	notNumbers(project);
 	libraryValues(project);
+	libraryMethods(project);
 	// Before the symbols that are values: one that only names members is a name.
 	new ConstantKeys(project).apply();
 	symbols(project);

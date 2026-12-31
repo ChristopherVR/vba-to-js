@@ -16,8 +16,8 @@ End Function
 
 Private Function from(ByVal n As Double) As Double
     If Not initialised Then Initialise
-    Dim result
-    TsSupport.LetAny result, n + 1
+    Dim result As Double
+    result = n + 1
     If n > 1 Then
         result = result * 2
     End If
@@ -54,15 +54,6 @@ End Sub
 Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
 Option Explicit
-
-' Stores a value of any kind: with Set when it is an object.
-Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
-    If IsObject(value) Then
-        Set target = value
-    Else
-        target = value
-    End If
-End Sub
 
 ' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
 ' joined by commas, [object Object] for an object.

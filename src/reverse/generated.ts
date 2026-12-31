@@ -68,6 +68,14 @@ export class GeneratedModules {
 		return names;
 	}
 
+	/** The most arguments that a call through a function value passes. */
+	applied = 3;
+
+	/** Notes a call through a function value: a function may be given more than it takes. */
+	apply(count: number): void {
+		this.applied = Math.max(this.applied, count);
+	}
+
 	/** Adds a class module; `preferred` is the name it gets unless that name is taken. */
 	addClass(
 		preferred: string,
