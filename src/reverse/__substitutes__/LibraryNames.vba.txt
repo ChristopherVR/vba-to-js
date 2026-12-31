@@ -1,5 +1,6 @@
+' warning substitute 30:1 Visual Basic has Collection as a word of its own: the type is CollectionClass
 ' warning substitute 9:1 A VBA class is a module of its own: Timer is written as a class module beside this one
-' warning substitute 30:1 A VBA class is a module of its own: Collection is written as a class module beside this one
+' warning substitute 30:1 A VBA class is a module of its own: CollectionClass is written as a class module beside this one
 ' warning substitute 38:5 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 53:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
 ' warning substitute 55:10 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
@@ -104,8 +105,8 @@ Public Sub main()
     Set timer = TsSupport.NewTimer("cat")
     timer.round = 2
     Debug.Print CStr(timer.round) & " " & CStr(timer.left) & " " & timer.replace("u") & " " & VBA.Join(timer.split, "/") & " " & TsSupport.ToText(timer.isObject(timer))
-    Dim c As Collection
-    Set c = New Collection
+    Dim c As CollectionClass
+    Set c = New CollectionClass
     Debug.Print CStr(c.add(4)) & " " & VBA.Join(c.items, ",")
     Const left = "local"
     Dim lenValue As Double
@@ -223,12 +224,12 @@ Public Function isObject(ByVal v As Variant) As Boolean
     End If
     isObject = test
 End Function
-' ==== Collection.cls
+' ==== CollectionClass.cls
 VERSION 1.0 CLASS
 BEGIN
   MultiUse = -1  'True
 END
-Attribute VB_Name = "Collection"
+Attribute VB_Name = "CollectionClass"
 Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
@@ -789,7 +790,7 @@ Public Function JsonObject(ByVal value As Object) As Variant
     Select Case TypeName(value)
         Case "Timer"
             Err.Raise 5, , "Timer: its field trim is private, which only the class itself can read in VBA: give the class a toJSON method"
-        Case "Collection"
+        Case "CollectionClass"
             out = Array(NewObject("items", value.items))
         Case Else
             Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"

@@ -8,6 +8,7 @@ import { declared, type HandFile } from './desugar/files';
 import type { NameAllocator } from './names-alloc';
 import { START } from '../front/diagnostics';
 import { moduleNameProblem } from '../bridge/vba-names';
+import { isStringEnum } from './program-info';
 import { visitAll } from './function-shape';
 import {
 	FileExports,
@@ -113,7 +114,11 @@ export class PlainExports {
 						: null;
 			if (!value) return [s];
 			if (value.type === 'Identifier') {
-				const specifier = { type: 'ExportSpecifier', local: value, exported: identifier('default') };
+				const specifier = {
+					type: 'ExportSpecifier',
+					local: value,
+					exported: identifier('default'),
+				};
 				return [
 					{
 						...s,
@@ -206,8 +211,11 @@ export class PlainExports {
 				const name = importedName(sp);
 				if (name === null) moved.push(...this.members(f, sp.local.name, target));
 				const from = name === null ? { file: target, name } : target.origin(name);
-				if (!from || (from.file === target && from.name === name && target.isNamed(s.source.value)))
+				if (!from) return true;
+				if (from.file === target && from.name === name && target.isNamed(s.source.value)) {
+					sp.local = this.ownName(f, sp.local, from);
 					return true;
+				}
 				moved.push(importOf(s, this.ownName(f, sp.local, from), from));
 				return false;
 			});
@@ -225,12 +233,14 @@ export class PlainExports {
 		if (!type || !/^(?:Class|TSEnum|TSInterface|TSTypeAlias)Declaration$/.test(type.type))
 			return local;
 		const uses: B.Identifier[] = [];
+		const other = f.imported(name, this.find);
+		const isSame = other?.file === file && other.name === name;
 		let taken = false;
 		rewrite(f.file.program, (n, parent, key) => {
 			if (n.type !== 'Identifier') return;
 			const label = (key === 'property' || key === 'key') && !parent?.['computed'];
 			if (label || parent?.type === 'ImportSpecifier') return;
-			if (n.name === name) taken = true;
+			if (n.name === name && !isSame) taken = true;
 			if (n.name === local.name) uses.push(n);
 		});
 		// (Two imports of one type end up with the one name.)
@@ -291,6 +301,10 @@ function exposed(s: B.Statement, wanted: ReadonlySet<string>): B.Statement[] {
 function isClassAlone({ program }: HandFile): boolean {
 	const held = program.body
 		.map((s) => (s.type === 'ExportDefaultDeclaration' ? s.declaration : declared(s)))
-		.filter((d) => !/^(?:ImportDeclaration|TSInterface|TSTypeAlias|TSEnum|Empty)/.test(d.type));
+		.filter(
+			(d) =>
+				!/^(?:ImportDeclaration|TSInterface|TSTypeAlias|TSEnum|Empty)/.test(d.type) ||
+				(d.type === 'TSEnumDeclaration' && isStringEnum(d)),
+		);
 	return held.length === 1 && held[0]?.type === 'ClassDeclaration';
 }

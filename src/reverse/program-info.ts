@@ -63,6 +63,10 @@ const isRecordAlias = (d: B.TSTypeAliasDeclaration): boolean =>
 /** The type of a variable as other modules see it. */
 const shared = (t: VbaType, handwritten: boolean): VbaType => (handwritten ? heldArray(t) : t);
 
+/** An enum of text, which is one public constant per member. */
+export const isStringEnum = (d: B.TSEnumDeclaration): boolean =>
+	d.members.some((m) => m.initializer?.type === 'StringLiteral');
+
 /** A class on the helpers' `VbForm` is a form module. */
 const extendsForm = (d: B.ClassDeclaration): boolean =>
 	d.superClass?.type === 'Identifier' && d.superClass.name === 'VbForm';
@@ -203,7 +207,7 @@ export class ProgramInfo implements TypeNames {
 		}
 		if (d.type === 'TSEnumDeclaration') {
 			const members = d.members.map((m) => (m.id.type === 'Identifier' ? m.id.name : m.id.value));
-			if (d.members.some((m) => m.initializer?.type === 'StringLiteral')) {
+			if (isStringEnum(d)) {
 				const constants = new Map<string, string>();
 				for (const m of members) constants.set(m, `${d.id.name}_${m}`);
 				this.stringEnums.set(lower(d.id.name), constants);
@@ -390,9 +394,12 @@ export class ProgramInfo implements TypeNames {
 						publicConstants.add(v.id.name);
 				}
 				others = true;
-			} else if (d.type === 'TSEnumDeclaration' && !head.isClass)
+			} else if (d.type === 'TSEnumDeclaration' && !head.isClass) {
 				this.enumModules.set(lower(d.id.name), name);
-			else if (d.type === 'ClassDeclaration' && d.id) classes.push(d);
+				// A class module cannot have the public constants that a string enum is.
+				others ||= handwritten && isStringEnum(d);
+			}
+			if (d.type === 'ClassDeclaration' && d.id) classes.push(d);
 			else if (d.type === 'TSInterfaceDeclaration' && isMethodInterface(d)) interfaces.push(d);
 		}
 		const common = { source, file, handwritten, publicConstants };

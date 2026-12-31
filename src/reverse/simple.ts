@@ -391,6 +391,11 @@ export class SimpleWriter {
 			else this.st.line(s);
 			return;
 		}
+		if (!proc.returnsValue && this.ctx.handwritten) {
+			// `on((e) => seen.push(e))`: a function for what it does may give a value nobody takes.
+			this.st.line(s, ...(this.text(arg, s) ?? []), ...(atEnd ? [] : [exit]));
+			return;
+		}
 		if (!proc.returnsValue) {
 			this.x.unsupported(s, 'A Sub cannot return a value');
 			this.st.line(s, exit);

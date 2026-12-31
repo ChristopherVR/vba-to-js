@@ -29,6 +29,7 @@ const STEPS_CALLS = new Set(['next', 'return', 'throw']);
 
 export class Consumers {
 	private readonly kinds = new Map<B.Node, Kind | null>();
+	private readonly fields = new Set<B.Node>();
 	readonly delegates = new Map<B.Node, Delegates>();
 
 	constructor(
@@ -40,7 +41,9 @@ export class Consumers {
 	read(): void {
 		for (const file of this.model.project.files)
 			for (const n of find(file.program, isNode)) {
-				const e = this.taken(n);
+				// `{ ...a }` takes the fields of an object, not what it iterates.
+				if (n.type === 'ObjectExpression') for (const p of n.properties) this.fields.add(p);
+				const e = this.fields.has(n) ? null : this.taken(n);
 				if (e) this.kinds.set(n, this.model.kinds.of(file, e));
 				else this.helperMethod(file, n);
 			}

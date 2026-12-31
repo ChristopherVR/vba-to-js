@@ -23,7 +23,7 @@ const STEP_TYPES = /^(?:Async)?(?:Generator|Iterator)$/;
 const PLAIN_TYPES = new Set([
 	...['Array', 'ReadonlyArray', 'Map', 'ReadonlyMap', 'Set', 'ReadonlySet', 'WeakMap', 'WeakSet'],
 	...['Record', 'Date', 'RegExp', 'Error', 'String', 'Number', 'TemplateStringsArray', ' RegExp'],
-	...[' RegExpMatch', ' bigint'],
+	...[' RegExpMatch', ' RegExpPlace', ' bigint'],
 ]);
 /** Methods of the library whose result VBA walks. */
 const LISTS = new Set([

@@ -56,12 +56,17 @@ const isMember = (n: B.Node | null): n is B.MemberExpression =>
 /** Finds the forms; `least` are those an earlier try at the program turned out to need. */
 export function regexpForms(project: Project, least: RegexpForms): RegexpForms {
 	const forms = formsOf(project, least);
-	if (forms.own || forms.places)
-		for (const { program } of project.files)
-			rewrite(program, (n) => {
-				if (n.type === 'Identifier' && n.name === ' RegExpMatch') n.name = ' RegExpPlace';
-			});
+	matchForms(project, forms);
 	return forms;
+}
+
+/** Names the type of the matches that have their position too, which are Dictionaries. */
+export function matchForms(project: Project, forms: RegexpForms): void {
+	if (!forms.own && !forms.places) return;
+	for (const { program } of project.files)
+		rewrite(program, (n) => {
+			if (n.type === 'Identifier' && n.name === ' RegExpMatch') n.name = ' RegExpPlace';
+		});
 }
 
 function formsOf(project: Project, least: RegexpForms): RegexpForms {

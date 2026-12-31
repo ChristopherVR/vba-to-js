@@ -34,7 +34,7 @@ import { lastItems } from './last-items';
 import { libraryMethods } from './library-methods';
 import { libraryValues } from './library-values';
 import { proxies } from './proxies';
-import { regexpForms, type RegexpForms } from './regexps';
+import { matchForms, regexpForms, type RegexpForms } from './regexps';
 import { restConstructors } from './rest-constructors';
 import { Statics } from './statics';
 import { symbols } from './symbols';
@@ -93,6 +93,7 @@ export function desugar(
 	plainCalls(project);
 	plainTargets(project);
 	generators(project);
+	matchForms(project, regexps);
 	new Decorators(project).apply();
 	localClasses(project);
 	const errorClass = new ErrorObjects(project).apply();

@@ -156,6 +156,8 @@ export class FieldTypes {
 				return STRING;
 			case 'BooleanLiteral':
 				return BOOLEAN;
+			case 'RegExpLiteral':
+				return named(' RegExp');
 			case 'ArrowFunctionExpression':
 			case 'FunctionExpression':
 				return FUNCTION as B.TSType;
@@ -199,6 +201,7 @@ export class FieldTypes {
 						...named(name),
 						typeParameters: e.typeParameters && copyOf(e.typeParameters),
 					} as B.TSType;
+				if (name === 'RegExp') return named(' RegExp');
 				if (name === 'Array') return { type: 'TSArrayType', elementType: ANY } as B.TSArrayType;
 				return this.model.classNamed(name) ? named(name) : ANY;
 			}
@@ -237,6 +240,11 @@ export class FieldTypes {
 				const own = this.field(file, callee.object, callee.property.name);
 				if (own) return own;
 				if (TEXTS.has(callee.property.name)) return STRING;
+				if (callee.property.name === 'exec') {
+					const t = inner(callee.object);
+					const name = t.type === 'TSTypeReference' ? (t.typeName as B.Identifier).name : '';
+					return name === ' RegExp' ? named(' RegExpMatch') : ANY;
+				}
 				return COUNTS.has(callee.property.name) ? NUMBER : ANY;
 			}
 			default:

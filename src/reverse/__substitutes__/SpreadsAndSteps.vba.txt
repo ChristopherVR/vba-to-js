@@ -1,0 +1,3821 @@
+' warning substitute 38:1 A generator is a function that returns all its values in an array: it runs to its end before the first one is used
+' warning substitute 138:1 A generator is a function that returns all its values in an array: it runs to its end before the first one is used
+' warning substitute 288:2 A generator is a function that returns all its values in an array: it runs to its end before the first one is used
+' warning substitute 273:1 VBA cannot suspend a procedure: the generator makes an object of the class G33Steps, whose moveNext runs to the next yield
+' warning substitute 260:1 VBA cannot suspend a procedure: the generator makes an object of the class G32Steps, whose moveNext runs to the next yield
+' warning substitute 249:1 VBA cannot suspend a procedure: the generator makes an object of the class G31Steps, whose moveNext runs to the next yield
+' warning substitute 238:1 VBA cannot suspend a procedure: the generator makes an object of the class G30Steps, whose moveNext runs to the next yield
+' warning substitute 227:1 VBA cannot suspend a procedure: the generator makes an object of the class G29Steps, whose moveNext runs to the next yield
+' warning substitute 217:1 VBA cannot suspend a procedure: the generator makes an object of the class G28Steps, whose moveNext runs to the next yield
+' warning substitute 206:1 VBA cannot suspend a procedure: the generator makes an object of the class G27Steps, whose moveNext runs to the next yield
+' warning substitute 194:1 VBA cannot suspend a procedure: the generator makes an object of the class G26Steps, whose moveNext runs to the next yield
+' warning substitute 182:1 VBA cannot suspend a procedure: the generator makes an object of the class G25Steps, whose moveNext runs to the next yield
+' warning substitute 167:1 VBA cannot suspend a procedure: the generator makes an object of the class G24Steps, whose moveNext runs to the next yield
+' warning substitute 154:1 VBA cannot suspend a procedure: the generator makes an object of the class G23Steps, whose moveNext runs to the next yield
+' warning substitute 145:1 VBA cannot suspend a procedure: the generator makes an object of the class G22Steps, whose moveNext runs to the next yield
+' warning substitute 126:1 VBA cannot suspend a procedure: the generator makes an object of the class G20Steps, whose moveNext runs to the next yield
+' warning substitute 117:1 VBA cannot suspend a procedure: the generator makes an object of the class G19Steps, whose moveNext runs to the next yield
+' warning substitute 112:1 VBA cannot suspend a procedure: the generator makes an object of the class G18Steps, whose moveNext runs to the next yield
+' warning substitute 49:1 VBA cannot suspend a procedure: the generator makes an object of the class Lex9Steps, whose moveNext runs to the next yield
+' warning substitute 2:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 6:1 A VBA class is a module of its own: O1 is written as a class module beside this one
+' warning substitute 13:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 17:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 18:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 19:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 22:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 23:1 A VBA class is a module of its own: P7 is written as a class module beside this one
+' warning substitute 37:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 39:8 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 40:8 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 42:1 A VBA class is a module of its own: P8 is written as a class module beside this one
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewLex9Steps makes the Lex9Steps and calls its Init
+' warning substitute 61:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 67:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 68:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 72:1 A VBA class is a module of its own: O12 is written as a class module beside this one
+' warning substitute 84:1 A VBA class is a module of its own: O13 is written as a class module beside this one
+' warning substitute 90:1 A VBA class is a module of its own: O14 is written as a class module beside this one
+' warning substitute 96:1 A VBA class is a module of its own: O15 is written as a class module beside this one
+' warning substitute 99:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 100:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 103:1 A VBA class is a module of its own: Em16 is written as a class module beside this one
+' warning substitute 140:9 Destructuring is a temporary and one assignment per part
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewG22Steps makes the G22Steps and calls its Init2
+' warning substitute 286:1 A VBA class is a module of its own: Bag34 is written as a class module beside this one
+' warning substitute 294:13 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 295:9 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 298:20 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 298:45 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 1:1 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 304:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 304:13 An argument can be undefined, which VBA gives no default for: the parameter is an Optional Variant, given its default when IsMissing or IsEmpty
+' warning substitute 309:13 reduce is a loop over the array, with the callback written in place
+' warning substitute 311:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 310:32 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 310:32 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
+' warning substitute 310:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 313:9 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 317:34 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 318:26 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 319:9 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 322:20 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 322:33 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 323:13 reduce is a loop over the array, with the callback written in place
+' warning substitute 325:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 324:35 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 324:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 327:9 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 331:3 VBA's New takes no arguments: TsSupport.NewP7 makes the P7 and calls its Init3
+' warning substitute 331:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 332:3 VBA's New takes no arguments: TsSupport.NewP7 makes the P7 and calls its Init3
+' warning substitute 332:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 333:3 VBA's New takes no arguments: TsSupport.NewP7 makes the P7 and calls its Init3
+' warning substitute 337:9 map is a loop over the array, with the callback written in place
+' warning substitute 343:13 A regular expression is an object of the support module, whose Pattern procedures match as TypeScript does (slower than VBScript.RegExp) (reported at its first use in the module)
+' warning substitute 349:9 Destructuring is a temporary and one assignment per part
+' warning substitute 350:10 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 350:38 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 356:14 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 362:9 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 357:26 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 357:33 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 357:47 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 357:54 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 357:65 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 357:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 365:9 VBA's New takes no arguments: TsSupport.NewO12 makes the O12 and calls its Init4
+' warning substitute 365:18 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 365:53 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 368:13 reduce is a loop over the array, with the callback written in place
+' warning substitute 368:14 VBA's New takes no arguments: TsSupport.NewO13 makes the O13 and calls its Init5
+' warning substitute 368:28 VBA's New takes no arguments: TsSupport.NewO13 makes the O13 and calls its Init5
+' warning substitute 368:42 VBA's New takes no arguments: TsSupport.NewO13 makes the O13 and calls its Init5
+' warning substitute 370:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 369:39 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 369:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 372:9 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 375:12 VBA's New takes no arguments: TsSupport.NewO14 makes the O14 and calls its Init6
+' warning substitute 376:37 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 377:9 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 380:12 VBA's New takes no arguments: TsSupport.NewO15 makes the O15 and calls its Init7
+' warning substitute 381:37 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 382:9 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 387:7 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 388:7 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 389:7 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 387:8 A destructured parameter is one argument whose parts are copied to locals at the start
+' warning substitute 395:33 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 397:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 398:4 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 411:9 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 450:15 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 451:36 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 451:46 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 451:15 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 452:9 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 452:32 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 452:36 VBA's New takes no arguments: TsSupport.NewBag34 makes the Bag34 and calls its Init8
+' warning substitute 455:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 273:1 A VBA class is a module of its own: G33Steps is written as a class module beside this one
+' warning substitute 260:1 A VBA class is a module of its own: G32Steps is written as a class module beside this one
+' warning substitute 249:1 A VBA class is a module of its own: G31Steps is written as a class module beside this one
+' warning substitute 238:1 A VBA class is a module of its own: G30Steps is written as a class module beside this one
+' warning substitute 227:1 A VBA class is a module of its own: G29Steps is written as a class module beside this one
+' warning substitute 217:1 A VBA class is a module of its own: G28Steps is written as a class module beside this one
+' warning substitute 206:1 A VBA class is a module of its own: G27Steps is written as a class module beside this one
+' warning substitute 194:1 A VBA class is a module of its own: G26Steps is written as a class module beside this one
+' warning substitute 182:1 A VBA class is a module of its own: G25Steps is written as a class module beside this one
+' warning substitute 167:1 A VBA class is a module of its own: G24Steps is written as a class module beside this one
+' warning substitute 154:1 A VBA class is a module of its own: G23Steps is written as a class module beside this one
+' warning substitute 145:1 A VBA class is a module of its own: G22Steps is written as a class module beside this one
+' warning substitute 126:1 A VBA class is a module of its own: G20Steps is written as a class module beside this one
+' warning substitute 117:1 A VBA class is a module of its own: G19Steps is written as a class module beside this one
+' warning substitute 112:1 A VBA class is a module of its own: G18Steps is written as a class module beside this one
+' warning substitute 49:1 A VBA class is a module of its own: Lex9Steps is written as a class module beside this one
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init9
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init9
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init9
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init9
+' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 1:1 A VBA class is a module of its own: ListSteps is written as a class module beside this one
+' warning substitute 17:12 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 7:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 8:17 A default VBA cannot hold as a constant: the parameter is an Optional Variant, given its default when IsMissing
+' warning substitute 8:68 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 8:17 Destructuring is a temporary and one assignment per part
+' warning substitute 1:1 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 9:37 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 9:44 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 9:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 25:3 A parameter property is a field, set by the constructor
+' warning substitute 26:3 A parameter property is a field, set by the constructor
+' warning substitute 24:2 VBA's New takes no arguments: the constructor is Init3, and new P7(...) is a support function that makes the object and calls it
+' warning substitute 26:11 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
+' warning substitute 33:7 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 46:13 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 73:14 A parameter property is a field, set by the constructor
+' warning substitute 73:2 VBA's New takes no arguments: the constructor is Init4, and new O12(...) is a support function that makes the object and calls it
+' warning substitute 74:17 A default VBA cannot hold as a constant: the parameter is an Optional Variant, given its default when IsMissing
+' warning substitute 74:65 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 74:17 Destructuring is a temporary and one assignment per part
+' warning substitute 75:25 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 75:32 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 75:46 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 75:53 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 75:64 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 75:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 1:1 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 85:14 A parameter property is a field, set by the constructor
+' warning substitute 85:2 VBA's New takes no arguments: the constructor is Init5, and new O13(...) is a support function that makes the object and calls it
+' warning substitute 91:14 A parameter property is a field, set by the constructor
+' warning substitute 91:2 VBA's New takes no arguments: the constructor is Init6, and new O14(...) is a support function that makes the object and calls it
+' warning substitute 97:14 A parameter property is a field, set by the constructor
+' warning substitute 97:2 VBA's New takes no arguments: the constructor is Init7, and new O15(...) is a support function that makes the object and calls it
+' warning substitute 104:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 109:3 forEach is a loop over the array, with the callback written in place
+' warning substitute 109:28 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 287:14 A parameter property is a field, set by the constructor
+' warning substitute 287:2 VBA's New takes no arguments: the constructor is Init8, and new Bag34(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 280:30 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 280:33 An increment used as a value is written as a statement before this one
+' warning substitute 1:1 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 267:16 An increment used as a value is written as a statement before this one
+' warning substitute 1:1 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 250:13 A regular expression is an object of the support module, whose Pattern procedures match as TypeScript does (slower than VBScript.RegExp) (reported at its first use in the module)
+' warning substitute 253:9 An increment used as a value is written as a statement before this one
+' warning substitute 1:1 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 239:13 A regular expression is an object of the support module, whose Pattern procedures match as TypeScript does (slower than VBScript.RegExp) (reported at its first use in the module)
+' warning substitute 242:9 An increment used as a value is written as a statement before this one
+' warning substitute 1:1 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 228:13 A regular expression is an object of the support module, whose Pattern procedures match as TypeScript does (slower than VBScript.RegExp) (reported at its first use in the module)
+' warning substitute 231:9 An increment used as a value is written as a statement before this one
+' warning substitute 1:1 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 218:13 A regular expression is an object of the support module, whose Pattern procedures match as TypeScript does (slower than VBScript.RegExp) (reported at its first use in the module)
+' warning substitute 1:1 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 207:13 A regular expression is an object of the support module, whose Pattern procedures match as TypeScript does (slower than VBScript.RegExp) (reported at its first use in the module)
+' warning substitute 1:1 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 195:13 A regular expression is an object of the support module, whose Pattern procedures match as TypeScript does (slower than VBScript.RegExp) (reported at its first use in the module)
+' warning substitute 198:9 An increment used as a value is written as a statement before this one
+' warning substitute 183:13 A regular expression is an object of the support module, whose Pattern procedures match as TypeScript does (slower than VBScript.RegExp) (reported at its first use in the module)
+' warning substitute 186:9 An increment used as a value is written as a statement before this one
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 174:16 An increment used as a value is written as a statement before this one
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 161:16 An increment used as a value is written as a statement before this one
+' warning substitute 1:1 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new G22Steps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 127:13 A regular expression is an object of the support module, whose Pattern procedures match as TypeScript does (slower than VBScript.RegExp) (reported at its first use in the module)
+' warning substitute 1:1 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 118:13 A regular expression is an object of the support module, whose Pattern procedures match as TypeScript does (slower than VBScript.RegExp) (reported at its first use in the module)
+' warning substitute 123:10 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 113:13 A regular expression is an object of the support module, whose Pattern procedures match as TypeScript does (slower than VBScript.RegExp) (reported at its first use in the module)
+' warning substitute 115:10 An assignment used as a value is written as a statement before this one
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new Lex9Steps(...) is a support function that makes the object and calls it
+' warning substitute 50:13 A regular expression is an object of the support module, whose Pattern procedures match as TypeScript does (slower than VBScript.RegExp) (reported at its first use in the module)
+' warning substitute 1:1 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init9, and new ListSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 Visual Basic refuses on as the name of something a project declares: it is onValue
+' ==== SpreadsAndSteps.bas
+Attribute VB_Name = "SpreadsAndSteps"
+Private initialised As Boolean
+' Object spreads beside iterable classes, regular expressions in generators, and callbacks whose value nobody takes.
+Private T3 As Object
+Public Function lex8() As Variant
+    If Not initialised Then Initialise
+    Dim yielded As Variant
+    yielded = Array()
+    TsSupport.ArrayPush yielded, TsSupport.NewObject("type", "num", "value", 1)
+    TsSupport.ArrayPush yielded, TsSupport.NewObject("type", "op", "value", "+")
+    lex8 = yielded
+End Function
+Public Function lex9(ByVal src As String) As Lex9Steps
+    If Not initialised Then Initialise
+    Set lex9 = TsSupport.NewLex9Steps(src)
+End Function
+Public Function g18() As G18Steps
+    If Not initialised Then Initialise
+    Set g18 = New G18Steps
+End Function
+Public Function g19() As G19Steps
+    If Not initialised Then Initialise
+    Set g19 = New G19Steps
+End Function
+Public Function g20() As G20Steps
+    If Not initialised Then Initialise
+    Set g20 = New G20Steps
+End Function
+Public Function g21() As Variant
+    If Not initialised Then Initialise
+    Dim yielded2 As Variant
+    yielded2 = Array()
+    Dim m As Variant
+    For Each m In Array("1", "2")
+        Dim parts As Variant
+        parts = Array(m & m)
+        Dim n As Variant
+        n = TsSupport.ArrayItem(parts, 0)
+        If n = "11" Then
+            TsSupport.ArrayPush yielded2, "x" & TsSupport.ToText(n)
+        Else
+            TsSupport.ArrayPush yielded2, "y" & TsSupport.ToText(n)
+        End If
+    Next
+    g21 = yielded2
+End Function
+Public Function g22(ByVal n As Double) As G22Steps
+    If Not initialised Then Initialise
+    Set g22 = TsSupport.NewG22Steps(n)
+End Function
+Public Function g23() As G23Steps
+    If Not initialised Then Initialise
+    Set g23 = New G23Steps
+End Function
+Public Function g24() As G24Steps
+    If Not initialised Then Initialise
+    Set g24 = New G24Steps
+End Function
+Public Function g25() As G25Steps
+    If Not initialised Then Initialise
+    Set g25 = New G25Steps
+End Function
+Public Function g26() As G26Steps
+    If Not initialised Then Initialise
+    Set g26 = New G26Steps
+End Function
+Public Function g27() As G27Steps
+    If Not initialised Then Initialise
+    Set g27 = New G27Steps
+End Function
+Public Function g28() As G28Steps
+    If Not initialised Then Initialise
+    Set g28 = New G28Steps
+End Function
+Public Function g29() As G29Steps
+    If Not initialised Then Initialise
+    Set g29 = New G29Steps
+End Function
+Public Function g30() As G30Steps
+    If Not initialised Then Initialise
+    Set g30 = New G30Steps
+End Function
+Public Function g31() As G31Steps
+    If Not initialised Then Initialise
+    Set g31 = New G31Steps
+End Function
+Public Function g32() As G32Steps
+    If Not initialised Then Initialise
+    Set g32 = New G32Steps
+End Function
+Public Function g33() As G33Steps
+    If Not initialised Then Initialise
+    Set g33 = New G33Steps
+End Function
+Public Function case1() As String
+    If Not initialised Then Initialise
+    Dim o As O1
+    Set o = New O1
+    o.add("a", TsSupport.NewObject("qty", 2, "vat", "zero")).add "b"
+    case1 = TsSupport.JsonText(o.lines)
+End Function
+Public Function case2() As String
+    If Not initialised Then Initialise
+    Dim ls As Variant
+    ls = Array(TsSupport.NewObject("s", "a", "vat", "zero"), TsSupport.NewObject("s", "b"))
+    Dim r As String
+    Dim item2 As Variant
+    For Each item2 In ls
+        Dim s As Variant
+        s = item2("s")
+        Dim subject As Variant
+        Dim value2 As String
+        subject = TsSupport.DictGet(item2, "vat")
+        If TsSupport.IsNullish(subject) Then
+            value2 = "standard"
+        Else
+            value2 = subject
+        End If
+        Dim rate As Variant
+        rate = value2
+        r = r & (s & rate)
+    Next
+    case2 = r
+End Function
+Public Function case3() As String
+    If Not initialised Then Initialise
+    Dim f As Object
+    Set f = TsSupport.MakeFunction(New SpreadsAndStepsFn, 1, Nothing)
+    case3 = TsSupport.JoinText(Array(f.Apply(), f.Apply("reduced"), f.Apply("zero")), ",")
+End Function
+
+Public Function TsLambdacase3f(Optional ByVal r As Variant) As Double
+    If Not initialised Then Initialise
+    If IsMissing(r) And TypeName(r) = "Error" Or IsEmpty(r) Then r = "standard"
+    TsLambdacase3f = 100 * TsSupport.DictGet(T3, TsSupport.ToText(r))
+End Function
+
+Public Function case4() As String
+    If Not initialised Then Initialise
+    Dim st
+    st = Array("a", "b", "a")
+    Dim result As Object
+    Dim i2 As Long
+    Set result = TsSupport.NewObject()
+    For i2 = LBound(st) To UBound(st)
+        Dim acc As Variant
+        TsSupport.LetAny acc, result
+        Dim s As String
+        s = st(i2)
+        Dim subject As Variant
+        Dim value2 As Variant
+        TsSupport.LetAny subject, TsSupport.GetMember(acc, s)
+        If TsSupport.IsNullish(subject) Then
+            value2 = 0
+        Else
+            TsSupport.LetAny value2, subject
+        End If
+        Set result = TsSupport.MergeObjects(acc, TsSupport.NewObject(CStr(s), TsSupport.Add(value2, 1)))
+    Next
+    Dim by
+    TsSupport.LetAny by, result
+    case4 = TsSupport.JsonText(by) & TsSupport.ArrayLength(TsSupport.Entries(by))
+End Function
+Public Function case5() As String
+    If Not initialised Then Initialise
+    Dim st
+    st = Array("a", "b")
+    Dim m As Object
+    Set m = TsSupport.NewObject()
+    Dim s As Variant
+    For Each s In st
+        Set m = TsSupport.MergeObjects(m, TsSupport.NewObject(CStr(s), Len(s)))
+    Next
+    case5 = TsSupport.JsonText(m)
+End Function
+Public Function case6() As String
+    If Not initialised Then Initialise
+    Dim st As Variant
+    st = Array(TsSupport.NewObject("st", "a"), TsSupport.NewObject("st", "b"))
+    Dim result As Object
+    Dim i2 As Long
+    Set result = TsSupport.NewObject()
+    For i2 = LBound(st) To UBound(st)
+        Dim acc As Variant
+        TsSupport.LetAny acc, result
+        Dim o As Object
+        Set o = st(i2)
+        Dim subject As Variant
+        Dim value2 As Variant
+        TsSupport.LetAny subject, TsSupport.GetMember(acc, o("st"))
+        If TsSupport.IsNullish(subject) Then
+            value2 = 0
+        Else
+            TsSupport.LetAny value2, subject
+        End If
+        Set result = TsSupport.MergeObjects(acc, TsSupport.NewObject(CStr(o("st")), TsSupport.Add(value2, 1)))
+    Next
+    Dim by
+    TsSupport.LetAny by, result
+    case6 = TsSupport.JsonText(by)
+End Function
+Public Function case7() As String
+    If Not initialised Then Initialise
+    case7 = TsSupport.NewP7(Array(TsSupport.NewObject("type", "op", "value", "+"))).go & TsSupport.NewP7(Array(TsSupport.NewObject("type", "num", "value", 1))).go & TsSupport.NewP7(Array()).go
+End Function
+Public Function case8() As String
+    If Not initialised Then Initialise
+    Dim items As Variant
+    items = TsSupport.NewP8.ts
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
+    For i2 = LBound(items) To UBound(items)
+        Dim t As Object
+        Set t = items(i2)
+        result = t("type") & TsSupport.ToText(t("value"))
+        If IsObject(result) Then Set mapped(i2 - LBound(items)) = result Else mapped(i2 - LBound(items)) = result
+    Next
+    case8 = TsSupport.JoinText(mapped, ",") & TsSupport.ArrayLength(TsSupport.NewP8.ts)
+End Function
+Public Function case9() As String
+    If Not initialised Then Initialise
+    case9 = TsSupport.JoinText(listOf(lex9("1 + x2 * (3.5)")), " ")
+End Function
+Public Function case10() As String
+    If Not initialised Then Initialise
+    Dim re As Object
+    Set re = TsSupport.NewPattern("\s*(?:(\d+)|([a-z]+)|([+*]))", "gy")
+    Const s = "1 + x"
+    Dim o As Variant
+    o = Array()
+    Do While re("lastIndex") < Len(s)
+        Dim m
+        TsSupport.LetAny m, TsSupport.PatternExec(re, s)
+        If Not TsSupport.IsTruthy(m) Then
+            Exit Do
+        End If
+        Dim n As Variant
+        n = m(1)
+        Dim v As Variant
+        v = m(2)
+        Dim op As Variant
+        op = m(3)
+        Dim choice As String
+        If Not IsEmpty(n) Then
+            choice = "n" & TsSupport.ToText(n)
+        Else
+            Dim choice2 As String
+            If Not IsEmpty(v) Then
+                choice2 = "v" & TsSupport.ToText(v)
+            Else
+                choice2 = "o" & TsSupport.ToText(op)
+            End If
+            choice = choice2
+        End If
+        TsSupport.ArrayPush o, choice
+    Loop
+    case10 = Join(o, ",")
+End Function
+Public Function case11() As String
+    If Not initialised Then Initialise
+    Dim env As SpreadsAndStepsEnv
+    Set env = New SpreadsAndStepsEnv
+    env.ls = Array()
+    Dim add As Object
+    Set add = TsSupport.MakeFunction(New SpreadsAndStepsFn, 2, env)
+    add.Apply "a", "zero"
+    add.Apply "b"
+    add.Apply "c", , Array("t")
+    case11 = TsSupport.JsonText(env.ls)
+End Function
+
+Public Sub TsLambdacase11add(ByVal env As SpreadsAndStepsEnv, ByVal s As String, Optional ByVal vat As Variant, Optional ByRef tags As Variant)
+    If Not initialised Then Initialise
+    If IsMissing(vat) Then vat = Empty
+    If IsMissing(tags) And TypeName(tags) = "Error" Then tags = Empty
+    Dim items As Variant
+    items = env.ls
+    Dim choice As Object
+    Dim value2 As Variant
+    TsSupport.LetAny value2, vat
+    If TsSupport.IsTruthy(value2) Then
+        Set value2 = TsSupport.NewObject("vat", vat)
+    End If
+    If TsSupport.IsTruthy(tags) Then
+        Set choice = TsSupport.NewObject("tags", tags)
+    Else
+        Set choice = TsSupport.NewObject()
+    End If
+    TsSupport.ArrayPush items, TsSupport.MergeObjects(TsSupport.NewObject("s", s, "p", 1), value2, choice)
+    env.ls = items
+End Sub
+
+Public Function case12() As String
+    If Not initialised Then Initialise
+    case12 = TsSupport.NewO12(Array(TsSupport.NewObject("s", "q", "vat", "zero"))).add("x", TsSupport.NewObject("vat", "zero")).add("y").tot
+End Function
+Public Function case13() As String
+    If Not initialised Then Initialise
+    Dim items As Variant
+    items = Array(TsSupport.NewO13("a"), TsSupport.NewO13("b"), TsSupport.NewO13("a"))
+    Dim result As Object
+    Dim i2 As Long
+    Set result = TsSupport.NewObject()
+    For i2 = LBound(items) To UBound(items)
+        Dim acc As Variant
+        TsSupport.LetAny acc, result
+        Dim o As O13
+        Set o = items(i2)
+        Dim subject As Variant
+        Dim value2 As Variant
+        TsSupport.LetAny subject, TsSupport.GetMember(acc, o.status)
+        If TsSupport.IsNullish(subject) Then
+            value2 = 0
+        Else
+            TsSupport.LetAny value2, subject
+        End If
+        Set result = TsSupport.MergeObjects(acc, TsSupport.NewObject(CStr(o.status), TsSupport.Add(value2, 1)))
+    Next
+    Dim by
+    TsSupport.LetAny by, result
+    case13 = TsSupport.JsonText(by) & TsSupport.ArrayLength(TsSupport.Entries(by))
+End Function
+Public Function case14() As String
+    If Not initialised Then Initialise
+    Dim o As O14
+    Set o = TsSupport.NewO14("a")
+    Dim by As Object
+    Set by = TsSupport.NewObject(CStr(o.status), 1, "b", 2)
+    case14 = TsSupport.JsonText(by)
+End Function
+Public Function case15() As String
+    If Not initialised Then Initialise
+    Dim o As O15
+    Set o = TsSupport.NewO15("a")
+    Dim by As Object
+    Set by = TsSupport.NewObject(CStr(o.status), 1, "b", 2)
+    case15 = TsSupport.JsonText(by)
+End Function
+Public Function case16() As String
+    If Not initialised Then Initialise
+    Dim env As SpreadsAndStepsEnv2
+    Set env = New SpreadsAndStepsEnv2
+    env.seen = Array()
+    Dim e As Em16
+    Set e = New Em16
+    e.onValue TsSupport.MakeFunction(New SpreadsAndStepsFn, 3, env)
+    e.onValue TsSupport.MakeFunction(New SpreadsAndStepsFn, 4, env)
+    e.onValue TsSupport.MakeFunction(New SpreadsAndStepsFn, 5, env)
+    e.go
+    case16 = Join(env.seen, ",")
+End Function
+
+Public Sub TsLambdacase16Lambda(ByVal env As SpreadsAndStepsEnv2, ByVal arg As Variant)
+    If Not initialised Then Initialise
+    Dim k As Variant
+    TsSupport.LetAny k, TsSupport.Prop(arg, "k")
+    Dim items As Variant
+    items = env.seen
+    TsSupport.ArrayPush items, TsSupport.Add(k, 1)
+    env.seen = items
+End Sub
+
+Public Sub TsLambdacase16Lambda2(ByVal env As SpreadsAndStepsEnv2, ByVal p As Variant)
+    If Not initialised Then Initialise
+    Dim items As Variant
+    items = env.seen
+    TsSupport.ArrayPush items, TsSupport.GetMember(p, "k")
+    env.seen = items
+End Sub
+
+Public Sub TsLambdacase16Lambda3(ByVal env As SpreadsAndStepsEnv2, ByVal p As Variant)
+    If Not initialised Then Initialise
+    Dim items As Variant
+    items = env.seen
+    TsSupport.ArrayPush items, "v" & TsSupport.ToText(TsSupport.GetMember(p, "k"))
+    env.seen = items
+End Sub
+
+Public Function case17() As String
+    If Not initialised Then Initialise
+    Dim env As SpreadsAndStepsEnv3
+    Set env = New SpreadsAndStepsEnv3
+    env.seen = Array()
+    Dim f As Object
+    Set f = TsSupport.MakeFunction(New SpreadsAndStepsFn, 6, env)
+    f.Apply "a"
+    Dim g As Object
+    Set g = TsSupport.MakeFunction(New SpreadsAndStepsFn, 7, Nothing)
+    g.Apply TsSupport.MakeFunction(New SpreadsAndStepsFn, 8, env)
+    case17 = Join(env.seen, ",")
+End Function
+
+Public Function TsLambdacase17f(ByVal env As SpreadsAndStepsEnv3, ByVal s As Variant) As Double
+    If Not initialised Then Initialise
+    Dim items As Variant
+    items = env.seen
+    Dim result As Long
+    result = TsSupport.ArrayPush(items, s)
+    env.seen = items
+    TsLambdacase17f = result
+End Function
+
+Public Sub TsLambdacase17g(ByVal cb As Object)
+    If Not initialised Then Initialise
+    cb.Apply "q"
+End Sub
+
+Public Sub TsLambdacase17Lambda(ByVal env As SpreadsAndStepsEnv3, ByVal s As Variant)
+    If Not initialised Then Initialise
+    Dim items As Variant
+    items = env.seen
+    TsSupport.ArrayPush items, s
+    env.seen = items
+End Sub
+
+Public Function case18() As String
+    If Not initialised Then Initialise
+    case18 = TsSupport.JoinText(listOf(g18), ",")
+End Function
+Public Function case19() As String
+    If Not initialised Then Initialise
+    case19 = TsSupport.JoinText(listOf(g19), ",")
+End Function
+Public Function case20() As String
+    If Not initialised Then Initialise
+    case20 = TsSupport.JoinText(listOf(g20), ",")
+End Function
+Public Function case21() As String
+    If Not initialised Then Initialise
+    case21 = Join(TsSupport.ArrayConcat(g21), ",")
+End Function
+Public Function case22() As String
+    If Not initialised Then Initialise
+    case22 = TsSupport.JoinText(listOf(g22(3)), ",")
+End Function
+Public Function case23() As String
+    If Not initialised Then Initialise
+    case23 = TsSupport.JoinText(listOf(g23), ",")
+End Function
+Public Function case24() As String
+    If Not initialised Then Initialise
+    case24 = TsSupport.JoinText(listOf(g24), ",")
+End Function
+Public Function case25() As String
+    If Not initialised Then Initialise
+    case25 = TsSupport.JoinText(listOf(g25), ",")
+End Function
+Public Function case26() As String
+    If Not initialised Then Initialise
+    case26 = TsSupport.JoinText(listOf(g26), ",")
+End Function
+Public Function case27() As String
+    If Not initialised Then Initialise
+    case27 = TsSupport.JoinText(listOf(g27), ",")
+End Function
+Public Function case28() As String
+    If Not initialised Then Initialise
+    case28 = TsSupport.JoinText(listOf(g28), ",")
+End Function
+Public Function case29() As String
+    If Not initialised Then Initialise
+    case29 = TsSupport.JoinText(listOf(g29), ",")
+End Function
+Public Function case30() As String
+    If Not initialised Then Initialise
+    case30 = TsSupport.JoinText(listOf(g30), ",")
+End Function
+Public Function case31() As String
+    If Not initialised Then Initialise
+    case31 = TsSupport.JoinText(listOf(g31), ",")
+End Function
+Public Function case32() As String
+    If Not initialised Then Initialise
+    case32 = TsSupport.JoinText(listOf(g32), ",")
+End Function
+Public Function case33() As String
+    If Not initialised Then Initialise
+    case33 = TsSupport.JoinText(listOf(g33), ",")
+End Function
+Public Function case34() As String
+    If Not initialised Then Initialise
+    Dim base As Object
+    Set base = TsSupport.NewObject("a", 1, "b", 2)
+    Dim value2 As Variant
+    value2 = base("a")
+    If TsSupport.IsTruthy(value2) Then
+        Set value2 = TsSupport.NewObject("c", 4)
+    End If
+    Dim more As Object
+    Set more = TsSupport.MergeObjects(base, TsSupport.NewObject("b", 3), value2)
+    case34 = TsSupport.JsonText(more) & Join(TsSupport.ArrayConcat(TsSupport.NewBag34(Array("x", "y")).iterate), ",")
+End Function
+Public Sub main()
+    If Not initialised Then Initialise
+    Debug.Print case1
+    Debug.Print case2
+    Debug.Print case3
+    Debug.Print case4
+    Debug.Print case5
+    Debug.Print case6
+    Debug.Print case7
+    Debug.Print case8
+    Debug.Print case9
+    Debug.Print case10
+    Debug.Print case11
+    Debug.Print case12
+    Debug.Print case13
+    Debug.Print case14
+    Debug.Print case15
+    Debug.Print case16
+    Debug.Print case17
+    Debug.Print case18
+    Debug.Print case19
+    Debug.Print case20
+    Debug.Print case21
+    Debug.Print case22
+    Debug.Print case23
+    Debug.Print case24
+    Debug.Print case25
+    Debug.Print case26
+    Debug.Print case27
+    Debug.Print case28
+    Debug.Print case29
+    Debug.Print case30
+    Debug.Print case31
+    Debug.Print case32
+    Debug.Print case33
+    Debug.Print case34
+End Sub
+Public Function stepsOf(ByVal values As Variant) As Object
+    If Not initialised Then Initialise
+    If VarType(values) = vbString Then
+        Dim text As String
+        text = values
+        Set stepsOf = TsSupport.NewListSteps(TsSupport.StrSplit(text, ""))
+        Exit Function
+    End If
+    If IsArray(values) Then
+        Set stepsOf = TsSupport.NewListSteps(values)
+        Exit Function
+    End If
+    If TypeOf values Is Lex9Steps Then
+        Dim found As Lex9Steps
+        Set found = values
+        Set stepsOf = found
+        Exit Function
+    End If
+    If TypeOf values Is G18Steps Then
+        Dim found2 As G18Steps
+        Set found2 = values
+        Set stepsOf = found2
+        Exit Function
+    End If
+    If TypeOf values Is G19Steps Then
+        Dim found3 As G19Steps
+        Set found3 = values
+        Set stepsOf = found3
+        Exit Function
+    End If
+    If TypeOf values Is G20Steps Then
+        Dim found4 As G20Steps
+        Set found4 = values
+        Set stepsOf = found4
+        Exit Function
+    End If
+    If TypeOf values Is G22Steps Then
+        Dim found5 As G22Steps
+        Set found5 = values
+        Set stepsOf = found5
+        Exit Function
+    End If
+    If TypeOf values Is G23Steps Then
+        Dim found6 As G23Steps
+        Set found6 = values
+        Set stepsOf = found6
+        Exit Function
+    End If
+    If TypeOf values Is G24Steps Then
+        Dim found7 As G24Steps
+        Set found7 = values
+        Set stepsOf = found7
+        Exit Function
+    End If
+    If TypeOf values Is G25Steps Then
+        Dim found8 As G25Steps
+        Set found8 = values
+        Set stepsOf = found8
+        Exit Function
+    End If
+    If TypeOf values Is G26Steps Then
+        Dim found9 As G26Steps
+        Set found9 = values
+        Set stepsOf = found9
+        Exit Function
+    End If
+    If TypeOf values Is G27Steps Then
+        Dim found10 As G27Steps
+        Set found10 = values
+        Set stepsOf = found10
+        Exit Function
+    End If
+    If TypeOf values Is G28Steps Then
+        Dim found11 As G28Steps
+        Set found11 = values
+        Set stepsOf = found11
+        Exit Function
+    End If
+    If TypeOf values Is G29Steps Then
+        Dim found12 As G29Steps
+        Set found12 = values
+        Set stepsOf = found12
+        Exit Function
+    End If
+    If TypeOf values Is G30Steps Then
+        Dim found13 As G30Steps
+        Set found13 = values
+        Set stepsOf = found13
+        Exit Function
+    End If
+    If TypeOf values Is G31Steps Then
+        Dim found14 As G31Steps
+        Set found14 = values
+        Set stepsOf = found14
+        Exit Function
+    End If
+    If TypeOf values Is G32Steps Then
+        Dim found15 As G32Steps
+        Set found15 = values
+        Set stepsOf = found15
+        Exit Function
+    End If
+    If TypeOf values Is G33Steps Then
+        Dim found16 As G33Steps
+        Set found16 = values
+        Set stepsOf = found16
+        Exit Function
+    End If
+    If TypeOf values Is ListSteps Then
+        Dim found17 As ListSteps
+        Set found17 = values
+        Set stepsOf = found17
+        Exit Function
+    End If
+    If TypeOf values Is Bag34 Then
+        Dim found18 As Bag34
+        Set found18 = values
+        Set stepsOf = TsSupport.NewListSteps(found18.iterate)
+        Exit Function
+    End If
+    Set stepsOf = TsSupport.NewListSteps(TsSupport.ArrayConcat(values))
+End Function
+Public Function firstOf(ByVal steps As Object, ByVal count As Double) As Variant
+    If Not initialised Then Initialise
+    Dim list As Variant
+    list = Array()
+    Do While TsSupport.ArrayLength(list) < count
+        Dim value As Variant
+        value = Empty
+        If TsSupport.IsTruthy(steps.moveNext) Then
+            TsSupport.LetAny value, steps.current
+        End If
+        TsSupport.ArrayPush list, value
+    Loop
+    steps.finish
+    firstOf = list
+End Function
+Public Function listOf(ByVal steps As Object) As Variant
+    If Not initialised Then Initialise
+    Dim list As Variant
+    list = Array()
+    Do While TsSupport.IsTruthy(steps.moveNext)
+        TsSupport.ArrayPush list, steps.current
+    Loop
+    listOf = list
+End Function
+
+Private Sub Initialise()
+    initialised = True
+    Set T3 = TsSupport.NewObject("standard", 0.2, "reduced", 0.05, "zero", 0)
+End Sub
+' ==== O1.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "O1"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public lines As Variant
+Public Function add(ByVal s As String, Optional ByVal options As Variant) As O1
+    If IsMissing(options) Then Set options = TsSupport.NewObject()
+    Dim subject As Variant
+    Dim value2 As Double
+    subject = TsSupport.DictGet(options, "qty")
+    If TsSupport.IsNullish(subject) Then
+        value2 = 1
+    Else
+        value2 = subject
+    End If
+    Dim qty As Variant
+    qty = value2
+    Dim vat As Variant
+    vat = TsSupport.DictGet(options, "vat")
+    Dim value3 As Variant
+    value3 = vat
+    If TsSupport.IsTruthy(value3) Then
+        Set value3 = TsSupport.NewObject("vat", vat)
+    End If
+    TsSupport.ArrayPush lines, TsSupport.MergeObjects(TsSupport.NewObject("s", s & qty), value3)
+    Set add = Me
+End Function
+
+Private Sub Class_Initialize()
+    lines = Array()
+End Sub
+' ==== P7.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "P7"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private ts As Variant
+Private i As Variant
+Public Sub Init3(ByRef tsValue As Variant, Optional ByVal iValue As Variant)
+    If IsMissing(iValue) Then iValue = 0
+    ts = tsValue
+    TsSupport.LetAny i, iValue
+End Sub
+Public Function peek() As Object
+    Set peek = TsSupport.ObjectOf(TsSupport.ArrayItem(ts, i))
+End Function
+Public Function go() As String
+    Dim t As Object
+    Set t = peek
+    Dim value2 As Variant
+    value2 = Empty
+    Dim part As Object
+    Set part = t
+    If Not TsSupport.IsNullish(part) Then
+        value2 = part("type")
+    End If
+    If value2 <> "op" Then
+        go = "no"
+        Exit Function
+    End If
+    go = "yes" & TsSupport.ToText(t("value"))
+End Function
+' ==== P8.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "P8"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public ts As Variant
+Public i As Double
+Private Sub Class_Initialize()
+    ts = TsSupport.ArrayConcat(SpreadsAndSteps.lex8)
+End Sub
+' ==== O12.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "O12"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private ls As Variant
+Public Sub Init4(ByRef lsValue As Variant)
+    ls = lsValue
+End Sub
+Public Function add(ByVal s As String, Optional ByVal options2 As Variant) As O12
+    If IsMissing(options2) Then Set options2 = TsSupport.NewObject()
+    Dim vat As Variant
+    vat = TsSupport.DictGet(options2, "vat")
+    Dim tags As Variant
+    tags = TsSupport.DictGet(options2, "tags")
+    Dim choice As Object
+    Dim value2 As Variant
+    value2 = vat
+    If TsSupport.IsTruthy(value2) Then
+        Set value2 = TsSupport.NewObject("vat", vat)
+    End If
+    If TsSupport.IsTruthy(tags) Then
+        Set choice = TsSupport.NewObject("tags", tags)
+    Else
+        Set choice = TsSupport.NewObject()
+    End If
+    TsSupport.ArrayPush ls, TsSupport.MergeObjects(TsSupport.NewObject("s", s), value2, choice)
+    Set add = Me
+End Function
+Public Function tot() As String
+    Dim r As String
+    Dim item2 As Variant
+    For Each item2 In ls
+        Dim s As Variant
+        s = item2("s")
+        Dim subject As Variant
+        Dim value2 As String
+        subject = TsSupport.DictGet(item2, "vat")
+        If TsSupport.IsNullish(subject) Then
+            value2 = "a"
+        Else
+            value2 = subject
+        End If
+        Dim rate As Variant
+        rate = value2
+        r = r & (s & rate)
+    Next
+    tot = r
+End Function
+' ==== O13.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "O13"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private st As String
+Public Sub Init5(ByVal stValue As String)
+    st = stValue
+End Sub
+Public Property Get status() As String
+    status = st
+End Property
+' ==== O14.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "O14"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private st As String
+Public Sub Init6(ByVal stValue As String)
+    st = stValue
+End Sub
+Public Property Get status() As String
+    status = st
+End Property
+' ==== O15.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "O15"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public status As String
+Public Sub Init7(ByVal statusValue As String)
+    status = statusValue
+End Sub
+' ==== Em16.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Em16"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public hs As Variant
+Public Sub onValue(ByVal h As Object)
+    TsSupport.ArrayPush hs, h
+End Sub
+Public Sub go()
+    Dim i2 As Long
+    For i2 = LBound(hs) To UBound(hs)
+        Dim h As Object
+        Set h = hs(i2)
+        h.Apply TsSupport.NewObject("k", "z")
+    Next
+End Sub
+
+Private Sub Class_Initialize()
+    hs = Array()
+End Sub
+' ==== Bag34.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Bag34"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private xs As Variant
+Public Sub Init8(ByRef xsValue As Variant)
+    xs = xsValue
+End Sub
+Public Function iterate() As Variant
+    Dim yielded3 As Variant
+    yielded3 = Array()
+    Dim item As Variant
+    For Each item In xs
+        TsSupport.ArrayPush yielded3, item
+    Next
+    iterate = yielded3
+End Function
+' ==== G33Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G33Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private xs As Variant
+Private k As Double
+Private m As Variant
+Private x As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                xs = Array(Array("1", "2"), Array("3", "4"))
+                k = 0
+                at = 1
+            Case 1
+                If k < 2 Then
+                    Dim old As Double
+                    Dim subject As Variant
+                    Dim value2 As Variant
+                    old = k
+                    k = k + 1
+                    TsSupport.LetAny subject, TsSupport.ArrayItem(xs, old)
+                    If TsSupport.IsNullish(subject) Then
+                        Set value2 = Nothing
+                    Else
+                        TsSupport.LetAny value2, subject
+                    End If
+                    TsSupport.LetAny m, value2
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    Dim parts As Variant
+                    TsSupport.LetAny parts, m
+                    TsSupport.LetAny x, parts(0)
+                    current = x
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+
+Private Sub Class_Initialize()
+    xs = Array()
+End Sub
+' ==== G32Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G32Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private xs As Variant
+Private k As Double
+Private m As Variant
+Private x As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                xs = Array(Array("1", "2"), Array("3", "4"))
+                k = 0
+                at = 1
+            Case 1
+                If k < 2 Then
+                    Dim old As Double
+                    old = k
+                    k = k + 1
+                    TsSupport.LetAny m, xs(old)
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    Dim parts As Variant
+                    parts = SpreadsAndSteps.firstOf(SpreadsAndSteps.stepsOf(m), 1)
+                    TsSupport.LetAny x, TsSupport.ArrayItem(parts, 0)
+                    current = x
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+
+Private Sub Class_Initialize()
+    xs = Array()
+End Sub
+' ==== G31Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G31Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private re As Object
+Private s As String
+Private k As Double
+Private m As Variant
+Private x As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                Set re = TsSupport.NewPattern("(\d)|(a)", "g")
+                s = "1a2"
+                k = 0
+                at = 1
+            Case 1
+                Dim old As Double
+                old = k
+                k = k + 1
+                If old < 3 Then
+                    TsSupport.LetAny m, TsSupport.PatternExec(re, s)
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    Dim parts As Variant
+                    TsSupport.LetAny parts, m
+                    x = parts(0)
+                    current = x
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+' ==== G30Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G30Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private re As Object
+Private s As String
+Private k As Double
+Private m As Variant
+Private x As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                Set re = TsSupport.NewPattern("(\d)|(a)", "gy")
+                s = "1a2"
+                k = 0
+                at = 1
+            Case 1
+                Dim old As Double
+                old = k
+                k = k + 1
+                If old < 3 Then
+                    TsSupport.LetAny m, TsSupport.PatternExec(re, s)
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    Dim parts As Variant
+                    TsSupport.LetAny parts, m
+                    x = parts(0)
+                    current = x
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+' ==== G29Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G29Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private re As Object
+Private s As String
+Private k As Double
+Private m As Variant
+Private n As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                Set re = TsSupport.NewPattern("(\d)|(a)", "gy")
+                s = "1a2"
+                k = 0
+                at = 1
+            Case 1
+                Dim old As Double
+                old = k
+                k = k + 1
+                If old < 3 Then
+                    TsSupport.LetAny m, TsSupport.PatternExec(re, s)
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    Dim parts As Variant
+                    TsSupport.LetAny parts, m
+                    n = parts(1)
+                    current = TsSupport.ToText(n)
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+' ==== G28Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G28Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private re As Object
+Private s As String
+Private m As Variant
+Private n As Variant
+Private a As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                Set re = TsSupport.NewPattern("(\d)|(a)", "gy")
+                s = "1a2"
+                at = 1
+            Case 1
+                If re("lastIndex") < Len(s) Then
+                    TsSupport.LetAny m, TsSupport.PatternExec(re, s)
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    Dim parts As Variant
+                    TsSupport.LetAny parts, m
+                    n = parts(1)
+                    a = parts(2)
+                    current = TsSupport.ToText(n) & TsSupport.ToText(a)
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+' ==== G27Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G27Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private re As Object
+Private s As String
+Private m As Variant
+Private n As Variant
+Private a As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                Set re = TsSupport.NewPattern("(\d)|(a)", "gy")
+                s = "1a2"
+                at = 1
+            Case 1
+                If re("lastIndex") < Len(s) Then
+                    TsSupport.LetAny m, TsSupport.PatternExec(re, s)
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    Dim parts As Variant
+                    TsSupport.LetAny parts, m
+                    n = parts(1)
+                    a = parts(2)
+                    If Not IsEmpty(n) Then
+                        current = "n" & TsSupport.ToText(n)
+                        state = 1
+                        moveNext = True
+                        Exit Function
+                    End If
+                    current = "a" & TsSupport.ToText(a)
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+' ==== G26Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G26Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private re As Object
+Private s As String
+Private k As Double
+Private m As Variant
+Private n As Variant
+Private a As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                Set re = TsSupport.NewPattern("(\d)|(a)", "g")
+                s = "1a"
+                k = 0
+                at = 1
+            Case 1
+                Dim old As Double
+                old = k
+                k = k + 1
+                If old < 2 Then
+                    TsSupport.LetAny m, TsSupport.PatternExec(re, s)
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    n = m(1)
+                    a = m(2)
+                    current = TsSupport.ToText(n) & TsSupport.ToText(a)
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+' ==== G25Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G25Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private re As Object
+Private s As String
+Private k As Double
+Private m As Variant
+Private n As Variant
+Private a As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                Set re = TsSupport.NewPattern("(\d)|(a)", "gy")
+                s = "1a"
+                k = 0
+                at = 1
+            Case 1
+                Dim old As Double
+                old = k
+                k = k + 1
+                If old < 2 Then
+                    TsSupport.LetAny m, TsSupport.PatternExec(re, s)
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    n = m(1)
+                    a = m(2)
+                    current = TsSupport.ToText(n) & TsSupport.ToText(a)
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+' ==== G24Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G24Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private xs As Variant
+Private i As Double
+Private m As Variant
+Private p As Variant
+Private n As Variant
+Private a As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                xs = Array(Array("1", "1", Empty), Array("a", Empty, "a"))
+                i = 0
+                at = 1
+            Case 1
+                If i < 2 Then
+                    Dim old As Double
+                    old = i
+                    i = i + 1
+                    TsSupport.LetAny m, xs(old)
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    p = SpreadsAndSteps.listOf(SpreadsAndSteps.stepsOf(m))
+                    TsSupport.LetAny n, p(1)
+                    TsSupport.LetAny a, p(2)
+                    current = TsSupport.ToText(n) & TsSupport.ToText(a)
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+
+Private Sub Class_Initialize()
+    xs = Array()
+End Sub
+' ==== G23Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G23Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private xs As Variant
+Private i As Double
+Private m As Variant
+Private n As Variant
+Private a As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                xs = Array(Array("1", "1", Empty), Array("a", Empty, "a"))
+                i = 0
+                at = 1
+            Case 1
+                If i < 2 Then
+                    Dim old As Double
+                    old = i
+                    i = i + 1
+                    TsSupport.LetAny m, xs(old)
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    Dim parts As Variant
+                    parts = SpreadsAndSteps.firstOf(SpreadsAndSteps.stepsOf(m), 3)
+                    TsSupport.LetAny n, TsSupport.ArrayItem(parts, 1)
+                    TsSupport.LetAny a, TsSupport.ArrayItem(parts, 2)
+                    current = TsSupport.ToText(n) & TsSupport.ToText(a)
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+
+Private Sub Class_Initialize()
+    xs = Array()
+End Sub
+' ==== G22Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G22Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private n As Double
+Private i As Double
+Private m As Double
+Private b As Variant
+Public current As Double
+Private state As Double
+Public Sub Init2(ByVal nGiven As Double)
+    n = nGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                i = 0
+                at = 1
+            Case 1
+                If i < n Then
+                    m = i * 2
+                    i = i + 1
+                    Dim parts As Variant
+                    parts = Array(m, m + 1)
+                    b = TsSupport.ArrayItem(parts, 1)
+                    current = b
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+' ==== G20Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G20Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private re As Object
+Private s As String
+Private at As Variant
+Private m As Variant
+Private n As Variant
+Private a As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at2 As Double
+    at2 = state
+    state = -1
+    Do
+        Select Case at2
+            Case 0
+                Set re = TsSupport.NewPattern("(\d)|(a)", "gy")
+                s = "1a2"
+                at2 = 1
+            Case 1
+                If re("lastIndex") < Len(s) Then
+                    at = re("lastIndex")
+                    TsSupport.LetAny m, TsSupport.PatternExec(re, s)
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    Dim parts As Variant
+                    TsSupport.LetAny parts, m
+                    n = parts(1)
+                    a = parts(2)
+                    If Not IsEmpty(n) Then
+                        current = "n" & TsSupport.ToText(n)
+                        state = 1
+                        moveNext = True
+                        Exit Function
+                    End If
+                    current = "a" & TsSupport.ToText(a) & TsSupport.ToText(at)
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+' ==== G19Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G19Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private re As Object
+Private s As String
+Private m As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                Set re = TsSupport.NewPattern("(\d)|(a)", "gy")
+                s = "1a2"
+                at = 1
+            Case 1
+                If re("lastIndex") < Len(s) Then
+                    TsSupport.LetAny m, TsSupport.PatternExec(re, s)
+                    If Not TsSupport.IsTruthy(m) Then
+                        moveNext = False
+                        Exit Function
+                    End If
+                    Dim subject As Variant
+                    Dim value2 As String
+                    subject = m(1)
+                    If TsSupport.IsNullish(subject) Then
+                        value2 = "-"
+                    Else
+                        value2 = subject
+                    End If
+                    current = value2 & re("lastIndex")
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+' ==== G18Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "G18Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private re As Object
+Private m As Variant
+Public current As String
+Private state As Double
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                Set re = TsSupport.NewPattern("(\d)", "g")
+                at = 1
+            Case 1
+                TsSupport.LetAny m, TsSupport.PatternExec(re, "1a2")
+                If TsSupport.IsTruthy(m) Then
+                    current = m(1)
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+' ==== Lex9Steps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Lex9Steps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private src As String
+Private re As Object
+Private m As Variant
+Private num As Variant
+Private name As Variant
+Private op As Variant
+Private paren As Variant
+Public current As String
+Private state As Double
+Public Sub Init(ByVal srcGiven As String)
+    src = srcGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                Set re = TsSupport.NewPattern("\s*(?:(\d+(?:\.\d+)?)|([a-z]\w*)|([-+*/^])|([(),]))", "gy")
+                at = 1
+            Case 1
+                If re("lastIndex") < Len(TsSupport.StrTrim(src, False, True)) Then
+                    TsSupport.LetAny m, TsSupport.PatternExec(re, src)
+                    If Not TsSupport.IsTruthy(m) Then
+                        Err.Raise vbObjectError + 513, , "bad"
+                    End If
+                    Dim parts As Variant
+                    TsSupport.LetAny parts, m
+                    num = parts(1)
+                    name = parts(2)
+                    op = parts(3)
+                    paren = parts(4)
+                    If Not IsEmpty(num) Then
+                        current = "n" & TsSupport.ToText(num)
+                        state = 1
+                        moveNext = True
+                        Exit Function
+                    End If
+                    If Not IsEmpty(name) Then
+                        current = "v" & TsSupport.ToText(name)
+                        state = 1
+                        moveNext = True
+                        Exit Function
+                    End If
+                    If TsSupport.IsTruthy(op) Then
+                        current = "o" & TsSupport.ToText(op)
+                        state = 1
+                        moveNext = True
+                        Exit Function
+                    End If
+                    current = "p" & TsSupport.ToText(paren)
+                    state = 1
+                    moveNext = True
+                    Exit Function
+                End If
+                moveNext = False
+                Exit Function
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+End Function
+' ==== ListSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ListSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public current As Variant
+Private list As Variant
+Private position As Double
+Public Sub Init9(ByRef listGiven As Variant)
+    list = listGiven
+End Sub
+Public Function moveNext() As Boolean
+    If position >= TsSupport.ArrayLength(list) Then
+        TsSupport.LetAny current, Empty
+        moveNext = False
+        Exit Function
+    End If
+    TsSupport.LetAny current, list(position)
+    position = position + 1
+    moveNext = True
+End Function
+Public Function finish() As Boolean
+    position = TsSupport.ArrayLength(list)
+    TsSupport.LetAny current, Empty
+End Function
+' ==== SpreadsAndStepsFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "SpreadsAndStepsFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, SpreadsAndSteps.TsLambdacase3f(a1)
+        Case 2
+            SpreadsAndSteps.TsLambdacase11add Env, a1, a2, a3
+        Case 3
+            SpreadsAndSteps.TsLambdacase16Lambda Env, a1
+        Case 4
+            SpreadsAndSteps.TsLambdacase16Lambda2 Env, a1
+        Case 5
+            SpreadsAndSteps.TsLambdacase16Lambda3 Env, a1
+        Case 6
+            TsSupport.LetAny result, SpreadsAndSteps.TsLambdacase17f(Env, a1)
+        Case 7
+            SpreadsAndSteps.TsLambdacase17g a1
+        Case 8
+            SpreadsAndSteps.TsLambdacase17Lambda Env, a1
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== SpreadsAndStepsEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "SpreadsAndStepsEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public ls As Variant
+' ==== SpreadsAndStepsEnv2.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "SpreadsAndStepsEnv2"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public seen As Variant
+' ==== SpreadsAndStepsEnv3.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "SpreadsAndStepsEnv3"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public seen As Variant
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsMatch(value) Then value = MatchItems(value)
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' A property of an object read by name: a Dictionary's item, or an object's property.
+Public Function Prop(ByVal o As Object, ByVal name As String) As Variant
+    If TypeName(o) = "Dictionary" Then
+        If o.Exists(name) Then
+            If IsObject(o(name)) Then Set Prop = o(name) Else Prop = o(name)
+        End If
+    ElseIf IsObject(CallByName(o, name, VbGet)) Then
+        Set Prop = CallByName(o, name, VbGet)
+    Else
+        Prop = CallByName(o, name, VbGet)
+    End If
+End Function
+
+' A new Dictionary with the items of each given Dictionary in turn ({ ...a, ...b }).
+Public Function MergeObjects(ParamArray parts() As Variant) As Object
+    Dim out As Object, i As Long
+    Set out = CreateObject("Scripting.Dictionary")
+    For i = LBound(parts) To UBound(parts)
+        AssignObject out, parts(i)
+    Next
+    Set MergeObjects = out
+End Function
+
+' Copies the items of each source Dictionary into the target (Object.assign(target, ...sources)).
+Public Function AssignObject(ByVal target As Object, ParamArray sources() As Variant) As Object
+    Dim i As Long, key As Variant
+    For i = LBound(sources) To UBound(sources)
+        If IsObject(sources(i)) Then
+            If Not sources(i) Is Nothing Then
+                For Each key In sources(i).Keys
+                    If IsObject(sources(i)(key)) Then Set target(key) = sources(i)(key) Else target(key) = sources(i)(key)
+                Next
+            End If
+        End If
+    Next
+    Set AssignObject = target
+End Function
+
+' A Dictionary's items as an array of Array(key, value) pairs (Object.entries(o), m.entries()).
+Public Function Entries(ByVal d As Object) As Variant
+    Dim out As Variant, key As Variant
+    out = Array()
+    For Each key In d.Keys
+        ArrayPush out, Array(key, d(key))
+    Next
+    Entries = out
+End Function
+
+' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
+Public Function IsRecord(ByVal value As Object) As Boolean
+    IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
+End Function
+
+' An object as a variable for objects takes it: Nothing for undefined or null.
+Public Function ObjectOf(ByVal value As Variant) As Object
+    If IsObject(value) Then Set ObjectOf = value
+End Function
+
+' value.name where the kind of the value is not known: Empty for a key that is not there.
+Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
+    Dim out As Variant
+    If IsObject(value) Then
+        If value Is Nothing Then Err.Raise 91
+        If IsRecord(value) Then
+            LetAny out, DictGet(value, name)
+        Else
+            LetAny out, CallByName(value, name, VbGet)
+        End If
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        Err.Raise 91
+    ElseIf name = "length" Then
+        If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
+    End If
+    If IsObject(out) Then Set GetMember = out Else GetMember = out
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
+End Function
+
+' Match ECMAScript WhiteSpace and LineTerminator, not VBA's space-only Trim.
+Public Function StrTrim(ByVal s As String, ByVal fromStart As Boolean, ByVal fromEnd As Boolean) As String
+    Dim first As Long, last As Long
+    first = 1
+    last = Len(s)
+    If fromStart Then
+        Do While first <= last
+            If Not IsTrimCodeUnit(Mid$(s, first, 1)) Then Exit Do
+            first = first + 1
+        Loop
+    End If
+    If fromEnd Then
+        Do While last >= first
+            If Not IsTrimCodeUnit(Mid$(s, last, 1)) Then Exit Do
+            last = last - 1
+        Loop
+    End If
+    If first <= last Then StrTrim = Mid$(s, first, last - first + 1)
+End Function
+
+Public Function IsTrimCodeUnit(ByVal unit As String) As Boolean
+    Select Case CLng(AscW(unit)) And 65535
+        Case 9 To 13, 32, 160, 5760, 8192 To 8202, 8232, 8233, 8239, 8287, 12288, 65279
+            IsTrimCodeUnit = True
+    End Select
+End Function
+
+' A string split at a separator (s.split(sep)); an empty separator gives each character.
+Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsMissing(sep) Then
+        out = Array(s)
+    ElseIf Len(sep) = 0 Then
+        out = Array()
+        If Len(s) > 0 Then
+            ReDim out(0 To Len(s) - 1)
+            For i = 1 To Len(s)
+                out(i - 1) = Mid$(s, i, 1)
+            Next
+        End If
+    Else
+        out = Split(s, sep)
+    End If
+    If Not IsMissing(limit) Then
+        If UBound(out) - LBound(out) + 1 > limit Then
+            If limit <= 0 Then out = Array() Else ReDim Preserve out(LBound(out) To LBound(out) + limit - 1)
+        End If
+    End If
+    StrSplit = out
+End Function
+
+' A match: its text and groups by number, and where it is.
+Public Function NewMatch(ByVal parts As Variant, ByVal index As Long, ByVal str As String) As Object
+    Dim m As Object, i As Long
+    Set m = CreateObject("Scripting.Dictionary")
+    For i = 0 To UBound(parts)
+        m(i) = parts(i)
+    Next
+    m("length") = UBound(parts) + 1
+    m("index") = index
+    m("input") = str
+    Set NewMatch = m
+End Function
+
+' Whether a value is a match of a regular expression.
+Public Function IsMatch(ByVal value As Variant) As Boolean
+    If TypeName(value) = "Dictionary" Then IsMatch = value.Exists("input") And value.Exists("index") And value.Exists("length") And value.Exists(0)
+End Function
+
+' The text of a match and its groups as an array.
+Public Function MatchItems(ByVal m As Variant) As Variant
+    Dim out() As Variant, i As Long
+    If Not IsMatch(m) Then
+        MatchItems = m
+        Exit Function
+    End If
+    ReDim out(0 To m("length") - 1)
+    For i = 0 To UBound(out)
+        out(i) = m(i)
+    Next
+    MatchItems = out
+End Function
+
+' A regular expression (/pattern/flags) with TypeScript's rules, for what VBScript.RegExp has no form of.
+Public Function NewPattern(ByVal pattern As String, Optional ByVal flags As String = "") As Object
+    Static known As Object
+    Dim r As Object, key As Variant, name As String, i As Long, c As String, source As String, inside As Boolean
+    For i = 1 To Len(flags)
+        If InStr("dgimsuvy", Mid$(flags, i, 1)) = 0 Or InStr(i + 1, flags, Mid$(flags, i, 1)) > 0 Then Err.Raise 5, , "Invalid flags '" & flags & "' of a regular expression"
+    Next
+    If known Is Nothing Then Set known = CreateObject("Scripting.Dictionary")
+    name = flags & "/" & pattern
+    If Not known.Exists(name) Then
+        If known.Count > 200 Then known.RemoveAll
+        known.Add name, PatternCompile(pattern, flags)
+    End If
+    Set r = CreateObject("Scripting.Dictionary")
+    For Each key In known(name).Keys
+        r(key) = known(name)(key)
+    Next
+    ' The source has a \ before each / that would end it.
+    For i = 1 To Len(pattern)
+        c = Mid$(pattern, i, 1)
+        If c = "\" Then
+            i = i + 1
+            c = c & Mid$(pattern, i, 1)
+        ElseIf c = "[" Then
+            inside = True
+        ElseIf c = "]" Then
+            inside = False
+        ElseIf c = "/" And Not inside Then
+            c = "\/"
+        ElseIf c = vbLf Then
+            c = "\n"
+        End If
+        source = source & c
+    Next
+    If source = "" Then source = "(?:)"
+    r("source") = source
+    For i = 1 To 8
+        If InStr(flags, Mid$("dgimsuvy", i, 1)) > 0 Then r("flags") = r("flags") & Mid$("dgimsuvy", i, 1)
+    Next
+    r("flags") = CStr(r("flags"))
+    r("lastIndex") = 0
+    Set NewPattern = r
+End Function
+
+' The next match of a pattern: from lastIndex, which moves on, with the g or the y flag.
+Public Function PatternNext(ByVal r As Object, ByRef str As String, ByRef marks() As Long) As Boolean
+    Dim start As Double, moves As Boolean
+    moves = InStr(r("flags"), "g") > 0 Or InStr(r("flags"), "y") > 0
+    If moves Then start = Fix(r("lastIndex"))
+    If start < 0 Then start = 0
+    If start <= Len(str) Then PatternNext = PatternFind(r, str, start, InStr(r("flags"), "y") > 0, marks)
+    If moves Then
+        If PatternNext Then r("lastIndex") = marks(1) Else r("lastIndex") = 0
+    End If
+End Function
+
+' The match that marks describe.
+Public Function PatternMatch(ByVal r As Object, ByRef str As String, ByRef marks As Variant) As Object
+    Dim parts() As Variant, places() As Variant, i As Long, m As Object, groups As Object
+    ReDim parts(0 To r("groups"))
+    ReDim places(0 To r("groups"))
+    For i = 0 To UBound(parts)
+        parts(i) = PatternPart(str, marks, i)
+        If marks(2 * i) >= 0 Then places(i) = Array(marks(2 * i), marks(2 * i + 1))
+    Next
+    Set m = NewMatch(parts, marks(0), str)
+    If r.Exists("names") Then
+        Set groups = CreateObject("Scripting.Dictionary")
+        For i = 1 To UBound(parts)
+            ' (One name can stand in several alternatives.)
+            If r("names")(i) <> "" Then
+                If marks(2 * i) >= 0 Or Not groups.Exists(r("names")(i)) Then groups(r("names")(i)) = parts(i)
+            End If
+        Next
+        Set m("groups") = groups
+    End If
+    If InStr(r("flags"), "d") > 0 Then m("indices") = places
+    Set PatternMatch = m
+End Function
+
+' The text of a group, Empty for one without a part in the match.
+Public Function PatternPart(ByRef str As String, ByRef marks As Variant, ByVal i As Long) As Variant
+    If marks(2 * i) >= 0 Then PatternPart = Mid$(str, marks(2 * i) + 1, marks(2 * i + 1) - marks(2 * i))
+End Function
+
+' r.exec(s): the next match, or Null.
+Public Function PatternExec(ByVal r As Object, ByVal str As String) As Variant
+    Dim marks() As Long
+    If PatternNext(r, str, marks) Then Set PatternExec = PatternMatch(r, str, marks) Else PatternExec = Null
+End Function
+
+' Looks for a pattern from a position on (only there with fixed). marks gets where the match and
+' each of its groups start and end, -1 for a group without a part in it.
+Public Function PatternFind(ByVal r As Object, ByRef str As String, ByVal start As Long, ByVal fixed As Boolean, ByRef marks() As Long) As Boolean
+    Dim code() As Long, sets() As Long, text() As Byte, stack() As Long, i As Long, size As Long, ends As Long, c As Long
+    code = r("code")
+    sets = r("sets")
+    text = str
+    size = Len(str)
+    ReDim stack(0 To 1023)
+    ReDim marks(0 To r("marks") - 1)
+    For i = 0 To UBound(marks)
+        marks(i) = -1
+    Next
+    i = start
+    Do While i <= size
+        If Not fixed And code(0) = 1 And code(3) = 0 And code(1) < 65536 Then
+            ' A pattern that starts with a character can only match where it stands.
+            Do While i < size
+                If text(2 * i) + 256& * text(2 * i + 1) = code(1) Then Exit Do
+                If code(1) >= 55296 And code(1) < 57344 Then Exit Do
+                i = i + 1
+            Loop
+            If i = size Then Exit Do
+        End If
+        ends = PatternRun(code, sets, text, size, i, r("unicode"), marks, stack)
+        If ends >= 0 Then
+            marks(0) = i
+            marks(1) = ends
+            PatternFind = True
+            Exit Do
+        End If
+        If fixed Then Exit Do
+        c = 0
+        If r("unicode") And i + 1 < size Then
+            If (text(2 * i + 1) And 252) = 216 And (text(2 * i + 3) And 252) = 220 Then c = 1
+        End If
+        i = i + 1 + c
+    Loop
+End Function
+
+' Runs a pattern at a position: where the match ends, or -1.
+Public Function PatternRun(ByRef code() As Long, ByRef sets() As Long, ByRef text() As Byte, ByVal size As Long, ByVal start As Long, ByVal unicode As Boolean, ByRef marks() As Long, ByRef stack() As Long) As Long
+    Dim pc As Long, pos As Long, top As Long, look As Long, ch As Long, i As Long, n As Long, a As Long, b As Long, ok As Boolean
+    pos = start
+    look = -1
+    Do
+        ok = True
+        Select Case code(pc)
+            Case 0
+                PatternRun = pos
+                Exit Function
+            Case 1
+                ch = PatternChar(text, size, pos, code(pc + 2), unicode)
+                If code(pc + 3) <> 0 And ch >= 0 Then ch = PatternFold(ch, unicode)
+                ok = ch = code(pc + 1)
+                pc = pc + 4
+            Case 2
+                ch = PatternChar(text, size, pos, code(pc + 2), unicode)
+                If ch < 0 Then ok = False Else ok = PatternInSet(sets, code(pc + 1), ch, code(pc + 3) <> 0, unicode)
+                pc = pc + 4
+            Case 3
+                PatternPush stack, top, 1, pc + code(pc + 1), pos, 0
+                pc = pc + 2
+            Case 4
+                pc = pc + code(pc + 1)
+            Case 5
+                PatternMark marks, stack, top, code(pc + 1), pos
+                pc = pc + 2
+            Case 6
+                a = marks(code(pc + 2))
+                b = pos
+                If code(pc + 3) < 0 Then
+                    b = a
+                    a = pos
+                End If
+                PatternMark marks, stack, top, 2 * code(pc + 1), a
+                PatternMark marks, stack, top, 2 * code(pc + 1) + 1, b
+                pc = pc + 4
+            Case 7
+                PatternMark marks, stack, top, code(pc + 1), 0
+                pc = pc + 2
+            Case 8
+                n = marks(code(pc + 1))
+                If n < code(pc + 2) Then
+                    pc = pc + 6
+                ElseIf n >= code(pc + 3) Then
+                    pc = pc + code(pc + 5)
+                ElseIf code(pc + 4) <> 0 Then
+                    PatternPush stack, top, 1, pc + code(pc + 5), pos, 0
+                    pc = pc + 6
+                Else
+                    PatternPush stack, top, 1, pc + 6, pos, 0
+                    pc = pc + code(pc + 5)
+                End If
+            Case 9
+                PatternMark marks, stack, top, code(pc + 1), marks(code(pc + 1)) + 1
+                PatternMark marks, stack, top, code(pc + 2), pos
+                For i = 2 * code(pc + 3) To 2 * code(pc + 4) - 1
+                    If marks(i) <> -1 Then PatternMark marks, stack, top, i, -1
+                Next
+                pc = pc + 5
+            Case 10
+                ' A turn that is not needed and takes no text ends the loop.
+                ok = pos <> marks(code(pc + 2)) Or marks(code(pc + 1)) <= code(pc + 3)
+                pc = pc + code(pc + 4)
+            Case 11
+                a = pos
+                n = 0
+                Do While n < code(pc + 2)
+                    i = pos
+                    ch = PatternChar(text, size, pos, 1, unicode)
+                    If ch >= 0 Then
+                        If code(pc + 3) = 2 Then
+                            If Not PatternInSet(sets, code(pc + 4), ch, code(pc + 6) <> 0, unicode) Then ch = -1
+                        Else
+                            If code(pc + 6) <> 0 Then ch = PatternFold(ch, unicode)
+                            If ch <> code(pc + 4) Then ch = -1
+                        End If
+                    End If
+                    If ch < 0 Then
+                        pos = i
+                        Exit Do
+                    End If
+                    n = n + 1
+                    If n = code(pc + 1) Then a = pos
+                Loop
+                ok = n >= code(pc + 1)
+                pc = pc + 7
+                If ok And pos > a Then PatternPush stack, top, 2, pc, pos, a
+            Case 12, 13
+                If code(pc) = 12 Then i = pos - 1 Else i = pos
+                ok = i < 0 Or i >= size
+                If Not ok And code(pc + 1) <> 0 Then
+                    Select Case text(2 * i) + 256& * text(2 * i + 1)
+                        Case 10, 13, 8232, 8233: ok = True
+                    End Select
+                End If
+                pc = pc + 2
+            Case 14
+                n = 0
+                For i = pos - 1 To pos
+                    If i >= 0 And i < size Then
+                        Select Case text(2 * i) + 256& * text(2 * i + 1)
+                            Case 48 To 57, 65 To 90, 95, 97 To 122: n = n + 1
+                        End Select
+                    End If
+                Next
+                ok = (n = 1) = (code(pc + 1) = 0)
+                pc = pc + 2
+            Case 15
+                a = marks(2 * code(pc + 1))
+                b = marks(2 * code(pc + 1) + 1)
+                If a >= 0 And b >= 0 Then
+                    n = b - a
+                    If code(pc + 2) < 0 Then i = pos - n Else i = pos
+                    ok = i >= 0 And i + n <= size
+                    Do While ok And b > a
+                        b = b - 1
+                        n = n - 1
+                        ch = text(2 * b) + 256& * text(2 * b + 1)
+                        If code(pc + 3) <> 0 Then
+                            ok = PatternFold(ch, unicode) = PatternFold(text(2 * (i + n)) + 256& * text(2 * (i + n) + 1), unicode)
+                        Else
+                            ok = ch = text(2 * (i + n)) + 256& * text(2 * (i + n) + 1)
+                        End If
+                    Loop
+                    If code(pc + 2) < 0 Then pos = i Else pos = pos + marks(2 * code(pc + 1) + 1) - a
+                End If
+                pc = pc + 4
+            Case 16
+                PatternPush stack, top, 3, pc, pos, look
+                look = top - 4
+                pc = pc + 3
+            Case 17
+                n = look
+                look = stack(n + 3)
+                If code(stack(n + 1) + 1) <> 0 Then
+                    Do While top > n + 4
+                        top = top - 4
+                        If stack(top) = 4 Then marks(stack(top + 1)) = stack(top + 2)
+                    Loop
+                    top = n
+                    ok = False
+                Else
+                    ' What it matched is kept, its alternatives are not.
+                    pos = stack(n + 2)
+                    For i = n + 4 To top - 4 Step 4
+                        If stack(i) = 4 Then
+                            stack(n) = 4
+                            stack(n + 1) = stack(i + 1)
+                            stack(n + 2) = stack(i + 2)
+                            n = n + 4
+                        End If
+                    Next
+                    top = n
+                    pc = pc + 1
+                End If
+        End Select
+        Do Until ok
+            If top = 0 Then
+                PatternRun = -1
+                Exit Function
+            End If
+            top = top - 4
+            Select Case stack(top)
+                Case 1
+                    pc = stack(top + 1)
+                    pos = stack(top + 2)
+                    ok = True
+                Case 2
+                    pc = stack(top + 1)
+                    pos = stack(top + 2) - 1
+                    If unicode And pos > stack(top + 3) Then
+                        If (text(2 * pos + 1) And 252) = 220 And (text(2 * pos - 1) And 252) = 216 Then pos = pos - 1
+                    End If
+                    If pos > stack(top + 3) Then
+                        stack(top + 2) = pos
+                        top = top + 4
+                    End If
+                    ok = True
+                Case 3
+                    look = stack(top + 3)
+                    If code(stack(top + 1) + 1) <> 0 Then
+                        pos = stack(top + 2)
+                        pc = stack(top + 1) + code(stack(top + 1) + 2)
+                        ok = True
+                    End If
+                Case 4
+                    marks(stack(top + 1)) = stack(top + 2)
+            End Select
+        Loop
+    Loop
+End Function
+
+' Keeps something to go back to.
+Public Sub PatternPush(ByRef stack() As Long, ByRef top As Long, ByVal kind As Long, ByVal a As Long, ByVal b As Long, ByVal c As Long)
+    If top + 4 > UBound(stack) Then
+        If top > 30000000 Then Err.Raise 28, , "The regular expression has too many ways to match this text"
+        ReDim Preserve stack(0 To 2 * UBound(stack) + 1)
+    End If
+    stack(top) = kind
+    stack(top + 1) = a
+    stack(top + 2) = b
+    stack(top + 3) = c
+    top = top + 4
+End Sub
+
+' Sets a mark, and keeps the one before it.
+Public Sub PatternMark(ByRef marks() As Long, ByRef stack() As Long, ByRef top As Long, ByVal index As Long, ByVal value As Long)
+    PatternPush stack, top, 4, index, marks(index), 0
+    marks(index) = value
+End Sub
+
+' The character after a position (before it for dir -1), and moves past it; -1 at the end.
+Public Function PatternChar(ByRef text() As Byte, ByVal size As Long, ByRef pos As Long, ByVal dir As Long, ByVal unicode As Boolean) As Long
+    Dim c As Long, other As Long
+    PatternChar = -1
+    If dir > 0 Then
+        If pos >= size Then Exit Function
+        c = text(2 * pos) + 256& * text(2 * pos + 1)
+        pos = pos + 1
+        If unicode And (c And 64512) = 55296 And pos < size Then
+            other = text(2 * pos) + 256& * text(2 * pos + 1)
+            If (other And 64512) = 56320 Then
+                c = 65536 + (c - 55296) * 1024 + other - 56320
+                pos = pos + 1
+            End If
+        End If
+    Else
+        If pos <= 0 Then Exit Function
+        pos = pos - 1
+        c = text(2 * pos) + 256& * text(2 * pos + 1)
+        If unicode And (c And 64512) = 56320 And pos > 0 Then
+            other = text(2 * pos - 2) + 256& * text(2 * pos - 1)
+            If (other And 64512) = 55296 Then
+                c = 65536 + (other - 55296) * 1024 + c - 56320
+                pos = pos - 1
+            End If
+        End If
+    End If
+    PatternChar = c
+End Function
+
+' A character as the i flag compares it.
+Public Function PatternFold(ByVal c As Long, ByVal unicode As Boolean) As Long
+    PatternFold = c
+    If c > 65535 Then Exit Function
+    If c >= 97 And c <= 122 Then PatternFold = c - 32
+    If c < 128 Then Exit Function
+    Select Case c
+        Case 962: PatternFold = 931
+        Case 181: PatternFold = 924
+        Case 383: If unicode Then PatternFold = 83
+        Case 7838: If unicode Then PatternFold = 223
+        Case 8486: If unicode Then PatternFold = 937
+        Case 8490: If unicode Then PatternFold = 75
+        Case 8491: If unicode Then PatternFold = 197
+        Case Else
+            PatternFold = AscW(UCase$(ChrW$(c))) And 65535
+            If PatternFold < 128 Then PatternFold = c
+    End Select
+End Function
+
+' Whether a set of characters has one: the set is a count, whether it is negated, and ranges in order.
+Public Function PatternInSet(ByRef sets() As Long, ByVal offset As Long, ByVal c As Long, ByVal fold As Boolean, ByVal unicode As Boolean) As Boolean
+    Dim low As Long, high As Long, middle As Long, turn As Long, found As Boolean
+    For turn = 1 To IIf(fold, 3, 1)
+        If turn = 2 Then c = PatternFold(c, unicode)
+        If turn = 3 And c < 65536 Then c = AscW(LCase$(ChrW$(c))) And 65535
+        low = 0
+        high = sets(offset) - 1
+        Do While low <= high
+            middle = (low + high) \ 2
+            If c < sets(offset + 2 + 2 * middle) Then
+                high = middle - 1
+            ElseIf c > sets(offset + 3 + 2 * middle) Then
+                low = middle + 1
+            Else
+                found = True
+                Exit Do
+            End If
+        Loop
+        If found Then Exit For
+    Next
+    PatternInSet = found <> (sets(offset + 1) <> 0)
+End Function
+
+' Reads a pattern into what PatternFind needs of it.
+Public Function PatternCompile(ByVal p As String, ByVal flags As String) As Object
+    Dim r As Object, state As Object, code() As Long, sets() As Long, n As Long, i As Long, c As String, inside As Boolean, names As String, total As Long
+    Set r = CreateObject("Scripting.Dictionary")
+    Set state = CreateObject("Scripting.Dictionary")
+    ' The groups first: whether \2 or \k<name> means one depends on those after it too.
+    i = 1
+    Do While i <= Len(p)
+        c = Mid$(p, i, 1)
+        If c = "\" Then
+            i = i + 1
+        ElseIf inside Then
+            If c = "]" Then inside = False
+        ElseIf c = "[" Then
+            inside = True
+        ElseIf c = "(" Then
+            If Mid$(p, i + 1, 2) = "?<" And InStr("=!", Mid$(p & " ", i + 3, 1)) = 0 Then
+                total = total + 1
+                names = names & "," & Mid$(p, i + 3, InStr(i, p & ">", ">") - i - 3)
+                state("named") = True
+            ElseIf Mid$(p, i + 1, 1) <> "?" Then
+                total = total + 1
+                names = names & ","
+            End If
+        End If
+        i = i + 1
+    Loop
+    state("names") = Split(names, ",")
+    state("total") = total
+    state("at") = 1
+    state("groups") = 0
+    state("marks") = 2 * total + 2
+    state("unicode") = InStr(flags, "u") > 0 Or InStr(flags, "v") > 0
+    state("sets") = InStr(flags, "v") > 0
+    state("i") = InStr(flags, "i") > 0
+    state("m") = InStr(flags, "m") > 0
+    state("s") = InStr(flags, "s") > 0
+    ReDim code(0 To 63)
+    ReDim sets(0 To 0)
+    PatternChoices p, code, n, sets, state, 1
+    If state("at") <= Len(p) Then PatternBad p, "Unmatched ')'"
+    PatternEmit code, n, 0
+    r("code") = code
+    r("sets") = sets
+    r("marks") = state("marks")
+    r("groups") = total
+    If state("named") Then r("names") = state("names")
+    r("unicode") = state("unicode")
+    Set PatternCompile = r
+End Function
+
+' Raises the error of a pattern that is none.
+Public Sub PatternBad(ByVal p As String, ByVal why As String)
+    Err.Raise 5017, , "Invalid regular expression: /" & p & "/: " & why
+End Sub
+
+' Writes numbers at the end of a pattern's program.
+Public Sub PatternEmit(ByRef code() As Long, ByRef n As Long, ParamArray items() As Variant)
+    Dim i As Long
+    If n + UBound(items) + 1 > UBound(code) Then ReDim Preserve code(0 To 2 * (n + UBound(items) + 1))
+    For i = 0 To UBound(items)
+        code(n) = items(i)
+        n = n + 1
+    Next
+End Sub
+
+' Makes room for numbers inside a pattern's program.
+Public Sub PatternInsert(ByRef code() As Long, ByRef n As Long, ByVal at As Long, ParamArray items() As Variant)
+    Dim i As Long, count As Long
+    count = UBound(items) + 1
+    If n + count > UBound(code) Then ReDim Preserve code(0 To 2 * (n + count))
+    For i = n - 1 To at Step -1
+        code(i + count) = code(i)
+    Next
+    For i = 0 To count - 1
+        code(at + i) = items(i)
+    Next
+    n = n + count
+End Sub
+
+' Reads a|b|c up to the end of the pattern or of its group; dir is -1 inside a lookbehind.
+Public Sub PatternChoices(ByRef p As String, ByRef code() As Long, ByRef n As Long, ByRef sets() As Long, ByVal state As Object, ByVal dir As Long)
+    Dim start As Long, last As Long, item As Long, i As Long, k As Long, moved() As Long, c As String
+    last = -1
+    Do
+        start = n
+        Do
+            c = Mid$(p, state("at"), 1)
+            If c = "" Or c = "|" Or c = ")" Then Exit Do
+            item = n
+            PatternTerm p, code, n, sets, state, dir
+            If dir < 0 And item > start And n > item Then
+                ' From right to left, the later part is matched first.
+                ReDim moved(0 To n - item - 1)
+                For i = item To n - 1
+                    moved(i - item) = code(i)
+                Next
+                For i = item - 1 To start Step -1
+                    code(i + n - item) = code(i)
+                Next
+                For i = 0 To n - item - 1
+                    code(start + i) = moved(i)
+                Next
+            End If
+        Loop
+        If c <> "|" Then Exit Do
+        state("at") = state("at") + 1
+        PatternInsert code, n, start, 3, n + 4 - start
+        PatternEmit code, n, 4, last
+        last = n - 1
+    Loop
+    Do While last >= 0
+        k = code(last)
+        code(last) = n - last + 1
+        last = k
+    Loop
+End Sub
+
+' Reads one part of a pattern, with its count.
+Public Sub PatternTerm(ByRef p As String, ByRef code() As Long, ByRef n As Long, ByRef sets() As Long, ByVal state As Object, ByVal dir As Long)
+    Dim c As String, item As Long, first As Long, at As Long, ch As Long, low As Long, high As Long, greedy As Long, t As Long, fold As Long, list() As Long, size As Long, k As Long
+    item = n
+    first = state("groups") + 1
+    at = state("at")
+    c = Mid$(p, at, 1)
+    state("at") = at + 1
+    fold = Abs(state("i"))
+    ch = -2
+    Select Case c
+        Case "^"
+            PatternEmit code, n, 12, Abs(state("m"))
+            Exit Sub
+        Case "$"
+            PatternEmit code, n, 13, Abs(state("m"))
+            Exit Sub
+        Case "("
+            If Not PatternGroup(p, code, n, sets, state, dir) Then Exit Sub
+        Case "."
+            If Not state("s") Then
+                PatternAdd list, size, 10, 10
+                PatternAdd list, size, 13, 13
+                PatternAdd list, size, 8232, 8233
+            End If
+            PatternEmit code, n, 2, PatternAddSet(sets, list, size, True, False, False), dir, 0
+        Case "["
+            PatternEmit code, n, 2, PatternClass(p, sets, state), dir, fold
+        Case "\"
+            c = Mid$(p, at + 1, 1)
+            If c = "b" Or c = "B" Then
+                state("at") = at + 2
+                PatternEmit code, n, 14, IIf(c = "B", 1, 0)
+                Exit Sub
+            End If
+            If c = "" Then PatternBad p, "\ at end of pattern"
+            k = 0
+            If c Like "[1-9]" Then
+                state("at") = at + 1
+                k = PatternNumber(p, state)
+                If k > state("total") Then
+                    If state("unicode") Then PatternBad p, "Invalid escape"
+                    k = 0
+                End If
+            ElseIf c = "k" And (state("named") Or state("unicode")) Then
+                t = InStr(at, p, ">")
+                If Mid$(p, at + 2, 1) <> "<" Or t = 0 Then PatternBad p, "Invalid named reference"
+                For ch = 1 To state("total")
+                    If state("names")(ch) = Mid$(p, at + 3, t - at - 3) Then k = ch
+                Next
+                If k = 0 Then PatternBad p, "Invalid named reference"
+                state("at") = t + 1
+            End If
+            If k > 0 Then
+                PatternEmit code, n, 15, k, dir, fold
+                ch = -2
+            Else
+                state("at") = at + 1
+                ch = PatternEscape(p, list, size, state, False)
+                If ch < 0 Then PatternEmit code, n, 2, PatternAddSet(sets, list, size, False, fold <> 0, state("unicode")), dir, fold
+            End If
+        Case "*", "+", "?"
+            PatternBad p, "Nothing to repeat"
+        Case Else
+            If c = "{" Or c = "}" Or c = "]" Then
+                If state("unicode") Then PatternBad p, "Lone quantifier brackets"
+                state("at") = at
+                If PatternCount(p, state, low, high) Then PatternBad p, "Nothing to repeat"
+                state("at") = at + 1
+            End If
+            ch = AscW(c) And 65535
+            If state("unicode") And (ch And 64512) = 55296 And at < Len(p) Then
+                t = AscW(Mid$(p, at + 1, 1)) And 65535
+                If (t And 64512) = 56320 Then
+                    ch = 65536 + (ch - 55296) * 1024 + t - 56320
+                    state("at") = at + 2
+                End If
+            End If
+    End Select
+    If ch >= 0 Then
+        If fold <> 0 Then ch = PatternFold(ch, state("unicode"))
+        PatternEmit code, n, 1, ch, dir, fold
+    End If
+    If Not PatternCount(p, state, low, high) Then Exit Sub
+    greedy = 1
+    If Mid$(p, state("at"), 1) = "?" Then
+        greedy = 0
+        state("at") = state("at") + 1
+    End If
+    If high = 0 Then
+        n = item
+    ElseIf (code(item) = 1 Or code(item) = 2) And n = item + 4 And dir > 0 And greedy <> 0 Then
+        PatternInsert code, n, item, 11, low, high
+    Else
+        t = state("marks")
+        state("marks") = t + 2
+        PatternInsert code, n, item, 7, t, 8, t, low, high, greedy, n - item + 16, 9, t, t + 1, first, state("groups") + 1
+        PatternEmit code, n, 10, t, t + 1, low, item + 2 - n
+    End If
+End Sub
+
+' Reads a whole number.
+Public Function PatternNumber(ByRef p As String, ByVal state As Object) As Long
+    Dim value As Double
+    Do While Mid$(p, state("at"), 1) Like "#"
+        If value < 1E+300 Then value = value * 10 + Val(Mid$(p, state("at"), 1))
+        state("at") = state("at") + 1
+    Loop
+    If value > 2147483647 Then PatternNumber = 2147483647 Else PatternNumber = value
+End Function
+
+' Reads *, +, ?, {2} or {2,5}, if there is one.
+Public Function PatternCount(ByRef p As String, ByVal state As Object, ByRef low As Long, ByRef high As Long) As Boolean
+    Dim at As Long
+    at = state("at")
+    low = 0
+    high = 2147483647
+    PatternCount = True
+    Select Case Mid$(p, at, 1)
+        Case "*"
+        Case "+": low = 1
+        Case "?": high = 1
+        Case "{"
+            PatternCount = False
+            state("at") = at + 1
+            If Mid$(p, at + 1, 1) Like "#" Then
+                low = PatternNumber(p, state)
+                high = low
+                If Mid$(p, state("at"), 1) = "," Then
+                    state("at") = state("at") + 1
+                    high = 2147483647
+                    If Mid$(p, state("at"), 1) Like "#" Then high = PatternNumber(p, state)
+                End If
+                PatternCount = Mid$(p, state("at"), 1) = "}"
+                If PatternCount And high < low Then PatternBad p, "numbers out of order in {} quantifier"
+            End If
+            If Not PatternCount Then
+                state("at") = at
+                Exit Function
+            End If
+            at = state("at")
+        Case Else
+            PatternCount = False
+            Exit Function
+    End Select
+    state("at") = at + 1
+End Function
+
+' Reads what follows a (: a group, a lookahead or a lookbehind. Whether a count can follow it.
+Public Function PatternGroup(ByRef p As String, ByRef code() As Long, ByRef n As Long, ByRef sets() As Long, ByVal state As Object, ByVal dir As Long) As Boolean
+    Dim at As Long, head As String, item As Long, k As Long, t As Long, i As Long, was As Variant, c As String, value As Boolean
+    at = state("at")
+    item = n
+    PatternGroup = True
+    was = Array(state("i"), state("m"), state("s"))
+    head = Mid$(p, at, 3)
+    If head = "?<=" Or head = "?<!" Or Left$(head, 2) = "?=" Or Left$(head, 2) = "?!" Then
+        t = IIf(Left$(head, 2) = "?<", 3, 2)
+        state("at") = at + t
+        PatternEmit code, n, 16, IIf(Mid$(head, t, 1) = "!", 1, 0), 0
+        PatternChoices p, code, n, sets, state, IIf(t = 3, -1, 1)
+        PatternEmit code, n, 17
+        code(item + 2) = n - item
+        PatternGroup = t = 2 And Not state("unicode")
+    ElseIf Left$(head, 2) = "?<" Or Left$(head, 1) <> "?" Then
+        If Left$(head, 1) = "?" Then state("at") = InStr(at, p & ">", ">") + 1
+        k = state("groups") + 1
+        state("groups") = k
+        t = state("marks")
+        state("marks") = t + 1
+        PatternEmit code, n, 5, t
+        PatternChoices p, code, n, sets, state, dir
+        PatternEmit code, n, 6, k, t, dir
+    Else
+        ' (?:...) or (?i-m:...)
+        value = True
+        For i = at + 1 To Len(p) + 1
+            c = Mid$(p, i, 1)
+            If c = ":" Then Exit For
+            If c = "-" And value Then
+                value = False
+            ElseIf c = "i" Or c = "m" Or c = "s" Then
+                state(c) = value
+            Else
+                PatternBad p, "Invalid group"
+            End If
+        Next
+        state("at") = i + 1
+        PatternChoices p, code, n, sets, state, dir
+    End If
+    If Mid$(p, state("at"), 1) <> ")" Then PatternBad p, "Unterminated group"
+    state("at") = state("at") + 1
+    state("i") = was(0)
+    state("m") = was(1)
+    state("s") = was(2)
+End Function
+
+' Adds a range of characters to a list of size numbers.
+Public Sub PatternAdd(ByRef list() As Long, ByRef size As Long, ByVal low As Long, ByVal high As Long)
+    If size = 0 Then
+        ReDim list(0 To 31)
+    ElseIf size + 1 > UBound(list) Then
+        ReDim Preserve list(0 To 2 * size + 1)
+    End If
+    list(size) = low
+    list(size + 1) = high
+    size = size + 2
+End Sub
+
+' Adds ranges that stand in order, or all characters outside them.
+Public Sub PatternAddAll(ByRef list() As Long, ByRef size As Long, ByVal ranges As Variant, ByVal outside As Boolean)
+    Dim i As Long, low As Long
+    For i = 0 To UBound(ranges) - 1 Step 2
+        If Not outside Then
+            PatternAdd list, size, ranges(i), ranges(i + 1)
+        ElseIf ranges(i) > low Then
+            PatternAdd list, size, low, ranges(i) - 1
+        End If
+        low = ranges(i + 1) + 1
+    Next
+    If outside And low <= 1114111 Then PatternAdd list, size, low, 1114111
+End Sub
+
+' Puts a list of ranges in order, behind the sets of a pattern; gives where it starts.
+Public Function PatternAddSet(ByRef sets() As Long, ByRef list() As Long, ByVal size As Long, ByVal outside As Boolean, ByVal fold As Boolean, ByVal unicode As Boolean) As Long
+    Dim i As Long, j As Long, c As Long, low As Long, high As Long, n As Long, all As Long
+    all = size
+    If fold Then
+        ' What a character of the set is without its case is in the set as well.
+        For i = 0 To all - 2 Step 2
+            If list(i + 1) - list(i) <= 512 Then
+                For c = list(i) To list(i + 1)
+                    j = PatternFold(c, unicode)
+                    If j <> c Then PatternAdd list, size, j, j
+                Next
+            End If
+        Next
+    End If
+    For i = 2 To size - 2 Step 2
+        low = list(i)
+        high = list(i + 1)
+        For j = i - 2 To 0 Step -2
+            If list(j) <= low Then Exit For
+            list(j + 2) = list(j)
+            list(j + 3) = list(j + 1)
+        Next
+        list(j + 2) = low
+        list(j + 3) = high
+    Next
+    n = UBound(sets) + 1
+    PatternAddSet = n
+    ReDim Preserve sets(0 To n + 1 + size)
+    sets(n + 1) = Abs(outside)
+    For i = 0 To size - 2 Step 2
+        j = n + 2 * sets(n)
+        If sets(n) > 0 Then
+            If list(i) <= sets(j + 1) + 1 Then
+                If list(i + 1) > sets(j + 1) Then sets(j + 1) = list(i + 1)
+                j = -1
+            End If
+        End If
+        If j >= 0 Then
+            sets(j + 2) = list(i)
+            sets(j + 3) = list(i + 1)
+            sets(n) = sets(n) + 1
+        End If
+    Next
+    ReDim Preserve sets(0 To n + 1 + 2 * sets(n))
+End Function
+
+' Reads a class after its [; gives where its set starts.
+Public Function PatternClass(ByRef p As String, ByRef sets() As Long, ByVal state As Object) As Long
+    Dim list() As Long, size As Long, outside As Boolean, ends(0 To 1) As Long, k As Long, c As String, t As Long
+    If Mid$(p, state("at"), 1) = "^" Then
+        outside = True
+        state("at") = state("at") + 1
+    End If
+    Do Until Mid$(p, state("at"), 1) = "]"
+        For k = 0 To 1
+            c = Mid$(p, state("at"), 1)
+            If c = "" Then PatternBad p, "Unterminated character class"
+            If state("sets") Then
+                If c = "[" Or Mid$(p, state("at"), 2) = "--" Or Mid$(p, state("at"), 2) = "&&" Then PatternBad p, "A class with sets in it can only be read in a pattern that is written out"
+            End If
+            state("at") = state("at") + 1
+            If c = "\" Then
+                ends(k) = PatternEscape(p, list, size, state, True)
+            Else
+                ends(k) = AscW(c) And 65535
+                If state("unicode") And (ends(k) And 64512) = 55296 And state("at") <= Len(p) Then
+                    t = AscW(Mid$(p, state("at"), 1)) And 65535
+                    If (t And 64512) = 56320 Then
+                        ends(k) = 65536 + (ends(k) - 55296) * 1024 + t - 56320
+                        state("at") = state("at") + 1
+                    End If
+                End If
+            End If
+            If k = 0 Then
+                If Mid$(p, state("at"), 1) <> "-" Or Mid$(p, state("at") + 1, 1) = "]" Then Exit For
+                state("at") = state("at") + 1
+            End If
+        Next
+        If k = 0 Then
+            If ends(0) >= 0 Then PatternAdd list, size, ends(0), ends(0)
+        ElseIf ends(0) < 0 Or ends(1) < 0 Then
+            If state("unicode") Then PatternBad p, "Invalid character class"
+            PatternAdd list, size, 45, 45
+            If ends(0) >= 0 Then PatternAdd list, size, ends(0), ends(0)
+            If ends(1) >= 0 Then PatternAdd list, size, ends(1), ends(1)
+        Else
+            If ends(1) < ends(0) Then PatternBad p, "Range out of order in character class"
+            PatternAdd list, size, ends(0), ends(1)
+        End If
+    Loop
+    state("at") = state("at") + 1
+    PatternClass = PatternAddSet(sets, list, size, outside, state("i"), state("unicode"))
+End Function
+
+' Reads what follows a \: the character it means, or -1 when it added ranges to the list.
+Public Function PatternEscape(ByRef p As String, ByRef list() As Long, ByRef size As Long, ByVal state As Object, ByVal inClass As Boolean) As Long
+    Dim c As String, at As Long, t As Long, name As String, ranges As Variant
+    at = state("at")
+    c = Mid$(p, at, 1)
+    If c = "" Then PatternBad p, "\ at end of pattern"
+    state("at") = at + 1
+    PatternEscape = -1
+    Select Case c
+        Case "d", "D": ranges = Array(48, 57)
+        Case "w", "W": ranges = Array(48, 57, 65, 90, 95, 95, 97, 122)
+        Case "s", "S": ranges = Array(9, 13, 32, 32, 160, 160, 5760, 5760, 8192, 8202, 8232, 8233, 8239, 8239, 8287, 8287, 12288, 12288, 65279, 65279)
+        Case "p", "P"
+            If state("unicode") Then
+                t = InStr(at, p, "}")
+                If Mid$(p, at + 1, 1) <> "{" Or t = 0 Then PatternBad p, "Invalid property name"
+                name = Mid$(p, at + 2, t - at - 2)
+                ranges = PatternRanges(name)
+                state("at") = t + 1
+            End If
+    End Select
+    If IsArray(ranges) Then
+        PatternAddAll list, size, ranges, c <> LCase$(c)
+        Exit Function
+    End If
+    PatternEscape = AscW(c) And 65535
+    Select Case c
+        Case "t": PatternEscape = 9
+        Case "n": PatternEscape = 10
+        Case "v": PatternEscape = 11
+        Case "f": PatternEscape = 12
+        Case "r": PatternEscape = 13
+        Case "b": If inClass Then PatternEscape = 8
+        Case "c"
+            If Mid$(p, at + 1, 1) Like "[A-Za-z]" Then
+                PatternEscape = Asc(Mid$(p, at + 1, 1)) Mod 32
+                state("at") = at + 2
+            Else
+                PatternEscape = 92
+                state("at") = at
+            End If
+        Case "x"
+            t = PatternHex(Mid$(p, at + 1, 2), 2)
+            If t >= 0 Then
+                PatternEscape = t
+                state("at") = at + 3
+            End If
+        Case "u"
+            t = PatternHex(Mid$(p, at + 1, 4), 4)
+            If t >= 0 Then
+                PatternEscape = t
+                state("at") = at + 5
+                If state("unicode") And (t And 64512) = 55296 And Mid$(p, at + 5, 2) = "\u" Then
+                    t = PatternHex(Mid$(p, at + 7, 4), 4)
+                    If t >= 0 And (t And 64512) = 56320 Then
+                        PatternEscape = 65536 + (PatternEscape - 55296) * 1024 + t - 56320
+                        state("at") = at + 11
+                    End If
+                End If
+            ElseIf state("unicode") Then
+                t = InStr(at, p, "}")
+                If Mid$(p, at + 1, 1) <> "{" Or t = 0 Then PatternBad p, "Invalid Unicode escape"
+                PatternEscape = PatternHex(Mid$(p, at + 2, t - at - 2), t - at - 2)
+                If PatternEscape < 0 Or PatternEscape > 1114111 Then PatternBad p, "Invalid Unicode escape"
+                state("at") = t + 1
+            End If
+        Case "0" To "7"
+            ' An octal number, up to 377.
+            PatternEscape = Val(c)
+            For t = 1 To 2
+                c = Mid$(p, at + t, 1)
+                If Not c Like "[0-7]" Then Exit For
+                If PatternEscape * 8 + Val(c) > 255 Then Exit For
+                PatternEscape = PatternEscape * 8 + Val(c)
+                state("at") = at + t + 1
+            Next
+        Case Else
+            If state("unicode") And (PatternEscape And 64512) = 55296 And at < Len(p) Then
+                t = AscW(Mid$(p, at + 1, 1)) And 65535
+                If (t And 64512) = 56320 Then
+                    PatternEscape = 65536 + (PatternEscape - 55296) * 1024 + t - 56320
+                    state("at") = at + 2
+                End If
+            End If
+    End Select
+End Function
+
+' The number hexadecimal digits write, or -1 when there are not that many.
+Public Function PatternHex(ByVal digits As String, ByVal count As Long) As Long
+    PatternHex = -1
+    If Len(digits) < count Or count = 0 Or digits Like "*[!0-9A-Fa-f]*" Then Exit Function
+    Do While Len(digits) > 1 And Left$(digits, 1) = "0"
+        digits = Mid$(digits, 2)
+    Loop
+    If Len(digits) <= 6 Then PatternHex = Val("&H" & digits & "&")
+End Function
+
+' The characters of a Unicode property: none is used in a pattern that is written out.
+Public Function PatternRanges(ByVal name As String) As Variant
+    PatternBad "\p{" & name & "}", "a property can only be read in a pattern that is written out"
+End Function
+
+' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).
+Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Variant = "", Optional ByVal margin As String = "") As Variant
+    Dim inner As String, brk As String, out As String, item As Variant, key As Variant, i As Long
+    If IsMatch(value) Then value = MatchItems(value)
+    If VarType(indent) <> vbString Then indent = Space$(IIf(indent > 10, 10, indent))
+    inner = margin & indent
+    If Len(indent) > 0 Then brk = vbLf
+    If IsObject(value) Then
+        If value Is Nothing Then
+            JsonText = "null"
+            Exit Function
+        End If
+        If TypeName(value) <> "Dictionary" Then
+            JsonText = JsonText(JsonObject(value), indent, margin)
+            Exit Function
+        End If
+        For Each key In value.Keys
+            item = JsonText(value(key), indent, inner)
+            If Not IsEmpty(item) Then
+                If Len(out) > 0 Then out = out & "," & brk
+                out = out & IIf(Len(indent) > 0, inner, "") & JsonQuote(CStr(key)) & ":" & IIf(Len(indent) > 0, " ", "") & item
+            End If
+        Next
+        If Len(out) = 0 Then JsonText = "{}" Else JsonText = "{" & brk & out & brk & IIf(Len(indent) > 0, margin, "") & "}"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            item = JsonText(value(i), indent, inner)
+            If IsEmpty(item) Then item = "null"
+            If i > LBound(value) Then out = out & "," & brk
+            out = out & IIf(Len(indent) > 0, inner, "") & item
+        Next
+        If Len(out) = 0 Then JsonText = "[]" Else JsonText = "[" & brk & out & brk & IIf(Len(indent) > 0, margin, "") & "]"
+    ElseIf IsNull(value) Then
+        JsonText = "null"
+    ElseIf VarType(value) = vbString Then
+        JsonText = JsonQuote(value)
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then JsonText = "true" Else JsonText = "false"
+    ElseIf VarType(value) = vbDate Then
+        Err.Raise 5, , "A Date is local time, which JSON has no text for: write its fields"
+    ElseIf VarType(value) = vbDecimal Then
+        Err.Raise 13, , "A BigInt has no JSON"
+    ElseIf Not IsEmpty(value) Then
+        JsonText = JsonNumber(value)
+    End If
+End Function
+
+' Text as a JSON string.
+Public Function JsonQuote(ByVal text As String) As String
+    Dim i As Long, c As String, out As String
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        Select Case AscW(c)
+            Case 34, 92: out = out & "\" & c
+            Case 8: out = out & "\b"
+            Case 9: out = out & "\t"
+            Case 10: out = out & "\n"
+            Case 12: out = out & "\f"
+            Case 13: out = out & "\r"
+            Case 0 To 31: out = out & "\u" & LCase$(Right$("000" & Hex$(AscW(c)), 4))
+            Case Else: out = out & c
+        End Select
+    Next
+    JsonQuote = """" & out & """"
+End Function
+
+' A number as TypeScript writes it: the shortest text that reads back as the same number.
+Public Function JsonNumber(ByVal value As Variant) As String
+    Dim x As Double, s As String, digits As String, point As Long, n As Long
+    x = Abs(CDbl(value))
+    If x = Fix(x) And x < 1E+15 Then
+        JsonNumber = Format$(value, "0")
+        Exit Function
+    End If
+    ' The first 15 digits, and where the decimal point stands after them.
+    s = Trim$(Str$(x))
+    n = InStr(s, "E")
+    If n > 0 Then
+        point = CLng(Mid$(s, n + 1))
+        s = Left$(s, n - 1)
+    End If
+    n = InStr(s, ".")
+    If n = 0 Then n = Len(s) + 1
+    point = point + n - 1
+    digits = Replace(s, ".", "")
+    Do While Left$(digits, 1) = "0"
+        digits = Mid$(digits, 2)
+        point = point - 1
+    Loop
+    ' Most need no more; a very small number has fewer digits, the largest cannot be rounded up.
+    If x < 1E-307 Or x > 1.797693134862315E+308 Then
+        ExactDigits x, digits, point
+    ElseIf Val("." & digits & "E" & point) <> x Then
+        ExactDigits x, digits, point
+    End If
+    Do While Right$(digits, 1) = "0"
+        digits = Left$(digits, Len(digits) - 1)
+    Loop
+    n = Len(digits)
+    If n <= point And point <= 21 Then
+        s = digits & String$(point - n, "0")
+    ElseIf point > 0 And point <= 21 Then
+        s = Left$(digits, point) & "." & Mid$(digits, point + 1)
+    ElseIf point > -6 And point <= 0 Then
+        s = "0." & String$(-point, "0") & digits
+    Else
+        s = Left$(digits, 1) & IIf(n > 1, "." & Mid$(digits, 2), "") & "e" & IIf(point > 0, "+", "-") & Abs(point - 1)
+    End If
+    JsonNumber = IIf(value < 0, "-", "") & s
+End Function
+
+' The fewest digits that read back as x, and where the decimal point stands after them.
+Public Sub ExactDigits(ByVal x As Double, ByRef digits As String, ByRef point As Long)
+    Dim m As Double, power As Long, high As Double, all As Variant, part As Variant, scaled As Variant, exponent As Long, partExponent As Long, n As Long, k As Long, t As Variant, size As Long
+    ' x is m * 2 ^ power, m a whole number.
+    power = Int(Log(x) / Log(2#)) - 52
+    If power < -1074 Then power = -1074
+    If power < -500 Then m = x * 2# ^ 500 / 2# ^ (power + 500) Else m = x / 2# ^ power
+    If m <> Fix(m) Then
+        m = m * 2
+        power = power - 1
+    End If
+    high = Fix(m / 67108864#)
+    all = CDec(high) * CDec(67108864) + CDec(m - high * 67108864#)
+    ' 2 ^ power as a number from 1 to 10 and a power of ten, to 27 digits.
+    scaled = CDec(1)
+    part = CDec(IIf(power < 0, 5, 2))
+    If power < 0 Then partExponent = -1
+    n = Abs(power)
+    Do While n > 0
+        If n Mod 2 = 1 Then
+            scaled = scaled * part
+            exponent = exponent + partExponent
+            If scaled >= 10 Then
+                scaled = scaled / CDec(10)
+                exponent = exponent + 1
+            End If
+        End If
+        part = part * part
+        partExponent = 2 * partExponent
+        If part >= 10 Then
+            part = part / CDec(10)
+            partExponent = partExponent + 1
+        End If
+        n = n \ 2
+    Loop
+    all = all * scaled
+    size = Len(CStr(Fix(all)))
+    For n = IIf(x < 1E-307, 1, 16) To 17
+        If size > n Then t = all / CDec(10 ^ (size - n)) Else t = all * CDec(10 ^ (n - size))
+        ' (Halfway between two, the even one.)
+        If t - Fix(t) = CDec(0.5) Then t = 2 * Fix((t + CDec(1)) / 2) Else t = Fix(t + CDec(0.5))
+        For k = 0 To 2
+            digits = CStr(t + Choose(k + 1, 0, 1, -1))
+            point = size + exponent + Len(digits) - n
+            ' (Rounded up, the largest number has no such text of 16 digits.)
+            If Not (point = 309 And Left$(digits & "0", 17) > "17976931348623158") Then
+                If Val("." & digits & "E" & point) = x Then Exit Sub
+            End If
+        Next
+    Next
+End Sub
+
+' What an object of a class has for JSON: what its toJSON gives, or its fields.
+Public Function JsonObject(ByVal value As Object) As Variant
+    Dim out As Variant
+    Select Case TypeName(value)
+        Case "O1"
+            out = Array(NewObject("lines", value.lines))
+        Case "P7"
+            Err.Raise 5, , "P7: its field ts is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "P8"
+            out = Array(NewObject("ts", value.ts, "i", value.i))
+        Case "O12"
+            Err.Raise 5, , "O12: its field ls is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "O13"
+            Err.Raise 5, , "O13: its field st is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "O14"
+            Err.Raise 5, , "O14: its field st is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "O15"
+            out = Array(NewObject("status", value.status))
+        Case "Em16"
+            out = Array(NewObject("hs", value.hs))
+        Case "Bag34"
+            Err.Raise 5, , "Bag34: its field xs is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G33Steps"
+            Err.Raise 5, , "G33Steps: its field xs is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G32Steps"
+            Err.Raise 5, , "G32Steps: its field xs is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G31Steps"
+            Err.Raise 5, , "G31Steps: its field re is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G30Steps"
+            Err.Raise 5, , "G30Steps: its field re is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G29Steps"
+            Err.Raise 5, , "G29Steps: its field re is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G28Steps"
+            Err.Raise 5, , "G28Steps: its field re is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G27Steps"
+            Err.Raise 5, , "G27Steps: its field re is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G26Steps"
+            Err.Raise 5, , "G26Steps: its field re is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G25Steps"
+            Err.Raise 5, , "G25Steps: its field re is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G24Steps"
+            Err.Raise 5, , "G24Steps: its field xs is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G23Steps"
+            Err.Raise 5, , "G23Steps: its field xs is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G22Steps"
+            Err.Raise 5, , "G22Steps: its field n is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G20Steps"
+            Err.Raise 5, , "G20Steps: its field re is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G19Steps"
+            Err.Raise 5, , "G19Steps: its field re is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "G18Steps"
+            Err.Raise 5, , "G18Steps: its field re is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "Lex9Steps"
+            Err.Raise 5, , "Lex9Steps: its field src is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case "ListSteps"
+            Err.Raise 5, , "ListSteps: its field list is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case Else
+            Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
+    End Select
+    If IsObject(out(0)) Then Set JsonObject = out(0) Else JsonObject = out(0)
+End Function
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
+Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
+    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
+        Add = a + b
+    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
+        Add = ToText(a) & ToText(b)
+    ElseIf IsNull(a) Or IsNull(b) Then
+        Add = Null
+    Else
+        Add = ToNumber(a) + ToNumber(b)
+    End If
+End Function
+
+' A new Lex9Steps, made with the arguments of its TypeScript constructor (new Lex9Steps(...)).
+Public Function NewLex9Steps(ByVal a1 As Variant) As Lex9Steps
+    Set NewLex9Steps = New Lex9Steps
+    NewLex9Steps.Init a1
+End Function
+
+' A new G22Steps, made with the arguments of its TypeScript constructor (new G22Steps(...)).
+Public Function NewG22Steps(ByVal a1 As Variant) As G22Steps
+    Set NewG22Steps = New G22Steps
+    NewG22Steps.Init2 a1
+End Function
+
+' A new P7, made with the arguments of its TypeScript constructor (new P7(...)).
+Public Function NewP7(ByVal a1 As Variant, Optional ByVal a2 As Variant) As P7
+    Set NewP7 = New P7
+    NewP7.Init3 a1, a2
+End Function
+
+' A new P8, for a use of one of its members where it is made (VBA has no (New C).Member).
+Public Function NewP8() As P8
+    Set NewP8 = New P8
+End Function
+
+' A new O12, made with the arguments of its TypeScript constructor (new O12(...)).
+Public Function NewO12(ByVal a1 As Variant) As O12
+    Set NewO12 = New O12
+    NewO12.Init4 a1
+End Function
+
+' A new O13, made with the arguments of its TypeScript constructor (new O13(...)).
+Public Function NewO13(ByVal a1 As Variant) As O13
+    Set NewO13 = New O13
+    NewO13.Init5 a1
+End Function
+
+' A new O14, made with the arguments of its TypeScript constructor (new O14(...)).
+Public Function NewO14(ByVal a1 As Variant) As O14
+    Set NewO14 = New O14
+    NewO14.Init6 a1
+End Function
+
+' A new O15, made with the arguments of its TypeScript constructor (new O15(...)).
+Public Function NewO15(ByVal a1 As Variant) As O15
+    Set NewO15 = New O15
+    NewO15.Init7 a1
+End Function
+
+' A new Bag34, made with the arguments of its TypeScript constructor (new Bag34(...)).
+Public Function NewBag34(ByVal a1 As Variant) As Bag34
+    Set NewBag34 = New Bag34
+    NewBag34.Init8 a1
+End Function
+
+' A new ListSteps, made with the arguments of its TypeScript constructor (new ListSteps(...)).
+Public Function NewListSteps(ByVal a1 As Variant) As ListSteps
+    Set NewListSteps = New ListSteps
+    NewListSteps.Init9 a1
+End Function
