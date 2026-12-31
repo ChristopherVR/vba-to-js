@@ -25,6 +25,7 @@ import { JOB_PROCEDURES } from './support-jobs';
 import { PROMISE_PROCEDURES } from './support-promises';
 import { DATE_PROCEDURES } from './support-dates';
 import { LIBRARY_PROCEDURES } from './support-library';
+import { withLists, type ListClass } from './support-lists';
 import { ASKED, refined, refinementUses } from './support-refine';
 import { REGEXP_PROCEDURES } from './support-regexp';
 import { SHOW_PROCEDURES } from './support-show';
@@ -119,6 +120,9 @@ export class SupportLibrary {
 		return `${this.name}.${procedure}`;
 	}
 
+	/** The classes of the program whose objects hold an array. */
+	lists: readonly ListClass[] = [];
+
 	/** Procedures written in another form for this project. */
 	private replaced: Readonly<Record<string, SupportProcedure>> = {};
 
@@ -185,6 +189,10 @@ export class SupportLibrary {
 		return `${this.name}.${name}`;
 	}
 
+	private listed(name: string, p: SupportProcedure): SupportProcedure {
+		return this.lists.reduce((made, list) => withLists(name, made, list), p);
+	}
+
 	/** The module's lines, or null when nothing used it. */
 	render(indent: string): string[] | null {
 		if (this.used.size === 0 && this.factories.size === 0) return null;
@@ -203,7 +211,10 @@ export class SupportLibrary {
 			...Object.entries(PROCEDURES)
 				.filter(([name]) => this.used.has(name))
 				.map(([name, p]) =>
-					refined(name, this.replaced[name] ?? this.provided.get(name)?.() ?? p, this.used),
+					this.listed(
+						name,
+						refined(name, this.replaced[name] ?? this.provided.get(name)?.() ?? p, this.used),
+					),
 				),
 			...[...this.factories.values()].map((f) => f.procedure),
 		];

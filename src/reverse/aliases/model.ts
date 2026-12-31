@@ -6,6 +6,7 @@ import { find, isFunction, type Made } from '../desugar/rewrite';
 import { patternNames, type Binding } from '../desugar/steps/bindings';
 import type { StaticTypes } from '../static-types';
 import type { VbaType } from '../types';
+import { plain } from './events';
 import type { Kind } from './heap';
 
 const lower = (s: string): string => s.toLowerCase();
@@ -159,6 +160,11 @@ export class Model {
 	isProcedure(fn: B.Node): boolean {
 		if (fn.type === 'ClassMethod') return fn.kind === 'method';
 		return fn.type === 'FunctionDeclaration' && !!fn.id && this.binding(fn.id)?.fn === null;
+	}
+
+	/** The array of a shared list, which only the list holds. */
+	isListed(e: B.Node): boolean {
+		return this.types.isListed(plain(e), this.program.list);
 	}
 
 	/** The function of the program a call runs, when it is plain which. */

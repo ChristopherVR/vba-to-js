@@ -359,7 +359,7 @@ Public Function pop() As Variant
         Exit Function
     End If
     Dim top
-    TsSupport.LetAny top, TsSupport.ItemOf(a, 0)
+    TsSupport.LetAny top, TsSupport.ArrayItem(a, 0)
     Dim last
     TsSupport.LetAny last, TsSupport.ArrayPop(a)
     If IsObject(a) Then Set Me.a = a Else Me.a = a

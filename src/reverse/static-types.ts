@@ -18,6 +18,7 @@ import {
 	tupleType,
 	valuesOf,
 } from './shapes';
+import { FIELD } from './desugar/shared-lists/field';
 import { inlinedFunction } from './substitutes/inline-callbacks';
 import { CALLABLE, heldArray, listType, typeNamed, VARIANT, type VbaType } from './types';
 import { isString } from './vba-types';
@@ -89,6 +90,13 @@ export class StaticTypes {
 			}
 			return undefined;
 		});
+	}
+
+	/** `list.items`, where `list` is of the class that shared arrays live in. */
+	isListed(e: B.Node, list: string | null): boolean {
+		if (!list || e.type !== 'MemberExpression' || e.computed) return false;
+		if (e.property.type !== 'Identifier' || e.property.name !== FIELD) return false;
+		return this.classOf(this.of(e.object))?.name.toLowerCase() === list.toLowerCase();
 	}
 
 	/** What an identifier stands for. */
@@ -345,10 +353,14 @@ export class StaticTypes {
 		};
 		const holds = (n: B.Node): boolean => patternNames(n).some((i) => i.name === name);
 		if (p.type === 'Identifier') return t();
+		if (p.type === 'RestElement') return p.argument.type === 'Identifier' ? t() : null;
 		if (p.type === 'ObjectPattern')
 			for (const x of p.properties) {
 				if (!holds(x.type === 'RestElement' ? x : x.value)) continue;
-				if (x.type === 'RestElement') return null;
+				if (x.type === 'RestElement') {
+					const from = t();
+					return from?.dict === 'record' ? from : null;
+				}
 				const key = keyOf(x.key, x.computed);
 				return this.inPattern(x.value, name, () => {
 					const from = t();

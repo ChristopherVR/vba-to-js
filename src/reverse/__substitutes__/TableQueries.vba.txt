@@ -467,7 +467,7 @@ Public Sub main()
         product = item("product")
         Dim rest As Variant
         TsSupport.LetAny rest, TsSupport.ObjectWithout(item, "region", "product")
-        Debug.Print TsSupport.StrSlice(UCase$(region), 0, 2) & " " & product & " " & TsSupport.ShowText(TsSupport.GetMember(rest, "qty")) & " " & Format$(TsSupport.GetMember(rest, "price"), "0.000") & " " & TsSupport.JoinText(rest.Keys, "/")
+        Debug.Print TsSupport.StrSlice(UCase$(region), 0, 2) & " " & product & " " & TsSupport.ToText(TsSupport.GetMember(rest, "qty")) & " " & Format$(TsSupport.GetMember(rest, "price"), "0.000") & " " & TsSupport.JoinText(rest.Keys, "/")
     Next
     Dim byMonth As Object
     Set byMonth = TsSupport.NewObject()

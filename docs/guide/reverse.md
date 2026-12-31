@@ -74,8 +74,10 @@ classes into `<Module>Fn` and `<Module>Env` class modules. Every substitute is t
 the VBA in vba-interpreter and comparing what it prints with what the TypeScript prints. The programs are
 also run in Excel before a release.
 
-VBA copies an array where TypeScript shares it. A changed array is stored back under its other names, and an error
-is reported where that cannot be done; changing the array through one name avoids it. Generators and callbacks that
+VBA copies an array where TypeScript shares it. A changed array is stored back under its other names. Where that
+cannot be done, as with a list of handlers that a stored function changes, the array lives in an object of a small
+class module, `SharedList`, that is written beside the others. An error is reported only for arrays that TypeScript
+itself makes, such as a rest parameter; changing a copy avoids it. Generators and callbacks that
 the translator cannot follow are not checked. A private field whose array is changed from outside its class
 becomes `Public`.
 

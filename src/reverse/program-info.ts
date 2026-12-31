@@ -127,6 +127,8 @@ export class ProgramInfo implements TypeNames {
 	/** The class of errors that are objects, in a program that has them. */
 	readonly errorClass: string | null;
 	readonly regexps: RegexpForms;
+	/** The class that arrays with two names live in. */
+	readonly list: string | null;
 
 	constructor(
 		files: readonly { readonly fileName: string; readonly source: TsSource }[],
@@ -137,6 +139,7 @@ export class ProgramInfo implements TypeNames {
 		this.collections = found.collections ?? new Map();
 		this.errorClass = found.errorClass ?? null;
 		this.regexps = found.regexps ?? {};
+		this.list = found.list ?? null;
 		// Pass 1: the names of classes, records and enums, which the types below depend on.
 		for (const f of files) {
 			const handwritten = !fileHeader(f.source, helpersModule).translated;

@@ -17,6 +17,8 @@ import { constantCode } from './constant-code';
 import { dateMethods } from './date-methods';
 import { Decorators } from './decorators';
 import { defaultPatterns } from './default-patterns';
+import { FIELD } from './shared-lists/field';
+import { sharedLists, type Unshown } from './shared-lists';
 import { enumNames } from './enum-names';
 import { enumObjects } from './enum-objects';
 import { enumValues } from './enum-values';
@@ -45,6 +47,7 @@ import { Statics } from './statics';
 import { symbols } from './symbols';
 import { filledPlaces } from './filled-places';
 import { swaps } from './swaps';
+import { tupleSpreads } from './tuple-spreads';
 import { typeParameters } from './type-parameters';
 import { libraryTypes } from './type-names';
 import type { NameAllocator } from '../names-alloc';
@@ -63,16 +66,21 @@ export interface Desugared {
 	/** The class `Error` became, in a program that has errors as objects. */
 	readonly errorClass: string | null;
 	readonly regexps: RegexpForms;
+	/** The class that arrays with two names live in, when the program needs one. */
+	readonly list?: string | null;
 }
 
 export function desugar(
 	files: readonly HandFile[],
 	names: NameAllocator,
 	least: RegexpForms = {},
+	unshown: Unshown | 'none' | null = null,
 ): Desugared {
 	if (!files.length)
 		return { bases: new Map(), collections: new Map(), errorClass: null, regexps: {} };
 	const project = new Project(files, names);
+	tupleSpreads(project);
+	const list = unshown === 'none' ? null : sharedLists(project, unshown);
 	defaultPatterns(project);
 	caseNames(project);
 	typeParameters(project);
@@ -113,7 +121,8 @@ export function desugar(
 	if (errorClass) caught(project, errorClass);
 	const classes = project.classes();
 	restConstructors(project, classes);
-	const collections = new CollectionClasses(project, classes).apply();
+	const collections = new Map(new CollectionClasses(project, classes).apply());
+	if (list) collections.set(list.toLowerCase(), { kind: 'Array', field: FIELD });
 	const bases = basesOf(classes);
 	for (const c of classes) privateNames(project, c);
 	const statics = new Statics(project);
@@ -130,5 +139,5 @@ export function desugar(
 		fieldsFirst(c);
 	}
 	madeReceivers(project);
-	return { bases, collections, errorClass, regexps };
+	return { bases, collections, errorClass, regexps, list };
 }

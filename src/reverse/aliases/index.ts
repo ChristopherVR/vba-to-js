@@ -7,6 +7,7 @@ import type { DiagnosticBag } from '../../front/diagnostics';
 import { find, id, isFunction, variable, type Made } from '../desugar/rewrite';
 import type { NameAllocator } from '../names-alloc';
 import type { ProgramInfo } from '../program-info';
+import { placeOf } from '../desugar/shared-lists';
 import { spanOf } from '../source';
 import { StaticTypes } from '../static-types';
 import { changeInPlace, count, insertAfter } from './edits';
@@ -14,6 +15,8 @@ import type { Change, Site } from './events';
 import { Flow } from './flow';
 import { isReplaced, Model } from './model';
 import { Paths } from './paths';
+import { isQuiet } from './quiet';
+import { toldApart } from './told-apart';
 
 /** At most this many times the program is looked at again after it was changed. */
 const ROUNDS = 12;
@@ -37,19 +40,36 @@ export class SharedArrays {
 	private readonly given = new Set<string>();
 	private changed = false;
 	private lasting: readonly Change[] = [];
+	/** The changes that nothing shows to another name of the array, by where they are. */
+	readonly unshown = new Set<string>();
 	private cut: readonly B.Node[] = [];
 
 	constructor(
 		private readonly program: ProgramInfo,
 		private readonly names: NameAllocator,
 		private readonly programs: readonly {
+			readonly fileName: string;
 			readonly program: B.Program;
 			readonly bag: DiagnosticBag;
 		}[],
 	) {}
 
+	/** Reports the tests of whether two arrays are one. */
+	private compared(): void {
+		for (const { fileName, program, bag } of this.programs)
+			for (const n of toldApart(program, this.program.statics)) {
+				this.unshown.add(placeOf(fileName, n));
+				bag.error(
+					'subset',
+					'This asks whether two arrays are the same one, which VBA has no test for: compare what they hold, or keep an object with a field for the array',
+					spanOf(n),
+				);
+			}
+	}
+
 	/** Whether the files were changed. */
 	run(): boolean {
+		this.compared();
 		for (const { program } of this.programs) if (this.keepGiven(program)) this.changed = true;
 		for (let round = 0; round < ROUNDS; round++) {
 			const all = this.find();
@@ -164,7 +184,7 @@ export class SharedArrays {
 					)
 				)
 					return true;
-		if (!c.instead || !once('instead') || !changeInPlace(c)) return false;
+		if (!c.instead || !once('instead') || !changeInPlace(c, (e) => isQuiet(e, model))) return false;
 		this.expose(c.instead.path);
 		return true;
 	}
@@ -198,6 +218,8 @@ export class SharedArrays {
 			const key = `${loc?.start.line}:${loc?.start.column}`;
 			if (!home || !loc || seen.has(key)) continue;
 			seen.add(key);
+			const place = (c.node.loc ? c.node : at) as B.Node & Made;
+			this.unshown.add(placeOf(home.fileName, { ...place, loc: place.loc ?? loc } as B.Node));
 			const [first] = c.needed;
 			const other = c.names.get(first ?? '') ?? 'another variable or field';
 			home.bag.error(

@@ -11,12 +11,14 @@ export abstract class ChangeTracker extends PlaceReader {
 	/** A change of the array `target` is, or (with `value`) a store into the member it is. */
 	protected change(target: B.Node, value: Value | null, how: string, node: B.Node): void {
 		const at = plain(target);
+		let array: B.Node = at;
 		let way: Holder[][];
 		let changed: Value;
 		if (how === 'store') {
 			const part = this.part(at);
 			if (!part) return;
 			this.key(at);
+			array = part.object;
 			changed = this.eval(part.object);
 			way = this.way(part.object);
 			for (const n of changed) {
@@ -39,7 +41,9 @@ export abstract class ChangeTracker extends PlaceReader {
 			changed = this.eval(at);
 			for (const n of changed) if (this.kinds.get(n) === 'unknown') this.kinds.set(n, 'array');
 		}
-		if (!changed.size) return;
+		if (!changed.size || this.model.isListed(array)) return;
+		// (`xs.push(1)` says that there is an array, and `xs?.push(1)` does not.)
+		if (node.type !== 'OptionalCallExpression') for (const h of way.at(-1) ?? []) this.s.has(h);
 		const change = this.note(node);
 		if (!change) return;
 		if (!way.length && how !== 'store' && this.direct) this.instead(change, at, changed);
@@ -217,7 +221,27 @@ export abstract class ChangeTracker extends PlaceReader {
 			this.moved(cell);
 			return;
 		}
-		this.assignTo(p, value ?? this.fresh(`${ROOT}.p${this.idOf(p)}`, 'unknown'), null);
+		this.assignTo(p, value ?? this.fresh(`${ROOT}.p${this.idOf(p)}`, 'unknown'), from);
+	}
+
+	/** `{ a, ...rest }`: a new object that holds the same arrays as the old one. */
+	private leftOver(
+		p: B.ObjectPattern,
+		rest: B.RestElement,
+		value: Value,
+		from: B.Node | null,
+	): void {
+		const taken = p.properties.map((x) =>
+			x.type === 'ObjectProperty' && !x.computed ? `k:${this.name(x.key)}` : '',
+		);
+		const node = this.make(rest, 'record');
+		for (const of of value) {
+			const steps = new Set(this.s.items.get(of)?.keys() ?? []);
+			for (const n of (from && this.model.types.of(from)?.shape?.names) ?? []) steps.add(`k:${n}`);
+			for (const step of steps)
+				if (!taken.includes(step)) this.put(node, step, this.read(new Set([of]), step, null));
+		}
+		this.assignTo(rest.argument, new Set([node]), null);
 	}
 
 	/** Stores a value into a target: a variable, a member or a pattern. */
@@ -243,18 +267,26 @@ export abstract class ChangeTracker extends PlaceReader {
 			case 'AssignmentPattern':
 				this.eval(p.right);
 				return this.assignTo(p.left, value, null);
-			case 'RestElement':
-				return this.assignTo(p.argument, NOTHING, null);
+			case 'RestElement': {
+				// A new array of what is left; of a parameter, anything.
+				const node = this.make(p, 'array');
+				if (value.size) this.put(node, '*', this.items(value));
+				return this.assignTo(p.argument, new Set([node]), null);
+			}
 			case 'TSParameterProperty':
 				return this.declare(p, value);
 			case 'ArrayPattern':
 				p.elements.forEach((x, i) => {
-					if (x) this.assignTo(x, this.read(value, `k:${i}`, x), null);
+					if (x?.type === 'RestElement') this.assignTo(x, value, null);
+					else if (x) this.assignTo(x, this.read(value, `k:${i}`, x), null);
 				});
 				return;
 			case 'ObjectPattern':
 				for (const x of p.properties) {
-					if (x.type === 'RestElement') continue;
+					if (x.type === 'RestElement') {
+						this.leftOver(p, x, value, from);
+						continue;
+					}
 					const key = x.computed ? null : this.name(x.key);
 					this.assignTo(x.value, this.read(value, key === null ? '*' : `k:${key}`, x.value), null);
 				}

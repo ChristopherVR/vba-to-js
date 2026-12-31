@@ -92,7 +92,7 @@ export class HeldCollections {
 	): B.CallExpression['arguments'] {
 		let changed = false;
 		const args = e.arguments.map((a, i) => {
-			const type = typeOf(params[i]);
+			const type = typeAt(params, i);
 			if (type && isIterable(type) && a.type !== 'SpreadElement') {
 				const walked = this.walked(a as B.Expression);
 				changed ||= walked !== a;
@@ -159,6 +159,15 @@ const isIterable = (t: B.TSType): boolean =>
 	t.type === 'TSTypeReference' &&
 	t.typeName.type === 'Identifier' &&
 	t.typeName.name === 'Iterable';
+
+/** The type of what a call gives at a place: an item of it, where a rest parameter stands. */
+function typeAt(params: readonly B.Node[], i: number): B.TSType | null {
+	const rest = params.at(-1);
+	if (rest?.type !== 'RestElement' || i < params.length - 1) return typeOf(params[i]);
+	const list = typeOf(rest);
+	if (list?.type === 'TSArrayType') return list.elementType;
+	return list?.type === 'TSTypeReference' ? (list.typeParameters?.params[0] ?? null) : null;
+}
 
 function typeOf(p: B.Node | undefined): B.TSType | null {
 	const own = p?.type === 'TSParameterProperty' ? p.parameter : p;

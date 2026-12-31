@@ -41,7 +41,14 @@ export abstract class ExpressionFlow extends ChangeTracker {
 			const held = cell && cell.node === null ? this.s.cells.get(cell.step) : undefined;
 			if (cell && held?.size) this.s.cells.set(cell.step, new Set([...held].filter(test)));
 		};
-		if (e.type === 'Identifier' && !is) return keep(e, () => false);
+		const has = (of: B.Node): void => {
+			const cell = of.type === 'Identifier' ? this.cellOf(of) : null;
+			if (!cell) return;
+			this.s.has(cell);
+			// A list that is not there yet does not come this way.
+			if (this.s.value(cell)?.size === 0 && this.model.kind(of) === 'array') this.dead = true;
+		};
+		if (e.type === 'Identifier') return is ? has(e) : keep(e, () => false);
 		if (e.type === 'CallExpression' && !is) {
 			const { callee, arguments: args } = e;
 			const isTest =
@@ -53,10 +60,10 @@ export abstract class ExpressionFlow extends ChangeTracker {
 			if (isTest && args[0]) keep(plain(args[0]), (n) => !this.isArray(n));
 		}
 		if (e.type !== 'BinaryExpression' || !/^[!=]==?$/.test(e.operator)) return;
-		if (is !== e.operator.startsWith('=')) return;
 		const [a, b] = [plain(e.left), plain(e.right)];
-		if (b.type === 'NullLiteral' || (b.type === 'Identifier' && b.name === 'undefined'))
-			keep(a, () => false);
+		const isNone = b.type === 'NullLiteral' || (b.type === 'Identifier' && b.name === 'undefined');
+		if (is !== e.operator.startsWith('=')) return isNone ? has(a) : undefined;
+		if (isNone) keep(a, () => false);
 		if (a.type !== 'UnaryExpression' || a.operator !== 'typeof') return;
 		if (b.type === 'StringLiteral' && b.value !== 'object') keep(plain(a.argument), () => false);
 	}

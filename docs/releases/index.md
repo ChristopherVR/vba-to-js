@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.233](./0.1.233) | 2027-01-01 | Arrays that two names share always work in VBA, and tuples spread into calls.          |
 | [0.1.232](./0.1.232) | 2027-01-01 | Enums with fractions, `??` with mixed values, names Excel reads as statements.         |
 | [0.1.231](./0.1.231) | 2027-01-01 | Resume Next in loops on one line, `Name` in blocks, characters past the end of a text. |
 | [0.1.230](./0.1.230) | 2027-01-01 | Interfaces with Public variables, classes that call their own interface members.       |

@@ -9,6 +9,7 @@ import type { ClassInfo } from './program-info';
 import { isConstType, literalType, pairsOf } from './class-info';
 import { argumentsOf, dictionaryType } from './object-types';
 import { collectionOf, fieldOf, isPlain, itemOf, joinTypes, keyOf, maybe, part } from './shapes';
+import { allowsNothing } from './loose-items';
 import { bare } from './substitutes/bare';
 import { ofValues } from './substitutes/value-of';
 import { RegularExpressions } from './substitutes/regexp';
@@ -299,7 +300,11 @@ export class TypeInference {
 		if (own && own.name !== 'Variant' && own.name !== 'Object' && !own.object) return own;
 		const said = this.ctx.program.typeOf(e.typeAnnotation);
 		if (said?.name === 'Date' || said?.callable) return said;
-		return said?.object && this.ctx.program.classes.has(lower(said.base ?? said.name)) ? said : own;
+		if (!said?.object || !this.ctx.program.classes.has(lower(said.base ?? said.name))) return own;
+		// `parts.get(key) as Part | undefined`
+		return own?.missing || own?.undef || allowsNothing(e.typeAnnotation)
+			? { ...said, missing: true }
+			: said;
 	}
 
 	/** `box['size']` as `box.size`, when the key is a member of the object's class. */

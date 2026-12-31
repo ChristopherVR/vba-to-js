@@ -50,8 +50,15 @@ describe('an array parameter that gets another array', () => {
 		expect(errors.join()).toMatch(/an array that m holds too/);
 	});
 
+	it('is an object that both share where a closure changes it', () => {
+		const { code, errors } = written(
+			'export function f(l: number[], c: boolean) { if (c) l = []; const f = () => l.push(1); f(); }',
+		);
+		expect(errors).toEqual([]);
+		expect(code).toMatch(/Sub f\(ByVal l As SharedList/);
+	});
+
 	it.each([
-		['a closure', '(l: number[], c: boolean) { if (c) l = []; const f = () => l.push(1); f(); }'],
 		['a swap', '(l: number[], m: number[]) { [l, m] = [m, l]; l.push(1); }'],
 		['the test of a for', '(l: number[]) { for (let i = 0; i < l.push(1) - 5; i++) l = []; }'],
 	])('is refused where VBA cannot tell whose array %s changes', (_, rest) => {

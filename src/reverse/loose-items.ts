@@ -27,7 +27,8 @@ export const textOf = (e: B.Node): string =>
 				: v,
 	);
 
-const allowsNothing = (n: B.Node | null | undefined): boolean => {
+/** Whether a type says that a value may be undefined. */
+export const allowsNothing = (n: B.Node | null | undefined): boolean => {
 	const t = n?.type === 'TSTypeAnnotation' ? n.typeAnnotation : n;
 	if (t?.type === 'TSParenthesizedType') return allowsNothing(t.typeAnnotation);
 	return t?.type === 'TSUnionType' && t.types.some((x) => x.type === 'TSUndefinedKeyword');
@@ -49,7 +50,7 @@ export class LooseItems {
 	private readonly parents: Parents;
 
 	constructor(
-		program: ProgramInfo,
+		private readonly program: ProgramInfo,
 		private readonly programs: readonly B.Program[],
 	) {
 		this.types = new StaticTypes(program, programs);
@@ -206,7 +207,8 @@ export class LooseItems {
 					(other.type === 'Identifier' && other.name === 'undefined'))
 			);
 		}
-		return /^(?:Declarator|Assignment|Call|Return)/.test(p?.type ?? '') ? false : this.isAsked(use);
+		if (p?.type === 'ReturnStatement') return this.givesNothing(p);
+		return /^(?:Declarator|Assignment|Call)/.test(p?.type ?? '') ? false : this.isAsked(use);
 	}
 
 	/**
@@ -265,6 +267,7 @@ export class LooseItems {
 		const key = plain(n.property);
 		if (isLength(key, textOf(n.object))) return true;
 		if (this.isWithin(n, true) || this.isRead(n, items)) return false;
+		if (this.types.isListed(plain(n.object), this.program.list)) return true;
 		// `const fib = [0, 1]; for (let i = 2; i < n; i++) fib[i] = ...`
 		return this.emptied.isShort(n, this.isCounted(key));
 	}

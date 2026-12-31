@@ -25,6 +25,8 @@ import type {
 import { ownTypeNames } from './desugar/own-type-names';
 import { desugar, moduleName, type HandFile, type RegexpForms } from './desugar';
 import { dropExactMembers } from './exact';
+import type { Unshown } from './desugar/shared-lists';
+import { openLists } from './desugar/shared-lists/open';
 import { namespaceNames } from './desugar/namespace-names';
 import { plainSources } from './exports-file';
 import { PlainExports } from './exports';
@@ -32,6 +34,7 @@ import { ProgramInfo } from './program-info';
 import { markClasses } from './desugar/class-origin';
 import { addShownFields } from './substitutes/shown-fields';
 import { reasonAsObject } from './support-promises';
+import type { ListClass } from './support-lists';
 import { textsOfObjects } from './support-values';
 import { parseTs, type TsSource } from './source';
 import { InvalidVbaOutput } from './writer';
@@ -40,6 +43,9 @@ const EXTENSIONS = { standard: 'bas', class: 'cls', form: 'frm', document: 'cls'
 
 /** At most this many files in one call. */
 export const MAX_FILES = 10_000;
+
+/** At most this many times a project is written again to share more of its arrays. */
+const SHARED_TRIES = 4;
 
 function resolve(options: ReverseOptions): ResolvedReverseOptions {
 	if (options.indent !== undefined && !/^[ \t]*$/.test(options.indent))
@@ -76,15 +82,50 @@ export function reverseModules(
 	inputs: readonly TsModuleInput[],
 	options: ReverseOptions = {},
 ): ReverseResult {
-	return written(inputs, options, {});
+	let first = written(inputs, options, {}, null);
+	if (first.lists && errorsIn(first.result)) {
+		const plain = written(inputs, options, {}, 'none');
+		if (errorsIn(plain.result) < errorsIn(first.result)) first = plain;
+	}
+	if (!first.unshown.size) return first.result;
+	// Arrays whose changes nothing can show to another name live in objects then, if that helps.
+	let unshown: Unshown = first.unshown;
+	for (let i = 0; i < SHARED_TRIES; i++) {
+		const next = written(inputs, options, {}, unshown);
+		if (!next.unshown.size) {
+			if (errorsIn(next.result) < errorsIn(first.result)) return next.result;
+			if (unshown === 'all') break;
+			unshown = 'all';
+			continue;
+		}
+		if (unshown === 'all') break;
+		const all: ReadonlySet<string> = new Set([...unshown, ...next.unshown]);
+		unshown = all.size > unshown.size ? all : 'all';
+	}
+	return first.result;
 }
 
-/** One try; `least` is how regular expressions must be written, as the try before found out. */
+const errorsIn = ({ diagnostics }: ReverseResult): number =>
+	diagnostics.filter((d) => d.severity === 'error').length;
+
+interface Try {
+	readonly result: ReverseResult;
+	/** The changes of arrays that another name of the array does not see. */
+	readonly unshown: ReadonlySet<string>;
+	/** Whether arrays live in objects in it. */
+	readonly lists: boolean;
+}
+
+/**
+ * One try; `least` is how regular expressions must be written, and `lists` which arrays need an
+ * object to live in, as the try before found out.
+ */
 function written(
 	inputs: readonly TsModuleInput[],
 	options: ReverseOptions,
 	least: RegexpForms,
-): ReverseResult {
+	lists: Unshown | 'none' | null,
+): Try {
 	if (inputs.length > MAX_FILES)
 		throw new RangeError(`At most ${MAX_FILES} files can be reversed at once`);
 	const resolved = resolve(options);
@@ -114,10 +155,15 @@ function written(
 	// What a file exports of another one is known now.
 	namespaceNames(byHand, names);
 	markClasses(byHand.map((f) => f.program));
-	const found = desugar(byHand, names, least);
+	const found = desugar(byHand, names, least, lists);
 	let program = new ProgramInfo(files, resolved.helpersModule, found);
-	if (new SharedArrays(program, names, byHand).run())
+	if (found.list) {
+		const programs = byHand.map((f) => f.program);
+		openLists(programs, program.statics, found.list);
 		program = new ProgramInfo(files, resolved.helpersModule, found);
+	}
+	const shared = new SharedArrays(program, names, byHand);
+	if (shared.run()) program = new ProgramInfo(files, resolved.helpersModule, found);
 	new LooseItems(
 		program,
 		byHand.map((f) => f.program),
@@ -125,6 +171,7 @@ function written(
 	for (const m of program.files) names.reserve(m.name);
 	const generated = new GeneratedModules(names, resolved);
 	if (program.hasToString) generated.support.replace(textsOfObjects());
+	generated.support.lists = listClasses(program);
 	if (program.errorClass)
 		generated.support.replace({ ReasonOf: reasonAsObject(vbaIdentifier(program.errorClass)) });
 	const seen = new Set<string>();
@@ -170,7 +217,7 @@ function written(
 		report.push(...parse, ...bag.items);
 	}
 	if (program.needsOwnRegexps && !program.regexps.own)
-		return written(inputs, options, { own: true });
+		return written(inputs, options, { own: true }, lists);
 	// A file that gave no module still reports its parse errors.
 	inputs.forEach((_, k) => {
 		if (!reported.has(k)) (byFile[k] as Diagnostic[]).push(...(bags[k] as DiagnosticBag).items);
@@ -190,15 +237,33 @@ function written(
 		if (!(error instanceof InvalidVbaOutput)) throw error;
 		const bag = new DiagnosticBag('Generated VBA');
 		bag.error('subset', `The project was not written: ${error.message}`, START);
-		return { modules: [], diagnostics: [...diagnostics, ...bag.items] };
+		const failed = { modules: [], diagnostics: [...diagnostics, ...bag.items] };
+		return { result: failed, unshown: shared.unshown, lists: !!found.list };
 	}
-	return { modules, diagnostics: diagnostics.map(plainMessage) };
+	const result = { modules, diagnostics: diagnostics.map(plainMessage) };
+	return { result, unshown: shared.unshown, lists: !!found.list };
 }
 
 const plainMessage = <T extends { readonly message: string }>(d: T): T => {
 	const message = withoutMarks(d.message);
 	return message === d.message ? d : { ...d, message };
 };
+
+/** The classes whose objects hold an array, unless one says itself how it is written as text. */
+const listClasses = (program: ProgramInfo): ListClass[] =>
+	[...program.collections].flatMap(([key, { kind, field }]) => {
+		const cls = program.classes.get(key);
+		if (kind !== 'Array' || !cls || cls.members.has('tostring') || cls.members.has('tojson'))
+			return [];
+		const isShared = cls.name === program.list;
+		return [
+			{
+				cls: vbaIdentifier(cls.name),
+				field: vbaIdentifier(field),
+				shown: isShared ? null : cls.name,
+			},
+		];
+	});
 
 /** Names the library where a name of the program hides it (own-names.ts). */
 function ownNames(modules: ReversedModule[], program: ProgramInfo, support: string): void {

@@ -47,6 +47,8 @@ export class Heap<E> {
 	private readonly near = new Set<string>();
 	/** A parameter and the places its array may have been taken from, which have it still. */
 	private readonly taken = new Set<string>();
+	/** Holders that have nothing on one of the paths that met, and an array on another. */
+	readonly unsure = new Set<string>();
 	/** Nodes that stand for several objects. */
 	readonly many = new Set<string>();
 	/** Lists and objects that may hold one array under two keys. */
@@ -62,6 +64,7 @@ export class Heap<E> {
 		for (const p of this.taken) out.taken.add(p);
 		for (const m of this.many) out.many.add(m);
 		for (const t of this.twice) out.twice.add(t);
+		for (const u of this.unsure) out.unsure.add(u);
 		return out;
 	}
 
@@ -122,6 +125,16 @@ export class Heap<E> {
 	/** Says that a variable was just given what a holder has. */
 	link(a: Holder, b: Holder): void {
 		this.same.add(pair(keyOf(a), keyOf(b)));
+	}
+
+	/** Says that a holder has something, and so has each that is known to have the same. */
+	has(h: Holder): void {
+		const key = keyOf(h);
+		this.unsure.delete(key);
+		for (const p of this.same) {
+			const both = p.split(' = ');
+			if (both.includes(key)) for (const k of both) this.unsure.delete(k);
+		}
 	}
 
 	/** The items that a variable has its array from, and that have it still. */
@@ -237,6 +250,7 @@ export class Heap<E> {
 
 	private forget(key: string): void {
 		this.stale.delete(key);
+		this.unsure.delete(key);
 		this.unpair(key);
 	}
 
@@ -261,7 +275,8 @@ export class Heap<E> {
 	isSame(a: Holder, b: Holder): boolean {
 		if (this.same.has(pair(keyOf(a), keyOf(b)))) return true;
 		for (const h of [a, b])
-			if (h.step === '*' || (h.node !== null && this.many.has(h.node))) return false;
+			if (this.unsure.has(keyOf(h)) || h.step === '*' || (h.node !== null && this.many.has(h.node)))
+				return false;
 		const [x, y] = [this.value(a), this.value(b)];
 		if (!x?.size && !y?.size) return true;
 		const node = this.one(x);
@@ -344,6 +359,11 @@ export class Heap<E> {
 				this.stale.delete(key);
 				for (const [c, at] of changes) this.mark(`${old}|${key.slice(node.length + 1)}`, c, at);
 			}
+		for (const key of [...this.unsure])
+			if (key.startsWith(`${node}|`)) {
+				this.unsure.delete(key);
+				this.unsure.add(`${old}|${key.slice(node.length + 1)}`);
+			}
 		for (const pairs of [this.same, this.near, this.taken])
 			for (const p of pairs)
 				if (p.split(' = ').some((k) => k.startsWith(`${node}|`))) pairs.delete(p);
@@ -364,6 +384,7 @@ export class Heap<E> {
 		const out = a.clone();
 		for (const m of b.many) out.many.add(m);
 		for (const t of b.twice) out.twice.add(t);
+		for (const u of b.unsure) out.unsure.add(u);
 		const holders = new Map<string, Holder>();
 		for (const from of [a, b]) for (const [h] of from.holders()) holders.set(keyOf(h), h);
 		const byNode = new Map<string, Holder[]>();
@@ -373,6 +394,7 @@ export class Heap<E> {
 				a.get(h) ?? either(initial(h), a.under(h)),
 				b.get(h) ?? either(initial(h), b.under(h)),
 			];
+			if (x.size ? !y.size : y.size) out.unsure.add(keyOf(h));
 			a.init(h, x);
 			b.init(h, y);
 			// (`rows[i]` stored on one path may be the item: the keys have no one order here.)
@@ -403,7 +425,17 @@ export class Heap<E> {
 		const lines: string[] = [];
 		for (const [h, v] of this.holders()) lines.push(`${keyOf(h)}:${[...v].sort().join()}`);
 		for (const [k, v] of this.stale) lines.push(`!${k}${v.size}`);
-		return [...lines, ...this.same, '', ...this.near, '', ...this.taken, ...this.twice]
+		return [
+			...lines,
+			...this.same,
+			'',
+			...this.near,
+			'',
+			...this.taken,
+			...this.twice,
+			'',
+			...this.unsure,
+		]
 			.sort()
 			.join('\n');
 	}

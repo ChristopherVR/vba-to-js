@@ -101,6 +101,23 @@ export abstract class CallFlow extends LibraryFlow {
 		return out;
 	}
 
+	/** What each parameter gets; from `...rows` on, any of the items and what follows them. */
+	private given(args: readonly B.Node[], count: number): Value[] {
+		const values = args.map((a) =>
+			isFunction(a)
+				? NOTHING
+				: a.type === 'SpreadElement'
+					? this.items(this.eval(a.argument))
+					: this.eval(a),
+		);
+		const at = args.findIndex((a) => a.type === 'SpreadElement');
+		if (at < 0) return values;
+		const any = values.slice(at).reduce(either, NOTHING);
+		return Array.from({ length: Math.max(count, args.length) }, (_, i) =>
+			i < at ? (values[i] ?? NOTHING) : any,
+		);
+	}
+
 	/** Follows a function of the program from a call of it. */
 	protected enter(
 		fn: B.Function,
@@ -109,9 +126,7 @@ export abstract class CallFlow extends LibraryFlow {
 		call: B.CallExpression | B.NewExpression | null,
 		byRef: boolean,
 	): Value {
-		const values = args.map((a) =>
-			isFunction(a) ? NOTHING : this.eval(a.type === 'SpreadElement' ? a.argument : a),
-		);
+		const values = this.given(args, fn.params.length);
 		const busy = this.frames.some((f) => f.fn === fn) || this.frames.length > DEPTH;
 		if (busy || fn.generator || fn === this.root) {
 			for (const v of [...values, self ?? NOTHING]) this.deep(v);

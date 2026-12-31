@@ -8,6 +8,7 @@ import {
 	id,
 	member,
 	rewrite,
+	run,
 	variable,
 	type Made,
 } from '../desugar/rewrite';
@@ -25,7 +26,7 @@ import {
 	variableDeclarator,
 } from './build';
 import type { NameAllocator } from '../names-alloc';
-import type { Change, Site } from './events';
+import { plain, type Change, type Site } from './events';
 
 type Named = Pick<NameAllocator, 'fresh'>;
 
@@ -74,17 +75,33 @@ export function insertAfter(site: Site, repairs: readonly B.Statement[], names: 
 	return replace(site, [variable('const', value, e), ...made, s]);
 }
 
-/** Changes the array where it is held, not what a call gives: `b.items.push(1)`. */
-export function changeInPlace(c: Change): boolean {
+/**
+ * Changes the array where it is held, not what a call gives: `b.items.push(1)`. A call that does
+ * more than give the array stays, in a statement before: `begin(); current.push(1)`.
+ */
+export function changeInPlace(c: Change, isQuiet: (e: B.Node) => boolean): boolean {
 	const { instead, site } = c;
 	if (!instead) return false;
+	const isDropped = isQuiet(instead.target);
+	if (!isDropped && !(site.list && isReceiver(site.statement, instead.target))) return false;
 	let done = false;
 	rewrite({ type: 'File', program: site.statement } as unknown as B.Node, (n) => {
 		if (n !== instead.target) return undefined;
 		done = true;
 		return copyOf(instead.path);
 	});
+	if (done && !isDropped) {
+		const first = Object.assign(run(instead.target), { from: site.statement.loc ?? null });
+		site.list?.splice(site.list.indexOf(site.statement as B.Statement), 0, first);
+	}
 	return done;
+}
+
+/** Whether a statement does nothing before it asks `e` for a method: `e.push(1);`. */
+function isReceiver(s: B.Node, e: B.Node): boolean {
+	const call = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
+	const callee = call?.type === 'CallExpression' ? plain(call.callee) : null;
+	return callee?.type === 'MemberExpression' && plain(callee.object) === plain(e);
 }
 
 const isPath = (e: B.Node): boolean =>

@@ -652,6 +652,8 @@ End Function
 ' joined by commas, [object Object] for an object.
 Public Function ToText(ByVal value As Variant) As String
     Dim i As Long
+    If TypeName(value) = "Loud" Then value = value.items5
+    If TypeName(value) = "Stack" Then value = value.items5
     If IsObject(value) Then
         If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
     ElseIf IsArray(value) Then
@@ -729,6 +731,14 @@ End Function
 Private Function ShowValue(ByVal value As Variant, ByVal depth As Long, ByVal indent As Long, Optional ByVal kind As String) As String
     Dim parts() As String, label As String, opening As String, closing As String, brk As String
     Dim fields As Object, key As Variant, size As Long, n As Long, i As Long, total As Long, isNumbers As Boolean
+    If TypeName(value) = "Loud" Then
+        ShowValue = "Loud(" & ArrayLength(value.items5) & ") " & ShowValue(value.items5, depth, indent)
+        Exit Function
+    End If
+    If TypeName(value) = "Stack" Then
+        ShowValue = "Stack(" & ArrayLength(value.items5) & ") " & ShowValue(value.items5, depth, indent)
+        Exit Function
+    End If
     If IsObject(value) Then
         If value Is Nothing Then
             ShowValue = "null"

@@ -52,21 +52,37 @@ describe('arrays that TypeScript shares', () => {
 		expect(text.match(/by\(w\) = /g)).toHaveLength(1);
 	});
 
-	it('reports a change that no statement can show the other name', () => {
-		const { errors } = inMain(
+	it('shares an array where no statement can show the other name the change', () => {
+		const { text, errors } = inMain(
 			'const a = [1]; const b = [2]; const n = Math.random(); const c = n > 0.5 ? a : b; c.push(3); console.log(a.length, b.length);',
 		);
-		expect(errors).toHaveLength(1);
-		expect(errors[0]).toMatch(/^3: This changes an array that [ab] holds too/);
+		expect(errors).toEqual([]);
+		expect(text).toMatch(/Dim c As SharedList/);
 	});
 
-	it('reports a change of an array that two module variables have', () => {
-		const { errors } = write(`const shared: number[] = [];
+	it('shares an array that two module variables have', () => {
+		const { text, errors } = write(`const shared: number[] = [];
 const store = { xs: shared };
 export function add(): void { store.xs.push(1); }
 export function count(): number { return shared.length; }`);
+		expect(errors).toEqual([]);
+		expect(text).toMatch(/sharedValue As SharedList/);
+	});
+
+	it('reports a change of the array of a rest parameter that something else holds', () => {
+		const { errors } = write(`export function f(...xs: number[]): number {
+const rows = [[0]]; rows.push(xs); const c = xs.length > 1 ? xs : rows[0]!; c.push(1); return rows[1]!.length + xs.length; }`);
 		expect(errors).toHaveLength(1);
-		expect(errors[0]).toMatch(/^5: /);
+		expect(errors[0]).toMatch(/^4: This changes an array that .* holds too/);
+	});
+
+	it('does not store an array in a place that has none on one path', () => {
+		const { text, errors } = inMain(`const a = [1]; const by: Record<string, number[]> = {};
+			if (a.length > 2) by['q'] = a;
+			a.push(3); console.log(by, a);`);
+		expect(errors).toEqual([]);
+		expect(text.match(/by\("q"\) = /g)).toHaveLength(1);
+		expect(text).toMatch(/Then\s+Set by\("q"\) = a\s+End If/);
 	});
 });
 
@@ -111,11 +127,12 @@ export function main(): void { const t = new Table(); both(t.rows[1]!, t.rows); 
 		}
 	});
 
-	it('reports a change of a row whose place in the list is no longer known', () => {
-		const { errors } = inMain(`const b = [3]; ${ROWS} rows[1] = b;
+	it('shares a row whose place in the list is no longer known', () => {
+		const { text, errors } = inMain(`const b = [3]; ${ROWS} rows[1] = b;
 			for (let i = 0, j = rows.length - 1; i < j; i++, j--) [rows[i], rows[j]] = [rows[j]!, rows[i]!];
 			b.push(6); console.log(rows.join());`);
-		expect(errors).not.toEqual([]);
+		expect(errors).toEqual([]);
+		expect(text).toMatch(/Dim b As SharedList/);
 	});
 });
 
