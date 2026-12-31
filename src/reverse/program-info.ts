@@ -25,11 +25,13 @@ import { ModuleUses } from './module-uses';
 
 export { declarationOf, isHelpersSource } from './file-header';
 import { asType, type Generics } from './desugar/type-parameters';
+import { constantKind } from './desugar/enum-values';
 import { find } from './desugar/rewrite';
 import type { Generic } from './shapes';
 import {
 	heldArray,
 	heldInVariant,
+	typeNamed,
 	VARIANT,
 	vbaTypeOf,
 	type TypeNames,
@@ -71,9 +73,14 @@ const isRecordAlias = (d: B.TSTypeAliasDeclaration): boolean =>
 /** The type of a variable as other modules see it. */
 const shared = (t: VbaType, handwritten: boolean): VbaType => (handwritten ? heldArray(t) : t);
 
-/** An enum of text, which is one public constant per member. */
-export const isStringEnum = (d: B.TSEnumDeclaration): boolean =>
-	d.members.some((m) => m.initializer?.type === 'StringLiteral');
+/** The type of an enum that is one public constant per member, by what its members hold. */
+const CONSTANTS = { text: typeNamed('String'), number: typeNamed('Double'), mixed: VARIANT };
+
+/** The constants of such an enum. */
+interface ConstantEnum {
+	readonly type: VbaType;
+	readonly names: ReadonlyMap<string, string>;
+}
 
 /** A class on the helpers' `VbForm` is a form module. */
 const extendsForm = (d: B.ClassDeclaration): boolean =>
@@ -91,7 +98,7 @@ export class ProgramInfo implements TypeNames {
 	private readonly fields = new Map<string, readonly B.Node[]>();
 	readonly enums = new Map<string, readonly string[]>();
 	/** Enums of strings, written as one constant per member: enum -> member -> constant name. */
-	readonly stringEnums = new Map<string, Map<string, string>>();
+	readonly constantEnums = new Map<string, ConstantEnum>();
 	/** The standard module each enum is in, which `Module.Color.Red` names; none for a class's. */
 	readonly enumModules = new Map<string, string>();
 	/** The factories of records, as `module.newPoint`, the module in lower case. */
@@ -219,10 +226,11 @@ export class ProgramInfo implements TypeNames {
 		}
 		if (d.type === 'TSEnumDeclaration') {
 			const members = d.members.map((m) => (m.id.type === 'Identifier' ? m.id.name : m.id.value));
-			if (isStringEnum(d)) {
+			const kind = constantKind(d);
+			if (kind) {
 				const constants = new Map<string, string>();
 				for (const m of members) constants.set(m, `${d.id.name}_${m}`);
-				this.stringEnums.set(lower(d.id.name), constants);
+				this.constantEnums.set(lower(d.id.name), { type: CONSTANTS[kind], names: constants });
 				return;
 			}
 			this.records.add(lower(d.id.name));
@@ -337,8 +345,8 @@ export class ProgramInfo implements TypeNames {
 		return this.records.has(lower(name));
 	}
 
-	isStringEnum(name: string): boolean {
-		return this.stringEnums.has(lower(name));
+	constantEnum(name: string): VbaType | null {
+		return this.constantEnums.get(lower(name))?.type ?? null;
 	}
 
 	alias(name: string): B.TSType | null {
@@ -428,7 +436,7 @@ export class ProgramInfo implements TypeNames {
 			} else if (d.type === 'TSEnumDeclaration' && !head.isClass) {
 				this.enumModules.set(lower(d.id.name), name);
 				// A class module cannot have the public constants that a string enum is.
-				others ||= handwritten && isStringEnum(d);
+				others ||= handwritten && constantKind(d) !== null;
 			}
 			if (d.type === 'ClassDeclaration' && d.id) classes.push(d);
 			else if (d.type === 'TSInterfaceDeclaration' && isMethodInterface(d)) interfaces.push(d);

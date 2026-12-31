@@ -3,6 +3,7 @@
 // constant beside it. `Color.Red` stays a member of the Enum.
 import type * as B from '@babel/types';
 import { declared, type HandFile, type Project } from './files';
+import { constantKind, memberName as nameOf } from './enum-values';
 import { exported, id, member, rewrite, typed, variable } from './rewrite';
 
 interface Enum {
@@ -12,10 +13,7 @@ interface Enum {
 	object: string | null;
 }
 
-const nameOf = (m: B.TSEnumMember): string => (m.id.type === 'Identifier' ? m.id.name : m.id.value);
-
-const isText = (e: B.TSEnumDeclaration): boolean =>
-	e.members.some((m) => m.initializer?.type === 'StringLiteral');
+const isText = (e: B.TSEnumDeclaration): boolean => constantKind(e) === 'text';
 
 /** Whether a name is read as a value there, and not as a type or a declaration. */
 function isValue(parent: B.Node | null, key: string): boolean {
@@ -56,13 +54,15 @@ const property = (key: B.Expression, value: B.Expression, computed: boolean): B.
 
 function objectOf(e: B.TSEnumDeclaration): B.ObjectExpression {
 	const own = (m: B.TSEnumMember): B.MemberExpression => member(id(e.id.name), nameOf(m));
-	const names = byValue(e.members).map((m) =>
+	// (`Kind.A = 'a'` has no name by its value.)
+	const numbers = e.members.filter((m) => m.initializer?.type !== 'StringLiteral');
+	const names = byValue(numbers).map((m) =>
 		property(own(m), { type: 'StringLiteral', value: nameOf(m) } as B.StringLiteral, true),
 	);
 	const values = e.members.map((m) => property(id(nameOf(m)), own(m), false));
 	return {
 		type: 'ObjectExpression',
-		properties: [...(isText(e) ? [] : names), ...values],
+		properties: [...names, ...values],
 	} as B.ObjectExpression;
 }
 

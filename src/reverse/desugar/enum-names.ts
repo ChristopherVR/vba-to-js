@@ -2,6 +2,7 @@
 // `Level.Mid`, and `Op.Add` beside a function `add`, which VBA has in one list. They get another name; the text that `Level[2]` gives stays, as it is made before.
 import type * as B from '@babel/types';
 import { isRefusedMember } from '../../bridge/vba-names';
+import { constantKind } from './enum-values';
 import type { Project } from './files';
 import { find, id, rewrite } from './rewrite';
 import { patternNames } from './steps/bindings';
@@ -34,8 +35,8 @@ export function enumNames(project: Project): void {
 	for (const { program } of project.files) {
 		const taken = ownNames(program);
 		for (const e of find(program, isEnum)) {
-			// (A member with a text is a constant of its own, `Kind_Name`.)
-			if (e.members.some((m) => m.initializer?.type === 'StringLiteral')) continue;
+			// (One constant per member is `Kind_Name`.)
+			if (constantKind(e)) continue;
 			const given = new Map<string, string>();
 			for (const m of e.members) {
 				const name = m.id.type === 'Identifier' ? m.id.name : m.id.value;

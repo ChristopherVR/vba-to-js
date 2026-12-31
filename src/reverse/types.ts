@@ -227,7 +227,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 		if (name === 'NullableString')
 			return { type: { ...scalar('String'), nullText: true }, unsupported: false };
 		// A type of the program can have the name of one of VBA's: `type Currency = 'EUR' | 'USD'`.
-		const isOwn = !!names.alias?.(name) || names.isStringEnum?.(name) || names.isRecordOrEnum(name);
+		const isOwn =
+			!!names.alias?.(name) || !!names.constantEnum?.(name) || names.isRecordOrEnum(name);
 		const vba = isOwn ? undefined : VBA_TYPE_OF_TS[name];
 		if (vba) return { type: scalar(vba, vba === 'Object'), unsupported: false };
 		const aliased = names.alias?.(name);
@@ -251,7 +252,8 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 				open.delete(aliased);
 			}
 		}
-		if (names.isStringEnum?.(name)) return { type: scalar('String'), unsupported: false };
+		const constants = names.constantEnum?.(name);
+		if (constants) return { type: constants, unsupported: false };
 		if (names.isRecordOrEnum(name)) return { type: scalar(vbaTypeName(name)), unsupported: false };
 		const applied = params.length > 0 && { args: params };
 		if (names.isBase?.(name))

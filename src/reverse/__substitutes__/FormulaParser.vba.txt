@@ -5,7 +5,7 @@
 ' warning substitute 1:1 VBA classes have no inheritance: TsTypeError is written with the members of TsError, and a variable declared as TsError is an Object
 ' warning substitute 110:1 VBA declares module variables before its procedures: this declaration is written at the top
 ' warning substitute 110:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
-' warning substitute 2:1 A string enum is one constant per member (Color.Red is Color_Red)
+' warning substitute 2:1 An enum of text, or of numbers no Long can hold, is one constant per member (Color.Red is Color_Red)
 ' warning substitute 8:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
 ' warning substitute 13:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
 ' warning substitute 19:1 A VBA class is a module of its own: Lexer is written as a class module beside this one

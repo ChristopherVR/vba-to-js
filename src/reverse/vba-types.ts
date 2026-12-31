@@ -189,7 +189,7 @@ export interface TypeNames {
 	/** Whether other classes of the program extend the class `name`. */
 	isBase?(name: string): boolean;
 	/** Whether `name` is an enum of strings (its members are String constants). */
-	isStringEnum?(name: string): boolean;
+	constantEnum?(name: string): VbaType | null;
 	/** The type a type alias stands for, when it is not a class or record name. */
 	alias?(name: string): B.TSType | null;
 	/** The class of a library an alias of `VbObject` stands for (`DAO.Recordset`). */

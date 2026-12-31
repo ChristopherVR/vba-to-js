@@ -13,14 +13,14 @@
 ' warning substitute 92:1 VBA declares module variables before its procedures: this declaration is written at the top
 ' warning substitute 1:1 VBA declares module variables before its procedures: this declaration is written at the top
 ' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
-' warning substitute 2:1 A string enum is one constant per member (Color.Red is Color_Red)
+' warning substitute 2:1 An enum of text, or of numbers no Long can hold, is one constant per member (Color.Red is Color_Red)
 ' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
-' warning substitute 6:1 A string enum is one constant per member (Color.Red is Color_Red)
+' warning substitute 6:1 An enum of text, or of numbers no Long can hold, is one constant per member (Color.Red is Color_Red)
 ' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 1:1 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 23:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
-' warning substitute 24:1 A string enum is one constant per member (Color.Red is Color_Red)
+' warning substitute 24:1 An enum of text, or of numbers no Long can hold, is one constant per member (Color.Red is Color_Red)
 ' warning substitute 28:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 29:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 30:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries

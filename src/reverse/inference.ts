@@ -433,8 +433,13 @@ export class TypeInference {
 	/** What `a ?? b` holds: `found ?? 'none'` is an object or a text. */
 	private coalesced(e: B.LogicalExpression): VbaType | null {
 		const t = this.kindOf(e.left);
-		if (!this.ctx.handwritten || !t || !this.kindOf(e.right)) return t;
-		return this.same(e.left, e.right);
+		if (!this.ctx.handwritten || !t) return t;
+		if (this.kindOf(e.right)) return this.same(e.left, e.right);
+		// (`c.error ?? c.value`: a text or whatever the value is.)
+		const none =
+			e.right.type === 'NullLiteral' ||
+			(e.right.type === 'Identifier' && e.right.name === 'undefined');
+		return none || t.object || t.list || t.array ? t : null;
 	}
 
 	/** The type of `a ?? b`: it can be undefined only when `b` can. */

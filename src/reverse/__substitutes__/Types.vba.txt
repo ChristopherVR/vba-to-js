@@ -1,6 +1,6 @@
 ' warning substitute 2:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
 ' warning substitute 4:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
-' warning substitute 15:1 A string enum is one constant per member (Color.Red is Color_Red)
+' warning substitute 15:1 An enum of text, or of numbers no Long can hold, is one constant per member (Color.Red is Color_Red)
 ' warning substitute 20:7 A const object of constants is one constant per property (Limits.max is Limits_max)
 ' warning substitute 27:23 A Map is a Scripting.Dictionary: instanceof Map is TypeName(x) = "Dictionary", which an object literal (a Dictionary too) also passes
 ' warning substitute 29:16 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"

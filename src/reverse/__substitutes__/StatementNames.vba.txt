@@ -1,0 +1,252 @@
+' warning substitute 2:1 A VBA class is a module of its own: Pen is written as a class module beside this one
+' warning substitute 27:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 60:39 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 62:41 map is a loop over the array, with the callback written in place
+' warning substitute 65:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 3:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 4:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' ==== StatementNames.bas
+Attribute VB_Name = "StatementNames"
+Private total As Double
+Public Sub go(ByVal n As Double, Optional ByVal by As Variant = 1)
+    total = total + n * by
+End Sub
+Public Sub line()
+    Debug.Print "line" & " " & CStr(total)
+End Sub
+Public Function mid(ByVal a As Double, ByVal b As Double) As Double
+    mid = (a + b) / 2
+End Function
+Public Sub error(ByVal message As String)
+    Debug.Print "error: " & message
+End Sub
+Public Sub main()
+    Call go(2)
+    Call go(-1, 3)
+    Call line
+    If total < 0 Then
+        Call go(5)
+    Else
+        Call line
+    End If
+    Call mid(1, 2)
+    Call error("a ""b"", (c)")
+    Dim pen As Pen
+    Set pen = New Pen
+    pen.go 3, "x", "y"
+    pen.line.name "z"
+    Debug.Print pen.error & " " & CStr(pen.width)
+    Dim width
+    width = Array(1, 2, 3)
+    Let width(1) = 5
+    Let width(0) = width(0) + 1
+    Let width(2) = width(2) + mid(2, 4)
+    Dim name As Variant
+    name = Array("a", "b")
+    Let name(0) = name(1)
+    TsSupport.ArrayPush name, "c"
+    Dim pens
+    pens = Array(New Pen, New Pen)
+    pens(1).go 2
+    Dim lines
+    lines = Array(pens)
+    lines(0)(0).name "q"
+    Dim property As Double
+    property = 1
+    property = property + 2
+    Dim mids As Object
+    Set mids = TsSupport.NewObject()
+    mids("a") = property
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(pens))
+    For i = LBound(pens) To UBound(pens)
+        Dim p As Pen
+        Set p = pens(i)
+        result = p.error
+        If IsObject(result) Then Set mapped(i - LBound(pens)) = result Else mapped(i - LBound(pens)) = result
+    Next
+    Debug.Print Join(width, ",") & " " & Join(name, ",") & " " & TsSupport.JoinText(mapped, "/") & " " & TsSupport.ToText(TsSupport.DictGet(mids, "a"))
+    Dim step As Variant
+    For Each step In Array(1, 2)
+        Call go(step)
+    Next
+    Call line
+    On Error GoTo Catch
+    Call error("first")
+    Err.Raise vbObjectError + 513, , "second"
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Dim eMessage As String
+    Dim eNumber As Long
+    eMessage = Err.Description
+    eNumber = Err.Number
+    Resume Caught
+Caught:
+    On Error GoTo 0
+    Call error(eMessage)
+Tried:
+End Sub
+' ==== Pen.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Pen"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Names that VBA reads as a statement of its own at the start of a line: go, line, name, width.
+Public width As Double
+Private marks As Variant
+Public Sub name(ByVal text As String)
+    TsSupport.ArrayPush marks, text
+End Sub
+Public Function line() As Pen
+    TsSupport.ArrayPush marks, TsSupport.StrRepeat("-", width)
+    Set line = Me
+End Function
+Public Sub go(ByVal steps As Double, ParamArray rest() As Variant)
+    width = steps
+    Call name("go(" & steps & ")")
+    Call line
+    Dim text As Variant
+    For Each text In rest
+        Call name(text)
+    Next
+End Sub
+Public Function error() As String
+    error = Join(marks, " ")
+End Function
+
+Private Sub Class_Initialize()
+    width = 1
+    marks = Array()
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Truncate the count before choosing the result, including for an empty string.
+Public Function StrRepeat(ByVal s As String, Optional ByVal repetitions As Variant) As String
+    Dim count As Double
+    If IsMissing(repetitions) Or IsEmpty(repetitions) Or IsNull(repetitions) Then Exit Function
+    If IsObject(repetitions) Then
+        If repetitions Is Nothing Then Exit Function
+    End If
+    If VarType(repetitions) = vbBoolean Then
+        If repetitions Then count = 1
+    Else
+        count = Fix(CDbl(repetitions))
+    End If
+    If count < 0 Then Err.Raise 5
+    If count = 0 Or Len(s) = 0 Then Exit Function
+    If count > Fix(2147483647# / Len(s)) Then Err.Raise 6
+    StrRepeat = Replace(Space$(CLng(count)), " ", s, 1, -1, vbBinaryCompare)
+End Function

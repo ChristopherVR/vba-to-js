@@ -5,6 +5,7 @@
 // Lines can also be captured instead of written (`capture`): a substitute that needs statements
 // before the one being written (a temporary for `a ?? b`, the loop of `xs.map(...)`) writes them
 // with the same writers, and the statement writer puts them out, at its own depth, first.
+import { legalStart } from './statement-starts';
 
 /** A comment ending in a line continuation (` _`). */
 const CONTINUES = /[ \t]_[ \t]*$/;
@@ -42,7 +43,8 @@ export class VbaWriter {
 	) {}
 
 	/** Writes one line at the current depth (a label or pragma line can ask for column 1). */
-	line(text: string, atColumnOne = false): void {
+	line(written: string, atColumnOne = false): void {
+		const text = atColumnOne ? written : legalStart(written);
 		if (LINE_BREAK.test(text)) throw new InvalidVbaOutput('a generated line contains a line break');
 		const capture = this.captures.at(-1);
 		if (capture) {

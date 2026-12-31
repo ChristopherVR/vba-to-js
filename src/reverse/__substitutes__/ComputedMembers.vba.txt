@@ -10,7 +10,7 @@
 ' warning substitute 4:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 5:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 6:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
-' warning substitute 7:1 A string enum is one constant per member (Color.Red is Color_Red)
+' warning substitute 7:1 An enum of text, or of numbers no Long can hold, is one constant per member (Color.Red is Color_Red)
 ' warning substitute 11:1 A VBA class is a module of its own: Box is written as a class module beside this one
 ' warning substitute 13:41 VBA's New takes no arguments: TsSupport.NewBox makes the Box and calls its Init
 ' warning substitute 27:1 A VBA class is a module of its own: Child is written as a class module beside this one

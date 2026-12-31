@@ -19,6 +19,7 @@ import { Decorators } from './decorators';
 import { defaultPatterns } from './default-patterns';
 import { enumNames } from './enum-names';
 import { enumObjects } from './enum-objects';
+import { enumValues } from './enum-values';
 import { ErrorObjects } from './errors';
 import { fetches } from './fetches';
 import { formatters } from './formatters';
@@ -78,6 +79,7 @@ export function desugar(
 	libraryTypes(project);
 	importedConstants(project);
 	constantCode(project);
+	enumValues(project);
 	enumObjects(project);
 	enumNames(project);
 	globals(project);

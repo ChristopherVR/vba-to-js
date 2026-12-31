@@ -179,7 +179,7 @@ export class ModuleWriter {
 			case 'VariableDeclaration':
 				return this.variables(s, d, visibility, moved);
 			case 'TSEnumDeclaration':
-				if (this.init.stringEnum(s, d, visibility)) return;
+				if (this.init.constantEnum(s, d, visibility)) return;
 				return this.enumeration(s, d, visibility);
 			case 'TSInterfaceDeclaration':
 				if (this.ctx.handwritten) return this.dropType(s);

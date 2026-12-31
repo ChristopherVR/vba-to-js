@@ -3495,3 +3495,307 @@ in 3  13
 Empty 92 
 in 3  424 
 Empty 92 
+=== nm_vba
+--- M standard
+Option Explicit
+Private Name(3) As Long, Width As New Collection
+Private Sub Go(ByVal n As Long)
+    Debug.Print "go"; n
+End Sub
+Private Sub Line()
+    Debug.Print "line"
+End Sub
+Sub Main()
+    Dim s As String, i As Long
+    Call Go(1)
+    If True Then Call Go(2) Else Call Line
+    Call Line
+    Let Name(1) = 5: Let Name(2) = Name(1) + 1
+    Width.Add Name(2)
+    s = "abc": Mid(s, 2, 1) = "X"
+    For i = 1 To 2: Call Go(i): Next
+    On Error Resume Next
+    Error 5
+    Debug.Print s; Width(1); Err.Number
+End Sub
+--- prints
+go 1 
+go 2 
+line
+go 1 
+go 2 
+aXc 6  5 
+=== rr_tree
+--- M standard
+Option Explicit
+Sub Main()
+    Dim t As New BST, v, s As String
+    For Each v In Array(50, 30, 70, 20, 40, 60, 80, 30): t.Insert v: Next
+    t.Walk s: Debug.Print s; t.Depth; t.Has(60); t.Has(65)
+    t.Delete 50: t.Delete 20: s = "": t.Walk s: Debug.Print s; t.Root.Key
+    Set t = Nothing
+End Sub
+--- BST class
+Option Explicit
+Public Root As TNode
+Public Sub Insert(ByVal k As Long)
+    Dim p As TNode
+    If Root Is Nothing Then Set Root = New TNode: Root.Key = k: Exit Sub
+    Set p = Root
+    Do
+        If k = p.Key Then p.Hits = p.Hits + 1: Exit Do
+        If k < p.Key Then
+            If p.L Is Nothing Then Set p.L = New TNode: p.L.Key = k: Exit Do
+            Set p = p.L
+        Else
+            If p.R Is Nothing Then Set p.R = New TNode: p.R.Key = k: Exit Do
+            Set p = p.R
+        End If
+    Loop
+End Sub
+Public Sub Walk(ByRef s As String, Optional ByVal n As TNode, Optional ByVal lvl As Integer)
+    If lvl = 0 Then Set n = Root
+    If n Is Nothing Then Exit Sub
+    Walk s, n.L, lvl + 1
+    s = s & n.Key & IIf(n.Hits > 0, "x" & n.Hits + 1, "") & "@" & lvl & " "
+    Walk s, n.R, lvl + 1
+End Sub
+Public Property Get Depth() As Long
+    Depth = D(Root)
+End Property
+Private Function D(n As TNode) As Long
+    If Not n Is Nothing Then D = 1 + IIf(D(n.L) > D(n.R), D(n.L), D(n.R))
+End Function
+Public Function Has(ByVal k As Long) As Boolean
+    Dim n As TNode: Set n = Root
+    While Not n Is Nothing And Not Has
+        If n.Key = k Then Has = True Else Set n = IIf(k < n.Key, n.L, n.R)
+    Wend
+End Function
+Public Sub Delete(ByVal k As Long)
+    Set Root = Rm(Root, k)
+End Sub
+Private Function Rm(ByVal n As TNode, ByVal k As Long) As TNode
+    Dim m As TNode
+    If n Is Nothing Then Exit Function
+    Set Rm = n
+    Select Case Sgn(k - n.Key)
+    Case -1: Set n.L = Rm(n.L, k)
+    Case 1: Set n.R = Rm(n.R, k)
+    Case 0
+        If n.L Is Nothing Then Set Rm = n.R: Exit Function
+        If n.R Is Nothing Then Set Rm = n.L: Exit Function
+        Set m = n.R
+        Do Until m.L Is Nothing: Set m = m.L: Loop
+        n.Key = m.Key: n.Hits = m.Hits
+        Set n.R = Rm(n.R, m.Key)
+    End Select
+End Function
+--- TNode class
+Public Key As Long, Hits As Long
+Public L As TNode, R As TNode
+--- prints
+20@2 30x2@1 40@2 50@0 60@2 70@1 80@2  3 TrueFalse
+30x2@1 40@2 60@0 70@1 80@2  60 
+=== rr_events
+--- M standard
+Option Explicit
+Public Log As String
+Sub Main()
+    Dim s As New Stock, w1 As New Watcher, w2 As New Watcher
+    w1.Init s, 10: w2.Init s, 2
+    s.Qty = 12: s.Qty = 9: s.Qty = 1: s.Qty = -4
+    Debug.Print Log; s.Qty
+    Set w1 = Nothing: s.Qty = 20: Debug.Print Log
+End Sub
+--- Stock class
+Option Explicit
+Public Event Changing(ByVal NewQty As Long, ByRef Cancel As Boolean)
+Public Event Changed(ByVal OldQty As Long)
+Private mQty As Long
+Public Property Get Qty() As Long: Qty = mQty: End Property
+Public Property Let Qty(ByVal v As Long)
+    Dim c As Boolean, o As Long
+    RaiseEvent Changing(v, c)
+    If c Then Exit Property
+    o = mQty: mQty = v
+    RaiseEvent Changed(o)
+End Property
+--- Watcher class
+Option Explicit
+Private WithEvents S As Stock
+Private lim As Long
+Public Sub Init(o As Stock, ByVal n As Long)
+    Set S = o: lim = n
+End Sub
+Private Sub S_Changing(ByVal NewQty As Long, Cancel As Boolean)
+    If NewQty < 0 Then Cancel = True: Log = Log & "!" & lim & " "
+End Sub
+Private Sub S_Changed(ByVal OldQty As Long)
+    If S.Qty < lim And OldQty >= lim Then Log = Log & lim & "<" & S.Qty & " "
+End Sub
+--- prints
+10<9 2<1 !10 !2  1 
+10<9 2<1 !10 !2 
+=== rr_flow
+--- M standard
+Option Explicit
+Private Function F(ByVal n As Long) As String
+    Dim i As Long
+    On n GoSub A, B
+    If n > 2 Then GoTo Fin
+    F = F & "."
+    Exit Function
+A:  F = F & "A": Return
+B:  F = F & "B": GoSub A: Return
+Fin:
+    For i = 10 To 1 Step -3
+        If i = 7 Then GoTo Nxt
+        F = F & i & ","
+Nxt: Next
+    Do: i = i + 1: If i Mod 4 = 0 Then Exit Do
+    Loop While i < 100
+    F = F & i
+End Function
+Sub Main()
+    Dim i As Long, x As Single, c As Currency
+    For i = 0 To 3: Debug.Print F(i); " ";: Next: Debug.Print
+    For x = 0 To 1 Step 0.25: Debug.Print x;: Next: Debug.Print x
+    For c = 1 To 0.5 Step -0.1: Debug.Print c;: Next: Debug.Print
+    i = 5: For i = i To i + 2: Debug.Print i;: Next: Debug.Print i
+    10 i = i - 1: If i > 5 Then GoTo 10
+    Debug.Print i: On Error GoTo 20
+    i = 1 \ 0
+20  Debug.Print "err"; Err.Number; Erl
+End Sub
+--- prints
+. A. BA. 10,4,1,0 
+ 0  0.25  0.5  0.75  1  1.25 
+ 1  0.9  0.8  0.7  0.6  0.5 
+ 5  6  7  8 
+ 5 
+err 11  10 
+=== q_queue
+--- M standard
+Option Explicit
+Sub Main()
+    Dim q As New PQ, x, i As Long
+    For Each x In Array("low", 5, "high", 1, "mid", 3, "high2", 1)
+        i = i + 1
+        If i Mod 2 Then
+            q.Label = x
+        Else
+            q.Push CLng(x)
+        End If
+    Next
+    Debug.Print q.Count; q
+    Do While q.Count
+        Debug.Print q.Pop; " ";
+    Loop
+    Debug.Print
+    On Error GoTo Bad
+    Debug.Print q.Pop
+    Exit Sub
+Bad:
+    Debug.Print Err.Number - vbObjectError; Err.Source; "|"; Err.Description
+End Sub
+--- PQ class
+Option Explicit
+Private Type Node
+    Pri As Long
+    Seq As Long
+    Text As String
+End Type
+Private h() As Node, n As Long, seq As Long
+Public Label As String
+Private Sub Class_Initialize()
+    ReDim h(1 To 2)
+End Sub
+Public Property Get Count() As Long
+    Count = n
+End Property
+Public Property Get Peek() As String
+Attribute Peek.VB_UserMemId = 0
+    If n Then Peek = h(1).Text
+End Property
+Private Function Less(a As Node, b As Node) As Boolean
+    If a.Pri <> b.Pri Then Less = a.Pri < b.Pri Else Less = a.Seq < b.Seq
+End Function
+Private Sub Swap(a As Node, b As Node)
+    Dim t As Node: t = a: a = b: b = t
+End Sub
+Public Sub Push(ByVal p As Long)
+    Dim i As Long
+    If n = UBound(h) Then ReDim Preserve h(1 To n * 2)
+    n = n + 1: seq = seq + 1
+    With h(n): .Pri = p: .Seq = seq: .Text = Label & "#" & seq: End With
+    i = n
+    Do While i > 1
+        If Not Less(h(i), h(i \ 2)) Then Exit Do
+        Swap h(i), h(i \ 2): i = i \ 2
+    Loop
+End Sub
+Public Function Pop() As String
+    Dim i As Long, c As Long
+    If n = 0 Then Err.Raise vbObjectError + 7, "PQ", "empty queue"
+    Pop = h(1).Text: h(1) = h(n): n = n - 1: i = 1
+    Do
+        c = i * 2: If c > n Then Exit Do
+        If c < n Then If Less(h(c + 1), h(c)) Then c = c + 1
+        If Not Less(h(c), h(i)) Then Exit Do
+        Swap h(c), h(i): i = c
+    Loop
+End Function
+--- prints
+ 4 high#2
+high#2 high2#4 mid#3 low#1 
+ 7 PQ|empty queue
+=== q_errors
+--- M standard
+Option Explicit
+Private depth As Integer
+Private Function Risky(ByVal n As Integer) As Variant
+    On Error GoTo EH
+    depth = depth + 1
+    Select Case n
+    Case 0: Risky = 1 / n
+    Case 1: Risky = CInt("x")
+    Case 2: Dim a(2) As Long: Risky = a(n + 1)
+    Case 3: Dim o As Object: Risky = o.Name
+    Case 4: Risky = CByte(300)
+    Case 5: Risky = Risky(0) & "!"
+    Case 6: Err.Raise 1234, "me", "custom"
+    Case 7: Error 53
+    Case Else: Risky = "ok"
+    End Select
+Done:
+    depth = depth - 1
+    Exit Function
+EH:
+    Risky = "E" & Err.Number & IIf(Len(Err.Source) > 0 And n = 6, Err.Source & Err.Description, "")
+    Resume Done
+End Function
+Private Sub Rethrow()
+    On Error GoTo EH
+    Err.Raise 9
+    Exit Sub
+EH:
+    Err.Raise Err.Number + 1000, "Rethrow", "wrapped: " & Err.Description
+End Sub
+Sub Main()
+    Dim i As Integer
+    For i = 0 To 8: Debug.Print Risky(i); " ";: Next
+    Debug.Print depth
+    On Error Resume Next
+    Rethrow
+    Debug.Print Err.Number; Err.Source; " "; Err.Description
+    Err.Clear
+    Dim x As Integer: x = 32767: x = x + 1
+    Debug.Print x; Err.Number; Err.Description: On Error GoTo 0
+    Debug.Print Err.Number; IsError(CVErr(2042)); CStr(CVErr(2042))
+End Sub
+--- prints
+E11 E13 E9 E91 E6 E11! E1234mecustom E53 ok  0 
+ 1009 Rethrow wrapped: Subscript out of range
+ 32767  6 Overflow
+ 0 TrueError 2042

@@ -9,7 +9,7 @@ import { namespaceUses } from './desugar/namespace-uses';
 import type { NameAllocator } from './names-alloc';
 import { START } from '../front/diagnostics';
 import { moduleNameProblem } from '../bridge/vba-names';
-import { isStringEnum } from './program-info';
+import { constantKind } from './desugar/enum-values';
 import {
 	FileExports,
 	identifier,
@@ -302,7 +302,7 @@ function isClassAlone({ program }: HandFile): boolean {
 		.filter(
 			(d) =>
 				!/^(?:ImportDeclaration|TSInterface|TSTypeAlias|TSEnum|Empty)/.test(d.type) ||
-				(d.type === 'TSEnumDeclaration' && isStringEnum(d)),
+				(d.type === 'TSEnumDeclaration' && constantKind(d) !== null),
 		);
 	return held.length === 1 && held[0]?.type === 'ClassDeclaration';
 }

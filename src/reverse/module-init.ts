@@ -228,20 +228,19 @@ export class ModuleInit {
 		return out;
 	}
 
-	/** A string enum: one constant per member. */
-	stringEnum(s: B.Statement, d: B.TSEnumDeclaration, visibility: string): boolean {
-		const constants = this.ctx.program.stringEnums.get(d.id.name.toLowerCase());
-		if (!constants) return false;
-		this.ctx.substitute(d, 'A string enum is one constant per member (Color.Red is Color_Red)');
-		let previous: number | null = null;
+	/** An enum of other values than a Long's: one constant per member. */
+	constantEnum(s: B.Statement, d: B.TSEnumDeclaration, visibility: string): boolean {
+		const found = this.ctx.program.constantEnums.get(d.id.name.toLowerCase());
+		if (!found) return false;
+		const as = found.type.name === 'Double' ? ' As Double' : '';
+		this.ctx.substitute(
+			d,
+			'An enum of text, or of numbers no Long can hold, is one constant per member (Color.Red is Color_Red)',
+		);
 		const lines = d.members.map((m) => {
 			const key = m.id.type === 'Identifier' ? m.id.name : m.id.value;
-			const name = constants.get(key) ?? key;
-			let value: string;
-			if (m.initializer) value = this.st.x.text(m.initializer);
-			else value = String((previous = (previous ?? -1) + 1));
-			if (m.initializer?.type === 'NumericLiteral') previous = m.initializer.value;
-			return `${visibility} Const ${name} = ${value}`;
+			const name = found.names.get(key) ?? key;
+			return `${visibility} Const ${name}${as} = ${m.initializer ? this.st.x.text(m.initializer) : 0}`;
 		});
 		this.st.line(s, ...lines);
 		return true;

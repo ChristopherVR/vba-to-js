@@ -169,9 +169,9 @@ export class ModuleContext {
 		if (split <= 0) {
 			// `this.Area()` in a class with `IShape_Area`.
 			const of = self
-				? this.info.cls?.implements.filter((i) =>
-						this.program.classes.get(lower(i))?.members.has(lower(name)),
-					).at(-1)
+				? this.info.cls?.implements
+						.filter((i) => this.program.classes.get(lower(i))?.members.has(lower(name)))
+						.at(-1)
 				: undefined;
 			return of ? `${of}_${name}` : name;
 		}
@@ -273,8 +273,8 @@ export class ProcedureContext {
 		}
 		const found = local ?? this.module.globals.get(key);
 		// `const color = Color.Red`: another name in TypeScript, and the same one in VBA.
-		const { enums, stringEnums } = this.module.program;
-		const isOther = this.module.handwritten && (enums.has(key) || stringEnums.has(key));
+		const { enums, constantEnums } = this.module.program;
+		const isOther = this.module.handwritten && (enums.has(key) || constantEnums.has(key));
 		return found && isOther && !this.spelled(found, name) ? undefined : found;
 	}
 

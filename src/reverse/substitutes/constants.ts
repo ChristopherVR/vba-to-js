@@ -1,10 +1,10 @@
 // Members that are constants of a module: a property of a `const` object written as one constant
-// per property (`Limits.max` is `Limits_max`, see module-init.ts), and a member of a string enum
-// (`Color.Red` is `Color_Red`). A constant of another module is qualified with its module.
+// per property (`Limits.max` is `Limits_max`, see module-init.ts), and a member of an enum of
+// constants (`Color.Red` is `Color_Red`). A constant of another module is qualified with its module.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, type Out } from '../syntax';
-import { typeNamed, type VbaType } from '../types';
+import type { VbaType } from '../types';
 
 export class ModuleConstants {
 	constructor(private readonly x: ExpressionWriter) {}
@@ -29,10 +29,10 @@ export class ModuleConstants {
 		if (own) return { name: own, type: null };
 		const imported = this.x.ctx.imported.get(o.name);
 		const enumName = imported?.name ?? o.name;
-		const members = this.x.ctx.program.stringEnums.get(enumName.toLowerCase());
-		const member = members?.get(key);
-		if (!member) return null;
-		return { name: imported ? `${imported.module}.${member}` : member, type: typeNamed('String') };
+		const found = this.x.ctx.program.constantEnums.get(enumName.toLowerCase());
+		const member = found?.names.get(key);
+		if (!found || !member) return null;
+		return { name: imported ? `${imported.module}.${member}` : member, type: found.type };
 	}
 
 	member(e: B.MemberExpression | B.OptionalMemberExpression): Out | null {
