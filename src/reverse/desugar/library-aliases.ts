@@ -6,7 +6,7 @@ import { plain } from '../array-changes';
 import { declared, type Project } from './files';
 import { isMember, memberName } from './methods';
 import { call, find, id, member, rewrite } from './rewrite';
-import { Bindings } from './steps/bindings';
+import { Bindings, patternNames } from './steps/bindings';
 
 /** The objects of the library that have only functions and constants. */
 const HOLDERS = /^(?:Math|Object|JSON|console|Number|String|Array|Date|Promise|Reflect)$/;
@@ -30,7 +30,7 @@ class LibraryAliases {
 				program.body.flatMap((s) => (s.type === 'ExportNamedDeclaration' ? [declared(s)] : [])),
 			);
 			rewrite(program, (n) =>
-				n.type === 'VariableDeclaration' && n.kind === 'const' && !kept.has(n as B.Statement)
+				n.type === 'VariableDeclaration' && this.isFixed(n) && !kept.has(n as B.Statement)
 					? this.declaration(n)
 					: undefined,
 			);
@@ -48,6 +48,14 @@ class LibraryAliases {
 
 	private isFree(e: B.Node, names: RegExp): e is B.Identifier {
 		return e.type === 'Identifier' && names.test(e.name) && !this.files.some((all) => all.of(e));
+	}
+
+	/** Whether nothing gives the names of a declaration another value. */
+	private isFixed(n: B.VariableDeclaration): boolean {
+		if (n.kind === 'const') return true;
+		const names = n.declarations.flatMap((d) => patternNames(d.id));
+		const all = names.map((name) => this.files.map((f) => f.of(name)).find((b) => b));
+		return all.every((b) => b && !b.uses.some((u) => u.write));
 	}
 
 	/** Takes the names a declaration gives to the library out of it. */

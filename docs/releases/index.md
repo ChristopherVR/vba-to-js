@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.261](./0.1.261) | 2027-01-02 | Older JavaScript: constructors without `new`, names on `module.exports`, null defaults |
 | [0.1.260](./0.1.260) | 2027-01-02 | Node's fs, path, assert, util and os in VBA, pattern results, enum names in Excel      |
 | [0.1.259](./0.1.259) | 2027-01-02 | Functions given their `this`, EventEmitter, members of subclasses, prototype mixins    |
 | [0.1.258](./0.1.258) | 2027-01-01 | Functions that call themselves by name, lists in inner functions, deep copies, dates   |

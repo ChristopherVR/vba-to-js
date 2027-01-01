@@ -87,8 +87,10 @@ export class Bindings {
 	constructor(root: B.Node) {
 		const scope: Scope = { names: new Map(), parent: null, fns: [], loop: null };
 		this.top = scope.names;
-		if (root.type === 'Program') this.block(root.body, scope);
-		else this.walk(root, null, '', scope, null);
+		if (root.type === 'Program') {
+			this.vars(root, scope);
+			this.block(root.body, scope);
+		} else this.walk(root, null, '', scope, null);
 	}
 
 	/** The binding an identifier uses or declares. */

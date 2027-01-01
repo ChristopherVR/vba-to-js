@@ -202,3 +202,20 @@ export function signatures(
 			if (p.type === 'Identifier') m.params.push(copyOf(p));
 	}
 }
+
+/** What methods read and store on `this`: a field that only `this.seen = ...` makes is one too. */
+export function ownNames(methods: readonly B.ObjectMethod[]): Set<string> {
+	const names = new Set<string>();
+	for (const m of methods)
+		rewrite(m.body, (n) => {
+			if (isFunction(n) && n.type !== 'ArrowFunctionExpression') return false;
+			if (n.type !== 'MemberExpression' && n.type !== 'OptionalMemberExpression') return undefined;
+			const { object, property, computed } = n;
+			if (object.type !== 'ThisExpression' || computed || property.type !== 'Identifier')
+				return undefined;
+			if (!/^(?:constructor|hasOwnProperty|toString|valueOf)$/.test(property.name))
+				names.add(property.name);
+			return undefined;
+		});
+	return names;
+}

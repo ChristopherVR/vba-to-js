@@ -20,6 +20,7 @@ import {
 	held,
 	methodNames,
 	named,
+	ownNames,
 	replace,
 	signatures,
 	usesThis,
@@ -320,6 +321,12 @@ export class ObjectClasses {
 			const t = { type: 'TSTypeReference', typeName: id(owner.name) } as B.TSTypeReference;
 			field(owner.key, self(), true, t);
 		}
+		if (this.file.untyped)
+			for (const key of ownNames(methods))
+				if (!o.properties.some((p) => keyName(p) === key) && !body.some((m) => keyName(m) === key))
+					body.unshift({
+						...{ type: 'ClassProperty', key: id(key), value: null, accessibility: 'public' },
+					} as unknown as B.ClassProperty);
 		for (const m of methods)
 			body.push({ ...m, type: 'ClassMethod', static: false } as unknown as B.ClassMethod);
 		if (params.length)

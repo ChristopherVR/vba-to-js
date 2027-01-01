@@ -288,7 +288,9 @@ export class ParameterWriter {
 		maybeEmpty: boolean,
 	): string {
 		// `whole = [9]` says what it is as well as a type does.
-		const given = left.typeAnnotation ? null : this.st.x.kindOf(right);
+		// (`d = null` says nothing: a call may give a number.)
+		const isOpen = !left.typeAnnotation && right.type === 'NullLiteral';
+		const given = left.typeAnnotation || isOpen ? null : this.st.x.kindOf(right);
 		if (given?.object || given?.list) t = given;
 		const type: VbaType = t.object || t.list ? t : VARIANT;
 		this.proc.declare(left.name, { vbaName: name, type, ref: false }, left);
@@ -302,7 +304,7 @@ export class ParameterWriter {
 		);
 		this.setup.push((st) => {
 			// Without a type, the parameter has that of its default.
-			const known = left.typeAnnotation || t.list ? t : (st.x.kindOf(right) ?? t);
+			const known = left.typeAnnotation || t.list || isOpen ? t : (st.x.kindOf(right) ?? t);
 			const missing = isMissing(name, known);
 			const test = maybeEmpty ? `${missing} Or IsEmpty(${name})` : missing;
 			const back = checkpoint(st.x);

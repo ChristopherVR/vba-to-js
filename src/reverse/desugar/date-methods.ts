@@ -7,7 +7,7 @@
 import type * as B from '@babel/types';
 import type { HandFile, Project } from './files';
 import { membersOf } from './library-methods';
-import { find, id, rewrite, store } from './rewrite';
+import { find, id, member, rewrite, self, store } from './rewrite';
 import { Bindings, type Binding } from './steps/bindings';
 import { support, typeRef } from './support-call';
 
@@ -42,10 +42,11 @@ export type DateCall = (B.CallExpression | B.OptionalCallExpression) & { ofDate?
 
 /** Methods that only a Date has. */
 const METHOD =
-	/^(?:get(?:UTC)?(?:FullYear|Month|Date|Day|Hours|Minutes|Seconds|Milliseconds)|getTime|getTimezoneOffset|toISOString|toDateString)$/;
+	/^(?:[gs]et(?:UTC)?(?:FullYear|Month|Date|Hours|Minutes|Seconds|Milliseconds)|get(?:UTC)?Day|[gs]etTime|getTimezoneOffset|toISOString|toDateString)$/;
 
 export function dateMethods(project: Project): void {
 	const own = membersOf(project);
+	fieldSetters(project);
 	for (const file of project.files) {
 		setters(file);
 		rewrite(file.program, (n) => {
@@ -53,8 +54,7 @@ export function dateMethods(project: Project): void {
 			const c = n.callee;
 			if (c.type !== 'MemberExpression' && c.type !== 'OptionalMemberExpression') return;
 			if (c.computed || c.property.type !== 'Identifier') return;
-			if (METHOD.test(c.property.name) && !own.has(c.property.name))
-				(n as DateCall).ofDate = true;
+			if (METHOD.test(c.property.name) && !own.has(c.property.name)) (n as DateCall).ofDate = true;
 		});
 	}
 }
@@ -78,12 +78,63 @@ function setters({ program }: HandFile): void {
 		if (!own.has(n)) return;
 		const { callee, arguments: args } = n as B.CallExpression;
 		const { name } = (callee as B.MemberExpression).object as B.Identifier;
-		const field = fieldOf(n) as string;
-		const made = field
-			? support('DateWith', [id(name), text(field), ...args], typeRef('Date'))
-			: ({ type: 'NewExpression', callee: id('Date'), arguments: args } as B.NewExpression);
-		return store(id(name), made);
+		return changed(n, () => id(name), args);
 	});
+}
+
+/** The store that a setter of the Date in a place stands for. */
+function changed(
+	n: B.Node,
+	place: () => B.LVal & B.Expression,
+	args: B.CallExpression['arguments'],
+) {
+	const field = fieldOf(n) as string;
+	const made = field
+		? support('DateWith', [place(), text(field), ...args], typeRef('Date'))
+		: ({ type: 'NewExpression', callee: id('Date'), arguments: args } as B.NewExpression);
+	return store(place(), made);
+}
+
+/** The field in `this.at`. */
+const ownField = (n: B.Node | null | undefined): string | null =>
+	n?.type === 'MemberExpression' && !n.computed && n.property.type === 'Identifier'
+		? n.property.name
+		: null;
+
+/** `this.at.setDate(...)`, where the program gives every `at` a Date of its own and no one else gets it. */
+function fieldSetters({ files }: Project): void {
+	const open = new Set<string>();
+	for (const { program } of files)
+		for (const c of find(program, (n): n is B.CallExpression => fieldOf(n) !== null)) {
+			const { object } = c.callee as B.MemberExpression;
+			const name = ownField(object);
+			if (name && (object as B.MemberExpression).object.type === 'ThisExpression') open.add(name);
+		}
+	if (!open.size) return;
+	for (const { program } of files)
+		rewrite(program, (n, parent) => {
+			if (n.type === 'ClassProperty' && n.value && !isNewDate(n.value))
+				open.delete(n.key.type === 'Identifier' ? n.key.name : '');
+			if (n.type === 'ObjectProperty' && n.key.type === 'Identifier') open.delete(n.key.name);
+			const name = ownField(n);
+			if (!name || !parent || !open.has(name)) return;
+			const isGiven = parent.type === 'AssignmentExpression' && parent.left === n;
+			const isOut =
+				parent.type === 'ReturnStatement' ||
+				parent.type === 'ArrowFunctionExpression' ||
+				keeps(parent, n);
+			if (isGiven ? !isNewDate(parent.right) : isOut) open.delete(name);
+		});
+	for (const { program } of files)
+		rewrite(program, (n) => {
+			if (fieldOf(n) === null) return undefined;
+			const { callee, arguments: args } = n as B.CallExpression;
+			const { object } = callee as B.MemberExpression;
+			const name = ownField(object);
+			if (!name || !open.has(name)) return undefined;
+			if ((object as B.MemberExpression).object.type !== 'ThisExpression') return undefined;
+			return changed(n, () => member(self(), name), args);
+		});
 }
 
 /** Whether every value of a variable is a Date made for it. */

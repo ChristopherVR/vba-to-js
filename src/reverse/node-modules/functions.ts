@@ -128,6 +128,8 @@ class Asking {
 			if (!asked(n.init, this.isNode)) continue;
 			if (n.id.type === 'Identifier') this.whole.add(n.id.name);
 			if (n.id.type !== 'ObjectPattern') continue;
+			// (A name that nothing uses need not be known.)
+			n.id.properties = n.id.properties.filter((p) => this.isUsed(p));
 			// `const { strict: assert } = require('assert')`
 			const [only, more] = n.id.properties;
 			const isWhole = only?.type === 'ObjectProperty' && same[keyName(only) ?? ''] === '';
@@ -164,6 +166,18 @@ class Asking {
 	}
 
 	private readonly patterns = new Set<B.Node>();
+
+	private isUsed(p: B.ObjectProperty | B.RestElement): boolean {
+		if (p.type !== 'ObjectProperty' || p.value.type !== 'Identifier') return true;
+		const { name } = p.value;
+		// (Once more as the key, in `{ readFileSync }`.)
+		const own = find(p, (n): n is B.Identifier => n.type === 'Identifier' && n.name === name);
+		const all = find(
+			this.program,
+			(n): n is B.Identifier => n.type === 'Identifier' && n.name === name,
+		);
+		return all.length > own.length;
+	}
 
 	private isWhole(n: B.Node): boolean {
 		return (

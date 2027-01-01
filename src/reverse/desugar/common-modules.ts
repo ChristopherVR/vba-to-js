@@ -4,10 +4,16 @@ import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import type { NameAllocator } from '../names-alloc';
 import { declared, moduleName, type HandFile } from './files';
-import { find, id, keyName, rewrite, variable } from './rewrite';
+import { find, id, keyName, member, rewrite, variable } from './rewrite';
 
 /** Whether a module gives one value, or values by name. */
-type Shape = 'one' | 'named';
+type Kind = 'one' | 'named';
+
+interface Shape {
+	readonly kind: Kind;
+	/** The names put on the one value, and whether they are the value itself (`exports.default`). */
+	readonly also: ReadonlyMap<string, boolean>;
+}
 
 const isMember = (n: B.Node | null | undefined): n is B.MemberExpression =>
 	n?.type === 'MemberExpression';
@@ -40,7 +46,9 @@ export function commonModules(files: readonly HandFile[], names: NameAllocator):
 	const shapes = new Map<string, Shape>();
 	for (const file of files) {
 		const isModule = file.program.body.some((s) => s.type === 'ExportNamedDeclaration');
-		const shape = new Exports(file, names).run() ?? (isModule ? 'named' : null);
+		const shape =
+			new Exports(file, names).run() ??
+			(isModule ? ({ kind: 'named', also: new Map() } satisfies Shape) : null);
 		if (shape) shapes.set(moduleName(file.fileName).toLowerCase(), shape);
 	}
 	if (shapes.size) for (const file of files) imports(file, shapes, names);
@@ -49,7 +57,10 @@ export function commonModules(files: readonly HandFile[], names: NameAllocator):
 class Exports {
 	private readonly out: B.Statement[] = [];
 	private readonly own: Set<string>;
-	private shape: Shape | null = null;
+	private shape: Kind | null = null;
+	private readonly also = new Map<string, boolean>();
+	/** The name of the one value in this file. */
+	private one: string | null = null;
 
 	constructor(
 		private readonly file: HandFile,
@@ -78,10 +89,13 @@ class Exports {
 		program.body = this.out;
 		rewrite(program, (n) => {
 			const name = exportedName(n);
+			if (name && this.one && this.also.has(name))
+				return this.also.get(name) ? id(this.one) : member(id(this.one), name);
+			if (this.one && isWhole(n)) return id(this.one);
 			const local = name ? said.get(name) : undefined;
 			return local ? id(local) : undefined;
 		});
-		return this.shape;
+		return { kind: this.shape, also: this.also };
 	}
 
 	/** `module.exports = ...` or `exports.total = ...`; false for any other statement. */
@@ -89,6 +103,14 @@ class Exports {
 		let e = plain(s.expression);
 		if (e.type !== 'AssignmentExpression' || e.operator !== '=') return false;
 		const name = exportedName(e.left);
+		if (name && this.one) {
+			// `module.exports = Queue; module.exports.version = '1.2';`
+			const value = plain(e.right);
+			const isSelf = isWhole(value) || named(value, this.one);
+			this.also.set(name, isSelf);
+			if (!isSelf) this.out.push(s);
+			return true;
+		}
 		if (name) {
 			this.shape ??= 'named';
 			if (name !== '__esModule') said.set(name, this.give(name, e.right, s));
@@ -104,6 +126,13 @@ class Exports {
 			const name = (value as B.FunctionExpression).id?.name;
 			const isOwn = name !== undefined && !this.own.has(name);
 			const kind = isOwn && /^(?:Function|Class)Expression$/.test(value.type);
+			if (value.type === 'Identifier' && this.own.has(value.name)) this.one = value.name;
+			else if (kind) this.one = name;
+			else if (this.addsNames()) {
+				this.one = this.names.fresh(moduleName(this.file.fileName) || 'lib');
+				this.out.push(Object.assign(variable('const', this.one, e.right), { loc: s.loc }));
+				e.right = id(this.one);
+			}
 			this.out.push({
 				...{ type: 'ExportDefaultDeclaration', loc: s.loc },
 				declaration: kind
@@ -122,6 +151,14 @@ class Exports {
 			said.set(key, this.give(key, given, s));
 		}
 		return true;
+	}
+
+	/** Whether the file puts names on what it gives: `module.exports.version = ...`. */
+	private addsNames(): boolean {
+		return this.file.program.body.some((s) => {
+			const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
+			return e?.type === 'AssignmentExpression' && !!exportedName(e.left);
+		});
 	}
 
 	/** Exports a value under a name; the name it has in this file. */
@@ -161,20 +198,23 @@ function imports(
 ): void {
 	const out: B.Statement[] = [];
 	const whole = new Map<string, string>();
+	const locals = new Map<string, string>();
 	const add = (path: string, specifiers: B.Node[]): void => {
 		out.push({
 			...{ type: 'ImportDeclaration', importKind: 'value', attributes: [] },
 			...{ source: { type: 'StringLiteral', value: path }, specifiers },
 		} as unknown as B.ImportDeclaration);
 	};
-	const shapeOf = (path: string): Shape | undefined =>
+	const found = (path: string): Shape | undefined =>
 		shapes.get(moduleName(path).toLowerCase() || '');
+	const shapeOf = (path: string): Kind | undefined => found(path)?.kind;
 	/** The name that stands for a whole module. */
 	const module = (path: string, name?: string): string => {
 		const known = whole.get(path);
 		if (known && !name) return known;
 		const local = name ?? names.fresh(moduleName(path) || 'lib');
 		whole.set(path, local);
+		locals.set(local, path);
 		const type = shapeOf(path) === 'one' ? 'ImportDefaultSpecifier' : 'ImportNamespaceSpecifier';
 		add(path, [{ type, local: id(local) } as B.Node]);
 		return local;
@@ -187,20 +227,40 @@ function imports(
 			return [];
 		}
 		if (s.type !== 'VariableDeclaration') return [s];
-		const left = s.declarations.filter((v) => {
+		const left = s.declarations.flatMap((v): B.VariableDeclarator[] => {
 			const path = required(v.init);
 			if (path && shapeOf(path)) {
+				const also = found(path)?.also;
 				if (v.id.type === 'Identifier') module(path, v.id.name);
-				else if (v.id.type === 'ObjectPattern' && shapeOf(path) === 'named') {
+				else if (v.id.type === 'ObjectPattern' && also?.size) {
+					// `const { Queue, version } = require('./queue');` of the one value and its names.
+					v.id.properties = v.id.properties.filter((p) => {
+						const isSelf = p.type === 'ObjectProperty' && also.get(keyName(p) ?? '');
+						if (!isSelf || p.value.type !== 'Identifier') return true;
+						module(path, p.value.name);
+						return false;
+					});
+					const rest = v.id.properties;
+					const of = rest.length ? module(path) : '';
+					// (`Queue.version` is of the class; `Queue` by itself would be a value.)
+					const parts = rest.map((p) =>
+						p.type === 'ObjectProperty' && p.value.type === 'Identifier' && keyName(p)
+							? { ...v, id: p.value, init: member(id(of), keyName(p) as string) }
+							: null,
+					);
+					if (parts.every((p) => !!p)) return parts;
+					v.init = id(of);
+					return [v];
+				} else if (v.id.type === 'ObjectPattern' && shapeOf(path) === 'named') {
 					const parts = v.id.properties.map((p) =>
 						p.type === 'ObjectProperty' && p.value.type === 'Identifier' && keyName(p)
 							? { name: keyName(p) as string, local: p.value.name }
 							: null,
 					);
-					if (!parts.every((p) => !!p)) return true;
+					if (!parts.every((p) => !!p)) return [v];
 					for (const p of parts) one(path, p.name, p.local);
-				} else return true;
-				return false;
+				} else return [v];
+				return [];
 			}
 			// `const Basket = require('./lib').Basket;`
 			const e = v.init && plain(v.init);
@@ -208,16 +268,26 @@ function imports(
 			const name = isMember(e)
 				? keyName({ key: e.property, computed: e.computed } as unknown as B.Node)
 				: null;
-			if (!from || !name || v.id.type !== 'Identifier' || shapeOf(from) !== 'named') return true;
+			if (from && name && v.id.type === 'Identifier' && found(from)?.also.get(name)) {
+				module(from, v.id.name);
+				return [];
+			}
+			if (!from || !name || v.id.type !== 'Identifier' || shapeOf(from) !== 'named') return [v];
 			one(from, name, v.id.name);
-			return false;
+			return [];
 		});
 		s.declarations = left;
 		return left.length ? [s] : [];
 	});
 	rewrite(program, (n) => {
 		const path = n.type === 'CallExpression' ? required(n) : null;
-		return path && shapeOf(path) ? id(module(path)) : undefined;
+		if (path && shapeOf(path)) return id(module(path));
+		// `Queue.default`, where the module says that this is `Queue` itself.
+		if (!isMember(n) || n.object.type !== 'Identifier') return undefined;
+		const { name } = n.object;
+		const of = locals.get(name);
+		const key = keyName({ key: n.property, computed: n.computed } as unknown as B.Node);
+		return of && found(of)?.also.get(key ?? '') ? id(name) : undefined;
 	});
 	program.body.unshift(...out);
 }

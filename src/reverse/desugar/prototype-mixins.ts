@@ -44,11 +44,11 @@ function copied(s: B.Statement): B.Statement {
 /** What a prototype gets under a name, as the member of a class. */
 export function memberOf(
 	name: string,
-	value: B.Node,
+	value: B.Node | null,
 	isStatic: boolean,
 ): B.ClassBody['body'][number] {
-	const shared = { key: id(name), static: isStatic, computed: false, loc: value.loc };
-	if (value.type === 'FunctionExpression' || value.type === 'ObjectMethod') {
+	const shared = { key: id(name), static: isStatic, computed: false, loc: value?.loc };
+	if (value?.type === 'FunctionExpression' || value?.type === 'ObjectMethod') {
 		const { params, body, async, generator } = value;
 		const kind = value.type === 'ObjectMethod' ? value.kind : 'method';
 		return { ...{ type: 'ClassMethod', kind, params, body, async, generator }, ...shared } as never;
@@ -104,6 +104,60 @@ export function prototypeMixins({ program }: HandFile): void {
 	);
 }
 
+/** Whether a value is the same wherever the file works it out: a literal or a function. */
+export function standsAlone(value: B.Node): boolean {
+	return (
+		isFunction(value) ||
+		!find(value, (n): n is B.Node =>
+			/^(?:Identifier|ThisExpression|CallExpression|NewExpression)$/.test(n.type),
+		).some((n) => !isKeyOnly(n, value))
+	);
+}
+
+/** The name of a property in a literal, which is no variable. */
+function isKeyOnly(n: B.Node, value: B.Node): boolean {
+	return find(value, (p): p is B.ObjectProperty => p.type === 'ObjectProperty').some(
+		(p) => p.key === n && !p.computed && !p.shorthand,
+	);
+}
+
+/** `static level;`, which a statement further on gives its value. */
+export const openStatic = (name: string): B.ClassBody['body'][number] => memberOf(name, null, true);
+
+/** `P.prototype.twice = function () { ... };` after `class P {}`. */
+function methodOf(
+	s: B.Statement,
+	classes: ReadonlyMap<string, B.ClassDeclaration>,
+): { cls: B.ClassDeclaration; name: string; value: B.Node } | null {
+	const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
+	if (e?.type !== 'AssignmentExpression' || e.operator !== '=') return null;
+	if (e.left.type !== 'MemberExpression' || e.left.computed) return null;
+	const cls = classes.get(ofPrototype(e.left.object));
+	const value = plain(e.right);
+	return cls && value.type === 'FunctionExpression'
+		? { cls, name: nameOf(e.left.property), value }
+		: null;
+}
+
+/** `Log.level = 2;` after `class Log {}`, where the class does not say `static level` itself. */
+function staticOf(
+	s: B.Statement,
+	classes: ReadonlyMap<string, B.ClassDeclaration>,
+): { cls: B.ClassDeclaration; name: string; value: B.Node } | null {
+	const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
+	if (e?.type !== 'AssignmentExpression' || e.operator !== '=') return null;
+	if (e.left.type !== 'MemberExpression' || e.left.computed) return null;
+	const cls = classes.get(nameOf(e.left.object));
+	const name = nameOf(e.left.property);
+	if (!cls || !name || name === 'prototype') return null;
+	// (One that a base says may have a setter.)
+	for (let at: B.ClassDeclaration | undefined = cls; at; at = classes.get(nameOf(at.superClass))) {
+		if (at.body.body.some((m) => keyName(m) === name)) return null;
+		if (at.superClass && !classes.has(nameOf(at.superClass))) return null;
+	}
+	return { cls, name, value: plain(e.right) };
+}
+
 /** Gives a class the members that `Object.assign(Box.prototype, { ... })` puts on its prototype. */
 export function classMixins({ program }: HandFile): void {
 	const classes = new Map<string, B.ClassDeclaration>();
@@ -112,6 +166,19 @@ export function classMixins({ program }: HandFile): void {
 		if (d.type === 'ClassDeclaration' && d.id) classes.set(d.id.name, d);
 	}
 	program.body = program.body.filter((s) => {
+		const own = staticOf(s, classes);
+		if (own) {
+			const isAlone = standsAlone(own.value);
+			own.cls.body.body.push(isAlone ? memberOf(own.name, own.value, true) : openStatic(own.name));
+			return !isAlone;
+		}
+		const method = methodOf(s, classes);
+		if (method) {
+			const { cls, name, value } = method;
+			cls.body.body = cls.body.body.filter((m) => keyName(m) !== name);
+			cls.body.body.push(memberOf(name, value, false));
+			return false;
+		}
 		const [to, from] = assigned(s)?.arguments ?? [];
 		const cls = classes.get(ofPrototype(to));
 		if (!cls || !isLiteral(from) || from.properties.some((p) => p.type === 'SpreadElement'))

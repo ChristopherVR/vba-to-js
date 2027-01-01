@@ -3,24 +3,25 @@
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import { withoutUtil } from './common-modules';
-import { callable, withNew } from './calls-without-new';
+import { withNew } from './calls-without-new';
+import {
+	callsOfBase,
+	constructorOf,
+	isMember,
+	memberName,
+	nameOf,
+	ofPrototype,
+	usesThis,
+} from './constructor-bodies';
 import { declared, type HandFile } from './files';
-import { classMixins, memberOf, prototypeMixins } from './prototype-mixins';
-import { find, id, isFunction, keyName, member, rewrite } from './rewrite';
-
-type Member = B.MemberExpression;
-
-const isMember = (n: B.Node | null | undefined): n is Member => n?.type === 'MemberExpression';
-
-const nameOf = (n: B.Node | null | undefined): string | null =>
-	n?.type === 'Identifier' ? n.name : null;
-
-const memberName = (e: Member): string | null =>
-	keyName({ key: e.property, computed: e.computed } as unknown as B.Node);
-
-/** `Box` of `Box.prototype`. */
-const ofPrototype = (e: B.Node | null | undefined): string | null =>
-	isMember(e) && memberName(e) === 'prototype' ? nameOf(e.object) : null;
+import {
+	classMixins,
+	memberOf,
+	openStatic,
+	prototypeMixins,
+	standsAlone,
+} from './prototype-mixins';
+import { find, id, keyName, member } from './rewrite';
 
 /** What a statement at the top of a file does to a constructor function. */
 interface Change {
@@ -199,16 +200,28 @@ function inBody(holder: { body: B.Statement[] }, program: B.Node): void {
 	const classes = new Map<string, B.ClassDeclaration>();
 	for (const name of made)
 		classes.set(name, classOf(name, functions.get(name) as B.FunctionDeclaration));
-	for (const [, c] of changes) {
+	// (`Box.all = [a, b];` is worked out where it stands.)
+	const later = new Set<B.Statement>();
+	for (const [s, c] of changes) {
 		const cls = classes.get(c.of);
 		if (!cls) continue;
 		if (c.base) cls.superClass = id(c.base);
-		for (const m of c.members ?? []) cls.body.body.push(memberOf(m.name, m.value, m.isStatic));
+		for (const m of c.members ?? []) {
+			if (!m.isStatic || standsAlone(m.value))
+				cls.body.body.push(memberOf(m.name, m.value, m.isStatic));
+			else {
+				cls.body.body.push(openStatic(m.name));
+				later.add(s);
+			}
+		}
 	}
-	for (const cls of classes.values()) constructorOf(cls);
+	for (const cls of classes.values()) {
+		constructorOf(cls);
+		callsOfBase(cls, classes);
+	}
 	holder.body = holder.body.flatMap((s) => {
 		const c = changes.get(s);
-		if (c && classes.has(c.of)) return [];
+		if (c && classes.has(c.of)) return later.has(s) ? [s] : [];
 		const d = declared(s);
 		const name = namesOf(d)[0] ?? '';
 		const cls = classes.get(name);
@@ -225,14 +238,6 @@ function inBody(holder: { body: B.Statement[] }, program: B.Node): void {
 const isNew = (n: B.Node, name: string): boolean =>
 	n.type === 'NewExpression' && nameOf(n.callee) === name;
 
-/** Whether a function uses its own `this`. */
-const usesThis = (body: B.Node): boolean =>
-	find(
-		body,
-		(n) => n.type === 'ThisExpression',
-		(n) => !isFunction(n) || n.type === 'ArrowFunctionExpression',
-	).length > 0;
-
 function classOf(name: string, f: B.FunctionDeclaration): B.ClassDeclaration {
 	const made = {
 		...{ type: 'ClassMethod', kind: 'constructor', key: id('constructor'), params: f.params },
@@ -242,48 +247,4 @@ function classOf(name: string, f: B.FunctionDeclaration): B.ClassDeclaration {
 		...{ type: 'ClassDeclaration', id: id(name), superClass: null, loc: f.loc },
 		body: { type: 'ClassBody', body: [made] },
 	} as unknown as B.ClassDeclaration;
-}
-
-/** Writes what a constructor says of its base as `super(...)`, and functions it keeps as arrows. */
-function constructorOf(cls: B.ClassDeclaration): void {
-	const base = nameOf(cls.superClass);
-	const [made] = cls.body.body as [B.ClassMethod];
-	const own = (cls.id as B.Identifier).name;
-	let isCalled = false;
-	// `if (!(this instanceof Box)) return new Box();`: a class is never called without `new`.
-	const body = made.body.body.filter((s) => !(s.type === 'IfStatement' && asksForNew(s, own)));
-	if (body.length < made.body.body.length) callable.add(cls);
-	made.body.body = body;
-	rewrite(made.body, (n) => {
-		if (n.type === 'FunctionExpression' && !n.generator && !n.id && usesThis(n.body))
-			return { ...n, type: 'ArrowFunctionExpression', expression: false } as unknown as B.Node;
-		if (isFunction(n) && n.type !== 'ArrowFunctionExpression') return false;
-		if (!base || n.type !== 'CallExpression' || !isMember(n.callee)) return undefined;
-		if (nameOf(n.callee.object) !== base) return undefined;
-		const how = memberName(n.callee);
-		const [self, ...given] = n.arguments;
-		if (self?.type !== 'ThisExpression' || (how !== 'call' && how !== 'apply')) return undefined;
-		isCalled = true;
-		const args =
-			how === 'call'
-				? given
-				: given.map((a) => ({ type: 'SpreadElement', argument: a }) as B.SpreadElement);
-		return { ...n, callee: { type: 'Super' }, arguments: args } as B.CallExpression;
-	});
-	if (base && !isCalled)
-		made.body.body.unshift({
-			type: 'ExpressionStatement',
-			expression: { type: 'CallExpression', callee: { type: 'Super' }, arguments: [] },
-		} as unknown as B.ExpressionStatement);
-}
-
-function asksForNew({ test, alternate }: B.IfStatement, own: string): boolean {
-	if (alternate || test.type !== 'UnaryExpression' || test.operator !== '!') return false;
-	const of = plain(test.argument);
-	return (
-		of.type === 'BinaryExpression' &&
-		of.operator === 'instanceof' &&
-		of.left.type === 'ThisExpression' &&
-		nameOf(of.right) === own
-	);
 }

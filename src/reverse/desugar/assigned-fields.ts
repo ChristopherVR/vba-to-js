@@ -67,7 +67,8 @@ export function assignedFields(project: Project): void {
 				return undefined;
 			});
 		}
-	for (const [c, name] of reading) if (!classes.some((k) => has(k, name))) declare(c, name, false);
+	for (const [c, name] of reading)
+		if (!classes.some((k) => above(k).includes(c) && has(k, name))) declare(c, name, false);
 	const made = new Set(
 		asked.length
 			? project.files.flatMap(({ program }) =>
