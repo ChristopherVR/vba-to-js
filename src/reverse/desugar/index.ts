@@ -40,6 +40,7 @@ import { globals } from './globals';
 import { generators } from './generators';
 import { basesOf, dropDeclarations, fieldsFirst, Inheritance, type Bases } from './inherit';
 import { contextualLists } from './contextual-lists';
+import { recordMethods } from './record-methods';
 import { fittingClasses } from './fitting';
 import { implementedBases, interfaceBases } from './interface-bases';
 import { OwnClass } from './own-class';
@@ -112,6 +113,7 @@ export function desugar(
 	hiddenNames(project);
 	tupleSpreads(project);
 	restMethods(project);
+	recordMethods(project);
 	contextualLists(project);
 	const list = unshown === 'none' ? null : sharedLists(project, unshown);
 	project.listClass = list;

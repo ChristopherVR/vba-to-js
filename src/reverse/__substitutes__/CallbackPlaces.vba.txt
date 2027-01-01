@@ -1,0 +1,637 @@
+' warning substitute 3:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 4:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 5:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 11:2 reduce is a loop over the array, with the callback written in place
+' warning substitute 16:3 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 12:20 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 19:2 reduceRight is a loop over the array, with the callback written in place
+' warning substitute 19:71 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 19:44 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 21:1 A VBA class is a module of its own: Hub is written as a class module beside this one
+' warning substitute 32:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 38:24 VBA's New takes no arguments: TsSupport.NewSharedList makes the SharedList and calls its Init
+' warning substitute 39:15 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 40:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 40:37 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 42:7 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 42:32 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 45:3 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 50:3 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 53:15 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 53:40 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 55:18 A Set is a Scripting.Dictionary whose keys are its values (Windows only)
+' warning substitute 55:33 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 56:2 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
+' warning substitute 56:31 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 58:24 map is a loop over the array, with the callback written in place
+' warning substitute 58:46 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 59:2 forEach is a loop over the array, with the callback written in place
+' warning substitute 62:8 A function called where it is made is its body, written in place
+' warning substitute 64:4 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 62:8 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 61:38 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 39:27 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 1:1 A VBA class is a module of its own: SharedList is written as a class module beside this one
+' warning substitute 22:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 28:3 forEach is a loop over the array, with the callback written in place
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new SharedList(...) is a support function that makes the object and calls it
+' warning substitute 1:1 Visual Basic refuses each as the name of something a project declares: it is eachValue
+' warning substitute 1:1 Visual Basic refuses then as the name of something a project declares: it is thenValue
+' warning substitute 1:1 Visual Basic refuses next as the name of something a project declares: it is nextValue
+' warning substitute 1:1 Visual Basic refuses on as the name of something a project declares: it is onValue
+' ==== CallbackPlaces.bas
+Attribute VB_Name = "CallbackPlaces"
+' Callbacks that change the list they are given, whatever says what it is: a rest parameter, a type
+' argument, a Set or a Map of functions, a function that gives another one.
+
+Public Sub eachValue(ByVal log As SharedList, ParamArray steps() As Variant)
+    Dim s As Variant
+    For Each s In steps
+        s.Apply log
+    Next
+End Sub
+Public Function all(ByRef steps As Variant) As Object
+    Dim result As Object
+    Dim i As Long
+    Set result = TsSupport.MakeFunction(New CallbackPlacesFn, 1, Nothing)
+    For i = LBound(steps) To UBound(steps)
+        Dim first As Object
+        Set first = result
+        Dim thenValue As Object
+        Set thenValue = steps(i)
+        Dim env As CallbackPlacesEnv
+        Set env = New CallbackPlacesEnv
+        Set env.first = first
+        Set env.then2 = thenValue
+        Set result = TsSupport.MakeFunction(New CallbackPlacesFn, 2, env)
+    Next
+    Set all = result
+End Function
+
+Public Sub TsLambdaallLambda()
+End Sub
+
+Public Sub TsLambdaallLambda2(ByVal env As CallbackPlacesEnv, ByVal log As SharedList)
+    env.first.Apply log
+    env.then2.Apply log
+End Sub
+
+Public Function chain(ParamArray layersGiven() As Variant) As Object
+    Dim layers As Variant
+    layers = layersGiven
+    Dim result As Object
+    Dim i As Long
+    Set result = TsSupport.MakeFunction(New CallbackPlacesFn, 3, Nothing)
+    For i = UBound(layers) To LBound(layers) Step -1
+        Dim nextValue As Object
+        Set nextValue = result
+        Dim layer As Variant
+        TsSupport.LetAny layer, layers(i)
+        Dim env As CallbackPlacesEnv2
+        Set env = New CallbackPlacesEnv2
+        Set env.next2 = nextValue
+        If IsObject(layer) Then Set env.layer = layer Else env.layer = layer
+        Set result = TsSupport.MakeFunction(New CallbackPlacesFn, 4, env)
+    Next
+    Set chain = result
+End Function
+
+Public Sub TsLambdachainLambda()
+End Sub
+
+Public Function TsLambdachainLambda2(ByVal env As CallbackPlacesEnv2, ByVal log As SharedList) As Variant
+    Dim value As Variant
+    TsSupport.LetAny value, env.layer.Apply(log, env.next2)
+    If IsObject(value) Then Set TsLambdachainLambda2 = value Else TsLambdachainLambda2 = value
+End Function
+
+Public Sub main()
+    Dim env As CallbackPlacesEnv3
+    Set env = New CallbackPlacesEnv3
+    Set env.log = TsSupport.NewSharedList(Array())
+    Dim show As Object
+    Set show = TsSupport.MakeFunction(New CallbackPlacesFn, 5, env)
+    eachValue env.log, TsSupport.MakeFunction(New CallbackPlacesFn, 6, Nothing), TsSupport.MakeFunction(New CallbackPlacesFn, 7, Nothing)
+    show.Apply
+    all(Array(TsSupport.MakeFunction(New CallbackPlacesFn, 8, Nothing), TsSupport.MakeFunction(New CallbackPlacesFn, 9, Nothing))).Apply env.log
+    show.Apply
+    chain(TsSupport.MakeFunction(New CallbackPlacesFn, 10, Nothing), TsSupport.MakeFunction(New CallbackPlacesFn, 11, Nothing)).Apply env.log
+    show.Apply
+    TsSupport.NewHub.onValue(TsSupport.MakeFunction(New CallbackPlacesFn, 12, Nothing), TsSupport.MakeFunction(New CallbackPlacesFn, 13, Nothing)).fire env.log
+    show.Apply
+    Dim s As Variant
+    For Each s In TsSupport.NewSet(Array(TsSupport.MakeFunction(New CallbackPlacesFn, 14, Nothing))).Keys
+        s.Apply env.log
+    Next
+    TsSupport.DictGet(TsSupport.MapFromEntries(Array(Array("k", TsSupport.MakeFunction(New CallbackPlacesFn, 15, Nothing)))), "k").Apply env.log
+    show.Apply
+    Dim items As Variant
+    items = Array("i", "j")
+    Dim mapped As Variant
+    Dim result As Object
+    Dim i As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
+    For i = LBound(items) To UBound(items)
+        Dim n As String
+        n = items(i)
+        Dim env2 As CallbackPlacesEnv4
+        Set env2 = New CallbackPlacesEnv4
+        Set env2.Parent = env
+        env2.n = n
+        Set result = TsSupport.MakeFunction(New CallbackPlacesFn, 16, env2)
+        Set mapped(i - LBound(items)) = result
+    Next
+    Dim named As Variant
+    named = mapped
+    Dim i2 As Long
+    For i2 = LBound(named) To UBound(named)
+        Dim s2 As Object
+        Set s2 = named(i2)
+        s2.Apply env.log
+    Next
+    show.Apply
+    Dim result2 As Object
+    Dim env3 As CallbackPlacesEnv5
+    Set env3 = New CallbackPlacesEnv5
+    Set env3.Parent = env
+    Set env3.self = TsSupport.NewObject("name", "one", "run", TsSupport.MakeFunction(New CallbackPlacesFn, 17, env3))
+    Set result2 = env3.self
+    Dim tasks As Object
+    Set tasks = TsSupport.NewObject("one", result2)
+    TsSupport.DictGet(tasks, "one")("run").Apply env.log
+    show.Apply
+End Sub
+
+Public Sub TsLambdamainshow(ByVal env As CallbackPlacesEnv3)
+    Dim items As Variant
+    items = env.log.items
+    Dim result As Variant
+    TsSupport.LetAny result, TsSupport.ArraySplice(items, 0)
+    env.log.items = items
+    Debug.Print Join(result, " ")
+End Sub
+
+Public Sub TsLambdamainLambda(ByVal l As SharedList)
+    Dim items As Variant
+    items = l.items
+    TsSupport.ArrayPush items, "a"
+    l.items = items
+End Sub
+
+Public Sub TsLambdamainLambda2(ByVal l As SharedList)
+    Dim items As Variant
+    items = l.items
+    TsSupport.ArrayPush items, "b"
+    l.items = items
+End Sub
+
+Public Sub TsLambdamainLambda3(ByVal l As SharedList)
+    Dim items As Variant
+    items = l.items
+    TsSupport.ArrayPush items, "c"
+    l.items = items
+End Sub
+
+Public Sub TsLambdamainLambda4(ByVal l As SharedList)
+    Dim items As Variant
+    items = l.items
+    TsSupport.ArrayPush items, "d"
+    l.items = items
+End Sub
+
+Public Sub TsLambdamainLambda5(ByVal l As SharedList, ByVal nextValue As Variant)
+    Dim items As Variant
+    items = l.items
+    TsSupport.ArrayPush items, "<"
+    l.items = items
+    nextValue.Apply l
+    Dim items2 As Variant
+    items2 = l.items
+    TsSupport.ArrayPush items2, ">"
+    l.items = items2
+End Sub
+
+Public Sub TsLambdamainLambda6(ByVal l As SharedList)
+    Dim items As Variant
+    items = l.items
+    TsSupport.ArrayPush items, "in"
+    l.items = items
+End Sub
+
+Public Sub TsLambdamainLambda7(ByVal l As SharedList)
+    Dim items As Variant
+    items = l.items
+    TsSupport.ArrayPush items, "e"
+    l.items = items
+End Sub
+
+Public Sub TsLambdamainLambda8(ByVal l As SharedList)
+    Dim items As Variant
+    items = l.items
+    TsSupport.ArrayPush items, "f"
+    l.items = items
+End Sub
+
+Public Sub TsLambdamainLambda9(ByVal l As SharedList)
+    Dim items As Variant
+    items = l.items
+    TsSupport.ArrayPush items, "g"
+    l.items = items
+End Sub
+
+Public Sub TsLambdamainLambda10(ByVal l As SharedList)
+    Dim items As Variant
+    items = l.items
+    TsSupport.ArrayPush items, "h"
+    l.items = items
+End Sub
+
+Public Sub TsLambdamainLambda11(ByVal env As CallbackPlacesEnv4, ByVal l As SharedList)
+    Dim items As Variant
+    items = l.items
+    TsSupport.ArrayPush items, env.n
+    l.items = items
+End Sub
+
+Public Sub TsLambdamainLambda12(ByVal env As CallbackPlacesEnv5, ByVal l As SharedList)
+    Dim items As Variant
+    items = l.items
+    TsSupport.ArrayPush items, env.self("name") & "!"
+    l.items = items
+End Sub
+' ==== Hub.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Hub"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private steps As Variant
+Public Function onValue(ParamArray moreGiven() As Variant) As Hub
+    Dim more As Variant
+    more = moreGiven
+    steps = TsSupport.ArrayConcat(steps, TsSupport.ArrayConcat(more))
+    Set onValue = Me
+End Function
+Public Sub fire(ByVal log As SharedList)
+    Dim i As Long
+    For i = LBound(steps) To UBound(steps)
+        Dim s As Object
+        Set s = steps(i)
+        s.Apply log
+    Next
+End Sub
+
+Private Sub Class_Initialize()
+    steps = Array()
+End Sub
+' ==== SharedList.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "SharedList"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items As Variant
+Public Sub Init(ByRef items As Variant)
+    Me.items = items
+End Sub
+' ==== CallbackPlacesFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "CallbackPlacesFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            CallbackPlaces.TsLambdaallLambda
+        Case 2
+            CallbackPlaces.TsLambdaallLambda2 Env, a1
+        Case 3
+            CallbackPlaces.TsLambdachainLambda
+        Case 4
+            TsSupport.LetAny result, CallbackPlaces.TsLambdachainLambda2(Env, a1)
+        Case 5
+            CallbackPlaces.TsLambdamainshow Env
+        Case 6
+            CallbackPlaces.TsLambdamainLambda a1
+        Case 7
+            CallbackPlaces.TsLambdamainLambda2 a1
+        Case 8
+            CallbackPlaces.TsLambdamainLambda3 a1
+        Case 9
+            CallbackPlaces.TsLambdamainLambda4 a1
+        Case 10
+            CallbackPlaces.TsLambdamainLambda5 a1, a2
+        Case 11
+            CallbackPlaces.TsLambdamainLambda6 a1
+        Case 12
+            CallbackPlaces.TsLambdamainLambda7 a1
+        Case 13
+            CallbackPlaces.TsLambdamainLambda8 a1
+        Case 14
+            CallbackPlaces.TsLambdamainLambda9 a1
+        Case 15
+            CallbackPlaces.TsLambdamainLambda10 a1
+        Case 16
+            CallbackPlaces.TsLambdamainLambda11 Env, a1
+        Case 17
+            CallbackPlaces.TsLambdamainLambda12 Env, a1
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== CallbackPlacesEnv.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "CallbackPlacesEnv"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public first As Variant
+Public then2 As Variant
+' ==== CallbackPlacesEnv2.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "CallbackPlacesEnv2"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public next2 As Variant
+Public layer As Variant
+' ==== CallbackPlacesEnv3.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "CallbackPlacesEnv3"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public log As Variant
+' ==== CallbackPlacesEnv4.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "CallbackPlacesEnv4"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public n As Variant
+' ==== CallbackPlacesEnv5.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "CallbackPlacesEnv5"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' The variables a closure shares with the procedure that made it.
+Public Parent As Object
+Public self As Variant
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A Scripting.Dictionary whose keys are the items given (new Set(items)).
+Public Function NewSet(Optional ByVal items As Variant) As Object
+    Dim d As Object, item As Variant
+    If TypeName(items) = "SharedList" Then items = items.items
+    Set d = CreateObject("Scripting.Dictionary")
+    If Not IsMissing(items) Then
+        If IsNullish(items) Then items = Array()
+        For Each item In items
+            d(item) = Empty
+        Next
+    End If
+    Set NewSet = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).
+Public Function MapFromEntries(ByVal entries As Variant) As Object
+    Dim out As Object, pair As Variant
+    If TypeName(entries) = "SharedList" Then entries = entries.items
+    Set out = CreateObject("Scripting.Dictionary")
+    Set MapFromEntries = out
+    If IsNullish(entries) Then Exit Function
+    For Each pair In entries
+        If IsObject(pair(LBound(pair) + 1)) Then
+            Set out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        Else
+            out(pair(LBound(pair))) = pair(LBound(pair) + 1)
+        End If
+    Next
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If TypeName(arr) = "SharedList" Then
+        ArrayLength = ArrayLength(arr.items)
+        Exit Function
+    End If
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Removes count items from position start of an array, puts items there (xs.splice(start,
+' count, ...items)), and gives back the removed items. The items are one array.
+Public Function ArraySplice(ByRef arr As Variant, ByVal startAt As Long, Optional ByVal count As Variant, Optional ByVal items As Variant) As Variant
+    Dim n As Long, s As Long, c As Long, i As Long, removed As Variant, out As Variant
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    If IsMissing(count) Then c = n - s Else c = count
+    If c < 0 Then c = 0
+    If c > n - s Then c = n - s
+    removed = Array()
+    out = Array()
+    For i = 0 To s - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    For i = s To s + c - 1
+        ArrayPush removed, arr(LBound(arr) + i)
+    Next
+    If Not IsMissing(items) Then
+        For i = LBound(items) To UBound(items)
+            ArrayPush out, items(i)
+        Next
+    End If
+    For i = s + c To n - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    arr = out
+    ArraySplice = removed
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If TypeName(parts(i)) = "SharedList" Then
+            For Each item In parts(i).items
+                ArrayPush out, item
+            Next
+        ElseIf IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+        Exit Function
+    End If
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
+End Function
+
+' A new SharedList, made with the arguments of its TypeScript constructor (new SharedList(...)).
+Public Function NewSharedList(ByVal a1 As Variant) As SharedList
+    Set NewSharedList = New SharedList
+    NewSharedList.Init a1
+End Function
+
+' A new Hub, for a use of one of its members where it is made (VBA has no (New C).Member).
+Public Function NewHub() As Hub
+    Set NewHub = New Hub
+End Function

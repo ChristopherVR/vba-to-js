@@ -4,12 +4,15 @@
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import type { Project } from './files';
-import { NameIndex } from './name-index';
+import { NameIndex, nameOf } from './name-index';
 import { copyOf, find, id, isFunction, rewrite } from './rewrite';
 
 type Call = B.CallExpression | B.NewExpression;
 
 const WALKS = /^(?:map|flatMap|forEach|filter|some|every|find|findIndex|findLast)$/;
+/** Methods of the library with arguments of their own, each of which needs its place. */
+const PLACED =
+	/^(?:set|add|has|get|delete|slice|substring|padStart|padEnd|includes|indexOf|replace|replaceAll|UTC)$/;
 const LISTS = /^(?:Readonly)?Array$/;
 
 /** Whether an expression can be written several times: `a.b[0]`. */
@@ -67,11 +70,17 @@ class TupleSpreads extends NameIndex {
 	private spelled(e: Call): B.Node | null {
 		const at = e.arguments.findIndex((a) => a.type === 'SpreadElement');
 		if (at < 0 || e.arguments.filter((a) => a.type === 'SpreadElement').length > 1) return null;
-		const from = plain((e.arguments[at] as B.SpreadElement).argument) as B.Expression;
-		if (from.type === 'ArrayExpression') return null;
-		const count = this.taken(e, at, from);
+		const given = (e.arguments[at] as B.SpreadElement).argument;
+		const from = plain(given) as B.Expression;
+		if (from.type === 'ArrayExpression') {
+			const { elements } = from;
+			if (this.isPlaced(e) && elements.every((x) => x && x.type !== 'SpreadElement'))
+				e.arguments.splice(at, 1, ...(elements as B.Expression[]));
+			return null;
+		}
+		const type = this.typeOf(given);
+		const count = this.taken(e, at, type);
 		if (count === null) return null;
-		const type = this.typeOf(from);
 		const item = (x: B.Expression, i: number): B.Expression =>
 			type?.type === 'TSTupleType' && type.elementTypes[i] && isOptional(type.elementTypes[i])
 				? ({
@@ -121,17 +130,26 @@ class TupleSpreads extends NameIndex {
 	}
 
 	/** How many arguments a spread is; null where the call takes it as it is, or nothing says it. */
-	private taken(e: Call, at: number, from: B.Expression): number | null {
+	private taken(e: Call, at: number, type: B.TSType | null): number | null {
 		const f = e.type === 'NewExpression' ? this.constructorOf(e) : this.target(e);
-		const isValue = plain(e.callee).type === 'Identifier' && !!this.binding(plain(e.callee));
-		if (!f && !(e.type === 'CallExpression' && isValue)) return null;
+		if (!f && !this.isPlaced(e)) return null;
 		if (f?.params.slice(0, at + 1).some((p) => p.type === 'RestElement')) return null;
-		const type = this.typeOf(from);
 		if (type?.type === 'TSTupleType') return this.lengthOf(type, f?.params.slice(at));
 		if (type || !f || at < e.arguments.length - 1) return null;
 		return f.params.some((p) => p.type !== 'Identifier' || p.optional)
 			? null
 			: f.params.length - at;
+	}
+
+	/** A function in a variable, a method of a Map or a text, or `new Date`. */
+	private isPlaced(e: Call): boolean {
+		const c = plain(e.callee);
+		if (c.type === 'Identifier')
+			return e.type === 'CallExpression'
+				? !!this.binding(c)
+				: c.name === 'Date' && !this.binding(c);
+		const isMethod = c.type === 'MemberExpression' || c.type === 'OptionalMemberExpression';
+		return isMethod && PLACED.test(nameOf(c.property, c.computed) ?? '');
 	}
 
 	/** (An item that may be left out is undefined then, which a parameter with a default takes.) */
@@ -175,7 +193,8 @@ class TupleSpreads extends NameIndex {
 			const b = this.binding(e);
 			if (!b) return null;
 			const own = b.node.type === 'VariableDeclarator' ? b.node.id : b.node;
-			const said = own.type === 'Identifier' ? annotated(own) : null;
+			// (`put(...pair: [string, number])`)
+			const said = /^(?:Identifier|RestElement)$/.test(own.type) ? annotated(own) : null;
 			if (said) return this.named(said);
 			if (b.kind === 'parameter' && b.fn) return this.walked(b.fn as B.Function, b.node, depth);
 			if (b.node.type !== 'VariableDeclarator' || own.type !== 'Identifier') return null;

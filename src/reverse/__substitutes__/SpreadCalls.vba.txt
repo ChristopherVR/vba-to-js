@@ -11,12 +11,8 @@
 ' warning substitute 26:3 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 28:7 A function used as a value is an object whose Apply method calls it
 ' warning substitute 29:7 A function expression is an object whose Apply method runs its body, hoisted into a procedure
-' warning substitute 33:3 A spread in a call of a function value: ApplyAll takes the arguments as one array
 ' warning substitute 34:3 A spread in a call of a function value: ApplyAll takes the arguments as one array
 ' warning substitute 34:3 An array literal with spread items is TsSupport.ArrayConcat of its parts
-' warning substitute 35:3 A spread in a call of a function value: ApplyAll takes the arguments as one array
-' warning substitute 36:7 A spread of an array literal is its items as arguments
-' warning substitute 37:7 A spread of an array literal is its items as arguments
 ' warning substitute 39:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 40:2 A spread in a call of a function value: ApplyAll takes the arguments as one array
 ' warning substitute 40:2 An array literal with spread items is TsSupport.ArrayConcat of its parts
@@ -72,7 +68,7 @@ Public Sub main()
     Debug.Print TsSupport.ToText(sum.ApplyAll(xs)) & " " & TsSupport.ToText(sum.ApplyAll(TsSupport.ArrayConcat(Array(1), xs, Array(2)))) & " " & CStr(run(sum, xs)) & " " & CStr(run(TsSupport.NamedFunction(New SpreadCallsFn, 4, "SpreadCalls.total"), xs)) & " " & CStr(run(TsSupport.MakeFunction(New SpreadCallsFn, 5, Nothing), xs))
     Dim one
     one = Array(9)
-    Debug.Print TsSupport.ToText(two.ApplyAll(one)) & " " & TsSupport.ToText(two.ApplyAll(TsSupport.ArrayConcat(Array(4), one))) & " " & TsSupport.ToText(opt.ApplyAll(one)) & " " & TsSupport.ToText(sum.Apply()) & " " & TsSupport.ToText(sum.Apply(1, 2))
+    Debug.Print TsSupport.ToText(two.Apply(one(0))) & " " & TsSupport.ToText(two.ApplyAll(TsSupport.ArrayConcat(Array(4), one))) & " " & TsSupport.ToText(opt.Apply(one(0))) & " " & TsSupport.ToText(sum.Apply()) & " " & TsSupport.ToText(sum.Apply(1, 2))
     Dim say As Object
     Set say = TsSupport.MakeFunction(New SpreadCallsFn, 6, Nothing)
     Dim items As Variant

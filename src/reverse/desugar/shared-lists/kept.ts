@@ -61,9 +61,28 @@ function isTakenOut({ kind, node }: Binding): boolean {
 	return kind === 'parameter' && /^(?:Object|Array)Pattern$/.test(p.type);
 }
 
+/** Whether VBA hands over a copy: of a field, an item, or a variable that closures share. */
+function isCopied(a: B.Node, own: Binding | null | undefined): boolean {
+	if (!own) return /^(?:Optional)?MemberExpression$/.test(plain(a).type);
+	return own.fn !== null && own.uses.some((u) => u.fns[0] !== own.fn);
+}
+
+/** The arrays that a function value changes, which it is given: `(log) => log.push('x')`. */
+function changedByCallbacks(project: Project, places: Places): Set<Cell> {
+	const kept = new Set(project.files.flatMap((f) => [...keptFunctions(f.program, places)]));
+	const out = new Set<Cell>();
+	for (const { array, cell } of places.changes.values()) {
+		const at = plain(array);
+		const own = at.type === 'Identifier' ? places.binding(at) : null;
+		if (own?.kind === 'parameter' && own.fn && kept.has(own.fn)) out.add(cell.root);
+	}
+	return out;
+}
+
 /** The arrays that a kept function changes and that something else has too. */
 export function changedLater(project: Project, places: Places): Set<Cell> {
 	const out = new Set<Cell>();
+	const handed = changedByCallbacks(project, places);
 	const changed = new Set([...places.changes.values()].map(({ cell }) => cell.root));
 	for (const { program } of project.files) {
 		const kept = keptFunctions(program, places);
@@ -91,6 +110,10 @@ export function changedLater(project: Project, places: Places): Set<Cell> {
 		for (const c of find(program, (n): n is B.CallExpression => n.type === 'CallExpression'))
 			for (const a of c.arguments) {
 				const own = a.type === 'Identifier' ? places.binding(a) : null;
+				if (handed.size && isCopied(a, own)) {
+					const { root } = places.of(a);
+					if (handed.has(root)) out.add(root);
+				}
 				if (!own || !isKept(own)) continue;
 				const { root } = places.of(a);
 				if (changed.has(root) && [...root.holders].some((h) => h !== own)) out.add(root);

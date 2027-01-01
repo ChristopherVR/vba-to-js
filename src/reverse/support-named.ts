@@ -12,6 +12,8 @@ export class NamedMembers {
 	private readonly calls = new Map<string, Set<number>>();
 	private readonly reads = new Set<string>();
 	private readonly stores = new Set<string>();
+	/** The classes that have a function in a field of that name: `step = (n: number) => n + 1`. */
+	functionFields: (name: string) => readonly string[] = () => [];
 
 	/** `value.name(...)` with so many arguments; what a Dictionary holds is a function value. */
 	call(name: string, count: number): void {
@@ -42,7 +44,14 @@ export class NamedMembers {
 				[...this.calls].flatMap(([method, counts]) =>
 					[...counts].map((n) => {
 						const args = Array.from({ length: n }, (_, i) => `args(${i})`).join(', ');
-						return `Case "${method}/${n}": LetAny out, target.${vbaIdentifier(method)}(${args})`;
+						const own = `LetAny out, target.${vbaIdentifier(method)}`;
+						const held = this.functionFields(method)
+							.map((c) => `TypeName(target) = "${c}"`)
+							.join(' Or ');
+						const call = held
+							? `If ${held} Then ${own}.Apply(${args}) Else ${own}(${args})`
+							: `${own}(${args})`;
+						return `Case "${method}/${n}": ${call}`;
 					}),
 				),
 			);

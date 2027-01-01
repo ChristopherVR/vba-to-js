@@ -14,11 +14,13 @@ export interface InterfaceParameter {
 	readonly type: VbaType;
 	/** Whether a call may leave it out; it is a Variant then. */
 	readonly optional: boolean;
+	/** An array, which a method may change for the caller. */
+	readonly list: boolean;
 }
 
 /** A parameter as the interface and the classes declare it. */
 export const declared = (p: InterfaceParameter): string =>
-	`${p.optional ? 'Optional ' : ''}ByVal ${p.name} As ${p.type.name}`;
+	`${p.optional ? 'Optional ' : ''}${p.list ? 'ByRef' : 'ByVal'} ${p.name} As ${p.type.name}`;
 
 /** A method of an interface as its module and the classes write it. */
 export function interfaceMethod(
@@ -27,10 +29,12 @@ export function interfaceMethod(
 ): { params: InterfaceParameter[]; result: VbaType | null } {
 	const params = m.parameters.map((p) => {
 		const id = p.type === 'Identifier' ? p : null;
+		const t = id ? annotated(id, ctx) : VARIANT;
 		return {
 			name: id ? vbaIdentifier(id.name) : 'args',
-			type: id?.optional ? VARIANT : plain(id ? annotated(id, ctx) : VARIANT),
+			type: id?.optional ? VARIANT : plain(t),
 			optional: !!id?.optional,
+			list: !!t.list,
 		};
 	});
 	const result = m.typeAnnotation ? ctx.program.typeOf(m.typeAnnotation.typeAnnotation) : null;

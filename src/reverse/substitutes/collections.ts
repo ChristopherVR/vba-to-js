@@ -346,7 +346,7 @@ export class CollectionWriter {
 		switch (c.property.name) {
 			case 'set': {
 				const key = this.x.text(args[0] as B.Expression);
-				const v = args[1] as B.Expression;
+				const v = args[1] ?? ({ type: 'Identifier', name: 'undefined' } as B.Identifier);
 				return [this.x.store(`${d}(${key})`, v, this.x.text(v))];
 			}
 			case 'add':

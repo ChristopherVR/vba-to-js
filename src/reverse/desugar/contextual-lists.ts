@@ -4,13 +4,10 @@
 import type * as B from '@babel/types';
 import { ANY, annotationOf } from './annotations';
 import type { Project } from './files';
-import { membersOf } from './object-members';
+import { functionType, typeName } from './function-types';
 import { typeOfPlace } from './object-places';
 import { find, isFunction, keyName, rewrite, typed } from './rewrite';
 import { substituted } from './type-parameters';
-
-const nameOf = (t: B.Node | null | undefined): string | null =>
-	t?.type === 'TSTypeReference' && t.typeName.type === 'Identifier' ? t.typeName.name : null;
 
 class ContextualLists {
 	/** The names of type parameters, which mean nothing outside what declares them. */
@@ -42,7 +39,7 @@ class ContextualLists {
 	}
 
 	private take(f: B.Function, around: readonly B.Node[]): void {
-		const t = this.functionType(this.placeOf(f, around));
+		const t = functionType(this.project, this.placeOf(f, around));
 		if (!t) return;
 		f.params.forEach((p, i) => {
 			const from = t.parameters[i];
@@ -61,14 +58,6 @@ class ContextualLists {
 		}
 		const own = typeOfPlace(this.project, f, around);
 		if (own) return own;
-		// `new Map<string, Step>([['a', (log) => { ... }]])`
-		const [made, all, pair] = around.slice(-3);
-		const isEntry =
-			pair?.type === 'ArrayExpression' && pair.elements[1] === f && all?.type === 'ArrayExpression';
-		if (isEntry && made?.type === 'NewExpression')
-			return made.typeParameters?.type === 'TSTypeParameterInstantiation'
-				? (made.typeParameters.params[1] ?? null)
-				: this.valueOfMap(around.at(-4));
 		// `rule.run = (log) => { ... }`, where one member of the program has the name.
 		if (parent?.type !== 'AssignmentExpression' || parent.left.type !== 'MemberExpression')
 			return null;
@@ -79,46 +68,16 @@ class ContextualLists {
 		return found.length === 1 ? annotationOf(found[0]) : null;
 	}
 
-	/** `const m: Map<string, Step> = new Map([...])`. */
-	private valueOfMap(d: B.Node | undefined): B.TSType | null {
-		const t = d?.type === 'VariableDeclarator' ? annotationOf(d.id) : annotationOf(d);
-		return nameOf(t) === 'Map'
-			? ((t as B.TSTypeReference).typeParameters?.params[1] ?? null)
-			: null;
-	}
-
-	private functionType(t: B.TSType | null, depth = 0): B.TSFunctionType | null {
-		if (!t || depth > 9) return null;
-		if (t.type === 'TSFunctionType') return t;
-		if (t.type === 'TSParenthesizedType') return this.functionType(t.typeAnnotation, depth + 1);
-		if (t.type === 'TSUnionType') {
-			const all = t.types.flatMap((x) => this.functionType(x, depth + 1) ?? []);
-			return all.length === 1 ? (all[0] as B.TSFunctionType) : null;
-		}
-		const name = nameOf(t);
-		if (name === null) return null;
-		const call = membersOf(this.project, t).find((m) => m.type === 'TSCallSignatureDeclaration');
-		if (call) return { ...call, type: 'TSFunctionType' } as unknown as B.TSFunctionType;
-		const own = this.project.aliasOf(name);
-		if (!own) return null;
-		const given = (t as B.TSTypeReference).typeParameters?.params ?? [];
-		const names = (own.typeParameters?.params ?? []).map((p) =>
-			typeof p.name === 'string' ? p.name : (p.name as B.Identifier).name,
-		);
-		const to = (n: B.Node): B.TSType | undefined => given[names.indexOf(nameOf(n) ?? '')];
-		return this.functionType(substituted(own.typeAnnotation, to), depth + 1);
-	}
-
 	/** The type of a list that the function may change, or null. */
 	private list(t: B.TSType | null, depth = 0): B.TSType | null {
 		if (!t || depth > 9) return null;
-		const name = nameOf(t);
+		const name = typeName(t);
 		const isList = t.type === 'TSArrayType' || name === 'Array';
 		if (!isList) {
 			const alias = name === null ? null : this.project.aliasNamed(name);
 			return alias ? this.list(alias, depth + 1) : null;
 		}
-		return substituted(t, (n) => (this.open.has(nameOf(n) ?? '') ? ANY : undefined));
+		return substituted(t, (n) => (this.open.has(typeName(n) ?? '') ? ANY : undefined));
 	}
 }
 

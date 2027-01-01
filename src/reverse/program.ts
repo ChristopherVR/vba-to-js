@@ -185,6 +185,11 @@ function written(
 	const generated = new GeneratedModules(names, resolved);
 	if (program.hasToString) generated.support.replace(textsOfObjects());
 	generated.support.lists = listClasses(program);
+	generated.support.named.functionFields = (member) =>
+		[...program.classes.values()].flatMap(({ name, members }) => {
+			const m = members.get(member.toLowerCase());
+			return m?.kind === 'field' && m.type?.callable ? [vbaIdentifier(name)] : [];
+		});
 	if (program.wholeKeys) generated.support.replace(inKeyOrder());
 	if (program.errorClass)
 		generated.support.replace({ ReasonOf: reasonAsObject(vbaIdentifier(program.errorClass)) });

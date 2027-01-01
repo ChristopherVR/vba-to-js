@@ -319,6 +319,7 @@ export class Substitutes {
 				return this.x.order.run(
 					e,
 					(n) =>
+						this.lent.statement(n) ??
 						this.callStatement(n) ?? [
 							this.x.text(n).replace(/^(?:[A-Za-z_]|\[\w+\])[\w.[\]]*\(/, 'Call $&'),
 						],

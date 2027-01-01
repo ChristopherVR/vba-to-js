@@ -1,18 +1,27 @@
 ' warning substitute 1:1 A VBA class is a module of its own: Box is written as a class module beside this one
+' warning substitute 6:45 VBA's New takes no arguments: TsSupport.NewSharedList makes the SharedList and calls its Init
+' warning substitute 6:65 VBA's New takes no arguments: TsSupport.NewSharedList makes the SharedList and calls its Init
 ' warning substitute 6:57 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 6:37 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 7:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 9:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 9:18 A function used as a value is an object whose Apply method calls it
 ' warning substitute 11:16 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
+' warning substitute 13:16 VBA's New takes no arguments: TsSupport.NewSharedList makes the SharedList and calls its Init
+' warning substitute 1:1 A VBA class is a module of its own: SharedList is written as a class module beside this one
 ' warning substitute 1:13 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:31 VBA's New takes no arguments: TsSupport.NewSharedList makes the SharedList and calls its Init
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new SharedList(...) is a support function that makes the object and calls it
 ' ==== LentToValues.bas
 Attribute VB_Name = "LentToValues"
-Public Function grow(ByRef xs As Variant, ByVal n As Double) As Double
-    TsSupport.ArrayPush xs, n
-    grow = TsSupport.ArrayLength(xs)
+Public Function grow(ByVal xs As SharedList, ByVal n As Double) As Double
+    Dim items2 As Variant
+    items2 = xs.items
+    TsSupport.ArrayPush items2, n
+    xs.items = items2
+    grow = TsSupport.ArrayLength(xs.items)
 End Function
-Public Function run(ByVal f As Object, ByRef xs As Variant) As Double
+Public Function run(ByVal f As Object, ByVal xs As SharedList) As Double
     run = f.Apply(xs, 9)
 End Function
 Public Function sum(ByVal a As Double, ByVal b As Double) As Double
@@ -22,63 +31,36 @@ Public Sub main()
     Dim env As LentToValuesEnv
     Set env = New LentToValuesEnv
     Set env.box = New Box
-    Set env.rec = TsSupport.NewObject("list", Array(1, 2), "in", TsSupport.NewObject("deep", Array(3)))
+    Set env.rec = TsSupport.NewObject("list", TsSupport.NewSharedList(Array(1, 2)), "in", TsSupport.NewObject("deep", TsSupport.NewSharedList(Array(3))))
     Set env.add = TsSupport.MakeFunction(New LentToValuesFn, 1, Nothing)
-    Dim items2 As Variant
-    items2 = env.box.items
-    env.add.Apply items2, 5
-    env.box.items = items2
-    Dim items3 As Variant
-    items3 = env.rec("in")("deep")
-    env.add.Apply items3, 6
-    env.rec("in")("deep") = items3
-    Dim items5 As Variant
-    Dim items4 As Variant
-    items4 = env.rec("list")
-    Dim result As Double
-    result = run(TsSupport.NamedFunction(New LentToValuesFn, 2, "LentToValues.grow"), items4)
-    env.rec("list") = items4
-    items5 = env.box.items
-    Dim result2 As Double
-    result2 = run(env.add, items5)
-    env.box.items = items5
-    Debug.Print CStr(result) & " " & CStr(result2) & " " & Join(env.box.items, ",") & " " & Join(env.rec("list"), ",") & " " & Join(env.rec("in")("deep"), ",")
-    Dim items7 As Variant
-    Dim items6 As Variant
-    items6 = env.box.items
-    Dim result3 As Double
-    result3 = grow(items6, 1)
-    env.box.items = items6
-    items7 = env.rec("in")("deep")
-    Dim result4 As Variant
-    TsSupport.LetAny result4, env.add.Apply(items7, 2)
-    env.rec("in")("deep") = items7
-    Debug.Print CStr(sum(result3, result4)) & " " & Join(env.box.items, ",") & " " & Join(env.rec("in")("deep"), ",")
+    env.add.Apply env.box.items, 5
+    env.add.Apply env.rec("in")("deep"), 6
+    Debug.Print CStr(run(TsSupport.NamedFunction(New LentToValuesFn, 2, "LentToValues.grow"), env.rec("list"))) & " " & CStr(run(env.add, env.box.items)) & " " & Join(env.box.items.items, ",") & " " & Join(env.rec("list").items, ",") & " " & Join(env.rec("in")("deep").items, ",")
+    Dim kept As Double
+    kept = grow(env.box.items, 1)
+    Debug.Print CStr(sum(kept, env.add.Apply(env.rec("in")("deep"), 2))) & " " & Join(env.box.items.items, ",") & " " & Join(env.rec("in")("deep").items, ",")
     Dim inner As Object
     Set inner = TsSupport.MakeFunction(New LentToValuesFn, 3, env)
     inner.Apply
-    Debug.Print Join(env.rec("list"), ",") & " " & Join(env.box.items, ",")
-    Dim plain
-    plain = Array(1)
+    Debug.Print Join(env.rec("list").items, ",") & " " & Join(env.box.items.items, ",")
+    Dim plain As SharedList
+    Set plain = TsSupport.NewSharedList(Array(1))
     env.add.Apply plain, 2
     run env.add, plain
-    Debug.Print Join(plain, ",")
+    Debug.Print Join(plain.items, ",")
 End Sub
 
-Public Function TsLambdamainadd(ByRef xs As Variant, ByVal n As Double) As Double
-    TsSupport.ArrayPush xs, n
-    TsLambdamainadd = TsSupport.ArrayLength(xs)
+Public Function TsLambdamainadd(ByVal xs As SharedList, ByVal n As Double) As Double
+    Dim items2 As Variant
+    items2 = xs.items
+    TsSupport.ArrayPush items2, n
+    xs.items = items2
+    TsLambdamainadd = TsSupport.ArrayLength(xs.items)
 End Function
 
 Public Sub TsLambdamaininner(ByVal env As LentToValuesEnv)
-    Dim items2 As Variant
-    items2 = env.rec("list")
-    grow items2, 7
-    env.rec("list") = items2
-    Dim items3 As Variant
-    items3 = env.box.items
-    env.add.Apply items3, 8
-    env.box.items = items3
+    grow env.rec("list"), 7
+    env.add.Apply env.box.items, 8
 End Sub
 ' ==== Box.cls
 VERSION 1.0 CLASS
@@ -90,10 +72,24 @@ Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
-Public items As Variant
+Public items As SharedList
 
 Private Sub Class_Initialize()
-    items = Array(1)
+    Set items = TsSupport.NewSharedList(Array(1))
+End Sub
+' ==== SharedList.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "SharedList"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items As Variant
+Public Sub Init(ByRef items As Variant)
+    Me.items = items
 End Sub
 ' ==== LentToValuesEnv.cls
 VERSION 1.0 CLASS
@@ -125,7 +121,7 @@ Option Explicit
 ' A function value: Apply calls the procedure Id names, with the environment it was made in.
 Public Id As Long
 Public Env As Object
-Public Function Apply(Optional ByRef a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
     Dim result As Variant
     Select Case Id
         Case 1
@@ -190,6 +186,10 @@ End Function
 
 ' The number of items of an array (0 for one without bounds yet).
 Public Function ArrayLength(ByRef arr As Variant) As Long
+    If TypeName(arr) = "SharedList" Then
+        ArrayLength = ArrayLength(arr.items)
+        Exit Function
+    End If
     If Not IsArray(arr) Then Exit Function
     On Error GoTo NoBounds
     ArrayLength = UBound(arr) - LBound(arr) + 1
@@ -217,4 +217,10 @@ Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) A
         End If
     Next
     ArrayPush = n
+End Function
+
+' A new SharedList, made with the arguments of its TypeScript constructor (new SharedList(...)).
+Public Function NewSharedList(ByVal a1 As Variant) As SharedList
+    Set NewSharedList = New SharedList
+    NewSharedList.Init a1
 End Function
