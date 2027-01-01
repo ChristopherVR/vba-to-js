@@ -86,6 +86,10 @@ interface ConstantEnum {
 const extendsForm = (d: B.ClassDeclaration): boolean =>
 	d.superClass?.type === 'Identifier' && d.superClass.name === 'VbForm';
 
+/** A date: as a number it is not what VBA makes of it. */
+const isDate = (t: VbaType | null): t is VbaType =>
+	t?.name === 'Date' && !t.array && !t.list && !t.missing && !t.undef;
+
 export class ProgramInfo implements TypeNames {
 	/** Each module, in file order (a file's split classes after its own module). */
 	readonly files: ModuleInfo[] = [];
@@ -172,7 +176,7 @@ export class ProgramInfo implements TypeNames {
 			const d = declarationOf(s);
 			if (d.type === 'FunctionDeclaration' && d.id && m.functions.get(lower(d.id.name)) === null) {
 				const t = d.returnType ? null : this.statics.result(d);
-				if (isStructured(t)) m.functions.set(lower(d.id.name), t);
+				if (isStructured(t) || isDate(t)) m.functions.set(lower(d.id.name), t);
 			}
 			if (d.type === 'VariableDeclaration')
 				for (const v of d.declarations) {
@@ -190,7 +194,7 @@ export class ProgramInfo implements TypeNames {
 				const known = members?.get(lower(f.key.name));
 				if (!known || known.type || f.returnType || f.kind === 'set') continue;
 				const t = this.statics.result(f);
-				if (isStructured(t)) members?.set(lower(f.key.name), { ...known, type: t });
+				if (isStructured(t) || isDate(t)) members?.set(lower(f.key.name), { ...known, type: t });
 			}
 		}
 	}

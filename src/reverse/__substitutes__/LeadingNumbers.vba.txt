@@ -430,8 +430,10 @@ End Function
 Public Function IsNotNumber(ByVal value As Variant) As Boolean
     If VarType(value) = vbString Then
         IsNotNumber = Trim$(value) <> "" And Not IsNumberText(Trim$(value))
+    ElseIf VarType(value) = vbDate Then
+        IsNotNumber = CDbl(value) = -657434
     Else
-        IsNotNumber = IsEmpty(value) Or Not (IsNumeric(value) Or VarType(value) = vbDate)
+        IsNotNumber = IsEmpty(value) Or Not IsNumeric(value)
     End If
 End Function
 

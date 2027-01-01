@@ -1301,6 +1301,8 @@ Public Function ToNumber(ByVal value As Variant) As Double
         Err.Raise 13
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToNumber = 1
+    ElseIf VarType(value) = vbDate Then
+        ToNumber = DateMs(value)
     ElseIf VarType(value) = vbString Then
         text = Trim$(value)
         If text = "" Then Exit Function

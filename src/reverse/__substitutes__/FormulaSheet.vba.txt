@@ -1211,6 +1211,8 @@ Public Function ToNumber(ByVal value As Variant) As Double
         Err.Raise 13
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToNumber = 1
+    ElseIf VarType(value) = vbDate Then
+        ToNumber = DateMs(value)
     ElseIf VarType(value) = vbString Then
         text = Trim$(value)
         If text = "" Then Exit Function
@@ -1248,8 +1250,10 @@ End Function
 Public Function IsNotNumber(ByVal value As Variant) As Boolean
     If VarType(value) = vbString Then
         IsNotNumber = Trim$(value) <> "" And Not IsNumberText(Trim$(value))
+    ElseIf VarType(value) = vbDate Then
+        IsNotNumber = CDbl(value) = -657434
     Else
-        IsNotNumber = IsEmpty(value) Or Not (IsNumeric(value) Or VarType(value) = vbDate)
+        IsNotNumber = IsEmpty(value) Or Not IsNumeric(value)
     End If
 End Function
 
@@ -1304,6 +1308,17 @@ Public Function ParseFloat(ByVal value As Variant) As Double
     Dim found As Variant
     found = LeadingNumber(value)
     If Not IsNull(found) Then ParseFloat = found
+End Function
+
+' The milliseconds from 1970 to a date (d.getTime()); Null for an invalid one.
+Public Function DateMs(ByVal value As Date) As Variant
+    Dim days As Double
+    days = CDbl(value)
+    If days = -657434 Then
+        DateMs = Null
+    Else
+        DateMs = (Fix(days) - 25569) * 86400000# + Round(Abs(days - Fix(days)) * 86400000#)
+    End If
 End Function
 
 ' A new Sheet, for a use of one of its members where it is made (VBA has no (New C).Member).

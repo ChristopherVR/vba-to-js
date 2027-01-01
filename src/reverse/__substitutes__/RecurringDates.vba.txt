@@ -1,0 +1,1359 @@
+' warning substitute 12:1 VBA cannot suspend a procedure: the generator makes an object of the class OccurrencesSteps, whose moveNext runs to the next yield
+' warning substitute 3:57 A Date is VBA's, the time of the PC, which stands for universal time: getTime, toISOString and text with a time zone give what they give where the zone is UTC (reported at its first use in the module)
+' warning substitute 6:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewOccurrencesSteps makes the OccurrencesSteps and calls its Init
+' warning substitute 34:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 39:40 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 41:17 sort is an insertion sort written in place (stable, as in TypeScript)
+' warning substitute 41:17 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 45:7 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 48:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 50:9 map is a loop over the array, with the callback written in place
+' warning substitute 55:16 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 56:6 new Array(n) is an array of n Empty items
+' warning substitute 56:12 Remainder uses Double arithmetic. A zero divisor raises a VBA error
+' warning substitute 57:6 map is a loop over the array, with the callback written in place
+' warning substitute 64:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 64:48 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 64:14 map is a loop over the array, with the callback written in place
+' warning substitute 66:70 A function used as a value is an object whose Apply method calls it
+' warning substitute 66:38 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 66:3 map is a loop over the array, with the callback written in place
+' warning substitute 71:3 map is a loop over the array, with the callback written in place
+' warning substitute 71:37 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 80:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 81:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 82:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 85:2 forEach is a loop over the array, with the callback written in place
+' warning substitute 89:52 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
+' warning substitute 89:67 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 12:1 A VBA class is a module of its own: OccurrencesSteps is written as a class module beside this one
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new OccurrencesSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A destructuring assignment is a temporary and one assignment per part
+' warning substitute 1:1 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 1:1 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 14:35 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 20:17 A Date is VBA's, the time of the PC, which stands for universal time: getTime, toISOString and text with a time zone give what they give where the zone is UTC (reported at its first use in the module)
+' warning substitute 1:1 Visual Basic refuses _ as the name of something a project declares: it is unusedValue
+' ==== RecurringDates.bas
+Attribute VB_Name = "RecurringDates"
+' Dates, money and schedules: recurring events, working days, overlaps and a calendar.
+Private Const DAY = 86400000
+Public Function utc(ByVal y As Double, ByVal m As Double, ByVal d As Double, Optional ByVal h As Variant = 0) As Variant
+    utc = TsSupport.DateFromMs(TsSupport.TimeOf(y, m - 1, d, h))
+End Function
+Public Function iso(ByVal d As Date) As Variant
+    iso = TsSupport.StrSlice(TsSupport.IsoText(d), 0, 10)
+End Function
+Public Function addDays(ByVal d As Date, ByVal n As Double) As Variant
+    addDays = TsSupport.DateFromMs(TsSupport.DateMs(d) + CDbl(n * DAY))
+End Function
+Public Function occurrences(ByVal start As Date, ByVal given2 As Variant) As OccurrencesSteps
+    Set occurrences = TsSupport.NewOccurrencesSteps(start, given2)
+End Function
+Public Function weekend(ByVal d As Date) As Variant
+    weekend = TsSupport.ArrayIndexOf(Array(0, 6), Weekday(TsSupport.WholeSecond(d), vbSunday) - 1) >= 0
+End Function
+Public Function workdays(ByVal a As Date, ByVal b As Date) As Double
+    Dim n As Double
+    Dim d As Date
+    d = a
+    Do While d <= b
+        If Not TsSupport.IsTruthy(weekend(d)) Then
+            n = n + 1
+        End If
+        d = addDays(d, 1)
+    Loop
+    workdays = n
+End Function
+Public Function overlaps(ByVal a As Object, ByVal b As Object) As Variant
+    Dim test As Boolean
+    test = False
+    If a("from") < b("to") Then
+        test = b("from") < a("to")
+    End If
+    overlaps = test
+End Function
+Public Function merge(ByRef slots As Variant) As Variant
+    Dim items As Variant
+    items = TsSupport.ArrayConcat(slots)
+    Dim current2 As Variant
+    Dim j As Long
+    Dim result As Double
+    Dim i2 As Long
+    For i2 = LBound(items) + 1 To UBound(items)
+        TsSupport.LetAny current2, items(i2)
+        j = i2 - 1
+        Do While j >= LBound(items)
+            Dim a As Object
+            Set a = items(j)
+            Dim b As Object
+            Set b = current2
+            result = TsSupport.DateMs(a("from")) - TsSupport.DateMs(b("from"))
+            If result <= 0 Then Exit Do
+            TsSupport.LetAny items(j + 1), items(j)
+            j = j - 1
+        Loop
+        TsSupport.LetAny items(j + 1), current2
+    Next
+    Dim sorted
+    sorted = items
+    Dim out As Variant
+    out = Array()
+    Dim s As Variant
+    For Each s In sorted
+        Dim last As Variant
+        TsSupport.LetAny last, TsSupport.ArrayItem(out, TsSupport.ArrayLength(out) - 1)
+        Dim value As Variant
+        TsSupport.LetAny value, last
+        If TsSupport.IsTruthy(value) Then
+            value = s("from") <= last("to")
+        End If
+        If TsSupport.IsTruthy(value) Then
+            last("to") = TsSupport.ToDate(TsSupport.MaxOf(TsSupport.DateMs(last("to")), TsSupport.DateMs(s("to"))))
+            last("who") = last("who") & ("+" & s("who"))
+        Else
+            TsSupport.ArrayPush out, TsSupport.MergeObjects(s, TsSupport.NewObject())
+        End If
+    Next
+    Dim mapped As Variant
+    Dim result2 As Variant
+    Dim i3 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(out))
+    For i3 = LBound(out) To UBound(out)
+        Dim s2 As Object
+        Set s2 = out(i3)
+        result2 = Array(TsSupport.StrSlice(TsSupport.IsoText(s2("from")), 11, 16), s2("who"), (TsSupport.DateMs(s2("to")) - TsSupport.DateMs(s2("from"))) / 3600000)
+        mapped(i3 - LBound(out)) = result2
+    Next
+    merge = mapped
+End Function
+Public Function calendar(ByVal y As Double, ByVal m As Double) As Variant
+    Dim first As Date
+    first = utc(y, m, 1)
+    Dim days As Double
+    days = VBA.Day(TsSupport.WholeSecond(TsSupport.DateFromMs(TsSupport.TimeOf(y, m, 0))))
+    Dim items2 As Variant
+    Dim items As Variant
+    items = TsSupport.NewArray(TsSupport.JsRemainder(Weekday(TsSupport.WholeSecond(first), vbSunday) - 1 + 6, 7))
+    Dim result As Variant
+    TsSupport.LetAny result, TsSupport.ArrayFill(items, "  ")
+    items2 = TsSupport.NewArray(days)
+    Dim mapped As Variant
+    Dim result2 As String
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(items2))
+    For i2 = LBound(items2) To UBound(items2)
+        Dim unusedValue As Variant
+        TsSupport.LetAny unusedValue, items2(i2)
+        Dim i As Long
+        i = i2 - LBound(items2)
+        result2 = TsSupport.StrPad(CStr(i + 1), True, 2)
+        mapped(i2 - LBound(items2)) = result2
+    Next
+    Dim cells
+    cells = TsSupport.ArrayConcat(result, mapped)
+    Dim rows As Variant
+    rows = Array()
+    i = 0
+    Do While i < TsSupport.ArrayLength(cells)
+        TsSupport.ArrayPush rows, TsSupport.JoinText(TsSupport.ArraySlice(cells, i, i + 7), " ")
+        i = i + 7
+    Loop
+    calendar = rows
+End Function
+Public Sub main()
+    Dim mapped As Variant
+    Dim result As Variant
+    Dim i2 As Long
+    Dim kept As Variant
+    kept = listOf(occurrences(utc(2024, 1, 31), TsSupport.NewObject("every", "month", "count", 4)))
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(kept))
+    For i2 = LBound(kept) To UBound(kept)
+        TsSupport.LetAny result, iso(kept(i2))
+        If IsObject(result) Then Set mapped(i2 - LBound(kept)) = result Else mapped(i2 - LBound(kept)) = result
+    Next
+    Debug.Print TsSupport.ShowText(mapped)
+    Dim mapped2 As Variant
+    Dim result2 As Variant
+    Dim i3 As Long
+    Dim kept2 As Variant
+    kept2 = listOf(occurrences(utc(2026, 12, 31), TsSupport.NewObject("every", "day", "count", 4, "skip", TsSupport.NamedFunction(New RecurringDatesFn, 1, "RecurringDates.weekend"))))
+    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(kept2))
+    For i3 = LBound(kept2) To UBound(kept2)
+        TsSupport.LetAny result2, iso(kept2(i3))
+        If IsObject(result2) Then Set mapped2(i3 - LBound(kept2)) = result2 Else mapped2(i3 - LBound(kept2)) = result2
+    Next
+    Debug.Print TsSupport.JoinText(mapped2, " ")
+    Dim items As Variant
+    items = listOf(occurrences(utc(2024, 2, 20), TsSupport.NewObject("every", "week", "step", 2, "count", 3)))
+    Dim mapped3 As Variant
+    Dim result3 As String
+    Dim i4 As Long
+    mapped3 = TsSupport.NewArray(TsSupport.ArrayLength(items))
+    For i4 = LBound(items) To UBound(items)
+        Dim d As Variant
+        TsSupport.LetAny d, items(i4)
+        result3 = VBA.Day(TsSupport.WholeSecond(d)) & "/" & Month(TsSupport.WholeSecond(d)) - 1 + 1
+        mapped3(i4 - LBound(items)) = result3
+    Next
+    Debug.Print TsSupport.ShowText(mapped3)
+    Debug.Print CStr(workdays(utc(2027, 1, 1), utc(2027, 1, 31))) & " " & CStr((TsSupport.DateMs(utc(2024, 3, 1)) - TsSupport.DateMs(utc(2024, 2, 1))) / DAY)
+    Dim s As Variant
+    s = Array(TsSupport.NewObject("from", utc(2027, 1, 4, 9), "to", utc(2027, 1, 4, 11), "who", "a"), TsSupport.NewObject("from", utc(2027, 1, 4, 13), "to", utc(2027, 1, 4, 14), "who", "c"), TsSupport.NewObject("from", utc(2027, 1, 4, 10), "to", utc(2027, 1, 4, 12), "who", "b"))
+    Debug.Print TsSupport.ShowText(overlaps(s(0), s(1))) & " " & TsSupport.ShowText(overlaps(s(0), s(2))) & " " & TsSupport.ShowText(merge(s)) & " " & s(0)("who")
+    Dim items2 As Variant
+    items2 = calendar(2027, 2)
+    Dim i5 As Long
+    For i5 = LBound(items2) To UBound(items2)
+        Dim r As String
+        r = items2(i5)
+        Debug.Print r
+    Next
+    Dim d2 As Date
+    d2 = TsSupport.ParseDate("2027-01-15T10:30:00Z")
+    d2 = TsSupport.DateWith(d2, "month", 13)
+    d2 = TsSupport.DateWith(d2, "hour", 25, 61)
+    Debug.Print TsSupport.IsoText(d2) & " " & TsSupport.ToText(d2 > utc(2028, 1, 1)) & " " & TsSupport.JsonText(TsSupport.NewObject("at", d2))
+End Sub
+Public Function listOf(ByVal steps As Object) As Variant
+    Dim list As Variant
+    list = Array()
+    Do While TsSupport.IsTruthy(steps.moveNext)
+        TsSupport.ArrayPush list, steps.current
+    Loop
+    listOf = list
+End Function
+' ==== OccurrencesSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "OccurrencesSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private start As Variant
+Private given2 As Variant
+Public every As String
+Private step2 As Variant
+Public count As Double
+Public skip As Variant
+Private i As Double
+Private made As Double
+Private d As Variant
+Public current As Variant
+Private state As Double
+Public Sub Init(ByVal startGiven As Variant, ByVal given2Given As Variant)
+    TsSupport.LetAny start, startGiven
+    TsSupport.LetAny given2, given2Given
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                Dim parts As Variant
+                TsSupport.LetAny parts, given2
+                TsSupport.LetAny every, TsSupport.Prop(parts, "every")
+                Dim value As Variant
+                If TsSupport.IsNullish(TsSupport.Prop(parts, "step")) Then
+                    value = 1
+                Else
+                    TsSupport.LetAny value, TsSupport.Prop(parts, "step")
+                End If
+                TsSupport.LetAny step2, value
+                TsSupport.LetAny count, TsSupport.Prop(parts, "count")
+                Dim value2 As Variant
+                If TsSupport.IsNullish(TsSupport.Prop(parts, "skip")) Then
+                    Set value2 = TsSupport.MakeFunction(New OccurrencesStepsFn, 1, Nothing, Me)
+                Else
+                    TsSupport.LetAny value2, TsSupport.Prop(parts, "skip")
+                End If
+                TsSupport.LetAny skip, value2
+                i = 0
+                made = 0
+                at = 1
+            Case 1
+                If made < count Then
+                    d = Empty
+                    If every = "month" Then
+                        Dim m As Double
+                        m = Month(TsSupport.WholeSecond(start)) - 1 + i * step2
+                        Dim last As Double
+                        last = Day(TsSupport.WholeSecond(TsSupport.DateFromMs(TsSupport.TimeOf(Year(TsSupport.WholeSecond(start)), m + 1, 0))))
+                        d = TsSupport.DateFromMs(TsSupport.TimeOf(Year(TsSupport.WholeSecond(start)), m, TsSupport.MinOf(Day(TsSupport.WholeSecond(start)), last)))
+                    Else
+                        d = RecurringDates.addDays(start, i * step2 * IIf(every = "week", 7, 1))
+                    End If
+                    If TsSupport.IsTruthy(skip.Apply(d)) Then
+                        at = 2
+                    Else
+                        made = made + 1
+                        TsSupport.LetAny current, d
+                        state = 2
+                        moveNext = True
+                        Exit Function
+                    End If
+                Else
+                    moveNext = False
+                    Exit Function
+                End If
+            Case 2
+                i = i + 1
+                at = 1
+            Case Else
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+
+Friend Function TsLambdamoveNextLambda() As Variant
+    TsLambdamoveNextLambda = False
+End Function
+' ==== RecurringDatesFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "RecurringDatesFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, RecurringDates.weekend(a1)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== OccurrencesStepsFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "OccurrencesStepsFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Self As OccurrencesSteps
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, Self.TsLambdamoveNextLambda()
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+Private shownDepth As Long
+
+Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
+    JsRemainder = a - Fix(a / b) * b
+End Function
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbDate Then
+        Err.Raise 5, , "A Date has no text of its own here: write it with toLocaleString or its fields"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The function value of a procedure: the one made first, so that a function equals itself.
+Public Function NamedFunction(ByVal fn As Object, ByVal id As Long, ByVal name As String) As Object
+    Static made As Collection
+    Dim item As Variant
+    If made Is Nothing Then Set made = New Collection
+    For Each item In made
+        If item(0) = name Then
+            Set NamedFunction = item(1)
+            Exit Function
+        End If
+    Next
+    Set NamedFunction = MakeFunction(fn, id, Nothing)
+    made.Add Array(name, fn)
+End Function
+
+' Whether a value is a function value: an object of a class made for them.
+Public Function IsFunction(ByVal value As Variant) As Boolean
+    Select Case TypeName(value)
+        Case "RecurringDatesFn", "OccurrencesStepsFn"
+            IsFunction = True
+    End Select
+End Function
+
+' A property of an object read by name: a Dictionary's item, or an object's property.
+Public Function Prop(ByVal o As Object, ByVal name As String) As Variant
+    If TypeName(o) = "Dictionary" Then
+        If o.Exists(name) Then
+            If IsObject(o(name)) Then Set Prop = o(name) Else Prop = o(name)
+        End If
+    ElseIf IsObject(CallByName(o, name, VbGet)) Then
+        Set Prop = CallByName(o, name, VbGet)
+    Else
+        Prop = CallByName(o, name, VbGet)
+    End If
+End Function
+
+' A new Dictionary with the items of each given Dictionary in turn ({ ...a, ...b }).
+Public Function MergeObjects(ParamArray parts() As Variant) As Object
+    Dim out As Object, i As Long
+    Set out = CreateObject("Scripting.Dictionary")
+    For i = LBound(parts) To UBound(parts)
+        AssignObject out, parts(i)
+    Next
+    Set MergeObjects = out
+End Function
+
+' Copies the items of each source Dictionary into the target (Object.assign(target, ...sources)).
+Public Function AssignObject(ByVal target As Object, ParamArray sources() As Variant) As Object
+    Dim i As Long, key As Variant
+    For i = LBound(sources) To UBound(sources)
+        If IsObject(sources(i)) Then
+            If Not sources(i) Is Nothing Then
+                For Each key In sources(i).Keys
+                    If IsObject(sources(i)(key)) Then Set target(key) = sources(i)(key) Else target(key) = sources(i)(key)
+                Next
+            End If
+        End If
+    Next
+    Set AssignObject = target
+End Function
+
+' What console.log prints of a value: a text as it is, an array or an object with its parts.
+Public Function ShowText(ByVal value As Variant, Optional ByVal kind As String) As String
+    shownDepth = 0
+    If IsObject(value) Then
+        ShowText = ShowValue(value, 0, 0, kind)
+    ElseIf VarType(value) = vbString Then
+        ShowText = value
+    Else
+        ShowText = ShowValue(value, 0, 0, kind)
+    End If
+End Function
+
+' A value inside what console.log prints. Below the third level only the kind of an object is said.
+Private Function ShowValue(ByVal value As Variant, ByVal depth As Long, ByVal indent As Long, Optional ByVal kind As String) As String
+    Dim parts() As String, label As String, opening As String, closing As String, brk As String
+    Dim fields As Object, key As Variant, size As Long, n As Long, i As Long, total As Long, isNumbers As Boolean
+    If IsObject(value) Then
+        If value Is Nothing Then
+            ShowValue = "null"
+            Exit Function
+        ElseIf IsFunction(value) Then
+            ShowValue = "[Function (anonymous)]"
+            Exit Function
+        End If
+        opening = "{"
+        closing = "}"
+        If TypeName(value) = "Dictionary" Then
+            Set fields = value
+            label = IIf(kind = "", "Object", kind)
+            If kind <> "" Then opening = kind & "(" & fields.Count & ") {"
+        Else
+            Set fields = ShowFields(value, label)
+            If fields Is Nothing Then
+                If label = "Error" Then ShowValue = value.toString() Else ShowValue = ToText(value)
+                If label = "Error" And depth > 0 Then ShowValue = "[" & ShowValue & "]"
+                Exit Function
+            End If
+            If label <> "Object" Then opening = label & " {"
+        End If
+        size = fields.Count
+    ElseIf IsArray(value) Then
+        label = "Array"
+        opening = "["
+        closing = "]"
+        size = ArrayLength(value)
+    Else
+        Select Case VarType(value)
+            Case vbString: ShowValue = ShowQuoted(value, indent)
+            Case vbDate: ShowValue = IsoText(value)
+            Case vbDecimal: ShowValue = CStr(value) & "n"
+            Case Else: ShowValue = ToText(value)
+        End Select
+        Exit Function
+    End If
+    If size = 0 Then
+        ShowValue = opening & closing
+        Exit Function
+    ElseIf depth > 2 Then
+        ShowValue = "[" & label & "]"
+        Exit Function
+    End If
+    shownDepth = depth
+    n = size
+    If n > 100 And (label = "Array" Or kind <> "") Then n = 101
+    ReDim parts(1 To n)
+    If label = "Array" Then
+        isNumbers = True
+        For i = 1 To size
+            If i <= 100 Then parts(i) = ShowValue(value(LBound(value) + i - 1), depth + 1, indent + 2)
+            If isNumbers Then isNumbers = IsShownNumber(value(LBound(value) + i - 1))
+        Next
+    Else
+        i = 0
+        For Each key In fields.Keys
+            i = i + 1
+            If i > 100 And kind <> "" Then Exit For
+            If kind = "Set" Then
+                parts(i) = ShowValue(key, depth + 1, indent + 2)
+            ElseIf kind = "Map" Then
+                parts(i) = ShowValue(key, depth + 1, indent + 2) & " => "
+                parts(i) = parts(i) & ShowValue(fields(key), depth + 1, indent + 2)
+            Else
+                If key Like "*[!A-Za-z0-9_]*" Or key Like "[0-9]*" Or key = "" Then parts(i) = ShowQuoted(key, 0) Else parts(i) = key
+                parts(i) = parts(i) & ": " & ShowValue(fields(key), depth + 1, indent + 2)
+            End If
+        Next
+    End If
+    If n = 101 And size > 100 And (label = "Array" Or kind <> "") Then parts(101) = "... " & size - 100 & " more item" & IIf(size > 101, "s", "")
+    If label = "Array" And n > 6 Then ShowColumns parts, IIf(size > 100, 100, n), indent, isNumbers
+    If shownDepth - depth < 3 And UBound(parts) = n Then
+        ShowValue = Join(parts, ", ")
+        total = Len(ShowValue) + indent + Len(opening) + 12
+        If total <= 80 And InStr(ShowValue, vbLf) = 0 Then
+            ShowValue = opening & " " & ShowValue & " " & closing
+            Exit Function
+        End If
+    End If
+    brk = vbLf & Space$(indent)
+    ShowValue = opening & brk & "  " & Join(parts, "," & brk & "  ") & brk & closing
+End Function
+
+' Whether console.log puts an item to the right of its column.
+Private Function IsShownNumber(ByVal value As Variant) As Boolean
+    If IsObject(value) Or IsArray(value) Then Exit Function
+    Select Case VarType(value)
+        Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency, vbDecimal: IsShownNumber = True
+    End Select
+End Function
+
+' Puts more than six items of an array in columns, a row in each part, where they are short enough.
+Private Sub ShowColumns(ByRef parts() As String, ByVal n As Long, ByVal indent As Long, ByVal isNumbers As Boolean)
+    Dim rows() As String, widths(0 To 14) As Long, total As Long, longest As Long, wide As Double
+    Dim columns As Long, i As Long, column As Long, r As Long, part As String
+    For i = 1 To n
+        total = total + Len(parts(i)) + 2
+        If Len(parts(i)) > longest Then longest = Len(parts(i))
+    Next
+    If (longest + 2) * 3 + indent >= 80 Then Exit Sub
+    If total / (longest + 2) <= 5 And longest > 6 Then Exit Sub
+    wide = longest - 1 - Sqr(longest + 2 - total / UBound(parts))
+    If wide < 1 Then wide = 1
+    columns = Int(Sqr(2.5 * wide * n) / wide + 0.5)
+    If columns > Int((80 - indent) / (longest + 2)) Then columns = Int((80 - indent) / (longest + 2))
+    If columns > 12 Then columns = 12
+    If columns <= 1 Then Exit Sub
+    For i = 1 To n
+        column = (i - 1) Mod columns
+        If Len(parts(i)) > widths(column) Then widths(column) = Len(parts(i))
+    Next
+    ReDim rows(1 To (n + columns - 1) \ columns + UBound(parts) - n)
+    For i = 1 To n
+        column = (i - 1) Mod columns
+        r = (i - 1) \ columns + 1
+        part = parts(i)
+        If isNumbers Then part = Space$(widths(column) - Len(part)) & part
+        If column < columns - 1 And i < n Then
+            part = part & ", "
+            If Not isNumbers Then part = part & Space$(widths(column) + 2 - Len(part))
+        End If
+        rows(r) = rows(r) & part
+    Next
+    If UBound(parts) > n Then rows(UBound(rows)) = parts(UBound(parts))
+    parts = rows
+End Sub
+
+' A text inside what console.log prints: 'a', or "it's". A long one of several lines has a line each.
+' (After vbNullChar it is no text of the program: [Function: f].)
+Private Function ShowQuoted(ByVal value As String, ByVal indent As Long) As String
+    Dim q As String, c As String, i As Long, code As Long, lines As Variant
+    If Left$(value, 1) = vbNullChar Then
+        ShowQuoted = Mid$(value, 2)
+        Exit Function
+    End If
+    If Len(value) > 16 And Len(value) > 76 - indent And InStr(value, vbLf) > 0 Then
+        lines = Split(value, vbLf)
+        For i = 0 To UBound(lines)
+            If i < UBound(lines) Then
+                ShowQuoted = ShowQuoted & ShowQuoted(lines(i) & vbLf, -1000000)
+                If i < UBound(lines) - 1 Or lines(UBound(lines)) <> "" Then ShowQuoted = ShowQuoted & " +" & vbLf & Space$(indent + 2)
+            ElseIf lines(i) <> "" Then
+                ShowQuoted = ShowQuoted & ShowQuoted(lines(i), -1000000)
+            End If
+        Next
+        Exit Function
+    End If
+    q = "'"
+    If InStr(value, "'") > 0 Then
+        If InStr(value, """") = 0 Then
+            q = """"
+        ElseIf InStr(value, "`") = 0 And InStr(value, "${") = 0 Then
+            q = "`"
+        End If
+    End If
+    For i = 1 To Len(value)
+        c = Mid$(value, i, 1)
+        code = AscW(c)
+        If c = "\" Or (c = "'" And q = "'") Then
+            c = "\" & c
+        ElseIf code >= 0 And code < 32 Or code = 127 Then
+            Select Case code
+                Case 8 To 13: c = "\" & Mid$("btnvfr", code - 7, 1)
+                Case Else: c = "\x" & Right$("0" & Hex$(code), 2)
+            End Select
+        End If
+        ShowQuoted = ShowQuoted & c
+    Next
+    ShowQuoted = q & ShowQuoted & q
+End Function
+
+' The fields of an object of a class of the program, or Nothing for another object.
+Private Function ShowFields(ByVal value As Object, ByRef label As String) As Object
+    label = TypeName(value)
+    Select Case label
+        Case "OccurrencesSteps"
+            label = "Object [Generator]"
+            Set ShowFields = NewObject()
+    End Select
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Sets the items from start to end of an array to a value (xs.fill(value, start, end)).
+Public Function ArrayFill(ByRef arr As Variant, ByVal value As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+    Dim n As Long, i As Long
+    n = ArrayLength(arr)
+    For i = Position(startAt, n, 0) To Position(endAt, n, n) - 1
+        If IsObject(value) Then Set arr(LBound(arr) + i) = value Else arr(LBound(arr) + i) = value
+    Next
+    ArrayFill = arr
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' A copy of part of an array (xs.slice(start, end)); a negative position counts from the end.
+Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
+    Dim out As Variant, n As Long, s As Long, e As Long, i As Long
+    out = Array()
+    n = ArrayLength(arr)
+    s = Position(startAt, n, 0)
+    e = Position(endAt, n, n)
+    For i = s To e - 1
+        ArrayPush out, arr(LBound(arr) + i)
+    Next
+    ArraySlice = out
+End Function
+
+' The position of the first match at or after fromIndex, or -1.
+Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant, Optional ByVal fromIndex As Variant) As Long
+    Dim i As Long, size As Long
+    ArrayIndexOf = -1
+    size = ArrayLength(arr)
+    If size = 0 Then Exit Function
+    For i = Position(fromIndex, size, 0) To size - 1
+        If SameValue(arr(LBound(arr) + i), value) Then
+            ArrayIndexOf = i
+            Exit Function
+        End If
+    Next
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
+End Function
+
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+        Exit Function
+    End If
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
+End Function
+
+' The largest of the values (Math.max), looking inside arrays. Of none it is the smallest number,
+' for -Infinity; with a Null among them it is Null, for NaN.
+Public Function MaxOf(ParamArray values() As Variant) As Variant
+    Dim v As Variant, item As Variant, started As Boolean
+    For Each v In values
+        If IsArray(v) Then
+            For Each item In v
+                If IsNull(item) Then MaxOf = Null: Exit Function
+                If Not started Or item > MaxOf Then MaxOf = item: started = True
+            Next
+        ElseIf IsNull(v) Then
+            MaxOf = Null: Exit Function
+        ElseIf Not started Or v > MaxOf Then
+            MaxOf = v: started = True
+        End If
+    Next
+    If Not started Then MaxOf = -1.79769313486231E+308
+End Function
+
+' The smallest of the values (Math.min), looking inside arrays. Of none it is the largest number,
+' for Infinity; with a Null among them it is Null, for NaN.
+Public Function MinOf(ParamArray values() As Variant) As Variant
+    Dim v As Variant, item As Variant, started As Boolean
+    For Each v In values
+        If IsArray(v) Then
+            For Each item In v
+                If IsNull(item) Then MinOf = Null: Exit Function
+                If Not started Or item < MinOf Then MinOf = item: started = True
+            Next
+        ElseIf IsNull(v) Then
+            MinOf = Null: Exit Function
+        ElseIf Not started Or v < MinOf Then
+            MinOf = v: started = True
+        End If
+    Next
+    If Not started Then MinOf = 1.79769313486231E+308
+End Function
+
+' Truncate the count before choosing the result, including for an empty string.
+Public Function StrRepeat(ByVal s As String, Optional ByVal repetitions As Variant) As String
+    Dim count As Double
+    If IsMissing(repetitions) Or IsEmpty(repetitions) Or IsNull(repetitions) Then Exit Function
+    If IsObject(repetitions) Then
+        If repetitions Is Nothing Then Exit Function
+    End If
+    If VarType(repetitions) = vbBoolean Then
+        If repetitions Then count = 1
+    Else
+        count = Fix(CDbl(repetitions))
+    End If
+    If count < 0 Then Err.Raise 5
+    If count = 0 Or Len(s) = 0 Then Exit Function
+    If count > Fix(2147483647# / Len(s)) Then Err.Raise 6
+    StrRepeat = Replace(Space$(CLng(count)), " ", s, 1, -1, vbBinaryCompare)
+End Function
+
+' Part of a string (s.slice(start, end)); a negative position counts from the end.
+Public Function StrSlice(ByVal s As String, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As String
+    Dim a As Long, b As Long
+    a = Position(startAt, Len(s), 0)
+    b = Position(endAt, Len(s), Len(s))
+    If b > a Then StrSlice = Mid$(s, a + 1, b - a)
+End Function
+
+' Pad with just the required whole repetitions and UTF-16 prefix.
+Public Function StrPad(ByVal s As String, ByVal atStart As Boolean, Optional ByVal target As Variant, Optional ByVal fill As Variant) As String
+    Dim length As Double, needed As Long, width As Long, filler As String, pad As String
+    StrPad = s
+    If IsMissing(target) Or IsEmpty(target) Or IsNull(target) Or IsObject(target) Then Exit Function
+    If VarType(target) = vbBoolean Then
+        If target Then length = 1
+    ElseIf IsNumeric(target) Then
+        length = Fix(CDbl(target))
+    End If
+    If length <= Len(s) Then Exit Function
+    If IsMissing(fill) Or IsEmpty(fill) Then
+        filler = " "
+    Else
+        filler = ToText(fill)
+    End If
+    width = Len(filler)
+    If width = 0 Then Exit Function
+    If length > 2147483647# Then Err.Raise 6
+    needed = CLng(length) - Len(s)
+    pad = StrRepeat(filler, needed \ width) & Left$(filler, needed Mod width)
+    If atStart Then StrPad = pad & s Else StrPad = s & pad
+End Function
+
+' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).
+Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Variant = "", Optional ByVal margin As String = "") As Variant
+    Dim inner As String, brk As String, out As String, item As Variant, key As Variant, i As Long
+    If VarType(indent) <> vbString Then indent = Space$(IIf(indent > 10, 10, indent))
+    inner = margin & indent
+    If Len(indent) > 0 Then brk = vbLf
+    If IsObject(value) Then
+        If value Is Nothing Then
+            JsonText = "null"
+            Exit Function
+        End If
+        If TypeName(value) <> "Dictionary" Then
+            JsonText = JsonText(JsonObject(value), indent, margin)
+            Exit Function
+        End If
+        For Each key In value.Keys
+            item = JsonText(value(key), indent, inner)
+            If Not IsEmpty(item) Then
+                If Len(out) > 0 Then out = out & "," & brk
+                out = out & IIf(Len(indent) > 0, inner, "") & JsonQuote(CStr(key)) & ":" & IIf(Len(indent) > 0, " ", "") & item
+            End If
+        Next
+        If Len(out) = 0 Then JsonText = "{}" Else JsonText = "{" & brk & out & brk & IIf(Len(indent) > 0, margin, "") & "}"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            item = JsonText(value(i), indent, inner)
+            If IsEmpty(item) Then item = "null"
+            If i > LBound(value) Then out = out & "," & brk
+            out = out & IIf(Len(indent) > 0, inner, "") & item
+        Next
+        If Len(out) = 0 Then JsonText = "[]" Else JsonText = "[" & brk & out & brk & IIf(Len(indent) > 0, margin, "") & "]"
+    ElseIf IsNull(value) Then
+        JsonText = "null"
+    ElseIf VarType(value) = vbString Then
+        JsonText = JsonQuote(value)
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then JsonText = "true" Else JsonText = "false"
+    ElseIf VarType(value) = vbDate Then
+        JsonText = JsonQuote(IsoText(value))
+    ElseIf VarType(value) = vbDecimal Then
+        Err.Raise 13, , "A BigInt has no JSON"
+    ElseIf Not IsEmpty(value) Then
+        JsonText = JsonNumber(value)
+    End If
+End Function
+
+' Text as a JSON string.
+Public Function JsonQuote(ByVal text As String) As String
+    Dim i As Long, c As String, out As String
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        Select Case AscW(c)
+            Case 34, 92: out = out & "\" & c
+            Case 8: out = out & "\b"
+            Case 9: out = out & "\t"
+            Case 10: out = out & "\n"
+            Case 12: out = out & "\f"
+            Case 13: out = out & "\r"
+            Case 0 To 31: out = out & "\u" & LCase$(Right$("000" & Hex$(AscW(c)), 4))
+            Case Else: out = out & c
+        End Select
+    Next
+    JsonQuote = """" & out & """"
+End Function
+
+' A number as TypeScript writes it: the shortest text that reads back as the same number.
+Public Function JsonNumber(ByVal value As Variant) As String
+    Dim x As Double, s As String, digits As String, point As Long, n As Long
+    x = Abs(CDbl(value))
+    If x = Fix(x) And x < 1E+15 Then
+        JsonNumber = Format$(value, "0")
+        Exit Function
+    End If
+    ' The first 15 digits, and where the decimal point stands after them.
+    s = Trim$(Str$(x))
+    n = InStr(s, "E")
+    If n > 0 Then
+        point = CLng(Mid$(s, n + 1))
+        s = Left$(s, n - 1)
+    End If
+    n = InStr(s, ".")
+    If n = 0 Then n = Len(s) + 1
+    point = point + n - 1
+    digits = Replace(s, ".", "")
+    Do While Left$(digits, 1) = "0"
+        digits = Mid$(digits, 2)
+        point = point - 1
+    Loop
+    ' Most need no more; a very small number has fewer digits, the largest cannot be rounded up.
+    If x < 1E-307 Or x > 1.797693134862315E+308 Then
+        ExactDigits x, digits, point
+    ElseIf Val("." & digits & "E" & point) <> x Then
+        ExactDigits x, digits, point
+    End If
+    Do While Right$(digits, 1) = "0"
+        digits = Left$(digits, Len(digits) - 1)
+    Loop
+    n = Len(digits)
+    If n <= point And point <= 21 Then
+        s = digits & String$(point - n, "0")
+    ElseIf point > 0 And point <= 21 Then
+        s = Left$(digits, point) & "." & Mid$(digits, point + 1)
+    ElseIf point > -6 And point <= 0 Then
+        s = "0." & String$(-point, "0") & digits
+    Else
+        s = Left$(digits, 1) & IIf(n > 1, "." & Mid$(digits, 2), "") & "e" & IIf(point > 0, "+", "-") & Abs(point - 1)
+    End If
+    JsonNumber = IIf(value < 0, "-", "") & s
+End Function
+
+' The fewest digits that read back as x, and where the decimal point stands after them.
+Public Sub ExactDigits(ByVal x As Double, ByRef digits As String, ByRef point As Long)
+    Dim m As Double, power As Long, high As Double, all As Variant, part As Variant, scaled As Variant, exponent As Long, partExponent As Long, n As Long, k As Long, t As Variant, size As Long
+    ' x is m * 2 ^ power, m a whole number.
+    power = Int(Log(x) / Log(2#)) - 52
+    If power < -1074 Then power = -1074
+    If power < -500 Then m = x * 2# ^ 500 / 2# ^ (power + 500) Else m = x / 2# ^ power
+    If m <> Fix(m) Then
+        m = m * 2
+        power = power - 1
+    End If
+    high = Fix(m / 67108864#)
+    all = CDec(high) * CDec(67108864) + CDec(m - high * 67108864#)
+    ' 2 ^ power as a number from 1 to 10 and a power of ten, to 27 digits.
+    scaled = CDec(1)
+    part = CDec(IIf(power < 0, 5, 2))
+    If power < 0 Then partExponent = -1
+    n = Abs(power)
+    Do While n > 0
+        If n Mod 2 = 1 Then
+            scaled = scaled * part
+            exponent = exponent + partExponent
+            If scaled >= 10 Then
+                scaled = scaled / CDec(10)
+                exponent = exponent + 1
+            End If
+        End If
+        part = part * part
+        partExponent = 2 * partExponent
+        If part >= 10 Then
+            part = part / CDec(10)
+            partExponent = partExponent + 1
+        End If
+        n = n \ 2
+    Loop
+    all = all * scaled
+    size = Len(CStr(Fix(all)))
+    For n = IIf(x < 1E-307, 1, 16) To 17
+        If size > n Then t = all / CDec(10 ^ (size - n)) Else t = all * CDec(10 ^ (n - size))
+        ' (Halfway between two, the even one.)
+        If t - Fix(t) = CDec(0.5) Then t = 2 * Fix((t + CDec(1)) / 2) Else t = Fix(t + CDec(0.5))
+        For k = 0 To 2
+            digits = CStr(t + Choose(k + 1, 0, 1, -1))
+            point = size + exponent + Len(digits) - n
+            ' (Rounded up, the largest number has no such text of 16 digits.)
+            If Not (point = 309 And Left$(digits & "0", 17) > "17976931348623158") Then
+                If Val("." & digits & "E" & point) = x Then Exit Sub
+            End If
+        Next
+    Next
+End Sub
+
+' What an object of a class has for JSON: what its toJSON gives, or its fields.
+Public Function JsonObject(ByVal value As Object) As Variant
+    Dim out As Variant
+    Select Case TypeName(value)
+        Case "OccurrencesSteps"
+            Err.Raise 5, , "OccurrencesSteps: its field start is private, which only the class itself can read in VBA: give the class a toJSON method"
+        Case Else
+            Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
+    End Select
+    If IsObject(out(0)) Then Set JsonObject = out(0) Else JsonObject = out(0)
+End Function
+
+' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
+Public Function ToNumber(ByVal value As Variant) As Double
+    Dim text As String
+    If IsObject(value) Then
+        If value Is Nothing Then Exit Function
+        Err.Raise 13
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToNumber = 1
+    ElseIf VarType(value) = vbDate Then
+        ToNumber = DateMs(value)
+    ElseIf VarType(value) = vbString Then
+        text = Trim$(value)
+        If text = "" Then Exit Function
+        If Not IsNumberText(text) Then Err.Raise 13
+        If LCase$(Left$(text, 2)) = "0x" Then ToNumber = Val("&H" & Mid$(text, 3) & "&") Else ToNumber = Val(text)
+    ElseIf Not IsNull(value) Then
+        ToNumber = CDbl(value)
+    End If
+End Function
+
+' Whether TypeScript reads the text as a number, whatever the system's decimal separator is.
+Private Function IsNumberText(ByVal text As String) As Boolean
+    Dim i As Long, digits As Long, state As Long, c As String
+    If LCase$(Left$(text, 2)) = "0x" Then
+        IsNumberText = Len(text) > 2 And Not Mid$(text, 3) Like "*[!0-9A-Fa-f]*"
+        Exit Function
+    End If
+    For i = 1 To Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = digits + 1
+        ElseIf c = "." And state = 0 Then
+            state = 1
+        ElseIf LCase$(c) = "e" And state < 2 And digits > 0 Then
+            state = 2
+            digits = 0
+        ElseIf Not (c Like "[+-]" And (i = 1 Or LCase$(Mid$(" " & text, i, 1)) = "e")) Then
+            Exit Function
+        End If
+    Next
+    IsNumberText = digits > 0
+End Function
+
+' isNaN(value), where the value may be text or the Null that NumberOrNull gives.
+Public Function IsNotNumber(ByVal value As Variant) As Boolean
+    If VarType(value) = vbString Then
+        IsNotNumber = Trim$(value) <> "" And Not IsNumberText(Trim$(value))
+    ElseIf VarType(value) = vbDate Then
+        IsNotNumber = CDbl(value) = -657434
+    Else
+        IsNotNumber = IsEmpty(value) Or Not IsNumeric(value)
+    End If
+End Function
+
+' Number(value) in code that asks whether it is NaN, which Null stands for.
+Public Function NumberOrNull(ByVal value As Variant) As Variant
+    If IsNotNumber(value) Then NumberOrNull = Null Else NumberOrNull = ToNumber(value)
+End Function
+
+' The milliseconds from 1970 to a date (d.getTime()); Null for an invalid one.
+Public Function DateMs(ByVal value As Date) As Variant
+    Dim days As Double
+    days = CDbl(value)
+    If days = -657434 Then
+        DateMs = Null
+    Else
+        DateMs = (Fix(days) - 25569) * 86400000# + Round(Abs(days - Fix(days)) * 86400000#)
+    End If
+End Function
+
+' The date a number of milliseconds after 1970 (new Date(ms)). VBA has the years 100 to 9999.
+Public Function DateFromMs(ByVal ms As Variant) As Date
+    Dim days As Double, rest As Double, seconds As Long, part As Double
+    DateFromMs = CDate(-657434)
+    If IsNull(ms) Then Exit Function
+    ms = Fix(CDbl(ms))
+    days = Int(ms / 86400000#)
+    If days < -683002 Or days > 2932896 Then Exit Function
+    rest = ms - days * 86400000#
+    seconds = Int(rest / 1000)
+    part = CDbl(TimeSerial(seconds \ 3600, (seconds \ 60) Mod 60, seconds Mod 60)) + (rest - seconds * 1000#) / 86400000#
+    days = days + 25569
+    If days < 0 Then DateFromMs = CDate(days - part) Else DateFromMs = CDate(days + part)
+End Function
+
+' The milliseconds from 1970 to a year, month (from 0), day and time, any of which may run over
+' (Date.UTC(...)).
+Public Function TimeOf(ByVal y As Double, ByVal m As Double, Optional ByVal d As Double = 1, Optional ByVal h As Double = 0, Optional ByVal min As Double = 0, Optional ByVal s As Double = 0, Optional ByVal ms As Double = 0) As Variant
+    If y >= 0 And y <= 99 Then y = y + 1900
+    y = y + Int(m / 12)
+    m = m - Int(m / 12) * 12
+    TimeOf = Null
+    If y < 100 Or y > 9999 Then Exit Function
+    TimeOf = (CDbl(DateSerial(y, m + 1, 1)) - 25569 + d - 1) * 86400000# + h * 3600000# + min * 60000# + s * 1000# + ms
+End Function
+
+' A date without its milliseconds: Hour, Second and the like round to the nearest second.
+Public Function WholeSecond(ByVal value As Date) As Date
+    WholeSecond = DateFromMs(Int(DateMs(value) / 1000) * 1000)
+End Function
+
+' A date with other values from a field on (d.setHours(9, 30) is DateWith(d, "hour", 9, 30)).
+Public Function DateWith(ByVal value As Date, ByVal field As String, ParamArray values() As Variant) As Date
+    Dim part As Variant, at As Long, i As Long, ms As Variant
+    ms = DateMs(value)
+    DateWith = value
+    If IsNull(ms) Then Exit Function
+    value = WholeSecond(value)
+    part = Array(Year(value), Month(value) - 1, Day(value), Hour(value), Minute(value), Second(value), ms - Int(ms / 1000) * 1000)
+    Select Case field
+        Case "month": at = 1
+        Case "day": at = 2
+        Case "hour": at = 3
+        Case "minute": at = 4
+        Case "second": at = 5
+        Case "ms": at = 6
+    End Select
+    For i = 0 To UBound(values)
+        part(at + i) = values(i)
+    Next
+    DateWith = DateFromMs(TimeOf(part(0), part(1), part(2), part(3), part(4), part(5), part(6)))
+End Function
+
+' A date as text for data: 2024-03-05T14:30:00.000Z (d.toISOString()).
+Public Function IsoText(ByVal value As Date) As String
+    Dim ms As Variant
+    ms = DateMs(value)
+    If IsNull(ms) Then Err.Raise 5, , "Invalid time value"
+    value = WholeSecond(value)
+    IsoText = Format$(Year(value), "0000") & "-" & Format$(Month(value), "00") & "-" & Format$(Day(value), "00")
+    IsoText = IsoText & "T" & Format$(Hour(value), "00") & ":" & Format$(Minute(value), "00") & ":" & Format$(Second(value), "00")
+    IsoText = IsoText & "." & Format$(ms - Int(ms / 1000) * 1000, "000") & "Z"
+End Function
+
+' new Date(value) of a date, text or a number of milliseconds.
+Public Function ToDate(ByVal value As Variant) As Date
+    If VarType(value) = vbDate Then
+        ToDate = value
+    ElseIf VarType(value) = vbString Then
+        ToDate = ParseDate(value)
+    ElseIf IsEmpty(value) Then
+        ToDate = DateFromMs(Null)
+    ElseIf IsNull(value) Then
+        ToDate = DateFromMs(0)
+    Else
+        ToDate = DateFromMs(NumberOrNull(value))
+    End If
+End Function
+
+' A date read from text as TypeScript reads it: 2024-03-05, with a time (T14:30:00.5) and a zone
+' (Z, +02:00), 3/5/2024 or March 5, 2024. Other text gives an invalid date.
+Public Function ParseDate(ByVal text As String) As Date
+    Dim word As Variant, y As Long, m As Long, d As Long, at As Long, clock As String, ms As Variant
+    ParseDate = DateFromMs(Null)
+    text = Trim$(text)
+    If text Like "####" Then text = text & "-01-01"
+    If text Like "####-##" Then text = text & "-01"
+    If text Like "####-##-##*" Then
+        y = CLng(Left$(text, 4))
+        m = CLng(Mid$(text, 6, 2))
+        d = CLng(Mid$(text, 9, 2))
+        clock = Mid$(text, 11)
+        If Len(clock) > 0 And Not clock Like "[Tt ]?*" Then Exit Function
+        clock = Mid$(clock, 2)
+    Else
+        For Each word In Split(Replace(text, ",", " "), " ")
+            at = 0
+            If word Like "[A-Za-z][A-Za-z][A-Za-z]*" Then at = InStr("janfebmaraprmayjunjulaugsepoctnovdec", LCase$(Left$(word, 3)))
+            If Len(word) = 0 Then
+            ElseIf word Like "*:*" Then
+                clock = word
+            ElseIf word Like "#*[/-]#*[/-]#*" Then
+                word = Split(Replace(word, "-", "/"), "/")
+                If UBound(word) <> 2 Then Exit Function
+                at = IIf(Len(word(0)) = 4, 0, 2)
+                If Not (IsNumeric(word(0)) And IsNumeric(word(1)) And word(at) Like "####") Then Exit Function
+                y = CLng(word(at))
+                m = CLng(word(IIf(at = 0, 1, 0)))
+                d = CLng(Val(word(IIf(at = 0, 2, 1))))
+            ElseIf at Mod 3 = 1 And m = 0 Then
+                m = at \ 3 + 1
+            ElseIf word Like "####" And y = 0 Then
+                y = CLng(word)
+            ElseIf (word Like "#" Or word Like "##") And d = 0 Then
+                d = CLng(word)
+            ElseIf (LCase$(word) = "am" Or LCase$(word) = "pm") And clock Like "#*:##*" Then
+                at = CLng(Val(clock)) Mod 12 + IIf(LCase$(word) = "pm", 12, 0)
+                clock = Format$(at, "00") & Mid$(clock, InStr(clock, ":"))
+            ElseIf LCase$(word) = "gmt" Or LCase$(word) = "utc" Or LCase$(word) = "z" Then
+            ElseIf InStr("sunmontuewedthufrisat", LCase$(Left$(word, 3))) Mod 3 <> 1 Then
+                Exit Function
+            End If
+        Next
+    End If
+    If m < 1 Or m > 12 Or d < 1 Or d > 31 Or y < 100 Then Exit Function
+    ms = ClockMs(clock)
+    If Not IsNull(ms) Then ParseDate = DateFromMs(TimeOf(y, m - 1, d) + ms)
+End Function
+
+' The milliseconds of a time such as 14:30:00.5+02:00 in universal time, or Null for other text.
+Public Function ClockMs(ByVal text As String) As Variant
+    Dim part As Variant, zone As Double, i As Long
+    ClockMs = 0
+    If Len(text) = 0 Then Exit Function
+    ClockMs = Null
+    If Right$(text, 1) = "Z" Or Right$(text, 1) = "z" Then text = Left$(text, Len(text) - 1)
+    If text Like "*[+-]##:##" Then text = Left$(text, Len(text) - 3) & Right$(text, 2)
+    If text Like "*[+-]####" Then
+        zone = CLng(Mid$(text, Len(text) - 3, 2)) * 60 + CLng(Right$(text, 2))
+        If Mid$(text, Len(text) - 4, 1) = "-" Then zone = -zone
+        text = Left$(text, Len(text) - 5)
+    End If
+    part = Split(text, ":")
+    If UBound(part) < 1 Or UBound(part) > 2 Then Exit Function
+    For i = 0 To UBound(part)
+        If Not (part(i) Like "#" Or part(i) Like "##" Or (i = 2 And part(i) Like "##.#*")) Then Exit Function
+    Next
+    If CLng(part(0)) > 24 Or CLng(part(1)) > 59 Then Exit Function
+    If UBound(part) = 2 Then i = Int(Val(part(2))) Else i = 0
+    If i > 59 Or (CLng(part(0)) = 24 And (CLng(part(1)) > 0 Or i > 0)) Then Exit Function
+    ClockMs = (CLng(part(0)) * 60# + CLng(part(1)) - zone) * 60000#
+    If UBound(part) = 2 Then ClockMs = ClockMs + Int(Val(part(2)) * 1000 + 0.0001)
+End Function
+
+' A new OccurrencesSteps, made with the arguments of its TypeScript constructor (new OccurrencesSteps(...)).
+Public Function NewOccurrencesSteps(ByVal a1 As Variant, ByVal a2 As Variant) As OccurrencesSteps
+    Set NewOccurrencesSteps = New OccurrencesSteps
+    NewOccurrencesSteps.Init a1, a2
+End Function

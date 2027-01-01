@@ -270,6 +270,8 @@ Public Function ToNumber(ByVal value As Variant) As Double
         Err.Raise 13
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToNumber = 1
+    ElseIf VarType(value) = vbDate Then
+        ToNumber = DateMs(value)
     ElseIf VarType(value) = vbString Then
         text = Trim$(value)
         If text = "" Then Exit Function
@@ -313,6 +315,17 @@ Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
         Add = Null
     Else
         Add = ToNumber(a) + ToNumber(b)
+    End If
+End Function
+
+' The milliseconds from 1970 to a date (d.getTime()); Null for an invalid one.
+Public Function DateMs(ByVal value As Date) As Variant
+    Dim days As Double
+    days = CDbl(value)
+    If days = -657434 Then
+        DateMs = Null
+    Else
+        DateMs = (Fix(days) - 25569) * 86400000# + Round(Abs(days - Fix(days)) * 86400000#)
     End If
 End Function
 

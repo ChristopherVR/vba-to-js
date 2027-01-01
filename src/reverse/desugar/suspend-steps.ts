@@ -7,6 +7,7 @@
 import type * as B from '@babel/types';
 import type { HandFile, Project } from './files';
 import { NotDivided } from './not-divided';
+import { privateNames } from './private-names';
 import { bindsThis, exported, find, id, isFunction, rewrite, self, variable } from './rewrite';
 import { code, expression } from './steps/code';
 import { membersUsed, showMembers } from './steps/visible';
@@ -30,9 +31,9 @@ export class StepDriver {
 			directives: [],
 		} as B.BlockStatement;
 		const before: B.Statement[] = [];
+		if (find(body, (n): n is B.Node => n.type === 'Super').length) throw new NotDivided();
 		const usesThis = find(body, (n): n is B.Node => n.type === 'ThisExpression', notBinding);
 		if (usesThis.length) {
-			if (find(body, (n): n is B.Node => n.type === 'Super').length) throw new NotDivided();
 			const own = this.project.names.fresh('owner');
 			before.push(variable('const', own, self(), this.classOf(file, f, body)));
 			rewrite(body, (n) =>
@@ -85,7 +86,8 @@ export class StepDriver {
 						find(c.node, (n): n is B.Node => n === f).length > 0),
 			);
 		if (!found) return { type: 'TSAnyKeyword' } as B.TSAnyKeyword;
-		if (find(body, (n): n is B.Node => n.type === 'PrivateName').length) throw new NotDivided();
+		if (find(body, (n): n is B.Node => n.type === 'PrivateName').length)
+			privateNames(this.project, found);
 		showMembers(this.project.classes(), membersUsed(body));
 		return { type: 'TSTypeReference', typeName: id(found.name) } as B.TSTypeReference;
 	}

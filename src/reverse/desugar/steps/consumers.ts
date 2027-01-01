@@ -291,7 +291,7 @@ export class Consumers {
 		// A variable that keeps the iterator is what the loop asks.
 		const named = this.keeps(file, n.right);
 		const steps = named ?? project.names.fresh('steps');
-		const item = this.item(n.left, steps, kind);
+		const item = this.item(file, n.left, steps, kind);
 		const shared = this.shared(file, n.right);
 		const exits = exitsOf(n.body, label);
 		const closes = this.closes(kind);
@@ -342,8 +342,19 @@ export class Consumers {
 	}
 
 	/** `const x = steps.current`, with the type the generator says its values have. */
-	private item(left: B.ForOfStatement['left'], steps: string, kind: Kind): B.Statement {
-		const value = member(id(steps), this.model.names.current);
+	private item(
+		file: HandFile,
+		left: B.ForOfStatement['left'],
+		steps: string,
+		kind: Kind,
+	): B.Statement {
+		const current = member(id(steps), this.model.names.current);
+		const taken = left.type === 'VariableDeclaration' ? left.declarations[0]?.id : left;
+		// An item that may be a list with two names is asked for what it holds.
+		const value =
+			taken?.type === 'ArrayPattern' && this.model.project.listClass
+				? this.some(file, taken, current, { is: 'maybe' })
+				: current;
 		if (left.type !== 'VariableDeclaration')
 			return expressionStatement({
 				type: 'AssignmentExpression',

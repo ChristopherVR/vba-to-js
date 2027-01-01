@@ -33,6 +33,9 @@ export class Project {
 	/** Whether an async function of the program is written as a generator. */
 	drivesSteps = false;
 
+	/** The class that arrays with two names live in, when the program has one. */
+	listClass: string | null = null;
+
 	classes(): ClassPlace[] {
 		return this.files.flatMap((file) =>
 			file.program.body.flatMap((s) => {

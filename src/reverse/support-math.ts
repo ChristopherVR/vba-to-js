@@ -233,6 +233,10 @@ Public Function TextOfNumber(ByVal value As Variant) As String
 		TextOfNumber = "NaN"
 	ElseIf IsEmpty(value) Then
 		TextOfNumber = "undefined"
+	ElseIf VarType(value) = vbString Then
+		TextOfNumber = value
+	ElseIf VarType(value) = vbBoolean Then
+		If value Then TextOfNumber = "true" Else TextOfNumber = "false"
 	ElseIf Abs(value) < 1.79769313486231E+308 Then
 		TextOfNumber = CStr(value)
 	ElseIf value > 0 Then

@@ -226,7 +226,7 @@ class Promises {
 			if (!steps)
 				file.bag.warning(
 					'semantics',
-					'This async function is started without being awaited, and VBA runs it to its end at once: what it does after its first await comes earlier than in TypeScript. An await next to super or a #private member, in a form that needs an object of its own, is why; await the call, or move the await out of it',
+					'This async function is started without being awaited, and VBA runs it to its end at once: what it does after its first await comes earlier than in TypeScript. An await in a function that uses super, in a form that needs an object of its own, is why; await the call, or move the await out of it',
 					spanOf(f),
 				);
 			whole = steps?.start ?? arrow([id(this.project.names.fresh('promise'))], block(statements));

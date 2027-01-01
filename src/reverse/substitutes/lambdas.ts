@@ -141,7 +141,9 @@ export class LambdaWriter {
 				from.name,
 			);
 			const params = fn ? parametersOf(fn) : { count: 3, rest: false, changed: [], maybe: [] };
-			if (t !== undefined) return { params, returns: t !== null };
+			// A function that does not say what it gives has no type here, and may give something.
+			const returns = fn ? functionKind(fn, this.ctx) === 'Function' : t !== null;
+			if (t !== undefined) return { params, returns };
 		}
 		return null;
 	}
@@ -366,6 +368,7 @@ export class LambdaWriter {
 			return null;
 		}
 		if (c.type === 'MemberExpression' && this.isMethod(c)) return null;
+		if (c.type === 'MemberExpression' && this.isOpenField(c)) return this.x.text(c);
 		if (c.type === 'MemberExpression' || c.type === 'CallExpression') {
 			const t = this.x.kindOf(c);
 			// `o.add(1)` of an object literal: the item is a function.
@@ -393,6 +396,15 @@ export class LambdaWriter {
 		if (this.ctx.handwritten && /^(?:Logical|Conditional)Expression$/.test(bare(c).type))
 			return this.x.text(c as B.Expression);
 		return null;
+	}
+
+	/** `this.f(1)` of a field whose type says nothing: TypeScript calls it only when it is a function. */
+	private isOpenField(c: B.MemberExpression): boolean {
+		if (!this.ctx.handwritten || c.computed || c.property.type !== 'Identifier') return false;
+		const owner =
+			c.object.type === 'ThisExpression' ? this.ctx.info.cls : this.x.classOf(c.object);
+		const field = owner?.members.get(c.property.name.toLowerCase());
+		return field?.kind === 'field' && (!field.type || field.type.name === 'Variant');
 	}
 
 	/** `bus.on(...)`, a method: what it gives may be a function, but the call is the method's. */

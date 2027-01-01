@@ -47,7 +47,8 @@ export class Helpers {
 			...new Set(sources.flatMap((s) => (s.lazy && s.className ? [s.className] : []))),
 			this.listSteps,
 		];
-		const own = new Set(steppers);
+		const held = this.model.project.listClass;
+		const own = new Set([...steppers, held]);
 		const iterables = classes.filter((c) => !own.has(c.name) && this.model.isIterable(c.node));
 		const asked = [
 			...steppers.map(
@@ -64,6 +65,7 @@ export class Helpers {
 		];
 		return `function $name(values: any): object {
 			if (typeof values === 'string') { const text: string = values; return new ${this.listSteps}(text.split('')); }
+			${held ? `if (values instanceof ${held}) { const found: ${held}<any> = values; return new ${this.listSteps}([...found]); }` : ''}
 			if (Array.isArray(values)) return new ${this.listSteps}(values);
 			${asked.join('\n')}
 			return new ${this.listSteps}([...values]);

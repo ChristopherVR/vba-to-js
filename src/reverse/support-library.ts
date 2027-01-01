@@ -111,7 +111,7 @@ Public Function IsSafeInteger(ByVal value As Variant) As Boolean
 End Function`,
 	),
 	ToNumber: P(
-		['IsNumberText'],
+		['IsNumberText', 'DateMs'],
 		`' Number(value): no text is 0, True is 1. Text that is not a number is an error (TypeScript: NaN).
 Public Function ToNumber(ByVal value As Variant) As Double
 	Dim text As String
@@ -120,6 +120,8 @@ Public Function ToNumber(ByVal value As Variant) As Double
 		Err.Raise 13
 	ElseIf VarType(value) = vbBoolean Then
 		If value Then ToNumber = 1
+	ElseIf VarType(value) = vbDate Then
+		ToNumber = DateMs(value)
 	ElseIf VarType(value) = vbString Then
 		text = Trim$(value)
 		If text = "" Then Exit Function
@@ -161,8 +163,10 @@ End Function`,
 Public Function IsNotNumber(ByVal value As Variant) As Boolean
 	If VarType(value) = vbString Then
 		IsNotNumber = Trim$(value) <> "" And Not IsNumberText(Trim$(value))
+	ElseIf VarType(value) = vbDate Then
+		IsNotNumber = CDbl(value) = -657434
 	Else
-		IsNotNumber = IsEmpty(value) Or Not (IsNumeric(value) Or VarType(value) = vbDate)
+		IsNotNumber = IsEmpty(value) Or Not IsNumeric(value)
 	End If
 End Function`,
 	),

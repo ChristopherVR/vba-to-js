@@ -185,14 +185,17 @@ export function main(): void {
 	it('warns where an async function that is not awaited cannot be divided at its awaits', () => {
 		const result =
 			reverse(`const wait = (): Promise<void> => new Promise((ok) => setTimeout(ok, 1));
-class Jobs {
-	#active = 0;
+class Work {
+	done(): void {
+		console.log('done');
+	}
+}
+class Jobs extends Work {
 	async job(): Promise<void> {
-		this.#active++;
 		try {
 			await wait();
 		} finally {
-			this.#active--;
+			super.done();
 		}
 	}
 }
