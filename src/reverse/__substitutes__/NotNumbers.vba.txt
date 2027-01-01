@@ -258,7 +258,7 @@ Public Function case11() As String
     Dim m
     TsSupport.LetAny m, TsSupport.MaxOf(xs)
     Dim choice As String
-    If m = -1.79769313486231E+308 Then
+    If TsSupport.SameValue(m, -1.79769313486231E+308) Then
         choice = "empty"
     Else
         choice = TsSupport.ToText(m)
@@ -325,7 +325,7 @@ Public Function TsLambdacase17pct(ByVal a As Double, ByVal b As Double) As Strin
         choice = "n/a"
     Else
         Dim choice2 As String
-        If p = 1.79769313486231E+308 Then
+        If TsSupport.SameValue(p, 1.79769313486231E+308) Then
             choice2 = "inf"
         Else
             choice2 = TsSupport.TextOfNumber(p) & "%"
@@ -517,7 +517,7 @@ End Function
 Public Function case28() As String
     Dim m As Variant
     m = TsSupport.Calculate(2, "**", 2000)
-    case28 = TsSupport.ToText(m = 1.79769313486231E+308) & TsSupport.ToText(TsSupport.IsFinite(TsSupport.Calculate(2, "**", 10)))
+    case28 = TsSupport.ToText(TsSupport.SameValue(m, 1.79769313486231E+308)) & TsSupport.ToText(TsSupport.IsFinite(TsSupport.Calculate(2, "**", 10)))
 End Function
 Public Function case29() As String
     Dim items As Variant
@@ -640,7 +640,7 @@ Public Function case33() As String
     Do While i < 200
         i = i + 1
         f = TsSupport.Calculate(TsSupport.Calculate(f, "**", 2), "+", 1)
-        If f = 1.79769313486231E+308 Then
+        If TsSupport.SameValue(f, 1.79769313486231E+308) Then
             Exit Do
         End If
     Loop

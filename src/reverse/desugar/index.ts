@@ -11,6 +11,7 @@ import { classValues } from './class-values';
 import { CollectionClasses, type Collections } from './collections';
 import { ConstantKeys } from './constant-keys';
 import { loopVariables } from './loop-variables';
+import { modulePatterns } from './module-patterns';
 import { madeReceivers, plainCalls, plainTargets } from './calls';
 import { Project, type HandFile } from './files';
 import { caseNames } from './case-names';
@@ -71,6 +72,8 @@ export interface Desugared {
 	readonly collections: Collections;
 	/** The class `Error` became, in a program that has errors as objects. */
 	readonly errorClass: string | null;
+	/** The class `SyntaxError` became, when the program has one: JSON.parse throws it. */
+	readonly syntaxError?: string | null;
 	readonly regexps: RegexpForms;
 	/** The class that arrays with two names live in, when the program needs one. */
 	readonly list?: string | null;
@@ -87,6 +90,7 @@ export function desugar(
 	const project = new Project(files, names);
 	accessorTypes(project);
 	stringTags(project);
+	modulePatterns(project);
 	tupleSpreads(project);
 	restMethods(project);
 	const list = unshown === 'none' ? null : sharedLists(project, unshown);
@@ -129,7 +133,8 @@ export function desugar(
 	new Decorators(project).apply();
 	interfaceBases(project);
 	localClasses(project);
-	const errorClass = new ErrorObjects(project).apply();
+	const errors = new ErrorObjects(project);
+	const errorClass = errors.apply();
 	if (errorClass) caught(project, errorClass);
 	const classes = project.classes();
 	restConstructors(project, classes);
@@ -154,5 +159,6 @@ export function desugar(
 		fieldsFirst(c);
 	}
 	madeReceivers(project);
-	return { bases, collections, errorClass, regexps, list };
+	const { syntaxError } = errors;
+	return { bases, collections, errorClass, syntaxError, regexps, list };
 }

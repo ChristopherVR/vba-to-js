@@ -133,6 +133,7 @@ export class ProgramInfo implements TypeNames {
 	readonly collections: Collections;
 	/** The class of errors that are objects, in a program that has them. */
 	readonly errorClass: string | null;
+	readonly syntaxError: string | null;
 	readonly regexps: RegexpForms;
 	/** The class that arrays with two names live in. */
 	readonly list: string | null;
@@ -145,6 +146,7 @@ export class ProgramInfo implements TypeNames {
 		this.bases = found.bases ?? new Map();
 		this.collections = found.collections ?? new Map();
 		this.errorClass = found.errorClass ?? null;
+		this.syntaxError = found.syntaxError ?? null;
 		this.regexps = found.regexps ?? {};
 		this.list = found.list ?? null;
 		this.wide = wideInterfaces(

@@ -87,7 +87,9 @@ export class ForHeader {
 
 	/** The type of a counter that is, or becomes, no whole number: `x += 0.25`. */
 	private fraction(d: B.VariableDeclarator, loop: B.ForStatement): VbaType | null {
-		if (!this.st.ctx.handwritten || !d.init || d.id.type !== 'Identifier') return null;
+		if (!this.st.ctx.handwritten || d.id.type !== 'Identifier') return null;
+		// `for (let op; (op = next()); )`: what it gets is not known here.
+		if (!d.init) return VARIANT;
 		const { name } = d.id;
 		if (stepsWhole(loop, name, this.x)) {
 			if (isWhole(d.init, this.x)) return null;

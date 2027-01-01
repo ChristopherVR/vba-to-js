@@ -21,6 +21,18 @@ type Rewriter = (o: B.Expression, args: Args) => B.Node | null;
 
 /** Methods only arrays have. */
 const METHODS: Readonly<Record<string, Rewriter>> = {
+	// `a.concat(...lists)` adds what the lists hold, and what is no list as it is.
+	concat: (o, args) => {
+		const isOpen = (a: B.Node): a is B.SpreadElement =>
+			a.type === 'SpreadElement' && a.argument.type !== 'ArrayExpression';
+		if (!args.some(isOpen) || /^(?:String|Template)Literal$/.test(o.type)) return null;
+		const joined = (a: B.SpreadElement): B.Expression =>
+			support('ArrayFlat', [copied(a.argument), number(1)], ANY_LIST) as B.Expression;
+		return call(
+			member(o, 'concat'),
+			args.map((a) => (isOpen(a) ? joined(a) : a)),
+		);
+	},
 	flat: (o, [depth]) => support('ArrayFlat', [o, depth ?? number(1)], ANY_LIST),
 	flatMap: (o, args) => support('ArrayFlat', [call(member(o, 'map'), args), number(1)], ANY_LIST),
 	toSorted: (o, args) => call(member(copied(o), 'sort'), args),

@@ -106,7 +106,7 @@ export class Statics {
 		if (!own.length) return;
 		// A file that holds one class is that class's module: what moves out needs another.
 		if (moduleName(file.fileName).toLowerCase() === name.toLowerCase())
-			file.fileName = `${this.project.names.fresh(`${name}Module`)}.ts`;
+			this.project.rename(file, this.project.names.fresh(`${name}Module`));
 		const members = new Map<string, Static>();
 		this.of.set(name, members);
 		for (const m of own) {

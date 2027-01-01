@@ -81,6 +81,11 @@ export class ErrorObjects {
 
 	constructor(private readonly project: Project) {}
 
+	/** The class that stands for `SyntaxError`, when the program has one. */
+	get syntaxError(): string | null {
+		return this.classes.get('SyntaxError') ?? null;
+	}
+
 	/** The class of `Error`, once the program is rewritten to use it; null when Err is enough. */
 	apply(): string | null {
 		const own = new Set(this.project.classes().map((c) => c.name));
@@ -91,6 +96,11 @@ export class ErrorObjects {
 		for (const { program } of this.project.files)
 			for (const n of find(program, (n): n is B.Identifier => isNamed(n)))
 				if (known.has(n.name)) used.add(n.name);
+		// Text that is no JSON is a SyntaxError, where the program can tell.
+		if (known.has('SyntaxError') && reads(this.project, 'name'))
+			for (const { program } of this.project.files)
+				if (find(program, (n): n is B.Node => isMember(n, 'JSON', 'parse')).length)
+					used.add('SyntaxError');
 		for (const name of used) this.classes.set(name, this.project.names.fresh(`Ts${name}`));
 		for (const { program } of this.project.files) this.rename(program);
 		this.project.files[0]?.program.body.push(...this.written());

@@ -179,7 +179,7 @@ Finally:
     On Error GoTo Catch2
     Do While TsSupport.IsTruthy(steps3.moveNext)
         TsSupport.LetAny x, steps3.current
-        If x = 3 Then
+        If TsSupport.SameValue(x, 3) Then
             Exit Do
         End If
     Loop
@@ -1305,6 +1305,18 @@ Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal f
     If fromEnd And position < 0 Then position = size + position
     ElementIndex = -1
     If position >= 0 And position < size Then ElementIndex = position
+End Function
+
+' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
+' a string, a boolean only to a boolean.
+Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    If IsObject(a) Or IsObject(b) Then
+        If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+        SameValue = False
+    ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
+        SameValue = (a = b)
+    End If
 End Function
 
 ' Truncate before interpreting a negative offset and clamp before narrowing to Long.

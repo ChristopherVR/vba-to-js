@@ -204,3 +204,26 @@ End Function`,
 	),
 	...JSON_VALUE_PROCEDURES,
 };
+
+/** JSON.parse in a program whose errors are objects: it throws one of the class for SyntaxError. */
+export const parseAsObject = (cls: string): SupportProcedure =>
+	P(
+		['JsonRead', 'JsonNext', 'ThrowValue'],
+		`' JSON.parse(text): Dictionaries, arrays, text, numbers (Double), Booleans and Null.
+Public Function JsonParse(ByVal text As String) As Variant
+	Dim at As Long, value As Variant, made As ${cls}
+	On Error GoTo Failed
+	at = 1
+	JsonRead text, at, value
+	If JsonNext(text, at) <= Len(text) Then Err.Raise 5, , "Unexpected text after the JSON at position " & (at - 1)
+	If IsObject(value) Then Set JsonParse = value Else JsonParse = value
+	Exit Function
+Failed:
+	Set made = New ${cls}
+	made.message = Err.Description
+	Resume Thrown
+Thrown:
+	On Error GoTo 0
+	ThrowValue made
+End Function`,
+	);

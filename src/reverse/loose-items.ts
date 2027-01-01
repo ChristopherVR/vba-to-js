@@ -48,6 +48,7 @@ export class LooseItems {
 	private readonly types: StaticTypes;
 	private readonly emptied: Emptied;
 	private readonly parents: Parents;
+	private readonly asked = new Map<B.Node, boolean>();
 
 	constructor(
 		private readonly program: ProgramInfo,
@@ -165,7 +166,7 @@ export class LooseItems {
 			case 'ReturnStatement':
 				return this.givesNothing(p);
 			case 'ArrowFunctionExpression':
-				return p.body === at && allowsNothing(p.returnType);
+				return p.body === at && this.canGiveNothing(p);
 			case 'CallExpression':
 				return this.takesNothing(p, p.arguments.indexOf(at as B.Expression));
 			default:
@@ -174,8 +175,30 @@ export class LooseItems {
 	}
 
 	private givesNothing(n: B.Node): boolean {
-		const f = this.parents.functionOf(n) as B.FunctionDeclaration | undefined;
-		return !!f && allowsNothing(f.returnType);
+		const f = this.parents.functionOf(n);
+		return !!f && this.canGiveNothing(f);
+	}
+
+	/** Whether a function says that it may give nothing, or does not say and its callers look. */
+	private canGiveNothing(f: B.Function): boolean {
+		if (f.returnType) return allowsNothing(f.returnType);
+		const known = this.asked.get(f);
+		if (known !== undefined) return known;
+		this.asked.set(f, false);
+		const around = this.parents.of(f);
+		const id =
+			f.type === 'FunctionDeclaration'
+				? f.id
+				: around?.type === 'VariableDeclarator' && around.init === f
+					? around.id
+					: null;
+		const b = id && this.types.binding(id);
+		const isAsked = !!b?.uses.some((u) => {
+			const call = this.parents.of(u.id);
+			return call?.type === 'CallExpression' && call.callee === u.id && this.isAsked(call);
+		});
+		this.asked.set(f, isAsked);
+		return isAsked;
 	}
 
 	/** Whether the parameter that gets an argument may be left out. */

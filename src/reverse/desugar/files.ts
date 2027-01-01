@@ -76,6 +76,18 @@ export class Project {
 		file.bag.error('unsupported', message, spanOf(node));
 	}
 
+	/** Gives a file another module name, which the imports of it say too. */
+	rename(file: HandFile, name: string): void {
+		const old = moduleName(file.fileName).toLowerCase();
+		file.fileName = `${name}.ts`;
+		for (const { program } of this.files)
+			for (const s of program.body) {
+				if (s.type !== 'ImportDeclaration' || !s.source.value.startsWith('.')) continue;
+				if (moduleName(s.source.value).toLowerCase() === old)
+					s.source = { type: 'StringLiteral', value: `./${name}` } as B.StringLiteral;
+			}
+	}
+
 	/** Makes the names `file` declares at its top level known to `user`, a file that needs them. */
 	share(file: HandFile, user: HandFile, names: readonly string[]): void {
 		if (file === user) return;

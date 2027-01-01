@@ -145,7 +145,8 @@ function named(
 export function unionShape(types: readonly (VbaType | null)[]): VbaType | null {
 	const [first] = types;
 	if (types.length < 2 || !first?.dict || first.array) return null;
-	return types.every((t) => t?.dict === first.dict && !t?.array)
-		? types.reduce(joinTypes)
-		: { ...VARIANT, name: 'Object', object: true };
+	if (types.every((t) => t?.dict === first.dict && !t?.array)) return types.reduce(joinTypes);
+	// (`Node | string` holds no object at times: a Variant.)
+	const isObject = types.every((t) => !!t?.object && !t.array && !t.list);
+	return isObject ? { ...VARIANT, name: 'Object', object: true } : null;
 }

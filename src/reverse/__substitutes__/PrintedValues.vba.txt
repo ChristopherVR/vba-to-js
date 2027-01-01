@@ -3,6 +3,7 @@
 ' warning substitute 18:2 #pin is a Private member
 ' warning substitute 33:23 VBA classes have no inheritance: Savings is written with the members of Account, and a variable declared as Account is an Object
 ' warning substitute 113:25 VBA classes have no inheritance: HttpError is written with the members of TsError, and a variable declared as TsError is an Object
+' warning substitute 1:1 VBA classes have no inheritance: TsSyntaxError is written with the members of TsError, and a variable declared as TsError is an Object
 ' warning substitute 2:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
 ' warning substitute 7:1 A VBA class is a module of its own: Point is written as a class module beside this one
 ' warning substitute 16:1 A VBA class is a module of its own: Account is written as a class module beside this one
@@ -62,6 +63,7 @@
 ' warning substitute 1:1 A VBA class is a module of its own: IteratorStep is written as a class module beside this one
 ' warning substitute 1:1 A VBA class is a module of its own: OClass is written as a class module beside this one
 ' warning substitute 1:1 A VBA class is a module of its own: TsError is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: TsSyntaxError is written as a class module beside this one
 ' warning substitute 9:3 A parameter property is a field, set by the constructor
 ' warning substitute 10:3 A parameter property is a field, set by the constructor
 ' warning substitute 8:2 VBA's New takes no arguments: the constructor is Init, and new Point(...) is a support function that makes the object and calls it
@@ -81,6 +83,8 @@
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new OClass(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init7, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init8, and new TsSyntaxError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 Visual Basic refuses _ as the name of something a project declares: it is unusedValue
 ' warning substitute 1:1 Visual Basic refuses long as the name of something a project declares: it is longValue
 ' warning substitute 1:1 Visual Basic refuses len as the name of something a project declares: it is lenValue
@@ -534,6 +538,33 @@ Public Function toString() As String
     End If
     toString = name & ": " & message
 End Function
+' ==== TsSyntaxError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsSyntaxError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public message As String
+Public name As String
+
+Private Sub Class_Initialize()
+    name = "SyntaxError"
+End Sub
+Public Sub Init8(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
 ' ==== PrintedValuesFn.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -909,7 +940,7 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
         Case "OClass"
             label = "Object"
             Set ShowFields = NewObject("a", value.a, "inc", vbNullChar & "[Function: inc]", "twice", vbNullChar & "[Getter]", "f", vbNullChar & "[Function: f]")
-        Case "HttpError", "TsError"
+        Case "HttpError", "TsError", "TsSyntaxError"
             label = "Error"
         Case "GenSteps"
             label = "Object [Generator]"
@@ -1059,11 +1090,20 @@ End Function
 
 ' JSON.parse(text): Dictionaries, arrays, text, numbers (Double), Booleans and Null.
 Public Function JsonParse(ByVal text As String) As Variant
-    Dim at As Long, value As Variant
+    Dim at As Long, value As Variant, made As TsSyntaxError
+    On Error GoTo Failed
     at = 1
     JsonRead text, at, value
     If JsonNext(text, at) <= Len(text) Then Err.Raise 5, , "Unexpected text after the JSON at position " & (at - 1)
     If IsObject(value) Then Set JsonParse = value Else JsonParse = value
+    Exit Function
+Failed:
+    Set made = New TsSyntaxError
+    made.message = Err.Description
+    Resume Thrown
+Thrown:
+    On Error GoTo 0
+    ThrowValue made
 End Function
 
 ' Moves past spaces and line ends, and gives where the next part starts.
@@ -1296,6 +1336,8 @@ Public Function JsonObject(ByVal value As Object) As Variant
             out = Array(NewObject("a", value.a, "f", value.f))
         Case "TsError"
             out = Array(NewObject("name", value.name, "message", value.message))
+        Case "TsSyntaxError"
+            out = Array(NewObject("message", value.message, "name", value.name))
         Case Else
             Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
     End Select
@@ -1373,6 +1415,50 @@ Public Function BigTextLimbs(ByVal value As Variant, ByVal radix As Long) As Str
         out = Mid$(out, 2)
     Loop
     BigTextLimbs = IIf(sign < 0, "-", "") & out
+End Function
+
+' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
+Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
+    Dim source As String, description As String
+    If number = 0 Then number = vbObjectError + 513
+    source = TypeName(value)
+    description = ErrorText(value)
+    ErrorHeld True, value, number, source, description
+    Err.Raise number, source, description
+End Sub
+
+' Keeps the value being thrown, or gives it back (once) for the error that carries it.
+Private Function ErrorHeld(ByVal keep As Boolean, ByRef value As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    Static held As Variant, heldNumber As Long, heldSource As String, heldDescription As String
+    If keep Then
+        If IsObject(value) Then Set held = value Else held = value
+        heldNumber = number
+        heldSource = source
+        heldDescription = description
+    Else
+        ' (CallByName gives error 440 for each error of what it calls.)
+        If heldNumber <> 0 And (number = 440 Or (number = heldNumber And source = heldSource And description = heldDescription)) Then
+            If IsObject(held) Then Set value = held Else value = held
+            ErrorHeld = True
+        End If
+        held = Empty
+        heldNumber = 0
+    End If
+End Function
+
+' The Description of an error that carries a value: its message, or the value as text.
+Private Function ErrorText(ByVal value As Variant) As String
+    If Not IsObject(value) Then
+        ErrorText = ToText(value)
+        Exit Function
+    End If
+    ErrorText = TypeName(value)
+    On Error Resume Next
+    If ErrorText = "Dictionary" Then
+        If value.Exists("message") Then ErrorText = value("message")
+    Else
+        ErrorText = value.message
+    End If
 End Function
 
 ' A value as text, where an object may have a toString of its own.

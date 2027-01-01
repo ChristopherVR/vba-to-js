@@ -139,7 +139,11 @@ export class OperatorWriter {
 	isLoose(e: B.Expression, other: B.Expression): boolean {
 		if (!this.x.ctx.handwritten || isFilled(e) || this.x.types.isForeign(e)) return false;
 		const t = this.x.kindOf(e);
-		if (isFilled(other)) return !t || !!t.nul || !!t.json || (!!t.mixed && isAmbiguous(other));
+		if (isFilled(other)) {
+			// (A Variant of which nothing else is known.)
+			const isOpen = !!t && isPlain(t) && !t.plain;
+			return !t || !!t.nul || !!t.json || ((isOpen || !!t.mixed) && isAmbiguous(other));
+		}
 		if (!t || isPlain(t) || (t.missing && !t.object)) return true;
 		// A Variant that holds an object of a class or a Dictionary.
 		if (!t.object && (t.base || t.dict)) return true;

@@ -35,6 +35,7 @@ import { PlainExports } from './exports';
 import { ProgramInfo } from './program-info';
 import { markClasses } from './desugar/class-origin';
 import { addShownFields } from './substitutes/shown-fields';
+import { parseAsObject } from './support-json';
 import { reasonAsObject } from './support-promises';
 import type { ListClass } from './support-lists';
 import { textsOfObjects } from './support-values';
@@ -185,6 +186,8 @@ function written(
 	generated.support.lists = listClasses(program);
 	if (program.errorClass)
 		generated.support.replace({ ReasonOf: reasonAsObject(vbaIdentifier(program.errorClass)) });
+	if (program.syntaxError)
+		generated.support.replace({ JsonParse: parseAsObject(vbaIdentifier(program.syntaxError)) });
 	const seen = new Set<string>();
 	const modules: ReversedModule[] = [];
 	const reported = new Set<number>();

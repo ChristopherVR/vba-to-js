@@ -1178,7 +1178,7 @@ Public Function moveNext() As Boolean
                                 moveNext = True
                                 Exit Function
                             End If
-                            If selected = 1 Then
+                            If TsSupport.SameValue(selected, 1) Then
                                 current = "one " & cell
                                 state = 6
                                 moveNext = True

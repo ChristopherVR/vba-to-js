@@ -250,6 +250,7 @@ export class StaticTypes {
 		const [first] = e.arguments;
 		if (callee.object.type === 'Identifier' && callee.object.name === 'Object') {
 			const from = this.of(first);
+			if (name === 'keys') return listType(typeNamed('String'));
 			if (name === 'values') return listType((from?.dict && valuesOf(from)) || VARIANT);
 			if (name === 'entries' && from?.dict)
 				return listType(tupleType([typeNamed('String'), valuesOf(from)]));
@@ -257,13 +258,19 @@ export class StaticTypes {
 		}
 		const object = this.of(callee.object);
 		if (!object) return null;
-		if (object.name === 'String' && !object.array && name === 'split')
-			return listType(typeNamed('String'));
+		if (object.name === 'String' && !object.array && !object.list) {
+			if (name === 'split') return listType(typeNamed('String'));
+			if (name === 'match' && this.isGlobal(first)) return maybe(listType(typeNamed('String')));
+		}
 		if (object.list) {
 			if (SAME.test(name)) return object;
 			if (/^(?:find|findLast|at|pop|shift)$/.test(name)) return maybe(part(object.list));
 			if (name === 'map' && first && isFunction(first))
 				return listType(this.result(first) ?? VARIANT);
+			if (name === 'flatMap' && first && isFunction(first)) {
+				const given = this.result(first);
+				return listType(given?.list ? (part(given.list) ?? VARIANT) : VARIANT);
+			}
 			if (/^reduce(?:Right)?$/.test(name)) {
 				const said =
 					e.typeParameters?.type === 'TSTypeParameterInstantiation' && e.typeParameters.params[0];
@@ -280,6 +287,13 @@ export class StaticTypes {
 			return name === 'set' || name === 'add' ? object : null;
 		const own = this.member(callee);
 		return own?.callable ? (own.returns?.() ?? null) : own;
+	}
+
+	/** `/x/g`, or a variable that holds it: `match` gives every text it finds. */
+	private isGlobal(e: B.Node | undefined): boolean {
+		const b = e?.type === 'Identifier' ? this.binding(e) : null;
+		const at = b?.node.type === 'VariableDeclarator' ? b.node.init : e;
+		return at?.type === 'RegExpLiteral' && at.flags.includes('g');
 	}
 
 	private variable(b: Binding, name: string): VbaType | null {

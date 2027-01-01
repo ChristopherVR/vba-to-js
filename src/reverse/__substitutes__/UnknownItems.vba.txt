@@ -83,9 +83,9 @@ Public Sub main()
     End If
     Debug.Print TsSupport.ToText(cur) & " " & TsSupport.ToText(Not TsSupport.SameValue(cur, "b"))
     Dim last
-    Debug.Print TsSupport.ToText(last = 1)
+    Debug.Print TsSupport.ToText(TsSupport.SameValue(last, 1))
     last = 1
-    Debug.Print TsSupport.ToText(last = 1)
+    Debug.Print TsSupport.ToText(TsSupport.SameValue(last, 1))
 End Sub
 
 Public Function TsLambdamainf(ByVal x As Variant) As Variant
