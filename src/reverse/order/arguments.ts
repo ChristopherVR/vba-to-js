@@ -42,15 +42,19 @@ export class CallArguments {
 				this.maybe.add(n.id.name);
 		});
 		visitAll(all, (n) => {
-			if (n.type !== 'CallExpression') return;
-			this.most = Math.max(this.most, n.arguments.length);
+			if (n.type !== 'CallExpression' && n.type !== 'NewExpression') return;
+			if (n.type === 'CallExpression') this.most = Math.max(this.most, n.arguments.length);
 			const { callee } = n;
 			const name =
 				callee.type === 'Identifier'
-					? callee.name
+					? n.type === 'NewExpression'
+						? `new ${callee.name}`
+						: callee.name
 					: callee.type === 'MemberExpression' && callee.property.type === 'Identifier'
 						? callee.property.name
-						: null;
+						: callee.type === 'Super'
+							? 'super'
+							: null;
 			n.arguments.forEach((a, i) => {
 				if (name !== null && a.type !== 'Identifier' ? this.can(a) : this.isMaybe(a))
 					this.undefinedAt.add(`${name}:${i}`);
@@ -65,7 +69,8 @@ export class CallArguments {
 
 	/** Whether a call of a name can give `undefined`, written in another way, for a parameter. */
 	mayBeUndefined(name: string, place: number): boolean {
-		return this.undefinedAt.has(`${name}:${place}`);
+		const isBase = name.startsWith('new ') && this.undefinedAt.has(`super:${place}`);
+		return isBase || this.undefinedAt.has(`${name}:${place}`);
 	}
 
 	private isMaybe(e: B.Node): boolean {

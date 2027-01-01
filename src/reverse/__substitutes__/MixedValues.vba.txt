@@ -150,10 +150,10 @@ End Function
 Public Sub main()
     Dim v As Variant
     For Each v In Array("abc", 5, "5", True, "True", -1, False, 0, "", Nothing, Empty)
-        Debug.Print TsSupport.ToText(v) & " " & TsSupport.ShowText(eq(v))
+        Debug.Print TsSupport.ToText(v) & " " & TsSupport.ToText(eq(v))
     Next
     For Each v In Array("abc", 5, "5", 0, "")
-        Debug.Print TsSupport.ShowText(v) & " " & TsSupport.ShowText(two(v)) & " " & sw(v)
+        Debug.Print TsSupport.ShowText(v) & " " & TsSupport.ToText(two(v)) & " " & sw(v)
     Next
     Debug.Print sw(True) & " " & sw(False)
     Debug.Print TsSupport.ToText(best(Array(3, 9, 4))) & " " & TsSupport.ToText(best(Array())) & " " & TsSupport.ToText(least(Array(3, 1))) & " " & TsSupport.ToText(least(Array()))

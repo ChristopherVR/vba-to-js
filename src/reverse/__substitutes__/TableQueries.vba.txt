@@ -98,7 +98,7 @@ Private Function parse(ByVal csv As String) As Variant
         mapped(i2 - LBound(items)) = result
     Next
     Dim head As Variant
-    TsSupport.LetAny head, TsSupport.ArrayItem(mapped, 0)
+    head = TsSupport.ArrayItem(mapped, 0)
     Dim lines As Variant
     lines = TsSupport.ArraySlice(mapped, 1)
     Dim mapped3 As Variant
@@ -113,11 +113,11 @@ Private Function parse(ByVal csv As String) As Variant
         Dim i5 As Long
         mapped4 = TsSupport.NewArray(TsSupport.ArrayLength(head))
         For i5 = LBound(head) To UBound(head)
-            Dim h As Variant
-            TsSupport.LetAny h, head(i5)
+            Dim h As String
+            h = head(i5)
             Dim i As Long
             i = i5 - LBound(head)
-            result4 = Array(h, TsSupport.ItemOf(cells, i))
+            result4 = Array(h, cells(i))
             mapped4(i5 - LBound(head)) = result4
         Next
         Dim o As Object
@@ -1152,25 +1152,6 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
     If IsObject(out) Then Set GetMember = out Else GetMember = out
 End Function
 
-' An item of an array, an object or a text (u[i]) where the kind of the value is not known.
-Public Function ItemOf(ByVal value As Variant, ByVal key As Variant) As Variant
-    Dim out As Variant
-    If TypeName(value) = "Dictionary" Then
-        If value.Exists(key) Then
-            LetAny out, value(key)
-        ElseIf value.Exists(ToText(key)) Then
-            LetAny out, value(ToText(key))
-        End If
-    ElseIf IsObject(value) Then
-        LetAny out, GetMember(value, ToText(key))
-    ElseIf VarType(value) = vbString Then
-        If key >= 0 Then out = StrAt(value, key)
-    Else
-        LetAny out, ArrayItem(value, key)
-    End If
-    If IsObject(out) Then Set ItemOf = out Else ItemOf = out
-End Function
-
 ' The number of items of an array (0 for one without bounds yet).
 Public Function ArrayLength(ByRef arr As Variant) As Long
     If Not IsArray(arr) Then Exit Function
@@ -1351,13 +1332,6 @@ Public Function IsTrimCodeUnit(ByVal unit As String) As Boolean
         Case 9 To 13, 32, 160, 5760, 8192 To 8202, 8232, 8233, 8239, 8287, 12288, 65279
             IsTrimCodeUnit = True
     End Select
-End Function
-
-' One UTF-16 code unit at a position (s.at(i)); Empty when out of range.
-Public Function StrAt(ByVal s As String, Optional ByVal index As Variant) As Variant
-    Dim i As Long
-    i = ElementIndex(index, Len(s), True)
-    If i >= 0 Then StrAt = Mid$(s, i + 1, 1)
 End Function
 
 ' Part of a string (s.slice(start, end)); a negative position counts from the end.

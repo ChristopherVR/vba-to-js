@@ -1,4 +1,5 @@
 import type * as B from '@babel/types';
+import { fixedStringAliasWidth } from '../bridge/fixed-string';
 import { MODULE_METADATA, PRAGMA } from '../bridge/names';
 import { moduleNameProblem } from '../bridge/vba-names';
 
@@ -35,13 +36,19 @@ export function moduleMetadata(program: B.Program | null): {
 		: null;
 }
 
+/** `export type $VbaFixedString_3 = string`, which the translator writes above the options. */
+function isFixedString(s: B.Statement): boolean {
+	const d = s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s;
+	return d.type === 'TSTypeAliasDeclaration' && fixedStringAliasWidth(d.id.name) !== undefined;
+}
+
 /** Bring missing option pragmas back into the existing ordered module prelude, never a procedure. */
 export function restoreModuleOptions(program: B.Program, comments: B.Comment[]): B.Comment[] {
 	const value = metadata(program);
 	if (!value?.[1] || moduleNameProblem(value[1])) return comments;
 	const bodyLine =
-		program.body.find((statement) => statement.type !== 'ImportDeclaration')?.loc?.start.line ??
-		Number.MAX_SAFE_INTEGER;
+		program.body.find((s) => s.type !== 'ImportDeclaration' && !isFixedString(s))?.loc?.start
+			.line ?? Number.MAX_SAFE_INTEGER;
 	const i = comments.findIndex((comment) => (comment.loc?.end.line ?? 0) >= bodyLine);
 	const count = i < 0 ? comments.length : i;
 	const prelude = comments.slice(0, count);

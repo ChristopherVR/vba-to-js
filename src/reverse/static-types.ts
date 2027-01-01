@@ -37,6 +37,10 @@ const annotationOf = (n: B.Node): B.TSType | null => {
 	return t?.type === 'TSTypeAnnotation' ? t.typeAnnotation : null;
 };
 
+/** The methods of a text that give one. */
+const TEXT =
+	/^(?:trim(?:Start|End)?|to(?:Locale)?(?:Upper|Lower)Case|pad(?:Start|End)|slice|substring|substr|replace(?:All)?|repeat|concat|normalize|charAt|toString)$/;
+
 /** Array methods that give an array of the same items. */
 const SAME = /^(?:filter|slice|sort|reverse|concat|splice|toSorted|toReversed|fill|copyWithin)$/;
 
@@ -268,9 +272,11 @@ export class StaticTypes {
 		if (!object) return null;
 		if (object.name === 'String' && !object.array && !object.list) {
 			if (name === 'split') return listType(typeNamed('String'));
+			if (TEXT.test(name)) return typeNamed('String');
 			if (name === 'match' && this.isGlobal(first)) return maybe(listType(typeNamed('String')));
 		}
 		if (object.list) {
+			if (name === 'join') return typeNamed('String');
 			if (SAME.test(name)) return object;
 			if (/^(?:find|findLast|at|pop|shift)$/.test(name)) return maybe(part(object.list));
 			if (name === 'map' && first && isFunction(first))

@@ -10,6 +10,7 @@ import { localClasses } from './local-classes';
 import { asyncStreams } from './async-streams';
 import { caught } from './caught';
 import { classFiles } from './class-files';
+import { classObjects } from './class-objects';
 import { classValues } from './class-values';
 import { CollectionClasses, type Collections } from './collections';
 import { ConstantKeys } from './constant-keys';
@@ -107,6 +108,7 @@ export function desugar(
 	asyncStreams(project);
 	typedArrays(project);
 	accessorTypes(project);
+	classObjects(project);
 	stringTags(project);
 	modulePatterns(project);
 	memberVariables(project);

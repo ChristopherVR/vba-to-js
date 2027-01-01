@@ -6,7 +6,7 @@ import type { ClassPlace, Project } from './files';
 import { find, isFunction, rewrite } from './rewrite';
 
 /** Where a name is that of a class, or no reference at all. */
-function isNamed(parent: B.Node, key: string): boolean {
+export function isNamed(parent: B.Node, key: string): boolean {
 	if (/^(?:TS(?!As|Satisfies|NonNull|Export)|Import|Export.*Specifier)/.test(parent.type))
 		return true;
 	if (parent.type === 'NewExpression') return key === 'callee';
@@ -17,15 +17,16 @@ function isNamed(parent: B.Node, key: string): boolean {
 	return key === 'id' || key === 'superClass' || key === 'local' || key === 'implements';
 }
 
-/** `x.constructor === Shape`. */
+/** `x.constructor === Shape` and `new.target === Shape`. */
 const comparesClass = (e: B.BinaryExpression): boolean =>
 	/^[!=]==?$/.test(e.operator) &&
 	find(
 		e,
-		(n): n is B.MemberExpression =>
-			n.type === 'MemberExpression' &&
-			n.property.type === 'Identifier' &&
-			n.property.name === 'constructor',
+		(n): n is B.MemberExpression | B.MetaProperty =>
+			n.type === 'MetaProperty' ||
+			(n.type === 'MemberExpression' &&
+				n.property.type === 'Identifier' &&
+				n.property.name === 'constructor'),
 	).length > 0;
 
 export function classValues(project: Project, classes: readonly ClassPlace[]): void {

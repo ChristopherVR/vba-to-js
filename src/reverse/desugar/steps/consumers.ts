@@ -285,7 +285,8 @@ export class Consumers {
 	private loop(file: HandFile, n: B.ForOfStatement, label: string | null): B.Statement | null {
 		const kind = this.kinds.get(n) ?? { is: 'maybe' as const };
 		if (!this.isLazy(kind)) {
-			if (kind.is === 'iterable') n.right = this.made(n.right, kind.cls);
+			// (The loop of a label is visited by itself after this.)
+			if (kind.is === 'iterable' && label === null) n.right = this.made(n.right, kind.cls);
 			return null;
 		}
 		const { project, names, needs } = this.model;

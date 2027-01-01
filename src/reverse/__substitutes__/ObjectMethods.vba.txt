@@ -173,7 +173,7 @@ Public Sub main()
     c.inc
     c.inc
     Debug.Print CStr(c.total)
-    Debug.Print TsSupport.ShowText(pair)
+    Debug.Print TsSupport.ToText(pair)
     Debug.Print list
     Debug.Print loops
     Debug.Print CStr(late(50))

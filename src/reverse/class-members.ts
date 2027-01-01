@@ -12,7 +12,7 @@ import { declared, interfaceMethod, propertyType } from './interface-members';
 import { ProcedureWriter } from './procedures';
 import { annotated, arraySuffix } from './params';
 import type { StatementWriter } from './statements';
-import { type VbaType } from './types';
+import { VARIANT, type VbaType } from './types';
 
 export class ClassSubstitutes {
 	constructor(
@@ -38,7 +38,10 @@ export class ClassSubstitutes {
 			if (p.type !== 'TSParameterProperty') continue;
 			const id = p.parameter.type === 'AssignmentPattern' ? p.parameter.left : p.parameter;
 			if (id.type !== 'Identifier') continue;
-			const t = annotated(id, this.ctx);
+			const own = this.ctx.info.cls?.members.get(id.name.toLowerCase())?.type;
+			// `constructor(readonly note?: string)`: the field can be undefined.
+			const isOpen = this.ctx.handwritten && id.optional && own?.missing && !own.object;
+			const t = isOpen ? { ...VARIANT, missing: true } : annotated(id, this.ctx);
 			const visibility = /^pr/.test(p.accessibility ?? '') ? 'Private' : 'Public';
 			this.ctx.globals.set(id.name.toLowerCase(), {
 				vbaName: vbaIdentifier(id.name),

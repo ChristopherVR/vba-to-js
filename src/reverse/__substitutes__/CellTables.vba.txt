@@ -105,7 +105,7 @@ Public Function read(ByVal text As String) As Variant
         mapped(i2 - LBound(items)) = result
     Next
     Dim head As Variant
-    TsSupport.LetAny head, TsSupport.ArrayItem(mapped, 0)
+    head = TsSupport.ArrayItem(mapped, 0)
     Dim lines As Variant
     lines = TsSupport.ArraySlice(mapped, 1)
     Dim mapped3 As Variant
@@ -120,17 +120,17 @@ Public Function read(ByVal text As String) As Variant
         Dim i5 As Long
         mapped4 = TsSupport.NewArray(TsSupport.ArrayLength(head))
         For i5 = LBound(head) To UBound(head)
-            Dim h As Variant
-            TsSupport.LetAny h, head(i5)
+            Dim h As String
+            h = head(i5)
             Dim i As Long
             i = i5 - LBound(head)
             Dim subject As Variant
-            Dim value As Variant
-            TsSupport.LetAny subject, TsSupport.ItemOf(l2, i)
+            Dim value As String
+            subject = TsSupport.ArrayItem(l2, i)
             If TsSupport.IsNullish(subject) Then
                 value = ""
             Else
-                TsSupport.LetAny value, subject
+                value = subject
             End If
             result4 = Array(h, parse(value))
             mapped4(i5 - LBound(head)) = result4

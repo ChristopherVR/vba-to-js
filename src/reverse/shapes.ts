@@ -165,6 +165,11 @@ export function joinTypes(a: VbaType | null, b: VbaType | null): VbaType | null 
 		return a.missing || b.missing ? { ...t, missing: true } : t;
 	}
 	if (a.dict || b.dict) return null;
+	if (a.callable && b.callable) {
+		const [x, y] = [a.returns, b.returns];
+		const { returns: _, ...own } = a;
+		return x && y ? { ...own, returns: () => joinTypes(x(), y()) } : own;
+	}
 	if (a.list && b.list) return listType(joinTypes(part(a.list), part(b.list)) ?? VARIANT);
 	return a.name === b.name && !!a.list === !!b.list && !!a.big === !!b.big && !!a.json === !!b.json
 		? b.missing

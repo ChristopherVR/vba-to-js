@@ -247,7 +247,7 @@ Public Sub three()
     Dim a
     a = TsSupport.TypedNew("Uint8", 4)
     fill a, 254
-    Debug.Print Join(a, ",") & " " & TsSupport.ShowText(hex(enc("Hi~"))) & " " & TsSupport.ShowText(hex(a))
+    Debug.Print Join(a, ",") & " " & TsSupport.ToText(hex(enc("Hi~"))) & " " & TsSupport.ToText(hex(a))
     Dim m As Object
     Set m = TsSupport.MapFromEntries(Array(Array("x", enc("abc"))))
     Dim items As Variant

@@ -80,3 +80,21 @@ it('retains class module identity and options after stripping comments', () => {
 		/Attribute VB_Name = "Counter"[\s\S]*Option Base 0\s+Option Compare Binary\s+Public Sub Reset/,
 	);
 });
+
+it('writes the options of a module with fixed-length strings once', () => {
+	const source = [
+		'Option Explicit',
+		'Option Base 1',
+		'Private Type Cell',
+		'    Tag As String * 3',
+		'End Type',
+		'Public Function Tag() As String',
+		'    Dim c As Cell',
+		'    Tag = c.Tag',
+		'End Function',
+	].join('\n');
+	const { modules } = translateModules([{ name: 'Cells', kind: 'standard', source }]);
+	const back = reverseModules([{ fileName: 'Cells.ts', source: modules[0]?.code ?? '' }]);
+	expect(back.modules[0]?.code.match(/^Option Base 1$/gm)).toHaveLength(1);
+	expect(back.modules[0]?.code.match(/^Option Explicit$/gm)).toHaveLength(1);
+});

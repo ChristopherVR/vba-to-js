@@ -214,7 +214,7 @@ Private Function parse(ByVal src As String) As Variant
         End If
         If test3 Then
             Dim head
-            TsSupport.LetAny head, cells(line)
+            head = cells(line)
             Dim rows As Variant
             rows = Array()
             i = i + 1

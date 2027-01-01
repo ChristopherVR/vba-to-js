@@ -105,15 +105,15 @@ Caught:
 Tried:
     Dim q As Object
     Set q = TsSupport.MakeFunction(New CommandBoardFn, 1, env)
-    Debug.Print TsSupport.ShowText(q.Apply())
+    Debug.Print TsSupport.ObjectText(q.Apply())
     env.b.undo
     env.b.undo
-    Debug.Print TsSupport.ShowText(q.Apply())
+    Debug.Print TsSupport.ObjectText(q.Apply())
     env.b.redo
-    Debug.Print TsSupport.ShowText(q.Apply())
+    Debug.Print TsSupport.ObjectText(q.Apply())
     env.b.undo
     env.b.undo
-    Debug.Print TsSupport.ShowText(q.Apply()) & " " & TsSupport.ToText(env.b.redo) & " " & TsSupport.ToText(env.b.redo) & " " & TsSupport.ToText(env.b.redo) & " " & TsSupport.ToText(env.b.redo)
+    Debug.Print TsSupport.ObjectText(q.Apply()) & " " & TsSupport.ToText(env.b.redo) & " " & TsSupport.ToText(env.b.redo) & " " & TsSupport.ToText(env.b.redo) & " " & TsSupport.ToText(env.b.redo)
     Dim value3 As Variant
     Dim subject As Variant
     Dim value2 As Variant

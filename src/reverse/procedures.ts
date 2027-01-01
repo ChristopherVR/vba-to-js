@@ -32,8 +32,9 @@ import { isNumber } from './substitutes/numbers';
 import { VARIANT } from './types';
 import { declare, isDefault } from './variables';
 
-/** What calls name a function; '' for a constructor and for a function without a name. */
-function calledAs(node: FunctionLike): string {
+/** What calls name a function: `new Shape` for a constructor, '' for a function without a name. */
+function calledAs(node: FunctionLike, cls: string | undefined): string {
+	if (node.type === 'ClassMethod' && node.kind === 'constructor') return `new ${cls ?? ''}`;
 	if (node.type === 'FunctionDeclaration') return node.id?.name ?? '';
 	return node.type === 'ClassMethod' && node.kind === 'method' && node.key.type === 'Identifier'
 		? node.key.name
@@ -70,7 +71,7 @@ export class ProcedureWriter {
 			node.body,
 			node.type === 'ClassMethod' && node.kind === 'constructor',
 			isValue(node, this.ctx),
-			calledAs(node),
+			calledAs(node, this.ctx.info.cls?.name),
 			!this.ctx.handwritten && spec.kind.startsWith('Property')
 				? propertyRefs(this.ctx, spec.name)
 				: undefined,

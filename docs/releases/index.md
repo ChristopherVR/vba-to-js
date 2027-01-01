@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.253](./0.1.253) | 2027-01-01 | Classes used as values, labelled loops over iterable classes, constructor defaults     |
 | [0.1.252](./0.1.252) | 2027-01-01 | Lists changed through interfaces and callbacks reach the caller, more tuple spreads    |
 | [0.1.251](./0.1.251) | 2027-01-01 | Chained `add`/`set` keep every entry, arguments run once, empty texts split            |
 | [0.1.250](./0.1.250) | 2027-01-01 | Callbacks that change a list, lists inside Maps, void arrows, objects that fit         |
