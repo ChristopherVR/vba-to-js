@@ -7,9 +7,11 @@ import type { ExpressionWriter } from '../expressions';
 /** Operators that take numbers, or texts, of objects. */
 const COUNTS = /^(?:[-+*/%<>&|^~]|\*\*|[<>]=|<<|>>>?)$/;
 
-function operand<T extends B.Node>(x: ExpressionWriter, e: T): T {
+/** What an operation takes of `e`: what its `valueOf` gives, or `e` itself. */
+export function operand<T extends B.Node>(x: ExpressionWriter, e: T): T {
 	if (e.type === 'PrivateName') return e;
-	if (x.classOf(e)?.members.get('valueof')?.kind !== 'method') return e;
+	const cls = e.type === 'ThisExpression' ? x.ctx.info.cls : x.classOf(e);
+	if (cls?.members.get('valueof')?.kind !== 'method') return e;
 	const value = call(member(e as B.Node as B.Expression, 'valueOf'));
 	return Object.assign(value, { loc: e.loc }) as B.Node as T;
 }

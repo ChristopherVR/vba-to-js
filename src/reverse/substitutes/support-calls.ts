@@ -4,6 +4,7 @@ import type * as B from '@babel/types';
 import { supportName, type SupportCall } from '../desugar/support-call';
 import type { ExpressionWriter } from '../expressions';
 import { proxyClass } from './proxies';
+import { operand } from './value-of';
 import { atom, stringOut, type Out } from '../syntax';
 import { PROMISE, heldArray, typeNamed, type VbaType } from '../types';
 
@@ -32,7 +33,7 @@ export class SupportCalls {
 				return this.x.unsupported(a, 'A spread argument has no VBA form here: name each one').text;
 			return a.type === 'Identifier' && a.name === 'undefined'
 				? 'Empty'
-				: this.x.text(a as B.Expression);
+				: this.x.text((name === 'NumberOrNull' ? operand(this.x, a) : a) as B.Expression);
 		});
 		const { generated, options } = this.x.ctx;
 		if (name === 'ProxyNew') {

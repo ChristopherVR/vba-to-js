@@ -20,6 +20,7 @@ import { MATCHER_PROCEDURES } from './support-matcher';
 import { NamedMembers } from './support-named';
 import { ORDER_PROCEDURES } from './support-order';
 import { TABLE_PROCEDURES } from './support-table';
+import { TYPED_PROCEDURES } from './support-typed';
 import { NUMBER_TEXT_PROCEDURES } from './support-number-text';
 import { PATTERN_PROCEDURES } from './support-pattern';
 import type { SupportProcedure } from './support-procedure';
@@ -45,6 +46,7 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...SHOW_PROCEDURES,
 	...ORDER_PROCEDURES,
 	...TABLE_PROCEDURES,
+	...TYPED_PROCEDURES,
 	...MEMBER_PROCEDURES,
 	...ARRAY_PROCEDURES,
 	...STRING_PROCEDURES,

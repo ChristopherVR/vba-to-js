@@ -5,6 +5,7 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import type { VbaType } from '../types';
 import { atom, binaryOut, unaryOut, type Out } from '../syntax';
+import { operand } from './value-of';
 
 const NUMBERS = new Set([
 	'Byte',
@@ -60,14 +61,17 @@ export class NumberFunctions {
 				return this.parse(e, args);
 			case 'parseFloat':
 				return this.parse(e, args.slice(0, 1));
-			case 'Number':
+			case 'Number': {
 				if (!args[0]) return atom('0');
+				const of = operand(this.x, args[0]);
+				if (of !== args[0]) return this.global(e, name, [of]);
 				if (isPlainNumber(this.x.kindOf(args[0]))) return this.x.write(args[0]);
 				this.x.ctx.substitute(
 					e,
 					'Number(x) is TsSupport.ToNumber(x), which fails on text that is not a number (TypeScript: NaN)',
 				);
 				return atom(`${this.support.call('ToNumber')}(${a(0)})`);
+			}
 			case 'String':
 				return this.text(args[0] as B.Expression);
 			case 'Boolean':
