@@ -135,7 +135,7 @@ Public Sub TsLambdapart2Lambda2(ByVal s As Variant, ByVal p As Variant)
 End Sub
 
 Public Sub part3()
-    Dim r As Repo
+    Dim r As Object
     Set r = TsSupport.NewMem.putValue("a", TsSupport.MapFromEntries(Array(Array("k", 1)))).putValue("b", TsSupport.NewObject())
     Dim items As Variant
     Dim value3 As Variant

@@ -260,11 +260,11 @@ export class ExpressionWriter {
 		const t = type ?? this.kindOf(value);
 		const object = !!t?.object && !t.array && !t.list;
 		const missing = object && this.mayMiss(value, t);
-		if (bare(value).type === 'NullLiteral' || (object && !missing))
-			return `Set ${target} = ${text}`;
+		if (bare(value).type === 'NullLiteral') return `Set ${target} = ${text}`;
+		if (object && !missing) return `Set ${target} = ${this.setValue(target, value, text)}`;
 		// A variable or field for an object cannot hold Empty; a Dictionary's item can.
 		if (missing && type && !type.missing && !target.endsWith(')'))
-			return `Set ${target} = ${this.asObject(value, atom(text)).text}`;
+			return `Set ${target} = ${this.setValue(target, value, text)}`;
 		const nullable = this.ctx.handwritten && !!this.kindOf(value)?.nullable;
 		if (!missing && !nullable && t && (t.name !== 'Variant' || t.list || t.array || t.big || t.nan))
 			return `${target} = ${text}`;
@@ -273,7 +273,7 @@ export class ExpressionWriter {
 		// A local declared with a type of its own takes a plain store (LetAny needs a Variant).
 		const as = /^[A-Za-z_]\w*$/.test(target) ? this.proc.declaredAs(target) : undefined;
 		if (as === 'Object' || (as !== undefined && this.ctx.program.classes.has(as.toLowerCase())))
-			return `Set ${target} = ${this.asObject(value, atom(text)).text}`;
+			return `Set ${target} = ${this.setValue(target, value, text)}`;
 		if (as && !/^Variant(?:\[\])?$/.test(as)) return `${target} = ${text}`;
 		if (/^[A-Za-z_]\w*$/.test(target) && !this.isOwnProperty(target))
 			return `${this.ctx.generated.support.call('LetAny')} ${target}, ${text}`;
@@ -290,6 +290,19 @@ export class ExpressionWriter {
 			this.before(() => this.st.emit(`${this.ctx.generated.support.call('LetAny')} ${v}, ${text}`));
 		}
 		return `If IsObject(${v}) Then Set ${target} = ${v} Else ${target} = ${v}`;
+	}
+
+	/**
+	 * What `Set target` stores. VBA raises error 450 for `Set env.item = list(i)`, a Variant field of
+	 * another object that gets an item of an array in a Variant: a function gives the item then.
+	 */
+	private setValue(target: string, value: B.Node, text: string): string {
+		const at = bare(value);
+		const isItem = at.type === 'MemberExpression' && at.computed && text.endsWith(')');
+		if (this.ctx.handwritten && isItem && /^\w+\./.test(target) && !target.endsWith(')'))
+			if (!this.kindOf(at.object)?.dict && !/^\w*Support\./.test(text))
+				return `${this.ctx.generated.support.call('ObjectOf')}(${text})`;
+		return this.asObject(value, atom(text)).text;
 	}
 
 	/** Whether a value is text, a number, a boolean or undefined, and never an object or null. */
@@ -318,7 +331,11 @@ export class ExpressionWriter {
 
 	/** An object where VBA wants one: Nothing for one that is undefined. */
 	asObject(e: B.Node, out: Out): Out {
-		if (!(this.isObject(e) || e.type === 'ConditionalExpression') || !this.mayMiss(e)) return out;
+		// (A parameter `s?: Shape` is a Variant, which is Empty when it is left out.)
+		const t = this.ctx.handwritten && e.type === 'Identifier' ? this.kindOf(e) : null;
+		const isHeld = t?.name === 'Variant' && !!t.base && !t.list;
+		const isObject = this.isObject(e) || e.type === 'ConditionalExpression';
+		if (!isHeld && !(isObject && this.mayMiss(e))) return out;
 		return atom(`${this.ctx.generated.support.call('ObjectOf')}(${out.text})`);
 	}
 

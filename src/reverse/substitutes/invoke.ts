@@ -120,6 +120,7 @@ export class ValueCallback implements Callback {
 			readonly text: string;
 			readonly params: number | null;
 			readonly direct: boolean;
+			readonly objects?: readonly number[];
 		},
 	) {
 		this.takesArray = target.params !== null || x.functions.takesMany;
@@ -129,7 +130,13 @@ export class ValueCallback implements Callback {
 		const used = this.target.params === null ? args : args.slice(0, this.target.params);
 		const callee = this.target.direct ? this.target.text : `${this.target.text}.Apply`;
 		if (!this.target.direct) this.x.ctx.generated.apply(used.length);
-		const list = used.join(', ');
+		// An object that may be undefined is Nothing for a parameter `As Shape`.
+		const { objects } = this.target;
+		const list = used
+			.map((a, i) =>
+				objects?.includes(i) ? `${this.x.ctx.generated.support.call('ObjectOf')}(${a})` : a,
+			)
+			.join(', ');
 		const st = this.x.st;
 		if (result)
 			st.emit(`${this.x.ctx.generated.support.call('LetAny')} ${result}, ${callee}(${list})`);

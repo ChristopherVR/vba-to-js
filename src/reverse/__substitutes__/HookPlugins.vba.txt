@@ -65,7 +65,7 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Private hooks As Variant
-Public Function use(ByVal h As Hook) As Pipeline
+Public Function use(ByVal h As Object) As Pipeline
     TsSupport.ArrayPush hooks, h
     Dim current As Variant
     Dim j As Long
@@ -75,9 +75,9 @@ Public Function use(ByVal h As Hook) As Pipeline
         TsSupport.LetAny current, hooks(i)
         j = i - 1
         Do While j >= LBound(hooks)
-            Dim a As Hook
+            Dim a As Object
             Set a = hooks(j)
-            Dim b As Hook
+            Dim b As Object
             Set b = current
             Dim subject2 As Variant
             Dim value2 As Double
@@ -128,7 +128,7 @@ Public Function names() As Variant
     Dim i As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(hooks))
     For i = LBound(hooks) To UBound(hooks)
-        Dim h As Hook
+        Dim h As Object
         Set h = hooks(i)
         result = h.name
         If IsObject(result) Then Set mapped(i - LBound(hooks)) = result Else mapped(i - LBound(hooks)) = result

@@ -80,21 +80,21 @@
 ' ==== SchemaChecks.bas
 Attribute VB_Name = "SchemaChecks"
 Private initialised As Boolean
-Private Order As Schema
-Public Function str(Optional ByVal o As Variant) As Schema
+Private Order As Object
+Public Function str(Optional ByVal o As Variant) As Object
     If Not initialised Then Initialise
     If IsMissing(o) Then Set o = TsSupport.NewObject()
     Set str = TsSupport.NewSchemaClass(o)
 End Function
-Public Function num() As Schema
+Public Function num() As Object
     If Not initialised Then Initialise
     Set num = New SchemaClass2
 End Function
-Public Function list(ByVal item As Schema) As Schema
+Public Function list(ByVal item As Object) As Object
     If Not initialised Then Initialise
     Set list = TsSupport.NewSchemaClass3(item)
 End Function
-Public Function optionalValue(ByVal s As Schema) As Schema
+Public Function optionalValue(ByVal s As Object) As Object
     If Not initialised Then Initialise
     Set optionalValue = TsSupport.NewSchemaClass4(s)
 End Function
@@ -131,7 +131,7 @@ Tried:
     End If
     collect = out
 End Function
-Public Function object(ByVal shape As Object) As Schema
+Public Function object(ByVal shape As Object) As Object
     If Not initialised Then Initialise
     Set object = TsSupport.NewSchemaClass5(shape)
 End Function
@@ -315,7 +315,7 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Implements Schema
-Private itemGiven As Schema
+Private itemGiven As Object
 Public Function parse(ByVal v As Variant, Optional ByVal path As Variant) As Variant
     If IsMissing(path) Or IsEmpty(path) Then path = "$"
     Dim env As SchemaClass3Env
@@ -343,7 +343,7 @@ Public Function parse(ByVal v As Variant, Optional ByVal path As Variant) As Var
     Next
     parse = SchemaChecks.collect(mapped)
 End Function
-Public Sub Init2(ByVal itemGivenValue As Schema)
+Public Sub Init2(ByVal itemGivenValue As Object)
     Set itemGiven = itemGivenValue
 End Sub
 Private Function Schema_parse(ByVal v As Variant, Optional ByVal path As Variant) As Variant
@@ -370,7 +370,7 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Implements Schema
-Private sGiven As Schema
+Private sGiven As Object
 Public Function parse(ByVal v As Variant, Optional ByVal path As Variant) As Variant
     If IsMissing(path) Then path = Empty
     Dim choice As Variant
@@ -381,7 +381,7 @@ Public Function parse(ByVal v As Variant, Optional ByVal path As Variant) As Var
     End If
     If IsObject(choice) Then Set parse = choice Else parse = choice
 End Function
-Public Sub Init3(ByVal sGivenValue As Schema)
+Public Sub Init3(ByVal sGivenValue As Object)
     Set sGiven = sGivenValue
 End Sub
 Private Function Schema_parse(ByVal v As Variant, Optional ByVal path As Variant) As Variant

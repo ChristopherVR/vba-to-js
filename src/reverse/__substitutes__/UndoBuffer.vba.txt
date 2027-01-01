@@ -35,10 +35,10 @@
 ' warning substitute 1:1 Visual Basic refuses do as the name of something a project declares: it is doValue
 ' ==== UndoBuffer.bas
 Attribute VB_Name = "UndoBuffer"
-Public Function typing(ByVal b As Buffer, ByVal row As Double, ByVal col As Double, ByVal text As String) As Command
+Public Function typing(ByVal b As Buffer, ByVal row As Double, ByVal col As Double, ByVal text As String) As Object
     Set typing = TsSupport.NewCommandClass("type " & TsSupport.JsonText(text), b, row, col, text)
 End Function
-Public Function erasing(ByVal b As Buffer, ByVal row As Double, ByVal col As Double, ByVal n As Double) As Command
+Public Function erasing(ByVal b As Buffer, ByVal row As Double, ByVal col As Double, ByVal n As Double) As Object
     Dim goneShared As SharedText
     Set goneShared = New SharedText
     goneShared.value = ""
@@ -203,7 +203,7 @@ Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Private done As Variant
 Private undone As Variant
-Public Sub run(ByVal c As Command)
+Public Sub run(ByVal c As Object)
     c.doValue
     TsSupport.ArrayPush done, c
     undone = Array()
@@ -217,7 +217,7 @@ Public Function undo() As Variant
     End If
     c.undo
     TsSupport.ArrayPush undone, c
-    If IsObject(c.label) Then Set undo = c.label Else undo = c.label
+    undo = c.label
 End Function
 Public Function redo() As Variant
     Dim c As Variant
@@ -228,7 +228,7 @@ Public Function redo() As Variant
     End If
     c.doValue
     TsSupport.ArrayPush done, c
-    If IsObject(c.label) Then Set redo = c.label Else redo = c.label
+    redo = c.label
 End Function
 Public Property Get sizes() As Variant
     sizes = Array(TsSupport.ArrayLength(done), TsSupport.ArrayLength(undone))

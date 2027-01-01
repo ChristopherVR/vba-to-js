@@ -216,7 +216,7 @@ Public Sub defaults()
     Debug.Print TsSupport.ShowText(r) & " " & TsSupport.ShowText(q) & " " & CStr(r.span(, 4)) & " " & CStr(q.span(5, 5))
     Dim f As Object
     Set f = TsSupport.MakeFunction(New StoreSelectorsFn, 5, Nothing)
-    Debug.Print TsSupport.ShowText(f.Apply(, TsSupport.NewObject("k", 1), Array(9))) & " " & TsSupport.ShowText(f.Apply("y", TsSupport.NewObject("k", 2), Array(8)))
+    Debug.Print TsSupport.ShowText(f.Apply(Empty, TsSupport.NewObject("k", 1), Array(9))) & " " & TsSupport.ShowText(f.Apply("y", TsSupport.NewObject("k", 2), Array(8)))
     Dim a As SharedList
     Set a = TsSupport.NewSharedList(Array(1))
     Dim b As SharedList

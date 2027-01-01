@@ -9,6 +9,7 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { functionKind, resultTypeOf } from '../procedure-spec';
 import { NameAllocator } from '../names-alloc';
+import { isObject } from '../object-arguments';
 import { vbaIdentifier } from '../own-names';
 import type { StatementWriter } from '../statements';
 import { atom, stringOut, type Out } from '../syntax';
@@ -131,7 +132,10 @@ export class LambdaWriter {
 		for (const s of this.ctx.info.source.program?.body ?? []) {
 			const d = s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s;
 			if (d.type === 'FunctionDeclaration' && d.id?.name === name)
-				return { params: parametersOf(d), returns: functionKind(d, this.ctx) === 'Function' };
+				return {
+					params: this.parametersOf(d),
+					returns: functionKind(d, this.ctx) === 'Function',
+				};
 		}
 		const from = this.ctx.imported.get(name);
 		if (from) {
@@ -140,7 +144,7 @@ export class LambdaWriter {
 				this.ctx.program.modules.get(from.module.toLowerCase())?.source.program?.body ?? [],
 				from.name,
 			);
-			const params = fn ? parametersOf(fn) : { count: 3, rest: false, changed: [], maybe: [] };
+			const params = fn ? this.parametersOf(fn) : { count: 3, rest: false, changed: [], maybe: [] };
 			// A function that does not say what it gives has no type here, and may give something.
 			const returns = fn ? functionKind(fn, this.ctx) === 'Function' : t !== null;
 			if (t !== undefined) return { params, returns };
@@ -148,12 +152,22 @@ export class LambdaWriter {
 		return null;
 	}
 
+	private parametersOf(fn: FunctionLike): Parameters {
+		const found = parametersOf(fn);
+		const objects = found.maybe.filter((i) => isObject(this.x, fn.params[i]));
+		return objects.length ? { ...found, objects } : found;
+	}
+
 	/** A module function passed as a callback (`xs.map(Double)`): called by name in the loop. */
-	moduleCallee(e: B.Identifier): { text: string; params: number } | null {
+	moduleCallee(
+		e: B.Identifier,
+	): { text: string; params: number; objects?: readonly number[] } | null {
 		if (this.x.proc.lookup(e.name) || this.analysis?.references.get(e)) return null;
 		const fn = this.moduleFunction(e.name);
 		// (Every argument goes into a rest parameter: the dispatcher makes the array.)
-		return fn && !fn.params.rest ? { text: this.x.name(e.name), params: fn.params.count } : null;
+		if (!fn || fn.params.rest) return null;
+		const { count, objects = [] } = fn.params;
+		return { text: this.x.name(e.name), params: count, objects };
 	}
 
 	/** Whether a name is a function of the module, which a value of it would be a function value. */
@@ -205,7 +219,7 @@ export class LambdaWriter {
 		const name = this.ctx.names.fresh(`TsLambda${this.rootName()}${base}`.replace(/_/g, ''));
 		const kind = functionKind(fn, this.ctx);
 		const procedure = this.ctx.isClass ? `Self.${name}` : `${this.ctx.info.name}.${name}`;
-		const id = site.addTarget(procedure, parametersOf(fn), kind === 'Function', needsEnv);
+		const id = site.addTarget(procedure, this.parametersOf(fn), kind === 'Function', needsEnv);
 		const entry: LambdaProcedure = { name, id, envParam };
 		site.hoisted.set(fn, entry);
 		const parent = a.parent.get(fn);
@@ -298,8 +312,13 @@ export class LambdaWriter {
 		const all = this.allArguments(e);
 		this.ctx.generated.apply(e.arguments.length);
 		return atom(
-			all ? `${target}.ApplyAll(${all})` : `${target}.Apply(${this.x.calls.args(e.arguments)})`,
+			all ? `${target}.ApplyAll(${all})` : `${target}.Apply(${this.given(e.arguments)})`,
 		);
+	}
+
+	/** What Apply gets: `undefined` is Empty there, as what was left out is no value in VBA. */
+	private given(args: readonly B.Node[]): string {
+		return this.x.calls.args(args, undefined, this.ctx.handwritten);
 	}
 
 	/** The same as a statement. */
@@ -314,7 +333,7 @@ export class LambdaWriter {
 		const all = this.allArguments(e);
 		if (all) return [`${target}.ApplyAll ${all}`];
 		this.ctx.generated.apply(e.arguments.length);
-		const list = this.x.calls.args(e.arguments);
+		const list = this.given(e.arguments);
 		return [`${target}.Apply${list ? ` ${list}` : ''}`];
 	}
 

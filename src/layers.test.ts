@@ -85,6 +85,8 @@ const RULES: Readonly<Record<string, LayerRule>> = {
 
 function sources(dir: string): string[] {
 	return readdirSync(dir).flatMap((name) => {
+		// (A program that the tests translate may import in a circle.)
+		if (name === '__projects__') return [];
 		const path = join(dir, name);
 		if (statSync(path).isDirectory()) return name === 'test-support' ? [] : sources(path);
 		return name.endsWith('.ts') && !name.endsWith('.test.ts') ? [path] : [];

@@ -17,6 +17,8 @@ export interface Parameters {
 	readonly changed: readonly number[];
 	/** Those that may be undefined: a missing Variant is not Empty in VBA. */
 	readonly maybe: readonly number[];
+	/** Those of them that are objects in VBA, which takes Nothing for one and not Empty. */
+	readonly objects?: readonly number[];
 }
 
 /** Whether a function may change an array it gets, or gives the caller's variable another one. */

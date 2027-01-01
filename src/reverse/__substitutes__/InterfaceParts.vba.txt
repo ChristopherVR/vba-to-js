@@ -76,7 +76,7 @@
 Attribute VB_Name = "InterfaceParts"
 Public initialised As Boolean
 Public base As Double
-Public Function read(ByVal c As Clock) As Variant
+Public Function read(ByVal c As Object) As Variant
     If Not initialised Then Initialise
     read = c.now
 End Function
@@ -99,7 +99,7 @@ Public Sub main()
     Dim i As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(all))
     For i = LBound(all) To UBound(all)
-        Dim c As Clock
+        Dim c As Object
         Set c = all(i)
         result = c.now
         If IsObject(result) Then Set mapped(i - LBound(all)) = result Else mapped(i - LBound(all)) = result
@@ -110,7 +110,7 @@ Public Sub main()
     Debug.Print CStr(pick.Apply(True).now) & " " & CStr(pick.Apply(False).now)
 End Sub
 
-Public Function TsLambdamainpick(ByVal b As Boolean) As Clock
+Public Function TsLambdamainpick(ByVal b As Boolean) As Object
     If Not initialised Then Initialise
     Dim choice As Variant
     If b Then
@@ -155,11 +155,11 @@ Public Sub optionalValue()
     m.level = 5
     Debug.Print TsSupport.ToText(m.level)
 End Sub
-Public Function nm(ByVal b As Base) As String
+Public Function nm(ByVal b As Object) As String
     If Not initialised Then Initialise
     nm = b.name
 End Function
-Public Function dp(ByVal m As Mid) As Double
+Public Function dp(ByVal m As Object) As Double
     If Not initialised Then Initialise
     dp = m.depth
 End Function
@@ -218,7 +218,7 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Public onValue2 As Object
-Public clock As Clock
+Public clock As Object
 Public logs As Variant
 
 Private Sub Class_Initialize()
@@ -228,7 +228,7 @@ Public Sub Init(ByVal onValue As Object, ByVal extra As Log)
     Set onValue2 = onValue
     logs = Array(extra, New LogClass)
 End Sub
-Public Function use(ByVal c As Clock) As Deps
+Public Function use(ByVal c As Object) As Deps
     Set clock = c
     Set use = Me
 End Function

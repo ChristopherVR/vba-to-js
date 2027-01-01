@@ -108,7 +108,7 @@ Public Sub lists()
     End If
     Debug.Print TsSupport.ShowText(mapped) & " " & TsSupport.ToText(value4)
     c.rows = Array(TsSupport.NewObject("price", 9, "tags", Array("z")))
-    Dim seen As HasRows
+    Dim seen As Object
     Set seen = c
     Dim items3 As Variant
     items3 = seen.rows

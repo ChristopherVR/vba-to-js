@@ -49,7 +49,7 @@ Public Sub main()
     kept2 = hits
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
     For i = LBound(xs) To UBound(xs)
-        Dim x As Shape
+        Dim x As Object
         Set x = xs(i)
         result = x.kind
         If IsObject(result) Then Set mapped(i - LBound(xs)) = result Else mapped(i - LBound(xs)) = result
@@ -63,7 +63,7 @@ Public extra As Double
 Public Const Kind_Round = "round"
 Public Const Kind_Square = "square"
 Public made As Double
-Public unit As Shape
+Public unit As Object
 Public Function total(ByVal xs As Variant) As Double
     If Not initialised Then Initialise
     Dim result As Variant
@@ -72,7 +72,7 @@ Public Function total(ByVal xs As Variant) As Double
     For i = LBound(xs) To UBound(xs)
         Dim s As Double
         s = result
-        Dim x As Shape
+        Dim x As Object
         Set x = xs(i)
         result = s + x.area
     Next
@@ -182,7 +182,7 @@ Attribute VB_Name = "Util"
 Public Function twice(ByVal n As Double) As Variant
     twice = n * 2
 End Function
-Public Function big(ByVal s As Shape) As Variant
+Public Function big(ByVal s As Object) As Variant
     big = twice(s.area) > NamespaceShapes.base
 End Function
 ' ==== TsSupport.bas

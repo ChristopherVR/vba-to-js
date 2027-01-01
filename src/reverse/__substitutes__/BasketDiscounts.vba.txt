@@ -57,7 +57,7 @@
 ' ==== BasketDiscounts.bas
 Attribute VB_Name = "BasketDiscounts"
 ' Rest parameters of methods after optional ones, and discounts made by arrows.
-Public Function percent(ByVal pct As Double, ByVal over As Double) As Discount
+Public Function percent(ByVal pct As Double, ByVal over As Double) As Object
     Set percent = TsSupport.NewDiscountClass(pct & "% over " & over, over, pct)
 End Function
 Public Sub main()
@@ -246,7 +246,7 @@ Public Property Get total() As Double
     Dim i As Long
     kept2 = Array()
     For i = LBound(discounts) To UBound(discounts)
-        Dim d As Discount
+        Dim d As Object
         Set d = discounts(i)
         result = d.applies(Me)
         If TsSupport.IsTruthy(result) Then TsSupport.ArrayPush kept2, discounts(i)

@@ -89,6 +89,7 @@ export class LambdaSite {
 		void this.className;
 		// What Apply keeps a result with.
 		if (returns) this.ctx.generated.support.call('LetAny');
+		if (params.objects?.length) this.ctx.generated.support.call('ObjectOf');
 		const id = this.targets.length + 1;
 		this.targets.push({ id, procedure, params, returns, env });
 		this.maxArgs = Math.max(this.maxArgs, params.count);
@@ -185,7 +186,9 @@ export class LambdaSite {
 		];
 		for (const t of this.targets) {
 			const { count, rest } = t.params;
-			const own = Array.from({ length: rest ? count - 1 : count }, (_, k) => item(k));
+			const own = Array.from({ length: rest ? count - 1 : count }, (_, k) =>
+				t.params.objects?.includes(k) ? `${support}.ObjectOf(${item(k)})` : item(k),
+			);
 			if (rest) own.push(items(count - 1));
 			const list = [...(t.env ? ['Env'] : []), ...own].join(', ');
 			out.push(`${i.repeat(2)}Case ${t.id}`);

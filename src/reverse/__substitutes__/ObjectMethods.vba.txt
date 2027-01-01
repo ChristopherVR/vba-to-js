@@ -57,7 +57,7 @@
 Attribute VB_Name = "ObjectMethods"
 Private initialised As Boolean
 Private tally As TallyClass
-Public Function make(ByVal start As Double) As Counter
+Public Function make(ByVal start As Double) As Object
     If Not initialised Then Initialise
     Dim nShared As SharedNumber
     Set nShared = New SharedNumber
@@ -168,7 +168,7 @@ End Sub
 
 Public Sub main()
     If Not initialised Then Initialise
-    Dim c As Counter
+    Dim c As Object
     Set c = make(3)
     c.inc
     c.inc

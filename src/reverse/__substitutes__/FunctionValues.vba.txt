@@ -73,7 +73,7 @@ Public Function fill(ByRef list As Variant, ByVal v As Double) As Double
 End Function
 
 Private Function apply(ByVal f As Object) As String
-    apply = TsSupport.ToText(f.Apply(1)) & " " & TsSupport.ToText(f.Apply(1, 2)) & " " & TsSupport.ToText(f.Apply(1))
+    apply = TsSupport.ToText(f.Apply(1)) & " " & TsSupport.ToText(f.Apply(1, 2)) & " " & TsSupport.ToText(f.Apply(1, Empty))
 End Function
 
 Private Function grown(ByVal f As Object, ByRef list As Variant) As String
@@ -85,13 +85,13 @@ Public Sub main()
     Set env = New FunctionValuesEnv
     Dim plain As Object
     Set plain = TsSupport.MakeFunction(New FunctionValuesFn, 1, Nothing)
-    Debug.Print TsSupport.ToText(plain.Apply()) & " " & TsSupport.ToText(plain.Apply(1)) & " " & TsSupport.ToText(plain.Apply(1, 2)) & " " & TsSupport.ToText(plain.Apply(, 3)) & " " & TsSupport.ToText(plain.Apply(4))
+    Debug.Print TsSupport.ToText(plain.Apply()) & " " & TsSupport.ToText(plain.Apply(1)) & " " & TsSupport.ToText(plain.Apply(1, 2)) & " " & TsSupport.ToText(plain.Apply(Empty, 3)) & " " & TsSupport.ToText(plain.Apply(4, Empty))
     Dim mixed As Object
     Set mixed = TsSupport.MakeFunction(New FunctionValuesFn, 2, Nothing)
-    Debug.Print TsSupport.ToText(mixed.Apply("a")) & " " & TsSupport.ToText(mixed.Apply("a", "z")) & " " & TsSupport.ToText(mixed.Apply("a", , False)) & " " & TsSupport.ToText(mixed.Apply("a", "q", False, "d"))
+    Debug.Print TsSupport.ToText(mixed.Apply("a")) & " " & TsSupport.ToText(mixed.Apply("a", "z")) & " " & TsSupport.ToText(mixed.Apply("a", Empty, False)) & " " & TsSupport.ToText(mixed.Apply("a", "q", False, "d"))
     Dim maybe As Object
     Set maybe = TsSupport.MakeFunction(New FunctionValuesFn, 3, Nothing)
-    Debug.Print TsSupport.ToText(maybe.Apply(1)) & " " & TsSupport.ToText(maybe.Apply(2, "!")) & " " & TsSupport.ToText(maybe.Apply(3))
+    Debug.Print TsSupport.ToText(maybe.Apply(1)) & " " & TsSupport.ToText(maybe.Apply(2, "!")) & " " & TsSupport.ToText(maybe.Apply(3, Empty))
     Dim ages As Object
     Set ages = TsSupport.MapFromEntries(Array(Array("ann", 3)))
     Dim unset As Variant

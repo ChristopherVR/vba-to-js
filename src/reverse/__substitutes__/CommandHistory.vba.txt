@@ -29,13 +29,13 @@
 ' warning substitute 1:1 Visual Basic refuses to as the name of something a project declares: it is toValue
 ' ==== CommandHistory.bas
 Attribute VB_Name = "CommandHistory"
-Public Function insert(ByVal doc As SharedList, ByVal at As Double, ByVal line As String) As Command
+Public Function insert(ByVal doc As SharedList, ByVal at As Double, ByVal line As String) As Object
     Dim docShared As SharedValue
     Set docShared = New SharedValue
     Set docShared.value = doc
     Set insert = TsSupport.NewCommandClass("insert " & line, docShared, at, line)
 End Function
-Public Function remove(ByVal doc As SharedList, ByVal at As Double) As Command
+Public Function remove(ByVal doc As SharedList, ByVal at As Double) As Object
     Dim docShared2 As SharedValue
     Set docShared2 = New SharedValue
     Set docShared2.value = doc
@@ -114,7 +114,7 @@ Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Private past As Variant
 Private future As Variant
-Public Sub doValue(ByVal c As Command)
+Public Sub doValue(ByVal c As Object)
     c.run
     TsSupport.ArrayPush past, c
     future = Array()

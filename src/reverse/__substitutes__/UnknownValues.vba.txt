@@ -81,7 +81,7 @@
 ' warning substitute 10:1 An interface with methods is a class module of empty procedures that classes Implements
 ' ==== UnknownValues.bas
 Attribute VB_Name = "UnknownValues"
-Public Function mkP(ByVal n As Double) As SP
+Public Function mkP(ByVal n As Double) As Object
     Set mkP = TsSupport.NewSPClass("s" & n, n)
 End Function
 Public Function case1() As String
@@ -164,7 +164,7 @@ End Function
 Public Function case5() As String
     Dim f As Object
     Set f = TsSupport.MakeFunction(New UnknownValuesFn, 4, Nothing)
-    case5 = TsSupport.Add(TsSupport.Add(TsSupport.Add(TsSupport.Add(f.Apply("abb"), f.Apply(3)), f.Apply(DateSerial(2020, 2, 1))), f.Apply()), f.Apply(TsSupport.NewObject()))
+    case5 = TsSupport.Add(TsSupport.Add(TsSupport.Add(TsSupport.Add(f.Apply("abb"), f.Apply(3)), f.Apply(DateSerial(2020, 2, 1))), f.Apply(Empty)), f.Apply(TsSupport.NewObject()))
 End Function
 
 Public Function TsLambdacase5f(ByVal v As Variant) As String
@@ -300,7 +300,7 @@ End Function
 Public Function case10() As String
     Dim f As Object
     Set f = TsSupport.MakeFunction(New UnknownValuesFn, 6, Nothing)
-    case10 = TsSupport.Add(TsSupport.Add(f.Apply(), f.Apply(Nothing)), f.Apply(1))
+    case10 = TsSupport.Add(TsSupport.Add(f.Apply(Empty), f.Apply(Nothing)), f.Apply(1))
 End Function
 
 Public Function TsLambdacase10f(ByVal v As Variant) As String
@@ -310,7 +310,7 @@ End Function
 Public Function case11() As String
     Dim f As Object
     Set f = TsSupport.MakeFunction(New UnknownValuesFn, 7, Nothing)
-    case11 = TsSupport.Add(f.Apply(), f.Apply(TsSupport.NewObject()))
+    case11 = TsSupport.Add(f.Apply(Empty), f.Apply(TsSupport.NewObject()))
 End Function
 
 Public Function TsLambdacase11f(ByVal v As Variant) As String
@@ -324,7 +324,7 @@ End Function
 Public Function case12() As String
     Dim f As Object
     Set f = TsSupport.MakeFunction(New UnknownValuesFn, 8, Nothing)
-    case12 = TsSupport.Add(f.Apply(), f.Apply(TsSupport.NewObject()))
+    case12 = TsSupport.Add(f.Apply(Empty), f.Apply(TsSupport.NewObject()))
 End Function
 
 Public Function TsLambdacase12f(ByVal v As Variant) As String

@@ -17,6 +17,7 @@ import { unwrapLifetimes } from './lifetimes';
 import { MachineWriter } from './machine';
 import { hasMachine, unwrapMachineCleanup } from './machine-shape';
 import type { ExpressionWriter } from './expressions';
+import { otherInitialisers } from './other-initialisers';
 import { propertyRefs } from './property-refs';
 import { annotated, arraySuffix, ParameterWriter, restoreValueParameter } from './params';
 import {
@@ -113,10 +114,7 @@ export class ProcedureWriter {
 			for (const local of spec.statics) this.staticLocal(local, spec, st, isStatic);
 			const init = this.ctx.moduleInit;
 			if (init && spec.name !== init.sub) st.emit(`If Not ${init.flag} Then ${init.sub}`);
-			for (const home of this.ctx.program.uses.initialisersFor(this.ctx.info)) {
-				const { flag, sub } = this.ctx.generated.initialiser(home.name);
-				st.emit(`If Not ${home.name}.${flag} Then ${home.name}.${sub}`);
-			}
+			for (const line of otherInitialisers(this.ctx)) st.emit(line);
 			st.x.sub.lambdas.procedureOpens(node);
 			for (const s of params.setup) s(st);
 			spec.prologue?.(st);

@@ -243,7 +243,7 @@ Public tasks As Variant
 Private nextValue As Double
 Private done As Variant
 Private undone As Variant
-Private Sub exec(ByVal c As Command)
+Private Sub exec(ByVal c As Object)
     c.doValue
     TsSupport.ArrayPush done, c
     undone = Array()

@@ -489,7 +489,7 @@ Public Function case11() As String
     Set add = TsSupport.MakeFunction(New SpreadsAndStepsFn, 2, env)
     add.Apply "a", "zero"
     add.Apply "b"
-    add.Apply "c", , Array("t")
+    add.Apply "c", Empty, Array("t")
     case11 = TsSupport.JsonText(env.ls)
 End Function
 

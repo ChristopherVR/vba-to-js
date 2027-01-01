@@ -10,6 +10,7 @@
 import type * as B from '@babel/types';
 import { vbaIdentifier } from './own-names';
 import type { ModuleContext } from './context';
+import { otherInitialisers } from './other-initialisers';
 import { declarationOf } from './program-info';
 import type { StatementWriter } from './statements';
 import type { VbaType } from './types';
@@ -218,6 +219,8 @@ export class ModuleInit {
 		w.line(`${this.visibility} Sub ${this.names.sub}()`);
 		w.nested(() => {
 			st.emit(`${this.names?.flag} = True`);
+			// What a file imports has its values before the file's own are made, as in JavaScript.
+			for (const line of otherInitialisers(this.ctx)) st.emit(line);
 			// In the order of the file, not that of the declarations.
 			const place = this.places();
 			const at = (i: Initial): number => place.get(i.node) ?? 0;

@@ -39,6 +39,7 @@ import {
 } from './types';
 
 export type { ClassInfo, MemberInfo } from './class-info';
+import { wideInterfaces } from './wide-interfaces';
 
 export interface ModuleInfo {
 	readonly name: string;
@@ -126,6 +127,8 @@ export class ProgramInfo implements TypeNames {
 	/** What the modules of hand-written files use of each other's variables. */
 	readonly uses: ModuleUses;
 	private readonly bases: Bases;
+	/** The interfaces that say less than the classes that implement them. */
+	private readonly wide: ReadonlySet<string>;
 	/** The classes that extend Map, Set or Array, and hold one. */
 	readonly collections: Collections;
 	/** The class of errors that are objects, in a program that has them. */
@@ -144,6 +147,11 @@ export class ProgramInfo implements TypeNames {
 		this.errorClass = found.errorClass ?? null;
 		this.regexps = found.regexps ?? {};
 		this.list = found.list ?? null;
+		this.wide = wideInterfaces(
+			files.flatMap(({ source }) =>
+				source.program && !fileHeader(source, helpersModule).translated ? [source.program] : [],
+			),
+		);
 		// Pass 1: the names of classes, records and enums, which the types below depend on.
 		for (const f of files) {
 			const handwritten = !fileHeader(f.source, helpersModule).translated;
@@ -322,7 +330,7 @@ export class ProgramInfo implements TypeNames {
 	}
 
 	isBase(name: string): boolean {
-		return this.bases.has(lower(name));
+		return this.bases.has(lower(name)) || this.wide.has(lower(name));
 	}
 
 	/** The function a name stands for in a hand-written file. */

@@ -43,7 +43,7 @@ Public Function case4() As String
     Set g = TsSupport.NamedFunction(New UndefinedArgumentsFn, 1, "UndefinedArguments.f44")
     Dim h As Object
     Set h = TsSupport.MakeFunction(New UndefinedArgumentsFn, 2, Nothing)
-    case4 = f44(Empty) & TsSupport.ToText(g.Apply()) & TsSupport.ToText(h.Apply()) & TsSupport.ToText(h.Apply())
+    case4 = f44(Empty) & TsSupport.ToText(g.Apply(Empty)) & TsSupport.ToText(h.Apply(Empty)) & TsSupport.ToText(h.Apply())
 End Function
 
 Public Function TsLambdacase4h(Optional ByVal y As Variant) As String
