@@ -688,6 +688,7 @@ test program so. `noUnusedLocals`, `erasableSyntaxOnly` and `noPropertyAccessFro
 not aimed at: VBA code declares names it does not use, and an `Enum` is a TypeScript `enum`. A record
 type is imported with `type`, an array parameter has as many dimensions as it is used with, an
 element that is read has a `!`, and a number that is no member of an `Enum` is written `5 as Color`.
+A comparison with what a call may have changed says the declared type (`src/ts/narrowing.ts`).
 
 Node's type stripping (`node --experimental-strip-types`) cannot run a translated module that
 declares an `Enum` (TypeScript `enum` needs a transform): use `--experimental-transform-types`, a

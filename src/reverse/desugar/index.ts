@@ -43,7 +43,7 @@ import { sharedLists, type Unshown } from './shared-lists';
 import { enumNames } from './enum-names';
 import { enumObjects } from './enum-objects';
 import { enumValues } from './enum-values';
-import { ErrorObjects } from './errors';
+import { ErrorObjects, type ErrorKinds } from './errors';
 import { fewerParameters } from './fewer-parameters';
 import { fetches } from './fetches';
 import { formatters } from './formatters';
@@ -104,8 +104,7 @@ export interface Desugared {
 	readonly collections: Collections;
 	/** The class `Error` became, in a program that has errors as objects. */
 	readonly errorClass: string | null;
-	/** The classes of `TypeError` and `RangeError`, when the program has them. */
-	readonly errorKinds?: { readonly type?: string; readonly range?: string };
+	readonly errorKinds?: ErrorKinds;
 	/** The class `SyntaxError` became, when the program has one: JSON.parse throws it. */
 	readonly syntaxError?: string | null;
 	readonly regexps: RegexpForms;

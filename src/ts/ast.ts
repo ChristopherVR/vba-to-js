@@ -25,6 +25,15 @@ interface Listed {
 	readonly trailing?: string | undefined;
 }
 
+/** What the operands of a comparison were declared as. */
+export interface Declared {
+	readonly type: string;
+	/** Whether the type lists its values: a Boolean or an Enum. */
+	readonly isListed: boolean;
+	/** Of an Enum: the member (`#name`) that each number and each member's name stands for. */
+	readonly members?: ReadonlyMap<string, string> | undefined;
+}
+
 export type Expr =
 	| { readonly kind: 'id'; readonly name: string }
 	| { readonly kind: 'lit'; readonly text: string }
@@ -36,6 +45,10 @@ export type Expr =
 			readonly op: string;
 			readonly left: Expr;
 			readonly right: Expr;
+			/** Of a comparison with a constant or a variable: the type it is made in (narrowing.ts). */
+			readonly declared?: (() => Declared) | undefined;
+			/** Which side is a constant. */
+			readonly constant?: 'left' | 'right' | undefined;
 	  }
 	| { readonly kind: 'unary'; readonly op: '!' | '-' | '+' | '~'; readonly operand: Expr }
 	| { readonly kind: 'postfix'; readonly op: '++' | '--' | '!'; readonly operand: Expr }
@@ -59,6 +72,8 @@ export type Expr =
 			readonly name: string;
 			/** Written as `object['name']` though it could be `object.name`. */
 			readonly quoted?: boolean;
+			/** A member of an Enum: a value, not a field. */
+			readonly constant?: boolean;
 	  }
 	| { readonly kind: 'index'; readonly object: Expr; readonly index: Expr }
 	| { readonly kind: 'assign'; readonly op: string; readonly target: Expr; readonly value: Expr }
@@ -153,6 +168,8 @@ export type Stmt =
 	| (Located & {
 			readonly kind: 'switch';
 			readonly subject: Expr;
+			/** The type that the subject was declared with (narrowing.ts). */
+			readonly declared?: (() => Declared) | undefined;
 			readonly cases: readonly SwitchCase[];
 	  })
 	| (Located & { readonly kind: 'return'; readonly value?: Expr | undefined })

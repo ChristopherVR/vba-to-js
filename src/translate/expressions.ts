@@ -280,7 +280,8 @@ export class ExpressionTranslator {
 				return id(this.localName(b.symbol));
 			case 'enumMember': {
 				const owner = this.enumOwner(b.symbol.enumName, b.symbol.module);
-				const value = this.calls.objects.get(owner, b.symbol.name, true);
+				const read = this.calls.objects.get(owner, b.symbol.name, true);
+				const value = read.kind === 'member' ? { ...read, constant: true } : read;
 				return overflows(b.symbol) ? call(this.helper(implicitConversion('Long')), [value]) : value;
 			}
 			case 'enum':

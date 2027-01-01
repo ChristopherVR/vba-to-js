@@ -11,6 +11,7 @@ import { DiagnosticBag, START, type Diagnostic } from '../front/diagnostics';
 import { VbaProject, type VbaModuleInput } from '../front/project';
 import { exprStmt, str, type Stmt } from '../ts/ast';
 import { UnsafeOutputError } from '../ts/gate';
+import { widenNarrowed } from '../ts/narrowing';
 import { TsPrinter } from '../ts/printer';
 import type { SourceMapV3 } from '../ts/sourcemap';
 import { ProgramFacts } from './analysis';
@@ -227,7 +228,8 @@ export function translateModules(
 	const { programNames } = written;
 	const used = new Set<string>();
 	const usedTypes = new Set<string>();
-	const modules = written.modules.map(({ ctx, body }): TranslatedModule => {
+	const modules = written.modules.map(({ ctx, body: translated }): TranslatedModule => {
+		const body = widenNarrowed(translated);
 		const { module, imports, types, bag } = ctx;
 		// Variables are reached through accessors. Only hoisted function
 		// declarations are read as this object is constructed.

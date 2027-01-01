@@ -115,10 +115,11 @@ function printBare(e: Expr): string {
 			// `-a ** b` is a syntax error, so a unary left operand of ** takes parentheses.
 			const leftMin = right ? p + 1 : p;
 			const left =
-				right && (e.left.kind === 'unary' || precedence(e.left) === UNARY)
+				e.left.kind === 'as' || (right && (e.left.kind === 'unary' || precedence(e.left) === UNARY))
 					? `(${printBare(e.left)})`
 					: printExpr(e.left, leftMin);
-			return `${left} ${e.op} ${printExpr(e.right, right ? p : p + 1)}`;
+			const rightMin = e.right.kind === 'as' ? UNARY : right ? p : p + 1;
+			return `${left} ${e.op} ${printExpr(e.right, rightMin)}`;
 		}
 		case 'unary': {
 			const inner = printExpr(e.operand, UNARY);

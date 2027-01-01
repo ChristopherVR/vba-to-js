@@ -7147,3 +7147,258 @@ cleared
 end 2 False
 idle 1 
 end 1 False
+=== shapes_with_renamed_labels
+--- IShape class
+Option Explicit
+Public Property Get Area() As Double: End Property
+Public Property Get Label() As String: End Property
+Public Property Let Label(ByVal v As String): End Property
+Public Sub Grow(Optional ByVal by As Double = 2): End Sub
+--- CCirc class
+Option Explicit
+Implements IShape
+Private r As Double, mLabel As String
+Public Property Let Radius(ByVal v As Double): r = v: End Property
+Private Property Get IShape_Area() As Double: IShape_Area = Round(3.14159265 * r ^ 2, 3): End Property
+Private Property Get IShape_Label() As String: IShape_Label = mLabel: End Property
+Private Property Let IShape_Label(ByVal v As String): mLabel = "(" & v & ")": End Property
+Private Sub IShape_Grow(Optional ByVal by As Double = 2): r = r * by: End Sub
+--- CBox class
+Option Explicit
+Implements IShape
+Public W As Double, H As Double, Label As String
+Private Property Get IShape_Area() As Double: IShape_Area = W * H: End Property
+Private Property Get IShape_Label() As String: IShape_Label = Label: End Property
+Private Property Let IShape_Label(ByVal v As String): Label = v: End Property
+Private Sub IShape_Grow(Optional ByVal by As Double = 2): W = W * by: H = H * by: End Sub
+--- M standard
+Option Explicit
+Private Function Total(ByVal c As Collection) As Double
+    Dim s As IShape
+    For Each s In c: Total = Total + s.Area: Next
+End Function
+Private Sub Rename(s As IShape, ByVal n As String)
+    With s
+        .Label = n: .Label = .Label & "!"
+        .Grow
+    End With
+End Sub
+Sub Main()
+    Dim c As New Collection, a As CCirc, b As CBox, s As IShape, i As Long
+    Set a = New CCirc: a.Radius = 1: c.Add a
+    Set b = New CBox: b.W = 2: b.H = 3: c.Add b
+    Debug.Print Total(c)
+    For i = 1 To c.Count
+        Set s = c(i): Rename s, "s" & i: Debug.Print s.Label; s.Area; TypeName(s); TypeOf s Is CBox
+    Next
+    Set s = b: s.Grow 0.5: Debug.Print b.W; b.Label; Total(c); s Is b
+End Sub
+--- prints
+ 9.142 
+((s1)!) 12.566 CCircFalse
+s2! 24 CBoxTrue
+ 2 s2! 18.566 True
+=== expression_lexer_and_parser
+--- M standard
+Option Explicit
+Private Enum Tok
+    tkEnd = -1
+    tkNum
+    tkOp
+    tkOpen
+    tkClose
+End Enum
+Private Type TTok
+    Kind As Tok
+    Text As String
+    Value As Double
+End Type
+Private src As String, pos As Long, cur As TTok
+Private Sub NextTok()
+    Dim s As Long, e As TTok
+    cur = e
+    Do While Mid$(src, pos, 1) = " ": pos = pos + 1: Loop
+    If pos > Len(src) Then cur.Kind = tkEnd: Exit Sub
+    s = pos
+    Select Case Mid$(src, pos, 1)
+        Case "0" To "9", "."
+            Do While Mid$(src, pos, 1) Like "[0-9.]": pos = pos + 1: Loop
+            cur.Kind = tkNum: cur.Value = Val(Mid$(src, s, pos - s))
+        Case "(": cur.Kind = tkOpen: pos = pos + 1
+        Case ")": cur.Kind = tkClose: pos = pos + 1
+        Case "+", "-", "*", "/", "^": cur.Kind = tkOp: pos = pos + 1
+        Case Else: Err.Raise 1001, "Lexer", "Bad '" & Mid$(src, pos, 1) & "' at " & pos
+    End Select
+    cur.Text = Mid$(src, s, pos - s)
+End Sub
+Private Function Prec(ByVal op As String) As Integer
+    Prec = Switch(op = "+" Or op = "-", 1, op = "*" Or op = "/", 2, op = "^", 3, True, 0)
+End Function
+Private Function Expr(Optional ByVal min As Integer = 1) As Double
+    Dim op As String, r As Double
+    Select Case cur.Kind
+        Case tkNum: Expr = cur.Value: NextTok
+        Case tkOpen
+            Call NextTok: Expr = Expr()
+            If cur.Kind <> tkClose Then Err.Raise 1002, "Parser", "Expected )"
+            NextTok
+        Case tkOp
+            If cur.Text <> "-" Then Err.Raise 1003, , "Unary " & cur.Text
+            Call NextTok: Expr = -Expr(3)
+        Case Else: Err.Raise 1004, "Parser", "Unexpected end"
+    End Select
+    Do While cur.Kind = tkOp And Prec(cur.Text) >= min
+        op = cur.Text: NextTok
+        r = Expr(Prec(op) + IIf(op = "^", 0, 1))
+        Select Case op
+            Case "+": Expr = Expr + r
+            Case "-": Expr = Expr - r
+            Case "*": Expr = Expr * r
+            Case "/": Expr = Expr / r
+            Case "^": Expr = Expr ^ r
+        End Select
+    Loop
+End Function
+Sub Main()
+    Dim v
+    For Each v In Array("1+2*3", "(1+2)*3", "2^3^2", "-2^2", "10/4-1", "1/0", "2*(3", "4 $ 4", "*3", "", " .5 * 4 ")
+        On Error Resume Next
+        src = v: pos = 1: NextTok
+        If Err.Number = 0 Then
+            Dim x As Double: x = Expr()
+            If Err.Number = 0 Then Debug.Print v; " ="; x
+        End If
+        If Err.Number Then Debug.Print v; " !"; Err.Number; Err.Description
+        Err.Clear
+        On Error GoTo 0
+    Next
+End Sub
+--- prints
+1+2*3 = 7 
+(1+2)*3 = 9 
+2^3^2 = 512 
+-2^2 =-4 
+10/4-1 = 1.5 
+1/0 ! 11 Division by zero
+2*(3 ! 1002 Expected )
+4 $ 4 ! 1001 Bad '$' at 3
+*3 ! 1003 Unary *
+ ! 1004 Unexpected end
+ .5 * 4  = 2 
+=== enum_compared_after_a_call_changes_it
+--- M standard
+Option Explicit
+Private Enum Tok
+    tkA
+    tkB
+    tkC
+End Enum
+Private Type TT
+    K As Tok
+    S As String
+    F As Boolean
+End Type
+Private cur As TT, st As Tok, nm As String, done As Boolean
+Private Sub Nx()
+    cur.K = (cur.K + 1) Mod 3: cur.S = cur.S & "x": cur.F = Not cur.F
+    st = cur.K: nm = cur.S: done = cur.F
+End Sub
+Sub Main()
+    Dim n As Long
+    If cur.K = tkA Then
+        Nx
+        If cur.K = tkB Then Debug.Print "b"
+        If cur.K <> tkA Then Debug.Print "not a"
+    End If
+    Select Case st
+        Case tkB
+            Nx
+            If st = tkC Then Debug.Print "c"
+            Select Case st
+                Case tkA: Debug.Print "a?"
+                Case tkC: Debug.Print "c!"
+            End Select
+    End Select
+    st = tkA: Nx
+    If st = tkB Then Debug.Print "b2"
+    nm = "": Nx
+    If nm = "xxxx" Then Debug.Print "four"
+    If nm = "q" Then Exit Sub
+    Nx
+    If nm = "q" Then Debug.Print "never"
+    Select Case cur.S
+        Case "xxxxx": Nx: If cur.S = "xxxxxx" Then Debug.Print "six"
+    End Select
+    done = False: Nx
+    If done Then Debug.Print "t" Else Debug.Print "f"
+    Do While st <> tkB And n < 9
+        n = n + 1: Nx
+        If st = tkB Then Debug.Print "loop"; n
+    Loop
+    If Not done Then
+        Nx
+        If done = True Then Debug.Print "done"
+    End If
+    With cur
+        If .K = tkC Then Nx: If .K = tkA Then Debug.Print "with"
+        .K = tkC: Nx: If .K = tkA Then Debug.Print "with2"
+    End With
+End Sub
+--- prints
+b
+not a
+c
+c!
+four
+six
+t
+with2
+=== values_compared_after_a_call_changes_them
+--- M standard
+Option Explicit
+Private n As Long, s As String, b As Boolean
+Private Sub Nx()
+    n = n + 1: s = s & "x": b = Not b
+End Sub
+Sub Main()
+    Dim k As Long
+    If n = 0 Then
+        Nx
+        If n = 1 Then Debug.Print "one"
+    End If
+    If s = "x" Then
+        Nx
+        If s = "xx" Then Debug.Print "xx"
+    End If
+    If n = 5 Then Exit Sub
+    Nx
+    If n = 5 Then Debug.Print "never"
+    n = 7: Nx
+    If n = 8 Then Debug.Print "eight"
+    If b = False Then
+        Nx
+        If b = True Then Debug.Print "b"
+    End If
+    Do Until n = 12
+        Nx
+        If n = 12 Then Debug.Print "twelve"
+    Loop
+    Nx
+    If n = 13 Then Debug.Print "thirteen"
+    If n = 13 And s <> "" Then
+        k = n: Nx
+        If n = 14 And k = 13 Then Debug.Print "fourteen"
+    End If
+    If n <> 14 Then Exit Sub
+    Nx
+    If n = 15 Then Debug.Print "fifteen"
+End Sub
+--- prints
+one
+xx
+eight
+b
+twelve
+thirteen
+fourteen
+fifteen

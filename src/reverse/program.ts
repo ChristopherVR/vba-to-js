@@ -47,7 +47,7 @@ import { addShownFields } from './substitutes/shown-fields';
 import { parseAsObject } from './support-json';
 import { inKeyOrder } from './support-order';
 import { caughtError } from './support-errors';
-import { reasonAsObject } from './support-promises';
+import { allRejected, reasonAsObject } from './support-promises';
 import type { ListClass } from './support-lists';
 import { textsOfObjects } from './support-values';
 import { parseTs, type TsSource } from './source';
@@ -241,11 +241,14 @@ function written(
 		});
 	if (program.wholeKeys) generated.support.replace(inKeyOrder());
 	if (program.errorClass) {
-		const { type, range } = program.errorKinds;
+		const { type, range, all } = program.errorKinds;
 		const cls = vbaIdentifier(program.errorClass);
 		const hasKinds = !!(type ?? range);
 		if (hasKinds) generated.support.replace({ CaughtError: caughtError(cls, type, range) });
-		generated.support.replace({ ReasonOf: reasonAsObject(cls, hasKinds) });
+		generated.support.replace({
+			ReasonOf: reasonAsObject(cls, hasKinds),
+			AllRejected: allRejected(all ?? cls, !!all),
+		});
 	}
 	if (program.syntaxError)
 		generated.support.replace({ JsonParse: parseAsObject(vbaIdentifier(program.syntaxError)) });

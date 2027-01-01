@@ -10,6 +10,7 @@ import { find, id, isNode, rewrite } from './rewrite';
 
 const ERRORS: ReadonlySet<string> = new Set([
 	...['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'EvalError', 'URIError'],
+	'AggregateError',
 ]);
 
 const isNamed = (n: B.Node | null | undefined, name?: string): n is B.Identifier =>
@@ -75,6 +76,14 @@ const asksMore = (body: B.Node, name: string): boolean =>
 		return isNamed(o, name) && !isNamed(n.property, 'message') && !isNamed(n.property, 'name');
 	}).length > 0;
 
+/** The classes of the errors that JavaScript itself throws, when the program has them. */
+export interface ErrorKinds {
+	readonly type?: string;
+	readonly range?: string;
+	/** What `Promise.any` is rejected with. */
+	readonly all?: string;
+}
+
 export class ErrorObjects {
 	/** The library's errors to the classes that stand for them. */
 	private readonly classes = new Map<string, string>();
@@ -87,9 +96,11 @@ export class ErrorObjects {
 	}
 
 	/** The classes of the errors that JavaScript itself throws, which the program asks for. */
-	get thrownByItself(): { readonly type?: string; readonly range?: string } {
-		const [type, range] = [this.classes.get('TypeError'), this.classes.get('RangeError')];
-		return { ...(type && { type }), ...(range && { range }) };
+	get thrownByItself(): ErrorKinds {
+		const [type, range, all] = ['TypeError', 'RangeError', 'AggregateError'].map((name) =>
+			this.classes.get(name),
+		);
+		return { ...(type && { type }), ...(range && { range }), ...(all && { all }) };
 	}
 
 	/** The class of `Error`, once the program is rewritten to use it; null when Err is enough. */
@@ -107,6 +118,10 @@ export class ErrorObjects {
 			for (const { program } of this.project.files)
 				if (find(program, (n): n is B.Node => isMember(n, 'JSON', 'parse')).length)
 					used.add('SyntaxError');
+		if (known.has('AggregateError') && reads(this.project, 'errors'))
+			for (const { program } of this.project.files)
+				if (find(program, (n): n is B.Node => isMember(n, 'Promise', 'any')).length)
+					used.add('AggregateError');
 		for (const name of used) this.classes.set(name, this.project.names.fresh(`Ts${name}`));
 		for (const { program } of this.project.files) this.rename(program);
 		this.project.files[0]?.program.body.push(...this.written());
@@ -160,6 +175,7 @@ export class ErrorObjects {
 					parent?.type === 'ThrowStatement' &&
 					n.type === 'NewExpression' &&
 					n.arguments.length < 2 &&
+					name !== 'AggregateError' &&
 					(name === 'Error' || !named);
 				found ||= !plain;
 			}
@@ -220,7 +236,20 @@ export class ErrorObjects {
 		];
 		for (const [name, cls] of this.classes)
 			if (cls !== base)
-				out.push(classOf(`class ${cls} extends ${base} { name: string = '${name}'; }`));
+				out.push(
+					classOf(
+						name === 'AggregateError'
+							? `class ${cls} extends ${base} {
+	name: string = '${name}';
+	errors: any;
+	constructor(errors: any, message?: string${cause ? ', options?: Record<string, any>' : ''}) {
+		super(message${cause ? ', options' : ''});
+		this.errors = [...errors];
+	}
+}`
+							: `class ${cls} extends ${base} { name: string = '${name}'; }`,
+					),
+				);
 		for (const s of out) if (s.type === 'ClassDeclaration') (s.body as ClassOrigin).ofError = true;
 		return out;
 	}

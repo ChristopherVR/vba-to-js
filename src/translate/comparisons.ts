@@ -4,8 +4,8 @@
 import { typingOf } from '../order/comparison-typing';
 import type { Expression } from 'vba-interpreter/lang';
 import { VARIANT_OPERATORS } from '../bridge/names';
-import { binary, call, castTo, lit, str, type Expr } from '../ts/ast';
-import { enumLiteral } from './enums';
+import { binary, call, castTo, lit, str, type Declared, type Expr } from '../ts/ast';
+import { enumLiteral, enumMembers } from './enums';
 import type { ExpressionTranslator, TExpr } from './expressions';
 import { subtypeOf, textOperand } from './numeric-variant';
 import { wideNumber } from './wide';
@@ -41,8 +41,10 @@ export class ComparisonTranslator {
 			const asSingle = this.x.helper('asSingle');
 			return binary(native, call(asSingle, [l.expr]), call(asSingle, [r.expr]));
 		}
-		if ((numbers && !wideNumber(l.type) && !wideNumber(r.type)) || strings || booleans)
-			return binary(native, this.widened(op, l, r), this.asEnum(r, l));
+		if ((numbers && !wideNumber(l.type) && !wideNumber(r.type)) || strings || booleans) {
+			const made = binary(native, this.widened(op, l, r), this.asEnum(r, l));
+			return native === '===' || native === '!==' ? this.told(made, l, r) : made;
+		}
 		const args = [this.operand(l, r), this.operand(r, l)];
 		if (this.x.ctx.compareText && !numbers) args.push(this.x.helper('vbTextCompare'));
 		// The shared binder knows how a number and text compare from what is declared.
@@ -70,6 +72,18 @@ export class ComparisonTranslator {
 		if ((op !== '=' && op !== '<>') || !this.isConstant(l.source) || !this.isConstant(r.source))
 			return this.asEnum(l, r);
 		return castTo(l.expr, isNumber(l.cat) ? 'number' : l.cat);
+	}
+
+	/** With the type it is made in, for where TypeScript believes another one (ts/narrowing.ts). */
+	private told(made: Expr, l: TExpr, r: TExpr): Expr {
+		const [left, right] = [this.isConstant(l.source), this.isConstant(r.source)];
+		if (left && right) return made;
+		const declared = (): Declared => declaredIn(this.x, left ? r : l);
+		return {
+			...made,
+			declared,
+			...((left || right) && { constant: left ? 'left' : 'right' }),
+		} as Expr;
 	}
 
 	/** A number compared with a variable of an Enum type. */
@@ -103,6 +117,13 @@ export class ComparisonTranslator {
 		const name = type.name === 'LongPtr' ? 'LongLong' : type.name;
 		return call(this.x.helper('asNumericVariant'), [value.expr, str(name)]);
 	}
+}
+
+/** What a number, a text, a Boolean or a value of an Enum was declared as. */
+export function declaredIn(x: ExpressionTranslator, { type, cat }: TExpr): Declared {
+	const members = enumMembers(x.ctx.bound, type);
+	if (members?.size) return { type: x.ctx.types.ts(type), isListed: true, members };
+	return { type: isNumber(cat) ? 'number' : cat, isListed: cat === 'boolean' };
 }
 
 /** Whether this comparison must narrow both JavaScript numbers to VBA Single precision. */

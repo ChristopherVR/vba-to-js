@@ -4,13 +4,23 @@
 import type { CaseTest, Expression, SelectCaseStatement } from 'vba-interpreter/lang';
 import { scalarType, VARIANT } from 'vba-interpreter/semantic';
 import { READ_VALUE } from '../bridge/async';
-import { binary, call, castTo, id, type Expr, type IfStmt, type Stmt, type SwitchCase } from '../ts/ast';
+import {
+	binary,
+	call,
+	castTo,
+	id,
+	type Declared,
+	type Expr,
+	type IfStmt,
+	type Stmt,
+	type SwitchCase,
+} from '../ts/ast';
 import type { BodyTranslator } from './body';
 import { commentStmt, commentText } from './comments';
 import { at } from './context';
 import { endsAbruptly } from './jumps';
 import { endTest } from './lifetime';
-import { comparesAtSinglePrecision } from './comparisons';
+import { comparesAtSinglePrecision, declaredIn } from './comparisons';
 import { enumLiteral } from './enums';
 import type { TExpr } from './expressions';
 import { mayBeNull } from './nullable';
@@ -203,8 +213,7 @@ export class Selection {
 		this.body.proc.breakables.push('switch');
 		const cases = s.cases.map((c, i): SwitchCase => {
 			const end =
-				s.cases[i + 1]?.span.start.offset ??
-				this.body.elseStart(c.body, c.span.start.offset, s);
+				s.cases[i + 1]?.span.start.offset ?? this.body.elseStart(c.body, c.span.start.offset, s);
 			const heading = this.body.heading(c.body, end);
 			const body = this.body.list(c.body, end, c.span.start.line);
 			return {
@@ -235,7 +244,8 @@ export class Selection {
 			type.kind === 'scalar' && type.enumName !== null && this.isAssigned(s.subject)
 				? castTo(subject.expr, this.x.ctx.types.ts(type))
 				: subject.expr;
-		return [{ kind: 'switch', subject: chosen, cases, at: at(s.span) }];
+		const declared = (): Declared => declaredIn(this.x, subject);
+		return [{ kind: 'switch', subject: chosen, declared, cases, at: at(s.span) }];
 	}
 }
 

@@ -1093,6 +1093,11 @@ Public Function PromiseAwait(Optional ByVal value As Variant) As Variant
     If IsObject(p("value")) Then Set PromiseAwait = p("value") Else PromiseAwait = p("value")
 End Function
 
+' What Promise.any is rejected with when every promise is.
+Private Function AllRejected(ByVal errors As Variant) As Variant
+    AllRejected = ReasonOf(0, "", "All promises were rejected")
+End Function
+
 ' One promise of a PromiseJoin is settled.
 Public Sub PromiseJoined(ByVal group As Object, ByVal index As Long, ByVal state As Long, ByVal value As Variant)
     Dim all() As Variant, i As Long
@@ -1102,6 +1107,7 @@ Public Sub PromiseJoined(ByVal group As Object, ByVal index As Long, ByVal state
             Exit Sub
         Case "any"
             If state = 1 Then PromiseResolve group("promise"), value
+            If IsObject(value) Then Set group(index) = value Else group(index) = value
         Case "all"
             If state = 2 Then PromiseReject group("promise"), value
             If IsObject(value) Then Set group(index) = value Else group(index) = value
@@ -1116,15 +1122,11 @@ Public Sub PromiseJoined(ByVal group As Object, ByVal index As Long, ByVal state
     If group("how") = "any" And state = 1 Then Exit Sub
     group("left") = group("left") - 1
     If group("left") > 0 Then Exit Sub
-    If group("how") = "any" Then
-        PromiseReject group("promise"), ReasonOf(0, "", "All promises were rejected")
-        Exit Sub
-    End If
     ReDim all(0 To group("count") - 1)
     For i = 0 To UBound(all)
         If IsObject(group(i)) Then Set all(i) = group(i) Else all(i) = group(i)
     Next
-    PromiseResolve group("promise"), all
+    If group("how") = "any" Then PromiseReject group("promise"), AllRejected(all) Else PromiseResolve group("promise"), all
 End Sub
 
 ' The Description of an error that carries a value: its message, or the value as text.

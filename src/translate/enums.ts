@@ -17,18 +17,40 @@ const number = (e: Expression | null): number | undefined => {
 	return value === undefined ? undefined : -value;
 };
 
-/** Whether the Enum has a member known to have the value. */
-function has(bound: BoundProgram, name: string, value: number): boolean {
+/** The members of an Enum by name, each with its value where that is known from the source. */
+function valuesOf(bound: BoundProgram, name: string): readonly [string, number | undefined][] {
 	for (const m of bound.modules) {
 		const found = m.enums.find((e) => e.name.toLowerCase() === name.toLowerCase());
 		if (!found) continue;
 		let at: number | undefined = -1;
-		return found.members.some((member) => {
+		return found.members.map((member) => {
 			at = member.value ? number(member.value) : at === undefined ? undefined : at + 1;
-			return at === value;
+			return [member.name, at];
 		});
 	}
-	return false;
+	return [];
+}
+
+/** Whether the Enum has a member known to have the value. */
+const has = (bound: BoundProgram, name: string, value: number): boolean =>
+	valuesOf(bound, name).some(([, v]) => v === value);
+
+/**
+ * The member (`#name`) that each member and each number of an Enum of the project stands for. A
+ * member whose value is not known stands for itself.
+ */
+export function enumMembers(
+	bound: BoundProgram,
+	t: StaticType,
+): ReadonlyMap<string, string> | undefined {
+	if (t.kind !== 'scalar' || t.enumName === null) return undefined;
+	const out = new Map<string, string>();
+	for (const [name, value] of valuesOf(bound, t.enumName)) {
+		const first = (value !== undefined && out.get(String(value))) || `#${name}`;
+		if (value !== undefined) out.set(String(value), first);
+		out.set(`#${name}`, first);
+	}
+	return out;
 }
 
 /** `expr`, stored into a place of type `t`, as TypeScript accepts it. */

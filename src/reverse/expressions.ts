@@ -355,6 +355,10 @@ export class ExpressionWriter {
 		const at = bare(value);
 		if (this.ctx.handwritten && at.type === 'Identifier' && at.name === 'undefined')
 			return 'Nothing';
+		// (`t = t?.kids.get(c)`: the temporary is Empty where a value before ?. is missing.)
+		const isChain = /^Optional(?:Member|Call)Expression$/.test(at.type);
+		if (this.ctx.handwritten && isChain && this.proc.declaredAs(text) === 'Variant')
+			return `${this.ctx.generated.support.call('ObjectOf')}(${text})`;
 		const isItem = at.type === 'MemberExpression' && at.computed && text.endsWith(')');
 		if (this.ctx.handwritten && isItem && /^\w+\./.test(target) && !target.endsWith(')'))
 			if (!this.kindOf(at.object)?.dict && !/^\w*Support\./.test(text))
